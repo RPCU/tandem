@@ -203,6 +203,12 @@ struct Window {
   std::uint64_t over05{}, over1{}, over2{}, over4{}, run{}, runMax{};
   double dtSum{}, dtMax{};
   float fov{};
+  // The change of the dashboard's motion from one frame to the next (px):
+  // a smooth lean in a turn moves it a lot and changes little; a tremble
+  // changes it every frame, with its direction flipping (a reversal: the
+  // two motions more than 90 degrees apart).
+  double shakeSq{}, shakeMax{};
+  std::uint64_t shakes{}, flips{};
   // Per drawn frame (every PreRenderUpdate run): script ticks, PreBuckets
   // runs, and moves of the watched car (the script's and the early one's),
   // totals and the frames with none or with two or more.
@@ -218,6 +224,9 @@ Window g_window;
 Pose g_last;
 V3 g_lastStep;
 bool g_lastStepValid{};
+// Last frame's dashboard motion on the screen (px, signed).
+double g_lastDashX{}, g_lastDashY{};
+bool g_lastDashValid{};
 std::uint64_t g_windowStart{};
 
 constexpr double kRows = 1080.0;
@@ -260,14 +269,17 @@ void Say(const Window &w, const char *when) {
       "ride camera: {} frames ({} skipped), frame {:.1f} ms mean, {:.1f} max; dashboard {:.2f} px "
       "rms, {:.2f} max, frames over 0.5/1/2/4 px {}/{}/{}/{}, longest run over 1 px {}; camera in "
       "the car {:.2f} mm rms, {:.2f} max, its turn {:.2f} px rms; car step change {:.2f} mm rms, "
-      "{:.2f} max; fov {:.1f}; early move {} ({}); per drawn frame ({} drawn): script ticks {} "
+      "{:.2f} max; fov {:.1f}; early move {} ({}); its change frame to frame {:.2f} px rms, {:.2f} "
+      "max, reversals {} of {}; per drawn frame ({} drawn): script ticks {} "
       "(frames with none {}, with 2+ {}), PreBuckets runs {} ({}, {}), car moves by the script {} "
       "and early {} (frames with none {}, with 2+ {})",
       w.frames, w.skipped, w.dtSum / n * 1000.0, w.dtMax * 1000.0, std::sqrt(w.dashSq / n),
       w.dashMax, w.over05, w.over1, w.over2, w.over4, w.runMax, std::sqrt(w.moveSq / n), w.moveMax,
       std::sqrt(w.turnSq / n), std::sqrt(w.carJerkSq / n), w.carJerkMax, w.fov,
-      g_early.load() ? "on" : "off", when, w.drawn, w.ticks, w.ticks0, w.ticks2, w.pre, w.pre0,
-      w.pre2, w.scriptMoves, w.earlyMoves, w.moves0, w.moves2);
+      g_early.load() ? "on" : "off", when,
+      w.shakes ? std::sqrt(w.shakeSq / static_cast<double>(w.shakes)) : 0.0, w.shakeMax, w.flips,
+      w.shakes, w.drawn, w.ticks, w.ticks0, w.ticks2, w.pre, w.pre0, w.pre2, w.scriptMoves,
+      w.earlyMoves, w.moves0, w.moves2);
   log::Info("{}", line);
   std::scoped_lock lock(g_lock);
   g_cameraLine = line;
@@ -282,6 +294,7 @@ void OnPreRender(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     }
     g_last = {};
     g_lastStepValid = false;
+    g_lastDashValid = false;
     return;
   }
   {
@@ -322,6 +335,7 @@ void OnPreRender(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
       ++g_window.skipped;
     g_last = pose;
     g_lastStepValid = false;
+    g_lastDashValid = false;
     return;
   }
   // The point a metre ahead of last frame's camera, fixed in the car: where
@@ -331,13 +345,27 @@ void OnPreRender(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
   const V3 seen = Rotate(Conj(pose.cameraRot), Sub(point, pose.camera));
   const float fov = pose.fov > 1.f && pose.fov < 179.f ? pose.fov : 60.f;
   const double focal = kRows / 2.0 / std::tan(fov * 3.14159265 / 360.0);
-  double dash = 0.0;
-  if (seen.y > 0.05f)
-    dash = std::hypot(seen.x / seen.y, seen.z / seen.y) * focal;
+  double dash = 0.0, dashX = 0.0, dashY = 0.0;
+  const bool ahead1m = seen.y > 0.05f;
+  if (ahead1m) {
+    dashX = seen.x / seen.y * focal;
+    dashY = seen.z / seen.y * focal;
+    dash = std::hypot(dashX, dashY);
+  }
   const double turn = std::tan(AngleBetween(g_last.cameraRot, pose.cameraRot)) * focal;
   const double move = Len(Sub(pose.camera, g_last.camera)) * 1000.0;
   const V3 step = Sub(pose.car, g_last.car);
   auto &w = g_window;
+  if (ahead1m && g_lastDashValid) {
+    const double shake = std::hypot(dashX - g_lastDashX, dashY - g_lastDashY);
+    ++w.shakes;
+    w.shakeSq += shake * shake;
+    w.shakeMax = std::max(w.shakeMax, shake);
+    w.flips += dashX * g_lastDashX + dashY * g_lastDashY < 0.0;
+  }
+  g_lastDashX = dashX;
+  g_lastDashY = dashY;
+  g_lastDashValid = ahead1m;
   ++w.frames;
   w.dashSq += dash * dash;
   w.dashMax = std::max(w.dashMax, dash);
