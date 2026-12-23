@@ -24,8 +24,8 @@ pause 1 # settle: the screenshot catches the puppet in the car's entry, the door
 shot seat-moves-entry
 expect 'player [0-9]+: in its seat seat_front_left \(the engine.s entry over[,)]' 10
 reject 'degraded: fallback seat move'
-query seat mounted puppet
-expect_value "$seat" '~' "^$VEHICLE seat_front_left [0-9]+\$"
+# (Re-seated once on the way as its car's copy spawns: read until it holds.)
+await_value seat '~' "^$VEHICLE seat_front_left [0-9]+\$" 5 mounted puppet
 expect 'player [0-9]+: gets out of seat_front_left the engine.s way' 600
 pause 1 # settle: the screenshot catches the car's exit
 shot seat-moves-exit
