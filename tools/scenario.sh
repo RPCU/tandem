@@ -405,27 +405,44 @@ golden_trace() { # (in this shell: its count goes on)
   golden_file=$golden_tmp/peer-$golden_n.ttrace
 }
 # The run record (recordings.md, "The run record"): what the games wrote of
-# this scenario's sessions, copied and noted, whatever its verdict; never a
-# reason to fail. TANDEM_RUNS=0: neither that nor the mock players' traces
-# (the games write theirs all the same: tandem.ini run_record).
+# this scenario's sessions, copied and noted after its verdict is said, in
+# the background (one copy at a time; the next scenario's reset is longer):
+# whatever becomes of it, the verdict stands. Its seconds and any trouble go
+# to $cache/run-record.log, whose last line the next scenario shows.
+# TANDEM_RUNS=0: neither that nor the mock players' traces (the games write
+# theirs all the same: tandem.ini run_record).
 runs_dir=${TANDEM_RUNS_DIR:-$HOME/.cache/tandem/runs}
 runs_on() { [ "${TANDEM_RUNS:-1}" != 0 ] && [ "${TANDEM_GOLDEN:-0}" = 0 ]; }
-runs_keep() { # NAME pass|fail START_MS
-  local games=("$instance") end free
+runs_copy() { # NAME pass|fail START_MS END_MS
+  local games=("$instance") free start=$SECONDS line
   free=$(df -Pk "$HOME" | awk 'NR == 2 { print int($4 / 1048576) }')
   if [ "${free:-0}" -lt 15 ]; then
-    echo "  run record: not copied, $free GB free here"
+    echo "run record: $1 not copied, $free GB free here"
     return 0
   fi
-  end=$(remote 'date +%s%3N') || return 0
-  timeout 60 $game fetch-runs "$runs_dir/sessions/$instance" "$(($3 / 1000))" || true
+  timeout 60 "$game" fetch-runs "$runs_dir/sessions/$instance" "$(($3 / 1000))" ||
+    echo "run record: $1: no copy from $instance"
   if [ -n "$partner" ] && grep -q '^# needs two games' "tools/scenarios/$1.sh"; then
     games+=("$partner")
     # (pgame's own environment: timeout runs no function.)
-    GAME_DIR=$pdir TANDEM_INSTANCE=$partner TANDEM_GAME_PORT=$pport timeout 60 $game \
-      fetch-runs "$runs_dir/sessions/$partner" "$(($3 / 1000))" || true
+    GAME_DIR=$pdir TANDEM_INSTANCE=$partner TANDEM_GAME_PORT=$pport timeout 60 "$game" \
+      fetch-runs "$runs_dir/sessions/$partner" "$(($3 / 1000))" ||
+      echo "run record: $1: no copy from $partner"
   fi
-  python3 tools/run-record.py note "$1" "$2" "$3" "$end" --peers "$golden_tmp" "${games[@]}" || true
+  line=$(python3 tools/run-record.py note "$1" "$2" "$3" "$4" --peers "$golden_tmp" "${games[@]}") ||
+    line="run record: $1 not noted"
+  echo "$line, $((SECONDS - start)) s"
+}
+runs_keep() { # NAME pass|fail START_MS: returns at once
+  local end
+  end=$(remote 'date +%s%3N' 2>/dev/null) && [ -n "$3" ] && [ -n "$end" ] || return 0
+  mkdir -p "$runs_dir" "$cache"
+  (
+    set +e
+    exec 9>"$runs_dir/.lock"
+    flock -w 300 9 && runs_copy "$1" "$2" "$3" "$end"
+  ) </dev/null >>"$cache/run-record.log" 2>&1 &
+  disown
 }
 peer() {
   recordings_here "$@"
@@ -2783,6 +2800,7 @@ run() {
   if runs_on; then
     rm -rf "$golden_tmp" && mkdir -p "$golden_tmp"
     runs_from=$(remote 'date +%s%3N' 2>/dev/null) || runs_from=''
+    [ ! -s "$cache/run-record.log" ] || echo "  (last $(tail -1 "$cache/run-record.log"))"
   fi
   # The first failed step ends the scenario (fail exits this subshell; set -e
   # stops it on any other failing command). Not run as an if condition or
@@ -2842,18 +2860,17 @@ run() {
   if [ -n "$partner" ] && grep -q '^# needs two games' "$file"; then
     pgame cmd coop leave >/dev/null 2>&1 || true
   fi
-  if [ -n "$runs_from" ]; then
-    if [ "$status" = 0 ]; then runs_keep "$name" pass "$runs_from"; else runs_keep "$name" fail "$runs_from"; fi 2>&1 | sed 's/^/  /' || true
-  fi
   if [ "$status" = 0 ]; then
     if [ "${TANDEM_GOLDEN:-0}" != 0 ]; then
       $game fetch-golden "$golden_tmp" "$golden_tmp/.before" | sed 's/^/  /' || true
       python3 tools/golden.py keep "$name" "$golden_tmp" | sed 's/^/  /' || true
     fi
     echo "  PASS ($((SECONDS - start)) s)"
+    [ -z "$runs_from" ] || runs_keep "$name" pass "$runs_from" || true
     return 0
   fi
   echo "  FAILED ($((SECONDS - start)) s)"
+  [ -z "$runs_from" ] || runs_keep "$name" fail "$runs_from" || true
   [ "$status" = 3 ] && return 3
   return 1
 }

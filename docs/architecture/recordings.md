@@ -367,7 +367,9 @@ write, unless `run_record = off`), never in a player's.
   session goes on through many scenarios) and `tools/run-record.py note`
   writes `runs/NAME/pass|fail/run.txt`: the commit, the scenario's start and
   end on the game machine's clock, its sessions (both games' of a pair),
-  the mock players' own traces. The sessions here keep 3 GB; under 15 GB
-  free nothing is copied; it never fails a scenario. `TANDEM_RUNS=0`: not
+  the mock players' own traces. In the background once the verdict is said
+  (`.cache/…/run-record.log`: its seconds, any trouble), so no copy changes
+  a verdict. The sessions here keep 3 GB; under 15 GB
+  free nothing is copied. `TANDEM_RUNS=0`: not
   copied. `tools/run-record.py list` says what there is. They hold players'
   names and mods: not for git as they are.
