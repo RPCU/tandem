@@ -236,6 +236,7 @@ private:
   Reference m_reference;
   proto::Vec3 m_referenceSpin{};
   proto::Vec3 m_owed{}; // the states' change of velocity the bound held back
+  float m_owedAccel{};  // the pace the states showed it at (m/s2), paid at it
   // (as before) a correction's offset; the guess left.
   proto::Vec3 m_offset{};
   std::optional<proto::VehicleState> m_guess;

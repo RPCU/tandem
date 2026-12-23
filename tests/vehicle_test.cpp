@@ -497,9 +497,10 @@ TEST_CASE("a car heard again where it stood goes on settling, never put") {
   // 16 m/s to a stand within one state's gap (a wall), states every 33 ms
   // 30 ms on the way; 50 ms into the stand one gap of 100 ms (a long frame
   // of the driver's: longer than a standing car's guess lasts) while the
-  // copy is still settling back from the wall. Its stream goes on: no frame
-  // moves the copy other than by its own speed (put there, it jumped 0.67 m
-  // in a frame; the wall's copy 530 m/s2, 7f23b7aae).
+  // copy is still settling back from the wall (4 cm past it: the stop the
+  // states show is taken at their pace). Its stream goes on: no frame moves
+  // the copy other than by its own speed (put there, it jumped 0.67 m in a
+  // frame; the wall's copy 530 m/s2, 7f23b7aae).
   sync::VehicleTrack track;
   std::vector<std::pair<std::uint64_t, proto::VehicleState>> sent;
   std::uint32_t seq = 0;
@@ -536,7 +537,7 @@ TEST_CASE("a car heard again where it stood goes on settling, never put") {
   MESSAGE("a car standing heard again after a long frame: "
           << offAtGap << " m off as the gap ends, moved other than by its speed " << worstPut
           << " m at most in a frame, " << offAtEnd << " m off at the end");
-  CHECK(offAtGap > 0.1); // still settling: a put would show
+  CHECK(offAtGap > 0.02); // still settling: a put would move it 10 times worstPut's bound
   CHECK(worstPut < 0.002);
   CHECK(offAtEnd < 0.1);
 }

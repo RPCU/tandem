@@ -92,6 +92,15 @@ Motion Weave(double t) {
 Motion Road(double t) { return {15.5 + 0.5 * std::sin(0.7 * t), 0, 0, 0}; }
 // 16 m/s into a wall at 10 s: stopped in 40 ms (400 m/s2).
 Motion Wall(double t) { return {t < 10 ? 16 : std::max(0.0, 16 - 400 * (t - 10)), 0, 0, 0}; }
+// 16 m/s scraping a wall at 10 s: 8 m/s in 20 ms (400 m/s2), and on at it.
+Motion Glance(double t) { return {t < 10 ? 16 : std::max(8.0, 16 - 400 * (t - 10)), 0, 0, 0}; }
+// 16 m/s into a wall at 10 s, stopped in 40 ms, then rolling back off it:
+// -2 m/s in 100 ms, and on backwards at it.
+Motion Rebound(double t) {
+  if (t < 10.04)
+    return {t < 10 ? 16 : std::max(0.0, 16 - 400 * (t - 10)), 0, 0, 0};
+  return {std::max(-2.0, -20 * (t - 10.04)), 0, 0, 0};
+}
 
 // The true drive, integrated every millisecond of its world's time.
 class Drive {
@@ -181,6 +190,7 @@ struct Measure {
   double accelMax{}; // the worst frame's
   double accelMaxAt{};
   double accelMaxAfter{}; // the worst frame's from Run's `afterWorldUs` on
+  double lastOffUs{};     // the last moment drawn (world) more than 5 cm off the car
 };
 
 double Rms(double sum, int n) { return n > 0 ? std::sqrt(sum / n) : 0.0; }
@@ -307,6 +317,8 @@ Measure Run(const Drive &drive, const Link &link, double seconds,
     posSum += err * err;
     turnSum += turn * turn;
     m.posErrMax = std::max(m.posErrMax, static_cast<double>(err));
+    if (err > 0.05f)
+      m.lastOffUs = static_cast<double>(renderWorld);
     if (calm(frameUs))
       m.calmErrMax = std::max(m.calmErrMax, static_cast<double>(err));
     lastFrame = frameUs;
@@ -450,37 +462,63 @@ TEST_CASE("a hitch of the driver's game: the copy eases, no jump (ride pass 2026
   CHECK(a.calmErrMax < 0.1);
 }
 
-TEST_CASE("a car that stops at a wall stops there in its copy") {
-  // 16 m/s to nothing in 40 ms: what the states' velocities show, the copy
-  // does at once (no settling through the wall), late states or not.
-  constexpr double kSeconds = 14;
+TEST_CASE("a car that hits a wall: its copy stops, scrapes on or rolls back with it") {
+  // 16 m/s to nothing in 40 ms, to 8 m/s scraping on, or stopped and rolling
+  // back at 2 m/s: what the states' velocities show, the copy does at their
+  // pace (what the bound held back paid at it), late states or not; never
+  // braking a car that goes on.
   // Late states (past the 100 ms it is drawn behind): a guess runs on
   // into the wall until the stop is heard, then stops at once and rolls
-  // back slowly (never backwards fast).
+  // back slowly (never backwards fast). What a passenger sees is judged
+  // there: how deep (under 1 m), no jolt after the stop (under 1 g), back
+  // within 5 cm in under 1 s. Not the whole run's position rms: the seeds
+  // whose stop is heard latest (0.7 m deep) roll back over 0.8 s, rms 0.11;
+  // 0.4.0's drawing scores 0.08 there only by snapping back at 200 to
+  // 235 m/s2 (as deep, 0.29 to 0.80 m; back in 351 to 584 ms).
   // Standing there, the driver's long frames (2.5 usual gaps, longer than a
   // standing car's guess lasts) go on its stream: the copy settles gently,
   // never put on its states (a new stream there jolted it 530 m/s2 at
   // 10.42 s, 7f23b7aae; up to 3955 over other seeds). Several seeds: each
   // places the long frames elsewhere.
-  const Drive drive(kSeconds, Wall);
-  constexpr std::uint64_t kStoppedUs = 10'200'000; // the stop (10.04 s) heard and drawn
-  for (const bool late : {false, true}) {
-    for (std::uint64_t seed = 1; seed <= 8; ++seed) {
-      CAPTURE(late);
-      CAPTURE(seed);
-      Link link{.minDelayMs = late ? 90.0 : 20.0,
-                .maxDelayMs = late ? 130.0 : 40.0,
-                .bursts = false,
-                .seed = seed};
-      const auto a = Run(drive, link, kSeconds, kStoppedUs);
-      if (seed == 1)
-        Say(late ? "into a wall, states late" : "into a wall", a);
-      MESSAGE((late ? "into a wall, states late" : "into a wall")
-              << ", seed " << seed << ": worst frame after the stop " << a.accelMaxAfter
-              << " m/s2, of all " << a.accelMax << " at " << a.accelMaxAt << " s");
-      CHECK(a.posErrMax < (late ? 1.0 : 0.3));
-      CHECK(a.posErrRms < 0.1);
-      CHECK(a.accelMaxAfter < kOneG); // settling at kCorrectAccel, never put
+  constexpr double kSeconds = 14;
+  // Judged from 160 ms after the change is over (heard and drawn, late
+  // states too); back within 5 cm from its end.
+  constexpr std::uint64_t kHeardUs = 160'000;
+  struct Hit {
+    const char *name;
+    Motion (*motion)(double);
+    std::uint64_t overUs; // the change of speed over (world)
+  };
+  for (const auto &hit :
+       {Hit{"into a wall", Wall, 10'040'000}, Hit{"scraping a wall", Glance, 10'020'000},
+        Hit{"into a wall and back off it", Rebound, 10'140'000}}) {
+    const Drive drive(kSeconds, hit.motion);
+    for (const bool late : {false, true}) {
+      for (std::uint64_t seed = 1; seed <= 8; ++seed) {
+        CAPTURE(hit.name);
+        CAPTURE(late);
+        CAPTURE(seed);
+        Link link{.minDelayMs = late ? 90.0 : 20.0,
+                  .maxDelayMs = late ? 130.0 : 40.0,
+                  .bursts = false,
+                  .seed = seed};
+        const auto a = Run(drive, link, kSeconds, hit.overUs + kHeardUs);
+        const std::string what = std::string(hit.name) + (late ? ", states late" : "");
+        if (seed == 1)
+          Say(what.c_str(), a);
+        const auto overUs = static_cast<double>(hit.overUs);
+        const double backS = a.lastOffUs > overUs ? (a.lastOffUs - overUs) / 1e6 : 0.0;
+        MESSAGE(what << ", seed " << seed << ": position error rms " << a.posErrRms << " m, max "
+                     << a.posErrMax << " m, back within 5 cm " << backS
+                     << " s after; worst frame after the change " << a.accelMaxAfter
+                     << " m/s2, of all " << a.accelMax << " at " << a.accelMaxAt << " s");
+        CHECK(a.posErrMax < (late ? 1.0 : 0.3));
+        CHECK(a.accelMaxAfter < kOneG); // settling at kCorrectAccel, never put
+        if (late)
+          CHECK(backS < 1.0);
+        else
+          CHECK(a.posErrRms < 0.1);
+      }
     }
   }
 }

@@ -402,6 +402,7 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
   }
   jumped = jumped && m_haveDrawn;
   if (!m_haveDrawn || dt > kResetS || renderUs <= m_samples.front().timeUs || jumped) {
+    m_owedAccel = 0.f;
     m_trace.put = !m_haveDrawn                           ? Put::First
                   : dt > kResetS                         ? Put::Long
                   : renderUs <= m_samples.front().timeUs ? Put::BeforeFirst
@@ -422,14 +423,37 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
     // show is taken at once if it is an impact's, else at its pace.
     const bool sameKind = ref.extrapolated == m_reference.extrapolated &&
                           (!ref.extrapolated || ref.fromSeq == m_reference.fromSeq);
-    const bool impact = !sameKind && ref.accel > kImpactAccel;
+    // Leaving a guess, the change is the states' since the state it came
+    // from, over every state heard since: late states arrive together, and
+    // the pair that held a wall's stop (6.4 m/s to 0) may never be the
+    // reference's own (the copy ran on 3.2 m into the wall at 8 m/s2).
+    float change = ref.change, accel = ref.accel;
+    if (!sameKind && m_reference.extrapolated) {
+      for (const auto &from : m_samples) {
+        if (from.seq != m_reference.fromSeq)
+          continue;
+        const auto &newest = m_samples.back();
+        const float since = Length(Minus(ref.statesVelocity, from.velocity));
+        const float spanS = Seconds(from.timeUs, std::min(renderUs, newest.timeUs));
+        if (since > change && spanS > 0.f) {
+          change = since;
+          accel = std::max(accel, since / spanS);
+        }
+        break;
+      }
+    }
+    const bool impact = !sameKind && accel > kImpactAccel;
     // The frame's step as the engine timed it (the rider's world moves by
     // it on a normal frame): the motion drawn and the speed's change both
     // over it, so the bounds hold as the rider sees them.
     const float moved = stepS >= 0.f && std::isfinite(stepS) ? stepS : std::min(dt, kMaxFrameS);
-    const float shown = sameKind ? std::max(ref.accel, m_reference.accel) * moved
-                        : impact ? ref.change
-                                 : ref.accel * moved;
+    // The pace the states show; what they showed and the bound held back
+    // (m_owed) at the pace they showed it, after their pair has passed (a
+    // stop within one gap: 485 m/s2 for one frame, the rest dropped to
+    // kCorrectAccel, 3.8 m into the wall and back over 2 s).
+    const float pace = std::max(sameKind ? std::max(ref.accel, m_reference.accel) : accel,
+                                sameKind ? m_owedAccel : 0.f);
+    const float shown = impact ? change : pace * moved;
     {
       // What the bound held back is owed, taken in the frames after at the
       // same pace while the reference stays of one kind (a wall's stop
@@ -446,6 +470,7 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
       const auto at = Capped(owed, shown);
       const auto rest = Minus(owed, at);
       m_owed = dt - moved > 0.002f || Length(rest) < kOwedMs ? proto::Vec3{} : rest;
+      m_owedAccel = Length(m_owed) > 0.f ? (impact ? accel : pace) : 0.f;
       auto wanted =
           Wanted(Minus(m_drawnPosition, m_reference.position), kCorrectSpeed, kCorrectAccel);
       // Never backwards while the car moves (a stopped one: slowly).

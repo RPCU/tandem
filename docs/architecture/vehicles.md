@@ -131,11 +131,15 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     (never 500 ms on at full speed and held, as before 0.4.1). The copy
     follows that reference with its position and velocity continuous: what
     the states' velocities show (braking, turning, a wall's stop, taken at
-    once from a guess past 30 m/s²) it does as shown, at the states' own
-    pace; what that pace held back in a frame, from 0.5 m/s
-    (`kOwedMs`; less goes to the correction), is owed and taken in the
-    frames after (dropped, a wall's stop with states on time went 3.5 m
-    through the wall; a frozen driver's chord, which no state shows, is
+    once from a guess past 30 m/s²; leaving a guess, the change counted from
+    the guess's state, over every state heard since: late states arrive
+    together) it does as shown, at the states' own pace; what that pace
+    held back in a frame, from 0.5 m/s (`kOwedMs`; less goes to the
+    correction), is owed and taken in the frames after at the pace the
+    states showed it (`m_owedAccel`; dropped, a wall's stop with states on
+    time went 3.5 m through the wall; paced by the frame's pair alone, it
+    went 3.8 m in once that pair had passed; a car scraping on or rolling
+    back is never braked past what its states show; a frozen driver's chord, which no state shows, is
     owed back as it ends: none taken; a frame the engine moved 2 ms or
     more less than its real time owes nothing, its rest goes to the
     correction); the rest (leaving a
