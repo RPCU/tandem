@@ -153,9 +153,7 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     counted(&Counts::paused);
     return;
   }
-  // The frame's first call of VehicleOf sets how far its copy moves: at most
-  // this frame's world step (#1071).
-  const auto view = Runtime::Get().VehicleOf(ask.owner, step);
+  const auto view = Runtime::Get().VehicleOf(ask.owner);
   if (!view.valid) {
     counted(&Counts::noView);
     return;
