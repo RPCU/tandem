@@ -234,6 +234,19 @@ std::optional<std::string> NormalizeJoinCode(std::string_view text) {
   return code;
 }
 
+std::string CopiedJoinCode(std::string_view text) {
+  constexpr std::string_view kSpace = " \t\r\n";
+  const auto first = text.find_first_not_of(kSpace);
+  if (first == std::string_view::npos)
+    return {};
+  text = text.substr(first, text.find_last_not_of(kSpace) - first + 1);
+  if (text.size() != kJoinCodeSize + 1 || text[3] != '-' ||
+      std::count(text.begin(), text.end(), '-') != 1 || text.find(' ') != std::string_view::npos)
+    return {};
+  const auto code = NormalizeJoinCode(text);
+  return code ? DisplayJoinCode(*code) : std::string();
+}
+
 std::string DisplayJoinCode(std::string_view code) {
   if (code.size() != kJoinCodeSize)
     return std::string(code);

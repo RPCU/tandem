@@ -27,8 +27,8 @@ mark
 loaded 'session: starting as host on UDP 27450' 900
 # Hosted from the co-op menu: a co-op campaign, its world noted.
 expect 'campaign: this world is a co-op campaign' 30
-expect 'coop notice: Co-op join code: [0-9A-Z-]+ \[Session-Code\]' 120
-code=$(since | sed -n 's/.*coop notice: Co-op join code: \([0-9A-Z-]*\) \[Session-Code\].*/\1/p' | tail -1)
+expect 'coop notice: Co-op join code: [0-9A-Z-]+, copied: .*\[Session-CodeCopied\]' 120
+code=$(since | sed -n 's/.*coop notice: Co-op join code: \([0-9A-Z-]*\), copied: .*\[Session-CodeCopied\].*/\1/p' | tail -1)
 shot coop-new-host
 peer join --code "$code" --relay "$RELAY" --mode front --body male
 expect 'joined \(player [0-9]+' 30

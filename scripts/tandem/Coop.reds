@@ -15,9 +15,10 @@
 //   Screen  -> the same for the player's own name and screen | Back
 //   Host    -> Continue | Load game (the game's own load list) | Start a
 //              new co-op game | Back
-//   Join    -> recent hosts (by address, or by code: today's code asked
-//              for)... | Enter a join code | Back (no recent host:
-//              straight to the code's popup)
+//   Join    -> Join with the code in the clipboard, when it holds one |
+//              recent hosts (by address, or by code: today's code asked
+//              for)... | Enter a join code | Back (neither: straight to
+//              the code's popup)
 //   Save    -> Your V from last time (a known host) | Create a new V |
 //              Continue | Load game | Back (the V to join with)
 //   Lobby   -> Public sessions: the sessions listed on the relays (their
@@ -114,6 +115,7 @@ enum TandemCoopAction {
   Public = 28,
   ScreenPage = 29,
   MorePage = 30,
+  JoinCopied = 31,
 }
 
 // One of our entries in a menu's list: the vanilla item data (its label is
@@ -140,6 +142,8 @@ public class TandemMenuItem extends PauseMenuListItemData {
   // LobbyJoin (code, hostName: the session's): why it cannot be joined from
   // here, in words ("" it can).
   public let why: String;
+  // Drawn greyed: a recent host that is away, a session not joinable (Grey).
+  public let grey: Bool;
 }
 
 // What both menus show of the session, and the in-game notices.
@@ -266,6 +270,10 @@ public class TandemCoop {
       if StrLen(code) > 0 {
         // (Without details the code stands above in large letters.)
         ArrayPush(lines, details ? TandemText.FE(english, TandemNative.RelayCodeKept() ? "Status-CodeKept" : "Status-Code", code) : TandemText.T(english, TandemNative.RelayCodeKept() ? "Status-CodeUseKept" : "Status-CodeUse"));
+        if !details {
+          // (A stream, a screen shared: everyone reads it.)
+          ArrayPush(lines, TandemText.T(english, "Status-CodeSeen"));
+        }
       } else if StrLen(relay) > 0 && !Equals(relay, "ready") {
         ArrayPush(lines, TandemText.FE(english, "Status-Relay", TandemText.Reason(relay, english)));
       }
@@ -657,6 +665,10 @@ public class TandemCoopMenu {
   public let hostKey: String;
   public let hostName: String;
   public let lastCode: String;
+  // The Join list: the code its first row joins with (Copied), "" none.
+  public let copiedCode: String;
+  // The Co-op page: the join code was just copied (said in the panel).
+  public let copiedNow: Bool;
   // A recent host joined by its ID (joinable: no code), else "".
   public let joinHostId: String;
   // The address typed in Join by address, probed as it was typed
@@ -821,6 +833,7 @@ public class TandemCoopMenu {
   // own come first).
   public func Build(saves: Int32, inSession: Bool) -> Void {
     ArrayClear(this.items);
+    this.copiedCode = Equals(this.page, TandemCoopPage.Join) ? TandemCoopMenu.Copied() : "";
     this.builtOffer = this.Offered();
     let problems = TandemNative.CompatProblems();
     let status = TandemNative.SessionStatus();
@@ -828,12 +841,18 @@ public class TandemCoopMenu {
     let campaign = TandemCampaignNative.CampaignSave();
     let last = TandemCampaignNative.LastV(this.hostKey);
     if Equals(this.page, TandemCoopPage.Join) {
+      this.AddCopied();
       // The hosts joined before, by address or by a join code (known by
-      // their name: a code changes from session to session).
+      // their name: a code changes from session to session), the latest six
+      // (coopmenu::kRecentShown).
       let recent = TandemNative.RecentHosts();
+      while ArraySize(recent) > 6 {
+        ArrayPop(recent);
+      }
       for host in recent {
         let address = s"\(host.address):\(host.port)";
-        let label = StrLen(host.name) > 0 ? TandemText.F("Menu-Recent", host.name, address) : address;
+        // (Its address only when there is no name to know it by.)
+        let label = StrLen(host.name) > 0 ? host.name : address;
         if StrLen(host.code) > 0 {
           label = TandemText.F("Menu-RecentCode", host.name);
           address = "";
@@ -846,7 +865,7 @@ public class TandemCoopMenu {
         let row = TandemCoopRules.RecentRow(presence, reach);
         let keys = ["", "Menu-RecentJoinable", "Menu-RecentOnline", "Menu-RecentOffline", "Menu-RecentReachable"];
         if row > 0 {
-          label = TandemText.F(keys[row], host.name, address);
+          label = TandemText.F(keys[row], label);
         }
         let item = this.Add("", TandemCoopAction.JoinRecent, label);
         item.target = address;
@@ -856,6 +875,7 @@ public class TandemCoopMenu {
         item.hostId = host.hostId;
         item.presence = presence;
         item.reach = reach;
+        item.grey = row == 3;
       }
     }
     let inside = this.AddSettingRows(inSession);
@@ -872,6 +892,21 @@ public class TandemCoopMenu {
     for action in entries {
       this.AddEntry(action, lastV);
     }
+  }
+
+  // The Join list's first row: a code a friend sent, copied (only offered,
+  // never joined on its own; read as the page is built and at each of its ticks: Offered).
+  // Our own game's is none to join.
+  private func AddCopied() -> Void {
+    if StrLen(this.copiedCode) > 0 {
+      let item = this.Add("", TandemCoopAction.JoinCopied, TandemText.F("Menu-JoinCopied", this.copiedCode));
+      item.code = this.copiedCode;
+    }
+  }
+
+  public static func Copied() -> String {
+    let code = TandemNative.CopiedCode();
+    return Equals(code, TandemNative.RelayCode()) ? "" : code;
   }
 
   // The settings pages' rows (other pages: none). Whether we are in a
@@ -902,6 +937,7 @@ public class TandemCoopMenu {
       item.code = TandemLobby.Code(i);
       item.hostName = TandemLobby.Name(i);
       item.why = why;
+      item.grey = StrLen(why) > 0;
       i += 1;
     }
   }
@@ -938,7 +974,7 @@ public class TandemCoopMenu {
         this.Add("Menu-HostNow", TandemCoopAction.HostNow);
         break;
       case 10:
-        this.Add("Menu-Invite", TandemCoopAction.Invite);
+        this.Add(StrLen(TandemNative.RelayCode()) > 0 ? "Menu-CopyCode" : "Menu-Invite", TandemCoopAction.Invite);
         break;
       case 11:
         this.Add("Menu-Leave", TandemCoopAction.Leave);
@@ -1007,7 +1043,8 @@ public class TandemCoopMenu {
     }
     // The Join list, either menu: its hosts' states, as one number.
     if Equals(this.page, TandemCoopPage.Join) {
-      let sum = 0;
+      // (And a code copied since, or gone.)
+      let sum = Equals(TandemCoopMenu.Copied(), this.copiedCode) ? 0 : -1;
       let recent = TandemNative.RecentHosts();
       for host in recent {
         let state = StrLen(host.hostId) > 0 ? TandemNative.HostPresenceOf(host.hostId) + 1 : TandemNative.AddressReachable(host.address, host.port) + 1;
@@ -1064,18 +1101,7 @@ public class TandemCoopMenu {
       list.Refresh();
       rebuilt = true;
     }
-    if Equals(this.page, TandemCoopPage.Lobby) {
-      // A session not joinable from here: greyed out (its why in its label).
-      let i = 0;
-      while i < list.Size() && i < ArraySize(this.items) {
-        let widget = list.GetItemAt(i);
-        let item = this.items[i];
-        if IsDefined(widget) {
-          widget.SetOpacity(StrLen(item.why) > 0 ? 0.4 : 1.0);
-        }
-        i += 1;
-      }
-    }
+    this.Grey(list);
     if this.OnSettings() {
       let target = this.Pointed(list);
       if StrLen(target) == 0 {
@@ -1086,6 +1112,22 @@ public class TandemCoopMenu {
       this.aboutNote = TandemSettings.Note(target, this.sessionNow);
     }
     return rebuilt;
+  }
+
+  // The Join list's hosts that are away and the public sessions not joinable
+  // from here, greyed (each can still be picked, and says why).
+  private func Grey(list: wref<ListController>) -> Void {
+    if NotEquals(this.page, TandemCoopPage.Join) && NotEquals(this.page, TandemCoopPage.Lobby) {
+      return;
+    }
+    let i = 0;
+    while i < list.Size() && i < ArraySize(this.items) {
+      let widget = list.GetItemAt(i);
+      if IsDefined(widget) {
+        widget.SetOpacity(this.items[i].grey ? 0.4 : 1.0);
+      }
+      i += 1;
+    }
   }
 
   // The row the cursor goes to as the page shows (within the list).
@@ -1351,6 +1393,7 @@ public class TandemCoopMenu {
   // Asks for OnTandemDeferred on the owner next frame; false: no panel to
   // wait on (then the owner switches at once).
   public func Defer(page: TandemCoopPage, owner: ref<IScriptable>, opt cursor: Int32) -> Bool {
+    this.copiedNow = false;
     this.nextPage = page;
     this.nextCursor = cursor;
     this.switching = true;
@@ -1430,6 +1473,9 @@ public class TandemCoopMenu {
       } else if this.inGame && status.role == 1 && status.state == 3 && StrLen(TandemNative.RelayCode()) == 0 {
         // No code: how else friends reach this game.
         ArrayPush(lines, TandemCoop.InviteText());
+      }
+      if this.copiedNow {
+        ArrayPush(lines, TandemText.Get("Invite-Copied"));
       }
       let listed = TandemCoop.ListedLine();
       if (Equals(this.page, TandemCoopPage.Coop) || Equals(this.page, TandemCoopPage.More)) && StrLen(listed) > 0 {
@@ -1832,7 +1878,7 @@ private func TandemNewGame() -> Void {
 @addMethod(SingleplayerMenuGameController)
 private func TandemJoinPage() -> Void {
   let recent = TandemNative.RecentHosts();
-  if ArraySize(recent) == 0 {
+  if ArraySize(recent) == 0 && StrLen(TandemCoopMenu.Copied()) == 0 {
     this.TandemAskAddress();
   } else {
     this.TandemGo(TandemCoopPage.Join);
@@ -1873,6 +1919,15 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Bool {
     }
   } else if Equals(action, TandemCoopAction.EnterAddress) {
     this.TandemAskAddress();
+  } else if Equals(action, TandemCoopAction.JoinCopied) {
+    // As the code typed: then the V to play.
+    TandemNative.Log(s"coop: main menu: the copied code \(item.code)");
+    this.m_tandem.hostKey = TandemCoop.KeyOf(item.code);
+    this.m_tandem.hostName = "";
+    this.m_tandem.lastCode = "";
+    this.m_tandem.joinHostId = "";
+    this.m_tandem.target = item.code;
+    this.TandemGo(TandemCoopPage.Save);
   } else if Equals(action, TandemCoopAction.JoinRecent) {
     this.m_tandem.hostKey = item.hostKey;
     this.m_tandem.hostName = item.hostName;
@@ -2633,6 +2688,13 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Void {
     }
   } else if Equals(action, TandemCoopAction.EnterAddress) {
     this.TandemAskAddress();
+  } else if Equals(action, TandemCoopAction.JoinCopied) {
+    // Joined at once, as the code typed.
+    TandemNative.Log(s"coop: pause menu: the copied code \(item.code)");
+    if !system.CoopJoin(item.code) {
+      GenericMessageNotification.Show(this, TandemText.Get("Menu-Join"), TandemText.Get("Popup-NeedsRelay"), GenericMessageNotificationType.OK);
+    }
+    this.TandemGo(TandemCoopPage.Coop);
   } else if Equals(action, TandemCoopAction.JoinRecent) {
     if item.presence == 2 {
       // Online and open: joined at once by its ID, no code.
@@ -2682,7 +2744,15 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Void {
     this.m_tandemAsideToken = GenericMessageNotification.Show(this, TandemText.Get("Menu-SetAside"), TandemText.F("HostWorld-SetAsideAsk", s"\(waiting)"), GenericMessageNotificationType.YesNo);
     this.m_tandemAsideToken.RegisterListener(this, n"OnTandemSetAsideAnswer");
   } else if Equals(action, TandemCoopAction.Invite) {
-    GenericMessageNotification.Show(this, TandemText.Get("Menu-Invite"), TandemCoop.InviteText(), GenericMessageNotificationType.OK);
+    // The code copied, said in the panel; without a code (or a clipboard
+    // another program holds), how friends reach this game, in a popup.
+    this.m_tandem.copiedNow = TandemNative.CopyCode(TandemNative.RelayCode());
+    if this.m_tandem.copiedNow {
+      TandemNative.Log("coop: pause menu: the join code copied");
+      this.m_tandem.Refresh();
+    } else {
+      GenericMessageNotification.Show(this, TandemText.Get("Menu-Invite"), TandemCoop.InviteText(), GenericMessageNotificationType.OK);
+    }
   } else if Equals(action, TandemCoopAction.Mods) {
     // The names come when the others answer: said in a notice, shown here
     // the next time.
@@ -2798,7 +2868,7 @@ protected cb func OnTandemName(data: ref<inkGameNotificationData>) -> Bool {
 @addMethod(PauseMenuGameController)
 private func TandemJoinPage() -> Void {
   let recent = TandemNative.RecentHosts();
-  if ArraySize(recent) == 0 {
+  if ArraySize(recent) == 0 && StrLen(TandemCoopMenu.Copied()) == 0 {
     this.TandemAskAddress();
   } else {
     this.TandemGo(TandemCoopPage.Join);

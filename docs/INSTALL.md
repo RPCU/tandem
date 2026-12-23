@@ -209,8 +209,9 @@ may join** setting says (Co-op settings, the host's own):
 
 **The join code.** Through a relay (the default), as soon as the relay
 gives your session a code your HUD shows it for a few seconds, "Co-op join
-code: K7Q-2M9". It stays on the pause menu's status panel and in
-**Invite**. Send it to your friends. A code without a host token changes
+code: K7Q-2M9, copied: paste it to your friends": it is in your clipboard.
+It stays on the pause menu's status panel in large letters, and **Copy the
+join code** copies it again. Send it to your friends. A code without a host token changes
 every session (and while you host, as it expires: the panel always shows
 the current one); **New join code** gives a new one at once, which shuts
 out whoever only knew the old one. Once a guest is in, their game finds
@@ -274,8 +275,9 @@ to yourself. An empty `relay =` turns relays off.
 Main menu → Co-op → **Join a game** (or the pause menu's, which joins from
 the world you are in):
 
-1. **Pick the host.** The first time, **Enter a join code** and type the
-   code your friend's game shows (`K7Q-2M9`; the dash is optional). After
+1. **Pick the host.** The first time, copy the code your friend sent you:
+   **Join with K7Q-2M9 (copied)** is the first row. Or **Enter a join code**
+   and type the one their game shows (the dash is optional). After
    that, the hosts you joined are listed. A host that hosts on a relay has
    a badge: **NAME (online: join)** joins in one pick, no code needed;
    **NAME (online, not open to you)** is invite only or full: ask them for

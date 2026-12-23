@@ -104,6 +104,7 @@ add_library(tandem SHARED
   src/revive_natives.cpp
   src/takedown_natives.cpp
   src/coop_natives.cpp
+  src/clipboard.cpp
   src/lobby_natives.cpp
   src/threads.cpp
   src/stall.cpp
@@ -149,7 +150,7 @@ add_library(tandem SHARED
   src/engine/vehiclemove.cpp
   src/engine/casts.cpp
   src/engine/workspots.cpp)
-target_link_libraries(tandem PRIVATE tandem_core RED4ext::SDK iphlpapi version)
+target_link_libraries(tandem PRIVATE tandem_core RED4ext::SDK iphlpapi user32 version)
 target_include_directories(tandem SYSTEM PRIVATE
   "${CMAKE_BINARY_DIR}/sdk-casefix"
   "${CMAKE_SOURCE_DIR}/vendor/RedLib/include"

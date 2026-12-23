@@ -121,6 +121,11 @@ enum class ListedState : std::uint8_t {
 std::optional<std::string> NormalizeJoinCode(std::string_view text);
 // "K7Q2M9" -> "K7Q-2M9", to show to players.
 std::string DisplayJoinCode(std::string_view code);
+// `text` when it is a join code and nothing else, written as one ("K7Q-2M9",
+// its dash in place; spaces and line ends around it aside), as shown to
+// players; "" for anything else. Stricter than NormalizeJoinCode, which
+// takes any six-letter word: this one is read from a clipboard, and offered.
+std::string CopiedJoinCode(std::string_view text);
 // A host token as tandem-relay prints it: 64 hex digits.
 std::optional<RelayToken> ParseRelayToken(std::string_view hex);
 // "name[:port]" (default port kDefaultRelayPort); false when malformed.
