@@ -808,6 +808,11 @@ struct TandemRideFrame : Red::IGameSystem {
   void OnBeforeWorldDetach(RED4ext::world::RuntimeScene *) override { ForgetRideCars(); }
 
   void OnRegisterUpdates(Red::UpdateRegistrar *registrar) override {
+    // A startup problem (Runtime::Blocked: an unsupported game version):
+    // no hook is installed (main.cpp), and neither is this, nor the raw
+    // registrar looked up or called (the C++ review of 2026-12-23).
+    if (Runtime::Get().Blocked())
+      return;
     const auto registerGroup = Registrar();
     if (!registerGroup || !registrar)
       return;
