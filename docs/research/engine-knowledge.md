@@ -326,6 +326,8 @@ found through this table, each number once.
 | 13.446 | The New Game's pages, each a menu scenario chained by `OnAccept`, their controllers `BaseCharacterCreationController`s; what each page's own button does (base game, `SetDifficulty`, `SetLifePath`, body, `ConfirmCustomizedCharacter`, `NextMenu`, the summary's `StartNewGame`), none with a default on PC; the appearance page is also the mirror's in game | `ui.md` |
 | 13.447 | The game's own 0.05 slow motion as a loading screen or a fade to black ends, global: two seconds after it hides its HUD's damage numbers until they are back (a frame after a save's load or a teleport, 3 s at a fast travel's end); set by no script, under a reason none of ours names | `time.md` |
 | 13.448 | A holstered arms item's Quality (`Items.HolsteredFists`, `Gen_Misc`, `RightArm`) is forced at each draw from the drawn arms' (`ForceQualityAndDuplicateStatsShard`, `StatsSystem.ForceModifier`): no added or saved modifier moves it (seven saved +1 piled on it on the trip home, hostworld-leave) | `progression.md` |
+| 13.451 | The engine moves what it drives kinematically in PreBuckets (group 3: `vehicleMoveSystem/Update`, `TransformAnimator/OnTick`; the group registrar 4259268103, the systems registered in groups 3 and 11 on 2.50 and 2.51), before the buckets place what rides it; our script tick moves a copy in PostBuckets, after V is placed in it | `vehicles.md` |
+| 13.452 | A frame's undilated step: `FrameInfo.details->deltaTime` in PreBuckets equals the world's step in normal time, the real time in slow motion (`timeDilation` beside it), 66 ms in a freeze as the world's | `time.md` |
 
 ## Top traps (one line each)
 

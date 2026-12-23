@@ -6,6 +6,7 @@
 #include <condition_variable>
 #include <deque>
 #include <fstream>
+#include <functional>
 #include <mutex>
 #include <system_error>
 #include <thread>
@@ -30,6 +31,8 @@ bool g_stop = false;
 Op g_op = Op::None; // the newest pilot state asked for
 std::string g_line;
 std::deque<std::string> g_commands;
+std::deque<std::function<void()>> g_jobs;
+bool g_running = false; // the thread runs (Start .. Stop)
 std::thread g_thread;
 
 // The first line of the command file, which is then removed; "" when there
@@ -73,9 +76,16 @@ void Run() {
   bool full = false;    // the command queue: said once each time it fills
   std::unique_lock lock(g_lock);
   while (!g_stop) {
-    g_wake.wait_for(lock, kPoll, [] { return g_stop || g_op != Op::None; });
+    g_wake.wait_for(lock, kPoll, [] { return g_stop || g_op != Op::None || !g_jobs.empty(); });
     if (g_stop)
       break;
+    while (!g_jobs.empty()) {
+      auto job = std::move(g_jobs.front());
+      g_jobs.pop_front();
+      lock.unlock();
+      job();
+      lock.lock();
+    }
     const auto op = std::exchange(g_op, Op::None);
     const auto line = std::move(g_line);
     g_line.clear();
@@ -118,6 +128,7 @@ void Start(const std::filesystem::path &commandFile, const std::filesystem::path
   {
     std::scoped_lock lock(g_lock);
     g_stop = false;
+    g_running = true;
   }
   g_thread = std::thread(Run);
 }
@@ -126,10 +137,30 @@ void Stop() {
   {
     std::scoped_lock lock(g_lock);
     g_stop = true;
+    g_running = false;
   }
   g_wake.notify_all();
   if (g_thread.joinable())
     g_thread.join();
+  // What was posted and not run yet: run here, at the unload.
+  std::deque<std::function<void()>> left;
+  {
+    std::scoped_lock lock(g_lock);
+    left.swap(g_jobs);
+  }
+  for (auto &job : left)
+    job();
+}
+
+bool Post(std::function<void()> job) {
+  {
+    std::scoped_lock lock(g_lock);
+    if (!g_running)
+      return false;
+    g_jobs.push_back(std::move(job));
+  }
+  g_wake.notify_one();
+  return true;
 }
 
 std::string TakeCommand() {

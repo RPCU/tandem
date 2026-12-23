@@ -4175,13 +4175,20 @@ std::optional<net::PeerId> Endpoint::PeerOf(proto::PlayerId player) const {
 }
 
 void Endpoint::SendLocalVehicle(proto::VehicleState vehicle) {
+  // When our game read the car (the frame's moment: Runtime::FrameUs), else
+  // now (clock::Stale: none, or not on this session's clock). The
+  // net thread's pass comes some milliseconds after the read, unevenly: a
+  // stamp taken there put that jitter into every step the passengers' copy
+  // draws (at 20 m/s, 2 cm a millisecond). Recorded as the call was before,
+  // with no stamp: a replay (golden traces, recordings) stamps it as it goes.
+  const auto readUs = std::exchange(vehicle.timeUs, 0);
   Record(vehicle);
   if (m_tap)
     m_tap(vehicle);
   if (!IsJoined() || m_ended)
     return;
   vehicle.player = m_you;
-  vehicle.timeUs = HostNowUs();
+  vehicle.timeUs = SessionStamp(readUs);
   const auto due = m_compact
                        ? m_vehicleGate.Offer(vehicle, netcode::StateIntervalUs(NearestOther()))
                        : std::vector<proto::VehicleState>{vehicle};
