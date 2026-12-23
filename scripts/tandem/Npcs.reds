@@ -2153,7 +2153,8 @@ public class TandemNpcs {
   private func LookUpMore(npcs: array<ref<NPCPuppet>>) -> Void {
     let keys: array<Uint64>;
     for npc in npcs {
-      ArrayPush(keys, EntityID.ToHash(npc.GetEntityID()));
+      let id = npc.GetEntityID();
+      ArrayPush(keys, EntityID.ToHash(id));
     }
     let knownKeys: array<Uint64>;
     for known in this.m_known {
