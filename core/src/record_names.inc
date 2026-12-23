@@ -350,6 +350,7 @@
 {0x1ed43be728ull, "Items.FormalJacket_02_basic_02"},
 {0x1ed463ff5full, "PreventionSystem.TandemNotOurs"},
 {0x1ed925976full, "Items.FormalJacket_04_basic_02"},
+{0x1ee148caa5ull, "BaseStatusEffect.BikeKnockdown"},
 {0x1eeceb8b24ull, "MinigameAction.NetworkLootQ003"},
 {0x1f0682b089ull, "weapons.E3_grenade.damageRadius"},
 {0x1f152261dcull, "Condition.AbilityCanUseGrenades"},

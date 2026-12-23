@@ -611,7 +611,9 @@ prompt, rides, and gets off. Built 2026-12-24, not run in game yet.
 - **Who gets it** (`pillion::OfferFor`, through `TandemPillion.Asks`): our
   V asking for the rider's seat of a bike a partner's puppet rides gets the
   back seat when it is free and the bike stands (under 1 m/s), else
-  nothing: a partner is never thrown off its bike. All else is the game's
+  nothing: a partner is never thrown off its bike. The prompt shows
+  whatever the bike's speed: the game keeps that answer from the moment V
+  comes near. All else is the game's
   answer. Two wraps carry it: the prompt's condition
   (`IsNpcMountedInSlotPrereq`) and the mount its use asks for. `Seat` says
   the slot: no message of its own. A passenger whose seat this game's bike
@@ -622,7 +624,10 @@ prompt, rides, and gets off. Built 2026-12-24, not run in game yet.
   (`SetAnimsetOverrideForPassenger`). On a puppet each game sets right what
   those clips do for handlebars out of reach (`pillion::SitBehind`, in
   `engine/posestream.cpp`): the hands on the rider's waist, the knees
-  outside its hips; on the empty seat ahead once the rider got off. From
+  outside its hips; on the empty seat ahead once the rider got off. Our own
+  V's body is set right by the same rule, in first person too
+  (`PoseOwnBehindRider`: its rig has the body's bones; `vehicle pillion arms
+hold|clip|hide` to compare); set right twice, a pose is the same. From
   0.6 s before the entry's end until it gets off (`Holds`), blended over
   0.35 s. Nothing of it travels.
 - **A fall** (`TandemPillion.RiderOff`, `pillion::FallsWith`): the rider
@@ -630,6 +635,8 @@ prompt, rides, and gets off. Built 2026-12-24, not run in game yet.
   or died does when the bike goes 3 m/s or more. Our V then leaves as the
   game takes a rider off its bike: unmounted at once, `BikeKnockdown`,
   thrown with the bike's speed (`Throw`), and says its own `VehicleExit`.
+- **No weapon there**: `GameplayRestriction.NoWeapons`, put on and taken
+  off with the game's own passenger state (`PassengerEvents`, `Wheels.reds`).
 - **The rest is a car's**: a passenger stays when the rider steps off
   (`PassengerSlides`); a rider who disconnects leaves the bike parked with
   its passenger on it; the copy is never removed under a player
@@ -639,8 +646,7 @@ prompt, rides, and gets off. Built 2026-12-24, not run in game yet.
   mock host knocked off).
 - **To see in game**: that V's state machine takes the seat; the height and
   place of the back seat on each kind of bike; whether the leg passes
-  through the rider as it gets on; our own arms in first person (they
-  reach for the handlebars).
+  through the rider as it gets on; our own hands in first person.
 
 ## Open problems
 

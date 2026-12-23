@@ -9,6 +9,7 @@
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
+#include "engine/posestream.hpp"
 #include "engine/slots.hpp"
 
 #include "tandem/pillion.hpp"
@@ -62,6 +63,33 @@ struct TandemBody : Red::IScriptable {
     return at ? Red::Vector4(at->x, at->y, at->z, 1.f) : Red::Vector4(0.f, 0.f, 0.f, 0.f);
   }
 
+  // pillion::Holds: whether the body behind a rider holds it.
+  static bool PillionHolds(bool sitsBehind, bool gettingOff, float left) {
+    return pillion::Holds(sitsBehind, gettingOff, left);
+  }
+  // Game thread: a player's puppet behind a rider holds it (or its empty
+  // seat, `rider` false), or lets go (engine/posestream.hpp).
+  static void PoseBehindRider(std::uint32_t player, bool holds, bool rider, Red::Vector4 seat) {
+    engine::PoseBehindRider(player, holds, rider, seat.X, seat.Y, seat.Z);
+  }
+
+  // The same for our own V.
+  static void PoseOwnBehindRider(Red::Handle<Red::ent::Entity> entity, bool holds, bool rider,
+                                 Red::Vector4 seat) {
+    engine::PoseOwnBehindRider(entity, holds, rider, seat.X, seat.Y, seat.Z);
+  }
+  // (test) its arms there: 0 hold the rider, 1 the game's clip, 2 not drawn.
+  static void PoseOwnBehindArms(std::int32_t mode) { engine::PoseOwnBehindArms(mode); }
+  // pillion::FallsWith, Throw: the rider's hard exit takes the one behind.
+  static bool PillionFalls(std::int32_t kind, float speed) {
+    return kind >= 0 && kind <= static_cast<std::int32_t>(proto::ExitKind::Exploded) &&
+           pillion::FallsWith(static_cast<proto::ExitKind>(kind), speed);
+  }
+  static Red::Vector4 PillionThrow(Red::Vector4 velocity) {
+    const auto at = pillion::Throw({velocity.X, velocity.Y, velocity.Z});
+    return Red::Vector4(at.x, at.y, at.z, 0.f);
+  }
+
   // Names a slot component that is not attached yet and gives it an id of
   // its own (a Clone of another, to be added to the entity being built).
   // "" when done, else why not (nothing changed).
@@ -81,5 +109,11 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemBody, "TandemBody", {
   RTTI_METHOD(PillionOffer);
   RTTI_METHOD(MayTakeInstead);
   RTTI_METHOD(PillionOffset);
+  RTTI_METHOD(PillionHolds);
+  RTTI_METHOD(PoseBehindRider);
+  RTTI_METHOD(PoseOwnBehindRider);
+  RTTI_METHOD(PoseOwnBehindArms);
+  RTTI_METHOD(PillionFalls);
+  RTTI_METHOD(PillionThrow);
   RTTI_METHOD(RenameSlots);
 });

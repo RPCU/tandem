@@ -4,7 +4,10 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <cmath>
 #include <limits>
+#include <string>
 
 using namespace tandem;
 using pillion::Offer;
@@ -70,4 +73,199 @@ TEST_CASE("pillion: every family of bikes has its seat behind the rider, none fo
   }
   CHECK_FALSE(pillion::SeatOffset("sport1_vehicle"));
   CHECK_FALSE(pillion::SeatOffset(""));
+}
+
+TEST_CASE("pillion: the one behind falls with its rider") {
+  using proto::ExitKind;
+  for (const auto kind : {ExitKind::Thrown, ExitKind::Knocked, ExitKind::Exploded}) {
+    CHECK(pillion::FallsWith(kind, 0.f));
+    CHECK(pillion::FallsWith(kind, 30.f));
+  }
+  for (const auto kind : {ExitKind::Bail, ExitKind::Dead}) {
+    CHECK_FALSE(pillion::FallsWith(kind, 0.f));
+    CHECK_FALSE(pillion::FallsWith(kind, pillion::kFallSpeed - 0.1f));
+    CHECK(pillion::FallsWith(kind, pillion::kFallSpeed));
+  }
+  CHECK_FALSE(pillion::FallsWith(ExitKind::Normal, 30.f));
+}
+
+TEST_CASE("pillion: thrown with the bike's speed, never faster than the cap, and up") {
+  const auto slow = pillion::Throw({3.f, -4.f, 0.f});
+  CHECK(slow.x == doctest::Approx(3.f));
+  CHECK(slow.y == doctest::Approx(-4.f));
+  CHECK(slow.z == doctest::Approx(pillion::kThrowUp));
+  const auto fast = pillion::Throw({0.f, 60.f, 0.f});
+  CHECK(fast.y == doctest::Approx(pillion::kThrowMost));
+  const auto bad = pillion::Throw({std::numeric_limits<float>::infinity(), 0.f, 0.f});
+  CHECK(bad.x == 0.f);
+  CHECK(bad.z == pillion::kThrowUp);
+}
+
+// ---- the pose behind the rider ----
+
+namespace {
+std::size_t B(const std::string &name) {
+  const int bone = pose::BoneIndex(name);
+  REQUIRE(bone >= 0);
+  return static_cast<std::size_t>(bone);
+}
+float Apart(const proto::Vec3 &a, const proto::Vec3 &b) {
+  return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) +
+                   (a.z - b.z) * (a.z - b.z));
+}
+proto::Quat AboutX(float angle) { return {std::sin(angle / 2), 0.f, 0.f, std::cos(angle / 2)}; }
+
+// A plain body of our own, standing with its arms down: every bone's frame
+// is the body's (X right, Y forward, Z up).
+pillion::Body PlainBody() {
+  pillion::Body body;
+  body.hips = 1.f;
+  auto &at = body.offset;
+  at[B("Spine")] = {0.f, 0.f, 0.10f};
+  at[B("Spine1")] = at[B("Spine2")] = at[B("Spine3")] = {0.f, 0.f, 0.12f};
+  at[B("Neck")] = {0.f, 0.f, 0.18f};
+  at[B("Neck1")] = at[B("Head")] = {0.f, 0.f, 0.06f};
+  for (const float side : {-1.f, 1.f}) {
+    const std::string n = side < 0.f ? "Left" : "Right";
+    at[B(n + "Shoulder")] = {side * 0.05f, 0.f, 0.12f};
+    at[B(n + "Arm")] = {side * 0.13f, 0.f, 0.f};
+    at[B(n + "ForeArm")] = {0.f, 0.f, -0.29f};
+    at[B(n + "Hand")] = {0.f, 0.f, -0.27f};
+    at[B(n + "UpLeg")] = {side * 0.10f, 0.f, -0.05f};
+    at[B(n + "Leg")] = {0.f, 0.f, -0.45f};
+    at[B(n + "Foot")] = {0.f, 0.f, -0.44f};
+    float row = 0.03f;
+    for (const auto *finger : {"Index", "Middle", "Ring", "Pinky"}) {
+      at[B(n + "InHand" + finger)] = {0.f, row, -0.03f};
+      at[B(n + "Hand" + finger + "1")] = {0.f, 0.f, -0.06f};
+      at[B(n + "Hand" + finger + "2")] = {0.f, 0.f, -0.04f};
+      at[B(n + "Hand" + finger + "3")] = {0.f, 0.f, -0.03f};
+      row -= 0.02f;
+    }
+  }
+  return body;
+}
+
+// As the rider's clip has it: thighs forward, shins back down, the trunk
+// leaning, the arms out to handlebars.
+pose::Pose Riding() {
+  pose::Pose pose;
+  pose.hips = {0.f, 0.f, 0.f};
+  for (const std::string n : {"Left", "Right"}) {
+    pose.local[B(n + "UpLeg")] = AboutX(1.2f);
+    pose.local[B(n + "Leg")] = AboutX(-1.6f);
+    pose.local[B(n + "Arm")] = AboutX(1.5f);
+  }
+  pose.local[B("Spine1")] = AboutX(-0.5f);
+  return pose;
+}
+const proto::Vec3 kSeat{0.f, -0.40f, 0.08f};
+} // namespace
+
+TEST_CASE("pillion: behind a rider the hands go to its waist, not to the handlebars") {
+  const auto body = PlainBody();
+  auto pose = Riding();
+  const auto before = pillion::Places(pose, body);
+  pillion::SitBehind(pose, body, kSeat, 1.f);
+  const auto at = pillion::Places(pose, body);
+  const auto hips = at[pose::kHips];
+  for (const float side : {-1.f, 1.f}) {
+    const auto hand = at[B(side < 0.f ? "LeftHand" : "RightHand")];
+    // the rider's hips are 0.40 m ahead and 0.08 m below ours
+    CHECK(std::abs(hand.x - side * 0.17f) < 0.02f);
+    CHECK(hand.y - hips.y > 0.30f);
+    CHECK(hand.y - hips.y < 0.42f);
+    CHECK(std::abs(hand.z - (hips.z - 0.08f + 0.12f)) < 0.02f);
+    // the elbow outside the arm's line and below the shoulder, never crossed
+    const auto elbow = at[B(side < 0.f ? "LeftForeArm" : "RightForeArm")];
+    CHECK(elbow.x * side > 0.17f);
+    CHECK(elbow.z < at[B(side < 0.f ? "LeftArm" : "RightArm")].z);
+    // the fingers forward along the waist, bent toward the rider
+    const auto knuckle = at[B(side < 0.f ? "LeftHandMiddle1" : "RightHandMiddle1")];
+    const auto tip = at[B(side < 0.f ? "LeftHandMiddle3" : "RightHandMiddle3")];
+    CHECK(knuckle.y > hand.y + 0.05f);
+    CHECK((tip.x - knuckle.x) * side < 0.f);
+  }
+  // the seat of the body, its trunk and its head are the clip's
+  for (const auto *bone : {"Hips", "Spine3", "Head"})
+    CHECK(Apart(at[B(bone)], before[B(bone)]) < 1e-4f);
+}
+
+TEST_CASE("pillion: the feet stay where the clip has them, the knees swing out") {
+  const auto body = PlainBody();
+  auto pose = Riding();
+  const auto before = pillion::Places(pose, body);
+  pillion::SitBehind(pose, body, kSeat, 1.f);
+  const auto at = pillion::Places(pose, body);
+  for (const float side : {-1.f, 1.f}) {
+    const std::string n = side < 0.f ? "Left" : "Right";
+    CHECK(Apart(at[B(n + "Foot")], before[B(n + "Foot")]) < 0.005f);
+    CHECK(at[B(n + "Leg")].x * side > before[B(n + "Leg")].x * side + 0.05f);
+  }
+}
+
+TEST_CASE("pillion: a pose sat behind twice is the same pose") {
+  const auto body = PlainBody();
+  auto once = Riding();
+  pillion::SitBehind(once, body, kSeat, 1.f);
+  auto twice = once;
+  pillion::SitBehind(twice, body, kSeat, 1.f);
+  const auto a = pillion::Places(once, body), b = pillion::Places(twice, body);
+  for (std::size_t bone = 0; bone < pose::kBones; ++bone)
+    CHECK(Apart(a[bone], b[bone]) < 0.003f);
+}
+
+TEST_CASE("pillion: no bone changes its length, whatever the seat") {
+  const auto body = PlainBody();
+  for (const auto &seat : {kSeat, proto::Vec3{0.f, -0.1f, 0.f}, proto::Vec3{0.f, -1.5f, 0.5f}}) {
+    auto pose = Riding();
+    pillion::SitBehind(pose, body, seat, 1.f);
+    const auto at = pillion::Places(pose, body);
+    for (std::size_t bone = 0; bone < pose::kBones; ++bone) {
+      const auto &q = pose.local[bone];
+      const float n = q.i * q.i + q.j * q.j + q.k * q.k + q.r * q.r;
+      CHECK(n == doctest::Approx(1.f).epsilon(0.001));
+      REQUIRE(std::isfinite(at[bone].x + at[bone].y + at[bone].z));
+    }
+    CHECK(Apart(at[B("LeftArm")], at[B("LeftForeArm")]) == doctest::Approx(0.29f).epsilon(0.001));
+    CHECK(Apart(at[B("LeftForeArm")], at[B("LeftHand")]) == doctest::Approx(0.27f).epsilon(0.001));
+  }
+}
+
+TEST_CASE("pillion: getting on and off, the hands move without a jump") {
+  const auto body = PlainBody();
+  const auto clip = Riding();
+  auto last = pillion::Places(clip, body);
+  float weight = 0.f, most = 0.f;
+  for (int frame = 0; frame < 60; ++frame) {
+    weight = pillion::SettleWeight(weight, frame < 30, 1.f / 60.f);
+    auto pose = clip;
+    pillion::SitBehind(pose, body, kSeat, weight);
+    const auto at = pillion::Places(pose, body);
+    most = std::max(most, Apart(at[B("RightHand")], last[B("RightHand")]));
+    last = at;
+  }
+  CHECK(weight == 0.f);
+  CHECK(most < 0.06f); // m a frame at 60 a second: about 3 m/s
+  auto pose = clip;
+  pillion::SitBehind(pose, body, kSeat, 0.f);
+  CHECK(pose.local == clip.local);
+}
+
+TEST_CASE("pillion: with the rider gone the hands rest on its empty seat, lower and nearer") {
+  const auto body = PlainBody();
+  auto holding = Riding(), alone = Riding();
+  pillion::SitBehind(holding, body, kSeat, 1.f);
+  pillion::SitBehind(alone, body, kSeat, 1.f, 1.f);
+  const auto with = pillion::Places(holding, body), without = pillion::Places(alone, body);
+  CHECK(without[B("LeftHand")].z < with[B("LeftHand")].z - 0.08f);
+  CHECK(std::abs(without[B("LeftHand")].x) < std::abs(with[B("LeftHand")].x));
+}
+
+TEST_CASE("pillion: it holds from the end of getting on until it gets off") {
+  CHECK_FALSE(pillion::Holds(false, false, 0.f));
+  CHECK_FALSE(pillion::Holds(true, false, 1.5f)); // the leg still going over
+  CHECK(pillion::Holds(true, false, 0.3f));
+  CHECK(pillion::Holds(true, false, 0.f));
+  CHECK_FALSE(pillion::Holds(true, true, 0.f));
 }

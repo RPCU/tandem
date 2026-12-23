@@ -67,6 +67,10 @@ public class TandemPuppet {
   public let seatMoveUntil: Float;
   public let seatMoveCar: EntityID;
   public let seatMoveSlot: CName;
+  // On the back of a bike (TandemPillion.DriveHold): it holds its rider, or
+  // the empty seat ahead when `pillionRider` is false.
+  public let pillionHolds: Bool;
+  public let pillionRider: Bool;
   public let seatMoveOut: Bool;
   public let seatFromFoot: Bool;
   public let hardExitAt: Float;
@@ -156,6 +160,9 @@ public class TandemSystem extends ScriptableSystem {
   private let m_lastPosition: Vector4;
   private let m_haveLast: Bool;
   public let m_probe: ref<TandemProbe>;
+  // Our V on the back of a bike (TandemPillion.DriveOwn).
+  public let m_pillionHolds: Bool;
+  public let m_pillionRider: Bool;
   public let m_bodies: ref<TandemBodies>;
   public let m_joins: array<ref<TandemJoin>>;
   // The players away, their places kept (session.md, "Away"): named when
@@ -1815,6 +1822,7 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_bodies) {
       this.m_bodies.Tick();
     }
+    TandemPillion.DriveOwn(this);
     TandemNative.PerfMark(8);
     this.HandleEvents();
     this.SpawnJoined();

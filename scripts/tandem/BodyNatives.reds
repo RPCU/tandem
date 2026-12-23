@@ -20,6 +20,18 @@ public native class TandemBody extends IScriptable {
   public static native func MayTakeInstead(bike: Bool, driverSeat: Bool, askedDriverSeat: Bool) -> Bool
   // pillion::SeatOffset by the bike's seating template (W 0: no room known).
   public static native func PillionOffset(family: CName) -> Vector4
+  // pillion::Holds: whether the body behind a rider holds it.
+  public static native func PillionHolds(sitsBehind: Bool, gettingOff: Bool, left: Float) -> Bool
+  // Game thread: a player's puppet behind a rider holds it (or its empty
+  // seat, `rider` false), or lets go (engine/posestream.hpp).
+  public static native func PoseBehindRider(player: Uint32, holds: Bool, rider: Bool, seat: Vector4) -> Void
+  // The same for our own V.
+  public static native func PoseOwnBehindRider(entity: ref<Entity>, holds: Bool, rider: Bool, seat: Vector4) -> Void
+  // (test) its arms there: 0 hold the rider, 1 the game's clip, 2 not drawn.
+  public static native func PoseOwnBehindArms(mode: Int32) -> Void
+  // pillion::FallsWith, Throw: the rider's hard exit takes the one behind.
+  public static native func PillionFalls(kind: Int32, speed: Float) -> Bool
+  public static native func PillionThrow(velocity: Vector4) -> Vector4
   // Names a slot component that is not attached yet and gives it an id of
   // its own (a Clone of another, to be added to the entity being built):
   // "" when done, else why not (nothing changed).

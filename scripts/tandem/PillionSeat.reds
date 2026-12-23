@@ -44,7 +44,10 @@ public abstract class TandemPillion {
   // Our V asks for `slot` of `vehicle` (its prompt, or the prompt's use):
   // 0 the game's own answer, 1 the back seat, 2 nothing (pillion::Offer).
   // Only reads: a prompt's conditions may be asked on a job thread.
-  public static func Asks(game: GameInstance, vehicle: ref<VehicleObject>, slot: CName) -> Int32 {
+  // `prompt`: whether to show it, whatever the bike's speed: the game keeps
+  // that answer from the moment V comes near, and asks again only when
+  // someone gets on or off; its use asks for the speed.
+  public static func Asks(game: GameInstance, vehicle: ref<VehicleObject>, slot: CName, prompt: Bool) -> Int32 {
     if TandemNative.You() == 0u || !IsDefined(vehicle as BikeObject) || NotEquals(slot, TandemPillion.RiderSlot()) {
       return 0;
     }
@@ -59,7 +62,93 @@ public abstract class TandemPillion {
     let partner = EntityID.IsDefined(info.childId) && system.PlayerOfPuppet(info.childId) != 0u;
     let has = TandemPillion.Has(vehicle);
     let free = has && TandemVehicles.FreeFor(game, vehicle, TandemPillion.Slot(), player.GetEntityID());
-    return TandemBody.PillionOffer(true, partner, has, free, Vector4.Length(vehicle.GetLinearVelocity()));
+    return TandemBody.PillionOffer(true, partner, has, free, prompt ? 0.0 : Vector4.Length(vehicle.GetLinearVelocity()));
+  }
+
+  // The back seat from the rider's on this bike (W 0: none known).
+  public static func OffsetOf(vehicle: wref<VehicleObject>) -> Vector4 {
+    let family = n"None";
+    let record = IsDefined(vehicle) ? vehicle.GetRecord() : null;
+    if IsDefined(record) && IsDefined(record.VehDataPackage()) {
+      family = record.VehDataPackage().SeatingTemplateOverride();
+    }
+    return TandemBody.PillionOffset(family);
+  }
+
+  // Each tick, a player's puppet: behind a rider it holds the rider's waist
+  // (or the empty seat ahead once the rider got off), from the end of its
+  // getting on until it gets off (core pillion::Holds, SitBehind).
+  public static func DriveHold(system: ref<TandemSystem>, puppet: ref<TandemPuppet>) -> Void {
+    let game = system.GetGameInstance();
+    let sits = EntityID.IsDefined(puppet.seatedIn) && Equals(puppet.seatedSlot, TandemPillion.Slot());
+    let bike = sits ? GameInstance.FindEntityByID(game, puppet.seatedIn) as BikeObject : null;
+    let moving = puppet.seatMoveUntil > 0.0;
+    let holds = TandemBody.PillionHolds(IsDefined(bike), moving && puppet.seatMoveOut, moving ? puppet.seatMoveUntil - system.Now() : 0.0);
+    let rider = holds && VehicleComponent.IsSlotOccupied(game, puppet.seatedIn, TandemPillion.RiderSlot());
+    if Equals(holds, puppet.pillionHolds) && (!holds || Equals(rider, puppet.pillionRider)) {
+      return;
+    }
+    puppet.pillionHolds = holds;
+    puppet.pillionRider = rider;
+    TandemBody.PoseBehindRider(puppet.player, holds, rider, TandemPillion.OffsetOf(bike));
+    TandemNative.Log(s"pillion: player \(puppet.player) \(!holds ? "lets go" : rider ? "holds the rider" : "holds the empty seat ahead")");
+  }
+
+  // Our V sits behind the rider of a bike.
+  public static func Behind(game: GameInstance, player: ref<GameObject>) -> Bool {
+    let slot = n"None";
+    let car: wref<VehicleObject>;
+    return IsDefined(player) && VehicleComponent.GetVehicle(game, player, car) && IsDefined(car as BikeObject) && VehicleComponent.GetMountedSlotName(game, player, slot) && Equals(slot, TandemPillion.Slot());
+  }
+
+  // Each tick, our own V: the same, in first person too, from the moment
+  // its state machine has it seated (gamePSMVehicle Passenger 3).
+  public static func DriveOwn(system: ref<TandemSystem>) -> Void {
+    let game = system.GetGameInstance();
+    let player = GetPlayer(game);
+    let behind = TandemPillion.Behind(game, player);
+    if !behind && !system.m_pillionHolds {
+      return;
+    }
+    let car: wref<VehicleObject>;
+    if behind {
+      VehicleComponent.GetVehicle(game, player, car);
+    }
+    let psm = behind ? GameInstance.GetBlackboardSystem(game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine) : null;
+    let holds = IsDefined(psm) && psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vehicle) == EnumInt(gamePSMVehicle.Passenger);
+    let rider = holds && VehicleComponent.IsSlotOccupied(game, car.GetEntityID(), TandemPillion.RiderSlot());
+    if Equals(holds, system.m_pillionHolds) && (!holds || Equals(rider, system.m_pillionRider)) {
+      return;
+    }
+    system.m_pillionHolds = holds;
+    system.m_pillionRider = rider;
+    TandemBody.PoseOwnBehindRider(player, holds, rider, TandemPillion.OffsetOf(car));
+    TandemNative.Log(s"pillion: our V \(!holds ? "lets go" : rider ? "holds the rider" : "holds the empty seat ahead")");
+  }
+
+  // A partner left its vehicle the hard way (Wheels.reds OnExit): our V
+  // behind it on that bike comes off with it (core pillion::FallsWith), as
+  // the game takes a rider knocked off its bike: out of the seat at once,
+  // knocked down, thrown on (CollisionExitingEvents, final-2.51.reds 550577).
+  public static func RiderOff(wheels: ref<TandemWheelsSync>, system: ref<TandemSystem>, rider: Uint32, kind: Int32, velocity: Vector4) -> Void {
+    let game = system.GetGameInstance();
+    let player = GetPlayer(game);
+    let car: wref<VehicleObject>;
+    if !TandemPillion.Behind(game, player) || !VehicleComponent.GetVehicle(game, player, car) {
+      return;
+    }
+    if system.CopyOwner(car.GetEntityID()) != rider || !TandemBody.PillionFalls(kind, Vector4.Length(velocity)) {
+      return;
+    }
+    wheels.OurExit(car, false, true, false, false);
+    TandemVehicles.PutOut(game, player);
+    let thrown = TandemBody.PillionThrow(velocity);
+    StatusEffectHelper.ApplyStatusEffect(player, t"BaseStatusEffect.BikeKnockdown", car.GetEntityID());
+    let impulse = new PSMImpulse();
+    impulse.id = n"impulse";
+    impulse.impulse = thrown;
+    player.QueueEvent(impulse);
+    TandemNative.Log(s"pillion: player \(rider) came off its bike (kind \(kind), \(Vector4.Length(velocity)) m/s): our V falls with it");
   }
 
   // (test) "vehicle pillion": our V behind the partner on the nearest bike
@@ -72,7 +161,7 @@ public abstract class TandemPillion {
     for puppet in puppets {
       let bike = GameInstance.FindEntityByID(game, puppet.seatedIn) as BikeObject;
       if IsDefined(player) && IsDefined(bike) && Vector4.Distance(player.GetWorldPosition(), bike.GetWorldPosition()) < 6.0 {
-        let offer = TandemPillion.Asks(game, bike, TandemPillion.RiderSlot());
+        let offer = TandemPillion.Asks(game, bike, TandemPillion.RiderSlot(), false);
         let seat = TandemVehicles.SeatInCar(bike, TandemPillion.Slot());
         let rider = TandemVehicles.SeatInCar(bike, TandemPillion.RiderSlot());
         TandemNative.Log(s"vehicle pillion: player \(puppet.player)'s \(TandemNames.Of(bike.GetRecordID())): offer \(offer), back seat read \(seat.W > 0.0) at \(seat.X) \(seat.Y) \(seat.Z), the rider's at \(rider.X) \(rider.Y) \(rider.Z)");
@@ -163,7 +252,7 @@ public class TandemPillionSeat extends ScriptableService {
 @wrapMethod(IsNpcMountedInSlotPrereq)
 public const func IsFulfilled(game: GameInstance, context: ref<IScriptable>) -> Bool {
   let vehicle = context as VehicleObject;
-  if IsDefined(vehicle) && TandemPillion.Asks(game, vehicle, this.slotName) == 1 {
+  if IsDefined(vehicle) && TandemPillion.Asks(game, vehicle, this.slotName, true) == 1 {
     return this.isCheckInverted;
   }
   return wrappedMethod(game, context);
@@ -180,7 +269,7 @@ protected final func MountEntityToSlot(parentID: EntityID, childId: EntityID, sl
     wrappedMethod(parentID, childId, slot, mountType);
     return;
   }
-  let answer = TandemPillion.Asks(vehicle.GetGame(), vehicle, slot);
+  let answer = TandemPillion.Asks(vehicle.GetGame(), vehicle, slot, false);
   if answer == 2 {
     TandemNative.Log("pillion: the bike is a partner's and its back seat is not to be had: our V stays on foot");
     return;

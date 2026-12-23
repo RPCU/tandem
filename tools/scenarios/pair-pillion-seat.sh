@@ -26,6 +26,7 @@ expect "player $pid: gets into seat_back_left the engine.s way" 10
 pause 1 # settle: the shots catch the body getting on
 shotpair pair-pillion-seat-on
 expect "player $pid: in its seat seat_back_left" 10
+expect "pillion: player $pid holds the rider" 5
 await_value behind '~' ' seat_back_left ' 15 mounted player "$pid"
 reject 'degraded: fallback seat move'
 pcmd vehicle camera medium
@@ -51,6 +52,7 @@ shotpair pair-pillion-seat-stopped
 pgame pilot run tools/pilot/routines/leave-car.pilot >"$out/pilot-partner-off.log" 2>&1 ||
   fail "the partner did not get off: $(tail -2 "$out/pilot-partner-off.log" | tr '\n' ' ')"
 expect "player $pid: gets out of seat_back_left the engine.s way" 10
+expect "pillion: player $pid lets go" 5
 expect "player $pid: out of its seat \(the engine.s exit over\)" 10
 query pback mounted player "$pid"
 expect_value "$pback" = none

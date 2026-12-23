@@ -1,0 +1,115 @@
+// The seat behind a bike's rider (scripts/tandem/PillionSeat.reds) outside
+// the game: who the game's own prompt leads there, and which seat a body
+// that asks for one gets. The rules are core's (tests/pillion_test.cpp);
+// here, that the script reads the bike and its rider into them rightly.
+
+public class VmBike extends BikeObject {
+  public let vmRecord: TweakDBID;
+
+  public func GetRecordID() -> TweakDBID {
+    return this.vmRecord;
+  }
+}
+
+public abstract class VmStubsPillion {
+  // The bike was built with the back seat ("hasBack").
+  public static func VehicleObject_HasOccupantSlot(slotName: CName) -> Bool {
+    return TandemVmGetInt("hasBack") == 1 && Equals(slotName, n"seat_back_left");
+  }
+
+  public static func VehicleObject_GetLinearVelocity() -> Vector4 {
+    return Vector4(Cast<Float>(TandemVmGetInt("bikeSpeed")), 0.0, 0.0, 0.0);
+  }
+
+  public static func VehicleObject_GetAIComponent() -> ref<AIVehicleAgent> {
+    return null;
+  }
+
+  // Who sits where on the bike 8810: "rider" and "behind" are the ids of
+  // the bodies in the two seats (0: nobody).
+  public static func IMountingFacility_GetMountingInfoSingleWithIds(opt childId: EntityID, opt parentId: EntityID, opt slotId: MountingSlotId) -> MountingInfo {
+    let info: MountingInfo;
+    let who = Equals(slotId.id, n"seat_front_left") ? TandemVmGetInt("rider") : Equals(slotId.id, n"seat_back_left") ? TandemVmGetInt("behind") : 0;
+    if who > 0 && parentId == EntityID.FromHash(8810ul) {
+      info.childId = EntityID.FromHash(Cast<Uint64>(who));
+      info.parentId = EntityID.FromHash(8810ul);
+      info.slotId = slotId;
+    }
+    return info;
+  }
+
+  // As core/src/pillion.cpp answers.
+  public static func TandemBody_PillionOffer(bike: Bool, partnerRides: Bool, hasBack: Bool, backFree: Bool, speed: Float) -> Int32 {
+    if !bike || !partnerRides {
+      return 0;
+    }
+    return hasBack && backFree && speed < 1.0 ? 1 : 2;
+  }
+
+  public static func TandemBody_MayTakeInstead(bike: Bool, driverSeat: Bool, askedDriverSeat: Bool) -> Bool {
+    return !bike || !driverSeat || askedDriverSeat;
+  }
+}
+
+public class TandemVmTestPillion {
+  // Player 1's puppet (7001) on its bike at a stand, our V (9001) beside it.
+  private static func Scene() -> ref<VmBike> {
+    VmScene.Reset();
+    TandemVmSetInt("you", 2);
+    TandemVmSetInt("hasBack", 1);
+    TandemVmSetInt("bikeSpeed", 0);
+    TandemVmSetInt("rider", 7001);
+    TandemVmSetInt("behind", 0);
+    VmScene.Player(9001ul, new Vector4(1.5, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let puppet = new TandemPuppet();
+    puppet.player = 1u;
+    puppet.id = EntityID.FromHash(7001ul);
+    ArrayPush(system.m_puppets, puppet);
+    let bike = new VmBike();
+    bike.vmRecord = t"Vehicle.v_sportbike2_arch_player";
+    TandemVmPlace(bike, EntityID.FromHash(8810ul), new Vector4(0.0, 0.0, 0.0, 1.0), 0.0);
+    return bike;
+  }
+
+  private static func Asked(bike: ref<VmBike>, prompt: Bool) -> Int32 {
+    return TandemPillion.Asks(GetGameInstance(), bike, n"seat_front_left", prompt);
+  }
+
+  public static func TestThePromptLeadsBehindAPartner() -> Void {
+    let bike = TandemVmTestPillion.Scene();
+    TandemVmEqualInt(TandemVmTestPillion.Asked(bike, false), 1, "the seat behind the partner");
+    TandemVmSetInt("rider", 7777);
+    TandemVmEqualInt(TandemVmTestPillion.Asked(bike, false), 0, "an NPC rides it: the game's own answer");
+    TandemVmSetInt("rider", 0);
+    TandemVmEqualInt(TandemVmTestPillion.Asked(bike, false), 0, "nobody rides it: the game's own answer");
+    TandemVmSetInt("rider", 7001);
+    TandemVmSetInt("you", 0);
+    TandemVmEqualInt(TandemVmTestPillion.Asked(bike, false), 0, "no session: the game's own answer");
+  }
+
+  public static func TestAPartnerIsNeverThrownOff() -> Void {
+    let bike = TandemVmTestPillion.Scene();
+    TandemVmSetInt("behind", 7002);
+    TandemVmEqualInt(TandemVmTestPillion.Asked(bike, false), 2, "a third player sits behind: nothing");
+    TandemVmSetInt("behind", 0);
+    TandemVmSetInt("hasBack", 0);
+    TandemVmEqualInt(TandemVmTestPillion.Asked(bike, false), 2, "a bike with no back seat: nothing");
+    TandemVmSetInt("hasBack", 1);
+    TandemVmSetInt("bikeSpeed", 9);
+    TandemVmEqualInt(TandemVmTestPillion.Asked(bike, false), 2, "it rides past: not used");
+    TandemVmEqualInt(TandemVmTestPillion.Asked(bike, true), 1, "and still shown: the game keeps that answer when it stops");
+  }
+
+  public static func TestTheSeatABodyGets() -> Void {
+    let bike = TandemVmTestPillion.Scene();
+    let game = GetGameInstance();
+    let me = EntityID.FromHash(9001ul);
+    TandemVmAssert(Equals(TandemPillion.SeatFor(game, bike, n"seat_back_left", me), n"seat_back_left"), "a passenger: behind the rider");
+    TandemVmAssert(Equals(TandemPillion.SeatFor(game, bike, n"seat_front_left", me), n"None"), "the rider's own seat is not a passenger's");
+    TandemVmSetInt("behind", 7002);
+    TandemVmAssert(Equals(TandemPillion.SeatFor(game, bike, n"seat_back_left", me), n"None"), "taken");
+    TandemVmAssert(Equals(TandemPillion.OrHandlebars(bike, n"seat_back_left", n"seat_front_left"), n"None"), "never the handlebars instead");
+    TandemVmAssert(Equals(TandemPillion.OrHandlebars(bike, n"seat_front_left", n"seat_front_left"), n"seat_front_left"), "the rider's, when it is the rider");
+  }
+}
