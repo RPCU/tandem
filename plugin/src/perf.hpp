@@ -51,6 +51,11 @@ inline constexpr const char *kTickSections[] = {
     "npc proxies",
     "npc ledger",
     "npc check",
+    // Inside "npc share": the NPCs admitted to the shared world this round
+    // (Admit), and the once-a-second walk over the NPCs that came into the
+    // world (RefreshUnlisted). Share marks "npc share" again after each.
+    "npc admit",
+    "npc unlisted",
 };
 inline constexpr std::size_t kTickSectionCount = std::size(kTickSections);
 
@@ -64,6 +69,19 @@ enum class Work : std::size_t {
   Count,
 };
 
+// Counts the script notes for the tick (TandemNative.PerfNote), named on a
+// slow tick's line.
+enum class TickNote : std::size_t {
+  Admitted = 0, // NPCs admitted to the shared world in this tick's share round
+  Attached,     // NPCs that came into the world, kept for the unlisted walk
+  Around,       // NPCs the share round looked at
+  Tried,        // candidates the share round asked Admit about (held back ones too)
+  Count,
+};
+
+// A tick this long or longer is logged on its own line (test games only).
+inline constexpr std::uint64_t kSlowTickUs = 50'000;
+
 class Perf {
 public:
   static Perf &Get();
@@ -71,6 +89,12 @@ public:
   // Game thread: the tick's section `section` begins (0: the tick begins,
   // -1: it ends); the time since the last mark goes to the section before.
   void Mark(int section);
+  // Game thread: a count for this tick (the last one given wins).
+  void Note(TickNote note, std::int32_t value);
+  // A test game (tandem.ini `test = on`): each tick of kSlowTickUs or more
+  // gets a line of its own (when, which section, the npc parts, the notes),
+  // at most one a second, whatever the log level.
+  void SetSlowTicks(bool on) { m_slowTicks = on; }
   // Any thread: `us` of `work`.
   void Add(Work work, std::uint64_t us);
   // A summary of what was counted since the last report (and reset).
@@ -96,6 +120,15 @@ private:
   std::array<Slot, kTickSectionCount> m_sections;
   std::array<Slot, static_cast<std::size_t>(Work::Count)> m_work;
   Slot m_tick; // the whole tick
+  // This tick's time in each section (game thread), added to the slots when
+  // it ends: a section marked twice in a tick counts once, its parts summed.
+  std::array<std::uint64_t, kTickSectionCount> m_tickUs{};
+  std::array<bool, kTickSectionCount> m_tickMarked{};
+  std::array<std::int32_t, static_cast<std::size_t>(TickNote::Count)> m_notes{-1, -1, -1, -1};
+  void EndTick(std::uint64_t now, bool ended);
+  bool m_slowTicks{false};
+  std::uint64_t m_slowLoggedUs{};
+  std::uint32_t m_slowSkipped{};
   int m_section{-1};
   std::uint64_t m_sectionStartUs{}, m_tickStartUs{};
   std::atomic<std::uint64_t> m_reportedUs{};
