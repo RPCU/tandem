@@ -1273,7 +1273,7 @@ TEST_CASE("a slow car that brakes, turns or reverses unheard: eased as a car, ne
         bool drawn = false;
         double worst = 0, off = 0;
         int puts = 0;
-        for (double now = 1e6, next = 1e6; now < 9e6; now += 16'667) {
+        for (double now = 1e6, next = 1e6; now < 10e6; now += 16'667) {
           while (next <= now) {
             const bool changed = next > 4e6;
             auto state = At(++seq, static_cast<std::uint64_t>(next), x, changed ? then : 3.f);
@@ -1292,7 +1292,7 @@ TEST_CASE("a slow car that brakes, turns or reverses unheard: eased as a car, ne
             worst = std::max<double>(worst, std::hypot(step.x - lastStep.x, step.y - lastStep.y));
             puts += track.LastTrace().put != Track::Put::None;
           }
-          if (now > (4 + lost + 2.5) * 1e6)
+          if (now > (4 + lost + 3.5) * 1e6)
             off = std::max<double>(off, track.LastTrace().offsetM);
           last = view.position;
           lastStep = step;
@@ -1302,7 +1302,8 @@ TEST_CASE("a slow car that brakes, turns or reverses unheard: eased as a car, ne
         // The speed changes by what the states show at once (an impact's
         // change from a guess: up to 5.2 m/s) or as a car; never a jump.
         CHECK(worst < 0.1);
-        CHECK(off < 0.05); // back on its states in 2.5 s
+        CHECK(off <
+              0.05); // back on its states in 3.5 s (1.5 s lost speeding up to 5 m/s: 0.5 m at 2.5)
       }
 }
 

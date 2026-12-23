@@ -178,6 +178,8 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     (`kTurnSnapRad`) and its driver still in it (`SeatChanged`, from the
     `Seat` on the wire),
     goes on settling, never put.
+    It eases straight back: through a wall or a parked car between, as
+    before 0.4.1 (a limit). Scenario `ride-lossy`.
     A state with a velocity of 1000 m/s or more is dropped (`Sane`). Each start over (a
     stamp not past the newest, a new stream), put (first drawn, a frame
     over `kResetS`, before the first state, a jump, past `kSnapM`), moment
