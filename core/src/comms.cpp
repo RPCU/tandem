@@ -211,7 +211,15 @@ std::vector<Change> Board::Add(const proto::Mark &mark, std::uint64_t nowUs) {
     const auto asked = std::ranges::find_if(m_shown, [&](const Shown &shown) {
       return shown.mark.from != mark.from && shown.untilUs > nowUs && SameThing(shown.mark, mark);
     });
-    if (asked != m_shown.end()) {
+    if (asked != m_shown.end() && mark.from < asked->mark.from && !isTarget(asked->mark) &&
+        asked->mark.kind != proto::MarkKind::Danger && nowUs - asked->sinceUs < kCrossingUs) {
+      // They crossed: neither saw the other's. The lower player's is the mark
+      // in every game, the other's the answer, whichever came first here.
+      Shown crossed = *asked;
+      crossed.answers.clear();
+      Hide(asked, out, orphans);
+      orphans.push_back(std::move(crossed));
+    } else if (asked != m_shown.end()) {
       std::erase_if(asked->answers,
                     [&](const Shown &answer) { return answer.mark.from == mark.from; });
       asked->answers.push_back(std::move(added));

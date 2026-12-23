@@ -102,6 +102,9 @@ struct Change {
 // rule: a game without it shows both marks, and nothing on the wire differs.
 class Board {
 public:
+  // Two pings of one thing this close crossed on the way: nobody looks, aims
+  // and answers a ping so soon after seeing it.
+  static constexpr std::uint64_t kCrossingUs = 400'000;
   std::vector<Change> Add(const proto::Mark &mark, std::uint64_t nowUs);
   std::vector<Change> Expire(std::uint64_t nowUs);
   // Its sender left (or vanished), or the session ended.
