@@ -36,12 +36,14 @@ CAPTION_TIME = 2.5  # a caption's time on screen, at most
 
 class Shot:
     def __init__(self, kind, clips, ins, length):
-        self.kind = kind  # shot | split | card
+        self.kind = kind  # shot | split | card | title
         self.clips = clips
         self.ins = ins
         self.length = length
         self.speeds = []  # (at, length, factor)
         self.flash = False
+        self.dip = False
+        self.text = ""  # (card, title) its line
         self.low = False
         self.gamma = 1.0
         self.music = 1.0
@@ -68,6 +70,9 @@ class Shot:
         return sum(length * factor for _, length, factor in self.pieces())
 
 
+OPTIONS = ("speed", "flash", "dip", "low", "gamma", "music", "game", "caption", "label", "frame")
+
+
 def read_timeline(path):
     shots, settings = [], {"bpm": 120.0, "fade_in": 0.5, "fade_out": 1.0}
     for number, line in enumerate(open(path, encoding="utf-8"), 1):
@@ -88,8 +93,10 @@ def read_timeline(path):
             elif kind == "split":
                 shot = Shot("split", words[1:3], [float(words[3]), float(words[4])], float(words[5]))
                 rest = words[6:]
-            elif kind == "card":
-                shot, rest = Shot("card", [], [], float(words[1])), words[2:]
+            elif kind in ("card", "title"):
+                shot, rest = Shot(kind, [], [], float(words[1])), words[2:]
+                if rest and rest[0] not in OPTIONS:
+                    shot.text = rest.pop(0)
             else:
                 raise ValueError("unknown line " + kind)
             while rest:
@@ -99,6 +106,8 @@ def read_timeline(path):
                     rest = rest[3:]
                 elif option == "flash":
                     shot.flash = True
+                elif option == "dip":
+                    shot.dip = True
                 elif option == "low":
                     shot.low = True
                 elif option == "gamma":
@@ -431,9 +440,21 @@ def edit(shots, settings, total, clips, stand_ins, out):
 
     for n_shot, shot in enumerate(shots):
         tag = f"s{n_shot}"
+        if shot.kind == "title":
+            # The opening card: the name, and its line under it.
+            title = (f"color=c=0x07090c:s={W}x{H}:r={FPS}:d={shot.length},format=yuv420p,"
+                     f"drawtext=fontfile='{title_font}':text='tandem':x=(w-tw)/2:y=(h-th)/2-70:fontsize=150:fontcolor=white,"
+                     f"drawbox=x=(iw-360)/2:y=ih/2+40:w=360:h=6:color={ACCENT}:t=fill,"
+                     f"drawtext=fontfile='{caption_font}':text='{esc(shot.text)}':x=(w-tw)/2:y=h/2+80:fontsize=56:fontcolor=white,"
+                     f"fade=out:st={shot.length - 0.3:.3f}:d=0.3,setsar=1[{tag}v]")
+            filters.append(title)
+            filters.append(f"anullsrc=r={RATE}:cl=stereo,atrim=duration={shot.length}[{tag}a]")
+            vlabels.append(f"[{tag}v]")
+            alabels.append(f"[{tag}a]")
+            continue
         if shot.kind == "card":
             card = (f"color=c=0x07090c:s={W}x{H}:r={FPS}:d={shot.length},format=yuv420p,"
-                    f"drawtext=fontfile='{title_font}':text='tandem 0.4.0':x=(w-tw)/2:y=250:fontsize=130:fontcolor=white,"
+                    f"drawtext=fontfile='{title_font}':text='{esc(shot.text or "tandem")}':x=(w-tw)/2:y=250:fontsize=130:fontcolor=white,"
                     f"drawbox=x=(iw-360)/2:y=440:w=360:h=6:color={ACCENT}:t=fill,"
                     f"drawtext=fontfile='{caption_font}':text='Co-op for Cyberpunk 2077':x=(w-tw)/2:y=500:fontsize=64:fontcolor=white,"
                     f"drawtext=fontfile='{caption_font}':text='github.com/RPCU/tandem':x=(w-tw)/2:y=620:fontsize=52:fontcolor={ACCENT},"
@@ -454,6 +475,8 @@ def edit(shots, settings, total, clips, stand_ins, out):
                 sounds.append(a)
             lift = f"eq=gamma={shot.gamma:.2f}," if shot.gamma != 1.0 else ""
             chain = f"{''.join(halves)}hstack=inputs=2,{lift}{GRADE},drawbox=x={W // 2 - 3}:y=0:w=6:h={H}:color=black:t=fill"
+            if shot.dip:
+                chain += ",fade=in:st=0:d=0.25"
             for side, label in enumerate(shot.labels):
                 chain += (f",drawtext=fontfile='{caption_font}':text='{esc(label)}':x={side * W // 2}+({W // 2}-tw)/2:y={H - 110}:fontsize=34"
                           f":fontcolor=white:shadowcolor=black@0.7:shadowx=2:shadowy=2")
@@ -466,6 +489,8 @@ def edit(shots, settings, total, clips, stand_ins, out):
             chain = f"{v}{lift}{GRADE}"
             if shot.flash:
                 chain += ",fade=in:st=0:d=0.15:color=white"
+            if shot.dip:
+                chain += ",fade=in:st=0:d=0.25"
             filters.append(caption(shot, chain) + f",format=yuv420p,setsar=1[{tag}v]")
             filters.append(f"{a}anull[{tag}a]")
         vlabels.append(f"[{tag}v]")
