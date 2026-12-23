@@ -300,7 +300,7 @@ VehicleTrack::Reference VehicleTrack::ReferenceAt(std::uint64_t renderUs) const 
   return ref;
 }
 
-VehicleView VehicleTrack::At(std::uint64_t renderUs) {
+VehicleView VehicleTrack::At(std::uint64_t renderUs, float maxMoveS) {
   if (m_asBefore)
     return AtBefore(renderUs);
   VehicleView view;
@@ -327,10 +327,12 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs) {
     const bool sameKind = ref.extrapolated == m_reference.extrapolated &&
                           (!ref.extrapolated || ref.fromSeq == m_reference.fromSeq);
     const bool impact = !sameKind && ref.accel > kImpactAccel;
-    const float shown = sameKind ? std::max(ref.accel, m_reference.accel) * dt
+    // The frame's step in our world (the rider's): the motion drawn and the
+    // speed's change both over it, so the bounds hold as the rider sees them.
+    const float moved = std::clamp(std::min({dt, kMaxFrameS, maxMoveS}), 0.f, kMaxFrameS);
+    const float shown = sameKind ? std::max(ref.accel, m_reference.accel) * moved
                         : impact ? ref.change
-                                 : ref.accel * dt;
-    const float moved = std::min(dt, kMaxFrameS);
+                                 : ref.accel * moved;
     {
       const auto at = Capped(Minus(ref.velocity, m_reference.velocity), shown);
       auto wanted =
@@ -345,7 +347,7 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs) {
       }
       const auto from = Plus(m_drawnVelocity, at);
       const auto velocity =
-          Plus(from, Capped(Minus(Plus(ref.velocity, wanted), from), kCorrectAccel * dt));
+          Plus(from, Capped(Minus(Plus(ref.velocity, wanted), from), kCorrectAccel * moved));
       auto position = Plus(m_drawnPosition, Scaled(Plus(m_drawnVelocity, velocity), moved / 2.f));
       const float off = Length(Minus(position, ref.position));
       if (off > kSnapM || (off < 0.001f && Length(Minus(velocity, ref.velocity)) < 0.01f)) {
@@ -362,7 +364,8 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs) {
           pose::Multiply(m_drawnOrientation, pose::Conjugate(m_reference.orientation)));
       const auto wanted = Wanted(turnOff, kTurnSettleRate, kTurnSettleAccel);
       const auto from = Plus(m_drawnSpin, at);
-      const auto rate = Plus(from, Capped(Minus(Plus(spin, wanted), from), kTurnSettleAccel * dt));
+      const auto rate =
+          Plus(from, Capped(Minus(Plus(spin, wanted), from), kTurnSettleAccel * moved));
       auto orientation = Spun(m_drawnOrientation, Scaled(Plus(m_drawnSpin, rate), 0.5f), moved);
       const float off = pose::Angle(orientation, ref.orientation);
       if (off > kTurnSnapRad || (off < 0.0002f && Length(Minus(rate, spin)) < 0.002f)) {

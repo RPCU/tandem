@@ -513,8 +513,14 @@ public:
   // ride's early move (engine/ride_frame.cpp) and the script's position and
   // orientation natives, sees the same moment and the track advances once.
   // Before any engine frame is counted: within kVehicleViewReuseUs.
+  // `worldStepS`: our world's step this frame (the engine's FrameInfo
+  // deltaTime): the copy moves no more than that (0, a world paused: it
+  // stays; sync::VehicleTrack::At). Only the frame's first call advances
+  // the track, so only its value counts; a later caller's is ignored (a 0
+  // there freezes nothing). Unknown: kMaxFrameS.
   static constexpr std::uint64_t kVehicleViewReuseUs = 1'000;
-  sync::VehicleView VehicleOf(proto::PlayerId player);
+  sync::VehicleView VehicleOf(proto::PlayerId player,
+                              float worldStepS = sync::VehicleTrack::kMaxFrameS);
   // Our V's ride (scripts/tandem/Transit.reds), game -> net (newest only);
   // the others' rides, net -> game (latest + count; kind None: none).
   void SubmitLocalTransit(const proto::Transit &transit);

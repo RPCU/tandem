@@ -111,12 +111,16 @@ public:
 
   void Push(const proto::VehicleState &state);
   // Where the car is drawn at `renderUs` (host clock, the body's delay
-  // applied). Called once a frame: the copy moves on from the last one.
-  VehicleView At(std::uint64_t renderUs);
+  // applied). Called once a frame: the copy moves on from the last one, by
+  // at most `maxMoveS` of motion, our world's step this frame (a frame long
+  // in real time whose world the engine moved less: the copy goes no
+  // faster than our world; 0, a world paused: it stays), and changes speed
+  // at its bounds over that step. What it lost to it is caught up after.
+  VehicleView At(std::uint64_t renderUs, float maxMoveS = kMaxFrameS);
   // The same, the moment smoothed (RenderClock): `targetUs` on the host
   // clock, `localUs` our own clock now.
-  VehicleView Draw(std::uint64_t localUs, std::uint64_t targetUs) {
-    return At(m_clock.At(localUs, targetUs));
+  VehicleView Draw(std::uint64_t localUs, std::uint64_t targetUs, float maxMoveS = kMaxFrameS) {
+    return At(m_clock.At(localUs, targetUs), maxMoveS);
   }
   bool Empty() const { return m_samples.empty(); }
   // (tests) Drawn as before 0.4.1: the orientation slerped between the two

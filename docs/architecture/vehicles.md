@@ -132,8 +132,10 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     the states' velocities show (braking, turning, a wall's stop, taken at
     once from a guess past 30 m/s²) it does as shown; the rest (leaving a
     guess, a hitch of the driver's game that froze its car while the clock
-    ran, a hitch of ours whose frame moves the copy 0.1 s at most) at
-    8 m/s² (4 rad/s²) at most, never backwards while the car moves; 20 m or
+    ran, a hitch of ours: a frame moves the copy by our world's step, the
+    engine's, 0.1 s at most and nothing while paused, `VehicleOf`'s
+    `worldStepS`, the frame's first call's) at
+    8 m/s² (4 rad/s²) at most over that step, never backwards while the car moves; 20 m or
     1 rad off: put there (`VehicleTrack::kCorrectAccel`, `kSnapM`). Before
     0.4.1 a fade started at 6 m/s (a 389 m/s² jolt) and a driver's 486 ms
     hitch ran the copy 6.4 m on and snapped it back (ride passes,

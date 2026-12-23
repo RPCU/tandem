@@ -94,6 +94,40 @@ TEST_CASE("a copy follows a correction at under 1 g, and is put back only metres
   CHECK(view.position.x == doctest::Approx(track.ReferenceAt(t + 20'000).position.x));
 }
 
+TEST_CASE("a copy moves no faster than our world: a short world step, a world paused") {
+  using Track = sync::VehicleTrack;
+  Track track;
+  // 15 m/s, states every 33 ms, drawn every 16 ms.
+  std::uint64_t t = 1'000'000;
+  for (std::uint32_t seq = 1; seq <= 150; ++seq, t += 33'000)
+    track.Push(At(seq, t, 15.f * static_cast<float>(t - 1'000'000) / 1e6f, 15.f));
+  std::uint64_t us = 1'100'000;
+  for (; us < 1'500'000; us += 16'000)
+    track.At(us);
+  // A frame 377 ms long in real time whose world moved 33 ms: the copy goes
+  // 33 ms on at 15 m/s, not the 0.1 s a frame may move, nor 377 ms.
+  const float before = track.At(us).position.x;
+  us += 377'000;
+  const auto hitch = track.At(us, 0.033f);
+  CHECK(hitch.position.x - before == doctest::Approx(15.f * 0.033f).epsilon(0.05));
+  CHECK(hitch.velocity.x == doctest::Approx(15.f).epsilon(0.02)); // no change of speed
+  // Paused (a world step of 0): it stays.
+  us += 16'000;
+  const auto paused = track.At(us, 0.f);
+  CHECK(paused.position.x == hitch.position.x);
+  // Then it catches up on the states at under 1 g, forward.
+  float lastV = paused.velocity.x, worst = 0.f;
+  for (us += 16'000; us < t - 100'000; us += 16'000) {
+    const auto view = track.At(us, 0.016f);
+    worst = std::max(worst, std::abs(view.velocity.x - lastV) / 0.016f);
+    CHECK(view.velocity.x > 13.f); // caught up going on, never held back
+    lastV = view.velocity.x;
+  }
+  CHECK(worst < Track::kCorrectAccel + 0.5f);
+  CHECK(track.At(us, 0.016f).position.x ==
+        doctest::Approx(track.ReferenceAt(us).position.x).epsilon(0.001));
+}
+
 TEST_CASE("a state no car can be in is dropped: not finite, or beyond any world") {
   sync::VehicleTrack track;
   const float nan = std::numeric_limits<float>::quiet_NaN();

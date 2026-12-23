@@ -1002,7 +1002,7 @@ void Runtime::PushRemoteVehicle(const proto::VehicleState &vehicle) {
   m_vehicles[vehicle.player].Push(vehicle);
 }
 
-sync::VehicleView Runtime::VehicleOf(proto::PlayerId player) {
+sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float worldStepS) {
   const auto localUs = net::NowUs();
   const auto now = HostNowUs();
   std::lock_guard _(m_tracksLock);
@@ -1024,8 +1024,8 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player) {
   drawn.frame = frame;
   drawn.localUs = localUs;
   drawn.view = m_vehicleSmoothing.load(std::memory_order_relaxed)
-                   ? car->second.Draw(localUs, target)
-                   : car->second.At(target);
+                   ? car->second.Draw(localUs, target, worldStepS)
+                   : car->second.At(target, worldStepS);
   return drawn.view;
 }
 

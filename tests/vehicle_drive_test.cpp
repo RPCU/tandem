@@ -12,7 +12,8 @@
 // error, and the copy's own pitch, roll and yaw accelerations and its
 // linear acceleration less the true car's own (its physics, on its world's
 // time: a hitch is no acceleration of the car), each frame's step on the
-// passenger's world time (a frame at most kMaxFrameS). Both ways: as
+// passenger's world time (a hitch's as the engine gives it, at most
+// kMaxFrameS; the copy is given it too: VehicleTrack::At). Both ways: as
 // before 0.4.1 (stamped when the net thread sent it, slerped, on at full
 // speed, faded, snapped past 5 m), and as now.
 
@@ -271,15 +272,23 @@ Measure Run(const Drive &drive, const Link &link, double seconds) {
   double posSum = 0, turnSum = 0;
   std::size_t delivered = 0;
   std::uint64_t lastFrame = 0;
+  double worldStep = sync::VehicleTrack::kMaxFrameS;
   for (double frame = kStartUs + 2e6; frame < endUs - 1e6;) {
     const auto frameUs = static_cast<std::uint64_t>(frame);
     while (delivered < packets.size() && packets[delivered].arrivalUs <= frameUs)
       track.Push(packets[delivered++].state);
-    const auto view = track.Draw(frameUs, frameUs - kDelayUs);
+    // Our world's step to this frame, as the engine gives it (a hitch's
+    // world moves less than its real time).
+    const auto view = track.Draw(frameUs, frameUs - kDelayUs, static_cast<float>(worldStep));
+    const double since =
+        lastFrame ? std::min(worldStep, static_cast<double>(sync::VehicleTrack::kMaxFrameS)) : 0.0;
     double step = rng.In(12'500, 20'833);
+    worldStep = step / 1e6;
     for (const auto &h : link.passengerHitches)
-      if (frame < h.atUs && h.atUs <= frame + step)
+      if (frame < h.atUs && h.atUs <= frame + step) {
+        worldStep = ((h.atUs - frame) + h.worldUs) / 1e6;
         step = (h.atUs - frame) + h.realUs;
+      }
     frame += step;
     // Guessed frames count too: leaving a guess is where a jolt was.
     if (!view.valid) {
@@ -298,9 +307,6 @@ Measure Run(const Drive &drive, const Link &link, double seconds) {
     m.posErrMax = std::max(m.posErrMax, static_cast<double>(err));
     if (calm(frameUs))
       m.calmErrMax = std::max(m.calmErrMax, static_cast<double>(err));
-    const double since = lastFrame ? std::min((frameUs - lastFrame) / 1e6,
-                                              static_cast<double>(sync::VehicleTrack::kMaxFrameS))
-                                   : 0.0;
     lastFrame = frameUs;
     samples.push_back({frameUs, since, view.position, AnglesOf(view.orientation)});
     if (samples.size() < 3)
