@@ -113,6 +113,17 @@ message changed, no version bump.
   gun out is in the seat's combat at once, as vanilla's `EnteringEvents`
   makes it (`drawnWeapon`). Tests read the mode as a state: `test query
 weapons` (ours as said), `weapons player N` (theirs as heard).
+- **The grip watch** (test = on, `GripWatch.reds`): ten times a second,
+  each other V's puppet's item in `AttachmentSlots.WeaponRight`
+  (WeaponLeft: the left hand) against its slot component's `RightHand`
+  and `WeaponRight` slots; over 0.1 m from both for 0.5 s is `grip watch:
+player P's item off its right hand` (one reading may lag a moving hand
+  by a frame). Each change of state (on foot, crouched, in a car or on a
+  bike with its seat and mode, the item) logs every position, the
+  weapon's muzzle with them (on the weapon's own bones: where its mesh is
+  drawn). It came of a partner's pistol drawn 40 cm from its puppet's
+  hand, leaning out of our car (2026-12-23); `pair-hand-grip` walks the
+  states.
 - **The vehicle's own weapons** (2.0's mounted guns and missiles, the
   Basilisk's cannon). The game tells every shot to the vehicle
   (`VehicleComponent.OnWeaponShootEvent`, a `VehicleMountedWeaponShootEvent`
