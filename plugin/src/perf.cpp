@@ -79,16 +79,19 @@ void Perf::EndTick(std::uint64_t now, bool ended) {
         std::string parts;
         for (std::size_t i = 0; i < kTickSectionCount; ++i) {
           const std::string_view name = kTickSections[i];
-          if (m_tickMarked[i] && (name == "npcs" || name.starts_with("npc ")))
+          if (m_tickMarked[i] &&
+              (name == "npcs" || name.starts_with("npc ") || name.starts_with("puppets")))
             parts += std::format("{}{} {:.2f}", parts.empty() ? "" : ", ", name, ms(m_tickUs[i]));
         }
         const auto note = [this](TickNote n) { return m_notes[static_cast<std::size_t>(n)]; };
         log::Always("perf: slow tick {:.2f} ms, slowest section {} {:.2f} ms; npc parts: {}; "
-                    "admitted {} of {} tried, around {}, attached {}; {} slow tick(s) not logged "
-                    "before",
+                    "admitted {} of {} tried, around {}, attached {}, known {}, listed {}, "
+                    "scaled {}, sampled {}; {} slow tick(s) not logged before",
                     ms(tickUs), kTickSections[worst], ms(m_tickUs[worst]),
                     parts.empty() ? "none" : parts, note(TickNote::Admitted), note(TickNote::Tried),
-                    note(TickNote::Around), note(TickNote::Attached), m_slowSkipped);
+                    note(TickNote::Around), note(TickNote::Attached), note(TickNote::Known),
+                    note(TickNote::Listed), note(TickNote::Scaled), note(TickNote::Sampled),
+                    m_slowSkipped);
         m_slowLoggedUs = now;
         m_slowSkipped = 0;
       }

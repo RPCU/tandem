@@ -790,6 +790,11 @@ public class TandemNpcAnims {
     return false;
   }
 
+  // Whether the last sampling round (Due) was the 2 s full read.
+  public func SlowRound() -> Bool {
+    return this.m_slow;
+  }
+
   // One shared NPC, four times a second. Its first time: everything, sent.
   // Every 2 s, and once a moment after an event: everything, sent when it
   // differs from what was sent; a state, a weapon or a workspot found

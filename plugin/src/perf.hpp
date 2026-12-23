@@ -56,6 +56,26 @@ inline constexpr const char *kTickSections[] = {
     // world (RefreshUnlisted). Share marks "npc share" again after each.
     "npc admit",
     "npc unlisted",
+    // Inside "npc share" too (the second probe, pair-crowd-crossings
+    // 2026-12-23: 28 of 32 slow ticks there, no admission): UpdateQuiet,
+    // DropReborn, Around, Budget, the ShareListed calls, HoldBackDue, Sweep
+    // and the sends; what is left in "npc share" is the round's own loop.
+    "npc quiet",
+    "npc reborn",
+    "npc around",
+    "npc budget",
+    "npc listed",
+    "npc holdback",
+    "npc sweep",
+    "npc send",
+    // Inside "puppets" (which keeps the ride watch): CheckPuppets, the
+    // street, its lights, the police, trespass, the wheels.
+    "puppets check",
+    "puppets street",
+    "puppets lights",
+    "puppets police",
+    "puppets trespass",
+    "puppets wheels",
 };
 inline constexpr std::size_t kTickSectionCount = std::size(kTickSections);
 
@@ -76,6 +96,10 @@ enum class TickNote : std::size_t {
   Attached,     // NPCs that came into the world, kept for the unlisted walk
   Around,       // NPCs the share round looked at
   Tried,        // candidates the share round asked Admit about (held back ones too)
+  Scaled,       // 1: the share round scaled enemies (twice a second)
+  Sampled,      // the share round's animation sampling: 0 none, 1 (4 Hz), 2 the 2 s full read
+  Listed,       // NPCs the share round gave ShareListed
+  Known,        // NPCs we run (m_known) as the round began
   Count,
 };
 
@@ -124,7 +148,8 @@ private:
   // it ends: a section marked twice in a tick counts once, its parts summed.
   std::array<std::uint64_t, kTickSectionCount> m_tickUs{};
   std::array<bool, kTickSectionCount> m_tickMarked{};
-  std::array<std::int32_t, static_cast<std::size_t>(TickNote::Count)> m_notes{-1, -1, -1, -1};
+  std::array<std::int32_t, static_cast<std::size_t>(TickNote::Count)> m_notes{-1, -1, -1, -1,
+                                                                              -1, -1, -1, -1};
   void EndTick(std::uint64_t now, bool ended);
   bool m_slowTicks{false};
   std::uint64_t m_slowLoggedUs{};

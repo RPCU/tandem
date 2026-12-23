@@ -570,7 +570,9 @@ public class TandemNpcs {
     if now - this.m_last >= 0.1 {
       this.m_last = now;
       this.m_lastNear = now;
+      this.SharePart(34);
       this.UpdateQuiet();
+      this.SharePart(27);
       this.Share();
     } else if now - this.m_lastNear >= TandemNpcs.NearInterval() {
       this.m_lastNear = now;
@@ -1722,7 +1724,10 @@ public class TandemNpcs {
       return;
     }
     let pools = GameInstance.GetStatPoolsSystem(this.m_game);
+    TandemNative.PerfNote(7, ArraySize(this.m_known));
+    this.SharePart(35);
     this.DropReborn();
+    this.SharePart(27);
     for known in this.m_known {
       known.seen = false;
     }
@@ -1746,7 +1751,10 @@ public class TandemNpcs {
     let sampling = this.m_anims.Due(this.m_now);
     // Enemy scaling, twice a second, in a session only (not the recorder's).
     let scaling = this.m_you != 0u && this.m_scaling.Due(this.m_now);
+    this.NoteRound(sampling, scaling);
+    this.SharePart(36);
     let around = this.Around(player, this.OtherVs(watched));
+    this.SharePart(27);
     TandemNative.PerfNote(2, ArraySize(around));
     let here = player.GetWorldPosition();
     // Inside another world (cyberspace, a braindance) the NPCs are that
@@ -1757,7 +1765,9 @@ public class TandemNpcs {
     this.m_roundRiders = 0;
     let ledger = TandemNpcRules.LedgerOn(hides, this.m_you, this.m_ledger.On(), TandemRegions.DeathsNear(here.X, here.Y, here.Z, 2000.0));
     // No more than a receiver's puppet slots hold, the nearest first.
+    this.SharePart(37);
     let verdicts = this.Budget(around, here, riding, watched);
+    this.SharePart(27);
     let knowns = this.m_budgetKnown;
     let i = 0;
     this.m_roundAdmitted = 0;
@@ -1795,19 +1805,26 @@ public class TandemNpcs {
         known.seen = true;
       }
       if (listed & 2) != 0 {
+        this.SharePart(38);
         this.ShareListed(npc, known, player, watched, vs, pools, sampling, scaling, carrier);
+        this.SharePart(27);
       }
       this.m_focus.Note(npc, ours, this.m_you);
     }
     TandemNative.PerfNote(0, this.m_roundAdmitted);
     TandemNative.PerfNote(3, tried);
     this.m_focus.Round();
+    this.SharePart(39);
     this.HoldBackDue(hides);
+    this.SharePart(27);
     this.SayBudget(verdicts);
     // Not listed: dead (a corpse stays known, reported dead once, until it
     // goes), or gone.
+    this.SharePart(40);
     this.Sweep(player);
+    this.SharePart(41);
     this.m_riders = riders + this.m_roundRiders;
+    TandemNative.PerfNote(6, ArraySize(this.m_shareIds));
     TandemNative.SendNpcStates(this.m_shareIds, this.m_sharePositions, this.m_shareOrientations, this.m_shareDetected);
     this.m_rounds += 1;
     if this.m_rounds % 2 == 0 {
@@ -2019,6 +2036,14 @@ public class TandemNpcs {
     }
   }
 
+  // What the round does besides its every-round work, for the slow tick's
+  // line (perf.hpp TickNote: 4 scaled, 5 sampled: 1 the 4 Hz sample, 2 the
+  // 2 s full read).
+  private func NoteRound(sampling: Bool, scaling: Bool) -> Void {
+    TandemNative.PerfNote(4, scaling ? 1 : 0);
+    TandemNative.PerfNote(5, !sampling ? 0 : this.m_anims.SlowRound() ? 2 : 1);
+  }
+
   private func RefreshUnlisted(here: Vector4, found: array<ref<NPCPuppet>>, others: array<Vector4>) -> Void {
     let system = TandemSystem.Of(this.m_game);
     let attitudes = IsDefined(system) ? system.Attitudes() : null;
@@ -2057,7 +2082,7 @@ public class TandemNpcs {
       }
     }
     this.m_attachedIds = kept;
-    this.SharePart(27);
+    this.SharePart(36);
     let unlisted = ArraySize(this.m_unlisted);
     if unlisted != this.m_unlistedLogged {
       this.m_unlistedLogged = unlisted;
