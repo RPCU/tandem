@@ -546,6 +546,9 @@ role_file() {
   # KEY=VALUE below (host_world=on, the hostworld-* scenarios') comes after
   # it and wins.
   text+="host_world = off"$'\n'
+  # ping_tip = off, as tools/game.sh role writes: no hint of the ping key on
+  # a test's screen (ping-tip turns it on).
+  text+="ping_tip = off"$'\n'
   for extra in "$@"; do
     [[ $extra == *=* ]] || die "not KEY=VALUE: $extra"
     text+="${extra%%=*} = ${extra#*=}"$'\n'
