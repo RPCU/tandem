@@ -1,6 +1,7 @@
 # Two games, the three shops a guest may use apart from the host since their story writes are muted (research story.md §13.436): the Kabuki bar's barman, the Japantown junk shop (his shop's service point pin run on the way) and Zane each start for the partner's V as mixed as it crosses his gate on foot (then put at his counter), their writes muted and closures counted, his shop opened through his own hub and closed, his muted facts unchanged and no quest resumed; a vendor whose default dialogue is off in the partner's save skipped, saying so; beside the Kabuki netrunner (a quest's, refused) the notice once per visit; screenshot pairs
 # shellcheck shell=bash disable=SC2317,SC2154,SC2034
 # needs two games
+# regression: passed in game 2026-12-23 00:55, the three shops trading (instances a and c)
 # Our V stays at HOST_AT (niwaki-plaza by default: 690 m or more from
 # each shop, past the 190 m that end a group), the partner's world leads
 # where it stands. Its spots, from the sectors (testing.md, Fixtures):

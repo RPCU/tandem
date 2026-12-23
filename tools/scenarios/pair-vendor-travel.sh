@@ -1,6 +1,7 @@
 # Two games: the partner in Viktor's shop while the host is taken far (a quest's teleport): it goes along only once its shop's screen is closed, never under it, and its world runs after
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-22 22:27 (instances a and c)
 # travel.md, "Screens over the world": a far move's loading screen hid a
 # ripperdoc's screen without its close, its stop of the partner's world
 # (VendorStash) stayed (pair-listen-guest 2026-12-22, research time.md

@@ -1,6 +1,7 @@
 # Start a new co-op game (main menu): the game's own New Game, then hosting once the new V's world loads, its join code on screen, and the mock player joins by it. Through the harness's own relay on this machine (relay_here; RELAY=HOST:PORT another)
 # spends the game: the new V's world (its lifepath start, the Watson lockdown) is no test save; saves = off keeps the instance's save untouched, and the next scenario's start loads it again
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-22 23:45 (instance a)
 ensure host
 relay_here
 ini="$dir/red4ext/plugins/tandem/tandem.ini"
