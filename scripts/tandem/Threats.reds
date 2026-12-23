@@ -878,7 +878,11 @@ public final static func AttackWithWeapon(context: ScriptExecutionContext, recor
     let target = ScriptExecutionContext.GetArgumentObject(context, n"CombatTarget");
     let owner = ScriptExecutionContext.GetOwner(context);
     if IsDefined(owner) && TandemThreats.IsPuppet(target) {
-      let attack = IsDefined(record) ? record.Attack() : null;
+      // Not `c ? … : null` (research re.md §13.406).
+      let attack: wref<Attack_Record> = null;
+      if IsDefined(record) {
+        attack = record.Attack();
+      }
       let reach = IsDefined(record) ? record.AttackRange() : -1.0;
       TandemNative.LogDebug(s"threats: npc \(EntityID.ToDebugStringDecimal(owner.GetEntityID()))'s attack \(IsDefined(attack) ? TandemNames.Of(attack.GetID()) : "none") starts at puppet \(EntityID.ToDebugStringDecimal(target.GetEntityID())) \(Vector4.Distance(owner.GetWorldPosition(), target.GetWorldPosition())) m off, \(TandemThreats.FacingOff(owner, target)) degrees off its facing, reach \(reach): \(EnumInt(outcome))");
       let effect = attack as Attack_GameEffect_Record;

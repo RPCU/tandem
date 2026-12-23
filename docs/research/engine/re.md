@@ -862,9 +862,25 @@ imm32` (`Handle_DecWeakRef` 42 times, `Memory_Vault_Free` 7,
 - Where it bites: any wref destination that may hold an object (a loop's
   local, a field, a function's returned wref assigned into such a slot).
   A fresh local is harmless (releasing an empty handle). The game's own
-  scripts have the pattern in a few places, ours had 48; written as an if
-  since, and `tools/scripts-wrefnull.py` (run by `scripts:check`) refuses
-  it in our code from the compiled bundle's decompile.
+  2.51 scripts have the pattern once (`gameuiChatBoxGameController.ShowChatBox`,
+  a fresh local), ours had 48; written as an if since, and
+  `tools/scripts-wrefnull.py` (run by `scripts:check`) refuses it in our
+  code from the compiled bundle's decompile. It missed our @wrapMethod
+  bodies until 2026-12-23 (the decompile names each `wrapper$N`): two
+  fresh locals there (`HitReactionComponent.ProcessHitReactionZone`,
+  `AISubActionAttackWithWeapon.AttackWithWeapon`), written as ifs.
+- The same release on another path (2026-12-23 20:52:56, instance a,
+  rc-041b, 2.51; read from the minidump, no tandem frame on any working
+  thread): a job thread's NPC condition (`0x142401540`: the item type of
+  the item in a slot, frames `0x141aee4d0`, `0x1428c2010`, `0x141accae0`,
+  `0x141ac7930`) looked up `Items.Preset_Pulsar_Neon` (the item in
+  `AttachmentSlots.WeaponRight`) in TweakDB and released it: its object
+  was already destroyed while TweakDB still held it (vtable word a heap
+  address, the call `[rax+0xD0]` non-canonical). Four gangers with that
+  gun had fired at an immortal V for 2.5 min. Who took the reference is
+  not in the dump; the test probe `engine/record_watch.cpp` (`test = on`)
+  logs the record's counts once a second to catch a count that sinks.
+  [2.51-offline]
 
 ### 13.419 Other plugins' hooks on the functions tandem reads (2026-12-21, offline: the player's install as of 2026-12-20, RED4ext 1.32.3, its plugins' DLLs read with capstone, the 2.51 exe 3.0.88.65183; not run)
 
