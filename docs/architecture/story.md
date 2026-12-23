@@ -206,7 +206,9 @@ signals dropped`: more than 4096 held, or a give-back that could not
     that objective is not within 10 m of it gets one of ours
     (`Mappins.QuestDynamicMappinDefinition`, the host's variant) on the
     NPC's proxy, else at the place, which takes the game's own pin's
-    tracking (`story::PinFor`, `SetMappinTrackingAlternative`). Host
+    tracking (`story::PinFor`, `SetMappinTrackingAlternative`); one the game
+    dropped (a full queue while a save loads, research `ui.md` §13.461) is
+    placed again (`story::PinLost`). Host
     state: in the story digest and the joiner's resync.
   - _Calls and texts_ (`Phone.reds`): the host's `PhoneSystem` phases go to
     every phone; a guest presents them through its own `PhoneSystem`
