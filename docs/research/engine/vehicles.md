@@ -1879,3 +1879,41 @@ held no weapon, melee 0`, every report). [2.51-offline]
   shared by two events, is not asked for (`radio song unmatched`, with
   the key). To see in game: `pair-radio-point`, the partner's "asked for
   the driver's song mus_radio_…" and "moved to their point". [2.51-offline]
+
+### 13.451 The engine moves what it drives kinematically in PreBuckets, before what rides it is placed (2026-12-23, the 2.50 and 2.51 exes read with `tools/re` (disassembly, Ghidra); not run)
+
+- **Who registers in PreBuckets** (group 3): the calls of the group
+  registrar (UpdateRegistrar's RegisterGroupUpdate, address-library hash
+  4259268103: 2.50 `0x1420B5370`, 2.51 `0x140E068D0`; arguments: the
+  registrar, the group in `dl`, the system's class, the name, the callback, 0) with `mov dl, 3`, on both exes: `[U]/vehicleMoveSystem/Update`,
+  `TransformAnimator/OnTick`, `DeviceSystem/TickDeviceVisibility`,
+  `EffectorSystem/Tick`, `EnvironmentDamageSystem/Components`,
+  `EnvironmentSystem/Tick`, `FunctionalTests/OnPreWorldTick`,
+  `GuardAreaManager/UpdateCombatConditions`, `PlayerSystem/Tick`,
+  `QuestsSystem/Tick`, `ShootingAccuracySystem/Components`,
+  `SOSystem/Update`, `TransformsHistorySystem/Components`,
+  `TweakActionSystem/PreBuckets`, `VisionModeSystem/Tick`,
+  `WeatherSystem/Tick`; a bucket update `ProjectileSystem/TickPreBuckets`.
+  In PreRenderUpdate (11): `EntityVisualController_Update`,
+  `RuntimeSystemRendering/AttachPendingProxies`, `SceneSystem_Tick`,
+  `EntityStubSystem/Update` and others. [2.5-static] [2.51-offline]
+- **`vehicleMoveSystem`** (RTTI class, 0x90 bytes, vtable `0x1432803D8` on
+  2.50): its `OnRegisterUpdates` (slot +0x108, `0x141908B74`) registers
+  `[U]/vehicleMoveSystem/Update` in group 3 (`0x1421C8990`, `mov dl, 3`);
+  the callback calls its slot +0x200 (`0x140BF11D4`) with the frame's
+  delta, which walks its vehicles (entries keyed by entity id, about 0x9E0
+  bytes each) and moves each along its path (`0x142BAB628`). Whether that
+  path ends in the kinematic move (2933986803, §13.141) was not followed.
+  [2.5-static]
+- **What follows**: the engine's own movers (scripted vehicle paths,
+  transform animators: lifts, moving platforms) run before the buckets
+  (Vehicle, Character, AttachedObject, §13.229), where what is mounted to
+  them is placed, so V riding one is placed against this frame's pose. Our
+  script tick moves a copy in PostBuckets, after the buckets: the car is
+  drawn where it was moved, V and the camera on its head where the car
+  was a frame before (inferred, not measured: the camera watch,
+  `docs/architecture/vehicles.md` "The ride's frame", measures it). The
+  updates of group 3 run as jobs beside each other on worker threads
+  (§13.229), `vehicleMoveSystem/Update` among them with its vehicles'
+  physics: a move from an update of ours there is what the engine does
+  itself. [2.5-static]

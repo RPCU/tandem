@@ -263,10 +263,41 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   the smoothed moment changed nothing measurable (686); but without the
   hold 260 proxy bodies in 50 s never came (cars missing from the
   passenger's street). The jolts go only with the kinematic path.
+- **The ride's frame** (`plugin/src/engine/ride_frame.cpp`, `TandemVehicleMoves.AskEarly`,
+  `TickCamera`; engine facts §13.451, §13.229; test switches, off by
+  default until measured). A frame's update groups run one after another:
+  PreBuckets, the buckets (vehicles, then characters, then attached
+  objects), PostBuckets (our script tick), CameraUpdate … PreRenderUpdate.
+  The engine moves what it drives kinematically in PreBuckets
+  (`vehicleMoveSystem/Update`, `TransformAnimator/OnTick`), so what is
+  mounted to it (V, the driver, the camera on V's head) is placed after it
+  in the same frame. MoveBody runs in PostBuckets, after the buckets placed
+  our V against the copy's last frame: the car is drawn this frame, V and
+  the camera a frame behind it. The early move (`vehicle ride early on|off`)
+  moves the one car our V rides in that another game drives, held and moved
+  kinematic by the script's last tick, in the next PreBuckets, from an
+  update of ours (`[U]/TandemRideFrame/EarlyMove`, registered by our game
+  system `TandemRideFrame` through the engine's registrar, hash
+  4259268103); MoveBody then skips its move of that car
+  (`TandemWheels.RideMovedEarly`) and keeps its bookkeeping. Its riders
+  (mounted), wheels, lamps, sound and marker are the engine's, placed after
+  it. A car not asked in the tick just before (left, deleted, released,
+  a tick skipped), not attached, whose physics are not ready, with a
+  teleport queued or no longer held is not moved early (counted:
+  `vehicle ride early`). The camera watch (`vehicle camera watch on|off`)
+  reads, in PreRenderUpdate (`[U]/TandemRideFrame/CameraWatch`), the active
+  camera and the car our V is mounted to (any car, ours too), and logs every
+  10 s `ride camera: N frames …; dashboard X px rms, Y max, frames over
+0.5/1/2/4 px …; camera in the car … mm rms …; car step change … mm rms …;
+fov …; early move on|off`: the dashboard is where a point of the car a
+  metre ahead of last frame's camera lands on this frame's screen (1080
+  rows, the FOV as vertical). Registrar missing, or our updates never run
+  once asked for: `ride frame` (`degradations.md`), MoveBody moves the car.
 - **Ride tests**: `vehicle ride watch` (said and started over: our car's
   acceleration and jerk frame by frame, rms, largest, frames over 10, 50
   and 200 m/s², and each seated puppet in its car's frame), `vehicle camera
-fpp|close|medium|far`, `vehicle move teleport|kinematic|velocity` (this
+fpp|close|medium|far`, `vehicle camera watch on|off` and `vehicle ride
+early on|off` (the ride's frame, above), `vehicle move teleport|kinematic|velocity` (this
   run's path), `vehicle smooth on|off`, `vehicle ride hold on|off` (the
   every-other-frame hold of our seat's car), `vehicle reseat`, `pose hips
 seat|stream` (a seated puppet's hips: their height only, or its

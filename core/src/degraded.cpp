@@ -263,6 +263,10 @@ constexpr Info kCatalogue[] = {
     {"vehicle lamps", Degraded, State,
      "the brake and reverse lamps and the indicators of a vehicle another game runs stay dark "
      "here, and ours are not said (its horn and doors still are)"},
+    // Our updates in the frame's PreBuckets and PreRenderUpdate (engine/ride_frame.cpp).
+    {"ride frame", Degraded, State,
+     "the car our V rides in that another game drives is moved after the game placed V in it, "
+     "one frame late against the camera"},
     // The game's drawn fade for a proxy car come into sight (engine/dissolve.cpp).
     {"dissolve", Degraded, State,
      "a proxy car that comes into our sight near us (a link formed, a car newly shared) appears "

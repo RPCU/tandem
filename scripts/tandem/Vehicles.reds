@@ -437,6 +437,7 @@ public abstract class TandemVehicles {
     let orientation = TandemNative.RemoteVehicleOrientation(player);
     if IsDefined(system) {
       system.Moves().MoveBody(system.Moves().MoverOf(car.GetEntityID()), car, position, orientation);
+      system.Moves().AskEarly(car, player);
     } else {
       TandemDegraded.Fallback("vehicle teleported", "no TandemSystem to move a remote V's car");
       TandemVehicles.Teleport(game, car, position, Quaternion.ToEulerAngles(orientation));
