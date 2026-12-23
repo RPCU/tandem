@@ -88,6 +88,9 @@ public native class TandemCommsRules extends IScriptable {
   public static native func CallWhat(state: Int32) -> String
   // 1 Phone-Cancelled, 2 Comms-LinkSent, 0 nothing.
   public static native func CallNotice(done: Bool, state: Int32, setting: Int32) -> Int32
+  // The ping key on a partner's V or car: 0 ping there (linked), 1 call
+  // them (ask, or accept), 2 links are off, 3 our call still rings.
+  public static native func PressOnPartner(setting: Int32, state: Int32, ringing: Bool) -> Int32
   // 0 nothing, 1 gone, 2 linked, 3 broken, 4 their new request, 5 ours sent.
   public static native func NewsOf(inSession: Bool, now: Int32, before: Int32, setting: Int32) -> Int32
   public static native func CallEnds(now: Int32, before: Int32, justCalled: Bool) -> Bool
