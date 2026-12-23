@@ -2342,7 +2342,9 @@ struct NetThread::Impl {
                 golden->Full() || golden->Failed() ? " (" + golden->Error() + ")" : "");
       golden.reset();
     }
-    runs::End();
+    // (A try that never joined leaves nothing: a guest whose host is gone
+    // tries again every few seconds, and the oldest runs went for them.)
+    runs::End(wasIn || config.golden);
     // Stopped (the co-op menu's Leave, another choice, the game left): the
     // story side ends its session too (a guest gets its own story back).
     if (stop.stop_requested() && !ended) {
