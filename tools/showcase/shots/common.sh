@@ -30,6 +30,13 @@ showcase_session() {
     expect 'activities: time skip [0-9]+ of player 1 ended: applied' 20
     pause 30 # settle: the skip's loading screen and the partner's 10 s blend to our weather (pair-world)
   fi
+  # A day shot's sky: a weather of the game's list, as a mod would set it;
+  # the partner blends to ours over 10 s (pair-world).
+  if [ -n "${SHOWCASE_WEATHER:-}" ]; then
+    cmd weather mod "$SHOWCASE_WEATHER"
+    expect 'weather mod: .* set as a mod would \(true\)' 5
+    pause 12
+  fi
 }
 
 # The instance a side runs on.

@@ -1,4 +1,4 @@
-# Shot 7, the last (5.5 s kept): Nova at the wheel of its parked car, Rook its passenger leaning out and shooting a ganger down, then Nova drawing too; filmed from Nova's eyes
+# Shot 7, the last (4 s kept): Nova's car seen from outside (the game's third-person camera), Rook leaning out of the passenger window and firing at the gangers ahead; filmed from Nova's game
 # shellcheck shell=bash disable=SC2154,SC2034
 # needs two games
 # shellcheck source=/dev/null # (the shots' helpers, tools/showcase/shots/common.sh)
@@ -6,6 +6,7 @@ source tools/showcase/shots/common.sh
 # As pair-car-gunfight, its checks left to it: here the picture.
 allow_fallback "hit shown by twitch"
 showcase_session
+at "${PLACE:-kabuki-east-road}"
 cmd test give Items.Preset_Lexington_Default
 pcmd test give Items.Preset_Lexington_Default
 take_car
@@ -14,36 +15,27 @@ pcmd vehicle ride
 expect_partner "vehicle ride: in player 1's car, seat seat_front_right" 10
 pause 2 # settle: the seat's entry animation over before the draw
 await_pvalue pworld = running 15 world
+# Nova's camera outside the car (the game's own third-person views):
+# Nova at the wheel, Rook leaning out of the passenger window.
+cmd vehicle camera "${SHOWCASE_CAM:-medium}"
+expect 'vehicle camera: ' 5
 pcmd wheels draw
 await_pvalue pmode = 2 10 weapons
 mark
+# Two gangers ahead in sight, hostile to the puppets (Rook) and to Nova.
 cmd npc hostile puppets in sight
 expect 'npc hostile: .* spawning \(true\)' 10
-pause 2 # settle: spawned before its stats change
+pause 1
+cmd npc hostile in sight
+pause 2 # settle: spawned before their stats change
 cmd npc hostile open
 expect "npc hostile: combat target player [0-9]+'s puppet" 30
-# Nova's view on the ganger, Rook leaning out between when it stands on
-# the passenger's side (which side it spawns on: to check on the day).
-look=$(
-  pilot_file look <<P
-limit 30
-act target hostile 40
-optional act look target 10
-wait 10
-P
-)
 rec_start ours
-pilot_bg ours "$look"
+pause 1 # lead-in: the car, the gangers ahead
 pilot_bg partner tools/pilot/routines/shoot-seated.pilot
 rook=$!
-pause 7
-# Then Nova draws at the wheel and fires as well (driver combat).
-cmd wheels draw
-cmd npc hostile in sight
-pause 2
-pilot_bg ours tools/pilot/routines/shoot-seated.pilot
-nova=$!
-pause 8
+pause 9
 rec_stop
-kill "$rook" "$nova" 2>/dev/null || true
+kill "$rook" 2>/dev/null || true
+cmd vehicle camera fpp
 cmd npc hostile clear
