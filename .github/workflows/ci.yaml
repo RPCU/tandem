@@ -113,10 +113,20 @@ jobs:
           go-version-file: relay/go.mod
           cache: false
 
+      # Each apt try has its limit, as the test shards' (a mirror that
+      # stops answering held this step 29 minutes, 2026-12-23).
       - name: Install the toolchain
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends g++-16 ninja-build
+          for try in 1 2 3 4; do
+            if sudo timeout -k 10 150 apt-get -o Acquire::http::Timeout=20 update &&
+              sudo timeout -k 10 240 apt-get -o Acquire::http::Timeout=20 install -y \
+                --no-install-recommends g++-16 ninja-build; then
+              exit 0
+            fi
+            echo "::warning::apt: try $try failed"
+            sudo dpkg --configure -a
+          done
+          exit 1
 
       # A new key each run, the newest earlier one restored: the cache
       # follows the tree. Saved even when the build fails, so a rerun
