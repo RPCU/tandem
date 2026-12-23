@@ -39,4 +39,40 @@ public class TandemVmTestCost {
       round += 1;
     }
   }
+
+  // The host's street: 100 world cars within 110 m, parked or driving, a
+  // partner's V on foot 20 m off; 40 rounds of the share (ten a second), the
+  // checks once a second.
+  public static func TestCostStreet() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    system.Puppet(5u, VmScene.Npc(9002ul, t"Character.Test", new Vector4(0.0, 20.0, 0.0, 1.0)));
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let i = 0;
+    while i < 100 {
+      let along = Cast<Float>(i % 25) * 8.0 - 96.0;
+      let lane = Cast<Float>(i / 25) * 5.0 - 10.0;
+      traffic.VmTestLive(VmTraffic.World(30000ul + Cast<Uint64>(i), new Vector4(lane, along, 0.0, 1.0)));
+      i += 1;
+    }
+    let now = 10.0;
+    let round = 0;
+    while round < 40 {
+      now += 0.1;
+      if round % 10 == 9 {
+        traffic.VmTestCheck(now);
+      }
+      traffic.VmTestShareAt(system, now);
+      TandemVmCostStep();
+      round += 1;
+    }
+  }
+}
+
+@addMethod(TandemTraffic)
+public func VmTestShareAt(system: ref<TandemSystem>, now: Float) -> Void {
+  this.m_now = now;
+  this.Share(system);
 }
