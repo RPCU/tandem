@@ -697,11 +697,12 @@ for twenty minutes of cycles, hosted then with no session (`npc hostile`
 works solo for it): four gangers spawned, firing, killed (`npc hostile
 kill`: their guns dropped) and deleted, the count between cycles fitted
 per spawn, death and ganger-minute of fire. Two results:
-`record-drain counts:` (ours, the game's own, no fall, or not decided: a
+`record-drain counts:` (ours, the game's own, naming the cycle kind that
+fell most; no fall; or not decided: a
 watched record with fewer than 30 readings in a run, never a pass) and
 `record-drain crash:`; a clean run does not show the crash gone. A crash
 leaves the counts so far (`run-LABEL.txt`) and the game's minidump
-(`reportqueue/`) in its evidence. Run it by `tools/sweep.sh --timeout 3600 record-drain`.
+(`reportqueue/`) in its evidence. Run it by `tools/sweep.sh --timeout 4500 record-drain`.
 
 **The thread probe** (`plugin/src/threads.hpp`): whether the hooks of
 `tools/scripts-threads.known` run beside the script tick. Each starts with
