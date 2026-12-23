@@ -8,6 +8,9 @@ source tools/showcase/shots/common.sh
 # up: no teleport on screen (revive hold puts the reviver beside the body).
 place=${PLACE:-test-field}
 showcase_session
+# Nova mortal again (showcase_session's god mode keeps it from going down:
+# "revive down" set its health to 0 and nothing followed, 2026-12-23).
+cmd god off
 cmd revive fresh
 expect 'revive fresh: no recent revive' 5
 pcmd revive fresh
