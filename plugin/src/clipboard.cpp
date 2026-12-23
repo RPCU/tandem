@@ -8,6 +8,9 @@
 #include <cstddef>
 #include <mutex>
 #include <optional>
+#include <string>
+#include <thread>
+#include <utility>
 
 namespace tandem::plugin::clipboard {
 namespace {
@@ -31,9 +34,8 @@ struct Opened {
 };
 // A code and what may surround it: a text longer than this is none.
 constexpr std::size_t kMost = 32;
-} // namespace
 
-bool Copy(std::string_view text) {
+bool Put(std::string_view text) {
   const Opened opened;
   if (!opened.ok)
     return false;
@@ -56,7 +58,6 @@ bool Copy(std::string_view text) {
   return false;
 }
 
-namespace {
 // Its text; nullopt: another program holds it, ask again.
 std::optional<std::string> Text() {
   if (!IsClipboardFormatAvailable(CF_UNICODETEXT))
@@ -75,22 +76,84 @@ std::optional<std::string> Text() {
   GlobalUnlock(memory);
   return text;
 }
+
+// The one worker: started by the first call, it takes what is asked and ends
+// when nothing is.
+struct Worker {
+  std::mutex lock;
+  bool running{};
+  std::optional<std::string> put; // to copy
+  int copied{-1};
+  bool look{};
+  std::string code;
+  std::jthread thread;
+  // The worker's alone.
+  DWORD read{};
+
+  void Wake() { // under lock
+    if (running)
+      return;
+    running = true;
+    if (thread.joinable())
+      thread.join(); // (it ended: it cleared `running` last)
+    thread = std::jthread([this] { Run(); });
+  }
+
+  void Run() {
+    for (;;) {
+      std::optional<std::string> text;
+      {
+        std::lock_guard _(lock);
+        if (!put && !look) {
+          running = false;
+          return;
+        }
+        text = std::exchange(put, std::nullopt);
+        look = false;
+      }
+      if (text) {
+        const bool done = Put(*text);
+        std::lock_guard _(lock);
+        if (!put) // (none asked for since)
+          copied = done;
+      }
+      // 0: no right to it, or none to tell: read each time.
+      const DWORD now = GetClipboardSequenceNumber();
+      if (now != 0 && now == read)
+        continue;
+      const auto held = Text();
+      std::lock_guard _(lock);
+      code = held ? net::CopiedJoinCode(*held) : std::string();
+      read = held ? now : 0;
+    }
+  }
+};
+// Never destroyed: the process may end while another program is waited for.
+Worker &TheWorker() {
+  static auto *worker = new Worker;
+  return *worker;
+}
 } // namespace
 
+void Copy(std::string_view text) {
+  auto &worker = TheWorker();
+  std::lock_guard _(worker.lock);
+  worker.put = std::string(text);
+  worker.copied = -1;
+  worker.Wake();
+}
+
+int Copied() {
+  auto &worker = TheWorker();
+  std::lock_guard _(worker.lock);
+  return worker.copied;
+}
+
 std::string JoinCode() {
-  static std::mutex lock;
-  static DWORD read{};
-  static std::string code;
-  std::lock_guard _(lock);
-  // 0: no right to it, or none to tell: read each time.
-  const DWORD now = GetClipboardSequenceNumber();
-  if (now != 0 && now == read)
-    return code;
-  const auto text = Text();
-  if (!text)
-    return {};
-  read = now;
-  code = net::CopiedJoinCode(*text);
-  return code;
+  auto &worker = TheWorker();
+  std::lock_guard _(worker.lock);
+  worker.look = true;
+  worker.Wake();
+  return worker.code;
 }
 } // namespace tandem::plugin::clipboard

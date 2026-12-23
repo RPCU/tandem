@@ -163,12 +163,22 @@ public class TandemVmTestSessionJoin {
     system.VmTestShowCode(1u);
     TandemVmEqualInt(TandemVmGetInt("notices"), 1, "once");
     TandemVmSetStr("relayCode", "");
+    // Hosting just chosen: the code copied first, said once that is known.
     TandemVmSetStr("relayCode", "K7Q-2M9");
     system.m_copyCode = true;
     system.VmTestShowCode(1u);
-    TandemVmEqualStr(TandemVmGetStr("notice"), "Session-CodeCopied: Co-op join code: K7Q-2M9, copied: paste it to your friends", "hosting just chosen: copied");
-    TandemVmEqualStr(TandemVmGetStr("copied"), "K7Q-2M9", "in the clipboard");
+    TandemVmEqualStr(TandemVmGetStr("copied"), "K7Q-2M9", "asked for");
+    TandemVmEqualInt(TandemVmGetInt("notices"), 1, "nothing said yet");
+    TandemVmSetStr("codeCopied", "1");
+    system.VmTestShowCode(1u);
+    TandemVmEqualStr(TandemVmGetStr("notice"), "Session-CodeCopied: Co-op join code: K7Q-2M9, copied: paste it to your friends", "copied: said so");
     TandemVmAssert(!system.m_copyCode, "once: a campaign's next code is not");
+    // Another program holds the clipboard: the code alone.
+    TandemVmSetStr("relayCode", "P4N-4M7");
+    TandemVmSetStr("codeCopied", "0");
+    system.m_copyCode = true;
+    system.VmTestShowCode(1u);
+    TandemVmEqualStr(TandemVmGetStr("notice"), "Session-Code: Co-op join code: P4N-4M7", "not copied: not said");
     TandemVmSetInt("notices", 1);
     TandemVmSetStr("relayCode", "");
     TandemVmSetStr("relayStatus", "connecting");

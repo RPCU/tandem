@@ -47,6 +47,11 @@ cmd coop pick copy the join code
 expect 'coop: pause menu: the join code copied' 10
 pause 1 # settle: the panel says it before the picture
 shot walk-pause-copied
+# Again, our own window its owner now: the game must not wait for it.
+mark
+cmd coop pick copy the join code
+expect 'coop: pause menu: the join code copied' 10
+reject 'watchdog: game thread silent'
 walk pause more
 walk pause settings
 walk pause screen

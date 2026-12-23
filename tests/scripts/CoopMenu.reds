@@ -180,9 +180,14 @@ public abstract class VmStubsCoopMenu {
     return TandemVmGetStr("clipboard");
   }
 
-  public static func TandemNative_CopyCode(code: String) -> Bool {
+  public static func TandemNative_CopyCode(code: String) -> Void {
     TandemVmSetStr("copied", code);
-    return StrLen(code) > 0;
+  }
+
+  // TandemVmSetStr("codeCopied", N): -1 until it is known.
+  public static func TandemNative_CodeCopied() -> Int32 {
+    let said = TandemVmGetStr("codeCopied");
+    return StrLen(said) > 0 ? StringToInt(said) : -1;
   }
 
   public static func TandemNative_RelayCodeKept() -> Bool {

@@ -8,11 +8,17 @@
 #include <string_view>
 
 namespace tandem::plugin::clipboard {
-// Puts `text` (ASCII) there. False when another program holds it.
-bool Copy(std::string_view text);
-// The join code it holds ("K7Q-2M9"), "" for anything else, for none, or
-// when it cannot be read. Read again only once its content changed (the menu
-// asks twice a second while its Join list is open), and nothing of another
-// text is kept.
+// All of it on a thread of its own: the system may ask another program's
+// window for the text, or tell it that it lost it, and wait for its answer
+// (seconds, when it hangs), our own window's too. No call here waits.
+
+// Puts `text` (ASCII) there; Copied reads back whether it is: 1 it is, 0
+// another program holds the clipboard, -1 not known yet.
+void Copy(std::string_view text);
+int Copied();
+// The join code it holds ("K7Q-2M9"), "" for anything else or none, as last
+// read; each call asks for another look (the menu does twice a second while
+// its Join list is open), made only once its content changed. Nothing of
+// another text is kept.
 std::string JoinCode();
 } // namespace tandem::plugin::clipboard

@@ -230,7 +230,8 @@ convert.
   save". The other rows stay for another V.
 - **The join code copied** (2026-12-24, not yet run in game). The
   clipboard serves join codes alone (`plugin/src/clipboard.cpp`,
-  `TandemNative.CopyCode`, `CopiedCode`): nothing else of it reaches the
+  on a thread of its own: another program's window may be waited for;
+  `TandemNative.CopyCode`, `CodeCopied`, `CopiedCode`): nothing else of it reaches the
   scripts, the log or the network. Hosting just chosen in a menu
   (`TandemSystem.m_copyCode`: Host a game, Host this game; never a co-op
   campaign that opens on its own), the code is copied as it comes and the

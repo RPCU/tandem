@@ -371,6 +371,8 @@ public class TandemSystem extends ScriptableSystem {
   // Hosting was just chosen in the co-op menu: its code is copied as it
   // comes (ShowCode).
   public let m_copyCode: Bool;
+  // ...asked for: waited for until then before the notice (0: not).
+  private let m_copyUntil: Float;
   // A co-op campaign (docs/architecture/coop-menu.md, "Campaigns"): a world
   // the co-op menu hosted, saved with it. It opens to friends as it loads,
   // by the host's rule (tandem.ini campaign), Continue or Load game alike.
@@ -3196,11 +3198,19 @@ public class TandemSystem extends ScriptableSystem {
     let relay = TandemNative.RelayStatus();
     let notice = TandemSessionRules.CodeNotice(this.m_you, TandemNative.IsHost(), code, this.m_codeShown, relay, this.m_relayShown);
     if notice == 1 {
-      this.m_codeShown = code;
       // Copied for the player who just chose to host (never when a co-op
-      // campaign opens on its own), and said.
-      let copied = this.m_copyCode && TandemNative.CopyCode(code);
-      this.m_copyCode = false;
+      // campaign opens on its own), and said once it is known.
+      if this.m_copyCode {
+        this.m_copyCode = false;
+        this.m_copyUntil = this.Now() + 2.0;
+        TandemNative.CopyCode(code);
+      }
+      if this.Now() < this.m_copyUntil && TandemNative.CodeCopied() < 0 {
+        return;
+      }
+      let copied = this.m_copyUntil > 0.0 && TandemNative.CodeCopied() == 1;
+      this.m_copyUntil = 0.0;
+      this.m_codeShown = code;
       TandemText.NoticeAs(this.GetGameInstance(), SimpleMessageType.Neutral, 12.0, copied ? "Session-CodeCopied" : "Session-Code", code);
     } else if notice == 2 {
       this.m_relayShown = relay;

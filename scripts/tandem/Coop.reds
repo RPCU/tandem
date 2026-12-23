@@ -669,6 +669,8 @@ public class TandemCoopMenu {
   public let copiedCode: String;
   // The Co-op page: the join code was just copied (said in the panel).
   public let copiedNow: Bool;
+  // It was asked for, not known to be there yet (CodeCopied).
+  public let copying: Bool;
   // A join by code, asked of the relay first (TandemNative.CheckCode): the
   // code being asked, its ticks (half a second each), and, in the pause
   // menu, that it is joined once the relay knows it. The one no game had,
@@ -2793,6 +2795,7 @@ protected cb func OnTandemTick(proxy: ref<inkAnimProxy>) -> Bool {
   }
   this.TandemTidy();
   this.TandemAskedTick();
+  this.TandemCopyTick();
   this.m_tandem.Refresh();
   // The Join list's hosts answered (online, joinable): built again.
   if !this.m_tandem.switching && !IsDefined(this.m_tandem.inputToken) && this.m_tandem.Offered() != this.m_tandem.builtOffer {
@@ -2904,12 +2907,12 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Void {
     this.m_tandemAsideToken = GenericMessageNotification.Show(this, TandemText.Get("Menu-SetAside"), TandemText.F("HostWorld-SetAsideAsk", s"\(waiting)"), GenericMessageNotificationType.YesNo);
     this.m_tandemAsideToken.RegisterListener(this, n"OnTandemSetAsideAnswer");
   } else if Equals(action, TandemCoopAction.Invite) {
-    // The code copied, said in the panel; without a code (or a clipboard
-    // another program holds), how friends reach this game, in a popup.
-    this.m_tandem.copiedNow = TandemNative.CopyCode(TandemNative.RelayCode());
-    if this.m_tandem.copiedNow {
-      TandemNative.Log("coop: pause menu: the join code copied");
-      this.m_tandem.Refresh();
+    // The code copied, said in the panel once it is (TandemCopyTick);
+    // without a code, how friends reach this game, in a popup.
+    this.m_tandem.copiedNow = false;
+    this.m_tandem.copying = StrLen(TandemNative.RelayCode()) > 0;
+    if this.m_tandem.copying {
+      TandemNative.CopyCode(TandemNative.RelayCode());
     } else {
       GenericMessageNotification.Show(this, TandemText.Get("Menu-Invite"), TandemCoop.InviteText(), GenericMessageNotificationType.OK);
     }
@@ -3083,6 +3086,22 @@ private func TandemJoinTarget() -> Void {
   let system = this.CoopSystem();
   if IsDefined(system) && !system.CoopJoin(this.m_tandem.target) && TandemCoop.IsCode(this.m_tandem.target) {
     GenericMessageNotification.Show(this, TandemText.Get("Menu-Join"), TandemText.Get("Popup-NeedsRelay"), GenericMessageNotificationType.OK);
+  }
+}
+
+// The code asked to be copied: said once it is; a clipboard another program
+// holds, the code in a popup.
+@addMethod(PauseMenuGameController)
+private func TandemCopyTick() -> Void {
+  let state = this.m_tandem.copying ? TandemNative.CodeCopied() : -1;
+  if state < 0 {
+    return;
+  }
+  this.m_tandem.copying = false;
+  this.m_tandem.copiedNow = state == 1;
+  TandemNative.Log(s"coop: pause menu: the join code \(state == 1 ? "copied" : "not copied: shown")");
+  if state != 1 {
+    GenericMessageNotification.Show(this, TandemText.Get("Menu-Invite"), TandemCoop.InviteText(), GenericMessageNotificationType.OK);
   }
 }
 

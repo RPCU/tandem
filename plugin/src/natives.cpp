@@ -1488,10 +1488,13 @@ struct TandemNative : Red::IScriptable {
   // The clipboard, for join codes alone (clipboard.hpp): ours put there; one
   // a friend sent when it holds that and nothing else ("" otherwise: nothing
   // of it is kept, told or logged). Read only while the Join list is open.
-  static bool CopyCode(Red::CString code) {
-    const auto shown = net::CopiedJoinCode(code.c_str());
-    return !shown.empty() && clipboard::Copy(shown);
+  // CopyCode asks for it, CodeCopied reads back: 1 it is there, 0 it could
+  // not be put there, -1 not known yet (the plugin's own thread).
+  static void CopyCode(Red::CString code) {
+    if (const auto shown = net::CopiedJoinCode(code.c_str()); !shown.empty())
+      clipboard::Copy(shown);
   }
+  static std::int32_t CodeCopied() { return clipboard::Copied(); }
   static Red::CString CopiedCode() { return Red::CString(clipboard::JoinCode().c_str()); }
 
   static Red::CString RelayStatus() { return Red::CString(Runtime::Get().RelayStatus().c_str()); }
@@ -2905,6 +2908,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RelayCodeKept);
   RTTI_METHOD(RelayNewCode);
   RTTI_METHOD(CopyCode);
+  RTTI_METHOD(CodeCopied);
   RTTI_METHOD(CopiedCode);
   RTTI_METHOD(RelayCheck);
   RTTI_METHOD(RelayDirect);
