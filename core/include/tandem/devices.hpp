@@ -294,12 +294,17 @@ proto::Vec3 PlaceOf(std::uint64_t key);
 //
 // Host: who holds each turret, first come. A player's word (TurretHands)
 // makes it the holder of a turret nobody holds; it holds it until its let-go
-// or until unheard of for kTurretHandsHoldS. Another player's word on it
-// meanwhile is not passed on: a claim is refused (its game is told who
-// holds it, at most once per kTurretHandsHoldS while it keeps claiming), a
-// let-go is dropped (it would free the holder's copies).
+// (reliable), its leaving or until unheard of for kTurretClaimUs. Another
+// player's word on it meanwhile is not passed on: a claim is refused (its
+// game is told who holds it, at most once per kTurretHoldUs while it keeps
+// claiming), a let-go is dropped (it would free the holder's copies).
+// kTurretClaimUs outlasts a copy's silence (kTurretHandsHoldS): the holder's
+// words go on the State channel, and 1.1 s of them lost (a lossy link's
+// outage) gave the turret to another player while the holder still held it
+// in its game, both at the turret 1.5 s (sim-fuzz --players 4, seed 6019).
 inline constexpr std::uint64_t kTurretHoldUs =
     static_cast<std::uint64_t>(proto::kTurretHandsHoldS * 1'000'000.f);
+inline constexpr std::uint64_t kTurretClaimUs = 3 * kTurretHoldUs;
 class TurretHolds {
 public:
   enum class Verdict : std::uint8_t {
