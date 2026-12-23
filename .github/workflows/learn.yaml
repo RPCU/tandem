@@ -1,0 +1,27 @@
+name: Fake game, stories
+on:
+  push:
+    branches: [fake-game-learn]
+jobs:
+  learn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -q && sudo apt-get install -qy zsh gawk
+      - run: |
+          cd tests/harness
+          mkdir -p out
+          python3 -u learn.py -j 4 --missing --shard ${{ matrix.shard }}/8 all 2>&1 | tee out/learn-${{ matrix.shard }}.txt || true
+          python3 -c 'import sys; sys.path.insert(0, "."); import stage; print("\n".join(n for n in stage.scenarios()[int(sys.argv[1]) - 1::8]))' ${{ matrix.shard }} >names
+          for n in $(cat names); do [ ! -e stories/$n.json ] || echo $n; done | xargs -r python3 -u mutate.py -j 4 --limit 400 --json out/mut-${{ matrix.shard }}.jsonl 2>&1 | tee out/mut-${{ matrix.shard }}.txt || true
+          cp -r stories out/stories
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: stories-${{ matrix.shard }}
+          path: tests/harness/out
