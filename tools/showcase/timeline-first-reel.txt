@@ -1,0 +1,14 @@
+# First reel of 0.4.1 (2026-12-23), 9:16, from the kept takes only.
+
+format reel
+bpm 120
+fade in 0.3
+fade out 0.5
+shot fightreal-36-ours-30 3.8 2.2 center 860 caption "PLAY CYBERPUNK 2077 TOGETHER"
+shot ride-27-ours-30 12.5 3.0 dip center 1000 caption "RIDE IN ONE CAR" cover 120 792 250 72 "NOVA'S CAR"
+shot rideseat-64-partner-30 9.0 3.0 center 700 caption "THEY DRIVE, YOU RIDE"
+shot call-43-ours-30 12.5 3.0 dip center 500 caption "CALL YOUR PARTNER"
+split call-43-ours-30 call-43-partner-30 27.8 23.0 4.0 caption "TRADE GEAR" label "NOVA" "ROOK"
+shot revive-57-ours-30 10.0 1.2 dip center 1150 caption "NEVER GO DOWN ALONE"
+shot revive-57-ours-30 18.8 3.0 center 1150 caption "NEVER GO DOWN ALONE"
+card 3.0
