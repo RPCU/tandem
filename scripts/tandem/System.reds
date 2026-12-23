@@ -368,6 +368,9 @@ public class TandemSystem extends ScriptableSystem {
   // said (ShowCode).
   private let m_codeShown: String;
   private let m_relayShown: String;
+  // Hosting was just chosen in the co-op menu: its code is copied as it
+  // comes (ShowCode).
+  public let m_copyCode: Bool;
   // A co-op campaign (docs/architecture/coop-menu.md, "Campaigns"): a world
   // the co-op menu hosted, saved with it. It opens to friends as it loads,
   // by the host's rule (tandem.ini campaign), Continue or Load game alike.
@@ -931,6 +934,7 @@ public class TandemSystem extends ScriptableSystem {
   public func CoopHost(port: Int32) -> Bool {
     this.EndSession(true);
     TandemNative.StartHost(port);
+    this.m_copyCode = true;
     this.BeginSession();
     return this.m_inGame;
   }
@@ -3193,7 +3197,11 @@ public class TandemSystem extends ScriptableSystem {
     let notice = TandemSessionRules.CodeNotice(this.m_you, TandemNative.IsHost(), code, this.m_codeShown, relay, this.m_relayShown);
     if notice == 1 {
       this.m_codeShown = code;
-      TandemText.NoticeAs(this.GetGameInstance(), SimpleMessageType.Neutral, 12.0, "Session-Code", code);
+      // Copied for the player who just chose to host (never when a co-op
+      // campaign opens on its own), and said.
+      let copied = this.m_copyCode && TandemNative.CopyCode(code);
+      this.m_copyCode = false;
+      TandemText.NoticeAs(this.GetGameInstance(), SimpleMessageType.Neutral, 12.0, copied ? "Session-CodeCopied" : "Session-Code", code);
     } else if notice == 2 {
       this.m_relayShown = relay;
       TandemText.NoticeReason(this.GetGameInstance(), "Session-NoCode", relay);

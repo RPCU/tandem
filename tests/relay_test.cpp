@@ -253,6 +253,19 @@ TEST_CASE("join codes are read the way players type them") {
   CHECK_FALSE(net::NormalizeJoinCode("K7Q2MU")); // no U in Crockford's base32
   CHECK_FALSE(net::NormalizeJoinCode(""));
   CHECK(net::DisplayJoinCode("K7Q2M9") == "K7Q-2M9");
+  // One a friend sent, found in what was copied; never a word that only
+  // could be a code.
+  CHECK(net::JoinCodeIn("K7Q-2M9") == "K7Q-2M9");
+  CHECK(net::JoinCodeIn("come: k7q-2m9 !") == "K7Q-2M9");
+  CHECK(net::JoinCodeIn("(K7Q-2M9)\r\n") == "K7Q-2M9");
+  CHECK(net::JoinCodeIn("7:30, code O7Q-2ML") == "07Q-2M1");
+  CHECK(net::JoinCodeIn("") == "");
+  CHECK(net::JoinCodeIn("NOTHERE") == "");
+  CHECK(net::JoinCodeIn("K7Q2M9") == "");
+  CHECK(net::JoinCodeIn("555-010-7788") == "");
+  CHECK(net::JoinCodeIn("AK7Q-2M9") == "");
+  CHECK(net::JoinCodeIn("K7Q-2M94") == "");
+  CHECK(net::JoinCodeIn("K7Q-2U9") == ""); // U is no sign of a code
 }
 
 TEST_CASE("SHA-256, and what an open relay's proof of work costs here") {

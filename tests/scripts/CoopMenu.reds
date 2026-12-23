@@ -156,6 +156,16 @@ public abstract class VmStubsCoopMenu {
     return problems;
   }
 
+  // TandemVmSetStr("clipboard", code): a code a friend sent, copied.
+  public static func TandemNative_CopiedCode() -> String {
+    return TandemVmGetStr("clipboard");
+  }
+
+  public static func TandemNative_CopyCode(code: String) -> Bool {
+    TandemVmSetStr("copied", code);
+    return StrLen(code) > 0;
+  }
+
   public static func TandemNative_RelayCodeKept() -> Bool {
     return false;
   }
@@ -401,7 +411,7 @@ public class TandemVmTestCoopMenu {
     TandemVmSetStr("relayCode", "K7Q-2M9");
     menu.Build(0, true);
     TandemVmEqualStr(TandemVmGetStr("entries"), "1 false true true true true false false false false 0 false", "hosting, a code");
-    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Menu-Invite Menu-Settings Menu-More Menu-Leave Menu-Back", "the host's");
+    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Menu-CopyCode Menu-Settings Menu-More Menu-Leave Menu-Back", "the host's");
     TandemVmEqualStr(VmCoopMenu.Actions(menu), " 10 13 30 11 1", "their actions");
     menu.page = TandemCoopPage.More;
     menu.Build(0, true);
@@ -436,7 +446,7 @@ public class TandemVmTestCoopMenu {
     TandemVmSetStr("presence:def", "0");
     let menu = VmCoopMenu.Menu(TandemCoopPage.Join, false);
     menu.Build(0, false);
-    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Judy (198.51.100.7:7777) Panam (join code) Kerry (online: join) River (offline) Menu-EnterCode Menu-Back", "the hosts, then the code");
+    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Judy Panam (join code) Kerry (online: join) River (offline) Menu-EnterCode Menu-Back", "the hosts, then the code");
     TandemVmEqualStr(VmCoopMenu.Actions(menu), " 5 5 5 5 4 1", "JoinRecent, EnterAddress, Back");
     let items = menu.items;
     TandemVmEqualStr(items[0].target, "198.51.100.7:7777", "by address: its address");
@@ -447,6 +457,28 @@ public class TandemVmTestCoopMenu {
     TandemVmEqualInt(items[2].presence, 2, "joinable");
     TandemVmEqualInt(items[0].presence, -1, "no ID: not known");
     TandemVmEqualInt(TandemVmGetInt("queried"), 0, "a build asks the relay nothing");
+    // A code copied while the page is open: offered first, at the menu's
+    // next tick (Offered); our own game's is not.
+    TandemVmEqualInt(menu.Offered(), menu.builtOffer, "nothing new");
+    TandemVmSetStr("clipboard", "K7Q-2M9");
+    TandemVmAssert(menu.Offered() != menu.builtOffer, "a code copied since: built again");
+    menu.Build(0, false);
+    TandemVmEqualInt(menu.Offered(), menu.builtOffer, "once");
+    items = menu.items;
+    TandemVmEqualStr(items[0].label, "Join with K7Q-2M9 (copied)", "the copied code first");
+    TandemVmEqualStr(items[0].code, "K7Q-2M9", "joined with it");
+    TandemVmEqualInt(EnumInt(items[0].coop), 31, "JoinCopied");
+    TandemVmSetStr("relayCode", "K7Q-2M9");
+    menu.Build(0, false);
+    TandemVmEqualStr(VmCoopMenu.Actions(menu), " 5 5 5 5 4 1", "our own code is not offered");
+    TandemVmSetStr("relayCode", "");
+    TandemVmSetStr("clipboard", "");
+    // More hosts than the screen takes: the latest six.
+    VmCoopMenu.Recent("Alt", "", "A", "name:Alt", "");
+    VmCoopMenu.Recent("Rogue", "", "B", "name:Rogue", "");
+    VmCoopMenu.Recent("Claire", "", "C", "name:Claire", "");
+    menu.Build(0, false);
+    TandemVmEqualStr(VmCoopMenu.Actions(menu), " 5 5 5 5 5 5 4 1", "six hosts at most");
   }
 
   // The V to play: this host's last first (its words filled), a new one,

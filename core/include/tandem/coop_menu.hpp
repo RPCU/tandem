@@ -60,6 +60,7 @@ enum class Action : std::int32_t {
   Public = 28,       // our sessions listed or not (tandem.ini's lobby)
   ScreenPage = 29,   // the settings page's Name and screen
   MorePage = 30,     // More options
+  JoinCopied = 31,   // the Join list's first: a code found in the clipboard (the script's row)
 };
 
 struct MenuState {
@@ -98,4 +99,7 @@ std::int32_t StatusLine(std::int32_t role, std::int32_t state);
 // when it has no ID and no code (-1 none, 0 unanswered, 1 answered). An
 // unanswered probe is offline: picking it loads nothing.
 std::int32_t RecentRow(std::int32_t presence, std::int32_t reach);
+// Recent hosts shown at most, the latest: with a copied code before them, a
+// code to type and Back after, the list stays on the screen.
+inline constexpr std::int32_t kRecentShown = 6;
 } // namespace tandem::coopmenu

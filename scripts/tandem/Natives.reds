@@ -684,6 +684,11 @@ public native class TandemNative extends IScriptable {
   // code, or no relay in tandem.ini; starts now, or with the next game).
   public static native func RelayCode() -> String
   public static native func RelayStatus() -> String
+  // The system's clipboard, for join codes alone: ours put there (false:
+  // not a code, or another program holds it); one a friend sent found there
+  // ("K7Q-2M9"; "" none, nothing else of it is told).
+  public static native func CopyCode(code: String) -> Bool
+  public static native func CopiedCode() -> String
   // The host's code is its kept one (the same next session); another code
   // now (false: not hosting through a relay); the connection check
   // ("direct": direct connections likely, "relay": relay only, "" not

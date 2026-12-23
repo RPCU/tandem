@@ -136,6 +136,8 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
 | `Menu-Coop` | Co-op | Coop | Coop.reds |
+| `Menu-RecentReachable` | {1} (online) | {1} (en ligne) | Coop.reds |
+| `Session-CodeCopied` | Co-op join code: {1}, copied: paste it to your friends | Code d'invitation coop : {1}, copié : collez-le à vos amis | System.reds |
 | `Menu-Host` | Host a game | Héberger une partie | Coop.reds |
 | `Status-HostingOpen` | Your game is open to friends | Votre partie est ouverte à vos amis | Coop.reds |
 | `Status-CodeUse` | Your friends type this code in Co-op, Join a game | Vos amis saisissent ce code dans Coop, Rejoindre une partie | Coop.reds |
@@ -153,9 +155,11 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Popup-Report` | Bug report | Rapport de bug | Coop.reds |
 | `Report-Failed` | The report could not be written. tandem's log in red4ext/logs says why. | Le rapport n'a pas pu être écrit. Le journal de tandem dans red4ext/logs dit pourquoi. | Coop.reds |
 | `Report-Written` | Written in the game's folder: {1} It holds tandem's log, … Attach it to your bug report. | Écrit dans le dossier du jeu : {1} Il contient le journal de tandem, … Joignez-le à votre rapport de bug. | Coop.reds |
-| `Menu-Recent` | {1} ({2}) | {1} ({2}) | Coop.reds |
 | `Menu-Settings` | Settings | Paramètres | Coop.reds |
 | `Menu-Screen` | Name and screen | Nom et affichage | Coop.reds |
+| `Menu-CopyCode` | Copy the join code | Copier le code d'invitation | Coop.reds |
+| `Menu-JoinCopied` | Join with {1} (copied) | Rejoindre avec {1} (copié) | Coop.reds |
+| `Invite-Copied` | Copied: paste it to your friends | Copié : collez-le à vos amis | Coop.reds |
 | `Menu-More` | More options | Autres options | Coop.reds |
 
 ### Its status panel
@@ -193,7 +197,7 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Status-CodeTarget` | code {1} | code {1} | Coop.reds |
 | `Status-ChooseHostSave` | Which game do you open to your friends? | Quelle partie ouvrez-vous à vos amis ? | Coop.reds |
 | `Status-ChooseJoinSave` | Choose the save your V comes from, to join {1} | Choisissez la sauvegarde de votre V pour rejoindre {1} | Coop.reds |
-| `Status-PickHost` | Pick a host, or enter their join code or address | Choisissez un hôte, ou saisissez son code d'invitation ou son adresse | Coop.reds |
+| `Status-PickHost` | Copy the code a friend sent you: it is offered here | Copiez le code que votre ami vous a envoyé : il est proposé ici | Coop.reds |
 
 ### The party HUD
 

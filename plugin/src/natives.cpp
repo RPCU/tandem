@@ -7,6 +7,7 @@
 #include <RED4ext/RED4ext.hpp>
 
 #include "addresses.hpp"
+#include "clipboard.hpp"
 #include "combat.hpp"
 #include "degradations.hpp"
 #include "engine/access.hpp"
@@ -1484,6 +1485,16 @@ struct TandemNative : Red::IScriptable {
   // session a typed code names (false: not a code, or no relay set).
   static Red::CString RelayCode() { return Red::CString(Runtime::Get().RelayCode().c_str()); }
 
+  // The clipboard, for join codes alone (clipboard.hpp): ours put there; one
+  // a friend sent found there ("" none; nothing else of it is told).
+  static bool CopyCode(Red::CString code) {
+    const auto shown = net::JoinCodeIn(code.c_str());
+    return !shown.empty() && clipboard::Copy(shown);
+  }
+  static Red::CString CopiedCode() {
+    return Red::CString(net::JoinCodeIn(clipboard::Text()).c_str());
+  }
+
   static Red::CString RelayStatus() { return Red::CString(Runtime::Get().RelayStatus().c_str()); }
 
   // The relay link's details (Runtime::SetRelayDetails), and the "new code"
@@ -2887,6 +2898,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RelayStatus);
   RTTI_METHOD(RelayCodeKept);
   RTTI_METHOD(RelayNewCode);
+  RTTI_METHOD(CopyCode);
+  RTTI_METHOD(CopiedCode);
   RTTI_METHOD(RelayCheck);
   RTTI_METHOD(RelayDirect);
   RTTI_METHOD(JoinByCode);

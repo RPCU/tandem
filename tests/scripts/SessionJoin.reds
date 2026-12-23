@@ -163,6 +163,14 @@ public class TandemVmTestSessionJoin {
     system.VmTestShowCode(1u);
     TandemVmEqualInt(TandemVmGetInt("notices"), 1, "once");
     TandemVmSetStr("relayCode", "");
+    TandemVmSetStr("relayCode", "K7Q-2M9");
+    system.m_copyCode = true;
+    system.VmTestShowCode(1u);
+    TandemVmEqualStr(TandemVmGetStr("notice"), "Session-CodeCopied: Co-op join code: K7Q-2M9, copied: paste it to your friends", "hosting just chosen: copied");
+    TandemVmEqualStr(TandemVmGetStr("copied"), "K7Q-2M9", "in the clipboard");
+    TandemVmAssert(!system.m_copyCode, "once: a campaign's next code is not");
+    TandemVmSetInt("notices", 1);
+    TandemVmSetStr("relayCode", "");
     TandemVmSetStr("relayStatus", "connecting");
     system.VmTestShowCode(1u);
     TandemVmEqualInt(TandemVmGetInt("notices"), 1, "connecting: nothing");

@@ -234,6 +234,25 @@ std::optional<std::string> NormalizeJoinCode(std::string_view text) {
   return code;
 }
 
+std::string JoinCodeIn(std::string_view text) {
+  const auto word = [](char c) {
+    return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '-' ||
+           c == '_';
+  };
+  constexpr std::size_t kShown = kJoinCodeSize + 1;
+  for (std::size_t i = 0; i + kShown <= text.size(); ++i) {
+    if ((i > 0 && word(text[i - 1])) || (i + kShown < text.size() && word(text[i + kShown])))
+      continue;
+    const auto shown = text.substr(i, kShown);
+    if (shown[3] != '-' || std::count(shown.begin(), shown.end(), '-') != 1 ||
+        shown.find(' ') != std::string_view::npos)
+      continue;
+    if (const auto code = NormalizeJoinCode(shown))
+      return DisplayJoinCode(*code);
+  }
+  return {};
+}
+
 std::string DisplayJoinCode(std::string_view code) {
   if (code.size() != kJoinCodeSize)
     return std::string(code);
