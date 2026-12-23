@@ -91,10 +91,14 @@ bool Candidate(std::int32_t count, bool riding, bool dead, bool puppet, bool pro
 // An NPC that came into our world and the targeting system does not list
 // (Npcs.reds RefreshUnlisted) is looked at by the rounds: one we run while
 // within our region (regions::kRadius); otherwise a Candidate (`candidate`)
-// that is not crowd, within kUnlistedReach of our V or of the nearest other
-// V (`nearestOther`, negative: none), and past that, within the region of
-// either, while fewer than kUnlistedFar such far ones are taken this
-// refresh (`farTaken`). A scene's actor (Misty at her counter, held by her
+// within kUnlistedReach of our V or of the nearest other V (`nearestOther`,
+// negative: none), and past that, within the region of either, while fewer
+// than kUnlistedFar such far ones are taken this refresh (`farTaken`).
+// Crowd as any other: two passers-by of a community entry 18 m from the
+// Vs, never listed on either game, were each game's own and unshared, on
+// its own screen only for the whole run (pair-crowd-same, 2026-12-23; crowd
+// had been left out for the puppet slots, which the budget now keeps:
+// Shares). A scene's actor (Misty at her counter, held by her
 // dialogue: never listed) talks within a few metres; the street's crowd,
 // held-back copies and bodies the list also lacked (105 on a guest, 80 on
 // its host) took every puppet slot when all within 60 m were taken
@@ -107,7 +111,7 @@ bool Candidate(std::int32_t count, bool riding, bool dead, bool puppet, bool pro
 enum class UnlistedAs : std::uint8_t { No = 0, Near = 1, Far = 2 };
 inline constexpr float kUnlistedReach = 12.0f;
 inline constexpr std::int32_t kUnlistedFar = 8;
-UnlistedAs Unlisted(bool ours, bool candidate, bool crowd, float distance, float nearestOther,
+UnlistedAs Unlisted(bool ours, bool candidate, float distance, float nearestOther,
                     std::int32_t farTaken);
 
 // The budget: which of the NPCs a round looks at are shared, so that a
@@ -144,10 +148,16 @@ enum class Admit : std::uint8_t {
 };
 // A candidate: covered (a higher-ranked player's region), whether one may
 // be is unknown (`unplaced`, until assumeTogether), it rides a vehicle we do
-// not share, it is engaged (TandemRegionRules.Engaged), a buried vendor, and
-// whether our world is the shared one (`hides`) where it is a twin.
+// not share, it is engaged (TandemRegionRules.Engaged), a buried vendor,
+// whether our world is the shared one (`hides`) where it is a twin, whether
+// our V sees it (`seen`) and whether it is placed in the world (`placed`: a
+// static or community entry's, which the covering game has too). A person
+// one V sees exists for both: a covered one our V sees that is not placed
+// is announced, not held back (held back, it walked on unannounced on our
+// screen only until out of sight, 20 s at most: the woman of the first
+// trailer's split shot, 2026-12-23). A placed one is held for its twin.
 Admit AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnshared, bool engaged,
-               bool vendorBuried, bool hides, bool twin);
+               bool vendorBuried, bool hides, bool twin, bool seen, bool placed);
 
 // Seated in a vehicle (traffic.md, "Occupants"), an NPC of ours is shared
 // together with that vehicle: its seat (NpcSeat) names a vehicle the others

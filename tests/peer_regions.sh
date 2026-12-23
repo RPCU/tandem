@@ -15,7 +15,10 @@ cleanup() {
   rm -rf "$dir"
 }
 trap cleanup EXIT
-port=$((45000 + ($$ % 500) * 4))
+# listening_port LOG: the port a mock host bound (--port 0: the system picks
+# a free one; a port of our own choosing was once taken by another socket,
+# "could not listen on UDP port 46952", peer-street 2026-12-23).
+listening_port() { sed -nE 's/.*hosting on UDP ([0-9]+) .*/\1/p' "$1" | head -1; }
 fail() {
   echo "peer_regions: $1" >&2
   for log in "$dir"/*.log; do
@@ -37,12 +40,15 @@ wait_for() {
 
 # host ARGS...: a mock host standing at the origin with two NPCs of its own.
 host() {
-  port=$((port + 1))
-  hostlog="$dir/host-$port.log"
-  "$peer" host --port "$port" --mode region --region-at 0,0,0 --region-far 0 --region-walk-at -1 \
+  hostlog="$dir/host-new.log"
+  "$peer" host --port 0 --mode region --region-at 0,0,0 --region-far 0 --region-walk-at -1 \
     --region-npcs 2 "$@" >"$hostlog" 2>&1 &
   pids+=($!)
   wait_for "$hostlog" 'hosting on UDP' || fail "the mock host did not start"
+  # (Renamed as it writes: the same file.)
+  port=$(listening_port "$hostlog")
+  mv "$hostlog" "$dir/host-$port.log"
+  hostlog="$dir/host-$port.log"
 }
 # guest ARGS...: a mock guest with three NPCs of its own, in the background.
 guest() {

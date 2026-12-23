@@ -17,9 +17,10 @@ namespace tandem::plugin {
 // The script tick's sections, in TandemSystem.OnTick's order (System.reds
 // passes these numbers: keep the two lists the same).
 inline constexpr const char *kTickSections[] = {
-    "sample", "world",     "npcs",    "stealth", "hacks",     "takedowns",  "revive", "bodies",
-    "events", "puppets",   "drive",   "transit", "elsewhere", "visibility", "radio",  "travel",
-    "time",   "attitudes", "leaving", "shots",   "tests",     "command",
+    "sample",   "world",   "npcs",      "stealth",   "hacks",   "takedowns", "revive",
+    "bodies",   "events",  "puppets",   "drive",     "transit", "elsewhere", "visibility",
+    "radio",    "travel",  "time",      "attitudes", "leaving", "shots",     "tests",
+    "degraded", "command", "join save", "pilot",     "reset",   "probes",
 };
 inline constexpr std::size_t kTickSectionCount = std::size(kTickSections);
 

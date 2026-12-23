@@ -382,7 +382,12 @@ fov …; early move on|off`, then per drawn frame the script ticks, our
   once asked for: `ride frame` (`degradations.md`), MoveBody moves the car.
 - **Ride tests**: `vehicle ride watch` (said and started over: our car's
   acceleration and jerk frame by frame, rms, largest, frames over 10, 50
-  and 200 m/s², and each seated puppet in its car's frame), `vehicle camera
+  and 200 m/s², and each seated puppet in its car's frame, once an engine
+  frame: its origin against its seat at speed, the frames and seconds over
+  0.1 m and the longest run, its hips against their rest, taken only while
+  slow with the origin on its seat; scenario `seat-moves` reads it; a rest
+  taken mid-entry, on a guest's doubled tick, read 0.95 m off, 2026-12-23),
+  `vehicle camera
 fpp|close|medium|far`, `vehicle camera watch on|off|dump [N]`, `vehicle ride record SECONDS`
   (every remote car's drawing frame by frame with what it drew from:
   engine frame, the frame's beginning on our clock (`frame_start_us`) and

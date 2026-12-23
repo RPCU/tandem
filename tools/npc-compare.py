@@ -2,7 +2,7 @@
 """Compare two games' `npc list` blocks (docs/architecture/npcs.md, "The
 same people on both screens"; the vehicles' twin is tools/street-compare.py).
 
-    tools/npc-compare.py HOST.log GUEST.log [--near 100] [--close 30]
+    tools/npc-compare.py HOST.log GUEST.log [--near 100] [--close 30] [--persist S]
 
 `tools/instance.sh cmd NAME npc list` on both games at about the same
 moment; their logs here. Blocks are paired in order.
@@ -17,6 +17,11 @@ two bodies of each NPC on both are (median, largest), and for those within
 --close m of a V how many are more than 0.5 m apart (each listed). A
 seated body's place reads as nonsense (§13.154's mounts), so the NPCs more
 than 1 km apart are counted apart. Corpses are counted apart.
+
+--persist S: an NPC one-sided in consecutive lists for S seconds or more
+(an NPC by its session id, one of a game's own unshared ones by its
+entity) is named with the reasons of the last list, and the exit status
+is 1 (tools/scenarios/pair-crowd-same.sh).
 """
 
 import argparse
@@ -29,7 +34,7 @@ STAMP = r"\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+)\]"
 VAT = re.compile(STAMP + r".*npc list: our V at (\S+) (\S+) (\S+)")
 ROW = re.compile(STAMP + r".*npc list: (\d+) (ours|proxy) (\S+) (?:at (\S+) (\S+) (\S+) (\w+)( native)?|no body(?: \((\w+)\))?)")
 SHARED = re.compile(STAMP + r".*npc list: (\d+) shared (\S+) at (\S+) (\S+) (\S+) no proxy \((\S+) s\)")
-OWN = re.compile(STAMP + r".*npc list: own (\S+) at (\S+) (\S+) (\S+) unshared \(([^)]*)\) (shown|hidden)")
+OWN = re.compile(STAMP + r".*npc list: own (\S+) at (\S+) (\S+) (\S+) unshared \(([^)]*)\) (shown|hidden)(?: entity (\d+))?")
 END = re.compile(STAMP + r".*npc list: (\d+) ours, (\d+) proxies")
 # What an NPC does (NpcAnims.reds ActivityOf, ProxyActivity): its owner's
 # workspot (or "none", "unread"), a proxy's played one and what it was told.
@@ -62,7 +67,8 @@ def blocks(path):
             cur["shared"][int(m.group(2))] = {"rec": m.group(3), "pos": pos, "for": float(m.group(7))}
         elif m := OWN.search(line):
             pos = tuple(float(x) for x in m.group(3, 4, 5))
-            cur["own"].append({"rec": m.group(2), "pos": pos, "why": m.group(6), "shown": m.group(7) == "shown"})
+            cur["own"].append({"rec": m.group(2), "pos": pos, "why": m.group(6), "shown": m.group(7) == "shown",
+                               "entity": m.group(8)})
         elif END.search(line) and cur["t"] is not None:
             out.append(cur)
             cur = fresh()
@@ -96,13 +102,18 @@ def main():
     ap.add_argument("--near", type=float, default=100.0)
     ap.add_argument("--close", type=float, default=30.0)
     ap.add_argument("--names", default="host,guest", help="the two games' names in the output")
+    ap.add_argument("--persist", type=float, default=0.0,
+                    help="fail on an NPC one-sided in consecutive lists for this many seconds")
     args = ap.parse_args()
     names = args.names.split(",")
     totals = []
     # Per NPC over the lists: whether its proxy played its owner's workspot
     # (True), another or none (False), while the owner was in one.
     history = {}
+    # One-sided NPCs (--persist): key -> [first list's time, last's, what].
+    lasting, worst = {}, {}
     for a, b in zip(blocks(args.a), blocks(args.b)):
+        now_one_sided = {}
         vs = [x["v"] for x in (a, b) if x["v"]]
         print(f"== {a['t']:.3f} / {b['t']:.3f} ({abs(a['t'] - b['t']):.2f} s apart), Vs {flat(a['v'], b['v']):.0f} m apart: "
               f"{names[0]} {sum(r['kind'] == 'ours' for r in a['rows'].values())} ours {sum(r['kind'] == 'proxy' for r in a['rows'].values())} proxies, "
@@ -159,11 +170,15 @@ def main():
             src = x if sx else y
             missing.append(f"{i} ({src['rec']}, {src['kind']} on the {names[shown]}): not on the {names[other]}, "
                            f"{why_not(row, blk['shared'].get(i), src['kind'] == 'ours')}, {near(ref):.0f} m from a V")
+            now_one_sided[("npc", i)] = missing[-1]
         for side, other, blk in ((0, 1, a), (1, 0, b)):
             for o in blk["own"]:
                 if o["shown"] and o["why"] != "dead" and near(o["pos"]) <= args.near:
                     total += 1
-                    missing.append(f"{names[side]}'s own {o['rec']} ({o['why']}): not on the {names[other]}, {near(o['pos']):.0f} m from a V")
+                    missing.append(f"{names[side]}'s own {o['rec']} ({o['why']}): not on the {names[other]}, {near(o['pos']):.0f} m from a V"
+                                   + (f", entity {o['entity']}" if o["entity"] else ""))
+                    key = o["entity"] or f"{o['rec']}@{round(o['pos'][0])},{round(o['pos'][1])}"
+                    now_one_sided[(names[side], key)] = missing[-1]
         if apart:
             print(f"  on both: {len(apart)}, median {statistics.median(apart):.2f} m apart, largest {max(apart):.2f} m"
                   + (f" ({seated} seated, their places unread)" if seated else ""))
@@ -181,6 +196,11 @@ def main():
         for line in missing:
             print("  one-sided: " + line)
         totals.append((both, total))
+        t = min(a["t"], b["t"])
+        lasting = {k: [lasting[k][0] if k in lasting else t, t, what] for k, what in now_one_sided.items()}
+        for k, (first, last, what) in lasting.items():
+            if last - first > worst.get(k, (0.0, ""))[0]:
+                worst[k] = (last - first, what)
     if len(totals) > 1:
         print(f"== all: {sum(t[0] for t in totals)} of {sum(t[1] for t in totals)} on both games over {len(totals)} lists")
     # A proxy that went out of its owner's workspot and back in between
@@ -201,6 +221,13 @@ def main():
         for i, n in sorted(flicker.items()):
             if n:
                 print(f"  flicker: {i}: {n} changes in {len(history[i])} lists")
+    if args.persist > 0.0:
+        held = sorted(((d, k, what) for k, (d, what) in worst.items() if d >= args.persist), reverse=True)
+        print(f"== one-sided for {args.persist:g} s or more: {len(held)}")
+        for d, _, what in held:
+            print(f"  lasting: {d:.1f} s: {what}")
+        if held:
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":

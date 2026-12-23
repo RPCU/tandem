@@ -42,14 +42,14 @@ public native class TandemNpcRules extends IScriptable {
   // An NPC the targeting system does not list is looked at (npcs::Unlisted):
   // 0 no, 1 near a V (or ours in the region), 2 farther, within the region
   // (`farTaken` of those taken already this refresh).
-  public static native func Unlisted(ours: Bool, candidate: Bool, crowd: Bool, distance: Float, nearestOther: Float, farTaken: Int32) -> Int32
+  public static native func Unlisted(ours: Bool, candidate: Bool, distance: Float, nearestOther: Float, farTaken: Int32) -> Int32
   // The budget a receiver holds (npcs::KindOf: 0 not counted, 1 candidate,
   // 2 shared, 3 kept, 4 a candidate shared whatever; Shares, per NPC: 0 stays, 1 admit, 2 waits, 3 cut,
   // `others` from the nearest other V, -1 none; CountOf: how many of a verdict).
   public static native func ShareKind(candidate: Bool, ours: Bool, dead: Bool, keeps: Bool) -> Int32
   public static native func Shares(distances: array<Float>, kinds: array<Int32>, budget: Int32, others: array<Float>) -> array<Int32>
   public static native func CountOf(values: array<Int32>, value: Int32) -> Int32
-  public static native func AdmitNew(unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, hides: Bool, twin: Bool) -> Int32
+  public static native func AdmitNew(unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, hides: Bool, twin: Bool, seen: Bool, placed: Bool) -> Int32
   // Seated in a vehicle (npcs::RideOf): 0 as any other, 1 a rider of one
   // we hold back, 2 waits for its vehicle, 3 leaves the shared world.
   public static native func RideOf(mounted: Bool, shared: Bool, held: Bool, keep: Bool, known: Bool, waited: Float) -> Int32

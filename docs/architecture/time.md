@@ -131,8 +131,12 @@ on its remote view|V at X Y Z`.
   `UI_TutorialPopup` on: `TandemSystem.PopupPauses`) counts as a menu for
   that sign (presence bit `kPresenceMenu`, `Presence.reds`), on a guest
   (its world stopped) and on the host (its world running on, the stop
-  unset as the other menus'); 0.4.0 said none (scenario `time-popup`, not
-  run in game).
+  unset as the other menus'); 0.4.0 said none (scenario `time-popup`,
+  passed 2026-12-23, the popup faked). Each change says which: `presence: our V in a menu for the
+others, by a menu|the popup's stop (UI_TutorialPopup)|the popup's
+blackboard (Popup_IsShown, pauseGame)`, `… out of any menu for the
+others`. A real popup's close clears both (`OnPopupCloseRequest` sets
+  `Popup_IsShown` false, its controller's `OnUninitialize` unsets the stop).
   Tests: `tools/game.sh cmd time menu NAME SECONDS` (`wheel`, `hub`, `map`,
   `stash`, `tutorial`, `breach`: the menu's own slow motion set as the game
   sets it, without the menu; `popup`: a stopping tutorial popup up on the

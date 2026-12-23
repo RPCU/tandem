@@ -1488,15 +1488,22 @@ public class TandemSystem extends ScriptableSystem {
   // (Presence.reds: the others see "In a menu"). A popup that leaves the game
   // running (a hint in a corner) is not one.
   public static func PopupPauses(game: GameInstance) -> Bool {
+    return StrLen(TandemSystem.PopupPausedBy(game)) > 0;
+  }
+
+  // (PopupPauses, the log) which of the two says such a popup is up: its
+  // stop ("the popup's stop", the dilation) or the blackboard ("the popup's
+  // blackboard", Popup_IsShown with pauseGame); "" when neither.
+  public static func PopupPausedBy(game: GameInstance) -> String {
     if GameInstance.GetTimeSystem(game).IsTimeDilationActive(n"UI_TutorialPopup") {
-      return true;
+      return "the popup's stop (UI_TutorialPopup)";
     }
     let ui = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIGameData);
     if !IsDefined(ui) || !ui.GetBool(GetAllBlackboardDefs().UIGameData.Popup_IsShown) {
-      return false;
+      return "";
     }
     let settings = FromVariant<PopupSettings>(ui.GetVariant(GetAllBlackboardDefs().UIGameData.Popup_Settings));
-    return settings.pauseGame;
+    return settings.pauseGame ? "the popup's blackboard (Popup_IsShown, pauseGame)" : "";
   }
 
   // The game's time system paused, or its time slowed to nothing.
@@ -1941,14 +1948,19 @@ public class TandemSystem extends ScriptableSystem {
     if this.m_playing || StrLen(this.m_stillId) > 0 {
       TandemDegradedSay.Tick(this.GetGameInstance(), this);
     }
+    TandemNative.PerfMark(22);
     this.HandleCommand();
+    TandemNative.PerfMark(23);
     this.JoinSave().Tick(this, this.Now());
+    TandemNative.PerfMark(24);
     if this.PilotOn() {
       this.m_pilot.Tick();
     }
+    TandemNative.PerfMark(25);
     if IsDefined(this.m_testReset) {
       this.m_testReset.Tick(this.Now());
     }
+    TandemNative.PerfMark(26);
     this.Landing().CheckFall(this.GetGameInstance(), this.Now());
     if IsDefined(this.m_probe) {
       this.m_probe.Tick();

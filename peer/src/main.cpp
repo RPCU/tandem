@@ -5571,8 +5571,10 @@ int main(int argc, char **argv) {
     endpoint->SetLocalHeld({.right = TweakDBID(arm)});
     Log("holding {}", arm);
   }
+  // The port bound (--port 0: the system's pick, which tests/peer_*.sh read
+  // here): the shaper's when the link is shaped, else the endpoint's.
   if (options.host)
-    Log("hosting on UDP {} as {}{}", options.port, options.name,
+    Log("hosting on UDP {} as {}{}", shaper ? shaper->Port() : endpoint->LocalPort(), options.name,
         options.relay
             ? std::format(", and on relay {}:{}", options.relay->address, options.relay->port)
             : "");

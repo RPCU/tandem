@@ -149,10 +149,13 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   with the NPCs that came into its world that the targeting system does
   not list, looked at once a second: `RefreshUnlisted`, from
   `TandemAttitudes.TakeAttached`, one it runs within 60 m or a candidate
-  not crowd within 12 m of any V, and up to 8 more such within 60 m of
+  within 12 m of any V, and up to 8 more within 60 m of
   either (`npcs::kUnlistedFar`: a test body 15.9 m off, 2 m from one the
   list had, was never listed nor looked at, pair-device-distract
-  2026-12-21), `npcs::Unlisted`; Misty at her counter was never
+  2026-12-21), `npcs::Unlisted`, crowd as any other (two passers-by of a
+  community entry 18 m from the Vs, never listed on either game, were each
+  game's own and unshared for the whole run, pair-crowd-same 2026-12-23;
+  the budget keeps the puppet slots); Misty at her counter was never
   shared, and a guest held its own back, 2026-12-05; all within 60 m took
   every puppet slot, pair-glass 2026-12-06; a MaxTac trooper 4 m from the
   partner's V and 31 m from the host's was never listed, its blows on the
@@ -215,7 +218,10 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
 - **The same people on both screens** (`tools/npc-compare.py A.log B.log`,
   `npc list` on both games at once: each NPC we run, each proxy with or
   without a body, what a linked game shares that we show no proxy of, and
-  our own unshared ones with why and whether they are in sight). Two
+  our own unshared ones with why, whether they are drawn and their
+  entity, those the targeting query lacks among them; `--persist S` fails
+  on an NPC one-sided in lists S seconds apart, `tools/street-compare.py`
+  the same for cars: `pair-crowd-same`). Two
   instances at a Kabuki crossing, 2026-11-23: with the 60 m share, 14 to
   25 of 34 to 45 NPCs within 100 m of either V were on one screen only
   (each game's own crowd 60 to 100 m out, and the drivers below); with

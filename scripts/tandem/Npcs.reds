@@ -1196,7 +1196,9 @@ public class TandemNpcs {
       ArrayPush(this.m_freshAt, this.m_now);
     } else if this.m_now - this.m_freshAt[i] >= 1.0 {
       // Not before the player's eyes: it walks on (unannounced) until it is
-      // out of sight, 20 s at most, then fades.
+      // out of sight, 20 s at most, then fades. Only a placed one, held for
+      // its twin, is seen here: npcs::AdmitNew announces the others our V
+      // sees.
       let seen = TandemSight.Seen(this.m_game, npc, 1.8, 0.5);
       if seen && this.m_now - this.m_freshAt[i] < 20.0 {
         if this.m_now - this.m_freshAt[i] < 1.2 {
@@ -1207,6 +1209,31 @@ public class TandemNpcs {
       ArrayErase(this.m_freshIds, i);
       ArrayErase(this.m_freshAt, i);
       this.Suppress(npc);
+    }
+  }
+
+  // Every round, each of ours waiting to be held back (SuppressSoon), listed
+  // this round or not: one the lists dropped after its first look was never
+  // looked at again, and stood unshared on our screen only, out of sight 8 s
+  // (pair-crowd-same, 2026-12-23). One no cover holds any more is a
+  // candidate again.
+  private func HoldBackDue(hides: Bool) -> Void {
+    let fresh = this.m_freshIds;
+    for id in fresh {
+      let npc = GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet;
+      if IsDefined(npc) && !IsDefined(this.Find(id)) {
+        let unplaced = false;
+        let by = hides ? TandemRegionRules.CoveredBy(npc.GetWorldPosition(), TandemRegionRules.Share(), unplaced) : 0u;
+        if by != 0u {
+          this.SuppressSoon(npc);
+        } else if !unplaced {
+          let i = ArrayFindFirst(this.m_freshIds, id);
+          if i >= 0 {
+            ArrayErase(this.m_freshIds, i);
+            ArrayErase(this.m_freshAt, i);
+          }
+        }
+      }
     }
   }
 
@@ -1758,6 +1785,7 @@ public class TandemNpcs {
       this.m_focus.Note(npc, ours, this.m_you);
     }
     this.m_focus.Round();
+    this.HoldBackDue(hides);
     this.SayBudget(verdicts);
     // Not listed: dead (a corpse stays known, reported dead once, until it
     // goes), or gone.
@@ -1957,8 +1985,10 @@ public class TandemNpcs {
   // that came into our world within our region (regions::kRadius) are
   // looked at too, once a second, those the list lacks kept for the rounds
   // between (one not listed in a round is gone: Sweep): only one we run, or
-  // a candidate near a V that is not crowd (npcs::Unlisted; the rest, the
-  // street's held-back copies and crowd, took every puppet slot).
+  // a candidate near a V (npcs::Unlisted: within 12 m of one), or within
+  // our region, a few each refresh (crowd as any other: two passers-by never
+  // listed were on their owner's screen only, pair-crowd-same; the budget
+  // keeps the puppet slots).
   // A candidate near another V counts as one near ours: a MaxTac trooper
   // the host spawned 4 m from the partner's V, 31 m from its own, was never
   // listed nor shared, its blows on the partner from no proxy (pair-arms,
@@ -1989,7 +2019,7 @@ public class TandemNpcs {
         let at = npc.GetWorldPosition();
         let distance = Vector4.Distance(at, here);
         let candidate = TandemNpcRules.Candidate(count, riding, npc.IsDead(), this.IsPuppet(id), this.IsProxyEntity(id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), distance);
-        let unlisted = ArrayContains(found, npc) ? 0 : TandemNpcRules.Unlisted(IsDefined(this.Find(id)), candidate, npc.IsCrowd(), distance, TandemNpcs.NearestV(at, others), far);
+        let unlisted = ArrayContains(found, npc) ? 0 : TandemNpcRules.Unlisted(IsDefined(this.Find(id)), candidate, distance, TandemNpcs.NearestV(at, others), far);
         if unlisted > 0 {
           ArrayPush(this.m_unlisted, npc);
         }
@@ -2066,7 +2096,8 @@ public class TandemNpcs {
   // higher-ranked player's region covers it: neither announced nor held
   // back this round). Seated in a vehicle, it is shared with that vehicle
   // (RideOf): in one not shared it waits (0); in one we hold back it is a
-  // rider (1).
+  // rider (1). One our V sees that is not placed in the world is announced
+  // though covered (npcs::AdmitNew: a person one V sees exists for both).
   private func AdmitOf(npc: ref<NPCPuppet>, hides: Bool, carrier: ref<VehicleObject>) -> Int32 {
     let ride = this.RideOf(npc, null, carrier);
     if ride == 1 || ride == 2 {
@@ -2075,7 +2106,9 @@ public class TandemNpcs {
     let unplaced = false;
     let by = hides ? TandemRegionRules.CoveredBy(npc.GetWorldPosition(), TandemRegionRules.Share(), unplaced) : 0u;
     let covered = by != 0u;
-    return TandemNpcRules.AdmitNew(unplaced, this.m_assumeTogether, covered, covered && this.RidesUnshared(npc), TandemRegionRules.Engaged(this.m_game, npc), TandemVendors.IsBuried(npc), hides, hides && this.IsTwinOfProxy(TandemPlaced.IdOf(npc)));
+    let placed = TandemPlaced.IdOf(npc);
+    let seen = covered && TandemSight.Seen(this.m_game, npc, 1.8, 0.5);
+    return TandemNpcRules.AdmitNew(unplaced, this.m_assumeTogether, covered, covered && this.RidesUnshared(npc), TandemRegionRules.Engaged(this.m_game, npc), TandemVendors.IsBuried(npc), hides, hides && this.IsTwinOfProxy(placed), seen, EntityID.IsDefined(placed));
   }
 
   // What the verdict does: held back, or announced (what we know of it now
@@ -2092,6 +2125,12 @@ public class TandemNpcs {
       this.SuppressSoon(npc);
       TandemNative.LogDebug(s"regions: our own \(EntityID.ToDebugString(id)) is a placed NPC another game runs: held back");
     } else if admit == 5 {
+      // One held back a moment ago, seen now: ours to share, no more to hide.
+      let fresh = ArrayFindFirst(this.m_freshIds, id);
+      if fresh >= 0 {
+        ArrayErase(this.m_freshIds, fresh);
+        ArrayErase(this.m_freshAt, fresh);
+      }
       let known = new TandemNpcKnown();
       known.id = id;
       known.npc = this.NewId();
@@ -2581,38 +2620,70 @@ public class TandemNpcs {
     }
     let own = 0;
     let inSight = 0;
-    let metro = this.OnMetro();
     let around = player.GetNPCsAroundObject(200.0);
     for npc in around {
       let id = npc.GetEntityID();
-      if !this.IsPuppet(id) && !this.IsProxyEntity(id) && !IsDefined(this.Find(id)) {
-        let at = npc.GetWorldPosition();
-        let hidden = ArrayContains(this.m_hiddenIds, id);
-        let why = "cap or unplaced";
-        if hidden {
-          why = "held back";
-        } else if ArrayContains(this.m_freshIds, id) {
-          why = "fresh";
-        } else if npc.IsDead() {
-          why = "dead";
-        } else if TandemLedger.IsBody(id) {
-          why = "a session body";
-        } else if metro {
-          why = "metro";
-        } else if Vector4.Distance(at, here) > TandemNpcs.Range() {
-          why = "beyond the share range";
-        } else if this.RidesUnshared(npc) {
-          why = "rides an unshared vehicle";
-        }
-        TandemNative.Log(s"npc list: own \(TandemNames.Of(npc.GetRecordID())) at \(at.X) \(at.Y) \(at.Z) unshared (\(why)) \(hidden ? "hidden" : "shown")");
+      if this.ListOwn(npc, here, true) {
         own += 1;
-        if !hidden {
+        if !ArrayContains(this.m_hiddenIds, id) {
+          inSight += 1;
+        }
+      }
+    }
+    // And those that came into our world that the targeting query lacks
+    // (RefreshUnlisted's list: the crowd among them is never looked at).
+    for id in this.m_attachedIds {
+      let npc = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
+      if IsDefined(npc) && !ArrayContains(around, npc) && Vector4.Distance(npc.GetWorldPosition(), here) <= 200.0 && this.ListOwn(npc, here, false) {
+        own += 1;
+        if !ArrayContains(this.m_hiddenIds, id) {
           inSight += 1;
         }
       }
     }
     TandemNative.Log(s"npc list: \(ours) ours, \(proxies) proxies, \(unshown) shared without a proxy, \(own) own unshared (\(inSight) in sight) within 200 m; in sight within 50 m since the start: \(this.m_popIn) came, \(this.m_popOut) went, \(this.m_popWaited) of ours held back later for it; \(this.m_strays) proxies put back where their owner says");
     this.ListTestBodies(around);
+  }
+
+  // (test: `npc list`) one of our own we do not share, with why, whether it
+  // is drawn and its entity (tools/npc-compare.py follows it from list to
+  // list): `listed` whether the targeting query the rounds read has it.
+  // False when it is ours, a proxy or a remote V's puppet.
+  // script logic: a test report's reasons, read by tools/npc-compare.py.
+  private func ListOwn(npc: ref<NPCPuppet>, here: Vector4, listed: Bool) -> Bool {
+    let id = npc.GetEntityID();
+    if this.IsPuppet(id) || this.IsProxyEntity(id) || IsDefined(this.Find(id)) {
+      return false;
+    }
+    let at = npc.GetWorldPosition();
+    let hidden = ArrayContains(this.m_hiddenIds, id);
+    let fresh = ArrayFindFirst(this.m_freshIds, id);
+    let unplaced = false;
+    let by = TandemRegionRules.CoveredBy(at, TandemRegionRules.Share(), unplaced);
+    let why = "budget or cap";
+    if hidden {
+      why = ArrayContains(this.m_fadedIds, id) ? "held back, faded" : "held back";
+    } else if fresh >= 0 {
+      let seen = TandemSight.Seen(this.m_game, npc, 1.8, 0.5);
+      why = s"held back soon, \(seen ? "in sight" : "out of sight") \(this.m_now - this.m_freshAt[fresh]) s";
+    } else if npc.IsDead() {
+      why = "dead";
+    } else if TandemLedger.IsBody(id) {
+      why = "a session body";
+    } else if this.OnMetro() {
+      why = "metro";
+    } else if Vector4.Distance(at, here) > TandemNpcs.Range() {
+      why = "beyond the share range";
+    } else if this.RidesUnshared(npc) {
+      why = "rides an unshared vehicle";
+    } else if !listed {
+      why = npc.IsCrowd() ? "unlisted crowd" : "unlisted";
+    } else if unplaced {
+      why = "unplaced";
+    }
+    let cover = by != 0u ? s", covered by \(by)" : "";
+    TandemNative.Log(s"npc list: own \(TandemNames.Of(npc.GetRecordID())) at \(at.X) \(at.Y) \(at.Z) unshared (\(why)\(cover)) \(hidden ? "hidden" : "shown") entity \(EntityID.ToDebugStringDecimal(id))\(npc.IsCrowd() ? " crowd" : "")");
+    return true;
   }
 
   // (test) The bodies a test spawned (tag Tandem.Test: `device crowd`) that

@@ -73,10 +73,10 @@ struct TandemNpcRules : Red::IScriptable {
                         bool body, bool hidden, float distance) {
     return npcs::Candidate(count, riding, dead, puppet, proxy, body, hidden, distance);
   }
-  static std::int32_t Unlisted(bool ours, bool candidate, bool crowd, float distance,
-                               float nearestOther, std::int32_t farTaken) {
+  static std::int32_t Unlisted(bool ours, bool candidate, float distance, float nearestOther,
+                               std::int32_t farTaken) {
     return static_cast<std::int32_t>(
-        npcs::Unlisted(ours, candidate, crowd, distance, nearestOther, farTaken));
+        npcs::Unlisted(ours, candidate, distance, nearestOther, farTaken));
   }
   // The budget (npcs::KindOf: 0 not counted, 1 candidate, 2 shared, 3 kept,
   // 4 a candidate shared whatever;
@@ -104,9 +104,11 @@ struct TandemNpcRules : Red::IScriptable {
   }
   // 0 wait, 1 rider, 2 hold, 3 hold (buried vendor), 4 hold (twin), 5 announce.
   static std::int32_t AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnshared,
-                               bool engaged, bool vendorBuried, bool hides, bool twin) {
-    return static_cast<std::int32_t>(npcs::AdmitNew(
-        unplaced, assumeTogether, covered, ridesUnshared, engaged, vendorBuried, hides, twin));
+                               bool engaged, bool vendorBuried, bool hides, bool twin, bool seen,
+                               bool placed) {
+    return static_cast<std::int32_t>(npcs::AdmitNew(unplaced, assumeTogether, covered,
+                                                    ridesUnshared, engaged, vendorBuried, hides,
+                                                    twin, seen, placed));
   }
   // 0 free, 1 rider, 2 waits for its vehicle, 3 leaves the shared world.
   static std::int32_t RideOf(bool mounted, bool shared, bool held, bool keep, bool known,

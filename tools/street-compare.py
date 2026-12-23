@@ -2,7 +2,7 @@
 """Compare two games' `street list` blocks (docs/architecture/vehicles.md,
 "How a copy is moved": the table's rows on vehicles).
 
-    tools/street-compare.py HOST.log GUEST.log [--near 100]
+    tools/street-compare.py HOST.log GUEST.log [--near 100] [--persist S]
 
 `tools/game.sh cmd street list` (or `tools/instance.sh cmd NAME street
 list`) on both games at about the same moment; their logs here. Blocks are
@@ -17,6 +17,11 @@ them both games show; each one missing on a side, with why; and each one on
 both whose look differs (record, appearance: its paint; headlights; wreck)
 or whose dents differ (the session's word on its destruction grid and its
 parts off: traffic.md, "Dents").
+
+--persist S: a vehicle missing on a side in consecutive lists for S
+seconds or more (a shared one by its id, a game's own unshared one by its
+entity) is named with the last list's reason, and the exit status is 1
+(tools/scenarios/pair-crowd-same.sh).
 """
 
 import argparse
@@ -27,7 +32,7 @@ import statistics
 
 STAMP = r"\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+)\]"
 ROW = re.compile(STAMP + r".*street list: (\d+) (ours|proxy) (\S+) (?:(\S+) at (\S+) (\S+) (\S+) yaw (\S+) flags (\d+) off (\S+)(?: v (\S+) (\S+))?(?: lamps (\d) wreck (\d))?|no body)")
-OWN = re.compile(STAMP + r".*street list: own (\S+) at (\S+) (\S+) (\S+) unshared \(([^)]*)\)(?: v (\S+) (\S+))?")
+OWN = re.compile(STAMP + r".*street list: own (\S+) at (\S+) (\S+) (\S+) unshared \(([^)]*)\)(?: v (\S+) (\S+))?(?: entity (\d+))?")
 VAT = re.compile(STAMP + r".*street list: our V at (\S+) (\S+) (\S+)")
 DENTS = re.compile(r" dents (\S+) parts (\d+)")
 END = re.compile(STAMP + r".*street list: (\d+) vehicle\(s\), (\d+) with a body")
@@ -54,7 +59,7 @@ def blocks(path):
         elif m := OWN.search(line):
             vel = (float(m.group(7)), float(m.group(8))) if m.group(7) else (0.0, 0.0)
             pos = tuple(float(x) for x in m.group(3, 4, 5))
-            cur["own"].append({"rec": m.group(2), "pos": pos, "why": m.group(6), "vel": vel})
+            cur["own"].append({"rec": m.group(2), "pos": pos, "why": m.group(6), "vel": vel, "entity": m.group(9)})
         elif m := END.search(line):
             cur["t"] = cur["t"] or when(m.group(1))
             out.append(cur)
@@ -75,8 +80,13 @@ def main():
     ap.add_argument("a")
     ap.add_argument("b")
     ap.add_argument("--near", type=float, default=100.0)
+    ap.add_argument("--persist", type=float, default=0.0,
+                    help="fail on a vehicle missing on a side in consecutive lists for this many seconds")
     args = ap.parse_args()
+    # Missing vehicles (--persist): key -> [first list's time, last's, what].
+    lasting, worst = {}, {}
     for a, b in zip(blocks(args.a), blocks(args.b)):
+        now_missing = {}
         # Everything carried to the later list's moment.
         t = max(a["t"], b["t"])
         da, db = t - a["t"], t - b["t"]
@@ -107,13 +117,17 @@ def main():
                     dents.append(f"shared {i} ({x['rec']}): host dents {dx[0]:.2f} parts {dx[1]}, guest dents {dy[0]:.2f} parts {dy[1]}")
             elif inside:
                 missing.append(f"shared {i} ({(x or y)['rec']}): host {'body' if px else 'none'}, guest {'body' if py else 'none'}, {d:.0f} m from a V")
+                now_missing[("shared", i)] = missing[-1]
         for side, other, blk, dt in (("host", "guest", a, da), ("guest", "host", b, db)):
             for o in blk["own"]:
                 p = carried(o["pos"], o["vel"], dt)
                 d = near(p)
                 if d <= args.near:
                     total += 1
-                    missing.append(f"{side}'s own {o['rec']} ({o['why']}): not on the {other}, {d:.0f} m from a V")
+                    missing.append(f"{side}'s own {o['rec']} ({o['why']}): not on the {other}, {d:.0f} m from a V"
+                                   + (f", entity {o['entity']}" if o["entity"] else ""))
+                    key = o["entity"] or f"{o['rec']}@{round(o['pos'][0])},{round(o['pos'][1])}"
+                    now_missing[(side, key)] = missing[-1]
         if apart:
             print(f"  shared with a body on both: {len(apart)}, median {statistics.median(apart):.3f} m apart, largest {max(apart):.3f} m")
         print(f"  within {args.near:.0f} m of either V: {both} of {total} on both games, {both - len(looks)} of them the same look")
@@ -123,6 +137,18 @@ def main():
             print("  look: " + line)
         for line in dents:
             print("  dents: " + line)
+        t = min(a["t"], b["t"])
+        lasting = {k: [lasting[k][0] if k in lasting else t, t, what] for k, what in now_missing.items()}
+        for k, (first, last, what) in lasting.items():
+            if last - first > worst.get(k, (0.0, ""))[0]:
+                worst[k] = (last - first, what)
+    if args.persist > 0.0:
+        held = sorted(((d, k, what) for k, (d, what) in worst.items() if d >= args.persist), reverse=True)
+        print(f"== missing on a side for {args.persist:g} s or more: {len(held)}")
+        for d, _, what in held:
+            print(f"  lasting: {d:.1f} s: {what}")
+        if held:
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":
