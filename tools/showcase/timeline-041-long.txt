@@ -18,7 +18,9 @@ shot arrive-25-ours-30 13.0 4.9 caption "TWO PLAYERS, ONE NIGHT CITY"
 shot regroup-31-partner 1.0 4.5 dip caption "FAR APART? JOIN YOUR PARTNER"
 shot regroup-31-partner 5.5 5.0 caption "ONE PRESS, AND YOU ARE THERE"
 # Travel: Nova drives, Rook rides (outside, then from Rook's seat).
-shot ride-27-ours 2.0 5.0 dip caption "RIDE IN YOUR PARTNER'S CAR"
+# ride-27: Nova's car up Kabuki's east road (its camera outside), 12-17;
+# the HUD's AUTODRIVE sign under a plate.
+shot ride-27-ours-30 12.5 4.0 dip caption "RIDE IN YOUR PARTNER'S CAR" cover 120 792 250 72 "NOVA'S CAR"
 shot riderec2-28-partner 2.0 5.0 caption "THEIR DRIVING, FROM YOUR SEAT"
 # The call: Nova's phone, Rook first on the list, Rook's phone rings
 # (call-41: ours = partner + 4.4 s, the trade screen at 23.6 / 19.2 s).

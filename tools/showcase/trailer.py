@@ -56,6 +56,7 @@ class Shot:
         self.frames = [None, None]  # (split) each half's left edge in its clip
         self.center = None  # (reel) the shot's crop centre, x in the 1920 px clip
         self.full = False  # (reel) the whole 9:16 screen, not the panel
+        self.covers = []  # (x, y, w, h, text): HUD text under a plate, clip pixels
         self.start = 0.0
 
     def pieces(self):
@@ -75,7 +76,7 @@ class Shot:
         return sum(length * factor for _, length, factor in self.pieces())
 
 
-OPTIONS = ("speed", "flash", "dip", "low", "gamma", "music", "game", "caption", "label", "frame", "center", "full")
+OPTIONS = ("speed", "flash", "dip", "low", "gamma", "music", "game", "caption", "label", "frame", "center", "full", "cover")
 
 
 def read_timeline(path):
@@ -135,6 +136,9 @@ def read_timeline(path):
                     shot.center = int(rest.pop(0))
                 elif option == "full":
                     shot.full = True
+                elif option == "cover":  # cover X Y W H "TEXT": a HUD sign under a plate
+                    shot.covers.append((int(rest[0]), int(rest[1]), int(rest[2]), int(rest[3]), rest[4]))
+                    rest = rest[5:]
                 else:
                     raise ValueError("unknown option " + option)
         except (IndexError, ValueError) as error:
@@ -431,6 +435,18 @@ def edit(shots, settings, total, clips, stand_ins, out):
                 f",drawbox=x={x}:y={y + h - 4}:w={w}:h=4:color={ACCENT}@0.95:t=fill"
                 f",drawtext=fontfile='{caption_font}':text='{esc(who)}':x={x}+({w}-tw)/2:y={y}+({h - 4}-th)/2:fontsize=38:fontcolor=white")
 
+    def covers(shot):
+        """A shot's HUD signs that say something untrue of the scene or
+        only draw the eye (AUTODRIVE), each under a plate with its caption."""
+        out = ""
+        for x, y, w, h, text in shot.covers:
+            out += (f",drawbox=x={x}:y={y}:w={w}:h={h}:color=0x07090c@0.88:t=fill"
+                    f",drawbox=x={x}:y={y + h - 4}:w={w}:h=4:color={ACCENT}@0.95:t=fill")
+            if text:
+                out += (f",drawtext=fontfile='{caption_font}':text='{esc(text)}':x={x}+({w}-tw)/2:y={y}+({h - 4}-th)/2"
+                        f":fontsize={min(38, h - 20)}:fontcolor=white")
+        return out
+
     def pieces(index, start, shot, tag):
         """The clip's video and sound for the shot, piece by piece."""
         v_parts, a_parts, src = [], [], start
@@ -452,7 +468,7 @@ def edit(shots, settings, total, clips, stand_ins, out):
             v = f"{tag}v{k}"
             filters.append(f"[{index}:v]trim=start={src:.4f}:duration={span:.4f},setpts=(PTS-STARTPTS)/{factor},fps={FPS},"
                            f"tpad=stop_mode=clone:stop_duration={length:.4f},trim=duration={length:.4f},"
-                           f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1{plate(path)}[{v}]")
+                           f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1{plate(path)}{covers(shot)}[{v}]")
             a = f"{tag}a{k}"
             if factor >= 1.0:
                 tempo = ",".join(["atempo=2.0"] * int(math.log(factor, 2)) + [f"atempo={factor / 2 ** int(math.log(factor, 2)):.4f}"])
