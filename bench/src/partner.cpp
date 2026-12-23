@@ -60,7 +60,8 @@ struct Game {
   std::uint32_t carCounter{}, npcCounter{}, seq{};
   std::uint64_t nextStatesUs{};
   bool refusesHandovers{};
-  std::vector<std::string> heard;
+  // Announced to it so far (a body recreated is announced again).
+  std::int32_t npcSpawns{}, carSpawns{};
 };
 
 struct Posted {
@@ -76,6 +77,9 @@ struct Bench {
   std::vector<std::unique_ptr<Game>> games;
   std::deque<Posted> wire;
   std::uint64_t latencyNs{20'000'000};
+  // What the reliable channels take more: a state may come before the word
+  // it is about (a resend on a lossy link).
+  std::uint64_t reliableLagNs{};
   net::PeerId peers{};
   std::int32_t passes{2};
   // The net thread runs a pass before every Nth native (0: only between frames).
@@ -104,7 +108,10 @@ Endpoint *HostEndpoint() {
 
 void Post(Endpoint *to, net::PeerId from, net::Event event) {
   event.peer = from;
-  The().wire.push_back({NowNs() + The().latencyNs, to, from, std::move(event)});
+  auto due = NowNs() + The().latencyNs;
+  if (event.message && proto::ChannelOf(*event.message) != proto::Channel::State)
+    due += The().reliableLagNs;
+  The().wire.push_back({due, to, from, std::move(event)});
 }
 
 // What each endpoint sent, on its way to the other end. The host numbers its
@@ -155,7 +162,11 @@ void Answer(Game &game, const SessionEvent &event) {
   const auto us = endpoint.You();
   std::visit(
       [&]<class E>(const E &e) {
-        if constexpr (std::is_same_v<E, events::TrafficGive>) {
+        if constexpr (std::is_same_v<E, events::HostNpcSpawn>) {
+          ++game.npcSpawns;
+        } else if constexpr (std::is_same_v<E, events::TrafficSpawned>) {
+          ++game.carSpawns;
+        } else if constexpr (std::is_same_v<E, events::TrafficGive>) {
           const auto it = game.cars.find(e.id);
           if (it == game.cars.end() || game.refusesHandovers) {
             endpoint.AnswerTraffic(e.id, false);
@@ -371,6 +382,9 @@ struct TandemBench : Red::IScriptable {
   static void Latency(float ms) {
     The().latencyNs = static_cast<std::uint64_t>(static_cast<double>(ms) * 1e6);
   }
+  static void ReliableLag(float ms) {
+    The().reliableLagNs = static_cast<std::uint64_t>(static_cast<double>(ms) * 1e6);
+  }
   // A net pass before every Nth native the scripts call in a frame: the
   // session's record changes between two of them (0: never).
   static void NetBetweenNatives(std::int32_t every) { The().between = every; }
@@ -504,6 +518,10 @@ struct TandemBench : Red::IScriptable {
         out.PushBack(id);
     return out;
   }
+  static std::int32_t PartnerHeard(std::uint32_t number, bool cars) {
+    auto *game = Of(number);
+    return !game ? 0 : cars ? game->carSpawns : game->npcSpawns;
+  }
   static std::uint32_t PartnerSeesOwner(std::uint32_t number, std::uint32_t car) {
     auto *game = Of(number);
     return game ? game->endpoint->TrafficOwnerOf(car) : 0;
@@ -534,6 +552,7 @@ RTTI_DEFINE_CLASS(bench::TandemBench, "TandemBench", {
   RTTI_METHOD(Frame);
   RTTI_METHOD(Net);
   RTTI_METHOD(Latency);
+  RTTI_METHOD(ReliableLag);
   RTTI_METHOD(NetBetweenNatives);
   RTTI_METHOD(Seconds);
   RTTI_METHOD(Partner);
@@ -548,6 +567,7 @@ RTTI_DEFINE_CLASS(bench::TandemBench, "TandemBench", {
   RTTI_METHOD(PartnerNpcGone);
   RTTI_METHOD(PartnerCars);
   RTTI_METHOD(PartnerNpcs);
+  RTTI_METHOD(PartnerHeard);
   RTTI_METHOD(PartnerSeesOwner);
   RTTI_METHOD(Findings);
   RTTI_METHOD(Log);
