@@ -228,6 +228,23 @@ convert.
   pick (the join chosen, the arrival, that save loaded); the status line
   says "Your V to join NAME: the one from last time, a new one, or another
   save". The other rows stay for another V.
+- **The join code copied** (2026-12-24, not yet run in game). The
+  clipboard serves join codes alone (`plugin/src/clipboard.cpp`,
+  `TandemNative.CopyCode`, `CopiedCode`): nothing else of it reaches the
+  scripts, the log or the network. Hosting just chosen in a menu
+  (`TandemSystem.m_copyCode`: Host a game, Host this game; never a co-op
+  campaign that opens on its own), the code is copied as it comes and the
+  notice says so (`Session-CodeCopied`, else `Session-Code`); the pause
+  menu's Copy the join code (`Menu-CopyCode`, Invite while there is no
+  code) copies it again, said in the panel (`Invite-Copied`). The Join
+  list's first row is the code a friend sent when the clipboard holds one,
+  "Join with K7Q-2M9 (copied)" (`TandemCoopAction.JoinCopied`), looked for
+  as the page is built and at each menu tick (`Offered`): only a code
+  written as one, its dash in place (`net::JoinCodeIn`), and not our own.
+- **The Join list's rows**: a host's name and state, its address only when
+  it has no name; the latest six (`coopmenu::kRecentShown`), so that the
+  copied code, Enter a join code and Back stay on the screen; one that is
+  away is greyed, and can still be picked.
 - **Recent hosts joined by code**: `recent.txt` keeps them too
   (`code:K7Q2M9 NAME`, `hosts::RememberCode`, one entry per name; tested in
   `tests/hosts_test.cpp`), shown "NAME (join code)"; picking one asks for
@@ -256,7 +273,7 @@ convert.
   alone (no ID, no code) is probed as the list opens, on the same thread
   after the relay answered (one round trip before probes of 1.5 s each)
   (`net::Session::Probe`: an ENet connect, closed before any Hello, 1.5 s;
-  `TandemNative.AddressReachable`): "NAME (online, ADDRESS)" when it
+  `TandemNative.AddressReachable`): "NAME (online)" when it
   answers, "NAME (offline)" when not (`coopmenu::RecentRow`); an
   unanswered one loads no save and joins nothing ("NAME's game does not
   answer at ADDRESS…", `Popup-HostUnreachable`), tried again when the list
