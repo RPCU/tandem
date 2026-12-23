@@ -158,8 +158,8 @@ RuntimeVelocityFn RuntimeVelocity() {
   static const RuntimeVelocityFn fn = [] {
     const auto address = FindAddress(feature::kRideVelocity,
                                      "the vehicle's runtime velocity setter", kRuntimeVelocity);
-    const auto move = reinterpret_cast<std::uintptr_t>(MoveTo());
-    if (!address || !move)
+    const auto move = FindAddress(feature::kRideVelocity, "the vehicle's kinematic move", kMoveTo);
+    if (!address || !move || !MoveTo())
       return static_cast<RuntimeVelocityFn>(nullptr);
     if (!InGameImage(address + kVelocityWriteAt + sizeof(kVelocityWrite)) ||
         !InGameImage(move + kMoveVelocityAt + sizeof(kMoveVelocity)) ||
