@@ -67,6 +67,12 @@ public class TandemTransit {
   // until that player rides nothing.
   private let m_answeredPlayers: array<Uint32>;
   private let m_answeredRides: array<EntityID>;
+  // Rides seen open within reach and not yet answered (player, their
+  // ride's vehicle, since when): the question waits until its seats have
+  // settled (Settled).
+  private let m_sightPlayers: array<Uint32>;
+  private let m_sightRides: array<EntityID>;
+  private let m_sightAt: array<Float>;
   // The question on screen: whose ride, since when, the input listened to.
   private let m_askedBy: Uint32;
   private let m_askedAt: Float;
@@ -110,6 +116,9 @@ public class TandemTransit {
     this.m_seatedBy = 0u;
     ArrayClear(this.m_answeredPlayers);
     ArrayClear(this.m_answeredRides);
+    ArrayClear(this.m_sightPlayers);
+    ArrayClear(this.m_sightRides);
+    ArrayClear(this.m_sightAt);
   }
 
   // ---- what our V rides ----
@@ -449,9 +458,9 @@ public class TandemTransit {
     for puppet in puppets {
       if TandemNative.RemoteTransitKind(puppet.player) == 3 && (TandemNative.RemoteTransitFlags(puppet.player) & 2) != 0 {
         let car = TandemTraffic.Body(this.m_game, system.CarOf(puppet.player));
-        if IsDefined(car) && Vector4.Distance(car.GetWorldPosition(), player.GetWorldPosition()) <= 20.0 && !this.Answered(puppet.player) {
+        if IsDefined(car) && Vector4.Distance(car.GetWorldPosition(), player.GetWorldPosition()) <= 20.0 && !this.Answered(puppet.player) && this.Settled(puppet.player) {
           // A seat or nothing: a full car asks nobody to ride.
-          if IsNameValid(this.SeatIn(car)) {
+          if IsNameValid(this.SeatIn(system, car, puppet.player)) {
             this.Ask(puppet.player);
           } else {
             this.Full(puppet.player, "no free seat");
@@ -488,6 +497,35 @@ public class TandemTransit {
       ArrayErase(this.m_answeredPlayers, i);
       ArrayErase(this.m_answeredRides, i);
     }
+    let j = ArrayFindFirst(this.m_sightPlayers, player);
+    if j >= 0 {
+      ArrayErase(this.m_sightPlayers, j);
+      ArrayErase(this.m_sightRides, j);
+      ArrayErase(this.m_sightAt, j);
+    }
+  }
+
+  // This ride of `player` has been open within our reach for a second: its
+  // seats have settled. Its copy, the partner's puppet and the NPCs riding
+  // it are seated over the first frames, a body re-seated once on the way
+  // (its seat free for a moment): asked in that moment, our V chose a seat
+  // that was then taken, and the full car said so 6 s late
+  // (scene-ride-full, 2026-12-23 01:29).
+  private func Settled(player: Uint32) -> Bool {
+    let ride = TandemNative.RemoteTransitVehicle(player);
+    let i = ArrayFindFirst(this.m_sightPlayers, player);
+    if i < 0 {
+      ArrayPush(this.m_sightPlayers, player);
+      ArrayPush(this.m_sightRides, ride);
+      ArrayPush(this.m_sightAt, this.m_now);
+      return false;
+    }
+    if this.m_sightRides[i] != ride {
+      this.m_sightRides[i] = ride;
+      this.m_sightAt[i] = this.m_now;
+      return false;
+    }
+    return this.m_now - this.m_sightAt[i] >= 1.0;
   }
 
   // The question, the game's way: a notice and two input hints (0: none).
@@ -568,14 +606,44 @@ public class TandemTransit {
     TandemNative.Log(s"ride: following player \(asker) (\(why))");
   }
 
-  // A free seat of the copy for our V (never the driver's; n"None": none).
-  private func SeatIn(car: ref<VehicleObject>) -> CName {
+  // A free seat of `asker`'s copy for our V (never the driver's; n"None":
+  // none): seat_front_right first, then the car's other seats, each one
+  // nobody sits in and no rider of the ride claims (Claimed).
+  private func SeatIn(system: ref<TandemSystem>, car: ref<VehicleObject>, asker: Uint32) -> CName {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) || !IsDefined(car) {
       return n"None";
     }
-    let slot = TandemVehicles.FreeSlot(this.m_game, car, n"seat_front_right", player.GetEntityID());
-    return IsNameValid(slot) && !VehicleComponent.IsDriverSlot(slot) ? slot : n"None";
+    let me = player.GetEntityID();
+    let wanted = n"seat_front_right";
+    if VehicleComponent.HasSlot(this.m_game, car, wanted) && TandemVehicles.FreeFor(this.m_game, car, wanted, me) && !this.Claimed(system, asker, wanted) {
+      return wanted;
+    }
+    let seats: array<wref<VehicleSeat_Record>>;
+    VehicleComponent.GetSeats(this.m_game, car, seats);
+    for seat in seats {
+      let name = seat.SeatName();
+      let slot = TandemVehicles.SeatInCar(car, name);
+      if slot.W > 0.0 && !VehicleComponent.IsDriverSlot(name) && TandemVehicles.FreeFor(this.m_game, car, name, me) && !this.Claimed(system, asker, name) {
+        return name;
+      }
+    }
+    return n"None";
+  }
+
+  // `slot` of `asker`'s car is a rider's by its owner's word, its body
+  // seated or still on the way (re-seated, not yet spawned): a partner whose
+  // seat is in that car (RemoteSeatOwner, RemoteSeatSlot), or an NPC whose
+  // NpcSeat names it (TandemNpcs.SeatClaimed).
+  private func Claimed(system: ref<TandemSystem>, asker: Uint32, slot: CName) -> Bool {
+    let puppets = system.m_puppets;
+    for puppet in puppets {
+      if TandemNative.RemoteSeatOwner(puppet.player) == asker && Equals(TandemNative.RemoteSeatSlot(puppet.player), slot) {
+        return true;
+      }
+    }
+    let npcs = system.Npcs();
+    return IsDefined(npcs) && npcs.SeatClaimed(asker, slot);
   }
 
   // No seat for us: we follow, told so (the regroup at the ride's end
@@ -598,7 +666,7 @@ public class TandemTransit {
       return;
     }
     let name = this.NameOf(asker);
-    let slot = this.SeatIn(car);
+    let slot = this.SeatIn(system, car, asker);
     if IsNameValid(slot) {
       TandemVehicles.Seat(this.m_game, player, car, slot);
       this.m_seatedBy = asker;
