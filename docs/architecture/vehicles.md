@@ -329,9 +329,22 @@ not teleported, largest error E m in the last 10 to 20 s` (the body
   farther than 0.5 m from its seat (the car's own slot, from whichever slot
   component has it; out of the car's box when no slot reads), it is seated
   again, five times at most in a row (`player N: … m off its seat …: seated
-again`): in place for a driver's seat or a seat of the car our V rides in
-  (unseated, the driver's empty seat put our riding V at the copy's wheel and
-  our game drove it away), else out and in. A seat the record lists and the
+again`): out and in, except in the car our V rides in, where it is mounted
+  again in place (unseated, the driver's empty seat put our riding V at the
+  copy's wheel and our game drove it away). In place mostly changes nothing:
+  4 drivers of 7 stayed 0.5 to 13 m off until they got out, 6 passengers of 6
+  put out and in sat right (logs of 2026-12-20 to 23; until then every
+  driver was mounted in place). The cause: a copy just spawned reads at the
+  world's origin until its place is applied, and a puppet mounted into it
+  then stays where it stood (13 of 69 first seats, none of 71 into a copy
+  already standing), so `TrySeat` waits until the copy is in its place
+  (`TandemSeats.Placed`), 2 s at most, then seats it all the same; a copy
+  deleted before its driver sat in it is spawned again after 2 s. Putting a
+  driver out and in is this game's alone: only our own V's seat is ever sent
+  (`SendSeat`), so no other game hears of it, and a V of ours beside it does
+  not slide to the wheel meanwhile (`NoteDriver`, below). **Limit:** in the
+  car our own V rides in the driver is still mounted in place, and may stay
+  beside its seat for that ride. Scenario `seat-new-copy` (not yet run). A seat the record lists and the
   body has no slot for (the back seats of a two-seater) is never given
   (`FreeSlot`): a V seated there sat at the car's origin. Two rides after
   it (2026-11-22, teleports, up to 38 m/s, a forced reseat at speed): both
