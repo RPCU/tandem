@@ -1,6 +1,7 @@
 # Two games: the partner's V seated on the Kabuki barman's stool ("[Sit] Hey.") accepts the host's offer to join: told to get up first, no teleport while seated; up the barman's way out, the join goes by itself, it lands beside the host out of any workspot and walks on
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
+# regression: passed in game 2026-12-23 00:10 (instances a and c)
 # travel.md (a V held by a workspot waits to get up, TandemTravel.Seated,
 # JoinWhenFree): teleported off the barman's stool, V stayed in the sit's
 # workspot and scene and never walked (pair-vendors-apart 20:53 and 21:37,

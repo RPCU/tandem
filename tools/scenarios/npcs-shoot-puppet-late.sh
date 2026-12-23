@@ -1,5 +1,6 @@
 # As host: an NPC made hostile to the puppets before the mock guest joins, the late puppet left to its reports (npcs-shoot-puppet's order on 2026-12-21), still lets its shots at the puppet land
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-22, three runs (instance a)
 # npcs-shoot-puppet 2026-12-21: the mock joined 0.17 s after the NPC was set up, only the reports turned it on the puppet, and none of 154 shots might land, the NPC seeing and targeting it; each shot aimed to miss now says at debug its gate and what the gates read (the attitudes both ways among them)
 ensure host
 cmd god on

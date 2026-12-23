@@ -1,5 +1,6 @@
 # As host: our NPC killed by a strike whose striker has no body here (the guest's device): its pools only, no hit; the death a killing hit plays, on our body and told to every copy, and the corpse watch reads it (TandemReactionsSync.DiesUnhit; no `corpse pose` fallback, undeclared)
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-22 23:57 (instance c)
 ensure host
 # The mock's strikes name no attack record.
 allow_fallback "record substituted"

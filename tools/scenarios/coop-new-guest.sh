@@ -1,6 +1,7 @@
 # Join a game, then Create a new V (main menu): the code's popup, the game's own New Game, and once the new V's world loads its lifepath's opening plays untouched until it lets our V go, then our own story is held, the session's story joined and the new V goes beside the host behind the fast travel's loading screen, no prompt. The mock player hosts
 # spends the game: the new V's world (its lifepath start, the Watson lockdown) is no test save; saves = off keeps the instance's save untouched, and the next scenario's start loads it again
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-23, three lifepaths: nomad 00:33, street 00:38, corpo 00:44 (instance a)
 ensure host
 game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 here=$(ip -4 -o route get "$game_ip" | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')
