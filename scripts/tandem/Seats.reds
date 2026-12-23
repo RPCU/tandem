@@ -227,30 +227,10 @@ public abstract class TandemSeats {
         vehicle = system.ParkedCopyOf(owner, TandemNative.RemoteSeatVehicle(puppet.player), body.GetWorldPosition());
       }
     }
-    if IsDefined(body) && !IsDefined(vehicle) && owner == puppet.player && EntityID.IsDefined(puppet.car) && TandemSeats.CopyGone(system, puppet, entities.IsManaged(puppet.car)) {
-      // Deleted before it sat in it: it would stand on the road, moved along
-      // with its V, until its next seat.
-      let record = TandemNative.RemoteSeatVehicle(puppet.player);
-      puppet.car = EntityID.FromHash(0ul);
-      TandemNative.Log(s"player \(puppet.player): its \(TandemNames.Of(record))'s copy went before it sat in it: another");
-      if TandemSeats.OwnCar(system, puppet, record, body, false, true) {
-        puppet.seatRetryAt = system.Now() + 0.5;
-      }
+    // (No vehicle yet: waited for too.)
+    if !IsDefined(body) || TandemSeats.AwaitsCopy(system, puppet, body, vehicle, owner == puppet.player) {
       return;
     }
-    if !IsDefined(body) || !IsDefined(vehicle) {
-      return;
-    }
-    // A copy just spawned stands at the world's origin until its place is
-    // applied. Mounted into it then, the puppet stays where it stood, as a
-    // fixed offset in the car (13 of 69 first seats, 3 to 13 m off, a driver
-    // sitting in the air beside its car, carentry 2026-12-23; none of 71 into
-    // a copy already standing): seated once it is there, 2 s at most.
-    if !TandemSeats.Placed(vehicle) && !TandemSeats.WaitedOut(system, puppet) {
-      puppet.seatRetryAt = system.Now() + 0.1;
-      return;
-    }
-    puppet.copyWaitAt = 0.0;
     // Their seat is the one our game is putting an NPC out of (a car they
     // took from the street, TandemTraffic.Evict): waited for, never a seat
     // beside it (traffic-host on 2.51, 2026-12-14: the driver's seat still
@@ -277,6 +257,34 @@ public abstract class TandemSeats {
     let moved = Equals(slot, puppet.seatedSlot) ? "" : " (theirs, " + theirs + ", is taken here)";
     TandemNative.Log(s"player \(puppet.player): seated in \(NameToString(slot))\(moved) of player \(owner)'s car");
     puppet.seatedSlot = slot;
+  }
+
+  // Whether the seat waits for the car's copy (true: not this time). A copy
+  // just spawned stands at the world's origin until its place is applied;
+  // mounted into it then, the puppet stays where it stood, as a fixed offset
+  // in the car (13 of 69 first seats, 3 to 13 m off, a driver sitting in the
+  // air beside its car, carentry 2026-12-23; none of 71 into a copy already
+  // standing): seated once it is there, 2 s at most. Its own car's copy
+  // (`own`) deleted before it sat in it would leave it standing on the road,
+  // moved along with its V: another one, after 2 s.
+  public static func AwaitsCopy(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>, vehicle: ref<GameObject>, own: Bool) -> Bool {
+    if IsDefined(vehicle) {
+      if !TandemSeats.Placed(vehicle) && !TandemSeats.WaitedOut(system, puppet) {
+        puppet.seatRetryAt = system.Now() + 0.1;
+        return true;
+      }
+      puppet.copyWaitAt = 0.0;
+      return false;
+    }
+    if own && EntityID.IsDefined(puppet.car) && TandemSeats.CopyGone(system, puppet, GameInstance.GetDynamicEntitySystem().IsManaged(puppet.car)) {
+      let record = TandemNative.RemoteSeatVehicle(puppet.player);
+      puppet.car = EntityID.FromHash(0ul);
+      TandemNative.Log(s"player \(puppet.player): its \(TandemNames.Of(record))'s copy went before it sat in it: another");
+      if TandemSeats.OwnCar(system, puppet, record, body, false, true) {
+        puppet.seatRetryAt = system.Now() + 0.5;
+      }
+    }
+    return true;
   }
 
   // The wait for a copy's place, 2 s at most: then seated all the same, and
