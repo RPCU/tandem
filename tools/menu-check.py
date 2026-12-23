@@ -4,12 +4,13 @@
 Checks scripts/tandem against plugin/src/config.cpp and core/src/settings.cpp:
 
 - Settings.reds' Keys(), Labels(), Abouts(), Kinds() and Whens() have one
-  entry per setting, in the same order; no key twice; one short page (at
-  most MAX_ROWS rows, no groups: the user, 2026-11-28);
-- HostRules() are rows of the page, the host's rules sent in proto::Rules
-  (friendly_fire, enemy_scaling, level_gap, stealth_scaling); IniKeys()
-  are not rows;
-- every setting, and every IniKeys() key, is one tandem.ini's parser takes
+  entry per setting, in the same order (Recommended() too); no key twice;
+  two short pages (at most MAX_ROWS rows each, so that Back shows without
+  scrolling; no groups: the user, 2026-11-28);
+- HostRules() are the host's rules sent in proto::Rules (friendly_fire,
+  enemy_scaling, enemy_scaling_health, level_gap, stealth_scaling), each a
+  row, or a part of a Mixed() row and in IniKeys(); IniKeys() are not rows;
+- every setting but the Mixed() rows, and every IniKeys() key, is one tandem.ini's parser takes
   (ApplySetting) and the page may save (settings::IsEditable);
 - every label, description and choice text is a key of Text.reds in English
   and French; Choices() and ChoiceTexts() name page keys and pair up;
@@ -31,10 +32,11 @@ root = pathlib.Path(__file__).resolve().parent.parent
 scripts = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else root / "scripts" / "tandem"
 CONFIG = root / "plugin" / "src" / "config.cpp"
 EDITABLE = root / "core" / "src" / "settings.cpp"
-# The page's rows at most: one short page, no groups (2026-11-28).
-MAX_ROWS = 10
+# A page's rows at most, its other page and Back after them: more, and the
+# game's list goes past the screen (settings-host's picture, 2026-12-23).
+MAX_ROWS = 6
 # The host's rules, as proto::Rules carries them to every game.
-HOST_RULES = ["friendly_fire", "enemy_scaling", "level_gap", "stealth_scaling"]
+HOST_RULES = ["friendly_fire", "enemy_scaling", "enemy_scaling_health", "level_gap", "stealth_scaling"]
 
 # The game's own entries in its main and pause menus, and the Mod Settings
 # mod's (English, lower case).
@@ -87,7 +89,7 @@ def main():
     texts = packages((scripts / "Text.reds").read_text())
     english, french = texts.get("TandemTextEnglish", {}), texts.get("TandemTextFrench", {})
 
-    arrays = {n: array_of(settings, n) for n in ("Keys", "Labels", "Abouts", "Kinds", "Whens")}
+    arrays = {n: array_of(settings, n) for n in ("Keys", "Labels", "Abouts", "Kinds", "Whens", "Recommended")}
     for name, values in arrays.items():
         if values is None:
             errors.append(f"Settings.reds: no {name}()")
@@ -114,17 +116,23 @@ def main():
                 errors.append(f"Settings.reds: {key}'s {name[:-1].lower()} {v} is not 0, 1 or 2")
 
     # One short page: no groups, a few rows; the host's rules among them.
-    if len(keys) > MAX_ROWS:
-        errors.append(f"Settings.reds: {len(keys)} settings on the page, at most {MAX_ROWS}: a technical knob stays in tandem.ini (IniKeys)")
+    mixed = array_of(settings, "Mixed") or []
+    ini_keys = array_of(settings, "IniKeys") or []
+    hosts = set(mixed) | set(array_of(settings, "HostRules") or []) | set(array_of(settings, "HostOnly") or [])
+    for page, rows in (("settings page", [k for k in keys if k in hosts]), ("Name and screen page", [k for k in keys if k not in hosts])):
+        if len(rows) > MAX_ROWS:
+            errors.append(f"Settings.reds: {len(rows)} settings on the {page}, at most {MAX_ROWS}: a technical knob stays in tandem.ini (IniKeys)")
     if re.search(r"static func Group", settings):
         errors.append("Settings.reds: groups again: the page is one short list")
     host_rules = array_of(settings, "HostRules")
     if host_rules != HOST_RULES:
         errors.append(f"Settings.reds: HostRules() is {host_rules}, not the host's rules proto::Rules carries {HOST_RULES}")
     for key in host_rules or []:
+        if key not in keys and key not in ini_keys:
+            errors.append(f"Settings.reds: host's rule {key} is neither a row nor in IniKeys (a part of a Mixed row)")
+    for key in mixed:
         if key not in keys:
-            errors.append(f"Settings.reds: host's rule {key} is not a row of the page")
-    ini_keys = array_of(settings, "IniKeys") or []
+            errors.append(f"Settings.reds: Mixed() has {key}, not a row")
     for key in ini_keys:
         if key in keys:
             errors.append(f"Settings.reds: {key} is both a row (Keys) and tandem.ini only (IniKeys)")
@@ -139,6 +147,16 @@ def main():
 
     choices = by_key("Choices")
     choice_texts = by_key("ChoiceTexts")
+    for key, values in by_key("ChoiceAbouts").items():
+        if len(values) != len(choices.get(key, [])):
+            errors.append(f"Settings.reds: {key} has {len(choices.get(key, []))} choices, {len(values)} descriptions of them")
+        for text in values:
+            for lang, table in (("English", english), ("French", french)):
+                if text not in table:
+                    errors.append(f"Settings.reds: {key}'s choice description {text} is not a key of Text.reds in {lang}")
+    for key, value in zip(keys, arrays["Recommended"]):
+        if value and value not in choices.get(key, ["on", "off"]):
+            errors.append(f"Settings.reds: {key} recommends {value}, not one of its choices")
     for key in sorted(choices.keys() | choice_texts.keys()):
         if key not in keys:
             errors.append(f"Settings.reds: Choices() has {key}, not a key of the page")
@@ -158,7 +176,7 @@ def main():
     applied = set(re.findall(r'key == "(\w+)"', config))
     editable_body = body(EDITABLE.read_text(), r"bool IsEditable\(") or ""
     editable = set(re.findall(r'"(\w+)"', editable_body))
-    for key in keys + ini_keys:
+    for key in [k for k in keys if k not in mixed] + ini_keys:
         if key not in applied:
             errors.append(f"Settings.reds: {key} is not a key ApplySetting takes (plugin/src/config.cpp)")
         if key not in editable:

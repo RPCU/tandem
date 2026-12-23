@@ -361,30 +361,49 @@ mark|unmark` (in game), `coop continue` (main menu: the game's own
   our items alone (`TandemCoopMenu.Tidy`, at each page and clock tick):
   the Mod Settings mod appends its entry wherever the game's Mods entry is
   missing, and `ShowActionsList` its Close game.
-- **The page** (`scripts/tandem/Settings.reds`, both menus' Co-op page →
-  Co-op settings): one short page, no groups (the user, 2026-11-28: the
-  host decides most things, a guest gets only conveniences; most players
-  never open it, the defaults are meant to be right). Its rows, a short
-  label on one line, "Name: V" (a typed value past 18 characters is cut,
-  the description shows it whole):
-  - **the name** (each player's own);
-  - **the host's rules** (`HostRules`: `friendly_fire`, `enemy_scaling`,
-    `level_gap`, `stealth_scaling`), on a host's page and out of a session
-    (they apply to the sessions this player hosts); **a guest in a session
-    has no row for them**: its status lines say the host's in one line,
-    "Host's rules: friendly fire off, enemy scaling on, level gap 8,
-    stealth scaling on" (`Status-HostRules`, `Rule-*`,
-    `TandemSettings.HostRulesLine`, from the `Rules` the host sent:
-    `TandemFight.FriendlyFire`, `TandemProgress.EnemyScaling`,
-    `TandemFight.LevelGap`, `TandemProgress.StealthScaling`), on the Co-op
-    page and the settings page alike;
-  - **the host's own** (`HostOnly`: `campaign`, Campaigns above): on a
-    host's page and out of a session, none on a guest in one;
-  - **the player's own screen**: `notices`, `markers`, `nameplates`,
-    `party_hud`.
+- **The pages** (`scripts/tandem/Settings.reds`, both menus' Co-op page →
+  Co-op settings): two short pages, no groups (the user, 2026-11-28 and
+  2026-12-23: few settings, mostly about difficulty, said by what one
+  feels; most players never open it, the defaults are meant to be right).
+  At most 6 rows each (`MAX_ROWS`), so Back is on the screen without
+  scrolling: with 10 rows and Back it was not (`settings-host`,
+  2026-12-21). A short label, "Name: V" (a typed value past 18 characters
+  is cut, the description shows it whole):
+  - **the settings page**, the host's to decide, on a host's page and out
+    of a session (they apply to the sessions this player hosts):
+    **Difficulty** (relaxed, normal, hard; custom, a mix), then the three
+    rows it sets, **Enemies** (as in solo, a little tougher, tougher, much
+    tougher), **Stealth** (harder, as in solo) and **Weaker Vs** (helped a
+    lot, helped, helped a bit, not helped); **Friendly fire**; **Friends
+    may join** (`campaign`, Campaigns above); then Name and screen
+    (`TandemCoopAction.ScreenPage`);
+  - **Name and screen** (page `screen`), each player's own: `name`,
+    `notices`, `markers`, `nameplates`, `party_hud`.
+
+  | Difficulty                         | `enemy_scaling` | `enemy_scaling_health` | `stealth_scaling` | `level_gap` |
+  | ---------------------------------- | --------------- | ---------------------- | ----------------- | ----------- |
+  | relaxed                            | on              | 0.3                    | off               | 5           |
+  | normal (recommended, the defaults) | on              | 0.6                    | on                | 8           |
+  | hard                               | on              | 1.0                    | on                | 12          |
+
+  Difficulty and Enemies are no key of tandem.ini (`TandemSettings.Mixed`):
+  core's `tandem/difficulty.hpp` (`PresetOf`, `EnemiesOf`, `PresetValue`,
+  `EnemiesValue`; doctests `tests/difficulty_test.cpp`) reads them from the
+  rules and says what each key becomes, each saved through `SetSetting`; a
+  value of none of the steps (a mix, a file edited by hand) reads "custom",
+  and picking it goes to the recommended one. **A guest in a session has
+  none of the host's rows**: its settings page is its own rows, and its
+  status lines say the host's in one line, "Host's rules: normal
+  difficulty, friendly fire off" (`Status-HostRules`, `Rule-*`,
+  `TandemSettings.HostRulesLine`, from the `Rules` the host sent; a custom
+  difficulty names its three parts), on the Co-op page and the settings
+  page alike. Not on a page, with their default for everyone: the damage a
+  V takes (never scaled), revive (10 s, `revive.md`), loot (each their
+  own), who moves the story (the host), time skips (each is asked).
 
   Every other key is `tandem.ini`'s alone, at its default (`IniKeys`:
-  `link`, `pings`, `recorder`, `relay`, `code`, `direct`, `story`,
+  `enemy_scaling` and `enemy_scaling_health`, behind Difficulty and
+  Enemies, `link`, `pings`, `recorder`, `relay`, `code`, `direct`, `story`,
   `quest_freeze`, `scene_privacy`, `time_host`, `race_car`, `lobby` (the
   Co-op page's Public session switch, [Public sessions](#public-sessions)); what each does:
   `plugin/src/config.hpp`); `coop settings` logs them and `coop set`
@@ -394,14 +413,15 @@ mark|unmark` (in game), `coop continue` (main menu: the game's own
   does in the game's settings info grey, when a change takes effect in
   yellow, as the game's settings say "requires a restart"): the
   description of the row under the cursor (hovered, else selected;
-  `Settings-About-*`, `TandemSettings.About`, `Note`; a host's rule says
-  it is everyone's, `Settings-HostsRule`). Its arrays (`Keys`, `Labels`,
-  `Abouts`, `Kinds`, `Whens`) have one entry per row in the page's order:
-  name, friendly_fire, enemy_scaling, level_gap, stealth_scaling, campaign,
-  notices, markers, nameplates, party_hud. `tools/menu-check.py` (`task menu:check`, run by
-  `scripts:check` and CI) checks them aligned, one short page (at most 10
-  rows, no groups), `HostRules` the four rules `Rules` carries and rows
-  of the page, no `IniKeys` key a row, each key (rows and `IniKeys`) taken
+  `Settings-About-*`, `TandemSettings.About`: first what its value now makes
+  of the game, `ChoiceAbouts`, then what the row is), and in yellow what is
+  recommended ("Recommended", or "Recommended: normal"; `Note`). The status
+  line says who the page is for (`Settings-ForEveryone`, `Settings-ForYou`).
+  Its arrays (`Keys`, `Labels`, `Abouts`, `Kinds`, `Whens`, `Recommended`)
+  have one entry per row in the pages' order. `tools/menu-check.py` (`task menu:check`, run by
+  `scripts:check` and CI) checks them aligned, two short pages (at most 6
+  rows each, no groups), `HostRules` the rules `Rules` carries, each a row
+  or part of a `Mixed` one, no `IniKeys` key a row, each key (rows and `IniKeys`) taken
   by `ApplySetting` and `settings::IsEditable`, every label, description
   and choice text in English and French, no two entries reading the same,
   nothing registered with Mod Settings, and no value read straight from
@@ -436,9 +456,8 @@ value)`: the plugin checks it with tandem.ini's own parser
 - **What they do**: `friendly_fire` (`friendly_fire = off` by default;
   `combat.md`): the Vs' hits hurt each other. `enemy_scaling` (on by
   default; `npcs.md`, "Enemy scaling"): hostile NPCs tougher for each
-  extra player near them; its health per player, `enemy_scaling_health`,
-  is not on the page (tandem.ini only). `level_gap` (8 by default, cycles
-  8, 5, 12, off; `progression.md`, "Levels"). `stealth_scaling` (on by
+  extra player near them, by `enemy_scaling_health` (the Enemies row's
+  steps). `level_gap` (8 by default, cycles 5, 8, 12, off; `progression.md`, "Levels"). `stealth_scaling` (on by
   default; `stealth.md`, "Stealth scaling"): the NPCs notice every V 20 %
   faster for each extra player in the session. `notices = important` hides
   news (rides, calls, pauses, players elsewhere, loot), `minimal` keeps
@@ -465,8 +484,9 @@ set KEY VALUE` changes one (scenario `settings`); scenario
   (`coop menu shown`): the host's rows and a rule reaching the mock guest,
   then the guest's rows, its "Host's rules" line, and the host's friendly
   fire hurting our V over our own `off` (`health low` below `health`);
-  shots `settings-host`, `settings-changed`, `settings-guest`, one PASS or
-  FAILED line (not yet run in game).
+  shots `settings-host`, `settings-hard`, `settings-changed`,
+  `settings-screen`, `settings-guest`, one PASS or FAILED line (its two
+  pages and Difficulty, 2026-12-24: not yet run in game).
 - The pause menu's page seen in game 2026-11-23 (English, then in
   groups; its one-page form of 2026-11-28 not yet). Esc in the pause menu is the menu
   scenario's, not the controller's input: `MenuScenario_PauseMenu.OnBack`

@@ -19,6 +19,7 @@ TEST_CASE("coop menu: Back's page") {
   CHECK(coopmenu::Up(Page::Settings) == Page::Coop);
   CHECK(coopmenu::Up(Page::Lobby) == Page::Coop);
   CHECK(coopmenu::Up(Page::Save) == Page::Join);
+  CHECK(coopmenu::Up(Page::Screen) == Page::Settings);
   CHECK(coopmenu::Up(Page::Coop) == Page::Root);
   CHECK(coopmenu::Up(Page::Root) == Page::Root);
 }
@@ -29,7 +30,13 @@ TEST_CASE("coop menu: each page's entries") {
   // Join and Settings: after the hosts and the rows, whatever else holds.
   CHECK(coopmenu::Entries({.page = Page::Join, .problems = true, .inGame = true}) ==
         V{Action::EnterAddress, Action::Back});
-  CHECK(coopmenu::Entries({.page = Page::Settings, .inGame = true}) == V{Action::Back});
+  // The host's settings lead to one's own; a guest's are its own already.
+  CHECK(coopmenu::Entries({.page = Page::Settings, .inGame = true}) ==
+        V{Action::ScreenPage, Action::Back});
+  CHECK(coopmenu::Entries({.page = Page::Settings, .inSession = true, .hosting = true}) ==
+        V{Action::ScreenPage, Action::Back});
+  CHECK(coopmenu::Entries({.page = Page::Settings, .inSession = true}) == V{Action::Back});
+  CHECK(coopmenu::Entries({.page = Page::Screen, .problems = true}) == V{Action::Back});
   // Public sessions: after its rows, Refresh, either menu.
   CHECK(coopmenu::Entries({.page = Page::Lobby}) == V{Action::LobbyRefresh, Action::Back});
   CHECK(coopmenu::Entries({.page = Page::Lobby, .inGame = true}) ==

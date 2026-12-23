@@ -31,6 +31,9 @@ public abstract class VmStubsCoopMenu {
     if page == 2 || page == 3 || page == 5 || page == 6 {
       return 1;
     }
+    if page == 7 {
+      return 5;
+    }
     return page == 4 ? 3 : 0;
   }
 
@@ -51,6 +54,10 @@ public abstract class VmStubsCoopMenu {
     } else if page == 6 {
       ArrayPush(out, 26);
     } else if page == 5 {
+      if !inSession || hosting {
+        ArrayPush(out, 29);
+      }
+    } else if page == 7 {
     } else if problems {
       ArrayPush(out, 15);
     } else if inGame {
@@ -515,5 +522,143 @@ public class TandemVmTestCoopMenu {
     session.status.hostId = "abc";
     VmSession.Status(2, 5);
     TandemVmEqualStr(VmCoopMenu.Lines(), "|Could not join Judy", "by host ID: its name");
+  }
+}
+
+// The settings pages (scripts/tandem/Settings.reds): the rows each player
+// has, a preset over the rules it stands for, what the description says.
+
+// The rules, as core/src/difficulty.cpp answers them.
+public abstract class VmStubsDifficulty {
+  public static func TandemCoopRules_DifficultyOf(enemyScaling: Bool, enemyHealth: Float, stealth: Bool, levelGap: Int32) -> Int32 {
+    let enemies = VmStubsDifficulty.TandemCoopRules_EnemiesOf(enemyScaling, enemyHealth);
+    if enemies == 1 && !stealth && levelGap == 5 {
+      return 0;
+    }
+    if enemies == 2 && stealth && levelGap == 8 {
+      return 1;
+    }
+    return enemies == 3 && stealth && levelGap == 12 ? 2 : 3;
+  }
+
+  public static func TandemCoopRules_DifficultyValue(preset: Int32, key: String) -> String {
+    if Equals(key, "stealth_scaling") {
+      return preset == 0 ? "off" : "on";
+    }
+    if Equals(key, "level_gap") {
+      return preset == 0 ? "5" : (preset == 1 ? "8" : "12");
+    }
+    return VmStubsDifficulty.TandemCoopRules_EnemiesValue(preset + 1, key);
+  }
+
+  public static func TandemCoopRules_EnemiesOf(enemyScaling: Bool, enemyHealth: Float) -> Int32 {
+    if !enemyScaling {
+      return 0;
+    }
+    if AbsF(enemyHealth - 0.3) < 0.005 {
+      return 1;
+    }
+    if AbsF(enemyHealth - 0.6) < 0.005 {
+      return 2;
+    }
+    return AbsF(enemyHealth - 1.0) < 0.005 ? 3 : 4;
+  }
+
+  public static func TandemCoopRules_EnemiesValue(enemies: Int32, key: String) -> String {
+    if Equals(key, "enemy_scaling") {
+      return enemies == 0 ? "off" : "on";
+    }
+    if Equals(key, "enemy_scaling_health") && enemies > 0 {
+      return enemies == 1 ? "0.3" : (enemies == 2 ? "0.6" : "1.0");
+    }
+    return "";
+  }
+
+  public static func TandemNative_SetSetting(key: String, value: String) -> Bool {
+    TandemVmSetStr("setting:" + key, value);
+    return true;
+  }
+
+  // TandemVmSetInt("started", 1): a session runs, or a join does.
+  public static func TandemNative_IsStarted() -> Bool {
+    return TandemVmGetInt("started") != 0;
+  }
+
+  public static func TandemFight_FriendlyFire() -> Bool {
+    return TandemVmGetInt("hostsFire") != 0;
+  }
+
+  public static func TandemFight_LevelGap() -> Int32 {
+    return TandemVmGetInt("hostsGap");
+  }
+
+  public static func TandemProgress_StealthScaling() -> Bool {
+    return TandemVmGetInt("hostsStealth") != 0;
+  }
+}
+
+public class TandemVmTestCoopSettings {
+  private static func Defaults() -> Void {
+    TandemVmSetStr("setting:enemy_scaling", "on");
+    TandemVmSetStr("setting:enemy_scaling_health", "0.60");
+    TandemVmSetStr("setting:stealth_scaling", "on");
+    TandemVmSetStr("setting:level_gap", "8");
+    TandemVmSetStr("setting:friendly_fire", "off");
+    TandemVmSetStr("setting:campaign", "open");
+    TandemVmSetStr("setting:name", "Judy");
+    TandemVmSetStr("setting:notices", "all");
+    TandemVmSetStr("setting:markers", "on");
+    TandemVmSetStr("setting:nameplates", "near");
+    TandemVmSetStr("setting:party_hud", "on");
+  }
+
+  // Untouched, the page reads Normal, each row its recommended value; its
+  // rows and Back fit the screen (8 at most).
+  public static func TestHostsPage() -> Void {
+    TandemVmTestCoopSettings.Defaults();
+    let menu = VmCoopMenu.Menu(TandemCoopPage.Settings, false);
+    menu.Build(0, false);
+    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Difficulty: normal Enemies: tougher Stealth: harder Weaker Vs: helped Friendly fire: off Friends may join: any time Menu-Screen Menu-Back", "the host's rows, then Name and screen");
+    TandemVmAssert(ArraySize(menu.items) <= 8, "the page fits the screen");
+    TandemVmEqualStr(TandemSettings.Note("difficulty", false), "Recommended", "normal is recommended");
+    menu.page = TandemCoopPage.Screen;
+    menu.Build(0, false);
+    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Name: Judy Notices: all Markers: on Names: near Party list: on Menu-Back", "one's own");
+    TandemVmEqualInt(EnumInt(menu.Up()), 5, "Back: the settings page");
+  }
+
+  // A step of Difficulty sets its three rows; one of them changed makes it
+  // the player's own mix, from which it goes back to the recommended one.
+  public static func TestDifficulty() -> Void {
+    TandemVmTestCoopSettings.Defaults();
+    TandemVmEqualStr(TandemSettings.Next("difficulty"), "hard", "after normal");
+    TandemVmAssert(TandemSettings.Set("difficulty", "hard"), "taken");
+    TandemVmEqualStr(TandemSettings.Label("enemies"), "Enemies: much tougher", "the enemies follow");
+    TandemVmEqualStr(TandemSettings.Label("level_gap"), "Weaker Vs: helped a bit", "the levels too");
+    TandemVmEqualStr(TandemVmGetStr("setting:friendly_fire"), "off", "friendly fire is its own row");
+    TandemVmEqualStr(TandemSettings.Note("difficulty", false), "Recommended: normal", "what is recommended");
+    TandemVmAssert(TandemSettings.Set("enemies", "solo"), "one row changed");
+    TandemVmEqualStr(TandemSettings.Label("difficulty"), "Difficulty: custom", "the player's own mix");
+    TandemVmEqualStr(TandemSettings.Next("difficulty"), "normal", "back to the recommended one");
+    TandemVmAssert(!TandemSettings.Set("difficulty", "loud"), "no such step");
+    TandemVmSetStr("setting:enemy_scaling", "on");
+    TandemVmSetStr("setting:enemy_scaling_health", "2.00");
+    TandemVmEqualStr(TandemSettings.Label("enemies"), "Enemies: custom", "tandem.ini edited by hand");
+  }
+
+  // A guest in a session: its own rows alone, the host's rules in one line,
+  // none of them its to change.
+  public static func TestGuest() -> Void {
+    TandemVmTestCoopSettings.Defaults();
+    TandemVmSetInt("started", 1);
+    TandemVmSetInt("hostsGap", 8);
+    TandemVmSetInt("hostsStealth", 1);
+    let menu = VmCoopMenu.Menu(TandemCoopPage.Settings, true);
+    menu.Build(0, true);
+    TandemVmEqualStr(VmCoopMenu.Keys(menu), " Name: Judy Notices: all Markers: on Names: near Party list: on Menu-Back", "its own rows");
+    TandemVmAssert(!TandemSettings.Set("difficulty", "hard"), "the host's rule");
+    TandemVmAssert(!TandemSettings.Set("enemies", "solo"), "the host's too");
+    TandemVmAssert(StrBeginsWith(TandemSettings.HostRulesLine(true), "Host's rules: "), "the host's in one line");
+    TandemVmAssert(StrContains(TandemSettings.HostRulesLine(true), "friendly fire off"), "friendly fire said");
   }
 }

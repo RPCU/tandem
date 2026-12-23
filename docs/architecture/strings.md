@@ -152,6 +152,7 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Report-Written` | Written in the game's folder: {1} It holds tandem's log, … Attach it to your bug report. | Écrit dans le dossier du jeu : {1} Il contient le journal de tandem, … Joignez-le à votre rapport de bug. | Coop.reds |
 | `Menu-Recent` | {1} ({2}) | {1} ({2}) | Coop.reds |
 | `Menu-Settings` | Settings | Paramètres | Coop.reds |
+| `Menu-Screen` | Name and screen | Nom et affichage | Coop.reds |
 
 ### Its status panel
 
@@ -168,9 +169,10 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Status-InSessionAt` | In the session at {1} | Dans la session {1} | Coop.reds |
 | `Status-HostRules` | Host's rules: {1} | Règles de l'hôte : {1} | Settings.reds |
 | `Rule-FriendlyFire` | friendly fire {1} | tirs alliés : {1} | Settings.reds |
-| `Rule-EnemyScaling` | enemy scaling {1} | renfort ennemi : {1} | Settings.reds |
-| `Rule-LevelGap` | level gap {1} | écart de niveau : {1} | Settings.reds |
-| `Rule-StealthScaling` | stealth scaling {1} | vigilance renforcée : {1} | Settings.reds |
+| `Rule-Difficulty` | {1} difficulty | difficulté {1} | Settings.reds |
+| `Rule-Enemies` | enemies {1} | ennemis {1} | Settings.reds |
+| `Rule-Stealth` | stealth {1} | discrétion {1} | Settings.reds |
+| `Rule-WeakerVs` | weaker Vs {1} | V plus faibles {1} | Settings.reds |
 | `Status-Retrying` | {1} not reached ({2}), trying again | {1} injoignable ({2}), nouvel essai | Coop.reds |
 | `Status-Connecting` | Connecting to {1}... | Connexion à {1}... | Coop.reds |
 | `Status-JoinFailed` | Could not join {1} | Impossible de rejoindre {1} | Coop.reds |
@@ -674,11 +676,57 @@ in either: `TandemText.Said`, above.
 <!-- prettier-ignore -->
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
-| `Settings-Saved` | Saved to tandem.ini as you change them | Enregistrés dans tandem.ini dès leur modification | Coop.reds |
 | `Settings-Item` | {1}: {2} | {1} : {2} | Settings.reds |
+| `Settings-ForEveryone` | What you pick here is for everyone in the games you host | Ces choix valent pour tous dans les parties que vous hébergez | Coop.reds |
+| `Settings-ForYou` | What you pick here is for you alone | Ces choix ne valent que pour vous | Coop.reds |
+| `Settings-Recommended` | Recommended | Recommandé | Settings.reds |
+| `Settings-RecommendedIs` | Recommended: {1} | Recommandé : {1} | Settings.reds |
+| `Settings-Custom` | custom | sur mesure | Settings.reds |
+| `Settings-AsSolo` | as in solo | comme en solo | Settings.reds |
+| `Settings-Difficulty` | Difficulty | Difficulté | Settings.reds |
+| `Settings-Difficulty-Relaxed` | relaxed | détendue | Settings.reds |
+| `Settings-Difficulty-Normal` | normal | normale | Settings.reds |
+| `Settings-Difficulty-Hard` | hard | difficile | Settings.reds |
+| `Settings-Enemies` | Enemies | Ennemis | Settings.reds |
+| `Settings-Enemies-Little` | a little tougher | un peu coriaces | Settings.reds |
+| `Settings-Enemies-Tougher` | tougher | coriaces | Settings.reds |
+| `Settings-Enemies-Much` | much tougher | très coriaces | Settings.reds |
+| `Settings-Stealth` | Stealth | Discrétion | Settings.reds |
+| `Settings-Stealth-Harder` | harder | plus dure | Settings.reds |
+| `Settings-WeakerVs` | Weaker Vs | V plus faibles | Settings.reds |
+| `Settings-WeakerVs-Lot` | helped a lot | très aidés | Settings.reds |
+| `Settings-WeakerVs-Helped` | helped | aidés | Settings.reds |
+| `Settings-WeakerVs-Bit` | helped a bit | peu aidés | Settings.reds |
+| `Settings-WeakerVs-Not` | not helped | non aidés | Settings.reds |
+| `Settings-About-Custom` | A mix or a value of your own. | Un mélange ou une valeur à vous. | Settings.reds |
+| `Settings-About-Difficulty` | It sets the three rows below. The game's own difficulty stays what it is: the host's, for everyone. | Elle règle les trois lignes du dessous. La difficulté du jeu ne change pas : celle de l'hôte, pour tous. | Settings.reds |
+| `Settings-About-Relaxed` | Together you have the upper hand: enemies take only a little more to bring down, and sneaking is as easy as alone. | Ensemble, vous avez l'avantage : les ennemis sont à peine plus coriaces, et la discrétion est aussi facile que seul. | Settings.reds |
+| `Settings-About-Normal` | A fight together feels about as hard as alone: enemies take more to bring down, and spot a group sooner. | Un combat à plusieurs est à peu près aussi dur que seul : les ennemis sont plus coriaces, et repèrent un groupe plus tôt. | Settings.reds |
+| `Settings-About-Hard` | You need each other: enemies take much more to bring down, and a low-level V gets less help. | Vous avez besoin les uns des autres : les ennemis sont bien plus coriaces, et un V de bas niveau est moins aidé. | Settings.reds |
+| `Settings-About-Enemies` | Only the players near the fight count, and each hit you take hurts as much as in solo. | Seuls les joueurs près du combat comptent, et chaque coup reçu fait aussi mal qu'en solo. | Settings.reds |
+| `Settings-About-EnemiesSolo` | Enemies take as much as in a solo game: together, fights are short. | Les ennemis encaissent comme en solo : à plusieurs, les combats sont courts. | Settings.reds |
+| `Settings-About-EnemiesLittle` | Enemies take a little more to bring down for each extra player. | Les ennemis encaissent un peu plus pour chaque joueur en plus. | Settings.reds |
+| `Settings-About-EnemiesTougher` | Enemies take more to bring down for each extra player. | Les ennemis encaissent plus pour chaque joueur en plus. | Settings.reds |
+| `Settings-About-EnemiesMuch` | Enemies take much more to bring down for each extra player: aim at the same one. | Les ennemis encaissent bien plus pour chaque joueur en plus : visez le même. | Settings.reds |
+| `Settings-About-Stealth` | For enemies, cameras and turrets. | Pour les ennemis, les caméras et les tourelles. | Settings.reds |
+| `Settings-About-StealthHarder` | The more of you there are, the sooner you are spotted. | Plus vous êtes nombreux, plus vite on vous repère. | Settings.reds |
+| `Settings-About-StealthSolo` | You are spotted as in a solo game, however many you are. | On vous repère comme en solo, quel que soit votre nombre. | Settings.reds |
+| `Settings-About-WeakerVs` | When your levels are far apart. Enemies follow the average level of the group. | Quand vos niveaux sont très différents. Les ennemis suivent le niveau moyen du groupe. | Settings.reds |
+| `Settings-About-WeakerVsLot` | Enemies stay close to the lowest level: easy for the strongest V. | Les ennemis restent proches du niveau le plus bas : facile pour le V le plus fort. | Settings.reds |
+| `Settings-About-WeakerVsHelped` | Enemies stay within reach of the lowest level: a new V can fight beside an old one. | Les ennemis restent à la portée du niveau le plus bas : un nouveau V peut se battre à côté d'un ancien. | Settings.reds |
+| `Settings-About-WeakerVsBit` | Enemies can be well above the lowest level: a new V stays behind the others. | Les ennemis peuvent dépasser nettement le niveau le plus bas : un nouveau V reste derrière les autres. | Settings.reds |
+| `Settings-About-WeakerVsNot` | Nothing holds enemies back: a new V may not stand a chance. | Rien ne retient les ennemis : un nouveau V peut n'avoir aucune chance. | Settings.reds |
+| `Settings-About-FriendlyFire` | On, your shots, blades and grenades hurt the other players, and theirs hurt you. | Oui : vos tirs, lames et grenades blessent les autres joueurs, et les leurs vous blessent. | Settings.reds |
+| `Settings-Campaign` | Friends may join | Vos amis entrent | Settings.reds |
+| `Settings-Campaign-Open` | any time | librement | Settings.reds |
+| `Settings-Campaign-Invite` | with a new code | avec un nouveau code | Settings.reds |
+| `Settings-Campaign-Closed` | when I host | si j'héberge | Settings.reds |
+| `Settings-About-Campaign` | For the games you have hosted once, each time you load one. | Pour les parties que vous avez déjà hébergées, à chaque chargement. | Settings.reds |
+| `Settings-About-CampaignOpen` | Your game opens to friends as it loads, with the same join code every time. | Votre partie s'ouvre à vos amis dès son chargement, avec le même code à chaque fois. | Settings.reds |
+| `Settings-About-CampaignInvite` | Your game opens as it loads, with a new join code each time: only those you send it to can come. | Votre partie s'ouvre dès son chargement, avec un nouveau code à chaque fois : seuls ceux à qui vous l'envoyez peuvent venir. | Settings.reds |
+| `Settings-About-CampaignClosed` | You play alone until you pick Host this game in the pause menu. | Vous jouez seul jusqu'à ce que vous choisissiez Héberger cette partie dans le menu pause. | Settings.reds |
 | `Settings-NextSession` | A change applies from the next session. | Un changement s'applique à la prochaine session. | Settings.reds |
 | `Settings-AfterRestart` | A change applies after the game restarts. | Un changement s'applique après un redémarrage du jeu. | Settings.reds |
-| `Settings-HostsRule` | The host's rule: it applies to everyone in the sessions you host; as a guest you play by your host's. | Règle de l'hôte : elle s'applique à tous dans les sessions que vous hébergez ; invité, vous suivez celles de votre hôte. | Settings.reds |
 | `Settings-Type` | Type the new value (empty: none) | Saisissez la nouvelle valeur (vide : aucune) | Coop.reds |
 | `Settings-Invalid` | Not a value for this setting: {1} | Valeur refusée pour ce paramètre : {1} | Coop.reds |
 | `Settings-NotSet` | not set | non défini | Settings.reds |
@@ -693,9 +741,3 @@ in either: `TandemText.Said`, above.
 | `Settings-Nameplates-Near` | near | de près | Settings.reds |
 | `Settings-Nameplates-Always` | always | toujours | Settings.reds |
 | `Settings-PartyHud` | Party list | Liste du groupe | Settings.reds |
-| `Settings-EnemyScaling` | Enemy scaling | Renfort ennemi | Settings.reds |
-| `Settings-LevelGap` | Level gap | Écart de niveau | Settings.reds |
-| `Settings-StealthScaling` | Stealth scaling | Vigilance renforcée | Settings.reds |
-| `Settings-LevelGap-Eight` | 8 max | 8 max | Settings.reds |
-| `Settings-LevelGap-Five` | 5 max | 5 max | Settings.reds |
-| `Settings-LevelGap-Twelve` | 12 max | 12 max | Settings.reds |

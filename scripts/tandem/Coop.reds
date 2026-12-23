@@ -6,10 +6,12 @@
 //              co-op game | Host a saved game | Join a game | Join by
 //              address | Play solo (once one is chosen) | Write a bug
 //              report | Co-op settings | Back
-//   Settings -> one item per setting (Settings.reds: the name, the host's
-//              rules but on a guest in a session, the player's own
-//              screen) | Back: picking it switches or cycles it, or asks
-//              for a text; saved to tandem.ini at once
+//   Settings -> one item per setting (Settings.reds: how hard it is
+//              together, friendly fire, when friends may join; a guest in a
+//              session: its own name and screen) | Name and screen | Back:
+//              picking one switches or cycles it, or asks for a text; saved
+//              to tandem.ini at once
+//   Screen  -> the same for the player's own name and screen | Back
 //   Host    -> Continue | Load game | Back      (the game's own load list)
 //   Join    -> recent hosts (by address, or by code: today's code asked
 //              for)... | Enter a join code | Back (no recent host:
@@ -72,6 +74,7 @@ enum TandemCoopPage {
   Save = 4,
   Settings = 5,
   Lobby = 6,
+  Screen = 7,
 }
 
 enum TandemCoopAction {
@@ -104,6 +107,7 @@ enum TandemCoopAction {
   LobbyRefresh = 26,
   LobbyJoin = 27,
   Public = 28,
+  ScreenPage = 29,
 }
 
 // One of our entries in a menu's list: the vanilla item data (its label is
@@ -741,6 +745,9 @@ public class TandemCoopMenu {
     if Equals(page, TandemCoopPage.Lobby) {
       return "lobby";
     }
+    if Equals(page, TandemCoopPage.Screen) {
+      return "screen";
+    }
     return "root";
   }
 
@@ -764,7 +771,15 @@ public class TandemCoopMenu {
     if Equals(name, "lobby") {
       return TandemCoopPage.Lobby;
     }
+    if Equals(name, "screen") {
+      return TandemCoopPage.Screen;
+    }
     return TandemCoopPage.Root;
+  }
+
+  // One of the settings' two pages.
+  public func OnSettings() -> Bool {
+    return Equals(this.page, TandemCoopPage.Settings) || Equals(this.page, TandemCoopPage.Screen);
   }
 
   // The page Back (and Esc) leads to.
@@ -822,14 +837,8 @@ public class TandemCoopMenu {
         item.presence = presence;
         item.reach = reach;
       }
-    } else if Equals(this.page, TandemCoopPage.Settings) {
-      this.sessionNow = inSession || TandemNative.IsStarted();
-      let rows = TandemSettings.Rows();
-      for key in rows {
-        let item = this.Add("", TandemCoopAction.Setting, TandemSettings.Label(key));
-        item.target = key;
-      }
     }
+    let inside = this.AddSettingRows(inSession);
     this.AddLobbyRows();
     // The rest (TandemCoopRules.Entries): co-op off, the report only; in a
     // game, the session's (another join code: a kept one, the next kept
@@ -838,11 +847,27 @@ public class TandemCoopMenu {
     // host's last first (a guest may make a new one), the game's own; the
     // settings ("Co-op settings", the recorder among them, not the game's
     // own word); Back.
-    let entries = TandemCoopRules.Entries(EnumInt(this.page), ArraySize(problems) > 0, this.inGame, inSession, status.role == 1, StrLen(TandemNative.RelayCode()) > 0, campaign.index >= 0, status.fromMenu, StrLen(this.hostKey) > 0, last.index >= 0, saves, TandemWorldOverlay.RecordsWaiting() > 0, TandemDoneCoop.Shown(this.inGame));
+    let entries = TandemCoopRules.Entries(EnumInt(this.page), ArraySize(problems) > 0, this.inGame, inside, status.role == 1, StrLen(TandemNative.RelayCode()) > 0, campaign.index >= 0, status.fromMenu, StrLen(this.hostKey) > 0, last.index >= 0, saves, TandemWorldOverlay.RecordsWaiting() > 0, TandemDoneCoop.Shown(this.inGame));
     let lastV = TandemText.F("Menu-LastV", s"\(last.level)", last.location);
     for action in entries {
       this.AddEntry(action, lastV);
     }
+  }
+
+  // The settings pages' rows (other pages: none). Whether we are in a
+  // session as the page's entries see it: a guest still connecting has a
+  // guest's settings already.
+  private func AddSettingRows(inSession: Bool) -> Bool {
+    if !this.OnSettings() {
+      return inSession;
+    }
+    this.sessionNow = inSession || TandemNative.IsStarted();
+    let rows = TandemSettings.Rows(Equals(this.page, TandemCoopPage.Screen));
+    for key in rows {
+      let item = this.Add("", TandemCoopAction.Setting, TandemSettings.Label(key));
+      item.target = key;
+    }
+    return inSession || TandemSettings.IsGuest();
   }
 
   // The public sessions (the relays' lobby list, judged and ordered by
@@ -940,6 +965,9 @@ public class TandemCoopMenu {
       case 28:
         this.Add(TandemCoop.IsPublic() ? "Menu-PublicOn" : "Menu-PublicOff", TandemCoopAction.Public);
         break;
+      case 29:
+        this.Add("Menu-Screen", TandemCoopAction.ScreenPage);
+        break;
       default:
         break;
     }
@@ -1025,7 +1053,7 @@ public class TandemCoopMenu {
         i += 1;
       }
     }
-    if Equals(this.page, TandemCoopPage.Settings) {
+    if this.OnSettings() {
       let target = this.Pointed(list);
       if StrLen(target) == 0 {
         return rebuilt;
@@ -1179,7 +1207,7 @@ public class TandemCoopMenu {
       ArrayPush(this.lines, text);
       i += 1;
     }
-    // The Settings page's description, apart from the status above as the
+    // The settings pages' description, apart from the status above as the
     // game's settings show theirs: a rule, the row's name, what it does
     // (the game's settings info grey), when a change takes effect.
     let box = new inkVerticalPanel();
@@ -1335,8 +1363,8 @@ public class TandemCoopMenu {
         ArrayPush(lines, TandemText.Get("Status-PickHost"));
       } else if Equals(this.page, TandemCoopPage.Lobby) {
         ArrayPush(lines, TandemCoop.LobbyLine());
-      } else if Equals(this.page, TandemCoopPage.Settings) {
-        ArrayPush(lines, TandemText.Get("Settings-Saved"));
+      } else if this.OnSettings() {
+        ArrayPush(lines, TandemText.Get(Equals(this.page, TandemCoopPage.Screen) || TandemSettings.IsGuest() ? "Settings-ForYou" : "Settings-ForEveryone"));
       } else if this.inGame && status.role == 1 && status.state == 3 {
         ArrayPush(lines, TandemCoop.InviteText());
       }
@@ -1358,7 +1386,7 @@ public class TandemCoopMenu {
       }
       i += 1;
     }
-    let described = Equals(this.page, TandemCoopPage.Settings) && StrLen(this.about) > 0;
+    let described = this.OnSettings() && StrLen(this.about) > 0;
     if IsDefined(this.aboutBox) {
       this.aboutBox.SetVisible(described);
     }
@@ -1873,12 +1901,14 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Bool {
     this.TandemGo(TandemCoopPage.Root);
   } else if Equals(action, TandemCoopAction.Settings) {
     this.TandemGo(TandemCoopPage.Settings);
+  } else if Equals(action, TandemCoopAction.ScreenPage) {
+    this.TandemGo(TandemCoopPage.Screen);
   } else if Equals(action, TandemCoopAction.Setting) {
     if TandemSettings.Kind(item.target) == 2 {
       this.TandemAskSetting(item.target);
     } else {
       TandemSettings.Set(item.target, TandemSettings.Next(item.target));
-      this.TandemGo(TandemCoopPage.Settings, this.m_tandem.RowOf(item.target));
+      this.TandemGo(this.m_tandem.page, this.m_tandem.RowOf(item.target));
     }
   }
   return true;
@@ -1906,7 +1936,7 @@ protected cb func OnTandemSetting(data: ref<inkGameNotificationData>) -> Bool {
   if !TandemSettings.Set(this.m_tandem.settingKey, close.input) {
     GenericMessageNotification.Show(this, TandemSettings.Title(this.m_tandem.settingKey), TandemSettings.Refusal(this.m_tandem.settingKey, close.input), GenericMessageNotificationType.OK);
   }
-  this.TandemGo(TandemCoopPage.Settings, this.m_tandem.RowOf(this.m_tandem.settingKey));
+  this.TandemGo(this.m_tandem.page, this.m_tandem.RowOf(this.m_tandem.settingKey));
   return true;
 }
 
@@ -2147,8 +2177,8 @@ private func TandemCommand(command: String) -> Void {
   } else if TandemCoop.LobbyCommand(command) {
   } else if TandemCoop.AnswerName(this.m_tandem, command) {
   } else if TandemSettings.Command(command) {
-    if Equals(this.m_tandem.page, TandemCoopPage.Settings) {
-      this.TandemGo(TandemCoopPage.Settings, this.m_tandem.cursor);
+    if this.m_tandem.OnSettings() {
+      this.TandemGo(this.m_tandem.page, this.m_tandem.cursor);
     }
   } else {
     TandemCoop.LogStatus();
@@ -2603,12 +2633,14 @@ private func TandemActivate(item: ref<TandemMenuItem>) -> Void {
     this.TandemGo(TandemCoopPage.Coop);
   } else if Equals(action, TandemCoopAction.Settings) {
     this.TandemGo(TandemCoopPage.Settings);
+  } else if Equals(action, TandemCoopAction.ScreenPage) {
+    this.TandemGo(TandemCoopPage.Screen);
   } else if Equals(action, TandemCoopAction.Setting) {
     if TandemSettings.Kind(item.target) == 2 {
       this.TandemAskSetting(item.target);
     } else {
       TandemSettings.Set(item.target, TandemSettings.Next(item.target));
-      this.TandemGo(TandemCoopPage.Settings, this.m_tandem.RowOf(item.target));
+      this.TandemGo(this.m_tandem.page, this.m_tandem.RowOf(item.target));
     }
   }
 }
@@ -2634,7 +2666,7 @@ protected cb func OnTandemSetting(data: ref<inkGameNotificationData>) -> Bool {
   if !TandemSettings.Set(this.m_tandem.settingKey, close.input) {
     GenericMessageNotification.Show(this, TandemSettings.Title(this.m_tandem.settingKey), TandemSettings.Refusal(this.m_tandem.settingKey, close.input), GenericMessageNotificationType.OK);
   }
-  this.TandemGo(TandemCoopPage.Settings, this.m_tandem.RowOf(this.m_tandem.settingKey));
+  this.TandemGo(this.m_tandem.page, this.m_tandem.RowOf(this.m_tandem.settingKey));
   return true;
 }
 

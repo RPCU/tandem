@@ -6,6 +6,8 @@ Page Up(Page page) {
     return Page::Coop;
   if (page == Page::Save)
     return Page::Join;
+  if (page == Page::Screen)
+    return Page::Settings;
   return Page::Root;
 }
 
@@ -19,6 +21,10 @@ std::vector<Action> Entries(const MenuState &state) {
   } else if (state.page == Page::Lobby) {
     out.push_back(A::LobbyRefresh);
   } else if (state.page == Page::Settings) {
+    // A guest's page is its own rows alone: nothing behind another entry.
+    if (!state.inSession || state.hosting)
+      out.push_back(A::ScreenPage);
+  } else if (state.page == Page::Screen) {
   } else if (state.problems) {
     // Co-op is off: nothing to host or join, only the report.
     out.push_back(A::Report);
