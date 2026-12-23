@@ -29,6 +29,10 @@ public class TandemObjectives {
   private let m_pinIds: array<NewMappinID>;
   private let m_pinModes: array<Int32>;
   private let m_pinOn: array<EntityID>;
+  // When each was asked for, and how many were asked for again since our
+  // pins were last taken back (story::PinLost).
+  private let m_pinAt: array<Float>;
+  private let m_pinAgain: Int32;
   // Host: the last set sent (its sizes), and the test counter (story
   // objectives test: the tracked objective's counter said as 3).
   private let m_sentCounters: Int32;
@@ -198,7 +202,7 @@ public class TandemObjectives {
     }
     // Our journal is the host's only under the freeze.
     if TandemStory.Frozen() {
-      this.PlacePins();
+      this.PlacePins(now);
     } else {
       if ArraySize(this.m_pinIds) > 0 {
         this.ClearPins();
@@ -222,7 +226,7 @@ public class TandemObjectives {
   // script logic: places, moves and takes back the game's pins as
   // story::PinFor answers for each of the host's; what each takes is read
   // from our game (our own pin, the proxy).
-  private func PlacePins() -> Void {
+  private func PlacePins(now: Float) -> Void {
     let pins = TandemStory.HostPins();
     let mappins = GameInstance.GetMappinSystem(this.m_game);
     let kept: array<Uint32>;
@@ -258,6 +262,10 @@ public class TandemObjectives {
           this.Unpin(index);
           index = -1;
         }
+        if index >= 0 && this.Lost(index, now) {
+          this.Unpin(index);
+          index = -1;
+        }
         if index < 0 {
           let data: MappinData;
           data.mappinType = t"Mappins.QuestDynamicMappinDefinition";
@@ -268,6 +276,7 @@ public class TandemObjectives {
           ArrayPush(this.m_pinIds, id);
           ArrayPush(this.m_pinModes, mode);
           ArrayPush(this.m_pinOn, onId);
+          ArrayPush(this.m_pinAt, now);
           TandemNative.Log(s"objectives: our pin for the host's objective \(pin.objective) \(mode == 1 ? s"on its NPC \(pin.npc)" : "at its place")");
           if IsDefined(own) {
             mappins.SetMappinTrackingAlternative(own.GetNewMappinID(), id);
@@ -288,12 +297,25 @@ public class TandemObjectives {
     }
   }
 
+  // The game dropped our pin's registration (its mappin queue was full, a
+  // save loading): the guest had no quest marker until its next objective.
+  private func Lost(index: Int32, now: Float) -> Bool {
+    let found = IsDefined(GameInstance.GetMappinSystem(this.m_game).GetMappin(this.m_pinIds[index]));
+    if !TandemStory.PinLost(found, now - this.m_pinAt[index], this.m_pinAgain) {
+      return false;
+    }
+    this.m_pinAgain += 1;
+    TandemNative.Log(s"objectives: our pin for the host's objective \(this.m_pinObjectives[index]) was dropped by the game: placed again (\(this.m_pinAgain))");
+    return true;
+  }
+
   private func Unpin(index: Int32) -> Void {
     GameInstance.GetMappinSystem(this.m_game).UnregisterMappin(this.m_pinIds[index]);
     ArrayErase(this.m_pinObjectives, index);
     ArrayErase(this.m_pinIds, index);
     ArrayErase(this.m_pinModes, index);
     ArrayErase(this.m_pinOn, index);
+    ArrayErase(this.m_pinAt, index);
   }
 
   // The session's end, our leave: our pins go.
@@ -303,6 +325,7 @@ public class TandemObjectives {
       this.Unpin(i);
       i -= 1;
     }
+    this.m_pinAgain = 0;
     this.m_dirty = true;
   }
 }

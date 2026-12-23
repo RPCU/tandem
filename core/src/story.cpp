@@ -1019,6 +1019,10 @@ std::int32_t PinFor(bool proxyHere, float ownDistance) {
   return proxyHere ? kPinOnProxy : kPinAtPlace;
 }
 
+bool PinLost(bool found, float since, std::int32_t again) {
+  return !found && since > kPinLostSeconds && again < kPinAgain;
+}
+
 std::uint8_t TellNoReturn(bool checkpoint, bool prompted, bool host, bool inSession) {
   if (!host || !inSession)
     return 0;

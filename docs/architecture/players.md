@@ -82,7 +82,10 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   (`ApplyRemoteLook` -2, `puppets::RelookStep`; the same keys again are
   skipped; a new body's entity id forgets what an earlier entity of that id
   wore, `engine::ForgetLook`); clothes alone change in place. Not yet run in
-  game (`look-mirror`). A
+  game (`look-mirror`). Limit, read in the exe and not verified in game: the
+  glamdoc's arm colours are one pair for the whole scene (research
+  `appearance.md` §13.462), so a partner's styled arms show our V's
+  colours. A
   puppet is hidden for want of a look (`PuppetVisibility.reds`, reason
   `nolook`) only while that body is built, or if it cannot be. The mock
   player's random look wears a real V body: the keys of every look it hears
