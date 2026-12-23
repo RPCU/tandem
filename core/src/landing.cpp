@@ -10,13 +10,22 @@ bool StandsOn(movement::Placement placement) {
          placement == Placement::Down;
 }
 
+bool StoodOnGround(std::uint16_t flags) {
+  const auto move = movement::Unpack(flags);
+  return move.known && movement::PlacementOf(move) == movement::Placement::Ground;
+}
+
 bool ToFeet(float metresAway, bool groundBehind, bool partnerStands) {
   return partnerStands && !groundBehind && metresAway <= kTraceMetres;
 }
 
-void Guard::Start(const proto::Vec3 &spot, bool hold, const proto::Vec3 *partner,
-                  float nowSeconds) {
+void Guard::Start(const proto::Vec3 &spot, bool hold, const proto::Vec3 *partner, float nowSeconds,
+                  const proto::Vec3 *from) {
   *this = Guard{};
+  if (from) {
+    m_from = *from;
+    m_haveFrom = true;
+  }
   m_spot = m_target = spot;
   m_withPartner = partner != nullptr;
   if (partner) {
@@ -27,6 +36,17 @@ void Guard::Start(const proto::Vec3 &spot, bool hold, const proto::Vec3 *partner
   m_active = true;
   m_hold = hold;
   m_last = nowSeconds;
+}
+
+void Guard::Restart(const proto::Vec3 &spot, const proto::Vec3 *partner) {
+  m_spot = m_target = spot;
+  m_withPartner = partner != nullptr;
+  if (partner)
+    m_partnerFrom = *partner;
+  m_atFeet = m_withPartner;
+  m_hold = true; // ground our V stood on, or its partner stands on
+  m_elapsed = m_stood = m_still = m_landed = m_landing = 0.f;
+  m_arrived = m_proven = m_backLanding = m_haveZ = false;
 }
 
 Act Guard::Step(const proto::Vec3 &at, const proto::Vec3 *partner, bool partnerStands,
@@ -120,10 +140,32 @@ Act Guard::Step(const proto::Vec3 &at, const proto::Vec3 *partner, bool partnerS
   if (m_proven)
     return over();
 
-  // Not there yet: a fall under the spot is put back, as often as it takes.
+  // Not there in kWaitSeconds: our V, falling still, goes to ground it
+  // knows (where it stood before, else its partner's present place, each
+  // once), guarded there anew; none left, lost.
+  // Not falling on the tick it runs out (just put back, a slope): its next
+  // fall, unless it stands meanwhile (over, above) or kSpareSeconds pass.
   if (m_elapsed > kWaitSeconds) {
+    if (!(falling && drop > kDropMetres)) {
+      if (m_elapsed > kWaitSeconds + kSpareSeconds)
+        m_active = false;
+      return Act::None;
+    }
+    // The partner's place, unless that is where our V waited in vain.
+    m_triedPartner = m_triedPartner || (m_withPartner && m_atFeet);
+    if (m_returned == Returned::None && m_haveFrom) {
+      m_returned = Returned::From;
+      Restart(m_from, nullptr);
+      return Act::Return;
+    }
+    if (partner && partnerStands && !m_triedPartner) {
+      m_returned = Returned::Partner;
+      m_triedPartner = true;
+      Restart(*partner, partner);
+      return Act::Return;
+    }
     m_active = false;
-    return falling && drop > kDropMetres ? Act::Lost : Act::None;
+    return Act::Lost;
   }
   if (stands && falling && drop > kDropMetres) {
     ++m_holds;

@@ -2406,11 +2406,15 @@ struct TandemStory : Red::IScriptable {
   // carried, standing or falling), the trace under the spot when
   // LandingWantsGround (`below`, landing::kNoGround, landing::kNotTraced;
   // `water` on the way); where to put it back (LandingTarget), how many
-  // times so far. Game thread.
+  // times so far, where a Return put it (LandingReturned). Our V before the
+  // teleport at FX FY FZ, its flags `fromFlags`: on the ground there
+  // (landing::StoodOnGround), the first Return's place. Game thread.
   static void LandingStart(float x, float y, float z, bool hold, bool partner, float px, float py,
-                           float pz, float now) {
-    const proto::Vec3 at{px, py, pz};
-    g_landing.Start({x, y, z}, hold, partner ? &at : nullptr, now);
+                           float pz, float now, float fx, float fy, float fz,
+                           std::int32_t fromFlags) {
+    const proto::Vec3 at{px, py, pz}, from{fx, fy, fz};
+    const bool stood = landing::StoodOnGround(static_cast<std::uint16_t>(fromFlags & 0xffff));
+    g_landing.Start({x, y, z}, hold, partner ? &at : nullptr, now, stood ? &from : nullptr);
   }
   static std::int32_t LandingStep(float x, float y, float z, bool partner, float px, float py,
                                   float pz, std::int32_t placement, float now,
@@ -2428,6 +2432,9 @@ struct TandemStory : Red::IScriptable {
   }
   static std::int32_t LandingHolds() { return g_landing.Holds(); }
   static std::int32_t LandingBacks() { return g_landing.Backs(); }
+  static std::int32_t LandingReturned() {
+    return static_cast<std::int32_t>(g_landing.ReturnedTo());
+  }
   static bool LandingStands(std::int32_t placement) {
     return landing::StandsOn(static_cast<movement::Placement>(std::clamp(placement, 0, 6)));
   }
@@ -3209,6 +3216,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(LandingTarget);
   RTTI_METHOD(LandingHolds);
   RTTI_METHOD(LandingBacks);
+  RTTI_METHOD(LandingReturned);
   RTTI_METHOD(LandingStands);
   RTTI_METHOD(LandingToFeet);
   RTTI_METHOD(KeepOut);
