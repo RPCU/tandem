@@ -2710,7 +2710,7 @@ public class TandemTraffic {
           let body = vehicle.GetEntityID();
           let why = this.HeldBack(vehicle, body, at, owns, entities) ? "held back" : !this.Eligible(vehicle, body, entities, true) ? "not shared" : !owns ? "another game's area" : ArraySize(this.m_cars) >= TandemTraffic.MaxShared() ? "cap" : "not yet";
           let velocity = vehicle.GetLinearVelocity();
-          TandemNative.Log(s"street list: own \(TandemNames.Of(vehicle.GetRecordID())) at \(at.X) \(at.Y) \(at.Z) unshared (\(why)) v \(velocity.X) \(velocity.Y)");
+          TandemNative.Log(s"street list: own \(TandemNames.Of(vehicle.GetRecordID())) at \(at.X) \(at.Y) \(at.Z) unshared (\(why)) v \(velocity.X) \(velocity.Y) entity \(EntityID.ToDebugStringDecimal(body))");
           unshared += 1;
         }
       }

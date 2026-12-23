@@ -215,7 +215,10 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
 - **The same people on both screens** (`tools/npc-compare.py A.log B.log`,
   `npc list` on both games at once: each NPC we run, each proxy with or
   without a body, what a linked game shares that we show no proxy of, and
-  our own unshared ones with why and whether they are in sight). Two
+  our own unshared ones with why, whether they are drawn and their
+  entity, those the targeting query lacks among them; `--persist S` fails
+  on an NPC one-sided in lists S seconds apart, `tools/street-compare.py`
+  the same for cars: `pair-crowd-same`). Two
   instances at a Kabuki crossing, 2026-11-23: with the 60 m share, 14 to
   25 of 34 to 45 NPCs within 100 m of either V were on one screen only
   (each game's own crowd 60 to 100 m out, and the drivers below); with
