@@ -506,15 +506,22 @@ public class TandemTraffic {
   public func End() -> Void {
     let none: array<Vector4>;
     TandemWheels.SetPartnerPlaces(none);
+    let entities = GameInstance.GetDynamicEntitySystem();
+    let kept = 0;
     for car in this.m_cars {
       if !car.mine {
         this.Retire(car);
       } else {
+        // A body we spawned that became ours (handed over, inherited) stays
+        // in our world, spawned always: counted (SpawnedReport).
+        kept += entities.IsManaged(car.body) ? 1 : 0;
         // One stopped in its lane for a partner on foot drives on (left in
         // the crowd's "stop" pattern it stood there for as long as it lived).
         this.Unyield(car);
       }
     }
+    let spawned = entities.GetTaggedIDs(n"Tandem.Traffic");
+    TandemNative.Log(s"street: session over: \(kept) vehicle(s) of ours on bodies we spawned stay in our world, \(ArraySize(spawned)) spawned vehicle bodies in all");
     ArrayClear(this.m_cars);
     ArrayClear(this.m_taken);
     // (the next session notes the vehicle our V sits in again: Tick)
@@ -2657,6 +2664,46 @@ public class TandemTraffic {
       }
     }
     TandemNative.Log(s"street list: \(ArraySize(this.m_cars)) vehicle(s), \(bodies) with a body, \(unshared) of our own unshared within \(TandemTraffic.DropRange()) m, \(burnt) proxies wrecked here only; in sight within 50 m since the start: \(this.m_popIn) came (\(this.m_dissolved) dissolved in), \(this.m_popOut) went, \(this.m_popWaited) removal round(s) of ours waited for it; \(this.m_keptInTraffic) hand-over(s) refused, our traffic driving the car");
+    this.SpawnedReport(here);
+  }
+
+  // (street list) The vehicle bodies tandem spawned (tag Tandem.Traffic:
+  // proxies, and the ones that became ours, handed over or inherited) and
+  // the NPC bodies (Tandem.Proxy) still in our world: spawned always
+  // (alwaysSpawned), a body of ours off our list is never deleted in this
+  // world (ShareOurs, End). Whether they pile up from session to session,
+  // and how near: the thin street of joins 3 to 5 (pair-partner-riders,
+  // 2026-12-23).
+  private func SpawnedReport(here: Vector4) -> Void {
+    let entities = GameInstance.GetDynamicEntitySystem();
+    let ids = entities.GetTaggedIDs(n"Tandem.Traffic");
+    let listed = 0;
+    let off = 0;
+    let near = 0;
+    let seated = 0;
+    for id in ids {
+      if this.Listed(id) {
+        listed += 1;
+      } else {
+        let body = TandemTraffic.Body(this.m_game, id);
+        if IsDefined(body) {
+          off += 1;
+          near += Vector4.Distance(body.GetWorldPosition(), here) <= 150.0 ? 1 : 0;
+          seated += this.Seated(body, true) > 0 ? 1 : 0;
+        }
+      }
+    }
+    let npcs = entities.GetTaggedIDs(n"Tandem.Proxy");
+    TandemNative.Log(s"street list: spawned bodies: \(ArraySize(ids)) vehicle(s) (\(listed) on our list, \(off) in our world off it: \(near) within 150 m of our V, \(seated) with someone seated), \(ArraySize(npcs)) NPC(s)");
+  }
+
+  private func Listed(id: EntityID) -> Bool {
+    for car in this.m_cars {
+      if car.body == id {
+        return true;
+      }
+    }
+    return false;
   }
 
   // (test: `street lanes`) the cars we run that someone drives, nearest
