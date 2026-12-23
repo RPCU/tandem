@@ -11,7 +11,9 @@
 public class TandemVRecord {
   private let m_game: GameInstance;
   private let m_story: wref<TandemStorySystem>;
+  // World time (the story's tick), as everything m_lastWrite is compared with.
   private let m_lastWrite: Float;
+  private let m_tickAt: Float;
   // The join's save: 0 none this session, 1 written, -1 failed.
   private let m_joinSaved: Int32;
   // The V as loaded: when it was last read for this load (-1.0: not yet).
@@ -120,6 +122,7 @@ public class TandemVRecord {
   // script logic: engine glue (save locks, the record's writes) and the
   // dispatch of progress::Home's actions, which decide (tests/vrecord_test.cpp).
   public func Tick(now: Float, isHost: Bool, inSession: Bool, playing: Bool) -> Void {
+    this.m_tickAt = now;
     let guest = inSession && !isHost;
     let story = this.m_story;
     let heldEarly = IsDefined(story) && story.HeldEarly();
@@ -337,7 +340,9 @@ public class TandemVRecord {
       i += 1;
     }
     this.m_dataNext = count;
-    this.m_lastWrite = this.Now();
+    // The story tick's world time: real time here put the 5 s writes off
+    // for as long as the game had run past the world's clock.
+    this.m_lastWrite = this.m_tickAt;
     return TandemWorldOverlay.RecordWrite();
   }
 
