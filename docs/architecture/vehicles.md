@@ -265,7 +265,12 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   passenger's street). The jolts go only with the kinematic path.
 - **Ride tests**: `vehicle ride watch` (said and started over: our car's
   acceleration and jerk frame by frame, rms, largest, frames over 10, 50
-  and 200 m/s², and each seated puppet in its car's frame), `vehicle camera
+  and 200 m/s², and each seated puppet in its car's frame, once an engine
+  frame: its origin against its seat at speed, the frames and seconds over
+  0.1 m and the longest run, its hips against their rest, taken only while
+  slow with the origin on its seat; scenario `seat-moves` reads it; a rest
+  taken mid-entry, on a guest's doubled tick, read 0.95 m off, 2026-12-23),
+  `vehicle camera
 fpp|close|medium|far`, `vehicle move teleport|kinematic|velocity` (this
   run's path), `vehicle smooth on|off`, `vehicle ride hold on|off` (the
   every-other-frame hold of our seat's car), `vehicle reseat`, `pose hips

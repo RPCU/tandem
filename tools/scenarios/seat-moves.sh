@@ -26,7 +26,14 @@ expect 'player [0-9]+: in its seat seat_front_left \(the engine.s entry over[,)]
 reject 'degraded: fallback seat move'
 # (Re-seated once on the way as its car's copy spawns: read until it holds.)
 await_value seat '~' "^$VEHICLE seat_front_left [0-9]+\$" 5 mounted puppet
+# Its drive watched frame by frame (RideWatch.reds): the puppet's origin on
+# its seat whenever the car moves, never beside it for more than a few
+# frames (0.4.1 item 4: a rest pose taken mid-entry read 0.95 m off).
+cmd vehicle ride watch
 expect 'player [0-9]+: gets out of seat_front_left the engine.s way' 600
+mark
+cmd vehicle ride watch
+expect 'ride watch: a seated puppet, [1-9][0-9]* frames at speed \(rest from [0-9]+\), its origin off its seat by [0-9.e-]+ m at most \(seat read true\), over 0\.1 m in [0-9]+ frames, [0-9.e-]+ s in all, (0|0\.[0-2][0-9]*) s at most in a row' 5
 pause 1 # settle: the screenshot catches the car's exit
 shot seat-moves-exit
 expect 'player [0-9]+: out of its seat \(the engine.s exit over\)' 10
