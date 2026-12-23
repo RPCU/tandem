@@ -308,3 +308,26 @@ VehicleSystem.reds`) [R]. Whether enabling twice is a no-op, and whether
   (F:223600), which the game's own menus and loot use (F:35670, F:371063)
   [R]; the release work checks it at join. `TransactionSystem.RemoveItem(obj,
 itemID, amount)` (F:52042) [R]: what the session items' removal uses.
+
+### 13.448 A holstered arms item's Quality is forced from the drawn arms: no added or saved modifier moves it (2026-12-23, read in 2.51's scripts and tweakdb; the stats seen in game)
+
+Line numbers are `~/.cache/tandem/ref/gamescripts/game/final-2.51.reds`.
+
+- `Items.HolsteredFists` (BB03F330:14): `Gen_Misc`, quality `Common`,
+  equip area and placement slot `RightArm`, tags `base_fists`,
+  `IgnoreInventory`, `Quest`, entity `holstered_arms`, no stat modifiers
+  (2.51's `tweakdb_ep1.bin`, `tools/archive/tweakdb.py`). [2.5-untested]
+- Each draw of the arms (`EquipHolsteredArms`, its `HolsteredItem` branch,
+  :86444-86480) calls `EquipmentSystemPlayerData.ForceQualityAndDuplicateStatsShard(owner,
+itemToDraw, holsteredArms)` (:86483), which reads the drawn item's
+  Quality (the base fists, or the `ArmsCW` cyberware) and sets it on the
+  holstered item with `StatsSystem.ForceModifier` (:35098, :86503), an
+  Additive Quality of that value; it also copies the drawn item's stats
+  shard. The next draw sets it again. [2.5-untested]
+- A forced modifier beats the others: on that item, an `AddModifier` and
+  seven `AddSavedModifier` of +1 left Quality at 3, read by the item's data
+  and by the stats system, while the same writes on a weapon took at once
+  (hostworld-leave's diagnostic runs, 2026-12-23, instances a and c). Its
+  Quality read 3 at the join and at home (the save's) and 4 at the leave
+  (the session's draw). Whether a forced modifier is saved is [native].
+  [2.51-tested] (the logs)

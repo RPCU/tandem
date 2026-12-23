@@ -325,6 +325,7 @@ found through this table, each number once.
 | 13.445 | The vendors' service point pins: all 43 journal nodes of `default_dialogs.questphase` name a `points_of_interest/service_points/` entry; most run once before a vendor's distance gate, some at each visit just before his scene (the Japantown junk shop's node 6, Christine Markov's 9); held as the story's on a frozen guest, the junk shop never started; they run since (`story::CharacterJournal`) | `story.md` |
 | 13.446 | The New Game's pages, each a menu scenario chained by `OnAccept`, their controllers `BaseCharacterCreationController`s; what each page's own button does (base game, `SetDifficulty`, `SetLifePath`, body, `ConfirmCustomizedCharacter`, `NextMenu`, the summary's `StartNewGame`), none with a default on PC; the appearance page is also the mirror's in game | `ui.md` |
 | 13.447 | The game's own 0.05 slow motion as a loading screen or a fade to black ends, global: two seconds after it hides its HUD's damage numbers until they are back (a frame after a save's load or a teleport, 3 s at a fast travel's end); set by no script, under a reason none of ours names | `time.md` |
+| 13.448 | A holstered arms item's Quality (`Items.HolsteredFists`, `Gen_Misc`, `RightArm`) is forced at each draw from the drawn arms' (`ForceQualityAndDuplicateStatsShard`, `StatsSystem.ForceModifier`): no added or saved modifier moves it (seven saved +1 piled on it on the trip home, hostworld-leave) | `progression.md` |
 
 ## Top traps (one line each)
 

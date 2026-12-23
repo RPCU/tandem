@@ -27,6 +27,9 @@ public class TandemVRecord {
   // time.
   private let m_fixRound: Int32;
   private let m_fixAt: Float;
+  // Item stats this restore set aside (Kept): "record seed stat" each,
+  // and how many of the steps left they are.
+  private let m_kept: array<String>;
   // The V now's unique items, their own state read a few a tick.
   private let m_dataItems: array<wref<gameItemData>>;
   private let m_dataNext: Int32;
@@ -76,6 +79,7 @@ public class TandemVRecord {
     this.m_givenAt = 0.0;
     this.m_asked = false;
     this.m_fixRound = 0;
+    ArrayClear(this.m_kept);
     this.m_savedAny = false;
     this.m_gave = false;
     // (a load brings the save's own lock list back: ours is gone with it)
@@ -443,7 +447,7 @@ public class TandemVRecord {
       return;
     }
     this.Snapshot(3);
-    let left = TandemWorldOverlay.FixTake();
+    let left = TandemWorldOverlay.FixTake() - this.KeptLeft();
     if left == 0 || this.m_fixRound > 7 {
       this.FixDone(now, left);
       return;
@@ -514,13 +518,9 @@ public class TandemVRecord {
     count = TandemWorldOverlay.FixStatCount();
     while i < count {
       let item = TandemVRecord.Find(items, TandemWorldOverlay.FixStatItem(i), TandemWorldOverlay.FixStatItemSeed(i));
-      if IsDefined(item) {
-        let statNumber = TandemWorldOverlay.FixStatType(i);
-        let stat = IntEnum<gamedataStatType>(statNumber);
-        let delta = TandemWorldOverlay.FixStatValue(i) - item.GetStatValueByType(stat);
-        if AbsF(delta) > 0.0001 {
-          statsSystem.AddSavedModifier(item.GetStatsObjectID(), RPGManager.CreateStatModifier(stat, gameStatModifierType.Additive, delta));
-        }
+      let statNumber = TandemWorldOverlay.FixStatType(i);
+      if IsDefined(item) && !ArrayContains(this.m_kept, TandemVRecord.KeptKey(item, statNumber)) {
+        this.SetStat(statsSystem, item, statNumber, TandemWorldOverlay.FixStatValue(i));
       }
       i += 1;
     }
@@ -660,6 +660,103 @@ public class TandemVRecord {
     }
   }
 
+  // One item stat set to what it must read, as the game's own scripts set
+  // an item's tier, upgrades and level: a saved modifier of the
+  // difference. Tried first as a modifier that is not saved: one that
+  // does not move the read is taken back and never saved (seven saved +1
+  // stayed on a worn Gen_Misc item whose Quality never moved,
+  // hostworld-leave 2026-12-23). A Gen_Misc item's Quality refused
+  // (Kept) is set aside.
+  private func SetStat(statsSystem: ref<StatsSystem>, item: wref<gameItemData>, statNumber: Int32, wanted: Float) -> Void {
+    let stat = IntEnum<gamedataStatType>(statNumber);
+    let before = item.GetStatValueByType(stat);
+    let delta = wanted - before;
+    if AbsF(delta) <= 0.0001 {
+      return;
+    }
+    let id = item.GetStatsObjectID();
+    let probe = RPGManager.CreateStatModifier(stat, gameStatModifierType.Additive, delta);
+    statsSystem.AddModifier(id, probe);
+    let moved = item.GetStatValueByType(stat) - before;
+    statsSystem.RemoveModifier(id, probe);
+    let record = ItemID.GetTDBID(item.GetID());
+    if TandemVRecord.Took(moved, delta) {
+      statsSystem.AddSavedModifier(id, RPGManager.CreateStatModifier(stat, gameStatModifierType.Additive, delta));
+      TandemNative.LogDebug(s"home: round \(this.m_fixRound): item \(TandemNames.Of(record)) stat \(statNumber): \(FloatToStringPrec(before, 4)) to \(FloatToStringPrec(item.GetStatValueByType(stat), 4)) (wants \(FloatToStringPrec(wanted, 4)))");
+      return;
+    }
+    let what = s"item \(TandemNames.Of(record)) seed \(ItemID.GetRngSeed(item.GetID())), type \(EnumValueToString("gamedataItemType", Cast<Int64>(EnumInt(item.GetItemType())))), stat \(EnumValueToString("gamedataStatType", Cast<Int64>(statNumber))): reads \(FloatToStringPrec(before, 4)), wants \(FloatToStringPrec(wanted, 4)), a modifier of \(FloatToStringPrec(delta, 4)) moved it \(FloatToStringPrec(moved, 4))";
+    if TandemVRecord.Kept(item, statNumber) {
+      ArrayPush(this.m_kept, TandemVRecord.KeptKey(item, statNumber));
+      TandemNative.Log(s"home: the game keeps this stat as it is (\(what)): set aside, never saved");
+    } else {
+      TandemNative.Log(s"home: a stat the game did not take (\(what)): not saved");
+    }
+  }
+
+  // Whether a modifier of `delta` moved the read by about that much (half
+  // of it at least).
+  public static func Took(moved: Float, delta: Float) -> Bool {
+    return AbsF(moved - delta) <= AbsF(delta) * 0.5;
+  }
+
+  // A stat the game does not let a modifier move may be set aside only if
+  // it is the Quality of a Gen_Misc item (a worn one, 3 at home and 4 at
+  // the leave, hostworld-leave 2026-12-23). Any other stat, and weapons,
+  // clothes, cyberware and the rest, stay compared: refused there, the
+  // step stays left (`v record failed`).
+  public static func Kept(item: wref<gameItemData>, statNumber: Int32) -> Bool {
+    return Equals(item.GetItemType(), gamedataItemType.Gen_Misc) && statNumber == EnumInt(gamedataStatType.Quality);
+  }
+
+  public static func KeptKey(item: wref<gameItemData>, statNumber: Int32) -> String {
+    let id = item.GetID();
+    return s"\(TDBID.ToNumber(ItemID.GetTDBID(id))) \(ItemID.GetRngSeed(id)) \(statNumber)";
+  }
+
+  // How many of FixTake's steps are stats set aside (Kept).
+  private func KeptLeft() -> Int32 {
+    if ArraySize(this.m_kept) == 0 {
+      return 0;
+    }
+    let player = GetPlayer(this.m_game);
+    let items: array<wref<gameItemData>>;
+    GameInstance.GetTransactionSystem(this.m_game).GetItemList(player, items);
+    let kept = 0;
+    let i = 0;
+    let count = TandemWorldOverlay.FixStatCount();
+    while i < count {
+      let item = TandemVRecord.Find(items, TandemWorldOverlay.FixStatItem(i), TandemWorldOverlay.FixStatItemSeed(i));
+      if IsDefined(item) && ArrayContains(this.m_kept, TandemVRecord.KeptKey(item, TandemWorldOverlay.FixStatType(i))) {
+        kept += 1;
+      }
+      i += 1;
+    }
+    return kept;
+  }
+
+  // Each item stat still not as the record wants it (FixTake's last
+  // answer): the item, the stat, what it must read and what it reads.
+  private func SayStatsLeft() -> Void {
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return;
+    }
+    let items: array<wref<gameItemData>>;
+    GameInstance.GetTransactionSystem(this.m_game).GetItemList(player, items);
+    let i = 0;
+    let count = TandemWorldOverlay.FixStatCount();
+    while i < count {
+      let record = TandemWorldOverlay.FixStatItem(i);
+      let seed = TandemWorldOverlay.FixStatItemSeed(i);
+      let item = TandemVRecord.Find(items, record, seed);
+      let stat = IntEnum<gamedataStatType>(TandemWorldOverlay.FixStatType(i));
+      let read = IsDefined(item) ? FloatToStringPrec(item.GetStatValueByType(stat), 4) : "no item";
+      TandemNative.Log(s"home: left: item \(TandemNames.Of(record)) seed \(seed), stat \(EnumValueToString("gamedataStatType", Cast<Int64>(EnumInt(stat)))) (\(EnumInt(stat))): wants \(FloatToStringPrec(TandemWorldOverlay.FixStatValue(i), 4)), reads \(read)");
+      i += 1;
+    }
+  }
+
   // The items' restore is over: `left` steps not made (-1: no V).
   private func FixDone(now: Float, left: Int32) -> Void {
     if left == 0 {
@@ -668,6 +765,7 @@ public class TandemVRecord {
       TandemDegraded.Fallback("v record failed", "no V to give the items to");
     } else {
       TandemNative.Log(s"home: \(left) step(s) of the session's gains could not be made");
+      this.SayStatsLeft();
       TandemDegraded.Fallback("v record failed", s"\(left) step(s) of the session's gains could not be made");
     }
     this.m_fixRound = 0;
