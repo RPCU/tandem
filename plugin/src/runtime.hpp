@@ -941,14 +941,14 @@ public:
   // A moment kept on our own clock (net::NowUs) on the host's: 0 for none
   // or while unknown. The net thread's, as it hands it to the endpoint.
   std::uint64_t HostOf(std::uint64_t localUs) const { return m_clock.HostOf(localUs); }
-  // The game thread, as our script tick begins (TandemSystem.TickOnce): the
-  // frame's own step (the engine's real time since the last tick). The
-  // frame's moment (clock::FrameMoment) is what our cars, our street and our
-  // NPCs are stamped with as they are read, and the moment remote cars and
-  // the street are drawn for, every call of a frame the same; a second tick
-  // in one engine frame moves it no more. Our clock read now before the
-  // first frame.
-  void NoteFrame(float stepS);
+  // The frame's moment: our clock as read when the engine's frame began
+  // (NoteEngineFrame, RED4ext's Running update, between one frame's
+  // PreRenderUpdate and the next one's PreBuckets, pauses and loading
+  // screens included). What our cars, our street and our NPCs are stamped
+  // with as they are read, and the moment remote cars and the street are
+  // drawn for: every read of a frame the same, whenever in it the call
+  // comes (read at the call, late by up to 24 ms on a loaded game: the
+  // shake of a car's copy). Our clock read now before the first frame.
   std::uint64_t FrameUs() const;
   std::uint64_t FrameHostUs() const { return m_clock.NowUs(FrameUs()); }
   std::uint64_t FrameStampUs() const { return m_clock.StampUs(FrameUs()); }
@@ -1177,10 +1177,7 @@ private:
   std::map<proto::PlayerId, sync::Track> m_tracks;
 
   clock::HostClock m_clock;
-  clock::FrameMoment m_frame;                                 // the game thread's (NoteFrame)
-  std::atomic<std::uint64_t> m_frameUs{0};                    // its moment, 0 before the first
-  std::atomic<std::uint64_t> m_frameNoted{~std::uint64_t{0}}; // the engine frame it was noted in
-  std::atomic_bool m_vehicleSmoothing{true};                  // sync::RenderClock (test: off)
+  std::atomic_bool m_vehicleSmoothing{true}; // sync::RenderClock (test: off)
   std::atomic<std::uint64_t> m_lastFrameUs{0};
   std::atomic<std::uint64_t> m_lastEngineFrameUs{0};
   std::atomic<std::uint64_t> m_engineMarkUs{0};  // MarkEngineFrames

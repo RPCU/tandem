@@ -4181,7 +4181,7 @@ void Endpoint::SendLocalVehicle(proto::VehicleState vehicle) {
   if (!IsJoined() || m_ended)
     return;
   vehicle.player = m_you;
-  // When our game read it (the frame's moment: clock::FrameMoment), else
+  // When our game read it (the frame's moment: Runtime::FrameUs), else
   // now (clock::Stale: none, or not on this session's clock).
   vehicle.timeUs = SessionStamp(vehicle.timeUs);
   const auto due = m_compact
