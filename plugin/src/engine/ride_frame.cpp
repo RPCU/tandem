@@ -15,6 +15,7 @@
 #include <RED4ext/RED4ext.hpp>
 
 #include "../log.hpp"
+#include "../ride_record.hpp"
 #include "../runtime.hpp"
 #include "access.hpp"
 #include "ride_frame.hpp"
@@ -117,8 +118,11 @@ std::uint64_t HashOf(const RED4ext::ent::Entity *entity) {
   return entity ? entity->entityID.hash : 0;
 }
 
+std::atomic<float> g_worldStep{0.f};
+
 void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
   const auto now = g_frame.fetch_add(1) + 1;
+  g_worldStep.store(frame.deltaTime, std::memory_order_relaxed);
   // This frame's moment, noted here on every frame, early move or not
   // (Runtime::NoteFrame: once per engine frame), with the step the world
   // moves by: the script's tick later in this frame draws and stamps the
@@ -482,6 +486,9 @@ void OnPreRender(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     dashY = seen.z / seen.y * focal;
     dash = std::hypot(dashX, dashY);
   }
+  ride::NoteSeen(Runtime::Get().EngineFrame(), net::NowUs(), frame.deltaTime, pose.car.x,
+                 pose.car.y, pose.car.z, pose.camera.y * 1000.f, pose.camera.x * 1000.f,
+                 pose.camera.z * 1000.f, dash);
   const double turn = std::tan(AngleBetween(g_last.cameraRot, pose.cameraRot)) * focal;
   const double move = Len(Sub(pose.camera, g_last.camera)) * 1000.0;
   const V3 step = Sub(pose.car, g_last.car);
@@ -605,6 +612,8 @@ struct TandemRideFrame : Red::IGameSystem {
   RTTI_IMPL_TYPEINFO(TandemRideFrame);
   RTTI_IMPL_ALLOCATOR();
 };
+
+float LastWorldStep() { return g_worldStep.load(std::memory_order_relaxed); }
 
 void CheckRideFrame() {
   if (Registrar())

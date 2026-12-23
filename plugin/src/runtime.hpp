@@ -1182,6 +1182,7 @@ private:
   clock::FrameMoment m_frame;                                 // the game thread's (NoteFrame)
   std::atomic<std::uint64_t> m_frameUs{0};                    // its moment, 0 before the first
   std::atomic<std::uint64_t> m_frameNoted{~std::uint64_t{0}}; // the engine frame it was noted in
+  std::atomic<float> m_frameStepS{0.f};                       // the step it was given (ride record)
   std::atomic_bool m_vehicleSmoothing{true};                  // sync::RenderClock (test: off)
   std::atomic<std::uint64_t> m_lastFrameUs{0};
   std::atomic<std::uint64_t> m_lastEngineFrameUs{0};

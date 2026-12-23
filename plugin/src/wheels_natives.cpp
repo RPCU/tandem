@@ -16,6 +16,7 @@
 #include "engine/turret.hpp"
 #include "engine/vehiclemove.hpp"
 #include "log.hpp"
+#include "ride_record.hpp"
 #include "runtime.hpp"
 
 #include "tandem/moves.hpp"
@@ -177,6 +178,9 @@ struct TandemWheels : Red::IScriptable {
     engine::RideCameraCar(vehicle);
   }
   static bool CameraDump(std::int32_t frames) { return engine::DumpRideCamera(frames); }
+  static bool RideRecord(float seconds) {
+    return ride::Start(seconds, Runtime::Get().config.commandFile.parent_path() / "recordings");
+  }
   static Red::CString CameraReport() { return Red::CString(engine::RideCameraReport().c_str()); }
   static bool CanHold() { return engine::CanHoldVehicles(); }
   static bool Hold(Red::Handle<Red::ent::Entity> vehicle, bool on) {
@@ -830,6 +834,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(CameraWatchCar);
   RTTI_METHOD(CameraReport);
   RTTI_METHOD(CameraDump);
+  RTTI_METHOD(RideRecord);
   RTTI_METHOD(CanHold);
   RTTI_METHOD(Hold);
   RTTI_METHOD(Held);

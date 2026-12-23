@@ -322,7 +322,14 @@ fov …; early move on|off`, then per drawn frame the script ticks, our
 - **Ride tests**: `vehicle ride watch` (said and started over: our car's
   acceleration and jerk frame by frame, rms, largest, frames over 10, 50
   and 200 m/s², and each seated puppet in its car's frame), `vehicle camera
-fpp|close|medium|far`, `vehicle camera watch on|off|dump [N]` and `vehicle ride
+fpp|close|medium|far`, `vehicle camera watch on|off|dump [N]`, `vehicle ride record SECONDS`
+  (every remote car's drawing frame by frame with what it drew from:
+  engine frame, steps, the frame's moment, the clock read, the host clock,
+  the delay and the delay it moves toward, the drawn moment, the newest state's stamp and age, the states
+  past the moment, the branch and the correction; each remote state as it
+  came; our own car's states as stamped; with the camera watch on, each
+  drawn frame's car and camera: `recordings/ride-HHMMSS.csv`,
+  `plugin/src/ride_record.cpp`) and `vehicle ride
 early on|off` (the ride's frame, above), `vehicle move teleport|kinematic|velocity` (this
   run's path), `vehicle smooth on|off`, `vehicle ride hold on|off` (the
   every-other-frame hold of our seat's car), `vehicle reseat`, `pose hips

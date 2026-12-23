@@ -83,6 +83,8 @@ public:
   // The delay drawn with (poses and cars use the same); before the first At,
   // the target.
   std::uint64_t DelayUs() const;
+  // The delay it moves toward (the link's jitter).
+  std::uint64_t TargetDelayUs() const;
   TrackStats Stats() const;
   bool Empty() const { return m_samples.empty(); }
 
@@ -91,8 +93,6 @@ private:
     std::uint64_t timeUs;
     proto::PlayerState state;
   };
-
-  std::uint64_t TargetDelayUs() const;
 
   std::deque<Sample> m_samples;
   std::uint32_t m_lastSeq{};

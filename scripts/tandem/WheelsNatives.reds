@@ -86,6 +86,9 @@ public native class TandemWheels extends IScriptable {
   public static native func CameraWatchCar(vehicle: ref<Entity>) -> Void
   public static native func CameraReport() -> String
   public static native func CameraDump(frames: Int32) -> Bool
+  // (test: "vehicle ride record SECONDS") the remote car's drawing and its
+  // states to recordings/ride-HHMMSS.csv (false: one runs).
+  public static native func RideRecord(seconds: Float) -> Bool
   // The engine's kinematic state for a vehicle Move drives (on: a kinematic
   // body, put where told; off: its physics its own again), whether it can
   // be used here, and whether a body is in it now.

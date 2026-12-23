@@ -10,6 +10,7 @@
 #include "observer.hpp"
 #include "perf.hpp"
 #include "recording.hpp"
+#include "ride_record.hpp"
 #include "runtime.hpp"
 
 #include "presence.hpp"
@@ -939,6 +940,8 @@ void Runtime::SubmitLocalVehicle(const proto::VehicleState &vehicle) {
   // 0 while the session's clock is unknown: the endpoint stamps it).
   auto stamped = vehicle;
   stamped.timeUs = FrameStampUs();
+  ride::NoteLocal(stamped, EngineFrame(), net::NowUs(), FrameUs(),
+                  m_frameStepS.load(std::memory_order_relaxed));
   std::lock_guard _(m_lock);
   m_localVehicle = stamped;
 }
@@ -998,6 +1001,10 @@ bool Runtime::FollowsLight(std::uint64_t entity) const {
 }
 
 void Runtime::PushRemoteVehicle(const proto::VehicleState &vehicle) {
+  if (ride::On()) {
+    const auto clock = net::NowUs();
+    ride::NoteState(vehicle, clock, m_clock.NowUs(clock));
+  }
   std::lock_guard _(m_tracksLock);
   m_vehicles[vehicle.player].Push(vehicle);
 }
@@ -1011,13 +1018,30 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player) {
   if (car == m_vehicles.end())
     return {};
   std::uint64_t delayUs = 100'000;
-  if (const auto body = m_tracks.find(player); body != m_tracks.end() && !body->second.Empty())
+  std::uint64_t targetDelayUs = 0;
+  if (const auto body = m_tracks.find(player); body != m_tracks.end() && !body->second.Empty()) {
     delayUs = body->second.DelayUs();
+    targetDelayUs = body->second.TargetDelayUs();
+  }
   // The moment smoothed: a step of the clock estimate or of the delay is
   // spread over frames, not a jolt of the car (and of a passenger's camera).
   const auto target = now > delayUs ? now - delayUs : 0;
-  return m_vehicleSmoothing.load(std::memory_order_relaxed) ? car->second.Draw(local, target)
-                                                            : car->second.At(target);
+  const auto view = m_vehicleSmoothing.load(std::memory_order_relaxed)
+                        ? car->second.Draw(local, target)
+                        : car->second.At(target);
+  if (ride::On())
+    ride::NoteDraw({.player = player,
+                    .engineFrame = EngineFrame(),
+                    .clockUs = net::NowUs(),
+                    .frameUs = local,
+                    .realStepS = m_frameStepS.load(std::memory_order_relaxed),
+                    .hostNowUs = now,
+                    .delayUs = delayUs,
+                    .targetDelayUs = targetDelayUs,
+                    .targetUs = target,
+                    .trace = car->second.LastTrace(),
+                    .view = view});
+  return view;
 }
 
 void Runtime::SubmitLocalTransit(const proto::Transit &transit) {
@@ -2845,7 +2869,10 @@ void Runtime::NoteFrame(float stepS) {
     return; // a second tick in this engine frame (none counted yet: each)
   const auto stepUs =
       std::isfinite(stepS) && stepS > 0.f ? static_cast<std::uint64_t>(stepS * 1e6f + 0.5f) : 0;
-  m_frameUs.store(m_frame.Frame(stepUs, net::NowUs()), std::memory_order_relaxed);
+  const auto clock = net::NowUs();
+  m_frameStepS.store(stepS, std::memory_order_relaxed);
+  m_frameUs.store(m_frame.Frame(stepUs, clock), std::memory_order_relaxed);
+  ride::Poll(clock);
 }
 
 std::uint64_t Runtime::FrameUs() const {
