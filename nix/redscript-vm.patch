@@ -1886,7 +1886,7 @@ new file mode 100644
 index 0000000..d7932f9
 --- /dev/null
 +++ b/shell/src/stubs.rs
-@@ -0,0 +1,194 @@
+@@ -0,0 +1,209 @@
 +// Natives the tests and tandem's code need, stubbed in Rust.
 +use std::cell::RefCell;
 +use std::collections::HashMap;
@@ -2027,6 +2027,21 @@ index 0000000..d7932f9
 +        "TandemVmSetTime",
 +        raw(|mc, st, _| {
 +            let seconds = f64::from(as_f32(&st.pop(mc).unwrap()));
++            st.world_mut(mc).set("time", Value::F64(seconds));
++            None
++        }),
++    );
++    // TandemVmSetTimeExact(seconds: Double): the same, a clock past a float's
++    // precision (EngineTime is a count of ticks; ToDouble reads it exactly).
++    meta.register_raw_native(
++        "TandemVmSetTimeExact",
++        raw(|mc, st, _| {
++            let value = st.pop(mc).unwrap();
++            let exact = match &*value.unpinned() {
++                Value::F64(v) => Some(*v),
++                _ => None,
++            };
++            let seconds = exact.unwrap_or_else(|| f64::from(as_f32(&value)));
 +            st.world_mut(mc).set("time", Value::F64(seconds));
 +            None
 +        }),

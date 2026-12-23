@@ -119,6 +119,8 @@ public class TandemCar {
   // it was last looked at.
   public let speed: Float;
   public let lookedAt: Float;
+  // The same exact (TandemClock.RealSeconds): the speed is a step over it.
+  public let lookedExact: Double;
   // Lamps, horn and doors (traffic.md, "Lamps, horn and doors"). Ours: its
   // horn count as last seen (VehicleObject.tandemHorns) and when it last
   // grew, its open doors and when they were read. A proxy: the word its
@@ -2599,7 +2601,8 @@ public class TandemTraffic {
       let forward = body.GetWorldForward();
       let right = body.GetWorldRight();
       let velocity = body.GetLinearVelocity();
-      let since = this.m_now - car.lookedAt;
+      let exact = TandemClock.RealSeconds(this.m_game);
+      let since = TandemClock.Between(car.lookedExact, exact);
       if TandemTrafficRules.SpeedSample(car.lookedAt, since) {
         car.speed = Vector4.Distance(at, Vector4(car.x, car.y, car.z, 1.0)) / since;
       }
@@ -2607,6 +2610,7 @@ public class TandemTraffic {
       car.y = at.Y;
       car.z = at.Z;
       car.lookedAt = this.m_now;
+      car.lookedExact = exact;
       let reach = TandemTrafficRules.LaneReach(Vector4.Length(velocity), car.speed);
       blocked = TandemTrafficRules.LaneBlocked(at, forward, right, reach, afoot);
     }

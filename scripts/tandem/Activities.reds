@@ -513,6 +513,7 @@ public class TandemActivities {
       this.m_clockAt = real;
       return;
     }
+    // steps: the game clock's expected minutes, against a jump of many
     let expected = this.m_clock + Cast<Int32>(MaxF(real - this.m_clockAt, 0.0) * 8.0);
     let ahead = seconds - expected;
     let from = this.m_clock;

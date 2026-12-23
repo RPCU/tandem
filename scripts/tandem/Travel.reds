@@ -666,6 +666,7 @@ public class TandemTravel {
     }
     let at = local.GetWorldPosition();
     let moved = this.m_lastAtWorld > 0.0 ? Vector4.Distance(at, this.m_lastAt) : 0.0;
+    // steps: a jump's bar (100 m/s on top of JumpMetres): 3 m at most
     let elapsed = MaxF(this.m_world - this.m_lastAtWorld, 0.0);
     this.m_lastAt = at;
     this.m_lastAtWorld = this.m_world;
@@ -673,6 +674,7 @@ public class TandemTravel {
       this.m_jumpedAt = 0.0;
       return;
     }
+    // steps: as above
     if moved > TandemTravel.JumpMetres() + 100.0 * elapsed {
       this.m_jumpedAt = MaxF(this.m_world, 0.001);
       TandemNative.Log(s"travel: our V was taken \(RoundF(moved)) m with no travel of ours");

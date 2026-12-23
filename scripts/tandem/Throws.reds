@@ -42,8 +42,10 @@ public class TandemThrowCopy {
   public let velocity: Vector4;
   public let npc: Uint32;
   public let at: Uint32;
-  // When it arrived, and whether we gave the puppet the item to throw.
+  // When it arrived, and whether we gave the puppet the item to throw;
+  // `sinceExact` the same exact (a velocity measured is a step over it).
   public let since: Float;
+  public let sinceExact: Double;
   public let given: Bool;
   // How many of that grenade its thrower held before it was given (an NPC's
   // proxy: its own record's, its corpse's loot, never taken out).
@@ -86,6 +88,7 @@ public class TandemThrowNews {
   // Where the object was and when (engine time), as the hook ran.
   public let position: Vector4;
   public let since: Float;
+  public let sinceExact: Double;
   public let owner: wref<GameObject>;
   public let target: wref<GameObject>;
   // A smart round's target: a shared NPC or a V.
@@ -100,6 +103,8 @@ public class TandemThrowTrack {
   public let says: Bool;
   public let lastPosition: Vector4;
   public let lastAt: Float;
+  // The same, exact: its velocity is a step over it.
+  public let lastExact: Double;
   public let saidAt: Float;
   // It lay still when last said.
   public let resting: Bool;
@@ -274,6 +279,7 @@ public class TandemThrows {
     news.velocity = eventData.startVelocity;
     news.position = object.GetWorldPosition();
     news.since = EngineTime.ToFloat(GameInstance.GetEngineTime(object.GetGame()));
+    news.sinceExact = TandemClock.RealSeconds(object.GetGame());
     news.owner = eventData.owner;
     if IsDefined(eventData.params.trackedTargetComponent) {
       news.target = eventData.params.trackedTargetComponent.GetEntity() as GameObject;
@@ -351,10 +357,11 @@ public class TandemThrows {
     copy.npc = TandemThrows.NpcOf(this.m_game, news.target);
     copy.at = copy.npc == 0u ? TandemThrows.PlayerOf(this.m_game, news.target) : 0u;
     copy.since = news.since;
+    copy.sinceExact = news.sinceExact;
     ArrayPush(this.m_ours, object);
     ArrayPush(this.m_ourIds, copy.id);
     ArrayPush(this.m_ourStuck, false);
-    ArrayPush(this.m_ourTracks, this.Track(news.position, copy.kind, copy.since));
+    ArrayPush(this.m_ourTracks, this.Track(news.position, copy.kind, copy.since, copy.sinceExact));
     if Vector4.Length(news.velocity) < 0.5 {
       // The game gave no velocity: measured over the next frames.
       ArrayPush(this.m_measuring, copy);
@@ -378,10 +385,11 @@ public class TandemThrows {
     copy.velocity = news.velocity;
     copy.npc = npc;
     copy.since = news.since;
+    copy.sinceExact = news.sinceExact;
     ArrayPush(this.m_ours, object);
     ArrayPush(this.m_ourIds, copy.id);
     ArrayPush(this.m_ourStuck, false);
-    ArrayPush(this.m_ourTracks, this.Track(news.position, copy.kind, copy.since));
+    ArrayPush(this.m_ourTracks, this.Track(news.position, copy.kind, copy.since, copy.sinceExact));
     if Vector4.Length(news.velocity) < 0.5 {
       ArrayPush(this.m_measuring, copy);
       ArrayPush(this.m_measuringObject, object);
@@ -391,11 +399,12 @@ public class TandemThrows {
   }
 
   // `at`: where the object was at `now`.
-  private func Track(at: Vector4, kind: Int32, now: Float) -> ref<TandemThrowTrack> {
+  private func Track(at: Vector4, kind: Int32, now: Float, exact: Double) -> ref<TandemThrowTrack> {
     let track = new TandemThrowTrack();
     track.says = kind == TandemThrows.GrenadeKind();
     track.lastPosition = at;
     track.lastAt = now;
+    track.lastExact = exact;
     track.saidAt = now;
     return track;
   }
@@ -468,11 +477,16 @@ public class TandemThrows {
           this.m_bouncesSaid += 1;
         }
       }
-      if IsDefined(object) && track.says && !this.m_ourStuck[i] && now - track.lastAt >= 0.04 {
+      // Exact: a float clock moves by 1/128 s past 65 536 s (1/32 past
+      // 262 144 s), as much as the step itself.
+      let exact = TandemClock.RealSeconds(this.m_game);
+      let step = TandemClock.Between(track.lastExact, exact);
+      if IsDefined(object) && track.says && !this.m_ourStuck[i] && step >= 0.04 {
         let at = object.GetWorldPosition();
-        let velocity = (at - track.lastPosition) / (now - track.lastAt);
+        let velocity = (at - track.lastPosition) / step;
         track.lastPosition = at;
         track.lastAt = now;
+        track.lastExact = exact;
         let still = Vector4.Length(velocity) < 0.5;
         let due = now - track.saidAt >= TandemThrows.PathGap();
         // Lying still is said once; a throw measured at 300 m/s moved by a
@@ -606,7 +620,9 @@ public class TandemThrows {
     while i < ArraySize(this.m_measuring) {
       let copy = this.m_measuring[i];
       let object = this.m_measuringObject[i];
-      let dt = now - copy.since;
+      // Exact (a float clock past 262 144 s moves by 1/32 s: a 50 ms
+      // measure read 31 or 62 ms).
+      let dt = TandemClock.Between(copy.sinceExact, TandemClock.RealSeconds(this.m_game));
       if !IsDefined(object) || dt >= 0.05 {
         if IsDefined(object) && dt > 0.0 {
           copy.velocity = (object.GetWorldPosition() - copy.origin) / dt;
@@ -640,6 +656,7 @@ public class TandemThrows {
     copy.npc = event.npc;
     copy.at = event.target;
     copy.since = this.Now();
+    copy.sinceExact = TandemClock.RealSeconds(this.m_game);
     if copy.kind == TandemThrows.SmartKind() {
       // Fired at once or never: a late round is worth nothing.
       this.FireSmart(copy);
