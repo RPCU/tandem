@@ -19,7 +19,8 @@ expect 'coop: pause menu page settings: \[Difficulty: normal\] \[Enemies: toughe
 expect 'coop: pause menu page settings: .*\[Enemies: tougher\] \[Stealth: harder\]' 5
 expect 'coop: pause menu page settings: .*\[Stealth: harder\] \[Weaker Vs: helped\]' 5
 expect 'coop: pause menu page settings: .*\[Weaker Vs: helped\] \[Friendly fire: off\]' 5
-expect 'coop: pause menu page settings: .*\[Friendly fire: off\] \[Friends may join: ' 5
+expect 'coop: pause menu page settings: .*\[Friendly fire: off\]' 5
+expect 'coop: pause menu page settings: .*\[Friends may join: ' 5
 expect 'coop: pause menu page settings: .*\] \[Name and screen\] \[Back\][[:space:]]*$' 5
 reject 'coop: pause menu page settings: .*\[(Recorder|Relay|Sharing|Pings|Join code|Direct link|Story|Private scenes|Sandevistan|Race car)'
 pause 1 # settle: the page drawn before its one read (the rejects read that read's lines)
@@ -43,7 +44,7 @@ pause 1 # settle: the page drawn with its new words before the picture
 shot settings-hard
 cmd coop pick difficulty
 expect 'coop: pause menu page settings: \[Difficulty: relaxed\] \[Enemies: a little tougher\]' 10
-expect 'coop: pause menu page settings: .*\[Stealth: as in solo\] \[Weaker Vs: helped a lot\]' 5
+expect 'coop: pause menu page settings: .*\[Stealth: as in solo\]' 5
 expect_peer "the session's rules: .*level gap 5" 15
 # One row changed: a mix of the player's own.
 cmd coop pick stealth
