@@ -255,7 +255,7 @@ and `-partner`). Each scenario spawns the record its quest's fight uses
 (`q110_animals_boss`, `q003_royce_boss`, `q113_boss_smasher`,
 `Cyberninja_Oda`): the `main_boss_*` bases have no name in TweakDB, and
 the boss bar, which shows the record's `fullDisplayName`, fell back to the
-entity's own name ("NC RESIDENT"; boss-sasquatch 2026-12-21). A record
+entity's own name ("NC RESIDENT"; boss-sasquatch 2026-12-22). A record
 that misbehaves out of its quest goes back to its base, saying so.
 `BOSS_RECORD` overrides each scenario's record;
 `BOSS_AI_EVENT` (Oda, Kurt, Cerberus) checks an AI event heard by the
