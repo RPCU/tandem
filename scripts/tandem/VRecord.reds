@@ -521,7 +521,7 @@ public class TandemVRecord {
         if AbsF(delta) > 0.0001 {
           statsSystem.AddSavedModifier(item.GetStatsObjectID(), RPGManager.CreateStatModifier(stat, gameStatModifierType.Additive, delta));
         }
-        TandemNative.LogDebug(s"home: round \(this.m_fixRound): item \(TandemNames.Of(ItemID.GetTDBID(item.GetID()))) stat \(statNumber): wants \(FloatToStringPrec(TandemWorldOverlay.FixStatValue(i), 4)), read \(FloatToStringPrec(TandemWorldOverlay.FixStatValue(i) - delta, 4)), \(FloatToStringPrec(item.GetStatValueByType(stat), 4)) after the modifier");
+        TandemNative.LogDebug(s"home: round \(this.m_fixRound): item \(TandemNames.Of(ItemID.GetTDBID(item.GetID()))) stat \(statNumber): wants \(FloatToStringPrec(TandemWorldOverlay.FixStatValue(i), 4)), read \(FloatToStringPrec(TandemWorldOverlay.FixStatValue(i) - delta, 4)), \(FloatToStringPrec(item.GetStatValueByType(stat), 4)) after the modifier (the stats system: \(FloatToStringPrec(statsSystem.GetStatValue(item.GetStatsObjectID(), stat), 4)))");
       }
       i += 1;
     }
@@ -679,6 +679,18 @@ public class TandemVRecord {
       let stat = IntEnum<gamedataStatType>(TandemWorldOverlay.FixStatType(i));
       let read = IsDefined(item) ? FloatToStringPrec(item.GetStatValueByType(stat), 4) : "no item";
       TandemNative.Log(s"home: left: item \(TandemNames.Of(record)) seed \(seed), stat \(EnumValueToString("gamedataStatType", Cast<Int64>(EnumInt(stat)))) (\(EnumInt(stat))): wants \(FloatToStringPrec(TandemWorldOverlay.FixStatValue(i), 4)), reads \(read)");
+      if IsDefined(item) {
+        // What else may decide it: the stats system's own read (the item
+        // data's may be a copy), the record's type, quality and name, the
+        // stat's bounds, whether it is worn.
+        let statsValue = GameInstance.GetStatsSystem(this.m_game).GetStatValue(item.GetStatsObjectID(), stat);
+        let itemRecord = TweakDBInterface.GetItemRecord(record);
+        let quality = IsDefined(itemRecord) && IsDefined(itemRecord.Quality()) ? EnumValueToString("gamedataQuality", Cast<Int64>(EnumInt(itemRecord.Quality().Type()))) : "none";
+        let statRecord = RPGManager.GetStatRecord(stat);
+        let bounds = IsDefined(statRecord) ? s"\(statRecord.Min()) to \(statRecord.Max())" : "no record";
+        let worn = EquipmentSystem.GetInstance(player).IsEquipped(player, item.GetID());
+        TandemNative.Log(s"home: left: that item: the stats system reads \(FloatToStringPrec(statsValue, 4)); type \(EnumValueToString("gamedataItemType", Cast<Int64>(EnumInt(item.GetItemType())))), record quality \(quality), name '\(IsDefined(itemRecord) ? GetLocalizedTextByKey(itemRecord.DisplayName()) : "")', the stat's bounds \(bounds), worn \(worn)");
+      }
       i += 1;
     }
   }
