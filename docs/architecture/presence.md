@@ -213,7 +213,12 @@ ours computes it. Not yet run in game (research §13.35).
   carrier's root, its margin set in the listener (`OnProjected`: the
   anchor's own fields and its own widget only), its size in the root's
   units with no window scale. A body without the slot: a world point 2 m
-  above its feet, moved each tick (`SetStaticWorldPosition`). In view is
+  above its feet, moved each tick (`SetStaticWorldPosition`). A body
+  seated in a car: the car's `vehMappin` slot, where its marker hangs
+  (`PlateHead`), followed by the engine, no chest projection (ours of the
+  body says in view); 2 m above a seated body's origin stood a metre over
+  the roof, at the road's vanishing point behind a chase camera (ride-4,
+  2026-12-23). In view is
   the engine's `IsInScreen`; the plate's fade and the list's arrow stay
   on our own distance and bearing (`BearingOf`; the engine's
   `distanceToCamera` is logged beside ours until its unit is seen).

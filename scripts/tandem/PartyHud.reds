@@ -914,13 +914,17 @@ public class TandemPartyHud {
   }
 
   // The engine follows `body` for this entry: its head (the slot the
-  // marker sits in, else 2 m above its feet) and its chest, 1 m lower.
-  private func Anchor(entry: ref<TandemPartyEntry>, body: ref<GameObject>, feet: Vector4) -> Void {
-    let head = feet;
-    head.Z += 2.0;
+  // marker sits in, else 2 m above its feet) and its chest, 1 m lower. A
+  // body seated in `car`: the car's marker slot (PlateHead), no chest (the
+  // body's own, ours, says whether it is in the frame).
+  private func Anchor(entry: ref<TandemPartyEntry>, body: ref<GameObject>, feet: Vector4, car: ref<VehicleObject>, head: Vector4) -> Void {
+    let target = body;
+    if IsDefined(car) {
+      target = car;
+    }
     let chest = feet;
     chest.Z += 1.0;
-    if IsDefined(entry.head) && entry.anchoredTo == body {
+    if IsDefined(entry.head) && entry.anchoredTo == target {
       if entry.fixed {
         entry.head.projection.SetStaticWorldPosition(head);
         if IsDefined(entry.chest) {
@@ -930,6 +934,10 @@ public class TandemPartyHud {
       return;
     }
     this.Unanchor(entry);
+    if IsDefined(car) {
+      this.AnchorOnCar(entry, car, head);
+      return;
+    }
     let slot = n"None";
     let component = n"None";
     let height = 2.0;
@@ -966,6 +974,69 @@ public class TandemPartyHud {
     entry.woken = false;
     let how = entry.fixed ? s"no slot '\(NameToString(this.m_slot))' on the body: a world point 2 m above its feet, moved each tick" : s"slot '\(NameToString(slot))' of '\(NameToString(component))', \(FloatToStringPrec(height, 2)) m above the feet";
     TandemNative.Log(s"hud: player \(entry.player)'s nameplate anchored by the engine: \(how)");
+  }
+
+  // (Anchor) a seated body's plate on its car's marker slot, followed by
+  // the engine as the car moves; a car without it: the world point, moved
+  // each tick.
+  private func AnchorOnCar(entry: ref<TandemPartyEntry>, car: ref<VehicleObject>, head: Vector4) -> Void {
+    let slot = n"None";
+    let component = n"None";
+    let transform: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
+    let slots = car.GetUISlotComponent();
+    if IsDefined(slots) && slots.GetSlotTransform(TandemPartyHud.CarSlot(), transform) {
+      slot = TandemPartyHud.CarSlot();
+      component = slots.GetName();
+    }
+    entry.head = this.ProjectionOf(car, component, slot, 0.0, head);
+    if !IsDefined(entry.head) {
+      this.m_tripped = "RegisterScreenProjection gave nothing";
+      return;
+    }
+    this.m_host.TandemWake();
+    entry.anchoredTo = car;
+    entry.slot = slot;
+    entry.fixed = !IsNameValid(slot);
+    entry.apart = -1.0;
+    entry.apartSince = -1.0;
+    entry.woken = false;
+    let how = entry.fixed ? "seated, no marker slot on the car: a world point moved each tick" : s"seated: slot '\(NameToString(slot))' of '\(NameToString(component))' of the car, where its marker hangs";
+    TandemNative.Log(s"hud: player \(entry.player)'s nameplate anchored by the engine: \(how)");
+  }
+
+  // The slot the game hangs a car's marker on (your car's, ours on a
+  // partner's car: Markers.reds), at its roof.
+  public static func CarSlot() -> CName {
+    return n"vehMappin";
+  }
+
+  // Where the nameplate hangs: 2 m above a standing body's feet; over a
+  // seated one, the car's marker slot (`roof`, read: `onRoof`), where our
+  // marker hangs too. 2 m above a seated body's origin stood about a metre
+  // over the roof: behind a chase camera, at the road's vanishing point
+  // ahead of the car (ride-4, gunfight, 2026-12-23).
+  public static func PlateHead(feet: Vector4, onRoof: Bool, roof: Vector4) -> Vector4 {
+    if onRoof {
+      return Vector4(roof.X, roof.Y, roof.Z, 1.0);
+    }
+    return Vector4(feet.X, feet.Y, feet.Z + 2.0, 1.0);
+  }
+
+  // (Tick) the car `body` is seated in (none on foot), and its marker
+  // slot's place in `roof` when it has one.
+  private func SeatedCar(body: ref<GameObject>, out roof: Vector4, out onRoof: Bool) -> ref<VehicleObject> {
+    onRoof = false;
+    let car: wref<VehicleObject>;
+    if !IsDefined(body) || !VehicleComponent.GetVehicle(this.m_game, body.GetEntityID(), car) || !IsDefined(car) {
+      return null;
+    }
+    let transform: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
+    let slots = car.GetUISlotComponent();
+    if IsDefined(slots) && slots.GetSlotTransform(TandemPartyHud.CarSlot(), transform) {
+      roof = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(transform));
+      onRoof = true;
+    }
+    return car;
   }
 
   private func Unlisten(anchor: ref<TandemPlateAnchor>) -> Void {
@@ -1329,8 +1400,10 @@ public class TandemPartyHud {
       // few metres away are below its bottom edge).
       let chest = where;
       chest.Z += 1.0;
-      let head = where;
-      head.Z += 2.0;
+      let roof = Vector4(0.0, 0.0, 0.0, 1.0);
+      let onRoof = false;
+      let car = this.SeatedCar(body, roof, onRoof);
+      let head = TandemPartyHud.PlateHead(where, onRoof, roof);
       let point = TandemPresence.Project(camera, forward, right, half, this.m_fovVertical, this.m_aspect, head);
       let atChest = TandemPresence.Project(camera, forward, right, half, this.m_fovVertical, this.m_aspect, chest);
       let headSeen = point.visible;
@@ -1345,7 +1418,7 @@ public class TandemPartyHud {
       // The engine's word for it, once it has told the head's place (ours
       // until then, and when it is given up).
       if engine && IsDefined(body) {
-        this.Anchor(entry, body, where);
+        this.Anchor(entry, body, where, car, head);
       } else {
         this.Unanchor(entry);
       }
