@@ -233,7 +233,7 @@ PY
 worst_cycle() {
   local kind
   kind=$(cat "$out/cycle-$1" 2>/dev/null || echo -)
-  if [ "$kind" = - ]; then echo "no cycle kind standing out"; else echo "most in its \"$kind\" cycles"; fi
+  if [ -z "$kind" ] || [ "$kind" = - ]; then echo "no cycle kind standing out"; else echo "most in its \"$kind\" cycles"; fi
 }
 
 # Both runs as two results: the counts, and the crash.
