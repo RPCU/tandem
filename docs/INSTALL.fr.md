@@ -404,7 +404,10 @@ Ce qui est partagé, en bref :
   sont celles de l'hôte.
 - **Les autres** : leur nom au-dessus de leur V, une liste d'équipe sous
   votre barre de santé, des marqueurs sur l'ATH, la mini-carte et la
-  carte. Les pings et les marques du scanner arrivent chez vos partenaires.
+  carte. La touche de marquage du scanner (le bouton du milieu de la souris
+  par défaut), hors du scanner, signale à vos partenaires ce que vous
+  regardez ; deux fois de suite, c'est un danger. Les marques du scanner
+  leur arrivent aussi.
   Vos partenaires sont dans les contacts de votre téléphone : appelez-les.
 - **À terre, pas mort** : un V qui mourrait pendant qu'un partenaire est
   debout tombe à terre, sans se vider de son sang ; un partenaire le

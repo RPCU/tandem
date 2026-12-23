@@ -928,6 +928,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Comms-Here", "Here");
     this.Text("Tandem-Comms-PingOf", "{1}: {2}");
     this.Text("Tandem-Comms-YourPing", "Your ping");
+    this.Text("Tandem-Tip-Ping", "Mark what you look at for your partners");
     this.Text("Tandem-Comms-TheirPing", "{1}'s ping");
     this.Text("Tandem-Comms-YourTarget", "Your team target");
     this.Text("Tandem-Comms-TheirTarget", "{1}'s target: focus it");
@@ -1714,6 +1715,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Comms-Here", "Ici");
     this.Text("Tandem-Comms-PingOf", "{1} : {2}");
     this.Text("Tandem-Comms-YourPing", "Votre signal");
+    this.Text("Tandem-Tip-Ping", "Signaler à vos partenaires ce que vous regardez");
     this.Text("Tandem-Comms-TheirPing", "Signal de {1}");
     this.Text("Tandem-Comms-YourTarget", "Votre cible d'équipe");
     this.Text("Tandem-Comms-TheirTarget", "Cible de {1} : concentrez-vous dessus");
