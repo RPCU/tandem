@@ -207,8 +207,8 @@ struct TandemNpcRules : Red::IScriptable {
   static bool Lendable(bool inScene, bool crowd, bool vendor) {
     return npcs::Lendable(inScene, crowd, vendor);
   }
-  static std::int32_t Lend(bool lent, bool inScene, float metres, bool ourVHeld) {
-    return npcs::Lend(lent, inScene, metres, ourVHeld);
+  static std::int32_t Lend(bool lent, bool inScene, float metres, bool ourVHeld, bool ownerTalks) {
+    return npcs::Lend(lent, inScene, metres, ourVHeld, ownerTalks);
   }
   static bool ControllerDue(float seenAt, float now) { return npcs::ControllerDue(seenAt, now); }
   // No puppet slot free (npcs::HoldsSlot, SlotDue, SlotIdle, SlotFrom: an

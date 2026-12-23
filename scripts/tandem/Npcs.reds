@@ -1411,7 +1411,8 @@ public class TandemNpcs {
       let body = GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet;
       let metres = IsDefined(body) && !body.IsDead() ? Vector4.Distance(body.GetWorldPosition(), player.GetWorldPosition()) : -1.0;
       let inScene = IsDefined(scenes) && scenes.IsEntityInScene(id);
-      let verdict = TandemNpcRules.Lend(ArrayContains(this.m_lentIds, id), inScene, metres, held);
+      let lent = ArrayFindFirst(this.m_lentIds, id);
+      let verdict = TandemNpcRules.Lend(lent >= 0, inScene, metres, held, this.OwnerTalks(lent >= 0 ? this.m_lentProxies[lent] : this.StandInNpc(body)));
       if verdict == 1 {
         this.LendOut(body, true);
       } else if verdict == 2 {
@@ -1489,7 +1490,24 @@ public class TandemNpcs {
     let scenes = GameInstance.GetSceneSystem(this.m_game).GetScriptInterface();
     let inScene = IsDefined(scenes) && scenes.IsEntityInScene(body.GetEntityID());
     let metres = Vector4.Distance(body.GetWorldPosition(), player.GetWorldPosition());
-    return TandemNpcRules.Lend(false, inScene, metres, PlayerPuppet.GetSceneTier(player) >= 2) == 1;
+    return TandemNpcRules.Lend(false, inScene, metres, PlayerPuppet.GetSceneTier(player) >= 2, this.OwnerTalks(this.StandInNpc(body))) == 1;
+  }
+
+  // The NPC of the proxy that stands in for one of ours (0: none).
+  private func StandInNpc(body: ref<ScriptedPuppet>) -> Uint32 {
+    let proxy = IsDefined(body) ? this.StandIn(body) : null;
+    return IsDefined(proxy) ? proxy.npc : 0u;
+  }
+
+  // Its owner's V is in a conversation with that NPC: it acts in a
+  // conversation we listen in on (Listen.reds).
+  private func OwnerTalks(npc: Uint32) -> Bool {
+    if npc == 0u {
+      return false;
+    }
+    let story = TandemStorySystem.Get(this.m_game);
+    let listen = IsDefined(story) ? story.ListenIn() : null;
+    return IsDefined(listen) && listen.Acts(npc);
   }
 
   private func TakeBack(id: EntityID, body: ref<ScriptedPuppet>) -> Void {

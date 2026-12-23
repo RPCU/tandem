@@ -546,7 +546,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-prop-awake", "an object that kept rocking here may lie a little apart for the other players");
     this.Text("Tandem-Degraded-Id-prop-not-recorded", "too many moved objects: one will look unmoved to a player who comes later");
     this.Text("Tandem-Degraded-Id-break-not-relayed", "too many things broke at once: some stay whole for the other players");
-    this.Text("Tandem-Degraded-Id-listen-hub", "the options of a conversation you listen in on (you read its lines)");
+    this.Text("Tandem-Degraded-Id-listen-hub", "the options of a conversation you listen in on: you read its lines and the choice made");
     this.Text("Tandem-Degraded-Id-listen-face", "the face of a character in a conversation you listen in on (its body follows)");
     this.Text("Tandem-Degraded-Id-own-crowd-kept", "your own passers-by and traffic where a partner's game fills the street (some are seen twice)");
     this.Text("Tandem-Degraded-Id-body-not-removed", "a car of your own game where a partner's game fills the street (only you see it)");
@@ -1336,7 +1336,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-prop-awake", "un objet qui oscillait ici peut reposer un peu ailleurs chez les autres joueurs");
     this.Text("Tandem-Degraded-Id-prop-not-recorded", "trop d'objets déplacés : l'un d'eux semblera intact à un joueur qui arrive plus tard");
     this.Text("Tandem-Degraded-Id-break-not-relayed", "trop d'objets cassés d'un coup : certains restent intacts chez les autres joueurs");
-    this.Text("Tandem-Degraded-Id-listen-hub", "les options d'une conversation que vous écoutez (vous lisez ses répliques)");
+    this.Text("Tandem-Degraded-Id-listen-hub", "les options d'une conversation que vous écoutez : vous en lisez les répliques et le choix fait");
     this.Text("Tandem-Degraded-Id-listen-face", "le visage d'un personnage d'une conversation que vous écoutez (son corps suit)");
     this.Text("Tandem-Degraded-Id-own-crowd-kept", "vos propres passants et votre circulation là où la partie d'un partenaire remplit la rue (certains apparaissent en double)");
     this.Text("Tandem-Degraded-Id-body-not-removed", "une voiture de votre propre partie là où la partie d'un partenaire remplit la rue (vous seul la voyez)");

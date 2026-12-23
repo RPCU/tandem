@@ -10,7 +10,7 @@
 # event, so our V was never in it and nothing was listened in (2026-12-01).
 scene=${SCENE:-base\\quest\\tertiary_characters\\default_dialogues\\victor_vector_default.scene}
 entry=${ENTRY-victor_vector_default_start}
-allow_fallback "listen hub"
+# (No "listen hub": the partner, 1.8 m from our V, has our hub shown.)
 allow_fallback "v lipsync"
 allow_fallback "workspot not entered"
 ensure host scene_test=on
@@ -82,6 +82,11 @@ expect_from "$class_file" "$class_line" 'listen: our conversation 0x[0-9a-f]+ pl
 expect_partner_from "$heard_file" "$heard_line" 'listen: .+.s conversation [0-9]+ begins \(play [0-9]+, .* s in\): we listen in' 10
 expect_partner_from "$heard_file" "$heard_line" 'listen: npc [0-9]+ acts in .+.s conversation' 10
 expect_partner_from "$heard_file" "$heard_line" 'listen: npc [0-9]+ follows .+.s conversation' 10
+# Our hub on the partner's screen, its options once: the partner's own Viktor
+# is not lent beside our talk with him (lent, its own talk choices stood
+# beside our hub: nine options, four twice, the listen showcase 2026-12-23).
+expect_partner_from "$heard_file" "$heard_line" 'listen: .+ chooses: their options are shown here \(the host.s hub\)' 20
+pmark
 # The partner, 1.8 m from Viktor, has none of its own with him: near the
 # host the character is the host's (story::RunsFrozen, pair-listen-vendor).
 reject_partner "listen: our conversation (is heard by|.s hub up)"
@@ -105,6 +110,7 @@ expect_partner 'test query: subtitles = [0-9]+ (own|stand-in) [0-9]+ ' 5
 pause 1 # settle: the screenshots show the line's subtitle
 shotpair pair-listen-host-1
 note "partner's board: $(psince | grep -F 'test query: subtitles = ' | tail -1 | sed 's/.*subtitles = //' | cut -c1-200)"
+reject_partner 'npcs: our own .* lent to our V near it'
 pcmd story listen
 expect_partner 'listen: our play 0 \(off, 0 actor\(s\)\); hearing 1 conversation\(s\)' 5
 note "partner: $(psince | grep -E 'listen: our play ' | tail -1 | sed 's/.*listen: //' | cut -c1-200)"

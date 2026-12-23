@@ -336,8 +336,13 @@ bool Lendable(bool inScene, bool crowd, bool vendor);
 // 1: lend it (a scene holds it, within kLendMetres); 2: give it back
 // (beyond kLendBackMetres, or its body gone: `metres` negative), never
 // while a scene holds our V (a conversation under way); 0: as it is.
+// `ownerTalks`: its owner's V is in a conversation with it (we listen in,
+// Listen.reds): never lent then, and given back if lent (unless our V's own
+// talk with it goes on): lent, our own copy's talk choices stood on our
+// choice widget beside the host's hub shown here, its options twice (the
+// listen showcase, 2026-12-23).
 inline constexpr float kLendMetres = 6.f, kLendBackMetres = 10.f;
-std::int32_t Lend(bool lent, bool inScene, float metres, bool ourVHeld);
+std::int32_t Lend(bool lent, bool inScene, float metres, bool ourVHeld, bool ownerTalks);
 // Its controller once its body has had kRigLoad to load.
 inline constexpr float kRigLoad = 2.0f;
 bool ControllerDue(float seenAt, float now);
