@@ -102,17 +102,24 @@ proto::NpcId PlacedHolder(std::uint64_t entity, proto::NpcId npc,
 // stall keepers), and what a script reads of one (TandemPlaced.IdOf: its
 // spawner and entry name) is the entry's alone, the same for each of them
 // and in every game. Each is announced under a member id of the entry: the
-// entry's id plus an index below kEntryMembers, the first one no NPC still
-// shared carries and no death of the session names (PlacedMember: 0 when
-// every one is). Which of another game's members is which of ours is
-// decided by place (twins::Match), as nothing a script reads numbers them
-// alike in every game. A static entity's own id is an entry of one.
+// entry's id plus an index below kEntryMembers. Which of another game's
+// members is which of ours is decided by place (twins::Match), as nothing
+// a script reads numbers them alike in every game. A static entity's own id
+// is an entry of one.
 inline constexpr std::uint64_t kEntryMembers = 64;
 // `member` is one of `entry`'s ids.
 inline constexpr bool OfEntry(std::uint64_t member, std::uint64_t entry) {
   return entry != 0 && member != 0 && member - entry < kEntryMembers;
 }
-std::uint64_t PlacedMember(std::uint64_t entry, const std::vector<std::uint64_t> &taken);
+// The member id a new NPC of ours is named under: the first index free.
+// `ours`: the members our game holds (PlacedHolder's: run or announced by
+// it) and the session's dead, never free. `theirs`: the members other
+// games announced and run, free for index 0 alone: index 0 is the entry's
+// own id, which 0.4.0 named the first NPC of an entry by, a twin of the
+// other game's (section 3), so a game of 0.4.0 in the session pairs and
+// buries that one as with its own build. 0: every index taken.
+std::uint64_t PlacedMember(std::uint64_t entry, const std::vector<std::uint64_t> &ours,
+                           const std::vector<std::uint64_t> &theirs);
 
 // A game's new epoch (proto::Epoch's reason) takes its NPCs out of its
 // world: the players left behind inherit those near them, the rest go

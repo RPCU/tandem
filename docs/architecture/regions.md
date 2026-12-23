@@ -891,7 +891,9 @@ See the tags in [`../research/engine/regions.md`](../research/engine/regions.md)
    handed to a guest, seat-moves 2026-12-22), none of ours announced this
    round, and no death of the session names (`regions::PlacedMember`,
    `TandemRegions.PlacedFree`, which replaced `TandemRegions.PlacedTaken`); a
-   static entity's own id is an entry of one. Two live NPCs under one id
+   static entity's own id is an entry of one. Index 0, the entry's own id,
+   is free while only another game's copy carries it (a twin, as 0.4.0
+   named the first of an entry). Two live NPCs under one id
    broke the protocol (the referee's `ids.reused`, coop-arrive 2026-11-29;
    the endpoint refuses an `NpcPlaced` it would break, core
    `regions::PlacedHolder`). Nothing a script reads numbers the NPCs of an
@@ -904,7 +906,14 @@ See the tags in [`../research/engine/regions.md`](../research/engine/regions.md)
    ordinary NPC (the `placed entry shared` fallback). Until 0.4.0 the
    second and later NPCs of an entry went out that way, the fallback's
    notice on every drive through Kabuki (2026-12-23), unpaired by place
-   (ours carried the entry's id) and their deaths not kept.
+   (ours carried the entry's id) and their deaths not kept. With a game
+   of 0.4.0 in the session (protocol 56 both): the first of an entry pairs
+   and is buried by the entry's id as between two games of 0.4.0, and the
+   others pair with nothing there, as before; a 0.4.0 game hears the
+   deaths of the others (it ignored none: none were said) and keeps none
+   of its copies out for them, so within 70 m of such a death for 10 min
+   it may show a body beside its own living copy of that NPC
+   (`ledger::kBodyIn`, `kBodyForUs`).
 4. **Deaths across regions**: the ledger (§14), for placed NPCs, for the
    session. Not kept: the crowd, an NPC no community posted, the host's save.
 5. **Traffic and parked cars** follow the NPCs' ownership (`traffic.md`,
