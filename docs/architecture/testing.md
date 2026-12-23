@@ -596,7 +596,9 @@ helps:
 - `at` and `pat` make a teleport that did not hold again, twice at most (the
   ground not streamed in yet); the same landing twice is a bad spot and
   fails at once, and one the landing guard gave up on (`landing lost`) is
-  the mod's failure: `FAILED`, never made again.
+  the mod's failure: `FAILED`, never made again. A landing over 3 m
+  lower than asked is elsewhere too (a V under the map); `at SPOT lower`,
+  `pat SPOT lower`: where the ground's height is not known.
 - The partner of a two-game scenario leaves, is reset and goes to the test
   field while our game resets (`partner_early`), so its join arrives at once;
   anything not done there is done as before in `partner_join`.

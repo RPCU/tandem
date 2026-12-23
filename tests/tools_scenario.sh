@@ -51,6 +51,7 @@ game() { # NAME: a game's side: its commands taken, their lines said
       if [ "$falls" -gt 0 ] && [ "$text" != 'teleport home' ]; then
         echo $((falls - 1)) >"$box/$me.falls"
         at="510.00 20.00 3.00 0"
+        [ ! -e "$box/$me.under" ] || at="$x $y $(awk -v z="$z" 'BEGIN { print z - 16.8 }') 0"
         [ ! -e "$box/$me.lost" ] || line 'degraded: fallback landing lost: no ground under our V after 8.0 s'
       else
         at="$x $y $z 0"
@@ -107,6 +108,14 @@ sc falls-same - <<'S'
 ensure host
 at "10 20 30"
 S
+sc under-the-map - <<'S'
+ensure host
+at "10 20 9"
+S
+sc lower-ground - <<'S'
+ensure host
+at "10 20 9" lower
+S
 sc test-fails - <<'S'
 ensure host
 at "10 20 30"
@@ -149,6 +158,10 @@ echo 1 >"$box/a.falls"
 check falls-once 'ours V not at 10 20 30, settled at 510.00' '^  at 10 20 30' '^  PASS \('
 echo 9 >"$box/a.falls"
 check falls-same 'FAIL: our V did not come to 10 20 30 .*did not hold' '^  STAGING FAILED \('
+echo 9 >"$box/a.falls" && touch "$box/a.under"
+check under-the-map 'FAIL: .*settled at 10 20 -7.8.* \(16.8 m under the 9 asked\)' '^  STAGING FAILED \('
+check lower-ground '^  at 10 20 9' '^  PASS \('
+rm "$box/a.under"
 echo 0 >"$box/a.falls"
 # The landing guard gave up on the way: the mod's failure, never made again.
 echo 1 >"$box/a.falls" && touch "$box/a.lost"
@@ -161,7 +174,7 @@ check not-there 'FAIL: staging: ours V does not stand at 10 20 30: 40.0 m off' '
 check pair 'partner \(while ours reset\): .*test reset: ready' '^  PASS \('
 # The partner not readied (it takes nothing early): all of it again, as before.
 TANDEM_PARTNER_EARLY=0 check pair '^  partner: .*test reset: ready' '^  PASS \('
-[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL2 PASS4 STAGING3 ' ] || {
+[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL2 PASS5 STAGING4 ' ] || {
   echo "tools_scenario: run-times.tsv:"
   cat "$HOME/.cache/tandem/run-times.tsv"
   exit 1
