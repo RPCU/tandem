@@ -87,10 +87,13 @@ public class TandemLootSeen {
 
 public class TandemLootTick extends DelayCallback {
   public let loot: wref<TandemLoot>;
+  // Its chain: Begin starts one, the world's detach ends it (should a tick
+  // still pending find the next world begun).
+  public let chain: Int32;
 
   public func Call() -> Void {
     if IsDefined(this.loot) {
-      this.loot.Tick();
+      this.loot.Tick(this.chain);
     }
   }
 }
@@ -127,6 +130,8 @@ public class TandemDeleteLater extends DelayCallback {
 
 public class TandemLoot extends ScriptableSystem {
   private let m_inGame: Bool;
+  // The current tick chain (TandemLootTick.chain).
+  private let m_chain: Int32;
   private let m_you: Uint32;
   // We host the session (read while in one: EndSession comes after it).
   private let m_host: Bool;
@@ -161,6 +166,7 @@ public class TandemLoot extends ScriptableSystem {
       return;
     }
     this.m_inGame = true;
+    this.m_chain += 1;
     this.m_you = 0u;
     ArrayClear(this.m_items);
     ArrayClear(this.m_seen);
@@ -175,6 +181,7 @@ public class TandemLoot extends ScriptableSystem {
 
   private final func OnPlayerDetach(request: ref<PlayerDetachRequest>) -> Void {
     this.m_inGame = false;
+    this.m_chain += 1;
     ArrayClear(this.m_items);
     ArrayClear(this.m_seen);
     ArrayClear(this.m_leftover);
@@ -215,9 +222,15 @@ public class TandemLoot extends ScriptableSystem {
     }
   }
 
+  // A tick of the current chain, in a game.
+  private func Ticking(chain: Int32) -> Bool {
+    return this.m_inGame && chain == this.m_chain;
+  }
+
   private func Schedule() -> Void {
     let tick = new TandemLootTick();
     tick.loot = this;
+    tick.chain = this.m_chain;
     GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallback(tick, 0.25, false);
   }
 
@@ -225,8 +238,8 @@ public class TandemLoot extends ScriptableSystem {
     return EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
   }
 
-  public func Tick() -> Void {
-    if !this.m_inGame {
+  public func Tick(chain: Int32) -> Void {
+    if !this.Ticking(chain) {
       return;
     }
     // The next tick first: nothing below can end the chain.
