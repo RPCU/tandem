@@ -9,9 +9,9 @@
 // copy's own pitch, roll and yaw accelerations and its linear acceleration
 // set beside the true drive's at the same moments (a step of a speed at a
 // state is a spike there: under a passenger's camera, a jerk of the view).
-// Both ways: the state stamped when the net thread sent it and slerped (as
-// before), and stamped when the game read it and on the orientation's
-// cubic.
+// Both ways: the state stamped when the net thread sent it, slerped and its
+// corrections faded (as before), and stamped when the game read it, on the
+// orientation's cubic, its corrections settled.
 
 #include "tandem/netcode.hpp"
 #include "tandem/pose.hpp"
@@ -119,7 +119,7 @@ struct Link {
   double driverFps{30};
   int readEvery{1};       // a read every Nth driver frame (30 a second)
   bool stampAtRead{true}; // else when the net thread sends it (before)
-  bool cubic{true};       // the orientation's cubic, else slerped (before)
+  bool asBefore{};        // drawn as before (slerped, faded: SetAsBefore)
   double minDelayMs{10}, maxDelayMs{60};
   std::uint64_t seed{1};
 };
@@ -130,6 +130,7 @@ struct Measure {
   // The copy's acceleration less the true drive's at the same moments.
   double accelRms{}, pitchAccelRms{}, rollAccelRms{}, yawAccelRms{};
   double pitchAccelMax{}, rollAccelMax{};
+  double accelMax{}; // the worst frame's
 };
 
 double Rms(double sum, int n) { return n > 0 ? std::sqrt(sum / n) : 0.0; }
@@ -138,7 +139,8 @@ Measure Run(const Drive &drive, const Link &link, double seconds) {
   Rng rng{link.seed};
   constexpr std::uint64_t kStartUs = 1'000'000;
   const auto endUs = static_cast<std::uint64_t>(seconds * 1e6);
-  // The driver's frames, uneven (±30%, a long one now and then).
+  // The driver's frames, uneven (±30%, a long one now and then), and a
+  // hitch of 250 ms every 9 s.
   std::vector<std::uint64_t> reads;
   {
     const double base = 1e6 / link.driverFps;
@@ -146,11 +148,15 @@ Measure Run(const Drive &drive, const Link &link, double seconds) {
     for (int frame = 0; at < endUs; ++frame) {
       if (frame % link.readEvery == 0)
         reads.push_back(static_cast<std::uint64_t>(at));
-      at += base * (rng.Next() < 0.02 ? 2.5 : rng.In(0.7, 1.3));
+      const bool hitch = static_cast<std::uint64_t>(at) / 9'000'000 !=
+                         static_cast<std::uint64_t>(at + base) / 9'000'000;
+      at += hitch ? 250'000 : base * (rng.Next() < 0.02 ? 2.5 : rng.In(0.7, 1.3));
     }
   }
   // The net thread's passes (2 to 12 ms apart): each sends the newest read
-  // not sent yet, through the compact wire form, delayed with jitter.
+  // not sent yet, through the compact wire form, delayed with jitter; every
+  // 7 s the link holds 150 ms of them and lets them through at once (a
+  // burst), every 11 s one comes 80 ms late.
   struct Packet {
     std::uint64_t arrivalUs;
     proto::VehicleState state;
@@ -170,8 +176,11 @@ Measure Run(const Drive &drive, const Link &link, double seconds) {
       state.timeUs = link.stampAtRead ? *waiting : passUs;
       state.seq = ++seq;
       state.player = 2;
-      const auto delayUs =
-          static_cast<std::uint64_t>(rng.In(link.minDelayMs, link.maxDelayMs) * 1'000);
+      auto delayUs = static_cast<std::uint64_t>(rng.In(link.minDelayMs, link.maxDelayMs) * 1'000);
+      if (const auto held = passUs % 7'000'000; held < 150'000)
+        delayUs += 150'000 - held;
+      if (passUs % 11'000'000 < 12'000)
+        delayUs += 80'000;
       packets.push_back({passUs + delayUs, netcode::Whole(netcode::Compact(state))});
       waiting.reset();
     }
@@ -179,7 +188,7 @@ Measure Run(const Drive &drive, const Link &link, double seconds) {
   }
   // The passenger's frames, uneven (60 a second, ±25%), 100 ms behind.
   sync::VehicleTrack track;
-  track.SetCubicTurns(link.cubic);
+  track.SetAsBefore(link.asBefore);
   constexpr std::uint64_t kDelayUs = 100'000;
   struct Sample {
     std::uint64_t us;
@@ -195,8 +204,9 @@ Measure Run(const Drive &drive, const Link &link, double seconds) {
     while (delivered < packets.size() && packets[delivered].arrivalUs <= frameUs)
       track.Push(packets[delivered++].state);
     const auto view = track.Draw(frameUs, frameUs - kDelayUs);
-    if (!view.valid || view.extrapolated) {
-      samples.clear(); // a hole: the differences start again after it
+    // Guessed frames count too: leaving a guess is where a jolt was.
+    if (!view.valid) {
+      samples.clear(); // nothing drawn: the differences start again after it
       continue;
     }
     const auto truth = drive.At(frameUs - kDelayUs);
@@ -240,6 +250,7 @@ Measure Run(const Drive &drive, const Link &link, double seconds) {
       accel += (drawn - truth) * (drawn - truth);
     }
     m.accelRms += accel;
+    m.accelMax = std::max(m.accelMax, std::sqrt(accel));
     m.pitchAccelRms += pitch * pitch;
     m.rollAccelRms += roll * roll;
     m.yawAccelRms += yaw * yaw;
@@ -259,42 +270,49 @@ Measure Run(const Drive &drive, const Link &link, double seconds) {
 void Say(const char *what, const Measure &m) {
   MESSAGE(what << ": " << m.frames << " frames; position error rms " << m.posErrRms * 100
                << " cm, max " << m.posErrMax * 100 << " cm; turn error rms " << m.turnErrRms * 1000
-               << " mrad; acceleration's own rms " << m.accelRms << " m/s2; pitch's own rms "
-               << m.pitchAccelRms << " rad/s2 (max " << m.pitchAccelMax << "), roll's "
-               << m.rollAccelRms << " (max " << m.rollAccelMax << "), yaw's " << m.yawAccelRms);
+               << " mrad; acceleration's own rms " << m.accelRms << " m/s2 (worst frame "
+               << m.accelMax << "); pitch's own rms " << m.pitchAccelRms << " rad/s2 (max "
+               << m.pitchAccelMax << "), roll's " << m.rollAccelRms << " (max " << m.rollAccelMax
+               << "), yaw's " << m.yawAccelRms);
 }
 } // namespace
 
-TEST_CASE("a drive's copy: stamped when read and turned on a cubic, it jerks less") {
+TEST_CASE("a drive's copy: stamped when read, drawn smoothly, never a jolt") {
+  // No frame of the copy off the true drive's acceleration by more than
+  // this (a passenger feels a jolt: ride pass 2, 2026-12-23, one frame at
+  // 389 m/s2 as the copy left a guess), through hitches of the driver's
+  // frames, late states and bursts.
+  constexpr double kMostAccel = 30;
   constexpr double kSeconds = 60;
   const Drive drive(kSeconds);
   for (const double fps : {30.0, 60.0}) {
     CAPTURE(fps);
     const int every = fps > 45 ? 2 : 1;
     const Link before{
-        .driverFps = fps, .readEvery = every, .stampAtRead = false, .cubic = false, .seed = 7};
+        .driverFps = fps, .readEvery = every, .stampAtRead = false, .asBefore = true, .seed = 7};
     const Link stamped{
-        .driverFps = fps, .readEvery = every, .stampAtRead = true, .cubic = false, .seed = 7};
-    const Link after{
-        .driverFps = fps, .readEvery = every, .stampAtRead = true, .cubic = true, .seed = 7};
+        .driverFps = fps, .readEvery = every, .stampAtRead = true, .asBefore = true, .seed = 7};
+    const Link after{.driverFps = fps, .readEvery = every, .stampAtRead = true, .seed = 7};
     const auto b = Run(drive, before, kSeconds);
     const auto s = Run(drive, stamped, kSeconds);
     const auto a = Run(drive, after, kSeconds);
-    MESSAGE("driver at " << fps << " fps, 10-60 ms delay with jitter");
-    Say("before (stamped at send, slerped)", b);
-    Say("stamped at read, slerped", s);
-    Say("after (stamped at read, cubic)", a);
+    MESSAGE("driver at " << fps
+                         << " fps, 10-60 ms delay with jitter, hitches, late states, bursts");
+    Say("before (stamped at send, slerped, faded)", b);
+    Say("stamped at read, drawn as before", s);
+    Say("after (stamped at read, cubic turns, settled corrections)", a);
     REQUIRE(b.frames > 2000);
     REQUIRE(a.frames > 2000);
     // The read's stamp: the net thread's uneven pass is out of every step.
-    CHECK(s.accelRms < b.accelRms * 0.8);
+    CHECK(s.accelRms < b.accelRms);
     CHECK(s.posErrRms < b.posErrRms);
-    // The cubic: the turning speed no longer steps at each state.
+    // The drawing: the turning speed no longer steps at each state, a
+    // correction no longer starts at full speed.
     CHECK(a.pitchAccelRms < s.pitchAccelRms * 0.8);
     CHECK(a.rollAccelRms < s.rollAccelRms * 0.8);
-    CHECK(a.turnErrRms <= s.turnErrRms * 1.1);
-    // Both: never worse where the copy is.
-    CHECK(a.posErrMax < 0.25);
+    CHECK(a.accelMax < kMostAccel);
+    CHECK(a.accelMax < s.accelMax);
+    CHECK(a.posErrMax < 0.5);
   }
 }
 

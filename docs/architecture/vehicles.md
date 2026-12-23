@@ -125,14 +125,18 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     delay, a cubic through states and velocities, the orientation on a
     cubic through the states with their neighbours' slopes (Catmull-Rom by
     time, normalised; slerped over 0.3 s or 0.5 rad between states), 500 ms
-    of extrapolation, corrections faded, a snap over 5 m; traffic 200 ms
-    behind, `netcode.md`). A driver's state is stamped when the game read
+    of extrapolation (turning on as it turned), a correction settled with
+    the copy's own velocity and turning carried on, its pace changing by
+    15 m/s² (4 rad/s²) at most (the exponential fade before 0.4.1 started at
+    up to 6 m/s: a 389 m/s² jolt in a ride pass), a snap over 5 m; traffic
+    200 ms behind, `netcode.md`). A driver's state is stamped when the game read
     the car (`Runtime::SubmitLocalVehicle`), not at the net thread's pass;
     one view per player per moment (`Runtime::VehicleOf`, reused within
     1 ms: the position's and the orientation's natives read the same).
     `tests/vehicle_drive_test.cpp` replays a drive (30 and 60 fps uneven
-    frames, 10–60 ms of delay with jitter, the compact wire form) and
-    measures the copy's own accelerations both ways. A held car in the crowd's traffic state (bit `0x1`: a
+    frames, hitches, late states, bursts, 10–60 ms of delay with jitter,
+    the compact wire form) and measures the copy's own accelerations both
+    ways: no frame more than 30 m/s² off the drive's. A held car in the crowd's traffic state (bit `0x1`: a
     crowd car of ours handed to another game) leaves it, by the same
     setter, at its hold and at any move that finds it back: the lane drive
     would place it on its lane every frame (§13.239,

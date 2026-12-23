@@ -75,6 +75,77 @@ proto::Quat Turning(const std::deque<proto::VehicleState> &samples, std::size_t 
        axis(qa.k, slopeA.k, qb.k, slopeB.k), axis(qa.r, slopeA.r, qb.r, slopeB.r)});
 }
 
+proto::Vec3 Scaled(const proto::Vec3 &v, float s) { return {v.x * s, v.y * s, v.z * s}; }
+proto::Vec3 Capped(const proto::Vec3 &v, float most) {
+  const float length = Length(v);
+  return length > most ? Scaled(v, most / length) : v;
+}
+
+// How a correction settles: its pace at most, the time it takes, the
+// change of its pace a second at most, and what counts as settled.
+struct SettleRule {
+  float most, seconds, accel, done;
+};
+constexpr SettleRule kPlaceSettle{VehicleTrack::kBlendSpeed, VehicleTrack::kSettleSeconds,
+                                  VehicleTrack::kSettleAccel, 0.001f};
+constexpr SettleRule kTurnSettle{VehicleTrack::kTurnSettleRate, VehicleTrack::kSettleSeconds,
+                                 VehicleTrack::kTurnSettleAccel, 0.0002f};
+
+// A correction's offset (metres, or a rotation vector in radians) toward
+// nothing over `dt`: its velocity steered toward the pace that ends it in
+// about `seconds`, no faster than `most` nor than it can stop from in time,
+// that velocity changing by `accel` a second at most: a smooth push, no
+// step of the copy's speed.
+void Settle(proto::Vec3 &offset, proto::Vec3 &velocity, float dt, const SettleRule &rule) {
+  if (dt <= 0.f)
+    return;
+  const float length = Length(offset);
+  proto::Vec3 wanted{};
+  if (length > 0.f) {
+    const float speed =
+        std::min({rule.most, length / rule.seconds, 0.7f * std::sqrt(2.f * rule.accel * length)});
+    wanted = Scaled(offset, -speed / length);
+  }
+  const auto change = Capped({wanted.x - velocity.x, wanted.y - velocity.y, wanted.z - velocity.z},
+                             rule.accel * dt);
+  velocity = {velocity.x + change.x, velocity.y + change.y, velocity.z + change.z};
+  offset = {offset.x + velocity.x * dt, offset.y + velocity.y * dt, offset.z + velocity.z * dt};
+  if (Length(offset) < rule.done && Length(velocity) < 10.f * rule.done) {
+    offset = {};
+    velocity = {};
+  }
+}
+
+// A rotation as its vector (axis times angle, radians, the short way), and
+// back.
+proto::Vec3 RotationVector(const proto::Quat &qIn) {
+  auto q = pose::Normalized(qIn);
+  if (q.r < 0.f)
+    q = {-q.i, -q.j, -q.k, -q.r};
+  const float s = std::sqrt(q.i * q.i + q.j * q.j + q.k * q.k);
+  if (s < 1e-7f)
+    return {2.f * q.i, 2.f * q.j, 2.f * q.k};
+  const float angle = 2.f * std::atan2(s, q.r);
+  return Scaled({q.i, q.j, q.k}, angle / s);
+}
+proto::Quat FromRotationVector(const proto::Vec3 &v) {
+  const float angle = Length(v);
+  if (angle < 1e-7f)
+    return pose::Normalized({v.x / 2.f, v.y / 2.f, v.z / 2.f, 1.f});
+  const float s = std::sin(angle / 2.f) / angle;
+  return {v.x * s, v.y * s, v.z * s, std::cos(angle / 2.f)};
+}
+// The turn from `from` to `to` a second over `seconds` (world axes).
+proto::Vec3 Spin(const proto::Quat &from, const proto::Quat &to, float seconds) {
+  return seconds > 0.f
+             ? Scaled(RotationVector(pose::Multiply(to, pose::Conjugate(from))), 1.f / seconds)
+             : proto::Vec3{};
+}
+// `q` turned on by `spin` for `seconds`.
+proto::Quat Spun(const proto::Quat &q, const proto::Vec3 &spin, float seconds) {
+  return pose::Normalized(pose::Multiply(FromRotationVector(Scaled(spin, seconds)), q));
+}
+
 bool Finite(const proto::Vec3 &v) {
   return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
 }
@@ -118,6 +189,7 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs) {
   m_lastRenderUs = renderUs;
   const auto &first = m_samples.front();
   bool done = false;
+  proto::Vec3 spin{}; // the drawing's own turning, rad/s (world axes)
   if (renderUs <= first.timeUs) {
     view.position = first.position;
     view.orientation = first.orientation;
@@ -161,33 +233,93 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs) {
     }
     view.velocity = lerp(a.velocity, b.velocity);
     view.orientation =
-        m_cubicTurns ? Turning(m_samples, i, t) : pose::Slerp(a.orientation, b.orientation, t);
+        m_asBefore ? pose::Slerp(a.orientation, b.orientation, t) : Turning(m_samples, i, t);
+    spin = Spin(a.orientation, b.orientation, span);
     done = true;
   }
   const auto &last = m_samples.back();
   if (!done) {
-    // Past the newest state: along its velocity for a while, then held.
+    // Past the newest state: along its velocity for a while, then held;
+    // turning on as it turned from the state before (held, as before 0.4.1:
+    // its turning stopped at once, then jumped to the next state's).
+    const auto ahead = std::min<std::uint64_t>(renderUs - last.timeUs, kExtrapolateUs);
     view.position = Along(last, renderUs);
-    view.orientation = last.orientation;
     view.velocity = renderUs - last.timeUs > kExtrapolateUs ? proto::Vec3{} : last.velocity;
+    view.orientation = last.orientation;
+    if (!m_asBefore && m_samples.size() >= 2) {
+      const auto &before = m_samples[m_samples.size() - 2];
+      const float gap = Seconds(before.timeUs, last.timeUs);
+      if (gap > 0.f && gap < kCubicSpanS &&
+          pose::Angle(before.orientation, last.orientation) <= kCubicTurnRad) {
+        const auto turning = Spin(before.orientation, last.orientation, gap);
+        view.orientation = Spun(last.orientation, turning, static_cast<float>(ahead) / 1e6f);
+        if (renderUs - last.timeUs <= kExtrapolateUs)
+          spin = turning;
+      }
+    }
     view.extrapolated = true;
   }
-  // A correction after a guess fades out (as for a body, interpolation.hpp).
+  // A correction after a guess settles (Settle): the copy neither jumps nor
+  // steps its speed, nor its turning.
   if (m_guess && (!view.extrapolated || m_guess->seq != last.seq)) {
     const auto guess = Along(*m_guess, renderUs);
     const proto::Vec3 gap{guess.x + m_offset.x - view.position.x,
                           guess.y + m_offset.y - view.position.y,
                           guess.z + m_offset.z - view.position.z};
-    m_offset = Length(gap) <= kMaxBlendM ? gap : proto::Vec3{};
-  } else {
+    const auto sinceGuess = renderUs > m_guess->timeUs ? renderUs - m_guess->timeUs : 0;
+    const bool guessing = sinceGuess <= kExtrapolateUs;
+    if (m_asBefore) {
+      m_offset = Length(gap) <= kMaxBlendM ? gap : proto::Vec3{};
+    } else if (Length(gap) <= kMaxBlendM) {
+      // The copy's velocity as it was drawn, kept: what the new states'
+      // drawing lacks of it is the correction's own.
+      const auto was = guessing ? m_guess->velocity : proto::Vec3{};
+      m_offsetVelocity = Capped({was.x + m_offsetVelocity.x - view.velocity.x,
+                                 was.y + m_offsetVelocity.y - view.velocity.y,
+                                 was.z + m_offsetVelocity.z - view.velocity.z},
+                                kBlendSpeed);
+      m_offset = gap;
+    } else {
+      m_offset = {};
+      m_offsetVelocity = {};
+    }
+    if (!m_asBefore) {
+      // The same for its orientation: where the guess had turned to, and
+      // how fast it turned.
+      const auto ahead = std::min<std::uint64_t>(sinceGuess, kExtrapolateUs);
+      const auto guessed =
+          Spun(m_guess->orientation, m_guessSpin, static_cast<float>(ahead) / 1e6f);
+      const auto drawn = pose::Multiply(FromRotationVector(m_turnOffset), guessed);
+      const auto turnGap = RotationVector(pose::Multiply(drawn, pose::Conjugate(view.orientation)));
+      if (Length(turnGap) <= kCubicTurnRad) {
+        const auto was = guessing ? m_guessSpin : proto::Vec3{};
+        m_turnOffset = turnGap;
+        m_turnRate = Capped({was.x + m_turnRate.x - spin.x, was.y + m_turnRate.y - spin.y,
+                             was.z + m_turnRate.z - spin.z},
+                            kTurnSettleRate);
+      } else {
+        m_turnOffset = {};
+        m_turnRate = {};
+      }
+    }
+  } else if (m_asBefore) {
     m_offset = Fade(m_offset, dt, Track::kBlendSeconds, kBlendSpeed);
+  } else {
+    Settle(m_offset, m_offsetVelocity, dt, kPlaceSettle);
+    Settle(m_turnOffset, m_turnRate, dt, kTurnSettle);
   }
-  if (view.extrapolated)
+  if (view.extrapolated) {
     m_guess = last;
-  else
+    m_guessSpin = spin;
+  } else {
     m_guess.reset();
+    m_guessSpin = {};
+  }
   view.position = {view.position.x + m_offset.x, view.position.y + m_offset.y,
                    view.position.z + m_offset.z};
+  if (Length(m_turnOffset) > 0.f)
+    view.orientation =
+        pose::Normalized(pose::Multiply(FromRotationVector(m_turnOffset), view.orientation));
   return view;
 }
 

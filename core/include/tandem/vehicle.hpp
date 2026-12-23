@@ -6,9 +6,10 @@
 // that moment and their velocities; its orientation on a cubic too, through
 // the two states and the slopes their neighbours give (the turning speed
 // runs on through each state instead of stepping there); short gaps are
-// extrapolated along the velocity (500 ms, as docs/architecture/smoothing.md
-// says for vehicles), then the car holds; a correction after a gap fades
-// out, as for a body.
+// extrapolated along the velocity and turning on as it turned (500 ms, as
+// docs/architecture/smoothing.md says for vehicles), then the car holds; a
+// correction after a gap settles with the velocity and turning the copy
+// had, its pace changing smoothly (Settle): no jump, no step of its speed.
 //
 // And whose wheel it is (docs/architecture/garage.md): who may drive a
 // partner's car.
@@ -64,6 +65,17 @@ public:
   static constexpr std::size_t kMaxSamples = 32;
   static constexpr float kMaxBlendM = 5.f;  // a bigger correction is a snap
   static constexpr float kBlendSpeed = 6.f; // m/s at most
+  // A correction settles with its own velocity, carried on from the moment
+  // it began (the copy's speed never steps), speeding up and slowing down
+  // by kSettleAccel at most, toward kSettleSeconds' pace: the exponential
+  // fade it replaces moved at up to kBlendSpeed from its first frame, a
+  // 6 m/s step in one frame (a passenger's jolt: 389 m/s2, ride pass 2,
+  // 2026-12-23).
+  static constexpr float kSettleAccel = 15.f; // m/s2
+  static constexpr float kSettleSeconds = 0.25f;
+  // The same for its orientation (rad/s, rad/s2).
+  static constexpr float kTurnSettleRate = 1.f;
+  static constexpr float kTurnSettleAccel = 4.f;
   // Longer between two states, or a bigger turn (a teleport, a crash's
   // spin): their orientation is slerped, not on the cubic.
   static constexpr float kCubicSpanS = 0.3f;
@@ -79,9 +91,10 @@ public:
     return At(m_clock.At(localUs, targetUs));
   }
   bool Empty() const { return m_samples.empty(); }
-  // (tests) The orientation slerped between the two states, as before the
-  // cubic: a drive measured both ways (tests/vehicle_drive_test.cpp).
-  void SetCubicTurns(bool on) { m_cubicTurns = on; }
+  // (tests) Drawn as before 0.4.1: the orientation slerped between the two
+  // states, a correction faded exponentially (Fade): a drive measured both
+  // ways (tests/vehicle_drive_test.cpp).
+  void SetAsBefore(bool on) { m_asBefore = on; }
 
 private:
   std::deque<proto::VehicleState> m_samples;
@@ -89,8 +102,14 @@ private:
   bool m_haveSeq{};
   std::uint64_t m_lastRenderUs{};
   proto::Vec3 m_offset{};
+  proto::Vec3 m_offsetVelocity{};
+  // The guess's turning (rad/s, world axes), and the orientation's own
+  // correction as a rotation vector, with its rate.
+  proto::Vec3 m_guessSpin{};
+  proto::Vec3 m_turnOffset{};
+  proto::Vec3 m_turnRate{};
   std::optional<proto::VehicleState> m_guess;
   RenderClock m_clock;
-  bool m_cubicTurns{true};
+  bool m_asBefore{};
 };
 } // namespace tandem::sync
