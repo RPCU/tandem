@@ -1,6 +1,7 @@
 # Shot 5 (4 s kept): gangers attack both Vs in the open, Rook firing beside Nova at the same gangers; filmed from Nova's eyes
-# shellcheck shell=bash disable=SC2154
+# shellcheck shell=bash disable=SC2154,SC2034
 # needs two games
+# shellcheck source=/dev/null # (the shots' helpers, tools/showcase/shots/common.sh)
 source tools/showcase/shots/common.sh
 allow_fallback "hit shown by twitch"
 place=${PLACE:-test-field}

@@ -1,6 +1,7 @@
 # Shot 4 (4.5 s kept): Nova talks to Viktor at his clinic, Rook stands aside and hears it, the game's subtitles on its screen; filmed from Rook's eyes
-# shellcheck shell=bash disable=SC2154
+# shellcheck shell=bash disable=SC2154,SC2034
 # needs two games
+# shellcheck source=/dev/null # (the shots' helpers, tools/showcase/shots/common.sh)
 source tools/showcase/shots/common.sh
 # As pair-listen-host: Viktor's default dialogue played by the host's game
 # (story scene play, scene_test), the partner near.

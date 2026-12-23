@@ -1,6 +1,7 @@
 # Shot 2 (4.5 s kept): Nova drives its car along Kabuki's east road, Rook rides beside it; filmed from Rook's eyes, turned towards Nova at the wheel
-# shellcheck shell=bash disable=SC2154
+# shellcheck shell=bash disable=SC2154,SC2034
 # needs two games
+# shellcheck source=/dev/null # (the shots' helpers, tools/showcase/shots/common.sh)
 source tools/showcase/shots/common.sh
 place=${PLACE:-kabuki-east-road}
 showcase_session

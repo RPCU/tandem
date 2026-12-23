@@ -1,6 +1,7 @@
 # Shot 6, the last (6.5 s kept): Nova at the wheel of its parked car, Rook its passenger leaning out and shooting a ganger down, then Nova drawing too; filmed from Nova's eyes
-# shellcheck shell=bash disable=SC2154
+# shellcheck shell=bash disable=SC2154,SC2034
 # needs two games
+# shellcheck source=/dev/null # (the shots' helpers, tools/showcase/shots/common.sh)
 source tools/showcase/shots/common.sh
 # As pair-car-gunfight, its checks left to it: here the picture.
 allow_fallback "hit shown by twitch"
@@ -22,7 +23,7 @@ pause 2 # settle: spawned before its stats change
 cmd npc hostile open
 expect "npc hostile: combat target player [0-9]+'s puppet" 30
 # Nova's view on the ganger, Rook leaning out between when it stands on
-# the passenger's side (tune on the day: SHOWCASE_LOOK_RIGHT turns it).
+# the passenger's side (which side it spawns on: to check on the day).
 look=$(
   pilot_file look <<P
 limit 30

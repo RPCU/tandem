@@ -1,6 +1,7 @@
 # Shot 3 (4 s kept, split screen): both games at a crossing in the host's rain, each V looking at the other; both screens recorded at once
-# shellcheck shell=bash disable=SC2154
+# shellcheck shell=bash disable=SC2154,SC2034
 # needs two games
+# shellcheck source=/dev/null # (the shots' helpers, tools/showcase/shots/common.sh)
 source tools/showcase/shots/common.sh
 place=${PLACE:-kabuki-east-road}
 showcase_session

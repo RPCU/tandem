@@ -1,6 +1,7 @@
 # Shot 1, the hook (3 s kept): evening at Kabuki market, Rook jogs in from 14 m and stops beside Nova; filmed from Nova's eyes
-# shellcheck shell=bash disable=SC2154
+# shellcheck shell=bash disable=SC2154,SC2034
 # needs two games
+# shellcheck source=/dev/null # (the shots' helpers, tools/showcase/shots/common.sh)
 source tools/showcase/shots/common.sh
 place=${PLACE:-kabuki-market}
 showcase_session
