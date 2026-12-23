@@ -294,6 +294,41 @@ stand-in pistol, `Items.Preset_V_Unity_Cutscene`, when V has none a seat
 takes, as `EnteringCombatEvents` does) and logs the restrictions the V wears; the passenger state is reported as
 `VehicleCombat` mode 2 (`Passenger`).
 
+## Quickhacks from the passenger's seat
+
+A V in any seat but the wheel of a vehicle a partner drives (a car's seat,
+the back of a bike) scans and quickhacks as on foot: the game's own keys,
+panel, costs, upload times and rules, seated or leaning out with its gun.
+2.51's files refuse a passenger nothing (research
+[`vehicles.md`](../research/engine/vehicles.md) §13.470), and the hacks
+reach the partner by the paths of a hack on foot ([`combat.md`](combat.md),
+[`devices.md`](devices.md)): no message is new. **Not run in game yet**
+(scenarios `pair-seat-hacks`, `pair-seat-hacks-camera`); whether the look
+passes through our own car's body is the engine's.
+
+Ours, only while our V rides so (`vehiclecombat::RidesWithPartner`: in a
+session, seated, not at the wheel, a partner at it or the body a player's
+copy; `scripts/tandem/SeatHacks.reds`):
+
+- **No slow motion.** The scanner's would be a bubble
+  ([`time.md`](time.md)) around a car that goes on at its driver's speed:
+  the driver's enemies frozen, our own uploads (on the world's time)
+  crawling, and no help to aim, the car moving on.
+- **Our ride is no target**: no panel on it, and the look passes over it to
+  what is beyond. A hack on a partner's car is for a V outside it.
+- **The panel's target stays chosen** over a gap in the look (a pillar of
+  our car, a turn): 1.5 s at most (`kSeatHoldSeconds`), while it stands,
+  within 100 m, and another target looked at takes its place at once. The
+  view is never turned.
+
+A target dead or gone from this game during the upload loses the hack and
+its RAM, as on foot. The tick says which vehicle we ride
+(`PlayerPuppet.m_tandemRide`, never saved), the hooks read it; nothing is
+put on V nor changed in a record, so any way out ends it: out of the seat,
+the wheel taken, the car destroyed, a loading screen, a save loaded, the
+session over. `test query scan` says the scanner, its target, the panel,
+whether time is slowed and whether our V rides so.
+
 ## Bikes, thrown out, bailing out
 
 - **Leaving the hard way** is told by the game's own exit states, which run

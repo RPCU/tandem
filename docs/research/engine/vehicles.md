@@ -1917,3 +1917,32 @@ held no weapon, melee 0`, every report). [2.51-offline]
   (§13.229), `vehicleMoveSystem/Update` among them with its vehicles'
   physics: a move from an update of ours there is what the engine does
   itself. [2.5-static]
+
+### 13.470 A passenger may scan and quickhack: nothing in 2.51's scripts, TweakDB or input files refuses it (2026-12-24, `final-2.51.reds`, `tweakdb_ep1.bin` and the install's `r6/config/inputContexts.xml` read; not run)
+
+- **Keys.** The contexts `VehiclePassenger` and `VehicleCombat` (leaning
+  out) both include `VisionActions` (`VisionHold`, `VisionToggle`, `Ping`).
+  The input machine's `vehiclePassengerContext.transitionTo` and
+  `vehicleCombatContext.transitionTo` hold `allUIContexts` (TweakDB
+  `playerStateMachineInputContext.<state>.transitionTo`, an array of
+  strings), as the driver's do; `UiQuickHackPanelContextDecisions` refuses
+  only the vehicle states 1 (driving) and 6 (driver combat), which have
+  contexts of their own, and gives `UI_QuickHackPanelLocomotion`, without
+  `Exit`: the key that accepts a hack (F, X on a pad) leaves the car only
+  when no panel is open. [2.51-offline]
+- **Restrictions.** The scanner is stopped by a status effect tagged
+  `NoScanning` (`UpdateNoScanningRestriction`), the panel by one tagged
+  `NoQuickHacks` or a scene tier of 3 to 5
+  (`QuickhackModule.IsQuickhackBlockedByScene`); a seat's own
+  (`SetVehicleStatusEffects`: `DriverCombatFirearms`,
+  `DriverCombatBikeWeapons`, `NoWeapons`; `Firearms` while leaning out,
+  §13.432) carry neither tag. [2.51-offline]
+- **Lists.** `ScriptedPuppet` and `Device` build theirs without asking
+  about a seat; `VehicleComponentPS.GetQuickHackActions` leaves out Take
+  Control for a V in any vehicle, needs `Intelligence_Right_Milestone_1` and
+  `player.vehicleQuickHacks.maxRange` (100 m) for the rest. [2.51-offline]
+- **Time.** `TimeDilationFocusModeDecisions.ShouldActivate` refuses only the
+  vehicle state 4 (getting in or out): a passenger's scanner slows the world
+  to 0.03 and V to 0.1 as on foot. [2.51-offline]
+- **Open**: whether the look (`GetLookAtObject`, the scanner's target)
+  passes through the body of the vehicle V sits in: native.

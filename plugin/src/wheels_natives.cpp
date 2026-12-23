@@ -641,6 +641,15 @@ struct TandemWheels : Red::IScriptable {
   static bool CollisionOurs(bool copy, bool weDrive, bool partnerDrives) {
     return vehiclecombat::CollisionOurs(copy, weDrive, partnerDrives);
   }
+  // Quickhacks from a partner's passenger seat (SeatHacks.reds).
+  static bool RidesWithPartner(bool session, bool seated, bool driving, std::uint32_t driver,
+                               std::uint32_t owner) {
+    return vehiclecombat::RidesWithPartner(session, seated, driving, driver, owner);
+  }
+  static std::int32_t SeatTargetOf(bool found, bool panel, bool there, float metres, float lost) {
+    return static_cast<std::int32_t>(
+        vehiclecombat::SeatTargetOf(found, panel, there, metres, lost));
+  }
   // A dent the game reported on a body (its grid's 16 cells): how far from
   // its owner's word as last heard (none: undamaged), and what to do with it.
   static float GridApart(std::uint32_t vehicle, Red::DynArray<float> cells) {
@@ -896,6 +905,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(RollSeconds);
   RTTI_METHOD(RamFlags);
   RTTI_METHOD(CollisionOurs);
+  RTTI_METHOD(RidesWithPartner);
+  RTTI_METHOD(SeatTargetOf);
   RTTI_METHOD(GridPoints);
   RTTI_METHOD(GridStamp);
   RTTI_METHOD(GridApart);

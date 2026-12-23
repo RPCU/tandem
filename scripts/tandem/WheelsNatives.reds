@@ -192,6 +192,11 @@ public native class TandemWheels extends IScriptable {
   public static native func RollSeconds() -> Float
   public static native func RamFlags(speed: Float, crowd: Bool) -> Int32
   public static native func CollisionOurs(copy: Bool, weDrive: Bool, partnerDrives: Bool) -> Bool
+  // Our V in a seat, not the wheel, of a vehicle a partner drives (`driver`)
+  // or whose body is a player's copy (`owner`); 0: none (SeatHacks.reds).
+  public static native func RidesWithPartner(session: Bool, seated: Bool, driving: Bool, driver: Uint32, owner: Uint32) -> Bool
+  // The scanner's target then: 0 what the look finds, 1 the panel's kept, 2 none.
+  public static native func SeatTargetOf(found: Bool, panel: Bool, there: Bool, metres: Float, lost: Float) -> Int32
   // A dent (or a part lost) seen on a body: how far from its owner's grid;
   // 0 nothing, 1 our dents to say, 2 our part to say, 3 put back to its
   // owner's after DentWait seconds, 4 a part lost here only.

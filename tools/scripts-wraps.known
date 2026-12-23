@@ -108,6 +108,7 @@ GrappleBreakFreeEvents.OnEnter 1433ba50e55f 2.51
 GrappleForceShovePreyEvents.OnEnter 0940d33433e6 2.51
 GunnerEvents.OnEnter ad6b913c3aa3 2.51
 GunnerEvents.OnExit 5b4e4f3bfebf 2.51
+HUDManager.ResolveCurrentTarget 851a9cc2d97c ?
 HighLevelTransition.IsDeathMenuBlocked 42c971611714 2.51
 HighLevelTransition.SetIsResurrectionAllowedBasedOnState 73daba6e81df 2.51
 HitReactionComponent.ProcessHitReactionZone 47cc04fe6168 2.51
@@ -305,6 +306,8 @@ ThrowEvents.OnExit 413eb30a96e0 2.51
 ThrowableKnifeNPC.OnCollision 91fe454ca85a 2.51
 ThrowableKnifeNPC.OnShoot c57941a728d6 2.51
 ThrowableKnifeNPC.ReleaseKnife 511dd84b8e37 2.51
+TimeDilationFocusModeDecisions.EnterCondition 49cd2a382eb0 ?
+TimeDilationFocusModeDecisions.ToTimeDilationReady fbc7f9cb8ecc ?
 TimeDilationHelper.SetTimeDilationWithProfile 13a9603baa38 2.51
 TimeskipGameController.Apply b9398005d787 2.51
 TimeskipGameController.Cancel d841f407e14a 2.51
@@ -322,12 +325,14 @@ VehicleComponentPS.OnToggleTakeOverControl f3c5becd464c 2.51
 VehicleComponentPS.OnVehicleOverrideAccelerate 2a9b026b8772 2.51
 VehicleComponentPS.OnVehicleOverrideExplode 0c1c703f7ee3 2.51
 VehicleComponentPS.OnVehicleOverrideForceBrakes 3e0be734737b 2.51
+VehicleObject.CanRevealRemoteActionsWheel 949944ac81a6 ?
 VehicleObject.DamagePipelineFinalized c1696000ecc3 2.51
 VehicleObject.OnDetach a2352050e4a7 2.51
 VehicleObject.OnGameAttached 399c10c3cb66 2.51
 VehicleObject.OnMountingEvent f4e11c8cab43 2.51
 VehicleObject.OnTrafficAudioEvent d1fa48708d8b 2.51
 VehicleObject.OnVehicleBumpEvent c9034260a112 2.51
+VehicleTransition.PassangerSwitchSeatsCondition a4d8beec6004 ?
 Vendor.DispenseItemFromVendor 035b22ba6af6 2.51
 Vendor.DispenseItemStackFromVendor 49c7b0ef4848 2.51
 VendorDataManager.GetStorageItems bea0fe72a916 2.51
