@@ -298,7 +298,8 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   `vehicle ride early`). The camera watch (`vehicle camera watch on|off`)
   reads, in PreRenderUpdate (`[U]/TandemRideFrame/CameraWatch`), the active
   camera and the car our V is mounted to (any car, ours too), and logs every
-  10 s `ride camera: N frames …; dashboard X px rms, Y max, frames over
+  10 s of real time (in slow motion too; after its frames, the frame's mean
+  on our clock and the world's step, mean and max) `ride camera: N frames …; dashboard X px rms, Y max, frames over
 0.5/1/2/4 px …; camera in the car … mm rms …; car step change … mm rms …;
 fov …; early move on|off`, then per drawn frame the script ticks, our
   PreBuckets runs and the car's moves by the script and early (each with

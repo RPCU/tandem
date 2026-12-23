@@ -21,6 +21,7 @@
 #include "vehiclemove.hpp"
 
 #include "tandem/moves.hpp"
+#include "tandem/session.hpp"
 
 #include <RED4ext/Callback.hpp>
 #include <RED4ext/JobQueue.hpp>
@@ -276,6 +277,10 @@ struct Window {
   double dashSq{}, dashMax{}, turnSq{}, moveSq{}, moveMax{}, carJerkSq{}, carJerkMax{};
   std::uint64_t over05{}, over1{}, over2{}, over4{}, run{}, runMax{};
   double dtSum{}, dtMax{};
+  // Our clock when the window began and at its last frame: a window is 10 s
+  // of real time, whatever the world's (in slow motion its steps are a fifth
+  // of the frame's: riderec-62, 2026-12-23).
+  std::uint64_t startUs{}, lastUs{};
   float fov{};
   // The change of the dashboard's motion from one frame to the next (px):
   // a smooth lean in a turn moves it a lot and changes little; a tremble
@@ -374,7 +379,9 @@ void Say(const Window &w, const char *when) {
     return;
   const auto n = static_cast<double>(w.frames);
   const auto line = std::format(
-      "ride camera: {} frames ({} skipped), frame {:.1f} ms mean, {:.1f} max; dashboard {:.2f} px "
+      "ride camera: {} frames ({} skipped), frame {:.1f} ms mean, world step {:.1f} ms mean, "
+      "{:.1f} "
+      "max; dashboard {:.2f} px "
       "rms, {:.2f} max, frames over 0.5/1/2/4 px {}/{}/{}/{}, longest run over 1 px {}; camera in "
       "the car {:.2f} mm rms, {:.2f} max, its turn {:.2f} px rms; car step change {:.2f} mm rms, "
       "{:.2f} max; car speed change {:.3f} m/s rms, {:.3f} max, acceleration {:.2f} m/s2 rms, "
@@ -387,9 +394,11 @@ void Say(const Window &w, const char *when) {
       "script ticks {} "
       "(frames with none {}, with 2+ {}), PreBuckets runs {} ({}, {}), car moves by the script {} "
       "and early {} (frames with none {}, with 2+ {})",
-      w.frames, w.skipped, w.dtSum / n * 1000.0, w.dtMax * 1000.0, std::sqrt(w.dashSq / n),
-      w.dashMax, w.over05, w.over1, w.over2, w.over4, w.runMax, std::sqrt(w.moveSq / n), w.moveMax,
-      std::sqrt(w.turnSq / n), std::sqrt(w.carJerkSq / n), w.carJerkMax,
+      w.frames, w.skipped,
+      static_cast<double>(w.lastUs - w.startUs) / 1000.0 / std::max(n - 1.0, 1.0),
+      w.dtSum / n * 1000.0, w.dtMax * 1000.0, std::sqrt(w.dashSq / n), w.dashMax, w.over05, w.over1,
+      w.over2, w.over4, w.runMax, std::sqrt(w.moveSq / n), w.moveMax, std::sqrt(w.turnSq / n),
+      std::sqrt(w.carJerkSq / n), w.carJerkMax,
       w.speedChanges ? std::sqrt(w.speedChangeSq / static_cast<double>(w.speedChanges)) : 0.0,
       w.speedChangeMax,
       w.speedChanges ? std::sqrt(w.accelSq / static_cast<double>(w.speedChanges)) : 0.0, w.accelMax,
@@ -563,11 +572,15 @@ void OnPreRender(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
   }
   w.dtSum += frame.deltaTime;
   w.dtMax = std::max<double>(w.dtMax, frame.deltaTime);
+  const auto nowUs = net::NowUs();
+  if (!w.startUs)
+    w.startUs = nowUs;
+  w.lastUs = nowUs;
   w.fov = fov;
   g_lastStep = step;
   g_lastStepValid = true;
   g_last = pose;
-  if (w.dtSum >= 10.0) {
+  if (w.lastUs - w.startUs >= 10'000'000) {
     Say(w, "10 s");
     w = {};
   }
