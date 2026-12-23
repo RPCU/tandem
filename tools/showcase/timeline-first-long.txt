@@ -10,20 +10,22 @@ title 2.5 "CO-OP FOR CYBERPUNK 2077" game 0
 shot arrive-25-ours-30 13.0 4.9 caption "TWO PLAYERS, ONE NIGHT CITY"
 # Ride: Nova's car from outside (AUTODRIVE under a plate), then Rook's seat.
 shot ride-27-ours-30 12.5 4.0 dip caption "RIDE IN YOUR PARTNER'S CAR" cover 120 792 250 72 "NOVA'S CAR"
-shot rideseat-64-partner-30 6.0 10.0 caption "THEIR DRIVING, FROM YOUR SEAT"
+shot rideseat-64-partner-30 8.0 6.5 caption "THEIR DRIVING, FROM YOUR SEAT"
 # The call (call-43): Nova's phone, then Rook's screen ringing (singles:
 # the van by Nova shows on Nova's half only, never split here).
 shot call-43-ours-30 12.0 4.0 dip caption "CALL YOUR PARTNER" game 1.3 music 0.7
 shot call-43-partner-30 11.0 4.5 caption "THE CALL RINGS ON THEIR GAME" game 1.3 music 0.7
-# Trade: the table on both (ours = partner + 4.8 s), then the transfer.
-split call-43-ours-30 call-43-partner-30 25.6 20.8 4.5 caption "TRADE GEAR" label "NOVA'S SCREEN" "ROOK'S SCREEN"
-split call-43-ours-30 call-43-partner-30 30.1 25.3 6.0 caption "ONE ITEM EACH WAY, BOTH AGREE" label "NOVA'S SCREEN" "ROOK'S SCREEN"
-shot call-43-ours-30 36.3 2.5
+# Trade: the table on both (ours = partner + 4.8 s), its right half (the
+# two offers, both sides' totals), the captions low on its empty grid.
+split call-43-ours-30 call-43-partner-30 25.7 20.9 4.4 frame 960 960 low caption "TRADE GEAR" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+split call-43-ours-30 call-43-partner-30 30.1 25.3 6.0 frame 960 960 low caption "ONE ITEM EACH WAY, BOTH AGREE" label "NOVA'S SCREEN" "ROOK'S SCREEN"
 # Fight (fightreal-36, real fire only): Rook beside Nova firing, then the
 # gangers falling; 6.0-7.3 left out (a ganger's swearing subtitle).
 shot fightreal-36-ours-30 3.0 3.0 flash caption "FIGHT SIDE BY SIDE"
-shot fightreal-36-ours-30 7.3 4.7
+shot fightreal-36-ours-30 7.3 3.3
 # Help (revive-57): Nova down by command at 3-5 s (not shown); Rook walks
-# up, the revive at real speed, Nova up, Rook in front.
-shot revive-57-ours-30 10.0 13.5 dip caption "DOWN? YOUR PARTNER CAN BRING YOU BACK" low
+# up and kneels, the bar fills (14-19 s left out: the same picture), Nova
+# up, Rook in front.
+shot revive-57-ours-30 10.0 4.0 dip caption "DOWN? YOUR PARTNER CAN BRING YOU BACK" low
+shot revive-57-ours-30 19.0 5.5
 card 5.0

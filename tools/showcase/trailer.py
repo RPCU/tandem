@@ -423,7 +423,8 @@ def edit(shots, settings, total, clips, stand_ins, out):
     def plate(path):
         """The save's tracked quest (its HUD text, top right: no command
         untracks it) under a plate naming whose view this is, as a caption;
-        settings plate off: none."""
+        settings plate off: none. A framed split (a menu, frame X X) has
+        no quest text and its own labels: none either."""
         if settings.get("plate", "on") == "off":
             return ""
         name = os.path.basename(path)
@@ -468,7 +469,7 @@ def edit(shots, settings, total, clips, stand_ins, out):
             v = f"{tag}v{k}"
             filters.append(f"[{index}:v]trim=start={src:.4f}:duration={span:.4f},setpts=(PTS-STARTPTS)/{factor},fps={FPS},"
                            f"tpad=stop_mode=clone:stop_duration={length:.4f},trim=duration={length:.4f},"
-                           f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1{plate(path)}{covers(shot)}[{v}]")
+                           f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1{'' if shot.kind == 'split' and shot.frames[0] is not None else plate(path)}{covers(shot)}[{v}]")
             a = f"{tag}a{k}"
             if factor >= 1.0:
                 tempo = ",".join(["atempo=2.0"] * int(math.log(factor, 2)) + [f"atempo={factor / 2 ** int(math.log(factor, 2)):.4f}"])
@@ -521,10 +522,15 @@ def edit(shots, settings, total, clips, stand_ins, out):
             lines = [" ".join(words[:best]), " ".join(words[best:])]
         longest = max(len(line) for line in lines)
         size = min(84 if len(lines) == 1 else 64, int(REEL_TEXT_W / (0.6 * longest)))
-        top = REEL_CAPTION_Y + (REEL_PANEL_Y - REEL_CAPTION_Y - len(lines) * size * 1.15) / 2
+        # low (a full-screen shot whose top matters, a menu's header): the
+        # same band, just over the bottom the app covers.
+        band = (REEL_CAPTION_Y, REEL_PANEL_Y)
+        if shot.low and shot.full:
+            band = (RH - 340 - (REEL_PANEL_Y - REEL_CAPTION_Y) - 20, RH - 340 - 20)
+        top = band[0] + (band[1] - band[0] - len(lines) * size * 1.15) / 2
         for k, line in enumerate(lines):
             chain += "," + reel_text(line, int(top + k * size * 1.15), size, box=box)
-        chain += f",drawbox=x={REEL_MID - 70}:y={REEL_PANEL_Y - 14}:w=140:h=6:color={ACCENT}@0.95:t=fill"
+        chain += f",drawbox=x={REEL_MID - 70}:y={band[1] - 14}:w=140:h=6:color={ACCENT}@0.95:t=fill"
         return chain
 
     for n_shot, shot in enumerate(shots):
@@ -551,7 +557,16 @@ def edit(shots, settings, total, clips, stand_ins, out):
                 lift = f"eq=gamma={shot.gamma:.2f}," if shot.gamma != 1.0 else ""
                 for side, (clip, start) in enumerate(zip(shot.clips, shot.ins)):
                     v, a = pieces(add_input(source(clip)), start, shot, f"{tag}h{side}")
-                    filters.append(f"{v}scale={RW}:-2,crop={RW}:{REEL_HALF},{lift}{GRADE}[{tag}c{side}]")
+                    if shot.frames[side] is None:
+                        fit = f"scale={RW}:-2,crop={RW}:{REEL_HALF}"
+                    else:
+                        # frame X: a part of the screen (a menu's table)
+                        # 1.5 times its size, from x X, a band from y 110.
+                        cw = round(RW / 1.5)
+                        ch = round(cw * REEL_HALF / RW)
+                        x = max(0, min(W - cw, shot.frames[side]))
+                        fit = f"crop={cw}:{ch}:{x}:110,scale={RW}:{REEL_HALF}"
+                    filters.append(f"{v}{fit},{lift}{GRADE}[{tag}c{side}]")
                     halves.append(f"[{tag}c{side}]")
                     sounds.append(a)
                 chain = (f"color=c={bg}:s={RW}x{RH}:r={FPS}:d={shot.length}[{tag}bg];"
@@ -564,9 +579,15 @@ def edit(shots, settings, total, clips, stand_ins, out):
                     # each half), its own small text hidden; the box's right
                     # end under the app's buttons, no text there.
                     top = REEL_PANEL_Y + side * (REEL_HALF + REEL_SEAM) + 132
-                    chain += "," + (f"drawbox=x=800:y={top}:w=220:h=92:color=0x07090c@0.92:t=fill,"
-                                    f"drawbox=x=800:y={top + 88}:w=220:h=4:color={ACCENT}@0.95:t=fill,"
-                                    f"drawtext=fontfile='{caption_font}':text='{esc(label)}':x=880-tw/2:y={top}+(88-th)/2"
+                    left = 800
+                    if shot.frames[side] is not None:
+                        # A framed half has no quest text: the name low
+                        # left, on the table's empty grid.
+                        top = REEL_PANEL_Y + side * (REEL_HALF + REEL_SEAM) + REEL_HALF - 92 - 8
+                        left = 40
+                    chain += "," + (f"drawbox=x={left}:y={top}:w=220:h=92:color=0x07090c@0.92:t=fill,"
+                                    f"drawbox=x={left}:y={top + 88}:w=220:h=4:color={ACCENT}@0.95:t=fill,"
+                                    f"drawtext=fontfile='{caption_font}':text='{esc(label)}':x={left + 110}-tw/2:y={top}+(88-th)/2"
                                     f":fontsize=50:fontcolor=white")
                 filters.append(reel_caption(shot, chain) + f",format=yuv420p,setsar=1[{tag}v]")
                 filters.append(f"{sounds[0]}{sounds[1]}amix=inputs=2:weights='1 0.5':normalize=0[{tag}a]")
