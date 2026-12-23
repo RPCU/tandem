@@ -20,7 +20,7 @@ split call-43-ours-30 call-43-partner-30 27.8 23.0 3.0 caption "TRADE GEAR" labe
 split optics-23-ours optics-23-partner 17.5 17.5 3.5 caption "HACK THROUGH THEIR EYES" label "NOVA" "ROOK"
 split hackpair2-50-ours-30 hackpair2-50-partner-30 9.0 4.28 3.0 caption "HACKS SEEN ON BOTH SCREENS" label "NOVA" "ROOK"
 shot ride-27-ours-30 12.5 3.5 dip center 1000 caption "RIDE IN ONE CAR" cover 120 792 250 72 "NOVA'S CAR"
-shot gunfight-29-ours 2.0 3.0 flash caption "SHOOT FROM IT"
+shot gunfight-29-ours-30 8.0 3.0 flash center 700 caption "SHOOT FROM IT"
 shot revive-57-ours-30 10.0 1.2 center 1150 caption "NEVER GO DOWN ALONE"
 shot revive-57-ours-30 18.8 3.0 center 1150 caption "NEVER GO DOWN ALONE"
 card 3.0

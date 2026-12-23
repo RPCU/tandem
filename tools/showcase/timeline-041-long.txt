@@ -68,5 +68,7 @@ shot police-34-ours 1.0 9.0 dip caption "THE COPS COME FOR WHOEVER EARNED IT"
 # in front of it after.
 shot revive-57-ours-30 10.0 13.5 dip caption "DOWN? YOUR PARTNER CAN BRING YOU BACK" low
 # The car: Rook leans out of Nova's car and shoots.
-shot gunfight-29-ours 2.0 9.0 flash caption "SHOOT FROM ONE CAR"
+# gunfight-29: Nova's car stands, Rook leans out of its window and fires at a
+# ganger ahead-left (flashes 6-7, tracers and the hit 9-11).
+shot gunfight-29-ours-30 5.0 6.5 flash caption "SHOOT FROM ONE CAR"
 card 5.0
