@@ -50,11 +50,10 @@ split optics-23-ours optics-23-partner 21.5 21.5 4.5 caption "HACK WHAT ONLY THE
 # location" from 12.0 (a ganger hacks back): in the last 1.4 s.
 split hackpair2-50-ours-30 hackpair2-50-partner-30 8.8 4.08 2.7 dip caption "YOUR HACKS ON THEIR SCREEN" label "NOVA'S SCREEN" "ROOK'S SCREEN"
 split hackpair2-50-ours-30 hackpair2-50-partner-30 11.5 6.78 1.9 caption "THEIRS ON YOURS" label "NOVA'S SCREEN" "ROOK'S SCREEN"
-# Fight: gangers, both firing; then Rook's blades and takedown. fight-4
-# only to 6.3 s: its gangers fell by command ("npc defeat", from about
-# 6.5 s on), never shown; the retake (fightreal-36, real fire only)
-# replaces it, 8 to 12 s of gangers falling to both players' shots.
-shot fight-4-ours 4.4 1.9 flash caption "FIGHT SIDE BY SIDE"
+# Fight: gangers, both firing; then Rook's blades and takedown.
+# fightreal-36 (real fire only, no command decides a fall): Rook beside
+# Nova firing 4-8, the gangers falling to their shots 8-12.
+shot fightreal-36-ours-30 4.0 8.0 flash caption "FIGHT SIDE BY SIDE"
 shot arms-32-ours 1.0 9.0 dip caption "THEIR CYBERWARE, ON YOUR SCREEN"
 # A boss: one boss, its bar on both HUDs.
 split boss-30-ours boss-30-partner 1.0 1.0 6.0 flash caption "TAKE ON BOSSES TOGETHER" label "NOVA'S SCREEN" "ROOK'S SCREEN"
