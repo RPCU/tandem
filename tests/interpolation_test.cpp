@@ -85,17 +85,21 @@ TEST_CASE("past the last state it extrapolates briefly, then holds") {
 TEST_CASE("a jump after a silence is put there, not walked; a move the velocities explain is") {
   // Standing, then silent for `silenceUs` (a respawn, a fast travel, a
   // loading screen), then standing (or moving on) `jump` metres along.
+  // States every `intervalUs` (a V's 30 a second, an NPC's 10).
   const auto run = [](std::uint64_t silenceUs, float jump, float speed, float &worstBetween,
-                      float &worstSpeed) {
+                      float &worstSpeed, std::uint64_t intervalUs = kStep) {
     Track track;
     std::vector<proto::PlayerState> states;
-    for (std::uint32_t i = 1; i <= 30; ++i)
-      states.push_back(StateAt(i, speed * i * kStep / 1e6f, 0.f, speed));
+    for (std::uint32_t i = 1; i <= 30; ++i) {
+      auto s = StateAt(i, speed * static_cast<float>(i * intervalUs) / 1e6f, 0.f, speed);
+      s.timeUs = kStart + i * intervalUs;
+      states.push_back(s);
+    }
     const float from = states.back().position.x;
     for (std::uint32_t i = 31; i <= 60; ++i) {
       auto s = StateAt(i, 0.f, 0.f, speed);
-      s.timeUs += silenceUs;
-      s.position.x = from + jump + speed * static_cast<float>(i - 31) * kStep / 1e6f;
+      s.timeUs = kStart + i * intervalUs + silenceUs;
+      s.position.x = from + jump + speed * static_cast<float>((i - 31) * intervalUs) / 1e6f;
       states.push_back(s);
     }
     worstBetween = 0.f;
@@ -129,6 +133,12 @@ TEST_CASE("a jump after a silence is put there, not walked; a move the velocitie
   // it, drawn on as before.
   run(1'000'000, 30.f, 30.f, between, speed);
   CHECK(speed > 25.f);
+  // An NPC walking at 10 states a second put 30 m on (respawned under its
+  // id) with one state lost: 200 ms apart, under 150 m/s, so it was drawn
+  // crossing them at 150 m/s, its animation's speed 100.
+  run(100'000, 30.f, 1.5f, between, speed, 100'000);
+  CHECK(between < 0.01f);
+  CHECK(speed < 2.f);
 }
 
 TEST_CASE("late and duplicate states are dropped") {
