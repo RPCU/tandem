@@ -182,7 +182,8 @@ public class TandemHostWorld {
     if !GlobalNodeRef.IsDefined(global) {
       return 0ul;
     }
-    return EntityID.ToHash(Cast<EntityID>(global));
+    let id = Cast<EntityID>(global);
+    return EntityID.ToHash(id);
   }
 
   // The catalogue's nodes and prefabs resolved, 64 a tick; true once all are.
