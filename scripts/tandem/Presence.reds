@@ -112,6 +112,9 @@ public class TandemPresenceSync {
   private let m_shapeSum: Float;
   private let m_shapeMax: Float;
   private let m_menu: Bool;
+  // What last put our V in a menu for the others ("": nothing), logged on a
+  // change (SendOurs).
+  private let m_menuWhy: String;
   private let m_photo: Bool;
   private let m_health: Float;
   private let m_listener: ref<TandemPresenceListener>;
@@ -364,8 +367,13 @@ public class TandemPresenceSync {
       return;
     }
     let flags = 0;
-    if this.m_menu || TandemSystem.PopupPauses(this.m_game) {
+    let why = this.m_menu ? "a menu" : TandemSystem.PopupPausedBy(this.m_game);
+    if StrLen(why) > 0 {
       flags += 1;
+    }
+    if NotEquals(why, this.m_menuWhy) {
+      this.m_menuWhy = why;
+      TandemNative.Log(StrLen(why) > 0 ? s"presence: our V in a menu for the others, by \(why)" : "presence: our V out of any menu for the others");
     }
     if this.m_photo {
       flags += 2;
