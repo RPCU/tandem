@@ -251,7 +251,13 @@ both HUDs, the boss targeting the partner and its hits reaching the
 partner's V, the partner's hits struck on the host's boss, a weak spot the
 host breaks broken on the partner's proxy, the death on both, each game
 ending the bar it asked (`let go (died)`) and both bars gone, with screenshot pairs (`NAME-bar`, `NAME-fight`, `NAME-dead`, ours
-and `-partner`). `BOSS_RECORD` overrides each scenario's record;
+and `-partner`). Each scenario spawns the record its quest's fight uses
+(`q110_animals_boss`, `q003_royce_boss`, `q113_boss_smasher`,
+`Cyberninja_Oda`): the `main_boss_*` bases have no name in TweakDB, and
+the boss bar, which shows the record's `fullDisplayName`, fell back to the
+entity's own name ("NC RESIDENT"; boss-sasquatch 2026-12-21). A record
+that misbehaves out of its quest goes back to its base, saying so.
+`BOSS_RECORD` overrides each scenario's record;
 `BOSS_AI_EVENT` (Oda, Kurt, Cerberus) checks an AI event heard by the
 partner's proxy, `BOSS_CAMO` (Cerberus) a cloaked partner seen cloaked,
 `BOSS_SCRIPTED_KILL` (Cerberus) its scripted kill done to the partner's V
