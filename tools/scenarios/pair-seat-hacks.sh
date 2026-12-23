@@ -1,4 +1,4 @@
-# Two games: our V (the host) drives, the partner's V beside it scans and quickhacks from its seat with the game's own keys and panel: an enemy with the car standing, one with the car driving off, a car; no slow motion, our ride never the target, the hacks ours to run; then its seat's gun still works, and out of the car it scans and hacks as on foot
+# Two games: our V (the host) drives, the partner's V beside it scans and quickhacks from its seat with the game's own keys and panel: an enemy with the car standing, one with the car driving off, a car; no slow motion, our ride never the target, the hacks ours to run; then its seat's gun still works, out of the car it scans and hacks as on foot, and back in with the scanner on the slow motion ends
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # vehicle-combat.md, "Quickhacks from the passenger's seat". The partner's V
@@ -96,6 +96,13 @@ pgame pilot run tools/pilot/routines/seat-hack-npc.pilot >"$out/pilot-foot.log" 
   fail "the partner's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-foot.log" | tail -2 | tr '\n' ' ')"
 expect_partner 'test query: scan = scanner on, target npc [0-9]+ [0-9.]+ m, panel open, slowed true, rides false' 5
 expect_partner 'hacks: our upload of .* on proxy [0-9]+ sent to the host' 10
+# ---- into the seat with the scanner on: its slow motion ends there ----
+pmark
+pgame pilot run tools/pilot/routines/seat-hack-board.pilot >"$out/pilot-board.log" 2>&1 ||
+  fail "the partner's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-board.log" | tail -2 | tr '\n' ' ')"
+expect_partner 'test query: scan = scanner on, .*, slowed true, rides false' 5
+expect_partner 'test query: scan = scanner (on|off), .*, slowed false, rides true' 5
+pcmd vehicle unride
 cmd npc hostile clear
 cmd god off
 pcmd god off

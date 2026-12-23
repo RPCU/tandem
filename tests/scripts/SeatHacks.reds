@@ -55,6 +55,12 @@ public class VmHud extends HUDManager {
     return null;
   }
 
+  // (The game's calls a method on no target when there is none, which the
+  // game's script VM lets pass and this one does not.)
+  public func SetNewTarget(newTarget: ref<HUDActor>) -> Bool {
+    return this.TandemVmTake(newTarget);
+  }
+
   public func Know(id: EntityID) -> Void {
     let actor = new HUDActor();
     HUDActor.Construct(actor, id, HUDActorType.PUPPET, HUDActorStatus.REGISTERED, ActorVisibilityStatus.VISIBLE);
@@ -62,8 +68,20 @@ public class VmHud extends HUDManager {
   }
 }
 
+// The session's system, our player id the test's.
+public class VmRideSystem extends VmTandemSystem {
+  public func You() -> Uint32 {
+    return Cast<Uint32>(TandemVmGetInt("you"));
+  }
+}
+
 // Core's answers (core/src/vehicle_combat.cpp).
 public abstract class VmStubsSeatHacks {
+  // The game's own build (no debug overlay).
+  public static func IsFinal() -> Bool {
+    return true;
+  }
+
   public static func TandemWheels_RidesWithPartner(session: Bool, seated: Bool, driving: Bool, driver: Uint32, owner: Uint32) -> Bool {
     return session && seated && !driving && (driver != 0u || owner != 0u);
   }
@@ -74,6 +92,16 @@ public abstract class VmStubsSeatHacks {
     }
     return panel && there && metres <= 100.0 && lost <= 1.5 ? 1 : 2;
   }
+}
+
+@addMethod(HUDManager)
+public final func TandemVmTake(actor: ref<HUDActor>) -> Bool {
+  if this.m_currentTarget == actor {
+    return false;
+  }
+  this.m_lastTarget = this.m_currentTarget;
+  this.m_currentTarget = actor;
+  return true;
 }
 
 @addMethod(HUDManager)
@@ -99,7 +127,8 @@ public class TandemVmTestSeatHacks {
     VmScene.Car(7003ul, t"Vehicle.Test", at);
     VmScene.Npc(7004ul, t"Character.Test", new Vector4(20.0, 0.0, 0.0, 1.0));
     VmScene.Npc(7005ul, t"Character.Test", new Vector4(40.0, 0.0, 0.0, 1.0));
-    let system = VmTandemSystem.Register();
+    let system = new VmRideSystem();
+    TandemVmSet("system:TandemSystem", system);
     system.Puppet(1u, partner);
     system.vmCopyOwner = 1u;
     let mounting = new VmMounting();
@@ -153,6 +182,8 @@ public class TandemVmTestSeatHacks {
     let none = TandemVmTestSeatHacks.Id(0ul);
     let car = TandemVmTestSeatHacks.Id(7003ul);
     let near = TandemVmTestSeatHacks.Id(7004ul);
+    let ride = GameInstance.FindEntityByID(GetGameInstance(), car) as VehicleObject;
+    TandemVmAssert(!ride.CanRevealRemoteActionsWheel(), "no panel on our ride");
     hud.TandemVmLook(car, car);
     TandemVmAssert(!hud.HasCurrentTarget(), "our ride is no target");
     hud.TandemVmLook(car, near);

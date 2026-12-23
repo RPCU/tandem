@@ -1918,7 +1918,7 @@ held no weapon, melee 0`, every report). [2.51-offline]
   physics: a move from an update of ours there is what the engine does
   itself. [2.5-static]
 
-### 13.470 A passenger may scan and quickhack: nothing in 2.51's scripts, TweakDB or input files refuses it (2026-12-24, `final-2.51.reds`, `tweakdb_ep1.bin` and the install's `r6/config/inputContexts.xml` read; not run)
+### 13.470 A passenger may scan and quickhack: nothing in 2.51's scripts, TweakDB or input files refuses it (2026-12-24, `final-2.51.reds`, `tweakdb_ep1.bin` and the install's `r6/config/inputContexts.xml` read; seen in game the same night)
 
 - **Keys.** The contexts `VehiclePassenger` and `VehicleCombat` (leaning
   out) both include `VisionActions` (`VisionHold`, `VisionToggle`, `Ping`).
@@ -1944,5 +1944,11 @@ held no weapon, melee 0`, every report). [2.51-offline]
 - **Time.** `TimeDilationFocusModeDecisions.ShouldActivate` refuses only the
   vehicle state 4 (getting in or out): a passenger's scanner slows the world
   to 0.03 and V to 0.1 as on foot. [2.51-offline]
-- **Open**: whether the look (`GetLookAtObject`, the scanner's target)
-  passes through the body of the vehicle V sits in: native.
+- **In game** (2026-12-24 00:39, a passenger in a partner's standing car
+  copy, `tools/pilot` holding Tab and pressing F): the scanner opened, and
+  three programs of the panel uploaded one after the other to an NPC 11.5 m
+  ahead through the windscreen; the world at 0.03 meanwhile. The
+  scanner's target was the NPC, while `GetLookAtObject(player, false,
+  false)` answered V's own car at 0.52 m, and with line of sight and
+  transparent things ignored (`true, true`) nothing. A side window, a
+  moving car, a car or a camera as the target: not seen. [2.51-tested]

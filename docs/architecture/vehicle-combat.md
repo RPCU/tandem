@@ -302,9 +302,10 @@ panel, costs, upload times and rules, seated or leaning out with its gun.
 2.51's files refuse a passenger nothing (research
 [`vehicles.md`](../research/engine/vehicles.md) §13.470), and the hacks
 reach the partner by the paths of a hack on foot ([`combat.md`](combat.md),
-[`devices.md`](devices.md)): no message is new. **Not run in game yet**
-(scenarios `pair-seat-hacks`, `pair-seat-hacks-camera`); whether the look
-passes through our own car's body is the engine's.
+[`devices.md`](devices.md)): no message is new. Seen in game before what is
+ours below (2026-12-24, a standing car, three uploads on an enemy through
+the windscreen); **what is ours has not run yet** (scenarios
+`pair-seat-hacks`, `pair-seat-hacks-camera`).
 
 Ours, only while our V rides so (`vehiclecombat::RidesWithPartner`: in a
 session, seated, not at the wheel, a partner at it or the body a player's
