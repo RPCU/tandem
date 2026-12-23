@@ -123,6 +123,10 @@
 //                        ; game's despawn, once nobody looks), off (ini only)
 //   saves = on           ; off: this game never saves (a test game: locked from
 //                        ; its first tick until it ends) (ini only)
+//   test = off           ; on: a test game (only the test roles of tools/game.sh
+//                        ; and tools/instance.sh write it): its test-only code
+//                        ; runs, the New Game pages driving themselves
+//                        ; (NewGameTest.reds) (ini only)
 //   vehicle_move = kinematic ; how the vehicles other games run (their cars,
 //                        ; their traffic) are moved here: kinematic (a kinematic
 //                        ; body the engine puts where its owner says), teleport
@@ -330,6 +334,10 @@ struct Config {
   std::string vehicleMove{"kinematic"};
   // off: a test game, which never saves (tools/instance.sh, tools/game.sh).
   bool saves{true};
+  // on: a test game (the test roles of tools/game.sh, tools/instance.sh),
+  // whatever its saves: test-only code runs (NewGameTest.reds). Never on in
+  // a player's game.
+  bool test{false};
   // Where it was read from (the settings page writes there).
   std::filesystem::path file;
   // What a guest's game does once it is out of a session (Saves.reds).

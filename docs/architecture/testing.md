@@ -490,7 +490,8 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
 - **A new game, unattended** (`coop-new-host`, `coop-new-guest`): after
   the co-op menu's pick, `new_game` takes each New Game page with the
   game's defaults through its own controller (`coop newv next`,
-  `scripts/tandem/NewGameTest.reds`, on a test game only: `saves = off`;
+  `scripts/tandem/NewGameTest.reds`, on a test game only: `test = on`, which
+  only the test roles write and `saves=on` keeps;
   `DIFFICULTY`, `LIFEPATH`, `BODY` pick others), no key; `answer_choices REGEX SECS [CMD…]` takes the first option of
   any dialogue choice up (`test choice`, then F) until the line comes,
   asking CMD again each round when given: a lifepath's opening scene may

@@ -42,9 +42,9 @@ private let m_tandemPending: Bool;
 @wrapMethod(BaseCharacterCreationController)
 protected cb func OnInitialize() -> Bool {
   let result = wrappedMethod();
-  // A test game only (the test roles' `saves = off`, as TandemSystem
-  // .LockTestSaves reads it): a player's pages get nothing of ours.
-  if Equals(TandemNative.Setting("saves"), "off") && this.GetSystemRequestsHandler().IsPreGame() {
+  // A test game only (the test roles' `test = on`, kept when a scenario
+  // turns saves on): a player's pages get nothing of ours.
+  if Equals(TandemNative.Setting("test"), "on") && this.GetSystemRequestsHandler().IsPreGame() {
     this.TandemNewVTicker();
   }
   return result;
