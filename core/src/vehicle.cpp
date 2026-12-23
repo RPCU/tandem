@@ -188,9 +188,11 @@ bool Sane(const proto::VehicleState &state) {
   constexpr float kWorld = 1.0e6f;
   const auto &at = state.position;
   const auto &turn = state.orientation;
-  return Finite(at) && Finite(state.velocity) && std::abs(at.x) < kWorld &&
-         std::abs(at.y) < kWorld && std::abs(at.z) < kWorld && std::isfinite(turn.i) &&
-         std::isfinite(turn.j) && std::isfinite(turn.k) && std::isfinite(turn.r);
+  constexpr float kFastest = 1000.f; // m/s: no car's, nor any shot's
+  return Finite(at) && Finite(state.velocity) && Length(state.velocity) < kFastest &&
+         std::abs(at.x) < kWorld && std::abs(at.y) < kWorld && std::abs(at.z) < kWorld &&
+         std::isfinite(turn.i) && std::isfinite(turn.j) && std::isfinite(turn.k) &&
+         std::isfinite(turn.r);
 }
 
 // The turning a state carries on with: from the state before it, when near
@@ -236,10 +238,15 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
   // driver's at a wall) goes on: the copy keeps settling, never put. "Where":
   // off by less than a speed too small to owe (kOwedMs) covers in a usual
   // gap, whatever the gap (a car parked 20 s and moved 8 m is elsewhere).
+  // Nor is a car heard again on the way its guess drew, short of the
+  // guess's end (OnGuessedPath): the guess ran on, the car did not (the
+  // driver's game froze: its world moved a step while its clock ran; at
+  // 2 m/s a 0.3 s freeze was put 0.36 m back, at 5 m/s 0.8 s 1.98 m): it is
+  // where we thought it could be, eased back, not put.
   if (!m_asBefore && !m_samples.empty() &&
       Seconds(m_samples.back().timeUs, state.timeUs) > GuessLastsS()) {
     const float apart = Length(Minus(state.position, ReferenceAt(state.timeUs).position));
-    if (apart > kOwedMs * m_gapS) {
+    if (apart > kOwedMs * m_gapS && !OnGuessedPath(state, apart)) {
       pushed = {.restart = Restart::NewStream,
                 .gapS = Seconds(m_samples.back().timeUs, state.timeUs),
                 .apartM = apart};
@@ -257,6 +264,38 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
   while (m_samples.size() > kMaxSamples)
     m_samples.pop_front();
   return pushed;
+}
+
+bool VehicleTrack::OnGuessedPath(const proto::VehicleState &state, float apart) const {
+  if (m_samples.empty() || apart >= kMaxBlendM)
+    return false;
+  // The guess's way from the newest state to the new one's moment, in
+  // pieces (it turns as the car turned): the new state within kOnPathM of it.
+  constexpr int kPieces = 16;
+  const auto from = m_samples.back().timeUs;
+  const auto span = state.timeUs - from;
+  auto a = m_samples.back().position;
+  for (int k = 1; k <= kPieces; ++k) {
+    const auto b = ReferenceAt(from + span * static_cast<std::uint64_t>(k) / kPieces).position;
+    const auto ab = Minus(b, a);
+    const float length2 = DotV(ab, ab);
+    const float t =
+        length2 > 0.f ? std::clamp(DotV(Minus(state.position, a), ab) / length2, 0.f, 1.f) : 0.f;
+    if (Length(Minus(state.position, Plus(a, Scaled(ab, t)))) <= kOnPathM)
+      return true;
+    a = b;
+  }
+  // Past the guess's end, short of where its speed would have taken it:
+  // its states were lost while the car drove on (the guess eases down to a
+  // stand, the car did not; at 4 m/s 0.8 s lost was put 1.73 m on, 0.4.0
+  // 0.17 m; the C++ review).
+  const auto &last = m_samples.back();
+  const auto on = Plus(last.position, Scaled(last.velocity, static_cast<float>(span) / 1e6f));
+  const auto ab = Minus(on, a);
+  const float length2 = DotV(ab, ab);
+  const float t =
+      length2 > 0.f ? std::clamp(DotV(Minus(state.position, a), ab) / length2, 0.f, 1.f) : 0.f;
+  return Length(Minus(state.position, Plus(a, Scaled(ab, t)))) <= kOnPathM;
 }
 
 float VehicleTrack::GuessLastsS() const {

@@ -116,6 +116,11 @@ public:
   // (taken in the frames after) from this much (m/s); less goes to the
   // correction.
   static constexpr float kOwedMs = 0.5f;
+  // A state heard after its guess ran out, this near the way the guess drew
+  // (short of its end: a frozen driver's car), or past its end on the line
+  // the car's speed would have taken it (its states lost), goes on the
+  // stream (Push, OnGuessedPath): not a car elsewhere.
+  static constexpr float kOnPathM = 0.25f;
   static constexpr float kSnapM = 20.f;
   static constexpr float kTurnSnapRad = 1.f;
   // Given no step (tests; a game whose engine time we cannot read), a
@@ -189,6 +194,7 @@ public:
   // state later than that, and not where the guess holds the car, starts a
   // new stream (Push).
   float GuessLastsS() const;
+  bool OnGuessedPath(const proto::VehicleState &state, float apart) const;
   // From `a` to `b` faster than both their speeds by more than the cubic
   // allows (Between), over kMaxFrameS at least (a stamp and its world
   // differ by up to one engine step): a jump of the car, put there, never
