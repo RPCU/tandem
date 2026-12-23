@@ -48,7 +48,6 @@ public class TandemScaling {
   // The owners' word: how many players each of their NPCs is scaled for.
   private let m_words: array<Uint32>;
   private let m_wordCounts: array<Int32>;
-  private let m_last: Float;
   private let m_lastProxies: Float;
   // For the report: NPCs scaled now, changes since the session's start.
   private let m_changes: Int32;
@@ -56,15 +55,6 @@ public class TandemScaling {
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
-  }
-
-  // Owner: twice a second (TandemNpcs.Share asks each round).
-  public func Due(now: Float) -> Bool {
-    if now - this.m_last < 0.5 {
-      return false;
-    }
-    this.m_last = now;
-    return true;
   }
 
   private func Entry(npc: Uint32, id: EntityID) -> ref<TandemScaled> {
