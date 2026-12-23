@@ -2,8 +2,8 @@
 // sent with, from the arm cyberware it wears (TandemArms.GroupOf), against
 // core's rule (puppets::ArmsGroup, core/src/puppet_rules.cpp).
 
-// The rules as core/src/puppet_rules.cpp answers them; the records each
-// test sets (TandemVmSet "weapon:<record>").
+// The rules as core/src/puppet_rules.cpp answers them. The records each test
+// sets are what TweakDBInterface.Get*Record finds ("record:<id>").
 public abstract class VmStubsArms {
   public static func TandemPuppetRules_ArmsGroup(holstered: String) -> String {
     if Equals(holstered, "holstered_mantis") || Equals(holstered, "holstered_strong") || Equals(holstered, "holstered_nanowire") || Equals(holstered, "holstered_launcher") {
@@ -21,10 +21,6 @@ public abstract class VmStubsArms {
       return hidden ? 2 : 0;
     }
     return !hidden || now >= armsCheckAt ? 1 : 0;
-  }
-
-  public static func TweakDBInterface_GetWeaponItemRecord(path: TweakDBID) -> ref<WeaponItem_Record> {
-    return TandemVmGet("weapon:" + TDBID.ToStringDEBUG(path)) as WeaponItem_Record;
   }
 }
 
@@ -56,7 +52,7 @@ public class TandemVmTestArms {
       holstered.vmAppearance = appearance;
       arms.vmHolstered = holstered;
     }
-    TandemVmSet("weapon:" + TDBID.ToStringDEBUG(record), arms);
+    TandemVmSet("record:" + TDBID.ToStringDEBUG(record), arms);
   }
 
   // Each of the game's four arm cyberware sends its own arms; none worn, one
