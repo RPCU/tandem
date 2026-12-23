@@ -32,6 +32,12 @@ public abstract class TandemWorldCommands {
       if IsDefined(system.m_traffic) {
         system.m_traffic.ListReport();
       }
+    } else if Equals(command, "street leave untracked") {
+      // (test) every spawned vehicle body off our lists, left by an older
+      // build in this world, left over to go once settled and out of sight.
+      if IsDefined(system.m_traffic) {
+        system.m_traffic.LeaveUntracked();
+      }
     } else if Equals(command, "street lanes") {
       // (test) our driven traffic round our V, and what stopped for whom.
       if IsDefined(system.m_traffic) {

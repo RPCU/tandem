@@ -506,15 +506,22 @@ public class TandemTraffic {
   public func End() -> Void {
     let none: array<Vector4>;
     TandemWheels.SetPartnerPlaces(none);
+    let entities = GameInstance.GetDynamicEntitySystem();
+    let kept = 0;
     for car in this.m_cars {
       if !car.mine {
         this.Retire(car);
       } else {
+        // A body we spawned that became ours (handed over, inherited): it
+        // goes once settled and out of sight (LeaveSpawned).
+        kept += this.LeaveSpawned(car) ? 1 : 0;
         // One stopped in its lane for a partner on foot drives on (left in
         // the crowd's "stop" pattern it stood there for as long as it lived).
         this.Unyield(car);
       }
     }
+    let spawned = entities.GetTaggedIDs(n"Tandem.Traffic");
+    TandemNative.Log(s"street: session over: \(kept) vehicle(s) of ours on bodies we spawned left over to go, \(ArraySize(spawned)) spawned vehicle bodies in all");
     ArrayClear(this.m_cars);
     ArrayClear(this.m_taken);
     // (the next session notes the vehicle our V sits in again: Tick)
@@ -534,6 +541,27 @@ public class TandemTraffic {
     this.m_heldBack = 0;
     this.m_swapped = 0;
     this.m_removed = 0;
+  }
+
+  // A car of ours on a body we spawned (a proxy handed over to us, or
+  // inherited from a player that is gone) leaving our street: spawned
+  // always, nothing else would ever take that body out of our world (nine,
+  // then sixteen such cars stood about the host after two leaves, and its
+  // street thinned: pair-partner-riders 2026-12-23). It goes as a body
+  // someone sat in does: once nobody is in it for 5 s and out of our sight
+  // (Leftovers.reds, the plugin's gated removal). Not a car a player took
+  // or claimed, nor a quest's. True when left over.
+  private func LeaveSpawned(car: ref<TandemCar>) -> Bool {
+    if !car.mine || car.claimed || ArrayContains(this.m_taken, car.body) || !GameInstance.GetDynamicEntitySystem().IsManaged(car.body) {
+      return false;
+    }
+    let body = TandemTraffic.Body(this.m_game, car.body);
+    let system = TandemSystem.Of(this.m_game);
+    if IsDefined(body) && body.IsQuest() || !IsDefined(system) {
+      return false;
+    }
+    system.Leftovers().AddLeft(car.body, system.Now(), "a car of ours on a body we spawned");
+    return true;
   }
 
   // The session is over (TandemSystem.EndSession, after End): the bodies
@@ -2181,10 +2209,11 @@ public class TandemTraffic {
       if TandemTrafficRules.KeptShared(car.mine, car.seen) {
         ArrayPush(kept, car);
       } else {
-        // Out of everyone's range: a car of our world like any other (a
-        // proxy we had woken up stays one of our spawned entities: it may
-        // have a driver, so it is left as it is, never reused as a proxy).
+        // Out of everyone's range: a car of our world like any other. One
+        // on a body we spawned (handed over or inherited) is nobody's
+        // else: it goes once settled and out of sight (LeaveSpawned).
         this.Unyield(car);
+        this.LeaveSpawned(car);
         TandemStreet.SendGone(car.id, 0);
         TandemNative.LogDebug(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) no longer shared: \(this.GoneWhy(car))");
       }
@@ -2657,6 +2686,80 @@ public class TandemTraffic {
       }
     }
     TandemNative.Log(s"street list: \(ArraySize(this.m_cars)) vehicle(s), \(bodies) with a body, \(unshared) of our own unshared within \(TandemTraffic.DropRange()) m, \(burnt) proxies wrecked here only; in sight within 50 m since the start: \(this.m_popIn) came (\(this.m_dissolved) dissolved in), \(this.m_popOut) went, \(this.m_popWaited) removal round(s) of ours waited for it; \(this.m_keptInTraffic) hand-over(s) refused, our traffic driving the car");
+    this.SpawnedReport(here);
+  }
+
+  // (street list) The vehicle bodies tandem spawned (tag Tandem.Traffic:
+  // proxies, and the ones that became ours, handed over or inherited) and
+  // the NPC bodies (Tandem.Proxy) still in our world: spawned always
+  // (alwaysSpawned), a body of ours off our list is never deleted in this
+  // world (ShareOurs, End). Whether they pile up from session to session,
+  // and how near: the thin street of joins 3 to 5 (pair-partner-riders,
+  // 2026-12-23).
+  private func SpawnedReport(here: Vector4) -> Void {
+    let entities = GameInstance.GetDynamicEntitySystem();
+    let ids = entities.GetTaggedIDs(n"Tandem.Traffic");
+    let system = TandemSystem.Of(this.m_game);
+    let listed = 0;
+    let off = 0;
+    let left = 0;
+    let near = 0;
+    let seated = 0;
+    for id in ids {
+      if this.Listed(id) {
+        listed += 1;
+      } else {
+        let body = TandemTraffic.Body(this.m_game, id);
+        if IsDefined(body) {
+          off += 1;
+          left += IsDefined(system) && IsDefined(system.Leftovers().Find(id)) ? 1 : 0;
+          near += Vector4.Distance(body.GetWorldPosition(), here) <= 150.0 ? 1 : 0;
+          seated += this.Seated(body, true) > 0 ? 1 : 0;
+        }
+      }
+    }
+    let npcs = entities.GetTaggedIDs(n"Tandem.Proxy");
+    TandemNative.Log(s"street list: spawned bodies: \(ArraySize(ids)) vehicle(s) (\(listed) on our list, \(off) in our world off it: \(left) left over to go, \(off - left) nobody tracks; \(near) within 150 m of our V, \(seated) with someone seated), \(ArraySize(npcs)) NPC(s)");
+  }
+
+  // (test: `street leave untracked`) the spawned vehicle bodies no list of
+  // ours holds (left by a build before LeaveSpawned, in a world never
+  // loaded since), left over to go once settled and out of sight.
+  public func LeaveUntracked() -> Void {
+    let system = TandemSystem.Of(this.m_game);
+    if !IsDefined(system) {
+      return;
+    }
+    let ids = GameInstance.GetDynamicEntitySystem().GetTaggedIDs(n"Tandem.Traffic");
+    let left = 0;
+    for id in ids {
+      if !this.Listed(id) && !IsDefined(system.Leftovers().Find(id)) {
+        system.Leftovers().AddLeft(id, system.Now(), "a spawned car nobody tracked");
+        left += 1;
+      }
+    }
+    TandemNative.Log(s"street leave untracked: \(left) spawned vehicle body(ies) left over to go");
+  }
+
+  // A spawned body one of our lists holds: a vehicle shared, one kept for
+  // reuse, one a player took (its car copy's), one a player got into.
+  private func Listed(id: EntityID) -> Bool {
+    for car in this.m_cars {
+      if car.body == id {
+        return true;
+      }
+    }
+    for retired in this.m_retired {
+      if retired.body == id {
+        return true;
+      }
+    }
+    for adopted in this.m_adopted {
+      if adopted.body == id {
+        return true;
+      }
+    }
+    return ArrayContains(this.m_taken, id);
   }
 
   // (test: `street lanes`) the cars we run that someone drives, nearest

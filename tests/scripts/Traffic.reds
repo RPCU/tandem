@@ -848,6 +848,43 @@ public class TandemVmTestTraffic {
     TandemVmAssert(!proxy.mine, "not ours");
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "refused, an AV our copy cannot fly"), "said why");
   }
+
+  // A car of ours on a body we spawned (handed over, or inherited from a
+  // player that is gone) never stays in our world untracked (nine, then
+  // sixteen such stood about the host after two leaves, pair-partner-riders
+  // 2026-12-23): out of everyone's reach, or at the session's end, it is
+  // left over, to go once settled and out of sight. One of our world's own
+  // stays, and so does one a player took.
+  public static func TestASpawnedCarOfOursIsLeftOver() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let spawned = VmTraffic.Ours(1u, 8701ul, new Vector4(0.0, 160.0, 0.0, 1.0));
+    TandemVmSetNative(GameInstance.FindEntityByID(GetGameInstance(), spawned.body), "managed", ToVariant(true));
+    traffic.VmTestAdd(spawned);
+    let own = VmTraffic.Ours(2u, 8702ul, new Vector4(0.0, 170.0, 0.0, 1.0));
+    traffic.VmTestAdd(own);
+    traffic.VmTestShare(system);
+    TandemVmEqualInt(ArraySize(traffic.VmTestCars()), 0, "both out of reach: off our list");
+    TandemVmAssert(IsDefined(system.Leftovers().Find(spawned.body)), "the spawned one left over");
+    TandemVmAssert(!IsDefined(system.Leftovers().Find(own.body)), "our world's own left to the game");
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "a car of ours on a body we spawned goes once settled and out of sight"), "said");
+    // The session's end: a spawned one of ours in reach goes too; one a
+    // player took stays theirs.
+    let near = VmTraffic.Ours(3u, 8703ul, new Vector4(0.0, 20.0, 0.0, 1.0));
+    TandemVmSetNative(GameInstance.FindEntityByID(GetGameInstance(), near.body), "managed", ToVariant(true));
+    traffic.VmTestAdd(near);
+    let claimed = VmTraffic.Ours(4u, 8704ul, new Vector4(0.0, 25.0, 0.0, 1.0));
+    TandemVmSetNative(GameInstance.FindEntityByID(GetGameInstance(), claimed.body), "managed", ToVariant(true));
+    claimed.claimed = true;
+    traffic.VmTestAdd(claimed);
+    traffic.End();
+    TandemVmAssert(IsDefined(system.Leftovers().Find(near.body)), "the session over: the spawned one left over");
+    TandemVmAssert(!IsDefined(system.Leftovers().Find(claimed.body)), "one a player claimed stays");
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "street: session over: 1 vehicle(s) of ours on bodies we spawned left over to go"), "counted");
+  }
 }
 
 // An AV of the scene (AVObject): none of the game's, flown by nothing here.
