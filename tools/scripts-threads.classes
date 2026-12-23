@@ -159,6 +159,7 @@ UploadFromNPCToPlayerListener < QuickHackUploadListener < ActionUploadListener <
 VehicleComponent < ScriptableDeviceComponent < DeviceComponent < GameComponent < IComponent < IScriptable
 VehicleComponentPS < ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable
 VehicleObject < GameObject < GameEntity < Entity < IScriptable
+VehicleTransition < DefaultTransition < StateFunctor < IScriptable
 Vendor < IScriptable
 VendorDataManager < IScriptable
 VendorHubMenuGameController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
