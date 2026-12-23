@@ -28,6 +28,10 @@ public class VmStubs {
 
   public static func TandemNative_LogDebug(text: String) -> Void {}
 
+  // The frame cost's marks and counts (plugin/src/perf.hpp): nothing to time.
+  public static func TandemNative_PerfMark(section: Int32) -> Void {}
+  public static func TandemNative_PerfNote(note: Int32, value: Int32) -> Void {}
+
   // The warning line is free in every test: a notice is written at once.
   public static func TandemNoticeLine_Push(key: String, text: String, kind: Int32, seconds: Float, importance: Int32) -> Bool {
     return true;

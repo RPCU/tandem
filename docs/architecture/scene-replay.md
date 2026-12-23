@@ -975,7 +975,15 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   host's talk with Viktor, our copy's own talk choices stood on our choice
   widget with the host's hub shown here, nine options, four of them twice
   (the listen showcase's takes 1 and 2, 2026-12-23: a guest 2.6 m from
-  him; the same in any talk, not the test's way of starting it).
+  him; the same in any talk, not the test's way of starting it). Nine
+  options again on the host's own hub (sent so, shown so here: listen-26,
+  2026-12-23) was the test's: Viktor's talk had started itself for the host
+  at vik-garage and `story scene play` played it a second time, each
+  play's choices joined in one hub. A scene that plays already is refused
+  since (`scenetest.cpp`, its node run within 10 s: `scene play: refused:
+it plays already`), and a hub that holds an option twice is said
+  (`choice: … repeats an option`, `Dialogue.reds` SayRepeat), which
+  pair-listen-host rejects on both games.
   `listen: our conversation's hub up|gone` logs the owner's hub. The
   scene playing is the one whose node the quest hook let run: a node the
   freeze refuses is none (a guest near the host, Viktor's refused

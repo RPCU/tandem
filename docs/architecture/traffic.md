@@ -320,7 +320,9 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   van and the gangs' parked cars at the test field). Where another game
   runs our area, ours within 2.5 m of a car of its record that game
   announced leaves the share and becomes that car's proxy body
-  (`street: vehicle N … our body its proxy now`): its copy goes from the
+  (`street: vehicle N … our body its proxy now`; ours keeps no body, so
+  it is never left over: the leftovers removed such a body, a body handed
+  over to us, and the pair's check spawned it again, riderec2 2026-12-23): its copy goes from the
   others' screens, and the one body here moves as the owner says (driven
   off or rammed there). A bodiless parked proxy within 2.5 m of a car of its
   record of ours nobody is shown takes it as its body

@@ -16,6 +16,7 @@
 #include "engine/posestream.hpp"
 #include "engine/quests.hpp"
 #include "engine/radio_song.hpp"
+#include "engine/record_watch.hpp"
 #include "engine/riders.hpp"
 #include "engine/scenes.hpp"
 #include "engine/scenetest.hpp"
@@ -54,6 +55,11 @@
 #include <filesystem>
 #include <format>
 #include <string>
+
+namespace tandem::plugin {
+// hostworld_natives.cpp: the V record's last write made before the unload.
+void StopVRecordWriter();
+} // namespace tandem::plugin
 
 namespace {
 const RED4ext::v1::Sdk *g_sdk{};
@@ -133,6 +139,9 @@ bool OnRunningUpdate(RED4ext::CGameApplication *) {
   // The radio's songs, once the audio metadata names them: their posts ask
   // the sound engine for their point (engine/radio_song.cpp).
   tandem::plugin::engine::RunRadioSong();
+  // A test game: a few TweakDB records' reference counts, once a second, a
+  // session started or not (engine/record_watch.hpp).
+  tandem::plugin::engine::WatchRecordCounts(tandem::plugin::Runtime::Get().config.test);
   // Once, at the first frame: what of the engine this game lets us use
   // (engine/access.hpp). A blocked plugin touches nothing and checks nothing.
   if (!tandem::plugin::engine::AccessChecked() && !tandem::plugin::Runtime::Get().Blocked()) {
@@ -271,6 +280,8 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     tandem::plugin::campaign::SetFile(files.campaigns);
     tandem::plugin::ConfigureComms(runtime.config);
     log::SetLevel(static_cast<log::Level>(runtime.config.logLevel));
+    // A test game logs each slow tick on its own line (perf.hpp).
+    tandem::plugin::Perf::Get().SetSlowTicks(runtime.config.test);
     if (const auto text = Environment(tandem::instance::kPortVariable); !text.empty()) {
       // Digits are ASCII; anything else is refused by ParsePort.
       std::string narrow;
@@ -443,6 +454,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
   case RED4ext::v1::EMainReason::Unload:
     Observer::Get().Shutdown();
     filework::Stop();
+    StopVRecordWriter();
     stall::Stop();
     Runtime::Get().Stop();
     // A name still being looked up runs in this DLL (tandem/lookup.hpp):

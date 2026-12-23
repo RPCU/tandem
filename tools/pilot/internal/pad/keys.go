@@ -151,9 +151,12 @@ func (m Keymap) String() string {
 // KeyDevice plays the pad on a keyboard and a mouse: the left stick is
 // W A S D (each key down past a third of the axis), the right stick moves
 // the pointer for as long as it is held, at Look pixels a second at full
-// deflection. A trigger is its binding, down past half way. It cannot
-// steer a car by the triggers' travel: drive with AutoDrive (act autodrive)
-// on this device.
+// deflection. A trigger is its binding, down past half way. While V drives
+// (Driving), the pedals and the wheel are keys, the game's defaults: RT is
+// gas (W), LT the brake (S), the left stick's x the steering (A, D), each
+// held for its share of every Pulse where less than a full pedal or a full
+// turn is asked, so that a speed can be held (the triggers' mouse buttons
+// fired the gun and the car never moved, 2026-12-23).
 type KeyDevice struct {
 	mu      sync.Mutex
 	out     Keys
@@ -166,6 +169,12 @@ type KeyDevice struct {
 	l3      bool // sprint: Shift is latched while V moves
 	latched bool
 	residue [2]float64
+	// driving: the pedals (gas, brake 0..1) and the wheel (-1..1, + right)
+	// as keys held for their share of each Pulse from since
+	driving bool
+	pedals  [3]float64
+	since   time.Time
+	now     func() time.Time
 	stop    chan struct{}
 	stopped chan struct{}
 }
@@ -174,7 +183,7 @@ type KeyDevice struct {
 // right stick, in pixels a second; tick how often the pointer moves.
 func NewKeyDevice(out Keys, keymap Keymap, look float64, tick time.Duration) *KeyDevice {
 	d := &KeyDevice{
-		out: out, keymap: keymap, look: look, keys: map[uint32]bool{},
+		out: out, keymap: keymap, look: look, keys: map[uint32]bool{}, now: time.Now,
 		stop: make(chan struct{}), stopped: make(chan struct{}),
 	}
 	go d.loop(tick)
@@ -191,6 +200,9 @@ func (d *KeyDevice) loop(tick time.Duration) {
 			return
 		case <-ticker.C:
 			d.mu.Lock()
+			if d.driving {
+				_ = d.pulseLocked()
+			}
 			if d.right != [2]float64{} {
 				step := d.look * tick.Seconds()
 				// y up on the stick is the pointer going up: X's y grows down.
@@ -254,11 +266,71 @@ func (d *KeyDevice) Button(b Button, down bool) error {
 	return d.bind(binding, down)
 }
 
-// Stick moves: the left one presses W A S D, the right one moves the
-// pointer (in loop).
+// Pulse is how often a pedal or the wheel held for a share is pressed again.
+const Pulse = 200 * time.Millisecond
+
+// The pedals' and the wheel's keys while driving.
+const (
+	gas = iota
+	brake
+	wheel
+)
+
+// Driving: V drives (on) or no longer (off). On: the pedals and the wheel
+// are W, S, A and D held for their share of each Pulse; the triggers'
+// own bindings let go. Off: those keys let go.
+func (d *KeyDevice) Driving(on bool) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.driving == on {
+		return nil
+	}
+	d.driving = on
+	d.pedals = [3]float64{}
+	d.since = d.now()
+	var first error
+	for _, b := range d.keymap.Triggers {
+		if b != (Binding{}) {
+			if err := d.bind(b, false); err != nil && first == nil {
+				first = err
+			}
+		}
+	}
+	if err := d.pulseLocked(); err != nil && first == nil {
+		first = err
+	}
+	return first
+}
+
+// pulseLocked presses each pedal's and the wheel's key for its share of
+// the Pulse now is in: a share past 0.95 is held, one under 0.05 never.
+func (d *KeyDevice) pulseLocked() error {
+	phase := float64(d.now().Sub(d.since)%Pulse) / float64(Pulse)
+	held := func(share float64) bool {
+		return d.driving && (share >= 0.95 || share > 0.05 && phase < share)
+	}
+	var first error
+	keep := func(err error) {
+		if err != nil && first == nil {
+			first = err
+		}
+	}
+	keep(d.key('w', held(d.pedals[gas])))
+	keep(d.key('s', held(d.pedals[brake])))
+	keep(d.key('d', held(d.pedals[wheel])))
+	keep(d.key('a', held(-d.pedals[wheel])))
+	return first
+}
+
+// Stick moves: the left one presses W A S D (while driving: the wheel's A
+// and D), the right one moves the pointer (in loop).
 func (d *KeyDevice) Stick(s Stick, x, y float64) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if s == LeftStick && d.driving {
+		d.pedals[wheel] = x
+		return d.pulseLocked()
+	}
 	if s == RightStick {
 		d.right = [2]float64{x, y}
 		if x == 0 && y == 0 {
@@ -292,10 +364,19 @@ func (d *KeyDevice) Stick(s Stick, x, y float64) error {
 	return first
 }
 
-// Trigger presses the trigger's binding past half way.
+// Trigger presses the trigger's binding past half way; while driving, RT
+// is the gas and LT the brake.
 func (d *KeyDevice) Trigger(t Trigger, value float64) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.driving {
+		pedal := gas
+		if t == LT {
+			pedal = brake
+		}
+		d.pedals[pedal] = value
+		return d.pulseLocked()
+	}
 	binding := d.keymap.Triggers[t]
 	if binding == (Binding{}) {
 		if value <= 0.5 {
@@ -390,6 +471,7 @@ func (d *KeyDevice) sweepLocked() (string, error) {
 	}
 	d.right, d.left, d.residue = [2]float64{}, [2]float64{}, [2]float64{}
 	d.l3, d.latched = false, false
+	d.driving, d.pedals = false, [3]float64{}
 	sort.Strings(names)
 	return strings.Join(names, " "), first
 }

@@ -662,6 +662,9 @@ public native class TandemNative extends IScriptable {
   public static native func HookRan(name: CName)
   // tools/game.sh cmd threads, and a session's end: the hooks seen so far.
   public static native func ThreadsReport()
+  // (test) One more record for the record watch (a test game's counts of
+  // TweakDB records): 1 added, 0 watched already, -1 the list full.
+  public static native func WatchRecord(record: TweakDBID) -> Int32
   // Any thread: the game's loading screen shows (Loading.reds): the
   // watchdog and the observer take it as a pause.
   public static native func LoadingSign()
@@ -669,6 +672,10 @@ public native class TandemNative extends IScriptable {
   // that stop behind its world's rebuild are held, not a stall.
   public static native func SkipSign()
   public static native func PerfMark(section: Int32)
+  // A count for this tick (perf.hpp TickNote: 0 admitted, 1 attached, 2
+  // around, 3 tried, 4 scaled, 5 sampled, 6 listed, 7 known), named on a
+  // slow tick's line (test games).
+  public static native func PerfNote(note: Int32, value: Int32)
   public static native func PerfReport()
   public static native func InReach(player: Uint32, npc: Uint32, puppetAt: Vector4, npcAt: Vector4, limit: Float) -> Bool
   // Invites through tandem-relay: the host's join code ("K7Q-2M9", "" none
