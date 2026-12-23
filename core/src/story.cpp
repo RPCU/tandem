@@ -686,6 +686,28 @@ bool JoinGoesOn(std::int32_t role, std::int32_t state) {
   return role == 2 && state >= 1 && state <= 4;
 }
 
+bool OpeningHolds(std::int32_t tier, bool player, bool seated, bool mounted, bool covered) {
+  return tier >= 3 || !player || seated || mounted || covered;
+}
+
+std::int32_t OpeningStep(OpeningWatch &watch, bool held, float now, float since) {
+  if (held) {
+    watch.held = true;
+    watch.freeSince = 0.0f;
+  } else if (watch.freeSince <= 0.0f) {
+    watch.freeSince = std::max(now, 0.001f);
+  }
+  const bool free = !held && now - watch.freeSince >= kOpeningFreeFor;
+  const auto seconds = static_cast<std::int32_t>(std::round(now - since));
+  if (free && (watch.held || seconds >= kOpeningUnseen))
+    return watch.held ? kOpeningLetGo : kOpeningNoSign;
+  if (held && !watch.longPast && seconds >= kOpeningLong) {
+    watch.longPast = true;
+    return kOpeningGoesLong;
+  }
+  return kOpeningGoesOn;
+}
+
 std::int32_t GuestTier(std::int32_t hostFlags, std::int32_t hostTier, bool hostAway, bool ourAway) {
   if ((hostFlags & 8) != 0 || hostAway || ourAway)
     return 1;
