@@ -300,9 +300,11 @@ none; revives are checked on the reviver's side against a still body.
 share`, `npc follow`, `npc proxies`, `npc ledger`, `npc check`: a 101 ms
   tick in `npcs` named no part, riderec2 2026-12-23); the
   movement controllers, the pose read and write hooks and the net thread's
-  passes are timed where they run, and each log line written (`log write`,
-  its lock's wait included: every thread writes and flushes its lines
-  itself, the game thread too); the deepest each queue was when taken
+  passes are timed where they run, and each log line written (`log write`:
+  RED4ext's logger, which writes `red4ext/logs/tandem-*.log`, and our own
+  `TANDEM_LOG` file with its lock's wait; every thread writes its lines
+  itself, the game thread too; timing our file alone read 0.3 us, as no
+  instance sets `TANDEM_LOG`); the deepest each queue was when taken
   (`Runtime::QueueReport`). Once a minute and on `cmd perf`: `perf: script
 tick M ms mean, X ms max, N/s; sections (ms a tick): …; native:
 controller U us x N/s (max …), pose read …, pose write …, net pass …;
