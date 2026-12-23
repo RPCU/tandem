@@ -435,6 +435,112 @@ TEST_CASE("a copy moved by the engine's time runs at the car's speed through our
   }
 }
 
+namespace {
+struct Freezes {
+  int jumps{};          // frames whose drawn speed changed by more than 1.5 m/s
+  double worst{};       // the drawn speed's largest change in a frame, m/s
+  double off{};         // metres off the reference, at most
+  double longestOff{};  // seconds, the longest stretch more than 0.1 m off it
+  double slowest{99.0}; // the drawn speed's lowest, m/s
+};
+
+// The driver's game freezing 15 times in 60 s, 116 to 262 ms a frame, two
+// to four in a row (car041's ride, 2026-12-23, stamps 259192786802 to
+// 259193513814): its car's world moves the engine's 66 ms at most in such
+// a frame, so its states say 15 m/s while the car covers a third of that
+// road. The passenger at 30 fps (+-30 %), the car drawn 100 ms behind its
+// states, each 20 to 60 ms on the way.
+Freezes DriverFreezes(Copy copy) {
+  Lcg rng{23};
+  const auto speed = [](double t) { return 15.0 + 0.5 * std::sin(0.7 * t); };
+  std::vector<double> freezeAt;
+  for (double t = 3.0; freezeAt.size() < 15; t += rng.In(1.5, 5.0)) {
+    const int run = static_cast<int>(rng.In(1.0, 4.99));
+    for (int i = 0; i < run && freezeAt.size() < 15; ++i)
+      freezeAt.push_back(t + 0.3 * i);
+  }
+  struct Sent {
+    std::uint64_t arrivalUs;
+    proto::VehicleState state;
+  };
+  std::vector<Sent> sent;
+  std::uint32_t seq = 0;
+  double x = 0.0;
+  std::size_t next = 0;
+  for (double begun = 1.0; begun < 63.0;) {
+    proto::VehicleState state{.seq = ++seq,
+                              .timeUs = static_cast<std::uint64_t>(begun * 1e6),
+                              .position = {static_cast<float>(x), 0.f, 0.f},
+                              .velocity = {static_cast<float>(speed(begun)), 0.f, 0.f}};
+    sent.push_back({state.timeUs + static_cast<std::uint64_t>(rng.In(20'000, 60'000)), state});
+    double step = rng.In(0.7, 1.3) / 30.0;
+    if (next < freezeAt.size() && begun >= freezeAt[next]) {
+      step = rng.In(0.116, 0.262);
+      ++next;
+    }
+    x += speed(begun) * std::min(step, 0.066); // the engine's longest step
+    begun += step;
+  }
+  std::ranges::stable_sort(sent, {}, &Sent::arrivalUs);
+  sync::VehicleTrack track;
+  track.SetAsBefore(copy == Copy::Before);
+  std::size_t heard = 0;
+  double lastX = 0.0, lastSpeed = 0.0, offSince = -1.0;
+  int frames = 0;
+  Freezes result;
+  for (double begun = 3.0, step = 1.0 / 30; begun < 62.0;) {
+    const auto local = static_cast<std::uint64_t>(begun * 1e6);
+    while (heard < sent.size() && sent[heard].arrivalUs <= local)
+      track.Push(sent[heard++].state);
+    const auto target = local - 100'000;
+    const auto view =
+        track.Draw(local, target, copy == Copy::Before ? -1.f : static_cast<float>(step));
+    const double drawnSpeed = (view.position.x - lastX) / step;
+    const double off = std::abs(view.position.x - track.ReferenceAt(target).position.x);
+    if (frames >= 2) {
+      const double change = std::abs(drawnSpeed - lastSpeed);
+      result.worst = std::max(result.worst, change);
+      result.jumps += change > 1.5 ? 1 : 0;
+      result.slowest = std::min(result.slowest, drawnSpeed);
+      result.off = std::max(result.off, off);
+      if (off > 0.1 && offSince < 0.0)
+        offSince = begun;
+      if (off <= 0.1)
+        offSince = -1.0;
+      if (offSince >= 0.0)
+        result.longestOff = std::max(result.longestOff, begun - offSince);
+    }
+    lastX = view.position.x;
+    lastSpeed = drawnSpeed;
+    ++frames;
+    step = rng.In(0.7, 1.3) / 30.0;
+    begun += step;
+  }
+  return result;
+}
+} // namespace
+
+TEST_CASE("a copy rides through the driver's freezes as a car, not stopping and leaping") {
+  // car041's ride: 0.4.0's drawing copied each freeze, the car stopping and
+  // leaping on (41 speed jumps over 1.5 m/s, the worst 22). #1071's copy
+  // keeps the speed the states say, finds itself ahead of the frozen
+  // reference, and falls back onto it braking at kCorrectAccel at most.
+  const auto before = DriverFreezes(Copy::Before);
+  const auto copy = DriverFreezes(Copy::Engine);
+  MESSAGE("15 driver freezes in 60 s: 0.4.0's drawing "
+          << before.jumps << " speed jumps over 1.5 m/s (worst " << before.worst << ", down to "
+          << before.slowest << " m/s); the copy " << copy.jumps << " (worst " << copy.worst
+          << ", down to " << copy.slowest << " m/s), " << copy.off
+          << " m off the reference at most, back within "
+          << "0.1 m after " << copy.longestOff << " s at most");
+  CHECK(before.jumps > 10);
+  CHECK(copy.jumps == 0);
+  CHECK(copy.worst < 1.0);
+  CHECK(copy.off < sync::VehicleTrack::kSnapM / 2);
+  CHECK(copy.longestOff < 3.5);
+  CHECK(copy.slowest > 5.0);
+}
+
 TEST_CASE("a car drawn at its frames' beginnings, our read off the engine's by a spread") {
   // Between our read (RED4ext's Running update) and the engine's own runs
   // what the other plugins do and the loop's own work: each frame's moment
