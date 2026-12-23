@@ -250,8 +250,9 @@ constexpr std::size_t kBodyTransform = 0x150;
 constexpr std::size_t kRuntimePosition = 0x10;
 constexpr float kInnerNear = 50.f;
 
-// Three coordinates at `at`, fixed point or floats, whichever lies near.
-char ReadNear(const std::uint8_t *at, const float near[3], float out[3]) {
+// Three coordinates at `at`, fixed point or floats, whichever lies near (`near` is a Windows
+// macro).
+char ReadNear(const std::uint8_t *at, const float nearAt[3], float out[3]) {
   const auto *bits = reinterpret_cast<const std::int32_t *>(at);
   const auto *floats = reinterpret_cast<const float *>(at);
   float fixed[3]{}, plain[3]{};
@@ -259,8 +260,9 @@ char ReadNear(const std::uint8_t *at, const float near[3], float out[3]) {
   for (int i = 0; i < 3; ++i) {
     fixed[i] = static_cast<float>(bits[i] / 131072.0);
     plain[i] = floats[i];
-    fixedNear = fixedNear && std::fabs(fixed[i] - near[i]) < kInnerNear;
-    plainNear = plainNear && std::isfinite(plain[i]) && std::fabs(plain[i] - near[i]) < kInnerNear;
+    fixedNear = fixedNear && std::fabs(fixed[i] - nearAt[i]) < kInnerNear;
+    plainNear =
+        plainNear && std::isfinite(plain[i]) && std::fabs(plain[i] - nearAt[i]) < kInnerNear;
   }
   const float *pick = fixedNear ? fixed : plainNear ? plain : nullptr;
   if (!pick)
@@ -271,7 +273,7 @@ char ReadNear(const std::uint8_t *at, const float near[3], float out[3]) {
 }
 } // namespace
 
-bool VehicleInnerPositions(RED4ext::ent::Entity *entity, const float near[3], float body[3],
+bool VehicleInnerPositions(RED4ext::ent::Entity *entity, const float nearAt[3], float body[3],
                            float runtime[3], char &bodyForm, char &runtimeForm) {
   bodyForm = runtimeForm = '-';
   const auto *base = BodyOf(entity);
@@ -279,8 +281,8 @@ bool VehicleInnerPositions(RED4ext::ent::Entity *entity, const float near[3], fl
     return false;
   const auto *rigid = *reinterpret_cast<const std::uint8_t *const *>(base + kRigidBody);
   const auto *data = *reinterpret_cast<const std::uint8_t *const *>(base + kRuntimeData);
-  bodyForm = ReadNear(rigid + kBodyTransform, near, body);
-  runtimeForm = ReadNear(data + kRuntimePosition, near, runtime);
+  bodyForm = ReadNear(rigid + kBodyTransform, nearAt, body);
+  runtimeForm = ReadNear(data + kRuntimePosition, nearAt, runtime);
   return true;
 }
 
