@@ -651,6 +651,18 @@ public:
   bool IsTrafficShared(proto::TrafficId id);
   // Who runs a shared vehicle (0: not one the session knows).
   proto::PlayerId TrafficOwnerOf(proto::TrafficId id);
+  // The session's record in one piece, for the scripts' check: every vehicle
+  // it knows, whether we show it as a proxy (SharedTraffic's), and who runs
+  // it (TrafficOwnerOf's), all from one snapshot of the net thread's: the
+  // shown list then the owners, read apart, could straddle a replace (a car
+  // just given read as an orphan, fixj 2026-12-23).
+  struct TrafficRecordEntry {
+    proto::TrafficSpawn spawn;
+    proto::TrafficStatus status;
+    proto::PlayerId owner{};
+    bool shown{};
+  };
+  std::vector<TrafficRecordEntry> TrafficRecord();
   // Our V's wanted level, game -> net (newest only); everyone else's.
   void SubmitLocalHeat(const proto::Heat &heat);
   std::optional<proto::Heat> TakeLocalHeat();

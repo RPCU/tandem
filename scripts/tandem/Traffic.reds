@@ -1961,15 +1961,24 @@ public class TandemTraffic {
       this.m_rebuiltAt = this.m_now;
     }
     let rebuilt = TandemTrafficRules.Rebuilt(this.m_rebuiltAt, this.m_now);
-    let shared = TandemStreet.Shared();
+    // The shown list and who runs each from one snapshot of the session's
+    // record (TandemStreet.Record): Shared() then RunBy() were two, and the
+    // net thread could replace the record between them.
+    let record = TandemStreet.Record();
     let ids: array<Uint32>;
-    for entry in shared {
-      ArrayPush(ids, entry.id);
-      let car = this.Find(entry.id);
-      if !IsDefined(car) {
-        this.CheckMissing(entry);
-      } else if TandemTrafficRules.ProxyChecked(car.mine, car.claimed, car.own, IsDefined(TandemTraffic.Body(this.m_game, car.body))) {
-        this.CheckBody(car, rebuilt);
+    let known: array<Uint32>;
+    let owners: array<Uint32>;
+    for entry in record {
+      ArrayPush(known, entry.id);
+      ArrayPush(owners, entry.owner);
+      if entry.shown {
+        ArrayPush(ids, entry.id);
+        let car = this.Find(entry.id);
+        if !IsDefined(car) {
+          this.CheckMissing(entry);
+        } else if TandemTrafficRules.ProxyChecked(car.mine, car.claimed, car.own, IsDefined(TandemTraffic.Body(this.m_game, car.body))) {
+          this.CheckBody(car, rebuilt);
+        }
       }
     }
     // What is no longer missing is forgotten.
@@ -1988,10 +1997,13 @@ public class TandemTraffic {
     this.m_missingSince = keptSince;
     // A proxy of a vehicle no longer shared (its removal was lost). Ours are
     // never in the list (we run them); nor is one we gave a moment ago, as
-    // the record may say yet (JustGiven).
+    // the record may say yet (JustGiven, kept until the one snapshot has run
+    // in game).
     let orphans: array<ref<TandemCar>>;
     for car in this.m_cars {
-      if !this.JustGiven(car) && TandemTrafficRules.Orphaned(car.mine, ArrayContains(ids, car.id), car.claimed, TandemStreet.RunBy(car.id), this.m_you) {
+      let at = ArrayFindFirst(known, car.id);
+      let runBy = at >= 0 ? owners[at] : 0u;
+      if !this.JustGiven(car) && TandemTrafficRules.Orphaned(car.mine, ArrayContains(ids, car.id), car.claimed, runBy, this.m_you) {
         ArrayPush(orphans, car);
       }
     }
@@ -2006,7 +2018,8 @@ public class TandemTraffic {
 
   // One whose body became its proxy within the last second (BecomeProxy: a
   // give, or taken from us): the record the scripts read (Shared, then
-  // RunBy, from snapshots the net thread replaces meanwhile) may not show
+  // RunBy, from snapshots the net thread replaces meanwhile; one snapshot
+  // since, TandemStreet.Record) may not show
   // it yet, and it read as an orphan in the very tick it was given: our
   // own car left in the world untracked, its proxy spawned again 3 s later
   // (2 of 12 handovers, fixj 2026-12-23). Only that judgement waits: one

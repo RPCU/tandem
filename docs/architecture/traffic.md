@@ -113,7 +113,9 @@ same rules and the same thresholds:
   (`JustGiven`): `Shared` and `RunBy`, two reads of snapshots the net
   thread replaces, may not show the give in its tick (2 of 12 hand-overs
   left the giver's car untracked and spawned its proxy anew 3 s later,
-  fixj 2026-12-23). Offered only to a taker whose game has
+  fixj 2026-12-23). The check now reads the shown list and each vehicle's
+  owner from one snapshot (`TandemStreet.Record`, `Runtime::TrafficRecord`,
+  under one lock); the 1 s guard stays until that has run in game. Offered only to a taker whose game has
   shown it 1.5 s (`traffic::ShownLongEnough`: its proxy's body spawns over
   frames). A receiver that cannot run it (no body there) gives it back: the
   giver takes it again where its body stands (inherited), the receiver
