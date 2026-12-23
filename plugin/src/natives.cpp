@@ -22,6 +22,7 @@
 #include "engine/rarity.hpp"
 #include "engine/trace.hpp"
 #include "engine/weather.hpp"
+#include "file_work.hpp"
 #include "log.hpp"
 #include "mods.hpp"
 #include "observer.hpp"
@@ -754,8 +755,6 @@ struct TandemNative : Red::IScriptable {
     return keys == puppets::kLookWearsAnother ? 0 : keys;
   }
 
-  // A command for the running game (tools/game.sh cmd): the first line of
-  // tandem.cmd, which is then removed. Empty when there is none.
   // Engine access (engine/access.hpp): whether one feature is on in this
   // game (false too before the first frame's check), the features that are
   // off ("" when none), and the startup line, for `cmd engine`.
@@ -763,23 +762,14 @@ struct TandemNative : Red::IScriptable {
   static Red::CString EngineOff() { return Red::CString(engine::FeaturesOff().c_str()); }
   static Red::CString EngineReport() { return Red::CString(engine::AccessSummary().c_str()); }
 
+  // A command for the running game (tools/game.sh cmd): the first line of
+  // tandem.cmd, which is then removed. Empty when there is none. Taken from
+  // the file thread's queue (file_work.hpp): no file work here, on the game
+  // thread (a stat every frame before, in every game).
   static Red::CString TakeCommand() {
-    const auto &path = Runtime::Get().config.commandFile;
-    std::error_code error;
-    if (path.empty() || !std::filesystem::exists(path, error))
+    const auto line = filework::TakeCommand();
+    if (line.empty())
       return {};
-    // Created and not written yet (a writer that does not rename one into
-    // place): left for the next poll, not taken as an empty command.
-    if (std::filesystem::file_size(path, error) == 0 && !error)
-      return {};
-    std::string line;
-    {
-      std::ifstream file(path);
-      std::getline(file, line);
-    }
-    std::filesystem::remove(path, error);
-    while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
-      line.pop_back();
     // (The test pilot's heartbeat comes every second: not logged.)
     if (line != "pilot beat")
       log::Info("command: {}", line);

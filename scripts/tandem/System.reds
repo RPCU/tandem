@@ -1947,14 +1947,19 @@ public class TandemSystem extends ScriptableSystem {
     if this.m_playing || StrLen(this.m_stillId) > 0 {
       TandemDegradedSay.Tick(this.GetGameInstance(), this);
     }
+    TandemNative.PerfMark(22);
     this.HandleCommand();
+    TandemNative.PerfMark(23);
     this.JoinSave().Tick(this, this.Now());
+    TandemNative.PerfMark(24);
     if this.PilotOn() {
       this.m_pilot.Tick();
     }
+    TandemNative.PerfMark(25);
     if IsDefined(this.m_testReset) {
       this.m_testReset.Tick(this.Now());
     }
+    TandemNative.PerfMark(26);
     this.Landing().CheckFall(this.GetGameInstance(), this.Now());
     if IsDefined(this.m_probe) {
       this.m_probe.Tick();

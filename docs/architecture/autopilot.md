@@ -70,7 +70,10 @@ session.
 
 **The state**: one line of `key=value` words in
 `red4ext/plugins/tandem/pilot.state`, written whole (a temporary file,
-then a rename) at 20 Hz.
+then a rename) at 20 Hz, by the plugin's file thread
+(`plugin/src/file_work.hpp`; the script tick only queues the line, the
+newest kept): on the game thread, through Wine, the write froze the
+driver's game for 116 to 280 ms on every ride (riderec-61 to 64).
 
 | Field                                               | Meaning                                                                                          |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |

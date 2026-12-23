@@ -7,13 +7,12 @@
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
+#include "file_work.hpp"
 #include "log.hpp"
 #include "runtime.hpp"
 
 #include <RedLib.hpp>
 
-#include <filesystem>
-#include <fstream>
 #include <string>
 
 namespace tandem::plugin {
@@ -22,33 +21,18 @@ bool g_savesLocked = false; // game thread only
 }
 
 struct TandemPilotNative : Red::IScriptable {
-  // The pilot state, one line, for tandem-pilot beside the game: written to
-  // pilot.state next to the DLL, replaced whole (a rename), so a reader
-  // never sees half a line.
+  // The pilot state, one line, for tandem-pilot beside the game: pilot.state
+  // next to the DLL, replaced whole (a rename), so a reader never sees half
+  // a line. Queued: the file thread writes the newest (file_work.hpp; on
+  // the game thread, through Wine, a write froze the game up to 280 ms).
+  // False: no state file in this game.
   static bool WriteState(const Red::CString &line) {
-    const auto &path = Runtime::Get().config.pilotStateFile;
-    if (path.empty())
-      return false;
-    auto temporary = path;
-    temporary += ".tmp";
-    {
-      std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-      if (!file)
-        return false;
-      file << line.c_str() << '\n';
-    }
-    std::error_code error;
-    std::filesystem::rename(temporary, path, error);
-    return !error;
+    return filework::WritePilotState(line.c_str());
   }
 
-  // The pilot went off: no state for a reader to mistake for a live one.
-  static void ClearState() {
-    const auto &path = Runtime::Get().config.pilotStateFile;
-    std::error_code error;
-    if (!path.empty())
-      std::filesystem::remove(path, error);
-  }
+  // The pilot went off: no state for a reader to mistake for a live one
+  // (queued too, after any write before it).
+  static void ClearState() { filework::ClearPilotState(); }
 
   // Saving locked for the rest of this run of the game: set by the first
   // "pilot on", read by TandemSystem.IsSavingLocked. In the process, not in

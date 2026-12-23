@@ -294,13 +294,22 @@ none; revives are checked on the reviver's side against a still body.
   fallback (scenario `coop-tick-once`: the menu's Host and Join in a running
   game; the others host through tandem.ini, at the attach).
 - **Profiling** (`plugin/src/perf.hpp`): `TandemSystem.OnTick` marks its
-  22 sections (`TandemNative.PerfMark`, the order of `kTickSections`); the
+  27 sections (`TandemNative.PerfMark`, the order of `kTickSections`; the
+  tick's end apart: `degraded`, `command`, `join save`, `pilot`, `reset`,
+  `probes`); the
   movement controllers, the pose read and write hooks and the net thread's
   passes are timed where they run; the deepest each queue was when taken
   (`Runtime::QueueReport`). Once a minute and on `cmd perf`: `perf: script
 tick M ms mean, X ms max, N/s; sections (ms a tick): …; native:
 controller U us x N/s (max …), pose read …, pose write …, net pass …;
-queues at most: …`.
+queues at most: …`, with `slowest: SECTION X ms` (the section of the
+  slowest tick: a freeze a few times a minute hides in the means).
+- **No file work on the game thread** (`plugin/src/file_work.hpp`): the
+  command file (`tools/game.sh cmd`, looked for every 20 ms, in every game)
+  and the test pilot's state (20 Hz) are read and written by a thread of
+  their own; the tick takes a queued command and queues the state line,
+  under a lock never held across file work. Through Wine a file's open or
+  rename took 100 ms and more while `tandem-pilot` read it.
 - **Hot paths fixed**: a puppet's controller asked the runtime three times
   a frame under two locks (seat, ride, hold), now once
   (`Runtime::PlacementOf`); the scripts and the controller each computed a
