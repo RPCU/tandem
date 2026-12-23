@@ -5,12 +5,25 @@
 // puppet with an item in AttachmentSlots.WeaponRight (WeaponLeft too,
 // against the left hand): the item's root, where it hangs from its slot,
 // against the puppet's hand slot (its slot component's RightHand, as
-// Scenes.reds reads a scene prop's grip) and against the slot component's
-// WeaponRight when it has one. Off: over 0.1 m from both for half a second;
-// its line (`grip watch: player P's item off its right hand`) says the
-// state and every position, and its end another. A reading can lag a moving
-// hand by a frame (0.09 to 0.16 m on a scene prop, soak-guest 2026-12-21):
-// one reading over the limit is not off.
+// Scenes.reds reads a scene prop's grip). Off: over 0.2 m from it for half
+// a second; its line (`grip watch: player P's item off its right hand`)
+// says the state and every position, and its end another. The item hangs
+// at its WeaponRight slot, 0.08 m from the hand on foot; leaning out of a
+// car that slot was 0.42 m from the hand, the item on it (a1930b's probe,
+// item 32, 2026-12-23): the slot itself is no reference, only logged. A
+// reading can lag a moving hand by a frame (0.09 to 0.16 m on a scene
+// prop, soak-guest 2026-12-21): one reading over the limit is not off.
+//
+// A weapon's muzzle sits on the weapon's own animated bones, where its mesh
+// is drawn: its root at the hand with the mesh moved off it (the weapon's
+// own graph) passes the first measure. The second: a ranged weapon's muzzle
+// over its reach from the hand for half a second (`grip watch: player P's
+// muzzle off its right hand`; 0.26 m on foot, 0.44 m leaning out of a car,
+// item 32): 0.35 m for a handgun or a revolver, 1.3 m
+// for a sniper or precision rifle, 1 m for any other (first guesses, to
+// set from the on-foot readings). Slots that follow another pose than the
+// drawn one move hand, slot, item and muzzle together: no script read sees
+// that (a1930b, item 32).
 //
 // Every position is logged at each change of state (on foot or crouched;
 // seated in a car or on a bike, its seat and VehicleCombat mode; the item
@@ -21,10 +34,16 @@ public class TandemGripHand {
   public let left: Bool;
   public let state: String;
   public let rawAt: Float;
-  // over the limit since (-1: under it), said off, the most it was off
-  public let overSince: Float;
+  // the item's root off the hand, the muzzle off it
+  public let item: ref<TandemGripRun>;
+  public let muzzle: ref<TandemGripRun>;
+}
+
+// Over a limit since (-1: under it), said, the most over.
+public class TandemGripRun {
+  public let since: Float;
   public let said: Bool;
-  public let offMax: Float;
+  public let most: Float;
 }
 
 public class TandemGripWatch {
@@ -62,7 +81,10 @@ public class TandemGripWatch {
     let hand = new TandemGripHand();
     hand.player = player;
     hand.left = left;
-    hand.overSince = -1.0;
+    hand.item = new TandemGripRun();
+    hand.item.since = -1.0;
+    hand.muzzle = new TandemGripRun();
+    hand.muzzle.since = -1.0;
     ArrayPush(this.m_hands, hand);
     return hand;
   }
@@ -83,7 +105,37 @@ public class TandemGripWatch {
     let slotText = slotAt.W > 0.0 ? s"at \(slotAt.X) \(slotAt.Y) \(slotAt.Z)" : "not read";
     let raw = s"its hand at \(handAt.X) \(handAt.Y) \(handAt.Z), its weapon slot \(slotText), the item at \(itemAt.X) \(itemAt.Y) \(itemAt.Z): \(fromHand) m from the hand, \(fromSlot) m from the slot\(TandemGripWatch.Muzzle(item, itemAt, handAt))";
     this.Say(seen, now, TandemGripWatch.StateOf(game, puppet, item), raw);
-    this.Judge(seen, now, fromSlot >= 0.0 ? MinF(fromHand, fromSlot) : fromHand, raw);
+    this.Judge(seen, seen.item, n"item", now, fromHand, 0.2, raw);
+    this.JudgeMuzzle(seen, now, item, handAt, raw);
+  }
+
+  // A ranged weapon's muzzle against the hand, within its reach.
+  private func JudgeMuzzle(seen: ref<TandemGripHand>, now: Float, item: ref<ItemObject>, handAt: Vector4, raw: String) -> Void {
+    let weapon = item as WeaponObject;
+    let reach = TandemGripWatch.Reach(item);
+    if !IsDefined(weapon) || reach <= 0.0 {
+      return;
+    }
+    let muzzle = weapon.GetMuzzleSlotWorldTransform();
+    let at = muzzle.position;
+    this.Judge(seen, seen.muzzle, n"muzzle", now, Vector4.Distance(at, handAt), reach, raw);
+  }
+
+  // How far a ranged weapon's muzzle may be from the hand holding it; 0
+  // for a weapon that is not ranged.
+  private static func Reach(item: ref<ItemObject>) -> Float {
+    let id = item.GetItemID();
+    if !WeaponObject.IsRanged(id) {
+      return 0.0;
+    }
+    let kind = RPGManager.GetItemType(id);
+    if Equals(kind, gamedataItemType.Wea_Handgun) || Equals(kind, gamedataItemType.Wea_Revolver) {
+      return 0.35;
+    }
+    if Equals(kind, gamedataItemType.Wea_SniperRifle) || Equals(kind, gamedataItemType.Wea_PrecisionRifle) {
+      return 1.3;
+    }
+    return 1.0;
   }
 
   // A weapon's muzzle, on its own animated bones (where its mesh is drawn):
@@ -122,25 +174,29 @@ public class TandemGripWatch {
     }
   }
 
-  // Off over 0.1 m for half a second: said once, and its end.
-  private func Judge(seen: ref<TandemGripHand>, now: Float, off: Float, raw: String) -> Void {
-    if off <= 0.1 {
-      if seen.said {
-        TandemNative.Log(s"grip watch: player \(seen.player)'s item back in its \(TandemGripWatch.Side(seen.left)) hand after \(now - seen.overSince) s, \(seen.offMax) m off at most");
+  // Over its limit for half a second: said once, and its end.
+  private func Judge(seen: ref<TandemGripHand>, run: ref<TandemGripRun>, what: CName, now: Float, off: Float, limit: Float, raw: String) -> Void {
+    if off <= limit {
+      if run.said {
+        TandemNative.Log(s"grip watch: player \(seen.player)'s \(NameToString(what)) back at its \(TandemGripWatch.Side(seen.left)) hand after \(now - run.since) s, \(run.most) m off at most");
       }
-      seen.overSince = -1.0;
-      seen.said = false;
-      seen.offMax = 0.0;
+      TandemGripWatch.Clear(run);
       return;
     }
-    if seen.overSince < 0.0 {
-      seen.overSince = now;
+    if run.since < 0.0 {
+      run.since = now;
     }
-    seen.offMax = MaxF(seen.offMax, off);
-    if !seen.said && now - seen.overSince >= 0.5 {
-      seen.said = true;
-      TandemNative.Log(s"grip watch: player \(seen.player)'s item off its \(TandemGripWatch.Side(seen.left)) hand: \(off) m for \(now - seen.overSince) s (\(seen.state)); \(raw)");
+    run.most = MaxF(run.most, off);
+    if !run.said && now - run.since >= 0.5 {
+      run.said = true;
+      TandemNative.Log(s"grip watch: player \(seen.player)'s \(NameToString(what)) off its \(TandemGripWatch.Side(seen.left)) hand: \(off) m (limit \(limit) m) for \(now - run.since) s (\(seen.state)); \(raw)");
     }
+  }
+
+  private static func Clear(run: ref<TandemGripRun>) -> Void {
+    run.since = -1.0;
+    run.said = false;
+    run.most = 0.0;
   }
 
   // Nothing in that hand (or its hand not read): said once.
@@ -148,12 +204,11 @@ public class TandemGripWatch {
     if StrLen(seen.state) == 0 {
       return;
     }
-    let after = seen.said ? s" (it was off, \(seen.offMax) m at most)" : "";
+    let after = seen.item.said || seen.muzzle.said ? s" (it was off, \(MaxF(seen.item.most, seen.muzzle.most)) m at most)" : "";
     TandemNative.Log(s"grip watch: player \(seen.player), \(TandemGripWatch.Side(seen.left)) hand: empty\(after)");
     seen.state = "";
-    seen.overSince = -1.0;
-    seen.said = false;
-    seen.offMax = 0.0;
+    TandemGripWatch.Clear(seen.item);
+    TandemGripWatch.Clear(seen.muzzle);
   }
 
   private static func Side(left: Bool) -> String {

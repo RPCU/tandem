@@ -1,16 +1,17 @@
-# Two games, the partner's weapons in its puppet's hands: on foot and crouched with each kind of weapon (pistol, revolver, SMG, rifle, shotgun, sniper rifle, katana, hammer), then a pistol seated as our car's passenger leaning out and at the wheel of its own car in driver combat; our game's grip watch never finds the weapon off the puppet's hand
+# Two games, the partner's weapons in its puppet's hands: on foot and crouched with each kind of weapon (pistol, revolver, SMG, rifle, shotgun, sniper rifle, katana, hammer), then a pistol seated as our car's passenger leaning out, at the wheel of its own car in driver combat and on its own bike; our game's grip watch never finds the weapon off the puppet's hand
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # Item 32 (2026-12-23): the partner's pistol 40 cm from its puppet's hand,
-# seated in our car, mode 2. The grip watch (GripWatch.reds, every game
-# with test = on) reads ten times a second, for each other V's puppet, the
-# item in its WeaponRight slot against its RightHand slot and its
-# WeaponRight slot; over 0.1 m from both for half a second is a line
-# (`grip watch: player P's item off its right hand`). Its state lines
-# (`grip watch: player P, right hand: <state>; <positions>`) carry every
-# position at each change, for the cause when it fails.
-# Crouched and aiming stands in for cover (no cover object at the spot);
-# a bike is not taken here (no test command puts a V on one).
+# seated in our car, mode 2: the item on its WeaponRight slot, that slot
+# 0.42 m from the hand (0.08 m on foot; a1930b's probe). The grip watch
+# (GripWatch.reds, every game with test = on) reads ten times a second,
+# for each other V's puppet, the item in its WeaponRight slot against its
+# RightHand slot (over 0.2 m for half a second: `grip watch: player P's
+# item off its right hand`) and a ranged weapon's muzzle against the hand
+# (over its reach: `…'s muzzle off …`). Its state lines (`grip watch:
+# player P, right hand: <state>; <positions>`) carry every position at
+# each change, for the cause when it fails.
+# Crouched and aiming stands in for cover (no cover object at the spot).
 ensure host
 partner_join
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
@@ -28,7 +29,7 @@ for item in Items.Preset_Lexington_Default Items.Preset_Overture_Default Items.P
     note "the partner's poses with $item: $(grep -E 'FAIL|WARN' "$out/pilot-partner-${item#Items.}.log" | tail -2 | tr '\n' ' ')"
   expect "grip watch: player $pid, right hand: crouched, holds $item " 5
 done
-reject "grip watch: player $pid's item off its (right|left) hand"
+reject "grip watch: player $pid's (item|muzzle) off its (right|left) hand"
 # ---- seated: our car's passenger, leaning out (mode 2) ----
 pcmd test give Items.Preset_Lexington_Default
 expect_partner 'test give: Items.Preset_Lexington_Default given \(.*\), drawn' 10
@@ -47,7 +48,7 @@ await_value hmode = 2 10 weapons player "$pid"
 expect "grip watch: player $pid, right hand: in a car, seat_[a-z_]+, mode 2, holds Items.Preset_Lexington_Default " 10
 pause 5 # the watch reads the leaning puppet for 5 s; a weapon off its hand is said after 0.5 s
 shotpair pair-hand-grip-passenger
-reject "grip watch: player $pid's item off its (right|left) hand"
+reject "grip watch: player $pid's (item|muzzle) off its (right|left) hand"
 pcmd vehicle unride
 expect_partner 'vehicle ride: out' 10
 # ---- seated: at the wheel of its own car, driver combat (mode 1) ----
@@ -62,7 +63,28 @@ await_value hmode = 1 10 weapons player "$pid"
 expect "grip watch: player $pid, right hand: in a car, seat_front_left, mode 1, holds Items.Preset_Lexington_Default " 10
 pause 5 # the watch reads the driver's puppet for 5 s
 shotpair pair-hand-grip-driver
-reject "grip watch: player $pid's item off its (right|left) hand"
+reject "grip watch: player $pid's (item|muzzle) off its (right|left) hand"
+# ---- on its own bike, its pistol drawn ----
+# `garage bike` makes a bike of its garage the active vehicle and calls it
+# (a test save with none: one unlocked for this game run); the test reset
+# locks it again and puts the active car back.
+pgame pilot run tools/pilot/routines/leave-car.pilot >"$out/pilot-partner-leave.log" 2>&1 ||
+  fail "the partner did not leave its car: $(tail -2 "$out/pilot-partner-leave.log" | tr '\n' ' ')"
+pcmd garage bike
+expect_partner 'garage: our bike [^ ]+ called' 10
+take_car partner
+await_value pbiker '~' ' seat_front_left ' 30 mounted player "$pid"
+mark
+pmark
+pcmd test give Items.Preset_Lexington_Default
+expect_partner 'test give: Items.Preset_Lexington_Default given \(.*\), drawn' 10
+pause 2 # settle: the bike's entry animation ends before the draw (pair-car-gunfight); no line says it
+pcmd wheels draw
+expect_partner 'wheels: draw in seat_front_left of vehicle [0-9]+ ' 5
+expect "grip watch: player $pid, right hand: on a bike, seat_front_left, mode [0-9]+, holds Items.Preset_Lexington_Default " 15
+pause 5 # the watch reads the rider's puppet for 5 s
+shotpair pair-hand-grip-bike
+reject "grip watch: player $pid's (item|muzzle) off its (right|left) hand"
 cmd god off
 pcmd god off
 reject 'watchdog: game thread silent'

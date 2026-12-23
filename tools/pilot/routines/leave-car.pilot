@@ -1,0 +1,7 @@
+# Our V out of the vehicle it sits in, by the game's own exit (pair-hand-grip:
+# from its car's wheel to its bike).
+limit 20
+needs veh == 1
+sim car 0 0 seated
+act exit
+until veh == 0 timeout 10
