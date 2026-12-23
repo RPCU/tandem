@@ -30,6 +30,8 @@ enum class Work : std::size_t {
   PoseRead,       // our V's pose read (animation job)
   PoseWrite,      // a puppet's pose written (animation job)
   NetPass,        // one pass of the net thread's loop
+  VRecordText,    // a guest's V record made text (game thread), per write
+  VRecordWrite,   // its write (the writer's thread: tandem/vrecord_writer.hpp)
   Count,
 };
 

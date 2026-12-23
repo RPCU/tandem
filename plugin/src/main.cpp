@@ -55,6 +55,11 @@
 #include <format>
 #include <string>
 
+namespace tandem::plugin {
+// hostworld_natives.cpp: the V record's last write made before the unload.
+void StopVRecordWriter();
+} // namespace tandem::plugin
+
 namespace {
 const RED4ext::v1::Sdk *g_sdk{};
 
@@ -443,6 +448,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
   case RED4ext::v1::EMainReason::Unload:
     Observer::Get().Shutdown();
     filework::Stop();
+    StopVRecordWriter();
     stall::Stop();
     Runtime::Get().Stop();
     // A name still being looked up runs in this DLL (tandem/lookup.hpp):
