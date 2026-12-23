@@ -5,6 +5,29 @@
 // so that a change here re-runs only the scenarios that send them
 // (tools/scenario-inputs.py).
 public abstract class TandemWorldCommands {
+  // (test, record-drain) "npc hostile weapons": standing test NPCs and their
+  // guns, each gun watched.
+  // script logic: (test) a report line of a test command, no rule of play
+  private static func HostileWeapons(system: ref<TandemSystem>) -> Void {
+    let transactions = GameInstance.GetTransactionSystem(system.GetGameInstance());
+    let standing = 0;
+    let held = "";
+    for id in system.m_testNpcs {
+      let npc = GameInstance.GetDynamicEntitySystem().GetEntity(id) as ScriptedPuppet;
+      if IsDefined(npc) && !npc.IsDead() && !ScriptedPuppet.IsDefeated(npc) {
+        standing += 1;
+        let item = transactions.GetItemInSlot(npc, t"AttachmentSlots.WeaponRight");
+        let record = TDBID.None();
+        if IsDefined(item) {
+          record = ItemID.GetTDBID(item.GetItemID());
+          TandemNative.WatchRecord(record);
+        }
+        held += s" \(IsDefined(item) ? TandemNames.Of(record) : "nothing")";
+      }
+    }
+    TandemNative.Log(s"npc hostile weapons: \(standing) of \(ArraySize(system.m_testNpcs)) standing, holding:\(held)");
+  }
+
   public static func Command(system: ref<TandemSystem>, command: String) -> Bool {
     if Equals(command, "test reload") {
       // (test) our last save loaded again: a test game never saves (saves =
@@ -207,6 +230,15 @@ public abstract class TandemWorldCommands {
         gods.AddGodMode(id, gameGodModeType.Immortal, n"TandemTest");
       }
       TandemNative.Log(s"npc hostile immortal: \(ArraySize(system.m_testNpcs)) test NPC(s)");
+    } else if Equals(command, "npc hostile weapons") {
+      // (test, record-drain) how many test NPCs still stand, and the gun in
+      // each one's right hand, each watched by the record watch (a test
+      // game's TweakDB counts, engine/record_watch.hpp).
+      TandemWorldCommands.HostileWeapons(system);
+    } else if StrBeginsWith(command, "record watch ") {
+      // (test) "record watch RECORD": one more record for the record watch.
+      let watched = TDBID.Create(StrAfterFirst(command, "watch "));
+      TandemNative.Log(s"record watch: \(TandemNames.Of(watched)): \(TandemNative.WatchRecord(watched))");
     } else if Equals(command, "npc hostile open") {
       // (test) every test NPC fights in the open: its CanUseCovers stat
       // at 0, the stat the AI's cover ability is gated on (vanilla's
