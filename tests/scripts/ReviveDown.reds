@@ -85,8 +85,12 @@ public func VmTestTakeWaiting(others: array<Uint32>) -> Bool {
 }
 
 @addMethod(TandemRevive)
-public func VmTestCountDown(since: Float, now: Float) -> String {
+public func VmTestQuietSince(since: Float) -> Void {
   this.m_quietSince = since;
+}
+
+@addMethod(TandemRevive)
+public func VmTestCountDown(now: Float) -> String {
   this.m_now = now;
   this.CountDown();
   return s"said \(this.m_downSaid - 1)";
@@ -98,15 +102,25 @@ public class TandemVmTestReviveDown {
   public static func TestCountDown() -> Void {
     let revive = VmRevive.Scene(0);
     revive.VmTestState(true, 1, -1000.0, 1u, 100.0);
-    TandemVmEqualStr(revive.VmTestCountDown(100.0, 100.0), "said 120", "at once");
+    revive.VmTestQuietSince(100.0);
+    TandemVmEqualStr(revive.VmTestCountDown(100.0), "said 120", "at once");
     TandemVmEqualStr(TandemVmGetStr("log"), "revive: nobody reviving us: 120 s before we get up beside Judy, said on screen", "said");
-    TandemVmEqualStr(revive.VmTestCountDown(100.0, 190.0), "said 30", "it counts");
+    TandemVmEqualStr(revive.VmTestCountDown(190.0), "said 30", "it counts");
+    // Judy starts: the time no longer runs, and is not said (her revive's
+    // own bar is up); still nothing past what was the end of it.
     revive.VmTestRevivedBy(2u, 0);
-    TandemVmEqualStr(revive.VmTestCountDown(100.0, 191.0), "said -1", "a revive: nothing to count");
+    TandemVmEqualStr(revive.VmTestCountDown(191.0), "said -1", "reviving: not said");
+    TandemVmEqualStr(revive.VmTestCountDown(225.0), "said -1", "nor past the old end");
+    // She stops: the rule's own restart (StopReviver), a full 120 s.
     revive.VmTestRevivedBy(2u, 1);
-    TandemVmEqualStr(revive.VmTestCountDown(191.0, 191.0), "said 120", "stopped: the 120 s again");
-    revive.VmTestState(true, 0, -1000.0, 1u, 200.0);
-    TandemVmEqualStr(revive.VmTestCountDown(191.0, 200.0), "said -1", "up: nothing");
+    TandemVmEqualStr(revive.VmTestCountDown(225.0), "said 120", "stopped: the 120 s again");
+    TandemVmEqualStr(revive.VmTestCountDown(235.0), "said 110", "and they run");
+    // Done while our car moves: waiting, not counted.
+    revive.VmTestWait(2u, 235.0);
+    TandemVmEqualStr(revive.VmTestCountDown(236.0), "said -1", "a revive waiting for our car");
+    revive.VmTestWait(0u, 0.0);
+    revive.VmTestState(true, 0, -1000.0, 1u, 240.0);
+    TandemVmEqualStr(revive.VmTestCountDown(240.0), "said -1", "up: nothing");
   }
 
   // Not down: a revive is ignored, said.
