@@ -469,6 +469,25 @@ public func VmTestHoldRider(npc: ref<NPCPuppet>) -> Void {
   ArrayPush(this.m_seatedRiders, npc);
 }
 
+// The round's NPCs (Around) with what its look-up found for each: entity
+// hash, x, our npc number (0: not ours).
+@addMethod(TandemNpcs)
+public func VmTestAround(player: ref<PlayerPuppet>) -> String {
+  let others: array<Vector4>;
+  let around = this.Around(player, others);
+  let out = "";
+  let i = 0;
+  while i < ArraySize(around) {
+    let npc = around[i];
+    let id = npc.GetEntityID();
+    let at = npc.GetWorldPosition();
+    let known = this.m_lookKnown[i];
+    out += s"\(EntityID.ToHash(id)) at \(Cast<Int32>(at.X)): \(IsDefined(known) ? known.npc : 0u);";
+    i += 1;
+  }
+  return out;
+}
+
 public class TandemVmTestNpcShare {
   // A new NPC in our region: announced (Candidate, AdmitNew: Announce), in
   // this round's states, its health said; the next round says nothing again.
@@ -762,6 +781,32 @@ public class TandemVmTestNpcShare {
     npc.VmSetKiller(player);
     npcs.VmTestShare(1.3);
     TandemVmEqualStr(TandemVmGetStr("gone"), "2 0 by 0;1 1 by 1;", "its death under its number");
+  }
+
+  // A held NPC the street spawned again under its id, and the round's
+  // look-up, in one round (#1109's Live with share-even's LookUpMore): the
+  // look-up keys the attached body, found ours, so it is neither admitted
+  // as new nor held twice.
+  public static func TestLookUpRespawned() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmScene.Npc(9131ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let old = VmScene.Npc(9132ul, t"Character.Test", new Vector4(6.0, 0.0, 0.0, 1.0));
+    old.vmUnlisted = true;
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestShare(1.0);
+    npcs.VmTestHoldUnlisted(old);
+    npcs.VmTestShare(1.1);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;2 Character.Test at 6 0 0;", "both announced");
+    let again = VmScene.Npc(9132ul, t"Character.Test", new Vector4(7.0, 0.0, 0.0, 1.0));
+    again.vmUnlisted = true;
+    TandemVmEqualStr(npcs.VmTestAround(player), "9131 at 5: 1;9132 at 7: 2;", "the look-up: the new body, found ours");
+    npcs.VmTestShare(1.2);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;2 Character.Test at 6 0 0;", "not admitted again");
+    TandemVmEqualStr(TandemVmGetStr("states"), "1 at 5 detected 0;2 at 7 detected 0;", "each once, the respawned one at its new body");
   }
 
   // The same for a rider of one of our shared cars (RefreshSeated holds it
