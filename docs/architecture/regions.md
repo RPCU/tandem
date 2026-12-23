@@ -508,7 +508,17 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   the guest's own NPCs never walked to a distraction (research §13.205). Everything we already ran when the regions
   met stays ours and is shown to the other player (no pop on either
   screen); only _new_ spawns in the overlap are held back. Our NPCs outside
-  that region are untouched. One that holds a weapon is faded out the
+  that region are untouched. **A person one V sees exists for both**: one
+  our V sees (`TandemSight.Seen`) that is not placed in the world is
+  announced, not held back (`npcs::AdmitNew`): held back, it walked on
+  unannounced on our screen only until out of sight, 20 s at most (the
+  woman who walked up to the host's V on the guest's screen only in the
+  first trailer's split shot, 0.4.0, 2026-12-23; `pair-crowd-same`, not run
+  in game since). A placed one waits in sight for its twin as before
+  (`SuppressSoon`, 20 s at most). Guests' NPCs announced take the
+  receiver's puppet slots, not the host's own NPCs' (a game's own need
+  none): with three games or more, the farthest idle proxy gives its slot
+  up (`npcs::SlotFrom`). One that holds a weapon is faded out the
   animation system's way (`TandemVisibility.Fade`), not hidden
   irreversibly: that call on an armed NPC crashed the game (engine facts
   §13.154); it stays a body one can walk into.

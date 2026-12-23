@@ -57,11 +57,13 @@ UnlistedAs Unlisted(bool ours, bool candidate, bool crowd, float distance, float
                     std::int32_t farTaken) {
   if (ours)
     return distance <= regions::kRadius ? UnlistedAs::Near : UnlistedAs::No;
-  if (!candidate || crowd)
+  if (!candidate)
     return UnlistedAs::No;
   const float nearest = nearestOther >= 0.0f ? std::min(distance, nearestOther) : distance;
   if (nearest <= kUnlistedReach)
     return UnlistedAs::Near;
+  if (crowd)
+    return UnlistedAs::No;
   return nearest <= regions::kRadius && farTaken < kUnlistedFar ? UnlistedAs::Far : UnlistedAs::No;
 }
 
@@ -107,12 +109,12 @@ std::vector<Budgeted> Shares(std::span<const float> distances, std::span<const S
 }
 
 Admit AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnshared, bool engaged,
-               bool vendorBuried, bool hides, bool twin) {
+               bool vendorBuried, bool hides, bool twin, bool seen, bool placed) {
   if (unplaced && !assumeTogether)
     return Admit::Wait;
   if (covered && ridesUnshared)
     return Admit::Rider;
-  if (covered && !engaged)
+  if (covered && !engaged && !(seen && !placed))
     return Admit::Hold;
   if (vendorBuried)
     return Admit::HoldBuried;

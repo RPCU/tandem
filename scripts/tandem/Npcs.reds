@@ -1196,7 +1196,9 @@ public class TandemNpcs {
       ArrayPush(this.m_freshAt, this.m_now);
     } else if this.m_now - this.m_freshAt[i] >= 1.0 {
       // Not before the player's eyes: it walks on (unannounced) until it is
-      // out of sight, 20 s at most, then fades.
+      // out of sight, 20 s at most, then fades. Only a placed one, held for
+      // its twin, is seen here: npcs::AdmitNew announces the others our V
+      // sees.
       let seen = TandemSight.Seen(this.m_game, npc, 1.8, 0.5);
       if seen && this.m_now - this.m_freshAt[i] < 20.0 {
         if this.m_now - this.m_freshAt[i] < 1.2 {
@@ -1957,8 +1959,10 @@ public class TandemNpcs {
   // that came into our world within our region (regions::kRadius) are
   // looked at too, once a second, those the list lacks kept for the rounds
   // between (one not listed in a round is gone: Sweep): only one we run, or
-  // a candidate near a V that is not crowd (npcs::Unlisted; the rest, the
-  // street's held-back copies and crowd, took every puppet slot).
+  // a candidate near a V (npcs::Unlisted: within 12 m of one, crowd too; a
+  // passer-by near a V neither game looked at was on its owner's screen
+  // only), or not crowd within our region (the rest, the street's held-back
+  // copies and crowd, took every puppet slot).
   // A candidate near another V counts as one near ours: a MaxTac trooper
   // the host spawned 4 m from the partner's V, 31 m from its own, was never
   // listed nor shared, its blows on the partner from no proxy (pair-arms,
@@ -2066,7 +2070,8 @@ public class TandemNpcs {
   // higher-ranked player's region covers it: neither announced nor held
   // back this round). Seated in a vehicle, it is shared with that vehicle
   // (RideOf): in one not shared it waits (0); in one we hold back it is a
-  // rider (1).
+  // rider (1). One our V sees that is not placed in the world is announced
+  // though covered (npcs::AdmitNew: a person one V sees exists for both).
   private func AdmitOf(npc: ref<NPCPuppet>, hides: Bool, carrier: ref<VehicleObject>) -> Int32 {
     let ride = this.RideOf(npc, null, carrier);
     if ride == 1 || ride == 2 {
@@ -2075,7 +2080,9 @@ public class TandemNpcs {
     let unplaced = false;
     let by = hides ? TandemRegionRules.CoveredBy(npc.GetWorldPosition(), TandemRegionRules.Share(), unplaced) : 0u;
     let covered = by != 0u;
-    return TandemNpcRules.AdmitNew(unplaced, this.m_assumeTogether, covered, covered && this.RidesUnshared(npc), TandemRegionRules.Engaged(this.m_game, npc), TandemVendors.IsBuried(npc), hides, hides && this.IsTwinOfProxy(TandemPlaced.IdOf(npc)));
+    let placed = TandemPlaced.IdOf(npc);
+    let seen = covered && TandemSight.Seen(this.m_game, npc, 1.8, 0.5);
+    return TandemNpcRules.AdmitNew(unplaced, this.m_assumeTogether, covered, covered && this.RidesUnshared(npc), TandemRegionRules.Engaged(this.m_game, npc), TandemVendors.IsBuried(npc), hides, hides && this.IsTwinOfProxy(placed), seen, EntityID.IsDefined(placed));
   }
 
   // What the verdict does: held back, or announced (what we know of it now
@@ -2092,6 +2099,12 @@ public class TandemNpcs {
       this.SuppressSoon(npc);
       TandemNative.LogDebug(s"regions: our own \(EntityID.ToDebugString(id)) is a placed NPC another game runs: held back");
     } else if admit == 5 {
+      // One held back a moment ago, seen now: ours to share, no more to hide.
+      let fresh = ArrayFindFirst(this.m_freshIds, id);
+      if fresh >= 0 {
+        ArrayErase(this.m_freshIds, fresh);
+        ArrayErase(this.m_freshAt, fresh);
+      }
       let known = new TandemNpcKnown();
       known.id = id;
       known.npc = this.NewId();

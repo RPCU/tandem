@@ -132,33 +132,64 @@ TEST_CASE("npcs: an unlisted NPC is looked at when ours in the region, or a cand
   CHECK(npcs::Unlisted(false, true, false, 31.0f, 12.01f, 0) == A::Far);
   CHECK(npcs::Unlisted(false, true, false, 70.0f, 61.0f, 0) == A::No);
   CHECK(npcs::Unlisted(false, true, false, 70.0f, 59.0f, 0) == A::Far);
-  // Crowd, or not a candidate (hidden, a proxy, a body, dead, no room),
-  // near either V.
-  CHECK(npcs::Unlisted(false, true, true, 2.5f, -1.0f, 0) == A::No);
-  CHECK(npcs::Unlisted(false, true, true, 31.0f, 4.0f, 0) == A::No);
+  // Crowd near either V: looked at (a passer-by near a V neither game
+  // looked at was on its owner's screen only, pair-crowd-same); past
+  // kUnlistedReach, never (the street's crowd took every puppet slot).
+  CHECK(npcs::Unlisted(false, true, true, 2.5f, -1.0f, 0) == A::Near);
+  CHECK(npcs::Unlisted(false, true, true, 31.0f, 4.0f, 0) == A::Near);
+  CHECK(npcs::Unlisted(false, true, true, 12.01f, -1.0f, 0) == A::No);
+  CHECK(npcs::Unlisted(false, true, true, 31.0f, 12.01f, 0) == A::No);
+  // Not a candidate (hidden, a proxy, a body, dead, no room), near either V.
   CHECK(npcs::Unlisted(false, false, false, 2.5f, -1.0f, 0) == A::No);
   CHECK(npcs::Unlisted(false, false, false, 31.0f, 4.0f, 0) == A::No);
 }
 
 TEST_CASE("npcs: a candidate is announced unless a cover, a buried vendor or its twin holds it") {
-  // admit(unplaced, assume, covered, rides, engaged, buried, hides, twin)
-  CHECK(npcs::AdmitNew(false, false, false, false, false, false, true, false) == Admit::Announce);
+  // admit(unplaced, assume, covered, rides, engaged, buried, hides, twin, seen, placed)
+  CHECK(npcs::AdmitNew(false, false, false, false, false, false, true, false, false, false) ==
+        Admit::Announce);
   // Not known yet whether a cover is there: neither, this round.
-  CHECK(npcs::AdmitNew(true, false, false, false, false, false, true, false) == Admit::Wait);
-  CHECK(npcs::AdmitNew(true, true, false, false, false, false, true, false) == Admit::Announce);
+  CHECK(npcs::AdmitNew(true, false, false, false, false, false, true, false, false, false) ==
+        Admit::Wait);
+  CHECK(npcs::AdmitNew(true, true, false, false, false, false, true, false, false, false) ==
+        Admit::Announce);
   // Covered: a rider follows its vehicle; one doing nothing is held back; an
   // engaged one (a fight, hurt) is never held back.
-  CHECK(npcs::AdmitNew(false, false, true, true, false, false, true, false) == Admit::Rider);
-  CHECK(npcs::AdmitNew(false, false, true, true, true, false, true, false) == Admit::Rider);
-  CHECK(npcs::AdmitNew(false, false, true, false, false, false, true, false) == Admit::Hold);
-  CHECK(npcs::AdmitNew(false, false, true, false, true, false, true, false) == Admit::Announce);
+  CHECK(npcs::AdmitNew(false, false, true, true, false, false, true, false, false, false) ==
+        Admit::Rider);
+  CHECK(npcs::AdmitNew(false, false, true, true, true, false, true, false, false, false) ==
+        Admit::Rider);
+  CHECK(npcs::AdmitNew(false, false, true, false, false, false, true, false, false, false) ==
+        Admit::Hold);
+  CHECK(npcs::AdmitNew(false, false, true, false, true, false, true, false, false, false) ==
+        Admit::Announce);
   // A vendor the session says died; a placed NPC another game runs.
-  CHECK(npcs::AdmitNew(false, false, false, false, false, true, true, true) == Admit::HoldBuried);
-  CHECK(npcs::AdmitNew(false, false, false, false, false, false, true, true) == Admit::HoldTwin);
+  CHECK(npcs::AdmitNew(false, false, false, false, false, true, true, true, false, false) ==
+        Admit::HoldBuried);
+  CHECK(npcs::AdmitNew(false, false, false, false, false, false, true, true, false, false) ==
+        Admit::HoldTwin);
   // Inside another world nothing is a twin.
-  CHECK(npcs::AdmitNew(false, false, false, false, false, false, false, true) == Admit::Announce);
+  CHECK(npcs::AdmitNew(false, false, false, false, false, false, false, true, false, false) ==
+        Admit::Announce);
   // An engaged covered one still gives way to its twin.
-  CHECK(npcs::AdmitNew(false, false, true, false, true, false, true, true) == Admit::HoldTwin);
+  CHECK(npcs::AdmitNew(false, false, true, false, true, false, true, true, false, false) ==
+        Admit::HoldTwin);
+  // Covered and seen by our V: announced (a person one V sees exists for
+  // both: held back, the trailer's woman walked up to the host's V on the
+  // guest's screen only, 2026-12-23); a placed one still waits for its
+  // twin, an engaged or riding one as before.
+  CHECK(npcs::AdmitNew(false, false, true, false, false, false, true, false, true, false) ==
+        Admit::Announce);
+  CHECK(npcs::AdmitNew(false, false, true, false, false, false, true, false, true, true) ==
+        Admit::Hold);
+  CHECK(npcs::AdmitNew(false, false, true, false, false, false, true, true, true, false) ==
+        Admit::HoldTwin);
+  CHECK(npcs::AdmitNew(false, false, true, true, false, false, true, false, true, false) ==
+        Admit::Rider);
+  CHECK(npcs::AdmitNew(true, false, true, false, false, false, true, false, true, false) ==
+        Admit::Wait);
+  CHECK(npcs::AdmitNew(false, false, true, false, false, false, true, false, false, false) ==
+        Admit::Hold);
 }
 
 TEST_CASE("npcs: one seated in a vehicle is shared together with it") {

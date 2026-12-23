@@ -20,14 +20,14 @@ public abstract class VmStubsNpcShare {
     return count < 160 && !riding && !dead && !puppet && !proxy && !body && !hidden && distance <= 100.0;
   }
 
-  public static func TandemNpcRules_AdmitNew(unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, hides: Bool, twin: Bool) -> Int32 {
+  public static func TandemNpcRules_AdmitNew(unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, hides: Bool, twin: Bool, seen: Bool, placed: Bool) -> Int32 {
     if unplaced && !assumeTogether {
       return 0;
     }
     if covered && ridesUnshared {
       return 1;
     }
-    if covered && !engaged {
+    if covered && !engaged && !(seen && !placed) {
       return 2;
     }
     if vendorBuried {
