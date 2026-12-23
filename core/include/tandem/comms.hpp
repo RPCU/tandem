@@ -331,6 +331,18 @@ const char *CallWhat(LinkState state);
 // LinkChanged says it for the others), 0 nothing.
 std::int32_t CallNotice(bool done, LinkState state, LinkSetting setting);
 
+// The ping key pressed on a partner's V or car (Comms.reds PressOnPartner).
+// It never ends a link (the user, 2026-12-23): a partner crosses the
+// crosshair of whoever pings an enemy in a fight, and the shared scans and
+// party bars went with that press. Hanging up is the phone's.
+enum class PartnerPress : std::uint8_t {
+  Ping = 0,     // linked: the press pings, there, as anywhere else
+  Call = 1,     // the phone's call: ask, ask again, or accept theirs
+  LinksOff = 2, // told that links are off
+  Asked = 3,    // our call still rings there: told so, not taken back
+};
+PartnerPress PressOnPartner(LinkSetting setting, LinkState state, bool ringing);
+
 // A link with a player changed (Comms.reds LinkChanged): gone from the
 // session; linked; the link broken; a new request of theirs (not the
 // standing consent of a link we broke); our request out (said unless

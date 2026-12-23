@@ -42,8 +42,8 @@ recommendation below as built, and no text chat (6).
    once (`Comms::Configure`: in a session a new link default replaces the
    consents given so far and is sent at once; pings off stops new pings, a
    team target still shows). The request itself is the game's way:
-   aim at the partner's V and press the tag key (asks, accepts their
-   request, or breaks the link), or call them from the game's phone (The
+   aim at the partner's V and press the tag key (asks, or accepts their
+   request), or call them from the game's phone (The
    phone, below); the partner's game rings as for a call (the game's
    ringtone, unless one of its own calls is up), with the HUD's on-screen
    message "NAME is calling: link to share scans and pings" and two input
@@ -62,6 +62,15 @@ recommendation below as built, and no text chat (6).
    two to four friends who join each other want shared
    scans without a ceremony; `ask` is for sessions with strangers (join
    codes passed around) and costs nothing to keep.
+   **The key never ends a link** (the user, 2026-12-23; it did since
+   2026-11-19: a partner crossing the crosshair of an enemy's ping cost both
+   the shared scans and the party bar). On a linked partner's V or car the
+   press is a ping there, as anywhere else: the player pressed "mark this"
+   and sees a mark (a place, "Here", never an enemy's; a car's, a vehicle's).
+   While our request rings there it says so and leaves it. Ending a link,
+   automatic or asked, is the phone's Hang up. The rule is core's
+   (`comms::PressOnPartner`); scenarios `comms-ping-partner`,
+   `pair-ping-partner`, not run.
 3. **Pings reach everyone in the session**, linked or not: a ping is said
    on purpose, a tag is information that flows on its own (the link gates
    only the latter). `pings = off` neither sends nor shows them.

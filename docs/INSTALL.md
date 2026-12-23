@@ -367,7 +367,9 @@ What is shared, in short:
   and weather are the host's.
 - **Each other**: names over the other Vs, a party list under your health
   bar, markers on the HUD, minimap and map. Pings and scanner tags reach
-  your partners. Partners are in your phone's contacts: call them.
+  your partners. Partners are in your phone's contacts: call them. To stop
+  sharing scans with one, pick their name there, then **Hang up**; **Call**
+  shares again.
 - **Down, not dead**: a V that would die while a partner is up goes down,
   with no bleed-out; a partner revives it by holding the interact key on
   it for 10 seconds. Down again within 5 minutes, it is out, and gets up
@@ -453,7 +455,7 @@ tandem's log and ignored. The keys most players may want: `relay` and
 | `lobby`                    | `private`                       | `public`: a session you host on the relay is listed in the Co-op menu's **Public sessions** for anyone to join (your name, players and versions; never your address); the Co-op page's **Public session** switch sets it. `private`: only those you give the code to.                                             |
 | `direct`                   | `auto`                          | Through a relay, also try to reach the other player directly (lower latency, the relay as fallback). `off`: always the relay.                                                                                                                                                                                     |
 | `last_address`             | none                            | The address **Join by address** last joined (`host:port`); an empty answer there joins it again.                                                                                                                                                                                                                  |
-| `link`                     | `auto`                          | Who sees your scanner tags and Ping reveals: `auto` every partner (until you break the link), `ask` the partners you link with, `off` nobody.                                                                                                                                                                     |
+| `link`                     | `auto`                          | Who sees your scanner tags and Ping reveals: `auto` every partner (until you hang up on them in your phone), `ask` the partners you link with, `off` nobody.                                                                                                                                                      |
 | `pings`                    | `on`                            | `off`: you neither send nor see pings (a team target still shows).                                                                                                                                                                                                                                                |
 | `pose`                     | `on`                            | Exact body poses of the other players. `off`: stock animations only.                                                                                                                                                                                                                                              |
 | `story`                    | `on`                            | Share the host's story (journal, calls, texts, subtitles, choices, rewards). `off`: each game keeps its own.                                                                                                                                                                                                      |

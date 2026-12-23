@@ -45,6 +45,36 @@ TEST_CASE("comms rules: the phone's call by the link as it stands") {
   CHECK(comms::CallNotice(true, LinkState::Linked, LinkSetting::Auto) == 0);
 }
 
+TEST_CASE("comms rules: the ping key on a partner never ends a link") {
+  using comms::PartnerPress;
+  using comms::PressOnPartner;
+  // Linked, however it began (automatic, asked, theirs accepted), a call on
+  // or not: the press is a ping.
+  for (const auto setting : {LinkSetting::Auto, LinkSetting::Ask})
+    for (const bool ringing : {false, true})
+      CHECK(PressOnPartner(setting, LinkState::Linked, ringing) == PartnerPress::Ping);
+  for (const auto setting : {LinkSetting::Auto, LinkSetting::Ask}) {
+    // Nothing between us, or their request: the phone's call, which asks or
+    // accepts, never cancels or hangs up.
+    for (const auto state : {LinkState::None, LinkState::Offered}) {
+      CHECK(PressOnPartner(setting, state, false) == PartnerPress::Call);
+      CHECK(comms::CallsOn(state));
+    }
+    // Ours: ringing, left alone; not taken, asked again.
+    CHECK(PressOnPartner(setting, LinkState::Asking, true) == PartnerPress::Asked);
+    CHECK(PressOnPartner(setting, LinkState::Asking, false) == PartnerPress::Call);
+    CHECK(comms::PhoneCall(setting, LinkState::Asking, false, false) ==
+          comms::kCallWithdrawn + static_cast<int>(LinkState::None));
+  }
+  for (const auto state :
+       {LinkState::None, LinkState::Asking, LinkState::Offered, LinkState::Linked})
+    CHECK(PressOnPartner(LinkSetting::Off, state, false) == PartnerPress::LinksOff);
+  // The phone ends every link, an automatic one too.
+  CHECK(comms::PhoneCall(LinkSetting::Auto, LinkState::Linked, false, false) ==
+        static_cast<int>(LinkState::Linked));
+  CHECK_FALSE(comms::CallsOn(LinkState::Linked));
+}
+
 TEST_CASE("comms rules: what a link's change says, and when a call ends") {
   CHECK(comms::NewsOf(false, LinkState::Linked, LinkState::None, LinkSetting::Ask) ==
         LinkNews::Gone);

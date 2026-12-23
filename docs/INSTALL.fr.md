@@ -406,6 +406,8 @@ Ce qui est partagé, en bref :
   votre barre de santé, des marqueurs sur l'ATH, la mini-carte et la
   carte. Les pings et les marques du scanner arrivent chez vos partenaires.
   Vos partenaires sont dans les contacts de votre téléphone : appelez-les.
+  Pour ne plus partager vos analyses avec l'un d'eux, choisissez son nom
+  puis **Raccrocher** ; **Appeler** les partage de nouveau.
 - **À terre, pas mort** : un V qui mourrait pendant qu'un partenaire est
   debout tombe à terre, sans se vider de son sang ; un partenaire le
   réanime en maintenant la touche d'interaction sur lui pendant 10
