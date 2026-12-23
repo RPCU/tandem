@@ -1657,6 +1657,10 @@ same), then pass on a rerun. Since 2026-11-19:
   evidence is kept under `.cache/scenarios/`.
   After a fresh start the reset runs as `ensure`; it also clears test
   abilities and the revive cooldown.
+- A deploy checks each content once (`tools/checks-once.sh`: natives:check and
+  scripts:check, 81 s on a loaded laptop, for each game started before): a
+  pass is kept 12 h in `~/.cache/tandem/checks-passed`, by a hash of every
+  file those checks read; `TANDEM_CHECKS=always` checks again.
 - `task deploy` installs the DLL, scripts and tweaks on the game machine. A
   test `tandem.ini` with `role = host` and `autoload = true` loads the last
   save on its own; run `task peer -- join anya --mode mirror` here.
