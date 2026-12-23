@@ -1,5 +1,7 @@
 #include "log.hpp"
 
+#include "perf.hpp"
+
 #include <chrono>
 #include <fstream>
 #include <mutex>
@@ -26,6 +28,9 @@ void CloseFile() {
 }
 
 void ToFile(const char *level, const std::string &message) {
+  // Timed with the lock's wait: a line written on the game thread waits for
+  // the disk, and for a line of another thread (the perf line's "log write").
+  const Perf::Scope timed(Work::LogWrite);
   const std::scoped_lock lock(g_fileMutex);
   if (!g_file.is_open())
     return;
