@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
 
 namespace tandem::npcs {
 float QuietRange(bool quiet) { return quiet ? regions::kRadius : regions::kQuietIn; }
@@ -164,57 +163,6 @@ std::int32_t SlotFrom(std::span<const float> distances, const std::vector<bool> 
 
 bool Reborn(bool sameRecord, float jumped, bool fixed) {
   return !sameRecord || (!fixed && jumped > kRebornJump);
-}
-
-std::vector<std::int32_t> IndexIn(std::span<const std::uint64_t> keys,
-                                  std::span<const std::uint64_t> table) {
-  std::vector<std::pair<std::uint64_t, std::int32_t>> sorted;
-  sorted.reserve(table.size());
-  for (std::size_t i = 0; i < table.size(); ++i)
-    sorted.emplace_back(table[i], static_cast<std::int32_t>(i));
-  std::ranges::sort(sorted); // equal keys by index: the first comes first
-  std::vector<std::int32_t> out;
-  out.reserve(keys.size());
-  for (const auto key : keys) {
-    const auto it = std::ranges::lower_bound(sorted, std::pair{key, std::int32_t{-1}});
-    out.push_back(it != sorted.end() && it->first == key ? it->second : -1);
-  }
-  return out;
-}
-
-std::uint32_t TurnPhase(std::uint32_t npc, std::uint32_t period) {
-  if (period <= 1)
-    return 0;
-  // murmur3's finaliser: every bit of the id moves every bit of the mix.
-  std::uint32_t h = npc;
-  h ^= h >> 16;
-  h *= 0x85ebca6bu;
-  h ^= h >> 13;
-  h *= 0xc2b2ae35u;
-  h ^= h >> 16;
-  return static_cast<std::uint32_t>((static_cast<std::uint64_t>(h) * period) >> 32);
-}
-
-bool TurnDue(std::uint32_t npc, std::uint32_t round, std::uint32_t period) {
-  return period <= 1 || round % period == TurnPhase(npc, period);
-}
-
-bool ScaleDue(bool on, std::uint32_t npc, std::uint32_t round, float scaledAt, float hitAt,
-              float ownHitAt, std::int32_t detected, std::int32_t detectedBefore) {
-  if (!on)
-    return false;
-  const bool first = scaledAt <= 0.0f;
-  const bool engaged = detected != 0 && detectedBefore == 0;
-  // A hit at the moment it was scaled may have come after it in that tick.
-  const bool hit = (hitAt > 0.0f && hitAt >= scaledAt) || (ownHitAt > 0.0f && ownHitAt >= scaledAt);
-  return first || engaged || hit || TurnDue(npc, round, kScaleRounds);
-}
-
-SampleKind SampleDue(std::uint32_t npc, std::uint32_t round, bool first, bool settling) {
-  if (!first && TurnDue(npc, round, kFullReadRounds))
-    return SampleKind::Full;
-  return first || settling || TurnDue(npc, round, kSampleRounds) ? SampleKind::Sample
-                                                                 : SampleKind::None;
 }
 
 bool WakeDue(float wokeAt, float now) { return wokeAt > 0.0f && now - wokeAt >= kWakeCheck; }

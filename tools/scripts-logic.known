@@ -88,7 +88,7 @@ NpcAnims.reds TandemNpcAnims.Changed
 NpcAnims.reds TandemNpcAnims.Diff
 NpcAnims.reds TandemNpcAnims.Follow
 NpcAnims.reds TandemNpcAnims.ProxyActivity
-NpcAnims.reds TandemNpcAnims.Resample
+NpcAnims.reds TandemNpcAnims.Sample
 NpcAnims.reds TandemNpcAnims.SpotDue
 NpcAnims.reds TandemSpot.Step
 NpcVoices.reds TandemNpcVoices.Tick
