@@ -452,6 +452,20 @@ TEST_SUITE("relay") {
     REQUIRE(code.size() == net::kJoinCodeSize);
     CHECK(host->Relay()->codeSecondsLeft > 0);
 
+    // Asked first, as the co-op menu does before a save loads: this one is
+    // a session's, one nobody has is not, a relay that is not there says
+    // nothing. Asking joins nothing.
+    const auto at = relay->address + ":" + std::to_string(relay->port);
+    CHECK(net::CheckCode({at}, net::DisplayJoinCode(code), 3000) == net::CodeState::Found);
+    CHECK(net::CheckCode({at}, "ZZZ-ZZ0", 3000) == net::CodeState::None);
+    CHECK(net::CheckCode({at}, "not one", 3000) == net::CodeState::None);
+    CHECK(net::CheckCode({}, code, 3000) == net::CodeState::Unknown);
+    std::string why;
+    CHECK(net::CheckCode({"127.0.0.1:9"}, code, 300, &why) == net::CodeState::Unknown);
+    CHECK(why == "no answer");
+    CHECK(net::CheckCode({"127.0.0.1:9", at}, code, 3000) == net::CodeState::Found);
+    CHECK(host->Players().size() == 1);
+
     // As a player would type it: lower case, with the dash.
     auto typed = net::DisplayJoinCode(code);
     std::ranges::transform(typed, typed.begin(), [](char c) { return std::tolower(c); });

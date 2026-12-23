@@ -156,6 +156,25 @@ public abstract class VmStubsCoopMenu {
     return problems;
   }
 
+  // The relay's word on a code: TandemVmSetStr("codeState", N), -1 until
+  // it answers.
+  public static func TandemNative_CheckCode(code: String) -> Void {
+    TandemVmSetStr("checked", code);
+  }
+
+  public static func TandemNative_CodeState(code: String) -> Int32 {
+    let said = TandemVmGetStr("codeState");
+    return StrLen(said) > 0 && Equals(code, TandemVmGetStr("checked")) ? StringToInt(said) : -1;
+  }
+
+  // As core coopmenu::JoinStep.
+  public static func TandemCoopRules_JoinStep(state: Int32, waited: Float) -> Int32 {
+    if state == 0 {
+      return 2;
+    }
+    return state < 0 && waited < 4.0 ? 0 : 1;
+  }
+
   // TandemVmSetStr("clipboard", code): a code a friend sent, copied.
   public static func TandemNative_CopiedCode() -> String {
     return TandemVmGetStr("clipboard");
@@ -558,6 +577,39 @@ public class TandemVmTestCoopMenu {
     TandemVmEqualInt(TandemVmGetInt("queried"), 1, "leaving it asks nothing");
   }
 
+  // A code is asked of the relay before anything loads: looked for, found,
+  // or said to be no game's, once; an address is not asked.
+  public static func TestAskedCode() -> Void {
+    TandemVmSetStr("setting:relay", "relay.example.org:27460");
+    let menu = VmCoopMenu.Menu(TandemCoopPage.Save, false);
+    menu.target = "k7q-2m9";
+    menu.Ask("k7q-2m9", false);
+    TandemVmEqualStr(TandemVmGetStr("checked"), "k7q-2m9", "asked");
+    TandemVmEqualInt(menu.AskedStep(), 0, "no answer yet");
+    TandemVmEqualStr(menu.AskedLine(), "Looking for the game with code K7Q-2M9…", "said");
+    TandemVmSetStr("codeState", "1");
+    TandemVmEqualInt(menu.AskedStep(), 1, "a game has it");
+    TandemVmEqualStr(menu.AskedLine(), "Found their game: pick your V to join it", "said");
+    TandemVmEqualInt(menu.AskedStep(), 0, "told once");
+    TandemVmSetStr("codeState", "0");
+    menu.Ask("K7Q-2N9", false);
+    TandemVmEqualInt(menu.AskedStep(), 2, "no game has it");
+    TandemVmAssert(StrContains(menu.CodePrompt(), "No game has the code K7Q-2N9"), "the popup says it");
+    TandemVmAssert(!StrContains(menu.CodePrompt(), "No game has"), "once");
+    TandemVmSetStr("codeState", "");
+    menu.Ask("K7Q-2M9", false);
+    let ticks = 0;
+    while menu.AskedStep() == 0 && ticks < 20 {
+      ticks += 1;
+    }
+    TandemVmAssert(ticks > 4 && ticks < 10, "a relay that says nothing holds nobody");
+    menu.Ask("198.51.100.7:7777", false);
+    TandemVmEqualStr(menu.asked, "", "an address is not asked");
+    TandemVmSetStr("setting:relay", "");
+    menu.Ask("K7Q-2M9", false);
+    TandemVmEqualStr(menu.asked, "", "no relay: refused where it always was");
+  }
+
   // The status line: each kind the rule answers in its words, the target by
   // code, by a recent host's name or by address.
   public static func TestStatusLines() -> Void {
@@ -581,9 +633,9 @@ public class TandemVmTestCoopMenu {
     session.status.address = "198.51.100.7";
     session.status.detail = "timeout";
     VmSession.Status(2, 2);
-    TandemVmEqualStr(VmCoopMenu.Lines(), "|Connecting to 198.51.100.7:7777...", "by address");
+    TandemVmEqualStr(VmCoopMenu.Lines(), "|Joining 198.51.100.7:7777…", "by address");
     VmSession.Status(2, 4);
-    TandemVmEqualStr(VmCoopMenu.Lines(), "|198.51.100.7:7777 not reached (timeout), trying again", "retrying");
+    TandemVmEqualStr(VmCoopMenu.Lines(), "|198.51.100.7:7777 does not answer yet: timeout. Trying again…", "retrying");
     session.status.joinCode = "K7Q-2M9";
     VmSession.Status(2, 0);
     TandemVmEqualStr(VmCoopMenu.Lines(), "|You join code K7Q-2M9 when your game loads", "by code, at load");

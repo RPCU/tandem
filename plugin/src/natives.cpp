@@ -1541,6 +1541,13 @@ struct TandemNative : Red::IScriptable {
 
   static void RecordStop() { Runtime::Get().RequestRecording(""); }
 
+  // A join code asked of the relay before anything loads for it (on a
+  // thread of the plugin's); CodeState reads it back: 0 no session has it, 1
+  // one does, 2 no answer, -1 not answered yet.
+  static void CheckCode(Red::CString code) { Runtime::Get().CheckCode(code.c_str()); }
+  static std::int32_t CodeState(Red::CString code) {
+    return Runtime::Get().CodeStateOf(code.c_str());
+  }
   static bool JoinByCode(Red::CString code) { return Runtime::Get().JoinByCode(code.c_str()); }
   // Join a recent host by its ID (TandemHost.hostId) through tandem.ini's
   // relay, with no code (false: no relay, or not an ID). As JoinByCode.
@@ -2902,6 +2909,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(CopiedCode);
   RTTI_METHOD(RelayCheck);
   RTTI_METHOD(RelayDirect);
+  RTTI_METHOD(CheckCode);
+  RTTI_METHOD(CodeState);
   RTTI_METHOD(JoinByCode);
   RTTI_METHOD(JoinByHost);
   RTTI_METHOD(QueryPresence);

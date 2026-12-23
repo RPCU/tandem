@@ -53,6 +53,10 @@ struct TandemCoopRules : Red::IScriptable {
     return coopmenu::RecentRow(presence, reach);
   }
 
+  static std::int32_t JoinStep(std::int32_t state, float waited) {
+    return coopmenu::JoinStep(state, waited);
+  }
+
   // The settings page's Difficulty and Enemies rows (tandem/difficulty.hpp).
   static std::int32_t DifficultyOf(bool enemyScaling, float enemyHealth, bool stealth,
                                    std::int32_t levelGap) {
@@ -128,6 +132,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCoopRules, "TandemCoopRules", {
   RTTI_METHOD(Entries);
   RTTI_METHOD(StatusLine);
   RTTI_METHOD(RecentRow);
+  RTTI_METHOD(JoinStep);
   RTTI_METHOD(DifficultyOf);
   RTTI_METHOD(DifficultyValue);
   RTTI_METHOD(EnemiesOf);

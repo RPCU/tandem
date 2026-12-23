@@ -99,6 +99,13 @@ std::int32_t StatusLine(std::int32_t role, std::int32_t state);
 // when it has no ID and no code (-1 none, 0 unanswered, 1 answered). An
 // unanswered probe is offline: picking it loads nothing.
 std::int32_t RecentRow(std::int32_t presence, std::int32_t reach);
+// What the menu does with a join by code once a V, or the join, is picked
+// (JoinStep), by what the relay said of the code (`state`: net::CodeState, -1
+// not answered yet; `waited`: seconds since it was asked): 0 wait for it, 1
+// go on, 2 say that no game has it and ask again. A relay that says nothing
+// holds nobody: the join itself then says what is wrong, in words.
+inline constexpr float kCodeWait = 4.f;
+std::int32_t JoinStep(std::int32_t state, float waited);
 // Recent hosts shown at most, the latest: with a copied code before them, a
 // code to type and Back after, the list stays on the screen.
 inline constexpr std::int32_t kRecentShown = 6;

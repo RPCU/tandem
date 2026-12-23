@@ -124,6 +124,12 @@ std::int32_t StatusLine(std::int32_t role, std::int32_t state) {
   }
   return 8;
 }
+std::int32_t JoinStep(std::int32_t state, float waited) {
+  if (state == 0)
+    return 2;
+  return state < 0 && waited < kCodeWait ? 0 : 1;
+}
+
 std::int32_t RecentRow(std::int32_t presence, std::int32_t reach) {
   if (presence == 2)
     return 1;

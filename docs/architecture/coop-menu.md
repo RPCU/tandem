@@ -330,6 +330,21 @@ convert.
   that `OnSavingComplete` comes for autosaves. `coop campaign` (both menus)
   logs the book. The book: `campaigns.txt` next to tandem.ini (16
   campaigns, 16 hosts, 32 pending at most).
+- **A code asked before anything loads** (2026-12-24, not yet run in
+  game): a code typed, copied or picked in Public sessions is asked of the
+  relays at once (`TandemCoopMenu.Ask`, `TandemNative.CheckCode`,
+  `net::CheckCode`: a `ResolveCode` on the plugin's own thread, 2.5 s at
+  most; it joins nothing, and an unknown code counts as one failed lookup,
+  as a join with it did). The V page says "Looking for the game with code
+  …", then "Found their game: pick your V to join it"
+  (`Status-FindingGame`, `Status-GameFound`), and what the V keeps
+  (`Status-WhatYouKeep`); a V picked before the answer loads nothing yet.
+  No game has it: back on the Join list, the code's popup opens again and
+  says so (`Popup-NoGameHasCode`). The pause menu joins, and leaves its own
+  session, only once a game has the code. No answer in 4 s, or a relay that
+  takes no more questions: the join goes on as before and says its own
+  problem (core's `coopmenu::JoinStep`). Not known before the load: a full
+  session, another version.
 - **Joining, in words** (`TandemSystem.WatchJoin`; its rules core's,
   `sessionrules::WatchJoin`, `JoinRefused`, `CodeNotice`, `JoinNews` in
   `tandem/session_rules.hpp`, glue in `tests/scripts/SessionJoin.reds`): a join the co-op menu

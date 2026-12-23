@@ -17,6 +17,9 @@ public native class TandemCoopRules extends IScriptable {
   // A recent host's Join row: 0 plain, 1 joinable, 2 online not open, 3
   // offline, 4 online by its address's probe.
   public static native func RecentRow(presence: Int32, reach: Int32) -> Int32
+  // A join by code, by what the relay said of it (TandemNative.CodeState) and
+  // the seconds since it was asked: 0 wait, 1 go on, 2 no game has it.
+  public static native func JoinStep(state: Int32, waited: Float) -> Int32
   // The settings page's Difficulty row (0 relaxed, 1 normal, 2 hard, 3 the
   // player's own mix) and Enemies row (0 as in solo, 1 a little tougher, 2
   // tougher, 3 much tougher, 4 another value), from the rules they stand for;

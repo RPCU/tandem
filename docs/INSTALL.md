@@ -294,8 +294,10 @@ the world you are in):
 **Join by address** is the same without a code, for a host on your network
 or VPN.
 
-While you join, problems are said in words: "Can't reach NAME yet (could
-not reach the host): retrying". A refusal no retry changes (another
+A code no game has is said at once, in the menu, before anything loads: ask
+your friend for the one on their pause menu, it may have changed. While you
+join, problems are said in words: "Can't reach NAME yet (their game did not
+answer): retrying". A refusal no retry changes (another
 version, the session full, no Phantom Liberty, a code no session has)
 stops at once; anything else stops after a minute: "Couldn't join NAME:
 REASON. You play on in your own world". You are never stuck: you keep
@@ -605,22 +607,22 @@ unaffected.
 
 ### A guest cannot connect
 
-- "could not reach the host": the code or address is wrong, the host has
+- "their game did not answer": the code or address is wrong, the host has
   not loaded a save as host yet, the host's game is closed or not open to
   you, the host's firewall blocks the game (allow `Cyberpunk2077.exe` for
   UDP on private networks), or (without a relay) the router does not
   forward UDP 27450. Test on the same network first.
 - "the session is full": a session holds four players.
-- "no session has this join code (wrong, or expired)", "the join code led
-  to no session": ask the host for the code their panel shows now.
+- "No game has the code …", "no game answers this join code": ask the host
+  for the code their panel shows now.
 - "their game is not open to you now (invite only, or full): ask them for
   a code": the host's campaign is invite only.
 - "too many join attempts: try again in a minute": the relay limits wrong
   codes; wait.
 - "Joining by code needs a relay": your `tandem.ini` has an empty
   `relay =`. Write the same `relay = …` as the host and restart the game.
-- "the relay did not answer": the relay is down or your network blocks
-  UDP; try again later, or play by address.
+- "the server that finds games did not answer": you are offline, the relay
+  is down or your network blocks UDP; try again later, or play by address.
 
 ### Version mismatches between players
 

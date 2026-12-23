@@ -156,3 +156,12 @@ TEST_CASE("co-op menu: a recent host's row, by the relay's word or its address's
   CHECK(coopmenu::RecentRow(-1, 0) == 3); // its probe unanswered: offline
   CHECK(coopmenu::RecentRow(-1, 1) == 4);
 }
+
+TEST_CASE("co-op menu: a join by code goes on once the relay knows it, or says nothing") {
+  CHECK(coopmenu::JoinStep(-1, 0.f) == 0); // asked
+  CHECK(coopmenu::JoinStep(-1, coopmenu::kCodeWait) == 1);
+  CHECK(coopmenu::JoinStep(1, 0.f) == 1);
+  CHECK(coopmenu::JoinStep(2, 0.f) == 1);
+  CHECK(coopmenu::JoinStep(0, 0.f) == 2); // no session has it: nothing loads
+  CHECK(coopmenu::JoinStep(0, 60.f) == 2);
+}

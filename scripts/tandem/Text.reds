@@ -361,8 +361,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Rule-Enemies", "enemies {1}");
     this.Text("Tandem-Rule-Stealth", "stealth {1}");
     this.Text("Tandem-Rule-WeakerVs", "weaker Vs {1}");
-    this.Text("Tandem-Status-Retrying", "{1} not reached ({2}), trying again");
-    this.Text("Tandem-Status-Connecting", "Connecting to {1}...");
+    this.Text("Tandem-Status-Retrying", "{1} does not answer yet: {2}. Trying again…");
+    this.Text("Tandem-Status-Connecting", "Joining {1}…");
     this.Text("Tandem-Status-JoinFailed", "Could not join {1}");
     this.Text("Tandem-Status-None", "Not in a session");
     this.Text("Tandem-Status-CompatOff", "Co-op is off: a startup check failed");
@@ -617,14 +617,14 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Reason-RelayError", "the relay refused us (error {1})");
     this.Text("Tandem-Reason-Ended", "the session ended");
     this.Text("Tandem-Reason-HostGone", "the host is gone");
-    this.Text("Tandem-Reason-Unreachable", "could not reach the host");
+    this.Text("Tandem-Reason-Unreachable", "their game did not answer");
     this.Text("Tandem-Reason-Connecting", "connecting");
-    this.Text("Tandem-Reason-RelaySilent", "the relay did not answer");
+    this.Text("Tandem-Reason-RelaySilent", "the server that finds games did not answer: check your internet connection");
     this.Text("Tandem-Reason-RelayToken", "the relay refused our host token");
     this.Text("Tandem-Reason-RelayNoSession", "the host left");
     this.Text("Tandem-Reason-RelayBusy", "the relay has too many sessions open");
     this.Text("Tandem-Reason-RelayTaken", "another host holds this session on the relay");
-    this.Text("Tandem-Reason-RelayNoCode", "no session has this join code (wrong, or expired)");
+    this.Text("Tandem-Reason-RelayNoCode", "no game has this join code: check it with your friend, it may have changed");
     this.Text("Tandem-Reason-RelayThrottled", "too many join attempts: try again in a minute");
     this.Text("Tandem-Reason-RelaySocket", "could not open a socket to the relay");
     this.Text("Tandem-Reason-RelayReconnecting", "the relay went silent: reconnecting");
@@ -1028,7 +1028,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Session-JoinRetrying", "Can't reach {1} yet ({2}): retrying");
     this.Text("Tandem-Session-JoinGaveUp", "Couldn't join {1}: {2}. You play on in your own world: pause menu, Co-op, to try again");
     this.Text("Tandem-Reason-NoAnswer", "no answer for a minute: their game may be closed, or not open to you");
-    this.Text("Tandem-Reason-CodeNoSession", "the join code led to no session: wrong, or it changed since");
+    this.Text("Tandem-Reason-CodeNoSession", "no game answers this join code: check it with your friend, it may have changed");
     this.Text("Tandem-Reason-HostOffline", "they are not online now");
     this.Text("Tandem-Reason-HostNotOpen", "their game is not open to you now (invite only, or full): ask them for a code");
     this.Text("Tandem-Menu-RecentJoinable", "{1} (online: join)");
@@ -1088,6 +1088,10 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Menu-CopyCode", "Copy the join code");
     this.Text("Tandem-Menu-JoinCopied", "Join with {1} (copied)");
     this.Text("Tandem-Invite-Copied", "Copied: paste it to your friends");
+    this.Text("Tandem-Status-FindingGame", "Looking for the game with code {1}…");
+    this.Text("Tandem-Status-GameFound", "Found their game: pick your V to join it");
+    this.Text("Tandem-Status-WhatYouKeep", "Your V keeps the levels, items and money it earns. The world and its story are the host's");
+    this.Text("Tandem-Popup-NoGameHasCode", "No game has the code {1}. Ask your friend for the one on their pause menu, under Co-op: it may have changed. Type it here:");
     this.Text("Tandem-Menu-More", "More options");
     this.Text("Tandem-Settings-Item", "{1}: {2}");
     this.Text("Tandem-Settings-ForEveryone", "What you pick here is for everyone in the games you host");
@@ -1205,8 +1209,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Rule-Enemies", "ennemis {1}");
     this.Text("Tandem-Rule-Stealth", "discrétion {1}");
     this.Text("Tandem-Rule-WeakerVs", "V plus faibles {1}");
-    this.Text("Tandem-Status-Retrying", "{1} injoignable ({2}), nouvel essai");
-    this.Text("Tandem-Status-Connecting", "Connexion à {1}...");
+    this.Text("Tandem-Status-Retrying", "{1} ne répond pas encore : {2}. Nouvel essai…");
+    this.Text("Tandem-Status-Connecting", "Vous rejoignez {1}…");
     this.Text("Tandem-Status-JoinFailed", "Impossible de rejoindre {1}");
     this.Text("Tandem-Status-None", "Aucune session");
     this.Text("Tandem-Status-CompatOff", "Coop désactivée : une vérification au démarrage a échoué");
@@ -1458,14 +1462,14 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Reason-Ended", "la session est terminée");
 
     this.Text("Tandem-Reason-HostGone", "l'hôte est parti");
-    this.Text("Tandem-Reason-Unreachable", "hôte injoignable");
+    this.Text("Tandem-Reason-Unreachable", "leur jeu n'a pas répondu");
     this.Text("Tandem-Reason-Connecting", "connexion");
-    this.Text("Tandem-Reason-RelaySilent", "le relais n'a pas répondu");
+    this.Text("Tandem-Reason-RelaySilent", "le serveur qui trouve les parties n'a pas répondu : vérifiez votre connexion à Internet");
     this.Text("Tandem-Reason-RelayToken", "le relais a refusé notre jeton d'hôte");
     this.Text("Tandem-Reason-RelayNoSession", "l'hôte est parti");
     this.Text("Tandem-Reason-RelayBusy", "le relais a trop de sessions ouvertes");
     this.Text("Tandem-Reason-RelayTaken", "un autre hôte tient cette session sur le relais");
-    this.Text("Tandem-Reason-RelayNoCode", "aucune session n'a ce code d'invitation (erroné ou expiré)");
+    this.Text("Tandem-Reason-RelayNoCode", "aucune partie n'a ce code d'invitation : vérifiez-le avec votre ami, il a pu changer");
     this.Text("Tandem-Reason-RelayThrottled", "trop de tentatives : réessayez dans une minute");
     this.Text("Tandem-Reason-RelaySocket", "impossible d'ouvrir une connexion vers le relais");
     this.Text("Tandem-Reason-RelayReconnecting", "le relais ne répond plus : reconnexion");
@@ -1852,7 +1856,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Session-JoinRetrying", "{1} pas encore joignable ({2}) : nouvel essai");
     this.Text("Tandem-Session-JoinGaveUp", "Impossible de rejoindre {1} : {2}. Vous continuez dans votre propre monde : menu pause, Coop, pour réessayer");
     this.Text("Tandem-Reason-NoAnswer", "aucune réponse depuis une minute : son jeu est peut-être fermé, ou pas ouvert pour vous");
-    this.Text("Tandem-Reason-CodeNoSession", "le code d'invitation ne mène à aucune session : erroné, ou il a changé depuis");
+    this.Text("Tandem-Reason-CodeNoSession", "aucune partie ne répond à ce code d'invitation : vérifiez-le avec votre ami, il a pu changer");
     this.Text("Tandem-Reason-HostOffline", "il n'est pas en ligne pour le moment");
     this.Text("Tandem-Reason-HostNotOpen", "sa partie ne vous est pas ouverte pour le moment (sur invitation, ou complète) : demandez-lui un code");
     this.Text("Tandem-Menu-RecentJoinable", "{1} (en ligne : rejoindre)");
@@ -1912,6 +1916,10 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Menu-CopyCode", "Copier le code d'invitation");
     this.Text("Tandem-Menu-JoinCopied", "Rejoindre avec {1} (copié)");
     this.Text("Tandem-Invite-Copied", "Copié : collez-le à vos amis");
+    this.Text("Tandem-Status-FindingGame", "Recherche de la partie au code {1}…");
+    this.Text("Tandem-Status-GameFound", "Partie trouvée : choisissez votre V pour la rejoindre");
+    this.Text("Tandem-Status-WhatYouKeep", "Votre V garde les niveaux, objets et argent qu'il gagne. Le monde et son histoire sont ceux de l'hôte");
+    this.Text("Tandem-Popup-NoGameHasCode", "Aucune partie n'a le code {1}. Demandez à votre ami celui de son menu pause, sous Coop : il a pu changer. Saisissez-le ici :");
     this.Text("Tandem-Menu-More", "Autres options");
     this.Text("Tandem-Settings-Item", "{1} : {2}");
     this.Text("Tandem-Settings-ForEveryone", "Ces choix valent pour tous dans les parties que vous hébergez");

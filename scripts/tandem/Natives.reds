@@ -697,6 +697,11 @@ public native class TandemNative extends IScriptable {
   public static native func RelayNewCode() -> Bool
   public static native func RelayCheck() -> String
   public static native func RelayDirect() -> Int32
+  // A join code asked of the relay before anything loads for it; CodeState
+  // reads it back: 0 no session has it, 1 one does, 2 no answer, -1 not
+  // answered yet.
+  public static native func CheckCode(code: String) -> Void
+  public static native func CodeState(code: String) -> Int32
   public static native func JoinByCode(code: String) -> Bool
   // Join a recent host by its ID (TandemHost.hostId) through tandem.ini's
   // relay, with no code (false: no relay, or not an ID).

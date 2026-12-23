@@ -76,6 +76,16 @@ std::vector<HostPresence> QueryHosts(const std::string &address, std::uint16_t p
                                      const std::vector<HostId> &ids, std::uint32_t timeoutMs,
                                      std::string *why = nullptr);
 
+// Whether a join code leads to a session, asked of each relay
+// ("name[:port]") before anything loads for it: Found once one knows it,
+// None when every one said it does not, Unknown when one did not answer or
+// takes no more questions (`why` says it). It joins nothing; a code no relay
+// knows counts as one of our source's failed lookups, as a join with it
+// would. Blocking: not for the net thread's loop.
+enum class CodeState : std::uint8_t { None = 0, Found = 1, Unknown = 2 };
+CodeState CheckCode(const std::vector<std::string> &relays, std::string_view code,
+                    std::uint32_t timeoutMs, std::string *why = nullptr);
+
 // The lobby list (relay/internal/relay/lobby.go; docs/architecture/relay.md,
 // "The lobby list"): what the host of a public session tells its relay
 // (Announce, every refresh), and what the list shows of it. Nothing else

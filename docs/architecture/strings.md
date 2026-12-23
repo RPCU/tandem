@@ -160,6 +160,11 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Menu-CopyCode` | Copy the join code | Copier le code d'invitation | Coop.reds |
 | `Menu-JoinCopied` | Join with {1} (copied) | Rejoindre avec {1} (copié) | Coop.reds |
 | `Invite-Copied` | Copied: paste it to your friends | Copié : collez-le à vos amis | Coop.reds |
+| `Status-FindingGame` | Looking for the game with code {1}… | Recherche de la partie au code {1}… | Coop.reds |
+| `Status-GameFound` | Found their game: pick your V to join it | Partie trouvée : choisissez votre V pour la rejoindre | Coop.reds |
+| `Status-WhatYouKeep` | Your V keeps the levels, items and money it earns. The world and its story are the host's | Votre V garde les niveaux, objets et argent qu'il gagne. Le monde et son histoire sont ceux de l'hôte | Coop.reds |
+| `Reason-CodeNoSession` | no game answers this join code: check it with your friend, it may have changed | aucune partie ne répond à ce code d'invitation : vérifiez-le avec votre ami, il a pu changer | Text.reds |
+| `Popup-NoGameHasCode` | No game has the code {1}. Ask your friend for the one on their pause menu, under Co-op: it may have changed. Type it here: | Aucune partie n'a le code {1}. Demandez à votre ami celui de son menu pause, sous Coop : il a pu changer. Saisissez-le ici : | Coop.reds |
 | `Menu-More` | More options | Autres options | Coop.reds |
 
 ### Its status panel
@@ -181,8 +186,8 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Rule-Enemies` | enemies {1} | ennemis {1} | Settings.reds |
 | `Rule-Stealth` | stealth {1} | discrétion {1} | Settings.reds |
 | `Rule-WeakerVs` | weaker Vs {1} | V plus faibles {1} | Settings.reds |
-| `Status-Retrying` | {1} not reached ({2}), trying again | {1} injoignable ({2}), nouvel essai | Coop.reds |
-| `Status-Connecting` | Connecting to {1}... | Connexion à {1}... | Coop.reds |
+| `Status-Retrying` | {1} does not answer yet: {2}. Trying again… | {1} ne répond pas encore : {2}. Nouvel essai… | Coop.reds |
+| `Status-Connecting` | Joining {1}… | Vous rejoignez {1}… | Coop.reds |
 | `Status-JoinFailed` | Could not join {1} | Impossible de rejoindre {1} | Coop.reds |
 | `Party-Metres` | {1} m | {1} m | PartyHud.reds |
 | `Party-Kilometres` | {1} km | {1} km | PartyHud.reds |
@@ -394,14 +399,14 @@ in either: `TandemText.Said`, above.
 | `Reason-NoExpansion` | your game has no Phantom Liberty: tandem needs the expansion on every player's game | votre jeu n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur | Text.reds |
 | `Reason-HostNoExpansion` | the host's game has no Phantom Liberty: tandem needs the expansion on every player's game | le jeu de l'hôte n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur | Text.reds |
 | `Reason-HostGone` | the host is gone | l'hôte est parti | Text.reds |
-| `Reason-Unreachable` | could not reach the host | hôte injoignable | Text.reds |
+| `Reason-Unreachable` | their game did not answer | leur jeu n'a pas répondu | Text.reds |
 | `Reason-Connecting` | connecting | connexion | Text.reds |
-| `Reason-RelaySilent` | the relay did not answer | le relais n'a pas répondu | Text.reds |
+| `Reason-RelaySilent` | the server that finds games did not answer: check your internet connection | le serveur qui trouve les parties n'a pas répondu : vérifiez votre connexion à Internet | Text.reds |
 | `Reason-RelayToken` | the relay refused our host token | le relais a refusé notre jeton d'hôte | Text.reds |
 | `Reason-RelayNoSession` | the host left | l'hôte est parti | Text.reds |
 | `Reason-RelayBusy` | the relay has too many sessions open | le relais a trop de sessions ouvertes | Text.reds |
 | `Reason-RelayTaken` | another host holds this session on the relay | un autre hôte tient cette session sur le relais | Text.reds |
-| `Reason-RelayNoCode` | no session has this join code (wrong, or expired) | aucune session n'a ce code d'invitation (erroné ou expiré) | Text.reds |
+| `Reason-RelayNoCode` | no game has this join code: check it with your friend, it may have changed | aucune partie n'a ce code d'invitation : vérifiez-le avec votre ami, il a pu changer | Text.reds |
 | `Reason-RelayThrottled` | too many join attempts: try again in a minute | trop de tentatives : réessayez dans une minute | Text.reds |
 | `Reason-RelaySocket` | could not open a socket to the relay | impossible d'ouvrir une connexion vers le relais | Text.reds |
 | `Reason-RelaySourceBusy` | the relay hosts as many sessions from your address as it may | le relais héberge déjà autant de sessions de votre adresse qu'il le peut | Text.reds |

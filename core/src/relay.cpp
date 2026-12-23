@@ -404,6 +404,88 @@ std::vector<HostPresence> QueryHosts(const std::string &address, std::uint16_t p
   return out;
 }
 
+CodeState CheckCode(const std::vector<std::string> &relays, std::string_view typed,
+                    std::uint32_t timeoutMs, std::string *why) {
+  const auto say = [why](std::string text) {
+    if (why)
+      *why = std::move(text);
+  };
+  const auto code = NormalizeJoinCode(typed);
+  if (!code)
+    return CodeState::None;
+  if (relays.empty() || !AcquireEnet()) {
+    say(relays.empty() ? "no relay" : "the sockets did not start");
+    return CodeState::Unknown;
+  }
+  struct Held {
+    ~Held() { ReleaseEnet(); }
+  } held;
+  ENetSocket socket = OpenSocket(nullptr);
+  if (socket == ENET_SOCKET_NULL) {
+    say("no socket");
+    return CodeState::Unknown;
+  }
+  auto bytes = Header(kResolveCode);
+  bytes.insert(bytes.end(), code->begin(), code->end());
+  const auto request = Padded(std::move(bytes));
+  constexpr std::uint8_t kErrNoCode = 6; // relay.ErrNoCode
+  const auto start = enet_time_get();
+  // One relay's word.
+  const auto ask = [&](const std::string &text) {
+    std::string name;
+    std::uint16_t port{};
+    ENetAddress to{};
+    if (!ParseRelayAddress(text, name, port) || !ResolveIpv4(name, to)) {
+      say("unknown relay " + text);
+      return CodeState::Unknown;
+    }
+    to.port = port;
+    int redirects = 0;
+    for (int tries = 0; tries < 2 && Since(enet_time_get(), start) < timeoutMs; ++tries) {
+      SendTo(socket, to, request.data(), request.size());
+      const auto sent = enet_time_get();
+      while (Since(enet_time_get(), sent) < kHostQueryMs) {
+        enet_uint32 condition = ENET_SOCKET_WAIT_RECEIVE;
+        if (enet_socket_wait(socket, &condition, 50) < 0 || !(condition & ENET_SOCKET_WAIT_RECEIVE))
+          continue;
+        std::uint8_t buffer[64];
+        ENetAddress from{};
+        const auto size = ReceiveFrom(socket, from, buffer, sizeof buffer);
+        if (size < kHeader + 1 || !Same(from, to) || std::memcmp(buffer, kMagic, 4) != 0)
+          continue;
+        if (buffer[4] == kSecret && size == kHeader + sizeof(RelaySecret))
+          return CodeState::Found;
+        if (buffer[4] == kRedirect && size == kHeader + 1 + 4 + 2 && buffer[kHeader] == 4 &&
+            redirects < kMaxRedirects) {
+          std::memcpy(&to.host, buffer + kHeader + 1, 4); // network order already
+          to.port = Be16(buffer + kHeader + 5);
+          ++redirects;
+          tries = -1; // asked again there
+          break;
+        }
+        if (buffer[4] == kError) {
+          if (buffer[kHeader] == kErrNoCode)
+            return CodeState::None;
+          say("the relay refused (error " + std::to_string(buffer[kHeader]) + ")");
+          return CodeState::Unknown;
+        }
+      }
+    }
+    say("no answer");
+    return CodeState::Unknown;
+  };
+  auto state = CodeState::None;
+  for (const auto &relay : relays) {
+    const auto said = ask(relay);
+    if (said != CodeState::None)
+      state = said;
+    if (said == CodeState::Found)
+      break;
+  }
+  enet_socket_destroy(socket);
+  return state;
+}
+
 namespace {
 // One SessionList page (relay.SessionPage): false when malformed.
 struct ListPage {
