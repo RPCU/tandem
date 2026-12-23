@@ -95,8 +95,15 @@ public abstract class TandemRideCommands {
     } else if StrBeginsWith(command, "vehicle camera watch") {
       // (test, vehicles.md "The ride's frame") "vehicle camera watch on|off":
       // the camera against the car our V is mounted to, read where the frame
-      // is drawn (`ride camera: …` every 10 s); alone: the last window.
-      if Equals(command, "vehicle camera watch") {
+      // is drawn (`ride camera: …` every 10 s); alone: the last window;
+      // "vehicle camera watch dump [N]": the next N drawn frames (60), a
+      // `ride dump: …` line each.
+      if StrBeginsWith(command, "vehicle camera watch dump") {
+        let count = StrAfterFirst(command, "dump");
+        let frames = StrLen(count) > 1 ? StringToInt(StrAfterFirst(count, " ")) : 60;
+        let dumping = TandemWheels.CameraDump(frames);
+        TandemNative.Log(s"vehicle camera watch dump: \(frames) frames, \(dumping ? "done" : "watch off")");
+      } else if Equals(command, "vehicle camera watch") {
         let seen = TandemWheels.CameraReport();
         let early = TandemWheels.RideEarlyReport();
         TandemNative.Log(s"vehicle camera watch: \(seen); \(early)");

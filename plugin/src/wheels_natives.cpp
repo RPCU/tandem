@@ -147,7 +147,7 @@ struct TandemWheels : Red::IScriptable {
   static bool CanMove() { return engine::CanMoveVehicles(); }
   static bool Move(Red::Handle<Red::ent::Entity> vehicle, Red::Vector4 position,
                    Red::Quaternion orientation, float seconds) {
-    engine::CountScriptMove(vehicle.instance);
+    engine::CountScriptMove(vehicle.instance, position.X, position.Y, position.Z);
     return engine::MoveVehicle(vehicle.instance, position.X, position.Y, position.Z, orientation.i,
                                orientation.j, orientation.k, orientation.r, seconds);
   }
@@ -173,6 +173,7 @@ struct TandemWheels : Red::IScriptable {
   static void CameraWatchCar(Red::Handle<Red::ent::Entity> vehicle) {
     engine::RideCameraCar(vehicle);
   }
+  static bool CameraDump(std::int32_t frames) { return engine::DumpRideCamera(frames); }
   static Red::CString CameraReport() { return Red::CString(engine::RideCameraReport().c_str()); }
   static bool CanHold() { return engine::CanHoldVehicles(); }
   static bool Hold(Red::Handle<Red::ent::Entity> vehicle, bool on) {
@@ -824,6 +825,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(CameraWatch);
   RTTI_METHOD(CameraWatchCar);
   RTTI_METHOD(CameraReport);
+  RTTI_METHOD(CameraDump);
   RTTI_METHOD(CanHold);
   RTTI_METHOD(Hold);
   RTTI_METHOD(Held);
