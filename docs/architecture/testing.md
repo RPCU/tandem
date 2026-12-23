@@ -694,6 +694,15 @@ loaded crashed 5 launches in 6, and 0 in 7 without them (2026-11-20). It
 also fails, naming them, when a launch's log has a `threads: hook … ran
 beside the script tick` line (below).
 
+**The record watch** (`plugin/src/engine/record_watch.cpp`, a test game:
+`test = on`): once a second, session or not, `record watch, NAME: strong S
+weak W, …` for a few TweakDB records (`Items.Preset_Pulsar_Neon`,
+`Items.Preset_Unity_Default`), read where TweakDB keeps their handles,
+never copied. TweakDB holds each record for the whole game: a strong count
+that sinks is a reference released that was never taken (the crash of
+2026-12-23, research re.md §13.406). A record left with none logs a
+warning (`… no strong reference left (destroyed)`).
+
 **The thread probe** (`plugin/src/threads.hpp`): whether the hooks of
 `tools/scripts-threads.known` run beside the script tick. Each starts with
 `TandemNative.HookRan(n"File.Class.Method");` (`.2`: a second overload;

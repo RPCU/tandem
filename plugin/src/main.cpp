@@ -16,6 +16,7 @@
 #include "engine/posestream.hpp"
 #include "engine/quests.hpp"
 #include "engine/radio_song.hpp"
+#include "engine/record_watch.hpp"
 #include "engine/riders.hpp"
 #include "engine/scenes.hpp"
 #include "engine/scenetest.hpp"
@@ -138,6 +139,9 @@ bool OnRunningUpdate(RED4ext::CGameApplication *) {
   // The radio's songs, once the audio metadata names them: their posts ask
   // the sound engine for their point (engine/radio_song.cpp).
   tandem::plugin::engine::RunRadioSong();
+  // A test game: a few TweakDB records' reference counts, once a second, a
+  // session started or not (engine/record_watch.hpp).
+  tandem::plugin::engine::WatchRecordCounts(tandem::plugin::Runtime::Get().config.test);
   // Once, at the first frame: what of the engine this game lets us use
   // (engine/access.hpp). A blocked plugin touches nothing and checks nothing.
   if (!tandem::plugin::engine::AccessChecked() && !tandem::plugin::Runtime::Get().Blocked()) {
