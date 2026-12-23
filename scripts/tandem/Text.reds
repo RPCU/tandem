@@ -1361,7 +1361,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-scene-grip", "un objet de scène tenu par un PNJ partagé comme l'acteur de l'hôte le tient (l'objet s'affiche dans sa prise par défaut)");
     this.Text("Tandem-Degraded-Id-gunner-guns-idle", "les armes de notre véhicule tournées vers la visée d'un tireur distant");
     this.Text("Tandem-Degraded-Id-conversation-not-judged", "une conversation d'un personnage secondaire là où vous êtes arrivé après un voyage rapide (elle n'a pas commencé)");
-    this.Text("Tandem-Degraded-Id-tick-twice", "le travail du coop à chaque image, qui a tourné deux fois (il a pu aller trop vite ou par à-coups)");
+    this.Text("Tandem-Degraded-Id-tick-twice", "le travail de la coop à chaque image, qui a tourné deux fois (il a pu aller trop vite ou par à-coups)");
     this.Text("Tandem-Degraded-Id-vendor-pins", "un vendeur dont l'icône de boutique précède son salut (les brocantes de Japantown) ne vous parle pas");
     this.Text("Tandem-Session-JoinedOf", "Vous avez rejoint la session de {1}");
     this.Text("Tandem-Session-OpeningFirst", "L'ouverture de votre V se joue d'abord : vous rejoignez {1} dès qu'elle vous laisse partir");

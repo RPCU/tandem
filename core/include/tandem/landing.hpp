@@ -38,8 +38,9 @@
 // put back on ground it knows (Return): where it stood before the teleport,
 // else its partner's present place, each guarded as a new spot; none left,
 // landing lost, left to the game's own rescue. Proven
-// with our V already fallen through (it fell before the collision came):
-// put back on it once, then over once it is seen there.
+// with our V already fallen through (it fell before the collision came:
+// more than kDropMetres under the spot, or under the ground found):
+// put back on it once, then over once it is seen there, above that ground.
 // The teleport lands a few ticks later (until then V is read where it
 // was): nothing is judged until our V is seen near the spot, or
 // kArriveSeconds; seen near once, our V gone from it (more than kNearMetres
@@ -64,8 +65,13 @@ inline constexpr float kDropMetres = 2.5f;  // more than a step down: its ground
 inline constexpr float kLevelMetres = 0.5f; // standing at the spot's height
 inline constexpr float kNearMetres = 10.f;  // horizontally from the spot
 inline constexpr float kFloorMetres = kDropMetres + kLevelMetres; // a floor under a spot
-inline constexpr float kGroundMetres = 500.f;                     // the trace's reach under a spot
-inline constexpr float kFallMetres = 45.f; // a fall again after a put-back on found ground
+// Under the ground the trace found by more than this, falling: through it
+// (a floor that came while our V was 0.1 to 2.5 m under the spot ended the
+// guard, and our V fell on below it unwatched: the C++ review of
+// 2026-12-23, 14 to 155 of 201 arrival moments lost at 30 fps).
+inline constexpr float kUnderMetres = 0.1f;
+inline constexpr float kGroundMetres = 500.f; // the trace's reach under a spot
+inline constexpr float kFallMetres = 45.f;    // a fall again after a put-back on found ground
 inline constexpr float kStoodSeconds = 1.f;
 inline constexpr float kLandedSeconds = 0.25f;
 inline constexpr float kWaitSeconds = 60.f;
@@ -166,6 +172,8 @@ private:
   bool m_arrived{}, m_proven{}, m_haveFrom{}, m_triedPartner{};
   Returned m_returned{};
   float m_last{}, m_elapsed{}, m_stood{}, m_still{}, m_landed{}, m_lastZ{}, m_landing{};
+  // How far under the spot a put-back's ground is (Back): seen above it, landed.
+  float m_ground{kDropMetres};
   int m_holds{}, m_backs{};
 };
 } // namespace tandem::landing

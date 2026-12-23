@@ -111,7 +111,7 @@ Act Guard::Step(const proto::Vec3 &at, const proto::Vec3 *partner, bool partnerS
   // spot (over), or kLandSeconds; a long fall again after it is lost.
   if (m_backLanding) {
     m_landing += dt;
-    if (std::abs(drop) <= kDropMetres)
+    if (std::abs(drop) <= kDropMetres && drop <= m_ground + kUnderMetres)
       return over();
     if (m_landing < kLandSeconds)
       return Act::None;
@@ -127,8 +127,12 @@ Act Guard::Step(const proto::Vec3 &at, const proto::Vec3 *partner, bool partnerS
     const float reach = m_hold ? kFloorMetres : kGroundMetres;
     m_proven = water || (groundBelow >= -kLevelMetres && groundBelow <= reach);
     if (m_proven) {
-      // Fallen through before it came: put back on it, once.
-      if (falling && drop > kDropMetres) {
+      // Fallen through before it came (more than a step down, or under the
+      // ground found: a floor at the spot's level that came while our V was
+      // 0.1 to 2.5 m under it): put back on it, once.
+      m_ground = water ? kDropMetres : std::max(groundBelow, 0.f);
+      const bool under = !water && drop > m_ground + kUnderMetres;
+      if (falling && (drop > kDropMetres || under)) {
         ++m_backs;
         m_backLanding = true;
         m_landing = 0.f;

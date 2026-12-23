@@ -134,11 +134,14 @@ the world away the garage's way (`DespawnPlayerVehicle`, as `garage
 dismiss`; `test reset: N car(s) of ours sent away (…)`; one occupied
 stays, listed in the ready line): pair-car-gunfight-guest's quadra left
 at the summon spot took the next scenario's archer (2026-12-06); locks
-again the armed car `garage armed` unlocked for a test save with none
-(gunner-turret; Codeware's `EnablePlayerVehicleID`, the garage's own
-unlock; `garage: our armed car X unlocked for the test (was locked)`,
-then `… locked again after the test`, at the ready line, the car gone;
-saves are refused while it is lent, so no save keeps it); zeroes the summoned cars' counters
+again the armed car `garage armed` (or the bike `garage bike`) unlocked
+for a test save with none (gunner-turret, pair-hand-grip; Codeware's
+`EnablePlayerVehicleID`, the garage's own unlock; `garage: our armed car
+X unlocked for the test (was locked)`, then `… locked again after the
+test` (`garage: our lent vehicle X …`), at the ready line, the car gone; saves are
+refused while it is lent, so no save keeps it) and makes the vehicles
+active before either active again (`garage: our active vehicle put back
+after the test`); zeroes the summoned cars' counters
 (`test query summons`); then teleports V to the test field
 (-915.0 1879.5 36.19) and waits until it has stood still there for 1.5 s
 (3 s at least: the world streams in); takes a seat's restrictions off a
@@ -1349,6 +1352,8 @@ refused or pinned, given with its place, pools, hostility and effects),
 poise said again on their steps, dead once then gone, a guest's kill,
 knocked out, held back under a cover; Check: an orphan removed, a missing
 one spawned; Follow: one proxy per spawn, its owner's health),
+`HeldBack.reds` (our own waiting to be held back: a proxy's twin where
+nobody covers it, one off the lists, one in a fight not),
 `Takedowns.reds` (a guest's request refused with no puppet, held by
 another V, out of reach, a drop of what it does not hold, a grab of a
 corpse), `Revive.reds` (what our V's death becomes: down, out, the session lost,

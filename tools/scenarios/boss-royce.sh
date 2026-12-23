@@ -3,6 +3,6 @@
 # regression: passed in game 2026-12-02 (passes.txt, instance a)
 # needs two games
 # BOSS_RECORD: another Character record (or kind:boss|chimera|cerberus,
-# name:PART, as `boss spawn` takes it); default Character.main_boss_royce.
+# name:PART, as `boss spawn` takes it); default Character.q003_royce_boss.
 # To look at: the exo's weak spot broken on both, the boss bar on both.
-boss_fight "${BOSS_RECORD:-Character.main_boss_royce}" boss-royce
+boss_fight "${BOSS_RECORD:-Character.q003_royce_boss}" boss-royce
