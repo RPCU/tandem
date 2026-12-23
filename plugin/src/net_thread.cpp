@@ -13,6 +13,7 @@
 #include "presence.hpp"
 #include "recording.hpp"
 #include "regions.hpp"
+#include "run_record.hpp"
 #include "runtime.hpp"
 #include "stall.hpp"
 #include "story.hpp"
@@ -496,10 +497,17 @@ struct NetThread::Impl {
     // Golden traces (tandem.ini golden = on, docs/architecture/recordings.md):
     // everything this session's endpoint hears, says and decides, from its
     // first call on; tools/scenario.sh fetches them. Gone before the endpoint.
+    // A test game's run record (run_record.hpp) is the same trace in a folder
+    // of its own, with the frames beside it; golden = on: its folder's, the
+    // frames there too.
     std::unique_ptr<trace::Recorder> golden;
-    if (config.golden) {
-      const auto path =
-          config.commandFile.parent_path() / "recordings" / "golden" /
+    if (config.golden || config.RunRecord()) {
+      const auto folder =
+          config.commandFile.parent_path() / "recordings" / (config.golden ? "golden" : "runs");
+      if (!config.golden)
+        runs::Prepare(folder);
+      auto path =
+          folder /
           std::format("{}-{}.ttrace",
                       record::SegmentName(std::chrono::duration_cast<std::chrono::seconds>(
                                               std::chrono::system_clock::now().time_since_epoch())
@@ -513,6 +521,8 @@ struct NetThread::Impl {
         golden.reset();
       } else {
         log::Info("golden: tracing this session to {}", log::Shown(path));
+        if (config.RunRecord())
+          runs::Begin(path.replace_extension(".tframes"), NameOf(config.role));
       }
     }
     if (config.role == Config::Role::Host && relay && hostKey)
@@ -2348,6 +2358,9 @@ struct NetThread::Impl {
                 golden->Full() || golden->Failed() ? " (" + golden->Error() + ")" : "");
       golden.reset();
     }
+    // (A try that never joined leaves nothing: a guest whose host is gone
+    // tries again every few seconds, and the oldest runs went for them.)
+    runs::End(wasIn || config.golden);
     // Stopped (the co-op menu's Leave, another choice, the game left): the
     // story side ends its session too (a guest gets its own story back).
     if (stop.stop_requested() && !ended) {

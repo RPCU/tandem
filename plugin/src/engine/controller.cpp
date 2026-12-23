@@ -4,6 +4,7 @@
 #include "../log.hpp"
 #include "../observer.hpp"
 #include "../perf.hpp"
+#include "../run_record.hpp"
 #include "../runtime.hpp"
 #include "controller.hpp"
 
@@ -93,13 +94,17 @@ void PuppetController::GetDeltaTransform(RED4ext::Vector4 &position,
   // along in a full scene vehicle (hidden): scripts/tandem/Transit.reds.
   // Never walked along the line or the road.
   const auto placedBy = Runtime::Get().PlacementOf(player);
-  if (placedBy.seated || placedBy.riding)
+  if (placedBy.seated || placedBy.riding) {
+    runs::NotePlaced(player,
+                     placedBy.seated ? tandem::runs::Holder::Seat : tandem::runs::Holder::Ride);
     return;
+  }
   // Placed by something else for now: a grapple's workspot, a carrier's
   // shoulder (Takedowns.reds), an NPC proxy's bench or wall (NpcAnims.reds).
   // The gait idles meanwhile.
   // Placement starts afresh once it is let go (no stale timers or landing).
   if (placedBy.held) {
+    runs::NotePlaced(player, tandem::runs::Holder::Held);
     m_speed = 0.f;
     m_placer = movement::Placer{};
     m_placement = movement::Placement::Ground;
@@ -126,6 +131,10 @@ void PuppetController::GetDeltaTransform(RED4ext::Vector4 &position,
   const auto step =
       m_placer.Update({current.X, current.Y, current.Z}, view.position, placement, dt);
   position = {step.delta.x, step.delta.y, step.delta.z, 0.f};
+  runs::NoteBody({.id = player,
+                  .placement = static_cast<std::uint8_t>(placement),
+                  .wanted = view.position,
+                  .at = {current.X, current.Y, current.Z}});
   const auto turn = sync::FromYaw(Wrap(view.yaw - currentYaw));
   rotation = {turn.i, turn.j, turn.k, turn.r};
 

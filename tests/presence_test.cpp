@@ -545,6 +545,34 @@ TEST_SUITE("presence") {
     CHECK_FALSE(presence::SeatedPlateHidden(false, true, 3.f));
   }
 
+  TEST_CASE("the marker leaves a partner's face and its nameplate alone") {
+    // Its nameplate shows: that has the icon, the name and the distance.
+    CHECK(presence::MarkerHidden(true, false, true, 12.f));
+    CHECK(presence::MarkerHidden(true, true, true, 80.f));
+    // On foot in the frame up close: nothing on the face, nameplates off too.
+    CHECK(presence::MarkerHidden(false, false, true, 1.f));
+    CHECK(presence::MarkerHidden(false, false, true, std::nanf("")));
+    // Farther, behind us, or in a car (its roof): the marker.
+    CHECK_FALSE(presence::MarkerHidden(false, false, true, presence::kMarkerFace));
+    CHECK_FALSE(presence::MarkerHidden(false, false, false, 2.f));
+    CHECK_FALSE(presence::MarkerHidden(false, true, true, 2.f));
+  }
+
+  TEST_CASE("the nameplate hangs over the head in every pose") {
+    const proto::Vec3 feet{10.f, 20.f, 5.f};
+    const auto standing = presence::PlatePoint(feet, {10.f, 20.1f, 6.7f}, true);
+    CHECK(standing.z == doctest::Approx(7.f)); // as the 2 m of before
+    // Lying: over the head on the ground, not 2 m up over the feet.
+    const auto lying = presence::PlatePoint(feet, {11.6f, 20.f, 5.2f}, true);
+    CHECK(lying.x == doctest::Approx(11.6f));
+    CHECK(lying.z == doctest::Approx(5.5f));
+    // Not read, or read at the world's origin: over the feet.
+    const proto::Vec3 over{10.f, 20.f, 7.f};
+    CHECK(presence::PlatePoint(feet, {11.6f, 20.f, 5.2f}, false) == over);
+    CHECK(presence::PlatePoint(feet, {}, true) == over);
+    CHECK(presence::PlatePoint(feet, {std::nanf(""), 0.f, 0.f}, true) == over);
+  }
+
   TEST_CASE("a hit puppet flinches the way the hit went and comes back to rest") {
     const proto::Vec3 north{0.f, 1.f, 0.f};
     presence::Flinch flinch;

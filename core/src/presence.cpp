@@ -392,6 +392,18 @@ bool SeatedPlateHidden(bool seated, bool inOurCar, float distance) {
   return seated && (inOurCar || !(distance >= kNameplateGone)); // NaN: near
 }
 
+bool MarkerHidden(bool plate, bool seated, bool inFrame, float distance) {
+  return plate || (!seated && inFrame && !(distance >= kMarkerFace)); // NaN: near
+}
+
+proto::Vec3 PlatePoint(const proto::Vec3 &feet, const proto::Vec3 &head, bool headKnown) {
+  constexpr float kReach = 3.f; // a head is this near its body's origin
+  const float x = head.x - feet.x, y = head.y - feet.y, z = head.z - feet.z;
+  if (headKnown && x * x + y * y + z * z < kReach * kReach) // NaN: not read
+    return {head.x, head.y, head.z + kPlateOverHead};
+  return {feet.x, feet.y, feet.z + kPlateOverFeet};
+}
+
 void Flinch::Hit(float strength, const proto::Vec3 &direction, const proto::Vec3 &forward,
                  std::uint64_t nowUs) {
   strength = std::clamp(strength, 0.f, 1.f);

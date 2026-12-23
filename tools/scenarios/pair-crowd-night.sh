@@ -1,5 +1,5 @@
 # At night in the rain: two games 12 m apart across a crowded street, each V facing the other, after a co-op time skip to 23 h: every person and car drawn within 30 m of either V is on both screens; one drawn on one game only for 2 s or more fails it
-# shellcheck shell=bash disable=SC2317,SC2154
+# shellcheck shell=bash disable=SC2317,SC2154,SC2034,SC1091 # (read by the scenario it sources)
 # needs two games
 # The first trailer's conditions (0.4.0, kabuki-east-road at night in the
 # rain): the partner joins beside our V there, our V asks the co-op time
@@ -21,7 +21,10 @@ pcmd police off
 # shared time N s" on a change or a jump), run on since at 8 game seconds
 # a second.
 clock_now() {
-  remote "cd '$dir'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1); grep -a 'world: shared time' \"\$f\" | tail -1; date '+%F %T'" |
+  {
+    run_lines | grep -a 'world: shared time' | tail -1
+    remote "date '+%F %T'"
+  } |
     awk 'NR == 1 { at = substr($1, 2) " " substr($2, 1, 8); for (i = 1; i <= NF; i++) if ($i == "time") t = $(i + 1) }
       NR == 2 { now = $0 }
       END { cmd = "date -d \"" at "\" +%s"; cmd | getline a; close(cmd); cmd = "date -d \"" now "\" +%s"; cmd | getline n; close(cmd); printf "%d\n", t + (n - a) * 8 }'
