@@ -3393,7 +3393,8 @@ struct RigTracks {
 // passes it to the players linked with it; every other copy turns there and
 // draws its fire, which hurts nobody: what the controller's shots hit is
 // its game's to decide, as for its own weapon. State channel: the next one
-// says more, and a copy unheard of for kTurretHandsHoldS is its game's again.
+// says more, and a copy unheard of for kTurretHandsHoldS is its game's again;
+// the let-go on the Event channel (it frees the turret for the others).
 inline constexpr float kTurretHandsHz = 5.f;
 inline constexpr float kTurretHandsHoldS = 1.f;
 inline constexpr std::uint8_t kHandsFiring = 1; // its trigger is held
@@ -3564,7 +3565,7 @@ struct HackTraced {
 // A turret is in one player's hands at a time (devices.md, "A turret in a
 // player's hands"). The host keeps who holds each, first come: from a
 // player's first TurretHands until it lets go or is unheard of for
-// kTurretHandsHoldS. Another player's claim is not passed on; its game is
+// devices::kTurretClaimUs. Another player's claim is not passed on; its game is
 // told who holds the turret (at most once per kTurretHandsHoldS while it
 // claims), lets go at once and says so in words. Host to that player only
 // (Event channel; a one-shot).

@@ -334,7 +334,7 @@ TurretHolds::Answer TurretHolds::On(proto::PlayerId player, const proto::TurretH
 
 proto::PlayerId TurretHolds::Holder(std::uint64_t entity, std::uint64_t nowUs) const {
   const auto it = m_holds.find(entity);
-  if (it == m_holds.end() || nowUs > it->second.heardUs + kTurretHoldUs)
+  if (it == m_holds.end() || nowUs > it->second.heardUs + kTurretClaimUs)
     return proto::kNoPlayer;
   return it->second.player;
 }
