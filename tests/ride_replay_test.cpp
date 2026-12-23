@@ -8,7 +8,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <optional>
 #include <string>
 #include <vector>
@@ -146,12 +148,39 @@ Seen Judge(const ride::Cut &cut) {
   return seen;
 }
 
+// TANDEM_RIDE_DUMP=DIR: each cut's frames as DIR/NAME-CUT.csv, for a viewer
+// (docs/architecture/recordings.md, "Ride moments").
+void Dump(const ride::Cut &cut, const std::string &name, std::size_t number) {
+  const char *folder = std::getenv("TANDEM_RIDE_DUMP");
+  if (!folder)
+    return;
+  const Truth truth{cut.driver};
+  std::ofstream out(std::filesystem::path(folder) / (name + "-" + std::to_string(number) + ".csv"));
+  out << "host_us,moment_us,step_s,x,y,z,qi,qj,qk,qr,vx,vy,vz,true_x,true_y,true_z,put\n";
+  // (The first moments drawn lie before the cut's start.)
+  const auto signedUs = [](std::uint64_t us) {
+    return static_cast<std::int64_t>(us - ride::kStartUs);
+  };
+  for (const auto &frame : ride::Replay(cut)) {
+    const auto &view = frame.drawn.view;
+    const auto at = truth.At(frame.trace.renderUs);
+    out << signedUs(frame.event->hostUs) << ',' << signedUs(frame.trace.renderUs) << ','
+        << frame.event->stepS;
+    for (const float value : {view.position.x, view.position.y, view.position.z, view.orientation.i,
+                              view.orientation.j, view.orientation.k, view.orientation.r,
+                              view.velocity.x, view.velocity.y, view.velocity.z, at.x, at.y, at.z})
+      out << ',' << value;
+    out << ',' << static_cast<int>(frame.trace.put) << '\n';
+  }
+}
+
 Seen Judge(const std::string &name, double mostLagMs = 120.0) {
   const auto moment = ride::Read(std::string(TANDEM_TEST_DATA) + "/rides/" + name + ".ride");
   Seen all;
   for (std::size_t n = 0; n < moment.cuts.size(); ++n) {
     CAPTURE(name);
     CAPTURE(n);
+    Dump(moment.cuts[n], name, n);
     const auto seen = Judge(moment.cuts[n]);
     all.lagMs += seen.lagMs * seen.frames;
     all.frames += seen.frames;

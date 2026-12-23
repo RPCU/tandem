@@ -368,3 +368,9 @@ the driver's own path.
   above (the test says it; not for git). Times start at 0 and places at
   each cut's first submission: no date, address, name or place in town.
   Its test case names it.
+- **To look at**: `TANDEM_RIDE_DUMP=DIR tandem-tests -tc="a real ride*"`
+  writes each cut's frames to `DIR/NAME-CUT.csv`, one row a frame of the
+  passenger's: the host clock and the moment drawn (us from the cut's
+  start; their difference is the lag), the engine's step, the copy's place,
+  turn and speed, the driver's own place at that moment, a put
+  (`VehicleTrack::Put`, 0: none).
