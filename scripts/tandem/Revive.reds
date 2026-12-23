@@ -95,6 +95,8 @@ public class TandemRevive {
   // Since when nobody revives our downed V (it went down, the last revive
   // stopped): out after 120 s (TandemReviveRules.GivesUp).
   private let m_quietSince: Float;
+  // The seconds of it the screen says, and one (CountDown; 0: nothing).
+  private let m_downSaid: Int32;
   private let m_reviverStarts: array<Float>;
   // Out: since when the partner we respawn beside has been out of combat.
   private let m_calmSince: Float;
@@ -277,6 +279,7 @@ public class TandemRevive {
   // The world goes away (another save, the main menu), or the co-op menu
   // leaves the session.
   public func Stop() -> Void {
+    this.StopCount();
     this.HidePrompt();
     this.HideBar(false);
     let player = GetPlayer(this.m_game);
@@ -549,6 +552,7 @@ public class TandemRevive {
   // V up leaves), unless everyone was down and we wait for the host's
   // reload (Lost).
   public func SessionEnded() -> Void {
+    this.StopCount();
     this.CancelHold("the session ended");
     this.HidePrompt();
     this.HideBar(false);
@@ -693,6 +697,7 @@ public class TandemRevive {
     this.TakeRevivesOf(player);
     this.ReviversGone(others);
     this.DownTimers(player);
+    this.CountDown();
     // On the way to a far respawn: nothing else until we are up there (a
     // partner leaving meanwhile takes nothing from it).
     if this.m_farStage != 0 {
@@ -730,8 +735,7 @@ public class TandemRevive {
   // away): out, and up beside a partner by the respawn's rules (no death
   // screen, no reload; revive.md, "Down and out").
   private func MaybeGiveUp(player: ref<PlayerPuppet>) -> Void {
-    let reviving = ArraySize(this.m_revivers) > 0 || this.m_waiting != 0u;
-    if !TandemReviveRules.GivesUp(this.m_life, reviving, this.m_now, this.m_quietSince) || this.UpOthers() == 0 {
+    if !TandemReviveRules.GivesUp(this.m_life, this.BeingRevived(), this.m_now, this.m_quietSince) || this.UpOthers() == 0 {
       return;
     }
     this.m_life = 2;
@@ -740,6 +744,43 @@ public class TandemRevive {
     this.SendOurs(player);
     TandemNative.Log(s"revive: our V is out (down \(RoundF(this.m_now - this.m_quietSince)) s, nobody revived it)");
     this.Notice(SimpleMessageType.Negative, "Revive-Out", this.UpNames());
+  }
+
+  // Someone holds a revive of us, or one done waits for our car to stop: the
+  // 120 s do not run (they start again when it stops), nor are they said.
+  private func BeingRevived() -> Bool {
+    return ArraySize(this.m_revivers) > 0 || this.m_waiting != 0u;
+  }
+
+  // Down with nobody reviving us: a note says how long before we get up by
+  // ourselves, and beside whom (a revive of us clears it). Not the game's
+  // HUD bar: it writes a percentage and plays its loading sound throughout.
+  private func CountDown() -> Void {
+    let left = TandemReviveRules.DownLeft(this.m_life, this.BeingRevived(), this.UpOthers(), this.m_now, this.m_quietSince);
+    if left + 1 == this.m_downSaid {
+      return;
+    }
+    if this.m_downSaid == 0 {
+      TandemNative.Log(s"revive: nobody reviving us: \(left) s before we get up beside \(this.UpNames()), said on screen");
+    }
+    this.m_downSaid = left + 1;
+    this.SayDownLeft(left < 0 ? "" : TandemText.F("Revive-UpIn", this.UpNames(), s"\(left)"));
+  }
+
+  // Up, dying or the session over: nothing left on screen.
+  private func StopCount() -> Void {
+    if this.m_downSaid != 0 {
+      this.m_downSaid = 0;
+      this.SayDownLeft("");
+    }
+  }
+
+  private func SayDownLeft(text: String) -> Void {
+    let presence = TandemPresenceSync.Of(this.m_game);
+    let hud = IsDefined(presence) ? presence.Hud() : null;
+    if IsDefined(hud) {
+      hud.DownNote(text);
+    }
   }
 
   // Our reviver vanished (no word from it: it left, crashed, was cut off),
@@ -1794,6 +1835,7 @@ public class TandemRevive {
     this.m_release = true;
     this.m_ours = true;
     this.m_life = 0;
+    this.StopCount();
     this.ClearRevivers();
     this.SendOurs(player);
   }
@@ -1829,6 +1871,7 @@ public class TandemRevive {
   private func ClearDown(player: ref<PlayerPuppet>, why: String) -> Void {
     let was = TandemReviveRules.WasDown(this.m_life, this.m_release, this.m_dying, this.m_lost);
     this.m_life = 0;
+    this.StopCount();
     this.m_release = false;
     this.m_ours = false;
     this.m_dying = false;
@@ -1968,6 +2011,7 @@ public class TandemRevive {
 
   // The game's own death from where V lies: the death screen, a reload.
   private func RealDeath(player: ref<PlayerPuppet>) -> Void {
+    this.StopCount();
     // Held off while V lay down (KeepsWorld): the game's fade into its
     // death screen, as DeathEvents.OnEnter starts it.
     if this.m_life != 0 && !this.m_dying {

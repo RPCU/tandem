@@ -765,6 +765,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Revive-KeepHolding", "Hold to revive");
     this.Text("Tandem-Revive-RevivingYou", "{1} is reviving you");
     this.Text("Tandem-Revive-StayDown", "Stay down");
+    this.Text("Tandem-Revive-UpIn", "Up beside {1} in {2} s if nobody revives you");
     this.Text("Tandem-Revive-Done", "Revived");
     this.Text("Tandem-Revive-CarMoving", "Wait for the car to stop");
     this.Text("Tandem-Revive-OutOfCar", "Pulled out of the wreck");
@@ -1556,6 +1557,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Revive-KeepHolding", "Maintenez pour réanimer");
     this.Text("Tandem-Revive-RevivingYou", "{1} vous réanime");
     this.Text("Tandem-Revive-StayDown", "Restez à terre");
+    this.Text("Tandem-Revive-UpIn", "Debout près de {1} dans {2} s si personne ne vous réanime");
     this.Text("Tandem-Revive-Done", "Réanimation réussie");
     this.Text("Tandem-Revive-CarMoving", "Attendez l'arrêt du véhicule");
     this.Text("Tandem-Revive-OutOfCar", "Sorti(e) de l'épave");

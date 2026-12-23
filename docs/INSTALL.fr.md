@@ -411,9 +411,9 @@ Ce qui est partagé, en bref :
   téléphone en combat et pendant les scènes : raccrochez avant ou après. Le
   lien avec un partenaire qui part s'arrête de lui-même.
 - **À terre, pas mort** : un V qui mourrait pendant qu'un partenaire est
-  debout tombe à terre, sans se vider de son sang ; un partenaire le
-  réanime en maintenant la touche d'interaction sur lui pendant 10
-  secondes. À terre de nouveau dans les 5 minutes, il est hors combat, et
+  debout tombe à terre ; un partenaire le réanime en maintenant la touche
+  d'interaction sur lui pendant 10 secondes. Si personne ne vient en 2
+  minutes (décomptées à l'écran), il est hors combat. À terre de nouveau dans les 5 minutes, il est hors combat, et
   se relève à côté d'un partenaire une fois le combat fini. C'est seulement
   quand tous les V sont à terre en même temps que le jeu de l'hôte affiche
   l'écran de mort.
