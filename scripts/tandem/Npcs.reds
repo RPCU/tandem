@@ -2095,12 +2095,17 @@ public class TandemNpcs {
     let hidden = TandemNpcRules.IndexIn(keys, hiddenKeys);
     let i = 0;
     while i < ArraySize(keys) {
-      let ours: ref<TandemNpcKnown>;
+      // Pushed on every pass: a bare `let ours: ref<…>;` here kept the last
+      // pass's NPC for one we do not know (the game's VM does not clear a
+      // loop's local), and our records were paired with other NPCs' bodies,
+      // a puppet's too: new ids every round, a storm of proxies on the
+      // others' games (freeze 2026-12-23 20:03, instance c).
       let at = known[i];
       if at >= 0 {
-        ours = this.m_known[at];
+        ArrayPush(this.m_lookKnown, this.m_known[at]);
+      } else {
+        ArrayPush(this.m_lookKnown, null);
       }
-      ArrayPush(this.m_lookKnown, ours);
       ArrayPush(this.m_lookPuppet, puppets[i] >= 0);
       ArrayPush(this.m_lookProxy, proxies[i] >= 0);
       ArrayPush(this.m_lookHidden, hidden[i] >= 0);

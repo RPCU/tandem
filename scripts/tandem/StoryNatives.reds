@@ -486,15 +486,23 @@ public native class TandemStory extends IScriptable {
   // A teleport of ours held until its ground is there (landing::Guard,
   // Landing.reds): started with our V's spot, `hold` (it stands on
   // something) and the partner beside which (`partner`: PX PY PZ); each
-  // tick the act (0 none, 1 hold: put back, 2 a long fall: put back, 3
-  // lost, 4 stood after a hold, 5 put on the partner's feet), our V and the partner now (its placement),
-  // our V's own PlayerState flags (TandemMovement.Flags); where to put back,
-  // how many holds and long falls so far.
-  public static native func LandingStart(x: Float, y: Float, z: Float, hold: Bool, partner: Bool, px: Float, py: Float, pz: Float, now: Float) -> Void;
-  public static native func LandingStep(x: Float, y: Float, z: Float, partner: Bool, px: Float, py: Float, pz: Float, placement: Int32, now: Float, flags: Int32) -> Int32;
+  // tick the act (0 none, 1 hold: put back, 2 fallen through before its
+  // ground came: put back, 3 lost, 4 over after a put-back, 5 put on the
+  // partner's feet, 6 no ground in 60 s: put on known ground, where
+  // LandingReturned says: 1 where our V stood before the teleport, at FX FY
+  // FZ with flags `fromFlags`, 2 the partner's place), our V and the
+  // partner now (its placement), our V's own
+  // PlayerState flags (TandemMovement.Flags), the trace under the spot when
+  // LandingWantsGround (`below`: metres down to the static collision, -1
+  // none, -2 not traced; `water` on the way); where to put back, how many
+  // holds and put-backs so far.
+  public static native func LandingStart(x: Float, y: Float, z: Float, hold: Bool, partner: Bool, px: Float, py: Float, pz: Float, now: Float, fx: Float, fy: Float, fz: Float, fromFlags: Int32) -> Void;
+  public static native func LandingStep(x: Float, y: Float, z: Float, partner: Bool, px: Float, py: Float, pz: Float, placement: Int32, now: Float, flags: Int32, below: Float, water: Bool) -> Int32;
+  public static native func LandingWantsGround() -> Bool;
   public static native func LandingTarget() -> Vector4;
   public static native func LandingHolds() -> Int32;
   public static native func LandingBacks() -> Int32;
+  public static native func LandingReturned() -> Int32;
   // A partner placed so (movement::Placement) stands on something.
   public static native func LandingStands(placement: Int32) -> Bool;
   // Before a teleport beside a partner: to its feet, nothing traced under
