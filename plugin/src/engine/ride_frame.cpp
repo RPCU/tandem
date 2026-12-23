@@ -486,9 +486,13 @@ void OnPreRender(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     dashY = seen.z / seen.y * focal;
     dash = std::hypot(dashX, dashY);
   }
-  ride::NoteSeen(Runtime::Get().EngineFrame(), net::NowUs(), frame.deltaTime, pose.car.x,
-                 pose.car.y, pose.car.z, pose.camera.y * 1000.f, pose.camera.x * 1000.f,
-                 pose.camera.z * 1000.f, dash);
+  if (ride::On()) {
+    float forward = std::nanf(""), share = std::nanf("");
+    VehicleRuntimeSpeed(car.instance, forward, share);
+    ride::NoteSeen(Runtime::Get().EngineFrame(), net::NowUs(), frame.deltaTime, pose.car.x,
+                   pose.car.y, pose.car.z, pose.camera.y * 1000.f, pose.camera.x * 1000.f,
+                   pose.camera.z * 1000.f, dash, forward, share);
+  }
   const double turn = std::tan(AngleBetween(g_last.cameraRot, pose.cameraRot)) * focal;
   const double move = Len(Sub(pose.camera, g_last.camera)) * 1000.0;
   const V3 step = Sub(pose.car, g_last.car);

@@ -29,7 +29,7 @@ constexpr const char *kHeader =
     "kind,player,engine_frame,clock_us,frame_us,world_step_ms,real_step_ms,host_now_us,delay_us,"
     "target_delay_us,target_us,render_us,newest_us,newest_age_ms,ahead,branch,offset_m,seq,stamp_"
     "us,x,y,z,vx,vy,"
-    "vz,speed,cam_along_mm,cam_across_mm,cam_up_mm,dash_px";
+    "vz,speed,cam_along_mm,cam_across_mm,cam_up_mm,dash_px,fwd_speed_assumed,top_share_assumed";
 
 std::mutex g_lock;
 std::atomic_bool g_on{false};
@@ -61,8 +61,8 @@ float Speed(const proto::Vec3 &v) { return std::hypot(v.x, v.y, v.z); }
 
 std::string Tail(std::uint32_t seq, std::uint64_t stampUs, const proto::Vec3 &at,
                  const proto::Vec3 &v) {
-  // (the camera columns stay empty)
-  return std::format("{},{},{:.4f},{:.4f},{:.4f},{:.4f},{:.4f},{:.4f},{:.4f},,,,", seq, stampUs,
+  // (the camera and runtime speed columns stay empty)
+  return std::format("{},{},{:.4f},{:.4f},{:.4f},{:.4f},{:.4f},{:.4f},{:.4f},,,,,,", seq, stampUs,
                      at.x, at.y, at.z, v.x, v.y, v.z, Speed(v));
 }
 
@@ -166,12 +166,14 @@ void NoteLocal(const proto::VehicleState &state, std::uint64_t engineFrame, std:
 }
 
 void NoteSeen(std::uint64_t engineFrame, std::uint64_t clockUs, float worldStepS, float x, float y,
-              float z, float along, float across, float up, double dashPx) {
+              float z, float along, float across, float up, double dashPx, float forward,
+              float share) {
   if (!On())
     return;
-  Add(std::format(
-      "seen,,{},{},,{:.3f},,,,,,,,,,,,,,{:.4f},{:.4f},{:.4f},,,,,{:.2f},{:.2f},{:.2f},{:.3f}",
-      engineFrame, clockUs, worldStepS * 1000.0, x, y, z, along, across, up, dashPx));
+  Add(std::format("seen,,{},{},,{:.3f},,,,,,,,,,,,,,{:.4f},{:.4f},{:.4f},,,,,"
+                  "{:.2f},{:.2f},{:.2f},{:.3f},{:.3f},{:.4f}",
+                  engineFrame, clockUs, worldStepS * 1000.0, x, y, z, along, across, up, dashPx,
+                  forward, share));
   Poll(clockUs);
 }
 

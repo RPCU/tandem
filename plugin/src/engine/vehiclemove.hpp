@@ -67,6 +67,12 @@ bool TeleportPending(std::uint64_t entityHash);
 // taken, its form in `bodyForm`/`runtimeForm` ('f' fixed, 'v' floats, '-'
 // neither). Raw reads with no lock: a probe's numbers, never a decision.
 // False: not a vehicle of the measured class with a body.
+// (test: the ride record) the forward speed (m/s) and its share of top speed
+// in the vehicle's runtime data (+0xC8, +0xCC: what the runtime velocity
+// setter writes, read in the exe, not run). Raw reads with no lock: a
+// probe's numbers, never a decision. False: not a vehicle of the measured
+// class with a body and runtime data.
+bool VehicleRuntimeSpeed(RED4ext::ent::Entity *entity, float &forward, float &share);
 bool VehicleInnerPositions(RED4ext::ent::Entity *entity, const float nearAt[3], float body[3],
                            float runtime[3], char &bodyForm, char &runtimeForm);
 } // namespace tandem::plugin::engine

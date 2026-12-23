@@ -328,8 +328,11 @@ fpp|close|medium|far`, `vehicle camera watch on|off|dump [N]`, `vehicle ride rec
   the delay and the delay it moves toward, the drawn moment, the newest state's stamp and age, the states
   past the moment, the branch and the correction; each remote state as it
   came; our own car's states as stamped; with the camera watch on, each
-  drawn frame's car and camera: `recordings/ride-HHMMSS.csv`,
-  `plugin/src/ride_record.cpp`) and `vehicle ride
+  drawn frame's car and camera, and the car's forward speed and share of
+  top speed in its runtime data, `+0xC8`/`+0xCC` (assumed: read in the
+  exe, not yet checked against a car the game drives):
+  `recordings/ride-HHMMSS.csv`, `plugin/src/ride_record.cpp`; off unless
+  asked, nothing read or kept then) and `vehicle ride
 early on|off` (the ride's frame, above), `vehicle move teleport|kinematic|velocity` (this
   run's path), `vehicle smooth on|off`, `vehicle ride hold on|off` (the
   every-other-frame hold of our seat's car), `vehicle reseat`, `pose hips

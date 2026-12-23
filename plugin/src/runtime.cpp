@@ -940,8 +940,9 @@ void Runtime::SubmitLocalVehicle(const proto::VehicleState &vehicle) {
   // 0 while the session's clock is unknown: the endpoint stamps it).
   auto stamped = vehicle;
   stamped.timeUs = FrameStampUs();
-  ride::NoteLocal(stamped, EngineFrame(), net::NowUs(), FrameUs(),
-                  m_frameStepS.load(std::memory_order_relaxed));
+  if (ride::On())
+    ride::NoteLocal(stamped, EngineFrame(), net::NowUs(), FrameUs(),
+                    m_frameStepS.load(std::memory_order_relaxed));
   std::lock_guard _(m_lock);
   m_localVehicle = stamped;
 }
@@ -1021,7 +1022,8 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player) {
   std::uint64_t targetDelayUs = 0;
   if (const auto body = m_tracks.find(player); body != m_tracks.end() && !body->second.Empty()) {
     delayUs = body->second.DelayUs();
-    targetDelayUs = body->second.TargetDelayUs();
+    if (ride::On())
+      targetDelayUs = body->second.TargetDelayUs();
   }
   // The moment smoothed: a step of the clock estimate or of the delay is
   // spread over frames, not a jolt of the car (and of a passenger's camera).
@@ -2872,7 +2874,8 @@ void Runtime::NoteFrame(float stepS) {
   const auto clock = net::NowUs();
   m_frameStepS.store(stepS, std::memory_order_relaxed);
   m_frameUs.store(m_frame.Frame(stepUs, clock), std::memory_order_relaxed);
-  ride::Poll(clock);
+  if (ride::On())
+    ride::Poll(clock);
 }
 
 std::uint64_t Runtime::FrameUs() const {
