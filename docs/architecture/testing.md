@@ -61,7 +61,10 @@ the net thread or the logger, watches the net thread (which never rests
 Win32 calls only: `stall: the net thread is silent for 5.0 s (STEP); …;
 threads: net N, frame update F, script tick T`, each of those threads'
 registers (`rip`, `rsp`), then their stacks as `#i MODULE+0xOFFSET`
-(tandem's frames: its `.pdb`; the game's: `tools/re/addr.py`), and `stall:
+(tandem's frames: its `.pdb`; the game's: `tools/re/addr.py`), then `stall:
+the log's writer: N line(s) waiting, D dropped in all, idle|writing a batch
+for X s` and the last 50 lines not yet written (`log line not written yet:
+…`; the queue's lock only tried), and `stall:
 the net thread is back after X s` if it was not a hang. A session's end
 takes the net thread and its watchdog with it: for the minute after it,
 the same thread watches the game itself (`observer::StalledAfterSession`:

@@ -1,5 +1,6 @@
 #include "stall.hpp"
 
+#include "log.hpp"
 #include "runtime.hpp"
 #include "threads.hpp"
 
@@ -12,8 +13,10 @@
 #include <chrono>
 #include <cstddef>
 #include <format>
+#include <string>
 #include <thread>
 #include <utility>
+#include <vector>
 
 namespace tandem::plugin::stall {
 namespace {
@@ -184,6 +187,18 @@ void Report(std::uint64_t silentUs, std::uint8_t step, bool afterSession = false
     Line("thread {} ({}), {} frames:", w.id, w.what, count);
     for (std::uint32_t i = 0; i < count; ++i)
       Frame(i, pcs[i]);
+  }
+  // Last, the stacks on disk first: the log's lines not on disk yet, its
+  // writer perhaps the one stuck (atomics and a lock only tried, never a
+  // wait; the copy allocates, which a thread stuck in the heap would stop).
+  Line("{}", log::WriterState());
+  std::vector<std::string> waiting;
+  if (log::PeekWaiting(waiting)) {
+    const std::size_t first = waiting.size() > 50 ? waiting.size() - 50 : 0;
+    for (std::size_t i = first; i < waiting.size(); ++i)
+      Line("log line not written yet: {}", waiting[i]);
+  } else {
+    Line("the log's queue was busy: its lines not copied");
   }
 }
 

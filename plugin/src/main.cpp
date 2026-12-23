@@ -241,6 +241,9 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
                                   .command = Environment(tandem::instance::kCommandVariable),
                                   .log = Environment(tandem::instance::kLogVariable)});
     const bool ownLog = files.log.empty() || log::OpenFile(files.log);
+    // From here on a thread of ours writes the lines (log.hpp): none waits
+    // for the disk.
+    log::StartWriter();
     log::Info("tandem {} loaded (protocol {})", tandem::compat::Build(),
               tandem::proto::kProtocolVersion);
     if (!ownLog)
@@ -467,6 +470,8 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     engine::RemoveSceneTest(g_sdk, handle);
     engine::RemovePoseHook();
     log::Info("tandem unloaded");
+    // Every line queued written, before the logger goes.
+    log::StopWriter();
     log::g_logger = nullptr;
     log::CloseFile();
     break;

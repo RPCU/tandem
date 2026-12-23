@@ -309,7 +309,18 @@ queues at most: …`, with `slowest: SECTION X ms` (the section of the
   and the test pilot's state (20 Hz) are read and written by a thread of
   their own; the tick takes a queued command and queues the state line,
   under a lock never held across file work. Through Wine a file's open or
-  rename took 100 ms and more while `tandem-pilot` read it.
+  rename took 100 ms and more while `tandem-pilot` read it. **Log lines**
+  too (`log.hpp`, `tandem/line_writer.hpp`): queued in their order, all
+  threads', and written by a thread of the log's own (RED4ext's logger and
+  `TANDEM_LOG`'s file), which wakes at each line and flushes once a batch;
+  at most 20000 lines or 8 MiB wait, warnings and errors up to twice that,
+  and the rest is dropped and said (`log: N line(s) dropped: the writer
+fell behind`). Nothing lost when it counts: the unload's stop writes every
+  line queued; a fault that may end the process (access violation, stack
+  overflow…, seen first-chance) waits up to 100 ms for the queue to be
+  written, and says how many lines were not (`log: a fault: N line(s) not
+written`); the stall report copies the lines not written yet. Before the
+  writer starts at load, lines are written at once.
 - **Hot paths fixed**: a puppet's controller asked the runtime three times
   a frame under two locks (seat, ride, hold), now once
   (`Runtime::PlacementOf`); the scripts and the controller each computed a
