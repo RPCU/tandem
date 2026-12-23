@@ -19,6 +19,7 @@ note "the partner is player $pid"
 cmd god on
 pcmd god on
 # ---- on foot: each kind of weapon, standing, aiming, crouched, crouched and aiming ----
+mkdir -p "$out" # the pilots' logs (2026-12-24: the first redirect found no folder, the pilot never ran)
 for item in Items.Preset_Lexington_Default Items.Preset_Overture_Default Items.Preset_Saratoga_Default \
   Items.Preset_Ajax_Default Items.Preset_Carnage_Default Items.Preset_Grad_Default \
   Items.Preset_Katana_Default Items.Preset_Hammer_Default; do
