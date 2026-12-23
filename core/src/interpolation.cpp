@@ -72,9 +72,10 @@ proto::Vec3 Fade(const proto::Vec3 &offset, float seconds, float timeConstant, f
   return {offset.x * keep, offset.y * keep, offset.z * keep};
 }
 
-Track::Track(std::uint32_t sendRateHz)
+Track::Track(std::uint32_t sendRateHz, double delayGrow)
     // 15 ms + 1.5 send intervals: 65 ms at 30 Hz.
-    : m_baseUs(15'000 + 1'500'000 / std::max<std::uint32_t>(sendRateHz, 1)) {}
+    : m_baseUs(15'000 + 1'500'000 / std::max<std::uint32_t>(sendRateHz, 1)),
+      m_delayGrow(delayGrow) {}
 
 void Track::Push(const proto::PlayerState &stateIn, std::uint64_t arrivalHostUs, bool recovered) {
   // Drop what is older than what we have: newest wins on the state channel.
@@ -204,7 +205,7 @@ View Track::At(std::uint64_t nowHostUs) {
     // and a delay that took each move in one frame drew the body that much
     // faster or slower for that frame (6 % of a walk at 60 fps).
     const double toward = (target - m_delayUs) * std::min(1.0, elapsed / kDelaySettleUs);
-    m_delayUs += std::clamp(toward, -elapsed * kDelayCatchUp, elapsed * kDelayGrow);
+    m_delayUs += std::clamp(toward, -elapsed * kDelayCatchUp, elapsed * m_delayGrow);
   }
   m_lastViewUs = nowHostUs;
   const auto delay = static_cast<std::uint64_t>(m_delayUs);

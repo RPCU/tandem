@@ -232,30 +232,44 @@ TEST_CASE("a V running and an NPC walking, stamped and drawn at their frames' mo
   // 0.4.0: a V's states stamped by the net thread as it sent them, and
   // every body drawn at the clock read by the call: its speed changed from
   // frame to frame by what those reads differed, not by the engine's steps.
-  // At a frame's start the read keeps its place within 1 ms.
-  for (const double ourFps : {20.0, 30.0, 60.0, 120.0}) {
-    for (const double ownerFps : {30.0, 60.0}) {
-      for (const double uneven : {0.02, 0.2}) {
-        for (const double speed : {6.0, 1.5}) {
-          CAPTURE(ourFps);
-          CAPTURE(ownerFps);
-          CAPTURE(uneven);
-          CAPTURE(speed);
-          const auto read = Walked(true, speed, uneven, ownerFps, ourFps, 1.0);
-          const auto start = Walked(false, speed, uneven, ownerFps, ourFps, 1.0);
-          MESSAGE(speed << " m/s, ours " << ourFps << " fps, owner's " << ownerFps << ", frames "
-                        << uneven * 100 << " % uneven: speed change a frame, 0.4.0 rms " << read.rms
-                        << " (worst " << read.worst << "), at the frames' starts rms " << start.rms
-                        << " (worst " << start.worst << ")");
-          // Within 12 % of the speed (rms), 30 % at worst, from frame to
-          // frame, at every rate; 0.4.0 was not at any.
-          const auto within = [speed](const Wobble &w) {
-            return w.rms < 0.12 * speed && w.worst < 0.3 * speed;
-          };
-          CHECK(within(start));
-          CHECK_FALSE(within(read));
+  // Read as each frame begins, the read's place in the frame spreads by
+  // what runs before it (other plugins, the loop): unmeasured yet, so
+  // 0.1, 0.25 and 1 ms. The bound, a share of the speed, rms and worst, is
+  // each spread's; 0.4.0 is outside every one.
+  struct Spread {
+    double ms, rms, worst;
+  };
+  for (const auto spread :
+       {Spread{0.1, 0.03, 0.1}, Spread{0.25, 0.05, 0.15}, Spread{1.0, 0.12, 0.3}}) {
+    double rms = 0.0, worst = 0.0;
+    for (const double ourFps : {20.0, 30.0, 60.0, 120.0}) {
+      for (const double ownerFps : {30.0, 60.0}) {
+        for (const double uneven : {0.02, 0.2}) {
+          for (const double speed : {6.0, 1.5}) {
+            CAPTURE(spread.ms);
+            CAPTURE(ourFps);
+            CAPTURE(ownerFps);
+            CAPTURE(uneven);
+            CAPTURE(speed);
+            const auto read = Walked(true, speed, uneven, ownerFps, ourFps, spread.ms);
+            const auto start = Walked(false, speed, uneven, ownerFps, ourFps, spread.ms);
+            const auto within = [speed, spread](const Wobble &w) {
+              return w.rms < spread.rms * speed && w.worst < spread.worst * speed;
+            };
+            CHECK(within(start));
+            CHECK_FALSE(within(read));
+            if (ourFps == 120.0)
+              MESSAGE(spread.ms << " ms spread, " << speed << " m/s, ours 120 fps, owner's "
+                                << ownerFps << ", frames " << uneven * 100 << " % uneven: rms "
+                                << start.rms << " (worst " << start.worst << "), 0.4.0 rms "
+                                << read.rms << " (worst " << read.worst << ")");
+            rms = std::max(rms, start.rms / speed);
+            worst = std::max(worst, start.worst / speed);
+          }
         }
       }
     }
+    MESSAGE(spread.ms << " ms spread: at most rms " << rms * 100 << " % of the speed, worst "
+                      << worst * 100 << " %");
   }
 }

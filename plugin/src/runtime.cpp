@@ -29,7 +29,6 @@
 #include "tandem/takedowns.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -748,6 +747,7 @@ void Runtime::Stop() {
     std::lock_guard _(m_tracksLock);
     m_tracks.clear();
     m_vehicles.clear();
+    m_vehiclePace.clear();
   }
   {
     // No light follows another game's colours once the session is over
@@ -785,8 +785,8 @@ std::optional<proto::PlayerState> Runtime::TakeLocal() {
 }
 
 void Runtime::SubmitLocalPose(const proto::PoseState &read) {
-  // Stamped with the moment of the frame it was read in (FrameUs: the pose
-  // read runs before our tick in it), as our V's state.
+  // Stamped with the moment of the frame it was read in (FrameUs), as our
+  // V's state.
   auto pose = read;
   pose.timeUs = FrameStampUs();
   if (const auto loop = m_poseLoopback.load()) {
@@ -943,7 +943,7 @@ std::optional<proto::Seat> Runtime::TakeLocalSeat() {
 }
 
 void Runtime::SubmitLocalVehicle(const proto::VehicleState &vehicle) {
-  // Stamped with the frame's moment, the one its position is of (NoteFrame;
+  // Stamped with the frame's moment, the one its position is of (FrameUs;
   // 0 while the session's clock is unknown: the endpoint stamps it).
   auto stamped = vehicle;
   stamped.timeUs = FrameStampUs();
@@ -1006,21 +1006,34 @@ bool Runtime::FollowsLight(std::uint64_t entity) const {
 }
 
 void Runtime::PushRemoteVehicle(const proto::VehicleState &vehicle) {
+  const auto arrival = HostNowUs();
   std::lock_guard _(m_tracksLock);
   m_vehicles[vehicle.player].Push(vehicle);
+  // Its own stream's pace (VehicleTrack::kDelaySlew), as a street car's.
+  m_vehiclePace.try_emplace(vehicle.player, 30, sync::VehicleTrack::kDelaySlew)
+      .first->second.Push(
+          {.seq = vehicle.seq, .timeUs = vehicle.timeUs, .position = vehicle.position}, arrival);
 }
 
 sync::VehicleView Runtime::VehicleOf(proto::PlayerId player) {
-  // The frame's moment, not our clock read now (NoteFrame).
+  // The frame's moment, not our clock read now (FrameUs).
   const auto local = FrameUs();
   const auto now = m_clock.NowUs(local);
   std::lock_guard _(m_tracksLock);
   const auto car = m_vehicles.find(player);
   if (car == m_vehicles.end())
     return {};
+  // As far back as its own stream needs (its states come 33 to 85 ms
+  // apart, a body's 33: drawn with the body's 66 ms, most frames were
+  // guesses past the newest state, riderec-61), never less than its
+  // driver's body.
   std::uint64_t delayUs = 100'000;
+  if (const auto pace = m_vehiclePace.find(player); pace != m_vehiclePace.end()) {
+    pace->second.At(now);
+    delayUs = pace->second.DelayUs();
+  }
   if (const auto body = m_tracks.find(player); body != m_tracks.end() && !body->second.Empty())
-    delayUs = body->second.DelayUs();
+    delayUs = std::max(delayUs, body->second.DelayUs());
   // The moment smoothed: a step of the clock estimate or of the delay is
   // spread over frames, not a jolt of the car (and of a passenger's camera).
   const auto target = now > delayUs ? now - delayUs : 0;
@@ -2229,7 +2242,7 @@ sync::VehicleView Runtime::TrafficOf(proto::TrafficId id) {
   // the interval between its states, jitter): about 100 ms for a car near
   // a V (30 a second), 200 for a far one (10, or every third round when the
   // street is full: traffic::Budget); 200 for every car before. At the
-  // frame's moment (NoteFrame).
+  // frame's moment (FrameUs).
   const auto local = FrameUs();
   const auto now = m_clock.NowUs(local);
   std::lock_guard _(m_tracksLock);
@@ -2822,6 +2835,7 @@ void Runtime::ForgetRemote(proto::PlayerId player) {
     std::lock_guard _(m_tracksLock);
     m_tracks.erase(player);
     m_vehicles.erase(player);
+    m_vehiclePace.erase(player);
   }
   PresenceState::Get().Forget(player);
   // Its last state out of the captures' context (a player gone 20 min stayed
@@ -2832,10 +2846,9 @@ void Runtime::ForgetRemote(proto::PlayerId player) {
 }
 
 sync::View Runtime::ViewOf(proto::PlayerId player) {
-  // The moment of the frame it is drawn in (FrameUs: the movement controller
-  // before our tick, the scripts in it), every call of a frame the same;
-  // read at the call, a body moved by the clock's two late reads, not by the
-  // engine's step.
+  // The moment of the frame it is drawn in (FrameUs), every call of a frame
+  // the same, the movement controller's and the scripts'; read at the call,
+  // a body moved by the clock's two late reads, not by the engine's step.
   const auto now = FrameHostUs();
   std::lock_guard _(m_tracksLock);
   const auto it = m_tracks.find(player);
@@ -2852,36 +2865,9 @@ std::optional<sync::TrackStats> Runtime::StatsOf(proto::PlayerId player) {
 
 std::uint64_t Runtime::HostNowUs() const { return m_clock.NowUs(net::NowUs()); }
 
-void Runtime::NoteFrame(float stepS) {
-  const auto engine = EngineFrame();
-  if (m_frameNoted.exchange(engine, std::memory_order_relaxed) == engine && engine != 0)
-    return; // a second tick in this engine frame (none counted yet: each)
-  const auto stepUs =
-      std::isfinite(stepS) && stepS > 0.f ? static_cast<std::uint64_t>(stepS * 1e6f + 0.5f) : 0;
-  const auto us = m_frame.Frame(stepUs, net::NowUs());
-  // The movement controllers read it on the animation thread (FrameUs).
-  double onStep = 1.0;
-  {
-    std::lock_guard _(m_aheadLock);
-    m_ahead.Noted(engine, us, stepUs);
-    onStep = m_ahead.OnStep();
-  }
-  // How the moments before our tick were guessed, now and then (a test
-  // reads it beside a filmed walk).
-  if (engine % 1800 == 0)
-    log::Debug("frame moment: before our tick, {:.0f} % the last step, {:.0f} % the clock",
-               onStep * 100.0, (1.0 - onStep) * 100.0);
-}
-
 std::uint64_t Runtime::FrameUs() const {
-  const auto now = net::NowUs();
-  const auto engine = EngineFrame();
-  std::uint64_t drawn = 0;
-  {
-    std::lock_guard _(m_aheadLock);
-    drawn = m_ahead.At(engine, now);
-  }
-  return drawn != 0 ? drawn : now;
+  const auto us = m_lastEngineFrameUs.load(std::memory_order_relaxed);
+  return us != 0 ? us : net::NowUs();
 }
 
 void Runtime::RegisterPuppet(proto::PlayerId player, std::uint64_t entityHash) {

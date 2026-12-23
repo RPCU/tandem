@@ -8,7 +8,6 @@
 
 #include <doctest/doctest.h>
 
-#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <functional>
@@ -228,97 +227,4 @@ TEST_CASE("a rejoin stamps nothing with an earlier session's clock, nor its own"
     CHECK(std::llabs(Signed(ask.timeUs) - hostNow) < 500'000);
   }
   CHECK(again->Restamped() == 2); // session one's and our own clock's
-}
-
-TEST_CASE("a frame's moment: the engine's step, steered to the clock read late at the call") {
-  constexpr std::uint64_t kStep = 33'333;
-  clock::FrameMoment moment;
-  CHECK(moment.Frame(0, 10'000'000) == 10'000'000); // the first: the clock's
-  // Read 0 to 8 ms late each frame (a fixed pattern): every step stays
-  // within 0.2 ms of the engine's, where the clock's own were 8 ms off.
-  std::uint64_t engine = 10'000'000, last = moment.Us();
-  for (int i = 1; i <= 300; ++i) {
-    engine += kStep;
-    const std::uint64_t late = (i * 2'654'435'761u) % 8'000;
-    const auto now = moment.Frame(kStep, engine + late);
-    const auto step = static_cast<std::int64_t>(now - last);
-    CHECK(std::llabs(step - static_cast<std::int64_t>(kStep)) <= 200);
-    last = now;
-  }
-  // ...and keeps about the mean delay behind the engine's moment.
-  CHECK(std::llabs(static_cast<std::int64_t>(moment.Us() - engine) - 4'000) < 1'500);
-
-  // A true offset (a clock 40 ms ahead of the steps): taken out at most
-  // kMostSteer of each step (0.5 ms a frame: 1.5 % of a car's speed), in
-  // a few seconds, never backwards.
-  std::uint64_t clockAhead = engine + 4'000 + 40'000;
-  int frames = 0;
-  last = moment.Us();
-  while (moment.Us() + 1'000 < clockAhead && frames < 1'000) {
-    engine += kStep;
-    clockAhead += kStep;
-    const auto now = moment.Frame(kStep, clockAhead);
-    CHECK(now - last >= kStep);
-    CHECK(now - last <=
-          kStep + static_cast<std::uint64_t>(clock::FrameMoment::kMostSteer * kStep) + 1);
-    last = now;
-    ++frames;
-  }
-  CHECK(frames > 60);
-  CHECK(frames < 400); // under 14 s
-  CHECK(moment.Jumps() == 0);
-
-  // A step of 0 (a second tick in one engine frame): it stays.
-  CHECK(moment.Frame(0, clockAhead + 1'000) == last);
-  // Past kJumpUs (the engine's time stood through a pause): the clock's.
-  CHECK(moment.Frame(kStep, clockAhead + 2'000'000) == clockAhead + 2'000'000);
-  CHECK(moment.Jumps() == 1);
-}
-
-TEST_CASE("before our tick in a frame: one moment for every call, the better guess of its step") {
-  clock::AheadMoment ahead;
-  CHECK(ahead.At(1, 5'000'000) == 0); // nothing noted: the clock read at the call
-  ahead.Noted(1, 5'000'000, 0);
-  CHECK(ahead.At(1, 5'004'000) == 5'000'000); // in or after our tick: the noted moment
-  CHECK(ahead.At(2, 5'020'000) == 0);         // a game's first frame: no step yet
-  ahead.Noted(2, 5'016'667, 16'667);
-  // Before our tick in the next frame: the last step on, whatever the clock
-  // says, and the same answer to every call of that frame.
-  CHECK(ahead.At(3, 5'036'000) == 5'033'334);
-  CHECK(ahead.At(3, 5'041'000) == 5'033'334);
-  CHECK(ahead.At(5, 5'070'000) == 0); // our tick missed frames: the clock's
-
-  // Uneven frames (±20 %), the controller's read always 3 ms into its
-  // frame: the read is trusted, the step left.
-  clock::AheadMoment uneven;
-  std::uint64_t moment = 10'000'000, frame = 1;
-  uneven.Noted(frame, moment, 16'667);
-  long long worst = 0;
-  for (int i = 0; i < 200; ++i) {
-    const std::uint64_t step = 13'334 + (static_cast<std::uint64_t>(i) * 2'654'435'761u) % 6'667;
-    const auto guess = uneven.At(frame + 1, moment + step + 3'000);
-    moment += step;
-    uneven.Noted(++frame, moment, step);
-    if (i >= 50)
-      worst = std::max(worst, std::llabs(static_cast<std::int64_t>(guess - moment)));
-  }
-  CHECK(uneven.OnStep() < 0.05);
-  CHECK(worst < 300);
-
-  // Even frames, the read 0 to 8 ms into its frame: the step is trusted.
-  clock::AheadMoment even;
-  moment = 10'000'000;
-  frame = 1;
-  even.Noted(frame, moment, 16'667);
-  worst = 0;
-  for (int i = 0; i < 200; ++i) {
-    const std::uint64_t late = (static_cast<std::uint64_t>(i) * 2'654'435'761u) % 8'000;
-    const auto guess = even.At(frame + 1, moment + 16'667 + late);
-    moment += 16'667;
-    even.Noted(++frame, moment, 16'667);
-    if (i >= 50)
-      worst = std::max(worst, std::llabs(static_cast<std::int64_t>(guess - moment)));
-  }
-  CHECK(even.OnStep() > 0.95);
-  CHECK(worst < 300);
 }

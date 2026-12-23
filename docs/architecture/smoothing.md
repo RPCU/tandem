@@ -45,51 +45,55 @@
   transit, its delay pushed to the 400 ms cap for some 20 s), and a radio
   song's start carried an earlier host's clock into the next session
   (`tests/host_clock_test.cpp`).
-- **A frame's moment** (`clock::FrameMoment`, `Runtime::NoteFrame`;
-  2026-12-23, not yet run in game). Read at the call, our clock is late
-  by however long the frame had run (0 to 8 ms), while the bodies moved by
-  the engine's step: at 14 m/s a car's copy changed speed by 1.5 to 3 m/s
-  from frame to frame at steady 33.3 ms frames (ride passes on anya), a
-  shake along the car, each side's half of it (the driver's stamps, the
-  passenger's moment drawn). Our tick gives each frame's own step
-  (`TandemSystem.RealFrameSeconds`, the engine's real time) as it begins
-  (`TandemNative.NoteFrame`, once per engine frame); the frame's moment is
-  the last one plus it, steered toward the clock read now by 2 % of the
-  difference (`kSteer`), at most 1.5 % of the step (`kMostSteer`: a car's
-  speed 1.5 % off while a true offset goes, 0.5 ms a frame at 30 fps, 40
-  ms in about 6 s), the clock's at once past 250 ms (`kJumpUs`: a pause
-  in which the engine's time stood, a game's first frame). Our car is
-  stamped with it (`SubmitLocalVehicle`; the endpoint keeps a game's
-  stamp unless `clock::Stale`), and so are the street's and our NPCs'
-  states; remote cars and the street are drawn for it (`VehicleOf`,
-  `TrafficOf`, `TrafficLampsOf`). A partner on 0.4.0 still stamps on its
-  net thread: half the cure, no worse. `tests/vehicle_test.cpp` draws a
-  car with clocks read 0 to 8 ms late on both sides: at most 0.19 m/s
-  from frame to frame at the frame's moment, 8.5 (4 ms late) and 16.8 (8 ms) read at the call.
-  People too (2026-12-23, not yet run in game): our V's state and pose
-  are stamped with the frame's moment as they are read (`SubmitLocal`,
+- **A frame's moment** (`Runtime::FrameUs`; 2026-12-23, not yet run in
+  game): our clock as read when the engine's frame begins
+  (`Runtime::NoteEngineFrame`, RED4ext's Running update: after the game's
+  own frame, between its `PreRenderUpdate` and the next one's `PreBuckets`,
+  measured over 1091 frames; pauses and loading screens included), one
+  value for every read of the frame. Read at the call, our clock was late
+  by however long the frame had run (0 to 24 ms on a loaded game,
+  riderec-61), while the bodies moved by the engine's step: at 14 m/s a
+  car's copy changed speed by 1.5 to 3 m/s from frame to frame (ride passes
+  on anya), each side's half of it (the driver's stamps, the passenger's
+  moment drawn). The engine's step is no measure of real time: in slow
+  motion `GetEngineTime` was dilated in one run and not in the other
+  (riderec-62), and it is held to 66 ms in a hitch. A moment built from it
+  and steered to the clock (first try, 56d28a0fc) fell 115 ms behind on a
+  loaded driver and, in slow motion, 250 ms behind every 8 frames, then
+  jumped: the copy moved 4.4 m in a frame. Our car is stamped with it
+  (`SubmitLocalVehicle`; the endpoint keeps a game's stamp unless
+  `clock::Stale`), and so are the street's and our NPCs' states; remote
+  cars and the street are drawn for it (`VehicleOf`, `TrafficOf`,
+  `TrafficLampsOf`). A partner on 0.4.0 still stamps on its net thread:
+  half the cure, no worse. `tests/vehicle_test.cpp` drives cars at 5 to 30
+  m/s, 20 to 120 fps, random frames, transit and loss: 0.4.0's drawing
+  changes speed by at most 0.02 m/s from frame to frame at the frames'
+  beginnings, 5 to 90 read at the call. What runs between our read and the
+  engine's own timer (the other plugins' updates, the loop's) gives each
+  moment a spread: 1 ms of it is 2.5 m/s rms at 120 fps with 0.4.0's
+  drawing, 0.6 at 0.25 ms. The ride record's `frame_start_us` column,
+  beside `world_step_ms`, measures it; #1071's copy moves by our world's
+  step and takes a moment's error at 8 m/s² at most. After our own hitch
+  the moment is the true time: 0.4.0's drawing puts the car where the
+  driver's was (5.3 m in a frame after 587 ms at 9 m/s); #1071's copy
+  moves by our world's step and closes the rest as a car can.
+  People too (not yet run in game): our V's state and pose are stamped
+  with the frame's moment as they are read (`SubmitLocal`,
   `SubmitLocalPose`; 0.4.0's net thread stamped them as it sent, 2 to 12 ms
   later), and puppets and NPC proxies are drawn for it (`ViewOf`, `PoseOf`,
-  the controller's step). The movement controller and the pose reads and
-  writes run before our tick in their frame (Buckets, the tick in
-  PostBuckets: research `re.md` §13.229), when only the last frame's
-  moment is known: `clock::AheadMoment` guesses this one's, once a frame
-  for every call (`Runtime::FrameUs`, under a lock of its own), from the
-  last step (right on a frame cap's even frames) and from our clock read
-  at the frame's first call less how far such reads run ahead (right while
-  they keep their place in the frame), each graded at the tick and mixed
-  by the other's mean square error (`kLearn`; a guess off by over 50 ms, a
-  hitch, is not graded). The same guess serves cars read before our tick
-  (the PreBuckets ride). A walker's delay goes to its target by a share of
-  the gap (`Track::kDelaySettleUs`, netcode.md), and `RenderClock` slews a
-  clock estimate's step at 2 % of the time passed (vehicles.md).
-  `tests/interpolation_test.cpp` walks a V at 6 m/s and an NPC at 1.5,
-  owner at 30 fps, ours at 60, clocks read 0 to 8 ms late: on even frames
-  (2 %) the drawn speed changes from frame to frame by at most 0.84 m/s
-  (rms 0.31) at 6 m/s, 0.21 (0.08) at 1.5, against 0.4.0's 10.4 (2.4) and
-  2.6 (0.6); on frames 20 % uneven read 8 ms late neither guess is good,
-  rms 1.85 against 2.25. The log says the mix every 1800 frames
-  (`frame moment: before our tick`).
+  the movement controller's step). A walker's delay goes to its target by
+  a share of the gap (`Track::kDelaySettleUs`, netcode.md): without it the
+  delay's own changes left 5 % of the speed (rms) from frame to frame
+  whatever the spread. `tests/interpolation_test.cpp` walks a V at 6 m/s
+  and an NPC at 1.5, ours at 20 to 120 fps, the owner's at 30 and 60,
+  frames 2 and 20 % uneven, each read's place in its frame spread evenly
+  over 0.1, 0.25 or 1 ms: the drawn speed changes from frame to frame by
+  at most 0.9, 2.3 and 9 % of the speed (rms; worst 3.2, 6.9 and 27 %),
+  the most at 120 fps; 0.4.0's stamps and reads 17 to 79 % (rms). At a
+  walk, 1 ms is 0.13 m/s rms at 120 fps; at a sprint, 0.5. Should the
+  measured spread be 1 ms, moving a puppet by our world's step with the
+  clock only placing its target (#1071's remedy for the car) would serve
+  people too.
 - **How a V moves** (`core/include/tandem/movement.hpp`,
   `scripts/tandem/Movement.reds`): beyond walking, a V's game packs its
   player state machine into `PlayerState::flags`, a field that was always

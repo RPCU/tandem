@@ -941,20 +941,17 @@ public:
   // A moment kept on our own clock (net::NowUs) on the host's: 0 for none
   // or while unknown. The net thread's, as it hands it to the endpoint.
   std::uint64_t HostOf(std::uint64_t localUs) const { return m_clock.HostOf(localUs); }
-  // The game thread, as our script tick begins (TandemSystem.TickOnce): the
-  // frame's own step (the engine's real time since the last tick). The
-  // frame's moment (clock::FrameMoment) is what our cars, our street and our
-  // NPCs are stamped with as they are read, and the moment remote cars and
-  // the street are drawn for, every call of a frame the same; a second tick
-  // in one engine frame moves it no more. Our clock read now before the
+  // The frame's moment: our clock as read when the engine's frame began
+  // (NoteEngineFrame, RED4ext's Running update, between one frame's
+  // PreRenderUpdate and the next one's PreBuckets, pauses and loading
+  // screens included). What our cars, our street and our NPCs are stamped
+  // with as they are read, and the moment remote cars and the street are
+  // drawn for: every read of a frame the same, whenever in it the call
+  // comes (read at the call, late by up to 24 ms on a loaded game: the
+  // shake of a car's copy). Our V's state and pose are stamped with it too,
+  // and puppets and NPC proxies drawn for it (SubmitLocal, SubmitLocalPose,
+  // ViewOf, PoseOf, the movement controller). Our clock read now before the
   // first frame.
-  void NoteFrame(float stepS);
-  // The moment of the engine frame we are in (clock::AheadMoment), any
-  // thread: the noted one in or after our tick, the frame's guessed before
-  // it (the movement controllers, the pose reads and writes, the PreBuckets
-  // ride), every call of a frame the same; our clock read now when none
-  // fits. Players and NPC proxies are drawn and stamped with it too (ViewOf,
-  // PoseOf, SubmitLocal, SubmitLocalPose).
   std::uint64_t FrameUs() const;
   std::uint64_t FrameHostUs() const { return m_clock.NowUs(FrameUs()); }
   std::uint64_t FrameStampUs() const { return m_clock.StampUs(FrameUs()); }
@@ -1083,17 +1080,18 @@ private:
   std::optional<proto::PlayerState> m_local;
   std::vector<ScriptEvent> m_events;
 
-  std::optional<proto::PoseState> m_localPose;                                       // under m_lock
-  std::optional<proto::Appearance> m_localAppearance;                                // under m_lock
-  std::optional<proto::Held> m_localHeld;                                            // under m_lock
-  std::vector<proto::Shot> m_localShots;                                             // under m_lock
-  std::vector<consistency::Timed<proto::Shot>> m_remoteShots;                        // under m_lock
-  std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Held>> m_held;           // m_lock
-  std::optional<proto::Seat> m_localSeat;                                            // m_lock
-  std::optional<proto::VehicleState> m_localVehicle;                                 // m_lock
-  std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Seat>> m_seats;          // m_lock
-  std::map<proto::PlayerId, sync::VehicleTrack> m_vehicles;                          // m_tracksLock
-  std::optional<proto::Transit> m_localTransit;                                      // m_lock
+  std::optional<proto::PoseState> m_localPose;                              // under m_lock
+  std::optional<proto::Appearance> m_localAppearance;                       // under m_lock
+  std::optional<proto::Held> m_localHeld;                                   // under m_lock
+  std::vector<proto::Shot> m_localShots;                                    // under m_lock
+  std::vector<consistency::Timed<proto::Shot>> m_remoteShots;               // under m_lock
+  std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Held>> m_held;  // m_lock
+  std::optional<proto::Seat> m_localSeat;                                   // m_lock
+  std::optional<proto::VehicleState> m_localVehicle;                        // m_lock
+  std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Seat>> m_seats; // m_lock
+  std::map<proto::PlayerId, sync::VehicleTrack> m_vehicles;                 // m_tracksLock
+  std::map<proto::PlayerId, sync::Track> m_vehiclePace; // m_tracksLock: its stream's delay
+  std::optional<proto::Transit> m_localTransit;         // m_lock
   std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Transit>> m_transits;    // m_lock
   std::vector<proto::VehicleRadio> m_localRadios;                                    // m_lock
   std::uint64_t m_localTrack{}, m_localTrackStartUs{};                               // m_lock
@@ -1183,11 +1181,7 @@ private:
   std::map<proto::PlayerId, sync::Track> m_tracks;
 
   clock::HostClock m_clock;
-  clock::FrameMoment m_frame;                                 // the game thread's (NoteFrame)
-  mutable std::mutex m_aheadLock;                             // a leaf: no call made under it
-  mutable clock::AheadMoment m_ahead;                         // FrameUs, any thread
-  std::atomic<std::uint64_t> m_frameNoted{~std::uint64_t{0}}; // the engine frame it was noted in
-  std::atomic_bool m_vehicleSmoothing{true};                  // sync::RenderClock (test: off)
+  std::atomic_bool m_vehicleSmoothing{true}; // sync::RenderClock (test: off)
   std::atomic<std::uint64_t> m_lastFrameUs{0};
   std::atomic<std::uint64_t> m_lastEngineFrameUs{0};
   std::atomic<std::uint64_t> m_engineMarkUs{0};  // MarkEngineFrames

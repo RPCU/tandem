@@ -3063,7 +3063,7 @@ void Endpoint::SendLocalState(proto::PlayerState state) {
   if (m_devicesAnew.Asking())
     m_devicesAnew.Heard(net::PeekNowUs());
   state.player = m_you;
-  // When our game read it (its frame's moment: clock::FrameMoment), else now
+  // When our game read it (its frame's moment: Runtime::FrameUs), else now
   // (clock::Stale: none, or not on this session's clock). Stamped as the net
   // thread sent it, a V's steps came 2 to 12 ms uneven.
   state.timeUs = SessionStamp(state.timeUs);
@@ -4184,7 +4184,7 @@ void Endpoint::SendLocalVehicle(proto::VehicleState vehicle) {
   if (!IsJoined() || m_ended)
     return;
   vehicle.player = m_you;
-  // When our game read it (the frame's moment: clock::FrameMoment), else
+  // When our game read it (the frame's moment: Runtime::FrameUs), else
   // now (clock::Stale: none, or not on this session's clock).
   vehicle.timeUs = SessionStamp(vehicle.timeUs);
   const auto due = m_compact

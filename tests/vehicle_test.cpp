@@ -1,5 +1,5 @@
 #include "tandem/endpoint.hpp"
-#include "tandem/host_clock.hpp"
+#include "tandem/interpolation.hpp"
 #include "tandem/vehicle.hpp"
 
 #include <doctest/doctest.h>
@@ -74,8 +74,8 @@ TEST_CASE("the moment a car is drawn at spreads a step of the clock over frames"
     target += kFrame;
     CHECK(clock.At(local, target) == target);
   }
-  // The estimate steps 20 ms ahead: never more than 2 % of a frame more per
-  // frame, always forward, and caught up within 31 frames (a second).
+  // The estimate steps 20 ms ahead: never more than a tenth of a frame more
+  // per frame, always forward, and caught up within 7 frames.
   target += 20'000;
   std::uint64_t last = clock.At(local, target);
   int frames = 0;
@@ -84,12 +84,11 @@ TEST_CASE("the moment a car is drawn at spreads a step of the clock over frames"
     target += kFrame;
     const auto now = clock.At(local, target);
     CHECK(now > last);
-    CHECK(now - last <= kFrame + kFrame / 50 + 1);
+    CHECK(now - last <= kFrame + kFrame / 10 + 1);
     last = now;
     ++frames;
   }
-  CHECK(frames <= 31);
-  CHECK(frames >= 29);
+  CHECK(frames <= 7);
   // A jump (a loading screen, a new clock): taken at once.
   target += 2'000'000;
   local += kFrame;
@@ -107,92 +106,235 @@ struct Lcg {
   double In(double lo, double hi) { return lo + (hi - lo) * Next(); }
 };
 
-struct Shake {
-  double worst{}, rms{}; // the drawn speed's change from frame to frame, m/s
+// When a game reads its clock for a frame: as the call comes (0.4.0: a
+// script tick runs anywhere in its frame, 0 to 24 ms after it began on a
+// loaded game, riderec-61), or once as the frame begins (Runtime::FrameUs),
+// give or take `spreadMs` either way (what runs between our read and the
+// engine's own).
+enum class Read { AtCall, AtFrame };
+
+struct Ride {
+  double driverFps{30}, passengerFps{60};
+  double speed{14};  // m/s, give or take 0.5
+  double spreadMs{}; // Read::AtFrame
+  bool hitch{};      // one 587 ms frame of the passenger's (riderec-61)
+  std::uint64_t seed{11};
 };
 
-// A car at about 14 m/s, its driver's game at 30 fps and the passenger's at
-// 60 (each frame's step uneven, ±20 %), both reading their clock 0 to
-// `lateMs` after their frame began. Stamped and drawn either with the
-// clock as read (`atCall`: 0.4.0) or with the frame's moment. The car
-// drawn with 0.4.0's drawing (VehicleTrack), 100 ms behind, its states 20
-// to 40 ms on the way.
-Shake DrawnSpeed(bool atCall, double lateMs) {
-  Lcg rng{11};
-  const auto speed = [](double t) { return 14.0 + 0.5 * std::sin(0.7 * t); };
-  // The driver's frames: its world moved by each step.
+struct Shake {
+  double worst{}, rms{}; // the drawn speed's change from frame to frame, m/s
+  double afterHitch{};   // metres off the car's place 200 ms back, the frame after the hitch
+};
+
+// A car on a road, its driver's and its passenger's frames random (each
+// ±30 % of the rate's), its states 20 to 60 ms on the way and one in
+// twenty lost. Drawn with 0.4.0's drawing (VehicleTrack) 200 ms behind, so
+// that every frame is between two states: what changes the drawn speed
+// from frame to frame is the moments alone.
+Shake DrawnSpeed(Read read, const Ride &ride) {
+  Lcg rng{ride.seed};
+  const double v = ride.speed;
+  const auto place = [v](double t) { return v * t - 0.5 / 0.7 * std::cos(0.7 * t); };
+  const auto speed = [v](double t) { return v + 0.5 * std::sin(0.7 * t); };
+  const auto moment = [&](double begun, double step) {
+    const double late = read == Read::AtCall ? rng.In(0, std::min(0.024, 0.7 * step))
+                                             : rng.In(-ride.spreadMs, ride.spreadMs) / 1e3;
+    return static_cast<std::uint64_t>((begun + late) * 1e6);
+  };
   struct Sent {
     std::uint64_t arrivalUs;
     proto::VehicleState state;
   };
   std::vector<Sent> sent;
-  clock::FrameMoment driverMoment;
-  double engine = 1.0, x = 0.0;
   std::uint32_t seq = 0;
-  double ledHere = 0.0; // the step that led to this frame (none to the first)
-  while (engine < 21.0) {
-    const auto readUs = static_cast<std::uint64_t>((engine + rng.In(0, lateMs) / 1e3) * 1e6);
-    const auto stamp =
-        atCall ? readUs : driverMoment.Frame(static_cast<std::uint64_t>(ledHere * 1e6), readUs);
-    const double step = rng.In(0.8, 1.2) / 30;
-    ledHere = step;
+  // The driver's frames: its car where it is as each begins.
+  for (double begun = 1.0; begun < 23.0;) {
+    const double step = rng.In(0.7, 1.3) / ride.driverFps;
+    const auto stamp = moment(begun, step);
     proto::VehicleState state{.seq = ++seq,
                               .timeUs = stamp,
-                              .position = {static_cast<float>(x), 0.f, 0.f},
-                              .velocity = {static_cast<float>(speed(engine)), 0.f, 0.f}};
-    sent.push_back({readUs + static_cast<std::uint64_t>(rng.In(20'000, 40'000)), state});
-    x += speed(engine) * step;
-    engine += step;
+                              .position = {static_cast<float>(place(begun)), 0.f, 0.f},
+                              .velocity = {static_cast<float>(speed(begun)), 0.f, 0.f}};
+    const auto transit = static_cast<std::uint64_t>(rng.In(20'000, 60'000));
+    if (rng.Next() >= 0.05)
+      sent.push_back({static_cast<std::uint64_t>(begun * 1e6) + transit, state});
+    begun += step;
   }
   std::ranges::stable_sort(sent, {}, &Sent::arrivalUs);
   sync::VehicleTrack track;
-  clock::FrameMoment passengerMoment;
   std::size_t heard = 0;
-  double frame = 3.0, lastX = 0.0, lastSpeed = 0.0, sum = 0.0;
-  int frames = 0;
+  double lastX = 0.0, lastSpeed = 0.0, sum = 0.0;
+  int frames = 0, measured = 0, sinceHitch = 99;
   Shake shake;
-  double step = 1.0 / 60;
-  while (frame < 19.0) {
-    const auto readUs = static_cast<std::uint64_t>((frame + rng.In(0, lateMs) / 1e3) * 1e6);
-    while (heard < sent.size() && sent[heard].arrivalUs <= readUs)
+  for (double begun = 3.0, step = 1.0 / ride.passengerFps; begun < 21.0;) {
+    const auto local = moment(begun, step);
+    while (heard < sent.size() && sent[heard].arrivalUs <= local)
       track.Push(sent[heard++].state);
-    const auto local =
-        atCall ? readUs : passengerMoment.Frame(static_cast<std::uint64_t>(step * 1e6), readUs);
-    const auto view = track.Draw(local, local - 100'000);
+    const auto view = track.Draw(local, local - 200'000);
     const double drawnSpeed = (view.position.x - lastX) / step;
-    if (frames >= 2) {
+    if (sinceHitch == 0)
+      shake.afterHitch = std::abs(view.position.x - place(begun - 0.2));
+    if (frames >= 2 && sinceHitch > 1) {
       const double change = std::abs(drawnSpeed - lastSpeed);
       shake.worst = std::max(shake.worst, change);
       sum += change * change;
+      ++measured;
     }
     lastX = view.position.x;
     lastSpeed = drawnSpeed;
     ++frames;
-    step = rng.In(0.8, 1.2) / 60;
-    frame += step;
+    ++sinceHitch;
+    step = rng.In(0.7, 1.3) / ride.passengerFps;
+    if (ride.hitch && frames == 300) {
+      step = 0.587;
+      sinceHitch = 0;
+    }
+    begun += step;
   }
-  shake.rms = std::sqrt(sum / (frames - 2));
+  shake.rms = std::sqrt(sum / measured);
   return shake;
 }
 } // namespace
 
-TEST_CASE("a car stamped and drawn at its frames' moments: no shake from a clock read late") {
-  // Ride passes on anya (2026-12-23): at steady 33.3 ms frames the copy's
-  // speed changed by 1.5 to 3 m/s from frame to frame, a shake along the
-  // car. Read at the call, each side's clock is late by however long its
-  // frame had run; the car moved by the engine's step.
-  for (const double late : {0.0, 4.0, 8.0}) {
-    CAPTURE(late);
-    const auto read = DrawnSpeed(true, late);
-    const auto moment = DrawnSpeed(false, late);
-    MESSAGE("clock read 0 to " << late << " ms late: speed change a frame, read at the call rms "
-                               << read.rms << " m/s (worst " << read.worst
-                               << "), at the frame's moment rms " << moment.rms << " (worst "
-                               << moment.worst << ")");
-    CHECK(moment.worst < 0.5);
-    if (late >= 4.0)
-      CHECK(read.worst > 2.0); // 0.4.0's: the shake there was
+TEST_CASE("a car stamped and drawn at its frames' beginnings: no shake from a clock read late") {
+  // Ride passes on anya (2026-12-23): the copy's speed changed by 1.5 to 3
+  // m/s from frame to frame, a shake along the car. Read at the call, each
+  // side's clock is late by however long its frame had run. Read as each
+  // frame begins, it is the frame's own time at any rate, in slow motion
+  // (the engine's step is not read) and after a hitch.
+  for (const double fps : {20.0, 30.0, 60.0, 120.0}) {
+    for (const double speed : {5.0, 14.0, 30.0}) {
+      CAPTURE(fps);
+      CAPTURE(speed);
+      const Ride ride{.driverFps = fps, .passengerFps = 140.0 - fps, .speed = speed};
+      const auto atCall = DrawnSpeed(Read::AtCall, ride);
+      const auto atFrame = DrawnSpeed(Read::AtFrame, ride);
+      MESSAGE(fps << " / " << 140.0 - fps << " fps, " << speed
+                  << " m/s: speed change a frame read at the call rms " << atCall.rms << " (worst "
+                  << atCall.worst << "), as the frame begins rms " << atFrame.rms << " (worst "
+                  << atFrame.worst << ")");
+      CHECK(atFrame.worst < 0.5);
+      if (speed >= 14.0 && fps <= 60.0)
+        CHECK(atCall.worst > 2.0); // 0.4.0's: the shake there was
+    }
   }
+}
+
+TEST_CASE("a car drawn at its frames' beginnings is where it was after our own hitch") {
+  // riderec-61: the passenger's 587 ms frame (its world 36.8 ms). The
+  // steered moment fell behind and jumped; at the frame's beginning the car
+  // is where the driver's was 200 ms before, the frame after. 0.4.0's
+  // drawing moves it there in that frame (5.3 m at 9 m/s); #1071's copy
+  // moves by our world's step and closes the rest as a car can.
+  for (const double fps : {30.0, 60.0, 120.0}) {
+    CAPTURE(fps);
+    const auto shake = DrawnSpeed(Read::AtFrame, {.passengerFps = fps, .hitch = true});
+    CHECK(shake.afterHitch < 0.05);
+    CHECK(shake.worst < 0.5);
+  }
+}
+
+TEST_CASE("a car drawn at its frames' beginnings, our read off the engine's by a spread") {
+  // Between our read (RED4ext's Running update) and the engine's own runs
+  // what the other plugins do and the loop's own work: each frame's moment
+  // off by up to `spreadMs`. With 0.4.0's drawing the speed changes by
+  // about speed x 2 spread / step from frame to frame (the rows of the first
+  // ride with this build give the spread; #1071's copy moves by our world's
+  // step and takes a moment's error at 8 m/s^2 at most).
+  for (const double fps : {60.0, 120.0}) {
+    for (const double spread : {0.1, 0.25, 1.0}) {
+      CAPTURE(fps);
+      CAPTURE(spread);
+      const auto shake = DrawnSpeed(
+          Read::AtFrame, {.driverFps = 30, .passengerFps = fps, .speed = 14, .spreadMs = spread});
+      MESSAGE(fps << " fps, our read off by up to " << spread << " ms: speed change a frame rms "
+                  << shake.rms << " m/s (worst " << shake.worst << ")");
+      CHECK(shake.worst < 14.0 * 6.0 * spread / 1e3 * fps + 0.5);
+    }
+  }
+}
+
+namespace {
+struct Paced {
+  double guesses{};     // share of frames drawn past the newest state
+  double fastest{};     // the delay's change over the time passing, at most
+  std::uint64_t most{}; // the longest delay
+};
+
+// A driver's car states at `fps` (each frame ±20 %), `lostShare` of them
+// lost, each `transitLoUs` to `transitHiUs` on the way; the passenger's
+// frames at 60 (±30 %). Drawn `fixedUs` behind, or as far as the car's own
+// stream needs (a sync::Track fed with its states, as Runtime::VehicleOf).
+Paced CarDelay(double fps, double transitLoUs, double transitHiUs, double lostShare,
+               std::uint64_t fixedUs = 0) {
+  Lcg rng{5};
+  struct Sent {
+    std::uint64_t arrivalUs, stampUs;
+    std::uint32_t seq;
+  };
+  std::vector<Sent> sent;
+  std::uint32_t seq = 0;
+  for (double begun = 1.0; begun < 31.0; begun += rng.In(0.8, 1.2) / fps) {
+    const auto stamp = static_cast<std::uint64_t>(begun * 1e6);
+    ++seq;
+    if (rng.Next() >= lostShare)
+      sent.push_back(
+          {stamp + static_cast<std::uint64_t>(rng.In(transitLoUs, transitHiUs)), stamp, seq});
+  }
+  std::ranges::stable_sort(sent, {}, &Sent::arrivalUs);
+  sync::Track pace(30, sync::VehicleTrack::kDelaySlew);
+  std::size_t heard = 0;
+  std::uint64_t newest = 0, lastNow = 0;
+  double lastDelay = -1.0;
+  int frames = 0, guesses = 0;
+  Paced paced;
+  for (std::uint64_t now = 1'500'000; now < 30'000'000;
+       now += static_cast<std::uint64_t>(rng.In(0.7, 1.3) / 60 * 1e6)) {
+    for (; heard < sent.size() && sent[heard].arrivalUs <= now; ++heard) {
+      const auto &one = sent[heard];
+      if (one.stampUs <= newest)
+        continue; // overtaken
+      newest = one.stampUs;
+      const float x = 14.f * static_cast<float>(one.stampUs) / 1e6f;
+      pace.Push({.seq = one.seq, .timeUs = one.stampUs, .position = {x, 0.f, 0.f}}, one.arrivalUs);
+    }
+    pace.At(now);
+    const auto delay = fixedUs ? fixedUs : pace.DelayUs();
+    if (now > 6'000'000) {
+      ++frames;
+      guesses += now - delay > newest ? 1 : 0;
+      if (lastDelay >= 0.0)
+        paced.fastest = std::max(paced.fastest, std::abs(static_cast<double>(delay) - lastDelay) /
+                                                    static_cast<double>(now - lastNow));
+      paced.most = std::max(paced.most, delay);
+    }
+    lastDelay = static_cast<double>(delay);
+    lastNow = now;
+  }
+  paced.guesses = static_cast<double>(guesses) / frames;
+  return paced;
+}
+} // namespace
+
+TEST_CASE("a car is drawn as far back as its own stream needs, its delay moving gently") {
+  // riderec-61: car states 33 to 85 ms apart; drawn with its driver's body's
+  // delay (66 ms, the body's stream at 30 a second), 2063 of 2230 frames
+  // were guesses past the newest state.
+  for (const double fps : {20.0, 23.0, 30.0, 60.0}) {
+    CAPTURE(fps);
+    const auto own = CarDelay(fps, 20'000, 60'000, 0.05);
+    const auto body = CarDelay(fps, 20'000, 60'000, 0.05, 66'000);
+    MESSAGE(fps << " fps: past the newest state on " << own.guesses * 100 << " % of frames ("
+                << body.guesses * 100 << " % at 66 ms), delay up to " << own.most / 1000 << " ms");
+    CHECK(own.guesses < 0.04);                                   // about the lost states
+    CHECK(own.fastest <= sync::VehicleTrack::kDelaySlew + 1e-4); // a microsecond rounded
+    if (fps <= 30.0)
+      CHECK(body.guesses > 0.25);
+  }
+  // A link that holds states up to 600 ms: no further back than the cap.
+  const auto bad = CarDelay(23, 0, 600'000, 0.05);
+  CHECK(bad.most <= sync::Track::kMaxDelayUs);
+  CHECK(bad.fastest <= sync::VehicleTrack::kDelaySlew + 1e-4); // a microsecond rounded
 }
 
 TEST_CASE("where a player sits reaches a late joiner") {

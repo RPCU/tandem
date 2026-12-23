@@ -68,7 +68,9 @@ public:
   // frame): the view already computed.
   static constexpr std::uint64_t kSameFrameUs = 1'000;
 
-  explicit Track(std::uint32_t sendRateHz = 30);
+  // `delayGrow`: how much slower the drawn timeline may run while the delay
+  // grows (a car's own: VehicleTrack::kDelaySlew).
+  explicit Track(std::uint32_t sendRateHz = 30, double delayGrow = kDelayGrow);
 
   // A state from the network. `arrivalHostUs` is when it arrived, on the host clock.
   // `recovered`: one whose datagram was lost, put back from the next one's
@@ -102,6 +104,7 @@ private:
   bool m_haveSeq{};
 
   std::uint64_t m_baseUs;
+  double m_delayGrow;
   // EWMA, alpha 1/16, in microseconds.
   double m_jitterUs{};
   double m_transitUs{};
