@@ -147,7 +147,9 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   plays, the host lists the NPCs within 60 m of its V ten times a second
   (`GetNPCsAroundObject`, skipping our own puppets, copies and the dead;
   with the NPCs that came into its world that the targeting system does
-  not list, looked at once a second: `RefreshUnlisted`, from
+  not list, looked at within a second, a slice each round
+  (`npcs::UnlistedSlice`; walked whole once a second, a thousand were one
+  tick's): `RefreshUnlisted`, from
   `TandemAttitudes.TakeAttached`, one it runs within 60 m or a candidate
   within 12 m of any V, and up to 8 more within 60 m of
   either (`npcs::kUnlistedFar`: a test body 15.9 m off, 2 m from one the
@@ -250,7 +252,12 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   (`NpcGone` 0), on its owner's screen only, said when the counts change
   (`npcs: the budget of 125 …`). Sharing up to 160 at the Kabuki market
   took every slot of a guest: its last proxies stood without our
-  controller (`no room`, proof-seated 2026-12-06). A receiver with no
+  controller (`no room`, proof-seated 2026-12-06). A round announces at
+  most `npcs::kAdmitsPerRound` (16) new ones, the nearest to any V first
+  (`AdmitOrder`, `AdmitRound`; one shared whatever never waits:
+  `AdmitNow`), the rest in the next rounds, 0.1 s apart: a full budget in
+  8 rounds (a V arriving made a crowd candidates at once, beside the
+  npcs section's 50 to 115 ms ticks, 2026-12-21 to 23). A receiver with no
   free slot (owners of a session of more than two, together past it) takes
   the farthest idle proxy's (`npcs::SlotFrom`: not seated, in a workspot
   or standing), which waits for one in turn; a newcomer farther than every

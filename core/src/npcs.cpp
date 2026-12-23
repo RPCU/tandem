@@ -106,6 +106,36 @@ std::vector<Budgeted> Shares(std::span<const float> distances, std::span<const S
   return out;
 }
 
+std::vector<std::int32_t> AdmitOrder(std::span<const float> distances,
+                                     std::span<const float> others) {
+  std::vector<std::int32_t> order(distances.size());
+  for (std::size_t i = 0; i < order.size(); ++i)
+    order[i] = static_cast<std::int32_t>(i);
+  const auto key = [&](std::int32_t i) {
+    const auto at = static_cast<std::size_t>(i);
+    auto metres = distances[at];
+    if (at < others.size() && others[at] >= 0.0f)
+      metres = std::min(metres, others[at]);
+    return metres;
+  };
+  std::stable_sort(order.begin(), order.end(),
+                   [&](std::int32_t a, std::int32_t b) { return key(a) < key(b); });
+  return order;
+}
+
+bool AdmitNow(std::int32_t announced, bool urgent) { return urgent || announced < kAdmitsPerRound; }
+
+std::int32_t UnlistedSlice(std::int32_t size, float since) {
+  if (size <= 0)
+    return 0;
+  if (!(since >= 0.0f) || since >= kUnlistedPeriod)
+    return size;
+  const auto share =
+      static_cast<double>(size) * static_cast<double>(since) / static_cast<double>(kUnlistedPeriod);
+  // (a float's tenth of a second is a hair over one: 1000 NPCs take 100)
+  return std::clamp(static_cast<std::int32_t>(std::ceil(share - 1e-4)), 1, size);
+}
+
 Admit AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnshared, bool engaged,
                bool vendorBuried, bool hides, bool twin, bool seen, bool placed) {
   if (unplaced && !assumeTogether)

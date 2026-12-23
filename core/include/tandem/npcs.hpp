@@ -137,6 +137,23 @@ inline constexpr float kStickMetres = 10.0f;
 enum class Budgeted : std::uint8_t { Stays = 0, Admit = 1, Waits = 2, Cut = 3 };
 std::vector<Budgeted> Shares(std::span<const float> distances, std::span<const ShareKind> kinds,
                              std::int32_t budget, std::span<const float> others = {});
+// A round announces at most kAdmitsPerRound new NPCs, the nearest to any V
+// first (AdmitOrder: the indices of `distances`, `others` as in Shares);
+// the rest the budget admits wait for the next rounds, 0.1 s apart. One the
+// budget shares whatever (ShareKind::Urgent) is never put off (AdmitNow).
+// A V arriving made a crowd candidates at once, and the npcs section took
+// 50 to 115 ms in about one minute of eleven beside it (2026-12-21 to 23).
+// At 16 a round a full budget (kMaxShared) is announced in 8 rounds.
+inline constexpr std::int32_t kAdmitsPerRound = 16;
+std::vector<std::int32_t> AdmitOrder(std::span<const float> distances,
+                                     std::span<const float> others = {});
+bool AdmitNow(std::int32_t announced, bool urgent);
+// The NPCs that came into our world (Npcs.reds RefreshUnlisted) are looked
+// at a slice a round, the whole list within kUnlistedPeriod: how many of
+// `size` a round takes `since` seconds after the last (all of them when the
+// clock went back), at least one.
+inline constexpr float kUnlistedPeriod = 1.0f;
+std::int32_t UnlistedSlice(std::int32_t size, float since);
 
 enum class Admit : std::uint8_t {
   Wait = 0,       // a player that may cover it is unplaced: not this round

@@ -308,6 +308,11 @@ public class TandemNpcs {
   private let m_unlisted: array<ref<NPCPuppet>>;
   private let m_unlistedAt: Float;
   private let m_unlistedLogged: Int32;
+  // The walk over them a slice a round (npcs::UnlistedSlice): where it is,
+  // what it found so far, how many far ones it took.
+  private let m_unlistedCursor: Int32;
+  private let m_unlistedNext: array<ref<NPCPuppet>>;
+  private let m_unlistedFar: Int32;
   // The budget a receiver holds (npcs::Shares): how many we share it cut
   // and how many candidates it kept waiting, as last said.
   private let m_budgetCut: Int32;
@@ -318,6 +323,15 @@ public class TandemNpcs {
   // NPCs admitted to the shared world in this share round (the perf line's
   // slow tick names them).
   private let m_roundAdmitted: Int32;
+  // The candidates this round asked Admit about, and the round's NPCs as
+  // AdmitRound left them (what each is to us, whether it was asked); the
+  // budget's distances, kinds and nearest other V per NPC (Budget).
+  private let m_roundTried: Int32;
+  private let m_roundKnowns: array<ref<TandemNpcKnown>>;
+  private let m_roundAsked: array<Bool>;
+  private let m_budgetDistances: array<Float>;
+  private let m_budgetOthers: array<Float>;
+  private let m_budgetKinds: array<Int32>;
   // (test: npc seats off) proxies are not seated in shared vehicles.
   private let m_noStreetSeats: Bool;
   // When our V was last seen mounted (FollowSeat waits 5 s after it).
@@ -1758,25 +1772,25 @@ public class TandemNpcs {
     let ledger = TandemNpcRules.LedgerOn(hides, this.m_you, this.m_ledger.On(), TandemRegions.DeathsNear(here.X, here.Y, here.Z, 2000.0));
     // No more than a receiver's puppet slots hold, the nearest first.
     let verdicts = this.Budget(around, here, riding, watched);
-    let knowns = this.m_budgetKnown;
-    let i = 0;
     this.m_roundAdmitted = 0;
-    let tried = 0;
+    this.m_roundTried = 0;
+    this.AdmitRound(around, verdicts, this.m_budgetKnown, ledger, hides, carrier);
+    let knowns = this.m_roundKnowns;
+    let asked = this.m_roundAsked;
+    let i = 0;
     for npc in around {
-      let id = npc.GetEntityID();
-      let known = this.Buried(npc, id, knowns[i], ledger);
+      let known = knowns[i];
       // New to us: ours to add to the shared world when it is in our region
       // (the radius), is not a remote player's puppet, a proxy or one we
       // hold back, no higher-ranked linked player's region covers it
       // (npcs::Candidate, AdmitNew), and the budget has room (Budget: 1).
       let ours = IsDefined(known);
       let verdict = verdicts[i];
+      let fresh = asked[i];
       i += 1;
-      if verdict == 1 && !IsDefined(known) {
-        this.SharePart(32);
-        tried += 1;
-        known = this.Admit(npc, id, hides, carrier);
-        this.SharePart(27);
+      if verdict == 1 && (fresh || !IsDefined(known)) {
+        // Asked this round (AdmitRound): ours if announced; or put off to
+        // the next rounds (a round announces the nearest few).
         ours = IsDefined(known);
       } else if this.Withdrawn(npc, known, carrier) {
         // Not listed: gone from the shared world (Sweep), a candidate again.
@@ -1800,7 +1814,7 @@ public class TandemNpcs {
       this.m_focus.Note(npc, ours, this.m_you);
     }
     TandemNative.PerfNote(0, this.m_roundAdmitted);
-    TandemNative.PerfNote(3, tried);
+    TandemNative.PerfNote(3, this.m_roundTried);
     this.m_focus.Round();
     this.HoldBackDue(hides);
     this.SayBudget(verdicts);
@@ -1888,6 +1902,9 @@ public class TandemNpcs {
       ArrayPush(distances, distance);
       ArrayPush(kinds, TandemNpcRules.ShareKind(candidate, IsDefined(known), dead, keeps));
     }
+    this.m_budgetDistances = distances;
+    this.m_budgetOthers = others;
+    this.m_budgetKinds = kinds;
     return TandemNpcRules.Shares(distances, kinds, TandemNpcRules.MaxShared(), others);
   }
 
@@ -2013,6 +2030,34 @@ public class TandemNpcs {
   // The perf line's parts inside "npc share" (plugin/src/perf.hpp: 32 the
   // admissions, 33 the unlisted walk, 27 back to the rest of the share), in
   // a session's tick only: the recorder (RecordTick) shares outside it.
+  // A round's admissions, before its states: first each NPC's burial
+  // (Buried, as the round did), then the candidates the budget admits, the
+  // nearest to any V first, at most npcs::kAdmitsPerRound announced a round
+  // (one the budget shares whatever, always: npcs::AdmitNow). The others
+  // wait for the next rounds, 0.1 s apart: a V arriving made a crowd
+  // candidates at once (the npcs section's 50 to 115 ms, 2026-12-21 to 23).
+  private func AdmitRound(around: array<ref<NPCPuppet>>, verdicts: array<Int32>, knowns: array<ref<TandemNpcKnown>>, ledger: Bool, hides: Bool, carrier: ref<VehicleObject>) -> Void {
+    ArrayClear(this.m_roundKnowns);
+    ArrayClear(this.m_roundAsked);
+    let i = 0;
+    for npc in around {
+      ArrayPush(this.m_roundKnowns, this.Buried(npc, npc.GetEntityID(), knowns[i], ledger));
+      ArrayPush(this.m_roundAsked, false);
+      i += 1;
+    }
+    let order = TandemNpcRules.AdmitOrder(this.m_budgetDistances, this.m_budgetOthers);
+    for at in order {
+      if verdicts[at] == 1 && !IsDefined(this.m_roundKnowns[at]) && TandemNpcRules.AdmitNow(this.m_roundAdmitted, this.m_budgetKinds[at] == 4) {
+        let npc = around[at];
+        this.SharePart(32);
+        this.m_roundTried += 1;
+        this.m_roundKnowns[at] = this.Admit(npc, npc.GetEntityID(), hides, carrier);
+        this.m_roundAsked[at] = true;
+        this.SharePart(27);
+      }
+    }
+  }
+
   private func SharePart(section: Int32) -> Void {
     if this.m_you != 0u {
       TandemNative.PerfMark(section);
@@ -2030,38 +2075,59 @@ public class TandemNpcs {
       }
     }
     TandemNative.PerfNote(1, ArraySize(this.m_attachedIds));
-    if this.m_now - this.m_unlistedAt < 1.0 && this.m_now >= this.m_unlistedAt {
-      return;
-    }
-    this.SharePart(33);
+    // A slice a round, the whole list within a second
+    // (npcs::UnlistedSlice): walked at once, a thousand NPCs were one
+    // tick's. One found unlisted is looked at from this round on; those no
+    // longer unlisted leave when the walk ends, as the whole walk did once
+    // a second.
+    let take = TandemNpcRules.UnlistedSlice(ArraySize(this.m_attachedIds), this.m_now - this.m_unlistedAt); // steps: the share of the walk's second since the last round, both on the rounds' clock
     this.m_unlistedAt = this.m_now;
-    ArrayClear(this.m_unlisted);
-    let kept: array<EntityID>;
+    this.SharePart(33);
     let riding = this.OnMetro();
     let count = ArraySize(this.m_shareIds);
-    let far = 0;
-    for id in this.m_attachedIds {
+    while take > 0 && this.m_unlistedCursor < ArraySize(this.m_attachedIds) {
+      take -= 1;
+      let id = this.m_attachedIds[this.m_unlistedCursor];
       let npc = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
-      if IsDefined(npc) {
-        ArrayPush(kept, id);
-        let at = npc.GetWorldPosition();
-        let distance = Vector4.Distance(at, here);
-        let candidate = TandemNpcRules.Candidate(count, riding, npc.IsDead(), this.IsPuppet(id), this.IsProxyEntity(id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), distance);
-        let unlisted = ArrayContains(found, npc) ? 0 : TandemNpcRules.Unlisted(IsDefined(this.Find(id)), candidate, distance, TandemNpcs.NearestV(at, others), far);
-        if unlisted > 0 {
-          ArrayPush(this.m_unlisted, npc);
-        }
-        if unlisted == 2 {
-          far += 1;
-        }
+      if !IsDefined(npc) {
+        ArrayErase(this.m_attachedIds, this.m_unlistedCursor);
+      } else {
+        this.m_unlistedCursor += 1;
+        this.LookUnlisted(npc, id, here, found, others, riding, count);
       }
     }
-    this.m_attachedIds = kept;
     this.SharePart(27);
+    if this.m_unlistedCursor < ArraySize(this.m_attachedIds) {
+      return;
+    }
+    // A walk ended: the list is what it found.
+    this.m_unlisted = this.m_unlistedNext;
+    ArrayClear(this.m_unlistedNext);
+    this.m_unlistedCursor = 0;
+    this.m_unlistedFar = 0;
     let unlisted = ArraySize(this.m_unlisted);
     if unlisted != this.m_unlistedLogged {
       this.m_unlistedLogged = unlisted;
       TandemNative.LogDebug(s"npcs: \(unlisted) NPC(s) near us the targeting system does not list, looked at all the same");
+    }
+  }
+
+  // One NPC of the unlisted walk (RefreshUnlisted): looked at from this
+  // round on if the rounds should (npcs::Unlisted), kept for the walk's
+  // list.
+  private func LookUnlisted(npc: ref<NPCPuppet>, id: EntityID, here: Vector4, found: array<ref<NPCPuppet>>, others: array<Vector4>, riding: Bool, count: Int32) -> Void {
+    let at = npc.GetWorldPosition();
+    let distance = Vector4.Distance(at, here);
+    let candidate = TandemNpcRules.Candidate(count, riding, npc.IsDead(), this.IsPuppet(id), this.IsProxyEntity(id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), distance);
+    let unlisted = ArrayContains(found, npc) ? 0 : TandemNpcRules.Unlisted(IsDefined(this.Find(id)), candidate, distance, TandemNpcs.NearestV(at, others), this.m_unlistedFar);
+    if unlisted > 0 {
+      ArrayPush(this.m_unlistedNext, npc);
+      if !ArrayContains(this.m_unlisted, npc) {
+        ArrayPush(this.m_unlisted, npc);
+      }
+    }
+    if unlisted == 2 {
+      this.m_unlistedFar += 1;
     }
   }
 

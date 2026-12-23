@@ -130,6 +130,52 @@ public abstract class VmStubsNpcShare {
     return out;
   }
 
+  // npcs::AdmitOrder: the indices, the nearest to any V first (stable).
+  public static func TandemNpcRules_AdmitOrder(distances: array<Float>, others: array<Float>) -> array<Int32> {
+    let out: array<Int32>;
+    let i = 0;
+    while i < ArraySize(distances) {
+      let key = distances[i];
+      if i < ArraySize(others) && others[i] >= 0.0 && others[i] < key {
+        key = others[i];
+      }
+      let at = ArraySize(out);
+      while at > 0 && VmStubsNpcShare.Nearest(distances, others, out[at - 1]) > key {
+        at -= 1;
+      }
+      ArrayInsert(out, at, i);
+      i += 1;
+    }
+    return out;
+  }
+
+  public static func Nearest(distances: array<Float>, others: array<Float>, i: Int32) -> Float {
+    let metres = distances[i];
+    if i < ArraySize(others) && others[i] >= 0.0 && others[i] < metres {
+      metres = others[i];
+    }
+    return metres;
+  }
+
+  // npcs::AdmitNow (kAdmitsPerRound 16): TandemVmSetInt("admits", N) sets
+  // another.
+  public static func TandemNpcRules_AdmitNow(announced: Int32, urgent: Bool) -> Bool {
+    let admits = TandemVmGetInt("admits");
+    return urgent || announced < (admits > 0 ? admits : 16);
+  }
+
+  // npcs::UnlistedSlice (kUnlistedPeriod 1 s).
+  public static func TandemNpcRules_UnlistedSlice(size: Int32, since: Float) -> Int32 {
+    if size <= 0 {
+      return 0;
+    }
+    if since < 0.0 || since >= 1.0 {
+      return size;
+    }
+    let take = CeilF(Cast<Float>(size) * since - 0.0001);
+    return take < 1 ? 1 : (take > size ? size : take);
+  }
+
   public static func TandemNpcRules_CountOf(values: array<Int32>, value: Int32) -> Int32 {
     let n = 0;
     for v in values {
@@ -516,6 +562,28 @@ public class TandemVmTestNpcShare {
     TandemVmEqualStr(TandemVmGetStr("gone"), "1 0 by 0;", "the one 50 m away out");
     TandemVmEqualStr(npcs.VmTestCounts(), "known 1 proxies 0", "one shared");
     TandemVmSetInt("budget", 0);
+  }
+
+  // A round announces the nearest few (npcs::kAdmitsPerRound, 2 here), the
+  // rest in the next rounds.
+  public static func TestAdmitsPerRound() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    TandemVmSetInt("admits", 2);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmScene.Npc(9121ul, t"Character.Test", new Vector4(30.0, 0.0, 0.0, 1.0));
+    VmScene.Npc(9122ul, t"Character.Test", new Vector4(10.0, 0.0, 0.0, 1.0));
+    VmScene.Npc(9123ul, t"Character.Test", new Vector4(20.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestShare(1.0);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 10 0 0;2 Character.Test at 20 0 0;", "the two nearest, nearest first");
+    TandemVmEqualStr(npcs.VmTestCounts(), "known 2 proxies 0", "two shared");
+    npcs.VmTestShare(1.1);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 10 0 0;2 Character.Test at 20 0 0;3 Character.Test at 30 0 0;", "the third a round later");
+    TandemVmEqualStr(npcs.VmTestCounts(), "known 3 proxies 0", "all shared");
+    TandemVmSetInt("admits", 0);
   }
 
   // Health said again on a change of a hundredth, poise on its own steps.

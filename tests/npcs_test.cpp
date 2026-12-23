@@ -276,6 +276,37 @@ TEST_CASE("npcs: the seat goes to the proxy whose vehicle is nearest our V") {
   CHECK_FALSE(npcs::SeatsFirst(10.f, 10.f)); // a tie: the first asked
 }
 
+TEST_CASE("npcs: a round announces the nearest few, the rest in the next rounds") {
+  // Nearest to any V first, ties in their order.
+  CHECK(npcs::AdmitOrder(std::vector<float>{50.f, 10.f, 90.f, 10.f}) ==
+        std::vector<std::int32_t>{1, 3, 0, 2});
+  // The partner's V nearer counts (negative: no other V).
+  CHECK(
+      npcs::AdmitOrder(std::vector<float>{50.f, 10.f, 90.f}, std::vector<float>{-1.f, 40.f, 2.f}) ==
+      std::vector<std::int32_t>{2, 1, 0});
+  CHECK(npcs::AdmitOrder(std::vector<float>{}).empty());
+  // kAdmitsPerRound a round; one shared whatever never waits.
+  CHECK(npcs::AdmitNow(0, false));
+  CHECK(npcs::AdmitNow(npcs::kAdmitsPerRound - 1, false));
+  CHECK_FALSE(npcs::AdmitNow(npcs::kAdmitsPerRound, false));
+  CHECK(npcs::AdmitNow(npcs::kAdmitsPerRound + 5, true));
+  // A full budget is announced within 8 rounds (0.8 s at 10 a second).
+  CHECK((npcs::kMaxShared + npcs::kAdmitsPerRound - 1) / npcs::kAdmitsPerRound <= 8);
+}
+
+TEST_CASE("npcs: the unlisted walk takes a slice a round, all within its period") {
+  CHECK(npcs::UnlistedSlice(0, 0.1f) == 0);
+  CHECK(npcs::UnlistedSlice(1000, 0.1f) == 100);
+  CHECK(npcs::UnlistedSlice(1024, 0.1f) == 103);
+  CHECK(npcs::UnlistedSlice(5, 0.1f) == 1); // at least one
+  CHECK(npcs::UnlistedSlice(5, 0.0f) == 1);
+  // A late round takes more; a second or more, or a clock gone back, all.
+  CHECK(npcs::UnlistedSlice(1000, 0.25f) == 250);
+  CHECK(npcs::UnlistedSlice(1000, 1.0f) == 1000);
+  CHECK(npcs::UnlistedSlice(1000, 7.0f) == 1000);
+  CHECK(npcs::UnlistedSlice(1000, -3.0f) == 1000);
+}
+
 TEST_CASE("npcs: a seat is said again when its vehicle is shared under another id") {
   CHECK_FALSE(npcs::SeatSaidAgain(true, 7u, 7u));
   CHECK(npcs::SeatSaidAgain(false, 7u, 7u)); // another seat of the same car

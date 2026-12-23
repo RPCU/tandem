@@ -102,6 +102,23 @@ struct TandemNpcRules : Red::IScriptable {
   static std::int32_t CountOf(Red::DynArray<std::int32_t> values, std::int32_t value) {
     return static_cast<std::int32_t>(std::count(values.begin(), values.end(), value));
   }
+  // A round's admissions (npcs::AdmitOrder, AdmitNow) and the unlisted
+  // walk's slice (npcs::UnlistedSlice).
+  static Red::DynArray<std::int32_t> AdmitOrder(Red::DynArray<float> distances,
+                                                Red::DynArray<float> others) {
+    const std::vector<float> d(distances.begin(), distances.end());
+    const std::vector<float> o(others.begin(), others.end());
+    Red::DynArray<std::int32_t> out;
+    for (const auto at : npcs::AdmitOrder(d, o))
+      out.EmplaceBack(at);
+    return out;
+  }
+  static bool AdmitNow(std::int32_t announced, bool urgent) {
+    return npcs::AdmitNow(announced, urgent);
+  }
+  static std::int32_t UnlistedSlice(std::int32_t size, float since) {
+    return npcs::UnlistedSlice(size, since);
+  }
   // 0 wait, 1 rider, 2 hold, 3 hold (buried vendor), 4 hold (twin), 5 announce.
   static std::int32_t AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnshared,
                                bool engaged, bool vendorBuried, bool hides, bool twin, bool seen,
@@ -353,6 +370,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(Unlisted);
   RTTI_METHOD(ShareKind);
   RTTI_METHOD(Shares);
+  RTTI_METHOD(AdmitOrder);
+  RTTI_METHOD(AdmitNow);
+  RTTI_METHOD(UnlistedSlice);
   RTTI_METHOD(CountOf);
   RTTI_METHOD(AdmitNew);
   RTTI_METHOD(RideOf);

@@ -49,6 +49,14 @@ public native class TandemNpcRules extends IScriptable {
   public static native func ShareKind(candidate: Bool, ours: Bool, dead: Bool, keeps: Bool) -> Int32
   public static native func Shares(distances: array<Float>, kinds: array<Int32>, budget: Int32, others: array<Float>) -> array<Int32>
   public static native func CountOf(values: array<Int32>, value: Int32) -> Int32
+  // A round's admissions: the indices of `distances`, the nearest to any V
+  // first (`others` as Shares'), and whether one more is announced this
+  // round (npcs::kAdmitsPerRound; `urgent`: shared whatever, always). The
+  // unlisted walk's slice: how many of `size` a round looks at `since`
+  // seconds after the last.
+  public static native func AdmitOrder(distances: array<Float>, others: array<Float>) -> array<Int32>
+  public static native func AdmitNow(announced: Int32, urgent: Bool) -> Bool
+  public static native func UnlistedSlice(size: Int32, since: Float) -> Int32
   public static native func AdmitNew(unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, hides: Bool, twin: Bool, seen: Bool, placed: Bool) -> Int32
   // Seated in a vehicle (npcs::RideOf): 0 as any other, 1 a rider of one
   // we hold back, 2 waits for its vehicle, 3 leaves the shared world.
