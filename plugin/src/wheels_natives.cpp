@@ -147,6 +147,7 @@ struct TandemWheels : Red::IScriptable {
   static bool CanMove() { return engine::CanMoveVehicles(); }
   static bool Move(Red::Handle<Red::ent::Entity> vehicle, Red::Vector4 position,
                    Red::Quaternion orientation, float seconds) {
+    engine::CountScriptMove(vehicle.instance);
     return engine::MoveVehicle(vehicle.instance, position.X, position.Y, position.Z, orientation.i,
                                orientation.j, orientation.k, orientation.r, seconds);
   }

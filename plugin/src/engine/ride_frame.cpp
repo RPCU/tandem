@@ -62,6 +62,13 @@ RegisterGroupFn Registrar() {
 std::atomic<std::uint64_t> g_frame{0};
 std::atomic<std::uint64_t> g_renderFrames{0};
 std::atomic_bool g_registered{false};
+// The cadence the camera watch reads per drawn frame: script ticks (the
+// watch's car said, once a tick), our car moves by the script's MoveBody
+// (TandemWheels.Move on the watched car) and by the early move.
+std::atomic<std::uint64_t> g_scriptTicks{0};
+std::atomic<std::uint64_t> g_scriptMoves{0};
+std::atomic<std::uint64_t> g_earlyMoves{0};
+std::atomic<std::uint64_t> g_watchedHash{0};
 
 // --- the early move ---------------------------------------------------------
 
@@ -139,6 +146,8 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     counted(&Counts::refused);
     return;
   }
+  if (ask.carHash == g_watchedHash.load(std::memory_order_relaxed))
+    g_earlyMoves.fetch_add(1, std::memory_order_relaxed);
   std::scoped_lock lock(g_lock);
   ++g_counts.moved;
   g_movedHash = ask.carHash;
@@ -194,7 +203,16 @@ struct Window {
   std::uint64_t over05{}, over1{}, over2{}, over4{}, run{}, runMax{};
   double dtSum{}, dtMax{};
   float fov{};
+  // Per drawn frame (every PreRenderUpdate run): script ticks, PreBuckets
+  // runs, and moves of the watched car (the script's and the early one's),
+  // totals and the frames with none or with two or more.
+  std::uint64_t drawn{}, ticks{}, ticks0{}, ticks2{}, pre{}, pre0{}, pre2{}, scriptMoves{},
+      earlyMoves{}, moves0{}, moves2{};
 };
+struct Cadence {
+  std::uint64_t ticks{}, pre{}, scriptMoves{}, earlyMoves{};
+};
+Cadence g_cadence; // the PreRenderUpdate job's own: the counters at its last run
 // Touched only by the PreRenderUpdate job (one at a time).
 Window g_window;
 Pose g_last;
@@ -242,10 +260,13 @@ void Say(const Window &w, const char *when) {
       "ride camera: {} frames ({} skipped), frame {:.1f} ms mean, {:.1f} max; dashboard {:.2f} px "
       "rms, {:.2f} max, frames over 0.5/1/2/4 px {}/{}/{}/{}, longest run over 1 px {}; camera in "
       "the car {:.2f} mm rms, {:.2f} max, its turn {:.2f} px rms; car step change {:.2f} mm rms, "
-      "{:.2f} max; fov {:.1f}; early move {} ({})",
+      "{:.2f} max; fov {:.1f}; per drawn frame ({} drawn): script ticks {} (frames with none {}, "
+      "with 2+ {}), PreBuckets runs {} ({}, {}), car moves by the script {} and early {} (frames "
+      "with none {}, with 2+ {}); early move {} ({})",
       w.frames, w.skipped, w.dtSum / n * 1000.0, w.dtMax * 1000.0, std::sqrt(w.dashSq / n),
       w.dashMax, w.over05, w.over1, w.over2, w.over4, w.runMax, std::sqrt(w.moveSq / n), w.moveMax,
-      std::sqrt(w.turnSq / n), std::sqrt(w.carJerkSq / n), w.carJerkMax, w.fov,
+      std::sqrt(w.turnSq / n), std::sqrt(w.carJerkSq / n), w.carJerkMax, w.fov, w.drawn, w.ticks,
+      w.ticks0, w.ticks2, w.pre, w.pre0, w.pre2, w.scriptMoves, w.earlyMoves, w.moves0, w.moves2,
       g_early.load() ? "on" : "off", when);
   log::Info("{}", line);
   std::scoped_lock lock(g_lock);
@@ -262,6 +283,28 @@ void OnPreRender(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     g_last = {};
     g_lastStepValid = false;
     return;
+  }
+  {
+    // What ran since the last drawn frame.
+    const Cadence now{g_scriptTicks.load(), g_frame.load(), g_scriptMoves.load(),
+                      g_earlyMoves.load()};
+    const auto ticks = now.ticks - g_cadence.ticks;
+    const auto pre = now.pre - g_cadence.pre;
+    const auto scriptMoves = now.scriptMoves - g_cadence.scriptMoves;
+    const auto earlyMoves = now.earlyMoves - g_cadence.earlyMoves;
+    g_cadence = now;
+    auto &w = g_window;
+    ++w.drawn;
+    w.ticks += ticks;
+    w.ticks0 += ticks == 0;
+    w.ticks2 += ticks >= 2;
+    w.pre += pre;
+    w.pre0 += pre == 0;
+    w.pre2 += pre >= 2;
+    w.scriptMoves += scriptMoves;
+    w.earlyMoves += earlyMoves;
+    w.moves0 += scriptMoves + earlyMoves == 0;
+    w.moves2 += scriptMoves + earlyMoves >= 2;
   }
   RED4ext::Handle<RED4ext::ent::Entity> car;
   {
@@ -414,12 +457,20 @@ bool WatchRideCamera(bool on) {
 }
 
 void RideCameraCar(const RED4ext::Handle<RED4ext::ent::Entity> &car) {
+  g_scriptTicks.fetch_add(1, std::memory_order_relaxed);
   std::scoped_lock lock(g_lock);
   const auto hash = HashOf(car.instance);
+  g_watchedHash = hash;
   if (hash == g_watchHash)
     return;
   g_watchHash = hash;
   g_watchCar = car;
+}
+
+void CountScriptMove(const RED4ext::ent::Entity *car) {
+  const auto hash = HashOf(car);
+  if (hash && hash == g_watchedHash.load(std::memory_order_relaxed))
+    g_scriptMoves.fetch_add(1, std::memory_order_relaxed);
 }
 
 std::string RideCameraReport() {
