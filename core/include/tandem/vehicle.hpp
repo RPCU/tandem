@@ -198,6 +198,9 @@ private:
   std::uint64_t m_lastRenderUs{};
   // The copy as drawn last, and the reference it followed.
   bool m_haveDrawn{};
+  // The newest state At checked for a jump (Jumped).
+  std::uint32_t m_checkedSeq{};
+  bool m_haveChecked{};
   proto::Vec3 m_drawnPosition{}, m_drawnVelocity{}, m_drawnSpin{};
   proto::Quat m_drawnOrientation{0.f, 0.f, 0.f, 1.f};
   Reference m_reference;

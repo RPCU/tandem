@@ -162,7 +162,14 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     down to a stand, `GuessLastsS`: the driver stopped sending) starts a new
     stream, the copy put on it at rest (a car parked and driven again
     elsewhere: no slide, no lurch; before its first state's moment the copy
-    stands on it). Street cars (`TrafficOf`) are drawn as before 0.4.1
+    is on its path into it). A jump heard after its moment is put there as
+    it comes (each state checked once, by sequence). The known price: a
+    loss and a freeze of the driver's game look alike while they last, so
+    the guess carries on through both; a freeze longer than 1.5 s or so is
+    put back further than before 0.4.1 (32 m against 11 after 2 s at
+    25 m/s, 13 m against 6 after 3 s at 14 m/s), for a gentle slow-down
+    through the common short interruptions (states lost 1 s at 25 m/s: 6.5 m
+    behind, back in 3 s, eased; 2 s: one forward jump). Street cars (`TrafficOf`) are drawn as before 0.4.1
     (`SetAsBefore`): the follower is proven on player cars only. Before
     0.4.1 a fade started at 6 m/s (a 389 m/s² jolt) and a driver's 486 ms
     hitch ran the copy 6.4 m on and snapped it back (ride passes,
@@ -541,6 +548,11 @@ song's point still unread after 10 s: …`), else the moment a song
   the default car. The player is told once per partner.
 
 ## Open problems
+
+- **A loss and a freeze told apart (after 0.4.1).** A frozen game's net
+  thread still answers while a lost link does not: the driver's game could
+  say it is frozen, and the copy hold instead of guessing on, by a known
+  cause rather than a guess (the price above).
 
 - **Radio: each V's own on foot, the driver's in a car.** On foot every
   player listens to their own pocket radio, which nobody else hears. In a

@@ -367,10 +367,18 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
   // before the stream's first state (nothing to follow yet), or as the
   // moment passes a state the car jumped to (Jumped: a jump looks like one;
   // only a freeze is eased).
+  // Each state checked once, as the moment reaches it or as it comes if it
+  // comes late (a jump heard after its moment is put there too).
   bool jumped = false;
-  for (std::size_t i = 1; i < m_samples.size() && m_haveDrawn && !jumped; ++i)
-    jumped = m_samples[i].timeUs > m_lastRenderUs && m_samples[i].timeUs <= renderUs &&
-             Jumped(m_samples[i - 1], m_samples[i]);
+  for (std::size_t i = 1; i < m_samples.size() && m_samples[i].timeUs <= renderUs; ++i) {
+    const auto &b = m_samples[i];
+    if (m_haveChecked && static_cast<std::int32_t>(b.seq - m_checkedSeq) <= 0)
+      continue;
+    jumped = jumped || Jumped(m_samples[i - 1], b);
+    m_checkedSeq = b.seq;
+    m_haveChecked = true;
+  }
+  jumped = jumped && m_haveDrawn;
   if (!m_haveDrawn || dt > kResetS || renderUs <= m_samples.front().timeUs || jumped) {
     m_owed = {};
     m_drawnPosition = ref.position;

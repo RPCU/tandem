@@ -261,7 +261,7 @@ Interrupted Interrupt(float speed, float gapS, bool frozen) {
   std::size_t heard = 0;
   double lastX = 0.0, lastSpeed = 0.0;
   double lastVelocity = 0.0;
-  bool haveLast = false, resumed = false;
+  bool haveLast = false, haveSpeed = false, resumed = false;
   std::uint64_t settleFrom = 0;
   Interrupted result;
   for (std::uint64_t now = 2'000'000; now < 13'500'000; now += 16'667) {
@@ -277,7 +277,7 @@ Interrupted Interrupt(float speed, float gapS, bool frozen) {
       resumed = true;
       result.movingAtResume = std::abs(lastVelocity); // the frame before
     }
-    if (haveLast) {
+    if (haveSpeed) {
       const double change = std::abs(drawnSpeed - lastSpeed);
       if (change > 1.5) {
         ++result.jumps;
@@ -285,8 +285,9 @@ Interrupted Interrupt(float speed, float gapS, bool frozen) {
       } else {
         result.worst = std::max(result.worst, change);
       }
-      result.slowest = std::min(result.slowest, drawnSpeed);
     }
+    if (haveLast)
+      result.slowest = std::min(result.slowest, drawnSpeed);
     if (resumed && !settleFrom)
       settleFrom = now + 200'000;
     if (settleFrom && now >= settleFrom)
@@ -295,7 +296,8 @@ Interrupted Interrupt(float speed, float gapS, bool frozen) {
     if (!frozen)
       result.behind = std::max<double>(
           result.behind, speed * static_cast<double>(render - 1'000'000) / 1e6 - view.position.x);
-    lastSpeed = haveLast ? drawnSpeed : 0.0;
+    haveSpeed = haveLast;
+    lastSpeed = drawnSpeed;
     lastX = view.position.x;
     lastVelocity = view.velocity.x;
     haveLast = true;
@@ -376,6 +378,39 @@ TEST_CASE("a jump of the car is drawn as a jump; a freeze of its driver is eased
     MESSAGE("a " << jump << " m jump: the copy off its reference after it " << worstOff << " m");
     CHECK(worstOff < 0.05);
   }
+}
+
+TEST_CASE("a jump heard after its moment was drawn is put there too") {
+  // 20 m/s, states every 33 ms 30 ms on the way; a 3 m jump whose states
+  // come 150 ms late (the review of 8fbbcaedc: eased at kCorrectAccel for
+  // 1.2 s, up to 24 m/s).
+  sync::VehicleTrack track;
+  std::vector<std::pair<std::uint64_t, proto::VehicleState>> sent;
+  std::uint32_t seq = 0;
+  float x = 0.f;
+  constexpr std::uint64_t kJumpUs = 3'000'000;
+  for (std::uint64_t t = 1'000'000; t < 6'000'000; t += 33'000) {
+    if (t >= kJumpUs && t < kJumpUs + 33'000)
+      x += 3.f;
+    const bool late = t >= kJumpUs && t < kJumpUs + 150'000;
+    sent.emplace_back(t + (late ? 180'000 : 30'000), At(++seq, t, x, 20.f));
+    x += 20.f * 0.033f;
+  }
+  std::ranges::stable_sort(sent, {}, &std::pair<std::uint64_t, proto::VehicleState>::first);
+  std::size_t heard = 0;
+  double worstOff = 0.0;
+  for (std::uint64_t now = 1'500'000; now < 5'800'000; now += 16'667) {
+    for (; heard < sent.size() && sent[heard].first <= now; ++heard)
+      track.Push(sent[heard].second);
+    const auto render = now - 100'000;
+    const auto view = track.At(render, 1.f / 60.f);
+    // From when the late states are all heard (eased, it was 1.2 s off).
+    if (now > kJumpUs + 500'000)
+      worstOff = std::max<double>(worstOff,
+                                  std::abs(view.position.x - track.ReferenceAt(render).position.x));
+  }
+  MESSAGE("a 3 m jump heard 150 ms late: the copy off its reference after " << worstOff << " m");
+  CHECK(worstOff < 0.05);
 }
 
 TEST_CASE("a copy moves by the step it is given: a hitch's, none") {
