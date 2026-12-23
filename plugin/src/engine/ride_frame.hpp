@@ -94,8 +94,8 @@ bool WatchRideCamera(bool on);
 void RideCameraCar(const RED4ext::Handle<RED4ext::ent::Entity> &car);
 // The script's move of a car (TandemWheels.Move) to x, y, z turned i, j, k, r,
 // counted when it is the watched one: the camera watch's moves per drawn
-// frame; kept when it is the asked one: where the early move takes over
-// from (moves::CatchUp). Any thread.
+// frame; kept when it is the asked one or the one the early move last
+// sent: where the early move takes over from (moves::CatchUp). Any thread.
 void CountScriptMove(const RED4ext::ent::Entity *car, float x, float y, float z, float i, float j,
                      float k, float r);
 // (test: "vehicle camera dump [N]") the next N drawn frames (60 by default)

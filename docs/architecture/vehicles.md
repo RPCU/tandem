@@ -407,7 +407,10 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   frame it did not. MoveBody's move is drawn the next frame, the early
   move's the same frame (early off, seen = the previous frame's draw on
   every frame; on, seen = draw: riderec-61/62). So a takeover from MoveBody
-  starts a frame behind, at MoveBody's last target, and sheds that frame
+  starts a frame behind, at MoveBody's last target (kept for the car the
+  early move last sent while it is not asked too: from the exit's last
+  early target, a re-entry put a car that had rolled on 4.16 m back for two
+  frames, take 92), and sheds that frame
   over `moves::kCatchUpS` (1 s, smoothstep: `moves::CatchUp`; 3.6 m/s² at
   most at 18 m/s and 30 fps); a hand-back (a frame declined after one moved
   early: getting out, the driver leaving, a refusal) stands one frame and

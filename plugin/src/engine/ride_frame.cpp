@@ -112,7 +112,11 @@ std::uint64_t g_movedFrame{}; // the engine frame (Runtime::EngineFrame) it was 
 float g_movedX{}, g_movedY{}, g_movedZ{};
 // Under g_lock: where the asked car was last sent, by the early move or by
 // the script's MoveBody (CountScriptMove): a view farther from it than a
-// snap (moves::kSnap) is a jump the early move does not carry.
+// snap (moves::kSnap) is a jump the early move does not carry, and a
+// takeover starts from it. MoveBody's moves of the car the early move last
+// sent count while it is not asked too: kept only for the asked one, a
+// re-entry took the car over from where the early move left it at the
+// exit, 4.16 m back on a car that rolled on meanwhile (take 92, 2026-12-23).
 std::uint64_t g_lastHash{};
 float g_lastX{}, g_lastY{}, g_lastZ{};
 float g_lastQ[4]{0.f, 0.f, 0.f, 1.f}; // its orientation (i, j, k, r)
@@ -1001,7 +1005,7 @@ void CountScriptMove(const RED4ext::ent::Entity *car, float x, float y, float z,
   const auto hash = HashOf(car);
   {
     std::scoped_lock lock(g_lock);
-    if (hash && hash == g_ask.carHash) {
+    if (hash && (hash == g_ask.carHash || hash == g_lastHash)) {
       g_lastHash = hash;
       g_lastX = x;
       g_lastY = y;
