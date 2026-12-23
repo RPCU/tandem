@@ -293,7 +293,10 @@ fov …; early move on|off`, then per drawn frame the script ticks, our
   PreBuckets runs and the car's moves by the script and early (each with
   the frames that had none, two or more): the dashboard is where a point of
   the car a metre ahead of last frame's camera lands on this frame's screen
-  (1080 rows, the FOV as vertical). The line also splits the camera's motion
+  (1080 rows, the FOV as vertical). The line also gives the car's speed change frame to frame (its step over
+  the frame's own dt: m/s rms, max) and the acceleration it makes (m/s²),
+  which uneven frames leave alone, unlike the step change; it splits the
+  camera's motion
   in the car along, across and up (mm rms, max) and gives its place in the
   car against the car's speed along it and its acceleration along, across
   and up (Pearson's r). `vehicle camera watch dump [N]` logs the next N drawn
