@@ -462,16 +462,17 @@ public class TandemStorySystem extends ScriptableSystem {
     return this.m_openingSince > 0.0 && !this.m_openingLong;
   }
 
-  // script logic: a new V's opening watched each tick (engine reads beside
-  // a rule of a few tests); kept in script for 0.4.0 (a DLL would cost a
-  // build and the reruns), a core rule with its doctest after the release.
-  // True while it runs: no session event taken, no story joined. It lets
-  // our V go when our V is free (scene tier 1 or 2, no workspot, no car:
-  // the nomad's drive, the screen back) for 2 s after it held our V; no sign of it in 30 s (never held):
-  // held all the same. Past 10 min with our V still held: the arrival
-  // given up, the player told, the watch goes on (never a black screen for
-  // ever: the opening plays on, the marker and Join as after any arrival
-  // given up). Our join over first: no hold, saving unlocked.
+  // A new V's opening watched each tick (story::OpeningHolds and
+  // story::OpeningStep, core's rules): true while it runs, no session event
+  // taken, no story joined. It lets our V go when our V is free (scene tier
+  // 1 or 2, no workspot, no car: the nomad's drive, the screen back) for 2 s
+  // after it held our V; no sign of it in 30 s (never held): held all the
+  // same. Past 10 min with our V still held: the arrival given up, the
+  // player told, the watch goes on (never a black screen for ever: the
+  // opening plays on, the marker and Join as after any arrival given up).
+  // Our join over first: no hold, saving unlocked.
+  // script logic: engine glue (the reads guarded for a missing player, the
+  // notices, the verdict acted on); what holds and when it ends are core's.
   private func OpeningTick() -> Bool {
     if this.m_openingSince <= 0.0 {
       return false;
@@ -490,24 +491,24 @@ public class TandemStorySystem extends ScriptableSystem {
     }
     let player = GetPlayer(game);
     let tier = IsDefined(player) ? PlayerPuppet.GetSceneTier(player) : 5;
-    let held = tier >= 3 || !IsDefined(player) || TandemTravel.Seated(game, player) || VehicleComponent.IsMountedToVehicle(game, player) || TandemPartyHud.GameCovers(game);
-    if held {
-      if !this.m_openingHeld {
-        TandemNative.Log(s"quest: the new V's opening holds our V (tier \(tier))");
-      }
-      this.m_openingHeld = true;
-      this.m_openingFreeSince = 0.0;
-    } else if this.m_openingFreeSince <= 0.0 {
-      this.m_openingFreeSince = MaxF(now, 0.001);
+    let held = TandemStory.OpeningHolds(tier, IsDefined(player), IsDefined(player) && TandemTravel.Seated(game, player), IsDefined(player) && VehicleComponent.IsMountedToVehicle(game, player), TandemPartyHud.GameCovers(game));
+    if held && !this.m_openingHeld {
+      TandemNative.Log(s"quest: the new V's opening holds our V (tier \(tier))");
     }
-    let free = !held && now - this.m_openingFreeSince >= 2.0;
+    let step = TandemStory.OpeningStep(this.m_openingHeld, this.m_openingFreeSince, this.m_openingLong, held, now, this.m_openingSince);
+    this.m_openingHeld = step.held;
+    this.m_openingFreeSince = step.freeSince;
+    this.m_openingLong = step.longPast;
     let seconds = RoundF(now - this.m_openingSince);
-    if free && (this.m_openingHeld || seconds >= 30) {
-      this.EndOpening(true, this.m_openingHeld ? s"it let our V go in \(seconds) s" : "no sign of it in 30 s");
+    if step.verdict == 1 {
+      this.EndOpening(true, s"it let our V go in \(seconds) s");
       return false;
     }
-    if held && !this.m_openingLong && seconds >= 600 {
-      this.m_openingLong = true;
+    if step.verdict == 2 {
+      this.EndOpening(true, "no sign of it in 30 s");
+      return false;
+    }
+    if step.verdict == 3 {
       TandemNative.Log("quest: the new V's opening holds our V past 10 min: the arrival given up, the story joined once it lets our V go");
       if host != 0u {
         this.Notice("Session-OpeningGoesOn", this.NameOf(host));

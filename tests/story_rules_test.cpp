@@ -42,6 +42,69 @@ TEST_CASE("story rules: the story plays 2 s after the load") {
   CHECK_FALSE(story::JoinGoesOn(1, 2));
 }
 
+TEST_CASE("story rules: a new V's opening holds our V, then lets it go") {
+  using story::OpeningHolds;
+  // Held: a scene (tier 3 up), no player yet, a workspot, a car (the
+  // nomad's drive), the game's own cover; free otherwise.
+  CHECK(OpeningHolds(3, true, false, false, false));
+  CHECK(OpeningHolds(5, false, false, false, false));
+  CHECK(OpeningHolds(1, true, true, false, false));
+  CHECK(OpeningHolds(2, true, false, true, false));
+  CHECK(OpeningHolds(1, true, false, false, true));
+  CHECK_FALSE(OpeningHolds(2, true, false, false, false));
+  CHECK_FALSE(OpeningHolds(1, true, false, false, false));
+}
+
+TEST_CASE(
+    "story rules: the opening watch: let go after 2 s free, no sign in 30 s, long at 10 min") {
+  using namespace story;
+  constexpr float since = 100.0f;
+  // The opening holds our V from 101 s to 140 s, then our V is free: let go
+  // 2 s after it became free, not before.
+  OpeningWatch watch;
+  CHECK(OpeningStep(watch, false, 100.5f, since) == kOpeningGoesOn); // free, not held yet
+  CHECK(OpeningStep(watch, true, 101.0f, since) == kOpeningGoesOn);
+  CHECK(watch.held);
+  CHECK(watch.freeSince == 0.0f);
+  CHECK(OpeningStep(watch, true, 140.0f, since) == kOpeningGoesOn);
+  CHECK(OpeningStep(watch, false, 140.5f, since) == kOpeningGoesOn);
+  CHECK(watch.freeSince == 140.5f);
+  CHECK(OpeningStep(watch, false, 142.4f, since) == kOpeningGoesOn);
+  // Held again a moment (a fade): the 2 s start over.
+  CHECK(OpeningStep(watch, true, 142.45f, since) == kOpeningGoesOn);
+  CHECK(OpeningStep(watch, false, 142.5f, since) == kOpeningGoesOn);
+  CHECK(OpeningStep(watch, false, 144.4f, since) == kOpeningGoesOn);
+  CHECK(OpeningStep(watch, false, 144.5f, since) == kOpeningLetGo);
+
+  // Never held: over 30 s in (rounded), free 2 s by then.
+  OpeningWatch unseen;
+  CHECK(OpeningStep(unseen, false, 101.0f, since) == kOpeningGoesOn);
+  CHECK(OpeningStep(unseen, false, 129.4f, since) == kOpeningGoesOn); // 29 s
+  CHECK(OpeningStep(unseen, false, 129.5f, since) == kOpeningNoSign); // 30 s
+  CHECK_FALSE(unseen.held);
+  // Free only just at 30 s: waits the 2 s.
+  OpeningWatch late;
+  CHECK(OpeningStep(late, false, 130.0f, since) == kOpeningGoesOn);
+  CHECK(OpeningStep(late, false, 131.9f, since) == kOpeningGoesOn);
+  CHECK(OpeningStep(late, false, 132.0f, since) == kOpeningNoSign);
+
+  // Held past 10 min: the arrival given up once, the watch goes on, and it
+  // still lets our V go after.
+  OpeningWatch long_;
+  CHECK(OpeningStep(long_, true, 699.4f, since) == kOpeningGoesOn); // 599 s
+  CHECK(OpeningStep(long_, true, 699.5f, since) == kOpeningGoesLong);
+  CHECK(long_.longPast);
+  CHECK(OpeningStep(long_, true, 800.0f, since) == kOpeningGoesOn);
+  CHECK(OpeningStep(long_, false, 801.0f, since) == kOpeningGoesOn);
+  CHECK(OpeningStep(long_, false, 803.0f, since) == kOpeningLetGo);
+  // A free V past 10 min is never "long".
+  OpeningWatch freeLong;
+  freeLong.held = true;
+  freeLong.freeSince = 699.0f;
+  CHECK(OpeningStep(freeLong, false, 700.0f, since) == kOpeningGoesOn);
+  CHECK_FALSE(freeLong.longPast);
+}
+
 TEST_CASE("story rules: clocks") {
   CHECK(story::Every(10.5f, 10.0f, story::kFlagsEvery));
   CHECK_FALSE(story::Every(10.4f, 10.0f, story::kFlagsEvery));
