@@ -557,6 +557,11 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   end prints the passes, game starts, `harness:` repairs, and the failures
   grouped by class. `--rerun-failed FILE` runs a results file's failures
   again (in a new folder).
+- **When time is short: `--risk`** (`tools/sweep-order.py`): the two games'
+  ones first, then by past failures per minute (every worktree's
+  `results.txt` of the last 21 days), a game start counted once per role and
+  keys; those that did not fail in their last runs (3 at least) after all the
+  others. `--risk --list` shows each one's past.
 - **Classes**, the first that fits: `abort` (the scripts do not compile:
   the sweep stops), `crash`, `hang` (also a `game thread silent` failure),
   `timeout` (the sweep's limit), `by-hand`, `dns` (a mock player or
