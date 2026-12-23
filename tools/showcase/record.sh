@@ -173,6 +173,14 @@ check | start)
     echo $! >"$out/rec.pid"
     sleep 2
     kill -0 "$(cat "$out/rec.pid")" 2>/dev/null || { echo "the recorder stopped at once:" >&2; tail -5 "$out/$clip.log" >&2; exit 1; }
+    # Back only once pictures reach the file: the first frame came up to
+    # 5 s after the start (listen take 1 began at the hub, its lines
+    # before it lost; the world split'"'"'s halves 5.4 s apart).
+    for _ in $(seq 75); do
+      [ "$(stat -c %s "$out/$clip.mkv" 2>/dev/null || echo 0)" -gt 262144 ] && break
+      sleep 0.2
+    done
+    [ "$(stat -c %s "$out/$clip.mkv" 2>/dev/null || echo 0)" -gt 262144 ] || echo "no picture in the file 15 s on: recording anyway" >&2
     echo "recording $name into $out/$clip.mkv"' "$root" "$clip" "$verb" "${SHOWCASE_FPS:-60}" "${SHOWCASE_SIZE:-1920x1080}"
   ;;
 stop)
