@@ -105,6 +105,9 @@ public class TandemCar {
   public let goneSince: Float;
   // (a proxy) how many times its body was spawned again in a row.
   public let goneTries: Int32;
+  // (a proxy) when our body became its proxy (BecomeProxy; 0: never): the
+  // session's record the scripts read may not say so yet (JustGiven).
+  public let givenAt: Float;
   // (a proxy) how its body is moved (TandemVehicleMoves.MoveBody).
   public let move: ref<TandemMoved>;
   // (ours) stopped for a partner's V on foot in its lane; since when the
@@ -1746,6 +1749,7 @@ public class TandemTraffic {
     this.Unyield(car);
     car.mine = false;
     car.ready = true;
+    car.givenAt = this.m_now;
     car.wrecked = body.IsDestroyed();
     TandemTraffic.Spare(this.m_game, body, !car.wrecked);
     car.health = 1.0;
@@ -1800,6 +1804,7 @@ public class TandemTraffic {
     car.mine = true;
     car.seen = true;
     car.claimed = false;
+    car.givenAt = 0.0;
     car.flags = event.flags;
     car.health = event.amount;
     TandemTraffic.Spare(this.m_game, body, false);
@@ -1982,10 +1987,11 @@ public class TandemTraffic {
     this.m_missingIds = keptIds;
     this.m_missingSince = keptSince;
     // A proxy of a vehicle no longer shared (its removal was lost). Ours are
-    // never in the list (we run them).
+    // never in the list (we run them); nor is one we gave a moment ago, as
+    // the record may say yet (JustGiven).
     let orphans: array<ref<TandemCar>>;
     for car in this.m_cars {
-      if TandemTrafficRules.Orphaned(car.mine, ArrayContains(ids, car.id), car.claimed, TandemStreet.RunBy(car.id), this.m_you) {
+      if !this.JustGiven(car) && TandemTrafficRules.Orphaned(car.mine, ArrayContains(ids, car.id), car.claimed, TandemStreet.RunBy(car.id), this.m_you) {
         ArrayPush(orphans, car);
       }
     }
@@ -1996,6 +2002,17 @@ public class TandemTraffic {
     }
     // (Our own crowd's vehicles where another game runs the street are
     // held back and counted in Share.)
+  }
+
+  // One whose body became its proxy within the last second (BecomeProxy: a
+  // give, or taken from us): the record the scripts read (Shared, then
+  // RunBy, from snapshots the net thread replaces meanwhile) may not show
+  // it yet, and it read as an orphan in the very tick it was given: our
+  // own car left in the world untracked, its proxy spawned again 3 s later
+  // (2 of 12 handovers, fixj 2026-12-23). Only that judgement waits: one
+  // gone for real goes by its TrafficGone, an orphan still after it.
+  private func JustGiven(car: ref<TandemCar>) -> Bool {
+    return car.givenAt > 0.0 && this.m_now >= car.givenAt && this.m_now - car.givenAt < 1.0;
   }
 
   // A vehicle shared with no proxy (Check): noted, then spawned after
