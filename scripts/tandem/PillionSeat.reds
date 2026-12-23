@@ -26,6 +26,21 @@ public abstract class TandemPillion {
     return VehicleComponent.HasSlot(game, vehicle, slot) || (Equals(slot, TandemPillion.Slot()) && TandemPillion.Has(vehicle));
   }
 
+  // A passenger's seat asked of a bike: the one behind its rider, when the
+  // bike has it free (none: not a bike, the rider's seat asked, taken).
+  public static func SeatFor(game: GameInstance, vehicle: ref<VehicleObject>, wanted: CName, child: EntityID) -> CName {
+    let back = TandemPillion.Slot();
+    let asked = IsNameValid(wanted) && !VehicleComponent.IsDriverSlot(wanted) && TandemPillion.Has(vehicle);
+    return asked && TandemVehicles.FreeFor(game, vehicle, back, child) ? back : n"None";
+  }
+
+  // A vehicle's free driver's seat `driver` in want of another: never a
+  // bike's handlebars for the passenger behind its rider.
+  public static func OrHandlebars(vehicle: ref<VehicleObject>, wanted: CName, driver: CName) -> CName {
+    let may = TandemBody.MayTakeInstead(IsDefined(vehicle as BikeObject), true, VehicleComponent.IsDriverSlot(wanted));
+    return may ? driver : n"None";
+  }
+
   // Our V asks for `slot` of `vehicle` (its prompt, or the prompt's use):
   // 0 the game's own answer, 1 the back seat, 2 nothing (pillion::Offer).
   // Only reads: a prompt's conditions may be asked on a job thread.
@@ -61,6 +76,7 @@ public class TandemPillionSeat extends ScriptableService {
   // tandem.ini pillion, read once at the start (the hook runs on job threads).
   private let m_on: Bool;
 
+  // job thread safe: once, as the game starts, before any bike is built.
   private cb func OnLoad() {
     this.m_on = NotEquals(TandemNative.Setting("pillion"), "off");
     if !this.m_on {

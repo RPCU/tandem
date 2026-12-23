@@ -34,6 +34,7 @@
 #include <RED4ext/Scripting/Natives/Generated/ent/SlotComponent.hpp>
 #include <RED4ext/Scripting/Natives/Generated/game/OccupantSlotComponent.hpp>
 #include <RED4ext/Scripting/Natives/Generated/game/OccupantSlotData.hpp>
+#include <RED4ext/Scripting/Natives/Generated/work/WorkspotResource.hpp>
 
 #include <cmath>
 #include <cstddef>

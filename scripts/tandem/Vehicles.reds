@@ -310,9 +310,8 @@ public abstract class TandemVehicles {
     if IsNameValid(wanted) && TandemPillion.HasSeat(game, vehicle, wanted) && TandemVehicles.FreeFor(game, vehicle, wanted, child) {
       return wanted;
     }
-    // (a passenger's seat asked of a bike: the one behind its rider)
-    let back = TandemPillion.Slot();
-    if IsNameValid(wanted) && !VehicleComponent.IsDriverSlot(wanted) && TandemPillion.Has(vehicle) && TandemVehicles.FreeFor(game, vehicle, back, child) {
+    let back = TandemPillion.SeatFor(game, vehicle, wanted, child);
+    if IsNameValid(back) {
       return back;
     }
     let seats: array<wref<VehicleSeat_Record>>;
@@ -330,11 +329,7 @@ public abstract class TandemVehicles {
         driver = name;
       }
     }
-    // (never a bike's handlebars for the passenger behind its rider)
-    if !TandemBody.MayTakeInstead(IsDefined(vehicle as BikeObject), true, VehicleComponent.IsDriverSlot(wanted)) {
-      return n"None";
-    }
-    return driver;
+    return TandemPillion.OrHandlebars(vehicle, wanted, driver);
   }
 
   // The seat `slot` of `car` in the car's frame (W 1), from whichever of
