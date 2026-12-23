@@ -5,12 +5,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 box=$(mktemp -d)
 trap 'rm -rf "$box"' EXIT
-mkdir -p "$box/tree/tools" "$box/tree/scripts/tandem" "$box/cache/tandem/redscript-base"
+mkdir -p "$box/tree/tools" "$box/tree/scripts/tandem"
 cp tools/checks-once.sh "$box/tree/tools/"
 echo one >"$box/tree/scripts/tandem/A.reds"
 export XDG_CACHE_HOME=$box/cache COUNT=$box/count
 # shellcheck disable=SC2016 # (expanded by the check itself)
-printf '#!/usr/bin/env bash\necho x >>"$COUNT"\n[ ! -e "$COUNT.fail" ]\n' >"$box/check"
+printf '#!/usr/bin/env bash\necho x >>"$COUNT"\n[ ! -e "$COUNT.edit" ] || echo three >scripts/tandem/A.reds\n[ ! -e "$COUNT.fail" ]\n' >"$box/check"
 chmod +x "$box/check"
 : >"$COUNT"
 runs() { # WANT WHAT
@@ -29,6 +29,13 @@ runs 3 "checked after the failure"
 runs 3 "a pass is remembered"
 echo two >"$box/tree/scripts/tandem/A.reds"
 runs 4 "a script changed"
+touch "$COUNT.edit"
+echo four >"$box/tree/scripts/tandem/A.reds"
+runs 5 "a script edited while it is checked"
+rm "$COUNT.edit"
+runs 6 "that edit is checked, not taken as passed"
+runs 6 "then remembered"
+mkdir -p "$box/cache/tandem/redscript-base" # (none until here: a fresh machine)
 echo mod >"$box/cache/tandem/redscript-base/mod.reds"
-runs 5 "another mod's script changed"
-TANDEM_CHECKS=always runs 6 "asked to check always"
+runs 7 "another mod's script changed"
+TANDEM_CHECKS=always runs 8 "asked to check always"
