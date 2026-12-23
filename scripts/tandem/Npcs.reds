@@ -1989,20 +1989,43 @@ public class TandemNpcs {
     if !TandemElsewhere.AwayFromBody(this.m_game) {
       this.RefreshSeated(here, found);
       this.AddAsked(found);
-      for rider in this.m_seatedRiders {
-        if IsDefined(rider) && !ArrayContains(found, rider) {
-          ArrayPush(around, rider);
-        }
-      }
+      this.AddHeld(around, this.m_seatedRiders);
       // And those in our region the targeting system does not list.
       this.RefreshUnlisted(here, found, others);
-      for npc in this.m_unlisted {
-        if IsDefined(npc) && !ArrayContains(around, npc) {
-          ArrayPush(around, npc);
-        }
-      }
+      this.AddHeld(around, this.m_unlisted);
     }
     return around;
+  }
+
+  // The NPCs held from an earlier round, each as its body is now (Live),
+  // once each.
+  private func AddHeld(out around: array<ref<NPCPuppet>>, held: array<ref<NPCPuppet>>) -> Void {
+    for npc in held {
+      let body = this.Live(npc);
+      if IsDefined(body) && !ArrayContains(around, body) {
+        ArrayPush(around, body);
+      }
+    }
+  }
+
+  // The body an NPC held from an earlier round (a seated rider, an unlisted
+  // one) has now: itself while it is attached. Once detached, it is the
+  // body its entity id has now (null: none). Without this a detached body
+  // stayed in the round until the next refresh, beside the one the street
+  // spawned again under its id (its OnGameAttached). Both were sampled as one
+  // NPC, and the old one's empty hands were sent as that NPC's (optics-46,
+  // 2026-12-23: npc 260's phone, none and back for 1.4 s, "npc state
+  // polled" twice). Only one attached body holds an id at a time, so after
+  // this the round's ref compare is a compare by id, the attached body
+  // winning. IsAttached is read every round; the id is looked up only for a
+  // detached one.
+  private func Live(npc: ref<NPCPuppet>) -> ref<NPCPuppet> {
+    if !IsDefined(npc) || npc.IsAttached() {
+      return npc;
+    }
+    let id = npc.GetEntityID();
+    let body = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
+    return IsDefined(body) && body.IsAttached() ? body : null;
   }
 
   // The NPCs seated in the vehicles of ours we share within kLose of our V,
