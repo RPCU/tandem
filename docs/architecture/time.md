@@ -280,7 +280,17 @@ slow-motion cue on (…)`, `time: the slow-motion cue off`. Tested in
   `EngineTime.ToDouble`), a step `TandemClock.Between(then, now)`, and
   `TandemSystem.FrameSeconds()` / `RealFrameSeconds()`, the steps since the
   last tick, read once as it starts. MoveBody (`TandemMoved.atExact`) and
-  the ride watch take their steps from them.
+  the ride watch take their steps from them, and every other step, speed
+  and cadence under a second: our V's velocity sent (`SampleLocal`), the
+  partners' steps heard (`Presence.reds`), props' and throws' velocities,
+  the curtain's fade, revive's speeds, the street's car speeds, the 30 and
+  20 a second sends (`Summons`, `Wheels`, `Time`'s bubbles), the pilot's
+  speed, the world-still watch (`WatchStill`: a float world clock past
+  262 144 s read still one tick in five). `clocks:check` refuses a new
+  float step (below); `tests/scripts/Clocks.reds` runs the steps and our V's
+  velocity at 75 000 and 300 000 s. Timers of a second or more, and a
+  difference that only feeds a coarse bar (a game-clock jump of 300 s, a
+  weather's blend), stay on the floats with a `// steps:` reason.
 - **A world that stands still** (`System.reds` `WatchStill`, core's
   `sessionrules::StillFor` and `StillNews`; 2026-12-22, not run in game):
   in a session, our tick running (40 a second) while the world's time does

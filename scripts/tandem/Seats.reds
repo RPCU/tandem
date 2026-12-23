@@ -316,7 +316,7 @@ public abstract class TandemSeats {
   // again in place; elsewhere it is unseated and seated on a later frame.
   public static func Remount(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>, car: ref<GameObject>) -> Void {
     let game = system.GetGameInstance();
-    if VehicleComponent.IsDriverSlot(puppet.seatedSlot) || system.Moves().RideParent(system.Now()) == puppet.seatedIn {
+    if VehicleComponent.IsDriverSlot(puppet.seatedSlot) || system.Moves().RideParent(system.WorldNow()) == puppet.seatedIn {
       TandemVehicles.Seat(game, body, car, puppet.seatedSlot);
       puppet.seatCheckAt = system.Now() + 0.3;
       return;

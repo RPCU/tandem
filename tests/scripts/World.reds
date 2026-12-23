@@ -21,6 +21,9 @@ native func TandemVmRemove(entity: ref<Entity>) -> Void
 native func TandemVmQueued(entity: ref<Entity>) -> array<ref<Event>>
 // The clocks GetEngineTime and GetSimTime read (0 until set).
 native func TandemVmSetTime(seconds: Float) -> Void
+// The same, a clock past a float's precision (EngineTime is a count of
+// ticks: WorldSeconds, RealSeconds read it exactly).
+native func TandemVmSetTimeExact(seconds: Double) -> Void
 // A tag DynamicEntitySystem's GetTagged*, IsPopulated find.
 native func TandemVmTag(entity: ref<Entity>, tag: CName) -> Void
 // What an object's natives answer: "record" (GetRecordID), "item"

@@ -107,6 +107,8 @@ public class TandemPresenceSync {
   private let m_game: GameInstance;
   private let m_heard: array<ref<TandemHeardPuppet>>;
   private let m_last: Float;
+  private let m_lastExact: Double;
+  private let m_lastRead: Bool;
   // (measurement) others' shots drawn on our NPCs: ShotShapeTheirs.
   private let m_shapeShots: Int32;
   private let m_shapeSum: Float;
@@ -565,8 +567,13 @@ public class TandemPresenceSync {
   // `now` is real time (the engine's): under a Sandevistan the world's
   // clock runs slow, and a partner's steps do not.
   public func Tick(now: Float, system: ref<TandemSystem>, you: Uint32) -> Void {
-    let dt = now - this.m_last;
+    // The step exact (a float clock moves by 1/128 s past 65 536 s: steps
+    // heard at 0 or twice the frame's time).
+    let exact = TandemClock.RealSeconds(this.m_game);
+    let dt = this.m_lastRead ? TandemClock.Between(this.m_lastExact, exact) : -1.0;
     this.m_last = now;
+    this.m_lastExact = exact;
+    this.m_lastRead = true;
     if you == 0u || dt < 0.0 || dt > 1.0 {
       // No session, or the first frame after a stall: nothing was heard
       // (-1: a put, presence::Observer::Move).

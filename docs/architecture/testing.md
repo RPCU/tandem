@@ -21,7 +21,7 @@
 | scripts outside the game | `tests/scripts/*.reds` run in redscript-vm over the game's bundle with ours: script classes, stubbed natives, faked game classes (below) | `task scripts:test` |
 | logic | no new script function full of decisions: a rule of 6 decisions or more, or one mixed with game calls of 10, fails unless it says why (`tools/scripts-logic.py`; `.known`: the older ones, only shrinking; `-- --report`: the measurement) | `task logic:check` |
 | threads | every script hook that may run on a job thread (per-entity, component and persistent-state wraps, `cb func`s (ours too, added to an entity class), lifecycle methods, `Entity/*` callbacks, AI and behaviour-task wraps, `DamageSystem` wraps, player state machine states) and all it calls: reads, the wrapped method, natives; no write to a system's state, but a function's own scalars it says are safe (`// job thread safe:`) (`tools/scripts-threads.py`; `.known`: 66 hooks older than the check, unproven, each with the thread probe's call) | `task threads:check` |
-| clocks | no script time read on real time (`GetEngineTime`, `TandemClock.Real`) compared with, or subtracted from, one on world time (`GetSimTime`, `TandemClock.World`): each Float field, local and parameter gets the clock of what sets it, followed through calls and returns (`tools/scripts-clocks.py`, also in CI and `scripts:check`; a `// clocks: WHY` comment excuses a line) | `task clocks:check` |
+| clocks | no script time read on real time (`GetEngineTime`, `TandemClock.Real`) compared with, or subtracted from, one on world time (`GetSimTime`, `TandemClock.World`): each Float field, local and parameter gets the clock of what sets it, followed through calls and returns (`tools/scripts-clocks.py`, also in CI and `scripts:check`; a `// clocks: WHY` comment excuses a line); and no step from a difference of two float times (a speed or step it divides or multiplies, a timer under 0.1 s, a frame's `now - m_last` with `m_last = now`): the exact clocks' `TandemClock.Between` instead (`// steps: WHY` excuses one) | `task clocks:check` |
 | wraps | every vanilla method `scripts/tandem` wraps has its row in `tools/scripts-wraps.known`: the digest of its body (every overload) and the game version it was read at; with the game's scripts as text (`tools/scripts-decompile.sh`), a wrapped method that is gone or whose body changed fails until it is read again and the table written (`tools/scripts-wraps.py write`); in CI, without them: each wrap has its row, no row is stale | `task wraps:check` |
 | references | every `TandemX.Name(…)` call names a declared function, every record of ours the scripts name is in `tweaks/tandem`, every user setting they read is the game's (`docs/research/data/settings-2.50.tsv`: a missing group ends the game) (`tools/scripts-refs.py`: what scc and the game would say, in CI); every scenario's `--flags` exist in the mock player, its `cmd` words in the scripts, its helpers in `tools/scenario.sh`, its queries in `TestQuery.reds` (`tools/scenarios-check.py`); every log pattern a scenario waits for, can match a line the game or the mock player writes (`tools/scenarios-patterns.py`, below) | `task refs:check`, `task scenarios:check` |
 | degradations | every id the scripts, the plugin and the scenarios name is in the catalogue as what it is said as (a state, a fallback), with its text in English and French and its row in `degradations.md`; none that nothing registers (`tools/degraded.py lint`, in CI) | `task degraded:check` |
@@ -1334,7 +1334,8 @@ controlled body only, an arrival faded in, a seat changed to none),
 `Records.reds` (restrictions, the phone, weapons, the story's look, limbs
 and a boss's phase told by id and tags, never a name), `Summons.reds`
 (our summoned car driving in, streamed, an arrival at speed said where
-it stops, stuck en route, AlreadySummoned at rest).
+it stops, stuck en route, AlreadySummoned at rest), `Clocks.reds` (a frame's
+step and our V's velocity on the exact clocks at 75 000 and 300 000 s).
 Rules core holds as state over
 time (openworld's Mirror, poses' Rules::Update) answer what the test sets;
 the pure ones answer as core does.
@@ -1382,7 +1383,8 @@ the pure ones answer as core does.
 - **The engine's defaults** (`world.rs`), each from what the scene set,
   else a neutral answer: `DynamicEntitySystem` (`GetEntity`, `IsManaged`,
   `GetTagged*` by `TandemVmTag`), `Teleport` (moves the entity, counts
-  `"teleports"`), the clocks (`TandemVmSetTime`), stat pools (100 until
+  `"teleports"`), the clocks (`TandemVmSetTime`; `TandemVmSetTimeExact`, a double, past a
+  float's precision), stat pools (100 until
   set; a request to set one sets it) and stats (0), `GetRecordID`,
   `ItemObject.GetItemID`, `IComponent.GetName`, `IsActorInWorkspot`
   (`TandemVmSetNative(obj, key, value)`, `TandemVmNative`), the camera
