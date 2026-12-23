@@ -6,6 +6,8 @@
 #   tools/scenario.sh NAME...       run these, in order
 #   tools/scenario.sh all           run every one, in tools/sweep.sh's order
 #                                   (a sweep: tools/sweep.sh, with results)
+#   TANDEM_SCENARIO_DIR=DIR tools/scenario.sh NAME   the steps in DIR/NAME.sh
+#                                   (tools/showcase/shots: the trailer's shots)
 #
 # Every scenario starts from one known state: the mock player of the one
 # before is stopped and its session's end waited for (teardown), what test
@@ -2743,7 +2745,9 @@ alone() {
 }
 
 run() {
-  local name=$1 file=tools/scenarios/$1.sh
+  # TANDEM_SCENARIO_DIR: another folder of steps with the same helpers
+  # (tools/showcase/shots: the trailer's shots, tools/showcase/shots.txt).
+  local name=$1 file=${TANDEM_SCENARIO_DIR:-tools/scenarios}/$1.sh
   [ -f "$file" ] || {
     echo "no scenario $name" >&2
     return 2

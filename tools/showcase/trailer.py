@@ -1,0 +1,505 @@
+#!/usr/bin/env python3
+"""The 0.4.0 trailer: its bed, its stand-in clips and its edit, from
+timeline.txt (tools/showcase/shots.txt). Run through trailer.sh, which
+brings ffmpeg and the fonts from nixpkgs.
+
+  trailer.py music OUT.wav          the bed, synthesised (ours: no sample)
+  trailer.py placeholders DIR       a stand-in clip for each clip the
+                                    timeline names, missing from DIR
+  trailer.py edit [--clips DIR] [--placeholders DIR] [--out DIR]
+                                    the trailer, with and without the bed
+  trailer.py cuts                   the cut times, as the edit makes them
+
+Standard library only.
+"""
+
+import array
+import glob
+import json
+import math
+import os
+import random
+import re
+import shlex
+import subprocess
+import sys
+import wave
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+RATE = 48000
+W, H, FPS = 1920, 1080, 60
+
+# ---------------------------------------------------------------- timeline
+
+
+class Shot:
+    def __init__(self, kind, clips, ins, length):
+        self.kind = kind  # shot | split | card
+        self.clips = clips
+        self.ins = ins
+        self.length = length
+        self.speeds = []  # (at, length, factor)
+        self.flash = False
+        self.music = 1.0
+        self.game = 1.0
+        self.caption = ""
+        self.labels = []
+        self.start = 0.0
+
+    def pieces(self):
+        """(output start in the shot, output length, factor) pieces."""
+        marks = []
+        t = 0.0
+        for at, length, factor in sorted(self.speeds):
+            if at > t:
+                marks.append((t, at - t, 1.0))
+            marks.append((at, min(length, self.length - at), factor))
+            t = at + length
+        if t < self.length:
+            marks.append((t, self.length - t, 1.0))
+        return [m for m in marks if m[1] > 1e-6]
+
+    def source_length(self):
+        return sum(length * factor for _, length, factor in self.pieces())
+
+
+def read_timeline(path):
+    shots, settings = [], {"bpm": 120.0, "fade_in": 0.5, "fade_out": 1.0}
+    for number, line in enumerate(open(path, encoding="utf-8"), 1):
+        line = line.split("#", 1)[0].strip() if not line.lstrip().startswith("#") else ""
+        if not line:
+            continue
+        words = shlex.split(line)
+        kind = words[0]
+        try:
+            if kind == "bpm":
+                settings["bpm"] = float(words[1])
+                continue
+            if kind == "fade":
+                settings["fade_" + words[1]] = float(words[2])
+                continue
+            if kind == "shot":
+                shot, rest = Shot("shot", [words[1]], [float(words[2])], float(words[3])), words[4:]
+            elif kind == "split":
+                shot = Shot("split", words[1:3], [float(words[3]), float(words[4])], float(words[5]))
+                rest = words[6:]
+            elif kind == "card":
+                shot, rest = Shot("card", [], [], float(words[1])), words[2:]
+            else:
+                raise ValueError("unknown line " + kind)
+            while rest:
+                option = rest.pop(0)
+                if option == "speed":
+                    shot.speeds.append((float(rest[0]), float(rest[1]), float(rest[2])))
+                    rest = rest[3:]
+                elif option == "flash":
+                    shot.flash = True
+                elif option in ("music", "game"):
+                    setattr(shot, option, float(rest.pop(0)))
+                elif option == "caption":
+                    shot.caption = rest.pop(0)
+                elif option == "label":
+                    shot.labels = [rest.pop(0), rest.pop(0)]
+                else:
+                    raise ValueError("unknown option " + option)
+        except (IndexError, ValueError) as error:
+            sys.exit(f"{path}:{number}: {error}")
+        shots.append(shot)
+    t = 0.0
+    for shot in shots:
+        shot.start = t
+        t += shot.length
+    return shots, settings, t
+
+
+# ------------------------------------------------------------------- music
+
+
+def music(shots, settings, total, out):
+    """A 120 BPM bed in A minor: pad from the start, drums at the first
+    cut, more at each section, a riser into the last shot, an impact on
+    every cut, the pad's tail under the end card."""
+    random.seed(4)
+    n = int((total + 0.5) * RATE)
+    left = array.array("f", bytes(4 * n))
+    right = array.array("f", bytes(4 * n))
+    beat = 60.0 / settings["bpm"]
+    cuts = [s.start for s in shots[1:]]
+    last = shots[-1].start if shots[-1].kind == "card" else total
+    climax = shots[-2].start if len(shots) >= 2 and shots[-1].kind == "card" else total
+    sections = sorted(cuts)
+
+    def section(t):
+        return sum(1 for c in sections if t >= c)
+
+    def add(t0, samples, gain=1.0, pan=0.0):
+        i0 = int(t0 * RATE)
+        lg, rg = gain * math.sqrt((1 - pan) / 2), gain * math.sqrt((1 + pan) / 2)
+        for k, v in enumerate(samples):
+            i = i0 + k
+            if 0 <= i < n:
+                left[i] += v * lg
+                right[i] += v * rg
+
+    def kick():
+        out, phase = [], 0.0
+        for k in range(int(0.35 * RATE)):
+            t = k / RATE
+            f = 45 + 110 * math.exp(-t * 28)
+            phase += 2 * math.pi * f / RATE
+            out.append(math.sin(phase) * math.exp(-t * 9))
+        return out
+
+    def noise(length, decay, color=0.0):
+        out, last_v = [], 0.0
+        for k in range(int(length * RATE)):
+            v = random.uniform(-1, 1)
+            last_v = color * last_v + (1 - color) * v  # one pole: color 0 white
+            out.append(last_v * math.exp(-k / RATE * decay))
+        return out
+
+    def hat():
+        raw = noise(0.05, 70)
+        return [raw[k] - (raw[k - 1] if k else 0.0) for k in range(len(raw))]  # high-passed
+
+    def clap():
+        return [v * (1.0 if k > RATE * 0.012 else 0.6) for k, v in enumerate(noise(0.18, 22, 0.35))]
+
+    def impact():
+        out, phase = [], 0.0
+        body = noise(1.2, 3.5, 0.92)
+        for k in range(int(1.2 * RATE)):
+            t = k / RATE
+            f = 38 + 60 * math.exp(-t * 6)
+            phase += 2 * math.pi * f / RATE
+            out.append(0.9 * math.sin(phase) * math.exp(-t * 2.6) + 0.5 * body[k])
+        return out
+
+    def riser(length):
+        out, lp = [], 0.0
+        for k in range(int(length * RATE)):
+            x = k / (length * RATE)
+            a = 0.02 + 0.9 * x * x
+            lp += (0.02 + 0.6 * x * x) * (random.uniform(-1, 1) - lp)
+            out.append(lp * a)
+        return out
+
+    def tone(freq, length, harmonics, attack, release, cutoff=1.0):
+        out, lp = [], 0.0
+        for k in range(int(length * RATE)):
+            t = k / RATE
+            v = sum(math.sin(2 * math.pi * freq * h * t) / h for h in range(1, harmonics + 1))
+            env = min(1.0, t / attack) * min(1.0, (length - t) / release)
+            lp += cutoff * (v - lp)
+            out.append(lp * env)
+        return out
+
+    # A minor: Am F C G, a chord a bar (4 beats).
+    chords = [(110.0, 130.81, 164.81), (87.31, 110.0, 130.81), (130.81, 164.81, 196.0), (98.0, 123.47, 146.83)]
+    bar = 4 * beat
+    kick_s, hat_s, clap_s, impact_s = kick(), hat(), clap(), impact()
+    t = 0.0
+    while t < total:
+        chord = chords[int(t / bar) % 4]
+        length = min(bar, total + 0.5 - t)
+        tail = t >= last
+        for i, f in enumerate(chord):  # the pad, a bar a chord
+            add(t, tone(f, length + (1.5 if tail else 0.15), 4, 0.4, 0.6 if not tail else 2.5, 0.08),
+                0.07 if tail else 0.055, (-0.4, 0.0, 0.4)[i])
+        t += bar
+    step = 0
+    t = 0.0
+    while t < last - 1e-6:
+        s = section(t)
+        sixteenth = step % 4
+        on_beat = sixteenth == 0
+        beat_no = (step // 4) % 4
+        if s >= 1 and on_beat:
+            add(t, kick_s, 0.5 + 0.1 * min(s, 5))  # louder at each section
+        if (s >= 1 or t >= 1.0) and sixteenth == 2:  # the hook: a tick before the drums
+            add(t, hat_s, 0.18 if s >= 1 else 0.1, 0.35)
+        if t >= climax and sixteenth in (1, 3):
+            add(t, hat_s, 0.10, -0.35)
+        if s >= 3 and on_beat and beat_no in (1, 3):
+            add(t, clap_s, 0.35)
+        if s >= 1 and sixteenth in (0, 2):  # the bass, eighths on the root
+            root = chords[int(t / bar) % 4][0] / 2
+            octave = 2 if (s >= 3 and sixteenth == 2 and beat_no % 2) else 1
+            add(t, tone(root * octave, beat / 2 * 0.9, 6, 0.005, 0.05, 0.12), 0.28)
+        if t >= climax and t < last - beat:  # the arp over the last shot
+            chord = chords[int(t / bar) % 4]
+            f = chord[step % 3] * 2
+            add(t, tone(f, beat / 4 * 0.8, 3, 0.003, 0.04, 0.3), 0.06, 0.5 if step % 2 else -0.5)
+        step += 1
+        t = step * beat / 4
+    if shots[-1].kind == "card" and climax < last:
+        add(last - 1.0, riser(1.0), 0.35)
+    for c in cuts:
+        add(c, impact_s, 0.55 if c != last else 0.8)
+    # The master: soft clipped, peaks at -1 dBFS.
+    peak = max(max(abs(v) for v in left), max(abs(v) for v in right)) or 1.0
+    scale = 0.89 / math.tanh(1.2)
+    frames = array.array("h")
+    for k in range(n):
+        frames.append(int(32767 * scale * math.tanh(1.2 * left[k] / peak)))
+        frames.append(int(32767 * scale * math.tanh(1.2 * right[k] / peak)))
+    with wave.open(out, "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(frames.tobytes())
+    print(out)
+
+
+# ------------------------------------------------------------ placeholders
+
+# Old screenshots of the passing scenarios each shot comes from, for the
+# stand-ins (never published: labelled PLACEHOLDER on every frame).
+STAND_INS = {
+    "arrive": ["pair-world-skip-partner", "pair-world-join-partner"],
+    "ride": ["pair-car-gunfight-guest-passenger", "proof-seated-partner"],
+    "world-1-ours": ["pair-traffic-lights-1", "pair-world-skip"],
+    "world-1-partner": ["pair-traffic-lights-1-partner", "pair-world-skip-partner"],
+    "listen": ["pair-scene-look-3-partner", "pair-listen-vendor-1-partner"],
+    "fight": ["pair-arms-mantis-drawn", "pair-combat-target"],
+    "gunfight": ["pair-car-gunfight-driver-partner", "pair-car-gunfight-passenger"],
+}
+
+
+def find_screenshot(clip):
+    keys = [k for k in STAND_INS if clip.startswith(k)]
+    keys.sort(key=len, reverse=True)
+    for key in keys:
+        for stem in STAND_INS[key]:
+            found = sorted(
+                glob.glob(os.path.join(ROOT, ".cache/scenarios/*", stem + ".png"))
+                + glob.glob(os.path.join(ROOT, "..", "*", ".cache/scenarios/*", stem + ".png"))
+                + glob.glob(os.path.join(ROOT, ".claude/worktrees/*/.cache/scenarios/*", stem + ".png")),
+                key=os.path.getmtime,
+            )
+            if found:
+                return found[-1]
+    return None
+
+
+def fonts():
+    caption = os.environ.get("SHOWCASE_FONT", "")
+    title = os.environ.get("SHOWCASE_TITLE_FONT", "")
+    if not (os.path.isfile(caption) and os.path.isfile(title)):
+        sys.exit("fonts: SHOWCASE_FONT and SHOWCASE_TITLE_FONT (trailer.sh sets them)")
+    return caption, title
+
+
+def esc(text):
+    """Text for drawtext's text= (inside single quotes in the graph)."""
+    return text.replace("\\", "\\\\").replace("'", "’").replace(":", "\\:").replace("%", "\\%")
+
+
+def run(command):
+    print("+ " + " ".join(shlex.quote(c) for c in command[:8]) + (" ..." if len(command) > 8 else ""), flush=True)
+    subprocess.run(command, check=True)
+
+
+def placeholders(shots, directory):
+    os.makedirs(directory, exist_ok=True)
+    caption, _ = fonts()
+    for shot in shots:
+        for clip, start in zip(shot.clips, shot.ins):
+            path = os.path.join(directory, clip + ".mkv")
+            if os.path.exists(path):
+                continue
+            length = start + shot.source_length() + 2.0
+            image = find_screenshot(clip)
+            label = f"drawtext=fontfile='{caption}':text='PLACEHOLDER  {esc(clip)}':x=w-tw-40:y=40:fontsize=34:fontcolor=white:box=1:boxcolor=red@0.75:boxborderw=12"
+            if image:
+                # A slow push in on the still: a stand-in for the motion.
+                video = ["-loop", "1", "-framerate", str(FPS), "-t", f"{length:.2f}", "-i", image]
+                graph = (f"[0:v]scale=2112:1188,crop=1920:1080:x='96*t/{length:.2f}':y='54*t/{length:.2f}',"
+                         f"setsar=1,format=yuv420p,{label}[v]")
+            else:
+                video = ["-f", "lavfi", "-i", f"testsrc2=size={W}x{H}:rate={FPS}:duration={length:.2f}"]
+                graph = f"[0:v]format=yuv420p,{label}[v]"
+            # The game's sound stand-in: a low noise bed, a tick each second.
+            audio = ["-f", "lavfi", "-i",
+                     f"anoisesrc=color=pink:amplitude=0.04:duration={length:.2f}:sample_rate={RATE}",
+                     "-f", "lavfi", "-i",
+                     f"sine=frequency=880:beep_factor=4:duration={length:.2f}:sample_rate={RATE}"]
+            graph += ";[1:a][2:a]amix=inputs=2:weights='1 0.15':normalize=0,aformat=channel_layouts=stereo[a]"
+            run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *video, *audio,
+                 "-filter_complex", graph, "-map", "[v]", "-map", "[a]",
+                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", str(FPS),
+                 "-c:a", "flac", "-t", f"{length:.2f}", path])
+
+
+# -------------------------------------------------------------------- edit
+
+GRADE = "eq=contrast=1.06:saturation=1.08:gamma=0.98,colorbalance=rs=-0.02:bs=0.03:rh=0.02:bh=-0.02,vignette=angle=PI/6"
+ACCENT = "0x2EE6C8"
+
+
+def edit(shots, settings, total, clips, stand_ins, out):
+    caption_font, title_font = fonts()
+    os.makedirs(out, exist_ok=True)
+    inputs, filters, vlabels, alabels = [], [], [], []
+
+    def source(clip):
+        for directory in (clips, stand_ins):
+            path = os.path.join(directory, clip + ".mkv")
+            if os.path.exists(path):
+                if directory == stand_ins:
+                    print(f"edit: {clip}: the placeholder", file=sys.stderr)
+                return path
+        sys.exit(f"edit: no clip {clip} in {clips} (nor a placeholder: trailer.sh placeholders)")
+
+    def add_input(path):
+        inputs.extend(["-i", path])
+        return len(inputs) // 2 - 1
+
+    def pieces(index, start, shot, tag):
+        """The clip's video and sound for the shot, piece by piece."""
+        v_parts, a_parts, src = [], [], start
+        for k, (_, length, factor) in enumerate(shot.pieces()):
+            span = length * factor
+            v = f"{tag}v{k}"
+            filters.append(f"[{index}:v]trim=start={src:.4f}:duration={span:.4f},setpts=(PTS-STARTPTS)/{factor},fps={FPS},"
+                           f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1[{v}]")
+            a = f"{tag}a{k}"
+            if factor >= 1.0:
+                tempo = ",".join(["atempo=2.0"] * int(math.log(factor, 2)) + [f"atempo={factor / 2 ** int(math.log(factor, 2)):.4f}"])
+                filters.append(f"[{index}:a]atrim=start={src:.4f}:duration={span:.4f},asetpts=PTS-STARTPTS,{tempo},"
+                               f"aresample={RATE},aformat=channel_layouts=stereo,apad,atrim=duration={length:.4f}[{a}]")
+            else:  # slowed: the bed carries it
+                filters.append(f"anullsrc=r={RATE}:cl=stereo,atrim=duration={length:.4f}[{a}]")
+            v_parts.append(f"[{v}]")
+            a_parts.append(f"[{a}]")
+            src += span
+        if len(v_parts) == 1:
+            return v_parts[0], a_parts[0]
+        filters.append("".join(v_parts) + f"concat=n={len(v_parts)}:v=1:a=0[{tag}v]")
+        filters.append("".join(a_parts) + f"concat=n={len(a_parts)}:v=0:a=1[{tag}a]")
+        return f"[{tag}v]", f"[{tag}a]"
+
+    def caption(shot, chain):
+        if not shot.caption:
+            return chain
+        a, b = 0.25, shot.length - 0.3
+        alpha = f"if(lt(t,{a + 0.2}),(t-{a})/0.2,if(gt(t,{b - 0.2}),({b}-t)/0.2,1))"
+        # Top centre, inside the title safe area: the game's HUD keeps the
+        # corners, its subtitles the bottom centre. 58 px: readable on a phone.
+        y = 110
+        return (chain + f",drawtext=fontfile='{caption_font}':text='{esc(shot.caption)}':x=(w-tw)/2:y={y}:fontsize=58:fontcolor=white"
+                f":alpha='{alpha}':shadowcolor=black@0.7:shadowx=3:shadowy=3:enable='between(t,{a},{b})'"
+                f",drawbox=x=(iw-120)/2:y={y + 80}:w=120:h=6:color={ACCENT}@0.95:t=fill:enable='between(t,{a + 0.1},{b})'")
+
+    for n_shot, shot in enumerate(shots):
+        tag = f"s{n_shot}"
+        if shot.kind == "card":
+            card = (f"color=c=0x07090c:s={W}x{H}:r={FPS}:d={shot.length},format=yuv420p,"
+                    f"drawtext=fontfile='{title_font}':text='tandem 0.4.0':x=(w-tw)/2:y=250:fontsize=130:fontcolor=white,"
+                    f"drawbox=x=(iw-360)/2:y=440:w=360:h=6:color={ACCENT}:t=fill,"
+                    f"drawtext=fontfile='{caption_font}':text='Co-op for Cyberpunk 2077':x=(w-tw)/2:y=500:fontsize=64:fontcolor=white,"
+                    f"drawtext=fontfile='{caption_font}':text='github.com/RPCU/tandem':x=(w-tw)/2:y=620:fontsize=52:fontcolor={ACCENT},"
+                    f"drawtext=fontfile='{caption_font}':text='Unofficial mod. Needs the game and Phantom Liberty.':x=(w-tw)/2:y=h-180:fontsize=38:fontcolor=0xb8c0c8,"
+                    f"fade=in:st=0:d=0.35,setsar=1[{tag}v]")
+            filters.append(card)
+            filters.append(f"anullsrc=r={RATE}:cl=stereo,atrim=duration={shot.length}[{tag}a]")
+            vlabels.append(f"[{tag}v]")
+            alabels.append(f"[{tag}a]")
+            continue
+        if shot.kind == "split":
+            halves, sounds = [], []
+            for side, (clip, start) in enumerate(zip(shot.clips, shot.ins)):
+                v, a = pieces(add_input(source(clip)), start, shot, f"{tag}h{side}")
+                filters.append(f"{v}crop={W // 2}:{H}:{W // 4}:0[{tag}c{side}]")
+                halves.append(f"[{tag}c{side}]")
+                sounds.append(a)
+            chain = f"{''.join(halves)}hstack=inputs=2,{GRADE},drawbox=x={W // 2 - 3}:y=0:w=6:h={H}:color=black:t=fill"
+            for side, label in enumerate(shot.labels):
+                chain += (f",drawtext=fontfile='{caption_font}':text='{esc(label)}':x={side * W // 2}+({W // 2}-tw)/2:y={H - 110}:fontsize=34"
+                          f":fontcolor=white:shadowcolor=black@0.7:shadowx=2:shadowy=2")
+            filters.append(caption(shot, chain) + f",format=yuv420p,setsar=1[{tag}v]")
+            # The host's sound, the partner's under it (the same moment).
+            filters.append(f"{sounds[0]}{sounds[1]}amix=inputs=2:weights='1 0.5':normalize=0[{tag}a]")
+        else:
+            v, a = pieces(add_input(source(shot.clips[0])), shot.ins[0], shot, tag)
+            chain = f"{v}{GRADE}"
+            if shot.flash:
+                chain += ",fade=in:st=0:d=0.15:color=white"
+            filters.append(caption(shot, chain) + f",format=yuv420p,setsar=1[{tag}v]")
+            filters.append(f"{a}anull[{tag}a]")
+        vlabels.append(f"[{tag}v]")
+        alabels.append(f"[{tag}a]")
+
+    fade_in, fade_out = settings["fade_in"], settings["fade_out"]
+    filters.append("".join(vlabels) + f"concat=n={len(vlabels)}:v=1:a=0,format=yuv420p,"
+                   f"fade=in:st=0:d={fade_in},fade=out:st={total - fade_out:.3f}:d={fade_out}[video]")
+    # The game's sound, shot by shot at its gain.
+    gains = "+".join(f"{s.game}*between(t,{s.start:.3f},{s.start + s.length:.3f})" for s in shots)
+    filters.append("".join(alabels) + f"concat=n={len(alabels)}:v=0:a=1,volume='0.8*({gains})':eval=frame[game]")
+    music_gains = "+".join(f"{s.music}*between(t,{s.start:.3f},{s.start + s.length:.3f})" for s in shots)
+    bed = os.path.join(out, "bed.wav")
+    music(shots, settings, total, bed)
+    bed_index = add_input(bed)
+    filters.append(f"[game]asplit=2[game1][game2]")
+    filters.append(f"[{bed_index}:a]atrim=duration={total:.3f},volume='0.6*({music_gains})':eval=frame[bed]")
+    filters.append("[game1][bed]amix=inputs=2:normalize=0:duration=first[mixed]")
+    for label in ("mixed", "game2"):
+        filters.append(f"[{label}]afade=in:st=0:d={fade_in},afade=out:st={total - fade_out:.3f}:d={fade_out}[{label}f]")
+    graph = ";\n".join(filters)
+    with open(os.path.join(out, "graph.txt"), "w", encoding="utf-8") as f:
+        f.write(graph + "\n")
+    master = os.path.join(out, "master.mkv")
+    # One pass for the picture (both versions share it), the two mixes
+    # kept lossless; then each mix to -14 LUFS (two passes of loudnorm).
+    run(["ffmpeg", "-hide_banner", "-loglevel", "warning", "-y", *inputs,
+         "-/filter_complex", os.path.join(out, "graph.txt"),
+         "-map", "[video]", "-map", "[mixedf]", "-map", "[game2f]",
+         "-c:v", "libx264", "-preset", os.environ.get("SHOWCASE_PRESET", "slow"), "-crf", "16",
+         "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", str(FPS),
+         "-c:a", "flac", "-t", f"{total:.3f}", master])
+    for stream, name in ((1, "tandem-0.4.0-trailer.mp4"), (2, "tandem-0.4.0-trailer-nomusic.mp4")):
+        measured = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-nostats", "-i", master, "-map", f"0:{stream}",
+             "-af", "loudnorm=I=-14:TP=-1:LRA=11:print_format=json", "-f", "null", "-"],
+            check=True, capture_output=True, text=True).stderr
+        m = json.loads(measured[measured.rindex("{"):measured.rindex("}") + 1])
+        loudnorm = (f"loudnorm=I=-14:TP=-1:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}"
+                    f":measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true")
+        run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", master,
+             "-map", "0:v", "-map", f"0:{stream}", "-c:v", "copy",
+             "-af", f"{loudnorm},aresample={RATE}", "-c:a", "aac", "-b:a", "192k",
+             "-movflags", "+faststart", os.path.join(out, name)])
+        print(os.path.join(out, name))
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    verb, args = sys.argv[1], sys.argv[2:]
+    timeline = os.environ.get("SHOWCASE_TIMELINE", os.path.join(HERE, "timeline.txt"))
+    shots, settings, total = read_timeline(timeline)
+    if verb == "cuts":
+        for shot in shots:
+            print(f"{shot.start:6.2f} {shot.kind:5} {' '.join(shot.clips) or '-'} {shot.caption}")
+        print(f"{total:6.2f} end")
+    elif verb == "music":
+        music(shots, settings, total, args[0] if args else os.path.join(ROOT, ".cache/showcase/out/bed.wav"))
+    elif verb == "placeholders":
+        placeholders(shots, args[0] if args else os.path.join(ROOT, ".cache/showcase/placeholders"))
+    elif verb == "edit":
+        options = {"--clips": ".cache/showcase/clips", "--placeholders": ".cache/showcase/placeholders",
+                   "--out": ".cache/showcase/out"}
+        while args:
+            key = args.pop(0)
+            if key not in options or not args:
+                sys.exit("edit [--clips DIR] [--placeholders DIR] [--out DIR]")
+            options[key] = args.pop(0)
+        paths = {k: v if os.path.isabs(v) else os.path.join(ROOT, v) for k, v in options.items()}
+        edit(shots, settings, total, paths["--clips"], paths["--placeholders"], paths["--out"])
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

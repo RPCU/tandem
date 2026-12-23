@@ -1,0 +1,116 @@
+The 0.4.0 trailer: about 30 s, six shots of real sessions of two games
+(instance a hosts, instance c joins), each filmed from one V's eyes with
+the other V in frame. No mock player, no effect that shows something the
+mod does not do. English interface throughout. The player names on screen
+are Nova (host) and Rook (guest): the test roles' own names are not used.
+
+SHOTS (kept seconds in brackets; each from a scenario that passes in game)
+
+1. Hook: arrival [3.0]                         shots/arrive.sh, from a
+   Evening at Kabuki market. Rook jogs in from 14 m and stops beside
+   Nova; Nova's view holds on Rook as it comes.
+   From: pair-world (the host's time and weather on both), pwalk.
+   Caption: PLAY NIGHT CITY TOGETHER
+
+2. The ride [4.5]                              shots/ride.sh, from c
+   Nova drives its own car along Kabuki's east road, Rook in the passenger
+   seat; Rook's view turned towards Nova at the wheel, the street passing
+   through the windscreen.
+   From: proof-seated, pair-car-gunfight (seats), drive.pilot.
+   Caption: RIDE IN YOUR PARTNER'S CAR
+
+3. One world, two screens [4.0, split]         shots/world.sh, from a and c
+   Both games at a crossing in the rain the host set; side by side, the
+   same moment: each V looking at the other, the same lights and rain.
+   From: pair-world, pair-traffic-lights.
+   Caption: SAME STREETS. SAME RAIN. BOTH SCREENS.
+
+4. Listening in [4.5]                          shots/listen.sh, from c
+   Nova talks to Viktor at his clinic; Rook stands behind and hears it,
+   the game's subtitles on Rook's screen.
+   From: pair-listen-host.
+   Caption: HEAR EACH OTHER'S CONVERSATIONS
+
+5. Side by side [4.0]                          shots/fight.sh, from a
+   Gangers attack both Vs in the open; Nova's view with Rook firing beside
+   it at the same gangers.
+   From: pair-combat-target, pair-aggro.
+   Caption: FIGHT SIDE BY SIDE
+
+6. The car gunfight [6.5, strongest last]      shots/gunfight.sh, from a
+   Nova at the wheel of its parked car, Rook its passenger leaning out of
+   the window and shooting a ganger down, then Nova drawing too. A slow
+   (0.5x) second on Rook's shots, the edit's own and nothing else.
+   From: pair-car-gunfight.
+   Caption: SHOOT FROM ONE CAR
+
+End card [4.0]: tandem 0.4.0 / Co-op for Cyberpunk 2077 /
+github.com/RPCU/tandem / Unofficial mod. Needs the game and Phantom Liberty.
+
+Reserve, only if it works on the day: a revive (Rook downed, Nova lifts it
+with the game's Revive prompt). Revives between two real games have never
+run (revive-* are mock scenarios): if it fails once, it is not in the cut.
+
+Left out: anything with a romance or nudity, Japantown's walkway (a near
+nude billboard), the mock player, debug text (the co-op notices of a join
+come before the recording starts).
+
+RUNNING A SHOT
+
+  tools/showcase/shoot.sh prep               once: both instances stopped,
+                                             the shoot's settings written
+  tools/showcase/shoot.sh SHOT [TAKE]        set up, record, fetch the clip
+                                             (.cache/showcase/clips/SHOT-TAKE.mkv)
+
+Each shot is a scenario file (tools/showcase/shots/SHOT.sh) run by
+tools/scenario.sh (TANDEM_SCENARIO_DIR): its test reset, the partner's join,
+its checks. A shot whose scenario fails keeps no clip worth using. The set
+up comes first (place, hour, weather, weapons), then the recording, then
+the movement by the pilot (a gamepad, so it moves like a person: walk,
+drive, face, fire), then a few seconds more.
+
+  Hour     cmd skip ask 3 / pcmd skip accept: the co-op time skip, both
+           clocks 3 h on (the save's afternoon becomes the evening).
+  Weather  cmd weather mod 24h_weather_rain (as a weather mod sets it); the
+           guest blends to the host's weather over 10 s.
+  Outfit   the save's own clothes (both Vs clothed; no command needed).
+  Weapons  cmd test give Items.Preset_Lexington_Default (drawn).
+  Police   cmd police off on both (no NCPD in the gunfights).
+
+RECORDING (record.sh)
+
+  Instances: INSTANCE_DISPLAY=headless INSTANCE_SIZE=1920x1080
+  INSTANCE_FPS=60 INSTANCE_SOUND=null; prep writes 1920x1080, textures High,
+  English, master volume 100, the game's music, car radio and radioport at
+  0. Two games at 1080p60 may not fit anya's 16 GB of VRAM: then both
+  lower together (SHOWCASE_SIZE=1600x900, or SHOWCASE_TEXTURES=Medium at
+  prep), or the shots filmed from one game are taken with the other at
+  1280x720 by hand (tools/instance.sh settings), the split screen last.
+
+  Picture: gamescope's PipeWire node (headless: no window, nothing of the
+  desktop), read by GStreamer's pipewiresrc. Sound: the instance's null
+  sink's monitor (tandem-NAME.monitor), the game's sound alone. H.264 (VA-API,
+  QP 16) and FLAC in Matroska on the game machine, fetched afterwards.
+
+  The desktop: not needed by a headless instance. When a nested one is
+  wanted, record.sh desktop names the live Wayland display and Sway socket
+  from the sockets Sway listens on (not from an old process's environment).
+
+EDIT (edit.py, timeline.txt, music.py)
+
+  timeline.txt holds every cut, speed, caption and the end card; a reshot
+  clip of the same name drops in and edit.py rebuilds the whole trailer.
+  Cuts on the beat of a 120 BPM bed (music.py, synthesised: ours, MIT like
+  the repository, no sample), an impact on each cut, a riser into the last
+  shot; the game's sound under it (louder under Viktor's lines, the bed
+  lower). Colour: one grade on every clip. Fades in and out. Captions at
+  the top centre (the HUD keeps the corners, subtitles the bottom), 58 px
+  with an accent bar; the split's halves named at their bottom. Fonts: IBM Plex Sans SemiBold (captions) and Orbitron Bold
+  (title), both SIL Open Font Licence 1.1, from nixpkgs.
+
+  Outputs (.cache/showcase/out): tandem-0.4.0-trailer.mp4 (bed and game)
+  and tandem-0.4.0-trailer-nomusic.mp4 (game only): 1920x1080, 60 fps,
+  H.264 High, AAC 48 kHz 192 kbit/s, -14 LUFS integrated, -1 dBTP.
+
+  Try it before the shoot: tools/showcase/placeholders.sh makes stand-in
+  clips (old screenshots, labelled PLACEHOLDER, and test tones).

@@ -1,0 +1,85 @@
+# The trailer's shots share this (tools/showcase/shots.txt): sourced by
+# each shot, itself sourced by tools/scenario.sh (TANDEM_SCENARIO_DIR), so
+# the scenario helpers are at hand (ensure, partner_join, at, pat, pwalk,
+# take_car, cmd, pcmd, expect, pause).
+# shellcheck shell=bash disable=SC2154,SC2034
+take=${SHOWCASE_TAKE:-1}
+recording=()
+
+# The session every shot starts from: our game hosts as Nova, the partner
+# joins as Rook (the test roles' names are not shown); scene_test on both
+# so no shot restarts a game for its keys. Both immortal (a take is not
+# lost to a stray shot), the police kept out, the hour 3 h on by the co-op
+# time skip (the save's afternoon is the evening on both clocks).
+showcase_session() {
+  ensure host name=Nova scene_test=on
+  PARTNER_KEYS="name=Rook scene_test=on"
+  partner_join
+  cmd god on
+  pcmd god on
+  cmd police off
+  expect 'police: off for the test' 5
+  pcmd police off
+  if [ "${SHOWCASE_SKIP:-3}" != 0 ]; then
+    mark
+    pmark
+    cmd skip ask "${SHOWCASE_SKIP:-3}"
+    expect 'activities: asked to skip [0-9]+ -> [0-9]+ s' 5
+    expect_partner 'activities: player 1 asks to skip' 10
+    pcmd skip accept
+    expect 'activities: time skip [0-9]+ of player 1 ended: applied' 20
+    pause 30 # settle: the skip's loading screen and the partner's 10 s blend to our weather (pair-world)
+  fi
+}
+
+# The instance a side runs on.
+instance_of() { if [ "$1" = partner ]; then echo "$partner"; else echo "${TANDEM_INSTANCE:-a}"; fi; }
+
+# rec_start ours|partner...: these games' pictures and sounds recorded,
+# each into SHOT-TAKE-SIDE.
+rec_start() {
+  local side
+  for side in "$@"; do
+    tools/showcase/record.sh start "$(instance_of "$side")" "$name-$take-$side" || fail "no recording on $side's game"
+    recording+=("$side")
+  done
+}
+
+# rec_stop: every recording of this shot closed and copied here
+# (.cache/showcase/clips/SHOT-TAKE-SIDE.mkv).
+rec_stop() {
+  local side
+  for side in "${recording[@]}"; do
+    tools/showcase/record.sh stop "$(instance_of "$side")" || true
+    tools/showcase/record.sh fetch "$(instance_of "$side")" "$name-$take-$side" || fail "the $side clip did not come back"
+  done
+  recording=()
+}
+# A shot that fails mid-take leaves no recorder running on the game machine.
+trap 'for s in "${recording[@]}"; do tools/showcase/record.sh stop "$(instance_of "$s")" >/dev/null 2>&1 || true; done; mirrors_stop; relay_stop' EXIT
+
+# pilot_bg ours|partner FILE: a routine of the shot's own (written under
+# $out) run by that game's pilot in the background; $! its pid.
+pilot_file() {
+  mkdir -p "$out"
+  cat >"$out/$1.pilot"
+  echo "$out/$1.pilot"
+}
+pilot_bg() {
+  if [ "$1" = partner ]; then
+    pgame pilot run "$2" >"$out/pilot-partner-$(basename "$2" .pilot).log" 2>&1 &
+  else
+    $game pilot run "$2" >"$out/pilot-$(basename "$2" .pilot).log" 2>&1 &
+  fi
+}
+
+# A spot DIST m ahead of SPOT and SIDE m to its right (forward is
+# (-sin yaw, cos yaw)), with yaw YAW: "x y z yaw".
+offset() {
+  spot "$1" | awk -v f="$2" -v s="$3" -v w="${4:-}" '{
+    r = $4 * atan2(1, 1) / 45; fx = -sin(r); fy = cos(r)
+    printf "%.2f %.2f %.2f %s\n", $1 + f * fx + s * fy, $2 + f * fy - s * fx, $3, (w == "" ? $4 : w)
+  }'
+}
+# The yaw from A to B ("x y ..." each): the yaw that faces B from A.
+yaw_to() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.0f\n", atan2(-(q[1] - p[1]), q[2] - p[2]) * 45 / atan2(1, 1) }'; }
