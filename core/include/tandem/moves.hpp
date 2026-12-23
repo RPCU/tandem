@@ -110,4 +110,25 @@ bool StillHeld(bool held, float at, float now);
 // The car our own V is mounted to is teleported every other frame while a
 // body of ours waits to spawn (§13.141), unless that hold is off.
 bool RideTeleports(bool holdOff, std::int32_t waiting, std::int32_t frames);
+
+// The ride's frame (vehicles.md, "The ride's frame"): one mover a frame for
+// the car our V rides in, the early move (PreBuckets) or MoveBody
+// (PostBuckets), the early move deciding first. MoveBody's move is drawn the
+// next frame, the early move's the same frame: taken over at once, the car
+// made two frames' steps in one (36.7 m/s on the camera watch at each ride's
+// start, ride 71, 2026-12-23). The early move starts a frame behind, where
+// MoveBody's last move was going, and sheds that frame over kCatchUpS
+// (smoothstep: at 18 m/s and 30 fps, 3.6 m/s² at most). Handed back, the car
+// stands one frame (MoveBody's move lands the next): each hand-back is said.
+inline constexpr float kCatchUpS = 1.0f;
+struct CatchUp {
+  float t = kCatchUpS; // seconds since the takeover; kCatchUpS: caught up
+  // A frame of the early move: `continued` when it placed the car the frame
+  // before, `step` this frame's seconds. The share of a frame's step it
+  // draws the car behind its view: 1 at a takeover, 0 once caught up.
+  float Lag(bool continued, float step);
+};
+// Where to aim: `view` less `lag` of the way back to `before` (the view of
+// the frame before; at a takeover, MoveBody's last target).
+inline float Behind(float view, float before, float lag) { return view - lag * (view - before); }
 } // namespace tandem::moves

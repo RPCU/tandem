@@ -75,13 +75,16 @@ void ForgetRideCars();
 // deleted, released or unseated in between is left alone). Any thread.
 void RideEarlyFor(const RED4ext::Handle<RED4ext::ent::Entity> &car, std::uint32_t owner);
 // Whether this frame's PreBuckets moved this car: the script does not move it
-// again in its tick.
+// again in its tick. One mover a frame: PreBuckets decides first and says a
+// decline after a frame it moved (a hand-back, logged and counted) before
+// the script's tick asks here.
 bool RideMovedEarly(const RED4ext::ent::Entity *car);
 // How far x, y, z is from where this frame's PreBuckets moved this car; -1
 // when it did not move it this frame. The script's move error with the early
 // move on: the body against the early move's own target, not the last tick's.
 float RideEarlyMiss(const RED4ext::ent::Entity *car, float x, float y, float z);
-// `ride early: on, N moved, skipped: …` since the switch was set.
+// `ride early: on, N moved, skipped: …; N taken over from MoveBody, N
+// handed back to it; …` since the switch was last set.
 std::string RideEarlyReport();
 
 // (test: "vehicle camera watch on|off") the camera watch; false when it
@@ -89,9 +92,12 @@ std::string RideEarlyReport();
 // on foot, nothing read).
 bool WatchRideCamera(bool on);
 void RideCameraCar(const RED4ext::Handle<RED4ext::ent::Entity> &car);
-// The script's move of a car (TandemWheels.Move) to x, y, z, counted when it
-// is the watched one: the camera watch's moves per drawn frame. Any thread.
-void CountScriptMove(const RED4ext::ent::Entity *car, float x, float y, float z);
+// The script's move of a car (TandemWheels.Move) to x, y, z turned i, j, k, r,
+// counted when it is the watched one: the camera watch's moves per drawn
+// frame; kept when it is the asked one: where the early move takes over
+// from (moves::CatchUp). Any thread.
+void CountScriptMove(const RED4ext::ent::Entity *car, float x, float y, float z, float i, float j,
+                     float k, float r);
 // (test: "vehicle camera dump [N]") the next N drawn frames (60 by default)
 // one line each, `ride dump: …`: the camera and our V in the car along,
 // across and up, the car's speed and acceleration, where it is drawn less

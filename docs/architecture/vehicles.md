@@ -385,7 +385,20 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   (`jumped`). A car running an engine command (`IsExecutingAnyCommand`:
   `vehicleMoveSystem` runs in PreBuckets beside our update, on another
   worker) is not asked: MoveBody moves it in PostBuckets. Which frame was
-  moved early is keyed on the engine frame (`Runtime::EngineFrame`). The
+  moved early is keyed on the engine frame (`Runtime::EngineFrame`). One
+  mover a frame: PreBuckets decides first, MoveBody moves the car in any
+  frame it did not. MoveBody's move is drawn the next frame, the early
+  move's the same frame (early off, seen = the previous frame's draw on
+  every frame; on, seen = draw: riderec-61/62). So a takeover from MoveBody
+  starts a frame behind, at MoveBody's last target, and sheds that frame
+  over `moves::kCatchUpS` (1 s, smoothstep: `moves::CatchUp`; 3.6 m/s² at
+  most at 18 m/s and 30 fps); a hand-back (a frame declined after one moved
+  early: getting out, the driver leaving, a refusal) stands one frame and
+  is logged (`ride early: engine frame N: WHY: the car handed back to
+MoveBody`, the first 10 at info) and counted (`taken over`, `handed
+back`). `vehicle ride early on` while on keeps the ask: clearing it
+  declined the next frame, drawn as both steps in one (36.7 m/s, ride 71 at
+  18 m/s, 2026-12-23). The
   cars' weak handles are let go at the world's detach and at
   `Runtime::Stop` (`ForgetRideCars`). The camera watch (`vehicle camera watch on|off`)
   reads, in PreRenderUpdate (`[U]/TandemRideFrame/CameraWatch`), the active
