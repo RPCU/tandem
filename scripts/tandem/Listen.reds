@@ -44,6 +44,8 @@ public class TandemListenScene {
   // 2: its owner's choice hub holds it.
   public let flags: Int32;
   public let hubSaid: Bool;
+  // Since when its hub holds it (our tick's clock; 0: not, or said).
+  public let hubAt: Float;
 }
 
 public class TandemListen {
@@ -51,6 +53,8 @@ public class TandemListen {
   private let m_story: wref<TandemStorySystem>;
   // 0 off, 1 on, 2 with the actors' bodies (TandemStory.SceneReplay).
   private let m_mode: Int32;
+  // Our tick's clock as last told (Tick).
+  private let m_now: Float;
 
   // Ours: the play the players near hear (0: none), the NPCs whose bodies
   // and faces are read, our subtitle board's listeners.
@@ -418,11 +422,32 @@ public class TandemListen {
     if begins {
       TandemNative.Log(s"listen: \(this.m_story.NameOf(event.player))'s conversation \(event.line) begins (play \(event.hash), \(event.duration) s in): we listen in");
     }
-    // Their choice is theirs: we read the lines, not the options.
-    if (event.flags & 2) != 0 && !scene.hubSaid {
-      scene.hubSaid = true;
-      TandemDegraded.Fallback("listen hub", s"\(this.m_story.NameOf(event.player))'s conversation waits on their choice: its subtitles only");
-      TandemNative.Log(s"listen: \(this.m_story.NameOf(event.player)) chooses: their options are theirs");
+    // Their choice is theirs: its options reach us only as the host's hub
+    // on a guest near the host (Dialogue.reds); else we read the lines and
+    // their pick (HubTick).
+    if (event.flags & 2) != 0 && !scene.hubSaid && scene.hubAt <= 0.0 {
+      scene.hubAt = MaxF(this.m_now, 0.001);
+    }
+  }
+
+  // A scene held by its owner's hub: the host's hub shown here within
+  // kHubShownWait s (a guest near the host: Dialogue.reds), else its options
+  // are not ours to see: said once a play (`listen hub`).
+  private func HubTick(now: Float) -> Void {
+    for scene in this.m_scenes {
+      if !scene.hubSaid && scene.hubAt > 0.0 {
+        let dialogue = this.m_story.Dialogue();
+        if IsDefined(dialogue) && dialogue.HostHubShown() {
+          scene.hubSaid = true;
+          scene.hubAt = 0.0;
+          TandemNative.Log(s"listen: \(this.m_story.NameOf(scene.owner)) chooses: their options are shown here (the host's hub)");
+        } else if now - scene.hubAt >= 2.0 {
+          scene.hubSaid = true;
+          scene.hubAt = 0.0;
+          TandemDegraded.Fallback("listen hub", s"\(this.m_story.NameOf(scene.owner))'s conversation waits on their choice: its lines and their pick only");
+          TandemNative.Log(s"listen: \(this.m_story.NameOf(scene.owner)) chooses: their options are theirs");
+        }
+      }
     }
   }
 
@@ -453,6 +478,17 @@ public class TandemListen {
     }
     this.m_scenes = scenes;
     TandemNative.Log(s"listen: \(this.m_story.NameOf(owner))'s conversation is over here");
+  }
+
+  // That NPC acts in a conversation we listen in on (its owner's V talks
+  // with it): our own copy of it is not lent to our V (Npcs.reds LendNear).
+  public func Acts(npc: Uint32) -> Bool {
+    for actor in this.m_actors {
+      if actor.npc == npc {
+        return true;
+      }
+    }
+    return false;
   }
 
   private func FindActor(owner: Uint32, npc: Uint32) -> ref<TandemListenActor> {
@@ -511,6 +547,8 @@ public class TandemListen {
   // Five times a second: each actor's copy drawn in the owner's pose, its
   // face as the owner's game moves it (scene_rigs; off: its own, said).
   public func Tick(now: Float) -> Void {
+    this.m_now = now;
+    this.HubTick(now);
     if this.m_mode == 0 || ArraySize(this.m_actors) == 0 || now - this.m_lastTick < 0.2 {
       return;
     }

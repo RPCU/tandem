@@ -1137,6 +1137,7 @@ bool Runtime::HeldNotStalled(std::uint64_t now) const {
 }
 
 void Runtime::NoteEngineFrame() {
+  m_engineFrame.fetch_add(1, std::memory_order_relaxed);
   const auto now = net::NowUs();
   const auto last = m_lastEngineFrameUs.exchange(now, std::memory_order_relaxed);
   if (last == 0 || now < last)
@@ -2274,6 +2275,30 @@ std::vector<std::pair<proto::TrafficSpawn, proto::TrafficStatus>> Runtime::Share
       status = it->second;
     out.emplace_back(spawn, status);
   }
+  return out;
+}
+
+std::vector<Runtime::TrafficRecordEntry> Runtime::TrafficRecord() {
+  std::lock_guard _(m_lock);
+  std::vector<TrafficRecordEntry> out;
+  out.reserve(m_sharedTraffic.size());
+  for (const auto &[id, spawn] : m_sharedTraffic) {
+    proto::TrafficStatus status{
+        .id = id, .flags = static_cast<std::uint16_t>(spawn.flags & proto::kTrafficStatusMask)};
+    if (const auto it = m_trafficStatus.find(id); it != m_trafficStatus.end())
+      status = it->second;
+    const auto owner = m_trafficOwners.find(id);
+    out.push_back(
+        {.spawn = spawn,
+         .status = status,
+         .owner = owner != m_trafficOwners.end() ? owner->second : proto::TrafficOwner(id),
+         .shown = m_trafficShown.contains(id)});
+  }
+  // An owner the record names for one it no longer lists (TrafficOwnerOf
+  // answers it too).
+  for (const auto &[id, owner] : m_trafficOwners)
+    if (!m_sharedTraffic.contains(id))
+      out.push_back({.spawn = {.id = id}, .status = {.id = id}, .owner = owner, .shown = false});
   return out;
 }
 

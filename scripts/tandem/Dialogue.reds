@@ -169,6 +169,11 @@ public class TandemDialogue {
     return this.m_sentOpen;
   }
 
+  // Guest: the host's hub is shown on our screen now (PresentHub).
+  public func HostHubShown() -> Bool {
+    return this.m_shown;
+  }
+
   // UIGameData (true) or UIInteractions (false).
   private func Board(game: Bool) -> ref<IBlackboard> {
     let system = GameInstance.GetBlackboardSystem(this.m_game);

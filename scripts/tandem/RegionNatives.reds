@@ -117,11 +117,18 @@ public native class TandemRegions extends IScriptable {
   // DeathsNear: how many lie within `radius`. Bodies: the deaths whose body
   // we show with our V there (`shown`: the ones we show now).
   public static native func Placed(npc: Uint32, entity: EntityID)
+  // The NPCs of one community entry (regions.md §3): PlacedFree, the member
+  // id of the entry (TandemPlaced.IdOf) our new NPC is named under, none
+  // other shared carries nor `ours` (the ids our own NPCs carry), none dead
+  // (undefined: every one taken); OfEntry, a member id is the entry's.
+  public static native func PlacedFree(npc: Uint32, entry: EntityID, ours: array<EntityID>) -> EntityID
+  public static native func OfEntry(member: EntityID, entry: EntityID) -> Bool
   public static native func PlacedOf(npc: Uint32) -> EntityID
-  // Another NPC still shared carries that entity, run or announced by our
-  // game, whoever runs it now (core regions::PlacedHolder).
-  public static native func PlacedTaken(npc: Uint32, entity: EntityID) -> Bool
   public static native func DiedBy(entity: EntityID) -> Uint32
+  // The deaths of an entry's members: whose game ran one (the host's if any;
+  // 0: none), how many (our copies of them all go by the entry's id).
+  public static native func EntryDiedBy(entry: EntityID) -> Uint32
+  public static native func EntryDeaths(entry: EntityID) -> Int32
   public static native func TakeDeaths() -> array<TandemDeath>
   public static native func DeathsNear(x: Float, y: Float, z: Float, radius: Float) -> Int32
   public static native func Bodies(x: Float, y: Float, z: Float, shown: array<EntityID>) -> array<TandemDeath>

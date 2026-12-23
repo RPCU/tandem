@@ -651,6 +651,18 @@ public:
   bool IsTrafficShared(proto::TrafficId id);
   // Who runs a shared vehicle (0: not one the session knows).
   proto::PlayerId TrafficOwnerOf(proto::TrafficId id);
+  // The session's record in one piece, for the scripts' check: every vehicle
+  // it knows, whether we show it as a proxy (SharedTraffic's), and who runs
+  // it (TrafficOwnerOf's), all from one snapshot of the net thread's: the
+  // shown list then the owners, read apart, could straddle a replace (a car
+  // just given read as an orphan, fixj 2026-12-23).
+  struct TrafficRecordEntry {
+    proto::TrafficSpawn spawn;
+    proto::TrafficStatus status;
+    proto::PlayerId owner{};
+    bool shown{};
+  };
+  std::vector<TrafficRecordEntry> TrafficRecord();
   // Our V's wanted level, game -> net (newest only); everyone else's.
   void SubmitLocalHeat(const proto::Heat &heat);
   std::optional<proto::Heat> TakeLocalHeat();
@@ -945,6 +957,9 @@ public:
   // the world streaming). Within the last second: the game runs
   // (HeldNotStalled, below).
   void NoteEngineFrame();
+  // The engine frames counted since the start (never reset; 0: none yet):
+  // the frame a script tick runs in (ScriptTickBegin, observer::TickTwice).
+  std::uint64_t EngineFrame() const { return m_engineFrame.load(std::memory_order_relaxed); }
   static constexpr std::uint32_t kAfterPauseFrames = 30;
   // The game's loading screen (tandem/observer.hpp LoadingShown): a sign
   // of it, from its controllers' script (Loading.reds; any thread, an
@@ -1158,6 +1173,7 @@ private:
   std::atomic<std::uint64_t> m_loadingSignUs{0}; // NoteLoadingSign
   std::atomic<std::uint64_t> m_skipSignUs{0};    // NoteSkipSign
   std::atomic<std::uint32_t> m_engineFrames{0};
+  std::atomic<std::uint64_t> m_engineFrame{0}; // EngineFrame
   std::atomic<std::uint64_t> m_engineLongestUs{0};
   // After our pause menu closes: the engine's frames left to time (0: none),
   // the first one's length and the longest (main thread only).

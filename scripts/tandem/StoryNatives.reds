@@ -93,6 +93,16 @@ public native struct TandemCarryDone {
   native let completed: Bool;
 }
 
+// A new V's opening watch after a tick (OpeningStep): its verdict (0 it
+// goes on, 1 it let our V go, 2 no sign of it in 30 s, 3 past 10 min: the
+// arrival given up) and the watch's state to keep.
+public native struct TandemOpeningStep {
+  native let verdict: Int32;
+  native let held: Bool;
+  native let freeSince: Float;
+  native let longPast: Bool;
+}
+
 public native struct TandemStoryEvent {
   // 1 in the session (player: us, hash: the host), 2 session ended,
   // 3 player joined, 4 player left;
@@ -534,6 +544,11 @@ public native class TandemStory extends IScriptable {
   // ended before the welcome while that join goes on.
   public static native func HoldsEarly(you: Uint32, role: Int32, arriving: Bool) -> Bool;
   public static native func JoinGoesOn(role: Int32, state: Int32) -> Bool;
+  // A new V's opening watched (Story.reds OpeningTick): it holds our V (a
+  // scene at tier 3 up, no player, a workspot, a car, the game's cover);
+  // a tick's step (`wasHeld`, `freeSince`, `longPast`: the watch so far).
+  public static native func OpeningHolds(tier: Int32, player: Bool, seated: Bool, mounted: Bool, covered: Bool) -> Bool;
+  public static native func OpeningStep(wasHeld: Bool, freeSince: Float, longPast: Bool, held: Bool, now: Float, since: Float) -> TandemOpeningStep;
   // A leave without the trip home (gates::Stranded): 0 where our story has
   // our V, 1 past one of its gates, 2 in a host's prefab our world dropped.
   public static native func Stranded(ours: Int32, lifted: Bool, grounded: Bool, joined: Bool, jWatson: Bool, jDogtown: Bool) -> Int32;

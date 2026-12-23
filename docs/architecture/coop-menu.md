@@ -130,7 +130,8 @@ yet run in game**).
   waits for ever on its 200 ms pause node, the opening never begins: a black
   screen at tier 5 (coop-new-guest, all lifepaths, 2026-12-22). Frozen at
   its first tier change it would stop half way (tier 3 until a choice). So
-  (`WatchOpening`, `OpeningTick`, a script rule for 0.4.0, a core one after):
+  (`WatchOpening`, `OpeningTick`; its rules core's, `story::OpeningHolds`
+  and `story::OpeningStep`, with their doctests):
   - the opening runs untouched, saving locked from the load; the session's
     story events wait in the plugin's queue (the host's journal, facts,
     restrictions are not laid over it) and the arrival waits, its 90 s not

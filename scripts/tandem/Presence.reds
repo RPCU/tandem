@@ -359,13 +359,14 @@ public class TandemPresenceSync {
     return this.m_photo;
   }
 
-  // proto::kPresence*: 1 in a menu, 2 in photo mode, 4 in combat.
+  // proto::kPresence*: 1 in a menu (or reading a tutorial popup that stops
+  // the game: TandemSystem.PopupPauses), 2 in photo mode, 4 in combat.
   private func SendOurs() -> Void {
     if !TandemNative.IsStarted() {
       return;
     }
     let flags = 0;
-    if this.m_menu {
+    if this.m_menu || TandemSystem.PopupPauses(this.m_game) {
       flags += 1;
     }
     if this.m_photo {

@@ -133,23 +133,28 @@ public class TandemLedger {
     if !EntityID.IsDefined(id) {
       return false;
     }
-    let by = TandemRegions.DiedBy(id);
+    let by = TandemRegions.EntryDiedBy(id);
     if by == 0u {
       return false;
     }
     // One death, one of ours: a community's entry may post several NPCs
-    // under one name, and the others of it live on.
+    // under one name (each in the ledger by a member id of its own), and
+    // as many of ours are kept out as died, the others of it live on.
     // The same body, hidden already, is not buried again (each share round
     // buried it anew: ledger-guest 2026-12-01, one NPC kept out 40 times).
+    let kept = 0;
     let i = 0;
     while i < ArraySize(this.m_keptIds) {
       if this.m_keptIds[i] == id && this.m_keptOwn[i] != npc.GetEntityID() && IsDefined(GameInstance.FindEntityByID(this.m_game, this.m_keptOwn[i])) {
-        return false;
+        kept += 1;
       }
       if this.m_keptIds[i] == id && this.m_keptOwn[i] == npc.GetEntityID() && this.m_keptBody[i] == npc {
         return false;
       }
       i += 1;
+    }
+    if kept >= TandemRegions.EntryDeaths(id) {
+      return false;
     }
     return by == 1u || !TandemLedger.QuestNpc(npc);
   }
@@ -178,10 +183,12 @@ public class TandemLedger {
     return TandemNpcRules.StoryNpc(npc.IsQuest(), affiliation, priority);
   }
 
+  // One slot per body of ours kept out: the NPCs of a community entry go by
+  // one id, as many kept as died.
   public func NoteBuried(id: EntityID, body: ref<ScriptedPuppet>, by: Uint32) -> Void {
     let own = body.GetEntityID();
     let i = 0;
-    while i < ArraySize(this.m_keptIds) && this.m_keptIds[i] != id {
+    while i < ArraySize(this.m_keptIds) && !(this.m_keptIds[i] == id && this.m_keptOwn[i] == own) {
       i += 1;
     }
     if i < ArraySize(this.m_keptIds) {

@@ -2,9 +2,9 @@
 
 // The death ledger (docs/architecture/regions.md §14): the placed NPCs that
 // died in the session, so that the same dead stay dead in every game, also
-// where its player was not there to see it. An NPC is in it by its entity's
-// static id, the same in every game (proto::NpcPlaced); the random crowd
-// never is.
+// where its player was not there to see it. An NPC is in it by the id its
+// owner named (proto::NpcPlaced: a member id of its entity's or community
+// entry's, regions::OfEntry); the random crowd never is.
 //
 //   Deaths   the ledger as one endpoint has it: the host's is the record
 //            (it stamps and orders every death), a guest's what it heard.
@@ -49,6 +49,17 @@ public:
   // dead to knocked out: npcs::BodyTakes).
   bool Takes(const proto::NpcDeath &death) const;
   const proto::NpcDeath *Find(std::uint64_t entity) const;
+  // The deaths of a community entry's members (regions::OfEntry: each NPC
+  // of an entry with a count is in the ledger by its own member id, and our
+  // own copies of them all go by the entry's): how many, and whose game
+  // ran one of them (the host's if it ran any, as a quest NPC of ours is
+  // kept out only for the host's: else the oldest's; kNoPlayer: none).
+  struct EntryDeaths {
+    std::size_t count{};
+    proto::PlayerId by{proto::kNoPlayer};
+    friend bool operator==(const EntryDeaths &, const EntryDeaths &) = default;
+  };
+  EntryDeaths OfEntry(std::uint64_t entry) const;
   // Oldest first, as a late joiner is told.
   std::vector<proto::NpcDeath> InOrder() const;
   // The same on the host and on a guest that heard everything.

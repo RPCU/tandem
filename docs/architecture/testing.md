@@ -1640,9 +1640,13 @@ off: …` line (`cmd engine` asked of a running game first) and fails when
 ## CI
 
 GitHub Actions (`.github/workflows/ci.yaml`) builds and tests every push to
-any branch of `RPCU/tandem` and every pull request, and when run by hand
-("Run workflow"; `tests: false` only builds); a newer push cancels the
-older run of the same ref. Branches are merged into `main` with
+any branch of `RPCU/tandem` and every pull request from a fork, and when run
+by hand ("Run workflow"; `tests: false` only builds); a newer push cancels
+the older run of the same ref. A pull request from a branch of
+`RPCU/tandem` is checked by that branch's push run (its pull_request run
+skips every job, so each commit is built once): it tests the branch head, not its
+merge with `main`, so a branch far behind `main` is merged or rebased onto
+it before its run is trusted. Branches are merged into `main` with
 `gh pr merge --rebase` once every job is green. The laptop does not run the
 C++ builds (`AGENTS.md`, Git).
 

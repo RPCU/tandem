@@ -107,8 +107,8 @@ constexpr Info kCatalogue[] = {
     {"wanted stars", Degraded, Fallback,
      "a wanted partner's stars are written as a number, not drawn in the game's art"},
     {"placed entry shared", Degraded, Fallback,
-     "an NPC shares its community entry with another placed one: shared as an ordinary NPC, no "
-     "twin, its death not kept"},
+     "every member id of an NPC's community entry is taken: shared as an ordinary NPC, no twin, "
+     "its death not kept"},
     {"corpse pose", Degraded, Fallback,
      "a body's ragdoll was not read or laid: its copy lies as its own ragdoll left it"},
     {"limb cut unshared", Degraded, Fallback,
@@ -204,7 +204,8 @@ constexpr Info kCatalogue[] = {
     {"held device unshared", Degraded, Fallback,
      "a device in a V's hands is no sensor device: the other games' copies do not turn with it"},
     {"listen hub", Degraded, Fallback,
-     "a conversation listened in waits on its speaker's choice: its subtitles only, not the hub"},
+     "a conversation listened in waits on its speaker's choice: its lines and the pick, not the "
+     "options"},
     {"listen face", Degraded, Fallback,
      "an NPC of a conversation listened in: its body follows, its face stays its own"},
     {"own crowd kept", Degraded, State,
@@ -391,6 +392,10 @@ constexpr Info kCatalogue[] = {
     {"conversation not judged", Degraded, Fallback,
      "a side character's conversation met as our V fast travelled was not started: where our V "
      "landed was not known yet"},
+    // natives.cpp ScriptTickBegin: TandemSystem's tick twice in one engine
+    // frame, frame after frame (observer::TickTwice): a second chain.
+    {"tick twice", Degraded, Fallback,
+     "co-op's tick ran twice in every frame: everything it does ran twice"},
 };
 
 std::size_t OrderOf(std::string_view id) {

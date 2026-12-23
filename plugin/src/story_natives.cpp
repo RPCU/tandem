@@ -173,6 +173,16 @@ struct TandemCarryDone {
   bool completed{};
 };
 
+// A new V's opening watch after a tick (TandemStory.OpeningStep;
+// story::OpeningStep): its verdict and the watch's state to keep.
+struct TandemOpeningStep {
+  std::int32_t verdict{};
+  bool held{};
+  float freeSince{};
+  bool longPast{};
+};
+static_assert(alignof(TandemOpeningStep) <= 8, "the script VM aligns struct locals to 8");
+
 // One running pin of the host's world (an airdrop): its marker (journal
 // path hash) and where it stands.
 struct TandemActivityAt {
@@ -2585,6 +2595,20 @@ struct TandemStory : Red::IScriptable {
   static bool JoinGoesOn(std::int32_t role, std::int32_t state) {
     return story::JoinGoesOn(role, state);
   }
+  // A new V's opening watched (story::OpeningHolds, story::OpeningStep).
+  static bool OpeningHolds(std::int32_t tier, bool player, bool seated, bool mounted,
+                           bool covered) {
+    return story::OpeningHolds(tier, player, seated, mounted, covered);
+  }
+  static TandemOpeningStep OpeningStep(bool wasHeld, float freeSince, bool longPast, bool held,
+                                       float now, float since) {
+    story::OpeningWatch watch{.held = wasHeld, .freeSince = freeSince, .longPast = longPast};
+    const auto verdict = story::OpeningStep(watch, held, now, since);
+    return {.verdict = verdict,
+            .held = watch.held,
+            .freeSince = watch.freeSince,
+            .longPast = watch.longPast};
+  }
   // A leave without the trip home (gates::Stranded): 0 where our story has
   // it, 1 past one of its gates, 2 in a host's prefab our world dropped.
   static std::int32_t Stranded(std::int32_t ours, bool lifted, bool grounded, bool joined,
@@ -2968,6 +2992,13 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemActivityAt, "TandemActivityAt", {
   RTTI_PROPERTY(z);
 });
 
+RTTI_DEFINE_CLASS(tandem::plugin::TandemOpeningStep, "TandemOpeningStep", {
+  RTTI_PROPERTY(verdict);
+  RTTI_PROPERTY(held);
+  RTTI_PROPERTY(freeSince);
+  RTTI_PROPERTY(longPast);
+});
+
 RTTI_DEFINE_CLASS(tandem::plugin::TandemCarryDone, "TandemCarryDone", {
   RTTI_PROPERTY(quest);
   RTTI_PROPERTY(host);
@@ -3202,6 +3233,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(Live);
   RTTI_METHOD(HoldsEarly);
   RTTI_METHOD(JoinGoesOn);
+  RTTI_METHOD(OpeningHolds);
+  RTTI_METHOD(OpeningStep);
   RTTI_METHOD(Stranded);
   RTTI_METHOD(StrandPointsClear);
   RTTI_METHOD(StrandPoint);

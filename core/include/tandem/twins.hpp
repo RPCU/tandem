@@ -4,9 +4,11 @@
 // game. When another game's NPC is shown here as a proxy, our own copy of
 // the same person gives way to it. Which of our NPCs is that person:
 //
-//   1. by identity: the owner said its NPC is placed (proto::NpcPlaced, the
-//      entity's static id, the same in every game) and one of ours has that
-//      id: that one, wherever each of them stands;
+//   1. by identity: the owner said its NPC is placed (proto::NpcPlaced, a
+//      member id of the entity's or community entry's id, the same in every
+//      game: regions::OfEntry) and ours of that entry: that one, wherever
+//      each of them stands; the NPCs of one entry pair nearest first, one
+//      to one (an entry with a count, several alike);
 //   2. else by record and place, one to one: among the proxies with no
 //      identity and our NPCs with none (a dynamic id), of the same record
 //      and within kReach of each other, the nearest pairs first. A proxy
@@ -32,7 +34,7 @@ inline constexpr float kReach = 2.5f;
 struct Body {
   std::uint64_t record{}; // its character record
   proto::Vec3 position;
-  std::uint64_t entity{}; // its static id (0: none known, or a dynamic id)
+  std::uint64_t entity{}; // theirs: its member id; ours: its entry's (0: none)
   // Ours only: in a fight, hurt, down: never given up, whatever matches.
   bool busy{};
 };

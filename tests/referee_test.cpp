@@ -3006,12 +3006,15 @@ TEST_CASE("referee: an NPC's records name an NPC we know, a placed entity is one
   CHECK(Rules(guest).empty());
   guest.Received(1, proto::NpcLevel{.npc = 9, .level = 12.f}, kSecond);
   // (A reliable one: a twitch, unreliable, may overtake its NPC's spawn
-  // and is told only 2 s on.)
+  // and is told only a reliable message's lag on, its host still talking.)
   guest.Received(1, proto::NpcReaction{.npc = 9, .type = 2}, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"ids.unknown-npc", "ids.unknown-npc"});
   guest.Received(1, proto::NpcReaction{.npc = 9, .type = proto::kReactionTwitch}, kSecond);
   CHECK(Rules(guest).empty());
   guest.Tick(kSecond + 2'500'000);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::NpcHealth{.npc = 7, .health = 0.5f}, 6'500'000);
+  guest.Tick(7 * kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"ids.unknown-npc"});
   guest.Received(1, proto::NpcLevel{.npc = 7, .level = 0.f}, kSecond);
   guest.Received(1, proto::NpcScale{.npc = 7, .players = 0}, kSecond);
@@ -3395,4 +3398,25 @@ TEST_CASE("referee: a player away keeps its place, its words over until it is ba
   auto host = Host();
   host.Received(2, proto::PlayerAway{.player = 3}, kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
+}
+
+TEST_CASE("referee: a twitch whose spawn its host could not resend is not told") {
+  // A guest back in the session lost the host's resync with the spawn in
+  // it; the host twitched the NPC, then quit, its goodbye lost too
+  // (sim-fuzz --players 3, seed 3012, 2026-12-23).
+  auto guest = Guest();
+  guest.Received(1, proto::NpcSpawn{.npc = 7, .record = 1}, kSecond);
+  guest.Received(1, proto::NpcReaction{.npc = 9, .type = proto::kReactionTwitch}, 2 * kSecond);
+  guest.Received(1, proto::NpcReaction{.npc = 9, .type = proto::kReactionTwitch}, 2'400'000);
+  // Silent since: never told, however long.
+  guest.Tick(9 * kSecond);
+  guest.Tick(60 * kSecond);
+  CHECK(Rules(guest).empty());
+  // A host that goes on talking and never spawns it is told.
+  auto talking = Guest();
+  talking.Received(1, proto::NpcSpawn{.npc = 7, .record = 1}, kSecond);
+  talking.Received(1, proto::NpcReaction{.npc = 9, .type = proto::kReactionTwitch}, 2 * kSecond);
+  talking.Received(1, proto::NpcHealth{.npc = 7, .health = 0.5f}, 8 * kSecond);
+  talking.Tick(8'500'000);
+  CHECK(Rules(talking) == std::vector<std::string>{"ids.unknown-npc"});
 }

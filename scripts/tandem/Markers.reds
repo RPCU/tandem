@@ -38,10 +38,12 @@ public class TandemMarker {
 
 public class TandemMarkersTick extends DelayCallback {
   public let markers: wref<TandemMarkers>;
+  // Its chain: a start anew (Add) ends the one before, should it come back.
+  public let chain: Int32;
 
   public func Call() -> Void {
     if IsDefined(this.markers) {
-      this.markers.Tick();
+      this.markers.Tick(this.chain);
     }
   }
 }
@@ -49,6 +51,7 @@ public class TandemMarkersTick extends DelayCallback {
 public class TandemMarkers extends ScriptableSystem {
   private let m_markers: array<ref<TandemMarker>>;
   private let m_lastTick: Float;
+  private let m_chain: Int32;
   private let m_reported: Bool;
   // (test, markers distance) until when the world labels log what they hold.
   private let m_probeUntil: Float;
@@ -377,7 +380,8 @@ public class TandemMarkers extends ScriptableSystem {
     // start one.
     let now = this.Now();
     if this.m_lastTick == 0.0 || now < this.m_lastTick || now - this.m_lastTick > 1.0 {
-      this.Tick();
+      this.m_chain += 1;
+      this.Tick(this.m_chain);
     }
   }
 
@@ -396,7 +400,10 @@ public class TandemMarkers extends ScriptableSystem {
 
   // Four times a second while there are markers: register the waiting ones,
   // move each to the car its player sits in, or back to the body.
-  public func Tick() -> Void {
+  public func Tick(chain: Int32) -> Void {
+    if chain != this.m_chain {
+      return;
+    }
     if ArraySize(this.m_markers) == 0 {
       this.m_lastTick = 0.0;
       return;
@@ -442,6 +449,7 @@ public class TandemMarkers extends ScriptableSystem {
     }
     let tick = new TandemMarkersTick();
     tick.markers = this;
+    tick.chain = chain;
     GameInstance.GetDelaySystem(game).DelayCallback(tick, 0.25, false);
   }
 
