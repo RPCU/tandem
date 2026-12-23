@@ -163,6 +163,7 @@ public class TandemSystem extends ScriptableSystem {
   // Our V on the back of a bike (TandemPillion.DriveOwn).
   public let m_pillionHolds: Bool;
   public let m_pillionRider: Bool;
+  public let m_pillionUnarmed: Bool;
   public let m_bodies: ref<TandemBodies>;
   public let m_joins: array<ref<TandemJoin>>;
   // The players away, their places kept (session.md, "Away"): named when
@@ -709,6 +710,7 @@ public class TandemSystem extends ScriptableSystem {
     // The thread probe's findings of this session, in the log.
     TandemNative.ThreadsReport();
     TandemNative.PoseSource(null);
+    TandemPillion.Forget(this);
     // Guest: every device the session changed, back as our own save had it
     // (before the plugin stops: nothing of this goes to anyone).
     let devices = TandemDevices.Get(this.GetGameInstance());
@@ -1317,6 +1319,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     if !this.m_inGame {
       TandemNative.PoseSource(null);
+      TandemPillion.Forget(this);
     }
   }
 

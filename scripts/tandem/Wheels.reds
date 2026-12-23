@@ -1805,18 +1805,10 @@ protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<Sta
 @wrapMethod(PassengerEvents)
 protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<StateGameScriptInterface>) -> Void {
   wrappedMethod(stateContext, scriptInterface);
+  if !this.noWeaponsRestrictionApplied {
+    return;
+  }
   let game = scriptInterface.GetGame();
-  // On the back of a bike its hands hold the rider: no weapon is drawn there
-  // (the game has no such pose), by the game's own restriction, which this
-  // state takes off as V gets off.
-  if TandemPillion.Behind(game, scriptInterface.executionOwner) && !this.noWeaponsRestrictionApplied {
-    this.noWeaponsRestrictionApplied = true;
-    StatusEffectHelper.ApplyStatusEffect(scriptInterface.executionOwner, t"GameplayRestriction.NoWeapons");
-    return;
-  }
-  if !this.noWeaponsRestrictionApplied || TandemPillion.Behind(game, scriptInterface.executionOwner) {
-    return;
-  }
   let system = TandemSystem.Of(game);
   let car = scriptInterface.owner as VehicleObject;
   if !IsDefined(system) || system.You() == 0u || !IsDefined(car) || system.CarOwnerOf(car.GetEntityID()) == 0u {

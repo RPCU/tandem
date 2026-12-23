@@ -85,12 +85,16 @@ public abstract class TandemPillion {
     let moving = puppet.seatMoveUntil > 0.0;
     let holds = TandemBody.PillionHolds(IsDefined(bike), moving && puppet.seatMoveOut, moving ? puppet.seatMoveUntil - system.Now() : 0.0);
     let rider = holds && VehicleComponent.IsSlotOccupied(game, puppet.seatedIn, TandemPillion.RiderSlot());
-    if Equals(holds, puppet.pillionHolds) && (!holds || Equals(rider, puppet.pillionRider)) {
+    let changed = NotEquals(holds, puppet.pillionHolds) || (holds && NotEquals(rider, puppet.pillionRider));
+    if holds || changed {
+      // (each tick while it holds: its body may be built again)
+      TandemBody.PoseBehindRider(puppet.player, holds, rider, TandemPillion.OffsetOf(bike));
+    }
+    if !changed {
       return;
     }
     puppet.pillionHolds = holds;
     puppet.pillionRider = rider;
-    TandemBody.PoseBehindRider(puppet.player, holds, rider, TandemPillion.OffsetOf(bike));
     TandemNative.Log(s"pillion: player \(puppet.player) \(!holds ? "lets go" : rider ? "holds the rider" : "holds the empty seat ahead")");
   }
 
@@ -102,28 +106,56 @@ public abstract class TandemPillion {
   }
 
   // Each tick, our own V: the same, in first person too, from the moment
-  // its state machine has it seated (gamePSMVehicle Passenger 3).
+  // its state machine has it seated (gamePSMVehicle Passenger 3); said each
+  // tick while it holds (its body may be built again). It draws no weapon
+  // there (its hands are taken, and the game has no such pose): the game's
+  // own restriction, put on and taken off here alone, whatever way it gets
+  // off (an instant unmount runs none of the seat's own exits).
   public static func DriveOwn(system: ref<TandemSystem>) -> Void {
     let game = system.GetGameInstance();
     let player = GetPlayer(game);
-    let behind = TandemPillion.Behind(game, player);
-    if !behind && !system.m_pillionHolds {
+    if !TandemPillion.Behind(game, player) {
+      TandemPillion.LetGo(system, player);
       return;
     }
     let car: wref<VehicleObject>;
-    if behind {
-      VehicleComponent.GetVehicle(game, player, car);
-    }
-    let psm = behind ? GameInstance.GetBlackboardSystem(game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine) : null;
+    VehicleComponent.GetVehicle(game, player, car);
+    let psm = GameInstance.GetBlackboardSystem(game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
     let holds = IsDefined(psm) && psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vehicle) == EnumInt(gamePSMVehicle.Passenger);
     let rider = holds && VehicleComponent.IsSlotOccupied(game, car.GetEntityID(), TandemPillion.RiderSlot());
+    if holds && !system.m_pillionUnarmed {
+      system.m_pillionUnarmed = true;
+      StatusEffectHelper.ApplyStatusEffect(player, t"GameplayRestriction.NoWeapons");
+    }
+    TandemBody.PoseOwnBehindRider(player, holds, rider, TandemPillion.OffsetOf(car));
     if Equals(holds, system.m_pillionHolds) && (!holds || Equals(rider, system.m_pillionRider)) {
       return;
     }
     system.m_pillionHolds = holds;
     system.m_pillionRider = rider;
-    TandemBody.PoseOwnBehindRider(player, holds, rider, TandemPillion.OffsetOf(car));
     TandemNative.Log(s"pillion: our V \(!holds ? "lets go" : rider ? "holds the rider" : "holds the empty seat ahead")");
+  }
+
+  // Our V is behind nobody: its hands and its weapons its own again.
+  private static func LetGo(system: ref<TandemSystem>, player: ref<PlayerPuppet>) -> Void {
+    if system.m_pillionHolds {
+      system.m_pillionHolds = false;
+      TandemBody.PoseOwnBehindRider(player, false, false, Vector4(0.0, 0.0, 0.0, 0.0));
+      TandemNative.Log("pillion: our V lets go");
+    }
+    if system.m_pillionUnarmed {
+      system.m_pillionUnarmed = false;
+      if IsDefined(player) {
+        StatusEffectHelper.RemoveStatusEffect(player, t"GameplayRestriction.NoWeapons", 1u);
+      }
+    }
+  }
+
+  // The ticks begin or end (a session, a recording, a world gone): nothing
+  // of ours is left on our V, nor on the body it had in the last world.
+  public static func Forget(system: ref<TandemSystem>) -> Void {
+    TandemPillion.LetGo(system, GetPlayer(system.GetGameInstance()));
+    TandemBody.PoseOwnBehindRider(null, false, false, Vector4(0.0, 0.0, 0.0, 0.0));
   }
 
   // A partner left its vehicle the hard way (Wheels.reds OnExit): our V
@@ -137,7 +169,8 @@ public abstract class TandemPillion {
     if !TandemPillion.Behind(game, player) || !VehicleComponent.GetVehicle(game, player, car) {
       return;
     }
-    if system.CopyOwner(car.GetEntityID()) != rider || !TandemBody.PillionFalls(kind, Vector4.Length(velocity)) {
+    // (who rode it, not whose it is: a partner may ride our own bike)
+    if car.tandemPuppetDrove != rider || !TandemBody.PillionFalls(kind, Vector4.Length(velocity)) {
       return;
     }
     wheels.OurExit(car, false, true, false, false);
@@ -240,6 +273,16 @@ public class TandemPillionSeat extends ScriptableService {
       }
     }
     TandemNative.LogDebug(s"pillion: \(TandemNames.Of(builder.GetRecordID())) has no seats component");
+  }
+}
+
+// No save while our V sits behind a rider: its mount names our seat, which
+// no save may hold (the owner behind a partner on its own bike). Vanilla asks
+// every scriptable system (SaveLocksManager).
+public class TandemPillionSaves extends ScriptableSystem {
+  public func IsSavingLocked() -> Bool {
+    let game = this.GetGameInstance();
+    return TandemPillion.Behind(game, GetPlayer(game));
   }
 }
 

@@ -1334,6 +1334,10 @@ void PoseOwnBehindRider(const RED4ext::Handle<RED4ext::ent::Entity> &entity, boo
   if (holds || instance == 0)
     g_ownBehind.store(instance, std::memory_order_release);
   PoseBehindRider(kOurV, holds && instance != 0, rider, x, y, z);
+  if (instance == 0) // no body of ours: nothing runs out on the next one
+    for (auto &slot : g_behind)
+      if (slot.player.load(std::memory_order_relaxed) == kOurV)
+        slot.weight.store(0.f, std::memory_order_relaxed);
 }
 
 void PoseOwnBehindArms(int mode) { g_ownArms.store(mode, std::memory_order_relaxed); }

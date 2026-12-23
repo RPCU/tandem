@@ -603,7 +603,8 @@ prompt, rides, and gets off. Built 2026-12-24, not run in game yet.
   bike is there before its partner joins): a slot `seat_back_left` on the
   rider's bone, `pillion::SeatOffset` behind it by the bike's kind, with a
   copy of the rider's seat data and the passenger's role. Memory only: its
-  record, its persistent state and a save hold nothing of it. Without a
+  record, its persistent state and a save hold nothing of it (no save is
+  made while our V sits there: `TandemPillionSaves`). Without a
   session nothing leads there: whatever looks for a seat in the scripts
   goes by the record (the list: §13.469). `tandem.ini` `pillion = off`, or
   the feature `bike seat` off (the layout check), leaves bikes as the game
@@ -636,7 +637,8 @@ hold|clip|hide` to compare); set right twice, a pose is the same. From
   game takes a rider off its bike: unmounted at once, `BikeKnockdown`,
   thrown with the bike's speed (`Throw`), and says its own `VehicleExit`.
 - **No weapon there**: `GameplayRestriction.NoWeapons`, put on and taken
-  off with the game's own passenger state (`PassengerEvents`, `Wheels.reds`).
+  off by the tick alone (`DriveOwn`): an instant unmount runs none of the
+  seat's own exits.
 - **The rest is a car's**: a passenger stays when the rider steps off
   (`PassengerSlides`); a rider who disconnects leaves the bike parked with
   its passenger on it; the copy is never removed under a player
