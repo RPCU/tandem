@@ -109,6 +109,11 @@ said in the shot's header, never the result)
 15. Turret [5-6, split]         shots/turret.sh, only if there is time:
     Nova's remote view of a sentry, the turret turning on Rook's screen.
     From pair-remote-turret. Caption: TAKE CONTROL, THEY SEE IT
+16. The fight, retaken [8-12]   shots/fightreal.sh, after the drive-by:
+    fight.sh's gangers fell by "npc defeat" (a staged result, cut from
+    fight-4 at 6.3 s); here only the players' fire: Nova's Overture,
+    Rook's Carnage stepping in, both pilots firing until none stands.
+    Caption: FIGHT SIDE BY SIDE
 
 Dropped: listening in (shots/listen.sh; the guest's "listen hub" fallback
 notice up from the first frame, the host's hub listing options twice) and

@@ -30,11 +30,17 @@ split call-21-ours call-21-partner 28.5 28.5 3.0 label "NOVA'S SCREEN" "ROOK'S S
 split optics-23-ours optics-23-partner 13.0 13.0 3.5 dip caption "CALL AGAIN" label "NOVA'S SCREEN" "ROOK'S SCREEN" game 1.3 music 0.7
 split optics-23-ours optics-23-partner 17.5 17.5 4.0 caption "SEE THROUGH THEIR EYES" label "NOVA'S SCREEN" "ROOK'S SCREEN"
 split optics-23-ours optics-23-partner 21.5 21.5 4.5 caption "HACK WHAT ONLY THEY SEE" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+# Listen in: Nova talks with Viktor, Rook follows the same talk on its
+# own game (the scene started by command: the set up). If its take is good.
+shot listen-26-partner 1.0 7.0 dip caption "FOLLOW THE SAME CONVERSATION" low game 1.5 music 0.5
 # Hacks seen across: Nova's on Rook's screen, Rook's on Nova's.
 split hackpair-22-ours hackpair-22-partner 1.5 1.5 4.5 dip caption "YOUR HACKS ON THEIR SCREEN" label "NOVA'S SCREEN" "ROOK'S SCREEN"
 shot hackpair-22-ours 10.5 5.0 caption "THEIRS ON YOURS"
-# Fight: gangers, both firing; then Rook's blades and takedown.
-shot fight-4-ours 5.6 6.0 flash caption "FIGHT SIDE BY SIDE"
+# Fight: gangers, both firing; then Rook's blades and takedown. fight-4
+# only to 6.3 s: its gangers fell by command ("npc defeat", from about
+# 6.5 s on), never shown; the retake (fightreal-36, real fire only)
+# replaces it, 8 to 12 s of gangers falling to both players' shots.
+shot fight-4-ours 4.4 1.9 flash caption "FIGHT SIDE BY SIDE"
 shot arms-32-ours 1.0 9.0 dip caption "THEIR CYBERWARE, ON YOUR SCREEN"
 # A boss: one boss, its bar on both HUDs.
 split boss-30-ours boss-30-partner 1.0 1.0 6.0 flash caption "TAKE ON BOSSES TOGETHER" label "NOVA'S SCREEN" "ROOK'S SCREEN"
