@@ -41,13 +41,15 @@ shot listen-1-partner 2.0 3.0 music 0.45 game 1.4 caption "HEAR EACH OTHER'S CON
 # ganger Nova aims at (it leaves the frame at 5 s, Nova turning).
 shot fight-2-ours 1.5 3.5 caption "FIGHT SIDE BY SIDE"
 # The revive (take 1, 2026-12-23): the fall and the downed view at 1x,
-# Rook's run in at 2.5x to its knee; then the bar's end, the stand-up and
-# Rook in front of us at 2x (the 10 s hold between left out: a jump cut).
+# Rook's run in at 2.5x to its knee; then Rook over us as the bar ends,
+# and Rook in front of us once we stand (the 10 s hold before and the dark
+# stand-up between, 18.5 to 19.8 s, left out: jump cuts).
 shot revive-1-ours 3.3 3.5 speed 2.0 1.5 2.5 low caption "NEVER GO DOWN ALONE"
-shot revive-1-ours 18.3 1.5 speed 0.0 1.5 2.0
-# The car gunfight (take 1): Nova's draw at the wheel done, the ganger
-# firing through the windscreen; the glass breaking at half speed, out
-# before 13.6 s (Nova's first shot: the game's driver-combat aim hides
-# the car from its view).
-shot gunfight-1-ours 9.25 5.0 flash speed 3.5 1.5 0.5 caption "SHOOT FROM ONE CAR"
+shot revive-1-ours 17.9 0.5
+shot revive-1-ours 20.0 1.0
+# The car gunfight (take 1): from 10.75 s (the ganger's overhead line, a
+# curse, gone), the ganger firing through the windscreen; the glass
+# breaking at half speed, out before 13.6 s (Nova's first shot: the
+# game's driver-combat aim hides the car from its view).
+shot gunfight-1-ours 10.75 3.5 flash speed 2.0 1.5 0.5 caption "SHOOT FROM ONE CAR"
 card 3.5

@@ -15,9 +15,11 @@ pause 3 # settle: the seat's entry animation over
 # briefly: about 60 degrees; take 1's -0.55 for 0.5 s turned it about 25).
 turn=$(
   pilot_file turn <<P
-limit 20
+limit 30
+needs veh == 1
+wait 2
 stick right ${SHOWCASE_TURN:--0.9} 0 0.75
-wait 12
+wait 14
 P
 )
 # Nova's car drives itself along the road (patch 2.3's AutoDrive, the
@@ -36,7 +38,7 @@ P
 )
 pilot_bg partner "$turn"
 turner=$!
-pause 1
+pause 4 # the turn done (take 2's tripped on a stalled state at 1.6 s: it never turned)
 rec_start partner
 pilot_bg ours "$drive"
 driver=$!
