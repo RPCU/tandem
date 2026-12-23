@@ -23,6 +23,7 @@
 #include <cmath>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 using namespace tandem;
@@ -268,12 +269,14 @@ Measure Run(const Drive &drive, const Link &link, double seconds) {
 }
 
 void Say(const char *what, const Measure &m) {
-  MESSAGE(what << ": " << m.frames << " frames; position error rms " << m.posErrRms * 100
-               << " cm, max " << m.posErrMax * 100 << " cm; turn error rms " << m.turnErrRms * 1000
-               << " mrad; acceleration's own rms " << m.accelRms << " m/s2 (worst frame "
-               << m.accelMax << "); pitch's own rms " << m.pitchAccelRms << " rad/s2 (max "
-               << m.pitchAccelMax << "), roll's " << m.rollAccelRms << " (max " << m.rollAccelMax
-               << "), yaw's " << m.yawAccelRms);
+  MESSAGE(std::string(what) << ": " << m.frames << " frames; position error rms "
+                            << m.posErrRms * 100 << " cm, max " << m.posErrMax * 100
+                            << " cm; turn error rms " << m.turnErrRms * 1000
+                            << " mrad; acceleration's own rms " << m.accelRms
+                            << " m/s2 (worst frame " << m.accelMax << "); pitch's own rms "
+                            << m.pitchAccelRms << " rad/s2 (max " << m.pitchAccelMax << "), roll's "
+                            << m.rollAccelRms << " (max " << m.rollAccelMax << "), yaw's "
+                            << m.yawAccelRms);
 }
 } // namespace
 

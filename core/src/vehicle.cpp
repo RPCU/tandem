@@ -228,10 +228,25 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs) {
       view.position = {axis(a.position.x, a.velocity.x, b.position.x, b.velocity.x),
                        axis(a.position.y, a.velocity.y, b.position.y, b.velocity.y),
                        axis(a.position.z, a.velocity.z, b.position.z, b.velocity.z)};
+      // Its velocity the cubic's own (its derivative), not the states'
+      // blended: over a long segment (a hitch of the driver's frames) the
+      // two differ by half a metre a second, and a correction carrying the
+      // blend on stepped the copy's speed by that (44 m/s2 in one frame,
+      // tests/vehicle_drive_test.cpp).
+      const float d00 = 6 * t2 - 6 * t, d10 = 3 * t2 - 4 * t + 1, d01 = -6 * t2 + 6 * t,
+                  d11 = 3 * t2 - 2 * t;
+      const auto rate = [&](float pa, float va, float pb, float vb) {
+        return (d00 * pa + d01 * pb) / span + d10 * va + d11 * vb;
+      };
+      view.velocity =
+          m_asBefore ? lerp(a.velocity, b.velocity)
+                     : proto::Vec3{rate(a.position.x, a.velocity.x, b.position.x, b.velocity.x),
+                                   rate(a.position.y, a.velocity.y, b.position.y, b.velocity.y),
+                                   rate(a.position.z, a.velocity.z, b.position.z, b.velocity.z)};
     } else {
       view.position = lerp(a.position, b.position);
+      view.velocity = m_asBefore ? lerp(a.velocity, b.velocity) : chord;
     }
-    view.velocity = lerp(a.velocity, b.velocity);
     view.orientation =
         m_asBefore ? pose::Slerp(a.orientation, b.orientation, t) : Turning(m_samples, i, t);
     spin = Spin(a.orientation, b.orientation, span);
