@@ -163,6 +163,24 @@ private:
   std::uint64_t m_atUs{};
 };
 
+// Our V behind a loading screen, for the others (kPresenceLoading): the net
+// thread's, as our scripts stand still there. A screen shorter than kLoadingFor
+// is not worth a word; what our game says meanwhile carries the bit, and the
+// screen gone, what it said last goes again without it.
+class LoadingMark {
+public:
+  static constexpr std::uint64_t kLoadingFor = 1'000'000;
+  // One pass of the net thread: what our game said since the last one, and
+  // whether its loading screen shows. What to send, if anything.
+  std::optional<proto::Presence> Step(std::optional<proto::Presence> fromGame, bool loading,
+                                      std::uint64_t nowUs);
+
+private:
+  std::optional<proto::Presence> m_last; // as our game said it
+  std::uint64_t m_sinceUs{};             // 0: no loading screen
+  bool m_said{};
+};
+
 // ---- the party HUD ----
 
 // What the partner's entry says, one thing at a time (the most important).
@@ -175,6 +193,7 @@ enum class Status : std::uint8_t {
   Menu = 5,      // in the pause menu or another full-screen menu
   Remote = 6,    // looking through a camera, at a turret, driving a car remotely
   Silent = 7,    // nothing comes from its game (Endpoint::SilentPlayers): it stands still
+  Loading = 8,   // behind a loading screen (kPresenceLoading)
 };
 const char *NameOf(Status status);
 

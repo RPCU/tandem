@@ -683,6 +683,8 @@ public class TandemPartyHud {
         return TandemText.T(english, TandemRemoteView.PartyKey(place));
       case 7:
         return TandemText.T(english, "Party-Silent");
+      case 8:
+        return TandemText.T(english, "Party-Loading");
       default:
         return "";
     }
@@ -1612,6 +1614,8 @@ public class TandemPartyHud {
         return "remote";
       case 7:
         return "silent";
+      case 8:
+        return "loading";
       default:
         return "?";
     }

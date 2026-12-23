@@ -24,5 +24,6 @@ public class TandemVmTestPartyHud {
   public static func TestASilentPartnerIsSaid() -> Void {
     TandemVmEqualStr(TandemPartyHud.StateText(7, 0, -1.0, true), "Waiting for signal...", "silent");
     TandemVmEqualStr(TandemPartyHud.StateText(0, 0, -1.0, true), "", "up: nothing");
+    TandemVmEqualStr(TandemPartyHud.StateText(8, 0, -1.0, true), "Loading", "behind a loading screen");
   }
 }

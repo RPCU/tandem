@@ -374,6 +374,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Party-Scene", "In a scene");
     this.Text("Tandem-Party-Menu", "In a menu");
     this.Text("Tandem-Party-Silent", "Waiting for signal...");
+    this.Text("Tandem-Party-Loading", "Loading");
     this.Text("Tandem-Party-Camera", "In a camera");
     this.Text("Tandem-Party-Turret", "At a turret");
     this.Text("Tandem-Party-RemoteCar", "Driving remotely");
@@ -1173,6 +1174,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Party-Scene", "Dans une scène");
     this.Text("Tandem-Party-Menu", "Dans un menu");
     this.Text("Tandem-Party-Silent", "En attente du signal...");
+    this.Text("Tandem-Party-Loading", "Chargement");
     this.Text("Tandem-Party-Camera", "Dans une caméra");
     this.Text("Tandem-Party-Turret", "Aux commandes d'une tourelle");
     this.Text("Tandem-Party-RemoteCar", "Conduite à distance");
