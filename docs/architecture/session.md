@@ -139,7 +139,9 @@ the partners' waypoints are shown again (`Comms::WorldAnew`), the bodies
 read and written by address are forgotten (`engine::ForgetPoseWorld`) and
 our crowd's hold is lifted (pass 3, 2026-12-14, read offline, not run).
 The bodies at rest the others told (`PushCorpsePose`) are forgotten
-there too. A loaded V of the other body (`Runtime::Start`'s `body`) starts
+there too. What our V was busy with, its slow motion, its weapons in a
+vehicle and its pause menu: the new scripts say none of it is on as they
+start (`tests/scripts/LoadedAnew.reds`), for they say only a change after. A loaded V of the other body (`Runtime::Start`'s `body`) starts
 the session again instead: no message says a body inside a session (our
 `Hello`, the host's roster), so the others would build our puppet on the
 old one; the net thread stops (a guest's `Bye`, then a join with the new
