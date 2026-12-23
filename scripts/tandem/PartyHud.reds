@@ -982,9 +982,8 @@ public class TandemPartyHud {
   private func AnchorOnCar(entry: ref<TandemPartyEntry>, car: ref<VehicleObject>, head: Vector4) -> Void {
     let slot = n"None";
     let component = n"None";
-    let transform: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
-    let slots = car.GetUISlotComponent();
-    if IsDefined(slots) && slots.GetSlotTransform(TandemPartyHud.CarSlot(), transform) {
+    let slots = TandemPartyHud.MarkerSlots(car);
+    if IsDefined(slots) {
       slot = TandemPartyHud.CarSlot();
       component = slots.GetName();
     }
@@ -1000,7 +999,7 @@ public class TandemPartyHud {
     entry.apart = -1.0;
     entry.apartSince = -1.0;
     entry.woken = false;
-    let how = entry.fixed ? "seated, no marker slot on the car: a world point moved each tick" : s"seated: slot '\(NameToString(slot))' of '\(NameToString(component))' of the car, where its marker hangs";
+    let how = entry.fixed ? s"seated, no marker slot on the car (its slot components: \(TandemPartyHud.SlotComponentNames(car))): a world point moved each tick" : s"seated: slot '\(NameToString(slot))' of '\(NameToString(component))' of the car, where its marker hangs";
     TandemNative.Log(s"hud: player \(entry.player)'s nameplate anchored by the engine: \(how)");
   }
 
@@ -1008,6 +1007,41 @@ public class TandemPartyHud {
   // partner's car: Markers.reds), at its roof.
   public static func CarSlot() -> CName {
     return n"vehMappin";
+  }
+
+  // The car's slot component that holds its marker slot: the UI slots
+  // component on most bodies; on a car another one (a Lexington copy's UI
+  // slots had none, platecheck2 2026-12-23, while the game's own marker hung
+  // on its roof): the first slot component that has it. None: null.
+  public static func MarkerSlots(car: ref<GameObject>) -> ref<SlotComponent> {
+    if !IsDefined(car) {
+      return null;
+    }
+    let transform: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
+    let ui = car.GetUISlotComponent();
+    if IsDefined(ui) && ui.GetSlotTransform(TandemPartyHud.CarSlot(), transform) {
+      return ui;
+    }
+    let components = car.GetComponents();
+    for component in components {
+      let slots = component as SlotComponent;
+      if IsDefined(slots) && slots.GetSlotTransform(TandemPartyHud.CarSlot(), transform) {
+        return slots;
+      }
+    }
+    return null;
+  }
+
+  // (the log) the names of a body's slot components.
+  public static func SlotComponentNames(car: ref<GameObject>) -> String {
+    let names = "";
+    let components = car.GetComponents();
+    for component in components {
+      if IsDefined(component as SlotComponent) {
+        names += StrLen(names) > 0 ? s", \(NameToString(component.GetName()))" : NameToString(component.GetName());
+      }
+    }
+    return StrLen(names) > 0 ? names : "none";
   }
 
   // Where the nameplate hangs: 2 m above a standing body's feet; over a
@@ -1031,7 +1065,7 @@ public class TandemPartyHud {
       return null;
     }
     let transform: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
-    let slots = car.GetUISlotComponent();
+    let slots = TandemPartyHud.MarkerSlots(car);
     if IsDefined(slots) && slots.GetSlotTransform(TandemPartyHud.CarSlot(), transform) {
       roof = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(transform));
       onRoof = true;
