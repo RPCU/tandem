@@ -284,10 +284,11 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   update of ours (`[U]/TandemRideFrame/EarlyMove`, registered by our game
   system `TandemRideFrame` through the engine's registrar, hash
   4259268103); MoveBody then skips its move of that car
-  (`TandemWheels.RideMovedEarly`) and keeps its bookkeeping. It notes the frame's
-  moment first (`Runtime::NoteFrame`, once per engine frame), so the
-  script's tick later in the frame draws the same moment and does not
-  advance it again (`vehicle ride early` counts, with the camera watch on,
+  (`TandemWheels.RideMovedEarly`) and keeps its bookkeeping. Our
+  PreBuckets update notes the frame's moment on every frame, early move or
+  not (`Runtime::NoteFrame`, once per engine frame, by `FrameInfo`'s step),
+  so the script's tick later in the frame draws the same moment and does
+  not advance it again (`vehicle ride early` counts, with the camera watch on,
   a tick in another engine frame than the moment PreBuckets noted, moved
   or not). Its riders
   (mounted), wheels, lamps, sound and marker are the engine's, placed after

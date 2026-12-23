@@ -51,9 +51,13 @@
   the engine's step: at 14 m/s a car's copy changed speed by 1.5 to 3 m/s
   from frame to frame at steady 33.3 ms frames (ride passes on anya), a
   shake along the car, each side's half of it (the driver's stamps, the
-  passenger's moment drawn). Our tick gives each frame's own step
-  (`TandemSystem.RealFrameSeconds`, the engine's real time) as it begins
-  (`TandemNative.NoteFrame`, once per engine frame); the frame's moment is
+  passenger's moment drawn). Our PreBuckets update gives each frame's own
+  step (`FrameInfo.deltaTime`, the step the world moves by; in normal time
+  the engine's real time, `GetEngineTime`, to the microsecond on every
+  frame, riderec-61) before the buckets (`vehicles.md`, "The ride's
+  frame"); our tick's note (`TandemNative.NoteFrame`,
+  `TandemSystem.RealFrameSeconds`) counts only in a frame it did not note
+  (once per engine frame); the frame's moment is
   the last one plus it, steered toward the clock read now by 2 % of the
   difference (`kSteer`), at most 1.5 % of the step (`kMostSteer`: a car's
   speed 1.5 % off while a true offset goes, 0.5 ms a frame at 30 fps, 40

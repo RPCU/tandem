@@ -90,7 +90,7 @@ void NoteTarget(float x, float y, float z, char by);
 // in the car 3.98 mm rms against vanilla's 3.49 (off: 15.74), 2026-12-23.
 constexpr bool kRideEarly = true;
 std::atomic_bool g_early{kRideEarly};
-// The engine frame (Runtime::EngineFrame) the early move noted its moment
+// The engine frame (Runtime::EngineFrame) our PreBuckets noted the moment
 // in; the script's tick counts a tick that came in another one (the moment
 // then advanced twice in a frame): the camera watch's line.
 std::atomic<std::uint64_t> g_notedEngineFrame{0};
@@ -118,6 +118,17 @@ std::uint64_t HashOf(const RED4ext::ent::Entity *entity) {
 
 void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
   const auto now = g_frame.fetch_add(1) + 1;
+  // This frame's moment, noted here on every frame, early move or not
+  // (Runtime::NoteFrame: once per engine frame), with the step the world
+  // moves by: the script's tick later in this frame draws and stamps the
+  // same moment and does not advance it again. One source of steps; the
+  // script's own note stays only for a frame this update did not note.
+  const float step = frame.deltaTime;
+  if (step > 0.f) {
+    Runtime::Get().NoteFrame(step);
+    g_notedEngineFrame.store(Runtime::Get().EngineFrame(), std::memory_order_relaxed);
+    g_notedFrame.store(now, std::memory_order_relaxed);
+  }
   if (!g_early.load(std::memory_order_relaxed))
     return;
   Ask ask;
@@ -154,17 +165,10 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     counted(&Counts::notHeld);
     return;
   }
-  const float step = frame.deltaTime;
   if (!(step > 0.f)) {
     counted(&Counts::paused);
     return;
   }
-  // This frame's moment, noted here first (Runtime::NoteFrame: once per
-  // engine frame), so the script's tick later in this frame draws the same
-  // moment and does not advance it again.
-  Runtime::Get().NoteFrame(step);
-  g_notedEngineFrame.store(Runtime::Get().EngineFrame(), std::memory_order_relaxed);
-  g_notedFrame.store(now, std::memory_order_relaxed);
   const auto view = Runtime::Get().VehicleOf(ask.owner);
   if (!view.valid) {
     counted(&Counts::noView);

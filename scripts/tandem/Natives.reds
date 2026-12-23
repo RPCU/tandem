@@ -655,7 +655,8 @@ public native class TandemNative extends IScriptable {
   public static native func ScriptTickBegin()
   public static native func ScriptTickEnd()
   // As our tick begins, the frame's own step (RealFrameSeconds): the moment
-  // our cars are stamped and drawn with.
+  // our cars are stamped and drawn with, unless our PreBuckets update noted
+  // this frame already (Runtime::NoteFrame).
   public static native func NoteFrame(step: Float)
   // Any thread: are we on the game thread (the last script tick's)?
   public static native func OnGameThread() -> Bool

@@ -941,8 +941,10 @@ public:
   // A moment kept on our own clock (net::NowUs) on the host's: 0 for none
   // or while unknown. The net thread's, as it hands it to the endpoint.
   std::uint64_t HostOf(std::uint64_t localUs) const { return m_clock.HostOf(localUs); }
-  // The game thread, as our script tick begins (TandemSystem.TickOnce): the
-  // frame's own step (the engine's real time since the last tick). The
+  // The game thread, in our PreBuckets update (engine/ride_frame.cpp, the
+  // step the world moves by) and as our script tick begins
+  // (TandemSystem.TickOnce, the engine's real time since the last tick):
+  // the frame's own step, the first note of an engine frame counted. The
   // frame's moment (clock::FrameMoment) is what our cars, our street and our
   // NPCs are stamped with as they are read, and the moment remote cars and
   // the street are drawn for, every call of a frame the same; a second tick
