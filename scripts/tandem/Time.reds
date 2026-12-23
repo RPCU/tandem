@@ -150,7 +150,9 @@ public class TandemTime {
   private let m_shots: ref<TandemShots>;
   // What we set on entities, and the bubble update's clock (real time).
   private let m_applied: array<ref<TandemTimeApplied>>;
-  private let m_lastBubbles: Float;
+  // Exact (TandemClock.RealSeconds): a float clock past 262 144 s moves by
+  // 1/32 s, and a 20 a second cadence read from it halves.
+  private let m_lastBubbles: Double;
   // Remote players' abilities as last seen (for the puppet's effect).
   private let m_seenChanges: Int32;
   private let m_fxPlayers: array<Uint32>;
@@ -258,8 +260,9 @@ public class TandemTime {
       ArrayClear(this.m_taken);
     }
     this.PuppetEffects(system);
-    if now - this.m_lastBubbles >= 0.05 {
-      this.m_lastBubbles = now;
+    let exact = TandemClock.RealSeconds(this.m_game);
+    if TandemClock.Between(this.m_lastBubbles, exact) >= 0.05 {
+      this.m_lastBubbles = exact;
       this.Bubbles(system, player);
     }
     // Our world runs slower than the network (the host with time_host =
@@ -1356,6 +1359,7 @@ public class TandemTime {
   // A second into a test: how fast the world ran (sim time over real time).
   private func Measure(now: Float) -> Void {
     if this.m_measureFrom > 0.0 && now - this.m_measureFrom >= 1.0 {
+      // steps: a test's log line over a second (a float clock's 1/32 s: 3 %)
       let speed = (this.SimNow() - this.m_measureSim) / (now - this.m_measureFrom);
       this.m_measureFrom = 0.0;
       TandemNative.Log(s"time: world speed \(speed) over the test's first second");

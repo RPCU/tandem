@@ -228,3 +228,48 @@ TEST_CASE("a rejoin stamps nothing with an earlier session's clock, nor its own"
   }
   CHECK(again->Restamped() == 2); // session one's and our own clock's
 }
+
+TEST_CASE("a frame's moment: the engine's step, steered to the clock read late at the call") {
+  constexpr std::uint64_t kStep = 33'333;
+  clock::FrameMoment moment;
+  CHECK(moment.Frame(0, 10'000'000) == 10'000'000); // the first: the clock's
+  // Read 0 to 8 ms late each frame (a fixed pattern): every step stays
+  // within 0.2 ms of the engine's, where the clock's own were 8 ms off.
+  std::uint64_t engine = 10'000'000, last = moment.Us();
+  for (int i = 1; i <= 300; ++i) {
+    engine += kStep;
+    const std::uint64_t late = (i * 2'654'435'761u) % 8'000;
+    const auto now = moment.Frame(kStep, engine + late);
+    const auto step = static_cast<std::int64_t>(now - last);
+    CHECK(std::llabs(step - static_cast<std::int64_t>(kStep)) <= 200);
+    last = now;
+  }
+  // ...and keeps about the mean delay behind the engine's moment.
+  CHECK(std::llabs(static_cast<std::int64_t>(moment.Us() - engine) - 4'000) < 1'500);
+
+  // A true offset (a clock 40 ms ahead of the steps): taken out at most
+  // kMostSteer of each step (0.5 ms a frame: 1.5 % of a car's speed), in
+  // a few seconds, never backwards.
+  std::uint64_t clockAhead = engine + 4'000 + 40'000;
+  int frames = 0;
+  last = moment.Us();
+  while (moment.Us() + 1'000 < clockAhead && frames < 1'000) {
+    engine += kStep;
+    clockAhead += kStep;
+    const auto now = moment.Frame(kStep, clockAhead);
+    CHECK(now - last >= kStep);
+    CHECK(now - last <=
+          kStep + static_cast<std::uint64_t>(clock::FrameMoment::kMostSteer * kStep) + 1);
+    last = now;
+    ++frames;
+  }
+  CHECK(frames > 60);
+  CHECK(frames < 400); // under 14 s
+  CHECK(moment.Jumps() == 0);
+
+  // A step of 0 (a second tick in one engine frame): it stays.
+  CHECK(moment.Frame(0, clockAhead + 1'000) == last);
+  // Past kJumpUs (the engine's time stood through a pause): the clock's.
+  CHECK(moment.Frame(kStep, clockAhead + 2'000'000) == clockAhead + 2'000'000);
+  CHECK(moment.Jumps() == 1);
+}

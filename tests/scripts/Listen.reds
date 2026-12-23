@@ -90,6 +90,12 @@ public class VmListenDialogue extends TandemDialogue {
   }
 }
 
+// The hub's wait alone (Tick also draws the actors).
+@addMethod(TandemListen)
+public func VmTestHubTick(now: Float) -> Void {
+  this.HubTick(now);
+}
+
 @addMethod(TandemListen)
 public func VmTestStart(story: ref<TandemStorySystem>) -> Void {
   this.m_game = GetGameInstance();
@@ -161,9 +167,15 @@ public class TandemVmTestListen {
     TandemVmEqualStr(story.vmDialogue.vmShown[1], "100 Alan: [Leave] (type 1)", "under its picker's name");
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "listen: Alan picked \"[Leave]\""), "said");
 
-    // Its hub holds it: read, not chosen here; said once.
+    // Its hub holds it: read, not chosen here; said once, after 2 s without
+    // the host's hub shown here (HubTick, on the story's tick, at any
+    // distance).
     listen.OnEvent(TandemVmTestListen.Event(71, 2, 81ul, 0.0, ""));
     listen.OnEvent(TandemVmTestListen.Event(71, 2, 81ul, 0.0, ""));
+    listen.VmTestHubTick(1.0);
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "the host's hub may still show");
+    listen.VmTestHubTick(2.5);
+    listen.VmTestHubTick(3.0);
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "listen hub once");
     TandemVmEqualInt(TandemVmGetInt("lipsyncs"), 2, "each line of its V on its puppet's face");
     TandemVmAssert(StrBeginsWith(TandemVmGetStr("fallback"), "listen hub: Alan's conversation"), "the hub's fallback");

@@ -540,6 +540,7 @@ public class TandemDialogue {
     // The host's timer on our stand-in, on the game's own bar (once per
     // drawn hub: a redrawn hub widget gets it again).
     if drawn && !call && this.m_timedSeconds > 0.0 && this.m_now < this.m_timedEndsAt {
+      // steps: a bar's share of a timer of seconds
       widget.TandemTimer(this.m_held.id, this.m_timedSeconds, 1.0 - (this.m_timedEndsAt - this.m_now) / this.m_timedSeconds);
     }
     if drawn && this.m_holdSaid != 2 {

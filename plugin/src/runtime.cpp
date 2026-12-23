@@ -29,6 +29,7 @@
 #include "tandem/takedowns.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -934,8 +935,12 @@ std::optional<proto::Seat> Runtime::TakeLocalSeat() {
 }
 
 void Runtime::SubmitLocalVehicle(const proto::VehicleState &vehicle) {
+  // Stamped with the frame's moment, the one its position is of (NoteFrame;
+  // 0 while the session's clock is unknown: the endpoint stamps it).
+  auto stamped = vehicle;
+  stamped.timeUs = FrameStampUs();
   std::lock_guard _(m_lock);
-  m_localVehicle = vehicle;
+  m_localVehicle = stamped;
 }
 
 std::optional<proto::VehicleState> Runtime::TakeLocalVehicle() {
@@ -998,7 +1003,9 @@ void Runtime::PushRemoteVehicle(const proto::VehicleState &vehicle) {
 }
 
 sync::VehicleView Runtime::VehicleOf(proto::PlayerId player) {
-  const auto now = HostNowUs();
+  // The frame's moment, not our clock read now (NoteFrame).
+  const auto local = FrameUs();
+  const auto now = m_clock.NowUs(local);
   std::lock_guard _(m_tracksLock);
   const auto car = m_vehicles.find(player);
   if (car == m_vehicles.end())
@@ -1009,7 +1016,7 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player) {
   // The moment smoothed: a step of the clock estimate or of the delay is
   // spread over frames, not a jolt of the car (and of a passenger's camera).
   const auto target = now > delayUs ? now - delayUs : 0;
-  return m_vehicleSmoothing.load(std::memory_order_relaxed) ? car->second.Draw(net::NowUs(), target)
+  return m_vehicleSmoothing.load(std::memory_order_relaxed) ? car->second.Draw(local, target)
                                                             : car->second.At(target);
 }
 
@@ -1391,7 +1398,7 @@ void Runtime::SubmitNpcStates(proto::NpcStates states, bool partial) {
   // receivers' timeline go by it, not by when the net thread sends them
   // (0 before this session's clock is known: the endpoint stamps it).
   const auto now = HostNowUs();
-  states.timeUs = StampUs();
+  states.timeUs = FrameStampUs();
   {
     // Where our NPCs were, for judging the guests' requests (ReachOf).
     std::lock_guard _(m_reachLock);
@@ -2139,7 +2146,7 @@ void Runtime::SubmitTrafficCars(std::span<const traffic::Car> cars,
                                 std::span<const proto::Vec3> viewers, bool nearOnly) {
   // When our game read them (the receivers' timeline goes by it; 0 before
   // this session's clock is known: the endpoint stamps it).
-  proto::TrafficStates states{.timeUs = StampUs()};
+  proto::TrafficStates states{.timeUs = FrameStampUs()};
   states.cars = nearOnly ? traffic::PickNear(cars, viewers) : m_trafficBudget.Pick(cars, viewers);
   if (states.cars.empty())
     return;
@@ -2213,8 +2220,10 @@ sync::VehicleView Runtime::TrafficOf(proto::TrafficId id) {
   // Drawn as far in the past as its own stream needs (sync::Track: transit,
   // the interval between its states, jitter): about 100 ms for a car near
   // a V (30 a second), 200 for a far one (10, or every third round when the
-  // street is full: traffic::Budget); 200 for every car before.
-  const auto now = HostNowUs();
+  // street is full: traffic::Budget); 200 for every car before. At the
+  // frame's moment (NoteFrame).
+  const auto local = FrameUs();
+  const auto now = m_clock.NowUs(local);
   std::lock_guard _(m_tracksLock);
   const auto car = m_trafficTracks.find(id);
   if (car == m_trafficTracks.end())
@@ -2225,14 +2234,14 @@ sync::VehicleView Runtime::TrafficOf(proto::TrafficId id) {
     delay = pace->second.DelayUs();
   }
   const auto target = now > delay ? now - delay : 0;
-  return m_vehicleSmoothing.load(std::memory_order_relaxed) ? car->second.Draw(net::NowUs(), target)
+  return m_vehicleSmoothing.load(std::memory_order_relaxed) ? car->second.Draw(local, target)
                                                             : car->second.At(target);
 }
 
 std::uint16_t Runtime::TrafficLampsOf(proto::TrafficId id) {
   // At the same moment TrafficOf draws it: a car's brake lamps light as it
   // is seen slowing, not 100 ms before.
-  const auto now = HostNowUs();
+  const auto now = FrameHostUs();
   std::lock_guard _(m_tracksLock);
   const auto lamps = m_trafficLamps.find(id);
   if (lamps == m_trafficLamps.end() || lamps->second.empty())
@@ -2829,6 +2838,20 @@ std::optional<sync::TrackStats> Runtime::StatsOf(proto::PlayerId player) {
 }
 
 std::uint64_t Runtime::HostNowUs() const { return m_clock.NowUs(net::NowUs()); }
+
+void Runtime::NoteFrame(float stepS) {
+  const auto engine = EngineFrame();
+  if (m_frameNoted.exchange(engine, std::memory_order_relaxed) == engine && engine != 0)
+    return; // a second tick in this engine frame (none counted yet: each)
+  const auto stepUs =
+      std::isfinite(stepS) && stepS > 0.f ? static_cast<std::uint64_t>(stepS * 1e6f + 0.5f) : 0;
+  m_frameUs.store(m_frame.Frame(stepUs, net::NowUs()), std::memory_order_relaxed);
+}
+
+std::uint64_t Runtime::FrameUs() const {
+  const auto us = m_frameUs.load(std::memory_order_relaxed);
+  return us != 0 ? us : net::NowUs();
+}
 
 void Runtime::RegisterPuppet(proto::PlayerId player, std::uint64_t entityHash) {
   UnregisterPuppet(player);

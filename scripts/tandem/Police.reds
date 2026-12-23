@@ -1502,6 +1502,7 @@ public class TandemPolice {
     // How fast it turns since the round's previous try (a car driving
     // circles has no way ahead: RoadblockPick).
     let forward = car.GetWorldForward();
+    // steps: a turn rate over the seconds between two tries
     this.m_roadblockTurn = this.m_roadblockTry > 0 ? TandemTrafficRules.RoadblockTurn(this.m_roadblockForward, forward, this.m_now - this.m_roadblockAskedAt) : 0.0;
     this.m_roadblockForward = forward;
     this.m_roadblockAskedAt = this.m_now;

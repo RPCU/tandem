@@ -45,6 +45,32 @@
   transit, its delay pushed to the 400 ms cap for some 20 s), and a radio
   song's start carried an earlier host's clock into the next session
   (`tests/host_clock_test.cpp`).
+- **A frame's moment** (`clock::FrameMoment`, `Runtime::NoteFrame`;
+  2026-12-23, not yet run in game). Read at the call, our clock is late
+  by however long the frame had run (0 to 8 ms), while the bodies moved by
+  the engine's step: at 14 m/s a car's copy changed speed by 1.5 to 3 m/s
+  from frame to frame at steady 33.3 ms frames (ride passes on anya), a
+  shake along the car, each side's half of it (the driver's stamps, the
+  passenger's moment drawn). Our tick gives each frame's own step
+  (`TandemSystem.RealFrameSeconds`, the engine's real time) as it begins
+  (`TandemNative.NoteFrame`, once per engine frame); the frame's moment is
+  the last one plus it, steered toward the clock read now by 2 % of the
+  difference (`kSteer`), at most 1.5 % of the step (`kMostSteer`: a car's
+  speed 1.5 % off while a true offset goes, 0.5 ms a frame at 30 fps, 40
+  ms in about 6 s), the clock's at once past 250 ms (`kJumpUs`: a pause
+  in which the engine's time stood, a game's first frame). Our car is
+  stamped with it (`SubmitLocalVehicle`; the endpoint keeps a game's
+  stamp unless `clock::Stale`), and so are the street's and our NPCs'
+  states; remote cars and the street are drawn for it (`VehicleOf`,
+  `TrafficOf`, `TrafficLampsOf`). A partner on 0.4.0 still stamps on its
+  net thread: half the cure, no worse. `tests/vehicle_test.cpp` draws a
+  car with clocks read 0 to 8 ms late on both sides: at most 0.19 m/s
+  from frame to frame at the frame's moment, 8.5 (4 ms late) and 16.8 (8 ms) read at the call.
+  Not yet: the puppets' walk and the NPC proxies (`ViewOf`, `PoseOf`, the
+  movement controller read the clock at the call; players' states are
+  stamped by the net thread as it sends), and `RenderClock`'s slew of a
+  clock estimate's step (a tenth of each frame: 10 % of a car's speed
+  meanwhile).
 - **How a V moves** (`core/include/tandem/movement.hpp`,
   `scripts/tandem/Movement.reds`): beyond walking, a V's game packs its
   player state machine into `PlayerState::flags`, a field that was always

@@ -151,7 +151,8 @@ public class TandemSystem extends ScriptableSystem {
   private let m_frameSeconds: Float;
   private let m_realFrameSeconds: Float;
   public let m_puppets: array<ref<TandemPuppet>>;
-  private let m_lastSampleTime: Float;
+  // Exact (TandemClock.RealSeconds): our V's velocity is a step over it.
+  private let m_lastSampleTime: Double;
   private let m_lastPosition: Vector4;
   private let m_haveLast: Bool;
   public let m_probe: ref<TandemProbe>;
@@ -284,11 +285,14 @@ public class TandemSystem extends ScriptableSystem {
   public let m_parkedOwners: array<Uint32>;
   private let m_playing: Bool;
   // Our world standing still in the session while we tick (WatchStill):
-  // how long, in real seconds; the clocks at the last tick (0.0: none yet);
-  // said in the log; the registry's id while told ("": not).
+  // how long, in real seconds; the clocks at the last tick, exact (a float
+  // world clock past 262 144 s moves by 1/32 s: at 40 ticks a second one
+  // in five read a world standing still); said in the log; the registry's
+  // id while told ("": not).
   private let m_stillFor: Float;
-  private let m_stillReal: Float;
-  private let m_stillWorld: Float;
+  private let m_stillReal: Double;
+  private let m_stillWorld: Double;
+  private let m_stillRead: Bool;
   private let m_stillSaid: Bool;
   private let m_stillId: String;
   // Our look as last sent.
@@ -1390,8 +1394,7 @@ public class TandemSystem extends ScriptableSystem {
       TandemDegraded.Over(this.m_stillId);
     }
     this.m_stillFor = 0.0;
-    this.m_stillReal = 0.0;
-    this.m_stillWorld = 0.0;
+    this.m_stillRead = false;
     this.m_stillSaid = false;
     this.m_stillId = "";
   }
@@ -1406,15 +1409,16 @@ public class TandemSystem extends ScriptableSystem {
   // words (Travel.WorldStill); all of it over once it runs again, and what
   // waited goes on by itself.
   private func WatchStill() -> Void {
-    let real = this.Now();
-    let world = this.WorldNow();
-    if this.m_stillReal <= 0.0 {
+    let real = TandemClock.RealSeconds(this.GetGameInstance());
+    let world = TandemClock.WorldSeconds(this.GetGameInstance());
+    if !this.m_stillRead {
       this.m_stillReal = real;
       this.m_stillWorld = world;
+      this.m_stillRead = true;
       return;
     }
-    let realStep = real - this.m_stillReal;
-    let worldStep = world - this.m_stillWorld;
+    let realStep = TandemClock.Between(this.m_stillReal, real);
+    let worldStep = TandemClock.Between(this.m_stillWorld, world);
     this.m_stillReal = real;
     this.m_stillWorld = world;
     let before = this.m_stillFor;
@@ -1452,7 +1456,7 @@ public class TandemSystem extends ScriptableSystem {
     // The arrival waits in words before "playing" too (Travel.Tick runs once
     // playing).
     if this.m_stillSaid && !this.m_playing && IsDefined(this.m_travel) {
-      this.m_travel.StillTick(real, this.m_you);
+      this.m_travel.StillTick(this.Now(), this.m_you);
     }
   }
 
@@ -1670,6 +1674,10 @@ public class TandemSystem extends ScriptableSystem {
 
   private func TickOnce() -> Void {
     this.StepClocks();
+    // The frame's moment moves by the engine's own step, not by our clock
+    // read now (late by however long the frame had run: a car copy's speed
+    // 1.5 to 3 m/s off from frame to frame; Runtime::NoteFrame).
+    TandemNative.NoteFrame(this.m_realFrameSeconds);
     this.LockTestSaves();
     // What the world streamed in and out since, session or not (queued by
     // wraps that may run on job threads: StreamingNatives.reds).
@@ -2881,16 +2889,18 @@ public class TandemSystem extends ScriptableSystem {
     // Real time, not the world's: under our own slow motion (Time.reds) the
     // world's clock runs slower, and states (host-clock stamped) would thin
     // out and carry a velocity too high.
-    let now = EngineTime.ToFloat(GameInstance.GetEngineTime(game));
+    // Exact: a float clock past 65 536 s moves by 1/128 s, and the
+    // velocity below came out 12 % off every other state (time.md).
+    let now = TandemClock.RealSeconds(game);
+    let dt = this.m_haveLast ? TandemClock.Between(this.m_lastSampleTime, now) : 0.0;
     // 30 states a second.
-    if this.m_haveLast && now - this.m_lastSampleTime < 0.0333 {
+    if this.m_haveLast && dt < 0.0333 {
       return;
     }
 
     let position = player.GetWorldPosition();
     let velocity = Vector4(0.0, 0.0, 0.0, 0.0);
-    if this.m_haveLast && now > this.m_lastSampleTime {
-      let dt = now - this.m_lastSampleTime;
+    if this.m_haveLast && dt > 0.0 {
       velocity.X = (position.X - this.m_lastPosition.X) / dt;
       velocity.Y = (position.Y - this.m_lastPosition.Y) / dt;
       velocity.Z = (position.Z - this.m_lastPosition.Z) / dt;

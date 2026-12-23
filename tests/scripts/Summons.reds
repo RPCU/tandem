@@ -92,9 +92,13 @@ public class TandemVmTestSummons {
     let system = VmTandemSystem.Register();
     let summons = new TandemSummons();
     summons.Start(GetGameInstance());
+    // The tick's time on the VM's clock too: the sends' cadence reads it
+    // exactly (TandemClock.RealSeconds).
+    TandemVmSetTime(1.0);
     summons.Tick(1.0, 1u, system);
     TandemVmEqualStr(TandemVmGetStr("ownCar"), "1@40", "newly summoned, en route: driving in");
     TandemVmTestSummons.Speed(car, 36.0, 8.0);
+    TandemVmSetTime(1.1);
     summons.Tick(1.1, 1u, system);
     TandemVmEqualInt(TandemVmGetInt("vehicles"), 1, "driving in: streamed");
     TandemVmEqualInt(TandemVmGetInt("vehicleSpeed"), 8, "with its velocity");
@@ -102,21 +106,26 @@ public class TandemVmTestSummons {
     // The summon ends at 6 m/s: not said yet, streamed still.
     TandemVmTestSummons.Board().SetUint(GetAllBlackboardDefs().VehicleSummonData.SummonState, 4u);
     TandemVmTestSummons.Speed(car, 33.0, 6.0);
+    TandemVmSetTime(1.2);
     summons.Tick(1.2, 1u, system);
     TandemVmEqualStr(TandemVmGetStr("ownCar"), "1@40", "arrived at speed: not said yet");
     TandemVmEqualInt(TandemVmGetInt("vehicles"), 2, "streamed on");
     TandemVmTestSummons.Speed(car, 29.0, 3.0);
+    TandemVmSetTime(1.3);
     summons.Tick(1.3, 1u, system);
     TandemVmEqualStr(TandemVmGetStr("ownCar"), "1@40", "still rolling: not said");
 
     // It stands: the arrival, there, its last transform at rest first.
     TandemVmTestSummons.Speed(car, 27.0, 0.0);
+    TandemVmSetTime(1.4);
     summons.Tick(1.4, 1u, system);
     TandemVmEqualStr(TandemVmGetStr("ownCar"), "1@40 2@27", "arrived (flags 2) where it stopped");
     TandemVmEqualInt(TandemVmGetInt("vehicleY"), 27, "its last transform there");
     TandemVmEqualInt(TandemVmGetInt("vehicleSpeed"), 0, "at rest");
     let vehicles = TandemVmGetInt("vehicles");
+    TandemVmSetTime(2.0);
     summons.Tick(2.0, 1u, system);
+    TandemVmSetTime(3.0);
     summons.Tick(3.0, 1u, system);
     TandemVmEqualStr(TandemVmGetStr("ownCar"), "1@40 2@27", "said once");
     TandemVmEqualInt(TandemVmGetInt("vehicles"), vehicles, "nothing more streamed");
