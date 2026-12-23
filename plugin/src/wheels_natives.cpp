@@ -11,6 +11,7 @@
 #include "engine/crowd.hpp"
 #include "engine/dissolve.hpp"
 #include "engine/guards.hpp"
+#include "engine/posestream.hpp"
 #include "engine/ride_frame.hpp"
 #include "engine/riders.hpp"
 #include "engine/turret.hpp"
@@ -470,6 +471,7 @@ struct TandemWheels : Red::IScriptable {
   static void SendCombat(std::int32_t mode, std::uint32_t vehicle, Red::TweakDBID weapon) {
     if (mode < 0 || mode > static_cast<std::int32_t>(proto::SeatCombat::Gunner))
       return;
+    engine::PoseSeatCombat(mode);
     Runtime::Get().SubmitWheels(proto::VehicleCombat{
         .mode = static_cast<proto::SeatCombat>(mode), .vehicle = vehicle, .weapon = weapon.value});
   }

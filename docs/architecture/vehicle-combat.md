@@ -106,13 +106,36 @@ message changed, no version bump.
 - **Hands.** Driver combat and a passenger leaning out are the V's own
   weapons: their shots are `Shot` (the puppet's muzzle, report, shells),
   their hits the shooter's game's, as on foot. The pose stream draws the
-  seated body. `VehicleCombat` says which state the V is in (from the
+  seated body; while V aims its own gun from a seat (`SeatCombat` Driver
+  1 or Passenger 2, `pose::AimsByHand`) its arms, shoulders to weapon
+  bones, are read from V's own bones, not their `shadow_*` copies, which
+  rest on the door (`pose::AimArms`, blended over 0.2 s,
+  `pose::kAimBlendSeconds`): the gun points where V's points. A seated
+  puppet's weapon bones are written at the rig's rest grip off the hand,
+  where its own graph would put them 0.42 m away (research `animation.md`
+  §13.454); on foot its graph keeps them. `puppet hands N` (test,
+  `GunProbe.reds`) logs the hands, the weapon slot, the weapon's root and
+  muzzle and the seat. `VehicleCombat` says which state the V is in (from the
   player state machine's `Vehicle` value: Combat 2, Turret 5,
   DriverCombat 6) and with what, for the others' puppets and for the owner
   of the vehicle a gunner sits in. A V that takes a seat in combat with its
   gun out is in the seat's combat at once, as vanilla's `EnteringEvents`
   makes it (`drawnWeapon`). Tests read the mode as a state: `test query
 weapons` (ours as said), `weapons player N` (theirs as heard).
+- **The grip watch** (test = on, `GripWatch.reds`): ten times a second,
+  each other V's puppet's item in `AttachmentSlots.WeaponRight`
+  (WeaponLeft: the left hand) against its slot component's `RightHand`:
+  over 0.2 m for 0.5 s is `grip watch: player P's item off its right
+hand`; a ranged weapon's muzzle (on the weapon's own bones: where its
+  mesh is drawn) over its reach from the hand (0.35 m for a handgun or a
+  revolver, 1.3 m for a sniper or precision rifle, 1 m else) is `…'s
+muzzle off …`. One reading may lag a moving hand by a frame. Each change
+  of state (on foot, crouched, in a car or on a bike with its seat and
+  mode, the item) logs every position, the WeaponRight slot's with them.
+  It came of a partner's pistol drawn 40 cm from its puppet's hand,
+  leaning out of our car (2026-12-23): the item sat on its WeaponRight
+  slot, and that slot was 0.42 m from the hand (0.08 m on foot), the
+  muzzle 0.44 m (0.26 m). `pair-hand-grip` walks the states.
 - **The vehicle's own weapons** (2.0's mounted guns and missiles, the
   Basilisk's cannon). The game tells every shot to the vehicle
   (`VehicleComponent.OnWeaponShootEvent`, a `VehicleMountedWeaponShootEvent`
