@@ -76,7 +76,7 @@ def summary(steps: list[dict]) -> dict[str, int]:
 def run() -> str:
     out = tempfile.NamedTemporaryFile(prefix="tandem-cost-", suffix=".tsv", delete=False).name
     env = os.environ | {"VM_COST_OUT": out}
-    done = subprocess.run([ROOT / "tools/scripts-test.sh", "TandemVmTestCost"], env=env, stdout=subprocess.PIPE, text=True)
+    done = subprocess.run([ROOT / "tools/scripts-test.sh", "TandemVmCost"], env=env, stdout=subprocess.PIPE, text=True)
     if done.returncode:
         sys.stdout.write(done.stdout)
         sys.exit("scripts-cost: the cost tests did not run")

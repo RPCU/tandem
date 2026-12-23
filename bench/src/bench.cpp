@@ -14,6 +14,8 @@
 
 #include <RedLib.hpp>
 
+#include <windows.h>
+
 #include <array>
 #include <atomic>
 #include <condition_variable>
@@ -296,6 +298,9 @@ void WrapGone(Endpoint *self) {
   RealGone(self);
 }
 } // namespace tandem
+
+std::uint64_t GetTickCount64() { return bench::NowNs() / 1'000'000; }
+std::uint32_t GetCurrentThreadId() { return bench::t_net ? 2 : 1; }
 
 namespace RED4ext::v1 {
 namespace {

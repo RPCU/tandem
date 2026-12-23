@@ -10,11 +10,12 @@ public abstract class VmStubsCost {
   public static func TandemNative_PerfNote(note: Int32, value: Int32) -> Void {}
 }
 
-public class TandemVmTestCost {
-  // The host's NPC share: 150 NPCs within 100 m, spread over the street, a
-  // partner's V 20 m off; 40 rounds (4 s), the first ones admitting them.
-  // The rounds before the count: everyone admitted, their looks said.
-  public static func TestCostNpcShare() -> Void {
+// (Not a TandemVmTest*: tools/scripts-cost.py alone runs these.)
+public class TandemVmCost {
+  // The host's NPC share, `count` NPCs within 100 m, spread over the street,
+  // no other V: 30 rounds (3 s). The first ones admit them and say their
+  // looks (scripts-cost.py leaves ten out).
+  private static func NpcShare(count: Int32) -> Void {
     VmScene.Reset();
     TandemVmSetInt("host", 1);
     TandemVmSetInt("you", 1);
@@ -22,9 +23,9 @@ public class TandemVmTestCost {
     TandemVmSet("system:PlayerDevelopmentSystem", new PlayerDevelopmentSystem());
     VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     let i = 0;
-    while i < 150 {
+    while i < count {
       let ring = Cast<Float>(i % 15) * 6.0 + 4.0;
-      let along = Cast<Float>(i / 15) * 8.0 - 36.0;
+      let along = Cast<Float>(i / 15) * 80.0 / Cast<Float>(count / 15) - 36.0;
       VmScene.Npc(20000ul + Cast<Uint64>(i), t"Character.Test", new Vector4(ring, along, 0.0, 1.0));
       i += 1;
     }
@@ -32,7 +33,7 @@ public class TandemVmTestCost {
     npcs.Start(GetGameInstance());
     let now = 1.0;
     let round = 0;
-    while round < 40 {
+    while round < 30 {
       npcs.VmTestShare(now);
       TandemVmCostStep();
       now += 0.1;
@@ -40,8 +41,20 @@ public class TandemVmTestCost {
     }
   }
 
+  public static func TestCostNpcs75() -> Void {
+    TandemVmCost.NpcShare(75);
+  }
+
+  public static func TestCostNpcs150() -> Void {
+    TandemVmCost.NpcShare(150);
+  }
+
+  public static func TestCostNpcs300() -> Void {
+    TandemVmCost.NpcShare(300);
+  }
+
   // The host's street: 100 world cars within 110 m, parked or driving, a
-  // partner's V on foot 20 m off; 40 rounds of the share (ten a second), the
+  // partner's V on foot 20 m off; 30 rounds of the share (ten a second), the
   // checks once a second.
   public static func TestCostStreet() -> Void {
     VmScene.Reset();
@@ -59,7 +72,7 @@ public class TandemVmTestCost {
     }
     let now = 10.0;
     let round = 0;
-    while round < 40 {
+    while round < 30 {
       now += 0.1;
       if round % 10 == 9 {
         traffic.VmTestCheck(now);
@@ -69,6 +82,44 @@ public class TandemVmTestCost {
       round += 1;
     }
   }
+
+  // Our V comes into another game's street: its forty cars announced in one
+  // tick, a hundred of our own world's vehicles there. Each step one arrival.
+  public static func TestCostArrival() -> Void {
+    let step = 0;
+    while step < 14 {
+      VmScene.Reset();
+      VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+      VmTandemSystem.Register();
+      let traffic = new TandemTraffic();
+      traffic.VmTestStart(10.0 + Cast<Float>(step), 7u);
+      let i = 0;
+      while i < 100 {
+        let along = Cast<Float>(i % 25) * 8.0 - 96.0;
+        traffic.VmTestLive(VmTraffic.World(30000ul + Cast<Uint64>(i), new Vector4(Cast<Float>(i / 25) * 5.0, along, 0.0, 1.0)));
+        i += 1;
+      }
+      i = 0;
+      while i < 40 {
+        let event: TandemStreetEvent;
+        event.kind = 1;
+        event.id = 2000u + Cast<Uint32>(i);
+        event.record = t"Vehicle.Other";
+        event.x = 30.0;
+        event.y = Cast<Float>(i) * 5.0 - 100.0;
+        event.r = 1.0;
+        traffic.VmTestSpawn(event);
+        i += 1;
+      }
+      TandemVmCostStep();
+      step += 1;
+    }
+  }
+}
+
+@addMethod(TandemTraffic)
+public func VmTestSpawn(event: TandemStreetEvent) -> Void {
+  this.OnSpawn(event);
 }
 
 @addMethod(TandemTraffic)

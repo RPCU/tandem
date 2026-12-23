@@ -4,10 +4,7 @@
 // living world (redscript-vm live.rs). For the classes named
 // TandemVmTestReal*; nothing here answers for the plugin.
 
-native func TandemVmFrame(seconds: Float) -> Void
-native func TandemVmPause(on: Bool) -> Void
 native func TandemVmHostile(on: Bool) -> Void
-native func TandemVmRoll(below: Int32) -> Int32
 
 public native class TandemBench extends IScriptable {
   // tandem.ini's role: 1 host, 2 join.
@@ -41,25 +38,6 @@ public native class TandemBench extends IScriptable {
 public native class TandemBenchEngine extends IScriptable {
   public static native func Frozen() -> Bool
   public static native func Feature(name: String, on: Bool) -> Void
-}
-
-// A body that came (live.rs): what the scene's own makers give theirs.
-public abstract class VmLive {
-  public static func Came(body: ref<Entity>, spec: ref<DynamicEntitySpec>) -> Void {
-    let car = body as VmCar;
-    if IsDefined(car) {
-      car.vmRecord = spec.recordID;
-    }
-    let npc = body as VmNpc;
-    if IsDefined(npc) {
-      npc.vmRecord = spec.recordID;
-      npc.vmAttitude = new VmAttitude();
-      VmScene.Character(spec.recordID);
-      npc.VmKeepBoard(npc.GetPuppetStateBlackboard());
-      npc.VmBloodPool(true);
-    }
-    VmScene.Pools().Set(body.GetEntityID(), gamedataStatPoolType.Health, 100.0);
-  }
 }
 
 @addMethod(TandemSystem)

@@ -31,6 +31,7 @@ add_custom_command(
   COMMAND_EXPAND_LISTS VERBATIM)
 
 add_library(tandem_bench SHARED "${_stubs}")
+set_target_properties(tandem_bench PROPERTIES LINKER_LANGUAGE CXX)
 target_link_libraries(tandem_bench PRIVATE tandem_bench_objects tandem_sim tandem_core enet)
 # Its own libstdc++ (the clocks are wrapped inside it, and it runs on another
 # machine than it was linked on), nothing but the C interface seen.

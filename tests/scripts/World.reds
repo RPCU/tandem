@@ -11,6 +11,8 @@
 // "system:<name>" (ScriptableSystemsContainer.Get), "record:<TweakDBID>"
 // (TweakDBInterface.Get*Record).
 
+// A living world's chance (live.rs), 0 to below - 1; 0 in a kind one.
+native func TandemVmRoll(below: Int32) -> Int32
 native func TandemVmSet(key: String, obj: ref<IScriptable>) -> Void
 native func TandemVmGet(key: String) -> ref<IScriptable>
 // The entity is found by FindEntityByID(id); its GetEntityID, GetWorldPosition,
@@ -145,7 +147,14 @@ public final func GetNPCsAroundObject(opt range: Float) -> array<ref<NPCPuppet>>
     let there = npc.GetWorldPosition();
     let id = npc.GetEntityID();
     let current = GameInstance.FindEntityByID(GetGameInstance(), id);
-    if !npc.vmUnlisted && current == npc && (range <= 0.0 || Vector4.Distance(here, there) <= range) {
+    // A hostile world (TandemVmHostile): one there is left out for a few
+    // questions, as the targeting system was seen to (#1113).
+    if npc.vmMissing > 0 {
+      npc.vmMissing -= 1;
+    } else if TandemVmRoll(400) == 1 {
+      npc.vmMissing = 1 + TandemVmRoll(8);
+    }
+    if npc.vmMissing == 0 && !npc.vmUnlisted && current == npc && (range <= 0.0 || Vector4.Distance(here, there) <= range) {
       ArrayPush(found, npc);
     }
   }
@@ -384,6 +393,8 @@ public class VmNpc extends NPCPuppet {
   public let vmRecord: TweakDBID;
   // Kept out of GetNPCsAroundObject (one the targeting system does not list).
   public let vmUnlisted: Bool;
+  // Left out of the next questions, a hostile world's doing.
+  public let vmMissing: Int32;
 
   // Its blood pool setting, as SetBloodPuddleSettings' event sets it.
   public func VmBloodPool(on: Bool) -> Void {
@@ -580,3 +591,22 @@ public abstract class VmStubsWorld {
 // A journal entry (JournalEntry is abstract): JournalManager.GetEntry finds
 // one named "journal:<hash>".
 public class VmJournalEntry extends JournalEntry {}
+
+// A body that came (live.rs): what the scene's own makers give theirs.
+public abstract class VmLive {
+  public static func Came(body: ref<Entity>, spec: ref<DynamicEntitySpec>) -> Void {
+    let car = body as VmCar;
+    if IsDefined(car) {
+      car.vmRecord = spec.recordID;
+    }
+    let npc = body as VmNpc;
+    if IsDefined(npc) {
+      npc.vmRecord = spec.recordID;
+      npc.vmAttitude = new VmAttitude();
+      VmScene.Character(spec.recordID);
+      npc.VmKeepBoard(npc.GetPuppetStateBlackboard());
+      npc.VmBloodPool(true);
+    }
+    VmScene.Pools().Set(body.GetEntityID(), gamedataStatPoolType.Health, 100.0);
+  }
+}
