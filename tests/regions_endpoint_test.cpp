@@ -433,6 +433,50 @@ TEST_CASE("a save loaded inside the session: the loader's NPCs and bodies go, no
   CHECK(s->h.proxies.contains(guests));
 }
 
+TEST_CASE("a save loaded inside the session lets go of the others' NPCs our V held") {
+  // An owner keeps a grapple or a carry until its let-go, or until the
+  // holder's puppet goes (Takedowns.reds HostKeep): a loader's puppet stays,
+  // and its new scripts hold nothing to let go of. A takedown or a finisher
+  // ends with its animation.
+  for (const bool host : {true, false}) {
+    CAPTURE(host);
+    auto s = Start();
+    auto &owner = host ? s->ga : s->h;
+    auto &loader = host ? s->h : s->ga;
+    const auto us = loader.endpoint->You();
+    const auto id = [&](std::uint32_t counter) {
+      return MakeNpcId(owner.endpoint->You(), counter);
+    };
+    using How = proto::NpcHoldKind;
+    const std::vector<std::pair<proto::PlayerId, How>> holds{
+        {us, How::Grappled},
+        {us, How::Carried},
+        {us, How::Takedown},
+        {us, How::Finisher},
+        {owner.endpoint->You(), How::Grappled}};
+    for (std::uint32_t i = 0; i < holds.size(); ++i)
+      owner.Announce(i + 1);
+    REQUIRE(s->Until([&] { return loader.proxies.size() == holds.size(); }));
+    for (std::uint32_t i = 0; i < holds.size(); ++i)
+      owner.endpoint->SendNpcHold(
+          {.npc = id(i + 1), .player = holds[i].first, .how = holds[i].second});
+    REQUIRE(s->Until([&] { return loader.endpoint->NpcHolds().size() == holds.size(); }));
+    owner.holdActions = true;
+    loader.proxies.clear(); // its new world
+    loader.endpoint->OurWorldAnew();
+    s->For(300ms);
+    // Asked of the owner's game in our V's name, once each; nothing else.
+    std::map<proto::NpcId, proto::NpcActionKind> asked;
+    for (const auto &action : owner.heldActions) {
+      CHECK(action.player == us);
+      asked[action.npc] = action.kind;
+    }
+    CHECK(owner.heldActions.size() == 2);
+    CHECK(asked[id(1)] == proto::NpcActionKind::Release);
+    CHECK(asked[id(2)] == proto::NpcActionKind::Drop);
+  }
+}
+
 TEST_CASE("a body dropped on parting from its owner is not spoken of to that game again") {
   // sim-fuzz --players 4, seed 7019: a guest that parted from the host let
   // the body of the host's knocked out NPC go; linked again, it heard that
