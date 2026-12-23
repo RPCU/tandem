@@ -43,6 +43,9 @@ public class TandemLanding {
   // Our V's health at the first put-back (the log's: a put-back must not
   // hurt).
   private let m_health: Float;
+  // The last trace under the spot (TandemLanding.Ground: X, Y), for the log.
+  private let m_below: Float;
+  private let m_water: Bool;
 
   // Our V just sent to `to` by a teleport of ours (`why` names it in the
   // log). `hold`: the spot stands on something (a floor; beside a partner,
@@ -51,7 +54,7 @@ public class TandemLanding {
   public static func Guard(game: GameInstance, to: Vector4, why: String, hold: Bool, partner: Uint32) -> Void {
     let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
     if IsDefined(system) {
-      system.Landing().GuardSpot(to, why, TandemClock.Real(game), hold, partner);
+      system.Landing().GuardSpot(game, to, why, TandemClock.Real(game), hold, partner);
     }
   }
 
@@ -89,13 +92,28 @@ public class TandemLanding {
     return Vector4(at.X, at.Y, at.Z, 1.0);
   }
 
-  public func GuardSpot(to: Vector4, why: String, now: Float, hold: Bool, partner: Uint32) -> Void {
+  // Right after the teleport's call: our V is still read where it stood
+  // before (the teleport lands a few ticks later), the first place a
+  // guard that never finds its ground puts it back on (core's
+  // StoodOnGround says whether it stood on the ground there).
+  public func GuardSpot(game: GameInstance, to: Vector4, why: String, now: Float, hold: Bool, partner: Uint32) -> Void {
     let at = partner != 0u ? TandemNative.RemotePosition(partner) : Vector4(0.0, 0.0, 0.0, 0.0);
     this.m_partner = at.W != 0.0 ? partner : 0u;
     this.m_why = why;
     this.m_active = true;
     this.m_notOurs = false;
-    TandemStory.LandingStart(to.X, to.Y, to.Z, hold, this.m_partner != 0u, at.X, at.Y, at.Z, now);
+    this.m_health = -1.0;
+    this.m_below = -2.0;
+    this.m_water = false;
+    let from = Vector4(0.0, 0.0, 0.0, 0.0);
+    let flags = 0;
+    let player = GetPlayer(game);
+    if IsDefined(player) {
+      from = player.GetWorldPosition();
+      let psm = GameInstance.GetBlackboardSystem(game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+      flags = TandemMovement.Flags(psm);
+    }
+    TandemStory.LandingStart(to.X, to.Y, to.Z, hold, this.m_partner != 0u, at.X, at.Y, at.Z, now, from.X, from.Y, from.Z, flags);
   }
 
   // Every tick, from TandemSystem's, in a session and out of one.
@@ -114,6 +132,10 @@ public class TandemLanding {
     // How our V stands: carried (a moving lift), on the ground, in the air.
     let psm = GameInstance.GetBlackboardSystem(game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
     let ground = TandemLanding.Ground(game);
+    if ground.X != -2.0 {
+      this.m_below = ground.X;
+      this.m_water = ground.Y > 0.0;
+    }
     let act = TandemStory.LandingStep(at.X, at.Y, at.Z, heard, partner.X, partner.Y, partner.Z, placement, now, TandemMovement.Flags(psm), ground.X, ground.Y > 0.0);
     if act == 0 {
       return;
@@ -125,7 +147,7 @@ public class TandemLanding {
     }
     if act == 3 {
       this.m_active = false;
-      TandemDegraded.Fallback("landing lost", s"our V fell under the spot of \(this.m_why) after \(TandemStory.LandingHolds()) hold(s) and \(TandemStory.LandingBacks()) put-back(s) in 60 s with no ground under it, at \(FloatToStringPrec(at.Z, 1)): left to the game's own rescue");
+      TandemDegraded.Fallback("landing lost", s"our V fell under the spot of \(this.m_why) after \(TandemStory.LandingHolds()) hold(s) and \(TandemStory.LandingBacks()) put-back(s) with no ground under it (\(this.Traced())), at \(FloatToStringPrec(at.Z, 1)), nowhere known left to put it: left to the game's own rescue (health \(FloatToStringPrec(this.m_health, 1)) % then, \(FloatToStringPrec(TandemLanding.Health(game), 1)) % now)");
       return;
     }
     this.PutBack(game, player, act, at);
@@ -167,7 +189,19 @@ public class TandemLanding {
     return GameInstance.GetStatPoolsSystem(game).GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health, true);
   }
 
-  // Our V on LandingTarget (act: LandingStep's 1, 2 or 5), from `at`. A
+  // The last trace under the spot, for the log.
+  private func Traced() -> String {
+    if this.m_below == -2.0 {
+      return "not traced";
+    }
+    let water = this.m_water ? ", water on the way" : "";
+    if this.m_below == -1.0 {
+      return s"nothing traced within 500 m\(water)";
+    }
+    return s"static collision \(FloatToStringPrec(this.m_below, 1)) m under it\(water)";
+  }
+
+  // Our V on LandingTarget (act: LandingStep's 1, 2, 5 or 6), from `at`. A
   // screen over our world is closed first (Screens.reds): the put-back at
   // a later tick.
   private func PutBack(game: GameInstance, player: ref<PlayerPuppet>, act: Int32, at: Vector4) -> Void {
@@ -182,10 +216,15 @@ public class TandemLanding {
     if act == 1 {
       if TandemStory.LandingHolds() == 1 {
         this.m_health = TandemLanding.Health(game);
-        TandemNative.Log(s"landing: nothing under the spot of \(this.m_why) yet (our V dropped to \(FloatToStringPrec(at.Z, 1))): held there until its ground comes");
+        TandemNative.Log(s"landing: nothing under the spot of \(this.m_why) yet (our V dropped to \(FloatToStringPrec(at.Z, 1)); \(this.Traced())): held there until its ground comes");
       } else {
-        TandemNative.LogDebug(s"landing: held at the spot of \(this.m_why) (\(TandemStory.LandingHolds()))");
+        TandemNative.LogDebug(s"landing: held at the spot of \(this.m_why) (\(TandemStory.LandingHolds()); \(this.Traced()))");
       }
+      return;
+    }
+    if act == 6 {
+      let place = TandemStory.LandingReturned() == 1 ? "where it stood before the teleport" : "beside its partner";
+      TandemDegraded.Fallback("landing returned", s"no ground under the spot of \(this.m_why) in 60 s (\(this.Traced()); our V at \(FloatToStringPrec(at.Z, 1))): put back \(place), at \(FloatToStringPrec(to.X, 1)) \(FloatToStringPrec(to.Y, 1)) \(FloatToStringPrec(to.Z, 1)), and held there (health \(FloatToStringPrec(this.m_health, 1)) % then, \(FloatToStringPrec(TandemLanding.Health(game), 1)) % now)");
       return;
     }
     if act == 5 {
