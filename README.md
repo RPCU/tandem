@@ -8,8 +8,8 @@ with redscript and TweakXL records, a mock second player and tests that
 run on Linux, and a small Go UDP relay for players behind NAT.
 
 **Status: release 0.4.1 is out**, for patch 2.51
-([download](https://github.com/RPCU/tandem/releases/tag/0.4.1), [its notes](docs/release-notes/0.4.1.md): fixes for 0.4.0,
-and it plays with 0.4.0); before it, 0.4.0
+([download](https://github.com/RPCU/tandem/releases/tag/0.4.1), [its notes](docs/release-notes/0.4.1.md): fixes for 0.4.0;
+every player updates from 0.4.0); before it, 0.4.0
 ([download](https://github.com/RPCU/tandem/releases/tag/0.4.0), [its notes](docs/release-notes/0.4.0.md): the story to the
 credits, a V's gains kept however a session ends, public sessions; every
 player updates from 0.3.x), and [0.3.0](https://github.com/RPCU/tandem/releases/tag/0.3.0) ([its notes](docs/release-notes/0.3.0.md): one zip

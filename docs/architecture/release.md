@@ -13,7 +13,7 @@ changes the code behind them, and whoever cuts a release.
 [`0.2.0.md`](../release-notes/0.2.0.md), [`0.2.1.md`](../release-notes/0.2.1.md),
 [`0.3.0.md`](../release-notes/0.3.0.md), [`0.4.0.md`](../release-notes/0.4.0.md)). 0.3.0 went out before its in-game
 pass (step 4), at the user's word (2026-12-11). 0.4.0 is protocol 56, not
-compatible with 0.3.x. 0.4.1 (protocol 56, plays with 0.4.0:
+compatible with 0.3.x. 0.4.1 (protocol 57, not compatible with 0.4.0:
 [`0.4.1.md`](../release-notes/0.4.1.md), still a draft) is step 1 of the
 [checklist](#cutting-a-release): its notes wait for its fixes to pass in
 game and for the user's go; relay/ has not changed since 0.4.0, so the
