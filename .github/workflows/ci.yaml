@@ -159,6 +159,7 @@ jobs:
     needs: core
     if: github.event_name != 'workflow_dispatch' || inputs.tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30 # a shard takes 11; a hung one held its runner for 6 hours
     strategy:
       fail-fast: false
       matrix:
