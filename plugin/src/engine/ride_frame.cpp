@@ -86,8 +86,9 @@ void NoteTarget(float x, float y, float z, char by);
 // --- the early move ---------------------------------------------------------
 
 // Whether a game starts with the early move on (vehicles.md "The ride's
-// frame"), as measured in game against a vanilla passenger.
-constexpr bool kRideEarly = false;
+// frame"), as measured in game against a vanilla passenger: on, the camera
+// in the car 3.98 mm rms against vanilla's 3.49 (off: 15.74), 2026-12-23.
+constexpr bool kRideEarly = true;
 std::atomic_bool g_early{kRideEarly};
 // The engine frame (Runtime::EngineFrame) the early move noted its moment
 // in; the script's tick counts a tick that came in another one (the moment

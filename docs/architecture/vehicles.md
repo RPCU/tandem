@@ -268,7 +268,9 @@ again`): in place for a driver's seat or a seat of the car our V rides in
 - **The ride's frame** (`plugin/src/engine/ride_frame.cpp`, `TandemVehicleMoves.AskEarly`,
   `TickCamera`; engine facts §13.451, §13.229; the early move is a switch,
   on or off from a game's start by one line, `kRideEarly` in
-  `ride_frame.cpp`, off until measured against a vanilla passenger). A frame's update groups run one after another:
+  `ride_frame.cpp`, on: measured 2026-12-23 on two games, the passenger's
+  camera in the car 3.98 mm rms with it against a vanilla passenger's 3.49
+  and 15.74 without it, the copy's acceleration 8.2 m/s² rms against 124). A frame's update groups run one after another:
   PreBuckets, the buckets (vehicles, then characters, then attached
   objects), PostBuckets (our script tick), CameraUpdate … PreRenderUpdate.
   The engine moves what it drives kinematically in PreBuckets
