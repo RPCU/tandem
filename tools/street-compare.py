@@ -18,6 +18,10 @@ both whose look differs (record, appearance: its paint; headlights; wreck)
 or whose dents differ (the session's word on its destruction grid and its
 parts off: traffic.md, "Dents").
 
+--link M (default 150, regions::kLinkIn): a pair of lists with the Vs
+farther apart is not compared: unlinked games do not see each other's
+street (tools/npc-compare.py, --link).
+
 --persist S: a vehicle missing on a side in consecutive lists for S
 seconds or more (a shared one by its id, a game's own unshared one by its
 entity) is named with the last list's reason, and the exit status is 1
@@ -80,6 +84,8 @@ def main():
     ap.add_argument("a")
     ap.add_argument("b")
     ap.add_argument("--near", type=float, default=100.0)
+    ap.add_argument("--link", type=float, default=150.0,
+                    help="lists with the Vs farther apart (not linked) are not compared")
     ap.add_argument("--persist", type=float, default=0.0,
                     help="fail on a vehicle missing on a side in consecutive lists for this many seconds")
     args = ap.parse_args()
@@ -93,6 +99,10 @@ def main():
         vs = [carried(x["v"], (0.0, 0.0), 0) for x in (a, b) if x["v"]]
         print(f"== {a['t']:.3f} / {b['t']:.3f} ({abs(a['t'] - b['t']):.2f} s apart): "
               f"{len(a['rows'])} and {len(b['rows'])} shared, {len(a['own'])} and {len(b['own'])} own unshared")
+        if len(vs) == 2 and flat(*vs) > args.link:
+            print(f"  Vs {flat(*vs):.0f} m apart, not linked (over {args.link:.0f} m): not compared")
+            lasting = {}
+            continue
 
         def near(p):
             return min((flat(p, v) for v in vs), default=float("nan"))
