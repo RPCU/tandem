@@ -90,7 +90,7 @@ Counts at the end. Evidence names a scenario, a code path or a dated check.
 | Deflect and parry | W vanilla | U as blocking; the parry's stagger on the host's NPC (scenario `pair-blade-deflect`, knife part: a tap every 0.7 s, block or parry asserted, a timed parry noted) | U |
 | Bullet block, deflect and parry with a blade | W vanilla | U the shot is the target's game's (`Shots.reds`), so the game's own `ProcessBulletBlockAndDeflect` runs there with its perks and stamina; a blocked or deflected shot tells the NPC's owner (`Defended`, recoil there); a deflected bullet strikes the proxy (a strike, `Attacks.Reflexes_Right_Milestone_2_Deflect`); scenario `pair-blade-deflect` (both ways; the blocking V immortal, its health noted: the second ganger's shots, about 50° off the blade's facing, hit through the block, 2026-12-05) | U |
 | Grenades | W vanilla | U damage as `PlayerHit`; U seen: a copy from the proxy (`kThrowByNpc`); **was B** (nothing flew) | U |
-| Thrown knives, launchers | W vanilla | U damage as `PlayerHit` | U a knife (`ThrowableKnifeNPC`, Kurt Hansen's) flies from the proxy's hand (`Throw` Knife, `kThrowByNpc`), stops where the real one stuck, goes with it (in a V: at once); a launcher fires through its weapon (`AIWeapon.Fire`): its round is the proxy's shot (`NpcShot`, `NpcShotAt`); `boss-kurt`, not run |
+| Thrown knives, launchers | W vanilla | U damage as `PlayerHit` | U a knife (`ThrowableKnifeNPC`, Kurt Hansen's) flies from the proxy's hand (`Throw` Knife, `kThrowByNpc`), stops where the real one stuck, goes with it (in a V: at once); a launcher fires through its weapon (`AIWeapon.Fire`): its round is the proxy's shot (`NpcShot`, `NpcShotAt`); `combat-throw-npc-knife` passed 2026-12-21, `boss-kurt`'s knives and a launcher not run |
 | Netrunner hacks | W vanilla | U on the guest's V (`PlayerHack`, `hacks-guest`); U cut short when its owner's netrunner is interrupted (`HackingInterrupted`, `HackRevealInterrupted`, a cyberware malfunction on it: `NpcStatus` puts it on the proxy, which the upload reads; `hacks-interrupt`); U a trace's end sets the netrunner's squad on the guest's puppet on the owner's game (`HackTraced`, `hacks-trace-squad`); U any hack's end on the guest's V ends the netrunner's hack action on its owner (`HackDone`: the game's `HackingCompleted` signal, which `AISubActionQuickHack` waits for; was: it stood hacking), `hacks-guest`; not yet run in game | U |
 | Area attacks, explosions, fire | W vanilla | U `PlayerHit`, the target's side on the guest | U |
 
@@ -311,8 +311,9 @@ the guest's game, as shots were (time.md), was weighed and not done:
   the one-punch slow motion kept off the host's V; System Collapse's buffs
   on the host for a guest's hit (coop-perks §6.2); Breach Protocol in game
   (`breach-guest`, `breach-host`; built, not run);
-  NPC knives shown on guests (`boss-kurt`: Kurt throws them; the knife's
-  record name is unknown offline, so no mock player throws one). Run
+  NPC knives shown on guests by Kurt himself (`boss-kurt`, two games; the
+  mock player's NPC throws Kurt's knife in `combat-throw-npc-knife`, passed
+  2026-12-21), and an NPC's launcher (no scenario fires one). Run
   `presence-ricochet` and `presence-charge` (built 2026-11-21).
 - A grenade's copy put back on its path: whether the new parabola starts
   from the place given (engine/presence.md §13.93), to see in

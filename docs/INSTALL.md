@@ -31,7 +31,7 @@ refuse each other with a message.
 
 | What                    | Version                   | Notes                                                                                        |
 | ----------------------- | ------------------------- | -------------------------------------------------------------------------------------------- |
-| Cyberpunk 2077 (PC)     | patch **2.51** exactly    | the executable's file version is `3.0.88.65183`                                              |
+| Cyberpunk 2077 (PC)     | patch **2.51**            | the executable's file version is `3.0.88.65183`; a newer 2.x patch: below                    |
 | **Phantom Liberty**     | owned, installed, enabled | the expansion is required on **every** player's game (see below)                             |
 | Windows 10/11, or Linux | Linux: Steam with Proton  | Steam launch option `WINEDLLOVERRIDES="winmm,version=n,b" %command%`, as for any RED4ext mod |
 
@@ -63,10 +63,13 @@ Not needed: [ArchiveXL][archivexl] (tandem ships no archive; tandem reports
 its version when it is there), Cyber Engine Tweaks, Mod Settings (tandem
 has its own settings page).
 
-tandem checks all of this when the game starts. If the game is another
+tandem checks all of this when the game starts. If the game is an older
 patch, has no Phantom Liberty, or a mod above is missing or too old, tandem
 turns itself off (your game runs as if it were not installed) and the
-**Co-op** entry of the main menu tells you what to fix.
+**Co-op** entry of the main menu tells you what to fix. On a newer 2.x
+patch tandem still starts, tells every player the patch is unchecked, and
+turns off each part of co-op whose check at start fails, until a tandem
+update for that patch.
 
 [red4ext]: https://github.com/wopss/RED4ext
 [redscript]: https://github.com/jac3km4/redscript
@@ -284,7 +287,8 @@ the world you are in):
    Continue or Load game for another V.
 3. **You arrive beside the host**, behind a loading screen, wherever they
    are: "Joined NAME's session". (When your V is busy, in a scene or a
-   car, the arrival waits for it.)
+   car, the arrival waits for it; seated, you get up first. A new V plays
+   its lifepath's opening first, and arrives once it lets you go.)
 
 **Join by address** is the same without a code, for a host on your network
 or VPN.

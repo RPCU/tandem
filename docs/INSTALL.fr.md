@@ -32,7 +32,7 @@ différentes se refusent, avec un message.
 
 | Quoi                    | Version                        | Remarques                                                                                               |
 | ----------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| Cyberpunk 2077 (PC)     | patch **2.51** exactement      | la version de fichier de l'exécutable est `3.0.88.65183`                                                |
+| Cyberpunk 2077 (PC)     | patch **2.51**                 | la version de fichier de l'exécutable est `3.0.88.65183` ; un patch 2.x plus récent : plus bas          |
 | **Phantom Liberty**     | possédée, installée et activée | l'extension est obligatoire sur le jeu de **chaque** joueur (voir plus bas)                             |
 | Windows 10/11, ou Linux | Linux : Steam avec Proton      | option de lancement Steam `WINEDLLOVERRIDES="winmm,version=n,b" %command%`, comme pour tout mod RED4ext |
 
@@ -69,10 +69,14 @@ Pas nécessaires : [ArchiveXL][archivexl] (tandem ne fournit aucune archive ;
 il note sa version quand il est là), Cyber Engine Tweaks, Mod Settings
 (tandem a sa propre page de paramètres).
 
-tandem vérifie tout cela au lancement du jeu. Si le jeu est à un autre
-patch, n'a pas Phantom Liberty, ou si un des mods ci-dessus manque ou est
-trop ancien, tandem se désactive (votre jeu tourne comme s'il n'était pas
-installé) et l'entrée **Coop** du menu principal dit quoi corriger.
+tandem vérifie tout cela au lancement du jeu. Si le jeu est à un patch
+plus ancien, n'a pas Phantom Liberty, ou si un des mods ci-dessus manque ou
+est trop ancien, tandem se désactive (votre jeu tourne comme s'il n'était
+pas installé) et l'entrée **Coop** du menu principal dit quoi corriger. Sur
+un patch 2.x plus récent, tandem démarre quand même, prévient chaque joueur
+que ce patch n'est pas vérifié, et désactive chaque partie de la coop dont
+la vérification au lancement échoue, jusqu'à une mise à jour de tandem pour
+ce patch.
 
 [red4ext]: https://github.com/wopss/RED4ext
 [redscript]: https://github.com/jac3km4/redscript
@@ -312,8 +316,10 @@ qui rejoint depuis le monde où vous êtes) :
    **Créer un nouveau V** (la Nouvelle partie du jeu, pour une campagne
    commencée ensemble), ou Continuer et Charger une partie pour un autre V.
 3. **Vous arrivez à côté de l'hôte**, derrière un écran de chargement, où
-   qu'il soit : « Vous avez rejoint la session coop ». (Quand votre V est
-   occupé, dans une scène ou une voiture, l'arrivée l'attend.)
+   qu'il soit : « Vous avez rejoint la session de NOM ». (Quand votre V est
+   occupé, dans une scène ou une voiture, l'arrivée l'attend ; assis, vous
+   vous levez d'abord. Un nouveau V joue d'abord l'ouverture de son
+   parcours, et arrive dès qu'elle le laisse partir.)
 
 **Rejoindre par adresse** fait de même sans code, pour un hôte sur votre
 réseau ou votre VPN.

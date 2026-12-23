@@ -41,7 +41,7 @@ minute; last: only side by side).
 | 18 | Time of day, sun, shadows | same | the host's clock; a guest set back only when more than 60 game seconds off (`World.reds`) | nothing; timetables (city lights, shop shutters) switch up to ~7 s apart | world (time, lights) |
 | 19 | Weather, fog, rain | same | the host's weather state by name, kept against other mods (`World.reds`) | nothing once blended | world |
 | 20 | NCPD scanner crimes, hustles, open-world activities, Dogtown's too | same while grouped (not run in game) | the world of the group's leader: the host's while grouped (its game runs the activity, its done set `OpenWorldDone`), a guest's own apart; a grouped guest's own activity phases wait, its pins show the host's state the engine's way for the session only, a finish seen with the host is credited in its ledger (`story.md`, "Open-world activities"); the NPCs on site follow row 10; Dogtown's by the same rules (its sandbox activities and world encounters as the NCPD scanner's, its open world running on a guest as the city's, Mr. Hands' gigs as the city's gigs; its airdrops' and car deliveries' pins are never done, so not mirrored) | — once run; an activity community already active in a guest's save still spawns its people (shown per row 10) | not readable (quest state); the pins: `cmd story activity MARKER` on each game |
-| 21 | Radio in a car; music | partly | the driver's station (`vehicles.md`, Radio); the song asked for best effort; combat music each game's own by its own detection; no playback position: nothing in the scripts reads or seeks one (research §13.43), a seek would be the audio engine's, not looked for yet | the same station, another moment of the song unless it just began | spawned (radio) |
+| 21 | Radio in a car; music | partly | the driver's station (`vehicles.md`, Radio); the song asked for best effort; its playback position read and set through the sound engine (2026-12-20, not run in game: `radio song position`, research §13.409); combat music each game's own by its own detection | the same station and moment of the song; off (`radio song position`, `radio song unmatched`): another moment unless it just began | spawned (radio) |
 | 22 | Billboards, holograms, ad screens | partly | on, off, broken: host's word like any device; which ad and when it cycles: the native ad widget's (`AdvertisementWidgetComponent`, `worldAdvertisementNode`: an ad group's record, no script lever; whether its pick is the same on two games is not measured) | maybe another ad on the same screen | devices (status) |
 | 23 | Screens, TVs, radios in rooms | same (not run in game) | host's station (`devices.md`, `MediaDeviceControllerPS`) | — | devices (value: station) |
 | 24 | Wildlife: the cat | same (the animals there are) | an animal that is an NPC is shared as one (the apartment's cat: `activities.md`); the game has no bird flocks (no class, no entity: research §13.342) | — | spawned (NPCs) |
@@ -112,8 +112,8 @@ view, time bubbles (`time.md`), a V's own body (`players.md`).
    47, not run in game): the host's rain wetness on every guest
    (`rain-wetness`, `pair-world`) and a vending machine's can dropped by
    every game's machine (`vending-can`, `pair-vending-can`). Found: no
-   lightning and no bird flocks in the game (§13.342). Left: the radio's
-   playback position (the audio engine's); the ad screens' pick and their
+   lightning and no bird flocks in the game (§13.342). A car radio's playback
+   position: built 2026-12-20 (row 21). Left: the ad screens' pick and their
    loops' phase (native: a world ad node and a device's
    `AdvertisementWidgetComponent` name a group, the chosen ad and the
    video's time are not exposed, research `devices.md` §13.394; a device's
