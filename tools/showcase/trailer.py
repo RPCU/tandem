@@ -41,6 +41,7 @@ class Shot:
         self.length = length
         self.speeds = []  # (at, length, factor)
         self.flash = False
+        self.low = False
         self.music = 1.0
         self.game = 1.0
         self.caption = ""
@@ -95,6 +96,8 @@ def read_timeline(path):
                     rest = rest[3:]
                 elif option == "flash":
                     shot.flash = True
+                elif option == "low":
+                    shot.low = True
                 elif option in ("music", "game"):
                     setattr(shot, option, float(rest.pop(0)))
                 elif option == "caption":
@@ -388,7 +391,7 @@ def edit(shots, settings, total, clips, stand_ins, out):
         alpha = f"if(lt(t,{a + 0.2}),(t-{a})/0.2,if(gt(t,{b - 0.2}),({b}-t)/0.2,1))"
         # Top centre, inside the title safe area: the game's HUD keeps the
         # corners, its subtitles the bottom centre. 58 px: readable on a phone.
-        y = 110
+        y = H - 230 if shot.low else 110
         return (chain + f",drawtext=fontfile='{caption_font}':text='{esc(shot.caption)}':x=(w-tw)/2:y={y}:fontsize=58:fontcolor=white"
                 f":alpha='{alpha}':shadowcolor=black@0.7:shadowx=3:shadowy=3:enable='between(t,{a},{b})'"
                 f",drawbox=x=(iw-120)/2:y={y + 80}:w=120:h=6:color={ACCENT}@0.95:t=fill:enable='between(t,{a + 0.1},{b})'")
