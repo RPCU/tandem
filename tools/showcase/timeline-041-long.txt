@@ -19,7 +19,8 @@ shot regroup-31-partner 5.5 5.0 caption "ONE PRESS, AND YOU ARE THERE"
 shot ride-27-ours 2.0 5.0 dip caption "RIDE IN YOUR PARTNER'S CAR"
 shot riderec2-28-partner 2.0 5.0 caption "THEIR DRIVING, FROM YOUR SEAT"
 # The call: Nova's phone, Rook first on the list, Rook's phone rings.
-shot call-21-ours 4.5 3.5 dip caption "CALL YOUR PARTNER" game 1.3 music 0.7
+shot call-41-ours-30 12.0 4.0 dip caption "CALL YOUR PARTNER" game 1.3 music 0.7
+shot call-41-ours-30 16.0 4.0 caption "PICK WHAT TO DO TOGETHER" game 1.3 music 0.7
 split call-21-ours call-21-partner 9.5 9.5 4.0 label "NOVA'S SCREEN" "ROOK'S SCREEN" game 1.3 music 0.7
 split call-21-ours call-21-partner 13.5 13.5 4.0 caption "THE CALL RINGS ON THEIR GAME" label "NOVA'S SCREEN" "ROOK'S SCREEN" game 1.3 music 0.7
 # Trade: the table on both, a katana for eddies, both agree.

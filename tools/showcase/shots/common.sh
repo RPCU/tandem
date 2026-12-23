@@ -20,6 +20,11 @@ showcase_session() {
   partner_join
   cmd god on
   pcmd god on
+  # Both in their V's eyes: a third-person view left by a ride shot's
+  # camera (vehicle camera medium) stayed on foot on Rook's game (call-41,
+  # 2026-12-23), a view the game does not give on foot.
+  cmd vehicle camera fpp
+  pcmd vehicle camera fpp
   cmd police off
   expect 'police: off for the test' 5
   pcmd police off
