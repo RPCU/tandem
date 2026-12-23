@@ -11,7 +11,9 @@ fade in 0.5
 fade out 1.5
 title 2.5 "CO-OP FOR CYBERPUNK 2077" game 0
 # Meet: Rook comes up to Nova in the street (Nova's eyes).
-shot arrive-25-ours 6.0 6.0 caption "TWO PLAYERS, ONE NIGHT CITY"
+# arrive-25: Rook steps up to the railing from 13.0 (before 12 it crosses
+# behind passing vans, one passing close to it: left out).
+shot arrive-25-ours-30 13.0 4.9 caption "TWO PLAYERS, ONE NIGHT CITY"
 # How we meet: Rook far off, Nova's offer on Rook's screen, the travel.
 shot regroup-31-partner 1.0 4.5 dip caption "FAR APART? JOIN YOUR PARTNER"
 shot regroup-31-partner 5.5 5.0 caption "ONE PRESS, AND YOU ARE THERE"
@@ -37,7 +39,8 @@ split optics-23-ours optics-23-partner 17.5 17.5 4.0 caption "SEE THROUGH THEIR 
 split optics-23-ours optics-23-partner 21.5 21.5 4.5 caption "HACK WHAT ONLY THEY SEE" label "NOVA'S SCREEN" "ROOK'S SCREEN"
 # Listen in: Nova talks with Viktor, Rook follows the same talk on its
 # own game (the scene started by command: the set up). If its take is good.
-shot listen-26-partner 1.0 7.0 dip caption "FOLLOW THE SAME CONVERSATION" low game 1.5 music 0.5
+# (listen-26 not usable: the partner's dialogue list doubled its rows
+# over Viktor; retaken or left out.)
 # Hacks seen across: Nova's on Rook's screen, Rook's on Nova's.
 # hackpair2-50 (ours = partner + 4.72 s): Nova's Overheat on the left
 # ganger from 9.3 (landed 10.9), Rook's Overload on the right one from
@@ -57,9 +60,11 @@ split boss-30-ours boss-30-partner 7.0 7.0 5.0 caption "ONE BOSS, ONE HEALTH BAR
 # One world: a barrel's blast on both; the police after the one wanted.
 split barrel-33-ours barrel-33-partner 1.0 1.0 6.0 dip caption "ONE WORLD, ONE BLAST" label "NOVA'S SCREEN" "ROOK'S SCREEN"
 shot police-34-ours 1.0 9.0 dip caption "THE COPS COME FOR WHOEVER EARNED IT"
-# Help: Nova down, Rook runs in (2.5x, said), the revive at real speed.
-shot revive-24-ours 3.3 3.5 speed 1.5 2.0 2.5 dip caption "DOWN? YOUR PARTNER CAN BRING YOU BACK" low
-shot revive-24-ours 17.5 6.0
+# Help: Nova down, Rook walks up, the revive at real speed.
+# revive-57: Nova put down by command at 3-5 s (not shown); from 10.0:
+# Rook walks up, its revive bar 12-20 at real speed, Nova up 21-22, Rook
+# in front of it after.
+shot revive-57-ours-30 10.0 13.5 dip caption "DOWN? YOUR PARTNER CAN BRING YOU BACK" low
 # The car: Rook leans out of Nova's car and shoots.
 shot gunfight-29-ours 2.0 9.0 flash caption "SHOOT FROM ONE CAR"
 card 5.0

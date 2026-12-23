@@ -7,8 +7,8 @@
 # buttons (top 250 px, bottom 340, right 120: trailer.py, REEL_*).
 # In-points of the takes not in yet (21-36) are the 0.4.0 takes' and move
 # with each clip. fight-4 only to 6.3 s (its gangers fell by command from
-# about 6.5 s): fightreal-36 replaces it. The revive's run-in at 2.5x (no
-# note on screen), the revive itself at real speed.
+# about 6.5 s): fightreal-36 replaces it. The revive at real speed (its
+# middle cut, never sped up).
 
 format reel
 bpm 120
@@ -21,6 +21,6 @@ split optics-23-ours optics-23-partner 17.5 17.5 3.5 caption "HACK THROUGH THEIR
 split hackpair2-50-ours-30 hackpair2-50-partner-30 9.0 4.28 3.0 caption "HACKS SEEN ON BOTH SCREENS" label "NOVA" "ROOK"
 shot ride-27-ours 2.0 3.5 dip caption "RIDE IN ONE CAR"
 shot gunfight-29-ours 2.0 3.0 flash caption "SHOOT FROM IT"
-shot revive-24-ours 3.3 1.5 speed 0.3 1.2 2.5 caption "NEVER GO DOWN ALONE"
-shot revive-24-ours 17.5 2.0 caption "NEVER GO DOWN ALONE"
+shot revive-57-ours-30 10.0 1.2 center 1150 caption "NEVER GO DOWN ALONE"
+shot revive-57-ours-30 18.8 3.0 center 1150 caption "NEVER GO DOWN ALONE"
 card 3.0
