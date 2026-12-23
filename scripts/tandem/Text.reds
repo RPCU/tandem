@@ -407,8 +407,20 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Session-Hosting", "Hosting co-op. {1}");
     this.Text("Tandem-Session-Code", "Co-op join code: {1}");
     this.Text("Tandem-Session-NoCode", "No join code yet: {1}");
+    this.DefineDegraded();
+    this.DefinePlay();
+  }
+
+  // (By subject: a function over 800 lines dies in the script VM,
+  // tools/scripts-size.py.)
+  private func DefineDegraded() -> Void {
     // What the game runs without (Degraded.reds; one text per id of
     // core/src/degraded.cpp's catalogue: task degraded:check).
+  }
+
+  // The session and its reasons, then play: names, story, objects, loot,
+  // revive, rides, travel, the phone, campaigns.
+  private func DefinePlay() -> Void {
     this.Text("Tandem-Session-CoreOff", "Co-op did not start: this game version cannot run it without {1}. See the co-op menu");
     this.Text("Tandem-Degraded-CoreOff", "This game cannot run co-op without {1}. tandem does not match this game version ({2}): update tandem, or the game.");
     this.Text("Tandem-Degraded-CoreEnded", "Co-op stopped: this game can no longer run it right. See the co-op menu");
@@ -630,6 +642,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Reason-RelayDraining", "the relay is restarting: try again in a moment");
     this.Text("Tandem-Reason-RelaySourceBusy", "the relay hosts as many sessions from your address as it may");
     this.Text("Tandem-Player-Unnamed", "Player {1}");
+
     // Names (the co-op menu's prompt; the host's (2), (3)).
     this.Text("Tandem-Name-Title", "Your co-op name");
     this.Text("Tandem-Name-Ask", "The name the other players see over your V and in their party list: 1 to 16 characters (cancel: V for now)");
@@ -748,12 +761,6 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Marker-Distance", "{1}  {2}");
     this.Text("Tandem-Marker-Metres", "{1}M");
     this.Text("Tandem-Marker-Kilometres", "{1}KM");
-    this.DefineTextsFromRevive();
-  }
-
-  // The rest (apart: a function over 800 lines dies in the script VM,
-  // tools/scripts-size.py).
-  private func DefineTextsFromRevive() -> Void {
     // Down, revive, respawn.
     this.Text("Tandem-Revive-Down", "You are down. {1} can revive you");
     this.Text("Tandem-Revive-DownAlone", "You are down");
@@ -1211,6 +1218,13 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Session-Code", "Code d'invitation coop : {1}");
     this.Text("Tandem-Session-NoCode", "Pas encore de code d'invitation : {1}");
     this.Text("Tandem-Session-CoreOff", "La coop n'a pas démarré : cette version du jeu ne peut pas la faire fonctionner sans {1}. Voir le menu coop");
+    this.DefineDegraded();
+    this.DefinePlay();
+  }
+
+  // (By subject: a function over 800 lines dies in the script VM,
+  // tools/scripts-size.py.)
+  private func DefineDegraded() -> Void {
     this.Text("Tandem-Degraded-CoreOff", "Ce jeu ne peut pas faire fonctionner la coop sans {1}. tandem ne correspond pas à cette version du jeu ({2}) : mettez à jour tandem, ou le jeu.");
     this.Text("Tandem-Degraded-CoreEnded", "Coop arrêtée : ce jeu ne peut plus la faire fonctionner correctement. Voir le menu coop");
     this.Text("Tandem-Degraded-Off", "La coop fonctionne sans : {1}");
@@ -1370,6 +1384,11 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-conversation-not-judged", "une conversation d'un personnage secondaire là où vous êtes arrivé après un voyage rapide (elle n'a pas commencé)");
     this.Text("Tandem-Degraded-Id-tick-twice", "le travail de la coop à chaque image, qui a tourné deux fois (il a pu aller trop vite ou par à-coups)");
     this.Text("Tandem-Degraded-Id-vendor-pins", "un vendeur dont l'icône de boutique précède son salut (les brocantes de Japantown) ne vous parle pas");
+  }
+
+  // The session and its reasons, then play: names, story, objects, loot,
+  // revive, rides, travel, the phone, campaigns.
+  private func DefinePlay() -> Void {
     this.Text("Tandem-Session-JoinedOf", "Vous avez rejoint la session de {1}");
     this.Text("Tandem-Session-OpeningFirst", "L'ouverture de votre V se joue d'abord : vous rejoignez {1} dès qu'elle vous laisse partir");
     this.Text("Tandem-Session-OpeningGoesOn", "L'ouverture de votre V continue : quand elle vous laisse partir, Rejoindre {1} vous y amène");
@@ -1543,12 +1562,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Marker-Distance", "{1}  {2}");
     this.Text("Tandem-Marker-Metres", "{1}M");
     this.Text("Tandem-Marker-Kilometres", "{1}KM");
-    this.DefineTextsFromRevive();
-  }
 
-  // The rest (apart: a function over 800 lines dies in the script VM,
-  // tools/scripts-size.py).
-  private func DefineTextsFromRevive() -> Void {
     this.Text("Tandem-Revive-Down", "Vous êtes à terre. {1} peut vous réanimer");
     this.Text("Tandem-Revive-DownAlone", "Vous êtes à terre");
     this.Text("Tandem-Revive-Out", "Vous êtes hors combat. Vous vous relèverez près de {1}");
