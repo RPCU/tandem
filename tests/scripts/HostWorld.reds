@@ -424,6 +424,30 @@ public class TandemVmTestHostWorld {
     TandemVmAssert(StrContains(TandemVmGetStr("degradedOver"), "host world; "), "an earlier session's `host world` over");
   }
 
+  // A guest's save writes the record whole; the 5 s writes go on from it on
+  // the tick's clock, world time. Real time, ten minutes past the world's
+  // clock here (a new V: the menus, its character creation), put them off
+  // for those ten minutes after each save, a crash's loss.
+  public static func TestTheWritesGoOnAfterAGuestsSave() -> Void {
+    TandemVmSetInt("homeAction", 2);
+    TandemVmSetInt("hwOverlay", 1);
+    TandemVmSetTime(700.0);
+    let world = new TandemHostWorld();
+    world.VmTestStart();
+    world.Tick(100.0, false, true, true);
+    TandemVmEqualInt(TandemVmGetInt("writes"), 1, "the record begins, written");
+    TandemVmSetInt("homeAction", 0);
+    world.Tick(105.0, false, true, true);
+    TandemVmEqualInt(TandemVmGetInt("writes"), 2, "5 s on");
+    world.Tick(106.0, false, true, true);
+    TandemVmAssert(world.Record().SaveNow(), "the guest's save written");
+    TandemVmEqualInt(TandemVmGetInt("writes"), 3, "whole, at the save");
+    world.Tick(110.0, false, true, true);
+    TandemVmEqualInt(TandemVmGetInt("writes"), 3, "not again within 5 s of the save");
+    world.Tick(111.0, false, true, true);
+    TandemVmEqualInt(TandemVmGetInt("writes"), 4, "5 s after the save, world time");
+  }
+
   // An earlier session's record waits for its save: this session's is
   // begun beside it, and the player is told the gains are kept.
   public static func TestAnEarlierRecordWaits() -> Void {
