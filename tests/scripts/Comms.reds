@@ -4,6 +4,15 @@
 // state is the plugin's (TandemCommsNative): here what the test sets.
 
 public abstract class VmStubsComms {
+  // The linked, and what is said to them ("tags": "kind on seconds device;").
+  public static func TandemCommsNative_AnyLinked() -> Bool {
+    return TandemVmGetInt("alone") == 0;
+  }
+
+  public static func TandemCommsNative_Tag(type: Int32, on: Bool, seconds: Int32, npc: Uint32, entity: EntityID) -> Void {
+    TandemVmSetStr("tags", TandemVmGetStr("tags") + s"\(type) \(on) \(seconds) \(npc) \(EntityID.ToHash(entity));");
+  }
+
   // As core/src/comms_rules.cpp (setting 0 auto, 1 ask, 2 off).
   public static func TandemCommsRules_PhoneCall(setting: Int32, state: Int32, offeredThem: Bool, ringing: Bool) -> Int32 {
     if setting == 2 {
@@ -238,4 +247,36 @@ public class TandemVmTestComms {
     TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "comms: Judy left while we called"), "gone while we called");
     TandemVmEqualStr(TandemVmGetStr("log"), "holocall: Judy: Judy is unavailable", "the call view says why");
   }
+}
+
+public class TandemVmTestNetworkPulse {
+  private static func Session() -> ref<TandemComms> {
+    VmScene.Reset();
+    let comms = new TandemComms();
+    comms.VmTestStart();
+    comms.VmTestYou(1u);
+    return comms;
+  }
+
+  // Our scan of an NPC on no network says nothing; a pulse is a reveal of
+  // the device it comes from, for as long as the game's own.
+  public static func TestScanOfAnNpc() -> Void {
+    let comms = TandemVmTestNetworkPulse.Session();
+    VmScene.Npc(9401ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    comms.NetworkScanned(EntityID.FromHash(9401ul));
+    comms.NetworkScanned(EntityID.FromHash(9402ul));
+    TandemVmEqualStr(TandemVmGetStr("tags"), "", "on no network, or gone since: nothing");
+    comms.VmTestPulse(EntityID.FromHash(4294977098ul));
+    TandemVmEqualStr(TandemVmGetStr("tags"), "1 true 10 0 4294977098;", "the access point revealed for the linked");
+  }
+}
+
+@addMethod(TandemComms)
+public func VmTestYou(you: Uint32) -> Void {
+  this.m_you = you;
+}
+
+@addMethod(TandemComms)
+public func VmTestPulse(device: EntityID) -> Void {
+  this.SayPulse(device, "test");
 }

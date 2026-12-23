@@ -309,8 +309,8 @@ the guest's game, as shots were (time.md), was weighed and not done:
 - Arm cyberware in game (`arms-host`, `arms-guest`, `pair-arms`): the
   arm on the puppet (an NPC body given V's arm item), its look holstered,
   the one-punch slow motion kept off the host's V; System Collapse's buffs
-  on the host for a guest's hit (coop-perks §6.2); Breach Protocol in game
-  (`breach-guest`, `breach-host`; built, not run);
+  seen on the guest who cast it and not on the host (coop-perks §6.2;
+  built, `hacks-ultimate` checks the effect on the NPC only);
   NPC knives shown on guests by Kurt himself (`boss-kurt`, two games; the
   mock player's NPC throws Kurt's knife in `combat-throw-npc-knife`, passed
   2026-12-21), and an NPC's launcher (no scenario fires one). Run
