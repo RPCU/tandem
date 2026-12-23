@@ -285,7 +285,17 @@ bool VehicleTrack::OnGuessedPath(const proto::VehicleState &state, float apart) 
       return true;
     a = b;
   }
-  return false;
+  // Past the guess's end, short of where its speed would have taken it:
+  // its states were lost while the car drove on (the guess eases down to a
+  // stand, the car did not; at 4 m/s 0.8 s lost was put 1.73 m on, 0.4.0
+  // 0.17 m; the C++ review).
+  const auto &last = m_samples.back();
+  const auto on = Plus(last.position, Scaled(last.velocity, static_cast<float>(span) / 1e6f));
+  const auto ab = Minus(on, a);
+  const float length2 = DotV(ab, ab);
+  const float t =
+      length2 > 0.f ? std::clamp(DotV(Minus(state.position, a), ab) / length2, 0.f, 1.f) : 0.f;
+  return Length(Minus(state.position, Plus(a, Scaled(ab, t)))) <= kOnPathM;
 }
 
 float VehicleTrack::GuessLastsS() const {

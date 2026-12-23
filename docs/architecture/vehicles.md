@@ -173,7 +173,9 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     is on its path into it); a car heard again where it stood (its driver's
     long frame at a wall), or on the way its guess drew short of its end
     (within `kOnPathM`, `OnGuessedPath`: the driver's game froze while its
-    car went slowly, its world one step on), goes on settling, never put.
+    car went slowly, its world one step on), or past its end on the line
+    its speed would have taken it (its states lost while it drove on),
+    goes on settling, never put.
     A state with a velocity of 1000 m/s or more is dropped (`Sane`). Each start over (a
     stamp not past the newest, a new stream), put (first drawn, a frame
     over `kResetS`, before the first state, a jump, past `kSnapM`), moment

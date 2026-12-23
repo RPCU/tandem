@@ -116,8 +116,9 @@ public:
   // correction.
   static constexpr float kOwedMs = 0.5f;
   // A state heard after its guess ran out, this near the way the guess drew
-  // (short of its end), goes on the stream (Push, OnGuessedPath): a frozen
-  // driver's car, not a car elsewhere.
+  // (short of its end: a frozen driver's car), or past its end on the line
+  // the car's speed would have taken it (its states lost), goes on the
+  // stream (Push, OnGuessedPath): not a car elsewhere.
   static constexpr float kOnPathM = 0.25f;
   static constexpr float kSnapM = 20.f;
   static constexpr float kTurnSnapRad = 1.f;
