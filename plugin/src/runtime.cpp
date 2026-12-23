@@ -771,8 +771,12 @@ bool Runtime::Started() const {
 
 void Runtime::SubmitLocal(const proto::PlayerState &state) {
   Observer::Get().Local(state.position);
+  // Stamped with the frame's moment, the one its position is of (FrameUs;
+  // 0 while the session's clock is unknown: the endpoint stamps it).
+  auto stamped = state;
+  stamped.timeUs = FrameStampUs();
   std::lock_guard _(m_lock);
-  m_local = state;
+  m_local = stamped;
 }
 
 std::optional<proto::PlayerState> Runtime::TakeLocal() {
@@ -780,11 +784,15 @@ std::optional<proto::PlayerState> Runtime::TakeLocal() {
   return std::exchange(m_local, std::nullopt);
 }
 
-void Runtime::SubmitLocalPose(const proto::PoseState &pose) {
+void Runtime::SubmitLocalPose(const proto::PoseState &read) {
+  // Stamped with the moment of the frame it was read in (FrameUs: the pose
+  // read runs before our tick in it), as our V's state.
+  auto pose = read;
+  pose.timeUs = FrameStampUs();
   if (const auto loop = m_poseLoopback.load()) {
     auto looped = pose;
     looped.player = loop;
-    looped.timeUs = HostNowUs();
+    looped.timeUs = FrameHostUs();
     std::lock_guard _(m_posesLock);
     looped.seq = ++m_loopSeq;
     m_poses[loop].Push(looped);
@@ -2592,7 +2600,8 @@ bool Runtime::PoseOf(proto::PlayerId player, pose::Pose &out) {
     if (const auto it = m_tracks.find(player); it != m_tracks.end() && !it->second.Empty())
       delayUs = it->second.DelayUs();
   }
-  const auto now = HostNowUs();
+  // The moment of the frame it is drawn in (FrameUs), as its body's place.
+  const auto now = FrameHostUs();
   {
     std::lock_guard _(m_posesLock);
     const auto it = m_poses.find(player);
@@ -2823,7 +2832,11 @@ void Runtime::ForgetRemote(proto::PlayerId player) {
 }
 
 sync::View Runtime::ViewOf(proto::PlayerId player) {
-  const auto now = HostNowUs();
+  // The moment of the frame it is drawn in (FrameUs: the movement controller
+  // before our tick, the scripts in it), every call of a frame the same;
+  // read at the call, a body moved by the clock's two late reads, not by the
+  // engine's step.
+  const auto now = FrameHostUs();
   std::lock_guard _(m_tracksLock);
   const auto it = m_tracks.find(player);
   return it == m_tracks.end() ? sync::View{} : it->second.At(now);
@@ -2845,12 +2858,30 @@ void Runtime::NoteFrame(float stepS) {
     return; // a second tick in this engine frame (none counted yet: each)
   const auto stepUs =
       std::isfinite(stepS) && stepS > 0.f ? static_cast<std::uint64_t>(stepS * 1e6f + 0.5f) : 0;
-  m_frameUs.store(m_frame.Frame(stepUs, net::NowUs()), std::memory_order_relaxed);
+  const auto us = m_frame.Frame(stepUs, net::NowUs());
+  // The movement controllers read it on the animation thread (FrameUs).
+  double onStep = 1.0;
+  {
+    std::lock_guard _(m_aheadLock);
+    m_ahead.Noted(engine, us, stepUs);
+    onStep = m_ahead.OnStep();
+  }
+  // How the moments before our tick were guessed, now and then (a test
+  // reads it beside a filmed walk).
+  if (engine % 1800 == 0)
+    log::Debug("frame moment: before our tick, {:.0f} % the last step, {:.0f} % the clock",
+               onStep * 100.0, (1.0 - onStep) * 100.0);
 }
 
 std::uint64_t Runtime::FrameUs() const {
-  const auto us = m_frameUs.load(std::memory_order_relaxed);
-  return us != 0 ? us : net::NowUs();
+  const auto now = net::NowUs();
+  const auto engine = EngineFrame();
+  std::uint64_t drawn = 0;
+  {
+    std::lock_guard _(m_aheadLock);
+    drawn = m_ahead.At(engine, now);
+  }
+  return drawn != 0 ? drawn : now;
 }
 
 void Runtime::RegisterPuppet(proto::PlayerId player, std::uint64_t entityHash) {

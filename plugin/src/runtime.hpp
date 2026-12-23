@@ -949,6 +949,12 @@ public:
   // in one engine frame moves it no more. Our clock read now before the
   // first frame.
   void NoteFrame(float stepS);
+  // The moment of the engine frame we are in (clock::AheadMoment), any
+  // thread: the noted one in or after our tick, the frame's guessed before
+  // it (the movement controllers, the pose reads and writes, the PreBuckets
+  // ride), every call of a frame the same; our clock read now when none
+  // fits. Players and NPC proxies are drawn and stamped with it too (ViewOf,
+  // PoseOf, SubmitLocal, SubmitLocalPose).
   std::uint64_t FrameUs() const;
   std::uint64_t FrameHostUs() const { return m_clock.NowUs(FrameUs()); }
   std::uint64_t FrameStampUs() const { return m_clock.StampUs(FrameUs()); }
@@ -1178,7 +1184,8 @@ private:
 
   clock::HostClock m_clock;
   clock::FrameMoment m_frame;                                 // the game thread's (NoteFrame)
-  std::atomic<std::uint64_t> m_frameUs{0};                    // its moment, 0 before the first
+  mutable std::mutex m_aheadLock;                             // a leaf: no call made under it
+  mutable clock::AheadMoment m_ahead;                         // FrameUs, any thread
   std::atomic<std::uint64_t> m_frameNoted{~std::uint64_t{0}}; // the engine frame it was noted in
   std::atomic_bool m_vehicleSmoothing{true};                  // sync::RenderClock (test: off)
   std::atomic<std::uint64_t> m_lastFrameUs{0};

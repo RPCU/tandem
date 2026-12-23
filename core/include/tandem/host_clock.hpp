@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 
@@ -123,6 +124,97 @@ private:
   std::uint64_t m_us{};
   bool m_have{};
   std::uint32_t m_jumps{};
+};
+
+// The moment a body is drawn or read at by any update of an engine frame,
+// whatever its stage or thread. Once our tick noted this engine frame: the
+// frame's moment (FrameMoment). Before our tick in the next frame (the
+// movement controllers and the pose reads and writes run in the Buckets
+// group, our tick in PostBuckets: research/engine/re.md §13.229): the last
+// moment plus this frame's step, unknown until our tick. Two guesses of it,
+// each graded at the tick by the moment then noted: the last frame's step
+// (right while frames are even, a frame cap's: wrong by the difference of
+// two steps), and our clock read at the frame's first such call less how far
+// such a read runs ahead of the frame's moment (right while those reads keep
+// their place in the frame). Mixed by their errors, each weighted by the
+// other's mean square (kLearn), the read's from a quarter step off: none
+// switched to at once. 0 (the clock read
+// at the call) before the first tick and its step, or when our tick missed
+// frames (a pause menu, a loading screen). Every call of a frame the same: a body's step
+// from one frame to the next is the engine's, not the difference of two
+// reads of the clock 0 to 8 ms late. Not thread-safe: the caller locks.
+class AheadMoment {
+public:
+  static constexpr double kLearn = 1.0 / 16;
+  static constexpr std::uint64_t kUngradedUs = 50'000; // a guess off by more: not graded
+
+  // Our tick in engine frame `frame`: the moment FrameMoment gave, its step.
+  void Noted(std::uint64_t frame, std::uint64_t momentUs, std::uint64_t stepUs) {
+    if (m_guessFrame == frame && m_notedUs != 0 && frame == m_frame + 1) {
+      const double truth = static_cast<double>(momentUs);
+      const double byStep = static_cast<double>(m_notedUs + m_stepUs) - truth;
+      const double lead = static_cast<double>(m_readUs) - truth;
+      const double byRead = lead - m_lead;
+      const double most = static_cast<double>(kUngradedUs);
+      if (m_graded == 0) {
+        // The read trusted by what it shows, from none: a quarter step off.
+        m_lead = lead;
+        m_byReadSq = 0.0625 * static_cast<double>(stepUs) * static_cast<double>(stepUs);
+        ++m_graded;
+      } else if (std::abs(byStep) <= most && std::abs(byRead) <= most) {
+        m_byStepSq += (byStep * byStep - m_byStepSq) * kLearn;
+        m_byReadSq += (byRead * byRead - m_byReadSq) * kLearn;
+        m_lead += byRead * kLearn;
+        ++m_graded;
+      } else if (std::abs(byStep) <= most) {
+        m_lead = lead; // the reads moved in their frame: their place learnt anew
+      }
+      // Else a hitch or the moment's jump (FrameMoment::kJumpUs): no guess's
+      // fault, graded it would sway the mix for seconds.
+    }
+    m_frame = frame;
+    m_notedUs = momentUs;
+    m_stepUs = stepUs;
+  }
+
+  // An update of engine frame `frame`, our clock reading `nowUs`: the moment
+  // to draw for, 0 when none fits.
+  std::uint64_t At(std::uint64_t frame, std::uint64_t nowUs) {
+    if (m_notedUs == 0)
+      return 0;
+    if (frame == m_frame)
+      return m_notedUs;
+    if (frame != m_frame + 1 || m_stepUs == 0)
+      return 0; // frames missed, or no step known yet (a game's first frame)
+    if (m_guessFrame == frame)
+      return m_guessUs;
+    const double noted = static_cast<double>(m_notedUs);
+    const double step = static_cast<double>(m_stepUs);
+    double guess = noted + step;
+    if (m_graded > 0) {
+      const double byRead =
+          std::clamp(static_cast<double>(nowUs) - m_lead, noted + 0.5 * step, noted + 2.0 * step);
+      const double both = m_byStepSq + m_byReadSq;
+      const double onStep = both > 0.0 ? m_byReadSq / both : 1.0;
+      guess = onStep * guess + (1.0 - onStep) * byRead;
+    }
+    m_guessFrame = frame;
+    m_readUs = nowUs;
+    m_guessUs = std::max(static_cast<std::uint64_t>(guess + 0.5), m_notedUs + 1);
+    return m_guessUs;
+  }
+
+  // The share of the last step in the guess (1 until graded), for a log.
+  double OnStep() const {
+    const double both = m_byStepSq + m_byReadSq;
+    return m_graded > 0 && both > 0.0 ? m_byReadSq / both : 1.0;
+  }
+
+private:
+  std::uint64_t m_frame{}, m_notedUs{}, m_stepUs{};
+  std::uint64_t m_guessFrame{~std::uint64_t{0}}, m_guessUs{}, m_readUs{};
+  double m_lead{}, m_byStepSq{}, m_byReadSq{};
+  std::uint32_t m_graded{};
 };
 
 } // namespace tandem::clock
