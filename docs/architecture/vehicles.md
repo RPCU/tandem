@@ -289,9 +289,11 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   camera and the car our V is mounted to (any car, ours too), and logs every
   10 s `ride camera: N frames …; dashboard X px rms, Y max, frames over
 0.5/1/2/4 px …; camera in the car … mm rms …; car step change … mm rms …;
-fov …; per drawn frame: script ticks, PreBuckets runs, car moves by the script and early (frames with none, with 2+); early move on|off`: the dashboard is where a point of the car a
-  metre ahead of last frame's camera lands on this frame's screen (1080
-  rows, the FOV as vertical). Registrar missing, or our updates never run
+fov …; early move on|off`, then per drawn frame the script ticks, our
+  PreBuckets runs and the car's moves by the script and early (each with
+  the frames that had none, two or more): the dashboard is where a point of
+  the car a metre ahead of last frame's camera lands on this frame's screen
+  (1080 rows, the FOV as vertical). Registrar missing, or our updates never run
   once asked for: `ride frame` (`degradations.md`), MoveBody moves the car.
 - **Ride tests**: `vehicle ride watch` (said and started over: our car's
   acceleration and jerk frame by frame, rms, largest, frames over 10, 50
