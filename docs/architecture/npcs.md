@@ -427,7 +427,11 @@ paid as the game pays its own`), every other its assist (`Npcs.reds`
   proxy gets while it is assembled (its record watched at `Entity/Extract`
   before each body of ours is spawned: `SpawnProxy`, and `Rebody`, whose
   new body starts out of any workspot; a hand-over's body of the game's own
-  has none, and stands until it is rebodied, pair-world 2026-12-05): the host's resource is written into
+  has none, and stands until it is rebodied, pair-world 2026-12-05; one
+  already seated in the game's own workspot stays in it as the game plays
+  it, never jumped to its owner's entry, which took it out within a tick,
+  ride 27 2026-12-23; one the game lets go follows its owner, no fallback,
+  `TandemSpot.own`, `pair-seated-handover`): the host's resource is written into
   it (by RTTI name), it is placed where the proxy stands, the proxy is put
   in it (`PlayNpcInWorkspot`) and jumped to the host's entry; meanwhile
   the controller keeps still (`HoldPuppet`). It goes in only once the
