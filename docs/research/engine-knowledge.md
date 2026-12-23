@@ -329,6 +329,8 @@ found through this table, each number once.
 | 13.451 | The engine moves what it drives kinematically in PreBuckets (group 3: `vehicleMoveSystem/Update`, `TransformAnimator/OnTick`; the group registrar 4259268103, the systems registered in groups 3 and 11 on 2.50 and 2.51), before the buckets place what rides it; our script tick moves a copy in PostBuckets, after V is placed in it | `vehicles.md` |
 | 13.452 | A frame's undilated step: `FrameInfo.details->deltaTime` in PreBuckets equals the world's step in normal time, the real time in slow motion (`timeDilation` beside it), 66 ms in a freeze as the world's | `time.md` |
 | 13.453 | A struct temporary given to a native's `script_ref` (`EntityID.ToHash(npc.GetEntityID())`) reads another value: one constant for 39 NPCs in game; a local is read right (AsRef takes the frame's last lvalue address over the temporary's buffer) | `re.md` |
+| 13.461 | A map marker asked for while the mappin system's queue (4096 requests) is full is dropped although it gets an id; an unregister too; `GetMappin` a second later tells | `ui.md` |
+| 13.462 | The glamdoc's arm style is a customization option (in V's look); its two colours are the renderer's, one pair for the scene | `appearance.md` |
 
 ## Top traps (one line each)
 
