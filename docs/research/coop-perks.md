@@ -983,7 +983,6 @@ and its replicated status effects.
 - Gorilla-arms one punch, monowire contagion cleanup, launcher rounds
   (§5.3).
 - Death prevention before downed; Second Heart at 20 % (§5.5).
-- AI followers spawned by cyberware (§5.6).
 - Quickhack queue-on-defeat, squad spread, control hacks, ping, System
   Collapse, upload awareness, police effectors (§6.2, §6.3).
 - Passenger collision damage and run-over reactions (§7).
@@ -1093,8 +1092,8 @@ Every way of fighting, by attacker and target:
 | Monowire contagion cleanup (§5.3) | open: the cleanup writes the host's V's blackboard on the host (harmless: a flag the host's V does not read then) |
 | Launcher rounds (§5.3) | built: the round's copy flies on the others' games (`Throw` Launcher); its explosion is the shooter's |
 | Death prevention before downed, Second Heart (§5.5) | built (revive.md) |
-| AI followers spawned by cyberware (§5.6) | open: a spawned follower is the host's NPC only when the host spawns it |
-| Quickhack queue on defeat, squad spread, control hacks, ping, System Collapse, upload awareness, police (§6.2, §6.3) | partly built (combat.md "Quickhacks"); open: System Collapse's buffs, ping sharing, Breach Protocol |
+| AI followers spawned by cyberware (§5.6) | nothing to do on 2.51: only `SpawnSubCharacterEffector` spawns one (final-2.51.reds 305132, the only script that asks for it), and no record of `tweakdb_ep1.bin` names that effector (each used one, `SystemCollapseLifetimeEffector` say, is named once); Flathead is left to its quests (read offline 2026-12-24) |
+| Quickhack queue on defeat, squad spread, control hacks, ping, System Collapse, upload awareness, police (§6.2, §6.3) | built (combat.md "Quickhacks"; `TandemHacks.ByAnotherV` for System Collapse's buffs, comms.md for the ping, devices.md "Breach Protocol"); open: seeing System Collapse's buffs on a guest in game |
 | Passenger collision damage and run-overs (§7) | open (vehicles.md) |
 | Status-effect VFX on the puppet (cosmetic) | open: the puppet shows its V's look, weapons and pose, not its buffs' effects |
 | Ground slam, landings, dash effects (cosmetic) | open |
