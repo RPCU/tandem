@@ -6,6 +6,7 @@
 #include <doctest/doctest.h>
 
 #include <cmath>
+#include <optional>
 #include <string>
 
 using namespace tandem;
@@ -16,6 +17,15 @@ bool Near(const proto::Vec3 &a, const proto::Vec3 &b) {
   return std::hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.0005f;
 }
 } // namespace
+
+TEST_CASE("run record: a test game's, never a player's") {
+  // A player's tandem.ini names neither key: no record, host or guest.
+  CHECK(!runs::Records(false, std::nullopt));
+  CHECK(runs::Records(true, std::nullopt));
+  // A scenario that measures the game itself (ensure ROLE run_record=off).
+  CHECK(!runs::Records(true, false));
+  CHECK(runs::Records(false, true));
+}
 
 TEST_CASE("run frames: written, read back") {
   runs::Writer writer(kNpcs);

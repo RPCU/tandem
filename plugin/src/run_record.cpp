@@ -115,10 +115,20 @@ void Begin(const std::filesystem::path &file, const std::string &role) {
   g_on = true;
 }
 
-void End() {
+void End(bool keep) {
   g_on = false;
   std::scoped_lock lock(g_lock);
   Flush(net::NowUs());
+  // After its last write, on the same thread.
+  if (!keep && g_file)
+    filework::Post([file = g_file] {
+      file->out.close();
+      file->failed = true;
+      std::error_code error;
+      std::filesystem::remove(file->path, error);
+      std::filesystem::remove(std::filesystem::path(file->path).replace_extension(".ttrace"),
+                              error);
+    });
   g_writer.reset();
   g_file.reset();
 }
@@ -130,7 +140,8 @@ void NoteFrame(const tandem::runs::Frame &frame) {
   if (!g_writer)
     return;
   g_writer->Add(frame);
-  if (frame.momentUs - g_flushedUs >= kFlushUs || g_writer->Size() >= kFlushBytes)
+  // (A frame may have begun before Begin read the clock.)
+  if (frame.momentUs >= g_flushedUs + kFlushUs || g_writer->Size() >= kFlushBytes)
     Flush(frame.momentUs);
 }
 void NoteCar(const tandem::runs::Car &car) { Note(car); }

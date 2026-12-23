@@ -380,7 +380,11 @@ the driver's own path.
 What each test game said, heard and drew, kept from every scenario run, so
 that a question asked after it needs no new run (2026-12-23; not yet run in
 game). On in a test game (`tandem.ini` `test = on`, what the test roles
-write, unless `run_record = off`), never in a player's.
+write, unless `run_record = off`), never in a player's (`runs::Records`: a
+`tandem.ini` that names neither key records nothing, host or guest). A
+scenario that measures the game itself switches it off on both games
+(`ensure host run_record=off`, `PARTNER_KEYS=run_record=off`:
+`pair-crowd-crossings`, `record-drain`).
 
 - **Two files a session**, `recordings/runs/TIME-ROLE`: the wire trace
   (`.ttrace`, "Golden traces": every message heard and sent with its time,

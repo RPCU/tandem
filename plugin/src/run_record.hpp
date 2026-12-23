@@ -20,7 +20,9 @@ namespace tandem::plugin::runs {
 void Prepare(const std::filesystem::path &folder);
 // A session's frames to `file` until End. Net thread.
 void Begin(const std::filesystem::path &file, const std::string &role);
-void End();
+// `keep` false: its files, the wire trace beside them too (closed by then),
+// are removed.
+void End(bool keep);
 bool On();
 
 // Any thread; nothing when off.

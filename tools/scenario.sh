@@ -413,7 +413,7 @@ golden_trace() { # (in this shell: its count goes on)
 # theirs all the same: tandem.ini run_record).
 runs_dir=${TANDEM_RUNS_DIR:-$HOME/.cache/tandem/runs}
 runs_on() { [ "${TANDEM_RUNS:-1}" != 0 ] && [ "${TANDEM_GOLDEN:-0}" = 0 ]; }
-runs_copy() { # NAME pass|fail START_MS END_MS
+runs_copy() { # NAME pass|fail START_MS END_MS PEERS-DIR
   local games=("$instance") free start=$SECONDS line
   free=$(df -Pk "$HOME" | awk 'NR == 2 { print int($4 / 1048576) }')
   if [ "${free:-0}" -lt 15 ]; then
@@ -429,18 +429,23 @@ runs_copy() { # NAME pass|fail START_MS END_MS
       fetch-runs "$runs_dir/sessions/$partner" "$(($3 / 1000))" ||
       echo "run record: $1: no copy from $partner"
   fi
-  line=$(python3 tools/run-record.py note "$1" "$2" "$3" "$4" --peers "$golden_tmp" "${games[@]}") ||
+  line=$(python3 tools/run-record.py note "$1" "$2" "$3" "$4" --peers "$5" "${games[@]}") ||
     line="run record: $1 not noted"
   echo "$line, $((SECONDS - start)) s"
 }
 runs_keep() { # NAME pass|fail START_MS: returns at once
-  local end
+  local end peers
   end=$(remote 'date +%s%3N' 2>/dev/null) && [ -n "$3" ] && [ -n "$end" ] || return 0
   mkdir -p "$runs_dir" "$cache"
+  # The mock players' traces out of the way of this scenario's next run (one
+  # still playing writes on in the moved file).
+  peers=$golden_tmp-$3
+  mv "$golden_tmp" "$peers" || return 0
   (
     set +e
     exec 9>"$runs_dir/.lock"
-    flock -w 300 9 && runs_copy "$1" "$2" "$3" "$end"
+    flock -w 300 9 && runs_copy "$1" "$2" "$3" "$end" "$peers"
+    rm -rf "$peers"
   ) </dev/null >>"$cache/run-record.log" 2>&1 &
   disown
 }

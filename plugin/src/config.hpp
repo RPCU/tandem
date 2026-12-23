@@ -183,10 +183,12 @@
 #include "tandem/presence.hpp"
 #include "tandem/progress.hpp"
 #include "tandem/relay.hpp"
+#include "tandem/run_frames.hpp"
 #include "tandem/scaling.hpp"
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -225,7 +227,7 @@ struct Config {
   bool golden{false};
   // The run record (run_record.hpp): as `test` unless written.
   std::optional<bool> runRecord;
-  bool RunRecord() const { return runRecord.value_or(test); }
+  bool RunRecord() const { return tandem::runs::Records(test, runRecord); }
   bool mirror{false};
   bool pose{true};
   bool story{true};
