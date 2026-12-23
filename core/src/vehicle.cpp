@@ -17,6 +17,64 @@ proto::Vec3 Along(const proto::VehicleState &last, std::uint64_t renderUs) {
   return {last.position.x + last.velocity.x * dt, last.position.y + last.velocity.y * dt,
           last.position.z + last.velocity.z * dt};
 }
+float Dot(const proto::Quat &a, const proto::Quat &b) {
+  return a.i * b.i + a.j * b.j + a.k * b.k + a.r * b.r;
+}
+// `q` or its negative, whichever is on `near`'s side (the same rotation).
+proto::Quat Near(const proto::Quat &q, const proto::Quat &near) {
+  return Dot(q, near) < 0.f ? proto::Quat{-q.i, -q.j, -q.k, -q.r} : q;
+}
+// Per second, from `from` to `to` over `seconds`, component by component.
+proto::Quat Slope(const proto::Quat &from, const proto::Quat &to, float seconds) {
+  return {(to.i - from.i) / seconds, (to.j - from.j) / seconds, (to.k - from.k) / seconds,
+          (to.r - from.r) / seconds};
+}
+float Seconds(std::uint64_t fromUs, std::uint64_t toUs) {
+  return toUs > fromUs ? static_cast<float>(toUs - fromUs) / 1e6f : 0.f;
+}
+
+// The orientation between states i - 1 and i at `t` (0..1): a cubic through
+// both (Hermite on the quaternion's components, normalised), each end's
+// slope from the state before it to the state after it (Catmull-Rom, by
+// their times), so the turning speed runs on through each state. The slerp
+// it replaces stepped there: on a curve, over a crest, and at every state
+// whose stamp was a little off, the passenger's whole view jerked. Without
+// a neighbour (the newest state), that end's slope is the segment's own; a
+// neighbour too far or turned too much is none. A segment itself too long
+// or turned too much: the slerp.
+proto::Quat Turning(const std::deque<proto::VehicleState> &samples, std::size_t i, float t) {
+  const auto &a = samples[i - 1];
+  const auto &b = samples[i];
+  const float span = Seconds(a.timeUs, b.timeUs);
+  if (span <= 0.f || span >= VehicleTrack::kCubicSpanS ||
+      pose::Angle(a.orientation, b.orientation) > VehicleTrack::kCubicTurnRad)
+    return pose::Slerp(a.orientation, b.orientation, t);
+  const auto qa = a.orientation;
+  const auto qb = Near(b.orientation, qa);
+  const auto chord = Slope(qa, qb, span);
+  const auto usable = [](const proto::VehicleState &x, const proto::VehicleState &y) {
+    const float gap = Seconds(x.timeUs, y.timeUs);
+    return gap > 0.f && gap < VehicleTrack::kCubicSpanS &&
+           pose::Angle(x.orientation, y.orientation) <= VehicleTrack::kCubicTurnRad;
+  };
+  auto slopeA = chord, slopeB = chord;
+  if (i >= 2 && usable(samples[i - 2], a))
+    slopeA =
+        Slope(Near(samples[i - 2].orientation, qa), qb, Seconds(samples[i - 2].timeUs, b.timeUs));
+  if (i + 1 < samples.size() && usable(b, samples[i + 1]))
+    slopeB =
+        Slope(qa, Near(samples[i + 1].orientation, qb), Seconds(a.timeUs, samples[i + 1].timeUs));
+  const float t2 = t * t, t3 = t2 * t;
+  const float h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2,
+              h11 = t3 - t2;
+  const auto axis = [&](float pa, float ma, float pb, float mb) {
+    return h00 * pa + h10 * span * ma + h01 * pb + h11 * span * mb;
+  };
+  return pose::Normalized(
+      {axis(qa.i, slopeA.i, qb.i, slopeB.i), axis(qa.j, slopeA.j, qb.j, slopeB.j),
+       axis(qa.k, slopeA.k, qb.k, slopeB.k), axis(qa.r, slopeA.r, qb.r, slopeB.r)});
+}
+
 bool Finite(const proto::Vec3 &v) {
   return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
 }
@@ -102,7 +160,8 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs) {
       view.position = lerp(a.position, b.position);
     }
     view.velocity = lerp(a.velocity, b.velocity);
-    view.orientation = pose::Slerp(a.orientation, b.orientation, t);
+    view.orientation =
+        m_cubicTurns ? Turning(m_samples, i, t) : pose::Slerp(a.orientation, b.orientation, t);
     done = true;
   }
   const auto &last = m_samples.back();

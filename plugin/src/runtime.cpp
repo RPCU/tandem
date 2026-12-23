@@ -747,6 +747,7 @@ void Runtime::Stop() {
     std::lock_guard _(m_tracksLock);
     m_tracks.clear();
     m_vehicles.clear();
+    m_vehicleViews.clear();
   }
   {
     // No light follows another game's colours once the session is over
@@ -934,8 +935,12 @@ std::optional<proto::Seat> Runtime::TakeLocalSeat() {
 }
 
 void Runtime::SubmitLocalVehicle(const proto::VehicleState &vehicle) {
+  // When our game read it, not when the net thread sends it (0 before this
+  // session's clock is known: the endpoint stamps it).
+  const auto readUs = StampUs();
   std::lock_guard _(m_lock);
   m_localVehicle = vehicle;
+  m_localVehicle->timeUs = readUs;
 }
 
 std::optional<proto::VehicleState> Runtime::TakeLocalVehicle() {
@@ -998,19 +1003,25 @@ void Runtime::PushRemoteVehicle(const proto::VehicleState &vehicle) {
 }
 
 sync::VehicleView Runtime::VehicleOf(proto::PlayerId player) {
+  const auto localUs = net::NowUs();
   const auto now = HostNowUs();
   std::lock_guard _(m_tracksLock);
   const auto car = m_vehicles.find(player);
   if (car == m_vehicles.end())
     return {};
+  auto &[drawnUs, drawn] = m_vehicleViews[player];
+  if (drawnUs != 0 && localUs >= drawnUs && localUs - drawnUs < kVehicleViewReuseUs)
+    return drawn;
   std::uint64_t delayUs = 100'000;
   if (const auto body = m_tracks.find(player); body != m_tracks.end() && !body->second.Empty())
     delayUs = body->second.DelayUs();
   // The moment smoothed: a step of the clock estimate or of the delay is
   // spread over frames, not a jolt of the car (and of a passenger's camera).
   const auto target = now > delayUs ? now - delayUs : 0;
-  return m_vehicleSmoothing.load(std::memory_order_relaxed) ? car->second.Draw(net::NowUs(), target)
-                                                            : car->second.At(target);
+  drawnUs = localUs;
+  drawn = m_vehicleSmoothing.load(std::memory_order_relaxed) ? car->second.Draw(localUs, target)
+                                                             : car->second.At(target);
+  return drawn;
 }
 
 void Runtime::SubmitLocalTransit(const proto::Transit &transit) {
@@ -2779,6 +2790,7 @@ void Runtime::ForgetRemote(proto::PlayerId player) {
     std::lock_guard _(m_tracksLock);
     m_tracks.erase(player);
     m_vehicles.erase(player);
+    m_vehicleViews.erase(player);
   }
   PresenceState::Get().Forget(player);
   // Its last state out of the captures' context (a player gone 20 min stayed

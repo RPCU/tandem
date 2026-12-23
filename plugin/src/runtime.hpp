@@ -508,7 +508,11 @@ public:
   void PushRemoteSeat(const proto::Seat &seat);
   std::optional<proto::Seat> RemoteSeat(proto::PlayerId player, std::uint32_t &changes);
   void PushRemoteVehicle(const proto::VehicleState &vehicle);
-  // Where to draw the player's car now (the same delay as their body).
+  // Where to draw the player's car now (the same delay as their body). A
+  // call within kVehicleViewReuseUs of the last one for that player gets
+  // the same view (the position's and the orientation's natives, one after
+  // the other: one moment, the track advanced once).
+  static constexpr std::uint64_t kVehicleViewReuseUs = 1'000;
   sync::VehicleView VehicleOf(proto::PlayerId player);
   // Our V's ride (scripts/tandem/Transit.reds), game -> net (newest only);
   // the others' rides, net -> game (latest + count; kind None: none).
@@ -1051,16 +1055,19 @@ private:
   std::optional<proto::PlayerState> m_local;
   std::vector<ScriptEvent> m_events;
 
-  std::optional<proto::PoseState> m_localPose;                                       // under m_lock
-  std::optional<proto::Appearance> m_localAppearance;                                // under m_lock
-  std::optional<proto::Held> m_localHeld;                                            // under m_lock
-  std::vector<proto::Shot> m_localShots;                                             // under m_lock
-  std::vector<consistency::Timed<proto::Shot>> m_remoteShots;                        // under m_lock
-  std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Held>> m_held;           // m_lock
-  std::optional<proto::Seat> m_localSeat;                                            // m_lock
-  std::optional<proto::VehicleState> m_localVehicle;                                 // m_lock
-  std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Seat>> m_seats;          // m_lock
-  std::map<proto::PlayerId, sync::VehicleTrack> m_vehicles;                          // m_tracksLock
+  std::optional<proto::PoseState> m_localPose;                              // under m_lock
+  std::optional<proto::Appearance> m_localAppearance;                       // under m_lock
+  std::optional<proto::Held> m_localHeld;                                   // under m_lock
+  std::vector<proto::Shot> m_localShots;                                    // under m_lock
+  std::vector<consistency::Timed<proto::Shot>> m_remoteShots;               // under m_lock
+  std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Held>> m_held;  // m_lock
+  std::optional<proto::Seat> m_localSeat;                                   // m_lock
+  std::optional<proto::VehicleState> m_localVehicle;                        // m_lock
+  std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Seat>> m_seats; // m_lock
+  std::map<proto::PlayerId, sync::VehicleTrack> m_vehicles;                 // m_tracksLock
+  // The last view drawn of each, and when (net::NowUs): VehicleOf.
+  std::map<proto::PlayerId, std::pair<std::uint64_t, sync::VehicleView>>
+      m_vehicleViews;                                                                // m_tracksLock
   std::optional<proto::Transit> m_localTransit;                                      // m_lock
   std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Transit>> m_transits;    // m_lock
   std::vector<proto::VehicleRadio> m_localRadios;                                    // m_lock

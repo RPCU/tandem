@@ -3,9 +3,12 @@
 // A remote driver's car: its recent states, and where to draw the copy now.
 // Drawn in the past by the driver's own delay (the same as their body, so
 // the driver stays in the seat), on a cubic through the two states around
-// that moment and their velocities; short gaps are extrapolated along the
-// velocity (500 ms, as docs/architecture/smoothing.md says for vehicles),
-// then the car holds; a correction after a gap fades out, as for a body.
+// that moment and their velocities; its orientation on a cubic too, through
+// the two states and the slopes their neighbours give (the turning speed
+// runs on through each state instead of stepping there); short gaps are
+// extrapolated along the velocity (500 ms, as docs/architecture/smoothing.md
+// says for vehicles), then the car holds; a correction after a gap fades
+// out, as for a body.
 //
 // And whose wheel it is (docs/architecture/garage.md): who may drive a
 // partner's car.
@@ -61,6 +64,10 @@ public:
   static constexpr std::size_t kMaxSamples = 32;
   static constexpr float kMaxBlendM = 5.f;  // a bigger correction is a snap
   static constexpr float kBlendSpeed = 6.f; // m/s at most
+  // Longer between two states, or a bigger turn (a teleport, a crash's
+  // spin): their orientation is slerped, not on the cubic.
+  static constexpr float kCubicSpanS = 0.3f;
+  static constexpr float kCubicTurnRad = 0.5f;
 
   void Push(const proto::VehicleState &state);
   // Where the car is drawn at `renderUs` (host clock, the body's delay
@@ -72,6 +79,9 @@ public:
     return At(m_clock.At(localUs, targetUs));
   }
   bool Empty() const { return m_samples.empty(); }
+  // (tests) The orientation slerped between the two states, as before the
+  // cubic: a drive measured both ways (tests/vehicle_drive_test.cpp).
+  void SetCubicTurns(bool on) { m_cubicTurns = on; }
 
 private:
   std::deque<proto::VehicleState> m_samples;
@@ -81,5 +91,6 @@ private:
   proto::Vec3 m_offset{};
   std::optional<proto::VehicleState> m_guess;
   RenderClock m_clock;
+  bool m_cubicTurns{true};
 };
 } // namespace tandem::sync

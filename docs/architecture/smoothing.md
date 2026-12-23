@@ -36,7 +36,7 @@
   a moment kept or measured back (a song's start, a race's times) is on the
   game's own clock and put on the session's by the net thread
   (`Runtime::HostOf`). The endpoint stamps again a game's "now" stamp
-  (NpcStates, TrafficStates, NpcShotAt, QuestInteract, ListenLine) that is
+  (NpcStates, TrafficStates, VehicleState, NpcShotAt, QuestInteract, ListenLine) that is
   more than 1 s before its session's clock began or ahead of it
   (`clock::Stale`, `Endpoint::Restamped`). Until 2026-12-22 the copy was
   0 before the net pass after the `Welcome` and never reset: what the game
