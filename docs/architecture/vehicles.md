@@ -159,10 +159,12 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     cubic allows, `VehicleTrack::Jumped`: a quest's placing, a teleport) is
     put there as the moment passes it, never eased: only a freeze is. A
     state later than the newest one's guess lasts (1.5 gaps on, then eased
-    down to a stand, `GuessLastsS`: the driver stopped sending) starts a new
-    stream, the copy put on it at rest (a car parked and driven again
+    down to a stand, `GuessLastsS`: the driver stopped sending) and not
+    where that guess holds the car (off by more than `kOwedMs` covers in a
+    usual gap) starts a new stream, the copy put on it at rest (a car parked and driven again
     elsewhere: no slide, no lurch; before its first state's moment the copy
-    is on its path into it). A jump heard after its moment is put there as
+    is on its path into it); a car heard again where it stood (its driver's
+    long frame at a wall) goes on settling, never put. A jump heard after its moment is put there as
     it comes (each state checked once, by sequence). The known price: a
     loss and a freeze of the driver's game look alike while they last, so
     the guess carries on through both; a freeze longer than 1.5 s or so is

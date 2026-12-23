@@ -8,6 +8,8 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <optional>
+#include <utility>
 #include <vector>
 
 using namespace tandem;
@@ -411,6 +413,54 @@ TEST_CASE("a jump heard after its moment was drawn is put there too") {
   }
   MESSAGE("a 3 m jump heard 150 ms late: the copy off its reference after " << worstOff << " m");
   CHECK(worstOff < 0.05);
+}
+
+TEST_CASE("a car heard again where it stood goes on settling, never put") {
+  // 16 m/s to a stand within one state's gap (a wall), states every 33 ms
+  // 30 ms on the way; 50 ms into the stand one gap of 100 ms (a long frame
+  // of the driver's: longer than a standing car's guess lasts) while the
+  // copy is still settling back from the wall. Its stream goes on: no frame
+  // moves the copy other than by its own speed (put there, it jumped 0.67 m
+  // in a frame; the wall's copy 530 m/s2, 7f23b7aae).
+  sync::VehicleTrack track;
+  std::vector<std::pair<std::uint64_t, proto::VehicleState>> sent;
+  std::uint32_t seq = 0;
+  float x = 0.f;
+  constexpr std::uint64_t kStopUs = 3'000'000;
+  for (std::uint64_t t = 1'000'000; t < 6'000'000;) {
+    const float speed = t < kStopUs ? 16.f : 0.f;
+    sent.emplace_back(t + 30'000, At(++seq, t, x, speed));
+    x += speed * 0.033f;
+    t += t >= kStopUs + 50'000 && t < kStopUs + 100'000 ? 100'000 : 33'000;
+  }
+  std::size_t heard = 0;
+  double worstPut = 0.0, offAtGap = 0.0, offAtEnd = 0.0;
+  bool gapEnded = false;
+  std::optional<std::pair<float, float>> last; // the copy's position and speed
+  constexpr float kStepS = 1.f / 60.f;
+  for (std::uint64_t now = 1'500'000; now < 5'800'000; now += 16'667) {
+    for (; heard < sent.size() && sent[heard].first <= now; ++heard)
+      track.Push(sent[heard].second);
+    const auto render = now - 100'000;
+    const auto view = track.At(render, kStepS);
+    const float off = std::abs(view.position.x - track.ReferenceAt(render).position.x);
+    if (last)
+      worstPut =
+          std::max<double>(worstPut, std::abs(view.position.x - last->first -
+                                              (last->second + view.velocity.x) * kStepS / 2));
+    if (render >= kStopUs + 150'000 && !gapEnded) {
+      offAtGap = off;
+      gapEnded = true;
+    }
+    offAtEnd = off;
+    last = {view.position.x, view.velocity.x};
+  }
+  MESSAGE("a car standing heard again after a long frame: "
+          << offAtGap << " m off as the gap ends, moved other than by its speed " << worstPut
+          << " m at most in a frame, " << offAtEnd << " m off at the end");
+  CHECK(offAtGap > 0.1); // still settling: a put would show
+  CHECK(worstPut < 0.002);
+  CHECK(offAtEnd < 0.1);
 }
 
 TEST_CASE("a copy moves by the step it is given: a hitch's, none") {

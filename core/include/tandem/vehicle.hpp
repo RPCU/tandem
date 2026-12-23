@@ -167,7 +167,8 @@ public:
   Reference ReferenceAt(std::uint64_t renderUs) const;
   // How long past its newest state the stream's guess lasts: carried on
   // for kCarryGaps usual gaps, then eased down to a stand at kEaseAccel. A
-  // state later than that starts a new stream (Push).
+  // state later than that, and not where the guess holds the car, starts a
+  // new stream (Push).
   float GuessLastsS() const;
   // From `a` to `b` faster than both their speeds by more than the cubic
   // allows (Between): a jump of the car, put there, never eased.

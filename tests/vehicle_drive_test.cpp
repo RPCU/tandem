@@ -180,6 +180,7 @@ struct Measure {
   double pitchAccelMax{}, rollAccelMax{};
   double accelMax{}; // the worst frame's
   double accelMaxAt{};
+  double accelMaxAfter{}; // the worst frame's from Run's `afterWorldUs` on
 };
 
 double Rms(double sum, int n) { return n > 0 ? std::sqrt(sum / n) : 0.0; }
@@ -197,7 +198,8 @@ std::uint64_t WorldOf(const std::vector<Hitch> &hitches, std::uint64_t realUs) {
   return realUs - lost;
 }
 
-Measure Run(const Drive &drive, const Link &link, double seconds) {
+Measure Run(const Drive &drive, const Link &link, double seconds,
+            std::uint64_t afterWorldUs = UINT64_MAX) {
   Rng rng{link.seed};
   constexpr std::uint64_t kStartUs = 1'000'000;
   const auto endUs = static_cast<std::uint64_t>(seconds * 1e6);
@@ -341,6 +343,8 @@ Measure Run(const Drive &drive, const Link &link, double seconds) {
       m.accelMax = std::sqrt(accel);
       m.accelMaxAt = s1.us / 1e6;
     }
+    if (middleWorld >= afterWorldUs)
+      m.accelMaxAfter = std::max(m.accelMaxAfter, std::sqrt(accel));
     m.pitchAccelRms += pitch * pitch;
     m.rollAccelRms += roll * roll;
     m.yawAccelRms += yaw * yaw;
@@ -453,14 +457,31 @@ TEST_CASE("a car that stops at a wall stops there in its copy") {
   // Late states (past the 100 ms it is drawn behind): a guess runs on
   // into the wall until the stop is heard, then stops at once and rolls
   // back slowly (never backwards fast).
+  // Standing there, the driver's long frames (2.5 usual gaps, longer than a
+  // standing car's guess lasts) go on its stream: the copy settles gently,
+  // never put on its states (a new stream there jolted it 530 m/s2 at
+  // 10.42 s, 7f23b7aae; up to 3955 over other seeds). Several seeds: each
+  // places the long frames elsewhere.
   const Drive drive(kSeconds, Wall);
+  constexpr std::uint64_t kStoppedUs = 10'200'000; // the stop (10.04 s) heard and drawn
   for (const bool late : {false, true}) {
-    CAPTURE(late);
-    Link link{.minDelayMs = late ? 90.0 : 20.0, .maxDelayMs = late ? 130.0 : 40.0, .bursts = false};
-    const auto a = Run(drive, link, kSeconds);
-    Say(late ? "into a wall, states late" : "into a wall", a);
-    CHECK(a.posErrMax < (late ? 1.0 : 0.3));
-    CHECK(a.posErrRms < 0.1);
+    for (std::uint64_t seed = 1; seed <= 8; ++seed) {
+      CAPTURE(late);
+      CAPTURE(seed);
+      Link link{.minDelayMs = late ? 90.0 : 20.0,
+                .maxDelayMs = late ? 130.0 : 40.0,
+                .bursts = false,
+                .seed = seed};
+      const auto a = Run(drive, link, kSeconds, kStoppedUs);
+      if (seed == 1)
+        Say(late ? "into a wall, states late" : "into a wall", a);
+      MESSAGE((late ? "into a wall, states late" : "into a wall")
+              << ", seed " << seed << ": worst frame after the stop " << a.accelMaxAfter
+              << " m/s2, of all " << a.accelMax << " at " << a.accelMaxAt << " s");
+      CHECK(a.posErrMax < (late ? 1.0 : 0.3));
+      CHECK(a.posErrRms < 0.1);
+      CHECK(a.accelMaxAfter < kOneG); // settling at kCorrectAccel, never put
+    }
   }
 }
 

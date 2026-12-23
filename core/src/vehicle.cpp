@@ -223,11 +223,16 @@ void VehicleTrack::Push(const proto::VehicleState &state) {
   if (!m_samples.empty() && state.timeUs <= m_samples.back().timeUs)
     m_samples.clear(); // the driver's clock jumped: start over
   // The driver stopped sending: a state later than its newest one's guess
-  // lasts (carried on, then eased down to a stand, ReferenceAt) starts a new
-  // stream, drawn from where it is (a car parked and driven elsewhere, a
-  // ride after a walk), not joined to the last one.
+  // lasts (carried on, then eased down to a stand, ReferenceAt), and not
+  // where that guess holds the car, starts a new stream, drawn from where it
+  // is (a car parked and driven elsewhere, a ride after a walk), not joined
+  // to the last one. A car heard again where it stood (a long frame of its
+  // driver's at a wall) goes on: the copy keeps settling, never put. "Where":
+  // off by less than a speed too small to owe (kOwedMs) covers in a usual
+  // gap, whatever the gap (a car parked 20 s and moved 8 m is elsewhere).
   if (!m_asBefore && !m_samples.empty() &&
-      Seconds(m_samples.back().timeUs, state.timeUs) > GuessLastsS()) {
+      Seconds(m_samples.back().timeUs, state.timeUs) > GuessLastsS() &&
+      Length(Minus(state.position, ReferenceAt(state.timeUs).position)) > kOwedMs * m_gapS) {
     m_samples.clear();
     m_haveDrawn = false;
   }
