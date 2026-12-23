@@ -33,18 +33,18 @@ BaseStatusEffect.SuicideWithWeapon
 BaseStatusEffect.SystemCollapse
 BaseStatusEffect.Unconscious
 BaseStatusEffect.WeaponMalfunction
+Character.Cyberninja_Oda boss
 Character.Judy -
 Character.Panam -
 Character.Placide boss
 Character.kab_tyger_claws_biker1_ranged1_saratoga_ma -
 Character.ma_std_rcr_11_cyberpsycho boss
-Character.main_boss_adam_smasher boss
 Character.main_boss_oda boss
-Character.main_boss_royce boss
-Character.main_boss_sasquatch boss
 Character.maxtac_av_mantis_wa -
 Character.mq062_Yard_Combat2_Exosqueleton boss
+Character.q003_royce_boss boss
 Character.q110_animals_boss boss
+Character.q113_boss_smasher boss
 Character.q116_boss_smasher boss
 Character.q304_kurt_miniboss boss
 Character.rcr_sixthstreet_hooligan_melee1_knife_wa -
