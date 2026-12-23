@@ -14,7 +14,10 @@ cleanup() {
   rm -rf "$dir"
 }
 trap cleanup EXIT
-port=$((45000 + ($$ % 500) * 4))
+# listening_port LOG: the port a mock host bound (--port 0: the system picks
+# a free one; a port of our own choosing was once taken by another socket,
+# "could not listen on UDP port 46952", peer-street 2026-12-23).
+listening_port() { sed -nE 's/.*hosting on UDP ([0-9]+) .*/\1/p' "$1" | head -1; }
 fail() {
   echo "peer_devices: $1" >&2
   for log in "$dir"/*.log; do
@@ -34,9 +37,10 @@ wait_for() {
   return 1
 }
 
-"$peer" host --port "$port" --mode idle --device-answer closed,locked --device-after 2 >"$dir/host.log" 2>&1 &
+"$peer" host --port 0 --mode idle --device-answer closed,locked --device-after 2 >"$dir/host.log" 2>&1 &
 pids+=($!)
 wait_for "$dir/host.log" 'hosting on UDP' || fail "the mock host did not start"
+port=$(listening_port "$dir/host.log")
 
 # A guest opens a door, by id, 1 s into its session.
 door='1a2b3c4d5e6f7788:DoorControllerPS'

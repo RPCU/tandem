@@ -296,9 +296,16 @@ std::unique_ptr<Session> Session::Listen(std::uint16_t port, std::size_t maxConn
     return nullptr;
   }
   impl->Bound();
-  if (relay)
-    impl->relay = std::make_unique<RelayLink>(RelayLink::Role::Host, *relay, port, ENetAddress{},
-                                              impl->timeoutMs);
+  if (relay) {
+    // Relayed guests reach ENet on loopback at the port it bound: asked for
+    // port 0 (the system's pick), the relay link was told 0 and its guests
+    // never reached the host (relay-loopback with --port 0, 2026-12-23).
+    ENetAddress bound{};
+    const auto enetPort =
+        enet_socket_get_address(impl->host->socket, &bound) == 0 ? bound.port : port;
+    impl->relay = std::make_unique<RelayLink>(RelayLink::Role::Host, *relay, enetPort,
+                                              ENetAddress{}, impl->timeoutMs);
+  }
   return std::unique_ptr<Session>(new Session(std::move(impl), true));
 }
 

@@ -14,7 +14,10 @@ cleanup() {
   rm -rf "$dir"
 }
 trap cleanup EXIT
-port=$((46000 + ($$ % 500) * 4))
+# listening_port LOG: the port a mock host bound (--port 0: the system picks
+# a free one; a port of our own choosing was once taken by another socket,
+# "could not listen on UDP port 46952", peer-street 2026-12-23).
+listening_port() { sed -nE 's/.*hosting on UDP ([0-9]+) .*/\1/p' "$1" | head -1; }
 fail() {
   echo "peer_wheels: $1" >&2
   for log in "$dir"/*.log; do
@@ -33,10 +36,11 @@ wait_for() {
   return 1
 }
 
-"$peer" host --port "$port" --mode drive --car-damage 2 --exit-at 13 --traffic 2 --chase 2 \
+"$peer" host --port 0 --mode drive --car-damage 2 --exit-at 13 --traffic 2 --chase 2 \
   --npc Character.Tester >"$dir/host.log" 2>&1 &
 pids+=($!)
 wait_for "$dir/host.log" 'hosting on UDP' || fail "the mock host did not start"
+port=$(listening_port "$dir/host.log")
 
 timeout -s TERM 18 "$peer" join "127.0.0.1:$port" --name gunner --mode ghost --shoot-cars 2 \
   --gunner 1 --ram-npcs 3 >"$dir/gunner.log" 2>&1 || true
