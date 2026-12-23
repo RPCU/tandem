@@ -172,10 +172,20 @@ jobs:
           submodules: recursive
 
       # The binaries link GCC 16's libstdc++.
+      # A mirror that stops answering held this step for up to 2 hours
+      # (2026-12-23): each try has its limit.
       - name: Install the runtime
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends g++-16
+          for try in 1 2 3 4; do
+            if sudo timeout -k 10 150 apt-get -o Acquire::http::Timeout=20 update &&
+              sudo timeout -k 10 240 apt-get -o Acquire::http::Timeout=20 install -y \
+                --no-install-recommends g++-16; then
+              exit 0
+            fi
+            echo "::warning::apt: try $try failed"
+            sudo dpkg --configure -a
+          done
+          exit 1
 
       - uses: actions/setup-go@v7
         if: matrix.shard == 'scripts'
