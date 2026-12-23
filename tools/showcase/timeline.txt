@@ -16,8 +16,6 @@
 #                             (0.5 slow, 1.6 fast; the game's sound is
 #                             sped up with it, or left out when slowed)
 #   flash                     a white flash on the cut into it
-#   low                       the caption at the bottom centre (the game puts
-#                             a banner at the top of that shot)
 #   low                       the caption low in the frame (bottom centre),
 #                             where the game puts a banner at the top
 #   music GAIN                the bed's level under this shot (1: as is)
