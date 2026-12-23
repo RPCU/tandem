@@ -573,7 +573,7 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   all), `unexpected` (a `reject`), `command` (a `cmd` not taken), `other`.
 
 **Log patterns** (`tools/scenarios-patterns.py`, in `task scenarios:check`
-and CI, about 80 s): a reworded log line leaves its scenarios waiting for a
+and CI): a reworded log line leaves its scenarios waiting for a
 line that never comes. Each `expect`, `reject`, `at_most` and `since | grep` (`has`)
 pattern (and each `query`'s answer) must be able to match a line of the game's log (a partner
 game's `expect_partner`, `reject_partner` and `pquery` too), each `expect_peer`,
@@ -597,7 +597,11 @@ matched only by a line whose values can be any text (words and `: ` run
 on), its own text without the words the pattern's topic begins with
 (`nothing after …:` answered release-protocol's refusals). Pattern and format become automata and their product is searched.
 A finding names the formats nearest to the pattern; `-v` shows which format
-answers each pattern. It catches the rewordings and the Float formatting
+answers each pattern. The formats, and the scenarios that passed against them,
+are kept in `~/.cache/tandem/patterns` under a hash of the tool, Python's
+version and every source: a run looks only at the scenarios changed since,
+at all of them once a source is (`TANDEM_CHECKS=always`: whatever is kept;
+`tests/tools_scenarios_patterns.sh`). It catches the rewordings and the Float formatting
 that failed scenarios in game, not a changed order of events (`0 -> 3`
 logged as `0 -> 1 -> 3`). Each alternative of a pattern (`a|b`, or one
 group of them) is checked alone. A pattern that reads as the other
