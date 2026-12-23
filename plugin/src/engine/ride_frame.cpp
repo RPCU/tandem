@@ -94,6 +94,7 @@ std::atomic_bool g_early{kRideEarly};
 // then advanced twice in a frame): the camera watch's line.
 std::atomic<std::uint64_t> g_notedEngineFrame{0};
 std::atomic<std::uint64_t> g_frameSplits{0};
+std::atomic<std::uint64_t> g_notedFrame{0}; // g_frame when PreBuckets noted the moment
 std::mutex g_lock;
 struct Ask {
   RED4ext::WeakHandle<RED4ext::ent::Entity> car;
@@ -102,8 +103,9 @@ struct Ask {
   std::uint64_t frame{}; // g_frame when the script asked
 };
 Ask g_ask;                   // under g_lock
-std::uint64_t g_movedHash{}; // under g_lock: the car moved early, and when
+std::uint64_t g_movedHash{}; // under g_lock: the car moved early, when, and where to
 std::uint64_t g_movedFrame{};
+float g_movedX{}, g_movedY{}, g_movedZ{};
 struct Counts {
   std::uint64_t moved{}, stale{}, gone{}, notReady{}, notHeld{}, noView{}, paused{}, refused{};
 };
@@ -161,6 +163,7 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
   // moment and does not advance it again.
   Runtime::Get().NoteFrame(step);
   g_notedEngineFrame.store(Runtime::Get().EngineFrame(), std::memory_order_relaxed);
+  g_notedFrame.store(now, std::memory_order_relaxed);
   const auto view = Runtime::Get().VehicleOf(ask.owner);
   if (!view.valid) {
     counted(&Counts::noView);
@@ -180,6 +183,9 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
   ++g_counts.moved;
   g_movedHash = ask.carHash;
   g_movedFrame = now;
+  g_movedX = view.position.x;
+  g_movedY = view.position.y;
+  g_movedZ = view.position.z;
 }
 
 // --- the camera watch -------------------------------------------------------
@@ -638,6 +644,15 @@ bool RideMovedEarly(const RED4ext::ent::Entity *car) {
   return hash && g_movedHash == hash && g_movedFrame == g_frame.load();
 }
 
+float RideEarlyMiss(const RED4ext::ent::Entity *car, float x, float y, float z) {
+  const auto hash = HashOf(car);
+  std::scoped_lock lock(g_lock);
+  if (!hash || g_movedHash != hash || g_movedFrame != g_frame.load())
+    return -1.f;
+  const float dx = x - g_movedX, dy = y - g_movedY, dz = z - g_movedZ;
+  return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
 std::string RideEarlyReport() {
   std::scoped_lock lock(g_lock);
   const auto &c = g_counts;
@@ -663,9 +678,10 @@ void RideCameraCar(const RED4ext::Handle<RED4ext::ent::Entity> &car) {
   g_scriptTicks.fetch_add(1, std::memory_order_relaxed);
 
   std::scoped_lock lock(g_lock);
-  // The early move noted this frame's moment in PreBuckets: the tick must be
-  // in the same engine frame.
-  if (g_movedHash && g_movedFrame == g_frame.load() &&
+  // The early move noted this frame's moment in PreBuckets (moved or not):
+  // the tick must be in the same engine frame, or Runtime::NoteFrame notes
+  // it again and the moment advances twice in one frame.
+  if (g_notedFrame.load(std::memory_order_relaxed) == g_frame.load() &&
       g_notedEngineFrame.load(std::memory_order_relaxed) != Runtime::Get().EngineFrame())
     g_frameSplits.fetch_add(1, std::memory_order_relaxed);
   const auto hash = HashOf(car.instance);

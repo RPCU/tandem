@@ -228,7 +228,9 @@ N moved by the engine, N held kinematic now, N given their physics
 back, N teleports (N first placements,
 N over 8 m, N of bodies that do not follow, N with the path off), N
 body(ies) that do not follow, N refused, N frame(s) our seat's car was
-not teleported, largest error E m in the last 10 to 20 s`. Scenarios
+not teleported, largest error E m in the last 10 to 20 s` (the body
+    against the last move's target; a car this frame's early move moved,
+    against that move's target). Scenarios
     `ride-traffic`, `ride-kinematic`.
 
 - **A puppet in its seat** (`TandemSeats.CheckSeat`, `Remount`). Measured on two games (`vehicle ride watch`,
@@ -283,8 +285,9 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   (`TandemWheels.RideMovedEarly`) and keeps its bookkeeping. It notes the frame's
   moment first (`Runtime::NoteFrame`, once per engine frame), so the
   script's tick later in the frame draws the same moment and does not
-  advance it again (`vehicle ride early` counts a tick in another engine
-  frame than the move's moment). Its riders
+  advance it again (`vehicle ride early` counts, with the camera watch on,
+  a tick in another engine frame than the moment PreBuckets noted, moved
+  or not). Its riders
   (mounted), wheels, lamps, sound and marker are the engine's, placed after
   it. A car not asked in the tick just before (left, deleted, released,
   a tick skipped), not attached, whose physics are not ready, with a

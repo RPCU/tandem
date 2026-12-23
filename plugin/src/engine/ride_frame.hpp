@@ -54,6 +54,10 @@ void RideEarlyFor(const RED4ext::Handle<RED4ext::ent::Entity> &car, std::uint32_
 // Whether this frame's PreBuckets moved this car: the script does not move it
 // again in its tick.
 bool RideMovedEarly(const RED4ext::ent::Entity *car);
+// How far x, y, z is from where this frame's PreBuckets moved this car; -1
+// when it did not move it this frame. The script's move error with the early
+// move on: the body against the early move's own target, not the last tick's.
+float RideEarlyMiss(const RED4ext::ent::Entity *car, float x, float y, float z);
 // `ride early: on, N moved, skipped: …` since the switch was set.
 std::string RideEarlyReport();
 

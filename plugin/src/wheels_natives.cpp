@@ -168,6 +168,9 @@ struct TandemWheels : Red::IScriptable {
   static bool RideMovedEarly(Red::Handle<Red::ent::Entity> vehicle) {
     return engine::RideMovedEarly(vehicle.instance);
   }
+  static float RideEarlyMiss(Red::Handle<Red::ent::Entity> vehicle, Red::Vector4 at) {
+    return engine::RideEarlyMiss(vehicle.instance, at.X, at.Y, at.Z);
+  }
   static Red::CString RideEarlyReport() { return Red::CString(engine::RideEarlyReport().c_str()); }
   static bool CameraWatch(bool on) { return engine::WatchRideCamera(on); }
   static void CameraWatchCar(Red::Handle<Red::ent::Entity> vehicle) {
@@ -821,6 +824,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(RideEarlyIs);
   RTTI_METHOD(RideEarlyFor);
   RTTI_METHOD(RideMovedEarly);
+  RTTI_METHOD(RideEarlyMiss);
   RTTI_METHOD(RideEarlyReport);
   RTTI_METHOD(CameraWatch);
   RTTI_METHOD(CameraWatchCar);

@@ -279,8 +279,13 @@ public class TandemVehicleMoves {
     let last = Vector4(moved.x, moved.y, moved.z, 1.0);
     if !first && moved.kinematic {
       // How far the body is from where the last move sent it, and whether
-      // it moved at all.
-      let error = Vector4.Distance(is, last);
+      // it moved at all. Moved already by this frame's early move: against
+      // that move's target (against the last tick's, it read one frame of
+      // motion, 0.77 m at 23 m/s, for a car that followed).
+      let error = TandemWheels.RideEarlyMiss(car, is);
+      if error < 0.0 {
+        error = Vector4.Distance(is, last);
+      }
       if error > this.m_moveError {
         this.m_moveError = error;
       }
