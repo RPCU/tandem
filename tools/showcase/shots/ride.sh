@@ -35,7 +35,11 @@ P
 rec_start ours
 pilot_bg ours "$drive"
 driver=$!
-wait "$driver" || note "the drive: $(grep -E 'FAIL|WARN' "$out/pilot-drive.log" | tail -1)"
+status=0
+wait "$driver" || status=$?
 pause 1
 rec_stop
+# A car that never drove is no take (take 5: AutoDrive "not available
+# here", the car summoned onto the walkway above the road).
+[ "$status" = 0 ] || fail "the drive: $(grep -E 'FAIL|WARN' "$out/pilot-drive.log" | tail -1)"
 cmd vehicle camera fpp

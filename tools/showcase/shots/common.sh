@@ -85,10 +85,38 @@ hours_to() { awk -v h="$1" -v t="$2" 'BEGIN { d = (h * 3600 - t % 86400 + 86400)
 # The instance a side runs on.
 instance_of() { if [ "$1" = partner ]; then echo "$partner"; else echo "${TANDEM_INSTANCE:-a}"; fi; }
 
+# notice_age GAMEDIR: the seconds since that game last said a degradation
+# to its player (a fallback's first time, a state off: "Co-op fell back: …"
+# on screen for 10 s, Degraded.reds), 999 when never.
+notice_age() {
+  remote "cd '$1'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1); grep -aE 'degraded: (fallback [a-z ]+: |.* is off)' \"\$f\" | tail -1 | cut -c2-20; date '+%F %T'" |
+    awk 'NR == 1 && NF == 2 { at = $0 } NR == 2 { now = $0 }
+      END { if (at == "" || now == "") { print 999; exit } cmd = "date -d \"" at "\" +%s"; cmd | getline a; close(cmd); cmd = "date -d \"" now "\" +%s"; cmd | getline n; close(cmd); print n - a }'
+}
+# screen_clear ours|partner...: no co-op notice on those screens: waits out
+# the 10 s of the last one said (a film shows no notice; the notice itself
+# is right, the fallback registered: degradations.md).
+screen_clear() {
+  local side age dir_of wait_for=0
+  for side in "$@"; do
+    dir_of=$dir
+    [ "$side" != partner ] || dir_of=$pdir
+    age=$(notice_age "$dir_of")
+    if [ "$age" -lt 11 ] && [ $((11 - age)) -gt "$wait_for" ]; then
+      wait_for=$((11 - age))
+    fi
+  done
+  if [ "$wait_for" -gt 0 ]; then
+    note "a co-op notice on screen: $wait_for s more before the recording"
+    pause "$wait_for"
+  fi
+}
+
 # rec_start ours|partner...: these games' pictures and sounds recorded,
-# each into SHOT-TAKE-SIDE.
+# each into SHOT-TAKE-SIDE (once no co-op notice shows on them).
 rec_start() {
   local side
+  screen_clear "$@"
   for side in "$@"; do
     tools/showcase/record.sh start "$(instance_of "$side")" "$name-$take-$side" || fail "no recording on $side's game"
     recording+=("$side")
