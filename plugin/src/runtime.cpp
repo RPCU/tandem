@@ -753,7 +753,6 @@ void Runtime::Stop() {
     m_tracks.clear();
     m_vehicles.clear();
     m_vehicleViews.clear();
-    m_vehiclePace.clear();
   }
   {
     // No light follows another game's colours once the session is over
@@ -1020,11 +1019,7 @@ void Runtime::PushRemoteVehicle(const proto::VehicleState &vehicle) {
   sync::VehicleTrack::Pushed pushed;
   {
     std::lock_guard _(m_tracksLock);
-    pushed = m_vehicles[vehicle.player].Push(vehicle);
-    // Its own stream's pace (VehicleTrack::kDelaySlew), as a street car's.
-    m_vehiclePace.try_emplace(vehicle.player, 30, sync::VehicleTrack::kDelaySlew)
-        .first->second.Push(
-            {.seq = vehicle.seq, .timeUs = vehicle.timeUs, .position = vehicle.position}, arrival);
+    pushed = m_vehicles[vehicle.player].Push(vehicle, arrival);
   }
   // Rare, each said with its size (after the lock: VehicleOf waits on it).
   using Restart = sync::VehicleTrack::Restart;
@@ -1052,40 +1047,24 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
       (frame != 0 ? frame == drawn.frame
                   : localUs >= drawn.localUs && localUs - drawn.localUs < kVehicleViewReuseUs))
     return drawn.view;
-  // As far back as its own stream needs (its states come 33 to 85 ms
-  // apart, a body's 33: drawn with the body's 66 ms, most frames were
-  // guesses past the newest state, riderec-61), no less than its driver's
-  // body: that is the pace's floor, so the delay moves by kDelaySlew at
-  // most either way, whichever of the two leads.
+  // No nearer than its driver's body (sync::RemoteCar::Draw).
   std::uint64_t bodyUs = 0;
   if (const auto body = m_tracks.find(player); body != m_tracks.end() && !body->second.Empty())
     bodyUs = body->second.DelayUs();
-  std::uint64_t delayUs = std::max<std::uint64_t>(100'000, bodyUs);
-  std::uint64_t targetDelayUs = 0;
-  if (const auto pace = m_vehiclePace.find(player); pace != m_vehiclePace.end()) {
-    pace->second.FloorDelay(bodyUs);
-    pace->second.At(now);
-    delayUs = pace->second.DelayUs();
-    if (ride::On())
-      targetDelayUs = pace->second.TargetDelayUs();
-  }
-  // The moment smoothed: a step of the clock estimate or of the delay is
-  // spread over frames, not a jolt of the car (and of a passenger's camera).
-  const auto target = now > delayUs ? now - delayUs : 0;
   // The engine's own time this frame moves the copy (none read: the
   // render step).
   if (float engineStep = 0.f; stepS < 0.f && engine::EngineStep(engineStep, frame))
     stepS = engineStep;
   drawn.frame = frame;
   drawn.localUs = localUs;
-  drawn.view = m_vehicleSmoothing.load(std::memory_order_relaxed)
-                   ? car->second.Draw(localUs, target, stepS)
-                   : car->second.At(target, stepS);
+  const auto draw = car->second.Draw(localUs, now, bodyUs, stepS,
+                                     m_vehicleSmoothing.load(std::memory_order_relaxed));
+  drawn.view = draw.view;
   const auto view = drawn.view;
   // A put of the copy (rare), said once with its reason and size: the
   // frames before a new stream's first state are one put, not one a frame.
   using Put = sync::VehicleTrack::Put;
-  const auto trace = car->second.LastTrace();
+  const auto trace = car->second.Car().LastTrace();
   const bool run = trace.put == Put::BeforeFirst &&
                    (drawn.lastPut == Put::First || drawn.lastPut == Put::BeforeFirst);
   const bool sayPut = trace.put != Put::None && !run;
@@ -1117,10 +1096,10 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
                           .frameUs = localUs,
                           .frameStepUs = FrameStepUs(),
                           .hostNowUs = now,
-                          .delayUs = delayUs,
-                          .targetDelayUs = targetDelayUs,
-                          .targetUs = target,
-                          .trace = car->second.LastTrace(),
+                          .delayUs = draw.delayUs,
+                          .targetDelayUs = draw.targetDelayUs,
+                          .targetUs = draw.targetUs,
+                          .trace = trace,
                           .view = view};
     // Noted outside the lock: the net thread's PushRemoteVehicle waits on it.
     lock.unlock();
@@ -2937,7 +2916,6 @@ void Runtime::ForgetRemote(proto::PlayerId player) {
     m_tracks.erase(player);
     m_vehicles.erase(player);
     m_vehicleViews.erase(player);
-    m_vehiclePace.erase(player);
   }
   PresenceState::Get().Forget(player);
   // Its last state out of the captures' context (a player gone 20 min stayed

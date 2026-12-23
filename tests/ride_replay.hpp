@@ -1,0 +1,171 @@
+#pragma once
+
+// A real ride's moment (tests/data/rides/*.ride, written by
+// tools/ride-case.py from the two games' ride records) and its replay: the
+// driver's car as its game submitted it, which submissions came and when,
+// and the passenger's own frames, fed to sync::RemoteCar as the plugin does
+// (Runtime::PushRemoteVehicle, Runtime::VehicleOf). The camera is not in
+// it: what is judged is where the copy is put.
+// docs/architecture/recordings.md, "Ride moments".
+
+#include "tandem/vehicle.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <fstream>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace tandem::ride {
+// What happened on the passenger's game, in order: a state came (a
+// submission of the driver's, by its place in Cut::driver) or a frame.
+struct Event {
+  bool frame{};
+  std::uint64_t hostUs{};  // on the host's clock
+  std::size_t submitted{}; // a state's
+  std::uint64_t localUs{}; // a frame's moment on the passenger's clock
+  float stepS{};           // the engine's own step to it
+  std::uint64_t bodyUs{};  // the driver's body's delay (sync::RemoteCar::Draw)
+  // What the game drew there, when the case has it (--drawn).
+  bool drawn{};
+  proto::Vec3 at;
+};
+struct Cut {
+  std::vector<proto::VehicleState> driver;
+  std::vector<Event> events;
+};
+struct Moment {
+  std::string what;
+  std::vector<Cut> cuts;
+};
+
+inline constexpr std::uint64_t kStartUs = 1'000'000'000;
+
+// A record from before the orientation was recorded: the car heads where it
+// goes (what a drift or a reverse is not), as before while it stands.
+inline void HeadAlong(std::vector<proto::VehicleState> &driver) {
+  proto::Quat heading{0.f, 0.f, 0.f, 1.f};
+  for (auto &state : driver) {
+    if (std::hypot(state.velocity.x, state.velocity.y) > 1.f)
+      heading = sync::FromYaw(std::atan2(-state.velocity.x, state.velocity.y));
+    state.orientation = heading;
+  }
+}
+
+inline Moment Read(const std::string &path) {
+  std::ifstream file(path);
+  std::string line;
+  if (!std::getline(file, line) || line != "tandem-ride 1")
+    throw std::runtime_error("not a ride moment: " + path);
+  Moment moment;
+  std::uint64_t driverUs = 0, arrivedUs = 0, localUs = 0;
+  std::int64_t at[3]{};
+  std::ptrdiff_t arrived = -1;
+  bool turns = false;
+  const auto finish = [&] {
+    if (!moment.cuts.empty() && !turns)
+      HeadAlong(moment.cuts.back().driver);
+  };
+  while (std::getline(file, line)) {
+    if (line.starts_with("what ")) {
+      moment.what = line.substr(5);
+      continue;
+    }
+    if (line.starts_with("then ") && !moment.cuts.empty()) {
+      // The same car goes on, silent this long and found this far off: the
+      // cut before's clocks and places run on.
+      std::istringstream in(line.substr(5));
+      std::uint64_t silentUs = 0;
+      std::int64_t away = 0;
+      in >> silentUs >> away;
+      driverUs = arrivedUs = localUs = std::max({driverUs, arrivedUs, localUs}) + silentUs;
+      at[0] += away;
+      arrived = std::ssize(moment.cuts.back().driver) - 1;
+      continue;
+    }
+    if (line == "cut") {
+      finish();
+      moment.cuts.emplace_back();
+      driverUs = arrivedUs = localUs = kStartUs;
+      std::ranges::fill(at, 0);
+      arrived = -1;
+      turns = false;
+      continue;
+    }
+    std::istringstream in(line);
+    std::string kind;
+    in >> kind;
+    std::vector<std::int64_t> n;
+    for (std::int64_t value; in >> value;)
+      n.push_back(value);
+    if (moment.cuts.empty() || !in.eof())
+      throw std::runtime_error("a line of no sense in " + path + ": " + line);
+    auto &cut = moment.cuts.back();
+    if (kind == "D" && (n.size() == 7 || n.size() == 11)) {
+      driverUs += static_cast<std::uint64_t>(n[0]);
+      for (int axis = 0; axis < 3; ++axis)
+        at[axis] += n[1 + axis];
+      proto::VehicleState state;
+      state.player = 1;
+      state.seq = static_cast<std::uint32_t>(cut.driver.size() + 1);
+      state.timeUs = driverUs;
+      state.position = {at[0] / 1e4f, at[1] / 1e4f, at[2] / 1e4f};
+      state.velocity = {n[4] / 1e2f, n[5] / 1e2f, n[6] / 1e2f};
+      if (n.size() == 11) {
+        turns = true;
+        state.orientation = {n[7] / 1e4f, n[8] / 1e4f, n[9] / 1e4f, n[10] / 1e4f};
+      }
+      cut.driver.push_back(state);
+    } else if (kind == "A" && n.size() == 2) {
+      arrivedUs += static_cast<std::uint64_t>(n[0]);
+      arrived += n[1];
+      if (arrived < 0 || arrived >= std::ssize(cut.driver))
+        throw std::runtime_error("a state the driver never submitted in " + path);
+      cut.events.push_back({.hostUs = arrivedUs, .submitted = static_cast<std::size_t>(arrived)});
+    } else if (kind == "F" && n.size() == 4) {
+      localUs += static_cast<std::uint64_t>(n[0]);
+      cut.events.push_back({.frame = true,
+                            .hostUs = localUs + static_cast<std::uint64_t>(n[1]),
+                            .localUs = localUs,
+                            .stepS = n[2] / 1e6f,
+                            .bodyUs = static_cast<std::uint64_t>(n[3])});
+    } else if (kind == "W" && n.size() == 3 && !cut.events.empty()) {
+      auto &frame = cut.events.back();
+      frame.drawn = true;
+      frame.at = {n[0] / 1e4f, n[1] / 1e4f, n[2] / 1e4f};
+    } else {
+      throw std::runtime_error("a line of no sense in " + path + ": " + line);
+    }
+  }
+  finish();
+  return moment;
+}
+
+struct Frame {
+  const Event *event{};
+  sync::RemoteCar::Drawn drawn;
+  sync::VehicleTrack::Trace trace;
+};
+
+// Its frames as today's code draws them.
+inline std::vector<Frame> Replay(const Cut &cut) {
+  sync::RemoteCar car;
+  std::vector<Frame> frames;
+  for (const auto &event : cut.events) {
+    if (!event.frame) {
+      car.Push(cut.driver[event.submitted], event.hostUs);
+      continue;
+    }
+    if (car.Car().Empty())
+      continue; // the plugin has no car to draw yet
+    Frame frame{.event = &event};
+    frame.drawn = car.Draw(event.localUs, event.hostUs, event.bodyUs, event.stepS);
+    frame.trace = car.Car().LastTrace();
+    frames.push_back(frame);
+  }
+  return frames;
+}
+} // namespace tandem::ride

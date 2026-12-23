@@ -335,3 +335,36 @@ manage the guests' side as they sample), a regroup after a quest's
 teleport (offered to other players only), and the effectors' own time
 reasons (their slow motion is recorded as an unexplained one's, ability
 4). Scenario `recorder-full` (not run in game).
+
+## Ride moments
+
+Real rides replayed through today's drawing of a partner's car, on Linux
+(`tests/ride_replay_test.cpp`; `tests/data/rides/*.ride`): the driver's
+submissions with their stamps, which came and when, the passenger's frames
+(their moment, the host clock then, the engine's own step, the driver's
+body's delay), fed to `sync::RemoteCar`, the class the plugin draws with
+(`Runtime::PushRemoteVehicle`, `VehicleOf`). Judged as the passenger's
+world shows it, the camera aside: the speed never changes by over 1.5 m/s
+from one frame to the next by the engine's step, but at a hit, and there by
+no more than the car's own change; no put without a cause (first drawn, a
+second not drawn, a second's silence); how far in the past, and how far off
+the driver's own path.
+
+- **The library** (2026-12-23, two games on one machine, 286 kB): `normal`,
+  `stalls` (15 of the driver's game: 190, 330 and 630 ms), `slow-motion`,
+  `wall`, `stop-and-go`, `get-in`; two joined of real pieces, never seen
+  whole: `out-and-in`, `driven-elsewhere`. Drawn as before 0.4.1, `normal`
+  changes speed by 14 m/s in a frame and `stalls` by 312; as now, 0.27 and
+  0.90.
+- **As the game drew it**: a replay of a whole record of that evening is
+  within 1 to 6 mm of what the game drew on straight roads (`normal`:
+  4 mm), and its worst speed change within 0.1 m/s; 0.97 m off at most
+  while a 630 ms stall is guessed through in a turn: those records have no
+  orientation (`ride::HeadAlong` heads the car where it goes).
+- **A new one**: `vehicle ride record SECONDS` on both games
+  (`vehicles.md`, "The ride's frame"), then `tools/ride-case.py --driver
+  A.csv --passenger C.csv --list`, and with `--out NAME.ride --what TEXT
+  --cut FROM:TO`; `--drawn` keeps what the game drew, for the comparison
+  above (the test says it; not for git). Times start at 0 and places at
+  each cut's first submission: no date, address, name or place in town.
+  Its test case names it.

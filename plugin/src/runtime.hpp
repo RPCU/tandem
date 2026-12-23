@@ -1102,8 +1102,7 @@ private:
   std::optional<proto::Seat> m_localSeat;                                   // m_lock
   std::optional<proto::VehicleState> m_localVehicle;                        // m_lock
   std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Seat>> m_seats; // m_lock
-  std::map<proto::PlayerId, sync::VehicleTrack> m_vehicles;                 // m_tracksLock
-  std::map<proto::PlayerId, sync::Track> m_vehiclePace; // m_tracksLock: its stream's delay
+  std::map<proto::PlayerId, sync::RemoteCar> m_vehicles;                    // m_tracksLock
   // The last view drawn of each, in which engine frame and when
   // (net::NowUs): VehicleOf.
   struct DrawnVehicle {
