@@ -144,6 +144,13 @@ public abstract class VmStubsHostWorld {
     return true;
   }
 
+  // The write waited for (a leave, a guest's save: VRecord.WriteWhole):
+  // counted as made, like the posted one.
+  public static func TandemWorldOverlay_RecordWriteNow() -> Bool {
+    TandemVmSetInt("writes", TandemVmGetInt("writes") + 1);
+    return true;
+  }
+
   public static func TandemWorldOverlay_SnapClear(which: Int32) -> Void {}
 
   // Codeware's world state system: not ready in the VM (no communities)

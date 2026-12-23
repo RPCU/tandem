@@ -197,6 +197,42 @@ std::int32_t Listed(bool ours, std::int32_t count, bool riding, bool dead);
 inline constexpr float kRebornJump = 200.0f; // a car at 300 km/h covers 8 m a round
 bool Reborn(bool sameRecord, float jumped, bool fixed);
 
+// The share round's work that runs less often than every round goes to
+// each NPC on its own turn: one round in every `period` (TurnDue), counted
+// in share rounds, so a round that comes late or a frame that skips one
+// leaves nobody out. Done for every NPC on the same round, it made a spike:
+// 35 to 109 ms in 28 of the host's 32 slow ticks with 125 NPCs shared
+// (pair-crowd-crossings, 2026-12-23). The turn comes from a mix of the id,
+// so consecutive ids and ids of one stride (multiples of 5, of 18) spread
+// as evenly as any (npcs_test: the busiest round at most about 1.5 times
+// the mean). The periods keep each NPC's rate: the rounds run at 10 Hz at
+// most, every 0.1 to 0.13 s.
+inline constexpr std::uint32_t kScaleRounds = 5;     // enemy scaling (was every NPC at 2 Hz)
+inline constexpr std::uint32_t kSampleRounds = 3;    // the animation sample (every 0.25 s or more)
+inline constexpr std::uint32_t kFullReadRounds = 18; // the animation's full read (every 2 s)
+// Which of a period's rounds is this NPC's turn (0 .. period - 1).
+std::uint32_t TurnPhase(std::uint32_t npc, std::uint32_t period);
+bool TurnDue(std::uint32_t npc, std::uint32_t round, std::uint32_t period);
+// Scaled this round (on: scaling in a session): on its turn, and at once
+// for one not scaled yet (scaledAt 0: new to us, a new body), one that has
+// just detected a V or gone into combat with one (`detected`, its players'
+// mask, non-zero where `detectedBefore` was zero), or one hit since it was
+// last scaled (hitAt: a guest's hit, ownHitAt: our V's; 0 none): an event
+// never waits for the turn.
+bool ScaleDue(bool on, std::uint32_t npc, std::uint32_t round, float scaledAt, float hitAt,
+              float ownHitAt, std::int32_t detected, std::int32_t detectedBefore);
+// The animation sample this round: 0 none, 1 the sample, 2 the full read.
+// Its first sample, and one settling after an event, are not kept waiting.
+enum class SampleKind : std::int32_t { None = 0, Sample = 1, Full = 2 };
+SampleKind SampleDue(std::uint32_t npc, std::uint32_t round, bool first, bool settling);
+
+// For each key its index in `table` (the first of equal entries), -1 none:
+// the share round's lookups in one pass a list (Npcs.reds LookUp: the NPCs
+// we run, the puppets, the proxies, the held back, by entity hash), where a
+// walk of the list per NPC made 150 x 125 steps a round.
+std::vector<std::int32_t> IndexIn(std::span<const std::uint64_t> keys,
+                                  std::span<const std::uint64_t> table);
+
 // Taken over this long ago: did its brain come back (wokeAt 0: checked)?
 inline constexpr float kWakeCheck = 1.5f;
 bool WakeDue(float wokeAt, float now);

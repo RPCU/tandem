@@ -85,7 +85,7 @@ file: the same in every game) and the class name of its state; its
 | `BreachResult` | host → the breacher | granted, or refused: breached first by whom |
 | `DeviceFire` | host → the guests linked with it | its turret turned to a target (said again every second), shot at it, or follows nobody. A shot at a V: Event channel (that V's game fires it for real); any other shot: State channel. At most 43 bytes |
 | `DeviceFire` | guest → host | "my copy of that turret has locked my V", "…lost it" (kept by the host: a repeat tells nothing, a vanished guest is let go) |
-| `TurretHands` | the controller's game → host → the linked | a turret in a player's hands: where it points, whether it fires (5 a second while held), let go. State channel, at most 32 bytes ("A turret in a player's hands") |
+| `TurretHands` | the controller's game → host → the linked | a turret in a player's hands: where it points, whether it fires (5 a second while held), let go. State channel, the let-go on the Event channel; at most 32 bytes ("A turret in a player's hands") |
 | `TurretBusy` | host → the refused player | its claim on a turret another player holds is refused: who holds it. One-shot, at most once a second per claim ("A turret in a player's hands") |
 | `Fracture` | any game → host → everyone (a piece new to the record) or the linked (another piece of a known one) | something broke: where, when (the host clock, protocol 44), and the placed entity's destruction component when it is one. About 42 bytes; the host holds each guest to 48 then 24 a second. The record's entries again to a late joiner and in a world resync |
 | `DeviceHack` (protocol 28) | the hacker's game → host → every other player | a V's quickhack on a placed device that plays for a while: the device, the game's action it is (`DeviceHackKind`), its record and program, how long, when it began (host clock). One-shot, at most 56 bytes ("A device's quickhack, on every copy") |
@@ -690,7 +690,8 @@ shows its aim and shots on the others' copies; damage as today." Built
   targeting system's look-at object, a puppet or an NPC at its chest, or
   the first static surface along the active camera within 200 m, else
   200 m out; 40 m out until 2026-12-20, `HeldAimPoint`) and whether it fires (its anim feature's
-  `Shoot`); once more when V lets go. Its shots stay its own: what they
+  `Shoot`); once more when V lets go, reliably (the Event channel: it
+  frees the turret for whoever waits). Its shots stay its own: what they
   hit is decided there, as for V's weapon (hits on proxies and puppets go
   the usual ways, `combat.md`).
 - **Every other game linked with it**: its copy turns there (`TandemAim`
@@ -708,8 +709,12 @@ shows its aim and shots on the others' copies; damage as today." Built
 - **One player's hands at a time**, first come, the host's to decide
   (`devices::TurretHolds`, `Endpoint::HoldTurret`; built 2026-11-21, not
   yet run in game). The first `TurretHands` claim on a turret nobody holds
-  makes its sender the holder until its let-go, 1 s of silence or its
-  leaving. Another player's claim meanwhile (the takeover quickhack, a
+  makes its sender the holder until its let-go, 3 s of silence
+  (`devices::kTurretClaimUs`) or its leaving. The silence outlasts a copy's
+  1 s: the holder's words go on the State channel, and 1.1 s of them lost
+  on a lossy link gave the turret to another player while the holder still
+  held it, both at the turret 1.5 s (sim-fuzz, seed 6019, 2026-12-23); a
+  holder gone without a word (its game stopped) keeps the turret 3 s. Another player's claim meanwhile (the takeover quickhack, a
   control panel, the host's own V) is not passed on: its game hears
   `TurretBusy` (the host's game from its endpoint, at once), at most once a
   second while it claims; its let-go is dropped too (it would free the

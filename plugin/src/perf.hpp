@@ -98,10 +98,11 @@ enum class TickNote : std::size_t {
   Attached,     // NPCs that came into the world, kept for the unlisted walk
   Around,       // NPCs the share round looked at
   Tried,        // candidates the share round asked Admit about (held back ones too)
-  Scaled,       // 1: the share round scaled enemies (twice a second)
-  Sampled,      // the share round's animation sampling: 0 none, 1 (4 Hz), 2 the 2 s full read
+  Scaled,       // NPCs the share round scaled (each on its turn, npcs::ScaleDue)
+  Sampled,      // NPCs whose animation it sampled (npcs::SampleDue), full reads among them
   Listed,       // NPCs the share round gave ShareListed
   Known,        // NPCs we run (m_known) as the round began
+  FullReads,    // NPCs whose animation it read whole
   Count,
 };
 
@@ -150,7 +151,7 @@ private:
   // it ends: a section marked twice in a tick counts once, its parts summed.
   std::array<std::uint64_t, kTickSectionCount> m_tickUs{};
   std::array<bool, kTickSectionCount> m_tickMarked{};
-  std::array<std::int32_t, static_cast<std::size_t>(TickNote::Count)> m_notes{-1, -1, -1, -1,
+  std::array<std::int32_t, static_cast<std::size_t>(TickNote::Count)> m_notes{-1, -1, -1, -1, -1,
                                                                               -1, -1, -1, -1};
   void EndTick(std::uint64_t now, bool ended);
   bool m_slowTicks{false};

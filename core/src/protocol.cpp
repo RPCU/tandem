@@ -1017,6 +1017,10 @@ Channel ChannelOf(const Message &message) {
     return fire->kind == DeviceFireKind::Shot && fire->target.kind != TargetKind::Player
                ? Channel::State
                : Channel::Event;
+  // A turret's let-go frees it for whoever waits (devices::TurretHolds): it
+  // must arrive. Its aim, 5 a second, is of the moment.
+  if (const auto *hands = std::get_if<TurretHands>(&message))
+    return hands->flags & kHandsLetGo ? Channel::Event : Channel::State;
   return std::holds_alternative<PlayerState>(message) || std::holds_alternative<Cue>(message) ||
                  std::holds_alternative<HitTaken>(message) ||
                  std::holds_alternative<PoseState>(message) ||
@@ -1043,8 +1047,7 @@ Channel ChannelOf(const Message &message) {
                  std::holds_alternative<NpcMotion>(message) ||
                  std::holds_alternative<PlayerMotion>(message) ||
                  std::holds_alternative<VehicleMotion>(message) ||
-                 std::holds_alternative<ThrowPath>(message) ||
-                 std::holds_alternative<TurretHands>(message)
+                 std::holds_alternative<ThrowPath>(message)
              ? Channel::State
              // Everything else is reliable and ordered, the consistency
              // messages too (Digest, ResyncRequest, NpcSet, Epoch): a digest
