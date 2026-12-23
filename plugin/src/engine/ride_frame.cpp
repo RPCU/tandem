@@ -115,9 +115,16 @@ float g_movedX{}, g_movedY{}, g_movedZ{};
 // snap (moves::kSnap) is a jump the early move does not carry.
 std::uint64_t g_lastHash{};
 float g_lastX{}, g_lastY{}, g_lastZ{};
+float g_lastQ[4]{0.f, 0.f, 0.f, 1.f}; // its orientation (i, j, k, r)
+// Under g_lock: the view the early move drew the frame before (its raw
+// view, not its target), and the catch-up after a takeover from MoveBody
+// (moves::CatchUp: MoveBody's move is drawn a frame later than ours).
+float g_prevX{}, g_prevY{}, g_prevZ{};
+float g_prevQ[4]{0.f, 0.f, 0.f, 1.f};
+moves::CatchUp g_catchUp;
 struct Counts {
   std::uint64_t moved{}, stale{}, gone{}, notReady{}, notHeld{}, noView{}, paused{}, refused{},
-      jumped{};
+      jumped{}, unasked{}, tookOver{}, handedBack{};
 };
 Counts g_counts; // under g_lock
 
@@ -223,84 +230,166 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
   g_notedFrame.store(now, std::memory_order_relaxed);
   if (!g_early.load(std::memory_order_relaxed))
     return;
+  // One mover a frame (moves.hpp, "The ride's frame"): this update decides
+  // first; MoveBody (RideMovedEarly) moves the car in any frame it did not.
+  // A frame declined after one it moved hands the car back: said here,
+  // before MoveBody decides (the car stands that frame: MoveBody's move is
+  // drawn the next).
+  const auto engineFrame = Runtime::Get().EngineFrame();
+  // Under g_lock: this update placed `hash` the frame before.
+  const auto movedLast = [engineFrame](std::uint64_t hash) {
+    return hash && g_movedHash == hash && g_movedFrame + 1 == engineFrame;
+  };
+  const auto declined = [&](std::uint64_t Counts::*which, std::uint64_t hash, const char *why) {
+    std::uint64_t handedBack = 0;
+    {
+      std::scoped_lock lock(g_lock);
+      ++(g_counts.*which);
+      if (movedLast(hash))
+        handedBack = ++g_counts.handedBack;
+    }
+    if (handedBack == 0)
+      return;
+    if (handedBack <= 10)
+      log::Info("ride early: engine frame {}: {}: the car handed back to MoveBody", engineFrame,
+                why);
+    else
+      log::Debug("ride early: engine frame {}: {}: the car handed back to MoveBody", engineFrame,
+                 why);
+  };
   Ask ask;
   {
-    std::scoped_lock lock(g_lock);
-    if (!g_ask.carHash)
+    std::unique_lock lock(g_lock);
+    if (!g_ask.carHash) {
+      // Not asked (our V out of the car, the early move switched): a hand-back
+      // when it moved the car the frame before.
+      const auto hash = g_movedHash;
+      const bool back = movedLast(hash);
+      lock.unlock();
+      if (back)
+        declined(&Counts::unasked, hash, "not asked");
       return;
+    }
     if (g_ask.frame + 1 != now) {
       // Not asked in the tick just before (a car left, a tick skipped):
       // the script moves it as before.
-      ++g_counts.stale;
+      const auto hash = g_ask.carHash;
       g_ask = {};
+      lock.unlock();
+      declined(&Counts::stale, hash, "not asked the tick before");
       return;
     }
     ask = g_ask;
   }
-  auto counted = [](std::uint64_t Counts::*which) {
-    std::scoped_lock lock(g_lock);
-    ++(g_counts.*which);
-  };
   const auto car = ask.car.Lock();
   auto *entity = car.instance;
   if (!entity || entity->status != RED4ext::EntityStatus::Attached) {
-    counted(&Counts::gone);
+    declined(&Counts::gone, ask.carHash, "gone");
     return;
   }
   if (!VehiclePhysicsReady(entity) || TeleportPending(ask.carHash)) {
-    counted(&Counts::notReady);
+    declined(&Counts::notReady, ask.carHash, "physics not ready or a teleport queued");
     return;
   }
   // Released since the script's tick (its physics its own again): not ours
   // to move.
   if (!VehicleHeld(entity)) {
-    counted(&Counts::notHeld);
+    declined(&Counts::notHeld, ask.carHash, "not held");
     return;
   }
   if (!(step > 0.f)) {
-    counted(&Counts::paused);
+    declined(&Counts::paused, ask.carHash, "paused");
     return;
   }
   const auto view = Runtime::Get().VehicleOf(ask.owner);
   if (!view.valid) {
-    counted(&Counts::noView);
+    declined(&Counts::noView, ask.carHash, "no view");
     return;
   }
-  // A jump of the view (a snap of the copy, a driver's hitch, a quest
-  // moving the driver's car) is not carried kinematically (a move past 100
-  // m/s puts the car there at rest, V with it through the mount): beyond a
-  // snap from where the car was last sent, or nowhere known, the frame is
-  // MoveBody's, whose teleport and RideTeleportAllowed rule apply.
+  const float viewQ[4]{view.orientation.i, view.orientation.j, view.orientation.k,
+                       view.orientation.r};
+  // Where to send it: the view, or a share of a frame behind it while it
+  // catches up after a takeover (moves::CatchUp).
+  float to[3]{view.position.x, view.position.y, view.position.z};
+  float toQ[4]{viewQ[0], viewQ[1], viewQ[2], viewQ[3]};
+  bool jumped = false;
+  bool takeover = false;
   {
     std::scoped_lock lock(g_lock);
-    const float dx = view.position.x - g_lastX, dy = view.position.y - g_lastY,
-                dz = view.position.z - g_lastZ;
+    // A jump of the view (a snap of the copy, a driver's hitch, a quest
+    // moving the driver's car) is not carried kinematically (a move past
+    // 100 m/s puts the car there at rest, V with it through the mount):
+    // beyond a snap from where the car was last sent, or nowhere known, the
+    // frame is MoveBody's, whose teleport and RideTeleportAllowed rule apply.
+    const float dx = to[0] - g_lastX, dy = to[1] - g_lastY, dz = to[2] - g_lastZ;
     if (g_lastHash != ask.carHash || dx * dx + dy * dy + dz * dz > moves::kSnap * moves::kSnap) {
-      ++g_counts.jumped;
-      return;
+      jumped = true; // (declined below, outside the lock)
+    } else {
+      const bool last = movedLast(ask.carHash);
+      const float lag = g_catchUp.Lag(last, step);
+      if (lag > 0.f) {
+        // From the view drawn the frame before, or at a takeover from
+        // MoveBody's last target (where the car is going this frame).
+        const float from[3]{last ? g_prevX : g_lastX, last ? g_prevY : g_lastY,
+                            last ? g_prevZ : g_lastZ};
+        const float *fromQ = last ? g_prevQ : g_lastQ;
+        for (int i = 0; i < 3; ++i)
+          to[i] = moves::Behind(to[i], from[i], lag);
+        // The orientation the same share back (nlerp, the shorter way).
+        const float dot =
+            viewQ[0] * fromQ[0] + viewQ[1] * fromQ[1] + viewQ[2] * fromQ[2] + viewQ[3] * fromQ[3];
+        const float sign = dot < 0.f ? -1.f : 1.f;
+        float norm = 0.f;
+        for (int i = 0; i < 4; ++i) {
+          toQ[i] = moves::Behind(viewQ[i], sign * fromQ[i], lag);
+          norm += toQ[i] * toQ[i];
+        }
+        norm = std::sqrt(norm);
+        if (norm > 1e-6f)
+          for (auto &q : toQ)
+            q /= norm;
+      }
+      g_prevX = view.position.x;
+      g_prevY = view.position.y;
+      g_prevZ = view.position.z;
+      std::copy(std::begin(viewQ), std::end(viewQ), std::begin(g_prevQ));
+      takeover = !last;
     }
   }
-  if (!MoveVehicle(entity, view.position.x, view.position.y, view.position.z, view.orientation.i,
-                   view.orientation.j, view.orientation.k, view.orientation.r,
+  if (jumped) {
+    declined(&Counts::jumped, ask.carHash, "a jump of the view, or no target known");
+    return;
+  }
+  if (!MoveVehicle(entity, to[0], to[1], to[2], toQ[0], toQ[1], toQ[2], toQ[3],
                    moves::MoveStep(step))) {
-    counted(&Counts::refused);
+    declined(&Counts::refused, ask.carHash, "the move refused");
     return;
   }
   if (ask.carHash == g_watchedHash.load(std::memory_order_relaxed)) {
     g_earlyMoves.fetch_add(1, std::memory_order_relaxed);
-    NoteTarget(view.position.x, view.position.y, view.position.z, 'e');
+    NoteTarget(to[0], to[1], to[2], 'e');
   }
-  std::scoped_lock lock(g_lock);
-  ++g_counts.moved;
-  g_movedHash = ask.carHash;
-  g_movedFrame = Runtime::Get().EngineFrame();
-  g_movedX = view.position.x;
-  g_movedY = view.position.y;
-  g_movedZ = view.position.z;
-  g_lastHash = ask.carHash;
-  g_lastX = view.position.x;
-  g_lastY = view.position.y;
-  g_lastZ = view.position.z;
+  std::uint64_t takeovers = 0;
+  {
+    std::scoped_lock lock(g_lock);
+    if (takeover)
+      takeovers = ++g_counts.tookOver;
+    ++g_counts.moved;
+    g_movedHash = ask.carHash;
+    g_movedFrame = engineFrame;
+    g_movedX = to[0];
+    g_movedY = to[1];
+    g_movedZ = to[2];
+    g_lastHash = ask.carHash;
+    g_lastX = to[0];
+    g_lastY = to[1];
+    g_lastZ = to[2];
+    std::copy(std::begin(toQ), std::end(toQ), std::begin(g_lastQ));
+  }
+  if (takeover && takeovers <= 10)
+    log::Info("ride early: engine frame {}: the car taken over from MoveBody, a frame behind, "
+              "caught up over {:.1f} s",
+              engineFrame, moves::kCatchUpS);
 }
 
 // --- the camera watch -------------------------------------------------------
@@ -775,13 +864,18 @@ bool AskRideEarly(bool on) {
     g_early = false;
     return false;
   }
+  // The counts start over; the ask only when switched off. Asked "on" while
+  // on, clearing it made the next PreBuckets decline the car (no ask), the
+  // script's move drawn a frame late, then the early move's two steps in
+  // one: 36.7 m/s on the camera watch, ride 71 at 18 m/s (2026-12-23).
   {
     std::scoped_lock lock(g_lock);
     g_counts = {};
-    g_ask = {};
+    if (!on)
+      g_ask = {};
   }
-  g_early = on;
-  log::Info("ride frame: early move {}", on ? "on" : "off");
+  const bool was = g_early.exchange(on);
+  log::Info("ride frame: early move {}{}", on ? "on" : "off", was == on ? " (already)" : "");
   return true;
 }
 
@@ -795,6 +889,7 @@ void ForgetRideCars() {
   g_watchedHash = 0;
   g_movedHash = 0;
   g_lastHash = 0;
+  g_catchUp = {};
 }
 
 void RideEarlyFor(const RED4ext::Handle<RED4ext::ent::Entity> &car, std::uint32_t owner) {
@@ -841,10 +936,11 @@ std::string RideEarlyReport() {
   const auto &c = g_counts;
   return std::format("ride early: {}, {} moved, skipped: {} not asked the tick before, {} gone, "
                      "{} physics not ready, {} not held, {} paused, {} no view, {} refused, {} "
-                     "jumped (left to MoveBody); script ticks in another engine frame than its "
-                     "moment {}",
+                     "jumped, {} not asked (left to MoveBody); {} taken over from MoveBody, {} "
+                     "handed back to it; script ticks in another engine frame than its moment {}",
                      g_early.load() ? "on" : "off", c.moved, c.stale, c.gone, c.notReady, c.notHeld,
-                     c.paused, c.noView, c.refused, c.jumped, g_frameSplits.load());
+                     c.paused, c.noView, c.refused, c.jumped, c.unasked, c.tookOver, c.handedBack,
+                     g_frameSplits.load());
 }
 
 bool WatchRideCamera(bool on) {
@@ -886,7 +982,8 @@ void NoteTarget(float x, float y, float z, char by) {
 }
 } // namespace
 
-void CountScriptMove(const RED4ext::ent::Entity *car, float x, float y, float z) {
+void CountScriptMove(const RED4ext::ent::Entity *car, float x, float y, float z, float i, float j,
+                     float k, float r) {
   const auto hash = HashOf(car);
   {
     std::scoped_lock lock(g_lock);
@@ -895,6 +992,10 @@ void CountScriptMove(const RED4ext::ent::Entity *car, float x, float y, float z)
       g_lastX = x;
       g_lastY = y;
       g_lastZ = z;
+      g_lastQ[0] = i;
+      g_lastQ[1] = j;
+      g_lastQ[2] = k;
+      g_lastQ[3] = r;
     }
   }
   if (hash && hash == g_watchedHash.load(std::memory_order_relaxed)) {
