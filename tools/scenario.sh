@@ -1803,10 +1803,10 @@ partner_join() {
 # it): asked every 3 s, 45 s at most, its devices streaming in after a
 # teleport (none within 200 m 5 s after its V stood there, 2026-11-28).
 # (`device near` names the nearest only: another one of the kind nearer the
-# partner's V answers for ever. The same other one five times in a row: said
-# at once, with both.)
+# partner's V answers for ever. The failure names it. Not sooner: how late
+# the wanted one can stream in was never measured.)
 pnear() {
-  local kind=$1 id=$2 i other='' last='' same=0
+  local kind=$1 id=$2 i other='' now
   for i in $(seq 1 15); do
     pmark
     pcmd device near "$kind"
@@ -1815,12 +1815,10 @@ pnear() {
       echo "  ok (partner): follows $kind $id"
       return 0
     fi
-    other=$(psince | sed -n "s/.*devices: nearest $kind \([0-9a-f]*\) .*/\1/p" | tail -1)
-    if [ -n "$other" ] && [ "$other" = "$last" ]; then same=$((same + 1)); else same=0; fi
-    last=$other
-    ((same < 4)) || fail "the partner's nearest $kind is $other, not $id: two of them there, its V must stand nearer to $id (pnear asks for the nearest)"
+    now=$(psince | sed -n "s/.*devices: nearest $kind \([0-9a-f]*\) .*/\1/p" | tail -1)
+    [ -z "$now" ] || other=$now
   done
-  fail "the partner never followed the $kind $id (device near $kind, 45 s)"
+  fail "the partner never followed the $kind $id (device near $kind, 45 s)${other:+: its nearest is $other, two of them there; its V must stand nearer to $id}"
 }
 expect_partner() {
   local pattern=${1//27450/$game_port} timeout=${2:-30} start=$SECONDS

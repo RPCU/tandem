@@ -582,8 +582,8 @@ over ssh, an unquoted `$list` there (the game machine's shell is zsh: a
 glob that matches nothing cancels the command, `$list` is one word), a loop
 with no limit. `# harness: TRAP: why` on or above the line keeps one that
 is right; `tools/scenarios-traps.known` holds the older ones and only
-shrinks. `pnear` fails at once when another device of the kind stays the
-nearest.
+shrinks. `pnear` names the other device of the kind that stayed the
+nearest when it fails.
 
 **Log patterns** (`tools/scenarios-patterns.py`, in `task scenarios:check`
 and CI, about 80 s): a reworded log line leaves its scenarios waiting for a
