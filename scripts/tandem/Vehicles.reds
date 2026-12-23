@@ -460,6 +460,8 @@ public class TandemMoved {
   public let k: Float;
   public let r: Float;
   public let at: Float;
+  // The same moment exact (TandemClock.WorldSeconds): MoveBody's step.
+  public let atExact: Double;
   // The last move was the kinematic one, from here.
   public let kinematic: Bool;
   public let px: Float;

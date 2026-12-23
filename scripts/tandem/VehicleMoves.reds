@@ -149,6 +149,7 @@ public class TandemVehicleMoves {
     if !next.held {
       next.held = true;
       next.at = moved.at;
+      next.atExact = moved.atExact;
       ArrayPush(this.m_held, next);
     }
   }
@@ -264,7 +265,11 @@ public class TandemVehicleMoves {
       moved.physicsOff = false;
       moved.holdLost = 0;
     }
-    let step = now - moved.at;
+    // The step since its last move, exact: from the float clock it came out
+    // 0.031 and 0.039 s in turn at 30 fps on an old save (TandemClock
+    // WorldSeconds), and the body's velocity 12 % off every other frame.
+    let exact = TandemClock.WorldSeconds(this.system.GetGameInstance());
+    let step = TandemClock.Between(moved.atExact, exact);
     if !first && step <= 0.0 {
       return; // a pause: no world time passed
     }
@@ -324,6 +329,7 @@ public class TandemVehicleMoves {
     // suspension: moved every frame it never came nearer)
     if TandemMoveRules.StaysAtRest(same, moved.rested, gap) {
       moved.at = now;
+      moved.atExact = exact;
       return;
     }
     // A body whose physics are not ready yet (a copy just spawned): left
@@ -376,7 +382,7 @@ public class TandemVehicleMoves {
         if same {
           moved.stalls = 0;
         }
-        this.Moved(moved, to, orientation, now);
+        this.Moved(moved, to, orientation, now, exact);
         return;
       }
       // No body to move (or not a vehicle): this one is teleported.
@@ -406,7 +412,7 @@ public class TandemVehicleMoves {
     this.m_movedTeleport += 1;
     moved.kinematic = false;
     moved.rested = same;
-    this.Moved(moved, to, orientation, now);
+    this.Moved(moved, to, orientation, now, exact);
   }
 
   // The ride's frame (vehicles.md, "The ride's frame"; test: "vehicle ride
@@ -484,7 +490,7 @@ public class TandemVehicleMoves {
     this.MoveBody(moved, car, Vector4(moved.x, moved.y, moved.z, 1.0), Quaternion(moved.i, moved.j, moved.k, moved.r));
   }
 
-  private func Moved(moved: ref<TandemMoved>, to: Vector4, orientation: Quaternion, now: Float) -> Void {
+  private func Moved(moved: ref<TandemMoved>, to: Vector4, orientation: Quaternion, now: Float, exact: Double) -> Void {
     moved.placed = true;
     moved.x = to.X;
     moved.y = to.Y;
@@ -494,6 +500,7 @@ public class TandemVehicleMoves {
     moved.k = orientation.k;
     moved.r = orientation.r;
     moved.at = now;
+    moved.atExact = exact;
   }
 
   // (test: `street count`, `vehicle moves`) how the others' vehicles were
