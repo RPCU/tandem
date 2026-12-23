@@ -332,6 +332,7 @@ public class TandemDialogue {
         }
         TandemStory.SendHub(hub.id, hub.isPhoneLockActive ? 1 : 0, hub.title, texts, types, timed, progress);
         TandemNative.Log(s"choice: our hub \(hub.id) sent (\(ArraySize(texts)) options\(timed > 0.0 ? s", timed \(timed) s" : ""))");
+        TandemDialogue.SayRepeat(s"our hub \(hub.id)", texts);
         this.m_sentOpen = true;
         this.m_sentHub = hub.id;
         this.m_sentKey = key;
@@ -923,6 +924,21 @@ public class TandemDialogue {
     // Where we start, marked on the host's hub (and the others').
     TandemStory.SendCursor(this.m_shownHub, 0, 0);
     TandemNative.Log(s"choice: hub shown (\(ArraySize(this.m_pendingTexts)) options)");
+    TandemDialogue.SayRepeat("the hub shown", this.m_pendingTexts);
+  }
+
+  // A hub that holds one option twice is two plays of one conversation on
+  // the talker's game (each play's choices joined in its hub: nine options
+  // for five, listen-26 2026-12-23); said, for the listen scenarios.
+  public static func SayRepeat(what: String, texts: array<String>) -> Void {
+    let seen: array<String>;
+    for text in texts {
+      if ArrayContains(seen, text) {
+        TandemNative.Log(s"choice: \(what) repeats an option (\(ArraySize(texts)) options): two plays of one conversation?");
+        return;
+      }
+      ArrayPush(seen, text);
+    }
   }
 
   private func CloseHub() -> Void {
