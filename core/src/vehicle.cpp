@@ -140,7 +140,7 @@ proto::Vec3 Rotate(const proto::Quat &q, const proto::Vec3 &v) {
 // follows its curve, its velocity the cubic's own; when the velocities
 // disagree with the motion (a teleport, a crash, a hitch that froze the
 // car while the clock ran), the chord.
-bool Between(const proto::VehicleState &a, const proto::VehicleState &b, float t, float span,
+void Between(const proto::VehicleState &a, const proto::VehicleState &b, float t, float span,
              proto::Vec3 &position, proto::Vec3 &velocity, bool blendVelocity) {
   const auto lerp = [t](const proto::Vec3 &x, const proto::Vec3 &y) {
     return proto::Vec3{x.x + (y.x - x.x) * t, x.y + (y.y - x.y) * t, x.z + (y.z - x.z) * t};
@@ -170,11 +170,10 @@ bool Between(const proto::VehicleState &a, const proto::VehicleState &b, float t
                    : proto::Vec3{rate(a.position.x, a.velocity.x, b.position.x, b.velocity.x),
                                  rate(a.position.y, a.velocity.y, b.position.y, b.velocity.y),
                                  rate(a.position.z, a.velocity.z, b.position.z, b.velocity.z)};
-    return true;
+  } else {
+    position = lerp(a.position, b.position);
+    velocity = blendVelocity ? lerp(a.velocity, b.velocity) : chord;
   }
-  position = lerp(a.position, b.position);
-  velocity = blendVelocity ? lerp(a.velocity, b.velocity) : chord;
-  return false;
 }
 
 bool Finite(const proto::Vec3 &v) {
@@ -251,7 +250,7 @@ VehicleTrack::Reference VehicleTrack::ReferenceAt(std::uint64_t renderUs) const 
     const float span = Seconds(a.timeUs, b.timeUs);
     const float t =
         static_cast<float>(renderUs - a.timeUs) / static_cast<float>(b.timeUs - a.timeUs);
-    ref.cubic = Between(a, b, t, span, ref.position, ref.velocity, false);
+    Between(a, b, t, span, ref.position, ref.velocity, false);
     ref.orientation = Turning(m_samples, i, t);
     ref.change = Length(Minus(b.velocity, a.velocity));
     ref.accel = ref.change / span;
@@ -313,6 +312,7 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float maxMoveS) {
   const float dt =
       m_haveDrawn && renderUs > m_lastRenderUs ? Seconds(m_lastRenderUs, renderUs) : 0.f;
   if (!m_haveDrawn || dt > kResetS) {
+    m_owed = {};
     m_drawnPosition = ref.position;
     m_drawnVelocity = ref.velocity;
     m_drawnOrientation = ref.orientation;
@@ -330,18 +330,21 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float maxMoveS) {
     const bool impact = !sameKind && ref.accel > kImpactAccel;
     // The frame's step in our world (the rider's): the motion drawn and the
     // speed's change both over it, so the bounds hold as the rider sees them.
-    const float moved =
-        std::clamp(std::min({dt, kMaxFrameS, kWorldSlack * maxMoveS}), 0.f, kMaxFrameS);
+    const float moved = std::clamp(std::min({dt, kMaxFrameS, maxMoveS}), 0.f, kMaxFrameS);
     const float shown = sameKind ? std::max(ref.accel, m_reference.accel) * moved
                         : impact ? ref.change
                                  : ref.accel * moved;
-    // On the states' cubic this frame and the last: the car's own path,
-    // followed as it is (a wall's stop decelerates past the states' mean
-    // within their span), for the share of it our world's step covers.
-    const bool onCubic = sameKind && !ref.extrapolated && ref.cubic && m_reference.cubic;
     {
-      const auto change = Minus(ref.velocity, m_reference.velocity);
-      const auto at = onCubic ? Scaled(change, moved / dt) : Capped(change, shown);
+      // What the bound held back is owed, taken in the frames after at the
+      // same pace while the reference stays of one kind (a wall's stop
+      // between two states: 14 m/s in one frame, the bound 4 m/s a frame;
+      // dropped, the copy took the rest at kCorrectAccel and went 3.5 m
+      // through the wall). A change no state showed (a frozen driver's
+      // chord) is owed back as the reference returns: none is taken.
+      const auto owed =
+          Plus(Minus(ref.velocity, m_reference.velocity), sameKind ? m_owed : proto::Vec3{});
+      const auto at = Capped(owed, shown);
+      m_owed = Minus(owed, at);
       auto wanted =
           Wanted(Minus(m_drawnPosition, m_reference.position), kCorrectSpeed, kCorrectAccel);
       // Never backwards while the car moves (a stopped one: slowly).
@@ -364,6 +367,10 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float maxMoveS) {
         m_drawnVelocity = velocity;
       }
       m_drawnPosition = position;
+      // Never more than the copy's velocity is off the reference's.
+      const float apart = Length(Minus(m_drawnVelocity, ref.velocity)), owing = Length(m_owed);
+      if (owing > apart)
+        m_owed = Scaled(m_owed, apart / owing);
     }
     {
       const auto at = Capped(Minus(spin, m_referenceSpin), kTurnPerAccel * shown);

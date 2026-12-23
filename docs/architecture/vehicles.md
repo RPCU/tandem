@@ -130,7 +130,11 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     (never 500 ms on at full speed and held, as before 0.4.1). The copy
     follows that reference with its position and velocity continuous: what
     the states' velocities show (braking, turning, a wall's stop, taken at
-    once from a guess past 30 m/s²) it does as shown; the rest (leaving a
+    once from a guess past 30 m/s²) it does as shown, at the states' own
+    pace; what that pace held back in a frame is owed and taken in the
+    frames after (dropped, a wall's stop with states on time went 3.5 m
+    through the wall; a frozen driver's chord, which no state shows, is
+    owed back as it ends: none taken); the rest (leaving a
     guess, a hitch of the driver's game that froze its car while the clock
     ran, a hitch of ours: a frame moves the copy by our world's step, the
     engine's, 0.1 s at most and nothing while paused: `VehicleOf`'s

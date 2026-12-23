@@ -103,9 +103,6 @@ public:
   // game's hitch: its world, clamped, moved no more), the rest corrected;
   // one longer than kResetS (not drawn meanwhile) starts on the reference.
   static constexpr float kMaxFrameS = 0.1f;
-  // A frame's move may exceed our world's step by this share (the render
-  // clock's own slew is no hitch).
-  static constexpr float kWorldSlack = 1.25f;
   static constexpr float kResetS = 1.f;
   // Longer between two states, or a bigger turn (a teleport, a crash's
   // spin): their orientation is slerped, not on the cubic.
@@ -140,9 +137,6 @@ public:
     float accel{};  // m/s2 the states' own velocities change by
     float change{}; // m/s they change by over its span
     bool extrapolated{};
-    // Between two states whose velocities agree with the motion: on their
-    // cubic, a path the car took (its velocity the states' own at each).
-    bool cubic{};
     std::uint32_t fromSeq{}; // extrapolated: from this state
   };
   Reference ReferenceAt(std::uint64_t renderUs) const;
@@ -161,6 +155,7 @@ private:
   proto::Quat m_drawnOrientation{0.f, 0.f, 0.f, 1.f};
   Reference m_reference;
   proto::Vec3 m_referenceSpin{};
+  proto::Vec3 m_owed{}; // the states' change of velocity the bound held back
   // (as before) a correction's offset; the guess left.
   proto::Vec3 m_offset{};
   std::optional<proto::VehicleState> m_guess;

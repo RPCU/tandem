@@ -128,8 +128,7 @@ TEST_CASE("a copy moves no faster than our world: a short world step, a world pa
   const float before = at(us, 0.016f).position.x;
   us += 377'000;
   const auto hitch = at(us, 0.033f);
-  CHECK(hitch.position.x - before ==
-        doctest::Approx(15.f * Track::kWorldSlack * 0.033f).epsilon(0.05));
+  CHECK(hitch.position.x - before == doctest::Approx(15.f * 0.033f).epsilon(0.05));
   CHECK(hitch.velocity.x == doctest::Approx(15.f).epsilon(0.02)); // no change of speed
   // Paused (a world step of 0): it stays.
   us += 16'000;
