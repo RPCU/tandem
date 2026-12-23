@@ -1137,6 +1137,7 @@ bool Runtime::HeldNotStalled(std::uint64_t now) const {
 }
 
 void Runtime::NoteEngineFrame() {
+  m_engineFrame.fetch_add(1, std::memory_order_relaxed);
   const auto now = net::NowUs();
   const auto last = m_lastEngineFrameUs.exchange(now, std::memory_order_relaxed);
   if (last == 0 || now < last)

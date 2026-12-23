@@ -300,3 +300,33 @@ TEST_CASE("observer: a TSV field holds no tab or line end") {
   CHECK(std::string(observer::JournalStateName(3)) == "succeeded");
   CHECK(std::string(observer::JournalStateName(9)) == "?");
 }
+
+TEST_CASE("a second script tick chain is said once, after five doubled frames in a row") {
+  observer::TickWatch watch;
+  // No engine frame counted yet: nothing.
+  CHECK_FALSE(observer::TickTwice(watch, 0));
+  CHECK_FALSE(observer::TickTwice(watch, 0));
+  // One tick a frame, frames skipped (a 0.25 s chain): never.
+  for (std::uint64_t frame = 1; frame < 40; frame += 3)
+    CHECK_FALSE(observer::TickTwice(watch, frame));
+  // Doubled frames broken by a single one: the run starts again.
+  std::uint64_t frame = 100;
+  for (int i = 0; i < observer::kTwiceFrames - 1; ++i, ++frame) {
+    CHECK_FALSE(observer::TickTwice(watch, frame));
+    CHECK_FALSE(observer::TickTwice(watch, frame));
+  }
+  CHECK_FALSE(observer::TickTwice(watch, frame++));
+  for (int i = 0; i < observer::kTwiceFrames - 1; ++i, ++frame) {
+    CHECK_FALSE(observer::TickTwice(watch, frame));
+    CHECK_FALSE(observer::TickTwice(watch, frame));
+  }
+  // The fifth doubled frame in a row: said, on its second tick.
+  CHECK_FALSE(observer::TickTwice(watch, frame));
+  CHECK(observer::TickTwice(watch, frame));
+  // A third tick in it, and every frame after: never again.
+  CHECK_FALSE(observer::TickTwice(watch, frame));
+  for (int i = 0; i < 20; ++i, ++frame) {
+    CHECK_FALSE(observer::TickTwice(watch, frame + 1));
+    CHECK_FALSE(observer::TickTwice(watch, frame + 1));
+  }
+}

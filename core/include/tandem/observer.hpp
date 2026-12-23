@@ -113,6 +113,21 @@ inline constexpr std::uint64_t kAfterSessionSilentUs = 5'000'000;
 bool StalledAfterSession(std::uint64_t sessionGoneUs, std::uint64_t lastTickUs, bool held,
                          std::uint64_t nowUs);
 
+// TandemSystem's script tick runs once in an engine frame at most (one
+// DelaySystem chain, System.reds Next). Two in one frame, kTwiceFrames
+// ticked frames in a row, is a second chain: everything the tick does runs
+// twice (a guest that joined from a running game: 578 script ticks for 289
+// engine frames, 2026-12-23). TickTwice takes each tick's engine frame (0:
+// none counted yet) and answers true once, when it is time to say it.
+inline constexpr int kTwiceFrames = 5;
+struct TickWatch {
+  std::uint64_t frame = 0;
+  int inFrame = 0;
+  int doubled = 0;
+  bool said = false;
+};
+bool TickTwice(TickWatch &watch, std::uint64_t frame);
+
 // A log line (its text as written, without the time; `level` 'E', 'W', 'I'
 // or 'D') that is a trigger, or none. The observer's own lines never are.
 std::optional<Hit> Classify(char level, std::string_view line);

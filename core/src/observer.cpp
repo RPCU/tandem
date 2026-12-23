@@ -126,6 +126,25 @@ bool HeldNotStalled(std::uint64_t lastEngineFrameUs, bool loadingShown, std::uin
   return silent < 1'000'000 || (loadingShown && silent < kLoadingStallUs);
 }
 
+bool TickTwice(TickWatch &watch, std::uint64_t frame) {
+  if (frame == 0 || watch.said)
+    return false;
+  if (frame != watch.frame) {
+    // The frame before had a single tick: the run of doubled frames ends.
+    if (watch.inFrame == 1)
+      watch.doubled = 0;
+    watch.frame = frame;
+    watch.inFrame = 1;
+    return false;
+  }
+  if (++watch.inFrame != 2)
+    return false;
+  if (++watch.doubled < kTwiceFrames)
+    return false;
+  watch.said = true;
+  return true;
+}
+
 bool SkipHeld(std::uint64_t skipSignUs, std::uint64_t nowUs) {
   return skipSignUs != 0 && nowUs >= skipSignUs && nowUs - skipSignUs < kSkipStallUs;
 }

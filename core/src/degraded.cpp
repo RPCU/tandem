@@ -391,6 +391,10 @@ constexpr Info kCatalogue[] = {
     {"conversation not judged", Degraded, Fallback,
      "a side character's conversation met as our V fast travelled was not started: where our V "
      "landed was not known yet"},
+    // natives.cpp ScriptTickBegin: TandemSystem's tick twice in one engine
+    // frame, frame after frame (observer::TickTwice): a second chain.
+    {"tick twice", Degraded, Fallback,
+     "co-op's tick ran twice in every frame: everything it does ran twice"},
 };
 
 std::size_t OrderOf(std::string_view id) {
