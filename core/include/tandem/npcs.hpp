@@ -94,7 +94,9 @@ bool Candidate(std::int32_t count, bool riding, bool dead, bool puppet, bool pro
 // that is not crowd, within kUnlistedReach of our V or of the nearest other
 // V (`nearestOther`, negative: none), and past that, within the region of
 // either, while fewer than kUnlistedFar such far ones are taken this
-// refresh (`farTaken`). A scene's actor (Misty at her counter, held by her
+// refresh (`farTaken`). Crowd too within kUnlistedReach of a V: a person
+// near a V that neither game looks at was on its owner's screen only
+// (`pair-crowd-same`). A scene's actor (Misty at her counter, held by her
 // dialogue: never listed) talks within a few metres; the street's crowd,
 // held-back copies and bodies the list also lacked (105 on a guest, 80 on
 // its host) took every puppet slot when all within 60 m were taken
@@ -144,10 +146,16 @@ enum class Admit : std::uint8_t {
 };
 // A candidate: covered (a higher-ranked player's region), whether one may
 // be is unknown (`unplaced`, until assumeTogether), it rides a vehicle we do
-// not share, it is engaged (TandemRegionRules.Engaged), a buried vendor, and
-// whether our world is the shared one (`hides`) where it is a twin.
+// not share, it is engaged (TandemRegionRules.Engaged), a buried vendor,
+// whether our world is the shared one (`hides`) where it is a twin, whether
+// our V sees it (`seen`) and whether it is placed in the world (`placed`: a
+// static or community entry's, which the covering game has too). A person
+// one V sees exists for both: a covered one our V sees that is not placed
+// is announced, not held back (held back, it walked on unannounced on our
+// screen only until out of sight, 20 s at most: the woman of the first
+// trailer's split shot, 2026-12-23). A placed one is held for its twin.
 Admit AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnshared, bool engaged,
-               bool vendorBuried, bool hides, bool twin);
+               bool vendorBuried, bool hides, bool twin, bool seen, bool placed);
 
 // Seated in a vehicle (traffic.md, "Occupants"), an NPC of ours is shared
 // together with that vehicle: its seat (NpcSeat) names a vehicle the others

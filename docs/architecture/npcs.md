@@ -149,7 +149,9 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   with the NPCs that came into its world that the targeting system does
   not list, looked at once a second: `RefreshUnlisted`, from
   `TandemAttitudes.TakeAttached`, one it runs within 60 m or a candidate
-  not crowd within 12 m of any V, and up to 8 more such within 60 m of
+  within 12 m of any V (crowd too: a passer-by near a V that neither game
+  looked at was on its owner's screen only, `pair-crowd-same`), and up to
+  8 more not crowd within 60 m of
   either (`npcs::kUnlistedFar`: a test body 15.9 m off, 2 m from one the
   list had, was never listed nor looked at, pair-device-distract
   2026-12-21), `npcs::Unlisted`; Misty at her counter was never

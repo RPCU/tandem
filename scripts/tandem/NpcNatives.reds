@@ -49,7 +49,7 @@ public native class TandemNpcRules extends IScriptable {
   public static native func ShareKind(candidate: Bool, ours: Bool, dead: Bool, keeps: Bool) -> Int32
   public static native func Shares(distances: array<Float>, kinds: array<Int32>, budget: Int32, others: array<Float>) -> array<Int32>
   public static native func CountOf(values: array<Int32>, value: Int32) -> Int32
-  public static native func AdmitNew(unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, hides: Bool, twin: Bool) -> Int32
+  public static native func AdmitNew(unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, hides: Bool, twin: Bool, seen: Bool, placed: Bool) -> Int32
   // Seated in a vehicle (npcs::RideOf): 0 as any other, 1 a rider of one
   // we hold back, 2 waits for its vehicle, 3 leaves the shared world.
   public static native func RideOf(mounted: Bool, shared: Bool, held: Bool, keep: Bool, known: Bool, waited: Float) -> Int32

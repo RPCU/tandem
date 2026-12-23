@@ -104,9 +104,11 @@ struct TandemNpcRules : Red::IScriptable {
   }
   // 0 wait, 1 rider, 2 hold, 3 hold (buried vendor), 4 hold (twin), 5 announce.
   static std::int32_t AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnshared,
-                               bool engaged, bool vendorBuried, bool hides, bool twin) {
-    return static_cast<std::int32_t>(npcs::AdmitNew(
-        unplaced, assumeTogether, covered, ridesUnshared, engaged, vendorBuried, hides, twin));
+                               bool engaged, bool vendorBuried, bool hides, bool twin, bool seen,
+                               bool placed) {
+    return static_cast<std::int32_t>(npcs::AdmitNew(unplaced, assumeTogether, covered,
+                                                    ridesUnshared, engaged, vendorBuried, hides,
+                                                    twin, seen, placed));
   }
   // 0 free, 1 rider, 2 waits for its vehicle, 3 leaves the shared world.
   static std::int32_t RideOf(bool mounted, bool shared, bool held, bool keep, bool known,
