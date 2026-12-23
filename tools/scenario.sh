@@ -105,6 +105,8 @@
 #                          (or the partner's) before story scene play: the
 #                          scene classifier reads it from the loader
 #   pat NAME|"X Y Z [YAW]" the partner's V teleported there and settled
+#                          (at, pat: a landing over 3 m lower than asked fails;
+#                          `at SPOT lower`: where the ground is not known)
 #   pmark                  the partner's log marked (expect_partner reads on)
 #   expect_partner REGEX [SECS], reject_partner REGEX: its log since its mark
 #   pquery VAR WHAT [ARGS] the partner's own state (test query)
@@ -774,8 +776,16 @@ past_loading() {
 # spot under the pavement or in a wall: our V fell, the game put it back
 # where it stood, and it never came after: 12 first lines elsewhere in the
 # scenarios' evidence, none followed by one at the spot, 2026-12-06; was
-# the whole 45 or 60 s waited). (Was 4 m in 3-D: a spot derived from a
-# fixture, x+600 at its z, lands on lower ground, 28 m down, b29.)
+# the whole 45 or 60 s waited). Lower than settle_below (3 m) under Z is
+# elsewhere: a V under the map passed for one that stood there (arasaka-park,
+# asked 7.60, settled at -9.24; of 316 landings kept, 3 were over 3 m lower).
+# `at SPOT lower`, `pat SPOT lower`: 40 m, for a spot whose ground is not
+# known (a fixture's x+600 at its z: 28 m down, b29).
+settle_below=3
+# under Z LINE: " (N m under the Z asked)" when that landing is that low.
+under() {
+  awk -v z="$1" -v line="$2" 'BEGIN { split(line, w, " "); if (z - w[3] > 3) printf " (%.1f m under the %s asked)", z - w[3], z }'
+}
 settled_lines() {
   synced
   since | grep -cF 'teleport: settled at ' || true
@@ -816,9 +826,9 @@ await_settled() {
   [ "$who" = ours ] || path=$pdir/$pmark_file
   while ((SECONDS - start < secs)); do
     if [ "$who" = ours ]; then line=$(since); else line=$(psince); fi
-    line=$(grep -F 'teleport: settled at ' <<<"$line" | tail -n +$((from + 1)) | awk -v x="$x" -v y="$y" -v z="$z" -v first="$first" '{
+    line=$(grep -F 'teleport: settled at ' <<<"$line" | tail -n +$((from + 1)) | awk -v x="$x" -v y="$y" -v z="$z" -v first="$first" -v below="${settle_below:-3}" '{
       for (i = 1; i < NF; i++) if ($i == "at") { dx = $(i + 1) - x; dy = $(i + 2) - y; dz = $(i + 3) - z; break }
-      if (x == "" || (dx * dx + dy * dy < 16 && dz * dz < 1600)) { print "there " $0; exit }
+      if (x == "" || (dx * dx + dy * dy < 16 && dz >= -below && dz < 40)) { print "there " $0; exit }
       if (first != "") { print "elsewhere " $0; exit } }')
     if [ -n "$line" ]; then
       echo "${line#* }" | tr -d '\r'
@@ -872,7 +882,9 @@ again_at() {
   sleep 3
 }
 at() {
-  local where x y z start=$SECONDS line='' silent back from limit=45 status tries=0 fell='' lost
+  local where x y z start=$SECONDS line='' silent back from limit=45 status tries=0 fell='' lost settle_below=3
+  # (A search looks at what is round where V lands: any ground will do.)
+  case ${2:-} in lower | try) settle_below=40 ;; esac
   where=$(spot "$1") || fail "no fixture '$1' in $fixture_file"
   read -r x y z _ <<<"$where"
   silent=$(watchdog_lines 'silent|paused')
@@ -910,7 +922,7 @@ at() {
         from=$(settled_before ours "$from")
         continue
       fi
-      fail "our V did not come to $1 ($where): the teleport did not hold, settled at ${line##*settled at } instead (under the ground or in a wall there: a bad spot)"
+      fail "our V did not come to $1 ($where): the teleport did not hold, settled at ${line##*settled at } instead$(under "$z" "${line##*settled at }") (under the ground or in a wall there: a bad spot)"
     fi
     [ "$(watchdog_lines 'silent|paused')" = "$silent" ] || limit=90
   done
@@ -2275,7 +2287,8 @@ partner_crowd() {
 }
 # The partner's V at a spot (as `at`: within 4 m, then the world streams in).
 pat() {
-  local where x y z start=$SECONDS line from status=0 tries=0 fell='' lost
+  local where x y z start=$SECONDS line from status=0 tries=0 fell='' lost settle_below=3
+  [ "${2:-}" != lower ] || settle_below=40
   where=$(spot "$1") || fail "no fixture '$1' in $fixture_file"
   read -r x y z _ <<<"$where"
   # As at: the partner's own "teleport: settled" line there, 60 s at most;
@@ -2298,7 +2311,7 @@ pat() {
     echo "  partner at $1 ($where) in $((SECONDS - start)) s"
     return 0
   fi
-  [ "$status" != 3 ] || fail "the partner's V did not come to $1 ($where): the teleport did not hold, settled at ${line##*settled at } instead (under the ground or in a wall there: a bad spot)"
+  [ "$status" != 3 ] || fail "the partner's V did not come to $1 ($where): the teleport did not hold, settled at ${line##*settled at } instead$(under "$z" "${line##*settled at }") (under the ground or in a wall there: a bad spot)"
   line=$(psince | grep -F 'teleport: settled at ' | tail -n +$((from + 1)) | tail -1 || true)
   fail "the partner's V did not come to $1 ($where) within 60 s (last: ${line:-not settled})"
 }
