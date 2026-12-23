@@ -291,7 +291,8 @@ none; revives are checked on the reviver's side against a still body.
   ticked twice in every frame (578 script ticks for 289 engine frames,
   2026-12-23). Two ticks in one engine frame, 5 ticked frames in a row
   (`observer::TickTwice`, `ScriptTickBegin`), register the `tick twice`
-  fallback.
+  fallback (scenario `coop-tick-once`: the menu's Host and Join in a running
+  game; the others host through tandem.ini, at the attach).
 - **Profiling** (`plugin/src/perf.hpp`): `TandemSystem.OnTick` marks its
   22 sections (`TandemNative.PerfMark`, the order of `kTickSections`); the
   movement controllers, the pose read and write hooks and the net thread's
