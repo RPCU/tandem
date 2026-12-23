@@ -562,12 +562,53 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   `referee`, `threads` (a hook beside the script tick), `degraded` (the
   game ran on a lesser path the scenario did not declare: `degradations.md`),
   `reset` (not in
-  the test state), `launch` (`ensure` failed), `pilot`, `location` (the
+  the test state), `launch` (`ensure` failed), `pilot`, `staging` (its test was never
+  reached: run once more at once, `NAME.staging.log` the first try, named
+  in the result and at the end, passed or not, and no pass noted for a later skip;
+  `SWEEP_STAGING_TRIES=1`: not), `location` (the
   game's log says the spot lacks what the scenario needs:
   `no turret within 60 m`, `interact look: nothing there`), `wording` (an expect timed out, and a line beginning as
   its pattern does, its text up to the first regex sign, 8 characters at
   least, is there: reworded, or other values), `missing` (no such line at
   all), `unexpected` (a `reject`), `command` (a `cmd` not taken), `other`.
+
+**Where the minutes go.** Every run ends with `time: before, reset, start,
+join, staging, test, end` in seconds (`tools/scenario.sh`, `in_phase`;
+kept in `~/.cache/tandem/run-times.tsv`), every list and sweep with
+`== tested: …`, the test's own seconds over the machine's. The number to
+raise: 6 % on 2026-12-23 (31 takes in 113 min: 37 min between runs, a pair of
+starts 5 to 6 min, of a run's median 125 s the test 17 s). What
+helps:
+
+- `staged` in a scenario, once each V stands where it should and the target
+  is there (`stands ours|partner SPOT [METRES] [DEGREES]` reads a V's place
+  back): a failure before it is `STAGING FAILED` (not passed, and told from
+  the test's; a start, a reset or a join that fails is always `FAILED`: our
+  mod does those), and its seconds are not the test's.
+- `at` and `pat` make a teleport that did not hold again, twice at most (the
+  ground not streamed in yet); the same landing twice is a bad spot and
+  fails at once, and one the landing guard gave up on (`landing lost`) is
+  the mod's failure: `FAILED`, never made again.
+- The partner of a two-game scenario leaves, is reset and goes to the test
+  field while our game resets (`partner_early`), so its join arrives at once;
+  anything not done there is done as before in `partner_join`.
+- `task tools:test` runs these steps on folders that answer as games do.
+
+**Traps** (`tools/scenarios-traps.py`, in `task scenarios:check` and CI):
+what shellcheck does not see and a run on the game machine paid for.
+Refused in a scenario: a two-game helper
+without `# needs two games` in the file itself; no `ensure ROLE` that
+`repair` can find (`ensure_of`); the game's log read from its first line
+(`run_lines` is the whole run's, rotated files too, for what is said once a
+run); a wait of 2 s or more that does not say why no condition is waited
+for; a loop over a log's lines that holds every check (nothing to loop
+over: it passes). In the harness's scripts too: two globs in one command
+over ssh, an unquoted `$list` there (the game machine's shell is zsh: a
+glob that matches nothing cancels the command, `$list` is one word), a loop
+with no limit. `# harness: TRAP: why` on or above the line keeps one that
+is right; `tools/scenarios-traps.known` holds the older ones and only
+shrinks. `pnear` fails at once when another device of the kind stays the
+nearest.
 
 **Log patterns** (`tools/scenarios-patterns.py`, in `task scenarios:check`
 and CI, about 80 s): a reworded log line leaves its scenarios waiting for a
