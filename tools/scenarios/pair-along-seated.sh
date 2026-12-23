@@ -12,7 +12,8 @@
 # `regroup jump` once its test teleport's 3 s are over. The partner's V
 # must still sit when the jump comes: the host's world near the bar may
 # lead the barman's scene (a failure to read, not to allow).
-# (The test roles name our host's V Victor, the partner's Alan.)
+# (The host's V by any name: the lines below match whatever tools/game.sh
+# names it.)
 ensure host
 at "${HOST_AT:-niwaki-plaza}"
 far=$(spot "${HOST_AT:-niwaki-plaza}")
@@ -115,9 +116,9 @@ expect 'travel: our V was taken [0-9]+ m with no travel of ours' 10
 expect 'travel: offered everyone to join us \(offer [0-9]+, reason 3\)' 10
 expect_partner 'travel: the host was taken from beside us: going along' 10
 expect_partner 'coop notice: .*\[Travel-GetUp\]' 10
-expect_partner 'travel: the join of Victor waits for our V to get up \(in a workspot\)' 5
+expect_partner 'travel: the join of .+ waits for our V to get up \(in a workspot\)' 5
 pause 5 # settle: the join must stay put while V sits (no line says it did not go)
-reject_partner 'travel: (joining Victor (behind|by)|arrived next to Victor)'
+reject_partner 'travel: (joining .+ (behind|by)|arrived next to )'
 pbusy why
 [[ $why == *workspot* ]] || fail "the partner's V left its stool on its own while it waited to go along (${why:-free})"
 shotpair pair-along-seated-waiting
@@ -126,7 +127,7 @@ shotpair pair-along-seated-waiting
 partner_hub
 [ -n "$hub" ] || fail "no hub of the barman's while the partner sits"
 pick_option "$hub" "[Get up] Better get goin'."
-expect_partner 'travel: arrived next to Victor' 60
+expect_partner 'travel: arrived next to ' 60
 expect_partner 'travel: screen restored' 10
 pfree 15 "beside the host after going along"
 # Beside us at HOST_AT: within 10 m, out of the bar.
