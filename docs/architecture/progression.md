@@ -638,9 +638,10 @@ and `VRecord.reds`:
    on it as saved modifiers, loot rolls before the tier and upgrades before
    the level, each set by `AddSavedModifier` of what it lacks, tried first
    as a modifier that is not saved and saved only if it moved the read:
-   one the game does not take is never saved, and on a `Gen_Misc` item
-   it is set aside, not counted as left (a worn garment's Quality, 3 at
-   home and 4 at the leave, hostworld-leave 2026-12-23); its parts,
+   one the game does not take is never saved, and a worn `Gen_Misc`
+   item's Quality refused so is set aside, not counted as left (3 at home,
+   4 at the leave, hostworld-leave 2026-12-23; what raises it to 4 in the
+   session is not known); its parts,
    `InstallItemPart`/`RemoveItemPart` of the item modification system), the
    loadout (`EquipRequest`/`UnequipRequest` per slot of the areas a player
    fills), the crafting specs (`AddRecipeRequest`), the garage's vehicles
