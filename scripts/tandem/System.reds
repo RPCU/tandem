@@ -843,15 +843,8 @@ public class TandemSystem extends ScriptableSystem {
     TandemPillion.TakeBack(this, worldStays);
     this.ForgetCarOwners();
     this.EndStreet();
-    // The street's proxies someone sat in, kept for reuse until now: ours to
-    // remove once settled (Leftovers.reds); the parked copies follow from
-    // the tick (LeaveParked: a leaving puppet's car is parked a few frames on).
-    if IsDefined(this.m_traffic) {
-      let now = this.Now();
-      for id in this.m_traffic.TakeRetired() {
-        this.Leftovers().Add(id, now);
-      }
-    }
+    // (The parked copies follow from the tick: LeaveParked, a leaving
+    // puppet's car is parked a few frames on.)
     if !worldStays {
       // Nothing left to delete step by step.
       ArrayClear(this.m_leaving);
