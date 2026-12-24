@@ -263,7 +263,8 @@ stand_end() {
 round_judge() {
   local verdict
   since >"$out/round.log"
-  verdict=$(python3 - "$out/round.log" "$out/after-clear.txt" "$at_" "$case_" <<'PY'
+  verdict=$(
+    python3 - "$out/round.log" "$out/after-clear.txt" "$at_" "$case_" <<'PY'
 import re, sys
 COUNT = re.compile(r"([\w.<>:]+): strong (\d+) weak (\d+)")
 lines = open(sys.argv[1], errors="replace").read().splitlines()
@@ -313,7 +314,10 @@ one_round() {
   mark
   base=$(counts_now)
   [ "$case_" = stand ] && ((round > 1)) && fresh=no
-  [ "$fresh" = yes ] || { stand_round; return 0; }
+  [ "$fresh" = yes ] || {
+    stand_round
+    return 0
+  }
   for x in -232.99 -230.49 -227.99 -224.49; do
     take teleport "$x 301.01 29.55 0"
     if [ "$target" = puppet ]; then
