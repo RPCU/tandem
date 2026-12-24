@@ -1,5 +1,5 @@
 # Through a partner's optics, both ways (remote-views.md): our V looks through the mock player's eyes (held where it stands, a camera on its streamed view, our Activity a remote view of sort 5, the targeting look-at measured), then leaves; the mock player looks through ours (our view streams to it alone) for 10 s
-# shellcheck shell=bash disable=SC2317
+# shellcheck shell=bash disable=SC2317,SC2154
 # regression: passed in game 2026-12-21 (sweep, instances a and c)
 ensure host
 cmd teleport home
@@ -13,7 +13,7 @@ expect "optics: looking through tandem-peer.s optics \(player [0-9]+\), our V he
 expect_peer 'optics: player 1 looks through our optics' 10
 expect 'optics: a camera for the partner.s view asked for' 10
 expect 'optics: watching through the partner.s camera \(fov [0-9.]+\)' 10
-expect 'optics: the partner.s puppet.s head hidden \([0-9]+ parts\)' 5
+expect 'optics: the partner.s puppet.s head hidden \([0-9]+ parts\), still shown 0' 5
 # Our hold is our remote view's, never a scripted moment of ours.
 reject 'spectate: our V is in a scripted moment'
 # What the scanner aims along: the view's ray, or nothing in it (never our
@@ -21,6 +21,8 @@ reject 'spectate: our V is in a scripted moment'
 expect 'optics: the look-at follows (the optics view|nothing)' 10
 cmd optics turn 30 10
 expect 'optics: gaze turned to yaw -?[0-9.]+, pitch [0-9.]+' 5
+query head optics head
+expect_value "$head" '~' '^hidden [1-9][0-9]* still shown 0$'
 shot optics-look
 cmd optics report
 expect 'optics: looking through player [0-9]+ \(camera live true, view heard true' 5

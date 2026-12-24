@@ -364,3 +364,33 @@ tandem puppet]
   (`gameuiCharacterCustomizationArmCyberwareController`) listens to the
   puppet's own slots, not to our V's, and changes nothing while none of its
   weapon and arm slots has an item. [2.51-offline]
+
+### 13.516 The meshes of a V's head, by component name and class (2026-12-24, every option of both creators read offline, up to four appearances of each `.app`; two puppets' logs)
+
+- **Where**: the puppets' templates (`player_{ma,wa}_tpp_cutscene.ent`) have
+  no mesh: all come with the look's keys (§13.500) and the slots' items. The
+  `.app`s of the head groups `TPP`, `face`, `hairs` and `beards` hold the
+  head's. [2.51-offline]
+- **Most of a face is `entMorphTargetSkinnedMeshComponent`, under names that
+  say nothing**: `h0_000__basehead.app` (the head itself, a man's and a
+  woman's) has `MorphTargetSkinnedMesh6675`, `7243`, `7561`, a
+  `t0_000_{pma,pwa}_base__full_seamfix` (`entSkinnedMeshComponent`, the skin
+  under the neck) and `ht_000_{pma,pwa}__basehead`; lips `…1265`, others
+  `…2004`, `…5012`; face tattoos `morph_{m,w}__tattoo_NN`, piercings
+  `i1_000_{pma,pwa}__morphs_earring_NN`, eyes and lashes both
+  `he_000_pma__basehead`, brows `heb_…`, make-up `hx_…`, stubble `beard…`.
+  Hair is `entSkinnedMeshComponent` `hh_…` (one is a garment mesh).
+  [2.51-offline]
+- **On a puppet**: a woman's, logged: `ht_000_pwa__basehead
+MorphTargetSkinnedMesh7243 MorphTargetSkinnedMesh7561
+t0_000_pwa_base__full_seamfix MorphTargetSkinnedMesh2004 …`. [2.51-tested]
+- **The body's own morph target meshes**: `t0_…`, `tx_…` (tattoos), `i0_…`,
+  `a0_…` nails and `MorphTargetSkinnedMesh0531` (`TPP_Body`). No other name
+  of the 464 read is on the wrong side of "a morph target mesh not of the
+  body's names, an `h…_` name or the seam is the head's". [2.51-offline]
+- **Seen**: a partner's eyes with those names left out of the hide: walking,
+  two eyelid rims and a strip of the face from inside, its skin culled from
+  behind (`optics2`). That they are the head's mesh is inferred, not
+  switched off one by one. [unverified]
+- An `IComponent`'s `appearancePath` (Codeware) should be the `.app` it came
+  from; not read on a puppet. [unverified]
