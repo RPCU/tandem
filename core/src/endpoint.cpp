@@ -2587,6 +2587,7 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
                 out.push_back(events::PlayerLeft{id});
               }
             m_players = std::move(next);
+            NoteGroupHeard(out);
           },
           [&](const proto::PlayerAway &away) {
             // A repeat (a joiner's, a resync's word) changes nothing.
@@ -2601,6 +2602,7 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
               m_away.erase(away.player);
             }
             out.push_back(events::PlayerAway{known->second, away.away != 0});
+            NoteGroupHeard(out);
           },
           [&](const proto::PlayerSilent &silent) {
             // (SilentPlayers says it; the timeout's PlayerAway, or a word of

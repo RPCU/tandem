@@ -417,6 +417,7 @@ late (`players.md`) are not in it.
 | `niwaki-plaza` | -230.49 306.01 29.55 0 | `wbr_hil_dataterm_01`, Gold Niwaki Plaza (tracker) | a plaza, not open ground: a double bench 2 to 4 m north-east of the marker (its sit spots in the sectors), a vendor stall 8 m north | `parity-reach`, `pair-vendors-apart` (our V, `HOST_AT`: 690 m or more from each shop) |
 | `dogtown` | -1811.40 -2326.70 40.50 0 | journal `#mq304_mp_wait_wake_spot` (Phantom Liberty, "Wait for the wake": the plaza by Golden Pacific, Dogtown) | inside Dogtown, at street level (untried: `strand where` says) | `strand-dogtown`, `pair-remote-nest` (`SPOT_FROM`) |
 | `clouds-locker` | -634.33 807.22 128.25 0 | journal `#mq007_mp_q105_locker` ("Machine Gun", the Clouds locker; the pin's z 129.74, the floor read from the collision; Clouds' reception `#q105_mp_dollhouse_reception` 7.9 m off) | Clouds' weapons check, Jig-Jig Street (untried: `find_spot locker` from here, then its 16 nearest pins) | `hostworld-locker` (`SPOT_FROM`) |
+| `race-finish` | -1057.50 1480.81 26.16 -30 | the 2.51 files: the variant `finish_barriers` of `#loc_sq024_watson_racetrack_gameplay` (22 road barriers and their collision about -1047 1499 25.9, off in the world data); ground and sight from `task re:ground` | a Kabuki street, empty until a quest puts the race's barriers up, 21 m ahead (not yet run in game) | `pair-hostworld-nodes` |
 
 Sources: the journal's quest map pins (`journal-quest-data.json`, the RED
 modding wiki's export, as `engine/revive.md` §13.110); the fast-travel
@@ -629,6 +630,18 @@ helps:
   chest, within 3 degrees): a failure before it is `STAGING FAILED` (not passed, and told from
   the test's; a start, a reset or a join that fails is always `FAILED`: our
   mod does those), and its seconds are not the test's.
+- `happened N WHAT` in a scenario: the occasion it judges came, N times ("4
+  nodes that differed", "17 shots fired at it"). The PASS line and the
+  sweep's `results.txt` repeat it; 0, or a count never reached, is no verdict
+  (`STAGING FAILED`), never a pass; after a miss it is a failure all the
+  same. Count the occasion, never the effect: 0 "nodes switched" would call a
+  fault of the mod the staging's, so the effect has an `expect` of its own
+  (no occasion: no verdict; an occasion without the effect: a failure). A
+  pass without one
+  says "its subject is not counted". (2026-12-24: one passed on 0 switched,
+  one on a blocked view.) `task scenarios:check` warns about a scenario
+  without it; `tools/scenarios-happened.known` holds the older ones and only
+  shrinks.
 - `TANDEM_GO_ON=1` for a run in game: a check that does not hold is a `MISS`,
   written down with both games' logs and pictures (`miss-N*` in the
   evidence), and the scenario goes on; it fails at its end with the list
@@ -814,8 +827,67 @@ keeps their handles, never copied. TweakDB holds each record for the whole game:
 that sinks is a reference released that was never taken (the crash of
 2026-12-23, research re.md §13.406). A record left with none logs a
 warning (`… no strong reference left (destroyed)`). `record-drain` reads it
-through ten minutes of fire, hosted then with no session (`npc hostile`
-works solo for it).
+through the evening's fight in three parts, each until 8 minutes had both
+guns firing (20 at most, `DRAIN_MIN`), in this order: our V with no session
+(`npc hostile` works solo for it), the mock guest's puppet (`npc hostile
+puppets`), our V hosted. Four gangers fire at one target, one with Pulsar
+Neon and three with their own Saratoga Neon (`npc hostile arm !RECORD -`:
+`-` leaves a ganger its gun, `!` takes every other weapon from the one
+given RECORD, which changed back to its own 20 times in 11 minutes before;
+given back if gone anyway, read every 30 s, the re-armings in the
+verdict): spawned, turned to their target and
+told of it (`npc hostile wake`: they spawn with V's facing, their backs to
+it; no combat target within 12 s is `STAGING FAILED`, as is a mock guest of
+another release, a puppet never spawned or a guest gone; the verdict names the
+guest's version). The target's
+last-shot field makes two records' strong counts flip between two states
+at a flat sum; `tools/record-transfers.py --gun RECORD RUN.txt` counts the lasting
+transfers (the pair of states shifted by one for good, the sum flat, the
+losing record's weak count not lower: a ganger changing guns drops both)
+and the minutes watched (two records flipping, nothing else moving), the
+flips a minute and the minutes with two guns firing (the armed gun's
+record and another's weak counts changing while their strong counts hold:
+their shots in flight; still in the control, a minute armed with no
+target before the wake, or that sign proves nothing; it shows a gun in use,
+not whom it hit: with the shooter-record fix nothing traces that at our V,
+and at the puppet the shots the host announced, by gun, are a second sign,
+in the verdict). A part races (one transfer or more), has none (8
+minutes with both guns firing, and none in 8 minutes watched: at the 4 in
+7.7 minutes seen at V hosted on 2026-12-24, a 2 % chance; or under one
+flip a minute of that fire: the field left alone), or is unmeasured, never
+a pass; the rule is fixed before the
+deciding runs; the baselines between cycles are logged, not judged (dropped
+guns going when the game clears them and gangers changing guns move
+them; `npc hostile kill`, their guns dropped, is no longer in the run).
+`npc hostile weapons` also names the gun each target's
+TargetShootComponent last took. Two results: `record-drain races:` (the
+game's own, only in a session, none in any part, or not decided; a race
+fails the run so that its evidence stays) and `record-drain crash:`; a
+clean run does not show the crash gone. A crash leaves the counts so far
+(`run-LABEL.txt`) and the engine's dumps since its start
+(`crash-dumps.txt`, by `tools/game.sh crash-dumps`; none found: said so)
+in its evidence. Run it by `tools/sweep.sh --timeout 3600 record-drain`.
+`record-clear` stages the gangers round after round (`CLEAR_ROUNDS` 20)
+and deletes the four (`npc hostile clear`, where run A died on
+2026-12-24), with no session, hosted or at the mock guest's puppet
+(`CLEAR_AT`: solo, host, puppet), one case a run (`CLEAR_CASE`): `fire`
+(`CLEAR_FIGHT` 60 s of fire, deleted while they fire), `still` (armed, no
+target, `CLEAR_STILL` 5 s), `bare` (spawned and deleted), `stand` (as
+`fire`, spawned once and never deleted between rounds); `CLEAR_ARM=no`
+gives no gun. The gangers' own record is watched too (`CLEAR_CHARACTER`).
+Each round's lines: how many had V as combat target, which guns fired,
+the clear's time and thread, its transfers (`tools/record-transfers.py`
+on its readings), and the watched records' strong counts (their sum and
+each) before the spawn, after it, after arming (and around each re-arm),
+before the clear and 10 s after; the run's transfers at its end. A round
+fails on a watched strong count under 2 or over 1000 (a record destroyed:
+freed memory reads anything), on a gun's count after the clear not as after
+the round before (hosted; solo, our V's last-shot field moves one, said
+only), and, with fire, when the Pulsar or no other gun fired; at the
+puppet a round with under 20 shots announced at it is unmeasured. At the
+first command not taken it keeps the game, takes `tools/game.sh bt`, then
+its process state (state, CPU over 2 s, threads); run it by
+`tools/scenario.sh record-clear` (a sweep restarts the game).
 
 **The thread probe** (`plugin/src/threads.hpp`): whether the hooks of
 `tools/scripts-threads.known` run beside the script tick. Each starts with
@@ -1024,6 +1096,10 @@ on` its camera's views go out, scene or not, for a guest to spectate
   leaves, reliable messages too (as a bug would lose them), and a share of
   its state goes twice: the game must converge anyway (Consistency;
   scenarios `desync-npcs`, `desync-rejoin`). Resyncs and epochs are logged.
+  It tests the digests and the resync, not a player's line: ENet says a
+  lost reliable message again, in its order, and delays what follows it
+  (for that: "A bad network", below). A red run under `--drop` is a fault of
+  the repair; ask apart whether a player can meet it.
 - `--vanish-at N` (any mode): N s after another player is in the session
   the peer ends with no goodbye, as a killed game does (scenarios
   `vanish-down`, `vanish-drive`, `vanish-story`, `story-session-items`).
@@ -1904,6 +1980,14 @@ clang-cl)` (`task build:plugin`: Ubuntu's LLVM 20, the MSVC CRT and
   redscript's own decompiler, `nix-build -A redscriptCli`, into
   `~/.cache/tandem/ref/gamescripts/game/final.reds`; the public dump
   `vanilla/final.reds` predates patch 2.4.)
+- **The compilers** (`.github/actions/toolchain`, every build's): Ubuntu's
+  packages from the repository's cache, one per runner image and list of
+  packages; without it from Ubuntu's mirror, cut after 70 s and gone on with
+  from the next one, three in all. A red one says "DOWNLOAD FAILED, no fault
+  of the code". Every step before a build or a first test has its limit (a
+  test job's sum to five minutes), and a job that ends before it says
+  "PREPARATION FAILED": run it again. The binaries' runtime (libstdc++, libasan) goes
+  with them: no test or fuzz job installs anything.
 - **Memory** (`.github/actions/build-host`): the runner (4 cores, 16 GB)
   gets 16 GB of swap and one compile job per 3 GB of RAM, at most one per
   core (4). Swap only

@@ -37,24 +37,19 @@ jobs:
       CXX: g++-16
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 2
         with:
           submodules: recursive
           fetch-depth: 0 # the build is named after the commit (core/CMakeLists.txt)
 
       - uses: ./.github/actions/build-host
+        timeout-minutes: 2
 
       - name: Install the toolchain
-        run: |
-          for try in 1 2 3 4; do
-            if sudo timeout -k 10 150 apt-get -o Acquire::http::Timeout=20 update &&
-              sudo timeout -k 10 240 apt-get -o Acquire::http::Timeout=20 install -y \
-                --no-install-recommends g++-16 ninja-build; then
-              exit 0
-            fi
-            echo "::warning::apt: try $try failed"
-            sudo dpkg --configure -a
-          done
-          exit 1
+        timeout-minutes: 5
+        uses: ./.github/actions/toolchain
+        with:
+          packages: g++-16 ninja-build
 
       - uses: actions/cache/restore@v6
         with:
@@ -63,6 +58,7 @@ jobs:
           restore-keys: ccache-bench-
 
       - name: Configure
+        id: configure
         run: cmake --preset linux -DTANDEM_BUILD_PEER=OFF -DTANDEM_BUILD_BENCH=ON
 
       - name: Build
@@ -91,3 +87,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/ccache
           key: ccache-bench-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Prepared?
+        if: failure() && steps.configure.outcome == 'skipped'
+        run: echo "::error title=PREPARATION FAILED, no fault of the code::This job never reached the build (a step before it failed or passed its time limit). Run it again."
