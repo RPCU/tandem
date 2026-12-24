@@ -22,6 +22,7 @@ seen=''
 ganger() {
   local _
   for _ in 1 2 3; do
+    cmd absent clear
     cmd npc hostile clear
     pause 2 # settle: the one before deleted
     at test-field
@@ -112,23 +113,62 @@ fi
 looked
 note "the old way, shot at: $seen"
 
-# Out of the way.
+# acts: how the ganger is 5 s after a look, without orders and its brain off:
+# "still" in $acts, or what it did (its shots, steps, its state 2: combat).
+acts() {
+  local a b
+  looked
+  a=$(place)
+  pause 5 # settle: five seconds of what it does by itself
+  looked
+  b=$(place)
+  acts=$(sed -E 's/.*(state [0-9]+, [0-9]+ shot\(s\) since).*/\1/' <<<"$seen")
+  acts+=", $(awk -v a="$a" -v b="$b" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((p[2] - q[2]) ^ 2 + (p[3] - q[3]) ^ 2 + (p[4] - q[4]) ^ 2) }') m moved"
+  if has -E 'state [013-9][0-9]*, 0 shot\(s\) since, 0\.[01]' <<<"$acts"; then acts="still ($acts)"; fi
+}
+
+# Out of the way. (What is wrong is gathered, and fails at the end: each step
+# tells something.)
+bad=''
 ganger
+acts
+note "its brain off alone, no orders: $acts"
+stand || fail "the ganger is found from no side again: $seen"
 shot npc-absent-armed-gone-before
 absent on
 pause 3 # settle: a crash of this kind came within a second or two
 looked
 shot npc-absent-armed-gone
 note "out of the way: $seen"
-has -aE 'health 100[.0]*, our V.s view does not find it, nothing on' <<<"$seen" || fail "out of the way, yet: $seen"
+has -aE 'nothing on' <<<"$seen" || bad+="; parts still on: $seen"
+if has -aE 'our V.s view finds it' <<<"$seen"; then
+  bad+="; our V's view finds it"
+  mark
+  cmd absent probe
+  expect 'visibility: test: probe done: ' 90
+  while read -r line; do note "$line"; done < <(since | grep -aoE 'probe(:| of| done:) .*' | tail -40)
+fi
+acts
+note "out of the way, what it does: $acts"
+case $acts in
+still*) ;;
+*)
+  absent freeze
+  pause 2 # settle: its last step
+  acts
+  note "its own time stopped, what it does: $acts"
+  case $acts in still*) bad+="; it acts out of the way until its own time is stopped" ;; *) bad+="; it acts out of the way, its own time stopped or not: $acts" ;; esac
+  ;;
+esac
+looked
 stood=$(place)
-through gone || fail "our V did not shoot at its spot and walk onto it: $(grep -a 'FAIL' "$out/gone-through.log" | tail -1)"
+through gone || bad+="; our V did not shoot at its spot and walk onto it: $(grep -a 'FAIL' "$out/gone-through.log" | tail -1)"
 looked
 note "out of the way, shot at and walked through: $seen"
-has -aE 'health 100[.0]*,' <<<"$seen" || fail "shot at out of the way, it is hurt: $seen"
+has -aE 'health 100[.0]*,' <<<"$seen" || bad+="; shot at out of the way, it is hurt: $seen"
 # It stands there still: neither the shots nor the walk met an empty spot.
 awk -v a="$stood" -v b="$(place)" 'BEGIN { split(a, p, " "); split(b, q, " "); exit !((p[2] - q[2]) ^ 2 + (p[3] - q[3]) ^ 2 + (p[4] - q[4]) ^ 2 < 0.25) }' ||
-  fail "it did not stay on its spot (then$stood): $seen"
+  bad+="; it did not stay on its spot (then$stood): $seen"
 pause 60 # settle: a minute that way, no crash
 for _ in 1 2 3 4 5; do
   absent off
@@ -139,15 +179,19 @@ done
 absent off
 absent near
 pause 3 # settle: its last step and shot over
-stand || fail "back, yet our V's view finds it from no side: $seen"
-shot npc-absent-armed-back
-note "back: $seen"
+if stand; then
+  shot npc-absent-armed-back
+  note "back: $seen"
+else
+  bad+="; back, yet our V's view finds it from no side: $seen"
+fi
 # Deleted while out of the way.
 absent on
 pause 1 # settle: the switches taken
-cmd npc hostile clear
+cmd absent clear
 pause 5 # settle: a crash of this kind came within a second or two
 query alive world
 note "deleted out of the way: world $alive"
 cmd god off
 reject 'watchdog: game thread silent'
+[ -z "$bad" ] || fail "${bad#; }"
