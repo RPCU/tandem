@@ -158,7 +158,7 @@ public abstract class VmStubsNpcShare {
   }
 
   public static func TandemNpcRules_SliceNewPass(done: Int32, total: Int32, passS: Float) -> Bool {
-    return total <= 0 || (done >= total && !(passS < 0.25));
+    return total <= 0 || passS < 0.0 || (done >= total && !(passS < 0.25));
   }
 
   public static func TandemNpcRules_SliceUrgent(slicedAt: Float, lastHitAt: Float, lastOwnHitAt: Float, detectionChanged: Bool, fresh: Int32) -> Bool {
@@ -733,6 +733,30 @@ public class TandemVmTestNpcShare {
     npcs.VmTestFind(npc.GetEntityID()).lastHitAt = 1.3;
     npcs.VmTestRound(1.3);
     TandemVmEqualStr(TandemVmGetStr("health"), "2 0.4 0;2 0.2 0;", "hit: said in the round");
+  }
+
+  // Its id on another NPC's body between the round and its slice (the round's
+  // DropReborn has not seen it yet): the slice says nothing of the stranger.
+  public static func TestSlicesSkipAnotherBody() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npc = VmScene.Npc(9231ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestRound(1.0);
+    npcs.VmTestSlice(1.01, false);
+    TandemVmSetStr("health", "");
+    TandemVmSetStr("spawn", "");
+    TandemVmSetStr("level", "");
+    VmScene.Character(t"Character.Other");
+    npc.vmRecord = t"Character.Other";
+    VmScene.Pools().Set(npc.GetEntityID(), gamedataStatPoolType.Health, 30.0);
+    npcs.VmTestSlice(1.26, false);
+    TandemVmEqualStr(TandemVmGetStr("health"), "", "no health for the stranger");
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "", "nor its look under our number");
+    TandemVmEqualStr(TandemVmGetStr("level"), "", "nor its level");
   }
 
   // A partner joins: every NPC is new at once. Twelve go first in a round,

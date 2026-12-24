@@ -408,6 +408,7 @@ TEST_CASE("npcs: the share's slower part in slices: a budget a frame, a whole pa
   CHECK_FALSE(npcs::SliceNewPass(125, 125, 0.2f));
   CHECK_FALSE(npcs::SliceNewPass(100, 125, 0.4f));
   CHECK(npcs::SliceNewPass(0, 0, 0.0f));
+  CHECK(npcs::SliceNewPass(10, 125, -3.0f));
   // Never waits: hit since its slice (a guest's, ours; in its slice's frame
   // too), detection changed, new while few new went first this round.
   CHECK(npcs::SliceUrgent(5.0f, 5.1f, 0.0f, false, 0));

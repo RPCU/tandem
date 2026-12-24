@@ -576,11 +576,12 @@ public class TandemAttitudes {
 
   // Owner (Npcs.reds, ShareSlow): one of ours, its attitude to each V (our
   // own, a remote V's puppet: index i, player i + 1), told when it changes,
-  // read four times a second at most. The owner's AI turned it (a provoked
+  // read in its slice (Npcs.reds ShareSlow, a pass every 0.25 s) or at once
+  // after a hit, once a round (0.1 s) at most. The owner's AI turned it (a provoked
   // civilian, a gang on whoever hit its member, police, a fight's end): its
   // proxies follow.
   public static func Say(now: Float, npc: ref<NPCPuppet>, known: ref<TandemNpcKnown>, watched: array<ref<GameObject>>) -> Void {
-    if known.attitudesSaid && now >= known.attitudesAt && now - known.attitudesAt < 0.25 {
+    if known.attitudesSaid && now >= known.attitudesAt && now - known.attitudesAt < 0.1 {
       return;
     }
     known.attitudesAt = now;

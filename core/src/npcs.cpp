@@ -178,7 +178,7 @@ bool SliceTakes(std::int32_t done, std::int32_t total, float passS, float spentU
 }
 
 bool SliceNewPass(std::int32_t done, std::int32_t total, float passS) {
-  return total <= 0 || (done >= total && !(passS < kSlicePassS));
+  return total <= 0 || passS < 0.0f || (done >= total && !(passS < kSlicePassS));
 }
 
 bool SliceUrgent(float slicedAt, float lastHitAt, float lastOwnHitAt, bool detectionChanged,

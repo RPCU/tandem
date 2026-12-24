@@ -211,7 +211,8 @@ bool WakeDue(float wokeAt, float now);
 inline constexpr float kSlicePassS = 0.25f;
 inline constexpr float kSliceBudgetUs = 2500.0f;
 bool SliceTakes(std::int32_t done, std::int32_t total, float passS, float spentUs, bool roundFrame);
-// A new pass begins: the last one done and its kSlicePassS over (or none).
+// A new pass begins: the last one done and its kSlicePassS over (or none;
+// or the clock went back: new scripts, a session again).
 bool SliceNewPass(std::int32_t done, std::int32_t total, float passS);
 // Never waits for its slice: hit since its last slice (a guest's or our
 // V's; a hit in the frame of its slice too), whose detection changed this

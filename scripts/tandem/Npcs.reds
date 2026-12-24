@@ -828,6 +828,9 @@ public class TandemNpcs {
   // The session is over: the host's NPCs go, our crowd comes back. (Our own
   // NPCs hidden meanwhile stay hidden until they stream out.)
   public func End() -> Void {
+    // The slices' pass: none of this session's NPCs kept for the next.
+    ArrayClear(this.m_slice);
+    this.m_sliceDone = 0;
     for proxy in this.m_proxies {
       TandemNative.UnregisterPuppet(TandemNative.NpcPuppetId(proxy.npc));
       this.Unseat(proxy);
@@ -2376,10 +2379,6 @@ public class TandemNpcs {
       this.m_anims.Sample(npc, known.npc, this.m_you, EntityID.IsDefined(known.seatVehicle));
       this.SharePart(38);
     }
-    // Tougher for each extra player near it, said to all (Scaling.reds).
-    if scaling {
-      this.m_scaling.Own(npc, known.npc, watched, this.m_you, known.lastHitBy, known.lastHitAt, known.lastOwnHitAt, this.m_now);
-    }
     let fresh = !(known.slicedAt > 0.0);
     if this.m_you == 0u || TandemNpcRules.SliceUrgent(known.slicedAt, known.lastHitAt, known.lastOwnHitAt, changed, this.m_roundFresh) {
       if fresh {
@@ -2387,6 +2386,11 @@ public class TandemNpcs {
       }
       this.m_roundUrgent += 1;
       this.ShareSlow(npc, known, player, watched, pools, carrier, 38);
+    }
+    // Tougher for each extra player near it, said to all (Scaling.reds),
+    // after its level (Levels.Host, in ShareSlow) as before the slices.
+    if scaling {
+      this.m_scaling.Own(npc, known.npc, watched, this.m_you, known.lastHitBy, known.lastHitAt, known.lastOwnHitAt, this.m_now);
     }
   }
 
@@ -2419,7 +2423,8 @@ public class TandemNpcs {
   // The slower part of the NPCs the last round listed, a slice a frame
   // (npcs::SliceTakes: kSliceBudgetUs, the whole pass in kSlicePassS, none
   // on the round's frame unless behind). One gone, handed over, unlisted,
-  // dead or no longer attached since the pass began is skipped; one done
+  // dead, no longer attached or whose id is another NPC's body (its
+  // record) since the pass began is skipped; one done
   // this pass already (urgent, in the round) is not done again. In a
   // session only: the recorder's share does it every round.
   // script logic: the pass's bookkeeping and guards over what the game says
@@ -2455,7 +2460,9 @@ public class TandemNpcs {
       this.m_sliceDone += 1;
       if known.listed && known.slicedAt < this.m_slicePassAt && ArrayContains(this.m_known, known) {
         let npc = GameInstance.FindEntityByID(this.m_game, known.id) as NPCPuppet;
-        if IsDefined(npc) && npc.IsAttached() && !npc.IsDead() {
+        // Its id on another body since the round (DropReborn runs in the
+        // round alone): not ours to speak for, nor to scale.
+        if IsDefined(npc) && npc.IsAttached() && !npc.IsDead() && npc.GetRecordID() == known.record {
           this.ShareSlow(npc, known, player, watched, pools, carrier, 48);
           done += 1;
         }
@@ -5021,7 +5028,10 @@ public class TandemNpcs {
     if IsDefined(takedowns) {
       takedown = takedowns.Holds(npc);
     }
-    if TandemNpcRules.GiveRefused(TandemRegions.Holds(this.m_you), known.dead, known.down, body.IsDead(), pinned, EntityID.IsDefined(known.seatVehicle), takedown, TandemElsewhere.AwayFromBody(this.m_game)) {
+    // Knocked out without a hit (a takedown): its slice may not have noted
+    // it yet (KnockedOut).
+    let down = known.down || ScriptedPuppet.IsUnconscious(body);
+    if TandemNpcRules.GiveRefused(TandemRegions.Holds(this.m_you), known.dead, down, body.IsDead(), pinned, EntityID.IsDefined(known.seatVehicle), takedown, TandemElsewhere.AwayFromBody(this.m_game)) {
       if pinned {
         TandemRegions.Pin(npc);
       }

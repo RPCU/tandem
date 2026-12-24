@@ -642,8 +642,9 @@ knock-out, look) runs in slices (`TandemNpcs.Slice`, rules
   pace (done of the pass under its share of 0.25 s: at 30 fps a pass has
   about five frames between rounds) a frame takes the due ones whatever
   the budget: the budget stretches, nobody waits past the pass.
-- One gone, handed over, not listed in the last round, dead or detached
-  since the pass began is skipped (looked up by its id, `ArrayContains`
+- One gone, handed over, not listed in the last round, dead, detached or
+  whose id is another NPC's body (its record) since the pass began is
+  skipped (looked up by its id, `ArrayContains`
   in `m_known`); one done this pass already is not done again.
 - Never waits (done in the round, as before): one hit since its last
   slice (a guest's hit or our V's; a hit in its slice's frame too), one
@@ -666,8 +667,9 @@ quickhack hostility and the combat state read on a guest what they read on
 the owner (`scripts/tandem/Attitudes.reds`, `proto::NpcAttitude`,
 protocol 37).
 
-- **The owner** reads each NPC it shares, four times a second at most
-  (`TandemAttitudes.Say`, from `ShareSlow`): `GetAttitudeTowards` to its
+- **The owner** reads each NPC it shares in its slice (four times a
+  second; once a round, 0.1 s, at most: `TandemAttitudes.Say`, from
+  `ShareSlow`): `GetAttitudeTowards` to its
   own V and to each puppet (index i: player i + 1), packed two bits per
   player, 3 for a V not there (`npcs::AttitudeMask`), told when the word
   changes. Whatever turned it (a provoked civilian, a gang on whoever hit
