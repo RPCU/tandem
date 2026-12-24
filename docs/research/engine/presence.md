@@ -299,6 +299,17 @@ IsPhotoModeActive()` (`:53351`) and the blackboard
 gamedataStatPoolType.Health, true)` is a percentage 0..100 (`:83547`,
   as the boss bar divides it by 100, `:190946`).
 
+#### A world label's distance is written by the engine each frame
+
+`QuestMappinController`'s native frame update (it ends at `0x1430A09EB`)
+calls the bodies of `UpdateDistanceText` (`0x1430A09F0`) and
+`UpdateDisplayName` (`0x1430A0FC0`) itself, outside the script's
+`OnUpdate`, while the root is shown and its opacity is over a floor. The
+first returns at once on an empty `distanceText` reference (`+0x2E0`), and
+rewrites the text only when the rounded distance (`+0x2C0`) changed.
+`RequestForcedUpdate` sets a byte (`+0xE2`) and nothing else; who reads it
+was not found. [2.51-offline]
+
 ### 13.93 Swimming's effects and sounds, a projectile put on a path (2026-11-20, read in final.reds, not run)
 
 **Swimming.** V's swimming is a state machine of its own

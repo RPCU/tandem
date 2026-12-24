@@ -209,9 +209,14 @@ public class TandemSettings {
   // its switch is, whatever value it would have.
   public static func Value(key: String) -> String {
     let toggle = TandemSettings.SwitchOf(key);
-    if StrLen(toggle) > 0 && Equals(TandemSettings.Value(toggle), "off") {
+    if StrLen(toggle) > 0 && Equals(TandemSettings.Raw(toggle), "off") {
       return "off";
     }
+    return TandemSettings.Raw(key);
+  }
+
+  // One key's value as it stands: the host's in its session, else ours.
+  private static func Raw(key: String) -> String {
     return TandemSettings.IsHostsRule(key) ? TandemSettings.HostsValue(key) : TandemNative.Setting(key);
   }
 

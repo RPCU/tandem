@@ -138,7 +138,11 @@ Act Guard::Step(const proto::Vec3 &at, const proto::Vec3 *partner, bool partnerS
         m_landing = 0.f;
         return Act::Back;
       }
-      return over();
+      // Falling just under it (within kUnderMetres): neither through nor
+      // on it yet; traced again next tick, it stands or is put back.
+      if (!(falling && !water && drop > m_ground))
+        return over();
+      m_proven = false;
     }
   }
   if (m_proven)
