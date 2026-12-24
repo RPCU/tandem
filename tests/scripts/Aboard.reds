@@ -177,6 +177,28 @@ public class TandemVmTestAboard {
     TandemVmAssert(puppet.wantsSeat, "its player waits for the next copy");
   }
 
+  // Handed to the plugin, which gave it up: it is there still, and no longer
+  // marked as going; one that still waits is, however long.
+  public static func TestAVehicleGivenUpMayBeSatInAgain() -> Void {
+    let system = TandemVmTestAboard.Scene();
+    let car = EntityID.FromHash(8804ul);
+    TandemVmTestAboard.Mounting().vmOurs = EntityID.FromHash(0ul);
+    TandemVmTestAboard.State(0);
+    TandemEntities.Delete(car);
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 1, "handed over");
+    TandemVmSetTime(140.0);
+    TandemAboard.Tick(system);
+    TandemVmAssert(IsDefined(system.Going(car)), "the plugin may still try");
+    TandemVmSetTime(161.0);
+    TandemAboard.Tick(system);
+    TandemVmAssert(!IsDefined(system.Going(car)), "given up: a car like another");
+    TandemVmTestAboard.Mounting().vmOurs = car;
+    TandemEntities.Delete(car);
+    TandemVmSetTime(300.0);
+    TandemAboard.Tick(system);
+    TandemVmAssert(IsDefined(system.Going(car)), "our V in it: it waits, and is going");
+  }
+
   // Its vehicle gone all the same (the engine's own doing): back on foot.
   public static func TestASeatInNothingIsLeft() -> Void {
     let system = TandemVmTestAboard.Scene();

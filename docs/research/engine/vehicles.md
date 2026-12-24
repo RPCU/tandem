@@ -1969,7 +1969,12 @@ false)` answered V's own car at 0.52 m, and with line of sight and
   integer that compares it with 2 and 6 (`PlayerStateMachine.Vehicle`'s
   `Combat` and `DriverCombat`) and runs it when that answer changes. So
   neither entering nor leaving seated combat is safe with no vehicle; states
-  1, 3 and 4 alone do not reach it. [2.51-static]
+  1, 3 and 4 alone do not reach it. `0x1426A3ED0`, run as the
+  camera lets go of its vehicle, puts its mark of combat (+0x358) back: once
+  the engine has seen the vehicle go, only entering seated combat reads it
+  (a vehicle deleted by the engine alone under a seated V, and under one
+  shooting from its seat: V back on foot, no crash, the guard never asked;
+  2026-12-24). [2.51-tested]
 - **Why the state stays.** `PassengerDecisions` has no way out for an owner
   that is gone (`GunnerDecisions.ToExiting` asks `!IsDefined(owner)`); the
   forced exit (`VehicleEventsTransition.OnForcedExit`, 286285: state 0) runs

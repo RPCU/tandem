@@ -214,6 +214,8 @@ public class TandemSystem extends ScriptableSystem {
   public let m_gripWatch: ref<TandemGripWatch>;
   // Bodies asked for that are not here yet (TandemEntities.Create).
   private let m_asked: array<ref<TandemAsked>>;
+  // (test) each one's arrival said (command "bodies watch").
+  private let m_askedWatched: Bool;
   // How the vehicles other games run are moved here (VehicleMoves.reds).
   private let m_moves: ref<TandemVehicleMoves>;
   // Bodies someone sat in that a session left over (Leftovers.reds).
@@ -1780,6 +1782,9 @@ public class TandemSystem extends ScriptableSystem {
     this.DrainStreamed();
     TandemAboard.Tick(this);
     this.TickDeleting();
+    if this.m_askedWatched {
+      this.BodiesWaiting();
+    }
     // Bodies someone sat in that a session left over, session or not.
     this.Leftovers().Sweep(this, this.Now());
     // The warning line's waiting notices, each in its turn, session or not
@@ -2543,6 +2548,9 @@ public class TandemSystem extends ScriptableSystem {
     }
     if IsDefined(this.m_vehicleChurn) {
       this.RunCommand("vehicle churn stop");
+    }
+    if this.m_askedWatched {
+      this.WatchBodies(false);
     }
     for id in this.m_testNpcs {
       TandemEntities.Delete(id);
@@ -4323,6 +4331,15 @@ public class TandemSystem extends ScriptableSystem {
     ArrayPush(this.m_asked, asked);
   }
 
+  // (test) Each body's arrival said, or no more; test reset ends it.
+  public func WatchBodies(on: Bool) -> Void {
+    this.m_askedWatched = on;
+    if on {
+      ArrayClear(this.m_asked);
+    }
+    TandemNative.Log(s"bodies watch: \(on ? "on" : "off")");
+  }
+
   // How many bodies of ours were asked for in the last seconds and do not
   // exist yet (one whose record never spawns stops counting after
   // TandemEntities.WaitLimit).
@@ -4336,6 +4353,8 @@ public class TandemSystem extends ScriptableSystem {
     for asked in this.m_asked {
       if entities.IsManaged(asked.id) && !entities.IsSpawned(asked.id) && now - asked.at < TandemEntities.WaitLimit() {
         ArrayPush(kept, asked);
+      } else if this.m_askedWatched {
+        TandemNative.Log(TandemEntities.ArrivalLine(asked, entities, now));
       }
     }
     this.m_asked = kept;
@@ -4374,6 +4393,15 @@ public class TandemSystem extends ScriptableSystem {
     return null;
   }
 
+  private func WaitsToGo(id: EntityID) -> Bool {
+    for deleting in this.m_deleting {
+      if deleting.id == id {
+        return true;
+      }
+    }
+    return false;
+  }
+
   public func NoteGoing(id: EntityID) -> Void {
     if IsDefined(this.Going(id)) {
       return;
@@ -4387,7 +4415,10 @@ public class TandemSystem extends ScriptableSystem {
   public func AskRefusedAgain() -> Void {
     let gone = ArraySize(this.m_going) - 1;
     while gone >= 0 {
-      if !GameInstance.GetDynamicEntitySystem().IsManaged(this.m_going[gone].id) {
+      // Gone; or given up by the plugin (its scene refused it 600 frames
+      // long, said there): it stays, and may be sat in again.
+      let given = this.Now() - this.m_going[gone].since > 60.0 && !this.WaitsToGo(this.m_going[gone].id);
+      if given || !GameInstance.GetDynamicEntitySystem().IsManaged(this.m_going[gone].id) {
         ArrayErase(this.m_going, gone);
       }
       gone -= 1;

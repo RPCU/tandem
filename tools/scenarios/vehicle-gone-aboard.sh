@@ -65,4 +65,5 @@ expect 'aboard: our V is on its feet again \(state 0\)' 30
 expect 'vehicle camera guard: V.s vehicle state changed with no vehicle under it' 5
 home
 armed combat
+note '3 vehicles deleted under our seated V, and the crash said once on purpose'
 cmd god off
