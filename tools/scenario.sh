@@ -2523,6 +2523,33 @@ aim_at_partner() {
   done
   fail "staging: $_aim_who V did not turn to the other V within 10 s: ${_aim_line#*comms aim: }"
 }
+# texts_apart NAME...: our texts on the HUD as they are drawn (`test query hud
+# rects`: the down line, "bar", and the party list's), before a picture of
+# them: each NAME there, each wider and higher than 0, no two over each other
+# (revive-countdown 2026-12-24: three lines on one spot, passed until a person
+# looked). A NAME is the start of a rectangle's: "time" for "time2".
+texts_apart() {
+  local _ta_rects='' _ta_said
+  query _ta_rects hud rects
+  _ta_said=$(awk -v rects="$_ta_rects" -v names="$*" 'BEGIN {
+    n = split(rects, r, "|"); if (rects == "none") n = 0
+    for (i = 1; i <= n; i++) {
+      split(r[i], p, " "); name[i] = p[1]; l[i] = p[2]; t[i] = p[3]; e[i] = p[4]; b[i] = p[5]
+      if (e[i] - l[i] < 2 || b[i] - t[i] < 2) { print name[i] " has no size"; exit }
+    }
+    k = split(names, want, " ")
+    for (j = 1; j <= k; j++) {
+      found = 0
+      for (i = 1; i <= n; i++) if (index(name[i], want[j]) == 1) found = 1
+      if (!found) { print want[j] " is not on screen"; exit }
+    }
+    for (i = 1; i < n; i++) for (j = i + 1; j <= n; j++)
+      if (l[i] < e[j] - 1 && l[j] < e[i] - 1 && t[i] < b[j] - 1 && t[j] < b[i] - 1) { print name[i] " lies over " name[j]; exit }
+    print "ok"
+  }')
+  [ "$_ta_said" = ok ] || fail "the HUD's texts: $_ta_said ($_ta_rects)"
+  echo "  ok: the HUD's texts apart: $_ta_rects"
+}
 # pwalk TO [PACE]: the partner's V walks on foot from where it stands to TO
 # (a fixture or "X Y Z [YAW]"), as a player comes in: along the game's own
 # human navmesh walk (`test query walk`, its points), the pilot at the pad
