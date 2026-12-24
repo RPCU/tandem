@@ -127,8 +127,10 @@ weapons` (ours as said), `weapons player N` (theirs as heard).
   (WeaponLeft: the left hand) against its slot component's `RightHand`:
   over 0.2 m for 0.5 s is `grip watch: player P's item off its right
 hand`; a ranged weapon's muzzle (on the weapon's own bones: where its
-  mesh is drawn) over its reach from the hand (0.35 m for a handgun or a
-  revolver, 1.3 m for a sniper or precision rifle, 1 m else) is `…'s
+  mesh is drawn) over its reach from the hand (its own length, the
+  shortest read of that record, a grip and 5 cm; at most 0.45 m for a
+  handgun or a revolver, 1.3 m for a sniper or precision rifle, 1 m for any
+  other) is `…'s
 muzzle off …`. One reading may lag a moving hand by a frame. Each change
   of state (on foot, crouched, in a car or on a bike with its seat and
   mode, the item) logs every position, the WeaponRight slot's with them.

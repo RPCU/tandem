@@ -75,6 +75,12 @@ public abstract class TandemBladeTest {
       away.owner = player;
       away.requestType = EquipmentManipulationAction.UnequipWeapon;
       equipment.QueueRequest(away);
+      // A launcher is the left hand's: put away by its own action (the game
+      // drops it when that hand holds none).
+      let left = new EquipmentSystemWeaponManipulationRequest();
+      left.owner = player;
+      left.requestType = EquipmentManipulationAction.UnequipLeftHandCyberware;
+      equipment.QueueRequest(left);
       TandemNative.Log("test arms: holstered");
       return;
     }
@@ -90,13 +96,20 @@ public abstract class TandemBladeTest {
     install.itemID = id;
     install.addToInventory = !GameInstance.GetTransactionSystem(game).HasItem(player, id);
     equipment.QueueRequest(install);
+    let kind = IsDefined(item.ItemType()) ? ToString(item.ItemType().Type()) : "?";
+    // A launcher is drawn only while its button is held (let go, it fires):
+    // put on the gadget button here, held by the pilot (launcher.pilot).
+    if Equals(RPGManager.GetItemType(id), gamedataItemType.Cyb_Launcher) {
+      equipment.QueueRequest(HotkeyAssignmentRequest.Construct(id, EHotkey.RB, player, EHotkeyRequestType.Assign));
+      TandemNative.Log(s"test arms: \(what) (\(kind)) installed, on the gadget button");
+      return;
+    }
     // Drawn as the game draws installed arms (EquipmentManipulationAction
     // RequestActiveMeleeware), after the install in the same queue.
     let draw = new EquipmentSystemWeaponManipulationRequest();
     draw.owner = player;
     draw.requestType = EquipmentManipulationAction.RequestActiveMeleeware;
     equipment.QueueRequest(draw);
-    let kind = IsDefined(item.ItemType()) ? ToString(item.ItemType().Type()) : "?";
     TandemNative.Log(s"test arms: \(what) (\(kind)) installed and drawn");
   }
 

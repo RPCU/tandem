@@ -18,10 +18,13 @@
 // is drawn: its root at the hand with the mesh moved off it (the weapon's
 // own graph) passes the first measure. The second: a ranged weapon's muzzle
 // over its reach from the hand for half a second (`grip watch: player P's
-// muzzle off its right hand`; 0.26 m on foot, 0.44 m leaning out of a car,
-// item 32): 0.35 m for a handgun or a revolver, 1.3 m
-// for a sniper or precision rifle, 1 m for any other (first guesses, to
-// set from the on-foot readings). Slots that follow another pose than the
+// muzzle off its right hand`; a Lexington 0.26 m on foot, 0.44 m leaning
+// out of a car, item 32). Its reach is its own: a gun's muzzle is as far
+// from its root as it is long (Lexington 0.18 m, Overture 0.28 m, always the
+// same: 0.357 m from the hand is an Overture held right, 2026-12-24), so the
+// shortest length read of that record, a hand's grip (0.1 m) and 5 cm; never
+// more than its kind's most: 0.45 m for a handgun or a revolver, 1.3 m for a
+// sniper or precision rifle, 1 m for any other. Slots that follow another pose than the
 // drawn one move hand, slot, item and muzzle together: no script read sees
 // that (a1930b, item 32).
 //
@@ -52,6 +55,9 @@ public class TandemGripWatch {
   private let m_origin: Double;
   private let m_started: Bool;
   private let m_next: Float;
+  // The shortest muzzle-to-root length read of each weapon record.
+  private let m_guns: array<TweakDBID>;
+  private let m_lengths: array<Float>;
 
   public func Tick(game: GameInstance, exact: Double, puppets: array<ref<TandemPuppet>>) -> Void {
     if !this.m_started {
@@ -112,17 +118,41 @@ public class TandemGripWatch {
   // A ranged weapon's muzzle against the hand, within its reach.
   private func JudgeMuzzle(seen: ref<TandemGripHand>, now: Float, item: ref<ItemObject>, handAt: Vector4, raw: String) -> Void {
     let weapon = item as WeaponObject;
-    let reach = TandemGripWatch.Reach(item);
-    if !IsDefined(weapon) || reach <= 0.0 {
+    let most = TandemGripWatch.Reach(item);
+    if !IsDefined(weapon) || most <= 0.0 {
       return;
     }
     let muzzle = weapon.GetMuzzleSlotWorldTransform();
     let at = muzzle.position;
+    let length = this.LengthOf(ItemID.GetTDBID(item.GetItemID()), Vector4.Distance(at, item.GetWorldPosition()));
+    let reach = TandemGripWatch.Limit(length, most);
     this.Judge(seen, seen.muzzle, n"muzzle", now, Vector4.Distance(at, handAt), reach, raw);
   }
 
-  // How far a ranged weapon's muzzle may be from the hand holding it; 0
-  // for a weapon that is not ranged.
+  // The weapon's own length: the shortest read of its record so far. (A
+  // muzzle not placed yet reads at the root: under 5 cm is no gun's.)
+  public func LengthOf(record: TweakDBID, length: Float) -> Float {
+    let i = ArrayFindFirst(this.m_guns, record);
+    if length < 0.05 {
+      return i < 0 ? 0.0 : this.m_lengths[i];
+    }
+    if i < 0 {
+      ArrayPush(this.m_guns, record);
+      ArrayPush(this.m_lengths, length);
+      return length;
+    }
+    this.m_lengths[i] = MinF(this.m_lengths[i], length);
+    return this.m_lengths[i];
+  }
+
+  // How far its muzzle may be from the hand: its length, a grip, 5 cm;
+  // `most` for its kind, and that alone while its length is not known.
+  public static func Limit(length: Float, most: Float) -> Float {
+    return length <= 0.0 ? most : MinF(length + 0.15, most);
+  }
+
+  // The most a ranged weapon's muzzle may be from the hand holding it, by
+  // its kind; 0 for a weapon that is not ranged.
   private static func Reach(item: ref<ItemObject>) -> Float {
     let id = item.GetItemID();
     if !WeaponObject.IsRanged(id) {
@@ -130,7 +160,7 @@ public class TandemGripWatch {
     }
     let kind = RPGManager.GetItemType(id);
     if Equals(kind, gamedataItemType.Wea_Handgun) || Equals(kind, gamedataItemType.Wea_Revolver) {
-      return 0.35;
+      return 0.45;
     }
     if Equals(kind, gamedataItemType.Wea_SniperRifle) || Equals(kind, gamedataItemType.Wea_PrecisionRifle) {
       return 1.3;

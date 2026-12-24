@@ -261,7 +261,9 @@ the others' screens as the game's own third-person V does (photo mode, the
 inventory's doll). Holstered: its look is sent with the arms group of the
 arm cyberware it wears, the appearance of that cyberware's holstered item
 (`holstered_mantis`, `holstered_strong`, `holstered_nanowire`,
-`holstered_launcher`; core `puppets::ArmsGroup`, `TandemArms.Ours`), any
+`holstered_launcher`; core `puppets::ArmsGroup`, `TandemArms.Ours`: what its
+arms area holds, never the game's `GetActiveMeleeWare`, weapons only, which
+left the launcher out, its category Cyberware), any
 other the plain `holstered_default`; a group our V's state gives no keys
 for sends the plain arms (fallback `arms look`). A change of arms at a
 ripperdoc is a change of look: the puppet is built again with it
@@ -279,7 +281,9 @@ photo mode takes V's holstered arms off once the cyberware's show
 jacket's sleeves show over them, and the skin tone is the item's.
 Glamdoc's arm colours are one pair per game, the renderer's: a partner's
 styled arms are drawn in our V's colours. Scenario `pair-arms`: a close-up
-of each arm, drawn and holstered.
+of each arm, drawn and put away, before any fight; a line missing is judged
+once every arm has its pictures. The launcher is drawn only while its button
+is held (`launcher.pilot`).
 
 ## Open problems
 
