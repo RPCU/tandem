@@ -35,6 +35,19 @@ public class TandemUsedForGood {
     return used;
   }
 
+  // An item the game uses the moment it comes into V's pack (its own handler,
+  // PlayerPuppet.OnItemAddedToInventory, final-2.51.reds 46321-46440: learnt,
+  // eaten, read, turned into eddies), in the pack for that moment only: never
+  // one of the record's items. Given at home it would be used there at once,
+  // and what it gives is carried by what it raises (its stat, its XP, its
+  // count above). One caught in that moment by the record's last write is
+  // lost, never given twice.
+  public static func UsedAsItComes(item: wref<gameItemData>) -> Bool {
+    let type = item.GetItemType();
+    return Equals(type, gamedataItemType.Con_Skillbook) || Equals(type, gamedataItemType.Gen_Readable) || Equals(type, gamedataItemType.Gen_MoneyShard)
+      || Equals(type, gamedataItemType.Con_Edible) && item.HasTag(n"PermanentFood");
+  }
+
   public static func NameOf(kind: Int32) -> String {
     let names = ["carry shard", "health food", "stamina food", "memory food"];
     return kind >= 0 && kind < 4 ? names[kind] : "unknown";

@@ -732,9 +732,12 @@ struct TandemWorldOverlay : Red::IScriptable {
   // ---- the items' restore, round by round (vrecord::Restore) ----
   // What is left to set: the record's V now against the V as it stands
   // (snapshot 3, read just before); answers how many steps.
-  static std::int32_t FixTake() {
+  // `first`: a giving's first round (its count of what it may give anew).
+  static std::int32_t FixTake(bool first) {
     auto &story = Story::Get();
-    story.VFix() = vrecord::RestoreFor(story.VHand(), story.VActual());
+    if (first)
+      story.VGiving() = {};
+    story.VFix() = vrecord::RestoreRound(story.VHand(), story.VActual(), story.VGiving());
     return static_cast<std::int32_t>(story.VFix().Size());
   }
   // The development's steps: a name and a number each (XP to add, the
@@ -850,6 +853,8 @@ struct TandemWorldOverlay : Red::IScriptable {
     const auto it = used.find(kind);
     return it == used.end() ? 0 : it->second;
   }
+  // Copies the last round did not give again (vrecord::GiveOnce).
+  static std::int32_t FixAgain() { return Story::Get().VFix().again; }
   // A food's step from the save's counter: the index of its list, and the
   // counter after it.
   static std::int32_t FoodIndex(std::int32_t counter, std::int32_t steps) {
@@ -1121,6 +1126,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(FixBoostStat);
   RTTI_METHOD(FixBoostValue);
   RTTI_METHOD(FixUsed);
+  RTTI_METHOD(FixAgain);
   RTTI_METHOD(FoodIndex);
   RTTI_METHOD(FoodCounter);
   RTTI_METHOD(FixSlotCount);

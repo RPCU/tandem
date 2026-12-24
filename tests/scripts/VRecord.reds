@@ -96,7 +96,11 @@ public abstract class VmStubsVRecord {
   }
 
   // The gun's type: a weapon, or (the test says "misc") a Gen_Misc item.
+  // ("itemType": every item's, by number.)
   public static func gameItemData_GetItemType() -> gamedataItemType {
+    if TandemVmGetInt("itemType") != 0 {
+      return IntEnum<gamedataItemType>(TandemVmGetInt("itemType"));
+    }
     return TandemVmGetInt("misc") == 1 ? gamedataItemType.Gen_Misc : gamedataItemType.Wea_Handgun;
   }
 
@@ -129,9 +133,14 @@ public abstract class VmStubsVRecord {
 
   // Core's answer: round 1 has six steps left, later rounds as the test
   // says ("left").
-  public static func TandemWorldOverlay_FixTake() -> Int32 {
+  public static func TandemWorldOverlay_FixTake(first: Bool) -> Int32 {
     TandemVmSetInt("takes", TandemVmGetInt("takes") + 1);
+    TandemVmSetStr("firsts", TandemVmGetStr("firsts") + (first ? "first " : "on "));
     return TandemVmGetInt("takes") == 1 ? 8 : TandemVmGetInt("left");
+  }
+
+  public static func TandemWorldOverlay_FixAgain() -> Int32 {
+    return TandemVmGetInt("again");
   }
 
   // No development left here (no PlayerDevelopmentSystem in the VM); 250
@@ -423,6 +432,59 @@ public class TandemVmTestVRecord {
     TandemVmEqualInt(TandemVmGetInt("given"), 1, "the record is owing: applied at a save's word");
     TandemVmEqualStr(TandemVmGetStr("log"), "home: our V's gains and items are as the session left them (after 1 round(s))", "said");
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing lesser");
+  }
+
+  // What the game uses the moment it comes (a skill or capacity shard, a
+  // permanent food, a readable, a money shard) is no item of the record's in
+  // any snapshot: given at home it would be used again. An edible of any
+  // other kind is.
+  public static func TestWhatIsUsedAsItComesIsNoItem() -> Void {
+    let player = TandemVmTestVRecord.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    let types = [gamedataItemType.Con_Skillbook, gamedataItemType.Gen_Readable, gamedataItemType.Gen_MoneyShard];
+    for type in types {
+      TandemVmSetInt("itemType", EnumInt(type));
+      let which = 0;
+      while which < 4 {
+        TandemVmSetStr("snap", "");
+        record.VmTestSnapshot(which);
+        TandemVmAssert(!StrContains(TandemVmGetStr("snap"), " item "), s"type \(EnumInt(type)), snapshot \(which): none");
+        which += 1;
+      }
+    }
+    TandemVmSetInt("itemType", EnumInt(gamedataItemType.Con_Edible));
+    TandemVmSetStr("snap", "");
+    record.VmTestSnapshot(1);
+    TandemVmAssert(StrContains(TandemVmGetStr("snap"), "1 item Items.VmJunk 2 x5; "), "food eaten at will is an item");
+    let items: array<wref<gameItemData>>;
+    GameInstance.GetTransactionSystem(GetGameInstance()).GetItemList(player, items);
+    let tags = [n"PermanentFood"];
+    for item in items {
+      let object: ref<gameItemData> = item;
+      TandemVmSetNative(object, "tags", ToVariant(tags));
+    }
+    TandemVmSetStr("snap", "");
+    record.VmTestSnapshot(1);
+    TandemVmAssert(!StrContains(TandemVmGetStr("snap"), " item "), "a permanent food is not");
+  }
+
+  // Core counts what a giving gave from its first round on (GiveOnce): told
+  // which round is the first, once a giving; what it left out is said, and is
+  // no failure.
+  public static func TestAGivingBeginsOnce() -> Void {
+    TandemVmTestVRecord.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    TandemVmSetInt("left", 3);
+    record.VmTestRound(10.0);
+    record.VmTestRound(11.0);
+    TandemVmSetInt("left", 0);
+    TandemVmSetInt("again", 1);
+    record.VmTestRound(12.0);
+    TandemVmEqualStr(TandemVmGetStr("firsts"), "first on on ", "one first round");
+    TandemVmAssert(record.VmTestGiven(), "given");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "an item used as it came is no failure");
   }
 
   // The gun and two junk our V took back in the host's world from a

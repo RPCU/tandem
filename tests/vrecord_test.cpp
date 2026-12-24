@@ -189,6 +189,53 @@ TEST_CASE("v record: what was used for good is given once, round by round") {
   CHECK(Matches(home, Base()));
 }
 
+TEST_CASE("v record: a copy given once is never given again, whatever the pack says") {
+  const ItemKey food{0xF00Dull, 0}, gun{0x61ull, 5}, scope{0x5Cull, 9}, junk{0x7Full, 0};
+  const auto home = Base();
+  auto target = home;
+  target.items[food] = 1; // caught in the pack by the record's last write
+  target.items[junk] = 3;
+  target.items[gun] = 1;
+  target.items[scope] = 1; // one in the pack, one on the gun
+  target.data[gun] = {.stats = {}, .parts = {{4, scope}}};
+  Hand hand{.record = {.now = target}, .file = "vrecord-1.txt"};
+  Giving giving;
+  auto v = home;
+  auto fix = RestoreRound(hand, v, giving);
+  CHECK(fix.items == std::map<ItemKey, std::int32_t>{{food, 1}, {junk, 3}, {gun, 1}, {scope, 1}});
+  CHECK(fix.again == 0);
+  // The game used the food as it came; the gun is held now, its scope wanted:
+  // a second copy of the scope, its first giving.
+  for (const auto &[key, n] : fix.items)
+    v.items[key] += n;
+  v.items.erase(food);
+  v.data[gun] = {};
+  fix = RestoreRound(hand, v, giving);
+  CHECK(fix.items == std::map<ItemKey, std::int32_t>{{scope, 1}});
+  CHECK(fix.parts.size() == 1);
+  CHECK(fix.again == 1);
+  // Installed: nothing left to do, though the food is not in the pack.
+  v.data[gun].parts[4] = scope;
+  for (int round = 0; round < 5; ++round) {
+    fix = RestoreRound(hand, v, giving);
+    CHECK(fix.Empty());
+    CHECK(fix.again == 1);
+  }
+  // What the V has too much of is still taken, and not given back after.
+  v.items[junk] = 5;
+  fix = RestoreRound(hand, v, giving);
+  CHECK(fix.items == std::map<ItemKey, std::int32_t>{{junk, -2}});
+  v.items[junk] = 1;
+  CHECK(RestoreRound(hand, v, giving).items.empty());
+  // The next load is another giving: this V has none of it yet.
+  Giving next;
+  CHECK(RestoreRound(hand, home, next).items.at(food) == 1);
+  // No record in hand: nothing, as RestoreFor.
+  Giving idle;
+  CHECK(RestoreRound(Hand{}, v, idle).Empty());
+  CHECK_FALSE(idle.begun);
+}
+
 TEST_CASE("v record: a food eaten in the session is worth the game's own next step at home") {
   const std::int32_t health[] = {2, 3, 5, 7, 9}; // Items.PermanentHealthFood.healthIncreasePerUse
   // `eaten` foods from a save's counter: what they add in all, and the counter.

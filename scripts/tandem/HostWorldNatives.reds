@@ -170,7 +170,10 @@ public native class TandemWorldOverlay extends IScriptable {
   // many steps. Then each list: quantities (+ give, - take), parts (none:
   // emptied), stats (the value to read), specs, slots (none: emptied),
   // vehicles to unlock, boosts (a stat of the V's own and what to add).
-  public static native func FixTake() -> Int32
+  // `first`: a giving's first round. A copy of an item given once is never
+  // given again in it (FixAgain: how many the last round left out).
+  public static native func FixTake(first: Bool) -> Int32
+  public static native func FixAgain() -> Int32
   // The development's lists (`list`: 0 XP to add, 1 perks' level to reach,
   // 2 attributes' points to reach, 3 unspent points to add), the money.
   public static native func FixCount(list: Int32) -> Int32
