@@ -80,6 +80,13 @@ struct TandemBody : Red::IScriptable {
   }
   // (test) its arms there: 0 hold the rider, 1 the game's clip, 2 not drawn.
   static void PoseOwnBehindArms(std::int32_t mode) { engine::PoseOwnBehindArms(mode); }
+  // pillion::kEyes, SettleWeight: our V's eyes behind a rider, first person.
+  static Red::Vector4 PillionEyes() {
+    return Red::Vector4(pillion::kEyes.x, pillion::kEyes.y, pillion::kEyes.z, 1.f);
+  }
+  static float PillionSettle(float weight, bool seated, float seconds) {
+    return pillion::SettleWeight(weight, seated, seconds);
+  }
   // pillion::FallsWith, Throw: the rider's hard exit takes the one behind.
   static bool PillionFalls(std::int32_t kind, float speed) {
     return kind >= 0 && kind <= static_cast<std::int32_t>(proto::ExitKind::Exploded) &&
@@ -113,6 +120,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemBody, "TandemBody", {
   RTTI_METHOD(PoseBehindRider);
   RTTI_METHOD(PoseOwnBehindRider);
   RTTI_METHOD(PoseOwnBehindArms);
+  RTTI_METHOD(PillionEyes);
+  RTTI_METHOD(PillionSettle);
   RTTI_METHOD(PillionFalls);
   RTTI_METHOD(PillionThrow);
   RTTI_METHOD(RenameSlots);

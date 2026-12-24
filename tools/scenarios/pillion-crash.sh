@@ -12,8 +12,8 @@ expect "vehicle ride: in player 1's car, seat seat_back_left" 10
 await_value seat '~' ' seat_back_left ' 15 mounted
 shot pillion-crash-riding
 expect_peer 'out of the car the hard way \(kind 3\)' 60
-expect 'pillion: player 1 came off its bike \(kind 3, [0-9.]+ m/s\): our V falls with it' 10
-expect 'wheels: our V left vehicle 0x[0-9A-Fa-f]+ the hard way \(kind 3' 5
+expect 'wheels: our V left vehicle [0-9]+ the hard way \(kind 3' 10
+expect 'pillion: player 1 came off its bike \(kind 3, [0-9.]+ m/s\): our V falls with it' 5
 shot pillion-crash-falling
 await_value afoot = none 10 mounted
 pause 6 # settle: the knockdown over, our V on its feet

@@ -644,12 +644,15 @@ prompt, rides, and gets off. Built 2026-12-24, not run in game yet.
   leaning), switched on by the rider's animation variable
   (`SetAnimsetOverrideForPassenger`). On a puppet each game sets right what
   those clips do for handlebars out of reach (`pillion::SitBehind`, in
-  `engine/posestream.cpp`): the hands on the rider's waist (higher where
-  the seat is), the knees outside its hips, both feet up (the clip puts one
+  `engine/posestream.cpp`): the trunk upright where the rider hunches (its
+  head at most 18 degrees ahead of its hips; else its face is in the
+  rider's back), the hands on the rider's waist (higher where the seat is), the knees outside its hips, both feet up (the clip puts one
   down when the bike goes slowly); on its own thighs once the rider got off. Our own
   V's body is set right by the same rule, in first person too
   (`PoseOwnBehindRider`: its rig has the body's bones; `vehicle pillion arms
-hold|clip|hide` to compare); set right twice, a pose is the same. From
+hold|clip|hide` to compare), and its first-person camera moves back with
+  its head (`pillion::kEyes`, `TandemPillion.Eyes`: the camera hangs beside
+  V's spine, not on it; `vehicle pillion eyes FORWARD UP` to compare); set right twice, a pose is the same. From
   0.6 s before the entry's end until it gets off (`Holds`), blended over
   0.35 s; off the bike (a fall, put out), let go at once. Nothing of it travels.
 - **A fall** (`TandemPillion.RiderOff`, `pillion::FallsWith`): the rider
@@ -666,7 +669,9 @@ hold|clip|hide` to compare); set right twice, a pose is the same. From
   (`SeatedInBy`).
 - **Scenarios**: `pair-pillion-seat` (the seat itself), `pair-pillion-ride`
   (a minute, turns, braking, the rider off first), `pillion-crash` (the
-  mock host knocked off), `pair-pillion-save` (the seat is in no save).
+  mock host knocked off), `pair-pillion-save` (the seat is in no save),
+  `bike-alone` (no session: a bike as the game made it to ride, to crash and
+  to every search for a seat).
 - **To see in game**: that V's state machine takes the seat; the height and
   place of the back seat on each kind of bike; the leg as
   it gets on (reckoned from the entry's clip: clear of a man, 3 to 6 cm

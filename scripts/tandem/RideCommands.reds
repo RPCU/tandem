@@ -48,6 +48,19 @@ public abstract class TandemRideCommands {
       TandemNative.Log(s"vehicle pillion arms: \(how)");
       return true;
     }
+    if StrBeginsWith(command, "vehicle pillion solo ") {
+      TandemPillionTest.Solo(system, StrAfterFirst(command, "vehicle pillion solo "));
+      return true;
+    }
+    if StrBeginsWith(command, "vehicle pillion eyes ") {
+      // (test) "vehicle pillion eyes FORWARD UP" (metres, as -0.20 0.06):
+      // where our V's eyes go behind a rider, to compare; none: core's.
+      let words = StrSplit(StrAfterFirst(command, "vehicle pillion eyes "), " ");
+      let given = ArraySize(words) == 2;
+      system.m_pillionEyesTest = given ? Vector4(0.0, StringToFloat(words[0]), StringToFloat(words[1]), 1.0) : Vector4(0.0, 0.0, 0.0, 0.0);
+      TandemNative.Log(s"vehicle pillion eyes: \(given ? "the test's" : "ours") (\(system.m_pillionEyesTest.Y) forward, \(system.m_pillionEyesTest.Z) up)");
+      return true;
+    }
     if Equals(command, "vehicle pillion save") {
       TandemPillion.Save(system);
       return true;

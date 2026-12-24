@@ -133,6 +133,7 @@ public abstract class TandemPillion {
     }
     TandemBody.PoseOwnBehindRider(player, holds, rider, TandemPillion.OffsetOf(car));
     system.m_pillionPosed = true;
+    TandemPillion.Eyes(system, player, holds);
     if Equals(holds, system.m_pillionHolds) && (!holds || Equals(rider, system.m_pillionRider)) {
       return;
     }
@@ -141,8 +142,53 @@ public abstract class TandemPillion {
     TandemNative.Log(s"pillion: our V \(!holds ? "lets go" : rider ? "holds the rider" : "rests its hands")");
   }
 
+  // Our V's first-person camera, moved back with its head as it sits
+  // upright (core pillion::kEyes): where the rider's clip leaves it, it is in
+  // the rider's back (pillion-crash on the Arch, 2026-12-24).
+  private static func Eyes(system: ref<TandemSystem>, player: ref<PlayerPuppet>, seated: Bool) -> Void {
+    let camera = player.GetFPPCameraComponent();
+    if !IsDefined(camera) {
+      return;
+    }
+    if system.m_pillionEyes <= 0.0 {
+      system.m_pillionEyesFrom = camera.GetLocalPosition();
+      TandemPillion.SayEyes(system, player, "before they move");
+    }
+    let settled = system.m_pillionEyes >= 1.0;
+    if settled && !system.m_pillionEyesSaid {
+      TandemPillion.SayEyes(system, player, "moved");
+    }
+    system.m_pillionEyesSaid = settled;
+    system.m_pillionEyes = TandemBody.PillionSettle(system.m_pillionEyes, seated, system.FrameSeconds());
+    let off = system.m_pillionEyesTest.W > 0.0 ? system.m_pillionEyesTest : TandemBody.PillionEyes();
+    let from = system.m_pillionEyesFrom;
+    let share = system.m_pillionEyes;
+    camera.SetLocalPosition(Vector4(from.X + off.X * share, from.Y + off.Y * share, from.Z + off.Z * share, from.W));
+  }
+
+  // Where the picture is taken from, in the bike's frame, once before the
+  // eyes move and once they have: against the rider's seat.
+  private static func SayEyes(system: ref<TandemSystem>, player: ref<PlayerPuppet>, when: String) -> Void {
+    let game = system.GetGameInstance();
+    let bike: wref<VehicleObject>;
+    let view: Transform;
+    if !VehicleComponent.GetVehicle(game, player, bike) || !IsDefined(bike) || !GameInstance.GetCameraSystem(game).GetActiveCameraWorldTransform(view) {
+      return;
+    }
+    let at = TandemVehicles.InCar(bike, view.position);
+    let seat = TandemVehicles.SeatInCar(bike, TandemPillion.RiderSlot());
+    TandemNative.Log(s"pillion: our V's eyes \(when): \(at.Y - seat.Y) m ahead of the rider's seat, \(at.Z - seat.Z) m over it, \(at.X - seat.X) m aside");
+  }
+
   // Our V is behind nobody: its hands and its weapons its own again.
   private static func LetGo(system: ref<TandemSystem>, player: ref<PlayerPuppet>) -> Void {
+    if system.m_pillionEyes > 0.0 {
+      system.m_pillionEyes = 0.0;
+      let camera = IsDefined(player) ? player.GetFPPCameraComponent() : null;
+      if IsDefined(camera) {
+        camera.SetLocalPosition(system.m_pillionEyesFrom);
+      }
+    }
     if system.m_pillionPosed {
       // (off the bike: at once, no fade over a fall)
       system.m_pillionPosed = false;

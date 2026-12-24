@@ -155,6 +155,7 @@ StrongArmsAttacks.OnePunchAttackTargetDamage
 Vehicle.av_rayfield_excalibur
 Vehicle.v_sport2_porsche_911turbo
 Vehicle.v_sportbike1_yaiba_kusanagi
+Vehicle.v_sportbike1_yaiba_kusanagi_player
 Vehicle.v_sportbike2_arch_player
 Vehicle.v_standard25_mahir_supron_player
 Vehicle.v_standard2_archer_hella

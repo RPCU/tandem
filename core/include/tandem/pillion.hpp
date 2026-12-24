@@ -77,6 +77,11 @@ struct Body {
 void SitBehind(pose::Pose &pose, const Body &body, const proto::Vec3 &seat, float weight,
                float alone = 0.f);
 
+// Our own V's eyes behind a rider, in first person: moved from where the
+// rider's clip has them by this much (right, forward, up) as SitBehind sits
+// it upright: the camera hangs on V's rig beside its spine, not on it.
+inline constexpr proto::Vec3 kEyes{0.f, -0.20f, 0.06f};
+
 // Where each bone of a posed body is, model space (metres).
 std::array<proto::Vec3, pose::kBones> Places(const pose::Pose &pose, const Body &body);
 

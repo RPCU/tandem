@@ -515,6 +515,7 @@
 {0x2a3ef488bbull, "BaseStatusEffect.SasquatchGrabAttackEffect"},
 {0x2a518f5829ull, "Condition.CatchUpAccuracyCondition_inline1"},
 {0x2a69580867ull, "MinigameAction.BuffDamageReductionMinigame"},
+{0x2a85117646ull, "Vehicle.v_sportbike1_yaiba_kusanagi_player"},
 {0x2a92784a87ull, "BaseStatusEffect.JohnnySicknessMediumQuest"},
 {0x2a9dc11513ull, "AIQuickHackStatusEffect.HackingInterrupted"},
 {0x2ab9a3b53eull, "Attacks.Reflexes_Right_Milestone_2_Deflect"},
