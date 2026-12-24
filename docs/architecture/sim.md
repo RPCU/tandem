@@ -537,7 +537,8 @@ sim:fuzz K=50`): K pairs of simulated games in one process over loopback,
   starts from 1 s before it to 0.5 s after. 12 s a seed. The run says in how
   many seeds the load met the cut and the join (within 2 s); fewer than three
   in four fail the shard. Red seeds of before the mix are played with it, as
-  they were (`tools/ci-fuzz-shard.sh`). Found by it (2026-12-24): a guest
+  they were (`tools/ci-fuzz-shard.sh`). In every party a guest the host drops
+  within 3 s of its link's return is a failed check. Found by it (2026-12-24): a guest
   dropped although its link was back after 4 s (`session.md`, "Liveness").
 - `sim-fuzz` runs on simulated time (`testing.md`, "Simulated time"): a 30 s
   seed takes the time it computes. `--real-time`: the machine's clock.

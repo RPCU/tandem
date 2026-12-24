@@ -1876,7 +1876,8 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
   double hostBackAt = 0.;
   std::vector<bool> loaded(guestCount + 1);
   std::optional<double> cutUntil;
-  bool cutOver = false;
+  bool cutOver = false, cutDropped = false;
+  std::uint32_t cutSession = 0;
   std::optional<double> hostLoadedAt;
   std::vector<double> startedAt(guestCount, -1.), joinedAt(guestCount, -1.);
   // Each guest's sessions when the host quit: one still in the old session
@@ -1970,6 +1971,7 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
         options.cutAt > 0. && i < guestCount && guests[i]) {
       if (!cutUntil && t >= options.cutAt * options.seconds && host && guests[i]->Joined()) {
         cutUntil = t + options.cutSeconds;
+        cutSession = guests[i]->Sessions();
         say(std::format("party: guest {}'s link cut", i + 1));
         guests[i]->CutLink(true);
       } else if (cutUntil && !cutOver && t >= *cutUntil) {
@@ -1993,6 +1995,18 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
         back[i] = back[i] || (in && hostAgain);
       }
       games.push_back(current ? guests[i].get() : nullptr);
+    }
+    // Back within the timeout, it stays (session.md, "Liveness"): its game
+    // plays on in the session it was cut in, and the host has it.
+    if (const auto *cut = options.cutAt > 0. ? guests[options.cutGuest - 1].get() : nullptr;
+        cut && cutOver && !cutDropped && !quit && host && host->Wire() && t < *cutUntil + 3. &&
+        cut->Wire() && cut->Joined() && cut->Sessions() == cutSession) {
+      const auto you = cut->Wire()->You();
+      if (!host->Wire()->Players().contains(you) || host->Wire()->IsAway(you)) {
+        cutDropped = true;
+        fail(std::format("guest {} was dropped, its link back after {:.1f} s", options.cutGuest,
+                         options.cutSeconds));
+      }
     }
     check.Tick(games, net::NowUs());
     // A game one protocol behind knocks, once somebody plays: refused in
