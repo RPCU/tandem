@@ -271,7 +271,7 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
     // Later than kHeardAgainS (a game frozen for seconds), only near its
     // guess, as 0.4.0 faded it whatever the silence.
     // Known frozen, it never was silent.
-    const bool near = m_frozen               ? apart < kSnapM
+    const bool near = m_frozen               ? apart < kFrozenSnapM
                       : gapS <= kHeardAgainS ? apart < kSnapM && Reached(m_samples.back(), state)
                                              : apart < kMaxBlendM;
     const bool same = near && !m_seatChanged && !TurnedOver(state.orientation, guess.orientation);
@@ -318,7 +318,7 @@ float VehicleTrack::CarryS() const {
 float VehicleTrack::GuessLastsS() const {
   if (m_samples.empty())
     return 0.f;
-  return CarryS() + Length(m_samples.back().velocity) / EaseAccel();
+  return kCarryGaps * m_gapS + Length(m_samples.back().velocity) / kEaseAccel;
 }
 
 bool VehicleTrack::Jumped(const proto::VehicleState &a, const proto::VehicleState &b) {
@@ -546,7 +546,7 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
       const float off = Length(Minus(position, ref.position));
       if (off < 0.3f && !ref.extrapolated)
         m_resumed = false; // back on its car
-      if (off > kSnapM) {
+      if (off > (m_frozen || m_resumed ? kFrozenSnapM : kSnapM)) {
         m_trace.put = Put::Snap;
         m_trace.putM = off;
         position = ref.position;

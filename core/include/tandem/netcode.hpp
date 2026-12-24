@@ -60,7 +60,10 @@ bool IsStill(const proto::VehicleState &state, const proto::VehicleState &last);
 // does not know drops a repeat, as any older state. For a car that moved.
 class FrozenWatch {
 public:
-  static constexpr std::uint64_t kAfterUs = 150'000;
+  // Not for a hitch: said after 0.15 s, one of 0.2 s made the copy dip by
+  // 7.3 m/s for 4.8; from 0.3 s on, those up to 0.3 s ride as unsaid, and no
+  // longer one jumps either way.
+  static constexpr std::uint64_t kAfterUs = 300'000;
   static constexpr std::uint64_t kEveryUs = 50'000;
   static constexpr float kMovingMs = 0.5f;
 

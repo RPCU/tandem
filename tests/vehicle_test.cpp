@@ -56,7 +56,8 @@ TEST_CASE("a car's draw says what it drew from (the ride record)") {
   CHECK(track.LastTrace().branch == Branch::Chord);
 }
 
-TEST_CASE("a car is drawn between its states, then on for a usual gap, then easing down") {
+TEST_CASE(
+    "a car is drawn between its states, then on, then easing down; braking once known frozen") {
   using Track = sync::VehicleTrack;
   Track track;
   CHECK_FALSE(track.At(0).valid);
@@ -75,24 +76,34 @@ TEST_CASE("a car is drawn between its states, then on for a usual gap, then easi
   CHECK(view.position.x == doctest::Approx(0.5f));
   CHECK_FALSE(view.extrapolated);
 
-  // The usual gap (one of 100 ms measured), on at 10 m/s for 1.5 of it.
-  const float gap = Track::kFirstGapS + 0.2f * (0.1f - Track::kFirstGapS);
-  const float carry = Track::kCarryGaps * gap;
-  drawTo(1'160'000); // 60 ms past the newest: on at its speed
+  // Its states lost: on at 10 m/s for kLostCarryS.
+  drawTo(1'160'000);
   CHECK(view.extrapolated);
   CHECK(view.position.x == doctest::Approx(1.6f).epsilon(0.002));
   CHECK(view.velocity.x == doctest::Approx(10.f).epsilon(0.002));
+  auto frozen = track;
+  auto frozenNext = next;
 
-  drawTo(1'300'000); // 200 ms past: easing down since `carry`
-  const float easing = 0.2f - carry;
+  constexpr float kCarry = Track::kLostCarryS, kEasing = 0.2f;
+  drawTo(2'300'000); // 1.2 s past: easing down since then
   CHECK(view.position.x ==
-        doctest::Approx(1.f + 10.f * 0.2f - 0.5f * Track::kEaseAccel * easing * easing)
+        doctest::Approx(1.f + 10.f * 1.2f - 0.5f * Track::kEaseAccel * kEasing * kEasing)
             .epsilon(0.01));
-  CHECK(view.velocity.x == doctest::Approx(10.f - Track::kEaseAccel * easing).epsilon(0.01));
-
-  drawTo(4'000'000); // long gone: it stands, where easing down took it
+  CHECK(view.velocity.x == doctest::Approx(10.f - Track::kEaseAccel * kEasing).epsilon(0.01));
+  drawTo(5'000'000); // long gone: it stands, where easing down took it
   CHECK(view.position.x ==
-        doctest::Approx(1.f + 10.f * carry + 100.f / (2.f * Track::kEaseAccel)).epsilon(0.01));
+        doctest::Approx(1.f + 10.f * kCarry + 100.f / (2.f * Track::kEaseAccel)).epsilon(0.01));
+  CHECK(view.velocity.x == doctest::Approx(0.f));
+
+  // The same, its newest state said again after 60 ms (more than its usual
+  // gap's while was drawn): it brakes from there.
+  const float gap = Track::kFirstGapS + 0.2f * (0.1f - Track::kFirstGapS);
+  const float known = std::max(0.06f, Track::kCarryGaps * gap);
+  CHECK(frozen.Push(At(2, 1'100'000, 1.f, 10.f)).frozen);
+  for (; frozenNext <= 5'000'000; frozenNext += 10'000)
+    view = frozen.At(frozenNext);
+  CHECK(view.position.x ==
+        doctest::Approx(1.f + 10.f * known + 100.f / (2.f * Track::kFrozenAccel)).epsilon(0.02));
   CHECK(view.velocity.x == doctest::Approx(0.f));
 }
 
@@ -608,11 +619,7 @@ TEST_CASE("a state no car can be in is dropped: not finite, or beyond any world"
   const auto view = track.At(1'200'000);
   REQUIRE(view.valid);
   CHECK(view.extrapolated);
-  // 200 ms past it: on for 1.5 usual gaps, then easing down.
-  using Track = sync::VehicleTrack;
-  const float carry = Track::kCarryGaps * Track::kFirstGapS, easing = 0.2f - carry;
-  CHECK(view.position.x ==
-        doctest::Approx(1.f + 10.f * 0.2f - 0.5f * Track::kEaseAccel * easing * easing));
+  CHECK(view.position.x == doctest::Approx(3.f)); // 200 ms past it
 }
 
 TEST_CASE("the moment a car is drawn at spreads a step of the clock over frames") {
@@ -1192,14 +1199,14 @@ Rode Ride(float speed, float gapS, bool frozen, bool told) {
 } // namespace
 
 TEST_CASE("a frozen driver's car brakes and goes on with it, never put, however long") {
-  for (const float speed : {5.f, 12.f, 25.f})
+  for (const float speed : {5.f, 12.f, 25.f, 40.f})
     for (const float gapS : {0.3f, 0.6f, 1.f, 1.5f, 2.f, 3.f, 6.f}) {
       CAPTURE(speed);
       CAPTURE(gapS);
       const auto rode = Ride(speed, gapS, true, true);
       CHECK(rode.puts == 0);
       CHECK(rode.worst < 0.5); // 18 m/s2 at 60 fps: 0.3 m/s a frame
-      CHECK(rode.off < sync::VehicleTrack::kSnapM);
+      CHECK(rode.off < sync::VehicleTrack::kFrozenSnapM);
       CHECK(rode.slowest > -0.5); // it waits for its car, never drives back to it
     }
 }
@@ -1394,9 +1401,9 @@ TEST_CASE("a car heard again soon where it could have got to is the same car; el
   // Farther than it could go (4 m/s, 10 m/s2 for 0.8 s: 6.9 m): elsewhere.
   CHECK(after(At(0, 0, 8.f)) == Track::Restart::NewStream);
   // After more than 2 s (a game frozen for seconds): near its guess only
-  // (standing 1.2 m on).
+  // (driven on 1 s, then stopped: standing 5.2 m on).
   CHECK(after(At(0, 0, 0.6f), 3'000'000) == Track::Restart::None);
-  CHECK(after(At(0, 0, 8.f), 3'000'000) == Track::Restart::NewStream);
+  CHECK(after(At(0, 0, 12.f), 3'000'000) == Track::Restart::NewStream);
   // Standing, 2 m away in 0.3 s: set there.
   Track stood;
   stood.Push(At(1, 1'000'000, 0.f));

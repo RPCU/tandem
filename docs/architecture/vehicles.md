@@ -189,17 +189,19 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     `ride early: …`; `VehicleTrack::Pushed`, `Trace::put`). A jump heard after its moment is put there as
     it comes (each state checked once, by sequence). **A freeze and a
     loss are told apart** with no message of their own: while the driver's
-    script ticks stop for `FrozenWatch::kAfterUs` or more and its car was
+    script ticks stop for 0.3 s or more (`FrozenWatch::kAfterUs`) and its car was
     moving, its net thread says the car's last state again, its number and
     all, 20 times a second (`Endpoint::RepeatLocalVehicle`; a game that does
     not know drops a repeat). Heard so, the copy brakes at 18 m/s²
-    (`kFrozenAccel`) and gets going as hard once the states are back; nothing
+    (`kFrozenAccel`), waits for its car up to 80 m ahead of it
+    (`kFrozenSnapM`) and gets going as hard once the states are back; nothing
     heard, the states are lost and the copy drives on for up to 1 s
     (`kLostCarryS`), then eases down at 8 m/s². A driver that leaves the car
     at speed is neither (`SeatChanged`): eased down at 8 m/s² from there.
     Over 528 freezes and losses of 0.3 to 3 s on recorded drives, those with
-    a jump over 0.25 m: 0.4.0 253 (up to 60 m), untold 110 (38 m), told 30
-    (32 m), every one a loss, 27 of them of 1.5 s or more at 10 m/s and over.
+    a jump over 0.25 m: 0.4.0 253 (up to 60 m), untold 110 (38 m), told 34
+    (32 m), every one a loss, 31 of them of 1.5 s or more at 10 m/s and over;
+    hitches of up to 0.3 s ride as untold (0.3 m/s a frame at 30 fps).
     A 0.4.0 driver's freeze is taken for a loss. Scenario `ride-frozen`. Street cars (`TrafficOf`) are drawn as before 0.4.1
     (`SetAsBefore`): the follower is proven on player cars only. Before
     0.4.1 a fade started at 6 m/s (a 389 m/s² jolt) and a driver's 486 ms
@@ -214,7 +216,7 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     whose world moves 33 ms), late states, bursts, 10–60 ms of delay with
     jitter, the compact wire form) and measures the copy's own
     accelerations against the car's physics both ways: no frame more than
-    1.25 g off on a weaving drive, under 1 g through the ride pass's hitch
+    1.6 g off on a weaving drive, under 1 g through the ride pass's hitch
     (486 ms, its world 31 ms; and the passenger's 377 ms), a wall's stop
     kept. A held car in the crowd's traffic state (bit `0x1`: a
     crowd car of ours handed to another game) leaves it, by the same

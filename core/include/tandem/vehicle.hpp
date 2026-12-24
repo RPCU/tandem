@@ -123,6 +123,9 @@ public:
   // back; stopped at 18 and off again at 8 it fell 20 m behind (528 cases
   // on recorded drives: 0 jumps, 0.4.0's 139).
   static constexpr float kFrozenAccel = 18.f;
+  // Ahead of a frozen car by less than this, the copy waits for it (at 40
+  // m/s it takes 44 m to stop); kSnapM is for a car that may be elsewhere.
+  static constexpr float kFrozenSnapM = 80.f;
   // The states' change of velocity their pace held back in a frame is owed
   // (taken in the frames after) from this much (m/s); less goes to the
   // correction.
@@ -210,10 +213,10 @@ public:
     proto::Vec3 statesVelocity;
   };
   Reference ReferenceAt(std::uint64_t renderUs) const;
-  // How long past its newest state the stream's guess lasts: carried on
-  // (CarryS), then eased down to a stand (EaseAccel). A
-  // state later than that, and not where the guess holds the car nor heard
-  // again soon where it could have got to (kHeardAgainS), starts a new stream (Push).
+  // A state later than this past the newest one (a usual gap's while, then
+  // the time a car takes to stop at kEaseAccel) ends a silence: not where
+  // the guess holds the car, nor where it could have got to (kHeardAgainS),
+  // it starts a new stream (Push).
   float GuessLastsS() const;
   // Could the car have gone from the one to the other in that time?
   static bool Reached(const proto::VehicleState &from, const proto::VehicleState &to);
