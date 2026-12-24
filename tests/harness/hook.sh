@@ -15,7 +15,7 @@ fg_quiet() {
 fg_quiet stalled reject reject_peer reject_partner at_most fail ensure reset repair teardown alone \
   others_now on_game_thread no_silent_fallback partner_checks leave_checks watchdog_lines past_loading \
   settled_lines psettled_lines settled_before await_settled query pquery world_runs peers_running \
-  own_peers pkill recordings_here peer mirror_sync fresh_vrecord spot
+  value_holds change_holds expect_value expect_changed numeric lost_ground stands own_peers pkill recordings_here peer mirror_sync fresh_vrecord spot
 
 # fg_said BEFORE NAME ARGS: a word to the fake game, then the real function.
 fg_tell() {

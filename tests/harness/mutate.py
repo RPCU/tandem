@@ -133,7 +133,7 @@ def cases(name, story, trace, asked, kinds):
         elif kind in ("missing", "old"):
             for moment, n in entries(story, name):
                 bent = copy.deepcopy(story)
-                who, text, _, pattern = bent["says"][moment].pop(n)
+                who, text, _, pattern, *_ = bent["says"][moment].pop(n)
                 if kind == "old":
                     if who.startswith("peer"):
                         continue

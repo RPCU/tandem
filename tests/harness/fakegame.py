@@ -50,7 +50,7 @@ class Game:
         self.world, self.name, self.dir = world, name, Path(directory)
         self.pid, self.log, self.role, self.at = None, None, "off", FIELD_SPOT
         self.queries, self.players, self.runs, self.taken = {}, {}, 0, 0
-        self.start_sim, self.money = 0.0, 1000
+        self.start_sim, self.money, self.down_at = 0.0, 1000, 0.0
         self.child = None
         (self.dir / "red4ext/logs").mkdir(parents=True, exist_ok=True)
         (self.dir / "red4ext/plugins/tandem").mkdir(parents=True, exist_ok=True)
@@ -139,10 +139,13 @@ class Game:
             return told
         if what == "position":
             return "{:.2f} {:.2f} {:.2f}".format(*self.at)
+        if what == "revive note":
+            left = 120 - (world.now() - self.down_at) if self.down_at else 0
+            return f"Up beside tandem-peer in {int(left + 0.99)} s if nobody revives you" if left > 0 else "none"
         if what == "money":
             return str(self.money)
         if what == "world sim":
-            return f"{world.now() - self.start_sim + 100:.2f}"
+            return f"{world.now() - self.start_sim + self.world.story.get('sim', 100):.2f}"
         if what == "players":
             return ", ".join(f"{n} {name}" for n, name in sorted(self.players.items())) or "none"
         if what.startswith("walk "):
@@ -207,11 +210,18 @@ class Game:
                 say("[script] story: off")
                 self.world.left(self)
             self.role = "off"
+        elif text == "revive down":
+            self.down_at = self.world.now()
+            for peer in self.world.peers:
+                if "--revive" in peer.args:
+                    later(float(peer.args[peer.args.index("--revive") + 1]), lambda: setattr(self, "down_at", 0.0))
         elif text == "save":
             say(f"save: guest: our V is saved (its record written whole, money {self.money})")
             self.write_record(0.1)
         elif words[:2] == ["coop", "host"]:
             self.begin("host")
+        elif words[:2] == ["coop", "join"] and not re.search(r"[.:]", words[-1]):
+            say(f"[script] coop: no game has the join code {words[-1]}: asking again")
         elif words[:2] == ["coop", "join"]:
             self.begin("join")
             later(self.world.join_delay, lambda: self.world.joins(self))

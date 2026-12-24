@@ -25,7 +25,7 @@ import stage
 
 HERE = Path(__file__).resolve().parent
 NEVER = re.compile(
-    r"watchdog|referee|beside the script tick|mismatch|test reset|test query: unknown|redscript"
+    r"watchdog|landing lost|referee|beside the script tick|mismatch|test reset|test query: unknown|redscript"
     r"|crash|teleport: settled|degraded: registry"
 )
 ONCE = re.compile(r"^:|:(\(mark\)|start|key )")
@@ -100,7 +100,7 @@ class Learning:
         # again until it says so); a mark, a start or a mock player's, once.
         if not ONCE.search(moment):
             moment = moment.rsplit("#", 1)[0]
-        entry = [who, text, 0.3, pattern]
+        entry = [who, text, 0.3, pattern] + ([] if source_ else ["look"])
         says = self.story["says"].setdefault(moment, [])
         if any(e[0] == who and e[3] == pattern for e in says):
             return
@@ -146,7 +146,13 @@ class Learning:
                 return True
         if self.fresh:
             return True
-        # The last line given that a bare look took: perhaps a bad one.
+        # The last line given that a bare look took: perhaps one that must not
+        # be there (a count of faults), taken back.
+        for moment in reversed(list(self.story["says"])):
+            for entry in reversed(self.story["says"][moment]):
+                if len(entry) > 4 and entry[4] == "look":
+                    self.refuse(moment, entry)
+                    return True
         return False
 
     def refuse(self, moment, entry):
