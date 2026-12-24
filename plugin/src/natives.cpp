@@ -1366,6 +1366,13 @@ struct TandemNative : Red::IScriptable {
       out.EmplaceBack(player);
     return out;
   }
+  // The other players whose connection gives no sign (Endpoint::SilentPlayers).
+  static Red::DynArray<std::uint32_t> SilentPlayers() {
+    Red::DynArray<std::uint32_t> out;
+    for (const auto player : Runtime::Get().RemoteSilent())
+      out.EmplaceBack(player);
+    return out;
+  }
   static std::int32_t PausedChanges() {
     std::uint32_t changes = 0;
     Runtime::Get().RemotePaused(changes);
@@ -2865,6 +2872,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(FollowHostWeather);
   RTTI_METHOD(SendPaused);
   RTTI_METHOD(PausedPlayers);
+  RTTI_METHOD(SilentPlayers);
   RTTI_METHOD(PausedChanges);
   RTTI_METHOD(PhysicsBacklog);
   RTTI_METHOD(PhysicsBacklogLimit);
