@@ -174,14 +174,16 @@ enum class Status : std::uint8_t {
   Scene = 4,     // in a cinematic scene
   Menu = 5,      // in the pause menu or another full-screen menu
   Remote = 6,    // looking through a camera, at a turret, driving a car remotely
+  Silent = 7,    // nothing comes from its game (Endpoint::SilentPlayers): it stands still
 };
 const char *NameOf(Status status);
 
 // `tier` is StoryState::tier (GameplayTier 1..5: 3 and up are scenes that
 // take the controls), `storyFlags` its flags; `remote`: its Activity is a
-// remote view (proto::ActivityKind::Remote).
+// remote view (proto::ActivityKind::Remote); `silent`: nothing comes from its
+// game, said over all but down and out (what it last said may be over).
 Status StatusOf(proto::Life life, proto::Place place, std::uint8_t tier, std::uint8_t storyFlags,
-                bool paused, std::uint8_t presenceFlags, bool remote = false);
+                bool paused, std::uint8_t presenceFlags, bool remote = false, bool silent = false);
 
 // Where the partner is from our camera: how far, and which way when the
 // camera does not see them.
@@ -239,10 +241,10 @@ struct PlateLook {
 PlateLook NameplateLookOf(float distance, Nameplates mode);
 
 // The sign over a partner who stands there without playing: in a menu
-// (the pause menu, the inventory, the map…) or looking through a remote
-// view. It shows up close whatever tandem.ini `nameplates` says (a V that
-// does not move when walked up to says why), fading as the near nameplate
-// does: its opacity, 0 for every other status.
+// (the pause menu, the inventory, the map…), looking through a remote
+// view, or silent (nothing comes from its game). It shows up close whatever tandem.ini `nameplates`
+// says (a V that does not move when walked up to says why), fading as the near nameplate does: its
+// opacity, 0 for every other status.
 float StandingSignOpacity(Status status, float distance);
 
 // A partner seated in a car shows neither nameplate nor sign while it sits in

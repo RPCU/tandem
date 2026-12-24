@@ -767,6 +767,7 @@ void Runtime::Stop() {
     m_npcShotsIn.clear();
     m_localPaused.reset();
     // Nobody pauses us any more: the change count moves so scripts let go.
+    m_remoteSilent.clear();
     if (!m_remotePaused.empty()) {
       m_remotePaused.clear();
       ++m_remotePausedChanges;
@@ -1376,6 +1377,16 @@ void Runtime::SetRemotePaused(std::vector<proto::PlayerId> players) {
     return;
   m_remotePaused = std::move(players);
   ++m_remotePausedChanges;
+}
+
+void Runtime::SetRemoteSilent(std::vector<proto::PlayerId> players) {
+  std::lock_guard _(m_lock);
+  m_remoteSilent = std::move(players);
+}
+
+std::vector<proto::PlayerId> Runtime::RemoteSilent() {
+  std::lock_guard _(m_lock);
+  return m_remoteSilent;
 }
 
 std::vector<proto::PlayerId> Runtime::RemotePaused(std::uint32_t &changes) {

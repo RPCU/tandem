@@ -216,6 +216,7 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Party-Out` | Out | Hors combat | PartyHud.reds |
 | `Party-Scene` | In a scene | Dans une scène | PartyHud.reds |
 | `Party-Menu` | In a menu | Dans un menu | PartyHud.reds |
+| `Party-Silent` | Waiting for signal... | En attente du signal... | PartyHud.reds |
 | `Party-Cyberspace` | Cyberspace | Cyberespace | PartyHud.reds |
 | `Party-Braindance` | Braindance | Danse sensorielle | PartyHud.reds |
 | `Party-Johnny` | As Johnny | Dans la peau de Johnny | PartyHud.reds |

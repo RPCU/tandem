@@ -54,6 +54,8 @@ TANDEM_SAID_BY(Host, StoryProgress)
 TANDEM_SAID_BY(Host, WorldRewound)
 // A player away, its place kept: the session's word (session.md, "Away").
 TANDEM_SAID_BY(Host, PlayerAway)
+// A guest nothing comes from: only the host can tell (session.md, "Silent").
+TANDEM_SAID_BY(Host, PlayerSilent)
 // A ledger death's body at rest: the host's, from its owner's CorpsePose.
 TANDEM_SAID_BY(Host, DeathPose)
 TANDEM_SAID_BY(Host, GameOver)
@@ -1588,6 +1590,9 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::PlayerAway>) {
           // A player of the session's range, away or back.
           inRange = p::Fits(m);
+        } else if constexpr (std::is_same_v<M, p::PlayerSilent>) {
+          // A player of the session's range, silent or heard again.
+          inRange = p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::DeathPose>) {
           // An entity, finite, 1 to 32 bodies.
           inRange = p::Fits(m);
@@ -2527,6 +2532,13 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
             Add("away.broken", std::format("player {} said {} (us {}, host {}, {} the roster)",
                                            m.player, m.away ? "away" : "back", m_self, m_hostPlayer,
                                            m_players.contains(m.player) ? "in" : "not in"));
+        } else if constexpr (std::is_same_v<M, p::PlayerSilent>) {
+          // As PlayerAway: a guest of the roster, never the one who hears it.
+          if (m.player == m_self || m.player == m_hostPlayer || !m_players.contains(m.player))
+            Add("silent.broken",
+                std::format("player {} said {} (us {}, host {}, {} the roster)", m.player,
+                            m.silent ? "silent" : "heard", m_self, m_hostPlayer,
+                            m_players.contains(m.player) ? "in" : "not in"));
         } else if constexpr (std::is_same_v<M, p::PlayerState> || std::is_same_v<M, p::PoseState> ||
                              std::is_same_v<M, p::Shot>) {
           // State channel: it may overtake the roster that brings its player.
