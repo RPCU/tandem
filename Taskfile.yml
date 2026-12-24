@@ -190,6 +190,11 @@ tasks:
     cmds:
       - tools/scripts-test.sh {{.CLI_ARGS}}
 
+  scripts:cost:
+    desc: "What a busy street's tick costs our scripts, counted in redscript-vm, against tests/scripts/cost.tsv (-- write: keep the new counts; -- show: the heaviest functions)"
+    cmds:
+      - python3 tools/scripts-cost.py {{.CLI_ARGS}}
+
   logic:check:
     desc: "Decision logic goes in core: no new script function over the bars (-- --report: where the scripts' decisions live)"
     cmds:

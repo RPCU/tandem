@@ -52,6 +52,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task clocks:check`                | no script time on real time compared with one on world time  |
 | `task wraps:check`                 | each wrapped vanilla method recorded as read; none changed   |
 | `task scripts:test`                | our scripts run in redscript-vm on tests/scripts, no game    |
+| `task scripts:cost`                 | a busy street's tick, counted in the VM: fails on +10% (`show`)  |
 | `task logic:check`                 | no new script function full of decisions: rules go in core   |
 | `task refs:check`                  | script calls of ours and our TweakDB records exist           |
 | `task names:check`                 | record names table, none compared; mock/sim records 2.50's   |
