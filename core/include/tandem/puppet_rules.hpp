@@ -111,6 +111,11 @@ enum class SeatFlight : std::uint8_t { None = 0, In = 1, Out = 2 };
 enum class SeatAct : std::uint8_t { None = 0, Dismount = 1, Reseat = 2, Rebuild = 3 };
 inline constexpr float kSeatRequest = 1.f; // seconds a request may take: then lost
 inline constexpr std::int32_t kSeatTries = 5;
+// What a mount nobody asked for counts on foot: the second before it stood a
+// quiet second is one too many. Taken out again and again, the body was back
+// every 0.27 s for as long as its player stayed (seat-exit-in-wait on
+// round-2, 2026-12-24).
+inline constexpr std::int32_t kSeatBack = 3;
 // Its new body stuck too: still asked for, this far apart.
 inline constexpr float kSeatStuck = 5.f;
 struct SeatSettle {

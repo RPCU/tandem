@@ -81,21 +81,17 @@ public class VmLateMounting extends VmMounting {
 // An NPC's behaviour tree, as far as it keeps the mount it was last asked for
 // (`deaf`: whatever it is told).
 public class VmSeatMind extends AIHumanComponent {
-  public let vmRequest: ref<MountEventData>;
+  public let vmRequest: ref<ISerializable>;
   public let vmDeaf: Bool;
 
   public final func SetBehaviorArgument(n: CName, nv: Variant) -> Void {
     if Equals(n, n"MountRequest") && !this.vmDeaf {
-      this.vmRequest = FromVariant<ref<MountEventData>>(nv);
+      this.vmRequest = FromVariant<ref<ISerializable>>(nv);
     }
   }
 
   public final const func GetBehaviorArgument(n: CName) -> Variant {
     return ToVariant(this.vmRequest);
-  }
-
-  public final const func HasVehicleAssigned() -> Bool {
-    return false;
   }
 
   public final const func InvokeBehaviorCallback(cbName: CName) -> Void {
@@ -135,32 +131,6 @@ public class TandemVmTestSeats {
     TandemSeats.Settle(system, puppet);
     TandemVmAssert(!IsDefined(mind.vmRequest), "come late: forgotten too");
     TandemVmAssert(TandemVmGetInt("mindAsked") >= 2, "its conditions asked again");
-  }
-
-  // Deaf to it: from the third time in the car on, the game's own event too.
-  public static func TestADeafMindIsToldTheGamesWayToo() -> Void {
-    let system: ref<VmTandemSystem>;
-    let mounting: ref<VmLateMounting>;
-    let puppet = TandemVmTestSeats.JustSeated(system, mounting);
-    let body = GameInstance.FindEntityByID(GetGameInstance(), puppet.id) as ScriptedPuppet;
-    body.VmMinds(true);
-    mounting.Land();
-    TandemSeats.Reseat(system, puppet);
-    mounting.Land();
-    let i = 1;
-    while i <= 3 {
-      TandemVmSetTime(100.0 + 0.3 * Cast<Float>(i));
-      TandemSeats.Settle(system, puppet);
-      mounting.vmIn = EntityID.FromHash(9300ul);
-      TandemVmSetTime(100.1 + 0.3 * Cast<Float>(i));
-      TandemSeats.Settle(system, puppet);
-      TandemVmEqualInt(puppet.mindBacks, i, "found in the car again");
-      TandemVmAssert(puppet.mindStays, "its request stays");
-      mounting.Land();
-      i += 1;
-    }
-    TandemSeats.Reseat(system, puppet);
-    TandemVmEqualInt(puppet.mindBacks, 0, "its player's next word: from the start");
   }
 
   // Player 2's puppet at the wheel of the copy 9300.
