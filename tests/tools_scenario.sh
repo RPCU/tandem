@@ -75,6 +75,13 @@ game() { # NAME: a game's side: its commands taken, their lines said
     esac
   done
 }
+exe() { # NAME: a game's process, by its name and its mark
+  (
+    export TANDEM_INSTANCE_ID=$box/$1
+    exec -a 'Z:\game\Cyberpunk2077.exe' bash -c 'while sleep 2; do :; done'
+  ) &
+  games+=($!)
+}
 for me in a c; do
   plugin=$box/$me/game/red4ext/plugins/tandem
   mkdir -p "$plugin" "$box/$me/game/red4ext/logs"
@@ -82,11 +89,7 @@ for me in a c; do
   mkdir -p "$box/tree/.cache/instances/$me"
   : >"$box/tree/.cache/instances/$me/peer.log"
   # The process the tools look for, with the instance's mark.
-  (
-    export TANDEM_INSTANCE_ID=$box/$me
-    exec -a 'Z:\game\Cyberpunk2077.exe' bash -c 'while sleep 2; do :; done'
-  ) &
-  games+=($!)
+  exe "$me"
   game "$me" &
   games+=($!)
 done
@@ -190,6 +193,20 @@ mark
 pmark
 car_apart near 10 1
 S
+# The game gone after the last line a scenario waits for: no pass, unless the
+# scenario stops it itself.
+sc dies-at-the-end - <<'S'
+ensure host
+staged
+remote "$pids_fn"'kill $(game_pids -f "[C]yberpunk2077.exe")'
+S
+sc stops-it - <<'S'
+ensure host
+staged
+# (As $game stop does.)
+remote "$pids_fn"'kill $(game_pids -f "[C]yberpunk2077.exe")'
+[ -n "$dir" ] || $game stop
+S
 check() { # NAME WANT-REGEX... : the run's output has each
   local name=$1 want got
   shift
@@ -258,4 +275,8 @@ done
   exit 1
 }
 echo "ok: a sweep's second try"
+# (Last: each ends our game's process.)
+check dies-at-the-end "FAIL: the game no longer plays at the scenario's end" '^  FAILED \('
+exe a
+check stops-it 'the game is not playing: its registry' '^  PASS \('
 echo "tools_scenario: all passed"
