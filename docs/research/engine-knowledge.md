@@ -331,7 +331,6 @@ found through this table, each number once.
 | 13.463 | A handle field written from two threads: the engine's store is not atomic, both writers release the old value; `TargetShootComponent.m_weaponRecord`, rewritten for each shot of a different gun: measured in game, a gun's TweakDB record loses a reference about every two minutes of four gangers' fire; leading cause of the record destroyed on 2026-12-23, not shown to have caused it | `re.md` |
 | 13.453 | A struct temporary given to a native's `script_ref` (`EntityID.ToHash(npc.GetEntityID())`) reads another value: one constant for 39 NPCs in game; a local is read right (AsRef takes the frame's last lvalue address over the temporary's buffer) | `re.md` |
 | 13.454 | A seated puppet's own graph puts its WeaponRight bone 0.42 m off its hand (the slot follows the bone, the item its slot; on foot 0.08 m); V's shadow arms rest on the door in a seat's combat while its own arms aim | `animation.md` |
-| 13.469 | A bike has one seat and no passenger's animation (records, templates, sets of 2.51); a seat's data is found by a walk of `slotData`, counted at the attach and the detach; which readers of a vehicle's seats go by the record, the mounts or the slots; the mount prompt hidden by an NPC in the seat | `vehicles.md` |
 | 13.460 | The pictures a phone contact can show: any `UIIcon` record; the phone's atlases have no picture of V, the wardrobe's person outline is one | `ui.md` |
 | 13.464 | Which sounds have a place (`eventsmetadata.json`, `maxAttenuation`): no `ui_*` a mark uses, the quickhacks' own 50 m | `presence.md` |
 | 13.461 | A map marker asked for while the mappin system's queue (4096 requests) is full is dropped although it gets an id; an unregister too; `GetMappin` a second later tells | `ui.md` |
@@ -340,6 +339,7 @@ found through this table, each number once.
 | 13.471 | A passenger may scan and quickhack: the input contexts, restrictions and hack lists of 2.51 refuse a seat nothing (Take Control of a car aside); the scanner slows time from a passenger's seat as on foot; in game the scanner and the panel worked on an NPC through the windscreen, though a look without line of sight answers V's own car | `vehicles.md` |
 | 13.474 | A vehicle deleted with V in it: V at the world's origin, its vehicle state still seated; the vehicle camera's placing (`0x1426A3FD0`) reads its vehicle unchecked as that state enters or leaves seated combat (2, 6) | `vehicles.md` |
 | 13.482 | An item's id: what the game compares, and why one made again is another (2.51, 2026-12-24) | `loot.md` |
+| 13.491 | An NPC's own mind mounts it again: its behaviour tree's `MountRequest` stays open when the body is taken out before the in-vehicle branch started, and puts it back every 0.27 s; the game's scripts null it and queue `InstantUnmount` | `vehicles.md` |
 
 ## Top traps (one line each)
 

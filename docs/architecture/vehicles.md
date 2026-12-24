@@ -406,7 +406,13 @@ again`): out and in. The driver of the car our V rides in too: its empty
   (`seat stuck`), and it is asked for every 5 s. A body that leaves is taken out
   by the engine's word too, its last mount waited for (`LeavesSeat`). Mount and
   unmount a partner's puppet through these only, never `TandemVehicles.Seat`; a
-  train's seat is `Transit.reds`' own. Not yet run in game.
+  train's seat is `Transit.reds`' own. Run in game on round-2 (2026-12-24): the
+  body of 8 partners of 11 was back in the seat every 0.27 s after they got
+  out, put there by its own mind (its behaviour tree's `MountRequest`, engine
+  §13.491). So `TandemVehicles.Unseat` takes that request off
+  (`ForgetMount`), `Settle` again each tick its player's word is on foot; the
+  third time in the car on foot, the game's own event (`InstantUnmount`) too;
+  and such a mount counts as a try. The mend: not yet run in game.
   **Seated from afar** (`HideLate`): a player respawning into a partner's
   car, or taking a scene ride's seat, from more than 25 m away gets a loading
   screen; its game says no pose meanwhile, and the last one, standing, stuck
@@ -786,8 +792,14 @@ not (`Aboard.reds`, rules `puppets::VehicleGoStep`, `LostSeatStep`):
   `TandemEntities.Delete` and, for a vehicle, `DeleteNow` at its last moment:
   with our V in it, or V's vehicle state still that seat's, it waits
   (`TickDeleting`), our V is let out the game's own way (`PutOut`), and it
-  goes once V's state is 0. Asked again each second; after 5 s it is said
-  (`car left behind`) and the vehicle stays until our V is out.
+  goes once V's state is 0. The same for a partner's puppet, or a mount of it
+  on its way (`TandemSeats.PuppetIn`). Asked again each second; after 5 s it
+  is said (`car left behind`) and the vehicle stays until they are out: a car
+  deleted with a body in it froze the game.
+  Nobody is seated in a vehicle asked to go (`TandemSystem.Going`), for as
+  long as we or the plugin (`TandemWheels.VehicleWaits`) mean to delete it; 30
+  ticks after both let go of it (its scene refused it 600 times) it is a car
+  like another.
 - **A seat in nothing.** V's state seated with V in no vehicle for 2 s (10 s
   when its vehicle is still there, or as it gets in or out; a car driven from
   afar aside, and a V not seen mounted since its world loaded): the unmounting event the mounting facility

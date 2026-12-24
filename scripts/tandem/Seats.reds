@@ -74,6 +74,7 @@ public abstract class TandemSeats {
     puppet.seatedIn = none;
     puppet.outOf = none;
     puppet.settleTries = 0;
+    puppet.mindBacks = 0;
     puppet.seatRetryAt = 0.0;
     puppet.seatTries = 0;
     puppet.seatYielded = false;
@@ -296,6 +297,11 @@ public abstract class TandemSeats {
       // One request at a time: still in the seat it was taken out of, or the
       // mount in another car still on its way (Settle ends either wait).
       puppet.seatRetryAt = system.Now() + 0.05;
+      return null;
+    }
+    if IsDefined(vehicle) && IsDefined(system.Going(vehicle.GetEntityID())) {
+      // Asked to be deleted: another copy, once it is gone.
+      puppet.seatRetryAt = system.Now() + 0.2;
       return null;
     }
     if IsDefined(vehicle) {
@@ -601,12 +607,14 @@ public abstract class TandemSeats {
   }
 
   // Whether a partner's puppet is in this vehicle by the engine, or a mount in
-  // it may still land (a leaving one's too): nothing may be deleted under it.
+  // it may still land (a leaving one's too), or the engine's own way in or
+  // out plays: nothing may be deleted under it.
   public static func PuppetIn(system: ref<TandemSystem>, vehicle: EntityID) -> Bool {
     let game = system.GetGameInstance();
     let slot: CName; // assigned on every path: VehicleOf writes it
     for puppet in system.m_puppets {
-      if (puppet.seatFlight == 1 && puppet.mountedCar == vehicle) || TandemSeats.VehicleOf(game, puppet.id, slot) == vehicle {
+      let moves = puppet.seatMoveUntil > 0.0 && puppet.seatMoveCar == vehicle;
+      if moves || (puppet.seatFlight == 1 && puppet.mountedCar == vehicle) || TandemSeats.VehicleOf(game, puppet.id, slot) == vehicle {
         return EntityID.IsDefined(vehicle);
       }
     }
@@ -622,6 +630,9 @@ public abstract class TandemSeats {
   // most), or a mount asked for it that has not landed (1 s), taken out if it
   // does.
   public static func LeavesSeat(game: GameInstance, leaving: ref<TandemLeaving>, now: Float) -> Bool {
+    if leaving.mountUntil <= 0.0 {
+      TandemVehicles.ForgetMount(GameInstance.GetDynamicEntitySystem().GetEntity(leaving.id) as GameObject);
+    }
     if leaving.mountUntil > 0.0 && TandemSeats.OutOfAny(game, leaving.id) {
       leaving.mountUntil = 0.0;
       leaving.since = now;
@@ -666,6 +677,7 @@ public abstract class TandemSeats {
     puppet.seatFlight = answer % 4;
     let again = answer / 32 != puppet.settleTries || puppet.settleTries < 6; // steps: a count, from the same answer
     puppet.settleTries = answer / 32; // steps: the same count
+    TandemSeats.Forget(puppet, body as GameObject, want);
     if act != 0 {
       TandemSeats.SetRight(system, puppet, act, again);
     } else if want == 0 && EntityID.IsDefined(puppet.mountedCar) && (answer / 16) % 2 == 1 { // steps: a bit of the answer
@@ -673,6 +685,40 @@ public abstract class TandemSeats {
       // there too, CheckSeat). Not a body just built, not seated yet.
       ArrayRemove(system.m_seatRebuilt, puppet.player);
     }
+  }
+
+  // (SetRight) On foot by its player's word and found in a car: once for a
+  // mount of ours that landed late, twice for one its own mind did before it
+  // was told; from the third on its mind is told the game's other way too, the
+  // event its scripts take an NPC out of a car or a trunk with.
+  private static func BackAgain(puppet: ref<TandemPuppet>, body: ref<GameObject>) -> Void {
+    if TandemSeats.Wants(puppet) != 0 {
+      return;
+    }
+    puppet.mindBacks += 1;
+    if puppet.mindBacks < 3 {
+      return;
+    }
+    let out = new AIEvent();
+    out.name = n"InstantUnmount";
+    body.QueueEvent(out);
+    if puppet.mindBacks == 3 {
+      TandemNative.Log(s"player \(puppet.player): back in the car a third time on foot: its body told to get out the game's way too (\(TandemVehicles.MindText(body)))");
+    }
+  }
+
+  // (Settle) While its player's word has it in no seat and no mount of ours is
+  // on its way, its own mind is to want none (TandemVehicles.ForgetMount): the
+  // request of a mount may reach it after the body was taken out.
+  private static func Forget(puppet: ref<TandemPuppet>, body: ref<GameObject>, want: Int32) -> Void {
+    if want != 0 && want != 2 || puppet.seatFlight == 1 || !EntityID.IsDefined(puppet.mountedCar) {
+      return;
+    }
+    let done = TandemVehicles.ForgetMount(body);
+    if done == 1 || done == 2 && !puppet.mindStays {
+      TandemNative.Log(s"player \(puppet.player): its body's own mind wanted back in the car: \(done == 1 ? "that request taken off" : "that request stays, whatever we do")");
+    }
+    puppet.mindStays = done == 2;
   }
 
   // (Settle) 1: out of the vehicle it is in; 2: its seat asked for anew; 3: a
@@ -699,6 +745,7 @@ public abstract class TandemSeats {
     }
     if act == 1 {
       TandemVehicles.Unseat(game, body, at, slot);
+      TandemSeats.BackAgain(puppet, body);
     }
     // The mount detached our controller, if it was on.
     puppet.controlled = false;

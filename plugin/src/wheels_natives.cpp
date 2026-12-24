@@ -315,6 +315,14 @@ struct TandemWheels : Red::IScriptable {
     return static_cast<std::int32_t>(
         std::ranges::count_if(g_gated, [](const GatedDelete &g) { return g.vehicle; }));
   }
+  // Whether this one waits there (its mark as going, System.reds): not in the
+  // moment RunGatedDeletes has it in hand.
+  static bool VehicleWaits(Red::EntityID id) {
+    std::scoped_lock lock(g_disposeLock);
+    return std::ranges::any_of(g_gated, [id](const GatedDelete &g) {
+      return g.entity && g.entity.instance->entityID.hash == id.hash;
+    });
+  }
   static bool Gate(const Red::Handle<Red::ent::Entity> &entity, bool vehicle) {
     if (!entity || !engine::DisposeGateOn())
       return false;
@@ -903,6 +911,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(RemoveLeftover);
   RTTI_METHOD(DeleteVehicle);
   RTTI_METHOD(VehiclesWaiting);
+  RTTI_METHOD(VehicleWaits);
   RTTI_METHOD(SetPartnerPlaces);
   RTTI_METHOD(SpawnRiders);
   RTTI_METHOD(CarOf);

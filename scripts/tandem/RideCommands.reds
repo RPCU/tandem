@@ -220,6 +220,16 @@ public abstract class TandemRideCommands {
       } else if ours {
         GameInstance.GetDynamicEntitySystem().DeleteEntity(car.GetEntityID());
       }
+    } else if StrBeginsWith(command, "vehicle vstate ") {
+      // (test) our V's vehicle state said from here, as its state machine
+      // says it: on foot, to seated combat (2) and back, what the vehicle
+      // camera guard is for (engine/guards.cpp; without it the game dies).
+      let state = StringToInt(StrAfterLast(command, " "), 0);
+      let psm = GameInstance.GetBlackboardSystem(system.GetGameInstance()).GetLocalInstanced(GetPlayer(system.GetGameInstance()).GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+      if TandemNative.EngineOn("vehicle camera guard") {
+        psm.SetInt(GetAllBlackboardDefs().PlayerStateMachine.Vehicle, state);
+      }
+      TandemNative.Log(s"vehicle vstate: \(state) said, guard on \(TandemNative.EngineOn("vehicle camera guard"))");
     } else if Equals(command, "vehicle unride") {
       TandemVehicles.Unseat(system.GetGameInstance(), GetPlayer(system.GetGameInstance()), system.m_rideCar, system.m_rideSlot);
       TandemNative.Log("vehicle ride: out");
