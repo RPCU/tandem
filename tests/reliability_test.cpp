@@ -458,7 +458,7 @@ TEST_CASE("a peer that stands still is not flooded, a good line hears nothing tw
   const auto still = quick.Say(40, false, 2s, false);
   MESSAGE("40 words: ", answered, " bytes, ", still, " in 2 s to a host that stands still");
   CHECK(still < 9 * answered); // tries at 0, 0.1, 0.2, 0.3, 0.5, 0.9, 1.4, 1.9 s at most
-  quick.Run(2s, true);          // and it goes on
+  quick.Run(2s, true);         // and it goes on
   CHECK(quick.Say(40, false, 2s, true) < 2 * answered);
 
   for (const auto &[what, shape] :
