@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tools/scripts-solo.py on a script machine that answers from a file: what is
-# done and not known fails, a known line passes, one nobody needs fails, what
+# done and not known fails, a known line passes, one of no place fails, what
 # our code gave the game is run in its turn. And tools/check-hooks-alone.py on
 # the plugin's sources with one word taken out.
 set -euo pipefail
@@ -56,7 +56,10 @@ grep -q 'engine: engine::AddSeat: BikeObject.OnGameAttached' "$box/said" || fail
 printf 'engine\tBike*\tengine::AddSeat\tits reason\n' >"$box/tools/scripts-solo.known"
 solo || fail "a known line does not pass: $(cat "$box/said")"
 : >"$box/did"
-if solo; then fail 'a line nobody needs passes'; fi
+solo || fail 'a line not seen this time fails'
+grep -q 'still needed' "$box/said" || fail 'a line not seen this time is not said'
+printf 'engine\tGone.Method\tengine::AddSeat\tits reason\n' >"$box/tools/scripts-solo.known"
+if solo; then fail 'a line of a place that is gone passes'; fi
 printf 'engine\tBike*\tengine::AddSeat\t\n' >"$box/tools/scripts-solo.known"
 if solo; then fail 'a line without a reason passes'; fi
 rm "$box/tools/scripts-solo.known"

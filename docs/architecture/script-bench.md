@@ -160,7 +160,7 @@ object, null, true, false, a name or a class the asking function itself names.
 Nothing of the game's bears a mark of ours then (a name with "Tandem").
 
 Kept, and judged against `tools/scripts-solo.known` (a line each, with its
-reason; one nobody needs any more fails):
+reason; one of a place that is no more fails, one not seen is said):
 
 - `game`: a function of the game called whose name does not say it reads
   (Get, Is, Has, Find…), but for calls on an object our own code just made;

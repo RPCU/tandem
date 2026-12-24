@@ -15,9 +15,6 @@ game	SingleplayerMenuGameController.OnInitialize	Codeware.UI.ButtonHintsManager.
 game	SingleplayerMenuGameController.OnSavesForLoadReady	inkISystemRequestsHandler.RequestSavedGameScreenshot	the saves' pictures for the co-op page, into images nobody sees until then
 game	MenuScenario_PauseMenu.OnBack	inkMenusState.DispatchEvent	it asks our own page whether Esc was for it; nobody else hears that event
 game	PauseMenuGameController.OnSetMenuEventDispatcher	inkMenuEventDispatcher.RegisterToEvent	the same event of ours
-game	*.CreateMappinUIProfile	MappinUIProfile.Create	for the marker kinds we took from the cut multiplayer only: the game places none
-wrap	*.CreateMappinUIProfile	the game's own not run	the same kinds only
-wrap	MappinUIUtils.MappinToTexturePart	the game's own not run	the same kinds only
 wrap	MarketSystem.OnDeattachVendorRequest	the game's own not run	only for a spawned entity that never had a vendor, for which the game's would make one just to mark it gone, in the save (Vendors.reds)
 engine	TandemSystem.OnAttach	engine::PoseSeatCombat	set to 0, off, as the world begins
 engine	TandemStorySystem.OnPlayerAttach	engine::SetApartGigs	the gigs our V did as a guest do not start again in its own world (progression.md, "The graph position"); none, an empty list

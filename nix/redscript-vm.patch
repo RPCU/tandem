@@ -2018,10 +2018,10 @@ index 7d0abb3..215bf2e 100644
  }
 diff --git a/shell/src/solo.rs b/shell/src/solo.rs
 new file mode 100644
-index 0000000..34d4ca0
+index 0000000..573d4d8
 --- /dev/null
 +++ b/shell/src/solo.rs
-@@ -0,0 +1,175 @@
+@@ -0,0 +1,177 @@
 +// redscript-sh BUNDLE TESTS_DIR --solo PLACES: our scripts while nobody plays
 +// with us (vm/src/solo.rs). PLACES (tools/scripts-solo.py), a line each:
 +//   wrap Class.Method   a method of the game's we wrap
@@ -2113,7 +2113,9 @@ index 0000000..34d4ca0
 +    vm.set_live(Some(world));
 +    let _ = ask(plugin, "TandemBench.Role", &0i32.to_le_bytes());
 +
-+    for (at, (wrap, name, givers)) in entries.iter().enumerate() {
++    for (wrap, name, givers) in &entries {
++        // (A place's runs are its own: another place more changes none.)
++        let at = name.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
 +        if !name.contains(&only) {
 +            continue;
 +        }
@@ -2123,7 +2125,7 @@ index 0000000..34d4ca0
 +            continue;
 +        }
 +        crate::apart(name, 120, || {
-+            vm.set_solo(Some(Solo::new(seed + at as u64, added.clone(), known.clone())));
++            vm.set_solo(Some(Solo::new(at.wrapping_add(seed), added.clone(), known.clone())));
 +            let mut failed: HashMap<String, u32> = HashMap::new();
 +            // As the game starts: our services, then our systems.
 +            for method in ["OnLoad", "OnAttach"] {

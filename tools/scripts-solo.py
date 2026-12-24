@@ -16,7 +16,7 @@ tools/scripts-solo.known, a line each with its reason:
             it was given, and hand its answer on
     session it begins a session
     PLACE   Class.Method, or a pattern (*)
-A line nobody needs any more fails too: the list only shrinks by itself.
+A line of a place that is no more fails too; one not seen this time is said.
 
 Usage: tools/scripts-solo.py [--places] [--raw] [PLACE-PART]
   --places  the list given to the script machine
@@ -222,11 +222,15 @@ def judge(seen, only):
         print(f"scripts:solo: {kind}: {what}: {shown}" + (f" and {len(where) - 4} more" if len(where) > 4 else ""))
     # (A part of the places alone cannot say what is no longer needed.)
     idle = [] if only else [r for i, r in enumerate(rules) if i not in used]
+    # Not seen in these runs: said, since a rare one may just not have come up.
+    # Of a place that is no more: wrong.
+    everywhere = {place for _, place, _, _, _ in seen}
+    gone = [r for r in idle if not any(fnmatch.fnmatchcase(p, r[1]) for p in everywhere)]
     for r in idle:
-        print(f"scripts:solo: {KNOWN.name}: nobody needs this line any more: {r[0]} {r[1]} {r[2]}")
+        print(f"scripts:solo: {KNOWN.name}: {'no such place any more' if r in gone else 'not seen this time, still needed?'}: {r[0]} {r[1]} {r[2]}")
     if dead:
         print(f"scripts:solo: never ran to its end, so not seen: {', '.join(dead)}")
-    if bad or idle:
+    if bad or gone:
         print(f"scripts:solo: {len(bad)} thing(s) done to the world with nobody to play with, {ran} places run", file=sys.stderr)
         return 1
     print(f"scripts:solo: alone, {ran} places of ours leave the game to itself but for {len(rules)} known lines")
