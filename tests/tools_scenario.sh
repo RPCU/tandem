@@ -45,6 +45,7 @@ game() { # NAME: a game's side: its commands taken, their lines said
     'test say '*) line "${text#test say }" ;;
     # (As the game's logger at 10 MB.)
     'test rotate') mv "$log" "${log%.log}.1.log" && line rotated ;;
+    'test query car player 1') line "[script] test query: car player 1 = $(cat "$box/$me.car" 2>/dev/null || echo '10.00 20.00 30.00')" ;;
     degraded) line 'degraded: registry: 0 states, 0 fallbacks' && line 'degraded: registry end' ;;
     teleport*)
       read -r x y z _ <<<"${text#teleport }"
@@ -179,6 +180,16 @@ kill "${mirror_pid[$dir/$mark_file]}"
 sleep 0.3
 reject 'a bad word'
 S
+# The car's place asked of both games at once (car_apart), with the log
+# mirrors mark and pmark start running: within the limit, then 45 m apart.
+sc pair-car - '# needs two games' <<'S'
+ensure host
+partner_join
+staged
+mark
+pmark
+car_apart near 10 1
+S
 check() { # NAME WANT-REGEX... : the run's output has each
   local name=$1 want got
   shift
@@ -215,7 +226,11 @@ check rotated-reject 'FAIL: unexpected: .*a bad word' '^  FAILED \('
 check pair 'partner \(while ours reset\): .*test reset: ready' '^  PASS \('
 # The partner not readied (it takes nothing early): all of it again, as before.
 TANDEM_PARTNER_EARLY=0 check pair '^  partner: .*test reset: ready' '^  PASS \('
-[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL3 PASS6 STAGING4 ' ] || {
+check pair-car 'car_apart near: player 1.s car here 10.00 20.00 30.00, on the partner.s game 10.00 20.00 30.00: 0.0 m apart' '^  PASS \('
+echo '55.00 20.00 30.00' >"$box/c.car"
+check pair-car 'FAIL: car_apart near: player 1.s car stands 45.0 m apart on the two games \(limit 10 m\)' '^  FAILED \('
+rm "$box/c.car"
+[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL4 PASS7 STAGING4 ' ] || {
   echo "tools_scenario: run-times.tsv:"
   cat "$HOME/.cache/tandem/run-times.tsv"
   exit 1

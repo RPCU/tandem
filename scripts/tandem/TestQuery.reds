@@ -342,8 +342,10 @@ public class TandemTestQuery {
     } else if Equals(what, "remote") {
       value = TandemRemoteView.Query(game, Equals(arg, "player") ? Cast<Uint32>(StringToUint64(words[4])) : 0u);
     } else if Equals(what, "car") && Equals(arg, "player") && count > 4 {
-      // Our copy of player N's car (driven, or the last it left parked).
-      let body = TandemTraffic.Body(game, system.LastCarOf(Cast<Uint32>(StringToUint64(words[4]))));
+      // Player N's car: our copy (driven, or the last it left parked), or
+      // our own (N our id).
+      let wheels = system.Wheels();
+      let body: ref<GameObject> = IsDefined(wheels) ? wheels.BodyOf(TandemWheels.CarOf(Cast<Uint32>(StringToUint64(words[4]))), system) : null;
       if IsDefined(body) {
         let at = body.GetWorldPosition();
         value = s"\(FloatToStringPrec(at.X, 2)) \(FloatToStringPrec(at.Y, 2)) \(FloatToStringPrec(at.Z, 2))";

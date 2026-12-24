@@ -528,6 +528,9 @@ public:
   // off, registered; a frame our update did not run), by the render step.
   static constexpr std::uint64_t kVehicleViewReuseUs = 1'000;
   sync::VehicleView VehicleOf(proto::PlayerId player, float stepS = -1.f);
+  // The newest state's own velocity in the player's car stream (none: no
+  // stream); read without drawing (TandemNative.RemoteVehicleSpeed).
+  std::optional<proto::Vec3> SaidVehicleVelocity(proto::PlayerId player);
   // Our V's ride (scripts/tandem/Transit.reds), game -> net (newest only);
   // the others' rides, net -> game (latest + count; kind None: none).
   void SubmitLocalTransit(const proto::Transit &transit);

@@ -2722,7 +2722,8 @@ struct VehicleHit {                                  // Event channel
 
 // How a V left a vehicle when it was not a plain exit: jumped out of a car
 // on the move, thrown out by a crash or off a bike, died in the seat, or the
-// vehicle blew up under it. Sent by that V's game (Event channel; the host
+// vehicle blew up under it; and a plain exit (Normal) by its driver from a
+// car still rolling, said for its kExitRolling. Sent by that V's game (Event channel; the host
 // stamps and relays; not kept: it is of the moment), before its Seat says
 // it is on foot. With kExitRolling the car went on without a driver: its
 // game (the one simulating it) keeps sending its VehicleState until it
