@@ -407,6 +407,22 @@ std::optional<net::HostKey> Runtime::HostKey() {
   return key;
 }
 
+std::uint64_t Runtime::SeatToken() {
+  if (const auto key = HostKey())
+    return net::SeatTokenOf(*key);
+  // (HostKey said why: back after a crash, this game is a new player.)
+  static const auto once = [] {
+    std::random_device random;
+    return (std::uint64_t{random()} << 32 | random()) | 1;
+  }();
+  return once;
+}
+
+std::uint64_t Runtime::DealtHereUs(std::uint64_t timeUs) const {
+  const auto now = net::NowUs();
+  return m_clock.Known() ? consistency::DealtHereUs(timeUs, HostNowUs(), now) : now;
+}
+
 namespace {
 // A join code asked of the relays (CheckCode): the whole question, at most.
 constexpr std::uint32_t kCodeCheckMs = 2500;
@@ -1598,16 +1614,19 @@ void Runtime::SubmitPlayerHit(const proto::PlayerHit &hit) {
 }
 
 void Runtime::PushPlayerHit(const proto::PlayerHit &hit) {
+  const auto dealtUs = DealtHereUs(hit.timeUs);
   std::lock_guard _(m_lock);
   if (Admit(m_playerHits.size(), 256, Lost::PlayerHits))
-    m_playerHits.push_back({hit, net::NowUs()});
+    m_playerHits.push_back({hit, dealtUs});
 }
 
 std::vector<proto::PlayerHit> Runtime::TakePlayerHits() {
   std::lock_guard _(m_lock);
-  // Hits that waited behind a loading screen or a stall are not applied:
+  // Hits that waited behind a loading screen, a stall or a cut link (their age
+  // counts from when they were dealt) are not applied:
   // every queued hit at once would kill V the moment the world comes back.
-  if (const auto stale = consistency::DropStale(m_playerHits, net::NowUs(), 1'500'000))
+  if (const auto stale =
+          consistency::DropStale(m_playerHits, net::NowUs(), consistency::kPlayerHitMaxAgeUs))
     log::Info("consistency: {} hit(s) on our V dropped, too old to apply", stale);
   std::vector<proto::PlayerHit> out;
   NoteDepth(14, m_playerHits.size());
@@ -1753,7 +1772,8 @@ void Runtime::PushActionEvent(const ActionEvent &event) {
   // Scripts drain these every frame; a pile-up means nobody is listening.
   if (m_actionEvents.size() < 256) {
     m_actionEvents.push_back(event);
-    m_actionEvents.back().atUs = net::NowUs();
+    if (event.atUs == 0)
+      m_actionEvents.back().atUs = net::NowUs();
   }
 }
 
@@ -1873,7 +1893,8 @@ void Runtime::PushHackEvent(const HackEvent &event) {
   // Scripts drain these every frame; a pile-up means nobody is listening.
   if (Admit(m_hackEvents.size(), 512, Lost::HackEvents)) {
     m_hackEvents.push_back(event);
-    m_hackEvents.back().atUs = net::NowUs();
+    if (event.atUs == 0)
+      m_hackEvents.back().atUs = net::NowUs();
   }
 }
 
@@ -2430,7 +2451,8 @@ std::vector<proto::TrafficStates> Runtime::TakeTrafficStates() {
 }
 
 void Runtime::PushStreetEvent(StreetEvent event) {
-  event.atUs = net::NowUs();
+  if (event.atUs == 0)
+    event.atUs = net::NowUs();
   std::lock_guard _(m_lock);
   if (Admit(m_streetEvents.size(), 2048, Lost::StreetEvents))
     m_streetEvents.push_back(std::move(event));
@@ -2700,7 +2722,8 @@ std::uint64_t Runtime::OwnExplosion(proto::VehicleRef vehicle, bool destroyed) {
 }
 
 void Runtime::PushWheelsEvent(WheelsEvent event) {
-  event.atUs = net::NowUs();
+  if (event.atUs == 0)
+    event.atUs = net::NowUs();
   std::lock_guard _(m_lock);
   if (Admit(m_wheelsEvents.size(), 2048, Lost::WheelsEvents))
     m_wheelsEvents.push_back(std::move(event));

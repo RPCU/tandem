@@ -1760,6 +1760,9 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
                          path->velocity.x, path->velocity.y, path->velocity.z);
     Add("value.range", std::format("{} carries a value out of its range{}", name, what));
   }
+  if (timeUs == 0)
+    if (const auto *dealt = consistency::DealtAt(message))
+      timeUs = *dealt;
   // One clock, the host's: a state stamped far from it was made on another.
   // A reliable one (NpcShotAt: sim-fuzz --players 4, seed 7019, "stamped
   // 3 s behind" across two chaos links that lose a seventh of their

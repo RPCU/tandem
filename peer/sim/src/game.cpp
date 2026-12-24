@@ -138,6 +138,7 @@ bool Game::Connect(std::string &error) {
     if (install.Chance(0.6))
       identity.mods.push_back({.hash = CName(name), .categories = categories, .name = name});
   identity.tellsMods = true;
+  identity.seat = m_options.seed | 1ull << 63; // the same after its "crash"
   const auto &link = m_options.link ? *m_options.link : m_persona.link;
   const bool shaped = m_options.shape && link.Active();
   m_shaper.reset();
@@ -787,6 +788,12 @@ void Game::Step(std::chrono::milliseconds wait) {
     nowUs = net::NowUs();
     m_scene.On(event, nowUs);
     OnEvent(event, nowUs, out);
+    // (A hit a cut link held up is not applied, as in the game.)
+    if (const auto *struck = std::get_if<events::HitByNpc>(&event);
+        struck &&
+        nowUs - consistency::DealtHereUs(struck->hit.timeUs, m_endpoint->PeekHostNowUs(), nowUs) >
+            consistency::kPlayerHitMaxAgeUs)
+      continue;
     m_v.On(event, nowUs, m_scene, out);
     m_social.On(event, nowUs, m_scene, m_v, out);
     m_streets.On(event, nowUs, *m_endpoint, out);

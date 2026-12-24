@@ -310,6 +310,21 @@ TEST_CASE("trace: scrubbed, the names are gone and the replay is the same") {
   CHECK(result.clockOff == 0);
 }
 
+TEST_CASE("trace: a seat token is never written whole, and a return still replays") {
+  auto traces = RecordPair("seat", "partner", "partner", 6, 2.);
+  std::size_t hellos = 0;
+  for (const auto &t : traces)
+    for (const auto &entry : t.entries)
+      if (const auto message = entry.Decoded())
+        if (const auto *hello = std::get_if<proto::Hello>(&*message)) {
+          ++hellos;
+          CHECK(hello->seat != 0);
+          CHECK(hello->seat <= 0xFFFF);
+        }
+  CHECK(hellos == 2); // sent, and heard
+  CHECK(sim::ReplayGolden(traces).Clean());
+}
+
 // The golden set: real sessions' traces (tests/data/traces/NAME/*.ttrace,
 // one session a folder), each replayed through today's core.
 TEST_CASE("trace: the golden traces replay clean") {

@@ -81,7 +81,7 @@ struct HackEvent {
   std::int32_t state{};     // State: proto::HackStep; Status: applied; Car, Traffic: proto::CarHack
   std::int32_t flags{}; // Upload: proto::kUpload*; PlayerHack: proto::kPlayerHack*; Traffic: 1 ours
   float seconds{};      // upload time; Car: how long it lasts
-  std::uint64_t atUs{}; // when it arrived (steady clock): a PlayerHack goes stale
+  std::uint64_t atUs{}; // when it was made, else arrived (steady clock): a PlayerHack goes stale
 };
 
 // Grapples, takedowns, finishers and carried bodies (Takedowns.reds), for
@@ -99,7 +99,7 @@ struct ActionEvent {
   proto::Vec3 direction;
   bool accepted{};
   std::uint8_t reason{};
-  std::uint64_t atUs{}; // when it arrived (steady clock): a Request goes stale
+  std::uint64_t atUs{}; // when it was made, else arrived (steady clock): a Request goes stale
 };
 
 // Fast travel together (scripts/tandem/Travel.reds): an offer to come to
@@ -137,7 +137,7 @@ struct StreetEvent {
   proto::Vec3 vector;        // Hit: the push, or the way it went; Take: its velocity
   proto::NpcId npc{};        // Crime: the victim or the witness
   std::int32_t attack{};     // Crime: gamedataAttackType
-  std::uint64_t atUs{};      // when it arrived (steady clock): hits and crimes go stale
+  std::uint64_t atUs{}; // when it was made, else arrived (steady clock): hits and crimes go stale
 };
 
 // Vehicle combat for the scripts (scripts/tandem/Wheels.reds), net -> game
@@ -163,7 +163,8 @@ struct WheelsEvent {
   float amount{};
   proto::NpcId npc{};
   proto::Vec3 position, vector;
-  std::uint64_t atUs{}; // when it arrived (steady clock): hits, exits, shots go stale
+  std::uint64_t
+      atUs{}; // when it was made, else arrived (steady clock): hits, exits, shots go stale
 };
 
 // NPC proxies use the player-puppet tracks and controller under these ids.
@@ -339,6 +340,11 @@ public:
   bool JoinByHostId(std::string_view id);
   // This game's host key (host.key: made once, at random, when missing).
   std::optional<net::HostKey> HostKey();
+  // This game's seat token (proto::Hello::seat), of its host key: the same
+  // after a crash. With no key kept, one for this run of the game.
+  std::uint64_t SeatToken();
+  // A one-shot's own time (consistency::DealtHereUs) on our clock.
+  std::uint64_t DealtHereUs(std::uint64_t timeUs) const;
   // The Join list's presence: asked of the relay on a thread of its own
   // (QueryPresence), read back by ID (Unknown until it answered).
   // ...and probes the recent hosts joined by address alone (Session::Probe).

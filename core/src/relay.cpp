@@ -303,6 +303,17 @@ HostId HostIdOf(const HostKey &key) {
   return id;
 }
 
+std::uint64_t SeatTokenOf(const HostKey &key) {
+  constexpr std::string_view kLabel{"tandem-seat\0", 12};
+  std::vector<std::uint8_t> message(kLabel.begin(), kLabel.end());
+  message.insert(message.end(), key.begin(), key.end());
+  const auto digest = Sha256(message);
+  std::uint64_t token = 0;
+  for (std::size_t i = 0; i < 8; ++i)
+    token = token << 8 | digest[i];
+  return token == 0 ? 1 : token;
+}
+
 KeepSecret KeepSecretOf(const HostKey &key, std::uint32_t salt) {
   // relay.KeepSecret: SHA-256 of a label, the key and the salt (big-endian).
   constexpr std::string_view kLabel{"tandem-kept-code\0", 17};

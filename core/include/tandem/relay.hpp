@@ -60,6 +60,9 @@ using RelayToken = std::array<std::uint8_t, 32>;
 using HostKey = std::array<std::uint8_t, 16>;
 using HostId = std::array<std::uint8_t, 16>;
 HostId HostIdOf(const HostKey &key);
+// A guest's seat token (proto::Hello::seat), of the same key: the same after a
+// crash, never 0, and neither the key nor the host ID is read from it.
+std::uint64_t SeatTokenOf(const HostKey &key);
 // An open host's kept-code secret (relay.KeepSecret): 14 bytes of SHA-256 of
 // a label, its host key and its salt. With it, a host with no relay token
 // keeps its join code across sessions (RegisterHostOpenKeep, relay.md "Kept

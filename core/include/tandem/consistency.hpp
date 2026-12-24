@@ -152,8 +152,8 @@ private:
 };
 
 // A time-sensitive event (a hit on our V, a shot to draw), kept with when it
-// arrived: after a loading screen or a stall it is worth nothing, and
-// applying a pile of them at once would be wrong (every queued hit at once).
+// was made (DealtHereUs), or arrived when it does not say: after a loading screen or a stall it is
+// worth nothing, and applying a pile of them at once would be wrong (every queued hit at once).
 template <class T> struct Timed {
   T value;
   std::uint64_t atUs{};
@@ -168,6 +168,24 @@ std::size_t DropStale(std::vector<Timed<T>> &items, std::uint64_t nowUs, std::ui
   });
   return before - items.size();
 }
+
+// The host time a one-shot with an age limit was made at (its timeUs), or
+// none for any other message. The endpoint stamps one that says none as it
+// first sends it (StampDealt); a relay passes it as it is.
+const std::uint64_t *DealtAt(const proto::Message &message);
+void StampDealt(proto::Message &message, std::uint64_t hostNowUs);
+// ...on our own clock (what DropStale and the queues count in): a hit a cut
+// link held for 5 s is 5 s old as it arrives. One made ahead of our idea of
+// the host's clock, or with no time, is made now.
+constexpr std::uint64_t DealtHereUs(std::uint64_t timeUs, std::uint64_t hostNowUs,
+                                    std::uint64_t nowUs) {
+  if (timeUs == 0 || timeUs >= hostNowUs)
+    return nowUs;
+  const auto age = hostNowUs - timeUs;
+  return age < nowUs ? nowUs - age : 0;
+}
+// A hit on a V older than this is not applied.
+inline constexpr std::uint64_t kPlayerHitMaxAgeUs = 1'500'000;
 
 // A queue the game thread drains (net thread -> scripts): may an event go
 // in at `depth`? Its cap (`cap`) bounds a queue nobody takes; under it,
