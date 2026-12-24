@@ -1,6 +1,7 @@
 #include "tandem/sim/game.hpp"
 #include "tandem/sim/golden.hpp"
 #include "tandem/sim/looks.hpp"
+#include "tandem/sim/virtual_clock.hpp"
 
 #include "tandem/compat.hpp"
 #include "tandem/rigpose.hpp"
@@ -2099,6 +2100,7 @@ int SimUsage(std::string_view error) {
                "  --players N        sim-fuzz: parties of 3 or 4 (a host, N-1 guests arriving\n"
                "                     in turn, networks by seed, the host quitting and hosting\n"
                "                     again, a game of another release refused); default 2\n"
+               "  --real-time        sim-fuzz: on the machine's clock, not a simulated one\n"
                "  --quiet            sim-fuzz: only each pair's result and what it found\n"
                "  --keep-failed DIR  sim-fuzz: each seed's golden traces and its whole log, the\n"
                "                     games' wire journals in it, under DIR/seed-N, kept for a\n"
@@ -2119,7 +2121,7 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
   GameOptions options;
   double minutes = 5., seconds = 60.;
   std::uint64_t seeds = 10, first = 1;
-  bool roleGiven = false, quiet = false;
+  bool roleGiven = false, quiet = false, realTime = false;
   std::string pairHost, pairGuest; // sim-fuzz --pair HOST:GUEST
   std::size_t players = 2;         // sim-fuzz --players N
   std::optional<proto::Body> body; // sim --body
@@ -2137,6 +2139,10 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
     }
     if (flag == "--quiet") {
       quiet = true;
+      continue;
+    }
+    if (flag == "--real-time") {
+      realTime = true;
       continue;
     }
     if (!flag.starts_with("--")) {
@@ -2217,6 +2223,8 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
   std::signal(SIGTERM, [](int) { g_stop = 1; });
 
   if (command == "sim-fuzz") {
+    if (!realTime)
+      SimulateTime();
     const auto names = PersonaNames();
     Coverage coverage;
     std::uint32_t failed = 0;
@@ -2254,10 +2262,11 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       file << result << '\n';
       for (const auto &finding : findings)
         file << "sim-fuzz:   " << finding << '\n';
-      Log("sim-fuzz:   kept in {}; again: tandem-peer sim-fuzz{} --seeds 1 --first {} "
+      Log("sim-fuzz:   kept in {}; again: tandem-peer sim-fuzz{}{} --seeds 1 --first {} "
           "--seconds {} --pace {} --keep-failed DIR",
-          dir.string(), players > 2 ? std::format(" --players {}", players) : std::string{}, seed,
-          seconds, options.pace);
+          dir.string(), realTime ? " --real-time" : "",
+          players > 2 ? std::format(" --players {}", players) : std::string{}, seed, seconds,
+          options.pace);
     };
     for (std::uint64_t seed = first; seed < first + seeds && !g_stop && players > 2; ++seed) {
       // A party (RunParty): its personas, networks and events by seed. One
