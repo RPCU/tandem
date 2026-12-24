@@ -141,6 +141,11 @@ shown as Items.Preset_Lexington_Default`); the player gets **one notice
   A wrap chains with other mods' wraps of the same method; it breaks only
   under a mod that **replaces** a method tandem wraps (the replacement
   runs instead of the chain, depending on the load order).
+  In a session `TargetShootComponent.HandleBeingShot` and `HandleMissed`
+  (`Shots.reds`) do not call `wrappedMethod`: the game's keep the last
+  shooter's records in the target, unsafely (research `re.md` §13.463). A
+  mod's wrap around ours still runs, one under it or a mod's own
+  replacement does not; with no session the whole chain runs.
 - **`tools/mods-check.py DIR`** (`task mods:check DIR=...`) compares every
   method another mod's redscript wraps or replaces (and CET's `Override`,
   `Observe`), in a game folder or a copy, with tandem's: **conflict** (a

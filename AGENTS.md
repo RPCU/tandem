@@ -96,6 +96,8 @@ cheap ones: `task relay:test` for `relay/`, `task pilot:test` for
 `task scripts:check` for `scripts/` needs the game machine, or its cached base
 (`GAME_HOST=offline.invalid`), as does `task scripts:test`.
 
+`tools/ci-build.py COMMIT` fetches CI's DLL and mock player of a pushed
+commit into the worktree: use it for in-game tests instead of a build.
 `tools/build.sh TASK…` builds where there is room (Git, below), when a
 build must happen outside CI (an in-game test on the game machine).
 `tools/remote.sh TASK…` runs a task on the game machine (more cores, its own

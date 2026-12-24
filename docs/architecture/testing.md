@@ -456,7 +456,10 @@ regression`): every scenario marked `# regression` (passed in game,
   10 MB, the stream goes on, and a mark counted in the new file pointed at
   the copy's old lines, which answered the next check. The game takes a
   command every frame (`System.reds` `HandleCommand`; was twice a second)
-  and `tools/game.sh cmd` sees it taken within 0.05 s (was 0.25 s).
+  and `tools/game.sh cmd` sees it taken within 0.05 s (was 0.25 s): by the
+  log's `command: …` line, said as the game thread takes it (`cmd_fn`). The
+  file gone says nothing: a thread of the plugin's takes it, frozen game or
+  not.
   **Not yet run in game** (2026-11-29). A check on a log is
   `since | has ARGS` (`grep -q ARGS` that reads to the end), never
   `| grep -q`: under `pipefail`, a first match more than 64 KiB before the
@@ -611,7 +614,8 @@ helps:
 
 - `staged` in a scenario, once each V stands where it should and the target
   is there (`stands ours|partner SPOT [METRES] [DEGREES]` reads a V's place
-  back): a failure before it is `STAGING FAILED` (not passed, and told from
+  back; `aim_at_partner ours|partner [NAME]` turns a V's view to the other's
+  chest, within 3 degrees): a failure before it is `STAGING FAILED` (not passed, and told from
   the test's; a start, a reset or a join that fails is always `FAILED`: our
   mod does those), and its seconds are not the test's.
 - `at` and `pat` make a teleport that did not hold again, twice at most (the
@@ -716,6 +720,7 @@ read):
 | `mounted [player N \| puppet]` | `RECORD SLOT ENTITYHASH` of the vehicle our V (player N's puppet, the first remote player's) is mounted in (`MountingFacility`) |
 | `held [player N \| puppet]` | `RIGHT LEFT HOW`: the records in the right and left hand slots of our V (player N's puppet, the first remote player's; `none`: empty; `TransactionSystem`) and `dual` when the game dual wields them (our V: its state machine's `IsDualWielding`; a puppet: two weapons in hand, both tagged `DualWield`), else `single` |
 | `npc ID health` | a shared NPC's health, percent: our own NPC or our proxy |
+| `npc ID position` | where it stands here, our own or our proxy: X Y Z (2 decimals) |
 | `wanted` | our V's wanted level, 0..5 (`PreventionSystem.GetHeatStageAsInt`) |
 | `attitude group NAME` | `V a/b puppet c/d`: the group's relation to V's group / V's to it, then to the first puppet's group / its to it (`AttitudeSystem.GetAttitudeRelation`, the group table; 0 friendly, 1 neutral, 2 hostile) |
 | `attitude npc ID\|fresh\|nearest` | the same between agents (`GameObject.GetAttitudeBetween`), then the NPC's group: a shared NPC's id, the last NPC that came into the world beside a puppet, or the nearest to our V within 60 m |
@@ -1642,8 +1647,46 @@ in game again for a change its recording can stand in for
   with the game), wrefs expiring, timing and frame cost, a protocol bump
   (a message that no longer decodes counts as undecodable: record again).
 
+## Simulated time
+
+`tandem-tests` and `tandem-peer sim-fuzz` run on a clock of their own
+(`peer/sim/include/tandem/sim/virtual_clock.hpp`): a
+wait costs nothing, and thirty seconds of a session take the time its
+endpoints compute. The linker sends the clock readings and waits of the
+program, of core and of ENet to it (`--wrap`, `peer/CMakeLists.txt`); none
+of them is changed. The clock moves only when every thread waits and no
+socket has anything to read, then to the first deadline; a poll that does
+not wait costs 0.2 ms, a reading 0.2 us. The sockets stay real.
+
+- **On the machine's clock**: `TANDEM_TEST_REAL_TIME=1`, a run against a
+  real relay (`tests/relay_loopback.sh`), every other mode of `tandem-peer`,
+  `sim-fuzz --real-time`. A test that measures the machine, or waits for a thread that blocks
+  on something else than time or a socket (a condition variable, a disk),
+  holds a `sim::RealTime`; without it the clock stands still, and after
+  30 s the program ends saying so.
+- **In CI** the suite runs so on every push; the end of its log names the
+  cases that took the machine's clock. On `rc-*` and by hand the job
+  `real clock` runs every case on both clocks (`tools/ci-unit-tests.sh`,
+  slices side by side) and compares them case by case
+  (`tools/ci-verdicts.py`). It does not hold the run's verdict up, but it
+  is read: a final candidate is green on both, and a case that differs is
+  a fault of the case, of core or of the clock.
+- **Never in the game**: the clock is part of `tandem-peer` and
+  `tandem-tests` (`tandem_simulated_time`), not of core, nor of any
+  Windows build (`TANDEM_BUILD_PEER` is off there).
+- **What it does not show**: a machine too slow for its frames, threads
+  that run late or into each other, the system's own delays between a send
+  and its reading: on it nobody is ever late, and a seed draws other losses
+  than on the machine's clock. A test that is about uneven frames or a hitch
+  makes them itself. So a final candidate runs on both clocks, the cases and
+  the fuzz's seeds. The example: party seed 7019 is green on simulated time
+  and red on the machine's (run 51514849075: a guest on a bad link had the
+  host's Welcome 3.2 s late and set its clock by it until the first Pong),
+  one of 200 seeds; the 199 others and every case were alike.
+
 ## Busy machines
 
+(On the machine's clock only; simulated time waits for the machine.)
 The loopback and session tests run real endpoints against the wall clock,
 and they used to fail now and then on a loaded machine (a build beside
 them, three test runs at once, anya at load ~24: a join that took longer
@@ -1720,6 +1763,14 @@ off: …` line (`cmd engine` asked of a running game first) and fails when
 - The game is launched through the Steam already running in anya's Sway
   session (`steam steam://rungameid/1091500` with that session's
   environment). Read `red4ext/logs/tandem-*.log` for the outcome.
+- **`tools/ci-build.py [COMMIT] [--into WORKTREE]…`** puts CI's DLL (`.pdb`
+  too) and CI's `tandem-peer` of a pushed commit in a worktree, in about 70 s
+  (seconds when kept in `~/.cache/tandem/ci-builds`, the last 4): the mock
+  without debug information (7 MB for 1.5 GB) and with a loader NixOS has.
+  It refuses a mock of another `core` or `vendor` than the DLL's
+  (`tests/tools_ci_build.sh`). Prefer it to a build on the game machine
+  beside a game. CI keeps `core-build` one day. Then `TANDEM_PREBUILT=1`,
+  below.
 - `tools/remote.sh TASK…` runs a task on the game machine instead (more
   cores): it syncs the working tree to `~/.cache/tandem/src/<worktree>`
   there, runs the task in devenv in one of that machine's three build slots at low
@@ -1783,9 +1834,10 @@ C++ builds (`AGENTS.md`, Git).
   `scenarios-patterns.py`, `degraded.py lint`),
   `core build (Linux)` (`task build:linux` with GCC 16, the devenv's: the
   tests' seeded links are measured with its libstdc++), then `core tests`
-  in two jobs on its binaries (`unit`: `tandem-tests` in slices side by side,
-  `tools/ci-unit-tests.sh`; `peer and relay scripts`: `tests/peer_*.sh`,
-  `relay-loopback`), and
+  in two jobs on its binaries (`unit`: every case of `tandem-tests` on
+  simulated time, `tools/ci-core-tests.sh`, which fails when a case of
+  `tests/*.cpp` did not run; `peer and relay scripts`: `tests/peer_*.sh`,
+  `relay-loopback`, on the machine's clock), `real clock` (below), and
   `plugin (Windows,
 clang-cl)` (`task build:plugin`: Ubuntu's LLVM 20, the MSVC CRT and
   Windows SDK 10.0.22621 from xwin 0.9.0, cached; `tandem.dll`,
