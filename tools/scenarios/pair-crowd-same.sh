@@ -73,7 +73,15 @@ grep -E '^(== all|== compared|== one-sided|== fewer|  lasting)' "$out/compare-np
 cstatus=0
 python3 tools/street-compare.py "$out/host-lists.log" "$out/partner-lists.log" --near 30 --persist 2 --min-lists "${LISTS:-40}" >"$out/compare-street.txt" 2>&1 || cstatus=$?
 grep -E '^(== compared|== missing|== fewer|  lasting)' "$out/compare-street.txt" | sed 's/^/  /' || true
+# What each game's own lists tell alone: a car twice on one screen (the
+# partner's own on the proxy, 72 lists of pair-crowd-night, 2026-12-23).
+wstatus=0
+for who in host partner; do
+  tools/soak-watch.py "$out/$who-lists.log" >"$out/watches-$who.txt" || wstatus=1
+  sed "s/^/  watch ($who): /" "$out/watches-$who.txt"
+done
 [ "$status" = 0 ] || fail "people: $(grep -m1 -E '^(  lasting|== fewer)' "$out/compare-npcs.txt" | sed -E 's/^(  lasting: |== )//') (one-sided 2 s or more within 30 m of a V, or too few lists compared)"
 [ "$cstatus" = 0 ] || fail "cars: $(grep -m1 -E '^(  lasting|== fewer)' "$out/compare-street.txt" | sed -E 's/^(  lasting: |== )//') (missing 2 s or more within 30 m of a V, or too few lists compared)"
+[ "$wstatus" = 0 ] || fail "a watch of the lists: $(grep -h -m1 '^FAIL' "$out"/watches-*.txt | head -1)"
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'
