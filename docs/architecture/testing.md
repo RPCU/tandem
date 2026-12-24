@@ -81,10 +81,21 @@ plays and its game thread ticks, read over the run's rotated files (a log
 rotates at 10 MB; 2026-12-23 instance c's "playing" line was in its
 oldest file, and the harness stopped a living game); else the game is
 asked a command (`test query world`, taken within 10 s) before it is
-called dead. `stop` of a game that takes no command first keeps its
-evidence in `.cache[/instances/NAME]/stopped/TIME/`: `stall.log`, the
-run's last 300 log lines and, when it last said it played, every thread's
-stack (`bt.txt`).
+called dead.
+**A silent game keeps what it left** (`tools/game.sh crash-evidence`):
+before `stop` stops a game that takes no command or died by itself,
+whatever its log says, and at every failure of a scenario, for each of its
+games. One folder per crash on this machine,
+`~/.cache/tandem/crash-evidence/TIME-INSTANCE/` (game memory: never in
+git; nothing removes them: past 500 MB a warning says the size): `summary.txt`; `process.txt` (alive or gone, each thread's CPU over
+2 s); `bt.txt` (150 s at most, not on a menu or a loading screen);
+`screen.png`; the engine's dump (`Cyberpunk2077.dmp`, `stacktrace.txt`,
+`report.txt`, from the prefix's `REDEngine/ReportQueue`, without the save);
+`kernel.txt`; `log-tail.txt`, `stall.log`, `redgraph.txt`. Once for each
+run of the game. A game that dies outright writes no watchdog line: its
+log still says it plays (2026-12-24, 05:34). `tools/game.sh crash-dumps
+EPOCH` lists and fetches the dumps written since; every sweep ends with it,
+for all its games, and fails when there is one.
 More than two players: `peer2 ARGS…` starts a second mock player beside
 the first (`expect_peer2` reads its log, `.cache/peer2.log`); scenario
 `three-players`. Mock players under the same `--name` are shown as "V (2)",
@@ -552,9 +563,9 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
 - **After a failure**, a game that crashed (`[crash] thread` in the newest
   `red4ext/logs/redgraph-*.log`, or `CrashReporter.exe`) or hangs (the
   newest tandem log does not grow within 20 s of a `coop status` command
-  while the game process lives; a game that runs answers it at once): every
-  thread's backtrace first (`tools/game.sh bt` into the evidence folder,
-  `bt.txt`; REDGraph's lines in `crash.txt`, the output in
+  while the game process lives; a game that runs answers it at once), or is
+  gone: `tools/game.sh crash-evidence` first (above; `bt.txt` copied into
+  the scenario's evidence, REDGraph's lines in `crash.txt`, the output in
   `scenario.log`), then `tools/game.sh stop`; the next `ensure` starts it.
 - **A failed scenario that made a co-op menu choice** (`cmd coop join|pick|host|new`):
   the game is stopped (a `harness:` repair). The choice lasts for the
@@ -627,7 +638,10 @@ helps:
 - The partner of a two-game scenario leaves, is reset and goes to the test
   field while our game resets (`partner_early`), so its join arrives at once;
   anything not done there is done as before in `partner_join`.
-- `task tools:test` runs these steps on folders that answer as games do.
+- `tests/tools_scenario.sh` runs these steps on folders that answer as
+  games do: CI's job "harness (stand-in games)", when `tools/` or it
+  changed. On a machine with real games beside it, it runs in a process
+  namespace of its own (`unshare`) or refuses to.
 
 **Traps** (`tools/scenarios-traps.py`, in `task scenarios:check` and CI):
 what shellcheck does not see and a run on the game machine paid for.
