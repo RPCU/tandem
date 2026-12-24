@@ -584,6 +584,9 @@ in either: `TandemText.Said`, above.
 | `Trade-SideAgreed` | {1} - AGREED | {1} - D'ACCORD | Trade.reds |
 | `Trade-Agree` | Agree to the trade | Accepter l'échange | Trade.reds |
 | `Trade-AgreeBack` | Take back your agreement | Retirer votre accord | Trade.reds |
+| `Trade-Agreeing` | Agreeing... (keeping your side safe) | Accord en cours... (votre part est mise à l'abri) | Trade.reds |
+| `Trade-NotKept` | Not agreed: your V's record could not be written to the disk | Pas d'accord donné : la fiche de votre V n'a pas pu être écrite sur le disque | Trade.reds |
+| `Trade-LeftShort` | A trade from before you left was not finished: you no longer have your side of it | Un échange d'avant votre départ n'a pas été terminé : vous n'avez plus votre part | Trade.reds |
 | `Trade-HintGive` | Eddies you give | Eddies que vous donnez | Trade.reds |
 | `Trade-HintAsk` | Eddies you ask for | Eddies que vous demandez | Trade.reds |
 | `Trade-Declined` | {1} declined to trade | {1} a refusé l'échange | Trade.reds |

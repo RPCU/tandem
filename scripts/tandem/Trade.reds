@@ -72,6 +72,8 @@ public class TandemTradeTable {
   private let m_fixValues: array<Float>;
   private let m_fixAt: Float;
   private let m_trades: Int32;
+  // Our agreement waits for our V's record to be written (as last shown).
+  private let m_agreeing: Bool;
   // Our save lock while our side is held (SaveLock).
   private let m_saveLocked: Bool;
 
@@ -115,11 +117,17 @@ public class TandemTradeTable {
     // back taken with none was gone (Apply and GiveBack had nowhere to put
     // what came, pass 6).
     if IsDefined(player) {
+      this.SettleLeft();
       for event in TandemTrade.TradeTakeEvents() {
         this.On(event);
       }
     }
     this.SaveLock(this.HeldOut());
+    let agreeing = TandemTrade.TradeAgreeing();
+    if NotEquals(agreeing, this.m_agreeing) {
+      this.m_agreeing = agreeing;
+      this.m_dirty = true;
+    }
     this.Restamp();
     if you == 0u || !IsDefined(player) {
       // Out of the session: whatever was open went with it.
@@ -489,6 +497,11 @@ public class TandemTradeTable {
       case 9:
         this.GiveBack();
         break;
+      case 10:
+        this.m_dirty = true;
+        this.Notice("Trade-NotKept", 5.0);
+        TandemNative.Log("trade: our V's record could not be written: our agreement is taken back, nobody heard it");
+        break;
       default:
         break;
     }
@@ -768,9 +781,64 @@ public class TandemTradeTable {
       this.Notice("Trade-Agreed", 3.0);
     } else if this.StillHeld() && TandemTrade.TradeConfirm() {
       this.Hold();
-      TandemNative.Log("trade: we agree to the table: our side is held out of our inventory until the host's word");
+      if TandemTrade.TradeAgreeing() {
+        this.KeepAgreement();
+      }
+      TandemNative.Log(s"trade: we agree to the table: our side is held out of our inventory until the host's word\(TandemTrade.TradeAgreeing() ? " (said once our V's record is written)" : "")");
     }
     this.m_dirty = true;
+  }
+
+  // A guest in the host's world: our agreement goes into our V's record
+  // first (core trade::Keeper), so that a crash after the host's commit
+  // finds it at our return. Not waited for here: said once it is on disk.
+  private func KeepAgreement() -> Void {
+    let record = this.Record();
+    if !IsDefined(record) || !record.PostNow() {
+      TandemTrade.TradeNotWritten();
+    }
+  }
+
+  private func Record() -> ref<TandemVRecord> {
+    let story = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemStorySystem") as TandemStorySystem;
+    let world = IsDefined(story) ? story.HostWorld() : null;
+    return IsDefined(world) ? world.Record() : null;
+  }
+
+  // A commit we hold nothing for: a trade our game left (a crash, a lost
+  // link) before it was applied and answered. Once our V is the one its
+  // record says, it is judged by that record (core trade::Keeper), and
+  // applied if it is ours (its event 8 comes next).
+  private func SettleLeft() -> Void {
+    if !TandemTrade.TradeSettling() {
+      return;
+    }
+    let ready = TandemWorldOverlay.Overlay() || !TandemWorldOverlay.Enabled() || TandemNative.IsHost();
+    let step = TandemTrade.TradeSettle(ready, ready && this.Covers(7));
+    if step == 4 {
+      this.Notice("Trade-LeftShort", 6.0);
+    }
+    // (5 is said again each second until that write.)
+    if step != 0 && step != 5 {
+      let said = ["", "ours, applied now", "applied before: only answered", "not our V's: nothing moves", "ours, but we no longer have our side of it: nothing moves", "applied: answered once our V's record is written"];
+      TandemNative.Log(s"trade: a trade left before its end: \(said[step])");
+    }
+  }
+
+  // All that a side lists is in our inventory now.
+  private func Covers(side: Int32) -> Bool {
+    let player = GetPlayer(this.m_game);
+    let ts = GameInstance.GetTransactionSystem(this.m_game);
+    let count = TandemTrade.TradeItemCount(side);
+    let i = 0;
+    while i < count {
+      let item = TandemTrade.TradeItemAt(side, i);
+      if ts.GetItemQuantity(player, TandemTradeTable.IdOf(item.record, item.seed)) < item.quantity {
+        return false;
+      }
+      i += 1;
+    }
+    return ts.GetItemQuantity(player, MarketSystem.Money()) >= TandemTrade.TradeMoney(side);
   }
 
   // Our side is held for the table, or our withdrawal waits for the host's
@@ -898,9 +966,7 @@ public class TandemTradeTable {
     if TandemNative.IsHost() {
       return;
     }
-    let story = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemStorySystem") as TandemStorySystem;
-    let world = IsDefined(story) ? story.HostWorld() : null;
-    let record = IsDefined(world) ? world.Record() : null;
+    let record = this.Record();
     if IsDefined(record) && TandemWorldOverlay.Overlay() && !record.SaveNow() {
       TandemNative.Log("trade: our V's record could not be written after the trade (written again within 5 s)");
     }
@@ -1074,7 +1140,10 @@ public class TandemTradeTable {
     if pay > 0 {
       ts.RemoveItem(player, MarketSystem.Money(), Min(pay, ts.GetItemQuantity(player, MarketSystem.Money())));
     }
-    if removed > 0 || pay > 0 {
+    if TandemTrade.TradeSettled() {
+      // (Nothing was held: our game had left before the commit reached it.)
+      TandemNative.Log(s"trade: settled at our return: \(removed) stacks and \(pay) eddies given now (\(short) short)");
+    } else if removed > 0 || pay > 0 {
       TandemDegraded.Fallback("trade unheld", s"a commit gave \(removed) stacks and \(pay) eddies we did not hold for it (\(short) short)");
     }
     let taken = this.Receive(3);
@@ -1083,6 +1152,7 @@ public class TandemTradeTable {
       ts.GiveItem(player, MarketSystem.Money(), got);
     }
     this.m_trades += 1;
+    TandemTrade.TradeApplied();
     TandemNative.Log(s"trade: applied with \(this.NameOf(with)): gave \(TandemTrade.TradeItemCount(2)) stacks and \(TandemTrade.TradeMoney(2)) eddies, took \(taken) stacks and \(got) eddies");
     this.Durable();
   }
@@ -1199,6 +1269,9 @@ public class TandemTradeTable {
   }
 
   public func AgreeLabel() -> String {
+    if TandemTrade.TradeAgreeing() {
+      return TandemText.Get("Trade-Agreeing");
+    }
     return TandemText.Get(TandemTrade.TradeWeConfirmed() ? "Trade-AgreeBack" : "Trade-Agree");
   }
 
@@ -1275,6 +1348,13 @@ public class TandemTradeTable {
       this.SetAsks(StringToInt(arg, 0));
     } else if Equals(verb, "agree") {
       this.ToggleAgree();
+    } else if Equals(verb, "still") {
+      // (test) our V's record written no more but for an agreement.
+      let record = this.Record();
+      if IsDefined(record) {
+        record.m_testStill = true;
+        TandemNative.Log("trade: our V's record is written no more (test)");
+      }
     } else if Equals(verb, "cancel") {
       this.Close(2);
     }

@@ -691,6 +691,11 @@ struct Identity {
   // and the tests: yes). A host without it takes nobody; a guest without
   // it is refused (compat::kExpansion*).
   bool expansion{true};
+  // This game answers a commit itself, once it is applied and kept
+  // (trade::Keeper; SendTrade with Applied): said in our Hello
+  // (kHelloSettles). Else the endpoint answers it as it comes (the mock
+  // player and the tests).
+  bool settlesTrades{};
   // The protocol this game speaks: always this build's, but for the mock
   // player's `--protocol N` (a game of another release: its Hello says N,
   // and as a host it takes only guests of N). With oldHelloLayout its
@@ -2498,7 +2503,11 @@ private:
   // event). Every game: the trades whose commit it has applied.
   trade::Table m_trades;
   std::set<proto::TradeId> m_tradesApplied;
+  std::set<proto::TradeId> m_tradesSettled;    // answered Applied by our game (settlesTrades)
+  std::set<proto::PlayerId> m_tradesSettledBy; // host: the guests that settle (kHelloSettles)
   void RouteTrade(const std::vector<trade::Out> &outs, std::vector<SessionEvent> &out);
+  std::string TradeNameOf(proto::PlayerId player) const;
+  void TradesBack(proto::PlayerId player, bool settles, std::vector<SessionEvent> &out);
   void HearTrade(const proto::Message &message, std::vector<SessionEvent> &out);
   // The players in the session whose link is alive at `nowUs`: ourselves,
   // and each guest whose last ping came within trade::kLiveUs (or none yet:
