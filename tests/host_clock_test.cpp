@@ -9,10 +9,12 @@
 #include <doctest/doctest.h>
 
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace std::chrono_literals;
@@ -227,4 +229,114 @@ TEST_CASE("a rejoin stamps nothing with an earlier session's clock, nor its own"
     CHECK(std::llabs(Signed(ask.timeUs) - hostNow) < 500'000);
   }
   CHECK(again->Restamped() == 2); // session one's and our own clock's
+}
+
+namespace {
+// A host of our own, whose answers a test holds back as a lossy link does.
+struct SlowHost {
+  std::unique_ptr<net::Session> session;
+  std::unique_ptr<Endpoint> guest;
+  net::PeerId peer{};
+  std::optional<proto::Welcome> welcome; // made at the Hello, not sent yet
+  std::vector<std::uint64_t> pings;      // not answered yet
+  std::vector<proto::PlayerState> states;
+  int answered{};
+  bool ended{};
+
+  // The host's clock: far from the guest's own, so that none is right by chance.
+  static std::uint64_t Now() { return net::NowUs() + 1'000'000'000; }
+
+  SlowHost() {
+    const auto port = NextPort();
+    std::string error;
+    session = net::Session::Listen(port, 2, error);
+    REQUIRE_MESSAGE(session, error);
+    guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error);
+    REQUIRE_MESSAGE(guest, error);
+    guest->SetCompact(false); // every state goes, whole
+  }
+  void Answer(std::uint64_t pingUs) {
+    session->Send(peer, proto::Pong{pingUs, Now()});
+    ++answered;
+  }
+  bool Pump(std::chrono::milliseconds time, const std::function<bool()> &done) {
+    const auto deadline = std::chrono::steady_clock::now() + time;
+    while (std::chrono::steady_clock::now() < deadline && !done()) {
+      for (const auto &event : session->Poll(1ms)) {
+        if (event.kind != net::Event::Kind::Received)
+          continue;
+        peer = event.peer;
+        if (std::holds_alternative<proto::Hello>(*event.message))
+          welcome = proto::Welcome{.you = 2, .host = 1, .hostTimeUs = Now()};
+        else if (const auto *ping = std::get_if<proto::Ping>(&*event.message))
+          pings.push_back(ping->sentUs);
+        else if (const auto *state = std::get_if<proto::PlayerState>(&*event.message))
+          states.push_back(*state);
+      }
+      for (const auto &event : guest->Update(1ms))
+        ended = ended || std::holds_alternative<events::Ended>(event);
+      // As a game does: its V's state, whenever it may.
+      guest->SendLocalState({.position = {1.f, 2.f, 3.f}});
+    }
+    return done();
+  }
+  double ClockOffS() const {
+    return (static_cast<double>(guest->HostNowUs()) - static_cast<double>(Now())) / 1e6;
+  }
+};
+} // namespace
+
+TEST_CASE("a Welcome 3 s under way: the guest is in once a ping told the host's time") {
+  SlowHost host;
+  REQUIRE(host.Pump(test::Patience(5s), [&] { return host.welcome.has_value(); }));
+  host.Pump(3s, [] { return false; });
+  CHECK_FALSE(host.guest->IsJoined());
+  host.session->Send(host.peer, *host.welcome);
+  // The first ping is lost.
+  REQUIRE(host.Pump(test::Patience(5s), [&] { return !host.pings.empty(); }));
+  host.pings.clear();
+  CHECK_FALSE(host.guest->IsJoined());
+  CHECK(host.states.empty());
+  // What the host says meanwhile is not lost.
+  host.session->Send(host.peer, proto::Roster{{{1, "host"}, {2, "guest"}}});
+  REQUIRE(host.Pump(test::Patience(5s), [&] { return !host.pings.empty(); }));
+  host.Answer(host.pings.back());
+  REQUIRE(host.Pump(test::Patience(5s), [&] { return host.guest->IsJoined(); }));
+  CHECK(std::abs(host.ClockOffS()) < 0.25);
+  CHECK(host.guest->Players().size() == 2);
+  // Its very first state is on the host's clock, and none after it jumps.
+  REQUIRE(host.Pump(test::Patience(5s), [&] {
+    for (const auto ping : std::exchange(host.pings, {}))
+      host.Answer(ping);
+    return host.states.size() >= 5 && host.answered >= 3;
+  }));
+  const auto &first = host.states.front();
+  for (const auto &state : host.states) {
+    CHECK(state.timeUs >= host.welcome->hostTimeUs + 3'000'000);
+    CHECK(state.timeUs >= first.timeUs);
+  }
+  CHECK(std::abs(host.ClockOffS()) < 0.25);
+  CHECK_FALSE(host.ended);
+}
+
+TEST_CASE("a Welcome that came at once is taken at once, with no ping answered") {
+  SlowHost host;
+  REQUIRE(host.Pump(test::Patience(5s), [&] { return host.welcome.has_value(); }));
+  host.session->Send(host.peer, *host.welcome);
+  REQUIRE(host.Pump(test::Patience(5s), [&] { return host.guest->IsJoined(); }));
+  CHECK(host.answered == 0);
+}
+
+TEST_CASE("a late Welcome and no ping ever answered: the guest is in all the same") {
+  SlowHost host;
+  REQUIRE(host.Pump(test::Patience(5s), [&] { return host.welcome.has_value(); }));
+  host.Pump(700ms, [] { return false; });
+  host.session->Send(host.peer, *host.welcome);
+  host.Pump(1s, [] { return false; });
+  CHECK_FALSE(host.guest->IsJoined());
+  REQUIRE(host.Pump(test::Patience(5s), [&] { return host.guest->IsJoined(); }));
+  CHECK(host.answered == 0);
+  // Behind by the Welcome's way at most, not by the wait too.
+  CHECK(host.ClockOffS() < 0.0);
+  CHECK(host.ClockOffS() > -0.7 * test::Slowdown() - 0.5);
 }

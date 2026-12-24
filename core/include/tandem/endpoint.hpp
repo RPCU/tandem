@@ -2002,6 +2002,12 @@ private:
   std::uint64_t SessionStamp(std::uint64_t stampUs);
   std::uint64_t m_bestRttUs{UINT64_MAX};
   std::uint64_t m_lastPingUs{};
+  // When our Hello went, and a Welcome that took too long to tell the clock,
+  // kept until a ping has (IsJoined false until then).
+  std::uint64_t m_helloUs{};
+  std::optional<proto::Welcome> m_lateWelcome;
+  std::uint64_t m_lateWelcomeUs{};
+  void TakeLateWelcome(std::vector<SessionEvent> &out);
   std::uint32_t m_seq{};
   std::uint32_t m_poseSeq{};
   // Netcode (netcode.md): how often our V's streams go, our pose encoder,

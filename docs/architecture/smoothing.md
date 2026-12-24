@@ -30,6 +30,16 @@
   to 199 µs, and no pong over a real link ever counted: a guest's host
   clock stayed the `Welcome`'s, off by the one-way latency. Found by the
   shaped-link test (60 ms off at 40 ms each way; now within 7 ms).
+- **A `Welcome` long under way does not tell the clock.** One that came
+  more than 0.5 s after our `Hello` (resent on a lossy link) is kept, and so
+  is everything after it, until a ping answered within 0.5 s has told the
+  host's time (asked every 0.2 s; after 1 s the best answer so far, after
+  3 s with none the `Welcome`): only then are we in the session, so nothing
+  is stamped or drawn on a wrong clock and nothing jumps after. A quicker
+  `Welcome` is taken at once, as ever. Until 0.5.0 (every release before it)
+  the guest's clock was behind by the `Welcome`'s whole way until the first
+  pong: 3.2 s for 2 s at 15 % loss (`sim-fuzz --players 4`, seed 7019, on
+  the machine's clock).
 - **A game stamps only with its session's clock**
   (`core/include/tandem/host_clock.hpp`). The plugin's copy of the offset
   (`Runtime::FollowClock`, each net pass, before the game's queues are

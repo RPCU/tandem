@@ -25,6 +25,14 @@ constexpr std::uint64_t kPingIntervalUs = 500'000;
 // The clock offset follows the lowest-RTT ping, but forgets it slowly so a
 // route change or a drifting clock is picked up.
 constexpr std::uint64_t kRttForgetUsPerPing = 200;
+// A guest's first clock (OnWelcome): an answer that took longer than this
+// from our question says the host's time worse than kClockJumpUs, which no
+// later correction would slew in. Asked again this often (the referee's
+// pings a second at most), until this long after the Welcome, when the best
+// answer so far does, or this long, when none came at all.
+constexpr std::uint64_t kClockTrustUs = 2 * Endpoint::kClockJumpUs;
+constexpr std::uint64_t kClockAskUs = 200'000;
+constexpr std::uint64_t kClockBestUs = 1'000'000, kClockGiveUpUs = 3'000'000;
 // How long after our world is rebuilt a guest that has not said it saw it
 // has its world requests dropped (proto::Epoch): far longer than a round trip.
 constexpr std::uint64_t kFenceUs = 2'000'000;
@@ -448,6 +456,9 @@ std::vector<SessionEvent> Endpoint::UpdateNow(std::chrono::milliseconds wait) {
       m_session = std::move(session);
       m_hostPeer = 0;
       m_throughRelay = true;
+      m_lateWelcome.reset(); // the direct attempt's
+      m_lateWelcomeUs = 0;
+      m_bestRttUs = UINT64_MAX;
     } else {
       m_ended = true;
       out.push_back(events::Ended{error});
@@ -464,6 +475,16 @@ std::vector<SessionEvent> Endpoint::UpdateNow(std::chrono::milliseconds wait) {
       EndTimeSkip(*lapsed, true, out);
   }
 
+  if (m_lateWelcome && !m_ended) {
+    const auto now = net::NowUs();
+    const auto waited = now - m_lateWelcomeUs;
+    if (waited >= (m_bestRttUs != UINT64_MAX ? kClockBestUs : kClockGiveUpUs)) {
+      TakeLateWelcome(out);
+    } else if (now - m_lastPingUs >= kClockAskUs) {
+      m_lastPingUs = now;
+      Send(m_hostPeer, proto::Ping{now});
+    }
+  }
   if (!IsHost() && IsJoined()) {
     const auto now = net::NowUs();
     if (now - m_lastPingUs >= kPingIntervalUs) {
@@ -2090,6 +2111,7 @@ void Endpoint::OnGuestEvent(const net::Event &event, std::vector<SessionEvent> &
   switch (event.kind) {
   case Kind::Connected:
     m_hostPeer = event.peer;
+    m_helloUs = net::PeekNowUs();
     {
       const proto::Hello hello{.version = m_identity.protocol,
                                .name = m_identity.name,
@@ -2122,6 +2144,23 @@ void Endpoint::OnGuestEvent(const net::Event &event, std::vector<SessionEvent> &
     break;
   case Kind::Received: {
     const auto &message = *event.message;
+    // A Welcome long under way (resent on a lossy link: 3.2 s, sim-fuzz
+    // seed 7019) says a host time that old: we are in once a ping has told
+    // the clock, as if the Welcome came only then.
+    if (const auto *welcome = std::get_if<proto::Welcome>(&message);
+        welcome && !IsJoined() && net::PeekNowUs() - m_helloUs > kClockTrustUs) {
+      if (!m_lateWelcome) {
+        m_lateWelcome = *welcome;
+        m_lateWelcomeUs = net::PeekNowUs();
+      }
+      break;
+    }
+    if (m_lateWelcome && std::holds_alternative<proto::Pong>(message)) {
+      OnGuestMessage(message, out); // the clock
+      if (m_bestRttUs <= kClockTrustUs)
+        TakeLateWelcome(out);
+      break;
+    }
     // The bulk channel (the journal snapshot) can overtake the Welcome on
     // the event channel when a packet is lost: kept until we are in, never
     // dropped. States before it are worth nothing.
@@ -2136,6 +2175,11 @@ void Endpoint::OnGuestEvent(const net::Event &event, std::vector<SessionEvent> &
     break;
   }
   }
+}
+
+void Endpoint::TakeLateWelcome(std::vector<SessionEvent> &out) {
+  const proto::Message welcome = *std::exchange(m_lateWelcome, std::nullopt);
+  OnGuestMessage(welcome, out);
 }
 
 void Endpoint::SetHostCard(const proto::HostCard &card) {
@@ -2429,9 +2473,12 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             m_you = welcome.you;
             m_host = welcome.host;
             m_welcomeFloors = {.npc = welcome.npcFloor, .traffic = welcome.trafficFloor};
-            SetClockOffset(static_cast<std::int64_t>(welcome.hostTimeUs) -
-                               static_cast<std::int64_t>(net::NowUs()),
-                           true);
+            // (A late one: a ping told the clock, TakeLateWelcome.)
+            if (m_bestRttUs == UINT64_MAX)
+              SetClockOffset(
+                  static_cast<std::int64_t>(welcome.hostTimeUs) -
+                      static_cast<std::int64_t>(m_lateWelcomeUs ? m_lateWelcomeUs : net::NowUs()),
+                  true);
             m_clockSinceUs = welcome.hostTimeUs;
             // Sequences start at the host clock's millisecond: a player
             // back under its old id (after a crash) is newer than
