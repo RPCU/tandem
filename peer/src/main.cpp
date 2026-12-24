@@ -45,6 +45,10 @@
 //   path    replays a path saved with --save-path (--path FILE) in a loop,
 //           moved by --offset: your own jumps, ladders and swims, on the
 //           puppet, over the same ground
+//   show    stands 3 m ahead of where your V stood and shows itself, one step
+//           every --show-step seconds: front, side, another jacket, walk,
+//           crouch, crouch-side, its weapon (--hold, else a pistol) from the
+//           front and the side, then down on the ground, for good
 //   idle    only connects and reports
 //
 // Looks, held weapons, shots, seats and cars: mirror and front echo yours
@@ -196,7 +200,7 @@ using tandem::proto::Vec3;
 
 volatile std::sig_atomic_t g_stop = 0;
 
-enum class Mode { Mirror, Ghost, Front, Drive, Course, Path, Metro, Watch, Region, Idle };
+enum class Mode { Mirror, Ghost, Front, Drive, Course, Path, Metro, Watch, Region, Show, Idle };
 
 struct Options {
   bool host{};
@@ -211,6 +215,7 @@ struct Options {
   Vec3 offset{2.f, 0.f, 0.f};
   bool offsetGiven{};            // --offset on the command line (watch: its own default)
   std::optional<float> ahead;    // front: this far ahead, still (no sway, standing)
+  float showStepSeconds{6.f};    // show: each step this long
   std::string recordSessionFile; // join: what the host sends us, for --play-session
   std::string traceFile;         // a golden trace of our endpoint (tandem/trace.hpp)
   std::string playSessionFile;   // host: a real host's recorded session, replayed
@@ -772,7 +777,7 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     Public sessions), by our --name and players\n"
          "  --code CODE        join: the host's join code (needs --relay)\n"
          "  --mode M           mirror | ghost | front | drive | course | path | metro |\n"
-         "                     watch | region | idle (default mirror)\n"
+         "                     watch | region | show | idle (default mirror)\n"
          "  --region-far M     region: start this far from the other V (default 1000)\n"
          "  --region-at X,Y,Z  region: around this point instead of where the other V\n"
          "                     first stood (so two mock players can meet)\n"
@@ -816,7 +821,9 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     or a copy of the other player's look (mirror, front)\n"
          "  --look-keys DIR    where female.keys / male.keys are kept (default\n"
          "                     ~/.cache/tandem/looks): the body keys of a real V,\n"
-         "                     saved from every look heard with keys\n"
+         "                     saved from every look heard with keys. None of its body\n"
+         "                     there: a V as the game's creator starts one (a DIR said\n"
+         "                     here: none, a stand-in body)\n"
          "  --seed N           --look random: the same outfit every time for N\n"
          "  --look-change S    --look random: S seconds after we joined another look, its\n"
          "                     last body key left out (as after a mirror), once\n"
@@ -824,6 +831,7 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     jacket and ours back three times, once more within a\n"
          "                     second, then another outfit whole and ours back\n"
          "  --offset X,Y,Z     mirror: metres added to your position (default 2,0,0)\n"
+         "  --show-step S      show: seconds each step is shown (default 6)\n"
          "  --ahead M          front: stand M metres ahead of your V, still and upright\n"
          "                     (default 3 m, swaying 2 m each way, crouched half the time)\n"
          "  --delay MS         mirror: extra delay before copying (default 0)\n"
@@ -2317,6 +2325,8 @@ Options Parse(int argc, char **argv) {
         options.mode = Mode::Watch;
       else if (value == "region")
         options.mode = Mode::Region;
+      else if (value == "show")
+        options.mode = Mode::Show;
       else
         Usage(std::format("unknown mode {}", value));
     } else if (flag == "--metro-at")
@@ -2327,6 +2337,8 @@ Options Parse(int argc, char **argv) {
       options.seat = std::string(value);
     else if (flag == "--driver-npc")
       options.driverNpc = std::string(value);
+    else if (flag == "--show-step")
+      options.showStepSeconds = std::max(1.f, Number<float>(value));
     else if (flag == "--ahead")
       options.ahead = Number<float>(value);
     else if (flag == "--offset") {
@@ -4386,6 +4398,8 @@ public:
       return Watch();
     case Mode::Region:
       return Region(nowUs);
+    case Mode::Show:
+      return Show(nowUs);
     }
     return std::nullopt;
   }
@@ -4753,6 +4767,55 @@ private:
     return out;
   }
 
+  // --mode show: what our V shows at each step, in turn.
+  static constexpr std::string_view kShown[] = {
+      "front", "side", "jacket", "walk", "crouch", "crouch-side", "pistol", "pistol-side", "down",
+  };
+  std::optional<PlayerState> Show(std::uint64_t nowUs) {
+    if (m_heard.empty())
+      return std::nullopt;
+    if (!m_courseStartUs) {
+      const auto &them = m_heard.back().second;
+      m_courseStartUs = nowUs;
+      m_courseYaw = tandem::sync::YawOf(them.orientation);
+      m_courseOrigin = {them.position.x + m_options.offset.x, them.position.y + m_options.offset.y,
+                        them.position.z + m_options.offset.z};
+    }
+    const float t = static_cast<float>(nowUs - *m_courseStartUs) / 1e6f;
+    const float every = m_options.showStepSeconds;
+    m_showStep = std::min(static_cast<std::size_t>(t / every), std::size(kShown) - 1);
+    const auto shown = kShown[m_showStep];
+    constexpr float kAhead = 3.f, kWay = 1.5f, kSpeed = 1.2f, kPi = std::numbers::pi_v<float>;
+    const float fx = -std::sin(m_courseYaw), fy = std::cos(m_courseYaw);
+    const float rx = std::cos(m_courseYaw), ry = std::sin(m_courseYaw);
+    float side = 0.f, speed = 0.f;
+    float yaw = m_courseYaw + kPi; // facing them
+    if (shown == "walk") {
+      // To the right and back, facing its way (there -pi/2 is the right).
+      const float phase = std::fmod(std::fmod(t, every) * kSpeed, 4.f * kWay);
+      const bool back = phase >= kWay && phase < 3.f * kWay;
+      side = phase < kWay ? phase : back ? 2.f * kWay - phase : phase - 4.f * kWay;
+      speed = back ? -kSpeed : kSpeed;
+      yaw = m_courseYaw + (back ? kPi / 2.f : -kPi / 2.f);
+    } else if (shown.ends_with("side")) {
+      yaw = m_courseYaw + kPi / 2.f;
+    }
+    PlayerState out;
+    out.position = {m_courseOrigin.x + fx * kAhead + rx * side,
+                    m_courseOrigin.y + fy * kAhead + ry * side, m_courseOrigin.z};
+    out.velocity = {rx * speed, ry * speed, 0.f};
+    out.orientation = tandem::sync::FromYaw(yaw);
+    out.stance = shown.starts_with("crouch") ? 1 : 0; // gamePSMLocomotionStates::Crouch
+    return out;
+  }
+
+public:
+  // The step shown now (none before your V was heard).
+  std::optional<std::string_view> Shown() const {
+    return m_showStep ? std::optional(kShown[*m_showStep]) : std::nullopt;
+  }
+
+private:
   std::optional<PlayerState> Front(std::uint64_t nowUs) {
     if (m_heard.empty())
       return std::nullopt;
@@ -4782,6 +4845,7 @@ private:
   const Options &m_options;
   Course m_course;
   std::optional<std::uint64_t> m_courseStartUs;
+  std::optional<std::size_t> m_showStep; // --mode show
   float m_courseYaw{};
   Vec3 m_courseOrigin;
   const char *m_courseWhat{};
@@ -5647,7 +5711,7 @@ int main(int argc, char **argv) {
   // cache, or as soon as a look of its body is heard.
   const auto lookKeysDir = LookKeysDir(options.lookKeys);
   const auto lookSeed = options.lookSeed.value_or(std::random_device{}());
-  auto ownKeys = LoadLookKeys(LookKeysFile(lookKeysDir, options.body));
+  auto ownKeys = tandem::sim::LookKeysOf(options.lookKeys, options.body);
   if (!options.echoLook && !playback && !sessionPlay)
     endpoint->SetLocalAppearance(
         RandomLook(options.body, options.voice, lookSeed, ownKeys, options.lookPieces));
@@ -6181,6 +6245,7 @@ int main(int argc, char **argv) {
     std::uint64_t sentUs{};
     std::optional<std::chrono::steady_clock::time_point> parkedAt;
   } summon;
+  std::string showing; // --mode show: the step shown
   // --look-change: since when we are in, and whether it was sent.
   std::optional<std::chrono::steady_clock::time_point> lookChangeFrom;
   bool lookChanged = false;
@@ -7816,6 +7881,29 @@ int main(int argc, char **argv) {
       if (!togetherSince && endpoint->IsJoined() && endpoint->Players().size() > 1)
         togetherSince = now;
       auto state = puppeteer.Next(tandem::net::NowUs());
+      // --mode show: the step's clothes, weapon, or fall, as it begins.
+      if (const auto shown = puppeteer.Shown(); shown && *shown != showing) {
+        showing = *shown;
+        std::string wears;
+        if (showing == "front" || showing == "jacket") {
+          auto look = tandem::sim::RandomLook(options.body, lookSeed, ownKeys, options.lookPieces);
+          look.voice = options.voice;
+          if (showing == "jacket") {
+            look = tandem::sim::OtherClothes(look, false);
+            endpoint->SetLocalAppearance(look);
+          }
+          wears = ": " + tandem::sim::ClothesNames(look);
+        } else if (showing == "pistol") {
+          endpoint->SetLocalHeld(
+              options.holdRecord.empty()
+                  ? tandem::proto::Held{.right = TweakDBID("Items.Preset_Lexington_Default")}
+                  : ourHeld());
+        } else if (showing == "down") {
+          endpoint->SetLocalHeld({});
+          setLife(1, "--mode show");
+        }
+        Log("show: {}{}", showing, wears);
+      }
       // Down or out: where it fell, still. Reviving: beside the downed V.
       if (ourLife != 0) {
         if (!lying)
