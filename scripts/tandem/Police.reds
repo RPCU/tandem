@@ -233,6 +233,50 @@ public class TandemPolice {
     this.m_answeredAt = -1000.0;
   }
 
+  // (test) "police deed NPC PLAYER": NPC, one of ours, sees that player's V
+  // commit a crime (the game's own stimulus, from the puppet straight to it);
+  // "police saw NPC": how it reacted and whom it fights; "police call NPC":
+  // it calls the police, as its behaviour's CallPolice does.
+  private func DeedCommand(command: String, system: ref<TandemSystem>) -> Void {
+    let words = StrSplit(command, " ");
+    let npc = StringToInt(words[2]);
+    let npcs = system.NpcsSync();
+    let body = IsDefined(npcs) ? npcs.ProxyBody(npcs.EntityOfNpc(Cast<Uint32>(npc))) as ScriptedPuppet : null;
+    if !IsDefined(body) {
+      TandemNative.Log(s"police test: no npc \(npc) here");
+      return;
+    }
+    if Equals(words[1], "deed") {
+      let player = ArraySize(words) > 3 ? StringToInt(words[3]) : 0;
+      let doer = system.PuppetOf(Cast<Uint32>(player));
+      StimBroadcasterComponent.SendStimDirectly(doer, gamedataStimType.CrimeWitness, body);
+      TandemNative.Log(s"police test: npc \(npc) sees a crime of player \(player) (puppet here: \(IsDefined(doer)))");
+    } else if Equals(words[1], "call") {
+      let elsewhere = this.Witnessed(body);
+      if !elsewhere {
+        PreventionSystem.CrimeWitnessRequestToPreventionSystem(this.m_game, body.GetWorldPosition());
+      }
+      TandemNative.Log(s"police test: npc \(npc) called the police: \(elsewhere ? "not on our V" : "on our V")");
+    } else {
+      let ai = body.GetAIControllerComponent();
+      let target: wref<GameObject> = null;
+      if IsDefined(ai) {
+        target = FromVariant<wref<GameObject>>(ai.GetBehaviorArgument(n"CombatTarget"));
+      }
+      let fights = IsDefined(target) ? system.PlayerOfPuppet(target.GetEntityID()) : 0u;
+      let seen = "";
+      let reactions = body.GetStimReactionComponent();
+      if IsDefined(reactions) {
+        let last = reactions.GetReactionCache();
+        for reaction in last {
+          let to = IsDefined(reaction.stimTarget) ? system.PlayerOfPuppet(reaction.stimTarget.GetEntityID()) : 0u;
+          seen += s" \(EnumValueToString("gamedataOutput", Cast<Int64>(EnumInt(reaction.reactionBehaviorName)))) to player \(to),";
+        }
+      }
+      TandemNative.Log(s"police test: npc \(npc) fights player \(fights) (a target: \(IsDefined(target))); reacted:\(seen) end");
+    }
+  }
+
   // (test, tools/game.sh cmd police ...)
   public func Command(command: String, system: ref<TandemSystem>) -> Void {
     let police = this.Prevention();
@@ -242,6 +286,10 @@ public class TandemPolice {
     if StrBeginsWith(command, "police cars ") {
       this.m_carsOn = Equals(command, "police cars on");
       TandemNative.Log(s"police: cars and the AV for the others \(this.m_carsOn ? "on" : "off")");
+      return;
+    }
+    if StrBeginsWith(command, "police deed ") || StrBeginsWith(command, "police saw ") || StrBeginsWith(command, "police call ") {
+      this.DeedCommand(command, system);
       return;
     }
     if StrBeginsWith(command, "police heat") {
@@ -1802,6 +1850,41 @@ public class TandemPolice {
     TandemStreaming.QueuePoint(TandemPointKind.PoliceCause(), officer.GetEntityID(), doer.GetEntityID(), n"", doer.GetWorldPosition(), 0);
   }
 
+  // An officer took `target` as its combat target: vanilla's moment for the
+  // star on our own V, whatever led there. For a remote V only when the
+  // officer had just turned to that V's deed.
+  public static func TookTarget(officer: ref<ScriptedPuppet>, target: ref<GameObject>) -> Void {
+    if officer.IsPrevention() && !target.IsPlayer() && TandemPolice.Answers(officer, target) {
+      TandemPolice.SawCause(officer, target);
+    }
+  }
+
+  // One of its last reactions, begun in the last 20 s, was to an intruder and
+  // `doer` made it (vanilla stamps each with its end: the start and
+  // recentReactionValidTimeStamp).
+  private static func Answers(officer: ref<ScriptedPuppet>, doer: ref<GameObject>) -> Bool {
+    let reactions = officer.GetStimReactionComponent();
+    if !IsDefined(reactions) {
+      return false;
+    }
+    let game = officer.GetGame();
+    let kept = TweakDBInterface.GetFloat(t"AIGeneralSettings.recentReactionValidTimeStamp", 120.0);
+    let since = EngineTime.ToFloat(GameInstance.GetSimTime(game)) + kept - 20.0;
+    let last = reactions.GetReactionCache();
+    for reaction in last {
+      if IsDefined(reaction) && reaction.recentReactionTimeStamp > since && TandemPolice.ToIntruder(reaction.reactionBehaviorName) && TandemPolice.InReaction(game, reaction) == doer {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // An officer's ways into a fight: a crime seen, a throw, a warning not
+  // heeded. A noise looked into or a look is none.
+  private static func ToIntruder(behaviour: gamedataOutput) -> Bool {
+    return Equals(behaviour, gamedataOutput.Intruder) || Equals(behaviour, gamedataOutput.ProjectileInvestigate) || Equals(behaviour, gamedataOutput.Reprimand);
+  }
+
   // The V an NPC reacts to (none: null). A crowd's caller is handed the local
   // V as its target whoever it saw: what it reacted to before is kept for it
   // (m_tandemSaw, OnCrowdCallingPoliceEvent below).
@@ -2160,10 +2243,11 @@ public final static func CombatStartedRequestToPreventionSystem(context: GameIns
   wrappedMethod(context, requester);
 }
 
-// An NPC answers a hostile stimulus by turning on whoever made it; an officer
-// only one it saw (StimFilters.CanTriggerPreventionCombatDirectly: a car
-// rammed or taken, a crime, a fight's hit). On our own V vanilla goes on to
-// the star; on a remote V's puppet that V's game is told.
+// An NPC turns at once on whoever made a hostile stimulus: a driver, or anyone
+// when it is in a workspot. An officer only for some it saw
+// (StimFilters.CanTriggerPreventionCombatDirectly: a car rammed or taken, a
+// crime, a fight's hit). On our own V vanilla goes on to the star; on a
+// remote V's puppet that V's game is told.
 // job thread safe: calls the game's method, reads, and queues
 // (TandemStreaming.QueuePoint).
 @wrapMethod(ReactionManagerComponent)
@@ -2174,6 +2258,20 @@ private final func TryTriggerCombatOrAlertedFromHostileStim(stimEvent: ref<Stimu
     TandemPolice.SawCause(officer, instigator);
   }
   return turned;
+}
+
+// An officer on its feet turns by its behaviour, not at the stimulus: the fight
+// is known when it takes its target.
+// job thread safe: calls the game's method, reads, and queues
+// (TandemStreaming.QueuePoint).
+@wrapMethod(AICombatTargetHelper)
+public final static func SetNewCombatTarget(context: ScriptExecutionContext, target: ref<GameObject>) -> Bool {
+  let taken = wrappedMethod(context, target);
+  let officer = ScriptExecutionContext.GetOwner(context) as ScriptedPuppet;
+  if taken && TandemNative.IsStarted() && IsDefined(officer) && IsDefined(target) {
+    TandemPolice.TookTarget(officer, target);
+  }
+  return taken;
 }
 
 // What a crowd's caller reacted to before the game hands it the local V as

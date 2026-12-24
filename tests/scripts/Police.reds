@@ -33,6 +33,23 @@ public abstract class VmStubsPolice {
 
 // An officer.
 public class VmOfficer extends VmNpc {
+  public let vmReactions: ref<ReactionManagerComponent>;
+
+  public func GetStimReactionComponent() -> ref<ReactionManagerComponent> {
+    return this.vmReactions;
+  }
+
+  // It reacts to `source` now, this way.
+  public func Reacts(source: ref<GameObject>, behaviour: gamedataOutput) -> Void {
+    if !IsDefined(this.vmReactions) {
+      this.vmReactions = new ReactionManagerComponent();
+    }
+    let reaction = new AIReactionData();
+    reaction.reactionBehaviorName = behaviour;
+    reaction.stimTarget = source;
+    this.vmReactions.VmTestReacted(reaction);
+  }
+
   public func IsPrevention() -> Bool {
     return true;
   }
@@ -43,6 +60,13 @@ public class VmOfficer extends VmNpc {
     TandemVmPlace(npc, EntityID.FromHash(hash), new Vector4(6.0, 0.0, 0.0, 1.0), 0.0);
     return npc;
   }
+}
+
+// Kept as vanilla's CacheReaction keeps it: stamped with its end.
+@addMethod(ReactionManagerComponent)
+public func VmTestReacted(reaction: ref<AIReactionData>) -> Void {
+  reaction.recentReactionTimeStamp = EngineTime.ToFloat(GameInstance.GetSimTime(GetGameInstance())) + 120.0;
+  ArrayPush(this.m_reactionCache, reaction);
 }
 
 // A witness, with what it reacts to.
@@ -232,6 +256,37 @@ public class TandemVmTestPolice {
     TandemPolice.SawCause(VmOfficer.New(9605ul), VmScene.Npc(9606ul, t"Character.Test", new Vector4(1.0, 0.0, 0.0, 1.0)));
     TandemPolice.SawCause(VmScene.Npc(9607ul, t"Character.Test", new Vector4(1.0, 0.0, 0.0, 1.0)), partner);
     TandemVmEqualInt(TandemVmTestPolice.TakeCauses(police), 0, "nobody told");
+  }
+
+  // An officer on its feet takes its target once its behaviour has run: the
+  // V it had just turned to for a deed gets the star; one it only looked
+  // into, one of an old deed, and one it fights for an ally's sake do not.
+  public static func TestAStandingOfficersTarget() -> Void {
+    let player: ref<GameObject>;
+    let partner: ref<GameObject>;
+    let police = TandemVmTestPolice.WitnessGame(player, partner);
+    (TandemSystem.Of(GetGameInstance())).m_npcs = new TandemNpcs();
+    TandemVmSet("session", new VmSession());
+    let ally = VmOfficer.New(9611ul);
+    TandemPolice.TookTarget(ally, partner);
+    let curious = VmOfficer.New(9612ul);
+    curious.Reacts(partner, gamedataOutput.Investigate);
+    TandemPolice.TookTarget(curious, partner);
+    let onOurs = VmOfficer.New(9613ul);
+    onOurs.Reacts(player, gamedataOutput.Intruder);
+    TandemPolice.TookTarget(onOurs, partner);
+    TandemPolice.TookTarget(onOurs, player);
+    let late = VmOfficer.New(9614ul);
+    late.Reacts(partner, gamedataOutput.Intruder);
+    TandemVmSetTime(121.0);
+    TandemPolice.TookTarget(late, partner);
+    TandemVmEqualInt(TandemVmTestPolice.TakeCauses(police), 0, "no deed of the partner's: nobody told");
+    let saw = VmOfficer.New(9615ul);
+    saw.Reacts(partner, gamedataOutput.Intruder);
+    saw.Reacts(player, gamedataOutput.Investigate);
+    TandemPolice.TookTarget(saw, partner);
+    TandemVmEqualInt(TandemVmTestPolice.TakeCauses(police), 1, "it saw the partner's deed: told");
+    TandemVmEqualInt(TandemVmGetInt("crimeOf"), 2, "the one who did it");
   }
 
   // The tick's side: every cause queued, taken; the crimes sent so far.

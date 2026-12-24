@@ -7,6 +7,7 @@
 ABaseQuestObjectiveWrapper < AJournalEntryWrapper < ABaseWrapper < IScriptable
 AIActionHelper < IScriptable
 AIActionTarget < IScriptable
+AICombatTargetHelper < IScriptable
 AIDeathReactionsTask < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
 AIHitReactionTask < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
 AISubActionApplyTimeDilation_Record_Implementation < IScriptable

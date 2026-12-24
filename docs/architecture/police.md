@@ -83,15 +83,20 @@ not players. So:
   own hit, or a `Crime` from the owner: `PreventionSystem.TandemCopysOwn`), a
   copy's call to the police never (`CallPolice`): its own game makes it.
 - **An officer that turns on a partner's V nobody hit** gives that V the star
-  single player gives. The game that runs the officer tells: only when the
-  officer answered a hostile stimulus that V made and it saw (the ones
-  vanilla lets an officer fight for, `CanTriggerPreventionCombatDirectly`: a
-  car rammed or taken, a crime, a hit in a fight; a weapon drawn is none of
-  them alone either): `TandemPolice.SawCause`, then `Crime` kind 2 to that
-  player's game, once in 10 s and only at no star. A copy's answer tells
-  nothing, nor does an officer that took a threat or an ally's fight: no deed
-  to name. A stimulus the game broadcasts for its own player only reaches no
-  officer from a puppet, and gives no star.
+  single player gives. The game that runs the officer tells, when the officer
+  answers a deed of that V's: at once, for a stimulus vanilla lets an officer
+  fight for directly (`CanTriggerPreventionCombatDirectly`: a car rammed or
+  taken, a crime, a hit in a fight; `TandemPolice.SawCause`), or when it takes
+  that V as its combat target within 20 s of a reaction to it as an intruder,
+  to its throw, or of a warning to it (`TookTarget`, from vanilla's last five
+  reactions). Then `Crime` kind 2 to that player's game, once in 10 s and only
+  at no star. A copy's answer tells nothing, nor does an officer that took a
+  threat or an ally's fight, or only looked into a noise: no deed to name.
+- **Known limit** (read in the code). A partner's gunshot that hits nobody
+  gives no star from an officer that hears it: vanilla has officers look into
+  a shot that is not the local player's (`ProcessReactionOutput`), so ours
+  does not turn. A stimulus the game broadcasts for its own player only
+  reaches no officer from a puppet either.
 - **Known limit** (read in the code). Our own V can lose a witness's star when
   only the attack's instigator names it and it did nothing for 10 s: a grenade
   that hurts nobody, a caller slow to its phone, a body found later (vanilla

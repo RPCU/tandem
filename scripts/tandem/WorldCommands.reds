@@ -101,7 +101,8 @@ public abstract class TandemWorldCommands {
       }
     } else if StrBeginsWith(command, "police") {
       // (test) "police report", "police heat N" (our V wanted at N stars,
-      // the quests' own way), "police calm".
+      // the quests' own way), "police calm", "police deed|saw|call NPC"
+      // (Police.reds DeedCommand).
       if IsDefined(system.m_police) {
         system.m_police.Command(command, system);
       }

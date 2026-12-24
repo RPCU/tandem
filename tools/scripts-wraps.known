@@ -6,6 +6,7 @@ AIActionHelper.TryChangingAttitudeToHostile d757da171e69 2.51
 AIActionTarget.BossThreatCalculation 43f815b4501c 2.51
 AIActionTarget.RegularThreatCalculation 49efabfc5b36 2.51
 AIActionTarget.UpdateThreatsValue 7f13374b1801 2.51
+AICombatTargetHelper.SetNewCombatTarget f62b26db1749 2.51
 AIDeathReactionsTask.PlayHitReactionAction 2a41717c0709 2.51
 AIHitReactionTask.SendDataToAnimationGraph 923bdf960fa9 2.51
 AISubActionApplyTimeDilation_Record_Implementation.Activate fc0666d4d56e 2.51
