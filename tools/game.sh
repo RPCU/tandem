@@ -1342,6 +1342,20 @@ dump_folder() { # NAME: where it is kept here
   at=$(sed -nE 's/^Cyberpunk2077-([0-9]{8})-([0-9]{6})-.*/\1-\2/p' <<<"$1")
   echo "$crash_home/${at:-$1}-$instance"
 }
+# The newest 20, 500 MB in all (CRASH_KEEP, CRASH_KEEP_MB): the oldest go as
+# a new one is written, never the newest, and only folders named as these.
+crash_prune() {
+  local name n=0 all=0 size
+  while read -r name; do
+    [[ $name =~ ^[0-9]{8}-[0-9]{6}-[A-Za-z0-9_]+$ ]] && [ ! -L "$crash_home/$name" ] || continue
+    n=$((n + 1))
+    size=$(du -sk "$crash_home/$name" 2>/dev/null | cut -f1)
+    all=$((all + ${size:-0}))
+    if ((n > 1)) && ((n > ${CRASH_KEEP:-20} || all > ${CRASH_KEEP_MB:-500} * 1024)); then
+      rm -rf -- "${crash_home:?}/$name"
+    fi
+  done < <(find "$crash_home" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort -r)
+}
 # (Not the save and its picture the engine puts beside it; nothing over 20 MB.)
 dump_fetch() { # NAME: into its folder, once
   local to
@@ -1349,6 +1363,7 @@ dump_fetch() { # NAME: into its folder, once
   [ ! -s "$to/stacktrace.txt" ] || return 0
   mkdir -p "$to"
   remote_for 60 "cd '$report_queue/$1' && find . -type f -size -20M ! -name sav.dat ! -name screenshot.png ! -name 'metadata.*' -print0 | tar -cf - --null -T -" 2>/dev/null | tar -xf - -C "$to" 2>/dev/null || true
+  crash_prune
 }
 # crash-dumps EPOCH: each dump written since, fetched, a line each (the end
 # of a sweep: a crash the scenario's own verdict does not tell).
@@ -1437,6 +1452,7 @@ REMOTE
     echo "backtrace: $stacks threads; last log line: $last"
   } >"$out/summary.txt"
   [ -z "$owner" ] || echo "$owner $out" >"$cache/crash-evidence.last"
+  crash_prune
   echo "crash-evidence: $out"
   cat "$out/summary.txt"
 }
