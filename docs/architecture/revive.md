@@ -93,14 +93,15 @@
   it for 120 s** (since it went down or the last revive stopped: a partner
   who cannot reach it, a scene, away from the keyboard) our V is out and
   gets up beside a partner by the respawn's rules, "You are out" (scenario
-  `revive-giveup`). Until then a line under the game's warning line
-  counts them, the seconds twice the words' size, light on dark: "Back up
-  beside NAME in 115 s" ("a partner" when several are up), and under it "A
-  partner can revive you sooner" (`TandemRevive.CountDown`, core
-  `revive::DownLeft`, `TandemPartyHud.DownNote`, `TimeLine.reds`; scenario
-  `revive-countdown`; passed 2026-12-24, its first look, thin red text on the
-  bar, replaced the same day, not run since). A downed partner's entry shows
-  what is left of our revive in the same look. A revive clears it, and the
+  `revive-giveup`). Until then the game's own warning bar counts
+  them, "You are down. Up beside NAME in 112 s" ("a partner" when several
+  are up), after "You are down. NAME can revive you" had its 5 s
+  (`TandemRevive.CountDown`, core `revive::DownLeft`, `DownBar.reds`: raised
+  once, then only its text changed, for the bar plays its sound and unfolds
+  at every message; another message there keeps its time, ours comes back; the
+  game holds back its item and XP toasts while the bar is up). Scenario
+  `revive-countdown`: the rule, and the line by day, at night and with a name
+  of 16 W (two lines), seen in game 2026-12-24; its French not yet. A revive clears it, and the
   120 s start again when it stops; with nobody up there is nothing to count.
   Not the game's HUD bar: it writes a percentage and plays its loading sound
   (`HUDProgressBarController`), for two minutes here. **Leaving is no way out of

@@ -57,6 +57,11 @@ public func VmTestMenus(game: GameInstance, times: ref<TimeSystem>) -> Void {
   }
 }
 
+@addMethod(TandemTime)
+public func VmTestActive(times: ref<TimeSystem>) -> String {
+  return this.Active(times);
+}
+
 public class TandemVmTestTimeMenus {
   private static func Begin(host: Bool, others: Int32) -> ref<VmTimes> {
     VmScene.Reset();
@@ -112,5 +117,17 @@ public class TandemVmTestTimeMenus {
     TandemVmTestTimeMenus.Begin(false, 1);
     TandemVmAssert(!TimeDilationHelper.SetTimeDilationWithProfile(null, "radialMenu", true, true), "refused");
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "the radialMenu menu would slow the shared world: refused"), "said");
+  }
+
+  // What `time speed` says of a world: the menus' slow motions by name, one
+  // no script can name as such.
+  public static func TestWhatSlowsAWorld() -> Void {
+    let times = TandemVmTestTimeMenus.Begin(false, 1);
+    let time = new TandemTime();
+    TandemVmEqualStr(time.VmTestActive(times), "no slow motion on", "none");
+    times.Put(n"engineOwn", 0.05);
+    TandemVmAssert(StrContains(time.VmTestActive(times), "no reason scripts know"), "the engine's own");
+    times.Put(n"VendorStash", 0.0);
+    TandemVmAssert(StrContains(time.VmTestActive(times), "VendorStash 0"), "a shop's");
   }
 }

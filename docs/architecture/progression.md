@@ -1140,7 +1140,8 @@ overturn there):
   (`AskSave`; `dry` taken at once, a checkpoint's save counted as written);
   `cmd vendor`
   the vendors' proxies and their answer, `vendor near` / `goto` our own
-  nearest vendor, `vendor open` / `close` the shop.
+  nearest vendor, `vendor open` / `close` the shop, `vendor own` the screen of a vendor of our
+  own world, `vendor trunk` the storage screen of the vehicle V sits in.
 - Save progression: `tests/vrecord_test.cpp` (whose record by the save's
   stamps, versions 1 to 4, another patch's record, the session that goes on
   with a record, the vehicles and boosts, the last-good copy, and "v

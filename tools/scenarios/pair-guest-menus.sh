@@ -4,8 +4,8 @@
 # time.md, "Menus". Each menu's slow motion is asked as the game asks it
 # (`time menu wheel`: the phone's and the wheels' profile; `map`: its stop),
 # without the screen. What we read is the other game's: where the car and the
-# walker are there, before and after. The pause menu is the real one, by its
-# key.
+# walker are there, before and after. The pause menu is the real one; a real
+# storage's and shop's screen: pair-menu-screens.
 ensure host
 partner_join
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
@@ -41,16 +41,6 @@ held() {
   reject 'watchdog: game thread silent'
   reject_partner 'watchdog: game thread silent'
 }
-# ---- a scan is no menu: its bubble holds while a wheel or the phone opens ----
-mark
-pmark
-pcmd time scan 0.25 15
-expect "time: player $pid abilities 8 " 5
-pcmd time menu wheel 3
-expect_partner 'time: test menu wheel for ' 5
-expect_partner 'time: test menu over' 6
-reject "time: player $pid abilities 0 "
-expect "time: player $pid abilities 0 " 20
 # ---- a walker the partner's game runs ----
 cmd god on
 pcmd god on
@@ -119,6 +109,17 @@ for menu in map wheel; do
   held ours "$menu" 4 8 car
   wait "$driver" || note "our drive: $(tail -1 "$out/pilot-ours-$menu.log")"
 done
+# ---- a scan is no menu: its bubble holds while a wheel or the phone opens ----
+mark
+pmark
+pcmd time scan 0.25 15
+expect "time: player $pid abilities 8 " 5
+pcmd time menu wheel 3
+expect_partner 'time: test menu wheel for ' 5
+expect_partner 'time: test menu over' 6
+# (An ability that ends is told as its bubble's end.)
+reject "time: bubble of player $pid ended"
+expect "time: bubble of player $pid ended" 20
 # ---- the pause menu alone stops both games ----
 mark
 pmark

@@ -1,19 +1,12 @@
-name: core objects (throwaway, red runs)
+name: red runs (throwaway)
 on:
   push:
     branches: [core-tests-redruns]
 jobs:
   core:
-    # task test, split: this job builds (some 4 minutes cold) and hands the
-    # binaries to core-test, whose shards run the tests side by side (some 9
-    # minutes of real-time sessions in a row).
-    name: core build (Linux)
+    name: red runs
     runs-on: ubuntu-latest
-    timeout-minutes: 120
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    # GCC 16, as in devenv: libstdc++'s distributions changed in 16
-    # (generate_canonical), and the tests' seeded links (quality_test,
-    # shaping_test) are measured with them; GCC 14's draw other links.
+    timeout-minutes: 60
     env:
       CC: gcc-16
       CXX: g++-16
@@ -21,54 +14,18 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
-          fetch-depth: 0 # the build is named after the commit (core/CMakeLists.txt)
-
-      # Swap, ccache, CMAKE_BUILD_PARALLEL_LEVEL from the runner's memory.
+          fetch-depth: 0
       - uses: ./.github/actions/build-host
-
-      # relay-loopback builds the relay with Go and runs sessions through it.
-      - uses: actions/setup-go@v7
+      - uses: ./.github/actions/toolchain
         with:
-          go-version-file: relay/go.mod
-          cache: false
-
-      # Each apt try has its limit, as the test shards' (a mirror that
-      # stops answering held this step 29 minutes, 2026-12-23).
-      - name: Install the toolchain
-        run: |
-          for try in 1 2 3 4; do
-            if sudo timeout -k 10 150 apt-get -o Acquire::http::Timeout=20 update &&
-              sudo timeout -k 10 240 apt-get -o Acquire::http::Timeout=20 install -y \
-                --no-install-recommends g++-16 ninja-build; then
-              exit 0
-            fi
-            echo "::warning::apt: try $try failed"
-            sudo dpkg --configure -a
-          done
-          exit 1
-
-      # A new key each run, the newest earlier one restored: the cache
-      # follows the tree. Saved even when the build fails, so a rerun
-      # starts from what did compile.
-      - uses: actions/cache/restore@v6
+          packages: g++-16 ninja-build
+      - uses: ./.github/actions/ccache-restore
         with:
-          path: ${{ runner.temp }}/ccache
-          key: ccache-linux-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ccache-linux-
-
-      # task test
-      - name: Configure
-        run: cmake --preset linux
-
-      - name: Build
-        run: cmake --build --preset linux
-
-      - name: As it is
-        run: .github/red.sh now
-      - name: Without the two changes
-        run: |
+          name: linux
+      - run: cmake --preset linux && cmake --build --preset linux --target tandem-tests
+      - run: .github/red.sh now
+      - run: |
           git apply -R .github/port.patch
-          sed -i 's/^  return unexplained;$/  return 1.f;/' core/src/timebubble.cpp
           git diff | cat
-          cmake --build --preset linux
+          cmake --build --preset linux --target tandem-tests
           .github/red.sh old

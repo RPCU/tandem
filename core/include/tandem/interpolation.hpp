@@ -70,6 +70,10 @@ public:
   static constexpr float kBlendSeconds = 0.1f;
   static constexpr float kMaxBlendM = 3.f;
   static constexpr float kBlendSpeed = 1.5f; // m/s at most: no faster than a walk
+  // Our own game stood still this long (a hitch) or did not ask (the body not
+  // drawn): what the guess was off by is put right in the frame after, which
+  // jumps anyway, not faded: a runner 2 m behind took over a second.
+  static constexpr std::uint64_t kHitchUs = 150'000;
   // Asked again this soon (the scripts and the controller each ask once a
   // frame): the view already computed.
   static constexpr std::uint64_t kSameFrameUs = 1'000;

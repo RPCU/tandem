@@ -16,7 +16,9 @@
 //                         worlduiEntryVisibility, 2 forced hidden)
 //   revive note           the line a downed V reads, how long before it gets
 //                         up by itself, as it is on screen
-//   revive wide           how wide that line is, in the HUD's 3840
+//   hud rects             the down line's text and the party list's, as
+//                         laid out: "NAME LEFT TOP RIGHT BOTTOM", "|"
+//                         between; the bar's in its own widget's units
 //   hour                  the game's hour of the day, 0 to 23
 //   stamina               our V's stamina, percent (2 decimals)
 //   dilation              yes: time dilation is on in our game (a
@@ -101,6 +103,11 @@
 //                         TYPE NAME: TEXT" each (" | " between); own: the
 //                         game's line under its real id (its voice played
 //                         here), stand-in: tandem's copy of another game's
+//   choices               what the game's choice board shows
+//                         (UIInteractions.DialogChoiceHubs): "N option(s)
+//                         in H hub(s), R repeated: ID K[*] | …", R the
+//                         options standing there a second time, * the
+//                         active hub
 //   prop HEX              a placed prop (its entity's id in hex) in our
 //                         world: "X Y Z HOW kinematic B entity X Y Z", its
 //                         first physical mesh's body (2 decimals), HOW held
@@ -173,9 +180,13 @@ public class TandemTestQuery {
       TandemNative.Log(s"test query: \(StrAfterFirst(command, "test query ")) = \(TandemTestQuery.Walk(game, command))");
       return;
     }
-    // "test query subtitles": Listen.reds.
+    // "test query subtitles", "test query choices": Listen.reds.
     if StrBeginsWith(command, "test query subtitles") {
       TandemListen.Subtitles(game);
+      return;
+    }
+    if StrBeginsWith(command, "test query choices") {
+      TandemListen.Choices(game);
       return;
     }
     let words = StrSplit(command, " ");
@@ -206,15 +217,13 @@ public class TandemTestQuery {
     } else if Equals(what, "restrictions") {
       value = TandemRevive.Restrictions(game);
     } else if Equals(what, "revive") && Equals(arg, "note") {
+      value = TandemDownBar.Read();
+    } else if Equals(what, "hud") && Equals(arg, "rects") {
       let presence = TandemPresenceSync.Of(game);
       let hud = IsDefined(presence) ? presence.Hud() : null;
       if IsDefined(hud) {
-        value = hud.DownText();
+        value = hud.Rects();
       }
-    } else if Equals(what, "revive") && Equals(arg, "wide") {
-      let presence = TandemPresenceSync.Of(game);
-      let hud = IsDefined(presence) ? presence.Hud() : null;
-      value = IsDefined(hud) ? s"\(RoundF(hud.DownWide()))" : "none";
     } else if Equals(what, "hour") {
       value = s"\((TandemWorld.GameSeconds(game) % 86400) / 3600)";
     } else if Equals(what, "stamina") {
