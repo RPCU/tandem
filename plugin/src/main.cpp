@@ -20,6 +20,7 @@
 #include "engine/riders.hpp"
 #include "engine/scenes.hpp"
 #include "engine/scenetest.hpp"
+#include "engine/slots.hpp"
 #include "engine/storychoices.hpp"
 #include "engine/trace.hpp"
 #include "engine/turret.hpp"
@@ -280,6 +281,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     tandem::plugin::campaign::SetFile(files.campaigns);
     tandem::plugin::ConfigureComms(runtime.config);
     log::SetLevel(static_cast<log::Level>(runtime.config.logLevel));
+    log::SetCodesWhole(runtime.config.test);
     // A test game logs each slow tick on its own line (perf.hpp).
     tandem::plugin::Perf::Get().SetSlowTicks(runtime.config.test);
     if (const auto text = Environment(tandem::instance::kPortVariable); !text.empty()) {

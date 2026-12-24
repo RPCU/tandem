@@ -2001,3 +2001,38 @@ held no weapon, melee 0`, every report). [2.51-offline]
   `seat_front_left` to find no NPC: hidden on a bike a puppet rides. Its
   use goes through `gamevehicleVehicleMountableComponent.MountEntityToSlot`
   (289309), the vehicle's one door for it. [2.51-offline]
+
+### 13.471 A passenger may scan and quickhack: nothing in 2.51's scripts, TweakDB or input files refuses it (2026-12-24, `final-2.51.reds`, `tweakdb_ep1.bin` and the install's `r6/config/inputContexts.xml` read; seen in game the same night)
+
+- **Keys.** The contexts `VehiclePassenger` and `VehicleCombat` (leaning
+  out) both include `VisionActions` (`VisionHold`, `VisionToggle`, `Ping`).
+  The input machine's `vehiclePassengerContext.transitionTo` and
+  `vehicleCombatContext.transitionTo` hold `allUIContexts` (TweakDB
+  `playerStateMachineInputContext.<state>.transitionTo`, an array of
+  strings), as the driver's do; `UiQuickHackPanelContextDecisions` refuses
+  only the vehicle states 1 (driving) and 6 (driver combat), which have
+  contexts of their own, and gives `UI_QuickHackPanelLocomotion`, without
+  `Exit`: the key that accepts a hack (F, X on a pad) leaves the car only
+  when no panel is open. [2.51-offline]
+- **Restrictions.** The scanner is stopped by a status effect tagged
+  `NoScanning` (`UpdateNoScanningRestriction`), the panel by one tagged
+  `NoQuickHacks` or a scene tier of 3 to 5
+  (`QuickhackModule.IsQuickhackBlockedByScene`); a seat's own
+  (`SetVehicleStatusEffects`: `DriverCombatFirearms`,
+  `DriverCombatBikeWeapons`, `NoWeapons`; `Firearms` while leaning out,
+  §13.432) carry neither tag. [2.51-offline]
+- **Lists.** `ScriptedPuppet` and `Device` build theirs without asking
+  about a seat; `VehicleComponentPS.GetQuickHackActions` leaves out Take
+  Control for a V in any vehicle, needs `Intelligence_Right_Milestone_1` and
+  `player.vehicleQuickHacks.maxRange` (100 m) for the rest. [2.51-offline]
+- **Time.** `TimeDilationFocusModeDecisions.ShouldActivate` refuses only the
+  vehicle state 4 (getting in or out): a passenger's scanner slows the world
+  to 0.03 and V to 0.1 as on foot. [2.51-offline]
+- **In game** (2026-12-24 00:39, a passenger in a partner's standing car
+  copy, `tools/pilot` holding Tab and pressing F): the scanner opened, and
+  three programs of the panel uploaded one after the other to an NPC 11.5 m
+  ahead through the windscreen; the world at 0.03 meanwhile. The
+  scanner's target was the NPC, while `GetLookAtObject(player, false,
+false)` answered V's own car at 0.52 m, and with line of sight and
+  transparent things ignored (`true, true`) nothing. A side window, a
+  moving car, a car or a camera as the target: not seen. [2.51-tested]

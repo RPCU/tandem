@@ -75,7 +75,9 @@ workspot`). Teleported from the seat, V landed still in its workspot
   (`tools/game.sh cmd regroup jump X Y Z`: such a teleport). **A guest that
   stood beside the host** (grouped, within 40 m in the last 8 s:
   `NoteBeside`) is not asked: it goes along at once (`TakenAlong`, the
-  user's rule of 2026-11-21: shared play resumes with no prompt), the
+  user's rule of 2026-11-21: shared play resumes with no prompt; once
+  there, one line says why, "The story took NAME elsewhere, and you with
+  them", 2026-12-24, not run: scenario `pair-along-line`), the
   join's usual way with every move behind the fast travel's loading
   screen, any hop over 4 m too (2026-11-27: no black of our own,
   `Curtain.reds`, before it any more); the game's fast

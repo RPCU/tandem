@@ -230,10 +230,7 @@ class Inputs:
             for _, _, pattern in self.patterns[path]:
                 chars.update(pattern)
         self.alphabet = self.sp.Alphabet(chars)
-        self.index, self.own = {}, {}
-        for n, f in enumerate(game):
-            for g in f.grams:
-                self.index.setdefault(g, []).append(n)
+        self.finder = self.sp.Finder(game, self.alphabet)
 
     def closure(self, names):
         used, todo = set(), set(names)
@@ -288,18 +285,8 @@ class Inputs:
         if not runs:
             return set()
         trigrams = set().union(*(sp.grams(run) for run in runs))
-        score = {}
-        for g in trigrams:
-            for n in self.index.get(g, ()):
-                score[n] = score.get(n, 0) + 1
-        pat = sp.compile_regex(regex, alphabet, True)
+        pat = sp.Pattern(regex, alphabet)
         first_word = 0 if any(": " in run for run in runs) else alphabet.all & ~alphabet.bit(" ")
-        wanted = len(trigrams) / 4
-
-        def answers(f):
-            if f.nfa is None:
-                f.nfa = sp.compile_regex(f.regex, alphabet, False)
-            return sp.intersect(f.nfa, pat, first_word)
 
         def place(f):
             return re.split(r"[: ]", f.where, maxsplit=1)[0]
@@ -307,27 +294,23 @@ class Inputs:
         # Every format that writes the pattern's words itself (each of its
         # literal runs in the format's own text, not made of its values).
         hits = set()
-        for n, k in score.items():
+        for n in sp.numbers_of(sp.at_least(self.finder.shown.counts(trigrams), len(trigrams))):
             f = formats[n]
-            if k < wanted or not all(run in f.text for run in runs):
-                continue
-            if place(f) not in hits and answers(f):
+            if all(run in f.text for run in runs) and place(f) not in hits and f.reads(pat, first_word):
                 hits.add(place(f))
         if hits:
             return hits
-        # Else the one tools/scenarios-patterns.py takes (a value in the
-        # pattern: a record's name, a number).
-        candidates = []
-        for n, k in score.items():
-            if k < wanted and k >= 5 and n not in self.own:
-                self.own[n] = sp.own_grams(formats[n])
-            if k >= wanted or k >= 5 and self.own[n] <= trigrams:
-                candidates.append(n)
-        visible = {n: len(trigrams & formats[n].shown) for n in candidates}
-        for n in sorted(candidates, key=lambda n: (-visible[n], -score[n], len(formats[n].regex))):
-            if answers(formats[n]):
-                return {place(formats[n])}
-        return set()
+        # Else (a value in the pattern: a record's name, a number) those that
+        # can give it, the likeliest first, down to one that needs no long
+        # value for it: a line whose values can be hundreds of texts gives
+        # many patterns, and is no proof that it writes this one (29 lists
+        # lost their real writer to such a line, 2026-12-24).
+        for n in self.finder.ordered(trigrams):
+            if formats[n].reads(pat, first_word):
+                hits.add(place(formats[n]))
+                if not sp.NAME.search(formats[n].regex):
+                    break
+        return hits
 
     def of(self, name):
         """{path: why} of one scenario's inputs."""

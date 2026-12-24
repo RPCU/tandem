@@ -232,6 +232,7 @@ names of `engine-access.md`.
 | `trade unheld` | degraded | fallback | `Trade.reds` (`Apply`) | a commit giving items the seat did not hold for it: never by the seat's rules (`trade::Settle`, [`trade.md`](trade.md)) |
 | `look not received` | degraded | fallback | `System.reds` `StandIn` ("no look received") | a stand-in body; the mock player's case (allowed in every scenario) |
 | `stand-in look` | degraded | fallback | `System.reds` `StandIn` (a look that has no body, still no look) | a stand-in body, or hidden |
+| `arms look` | degraded | fallback | `plugin/src/engine/look.cpp` `CollectKeys` (the arms group of our V's arm cyberware, `puppets::ArmsGroup`, gives no keys) | the others see our V's plain arms, not its cyberware's, while holstered |
 | `johnny look` | degraded | fallback | `System.reds` `SpawnPuppet` (`Character.TandemJohnny` missing from TweakDB) | the player as Johnny shows its V |
 | `partner call` | degraded | fallback | `Holocall.reds` (`PartnerContact` null: `gameJournalContact` not as measured) | a partner's link request rings as a notice and hints, not as the phone's own call (`comms.md`, "The call on screen") |
 | `wanted stars` | degraded | fallback | `PartyHud.reds` `Wanted` (the game's wanted bar not found on the HUD) | a wanted partner's level written in its party entry, not drawn as the game's stars (`police.md`) |

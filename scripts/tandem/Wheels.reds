@@ -63,6 +63,9 @@ public class TandemWheelsRoller {
   public let player: Uint32;
   public let body: EntityID;
   public let since: Float;
+  // Its driver's seat changes when it got out (RemoteSeatChanges): a seat
+  // said after it, in a car, ends the roll.
+  public let seatChanges: Int32;
 }
 
 public class TandemWheelsSync {
@@ -88,6 +91,10 @@ public class TandemWheelsSync {
   // Exact (TandemClock.RealSeconds): a float clock past 262 144 s moves by
   // 1/32 s, and a 30 a second cadence read from it halves.
   private let m_lastRoll: Double;
+  // The car our V drives, kept after it got out (a plain exit's car), and
+  // whether its exit was said (OurExit): one VehicleExit an exit.
+  private let m_drove: wref<VehicleObject>;
+  private let m_exitSaid: Bool;
   private let m_rollers: array<ref<TandemWheelsRoller>>;
   // Our weapons in a vehicle, as last said; when our car last fired its own.
   private let m_sentMode: Int32;
@@ -267,6 +274,8 @@ public class TandemWheelsSync {
     // (two vehicles' at once may; AGENTS.md, hooks on job threads).
     ArrayResize(this.m_bumpPlayers, 8);
     ArrayResize(this.m_bumpAt, 8);
+    // Said, as Activities.reds Start: loaded out of a gunfight in a car.
+    TandemWheels.SendCombat(0, 0u, TDBID.None());
   }
 
   public func InSession() -> Bool {
@@ -278,11 +287,19 @@ public class TandemWheelsSync {
     return IsDefined(this.m_rolling);
   }
 
-  // That player's car rolls on here with nobody at the wheel (FollowRollers
-  // moves its copy).
-  public func FollowsRoller(player: Uint32) -> Bool {
+  // This car rolls on by a player's word: ours that we roll (Roll), or one
+  // a partner left rolling (FollowRollers). Its owner riding in it sends
+  // nothing for it, nor does a game follow its owner's seat in it: one
+  // stream moves it (a lent car its driver jumped out of, the owner aboard).
+  public func RollsByWord(id: EntityID) -> Bool {
+    if !EntityID.IsDefined(id) {
+      return false;
+    }
+    if IsDefined(this.m_rolling) && this.m_rolling.GetEntityID() == id {
+      return true;
+    }
     for roller in this.m_rollers {
-      if roller.player == player {
+      if roller.body == id {
         return true;
       }
     }
@@ -311,6 +328,7 @@ public class TandemWheelsSync {
       this.TakeDent(queued.object as TandemDentNews, system);
     }
     this.TakeEvents(system);
+    this.Drove();
     this.Pushes();
     if now - this.m_lastSample >= 0.25 || this.m_dirty {
       this.m_lastSample = now;
@@ -321,7 +339,7 @@ public class TandemWheelsSync {
       this.DrawSaid();
     }
     this.PutBack(system);
-    this.Roll();
+    this.Roll(system);
     this.FollowRollers(system);
     this.Aim();
     this.Turret(system);
@@ -1156,21 +1174,64 @@ public class TandemWheelsSync {
     }
     let bike = IsDefined(vehicle as BikeObject);
     let kind = TandemWheels.ExitKindOf(speed, collision, death, forced, bike, vehicle.IsDestroyed());
-    let driver = VehicleComponent.IsDriver(this.m_game, player);
+    this.Exited(vehicle, named, kind, VehicleComponent.IsDriver(this.m_game, player));
+  }
+
+  // Our V got out of the car it drove by a plain exit (SendSeat, its seat
+  // gone): said as one, so that a car still rolling rolls on.
+  public func PlainExit(system: ref<TandemSystem>) -> Void {
+    let vehicle = this.m_drove;
+    this.m_drove = null;
+    if this.m_exitSaid || this.m_you == 0u || !IsDefined(vehicle) || !IsDefined(system) {
+      return;
+    }
+    let named = this.RefOf(vehicle, system);
+    if named == 0u {
+      return;
+    }
+    this.Exited(vehicle, named, 0, true);
+  }
+
+  private func Exited(vehicle: ref<VehicleObject>, named: Uint32, kind: Int32, driver: Bool) -> Void {
+    this.m_exitSaid = true;
     let velocity = vehicle.GetLinearVelocity();
-    // Only our own car rolls on as ours; a copy's is its driver's game's.
-    let rolls = named == TandemWheels.CarOf(this.m_you) && TandemWheels.Rolls(kind, Vector4.Length(velocity), driver);
+    // A player's car we drove rolls on as ours, our own or a partner's lent
+    // to us (our game simulates it; until 2026-12-24 a lent one, and any
+    // car left by a plain exit, was parked at once on the others' games:
+    // 45 m short of where it rolled on, 2026-12-23); a street car is the
+    // street's.
+    let rolls = !TandemWheels.IsStreet(named) && TandemWheels.Rolls(kind, Vector4.Length(velocity), driver);
     let flags = (rolls ? 1 : 0) + (driver ? 2 : 0);
     TandemWheels.SendExit(named, kind, flags, velocity);
     if rolls {
       this.m_rolling = vehicle;
       this.m_rollingSince = this.m_now;
     }
-    TandemNative.Log(s"wheels: our V left vehicle \(named) the hard way (kind \(kind), \(Vector4.Length(velocity)) m/s\(rolls ? ", it rolls on" : ""))");
+    TandemNative.Log(s"wheels: our V left vehicle \(named) \(kind == 0 ? "by a plain exit" : "the hard way") (kind \(kind), \(Vector4.Length(velocity)) m/s\(rolls ? ", it rolls on" : ""))");
+  }
+
+  // The car our V drives now: kept for its plain exit (PlainExit); a car
+  // got into (or a new driver's seat) starts a new exit to say.
+  private func Drove() -> Void {
+    let player = GetPlayer(this.m_game);
+    let car: wref<VehicleObject>;
+    if !IsDefined(player) || !VehicleComponent.GetVehicle(this.m_game, player, car) || !IsDefined(car) {
+      return;
+    }
+    // Moved to another seat: no plain exit of a driver to say any more, and
+    // the wheel taken again later is a new exit to say.
+    if !VehicleComponent.IsDriver(this.m_game, player) {
+      this.m_drove = null;
+      return;
+    }
+    if !IsDefined(this.m_drove) || this.m_drove.GetEntityID() != car.GetEntityID() {
+      this.m_exitSaid = false;
+    }
+    this.m_drove = car;
   }
 
   // Our car rolls on after we left it: we keep saying where it is.
-  private func Roll() -> Void {
+  private func Roll(system: ref<TandemSystem>) -> Void {
     if !IsDefined(this.m_rolling) {
       return;
     }
@@ -1178,7 +1239,15 @@ public class TandemWheelsSync {
     let car = this.m_rolling;
     let mounted: wref<VehicleObject>;
     let speed = Vector4.Length(car.GetLinearVelocity());
-    if !IsDefined(player) || VehicleComponent.GetVehicle(this.m_game, player, mounted) || this.m_now - this.m_rollingSince > TandemWheels.RollSeconds() || speed < TandemWheels.RestSpeed() {
+    let inVehicle = IsDefined(player) && VehicleComponent.GetVehicle(this.m_game, player, mounted);
+    let taken = IsDefined(system) && system.DrivenByOther(car.GetEntityID(), this.m_you);
+    let ends = TandemWheelsSync.RollEnds(inVehicle, taken, !IsDefined(player), this.m_now - this.m_rollingSince, speed);
+    if ends == 1 {
+      this.m_rolling = null;
+      TandemNative.Log(s"wheels: our car's roll ended: \(inVehicle ? "our V is in a vehicle again" : "another player took its wheel")");
+      return;
+    }
+    if ends == 2 {
       TandemNative.SendVehicle(car.GetWorldPosition(), car.GetWorldOrientation(), Vector4(0.0, 0.0, 0.0, 0.0));
       this.m_rolling = null;
       TandemNative.Log("wheels: our car rolled to a stop");
@@ -1191,19 +1260,39 @@ public class TandemWheelsSync {
     }
   }
 
+  // How our car's roll goes on (0), ends with no last state (1: our V in a
+  // vehicle again, whose seat starts the player's one stream; another
+  // player at its wheel, whose stream moves it now), or ends with a last
+  // state at rest (2: slow, its 30 s over, our V gone).
+  public static func RollEnds(inVehicle: Bool, taken: Bool, gone: Bool, elapsed: Float, speed: Float) -> Int32 {
+    if inVehicle || taken {
+      return 1;
+    }
+    if gone || elapsed > TandemWheels.RollSeconds() || speed < TandemWheels.RestSpeed() {
+      return 2;
+    }
+    return 0;
+  }
+
   private func OnExit(event: TandemWheelsEvent, system: ref<TandemSystem>) -> Void {
     // Its puppet leaves its seat at once when its Seat follows: the bail
-    // roll, the throw are its player's body (TandemSeats.Reseat).
-    for puppet in system.m_puppets {
-      if puppet.player == event.player {
-        puppet.hardExitAt = system.Now();
+    // roll, the throw are its player's body (TandemSeats.Reseat). A plain
+    // exit (kind 0, said for a car that rolls on) plays its own way out.
+    if event.a != 0 {
+      for puppet in system.m_puppets {
+        if puppet.player == event.player {
+          puppet.hardExitAt = system.Now();
+        }
       }
     }
     TandemPillion.RiderOff(this, system, event.player, event.a, Vector4(event.dx, event.dy, event.dz, 0.0));
     if (event.b & 1) == 0 {
       return;
     }
-    let body = system.LastCarOf(event.player);
+    // The car it names: its own, or a partner's it drove (on that partner's
+    // game, the partner's own car); else its last copy here.
+    let named = this.BodyOf(event.vehicle, system);
+    let body = IsDefined(named) ? named.GetEntityID() : system.LastCarOf(event.player);
     if !EntityID.IsDefined(body) {
       return;
     }
@@ -1211,6 +1300,7 @@ public class TandemWheelsSync {
     roller.player = event.player;
     roller.body = body;
     roller.since = this.m_now;
+    roller.seatChanges = TandemNative.RemoteSeatChanges(event.player);
     ArrayPush(this.m_rollers, roller);
     TandemNative.Log(s"wheels: player \(event.player)'s car rolls on with nobody at the wheel");
   }
@@ -1222,13 +1312,39 @@ public class TandemWheelsSync {
     let kept: array<ref<TandemWheelsRoller>>;
     for roller in this.m_rollers {
       let body = TandemTraffic.Body(this.m_game, roller.body);
-      // Until it stops, or its driver drives another car (its copy follows that).
-      if IsDefined(body) && this.m_now - roller.since < TandemWheels.RollSeconds() && system.CarOf(roller.player) != roller.body {
+      if this.RollerGoesOn(roller, body, system) {
         TandemVehicles.Follow(this.m_game, body, roller.player);
         ArrayPush(kept, roller);
       }
     }
     this.m_rollers = kept;
+  }
+
+  // A car its driver left rolling, followed on: its body here (not streamed
+  // out), its time not over, not at rest once its first half second is (its
+  // newest state at rest, RemoteVehicleSpeed: the copy stands in a silence
+  // while the car rolls; and the copy too, its last centimetres to the
+  // state's place), its driver still in the session and on foot (a
+  // seat in a car said since it got out, this one or another: its one
+  // stream is that car's; its own seat is still the car until the tick's
+  // seats are read, after the wheels), and nobody else at its wheel, our V
+  // or a partner (whose own stream moves it).
+  // script logic: each clause is a read of the scene this tick (the body,
+  // the stream, the seats, the session) with no rule of its own to share;
+  // its cases are tested in tests/scripts/Rolls.reds
+  public func RollerGoesOn(roller: ref<TandemWheelsRoller>, body: ref<GameObject>, system: ref<TandemSystem>) -> Bool {
+    if !IsDefined(body) || this.m_now - roller.since >= TandemWheels.RollSeconds() {
+      return false;
+    }
+    let vehicle = body as VehicleObject;
+    let copyStands = !IsDefined(vehicle) || Vector4.Length(vehicle.GetLinearVelocity()) < TandemWheels.RestSpeed();
+    if this.m_now - roller.since > 0.5 && TandemNative.RemoteVehicleSpeed(roller.player) < TandemWheels.RestSpeed() && copyStands {
+      return false;
+    }
+    let seated = TDBID.IsValid(TandemNative.RemoteSeatVehicle(roller.player)) && TandemNative.RemoteSeatChanges(roller.player) != roller.seatChanges;
+    let me = GetPlayer(this.m_game);
+    let ours = IsDefined(me) && IsDefined(vehicle) && VehicleComponent.IsMountedToProvidedVehicle(this.m_game, me.GetEntityID(), vehicle) && VehicleComponent.IsDriver(this.m_game, me);
+    return !ours && !seated && IsDefined(system.PuppetOf(roller.player)) && !system.DrivenByOther(roller.body, roller.player);
   }
 
   // ---- weapons in a vehicle ----

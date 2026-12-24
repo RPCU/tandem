@@ -94,10 +94,14 @@
 //                        ; each other (proto::Rules, every game follows the host's)
 //   enemy_scaling = on   ; host: hostile NPCs are tougher for each extra player near
 //                        ; them (health, poise, armour; tandem/scaling.hpp, Rules)
-//   enemy_scaling_health = 0.6 ; host, advanced (ini only): the health added per
+//   enemy_scaling_health = 0.6 ; host (the menu's Enemy health): the health added per
 //                        ; extra player, 0..2.5 (0.6: x1.6 for two, x2.2 for three)
 //   stealth_scaling = on ; host: the NPCs notice the Vs 20 % faster for each extra
 //                        ; player in the session (tandem/scaling.hpp, Rules)
+//   stealth_scaling_detection = 0.2 ; host: how much faster per extra player,
+//                        ; 0..1 (0.2: x1.2 for two, x1.4 for three)
+//   enemy_damage = 1.0   ; host: with two players or more, enemies' hits on
+//                        ; every V are multiplied by it, 0.5..3 (1.0: as solo)
 //   level_gap = 8        ; host: enemies follow the players' mean level, but never
 //                        ; more than this many levels above the lowest (off: the
 //                        ; mean; tandem/progress.hpp SessionLevelOf)
@@ -164,6 +168,7 @@
 //                        ; (until you break it); ask, the partners you link with
 //                        ; (a request they accept); off, nobody
 //   pings = on           ; off: you neither send nor see pings
+//   ping_tip = on        ; the ping key's hint, shown once: tandem saves off
 //   last_address =       ; the co-op menu's Join by address: the last one joined
 //                        ; ("host:port", an empty answer joins it again)
 //   campaign = open      ; a co-op campaign of yours as it loads: open (hosted,
@@ -296,6 +301,10 @@ struct Config {
   // Stealth scaling (scripts/tandem/StealthScaling.reds; the settings page
   // edits it): the NPCs notice the Vs faster for each extra player.
   bool stealthScaling{true};
+  float stealthScalingDetection{scaling::kDetectionPerPlayer};
+  // What enemies' hits on a V are multiplied by with two players or more
+  // (scripts/tandem/EnemyDamage.reds; the settings page edits it).
+  float enemyDamage{1.f};
   // The session's level, at most this far above its lowest player (0: the
   // plain mean; the settings page edits it; the host's, taken at a start).
   std::uint8_t levelGap{progress::kDefaultLevelGap};
@@ -369,6 +378,7 @@ struct Config {
   enum class Link { Auto, Ask, Off };
   Link link{Link::Auto};
   bool pings{true};
+  bool pingTip{true}; // the ping key's hint still to show (Tips.reds saves off)
   // The co-op menu's Join by address: the last address joined ("host:port").
   std::string lastAddress;
   // A host's co-op campaign (a playthrough the co-op menu hosted; Coop.reds,
@@ -414,6 +424,9 @@ struct Config {
 // Whether a session hosted now asks the relay for its token's kept code: a
 // co-op campaign's rule decides (open keeps it, invite never), else `code`.
 bool KeepsCode(const Config &config);
+
+// The session's rules these settings ask for when we host.
+proto::Rules RulesOf(const Config &config);
 
 // Missing file: the defaults (off). Unknown keys and bad values are logged.
 Config LoadConfig(const std::filesystem::path &path);

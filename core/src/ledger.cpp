@@ -102,6 +102,21 @@ bool ShowsBody(const proto::NpcDeath &death, proto::PlayerId you, std::uint64_t 
   return hostUs <= death.timeUs || hostUs - death.timeUs < kBodyForUs;
 }
 
+void Looted::Loaded(const Deaths &deaths) {
+  for (const auto &death : deaths.InOrder())
+    m_entities.insert(death.entity);
+}
+
+void Looted::Keep(const Deaths &deaths) {
+  std::erase_if(m_entities, [&](std::uint64_t entity) { return deaths.Find(entity) == nullptr; });
+}
+
+bool LootTaken(std::int32_t before, std::int32_t now, float laidFor) {
+  if (before < 0 || now < 0)
+    return laidFor > kLootUnknown;
+  return laidFor >= kLootLocked && now < before;
+}
+
 std::vector<proto::NpcDeath> Bodies(const std::vector<proto::NpcDeath> &deaths, proto::PlayerId you,
                                     std::uint64_t hostUs, const proto::Vec3 &at,
                                     const std::vector<std::uint64_t> &shown) {

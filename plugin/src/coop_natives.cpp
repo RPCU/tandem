@@ -8,12 +8,15 @@
 #include <RED4ext/RED4ext.hpp>
 
 #include "tandem/coop_menu.hpp"
+#include "tandem/scaling.hpp"
 #include "tandem/session_rules.hpp"
 #include "tandem/wording.hpp"
 
 #include <RedLib.hpp>
 
+#include <cmath>
 #include <cstdint>
+#include <format>
 
 namespace tandem::plugin {
 struct TandemCoopRules : Red::IScriptable {
@@ -50,6 +53,41 @@ struct TandemCoopRules : Red::IScriptable {
 
   static std::int32_t RecentRow(std::int32_t presence, std::int32_t reach) {
     return coopmenu::RecentRow(presence, reach);
+  }
+
+  static std::int32_t JoinStep(std::int32_t state, float waited) {
+    return coopmenu::JoinStep(state, waited);
+  }
+
+  static std::int32_t ChoiceStep(std::int32_t index, std::int32_t count, bool up, bool round) {
+    return coopmenu::ChoiceStep(index, count, up, round);
+  }
+
+  // The settings page's multipliers (tandem/scaling.hpp): 0 enemy health, 1
+  // detection (value: per extra player; off: x1.0), 2 enemy damage (value:
+  // the multiplier). In percent for this many players.
+  static int Percent(std::int32_t which, bool on, float value, std::int32_t players) {
+    if (which == 0)
+      return scaling::HealthPercent({.on = on, .health = value}, players);
+    if (which == 1)
+      return static_cast<int>(std::lround(scaling::DetectionFor(players, on, value) * 100.f));
+    return static_cast<int>(
+        std::lround(scaling::EnemyDamageFor(scaling::WithEnemyDamage({}, value), players) * 100.f));
+  }
+  // As the page writes it ("x1.6").
+  static Red::CString Times(std::int32_t which, bool on, float value, std::int32_t players) {
+    return Red::CString(scaling::Times(Percent(which, on, value, players)).c_str());
+  }
+  // One step up or down: what its key becomes, as tandem.ini writes it;
+  // "off": x1.0 of the first two, their switch off.
+  static Red::CString TimesStep(std::int32_t which, bool on, float value, bool up, bool round) {
+    const auto &steps = which == 0   ? scaling::kHealthSteps
+                        : which == 1 ? scaling::kDetectionSteps
+                                     : scaling::kDamageSteps;
+    const int next = scaling::StepOf(Percent(which, on, value, 2), steps, up, round);
+    if (which != 2 && next == 100)
+      return Red::CString("off");
+    return Red::CString(std::format("{:.2f}", (next - (which == 2 ? 0 : 100)) / 100.f).c_str());
   }
 
   RTTI_IMPL_TYPEINFO(TandemCoopRules);
@@ -106,6 +144,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCoopRules, "TandemCoopRules", {
   RTTI_METHOD(Entries);
   RTTI_METHOD(StatusLine);
   RTTI_METHOD(RecentRow);
+  RTTI_METHOD(JoinStep);
+  RTTI_METHOD(ChoiceStep);
+  RTTI_METHOD(Times);
+  RTTI_METHOD(TimesStep);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemSessionRules, "TandemSessionRules", {

@@ -44,8 +44,10 @@ TEST_CASE("the page changes its own keys, never the session's") {
   CHECK(settings::IsEditable("friendly_fire"));
   CHECK(settings::IsEditable("enemy_scaling"));
   CHECK(settings::IsEditable("level_gap"));
-  // The advanced key is the ini's alone.
-  CHECK_FALSE(settings::IsEditable("enemy_scaling_health"));
+  // The page's Enemy health row.
+  CHECK(settings::IsEditable("enemy_scaling_health"));
+  CHECK(settings::IsEditable("stealth_scaling_detection"));
+  CHECK(settings::IsEditable("enemy_damage"));
   CHECK(settings::IsEditable("relay_token"));
   CHECK(settings::IsEditable("nameplates"));
   CHECK(settings::IsEditable("party_hud"));
@@ -53,6 +55,7 @@ TEST_CASE("the page changes its own keys, never the session's") {
   CHECK(settings::IsEditable("link"));
   CHECK(settings::IsEditable("lobby")); // the co-op menu's Public session switch
   CHECK(settings::IsEditable("pings"));
+  CHECK(settings::IsEditable("ping_tip")); // saved off once the hint was seen
   CHECK(settings::IsEditable("race_car"));
   // The host's own: whether its co-op campaigns open as they load.
   CHECK(settings::IsEditable("campaign"));

@@ -64,12 +64,7 @@ public abstract class TandemPillion {
     if system.m_pillionRefused == id || !TandemNative.EngineOn("bike seat") || Equals(TandemNative.Setting("pillion"), "off") {
       return false;
     }
-    let offset = TandemPillion.OffsetOf(vehicle);
-    let why = "no room known behind its rider";
-    if offset.W > 0.0 {
-      let seats = TandemPillion.Seats(vehicle);
-      why = IsDefined(seats) ? TandemBody.GiveSeat(seats, TandemPillion.Slot(), TandemPillion.RiderSlot(), offset) : "no seats component";
-    }
+    let why = TandemPillion.Fit(vehicle);
     if NotEquals(why, "") {
       system.m_pillionRefused = id;
       TandemNative.Log(s"pillion: \(TandemNames.Of(vehicle.GetRecordID())) left as the game made it: \(why)");
@@ -80,6 +75,19 @@ public abstract class TandemPillion {
     }
     TandemNative.Log(s"pillion: \(TandemNames.Of(vehicle.GetRecordID())) has a seat behind its rider");
     return true;
+  }
+
+  // The seat put on the bike itself; "", or why not.
+  private static func Fit(vehicle: wref<VehicleObject>) -> String {
+    let offset = TandemPillion.OffsetOf(vehicle);
+    if offset.W == 0.0 {
+      return "no room known behind its rider";
+    }
+    let seats = TandemPillion.Seats(vehicle);
+    if !IsDefined(seats) {
+      return "no seats component";
+    }
+    return TandemBody.GiveSeat(seats, TandemPillion.Slot(), TandemPillion.RiderSlot(), offset);
   }
 
   // Each tick of a session: the bikes players ride have the seat, whatever

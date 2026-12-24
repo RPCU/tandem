@@ -374,7 +374,10 @@ TEST_CASE("how a V left a vehicle, and whether it rolls on") {
   CHECK_FALSE(vc::Rolls(ExitKind::Bail, 15.f, false)); // a passenger: the driver drives on
   CHECK_FALSE(vc::Rolls(ExitKind::Bail, 1.f, true));
   CHECK_FALSE(vc::Rolls(ExitKind::Exploded, 15.f, true));
-  CHECK_FALSE(vc::Rolls(ExitKind::Normal, 15.f, true));
+  // A plain exit from a car still rolling: it rolls on too (2026-12-23).
+  CHECK(vc::Rolls(ExitKind::Normal, 15.f, true));
+  CHECK_FALSE(vc::Rolls(ExitKind::Normal, 1.f, true));
+  CHECK_FALSE(vc::Rolls(ExitKind::Normal, 15.f, false));
   CHECK(vc::Rolls(ExitKind::Knocked, 9.f, true));
 }
 
@@ -726,4 +729,28 @@ TEST_CASE("a pane of glass is said by its window's bit, a variant by its window'
   CHECK(vehiclecombat::WindowBit("window") == -1);
   CHECK(vehiclecombat::WindowBit("canopy_a") == -1);
   CHECK(vehiclecombat::WindowBit("") == -1);
+}
+
+TEST_CASE("our V rides with a partner in any seat but the wheel, of a car or a copy they drive") {
+  using vehiclecombat::RidesWithPartner;
+  CHECK(RidesWithPartner(true, true, false, 2, 2));       // a partner's car, them at its wheel
+  CHECK(RidesWithPartner(true, true, false, 2, 0));       // ours or the street's, them at its wheel
+  CHECK(RidesWithPartner(true, true, false, 0, 2));       // their copy, they stepped out
+  CHECK_FALSE(RidesWithPartner(true, true, true, 0, 2));  // we took the wheel of it
+  CHECK_FALSE(RidesWithPartner(true, true, false, 0, 0)); // a cab, an NPC's car: the game's own
+  CHECK_FALSE(RidesWithPartner(true, false, false, 2, 2)); // on foot
+  CHECK_FALSE(RidesWithPartner(false, true, false, 2, 2)); // the session is over
+}
+
+TEST_CASE("a seat's scanner keeps the panel's target over a short gap, never against a new one") {
+  using vehiclecombat::SeatTarget;
+  using vehiclecombat::SeatTargetOf;
+  CHECK(SeatTargetOf(true, true, true, 20.f, 0.f) == SeatTarget::AsFound);
+  CHECK(SeatTargetOf(true, false, false, 0.f, 9.f) == SeatTarget::AsFound);
+  CHECK(SeatTargetOf(false, true, true, 20.f, 0.f) == SeatTarget::Keep);
+  CHECK(SeatTargetOf(false, true, true, 20.f, vehiclecombat::kSeatHoldSeconds) == SeatTarget::Keep);
+  CHECK(SeatTargetOf(false, true, true, 20.f, 1.6f) == SeatTarget::None); // looked away
+  CHECK(SeatTargetOf(false, true, true, 101.f, 0.f) == SeatTarget::None); // left behind
+  CHECK(SeatTargetOf(false, true, false, 20.f, 0.f) == SeatTarget::None); // dead or gone
+  CHECK(SeatTargetOf(false, false, true, 20.f, 0.f) == SeatTarget::None); // no panel: as on foot
 }

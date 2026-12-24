@@ -250,6 +250,17 @@ std::optional<proto::VehicleState> Before(const proto::VehicleMotion &motion) {
                              .velocity = Metres(b.velocity)};
 }
 
+void FrozenWatch::Said(const proto::VehicleState &state) {
+  m_moving = std::hypot(state.velocity.x, state.velocity.y, state.velocity.z) > kMovingMs;
+}
+
+bool FrozenWatch::Due(std::uint64_t nowUs, std::uint64_t tickUs) {
+  if (!m_moving || tickUs == 0 || nowUs < tickUs + kAfterUs || nowUs < m_lastUs + kEveryUs)
+    return false;
+  m_lastUs = nowUs;
+  return true;
+}
+
 template class StillGate<proto::PlayerState>;
 template class StillGate<proto::VehicleState>;
 

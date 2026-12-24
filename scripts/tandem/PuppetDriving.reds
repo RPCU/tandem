@@ -48,6 +48,10 @@ public abstract class TandemPuppetDriving {
     } else if arm == 2 {
       system.CheckArmed(puppet);
     }
+    // Its own arms against an arm cyberware drawn in its hand (Arms.reds).
+    if puppet.dressed {
+      TandemArms.Drive(system, puppet, entities.GetEntity(puppet.id) as GameObject);
+    }
   }
 
   // Its seat (changed, tried, checked) and its car's copy (DrivePuppets).
@@ -67,7 +71,7 @@ public abstract class TandemPuppetDriving {
     } else if seat == 2 {
       TandemSeats.CheckSeat(system, puppet);
     }
-    if TandemPuppetRules.FollowsCar(EntityID.IsDefined(puppet.car), puppet.car == system.m_wheel) && !system.DrivenByOther(puppet.car, puppet.player) {
+    if TandemPuppetRules.FollowsCar(EntityID.IsDefined(puppet.car), puppet.car == system.m_wheel) && !system.DrivenByOther(puppet.car, puppet.player) && !system.RolledByWord(puppet.car) {
       let car = TandemTraffic.Body(system.GetGameInstance(), puppet.car);
       if IsDefined(car) {
         TandemVehicles.Follow(system.GetGameInstance(), car, puppet.player);
@@ -100,6 +104,7 @@ public abstract class TandemPuppetDriving {
       TandemVisibility.Show(system.GetGameInstance(), puppet.player, n"arrival", TandemPuppetDriving.ArrivalFade());
       TandemNative.Log(s"player \(puppet.player): arrived, faded in");
     }
+    TandemSeats.LatePose(system, puppet);
   }
 
   // Our movement controller on its body, the engine's offer taken

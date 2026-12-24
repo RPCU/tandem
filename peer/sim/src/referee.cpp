@@ -54,6 +54,8 @@ TANDEM_SAID_BY(Host, StoryProgress)
 TANDEM_SAID_BY(Host, WorldRewound)
 // A player away, its place kept: the session's word (session.md, "Away").
 TANDEM_SAID_BY(Host, PlayerAway)
+// A guest nothing comes from: only the host can tell (session.md, "Silent").
+TANDEM_SAID_BY(Host, PlayerSilent)
 // A ledger death's body at rest: the host's, from its owner's CorpsePose.
 TANDEM_SAID_BY(Host, DeathPose)
 TANDEM_SAID_BY(Host, GameOver)
@@ -781,6 +783,14 @@ bool Referee::CarRanBy(p::TrafficId car, p::PlayerId player, std::uint64_t withi
   return at != was->second.end() && m_nowUs - at->second < withinUs;
 }
 
+bool Referee::NpcRanBy(p::NpcId npc, p::PlayerId player, std::uint64_t withinUs) const {
+  const auto was = m_npcWas.find(npc);
+  if (was == m_npcWas.end())
+    return false;
+  const auto at = was->second.find(player);
+  return at != was->second.end() && m_nowUs - at->second < withinUs;
+}
+
 std::uint64_t Referee::CrossingUs() const {
   // The State channel's words are never sent again: a link's delay. A
   // reliable one sent before its sender heard of a move may come as late as
@@ -989,9 +999,10 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
         // heir, which it never gave: the host drops it, as a vehicle's
         // below. sim-fuzz seed 237, 2026-12-13: a guest's NpcHackState
         // "failed" in the frame the host inherited its NPC.)
-        const auto was = m_npcWas.find(npc);
-        const bool crossed = was != m_npcWas.end() && was->second.first == from &&
-                             m_nowUs - was->second.second < 3'000'000;
+        // (Any game that ran it a moment ago, as a vehicle's below: sim-fuzz
+        // --players 4, seed 7021, player 2's NPC inherited by 3 and 140 ms
+        // later by 4; player 2's NpcHackState crossed both moves.)
+        const bool crossed = NpcRanBy(npc, from, CrossingUs());
         const auto known = m_npcs.find(npc);
         const bool runByAnother = owner != from && known != m_npcs.end() && known->second.live;
         // (Its game's answer to a request the host passed it as the
@@ -1150,7 +1161,6 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   // such NPC (sim-fuzz --players 4, seed 604010: the host inherited our NPC,
   // let it go, and passed us a quickhack on it a player had started).
   const auto gave = m_gaveAwayUs.find(NpcOf(message));
-  const auto taken = m_npcWas.find(NpcOf(message));
   const auto record = m_npcs.find(NpcOf(message));
   const bool leftRecord = regions::Announcer(NpcOf(message)) == m_self && record != m_npcs.end() &&
                           !record->second.live;
@@ -1164,8 +1174,7 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   if (AsksOwner(message) && OwnerOf(NpcOf(message)) != m_self && !leftRecord &&
       !m_gaveAway.contains(NpcOf(message)) &&
       !(gave != m_gaveAwayUs.end() && m_nowUs - gave->second < 5'000'000) &&
-      !(taken != m_npcWas.end() && taken->second.first == m_self &&
-        m_nowUs - taken->second.second < 5'000'000))
+      !NpcRanBy(NpcOf(message), m_self, 5'000'000))
     Add("authority.not-owner", std::format("the host passed us {} for npc {}, which player {} runs",
                                            name, NpcOf(message), OwnerOf(NpcOf(message))));
   // (The host's record letting go of one of ours, NpcGone "away": nobody
@@ -1303,8 +1312,12 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           finite = std::isfinite(m.physical) && std::isfinite(m.thermal) &&
                    std::isfinite(m.electric) && std::isfinite(m.chemical) && Finite(m.position) &&
                    Finite(m.direction);
-          inRange = !finite || (m.physical >= 0.f && m.thermal >= 0.f && m.electric >= 0.f &&
-                                m.chemical >= 0.f);
+          // Known flags; only an NPC's hit is said to be an enemy's (v57).
+          constexpr auto kKnown =
+              std::is_same_v<M, p::PlayerHit> ? p::kPlayerHitFlags : p::kAreaHitFlags;
+          inRange =
+              (m.flags & ~kKnown) == 0 && (!finite || (m.physical >= 0.f && m.thermal >= 0.f &&
+                                                       m.electric >= 0.f && m.chemical >= 0.f));
         } else if constexpr (std::is_same_v<M, p::NpcAnims>) {
           // An AI event and its count come together (none: both 0); a
           // pulse is an event's (v52); known flags.
@@ -1394,8 +1407,9 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::NpcHandoverState>) {
           finite = Finite(m.position) && std::isfinite(m.yaw) && std::isfinite(m.health) &&
                    std::isfinite(m.poise);
-          inRange = !finite || (m.health <= 1.001f && m.poise <= 1.001f &&
-                                m.effects.size() <= p::kMaxNpcEffects);
+          inRange =
+              !finite || (m.health <= 1.001f && m.poise <= 1.001f &&
+                          m.effects.size() <= p::kMaxNpcEffects && (m.drawnIn & ~m.hostileTo) == 0);
         } else if constexpr (std::is_same_v<M, p::SceneCast>) {
           inRange = m.actors.size() <= p::kMaxSceneActors;
         } else if constexpr (std::is_same_v<M, p::ActorPose> ||
@@ -1583,14 +1597,17 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::PlayerAway>) {
           // A player of the session's range, away or back.
           inRange = p::Fits(m);
+        } else if constexpr (std::is_same_v<M, p::PlayerSilent>) {
+          // A player of the session's range, silent or heard again.
+          inRange = p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::DeathPose>) {
           // An entity, finite, 1 to 32 bodies.
           inRange = p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::Rules>) {
-          inRange = (m.flags & ~p::kRuleFlags) == 0 && m.enemyHealth <= p::kMaxEnemyHealth &&
-                    m.levelGap <= p::kMaxLevelGap;
+          inRange = m.Fits();
         } else if constexpr (std::is_same_v<M, p::Presence>) {
-          inRange = (m.flags & ~(p::kPresenceMenu | p::kPresencePhoto | p::kPresenceCombat)) == 0;
+          inRange = (m.flags & ~(p::kPresenceMenu | p::kPresencePhoto | p::kPresenceCombat |
+                                 p::kPresenceLoading)) == 0;
         } else if constexpr (std::is_same_v<M, p::StatusVisuals>) {
           // The whole set, sorted, each record once, bounded (StatusSet).
           inRange = m.records.size() <= p::kMaxStatusVisuals &&
@@ -1791,6 +1808,23 @@ void Referee::CheckSequence(p::PlayerId from, const p::Message &message) {
   // On a guest, of another guest's stream the host passes on, any number
   // back is that restart (its first ones may be lost: the stream is
   // unreliable); the same number again is a repeat.
+  // A moving car's last state said again whole, stamp and all, a while
+  // after: its driver's game is frozen (netcode::FrozenWatch). Sooner, it is
+  // a double send, which the others would take for a freeze.
+  if (const auto *vehicle = std::get_if<p::VehicleState>(&message)) {
+    constexpr auto kSoonest = netcode::FrozenWatch::kAfterUs - 50'000;
+    auto &[said, saidUs] = m_carSaid[vehicle->player];
+    if (last != m_seqs.end() && last->second == vehicle->seq && said == *vehicle) {
+      const auto &v = vehicle->velocity;
+      const auto age =
+          m_hostNowUs > vehicle->timeUs ? m_hostNowUs - vehicle->timeUs : m_nowUs - saidUs;
+      if (std::hypot(v.x, v.y, v.z) > netcode::FrozenWatch::kMovingMs && age >= kSoonest)
+        return;
+    } else {
+      said = *vehicle;
+      saidUs = m_nowUs;
+    }
+  }
   const bool again = last != m_seqs.end() && ((seq->second == 1 && last->second > 1) ||
                                               (!m_host && seq->first != m_hostPlayer &&
                                                seq->first != from && seq->second != last->second));
@@ -1812,10 +1846,8 @@ void Referee::CheckNpcStriker(p::PlayerId striker, std::uint16_t by, p::NpcId at
   if (striker == p::kNoPlayer)
     return;
   if ((by & p::kStrikeByNpc) && attacker != 0 && m_npcs.contains(attacker)) {
-    const auto was = m_npcWas.find(attacker);
-    const bool crossed = was != m_npcWas.end() && was->second.first == striker &&
-                         m_nowUs - was->second.second < 5'000'000;
-    if (OwnerOf(attacker) != striker && regions::Announcer(attacker) != striker && !crossed)
+    if (OwnerOf(attacker) != striker && regions::Announcer(attacker) != striker &&
+        !NpcRanBy(attacker, striker, 5'000'000))
       Add("authority.not-yours",
           std::format("player {}'s NPC strike on npc {} names npc {}, which player {} runs",
                       striker, npc, attacker, OwnerOf(attacker)));
@@ -2523,6 +2555,13 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
             Add("away.broken", std::format("player {} said {} (us {}, host {}, {} the roster)",
                                            m.player, m.away ? "away" : "back", m_self, m_hostPlayer,
                                            m_players.contains(m.player) ? "in" : "not in"));
+        } else if constexpr (std::is_same_v<M, p::PlayerSilent>) {
+          // As PlayerAway: a guest of the roster, never the one who hears it.
+          if (m.player == m_self || m.player == m_hostPlayer || !m_players.contains(m.player))
+            Add("silent.broken",
+                std::format("player {} said {} (us {}, host {}, {} the roster)", m.player,
+                            m.silent ? "silent" : "heard", m_self, m_hostPlayer,
+                            m_players.contains(m.player) ? "in" : "not in"));
         } else if constexpr (std::is_same_v<M, p::PlayerState> || std::is_same_v<M, p::PoseState> ||
                              std::is_same_v<M, p::Shot>) {
           // State channel: it may overtake the roster that brings its player.
@@ -2761,10 +2800,8 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           // of it came, dropped that death and shows us the heir's NPC; the
           // heir's game decides its outcome from then on. sim-fuzz
           // --players 4, seed 405007; sim.md, the fourth pass.)
-          else if (const auto was = m_npcWas.find(m.npc);
-                   !known->second.live && known->second.dead &&
-                   !(was != m_npcWas.end() && was->second.first == m_self &&
-                     OwnerOf(m.npc) != m_self && m_nowUs - was->second.second < 3'000'000))
+          else if (!known->second.live && known->second.dead &&
+                   !(OwnerOf(m.npc) != m_self && NpcRanBy(m.npc, m_self, 3'000'000)))
             Add("ids.reused",
                 std::format("npc {} announced again after it {}", m.npc,
                             known->second.goneReason == p::kGoneDisposed ? "was disposed of"
@@ -3145,7 +3182,7 @@ void Referee::Note(const p::Message &message, bool sent) {
           if (!(m.flags & p::kNpcPinned) || m.owner != OwnerOf(m.npc)) {
             // A move its old owner never gave may cross that owner's word.
             if (OwnerOf(m.npc) != m.owner)
-              m_npcWas[m.npc] = {OwnerOf(m.npc), m_nowUs};
+              m_npcWas[m.npc][OwnerOf(m.npc)] = m_nowUs;
             m_owners[m.npc] = m.owner;
           }
         } else if constexpr (std::is_same_v<M, p::NpcHandoverState>) {
@@ -3166,7 +3203,7 @@ void Referee::Note(const p::Message &message, bool sent) {
           }
           if (m.to != p::kNoPlayer) {
             if ((m.flags & p::kHandoverInherited) && OwnerOf(m.npc) != m.to)
-              m_npcWas[m.npc] = {OwnerOf(m.npc), m_nowUs};
+              m_npcWas[m.npc][OwnerOf(m.npc)] = m_nowUs;
             m_owners[m.npc] = m.to;
           }
           if (!sent && m.to == m_self)

@@ -186,6 +186,21 @@ struct TandemNpcRules : Red::IScriptable {
   static std::int32_t MirrorApplied(std::int32_t said, std::int32_t applied, std::int32_t present) {
     return npcs::MirrorApplied(said, applied, present);
   }
+  // A gang's anger: 0 nothing, 1 it turns on that V too, 2 it lets go.
+  static bool FightGoesOn(bool fights, float foughtAt, float now) {
+    return npcs::FightGoesOn(fights, foughtAt, now);
+  }
+  static std::int32_t AngerFor(bool drawn, bool culprit, bool fightGoesOn, std::int32_t attitude,
+                               float toNpc, float toCulprit) {
+    return static_cast<std::int32_t>(
+        npcs::AngerFor(drawn, culprit, fightGoesOn, attitude, toNpc, toCulprit));
+  }
+  // Of one handed over: 0 nothing, 1 that V was drawn in, 2 it did it.
+  static std::int32_t AngerHanded(bool hostile, bool said, bool drawnIn, bool unsaid, bool deed,
+                                  std::int32_t table) {
+    return static_cast<std::int32_t>(
+        npcs::AngerHanded(hostile, said, drawnIn, unsaid, deed, table));
+  }
   static bool EffectDropped(bool dead, bool relicMark, bool ownMarker, bool valid) {
     return npcs::EffectDropped(dead, relicMark, ownMarker, valid);
   }
@@ -380,6 +395,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(AttitudeOf);
   RTTI_METHOD(MirrorAttitude);
   RTTI_METHOD(MirrorApplied);
+  RTTI_METHOD(FightGoesOn);
+  RTTI_METHOD(AngerFor);
+  RTTI_METHOD(AngerHanded);
   RTTI_METHOD(EffectDropped);
   RTTI_METHOD(EffectIsHit);
   RTTI_METHOD(EffectWaits);

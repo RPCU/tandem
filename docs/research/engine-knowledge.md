@@ -328,9 +328,16 @@ found through this table, each number once.
 | 13.448 | A holstered arms item's Quality (`Items.HolsteredFists`, `Gen_Misc`, `RightArm`) is forced at each draw from the drawn arms' (`ForceQualityAndDuplicateStatsShard`, `StatsSystem.ForceModifier`): no added or saved modifier moves it (seven saved +1 piled on it on the trip home, hostworld-leave) | `progression.md` |
 | 13.451 | The engine moves what it drives kinematically in PreBuckets (group 3: `vehicleMoveSystem/Update`, `TransformAnimator/OnTick`; the group registrar 4259268103, the systems registered in groups 3 and 11 on 2.50 and 2.51), before the buckets place what rides it; our script tick moves a copy in PostBuckets, after V is placed in it | `vehicles.md` |
 | 13.452 | A frame's undilated step: `FrameInfo.details->deltaTime` in PreBuckets equals the world's step in normal time, the real time in slow motion (`timeDilation` beside it), 66 ms in a freeze as the world's | `time.md` |
+| 13.463 | A handle field written from two threads: the engine's store is not atomic, both writers release the old value; `TargetShootComponent.m_weaponRecord`, rewritten for each shot of a different gun; too rare to explain the record destroyed on 2026-12-23 | `re.md` |
 | 13.453 | A struct temporary given to a native's `script_ref` (`EntityID.ToHash(npc.GetEntityID())`) reads another value: one constant for 39 NPCs in game; a local is read right (AsRef takes the frame's last lvalue address over the temporary's buffer) | `re.md` |
 | 13.454 | A seated puppet's own graph puts its WeaponRight bone 0.42 m off its hand (the slot follows the bone, the item its slot; on foot 0.08 m); V's shadow arms rest on the door in a seat's combat while its own arms aim | `animation.md` |
 | 13.469 | A bike has one seat and no passenger's animation (records, templates, sets of 2.51); a seat's data is found by a walk of `slotData`, counted at the attach and the detach; which readers of a vehicle's seats go by the record, the mounts or the slots; the mount prompt hidden by an NPC in the seat | `vehicles.md` |
+| 13.460 | The pictures a phone contact can show: any `UIIcon` record; the phone's atlases have no picture of V, the wardrobe's person outline is one | `ui.md` |
+| 13.464 | Which sounds have a place (`eventsmetadata.json`, `maxAttenuation`): no `ui_*` a mark uses, the quickhacks' own 50 m | `presence.md` |
+| 13.461 | A map marker asked for while the mappin system's queue (4096 requests) is full is dropped although it gets an id; an unregister too; `GetMappin` a second later tells | `ui.md` |
+| 13.462 | The glamdoc's arm style is a customization option (in V's look); its two colours are the renderer's, one pair for the scene | `appearance.md` |
+| 13.470 | The world's collision offline: `worldCookedCollisionNode` groups, shapes in one PhysX geometry cache, terrain height fields; ground heights within 3 cm of where V settled at 78 of 122 places | `re.md` |
+| 13.471 | A passenger may scan and quickhack: the input contexts, restrictions and hack lists of 2.51 refuse a seat nothing (Take Control of a car aside); the scanner slows time from a passenger's seat as on foot; in game the scanner and the panel worked on an NPC through the windscreen, though a look without line of sight answers V's own car | `vehicles.md` |
 
 ## Top traps (one line each)
 

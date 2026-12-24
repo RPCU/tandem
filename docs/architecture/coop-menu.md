@@ -15,17 +15,16 @@
   the menu's own list (wraps of `SingleplayerMenuGameController`'s
   `PopulateMenuItemList` / `HandleMenuItemActivate`): Continue co-op
   campaign and the V a host was last joined with ([Campaigns](#campaigns));
-  Start a new co-op
-  game (New co-op game, below); Host a saved game → the
+  Host a game → the
   vanilla Continue or Load game (the game's own load list,
-  `SpawnEvent(n"OnLoadGame")`); Join a game → recent hosts (`recent.txt`
+  `SpawnEvent(n"OnLoadGame")`), or Start a new co-op
+  game (New co-op game, below); Join a game → recent hosts (`recent.txt`
   next to the DLL, written when a host welcomes us, by address or by code)
   or "Enter a join code"
   (the game's message popup with Codeware's text field,
   `GenericMessageNotification.ShowInput`; an address typed there works
   too), then the V (a new one, or a save); Play solo
-  drops the choice. **Join by address** (both menus' Co-op page, after
-  Join a game; for a LAN or a VPN such as Tailscale or NetBird, without the
+  drops the choice. **Join by address** (both menus' More options; for a LAN or a VPN such as Tailscale or NetBird, without the
   relay): the same popup asks for `host[:port]` (port: tandem.ini's,
   27450), with the last address as the empty answer; `TandemNative.AddressProblem`
   (`hosts::Check`: a host name of valid labels, a dotted IPv4 address; an
@@ -54,7 +53,10 @@
   menu's own Exit (to the main menu, Close game) as a guest leaves and
   saves the V first, or asks when no save can be made
   ([`progression.md`](progression.md), Leaving). Both menus
-  show a status panel (state, everyone with their ping:
+  show a status panel (the host's join code under the title in large
+  letters, `TandemCoopMenu.codeText`, to read out, then the state, and
+  everyone with their ping; the port and how the connection goes on More
+  options and in the log alone, `StatusLines`' `details`:
   `Endpoint::LinkStatsOf`, `TandemNative.SessionStatus` /
   `SessionPlayers`) and notices in game ("NAME joined", "left", "session
   ended"). Menus keep their own clock (a looping ink animation: our
@@ -86,7 +88,7 @@ Two friends starting a campaign together, in the fewest steps, the game's
 own screens doing the rest (`Coop.reds`, `Travel.reds`, 2026-11-21, **not
 yet run in game**).
 
-- **Host**: main menu Co-op → **Start a new co-op game** (the name popup
+- **Host**: main menu Co-op → Host a game → **Start a new co-op game** (the name popup
   first, the first time) → the game's own New Game (`SpawnEvent(n"OnNewGame")`,
   as the menu's New game: Phantom Liberty's start choice, difficulty,
   lifepath, character creation; engine facts §13.130), the session chosen
@@ -187,7 +189,7 @@ passed in; the plugin's natives only read and write the file, lock, log and
 convert.
 
 - **A co-op campaign** is a world the co-op menu hosted: Start a new co-op
-  game, Host a saved game and Continue co-op campaign (a menu choice to
+  game, Host a game's Continue or Load game and Continue co-op campaign (a menu choice to
   host, `SessionStatus.fromMenu`, as the world loads), the pause menu's
   Host this game (`TandemCampaigns.MarkCampaign`). It is a field of
   `TandemSystem`'s saved with the world (`persistent let m_campaign`), so
@@ -226,6 +228,35 @@ convert.
   pick (the join chosen, the arrival, that save loaded); the status line
   says "Your V to join NAME: the one from last time, a new one, or another
   save". The other rows stay for another V.
+- **The join code copied** (2026-12-24, not yet run in game). The
+  clipboard serves join codes alone (`plugin/src/clipboard.cpp`,
+  on a thread of its own: another program's window may be waited for;
+  `TandemNative.CopyCode`, `CodeCopied`, `CopiedCode`): nothing else of it reaches the
+  scripts, the log or the network. Hosting just chosen in a menu
+  (`TandemSystem.m_copyCode`: Host a game, Host this game; never a co-op
+  campaign that opens on its own), the code is copied as it comes and the
+  notice says so (`Session-CodeCopied`, else `Session-Code`); the pause
+  menu's Copy the join code (`Menu-CopyCode`, Invite while there is no
+  code) copies it again, said in the panel (`Invite-Copied`). The Join
+  list's first row is the code a friend sent when the clipboard holds one,
+  "Join with K7Q-2M9 (copied)" (`TandemCoopAction.JoinCopied`), looked for
+  as the page is built and at each menu tick (`Offered`), so never while
+  another page is open, and read again only when the clipboard changed:
+  only when it holds a code and nothing else (`net::CopiedJoinCode`), and
+  not our own; offered, never joined on its own. No clipboard (Proton,
+  another program holding it): no such row, the plain notice, and Copy the
+  join code shows the code in a popup. Everyone who sees the screen reads
+  the code: the panel says where to change it (`Status-CodeSeen`).
+- **Join codes in the log**: a player sends their log with a bug report, so
+  each line keeps only a code's first two characters ("K7…",
+  `net::HideJoinCodes`, applied to every line in `plugin/src/log.hpp`). A
+  script line writes a code as `TandemCoop.InLog` gives it (its dash in
+  place: that is how it is found), and what was typed that is no code not at
+  all. With `test = on` codes stay whole: scenarios join by them.
+- **The Join list's rows**: a host's name and state, its address only when
+  it has no name; the latest six (`coopmenu::kRecentShown`), so that the
+  copied code, Enter a join code and Back stay on the screen; one that is
+  away is greyed, and can still be picked.
 - **Recent hosts joined by code**: `recent.txt` keeps them too
   (`code:K7Q2M9 NAME`, `hosts::RememberCode`, one entry per name; tested in
   `tests/hosts_test.cpp`), shown "NAME (join code)"; picking one asks for
@@ -254,7 +285,7 @@ convert.
   alone (no ID, no code) is probed as the list opens, on the same thread
   after the relay answered (one round trip before probes of 1.5 s each)
   (`net::Session::Probe`: an ENet connect, closed before any Hello, 1.5 s;
-  `TandemNative.AddressReachable`): "NAME (online, ADDRESS)" when it
+  `TandemNative.AddressReachable`): "NAME (online)" when it
   answers, "NAME (offline)" when not (`coopmenu::RecentRow`); an
   unanswered one loads no save and joins nothing ("NAME's game does not
   answer at ADDRESS…", `Popup-HostUnreachable`), tried again when the list
@@ -311,6 +342,23 @@ convert.
   that `OnSavingComplete` comes for autosaves. `coop campaign` (both menus)
   logs the book. The book: `campaigns.txt` next to tandem.ini (16
   campaigns, 16 hosts, 32 pending at most).
+- **A code asked before anything loads** (2026-12-24, not yet run in
+  game): a code typed, copied or picked in Public sessions is asked of the
+  relays at once (`TandemCoopMenu.Ask`, `TandemNative.CheckCode`,
+  `net::CheckCode`: a `ResolveCode` on the plugin's own thread, 2.5 s at
+  most; it joins nothing, and an unknown code counts as one failed lookup,
+  as a join with it did). The V page says "Looking for the game with code
+  …", then "Found their game: pick your V to join it"
+  (`Status-FindingGame`, `Status-GameFound`), and what the V keeps
+  (`Status-WhatYouKeep`); a V picked before the answer loads nothing yet.
+  No game has it: back on the Join list, the code's popup opens again and
+  says so (`Popup-NoGameHasCode`). The pause menu joins, and leaves its own
+  session, only once a game has the code; closed before that word came,
+  `TandemSystem`'s tick goes on with the join (`JoinCode.reds`) and says when
+  no game has the code (`Session-NoGameHasCode`). No answer in 4 s, or a relay that
+  takes no more questions: the join goes on as before and says its own
+  problem (core's `coopmenu::JoinStep`). Not known before the load: a full
+  session, another version.
 - **Joining, in words** (`TandemSystem.WatchJoin`; its rules core's,
   `sessionrules::WatchJoin`, `JoinRefused`, `CodeNotice`, `JoinNews` in
   `tandem/session_rules.hpp`, glue in `tests/scripts/SessionJoin.reds`): a join the co-op menu
@@ -346,45 +394,68 @@ mark|unmark` (in game), `coop continue` (main menu: the game's own
 ### Settings
 
 - **The pages' entries** (`TandemCoopMenu.Build`): main menu Co-op →
-  Continue co-op campaign (when one is known, Campaigns), Start a new co-op
-  game, Host a saved game, Join a game, Join by address, Play solo (once
-  one is chosen), Write a bug report, Co-op settings, Back; the join's V
+  Continue co-op campaign (when one is known, Campaigns), Host a game
+  (Continue, Load game, Start a new co-op game, Back), Join a game, Play
+  solo (once one is chosen), Co-op settings, More options, Back; the join's V
   page: Your V from last time (a known host), Create a new V, Continue,
-  Load game, Back; pause menu Co-op → Host this game,
-  Join a game, Join by address, Set aside earlier co-op gains (while a
-  record waits for another V: `progression.md`, "Open, with what was
-  taken", 1), or in a session Invite and New join code
-  (host), Partners' mods, Leave session; then Write a bug report, Co-op
-  settings, Back. No entry reads as one of the game's own or another mod's
+  Load game, Back; pause menu Co-op → Host this game, Join a game, or in a
+  session Invite (host); Co-op settings, More options, Leave session (in
+  one), Back. **More options** (page `more`, `TandemCoopAction.MorePage`;
+  2026-12-24, not yet run in game) holds what is rarely needed: out of a
+  session Join by address, Public sessions, the Public session switch, Set
+  aside earlier co-op gains (pause menu, while a record waits for another
+  V: `progression.md`, "Open, with what was taken", 1); in one New join
+  code and the switch (host), Partners' mods; Done in co-op; Write a bug
+  report. A page is at most 7 entries (Co-op) or 8 (the Co-op page had 11, all
+  alike): core's `Entries`, a
+  doctest over every state. No entry reads as one of the game's own or another mod's
   ("Settings", "Mods", "Mod Settings": `Menu-Settings` is "Co-op settings", not the game's `UI-Labels-Settings`,
   `Menu-Mods` "Partners' mods"). On every page but the root the list holds
   our items alone (`TandemCoopMenu.Tidy`, at each page and clock tick):
   the Mod Settings mod appends its entry wherever the game's Mods entry is
   missing, and `ShowActionsList` its Close game.
-- **The page** (`scripts/tandem/Settings.reds`, both menus' Co-op page →
-  Co-op settings): one short page, no groups (the user, 2026-11-28: the
-  host decides most things, a guest gets only conveniences; most players
-  never open it, the defaults are meant to be right). Its rows, a short
-  label on one line, "Name: V" (a typed value past 18 characters is cut,
-  the description shows it whole):
-  - **the name** (each player's own);
-  - **the host's rules** (`HostRules`: `friendly_fire`, `enemy_scaling`,
-    `level_gap`, `stealth_scaling`), on a host's page and out of a session
-    (they apply to the sessions this player hosts); **a guest in a session
-    has no row for them**: its status lines say the host's in one line,
-    "Host's rules: friendly fire off, enemy scaling on, level gap 8,
-    stealth scaling on" (`Status-HostRules`, `Rule-*`,
-    `TandemSettings.HostRulesLine`, from the `Rules` the host sent:
-    `TandemFight.FriendlyFire`, `TandemProgress.EnemyScaling`,
-    `TandemFight.LevelGap`, `TandemProgress.StealthScaling`), on the Co-op
-    page and the settings page alike;
-  - **the host's own** (`HostOnly`: `campaign`, Campaigns above): on a
-    host's page and out of a session, none on a guest in one;
-  - **the player's own screen**: `notices`, `markers`, `nameplates`,
-    `party_hud`.
+- **The pages** (`scripts/tandem/Settings.reds`, both menus' Co-op page →
+  Co-op settings): two short pages, no groups (the user, 2026-11-28 and
+  2026-12-23: few settings, mostly about what more
+  players change; most players never open it, the defaults are meant to be right).
+  At most 6 rows each (`MAX_ROWS`), so Back is on the screen without
+  scrolling: with 10 rows and Back it was not (`settings-host`,
+  2026-12-21). A short label, "Name: V" (a typed value past 18 characters
+  is cut, the description shows it whole):
+  - **the settings page**, the host's to decide, on a host's page and out
+    of a session (they apply to the sessions this player hosts):
+    **Enemy health** (`enemy_scaling_health` as a multiplier for two
+    players, x1.0 to x2.5 a tenth at a time; x1.0 is `enemy_scaling` off),
+    **Enemy damage** (`enemy_damage`, x0.5 to x3.0, x1.0 by default;
+    `combat.md`, "Enemy damage"), **Detection** (`stealth_scaling_detection`
+    the same way, x1.0 to x2.0; x1.0 is `stealth_scaling` off), **Level gap** (`level_gap`, a number of
+    levels); **Friendly fire**; **Friends may join** (`campaign`, Campaigns
+    above); then Name and screen (`TandemCoopAction.ScreenPage`);
+  - **Name and screen** (page `screen`), each player's own: `name`,
+    `notices`, `markers`, `nameplates`, `party_hud`.
+
+  Multipliers, not a difficulty of ours (the user, 2026-12-24: the game has
+  one already): the page's first line says what they multiply, "With more
+  players, these multiply your game's difficulty (Hard)" (`Settings-OnTopOf`,
+  the game's own word, `TandemSettings.GameDifficulty`; not named in the main
+  menu). The description says each for two and three players
+  (`Settings-Now`). The numbers and steps are core's (`scaling::Times`,
+  `HealthPercent`, `StepOf`; `tests/scaling_test.cpp`): a value of
+  tandem.ini's between two steps, or above the last, shows as it is and
+  stays until it is stepped. A click steps up and goes round; left and right
+  step down and up and stop at the ends (`TandemCoopMenu.StepOf`, `TakeStep`,
+  `navigate_left`, `navigate_right`). **A guest in a session has none of the
+  host's rows**: its settings page is its own rows, and its status lines say
+  the host's in one line, "Host's rules: enemy health x1.6, enemy damage
+  x1.0, detection x1.2, level gap 8, friendly fire off" (`Status-HostRules`, `Rule-*`,
+  `TandemSettings.HostRulesLine`, from the `Rules` the host sent), on the
+  Co-op page and the settings
+  page alike. Not on a page, with their default for everyone: revive (10 s, `revive.md`), loot (each their
+  own), who moves the story (the host), time skips (each is asked).
 
   Every other key is `tandem.ini`'s alone, at its default (`IniKeys`:
-  `link`, `pings`, `recorder`, `relay`, `code`, `direct`, `story`,
+  `enemy_scaling` and `stealth_scaling`, the switches of Enemy health and
+  Detection, `link`, `pings`, `recorder`, `relay`, `code`, `direct`, `story`,
   `quest_freeze`, `scene_privacy`, `time_host`, `race_car`, `lobby` (the
   Co-op page's Public session switch, [Public sessions](#public-sessions)); what each does:
   `plugin/src/config.hpp`); `coop settings` logs them and `coop set`
@@ -394,14 +465,15 @@ mark|unmark` (in game), `coop continue` (main menu: the game's own
   does in the game's settings info grey, when a change takes effect in
   yellow, as the game's settings say "requires a restart"): the
   description of the row under the cursor (hovered, else selected;
-  `Settings-About-*`, `TandemSettings.About`, `Note`; a host's rule says
-  it is everyone's, `Settings-HostsRule`). Its arrays (`Keys`, `Labels`,
-  `Abouts`, `Kinds`, `Whens`) have one entry per row in the page's order:
-  name, friendly_fire, enemy_scaling, level_gap, stealth_scaling, campaign,
-  notices, markers, nameplates, party_hud. `tools/menu-check.py` (`task menu:check`, run by
-  `scripts:check` and CI) checks them aligned, one short page (at most 10
-  rows, no groups), `HostRules` the four rules `Rules` carries and rows
-  of the page, no `IniKeys` key a row, each key (rows and `IniKeys`) taken
+  `Settings-About-*`, `TandemSettings.About`: first what its value is now,
+  `Settings-Now` or `ChoiceAbouts`, then what the row is), and in yellow what is
+  recommended ("Recommended", or "Recommended: x1.6"; `Note`). The status
+  line says who the page is for (`Settings-ForEveryone`, `Settings-ForYou`).
+  Its arrays (`Keys`, `Labels`, `Abouts`, `Kinds`, `Whens`, `Recommended`)
+  have one entry per row in the pages' order. `tools/menu-check.py` (`task menu:check`, run by
+  `scripts:check` and CI) checks them aligned, two short pages (at most 6
+  rows each, no groups), `HostRules` the rules `Rules` carries, each a row
+  or an `IniKeys` key, no `IniKeys` key a row, each key (rows and `IniKeys`) taken
   by `ApplySetting` and `settings::IsEditable`, every label, description
   and choice text in English and French, no two entries reading the same,
   nothing registered with Mod Settings, and no value read straight from
@@ -418,7 +490,7 @@ value)`: the plugin checks it with tandem.ini's own parser
   `TandemNative.Setting(key)` reads one back.
 
 - **The host's rules come from the host**: the host's game sends them as
-  `Rules` (flags, `enemyHealth`, `levelGap`: `TandemFight.ConfiguredRules`
+  `Rules` (flags, `enemyHealth`, `levelGap`, `detection`, `enemyDamage`: `RulesOf`, `TandemFight.ConfiguredRules`
   / `SendRules`, checked every 2 s, `Outcomes.reds`) when its tandem.ini's
   change; every game plays by the last `Rules` it heard (`Combat::Rules`),
   kept by the host for late joiners and in the world digest
@@ -436,9 +508,8 @@ value)`: the plugin checks it with tandem.ini's own parser
 - **What they do**: `friendly_fire` (`friendly_fire = off` by default;
   `combat.md`): the Vs' hits hurt each other. `enemy_scaling` (on by
   default; `npcs.md`, "Enemy scaling"): hostile NPCs tougher for each
-  extra player near them; its health per player, `enemy_scaling_health`,
-  is not on the page (tandem.ini only). `level_gap` (8 by default, cycles
-  8, 5, 12, off; `progression.md`, "Levels"). `stealth_scaling` (on by
+  extra player near them, by `enemy_scaling_health` (the Enemy health
+  row). `level_gap` (8 by default, cycles 5, 8, 12, off; `progression.md`, "Levels"). `stealth_scaling` (on by
   default; `stealth.md`, "Stealth scaling"): the NPCs notice every V 20 %
   faster for each extra player in the session. `notices = important` hides
   news (rides, calls, pauses, players elsewhere, loot), `minimal` keeps
@@ -465,8 +536,9 @@ set KEY VALUE` changes one (scenario `settings`); scenario
   (`coop menu shown`): the host's rows and a rule reaching the mock guest,
   then the guest's rows, its "Host's rules" line, and the host's friendly
   fire hurting our V over our own `off` (`health low` below `health`);
-  shots `settings-host`, `settings-changed`, `settings-guest`, one PASS or
-  FAILED line (not yet run in game).
+  shots `settings-host`, `settings-health`, `settings-changed`,
+  `settings-screen`, `settings-guest`, one PASS or FAILED line (its two
+  pages and multipliers, 2026-12-24: not yet run in game).
 - The pause menu's page seen in game 2026-11-23 (English, then in
   groups; its one-page form of 2026-11-28 not yet). Esc in the pause menu is the menu
   scenario's, not the controller's input: `MenuScenario_PauseMenu.OnBack`
@@ -486,8 +558,8 @@ The lobby list (2026-12-20, decided by the user; the relay's side and its
 limits: [relay](relay.md#the-lobby-list); **not yet run in game**,
 scenario `coop-lobby`).
 
-- **Public session: on/off** (`TandemCoopAction.Public`): on the Co-op
-  page out of a session, both menus, and on a host's in one, never a
+- **Public session: on/off** (`TandemCoopAction.Public`): in More options
+  out of a session, both menus, and on a host's in one, never a
   guest's. It toggles `lobby = private|public` in tandem.ini (an
   `IniKeys` key, saved with `SetSetting`; off by default). While on and
   hosting on a relay, the net thread tells the relay our listing
@@ -497,7 +569,7 @@ scenario `coop-lobby`).
   status lines say "Listed in Public sessions" (or asking, or refused:
   the relay refused the name), `TandemLobby.Listed`.
 - **Public sessions** (`TandemCoopAction.LobbyPage`, page `Lobby`; Up:
-  the Co-op page), out of a session in both menus (the name asked first,
+  More options), out of a session in both menus (the name asked first,
   as Join a game does): opening it walks the list on a thread of the
   plugin's (`TandemLobby.Refresh`, `LobbyNatives.reds`,
   `plugin/src/lobby_natives.cpp`: `net::ListSessions` over every relay of
