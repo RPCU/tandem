@@ -39,6 +39,7 @@ add_library(tandem_core STATIC
   src/interpolation.cpp
   src/movement.cpp
   src/play.cpp
+  src/jump.cpp
   src/run_frames.cpp
   src/recorder.cpp
   src/trace.cpp

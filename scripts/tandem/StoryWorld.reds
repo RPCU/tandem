@@ -251,6 +251,13 @@ public class TandemStoryWorld {
     return (behind & 2) != 0 && (host & 8) != (this.m_ourGates & 8);
   }
 
+  // A gate our own story keeps closed and the host's does not: it may be on
+  // the other side of it, wherever it stood last.
+  public func GateMayLie() -> Bool {
+    let host = TandemStory.GatesOf(this.m_story.HostPlayer());
+    return this.m_ourGates >= 0 && host >= 0 && TandemStory.GatesBehind(host, this.m_ourGates) != 0;
+  }
+
   // Where our own story lets our V go, and where it is (StoryGates' bits).
   public func OurGates() -> Int32 {
     let flags = 0;

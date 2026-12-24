@@ -787,6 +787,7 @@ void Runtime::Stop() {
       ++m_remoteTimeChanges;
     }
     m_regroupOutbox.clear();
+    m_takenFar.Clear();
     m_regroupEvents.clear();
     // Counts keep going (scripts compare them with what they saw).
     m_localVitals.reset();
@@ -1501,6 +1502,34 @@ std::uint32_t Runtime::SubmitRegroup(proto::Regroup offer) {
   if (m_regroupOutbox.size() < 16)
     m_regroupOutbox.push_back(std::move(offer));
   return m_regroupOffers;
+}
+
+void Runtime::TakenFar(const travel::TakenFar::Place &at) {
+  std::lock_guard _(m_lock);
+  m_takenFar.Taken(at);
+}
+
+std::uint32_t Runtime::TakenFarLoading(bool loading) {
+  proto::Regroup offer{.reason = proto::RegroupReason::Teleport};
+  {
+    std::lock_guard _(m_lock);
+    const auto place = m_takenFar.Loading(loading);
+    if (!place)
+      return 0;
+    offer.position = place->position;
+    offer.yaw = place->yaw;
+  }
+  return SubmitRegroup(std::move(offer));
+}
+
+bool Runtime::TakenFarStands(const proto::Vec3 &at) {
+  std::lock_guard _(m_lock);
+  return m_takenFar.Stands(at);
+}
+
+void Runtime::TakenFarClear() {
+  std::lock_guard _(m_lock);
+  m_takenFar.Clear();
 }
 
 void Runtime::SubmitRegroupAnswer(const proto::RegroupAnswer &answer) {
@@ -2307,6 +2336,7 @@ void Runtime::ResetSession() {
     m_localRevives.clear();
     m_revives.clear();
     m_regroupOutbox.clear();
+    m_takenFar.Clear();
     m_regroupEvents.clear();
     // The street: the next session's ids are other vehicles, and nobody is
     // wanted in it until its game says so.
