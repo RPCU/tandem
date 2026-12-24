@@ -113,12 +113,12 @@ proto::NpcId PlacedHolder(std::uint64_t entity, proto::NpcId npc,
 inline constexpr std::uint64_t kMembersEach = 64;
 inline constexpr std::uint64_t kEntryMembers = 256 * kMembersEach; // a player id a byte (MakeNpcId)
 // `member` is one of `entry`'s ids.
+// A community entry's id is a multiple of kEntryMembers (TandemPlaced.IdOf
+// makes it so), so two entries' members never meet; a static entity's, a hash
+// as the game made it, is one person: that id alone.
 inline constexpr bool OfEntry(std::uint64_t member, std::uint64_t entry) {
-  return entry != 0 && member != 0 && member - entry < kEntryMembers;
-}
-// Two member ids of one entry, whichever members.
-inline constexpr bool SameEntry(std::uint64_t a, std::uint64_t b) {
-  return OfEntry(a, b) || OfEntry(b, a);
+  return entry != 0 && member != 0 &&
+         (member == entry || (entry % kEntryMembers == 0 && member - entry < kEntryMembers));
 }
 // The member id a new NPC of ours, `npc`, is named under: the first index
 // free of its announcer's share, from its own counter on. (From the first,
@@ -126,8 +126,8 @@ inline constexpr bool SameEntry(std::uint64_t a, std::uint64_t b) {
 // next we announced, before we were told of it again.) `taken`: the members
 // our game holds (PlacedHolder's: run or announced by it) and the session's
 // dead. 0: every one taken. `alone`: a static entity, one person in every
-// game: its own id while it is free. Never the first of a community entry:
-// two games' firsts may be two people, and the second to die under one id was
+// game: its own id or none. Never so the first of a community entry: two
+// games' firsts may be two people, and the second to die under one id was
 // forgotten.
 std::uint64_t PlacedMember(std::uint64_t entry, const std::vector<std::uint64_t> &taken,
                            proto::NpcId npc, bool alone = false);
