@@ -3,9 +3,8 @@
 // the death ledger's body of the same placed NPC (Ledger.reds).
 
 public abstract class VmStubsBodies {
-  public static func TandemEntities_Delete(id: EntityID) -> Void {
-    TandemVmSetInt("bodies deleted", TandemVmGetInt("bodies deleted") + 1);
-  }
+  // Its marker's quality, worked out later by the game: nothing here.
+  public static func DelaySystem_QueueTask(obj: ref<IScriptable>, taskData: ref<ScriptTaskData>, functionName: CName, stage: gameScriptTaskExecutionStage) -> Void {}
 }
 
 // Counts what is emptied, and whose pack.
@@ -31,6 +30,9 @@ public class TandemVmTestBodies {
 
   // The ledger laid the body first, then its proxy is told: the proxy alone.
   public static func TestTheLedgersBodyGoesForTheProxy() -> Void {
+    VmScene.Reset();
+    VmScene.Npc(11ul, t"Character.Test", new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmScene.Npc(12ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
     let ledger = new TandemLedger();
     let entity = EntityID.FromHash(330712481792ul);
     let other = EntityID.FromHash(330712481793ul);
@@ -39,7 +41,7 @@ public class TandemVmTestBodies {
     ledger.Witness(entity);
     TandemVmEqualInt(ledger.BodiesFor(entity), 0, "the proxy's own body stays alone");
     TandemVmEqualInt(ledger.BodiesFor(other), 1, "another's is left");
-    TandemVmEqualInt(TandemVmGetInt("bodies deleted"), 1, "one deleted");
+    TandemVmEqualInt(TandemVmGetInt("deleted"), 1, "one deleted (the count: Leftovers.reds)");
     // Told first, then the ledger's turn: Tick spawns none it witnessed.
     ledger.Witness(EntityID.FromHash(0ul));
     TandemVmEqualInt(ledger.BodiesFor(other), 1, "an NPC that is not placed takes nothing");
