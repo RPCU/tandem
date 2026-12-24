@@ -2403,27 +2403,38 @@ struct TandemStory : Red::IScriptable {
   // partner then at PX PY PZ (`partner`). Each tick: the act
   // (landing::Act), our V at X Y Z, the partner now (its placement,
   // movement::Placement), our V's own PlayerState flags (TandemMovement.Flags:
-  // carried, standing or falling); where to put it back (LandingTarget), how
-  // many times so far. Game thread.
+  // carried, standing or falling), the trace under the spot when
+  // LandingWantsGround (`below`, landing::kNoGround, landing::kNotTraced;
+  // `water` on the way); where to put it back (LandingTarget), how many
+  // times so far, where a Return put it (LandingReturned). Our V before the
+  // teleport at FX FY FZ, its flags `fromFlags`: on the ground there
+  // (landing::StoodOnGround), the first Return's place. Game thread.
   static void LandingStart(float x, float y, float z, bool hold, bool partner, float px, float py,
-                           float pz, float now) {
-    const proto::Vec3 at{px, py, pz};
-    g_landing.Start({x, y, z}, hold, partner ? &at : nullptr, now);
+                           float pz, float now, float fx, float fy, float fz,
+                           std::int32_t fromFlags) {
+    const proto::Vec3 at{px, py, pz}, from{fx, fy, fz};
+    const bool stood = landing::StoodOnGround(static_cast<std::uint16_t>(fromFlags & 0xffff));
+    g_landing.Start({x, y, z}, hold, partner ? &at : nullptr, now, stood ? &from : nullptr);
   }
   static std::int32_t LandingStep(float x, float y, float z, bool partner, float px, float py,
                                   float pz, std::int32_t placement, float now,
-                                  std::int32_t ourFlags) {
+                                  std::int32_t ourFlags, float below, bool water) {
     const proto::Vec3 at{px, py, pz};
     const bool stands = LandingStands(placement);
     return static_cast<std::int32_t>(g_landing.Step({x, y, z}, partner ? &at : nullptr, stands, now,
-                                                    static_cast<std::uint16_t>(ourFlags & 0xffff)));
+                                                    static_cast<std::uint16_t>(ourFlags & 0xffff),
+                                                    below, water));
   }
+  static bool LandingWantsGround() { return g_landing.WantsGround(); }
   static Red::Vector4 LandingTarget() {
     const auto to = g_landing.Target();
     return {to.x, to.y, to.z, 1.f};
   }
   static std::int32_t LandingHolds() { return g_landing.Holds(); }
   static std::int32_t LandingBacks() { return g_landing.Backs(); }
+  static std::int32_t LandingReturned() {
+    return static_cast<std::int32_t>(g_landing.ReturnedTo());
+  }
   static bool LandingStands(std::int32_t placement) {
     return landing::StandsOn(static_cast<movement::Placement>(std::clamp(placement, 0, 6)));
   }
@@ -2750,6 +2761,10 @@ struct TandemStory : Red::IScriptable {
   // Guest, the tick: what to do for the host's pin (story::PinFor).
   static std::int32_t PinFor(bool proxyHere, float ownDistance) {
     return story::PinFor(proxyHere, ownDistance);
+  }
+  // Whether the game lost a pin of ours (story::PinLost).
+  static bool PinLost(bool found, float since, std::int32_t again) {
+    return story::PinLost(found, since, again);
   }
 
   // Game thread, each tick: the credits began since the last call and we
@@ -3201,9 +3216,11 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(ArrivalKind);
   RTTI_METHOD(LandingStart);
   RTTI_METHOD(LandingStep);
+  RTTI_METHOD(LandingWantsGround);
   RTTI_METHOD(LandingTarget);
   RTTI_METHOD(LandingHolds);
   RTTI_METHOD(LandingBacks);
+  RTTI_METHOD(LandingReturned);
   RTTI_METHOD(LandingStands);
   RTTI_METHOD(LandingToFeet);
   RTTI_METHOD(KeepOut);
@@ -3261,6 +3278,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(HostCounter);
   RTTI_METHOD(HostPins);
   RTTI_METHOD(PinFor);
+  RTTI_METHOD(PinLost);
   RTTI_METHOD(PastNoReturn);
   RTTI_METHOD(SendProgress);
   RTTI_METHOD(OwnProgress);

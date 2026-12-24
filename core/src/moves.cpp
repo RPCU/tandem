@@ -73,4 +73,26 @@ bool StillHeld(bool held, float at, float now) { return held && now - at <= kHel
 bool RideTeleports(bool holdOff, std::int32_t waiting, std::int32_t frames) {
   return holdOff || waiting == 0 || frames % 2 != 0;
 }
+
+float CatchUp::Lag(bool continued, float step) {
+  if (!continued)
+    t = 0.f;
+  else
+    t = std::min(t + (std::isfinite(step) && step > 0.f ? step : 0.f), kCatchUpS);
+  const float u = t / kCatchUpS;
+  return 1.f - u * u * (3.f - 2.f * u);
+}
+
+void LastSent::Early(std::uint64_t car, const float p[3], const float r[4]) {
+  hash = car;
+  std::copy(p, p + 3, at);
+  std::copy(r, r + 4, q);
+}
+
+bool LastSent::Script(std::uint64_t car, std::uint64_t asked, const float p[3], const float r[4]) {
+  if (car == 0 || (car != asked && car != hash))
+    return false;
+  Early(car, p, r);
+  return true;
+}
 } // namespace tandem::moves

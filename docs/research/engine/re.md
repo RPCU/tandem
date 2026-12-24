@@ -862,9 +862,25 @@ imm32` (`Handle_DecWeakRef` 42 times, `Memory_Vault_Free` 7,
 - Where it bites: any wref destination that may hold an object (a loop's
   local, a field, a function's returned wref assigned into such a slot).
   A fresh local is harmless (releasing an empty handle). The game's own
-  scripts have the pattern in a few places, ours had 48; written as an if
-  since, and `tools/scripts-wrefnull.py` (run by `scripts:check`) refuses
-  it in our code from the compiled bundle's decompile.
+  2.51 scripts have the pattern once (`gameuiChatBoxGameController.ShowChatBox`,
+  a fresh local), ours had 48; written as an if since, and
+  `tools/scripts-wrefnull.py` (run by `scripts:check`) refuses it in our
+  code from the compiled bundle's decompile. It missed our @wrapMethod
+  bodies until 2026-12-23 (the decompile names each `wrapper$N`): two
+  fresh locals there (`HitReactionComponent.ProcessHitReactionZone`,
+  `AISubActionAttackWithWeapon.AttackWithWeapon`), written as ifs.
+- The same release on another path (2026-12-23 20:52:56, instance a,
+  rc-041b, 2.51; read from the minidump, no tandem frame on any working
+  thread): a job thread's NPC condition (`0x142401540`: the item type of
+  the item in a slot, frames `0x141aee4d0`, `0x1428c2010`, `0x141accae0`,
+  `0x141ac7930`) looked up `Items.Preset_Pulsar_Neon` (the item in
+  `AttachmentSlots.WeaponRight`) in TweakDB and released it: its object
+  was already destroyed while TweakDB still held it (vtable word a heap
+  address, the call `[rax+0xD0]` non-canonical). Four gangers with that
+  gun had fired at an immortal V for 2.5 min. Who took the reference is
+  not in the dump; the test probe `engine/record_watch.cpp` (`test = on`)
+  logs the record's counts once a second to catch a count that sinks.
+  [2.51-offline]
 
 ### 13.419 Other plugins' hooks on the functions tandem reads (2026-12-21, offline: the player's install as of 2026-12-20, RED4ext 1.32.3, its plugins' DLLs read with capstone, the 2.51 exe 3.0.88.65183; not run)
 
@@ -902,3 +918,102 @@ imm32` (`Handle_DecWeakRef` 42 times, `Memory_Vault_Free` 7,
   (casts, +0x283 on) are read from the entry, past the patch; the look
   slots compare vtable entries, which a code hook leaves; the rest are
   calls or data. [2.51-offline]
+
+### 13.453 A struct temporary given to a native's script_ref reads another value (2026-12-23: `npc hashes` on instance a, rc-041b's DLL with the hash-probe scripts, the 2.51 exe; redscript 0.5.32's bytecode and the 2.51 exe read offline)
+
+- In game: `EntityID.ToHash(npc.GetEntityID())` (Codeware's
+  `ToHash(id: script_ref<EntityID>)`) against `let id = npc.GetEntityID();
+EntityID.ToHash(id)` for the 39 NPCs around V in Kabuki: 0 the same, 39
+  different. The local's hash was each NPC's id (`0x9d271f`: 10299167);
+  the call's was one value for all, 7177060448. [2.51-tested]
+- The bytecode is the form CDPR's own compiler emits: `invokestatic
+ToHash` with bit 0 of its parameter flags set (frame +0x60, a bitmask:
+  parameter i is a temporary), `asref(EntityID)` over the call. The
+  vanilla scripts pass struct and array temporaries so only to script
+  functions; to a native, only a `String` one (`StringToName(record.LibraryID())`).
+  [2.51-offline]
+- In the engine: AsRef (opcode 0x66, `0x1404080e0`) evaluates its operand
+  into the buffer the caller's `ScriptRef` holds (RedLib allocates it for
+  a flagged parameter), then takes the frame's last lvalue address
+  (`CStackFrame` +0x30) instead when that is non-zero. Param and Local set
+  it, Context does not clear it, ParamEnd is a bare `ret`. Which address a
+  native's call leaves there was not followed. [2.51-offline]
+- So: a call's or a cast's struct, array or handle result goes into a
+  local before a native's script_ref (`tools/scripts-temporaries.py`
+  refuses it, as redscript 1.0's INVALID_TEMP_USE does). The NPC share's
+  look-up admitted every NPC as new on every round with it (share-even,
+  2026-12-23).
+
+### 13.463 A handle field written from two threads releases its old value twice (2026-12-24: the 2.51 exe and the minidump of 2026-12-23 20:52:56 read offline, a mock of the store run on Linux)
+
+- **The store**: a native's returned handle goes straight to its
+  destination, a field too (Assign, `0x140405850`, passes the field's
+  address). `TweakDBInterface.GetWeaponItemRecord` (`0x1416223a0`): one more
+  reference to the record, read the field's old count pointer, write the new
+  count then the new instance, release the old one (`0x140288de0`). No
+  lock, no exchange: two threads that read the same old pointer both
+  release it, and the first one's new value is never released. The sum of
+  the counts stays the same. [2.51-offline]
+- **Where**: `TargetShootComponent.m_weaponRecord`, a strong ref on the
+  target. Vanilla's `HandleBeingShot` rewrites it, before it decides hit or
+  miss, when the shooter's gun differs from the last one; `AIWeapon.Fire`
+  runs for several NPCs at once. Our `TandemShouldHitAsPlayer` did the same
+  on a partner's puppet (2026-11-21 to 0.4.0): it reads the record into a
+  local since. [2.51-offline]
+- **How often** (a mock of the store, the engine's instructions in their
+  order, a laptop): two writers released the old value twice in 229 of 1000
+  pairs started at the same instant, 108 with each start spread over 200 ns,
+  23 over 1000 ns: a window of about 22 ns. In the crash's log, 12 pairs of
+  shots at the puppet by different NPCs came within about 1 ms, of 294: even
+  all within 20 us, about 0.01 reference lost. Shots at V that missed are
+  not logged; ten times as many pairs would lose about 0.1.
+- **The crash of 2026-12-23** (§13.406, "another path"): the record's
+  strong count was 0 before the condition's lookup, which is balanced, and
+  its object already freed. TweakDB keeps a record by id and by type, and
+  each attached gun holds one (`WeaponObject.m_weaponRecord`), so several
+  references went missing: at the rates above, not by this race (unless the AI's
+  jobs meet at this store far more closely than assumed). The cause is open; a weak count released too often (its block freed
+  while the record lives) would look the same in the dump. [unverified]
+- Read and found right, for that crash: every ref and wref write of the
+  scripts compiled from 6afe17098 (three `c ? w : null` left, into empty
+  slots), the handle kinds of our natives against their C++, and of 3285
+  game natives against the RTTI (2.50's).
+
+### 13.470 The world's collision, read from the archives (2026-12-24, 2.51 files; `tools/archive/ground.py`)
+
+- **Where.** A streaming sector's own collision is in its
+  `worldCookedCollisionNode`; the world's shapes are in one
+  `physicsGeometryCache`,
+  `base\worlds\03_night_city\sectors\_generated\collisions\03_night_city.geometry_cache`
+  (named by the `.streamingworld`; 495 buffers, 542 sectors, 146403 shapes:
+  128114 triangle meshes, 18289 hulls). [2.51-offline]
+- **The node.** After its properties: a packed size, then 48 bytes a group:
+  extents (Vector4), the geometry sector's hash (u64), the group's offset in
+  `compiledData` (u32), counts (u16 each) of actors, shapes, positions,
+  rotations, scales, materials, presets, shape indices, material indices,
+  then lod and version. The group, in that order: actors (48 bytes:
+  `WorldTransform`, first shape index, shape count, scale index as u16,
+  0xffff for none), shapes (32: a key of 12 bytes and its kind, or a box's
+  half extents; first material, material count, position, rotation as u16,
+  preset as u8), positions (12), rotations (16), scales (12), materials
+  and presets (the name's FNV-1a 64), shape indices (u32), material indices
+  (u8). Kinds: `physicsShapeType`. [2.51-offline]
+- **The cache.** `sectorEntries` (sector hash, first entry, count) into
+  `sectorGeometries` (keys) and `sectorCacheEntries` (offset, size) of the
+  sector's buffer (`bufferTableSectors`). A shape is PhysX's own cooked
+  form: `NXS MESH` version 15 (flags 4: 8-bit indices, 8: 16-bit),
+  `NXS CVXM` version 13. [2.51-offline]
+- **Terrain.** `worldTerrainCollisionNode`: a cooked height field (`NXS
+HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
+  along world Y, columns along world X by its `actorTransform`. [2.51-offline]
+- **Which presets hold V.** Taken by name: World Static, World Dynamic,
+  Simple Environment Collision, Player Blocker and the like; Complex
+  Environment Collision is taken as for shots. [inferred]
+- **Against the game.** The 910 `teleport: settled at` lines of our logs, 122
+  places: ground within 1 m at 109, within 3 cm at 78, 10 cm at 90. The 13
+  others: 5 in H11's lift shaft 1 on terrain at (-878, 1880, 26.4)
+  steeper than the reader then took for ground (normal z 0.63); 3 a V falling or fallen; 4 some metres from the test
+  field, 1 to 2 m over the ground. A ceiling or a wall read close is no proof of
+  one: vik-garage reads a surface 1.13 m up, V settled there 15 times.
+  [2.5-verified] for the heights
+- Not in it: entities' collision, and when the ground is streamed in.

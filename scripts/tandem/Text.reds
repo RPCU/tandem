@@ -444,6 +444,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-npc-rarity", "an NPC's rarity as the game that runs it has it (boss bars, boss rules, the damage it scales)");
     this.Text("Tandem-Degraded-Id-rain-wetness", "the host's wet streets and puddles after rain");
     this.Text("Tandem-Degraded-Id-vehicle-lamps", "other players' traffic's brake lamps and indicators");
+    this.Text("Tandem-Degraded-Id-ride-frame", "a passenger's car in step with the camera");
+    this.Text("Tandem-Degraded-Id-engine-time", "other players' cars moving evenly at speed");
     this.Text("Tandem-Degraded-Id-lipsync", "a player's mouth moving with their lines");
     this.Text("Tandem-Degraded-Id-dissolve", "cars fading in as they come into sight");
     this.Text("Tandem-Degraded-Id-vehicle-turret-aim", "a vehicle's guns following another player's aim between shots");
@@ -486,6 +488,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-record-substituted", "something from another player's mods is shown otherwise here");
     this.Text("Tandem-Degraded-Id-trade-unheld", "a trade took items that were not held for it");
     this.Text("Tandem-Degraded-Id-look-not-received", "a player sent no look: a stand-in body");
+    this.Text("Tandem-Degraded-Id-arms-look", "your arm cyberware has no third-person arms here: plain arms shown to the others");
     this.Text("Tandem-Degraded-Id-stand-in-look", "a player's look could not be applied: a stand-in body");
     this.Text("Tandem-Degraded-Id-johnny-look", "a player playing as Johnny shows their V");
     this.Text("Tandem-Degraded-Id-partner-call", "a partner's call on the phone as an NPC's (their request is a notice only)");
@@ -519,6 +522,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-device-hack-unattributed", "a partner's hack of a device played without their name");
     this.Text("Tandem-Degraded-Id-npc-hack-lost", "an enemy netrunner's hack on you was lost: their copy here came too late");
     this.Text("Tandem-Degraded-Id-landing-lost", "a jump that dropped you through ground not loaded yet: the game put you back where you last stood");
+    this.Text("Tandem-Degraded-Id-landing-returned", "a jump whose ground never loaded: you were put back where you stood before, or beside your partner");
     this.Text("Tandem-Degraded-Id-world-stopped", "a running world: the game stopped your world's time (not a menu), co-op waits for it");
     this.Text("Tandem-Degraded-Id-world-still", "a running world: your world's time stands still and the game does not say why, co-op waits for it");
     this.Text("Tandem-Degraded-Id-menu-stop-left", "a shop's screen that left without closing still stopped your world: started again by hand");
@@ -1235,6 +1239,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-npc-rarity", "la rareté d'un PNJ telle que l'a le jeu qui le fait tourner (barres de boss, règles des boss, les dégâts qu'elle module)");
     this.Text("Tandem-Degraded-Id-rain-wetness", "les rues mouillées et les flaques de l'hôte après la pluie");
     this.Text("Tandem-Degraded-Id-vehicle-lamps", "les feux stop et les clignotants de la circulation des autres joueurs");
+    this.Text("Tandem-Degraded-Id-ride-frame", "la voiture d'un passager au rythme de la caméra");
+    this.Text("Tandem-Degraded-Id-engine-time", "les voitures des autres joueurs qui roulent sans à-coups");
     this.Text("Tandem-Degraded-Id-lipsync", "la bouche d'un joueur qui bouge avec ses répliques");
     this.Text("Tandem-Degraded-Id-dissolve", "l'apparition en fondu des voitures");
     this.Text("Tandem-Degraded-Id-vehicle-turret-aim", "les armes d'un véhicule qui suivent la visée d'un autre joueur entre deux tirs");
@@ -1277,6 +1283,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-record-substituted", "un élément des mods d'un autre joueur est affiché autrement ici");
     this.Text("Tandem-Degraded-Id-trade-unheld", "un échange a pris des objets qui n'étaient pas retenus pour lui");
     this.Text("Tandem-Degraded-Id-look-not-received", "un joueur n'a envoyé aucune apparence : corps de substitution");
+    this.Text("Tandem-Degraded-Id-arms-look", "votre cyberware de bras n'a pas de bras à la troisième personne ici : bras ordinaires montrés aux autres");
     this.Text("Tandem-Degraded-Id-stand-in-look", "l'apparence d'un joueur n'a pas pu être appliquée : corps de substitution");
     this.Text("Tandem-Degraded-Id-johnny-look", "un joueur qui joue Johnny montre son V");
     this.Text("Tandem-Degraded-Id-partner-call", "l'appel d'un partenaire au téléphone comme celui d'un PNJ (sa demande n'est qu'un avis)");
@@ -1310,6 +1317,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-device-hack-unattributed", "le piratage d'un appareil par un partenaire a été joué sans son nom");
     this.Text("Tandem-Degraded-Id-npc-hack-lost", "le piratage d'un netrunner ennemi contre vous a été perdu : sa copie ici est arrivée trop tard");
     this.Text("Tandem-Degraded-Id-landing-lost", "un saut qui vous a fait tomber à travers un sol pas encore chargé : le jeu vous a remis là où vous étiez");
+    this.Text("Tandem-Degraded-Id-landing-returned", "un saut dont le sol ne s'est jamais chargé : vous avez été remis là où vous étiez avant, ou près de votre partenaire");
     this.Text("Tandem-Degraded-Id-world-stopped", "un monde qui tourne : le jeu a arrêté le temps de votre monde (pas un menu), la coop l'attend");
     this.Text("Tandem-Degraded-Id-world-still", "un monde qui tourne : le temps de votre monde est figé et le jeu ne dit pas pourquoi, la coop l'attend");
     this.Text("Tandem-Degraded-Id-menu-stop-left", "un écran de magasin parti sans se fermer arrêtait encore votre monde : relancé à la main");
@@ -1355,7 +1363,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-scene-grip", "un objet de scène tenu par un PNJ partagé comme l'acteur de l'hôte le tient (l'objet s'affiche dans sa prise par défaut)");
     this.Text("Tandem-Degraded-Id-gunner-guns-idle", "les armes de notre véhicule tournées vers la visée d'un tireur distant");
     this.Text("Tandem-Degraded-Id-conversation-not-judged", "une conversation d'un personnage secondaire là où vous êtes arrivé après un voyage rapide (elle n'a pas commencé)");
-    this.Text("Tandem-Degraded-Id-tick-twice", "le travail du coop à chaque image, qui a tourné deux fois (il a pu aller trop vite ou par à-coups)");
+    this.Text("Tandem-Degraded-Id-tick-twice", "le travail de la coop à chaque image, qui a tourné deux fois (il a pu aller trop vite ou par à-coups)");
     this.Text("Tandem-Degraded-Id-vendor-pins", "un vendeur dont l'icône de boutique précède son salut (les brocantes de Japantown) ne vous parle pas");
     this.Text("Tandem-Session-JoinedOf", "Vous avez rejoint la session de {1}");
     this.Text("Tandem-Session-OpeningFirst", "L'ouverture de votre V se joue d'abord : vous rejoignez {1} dès qu'elle vous laisse partir");

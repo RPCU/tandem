@@ -11,10 +11,13 @@
 #include "engine/crowd.hpp"
 #include "engine/dissolve.hpp"
 #include "engine/guards.hpp"
+#include "engine/posestream.hpp"
+#include "engine/ride_frame.hpp"
 #include "engine/riders.hpp"
 #include "engine/turret.hpp"
 #include "engine/vehiclemove.hpp"
 #include "log.hpp"
+#include "ride_record.hpp"
 #include "runtime.hpp"
 
 #include "tandem/moves.hpp"
@@ -146,6 +149,8 @@ struct TandemWheels : Red::IScriptable {
   static bool CanMove() { return engine::CanMoveVehicles(); }
   static bool Move(Red::Handle<Red::ent::Entity> vehicle, Red::Vector4 position,
                    Red::Quaternion orientation, float seconds) {
+    engine::CountScriptMove(vehicle.instance, position.X, position.Y, position.Z, orientation.i,
+                            orientation.j, orientation.k, orientation.r);
     return engine::MoveVehicle(vehicle.instance, position.X, position.Y, position.Z, orientation.i,
                                orientation.j, orientation.k, orientation.r, seconds);
   }
@@ -153,6 +158,32 @@ struct TandemWheels : Red::IScriptable {
   // (engine/vehiclemove.hpp): on, its body is kinematic and Move puts it
   // where told; off, its physics are its own again. False: not so now (not
   // a vehicle, or the setter is not the one measured: CanHold).
+  // The ride's frame (engine/ride_frame.hpp), test switches: the early move
+  // of the car our V rides in that another game drives (RideEarly: false when
+  // it cannot run), the car and its owner asked every tick (null: none), and
+  // whether this frame's early move moved it; the camera watch, the car it
+  // reads against every tick, and the reports.
+  static bool RideEarly(bool on) { return engine::AskRideEarly(on); }
+  static bool RideEarlyIs() { return engine::RideEarlyAsked(); }
+  static void RideEarlyFor(Red::Handle<Red::ent::Entity> vehicle, std::uint32_t owner) {
+    engine::RideEarlyFor(vehicle, owner);
+  }
+  static bool RideMovedEarly(Red::Handle<Red::ent::Entity> vehicle) {
+    return engine::RideMovedEarly(vehicle.instance);
+  }
+  static float RideEarlyMiss(Red::Handle<Red::ent::Entity> vehicle, Red::Vector4 at) {
+    return engine::RideEarlyMiss(vehicle.instance, at.X, at.Y, at.Z);
+  }
+  static Red::CString RideEarlyReport() { return Red::CString(engine::RideEarlyReport().c_str()); }
+  static bool CameraWatch(bool on) { return engine::WatchRideCamera(on); }
+  static void CameraWatchCar(Red::Handle<Red::ent::Entity> vehicle) {
+    engine::RideCameraCar(vehicle);
+  }
+  static bool CameraDump(std::int32_t frames) { return engine::DumpRideCamera(frames); }
+  static bool RideRecord(float seconds) {
+    return ride::Start(seconds, Runtime::Get().config.commandFile.parent_path() / "recordings");
+  }
+  static Red::CString CameraReport() { return Red::CString(engine::RideCameraReport().c_str()); }
   static bool CanHold() { return engine::CanHoldVehicles(); }
   static bool Hold(Red::Handle<Red::ent::Entity> vehicle, bool on) {
     return engine::HoldVehicle(vehicle.instance, on);
@@ -440,6 +471,7 @@ struct TandemWheels : Red::IScriptable {
   static void SendCombat(std::int32_t mode, std::uint32_t vehicle, Red::TweakDBID weapon) {
     if (mode < 0 || mode > static_cast<std::int32_t>(proto::SeatCombat::Gunner))
       return;
+    engine::PoseSeatCombat(mode);
     Runtime::Get().SubmitWheels(proto::VehicleCombat{
         .mode = static_cast<proto::SeatCombat>(mode), .vehicle = vehicle, .weapon = weapon.value});
   }
@@ -609,6 +641,15 @@ struct TandemWheels : Red::IScriptable {
   static bool CollisionOurs(bool copy, bool weDrive, bool partnerDrives) {
     return vehiclecombat::CollisionOurs(copy, weDrive, partnerDrives);
   }
+  // Quickhacks from a partner's passenger seat (SeatHacks.reds).
+  static bool RidesWithPartner(bool session, bool seated, bool driving, std::uint32_t driver,
+                               std::uint32_t owner) {
+    return vehiclecombat::RidesWithPartner(session, seated, driving, driver, owner);
+  }
+  static std::int32_t SeatTargetOf(bool found, bool panel, bool there, float metres, float lost) {
+    return static_cast<std::int32_t>(
+        vehiclecombat::SeatTargetOf(found, panel, there, metres, lost));
+  }
   // A dent the game reported on a body (its grid's 16 cells): how far from
   // its owner's word as last heard (none: undamaged), and what to do with it.
   static float GridApart(std::uint32_t vehicle, Red::DynArray<float> cells) {
@@ -706,6 +747,14 @@ struct TandemPuppetRules : Red::IScriptable {
   static bool Reseats(bool dressed, bool seatChanged) {
     return puppets::Reseats(dressed, seatChanged);
   }
+  static Red::CString ArmsGroup(Red::CString holstered) {
+    return Red::CString(std::string(puppets::ArmsGroup(holstered.c_str())).c_str());
+  }
+  static bool ArmsPart(Red::CString component) { return puppets::ArmsPart(component.c_str()); }
+  // ArmsStep: 0 keep, 1 its own arms hidden, 2 shown again.
+  static std::int32_t ArmsStep(bool hide, bool hidden, float armsCheckAt, float now) {
+    return static_cast<std::int32_t>(puppets::ArmsStep(hide, hidden, armsCheckAt, now));
+  }
   static bool YieldsSeat(bool yielded, bool driverSeat, bool claimed) {
     return puppets::YieldsSeat(yielded, driverSeat, claimed);
   }
@@ -727,6 +776,9 @@ struct TandemPuppetRules : Red::IScriptable {
     return puppets::KeepsBody(mirror, controlled, mounted, inWorkspot, busy);
   }
   static bool ArrivalDue(float arrivalAt, float now) { return puppets::ArrivalDue(arrivalAt, now); }
+  static bool SeatPoseLate(std::uint64_t posed, std::uint64_t seatPosed, float since) {
+    return puppets::SeatPoseLate(posed, seatPosed, since);
+  }
   static bool ColliderOff(bool off, float flat, float rise) {
     return puppets::ColliderOff(off, flat, rise);
   }
@@ -795,6 +847,17 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheelsPush, "TandemWheelsPush", {
 RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(CanMove);
   RTTI_METHOD(Move);
+  RTTI_METHOD(RideEarly);
+  RTTI_METHOD(RideEarlyIs);
+  RTTI_METHOD(RideEarlyFor);
+  RTTI_METHOD(RideMovedEarly);
+  RTTI_METHOD(RideEarlyMiss);
+  RTTI_METHOD(RideEarlyReport);
+  RTTI_METHOD(CameraWatch);
+  RTTI_METHOD(CameraWatchCar);
+  RTTI_METHOD(CameraReport);
+  RTTI_METHOD(CameraDump);
+  RTTI_METHOD(RideRecord);
   RTTI_METHOD(CanHold);
   RTTI_METHOD(Hold);
   RTTI_METHOD(Held);
@@ -853,6 +916,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(RollSeconds);
   RTTI_METHOD(RamFlags);
   RTTI_METHOD(CollisionOurs);
+  RTTI_METHOD(RidesWithPartner);
+  RTTI_METHOD(SeatTargetOf);
   RTTI_METHOD(GridPoints);
   RTTI_METHOD(GridStamp);
   RTTI_METHOD(GridApart);
@@ -1191,6 +1256,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
   RTTI_METHOD(LookStep);
   RTTI_METHOD(StandsIn);
   RTTI_METHOD(ArmStep);
+  RTTI_METHOD(ArmsGroup);
+  RTTI_METHOD(ArmsPart);
+  RTTI_METHOD(ArmsStep);
   RTTI_METHOD(Reseats);
   RTTI_METHOD(YieldsSeat);
   RTTI_METHOD(SeatStep);
@@ -1200,6 +1268,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
   RTTI_METHOD(ControllerDue);
   RTTI_METHOD(KeepsBody);
   RTTI_METHOD(ArrivalDue);
+  RTTI_METHOD(SeatPoseLate);
   RTTI_METHOD(ColliderOff);
   RTTI_METHOD(EnterMove);
   RTTI_METHOD(ExitMove);

@@ -246,7 +246,16 @@ void NetGone() {
 void Start(const std::filesystem::path &file) {
   if (g_watcher.joinable())
     return;
-  // This run's only (a stall ends the run: the game is killed).
+  // This run's only (a stall ends the run: the game is killed). The last
+  // run's is kept as stall.prev.log first: a harness that stopped a game
+  // which did not tick, and started it again, would otherwise empty the
+  // report it never read (freeze 2026-12-23 20:03, instance c).
+  std::error_code ignored;
+  if (std::filesystem::file_size(file, ignored) > 0 && !ignored) {
+    auto previous = file;
+    previous.replace_filename(L"stall.prev.log");
+    std::filesystem::rename(file, previous, ignored);
+  }
   g_file = CreateFileW(file.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
                        CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
   g_watcher = std::jthread(Watch);

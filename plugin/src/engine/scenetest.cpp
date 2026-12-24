@@ -63,6 +63,8 @@
 namespace tandem::plugin::engine {
 namespace {
 constexpr std::string_view kFeature = feature::kSceneTest;
+// A scene whose node ran within this is playing (ScenePlay refuses it).
+constexpr std::uint32_t kPlaysAlreadyMs = 10000;
 
 // Address-library hashes, measured on 2.51. 2.51 inlines three small
 // functions 2.50 had: the params' constructor wrapper (2.50: 446828003, which
@@ -557,6 +559,14 @@ std::string ScenePlay(const std::string &path, const std::string &entry, bool ag
   const std::uint64_t resource = again ? g_lastResource : RED4ext::ResourcePath(path.c_str()).hash;
   const std::uint64_t owner = again ? g_lastOwner : kOwnerBase + ++g_plays;
   const std::uint64_t entryName = entry.empty() ? 0 : RED4ext::CName(entry.c_str()).hash;
+  // A scene that plays already (the game's own play: Viktor's talk starts
+  // itself for a V within 8 m of him; or ours, not over) is never played
+  // twice: the second play's choices joined the first's in one hub, nine
+  // options for five, on the host's screen and so on the listeners'
+  // (listen-26, 2026-12-23). Its node ran within the window: the engine
+  // wakes a playing scene's node again and again.
+  if (!again && ScenePlaying(kPlaysAlreadyMs) == resource)
+    return std::format("scene play: refused: it plays already ({:#x})", resource);
   if (!again) {
     std::lock_guard _(g_castLock);
     g_cast.clear();

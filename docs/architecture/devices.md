@@ -85,7 +85,7 @@ file: the same in every game) and the class name of its state; its
 | `BreachResult` | host → the breacher | granted, or refused: breached first by whom |
 | `DeviceFire` | host → the guests linked with it | its turret turned to a target (said again every second), shot at it, or follows nobody. A shot at a V: Event channel (that V's game fires it for real); any other shot: State channel. At most 43 bytes |
 | `DeviceFire` | guest → host | "my copy of that turret has locked my V", "…lost it" (kept by the host: a repeat tells nothing, a vanished guest is let go) |
-| `TurretHands` | the controller's game → host → the linked | a turret in a player's hands: where it points, whether it fires (5 a second while held), let go. State channel, at most 32 bytes ("A turret in a player's hands") |
+| `TurretHands` | the controller's game → host → the linked | a turret in a player's hands: where it points, whether it fires (5 a second while held), let go. State channel, the let-go on the Event channel; at most 32 bytes ("A turret in a player's hands") |
 | `TurretBusy` | host → the refused player | its claim on a turret another player holds is refused: who holds it. One-shot, at most once a second per claim ("A turret in a player's hands") |
 | `Fracture` | any game → host → everyone (a piece new to the record) or the linked (another piece of a known one) | something broke: where, when (the host clock, protocol 44), and the placed entity's destruction component when it is one. About 42 bytes; the host holds each guest to 48 then 24 a second. The record's entries again to a late joiner and in a world resync |
 | `DeviceHack` (protocol 28) | the hacker's game → host → every other player | a V's quickhack on a placed device that plays for a while: the device, the game's action it is (`DeviceHackKind`), its record and program, how long, when it began (host clock). One-shot, at most 56 bytes ("A device's quickhack, on every copy") |
@@ -198,7 +198,10 @@ two are linked: the bits a guest's request (host) or the host's live word
 matched`). Its networks' breaches are forgotten with it
   (`Breaches::ForgetNetworks`; an NPC's stay: ids are never used again,
   and a guest's NPC still runs). A guest's load asks the whole record again
-  (`AskResync` with `kDomainDevices`: `DeviceSet`). Read offline, not
+  (`AskResync` with `kDomainDevices`: `DeviceSet`; asked within half a
+  cooldown of a digest's ask, it is owed and answered when that ends, as
+  the other domains: dropped until 0.4.1, and its record, equal to the
+  host's, asked for nothing again). Read offline, not
   run (`session-load-host`).
 - **Turned.** A camera or turret is friendly to every V (`BitFriendly`,
   `TandemDevices.Turned`, rule `devices::Turned`) when a player holds it,
@@ -690,7 +693,8 @@ shows its aim and shots on the others' copies; damage as today." Built
   targeting system's look-at object, a puppet or an NPC at its chest, or
   the first static surface along the active camera within 200 m, else
   200 m out; 40 m out until 2026-12-20, `HeldAimPoint`) and whether it fires (its anim feature's
-  `Shoot`); once more when V lets go. Its shots stay its own: what they
+  `Shoot`); once more when V lets go, reliably (the Event channel: it
+  frees the turret for whoever waits). Its shots stay its own: what they
   hit is decided there, as for V's weapon (hits on proxies and puppets go
   the usual ways, `combat.md`).
 - **Every other game linked with it**: its copy turns there (`TandemAim`
@@ -708,8 +712,12 @@ shows its aim and shots on the others' copies; damage as today." Built
 - **One player's hands at a time**, first come, the host's to decide
   (`devices::TurretHolds`, `Endpoint::HoldTurret`; built 2026-11-21, not
   yet run in game). The first `TurretHands` claim on a turret nobody holds
-  makes its sender the holder until its let-go, 1 s of silence or its
-  leaving. Another player's claim meanwhile (the takeover quickhack, a
+  makes its sender the holder until its let-go, 3 s of silence
+  (`devices::kTurretClaimUs`) or its leaving. The silence outlasts a copy's
+  1 s: the holder's words go on the State channel, and 1.1 s of them lost
+  on a lossy link gave the turret to another player while the holder still
+  held it, both at the turret 1.5 s (sim-fuzz, seed 6019, 2026-12-23); a
+  holder gone without a word (its game stopped) keeps the turret 3 s. Another player's claim meanwhile (the takeover quickhack, a
   control panel, the host's own V) is not passed on: its game hears
   `TurretBusy` (the host's game from its endpoint, at once), at most once a
   second while it claims; its let-go is dropped too (it would free the
@@ -926,8 +934,9 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
 
 ## Open
 
-- **Not run in game.** Every engine call in `Devices.reds` is read from the
-  2.50 scripts and compiles; the list to verify is §13.30, "To verify in game", of the research file.
+- **What has run in game**: `coverage.md`, the devices' rows. Every engine
+  call in `Devices.reds` is read from the 2.50 scripts; what no scenario
+  shows is listed in §13.30, "To verify in game", of the research file.
 - **Glass and breakable scenery, not run in game**: the list is §13.90,
   "To verify in game". Unknown until then: whether every pane notifies
   (`systemsToNotifyFlags` is per node), whether the impulse alone
@@ -937,15 +946,16 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   save's breaks and the host's from before the session are not shared.
 - **A device's fire, not run in game**: the list is §13.90, "To verify in
   game". A turret of a guest apart from the host: its area's owner speaks
-  for it (`devices::TurretSpeaker`, scenario `turret-speaker`, not run).
+  for it (`devices::TurretSpeaker`, scenario `turret-speaker`, passed
+  2026-12-22).
 - **A camera or turret turned, a partner's hack marked: not run in game.**
   To verify: that `SetDeviceAttitude` on a copy turns its cone green and
   stops "intruder detected" for that game's V; that the per-agent attitude
   and `SetDetectionOverwrite` keep a puppet out of its senses; that the
   undo leaves it hostile again (its group, lights, preset); that the
   `Use` icon reads well in the hacker's colour on the minimap.
-- **A camera's watch** (built 2026-12-20, not run in game; scenario
-  `pair-devices-camera-watch`): a guest's copy of a camera that locks its V
+- **A camera's watch** (built 2026-12-20; scenario
+  `pair-devices-camera-watch`, passed 2026-12-22): a guest's copy of a camera that locks its V
   (`SensorDevice.OnTargetLocked`, queued) says `DeviceFire` `Seen` of it
   (`Lost` once it follows that V no more), as a turret's copy does; while
   it holds, the host's camera tells the host's security system where that

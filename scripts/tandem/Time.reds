@@ -201,6 +201,9 @@ public class TandemTime {
     this.m_shots = shots;
     this.m_neutral = 1.0;
     this.m_sentScale = 1.0;
+    // Said, as Activities.reds Start: loaded out of a slow motion, its
+    // bubble stayed on the others' games.
+    TandemNative.SendTimeEffect(0, 1.0);
     this.m_fx = TandemTime.PuppetFx();
   }
 
@@ -1223,6 +1226,9 @@ public class TandemTime {
     } else if StrBeginsWith(command, "time menu ") {
       let rest = StrAfterFirst(command, "menu ");
       this.OpenMenu(StrBeforeFirst(rest + " ", " "), StringToFloat(StrAfterFirst(rest, " "), 3.0));
+    } else if StrBeginsWith(command, "time tutorial ") {
+      let rest = StrAfterFirst(command, "tutorial ");
+      this.RaiseTutorial(StrBeforeFirst(rest + " ", " "), StrAfterFirst(rest, " "));
     } else if StrBeginsWith(command, "time fx ") {
       let system = this.TandemSys();
       for other in this.m_fxPlayers {
@@ -1319,6 +1325,56 @@ public class TandemTime {
     this.m_measureFrom = this.RealNow();
     this.m_measureSim = this.SimNow();
     TandemNative.Log(s"time: test menu \(name) for \(seconds) s (its slow motion \(started ? "set" : "refused"))");
+  }
+
+  // "time tutorial FACT PATH": a real tutorial popup that stops the game,
+  // up until the player's own key closes it (close_tutorial: C, Escape).
+  // Its quest raises it while FACT is 0 and tutorials are on
+  // (base\quest\tutorials.questphase waits on FACT >= 1, then shows the
+  // onscreen PATH full screen with pauseGame; research story.md §13.389).
+  // Otherwise it does what that quest node does: PATH's onscreen as
+  // UIGameData.Popup_Data, with its settings. In both cases the game's
+  // PopupsManager shows its own popup (ShowTutorial), and that popup's
+  // controller sets the stop (UI_TutorialPopup). There is no video: PopupData
+  // keeps its video path out of reach. The world speed is logged a second in.
+  // A test game only (`test = on`, which only the test roles write): it
+  // sets a quest fact, never to be set in a player's save by a stray command.
+  private func RaiseTutorial(fact: String, path: String) -> Void {
+    if NotEquals(TandemNative.Setting("test"), "on") {
+      TandemNative.Log("time: test tutorial refused: not a test game (test = on)");
+      return;
+    }
+    let quests = GameInstance.GetQuestsSystem(this.m_game);
+    let had = quests.GetFactStr(fact);
+    this.m_measureFrom = this.RealNow();
+    this.m_measureSim = this.SimNow();
+    if had == 0 && quests.GetFactStr("disable_tutorials") == 0 {
+      quests.SetFactStr(fact, 1);
+      TandemNative.Log(s"time: test tutorial by its quest (\(fact) set)");
+      return;
+    }
+    let entry = GameInstance.GetJournalManager(this.m_game).GetEntryByString(path, "gameJournalOnscreen") as JournalOnscreen;
+    let ui = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UIGameData);
+    if !IsDefined(entry) || !IsDefined(ui) {
+      TandemNative.Log(s"time: test tutorial: no onscreen \(path)");
+      return;
+    }
+    let settings = FromVariant<PopupSettings>(ui.GetVariant(GetAllBlackboardDefs().UIGameData.Popup_Settings));
+    settings.closeAtInput = true;
+    settings.pauseGame = true;
+    settings.fullscreen = true;
+    settings.position = PopupPosition.LowerLeft;
+    settings.hideInMenu = true;
+    let data = FromVariant<PopupData>(ui.GetVariant(GetAllBlackboardDefs().UIGameData.Popup_Data));
+    data.title = entry.GetTitle();
+    data.message = entry.GetDescription();
+    data.iconID = entry.GetIconID();
+    data.isModal = true;
+    data.videoType = VideoType.Unknown;
+    ui.SetVariant(GetAllBlackboardDefs().UIGameData.Popup_Settings, ToVariant(settings));
+    ui.SetVariant(GetAllBlackboardDefs().UIGameData.Popup_Data, ToVariant(data));
+    ui.SetBool(GetAllBlackboardDefs().UIGameData.Popup_IsShown, true);
+    TandemNative.Log(s"time: test tutorial as its quest node shows it (\(fact) was \(had))");
   }
 
   private func EndMenu(now: Float) -> Void {

@@ -14,7 +14,10 @@ in a loop, a field or a returned value it never is for long.
 Reads redscript's own decompile of the compiled bundle (`redscript-cli
 decompile -m code -v`, which shows every implicit conversion) and refuses,
 in our code, such a conditional assigned to a wref local, field or returned
-from a function that returns a wref. Write the if instead:
+from a function that returns a wref. A @wrapMethod's body is compiled as
+`wrapper$N`: it counts as ours when we wrap that method and it names
+something of ours (Tandem…) or is the method's only wrap. Write the if
+instead:
 
     let entry: wref<JournalEntry> = null;
     if marker != 0u {
@@ -40,13 +43,63 @@ def ours(src: Path):
     return methods
 
 
+def wrappers(lines):
+    """Each `wrapper$N` of the compiled code (a @wrapMethod's body: the
+    decompile names it so, not by the method it wraps), as (class, method,
+    names Tandem, wrappers in its chain). The method's own body calls its
+    outermost wrapper, and each wrapper the next (`wrappedMethod`)."""
+    calls: dict[tuple, list[str]] = {}
+    bodies: dict[str, list[str]] = {}
+    cls = func = None
+    for line in lines:
+        m = re.match(r"^(?:\w+ )*(?:class|struct) (\w+)", line)
+        if m:
+            cls = m.group(1)
+            continue
+        if re.match(r"^(?:\w+ )*func ", line):
+            cls = None
+        m = re.match(r"^(?:  )?(?:\w+ )*func ([\w$]+)\(", line)
+        if m:
+            func = m.group(1)
+            continue
+        if func is None:
+            continue
+        for w in re.findall(r"\b(wrapper\$\d+)\(", line):
+            calls.setdefault((cls, func), []).append(w)
+        if func.startswith("wrapper$"):
+            bodies.setdefault(func, []).append(line)
+    owner: dict[str, tuple] = {}
+    for (cls, func), ws in calls.items():
+        if not func.startswith("wrapper$"):
+            for w in ws:
+                owner[w] = (cls, func)
+    changed = True
+    while changed:
+        changed = False
+        for (cls, func), ws in calls.items():
+            if func in owner:
+                for w in ws:
+                    if w not in owner:
+                        owner[w] = owner[func]
+                        changed = True
+    chain: dict[tuple, int] = {}
+    for w, key in owner.items():
+        chain[key] = chain.get(key, 0) + 1
+    return {
+        w: (key[0], key[1], any("Tandem" in b for b in bodies.get(w, [])), chain[key])
+        for w, key in owner.items()
+    }
+
+
 def check(decompiled: Path, methods):
     hits = []
+    lines = decompiled.read_text().split("\n")
+    wraps = wrappers(lines)
     cls = func = None
     ret = ""
     fields: dict[str, dict[str, str]] = {}
     local: dict[str, str] = {}
-    for number, line in enumerate(decompiled.read_text().split("\n"), 1):
+    for number, line in enumerate(lines, 1):
         m = re.match(r"^(?:\w+ )*(?:class|struct) (\w+)", line)
         if m:
             cls = m.group(1)
@@ -58,7 +111,7 @@ def check(decompiled: Path, methods):
         if m and cls:
             fields[cls][m.group(1)] = m.group(2)
             continue
-        m = re.match(r"^(?:  )?(?:\w+ )*func (\w+)\((.*)\)(?: -> (.+?))? \{$", line)
+        m = re.match(r"^(?:  )?(?:\w+ )*func ([\w$]+)\((.*)\)(?: -> (.+?))? \{$", line)
         if m:
             func, ret, local = m.group(1), m.group(3) or "", {}
             for name, kind in re.findall(r"(\w+): ([^,]+)", m.group(2)):
@@ -76,7 +129,16 @@ def check(decompiled: Path, methods):
         if " ? " not in s or not (s.endswith(": null;") or " ? null : " in s):
             continue
         mine = (cls or "").startswith("Tandem") or (not cls and (func or "").startswith("Tandem"))
-        if not mine and (cls, func) not in methods:
+        where = func
+        if func in wraps:
+            # A wrap: ours when we wrap that method and this wrapper is ours
+            # (it names something of ours, or it is the method's only one).
+            wcls, wfunc, tandem, count = wraps[func]
+            where = f"{wfunc} (its wrap)"
+            mine = (wcls, wfunc) in methods and (tandem or count == 1)
+        elif not mine and (cls, func) not in methods:
+            continue
+        if not mine:
             continue
         if s.startswith("return "):
             dest, rhs, kind = "return", s[len("return ") : -1], ret
@@ -92,7 +154,7 @@ def check(decompiled: Path, methods):
         if rhs.startswith("RefToWeakRef(") or not kind.startswith("wref<"):
             continue
         name = re.sub(r"\$local\$\d+$", "", dest)
-        hits.append(f"{cls + '.' if cls else ''}{func}: {name} ({kind}) = {rhs}")
+        hits.append(f"{cls + '.' if cls else ''}{where}: {name} ({kind}) = {rhs}")
     return hits
 
 

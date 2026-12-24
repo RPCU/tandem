@@ -690,6 +690,27 @@ TEST_CASE("a guest's load asks the host's device record again") {
   CHECK(s.a->Devices().Digest() == s.host->Devices().Digest());
 }
 
+TEST_CASE("the device record asked inside the host's cooldown is answered when it ends") {
+  // A guest's save load a moment after a digest's ask: the host dropped the
+  // second one, and nothing healed it (the guest's record, equal to the
+  // host's, was right; its new world's devices were not).
+  auto s = Start(false, {.digest = 100ms, .resyncCooldown = 1s});
+  s.host->ReportDevice(Door(proto::kDeviceOpen, s.host->You()));
+  REQUIRE(s.Run([&] { return s.aGame.words == 1; }));
+  s.a->AskResync(proto::kDomainDevices);
+  REQUIRE(s.Run([&] { return s.aGame.resets == 1 && s.aGame.words == 2; }));
+  // Twice at once: owed, one answer once its half cooldown (500 ms) is over.
+  s.a->AskResync(proto::kDomainDevices);
+  s.a->AskResync(proto::kDomainDevices);
+  s.RunFor(150ms);
+  CHECK(s.aGame.resets == 1);
+  CHECK(s.Run([&] { return s.aGame.resets == 2 && s.aGame.words == 3; }));
+  CHECK(s.a->Devices().Digest() == s.host->Devices().Digest());
+  // Nothing more owed: no third answer.
+  s.RunFor(700ms);
+  CHECK(s.aGame.resets == 2);
+}
+
 // ---- Glass and breakable scenery (devices.md) ----
 
 TEST_CASE("fractures: a pane is told once, and what our replay breaks never") {
@@ -1047,7 +1068,7 @@ TEST_CASE("a held device no id names is named by its place, the same on every ga
 }
 
 TEST_CASE("a turret's holds: first come; a second claim refused once a second; a let-go or a "
-          "silence frees it") {
+          "silence of 3 s frees it") {
   using Verdict = devices::TurretHolds::Verdict;
   devices::TurretHolds holds;
   constexpr std::uint64_t kTurret = 0x55;
@@ -1069,15 +1090,44 @@ TEST_CASE("a turret's holds: first come; a second claim refused once a second; a
   CHECK(holds.Holder(kTurret, 2'400'000) == proto::kNoPlayer);
   CHECK(holds.On(3, claim, 2'500'000).verdict == Verdict::Pass);
   CHECK(holds.Holder(kTurret, 2'500'000) == 3);
-  // 3 falls silent for longer than kTurretHoldUs: 2's claim takes it.
-  CHECK(holds.Holder(kTurret, 2'500'000 + devices::kTurretHoldUs + 1) == proto::kNoPlayer);
-  CHECK(holds.On(2, claim, 2'500'000 + devices::kTurretHoldUs + 1).verdict == Verdict::Pass);
+  // 3 falls silent past a copy's second: still its own (its words lost on a
+  // lossy link, its game still at the turret); 2 is refused.
+  const auto silent = 2'500'000 + devices::kTurretHoldUs + 100'000;
+  CHECK(holds.Holder(kTurret, silent) == 3);
+  CHECK(holds.On(2, claim, silent) == devices::TurretHolds::Answer{Verdict::Refuse, 3});
+  // Silent for longer than kTurretClaimUs: 2's claim takes it.
+  CHECK(holds.Holder(kTurret, 2'500'000 + devices::kTurretClaimUs + 1) == proto::kNoPlayer);
+  CHECK(holds.On(2, claim, 2'500'000 + devices::kTurretClaimUs + 1).verdict == Verdict::Pass);
   // Its holder leaves: free.
   holds.Forget(2);
-  CHECK(holds.On(3, claim, 3'600'000).verdict == Verdict::Pass);
+  CHECK(holds.On(3, claim, 6'600'000).verdict == Verdict::Pass);
   // A let-go of a turret nobody holds is passed on (harmless).
-  CHECK(holds.On(2, proto::TurretHands{.entity = 0x66, .flags = proto::kHandsLetGo}, 3'700'000)
+  CHECK(holds.On(2, proto::TurretHands{.entity = 0x66, .flags = proto::kHandsLetGo}, 6'700'000)
             .verdict == Verdict::Pass);
+}
+
+// sim-fuzz --players 4, seed 6019 (run 51364759665): player 2's words, 5 a
+// second, last heard at 28.382 s, then 1.1 s of them lost; player 3's claim
+// at 29.484 took the turret while 2 still held it in its game, both at the
+// turret until 2 heard the refusal at 30.976. The host's times, from its
+// golden trace.
+TEST_CASE("a turret's holds: a holder's words lost for 1.1 s keep it its own (seed 6019)") {
+  using Verdict = devices::TurretHolds::Verdict;
+  devices::TurretHolds holds;
+  constexpr std::uint64_t kTurret = 0xbfc7b203b0d00093;
+  const proto::TurretHands claim{.entity = kTurret};
+  for (std::uint64_t at = 24'628'000; at <= 28'382'000; at += 200'000)
+    REQUIRE(holds.On(2, claim, at).verdict == Verdict::Pass);
+  REQUIRE(holds.On(2, claim, 28'382'000).verdict == Verdict::Pass);
+  CHECK(holds.On(3, claim, 28'878'000) == devices::TurretHolds::Answer{Verdict::Refuse, 2});
+  CHECK(holds.On(3, claim, 29'318'000).verdict == Verdict::Drop);
+  // Was passed on (2 unheard of for 1.1 s): now 2's still.
+  CHECK(holds.On(3, claim, 29'484'000).verdict == Verdict::Drop);
+  CHECK(holds.On(3, claim, 29'890'000) == devices::TurretHolds::Answer{Verdict::Refuse, 2});
+  CHECK(holds.Holder(kTurret, 29'890'000) == 2);
+  // 2's words come through again: its hold goes on.
+  CHECK(holds.On(2, claim, 30'100'000).verdict == Verdict::Pass);
+  CHECK(holds.Holder(kTurret, 30'100'000 + devices::kTurretClaimUs) == 2);
 }
 
 TEST_CASE("a turret in a player's hands is that player's alone: the host refuses another's claim, "
@@ -1138,15 +1188,22 @@ TEST_CASE("a turret in a player's hands is that player's alone: the host refuses
   REQUIRE(run([&] { return held[0].back().player == b && held[1].size() == 1; }));
   CHECK(held[1][0].player == b);
   CHECK(s.host->TurretHolder(kTurret) == b);
-  // b falls silent: after a second the turret is free, and a's claim is
-  // passed on with no refusal.
+  // b falls silent past a copy's second (its words lost): still b's, a's
+  // claim refused (seed 6019). Silent past kTurretClaimUs: free, and a's
+  // claim is passed on with no refusal.
   run([] { return false; }, std::chrono::milliseconds(devices::kTurretHoldUs / 1000 + 300));
+  CHECK(s.host->TurretHolder(kTurret) == b);
+  const auto refusedBefore = refused[1].size();
+  s.a->SendTurretHands({.entity = kTurret, .at = {1.f, 2.f, 3.f}});
+  REQUIRE(run([&] { return refused[1].size() > refusedBefore; }));
+  CHECK(refused[1].back() == proto::TurretBusy{.entity = kTurret, .holder = b});
+  run([] { return false; }, std::chrono::milliseconds(devices::kTurretClaimUs / 1000));
   CHECK(s.host->TurretHolder(kTurret) == proto::kNoPlayer);
   REQUIRE(aHolds());
   CHECK(held[0].back().player == a);
   CHECK(s.host->TurretHolder(kTurret) == a);
-  CHECK(refused[1].empty());
-  CHECK(s.host->TurretsRefused() == 2);
+  CHECK(refused[1].size() == 1); // only while b still held it
+  CHECK(s.host->TurretsRefused() == 3);
 }
 
 TEST_CASE("a device's fire: the host's turret's aim and shots reach every guest; what a copy "

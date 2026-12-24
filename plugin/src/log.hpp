@@ -11,6 +11,7 @@
 // read those: tools/game.sh's test roles set it); `warn` only problems.
 
 #include "observing.hpp"
+#include "perf.hpp"
 
 #include <RED4ext/Api/v1/Logger.hpp>
 #include <RED4ext/Api/v1/PluginHandle.hpp>
@@ -54,6 +55,7 @@ template <class... Args> void Always(std::format_string<Args...> format, Args &&
   if (!g_logger)
     return;
   const auto message = std::format(format, std::forward<Args>(args)...);
+  const Perf::Scope timed(Work::LogWrite); // (RED4ext's logger and our file)
   g_logger->Info(g_handle, message.c_str());
   ToFile("info", message);
   if (Observing())
@@ -68,6 +70,7 @@ template <class... Args> void Debug(std::format_string<Args...> format, Args &&.
     return;
   const auto message = std::format(format, std::forward<Args>(args)...);
   if (logged) {
+    const Perf::Scope timed(Work::LogWrite); // (RED4ext's logger and our file)
     g_logger->Info(g_handle, message.c_str());
     ToFile("debug", message);
   }
@@ -81,6 +84,7 @@ template <class... Args> void Info(std::format_string<Args...> format, Args &&..
     return;
   const auto message = std::format(format, std::forward<Args>(args)...);
   if (logged) {
+    const Perf::Scope timed(Work::LogWrite); // (RED4ext's logger and our file)
     g_logger->Info(g_handle, message.c_str());
     ToFile("info", message);
   }
@@ -94,6 +98,7 @@ template <class... Args> void Warn(std::format_string<Args...> format, Args &&..
     return;
   const auto message = std::format(format, std::forward<Args>(args)...);
   if (logged) {
+    const Perf::Scope timed(Work::LogWrite); // (RED4ext's logger and our file)
     g_logger->Warn(g_handle, message.c_str());
     ToFile("warning", message);
   }
@@ -105,6 +110,7 @@ template <class... Args> void Error(std::format_string<Args...> format, Args &&.
   if (!g_logger)
     return;
   const auto message = std::format(format, std::forward<Args>(args)...);
+  const Perf::Scope timed(Work::LogWrite); // (RED4ext's logger and our file)
   g_logger->Error(g_handle, message.c_str());
   ToFile("error", message);
   if (Observing())

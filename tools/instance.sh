@@ -21,8 +21,8 @@
 #                        the instance's tandem.ini (join: 127.0.0.1 by default)
 #   settings NAME        light settings for a test game (low textures, no
 #                        sound); create does it
-#   start NAME           launch it (Proton, outside Steam, in gamescope when
-#                        there is one, in a sandbox that cannot write the
+#   start NAME           launch it (Proton, outside Steam, in a gamescope
+#                        with no window, in a sandbox that cannot write the
 #                        player's install, prefix or Steam cloud folder)
 #   load NAME            once started, from the menu to a loaded save (a click
 #                        through its own X server; tandem's log tells when)
@@ -84,7 +84,10 @@
 #   INSTANCE_RUNTIME      the Steam Linux Runtime's folder, or none
 #   INSTANCE_FHS          auto | none: steam-run around Proton when there is
 #                         one (NixOS: Steam's programs need its FHS environment)
-#   INSTANCE_DISPLAY      auto | gamescope | headless | window
+#   INSTANCE_DISPLAY      headless (the default: no window, nothing of the
+#                         desktop's session touched) | gamescope (a window
+#                         in it, to watch: it can crash the desktop, below)
+#                         | window (no gamescope)
 #   INSTANCE_SIZE         1280x720     INSTANCE_FPS  30
 #   INSTANCE_SANDBOX      1 | 0: the bubblewrap guard around the game
 #   INSTANCE_HIDE_STEAM   1 | 0: the Steam client is out of the game's sight
@@ -101,7 +104,9 @@
 #   INSTANCE_ENV          more VAR=VALUE for the game, space separated
 #   INSTANCE_SOUND        shared | null: null gives the game a null sink of
 #                         its own (PulseAudio/PipeWire module-null-sink
-#                         tandem-NAME, PULSE_SINK): two games' sound apart
+#                         tandem-NAME, PULSE_SINK; its streams moved onto it,
+#                         run/sound.log; unloaded at stop): two games' sound
+#                         apart
 #   INSTANCE_SETTINGS     1 | 0: create applies settings (INSTANCE_TEXTURES Low,
 #                         INSTANCE_VOLUME 0)
 #   INSTANCE_LANGUAGE     settings: the on-screen language (en-us, fr-fr...;
@@ -715,12 +720,16 @@ start() {
   environment+=("SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x045e/$pad")
   # Its own sound sink (two-instances.md, blocker 4): nothing heard, and
   # nothing mixed with another game's on the machine's device.
+  local route_sound=0
   if [ "${INSTANCE_SOUND:-shared}" = null ]; then
     if command -v pactl >/dev/null; then
+      # The lowest session priority: any real output wins the machine's
+      # default over it (it is the default only when nothing else is there).
       [ "$(pactl list short sinks 2>/dev/null | grep -c "[[:space:]]tandem-${name}[[:space:]]")" -gt 0 ] ||
-        pactl load-module module-null-sink "sink_name=tandem-$name" >/dev/null ||
+        pactl load-module module-null-sink "sink_name=tandem-$name" "sink_properties=priority.session=1" >/dev/null ||
         note "INSTANCE_SOUND=null: the null sink could not be made, the default sink plays"
       environment+=("PULSE_SINK=tandem-$name")
+      route_sound=1
     else
       note "INSTANCE_SOUND=null: no pactl, the default sink plays"
     fi
@@ -796,18 +805,21 @@ start() {
 
   # A display of its own: gamescope gives the game one screen of the size we
   # want, a frame limit, and input that does not depend on Sway's focus.
-  local display=${INSTANCE_DISPLAY:-auto} screen=()
-  if [ "$display" = auto ]; then
-    if command -v gamescope >/dev/null || command -v nix >/dev/null; then display=gamescope; else display=window; fi
-  fi
+  # Headless unless a window is asked for by name: one is a client of the
+  # user's Sway, and its lock of the pointer (the game taking the mouse, 10 s
+  # after the start) crashed that session (2026-12-23 04:34,
+  # two-instances.md, "Displays").
+  local display=${INSTANCE_DISPLAY:-headless} screen=()
+  [ "$display" != auto ] || display=headless
   local gamescope=''
-  [ "$display" = window ] || gamescope=$(tool gamescope) || die "no gamescope (INSTANCE_DISPLAY=window runs without)"
+  [ "$display" = window ] || gamescope=$(tool gamescope) || die "no gamescope, which gives the game a screen without the desktop's (INSTANCE_DISPLAY=window: a window in the user's session instead)"
   case $display in
   gamescope) screen=("$gamescope" -w "$width" -h "$height" -W "$width" -H "$height" -r "$fps" --framerate-limit "$fps" --) ;;
   headless) screen=("$gamescope" --backend headless -w "$width" -h "$height" -W "$width" -H "$height" -r "$fps" --framerate-limit "$fps" --) ;;
   window) ;;
-  *) die "INSTANCE_DISPLAY: auto, gamescope, headless or window" ;;
+  *) die "INSTANCE_DISPLAY: headless, gamescope or window" ;;
   esac
+  [ "$display" = headless ] || note "INSTANCE_DISPLAY=$display: a window in the user's session, which one crashed on 2026-12-23"
 
   # A memory limit: a leaking or looping instance dies alone.
   local scope=()
@@ -845,8 +857,52 @@ start() {
     tail -n 20 "$inst/run/launch.log" >&2 || true
     die "$name did not start (above: the end of $inst/run/launch.log)"
   fi
+  if [ "$route_sound" = 1 ]; then
+    (
+      trap '' HUP
+      sound_route
+    ) </dev/null >"$inst/run/sound.log" 2>&1 &
+  fi
   note "started $name (pid $(cat "$inst/run/pid"), $display, $launcher); its output: $inst/run/launch.log"
   note "tandem's log: tools/instance.sh log $name"
+}
+
+# INSTANCE_SOUND=null: Wine opens its stream on the machine's default sink,
+# not on PULSE_SINK, and fixes it there (a move does nothing): two games
+# played into one sink, the other's stayed silent (anya, 2026-12-23). A
+# stream's target.object metadata relinks it: each stream of this game (by
+# its client's pid, TANDEM_INSTANCE_ID) onto tandem-NAME, as long as the game
+# runs (it may open another).
+sound_route() {
+  local jq dump node pid serial done=' '
+  jq=$(tool jq) || {
+    echo "no jq: the game's sound stays where Wine put it"
+    return
+  }
+  if ! command -v pw-dump >/dev/null || ! command -v pw-metadata >/dev/null; then
+    echo "no pw-dump/pw-metadata (not PipeWire): the game's sound stays where Wine put it"
+    return
+  fi
+  sleep 5
+  while [ -n "$(pids)" ]; do
+    # shellcheck disable=SC2016 # jq's variables
+    dump=$(pw-dump 2>/dev/null | "$jq" -r --arg sink "tandem-$name" '
+      (map(select(.type == "PipeWire:Interface:Client" and .info != null))
+        | map({key: (.id | tostring), value: (.info.props["application.process.id"] // "" | tostring)})
+        | from_entries) as $pid
+      | (map(select(.type == "PipeWire:Interface:Node" and .info.props["node.name"] == $sink))
+        | .[0].info.props["object.serial"] // "" | tostring) as $serial
+      | .[] | select(.type == "PipeWire:Interface:Node" and .info.props["media.class"] == "Stream/Output/Audio")
+      | "\(.id) \($pid[.info.props["client.id"] | tostring] // "-") \($serial)"') || dump=''
+    while read -r node pid serial; do
+      [ -n "$node" ] && [ "$pid" != - ] && [ -n "$serial" ] || continue
+      [[ $done == *" $node "* ]] && continue
+      [ "$(mark_of "$pid")" = "$inst" ] || continue
+      pw-metadata "$node" target.object "$serial" >/dev/null &&
+        echo "$(date +%T) stream $node (pid $pid) onto tandem-$name" && done+="$node "
+    done <<<"$dump"
+    sleep 5
+  done
 }
 
 # --- stop, destroy -----------------------------------------------------------
@@ -860,6 +916,7 @@ stop() {
   fi
   list=$(pids | tr '\n' ' ')
   if [ -z "$list" ]; then
+    unload_sink
     if [ "$scoped" = 1 ]; then note "stopped $name"; else note "$name is not running"; fi
     return 0
   fi
@@ -878,7 +935,21 @@ stop() {
     sleep 1
   done
   [ -z "$(pids)" ] || die "$name: processes left: $(pids | tr '\n' ' ')"
+  unload_sink
   note "stopped $name"
+}
+
+# Its null sink goes with the game: left loaded, it was there when the
+# machine's streaming host (Sunshine) ended a session and put the default
+# back to what it found, tandem-a, which stayed the machine's chosen default
+# (anya, 2026-12-22).
+unload_sink() {
+  command -v pactl >/dev/null || return 0
+  local module
+  for module in $(pactl list short modules 2>/dev/null |
+    awk -v arg="sink_name=tandem-$name" '$2 == "module-null-sink" { for (i = 3; i <= NF; i++) if ($i == arg) print $1 }'); do
+    run pactl unload-module "$module" || true
+  done
 }
 
 destroy() {

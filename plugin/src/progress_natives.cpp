@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <mutex>
 #include <optional>
@@ -30,7 +31,7 @@
 #include <vector>
 
 namespace tandem::plugin {
-bool WriteVRecordFile(); // hostworld_natives.cpp
+bool WriteVRecordFileNow(std::chrono::milliseconds limit); // hostworld_natives.cpp
 
 namespace {
 // A guest's way out of a session (tandem/progress.hpp). One per process:
@@ -391,7 +392,7 @@ struct TandemProgress : Red::IScriptable {
                                     .saved = static_cast<std::int8_t>(std::clamp(saved, -1, 1))});
     // Home: the V's record on disk before our save loads or the game exits.
     if (home && (action == progress::LeaveAction::Load || action == progress::LeaveAction::Saved)) {
-      if (WriteVRecordFile())
+      if (WriteVRecordFileNow(std::chrono::milliseconds{3000}))
         log::Info("home: our V's record written; {}", action == progress::LeaveAction::Load
                                                           ? "loading our own save"
                                                           : "given at the next load of this V");

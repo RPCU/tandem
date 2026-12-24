@@ -32,6 +32,12 @@ public class TandemPuppet {
   public let armCheckAt: Float;
   // The two make a pair the game dual wields (TandemWeapons.IsPair).
   public let dual: Bool;
+  // Its own arms hidden while an arm cyberware is drawn in its hand
+  // (TandemArms.Drive), and when they are looked at again.
+  public let armsHidden: Bool;
+  public let armsCheckAt: Float;
+  // The parts we switched off (only those are switched on again).
+  public let armsOff: array<CName>;
   // Asks refused in a row (the body not there yet): asked again sooner.
   public let armRefused: Int32;
   // (a puppet) how many times a taken ask was looked at again since.
@@ -59,6 +65,15 @@ public class TandemPuppet {
   // Until when its car's body waits for the street car it got into to be
   // said taken (TandemSeats.OwnCar; 0: not waiting).
   public let adoptUntil: Float;
+  // Since when its car's copy, found, has no place yet or, gone, is waited
+  // for (TandemSeats.WaitedOut, CopyGone; 0: not waiting).
+  public let copyWaitAt: Float;
+  // Seated from afar, hidden until a pose of the seat comes (TandemSeats.
+  // HideLate; 0: not), and the newest pose's time when it was seated.
+  public let latePoseAt: Float;
+  public let latePoseFrom: Uint64;
+  // Its car's body is one we spawned, not a car of the world.
+  public let carOurs: Bool;
   // Getting into or out of a seat the engine's way (TandemSeats.StartEntry,
   // StartExit; vehicles.md, "Getting in and out"): until when (0: none), in
   // which car and seat, out or in; whether the seat it is due was asked for
@@ -178,6 +193,9 @@ public class TandemSystem extends ScriptableSystem {
   public let m_vehicleChurn: ref<TandemVehicleChurn>;
   // (test) a ride measured every frame (RideWatch.reds).
   public let m_rideWatch: ref<TandemRideWatch>;
+  // (test) Whether other Vs' puppets hold their weapons (GripWatch.reds),
+  // on a game with test = on.
+  public let m_gripWatch: ref<TandemGripWatch>;
   // Bodies asked for that are not here yet (TandemEntities.Create).
   private let m_asked: array<ref<TandemAsked>>;
   // How the vehicles other games run are moved here (VehicleMoves.reds).
@@ -297,6 +315,7 @@ public class TandemSystem extends ScriptableSystem {
   private let m_stillId: String;
   // Our look as last sent.
   private let m_sentItems: array<TweakDBID>;
+  private let m_sentArms: String;
   private let m_sentAppearance: Bool;
   private let m_lastAppearanceCheck: Float;
   // What our V holds, as last sent.
@@ -402,6 +421,9 @@ public class TandemSystem extends ScriptableSystem {
     // ask for it (tools/scripts-threads.py).
     this.m_outcomes = new TandemOutcomes();
     this.m_outcomes.Start(this.GetGameInstance());
+    if Equals(TandemNative.Setting("test"), "on") {
+      this.m_gripWatch = new TandemGripWatch();
+    }
   }
 
   // The world goes: on a save loaded too, where OnPlayerDetach does not run
@@ -810,6 +832,9 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_optics) {
       this.m_optics.Stop();
       this.m_optics = null;
+    }
+    if worldStays {
+      TandemSeatHacks.End(this.GetGameInstance());
     }
     if IsDefined(this.m_comms) {
       this.m_comms.Stop();
@@ -1732,6 +1757,11 @@ public class TandemSystem extends ScriptableSystem {
       if this.PilotOn() {
         this.m_pilot.Tick();
       }
+      // (test) "npc hostile" gangers without a session too (record-drain's
+      // run with the session off): hostile to our V as in one.
+      if ArraySize(this.m_testNpcs) > 0 {
+        this.TickHostileTests();
+      }
       if TandemNative.Recording() {
         this.RecordTick();
         this.Next(0.0);
@@ -1785,6 +1815,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     TandemNative.PerfMark(4);
     TandemHacks.Tick(this.GetGameInstance(), this.Now(), this.m_playing ? this.m_you : 0u);
+    TandemSeatHacks.Tick(this, TandemClock.Real(this.GetGameInstance()), this.m_playing);
     TandemBreach.Tick(this.GetGameInstance(), this.Now(), this.m_playing ? this.m_you : 0u);
     TandemNative.PerfMark(5);
     // Grapples, takedowns, carried bodies (Takedowns.reds); 0: not in a session.
@@ -1815,25 +1846,35 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_rideWatch) {
       this.m_rideWatch.Tick(this.GetGameInstance(), TandemClock.WorldSeconds(this.GetGameInstance()), this.m_puppets);
     }
+    if IsDefined(this.m_gripWatch) && this.m_playing {
+      this.m_gripWatch.Tick(this.GetGameInstance(), TandemClock.WorldSeconds(this.GetGameInstance()), this.m_puppets);
+    }
+    // (the perf line's parts of the "puppets" section: plugin/src/perf.hpp)
+    TandemNative.PerfMark(42);
     if this.m_playing && this.m_you != 0u {
       this.CheckPuppets();
     }
     // The street, before the puppets' seats: a vehicle a player took is
     // that player's car copy from this frame on.
     if this.m_playing && this.m_you != 0u {
+      TandemNative.PerfMark(43);
       if IsDefined(this.m_traffic) {
         this.m_traffic.Tick(this.Now(), this.m_you, this);
       }
+      TandemNative.PerfMark(44);
       if IsDefined(this.m_lights) {
         this.m_lights.Tick(this.Now(), this.m_you);
       }
       // The police dispatch at the world's pace, as the game's own does.
+      TandemNative.PerfMark(45);
       if IsDefined(this.m_police) {
         this.m_police.Tick(this.WorldNow(), this.m_you, this);
       }
+      TandemNative.PerfMark(46);
       if IsDefined(this.m_trespass) {
         this.m_trespass.Tick(this.GetGameInstance(), this, this.Now());
       }
+      TandemNative.PerfMark(47);
       if IsDefined(this.m_wheels) {
         this.m_wheels.Tick(this.Now(), this.m_you, this);
       }
@@ -1852,6 +1893,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_summons.Tick(this.Now(), this.m_you, this);
     }
     this.Moves().TickHeld();
+    this.Moves().TickCamera();
     this.Rebuild();
     TandemNative.PerfMark(11);
     // Our ride and the others' (the NCART, rides, quest scene vehicles).
@@ -2016,7 +2058,7 @@ public class TandemSystem extends ScriptableSystem {
   // streams in (Landing.reds).
   public func ArmSettleAt(to: Vector4) -> Void {
     this.ArmSettle();
-    this.Landing().GuardSpot(to, "the teleport command", this.Now(), false, 0u);
+    this.Landing().GuardSpot(this.GetGameInstance(), to, "the teleport command", this.Now(), false, 0u);
   }
 
   public func Ticks() -> Int32 {
@@ -2157,7 +2199,8 @@ public class TandemSystem extends ScriptableSystem {
     // own-hustle-home). story own …: our own content's ledger and its test
     // reward, solo too (the reward earned in co-op is not paid again after
     // the trip home: own-hustle-home). test reload: our save loaded again.
-    return Equals(command, "where") || StrBeginsWith(command, "teleport") || StrBeginsWith(command, "god ") || StrBeginsWith(command, "story world") || Equals(command, "story activities") || StrBeginsWith(command, "story activity ") || Equals(command, "story own") || StrBeginsWith(command, "story own ") || Equals(command, "test reload") || TandemSystem.RecordCommand(command);
+    // npc hostile …, record watch …: record-drain's run without a session.
+    return Equals(command, "where") || StrBeginsWith(command, "teleport") || StrBeginsWith(command, "god ") || StrBeginsWith(command, "story world") || Equals(command, "story activities") || StrBeginsWith(command, "story activity ") || Equals(command, "story own") || StrBeginsWith(command, "story own ") || Equals(command, "test reload") || StrBeginsWith(command, "npc hostile") || StrBeginsWith(command, "record watch ") || TandemSystem.RecordCommand(command);
   }
 
   // recorder_full, solo (RecordSolo.reds): the commands that make what it
@@ -2873,7 +2916,10 @@ public class TandemSystem extends ScriptableSystem {
       return;
     }
     let shown = TandemOutfit.Shown(player);
-    if this.m_sentAppearance && TandemOutfit.Same(shown, this.m_sentItems) {
+    // The arms of the arm cyberware it wears (a ripperdoc's change): its
+    // puppet built again with them on the others' games (RelookStep).
+    let arms = TandemArms.Ours(player);
+    if this.m_sentAppearance && TandemOutfit.Same(shown, this.m_sentItems) && Equals(arms, this.m_sentArms) {
       return;
     }
     let male = Equals(player.GetResolvedGenderName(), n"Male");
@@ -2881,10 +2927,11 @@ public class TandemSystem extends ScriptableSystem {
     // which the game keeps in play (the mirror reads it, final.reds 378326).
     let state = GameInstance.GetCharacterCustomizationSystem(game).GetState();
     let voiceMale = IsDefined(state) ? state.IsBrainGenderMale() : male;
-    let keys = TandemNative.SubmitAppearance(state, male, voiceMale, shown, TandemMods.ItemHints(shown));
+    let keys = TandemNative.SubmitAppearance(state, male, voiceMale, arms, shown, TandemMods.ItemHints(shown));
     this.m_sentItems = shown;
+    this.m_sentArms = arms;
     this.m_sentAppearance = true;
-    TandemNative.Log(s"our look sent: \(keys) keys, \(ArraySize(shown)) clothes, voice \(voiceMale ? "male" : "female")");
+    TandemNative.Log(s"our look sent: \(keys) keys, \(ArraySize(shown)) clothes, arms \(arms), voice \(voiceMale ? "male" : "female")");
   }
 
   private func SampleLocal() -> Void {
@@ -3278,6 +3325,9 @@ public class TandemSystem extends ScriptableSystem {
     let game = this.GetGameInstance();
     // An arrival's hide belonged to the old body (its fade-in time with it).
     TandemVisibility.Show(game, player, n"arrival", 0.0);
+    // So did its wait for a pose of the seat (TandemSeats.HideLate): the new
+    // body has none, and nothing else would show it.
+    TandemVisibility.Show(game, player, n"latepose", 0.0);
     let local = GetPlayer(game);
     if !IsDefined(local) {
       return;
@@ -3325,6 +3375,7 @@ public class TandemSystem extends ScriptableSystem {
     puppet.record = record;
     puppet.body = body;
     puppet.car = keptCar;
+    puppet.carOurs = GameInstance.GetDynamicEntitySystem().IsManaged(keptCar);
     if EntityID.IsDefined(keptCar) {
       TandemNative.Log(s"player \(player): the new body keeps the copy of their car");
     }

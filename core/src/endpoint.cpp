@@ -239,6 +239,13 @@ void Endpoint::OnHostNpcStates(proto::NpcStates states, std::vector<SessionEvent
   // channel must not bring a track back.
   std::erase_if(states.npcs,
                 [&](const proto::NpcEntry &entry) { return !m_npcs.contains(entry.npc); });
+  // (Its place kept, as its owner's record keeps it: where it is told again
+  // to a new world of ours, OurWorldAnew.)
+  for (const auto &entry : states.npcs) {
+    auto &spawn = m_npcs[entry.npc];
+    spawn.position = entry.position;
+    spawn.yaw = entry.yaw;
+  }
   out.push_back(events::HostNpcStates{std::move(states)});
 }
 
@@ -505,9 +512,25 @@ void Endpoint::DropStrangers() {
 // The clock is read only while one is owed (a trace without any reads it as
 // it was recorded).
 void Endpoint::AnswerOwedResyncs(std::vector<SessionEvent> &out) {
-  if (m_resyncOwed.empty())
+  if (m_resyncOwed.empty() && m_deviceSetOwed.empty())
     return;
   const auto now = net::NowUs();
+  // The device record, asked apart (DeviceSet): the same.
+  for (auto it = m_deviceSetOwed.begin(); it != m_deviceSetOwed.end();) {
+    const auto player = *it;
+    auto &last = m_deviceSetAtUs[player];
+    if (last != 0 && now - last < Us(m_timing.resyncCooldown) / 2) {
+      ++it;
+      continue;
+    }
+    it = m_deviceSetOwed.erase(it);
+    const auto peer = PeerOf(player);
+    if (!peer)
+      continue;
+    last = now;
+    SendDevicesTo(*peer, true);
+    out.push_back(events::Resync{player, proto::kDomainDevices});
+  }
   for (auto it = m_resyncOwed.begin(); it != m_resyncOwed.end();) {
     const auto player = it->first;
     const auto domains = it->second;
@@ -1277,12 +1300,18 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
                 out.push_back(events::TurretHeld{relayed});
             },
             [&](const proto::DeviceSet &) {
-              // At most one per cooldown and guest, as for ResyncRequest.
+              // At most one per cooldown and guest, one asked inside it owed
+              // (AnswerOwedResyncs), as for ResyncRequest: a guest's save
+              // load asks it for its new world, and its record, equal to
+              // ours, differs in no digest.
               const auto now = net::NowUs();
               auto &last = m_deviceSetAtUs[player];
-              if (last != 0 && now - last < Us(m_timing.resyncCooldown) / 2)
+              if (last != 0 && now - last < Us(m_timing.resyncCooldown) / 2) {
+                m_deviceSetOwed.insert(player);
                 return;
+              }
               last = now;
+              m_deviceSetOwed.erase(player);
               SendDevicesTo(event.peer, true);
               out.push_back(events::Resync{player, proto::kDomainDevices});
             },
@@ -1449,6 +1478,7 @@ void Endpoint::DropPlayer(proto::PlayerId player, net::PeerId peer, bool keep,
   // What it changed stays changed (a device is the world's, not a
   // player's); only its requests still waiting for our game go.
   m_deviceSetAtUs.erase(player);
+  m_deviceSetOwed.erase(player);
   std::erase_if(m_deviceUses, [&](const auto &entry) { return entry.second.player == player; });
   std::erase_if(m_deviceAsks, [&](const auto &entry) { return entry.second.player == player; });
   // The turrets that had its V have nobody there any more.
@@ -3063,7 +3093,10 @@ void Endpoint::SendLocalState(proto::PlayerState state) {
   if (m_devicesAnew.Asking())
     m_devicesAnew.Heard(net::PeekNowUs());
   state.player = m_you;
-  state.timeUs = HostNowUs();
+  // When our game read it (its frame's moment: Runtime::FrameUs), else now
+  // (clock::Stale: none, or not on this session's clock). Stamped as the net
+  // thread sent it, a V's steps came 2 to 12 ms uneven.
+  state.timeUs = SessionStamp(state.timeUs);
   m_ownPosition = state.position;
   // A still V 5 times a second, a far one less often (netcode.md).
   const auto due = m_compact ? m_stateGate.Offer(state, netcode::StateIntervalUs(NearestOther()))
@@ -3096,7 +3129,7 @@ void Endpoint::SendLocalPose(proto::PoseState pose) {
   }
   pose.player = m_you;
   pose.seq = ++m_poseSeq;
-  pose.timeUs = HostNowUs();
+  pose.timeUs = SessionStamp(pose.timeUs); // when our game read it, else now
   const proto::Message frame =
       m_compact ? proto::Message(m_poseEncoder.Encode(pose)) : proto::Message(pose);
   if (IsHost())
@@ -3515,6 +3548,31 @@ void Endpoint::OurWorldAnew() {
       ours.push_back(npc);
   for (const auto npc : ours)
     SayGone({.npc = npc, .reason = proto::kGoneAway});
+  // The others' NPCs we show, whole: their proxies went with our old world,
+  // and their owners say a health, a seat, a hold or a scale only when it
+  // changes. Left to the scripts' check, each came back from the record
+  // alone: at full health, its driver standing in the road. (A guest's
+  // resync, asked after this, says what its record does not keep.)
+  for (const auto &[npc, spawn] : ProxiedNpcs())
+    ShowNpcHere(npc, m_pending);
+  // The others' NPCs our V held in the old world: let go of, asked of their
+  // owners as our game asks it. An owner keeps a grapple or a carry until
+  // then, or until our puppet goes, which stays; a takedown or a finisher
+  // ends with its animation there.
+  for (const auto &[npc, hold] : m_npcHolds) {
+    using How = proto::NpcHoldKind;
+    if (hold.player != m_you || (hold.how != How::Grappled && hold.how != How::Carried))
+      continue;
+    const proto::NpcAction letGo{.player = m_you,
+                                 .npc = npc,
+                                 .kind = hold.how == How::Grappled ? proto::NpcActionKind::Release
+                                                                   : proto::NpcActionKind::Drop};
+    // (Its answer is for us, as in SendNpcAction.)
+    if (IsHost())
+      if (const auto owner = BodyOwner(npc); owner != proto::kNoPlayer && owner != m_you)
+        PushAsker(npc, m_you, letGo.kind);
+    AskOwner(npc, letGo);
+  }
   if (IsHost()) {
     OurRecordsAnew();
     return;
@@ -4175,13 +4233,20 @@ std::optional<net::PeerId> Endpoint::PeerOf(proto::PlayerId player) const {
 }
 
 void Endpoint::SendLocalVehicle(proto::VehicleState vehicle) {
+  // When our game read the car (the frame's moment: Runtime::FrameUs), else
+  // now (clock::Stale: none, or not on this session's clock). The
+  // net thread's pass comes some milliseconds after the read, unevenly: a
+  // stamp taken there put that jitter into every step the passengers' copy
+  // draws (at 20 m/s, 2 cm a millisecond). Recorded as the call was before,
+  // with no stamp: a replay (golden traces, recordings) stamps it as it goes.
+  const auto readUs = std::exchange(vehicle.timeUs, 0);
   Record(vehicle);
   if (m_tap)
     m_tap(vehicle);
   if (!IsJoined() || m_ended)
     return;
   vehicle.player = m_you;
-  vehicle.timeUs = HostNowUs();
+  vehicle.timeUs = SessionStamp(readUs);
   const auto due = m_compact
                        ? m_vehicleGate.Offer(vehicle, netcode::StateIntervalUs(NearestOther()))
                        : std::vector<proto::VehicleState>{vehicle};

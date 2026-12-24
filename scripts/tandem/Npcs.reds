@@ -315,6 +315,9 @@ public class TandemNpcs {
   private let m_budgetKnown: array<ref<TandemNpcKnown>>;
   // Riders the round's candidates were (Admit).
   private let m_roundRiders: Int32;
+  // NPCs admitted to the shared world in this share round (the perf line's
+  // slow tick names them).
+  private let m_roundAdmitted: Int32;
   // (test: npc seats off) proxies are not seated in shared vehicles.
   private let m_noStreetSeats: Bool;
   // When our V was last seen mounted (FollowSeat waits 5 s after it).
@@ -562,22 +565,30 @@ public class TandemNpcs {
     this.TakeHits();
     // What the game changed on our NPCs' animation since the last frame.
     this.m_anims.Events(now, you);
+    // (the perf line's parts of the "npcs" section: plugin/src/perf.hpp)
+    TandemNative.PerfMark(27);
     if now - this.m_last >= 0.1 {
       this.m_last = now;
       this.m_lastNear = now;
+      this.SharePart(34);
       this.UpdateQuiet();
+      this.SharePart(27);
       this.Share();
     } else if now - this.m_lastNear >= TandemNpcs.NearInterval() {
       this.m_lastNear = now;
       this.ShareNear();
     }
     // The proxies' side: the NPCs the players linked with us run.
+    TandemNative.PerfMark(28);
     this.Follow(now);
+    TandemNative.PerfMark(29);
     this.m_scaling.Proxies(this, now);
     this.RefitProxies(now);
     this.m_bosses.Tick(this, now, you);
+    TandemNative.PerfMark(30);
     this.m_ledger.Tick(now, you, this);
     this.TakePlayerHits();
+    TandemNative.PerfMark(31);
     if now - this.m_lastCheck >= 1.0 {
       this.m_lastCheck = now;
       this.Check(now);
@@ -1215,25 +1226,36 @@ public class TandemNpcs {
   // Every round, each of ours waiting to be held back (SuppressSoon), listed
   // this round or not: one the lists dropped after its first look was never
   // looked at again, and stood unshared on our screen only, out of sight 8 s
-  // (pair-crowd-same, 2026-12-23). One no cover holds any more is a
-  // candidate again.
-  private func HoldBackDue(hides: Bool) -> Void {
+  // (pair-crowd-same, 2026-12-23). Its verdict is asked again (AdmitOf): the
+  // twin of a proxy and a vendor dead in the session are held back where no
+  // region covers them too (always so on the host; forgotten as uncovered,
+  // they were never hidden: two of one NPC on its screen), one in a fight or
+  // in a vehicle is not. One to announce waits on while covered (seen now,
+  // it is held back once out of sight unless announced before); uncovered,
+  // it is a candidate again.
+  private func HoldBackDue(hides: Bool, carrier: ref<VehicleObject>) -> Void {
     let fresh = this.m_freshIds;
     for id in fresh {
-      let npc = GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet;
+      let npc = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
       if IsDefined(npc) && !IsDefined(this.Find(id)) {
-        let unplaced = false;
-        let by = hides ? TandemRegionRules.CoveredBy(npc.GetWorldPosition(), TandemRegionRules.Share(), unplaced) : 0u;
-        if by != 0u {
+        let admit = this.AdmitOf(npc, hides, carrier);
+        if admit >= 2 && admit <= 4 {
           this.SuppressSoon(npc);
-        } else if !unplaced {
-          let i = ArrayFindFirst(this.m_freshIds, id);
-          if i >= 0 {
-            ArrayErase(this.m_freshIds, i);
-            ArrayErase(this.m_freshAt, i);
-          }
+        } else if admit == 5 {
+          this.ForgetUncovered(npc, id, hides);
         }
       }
+    }
+  }
+
+  // (HoldBackDue) one no cover holds any more waits to be held back no more.
+  private func ForgetUncovered(npc: ref<NPCPuppet>, id: EntityID, hides: Bool) -> Void {
+    let unplaced = false;
+    let by = hides ? TandemRegionRules.CoveredBy(npc.GetWorldPosition(), TandemRegionRules.Share(), unplaced) : 0u;
+    let i = ArrayFindFirst(this.m_freshIds, id);
+    if by == 0u && !unplaced && i >= 0 {
+      ArrayErase(this.m_freshIds, i);
+      ArrayErase(this.m_freshAt, i);
     }
   }
 
@@ -1635,6 +1657,27 @@ public class TandemNpcs {
     return false;
   }
 
+  // How many of a placed entry's people lie here, dead or knocked out: ours,
+  // one we took over, or a proxy (Ledger.reds Buries).
+  public func LyingOf(entry: EntityID) -> Int32 {
+    let lying = 0;
+    for known in this.m_known {
+      if (known.dead || known.down) && TandemRegions.OfEntry(known.placed, entry) && IsDefined(GameInstance.FindEntityByID(this.m_game, known.id)) {
+        lying += 1;
+      }
+    }
+    for proxy in this.m_proxies {
+      if (proxy.dead || proxy.down) && !proxy.native && TandemRegions.OfEntry(TandemRegions.PlacedOf(proxy.npc), entry) && IsDefined(this.ProxyBody(proxy.id)) {
+        lying += 1;
+      }
+    }
+    return lying;
+  }
+
+  public func HoldsBack(id: EntityID) -> Bool {
+    return ArrayContains(this.m_hiddenIds, id);
+  }
+
   // Our own copy of a vendor the session says died elsewhere (Vendors.reds):
   // out of the shared world if we announced it, then out of sight for good.
   // False when there is no living copy of ours to hide.
@@ -1713,7 +1756,10 @@ public class TandemNpcs {
       return;
     }
     let pools = GameInstance.GetStatPoolsSystem(this.m_game);
+    TandemNative.PerfNote(7, ArraySize(this.m_known));
+    this.SharePart(35);
     this.DropReborn();
+    this.SharePart(27);
     for known in this.m_known {
       known.seen = false;
     }
@@ -1737,7 +1783,11 @@ public class TandemNpcs {
     let sampling = this.m_anims.Due(this.m_now);
     // Enemy scaling, twice a second, in a session only (not the recorder's).
     let scaling = this.m_you != 0u && this.m_scaling.Due(this.m_now);
+    this.NoteRound(sampling, scaling);
+    this.SharePart(36);
     let around = this.Around(player, this.OtherVs(watched));
+    this.SharePart(27);
+    TandemNative.PerfNote(2, ArraySize(around));
     let here = player.GetWorldPosition();
     // Inside another world (cyberspace, a braindance) the NPCs are that
     // world's: none is hidden, as before.
@@ -1747,9 +1797,13 @@ public class TandemNpcs {
     this.m_roundRiders = 0;
     let ledger = TandemNpcRules.LedgerOn(hides, this.m_you, this.m_ledger.On(), TandemRegions.DeathsNear(here.X, here.Y, here.Z, 2000.0));
     // No more than a receiver's puppet slots hold, the nearest first.
+    this.SharePart(37);
     let verdicts = this.Budget(around, here, riding, watched);
+    this.SharePart(27);
     let knowns = this.m_budgetKnown;
     let i = 0;
+    this.m_roundAdmitted = 0;
+    let tried = 0;
     for npc in around {
       let id = npc.GetEntityID();
       let known = this.Buried(npc, id, knowns[i], ledger);
@@ -1761,7 +1815,10 @@ public class TandemNpcs {
       let verdict = verdicts[i];
       i += 1;
       if verdict == 1 && !IsDefined(known) {
+        this.SharePart(32);
+        tried += 1;
         known = this.Admit(npc, id, hides, carrier);
+        this.SharePart(27);
         ours = IsDefined(known);
       } else if this.Withdrawn(npc, known, carrier) {
         // Not listed: gone from the shared world (Sweep), a candidate again.
@@ -1780,17 +1837,26 @@ public class TandemNpcs {
         known.seen = true;
       }
       if (listed & 2) != 0 {
+        this.SharePart(38);
         this.ShareListed(npc, known, player, watched, vs, pools, sampling, scaling, carrier);
+        this.SharePart(27);
       }
       this.m_focus.Note(npc, ours, this.m_you);
     }
+    TandemNative.PerfNote(0, this.m_roundAdmitted);
+    TandemNative.PerfNote(3, tried);
     this.m_focus.Round();
-    this.HoldBackDue(hides);
+    this.SharePart(39);
+    this.HoldBackDue(hides, carrier);
+    this.SharePart(27);
     this.SayBudget(verdicts);
     // Not listed: dead (a corpse stays known, reported dead once, until it
     // goes), or gone.
-    this.Sweep(player);
+    this.SharePart(40);
+    this.Sweep(player, around);
+    this.SharePart(41);
     this.m_riders = riders + this.m_roundRiders;
+    TandemNative.PerfNote(6, ArraySize(this.m_shareIds));
     TandemNative.SendNpcStates(this.m_shareIds, this.m_sharePositions, this.m_shareOrientations, this.m_shareDetected);
     this.m_rounds += 1;
     if this.m_rounds % 2 == 0 {
@@ -1955,20 +2021,43 @@ public class TandemNpcs {
     if !TandemElsewhere.AwayFromBody(this.m_game) {
       this.RefreshSeated(here, found);
       this.AddAsked(found);
-      for rider in this.m_seatedRiders {
-        if IsDefined(rider) && !ArrayContains(found, rider) {
-          ArrayPush(around, rider);
-        }
-      }
+      this.AddHeld(around, this.m_seatedRiders);
       // And those in our region the targeting system does not list.
       this.RefreshUnlisted(here, found, others);
-      for npc in this.m_unlisted {
-        if IsDefined(npc) && !ArrayContains(around, npc) {
-          ArrayPush(around, npc);
-        }
-      }
+      this.AddHeld(around, this.m_unlisted);
     }
     return around;
+  }
+
+  // The NPCs held from an earlier round, each as its body is now (Live),
+  // once each.
+  private func AddHeld(out around: array<ref<NPCPuppet>>, held: array<ref<NPCPuppet>>) -> Void {
+    for npc in held {
+      let body = this.Live(npc);
+      if IsDefined(body) && !ArrayContains(around, body) {
+        ArrayPush(around, body);
+      }
+    }
+  }
+
+  // The body an NPC held from an earlier round (a seated rider, an unlisted
+  // one) has now: itself while it is attached. Once detached, it is the
+  // body its entity id has now (null: none). Without this a detached body
+  // stayed in the round until the next refresh, beside the one the street
+  // spawned again under its id (its OnGameAttached). Both were sampled as one
+  // NPC, and the old one's empty hands were sent as that NPC's (optics-46,
+  // 2026-12-23: npc 260's phone, none and back for 1.4 s, "npc state
+  // polled" twice). Only one attached body holds an id at a time, so after
+  // this the round's ref compare is a compare by id, the attached body
+  // winning. IsAttached is read every round; the id is looked up only for a
+  // detached one.
+  private func Live(npc: ref<NPCPuppet>) -> ref<NPCPuppet> {
+    if !IsDefined(npc) || npc.IsAttached() {
+      return npc;
+    }
+    let id = npc.GetEntityID();
+    let body = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
+    return IsDefined(body) && body.IsAttached() ? body : null;
   }
 
   // The NPCs seated in the vehicles of ours we share within kLose of our V,
@@ -1993,6 +2082,23 @@ public class TandemNpcs {
   // the host spawned 4 m from the partner's V, 31 m from its own, was never
   // listed nor shared, its blows on the partner from no proxy (pair-arms,
   // 2026-12-06).
+  // The perf line's parts inside "npc share" (plugin/src/perf.hpp: 32 the
+  // admissions, 33 the unlisted walk, 27 back to the rest of the share), in
+  // a session's tick only: the recorder (RecordTick) shares outside it.
+  private func SharePart(section: Int32) -> Void {
+    if this.m_you != 0u {
+      TandemNative.PerfMark(section);
+    }
+  }
+
+  // What the round does besides its every-round work, for the slow tick's
+  // line (perf.hpp TickNote: 4 scaled, 5 sampled: 1 the 4 Hz sample, 2 the
+  // 2 s full read).
+  private func NoteRound(sampling: Bool, scaling: Bool) -> Void {
+    TandemNative.PerfNote(4, scaling ? 1 : 0);
+    TandemNative.PerfNote(5, !sampling ? 0 : this.m_anims.SlowRound() ? 2 : 1);
+  }
+
   private func RefreshUnlisted(here: Vector4, found: array<ref<NPCPuppet>>, others: array<Vector4>) -> Void {
     let system = TandemSystem.Of(this.m_game);
     let attitudes = IsDefined(system) ? system.Attitudes() : null;
@@ -2003,9 +2109,11 @@ public class TandemNpcs {
         }
       }
     }
+    TandemNative.PerfNote(1, ArraySize(this.m_attachedIds));
     if this.m_now - this.m_unlistedAt < 1.0 && this.m_now >= this.m_unlistedAt {
       return;
     }
+    this.SharePart(33);
     this.m_unlistedAt = this.m_now;
     ArrayClear(this.m_unlisted);
     let kept: array<EntityID>;
@@ -2029,6 +2137,7 @@ public class TandemNpcs {
       }
     }
     this.m_attachedIds = kept;
+    this.SharePart(36);
     let unlisted = ArraySize(this.m_unlisted);
     if unlisted != this.m_unlistedLogged {
       this.m_unlistedLogged = unlisted;
@@ -2082,7 +2191,7 @@ public class TandemNpcs {
   // our world. Not one lying here, nor one of ours in a fight. What we know
   // of it after.
   private func Buried(npc: ref<NPCPuppet>, id: EntityID, known: ref<TandemNpcKnown>, ledger: Bool) -> ref<TandemNpcKnown> {
-    if ledger && TandemNpcRules.MayBury(npc.IsDead(), ScriptedPuppet.IsUnconscious(npc), ScriptedPuppet.IsDefeated(npc), IsDefined(known), NPCPuppet.IsInCombat(npc)) && this.m_ledger.Buries(npc) {
+    if ledger && TandemNpcRules.MayBury(npc.IsDead(), ScriptedPuppet.IsUnconscious(npc), ScriptedPuppet.IsDefeated(npc), IsDefined(known), NPCPuppet.IsInCombat(npc)) && this.m_ledger.Buries(npc, this) {
       if this.Bury(id) {
         let died = TandemPlaced.IdOf(npc);
         this.m_ledger.NoteBuried(died, npc, TandemRegions.EntryDiedBy(died));
@@ -2141,6 +2250,7 @@ public class TandemNpcs {
       known.at = npc.GetWorldPosition();
       known.atSet = true;
       ArrayPush(this.m_known, known);
+      this.m_roundAdmitted += 1;
       TandemNative.SendNpcSpawn(known.npc, npc.GetRecordID(), npc.GetCurrentAppearanceName(), npc.GetWorldPosition(), npc.GetWorldOrientation(), TandemMods.NpcHint(npc));
       // A vendor placed in the world says its entity: a partner whose
       // game shows it opens its own vendor of it (Vendors.reds).
@@ -2304,7 +2414,7 @@ public class TandemNpcs {
 
   // The ones not listed this round: kept while seen (npcs::Kept); a corpse
   // near us stays known, reported dead once (CorpseNear); the rest are gone.
-  private func Sweep(player: ref<PlayerPuppet>) -> Void {
+  private func Sweep(player: ref<PlayerPuppet>, around: array<ref<NPCPuppet>>) -> Void {
     let kept: array<ref<TandemNpcKnown>>;
     for known in this.m_known {
       if TandemNpcRules.Kept(known.seen, known.pendingUntil, this.m_now) {
@@ -2316,12 +2426,33 @@ public class TandemNpcs {
             this.Died(known, body, player);
           }
           ArrayPush(kept, known);
+        } else if this.Unlisted(body as NPCPuppet, player, around) {
+          ArrayPush(kept, known);
         } else {
           this.Gone(known);
         }
       }
     }
     this.m_known = kept;
+  }
+
+  // One we run, alive in our region, that the targeting system stopped
+  // listing since RefreshUnlisted last looked (once a second): kept, as
+  // that refresh keeps one of ours (npcs::Unlisted), until it looks again.
+  // Dropped, it came back from that refresh under a new number: a new copy
+  // on the others' screens, scaled again (boss-220905: Sasquatch killed by
+  // the test, alive at its phase's floor and unlisted for 0.5 s, was npc
+  // 323 then 331; its copy on the partner's game vanished and another
+  // spawned, and its weak spot, scaled on the dying body, did not move:
+  // "weak spot scaling" fell back). Not one the round listed and let go
+  // (withdrawn, past the budget, on the metro), nor any away from our V's
+  // body, where none is shared.
+  private func Unlisted(body: ref<NPCPuppet>, player: ref<PlayerPuppet>, around: array<ref<NPCPuppet>>) -> Bool {
+    if !IsDefined(body) || body.IsDead() || !body.IsAttached() || ArrayContains(around, body) || this.OnMetro() || TandemElsewhere.AwayFromBody(this.m_game) {
+      return false;
+    }
+    let distance = Vector4.Distance(body.GetWorldPosition(), player.GetWorldPosition());
+    return TandemNpcRules.Unlisted(true, false, distance, -1.0, 0) > 0;
   }
 
   // One we ran died: said once, its body watched, the assist paid, its loot.

@@ -421,6 +421,8 @@ public:
   // jobs read.
   void SeatMoving(proto::PlayerId player, bool moving);
   bool IsSeatMoving(proto::PlayerId player) const;
+  // Host clock of the newest pose heard of a player (0: none).
+  std::uint64_t NewestPoseUs(proto::PlayerId player);
   std::uint32_t PosesReceived(proto::PlayerId player);
 
   // Scene replay (docs/architecture/scene-replay.md): the body poses of a
@@ -508,8 +510,18 @@ public:
   void PushRemoteSeat(const proto::Seat &seat);
   std::optional<proto::Seat> RemoteSeat(proto::PlayerId player, std::uint32_t &changes);
   void PushRemoteVehicle(const proto::VehicleState &vehicle);
-  // Where to draw the player's car now (the same delay as their body).
-  sync::VehicleView VehicleOf(proto::PlayerId player);
+  // Where to draw the player's car now (as far back as its own stream
+  // needs). One view per player per engine frame (EngineFrame): every read
+  // in it, the ride's early move (engine/ride_frame.cpp) and the script's
+  // position and orientation natives, sees the same moment and the track
+  // advances once. Before any engine frame is counted: within
+  // kVehicleViewReuseUs. The reference is placed at the frame's moment
+  // (FrameUs); the copy moves by `stepS`, or (below 0) by the engine's
+  // undilated time this frame (engine::EngineStep, read in our PreBuckets
+  // update; sync::VehicleTrack::At). Without it (the feature "engine time"
+  // off, registered; a frame our update did not run), by the render step.
+  static constexpr std::uint64_t kVehicleViewReuseUs = 1'000;
+  sync::VehicleView VehicleOf(proto::PlayerId player, float stepS = -1.f);
   // Our V's ride (scripts/tandem/Transit.reds), game -> net (newest only);
   // the others' rides, net -> game (latest + count; kind None: none).
   void SubmitLocalTransit(const proto::Transit &transit);
@@ -941,6 +953,23 @@ public:
   // A moment kept on our own clock (net::NowUs) on the host's: 0 for none
   // or while unknown. The net thread's, as it hands it to the endpoint.
   std::uint64_t HostOf(std::uint64_t localUs) const { return m_clock.HostOf(localUs); }
+  // The frame's moment: our clock as read when the engine's frame began
+  // (NoteEngineFrame, RED4ext's Running update, between one frame's
+  // PreRenderUpdate and the next one's PreBuckets, pauses and loading
+  // screens included). What our cars, our street and our NPCs are stamped
+  // with as they are read, and the moment remote cars and the street are
+  // drawn for: every read of a frame the same, whenever in it the call
+  // comes (read at the call, late by up to 24 ms on a loaded game: the
+  // shake of a car's copy). Our V's state and pose are stamped with it too,
+  // and puppets and NPC proxies drawn for it (SubmitLocal, SubmitLocalPose,
+  // ViewOf, PoseOf, the movement controller). Our clock read now before the
+  // first frame.
+  std::uint64_t FrameUs() const;
+  // (test: the ride record) This frame's beginning less the last one's on
+  // our clock (NoteEngineFrame), 0 before the second frame.
+  std::uint64_t FrameStepUs() const { return m_engineStepUs.load(std::memory_order_relaxed); }
+  std::uint64_t FrameHostUs() const { return m_clock.NowUs(FrameUs()); }
+  std::uint64_t FrameStampUs() const { return m_clock.StampUs(FrameUs()); }
 
   // Watchdog: the game thread stamps each frame (ScriptTickBegin, every
   // script tick, solo too; TakeEvents in a session), zeroed as a session
@@ -1066,16 +1095,25 @@ private:
   std::optional<proto::PlayerState> m_local;
   std::vector<ScriptEvent> m_events;
 
-  std::optional<proto::PoseState> m_localPose;                                       // under m_lock
-  std::optional<proto::Appearance> m_localAppearance;                                // under m_lock
-  std::optional<proto::Held> m_localHeld;                                            // under m_lock
-  std::vector<proto::Shot> m_localShots;                                             // under m_lock
-  std::vector<consistency::Timed<proto::Shot>> m_remoteShots;                        // under m_lock
-  std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Held>> m_held;           // m_lock
-  std::optional<proto::Seat> m_localSeat;                                            // m_lock
-  std::optional<proto::VehicleState> m_localVehicle;                                 // m_lock
-  std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Seat>> m_seats;          // m_lock
-  std::map<proto::PlayerId, sync::VehicleTrack> m_vehicles;                          // m_tracksLock
+  std::optional<proto::PoseState> m_localPose;                              // under m_lock
+  std::optional<proto::Appearance> m_localAppearance;                       // under m_lock
+  std::optional<proto::Held> m_localHeld;                                   // under m_lock
+  std::vector<proto::Shot> m_localShots;                                    // under m_lock
+  std::vector<consistency::Timed<proto::Shot>> m_remoteShots;               // under m_lock
+  std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Held>> m_held;  // m_lock
+  std::optional<proto::Seat> m_localSeat;                                   // m_lock
+  std::optional<proto::VehicleState> m_localVehicle;                        // m_lock
+  std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Seat>> m_seats; // m_lock
+  std::map<proto::PlayerId, sync::VehicleTrack> m_vehicles;                 // m_tracksLock
+  std::map<proto::PlayerId, sync::Track> m_vehiclePace; // m_tracksLock: its stream's delay
+  // The last view drawn of each, in which engine frame and when
+  // (net::NowUs): VehicleOf.
+  struct DrawnVehicle {
+    std::uint64_t frame{}, localUs{};
+    sync::VehicleView view;
+    sync::VehicleTrack::Put lastPut{sync::VehicleTrack::Put::None}; // logged once a run
+  };
+  std::map<proto::PlayerId, DrawnVehicle> m_vehicleViews;                            // m_tracksLock
   std::optional<proto::Transit> m_localTransit;                                      // m_lock
   std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Transit>> m_transits;    // m_lock
   std::vector<proto::VehicleRadio> m_localRadios;                                    // m_lock
@@ -1169,6 +1207,7 @@ private:
   std::atomic_bool m_vehicleSmoothing{true}; // sync::RenderClock (test: off)
   std::atomic<std::uint64_t> m_lastFrameUs{0};
   std::atomic<std::uint64_t> m_lastEngineFrameUs{0};
+  std::atomic<std::uint64_t> m_engineStepUs{0};  // FrameStepUs
   std::atomic<std::uint64_t> m_engineMarkUs{0};  // MarkEngineFrames
   std::atomic<std::uint64_t> m_loadingSignUs{0}; // NoteLoadingSign
   std::atomic<std::uint64_t> m_skipSignUs{0};    // NoteSkipSign

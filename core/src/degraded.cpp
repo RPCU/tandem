@@ -99,6 +99,8 @@ constexpr Info kCatalogue[] = {
     {"look not received", Degraded, Fallback,
      "a player sent no look: a stand-in body (the mock player's case)"},
     {"stand-in look", Degraded, Fallback, "a player's look could not be put on: a stand-in body"},
+    {"arms look", Degraded, Fallback,
+     "our V's arm cyberware has no third-person arms here: the plain arms sent"},
     {"johnny look", Degraded, Fallback,
      "a player playing as Johnny shows its V: Johnny's body could not be built"},
     {"partner call", Degraded, Fallback,
@@ -264,6 +266,14 @@ constexpr Info kCatalogue[] = {
     {"vehicle lamps", Degraded, State,
      "the brake and reverse lamps and the indicators of a vehicle another game runs stay dark "
      "here, and ours are not said (its horn and doors still are)"},
+    // Our updates in the frame's PreBuckets and PreRenderUpdate (engine/ride_frame.cpp).
+    {"ride frame", Degraded, State,
+     "the car our V rides in that another game drives is moved after the game placed V in it, "
+     "one frame late against the camera"},
+    // The engine's undilated time read in our PreBuckets update (engine/ride_frame.cpp).
+    {"engine time", Degraded, State,
+     "a car another game drives is moved here by our own frame's time as our clock read it, "
+     "its spread of a millisecond or so drawn as a slight unevenness at speed"},
     // The game's drawn fade for a proxy car come into sight (engine/dissolve.cpp).
     {"dissolve", Degraded, State,
      "a proxy car that comes into our sight near us (a link formed, a car newly shared) appears "
@@ -363,8 +373,12 @@ constexpr Info kCatalogue[] = {
      "collisions: it may shove its neighbours"},
     // Landing.reds: our V fell through ground not yet streamed after a teleport of ours.
     {"landing lost", Degraded, Fallback,
-     "our V fell through ground not yet streamed in after a teleport of ours, put back 5 times: "
-     "left to the game's own rescue (where it last stood)"},
+     "our V fell through ground not streamed in 60 s after a teleport of ours, with no ground "
+     "it knows to go back to: left to the game's own rescue (where it last stood)"},
+    // Landing.reds: a teleport of ours whose ground never came, our V put on ground it knows.
+    {"landing returned", Degraded, Fallback,
+     "a teleport of ours found no ground under its spot in 60 s: our V put back where it stood "
+     "before it, or beside its partner"},
     // hostworld_natives.cpp WriteVRecordFile: a guest's record in the host's world not written.
     {"v record unwritten", Degraded, State,
      "a guest's co-op record could not be written beside tandem.ini: the gains since its last "

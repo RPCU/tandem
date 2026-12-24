@@ -57,7 +57,11 @@ at "$scene_at"
 # shellcheck disable=SC2086 # (no entry: none passed)
 cmd story scene play "$scene" $entry
 expect 'scene play: (playing|refused)' 15
-since | has -E 'scene play: playing' || fail "the scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
+# Our game may have started Viktor's talk itself as our V came near: then
+# it plays already, and that play is the one listened in (a second play's
+# choices joined the first's in one hub: nine options for five on both
+# screens, listen-26 2026-12-23).
+since | has -E 'scene play: (playing|refused: it plays already)' || fail "the scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
 # Listen-in is for a conversation that holds V (tier 2 and up,
 # listen::ShareOf): one that gives V no part fails here, saying so.
 pause 3 # settle: the scene casts its actors and takes V (no line says when)
@@ -122,6 +126,10 @@ reject 'subtitle: sent \(type (1|4|8|9)\)'
 reject 'scene: our scene plays for the guests'
 reject_partner 'story: weapons lowered'
 reject_partner 'scene: the host.s scene begins'
+# Each option once, on our hub (every hub we sent since our V arrived) and
+# on the partner's (Dialogue.reds SayRepeat).
+reject 'choice: .* repeats an option'
+reject_partner 'choice: .* repeats an option'
 # The partner goes far off (FAR_AT, the h10 fixture by default, 160 m):
 # over there, though it goes on here.
 pmark

@@ -2,7 +2,9 @@
 // entry (plugin/src/engine/scenetest.cpp; docs/research/engine/story.md
 // §13.180, in-game tests 1-3). tandem.ini scene_test = on; solo or in a
 // session. Commands (tools/game.sh cmd …), from Scenes.reds:
-//   story scene play PATH [ENTRY]   create under a new owner of ours, prepare, start
+//   story scene play PATH [ENTRY]   create under a new owner of ours, prepare, start;
+//                                   refused while it plays already (the game's own
+//                                   play: two plays' choices join in one hub)
 //   story scene play again          the same resource and owner: must be refused
 //   story scene play stop           the end request for our last play (a shop's
 //                                   screen closed first; its clock pauses given back)

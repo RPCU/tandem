@@ -6,6 +6,9 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <cmath>
+
 using namespace tandem;
 
 TEST_CASE(
@@ -139,4 +142,128 @@ TEST_CASE("moves: a hold the engine took away is said, and asked again") {
   CHECK_FALSE(moves::HoldLost(true, -1));
   // Asked again, the hold comes back whatever took it.
   CHECK(moves::MayHold(true, false));
+}
+
+namespace {
+// The ride's frame without the game: a car at constant speed along x; each
+// frame one mover, the early move (its target drawn this frame) or MoveBody
+// (its target drawn the next), as the ride's frame decides. The body's
+// position drawn each frame.
+struct Ride {
+  static constexpr float kStep = 1.f / 30.f, kSpeed = 18.f;
+  moves::CatchUp catchUp;
+  float body = 0.f;    // where the car is drawn
+  float pending = 0.f; // MoveBody's last target, drawn next frame
+  bool havePending = false;
+  bool earlyLast = false; // the early move placed the car last frame
+  float lastView = 0.f;   // the view of the frame before
+  float lastTarget = 0.f; // where the car was last sent, by either mover
+  int frame = 0;
+  // One frame; `early`: the early move takes it. The step drawn.
+  float Frame(bool early) {
+    ++frame;
+    const float view = kSpeed * kStep * static_cast<float>(frame);
+    const float before = body;
+    if (havePending) { // MoveBody's move of the frame before lands now
+      body = pending;
+      havePending = false;
+    }
+    if (early) {
+      const float lag = catchUp.Lag(earlyLast, kStep);
+      const float from = earlyLast ? lastView : lastTarget;
+      const float target = moves::Behind(view, from, lag);
+      body = target; // drawn this frame (over MoveBody's that was landing)
+      lastTarget = target;
+    } else {
+      pending = view; // drawn the next frame
+      havePending = true;
+      lastTarget = view;
+    }
+    earlyLast = early;
+    lastView = view;
+    return body - before;
+  }
+};
+} // namespace
+
+TEST_CASE("moves: the ride's frame hands over without two steps in one") {
+  Ride ride;
+  const float d = Ride::kSpeed * Ride::kStep; // one frame's step
+  for (int i = 0; i < 10; ++i)
+    ride.Frame(false); // MoveBody: a frame behind
+  CHECK(ride.Frame(false) == doctest::Approx(d));
+  // Taken over by the early move: never more than 10 % above a frame's step,
+  // never less, caught up to the view within kCatchUpS.
+  float most = 0.f, least = 1e9f;
+  for (int i = 0; i < 40; ++i) {
+    const float step = ride.Frame(true);
+    most = std::max(most, step);
+    least = std::min(least, step);
+  }
+  CHECK(most <= d * 1.1f);
+  CHECK(least >= d * 0.99f);
+  CHECK(ride.body == doctest::Approx(Ride::kSpeed * Ride::kStep * ride.frame));
+  // A refusal (one frame's hand-back): the car stands that frame (MoveBody's
+  // move lands the next), then the early move takes over again from a frame
+  // behind: no step of two frames.
+  CHECK(ride.Frame(false) == doctest::Approx(0.f).epsilon(0.001));
+  most = 0.f;
+  for (int i = 0; i < 40; ++i)
+    most = std::max(most, ride.Frame(true));
+  CHECK(most <= d * 1.1f);
+  CHECK(ride.body == doctest::Approx(Ride::kSpeed * Ride::kStep * ride.frame));
+  // Handed back for good (V out of the car, the driver gone): one frame
+  // standing, then MoveBody a frame behind, a frame's step each.
+  CHECK(ride.Frame(false) == doctest::Approx(0.f).epsilon(0.001));
+  for (int i = 0; i < 5; ++i)
+    CHECK(ride.Frame(false) == doctest::Approx(d));
+}
+
+TEST_CASE("moves: the catch-up's lag: 1 at a takeover, 0 after kCatchUpS, smooth") {
+  moves::CatchUp catchUp;
+  CHECK(catchUp.Lag(false, 0.033f) == doctest::Approx(1.f));
+  float last = 1.f;
+  for (int i = 0; i < 60; ++i) {
+    const float lag = catchUp.Lag(true, 1.f / 60.f);
+    CHECK(lag <= last);
+    last = lag;
+  }
+  CHECK(last == doctest::Approx(0.f));
+  CHECK(catchUp.Lag(true, std::nanf("")) == doctest::Approx(0.f)); // a bad step: no time
+  CHECK(catchUp.Lag(false, 0.033f) == doctest::Approx(1.f));       // taken over again
+}
+
+TEST_CASE("moves: a takeover after a re-entry starts where MoveBody last sent the car") {
+  // Take 92 (2026-12-23): our V out of the car (no ask), the car rolled on
+  // 4.16 m under MoveBody and stood; back in, the takeover drew it at the
+  // early move's last target from the exit, 4.16 m back, for two frames.
+  constexpr std::uint64_t kCar = 7, kOther = 9;
+  const float r[4]{0.f, 0.f, 0.f, 1.f};
+  moves::LastSent sent;
+  CHECK_FALSE(sent.Knows(kCar));
+  const float exit[3]{-1090.39f, 2008.10f, 13.37f};
+  sent.Early(kCar, exit, r); // the early move's last frame before the exit
+  // Out of the car: MoveBody moves it on, 4 m along -y, nobody asking.
+  float at[3]{exit[0], exit[1], exit[2]};
+  for (int i = 0; i < 40; ++i) {
+    at[1] -= 0.1f;
+    CHECK(sent.Script(kCar, 0, at, r));
+  }
+  // Another car MoveBody moves (a street car): not the ride's.
+  const float elsewhere[3]{0.f, 0.f, 0.f};
+  CHECK_FALSE(sent.Script(kOther, 0, elsewhere, r));
+  // Back in: the takeover aims a full frame back, at MoveBody's last target,
+  // which is where the car stands.
+  REQUIRE(sent.Knows(kCar));
+  moves::CatchUp catchUp;
+  const float lag = catchUp.Lag(false, 1.f / 30.f);
+  CHECK(lag == doctest::Approx(1.f));
+  for (int axis = 0; axis < 3; ++axis)
+    CHECK(moves::Behind(at[axis], sent.at[axis], lag) == doctest::Approx(at[axis]));
+  CHECK(std::abs(sent.at[1] - exit[1]) == doctest::Approx(4.f).epsilon(0.01));
+  // A car never sent before is not known: its first frame is MoveBody's.
+  CHECK_FALSE(sent.Knows(kOther));
+  // Asked, any car's MoveBody moves are kept.
+  CHECK(sent.Script(kOther, kOther, elsewhere, r));
+  CHECK(sent.Knows(kOther));
 }

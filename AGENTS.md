@@ -76,6 +76,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task package`                     | the release zip and its symbols zip (`build/package/`)       |
 | `task release:check`               | a built release zip: layout, files, versions, symbols        |
 | `task ccache:stats`                | this machine's compiler cache: size, hits (`:clear` empties) |
+| `task re:ground -- …`              | ground under a spot, from the game's collision (opt-in Wine) |
 | `task re:sectors -- …`             | placed nodes in the game's sectors (opt-in Wine: tools/re)   |
 | `task patch:diff -- OLD NEW`       | what a game patch changed for tandem: checks, hashes, RTTI   |
 
@@ -223,7 +224,11 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   `ArrayContains(f(), x)`, `ArraySize(f())`, `f()[i]` or
   `GetWorldPosition().X` from some other variable: the police forgot
   every remote V's level on the tick it was learnt (2026-11-21;
-  `tools/scripts-temporaries.py`).
+  `tools/scripts-temporaries.py`). Same for a struct, array or handle
+  passed to a `script_ref<>` from a call or a cast:
+  `EntityID.ToHash(npc.GetEntityID())` hashed some other id, and the NPC
+  share admitted every NPC as new on every round (2026-12-23;
+  research `re.md` §13.453).
 - **No `c ? w : null` into a wref**: write the if
   (`let e: wref<T> = null; if c { e = w; }`). redscript emits that `null` bare, and the VM
   releases the wref's old object as a strong reference: in a loop it freed
@@ -259,7 +264,10 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   `TandemStreaming` queue (`QueuePoint`, `QueueObject`) to the tick.
   `tools/scripts-threads.py` (`task threads:check`, run by `scripts:check`
   and CI) follows every call a hook makes and refuses a write to a script
-  object that is not the hook's own; `-- --list` shows each hook. A hook
+  object that is not the hook's own; `-- --list` shows each hook. In an AI
+  or `DamageSystem` wrap no comment excuses a handle, String or array
+  written on a shared object (a shot's target): two writers release its
+  old value twice (research `re.md` §13.463). A hook
   that must act in place says why in the comment above it:
   `// game thread only: <how it was proven>` or
   `// job thread safe: <why>`. `tools/scripts-threads.known` holds the

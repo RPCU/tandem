@@ -432,6 +432,8 @@ public native class TandemNative extends IScriptable {
   public static native func SceneAnimationSeen() -> Void
   public static native func SceneAnimation() -> Bool
   public static native func SeatMoving(player: Uint32, moving: Bool) -> Void
+  // Host clock of the newest pose heard of that player (0: none).
+  public static native func RemotePoseUs(player: Uint32) -> Uint64
   public static native func PuppetRecord(body: Int32) -> String
   public static native func IsProbe() -> Bool
   public static native func ClipLengths(entity: ref<Entity>) -> String
@@ -621,8 +623,9 @@ public native class TandemNative extends IScriptable {
   public static native func RemoteHeld(player: Uint32, left: Bool) -> TweakDBID
   public static native func TakeShots() -> array<TandemShot>
   // voiceMale: the voice tone chosen at the V's creation (the state's brain
-  // gender), sent with the look.
-  public static native func SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, voiceMale: Bool, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32
+  // gender), sent with the look; arms: the arms group of the arm cyberware
+  // worn (TandemArms.Ours).
+  public static native func SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, voiceMale: Bool, arms: String, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32
   public static native func RemoteAppearanceChanges(player: Uint32) -> Int32
   public static native func RemoteItems(player: Uint32) -> array<TweakDBID>
   // The keys scheduled (0: what it wears already), -1 none or failed, -2 it
@@ -662,6 +665,9 @@ public native class TandemNative extends IScriptable {
   public static native func HookRan(name: CName)
   // tools/game.sh cmd threads, and a session's end: the hooks seen so far.
   public static native func ThreadsReport()
+  // (test) One more record for the record watch (a test game's counts of
+  // TweakDB records): 1 added, 0 watched already, -1 the list full.
+  public static native func WatchRecord(record: TweakDBID) -> Int32
   // Any thread: the game's loading screen shows (Loading.reds): the
   // watchdog and the observer take it as a pause.
   public static native func LoadingSign()
@@ -669,6 +675,10 @@ public native class TandemNative extends IScriptable {
   // that stop behind its world's rebuild are held, not a stall.
   public static native func SkipSign()
   public static native func PerfMark(section: Int32)
+  // A count for this tick (perf.hpp TickNote: 0 admitted, 1 attached, 2
+  // around, 3 tried, 4 scaled, 5 sampled, 6 listed, 7 known), named on a
+  // slow tick's line (test games).
+  public static native func PerfNote(note: Int32, value: Int32)
   public static native func PerfReport()
   public static native func InReach(player: Uint32, npc: Uint32, puppetAt: Vector4, npcAt: Vector4, limit: Float) -> Bool
   // Invites through tandem-relay: the host's join code ("K7Q-2M9", "" none

@@ -140,7 +140,14 @@ others`. A real popup's close clears both (`OnPopupCloseRequest` sets
   Tests: `tools/game.sh cmd time menu NAME SECONDS` (`wheel`, `hub`, `map`,
   `stash`, `tutorial`, `breach`: the menu's own slow motion set as the game
   sets it, without the menu; `popup`: a stopping tutorial popup up on the
-  blackboard, without its stop; the world speed logged a second in); scenario
+  blackboard, without its stop; the world speed logged a second in);
+  `tools/game.sh cmd time tutorial FACT PATH`: a real one, the game's own
+  popup and stop, up until the player's key (`close_tutorial`: C, Escape),
+  refused unless `test = on` (it sets a quest fact):
+  its quest raises it while `FACT` is 0 and tutorials are on
+  (`base\quest\tutorials.questphase`), else the command writes the onscreen
+  `PATH` to `Popup_Data` as the quest node does (no video); scenario
+  `time-tutorial` (`vehicles_buying_tutorial`, C closes it); scenario
   `time-menus` (each menu at full speed with the mock player in, and the
   host's clock as the mock player hears it at 8 game seconds a second
   while the map is held; if the clock does not follow the world's slow
@@ -166,7 +173,9 @@ others`. A real popup's close clears both (`OnPopupCloseRequest` sets
     gives in single player it gives here.
   - _When_: whenever the game's scanner state slows time, which is only
     while an enemy or a sensor (camera, turret) is in view (its TweakDB
-    flag), never in a vehicle or a takedown, and only while no other
+    flag), never while getting in or out of a vehicle nor in a takedown,
+    never for a V riding with a partner (`vehicle-combat.md`, "Quickhacks
+    from the passenger's seat"), and only while no other
     dilation is on. The quickhack panel adds no slow motion of its own:
     picking a quickhack is the same one.
   - _The scanning V_ keeps the scanner's slow motion on its own screen, as
@@ -420,9 +429,10 @@ N's sign shown [In a menu]`).
     screens, crafting, the wardrobe, photo mode, tutorials and popups —
     single-player pauses the whole world for all of them.
 
-  Done (2026-11-18, not yet run in game; scenario `time`, unit tests in
-  `tests/timebubble_test.cpp`): the rule per mechanism, in
-  `scripts/tandem/Time.reds`.
+  Done (2026-11-18; unit tests in `tests/timebubble_test.cpp`): the rule per
+  mechanism, in `scripts/tandem/Time.reds`. In game: the Sandevistan's
+  bubble (scenario `time`, passed 2026-12-22); the other mechanisms have
+  not run unless `coverage.md` says so.
   - _Sandevistan, Kerenzikov_: a **time bubble** around the V using it
     (Inside the plugin). The shared world slows only where it matters, the
     enemies around that V, really and for everyone, so the ability keeps
@@ -547,7 +557,7 @@ N's sign shown [In a menu]`).
     `kShotAtTracked`) is fired guided from the proxy, homing on one of the
     guest's V's targeting components. Scenarios `npcs-shoot-guest` (the
     mock host lets every other one land), `npcs-shoot-guest-smart` and
-    `npcs-shoot-puppet`; not yet passed in game;
+    `npcs-shoot-puppet`, all passed 2026-12-22;
   - a guest's lethal hit kills the proxy at once, so kill extensions fire
     as in single player; the host's word reconciles;
   - an enemy answering with its own Sandevistan is left out of bubbles
