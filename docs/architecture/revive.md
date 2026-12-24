@@ -105,8 +105,8 @@
   120 s start again when it stops; with nobody up there is nothing to count.
   Not the game's HUD bar: it writes a percentage and plays its loading sound
   (`HUDProgressBarController`), for two minutes here. **Getting up sooner**
-  (`DownHold.reds`; scenario `revive-hold-up`: the hold and the phone passed
-  2026-12-24, the bar's words and the hint's "Hold" are newer, not run):
+  (`DownHold.reds`; scenario `revive-hold-up`: passed in
+  game 2026-12-24, the longest name in English and French whole in the bar):
   from 20 s after the fall, a partner up and nobody reviving it, our V holds
   the phone's key 2 s and the 120 s are over at once, all else as when they
   run out. The game's hint names the key and the bar says it too, only while the hold

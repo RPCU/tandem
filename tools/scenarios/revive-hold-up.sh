@@ -1,5 +1,6 @@
 # Down with a partner up: from 20 s on, the phone's real key held 2 s gets our V up beside them; not before, not by a shorter hold, and the phone never opens
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-24 (instance c)
 ensure host
 at test-field
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female
