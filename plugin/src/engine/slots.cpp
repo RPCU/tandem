@@ -541,6 +541,9 @@ std::string TakeSeat(RED4ext::ent::IComponent *component, std::uint64_t name) {
   const std::uint32_t last = slots->slots.Size() - 1;
   if (*at != last || slots->slots.Data()[last].slotName != ours)
     return "another slot was added after it";
+  // (The index may then be below its capacity with no free node, where the
+  // map's own Insert would write to none: the game adds nothing after the
+  // load, and anything of ours must go through EnterName.)
   // Out of its chain and no more: put on the free list (HashMap::Remove), it
   // would lead a reader standing on it there.
   for (auto *link = &index.indexTable[NameHash{}(ours) % index.capacity];
