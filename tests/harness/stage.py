@@ -120,7 +120,10 @@ def run(name, story, mutation=None, learning=None, limit=120, keep=None, join_de
         for folder in ("build/linux/peer", "build/linux/pilot", "build/windows/plugin", ".cache", "recordings"):
             (tree / folder).mkdir(parents=True)
         shutil.copy(SHARED / "bin/tandem-peer", tree / "build/linux/peer/tandem-peer")
-        (tree / "build/windows/plugin/tandem.dll").write_bytes(b"MZ\x000.0.0+fake\0")
+        # (Of the DLL's build, or the harness refuses it: mock_fits.)
+        with (tree / "build/linux/peer/tandem-peer").open("ab") as mock:
+            mock.write(b"\n# 0.0.0+0000000\n")
+        (tree / "build/windows/plugin/tandem.dll").write_bytes(b"MZ\x000.0.0+0000000\0")
         home = root / "home"
         recorded = home / ".cache/tandem/recordings"
         recorded.mkdir(parents=True)

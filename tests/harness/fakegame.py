@@ -24,7 +24,7 @@ from pathlib import Path
 
 FIELD = "\x1f"
 BOOT = [
-    "tandem 0.0.0+fake loaded (protocol 1)",
+    "tandem 0.0.0+0000000 loaded (protocol 1)",
     "game 3.0.88.65183 (built for patch 2.51, 3.0.88.65183)",
     "engine: 46 features on, 0 off, 2 not asked for",
     "[script] system attached",
@@ -65,7 +65,7 @@ class Game:
         (self.dir / "red4ext/plugins/tandem").mkdir(parents=True, exist_ok=True)
         (self.dir / "r6/logs").mkdir(parents=True, exist_ok=True)
         (self.dir / "red4ext/plugins/tandem/tandem.ini").write_text("role = off\nport = 0\n")
-        (self.dir / "red4ext/plugins/tandem/tandem.dll").write_bytes(b"MZ\0" + b"0.0.0+fake\0")
+        (self.dir / "red4ext/plugins/tandem/tandem.dll").write_bytes(b"MZ\0" + b"0.0.0+0000000\0")
 
     @property
     def cmd_file(self):
