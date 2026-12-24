@@ -408,6 +408,75 @@ TEST_CASE("a join over a line that loses a seventh is quick nearly every time") 
   CHECK(took.back() < 5. * test::Slowdown());
 }
 
+// What the quicker resends must not do: pour out while nobody answers (a game
+// that stands still, a line that got slow at once), or say things twice on a
+// line that loses nothing.
+TEST_CASE("a peer that stands still is not flooded, a good line hears nothing twice") {
+  struct Line {
+    std::unique_ptr<net::Session> host, guest;
+    std::unique_ptr<net::Shaper> shaper;
+    net::PeerId there{};
+
+    explicit Line(const net::LinkShape &shape) {
+      std::string error;
+      host = net::Session::Listen(0, 1, error);
+      REQUIRE_MESSAGE(host, error);
+      shaper = net::Shaper::Start(0, "127.0.0.1", host->LocalPort(), shape, error, 9);
+      REQUIRE_MESSAGE(shaper, error);
+      guest = net::Session::Connect("127.0.0.1", shaper->Port(), error);
+      REQUIRE_MESSAGE(guest, error);
+      Run(3s, true);
+      REQUIRE(there != 0);
+    }
+    void Run(std::chrono::milliseconds time, bool both) {
+      const auto until = std::chrono::steady_clock::now() + time;
+      while (std::chrono::steady_clock::now() < until) {
+        if (both)
+          host->Poll(1ms);
+        for (const auto &event : guest->Poll(1ms)) {
+          CHECK(event.kind != net::Event::Kind::Disconnected);
+          if (event.kind == net::Event::Kind::Connected)
+            there = event.peer;
+        }
+      }
+    }
+    // Bytes the guest put on the wire for `words` reliable words, 50 ms apart
+    // or at once, in `time` after them.
+    std::uint64_t Say(int words, bool apart, std::chrono::milliseconds time, bool both) {
+      const auto from = guest->TrafficSoFar().wire[net::kSent].bytes;
+      for (int i = 0; i < words; ++i) {
+        guest->Send(there, proto::Epoch{.player = 2, .epoch = static_cast<std::uint32_t>(i)});
+        if (apart)
+          Run(50ms, both);
+      }
+      Run(time, both);
+      return guest->TrafficSoFar().wire[net::kSent].bytes - from;
+    }
+  };
+  Line quick({.latencyMs = 5, .jitterMs = 5});
+  const auto answered = quick.Say(40, false, 2s, true);
+  const auto still = quick.Say(40, false, 2s, false);
+  MESSAGE("40 words: ", answered, " bytes, ", still, " in 2 s to a host that stands still");
+  CHECK(still < 9 * answered); // tries at 0, 0.1, 0.2, 0.3, 0.5, 0.9, 1.4, 1.9 s at most
+  quick.Run(2s, true);          // and it goes on
+  CHECK(quick.Say(40, false, 2s, true) < 2 * answered);
+
+  for (const auto &[what, shape] :
+       {std::pair{"15 ms, 10 of jitter", net::LinkShape{.latencyMs = 15, .jitterMs = 10}},
+        std::pair{"120 ms, 25 of jitter", net::LinkShape{.latencyMs = 120, .jitterMs = 25}},
+        std::pair{
+            "40 ms, 60 of jitter, 15 % lost",
+            net::LinkShape{.latencyMs = 40, .jitterMs = 60, .loss = 0.15f, .reorder = 0.05f}}}) {
+    Line line(shape);
+    const int words = tandem::sim::TimeIsReal() ? 60 : 600;
+    const auto lost = line.shaper->Stats().lost, passed = line.shaper->Stats().passed;
+    const auto bytes = line.Say(words, true, 1s, true);
+    MESSAGE(what, ": ", static_cast<double>(bytes) / words, " bytes on the wire a word, ",
+            line.shaper->Stats().lost - lost, " datagrams lost of ",
+            line.shaper->Stats().passed + line.shaper->Stats().lost - lost - passed);
+  }
+}
+
 TEST_CASE("an outage shorter than the timeout is ridden out; a longer one ends, and joining works "
           "again") {
   const Timing timing{.timeout = 2'000ms, .takeover = 800ms};
