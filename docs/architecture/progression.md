@@ -505,6 +505,25 @@ record write` time each side.
   not seen in game). Now it is given, and used, once. They stay items of the
   record: left out, one our save's pack held unused before the session would
   stay there with its gain come home as well.
+- **Two items of one record and seed** (0.5.0). What a guest had before the
+  session comes home as its own save has it, with what the session did to
+  that very item, whatever came beside it; what it gained stands beside it as
+  an item of its own. The record knows an item by record and seed, and a
+  shared item has one seed in every game: a V may hold its own and the
+  partner's copy. So a weapon, a garment or a piece of cyberware is named
+  once, by the game's own id, for as long as V holds it (`VRecord.reds`
+  `NameItems`): its seed, or the next one free, under which it is given at
+  home (its state is given; what the game rolls from the seed alone may
+  differ). Mods are not named: equal ones are counted together. Read from
+  the code, 0.4.0 keeps one state for both, the last read: a plain copy
+  strips V's own at home. Open: two that a save itself holds under one seed
+  (0.4.0's) are told apart by the order the game lists them in, and a record
+  0.4.0 began on such a save waits (`v record held`); a twin counted out for
+  a locker filled before the session (`TakeOut`) is the first listed.
+- **A boost waits for no item in the pack** (`vrecord::BoostsLast`): only for
+  the level, perks and points, and for worn gear, whose share is in what a
+  stat reads, until the sixth of the seven rounds. A step that cannot be made
+  keeps no other back; what is left is said by name (`home: left: …`).
 - **What is lost, never given twice** (known: the journeys' model): of what
   the game uses as it comes, only one V picked up in the frames around the
   record's last write, a leave or a crash right there: a carry shard whose
