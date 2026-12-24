@@ -293,6 +293,9 @@ into the others as `{1}` or `{2}`.
 | `Degraded-Id-record-substituted` | something from another player's mods is shown otherwise here | un élément des mods d'un autre joueur est affiché autrement ici | Degraded.reds |
 | `Degraded-Id-look-not-received` | a player sent no look: a stand-in body | un joueur n'a envoyé aucune apparence : corps de substitution | Degraded.reds |
 | `Degraded-Id-stand-in-look` | a player's look could not be applied: a stand-in body | l'apparence d'un joueur n'a pas pu être appliquée : corps de substitution | Degraded.reds |
+| `Degraded-Id-look-shape` | the shape of your face sent to the others | l'envoi de la forme de votre visage aux autres | Degraded.reds |
+| `Degraded-Id-face-shape` | a player's own face could not be shown: a default one | le visage d'un joueur n'a pas pu être montré : un visage par défaut | Degraded.reds |
+| `Degraded-Id-clothes-late` | a player's clothes came late: seen without some of them for a moment | les vêtements d'un joueur ont tardé : vu un moment sans certains d'entre eux | Degraded.reds |
 | `Degraded-Id-body-incomplete` | a player's body is missing a part | il manque un élément au corps d'un joueur | Degraded.reds |
 | `Degraded-Id-workspot-not-entered` | an NPC could not take its work spot | un PNJ n'a pas pu prendre son poste d'activité | Degraded.reds |
 | `Degraded-Id-scene-camera-missing` | a scene's camera was missing: your own view stays | la caméra d'une scène manquait : votre propre vue reste | Degraded.reds |

@@ -12,6 +12,7 @@
 #include "tandem/play.hpp"
 #include "tandem/presence.hpp"
 #include "tandem/progress.hpp"
+#include "tandem/timebubble.hpp"
 #include "tandem/traffic.hpp"
 
 #include <algorithm>
@@ -43,12 +44,12 @@ constexpr std::uint64_t kFenceUs = 2'000'000;
 constexpr std::uint64_t kShotAtPairUs = 250'000;
 
 // What a game says of its own time ability, made safe to act on: a speed in
-// 0.05..1 (a bubble never stops NPCs, nor speeds them up), 1 without a
+// kSlowest..1 (a bubble never stops NPCs, nor speeds them up), 1 without a
 // bubble ability.
 proto::TimeEffect Sanitized(proto::TimeEffect effect) {
   if (!std::isfinite(effect.scale) || (effect.abilities & proto::kTimeBubbleAbilities) == 0)
     effect.scale = 1.f;
-  effect.scale = std::clamp(effect.scale, 0.05f, 1.f);
+  effect.scale = std::clamp(effect.scale, sync::TimeBubbles::kSlowest, 1.f);
   return effect;
 }
 
@@ -3261,7 +3262,8 @@ void Endpoint::SetLocalAppearance(proto::Appearance appearance) {
   // The same look again (a mirror or a wardrobe left without a change): the
   // others would only redress the puppet.
   if (m_localAppearance && m_localAppearance->body == appearance.body &&
-      m_localAppearance->look == appearance.look && m_localAppearance->items == appearance.items)
+      m_localAppearance->look == appearance.look && m_localAppearance->items == appearance.items &&
+      m_localAppearance->shape == appearance.shape)
     return;
   appearance.revision = ++m_appearanceRevision;
   m_localAppearance = std::move(appearance);
@@ -5364,8 +5366,14 @@ void Endpoint::EndHeatOf(proto::PlayerId player, std::vector<SessionEvent> &out,
 
 bool Endpoint::SendCrime(const proto::Crime &crime) {
   Record(crime);
-  if (!OwnsArea() || !IsHost() || m_ended || crime.player == m_you)
+  if (!IsJoined() || m_ended || crime.player == m_you)
     return false; // our own V's crimes are our game's
+  if (!IsHost()) {
+    if (!m_players.contains(crime.player))
+      return false;
+    Send(m_hostPeer, crime); // the host passes it to that player's game
+    return true;
+  }
   const auto peer = PeerOf(crime.player);
   if (!peer)
     return false;

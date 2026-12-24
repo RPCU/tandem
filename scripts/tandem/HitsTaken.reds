@@ -327,6 +327,7 @@ public class TandemHitsTaken {
     if !IsDefined(body) || TandemVisibility.IsHidden(this.m_game, hit.player) {
       return;
     }
+    TandemDressing.Needed(system, hit.player);
     let who = TandemHitsTaken.Who(hit.by, hit.attacker);
     // Our own V's hit (friendly fire): our game showed it as it landed.
     if hit.by == 2 && hit.attacker == system.You() {

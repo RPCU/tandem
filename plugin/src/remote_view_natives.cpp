@@ -109,12 +109,6 @@ struct TandemRemoteRules : Red::IScriptable {
                                                            device, lastTraffic, traffic, moved));
   }
 
-  // The factor our V is slowed by in another's bubble (`still`: dead or
-  // mounted; `remote`: in a remote view).
-  static float SelfFactor(float factor, bool still, bool remote) {
-    return remote_views::SelfFactor(factor, still, remote);
-  }
-
   RTTI_IMPL_TYPEINFO(TandemRemoteRules);
   RTTI_IMPL_ALLOCATOR();
 };
@@ -136,5 +130,4 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemRemoteRules, "TandemRemoteRules", {
   RTTI_METHOD(Changed);
   RTTI_METHOD(SayUnshared);
   RTTI_METHOD(SayView);
-  RTTI_METHOD(SelfFactor);
 });

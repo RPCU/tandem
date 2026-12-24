@@ -70,6 +70,7 @@
 #include "../regions.hpp"
 #include "access.hpp"
 #include "conversations.hpp"
+#include "guarded.hpp"
 #include "quests.hpp"
 #include "scenelook.hpp"
 #include "scenes.hpp"
@@ -362,22 +363,7 @@ std::uint64_t g_judgedOnWay = 0, g_ranOnWay = 0, g_notJudged = 0;
 // A story phase's phase nodes classed by the phase they start, each logged once.
 std::set<std::pair<std::uint32_t, std::uint16_t>> g_startNodes;
 
-// ---- guarded reads (no C++ objects with destructors in __try functions) ----
-
-bool CopyOut(const void *from, void *to, std::size_t size) {
-  __try {
-    std::memcpy(to, from, size);
-    return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
-}
-
-template <class T> bool ReadAt(std::uintptr_t address, T &value) {
-  if (address < 0x10000 || address > 0x00007FFFFFFFFFF0)
-    return false;
-  return CopyOut(reinterpret_cast<const void *>(address), &value, sizeof(T));
-}
+// ---- guarded reads (guarded.hpp) ----
 
 struct ArrayHead {
   std::uintptr_t entries;
@@ -387,12 +373,10 @@ struct ArrayHead {
 
 // Guarded: the engine's lookup of a node's instance in a phase.
 bool CallNodeInstance(void *phase, std::uint32_t node, void *&out) {
-  __try {
+  return Guarded<bool>(false, [&] {
     out = g_nodeInstance(phase, node);
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 // A node's instance (0: none) where its finish looks for it: the top phase
@@ -662,7 +646,7 @@ std::uint32_t JournalPathField(const RED4ext::CClass *type) {
 
 // The journal path a journal node names, into `out` (guarded).
 bool JournalPathOf(void *node, char *out, std::size_t size, std::uint64_t &className) {
-  __try {
+  return Guarded<bool>(false, [&] {
     auto *type = static_cast<RED4ext::ISerializable *>(node)->GetType();
     if (!type || !type->IsA(g_journal.node))
       return false;
@@ -685,15 +669,13 @@ bool JournalPathOf(void *node, char *out, std::size_t size, std::uint64_t &class
       out[i] = text[i];
     out[i] = 0;
     return i > 0;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 // A questWorldDataManagerNodeDefinition whose type shows a world node or
 // toggles a prefab variant (guarded).
 bool IsWorldToggle(void *node) {
-  __try {
+  return Guarded<bool>(false, [&] {
     auto *type = static_cast<RED4ext::ISerializable *>(node)->GetType();
     if (!type || !type->IsA(g_toggleTypes.manager))
       return false;
@@ -703,9 +685,7 @@ bool IsWorldToggle(void *node) {
       return false;
     auto *innerType = inner->GetType();
     return innerType == g_toggleTypes.show || innerType == g_toggleTypes.variant;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 // Whether a node is a phase node, and the phase it starts by its resource
@@ -715,30 +695,25 @@ bool PhaseNodeOf(void *node, std::uint64_t &resource) {
   resource = 0;
   if (!g_phaseNode || !g_phaseNodeResource)
     return false;
-  __try {
+  return Guarded<bool>(false, [&] {
     auto *type = static_cast<RED4ext::ISerializable *>(node)->GetType();
     if (!type || !type->IsA(g_phaseNode))
       return false;
     resource = *reinterpret_cast<const std::uint64_t *>(static_cast<const std::uint8_t *>(node) +
                                                         g_phaseNodeResource);
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    resource = 0;
-    return false;
-  }
+  });
 }
 
 // Whether a node is of a gating class (story::kGatingNodes; guarded).
 bool IsGating(void *node) {
-  __try {
+  return Guarded<bool>(false, [&] {
     const auto *type = static_cast<RED4ext::ISerializable *>(node)->GetType();
     for (const auto *gating : g_gating)
       if (type && type == gating)
         return true;
     return false;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 // A graph's nodes as story::Router reads them, but for the class of the
@@ -831,7 +806,7 @@ Owner ListedOwner(std::uint64_t resource) {
 // neither (guarded; unreadable: said to write, so held). A conversation's
 // scene path in `scene` (0: unreadable, a quest's then).
 story::FrozenNode CharacterClassOf(void *node) {
-  __try {
+  return Guarded<story::FrozenNode>(story::FrozenNode::WritesStory, [&]() -> story::FrozenNode {
     auto *type = static_cast<RED4ext::ISerializable *>(node)->GetType();
     if (!type)
       return story::FrozenNode::WritesStory;
@@ -842,9 +817,7 @@ story::FrozenNode CharacterClassOf(void *node) {
       if (!scene || type->IsA(scene))
         return story::FrozenNode::Conversation;
     return story::FrozenNode::Plain;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return story::FrozenNode::WritesStory;
-  }
+  });
 }
 // Metres for a log line ("not known" below 0).
 std::string Metres(float metres) {
@@ -989,14 +962,12 @@ constexpr const char *kInScene = "a scene's";
 
 // Guarded: whether a node is a checkpoint with its pointOfNoReturn flag set.
 bool FlagsNoReturn(void *node, const RED4ext::CClass *checkpoint, std::uint32_t flag) {
-  __try {
+  return Guarded<bool>(false, [&] {
     auto *type = static_cast<RED4ext::ISerializable *>(node)->GetType();
     if (!type || !type->IsA(checkpoint))
       return false;
     return *reinterpret_cast<const bool *>(static_cast<const std::byte *>(node) + flag);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 // Any thread, every node let through (a phase's, or a scene's own: `where`):
@@ -1088,18 +1059,17 @@ std::atomic_uint64_t g_sceneNodes{0}; // scenes' quest nodes seen (story-noretur
 
 // Guarded: the quest node a scnQuestNode runs (null: not one).
 void *EmbeddedNode(void *self, const RED4ext::CClass *scene) {
-  __try {
+  return Guarded<void *>(nullptr, [&]() -> void * {
     auto *type = static_cast<RED4ext::ISerializable *>(self)->GetType();
     if (!type || !type->IsA(scene))
       return nullptr;
     return *reinterpret_cast<void *const *>(static_cast<const std::byte *>(self) +
                                             kSceneQuestNodeField);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return nullptr;
-  }
+  });
 }
 
 // Any thread (the scene system's): two RTTI reads, atomics, the original.
+// alone: nothing: it only looks (a point of no return).
 std::uint64_t SceneNodeDetour(void *self, void *work, std::uintptr_t a3, std::uintptr_t a4,
                               std::uintptr_t a5, std::uintptr_t a6, std::uintptr_t a7,
                               std::uintptr_t a8, std::uintptr_t a9) {
@@ -1112,11 +1082,9 @@ std::uint64_t SceneNodeDetour(void *self, void *work, std::uintptr_t a3, std::ui
 
 // Guarded: whether a node is of exactly this class.
 bool NodeOfClass(void *node, const RED4ext::CClass *type) {
-  __try {
+  return Guarded<bool>(false, [&] {
     return type && static_cast<RED4ext::ISerializable *>(node)->GetType() == type;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 // The held signal given back on this thread (t_giving): whether its node,
@@ -1147,6 +1115,9 @@ bool GivenBackHere(void *phase, void *node, void *context, const void *socket) {
   return false;
 }
 
+// alone: acts on one thing: a gig our V did as a guest does not start again in its
+// own world (progression.md, "The graph position"); a save without one passes
+// through, looked at for its scenes and points of no return.
 std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, void *outputs) {
   if (Observer::On())
     TellObserver(reinterpret_cast<std::uintptr_t>(phase));

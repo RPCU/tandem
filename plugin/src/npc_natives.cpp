@@ -27,6 +27,10 @@ struct TandemNpcQuiet {
 };
 static_assert(alignof(TandemNpcQuiet) <= 8, "the script VM aligns struct locals to 8");
 
+twins::Stands StandsOf(std::int32_t stands) {
+  return static_cast<twins::Stands>(std::clamp(stands, 0, 3));
+}
+
 // A timer (npcs::Since): since when (0: not so), and whether it ran out.
 struct TandemNpcSince {
   float since{};
@@ -109,6 +113,28 @@ struct TandemNpcRules : Red::IScriptable {
     return static_cast<std::int32_t>(npcs::AdmitNew(unplaced, assumeTogether, covered,
                                                     ridesUnshared, engaged, vendorBuried, hides,
                                                     twin, seen, placed));
+  }
+  // The same answers, for one placed in the world, by who stands in for it
+  // here (`stands`: TandemRegions.StandsFor).
+  static std::int32_t AdmitPlaced(std::int32_t stands, bool unplaced, bool assumeTogether,
+                                  bool covered, bool theirWorld, bool ridesUnshared, bool engaged,
+                                  bool vendorBuried, float alone) {
+    return static_cast<std::int32_t>(npcs::AdmitPlaced(StandsOf(stands), unplaced, assumeTogether,
+                                                       covered, theirWorld, ridesUnshared, engaged,
+                                                       vendorBuried, alone));
+  }
+  static float TheirPeople() { return npcs::kTheirPeople; }
+  static bool TheirWorld(bool covered, bool close, bool story) {
+    return npcs::TheirWorld(covered, close, story);
+  }
+  static bool TakeWaits(bool body, bool coming, float waited) {
+    return npcs::TakeWaits(body, coming, waited);
+  }
+  static bool HoldsNow(float waited, bool seen, bool beside) {
+    return npcs::HoldsNow(waited, seen, beside);
+  }
+  static bool Released(std::int32_t stands, float empty, bool theirWorld) {
+    return npcs::Released(StandsOf(stands), empty, theirWorld);
   }
   // 0 free, 1 rider, 2 waits for its vehicle, 3 leaves the shared world.
   static std::int32_t RideOf(bool mounted, bool shared, bool held, bool keep, bool known,
@@ -256,6 +282,11 @@ struct TandemNpcRules : Red::IScriptable {
   static bool TwinDue(float since, float now) { return npcs::TwinDue(since, now); }
   static bool TwinCandidate(bool dead, bool down, bool managed) {
     return npcs::TwinCandidate(dead, down, managed);
+  }
+  static bool StandInWaits(float ours) { return npcs::StandInWaits(ours); }
+  static bool StandInHere(float since) { return npcs::StandInHere(since); }
+  static bool OneTooMany(std::int32_t standIns, std::int32_t ours) {
+    return npcs::OneTooMany(standIns, ours);
   }
   static bool Lendable(bool inScene, bool crowd, bool vendor) {
     return npcs::Lendable(inScene, crowd, vendor);
@@ -406,6 +437,12 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(Shares);
   RTTI_METHOD(CountOf);
   RTTI_METHOD(AdmitNew);
+  RTTI_METHOD(AdmitPlaced);
+  RTTI_METHOD(TheirPeople);
+  RTTI_METHOD(TheirWorld);
+  RTTI_METHOD(TakeWaits);
+  RTTI_METHOD(HoldsNow);
+  RTTI_METHOD(Released);
   RTTI_METHOD(RideOf);
   RTTI_METHOD(Listed);
   RTTI_METHOD(Reborn);
@@ -449,6 +486,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(WatchTwin);
   RTTI_METHOD(TwinDue);
   RTTI_METHOD(TwinCandidate);
+  RTTI_METHOD(OneTooMany);
+  RTTI_METHOD(StandInWaits);
+  RTTI_METHOD(StandInHere);
   RTTI_METHOD(Lendable);
   RTTI_METHOD(Lend);
   RTTI_METHOD(ControllerDue);

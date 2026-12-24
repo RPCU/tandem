@@ -22,6 +22,30 @@ public abstract class VmStubsPuppets {
     return !bodyOn && now >= lookRetryAt ? 3 : 0;
   }
 
+  public static func TandemPuppetRules_DressStep(clothesOn: Bool, waited: Float, again: Bool, needed: Bool) -> Int32 {
+    if clothesOn || needed {
+      return 1;
+    }
+    return waited >= (again ? 1.5 : 3.0) ? 2 : 0;
+  }
+
+  // The plugin's memory of what each body wears, as puppets::ShapeSteps has
+  // it: "shape" is a region and a target.
+  public static func TandemNative_TakeShape(entity: ref<Entity>, player: Uint32) -> array<CName> {
+    let steps: array<CName>;
+    if TandemVmGetInt("shape") > 0 && TandemVmGetInt("shape worn") != TandemVmGetInt("shape") {
+      ArrayPush(steps, n"eyes");
+      ArrayPush(steps, TandemVmGetInt("shape") == 1 ? n"h011" : n"None");
+      TandemVmSetInt("shape worn", TandemVmGetInt("shape"));
+    }
+    return steps;
+  }
+
+  public static func Entity_ApplyMorphTarget(target: CName, region: CName, value: Float) -> Bool {
+    TandemVmSetStr("morph", s"\(NameToString(region))=\(NameToString(target))@\(value)");
+    return TandemVmGetInt("no morphs") == 0;
+  }
+
   public static func TandemPuppetRules_StandsIn(record: String) -> Bool {
     return StrBeginsWith(record, "Character.TandemPuppet") && NotEquals(record, "Character.TandemPuppetTest");
   }
@@ -124,6 +148,11 @@ public abstract class VmStubsPuppets {
     return true;
   }
 
+  // Ours, unless a test says whose ("driver": 0 none, 2 + the game's type).
+  public static func TandemNative_BodyDriver(entity: ref<Entity>) -> Int32 {
+    return StrLen(TandemVmGetStr("driver")) > 0 ? StringToInt(TandemVmGetStr("driver"), 1) : 1;
+  }
+
   public static func TandemNative_TakeSnap(player: Uint32) -> Bool {
     TandemVmSetInt("snapsAsked", TandemVmGetInt("snapsAsked") + 1);
     return false;
@@ -196,6 +225,64 @@ public class TandemVmTestPuppets {
     TandemVmEqualStr(shown[ArraySize(shown) - 1], "-5 arrival", "its arrival's hide lifted");
   }
 
+  // Out of its seat, the game's own controller left on its body
+  // (seat-exit-ways, 2026-12-24): handed over is not said "back", ours is
+  // handed over once more, then its body is built again.
+  public static func TestFrozenOnFootGetsANewBody() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    VmScene.Player(9104ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let body = VmScene.Npc(9101ul, t"Character.TandemPuppet", new Vector4(0.0, 5.0, 0.0, 1.0));
+    let puppet = system.VmTestPuppet(5u, body);
+    let entities = GameInstance.GetDynamicEntitySystem();
+    TandemVmSetInt("attached", 0);
+    TandemVmSetInt("fallbacks", 0);
+    TandemVmSetStr("driver", "3");
+    puppet.footAt = 10.0;
+    puppet.reattachAt = 10.5;
+    TandemVmSetTime(10.6);
+    TandemPuppetDriving.Attach(puppet, entities);
+    TandemVmAssert(!puppet.controlled, "handed over, not on");
+    TandemVmEqualStr(TandemVmGetStr("log"), "player 5: on foot again, movement controller back (false), the game's own on its body (type 1)", "said as it is");
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+    TandemVmEqualInt(TandemVmGetInt("attached"), 1, "not yet a second");
+    TandemVmSetTime(11.1);
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+    TandemVmEqualInt(TandemVmGetInt("attached"), 2, "handed over again");
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+    TandemVmEqualInt(TandemVmGetInt("attached"), 2, "once");
+    TandemVmSetTime(12.6);
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+    TandemVmAssert(ArrayContains(system.VmTestRebuilds(), 5u), "a new body");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said");
+    TandemVmAssert(puppet.footAt == 0.0, "watched no more");
+    TandemVmSetStr("driver", "");
+  }
+
+  // Ours on its body: said once it has been for a while; mounted again or
+  // seated by its player's word meanwhile, not yet.
+  public static func TestStandsOnFootOnceOursMovesIt() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    VmScene.Player(9104ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let body = VmScene.Npc(9101ul, t"Character.TandemPuppet", new Vector4(0.0, 5.0, 0.0, 1.0));
+    let puppet = system.VmTestPuppet(5u, body);
+    let entities = GameInstance.GetDynamicEntitySystem();
+    puppet.footAt = 10.0;
+    puppet.wantsSeat = true;
+    TandemVmSetTime(13.0);
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+    TandemVmAssert(puppet.footAt == 13.0, "a seat wanted: from the start");
+    puppet.wantsSeat = false;
+    TandemVmSetTime(15.0);
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+    TandemVmAssert(puppet.footAt == 13.0, "not yet");
+    TandemVmSetTime(15.6);
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+    TandemVmEqualStr(TandemVmGetStr("log"), "player 5: stands on foot, our controller on its body", "said");
+    TandemVmAssert(puppet.footAt == 0.0, "watched no more");
+  }
+
   // Our V on the puppet's spot: its collider off, said once; on again once
   // our V is 2.5 m away (players.md, "Two Vs on one spot").
   public static func TestColliderOffWhileTouching() -> Void {
@@ -255,6 +342,135 @@ public class TandemVmTestPuppets {
     TandemVmEqualInt(ArraySize(rebuilds), 1, "asked for once");
   }
 
+  // A new body, its look put on this tick, its clothes on their way.
+  private static func Undressed(again: Bool) -> ref<TandemPuppet> {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    let body = VmScene.Npc(9106ul, t"Character.TandemPuppet", new Vector4(0.0, 5.0, 0.0, 1.0));
+    let puppet = system.VmTestPuppet(9u, body);
+    puppet.bodyOn = false;
+    puppet.lookRetryAt = 1000.0;
+    puppet.again = again;
+    TandemVmSetInt("fallbacks", 0);
+    TandemVmSetInt("clothesLate", 1);
+    TandemVmSetInt("lookChanges", 1);
+    TandemVmSetInt("lookKeys", 15);
+    TandemVmSetTime(10.0);
+    system.VmTestDrive();
+    TandemVmAssert(puppet.undressed, "its look put on: hidden");
+    TandemVmEqualStr(TandemVmTestPuppets.Seen(system), "+9 undressed", "by the visibility's own way");
+    return puppet;
+  }
+
+  private static func Seen(system: ref<VmTandemSystem>) -> String {
+    let log = (system.Visibility() as VmVisibility).vmLog;
+    return ArraySize(log) > 0 ? log[ArraySize(log) - 1] : "";
+  }
+
+  private static func DriveAt(time: Float) -> ref<VmTandemSystem> {
+    let system = TandemVmGet("system:TandemSystem") as VmTandemSystem;
+    TandemVmSetTime(time);
+    system.VmTestDrive();
+    return system;
+  }
+
+  // A partner is never seen before its clothes are on (F92), and once.
+  public static func TestANewBodyIsSeenDressed() -> Void {
+    let puppet = TandemVmTestPuppets.Undressed(false);
+    let system = TandemVmTestPuppets.DriveAt(10.5);
+    TandemVmAssert(puppet.undressed, "its clothes on their way: hidden still");
+    TandemVmSetInt("clothesLate", 0);
+    TandemVmTestPuppets.DriveAt(10.6);
+    TandemVmAssert(!puppet.undressed, "dressed: shown");
+    TandemVmEqualStr(TandemVmTestPuppets.Seen(system), "-9 undressed", "its hide lifted");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing lesser");
+    // Other clothes later: changed in sight.
+    TandemVmSetInt("clothesLate", 1);
+    TandemVmSetInt("lookChanges", 2);
+    TandemVmSetInt("lookKeys", 0);
+    TandemVmTestPuppets.DriveAt(20.0);
+    TandemVmAssert(!puppet.undressed, "a change of clothes hides nobody");
+  }
+
+  // Its clothes never come: shown all the same, and said; a body built again
+  // sooner.
+  public static func TestNoPartnerStaysUnseen() -> Void {
+    let puppet = TandemVmTestPuppets.Undressed(false);
+    TandemVmTestPuppets.DriveAt(12.9);
+    TandemVmAssert(puppet.undressed, "under three seconds");
+    TandemVmTestPuppets.DriveAt(13.1);
+    TandemVmAssert(!puppet.undressed, "three seconds: as it is");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said");
+    puppet = TandemVmTestPuppets.Undressed(true);
+    TandemVmTestPuppets.DriveAt(11.4);
+    TandemVmAssert(puppet.undressed, "built again: under a second and a half");
+    TandemVmTestPuppets.DriveAt(11.6);
+    TandemVmAssert(!puppet.undressed, "a second and a half");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said");
+  }
+
+  // Its player's face goes on with the look, once; a mirror's change of it
+  // alone in place; a body that cannot take it keeps the default one, said.
+  public static func TestAPartnerHasItsOwnFace() -> Void {
+    TandemVmSetInt("shape", 1);
+    let puppet = TandemVmTestPuppets.Undressed(false);
+    TandemVmSetInt("clothesLate", 0);
+    let system = TandemVmTestPuppets.DriveAt(10.6);
+    TandemVmEqualStr(TandemVmGetStr("morph"), "eyes=h011@1", "their eyes");
+    TandemVmSetStr("morph", "");
+    TandemVmSetInt("lookChanges", 2);
+    TandemVmSetInt("lookKeys", 0);
+    system.VmTestDrive();
+    TandemVmEqualStr(TandemVmGetStr("morph"), "", "the same look again: not asked twice");
+    TandemVmSetInt("shape", 2);
+    TandemVmSetInt("lookChanges", 3);
+    system.VmTestDrive();
+    TandemVmEqualStr(TandemVmGetStr("morph"), "eyes=None@1", "a mirror: the default eyes again");
+    TandemVmAssert(!puppet.undressed, "in sight");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing lesser");
+    TandemVmSetInt("no morphs", 1);
+    TandemVmSetInt("shape", 1);
+    TandemVmSetInt("lookChanges", 4);
+    system.VmTestDrive();
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "the default face, said");
+    TandemVmSetInt("no morphs", 0);
+    TandemVmSetInt("shape", 0);
+  }
+
+  // Seated, or in a fight: seen at once.
+  public static func TestAPartnerThatMattersIsSeenAtOnce() -> Void {
+    let puppet = TandemVmTestPuppets.Undressed(false);
+    puppet.wantsSeat = true;
+    puppet.seatRetryAt = 1000.0;
+    TandemVmTestPuppets.DriveAt(10.1);
+    TandemVmAssert(!puppet.undressed, "getting in a car: shown");
+    puppet = TandemVmTestPuppets.Undressed(false);
+    let system = TandemVmGet("system:TandemSystem") as VmTandemSystem;
+    TandemDressing.Needed(system, 8u);
+    TandemVmAssert(puppet.undressed, "another's fight");
+    TandemDressing.Needed(system, 9u);
+    TandemVmAssert(!puppet.undressed, "hit, or firing: shown");
+    TandemVmEqualStr(TandemVmTestPuppets.Seen(system), "-9 undressed", "its hide lifted");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing lesser");
+  }
+
+  // Its name, marker and sounds stay while its clothes come (they ask
+  // IsHidden); another reason beside it counts as ever.
+  public static func TestAPartnerBeingDressedIsThere() -> Void {
+    VmScene.Reset();
+    let system = new VmDressedSystem();
+    TandemVmSet("system:TandemSystem", system);
+    system.vmReal = new TandemVisibility();
+    let game = GetGameInstance();
+    TandemVisibility.Hide(game, 9u, n"undressed", 0.0);
+    TandemVmAssert(IsDefined(system.vmReal.Find(9u)), "its body hidden");
+    TandemVmAssert(!TandemVisibility.IsHidden(game, 9u), "it is there for all that");
+    TandemVisibility.Hide(game, 9u, n"elsewhere", 0.0);
+    TandemVmAssert(TandemVisibility.IsHidden(game, 9u), "in another world: not");
+    TandemVisibility.Show(game, 9u, n"undressed", 0.0);
+    TandemVmAssert(TandemVisibility.IsHidden(game, 9u), "dressed there: still not");
+  }
+
   // Its player's seat changed, to none: on foot, the no-seat hide lifted.
   public static func TestReseatOnFoot() -> Void {
     VmScene.Reset();
@@ -272,4 +488,23 @@ public class TandemVmTestPuppets {
     let shown = (system.Visibility() as VmVisibility).vmLog;
     TandemVmAssert(ArrayContains(shown, "-6 noseat"), "the no-seat hide lifted");
   }
+}
+
+// The puppets' visibility as it is.
+public class VmDressedSystem extends TandemSystem {
+  public let vmReal: ref<TandemVisibility>;
+
+  public func Visibility() -> ref<TandemVisibility> {
+    return this.vmReal;
+  }
+
+  public func PuppetOf(player: Uint32) -> ref<GameObject> {
+    return null;
+  }
+}
+
+// When a garment is drawn is the engine's: with "clothesLate", not yet.
+@wrapMethod(TandemDressing)
+public static func On(body: ref<GameObject>, worn: array<TweakDBID>) -> Bool {
+  return TandemVmGetInt("clothesLate") == 0 && wrappedMethod(body, worn);
 }

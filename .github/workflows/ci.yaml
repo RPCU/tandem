@@ -346,6 +346,11 @@ jobs:
         if: steps.inputs.outputs.proven != 'true'
         run: cmake --build --preset windows
 
+      # task guards:check, on the DLL.
+      - name: Every guard against a fault has its handler
+        if: steps.inputs.outputs.proven != 'true'
+        run: python3 tools/guards-check.py build/windows/plugin/tandem.dll build/windows/plugin/tandem.pdb
+
       # Everything tools/package.py takes from build/windows/plugin: a
       # release is packaged from this artifact (release.md, Cutting a
       # release).
@@ -471,11 +476,26 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 tools/check-natives.py
 
+      # task guards:check (the sources; the DLL's part is in the plugin job)
+      - name: Every guard against a fault goes through guarded.hpp
+        if: ${{ !cancelled() }}
+        run: python3 tools/guards-check.py
+
       # task engine:check (the sources only: the exe is not here; every
       # code constant of plugin/src/engine has its reader)
       - name: Engine checks are readable offline
         if: ${{ !cancelled() }}
         run: python3 tools/re/engine_check.py
+
+      # task workspots:check
+      - name: No workspot of ours carries a status effect
+        if: ${{ !cancelled() }}
+        run: python3 tools/check-workspots.py
+
+      # task hooks:check
+      - name: Every engine hook says what it does without a session
+        if: ${{ !cancelled() }}
+        run: python3 tools/check-hooks-alone.py
 
       # task bounds:check
       - name: Every protocol list and text is bounded in Decode
@@ -554,6 +574,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: tests/tools_soak_watch.sh
 
+      # task scripts:solo and hooks:check: the tools' own test (the check of
+      # our scripts itself needs the game's bundle: on a machine that has it)
+      - name: Without a session, the tools that watch what we touch
+        if: ${{ !cancelled() }}
+        run: tests/tools_scripts_solo.sh
+
       # task scenarios:check
       - name: Scenarios and harness free of the traps already met
         if: ${{ !cancelled() }}
@@ -570,6 +596,11 @@ jobs:
         run: |
           tests/tools_try.sh
           tests/tools_without_tandem.sh
+
+      # task scenarios:check
+      - name: Awaited lines no kept log holds are named (the tool's test)
+        if: ${{ !cancelled() }}
+        run: tests/tools_scenarios_seen.sh
 
       # task scenarios:check
       - name: Awaited lines no kept log holds are named (the tool's test)

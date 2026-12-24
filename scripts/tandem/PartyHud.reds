@@ -1425,7 +1425,44 @@ public class TandemPartyHud {
     }
   }
 
-  // (test query nameplate [path|apart] [player N]) Where a player's
+  // (test query nameplate car) The plate of a seated partner against the car
+  // its body is mounted in, where the picture shows both: measured from the
+  // car's own place on the ground, never from the point the plate hangs on.
+  // script logic: a test query's reading of what is on screen, decides nothing
+  private func OverCar(entry: ref<TandemPartyEntry>) -> String {
+    let system = TandemSystem.Of(this.m_game);
+    let body = IsDefined(system) ? system.PuppetOf(entry.player) : null;
+    let car: wref<VehicleObject>;
+    if !IsDefined(body) || !VehicleComponent.GetVehicle(this.m_game, body.GetEntityID(), car) || !IsDefined(car) {
+      return "in no car";
+    }
+    let ground = car.GetWorldPosition();
+    let metre = ground;
+    metre.Z += 1.0;
+    let foot = TandemPresence.Project(this.m_eye, this.m_eyeForward, this.m_eyeRight, this.m_eyeHalf, this.m_fovVertical, this.m_aspect, ground);
+    let top = TandemPresence.Project(this.m_eye, this.m_eyeForward, this.m_eyeRight, this.m_eyeHalf, this.m_fovVertical, this.m_aspect, metre);
+    if !top.visible {
+      return "its car out of view";
+    }
+    let engine = entry.byEngine && IsDefined(entry.head) && this.m_hostWidth > 0.0 && this.m_hostHeight > 0.0;
+    let x = engine ? entry.head.x / this.m_hostWidth : entry.ownX;
+    let y = engine ? entry.head.y / this.m_hostHeight : entry.ownY;
+    return TandemPartyHud.OverText(x, y, foot.x, foot.y, top.y, this.m_windowWidth, this.m_windowHeight);
+  }
+
+  // How far a point of the picture (0..1) is beside and over another, in
+  // metres at that one's distance: `topY`, the point 1 m over it.
+  public static func OverText(x: Float, y: Float, footX: Float, footY: Float, topY: Float, wide: Float, high: Float) -> String {
+    let metre = (footY - topY) * high;
+    if metre < 1.0 {
+      return "its car too far to measure";
+    }
+    let beside = AbsF(x - footX) * wide / metre;
+    let over = (footY - y) * high / metre;
+    return s"\(FloatToStringPrec(beside, 2)) m beside and \(FloatToStringPrec(over, 2)) m over its car, \(RoundF(metre)) px a metre";
+  }
+
+  // (test query nameplate [path|apart|car] [player N]) Where a player's
   // nameplate is and what placed it, both projections of the same tick:
   // path: engine, script; apart: the engine's from ours, percent of the
   // screen's height (none: ours placed it).
@@ -1435,6 +1472,9 @@ public class TandemPartyHud {
         let on = entry.plateNow ? "on" : "off";
         if Equals(part, "path") {
           return entry.byEngine ? "engine" : "script";
+        }
+        if Equals(part, "car") {
+          return s"plate \(on), \(this.OverCar(entry))";
         }
         if Equals(part, "apart") {
           return entry.byEngine && entry.apart >= 0.0 ? FloatToStringPrec(100.0 * entry.apart / this.m_hostHeight, 2) : "none";

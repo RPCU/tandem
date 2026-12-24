@@ -21,6 +21,8 @@ constexpr Info kCatalogue[] = {
     {"clip lengths", Degraded, State, "a puppet's gait keeps its default pace"},
     {"looks", Degraded, State, "nobody is dressed: every V is the stand-in body"},
     {"look keys", Degraded, State, "our own look is not read or sent"},
+    {"look shape", Degraded, State,
+     "the shape of our own face and body is not read or sent: the default one is seen"},
     {"third-person mark", Degraded, State, "a puppet's clothes may stay first-person ones"},
     {"quest prefabs", Degraded, State, "a guest does not see the host's quest interiors"},
     {"workspots", Degraded, State, "an NPC's workspot is not read: it is not shown working"},
@@ -37,6 +39,8 @@ constexpr Info kCatalogue[] = {
      "vehicles other games run are teleported every frame, not moved by the engine"},
     {"body slots", Degraded, State,
      "a puppet's body gets no grapple slot: a grappled NPC is held in front of it"},
+    {"bike seat", Degraded, State,
+     "a bike has no seat behind its rider: nobody can ride on the back of a partner's bike"},
     {"crowd spawners", Degraded, State,
      "where another game runs the street, our own traffic and parked cars still spawn there "
      "and are removed out of sight"},
@@ -99,6 +103,10 @@ constexpr Info kCatalogue[] = {
     {"look not received", Degraded, Fallback,
      "a player sent no look: a stand-in body (the mock player's case)"},
     {"stand-in look", Degraded, Fallback, "a player's look could not be put on: a stand-in body"},
+    {"face shape", Degraded, Fallback,
+     "a player's face and body shape could not be put on: the default one"},
+    {"clothes late", Degraded, Fallback,
+     "a player's clothes were not on its new body in time: shown without some of them"},
     {"arms look", Degraded, Fallback,
      "our V's arm cyberware has no third-person arms here: the plain arms sent"},
     {"johnny look", Degraded, Fallback,
@@ -113,6 +121,8 @@ constexpr Info kCatalogue[] = {
      "its death not kept"},
     {"corpse pose", Degraded, Fallback,
      "a body's ragdoll was not read or laid: its copy lies as its own ragdoll left it"},
+    {"downed pose", Degraded, Fallback,
+     "a downed partner is to lie in a workspot and would not enter it: it stands"},
     {"limb cut unshared", Degraded, Fallback,
      "an NPC's cut was not of whole limbs: its copies keep the bodies it lost"},
     {"body incomplete", Degraded, Fallback,
@@ -125,8 +135,8 @@ constexpr Info kCatalogue[] = {
      "a player's workspot or scene, or its puppet's rig, could not be read: its puppet is "
      "hidden there"},
     {"v lipsync", Degraded, Fallback,
-     "a V's line on its puppet: its mouth does not follow it (its lipsync clip could not be "
-     "played there)"},
+     "a V's line on its puppet: its own lipsync clip could not be had (its mouth moves plainly, "
+     "or not at all)"},
     {"pose not playable", Degraded, Fallback,
      "a scene has a third-person animation of V that nothing plays on a puppet outside the "
      "scene: watched through the host's eyes, or hidden"},
@@ -222,6 +232,9 @@ constexpr Info kCatalogue[] = {
     {"car left behind", Degraded, Fallback,
      "a car of ours could not be removed safely (its scene refused it, or the dispose gate is "
      "off for one someone sat in): it stays where it stood until a save loads"},
+    {"body deleted late", Degraded, Fallback,
+     "a character's body of ours whose scene would not let it go for 2 s was deleted all the "
+     "same, hidden by then: the engine may still have been busy with it"},
     // The engine's world state (engine/worldstate.cpp), then its fallback.
     {"world nodes", Degraded, State,
      "a guest in the host's world keeps its own story's world nodes and prefab variants (a "
@@ -410,6 +423,9 @@ constexpr Info kCatalogue[] = {
     // frame, frame after frame (observer::TickTwice): a second chain.
     {"tick twice", Degraded, Fallback,
      "co-op's tick ran twice in every frame: everything it does ran twice"},
+    {"seat stuck", Degraded, Fallback,
+     "the engine would not put a player's puppet in its seat, or not take it out: its body was "
+     "built again"},
     // A guest's clock (net_thread.cpp, Endpoint::ClockUnsure).
     {"host clock", Degraded, State,
      "the host's time is a late welcome's, no ping answered yet: what each game shows of the "
@@ -419,7 +435,19 @@ constexpr Info kCatalogue[] = {
      "the engine's crash on V's vehicle camera when the vehicle under V is gone is not guarded"},
     {"seat lost", Degraded, Fallback,
      "our V's vehicle is gone and V's state stays seated: neither of the game's ways out took"},
+    {"bike seat kept", Degraded, Fallback,
+     "a bike kept the seat behind its rider after the session: it is not the game's own until it "
+     "goes"},
+    {"held back acts", Degraded, Fallback,
+     "one of our own NPCs held back for another game's copy walks, fights or aims on, its brain "
+     "off: kept unseen, its shots dropped"},
+    {"held back stays away", Degraded, Fallback,
+     "one of our own NPCs held back, ours again: a part of it stays switched off (it may not be "
+     "hit, or stands still)"},
 };
+
+constexpr std::string_view kPassingLooks[] = {"arms look", "clothes late", "face shape",
+                                              "seat stuck"};
 
 std::size_t OrderOf(std::string_view id) {
   for (std::size_t i = 0; i < std::size(kCatalogue); ++i)
@@ -471,6 +499,10 @@ const Info *Find(std::string_view id) {
       return &info;
   return nullptr;
 }
+
+std::span<const std::string_view> PassingLooks() { return kPassingLooks; }
+
+bool Notices(std::string_view id) { return !std::ranges::contains(kPassingLooks, id); }
 
 bool Registry::Start(std::string_view id, std::string_view reason, bool chosen) {
   std::lock_guard _(m_lock);

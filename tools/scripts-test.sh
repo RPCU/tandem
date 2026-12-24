@@ -8,6 +8,7 @@
 # "Running the scripts outside the game").
 #
 # Usage: tools/scripts-test.sh [CLASS-PREFIX...]   (exit 1 on a failed test)
+#        tools/scripts-test.sh --vm           the script machine built, no more
 #        tools/scripts-test.sh --golden REV TRACE.tbound...
 #          golden replay (docs/architecture/testing.md, "Replay-proven"): the
 #          engine-boundary traces' entries re-run over our scripts at REV and
@@ -39,6 +40,9 @@ if [ ! -x "$vm/bin/redscript-sh" ]; then
   echo "scripts:test: building redscript-vm (once)" >&2
   nix-build "$root" -A redscriptVm -o "$vm" --cores 4 --max-jobs 1 >&2
 fi
+
+# (tools/scripts-solo.py: the machine alone.)
+[ "${1:-}" != --vm ] || exit 0
 
 if [ "${1:-}" = --golden ]; then
   rev=${2:?--golden REV TRACE...}

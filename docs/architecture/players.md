@@ -68,7 +68,14 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   game), its clothes as the TweakDB ids of what the wardrobe shows. Sent as
   `Appearance` (reliable) when the clothes change; the host keeps everyone's
   latest for late joiners. A puppet wears the clothes as preview items, the
-  way the inventory paper doll dresses V. V's templates have no meshes of
+  way the inventory paper doll dresses V. The shape chosen at the V's
+  creation goes with the look (`Appearance.shape`: the face's regions, breast
+  size, long nails, each not the default's: a region's name and its
+  target's) and is given to the puppet's morph target manager
+  (`TandemOutfit.Shape`, what differs alone: `puppets::ShapeSteps`), which
+  keeps it for parts and clothes that come later; a new body is given it
+  again, a mirror's change goes on in place (research `appearance.md`
+  §13.501). V's templates have no meshes of
   their own, so clothes are never shown on no body: a look with no keys
   (the mock player's random look) or keys that fail get a stand-in body,
   the last real look of that body seen this game (ours or another
@@ -87,9 +94,16 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   `appearance.md` §13.462), so a partner's styled arms show our V's
   colours. A
   puppet is hidden for want of a look (`PuppetVisibility.reds`, reason
-  `nolook`) only while that body is built, or if it cannot be. The mock
+  `nolook`) only while that body is built, or if it cannot be. A new body
+  is hidden the same way from its look until its clothes are on it
+  (`Dressing.reds`, reason `undressed`; its name, marker and sounds stay),
+  3 s of running world at most, 1.5 s for a body built again
+  (`puppets::DressStep`; then shown as it is, `clothes late`), and shown at
+  once when seated, down, hit or firing. The mock
   player's random look wears a real V body: the keys of every look it hears
-  are kept per body (`~/.cache/tandem/looks/{female,male}.keys`,
+  are kept per body, and one never heard is the creator's own
+  ([`testing.md`](testing.md), "A mock's body";
+  `~/.cache/tandem/looks/{female,male}.keys`,
   `--look-keys DIR`). Hiding hides every mesh of the body and of its item
   entities together, after the reason's delay; no fade is drawn (the call
   taken for one is the animation system's forced visibility: research
@@ -261,25 +275,36 @@ the others' screens as the game's own third-person V does (photo mode, the
 inventory's doll). Holstered: its look is sent with the arms group of the
 arm cyberware it wears, the appearance of that cyberware's holstered item
 (`holstered_mantis`, `holstered_strong`, `holstered_nanowire`,
-`holstered_launcher`; core `puppets::ArmsGroup`, `TandemArms.Ours`), any
+`holstered_launcher`; core `puppets::ArmsGroup`, `TandemArms.Ours`: what its
+arms area holds, never the game's `GetActiveMeleeWare`, weapons only, which
+left the launcher out, its category Cyberware), any
 other the plain `holstered_default`; a group our V's state gives no keys
 for sends the plain arms (fallback `arms look`). A change of arms at a
 ripperdoc is a change of look: the puppet is built again with it
 (`puppets::RelookStep`). Drawn: the cyberware's weapon item in the puppet's
-hand brings arms and hands of its own, and once it is in the hand the
-puppet's own arms (its look's components named `a0_…`, `right_arm`,
-`left_arm` and the nails, `puppets::ArmsPart`) are switched off, looked at
-again each second (parts dressed later, a body built again), and those
-it switched off (only those: one the look had off stays off) on again
-once the hand holds something else (`puppets::ArmsStep`, `Arms.reds`), as
-photo mode takes V's holstered arms off once the cyberware's show
-(`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`). Lines:
-`arms: player N's own arms hidden, RECORD drawn in its hand: K parts
-(names)`, `… shown again: …`. The drawn arms keep photo mode's limits: a
-jacket's sleeves show over them, and the skin tone is the item's.
-Glamdoc's arm colours are one pair per game, the renderer's: a partner's
-styled arms are drawn in our V's colours. Scenario `pair-arms`: a close-up
-of each arm, drawn and holstered.
+hand brings arms and hands of its own, whose meshes the engine puts on the
+body's own list of components, named as its own are. The puppet's own arms
+(its look's: the plain arms, the holstered cyberware's, `TandemArms.Kind`
+
+1. are switched off only once the item's hands are seen there, twice 0.25 s
+   apart, looked at again each second, and on again as soon as those are not
+   seen or the hand holds something else (`TandemArms.Drive`,
+   `puppets::ArmsStep`); no hands of the item's in 5 s: its own stay
+   (fallback `arms look`). The item is told it is out
+   (`TandemArms.Unfold`), which unfolds the mantis blades (not yet run). Until 2026-12-24 the item's were switched off with
+   its own: empty sleeves (`pair-arms`, 10:27). Photo mode takes V's holstered
+   arms off the same way, once the cyberware's show
+   (`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`). Lines:
+   `arms: player N's own arms hidden, RECORD drawn in its hand: K parts
+(names)`, `… shown again: …`; `test query arms` counts what shows. The drawn arms keep photo mode's limits: a
+   jacket's sleeves show over them, and the skin tone is the item's.
+   Glamdoc's arm colours are one pair per game, the renderer's: a partner's
+   styled arms are drawn in our V's colours. Scenario `pair-arms`: a close-up
+   of each arm, drawn and put away, before any fight; a line missing is judged
+   once every arm has its pictures. The launcher is drawn only while its button
+   is held (`launcher.pilot`). What shows is counted, not what we switched:
+   drawn, the item's hands and none of its own, the blades moved out of the
+   forearms; put away, its own alone.
 
 ## Open problems
 

@@ -189,7 +189,7 @@ bool ApplySetting(Config &config, const std::string &key, const std::string &val
              key == "observer" || key == "friendly_fire" || key == "markers" ||
              key == "party_hud" || key == "enemy_scaling" || key == "stealth_scaling" ||
              key == "death_ledger" || key == "death_bodies" || key == "native_prompts" ||
-             key == "saves" || key == "test" || key == "owner_grab") {
+             key == "saves" || key == "test" || key == "owner_grab" || key == "pillion") {
     auto &flag = key == "story"             ? config.story
                  : key == "quest_freeze"    ? config.questFreeze
                  : key == "quest_interact"  ? config.questInteract
@@ -207,6 +207,7 @@ bool ApplySetting(Config &config, const std::string &key, const std::string &val
                  : key == "saves"           ? config.saves
                  : key == "test"            ? config.test
                  : key == "owner_grab"      ? config.ownerGrab
+                 : key == "pillion"         ? config.pillion
                                             : config.recorderPose;
     if (value == "on" || value == "true")
       flag = true;
@@ -561,6 +562,8 @@ std::string SettingOf(const Config &config, std::string_view key) {
     return OnOff(config.nativePrompts);
   if (key == "owner_grab")
     return OnOff(config.ownerGrab);
+  if (key == "pillion")
+    return OnOff(config.pillion);
   if (key == "vehicle_move")
     return config.vehicleMove;
   if (key == "kinematic_ride")

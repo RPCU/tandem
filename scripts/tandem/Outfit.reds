@@ -6,9 +6,13 @@ public abstract class TandemOutfit {
   // The slots a V's visible clothes sit in. Since 2.0 a wardrobe outfit
   // overrides the others and is only seen in its own slot. The underwear's
   // two are a puppet's too (Modest; a shower's look): hidden with the rest.
+  // Glasses, masks and visors, all of the face's area, go in Eyes, never in
+  // Face (every clothing record of 2.51; EquipmentSystem's own CreateSlotInfo
+  // too): left out until 2026-12-24, a partner's glasses were not counted
+  // with what it wears, nor hidden and faded with it (partner-woman).
   public static func Slots() -> array<TweakDBID> {
     return [
-      t"AttachmentSlots.Head", t"AttachmentSlots.Face", t"AttachmentSlots.Chest",
+      t"AttachmentSlots.Head", t"AttachmentSlots.Eyes", t"AttachmentSlots.Face", t"AttachmentSlots.Chest",
       t"AttachmentSlots.Torso", t"AttachmentSlots.Legs", t"AttachmentSlots.Feet",
       t"AttachmentSlots.Outfit", t"AttachmentSlots.UnderwearTop", t"AttachmentSlots.UnderwearBottom"
     ];
@@ -75,19 +79,47 @@ public abstract class TandemOutfit {
     let transactions = GameInstance.GetTransactionSystem(puppet.GetGame());
     let placed = 0;
     for record in records {
-      let item = ItemID.FromTDBID(record);
-      let preview = transactions.CreatePreviewItemID(item);
       // One preview copy of a garment for the body's life: given again at
       // every change of its player's clothes (each change wears them all
-      // again), its inventory grew by a copy of each, every time.
-      if !transactions.HasItem(puppet, preview) {
+      // again), its inventory grew by a copy of each, every time. Looked for
+      // by its record: its id is the garment's own with a flag set, and
+      // FromTDBID makes another garment each time (loot.md §13.482).
+      let preview = TandemWeapons.ItemOf(puppet, record, true);
+      if !ItemID.IsValid(preview) {
+        let item = ItemID.FromTDBID(record);
         transactions.GivePreviewItemByItemID(puppet, item);
+        preview = transactions.CreatePreviewItemID(item);
       }
-      if transactions.AddItemToSlot(puppet, EquipmentSystem.GetPlacementSlot(item), preview, true) {
+      if transactions.AddItemToSlot(puppet, EquipmentSystem.GetPlacementSlot(preview), preview, true) {
         placed += 1;
       }
     }
     return placed;
+  }
+
+  // The shape of its player's V on `puppet`: its face's regions, breast size
+  // and long nails (morph targets, by Codeware's call on the body's own
+  // manager, which keeps them for the parts and garments that come later).
+  // Only what it does not wear yet; a region of theirs back to the default
+  // is asked for as None.
+  public static func Shape(puppet: ref<Entity>, player: Uint32) -> Void {
+    let parts = TandemNative.TakeShape(puppet, player);
+    if ArraySize(parts) == 0 {
+      return;
+    }
+    let said = "";
+    let put = true;
+    let i = 0;
+    while i + 1 < ArraySize(parts) {
+      put = puppet.ApplyMorphTarget(parts[i + 1], parts[i], 1.0) && put;
+      said += s" \(NameToString(parts[i])) \(NameToString(parts[i + 1]))";
+      i += 2;
+    }
+    if put {
+      TandemNative.Log(s"player \(player): their shape:\(said)");
+    } else {
+      TandemDegraded.Fallback("face shape", s"player \(player): its body has no morph target manager: the default face (\(said))");
+    }
   }
 
   // Empties the slots these records went in.
@@ -96,6 +128,32 @@ public abstract class TandemOutfit {
     for record in records {
       transactions.RemoveItemFromSlot(puppet, EquipmentSystem.GetPlacementSlot(ItemID.FromTDBID(record)));
     }
+  }
+
+  // From the clothes `worn` to `items`: what stays is left on. Taken off and
+  // put on again in one go it would be the same copy, still leaving its slot.
+  // But one that shares its slot with a garment that goes (a clothing mod's)
+  // is put on again: the slot shows one, and it was emptied.
+  public static func Change(puppet: ref<GameObject>, worn: array<TweakDBID>, items: array<TweakDBID>) -> Void {
+    let off: array<TweakDBID>;
+    let on: array<TweakDBID>;
+    for record in worn {
+      if !ArrayContains(items, record) {
+        ArrayPush(off, record);
+      }
+    }
+    for record in items {
+      let again = !ArrayContains(worn, record);
+      let slot = TandemOutfit.SlotOf(record);
+      for gone in off {
+        again = again || TDBID.IsValid(slot) && TandemOutfit.SlotOf(gone) == slot;
+      }
+      if again {
+        ArrayPush(on, record);
+      }
+    }
+    TandemOutfit.TakeOff(puppet, off);
+    TandemOutfit.WearPreview(puppet, on);
   }
 
   public static func Same(a: array<TweakDBID>, b: array<TweakDBID>) -> Bool {

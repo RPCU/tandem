@@ -394,6 +394,40 @@ again`): out and in. The driver of the car our V rides in too: its empty
   (`SendSeat`), so no other game hears of it, and a V of ours beside it does
   not slide to the wheel meanwhile (`NoteDriver`, below). Scenarios (not yet run):
   `seat-new-copy`, and `ride-reseat`, the driver of our ride put out and in.
+  **One seat request at a time** (`TandemSeats.Mount`, `Dismount`, `Settle`;
+  core `puppets::SettleSeat`). The engine does a mount or an unmount 30 to
+  90 ms after it is asked, does nothing for an unmount asked before its mount
+  landed, and may land a mount after its body was taken out: a partner who got
+  out in that moment stood in the car by the engine and on foot by our word,
+  and driven by our controller too the body flew 16 km off
+  (seat-exit-in-wait, 2026-12-24; #1188 mended the script's word alone). So a
+  request is waited for (1 s, then lost) before the next, our controller never
+  goes on a mounted body, and each tick the body is set right against its
+  player's word: taken out of a car it has no seat in, its seat asked for anew
+  when the engine let go of it. The vehicle the engine shows counts, whichever
+  it is (a mount in the car before may land after the next was asked for). Five
+  tries, then its body is built again, once until it has stayed right
+  (`seat stuck`), and it is asked for every 5 s. A body that leaves is taken out
+  by the engine's word too, its last mount waited for (`LeavesSeat`). Mount and
+  unmount a partner's puppet through these only, never `TandemVehicles.Seat`; a
+  train's seat is `Transit.reds`' own. Run in game on round-2 (2026-12-24): the
+  body of 8 partners of 11 was back in the seat every 0.27 s after they got
+  out, put there by its own mind (its behaviour tree's `MountRequest`, engine
+  §13.491). So `TandemVehicles.Unseat` takes that request off
+  (`ForgetMount`), `Settle` again each tick its player's word is on foot; and
+  whatever puts it back, the second mount nobody asked for within a second of
+  standing on foot ends it: its body is built again (`seat stuck`,
+  `puppets::kSeatBack`). The clearing ran in game: 0 of 10 bodies put back, 2
+  of 5 without (seat-exit-ways, 2026-12-24).
+  **On its feet** (`TandemPuppetDriving.OnFoot`, core `puppets::FootStep`):
+  after a seat the game's own movement controller may stay on the body, and
+  the engine drops ours without a word: 5 partners of those 15 stood frozen
+  until they left, while the log said "movement controller back (true)". So
+  the body's one slot is read (`TandemNative.BodyDriver`): not ours 1 s after
+  it stood up, ours is handed over once more; then a new body (`seat stuck`)
+  from 1.5 s on out of our V's view, by 2.5 s in it. "stands on foot, our
+  controller on its body" is the line to wait for. Its stance, left a
+  vehicle's by its mind, is set right meanwhile. Not yet run in game.
   **Seated from afar** (`HideLate`): a player respawning into a partner's
   car, or taking a scene ride's seat, from more than 25 m away gets a loading
   screen; its game says no pose meanwhile, and the last one, standing, stuck
@@ -668,6 +702,111 @@ song's point still unread after 10 s: …`), else the moment a song
   and the ride works; a shared world vehicle (`TrafficSpawn`, no hint) is
   the default car. The player is told once per partner.
 
+## On the back of a bike
+
+A partner sits on its bike, our V gets on behind it with the game's own
+prompt, rides, and gets off. Built 2026-12-24.
+
+- **The seat** (`PillionSeat.reds`, `engine::GiveSeat`, `TakeSeat`; engine
+  facts §13.469). The game's bikes have their rider's seat only. In a
+  session, a bike a player rides (our V, a partner's puppet) is given a
+  second one on the script tick (`TandemPillion.DriveSeats`), however long
+  it was there before the session: a slot `seat_back_left` on the rider's
+  bone, `pillion::SeatOffset` behind it by the bike's kind; the engine's
+  lookup of a seat's data by name is hooked and answers for it with the
+  rider's own, as a passenger's (a pass-through for every other seat). At
+  the session's end our V gets off the back seat and every bike given one is
+  the game's own again (`TakeBack`; one still sat on, once it is empty; one that
+  refuses ten times is the fallback `bike seat kept`).
+  With no session no bike, record or seat is touched, and in one no street
+  bike is: only a bike a player rides. Memory only: its record, its
+  persistent state and a save hold nothing of it (no save is made while our V
+  sits there: `TandemPillionSaves`). Only our V and players' puppets are put
+  there (`SeatFor`, `HasSeat`); whatever else looks for a seat goes by the
+  record (the list: §13.469), and a body there that is no player's is
+  logged. `tandem.ini` `pillion = off`, or the feature `bike seat` off, leaves
+  bikes as the game made them.
+- **Who gets it** (`pillion::OfferFor`, through `TandemPillion.Asks`): our
+  V asking for the rider's seat of a bike a partner's puppet rides gets the
+  back seat when it is free and the bike stands (under 1 m/s), else
+  nothing: a partner is never thrown off its bike. The prompt shows
+  whatever the bike's speed: the game keeps that answer from the moment V
+  comes near. All else is the game's
+  answer. Two wraps carry it: the prompt's condition
+  (`IsNpcMountedInSlotPrereq`) and the mount its use asks for. `Seat` says
+  the slot: no message of its own. A passenger whose seat this game's bike
+  lacks is hidden, never put at the handlebars (`MayTakeInstead`).
+- **What it plays.** The game has no passenger's animation for a bike. V
+  gets on and off with the rider's clips one seat back, switched on by the
+  rider's animation variable (`SetAnimsetOverrideForPassenger`), and in
+  between is held on the last frame of getting on, crouched to the
+  handlebars (the sitting and riding clips are the driver's alone: §13.469).
+  So the body behind a rider has a posture of ours, whatever is under it
+  (`pillion::SitBehind`, in `engine/posestream.cpp`): hips 0.10 m over its
+  seat, the trunk up and 11.5 degrees ahead, its bones at their own lengths,
+  the head level and turned aside as V's, the hands on the rider's waist
+  (higher where the seat is), the knees outside its hips, both feet up on
+  the rider's pegs' height, under its own hips (one seat back on the
+  Kusanagi's tail the clip has them level with the seat: it knelt); on its own thighs once the rider got off. One rule for
+  every puppet and for our own V, in first person too (`PoseOwnBehindRider`;
+  `vehicle pillion arms hold|clip|hide` to compare), so our V's head is where
+  the others see it.
+- **Its first-person eyes** go to that head (`pillion::EyesToHead`): the
+  joint the camera hangs on, beside V's spine, is put where the rig's
+  reference pose has it from the head bone (0.04 m ahead, 0.04 m under), in
+  the same pose, so the game's own look and shake go on from there: 0.67 m
+  (a woman) or 0.74 m (a man) over its own seat on every bike, the rider's
+  head at least 0.43 m ahead of them, nothing of it aside. `EyesFault` says
+  what is wrong with the picture (off V's head, lower than anyone sits, the
+  rider's body ahead or aside; `vehicle pillion eyes`).
+- **Its look**: the game turns the first-person camera alone, V's head and
+  trunk face ahead (pose read at every look to 129 degrees, 2026-12-24). So
+  the script gives the look (`TandemPillion.Look`: 0 from the outside camera)
+  to our V's pose, and to the head bone of the pose it sends
+  (`pillion::LookAside`): no message of its own. The head turns 69 degrees
+  at most, the trunk after it (`TrunkTurn`: nothing under 17 degrees, then
+  softly to 20) about its own line, so the neck, the head and the eyes stay
+  where they are, and the hands on the rider: a shoulder taken back comes
+  forward by what its arm lacks (`BringShoulder`). `vehicle pillion look
+DEGREES|free` gives a look for a still from outside.
+- **When**: from the moment its leg is over the bike (`LegOver`: a foot on
+  each side, 0.4 s into the clip's 1.4) until it gets off (`Holds`), blended
+  over 0.35 s: it sits up before that clip bends it down, whose chest would
+  go 0.2 m into the rider's back on the Arch. Off the bike (a fall, put out),
+  let go at once. Set right twice, a pose is the same. Nothing of it travels.
+- **A fall** (`TandemPillion.RiderOff`, `pillion::FallsWith`): the rider
+  thrown, knocked off or blown up takes our V with it; one that jumped off
+  or died does when the bike goes 3 m/s or more. Our V then leaves as the
+  game takes a rider off its bike: unmounted at once, `BikeKnockdown`,
+  thrown with the bike's speed (`Throw`), and says its own `VehicleExit`.
+- **No weapon there**: `GameplayRestriction.NoWeapons`, put on and taken
+  off by the tick alone (`DriveOwn`): an instant unmount runs none of the
+  seat's own exits.
+- **The rest is a car's**: a passenger stays when the rider steps off
+  (`PassengerSlides`); a rider who disconnects leaves the bike parked with
+  its passenger on it; the copy is never removed under a player
+  (`SeatedInBy`).
+- **Scenarios**: `pair-pillion-seat` (the seat itself), `pair-pillion-ride`
+  (a minute, turns, braking, the rider off first), `pillion-look` (first person, every way), `pillion-crash` (the
+  mock host knocked off), `pair-pillion-save` (the seat is in no save, one
+  made after the session either),
+  `bike-alone` (without a session, in one, without again: a bike as the game
+  made it to ride, to crash and to every search for a seat, before and
+  after; streamed out and in with the seat on it), `pillion-bike-gone` (the
+  bike removed with our V on it, its next copy ridden), `pillion-host-lost` (the session ended by its
+  connection).
+- **Seen in game** (2026-12-24, 2.51): the engine takes the seat on the
+  Arch and the Kusanagi; the ride on two games, the pose from outside; the
+  fall with the rider. **Not yet**: the look aside in first person since its
+  mend; the seat given to a bike in the world and taken back (it was built
+  in until 84b97c026); the Apollo; the leg as it gets on (reckoned from the entry's clip:
+  clear of a man, 3 to 6 cm into a woman on the Arch and the Apollo; if it
+  shows there, those two bikes take the instant mount, faded, instead of the
+  clip); a bike with no session; the save proof.
+- **No third person there**: the game's camera request
+  (`vehicleRequestCameraPerspectiveEvent`) is without effect on the back
+  seat (asked every 0.5 s, 2026-12-24), and no script refuses it.
+
 ## A vehicle that goes with our V in it
 
 The engine deletes a vehicle without a word to who sits in it: V falls to the
@@ -680,8 +819,14 @@ not (`Aboard.reds`, rules `puppets::VehicleGoStep`, `LostSeatStep`):
   `TandemEntities.Delete` and, for a vehicle, `DeleteNow` at its last moment:
   with our V in it, or V's vehicle state still that seat's, it waits
   (`TickDeleting`), our V is let out the game's own way (`PutOut`), and it
-  goes once V's state is 0. Asked again each second; after 5 s it is said
-  (`car left behind`) and the vehicle stays until our V is out.
+  goes once V's state is 0. The same for a partner's puppet, or a mount of it
+  on its way (`TandemSeats.PuppetIn`). Asked again each second; after 5 s it
+  is said (`car left behind`) and the vehicle stays until they are out: a car
+  deleted with a body in it froze the game.
+  Nobody is seated in a vehicle asked to go (`TandemSystem.Going`), for as
+  long as we or the plugin (`TandemWheels.VehicleWaits`) mean to delete it; 30
+  ticks after both let go of it (its scene refused it 600 times) it is a car
+  like another.
 - **A seat in nothing.** V's state seated with V in no vehicle for 2 s (10 s
   when its vehicle is still there, or as it gets in or out; a car driven from
   afar aside, and a V not seen mounted since its world loaded): the unmounting event the mounting facility

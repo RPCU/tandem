@@ -147,6 +147,9 @@
 //   native_prompts = on  ; off: the prompts on another player and on a partner's
 //                        ; vendor are drawn by us, none is the game's own
 //                        ; interaction (scripts/tandem/Prompts.reds) (ini only)
+//   pillion = on         ; off: no bike gets a seat behind its rider, bikes are
+//                        ; the game's own (vehicles.md, "On the back of a
+//                        ; bike"; read as each bike is built) (ini only)
 //   owner_grab = on      ; off: a boss's grab of another player is handed to
 //                        ; their game at once, our boss does not hold their
 //                        ; body (bosses.md, "A boss's grab") (ini only)
@@ -337,6 +340,7 @@ struct Config {
   // vendor are the game's own interactions (scripts/tandem/Prompts.reds);
   // off: all drawn by us, as before.
   bool nativePrompts{true};
+  bool pillion{true};
   // A boss's grab of another player: decided by our own sweep on their
   // puppet's capsule, our boss playing its half against the puppet
   // (combat::OwnersGrab, bosses.md); off: handed to their game at once.

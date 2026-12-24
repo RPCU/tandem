@@ -127,6 +127,9 @@ public abstract class TandemPointKind {
   // (other: the V; name: the attitude group turned; value: 1 the group
   // table itself changed, which the save keeps; Anger.reds).
   public static func Anger() -> Int32 { return 13; }
+  // An officer we run turned on a remote V for what it saw that V do
+  // (entity: the officer; other: the puppet, and its place; Police.reds).
+  public static func PoliceCause() -> Int32 { return 14; }
 }
 
 // The object queues (kObjectKinds in the .cpp).

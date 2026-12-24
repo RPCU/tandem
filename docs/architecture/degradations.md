@@ -59,7 +59,7 @@ still listed, as `unknown id` (and fails every scenario).
 | --- | --- | --- | --- | --- |
 | Session | **none**: nothing is hosted or joined | runs | runs | runs |
 | Log | error when it starts | warning when it starts | warning | warning the first time of an id, debug after |
-| This player | the Co-op page's popup and the notice `Session-CoreOff`; in a session: `Degraded-Off`, then the session is left (`Degraded-CoreEnded`) | notice `Degraded-Off` at its start and at each session's start | notice `Degraded-Chosen` | notice `Degraded-Fallback`, the first time of an id |
+| This player | the Co-op page's popup and the notice `Session-CoreOff`; in a session: `Degraded-Off`, then the session is left (`Degraded-CoreEnded`) | notice `Degraded-Off` at its start and at each session's start | notice `Degraded-Chosen` | notice `Degraded-Fallback`, the first time of an id (a passing look: none) |
 | Kept visible | the Co-op page lists only "Write a bug report" | the status panel: "Runs without: …" | "Runs without (your setting): …" | "Fell back N time(s): …" |
 | Other players | (no session) | notice `Degraded-Other` ("NAME's game runs without: …"), a status line while it holds, `Degraded-OtherBack` when it ends | the same | not told |
 | A scenario | fails | fails unless `expect_degraded ID` / `allow_fallback ID` | the same | fails unless `allow_fallback ID` |
@@ -104,7 +104,10 @@ move (chosen); fallbacks: prompt drawn x3` (a warning unless `none`; kept
   session shows what `TandemDegraded.TakeNews` queued (a state that started
   or ended, the first fallback of an id, another player's game), one
   notice at a time: entries of one kind about one game in one sentence, the
-  next 6 s later (the HUD's line shows one message). **Notices** on a bad
+  next 6 s later (the HUD's line shows one message). A passing look, over
+  before its notice would be read or worth less than it, has no notice
+  (`degraded::Notices`; the rest as any fallback: log, status panel, tests):
+  `arms look`, `clothes late`, `face shape`, `seat stuck`. **Notices** on a bad
   day (`degraded::Pacer`, its doctest in `tests/degraded_rules_test.cpp`):
   at most 3 such notices within 60 s; past them, everything queued is told
   once as a count (`Degraded-Many`, the entries' `many`), then nothing new
@@ -160,6 +163,7 @@ names of `engine-access.md`.
 | `clip lengths` | degraded | state | `engine/animation.cpp` | a puppet's gait keeps its default pace |
 | `looks` | degraded | state | `engine/look.cpp` | nobody is dressed: stand-in bodies |
 | `look keys` | degraded | state | `engine/look.cpp` | our own look is not read or sent |
+| `look shape` | degraded | state | `engine/look.cpp` `CheckLookShape` | the shape of our V's face and its breast size are not sent: the others see the default ones |
 | `third-person mark` | degraded | state | `engine/access.cpp` | a puppet's clothes may stay first-person ones |
 | `quest prefabs` | degraded | state | `engine/prefabs.cpp` | a guest does not see the host's quest interiors |
 | `world nodes` | degraded | state | `engine/worldstate.cpp` | a guest in the host's world keeps its own story's world nodes and prefab variants (a quest's barricades, set dressing) |
@@ -199,6 +203,7 @@ names of `engine-access.md`.
 | `host world` | degraded | state | `VRecord.reds` (no save of our own world before the join, or it failed; over when a later session's host's world applies); chosen: `HostWorld.reds` (a guest in a session with `tandem.ini` `host_world = off`, the test roles' until `hostworld-*` pass) | a guest's world is its own story's: its gates, areas and story people; the gates' notices and the ride in the host's car are the way across; its leave is the second way home, in place (`story.md`, "Going home") |
 | `pose data` | degraded | state | `engine/poses.cpp` (RTTI: a class or property not in this game) | every workspot and scene reads as unread: a puppet in a workspot or a first-person cinematic is hidden (`fpp-poses.md`) |
 | `scene test` | degraded | state | `engine/scenetest.cpp` (hash, layout; asked for by `scene_test = on` only) | the test commands `story scene play …` start no scene; nothing of a session uses them |
+| `bike seat` | degraded | state | `engine/slots.cpp` (layout); chosen: `pillion = off` | bikes are left as the game made them: nobody can ride on the back of a partner's bike (`vehicles.md`, "On the back of a bike") |
 | `body slots` | degraded | state | `engine/slots.cpp` (layout) | a puppet's body gets no grapple slot: a grappled NPC is held in front of it, teleported each tick (`grapple held`) |
 | `drawn prompts` | degraded | state | `Prompts.reds` (`prompts.tweak` not loaded; the test command `prompts off`); chosen: `native_prompts = off` | prompts on players and vendors drawn by tandem |
 | `attitude relations` | degraded | state | `Attitudes.reds` `Declared` (did NOT take; "in part" is the save's run-time changes, carried by the runtime copy) | attitudes copied agent by agent (`npcs.md`) |
@@ -227,31 +232,38 @@ names of `engine-access.md`.
 | `proxy respawned` | degraded | fallback | `Npcs.reds` (`Check`, `Respawn`) | a proxy lost its body or did not wake up |
 | `npc state polled` | degraded | fallback | `NpcAnims.reds` `Sample` | a change the events missed, caught by the 2 s poll |
 | `loot not shared` | degraded | fallback | `Loot.reds` `Drop`, `SpawnCopies` (our copy of a bag the game would not drop); `net_thread.cpp` (the host's record of dropped bags full, 256: `Endpoint::WorldItemsRefused`) | items dropped the game's usual way; a copy not made, what its holder was given taken back; a bag past the full record left in its dropper's world alone (kept there at the session's end) |
+| `bike seat kept` | degraded | fallback | `PillionSeat.reds` `Take` (ten refusals, 0.2 s apart, after the session) | one bike keeps the seat a session gave it until it goes; nothing leads there (`vehicles.md`, "On the back of a bike") |
 | `vending can` | degraded | fallback | `Loot.reds` `SpawnCopies` (no copy of the machine within 30 m of our V, 5 s after its can was said) | another V's can lies in a bag where it fell, not dropped by the machine (`loot.md`) |
 | `record substituted` | degraded | fallback | `plugin/src/mods.cpp` (every substitute the resolver decides), `Npcs.reds` (an attack), `Loot.reds`, `Paint.reds`, `StatusVisuals.reds`, `Trade.reds` | another game's record unknown here (`mod-compat.md`) |
 | `trade unheld` | degraded | fallback | `Trade.reds` (`Apply`) | a commit giving items the seat did not hold for it: never by the seat's rules (`trade::Settle`, [`trade.md`](trade.md)) |
 | `look not received` | degraded | fallback | `System.reds` `StandIn` ("no look received") | a stand-in body; the mock player's case (allowed in every scenario) |
 | `stand-in look` | degraded | fallback | `System.reds` `StandIn` (a look that has no body, still no look) | a stand-in body, or hidden |
-| `arms look` | degraded | fallback | `plugin/src/engine/look.cpp` `CollectKeys` (the arms group of our V's arm cyberware, `puppets::ArmsGroup`, gives no keys) | the others see our V's plain arms, not its cyberware's, while holstered |
+| `face shape` | degraded | fallback | `Outfit.reds` `Shape` (Codeware's `ApplyMorphTarget` found no morph target manager on the body) | the player's face and body keep the default shape |
+| `clothes late` | degraded | fallback | `Dressing.reds` `Drive` (not all on 3 s of running world after a new body's look, 1.5 s for a body built again: `puppets::DressStep`) | the player is shown as it is, a garment missing until it comes |
+| `arms look` | degraded | fallback | `plugin/src/engine/look.cpp` `CollectKeys` (the arms group of our V's arm cyberware, `puppets::ArmsGroup`, gives no keys); `Arms.reds` `See` (the arm cyberware in a puppet's hand shows none of its hands for 5 s) | the others see our V's plain arms, not its cyberware's, while holstered; or we see a partner's own arms while its cyberware is drawn |
 | `johnny look` | degraded | fallback | `System.reds` `SpawnPuppet` (`Character.TandemJohnny` missing from TweakDB) | the player as Johnny shows its V |
 | `partner call` | degraded | fallback | `Holocall.reds` (`PartnerContact` null: `gameJournalContact` not as measured) | a partner's link request rings as a notice and hints, not as the phone's own call (`comms.md`, "The call on screen") |
 | `wanted stars` | degraded | fallback | `PartyHud.reds` `Wanted` (the game's wanted bar not found on the HUD) | a wanted partner's level written in its party entry, not drawn as the game's stars (`police.md`) |
 | `placed entry shared` | degraded | fallback | `Npcs.reds` `Admitted` (every member id of its community entry taken: `regions::kEntryMembers` NPCs of it still shared, or dead in the session; `TandemRegions.PlacedFree`) | shared as an ordinary NPC: no twin in the other games, its death not kept by the ledger (`regions.md` §13, 3) |
 | `corpse pose` | degraded | fallback | `Corpses.reds` (the owner: the body's ragdoll not read, unless it lies in the death animation its copies played, `presence::UnreadLiesAsCopies`; a copy: its ragdoll not laid, another rig or none, or given up unlaid: gone, the session over) | the copy lies as its own ragdoll left it (`regions.md`, "Corpses") |
+| `held back acts` | degraded | fallback | `Npcs.reds` `CheckCalm` (one of our own held back in the world is in combat, its brain off) | put at rest again; it stays unseen, its shots dropped (`regions.md`) |
+| `held back stays away` | degraded | fallback | `PuppetVisibility.reds` `CheckBack` (one shown again: a part of it still off two seconds later, asked twice) | that NPC may not be hit, or stands still, until it streams in anew |
+| `downed pose` | degraded | fallback | `Revive.reds` `StandsDown` (a downed partner's puppet that is to lie in a workspot, core `revive::DownedPose`, and has not for 8 s) | its puppet stands (`revive.md`). Lying there because no pose of theirs shows it is the intended way, no fallback |
 | `limb cut unshared` | degraded | fallback | `Outcomes.reds` `SendCut` (the owner's cut is part of a limb, no whole one: vanilla never asks for one) | the copies keep those bodies (`combat.md`, wounds) |
 | `body incomplete` | degraded | fallback | `Body.reds` (no donor, no visible object, no Character extension, no influence obstacle to copy) | the puppet glides, NPCs do not see it, or our NPCs walk through it |
 | `workspot not entered` | degraded | fallback | `NpcAnims.reds` `Step`, `Enter` (no component: a hand-over's body of the game's own until `Rebody`; the resource refused) | the proxy stands |
 | `workspot unread` | degraded | fallback | `NpcAnims.reds` `NoteUnread` (owner: in a workspot whose instance has no resource, §13.134; or seated 3 s in a vehicle not shared, its seat unsent: a quest NPC, a police unit, one in a fight, down or taken over; any other leaves the share with its vehicle, `npcs::RideOf`) | its copies stand where it sits |
 | `pose data unread` | degraded | fallback | `Poses.reds` `Step` (a workspot or scene that did not load or read, a puppet whose rig was not read) | that puppet hidden while it is there (`fpp-poses.md`) |
-| `v lipsync` | degraded | fallback | `engine/lipsync.cpp` (a V line voiced on a puppet, from `Scenes.reds` `OnVoice`, `Listen.reds` `Voice`) | its mouth does not follow the line: the feature is off, the line's scene is not known or not loaded, its screenplay or set lacks its clip, the voice language has no set for it, or the puppet has no face on the set's rig (the reason says which; `fpp-poses.md`, "V's face") |
+| `v lipsync` | degraded | fallback | `engine/lipsync.cpp` (a V line voiced on a puppet, from `Scenes.reds` `OnVoice`, `Listen.reds` `Voice`) | its mouth does not follow the line's words. It moves plainly when the line's scene is not known or not loaded, its screenplay lacks it, or the voice language's lipmap or set did not load; not at all when the feature is off, the puppet has no face or no clip of V's stands in (the reason says which; a bark, or a line the game made no clip for, is no entry; `fpp-poses.md`, "V's face") |
 | `pose not playable` | degraded | fallback | `Poses.reds` `Step` (the host's tier 4 scene has a body set for the puppet's rig) | the puppet idles: nothing plays a scene's animation on a puppet outside the scene (`fpp-poses.md`) |
 | `seat move` | degraded | fallback | `Seats.reds` `EndMove` (the engine's entry over, the body not mounted in the seat's workspot: at once unmounted, 1 s after the entry's time mounted out of that seat's slot; mounted in the slot is in its seat, `puppets::SeatMoveEnd`) | the puppet seated again at once, popping into its seat (`vehicles.md`, "Getting in and out") |
+| `seat stuck` | degraded | fallback | `Seats.reds` `Settle` (core `puppets::SettleSeat`: a mount or an unmount the engine did not do in 5 tries of 1 s), `CheckSeat` (mounted, drawn beside its seat after 5 tries); `PuppetDriving.reds` `OnFoot` (core `puppets::FootStep`: out of its seat, the game's own controller on its body for 2.5 s) | the puppet's body built again, once until it sits right (`vehicles.md`, "One seat request at a time") |
 | `scene camera missing` | degraded | fallback | `Scenes.reds`, `Spectate.reds` | our own eyes stay |
 | `scene prop not held` | degraded | fallback | `Scenes.reds` `PlaceProps` (the hand's slot refused the item: not in its `placementSlots`) | the prop not shown in that hand |
 | `carried by placement` | degraded | fallback | `Spectate.reds` (the copy has no free trunk body slot: an AV, a bike, the Basilisk, most cars; or our mount did not hold) | our V placed at the car's seat slot four times a second |
 | `revive ended by hand` | degraded | fallback | `Revive.reds` `CheckUp` | the death effects ended by hand |
 | `race watched` | degraded | fallback | `Races.reds` `Place` | not in the race car in time: we watch |
-| `v slowed as entity` | degraded | fallback | `Time.reds` `SlowSelf` | our V slowed as an entity |
+| `v slowed as entity` | degraded | fallback | `Time.reds` `SlowV` | our V slowed as an entity |
 | `radio not matched` | degraded | fallback | `Radio.reds` | a car's radio stays on another station |
 | `radio song unmatched` | degraded | fallback | `Radio.reds` `FollowPoint`, `Drive` (with a passenger: our song's point unread after 40 looks, 10 s, `RadioSongWhy` says why: the radio's songs not known yet, a song none of them, Wwise holding no point), `FollowSong` (the driver's song key names no song here, or more than one: `RadioSongName` says which) | a car's song plays from another point than its driver's |
 | `device not matched` | degraded | fallback | `Devices.reds` `Look` | a device stays as ours has it |
@@ -303,6 +315,7 @@ names of `engine-access.md`.
 | `body not hidden` | degraded | fallback | `wheels_natives.cpp` `RunDisposals` (a body `TandemWheels.HideForGood` was asked to hide, no crowd manager's agent, a scene request pending on it for 10 s; or `HideForGood` with 512 bodies waiting) | that body of ours is not hidden for good: it may show again (`vehicles.md` §13.194) |
 | `seat lost` | degraded | fallback | `Aboard.reds` `Tick` (V's vehicle state seated with no vehicle, after both of the game's ways out) | our V stays in its seat's state on foot: no weapon, no ride until a load |
 | `car left behind` | degraded | fallback | `Leftovers.reds` `Sweep` (a body someone sat in, left over by a session, settled and out of sight while the dispose gate is off: once a body), `wheels_natives.cpp` `RunGatedDeletes` (a gated deletion of a vehicle of ours, a left-over or any other, `TandemEntities.Delete`, refused by its scene 600 frames running; a left-over's sweep queues it again later) | that car stays where it stood, driverless, until a save loads (`traffic.md`, "Left over"; engine `vehicles.md` §13.416) |
+| `body deleted late` | degraded | fallback | `wheels_natives.cpp` `RunBodyDeletes` (a character's body of ours, `TandemEntities.Delete`, its scene refusing it for 2 s, `npcs::RemovalStep`) | the body, hidden since 0.25 s, is deleted without the dispose gate's leave, as every body was until 2026-12-24 (`npcs.md`, "Bodies taken away") |
 | `saves unread` | degraded | fallback | `campaign_natives.cpp` `SavesCheck` (the main menu's saves asked for their metadata, some unanswered 20 s later, `campaigns::kReadFor`) | the co-op campaign and a host's V from last time are offered from the saves that answered (`coop-menu.md`, "How the menu knows a save's playthrough") |
 | `story exception stale` | degraded | fallback | `exceptions.cpp` `ResolveExceptions` (the first frame: a `phase`, `scene` or `moment` path of `exceptions.txt` or of `tandem.ini`'s `exception =` that is no resource of this game's depot, an `interact` record its TweakDB lacks; never when the depot knows none of the paths) | the entry is not applied: its moment goes by the general rule (a phase waits as the story's, a scene is classed by its data); `task exceptions:check` finds it before a release (`story-coop.md`, "The exception rule") |
 

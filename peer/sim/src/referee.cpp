@@ -1689,6 +1689,13 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::DeathPose>) {
           // An entity, finite, 1 to 32 bodies.
           inRange = p::Fits(m);
+        } else if constexpr (std::is_same_v<M, p::Appearance>) {
+          // Each region of a body has one target, and a default one is none.
+          for (std::size_t i = 0; i < m.shape.size(); ++i)
+            inRange = inRange && m.shape[i].region != 0 && m.shape[i].target != 0 &&
+                      std::ranges::find(m.shape.begin(), m.shape.begin() + static_cast<long>(i),
+                                        m.shape[i].region, &p::ShapePart::region) ==
+                          m.shape.begin() + static_cast<long>(i);
         } else if constexpr (std::is_same_v<M, p::Rules>) {
           inRange = m.Fits();
         } else if constexpr (std::is_same_v<M, p::Presence>) {
@@ -2150,7 +2157,8 @@ void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
           std::format("player {} said how player {}'s car is damaged: its owner's game says that",
                       from, damage->vehicle));
   } else if (const auto *crime = std::get_if<p::Crime>(&message)) {
-    // An area owner's word on another's V: a game never blames its own.
+    // The word of the game that runs the witness or the officer on another's
+    // V: a game never blames its own.
     if (crime->player == from)
       Add("authority.own-state-back",
           std::format("player {} reported its own V's crime: its game scores those itself", from));

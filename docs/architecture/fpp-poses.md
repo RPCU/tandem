@@ -198,22 +198,23 @@ or property missing turns it off (every pose read as unread: hidden).
   against the authority table: not done.
 - **Built: the line's own clip, without a scene** (`engine/lipsync.cpp`,
   core `tandem/lipsync.hpp`, feature `lipsync`; research §13.331,
-  §13.403; not run in game). Where a V's line is voiced on its puppet
+  §13.403; seen on a man's V in `lipsync-host-line`'s stills of
+  2026-12-21: mouth shut, open, shut; a woman's V not looked at yet).
+  Where a V's line is voiced on its puppet
   (`Scenes.reds` `OnVoice`, `Listen.reds` `Voice`), the script calls
   `TandemStory.LipsyncSpeak` (the puppet, the line's string id, its
-  owner, its voice tone, how far into the line, the voice-over language); the
+  owner, its voice tone, how far into the line, the voice-over
+  language, whether it has a clip to look for, its length); the
   plugin, on the game thread, each frame:
   1. loads the line's scene (the host's `SceneState.scene`, or the
      owner's `ListenScene`: `listen::Board::SceneOf`) and reads, by RTTI
      name, the line in its screenplay (`screenplayStore.lines`: its
      speaker, `maleLipsyncAnimationName`, `femaleLipsyncAnimationName`,
      `m_`/`f_<locstring id in hex>`), the speaker's player actor
-     (`voicetagId`, `lipsyncAnimSet`) and its set
-     (`resouresReferences.lipsyncAnimSets`: the English one,
-     `…\lipsync\en\<scene>\v.anims`);
+     (`voicetagId`);
   2. takes the voice language's set from its lipmap
-     (`base\localization\<code>.lipmap`: scene, voicetag), else the
-     scene's own for an English voice (`lipsync::SetSource`);
+     (`base\localization\<code>.lipmap`: scene, voicetag); the English
+     set the scene itself names is in no archive;
   3. loads the set, finds the clip in it (the speaker's voice tone's
      first, not its body's: `lipsync::SpeakingVoice`, `lipsync::FemaleFirst`)
      and its length, and checks that the puppet
@@ -232,9 +233,25 @@ or property missing turns it off (every pose read as unread: hidden).
      that frame; at the clip's end (`lipsync::Plays`), the line's voice
      stopped (`LipsyncStop`) or the puppet gone, the set is detached (the
      same event, remove) and the mouth is the face graph's again.
-- Any step that cannot be taken registers `v lipsync` with its reason
-  (the feature off, the scene not known or not loaded, the line or its
-  clip missing, no set for the voice language, no face):
+- **A line without its own clip moves the mouth plainly** (`Step::Plain`,
+  `Move`; core `lipsync::PlainPlays`, `PlainClipTime`; 2026-12-24, not run
+  in game: `lipsync-woman`): another clip of V's, there and back between a
+  tenth and nine tenths of it, for the line's own length and stopped with
+  its voice. The clip is the longest of the first of V's sets (at most 8,
+  by V's voicetag, in the voice language's lipmap, else the English one)
+  that has one of 2 s, begun at the line's own place in it
+  (`PlainStart`). Not these words, only a mouth that talks. **The most
+  common case**: of V's 19,216 voiced lines 5,051 have a clip in the
+  English sets, 14,165 none (§13.496). For: V's
+  barks (`lipsync::HasClip`: no scene is said with them), a line the game
+  made no clip for, and a line whose clip could not be had.
+- **No movement for a line only heard**: a thought, a radio's or a
+  screen's, as its scene marks it (`lipsync::SaidAloud`); a bark's scene is
+  not known, so it moves.
+- Of these only the last registers `v lipsync` with its reason
+  (the scene not known or not loaded, the voice language's lipmap or set
+  not loaded: `lipsync::SaysPlain`, `NoSet`), as does a line that moves nothing (the feature
+  off, no face, no clip to stand in):
   the scenarios whose mock lines are not a scene's (`scene-replay`,
   `story-probe-pair`, `soak-host`, `soak-guest`, the `pair-listen-*`
   ones) declare it; `lipsync-host-line` plays a real one and refuses it.
@@ -295,7 +312,9 @@ playable`, `v lipsync` (fallbacks); `lipsync` (state, the engine feature).
   offer, (g) chosen and left, a V line; it was `fpp-pose-cinematic`, a
   forced watch, before the conversation rule), `fpp-pose-scene-anim` (the
   host's flag: idle, then its own body), `lipsync-host-line` (a real V
-  line of q105's holocall, its clip played), and on two games
+  line of q105's holocall, its clip played),
+  `lipsync-woman` (the same on a woman's V, then two barks moved plainly,
+  the second cut, and a thought, which moves nothing), and on two games
   `pair-fpp-pose` (`TANDEM_PARTNER`, screenshot pairs).
 
 ## In-game checks

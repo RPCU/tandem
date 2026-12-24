@@ -85,6 +85,15 @@ proto::Body BodyOf(std::int32_t body) {
   }
 }
 
+// A shape's regions and targets by name, for the log.
+std::string ShapeText(const std::vector<proto::ShapePart> &shape) {
+  std::string text;
+  for (const auto &part : shape)
+    text += std::format("{}{} {}", text.empty() ? "" : ", ", Red::CName(part.region).ToString(),
+                        Red::CName(part.target).ToString());
+  return text.empty() ? "the default" : text;
+}
+
 // When our V's player state machine last said a scene's animation plays on
 // it (SceneAnimationSeen, from its ForceIdle state's checks, a job thread),
 // steady clock milliseconds; 0: never.
@@ -244,6 +253,20 @@ struct TandemTimeChange {
   std::uint32_t npc{};
   float factor{};
 };
+
+// How the others' bubbles slow our game (sync::TimeBubbles::Slowing).
+struct TandemSlowing {
+  float world{1.f};
+  float ourV{1.f};
+  std::uint32_t by{};
+};
+
+Red::DynArray<std::uint32_t> Players(const std::vector<proto::PlayerId> &players) {
+  Red::DynArray<std::uint32_t> out;
+  for (const auto player : players)
+    out.EmplaceBack(player);
+  return out;
+}
 
 Red::DynArray<TandemTimeChange> ToScript(const std::vector<sync::TimeBubbles::Change> &changes) {
   Red::DynArray<TandemTimeChange> out;
@@ -679,6 +702,12 @@ struct TandemNative : Red::IScriptable {
     return engine::AttachController(player, entity);
   }
 
+  // Whose movement controller is on this body: 0 none, 1 ours, 2 + the type of
+  // the game's (engine/hooks.hpp).
+  static std::int32_t BodyDriver(Red::Handle<Red::ent::Entity> entity) {
+    return engine::BodyDriver(entity);
+  }
+
   // The controller asked for this puppet's body to be teleported to where
   // the player is drawn (it could not take it there): once per request.
   static bool TakeSnap(std::uint32_t player) { return Runtime::Get().TakeSnap(player); }
@@ -937,6 +966,7 @@ struct TandemNative : Red::IScriptable {
     appearance.body = male ? proto::Body::Male : proto::Body::Female;
     appearance.voice = voiceMale ? proto::Body::Male : proto::Body::Female;
     appearance.look = engine::CollectLook(state, male, arms.c_str());
+    appearance.shape = engine::CollectShape(state, male, arms.c_str());
     for (std::uint32_t i = 0; i < items.size(); ++i)
       if (appearance.items.size() < proto::kMaxAppearanceItems) {
         appearance.items.push_back(items[i].value);
@@ -948,6 +978,7 @@ struct TandemNative : Red::IScriptable {
     // Our own look's pieces are on our disk: the check of a partner's.
     ModRecords::Get().CheckDepot(appearance.look);
     const auto keys = static_cast<std::int32_t>(appearance.look.size());
+    log::Info("look: our shape: {}", ShapeText(appearance.shape));
     Runtime::Get().SubmitLocalAppearance(std::move(appearance));
     return keys;
   }
@@ -991,6 +1022,23 @@ struct TandemNative : Red::IScriptable {
     if (keys.empty())
       return -1;
     return engine::ScheduleLook(entity, keys);
+  }
+
+  // What this puppet's morph target manager is still to be asked for its
+  // player's shape (engine::TakeShapeSteps): a region then its target, each
+  // in turn; a target of None: back to the default.
+  static Red::DynArray<Red::CName> TakeShape(Red::Handle<Red::ent::Entity> entity,
+                                             std::uint32_t player) {
+    Red::DynArray<Red::CName> out;
+    std::uint32_t changes = 0;
+    const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
+    if (!entity || !appearance)
+      return out;
+    for (const auto &step : engine::TakeShapeSteps(entity->entityID.hash, appearance->shape)) {
+      out.EmplaceBack(Red::CName(step.region));
+      out.EmplaceBack(Red::CName(step.target));
+    }
+    return out;
   }
 
   // How many body keys the player's latest look has (0: none, or no look).
@@ -1402,9 +1450,11 @@ struct TandemNative : Red::IScriptable {
 
   // Time abilities (scripts/tandem/Time.reds): ours, when they change
   // (proto::kTime* bits; scale: the world speed they ask for, 1: none).
+  // Said again every 2 s while one is on: each a sign of life of its own.
   static void SendTimeEffect(std::int32_t abilities, float scale) {
+    static std::uint8_t beat = 0; // game thread
     Runtime::Get().SubmitLocalTime(
-        {.abilities = static_cast<std::uint8_t>(abilities), .scale = scale});
+        {.abilities = static_cast<std::uint8_t>(abilities), .scale = scale, .beat = ++beat});
   }
   // The other players' active ones, and how many times they changed (0: never).
   static std::int32_t TimeChanges() {
@@ -1451,37 +1501,61 @@ struct TandemNative : Red::IScriptable {
   }
   // Every bubble ends (the session is over): the NPCs to give back.
   static Red::DynArray<TandemTimeChange> ClearTimeBubbles() {
+    Runtime::Get().Watch().Clear();
     return ToScript(Runtime::Get().Bubbles().Clear());
   }
   static float TimeFactorOf(std::uint32_t npc) { return Runtime::Get().Bubbles().FactorOf(npc); }
-  // How much our V is slowed by the other Vs' bubbles (1: not at all): our
-  // own ability's world speed (1: none), where we are, and the Vs with a
-  // bubble as for UpdateTimeBubbles.
-  static float TimePlayerFactor(std::uint32_t player, float own, Red::Vector4 position,
-                                Red::DynArray<std::uint32_t> owners, Red::DynArray<float> scales,
-                                Red::DynArray<Red::Vector4> ownerPositions, bool inside) {
-    std::vector<sync::TimeBubbles::Owner> who;
-    for (std::uint32_t i = 0; i < owners.Size() && i < scales.Size() && i < ownerPositions.Size();
-         ++i)
-      who.push_back({.player = owners[i],
-                     .scale = scales[i],
-                     .position = {ownerPositions[i].X, ownerPositions[i].Y, ownerPositions[i].Z}});
-    return sync::TimeBubbles::PlayerFactor(player, own, {position.X, position.Y, position.Z}, who,
-                                           inside);
+  // The players of `owners` (a bubble ability on) whose bubble still holds
+  // (sync::BubbleWatch: their game heard within a second); `step`: real
+  // seconds since the last ask, `away`: that V dead, downed or elsewhere.
+  static Red::DynArray<std::uint32_t> TimeLive(float step, Red::DynArray<std::uint32_t> owners,
+                                               Red::DynArray<bool> away) {
+    auto &runtime = Runtime::Get();
+    std::uint32_t changes = 0;
+    const auto times = runtime.RemoteTimes(changes);
+    std::vector<sync::BubbleWatch::Heard> heard;
+    for (std::uint32_t i = 0; i < owners.Size() && i < away.Size(); ++i) {
+      const auto it = times.find(owners[i]);
+      heard.push_back({owners[i], runtime.NewestStateUs(owners[i]), away[i],
+                       it == times.end() ? std::uint8_t{0} : it->second.beat});
+    }
+    return Players(runtime.Watch().Live(step, heard));
   }
-  // Whose bubble slows our V (the same arguments; 0: nobody's).
-  static std::uint32_t TimeSlowedBy(std::uint32_t player, float own, Red::Vector4 position,
-                                    Red::DynArray<std::uint32_t> owners,
-                                    Red::DynArray<float> scales,
-                                    Red::DynArray<Red::Vector4> ownerPositions, bool inside) {
+  // Those given up since the last call: nothing heard of their V, or no sign
+  // of life of their slow motion (its end never said).
+  static Red::DynArray<std::uint32_t> TimeGoneQuiet() {
+    return Players(Runtime::Get().Watch().TakeQuiet());
+  }
+  static Red::DynArray<std::uint32_t> TimeUnsaid() {
+    return Players(Runtime::Get().Watch().TakeUnsaid());
+  }
+  // How the others' bubbles slow us (sync::TimeBubbles::SlowFor): our own
+  // ability's world speed (1: none), where we are, the Vs with a bubble
+  // (`abilities`: proto::kTime* bits).
+  static TandemSlowing TimeSlowing(std::uint32_t player, float own, Red::Vector4 position,
+                                   Red::DynArray<std::uint32_t> owners,
+                                   Red::DynArray<std::int32_t> abilities,
+                                   Red::DynArray<float> scales,
+                                   Red::DynArray<Red::Vector4> ownerPositions, bool inside,
+                                   bool mounted, bool apart, bool worldKept) {
     std::vector<sync::TimeBubbles::Owner> who;
-    for (std::uint32_t i = 0; i < owners.Size() && i < scales.Size() && i < ownerPositions.Size();
+    for (std::uint32_t i = 0; i < owners.Size() && i < abilities.Size() && i < scales.Size() &&
+                              i < ownerPositions.Size();
          ++i)
       who.push_back({.player = owners[i],
                      .scale = scales[i],
-                     .position = {ownerPositions[i].X, ownerPositions[i].Y, ownerPositions[i].Z}});
-    return sync::TimeBubbles::SlowedBy(player, own, {position.X, position.Y, position.Z}, who,
-                                       inside);
+                     .position = {ownerPositions[i].X, ownerPositions[i].Y, ownerPositions[i].Z},
+                     .scan = (abilities[i] & proto::kTimeBubbleAbilities) == proto::kTimeScanning});
+    const auto slowing =
+        sync::TimeBubbles::SlowFor({.player = player,
+                                    .own = own,
+                                    .position = {position.X, position.Y, position.Z},
+                                    .inside = inside,
+                                    .mounted = mounted,
+                                    .apart = apart,
+                                    .worldKept = worldKept},
+                                   who);
+    return {.world = slowing.world, .ourV = slowing.self, .by = slowing.by};
   }
   // The world speed a V's abilities ask for as a bubble (1: none): ours
   // as our `own`, and the others' (the scanner counts, tandem/timebubble.hpp).
@@ -2381,6 +2455,30 @@ struct TandemNative : Red::IScriptable {
          .yaw = YawOfQuaternion(orientation),
          .label = label.c_str()});
   }
+  // Host: our V taken far with no travel of ours (travel::TakenFar): kept,
+  // and offered to the others as our loading screen shows. TakenFarStands:
+  // it has stood a second there, offer it now? (false: it was, and there it
+  // is). TakenFarClear: explained after all.
+  static void TakenFar(Red::Vector4 position, Red::Quaternion orientation) {
+    Runtime::Get().TakenFar({{position.X, position.Y, position.Z}, YawOfQuaternion(orientation)});
+  }
+  static bool TakenFarStands(Red::Vector4 position) {
+    return Runtime::Get().TakenFarStands({position.X, position.Y, position.Z});
+  }
+  static void TakenFarClear() { Runtime::Get().TakenFarClear(); }
+  // A guest: the host was taken: along with it (travel::GoesAlong)? 0
+  // offered as any, 1 at once, 2 once its loading screen is over, 3 a gate
+  // between: offered.
+  static std::int32_t GoesAlong(bool taken, bool grouped, float beside, bool gateBetween,
+                                bool gateMayLie, bool hostLoads, bool locked) {
+    return static_cast<std::int32_t>(travel::GoesAlong({.taken = taken,
+                                                        .grouped = grouped,
+                                                        .beside = beside,
+                                                        .gateBetween = gateBetween,
+                                                        .gateMayLie = gateMayLie,
+                                                        .hostLoads = hostLoads,
+                                                        .locked = locked}));
+  }
   // Our answer to player `to`'s offer (offer 0: we come on our own).
   static void SendRegroupAnswer(std::uint32_t to, std::uint32_t offer, bool accepted) {
     Runtime::Get().SubmitRegroupAnswer({.to = to, .offer = offer, .accepted = accepted});
@@ -2738,6 +2836,12 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTimeChange, "TandemTimeChange", {
   RTTI_PROPERTY(factor);
 });
 
+RTTI_DEFINE_CLASS(tandem::plugin::TandemSlowing, "TandemSlowing", {
+  RTTI_PROPERTY(world);
+  RTTI_PROPERTY(ourV);
+  RTTI_PROPERTY(by);
+});
+
 RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(IsConfigured);
   RTTI_METHOD(IsStarted);
@@ -2787,6 +2891,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(PuppetRoom);
   RTTI_METHOD(WantsController);
   RTTI_METHOD(AttachController);
+  RTTI_METHOD(BodyDriver);
   RTTI_METHOD(RemotePosition);
   RTTI_METHOD(RemoteYaw);
   RTTI_METHOD(RemoteSpeed);
@@ -2927,8 +3032,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(TimeBubbleScale);
   RTTI_METHOD(TimeUnexplainedSlow);
   RTTI_METHOD(TimeCoveredSlow);
-  RTTI_METHOD(TimePlayerFactor);
-  RTTI_METHOD(TimeSlowedBy);
+  RTTI_METHOD(TimeLive);
+  RTTI_METHOD(TimeGoneQuiet);
+  RTTI_METHOD(TimeUnsaid);
+  RTTI_METHOD(TimeSlowing);
   RTTI_METHOD(IsTimeHostFull);
   RTTI_METHOD(RelayCode);
   RTTI_METHOD(RelayStatus);
@@ -2984,6 +3091,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RemoteAppearanceChanges);
   RTTI_METHOD(RemoteItems);
   RTTI_METHOD(ApplyRemoteLook);
+  RTTI_METHOD(TakeShape);
   RTTI_METHOD(ApplyStandInLook);
   RTTI_METHOD(RemoteLookKeys);
   RTTI_METHOD(RemoteVoice);
@@ -2994,6 +3102,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(PoseSeatedHips);
   RTTI_METHOD(VehicleSmoothing);
   RTTI_METHOD(SendRegroup);
+  RTTI_METHOD(TakenFar);
+  RTTI_METHOD(TakenFarStands);
+  RTTI_METHOD(TakenFarClear);
+  RTTI_METHOD(GoesAlong);
   RTTI_METHOD(SendRegroupAnswer);
   RTTI_METHOD(TakeRegroups);
   RTTI_METHOD(NodeRefHash);

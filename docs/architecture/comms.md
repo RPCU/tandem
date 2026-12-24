@@ -650,8 +650,8 @@ The audit's rows ([`consistency.md`](consistency.md)), in short:
   as a Ping's pulse: the linked also see the device outlined for the
   pulse's length), and its pulse on an NPC whose network was unknown (a
   wrap of `ScriptedPuppet.OnScanningLookAtEvent`, `NetworkScanned`: said as
-  a pulse of the NPC's access point, since a proxy has no network; not run
-  in game). A breach has no pulse of its own: what it reveals is the
+  a pulse of the NPC's access point, since a proxy has no network; scenario
+  `comms-scan-npc`, not run in game). A breach has no pulse of its own: what it reveals is the
   breached state, which is shared (`devices.md`).
 - Our recon grenade's reveal (`Throws.reds` at its explosion,
   `TandemComms.ReconRevealed`): the shared NPCs within its attack's radius

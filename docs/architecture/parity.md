@@ -184,10 +184,10 @@ the mock player).
    screen's fix) and the hold ring (`prompts.md`, To see 3 and 6); then
    `prompts layer Revive`, the reviver's kneel and the puppet's pose.
 5. **Arrival** (row 5): done (`arrival-fade` passed 2026-11-27).
-6. **A V's lips** (`fpp-poses.md`, V's face; not a row): the puppet's
-   mouth stays still on V's lines (`v lipsync`). The engine's way is the
-   line's own clip on the puppet's face rig: research §13.184, §13.331
-   (a path read on 2.51, three raw layouts); its in-game checks first.
+6. **A V's lips** (`fpp-poses.md`, V's face; not a row): done for a line
+   with its own clip (`lipsync-host-line` passed 2026-12-21; research
+   §13.184, §13.331, read on 2.51); the plain movement of the others and
+   a woman's V: `lipsync-woman`.
 
 ## The checker
 

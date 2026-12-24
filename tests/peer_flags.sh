@@ -4,9 +4,9 @@
 set -euo pipefail
 peer=$1
 declare -A value=(
-  ["--port"]=27451 ["--look"]=random ["--look-keys"]=looks ["--seed"]=7 ["--look-change"]=5 ["--name"]=test ["--body"]=male ["--voice"]=female ["--mode"]=idle ["--offset"]="1,2,3"
+  ["--port"]=27451 ["--look"]=random ["--look-keys"]=looks ["--seed"]=7 ["--look-change"]=5 ["--shape"]="eyes=5" ["--shape-then"]="nose=3" ["--shape-at"]=9 ["--dress"]=5 ["--name"]=test ["--body"]=male ["--voice"]=female ["--mode"]=idle ["--offset"]="1,2,3"
   ["--delay"]=100 ["--rate"]=30 ["--pose"]=x.tpose ["--vehicle"]=Vehicle.x
-  ["--drive-seconds"]=5 ["--drive-radius"]=60 ["--drive-speed"]=0 ["--freeze"]=1.5 ["--radio"]=radio_station_09_downtempo ["--paint"]="ff0000,00ff00@120" ["--paint-off-at"]=20 ["--summon"]=5 ["--summon-again"]=15 ["--summon-board"]=10 ["--summon-other"]=5 ["--other-vehicle"]=Vehicle.y ["--time"]=06:30 ["--weather"]=24h_weather_rain
+  ["--drive-seconds"]=5 ["--park-walk"]=3 ["--drive-radius"]=60 ["--drive-speed"]=0 ["--seat-from"]=40 ["--seat-load"]=8 ["--freeze"]=1.5 ["--radio"]=radio_station_09_downtempo ["--paint"]="ff0000,00ff00@120" ["--paint-off-at"]=20 ["--summon"]=5 ["--summon-again"]=15 ["--summon-board"]=10 ["--summon-other"]=5 ["--other-vehicle"]=Vehicle.y ["--time"]=06:30 ["--weather"]=24h_weather_rain
   ["--record"]=x.rec ["--replay"]=x.rec ["--anims"]=x.anims ["--hit-npcs"]=2 ["--hit-you"]=2 ["--pause-at"]=10 ["--pause-for"]=3
   ["--drive-seconds"]=5 ["--time"]=06:30 ["--weather"]=24h_weather_rain ["--rain-wetness"]="0.9,0.8"
   ["--record"]=x.rec ["--replay"]=x.rec ["--hit-npcs"]=2 ["--pause-at"]=10 ["--pause-for"]=3
@@ -27,7 +27,7 @@ declare -A value=(
   ["--footsteps"]=--check ["--throw-bounce"]=--check ["--throw-by-npc"]=--check ["--abilities"]=4
   ["--charge"]=6 ["--hack-traffic"]=5 ["--hover"]=1 ["--link-answer-after"]=3 ["--link-outcome"]=decline
   ["--no-fast-travel"]=--check ["--ricochet"]=--check ["--shot-smart"]=--check ["--vendor-crowd"]=--check
-  ["--story"]=x.story ["--answer"]=1 ["--reply"]=12345 ["--suggest"]=0 ["--ahead"]=4
+  ["--story"]=x.story ["--answer"]=1 ["--reply"]=12345 ["--suggest"]=0 ["--ahead"]=4 ["--show-step"]=5
   ["--restrict"]=GameplayRestriction.NoCombat ["--restrict-at"]=2 ["--restrict-for"]=5 ["--prefabs"]="7a3d0c5e9b1f2468,10" ["--activities"]="7a3d0c5e,10" ["--activities-at"]=3 ["--activities-running"]="bee@-1811.4/-2326.7/40.5" ["--activities-then"]="7a3d0c5e,11" ["--activities-then-at"]=20 ["--host-world"]="watson_prolog_lock=0,ep1_side_content=1;3" ["--gates"]=3 ["--status"]=BaseStatusEffect.Burning@4-10
   ["--shoot-you"]=3 ["--shot-weapon"]=Items.x
   ["--sandevistan-at"]=10 ["--sandevistan-for"]=5 ["--sandevistan-scale"]=0.25 ["--scan-at"]=10

@@ -38,6 +38,22 @@
 // game would not let that V fast travel (the host's quest locks it, or our
 // own game): then up where it lies, out of its seat, at the water's surface.
 
+// A downed partner's puppet: since when, and the workspot it lies in when no
+// pose of theirs shows it (`lies`: its pose stream is paused for it).
+public class TandemDownBody {
+  public let player: Uint32;
+  public let since: Float;
+  public let spot: ref<TandemSpot>;
+  public let lies: Bool;
+  // When its stream was last paused.
+  public let pausedAt: Float;
+  // Since when it lies in ours.
+  public let liesAt: Float;
+  // Since when its body here is to lie and does not (-1: it lies, or is not to).
+  public let standsAt: Float;
+  public let standsSaid: Bool;
+}
+
 public class TandemRevive {
   private let m_game: GameInstance;
   private let m_system: wref<TandemSystem>;
@@ -89,16 +105,16 @@ public class TandemRevive {
   // Our V kneels (crouches, the game's own GameplayRestriction.ForceCrouch)
   // while it holds a revive: every game sees it in our poses.
   private let m_kneeling: Bool;
-  // Downed partners' puppets lying in a workspot (no pose stream here):
-  // whose, and the workspot player of each.
-  private let m_downPlayers: array<Uint32>;
-  private let m_downSpots: array<ref<TandemSpot>>;
+  // Downed partners' puppets on foot (DownedPoses).
+  private let m_downBodies: array<ref<TandemDownBody>>;
   private let m_revivers: array<Uint32>;
   // Since when nobody revives our downed V (it went down, the last revive
   // stopped): out after 120 s (TandemReviveRules.GivesUp).
   private let m_quietSince: Float;
   // (test, revive keys) which actions reach us while down (DownKeys.reds).
   private let m_downKeys: ref<TandemDownKeys>;
+  // The game's prompts, not drawn while our V is down (DownPrompts.reds).
+  private let m_downPrompts: ref<TandemDownPrompts>;
   // The seconds of it the screen says, and one (CountDown; 0: nothing).
   private let m_downSaid: Int32;
   private let m_reviverStarts: array<Float>;
@@ -261,6 +277,11 @@ public class TandemRevive {
     return this.m_life != 0 || this.m_dying;
   }
 
+  // Down, or not yet stood up from it.
+  public func HearsNoKeys() -> Bool {
+    return TandemReviveRules.Held(this.m_life, this.m_release) || this.m_dying;
+  }
+
   // Our V is down: the phone's key is not the phone's (DownHold.reds).
   public static func HoldsPhone(game: GameInstance) -> Bool {
     let revive = TandemRevive.Of(game);
@@ -314,9 +335,12 @@ public class TandemRevive {
       this.Vulnerable(player);
       this.KeepFromCar(player, false);
       this.Kneel(player, false);
+      this.HoldPrompts();
     }
-    ArrayClear(this.m_downPlayers);
-    ArrayClear(this.m_downSpots);
+    for down in this.m_downBodies {
+      this.LiesInOurs(down, false);
+    }
+    ArrayClear(this.m_downBodies);
     this.m_listening = false;
     let none = EntityID.FromHash(0ul);
     this.m_seatCar = none;
@@ -496,7 +520,15 @@ public class TandemRevive {
       this.Revivals(player, others);
     }
     this.Kneel(player, this.m_holding != 0u);
+    this.HoldPrompts();
     this.DownedPoses(others);
+  }
+
+  private func HoldPrompts() -> Void {
+    if !IsDefined(this.m_downPrompts) {
+      this.m_downPrompts = new TandemDownPrompts();
+    }
+    this.m_downPrompts.Tick(this.m_game, this.HearsNoKeys());
   }
 
   // Our V kneels at a revive it holds, as the game crouches V (its
@@ -520,39 +552,109 @@ public class TandemRevive {
     return this.m_kneeling;
   }
 
-  // A downed or out partner's puppet on foot with no pose stream here lies
-  // in a workspot (core revive::DownedPose); up again, it gets up.
+  // A downed or out partner's puppet on foot that no pose of theirs shows lying
+  // lies in a workspot (core revive::DownedPose), its pose stream paused; a
+  // downed pose, or the player up, gives it back.
   private func DownedPoses(others: array<Uint32>) -> Void {
     for downedPlayer in others {
-      let want = TandemReviveRules.DownedPose(TandemNative.RemoteLife(downedPlayer), TDBID.IsValid(TandemNative.RemoteSeatVehicle(downedPlayer)));
-      let i = ArrayFindFirst(this.m_downPlayers, downedPlayer);
-      if want != 0ul && i < 0 {
-        ArrayPush(this.m_downPlayers, downedPlayer);
-        ArrayPush(this.m_downSpots, new TandemSpot());
-        i = ArraySize(this.m_downPlayers) - 1;
-        TandemNative.Log(s"revive: \(this.NameOf(downedPlayer))'s puppet lies down in workspot \(want) (no pose stream here)");
-      }
-      if i >= 0 {
+      let life = TandemNative.RemoteLife(downedPlayer);
+      let down = this.DownBody(downedPlayer, life);
+      if IsDefined(down) {
+        let want = TandemReviveRules.DownedPose(downedPlayer, life, TDBID.IsValid(TandemNative.RemoteSeatVehicle(downedPlayer)), this.m_now - down.since, down.lies);
         let body = this.PuppetOf(downedPlayer) as ScriptedPuppet;
+        this.LiesInOurs(down, want != 0ul);
         if IsDefined(body) {
-          this.m_downSpots[i].Step(this.m_game, body, downedPlayer, want, -1, this.m_now, s"revive: downed puppet \(downedPlayer)");
+          // Its hands first (Rearm), half a second at most.
+          if want != 0ul && down.spot.state == 0 && this.m_now - down.liesAt < 0.5 && TandemRevive.HandsFull(body) {
+            want = 0ul;
+          }
+          down.spot.Step(this.m_game, body, downedPlayer, want, -1, this.m_now, s"revive: downed puppet \(downedPlayer)");
         }
+        this.StandsDown(down, IsDefined(body) && down.lies && down.spot.state != 2);
       }
     }
     // Up again and out of the workspot, or gone: done with it.
-    let i = ArraySize(this.m_downPlayers) - 1;
+    let i = ArraySize(this.m_downBodies) - 1;
     while i >= 0 {
-      let p = this.m_downPlayers[i];
-      let spot = this.m_downSpots[i];
-      if !ArrayContains(others, p) || (spot.state == 0 && TandemNative.RemoteLife(p) == 0) {
-        if ArrayContains(others, p) {
-          TandemNative.Log(s"revive: \(this.NameOf(p))'s puppet is up from its workspot");
-        }
-        ArrayErase(this.m_downPlayers, i);
-        ArrayErase(this.m_downSpots, i);
+      let down = this.m_downBodies[i];
+      let here = ArrayContains(others, down.player);
+      if !here || (down.spot.state == 0 && TandemNative.RemoteLife(down.player) == 0) {
+        this.LiesInOurs(down, false);
+        ArrayErase(this.m_downBodies, i);
       }
       i -= 1;
     }
+  }
+
+  // Kept from the moment they went down (none: up).
+  private func DownBody(player: Uint32, life: Int32) -> ref<TandemDownBody> {
+    for down in this.m_downBodies {
+      if down.player == player {
+        return down;
+      }
+    }
+    if life == 0 {
+      return null;
+    }
+    let down = new TandemDownBody();
+    down.player = player;
+    down.since = this.m_now;
+    down.spot = new TandemSpot();
+    down.standsAt = -1.0;
+    ArrayPush(this.m_downBodies, down);
+    return down;
+  }
+
+  // A body to lie in ours that has not been in it for 8 s (its hands emptied,
+  // its player still sliding, the workspot entered: 5 s at most) stands
+  // though its player is down.
+  private func StandsDown(down: ref<TandemDownBody>, stands: Bool) -> Void {
+    if !stands {
+      down.standsAt = -1.0;
+    } else if down.standsAt < 0.0 {
+      down.standsAt = this.m_now;
+    } else if !down.standsSaid && this.m_now - down.standsAt >= 8.0 {
+      down.standsSaid = true;
+      TandemDegraded.Fallback("downed pose", s"\(this.NameOf(down.player)) is down and its puppet would not lie: it stands");
+    }
+  }
+
+  private static func HandsFull(body: ref<GameObject>) -> Bool {
+    return TDBID.IsValid(TandemWeapons.Held(body, t"AttachmentSlots.WeaponRight")) || TDBID.IsValid(TandemWeapons.Held(body, t"AttachmentSlots.WeaponLeft"));
+  }
+
+  public func LiesInOurSpot(player: Uint32) -> Bool {
+    for down in this.m_downBodies {
+      if down.player == player {
+        return down.lies;
+      }
+    }
+    return false;
+  }
+
+  // Their poses would hold the body as they are: paused while it lies in ours.
+  private func LiesInOurs(down: ref<TandemDownBody>, lies: Bool) -> Void {
+    if Equals(down.lies, lies) {
+      // Paused again once a second: a private scene's or a first-person hold's
+      // end (Story.reds, Poses.reds) lets the same pause go.
+      if lies && this.m_now - down.pausedAt >= 1.0 {
+        down.pausedAt = this.m_now;
+        TandemStory.PausePose(down.player, true);
+      }
+      return;
+    }
+    down.lies = lies;
+    down.pausedAt = this.m_now;
+    down.liesAt = this.m_now;
+    TandemStory.PausePose(down.player, lies);
+    if IsDefined(this.m_system) {
+      this.m_system.RearmPlayer(down.player);
+    }
+    if !lies {
+      TandemNative.Log(s"revive: \(this.NameOf(down.player))'s puppet is given back to their poses (life \(TandemNative.RemoteLife(down.player)))");
+      return;
+    }
+    TandemNative.Log(s"revive: \(this.NameOf(down.player))'s puppet lies down in a workspot (\(FloatToStringPrec(this.m_now - down.since, 1)) s down, no pose of theirs shows it)");
   }
 
   // The session's players changed (TandemSystem.HandleEvents).
@@ -2551,6 +2653,10 @@ public class TandemRevive {
       this.m_testNote = Equals(words[2], "off") ? "" : words[2];
       this.m_testNoteFrench = ArraySize(words) > 3 && Equals(words[3], "french");
       TandemNative.Log(s"revive note: names \(StrLen(this.m_testNote) > 0 ? this.m_testNote : "who is up")\(this.m_testNoteFrench ? ", in French" : "")");
+    } else if Equals(command, "revive prompt on") || Equals(command, "revive prompt off") {
+      TandemDownPrompts.Test(this.m_game, Equals(command, "revive prompt on"));
+    } else if Equals(command, "revive prompt") {
+      TandemDownPrompts.Say(this.m_game);
     } else if StrBeginsWith(command, "revive nospot") {
       // (test) no spot beside a partner fits, as with no navmesh there
       // (a respawn goes to a ripperdoc); "revive nospot off": the real spots.
@@ -2625,6 +2731,7 @@ public class TandemRevive {
       this.m_testLocked = false;
       this.m_testNote = "";
       this.m_testNoteFrench = false;
+      TandemDownPrompts.Clear(this.m_game);
       // Still down or out from an earlier test: up first.
       if this.m_life != 0 && !this.m_dying {
         TandemNative.Log("revive fresh: our V was down: it stands up");

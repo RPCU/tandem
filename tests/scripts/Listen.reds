@@ -33,7 +33,7 @@ public abstract class VmStubsListen {
 
   // A V's line on its puppet's face: the plugin's (engine/lipsync.cpp), and
   // the voice whose clip it tries first.
-  public static func TandemStory_LipsyncSpeak(speaker: ref<Entity>, line: Uint64, player: Uint32, listen: Bool, voice: Int32, seek: Float, voiceLanguage: String) -> Void {
+  public static func TandemStory_LipsyncSpeak(speaker: ref<Entity>, line: Uint64, player: Uint32, listen: Bool, ownClip: Bool, voice: Int32, seek: Float, length: Float, voiceLanguage: String) -> Void {
     TandemVmSetInt("lipsyncs", TandemVmGetInt("lipsyncs") + 1);
     TandemVmSetInt("lipsync voice", voice);
   }

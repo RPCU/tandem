@@ -92,6 +92,15 @@ TEST_CASE("referee: an owner's word on an NPC goes only to the games that show i
   CHECK(Rules(referee).empty());
 }
 
+TEST_CASE("referee: a region of a V's shape has one target, never none") {
+  auto referee = Host();
+  referee.Received(2, proto::Appearance{.revision = 1, .shape = {{1, 2}, {3, 2}}}, kSecond);
+  CHECK(Rules(referee).empty());
+  referee.Received(2, proto::Appearance{.revision = 2, .shape = {{1, 2}, {1, 3}}}, kSecond);
+  referee.Received(2, proto::Appearance{.revision = 3, .shape = {{1, 0}}}, kSecond);
+  CHECK(Rules(referee) == std::vector<std::string>(2, "value.range"));
+}
+
 TEST_CASE("referee: every owner sends its NPCs' motion, numbered and within its rate") {
   auto host = Host();
   // A guest's NPCs go compact too (protocol 21), several messages a tick.

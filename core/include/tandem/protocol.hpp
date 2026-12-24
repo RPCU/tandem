@@ -171,7 +171,9 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // notice the Vs per extra player, an amount where v45 had a flag alone) and
 // Rules.enemyDamage (what enemies' hits on a V are multiplied by, combat.md
 // "Enemy damage"); NpcHandoverState.drawnIn (the Vs a gang's anger drew in,
-// npcs.md "Whom a provoked gang fights"). A game of 56 cannot read them.
+// npcs.md "Whom a provoked gang fights"); TimeEffect.beat (a slow motion's
+// sign of life); Appearance.shape (the face's shape and the breast size of
+// the V's creation). A game of 56 cannot read them.
 inline constexpr std::uint16_t kProtocolVersion = 57;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -358,6 +360,13 @@ struct AppearanceKey {
   std::uint64_t definition{};
   friend bool operator==(const AppearanceKey &, const AppearanceKey &) = default;
 };
+// One region of a body's shape and the target it takes there (hashes of
+// names every game has, "eyes" and "h011").
+struct ShapePart {
+  std::uint64_t region{};
+  std::uint64_t target{};
+  friend bool operator==(const ShapePart &, const ShapePart &) = default;
+};
 
 // How a player's V looks, owned and sent by that player's game whenever it
 // changes (Event channel). The host keeps the latest of each player and sends
@@ -365,6 +374,7 @@ struct AppearanceKey {
 // shown (the wardrobe's choice), worn as preview items on the puppet.
 inline constexpr std::size_t kMaxAppearanceKeys = 64;
 inline constexpr std::size_t kMaxAppearanceItems = 32;
+inline constexpr std::size_t kMaxShapeParts = 16;
 
 struct Appearance {
   PlayerId player{};
@@ -377,6 +387,10 @@ struct Appearance {
   // one kind may speak with the other's voice); Unknown: as its body. Which
   // recording its lines play on the others' games (scene-replay.md §5).
   Body voice{};
+  // The shape chosen at the V's creation, a part a region that is not the
+  // default's: eyes, nose, mouth, jaw, ears, long nails, breast size (the
+  // game's morph targets, research appearance.md §13.501).
+  std::vector<ShapePart> shape;
   friend bool operator==(const Appearance &, const Appearance &) = default;
 };
 
@@ -904,6 +918,10 @@ struct TimeEffect {
   PlayerId player{};
   std::uint8_t abilities{}; // kTime* bits (0: none)
   float scale{1.f};         // world speed it asks for, 0..1 (1: no bubble)
+  // One more each time that game says again that it is on (every 2 s, read
+  // from its own time system: Time.reds SendOurs): one that stays the same
+  // is a slow motion whose end was never said (sync::BubbleWatch).
+  std::uint8_t beat{};
   friend bool operator==(const TimeEffect &, const TimeEffect &) = default;
 };
 
@@ -1938,8 +1956,9 @@ struct Heat {
 // A crime of a remote V that only the game running the witnesses can see:
 // one of its NPCs called the police on the V's puppet, or its police saw
 // the puppet attack. That game never blames its own V for it: it tells the
-// offender's game, whose prevention system scores it as its own. Area owner
-// to the offender only, through the host; never relayed to anyone else.
+// offender's game, whose prevention system scores it as its own. The game
+// that runs the witness to the offender only, through the host; never relayed
+// to anyone else.
 enum class CrimeKind : std::uint8_t {
   Witness = 1, // an NPC saw it and called it in (PreventionCrimeWitnessRequest)
   Combat = 2,  // the police were attacked or drawn on (PreventionCombatStartedRequest)

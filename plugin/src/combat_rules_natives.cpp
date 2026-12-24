@@ -153,6 +153,12 @@ struct TandemCombatRules : Red::IScriptable {
     return combat::RunsProxyHitStage(static_cast<combat::ProxyHitStage>(stage), onOurV, ourVGrabbed,
                                      defended);
   }
+  // An NPC's shot that struck a player's car (combat::NpcShotOnCar).
+  static std::int32_t NpcShotOnCar(std::uint32_t npcOwner, std::uint32_t carOwner,
+                                   std::uint32_t you, bool handedToUs, bool handedAway) {
+    return static_cast<std::int32_t>(
+        combat::NpcShotOnCar(npcOwner, carOwner, you, handedToUs, handedAway));
+  }
   // What a hit on a proxy sends its owner (combat::ReportOf), and a status
   // effect on it (combat::ForwardsEffectOf); striker as combat::Striker.
   static std::int32_t ReportOf(std::int32_t striker, bool friendly, bool friendlyFire, float damage,
@@ -231,6 +237,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(LeavesPair);
   RTTI_METHOD(OwnersPairEnd);
   RTTI_METHOD(RunsProxyHitStage);
+  RTTI_METHOD(NpcShotOnCar);
   RTTI_METHOD(ReportOf);
   RTTI_METHOD(ForwardsEffectOf);
   RTTI_METHOD(StrikerOf);

@@ -55,6 +55,15 @@ struct Info {
 std::span<const Info> Catalogue();
 const Info *Find(std::string_view id);
 
+// The passing looks: fallbacks over in a moment, or worth less than a bar
+// across the screen (a partner's clothes a second late). Registered, logged,
+// in the status panel and counted by the tests as any other, but no notice.
+// Never what stays broken. (Ids: one the catalogue does not have is no
+// fault, two changes may bring them apart.)
+std::span<const std::string_view> PassingLooks();
+// Whether a fallback of this id is told in a notice.
+bool Notices(std::string_view id);
+
 struct Entry {
   std::string id;
   Class klass{Class::Degraded};

@@ -257,6 +257,11 @@ public native class TandemCombatRules extends IScriptable {
   // 2 status effects and returned damage): all for a paired grab's blow;
   // else no damage nor effects, and on our V a reaction only once defended.
   public static native func RunsProxyHitStage(stage: Int32, onOurV: Bool, ourVGrabbed: Bool, defended: Bool) -> Bool
+  // Every game: an NPC's shot that struck a player's car here: 0 nothing (it
+  // is another game's to count), 1 dealt to our car, 2 told to its driver's
+  // game. handedToUs: its owner left it to our game (it aims at our V);
+  // handedAway: ours, left to another.
+  public static native func NpcShotOnCar(npcOwner: Uint32, carOwner: Uint32, you: Uint32, handedToUs: Bool, handedAway: Bool) -> Int32
   // Every game: what a hit on a proxy sends its owner (combat::ReportOf):
   // 0 nothing, 1 our V's strike, 2 our NPC's (kStrikeByNpc). striker: 0
   // another's, 1 our V, 2 an NPC our game runs; never on a friend of our

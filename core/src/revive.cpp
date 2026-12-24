@@ -350,8 +350,16 @@ std::int32_t LifeNotice(std::int32_t was, std::int32_t life) {
 
 std::int32_t Outline(std::int32_t life) { return life == kDown ? 4 : 1; }
 
-std::uint64_t DownedPose(std::int32_t life, bool posesShown, bool seated) {
-  const bool down = life == kDown || life == kOut;
-  return down && !posesShown && !seated ? kDownedWorkspot : 0u;
+std::uint64_t DownedPose(std::int32_t life, bool seated, const PoseSeen &pose, float downFor,
+                         bool lying) {
+  if ((life != kDown && life != kOut) || seated)
+    return 0;
+  if (!pose.stream)
+    return kDownedWorkspot;
+  // (Past the newest pose the stream holds it: a downed one goes on showing.)
+  if (pose.heard && pose.hips <= (lying ? kLyingHips : kUprightHips))
+    return 0;
+  const bool missing = !pose.heard || pose.age > std::max(kPoseMissing, 3.f * pose.every);
+  return lying || downFor >= (missing ? kPoseMissing : kFallFor) ? kDownedWorkspot : 0;
 }
 } // namespace tandem::revive

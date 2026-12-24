@@ -204,8 +204,13 @@ public class TandemGarage {
         let asked = system.SpawnActivePlayerVehicle(other.vehicleType);
         TandemNative.Log(s"garage: summon of our other car \(TandemNames.Of(other.recordID)) asked (\(asked)), on cooldown \(cooldown), our \(TandemNames.Of(current)) out before \(IsDefined(ours))");
       }
-    } else if Equals(command, "garage armed") || Equals(command, "garage bike") {
-      this.ChooseArmed(system, player, Equals(command, "garage bike"));
+    } else if Equals(command, "garage armed") || StrBeginsWith(command, "garage bike") {
+      this.ChooseArmed(system, player, StrBeginsWith(command, "garage bike"), StringToName(StrAfterFirst(command, "garage bike ")));
+    } else if Equals(command, "garage lent saved") {
+      // (test) saving allowed with the lent vehicle: for a scenario that puts
+      // the instance's saves back itself (pair-pillion-save).
+      TandemNative.Log(s"garage: saves may hold \(TDBID.IsValid(this.m_lent) ? s"the lent \(TandemNames.Of(this.m_lent))" : "everything: nothing is lent")");
+      this.m_lent = TDBID.None();
     } else if Equals(command, "garage dismiss") {
       // (test) our summoned car sent away, as the garage does when another
       // is called: a summon after it is a real one (garage-summon-host).
@@ -248,9 +253,11 @@ public class TandemGarage {
   // garage bike: the same with a bike of ours (any that can be the active
   // vehicle), called at once, for a V on its own bike (pair-hand-grip:
   // then take_car mounts it). The active vehicle
-  // before either is put back at the next test reset.
+  // before either is put back at the next test reset. `garage bike KIND`: one
+  // of that seating template (sportbike1_vehicle the Kusanagi's,
+  // sportbike2_vehicle the Arch's, sportbike3_vehicle the Apollo's).
   // script logic: a test command's pick of a car to call, no co-op rule
-  private func ChooseArmed(system: ref<VehicleSystem>, player: ref<PlayerPuppet>, bike: Bool) -> Void {
+  private func ChooseArmed(system: ref<VehicleSystem>, player: ref<PlayerPuppet>, bike: Bool, kind: CName) -> Void {
     let slots = IsDefined(player) ? player.GetQuickSlotsManager() : null;
     let what = bike ? "bike" : "armed car";
     if !IsDefined(slots) {
@@ -266,7 +273,7 @@ public class TandemGarage {
     while i < ArraySize(vehicles) && picked < 0 {
       let v = vehicles[i];
       let record = TweakDBInterface.GetVehicleRecord(v.recordID);
-      let fits = bike ? Equals(v.vehicleType, gamedataVehicleType.Bike) : Equals(v.vehicleType, gamedataVehicleType.Car) && TandemGarage.MountsWeapons(record);
+      let fits = bike ? Equals(v.vehicleType, gamedataVehicleType.Bike) && TandemGarage.OfKind(record, kind) : Equals(v.vehicleType, gamedataVehicleType.Car) && TandemGarage.MountsWeapons(record);
       if IsDefined(record) && record.CanBeActiveVehicle() && fits {
         if v.isUnlocked {
           picked = i;
@@ -315,6 +322,14 @@ public class TandemGarage {
       slots.SummonActiveVehicle(true);
       TandemNative.Log(s"garage: our bike \(TandemNames.Of(chosen.recordID)) called");
     }
+  }
+
+  // (test) A vehicle of the seating template `kind` (none: any).
+  public static func OfKind(record: ref<Vehicle_Record>, kind: CName) -> Bool {
+    if !IsNameValid(kind) || Equals(kind, n"") {
+      return true;
+    }
+    return IsDefined(record) && IsDefined(record.VehDataPackage()) && Equals(record.VehDataPackage().SeatingTemplateOverride(), kind);
   }
 
   // (test) A car whose guns its driver fires: its driver combat is

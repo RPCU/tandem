@@ -109,6 +109,16 @@ public abstract class VmStubsTraffic {
     return entity == EntityID.FromHash(7000000ul + Cast<Uint64>(RoundF(x)));
   }
 
+  public static func TandemWheels_PhysicsReady(vehicle: ref<Entity>) -> Bool {
+    return true;
+  }
+
+  public static func TandemWheels_NoteTeleport(id: EntityID) -> Void {}
+
+  public static func TandemTrafficRules_YieldsSpot(ours: Uint32, theirs: Uint32, seconds: Float) -> Bool {
+    return theirs != 0u && theirs < ours && seconds >= 2.0;
+  }
+
   public static func TandemTrafficRules_SameSpot(a: EntityID, b: EntityID) -> Bool {
     return EntityID.IsDefined(a) && a == b;
   }
@@ -500,6 +510,16 @@ public func VmTestCheck(now: Float) -> Void {
 @addMethod(TandemTraffic)
 public func VmTestAdd(car: ref<TandemCar>) -> Void {
   ArrayPush(this.m_cars, car);
+}
+
+@wrapMethod(TandemTraffic)
+private func Occupied(body: ref<VehicleObject>) -> Bool {
+  return TandemVmGetInt("someone in it") != 0 || wrappedMethod(body);
+}
+
+@addMethod(TandemTraffic)
+public func VmTestNow(now: Float) -> Void {
+  this.m_now = now;
 }
 
 @addMethod(TandemTraffic)
@@ -1192,6 +1212,134 @@ public class TandemVmTestTraffic {
     traffic.VmTestTaken(ours.body);
     traffic.VmTestShare(system);
     TandemVmAssert(theirs.body == EntityID.FromHash(8842ul), "theirs keeps its body");
+  }
+
+  // Each game runs its own area and shares its own copy of one spot's car:
+  // the higher id gives way after 2 s, its body the other's from then on; the
+  // lower keeps its own, and so does one a player got into.
+  public static func TestOneCarOfTwoOwnersAtOneSpot() -> Void {
+    TandemVmAssert(TandemVmTestTraffic.SharesSpot(9u, 5u, 1.5) == 1, "not yet");
+    TandemVmAssert(TandemVmTestTraffic.SharesSpot(9u, 5u, 2.5) == 2, "ours gives way");
+    TandemVmAssert(TandemVmTestTraffic.SharesSpot(5u, 9u, 9.0) == 1, "theirs does, in its game");
+  }
+
+  // 1: both stay, 2: ours left the share, its body theirs now.
+  private static func SharesSpot(mine: Uint32, other: Uint32, seconds: Float) -> Int32 {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    TandemVmSetInt("notOurArea", 0);
+    let ours = VmTraffic.Ours(mine, 8845ul, new Vector4(26.0, 0.0, 0.0, 1.0));
+    ours.spot = TandemTrafficRules.SpotId(20.0, 0.0, 0.0);
+    let theirs = VmTraffic.Car(other, VmScene.Car(8846ul, t"Vehicle.Test", new Vector4(20.0, 0.0, 0.0, 1.0)), 1, 1.0);
+    theirs.record = t"Vehicle.Test";
+    theirs.x = 20.0;
+    theirs.spot = ours.spot;
+    traffic.VmTestAdd(ours);
+    traffic.VmTestAdd(theirs);
+    traffic.VmTestShare(system);
+    traffic.VmTestNow(10.0 + seconds);
+    traffic.VmTestShare(system);
+    let taken = theirs.body == EntityID.FromHash(8845ul);
+    TandemVmEqualInt(ArraySize(traffic.VmTestCars()), taken ? 1 : 2, "one car shared once given way");
+    return taken ? 2 : 1;
+  }
+
+  // Handed a car whose spot is that of one of our own we run: one car from
+  // then on.
+  public static func TestTakenCarIsOurs() -> Void {
+    TandemVmTestTraffic.TakesItsOwn(0, false, true);
+    TandemVmTestTraffic.TakesItsOwn(4, false, false);
+    TandemVmTestTraffic.TakesItsOwn(0, true, false);
+  }
+
+  // `joins`: our body is that car's now; else that car keeps its own (a
+  // wreck, somebody in it), and ours goes from our world, in sight too.
+  private static func TakesItsOwn(flags: Int32, seated: Bool, joins: Bool) -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmSetInt("notOurArea", 0);
+    TandemVmSetInt("disposed", 0);
+    TandemVmSetStr("setting:overlap_despawn", "remove");
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let copy = VmTraffic.Parked(8847ul, new Vector4(0.0, 20.0, 0.0, 1.0));
+    traffic.VmTestLive(copy);
+    traffic.VmTestShare(system);
+    let ours = traffic.VmTestCars()[0].id;
+    let moved = VmScene.Car(8848ul, t"Vehicle.Test", new Vector4(6.0, 20.0, 0.0, 1.0));
+    TandemVmSetNative(moved, "managed", ToVariant(true));
+    moved.vmDestroyed = flags != 0;
+    let theirs = VmTraffic.Car(5u, moved, 1, 1.0);
+    theirs.record = t"Vehicle.Test";
+    theirs.spot = TandemTrafficRules.SpotId(0.0, 20.0, 0.0);
+    traffic.VmTestAdd(theirs);
+    TandemVmSetStr("street", "");
+    TandemVmSetInt("someone in it", seated ? 1 : 0);
+    let take: TandemStreetEvent;
+    take.kind = 7;
+    take.id = 5u;
+    take.player = 5u;
+    take.reason = 16;
+    take.flags = 1 + flags;
+    take.amount = 1.0;
+    traffic.VmTestTake(take);
+    TandemVmAssert(theirs.mine, "ours to run");
+    TandemVmAssert(StrContains(TandemVmGetStr("street"), s"gone \(ours)"), "ours leaves the share at once");
+    TandemVmAssert(Equals(theirs.body == copy.GetEntityID(), joins), "whose body stays");
+    traffic.VmTestNow(20.0);
+    traffic.VmTestShare(system);
+    TandemVmEqualInt(ArraySize(traffic.VmTestCars()), 1, "one car shared, ours not announced again");
+    TandemVmEqualInt(TandemVmGetInt("disposed"), joins ? 0 : 1, "ours out of our world, seen as it is");
+    let at = copy.GetWorldPosition();
+    TandemVmAssert(Equals(at.X > 5.0, joins), "where it was moved to");
+    TandemVmSetInt("someone in it", 0);
+  }
+
+  // Our own copy moved while it was one shared car's body, then left by it:
+  // still the body of the next that was parked at that spot.
+  public static func TestOurCopyMovedAsAnothersBody() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    TandemVmSetInt("notOurArea", 0);
+    let own = VmTraffic.Parked(8854ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    traffic.VmTestLive(own);
+    traffic.VmTestShare(system);
+    TandemVmPlace(own, EntityID.FromHash(8854ul), new Vector4(26.0, 0.0, 0.0, 1.0), 0.0);
+    traffic.VmTestForgetCars();
+    let copy = VmScene.Car(8855ul, t"Vehicle.Test", new Vector4(20.0, 0.0, 0.0, 1.0));
+    let car = VmTraffic.Car(5u, copy, 1, 1.0);
+    car.record = t"Vehicle.Test";
+    car.spot = TandemTrafficRules.SpotId(20.0, 0.0, 0.0);
+    car.x = 20.0;
+    traffic.VmTestAdd(car);
+    TandemVmAssert(traffic.VmTestTakesOver(own), "the car of that spot");
+    TandemVmAssert(car.body == own.GetEntityID(), "one body");
+  }
+
+  // The session over and a new one: a car moved in the first is still the car
+  // of its first spot.
+  public static func TestASpotOutlivesTheSession() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let body = VmTraffic.Parked(8853ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    traffic.VmTestLive(body);
+    traffic.VmTestShare(system);
+    TandemVmPlace(body, EntityID.FromHash(8853ul), new Vector4(26.0, 0.0, 0.0, 1.0), 0.0);
+    traffic.End();
+    traffic.VmTestShare(system);
+    let cars = traffic.VmTestCars();
+    TandemVmEqualInt(ArraySize(cars), 1, "announced in the next session");
+    TandemVmAssert(cars[0].spot == TandemTrafficRules.SpotId(20.0, 0.0, 0.0), "the car of that spot still");
   }
 
   // A parked car of ours pushed 6 m while it was shared, then announced anew

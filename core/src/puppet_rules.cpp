@@ -12,6 +12,25 @@ Look LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt, fl
   return !bodyOn && now >= lookRetryAt ? Look::Retry : Look::Keep;
 }
 
+std::vector<proto::ShapePart> ShapeSteps(const std::vector<proto::ShapePart> &worn,
+                                         const std::vector<proto::ShapePart> &wanted) {
+  std::vector<proto::ShapePart> steps;
+  for (const auto &part : wanted)
+    if (part.region && part.target && !std::ranges::contains(worn, part) &&
+        !std::ranges::contains(steps, part.region, &proto::ShapePart::region))
+      steps.push_back(part);
+  for (const auto &part : worn)
+    if (!std::ranges::contains(wanted, part.region, &proto::ShapePart::region))
+      steps.push_back({part.region, 0});
+  return steps;
+}
+
+Dressed DressStep(bool clothesOn, float waited, bool again, bool needed) {
+  if (clothesOn || needed)
+    return Dressed::Show;
+  return waited >= (again ? kRedressMost : kDressMost) ? Dressed::Late : Dressed::Wait;
+}
+
 Relook RelookStep(bool wears, std::uint64_t worn, std::uint64_t wanted) {
   if (!wears)
     return Relook::Schedule;
@@ -78,6 +97,56 @@ bool KeepsBody(bool mirror, bool controlled, bool mounted, bool inWorkspot, bool
 }
 
 bool ArrivalDue(float arrivalAt, float now) { return arrivalAt > 0.0f && now >= arrivalAt; }
+
+SeatSettle SettleSeat(SeatWant want, SeatSeen seen, SeatFlight flight, float since,
+                      std::int32_t tries, bool rebuilt) {
+  const bool stuck = rebuilt && tries > kSeatTries;
+  const bool landed = flight == SeatFlight::None ||
+                      seen == (flight == SeatFlight::In ? SeatSeen::In : SeatSeen::Out);
+  if (!landed && since < (stuck ? kSeatStuck : kSeatRequest))
+    return {flight, SeatAct::None, tries, false};
+  if (want == SeatWant::Moving)
+    return {SeatFlight::None, SeatAct::None, tries, false};
+  if (seen == (want == SeatWant::Seat ? SeatSeen::In : SeatSeen::Out)) {
+    // Right: the tries are forgotten once it stays so (a mount may let go
+    // again the next tick), and never between two seats.
+    const bool steady =
+        want != SeatWant::Again && flight == SeatFlight::None && since >= kSeatRequest;
+    return {SeatFlight::None, SeatAct::None, steady ? 0 : tries, steady};
+  }
+  // In its seat by our word, not by the engine's: as a mount just asked for.
+  if (seen == SeatSeen::Out && flight == SeatFlight::None)
+    return {SeatFlight::In, SeatAct::None, tries, false};
+  // A request lost is a try, and so is a mount nobody asked for (the body's
+  // own mind puts it back); a mount of ours that lands after its word went,
+  // or while it is seated again and again, is not.
+  // On foot such a mount comes again and again: the second ends it, with a new
+  // body whatever it was given before (that one was never in the car).
+  const bool back = landed && flight == SeatFlight::None && want == SeatWant::Foot;
+  if (back)
+    tries += kSeatBack;
+  else if (!landed || (flight == SeatFlight::None && want != SeatWant::Again))
+    ++tries;
+  if (tries > kSeatTries && (back || !rebuilt))
+    return {SeatFlight::None, SeatAct::Rebuild, 0, false};
+  tries = std::min(tries, kSeatTries + 1);
+  if (seen != SeatSeen::Out)
+    return {SeatFlight::Out, SeatAct::Dismount, tries, false};
+  return {SeatFlight::None, SeatAct::Reseat, tries, false};
+}
+
+FootAct FootStep(bool ours, float since, float again, bool inView) {
+  const bool handed = again >= 0.f, waits = handed && again < kFootAgain;
+  if (ours)
+    return since >= kFootMost && !waits ? FootAct::Done : FootAct::None;
+  if (since < kFootSeen)
+    return FootAct::None;
+  if (!handed)
+    return FootAct::HandOver;
+  if (waits || since < kFootSoon || (inView && since < kFootMost))
+    return FootAct::None;
+  return FootAct::Rebuild;
+}
 
 bool SeatPoseLate(std::uint64_t posed, std::uint64_t seatPosed, float since) {
   return seatPosed != 0 && posed <= seatPosed + kSeatPoseUs && since < kSeatPoseWait;

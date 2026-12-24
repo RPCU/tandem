@@ -2,7 +2,8 @@
 // cyberware"): holstered, the arms of the arm cyberware it wears, sent in its
 // look (the arms group, core's puppets::ArmsGroup); drawn, the cyberware's
 // weapon item in the puppet's hand brings arms and hands of its own, and the
-// puppet's own arms are hidden while it is there, as photo mode does with V's.
+// puppet's own arms are hidden while those are seen, as photo mode does with
+// V's.
 
 public abstract class TandemArms {
   // The arms group our V's look is sent with: the one of the arm cyberware
@@ -13,7 +14,22 @@ public abstract class TandemArms {
     if !IsDefined(data) {
       return TandemPuppetRules.ArmsGroup("");
     }
-    return TandemArms.GroupOf(ItemID.GetTDBID(data.GetActiveMeleeWare()));
+    return TandemArms.GroupOf(ItemID.GetTDBID(TandemArms.Worn(data)));
+  }
+
+  // The arm cyberware worn: what is in its equipment area. Never the game's
+  // GetActiveMeleeWare, which answers weapons only: the launcher's category
+  // is Cyberware, and its arm was never sent (pair-arms, 2026-12-24).
+  public static func Worn(data: ref<EquipmentSystemPlayerData>) -> ItemID {
+    let i = 0;
+    while i < data.GetNumberOfSlots(gamedataEquipmentArea.ArmsCW, true) {
+      let item = data.GetItemInEquipSlot(gamedataEquipmentArea.ArmsCW, i);
+      if ItemID.IsValid(item) {
+        return item;
+      }
+      i += 1;
+    }
+    return ItemID.None();
   }
 
   // The arms group of an arm cyberware record (TDBID.None: none worn).
@@ -53,19 +69,107 @@ public abstract class TandemArms {
     return TDBID.None();
   }
 
+  // What a component of a puppet's body is to its arms, by its name:
+  //   0  no arm, or a part both the look's arms and the item's have under
+  //      one name (left as it is: the same mesh in the same place)
+  //   1  its own (its look's: the plain arms, an arm cyberware's holstered)
+  //   2  a hand of the item's in its hand
+  //   3  another part of that item's (a blade, a whip, the upper arms, nails)
+  // The engine puts the item's meshes on the body's own list, named as its
+  // own are ("a0_..."): switched off with them, a partner with its blades
+  // drawn had empty sleeves (pair-arms, 2026-12-24). The names of every arms
+  // entity of 2.51's archives: research appearance.md §13.499.
+  // `wires`: a monowire is drawn whose file holds each hand twice, with its
+  // cable and without (HasWires): the ones without are its hands then.
+  // script logic: names of the game's own files sorted, no rule of ours; a
+  // script so that a round takes it without a new DLL.
+  public static func Kind(name: String, wires: Bool) -> Int32 {
+    if !TandemPuppetRules.ArmsPart(name) || TandemArms.Shared(name) {
+      return 0;
+    }
+    if wires && StrBeginsWith(name, "a0_002_wa__monowire_whip_") && StrEndsWith(name, "_cableless") {
+      return 2;
+    }
+    let plain = StrBeginsWith(name, "a0_000_") || StrContains(name, "personal_link") || Equals(name, "right_arm") || Equals(name, "left_arm") || !StrBeginsWith(name, "a0_");
+    if plain || StrContains(name, "holstered") || StrContains(name, "photo_mode") || StrContains(name, "photomode") || StrContains(name, "cableless") {
+      return 1;
+    }
+    return TandemArms.Hand(name) ? 2 : 3;
+  }
+
+  // In the files of holstered and of drawn arms alike.
+  private static func Shared(name: String) -> Bool {
+    return Equals(name, "a0_003_ma__mantisblade_holstered_left4371") || Equals(name, "a0_003_ma__mantisblade_holstered_right4021") || Equals(name, "a0_006_wa__launcher_holstered_right");
+  }
+
+  // The forearm and hand of each drawn arm: the mantis blades', the gorilla
+  // arms', the monowire's, the launcher's.
+  private static func Hand(name: String) -> Bool {
+    for end in ["mantisblade_left", "mantisblade_right", "strongarms_l", "strongarms_r", "monowire_whip_l", "monowire_whip_r"] {
+      if StrEndsWith(name, end) {
+        return true;
+      }
+    }
+    return StrContains(name, "launcher_shells");
+  }
+
+  // Is this part drawn: on, and not masked whole by a garment over it?
+  private static func Shows(component: ref<IComponent>) -> Bool {
+    let mesh = component as entSkinnedMeshComponent;
+    return component.IsEnabled() && (!IsDefined(mesh) || mesh.chunkMask != 0ul);
+  }
+
+  // The drawn monowire of a woman's V, or of a styled one (Kind).
+  private static func HasWires(components: array<ref<IComponent>>) -> Bool {
+    for component in components {
+      if Equals(component.GetName(), n"a0_002_wa__monowire_whip_l") {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // How many hands of the item's the body shows.
+  public static func ItemHands(body: ref<GameObject>) -> Int32 {
+    let hands = 0;
+    let components = body.GetComponents();
+    let wires = TandemArms.HasWires(components);
+    for component in components {
+      if TandemArms.Kind(NameToString(component.GetName()), wires) == 2 && TandemArms.Shows(component) {
+        hands += 1;
+      }
+    }
+    return hands;
+  }
+
+  // The hands an arm cyberware brings: both, the launcher its left alone.
+  public static func HandsOf(drawn: TweakDBID) -> Int32 {
+    let item = TweakDBInterface.GetItemRecord(drawn);
+    return IsDefined(item) && IsDefined(item.ItemType()) && Equals(item.ItemType().Type(), gamedataItemType.Cyb_Launcher) ? 1 : 2;
+  }
+
   // A puppet's own arms against what its hands hold (PuppetDriving, each
-  // tick once dressed).
+  // tick once dressed): off only while the item's own hands are seen on the
+  // body, twice a quarter of a second apart; on again as soon as they are
+  // not. An item that shows none in 5 s: its own stay, and it is said.
   public static func Drive(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>) -> Void {
     if !IsDefined(body) {
       return;
     }
     let drawn = TandemArms.Drawn(body);
-    let step = TandemPuppetRules.ArmsStep(TDBID.IsValid(drawn), puppet.armsHidden, puppet.armsCheckAt, system.Now());
+    TandemArms.See(system, puppet, body, drawn);
+    let step = TandemPuppetRules.ArmsStep(puppet.armsSeen >= 2, puppet.armsHidden, puppet.armsCheckAt, system.Now());
     if step == 0 {
       return;
     }
     let hide = step == 1;
     let parts = hide ? TandemArms.Hide(body, puppet) : TandemArms.ShowAgain(body, puppet);
+    TandemArms.Say(puppet, drawn, hide, parts);
+    puppet.armsHidden = hide;
+    puppet.armsCheckAt = system.Now() + (hide ? 1.0 : 0.25);
+  }
+
+  private static func Say(puppet: ref<TandemPuppet>, drawn: TweakDBID, hide: Bool, parts: String) -> Void {
     let said = Equals(parts, "") ? "no part changed" : parts;
     if hide && !puppet.armsHidden {
       TandemNative.Log(s"arms: player \(puppet.player)'s own arms hidden, \(TandemNames.Of(drawn)) drawn in its hand: \(said)");
@@ -74,20 +178,134 @@ public abstract class TandemArms {
     } else if NotEquals(parts, "") {
       TandemNative.LogDebug(s"arms: player \(puppet.player)'s own arms hidden again: \(parts)");
     }
-    puppet.armsHidden = hide;
-    puppet.armsCheckAt = system.Now() + 1.0;
   }
 
-  // The body's own arm parts (its look's components, TandemPuppetRules.
-  // ArmsPart) that are on, switched off and kept in `armsOff`; answers
-  // them, "N parts (names)", or "" when none.
+  // The looks in a row that found every hand of the item's, after this one.
+  // Its own arms go at the second (ArmsStep), and come back at a miss.
+  public static func Looks(before: Int32, hands: Int32, need: Int32) -> Int32 {
+    return hands >= need ? before + 1 : 0;
+  }
+
+  // At the first three looks that found its hands: a graph not running yet
+  // hears none of the first.
+  private static func Tell(puppet: ref<TandemPuppet>, body: ref<GameObject>, drawn: TweakDBID) -> Void {
+    if puppet.armsSeen == 1 {
+      puppet.armsReach = TandemArms.Reach(body);
+    }
+    if puppet.armsSeen >= 1 && puppet.armsSeen <= 3 {
+      TandemArms.Unfold(puppet, body, drawn);
+    }
+  }
+
+  // The item in its hand is told it is out, as our V's own is by its state
+  // machine (HandleWeaponEquip, final.reds): its own graph starts in "Equip"
+  // and stays on that clip's first frame without a duration, the blades
+  // folded in the forearms (pair-arms 11:28, 2026-12-24; research
+  // appearance.md §13.499). "ForceReady" takes it to "Ready", out.
+  private static func Unfold(puppet: ref<TandemPuppet>, body: ref<GameObject>, drawn: TweakDBID) -> Void {
+    let transactions = GameInstance.GetTransactionSystem(body.GetGame());
+    for slot in [t"AttachmentSlots.WeaponRight", t"AttachmentSlots.WeaponLeft"] {
+      let item = transactions.GetItemInSlot(body, slot);
+      if IsDefined(item) && ItemID.GetTDBID(item.GetItemID()) == drawn {
+        let handling = new AnimFeature_EquipUnequipItem();
+        handling.itemState = 2;
+        handling.itemType = TweakDBInterface.GetItemRecord(drawn).ItemType().AnimFeatureIndex();
+        handling.stateTransitionDuration = 0.5;
+        AnimationControllerComponent.ApplyFeature(item, n"rightHandItemHandling", handling);
+        AnimationControllerComponent.ApplyFeature(item, n"equipUnequipItem", handling);
+        AnimationControllerComponent.PushEvent(item, n"ForceReady");
+      }
+    }
+    TandemNative.LogDebug(s"arms: player \(puppet.player)'s \(TandemNames.Of(drawn)) told it is out (blade \(FloatToStringPrec(TandemArms.Reach(body), 2)) m from the wrist)");
+  }
+
+  // How far the left mantis blade is from the wrist, by the item's own
+  // slots on its bones (metres; -1: no such item): it moves as they unfold.
+  public static func Reach(body: ref<GameObject>) -> Float {
+    let item = GameInstance.GetTransactionSystem(body.GetGame()).GetItemInSlot(body, t"AttachmentSlots.WeaponRight");
+    let slots = IsDefined(item) ? item.FindComponentByName(n"fx_slots") as SlotComponent : null;
+    let blade: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
+    let wrist: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
+    if !IsDefined(slots) || !slots.GetSlotTransform(n"mantis_main_L", blade) || !slots.GetSlotTransform(n"L_Light6_RimHand", wrist) {
+      return -1.0;
+    }
+    let from = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(blade));
+    let to = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(wrist));
+    return Vector4.Distance(from, to);
+  }
+
+  // A look at the drawn item's hands, when due (Drive); another item in its
+  // hand, or none, starts over.
+  private static func See(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>, drawn: TweakDBID) -> Void {
+    if drawn != puppet.armsDrawn {
+      puppet.armsDrawn = drawn;
+      puppet.armsDrawnAt = system.Now();
+      puppet.armsSeen = 0;
+      puppet.armsCheckAt = 0.0;
+      puppet.armsMissing = false;
+    }
+    if !TDBID.IsValid(drawn) || system.Now() < puppet.armsCheckAt {
+      return;
+    }
+    let hands = TandemArms.ItemHands(body);
+    let need = TandemArms.HandsOf(drawn);
+    puppet.armsSeen = TandemArms.Looks(puppet.armsSeen, hands, need);
+    TandemArms.Tell(puppet, body, drawn);
+    if puppet.armsSeen < 2 {
+      puppet.armsCheckAt = system.Now() + 0.25;
+    }
+    if puppet.armsSeen > 0 {
+      puppet.armsMissing = false;
+      puppet.armsDrawnAt = system.Now();
+    } else if !puppet.armsMissing && system.Now() - puppet.armsDrawnAt >= 5.0 {
+      puppet.armsMissing = true;
+      TandemDegraded.Fallback("arms look", s"player \(puppet.player): \(TandemNames.Of(drawn)) in its hand shows \(hands) of its \(need) hands: its own arms stay");
+    }
+  }
+
+  // (test) `test query arms`: the first partner's puppet, what it holds and
+  // what is there to see of its arms, "none" without a body: "RECORD own N
+  // hands N other N blade A B", each the parts shown (their names go to the
+  // log), and Reach as its hands came and now.
+  public static func Report(system: ref<TandemSystem>) -> String {
+    for player in system.PuppetPlayers() {
+      let body = system.PuppetOf(player);
+      if IsDefined(body) {
+        let shown = [0, 0, 0, 0];
+        let names = "";
+        let components = body.GetComponents();
+        let wires = TandemArms.HasWires(components);
+        for component in components {
+          let name = NameToString(component.GetName());
+          let kind = TandemArms.Kind(name, wires);
+          if (kind > 0 || TandemArms.Shared(name)) && TandemArms.Shows(component) {
+            shown[kind] += 1;
+            names += s" \(name)";
+          }
+        }
+        TandemNative.Log(s"arms: player \(player)'s parts shown:\(names)");
+        let drawn = TandemArms.Drawn(body);
+        return s"\(TDBID.IsValid(drawn) ? TandemNames.Of(drawn) : "none") own \(shown[1]) hands \(shown[2]) other \(shown[3]) blade \(FloatToStringPrec(TandemArms.ReachBefore(system, player), 2)) \(FloatToStringPrec(TandemArms.Reach(body), 2))";
+      }
+    }
+    return "none";
+  }
+
+  private static func ReachBefore(system: ref<TandemSystem>, player: Uint32) -> Float {
+    let puppet = system.PuppetFor(player);
+    return IsDefined(puppet) ? puppet.armsReach : -1.0;
+  }
+
+  // The body's own arm parts (Kind 1) that are on, switched off and kept in
+  // `armsOff`; answers them, "N parts (names)", or "" when none.
   public static func Hide(body: ref<GameObject>, puppet: ref<TandemPuppet>) -> String {
     let names = "";
     let count = 0;
     let components = body.GetComponents();
+    let wires = TandemArms.HasWires(components);
     for component in components {
       let name = component.GetName();
-      if component.IsEnabled() && TandemPuppetRules.ArmsPart(NameToString(name)) {
+      if component.IsEnabled() && TandemArms.Kind(NameToString(name), wires) == 1 {
         component.Toggle(false);
         if !ArrayContains(puppet.armsOff, name) {
           ArrayPush(puppet.armsOff, name);

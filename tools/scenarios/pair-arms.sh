@@ -25,30 +25,107 @@ closeup() {
   shotpair "$1"
   magick "$out/$1.png" -gravity center -crop 40%x70%+0+0 +repage -resize 200% "$out/$1-close.png" || note "no close-up of $1"
 }
+# look_says ours|partner PATTERN SECS: a line of the looks round, waited for;
+# one that does not come is kept for the round's end, so that every arm has
+# its pictures (the launcher's first line ended the run, 2026-12-24).
+missed=()
+look_says() {
+  local who=$1 pattern=$2 secs=$3 start=$SECONDS
+  while ((SECONDS - start < secs)); do
+    if { if [ "$who" = ours ]; then since; else psince; fi; } | has -E "$pattern"; then
+      echo "  ok ($who): $pattern"
+      return 0
+    fi
+    sleep 0.3
+  done
+  note "NOT SAID ($who) within $secs s: $pattern"
+  missed+=("$arm, $who: $pattern")
+  return 1
+}
+# arms_show WANT SECS: what is there to see of the partner's arms on our
+# screen (`test query arms`: its own parts, the drawn item's hands), asked
+# until it is WANT; what it stays at is kept for the round's end. A log line
+# says what we did: with every one of them said, the sleeves were empty
+# (10:27, 2026-12-24).
+arms_show() {
+  local want=$1 secs=$2 start=$SECONDS on_it=''
+  while :; do
+    query on_it arms
+    if grep -qE -- "$want" <<<"$on_it"; then
+      echo "  ok: the partner's arms show: $on_it"
+      return 0
+    fi
+    ((SECONDS - start < secs)) || break
+    sleep 0.3 # settle: asked again, no line says a mesh is drawn
+  done
+  note "NOT SHOWN within $secs s: $want, seen '$on_it'"
+  missed+=("$arm, its arms on our screen: '$on_it', not $want")
+}
+# blades_out: the left mantis blade moved away from where it lay as the hands
+# came (`blade A B`, metres from the wrist): its meshes are on, folded in the
+# forearm, all the same (11:28, 2026-12-24).
+blades_out() {
+  local blade start=$SECONDS
+  while :; do
+    query blade arms
+    if awk '{ b = $NF; a = $(NF - 1); d = b - a; exit !(a >= 0 && b >= 0 && d * d > 0.0025) }' <<<"$blade"; then
+      echo "  ok: the blades are out: $blade"
+      return 0
+    fi
+    ((SECONDS - start < 4)) || break
+    sleep 0.3 # settle: asked again, no line says a blade has moved
+  done
+  note "NOT SHOWN: the blades stay folded, '$blade'"
+  missed+=("$arm: its blades stay folded on our screen ('$blade')")
+}
+drawn_arms=0
 # The partner's arm cyberware ARM (RECORD, item type TYPE; its holstered
-# arms group GROUP) on its puppet: drawn, then holstered, a close-up each.
+# arms group GROUP) on its puppet: drawn, then put away, a close-up each.
 arm_look() {
-  local name=$1 record=$2 type=$3 group=$4
+  local arm=$1 record=$2 type=$3 group=$4 holding=''
   pat "$front"
   mark
   pmark
   pcmd test arms "$record"
-  expect_partner "test arms: $record \($type\) installed and drawn" 10
+  look_says partner "test arms: $record \($type\) installed" 10 || true
   # Its look sent with the cyberware's arms; our copy built again with them.
-  expect_partner "our look sent: [0-9]+ keys, [0-9]+ clothes, arms $group," 10
-  expect "player [0-9]+: their look changed: its body built again for it" 15
+  look_says partner "our look sent: [0-9]+ keys, [0-9]+ clothes, arms $group," 10 || true
+  look_says ours "player [0-9]+: their look changed: its body built again for it" 15 || true
+  if [ "$arm" = launcher ]; then
+    # Drawn only while its button is held: the pilot holds it 12 s, then
+    # puts it away unfired (launcher.pilot).
+    pause 3 # settle: our copy's new body standing before the launcher comes out; no line says when it is dressed
+    pcmd test arms launcher ready
+    look_says partner 'test arms: launcher filled \([0-9]+ round\(s\) before\), on the button Items.ProjectileLauncher, 0 choice hub' 5 || true
+    pause 1 # settle: the rounds filled a tick later; no line says it
+    # (On keys: the gadget button is the middle mouse button, the weapon
+    # button Alt, r6/config/inputUserMappings.xml; the pilot binds neither.)
+    pgame pilot run tools/pilot/routines/launcher.pilot --keys rb=mouse2,y=alt >"$out/pilot-partner-launcher.log" 2>&1 &
+    holding=$!
+  fi
   # Hidden at once, or (the body not dressed yet then) when looked at again.
-  expect "arms: player [0-9]+'s own arms hidden(, $record drawn in its hand| again): [0-9]+ parts" 30
+  look_says ours "arms: player [0-9]+'s own arms hidden(, $record drawn in its hand| again): [0-9]+ parts" "$([ -n "$holding" ] && echo 8 || echo 30)" || true
   pause 2 # settle: the rebuilt body dressed and the weapon item's meshes streamed in before the picture; no line says when
-  closeup "pair-arms-$name-drawn"
+  # Hands to see, the item's, and none of its own under them; then the
+  # occasion: the arm was in its hand.
+  arms_show "^$record own 0 hands [1-9]" 4
+  [ "$arm" != mantis ] || blades_out
+  query in_hand arms
+  # shellcheck disable=SC2154 # (set by query)
+  [[ $in_hand != "$record "* ]] || drawn_arms=$((drawn_arms + 1))
+  closeup "pair-arms-$arm-drawn"
+  if [ -n "$holding" ]; then
+    wait "$holding" || note "partner pilot (launcher): $(tail -2 "$out/pilot-partner-launcher.log" | tr '\n' ' ')"
+  fi
   pcmd test arms holster
-  expect "arms: player [0-9]+'s own arms shown again: " 15
+  look_says ours "arms: player [0-9]+'s own arms shown again: " 15 || true
   pause 2 # settle: the holster's animation done before the picture; no line says when
-  closeup "pair-arms-$name-holstered"
+  arms_show '^none own [1-9][0-9]* hands 0 other 0 ' 4
+  closeup "pair-arms-$arm-holstered"
 }
 strikes=0
 arm_pair() {
-  local name=$1 record=$2 type=$3 group=$4
+  local name=$1 record=$2 type=$3
   # The partner's V up and whole before its next arm: the ganger it fought
   # shoots back, and in a session the pilot's "god on" does not hold (the
   # revive's Immortal override replaces it, Revive.reds Protect): after the
@@ -63,7 +140,6 @@ arm_pair() {
     expect_partner 'revive: our V is up, nothing of being down left' 20
     pause 2 # settle: the state machine past its death state (Revive.reds CheckUp's 2 s) before the arm is drawn; no line shows it
   fi
-  arm_look "$name" "$record" "$type" "$group"
   pat "$(spot test-field | awk '{ print $1 + 4, $2, $3, $4 }')"
   mark
   pmark
@@ -98,11 +174,24 @@ arm_pair() {
   note "$name: cuts $(since | grep -oE "outcomes: [0-9]+ loses part [0-9]+" | tr '\n' ' ')/ on the copy $(psince | grep -oE "outcomes: proxy [0-9]+'s body cut as its owner's: .*" | tr '\n' ' ')"
 }
 mkdir -p "$out"
-# The launcher: its look only (drawn in the left hand).
+# Every arm's look first, before any fight, the launcher last (its look
+# only: drawn in the left hand while its button is held).
+arm_look mantis Items.MantisBlades Cyb_MantisBlades holstered_mantis
+arm_look gorilla Items.StrongArms Cyb_StrongArms holstered_strong
+arm_look monowire Items.NanoWires Cyb_NanoWires holstered_nanowire
+# (Both immortal for it: let go wrongly it fires, at our V 2.5 m in front.)
+cmd god on
+pcmd god on
 arm_look launcher Items.ProjectileLauncher Cyb_Launcher holstered_launcher
-arm_pair mantis Items.MantisBlades Cyb_MantisBlades holstered_mantis
-arm_pair gorilla Items.StrongArms Cyb_StrongArms holstered_strong
-arm_pair monowire Items.NanoWires Cyb_NanoWires holstered_nanowire
+cmd god off
+pcmd god off
+happened "$drawn_arms" 'arm cyberware drawn in the hand of the partner on our screen'
+if [ ${#missed[@]} -gt 0 ]; then
+  fail "the arms' looks: ${#missed[@]} line(s) never said or arms not shown ($(printf '%s; ' "${missed[@]}")); the pictures are in $out"
+fi
+arm_pair mantis Items.MantisBlades Cyb_MantisBlades
+arm_pair gorilla Items.StrongArms Cyb_StrongArms
+arm_pair monowire Items.NanoWires Cyb_NanoWires
 # (e) A takedown with the arms out: asked of us, accepted, our NPC down.
 # The blades' arms in its look again: our copy built again with them first.
 mark

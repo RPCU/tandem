@@ -48,6 +48,10 @@ bool Paired(bool owns, float apart, bool claimed) {
   return !owns && !claimed && apart >= 0.f && apart <= kPairMetres;
 }
 
+bool YieldsSpot(std::uint32_t ours, std::uint32_t theirs, float seconds) {
+  return theirs != 0 && theirs < ours && seconds >= kSpotYields;
+}
+
 static_assert(kHeirMetres == regions::kKeep, "an heir is a player that would keep it");
 
 std::int32_t StreamedHeir(std::span<const float> distances) {
