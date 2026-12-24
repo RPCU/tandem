@@ -218,6 +218,8 @@ public class TandemVmTestComms {
       setting += 1;
     }
     let asks = TandemVmTestComms.Comms();
+    TandemVmSetStr("links", "");
+    TandemVmSetInt("link:2", 0);
     TandemVmSetInt("linkSetting", 1);
     TandemVmAssert(!asks.VmTestPress(2u), "not linked: no ping");
     TandemVmEqualStr(TandemVmGetStr("links"), "2 true", "asked");
