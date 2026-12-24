@@ -6,7 +6,16 @@ name: bench
 
 on:
   push:
-    paths: [bench/**, core/**, plugin/src/**, peer/sim/**, scripts/tandem/*Natives.reds, CMakeLists.txt, .github/workflows/bench.yaml]
+    paths:
+      [
+        bench/**,
+        core/**,
+        plugin/src/**,
+        peer/sim/**,
+        scripts/tandem/*Natives.reds,
+        CMakeLists.txt,
+        .github/workflows/bench.yaml,
+      ]
 
 permissions:
   contents: read

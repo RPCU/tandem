@@ -91,7 +91,9 @@ A test class named `TandemVmTestLive*` runs in one (redscript-vm
 
 A `TestRefuses*` test passes when the run fails (`Harsh.reds`: each harsh
 rule, tried). Each test runs in a process of its own, 300 s at most
-(`VM_TEST_SECONDS`): a crash or an endless loop is that test's failure.
+(`VM_TEST_SECONDS`): a crash or an endless loop is that test's failure. The
+script machine is made once and copied with the process, so each test starts
+on one nobody has touched (281 tests: 97 s before, 39 s since, 2026-12-24).
 
 ## The plugin under the scripts
 
@@ -127,8 +129,9 @@ living world. Without it they are skipped, and said.
 - **After every frame** (`VmBench.Check`), whatever the test: no finding of
   a referee, no degradation the bench's missing engine does not explain, the
   scripts and the engine's hook agree on the freeze, each vehicle the
-  session shows near our V has a body here within 10 s. And the living
-  world's own checks.
+  session shows near our V has a body here within 10 s, and one alone: a body
+  it had before is gone, or held by someone of ours, 10 s after another took
+  its place. And the living world's own checks.
 - `VM_LOG=1` prints the plugin's log. `VM_RULES=1` runs the ordinary tests
   on core's own rules in place of their copies: 20 fail for want of what
   their stub recorded or was told, none for another answer (2026-12-24, rc-041e).

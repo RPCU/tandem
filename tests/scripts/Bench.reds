@@ -88,6 +88,30 @@ public func VmKnows(id: Uint32) -> Bool {
   return false;
 }
 
+// The body it holds for each vehicle of the session, by id.
+@addMethod(TandemTraffic)
+public func VmHeld(ids: script_ref<array<Uint32>>, bodies: script_ref<array<EntityID>>) -> Void {
+  for car in this.m_cars {
+    if EntityID.IsDefined(car.body) {
+      ArrayPush(Deref(ids), car.id);
+      ArrayPush(Deref(bodies), car.body);
+    }
+  }
+}
+
+// A vehicle whose body became another: the one before, since when.
+public class VmBefore {
+  public let id: Uint32;
+  public let body: EntityID;
+  public let frames: Int32;
+}
+
+public class VmBodies {
+  public let ids: array<Uint32>;
+  public let bodies: array<EntityID>;
+  public let before: array<ref<VmBefore>>;
+}
+
 public class VmMissing {
   public let ids: array<Uint32>;
   public let since: array<Int32>;
@@ -234,5 +258,54 @@ public abstract class VmBench {
     }
     missing.ids = ids;
     missing.since = since;
+    VmBench.CheckReplaced(system, traffic);
+  }
+
+  // One vehicle, one body: when its body becomes another, the one before
+  // leaves the world within 10 s, unless someone of ours still holds it.
+  private static func CheckReplaced(system: ref<TandemSystem>, traffic: ref<TandemTraffic>) -> Void {
+    let bodies = TandemVmGet("bodies") as VmBodies;
+    if !IsDefined(bodies) {
+      bodies = new VmBodies();
+      TandemVmSet("bodies", bodies);
+    }
+    let ids: array<Uint32>;
+    let held: array<EntityID>;
+    traffic.VmHeld(ids, held);
+    let i = 0;
+    while i < ArraySize(bodies.ids) {
+      let now = ArrayFindFirst(ids, bodies.ids[i]);
+      if now >= 0 && NotEquals(held[now], bodies.bodies[i]) {
+        let before = new VmBefore();
+        before.id = bodies.ids[i];
+        before.body = bodies.bodies[i];
+        ArrayPush(bodies.before, before);
+      }
+      i += 1;
+    }
+    // (One we hold no body for now keeps its last: another may come.)
+    i = 0;
+    while i < ArraySize(ids) {
+      let known = ArrayFindFirst(bodies.ids, ids[i]);
+      if known >= 0 {
+        bodies.bodies[known] = held[i];
+      } else {
+        ArrayPush(bodies.ids, ids[i]);
+        ArrayPush(bodies.bodies, held[i]);
+      }
+      i += 1;
+    }
+    i = ArraySize(bodies.before) - 1;
+    while i >= 0 {
+      let before = bodies.before[i];
+      before.frames += 1;
+      let gone = !IsDefined(GameInstance.FindEntityByID(GetGameInstance(), before.body));
+      if gone || ArrayContains(held, before.body) || IsDefined(system.Leftovers().Find(before.body)) {
+        ArrayErase(bodies.before, i);
+      } else if before.frames == 300 {
+        VmBench.Found(s"vehicle \(before.id) has another body and the one before still stands, held by nobody");
+      }
+      i -= 1;
+    }
   }
 }

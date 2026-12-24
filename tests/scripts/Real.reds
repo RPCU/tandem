@@ -89,6 +89,12 @@ public class TandemVmTestRealStreet {
   // Our host's street of ten world cars; the guest walks off with it: cars
   // are handed over, and back as it returns.
   public static func TestCarsHandedOver() -> Void {
+    TandemVmTestRealStreet.HandedOver(3);
+  }
+
+  // (Each trip as long as the seed says: a hand-over at any point of the
+  // rounds our scripts make.)
+  private static func HandedOver(trips: Int32) -> Void {
     let system = VmBench.Start(1, new Vector4(0.0, 0.0, 0.0, 1.0));
     let guest = TandemBench.Partner("Pana", false);
     TandemBench.PartnerAt(guest, new Vector4(20.0, 0.0, 0.0, 1.0), 0.0, new Vector4(0.0, 0.0, 0.0, 0.0));
@@ -102,14 +108,14 @@ public class TandemVmTestRealStreet {
     let shared = ArraySize(TandemBench.PartnerCars(guest, false));
     TandemVmEqualInt(shared, 10, "the guest sees our ten cars");
     let trip = 0;
-    while trip < 3 {
+    while trip < trips {
       VmPlayerWalk.To(new Vector4(-60.0, 0.0, 0.0, 1.0), 60);
       TandemBench.PartnerAt(guest, new Vector4(70.0, 0.0, 0.0, 1.0), 0.0, new Vector4(0.0, 0.0, 0.0, 0.0));
-      VmBench.Seconds(8.0);
+      VmBench.Frames(240 + TandemVmRoll(60));
       TandemVmAssert(ArraySize(TandemBench.PartnerCars(guest, true)) == 10, s"trip \(trip): the guest runs the cars we left (\(ArraySize(TandemBench.PartnerCars(guest, true))) of 10)");
       VmPlayerWalk.To(new Vector4(50.0, 0.0, 0.0, 1.0), 60);
       TandemBench.PartnerAt(guest, new Vector4(-70.0, 0.0, 0.0, 1.0), 0.0, new Vector4(0.0, 0.0, 0.0, 0.0));
-      VmBench.Seconds(8.0);
+      VmBench.Frames(240 + TandemVmRoll(60));
       TandemVmAssert(ArraySize(TandemBench.PartnerCars(guest, true)) == 0, s"trip \(trip): and gives them back (\(ArraySize(TandemBench.PartnerCars(guest, true))) kept)");
       trip += 1;
     }
@@ -202,8 +208,49 @@ public class TandemVmTestRealStreet {
   }
 
   public static func TestHostileCarsHandedOver() -> Void {
-    TandemBench.NetBetweenNatives(1);
-    TandemVmTestRealStreet.TestCarsHandedOver();
+    TandemBench.NetBetweenNatives(5);
+    TandemVmTestRealStreet.HandedOver(6);
+  }
+
+  // The host leaves its parked cars to us, goes, and comes back three times
+  // with its own at the same places: ours stood on bodies we had made.
+  public static func TestTheirCarsLeftToUs() -> Void {
+    let host = TandemBench.Partner("Pana", true);
+    VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let still = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let visit = 0;
+    while visit < 3 {
+      TandemBench.PartnerAt(host, new Vector4(15.0, 0.0, 0.0, 1.0), 0.0, still);
+      VmBench.Seconds(3.0);
+      let i = 0;
+      while i < 8 {
+        TandemBench.PartnerCar(host, t"Vehicle.Test", new Vector4(8.0 * Cast<Float>(i) - 28.0, 9.0, 0.0, 1.0), 0.0, still, 1);
+        VmBench.Frames(1 + TandemVmRoll(20));
+        i += 1;
+      }
+      VmBench.Seconds(6.0);
+      TandemBench.PartnerAt(host, new Vector4(130.0, 0.0, 0.0, 1.0), 0.0, still);
+      VmBench.Frames(150 + TandemVmRoll(60));
+      let left = TandemBench.PartnerCars(host, true);
+      for id in left {
+        TandemBench.PartnerCarGone(host, id, 0);
+      }
+      TandemBench.PartnerAt(host, new Vector4(900.0, 0.0, 0.0, 1.0), 0.0, still);
+      VmBench.Seconds(6.0);
+      visit += 1;
+    }
+    // We walk off and come back: what stood out of our sight stands still.
+    TandemBench.PartnerAt(host, new Vector4(-60.0, 0.0, 0.0, 1.0), 0.0, still);
+    VmPlayerWalk.To(new Vector4(-90.0, 0.0, 0.0, 1.0), 60);
+    VmBench.Seconds(10.0);
+    VmPlayerWalk.To(new Vector4(0.0, 0.0, 0.0, 1.0), 60);
+    VmBench.Seconds(6.0);
+  }
+
+  public static func TestHostileTheirCarsLeftToUs() -> Void {
+    TandemBench.ReliableLag(150.0);
+    TandemBench.NetBetweenNatives(7);
+    TandemVmTestRealStreet.TestTheirCarsLeftToUs();
   }
 }
 

@@ -1486,10 +1486,10 @@ index 0000000..6aac5f3
 +    Ok(())
 +}
 diff --git a/shell/src/main.rs b/shell/src/main.rs
-index 7d0abb3..6106f4d 100644
+index 7d0abb3..486231a 100644
 --- a/shell/src/main.rs
 +++ b/shell/src/main.rs
-@@ -1,156 +1,390 @@
+@@ -1,156 +1,400 @@
 +// tandem spike: a headless test runner over a compiled final.redscripts bundle.
 +//
 +// Usage: redscript-sh BUNDLE TESTS_DIR [PREFIX...]
@@ -1661,6 +1661,17 @@ index 7d0abb3..6106f4d 100644
 +    let rules = std::env::var_os("VM_RULES").is_some();
 +    let report = std::env::var_os("VM_REPORT").is_some();
 +    let limit = std::env::var("VM_TEST_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(300u32);
++    // One machine for all, made once: each test's process (apart) starts with
++    // a copy of it nobody has touched. (Where no process could be made, the
++    // first takes it and the next makes its own.)
++    let errors = Rc::new(RefCell::new(Vec::<String>::new()));
++    let make = || {
++        let mut vm = VM::new(&pool);
++        native::register_natives(&mut vm, |str| println!("    log: {str}"));
++        stubs::register(&mut vm, errors.clone());
++        vm
++    };
++    let ready = RefCell::new(Some(make()));
 +    for (class, name, idx) in &tests {
 +        let short = name.split(';').next().unwrap_or(name);
 +        let label = format!("{class}.{short}");
@@ -1671,13 +1682,12 @@ index 7d0abb3..6106f4d 100644
 +            continue;
 +        }
 +        let run = || -> bool {
-+            let errors = Rc::new(RefCell::new(Vec::<String>::new()));
++            errors.borrow_mut().clear();
 +            let t = Instant::now();
 +            let told = Rc::new(RefCell::new(String::new()));
 +            let result = panic::catch_unwind(AssertUnwindSafe(|| {
-+                let mut vm = VM::new(&pool);
-+                native::register_natives(&mut vm, |str| println!("    log: {str}"));
-+                stubs::register(&mut vm, errors.clone());
++                let taken = ready.borrow_mut().take();
++                let mut vm = taken.unwrap_or_else(&make);
 +                if real || rules {
 +                    vm.set_plugin(plugin.clone());
                  }
