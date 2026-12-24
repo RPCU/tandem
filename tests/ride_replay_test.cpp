@@ -205,9 +205,12 @@ TEST_CASE("made up: a slow car's states lost while it drives on") {
   Vary("lost", ride::Lost);
 }
 
-TEST_CASE("every ride moment kept is judged by a case above") {
-  const std::vector<std::string> judged{"driven-elsewhere", "get-in", "normal",      "out-and-in",
-                                        "slow-motion",      "stalls", "stop-and-go", "wall"};
+TEST_CASE("every ride moment kept is judged by a case above or in walk_replay_test.cpp") {
+  std::vector<std::string> judged{"driven-elsewhere", "get-in", "normal",      "out-and-in",
+                                  "slow-motion",      "stalls", "stop-and-go", "wall"};
+  for (const char *walked : {"fight-run", "put-7m", "street", "v-few-steps", "walk"})
+    judged.push_back(walked);
+  std::ranges::sort(judged);
   std::vector<std::string> kept;
   for (const auto &file :
        std::filesystem::directory_iterator(std::string(TANDEM_TEST_DATA) + "/rides"))
