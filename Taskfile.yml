@@ -200,6 +200,7 @@ tasks:
     desc: "Every hook of the plugin in the engine says what it does without a session (`// alone:` above it; -- --list)"
     cmds:
       - python3 tools/check-hooks-alone.py {{.CLI_ARGS}}
+      - tests/tools_scripts_solo.sh
 
   scripts:solo:
     desc: "Alone, the game is the game's own: what our scripts do to the world with no session, every wrap and callback, on the plugin's own code, no game (-- PLACE-PART to pick; the plugin's Linux build comes from CI)"

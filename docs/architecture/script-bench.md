@@ -164,12 +164,22 @@ Kept, and judged against `tools/scripts-solo.known` (a line each, with its
 reason; one of a place that is no more fails, one not seen is said):
 
 - `game`: a function of the game called whose name does not say it reads
-  (Get, Is, Has, Find…), but for calls on an object our own code just made;
+  (Get, Is, Has, Find…), but for calls on an object our own code just made
+  that hand it nothing of the game's;
 - `field`: a field of an object of the game's written;
 - `engine`: an engine function the plugin asked for;
+- `hands`: a native of ours given an object of the game's, or an entity's id,
+  by a name that does not only ask: the plugin may act on its next frame,
+  which never comes here;
+- `unseen`: a place that never ran to its end;
 - `wrap`: a wrap that does not run the game's own exactly once, with the
   arguments it was given, and hand its answer on;
 - `session`: a session begun.
+
+Four faults planted on purpose (`tests/solo/Faults.reds`) and a place that
+never ends run beside the real ones each time: a machine that does not see one
+of them fails the check. Before the tick, a few of the other places run, for
+what they leave it to take up.
 
 `tools/scripts-solo.answers`: what a function of the game really answers,
 where a core rule behind a native acts on some values alone (a bike's seating

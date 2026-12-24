@@ -12,11 +12,16 @@ tools/scripts-solo.known, a line each with its reason:
     game    a function of the game that does not only read
     field   a field of an object of the game's, written
     engine  an engine function the plugin asked for
+    hands   a native of ours given an object of the game's, or its id, by a name
+            that does not only ask: the plugin may act on its next frame
+    unseen  the place never ran to its end: nothing of it is known
     wrap    a wrap that does not run the game's own once, with the arguments
             it was given, and hand its answer on
     session it begins a session
     PLACE   Class.Method, or a pattern (*)
 A line of a place that is no more fails too; one not seen this time is said.
+Beside the real places run those of tests/solo/Faults.reds, each a fault on
+purpose: one the machine does not see fails the check.
 
 Usage: tools/scripts-solo.py [--places] [--raw] [PLACE-PART]
   --places  the list given to the script machine
@@ -39,6 +44,16 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts/tandem"
 KNOWN = ROOT / "tools/scripts-solo.known"
 ANSWERS = ROOT / "tools/scripts-solo.answers"
+FAULTS = ROOT / "tests/solo"
+# What each planted fault must be seen as; the last does nothing.
+PLANTED = {
+    "OnOrder": ("game", "VehicleObject.ToggleHorn"),
+    "OnPanel": ("game", "inkWidget.Reparent"),
+    "OnDispose": ("hands", "TandemWheels.Dispose"),
+    "OnField": ("field", "StimuliEvent.radius"),
+    "OnNever": ("unseen", "it never ran to its end"),
+    "OnQuiet": None,
+}
 # What the game calls of our own classes, beside `cb func`: the methods of its
 # bases it knows by name, and a system's handler of a request (REQUEST).
 CALLED = r"On(Attach|Detach|Restored|PlayerAttach|PlayerDetach|Apply|Load|Reload|Initialize|Uninitialize)|Call|IsSavingLocked"
@@ -103,7 +118,7 @@ class Places:
 
     def lines(self, own, wraps):
         unique = lambda items: list(dict.fromkeys(items))
-        return [f"added {a}" for a in unique(self.added)] + [f"known {x}" for x in self.answers] + own + [f"wrap {w}" for w in (unique(self.wraps) if wraps else [])]
+        return [f"added {a}" for a in unique(self.added)] + [f"known {x}" for x in self.answers] + own + [f"{'wrap' if wraps else 'mix wrap'} {w}" for w in unique(self.wraps)]
 
 
 def ask(*command, **env):
@@ -144,10 +159,9 @@ def machine():
 def run(env, lines, only):
     """What the script machine saw, by lines: (kind, place, what, times, within)."""
     with tempfile.TemporaryDirectory() as tmp:
-        (Path(tmp) / "none").mkdir()
         (Path(tmp) / "places").write_text("\n".join(lines) + "\n")
         env = {**env, "VM_SOLO_RUNS": os.environ.get("TANDEM_SOLO_RUNS", "200"), "VM_SOLO_ONLY": only}
-        done = subprocess.run([env["TANDEM_SOLO_VM"], env["TANDEM_SOLO_BUNDLE"], f"{tmp}/none", "--solo", f"{tmp}/places"], env=env, capture_output=True, text=True)
+        done = subprocess.run([env["TANDEM_SOLO_VM"], env["TANDEM_SOLO_BUNDLE"], str(FAULTS), "--solo", f"{tmp}/places"], env=env, capture_output=True, text=True)
     if done.returncode:
         sys.exit(f"the script machine ended {done.returncode}: {done.stderr.strip()[-600:]}")
     return [line.split("\t") for line in done.stdout.splitlines() if line.count("\t") == 4], [line for line in done.stdout.splitlines() if line.count("\t") != 4]
@@ -163,6 +177,7 @@ def main(argv):
         return 0
     env = machine()
     seen, givers, asked = [], collections.defaultdict(list), places.of(first)
+    asked += [f"own TandemSoloFaults.{name}" for name in PLANTED if not only]
     wraps = True
     while asked or wraps:
         some, odd = run(env, places.lines(asked, wraps), only)
@@ -200,7 +215,22 @@ def known():
     return rules
 
 
+def missed(seen):
+    """The planted faults the machine did not see, or the quiet one it did."""
+    out = []
+    for name, fault in PLANTED.items():
+        rows = {(kind, what) for kind, place, what, _, _ in seen if place == f"TandemSoloFaults.{name}"}
+        if any(kind == "ran" and place == f"TandemSoloFaults.{name}" and times == "0" for kind, place, _, times, _ in seen):
+            rows.add(("unseen", "it never ran to its end"))
+        done = {r for r in rows if r[0] in ("game", "field", "engine", "hands", "wrap", "session", "unseen")}
+        if done != ({fault} if fault else set()):
+            out.append(name)
+    return out
+
+
 def judge(seen, only):
+    blind = missed(seen) if not only else []
+    seen = [row for row in seen if not row[1].startswith("TandemSoloFaults.")]
     rules, used = known(), set()
     bad = collections.defaultdict(list)
     ran, dead = 0, []
@@ -209,9 +239,14 @@ def judge(seen, only):
             ran += times != "0"
             if times == "0":
                 dead.append(place)
+                rule = next((i for i, r in enumerate(rules) if r[0] == "unseen" and fnmatch.fnmatchcase(place, r[1])), None)
+                if rule is None:
+                    bad[("unseen", "it never ran to its end")].append((place, ""))
+                else:
+                    used.add(rule)
         elif kind == "missing":
             bad[(kind, "no such method: renamed?")].append((place, ""))
-        elif kind in ("game", "field", "engine", "wrap", "session"):
+        elif kind in ("game", "field", "engine", "hands", "wrap", "session"):
             rule = next((i for i, r in enumerate(rules) if r[0] == kind and fnmatch.fnmatchcase(place, r[1]) and fnmatch.fnmatchcase(what, r[2])), None)
             if rule is None:
                 bad[(kind, what)].append((place, within))
@@ -228,9 +263,15 @@ def judge(seen, only):
     gone = [r for r in idle if not any(fnmatch.fnmatchcase(p, r[1]) for p in everywhere)]
     for r in idle:
         print(f"scripts:solo: {KNOWN.name}: {'no such place any more' if r in gone else 'not seen this time, still needed?'}: {r[0]} {r[1]} {r[2]}")
+    # The holes: what no run, or not every run, went through.
     if dead:
-        print(f"scripts:solo: never ran to its end, so not seen: {', '.join(dead)}")
-    if bad or gone:
+        print(f"scripts:solo: {len(dead)} place(s) never ran to the end, so not seen: {', '.join(dead)}")
+    halves = {p: f"{p} ({n}: {why[:60]})" for kind, p, why, n, _ in seen if kind == "left" and p not in dead}
+    if halves:
+        print(f"scripts:solo: {len(halves)} place(s) with runs left halfway: {', '.join(halves.values())}")
+    for name in blind:
+        print(f"scripts:solo: BLIND: the fault planted in TandemSoloFaults.{name} was not seen as {PLANTED[name]}")
+    if bad or gone or blind:
         print(f"scripts:solo: {len(bad)} thing(s) done to the world with nobody to play with, {ran} places run", file=sys.stderr)
         return 1
     print(f"scripts:solo: alone, {ran} places of ours leave the game to itself but for {len(rules)} known lines")
