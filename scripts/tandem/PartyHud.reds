@@ -955,8 +955,15 @@ public class TandemPartyHud {
     return Equals(call.callPhase, questPhoneCallPhase.IncomingCall) || Equals(call.callPhase, questPhoneCallPhase.StartCall);
   }
 
-  // The dialogue choice hub is up (dialogWidgetGameController's blackboard).
+  // The dialogue choice hub is up: dialogWidgetGameController's blackboard, or
+  // one of ours its widget holds, which the board loses at once (the list
+  // stayed full beside it, hud-layout 2026-12-24).
   private func Choices() -> Bool {
+    let story = TandemStorySystem.Get(this.m_game);
+    let dialogue = IsDefined(story) ? story.Dialogue() : null;
+    if IsDefined(dialogue) && dialogue.HoldsHub() {
+      return true;
+    }
     let board = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UIInteractions);
     if !IsDefined(board) {
       return false;
