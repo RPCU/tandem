@@ -7,7 +7,8 @@
 # the harness with stand-in games called "a" ended the real a's mock player
 # in the middle of a proof (2026-12-24 06:43).
 peers_file=${XDG_CACHE_HOME:-$HOME/.cache}/tandem/peers/$instance
-peer_start() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | awk '{ print $20 }'; }
+# (Nothing for one that ended and that nobody has collected yet.)
+peer_start() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | awk '$1 != "Z" { print $20 }'; }
 # peers_alive: "PID START" of those that still run.
 peers_alive() {
   local pid start
