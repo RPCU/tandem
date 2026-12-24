@@ -20,7 +20,9 @@
   Recordings are not in git: a scenario's `--replay FILE` or
   `--play-session FILE` missing from the worktree is linked from the
   machine's shared copy, `~/.cache/tandem/recordings/NAME`
-  (`tools/scenario.sh` `recordings_here`), else the scenario fails.
+  (`tools/scenario.sh` `recordings_here`), else the scenario fails; a
+  scenario's `play NAME` takes `NAME.tplay` from there too, and plays
+  synthetic motion when neither has it.
   The `npcs-host` scenario spawns its own gangers first
   (`tools/game.sh cmd npc spawn [N]`). Tested on Linux by
   `tests/peer_replay.sh` (part of `task test`).

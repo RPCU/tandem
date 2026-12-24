@@ -627,6 +627,14 @@ helps:
 - The partner of a two-game scenario leaves, is reset and goes to the test
   field while our game resets (`partner_early`), so its join arrives at once;
   anything not done there is done as before in `partner_join`.
+- The mock player must be of the DLL's build (`mock_fits`, before the first
+  mock starts): the version in `build/linux/peer/tandem-peer` against the
+  game log's `tandem VERSION loaded`. Refused, `STAGING FAILED` with both
+  versions, when `core/` or `vendor/` differs between the two commits, when
+  `peer/` does and the mock's is not the later, or when a commit is not
+  known here; a difference in scripts, docs or `plugin/` alone passes.
+  Changes built before their commit do not show. `# mock of another build`
+  in a scenario turns it off.
 - `task tools:test` runs these steps on folders that answer as games do.
 
 **Traps** (`tools/scenarios-traps.py`, in `task scenarios:check` and CI):

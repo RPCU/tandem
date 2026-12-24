@@ -317,6 +317,48 @@ done
   exit 1
 }
 echo "ok: a sweep's second try"
+# The mock player is of the deployed DLL's build: refused before it starts
+# when its core is not the DLL's, whatever the names say of scripts and docs.
+sc meets-mock - <<'S'
+ensure host
+peer join 192.0.2.1:27450 --mode idle
+S
+sc meets-old-mock - <<'S'
+# mock of another build
+ensure host
+peer join 192.0.2.1:27450 --mode idle
+S
+commit() { # FILE: a commit that changes it; its name
+  (cd "$box/tree" && mkdir -p "$(dirname "$1")" && echo "$RANDOM" >>"$1" && git add -A &&
+    git -c user.name=t -c user.email=t@example.com -c core.hooksPath=/dev/null commit -qm "$1" && git rev-parse --short=7 HEAD)
+}
+mock() { # SHA: a mock player of that build
+  mkdir -p "$box/tree/build/linux/peer"
+  printf '#!/usr/bin/env bash\n# 0.4.0+%s\n' "$1" >"$box/tree/build/linux/peer/tandem-peer"
+  chmod +x "$box/tree/build/linux/peer/tandem-peer"
+  rm -f "$box/tree/.cache/instances/a/mock-build"
+}
+deployed() { # SHA: said in an older log than the game's own (one moved on at 10 MB)
+  local log=$box/a/game/red4ext/logs/tandem-2026-01-01-00-00-00.0.log
+  echo "[2026-01-01 00:00:00.000] [info    ] [     1] [tandem] tandem 0.4.0+$1 loaded (protocol 1)" >"$log"
+  touch -d '2026-01-01' "$log"
+}
+core_old=$(commit core/a.cpp) core_new=$(commit core/a.cpp) docs=$(commit docs/ARCHITECTURE.md) peer=$(commit peer/a.cpp)
+deployed "$core_new"
+mock "$core_old"
+check meets-mock "FAIL: the mock player is tandem 0.4.0\\+$core_old, the deployed DLL 0.4.0\\+$core_new: core or vendor differs" '^  STAGING FAILED \('
+check meets-old-mock 'mock player: join' '^  PASS \('
+mock "$core_new"
+check meets-mock 'mock player: join' '^  PASS \('
+mock "$docs"
+check meets-mock "mock player 0.4.0\\+$docs, DLL 0.4.0\\+$core_new: the same core" '^  PASS \('
+mock "$peer"
+check meets-mock "mock player 0.4.0\\+$peer, DLL 0.4.0\\+$core_new: the same core" '^  PASS \('
+deployed "$peer"
+mock "$docs"
+check meets-mock "peer differs and the mock's is not the later one" '^  STAGING FAILED \('
+mock 0123456
+check meets-mock 'a commit not known here' '^  STAGING FAILED \('
 # (Last: each ends our game's process.)
 check dies-at-the-end "FAIL: the game no longer plays at the scenario's end" '^  FAILED \('
 exe a
