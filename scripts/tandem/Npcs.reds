@@ -336,6 +336,8 @@ public class TandemNpcs {
   // Those of them faded out with their brain off (HoldBack), never hidden
   // for good: brought back when the session ends (ShowHeldBack).
   private let m_fadedIds: array<EntityID>;
+  // Those of them found fighting though held back (CheckCalm), said once.
+  private let m_heldActs: array<EntityID>;
   // Of those, the ones our V may talk to (a side character in its dialogue,
   // faded rather than hidden for good: Suppress), those lent to our V near
   // them now and the proxy that stood in for each (0: none), when last
@@ -1023,6 +1025,7 @@ public class TandemNpcs {
     this.m_scaling.End();
     ArrayClear(this.m_hiddenIds);
     ArrayClear(this.m_fadedIds);
+    ArrayClear(this.m_heldActs);
     ArrayClear(this.m_lendable);
     ArrayClear(this.m_lentIds);
     ArrayClear(this.m_lentProxies);
@@ -1426,10 +1429,28 @@ public class TandemNpcs {
     // which the session's end would wake and fade in (ShowHeldBack).
     let d = ArraySize(this.m_fadedIds) - 1;
     while d >= 0 {
-      if !IsDefined(GameInstance.FindEntityByID(this.m_game, this.m_fadedIds[d])) {
+      let held = GameInstance.FindEntityByID(this.m_game, this.m_fadedIds[d]) as ScriptedPuppet;
+      if !IsDefined(held) {
+        ArrayRemove(this.m_heldActs, this.m_fadedIds[d]);
         ArrayErase(this.m_fadedIds, d);
+      } else {
+        this.CheckCalm(held, this.m_fadedIds[d]);
       }
       d -= 1;
+    }
+  }
+
+  // One held back in the world fights on, or again, its brain off (its
+  // behaviour runs on without the AI component, research npcs.md §13.154):
+  // put at rest once more, said once a body.
+  private func CheckCalm(held: ref<ScriptedPuppet>, id: EntityID) -> Void {
+    if held.IsDead() || ArrayContains(this.m_lentIds, id) || !NPCPuppet.IsInCombat(held) {
+      return;
+    }
+    TandemProxies.Pacify(held);
+    if !ArrayContains(this.m_heldActs, id) {
+      ArrayPush(this.m_heldActs, id);
+      TandemDegraded.Fallback("held back acts", s"our own \(TandemNames.Of(held.GetRecordID())) (\(EntityID.ToDebugString(id))) is in combat though held back: put at rest again");
     }
   }
 
