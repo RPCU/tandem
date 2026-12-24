@@ -309,6 +309,13 @@ void Endpoint::NoteGroup(std::vector<SessionEvent> &out) {
   out.push_back(events::RegionsChanged{.linked = std::move(linked), .leader = leader});
 }
 
+void Endpoint::NoteGroupHeard(std::vector<SessionEvent> &out) {
+  for (const auto &[id, info] : m_players)
+    if (!m_away.contains(id) && !m_links.Named(id))
+      return;
+  NoteGroup(out);
+}
+
 void Endpoint::PinNpc(proto::NpcId npc) {
   if (m_tracer)
     m_tracer->Invoke("PinNpc", {TraceNumber(npc)});

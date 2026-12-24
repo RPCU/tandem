@@ -401,6 +401,35 @@ def self_check():
     assert mark_problems(phone) and not mark_problems([phone[0], phone[2], phone[1]])
 
 
+HAPPENED = ROOT / "tools/scenarios-happened.known"
+
+
+def uncounted(folder=ROOT / "tools/scenarios"):
+    """The scenarios that never count what they are about (`happened N WHAT`,
+    in the file or the one it sources): a pass of theirs may have judged
+    nothing."""
+    out = set()
+    for path in sorted(folder.glob("*.sh")):
+        text, seen = path.read_text(), {path.name}
+        while (more := re.search(r"^\s*(?:source|\.) tools/scenarios/(\S+\.sh)", text, re.M)) and more[1] not in seen and (folder / more[1]).exists():
+            seen.add(more[1])
+            text = re.sub(r"^\s*(?:source|\.) tools/scenarios/\S+", "", text, flags=re.M) + "\n" + (folder / more[1]).read_text()
+        if not re.search(r"^ *happened ", text, re.M):
+            out.add(path.stem)
+    return out
+
+
+def warn_uncounted():
+    """A warning, no refusal: those the list does not hold (older than the
+    rule; it only shrinks), and those it still holds though they count now."""
+    known = {line for line in HAPPENED.read_text().split("\n") if line and not line.startswith("#")}
+    now = uncounted()
+    for name in sorted(now - known):
+        print(f"tools/scenarios/{name}.sh: warning: a pass does not say that its subject happened: `happened N WHAT` (testing.md)", file=sys.stderr)
+    for name in sorted(known - now):
+        print(f"{HAPPENED.relative_to(ROOT)}: warning: {name} counts now, or is gone: take it out", file=sys.stderr)
+
+
 def main() -> int:
     self_check()
     literals = set()
@@ -483,6 +512,7 @@ def main() -> int:
     for problem in found:
         print(problem, file=sys.stderr)
     problems += len(found)
+    warn_uncounted()
     if problems:
         print(f"scenarios-check: {problems} problem(s)", file=sys.stderr)
         return 1

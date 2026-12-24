@@ -462,6 +462,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-dismemberment-guard", "the guard against an engine crash when an NPC is removed");
     this.Text("Tandem-Degraded-Id-slide-guard", "the guard against an engine crash when an NPC is seated in a car");
     this.Text("Tandem-Degraded-Id-vehicle-teleport-guard", "the guard against an engine crash when a car is moved as it appears or goes");
+    this.Text("Tandem-Degraded-Id-vehicle-camera-guard", "the guard against an engine crash when the car you sit in is gone");
+    this.Text("Tandem-Degraded-Id-seat-lost", "getting out of a car that is gone");
     this.Text("Tandem-Degraded-Id-kinematic-force-guard", "the guard against a physics crash on a held car or prop");
     this.Text("Tandem-Degraded-Id-targeting-guard", "the guard against an engine crash as a game loads");
     this.Text("Tandem-Degraded-Id-scripts-natives", "tandem's scripts of the same release as its DLL (install both again)");
@@ -550,6 +552,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-landing-returned", "a jump whose ground never loaded: you were put back where you stood before, or beside your partner");
     this.Text("Tandem-Degraded-Id-world-stopped", "a running world: the game stopped your world's time (not a menu), co-op waits for it");
     this.Text("Tandem-Degraded-Id-world-still", "a running world: your world's time stands still and the game does not say why, co-op waits for it");
+    this.Text("Tandem-Degraded-Id-host-clock", "the host's exact time (its line does not answer yet: movements can show late)");
     this.Text("Tandem-Degraded-Id-menu-stop-left", "a shop's screen that left without closing still stopped your world: started again by hand");
     this.Text("Tandem-Degraded-Id-screen-not-closed", "you were moved while a screen that would not close was open");
     this.Text("Tandem-Degraded-Id-police-not-spawned", "a police unit could not appear");
@@ -1311,6 +1314,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-dismemberment-guard", "la protection contre un plantage du moteur quand un PNJ est retiré");
     this.Text("Tandem-Degraded-Id-slide-guard", "la protection contre un plantage du moteur quand un PNJ est assis dans une voiture");
     this.Text("Tandem-Degraded-Id-vehicle-teleport-guard", "la protection contre un plantage du moteur quand une voiture est déplacée au moment où elle apparaît ou disparaît");
+    this.Text("Tandem-Degraded-Id-vehicle-camera-guard", "la protection contre un plantage du moteur quand la voiture où vous êtes disparaît");
+    this.Text("Tandem-Degraded-Id-seat-lost", "sortir d'une voiture qui a disparu");
     this.Text("Tandem-Degraded-Id-kinematic-force-guard", "la protection contre un plantage de la physique sur une voiture ou un objet tenu");
     this.Text("Tandem-Degraded-Id-targeting-guard", "la protection contre un plantage du moteur au chargement d'une partie");
     this.Text("Tandem-Degraded-Id-scripts-natives", "les scripts de tandem de la même version que sa DLL (réinstaller les deux)");
@@ -1399,6 +1404,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-landing-returned", "un saut dont le sol ne s'est jamais chargé : vous avez été remis là où vous étiez avant, ou près de votre partenaire");
     this.Text("Tandem-Degraded-Id-world-stopped", "un monde qui tourne : le jeu a arrêté le temps de votre monde (pas un menu), la coop l'attend");
     this.Text("Tandem-Degraded-Id-world-still", "un monde qui tourne : le temps de votre monde est figé et le jeu ne dit pas pourquoi, la coop l'attend");
+    this.Text("Tandem-Degraded-Id-host-clock", "l'heure exacte de l'hôte (sa ligne ne répond pas encore : les mouvements peuvent s'afficher en retard)");
     this.Text("Tandem-Degraded-Id-menu-stop-left", "un écran de magasin parti sans se fermer arrêtait encore votre monde : relancé à la main");
     this.Text("Tandem-Degraded-Id-screen-not-closed", "vous avez été déplacé alors qu'un écran qui refusait de se fermer était ouvert");
     this.Text("Tandem-Degraded-Id-police-not-spawned", "une unité de police n'a pas pu apparaître");

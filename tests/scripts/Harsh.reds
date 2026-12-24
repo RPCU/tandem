@@ -198,6 +198,29 @@ public class TandemVmTestLive {
     TandemVmTestLive.Frames(30);
   }
 
+  // "bodies watch": a body's arrival is said once, when it is there.
+  public static func TestABodysArrivalIsSaidOnce() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    system.WatchBodies(true);
+    let spec = new DynamicEntitySpec();
+    spec.recordID = t"Vehicle.Test";
+    spec.position = new Vector4(4.0, 0.0, 0.0, 1.0);
+    let kept = new TandemHarshCount();
+    TandemVmSet("system:Kept", kept);
+    kept.body = TandemEntities.Create(spec);
+    let entities = GameInstance.GetDynamicEntitySystem();
+    TandemVmEqualInt(system.BodiesWaiting(), 1, "asked, not here");
+    TandemVmTestLive.Frames(10);
+    TandemVmEqualInt(system.BodiesWaiting(), 0, "here: said, and forgotten");
+    let asked = new TandemAsked();
+    asked.id = kept.body;
+    asked.at = 1.0;
+    TandemVmAssert(StrContains(TandemEntities.ArrivalLine(asked, entities, 1.5), " came 0.5"), TandemEntities.ArrivalLine(asked, entities, 1.5));
+    entities.DeleteEntity(kept.body);
+    TandemVmAssert(!StrContains(TandemEntities.ArrivalLine(asked, entities, 1.5), " came "), "deleted: it never came");
+  }
+
   // The id at once, the body frames later, attached later still.
   public static func TestABodyComesLater() -> Void {
     VmScene.Reset();
@@ -207,7 +230,9 @@ public class TandemVmTestLive {
     let entities = GameInstance.GetDynamicEntitySystem();
     TandemVmAssert(EntityID.IsDefined(kept.body), "an id at once");
     TandemVmAssert(entities.IsSpawning(kept.body) && !IsDefined(entities.GetEntity(kept.body)), "no body yet");
-    TandemVmTestLive.Frames(2);
+    TandemVmTestLive.Frames(6);
+    TandemVmAssert(entities.IsSpawning(kept.body), "0.2 s on: none yet (0.23 s, the game's median)");
+    TandemVmTestLive.Frames(1);
     let body: wref<Entity> = entities.GetEntity(kept.body);
     TandemVmAssert(IsDefined(body) && !body.IsAttached(), "a body, not attached");
     TandemVmTestLive.Frames(2);
@@ -248,7 +273,7 @@ public class TandemVmTestLive {
     TandemVmSet("system:Kept", kept);
     kept.body = TandemHarshCount.SpawnAndForget();
     let i = 0;
-    while i < 10 && !TandemHarshCount.Horn(kept.body) {
+    while i < 20 && !TandemHarshCount.Horn(kept.body) {
       TandemVmTestLive.Frames(1);
       i += 1;
     }

@@ -195,6 +195,18 @@ asker                    host (Table)                    asked
   (`Keeper::Judge`, `ready`); a trade no line speaks of is refused after
   60 s, one of ours never for being slow.
 
+  **Which item** (`Trade.reds` `Ours`): a line names a unique item by record
+  and seed, its id by those and a running number that no copy made again
+  shares (`loot.md` §13.482), so it is looked for in the inventory. Of
+  several of one record and seed, the one whose stats and parts differ
+  least from the line; of two just as near, one not worn, then the first
+  (nothing the trade carries tells them apart). One V changed since (an
+  upgrade) is still that item: given. A traded item of a seed the receiver
+  holds already (co-op gives each player a copy) comes in under the next
+  free seed (`NewId`): the V's record and the table keep one item per
+  record and seed. Its stats and parts are the giver's; what the game rolls
+  from the seed alone may differ. Our own given back keeps its seed.
+
   What stays open, as before 0.5.0: G never back in that session, or its
   side sold before it is settled (`Trade-LeftShort`): G has the sword still
   or its price, O has it too, and
@@ -207,7 +219,9 @@ asker                    host (Table)                    asked
   slots, once the game's save locks allow it, at most one per 5 minutes,
   none once a save of the game was written since the trade (10 s after it
   or later: one under way as it was made holds nothing of it), none if the
-  session ends first. Nothing in
+  session ends first. Eddies alone are a trade as any. Why none is asked for yet is
+  in the log, once a trade (`trade: no autosave yet: …`: a lock and which, the
+  5 minutes, the game's refusal); a test game says that it never saves. Nothing in
   between can double more than that: `tests/trade_keeper_test.cpp` plays
   20,000 seeded orders of deaths, lost links, failed writes, repeats and
   solo play against a count of both items, and against the same orders as
@@ -252,18 +266,18 @@ party gone silent is answered as an unmet price is, its reason `Gone`.
 
 ## Where it is
 
-| What                                                                           | Where                                                                                                                                                                                      |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The table and the seat (rules, healing)                                        | `core/include/tandem/trade.hpp`, `core/src/trade.cpp`                                                                                                                                      |
-| Routing, the applied-once ledger, closing on leave / down / epoch              | `core/src/endpoint.cpp` (`SendTrade`, `RouteTrade`, `HearTrade`)                                                                                                                           |
-| Our seat for the scripts                                                       | `plugin/src/trade_natives.cpp` (`TandemTrade`), `plugin/src/trade.cpp`                                                                                                                     |
-| Prompt, request, table, tradable rule, applying the commit, the screen's wraps | `scripts/tandem/Trade.reds`                                                                                                                                                                |
-| Tests                                                                          | `tests/trade_test.cpp`: every step with a message lost, repeated, or a player gone; over loopback with real endpoints, a vanish at each step, down, a fast travel, and 25 % loss both ways |
-| A trade over a crash (the record's lines, what a return settles)               | `core/src/trade_keeper.cpp`, `core/include/tandem/trade_line.hpp`, `Trade.reds` (`KeepAgreement`, `SettleLeft`), `tests/trade_keeper_test.cpp`                                             |
-| The escrow (held, given back, settled)                                         | `core/src/trade.cpp` (`Seat`, `Settle`), `Trade.reds` (`StillHeld`, `Hold`, `GiveBack`, `Apply`), `VRecord.reds` (`SnapHeld`)                                                              |
-| Mock player                                                                    | `--trade-offer`, `--trade-accept`, `--trade-give RECORD[:N],…`, `--trade-money N`, `--trade-asks N`                                                                                        |
-| In game without the screen                                                     | `tools/game.sh cmd trade [ask [PLAYER] \| accept \| decline \| give RECORD [N] \| back RECORD [N] \| money N \| asks N \| agree \| still \| cancel]`                                       |
-| Scenario                                                                       | `trade-peer` (as a guest, so nothing reaches a save); `phone-trade` (from the phone, 40 m apart, as a guest); `trade-crash` (our game killed after the commit, settled at its return)      |
+| What                                                                           | Where                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The table and the seat (rules, healing)                                        | `core/include/tandem/trade.hpp`, `core/src/trade.cpp`                                                                                                                                                                                           |
+| Routing, the applied-once ledger, closing on leave / down / epoch              | `core/src/endpoint.cpp` (`SendTrade`, `RouteTrade`, `HearTrade`)                                                                                                                                                                                |
+| Our seat for the scripts                                                       | `plugin/src/trade_natives.cpp` (`TandemTrade`), `plugin/src/trade.cpp`                                                                                                                                                                          |
+| Prompt, request, table, tradable rule, applying the commit, the screen's wraps | `scripts/tandem/Trade.reds`                                                                                                                                                                                                                     |
+| Tests                                                                          | `tests/trade_test.cpp`: every step with a message lost, repeated, or a player gone; over loopback with real endpoints, a vanish at each step, down, a fast travel, and 25 % loss both ways                                                      |
+| A trade over a crash (the record's lines, what a return settles)               | `core/src/trade_keeper.cpp`, `core/include/tandem/trade_line.hpp`, `Trade.reds` (`KeepAgreement`, `SettleLeft`), `tests/trade_keeper_test.cpp`                                                                                                  |
+| The escrow (held, given back, settled)                                         | `core/src/trade.cpp` (`Seat`, `Settle`), `Trade.reds` (`StillHeld`, `Hold`, `GiveBack`, `Apply`), `VRecord.reds` (`SnapHeld`)                                                                                                                   |
+| Mock player                                                                    | `--trade-offer`, `--trade-accept`, `--trade-give RECORD[:N],…` (`#SEED` after a record: a unique item), `--trade-money N`, `--trade-asks N`                                                                                                     |
+| In game without the screen                                                     | `tools/game.sh cmd trade [ask [PLAYER] \| accept \| decline \| give RECORD [N] \| back RECORD [N] \| money N \| asks N \| agree \| still \| cancel]`, `trade own RECORD SEED` (a unique item into our pack)                                     |
+| Scenario                                                                       | `trade-peer` (as a guest, so nothing reaches a save); `phone-trade` (from the phone, 40 m apart, as a guest); `trade-crash` (our game killed after the commit, settled at its return), `trade-crash-gear` (the same with a pistol for a jacket) |
 
 ## Not verified, in the order to check
 
