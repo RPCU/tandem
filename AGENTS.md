@@ -76,6 +76,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task package`                     | the release zip and its symbols zip (`build/package/`)       |
 | `task release:check`               | a built release zip: layout, files, versions, symbols        |
 | `task ccache:stats`                | this machine's compiler cache: size, hits (`:clear` empties) |
+| `task re:ground -- …`              | ground under a spot, from the game's collision (opt-in Wine) |
 | `task re:sectors -- …`             | placed nodes in the game's sectors (opt-in Wine: tools/re)   |
 | `task patch:diff -- OLD NEW`       | what a game patch changed for tandem: checks, hashes, RTTI   |
 
@@ -263,7 +264,10 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   `TandemStreaming` queue (`QueuePoint`, `QueueObject`) to the tick.
   `tools/scripts-threads.py` (`task threads:check`, run by `scripts:check`
   and CI) follows every call a hook makes and refuses a write to a script
-  object that is not the hook's own; `-- --list` shows each hook. A hook
+  object that is not the hook's own; `-- --list` shows each hook. In an AI
+  or `DamageSystem` wrap no comment excuses a handle, String or array
+  written on a shared object (a shot's target): two writers release its
+  old value twice (research `re.md` §13.463). A hook
   that must act in place says why in the comment above it:
   `// game thread only: <how it was proven>` or
   `// job thread safe: <why>`. `tools/scripts-threads.known` holds the

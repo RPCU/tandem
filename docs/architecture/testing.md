@@ -20,7 +20,7 @@
 | co-op menu | the settings page's arrays aligned, one short page (no groups, at most 10 rows, the host's rules among them), each row's label and description in English and French, keys the plugin takes, no duplicate or vanilla-looking entry (`tools/menu-check.py`) | `task menu:check` |
 | scripts outside the game | `tests/scripts/*.reds` run in redscript-vm over the game's bundle with ours: script classes, stubbed natives, faked game classes (below) | `task scripts:test` |
 | logic | no new script function full of decisions: a rule of 6 decisions or more, or one mixed with game calls of 10, fails unless it says why (`tools/scripts-logic.py`; `.known`: the older ones, only shrinking; `-- --report`: the measurement) | `task logic:check` |
-| threads | every script hook that may run on a job thread (per-entity, component and persistent-state wraps, `cb func`s (ours too, added to an entity class), lifecycle methods, `Entity/*` callbacks, AI and behaviour-task wraps, `DamageSystem` wraps, player state machine states) and all it calls: reads, the wrapped method, natives; no write to a system's state, but a function's own scalars it says are safe (`// job thread safe:`) (`tools/scripts-threads.py`; `.known`: 66 hooks older than the check, unproven, each with the thread probe's call) | `task threads:check` |
+| threads | every script hook that may run on a job thread (per-entity, component and persistent-state wraps, `cb func`s (ours too, added to an entity class), lifecycle methods, `Entity/*` callbacks, AI and behaviour-task wraps, `DamageSystem` wraps, player state machine states) and all it calls: reads, the wrapped method, natives; no write to a system's state, but a function's own scalars it says are safe (`// job thread safe:`); in AI and `DamageSystem` wraps, whatever their comment says, no write of a handle, a String or an array of a shared object (`tools/scripts-threads.py`; `.known`: 66 hooks older than the check, unproven, each with the thread probe's call) | `task threads:check` |
 | clocks | no script time read on real time (`GetEngineTime`, `TandemClock.Real`) compared with, or subtracted from, one on world time (`GetSimTime`, `TandemClock.World`): each Float field, local and parameter gets the clock of what sets it, followed through calls and returns (`tools/scripts-clocks.py`, also in CI and `scripts:check`; a `// clocks: WHY` comment excuses a line); and no step from a difference of two float times (a speed or step it divides or multiplies, a timer under 0.1 s, a frame's `now - m_last` with `m_last = now`): the exact clocks' `TandemClock.Between` instead (`// steps: WHY` excuses one) | `task clocks:check` |
 | wraps | every vanilla method `scripts/tandem` wraps has its row in `tools/scripts-wraps.known`: the digest of its body (every overload) and the game version it was read at; with the game's scripts as text (`tools/scripts-decompile.sh`), a wrapped method that is gone or whose body changed fails until it is read again and the table written (`tools/scripts-wraps.py write`); in CI, without them: each wrap has its row, no row is stale | `task wraps:check` |
 | references | every `TandemX.Name(…)` call names a declared function, every record of ours the scripts name is in `tweaks/tandem`, every user setting they read is the game's (`docs/research/data/settings-2.50.tsv`: a missing group ends the game) (`tools/scripts-refs.py`: what scc and the game would say, in CI); every scenario's `--flags` exist in the mock player, its `cmd` words in the scripts, its helpers in `tools/scenario.sh`, its queries in `TestQuery.reds` (`tools/scenarios-check.py`); every log pattern a scenario waits for, can match a line the game or the mock player writes (`tools/scenarios-patterns.py`, below) | `task refs:check`, `task scenarios:check` |
@@ -340,6 +340,19 @@ breakable (`glass find`), and `break_prop` (`props-break-host`) breaks what it
 finds with a body (`props breakables`) until a part physics moves falls (`props parts`): devices.md,
 "Glass and breakable scenery"; props.md.
 
+**Ground.** `tools/spots.py` (`task scenarios:check`, CI) fails on a spot
+of `fixtures.txt`, `placed.txt`, a scenario's or a shot's own coordinates,
+or a shot's `offset NAME AHEAD RIGHT`, that has no ground in
+`tools/spots-ground.tsv`. A new spot: `task re:ground -- spots` reads the
+missing ones from the archives (research `re.md` §13.470) and rewrites the
+table; `task re:ground -- at X Y Z` answers for one. `offset`, and `x + 40`
+at a fixture's height, assume level ground: 40 m behind
+`kabuki-east-road` there is none. On purpose in the air: `# no ground:
+<why>` on the line or above it; ground our reader misses where a log shows V
+standing: `# stands: <the log>`. "ok" is ground at that height, not that V
+cannot fall: an entity's collision (a lift, a door) and ground streamed in
+late (`players.md`) are not in it.
+
 <!-- prettier-ignore -->
 | Fixture | X Y Z yaw | Source | Expected there | Scenarios |
 | --- | --- | --- | --- | --- |
@@ -381,13 +394,13 @@ finds with a body (`props breakables`) until a part physics moves falls (`props 
 | `melee-out` | -1389.72 1298.91 119.09 28 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 56.8 m from `ws_wat_lch_melee_01` (-1430.22 1338.70 119.08), H10's floor | outside the melee trainer's 50 m, inside his loading entity's 100 m; `melee-in` 10.3 m on | `pair-listen-vendor` (`MELEE_OUT`) |
 | `melee-in` | -1394.59 1307.97 119.08 28 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 47.1 m from it | inside his 50 m | `pair-listen-vendor` (`MELEE_IN`) |
 | `melee-out-2` | -1402.11 1293.98 119.08 -14 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 52.8 m from it | outside; `melee-in-2` 9.8 m on | `pair-listen-vendor` |
-| `melee-in-2` | -1399.74 1303.52 119.07 -14 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 46.5 m from it | inside | `pair-listen-vendor` |
+| `melee-in-2` | -1399.00 1303.00 119.08 -14 | 0.9 m beside a 2.51 AI spot (-1399.74 1303.52, `tools/archive/sectors.py`) that has no floor under it in the collision, on any storey; 47 m from it | inside | `pair-listen-vendor` |
 | `h11-basement` | -1390.79 1963.74 -25.02 0 | journal `#lch_01_tr_main_computer_room_001` (gig "Catch a Tyger's Toe"); walkthroughs (Fandom, Fextralife, GameClubz) | Tyger Claws server room, floor -05: 2–4 cameras, a laptop with network access, the lift; hostile unless the gig is done | `breach-guest`, `breach-host`, `comms-network`, `devices-camera`, `devices-camera-friendly` |
 | `arasaka-park` | -209.26 -1454.22 7.60 0 | journal `#q112_mp_truck_drive_inside` ("Drive into Arasaka Industrial Park"); players' reports (perimeter turrets, cameras; hostile, empty after "Gimme Danger") | a turret 33 m off, the police's and off (2026-11-21): enough for the hands scenarios; `turret-host` and `turret-guest` need a sentry within 200 m, not seen yet | `turret-guest`, `turret-hands`, `turret-hands-busy`, `turret-host` |
 | `drake-ave` | -1608.11 1772.70 18.38 0 | `wat_lch_dataterm_02` (tracker) | an avenue with traffic for police pursuit points (the test field found 0); its turret, 27 m off, is the police's | `police-host-cars`, `police-spare-host`, `turret-friendly` |
 | `niwaki-plaza` | -230.49 306.01 29.55 0 | `wbr_hil_dataterm_01`, Gold Niwaki Plaza (tracker) | a plaza, not open ground: a double bench 2 to 4 m north-east of the marker (its sit spots in the sectors), a vendor stall 8 m north | `parity-reach`, `pair-vendors-apart` (our V, `HOST_AT`: 690 m or more from each shop) |
 | `dogtown` | -1811.40 -2326.70 40.50 0 | journal `#mq304_mp_wait_wake_spot` (Phantom Liberty, "Wait for the wake": the plaza by Golden Pacific, Dogtown) | inside Dogtown, at street level (untried: `strand where` says) | `strand-dogtown`, `pair-remote-nest` (`SPOT_FROM`) |
-| `clouds-locker` | -634.33 807.22 129.74 0 | journal `#mq007_mp_q105_locker` ("Machine Gun", the Clouds locker; Clouds' reception `#q105_mp_dollhouse_reception` 7.9 m off) | Clouds' weapons check, Jig-Jig Street (untried: `find_spot locker` from here, then its 16 nearest pins) | `hostworld-locker` (`SPOT_FROM`) |
+| `clouds-locker` | -634.33 807.22 128.25 0 | journal `#mq007_mp_q105_locker` ("Machine Gun", the Clouds locker; the pin's z 129.74, the floor read from the collision; Clouds' reception `#q105_mp_dollhouse_reception` 7.9 m off) | Clouds' weapons check, Jig-Jig Street (untried: `find_spot locker` from here, then its 16 nearest pins) | `hostworld-locker` (`SPOT_FROM`) |
 
 Sources: the journal's quest map pins (`journal-quest-data.json`, the RED
 modding wiki's export, as `engine/revive.md` §13.110); the fast-travel
@@ -557,6 +570,11 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   end prints the passes, game starts, `harness:` repairs, and the failures
   grouped by class. `--rerun-failed FILE` runs a results file's failures
   again (in a new folder).
+- **When time is short: `--risk`** (`tools/sweep-order.py`): the two games'
+  ones first, then by past failures per minute (every worktree's
+  `results.txt` of the last 21 days), a game start counted once per role and
+  keys; those that did not fail in their last runs (3 at least) after all the
+  others. `--risk --list` shows each one's past.
 - **Classes**, the first that fits: `abort` (the scripts do not compile:
   the sweep stops), `crash`, `hang` (also a `game thread silent` failure),
   `timeout` (the sweep's limit), `by-hand`, `dns` (a mock player or
@@ -571,6 +589,22 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   its pattern does, its text up to the first regex sign, 8 characters at
   least, is there: reworded, or other values), `missing` (no such line at
   all), `unexpected` (a `reject`), `command` (a `cmd` not taken), `other`.
+
+**Traps** (`tools/scenarios-traps.py`, in `task scenarios:check` and CI):
+what shellcheck does not see and a run on the game machine paid for.
+Refused in a scenario: a fraction given to `pause`; a two-game helper
+without `# needs two games` in the file itself; no `ensure ROLE` that
+`repair` can find (`ensure_of`); the game's log read from its first line
+(`run_lines` is the whole run's, rotated files too, for what is said once a
+run); a wait of 2 s or more that does not say why no condition is waited
+for; a loop over a log's lines that holds every check (nothing to loop
+over: it passes). In the harness's scripts too: two globs in one command
+over ssh, an unquoted `$list` there (the game machine's shell is zsh: a
+glob that matches nothing cancels the command, `$list` is one word), a loop
+with no limit. `# harness: TRAP: why` on or above the line keeps one that
+is right; `tools/scenarios-traps.known` holds the older ones and only
+shrinks. `pnear` names the other device of the kind that stayed the
+nearest when it fails.
 
 **Log patterns** (`tools/scenarios-patterns.py`, in `task scenarios:check`
 and CI, about 80 s): a reworded log line leaves its scenarios waiting for a
@@ -1263,6 +1297,7 @@ see without the game, now refused (`task scenarios:check`,
 | a flag the mock's mode does not take (the harness's `--trace FILE` to `sim`) | soak-host, soak-guest | `scenarios-check.py`: every flag of `peer`, `peer2`, `host_world`, `play` and `tandem-peer MODE` (and of the variables they expand), and each flag the harness adds, against that mode's usage text (`Usage()`, `SimUsage()`, `shape`'s) |
 | a record 2.50's TweakDB lacks in the mock or the simulator (`BaseStatusEffect.OpticalCamoPlayerBuff`, a car of 2.50's mods); 6 more in the simulator fixed | soak-host, soak-guest | `record-names.py`: every record `peer/` and the scenarios name is in `tools/records-2.51.txt` (`record-names.py tweakdb [FILE]` writes it from `r6/cache/tweakdb_ep1.bin`; with the file cached, `TANDEM_TWEAKDB`, checked current) |
 | a search by name (`name:woodman`) that finds no record of our names table, or none of the kind asked (Woodman: rarity Normal) | boss-woodman, boss-catalogue | `record-names.py`: each `name:PART` finds a boss record (rarity Boss, a Chimera, a Cerberus) of the table, as `tools/records-2.51.txt` reads it |
+| a record 2.51 has but unfit for its use: a boss with no name (its bar said NC RESIDENT), a scene prop that goes in the left hand alone | boss-sasquatch, boss-oda, scene-grip, the trailer's boss | `record-names.py` (`problems_fit`): a boss has a name, an item goes in the hand `test give`, `--hold`, `--hold-left` or `story scene prop` puts it in, a hack is in a program's list; read from the TweakDB into `tools/records-2.51.txt` |
 | the game's port 27450 of a program of the scenario's own rewritten into the game's (`pcmd` moved proof-loss-cover's shaper port) | proof-loss-cover | `scenarios-check.py`: a `tandem-peer shape` port written 27450, or what is made of it, given to a helper that rewrites 27450 (the harness's, read from `tools/scenario.sh`), or to one that hands it to such a helper |
 | a value read since a mark from a line a command wrote before it | pair-phone-choices | `scenarios-check.py`: `$(since \| grep 'RE')` after `mark` whose line an `await_report` command wrote before it, the command not sent since |
 | a line said once per game run awaited after a mark (the host said the keys' line at its start) | pair-hostworld-nodes | `scenarios-patterns.py`: a line under `if !this.m_x { this.m_x = true; … }`, the field never false again; `HostWorld.reds` says that line each session now; `Npcs.reds`' held melee hit, each hit (combat-melee-guest, pair-arms) |
@@ -1304,6 +1339,7 @@ Spots' fallback, Sample's bar and hits, the bar ended on a boss's death
 or once it is gone, a scripted kill's teleport),
 `RemoteView.reds` (Ours, OurCentre, IsOwnRestriction, Sample, the car
 driven remotely, our own car, a refused takeover's notice),
+`Objectives.reds` (a guest's quest pin the game dropped, placed again),
 `OpenWorld.reds` (the host's send, a guest's lead, the steps applied, the
 credit, a track given back), `Coop.reds` (join codes, Resolve, KeyOf, the
 menu's words), `CoopMenu.reds` (each page's entries and their

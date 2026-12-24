@@ -62,13 +62,13 @@ type Keymap struct {
 // [reported, unverified]: space jump, C crouch, F interact and dialogue,
 // left Shift sprint (L3 holds it until V stops), Q quick melee, 1 the
 // first weapon, the arrows for dialogue choices, left mouse fire, right
-// mouse aim. LB and RB (the operating system) have no default: set them
-// with --keys lb=KEY,rb=KEY once known. Keys are looked up by letter in the
+// mouse aim, Tab the scanner (LB, held). RB has no default: --keys rb=KEY. Keys are looked up by letter in the
 // display's own keymap, so no keyboard layout is assumed.
 func DefaultKeymap() Keymap {
 	return Keymap{
 		Buttons: map[Button]Binding{
-			A: {Keysym: 0x20}, B: {Keysym: 'c'}, X: {Keysym: 'f'}, Y: {Keysym: '1'},
+			LB: {Keysym: 0xff09},
+			A:  {Keysym: 0x20}, B: {Keysym: 'c'}, X: {Keysym: 'f'}, Y: {Keysym: '1'},
 			L3: {Keysym: 0xffe1}, R3: {Keysym: 'q'},
 			Up: {Keysym: 0xff52}, Down: {Keysym: 0xff54}, Left: {Keysym: 0xff51}, Right: {Keysym: 0xff53},
 		},

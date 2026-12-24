@@ -621,8 +621,9 @@ public native class TandemNative extends IScriptable {
   public static native func RemoteHeld(player: Uint32, left: Bool) -> TweakDBID
   public static native func TakeShots() -> array<TandemShot>
   // voiceMale: the voice tone chosen at the V's creation (the state's brain
-  // gender), sent with the look.
-  public static native func SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, voiceMale: Bool, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32
+  // gender), sent with the look; arms: the arms group of the arm cyberware
+  // worn (TandemArms.Ours).
+  public static native func SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, voiceMale: Bool, arms: String, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32
   public static native func RemoteAppearanceChanges(player: Uint32) -> Int32
   public static native func RemoteItems(player: Uint32) -> array<TweakDBID>
   // The keys scheduled (0: what it wears already), -1 none or failed, -2 it

@@ -743,8 +743,12 @@ func (s *Sim) act(action string, args []string) string {
 		if kind == "attacker" {
 			kind = "hostile"
 		}
+		// vehicle, camera: no such thing here; the nearest NPC stands for it.
+		if kind == "vehicle" || kind == "camera" {
+			kind = "nearest"
+		}
 		if kind != "nearest" && kind != "hostile" && kind != "view" && kind != "proxy" {
-			return "fail:target_nearest|hostile|attacker|proxy|view|none"
+			return "fail:target_nearest|hostile|attacker|proxy|vehicle|camera|view|none"
 		}
 		best := num(1, 30) + 1
 		for _, n := range s.NPCs {
