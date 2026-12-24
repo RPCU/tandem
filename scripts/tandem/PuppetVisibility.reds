@@ -472,6 +472,7 @@ public class TandemVisibility {
   // Then, on that one: "absent old": what holding
   // back an armed one was until 2026-12-24 (its brain off, Fade); "absent
   // on": out of the way (Absent); "absent off": back, its brain too;
+  // "absent still": its time stopped, nothing else;
   // "absent look": where it is, its health, its state, its shots since the
   // last look, whether our V's view finds it; "absent probe": what of it our V's view finds, by switching its
   // parts off one by one until it is found no more; "absent clear": deleted;
@@ -537,6 +538,10 @@ public class TandemVisibility {
           if IsDefined(reactions) {
             reactions.Toggle(false);
           }
+        }
+        let still = body as NPCPuppet;
+        if Equals(command, "absent still") && IsDefined(still) {
+          TandemVisibility.Freeze(still);
         }
         if Equals(command, "absent old") {
           TandemVisibility.Fade(this.m_game, body, false, 0.0);
@@ -929,6 +934,14 @@ public class TandemVisibility {
     let hidden = this.Find(player);
     if IsDefined(hidden) {
       ArrayRemove(this.m_hidden, hidden);
+    }
+  }
+
+  // We leave the session (System.reds EndSession): as at its end, in a world
+  // that stays.
+  public static func Leave(visibility: ref<TandemVisibility>, worldStays: Bool) -> Void {
+    if IsDefined(visibility) && worldStays {
+      visibility.End();
     }
   }
 
