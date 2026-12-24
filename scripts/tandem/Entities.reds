@@ -13,11 +13,68 @@
 // Codeware's DeleteEntity disposes of the entity at once on its caller's
 // thread, and from a script tick beside the scene's detach phase the scene
 // detached it twice (the freeze of a car someone had just left, research
-// vehicles.md §13.6, §13.416).
+// vehicles.md §13.6, §13.416). A character's body goes the same way since
+// 2026-12-24 (DeleteBody): the same scene detaches it.
 
 public class TandemDeleting {
   public let id: EntityID;
   public let since: Float;
+}
+
+// A body put out of sight while it waits to be deleted (TandemHiding).
+public class TandemHidden {
+  public let id: EntityID;
+  public let since: Float;
+}
+
+// The bodies of ours their scene keeps for a moment (the plugin notes them,
+// TandemWheels.TakeBodyToHide): out of sight and not walked into on our tick,
+// their guns with them, never shown again. No more than that is switched on a
+// body its scene is busy with. One log line as each is hidden, one once it is
+// gone.
+public class TandemHiding {
+  private let m_hidden: array<ref<TandemHidden>>;
+
+  public func Tick(game: GameInstance, now: Float) -> Void {
+    let id = TandemWheels.TakeBodyToHide();
+    while EntityID.IsDefined(id) {
+      this.Hide(game, id, now);
+      id = TandemWheels.TakeBodyToHide();
+    }
+    let i = ArraySize(this.m_hidden) - 1;
+    while i >= 0 {
+      let hidden = this.m_hidden[i];
+      if !TandemWheels.BodyLeaving(hidden.id) {
+        TandemNative.LogDebug(s"bodies: \(EntityID.ToDebugStringDecimal(hidden.id)) gone, out of sight for \(now - hidden.since) s");
+        ArrayErase(this.m_hidden, i);
+      }
+      i -= 1;
+    }
+  }
+
+  private func Hide(game: GameInstance, id: EntityID, now: Float) -> Void {
+    let body = GameInstance.FindEntityByID(game, id) as GameObject;
+    if !IsDefined(body) {
+      return;
+    }
+    // Once: not again in turn, when its scene may be detaching it, and never
+    // put back by a teleport should it sink, which must not be queued on it.
+    TandemElsewhere.HideBody(game, body, true);
+    let npc = body as NPCPuppet;
+    if IsDefined(npc) {
+      npc.DisableCollision();
+    }
+    let hidden = new TandemHidden();
+    hidden.id = id;
+    hidden.since = now;
+    ArrayPush(this.m_hidden, hidden);
+    TandemNative.LogDebug(s"bodies: \(EntityID.ToDebugStringDecimal(id)) out of sight while it waits for its scene");
+  }
+
+  // Their world is gone.
+  public func Forget() -> Void {
+    ArrayClear(this.m_hidden);
+  }
 }
 
 // A body asked for, until it exists (TandemSystem.BodiesWaiting).
@@ -61,7 +118,8 @@ public abstract class TandemEntities {
     if !entities.IsManaged(id) {
       return;
     }
-    // A vehicle: the gated way (it waits for a queued teleport of ours too).
+    // A vehicle or a character: the gated way (it waits for a queued teleport
+    // of ours too).
     if entities.IsSpawned(id) && TandemEntities.DeleteGated(id) {
       return;
     }
@@ -77,11 +135,30 @@ public abstract class TandemEntities {
     }
   }
 
-  // A spawned vehicle of ours handed to the plugin's gated deletion (false:
-  // not a vehicle, or not queued).
+  // A spawned vehicle or character of ours handed to the plugin's gated
+  // deletion (false: neither, or not queued). A character's brain is switched
+  // off as it is handed over; that does not stop one in a fight from firing:
+  // its shots are dropped (NpcAnims.reds, AIWeapon.Fire).
   public static func DeleteGated(id: EntityID) -> Bool {
-    let vehicle = GameInstance.GetDynamicEntitySystem().GetEntity(id) as VehicleObject;
-    return IsDefined(vehicle) && TandemWheels.DeleteVehicle(vehicle);
+    let body = GameInstance.GetDynamicEntitySystem().GetEntity(id);
+    let vehicle = body as VehicleObject;
+    if IsDefined(vehicle) {
+      return TandemWheels.DeleteVehicle(vehicle);
+    }
+    let npc = body as ScriptedPuppet;
+    if !IsDefined(npc) {
+      return false;
+    }
+    if TandemWheels.BodyLeaving(id) {
+      return true; // (asked twice: it goes once)
+    }
+    if !TandemWheels.DeleteBody(npc) {
+      return false;
+    }
+    if !npc.IsDead() {
+      TandemProxies.Pacify(npc);
+    }
+    return true;
   }
 
   // A vehicle the gated deletion could not take with the gate on (256

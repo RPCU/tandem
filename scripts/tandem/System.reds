@@ -212,6 +212,8 @@ public class TandemSystem extends ScriptableSystem {
   // Bodies to delete once they exist (Entities.reds).
   private let m_deleting: array<ref<TandemDeleting>>;
   private let m_deletingSaid: Bool;
+  // Those hidden while they wait for their scene (Entities.reds).
+  private let m_hiding: ref<TandemHiding>;
   public let m_rideCar: EntityID;
   public let m_rideSlot: CName;
   // (test) "ride npc": the NPC to seat in our vehicle once it exists.
@@ -702,6 +704,7 @@ public class TandemSystem extends ScriptableSystem {
     this.m_attached = false;
     // The world goes, and Codeware's bodies with it.
     ArrayClear(this.m_deleting);
+    this.Hiding().Forget();
     TandemWheels.ForgetDisposals();
     this.m_tickGen += 1;
     if IsDefined(this.m_saves) {
@@ -714,6 +717,8 @@ public class TandemSystem extends ScriptableSystem {
     }
     TandemNative.Log("left the game");
     this.EndSession(false);
+    // The bodies it just handed over go with their world as well.
+    TandemWheels.ForgetDisposals();
   }
 
   // Out of the session, its puppets, proxies and borrowed state with it.
@@ -1754,6 +1759,7 @@ public class TandemSystem extends ScriptableSystem {
     // wraps that may run on job threads: StreamingNatives.reds).
     this.DrainStreamed();
     this.TickDeleting();
+    this.Hiding().Tick(this.GetGameInstance(), this.Now());
     if this.m_askedWatched {
       this.BodiesWaiting();
     }
@@ -4323,6 +4329,13 @@ public class TandemSystem extends ScriptableSystem {
   // (docs/architecture/vehicles.md, "How a copy is moved"; the moves
   // themselves: VehicleMoves.reds)
 
+  private func Hiding() -> ref<TandemHiding> {
+    if !IsDefined(this.m_hiding) {
+      this.m_hiding = new TandemHiding();
+    }
+    return this.m_hiding;
+  }
+
   private func TickDeleting() -> Void {
     if ArraySize(this.m_deleting) == 0 {
       return;
@@ -4334,7 +4347,7 @@ public class TandemSystem extends ScriptableSystem {
       if !entities.IsManaged(deleting.id) {
         TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(deleting.id)) never came (no stub)");
       } else if entities.IsSpawned(deleting.id) && TandemEntities.DeleteGated(deleting.id) {
-        TandemNative.LogDebug(s"entities: vehicle \(EntityID.ToDebugString(deleting.id)) handed to the gated deletion \(now - deleting.since) s after it was asked");
+        TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(deleting.id)) handed to the gated deletion \(now - deleting.since) s after it was asked");
       } else if (entities.IsSpawned(deleting.id) && !TandemWheels.TeleportPending(deleting.id) && !TandemEntities.GateFull(deleting.id)) || (!entities.IsSpawned(deleting.id) && now - deleting.since > TandemEntities.WaitLimit()) {
         TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(deleting.id)) deleted \(now - deleting.since) s after it was asked");
         entities.DeleteEntity(deleting.id);

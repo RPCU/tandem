@@ -337,6 +337,7 @@ found through this table, each number once.
 | 13.462 | The glamdoc's arm style is a customization option (in V's look); its two colours are the renderer's, one pair for the scene | `appearance.md` |
 | 13.470 | The world's collision offline: `worldCookedCollisionNode` groups, shapes in one PhysX geometry cache, terrain height fields; ground heights within 3 cm of where V settled at 78 of 122 places | `re.md` |
 | 13.471 | A passenger may scan and quickhack: the input contexts, restrictions and hack lists of 2.51 refuse a seat nothing (Take Control of a car aside); the scanner slows time from a passenger's seat as on foot; in game the scanner and the panel worked on an NPC through the windscreen, though a look without line of sight answers V's own car | `vehicles.md` |
+| 13.472 | A crash inside the engine's allocator: a handle's counter written after it was freed (`0x1406d407d`, a write to `0xFFFFFFFE`); what to read on a live game to name it | `re.md` |
 | 13.482 | An item's id: what the game compares, and why one made again is another (2.51, 2026-12-24) | `loot.md` |
 
 ## Top traps (one line each)

@@ -674,4 +674,16 @@ inline constexpr float kSeatCheck = 0.5f;
 inline constexpr float kSeatLost = 1.0f;
 inline constexpr std::int32_t kSeatTries = 5;
 Since SeatLost(bool alive, bool inSeat, std::int32_t tries, float since, float now);
+// A character's body of ours to delete, waiting on the game's frame for its
+// scene (npcs.md, "Bodies taken away"). `quiet`: the dispose gate lets it
+// (attached, no scene request pending, the scene not detaching) and no
+// teleport of ours is queued on it: deleted. Else it waits; after
+// kRemovalHide hidden, once, so nobody sees it stand (never while the scene
+// detaches: it is leaving, and nothing on it is to be switched then); after kRemovalMost
+// deleted all the same, unless the scene is detaching at that moment, twice
+// that at most: a body is never left standing.
+enum class Removal : std::uint8_t { Wait = 0, Hide = 1, Delete = 2, Anyway = 3 };
+inline constexpr float kRemovalHide = 0.25f;
+inline constexpr float kRemovalMost = 2.0f;
+Removal RemovalStep(bool quiet, bool detaching, bool hidden, float waited);
 } // namespace tandem::npcs
