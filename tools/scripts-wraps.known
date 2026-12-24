@@ -244,6 +244,7 @@ QuickSlotsManager.SendRadioEvent 356ccf16bb75 2.51
 QuickhacksListGameController.ApplyQuickHack 8424c39b4c50 2.51
 QuickhacksListGameController.ApplyQuickhackSelection 73770f281644 2.51
 QuickhacksListGameController.OnQuickhackStarted ee1cf34895c2 2.51
+ReactionManagerComponent.OnCrowdCallingPoliceEvent 874c2db06073 2.51
 ReactionManagerComponent.OnReactionBehaviorStatus 6809e1d1ac7c 2.51
 ReactionManagerComponent.OnSecurityAreaCrossingPerimeter 6b8a64eb6747 2.51
 ReactionManagerComponent.ReactOnPlayerStealthStim d4a867f23db7 2.51

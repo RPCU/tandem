@@ -1758,10 +1758,24 @@ public class TandemPolice {
   // V as its target whoever it saw: what it reacted to before is kept for it
   // (m_tandemSaw, OnCrowdCallingPoliceEvent below).
   private static func CulpritOf(npc: ref<ScriptedPuppet>) -> ref<GameObject> {
-    if npc.m_tandemCallsForCrowd {
+    let now = EngineTime.ToFloat(GameInstance.GetSimTime(npc.GetGame()));
+    if npc.m_tandemSawAt > 0.0 && now - npc.m_tandemSawAt < 20.0 {
       return npc.m_tandemSaw;
     }
     return TandemPolice.SeenBy(npc);
+  }
+
+  // A crowd's call begun: the reaction is the call, its target the local V.
+  private static func CallBegun(reaction: ref<AIReactionData>) -> Bool {
+    return IsDefined(reaction) && Equals(reaction.reactionBehaviorName, gamedataOutput.CallPolice) && IsDefined(reaction.stimTarget) && reaction.stimTarget.IsPlayer();
+  }
+
+  // After the event: what the caller saw kept, if a call was begun by it.
+  public static func KeepSaw(npc: ref<ScriptedPuppet>, saw: ref<GameObject>, desired: ref<AIReactionData>, pending: ref<AIReactionData>) -> Void {
+    if IsDefined(npc) && TandemNative.IsStarted() && (TandemPolice.CallBegun(desired) || TandemPolice.CallBegun(pending)) {
+      npc.m_tandemSaw = saw;
+      npc.m_tandemSawAt = EngineTime.ToFloat(GameInstance.GetSimTime(npc.GetGame()));
+    }
   }
 
   public static func SeenBy(npc: ref<ScriptedPuppet>) -> ref<GameObject> {
@@ -2103,18 +2117,21 @@ public final static func CombatStartedRequestToPreventionSystem(context: GameIns
 @addField(ScriptedPuppet)
 public let m_tandemSaw: wref<GameObject>;
 
+// When (simulation time; 0: no such call): a call broken off leaves it, so it
+// counts for 20 s only.
 @addField(ScriptedPuppet)
-public let m_tandemCallsForCrowd: Bool;
+public let m_tandemSawAt: Float;
 
-// job thread safe: two fields of this NPC's own body, then the game's method.
+// Only the one registered caller begins a call here; the others get the
+// event too (final.reds IsCaller).
+// job thread safe: the game's method, then two fields of this NPC's own body.
 @wrapMethod(ReactionManagerComponent)
 protected cb func OnCrowdCallingPoliceEvent(evt: ref<CrowdCallingPoliceEvent>) -> Bool {
   let npc = this.GetOwnerPuppet();
-  if IsDefined(npc) && TandemNative.IsStarted() {
-    npc.m_tandemSaw = TandemPolice.SeenBy(npc);
-    npc.m_tandemCallsForCrowd = true;
-  }
-  return wrappedMethod(evt);
+  let saw = IsDefined(npc) && TandemNative.IsStarted() ? TandemPolice.SeenBy(npc) : null;
+  let result = wrappedMethod(evt);
+  TandemPolice.KeepSaw(npc, saw, this.m_desiredReaction, this.m_pendingReaction);
+  return result;
 }
 
 // An NPC that calls the police names "the player": the local V, whoever it
@@ -2130,7 +2147,7 @@ protected func Activate(context: ScriptExecutionContext) -> Void {
   let told = IsDefined(police) && police.Witnessed(owner);
   let caller = owner as ScriptedPuppet;
   if IsDefined(caller) {
-    caller.m_tandemCallsForCrowd = false;
+    caller.m_tandemSawAt = 0.0;
   }
   if told {
     return;

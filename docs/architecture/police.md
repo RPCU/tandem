@@ -84,7 +84,10 @@ not players. So:
   copy's call to the police never (`CallPolice`): its own game makes it.
 - **Known limits** (read in the code). An owner's officer that turns on a
   partner's puppet nobody hit (a weapon drawn, trespass) tells nobody: no
-  star, where single player gives one.
+  star, where single player gives one. Our own V can
+  lose a witness's star when only the attack's instigator names it and it did
+  nothing for 10 s: a grenade that hurts nobody, a caller slow to its phone, a
+  body found later (vanilla names the local V there whoever it was).
 
 `Crime` has kinds for damage and a kill as well: unused today (the
 offender's game sees its own hits), kept for the cases found in game where

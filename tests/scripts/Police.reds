@@ -79,6 +79,12 @@ public class TandemVmTestPolice {
     theirs.TandemOwnAct();
     theirs.VmTestWitness();
     TandemVmEqualStr(theirs.VmTestSeen(), "CrimeWitness, place unknown", "the partner's star");
+    // Each game's own crowd saw the same deed and calls: still one star, as
+    // several callers give alone (a call raises a V at no star only).
+    theirs.TandemOwnAct();
+    theirs.VmTestWitness();
+    theirs.VmTestWitness();
+    TandemVmEqualInt(Cast<Int32>(theirs.GetHeatStageAsInt()), 1, "three calls: one star");
   }
 
   // Nobody we can name: nobody's star, never our V's by default.
@@ -104,11 +110,27 @@ public class TandemVmTestPolice {
     let partner: ref<GameObject>;
     let police = TandemVmTestPolice.WitnessGame(player, partner);
     let caller = VmWitness.New(partner, null);
-    caller.m_tandemSaw = TandemPolice.SeenBy(caller);
-    caller.m_tandemCallsForCrowd = true;
+    // The event to one that is no registered caller: no call begun, no mark;
+    // its own call later, for our V's deed, is our V's.
+    let panic = new AIReactionData();
+    panic.reactionBehaviorName = gamedataOutput.Panic;
+    panic.stimTarget = player;
+    TandemPolice.KeepSaw(caller, TandemPolice.SeenBy(caller), panic, null);
+    TandemVmAssert(caller.m_tandemSawAt == 0.0, "no call begun: nothing kept");
+    caller.vmReactions.VmTestReacts(player, null);
+    TandemVmAssert(!police.Witnessed(caller), "its own call: our V's");
+    // The registered one: its call begun, handed the local V.
+    caller.vmReactions.VmTestReacts(partner, null);
+    let call = new AIReactionData();
+    call.reactionBehaviorName = gamedataOutput.CallPolice;
+    call.stimTarget = player;
+    TandemPolice.KeepSaw(caller, TandemPolice.SeenBy(caller), call, null);
     caller.vmReactions.VmTestReacts(player, null);
     TandemVmAssert(police.Witnessed(caller), "it saw the partner");
     TandemVmEqualInt(TandemVmGetInt("crimeOf"), 2, "the partner's game is told");
+    // That call broken off: 20 s on, its next one is for what it sees then.
+    TandemVmSetTime(121.0);
+    TandemVmAssert(!police.Witnessed(caller), "a later call: our V's");
   }
 
   // A police turret that opens on the partner: its area's game tells it; the
@@ -202,6 +224,7 @@ public func VmTestSeen() -> String {
 @replaceMethod(PreventionSystem)
 private final func HeatPipeline(heatChangeReason: String) -> Void {
   this.m_heatChangeReason = heatChangeReason;
+  this.m_heatStage = IntToEPreventionHeatStage(EnumInt(this.m_heatStage) + 1);
 }
 
 @replaceMethod(PreventionSystem)
