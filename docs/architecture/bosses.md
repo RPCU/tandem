@@ -286,7 +286,7 @@ order:
 5. `boss-chimera`, `boss-cerberus`, `boss-pl-miniboss`, `boss-pl-droid`,
    `boss-kurt`.
 6. `boss-placide`.
-7. `npcs-weakspot` (by hand: a person's shots at a proxy's weak spot).
+7. `npcs-weakspot` (our V's bullets at a proxy's weak spot, from 3 m on its side).
 
 ## Known limits
 
