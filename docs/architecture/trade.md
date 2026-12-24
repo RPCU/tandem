@@ -224,9 +224,11 @@ asker                    host (Table)                    asked
   5 minutes, the game's refusal); a test game says that it never saves. The
   game's "true" to that request is a request queued, not a save: its own word
   is waited for (`OnSavingComplete`), 20 s outside its save locks or until it
-  says that it failed; then it is asked for as the game's own shops do
-  (`RequestForcedCheckpoint`, an autosave slot too; never a manual or a quick
-  save, which are the player's). No save of that either: `v record failed` and
+  says that it failed. Asked for as the game's own shops do
+  (`RequestForcedCheckpoint`: written, into an autosave slot, 2026-12-24),
+  then, that one refused, failed or silent, the plain `RequestCheckpoint`
+  (nothing came of it in 20 s, twice that day); never a manual or a quick
+  save, which are the player's. No save of that either: `v record failed` and
   the notice to save now, and it asks again 5 minutes on. Nothing in
   between can double more than that: `tests/trade_keeper_test.cpp` plays
   20,000 seeded orders of deaths, lost links, failed writes, repeats and

@@ -26,7 +26,7 @@ query paid money
 expect_changed "$money" "$paid" -100
 traded=$(remote "date +%s")
 # 10 s after the trade at the earliest, then once the game's locks allow it;
-# asked for as its quests do, then after 20 s as its shops do.
+# asked for as its shops do (written at once), after 20 s as its quests do.
 expect 'trade: the game.s own autosave asked for' 90
 expect 'trade: a save of the game holds the trade' 90
 note "$(since | grep -aoE 'trade: (the game.s own autosave asked for|no autosave written .*|a save of the game holds the trade)' | tr '\n' ';')"
@@ -41,6 +41,7 @@ at_most 1 'trade: the game.s own autosave asked for'
 happened "$(since | grep -c 'trade: applied with ' || true)" 'trade of eddies applied'
 reject 'trade: no autosave asked for'
 reject 'keeps a trade in no save yet'
+reject 'trade: no autosave written'
 reject 'watchdog: game thread silent'
 # Saving is on for this run alone.
 $game stop >/dev/null

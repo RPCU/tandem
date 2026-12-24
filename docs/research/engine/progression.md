@@ -176,7 +176,9 @@ Playthrough)` (F:272617), `LoadSavedGame(id)` (F:272615),
   for within 0.2 m of the autosave before is marked (0x20). A save written
   sets a countdown of 300 s (+0x70). [2.51-offline] Who takes them out of the
   queue, and what it drops, was not found. In game, no save came of a
-  `RequestCheckpoint` answered "true" within 20 s (2026-12-24) [2.51-tested]. The
+  `RequestCheckpoint` answered "true" within 20 s, twice, and a
+  `RequestForcedCheckpoint` was written into an `AutoSave-N` slot
+  (trade-autosave, 2026-12-24) [2.51-tested]. The
   game's scripts ask a forced one as a shop closes, up to five times
   (`MenuUIUtils.RequestAutoSave`), a plain one after a fast travel.
 - The outcome of a save comes to listeners of the handler's

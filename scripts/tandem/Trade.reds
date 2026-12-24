@@ -82,7 +82,7 @@ public class TandemTradeTable {
   private let m_saveFrom: Float;
   private let m_saveAskedAt: Float;
   // One was asked for and the game has not said it is written: 1 as its
-  // quests ask, 2 as its shops do (AwaitSave), and since when.
+  // shops ask, 2 as its quests do (AwaitSave), and since when.
   private let m_saveStep: Int32;
   private let m_saveStepAt: Float;
   // The game's word on a save since: it failed (OnSaved).
@@ -1007,11 +1007,12 @@ public class TandemTradeTable {
     }
   }
 
-  // Hosting: the game's own autosave, in its own slots, as its quests ask for
-  // theirs (gameAutoSaveSystem.RequestCheckpoint), so
+  // Hosting: the game's own autosave, in its own slots, so
   // that a crash of our game does not bring a trade back (core
   // trade::AsksForSave). Any save of the game written since the trade will do.
-  // Its "true" says that the request is queued, not that a save comes of it
+  // As its shops ask for theirs as they close (RequestForcedCheckpoint): that
+  // one was written, twice the plain one was not in 20 s (2026-12-24). A
+  // "true" says that the request is queued, not that a save comes of it
   // (research progression.md): the game's own word is waited for (AwaitSave).
   private func AskSave(now: Float) -> Void {
     let locks: array<gameSaveLock>;
@@ -1022,10 +1023,9 @@ public class TandemTradeTable {
     }
     let since = this.m_saveAskedAt < 0.0 ? -1.0 : now - this.m_saveAskedAt;
     let ask = TandemTradeRules.AsksForSave(this.m_saveOwed, locked, since);
-    if ask == 1 && GameInstance.GetAutoSaveSystem(this.m_game).RequestCheckpoint() {
+    if ask == 1 && (this.Requested(1, now) || this.Requested(2, now)) {
       this.m_saveAskedAt = now;
-      this.SaveStep(1, now);
-      TandemNative.Log("trade: the game's own autosave asked for, so that a crash does not undo the trade");
+      TandemNative.Log(s"trade: the game's own autosave asked for\(this.m_saveStep == 2 ? " (the plain one: the forced one was refused)" : ""), so that a crash does not undo the trade");
       return;
     }
     if ask != 0 && !this.m_saveWhySaid {
@@ -1033,6 +1033,16 @@ public class TandemTradeTable {
       let why = ["", "the game took no request for one", s"saving is locked (\(this.m_system.SaveLockNames()))", s"the last was asked for \(RoundF(since)) s ago, one in five minutes at most"];
       TandemNative.Log(s"trade: no autosave yet: \(why[ask]); asked for once it may be");
     }
+  }
+
+  // 1 the forced checkpoint, 2 the plain one. False: refused.
+  private func Requested(step: Int32, now: Float) -> Bool {
+    let saves = GameInstance.GetAutoSaveSystem(this.m_game);
+    let taken = step == 1 ? saves.RequestForcedCheckpoint() : saves.RequestCheckpoint();
+    if taken {
+      this.SaveStep(step, now);
+    }
+    return taken;
   }
 
   private func SaveStep(step: Int32, now: Float) -> Void {
@@ -1047,7 +1057,7 @@ public class TandemTradeTable {
   }
 
   // No word of a save written, or that it failed: asked for as the game's
-  // shops do as they close (RequestForcedCheckpoint, an autosave too: never
+  // quests do (RequestCheckpoint, an autosave too: never
   // one of the player's own saves nor the quick save). Nothing of that
   // either: the player is told, and it is asked for again five minutes on.
   private func AwaitSave(now: Float, locked: Bool) -> Void {
@@ -1060,9 +1070,8 @@ public class TandemTradeTable {
       return;
     }
     let word = this.m_saveNo ? "the game says it failed" : s"no word of it in \(RoundF(now - this.m_saveStepAt)) s";
-    if this.m_saveStep == 1 && GameInstance.GetAutoSaveSystem(this.m_game).RequestForcedCheckpoint() {
-      this.SaveStep(2, now);
-      TandemNative.Log(s"trade: no autosave written (\(word)): asked for as the game's shops do");
+    if this.m_saveStep == 1 && this.Requested(2, now) {
+      TandemNative.Log(s"trade: no autosave written (\(word)): asked for the plain way");
       return;
     }
     this.SaveStep(0, now);
