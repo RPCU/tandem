@@ -55,7 +55,7 @@ host_fight() {
   cmd god heal
   mark
   pmark
-  cmd npc hostile
+  cmd npc hostile in sight
   expect 'npc hostile: in sight at ' 5
   expect 'npc hostile: now hostile' 13
   open_field
@@ -66,6 +66,7 @@ guest_hit="shots: npc [0-9]+'s shot hit our V"
 # ---- x1.0: nothing multiplied, on either game ----
 guest_fight
 expect_partner "$guest_hit" 40
+staged # (nobody shot, or no free spot: no verdict on the multiplier)
 reject_partner 'combat: enemy damage x'
 stop
 host_fight
