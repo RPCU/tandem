@@ -103,6 +103,11 @@
 //                         TYPE NAME: TEXT" each (" | " between); own: the
 //                         game's line under its real id (its voice played
 //                         here), stand-in: tandem's copy of another game's
+//   choices               what the game's choice board shows
+//                         (UIInteractions.DialogChoiceHubs): "N option(s)
+//                         in H hub(s), R repeated: ID K[*] | …", R the
+//                         options standing there a second time, * the
+//                         active hub
 //   prop HEX              a placed prop (its entity's id in hex) in our
 //                         world: "X Y Z HOW kinematic B entity X Y Z", its
 //                         first physical mesh's body (2 decimals), HOW held
@@ -175,9 +180,13 @@ public class TandemTestQuery {
       TandemNative.Log(s"test query: \(StrAfterFirst(command, "test query ")) = \(TandemTestQuery.Walk(game, command))");
       return;
     }
-    // "test query subtitles": Listen.reds.
+    // "test query subtitles", "test query choices": Listen.reds.
     if StrBeginsWith(command, "test query subtitles") {
       TandemListen.Subtitles(game);
+      return;
+    }
+    if StrBeginsWith(command, "test query choices") {
+      TandemListen.Choices(game);
       return;
     }
     let words = StrSplit(command, " ");
