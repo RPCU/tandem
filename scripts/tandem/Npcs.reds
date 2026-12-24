@@ -4756,6 +4756,11 @@ public class TandemNpcs {
     return ArraySize(this.m_known);
   }
 
+  // (test: "ledger group") one of ours held out of sight.
+  public func HoldsBack(id: EntityID) -> Bool {
+    return ArrayContains(this.m_hiddenIds, id);
+  }
+
   public func ProxyCount() -> Int32 {
     return ArraySize(this.m_proxies);
   }

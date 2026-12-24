@@ -407,6 +407,63 @@ public class TandemLedger {
     ArrayClear(this.m_witnessedAt);
   }
 
+  // (test, "ledger group" | "ledger group kill") the nearest people of our
+  // own world within 60 m that one community entry posts together: how many
+  // of them stand here alive, are kept out of sight, and lie dead; kill: the
+  // nearest of them dies first, by nobody (scenario ledger-group).
+  // script logic: a count of what stands in the engine's world, for a test.
+  private func Group(player: ref<PlayerPuppet>, npcs: ref<TandemNpcs>, kill: Bool) -> Void {
+    let here = player.GetWorldPosition();
+    let bodies: array<ref<NPCPuppet>>;
+    for body in player.GetNPCsAroundObject(60.0) {
+      if IsDefined(body) && !npcs.IsProxyEntity(body.GetEntityID()) && EntityID.IsDefined(TandemPlaced.IdOf(body)) {
+        ArrayPush(bodies, body);
+      }
+    }
+    let best: ref<NPCPuppet>;
+    let bestAt = 61.0;
+    for body in bodies {
+      let far = Vector4.Distance(here, body.GetWorldPosition());
+      if far < bestAt && this.InGroup(bodies, body) > 1 {
+        best = body;
+        bestAt = far;
+      }
+    }
+    if !IsDefined(best) {
+      TandemNative.Log(s"ledger: no group within 60 m (\(ArraySize(bodies)) placed npcs)");
+      return;
+    }
+    if kill && !best.IsDead() {
+      best.Kill(null, false, false);
+    }
+    let entry = TandemPlaced.IdOf(best);
+    let alive = 0;
+    let out = 0;
+    let dead = 0;
+    for body in bodies {
+      if TandemPlaced.IdOf(body) == entry {
+        if body.IsDead() {
+          dead += 1;
+        } else if npcs.HoldsBack(body.GetEntityID()) {
+          out += 1;
+        } else {
+          alive += 1;
+        }
+      }
+    }
+    let at = best.GetWorldPosition();
+    TandemNative.Log(s"ledger: group \(TandemNative.EntityHex(entry)) \(TandemNames.Of(best.GetRecordID())): \(alive) alive, \(out) kept out, \(dead) dead, \(TandemRegions.EntryDeaths(entry)) death(s) in the ledger; the nearest at \(at.X) \(at.Y) \(at.Z)");
+  }
+
+  private func InGroup(bodies: array<ref<NPCPuppet>>, one: ref<NPCPuppet>) -> Int32 {
+    let count = 0;
+    let entry = TandemPlaced.IdOf(one);
+    for body in bodies {
+      count += TandemPlaced.IdOf(body) == entry ? 1 : 0;
+    }
+    return count;
+  }
+
   // (test, tools/game.sh cmd "ledger near" | "ledger goto") the nearest
   // placed NPC of our own world within 200 m that the ledger could keep out
   // (placed: TandemPlaced.IdOf; alive, not a quest's, not a proxy;
@@ -416,6 +473,10 @@ public class TandemLedger {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       TandemNative.Log("ledger: no V");
+      return;
+    }
+    if StrContains(command, "group") {
+      this.Group(player, npcs, StrContains(command, "kill"));
       return;
     }
     let here = player.GetWorldPosition();
