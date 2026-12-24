@@ -759,6 +759,11 @@ void Referee::ForgetGone(p::PlayerId player) {
 void Referee::NeedPlayer(p::PlayerId player, const char *what) {
   if (player == p::kNoPlayer || m_everPlayers.contains(player))
     return;
+  // (Ids are given in turn: one under ours was in the session before us, and
+  // its last words may cross its leave and our join. sim-fuzz --mix, seed
+  // 105644: a turret fired by a player who left as we came.)
+  if (!m_host && m_welcomed && player < m_self && m_nowUs - m_welcomedUs < LagUs())
+    return;
   // A joiner's first unreliable words (a Cue, its conversation's poses) may
   // overtake the roster that brings it, on another channel: told only if no
   // roster names it within 2 s (Tick). sim-fuzz --players 4, 2026-12-13.
@@ -819,6 +824,14 @@ std::uint64_t Referee::CutUs(std::uint64_t agoUs) const {
   for (const auto &[player, last] : m_cuts)
     if (m_nowUs - last.overUs <= agoUs)
       cut = std::max(cut, last.lastedUs);
+  // (What a cut held up comes within a reliable word's lag of its end: a view
+  // we had stopped looking through, 3.005 s after it. sim-fuzz --mix, seed
+  // 110685.)
+  if (m_toldCutSinceUs && *m_toldCutSinceUs < m_nowUs)
+    cut = std::max(cut, m_nowUs - *m_toldCutSinceUs);
+  else if (m_toldCut &&
+           m_nowUs <= m_toldCut->overUs + std::max(agoUs, m_options.limits.reliableLagUs))
+    cut = std::max(cut, m_toldCut->lastedUs);
   // One that goes on now: what is owed since is not late yet.
   for (const auto &[player, heardUs] : m_heardUs)
     if (heardUs <= m_nowUs && SpokeSteadily(player))
@@ -826,6 +839,15 @@ std::uint64_t Referee::CutUs(std::uint64_t agoUs) const {
           quiet > kCutUs && quiet <= m_options.limits.reliableLagUs + kCutUs)
         cut = std::max(cut, quiet);
   return cut;
+}
+
+void Referee::NoteCut(bool cut, std::uint64_t nowUs) {
+  if (cut) {
+    m_toldCutSinceUs = nowUs;
+  } else if (m_toldCutSinceUs) {
+    m_toldCut = {.lastedUs = nowUs - *m_toldCutSinceUs, .overUs = nowUs};
+    m_toldCutSinceUs.reset();
+  }
 }
 
 // How late a reliable word may be.
@@ -1237,8 +1259,13 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   const auto *letGo = std::get_if<p::NpcGone>(&message);
   const auto *freed = std::get_if<p::NpcHold>(&message);
   const auto heldBy = freed ? m_holds.find(freed->npc) : m_holds.end();
-  const bool leaverFreed = freed && freed->player == p::kNoPlayer && heldBy != m_holds.end() &&
-                           heldBy->second.player != m_self;
+  // (Our own word that it is over, the NPC dead, crosses the host's: sim-fuzz
+  // --mix, seed 95280.)
+  const auto heldUntil = freed ? m_heldUntilUs.find(freed->npc) : m_heldUntilUs.end();
+  const bool leaverFreed =
+      freed && freed->player == p::kNoPlayer &&
+      ((heldBy != m_holds.end() && heldBy->second.player != m_self) ||
+       (heldUntil != m_heldUntilUs.end() && m_nowUs - heldUntil->second < LagUs()));
   if (p::ChannelOf(message) != p::Channel::State && !(letGo && letGo->reason == p::kGoneAway) &&
       !leaverFreed)
     for (const auto npc : OwnedBy(message))
@@ -1258,6 +1285,10 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   // (A spawn of ours sent back is a repeat the endpoint ignores.)
   if (const auto car = TrafficOwnedBy(message);
       car && CarOwnerOf(*car) == m_self && !std::holds_alternative<p::TrafficSpawn>(message) &&
+      // (One of our old session's, back under our id: the host may say that it
+      // chases nobody, its target gone, before it shows it to our new game,
+      // which has no such car. sim-fuzz --players 4, seed 6019.)
+      m_carsKnown.contains(*car) &&
       // (The host's record letting go of one of ours, "away": as an NPC's.)
       !(std::holds_alternative<p::TrafficGone>(message) &&
         std::get<p::TrafficGone>(message).reason == p::kTrafficAway))
@@ -1913,7 +1944,12 @@ void Referee::CheckNpcStriker(p::PlayerId striker, std::uint16_t by, p::NpcId at
                               std::uint64_t source, p::NpcId npc) {
   if (striker == p::kNoPlayer)
     return;
-  if ((by & p::kStrikeByNpc) && attacker != 0 && m_npcs.contains(attacker)) {
+  // (A guest, of an NPC it is shown: one gone from its view may change hands
+  // without a word to it. sim-fuzz --mix, seed 90762: handed to the striker
+  // by a player linked with us, the striker not.)
+  const auto known = m_npcs.find(attacker);
+  if ((by & p::kStrikeByNpc) && attacker != 0 && known != m_npcs.end() &&
+      (m_host || known->second.live)) {
     if (OwnerOf(attacker) != striker && regions::Announcer(attacker) != striker &&
         !NpcRanBy(attacker, striker, LagUs()))
       Add("authority.not-yours",
@@ -2128,10 +2164,12 @@ void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
           std::format("player {} reported its own V's crime: its game scores those itself", from));
     NeedPlayer(crime->player, name);
   } else if (const auto *defended = std::get_if<p::Defended>(&message)) {
-    // A block or a parry answers an attack of that NPC on that V.
+    // A block or a parry answers an attack of that NPC on that V, as late as
+    // the attack's way there and the answer's back (5.8 s over a cut of 4.3:
+    // sim-fuzz --mix, seed 20044).
     NeedNpc(defended->npc, name);
     const auto it = m_attacks.find({defended->npc, from});
-    if (it == m_attacks.end() || m_nowUs - it->second > 5'000'000)
+    if (it == m_attacks.end() || m_nowUs - it->second > LagUs())
       Add("reply.unasked", std::format("player {} defended against npc {}, which never attacked "
                                        "its V",
                                        from, defended->npc));
@@ -3243,6 +3281,10 @@ void Referee::Note(const p::Message &message, bool sent) {
           // Whoever runs it announces it (the host, or a guest since regions).
           m_npcs[m.npc] =
               Npc{.record = m.record, .appearance = m.appearance, .live = true, .announced = true};
+          // (Here, not at the next tick: it may go again within the same poll,
+          // and its next absence is not the one an early word was of.
+          // sim-fuzz --mix, seed 61083.)
+          m_notShownEarly.erase(m.npc);
         } else if constexpr (std::is_same_v<M, p::NpcOwner>) {
           if (!sent)
             m_gaveAway.erase(m.npc);
@@ -3287,7 +3329,10 @@ void Referee::Note(const p::Message &message, bool sent) {
         } else if constexpr (std::is_same_v<M, p::DeviceSet>) {
           if (!sent && !m_host)
             m_breached.clear();
+        } else if constexpr (std::is_same_v<M, p::TrafficSpawn>) {
+          m_carsKnown.insert(m.id);
         } else if constexpr (std::is_same_v<M, p::TrafficOwnership>) {
+          m_carsKnown.insert(m.id);
           // A move its old owner never gave (no state of its: inherited)
           // may cross that owner's word.
           if (CarOwnerOf(m.id) != m.owner)
@@ -3297,6 +3342,13 @@ void Referee::Note(const p::Message &message, bool sent) {
             m_carsGaveAway.erase(m.id);
         } else if constexpr (std::is_same_v<M, p::TrafficHandoverState>) {
           // As for an NPC: the giver's state makes the receiver its owner.
+          m_carsKnown.insert(m.id);
+          // (Host: a give from a game that no longer runs it moves nothing, as
+          // an NPC's: a guest's answers to asks a cut held up, after the car
+          // went from its first answer to another player. sim-fuzz --mix,
+          // seed 30459: that player's own word on it then read as not its.)
+          if (m_host && !sent && CarOwnerOf(m.id) != m.from)
+            return;
           if (sent && !m_host && m.to != m_self)
             m_carsGaveAway[m.id] = m.to;
           if (m.to != p::kNoPlayer) {
@@ -3350,6 +3402,11 @@ void Referee::Note(const p::Message &message, bool sent) {
           if (sent && !m.accepted && m_given.erase(m.npc) > 0) {
             m_owners[m.npc] = m_hostPlayer;
             m_gaveAwayUs[m.npc] = m_nowUs;
+            // Ours until now, as a vehicle's: what we said of it (its fall,
+            // between a gift taken and the same one refused, sent twice over
+            // a cut) crosses the host's next move of it (sim-fuzz --mix,
+            // seed 30002).
+            m_npcWas[m.npc][m_self] = m_nowUs;
           } else if (sent)
             m_given.erase(m.npc);
         } else if constexpr (std::is_same_v<M, p::NpcGone>) {
@@ -3358,7 +3415,11 @@ void Referee::Note(const p::Message &message, bool sent) {
           npc.dead = npc.dead || m.reason == p::kGoneDead || m.reason == p::kGoneDisposed;
           npc.goneReason = m.reason;
           npc.goneUs = m_nowUs;
-          m_holds.erase(m.npc);
+          if (const auto held = m_holds.find(m.npc); held != m_holds.end()) {
+            if (sent && held->second.player != m_self)
+              m_heldUntilUs[m.npc] = m_nowUs;
+            m_holds.erase(held);
+          }
           m_gaveAway.erase(m.npc);
         } else if constexpr (std::is_same_v<M, p::NpcSet>) {
           // A guest's record only: the host's set is what it shares with us
@@ -3376,7 +3437,11 @@ void Referee::Note(const p::Message &message, bool sent) {
             }
         } else if constexpr (std::is_same_v<M, p::NpcHold>) {
           if (m.player == p::kNoPlayer) {
-            m_holds.erase(m.npc);
+            if (const auto held = m_holds.find(m.npc); held != m_holds.end()) {
+              if (sent && held->second.player != m_self)
+                m_heldUntilUs[m.npc] = m_nowUs;
+              m_holds.erase(held);
+            }
           } else if (const auto held = m_holds.find(m.npc); held == m_holds.end() ||
                                                             held->second.player != m.player ||
                                                             held->second.how != m.how) {
@@ -3495,7 +3560,7 @@ void Referee::Tick(std::uint64_t nowUs) {
     if (known == m_npcs.end() || known->second.live || known->second.dead ||
         known->second.goneReason != p::kGoneAway)
       return true; // shown again (or dead: other rules)
-    if (nowUs - early.second.second <= 2'000'000)
+    if (nowUs - early.second.second <= 2'000'000 + CutUs())
       return false;
     Add("authority.not-shared", early.second.first);
     return true;
@@ -3675,7 +3740,10 @@ void Referee::Tick(std::uint64_t nowUs) {
          std::format("the host's call has been ringing for {:.0f} s", seconds(m_ringing->sinceUs)));
   }
   for (auto &[player, since] : m_epochOwed) {
-    if (since.flagged || nowUs - since.sinceUs <= limits.epochAckUs)
+    // (It may have said so just before a cut: a guest that saw our epoch in
+    // its Welcome's frame, its link cut 1 ms later, was heard to say it
+    // 7.7 s after we sent it. sim-fuzz --mix, seed 75973.)
+    if (since.flagged || nowUs - since.sinceUs <= limits.epochAckUs + CutUs())
       continue;
     // Only a game still talking to us owes the word: one whose link died
     // as we rebuilt is gone before its timeout says so (sim-fuzz

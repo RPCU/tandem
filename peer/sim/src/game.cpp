@@ -49,7 +49,10 @@ Game::Game(GameOptions options, Coverage &coverage)
       m_streets(m_random.Fork(), &coverage),
       m_talk({.pace = m_options.pace}, m_random.Fork(), &coverage) {
   if (m_options.name.empty())
-    m_options.name = std::format("{}-{}", m_persona.name, m_options.seed);
+    // (Cut to a name's length, two of a party with seeds of ten digits had one
+    // name, and the host gave a silent guest's place to its namesake: sim-fuzz
+    // --mix, seeds 126,000 and up.)
+    m_options.name = std::format("{}-{}", m_persona.name, m_options.seed % 1'000'000'000);
   std::string motionLog;
   m_motion.Load(m_options.playDir, motionLog);
   Say(motionLog);
@@ -159,6 +162,8 @@ bool Game::Connect(std::string &error) {
     return false;
   m_referee = std::make_unique<Referee>(m_options.host);
   m_referee->Attach(*m_endpoint);
+  if (m_cutSinceUs)
+    m_referee->NoteCut(true, *m_cutSinceUs);
   if (m_options.wire)
     m_referee->OnJournal([this](const std::string &line) { Say(line); });
   ++m_sessions;
@@ -271,6 +276,16 @@ void Game::Drop(bool goodbye, const std::string &reason, std::uint64_t nowUs) {
 void Game::CutLink(bool cut) {
   if (m_shaper)
     m_shaper->SetOutage(cut);
+}
+
+void Game::NoteCut(bool cut) {
+  const auto nowUs = net::NowUs();
+  if (cut)
+    m_cutSinceUs = nowUs;
+  else
+    m_cutSinceUs.reset();
+  if (m_referee)
+    m_referee->NoteCut(cut, nowUs);
 }
 
 void Game::LoadSave() {
@@ -1962,17 +1977,25 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
                  : std::format("party: guest {} loads a save", i));
       game->LoadSave();
     }
-    // One guest's link passes nothing for a while.
+    // One guest's link passes nothing for a while: every referee is told.
+    const auto cutLink = [&](Game &guest, bool cut) {
+      guest.CutLink(cut);
+      if (host)
+        host->NoteCut(cut);
+      for (const auto &other : guests)
+        if (other)
+          other->NoteCut(cut);
+    };
     if (const std::size_t i = options.cutGuest - 1;
         options.cutAt > 0. && i < guestCount && guests[i]) {
       if (!cutUntil && t >= options.cutAt * options.seconds && host && guests[i]->Joined()) {
         cutUntil = t + options.cutSeconds;
         say(std::format("party: guest {}'s link cut", i + 1));
-        guests[i]->CutLink(true);
+        cutLink(*guests[i], true);
       } else if (cutUntil && !cutOver && t >= *cutUntil) {
         cutOver = true;
         say(std::format("party: guest {}'s link back", i + 1));
-        guests[i]->CutLink(false);
+        cutLink(*guests[i], false);
       }
     }
     if (host)

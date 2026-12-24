@@ -367,6 +367,27 @@ TEST_CASE("referee: a car that changed hands twice in a moment: each old owner's
   CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
 }
 
+TEST_CASE("referee: a car's give said again after the car went elsewhere moves nothing") {
+  // sim-fuzz --mix, seed 30459: player 3's car asked for player 2 four times
+  // over a cut of player 3's link; player 2's world was rebuilt meanwhile, and
+  // the first answer went to player 4, whose word on the car follows.
+  auto host = Host();
+  const auto car = proto::MakeTrafficId(3, 1);
+  host.Sent(4, proto::Welcome{.you = 4, .host = 1}, kSecond);
+  host.Sent(0, proto::Roster{{{1, "us", {}}, {2, "a", {}}, {3, "b", {}}, {4, "c", {}}}}, kSecond);
+  const auto give = proto::TrafficHandoverState{.id = car, .from = 3, .to = 2};
+  host.Received(3, proto::TrafficSpawn{.id = car, .record = 5}, kSecond);
+  host.Sent(3, proto::TrafficHandover{.id = car, .to = 2}, 2 * kSecond);
+  host.Received(3, give, 6 * kSecond);
+  host.Sent(3, proto::TrafficOwnership{.id = car, .owner = 4}, 6 * kSecond);
+  host.Received(3, give, 6 * kSecond + 20'000);
+  host.Received(4, proto::TrafficStatus{.id = car, .health = 0.5f}, 6 * kSecond + 60'000);
+  CHECK(Rules(host).empty());
+  // Player 2 never had it: its word on it is not its own.
+  host.Received(2, proto::TrafficStatus{.id = car, .health = 0.4f}, 16 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
+}
+
 TEST_CASE("referee: an old owner's reliable word on a car crosses an inheritance as late as its "
           "resends") {
   // sim-fuzz --players 4, seed 1105119: player 4's world rebuilt (a fast
@@ -393,6 +414,19 @@ TEST_CASE("referee: an old owner's reliable word on a car crosses an inheritance
   CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
   host.Received(2, proto::TrafficStatus{.id = car, .health = 0.4f}, 9 * kSecond);
   CHECK(Rules(host).empty());
+}
+
+TEST_CASE("referee: a car of our old session is not ours until our new game has it") {
+  // sim-fuzz --players 4, seed 6019: back under our id, told that a car of our
+  // old game's range chases nobody (its target left) before the list of cars.
+  const auto car = proto::MakeTrafficId(2, 2);
+  auto guest = Guest();
+  guest.Received(1, proto::Chase{.vehicle = car}, kSecond);
+  CHECK(Rules(guest).empty());
+  // Announced by our game, it is.
+  guest.Sent(1, proto::TrafficSpawn{.id = car}, 2 * kSecond);
+  guest.Received(1, proto::Chase{.vehicle = car}, 3 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
 }
 
 TEST_CASE("referee: a frozen driver's car says its last state again, whole") {
@@ -503,6 +537,26 @@ TEST_CASE("referee: our death of an NPC crossing the host's move of it to an hei
   guest.Received(1, proto::NpcGone{.npc = hosts, .reason = proto::kGoneDead}, 3 * kSecond);
   guest.Received(1, proto::NpcSpawn{.npc = hosts, .record = 1}, 4 * kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"ids.reused"});
+}
+
+TEST_CASE(
+    "referee: an NPC we took, that died, and refused when given again, may come back an heir's") {
+  // sim-fuzz --mix, seed 30002: the host's NPC, given to us twice over a cut
+  // of our link; we took it, it died, our world was rebuilt, and the second
+  // gift was refused. The host gave it to an heir before our death of it came.
+  const auto npc = regions::MakeNpcId(1, 2);
+  const auto given =
+      proto::NpcHandoverState{.npc = npc, .from = 1, .to = 2, .flags = proto::kHandoverInherited};
+  auto guest = Guest();
+  guest.Received(1, proto::NpcSpawn{.npc = npc, .record = 1}, kSecond);
+  guest.Received(1, given, 2 * kSecond);
+  guest.Sent(1, proto::NpcHandoverDone{.npc = npc, .accepted = true}, 2 * kSecond);
+  guest.Sent(1, proto::NpcGone{.npc = npc, .reason = proto::kGoneDead}, 2 * kSecond);
+  guest.Received(1, given, 2 * kSecond + 3'000);
+  guest.Sent(1, proto::NpcHandoverDone{.npc = npc, .accepted = false}, 2 * kSecond + 3'000);
+  guest.Received(1, proto::NpcOwner{.npc = npc, .owner = 3}, 2 * kSecond + 300'000);
+  guest.Received(1, proto::NpcSpawn{.npc = npc, .record = 1}, 2 * kSecond + 300'000);
+  CHECK(Rules(guest).empty());
 }
 
 TEST_CASE("referee: an NPC first heard of gone, then shown, is not another NPC") {
@@ -740,6 +794,118 @@ TEST_CASE("referee: pings held up by a cut are no flood, as many without one are
 
 // The other rules a cut had made red (sim-fuzz seeds 20077, 20413, 50377): the
 // same word, 5.5 s late, on a link that was cut for 4 s and on one that was not.
+TEST_CASE("referee: what a cut held up comes within a reliable word's lag of its end") {
+  // sim-fuzz --mix, seed 110685: we stopped looking through player 3's eyes
+  // while our link was cut; its views came until 3.1 s after the cut.
+  const auto play = [](bool cut, std::uint64_t untilUs) {
+    auto guest = Guest();
+    guest.Sent(1, proto::Link{.player = 2, .revision = 1, .mode = proto::LinkMode::Everyone},
+               kSecond);
+    guest.Received(1, proto::Link{.player = 3, .revision = 1, .mode = proto::LinkMode::Everyone},
+                   kSecond);
+    guest.Sent(1,
+               proto::Activity{.player = 2,
+                               .kind = proto::ActivityKind::Remote,
+                               .device = 3,
+                               .entry = static_cast<std::uint32_t>(proto::RemoteSort::Optics)},
+               5 * kSecond);
+    if (cut)
+      guest.NoteCut(true, 10 * kSecond);
+    guest.Sent(1, proto::Activity{.player = 2}, 11 * kSecond);
+    if (cut)
+      guest.NoteCut(false, 14 * kSecond);
+    std::uint32_t seq = 0;
+    for (auto at = 14 * kSecond; at <= untilUs; at += 250'000)
+      guest.Received(
+          1,
+          proto::OpticsView{
+              .player = 3,
+              .camera = {.play = 1, .seq = ++seq, .position = {1.f, 2.f, 3.f}, .fov = 70.f}},
+          at);
+    const auto rules = Rules(guest);
+    return std::set<std::string>(rules.begin(), rules.end());
+  };
+  CHECK(play(true, 18 * kSecond).empty());
+  CHECK(play(false, 18 * kSecond) == std::set<std::string>{"optics.unwatched"});
+  CHECK(play(true, 22 * kSecond) == std::set<std::string>{"optics.unwatched"});
+}
+
+TEST_CASE("referee: a guest's word that it saw our epoch may be late by the cut, no more") {
+  // sim-fuzz --mix, seed 75973: said in the frame of its Welcome, 1 ms before
+  // its link was cut, heard 7.7 s after our epoch.
+  const auto play = [](bool cut, std::uint64_t untilUs) {
+    auto host = Host();
+    host.Sent(
+        0, proto::Epoch{.player = 1, .epoch = 2, .seenHost = 2, .reason = proto::kEpochFastTravel},
+        kSecond);
+    if (cut)
+      host.NoteCut(true, 3 * kSecond);
+    if (cut)
+      host.NoteCut(false, 7 * kSecond);
+    std::uint32_t seq = 0;
+    for (auto at = 7 * kSecond; at <= untilUs; at += 250'000) {
+      host.Received(3, proto::PlayerState{.seq = ++seq}, at);
+      host.Tick(at);
+    }
+    return Rules(host);
+  };
+  using Found = std::vector<std::string>;
+  CHECK(play(true, 9 * kSecond).empty());
+  CHECK(play(false, 9 * kSecond) == Found{"epoch.unacknowledged"});
+  CHECK(play(true, 13 * kSecond) == Found{"epoch.unacknowledged"});
+}
+
+TEST_CASE("referee: an early word on an NPC shown and gone again in one poll is answered") {
+  // sim-fuzz --mix, seed 61083: our own NPC, gone, inherited by the host; its
+  // twitch came before the spawn that shows it, and a resync let it go in the
+  // spawn's own poll: 2 s later the twitch was still held against the host.
+  const auto play = [](bool shown) {
+    auto guest = Guest();
+    const auto npc = regions::MakeNpcId(2, 2);
+    guest.Sent(1, proto::NpcSpawn{.npc = npc, .record = 1}, kSecond);
+    guest.Sent(1, proto::NpcGone{.npc = npc, .reason = proto::kGoneAway}, 4 * kSecond);
+    guest.Received(1, proto::NpcReaction{.npc = npc, .type = 1}, 7 * kSecond);
+    guest.Tick(7 * kSecond);
+    guest.Received(1, proto::NpcOwner{.npc = npc, .owner = 1}, 7 * kSecond + 300'000);
+    if (shown)
+      guest.Received(1, proto::NpcSpawn{.npc = npc, .record = 1}, 7 * kSecond + 300'000);
+    guest.Received(1, proto::NpcGone{.npc = npc, .reason = proto::kGoneAway},
+                   7 * kSecond + 300'000);
+    guest.Tick(10 * kSecond);
+    return Rules(guest);
+  };
+  CHECK(play(true).empty());
+  CHECK(play(false) == std::vector<std::string>{"authority.not-shared"});
+}
+
+TEST_CASE("referee: a cut it is told of holds words up, however short the speech before it") {
+  // sim-fuzz --mix, seed 20823: the link cut 0.6 s after the join, a body's
+  // cast lost just before; the body and its cast came 5.4 s apart.
+  const auto play = [](bool told, std::uint64_t castUs) {
+    auto guest = Guest();
+    const auto theirs = regions::MakeNpcId(1, 1);
+    guest.Received(1, proto::NpcSpawn{.npc = theirs, .record = 1}, kSecond);
+    guest.Received(
+        1,
+        proto::ListenRig{.player = 1, .rig = {.npc = theirs, .part = proto::kRigFace, .bones = 4}},
+        kSecond + 500'000);
+    if (told)
+      guest.NoteCut(true, kSecond + 600'000);
+    if (told)
+      guest.NoteCut(false, 5 * kSecond + 900'000);
+    std::uint32_t seq = 0;
+    for (auto at = 5 * kSecond + 900'000; at < castUs; at += 100'000) {
+      guest.Received(1, proto::PlayerState{.player = 1, .seq = ++seq}, at);
+      guest.Tick(at);
+    }
+    return Rules(guest);
+  };
+  using Found = std::vector<std::string>;
+  CHECK(play(true, 7 * kSecond).empty());
+  CHECK(play(false, 7 * kSecond) == Found{"listen.not-cast"});
+  CHECK(play(true, 12 * kSecond) == Found{"listen.not-cast"}); // never cast
+}
+
 TEST_CASE("referee: strikes, turrets and listen-in bodies late by a cut, and late without one") {
   // Our guest hears the host from 10 s to `untilUs`, but from 20 to 24 s when
   // its link is cut; `at` runs at each step.
@@ -2127,6 +2293,40 @@ TEST_CASE("referee: a hold of a player's old game ends when a new game of it com
   CHECK(Rules(guest).empty());
 }
 
+TEST_CASE("referee: a leaver's last word may cross our join, not one long after") {
+  // sim-fuzz --mix, seed 105644: we came as player 5 as player 3 left.
+  const auto play = [](proto::PlayerId by, std::uint64_t atUs) {
+    Referee::Options options;
+    options.limits.digestSilenceUs = 1'000'000 * kSecond;
+    Referee guest(false, options);
+    guest.Received(0, proto::Welcome{.you = 5, .host = 1}, kSecond);
+    guest.Received(1, proto::Roster{{{1, "host", {}}, {4, "other", {}}, {5, "us", {}}}}, kSecond);
+    guest.Received(1, proto::Vitals{.player = by}, atUs);
+    return Rules(guest);
+  };
+  CHECK(play(3, kSecond + 300'000).empty());
+  CHECK(play(3, 9 * kSecond) == std::vector<std::string>{"ids.unknown-player"});
+  CHECK(play(6, kSecond + 300'000) == std::vector<std::string>{"ids.unknown-player"});
+}
+
+TEST_CASE("referee: the host frees a leaver's hold as our word that the NPC died crosses it") {
+  // sim-fuzz --mix, seed 95280: player 3 held our NPC; it died; the host,
+  // which had not heard so yet, freed what player 3's old game held.
+  const auto ours = regions::MakeNpcId(2, 1);
+  const auto play = [&](std::uint64_t freedUs) {
+    auto guest = Guest();
+    guest.Sent(1, proto::NpcSpawn{.npc = ours, .record = 1}, kSecond);
+    guest.Sent(1, proto::NpcHold{.npc = ours, .player = 3, .how = proto::NpcHoldKind::Carried},
+               2 * kSecond);
+    guest.Sent(1, proto::NpcGone{.npc = ours, .reason = proto::kGoneDead}, 3 * kSecond);
+    guest.Sent(1, proto::NpcHold{.npc = ours}, 3 * kSecond);
+    guest.Received(1, proto::NpcHold{.npc = ours}, freedUs);
+    return Rules(guest);
+  };
+  CHECK(play(3 * kSecond + 60'000).empty());
+  CHECK(play(12 * kSecond) == std::vector<std::string>{"authority.not-owner"});
+}
+
 TEST_CASE("referee: states held and never released") {
   auto guest = Guest();
   guest.Received(1, proto::NpcSpawn{.npc = 1}, kSecond);
@@ -3099,6 +3299,18 @@ TEST_CASE("referee: a block, a trace's end, a vendor's death answer what the hos
   // ...nor one long after.
   host.Received(2, proto::Defended{.npc = 7, .how = proto::DefendKind::Blocked}, 9 * kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"reply.unasked"});
+  // ...but over a cut of its link, by as much.
+  auto whole = Host(), cut = Host();
+  for (auto *one : {&whole, &cut}) {
+    one->Sent(2, proto::NpcSpawn{.npc = 8, .record = 1}, 9 * kSecond);
+    one->Sent(2, proto::PlayerHit{.player = 2, .npc = 8, .physical = 5.f}, 9 * kSecond);
+  }
+  cut.NoteCut(true, 9 * kSecond);
+  cut.NoteCut(false, 13 * kSecond);
+  for (auto *one : {&whole, &cut})
+    one->Received(2, proto::Defended{.npc = 8, .how = proto::DefendKind::Blocked}, 15 * kSecond);
+  CHECK(Rules(cut).empty());
+  CHECK(Rules(whole) == std::vector<std::string>{"reply.unasked"});
   // A trace runs to its end on the V it was uploaded to.
   host.Sent(2, proto::PlayerHack{.player = 2, .npc = 7, .flags = proto::kPlayerHackReveal},
             10 * kSecond);
@@ -3602,6 +3814,15 @@ TEST_CASE("referee: an NPC's strike is made by an NPC its striker's game runs") 
           .player = 3, .npc = guests, .damage = 6.f, .flags = proto::kStrikeByNpc, .attacker = 1},
       kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"authority.not-yours"});
+  // Gone from our view, then handed to the striker (sim-fuzz --mix, seed
+  // 90762): the host tells the games that see its new owner.
+  guest.Received(1, proto::NpcGone{.npc = 1, .reason = proto::kGoneAway}, kSecond);
+  guest.Received(
+      1,
+      proto::NpcStrike{
+          .player = 3, .npc = guests, .damage = 7.f, .flags = proto::kStrikeByNpc, .attacker = 1},
+      2 * kSecond);
+  CHECK(Rules(guest).empty());
   // A boss's AI event its behaviour repeats is a pulse; a pulse names an event.
   guest.Received(
       1,

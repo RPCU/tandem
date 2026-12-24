@@ -8,6 +8,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -127,6 +128,38 @@ proto::QuestInteract Ask(std::uint32_t n, std::uint64_t timeUs) {
 
 std::int64_t Signed(std::uint64_t us) { return static_cast<std::int64_t>(us); }
 } // namespace
+
+// sim-fuzz --mix, seed 30781 (2026-12-24): a guest's link was cut 0.16 s after
+// its Welcome, and its first ping was answered 5.3 s later. Any first answer
+// was the best so far: the middle of its round trip put the guest's clock
+// 2.5 s back for the 1.2 s until the next, and its V stood still for all.
+TEST_CASE("the first ping's answer, held up for a second, does not move a clock the Welcome set") {
+  constexpr std::uint64_t kHour = 3'600'000'000ULL;
+  AheadClock machine(kHour);
+  const auto port = NextPort();
+  auto host = HostOn(&machine, port);
+  std::string error;
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(guest, error);
+  const auto off = [&] {
+    return std::llabs(Signed(guest->HostNowUs()) - Signed(net::NowUs() + kHour));
+  };
+  REQUIRE(PumpOn(
+      {{host.get(), &machine}, {guest.get(), nullptr}},
+      [&](std::size_t, const auto &) { return guest->IsJoined(); }, [] {}));
+  CHECK(off() < 50'000);
+  // The host hears nothing for a second: the ping waits, its answer is as old.
+  PumpOn({{guest.get(), nullptr}}, [](std::size_t, const auto &) { return false; }, [] {}, 1000ms);
+  long long worst = 0;
+  PumpOn(
+      {{host.get(), &machine}, {guest.get(), nullptr}},
+      [&](std::size_t, const auto &) {
+        worst = std::max(worst, off());
+        return false;
+      },
+      [] {}, 200ms);
+  CHECK(worst < 100'000);
+}
 
 // hostworld-crash, 2026-12-22: a guest's TrafficStates reached the host
 // 7854 s behind its clock seconds after a join that followed two failed

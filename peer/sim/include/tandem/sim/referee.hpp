@@ -125,6 +125,10 @@ public:
   // The session is over: nothing more is owed, time finds nothing more.
   void End() { m_ended = true; }
 
+  // A link of the session was cut, or passes words again: told by what cut it
+  // (a party), it needs no steady speech before to be known for a cut.
+  void NoteCut(bool cut, std::uint64_t nowUs);
+
   // Called with every finding as it is made (also those Take() no longer
   // keeps), on the thread that fed the referee.
   void OnFinding(std::function<void(const Finding &)> callback) {
@@ -259,6 +263,7 @@ private:
   std::map<proto::NpcId, proto::PlayerId> m_owners;        // NpcOwner said so
   std::set<proto::NpcId> m_given;                          // handed to us, not yet run
   std::map<proto::TrafficId, proto::PlayerId> m_carOwners; // TrafficOwnership said so
+  std::set<proto::TrafficId> m_carsKnown; // announced, moved or given in this session
   // Handed to us, not yet run: by whom, and whether inherited (a refusal
   // gives it back to its giver, traffic.md; an inherited one goes).
   struct CarGift {
@@ -296,6 +301,7 @@ private:
   };
   std::map<proto::TrafficId, CarGiven> m_carGivenBy;
   std::map<proto::NpcId, Held> m_holds;
+  std::map<proto::NpcId, std::uint64_t> m_heldUntilUs; // a hold of another's that our word ended
   std::map<proto::PlayerId, LifeOf> m_lives;
   std::map<proto::PlayerId, Since> m_time;
   std::map<proto::PlayerId, std::pair<proto::Seat, std::uint64_t>> m_seats;
@@ -341,6 +347,8 @@ private:
     std::uint64_t lastedUs{}, overUs{};
   };
   std::map<proto::PlayerId, Cut> m_cuts;
+  std::optional<Cut> m_toldCut;                  // NoteCut's, once it is over
+  std::optional<std::uint64_t> m_toldCutSinceUs; // the one that goes on now
   // Its states without such a gap: how many, since when.
   struct Steady {
     std::uint32_t states{};

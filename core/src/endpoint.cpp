@@ -2486,11 +2486,20 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             m_host = welcome.host;
             m_welcomeFloors = {.npc = welcome.npcFloor, .traffic = welcome.trafficFloor};
             // (A late one: a ping told the clock, TakeLateWelcome.)
-            if (m_bestRttUs == UINT64_MAX)
+            if (m_bestRttUs == UINT64_MAX) {
               SetClockOffset(
                   static_cast<std::int64_t>(welcome.hostTimeUs) -
                       static_cast<std::int64_t>(m_lateWelcomeUs ? m_lateWelcomeUs : net::NowUs()),
                   true);
+              // It is off by what its way here took, at most what our Hello and
+              // it took: twice a ping's error (half its round trip). A slower
+              // answer than that knows less. The first, to a ping a cut link
+              // held for 5.3 s, set our clock 2.5 s back: our V stood still for
+              // all, then jumped (sim-fuzz --mix, seed 30781).
+              if (!m_lateWelcomeUs)
+                m_bestRttUs =
+                    std::max<std::uint64_t>(2 * (net::PeekNowUs() - m_helloUs), kClockJumpUs);
+            }
             m_clockSinceUs = welcome.hostTimeUs;
             // Sequences start at the host clock's millisecond: a player
             // back under its old id (after a crash) is newer than

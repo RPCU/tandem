@@ -84,6 +84,28 @@ TEST_CASE("a link model loses, delays and reorders as asked") {
   }
 }
 
+TEST_CASE("a loss burst takes what follows at once, not the next try half a second later") {
+  // How many of 20,000 datagrams were lost, and how many right after another.
+  const auto sent = [](std::uint64_t stepUs) {
+    net::LinkModel link({.latencyMs = 60, .loss = 0.06f, .burst = 3.f}, 5);
+    std::pair<int, int> lost;
+    bool before = false;
+    for (std::uint64_t i = 1; i <= 20'000; ++i) {
+      const bool gone = !link.Release(kStart + i * stepUs);
+      lost.first += gone;
+      lost.second += gone && before;
+      before = gone;
+    }
+    return lost;
+  };
+  const auto [close, closeAgain] = sent(kStep);
+  CHECK(close == doctest::Approx(1200).epsilon(0.2));
+  CHECK(closeAgain > close / 2); // two in three
+  const auto [apart, apartAgain] = sent(500'000);
+  CHECK(apart == doctest::Approx(1200).epsilon(0.2));
+  CHECK(apartAgain < apart / 8); // one in seventeen
+}
+
 TEST_CASE("a walking player stays smooth through a bad link") {
   // 3 m/s along +X, a state every 33 ms; drawn at 60 frames a second.
   net::LinkModel link(kBad, 3);

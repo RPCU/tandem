@@ -87,6 +87,9 @@ public:
   // Our link passes nothing, either way, until it is back (a game with a
   // shaped link only: GameOptions::link).
   void CutLink(bool cut);
+  // A link of the party's, this game's or another's, was cut or is back: for
+  // the referee (Referee::NoteCut).
+  void NoteCut(bool cut);
 
   bool Joined() const { return m_endpoint && m_endpoint->IsJoined(); }
   std::uint16_t Port() const;
@@ -144,6 +147,7 @@ private:
   std::unique_ptr<Endpoint> m_endpoint;
   std::unique_ptr<trace::Recorder> m_trace; // (before the endpoint goes)
   std::unique_ptr<Referee> m_referee;
+  std::optional<std::uint64_t> m_cutSinceUs; // NoteCut, for a session that starts in it
   Scene m_scene;
   std::vector<proto::PlayerHit> m_ownHits; // our world's NPCs on our V
   std::vector<proto::Crime> m_ownCrimes;   // our V's crimes our world's witnesses saw

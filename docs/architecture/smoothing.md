@@ -30,6 +30,11 @@
   to 199 µs, and no pong over a real link ever counted: a guest's host
   clock stayed the `Welcome`'s, off by the one-way latency. Found by the
   shaped-link test (60 ms off at 40 ms each way; now within 7 ms).
+- **The first ping's answer is not the best for being the first.** A
+  `Welcome` is off by its way here, at most our `Hello`'s round trip `T`; an
+  answer counts when its round trip is under `2 T` (250 ms at least). One a
+  cut link held for 5.3 s set a guest's clock 2.5 s back, and its V stood
+  still for all for 1.2 s (`sim-fuzz --mix`, seed 30781, 2026-12-24).
 - **A `Welcome` long under way does not tell the clock.** One that came
   more than 0.5 s after our `Hello` (resent on a lossy link) is kept, and so
   is everything after it, until a ping answered within 0.5 s has told the
