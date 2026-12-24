@@ -776,6 +776,21 @@ public class TandemShots {
     return false;
   }
 
+  // Whether that NPC of ours fires at another V's puppet now: its shots are
+  // that player's game's to count (Announce), ours for their looks. The
+  // damage pipeline: it only reads.
+  public func HandedAway(id: EntityID) -> Bool {
+    let now = this.Now();
+    let i = 0;
+    while i < ArraySize(this.m_announcedBy) {
+      if this.m_announcedBy[i] == id && this.m_announcedAt[i] != 0u && TandemShots.Announced(now, this.m_announcedTime[i]) {
+        return true;
+      }
+      i += 1;
+    }
+    return false;
+  }
+
   // An announcement still stands: younger than any shot's flight (3 s at a
   // bubble's speed covers 150 m at 0.25 for the slowest NPC projectiles).
   private static func Announced(now: Float, at: Float) -> Bool {

@@ -261,6 +261,19 @@ a proxy driving after its V; its collisions with our car are our car's to
 run, its passengers' shots at our V `NpcShotAt` (the target's game fires
 and decides them).
 
+**An NPC's shot that strikes a player's car** (2026-12-24, not yet run in
+game) hurts it once, on its driver's game (`combat::NpcShotOnCar`, its
+doctest counts every shot of a session of three). The shot is counted by one
+game: the V's it is aimed at (`NpcShotAt`, fired there from the proxy), or
+the NPC's own when it aims at that game's V; the NPC's own game fires a
+handed shot for its looks. That game deals it to its own car
+(`TandemCombat.HandedShotOnCar`) or tells the driver's (`VehicleHit`,
+`TandemWheelsSync.OurHit`), but not a driver's game that runs the NPC too:
+its own shot strikes its own car. The damage is the game's own for a car a
+player is in (15 points, then 1 a hit until its cooldown is over), as alone.
+Until then every such hit was dropped as a proxy's own: a guest's car could
+not be shot to pieces (107 hits dropped in one fight, 2026-12-21).
+
 ## Passenger combat in a partner's car copy
 
 A V seated as a passenger in a copy of a partner's car (spawned and moved by

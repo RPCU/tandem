@@ -532,6 +532,43 @@ TEST_CASE("a proxy's own hit acts on nothing by itself, but for a paired grab's 
   }
 }
 
+TEST_CASE("an NPC's shot hurts the car it strikes once, on its driver's game") {
+  using combat::CarShot;
+  using combat::NpcShotOnCar;
+  // Every session of three: who runs the NPC, whose car, at whose V. The
+  // shot is left to the game of the V it is aimed at.
+  for (std::uint32_t npcOwner = 1; npcOwner <= 3; ++npcOwner)
+    for (std::uint32_t carOwner = 1; carOwner <= 3; ++carOwner)
+      for (std::uint32_t target = 1; target <= 3; ++target) {
+        CAPTURE(npcOwner);
+        CAPTURE(carOwner);
+        CAPTURE(target);
+        int hits = 0;
+        for (std::uint32_t you = 1; you <= 3; ++you) {
+          // The shot strikes something on the games that fire it: the NPC's
+          // own (always) and the target's.
+          if (you != npcOwner && you != target)
+            continue;
+          const bool toUs = you == target && npcOwner != you;
+          const bool away = you == npcOwner && target != you;
+          const auto here = NpcShotOnCar(npcOwner, carOwner, you, toUs, away);
+          // On the NPC's own game a shot at a car it runs is the engine's
+          // own to deal, whatever it was fired for.
+          const bool engine = you == npcOwner && carOwner == you;
+          CHECK((here != CarShot::Deal || carOwner == you));
+          CHECK((here != CarShot::Tell || carOwner != you));
+          hits += engine || here != CarShot::None ? 1 : 0;
+        }
+        CHECK(hits == 1);
+      }
+  // A vehicle nobody shares, an NPC nobody runs, no session.
+  CHECK(NpcShotOnCar(1, 0, 2, true, false) == CarShot::None);
+  CHECK(NpcShotOnCar(0, 2, 2, true, false) == CarShot::None);
+  CHECK(NpcShotOnCar(1, 1, 0, true, false) == CarShot::None);
+  // A proxy's hit its owner never left to us.
+  CHECK(NpcShotOnCar(1, 2, 2, false, false) == CarShot::None);
+}
+
 // docs/architecture/combat.md, "Hits between NPCs".
 TEST_CASE("a hit on a proxy is reported by who struck: our V, our NPC, never a friend") {
   using combat::ProxyHitReport;

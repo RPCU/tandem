@@ -1430,8 +1430,9 @@ public abstract class VmStubsNpcFollow {
     return 3;
   }
 
+  // TandemVmSetInt("npcOwner", PLAYER): who runs a proxy's NPC.
   public static func TandemRegions_OwnerOf(npc: Uint32) -> Uint32 {
-    return 0u;
+    return Cast<Uint32>(TandemVmGetInt("npcOwner"));
   }
 
   // regions::Announcer: the top 8 bits, plus one.

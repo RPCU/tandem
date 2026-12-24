@@ -224,3 +224,85 @@ public class TandemVmTestRolls {
     TandemVmAssert(TandemVmTestRolls.System().m_puppets[0].hardExitAt == 0.0, "a plain exit: no hard exit marked");
   }
 }
+
+// An NPC's shot on a car (TandemWheelsSync.NpcShotOn): what core's rule
+// (combat::NpcShotOnCar) is asked.
+public abstract class VmStubsCarShots {
+  // As core has it.
+  public static func TandemCombatRules_NpcShotOnCar(npcOwner: Uint32, carOwner: Uint32, you: Uint32, handedToUs: Bool, handedAway: Bool) -> Int32 {
+    TandemVmSetStr("carShot", s"npc of \(npcOwner) car of \(carOwner) us \(you) to us \(handedToUs) away \(handedAway)");
+    if you == 0u || carOwner == 0u || npcOwner == 0u || !handedToUs && (npcOwner != you || handedAway) {
+      return 0;
+    }
+    return carOwner == you ? 1 : (carOwner == npcOwner ? 0 : 2);
+  }
+
+  public static func TandemWheels_CarOf(player: Uint32) -> Uint32 {
+    return player;
+  }
+}
+
+public class VmShotsLately extends TandemShots {
+  public let vmHanded: Bool;
+  public let vmAway: Bool;
+
+  public func IsSimulatedHit(hitEvent: ref<gameHitEvent>) -> Bool {
+    return this.vmHanded;
+  }
+
+  public func HandedAway(id: EntityID) -> Bool {
+    return this.vmAway;
+  }
+}
+
+public class VmCarShotSystem extends VmTandemSystem {
+  public let vmDriver: Uint32;
+  public let vmProxy: Uint32;
+
+  public func LastCarOwnerOf(id: EntityID) -> Uint32 {
+    return this.vmDriver;
+  }
+
+  public func NpcOfProxy(id: EntityID) -> Uint32 {
+    return this.vmProxy;
+  }
+}
+
+public class TandemVmTestCarShots {
+  // Us, whose car, the shooter's session id (0: an NPC of ours), the shot
+  // left to us or by us to another.
+  private static func On(you: Uint32, driver: Uint32, proxy: Uint32, handed: Bool, away: Bool, type: gamedataAttackType) -> Int32 {
+    TandemVmSetStr("carShot", "");
+    TandemVmSetInt("npcOwner", 1);
+    let wheels = new TandemWheelsSync();
+    wheels.VmSet(GetGameInstance(), you, 10.0);
+    let system = new VmCarShotSystem();
+    system.vmDriver = driver;
+    system.vmProxy = proxy;
+    let shots = new VmShotsLately();
+    shots.vmHanded = handed;
+    shots.vmAway = away;
+    let car = new VmCar();
+    let hit = new gameHitEvent();
+    hit.target = car;
+    hit.attackData = new AttackData();
+    hit.attackData.SetInstigator(new VmNpc());
+    hit.attackData.SetAttackType(type);
+    return wheels.NpcShotOn(car, hit, system, shots);
+  }
+
+  public static func TestCarShots() -> Void {
+    let shot = gamedataAttackType.Ranged;
+    // Player 2 at its own wheel, the host's ganger shooting at it.
+    TandemVmEqualInt(TandemVmTestCarShots.On(2u, 2u, 7u, true, false, shot), 1, "our car: dealt here");
+    TandemVmEqualStr(TandemVmGetStr("carShot"), "npc of 1 car of 2 us 2 to us true away false", "what the rule is asked");
+    // The same shot on the host's game: for its looks.
+    TandemVmEqualInt(TandemVmTestCarShots.On(1u, 2u, 0u, false, true, shot), 0, "its copy at the owner's: nothing");
+    // Player 2 rides in the host's car, then the host in player 2's.
+    TandemVmEqualInt(TandemVmTestCarShots.On(2u, 1u, 7u, true, false, shot), 0, "the host's car: its own shot hits it");
+    TandemVmEqualInt(TandemVmTestCarShots.On(1u, 2u, 0u, false, false, shot), 2, "a shot at the host in player 2's car: told");
+    // A punch, a blast: another way.
+    TandemVmEqualInt(TandemVmTestCarShots.On(2u, 2u, 7u, true, false, gamedataAttackType.Melee), 0, "no shot");
+    TandemVmEqualStr(TandemVmGetStr("carShot"), "", "the rule not asked");
+  }
+}
