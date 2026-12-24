@@ -129,9 +129,14 @@ public abstract class VmStubsVRecord {
 
   // Core's answer: round 1 has six steps left, later rounds as the test
   // says ("left").
-  public static func TandemWorldOverlay_FixTake() -> Int32 {
+  public static func TandemWorldOverlay_FixTake(first: Bool) -> Int32 {
     TandemVmSetInt("takes", TandemVmGetInt("takes") + 1);
+    TandemVmSetStr("firsts", TandemVmGetStr("firsts") + (first ? "first " : "on "));
     return TandemVmGetInt("takes") == 1 ? 8 : TandemVmGetInt("left");
+  }
+
+  public static func TandemWorldOverlay_FixAgain() -> Int32 {
+    return TandemVmGetInt("again");
   }
 
   // No development left here (no PlayerDevelopmentSystem in the VM); 250
@@ -423,6 +428,24 @@ public class TandemVmTestVRecord {
     TandemVmEqualInt(TandemVmGetInt("given"), 1, "the record is owing: applied at a save's word");
     TandemVmEqualStr(TandemVmGetStr("log"), "home: our V's gains and items are as the session left them (after 1 round(s))", "said");
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing lesser");
+  }
+
+  // Core counts what a giving gave from its first round on (GiveOnce): told
+  // which round is the first, once a giving; what it left out is said, and is
+  // no failure.
+  public static func TestAGivingBeginsOnce() -> Void {
+    TandemVmTestVRecord.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    TandemVmSetInt("left", 3);
+    record.VmTestRound(10.0);
+    record.VmTestRound(11.0);
+    TandemVmSetInt("left", 0);
+    TandemVmSetInt("again", 1);
+    record.VmTestRound(12.0);
+    TandemVmEqualStr(TandemVmGetStr("firsts"), "first on on ", "one first round");
+    TandemVmAssert(record.VmTestGiven(), "given");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "an item used as it came is no failure");
   }
 
   // The gun and two junk our V took back in the host's world from a

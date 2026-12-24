@@ -72,6 +72,9 @@ public class TandemVRecord {
   // read as the baseline at the first settled read (`m_loadBaseline`).
   private let m_loadedInSession: Bool;
   private let m_loadBaseline: Bool;
+  // What our V used for good, counted since this load or its record's
+  // beginning (UsedForGood.reds).
+  private let m_used: ref<TandemUsedForGood>;
 
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
@@ -92,6 +95,7 @@ public class TandemVRecord {
     this.m_bagsSaid = false;
     this.m_loadedInSession = TandemNative.You() != 0u && !TandemNative.IsHost();
     this.m_loadBaseline = false;
+    this.m_used = TandemUsedForGood.New();
     this.ForgetLockers();
     // A world was loaded: the host's world went with the old one; a record
     // not applied waits for its V (once this world plays).
@@ -112,6 +116,13 @@ public class TandemVRecord {
     }
   }
 
+  private func Used() -> ref<TandemUsedForGood> {
+    if !IsDefined(this.m_used) {
+      this.m_used = TandemUsedForGood.New();
+    }
+    return this.m_used;
+  }
+
   // World time, the story tick's clock (Story.reds Now).
   private func Now() -> Float {
     return EngineTime.ToFloat(GameInstance.GetSimTime(this.m_game));
@@ -125,6 +136,7 @@ public class TandemVRecord {
   // dispatch of progress::Home's actions, which decide (tests/vrecord_test.cpp).
   public func Tick(now: Float, isHost: Bool, inSession: Bool, playing: Bool) -> Void {
     this.m_tickAt = now;
+    this.Used().Take(GetPlayer(this.m_game));
     let guest = inSession && !isHost;
     let story = this.m_story;
     let heldEarly = IsDefined(story) && story.HeldEarly();
@@ -160,6 +172,7 @@ public class TandemVRecord {
       // record held). Read after that, those gains were in no record.
       if this.m_loadedInSession && !this.m_loadBaseline {
         this.m_loadBaseline = true;
+        this.Used().Restart(GetPlayer(this.m_game));
         this.Snapshot(0);
       }
     }
@@ -196,6 +209,7 @@ public class TandemVRecord {
         if !continues {
           // (A load inside the session read its baseline as it loaded.)
           if !this.m_loadBaseline {
+            this.Used().Restart(GetPlayer(this.m_game));
             this.Snapshot(0);
           }
           this.ForgetLockers();
@@ -456,7 +470,7 @@ public class TandemVRecord {
       return;
     }
     this.Snapshot(3);
-    let left = TandemWorldOverlay.FixTake() - this.KeptLeft();
+    let left = TandemWorldOverlay.FixTake(this.m_fixRound == 1) - this.KeptLeft();
     if left == 0 || this.m_fixRound > 7 {
       this.FixDone(now, left);
       return;
@@ -583,6 +597,8 @@ public class TandemVRecord {
       }
       i += 1;
     }
+    // What it used for good in the session: once more, as the game does.
+    this.Used().Give(this.m_game, player);
     // Crafting specs: the crafting system's own request.
     let crafting = CraftingSystem.GetInstance(this.m_game);
     i = 0;
@@ -595,7 +611,7 @@ public class TandemVRecord {
       this.Queue(crafting, learn);
       i += 1;
     }
-    TandemNative.Log(s"home: our V's gains, round \(this.m_fixRound): \(TandemWorldOverlay.FixCount(0)) XP kinds, \(TandemWorldOverlay.FixCount(1)) perks, \(TandemWorldOverlay.FixCount(2)) attributes, \(TandemWorldOverlay.FixCount(3)) point kinds, money \(TandemWorldOverlay.FixMoney()), \(TandemWorldOverlay.FixItemCount()) quantities, \(TandemWorldOverlay.FixPartCount()) parts, \(TandemWorldOverlay.FixStatCount()) stats, \(TandemWorldOverlay.FixSlotCount()) slots, \(TandemWorldOverlay.FixRecipeCount()) specs, \(TandemWorldOverlay.FixVehicleCount()) vehicles, \(TandemWorldOverlay.FixBoostCount()) boosts");
+    TandemNative.Log(s"home: our V's gains, round \(this.m_fixRound): \(TandemWorldOverlay.FixCount(0)) XP kinds, \(TandemWorldOverlay.FixCount(1)) perks, \(TandemWorldOverlay.FixCount(2)) attributes, \(TandemWorldOverlay.FixCount(3)) point kinds, money \(TandemWorldOverlay.FixMoney()), \(TandemWorldOverlay.FixItemCount()) quantities, \(TandemWorldOverlay.FixPartCount()) parts, \(TandemWorldOverlay.FixStatCount()) stats, \(TandemWorldOverlay.FixSlotCount()) slots, \(TandemWorldOverlay.FixRecipeCount()) specs, \(TandemWorldOverlay.FixVehicleCount()) vehicles, \(TandemWorldOverlay.FixBoostCount()) boosts, \(TandemUsedForGood.Left()) used for good");
     this.m_fixRound += 1;
     this.m_fixAt = now + 1.0;
   }
@@ -768,6 +784,10 @@ public class TandemVRecord {
 
   // The items' restore is over: `left` steps not made (-1: no V).
   private func FixDone(now: Float, left: Int32) -> Void {
+    let again = TandemWorldOverlay.FixAgain();
+    if again > 0 {
+      TandemNative.Log(s"home: \(again) item(s) of the record given once and gone from the pack since: not given again");
+    }
     if left == 0 {
       TandemNative.Log(s"home: our V's gains and items are as the session left them (after \(this.m_fixRound - 1) round(s))");
     } else if left < 0 {
@@ -814,7 +834,7 @@ public class TandemVRecord {
   // (PlayerPuppet.OnStatusEffectApplied: a cyberware capacity shard adds
   // to Humanity). Not CarryCapacity, which its shard raises the same way:
   // a booster raises it for a time too, and the read cannot tell them
-  // apart (progression.md, "Save progression", not carried).
+  // apart: its shards are counted instead (UsedForGood.reds).
   public static func OwnStats() -> array<gamedataStatType> {
     return [gamedataStatType.Humanity];
   }
@@ -834,6 +854,7 @@ public class TandemVRecord {
     TandemWorldOverlay.SnapClear(which);
     this.SnapshotDevelopment(which, player);
     this.SnapshotItems(which, player);
+    this.Used().Snap(which, player);
     if which == 1 {
       // The ledger as it stands, given back with the rest.
       TandemWorldOverlay.RecordLedgerClear();

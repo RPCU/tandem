@@ -36,6 +36,16 @@
 //   test query vitem shard N  N of cyberware capacity added for good, as
 //                             the game's own shards add theirs (a saved
 //                             modifier on V): given
+//   test query vitem carry    our V's carry capacity (2 decimals), what is
+//                             counted as used for good aside
+//   test query vitem use KIND   something used for good the game's own way:
+//                             `carry` (a carry shard's own effect on V),
+//                             `health`, `stamina`, `memory` (a permanent
+//                             food picked up, which V eats at once): used;
+//                             `booster`: a carry booster's effect, which
+//                             must count for nothing; none: no such effect
+//   test query vitem foods    the save's counters of the three foods, then
+//                             the health V has at most: "H S M MAX"
 //   test query vitem stamps   what our save says of the records: "OWED
 //                             TOOK" (TandemStorySystem's saved fields)
 //   test query vitem took N   our save says it took session N's record
@@ -104,6 +114,37 @@ public abstract class TandemVRecordTest {
     return true;
   }
 
+  // Something used for good, the game's own way (the header's `use`).
+  // script logic: a test command's table of names.
+  private static func Use(game: GameInstance, player: ref<PlayerPuppet>, kind: String) -> String {
+    if Equals(kind, "booster") {
+      StatusEffectHelper.ApplyStatusEffect(player, t"BaseStatusEffect.CarryCapacityBooster");
+      return "used";
+    }
+    if Equals(kind, "carry") {
+      // The shard's effect, by its tag (its record has no name we know).
+      let records = TweakDBInterface.GetRecords(n"StatusEffect");
+      for record in records {
+        let effect = record as StatusEffect_Record;
+        if IsDefined(effect) && effect.GameplayTagsContains(n"CarryShard") {
+          StatusEffectHelper.ApplyStatusEffect(player, effect.GetID());
+          return "used";
+        }
+      }
+      return "none";
+    }
+    let food = t"Items.PermanentHealthFood";
+    if Equals(kind, "stamina") {
+      food = t"Items.PermanentStaminaRegenFood";
+    } else if Equals(kind, "memory") {
+      food = t"Items.PermanentMemoryRegenFood";
+    } else if !Equals(kind, "health") {
+      return "none";
+    }
+    GameInstance.GetTransactionSystem(game).GiveItem(player, ItemID.FromTDBID(food), 1);
+    return "used";
+  }
+
   // capacity, shard N, stamps, took N (the header); none: no such verb.
   private static func Own(game: GameInstance, player: ref<PlayerPuppet>, words: array<String>) -> String {
     let verb = words[1];
@@ -112,6 +153,18 @@ public abstract class TandemVRecordTest {
     let story = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemStorySystem") as TandemStorySystem;
     if Equals(verb, "capacity") {
       return FloatToStringPrec(stats.GetStatValue(id, gamedataStatType.Humanity), 2);
+    }
+    if Equals(verb, "carry") {
+      return FloatToStringPrec(stats.GetStatValue(id, gamedataStatType.CarryCapacity), 2);
+    }
+    if Equals(verb, "foods") {
+      let health = Cast<Int32>(player.GetPermanentFoodBonus(gamedataStatType.HealthBonusBlackmarket));
+      let stamina = Cast<Int32>(player.GetPermanentFoodBonus(gamedataStatType.StaminaRegenBonusBlackmarket));
+      let memory = Cast<Int32>(player.GetPermanentFoodBonus(gamedataStatType.MemoryRegenBonusBlackmarket));
+      return s"\(health) \(stamina) \(memory) \(FloatToStringPrec(stats.GetStatValue(id, gamedataStatType.Health), 1))";
+    }
+    if Equals(verb, "use") && ArraySize(words) >= 3 {
+      return TandemVRecordTest.Use(game, player, words[2]);
     }
     if Equals(verb, "shard") && ArraySize(words) >= 3 {
       stats.AddSavedModifier(id, RPGManager.CreateStatModifier(gamedataStatType.Humanity, gameStatModifierType.Additive, StringToFloat(words[2])));
