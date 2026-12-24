@@ -284,31 +284,32 @@ ripperdoc is a change of look: the puppet is built again with it
 (`puppets::RelookStep`). Drawn: the cyberware's weapon item in the puppet's
 hand brings arms and hands of its own, whose meshes the engine puts on the
 body's own list of components, named as its own are. The puppet's own arms
-(its look's: the plain arms, the holstered cyberware's, `TandemArms.Kind`
-
-1. are switched off only once the item's hands are seen there, twice 0.25 s
-   apart, looked at again each second, and on again as soon as those are not
-   seen or the hand holds something else (`TandemArms.Drive`,
-   `puppets::ArmsStep`); no hands of the item's in 5 s: its own stay
-   (fallback `arms look`). The item is told it is out
-   (`TandemArms.Unfold`), which is not enough for the mantis blades: their own
-   graph keeps them folded on a puppet (`pair-arms` 13:10), so the plugin puts
-   their bones where the rig's reference pose has them, out, as that graph
-   hands its pose over (`blades::Unfold`, `HoldBladesOut`; an arm the graph
-   plays out is left; not yet run). Until 2026-12-24 the item's were switched off with
-   its own: empty sleeves (`pair-arms`, 10:27). Photo mode takes V's holstered
-   arms off the same way, once the cyberware's show
-   (`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`). Lines:
-   `arms: player N's own arms hidden, RECORD drawn in its hand: K parts
-(names)`, `… shown again: …`; `test query arms` counts what shows. The drawn arms keep photo mode's limits: a
-   jacket's sleeves show over them, and the skin tone is the item's.
-   Glamdoc's arm colours are one pair per game, the renderer's: a partner's
-   styled arms are drawn in our V's colours. Scenario `pair-arms`: a close-up
-   of each arm, drawn and put away, before any fight; a line missing is judged
-   once every arm has its pictures. The launcher is drawn only while its button
-   is held (`launcher.pilot`). What shows is counted, not what we switched:
-   drawn, the item's hands and none of its own, the blades moved out of the
-   forearms; put away, its own alone.
+(its look's: the plain arms, the holstered cyberware's, kind 1 of
+`TandemArms.Kind`) are switched off only once the item's hands are seen
+there, twice 0.25 s apart, looked at again each second, and on again as soon
+as those are not seen or the hand holds something else (`TandemArms.Drive`,
+`puppets::ArmsStep`); no hands of the item's in 5 s: its own stay (fallback
+`arms look`). The item is told it is out (`TandemArms.Unfold`), which is not
+enough for the mantis blades: their own graph keeps them folded on a puppet
+(`pair-arms` 13:10), so the plugin puts their bones where the rig's
+reference pose has them, out, as that graph hands its pose over
+(`blades::Unfold`, `HoldBladesOut`; an arm the graph plays out is left; a
+distant body, sampled with fewer bones, keeps them folded; let go as its
+hand holds something else or its puppet goes; not yet run). Until 2026-12-24
+the item's were switched off with its own: empty sleeves (`pair-arms`,
+10:27). Photo mode takes V's holstered arms off the same way, once the
+cyberware's show
+(`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`). Lines: `arms:
+player N's own arms hidden, RECORD drawn in its hand: K parts (names)`, `…
+shown again: …`; `test query arms` counts what shows. The drawn arms keep
+photo mode's limits: a jacket's sleeves show over them, and the skin tone is
+the item's. Glamdoc's arm colours are one pair per game, the renderer's: a
+partner's styled arms are drawn in our V's colours. Scenario `pair-arms`: a
+close-up of each arm, drawn and put away, before any fight; a line missing
+is judged once every arm has its pictures. The launcher is drawn only while
+its button is held (`launcher.pilot`). What shows is counted, not what we
+switched: drawn, the item's hands and none of its own, the blades moved out
+of the forearms; put away, its own alone.
 
 ## Open problems
 
