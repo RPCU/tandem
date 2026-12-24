@@ -52,7 +52,7 @@ for step in front side jacket walk pistol pistol-side crouch crouch-side down; d
   case $step in
   side) parts ;;
   pistol-side) pilot tools/pilot/routines/crouch.pilot ;; # for the step after
-  crouch | crouch-side)
+  crouch*)
     query hips lies
     [[ $hips =~ hips\ (-?[0-9.]+)\  ]] || fail "$step: no hips of the partner's puppet: $hips"
     awk -v h="${BASH_REMATCH[1]}" 'BEGIN { exit !(h > 0.25 && h < 0.75) }' || fail "$step: the partner's puppet is not crouched: $hips"
