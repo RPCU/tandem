@@ -130,7 +130,8 @@ public abstract class TandemEntities {
 
   // A spawned vehicle or character of ours handed to the plugin's gated
   // deletion (false: neither, or not queued). A character's brain is switched
-  // off as it is handed over: one that fires stops before it goes.
+  // off as it is handed over; that does not stop one in a fight from firing:
+  // its shots are dropped (NpcAnims.reds, AIWeapon.Fire).
   public static func DeleteGated(id: EntityID) -> Bool {
     let body = GameInstance.GetDynamicEntitySystem().GetEntity(id);
     let vehicle = body as VehicleObject;

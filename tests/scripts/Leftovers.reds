@@ -247,6 +247,23 @@ public class TandemVmTestLeftovers {
     TandemVmEqualInt(hiding.VmHidden(), 0, "gone: let go of");
   }
 
+  // One that waits fires nothing, no session on: the game's own shot, which
+  // reads the gun's stats first, is not reached.
+  public static func TestABodyWaitingToGoFiresNothing() -> Void {
+    VmScene.Reset();
+    TandemVmSet("GetStatsSystem", new VmAskedStats());
+    let npc = VmScene.Npc(8806ul, t"Character.Test", new Vector4(0.0, -20.0, 0.0, 1.0));
+    let gun = new WeaponObject();
+    TandemVmPlace(gun, EntityID.FromHash(8810ul), new Vector4(0.0, -20.0, 1.0, 1.0), 0.0);
+    TandemVmAssert(gun.IsAttached(), "a gun in a hand");
+    TandemVmSetInt("sceneBusy", 1);
+    TandemEntities.Delete(npc.GetEntityID());
+    TandemVmSetInt("statsAsked", 0);
+    AIWeapon.Fire(npc, gun, 0.0, 0.0, gamedataTriggerMode.SemiAuto);
+    TandemVmEqualInt(TandemVmGetInt("statsAsked"), 0, "on its way out: no shot");
+    TandemVmSetInt("sceneBusy", 0);
+  }
+
   // Our V's world goes: what the session's end hands over then is forgotten
   // with it, not held past its world.
   public static func TestNothingWaitsPastItsWorld() -> Void {
@@ -282,4 +299,12 @@ public func VmDetach() -> Void {
 @addMethod(TandemHiding)
 public func VmHidden() -> Int32 {
   return ArraySize(this.m_hidden);
+}
+
+// Counts what the game's shot reads of its gun.
+public class VmAskedStats extends StatsSystem {
+  public func GetStatValue(objID: StatsObjectID, type: gamedataStatType) -> Float {
+    TandemVmSetInt("statsAsked", TandemVmGetInt("statsAsked") + 1);
+    return 0.0;
+  }
 }

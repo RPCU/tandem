@@ -118,6 +118,13 @@ public final static func Fire(
   opt muzzleOffset: Vector4,
   opt weaponCustomEvent: CName
 ) {
+  // A body on its way out of the world (TandemWheels.DeleteBody) fires nothing
+  // more, in a session or not: hidden as it waits for its scene, it shot on
+  // out of nothing. Its brain off (Pacify) does not stop one in a fight.
+  if IsDefined(weaponOwner) && TandemWheels.BodyLeaving(weaponOwner.GetEntityID()) {
+    TandemNative.LogDebug(s"bodies: \(EntityID.ToDebugStringDecimal(weaponOwner.GetEntityID())) fires on its way out: its shot dropped");
+    return;
+  }
   // At a guest's puppet: that guest's game fires it and decides the hit
   // (Shots.reds). The cosmetic shot below then skips that guest (its proxy
   // fires for real): the endpoint leaves it out. A shot at a point (no

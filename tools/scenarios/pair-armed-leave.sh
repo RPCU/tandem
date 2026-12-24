@@ -52,9 +52,15 @@ expect 'bodies: [0-9]+ out of sight while it waits' 5
 expect_partner 'bodies: [0-9]+ out of sight while it waits' 8
 pause 1 # settle: each of them hidden, the frame after drawn
 shotpair pair-armed-leave-wait
+# None fires on from where nobody is seen: the last shots at the partner's V
+# were on their way a second ago.
+fired() { psince | grep -cE "shots: npc [0-9]+.s shot at us fired from its proxy" || true; }
+fired_before=$(fired)
 expect 'bodies: [0-9]+ of ours deleted so far, .* 0 waiting' 30
 expect_partner 'bodies: [0-9]+ of ours deleted so far, .* 0 waiting' 30
 note "ours: $(since | grep -oE 'bodies: [0-9]+ of ours deleted.*' | tail -1)"
+[ "$(fired)" = "$fired_before" ] || fail "a body that waits fires on: $(($(fired) - fired_before)) shot(s) at the partner's V after it was hidden"
+note "shots of waiting bodies dropped: $(since | grep -c 'fires on its way out' || true) in our game, $(psince | grep -c 'fires on its way out' || true) in the partner's"
 pause 1 # settle: the ticks after the last deletion say each body gone
 # hidden_all NAME LOG: every body hidden went.
 hidden_all() {
@@ -64,9 +70,12 @@ hidden_all() {
   [ "$hid" -gt 0 ] || fail "$1: no body was hidden while it waited"
   [ "$gone_after" = "$hid" ] || fail "$1: $hid bodies hidden, $gone_after gone"
   note "$1: $hid bodies hidden while they waited, all gone"
+  hidden=$((hidden + hid))
 }
+hidden=0
 hidden_all "our game" "$(since)"
 hidden_all "the partner's game" "$(psince)"
+happened "$hidden" 'armed bodies waiting to be deleted, on both games'
 cmd npc bodies hold 0
 pcmd npc bodies hold 0
 # None left standing: no body of a ganger in either game's list.

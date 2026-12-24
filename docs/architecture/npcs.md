@@ -881,7 +881,8 @@ frame once the dispose gate lets it, as our vehicles are (`traffic.md`,
 detaching, no scene request pending on it, no teleport of ours queued. Until
 2026-12-24 the script tick deleted it at once, beside the scene's detach.
 Usually a frame later (sixteen a frame). Its brain goes off as it is asked
-for (`Pacify`: one that fires stops). `npcs::RemovalStep`: still there after
+for (`Pacify`); one in a fight fires on all the same, so its shots are dropped
+from then on, in a session or not (the `AIWeapon.Fire` wrap). `npcs::RemovalStep`: still there after
 0.25 s, put out of the way with its gun (meshes and collision, once, no
 more: its scene is busy with it; on the script tick, `TandemHiding`, a debug
 line as it is hidden, one once it is gone; never while the scene detaches); after 2 s deleted all the same (`body deleted
