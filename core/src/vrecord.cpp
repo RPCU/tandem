@@ -428,7 +428,8 @@ bool ReadMore(std::string_view text, bool announced, Record &record) {
       std::int32_t kind{}, n{};
       if (!Number(Word(line), kind) || !Number(line, n) || kind < 0 || n <= 0 || n > kUsedMost)
         return false;
-      record.now.used[kind] = n;
+      if (kind < kUsedKinds) // a later build's kind: nothing here can give it
+        record.now.used[kind] = n;
     }
   }
   return false;

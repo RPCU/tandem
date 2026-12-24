@@ -136,6 +136,7 @@ TEST_CASE("v record: what came after version 4 stands after its end, whole or no
   CHECK(Read(head + "more\nlater 1 2 x\nused 1 2\nmore-end\n")->now.used ==
         std::map<std::int32_t, std::int32_t>{{1, 2}});
   CHECK(Read(head + "more\nmore-end\n").has_value());
+  CHECK(Read(head + "more\nused 4 2\nmore-end\n")->now.used.empty()); // a later kind
   for (const char *bad :
        {"used 0", "used x 1", "used 0 0", "used 0 -2", "used -1 1", "used 0 1001"})
     CHECK_FALSE(Read(head + "more\n" + bad + "\nmore-end\n").has_value());
