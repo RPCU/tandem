@@ -87,6 +87,41 @@ bool ControllerDue(bool mirror, bool controlled, bool wants, bool seatMoving);
 bool KeepsBody(bool mirror, bool controlled, bool mounted, bool inWorkspot, bool busy);
 // Faded in once its arrival's jump is done.
 bool ArrivalDue(float arrivalAt, float now);
+// Who holds a puppet's body: the seat its player's word gives it, or its own
+// feet. The engine mounts and unmounts it a few frames after it is asked, an
+// unmount asked before its mount landed does nothing, and a mount asked while
+// it still sat may land after it was taken out (seat-exit-in-wait,
+// 2026-12-24: on foot by our word, in the car by the engine's, our controller
+// driving a mounted body 16 km off). So one request at a time, and each tick
+// what the engine shows is set right against the word.
+// `want`: what its player's word says of it now: on its feet; in the seat it
+// was given; out of it for a moment, to be seated again; the engine's own way
+// in or out of a seat playing (left to end). `seen`: where the engine has it:
+// in no vehicle, in its seat's, in another. `flight`: our last request, not
+// seen done; `since`: seconds since it was asked, or since `flight` was
+// answered. `tries`: how many requests were lost, or mounts came that nobody
+// asked for, since it last stayed right, given back each time; `rebuilt`: its body was built again
+// for that already.
+enum class SeatWant : std::uint8_t { Foot = 0, Seat = 1, Again = 2, Moving = 3 };
+enum class SeatSeen : std::uint8_t { Out = 0, In = 1, Elsewhere = 2 };
+enum class SeatFlight : std::uint8_t { None = 0, In = 1, Out = 2 };
+// Dismount: take it out of the vehicle it is in. Reseat: its mount never came,
+// its seat is asked for anew. Rebuild: neither helped, a new body for it (a
+// fallback, said).
+enum class SeatAct : std::uint8_t { None = 0, Dismount = 1, Reseat = 2, Rebuild = 3 };
+inline constexpr float kSeatRequest = 1.f; // seconds a request may take: then lost
+inline constexpr std::int32_t kSeatTries = 5;
+// Its new body stuck too: still asked for, this far apart.
+inline constexpr float kSeatStuck = 5.f;
+struct SeatSettle {
+  SeatFlight flight{};
+  SeatAct act{};
+  std::int32_t tries{};
+  bool steady{}; // where its player's word has it, for kSeatRequest
+  friend bool operator==(const SeatSettle &, const SeatSettle &) = default;
+};
+SeatSettle SettleSeat(SeatWant want, SeatSeen seen, SeatFlight flight, float since,
+                      std::int32_t tries, bool rebuilt);
 // A puppet seated from afar (its player respawned into a partner's car, took
 // a scene ride's seat) waits hidden for a pose of the seat: that player's
 // game stands in a loading screen and says none, and the last one it said, a

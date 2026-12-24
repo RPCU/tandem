@@ -419,6 +419,9 @@ constexpr Info kCatalogue[] = {
      "the engine's crash on V's vehicle camera when the vehicle under V is gone is not guarded"},
     {"seat lost", Degraded, Fallback,
      "our V's vehicle is gone and V's state stays seated: neither of the game's ways out took"},
+    {"seat stuck", Degraded, Fallback,
+     "the engine would not put a player's puppet in its seat, or not take it out: its body was "
+     "built again"},
 };
 
 std::size_t OrderOf(std::string_view id) {
