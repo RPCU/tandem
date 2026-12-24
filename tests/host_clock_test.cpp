@@ -144,8 +144,9 @@ TEST_CASE("the first ping's answer, held up for a second, does not move a clock 
   const auto off = [&] {
     return std::llabs(Signed(guest->HostNowUs()) - Signed(net::NowUs() + kHour));
   };
-  REQUIRE(PumpOn({{host.get(), &machine}, {guest.get(), nullptr}},
-                 [&](std::size_t, const auto &) { return guest->IsJoined(); }));
+  REQUIRE(PumpOn(
+      {{host.get(), &machine}, {guest.get(), nullptr}},
+      [&](std::size_t, const auto &) { return guest->IsJoined(); }, [] {}));
   CHECK(off() < 50'000);
   // The host hears nothing for a second: the ping waits, its answer is as old.
   PumpOn({{guest.get(), nullptr}}, [](std::size_t, const auto &) { return false; }, [] {}, 1000ms);
