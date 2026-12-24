@@ -2324,6 +2324,8 @@ struct NetThread::Impl {
     runtime.ForgetClock();
     // Nobody in this session pauses us any more; its code is gone.
     runtime.SetRemotePaused({});
+    // (A last pass may have written it after Runtime::Stop cleared it.)
+    runtime.SetRemoteSilent({});
     runtime.ClearRemoteElsewhere();
     Activities::Get().EndSession();
     runtime.SetRelay("", "");
