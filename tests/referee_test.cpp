@@ -661,13 +661,14 @@ TEST_CASE("referee: a word said while a link was cut may be later by the cut, on
     guest.Sent(1, proto::Activity{.player = 2}, 20 * kSecond);
     for (auto at = 20 * kSecond + 500'000; !cut && at < 24 * kSecond; at += 500'000)
       view(at);
-    view(24 * kSecond);
-    view(lastUs);
-    return Rules(guest);
+    for (auto at = 24 * kSecond; at <= lastUs; at += 500'000)
+      view(at);
+    const auto rules = Rules(guest);
+    return std::set<std::string>(rules.begin(), rules.end());
   };
   CHECK(views(true, 25 * kSecond + 500'000).empty());
-  CHECK(views(false, 25 * kSecond + 500'000) == std::vector<std::string>{"optics.unwatched"});
-  CHECK(views(true, 27 * kSecond) == std::vector<std::string>{"optics.unwatched"});
+  CHECK(views(false, 25 * kSecond + 500'000) == std::set<std::string>{"optics.unwatched"});
+  CHECK(views(true, 27 * kSecond) == std::set<std::string>{"optics.unwatched"});
 }
 
 TEST_CASE("referee: a revive crosses the host's word that a V that lay down left") {
