@@ -130,6 +130,34 @@ public abstract class TandemWeapons {
     return IsDefined(item) ? ItemID.GetTDBID(item.GetItemID()) : TDBID.None();
   }
 
+  // The very same item, not one of the same record: each gun given to a
+  // puppet has a seed of its own (Hold), and two players often own one gun.
+  public static func SameItem(a: ItemID, b: ItemID) -> Bool {
+    return ItemID.IsValid(a) && ItemID.IsValid(b) && ItemID.GetTDBID(a) == ItemID.GetTDBID(b) && ItemID.GetRngSeed(a) == ItemID.GetRngSeed(b);
+  }
+
+  // `item` among the last eight a puppet's hands held.
+  public static func AddGiven(given: array<ItemID>, item: ItemID) -> array<ItemID> {
+    if !ItemID.IsValid(item) || TandemWeapons.WasGiven(given, item) {
+      return given;
+    }
+    let kept = given;
+    ArrayPush(kept, item);
+    if ArraySize(kept) > 8 {
+      ArrayErase(kept, 0);
+    }
+    return kept;
+  }
+
+  public static func WasGiven(given: array<ItemID>, item: ItemID) -> Bool {
+    for one in given {
+      if TandemWeapons.SameItem(one, item) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   // The item in that hand (an invalid id: none).
   public static func HeldItem(owner: ref<GameObject>, slot: TweakDBID) -> ItemID {
     let item = GameInstance.GetTransactionSystem(owner.GetGame()).GetItemInSlot(owner, slot);

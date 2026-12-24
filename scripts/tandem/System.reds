@@ -17,6 +17,9 @@ public class TandemPuppet {
   public let bodyOn: Bool;
   // The items its hands put away at their last change (TandemWeapons.Discard).
   public let putAway: array<ItemID>;
+  // The last items its hands held (NoteGiven): one of them on the ground is
+  // a copy it let fall.
+  public let given: array<ItemID>;
   public let lookRetryAt: Float;
   // The looks received for this player that the puppet wears (0: ours, as a
   // stand-in), and the clothes it was given.
@@ -237,6 +240,8 @@ public class TandemSystem extends ScriptableSystem {
   public let m_gripWatch: ref<TandemGripWatch>;
   // Bodies asked for that are not here yet (TandemEntities.Create).
   private let m_asked: array<ref<TandemAsked>>;
+  // (test) each one's arrival said (command "bodies watch").
+  private let m_askedWatched: Bool;
   // How the vehicles other games run are moved here (VehicleMoves.reds).
   private let m_moves: ref<TandemVehicleMoves>;
   // Bodies someone sat in that a session left over (Leftovers.reds).
@@ -1804,6 +1809,9 @@ public class TandemSystem extends ScriptableSystem {
     this.DrainStreamed();
     TandemAboard.Tick(this);
     this.TickDeleting();
+    if this.m_askedWatched {
+      this.BodiesWaiting();
+    }
     // Bodies someone sat in that a session left over, session or not.
     this.Leftovers().Sweep(this, this.Now());
     // The warning line's waiting notices, each in its turn, session or not
@@ -2583,6 +2591,9 @@ public class TandemSystem extends ScriptableSystem {
     }
     if IsDefined(this.m_vehicleChurn) {
       this.RunCommand("vehicle churn stop");
+    }
+    if this.m_askedWatched {
+      this.WatchBodies(false);
     }
     for id in this.m_testNpcs {
       TandemEntities.Delete(id);
@@ -4026,6 +4037,58 @@ public class TandemSystem extends ScriptableSystem {
     return TandemNative.RemoteHeld(player, left);
   }
 
+  // What the puppets' hands hold now, kept to know it on the ground (the loot
+  // watch, four times a second).
+  public func NoteGiven() -> Void {
+    for puppet in this.m_puppets {
+      let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
+      if IsDefined(body) {
+        puppet.given = TandemWeapons.AddGiven(puppet.given, TandemWeapons.HeldItem(body, t"AttachmentSlots.WeaponRight"));
+        puppet.given = TandemWeapons.AddGiven(puppet.given, TandemWeapons.HeldItem(body, t"AttachmentSlots.WeaponLeft"));
+      }
+    }
+  }
+
+  // Whose puppet was given this very item (0: nobody's).
+  public func GivenTo(item: ItemID) -> Uint32 {
+    for puppet in this.m_puppets {
+      if TandemWeapons.WasGiven(puppet.given, item) {
+        return puppet.player;
+      }
+    }
+    return 0u;
+  }
+
+  // The seeds of the guns of this record given to puppets, for the log
+  // ("": none).
+  public func GivenSeeds(record: TweakDBID) -> String {
+    let seeds = "";
+    for puppet in this.m_puppets {
+      for item in puppet.given {
+        if ItemID.GetTDBID(item) == record {
+          seeds += s" \(ItemID.GetRngSeed(item))";
+        }
+      }
+    }
+    return seeds;
+  }
+
+  // (test) The first puppet with something in its right hand drops it, as the
+  // game makes a body drop its weapon.
+  public func DropPuppetGun() -> String {
+    for puppet in this.m_puppets {
+      let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as ScriptedPuppet;
+      if IsDefined(body) {
+        let item = TandemWeapons.HeldItem(body, t"AttachmentSlots.WeaponRight");
+        if ItemID.IsValid(item) {
+          body.DropWeapons();
+          return s"player \(puppet.player)'s puppet, \(TandemNames.Of(ItemID.GetTDBID(item))) seed \(ItemID.GetRngSeed(item))";
+        }
+      }
+    }
+    return "no puppet holds anything";
+  }
+
   // Its hands asked again now: it lies down in our workspot, or no longer
   // (Revive.reds LiesInOurs).
   public func RearmPlayer(player: Uint32) -> Void {
@@ -4382,6 +4445,15 @@ public class TandemSystem extends ScriptableSystem {
     ArrayPush(this.m_asked, asked);
   }
 
+  // (test) Each body's arrival said, or no more; test reset ends it.
+  public func WatchBodies(on: Bool) -> Void {
+    this.m_askedWatched = on;
+    if on {
+      ArrayClear(this.m_asked);
+    }
+    TandemNative.Log(s"bodies watch: \(on ? "on" : "off")");
+  }
+
   // How many bodies of ours were asked for in the last seconds and do not
   // exist yet (one whose record never spawns stops counting after
   // TandemEntities.WaitLimit).
@@ -4395,6 +4467,8 @@ public class TandemSystem extends ScriptableSystem {
     for asked in this.m_asked {
       if entities.IsManaged(asked.id) && !entities.IsSpawned(asked.id) && now - asked.at < TandemEntities.WaitLimit() {
         ArrayPush(kept, asked);
+      } else if this.m_askedWatched {
+        TandemNative.Log(TandemEntities.ArrivalLine(asked, entities, now));
       }
     }
     this.m_asked = kept;

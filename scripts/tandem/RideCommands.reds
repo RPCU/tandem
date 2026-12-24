@@ -308,6 +308,9 @@ public abstract class TandemRideCommands {
       } else {
         TandemNative.Log("vehicle probe: no probe car");
       }
+    } else if StrBeginsWith(command, "bodies watch") {
+      // (test) bodies watch | bodies watch off: when each body asked for came.
+      system.WatchBodies(!Equals(command, "bodies watch off"));
     } else if StrBeginsWith(command, "vehicle churn") {
       // (test) vehicle churn [ROUNDS] | vehicle churn stop (VehicleProbe.reds).
       if IsDefined(system.m_vehicleChurn) {
