@@ -87,7 +87,7 @@ before `stop` stops a game that takes no command or died by itself,
 whatever its log says, and at every failure of a scenario, for each of its
 games. One folder per crash on this machine,
 `~/.cache/tandem/crash-evidence/TIME-INSTANCE/` (game memory: never in
-git; the newest 20 kept, 500 MB in all): `summary.txt`; `process.txt` (alive or gone, each thread's CPU over
+git; nothing removes them: past 500 MB a warning says the size): `summary.txt`; `process.txt` (alive or gone, each thread's CPU over
 2 s); `bt.txt` (150 s at most, not on a menu or a loading screen);
 `screen.png`; the engine's dump (`Cyberpunk2077.dmp`, `stacktrace.txt`,
 `report.txt`, from the prefix's `REDEngine/ReportQueue`, without the save);

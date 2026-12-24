@@ -764,7 +764,7 @@ awk -F'\t' '$5 ~ /staging failed first: / { n++; s = s "\n  " $1 ", then " $2 ":
 swept=("${games[@]}")
 [ "$instances" != 1 ] || swept=("${TANDEM_INSTANCE:-a}")
 dumps=$(for g in $(printf '%s\n' "${swept[@]}" "${TANDEM_PARTNER:-}" | sed '/^$/d' | sort -u); do
-  (unset GAME_DIR && TANDEM_INSTANCE=$g timeout 300 "$game" crash-dumps "$began_there" </dev/null 2>/dev/null) || echo "$g: its dumps could not be read"
+  (unset GAME_DIR && TANDEM_INSTANCE=$g timeout 300 "$game" crash-dumps "$began_there" </dev/null) || echo "$g: its dumps could not be read"
 done)
 if [ -n "$dumps" ]; then
   echo "== the games crashed: $(grep -c . <<<"$dumps") dump(s)"

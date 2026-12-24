@@ -310,16 +310,15 @@ rm "$box/a.frozen"
 hung=$(sed -n 's/^101-1 //p' "$box/tree/.cache/instances/a/crash-evidence.last")
 for want in process.txt log-tail.txt summary.txt; do [ -s "$hung/$want" ] || { echo "tools_scenario: the hang left no $want in $hung" && ls -la "$hung" && exit 1; }; done
 grep -q 'cpu ticks in 2 s, thread, state, name: ' "$hung/process.txt" || { echo "tools_scenario: no CPU of its threads" && cat "$hung/process.txt" && exit 1; }
-# (The oldest go as a new one is written: folders named as these alone.)
 kept=$HOME/.cache/tandem/crash-evidence
-mkdir -p "$kept/20200101-000000-a" "$kept/20200102-000000-c" "$kept/mine"
-export CRASH_KEEP=2
+mkdir -p "$kept/20200101-000000-a"
+export CRASH_WARN_MB=0
 owned 102
-check dies "FAIL: command not taken: god on|the game is not running" 'our game is silent: a: process: gone$' 'dumps: Cyberpunk2077-20260101-000102-1-2 *Expression: EXCEPTION_TEST' '^  FAILED \('
+check dies "FAIL: command not taken: god on|the game is not running" 'our game is silent: a: process: gone$' 'dumps: Cyberpunk2077-20260101-000102-1-2 *Expression: EXCEPTION_TEST' 'WARNING: .*crash-evidence holds [0-9]+ MB in [0-9]+ folders' '^  FAILED \('
 [ -s "$HOME/.cache/tandem/crash-evidence/20260101-000102-a/Cyberpunk2077.dmp" ] || { echo 'tools_scenario: the dump was not fetched' && exit 1; }
 [ ! -e "$HOME/.cache/tandem/crash-evidence/20260101-000102-a/attch/sav.dat" ] || { echo 'tools_scenario: a save was fetched' && exit 1; }
-unset CRASH_KEEP
-[ "$(find "$kept" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort | sed 's/^2026.*/new/' | tr '\n' ' ')" = 'mine new new ' ] || { echo 'tools_scenario: crash-evidence keeps:' && ls "$kept" && exit 1; }
+unset CRASH_WARN_MB
+[ -d "$kept/20200101-000000-a" ] || { echo 'tools_scenario: older crash evidence went' && exit 1; }
 rm "$owner"
 exe a
 check freezes-at-the-end "did not take 'degraded'" 'FAIL: degraded: the registry could not be read' '^  FAILED \('
