@@ -507,7 +507,7 @@ bool LostUnderFloor(int fps, int arrival, float lift) {
 // overlaps a floor. Under the ground found, falling: put back.
 TEST_CASE("a floor that streams in at any moment of a fall and put-back loses no V") {
   for (const int fps : {20, 30, 60, 120}) {
-    for (const float lift : {0.f, 0.5f, 1.f}) {
+    for (const float lift : {0.f, 0.02f, 0.05f, 0.5f, 1.f}) {
       int lost = 0;
       for (int arrival = 0; arrival <= 200; ++arrival)
         lost += LostUnderFloor(fps, arrival, lift) ? 1 : 0;
@@ -515,6 +515,39 @@ TEST_CASE("a floor that streams in at any moment of a fall and put-back loses no
       CHECK(lost == 0);
     }
   }
+}
+
+// CI 2026-12-24: a floor found with our V falling less than kUnderMetres
+// under it ended the guard as if landed; one the engine does not lift fell
+// on through it, nobody watching (15 to 44 of 201 at 20 to 120 fps).
+TEST_CASE("found with our V falling just under the floor: traced again, then put back") {
+  landing::Guard guard;
+  const proto::Vec3 spot{0.f, 0.f, 50.f};
+  float now = 0.f;
+  guard.Start(spot, true, nullptr, now);
+  CHECK(guard.Step({0.f, 0.f, 49.97f}, nullptr, true, now += 0.03f, kFalling, 0.f) == Act::None);
+  CHECK(guard.Active());
+  CHECK(guard.WantsGround());
+  CHECK(guard.Step({0.f, 0.f, 49.94f}, nullptr, true, now += 0.03f, kFalling, 0.f) == Act::None);
+  CHECK(guard.Step({0.f, 0.f, 49.89f}, nullptr, true, now += 0.03f, kFalling, 0.f) == Act::Back);
+  CHECK(guard.Backs() == 1);
+  // Caught by the floor instead: standing on it, over.
+  landing::Guard caught;
+  caught.Start(spot, true, nullptr, now);
+  CHECK(caught.Step({0.f, 0.f, 49.97f}, nullptr, true, now += 0.03f, kFalling, 0.f) == Act::None);
+  CHECK(caught.Step({0.f, 0.f, 49.97f}, nullptr, true, now += 0.03f, kStanding, 0.f) == Act::None);
+  CHECK_FALSE(caught.Active());
+  // Held in the air just under ground found 2 m down, for ever: the wait
+  // still ends it, no put-back.
+  landing::Guard hover;
+  hover.Start(spot, true, nullptr, now);
+  int ticks = 0;
+  while (hover.Active() && ticks < 10000) {
+    CHECK(hover.Step({0.f, 0.f, 47.95f}, nullptr, true, now += 0.1f, kFalling, 2.f) == Act::None);
+    ++ticks;
+  }
+  CHECK_FALSE(hover.Active());
+  CHECK(ticks <= static_cast<int>((landing::kWaitSeconds + landing::kSpareSeconds) / 0.1f) + 2);
 }
 
 TEST_CASE(
