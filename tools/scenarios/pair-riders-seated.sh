@@ -15,7 +15,7 @@ partner_join
 street=${RIDERS_AT:-kabuki-market}
 away=${RIDERS_AWAY:-drake-ave}
 beside() { spot "$1" | awk '{ print $1 + 3, $2, $3, $4 }'; }
-samples=0 said=0 standing=0 worst=0 with=0 who=''
+samples=0 said=0 seated=0 standing=0 worst=0 with=0 who=''
 for visit in 1 2 3; do
   at "$away"
   pat "$(beside "$away")"
@@ -28,7 +28,9 @@ for visit in 1 2 3; do
     line=$(pawait 'npc riders: [0-9]+ said to sit' 5) || fail "no answer to npc riders on the partner's game"
     n=$(sed -nE 's/.*npc riders: ([0-9]+) said to sit.*/\1/p' <<<"$line")
     s=$(sed -nE 's/.*, ([0-9]+) seen standing.*/\1/p' <<<"$line")
+    q=$(sed -nE 's/.*: ([0-9]+) seen seated,.*/\1/p' <<<"$line")
     samples=$((samples + 1))
+    seated=$((seated + q))
     said=$((said + n))
     standing=$((standing + s))
     [ "$n" -eq 0 ] || with=$((with + 1))
@@ -37,9 +39,12 @@ for visit in 1 2 3; do
     pause 1 # settle: a loop: one sample a second
   done
 done
-note "riders: $samples samples, $with with riders said; $said rider sightings, $standing seen standing ($(awk -v a="$standing" -v b="$samples" 'BEGIN { printf "%.2f", a / b }') a sample, $worst at worst)"
+note "riders: $samples samples, $with with riders said; $said rider sightings, $seated seen seated, $standing seen standing ($(awk -v a="$standing" -v b="$samples" 'BEGIN { printf "%.2f", a / b }') a sample, $worst at worst)"
 [ -z "$who" ] || note "riders standing (npc ids): $who"
 [ "$with" -ge 10 ] || fail "riders said in $with samples only: no traffic here (RIDERS_AT)"
+# (313 seen seated of 438 on the build before the fix, 306 of 452 on the
+# fix: a build that hides its riders for good has none standing either.)
+[ "$seated" -ge "${RIDERS_SEATED:-100}" ] || fail "$seated sighting(s) of a rider seated in $samples samples (want ${RIDERS_SEATED:-100}): no traffic here (RIDERS_AT), or riders that stay out of sight"
 [ "$standing" -le "${RIDERS_STANDING:-0}" ] || fail "$standing sighting(s) of a rider standing on the partner's game, $worst at once"
 shotpair pair-riders-seated
 reject 'watchdog: game thread silent'

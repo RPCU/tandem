@@ -3442,7 +3442,8 @@ public class TandemSystem extends ScriptableSystem {
 
   // Our puppets against the session's players: a puppet whose player is no
   // longer in the session goes; a player in it with no puppet (none on its
-  // way) gets one. Each waits 2 s first, in case the event is on its way.
+  // way) gets one, but one away: its place kept, its body gone (session.md).
+  // Each waits 2 s first, in case the event is on its way.
   private func CheckPuppets() -> Void {
     let now = this.Now();
     if now - this.m_lastPuppetCheck < 1.0 {
@@ -3466,7 +3467,7 @@ public class TandemSystem extends ScriptableSystem {
     let missing: array<Uint32>;
     let since: array<Float>;
     for info in TandemSync.Players() {
-      if info.player != this.m_you && !this.HasPuppet(info.player) && !this.JoinPending(info.player) {
+      if info.player != this.m_you && !this.HasPuppet(info.player) && !this.JoinPending(info.player) && !this.PlayerAway(info.player) {
         let first = now;
         let i = 0;
         while i < ArraySize(this.m_missingPlayers) {
@@ -3495,6 +3496,15 @@ public class TandemSystem extends ScriptableSystem {
   private func HasPuppet(player: Uint32) -> Bool {
     for puppet in this.m_puppets {
       if puppet.player == player {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private func PlayerAway(player: Uint32) -> Bool {
+    for away in this.m_away {
+      if away.player == player {
         return true;
       }
     }

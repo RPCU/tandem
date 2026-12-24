@@ -26,7 +26,9 @@ cmd leftovers
 expect 'leftovers: [1-9][0-9]* waiting' 5
 # (Its own copy, and any car with a rider the session had here besides: one
 # taken over from a partner that had left, 2026-12-23. Every one goes.)
-waiting=$(since | sed -nE 's/.*leftovers: ([0-9]+) waiting.*/\1/p' | tail -1)
+# Those gone before we left are not counted: they go in a session too, as
+# two cars inherited in the scenario before did (6 for 4, 2026-12-24).
+read -r waiting before < <(since | sed -nE 's/.*leftovers: ([0-9]+) waiting, ([0-9]+) removed.*/\1 \2/p' | tail -1)
 query why leftovers why
 note "before our V goes: the copy stays for: $why"
 # Our V goes 300 m off.
@@ -38,7 +40,7 @@ cmd teleport "$far $y $z"
 expect "leftovers: $VEHICLE removed out of sight, [0-9.]+ m from our V" 30
 await_value left = 0 20 leftovers
 query removed leftovers removed
-expect_value "$removed" = "$waiting"
+expect_value "$removed" = "$((before + waiting))"
 # No freeze: the game thread ticks on after the deletion.
 pause 8
 reject 'watchdog: game thread silent'
