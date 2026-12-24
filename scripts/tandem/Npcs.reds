@@ -333,7 +333,8 @@ public class TandemNpcs {
   private let m_lookPuppet: array<Bool>;
   private let m_lookProxy: array<Bool>;
   private let m_lookHidden: array<Bool>;
-  // Those of them faded out with their brain off (HoldBack), never hidden
+  // Those of them kept in the world, nowhere for our V (HoldBack,
+  // TandemVisibility.Absent; "faded" in the logs), never hidden
   // for good: brought back when the session ends (ShowHeldBack).
   private let m_fadedIds: array<EntityID>;
   // Of those, the ones our V may talk to (a side character in its dialogue,
@@ -734,8 +735,8 @@ public class TandemNpcs {
 
   // A proxy leaves: deleted when it is ours; a body of the game's own (an
   // NPC of ours we handed over) is hidden for good instead: it belongs to
-  // another player's world now. One that holds a weapon is faded out the
-  // animation system's way, as HoldBack does: HideIrreversibly on an armed
+  // another player's world now. One that holds a weapon is kept out of the
+  // way in the world, as HoldBack does: HideIrreversibly on an armed
   // NPC took the game down a moment later (engine/npcs.md §13.154).
   private func Dispose(proxy: ref<TandemNpcProxy>) -> Void {
     if proxy.native {
@@ -745,7 +746,7 @@ public class TandemNpcs {
         let right = transactions.GetItemInSlot(body, t"AttachmentSlots.WeaponRight");
         let left = transactions.GetItemInSlot(body, t"AttachmentSlots.WeaponLeft");
         if IsDefined(right) || IsDefined(left) {
-          TandemVisibility.Fade(this.m_game, body, false, 0.0);
+          TandemVisibility.Absent(this.m_game, body, true);
           this.m_faded += 1;
           ArrayPush(this.m_fadedIds, proxy.id);
         } else {
@@ -989,7 +990,7 @@ public class TandemNpcs {
         if IsDefined(reactions) {
           reactions.Toggle(true);
         }
-        TandemVisibility.Fade(this.m_game, body, true, 0.4);
+        TandemVisibility.Absent(this.m_game, body, false);
         shown += 1;
       }
     }
@@ -1455,8 +1456,8 @@ public class TandemNpcs {
       reactions.Toggle(false);
     }
     if !this.m_noHide && seen {
-      // In sight all the same (a twin that gives way, 20 s up): faded out.
-      TandemVisibility.Fade(this.m_game, npc, false, 0.6);
+      // In sight all the same (a twin that gives way, 20 s up).
+      TandemVisibility.Absent(this.m_game, npc, true, lendable);
       this.m_faded += 1;
       ArrayPush(this.m_fadedIds, id);
     } else if !this.m_noHide {
@@ -1464,13 +1465,19 @@ public class TandemNpcs {
       // moment later, three times in three (0xc0000005 at +0x253048: a
       // component with no owner told of the visibility change; gangers and
       // a quest's armed freaks, never the unarmed crowd: engine/npcs.md
-      // §13.154). An armed one is faded out the animation system's way, its
-      // weapon with it (TandemVisibility.Fade, as a puppet is hidden).
+      // §13.154). An armed one stays in the world, unseen and out of the way,
+      // its weapon with it (TandemVisibility.Absent).
       let transactions = GameInstance.GetTransactionSystem(this.m_game);
       let right = transactions.GetItemInSlot(npc, t"AttachmentSlots.WeaponRight");
       let left = transactions.GetItemInSlot(npc, t"AttachmentSlots.WeaponLeft");
-      if IsDefined(right) || IsDefined(left) || this.m_fadeAll || lendable {
-        TandemVisibility.Fade(this.m_game, npc, false, 0.0);
+      // So is one of an entry somebody of died, whose copy we keep out: hidden
+      // for good, the scene detaches it (vehicles.md §13.194), and the ledger,
+      // which finds those it keeps out by their ids, took the next one of the
+      // group too, 0.14 s later, then the last (niwaki-plaza, 2026-12-24:
+      // three gone for one death, as the place was entered again).
+      let died = TandemRegions.EntryDiedBy(TandemPlaced.IdOf(npc)) != 0u;
+      if IsDefined(right) || IsDefined(left) || this.m_fadeAll || lendable || died {
+        TandemVisibility.Absent(this.m_game, npc, true, lendable);
         this.m_faded += 1;
         ArrayPush(this.m_fadedIds, id);
       } else {
@@ -1614,19 +1621,18 @@ public class TandemNpcs {
     // Ours where the proxy stands, should ours have stopped short of its
     // spot while held back; the proxy is its owner's NPC at it. One in a
     // workspot is at its spot already (Misty meditating 3.9 m from her
-    // counter on both games: research story.md §13.240). The proxy's
-    // collision off while ours stands in it (vanilla's switch, a carried
-    // body's).
+    // counter on both games: research story.md §13.240). The proxy is out of
+    // the way while ours stands in it.
     let moved = -1.0;
+    if held {
+      TandemVisibility.Absent(this.m_game, body, false);
+    }
     if IsDefined(shown) {
       if held && !GameInstance.GetWorkspotSystem(this.m_game).IsActorInWorkspot(body) {
         moved = Vector4.Distance(shown.GetWorldPosition(), body.GetWorldPosition());
         GameInstance.GetTeleportationFacility(this.m_game).Teleport(body, shown.GetWorldPosition(), TandemYawAngles(shown.GetWorldYaw()));
       }
-      let blocker = shown as NPCPuppet;
-      if IsDefined(blocker) {
-        blocker.DisableCollision();
-      }
+      TandemVisibility.Absent(this.m_game, shown, true, false, true);
     }
     if held {
       TandemProxies.Wake(body);
@@ -1634,10 +1640,6 @@ public class TandemNpcs {
       if IsDefined(reactions) {
         reactions.Toggle(true);
       }
-      TandemVisibility.Fade(this.m_game, body, true, 0.4);
-    }
-    if IsDefined(shown) {
-      TandemVisibility.Fade(this.m_game, shown, false, 0.4);
     }
     ArrayPush(this.m_lentIds, body.GetEntityID());
     ArrayPush(this.m_lentProxies, npc);
@@ -1688,7 +1690,7 @@ public class TandemNpcs {
       if IsDefined(reactions) {
         reactions.Toggle(false);
       }
-      TandemVisibility.Fade(this.m_game, body, false, 0.4);
+      TandemVisibility.Absent(this.m_game, body, true, true);
       // (One lent at once was never held back before: ShowHeldBack.)
       if !ArrayContains(this.m_fadedIds, id) {
         ArrayPush(this.m_fadedIds, id);
@@ -1698,11 +1700,7 @@ public class TandemNpcs {
     if IsDefined(proxy) {
       let shown = this.ProxyBody(proxy.id) as GameObject;
       if IsDefined(shown) {
-        TandemVisibility.Fade(this.m_game, shown, true, 0.4);
-        let blocker = shown as NPCPuppet;
-        if IsDefined(blocker) {
-          blocker.EnableCollision();
-        }
+        TandemVisibility.Absent(this.m_game, shown, false);
       }
     }
     TandemNative.Log(s"npcs: our own \(EntityID.ToDebugString(id)) given back: held back again (proxy \(npc) shown)");
