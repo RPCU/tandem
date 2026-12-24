@@ -119,8 +119,10 @@ def reds_of(cpp: str) -> str:
         return SCALARS[cpp]
     if m := re.fullmatch(r"Red::DynArray<(.+)>", cpp):
         return f"array<{reds_of(m.group(1))}>"
-    if re.fullmatch(r"Red::(Weak)?Handle<.+>", cpp):
-        return "ref"  # any ref<…>/wref<…> in the script
+    if m := re.fullmatch(r"Red::(Weak)?Handle<.+>", cpp):
+        # Never the other: a weak reference written into a Handle is let go as
+        # a strong one, and the object loses a reference it never had.
+        return "wref" if m.group(1) else "ref"
     if m := re.fullmatch(r"(Tandem\w+)", cpp):
         return m.group(1)
     return f"?{cpp}"
@@ -128,8 +130,8 @@ def reds_of(cpp: str) -> str:
 
 def normal(reds: str) -> str:
     reds = reds.strip()
-    if re.fullmatch(r"w?ref<.+>", reds):
-        return "ref"
+    if m := re.fullmatch(r"(w?ref)<.+>", reds):
+        return m.group(1)
     if m := re.fullmatch(r"array<(.+)>", reds):
         return f"array<{normal(m.group(1))}>"
     return reds

@@ -16,6 +16,7 @@
 
 #include "../log.hpp"
 #include "../ride_record.hpp"
+#include "../run_record.hpp"
 #include "../runtime.hpp"
 #include "access.hpp"
 #include "ride_frame.hpp"
@@ -216,6 +217,16 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
     g_detailStep.store(details ? details->deltaTime : std::nanf(""), std::memory_order_relaxed);
     g_detailDilation.store(details ? details->timeDilation : std::nanf(""),
                            std::memory_order_relaxed);
+  }
+  if (runs::On()) {
+    const auto &runtime = Runtime::Get();
+    const auto *details = frame.details;
+    runs::NoteFrame({.number = runtime.EngineFrame(),
+                     .momentUs = runtime.FrameUs(),
+                     .hostUs = runtime.FrameHostUs(),
+                     .engineStepS = details ? details->deltaTime : -1.f,
+                     .worldStepS = step,
+                     .dilation = details ? details->timeDilation : -1.f});
   }
   // First: the early move below draws with this frame's engine step.
   ReadEngineStep(frame);
