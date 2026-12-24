@@ -58,6 +58,9 @@ public abstract class TandemEntities {
     }
     // Not under our own V nor a partner's puppet: out first (Aboard.reds).
     let ours = TandemSystem.Of(GetGameInstance());
+    if IsDefined(ours) && IsDefined(entities.GetEntity(id) as VehicleObject) {
+      ours.NoteGoing(id);
+    }
     if IsDefined(ours) && TandemAboard.Anyone(ours, id) {
       ours.DeleteLater(id);
       return;

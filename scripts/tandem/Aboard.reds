@@ -45,13 +45,21 @@ public abstract class TandemAboard {
     return TandemAboard.Holds(system, vehicle) || TandemSeats.PuppetIn(system, vehicle);
   }
 
-  // The partners' puppets out of it (Settle seats one again where its player
-  // still sits).
+  // The partners' puppets out of it. One seated there by its player's word
+  // waits on foot, as for a car's copy not here yet: nobody is seated in a
+  // vehicle that goes (TandemSeats.CopyReady), and Settle, its seat no more
+  // said, does not ask for it again.
   private static func PuppetsOut(system: ref<TandemSystem>, vehicle: EntityID) -> Void {
     let game = system.GetGameInstance();
     let slot: CName; // assigned on every path: VehicleOf writes it
     for puppet in system.m_puppets {
-      if TandemSeats.VehicleOf(game, puppet.id, slot) == vehicle {
+      if puppet.seatMoveUntil > 0.0 && puppet.seatMoveCar == vehicle {
+        TandemSeats.EndMove(system, puppet, true);
+      }
+      let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
+      if puppet.seatedIn == vehicle && IsDefined(body) {
+        TandemSeats.OutToWait(system, puppet, body);
+      } else if TandemSeats.VehicleOf(game, puppet.id, slot) == vehicle {
         TandemSeats.OutOfAny(game, puppet.id);
       }
     }
