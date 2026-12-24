@@ -738,6 +738,7 @@ public class TandemTravel {
   }
 
   private func BeginTrip(point: TweakDBID, marker: Uint64, joining: Uint32) -> Void {
+    this.m_tripAlong = false; // (Join says so after, when it is)
     let local = GetPlayer(this.m_game);
     if !IsDefined(local) {
       return;
@@ -774,6 +775,7 @@ public class TandemTravel {
         TandemNative.Log("travel: no arrival seen in 60 s, given up");
         this.m_trip = false;
         this.m_joining = 0u;
+        this.m_tripAlong = false;
         this.m_arriving = false;
       }
       return;
@@ -1039,7 +1041,6 @@ public class TandemTravel {
     }
     this.m_joinAt = at;
     this.m_joinYaw = yaw;
-    this.m_tripAlong = along;
     // (A join that waited for a screen answered as it began to wait.)
     if !this.m_joinAnswered {
       TandemNative.SendRegroupAnswer(player, offer, true);
@@ -1049,12 +1050,14 @@ public class TandemTravel {
     let ours = this.OwnPoint(point);
     if IsDefined(ours) && distance > TandemTravel.HopMetres() {
       this.BeginTrip(point, marker, player);
+      this.m_tripAlong = along;
       this.RequestFastTravel(local, ours);
       TandemNative.Log(s"travel: joining \(name) by our fast travel to \(this.PointName(point))");
       return true;
     }
     if marker != 0ul && distance > TandemTravel.HopMetres() {
       this.BeginTrip(point, marker, player);
+      this.m_tripAlong = along;
       this.TravelToMarker(local, point, marker);
       TandemNative.Log(s"travel: joining \(name) by \(this.PointName(point))'s marker (not on our map)");
       return true;
@@ -1064,6 +1067,7 @@ public class TandemTravel {
     // fast travel to our nearest point, then a visible hop of up to 150 m).
     if distance > TandemTravel.PlainHopMetres() || (along && distance > 4.0) {
       this.HiddenJoin(local, player, at, yaw);
+      this.m_tripAlong = along;
       return true;
     }
     this.Hop(player);
