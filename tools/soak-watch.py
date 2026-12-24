@@ -37,6 +37,7 @@ MOOT = re.compile(r"\] puppet for player (\d+) is entity|player (\d+) left|remov
 OVER = re.compile(r"session ended|left the session|a world loaded|loading our (?:last|own) save")
 SLOW = re.compile(r"perf: slow tick ([\d.]+) ms.*?(?:; (\d+) slow tick\(s\) not logged before)?\s*$")
 CAR = re.compile(r"street list: (\d+ (?:ours|proxy)|own) (\S+) (no body )?.*?\bat (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)")
+STATE = re.compile(r"\b(?:wreck|seats|dents|parts) [\d.]+")
 MOST = 1000
 DUE = 5.0
 NEAR = 1.5
@@ -45,10 +46,10 @@ APART = 4.0
 
 def twice(cars):
     found = {}
-    for i, (kind, record, at) in enumerate(cars):
-        for other, same, there in cars[i + 1 :]:
+    for i, (kind, record, at, state) in enumerate(cars):
+        for other, same, there, its in cars[i + 1 :]:
             if record == same and math.dist(at, there) < NEAR:
-                found[(record, tuple(sorted((kind, other))))] = at
+                found[(record, tuple(sorted((kind, other))))] = at, state or its
     return found
 
 
@@ -101,11 +102,11 @@ def watch(lines):
             listing, cars = True, []
         elif listing and (match := CAR.search(line)):
             if not match[3]:
-                cars.append((match[1], match[2], tuple(float(v) for v in match.groups()[3:])))
+                cars.append((match[1], match[2], tuple(float(v) for v in match.groups()[3:]), " ".join(STATE.findall(line))))
         elif listing and re.search(r"street list: \d+ vehicle\(s\)", line):
             listing, lists = False, lists + 1
             here = twice(cars)
-            doubles += [(now, key, at) for key, at in here.items() if key in before and now - before[key] >= APART]
+            doubles += [(now, key, *what) for key, what in here.items() if key in before and now - before[key] >= APART]
             before = {key: before.get(key, now) for key in here}
         if (due or seated) and OVER.search(line):
             due.clear()
@@ -126,9 +127,10 @@ def watch(lines):
     else:
         out.append(("ok" if feet else "--", "controller", f"{feet} time(s) a partner on foot"))
     if doubles:
-        t, (record, kinds), at = doubles[0]
-        spots = [(t, key, tuple(round(v) for v in at)) for t, key, at in doubles]
-        out.append(("FAIL", "doubles", f"{record} twice ({' and '.join(kinds)}) at {at[0]:.0f} {at[1]:.0f}, {clock(t)}; {len({(key[0], at) for _, key, at in spots})} car(s) so, in {len({t for t, _, _ in doubles})} of {lists} list(s)"))
+        t, (record, kinds), at, state = doubles[0]
+        spots = {(key[0], tuple(round(v) for v in at)) for _, key, at, _ in doubles}
+        out.append(("FAIL", "doubles", f"{record} twice ({' and '.join(kinds)}) at {at[0]:.0f} {at[1]:.0f}, {clock(t)}; {len(spots)} car(s) so, in {len({row[0] for row in doubles})} of {lists} list(s); {state or 'its state not listed'}"
+                    " (one of ours that is hurt, or a body somebody has sat in, is left so on purpose: look for either)"))
     else:
         out.append(("ok" if lists > 1 else "--", "doubles", f"{lists} car list(s)"))
     more = f" ({between} more within a second of one)" if between else ""
