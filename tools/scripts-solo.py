@@ -52,6 +52,7 @@ PLANTED = {
     "OnDispose": ("hands", "TandemWheels.Dispose"),
     "OnField": ("field", "StimuliEvent.radius"),
     "OnNever": ("unseen", "it never ran to its end"),
+    "OnDies": ("unseen", "it never ran to its end"),
     "OnQuiet": None,
 }
 # What the game calls of our own classes, beside `cb func`: the methods of its
@@ -164,7 +165,13 @@ def run(env, lines, only):
         done = subprocess.run([env["TANDEM_SOLO_VM"], env["TANDEM_SOLO_BUNDLE"], str(FAULTS), "--solo", f"{tmp}/places"], env=env, capture_output=True, text=True)
     if done.returncode:
         sys.exit(f"the script machine ended {done.returncode}: {done.stderr.strip()[-600:]}")
-    return [line.split("\t") for line in done.stdout.splitlines() if line.count("\t") == 4], [line for line in done.stdout.splitlines() if line.count("\t") != 4]
+    rows = [line.split("\t") for line in done.stdout.splitlines() if line.count("\t") == 4]
+    # A place whose process crashed or ran out of time has no row at all: it
+    # never ran to its end.
+    answered = {place for kind, place, _, _, _ in rows if kind in ("ran", "missing")}
+    asked = dict.fromkeys(line.split()[1] for line in lines if line.startswith(("own ", "wrap ")) and only in line.split()[1])
+    rows += [["ran", place, "", "0", ""] for place in asked if place not in answered]
+    return rows, [line for line in done.stdout.splitlines() if line.count("\t") != 4]
 
 
 def main(argv):

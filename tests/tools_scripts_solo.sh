@@ -42,8 +42,17 @@ sed -n 's/^\(own\|wrap\) \([^ ]*\).*/\2/p' "$4" | while read -r place; do
   *Faults.OnDispose) printf 'hands\t%s\tTandemWheels.Dispose\t5\t\n' "$place" ;;
   *Faults.OnField) printf 'field\t%s\tStimuliEvent.radius\t5\t\n' "$place" ;;
   *Faults.OnNever) times=0 ;;
+  *Faults.OnDies)
+    echo "FAIL $place: died of signal 11"
+    continue
+    ;;
   esac
   ! grep -qx "$place" "$BOX/dead" || times=0
+  # Its process died: the machine says so, in no row.
+  if grep -qx "died $place" "$BOX/dead"; then
+    echo "FAIL $place: died of signal 11"
+    continue
+  fi
   printf 'ran\t%s\t\t%s\t\n' "$place" "$times"
 done | grep -v "$(cat "$BOX/blind")"
 M
@@ -87,6 +96,9 @@ grep -q 'unseen: it never ran to its end: BikeObject.OnGameAttached' "$box/said"
 printf 'unseen\tBikeObject.OnGameAttached\t*\tits reason\n' >"$box/tools/scripts-solo.known"
 solo || fail "a place known as unseen fails: $(cat "$box/said")"
 rm "$box/tools/scripts-solo.known"
+echo 'died BikeObject.OnGameAttached' >"$box/dead"
+if solo; then fail 'a place whose process died passes'; fi
+grep -q 'unseen: it never ran to its end: BikeObject.OnGameAttached' "$box/said" || fail "died, not said: $(cat "$box/said")"
 : >"$box/dead"
 # A machine gone blind to one kind of fault.
 for fault in OnOrder OnPanel OnDispose OnField; do

@@ -176,8 +176,8 @@ reason; one of a place that is no more fails, one not seen is said):
   arguments it was given, and hand its answer on;
 - `session`: a session begun.
 
-Four faults planted on purpose (`tests/solo/Faults.reds`) and a place that
-never ends run beside the real ones each time: a machine that does not see one
+Four faults planted on purpose (`tests/solo/Faults.reds`), a place that never
+ends and one that ends its process run beside the real ones each time: a machine that does not see one
 of them fails the check. Before the tick, a few of the other places run, for
 what they leave it to take up.
 

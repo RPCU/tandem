@@ -40,6 +40,12 @@ public class TandemSoloFaults extends ScriptableSystem {
     }
   }
 
+  // Ends its own process: calls itself until the machine has no stack left.
+  protected cb func OnDies() -> Void {
+    this.OnDies();
+    this.OnDies();
+  }
+
   // Only asks: nothing to say.
   protected cb func OnQuiet(car: ref<VehicleObject>) -> Void {
     if IsDefined(car) && car.IsDestroyed() {
