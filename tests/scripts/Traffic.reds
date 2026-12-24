@@ -5,6 +5,11 @@
 
 // The rules as core/src/traffic_rules.cpp answers them (kShownMin 0.02).
 public abstract class VmStubsTraffic {
+  // No camera's place: what is in view is the frustum's word ("inView").
+  public static func CameraSystem_GetActiveCameraWorldTransform(out transform: Transform) -> Bool {
+    return false;
+  }
+
   // No lamps, horn or doors on these tests' cars.
   public static func TandemTrafficRules_CarLamps(engine: Int32, hornOn: Bool, sinceHorn: Float, doors: Int32) -> Int32 {
     return 0;
@@ -1045,6 +1050,146 @@ public class TandemVmTestTraffic {
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "street: session over: 1 vehicle(s) of ours on bodies we spawned left over to go"), "counted");
   }
 
+  // Another game's car a driver sat in here, 8751, `far` m behind our V (or
+  // ahead, where the camera looks),
+  // no longer shared as the session goes on (its game dropped it).
+  private static func DroppedAfterADriver(far: Float, opt ahead: Bool) -> ref<TandemTraffic> {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmSetInt("inView", 0);
+    TandemVmSetInt("leftoversQueued", 0);
+    TandemVmSetInt("deleted", 0);
+    TandemVmSetInt("vehiclesGated", 0);
+    TandemVmSetTime(100.0);
+    VmTandemSystem.Register();
+    let mounting = VmMounting.Register();
+    mounting.vmOurs = EntityID.FromHash(0ul);
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let car = VmTraffic.Car(51u, VmScene.Car(8751ul, t"Vehicle.Test", new Vector4(0.0, ahead ? far : -far, 0.0, 1.0)), 32, 1.0);
+    car.record = t"Vehicle.Test";
+    traffic.VmTestAdd(car);
+    traffic.MarkSeated(51u);
+    return traffic;
+  }
+
+  private static func Drop(traffic: ref<TandemTraffic>) -> Void {
+    let gone: TandemStreetEvent;
+    gone.kind = 2;
+    gone.id = 51u;
+    gone.reason = 0;
+    traffic.VmTestGone(gone);
+  }
+
+  // One the host kept until the session's end stood for 36 minutes across a
+  // road, on its screen alone (2026-12-24): it goes in the session, settled
+  // and out of sight, never at once, through the plugin's gated removal.
+  public static func TestADroppedCarSomeoneSatInGoes() -> Void {
+    let traffic = TandemVmTestTraffic.DroppedAfterADriver(200.0);
+    let system = TandemSystem.Of(GetGameInstance());
+    TandemVmTestTraffic.Drop(traffic);
+    let body = GameInstance.GetDynamicEntitySystem().GetEntity(EntityID.FromHash(8751ul));
+    TandemVmEqualInt(ArraySize(traffic.VmTestCars()), 0, "off our list");
+    TandemVmAssert(IsDefined(system.Leftovers().Find(EntityID.FromHash(8751ul))), "left over to go, the session on");
+    system.Leftovers().Sweep(system, 101.0);
+    TandemVmEqualInt(TandemVmGetInt("leftoversQueued"), 0, "someone just out of it: not yet");
+    TandemVmAssert(!TandemLeftovers.RemoveNow(body), "nor by the plugin");
+    system.Leftovers().Sweep(system, 106.0);
+    TandemVmEqualInt(TandemVmGetInt("leftoversQueued"), 1, "settled and out of sight: handed to the plugin");
+    TandemVmEqualInt(TandemVmGetInt("deleted") + TandemVmGetInt("vehiclesGated"), 0, "never deleted from the tick");
+    TandemVmAssert(TandemLeftovers.RemoveNow(body), "deleted on the game thread's frame");
+  }
+
+  // A partner's V still in it: it stays, whatever the time; once out, 5 s
+  // more.
+  public static func TestADroppedCarAPlayerSitsInStays() -> Void {
+    let traffic = TandemVmTestTraffic.DroppedAfterADriver(200.0);
+    let system = TandemSystem.Of(GetGameInstance());
+    let puppet = new TandemPuppet();
+    puppet.player = 2u;
+    puppet.seatedIn = EntityID.FromHash(8751ul);
+    ArrayPush(system.m_puppets, puppet);
+    TandemVmTestTraffic.Drop(traffic);
+    let body = GameInstance.GetDynamicEntitySystem().GetEntity(EntityID.FromHash(8751ul));
+    system.Leftovers().Sweep(system, 120.0);
+    TandemVmEqualStr(system.Leftovers().Query("why"), "1", "someone in it");
+    TandemVmAssert(!TandemLeftovers.RemoveNow(body), "refused to the plugin too");
+    TandemVmTestTraffic.Again(traffic, -200.0);
+    TandemVmAssert(traffic.VmTestCars()[0].body != EntityID.FromHash(8751ul), "nor the next car's body, a player in it");
+    puppet.seatedIn = EntityID.FromHash(0ul);
+    system.Leftovers().Sweep(system, 124.0);
+    TandemVmEqualInt(TandemVmGetInt("leftoversQueued"), 0, "just out: not yet");
+    system.Leftovers().Sweep(system, 126.0);
+    TandemVmEqualInt(TandemVmGetInt("leftoversQueued"), 1, "out for 5 s: it goes");
+    puppet.mountedCar = EntityID.FromHash(8751ul);
+    puppet.seatFlight = 1;
+    TandemVmAssert(!TandemLeftovers.RemoveNow(body), "a player on its way into it at the last moment: refused");
+  }
+
+  // Before our eyes it stays; out of sight, it goes.
+  public static func TestADroppedCarInViewStays() -> Void {
+    let traffic = TandemVmTestTraffic.DroppedAfterADriver(60.0, true);
+    let system = TandemSystem.Of(GetGameInstance());
+    TandemVmTestTraffic.Drop(traffic);
+    TandemVmSetInt("inView", 1);
+    system.Leftovers().Sweep(system, 120.0);
+    TandemVmEqualStr(system.Leftovers().Query("why"), "5", "in our sight");
+    TandemVmEqualInt(TandemVmGetInt("leftoversQueued"), 0, "it stays");
+    TandemVmSetInt("inView", 0);
+    system.Leftovers().Sweep(system, 121.0);
+    TandemVmEqualInt(TandemVmGetInt("leftoversQueued"), 1, "out of sight: it goes");
+  }
+
+  private static func Again(traffic: ref<TandemTraffic>, y: Float) -> Void {
+    let event: TandemStreetEvent;
+    event.kind = 1;
+    event.id = 51u;
+    event.record = t"Vehicle.Test";
+    event.appearance = n"None";
+    event.entity = EntityID.FromHash(0ul);
+    event.y = y;
+    event.r = 1.0;
+    traffic.VmTestAnnounce(event);
+  }
+
+  // The same car back before it went, further down the road: its body is
+  // taken again and no longer goes. One handed to the plugin is not.
+  public static func TestADroppedCarBackInTimeTakesItsBody() -> Void {
+    let traffic = TandemVmTestTraffic.DroppedAfterADriver(200.0);
+    let system = TandemSystem.Of(GetGameInstance());
+    TandemVmTestTraffic.Drop(traffic);
+    TandemVmTestTraffic.Again(traffic, -230.0);
+    TandemVmAssert(traffic.VmTestCars()[0].body == EntityID.FromHash(8751ul), "its body again");
+    TandemVmAssert(!IsDefined(system.Leftovers().Find(EntityID.FromHash(8751ul))), "off the leftovers");
+    TandemVmAssert(!TandemLeftovers.RemoveNow(GameInstance.GetDynamicEntitySystem().GetEntity(EntityID.FromHash(8751ul))), "and not removed");
+    TandemVmTestTraffic.Drop(traffic);
+    system.Leftovers().Sweep(system, 110.0);
+    TandemVmTestTraffic.Again(traffic, -230.0);
+    TandemVmAssert(traffic.VmTestCars()[0].body != EntityID.FromHash(8751ul), "on its way out: a new body");
+  }
+
+  // Our V gets into it before it went: V's car, it stays where V parks it.
+  public static func TestADroppedCarOurVTakesStays() -> Void {
+    let traffic = TandemVmTestTraffic.DroppedAfterADriver(200.0);
+    let system = TandemSystem.Of(GetGameInstance());
+    TandemVmTestTraffic.Drop(traffic);
+    TandemVmAssert(IsDefined(system.Leftovers().Find(EntityID.FromHash(8751ul))), "left over to go");
+    traffic.VmTestMounts(EntityID.FromHash(8751ul));
+    system.Leftovers().Sweep(system, 120.0);
+    TandemVmEqualInt(TandemVmGetInt("leftoversQueued"), 0, "V's: it stays");
+  }
+
+  // The session over: still to go, and no other session's car takes it.
+  public static func TestADroppedCarOutlivesNoSessionAsASpare() -> Void {
+    let traffic = TandemVmTestTraffic.DroppedAfterADriver(200.0);
+    let system = TandemSystem.Of(GetGameInstance());
+    TandemVmTestTraffic.Drop(traffic);
+    traffic.End();
+    TandemVmAssert(IsDefined(system.Leftovers().Find(EntityID.FromHash(8751ul))), "still left over to go");
+    TandemVmTestTraffic.Again(traffic, -100.0);
+    TandemVmAssert(traffic.VmTestCars()[0].body != EntityID.FromHash(8751ul), "not taken from 100 m away");
+  }
+
   // A partner's car: a body we spawned stands for it, asked for while ours
   // was still out of our world. Our own copy streams in there (a quest's or a
   // placed one the game never takes away): it is that car's body, not a
@@ -1517,6 +1662,16 @@ public func VmTestTaken(body: EntityID) -> Void {
 @addMethod(TandemTraffic)
 public func VmTestTakesOver(vehicle: ref<VehicleObject>) -> Bool {
   return this.TakesOver(vehicle, vehicle.GetEntityID());
+}
+
+@addMethod(TandemTraffic)
+public func VmTestMounts(body: EntityID) -> Void {
+  this.PlayerMounts(body, n"seat_front_left");
+}
+
+@addMethod(TandemTraffic)
+public func VmTestGone(event: TandemStreetEvent) -> Void {
+  this.OnGone(event, TandemSystem.Of(this.m_game));
 }
 
 @addMethod(TandemTraffic)

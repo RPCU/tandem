@@ -1,7 +1,8 @@
-// Bodies of ours someone sat in, left over by a session (docs/architecture/
+// Bodies of ours someone sat in, left over (docs/architecture/
 // traffic.md, "Left over"): a partner's car copy its puppet drove or rode
-// in (a summoned car's old copy too), a street proxy kept for reuse because
-// someone sat in it. Each goes once settled and out of our sight, as the
+// in (a summoned car's old copy too) once the session is over, a street
+// proxy someone sat in as soon as its vehicle is no longer shared (the next
+// of its record until it goes: AddSpare). Each goes once settled and out of our sight, as the
 // game lets a parked car it no longer needs go: nobody in it by any account
 // (a seat's mount, a stale one whose body is gone included) for 5 s, no
 // leaving player's body still there, not held kinematic, out of our
@@ -33,6 +34,9 @@ public class TandemLeftover {
   public let removed: Bool;
   // Where it stood from our V when RemoveNow deleted it.
   public let distance: Float;
+  // A street proxy the next vehicle of its record may take, wherever it
+  // stands (Traffic.Reuse), until it goes or the session ends.
+  public let spare: Bool;
   // `car left behind` said for it.
   public let said: Bool;
 }
@@ -78,6 +82,45 @@ public class TandemLeftovers {
     item.step = -1;
     ArrayPush(this.m_items, item);
     TandemNative.Log(s"leftovers: \(TandemNames.Of(item.record)) \(what) goes once settled and out of sight");
+  }
+
+  // A street proxy of `record` no longer shown, someone having sat in it:
+  // it goes as the others, and until then may be the next of its record.
+  public func AddSpare(id: EntityID, record: TweakDBID, now: Float) -> Void {
+    this.AddLeft(id, now, "a street proxy someone sat in");
+    let item = this.Find(id);
+    if IsDefined(item) {
+      item.record = record;
+      item.spare = true;
+    }
+  }
+
+  // The spares of `record` (none given: every one) not handed to the
+  // plugin's removal yet.
+  public func Spares(record: TweakDBID) -> array<EntityID> {
+    let ids: array<EntityID>;
+    for item in this.m_items {
+      if item.spare && !item.removed && item.queuedAt == 0.0 && (!TDBID.IsValid(record) || item.record == record) {
+        ArrayPush(ids, item.body);
+      }
+    }
+    return ids;
+  }
+
+  // A spare taken by a vehicle, or by our V: off the list (the plugin's removal then
+  // refuses it: RemoveNow, Listed).
+  public func TakeSpare(id: EntityID) -> Void {
+    let item = this.Find(id);
+    if IsDefined(item) && item.spare {
+      ArrayRemove(this.m_items, item);
+    }
+  }
+
+  // The session is over: its spares go as any other body left over.
+  public func EndSpares() -> Void {
+    for item in this.m_items {
+      item.spare = false;
+    }
   }
 
   // The world goes (a load): its bodies with it.
@@ -169,6 +212,11 @@ public class TandemLeftovers {
     let id = vehicle.GetEntityID();
     let system = TandemSystem.Of(game);
     let player = GetPlayer(game);
+    // (Aboard.reds: a partner's puppet on its way into it, our V's state
+    // machine still in its seat)
+    if IsDefined(system) && TandemAboard.Anyone(system, id) {
+      return true;
+    }
     if (IsDefined(system) && system.SeatedInBy(id)) || (IsDefined(player) && VehicleComponent.IsMountedToProvidedVehicle(game, player.GetEntityID(), vehicle)) || VehicleComponent.IsVehicleOccupied(game, vehicle) {
       return true;
     }
@@ -226,12 +274,13 @@ public class TandemLeftovers {
   // (none: its id undefined): a shared car's proxy takes back our copy of
   // it a session left there (Traffic.Reclaim). Not one handed to the
   // plugin's removal already (RemoveNow finds it off the list and keeps it
-  // then: no array is resized there).
+  // then: no array is resized there), nor a spare (Traffic.Reuse asks
+  // more of it: its look, no player in it).
   public func TakeBack(record: TweakDBID, at: Vector4, within: Float) -> EntityID {
     let found = EntityID.FromHash(0ul);
     let kept: array<ref<TandemLeftover>>;
     for item in this.m_items {
-      if !EntityID.IsDefined(found) && !item.removed && item.queuedAt == 0.0 && item.record == record && TandemLeftovers.Near(item.body, at, within) {
+      if !EntityID.IsDefined(found) && !item.removed && !item.spare && item.queuedAt == 0.0 && item.record == record && TandemLeftovers.Near(item.body, at, within) {
         found = item.body;
         TandemNative.Log(s"leftovers: \(TandemNames.Of(item.record)) taken back by a shared car's proxy (it stands where the car does)");
       } else {

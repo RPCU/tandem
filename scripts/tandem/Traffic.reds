@@ -163,13 +163,6 @@ public class TandemEvicted {
   public let until: Float;
 }
 
-// A proxy no longer shown that cannot be deleted: kept to be the next proxy
-// of the same record.
-public class TandemRetired {
-  public let body: EntityID;
-  public let record: TweakDBID;
-}
-
 public class TandemTraffic {
   private let m_game: GameInstance;
   // Every vehicle attached in our world (VehicleObject.OnGameAttached).
@@ -240,7 +233,6 @@ public class TandemTraffic {
   private let m_spots: array<EntityID>;
   private let m_adopted: array<ref<TandemAdopted>>;
   private let m_evicted: array<ref<TandemEvicted>>;
-  private let m_retired: array<ref<TandemRetired>>;
   // The vehicle our V sat in when the session started was noted (Tick).
   private let m_mountNoted: Bool;
   // Proxies, the checks: vehicles shared that we do not show, since when.
@@ -551,6 +543,12 @@ public class TandemTraffic {
     }
     let spawned = entities.GetTaggedIDs(n"Tandem.Traffic");
     TandemNative.Log(s"street: session over: \(kept) vehicle(s) of ours on bodies we spawned left over to go, \(ArraySize(spawned)) spawned vehicle bodies in all");
+    // The proxies kept for reuse go as any body a session left over: no other
+    // session's car takes one but where it stands (Reclaim).
+    let system = TandemSystem.Of(this.m_game);
+    if IsDefined(system) {
+      system.Leftovers().EndSpares();
+    }
     ArrayClear(this.m_cars);
     ArrayClear(this.m_taken);
     // (m_spots stays: a car moved in this session is announced in the next as
@@ -597,16 +595,14 @@ public class TandemTraffic {
     return true;
   }
 
-  // The session is over (TandemSystem.EndSession, after End): the bodies
-  // kept for reuse because someone sat in them, off our list, to be removed
-  // once settled (Leftovers.reds).
-  public func TakeRetired() -> array<EntityID> {
-    let bodies: array<EntityID>;
-    for retired in this.m_retired {
-      ArrayPush(bodies, retired.body);
+  // Proxies kept to be the next of their record until they go.
+  private func Spares() -> Int32 {
+    let system = TandemSystem.Of(this.m_game);
+    if !IsDefined(system) {
+      return 0;
     }
-    ArrayClear(this.m_retired);
-    return bodies;
+    let spares = system.Leftovers().Spares(TDBID.None());
+    return ArraySize(spares);
   }
 
   public func Count() -> Int32 {
@@ -639,7 +635,7 @@ public class TandemTraffic {
     }
     let area = TandemArea.Owns() ? "ours" : s"player \(TandemRegions.AreaOwner(this.m_you))'s";
     let shared = TandemStreet.Shared();
-    return s"count: \(ArraySize(this.m_cars)) (\(mine) run by us, \(ArraySize(this.m_cars) - mine) shown as proxies; \(parked) parked, \(wrecks) wrecks, \(own) bodies of our own world), area \(area), \(ArraySize(shared)) proxies in the session's record, \(ArraySize(this.m_live)) vehicles in our world, \(ArraySize(this.m_taken)) taken by players, \(ArraySize(this.m_retired)) proxies kept for reuse, \(this.m_given) given, \(this.m_taken2) taken over, \(bodies) proxy body(ies) here, \(this.m_yields) stop(s) for a player on foot, \(this.m_swapped) swapped for a nearer one, \(this.m_removed) of our own removed (another game's street)";
+    return s"count: \(ArraySize(this.m_cars)) (\(mine) run by us, \(ArraySize(this.m_cars) - mine) shown as proxies; \(parked) parked, \(wrecks) wrecks, \(own) bodies of our own world), area \(area), \(ArraySize(shared)) proxies in the session's record, \(ArraySize(this.m_live)) vehicles in our world, \(ArraySize(this.m_taken)) taken by players, \(this.Spares()) proxies kept for reuse, \(this.m_given) given, \(this.m_taken2) taken over, \(bodies) proxy body(ies) here, \(this.m_yields) stop(s) for a player on foot, \(this.m_swapped) swapped for a nearer one, \(this.m_removed) of our own removed (another game's street)";
   }
 
   // A vehicle of our world we hold back (ShareNew, the last round): never
@@ -886,6 +882,12 @@ public class TandemTraffic {
       car.claimed = true;
       TandemStreet.Claim(car.id, slot);
       TandemNative.Log(s"street: our V gets into vehicle \(car.id) (\(NameToString(slot))): claiming it");
+    }
+    // One left over to go, its vehicle no longer shared: our V's car, it
+    // stays where V parks it.
+    let system = TandemSystem.Of(this.m_game);
+    if IsDefined(system) {
+      system.Leftovers().TakeSpare(body);
     }
     // Ours from now on, shared or not: never announced as a world vehicle.
     if !ArrayContains(this.m_taken, body) {
@@ -1386,23 +1388,20 @@ public class TandemTraffic {
   // reused detaches its old components while the scene detaches others (the
   // arrival crash, engine/vehicles.md §13.157, came with such changes).
   private func Reuse(record: TweakDBID, appearance: CName, position: Vector4, orientation: Quaternion) -> EntityID {
-    let i = 0;
-    while i < ArraySize(this.m_retired) {
-      let retired = GameInstance.GetDynamicEntitySystem().GetEntity(this.m_retired[i].body) as GameObject;
-      let same = !IsNameValid(appearance) || IsDefined(retired) && Equals(retired.GetCurrentAppearanceName(), appearance);
+    let system = TandemSystem.Of(this.m_game);
+    if !IsDefined(system) {
+      return EntityID.FromHash(0ul);
+    }
+    for spare in system.Leftovers().Spares(record) {
+      let body = TandemTraffic.Body(this.m_game, spare);
+      let same = IsDefined(body) && (!IsNameValid(appearance) || Equals(body.GetCurrentAppearanceName(), appearance));
       // (one whose physics are not ready is not teleported: TandemVehicles.Teleport)
       // (not one a player sits in: its body stays where it was retired)
-      if this.m_retired[i].record == record && same && (!IsDefined(retired) || TandemWheels.PhysicsReady(retired)) && !this.PlayerIn(retired as VehicleObject) {
-        let body = this.m_retired[i].body;
-        ArrayErase(this.m_retired, i);
-        let entity = GameInstance.GetDynamicEntitySystem().GetEntity(body) as GameObject;
-        if IsDefined(entity) {
-          this.UnseatProxies(entity as VehicleObject);
-          TandemVehicles.Teleport(this.m_game, entity, position, Quaternion.ToEulerAngles(orientation));
-          return body;
-        }
-      } else {
-        i += 1;
+      if same && TandemWheels.PhysicsReady(body) && !this.PlayerIn(body) {
+        system.Leftovers().TakeSpare(spare);
+        this.UnseatProxies(body);
+        TandemVehicles.Teleport(this.m_game, body, position, Quaternion.ToEulerAngles(orientation));
+        return spare;
       }
     }
     return EntityID.FromHash(0ul);
@@ -1889,10 +1888,14 @@ public class TandemTraffic {
     // traffic::RetireStep: 1 kept for the next of its record, 2 deleted.
     let step = TandemTrafficRules.RetireStep(car.own, EntityID.IsDefined(car.body), GameInstance.GetDynamicEntitySystem().IsManaged(car.body), car.seated, car.claimed, occupied);
     if step == 1 {
-      let retired = new TandemRetired();
-      retired.body = car.body;
-      retired.record = car.record;
-      ArrayPush(this.m_retired, retired);
+      // Never deleted at once (a car deleted just after an unmount froze the
+      // game, engine/vehicles.md §13.6, §13.416): the leftovers' gated
+      // removal, once settled and out of sight. Kept until the session's
+      // end instead, it stood on one game alone, shared with nobody.
+      let system = TandemSystem.Of(this.m_game);
+      if IsDefined(system) {
+        system.Leftovers().AddSpare(car.body, car.record, system.Now());
+      }
     } else if step == 2 {
       TandemEntities.Delete(car.body);
     }
@@ -3171,16 +3174,12 @@ public class TandemTraffic {
     TandemNative.Log(s"street leave untracked: \(left) spawned vehicle body(ies) left over to go");
   }
 
-  // A spawned body one of our lists holds: a vehicle shared, one kept for
-  // reuse, one a player took (its car copy's), one a player got into.
+  // A spawned body one of our lists holds: a vehicle shared, one a player
+  // took (its car copy's), one a player got into. (One kept for reuse is on
+  // the leftovers' list.)
   private func Listed(id: EntityID) -> Bool {
     for car in this.m_cars {
       if car.body == id {
-        return true;
-      }
-    }
-    for retired in this.m_retired {
-      if retired.body == id {
         return true;
       }
     }
