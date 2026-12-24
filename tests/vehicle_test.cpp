@@ -1132,6 +1132,12 @@ TEST_CASE("a frozen game's last car state, said again, reaches the others as it 
   host->SendLocalVehicle(car);
   turn(20);
   REQUIRE(heard.size() == 1);
+  // As a frozen game does, kAfterUs later: sooner, the referee every test
+  // runs under calls it a double send (referee_test.cpp).
+  const auto until = net::NowUs() + netcode::FrozenWatch::kAfterUs;
+  while (net::NowUs() < until)
+    turn(1);
+  REQUIRE(heard.size() == 1);
   host->RepeatLocalVehicle();
   turn(20);
   REQUIRE(heard.size() == 2);
