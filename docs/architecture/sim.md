@@ -437,7 +437,9 @@ one of `clean`, `wifi` (15 ms, 1 % lost), `far` (120 ms), `bad` (60 ms, 40 ms
 jitter, 6 % lost in bursts, 3 % reordered), by seed; one seed in three the
 host quits at 60 % of the run and hosts again 2 s later on the same port, a
 new world (the guests' games try again every 3 s, as the plugin does, and
-must all be back); one seed in two a game one protocol behind knocks a
+must all be back); one seed in three guest 1's link passes nothing for 4 s
+at 40 % of the run (`PartyOptions::cutAt`: said silent, heard again); one
+seed in two a game one protocol behind knocks a
 third into the run and must be told `compat::RefusalForGuest`'s words, the
 session none the worse; one seed in four the host loads a save of its own
 inside the session at 30–35 % of the run, one in four the last guest at

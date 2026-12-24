@@ -1520,8 +1520,8 @@ public:
   // 0.5 s). The net thread answers through
   // a menu, a pause and a loading screen, so none of those counts. A guest
   // hears everyone through the host: the host silent, they all are; another
-  // guest silent, the host says so (TellSilent). The caller skips a stall of its own
-  // (sessionrules::OwnStall).
+  // guest silent, the host says so (TellSilent). SilentWatch asks it
+  // each pass, and skips a stall of its own.
   std::vector<proto::PlayerId> SilentPlayers() const;
   // Host: the other guests are told that nothing comes from `player`, or that
   // it is heard again (proto::PlayerSilent).

@@ -2,6 +2,7 @@
 // System.reds asks them through TandemSessionRules).
 
 #include "tandem/session_rules.hpp"
+#include "tandem/silent.hpp"
 
 #include <doctest/doctest.h>
 
@@ -133,4 +134,41 @@ TEST_CASE("our own net thread's stall: nobody is said silent until it has run ag
   CHECK_FALSE(run(1'400'000));
   CHECK(run(200'000));
   CHECK_FALSE(stall.Judges(now - 500'000)); // a clock gone back
+}
+
+TEST_CASE("who gives no sign: said once, taken back once, kept through our own stall") {
+  using Players = std::vector<proto::PlayerId>;
+  SilentWatch watch;
+  std::uint64_t now = 1'000'000;
+  const auto look = [&](const Players &silent) { return watch.Look(now += 20'000, silent); };
+  const auto run = [&](const Players &silent, std::uint64_t us) {
+    for (std::uint64_t t = 0; t < us; t += 20'000)
+      if (look(silent).Any())
+        return true;
+    return false;
+  };
+  // The session's first moments: nobody is believed silent.
+  CHECK_FALSE(run({2}, 1'400'000));
+  CHECK(run({2}, 200'000));
+  CHECK(watch.Said() == Players{2});
+  CHECK_FALSE(run({2}, 1'000'000)); // once
+  auto news = look({2, 3});
+  CHECK(news.silent == Players{3});
+  CHECK(news.heard.empty());
+  news = look({3});
+  CHECK(news.silent.empty());
+  CHECK(news.heard == Players{2});
+  // Our own thread asleep 3 s: everyone looks silent. Nobody is added, and
+  // the one said stays said (no "heard again" that is not true).
+  now += 3'000'000;
+  CHECK_FALSE(look({2, 3}).Any());
+  CHECK(watch.Said() == Players{3});
+  CHECK_FALSE(run({2, 3}, 1'400'000));
+  // One heard, or gone, meanwhile: taken back at once.
+  CHECK(look({2}).heard == Players{3});
+  CHECK(run({2}, 200'000));
+  // The session's end.
+  CHECK(watch.End().heard == Players{2});
+  CHECK(watch.Said().empty());
+  CHECK_FALSE(watch.End().Any());
 }
