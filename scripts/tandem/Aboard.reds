@@ -57,6 +57,7 @@ public abstract class TandemAboard {
       }
       i += 1;
     }
+    TandemNative.LogDebug(s"aboard: no slot for \(EntityID.ToDebugString(vehicle)), refused at its last moment: it stays");
   }
 
   // The partners' puppets out of it (Settle seats one again where its player
@@ -133,11 +134,7 @@ public abstract class TandemAboard {
   // game's own unmounting event, then by its vehicle state machine removed,
   // then by its state put back.
   public static func Tick(system: ref<TandemSystem>) -> Void {
-    let game = system.GetGameInstance();
-    let player = GetPlayer(game);
-    if !IsDefined(player) {
-      return;
-    }
+    // (whether or not there is a V: the slots are the plugin's next frame's)
     // A deletion refused at its last moment (TandemEntities.DeleteNow).
     let i = 0;
     while i < 4 {
@@ -146,6 +143,11 @@ public abstract class TandemAboard {
         system.m_aboardGoes[i] = EntityID.FromHash(0ul);
       }
       i += 1;
+    }
+    let game = system.GetGameInstance();
+    let player = GetPlayer(game);
+    if !IsDefined(player) {
+      return;
     }
     let ride = GameInstance.GetMountingFacility(game).GetMountingInfoSingleWithObjects(player);
     let mounted = EntityID.IsDefined(ride.parentId);
