@@ -27,8 +27,10 @@ public abstract class VmStubsTips {
     return TandemVmGetInt("pingsOff") == 0;
   }
 
+  // The same as CoopMenu.reds's (the VM takes one of the two, either).
   public static func TandemNative_SetSetting(key: String, value: String) -> Bool {
     TandemVmSetStr("setting:" + key, value);
+    TandemVmSetInt("settingsWritten", TandemVmGetInt("settingsWritten") + 1);
     return true;
   }
 }
