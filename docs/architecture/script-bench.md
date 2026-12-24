@@ -109,10 +109,18 @@ cheaper count is a gain only once `perf:` lines in game say so.
 
 ## What it has been shown to catch
 
-A fault already fixed, its code put back, the tests run without telling them:
+A fault already fixed, its code put back, the tests run on it. "Knew": a
+check or a test written with that fault in mind proves only that it works,
+not that the bench finds what nobody has met yet.
 
-- share-even's look-up (3584ce5d7, 2026-12-23): 17 tests of `NpcShare.reds`
-  and `HeldBack.reds` fail by name; all had passed before.
-- The conditional's null in a wref (c290129f2): not caught, no test runs one
-  of those lines over a held object. `scripts-wrefnull.py` reads the
-  bytecode and does.
+<!-- prettier-ignore -->
+| Fault | Caught by | Knew it |
+| --- | --- | --- |
+| share-even's look-up (3584ce5d7, 2026-12-23) | 17 tests of `NpcShare.reds` and `HeldBack.reds`; all had passed before | the check (a temporary in a `script_ref`), not the tests |
+| the conditional's null in a wref (c290129f2) | no test: none runs one of those lines over a held object; `scripts-wrefnull.py` reads the bytecode and does | the check |
+
+Written knowing a fault, all of them: the temporaries, the wref's null, an
+order to a body not attached yet (the horn, 74c248886), two chains of one
+callback (the double tick), a body nobody tracks (b3290dc48), a body held
+twice (#1100). Written without one: a test's own process, the numbers of the
+exe, deleted bodies' weak references.
