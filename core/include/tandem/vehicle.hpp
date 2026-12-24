@@ -98,7 +98,8 @@ public:
   // toward the reference kCorrectSpeed fast at most and over about
   // kSettleSeconds; its orientation's the same (rad/s2, rad/s), plus
   // kTurnPerAccel rad/s2 a m/s2 the states' velocities change by (a crash
-  // spins). A copy kSnapM or kTurnSnapRad off is put on the reference.
+  // spins). A copy kSnapM off, or turned over from it
+  // (kTurnSnapRad), is put on the reference.
   // The fade it replaces moved at 6 m/s from its first frame, and a hitch
   // of the driver's game ran the copy 6.4 m on and snapped it back in one
   // frame (ride passes, 2026-12-23; tests/vehicle_drive_test.cpp).
@@ -115,8 +116,18 @@ public:
   // (taken in the frames after) from this much (m/s); less goes to the
   // correction.
   static constexpr float kOwedMs = 0.5f;
+  // A car heard again within this long of its newest state, no farther from
+  // it than a car gets to meanwhile (Reached: at the faster of the two
+  // states' speeds, sped up by kReachAccel, and kReachM), is the same car
+  // (Push): eased, never put. Later, when less than kMaxBlendM off its guess.
+  static constexpr float kHeardAgainS = 2.f;
+  static constexpr float kReachAccel = 10.f; // m/s2
+  static constexpr float kReachM = 0.5f;
   static constexpr float kSnapM = 20.f;
+  // Turned over (the up axes this far apart) or this far round, put; a
+  // corner taken while unheard is eased.
   static constexpr float kTurnSnapRad = 1.f;
+  static constexpr float kTurnMostRad = 2.4f;
   // Given no step (tests; a game whose engine time we cannot read), a
   // frame moves the copy by its render step, kMaxFrameS at most (the
   // engine's own longest: riderec-61's world steps never passed 66.0 ms),
@@ -141,6 +152,10 @@ public:
     float apartM{};
   };
   Pushed Push(const proto::VehicleState &state);
+  // Its driver left the car or took another (proto::Seat): the states after
+  // the silence are a new stream, however soon and near. One said while the
+  // states still come changes nothing.
+  void SeatChanged() { m_seatChanged = true; }
   // Where the car is drawn at `renderUs` (host clock, the car's delay
   // applied). Called once a frame: the reference is the states at
   // `renderUs`; the copy moves on from the last frame by `stepS` of motion,
@@ -185,9 +200,11 @@ public:
   Reference ReferenceAt(std::uint64_t renderUs) const;
   // How long past its newest state the stream's guess lasts: carried on
   // for kCarryGaps usual gaps, then eased down to a stand at kEaseAccel. A
-  // state later than that, and not where the guess holds the car, starts a
-  // new stream (Push).
+  // state later than that, and not where the guess holds the car nor heard
+  // again soon where it could have got to (kHeardAgainS), starts a new stream (Push).
   float GuessLastsS() const;
+  // Could the car have gone from the one to the other in that time?
+  static bool Reached(const proto::VehicleState &from, const proto::VehicleState &to);
   // From `a` to `b` faster than both their speeds by more than the cubic
   // allows (Between), over kMaxFrameS at least (a stamp and its world
   // differ by up to one engine step): a jump of the car, put there, never
@@ -224,6 +241,7 @@ private:
   std::deque<proto::VehicleState> m_samples;
   std::uint32_t m_lastSeq{};
   bool m_haveSeq{};
+  bool m_seatChanged{};
   float m_gapS{kFirstGapS}; // the usual gap between states
   std::uint64_t m_lastRenderUs{};
   // The copy as drawn last, and the reference it followed.

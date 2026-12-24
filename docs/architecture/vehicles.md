@@ -157,7 +157,7 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     row, or our update never ran in 600 engine frames. Off, or a frame
     skipped or not run: the render step, `kMaxFrameS` at most) at
     8 m/s² (4 rad/s²) at most over that step, never backwards while the car moves; 20 m or
-    1 rad off: put there (`VehicleTrack::kCorrectAccel`, `kSnapM`), with
+    turned over (its up axis 1 rad off, or 2.4 rad round): put there (`VehicleTrack::kCorrectAccel`, `kSnapM`), with
     the states' own velocity, never the chord's. A jump of the car (from
     one state to the next faster than both their speeds by more than the
     cubic allows, over one capped engine step at least: a stamp and its
@@ -171,7 +171,17 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     usual gap) starts a new stream, the copy put on it at rest (a car parked and driven again
     elsewhere: no slide, no lurch; before its first state's moment the copy
     is on its path into it); a car heard again where it stood (its driver's
-    long frame at a wall) goes on settling, never put. Each start over (a
+    long frame at a wall), or within 2 s (`kHeardAgainS`) no farther than a
+    car gets to meanwhile (`Reached`: at the states' speed, sped up at
+    10 m/s²; its driver's game froze, or its states were lost while it
+    braked, turned or drove on), upright as it was
+    (`kTurnSnapRad`) and its driver still in it (`SeatChanged`, from the
+    `Seat` on the wire), or later but less than 5 m off its guess
+    (`kMaxBlendM`: a game frozen for seconds),
+    goes on settling, never put.
+    It eases straight back: through a wall or a parked car between, as
+    before 0.4.1 (a limit). Scenario `ride-lossy`.
+    A state with a velocity of 1000 m/s or more is dropped (`Sane`). Each start over (a
     stamp not past the newest, a new stream), put (first drawn, a frame
     over `kResetS`, before the first state, a jump, past `kSnapM`), moment
     taken at once (`RenderClock::kSnapUs`) and refused early move logs one

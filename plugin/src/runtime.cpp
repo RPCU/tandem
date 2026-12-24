@@ -965,10 +965,19 @@ std::optional<proto::VehicleState> Runtime::TakeLocalVehicle() {
 }
 
 void Runtime::PushRemoteSeat(const proto::Seat &seat) {
-  std::lock_guard _(m_lock);
-  auto &[changes, latest] = m_seats[seat.player];
-  ++changes;
-  latest = seat;
+  bool other = false;
+  {
+    std::lock_guard _(m_lock);
+    auto &[changes, latest] = m_seats[seat.player];
+    other = latest.vehicle != seat.vehicle || latest.owner != seat.owner;
+    ++changes;
+    latest = seat;
+  }
+  if (!other)
+    return;
+  std::lock_guard _(m_tracksLock);
+  if (const auto car = m_vehicles.find(seat.player); car != m_vehicles.end())
+    car->second.SeatChanged();
 }
 
 std::optional<proto::Seat> Runtime::RemoteSeat(proto::PlayerId player, std::uint32_t &changes) {
