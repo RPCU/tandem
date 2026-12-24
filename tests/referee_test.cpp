@@ -3061,6 +3061,18 @@ TEST_CASE(
   CHECK(Rules(guest).empty());
   guest.Tick(26 * kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"ids.reused"});
+  // The host's handed to player 3, which runs its own of it: one of the two
+  // gives way there in the same time; if none does, it is told.
+  constexpr proto::NpcId kHosts3 = 7, kThirds3 = (2u << 24) | 7u;
+  guest.Received(1, proto::NpcSpawn{.npc = kThirds3, .record = 1}, 40 * kSecond);
+  guest.Received(1, proto::NpcPlaced{.npc = kThirds3, .entity = 0xE4}, 40 * kSecond);
+  guest.Received(1, proto::NpcSpawn{.npc = kHosts3, .record = 1}, 40 * kSecond);
+  guest.Received(1, proto::NpcOwner{.npc = kHosts3, .owner = 3}, 40 * kSecond);
+  guest.Received(1, proto::NpcPlaced{.npc = kHosts3, .entity = 0xE4}, 40 * kSecond);
+  guest.Tick(41 * kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Tick(45 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"ids.reused"});
 }
 
 TEST_CASE("referee: two members of one community entry at one post are one person twice") {

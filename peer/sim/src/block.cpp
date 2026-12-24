@@ -30,8 +30,6 @@ constexpr double kRoundEvery = 0.1;
 // (research traffic-police.md §13.231), nearer than regions::kLose, where an
 // owner still shares one it runs on a body of tandem's.
 constexpr float kPeopleIn = 85.f, kPeopleOut = 95.f;
-constexpr double kEmptyWait = 2.;    // a stand-in's body gone, or late
-constexpr double kStandInWait = 1.5; // a covering game's own copy to come
 constexpr float kCarsIn = 130.f, kCarsOut = 150.f;
 // A person is looked for on a screen whose V is this near its place.
 constexpr float kNear = 40.f;
@@ -69,7 +67,7 @@ const std::vector<Place> &Places() {
     const auto entry = [&](int index, const char *record, bool armed,
                            std::initializer_list<p::Vec3> at) {
       for (const auto &where : at)
-        out.push_back({.entry = kEntryBase + static_cast<std::uint64_t>(index) * 0x1000,
+        out.push_back({.entry = kEntryBase + static_cast<std::uint64_t>(index) * 0x100000,
                        .record = TweakDBID(record),
                        .at = where,
                        .armed = armed});
@@ -100,6 +98,20 @@ const p::Vec3 kCorner{2.f, -6.f, 0.f};
 // not judged any more).
 struct Truth {
   std::set<int> dead, unsure;
+  // Who stands in some games' worlds only (BlockOptions::differ): by game;
+  // the story's among them; which game each player id was.
+  std::map<std::size_t, std::set<int>> absent;
+  std::set<int> story;
+  std::map<p::PlayerId, std::size_t> game;
+  bool Differs(int person) const {
+    return std::ranges::any_of(absent,
+                               [&](const auto &world) { return world.second.contains(person); });
+  }
+  bool Lacks(p::PlayerId player, int person) const {
+    const auto it = game.find(player);
+    return it != game.end() && absent.contains(it->second) &&
+           absent.at(it->second).contains(person);
+  }
 };
 
 struct Body {
@@ -137,7 +149,7 @@ struct Twin {
 };
 struct Car {
   p::TrafficId id{};
-  std::uint64_t record{}, body{};
+  std::uint64_t record{}, body{}, spot{};
   p::Vec3 at;
   bool mine{}, own{}, seen{};
   double givenAt{-10.};
@@ -254,6 +266,7 @@ public:
     Stream();
     if (Joined()) {
       m_you = m_endpoint->You();
+      m_truth.game[m_you] = m_index;
       m_wasIn = true;
       TakeRegionEvents();
       Kill();
@@ -297,6 +310,17 @@ public:
   bool Playing() const { return !m_loading && m_wasIn && Joined(); }
   p::PlayerId You() const { return m_you; }
   const p::Vec3 &At() const { return m_at; }
+  bool InSight(const p::Vec3 &at) const { return Seen(at, 0.5f); }
+  bool StandsUnshared(int person) const {
+    bool unplaced = false;
+    return std::ranges::any_of(m_bodies, [&](const auto &entry) {
+      const auto &body = entry.second;
+      if (body.person != person || body.managed || !Visible(body) || Find(body.id))
+        return false;
+      const auto by = CoveredBy(body.at, npcs::kTheirPeople, unplaced);
+      return by != p::kNoPlayer && m_truth.Lacks(by, person);
+    });
+  }
   double Now() const { return m_now; }
   bool Visible(const Body &body) const {
     return body.shown && !body.dead && m_now >= body.attachedAt &&
@@ -307,7 +331,7 @@ public:
   int Standing(const p::Vec3 &at, std::uint64_t record, bool &waits) const {
     int count = 0;
     for (const auto &[id, body] : m_bodies)
-      if (body.car < 0 && body.record == record && Visible(body) &&
+      if (body.car < 0 && !body.crowd && body.record == record && Visible(body) &&
           Distance(body.at, at) < kAtPlace) {
         ++count;
         const auto fresh = m_fresh.find(id);
@@ -396,6 +420,7 @@ public:
     return out.empty() ? "no body" : out;
   }
 
+  void Note(const std::string &line) const { Log(line); }
   void Find(const std::string &what) {
     Log(what);
     if (m_findings.size() < 40 && m_told.insert(what.substr(0, what.find(':', 7))).second)
@@ -518,6 +543,7 @@ private:
     m_unlisted.clear();
     m_missing.clear();
     m_refused.clear();
+    m_takes.clear();
     m_cars.clear();
     m_missingCars.clear();
     m_pushed.reset();
@@ -561,6 +587,9 @@ private:
       // A community's NPC has an entity id of its own each time it comes.
       const bool here = std::ranges::any_of(
           m_bodies, [&](const auto &entry) { return entry.second.person == static_cast<int>(i); });
+      if (const auto lacks = m_truth.absent.find(m_index);
+          lacks != m_truth.absent.end() && lacks->second.contains(static_cast<int>(i)))
+        continue;
       if (!here && Distance(place.at, m_at) < kPeopleIn)
         Appear({.id = kPersonBody + ++m_spawned * 16 + i,
                 .person = static_cast<int>(i),
@@ -692,32 +721,39 @@ private:
   // Npcs.reds StoodInFor: which of our own copies of this entry's people
   // someone else is here: a proxy, or one we run on a body we spawned (taken
   // over). One for one, the nearest first (twins::Match).
-  // Coming: the session has it, no body of it here; Here: its body stands
-  // here, somewhere; Beside: within twins::kReach of ours.
-  enum class Stands : std::uint8_t { No, Coming, Here, Beside };
+  using Stands = twins::Stands;
   Stands StoodInFor(const Body &body) const {
-    if (body.entry == 0)
-      return Stands::No;
-    std::vector<twins::Body> theirs, ours;
+    return body.entry == 0 ? Stands::No : StandIns(body.entry, body.id).stands;
+  }
+  // Those who stand in for this entry's people, and our own copies of it.
+  struct Crew {
+    Stands stands{Stands::No};
+    std::size_t theirs{}, ours{};
+  };
+  Crew StandIns(std::uint64_t entry, std::uint64_t own) const {
+    std::vector<twins::StandIn> theirs;
+    std::vector<twins::Body> ours;
     std::size_t self = 0;
-    std::vector<bool> here;
+    p::Vec3 selfAt;
     const auto stand = [&](std::uint64_t placed, const p::Vec3 &at, bool present) {
-      if (!regions::OfEntry(placed, body.entry))
+      if (!regions::OfEntry(placed, entry))
         return;
-      here.push_back(present);
-      theirs.push_back({.position = at, .entity = placed});
+      theirs.push_back({.post = {.position = at, .entity = placed}, .at = at, .here = present});
     };
     // Other games' as the session has them, their proxies here yet or not.
     const auto &placed = m_endpoint->PlacedNpcs();
     for (auto it = placed.begin(); it != placed.end(); ++it) {
       const auto spawn = m_endpoint->SharedNpcs().find(it->first);
-      if (!regions::OfEntry(it->second.entity, body.entry) ||
-          spawn == m_endpoint->SharedNpcs().end() || m_endpoint->OwnsNpc(it->first) ||
+      if (!regions::OfEntry(it->second.entity, entry) || spawn == m_endpoint->SharedNpcs().end() ||
+          m_endpoint->OwnsNpc(it->first) ||
           !m_endpoint->LinkedWith(m_endpoint->NpcOwner(it->first)))
         continue;
       const auto *proxy = const_cast<BlockGame *>(this)->FindProxy(it->first);
       if (!proxy || !proxy->native)
-        stand(it->second.entity, spawn->second.position, proxy && Shown(proxy->body));
+        stand(it->second.entity, spawn->second.position,
+              proxy && Shown(proxy->body) &&
+                  (!m_options.rules.swaps || npcs::StandInHere(static_cast<float>(
+                                                 m_now - m_bodies.at(proxy->body).attachedAt))));
     }
     for (const auto &proxy : m_proxies)
       if (proxy.dead && !proxy.native)
@@ -727,62 +763,65 @@ private:
       if (known.managed)
         if (const auto other = m_bodies.find(known.body); other != m_bodies.end())
           stand(known.placed, other->second.at, Shown(known.body));
-    if (theirs.empty())
-      return Stands::No;
     for (const auto &[id, other] : m_bodies)
-      if (!other.managed && other.entry == body.entry && !ProxyOfBody(id)) {
-        if (id == body.id)
+      if (!other.managed && other.entry == entry && !ProxyOfBody(id)) {
+        if (id == own) {
           self = ours.size();
+          selfAt = other.at;
+        }
         ours.push_back({.position = other.at, .entity = other.entry});
       }
-    for (const auto &pair : twins::Match(theirs, ours))
-      if (pair.ours == self)
-        return !here[pair.theirs]                                                ? Stands::Coming
-               : Distance(theirs[pair.theirs].position, body.at) < twins::kReach ? Stands::Beside
-                                                                                 : Stands::Here;
-    return Stands::No;
+    return {.stands =
+                self < ours.size() ? twins::StandsFor(theirs, ours, self, selfAt) : Stands::No,
+            .theirs = theirs.size(),
+            .ours = ours.size()};
   }
   bool Shown(std::uint64_t id) const {
     const auto body = m_bodies.find(id);
-    return body != m_bodies.end() && Visible(body->second);
+    return body != m_bodies.end() && (Visible(body->second) || body->second.dead);
   }
 
   npcs::Admit AdmitOf(const Body &body) {
     bool unplaced = false;
     const bool covered = CoveredBy(body.at, regions::kShare, unplaced) != p::kNoPlayer;
     if (m_options.rules.standIns && body.entry != 0) {
-      if (const auto stands = StoodInFor(body); stands != Stands::No) {
+      // Its first second in our world runs from here (SuppressSoon), so that
+      // it goes at once when its stand-in is seen.
+      m_fresh.try_emplace(body.id, m_now);
+      const auto stands = StoodInFor(body);
+      if (stands != Stands::No)
         m_alone.erase(body.id);
-        // Held back once its stand-in is seen here, never before: a body
-        // that is late, or never comes, leaves nobody's place empty.
-        return stands == Stands::Coming ? npcs::Admit::Wait : npcs::Admit::HoldTwin;
-      }
-      // Covered, and nobody of that game's here yet: a moment for its copy
-      // to come, then it is ours to share.
-      if (unplaced)
-        return npcs::Admit::Wait;
-      const auto since = m_alone.try_emplace(body.id, m_now).first->second;
-      return covered && m_now - since < kStandInWait ? npcs::Admit::Wait : npcs::Admit::Announce;
+      const double alone =
+          stands != Stands::No ? 0. : m_now - m_alone.try_emplace(body.id, m_now).first->second;
+      return npcs::AdmitPlaced(stands, unplaced, false, covered, TheirWorld(body), false, false,
+                               false, static_cast<float>(alone));
     }
     return npcs::AdmitNew(unplaced, false, covered, false, false, false, true,
                           IsTwinOfProxy(body.entry), covered && Seen(body.at, 0.5f),
                           body.entry != 0);
   }
 
+  bool Near(const Body &body) const {
+    bool unplaced = false;
+    return CoveredBy(body.at, npcs::kTheirPeople, unplaced) != p::kNoPlayer;
+  }
+  bool TheirWorld(const Body &body) const {
+    bool unplaced = false;
+    return m_options.rules.theirWorld &&
+           npcs::TheirWorld(CoveredBy(body.at, regions::kShare, unplaced) != p::kNoPlayer,
+                            Near(body), m_truth.story.contains(body.person));
+  }
+
   void SuppressSoon(Body &body) {
-    const auto fresh = m_fresh.find(body.id);
-    if (fresh == m_fresh.end()) {
-      m_fresh.emplace(body.id, m_now);
-    } else if (m_now - fresh->second >= 1.) {
-      const bool seen = Seen(body.at, 0.5f);
-      // Its stand-in there already: it fades into it, in sight or not.
-      if (seen && !(m_options.rules.standIns && StoodInFor(body) == Stands::Beside) &&
-          m_now - fresh->second < kSeenWait) {
-        m_longestInSight = std::max(m_longestInSight, m_now - fresh->second);
-        return;
-      }
+    const auto fresh = m_fresh.try_emplace(body.id, m_now).first;
+    const double waited = m_now - fresh->second;
+    const bool seen = waited >= 1. && Seen(body.at, 0.5f);
+    if (npcs::HoldsNow(static_cast<float>(waited), seen,
+                       seen && m_options.rules.standIns && StoodInFor(body) == Stands::Beside)) {
       m_fresh.erase(fresh);
       Suppress(body);
+    } else if (seen) {
+      m_longestInSight = std::max(m_longestInSight, waited);
     }
   }
   void HoldBackDue() {
@@ -821,7 +860,9 @@ private:
   // with the session's end; the others are hidden for good.
   void HideOwn(Body &body, bool seen) {
     if (seen || body.armed || (body.entry != 0 && m_options.rules.standIns)) {
-      body.fadedAt = m_now + (seen ? 0.6 : 0.);
+      // Into its stand-in: a cut, or the two stand there while it fades.
+      const bool cut = m_options.rules.swaps && seen && StoodInFor(body) == Stands::Beside;
+      body.fadedAt = m_now + (seen && !cut ? 0.6 : 0.);
       m_faded.insert(body.id);
     } else {
       body.shown = false;
@@ -831,7 +872,6 @@ private:
   }
 
   std::uint64_t MemberId(p::NpcId npc, std::uint64_t entry) {
-    std::vector<regions::PlacedNpc> carriers;
     std::vector<std::uint64_t> ours, theirs;
     for (const auto &known : m_known)
       if (regions::OfEntry(known.placed, entry))
@@ -852,19 +892,36 @@ private:
     for (const auto &death : m_endpoint->Deaths().InOrder())
       if (regions::OfEntry(death.entity, entry))
         ours.push_back(death.entity);
-    if (m_options.rules.memberIds && m_options.rules.ownShare) {
-      constexpr std::uint64_t kShareOf = regions::kEntryMembers / 4;
-      for (std::uint64_t i = (m_you - 1) * kShareOf; i < m_you * kShareOf; ++i)
-        if (std::ranges::find(ours, entry + i) == ours.end())
-          return entry + i;
-      return 0;
-    }
     if (!m_options.rules.memberIds)
       return std::ranges::find(ours, entry) == ours.end() ? entry : 0;
-    return regions::PlacedMember(entry, ours, theirs);
+    if (m_options.rules.ownShare)
+      return regions::PlacedMember(entry, ours, npc);
+    // As before: the first free of all, the entry's own id whoever has it.
+    for (std::uint64_t i = 0; i < regions::kMembersEach; ++i)
+      if (std::ranges::find(ours, entry + i) == ours.end() &&
+          (i == 0 || std::ranges::find(theirs, entry + i) == theirs.end()))
+        return entry + i;
+    return 0;
+  }
+
+  // Said to the others where their world has nobody there (kNearEdge: a V
+  // walks up to it meanwhile), or one of the story's in their region.
+  void CheckSharedThere(const Body &body) {
+    constexpr float kNearEdge = 5.f;
+    bool unplaced = false;
+    const auto by = CoveredBy(body.at, regions::kShare, unplaced);
+    if (by == p::kNoPlayer)
+      return;
+    if (m_truth.story.contains(body.person))
+      Find(std::format("block: story: one of the story's people shared in player {}'s region", by));
+    const auto near = CoveredBy(body.at, npcs::kTheirPeople - kNearEdge, unplaced);
+    if (near != p::kNoPlayer && m_truth.Lacks(near, body.person))
+      Find(std::format("block: cleared: person {} shared where player {}'s world has nobody",
+                       body.person, near));
   }
 
   void Announce(Body &body) {
+    CheckSharedThere(body);
     m_npcCounter = regions::NextNpcCounter(m_npcCounter);
     Known known{.npc = regions::MakeNpcId(m_you, m_npcCounter), .body = body.id, .seen = true};
     if (const auto left = m_renumbered.find(body.id);
@@ -905,11 +962,18 @@ private:
     const auto deaths = m_endpoint->Deaths().OfEntry(body.entry);
     if (deaths.by == p::kNoPlayer || m_buried.contains(body.id))
       return false;
+    return Owes(body);
+  }
+  // More of this entry died than we keep out, this one aside, and lie here.
+  bool Owes(const Body &body) const {
+    const auto deaths = m_endpoint->Deaths().OfEntry(body.entry);
     std::size_t kept = 0;
     for (const auto id : m_buried)
-      if (const auto other = m_bodies.find(id);
-          other != m_bodies.end() && other->second.entry == body.entry)
-        ++kept;
+      if (id != body.id)
+        if (const auto other = m_bodies.find(id);
+            other != m_bodies.end() && other->second.entry == body.entry &&
+            (!m_options.rules.standIns || StoodInFor(other->second) == Stands::No))
+          ++kept;
     // Those who lie here are their own deaths' bodies.
     if (m_options.rules.corpseCounts) {
       for (const auto &known : m_known)
@@ -1063,17 +1127,32 @@ private:
       const auto *body = BodyOf(m_known[i].body);
       if (std::ranges::find(due, m_known[i].npc, &Twin::npc) != due.end())
         continue;
-      const bool taken = m_known[i].managed && m_known[i].placed != 0 && m_options.rules.standIns;
+      bool taken = m_known[i].managed && m_known[i].placed != 0 && m_options.rules.standIns;
+      if (taken) {
+        const auto crew =
+            StandIns(m_known[i].placed & ~std::uint64_t{regions::kEntryMembers - 1}, 0);
+        taken = npcs::OneTooMany(static_cast<std::int32_t>(crew.theirs),
+                                 static_cast<std::int32_t>(crew.ours));
+      }
       if (!body || !npcs::TwinCandidate(m_known[i].dead, false, m_known[i].managed && !taken))
+        continue;
+      // One of our own world gives way only to who stands in for it, all of
+      // its entry weighed (Npcs.reds StoodInHere).
+      if (m_options.rules.standIns && !m_known[i].managed && body->entry != 0 &&
+          StoodInFor(*body) == Stands::No)
         continue;
       candidates.push_back(i);
       ours.push_back({.record = body->record,
                       .position = body->at,
                       .entity = taken ? m_known[i].placed : body->entry});
     }
+    for (std::size_t i = 0; i < due.size(); ++i)
+      Log(std::format("{:.1f} twin of npc {} (placed {:x}) looked for among {} of ours", m_now,
+                      due[i].npc, theirs[i].entity, ours.size()));
     std::vector<p::NpcId> gone;
     for (const auto &pair : twins::Match(theirs, ours)) {
       const auto &known = m_known[candidates[pair.ours]];
+      Log(std::format("{:.1f} npc {} gives way to npc {}", m_now, known.npc, due[pair.theirs].npc));
       m_endpoint->SendNpcGone({.npc = known.npc, .reason = p::kGoneAway});
       if (known.managed)
         Delete(known.body);
@@ -1104,7 +1183,27 @@ private:
     m_proxies.push_back({.npc = npc, .body = Spawn(spawn.record, spawn.position, -1)});
   }
 
+  // Our own copy of a person stands where its stand-in comes, too young to be
+  // held back (npcs::kHoldFresh): the stand-in is asked for once it may go, so
+  // that the two are never there at once.
+  bool OursYoung(const p::NpcSpawn &spawn) const {
+    if (!m_options.rules.swaps)
+      return false;
+    for (const auto &[id, body] : m_bodies)
+      if (!body.managed && body.car < 0 && body.entry != 0 && body.record == spawn.record &&
+          Visible(body) && !m_hidden.contains(id) &&
+          npcs::StandInWaits(static_cast<float>(m_now - body.attachedAt)) &&
+          Distance(body.at, spawn.position) < twins::kReach)
+        return true;
+    return false;
+  }
+
   void Follow() {
+    std::set<p::NpcId> more;
+    for (const auto &event : m_npcEvents)
+      if (const auto *went = std::get_if<events::HostNpcGone>(&event))
+        more.insert(went->gone.npc);
+    std::vector<SessionEvent> later;
     for (const auto &event : std::exchange(m_npcEvents, {})) {
       if (const auto *spawned = std::get_if<events::HostNpcSpawn>(&event)) {
         const auto &spawn = spawned->spawn;
@@ -1117,6 +1216,8 @@ private:
                            Distance(spawn.position, m_at));
         if (how == npcs::Spawn::Far) {
           m_missing[spawn.npc] = -1.f;
+        } else if (how == npcs::Spawn::Show && !more.contains(spawn.npc) && OursYoung(spawn)) {
+          later.push_back(event);
         } else if (how == npcs::Spawn::Show) {
           WatchTwin(spawn);
           SpawnProxy(spawn.npc, spawn);
@@ -1136,6 +1237,7 @@ private:
         }
       }
     }
+    m_npcEvents = std::move(later);
     MergeTwins();
     const auto shared = m_endpoint->ProxiedNpcs();
     for (auto &proxy : m_proxies) {
@@ -1168,12 +1270,21 @@ private:
     for (auto &[id, body] : m_bodies) {
       if (body.entry == 0 || body.managed || body.dead || !m_faded.contains(id) || ProxyOfBody(id))
         continue;
-      if (StoodInFor(body) >= Stands::Here) {
+      const auto stands = StoodInFor(body);
+      if (stands >= Stands::Here) {
         m_empty.erase(id);
         continue;
       }
-      if (m_now - m_empty.try_emplace(id, m_now).first->second < kEmptyWait)
+      const double empty = m_now - m_empty.try_emplace(id, m_now).first->second;
+      if (!npcs::Released(stands, static_cast<float>(empty), TheirWorld(body)))
         continue;
+      // Its stand-in died here and its body is gone: ours is that person
+      // (Ledger.reds KeepsOut).
+      if (!m_buried.contains(id) && Owes(body)) {
+        m_buried.insert(id);
+        ++m_counts["kept for its dead"];
+        continue;
+      }
       if (m_buried.contains(id)) {
         if (m_endpoint->Deaths().OfEntry(body.entry).count > 0)
           continue;
@@ -1235,7 +1346,7 @@ private:
       const float first = noted == m_missing.end() ? now : noted->second;
       const auto how = npcs::MissingFor(lost.contains(npc), streamed, true,
                                         Distance(spawn.position, m_at), first, now);
-      if (how >= npcs::Missing::Spawn) {
+      if (how >= npcs::Missing::Spawn && !OursYoung(spawn)) {
         // One put off, or that came by no event (a load of ours), too.
         if (m_options.rules.lateTwin)
           WatchTwin(spawn);
@@ -1246,12 +1357,34 @@ private:
     m_missing = std::move(missing);
   }
 
+  // Handed to us before its body is here: once it is (Npcs.reds TakeOrWait).
+  void TakeOrWait(const p::NpcHandoverState &state, double since) {
+    for (const auto &event : std::exchange(m_npcEvents, {})) {
+      const auto *spawned = std::get_if<events::HostNpcSpawn>(&event);
+      if (m_options.rules.swaps && spawned && spawned->spawn.npc == state.npc &&
+          !FindProxy(state.npc)) {
+        WatchTwin(spawned->spawn);
+        SpawnProxy(state.npc, spawned->spawn);
+      } else
+        m_npcEvents.push_back(event);
+    }
+    const auto *proxy = FindProxy(state.npc);
+    if (m_options.rules.swaps &&
+        npcs::TakeWaits(proxy && BodyOf(proxy->body), proxy && !proxy->dead,
+                        static_cast<float>(m_now - since)))
+      m_takes.push_back({state, since});
+    else
+      Take(state);
+  }
+
   void TakeRegionEvents() {
+    for (const auto &[state, since] : std::exchange(m_takes, {}))
+      TakeOrWait(state, since);
     for (auto &event : std::exchange(m_inbox, {})) {
       if (const auto *give = std::get_if<events::NpcGive>(&event)) {
         Give(give->npc, give->to);
       } else if (const auto *take = std::get_if<events::NpcTake>(&event)) {
-        Take(take->state);
+        TakeOrWait(take->state, m_now);
       } else if (const auto *owner = std::get_if<events::NpcOwnerChanged>(&event)) {
         if (owner->was == m_you)
           Lost(owner->npc, owner->owner);
@@ -1509,12 +1642,15 @@ private:
     if (!Managed(car.body))
       car.own = true;
   }
+  float ApartOf(const Car &car, const p::Vec3 &there, const p::Vec3 &at) const {
+    return m_options.rules.lateCar && traffic::AtSpot(car.spot, there) ? 0.f : Distance(there, at);
+  }
   bool AdoptOwn(Car &car, const p::Vec3 &at) {
     if (!m_options.rules.pairsCars)
       return false;
     for (const auto &[id, body] : m_bodies)
       if (body.car >= 0 && !body.managed && body.record == car.record && !Holds(id) &&
-          m_now >= body.attachedAt && traffic::AdoptsOwn(Distance(body.at, at), false, true)) {
+          m_now >= body.attachedAt && traffic::AdoptsOwn(ApartOf(car, body.at, at), false, true)) {
         TakeAsBody(car, id);
         ++m_counts["cars adopted"];
         return true;
@@ -1526,10 +1662,16 @@ private:
   // over) is its body from now on; the one we spawned goes.
   bool TakesOver(std::uint64_t id, const Body &body) {
     for (auto &car : m_cars) {
-      if (car.record != body.record || !Managed(car.body) ||
-          !traffic::AdoptsOwn(Distance(body.at, car.mine ? car.at : Spot(car)), false, true))
+      if (car.record != body.record || (car.body != 0 && !Managed(car.body)))
+        continue;
+      // (A proxy's body may be asked for and not here yet, or put off.)
+      const auto *old = BodyOf(car.body);
+      if ((car.mine && !old) ||
+          !traffic::TakesOver(car.mine, false, false, p::kTrafficParked, 1.f,
+                              ApartOf(car, body.at, car.mine ? old->at : Spot(car))))
         continue;
       if (car.mine) {
+        m_bodies.at(id).at = old->at;
         Delete(car.body);
         car.body = id;
       } else {
@@ -1540,10 +1682,10 @@ private:
     }
     return false;
   }
-  void OnSpawn(p::TrafficId id, std::uint64_t record, const p::Vec3 &at) {
+  void OnSpawn(p::TrafficId id, std::uint64_t record, const p::Vec3 &at, std::uint64_t spot) {
     if (FindCar(id))
       return;
-    Car car{.id = id, .record = record, .at = at};
+    Car car{.id = id, .record = record, .spot = spot, .at = at};
     Log(std::format("{:.1f} vehicle {} shown at {:.0f} {:.0f}", m_now, id, at.x, at.y));
     if (!AdoptOwn(car, at) && !OwnNear(at, record))
       car.body = Spawn(record, at, CarOf(record));
@@ -1553,7 +1695,8 @@ private:
   void FollowCars() {
     for (const auto &event : std::exchange(m_carEvents, {})) {
       if (const auto *spawned = std::get_if<events::TrafficSpawned>(&event)) {
-        OnSpawn(spawned->spawn.id, spawned->spawn.record, spawned->spawn.position);
+        OnSpawn(spawned->spawn.id, spawned->spawn.record, spawned->spawn.position,
+                spawned->spawn.entity);
       } else if (const auto *left = std::get_if<events::TrafficLeft>(&event)) {
         if (auto *car = FindCar(left->gone.id); car && !car->mine) {
           Retire(*car);
@@ -1688,12 +1831,14 @@ private:
       Car car{.id = p::MakeTrafficId(m_you, m_carCounter),
               .record = body.record,
               .body = id,
+              .spot = traffic::SpotId(body.at),
               .at = body.at,
               .mine = true,
               .seen = true};
       m_endpoint->SendTrafficSpawn({.id = car.id,
                                     .record = car.record,
                                     .appearance = CName("default"),
+                                    .entity = car.spot,
                                     .position = body.at,
                                     .orientation = QuatOfYaw(0.f),
                                     .flags = p::kTrafficParked});
@@ -1737,12 +1882,16 @@ private:
   bool TakesPair(Car &car, const Body &body, bool owns) {
     if (!m_options.rules.pairsCars || owns)
       return false;
+    const auto apart = [&](const Car &other) {
+      return m_options.rules.lateCar && traffic::SameSpot(car.spot, other.spot)
+                 ? 0.f
+                 : Distance(body.at, Spot(other));
+    };
     Car *pair = nullptr;
     for (auto &other : m_cars)
-      if (!other.mine && other.record == car.record &&
-          (!pair || Distance(body.at, Spot(other)) < Distance(body.at, Spot(*pair))))
+      if (!other.mine && other.record == car.record && (!pair || apart(other) < apart(*pair)))
         pair = &other;
-    if (!pair || !traffic::Paired(owns, Distance(body.at, Spot(*pair)), false))
+    if (!pair || !traffic::Paired(owns, apart(*pair), false))
       return false;
     TakeAsBody(*pair, car.body);
     if (m_options.rules.pairKeepsNoBody)
@@ -1761,7 +1910,7 @@ private:
       if (!car) {
         const auto since = m_missingCars.try_emplace(id, now).first->second;
         if (traffic::MissingDue(since, now))
-          OnSpawn(id, spawn.record, spawn.position);
+          OnSpawn(id, spawn.record, spawn.position, spawn.entity);
         continue;
       }
       const bool body = BodyOf(car->body) != nullptr;
@@ -1840,7 +1989,11 @@ private:
         ++m_counts["pushes refused"];
       } else {
         m_endpoint->SendPropRest(
-            {.entity = kCrate, .part = 0, .position = kCrateAt, .orientation = QuatOfYaw(0.f)});
+            {.entity = kCrate,
+             .part = 0,
+             // (Never the very place it had: the same rest again is no news.)
+             .position = kCrateAt + p::Vec3{m_random.Between(-1.f, 1.f), 0.f, 0.f},
+             .orientation = QuatOfYaw(0.f)});
       }
       m_moving.reset();
     }
@@ -1885,6 +2038,7 @@ private:
   std::vector<std::uint64_t> m_unlisted;
   std::map<p::NpcId, float> m_missing;
   std::map<p::NpcId, double> m_refused;
+  std::vector<std::pair<p::NpcHandoverState, double>> m_takes;
   std::map<std::uint64_t, std::pair<p::NpcId, double>> m_renumbered;
   std::vector<Car> m_cars;
   std::map<p::TrafficId, float> m_missingCars;
@@ -1902,12 +2056,29 @@ public:
   double m_longestInSight{};
 };
 
+// Before a V's eyes: this near, and in its sight.
+constexpr float kInView = 30.f;
+// What one look (every 50 ms) counts for at most.
+constexpr double kLookAtMost = 0.1;
+// Games running at once in one process: more, and a small machine starves
+// them all, each second of theirs a few looks.
+constexpr std::size_t kGamesAtOnce = 24;
+
 // One run: its games, its plan, the check of every screen.
 class BlockRun {
 public:
   explicit BlockRun(const BlockOptions &options)
       : m_options(options), m_plan(options.plan.empty() ? BlockPlan(options) : options.plan) {
     std::ranges::stable_sort(m_plan, {}, &BlockStep::at);
+    // The corner's three (places 0 to 2), or the vendor across it (5).
+    if (options.differ == 1)
+      m_truth.absent[0] = {0, 1, 2};
+    if (options.differ == 2) {
+      m_truth.story = {5};
+      for (std::size_t i = 0; i < options.games; ++i)
+        if (i != 1)
+          m_truth.absent[i] = {5};
+    }
     Random random(options.seed);
     for (std::size_t i = 0; i < options.games; ++i)
       m_games.push_back(std::make_unique<BlockGame>(i, m_options, m_truth, random.Fork()));
@@ -1953,6 +2124,15 @@ public:
     result.doubled = m_doubled;
     result.missing = m_missing;
     result.cars = m_cars;
+    for (const auto &[game, since] : m_since)
+      for (const auto &[key, from] : since)
+        Lasted(key, from);
+    result.doubledSeen = m_doubledSeen;
+    result.missingSeen = m_missingSeen;
+    result.longestDoubledSeen = m_longestSeen.first;
+    result.longestMissingSeen = m_longestSeen.second;
+    result.longestDoubled = m_longest.first;
+    result.longestMissing = m_longest.second;
     for (auto &game : m_games) {
       game->Stop();
       result.joined = result.joined && game->m_everJoined;
@@ -1967,34 +2147,81 @@ public:
   }
 
 private:
-  // `wrong` on this screen, since when (its V's own clock: a loading screen
-  // stands still): told past the grace.
+  // `wrong` on this screen, for how long (its V's own clock: a loading
+  // screen stands still, and a machine that did not run the games for a
+  // moment counts as one look): told past the grace.
+  // `inView`: before this V's eyes (within kInView of it, in its sight).
   void Judge(BlockGame &game, const std::string &key, bool wrong, const std::string &what,
-             double grace = kBlockGrace) {
+             double grace = kBlockGrace, bool inView = false) {
+    if (wrong && inView)
+      SeenWrong(game, key);
+    else
+      m_seenFor.erase({&game, key});
     auto &since = m_since[&game];
     if (wrong && key.find("alone") == std::string::npos && key.find("car") == std::string::npos)
       (key.starts_with("tw") || key.starts_with("too m") ? m_doubled : m_missing) += 0.05;
     if (wrong && key.starts_with("car"))
       m_cars += 0.05;
     if (!wrong) {
+      if (const auto was = since.find(key); was != since.end())
+        Lasted(key, was->second);
       since.erase(key);
       return;
     }
-    const auto from = since.try_emplace(key, game.Now()).first->second;
-    if (game.Now() - from > grace)
+    const auto [begun, first] = since.try_emplace(key, 0.);
+    if (first)
+      game.Note(std::format("{:.1f} episode {} begins: {}", game.Now(), key, what));
+    else
+      begun->second += m_ran.at(&game);
+    if (m_options.grace > 0.)
+      grace = std::max(grace, m_options.grace);
+    if (begun->second > grace)
       game.Find(std::format("block: {}: {} for over {:.0f} s", key, what, grace));
+  }
+
+  void SeenWrong(BlockGame &game, const std::string &key) {
+    const bool doubled = key.starts_with("tw") || key.starts_with("too m");
+    auto &total = doubled ? m_doubledSeen : m_missingSeen;
+    auto &longest = doubled ? m_longestSeen.first : m_longestSeen.second;
+    const double ran = m_ran.at(&game);
+    total += ran;
+    auto &lasted = m_seenFor[{&game, key}];
+    lasted += ran;
+    longest = std::max(longest, lasted);
+  }
+
+  // A copy of its own on this screen where a partner's world near it has
+  // nobody: gone within the wait in sight (npcs::kHoldInSight) and a moment.
+  void LookAtTheCleared(BlockGame &game) {
+    for (std::size_t i = 0; i < Places().size(); ++i)
+      if (m_truth.Differs(static_cast<int>(i)))
+        Judge(game, std::format("cleared {:x}", 100 + i), game.StandsUnshared(static_cast<int>(i)),
+              "one of its own stands where the world of a player near it has nobody",
+              npcs::kHoldInSight + 4.);
   }
 
   void Look() {
     for (auto &game : m_games) {
+      auto &looked = m_looked.try_emplace(game.get(), game->Now()).first->second;
+      m_ran[game.get()] = std::min(game->Now() - looked, kLookAtMost);
+      looked = game->Now();
       if (!game->Playing()) {
         m_since[game.get()].clear();
         continue;
       }
       LookAtPeople(*game);
+      LookAtTheCleared(*game);
       LookAtCars(*game);
     }
     LookAtPassers();
+  }
+
+  void Lasted(const std::string &key, double seconds) {
+    if (key.find("alone") != std::string::npos || key.starts_with("car"))
+      return;
+    auto &longest =
+        key.starts_with("tw") || key.starts_with("too m") ? m_longest.first : m_longest.second;
+    longest = std::max(longest, seconds);
   }
 
   void LookAtPeople(BlockGame &game) {
@@ -2011,13 +2238,17 @@ private:
       const bool near = Distance(game.At(), place.at) < kNear;
       // One of an entry died: which of our own copies is kept out is the
       // ledger's count, not a place (Ledger.reds Buries).
-      const bool judged = near && !entries.contains(place.entry);
+      const bool judged =
+          near && !entries.contains(place.entry) && !m_truth.Differs(static_cast<int>(i));
       bool waits = false;
       const int count = judged ? game.Standing(place.at, place.record, waits) : 1;
+      const bool inView = Distance(game.At(), place.at) < kInView && game.InSight(place.at);
       Judge(game, "twice " + key, count > 1,
-            std::format("{} bodies of one person ({})", count, game.Say(place.at, place.record)));
+            std::format("{} bodies of one person ({})", count, game.Say(place.at, place.record)),
+            kBlockGrace, inView);
       Judge(game, "missing " + key, count < 1 && !game.KeptOut(static_cast<int>(i)),
-            std::format("nobody where a person stands ({})", game.Say(place.at, place.record)));
+            std::format("nobody where a person stands ({})", game.Say(place.at, place.record)),
+            kBlockGrace, inView);
     }
     // An entry with its dead: as many alive as are left, no more.
     std::set<std::uint64_t> done;
@@ -2026,22 +2257,27 @@ private:
       if (!entries.contains(place.entry) || !done.insert(place.entry).second)
         continue;
       int left = 0;
-      bool unsure = false, kept = false;
+      bool unsure = false, kept = false, differs = false;
       for (std::size_t k = 0; k < Places().size(); ++k)
         if (Places()[k].entry == place.entry) {
           left += m_truth.dead.contains(static_cast<int>(k)) ? 0 : 1;
           unsure = unsure || m_truth.unsure.contains(static_cast<int>(k));
+          differs = differs || m_truth.Differs(static_cast<int>(k));
           kept = kept || game.KeptOut(static_cast<int>(k));
         }
-      const bool judged = !unsure && Distance(game.At(), place.at) < kNear;
+      const bool judged = !unsure && Distance(game.At(), place.at) < kNear && !differs;
       bool waits = false;
       const int count = judged ? game.OfEntry(place.entry, waits) : left;
       const auto key = std::format("entry {:x}", place.entry);
       Judge(game, "too many " + key, count > left,
-            std::format("{} alive of {} left ({})", count, left, game.Say(place.at, place.record)),
-            kBlockGrace + 1.); // the death's way through the host
+            std::format("{} alive of {} left, {} dead in the ledger ({})", count, left,
+                        game.DeathsOf(place.entry), game.Say(place.at, place.record)),
+            kBlockGrace + 1., // the death's way through the host
+            Distance(game.At(), place.at) < kInView && game.InSight(place.at));
       Judge(game, "too few " + key, count < left && !kept,
-            std::format("{} alive of {} left ({})", count, left, game.Say(place.at, place.record)));
+            std::format("{} alive of {} left, {} dead in the ledger ({})", count, left,
+                        game.DeathsOf(place.entry), game.Say(place.at, place.record)),
+            kBlockGrace, Distance(game.At(), place.at) < kInView && game.InSight(place.at));
     }
   }
 
@@ -2084,10 +2320,16 @@ private:
   std::size_t m_next{};
   Truth m_truth;
   std::vector<std::unique_ptr<BlockGame>> m_games;
-  std::map<BlockGame *, std::map<std::string, double>> m_since;
+  std::map<BlockGame *, std::map<std::string, double>> m_since; // seconds each has lasted
+  std::map<BlockGame *, double> m_looked, m_ran;                // when, and how long before it
   std::uint64_t m_startUs{}, m_nextLookUs{};
   std::string m_failed;
   double m_doubled{}, m_missing{}, m_cars{};
+  std::pair<double, double> m_longest;
+  // The same before a V's eyes, summed and the longest of each.
+  double m_doubledSeen{}, m_missingSeen{};
+  std::pair<double, double> m_longestSeen;
+  std::map<std::pair<BlockGame *, std::string>, double> m_seenFor;
 };
 } // namespace
 
@@ -2155,17 +2397,24 @@ std::vector<BlockStep> BlockPlan(const BlockOptions &options) {
 }
 
 std::vector<BlockResult> RunBlocks(std::span<const BlockOptions> options) {
-  std::vector<std::unique_ptr<BlockRun>> runs;
-  for (const auto &option : options)
-    runs.push_back(std::make_unique<BlockRun>(option));
-  while (std::ranges::any_of(runs, [](const auto &run) { return !run->Over(); })) {
-    for (auto &run : runs)
-      run->Step();
-    std::this_thread::sleep_for(1ms);
-  }
   std::vector<BlockResult> results;
-  for (auto &run : runs)
-    results.push_back(run->Take());
+  while (!options.empty()) {
+    std::vector<std::unique_ptr<BlockRun>> runs;
+    std::size_t games = 0;
+    while (runs.size() < options.size() &&
+           (runs.empty() || games + options[runs.size()].games <= kGamesAtOnce)) {
+      games += options[runs.size()].games;
+      runs.push_back(std::make_unique<BlockRun>(options[runs.size()]));
+    }
+    while (std::ranges::any_of(runs, [](const auto &run) { return !run->Over(); })) {
+      for (auto &run : runs)
+        run->Step();
+      std::this_thread::sleep_for(1ms);
+    }
+    for (auto &run : runs)
+      results.push_back(run->Take());
+    options = options.subspan(runs.size());
+  }
   return results;
 }
 } // namespace tandem::sim

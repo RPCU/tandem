@@ -80,6 +80,14 @@ struct BlockRules {
   // A parked car of ours that streams in where another game's copy stands
   // becomes its body; off: both stand there.
   bool lateCar{true};
+  // The stand-in of one of ours that just streamed in is asked for once ours
+  // may go, and ours goes as it is there; off: both stand there for a
+  // second, then while ours fades.
+  bool swaps{true};
+  // Near another player's V its world decides who stands there, and the
+  // story's people are never shared in its region; off: a guest shares
+  // whoever the host's game does not show.
+  bool theirWorld{true};
 };
 
 // What a game's V, or its game, does at a moment of the run.
@@ -108,11 +116,18 @@ struct BlockOptions {
   std::uint64_t seed{1};
   double seconds{30.};
   BlockRules rules;
+  // How long a wrong screen may last (0: kBlockGrace). With three games and
+  // more, who names whom is settled between each two of them in turn.
+  double grace{};
   // The plan (empty: by seed). `starts`: where each V stands first.
   std::vector<BlockStep> plan;
   std::vector<proto::Vec3> starts;
   // Every guest's network, each way (none: loopback as it is).
   std::optional<net::LinkShape> link;
+  // The games' worlds differ, as two saves do: a camp the host has cleared
+  // stands in the guests' (1), one of the story's people stands in the first
+  // guest's alone (2); 0: every world has everyone.
+  int differ{};
   // The targeting query leaves people out for a moment (by seed).
   bool drops{true};
   std::function<void(const std::string &)> log; // lines prefixed "game N: "
@@ -127,6 +142,9 @@ struct BlockResult {
   // Seconds, over every screen and person: one twice, one missing (all of
   // it, the first moments too), a parked car twice or missing.
   double doubled{}, missing{}, cars{};
+  double longestDoubled{}, longestMissing{}; // the longest of each, at once
+  // The same before a V's eyes alone (within 30 m, in its sight).
+  double doubledSeen{}, missingSeen{}, longestDoubledSeen{}, longestMissingSeen{};
   double longestInSight{}; // the longest wait of a twin before its V's eyes (s)
   bool Clean() const { return joined && violations == 0 && findings.empty(); }
   bool Found(std::string_view text) const {

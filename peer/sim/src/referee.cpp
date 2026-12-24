@@ -3482,7 +3482,12 @@ void Referee::Tick(std::uint64_t nowUs) {
     }
     if (!twin.linkedUs)
       twin.linkedUs = nowUs;
-    if (ownerA != ownerB && nowUs - twin.linkedUs <= kTwinMergeUs) {
+    // (One owner running both: told at once, unless one of them was handed
+    // to it: its own copy gives way as between two games, the block, sim.md,
+    // 2026-12-24.)
+    const bool handed =
+        regions::Announcer(twin.a) != ownerA || regions::Announcer(twin.b) != ownerB;
+    if ((ownerA != ownerB || handed) && nowUs - twin.linkedUs <= kTwinMergeUs) {
       ++it;
       continue;
     }
