@@ -127,9 +127,10 @@ public abstract class VmStubsTrade {
 
   public static func TandemTrade_TradeApplied() -> Void {}
 
-  // No preview items here (a screen's stand-ins).
+  // Preview items (a screen's stand-ins, a puppet's clothes) are those of a
+  // seed from 9000 on here (Weapons.reds VmHands makes them).
   public static func ItemID_HasFlag(itemID: ItemID, flag: gameEItemIDFlag) -> Bool {
-    return false;
+    return Equals(flag, gameEItemIDFlag.Preview) && ItemID.GetRngSeed(itemID) >= 9000u;
   }
 
   // The vendors' customer filter tags (RTDB.Vendor.customerFilterTags):

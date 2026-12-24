@@ -4139,9 +4139,8 @@ public class TandemSystem extends ScriptableSystem {
       this.StandIn(puppet, entity, "their look has no body");
     }
     if !TandemOutfit.Same(items, puppet.worn) {
-      TandemOutfit.TakeOff(entity, puppet.worn);
+      TandemOutfit.Change(entity, puppet.worn, items);
       puppet.worn = items;
-      TandemOutfit.WearPreview(entity, items);
     }
     TandemNative.Log(s"player \(puppet.player): their look (\(keys) keys scheduled, \(ArraySize(items)) clothes)");
   }
