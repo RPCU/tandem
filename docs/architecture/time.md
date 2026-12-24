@@ -94,21 +94,25 @@ on its remote view|V at X Y Z`.
   never taken for one. A host cannot take it back (no reason to hold): its
   world stays slowed and the NPCs it shares are exempted, as with
   `time_host = full`. Tests: `tests/timebubble_test.cpp`.
-- **Menus** (`Time.reds`, 2026-11-21, not yet run in game; scenario
-  `time-menus`). A guest's menus, popups and screens slow or stop its own
-  world, as in single player: nobody else's. The host's world is the
-  shared one (every NPC and turret it runs crawled on the guests' screens
-  while its weapon wheel was open, free kills), so while another player is
-  in the session (`TandemTime.HostKeepsWorld`: hosting, `OtherPlayers`
-  not empty) none of the host's slows it, and alone the host's menus are
-  single player's:
+- **Menus** (`Time.reds`; the host's since 2026-11-21, scenario
+  `time-menus`; a guest's since 2026-12-24, scenario `pair-guest-menus`, not
+  yet run in game). While another player is in the session
+  (`TandemTime.SharedWorld`: `OtherPlayers` not empty), no menu, popup or
+  screen slows or stops our world, host or guest; alone, they are single
+  player's. Every game runs part of the shared world: the people, cars and
+  turrets around its V, and its car with whoever rides in it. (A guest's
+  menus were left to it while the host ran everyone. Since regions, its map
+  stopped the people and cars it ran for everyone, and the partner in its
+  car stood on the road; the phone slowed its cars and its own.) What it
+  costs: the weapon wheel and the phone give no slow time in a fight, and V
+  can be hurt while it reads its map.
   - through a `TimeDilationHelper` profile (the weapon and vehicle wheels,
     the phone and its message popup, the hub menu: inventory, perks,
     crafting, journal; the radio, list popups): the wrap of
     `SetTimeDilationWithProfile` refuses to start it, and its close, as
     vanilla's own `IsMultiplayer()` branch does (the close would restore
     our V's exemption from the global factor to what the refused start
-    never saved: the host's V slowed by its own Sandevistan after the
+    never saved: our V slowed by its own Sandevistan after the
     weapon wheel); other mods' wraps of it are skipped with it;
   - set by name (`TandemTime.MenuReasons`: the map's `WorldMap`, a shop's,
     the stash's, the ripperdoc's and the wardrobe's `VendorStash`, the
@@ -124,17 +128,21 @@ on its remote view|V at X Y Z`.
     handler's `PauseGame`): unpaused at once, unless a player is in their
     pause menu (the co-op pause holds then, `Pause.reds`).
 
-  Kept on the host: the time-skip wheel (`TimeSkip`: a skip is asked of
+  A scan is no menu: the scanner sets `focusMode` by itself, not through a
+  profile, and the wheels' and the hub's reasons are others (`radial`,
+  `hubMenu`, `vehicleRadioMenu` in 2.51's TweakDB), so its bubble holds while
+  one of them opens.
+
+  Kept: the time-skip wheel (`TimeSkip`: a skip is asked of
   everyone, `activities.md`) and the breach's dive (`NetworkBreach`: a
-  listener waits for its end, `research/coop-time.md` §8 question 6). The
-  host in a menu stays in the world and can be hurt; the others see it
+  listener waits for its end, `research/coop-time.md` §8 question 6). A
+  player in a menu stays in the world and can be hurt; the others see it
   "In a menu" in the party HUD (`Tandem-Party-Menu`) and busy, idling. A
   tutorial popup that stops the game (its settings' `pauseGame`, on the
   game's `UIGameData` blackboard with `Popup_IsShown`, or its stop
   `UI_TutorialPopup` on: `TandemSystem.PopupPauses`) counts as a menu for
-  that sign (presence bit `kPresenceMenu`, `Presence.reds`), on a guest
-  (its world stopped) and on the host (its world running on, the stop
-  unset as the other menus'); 0.4.0 said none (scenario `time-popup`,
+  that sign (presence bit `kPresenceMenu`, `Presence.reds`), its stop
+  unset as the other menus'; 0.4.0 said none (scenario `time-popup`,
   passed 2026-12-23, the popup faked). Each change says which: `presence: our V in a menu for the
 others, by a menu|the popup's stop (UI_TutorialPopup)|the popup's
 blackboard (Popup_IsShown, pauseGame)`, `… out of any menu for the
@@ -415,8 +423,8 @@ N's sign shown [In a menu]`).
   menu, see Inside the plugin. (`World.timePaused` still carries only the
   host's own time-system state.) Done (2026-11-21, not yet run in game,
   scenario `time-menus`): the host's menus slow nothing while another
-  player is in the session (Inside the plugin, Menus). A guest's menus
-  still slow its own game, which only it sees.
+  player is in the session; since 2026-12-24 a guest's neither (Inside the
+  plugin, Menus).
 - **Slowed and stopped time.** The single-player game bends time for one V,
   who in a shared world is not alone. Everything that does it needs a
   deliberate co-op rule:
@@ -469,9 +477,8 @@ N's sign shown [In a menu]`).
     other dilation left on the host is logged to find it.
   - Breach timers and network dive (2026-12-20, read in the 2.51 scripts):
     the breach screen's `minigame` dilation (0) is a menu's (below,
-    "Menus"): dropped on the host while another player is in the session,
-    so its timer runs on real time and the world on; a guest's stops its
-    own world, as in single player. The dive's `NetworkBreach` (set
+    "Menus"): dropped while another player is in the session,
+    so its timer runs on real time and the world on. The dive's `NetworkBreach` (set
     natively when V jacks in, unset with its ease-out at the minigame's end,
     `ScriptedPuppet.OnAccessPointMiniGameStatus`; a `BreachViewTimeListener`
     waits for it to end, `coop-time.md` §8 question 6) is kept, never held

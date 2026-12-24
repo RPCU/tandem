@@ -40,6 +40,8 @@
 //           and diving, an elevator, a slide and a dodge, then back to the
 //           start (a teleport); heights relative to where your V stood, so
 //           the puppet floats where the ground differs: placement, not looks
+//           --stops: a walk, a jog and a sprint instead, each ended by a dead
+//           stop, there and back
 //   path    replays a path saved with --save-path (--path FILE) in a loop,
 //           moved by --offset: your own jumps, ladders and swims, on the
 //           puppet, over the same ground
@@ -376,6 +378,8 @@ struct Options {
   // --public: our session in the relay's lobby list (lobby = public).
   bool lobbyPublic{};
   std::string code;
+  // course: a walk, a jog and a sprint with dead stops instead.
+  bool stops{};
   // metro: board this long into the session, ride this long.
   int metroAtSeconds{5};
   int metroForSeconds{40};
@@ -1225,6 +1229,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --dup P            send a state message twice with probability P (0..1): it must\n"
          "                     be applied once\n"
          "  --fault-seed N     the seed of --drop and --dup (default: a new one, logged)\n"
+         "  --stops            course: walks, jogs and sprints 23 m ahead of your V and back\n"
+         "                     instead, and stops dead for 3 s after each\n"
          "  --metro-at N       metro: board the NCART N seconds after another player is in\n"
          "                     (default 5): it stands beside your V until then\n"
          "  --metro-for N      metro: ride for N seconds (default 40), skipping (ten times\n"
@@ -1769,6 +1775,10 @@ Options Parse(int argc, char **argv) {
     }
     if (flag == "--region-knockout") {
       options.regionKnockout = true;
+      continue;
+    }
+    if (flag == "--stops") {
+      options.stops = true;
       continue;
     }
     if (flag == "--play-loop") {
@@ -2963,6 +2973,44 @@ public:
 private:
   float m_end{3.f + 0.9f + 0.3f + 1.6f + 0.3f + 0.8f + 2.f + 0.55f + 0.4f + 4.f + 1.5f + 4.f + 5.f +
               1.f + 8.f + 1.5f + 1.f + 0.3f + 2.f};
+};
+
+// --mode course --stops: a V that walks, jogs and sprints straight ahead and
+// stops dead after each, then the same way back: over and over.
+class StopsCourse {
+public:
+  struct At {
+    float ahead{}, speed{}; // m, m/s (0: it stands)
+    bool back{};
+  };
+  static constexpr float kStandS = 3.f;
+  struct Leg {
+    float speed, seconds;
+  };
+  static constexpr Leg kLegs[] = {{1.6f, 3.f}, {4.f, 2.f}, {7.f, 1.5f}};
+
+  static At Of(float t) {
+    float way = 0.f, lap = 0.f;
+    for (const auto &leg : kLegs) {
+      way += leg.speed * leg.seconds;
+      lap += leg.seconds + kStandS;
+    }
+    t = std::fmod(t, 2.f * lap);
+    At at{.back = t >= lap};
+    if (at.back)
+      t -= lap;
+    float gone = 0.f;
+    for (const auto &leg : kLegs) {
+      gone += leg.speed * std::min(t, leg.seconds);
+      if (t < leg.seconds + kStandS) {
+        at.speed = t < leg.seconds ? leg.speed : 0.f;
+        break;
+      }
+      t -= leg.seconds + kStandS;
+    }
+    at.ahead = at.back ? way - gone : gone;
+    return at;
+  }
 };
 
 // A scripted host story (--story FILE): one step per line,
@@ -4306,7 +4354,7 @@ public:
     case Mode::Idle:
       return std::nullopt;
     case Mode::Course:
-      return CourseState(nowUs);
+      return m_options.stops ? StopsState(nowUs) : CourseState(nowUs);
     case Mode::Path:
       return PathState(nowUs);
     case Mode::Mirror:
@@ -4594,6 +4642,42 @@ private:
     return out;
   }
 
+  // --stops, from 3 m ahead of where your V first stood. Its speed is the way
+  // since the state before, as a V's game measures it: where it stops dead,
+  // the last state that moved still tells the full speed.
+  std::optional<PlayerState> StopsState(std::uint64_t nowUs) {
+    if (m_heard.empty())
+      return std::nullopt;
+    if (!m_courseStartUs) {
+      const auto &them = m_heard.back().second;
+      m_courseStartUs = nowUs;
+      m_courseYaw = tandem::sync::YawOf(them.orientation);
+      m_courseOrigin = {them.position.x + m_options.offset.x, them.position.y + m_options.offset.y,
+                        them.position.z + m_options.offset.z};
+    }
+    const auto at = StopsCourse::Of(static_cast<float>(nowUs - *m_courseStartUs) / 1e6f);
+    if (at.speed != m_stopsSpeed) {
+      if (at.speed == 0.f)
+        Log("stops: dead still from {} m/s", m_stopsSpeed);
+      m_stopsSpeed = at.speed;
+    }
+    const float fx = -std::sin(m_courseYaw), fy = std::cos(m_courseYaw);
+    PlayerState out;
+    out.position = {m_courseOrigin.x + fx * (3.f + at.ahead),
+                    m_courseOrigin.y + fy * (3.f + at.ahead), m_courseOrigin.z};
+    if (m_stopsUs && nowUs > *m_stopsUs) {
+      const float since = static_cast<float>(nowUs - *m_stopsUs) / 1e6f;
+      out.velocity = {(out.position.x - m_stopsAt.x) / since,
+                      (out.position.y - m_stopsAt.y) / since, 0.f};
+    }
+    m_stopsUs = nowUs;
+    m_stopsAt = out.position;
+    out.orientation =
+        tandem::sync::FromYaw(m_courseYaw + (at.back ? std::numbers::pi_v<float> : 0.f));
+    out.flags = tandem::movement::Pack({.known = true});
+    return out;
+  }
+
   // The course, laid out ahead of where your V first stood, facing the way it faced.
   std::optional<PlayerState> CourseState(std::uint64_t nowUs) {
     if (m_heard.empty())
@@ -4688,6 +4772,9 @@ private:
   float m_courseYaw{};
   Vec3 m_courseOrigin;
   const char *m_courseWhat{};
+  std::optional<std::uint64_t> m_stopsUs; // --stops: the state before
+  Vec3 m_stopsAt;
+  float m_stopsSpeed{};
   std::vector<PlayerState> m_path;
   std::optional<std::uint64_t> m_pathStartUs;
   std::size_t m_pathNext{};

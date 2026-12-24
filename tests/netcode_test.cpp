@@ -326,6 +326,31 @@ TEST_CASE("a still V goes 5 times a second, and leaves from where it stood") {
   }
 }
 
+TEST_CASE("one that stops is said to stand at once, not 0.2 s of carrying its last speed on") {
+  // At a run, then dead still from one state to the next (a wall, a put).
+  const auto check = [](auto kind) {
+    using State = decltype(kind);
+    netcode::StillGate<State> gate;
+    std::vector<State> sent;
+    for (std::uint32_t i = 0; i < 60; ++i) {
+      State state;
+      state.timeUs = test::kEpoch + i * kFrame;
+      state.position.x = 0.2f * static_cast<float>(std::min(i, 29u));
+      state.velocity.x = i < 30 ? 6.f : 0.f;
+      for (const auto &out : gate.Offer(state, 0))
+        sent.push_back(out);
+    }
+    const auto stands =
+        std::ranges::find_if(sent, [](const State &s) { return s.velocity.x == 0.f; });
+    REQUIRE(stands != sent.end());
+    CHECK(stands->timeUs == test::kEpoch + 30 * kFrame);
+    // Then as any still one: 5 times a second.
+    CHECK(sent.end() - stands <= 6);
+  };
+  check(proto::PlayerState{});
+  check(proto::VehicleState{});
+}
+
 TEST_CASE("a V's and a car's state carry the one sent before them, read back within a mm") {
   const proto::PlayerState was{.player = 2,
                                .seq = 7,

@@ -42,12 +42,12 @@ changing an array or a hash map held in one, and a `Take...` native (the
 game thread's side of a queue).
 
 A hook several of which run at once on objects they share (an AI class's, a
-DamageSystem's) is held to one more rule, whatever the comment above it says:
+DamageSystem's, a target's TargetShootComponent's) is held to one more rule, whatever the comment above it says:
 no write of a handle, a String or an array of an object it did not make, also
 through a method we added to a game class (its `this` is what the caller
 holds). The engine's store of a handle is not atomic: two writers release the
 old value twice (TargetShootComponent.m_weaponRecord, written for each NPC's
-shot at a partner's puppet: research engine/re.md §13.463).
+shot at one target: research engine/re.md §13.463).
 
 Fix: queue what happened (TandemStreaming.QueueStreamed, or another native
 that only enqueues) and act on the tick. Or say why not in the comment above
@@ -106,9 +106,10 @@ AI_CLASS = re.compile(r"^AI[A-Za-z]")
 AI_ROOT = "AIBehaviorScriptBase"
 # A player state machine's states (by ancestry): the puppets' update jobs.
 PSM_ROOT = "StateFunctor"
-# Systems whose script methods the engine runs from a parallel job.
+# Classes whose one object several jobs call into at once.
 JOB_CLASSES = {
     "DamageSystem": "the hit queue's pipelines run in a parallel job, several hits at once",
+    "TargetShootComponent": "every NPC that shoots at one target calls it, several at once",
 }
 LIFECYCLE = re.compile(
     r"^(On\w*(Attach|Attached|Detach|Detached|Deattach)\w*|OnRestored|OnPersitentStateInitialized|"
