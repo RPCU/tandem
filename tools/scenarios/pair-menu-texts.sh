@@ -14,14 +14,13 @@ slowed='' screens=0
 # closed by CLOSE (its line DOWN). A slowed world is noted in $slowed, not
 # failed yet: the screens after it are measured too.
 screened() {
-  local who=$1 name=$2 up=$3 down=$4 open=$5 close=$6 say=pcmd says=expect_partner waits=pawait here there
-  if [ "$who" = ours ]; then say=cmd says=expect waits=await; fi
+  local who=$1 name=$2 up=$3 down=$4 open=$5 close=$6 say=pcmd says=expect_partner here there
+  if [ "$who" = ours ]; then say=cmd says=expect; fi
   mark
   pmark
   # shellcheck disable=SC2086 # (the words, split)
   $say $open
-  # (Up as the game's own screen says it, not as we ask: none, no verdict.)
-  $waits "$up" 15 >/dev/null || happened 0 "of $who's $name: no screen came"
+  $says "$up" 15
   screens=$((screens + 1))
   pause 3 # settle: what the screen sets late, set (time-based)
   cmd time speed
