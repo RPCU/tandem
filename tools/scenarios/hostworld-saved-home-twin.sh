@@ -48,7 +48,10 @@ expect_value "$ours_back" = "$ours"
 query guns_back item Items.Preset_Lexington_Default
 expect_value "$guns_back" = "$guns_in"
 query copy_back vitem state "$gun" "$((seed + 1))"
-expect_value "$copy_back" '~' '^quality .* parts none '
+# Built by the game with its own receiver, barrel and two magazines, all kept.
+for slot in 80BAAF6B:18 9BE1D184:16 8A8E0C19:18 A4E71EC0:1D; do
+  expect_value "$copy_back" '~' "^quality .* parts .*<TDBID:$slot>="
+done
 # That save loaded again: the same two, nothing given.
 mark
 cmd test reload

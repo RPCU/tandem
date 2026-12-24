@@ -328,6 +328,61 @@ TEST_CASE("v record: a boost waits for no item but the capacity booster in its s
   CHECK(RestoreRound(hand, v, level).boosts.empty());
 }
 
+TEST_CASE("v record: a gun given at home keeps the factory parts it is built with") {
+  // Our own (seed 5) and its copy, given as seed 6: the game builds that one
+  // with the same parts at other seeds, and takes no receiver off a gun.
+  const ItemKey ours{0x61ull, 5}, copy{0x61ull, 6}, mod{0x5Cull, 9};
+  const auto parts = [](std::uint32_t seed) {
+    return std::map<std::uint64_t, ItemKey>{
+        {1, {0x501ull, seed}}, {2, {0x502ull, seed}}, {3, {0x503ull, seed}}};
+  };
+  auto v = Base();
+  v.items[ours] = 1;
+  v.data[ours] = {.stats = {}, .parts = parts(50)};
+  v.data[ours].parts[4] = mod;
+  auto target = v;
+  target.items[copy] = 1;
+  target.data[copy] = {.stats = {}, .parts = parts(50)};
+  Hand hand{.record = {.now = target}, .file = "vrecord-1.txt"};
+  Giving giving;
+  auto fix = RestoreRound(hand, v, giving);
+  CHECK(fix.items == std::map<ItemKey, std::int32_t>{{copy, 1}});
+  v.items[copy] = 1;
+  v.data[copy] = {.stats = {}, .parts = parts(60)};
+  CHECK(RestoreRound(hand, v, giving).Empty());
+  // A mod the session fitted to it is no factory part: given and fitted.
+  hand.record.now.data[copy].parts[4] = {0x5Cull, 11};
+  Giving fitted;
+  fitted.held = {ours};
+  fitted.begun = true;
+  fitted.left[{0x5Cull, 11}] = 1;
+  fix = RestoreRound(hand, v, fitted);
+  CHECK(fix.items == std::map<ItemKey, std::int32_t>{{{0x5Cull, 11}, 1}});
+  CHECK(fix.parts.size() == 1);
+  // Ours sold in the session: its twin in the save the record began on tells.
+  hand.record.baseline = hand.record.now = target;
+  hand.record.baseline.items.erase(copy);
+  hand.record.baseline.data.erase(copy);
+  hand.record.now.items.erase(ours);
+  hand.record.now.data.erase(ours);
+  Giving sold;
+  sold.held = {ours};
+  sold.begun = true;
+  fix = RestoreRound(hand, v, sold);
+  CHECK(fix.parts.empty());
+  CHECK(fix.items == std::map<ItemKey, std::int32_t>{{ours, -1}});
+  // On our own a mod changed for its like in the session is another one.
+  hand.record = {.now = target};
+  v.items.erase(copy);
+  v.data.erase(copy);
+  hand.record.now.data[ours].parts[4] = {0x5Cull, 12};
+  Giving own;
+  fix = RestoreRound(hand, v, own);
+  REQUIRE(fix.parts.size() == 1);
+  CHECK(fix.parts[0].item == ours);
+  CHECK(fix.parts[0].part == ItemKey{0x5Cull, 12});
+}
+
 TEST_CASE("v record: a scope of ours fitted to the session's new gun comes home on it") {
   const ItemKey gun{0x61ull, 5}, scope{0x5Cull, 9};
   auto v = Base();
@@ -1500,7 +1555,8 @@ struct Model {
       UseOne();
       break;
     case 6:
-      Come({kGun, ++guns}, 1);
+      // (A seed of its own, far from any other: the game's are random.)
+      Come({kGun, ++guns * 1000}, 1);
       break;
     case 7:
       Come({kPart, Next() % 3}, 1);
