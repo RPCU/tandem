@@ -38,6 +38,11 @@ void CheckSlideGuard();
 std::string InstallVehicleTeleportGuard(const RED4ext::v1::Sdk *sdk,
                                         RED4ext::v1::PluginHandle handle);
 void CheckVehicleTeleportGuard();
+// At plugin load, on every platform: the guard of V's vehicle camera placed
+// for a vehicle that is no more (vehicles.md §13.474). On at once. For the
+// startup line: "on" or "off (why)".
+std::string InstallVehicleCameraGuard(const RED4ext::v1::Sdk *sdk,
+                                      RED4ext::v1::PluginHandle handle);
 // At plugin load, on every platform: the guard of the player's control
 // reaching the targeting system before its world attach made the helper it
 // hands the player to (re.md §13.244): kept, then made after the attach.

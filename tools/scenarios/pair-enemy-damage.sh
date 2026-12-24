@@ -81,12 +81,16 @@ cmd coop set enemy_damage 2.00
 expect "outcomes: enemies' hits on our V: x2(\.0+)? \(2 players\)" 10
 expect_partner "outcomes: enemies' hits on our V: x2(\.0+)? \(2 players\)" 10
 guest_fight
-expect_partner 'combat: enemy damage x2(\.0+)?: [0-9.]+ -> [0-9.]+ on our V' 40
-expect_partner "$guest_hit" 10
+# (Hit at all? before it is judged: a V nobody hit says nothing of the rule.)
+pawait "$guest_hit" 40 >/dev/null || true
+happened "$(psince | grep -cE "$guest_hit" || true)" "enemy shots that hit the guest's V at x2"
+expect_partner 'combat: enemy damage x2(\.0+)?: [0-9.]+ -> [0-9.]+ on our V' 10
 stop
 at_guest=$(psince | grep -a 'combat: enemy damage x' || true)
 host_fight
-expect 'combat: enemy damage x2(\.0+)?: [0-9.]+ -> [0-9.]+ on our V' 40
+await 'hit taken: our V' 40 >/dev/null || true
+happened "$(since | grep -c 'hit taken: our V' || true)" "enemy hits on the host's V at x2"
+expect 'combat: enemy damage x2(\.0+)?: [0-9.]+ -> [0-9.]+ on our V' 10
 stop
 at_host=$(since | grep -a 'combat: enemy damage x' || true)
 # Each line's second number is twice its first, and no hit is told twice.

@@ -22,6 +22,7 @@ expect 'trade: the game.s own autosave asked for' 90
 expect 'trade: a save of the game holds the trade' 60
 pause 15 # settle: one asked for again would be within seconds
 at_most 1 'trade: the game.s own autosave asked for'
+happened "$(since | grep -c 'trade: applied with ' || true)" 'trade of eddies applied'
 reject 'trade: no autosave asked for'
 reject 'watchdog: game thread silent'
 # Saving is on for this run alone.

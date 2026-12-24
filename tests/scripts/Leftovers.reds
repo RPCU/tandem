@@ -282,6 +282,7 @@ public class TandemVmTestLeftovers {
     system.VmDetach();
     TandemVmEqualInt(TandemVmGetInt("bodiesGated"), 1, "the session's end handed its body over");
     TandemVmEqualInt(TandemWheels.BodiesLeaving(), 0, "forgotten with its world");
+    TandemVmEqualInt(system.VmTestStillWaiting(), 0, "a car our V sat in as well");
   }
 }
 
@@ -291,9 +292,16 @@ public class VmLeavingSystem extends TandemSystem {
 
   private func EndSession(worldStays: Bool) -> Void {
     TandemEntities.Delete(this.vmBody);
+    this.DeleteLater(EntityID.FromHash(8899ul));
   }
 
   private func EndRecording() -> Void {}
+}
+
+// What still waits to be deleted.
+@addMethod(TandemSystem)
+public func VmTestStillWaiting() -> Int32 {
+  return ArraySize(this.m_deleting);
 }
 
 @addMethod(TandemSystem)
