@@ -16,13 +16,13 @@
 //                         worlduiEntryVisibility, 2 forced hidden)
 //   revive note           the line a downed V reads, how long before it gets
 //                         up by itself, as it is on screen
-//   hud rects             the down line's text and the party list's, as
-//                         laid out: "NAME LEFT TOP RIGHT BOTTOM", "|"
-//                         between; the bar's in its own widget's units
 //   hud game              the game's own widgets the list yields to, as they
 //                         are drawn (not what `presence hud` forces): "call
 //                         HOW|boss HOW|choices HOW", HOW hidden, or shown
 //                         LEFT TOP RIGHT BOTTOM
+//   hud rects             the down line's text and the party list's, as
+//                         laid out: "NAME LEFT TOP RIGHT BOTTOM", "|"
+//                         between; the bar's in its own widget's units
 //   hour                  the game's hour of the day, 0 to 23
 //   stamina               our V's stamina, percent (2 decimals)
 //   dilation              yes: time dilation is on in our game (a
