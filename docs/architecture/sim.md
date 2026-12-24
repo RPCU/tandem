@@ -745,7 +745,8 @@ number, between its own (parties: `oneshot.seq-repeated`); a relayed frame
 takes the host's number when it goes to someone (a pair's host counts as
 before). The referee's own: an old owner's word crossing a move it never
 gave was tolerated only as an `NpcGone` (seed 237's `NpcHackState`
-"failed"), and a crossing "gone" still took the heir's NPC or vehicle out
+"failed"; two moves within a link's delay, seed 7021: the referee keeps
+every game that ran an NPC, as for vehicles, `Referee::NpcRanBy`), and a crossing "gone" still took the heir's NPC or vehicle out
 of the referee's record (the heir's own word was then "not its"); an
 unreliable word naming a player or an NPC (a joiner's `Cue`, its
 conversation's poses, a twitch) may overtake the roster or the spawn that

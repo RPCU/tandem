@@ -123,6 +123,10 @@ public abstract class TandemPointKind {
   // there (entity: the NPC; other: the puppet; value: the source; x: 1 on,
   // 0 off; Threats.reds AskedPersistence).
   public static func ThreatPersistence() -> Int32 { return 12; }
+  // A neutral NPC, or a zone's whole group, turned on a V by what that V did
+  // (other: the V; name: the attitude group turned; value: 1 the group
+  // table itself changed, which the save keeps; Anger.reds).
+  public static func Anger() -> Int32 { return 13; }
 }
 
 // The object queues (kObjectKinds in the .cpp).
