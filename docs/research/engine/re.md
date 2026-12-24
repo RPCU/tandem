@@ -1084,3 +1084,28 @@ HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
   +0, count +0xC, 16 bytes each); the last entry's +8 is the damaged block.
   Every other place that holds its address is a stale handle, its object 8
   bytes before.
+
+### 13.481 A dropped answer made from a wref is written to address 8 (2026-12-24: the 2.51 exe's script VM run outside the game, scripts compiled by redscript 0.5.32)
+
+- A function declared to return a `ref` that gives a `wref` (a field, an empty
+  one too, or a cast of one) compiles to WeakRefToRef (opcode 99,
+  `0x1404084d0`) under its Return. Called as a plain statement, its answer has
+  no destination, and the opcode reads and writes the old value at
+  `0x14040854f` through a null pointer (+8). Kept in a local, or a real `ref`
+  dropped: fine. [2.51-offline, not seen in the game]
+- 185 functions of the bundle do this (the game's, the mods', ours); no script
+  of ours dropped the answer of one on 2026-12-24 (rc-041f, rc-041g), one test
+  did, five times. redscript-vm lets it pass. `tools/scripts-droppedref.py`
+  refuses it.
+- **References counted in the same VM** (strong and weak, before and after each
+  form, three calls): `c ? w : null` over a wref (§13.406) loses one strong
+  reference each time its null lands on a slot that held the object: a wref
+  local, a field, another object's field, an array's element, a wref returned,
+  a cast (`c ? (w as T) : null`), `c ? null : w`. Its answer as an argument or
+  into a ref loses none. None of these changes a count: a wref kept as a ref
+  and the reverse, casts that fail, arrays (push, insert, erase, remove, pop,
+  clear, resize, an element set), structs with references, `for` loops, `out`
+  arguments, `= null`, wraps, variants, script_refs, natives that give, take or
+  fill a handle in RedLib's order, their answers dropped. In the whole bundle
+  (the game's, eleven mods', ours) the losing form is left once, in
+  `gameuiChatBoxGameController.ShowChatBox`, a fresh local. [2.51-offline]

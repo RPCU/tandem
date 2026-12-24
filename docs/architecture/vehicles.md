@@ -385,7 +385,11 @@ again`): out and in. The driver of the car our V rides in too: its empty
   we spawned, deleted before its driver sat in it, is spawned again after 2 s
   (a car taken from the street never: it streams back). A partner who gets
   out while its puppet waits to be seated again has its movement controller
-  back as from the seat (`OutToWait`, `LeaveSeat`): it stood frozen on foot. Putting a
+  back as from the seat (`OutToWait`, `LeaveSeat`): it stood frozen on foot.
+  A body built again keeps its car's copy (`SpawnPuppet`), but seats are not
+  read until it is dressed: its player in another vehicle of its own by then,
+  that copy stays where it stands and is parked at the next seat read
+  (`CarOfSeat`: the record its seat said then and now). Putting a
   driver out and in is this game's alone: only our own V's seat is ever sent
   (`SendSeat`), so no other game hears of it, and a V of ours beside it does
   not slide to the wheel meanwhile (`NoteDriver`, below). Scenarios (not yet run):
@@ -486,7 +490,9 @@ again`): out and in. The driver of the car our V rides in too: its empty
   early target, a re-entry put a car that had rolled on 4.16 m back for two
   frames, take 92), and sheds that frame
   over `moves::kCatchUpS` (1 s, smoothstep: `moves::CatchUp`; 3.6 m/s² at
-  most at 18 m/s and 30 fps); a hand-back (a frame declined after one moved
+  most at 18 m/s and 30 fps); over frames in which neither moved the car (a
+  pause menu: 311, 2026-12-24) the early move goes on, no takeover
+  (`moves::LastSent::Continues`); a hand-back (a frame declined after one moved
   early: getting out, the driver leaving, a refusal) stands one frame and
   is logged (`ride early: engine frame N: WHY: the car handed back to
 MoveBody`, the first 10 at info) and counted (`taken over`, `handed

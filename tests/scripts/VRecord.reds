@@ -279,6 +279,10 @@ public abstract class VmStubsVRecord {
   }
 
   public static func TandemWorldOverlay_FixSlotName(index: Int32) -> String {
+    // (The test says "booster": the capacity booster's slot.)
+    if TandemVmGetInt("booster") == 1 {
+      return "37 0";
+    }
     return index == 0 ? s"\(EnumInt(gamedataEquipmentArea.Face)) 0" : s"\(EnumInt(gamedataEquipmentArea.Weapon)) 1";
   }
 
@@ -554,6 +558,38 @@ public class TandemVmTestVRecord {
     }
     TandemVmAssert(record.VmTestGiven(), "over after its last round");
     TandemVmEqualStr(TandemVmGetStr("fallback"), "v record failed: 3 step(s) of the session's gains could not be made", "the fallback, with what is left");
+    // And the player told, once, at home, where the registry draws nothing.
+    TandemVmEqualInt(TandemVmGetInt("notices"), 1, "one notice");
+    TandemVmEqualStr(TandemVmGetStr("notice"), "HostWorld-HomePart: Back in your own world. Some of what your V brought from co-op could not be given back", "that something is left out");
+  }
+
+  // The capacity booster's slot among what is left: core gave no boost, and
+  // the player reads that it is the capacity.
+  public static func TestTheBoostersSlotLeftIsSaidAsCapacity() -> Void {
+    TandemVmTestVRecord.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    TandemVmSetInt("left", 1);
+    TandemVmSetInt("booster", 1);
+    TandemVmSet("record:Items.CapacityBoosterUncommon", new VmItemRecord());
+    let i = 0;
+    while i < 8 {
+      record.VmTestRound(10.0 + Cast<Float>(i));
+      i += 1;
+    }
+    TandemVmEqualInt(TandemVmGetInt("notices"), 1, "one notice");
+    TandemVmEqualStr(TandemVmGetStr("notice"), s"HostWorld-HomeBooster: Back in your own world. The implant \(GetLocalizedTextByKey(n"VmImplant")) could not be put back as it was in co-op: any cyberware capacity earned there was not given back", "the implant by the game's name, and the capacity");
+  }
+
+  // All given: nothing left out is said.
+  public static func TestAllGivenSaysNothingLeft() -> Void {
+    TandemVmTestVRecord.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    record.VmTestRound(10.0);
+    record.VmTestRound(11.0);
+    TandemVmAssert(record.VmTestGiven(), "given");
+    TandemVmEqualInt(TandemVmGetInt("notices"), 0, "no such notice");
   }
 }
 

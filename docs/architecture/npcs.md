@@ -102,6 +102,9 @@ protocol bump), kept for late joiners and in the world digest. The settings
 page has both as a host setting (Enemy health, x1.0 when off), changed at once (the
 host sends `Rules` again; every owner puts the modifiers on or off within a
 second); a guest's page shows the host's.
+A notice says it once a session, at the first NPC made tougher
+(`TandemScaling.Tells`): never a boss nor under a boss's bar, the game's
+side notification lies over V's health; bosses alone: only the page tells.
 
 **Hand-overs** (`regions.md`): the modifiers stay on the body. The count the
 old owner said stays the NPC's word until the new owner counts; the new

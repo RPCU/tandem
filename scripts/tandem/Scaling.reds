@@ -292,10 +292,19 @@ public class TandemScaling {
     entry.health = health;
     this.m_changes += 1;
     TandemNative.Log(s"scaling: npc \(entry.npc) \(TandemNames.Of(body.GetRecordID()))\(body.IsBoss() ? " (boss)" : "") rarity \(EnumInt(body.GetNPCRarity())): \(was) -> \(wanted) players, health x\(multiplier) (max \(before) -> \(pools.GetStatPoolMaxPointValue(id, gamedataStatPoolType.Health)), \(healthShare) % kept), poise x\(poise), armor x\(armor), thresholds x\(threshold)");
-    if wanted > 1 && !this.m_told {
+    // (The bar is looked for on the HUD only while the notice is still owed.)
+    if wanted > 1 && !this.m_told && TandemScaling.Tells(wanted, this.m_told, body.IsBoss(), TandemBosses.BarShown()) {
       this.m_told = true;
       TandemCoop.Notice(this.m_game, "Scaling-On");
     }
+  }
+
+  // The notice that enemies are tougher together, once a session: not for a
+  // boss nor under a boss's bar (the game's side notification lies over V's
+  // own health, hud-layout 2026-12-24): the next enemy says it. A session of
+  // bosses alone never does; the co-op menu's Enemy health tells it.
+  public static func Tells(players: Int32, told: Bool, boss: Bool, bar: Bool) -> Bool {
+    return players > 1 && !told && !boss && !bar;
   }
 
   // Its weak spots' health (each spot's WeakspotHealth pool, whose maximum

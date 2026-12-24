@@ -77,6 +77,10 @@ public class TandemPuppet {
   public let latePoseFrom: Uint64;
   // Its car's body is one we spawned, not a car of the world.
   public let carOurs: Bool;
+  // The vehicle its player's seat said when that copy became its car's
+  // (TandemSeats.CarOfSeat): not the copy's own record, which another game's
+  // stand-in for a mod's vehicle may differ from.
+  public let carRecord: TweakDBID;
   // Getting into or out of a seat the engine's way (TandemSeats.StartEntry,
   // StartExit; vehicles.md, "Getting in and out"): until when (0: none), in
   // which car and seat, out or in; whether the seat it is due was asked for
@@ -3414,10 +3418,12 @@ public class TandemSystem extends ScriptableSystem {
     // after). The new body is seated in it as soon as it is dressed.
     let none = EntityID.FromHash(0ul);
     let keptCar = EntityID.FromHash(0ul);
+    let keptRecord = TDBID.None();
     for old in this.m_puppets {
       if old.player == player && EntityID.IsDefined(old.car) && TandemNative.RemoteSeatOwner(player) == player
         && TDBID.IsValid(TandemNative.RemoteSeatVehicle(player)) {
         keptCar = old.car;
+        keptRecord = old.carRecord;
         old.car = none;
       }
     }
@@ -3474,7 +3480,10 @@ public class TandemSystem extends ScriptableSystem {
     puppet.id = id;
     puppet.record = record;
     puppet.body = body;
+    // (In another by now: left alone until the new body is dressed, then
+    // parked, TandemSeats.Reseat.)
     puppet.car = keptCar;
+    puppet.carRecord = keptRecord;
     puppet.carOurs = GameInstance.GetDynamicEntitySystem().IsManaged(keptCar);
     if EntityID.IsDefined(keptCar) {
       TandemNative.Log(s"player \(player): the new body keeps the copy of their car");

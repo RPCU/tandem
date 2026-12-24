@@ -141,9 +141,10 @@ bool RideTeleports(bool holdOff, std::int32_t waiting, std::int32_t frames);
 inline constexpr float kCatchUpS = 1.0f;
 struct CatchUp {
   float t = kCatchUpS; // seconds since the takeover; kCatchUpS: caught up
-  // A frame of the early move: `continued` when it placed the car the frame
-  // before, `step` this frame's seconds. The share of a frame's step it
-  // draws the car behind its view: 1 at a takeover, 0 once caught up.
+  // A frame of the early move: `continued` when it placed the car last
+  // (LastSent::Continues), `step` this frame's seconds. The share of a
+  // frame's step it draws the car behind its view: 1 at a takeover, 0 once
+  // caught up.
   float Lag(bool continued, float step);
 };
 // Where to aim: `view` less `lag` of the way back to `before` (the view of
@@ -160,11 +161,18 @@ struct LastSent {
   std::uint64_t hash = 0; // 0: none known
   float at[3]{0.f, 0.f, 0.f};
   float q[4]{0.f, 0.f, 0.f, 1.f}; // its orientation (i, j, k, r)
+  bool early = false;             // by the early move, no MoveBody since
   // The early move sent car `car` to `p`, `r`.
   void Early(std::uint64_t car, const float p[3], const float r[4]);
   // MoveBody sent car `car` to `p`, `r`; `asked` the car asked for the
   // early move (0: none). False: not kept (another car).
   bool Script(std::uint64_t car, std::uint64_t asked, const float p[3], const float r[4]);
   bool Knows(std::uint64_t car) const { return car != 0 && car == hash; }
+  // The early move goes on with car `car`, no takeover: nobody moved it
+  // since it did, whatever the frames between. A pause menu stops both movers
+  // (311 frames, 2026-12-24); told by "it moved it the frame before", the
+  // car stood a frame as the menu closed and was drawn up to a frame late
+  // for kCatchUpS, a jolt of 0.17 m at our next uneven frame.
+  bool Continues(std::uint64_t car) const { return early && Knows(car); }
 };
 } // namespace tandem::moves

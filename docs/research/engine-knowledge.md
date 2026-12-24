@@ -339,6 +339,7 @@ found through this table, each number once.
 | 13.471 | A passenger may scan and quickhack: the input contexts, restrictions and hack lists of 2.51 refuse a seat nothing (Take Control of a car aside); the scanner slows time from a passenger's seat as on foot; in game the scanner and the panel worked on an NPC through the windscreen, though a look without line of sight answers V's own car | `vehicles.md` |
 | 13.472 | A crash inside the engine's allocator: a handle's counter written after it was freed (`0x1406d407d`, a write to `0xFFFFFFFE`); what to read on a live game to name it | `re.md` |
 | 13.474 | A vehicle deleted with V in it: V at the world's origin, its vehicle state still seated; the vehicle camera's placing (`0x1426A3FD0`) reads its vehicle unchecked as that state enters or leaves seated combat (2, 6) | `vehicles.md` |
+| 13.481 | A dropped answer made from a wref is written to address 8: a function that returns a `wref` as a `ref`, called as a plain statement, faults in the VM's WeakRefToRef | `re.md` |
 | 13.482 | An item's id: what the game compares, and why one made again is another (2.51, 2026-12-24) | `loot.md` |
 
 ## Top traps (one line each)
