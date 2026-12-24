@@ -338,3 +338,29 @@ tandem puppet]
   under), only its round further back. So a puppet's, told nothing, is open,
   unlike the mantis blades' (§13.499). [2.51-offline] Not seen: the partner
   wore a coat, whose sleeve covers the forearm to the wrist. [unverified]
+
+### 13.503 The impostor component: V's cutscene body copies what our V has in its slots (2026-12-24, the exe and the templates read; two games' logs)
+
+- **Where**: `gameImpostorComponent`, in `player_ma_tpp_cutscene.ent` and
+  `player_wa_tpp_cutscene.ent`, the puppets' templates. The game has the same
+  bodies without it: `player_{ma,wa}_tpp_cutscene_no_impostor.ent` (a man's
+  differs by that component alone; a woman's also has no
+  `gameuiCharacterCustomizationHairstyleController`, and one animated
+  component more). [2.51-offline]
+- **What it does**: attached (`ImpostorComponent_OnAttach`, 4002093843), it
+  takes the local player, puts each item of its slots in the body's own by
+  the transaction system, and listens to those slots
+  (`gameImpostorComponentSlotListener`): an item added is given to the body
+  and put in the same slot, one removed is taken out. A slot in
+  `slotIDsToOmit` (+0xB8) is passed over in all three. `isCharacterReplica`
+  (+0xB2) limits the attach to one kind of entity, not read. [2.51-offline]
+- **Seen**: on the game whose V drew mantis blades, gorilla arms, monowire
+  or launcher, the other V's puppet held the same item 60 to 170 ms later
+  and until it was put away, while that V's game said `none / none` (twelve
+  draws of twelve, `pair-arms` 17:33); a gun and fists too, until the next
+  `Held` put the hands right (`pair-hand-grip` 2026-12-21), though not every
+  time (fists, `pair-arms` 17:33:03: not seen). [2.51-tested]
+- **The arms**: the puppet's own arms controller
+  (`gameuiCharacterCustomizationArmCyberwareController`) listens to the
+  puppet's own slots, not to our V's, and changes nothing while none of its
+  weapon and arm slots has an item. [2.51-offline]

@@ -213,12 +213,14 @@ public class TandemBodies {
     } else if Equals(id, TDBID.Create(this.m_male.record)) {
       this.Capture(this.m_male, components);
     } else if Equals(id, TDBID.Create(TandemBodies.FemaleRecord())) {
+      TandemBodies.KeepOurHandsOff("female", components);
       this.Graft("female", this.m_female, components);
       this.MakeVisible("female", this.m_female, builder);
       this.MakeInteractive("female", this.m_female, builder, components);
       this.MakeObstacle("female", builder);
       this.GiveCapsule("female", builder);
     } else if Equals(id, TDBID.Create(TandemBodies.MaleRecord())) {
+      TandemBodies.KeepOurHandsOff("male", components);
       this.Graft("male", this.m_male, components);
       this.MakeVisible("male", this.m_male, builder);
       this.MakeInteractive("male", this.m_male, builder, components);
@@ -227,6 +229,27 @@ public class TandemBodies {
     } else if Equals(id, TDBID.Create(TandemBodies.JohnnyRecord())) {
       TandemBodies.ShowPhantom(components);
     }
+  }
+
+  // V's cutscene template stands in for our own V in the game's scenes: its
+  // gameImpostorComponent listens to our V's slots and puts each item there
+  // in the body's own (research appearance.md §13.503). A partner's puppet
+  // showed whatever our V drew, on every game (pair-arms, 2026-12-24). What
+  // its hands hold is its player's alone (System.reds Rearm): those two
+  // slots are left out of it, while the engine builds the body.
+  public static func KeepOurHandsOff(body: String, components: array<ref<IComponent>>) -> Void {
+    for component in components {
+      let impostor = component as gameImpostorComponent;
+      if IsDefined(impostor) {
+        let omitted = impostor.slotIDsToOmit;
+        ArrayPush(omitted, t"AttachmentSlots.WeaponRight");
+        ArrayPush(omitted, t"AttachmentSlots.WeaponLeft");
+        impostor.slotIDsToOmit = omitted;
+        TandemNative.Log(s"body: the \(body) body does not take what our V holds");
+        return;
+      }
+    }
+    TandemNative.Log(s"body: the \(body) body copies nothing of our V (no impostor component)");
   }
 
   // A player as Johnny (Character.TandemJohnny, tweaks/tandem/puppet.tweak).

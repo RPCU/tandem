@@ -268,6 +268,19 @@ switched (2026-12-05 23:13, 2026-12-06 09:02, 11:04, 14:30, 2.50; logs
 target for 15 s); its two failures in between (04:08, 06:51) were an
 undeclared `prop put back` fallback on the partner, the Vs still.
 
+## What a puppet's hands hold
+
+Its player's `Held` alone (`System.reds` `Rearm`). V's cutscene template,
+the puppets', is the game's stand-in for our own V: its impostor component
+puts every item our V takes in the body's slots too (research appearance.md
+§13.503), so each partner showed our gun or blades, on every game, until its
+own `Held` changed. The two weapon slots are left out of it as the body is
+built (`TandemBodies.KeepOurHandsOff`). The rest of what it copies is as it
+was: clothes never spawn on a puppet, and the `RightArm` slot (our V's
+holstered arms), on which the body's own arms controller shows or hides
+arms. `pair-arms` asks both games that the V with nothing drawn shows
+nothing.
+
 ## Arm cyberware
 
 A V with mantis blades, gorilla arms, a monowire or a launcher shows them on
