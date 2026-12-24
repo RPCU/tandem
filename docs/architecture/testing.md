@@ -1794,6 +1794,14 @@ off: …` line (`cmd engine` asked of a running game first) and fails when
 - The game is launched through the Steam already running in anya's Sway
   session (`steam steam://rungameid/1091500` with that session's
   environment). Read `red4ext/logs/tandem-*.log` for the outcome.
+- **`tools/ci-build.py [COMMIT] [--into WORKTREE]…`** puts CI's DLL (`.pdb`
+  too) and CI's `tandem-peer` of a pushed commit in a worktree, in about 70 s
+  (seconds when kept in `~/.cache/tandem/ci-builds`, the last 4): the mock
+  without debug information (7 MB for 1.5 GB) and with a loader NixOS has.
+  It refuses a mock of another `core` or `vendor` than the DLL's
+  (`tests/tools_ci_build.sh`). Prefer it to a build on the game machine
+  beside a game. CI keeps `core-build` one day. Then `TANDEM_PREBUILT=1`,
+  below.
 - `tools/remote.sh TASK…` runs a task on the game machine instead (more
   cores): it syncs the working tree to `~/.cache/tandem/src/<worktree>`
   there, runs the task in devenv in one of that machine's three build slots at low
