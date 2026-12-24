@@ -112,8 +112,9 @@ public class TandemLedger {
   private let m_keptOwn: array<EntityID>;
   private let m_keptBody: array<wref<ScriptedPuppet>>;
   private let m_laid: Int32;
-  // (test) The people `ledger group` counted last.
+  // (test) The people `ledger group` counted last, and the one it killed.
   private let m_group: EntityID;
+  private let m_groupKilled: EntityID;
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
@@ -531,6 +532,7 @@ public class TandemLedger {
       return;
     }
     if kill && !best.IsDead() {
+      this.m_groupKilled = best.GetEntityID();
       best.Kill(null, false, false);
     }
     let entry = TandemPlaced.IdOf(best);
@@ -549,8 +551,17 @@ public class TandemLedger {
         }
       }
     }
+    // The one killed, by its id: the query above leaves a body out as it dies
+    // (niwaki-plaza, 2026-12-24: "0 dead" 0.2 s after the kill and for 15 s,
+    // its body at rest there meanwhile).
+    let killed = GameInstance.FindEntityByID(this.m_game, this.m_groupKilled) as NPCPuppet;
+    let ofIt = EntityID.IsDefined(this.m_groupKilled) && (!IsDefined(killed) || TandemPlaced.IdOf(killed) == entry);
+    let fate = !ofIt ? "" : !IsDefined(killed) ? "; the one killed: gone" : killed.IsDead() ? "; the one killed: lies dead" : "; the one killed: ALIVE";
+    if ofIt && IsDefined(killed) && killed.IsDead() && !ArrayContains(bodies, killed) {
+      dead += 1;
+    }
     let at = best.GetWorldPosition();
-    TandemNative.Log(s"ledger: group \(TandemNative.EntityHex(entry)) \(TandemNames.Of(best.GetRecordID())): \(alive) alive, \(out) kept out, \(dead) dead, \(TandemRegions.EntryDeaths(entry)) death(s) in the ledger; the nearest at \(at.X) \(at.Y) \(at.Z)");
+    TandemNative.Log(s"ledger: group \(TandemNative.EntityHex(entry)) \(TandemNames.Of(best.GetRecordID())): \(alive) alive, \(out) kept out, \(dead) dead, \(TandemRegions.EntryDeaths(entry)) death(s) in the ledger; the nearest at \(at.X) \(at.Y) \(at.Z)\(fate)");
   }
 
   private func InGroup(bodies: array<ref<NPCPuppet>>, one: ref<NPCPuppet>) -> Int32 {
