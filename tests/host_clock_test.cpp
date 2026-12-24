@@ -339,8 +339,9 @@ TEST_CASE("a late Welcome and no ping ever answered: the guest is in all the sam
   CHECK_FALSE(host.guest->IsJoined());
   REQUIRE(host.Pump(test::Patience(5s), [&] { return host.guest->IsJoined(); }));
   CHECK(host.answered == 0);
-  // Asked every 0.3 s, no more: all of them may reach a host in one go.
-  CHECK(host.pings.size() <= 12);
+  // Asked no oftener than once in: all of them may reach a host in one go.
+  CHECK(host.pings.size() >= 2);
+  CHECK(host.pings.size() <= 8);
   // Said as a lesser path, until a ping is answered.
   CHECK(host.guest->ClockUnsure());
   // Behind by the Welcome's way at most, not by the wait too.

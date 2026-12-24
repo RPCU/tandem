@@ -33,7 +33,7 @@
 - **A `Welcome` long under way does not tell the clock.** One that came
   more than 0.5 s after our `Hello` (resent on a lossy link) is kept, and so
   is everything after it, until a ping answered within 0.5 s has told the
-  host's time (asked every 0.3 s; after 1 s the best answer so far, after
+  host's time (asked at once, then every 0.5 s as always; after 1 s the best answer so far, after
   3 s with none the `Welcome`, registered as `host clock` until a ping is
   answered): only then are we in the session, so nothing
   is stamped or drawn on a wrong clock and nothing jumps after. A quicker
