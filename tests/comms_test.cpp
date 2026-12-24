@@ -164,14 +164,154 @@ TEST_CASE("a receiver's board: shown, replaced, capped, expired, forgotten") {
     CHECK(changes[0].kind == comms::Change::Kind::Hide);
   }
   SUBCASE("its sender vanishes: its marks go, the others' stay") {
-    board.Add(MarkOf(3, 1), t);
-    changes = board.Forget(2);
+    board.Add(MarkOf(3, 1, MarkKind::Spot, {}, {500, 0, 0}), t);
+    changes = board.Forget(2, t);
     REQUIRE(changes.size() == 1);
     CHECK(changes[0].mark.from == 2);
     CHECK(board.Size() == 1);
     CHECK(board.Clear().size() == 1);
     CHECK(board.Size() == 0);
   }
+}
+
+TEST_CASE("a ping of what another player's mark shows answers it") {
+  using Kind = comms::Change::Kind;
+  comms::Board board;
+  const std::uint64_t t = 100 * kSecond;
+  const proto::TargetRef npc{TargetKind::Npc, 5};
+  board.Add(MarkOf(2, 1, MarkKind::Enemy, npc), t); // 15 s
+  auto changes = board.Add(MarkOf(3, 7, MarkKind::Enemy, npc), t + 5 * kSecond);
+  REQUIRE(changes.size() == 1);
+  CHECK(changes[0].kind == Kind::Answer);
+  CHECK(changes[0].mark.from == 2);
+  CHECK(changes[0].mark.id == 1);
+  CHECK(changes[0].by == 3);
+  CHECK(board.Size() == 1); // no second mark
+
+  SUBCASE("pressed twice: the answer goes, a danger of its own shows") {
+    changes = board.Add(MarkOf(3, 7, MarkKind::Danger, npc), t + 6 * kSecond);
+    REQUIRE(changes.size() == 2);
+    CHECK(changes[0].kind == Kind::Answer);
+    CHECK(changes[0].by == proto::kNoPlayer);
+    CHECK(changes[1].kind == Kind::Show);
+    CHECK(changes[1].mark.from == 3);
+    CHECK(changes[1].mark.kind == MarkKind::Danger);
+    CHECK(board.Size() == 2);
+  }
+  SUBCASE("taken back: nobody answers any more") {
+    changes = board.Add(MarkOf(3, 7, MarkKind::None), t + 8 * kSecond);
+    REQUIRE(changes.size() == 1);
+    CHECK(changes[0].kind == Kind::Answer);
+    CHECK(changes[0].by == proto::kNoPlayer);
+  }
+  SUBCASE("two answer: the last one is named, then the other when it leaves") {
+    changes = board.Add(MarkOf(4, 1, MarkKind::Enemy, npc), t + 6 * kSecond);
+    REQUIRE(changes.size() == 1);
+    CHECK(changes[0].by == 4);
+    changes = board.Forget(4, t + 7 * kSecond);
+    REQUIRE(changes.size() == 1);
+    CHECK(changes[0].kind == Kind::Answer);
+    CHECK(changes[0].by == 3);
+  }
+  SUBCASE("the first mark over: the answer shows for what is left of it, quietly") {
+    changes = board.Expire(t + 15 * kSecond);
+    REQUIRE(changes.size() == 2);
+    CHECK(changes[0].kind == Kind::Hide);
+    CHECK(changes[0].mark.from == 2);
+    CHECK(changes[1].kind == Kind::Show);
+    CHECK(changes[1].mark.from == 3);
+    CHECK(changes[1].mark.seconds == 5);
+    CHECK(changes[1].quiet);
+    // Its sender's next press on it takes it back, as its own game thinks.
+    CHECK(Count(board.Add(MarkOf(3, 7, MarkKind::None), t + 16 * kSecond), Kind::Hide) == 1);
+    CHECK(board.Size() == 0);
+  }
+  SUBCASE("the first mark over with nothing left of the answer: nothing shows") {
+    CHECK(Count(board.Expire(t + 18 * kSecond), Kind::Show) == 0);
+    CHECK(board.Size() == 0);
+  }
+  SUBCASE("the first mark becomes a danger: its answer stays on it") {
+    changes = board.Add(MarkOf(2, 1, MarkKind::Danger, npc), t + 6 * kSecond);
+    REQUIRE(changes.size() == 3);
+    CHECK(changes[0].kind == Kind::Hide);
+    CHECK(changes[1].kind == Kind::Show);
+    CHECK(changes[2].kind == Kind::Answer);
+    CHECK(changes[2].by == 3);
+    CHECK(board.Size() == 1);
+  }
+  SUBCASE("another thing, another place: marks of their own") {
+    changes = board.Add(MarkOf(3, 8, MarkKind::Enemy, {TargetKind::Npc, 6}), t + 6 * kSecond);
+    REQUIRE(changes.size() == 1);
+    CHECK(changes[0].kind == Kind::Show);
+    changes = board.Add(MarkOf(3, 9, MarkKind::Spot, {}, {0, 0, 0}), t + 6 * kSecond);
+    REQUIRE(changes.size() == 1);
+    CHECK(changes[0].kind == Kind::Show);
+  }
+  SUBCASE("a team target is answered by a ping, and answers nothing") {
+    const proto::TargetRef turret{TargetKind::Entity, 0x7E44E7ull};
+    CHECK(board.Add(MarkOf(2, 3, MarkKind::Target, turret), t)[0].kind == Kind::Show);
+    CHECK(board.Add(MarkOf(3, 8, MarkKind::Target, turret), t)[0].kind == Kind::Show);
+    CHECK(board.Add(MarkOf(4, 2, MarkKind::Device, turret), t)[0].kind == Kind::Answer);
+  }
+}
+
+TEST_CASE("two pings of one thing that cross: one mark and one answer, the same in every game") {
+  using Kind = comms::Change::Kind;
+  const std::uint64_t t = 100 * kSecond;
+  const proto::TargetRef npc{TargetKind::Npc, 5};
+  const auto one = MarkOf(1, 4, MarkKind::Enemy, npc), two = MarkOf(2, 9, MarkKind::Enemy, npc);
+  // Player 1's game, player 2's, and a third's, in either order.
+  for (const bool oneFirst : {true, false}) {
+    comms::Board board;
+    board.Add(oneFirst ? one : two, t);
+    const auto changes = board.Add(oneFirst ? two : one, t + 150'000);
+    CHECK(changes.back().kind == Kind::Answer);
+    CHECK(changes.back().mark.from == 1);
+    CHECK(changes.back().by == 2);
+    CHECK(board.Size() == 1);
+    // Player 2 takes theirs back: player 1's stays, alone.
+    const auto back = board.Add(MarkOf(2, 9, MarkKind::None), t + 5 * kSecond);
+    REQUIRE(back.size() == 1);
+    CHECK(back[0].kind == Kind::Answer);
+    CHECK(back[0].by == proto::kNoPlayer);
+    CHECK(board.Size() == 1);
+  }
+  // A real answer, a look later: the lower player answers the higher one.
+  comms::Board board;
+  board.Add(two, t);
+  const auto changes = board.Add(one, t + kSecond);
+  REQUIRE(changes.size() == 1);
+  CHECK(changes[0].kind == Kind::Answer);
+  CHECK(changes[0].mark.from == 2);
+  CHECK(changes[0].by == 1);
+}
+
+TEST_CASE(
+    "two games, one without answers: the same marks cross, each press still ends as pressed") {
+  // The game without them shows what it hears as before: a mark per ping.
+  // What the pinger says does not depend on the board, so a danger, a
+  // withdrawal and an expiry reach it unchanged.
+  const std::uint64_t t = 100 * kSecond;
+  const proto::TargetRef npc{TargetKind::Npc, 5};
+  comms::Pinger theirs, ours;
+  comms::Board board; // the game with answers
+  std::vector<proto::Mark> wire;
+  const auto say = [&](comms::Pinger &pinger, proto::PlayerId from, std::uint64_t at) {
+    auto mark = pinger.Ping(MarkKind::Enemy, npc, {}, at);
+    REQUIRE(mark);
+    mark->from = from;
+    wire.push_back(*mark);
+    return board.Add(*mark, at);
+  };
+  say(theirs, 2, t);
+  CHECK(say(ours, 1, t + 2 * kSecond)[0].kind == comms::Change::Kind::Answer);
+  say(ours, 1, t + 3 * kSecond); // within 1.5 s: a danger, on both games
+  CHECK(wire.back().kind == MarkKind::Danger);
+  CHECK(board.Size() == 2);
+  say(ours, 1, t + 6 * kSecond); // later: taken back, on both games
+  CHECK(wire.back().kind == MarkKind::None);
+  CHECK(wire.back().id == wire[1].id);
+  CHECK(board.Size() == 1);
 }
 
 TEST_CASE("the team target: one per player, cleared by choosing it again, apart from pings") {
@@ -231,7 +371,8 @@ TEST_CASE("the team target: one per player, cleared by choosing it again, apart 
   for (std::uint32_t i = 0; i < 3; ++i)
     board.Add(MarkOf(2, 10 + i, MarkKind::Spot, {}, {50.f * static_cast<float>(i + 1), 0, 0}),
               t + 2 * kSecond);
-  CHECK(Count(board.Forget(2), comms::Change::Kind::Hide) == 4); // 3 pings + its target
+  CHECK(Count(board.Forget(2, t + 3 * kSecond), comms::Change::Kind::Hide) ==
+        4); // 3 pings + its target
   // Cleared (withdrawn) and expired (60 s).
   CHECK(Count(board.Add(MarkOf(3, 1, MarkKind::None), t), comms::Change::Kind::Hide) == 1);
   board.Add(MarkOf(3, 2, MarkKind::Target, npc), t);
@@ -497,7 +638,7 @@ TEST_CASE("comms in a session: pings to everyone, tags to the linked only, state
     std::vector<Heard> after;
     Run(all, after, [&] { return !after[1].left.empty(); });
     REQUIRE(after[1].left.size() == 1);
-    CHECK(Count(board.Forget(after[1].left[0]), comms::Change::Kind::Hide) == 1);
+    CHECK(Count(board.Forget(after[1].left[0], 2), comms::Change::Kind::Hide) == 1);
   }
   SUBCASE("a tag reaches the linked players only, in both directions") {
     const proto::Tag tag{

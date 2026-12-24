@@ -1335,7 +1335,11 @@ struct NpcSet {
 // stamps and relays it.
 inline constexpr std::uint8_t kEpochJoin = 0, kEpochLoading = 1, kEpochFastTravel = 2,
                               kEpochTimeSkip = 3, // the clock jumped: the crowd is new
-    kEpochFrozen = 4;                             // our game stood still (photo mode) and is back
+    kEpochFrozen = 4,                             // our game stood still (photo mode) and is back
+    // Our V was put far away by the game itself (a quest's teleport): what
+    // is in flight about the place it left is void, and no more: its NPCs
+    // and vehicles stay its own (a companion comes along), its trade open.
+    kEpochMoved = 5;
 struct Epoch {
   PlayerId player{};           // whose world: set by the host from the connection
   std::uint32_t epoch{};       // that game's world epoch (1 at the start of a session)
@@ -1780,7 +1784,9 @@ struct TrafficSpawn { // Event channel; kept by the owner's side for late joiner
   std::uint64_t appearance{}; // CName hash of its appearance
   // Its EntityID hash in the owner's world when it is a placed vehicle (the
   // same in every game: the others take their own instance over instead of
-  // spawning a copy); 0 for what the owner's traffic spawned.
+  // spawning a copy). For another that was parked as it was announced: its
+  // spot (traffic::SpotId), by which a game knows its own copy of it there. 0
+  // for one on the move.
   std::uint64_t entity{};
   Vec3 position;
   Quat orientation;
@@ -1951,6 +1957,10 @@ struct Crime {                                   // Event channel
 inline constexpr std::uint8_t kPresenceMenu = 1;   // in a full-screen menu (inventory, map…)
 inline constexpr std::uint8_t kPresencePhoto = 2;  // in photo mode
 inline constexpr std::uint8_t kPresenceCombat = 4; // in combat
+// Behind a loading screen (said by its net thread: its scripts stand still).
+// Appended 2026-12-24, no version bump: a game without it says nothing of a
+// loading screen and reads nothing of this bit.
+inline constexpr std::uint8_t kPresenceLoading = 8;
 struct Presence {
   PlayerId player{};
   std::uint32_t revision{};

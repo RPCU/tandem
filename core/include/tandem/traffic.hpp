@@ -189,6 +189,23 @@ bool Paired(bool owns, float apart, bool claimed);
 // unmarked, never goes: the owner's car stood still here while it was
 // driven off there). Not while our V gets into it (`claimed`).
 bool AdoptsOwn(float apart, bool claimed, bool parked);
+// A car of our own world that streamed in where a body we spawned stands for
+// that very car (AdoptsOwn, `apart`): it takes that body's place. The body:
+// another game's car's proxy, or one we run (`mine`: taken over), then only
+// whole (ours is: not a wreck, not burning, its health full), and never one
+// someone sat in (`seated`: never deleted).
+bool TakesOver(bool mine, bool claimed, bool seated, std::int32_t flags, float health, float apart);
+// Where a car of the world was parked when its game announced it, as an
+// entity id (TrafficSpawn::entity, 0 until then for one no sector places: a
+// game that knows nothing of it finds no such entity). Every game has its own
+// copy of a parked car at that spot; one that streams in there once the car
+// was driven off or rammed is known by it, and by its record. To 0.1 m (0.5 m
+// of height), within 13 km of the map's middle.
+std::uint64_t SpotId(const proto::Vec3 &at);
+// `entity` is a spot (SpotId) and `at` is within kPairMetres of it.
+bool AtSpot(std::uint64_t entity, const proto::Vec3 &at);
+// Two cars parked at one spot as each game announced its own: one car.
+bool SameSpot(std::uint64_t a, std::uint64_t b);
 // A car of ours whose body left our world by itself (the population system
 // streamed it out, out of our view, or gave its entity to another car): the
 // partner whose V stands nearest, within kHeirMetres (regions::kKeep: where
