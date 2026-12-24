@@ -785,6 +785,42 @@ TEST_CASE("referee: pings held up by a cut are no flood, as many without one are
 
 // The other rules a cut had made red (sim-fuzz seeds 20077, 20413, 50377): the
 // same word, 5.5 s late, on a link that was cut for 4 s and on one that was not.
+TEST_CASE("referee: what a cut held up comes within a reliable word's lag of its end") {
+  // sim-fuzz --mix, seed 110685: we stopped looking through player 3's eyes
+  // while our link was cut; its views came until 3.1 s after the cut.
+  const auto play = [](bool cut, std::uint64_t untilUs) {
+    auto guest = Guest();
+    guest.Sent(1, proto::Link{.player = 2, .revision = 1, .mode = proto::LinkMode::Everyone},
+               kSecond);
+    guest.Received(1, proto::Link{.player = 3, .revision = 1, .mode = proto::LinkMode::Everyone},
+                   kSecond);
+    guest.Sent(1,
+               proto::Activity{.player = 2,
+                               .kind = proto::ActivityKind::Remote,
+                               .device = 3,
+                               .entry = static_cast<std::uint32_t>(proto::RemoteSort::Optics)},
+               5 * kSecond);
+    if (cut)
+      guest.NoteCut(true, 10 * kSecond);
+    guest.Sent(1, proto::Activity{.player = 2}, 11 * kSecond);
+    if (cut)
+      guest.NoteCut(false, 14 * kSecond);
+    std::uint32_t seq = 0;
+    for (auto at = 14 * kSecond; at <= untilUs; at += 250'000)
+      guest.Received(
+          1,
+          proto::OpticsView{
+              .player = 3,
+              .camera = {.play = 1, .seq = ++seq, .position = {1.f, 2.f, 3.f}, .fov = 70.f}},
+          at);
+    const auto rules = Rules(guest);
+    return std::set<std::string>(rules.begin(), rules.end());
+  };
+  CHECK(play(true, 18 * kSecond).empty());
+  CHECK(play(false, 18 * kSecond) == std::set<std::string>{"optics.unwatched"});
+  CHECK(play(true, 22 * kSecond) == std::set<std::string>{"optics.unwatched"});
+}
+
 TEST_CASE("referee: a guest's word that it saw our epoch may be late by the cut, no more") {
   // sim-fuzz --mix, seed 75973: said in the frame of its Welcome, 1 ms before
   // its link was cut, heard 7.7 s after our epoch.
@@ -2246,6 +2282,22 @@ TEST_CASE("referee: a hold of a player's old game ends when a new game of it com
                  9 * kSecond);
   guest.Tick(12 * kSecond);
   CHECK(Rules(guest).empty());
+}
+
+TEST_CASE("referee: a leaver's last word may cross our join, not one long after") {
+  // sim-fuzz --mix, seed 105644: we came as player 5 as player 3 left.
+  const auto play = [](proto::PlayerId by, std::uint64_t atUs) {
+    Referee::Options options;
+    options.limits.digestSilenceUs = 1'000'000 * kSecond;
+    Referee guest(false, options);
+    guest.Received(0, proto::Welcome{.you = 5, .host = 1}, kSecond);
+    guest.Received(1, proto::Roster{{{1, "host", {}}, {4, "other", {}}, {5, "us", {}}}}, kSecond);
+    guest.Received(1, proto::Vitals{.player = by}, atUs);
+    return Rules(guest);
+  };
+  CHECK(play(3, kSecond + 300'000).empty());
+  CHECK(play(3, 9 * kSecond) == std::vector<std::string>{"ids.unknown-player"});
+  CHECK(play(6, kSecond + 300'000) == std::vector<std::string>{"ids.unknown-player"});
 }
 
 TEST_CASE("referee: the host frees a leaver's hold as our word that the NPC died crosses it") {

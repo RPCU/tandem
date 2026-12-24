@@ -49,7 +49,10 @@ Game::Game(GameOptions options, Coverage &coverage)
       m_streets(m_random.Fork(), &coverage),
       m_talk({.pace = m_options.pace}, m_random.Fork(), &coverage) {
   if (m_options.name.empty())
-    m_options.name = std::format("{}-{}", m_persona.name, m_options.seed);
+    // (Cut to a name's length, two of a party with seeds of ten digits had one
+    // name, and the host gave a silent guest's place to its namesake: sim-fuzz
+    // --mix, seeds 126,000 and up.)
+    m_options.name = std::format("{}-{}", m_persona.name, m_options.seed % 1'000'000'000);
   std::string motionLog;
   m_motion.Load(m_options.playDir, motionLog);
   Say(motionLog);

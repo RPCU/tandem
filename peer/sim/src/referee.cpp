@@ -759,6 +759,11 @@ void Referee::ForgetGone(p::PlayerId player) {
 void Referee::NeedPlayer(p::PlayerId player, const char *what) {
   if (player == p::kNoPlayer || m_everPlayers.contains(player))
     return;
+  // (Ids are given in turn: one under ours was in the session before us, and
+  // its last words may cross its leave and our join. sim-fuzz --mix, seed
+  // 105644: a turret fired by a player who left as we came.)
+  if (!m_host && m_welcomed && player < m_self && m_nowUs - m_welcomedUs < LagUs())
+    return;
   // A joiner's first unreliable words (a Cue, its conversation's poses) may
   // overtake the roster that brings it, on another channel: told only if no
   // roster names it within 2 s (Tick). sim-fuzz --players 4, 2026-12-13.
@@ -819,9 +824,13 @@ std::uint64_t Referee::CutUs(std::uint64_t agoUs) const {
   for (const auto &[player, last] : m_cuts)
     if (m_nowUs - last.overUs <= agoUs)
       cut = std::max(cut, last.lastedUs);
+  // (What a cut held up comes within a reliable word's lag of its end: a view
+  // we had stopped looking through, 3.005 s after it. sim-fuzz --mix, seed
+  // 110685.)
   if (m_toldCutSinceUs && *m_toldCutSinceUs < m_nowUs)
     cut = std::max(cut, m_nowUs - *m_toldCutSinceUs);
-  else if (m_toldCut && m_nowUs <= m_toldCut->overUs + agoUs)
+  else if (m_toldCut &&
+           m_nowUs <= m_toldCut->overUs + std::max(agoUs, m_options.limits.reliableLagUs))
     cut = std::max(cut, m_toldCut->lastedUs);
   // One that goes on now: what is owed since is not late yet.
   for (const auto &[player, heardUs] : m_heardUs)
