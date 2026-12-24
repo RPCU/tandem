@@ -385,7 +385,7 @@ tirs alliés : non ») :
 | Ligne | Recommandé | Quoi |
 | --- | --- | --- |
 | **Santé ennemie** | x1.6 | la santé d'un ennemi avec deux d'entre vous près de lui, de x1.0 (comme en solo) à x2.5 ; la page la dit aussi pour trois (x2.2) |
-| **Dégâts ennemis** | x1.0 | ce que vous coûte chaque coup d'un ennemi, le même pour chacun, de x0.5 à x3.0 ; les chutes et les tirs de vos partenaires n'en sont pas |
+| **Dégâts ennemis** | x1.0 | ce que font les tirs, lames et explosifs des ennemis, le même pour chacun, de x0.5 à x3.0 ; pas une chute, un baril ni le tir d'un partenaire |
 | **Détection** | x1.2 | la vitesse à laquelle ennemis, caméras et tourelles vous repèrent, à deux : de x1.0 (comme en solo) à x2.0 ; la page la dit aussi pour trois (x1.4) |
 | **Écart de niveau** | 8 | les ennemis suivent le niveau moyen des joueurs, au plus à ce nombre de niveaux au-dessus du joueur le plus bas : 5, 8, 12, sans limite |
 | **Tirs alliés** | non | vos tirs, lames et grenades blessent les autres joueurs |

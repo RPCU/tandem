@@ -48,6 +48,12 @@ public abstract class TandemEnemyDamage {
       return TandemCombatRules.IsEnemyHit(sent.byV ? 1 : 2, true, false, scripted);
     }
     let from = hitEvent.attackData.GetInstigator();
+    // A device that goes up is itself, whoever shot it: a barrel is no
+    // enemy, an enemy's turret or mine is.
+    let device = hitEvent.attackData.GetSource() as Device;
+    if IsDefined(device) {
+      from = device;
+    }
     let vehicle = from as VehicleObject;
     let by = TandemEnemyDamage.KindOf(game, from);
     if IsDefined(vehicle) {

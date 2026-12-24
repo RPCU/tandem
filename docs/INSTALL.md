@@ -344,13 +344,13 @@ host's game; a guest's page shows the host's in one line, "Host's rules:
 enemy health x1.6, enemy damage x1.0, detection x1.2, level gap 8,
 friendly fire off"):
 
-| Row               | Recommended | What                                                                                                                               |
-| ----------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| **Enemy health**  | x1.6        | an enemy's health with two of you near it, x1.0 (as in solo) to x2.5; the page says it for three too (x2.2)                        |
-| **Enemy damage**  | x1.0        | how much each hit from an enemy hurts, the same for each of you, x0.5 to x3.0; falls and your partners' shots are not enemies'     |
-| **Detection**     | x1.2        | how fast enemies, cameras and turrets notice you, for two of you: x1.0 (as in solo) to x2.0; the page says it for three too (x1.4) |
-| **Level gap**     | 8           | enemies follow the players' average level, at most this many levels above the lowest player: 5, 8, 12, no limit                    |
-| **Friendly fire** | off         | your shots, blades and grenades hurt the other players                                                                             |
+| Row               | Recommended | What                                                                                                                                  |
+| ----------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Enemy health**  | x1.6        | an enemy's health with two of you near it, x1.0 (as in solo) to x2.5; the page says it for three too (x2.2)                           |
+| **Enemy damage**  | x1.0        | how much enemies' shots, blades and explosives hurt, the same for each of you, x0.5 to x3.0; not a fall, a barrel or a partner's shot |
+| **Detection**     | x1.2        | how fast enemies, cameras and turrets notice you, for two of you: x1.0 (as in solo) to x2.0; the page says it for three too (x1.4)    |
+| **Level gap**     | 8           | enemies follow the players' average level, at most this many levels above the lowest player: 5, 8, 12, no limit                       |
+| **Friendly fire** | off         | your shots, blades and grenades hurt the other players                                                                                |
 
 Enemy health and detection multiply the game's own difficulty, which the
 page names. One hit still takes no more of your health than the difficulty

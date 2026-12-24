@@ -169,14 +169,14 @@
   the hit here (`CapForwarded`), and that cap is multiplied as the hit was
   (`gameHitEvent.tandemDamage`).
 
-  | A hit on our V                                                      | Multiplied          |
-  | ------------------------------------------------------------------- | ------------------- |
-  | an NPC's shot, blade, blast, grab, on our game or sent by its owner | yes                 |
-  | a tick of an effect an NPC put on our V (its fire, its quickhack)   | yes, each tick once |
-  | an enemy turret's, an enemy's car's (its driver's attitude)         | yes                 |
-  | a barrel, traffic, a fall, fire on the ground, our own blast        | no                  |
-  | a partner's, under friendly fire (`TandemSentDamage.byV`)           | no                  |
-  | anything in a scripted scene (tier 3 and up)                        | no                  |
+  | A hit on our V                                                                 | Multiplied          |
+  | ------------------------------------------------------------------------------ | ------------------- |
+  | an NPC's shot, blade, blast, grab, on our game or sent by its owner            | yes                 |
+  | a tick of an effect an NPC put on our V (its fire, its quickhack)              | yes, each tick once |
+  | an enemy turret's, an enemy's car's (its driver's attitude)                    | yes                 |
+  | a barrel (whoever shot it), traffic, a fall, fire on the ground, our own blast | no                  |
+  | a partner's, under friendly fire (`TandemSentDamage.byV`)                      | no                  |
+  | anything in a scripted scene (tier 3 and up)                                   | no                  |
 
   The multiplier is one number the tick keeps (`TandemOutcomes`
   `FollowEnemyDamage`, four times a second: the host's change counts from
