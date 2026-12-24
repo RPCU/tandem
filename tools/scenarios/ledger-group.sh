@@ -50,7 +50,8 @@ mark
 # (Its people stream in for some seconds: asked again until they stand there.)
 await_report 40 "ledger: group [0-9a-f]+ .*: $((before - 1)) alive, [01] kept out, [01] dead, 1 death\\(s\\) in the ledger" ledger group again
 note "back: $(since | grep -aoE 'ledger: (group|no group) .*' | tail -1)"
-since | has -aE 'the one killed: ALIVE' && fail "the one killed stands there alive again"
+# (The last word: it may be seen for the moment before it is kept out.)
+since | grep -aoE 'ledger: group .*' | tail -1 | has -E 'the one killed: ALIVE' && fail "the one killed stands there alive again, another of them is kept out"
 shot ledger-group-back
 # The copy kept out for the death is nowhere for our V: it stands unseen at a
 # spot our V shoots at, hurting nobody, and walks through (Absent).

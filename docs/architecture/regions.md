@@ -1023,7 +1023,10 @@ map and comes by an hour later. Built and tested without the game.
   one entry share an id, and each is in the ledger by its member id (§13,
   3): as many of our own copies of the entry are kept out as members died
   (`ledger::Deaths::OfEntry`, `TandemRegions.EntryDeaths`,
-  `TandemLedger.Buries`), whichever of ours comes first, less those who
+  `TandemLedger.Buries`): those that fell in our own world by their entity
+  ids, which the game posts them anew under (`NoteFell`; research
+  `engine/npcs.md` §13.7), another's death or one whose id is not back 3 s
+  after its entry was: whichever of ours comes first; less those who
   lie here themselves (`TandemNpcs.LyingOf`: without them, one of a group
   killed at its post had a living one beside it kept out too, once the
   fight was over; in 0.4.0 for the one of them it named, found by the
