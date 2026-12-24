@@ -670,12 +670,10 @@ bool Runtime::ChangeSetting(const std::string &key, const std::string &value) {
   // tick that sends the rules does not run while the menu pauses the game,
   // instance a 2026-11-28); the tick's later send is the same, a repeat.
   if ((key == "friendly_fire" || key == "enemy_scaling" || key == "enemy_scaling_health" ||
-       key == "level_gap" || key == "stealth_scaling") &&
+       key == "level_gap" || key == "stealth_scaling" || key == "stealth_scaling_detection" ||
+       key == "enemy_damage") &&
       Started() && ChosenRole() == Config::Role::Host) {
-    proto::Rules rules{.flags = config.friendlyFire ? proto::kRuleFriendlyFire : std::uint8_t{0},
-                       .levelGap = config.levelGap};
-    rules = scaling::WithRule(rules, config.enemyScaling, config.enemyScalingHealth);
-    Combat::Get().Send(scaling::WithStealthRule(rules, config.stealthScaling));
+    Combat::Get().Send(RulesOf(config));
     log::Info("setting: the session's rules sent at once ({} changed)", key);
   }
   if (key == "code_salt")
@@ -731,6 +729,7 @@ void Runtime::Stop() {
     m_localSeat.reset();
     m_localVehicle.reset();
     m_seats.clear();
+    m_lastCars.clear();
     m_localTransit.reset();
     m_transits.clear();
     m_localRadios.clear();
@@ -1032,10 +1031,29 @@ std::optional<proto::VehicleState> Runtime::TakeLocalVehicle() {
 }
 
 void Runtime::PushRemoteSeat(const proto::Seat &seat) {
-  std::lock_guard _(m_lock);
-  auto &[changes, latest] = m_seats[seat.player];
-  ++changes;
-  latest = seat;
+  bool changed = false, another = false;
+  {
+    std::lock_guard _(m_lock);
+    auto &[changes, latest] = m_seats[seat.player];
+    changed = latest.vehicle != seat.vehicle || latest.owner != seat.owner;
+    ++changes;
+    latest = seat;
+    if (seat.vehicle != 0) {
+      // Another car than the last it sat in (the same again: it got back in).
+      const std::pair car{seat.vehicle, seat.owner};
+      const auto [last, first] = m_lastCars.try_emplace(seat.player, car);
+      another = !first && last->second != car;
+      last->second = car;
+    }
+  }
+  if (!changed)
+    return;
+  std::lock_guard _(m_tracksLock);
+  if (const auto car = m_vehicles.find(seat.player); car != m_vehicles.end()) {
+    car->second.SeatChanged();
+    if (another)
+      car->second.AnotherCar();
+  }
 }
 
 std::optional<proto::Seat> Runtime::RemoteSeat(proto::PlayerId player, std::uint32_t &changes) {
@@ -1103,6 +1121,15 @@ void Runtime::PushRemoteVehicle(const proto::VehicleState &vehicle) {
     log::Info("car of player {}: a new stream from state {}: {:.1f} ms after the newest (past "
               "its guess), {:.2f} m from where the guess held the car",
               vehicle.player, vehicle.seq, pushed.gapS * 1e3f, pushed.apartM);
+  if (pushed.frozen)
+    log::Info("car of player {}: its driver's game is frozen (state {} said again): it brakes",
+              vehicle.player, vehicle.seq);
+}
+
+std::optional<proto::Vec3> Runtime::SaidVehicleVelocity(proto::PlayerId player) {
+  std::unique_lock lock(m_tracksLock);
+  const auto car = m_vehicles.find(player);
+  return car == m_vehicles.end() ? std::nullopt : car->second.SaidVelocity();
 }
 
 sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
@@ -3015,6 +3042,7 @@ void Runtime::ForgetRemote(proto::PlayerId player) {
     m_appearances.erase(player);
     m_held.erase(player);
     m_seats.erase(player);
+    m_lastCars.erase(player);
     m_transits.erase(player);
     m_radios.erase(player);
     m_stealth.erase(player);

@@ -93,9 +93,27 @@ void Table::Finish(proto::TradeId id) {
 bool Table::Busy(proto::PlayerId player) const {
   for (const auto &[id, deal] : m_deals)
     if (const int side = Side(deal, player);
-        side >= 0 && !(deal.state == State::Committed && deal.applied[side]))
+        side >= 0 && (deal.state != State::Committed || deal.Waits(side)))
       return true;
   return false;
+}
+
+// The oldest of those only kept for a return go first.
+void Table::CapUnsettled() {
+  while (true) {
+    std::size_t kept = 0;
+    const Deal *oldest = nullptr;
+    for (const auto &[id, deal] : m_deals) {
+      if (deal.state != State::Committed || deal.Waits(0) || deal.Waits(1))
+        continue;
+      ++kept;
+      if (!oldest || deal.sinceUs < oldest->sinceUs)
+        oldest = &deal;
+    }
+    if (kept <= kUnsettledKept)
+      return;
+    Finish(oldest->id);
+  }
 }
 
 std::vector<Out> Table::On(proto::PlayerId from, const proto::Trade &trade, std::uint64_t nowUs,
@@ -158,8 +176,16 @@ std::vector<Out> Table::On(proto::PlayerId from, const proto::Trade &trade, std:
     break;
   case TradeVerb::Close: {
     // After the commit there is no way back: the commit reaches it again.
-    if (deal.state == State::Committed)
+    // Over: the one that came back is not who made it (no line of it in its
+    // V's record): kept for a later return under that name.
+    if (deal.state == State::Committed) {
+      if (trade.reason == TradeReason::Over && deal.Waits(side) && !deal.name[side].empty()) {
+        deal.away[side] = true;
+        deal.party[side] = proto::kNoPlayer;
+        CapUnsettled();
+      }
       break;
+    }
     auto reason = trade.reason == TradeReason::None || trade.reason == TradeReason::Over
                       ? TradeReason::Cancelled
                       : trade.reason;
@@ -282,7 +308,8 @@ std::vector<Out> Table::On(proto::PlayerId from, const proto::TradeOffer &offer,
   return out;
 }
 
-std::vector<Out> Table::Drop(proto::PlayerId player, proto::TradeReason reason) {
+std::vector<Out> Table::Drop(proto::PlayerId player, proto::TradeReason reason,
+                             const std::string &name) {
   std::vector<Out> out;
   std::vector<proto::TradeId> finished;
   for (auto &[id, deal] : m_deals) {
@@ -290,8 +317,16 @@ std::vector<Out> Table::Drop(proto::PlayerId player, proto::TradeReason reason) 
     if (side < 0)
       continue;
     if (deal.state == State::Committed) {
-      // Decided: it stands. A player that is gone will never answer.
-      if (reason == proto::TradeReason::Gone) {
+      // Decided: it stands. A player that is gone answers once it is back,
+      // if it comes back (Back); with no name to know it by, never.
+      if (reason != proto::TradeReason::Gone)
+        continue;
+      if (!deal.applied[side] && !name.empty()) {
+        deal.away[side] = true;
+        deal.name[side] = name;
+        // (Its id may be another player's soon.)
+        deal.party[side] = proto::kNoPlayer;
+      } else {
         deal.applied[side] = true;
         if (deal.applied[1 - side])
           finished.push_back(id);
@@ -305,6 +340,30 @@ std::vector<Out> Table::Drop(proto::PlayerId player, proto::TradeReason reason) 
   }
   for (const auto id : finished)
     Finish(id);
+  CapUnsettled();
+  return out;
+}
+
+std::vector<Out> Table::Back(proto::PlayerId player, const std::string &name, std::uint64_t nowUs) {
+  std::vector<Out> out;
+  if (name.empty())
+    return out;
+  for (auto &[id, deal] : m_deals) {
+    if (deal.state != State::Committed)
+      continue;
+    for (const int side : {0, 1}) {
+      if (!deal.away[side] || deal.party[side] != proto::kNoPlayer || deal.name[side] != name ||
+          deal.party[1 - side] == player)
+        continue;
+      deal.away[side] = false;
+      deal.party[side] = player;
+      deal.offers[side].player = player;
+      deal.sinceUs = deal.resentUs = nowUs;
+      out.push_back({player, proto::TradeCommit{
+                                 .id = id, .first = deal.offers[0], .second = deal.offers[1]}});
+      break; // (one side of a trade is one player's)
+    }
+  }
   return out;
 }
 
@@ -314,14 +373,19 @@ std::vector<Out> Table::Tick(std::uint64_t nowUs) {
   for (auto &[id, deal] : m_deals) {
     const auto age = nowUs - deal.sinceUs;
     if (deal.state == State::Committed) {
+      if (!deal.Waits(0) && !deal.Waits(1))
+        continue; // kept for a return
       if (age >= kCommitGiveUpUs) {
-        finished.push_back(id); // told for a minute: its game is not listening
+        // Told for a minute: its game is not listening. Its Applied still
+        // counts, and it is told again if it leaves and comes back.
+        for (const int side : {0, 1})
+          deal.away[side] = deal.away[side] || deal.Waits(side);
       } else if (nowUs - deal.resentUs >= kResendUs) {
         deal.resentUs = nowUs;
         const proto::TradeCommit commit{
             .id = deal.id, .first = deal.offers[0], .second = deal.offers[1]};
         for (const int side : {0, 1})
-          if (!deal.applied[side])
+          if (deal.Waits(side))
             out.push_back({deal.party[side], commit});
       }
       continue;
@@ -457,6 +521,16 @@ std::vector<proto::Message> Seat::Withdraw() {
   // its commit.
   m_withdrawing = true;
   return {Say(proto::TradeVerb::Withdraw)};
+}
+
+Seat::Heard Seat::Unsay() {
+  Heard heard;
+  if (!m_weConfirmed)
+    return heard;
+  m_weConfirmed = false;
+  GiveBack(heard, m_id);
+  heard.events.push_back({Event::Kind::Unsaid, m_with, proto::TradeReason::None});
+  return heard;
 }
 
 std::vector<proto::Message> Seat::Close(proto::TradeReason reason) {

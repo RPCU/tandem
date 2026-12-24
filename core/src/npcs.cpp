@@ -369,6 +369,31 @@ std::int32_t MirrorApplied(std::int32_t said, std::int32_t applied, std::int32_t
   return mask;
 }
 
+bool FightGoesOn(bool fights, float foughtAt, float now) {
+  return fights || (foughtAt > 0.0f && now >= foughtAt && now - foughtAt < kAngerCalm);
+}
+
+Anger AngerFor(bool drawn, bool culprit, bool fightGoesOn, std::int32_t attitude, float toNpc,
+               float toCulprit) {
+  const auto within = [&](float reach) {
+    return (toNpc >= 0.0f && toNpc <= reach) || (toCulprit >= 0.0f && toCulprit <= reach);
+  };
+  if (!drawn)
+    return culprit && fightGoesOn && attitude == 1 && within(kAngerIn) ? Anger::DrawIn
+                                                                       : Anger::None;
+  if (!fightGoesOn || !within(kAngerOut) || attitude == 0)
+    return Anger::LetGo;
+  return attitude == 1 ? Anger::DrawIn : Anger::None;
+}
+
+Handed AngerHanded(bool hostile, bool said, bool drawnIn, bool unsaid, bool deed,
+                   std::int32_t table) {
+  if (!hostile || table == 2)
+    return Handed::None;
+  const bool did = unsaid ? deed : said && !drawnIn;
+  return did ? Handed::Deed : Handed::Drawn;
+}
+
 bool EffectDropped(bool dead, bool relicMark, bool ownMarker, bool valid) {
   return (dead && !relicMark) || ownMarker || !valid;
 }

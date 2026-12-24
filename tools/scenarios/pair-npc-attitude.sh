@@ -28,6 +28,9 @@ expect "npc attitude: our npc $npc .* to player [0-9]+: 2 " 5
 expect_partner "attitudes: proxy $npc to our V 2 \(its owner's word\)" 3
 pcmd npc attitude report
 expect_partner "npc attitude: proxy $npc to our V 2 \(its owner's word 2\)" 10
+# Our V, close to the fight, is drawn in too, whoever did it (npcs.md, "Whom
+# a provoked gang fights").
+expect 'anger: .* turns on player [0-9]+ too, close to the fight' 10
 # ---- calmed ----
 pmark
 cmd npc attitude neutral "$npc"

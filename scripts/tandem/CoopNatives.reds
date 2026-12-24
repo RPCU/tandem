@@ -22,13 +22,12 @@ public native class TandemCoopRules extends IScriptable {
   public static native func JoinStep(state: Int32, waited: Float) -> Int32
   // A setting's next choice, up or down; round: past the last, the first.
   public static native func ChoiceStep(index: Int32, count: Int32, up: Bool, round: Bool) -> Int32
-  // The settings page's multipliers, "x1.6": an enemy's health with this
-  // many players near it, how fast it notices a V in a session of this many;
-  // the health one step up or down as tandem.ini writes it ("off": x1.0),
-  // round: past the top, x1.0 again.
-  public static native func HealthTimes(on: Bool, health: Float, players: Int32) -> String
-  public static native func DetectionTimes(on: Bool, players: Int32) -> String
-  public static native func HealthStep(on: Bool, health: Float, up: Bool, round: Bool) -> String
+  // The settings page's multipliers: 0 enemy health, 1 detection (value: per
+  // extra player; off: x1.0), 2 enemy damage (value: the multiplier). For
+  // this many players, "x1.6"; one step up or down as tandem.ini writes it
+  // ("off": x1.0 of the first two), round: past the top, the lowest again.
+  public static native func Times(which: Int32, on: Bool, value: Float, players: Int32) -> String
+  public static native func TimesStep(which: Int32, on: Bool, value: Float, up: Bool, round: Bool) -> String
 }
 
 // The session as our game lives it (core/session_rules.hpp, its doctests in

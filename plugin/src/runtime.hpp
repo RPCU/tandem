@@ -528,6 +528,9 @@ public:
   // off, registered; a frame our update did not run), by the render step.
   static constexpr std::uint64_t kVehicleViewReuseUs = 1'000;
   sync::VehicleView VehicleOf(proto::PlayerId player, float stepS = -1.f);
+  // The newest state's own velocity in the player's car stream (none: no
+  // stream); read without drawing (TandemNative.RemoteVehicleSpeed).
+  std::optional<proto::Vec3> SaidVehicleVelocity(proto::PlayerId player);
   // Our V's ride (scripts/tandem/Transit.reds), game -> net (newest only);
   // the others' rides, net -> game (latest + count; kind None: none).
   void SubmitLocalTransit(const proto::Transit &transit);
@@ -1120,7 +1123,9 @@ private:
   std::optional<proto::Seat> m_localSeat;                                   // m_lock
   std::optional<proto::VehicleState> m_localVehicle;                        // m_lock
   std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Seat>> m_seats; // m_lock
-  std::map<proto::PlayerId, sync::VehicleTrack> m_vehicles;                 // m_tracksLock
+  // The car each last sat in: its record and whose it is.
+  std::map<proto::PlayerId, std::pair<std::uint64_t, proto::PlayerId>> m_lastCars; // m_lock
+  std::map<proto::PlayerId, sync::VehicleTrack> m_vehicles;                        // m_tracksLock
   std::map<proto::PlayerId, sync::Track> m_vehiclePace; // m_tracksLock: its stream's delay
   // The last view drawn of each, in which engine frame and when
   // (net::NowUs): VehicleOf.
