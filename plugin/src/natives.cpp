@@ -706,6 +706,10 @@ struct TandemNative : Red::IScriptable {
   static void SeatMoving(std::uint32_t player, bool moving) {
     Runtime::Get().SeatMoving(player, moving);
   }
+  // Host clock of the newest pose heard of that player (0: none).
+  static std::uint64_t RemotePoseUs(std::uint32_t player) {
+    return Runtime::Get().NewestPoseUs(player);
+  }
 
   // Where a remote player is drawn now (spawn position, debug).
   static Red::Vector4 RemotePosition(std::uint32_t player) {
@@ -2760,6 +2764,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(SceneAnimationSeen);
   RTTI_METHOD(SceneAnimation);
   RTTI_METHOD(SeatMoving);
+  RTTI_METHOD(RemotePoseUs);
   RTTI_METHOD(PuppetRecord);
   RTTI_METHOD(IsProbe);
   RTTI_METHOD(ClipLengths);

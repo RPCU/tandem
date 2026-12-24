@@ -79,6 +79,10 @@ bool KeepsBody(bool mirror, bool controlled, bool mounted, bool inWorkspot, bool
 
 bool ArrivalDue(float arrivalAt, float now) { return arrivalAt > 0.0f && now >= arrivalAt; }
 
+bool SeatPoseLate(std::uint64_t posed, std::uint64_t seatPosed, float since) {
+  return seatPosed != 0 && posed <= seatPosed + kSeatPoseUs && since < kSeatPoseWait;
+}
+
 bool ColliderOff(bool off, float flat, float rise) {
   if (flat < 0.0f || std::fabs(rise) > (off ? kContactRiseOn : kContactRise))
     return false;
