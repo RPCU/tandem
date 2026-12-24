@@ -526,6 +526,10 @@ in either: `TandemText.Said`, above.
 | `Revive-StayDown` | Stay down | Restez à terre | Revive.reds |
 | `Revive-UpIn` | You are down. Up beside {1} in {2} s | Vous êtes à terre. Debout près de {1} dans {2} s | Revive.reds |
 | `Revive-UpInAny` | You are down. Up beside a partner in {1} s | Vous êtes à terre. Debout près d'un partenaire dans {1} s | Revive.reds |
+| `Revive-UpInHold` | You are down. Up beside {1} in {2} s, or hold the phone key | Vous êtes à terre. Debout près de {1} dans {2} s, ou maintenez la touche du téléphone | Revive.reds |
+| `Revive-UpInAnyHold` | You are down. Up beside a partner in {1} s, or hold the phone key | Vous êtes à terre. Debout près d'un partenaire dans {1} s, ou maintenez la touche du téléphone | Revive.reds |
+| `Revive-HoldUp` | Hold: get up beside {1} | Maintenir : se relever près de {1} | Revive.reds (the game's hint draws the key, a hold as a notch on it alone) |
+| `Revive-HoldUpAny` | Hold: get up beside a partner | Maintenir : se relever près d'un partenaire | Revive.reds |
 | `Revive-Done` | Revived | Réanimation réussie | Revive.reds |
 
 ### Rides and the NCART
