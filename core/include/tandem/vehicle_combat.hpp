@@ -160,10 +160,12 @@ struct ExitSeen {
 proto::ExitKind Classify(const ExitSeen &seen);
 
 // A vehicle left this fast rolls on with nobody at the wheel: its game keeps
-// sending its state until it is slower than kRestSpeed, or kRollUs is over.
+// sending its state until it is slower than kRestSpeed, or kRollUs is over
+// (30 s: at 12 s a car still rolling downhill was said at rest, stopped dead
+// on the others' games while it rolled on, a51c22's review, 2026-12-24).
 inline constexpr float kRollSpeed = 2.f;
 inline constexpr float kRestSpeed = 0.5f;
-inline constexpr std::uint64_t kRollUs = 12'000'000;
+inline constexpr std::uint64_t kRollUs = 30'000'000;
 bool Rolls(proto::ExitKind kind, float speed, bool driver);
 
 // ---- running into NPCs ----

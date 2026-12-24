@@ -28,6 +28,8 @@
 //   (NPCPuppet.OnGameAttached, queued), and every 2 s for what changed
 //   since (a quest turning one NPC friendly). What changed between an NPC
 //   and a puppet alone stays (that V provoked it).
+//   What a V's own deed did (an NPC it provoked) is not copied: it is
+//   shared with the Vs close to that fight alone (Anger.reds).
 // Nothing is persistent: never saved.
 
 // An NPC came into our world. It may run on a job thread while the world
@@ -80,6 +82,9 @@ public class TandemAttitudes {
   private let m_attached: array<EntityID>;
   // When the proxies last took their owners' word (Mirror).
   private let m_mirroredAt: Float;
+  // Whom a provoked gang fights (Anger.reds), and our player id as last told.
+  private let m_anger: ref<TandemAnger>;
+  private let m_you: Uint32;
 
   // One per puppet at a time (3 guests at most, core endpoint.hpp kMaxGuests).
   public static func Groups() -> array<CName> {
@@ -99,6 +104,8 @@ public class TandemAttitudes {
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
     this.m_holders = [0u, 0u, 0u];
+    this.m_anger = new TandemAnger();
+    this.m_anger.Start(game);
     let declared = 0;
     for id in [t"Attitudes.Group_TandemPlayer", t"Attitudes.Group_TandemPlayer1", t"Attitudes.Group_TandemPlayer2", t"Attitudes.Group_TandemPlayer3"] {
       if IsDefined(TweakDBInterface.GetAttitudeGroupRecord(id)) {
@@ -252,6 +259,8 @@ public class TandemAttitudes {
   // the copy, which is what the NPC's first decisions read.
   public func Spawned(now: Float, bodies: array<ref<GameObject>>) -> Void {
     this.Drain();
+    this.m_you = TandemNative.You();
+    this.m_anger.Take(this.m_you);
     let streamed = this.m_came;
     ArrayClear(this.m_came);
     let player = GetPlayer(this.m_game);
@@ -331,6 +340,7 @@ public class TandemAttitudes {
   }
 
   public func Release(player: Uint32) -> Void {
+    this.m_anger.Forget(player);
     let i = 0;
     while i < ArraySize(this.m_holders) {
       if this.m_holders[i] == player {
@@ -391,6 +401,50 @@ public class TandemAttitudes {
     }
     this.See(around, sensors);
     this.CopyAgents(now, player, around, bodies);
+    this.StepAnger(now, player, around, bodies);
+  }
+
+  public func Anger() -> ref<TandemAnger> {
+    return this.m_anger;
+  }
+
+  // A provoked gang and the Vs close to it (Anger.reds): ours and the
+  // puppets, against the NPCs we run.
+  private func StepAnger(now: Float, player: ref<GameObject>, around: array<ref<NPCPuppet>>, bodies: array<ref<GameObject>>) -> Void {
+    let system = TandemSystem.Of(this.m_game);
+    if !IsDefined(system) || this.m_you == 0u {
+      return;
+    }
+    let vs: array<ref<GameObject>>;
+    let players: array<Uint32>;
+    ArrayPush(vs, player);
+    ArrayPush(players, this.m_you);
+    for body in bodies {
+      let who = system.PlayerOfPuppet(body.GetEntityID());
+      if who != 0u && IsDefined(body.GetAttitudeAgent()) {
+        ArrayPush(vs, body);
+        ArrayPush(players, who);
+      }
+    }
+    this.m_anger.Step(now, this.Ours(around), vs, players, this.m_you);
+  }
+
+  // Those of them our game runs: a proxy takes its owner's word (Mirror).
+  private func Ours(around: array<ref<NPCPuppet>>) -> array<ref<NPCPuppet>> {
+    let ours: array<ref<NPCPuppet>>;
+    for npc in around {
+      if !TandemOwn.IsProxy(this.m_game, npc.GetEntityID()) {
+        ArrayPush(ours, npc);
+      }
+    }
+    return ours;
+  }
+
+  // The session is over (System.reds); not for a world that is going away.
+  public static func End(attitudes: ref<TandemAttitudes>, worldStays: Bool) -> Void {
+    if IsDefined(attitudes) && worldStays {
+      attitudes.m_anger.End();
+    }
   }
 
   // The groups of these NPCs (and devices: `extra`) that are new to us,
@@ -424,8 +478,8 @@ public class TandemAttitudes {
     let i = 0;
     while i < ArraySize(this.m_seen) {
       let other = this.m_seen[i];
-      let vTowards = EnumInt(system.GetAttitudeRelation(vGroup, other));
-      let towardsV = EnumInt(system.GetAttitudeRelation(other, vGroup));
+      let vTowards = this.m_anger.Relation(other, this.m_you, EnumInt(system.GetAttitudeRelation(vGroup, other)));
+      let towardsV = this.m_anger.Relation(other, this.m_you, EnumInt(system.GetAttitudeRelation(other, vGroup)));
       if vTowards != this.m_vTowards[i] || towardsV != this.m_towardsV[i] {
         let why = this.m_vTowards[i] < 0 ? "new" : "V's changed";
         for ours in active {
@@ -466,20 +520,15 @@ public class TandemAttitudes {
     let copied = 0;
     // A proxy takes its owner's word instead (Mirror): its attitude to our
     // V is the owner's NPC's to our puppet there, not to theirs.
-    let ours: array<ref<NPCPuppet>>;
-    for npc in around {
-      if !TandemOwn.IsProxy(this.m_game, npc.GetEntityID()) {
-        ArrayPush(ours, npc);
-      }
-    }
+    let ours = this.Ours(around);
     for body in bodies {
       let bodyAgent = body.GetAttitudeAgent();
       if IsDefined(bodyAgent) && TandemAttitudes.IsOurs(bodyAgent.GetAttitudeGroup()) {
         for npc in ours {
           let npcAgent = npc.GetAttitudeAgent();
           if IsDefined(npcAgent) && !TandemAttitudes.IsOurs(npcAgent.GetAttitudeGroup()) && !npc.IsPrevention() {
-            let toV = npcAgent.GetAttitudeTowards(vAgent);
-            let fromV = vAgent.GetAttitudeTowards(npcAgent);
+            let toV = IntEnum<EAIAttitude>(this.m_anger.ToCopy(npc, player, this.m_you, EnumInt(npcAgent.GetAttitudeTowards(vAgent))));
+            let fromV = IntEnum<EAIAttitude>(this.m_anger.ToCopy(npc, player, this.m_you, EnumInt(vAgent.GetAttitudeTowards(npcAgent))));
             let pair = this.Pair(npc.GetEntityID(), body.GetEntityID());
             pair.seenAt = now;
             if EnumInt(toV) != pair.toV || EnumInt(fromV) != pair.fromV {
@@ -568,7 +617,7 @@ public class TandemAttitudes {
     let system = GameInstance.GetAttitudeSystem(this.m_game);
     let vGroup = this.PlayerGroup();
     for other in this.m_seen {
-      this.CopyRelation(group, other, EnumInt(system.GetAttitudeRelation(vGroup, other)), EnumInt(system.GetAttitudeRelation(other, vGroup)), "puppet put in");
+      this.CopyRelation(group, other, this.m_anger.Relation(other, this.m_you, EnumInt(system.GetAttitudeRelation(vGroup, other))), this.m_anger.Relation(other, this.m_you, EnumInt(system.GetAttitudeRelation(other, vGroup))), "puppet put in");
     }
   }
 
@@ -664,6 +713,7 @@ public class TandemAttitudes {
   // player's V the game's own way
   // (AIActionHelper.TryChangingAttitudeToHostile: its whole agent group on
   // the target's), or calmed (GameObject.ChangeAttitudeToNeutral); "npc
+  // attitude provoke N": NPC N on our own V, who it fights at once; "npc
   // attitude target": the NPC it would pick, untouched; "npc attitude
   // report": each proxy within 30 m, its attitude to our V and its owner's
   // word.
@@ -699,6 +749,12 @@ public class TandemAttitudes {
     }
     if Equals(command, "npc attitude target") {
       TandemNative.Log(s"npc attitude: target npc \(npcs.NpcOfEntity(target.GetEntityID())) \(TandemNames.Of(target.GetRecordID())) \(Vector4.Distance(target.GetWorldPosition(), body.GetWorldPosition())) m from player \(puppet.player)'s puppet");
+      return;
+    }
+    if StrBeginsWith(command, "npc attitude provoke") {
+      let turned = AIActionHelper.TryChangingAttitudeToHostile(target, player);
+      TargetTrackingExtension.InjectThreat(target, player);
+      TandemNative.Log(s"npc attitude: our npc \(npcs.NpcOfEntity(target.GetEntityID())) provoked by our V: \(EnumInt(GameObject.GetAttitudeTowards(target, player))) (turned \(turned))");
       return;
     }
     let how = "neutral";
