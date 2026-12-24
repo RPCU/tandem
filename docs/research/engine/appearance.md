@@ -53,6 +53,21 @@ holstered_strong…, character_customization, personal_link_*, *_launcher, *_man
   refuses it and the puppet is built again (`puppets::RelookStep`). Naming
   the first look's keys as old would change it in place; whether a key is
   safely taken off while its add still loads is [unverified].
+- **V's third-person arms by arm cyberware** ([2.51-offline], TweakDB and
+  archives read 2026-12-23): the holstered item of `Items.MantisBlades`,
+  `Items.StrongArms`, `Items.NanoWires` and `Items.ProjectileLauncher`
+  (equip area `EquipmentArea.ArmsCW`, all four tagged
+  `UnequipHolsteredArms`) has the appearance `holstered_mantis`,
+  `holstered_strong`, `holstered_nanowire`, `holstered_launcher`;
+  `Items.HolsteredFists`' is `holstered_default`: the arms groups' names.
+  The third-person app of the holstered blades
+  (`arms\mantisblade\tpp\a0_000_holstered_mantisblade__base_tpp.app`) is
+  only holstered meshes, one appearance per skin tone; the unholstered
+  apps are first person only. Drawn, photo mode gives its fake V the
+  weapon item and takes the holstered arms item off once the cyberware's
+  arms show (`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`).
+  That the state's arms getter gives keys for those groups in third person
+  is [unverified] (`look.cpp`'s fallback `arms look` says when not).
 - Remote equipment must travel as **numeric TweakDBIDs**; `TDBID.ToStringDEBUG` returns empty strings
   in release builds (no debug name table) (`AppearanceSystem.cpp:81-87`).
 - `AddItemToSlot failed` on remotes (~106/evening) — cosmetic, uninvestigated (`MAP:1517-1518`).

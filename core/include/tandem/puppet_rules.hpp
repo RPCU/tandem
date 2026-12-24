@@ -37,6 +37,23 @@ bool StandsIn(std::string_view record);
 // never flew).
 enum class Arm : std::uint8_t { Keep = 0, Rearm = 1, Check = 2 };
 Arm ArmStep(bool dressed, bool heldChanged, float armCheckAt, float now, bool handBusy);
+// Its arms (players.md, "Arm cyberware"). Holstered: the arms group of its
+// player's look is the one of the arm cyberware it wears, the appearance
+// name of that cyberware's holstered item (Items.MantisBlades' is
+// "holstered_mantis"), as the game's own third-person V shows it; any other
+// name (none worn, a mod's) is the plain arms, "holstered_default".
+std::string_view ArmsGroup(std::string_view holstered);
+// Drawn: the cyberware's weapon item in its hand brings arms and hands of its
+// own, so the body's own arms (its look's components named "a0_…",
+// "right_arm", "left_arm" and the nails) are hidden while it is there, as photo mode takes V's
+// holstered arms off once the cyberware's arms show (PhotoModePlayerEntityComponent
+// ReevaluateArmsVisibility). Hidden when `hide` (an arm cyberware drawn and
+// in its hand) and not yet, and looked at again when due (each second,
+// TandemArms.Drive) while hidden (parts its look puts on later, a body built again); shown again
+// once `hide` is over.
+bool ArmsPart(std::string_view component);
+enum class Arms : std::uint8_t { Keep = 0, Hide = 1, Show = 2 };
+Arms ArmsStep(bool hide, bool hidden, float armsCheckAt, float now);
 // Its seat: changed (once dressed), then tried until it sits, checked while
 // seated when due.
 bool Reseats(bool dressed, bool seatChanged);
