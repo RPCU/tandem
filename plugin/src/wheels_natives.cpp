@@ -107,6 +107,8 @@ constexpr std::size_t kGatedPerFrame = 4;
 struct BodyDelete {
   Red::Handle<Red::ent::Entity> entity;
   std::chrono::steady_clock::time_point asked;
+  // Its wait counts from here: `asked`, or the test's hold letting go of it.
+  std::chrono::steady_clock::time_point from;
   bool hidden{};
 };
 std::vector<BodyDelete> g_bodies;
@@ -358,7 +360,8 @@ struct TandemWheels : Red::IScriptable {
       return true;
     if (g_bodies.size() >= kBodiesMost)
       return false;
-    g_bodies.push_back({entity, std::chrono::steady_clock::now(), false});
+    const auto now = std::chrono::steady_clock::now();
+    g_bodies.push_back({entity, now, now, false});
     g_leaving.push_back(id);
     g_anyLeaving.store(true, std::memory_order_relaxed);
     return true;
@@ -1283,12 +1286,15 @@ void RunBodyDeletes() {
   for (auto &body : now) {
     auto *entity = body.entity.instance;
     const auto id = entity->entityID.hash;
-    const float since =
-        std::chrono::duration<float>(std::chrono::steady_clock::now() - body.asked).count();
-    // (Held by the test: hidden as for a busy scene, its longest wait counted
-    // from the end of the hold.)
+    const auto at = std::chrono::steady_clock::now();
+    const float since = std::chrono::duration<float>(at - body.asked).count();
+    // (Held by the test: hidden as for a busy scene. Let go of, by its time or
+    // by the hold turned off, it waits anew for its scene's leave.)
     const bool held = since < hold;
-    const float waited = held ? std::min(since, npcs::kRemovalHide) : since - hold;
+    if (held)
+      body.from = at;
+    const float waited = held ? std::min(since, npcs::kRemovalHide)
+                              : std::chrono::duration<float>(at - body.from).count();
     const bool quiet = !held && engine::DisposeAllowed(entity, true) && !TeleportPending(id);
     // (Deleted another way meanwhile: nothing left to do.)
     if (!quiet && !StillWanted(body.entity, true)) {
