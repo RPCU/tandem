@@ -777,6 +777,17 @@ struct TandemPuppetRules : Red::IScriptable {
     return puppets::KeepsBody(mirror, controlled, mounted, inWorkspot, busy);
   }
   static bool ArrivalDue(float arrivalAt, float now) { return puppets::ArrivalDue(arrivalAt, now); }
+  // puppets::SettleSeat, its answer in one number: the request on its way (0
+  // none, 1 in, 2 out), + 4 x what to do (0 nothing, 1 take it out, 2 ask for
+  // its seat anew, 3 build its body again), + 16 x the tries so far.
+  static std::int32_t SettleSeat(std::int32_t want, bool mounted, std::int32_t flight, float since,
+                                 std::int32_t tries, bool rebuilt) {
+    const auto step = puppets::SettleSeat(
+        static_cast<puppets::SeatWant>(std::clamp(want, 0, 3)), mounted,
+        static_cast<puppets::SeatFlight>(std::clamp(flight, 0, 2)), since, tries, rebuilt);
+    return static_cast<std::int32_t>(step.flight) + 4 * static_cast<std::int32_t>(step.act) +
+           16 * step.tries;
+  }
   static bool SeatPoseLate(std::uint64_t posed, std::uint64_t seatPosed, float since) {
     return puppets::SeatPoseLate(posed, seatPosed, since);
   }
@@ -1269,6 +1280,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
   RTTI_METHOD(ControllerDue);
   RTTI_METHOD(KeepsBody);
   RTTI_METHOD(ArrivalDue);
+  RTTI_METHOD(SettleSeat);
   RTTI_METHOD(SeatPoseLate);
   RTTI_METHOD(ColliderOff);
   RTTI_METHOD(EnterMove);

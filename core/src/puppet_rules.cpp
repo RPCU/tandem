@@ -79,6 +79,26 @@ bool KeepsBody(bool mirror, bool controlled, bool mounted, bool inWorkspot, bool
 
 bool ArrivalDue(float arrivalAt, float now) { return arrivalAt > 0.0f && now >= arrivalAt; }
 
+SeatSettle SettleSeat(SeatWant want, bool mounted, SeatFlight flight, float since,
+                      std::int32_t tries, bool rebuilt) {
+  const bool landed = flight == SeatFlight::None || mounted == (flight == SeatFlight::In);
+  if (!landed && since < kSeatRequest)
+    return {flight, SeatAct::None, tries};
+  if (want == SeatWant::Moving)
+    return {};
+  if (mounted == (want == SeatWant::Seat))
+    return {SeatFlight::None, SeatAct::None, want == SeatWant::Again ? tries : 0};
+  // In its seat by our word, not by the engine's: as a mount just asked for.
+  if (!mounted && flight == SeatFlight::None)
+    return {SeatFlight::In, SeatAct::None, tries};
+  if (++tries > kSeatTries && !rebuilt)
+    return {SeatFlight::None, SeatAct::Rebuild, 0};
+  tries = std::min(tries, kSeatTries + 1);
+  if (mounted)
+    return {SeatFlight::Out, SeatAct::Dismount, tries};
+  return {SeatFlight::None, SeatAct::Reseat, tries};
+}
+
 bool SeatPoseLate(std::uint64_t posed, std::uint64_t seatPosed, float since) {
   return seatPosed != 0 && posed <= seatPosed + kSeatPoseUs && since < kSeatPoseWait;
 }

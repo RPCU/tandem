@@ -51,6 +51,12 @@ public class TandemPuppet {
   // The car it is out of for a moment, to be seated in it again
   // (TandemSeats.OutToWait).
   public let outOf: EntityID;
+  // The vehicle we last mounted it in, our last request (1 in, 2 out) while
+  // the engine has not shown it done, and when (TandemSeats.Settle).
+  public let mountedCar: EntityID;
+  public let seatFlight: Int32;
+  public let seatFlightAt: Float;
+  public let settleTries: Int32;
   public let seatedSlot: CName;
   public let wantsSeat: Bool;
   // Out of a seat: our movement controller goes back on at this time.
@@ -188,6 +194,9 @@ public class TandemSystem extends ScriptableSystem {
   // as one or as their V, once DrivePuppets is done with the list.
   private let m_standInPlayers: array<Uint32>;
   private let m_rebuild: array<Uint32>;
+  // Whose body was built again because no seat request would do (TandemSeats.
+  // Settle): once, until one sits or stands right.
+  public let m_seatRebuilt: array<Uint32>;
   // Players shown as Johnny (Elsewhere.reds: playing him in place), their
   // puppet built from Character.TandemJohnny.
   private let m_johnnyPlayers: array<Uint32>;
@@ -3667,6 +3676,13 @@ public class TandemSystem extends ScriptableSystem {
     }
   }
 
+  // This player's puppet built again on the next tick (Rebuild).
+  public func AskRebuild(player: Uint32) -> Void {
+    if !ArrayContains(this.m_rebuild, player) {
+      ArrayPush(this.m_rebuild, player);
+    }
+  }
+
   // Puppets to build again (a stand-in body, or their V back), the way the
   // "respawn" command does: same player, same name, a new body.
   private func Rebuild() -> Void {
@@ -4368,7 +4384,7 @@ public class TandemSystem extends ScriptableSystem {
       if EntityID.IsDefined(puppet.seatedIn) && puppet.seatedIn == car && !stays {
         let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
         if IsDefined(body) {
-          TandemVehicles.Unseat(game, body, car, puppet.seatedSlot);
+          TandemSeats.Dismount(this, puppet, body, car, puppet.seatedSlot);
         }
         puppet.seatedIn = none;
         puppet.controlled = false;
@@ -4383,6 +4399,7 @@ public class TandemSystem extends ScriptableSystem {
       this.Leave(puppet);
     }
     ArrayClear(this.m_puppets);
+    ArrayClear(this.m_seatRebuilt);
   }
 
   // The session is over, its player numbers with it: the next session may

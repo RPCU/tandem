@@ -58,6 +58,7 @@ public abstract class TandemPuppetDriving {
   public static func DriveSeat(system: ref<TandemSystem>, puppet: ref<TandemPuppet>) -> Void {
     // First: the tick its exit ends still counts as at the wheel.
     TandemSeats.HoldWheel(system, puppet);
+    TandemSeats.Settle(system, puppet);
     // A move of the engine's (into or out of its seat) whose time is up.
     if puppet.seatMoveUntil > 0.0 && system.Now() >= puppet.seatMoveUntil {
       TandemSeats.EndMove(system, puppet, false);
@@ -90,7 +91,7 @@ public abstract class TandemPuppetDriving {
     if TandemPuppetRules.ReattachDue(puppet.controlled, puppet.reattachAt, system.Now()) && !GameInstance.GetMountingFacility(system.GetGameInstance()).IsMountedToAnything(puppet.id) {
       TandemPuppetDriving.Attach(puppet, entities);
     }
-    if TandemPuppetRules.ControllerDue(mirror, puppet.controlled, TandemNative.WantsController(puppet.player), puppet.seatMoveUntil > 0.0) {
+    if TandemPuppetRules.ControllerDue(mirror, puppet.controlled, TandemNative.WantsController(puppet.player), puppet.seatMoveUntil > 0.0 || TandemSeats.InTheCar(system, puppet) || TandemSeats.InBetween(system, puppet)) {
       TandemPuppetDriving.Attach(puppet, entities);
     }
     TandemPuppetDriving.KeepBody(system, puppet, entities, mirror);

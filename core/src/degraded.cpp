@@ -133,6 +133,9 @@ constexpr Info kCatalogue[] = {
     {"seat move", Degraded, Fallback,
      "the engine's entry of a seat did not seat a player's puppet: seated again at once, popping "
      "into its seat"},
+    {"seat stuck", Degraded, Fallback,
+     "the engine would not put a player's puppet in its seat, or not take it out: its body was "
+     "built again"},
     {"scene camera missing", Degraded, Fallback,
      "a scene's camera body has no camera: our own eyes stay"},
     {"scene prop not held", Degraded, Fallback,
