@@ -665,6 +665,7 @@ void Runtime::Stop() {
     m_localSeat.reset();
     m_localVehicle.reset();
     m_seats.clear();
+    m_lastCars.clear();
     m_localTransit.reset();
     m_transits.clear();
     m_localRadios.clear();
@@ -965,19 +966,29 @@ std::optional<proto::VehicleState> Runtime::TakeLocalVehicle() {
 }
 
 void Runtime::PushRemoteSeat(const proto::Seat &seat) {
-  bool other = false;
+  bool changed = false, another = false;
   {
     std::lock_guard _(m_lock);
     auto &[changes, latest] = m_seats[seat.player];
-    other = latest.vehicle != seat.vehicle || latest.owner != seat.owner;
+    changed = latest.vehicle != seat.vehicle || latest.owner != seat.owner;
     ++changes;
     latest = seat;
+    if (seat.vehicle != 0) {
+      // Another car than the last it sat in (the same again: it got back in).
+      const std::pair car{seat.vehicle, seat.owner};
+      const auto [last, first] = m_lastCars.try_emplace(seat.player, car);
+      another = !first && last->second != car;
+      last->second = car;
+    }
   }
-  if (!other)
+  if (!changed)
     return;
   std::lock_guard _(m_tracksLock);
-  if (const auto car = m_vehicles.find(seat.player); car != m_vehicles.end())
+  if (const auto car = m_vehicles.find(seat.player); car != m_vehicles.end()) {
     car->second.SeatChanged();
+    if (another)
+      car->second.AnotherCar();
+  }
 }
 
 std::optional<proto::Seat> Runtime::RemoteSeat(proto::PlayerId player, std::uint32_t &changes) {
@@ -2934,6 +2945,7 @@ void Runtime::ForgetRemote(proto::PlayerId player) {
     m_appearances.erase(player);
     m_held.erase(player);
     m_seats.erase(player);
+    m_lastCars.erase(player);
     m_transits.erase(player);
     m_radios.erase(player);
     m_stealth.erase(player);

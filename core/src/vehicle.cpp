@@ -265,7 +265,7 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
   // by its game), or its driver out of it (SeatChanged: another car's
   // states), it is put.
   if (!m_asBefore && !m_samples.empty() &&
-      Seconds(m_samples.back().timeUs, state.timeUs) > GuessLastsS()) {
+      (m_anotherCar || Seconds(m_samples.back().timeUs, state.timeUs) > GuessLastsS())) {
     const auto guess = ReferenceAt(state.timeUs);
     const float apart = Length(Minus(state.position, guess.position));
     const float gapS = Seconds(m_samples.back().timeUs, state.timeUs);
@@ -283,7 +283,7 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
                       : gapS <= kHeardAgainS ? apart < kSnapM && Reached(last, state)
                                              : apart < kMaxBlendM;
     const bool same = near && !m_seatChanged && !TurnedOver(state.orientation, guess.orientation);
-    if (apart > kOwedMs * m_gapS && !same) {
+    if (m_anotherCar || (apart > kOwedMs * m_gapS && !same)) {
       pushed = {.restart = Restart::NewStream, .gapS = gapS, .apartM = apart};
       m_samples.clear();
       m_haveDrawn = false;
@@ -291,7 +291,8 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
     }
   }
   m_resumed = m_resumed || m_frozen;
-  m_seatChanged = m_frozen = false;
+  m_seatChanged = m_frozen = m_anotherCar = false;
+  m_heldUs = 0;
   if (!m_samples.empty()) {
     // The usual gap between states, a long one (a hitch, a loss) aside.
     const float gap = Seconds(m_samples.back().timeUs, state.timeUs);
@@ -315,6 +316,10 @@ void VehicleTrack::SeatChanged() {
   m_seatChanged = true;
   m_frozen = false;
   m_knownFromUs = std::max(m_lastRenderUs, m_samples.empty() ? 0 : m_samples.back().timeUs);
+}
+
+float VehicleTrack::StepOf(float sinceS, float stepS) {
+  return stepS >= 0.f && std::isfinite(stepS) ? stepS : std::min(sinceS, kMaxFrameS);
 }
 
 float VehicleTrack::CarryS() const {
@@ -391,7 +396,7 @@ VehicleTrack::Reference VehicleTrack::ReferenceAt(std::uint64_t renderUs) const 
   const auto &last = m_samples.back();
   ref.extrapolated = true;
   ref.fromSeq = last.seq;
-  const float ahead = Seconds(last.timeUs, renderUs);
+  const float ahead = Seconds(last.timeUs + m_heldUs, renderUs);
   const float carry = CarryS(), ease = EaseAccel();
   const float s0 = Length(last.velocity);
   if (m_samples.size() >= 2) {
@@ -443,6 +448,16 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
   m_trace.newestUs = m_samples.back().timeUs;
   for (const auto &sample : m_samples)
     m_trace.ahead += sample.timeUs > renderUs;
+  float dt = m_haveDrawn && renderUs > m_lastRenderUs ? Seconds(m_lastRenderUs, renderUs) : 0.f;
+  // Our own world stood still (its step far under the time that went by) and
+  // nothing was heard meanwhile: the driver's stood too (a player's pause
+  // menu stops every game, and each resumes some frames apart). That time
+  // is none for the copy: on from where it was, at its speed.
+  if (const float step = StepOf(dt, stepS);
+      m_samples.back().timeUs < renderUs && dt - step > kStoodS) {
+    m_heldUs += static_cast<std::uint64_t>((dt - step) * 1e6f);
+    dt = step;
+  }
   const auto ref = ReferenceAt(renderUs);
   m_trace.branch = renderUs <= m_samples.front().timeUs ? Branch::First
                    : !ref.extrapolated          ? (ref.onChord ? Branch::Chord : Branch::Cubic)
@@ -450,8 +465,6 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
                                                 : Branch::Held;
   const auto spin = Spin(ref.orientation, ReferenceAt(renderUs + kSpinProbeUs).orientation,
                          static_cast<float>(kSpinProbeUs) / 1e6f);
-  const float dt =
-      m_haveDrawn && renderUs > m_lastRenderUs ? Seconds(m_lastRenderUs, renderUs) : 0.f;
   // Put on the reference: the first frame, after a long one not drawn,
   // before the stream's first state (nothing to follow yet), or as the
   // moment passes a state the car jumped to (Jumped: a jump looks like one;
@@ -468,6 +481,12 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
     m_haveChecked = true;
   }
   jumped = jumped && m_haveDrawn;
+  // After a long frame its car is where it was, or near: from there, not put
+  // (our game stood, the driver's played again before ours).
+  if (m_haveDrawn && dt > kResetS && !jumped &&
+      Length(Minus(ref.position, m_drawnPosition)) < kMaxBlendM &&
+      !TurnedOver(ref.orientation, m_drawnOrientation))
+    dt = StepOf(dt, stepS);
   if (!m_haveDrawn || dt > kResetS || renderUs <= m_samples.front().timeUs || jumped) {
     m_owedAccel = 0.f;
     m_trace.put = !m_haveDrawn                           ? Put::First
@@ -513,7 +532,7 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
     // The frame's step as the engine timed it (the rider's world moves by
     // it on a normal frame): the motion drawn and the speed's change both
     // over it, so the bounds hold as the rider sees them.
-    const float moved = stepS >= 0.f && std::isfinite(stepS) ? stepS : std::min(dt, kMaxFrameS);
+    const float moved = StepOf(dt, stepS);
     // The pace the states show; what they showed and the bound held back
     // (m_owed) at the pace they showed it, after their pair has passed (a
     // stop within one gap: 485 m/s2 for one frame, the rest dropped to

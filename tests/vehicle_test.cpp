@@ -1211,6 +1211,66 @@ TEST_CASE("a frozen driver's car brakes and goes on with it, never put, however 
     }
 }
 
+TEST_CASE("a pause menu stops every game: the ride goes on as if it had not") {
+  // The driver opens it at 25 m/s; ours stops 60 ms later (the word's way)
+  // and draws nothing; the driver's plays again `ours` ms before or after us.
+  using Track = sync::VehicleTrack;
+  for (const float pauseS : {0.25f, 0.8f, 3.f, 60.f})
+    for (const int oursMs : {-30, 0, 40, 120}) {
+      CAPTURE(pauseS);
+      CAPTURE(oursMs);
+      const auto pauseUs = static_cast<std::uint64_t>(pauseS * 1e6f);
+      constexpr std::uint64_t kStop = 4'000'000;
+      Track track;
+      std::vector<std::pair<std::uint64_t, proto::VehicleState>> sent;
+      std::uint32_t seq = 0;
+      float x = 0.f;
+      for (std::uint64_t t = 1'000'000; t < kStop + pauseUs + 4'000'000;) {
+        sent.emplace_back(t + 20'000, At(++seq, t, x, 25.f));
+        std::uint64_t step = 33'333;
+        if (t < kStop && t + step >= kStop) {
+          for (auto again = netcode::FrozenWatch::kAfterUs; again < pauseUs;
+               again += netcode::FrozenWatch::kEveryUs)
+            sent.emplace_back(t + again + 20'000, sent.back().second);
+          step += pauseUs;
+        }
+        x += 25.f * 0.033333f;
+        t += step;
+      }
+      std::size_t heard = 0;
+      std::optional<double> last, lastSpeed;
+      double worst = 0, slowest = 99, fastest = 0, off = 0;
+      int puts = 0;
+      const auto resume =
+          static_cast<std::uint64_t>(static_cast<std::int64_t>(kStop + pauseUs) + oursMs * 1'000);
+      for (std::uint64_t now = 2'000'000; now < kStop + pauseUs + 3'500'000; now += 16'667) {
+        const bool stood = now > kStop + 60'000 && now < resume;
+        if (stood)
+          continue; // no frame of our world
+        for (; heard < sent.size() && sent[heard].first <= now; ++heard)
+          CHECK(track.Push(sent[heard].second).restart == Track::Restart::None);
+        const auto view = track.Draw(now, now - 80'000, 1.f / 60.f);
+        if (last) {
+          const double speed = (view.position.x - *last) * 60.0;
+          if (lastSpeed)
+            worst = std::max(worst, std::abs(speed - *lastSpeed));
+          slowest = std::min(slowest, speed);
+          fastest = std::max(fastest, speed);
+          lastSpeed = speed;
+          puts += track.LastTrace().put != Track::Put::None;
+        }
+        last = view.position.x;
+        if (now > resume + 1'500'000)
+          off = std::max<double>(off, track.LastTrace().offsetM);
+      }
+      CHECK(puts == 0);
+      CHECK(worst < 0.5);
+      CHECK(slowest > 20.0); // no braking worth the name
+      CHECK(fastest < 30.0);
+      CHECK(off < 0.3);
+    }
+}
+
 TEST_CASE("a frozen game that comes back elsewhere: a new stream, not a slide") {
   // A loading screen or a fast travel stops the driver's game as a freeze.
   using Track = sync::VehicleTrack;
@@ -1445,6 +1505,16 @@ TEST_CASE("a car heard again soon where it could have got to is the same car; el
   CHECK(after(corner) == Track::Restart::None);
   // Its driver out of it meanwhile: another car's states, as near.
   CHECK(after(At(0, 0, 0.6f), 800'000, true) == Track::Restart::NewStream);
+  // Its driver in another car while the one it left still rolls: the next
+  // state is that car's, however near and soon.
+  Track rolling;
+  rolling.Push(At(1, 1'000'000, 0.f, 9.f));
+  rolling.SeatChanged();
+  CHECK(rolling.Push(At(2, 1'033'000, 0.3f, 9.f)).restart == Track::Restart::None);
+  rolling.SeatChanged();
+  rolling.AnotherCar();
+  CHECK(rolling.Push(At(3, 1'100'000, 3.f)).restart == Track::Restart::NewStream);
+  CHECK(rolling.Push(At(4, 1'133'000, 3.f)).restart == Track::Restart::None);
   // Said while the states still come (the seat's message late): no matter,
   // then or at the next silence.
   Track late;

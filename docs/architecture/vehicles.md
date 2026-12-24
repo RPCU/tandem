@@ -198,6 +198,12 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     heard, the states are lost and the copy drives on for up to 1 s
     (`kLostCarryS`), then eases down at 8 m/s². A driver that leaves the car
     at speed is neither (`SeatChanged`): eased down at 8 m/s² from there.
+    One that takes another car starts a new stream at once (`AnotherCar`:
+    the car it left may still roll as the same one). A pause menu stops
+    every game: a stop of our own world with nothing heard meanwhile is no
+    time for the copy, on from where it was at its speed (`kStoodS`,
+    `m_heldUs`), and after one that ended later than the driver's it is
+    eased, under 5 m, not put.
     Over 528 freezes and losses of 0.3 to 3 s on recorded drives, those with
     a jump over 0.25 m: 0.4.0 253 (up to 60 m), untold 110 (38 m), told 34
     (32 m), every one a loss, 31 of them of 1.5 s or more at 10 m/s and over;
