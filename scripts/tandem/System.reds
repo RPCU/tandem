@@ -839,6 +839,9 @@ public class TandemSystem extends ScriptableSystem {
       this.m_elsewhere.Stop();
       this.m_elsewhere = null;
     }
+    // (Whoever is still out of our V's way would stay so in the world that
+    // stays: npc-absent-armed, 2026-12-24, left through the co-op menu.)
+    TandemVisibility.Leave(this.m_visibility, worldStays);
     this.m_visibility = null;
     if IsDefined(this.m_travel) {
       this.m_travel.Stop();

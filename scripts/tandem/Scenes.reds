@@ -944,7 +944,7 @@ public class TandemScenes {
   }
 
   // A ghost's proxy comes or goes the way the host's does: the entity's own
-  // effects, then the fade.
+  // effects, its body with them.
   private func Ghost(npc: Uint32, proxy: ref<GameObject>, show: Bool) -> Void {
     let effect: CName = n"None";
     let component = proxy.FindComponentByType(n"gamePhantomEntityComponent") as gamePhantomEntityComponent;
@@ -957,7 +957,7 @@ public class TandemScenes {
     if IsNameValid(effect) {
       GameObjectEffectHelper.StartEffectEvent(proxy, effect);
     }
-    TandemVisibility.Fade(this.m_game, proxy, show, show ? 0.2 : 0.35);
+    TandemVisibility.Absent(this.m_game, proxy, !show, false, true);
     TandemNative.Log(s"scene: ghost \(npc) \(show ? "appears" : "goes") (effect \(NameToString(effect)))");
   }
 

@@ -455,7 +455,8 @@ shares him. What was open: he is there through the Relic only.
   holds it on the host. The guest shows or hides the proxy to match, with
   the component's own effects (`teleportEndEffect` or `spawnEffect` to
   appear, `teleportStartEffect` to go: `johnny_teleport_start` is the
-  effect scenes use for his exit) and the animation system's fade. A ghost
+  effect scenes use for his exit), its body out of the way
+  (`TandemVisibility.Absent`). A ghost
   that leaves the cast goes the same way: he is not there for the host
   either.
 - His lines are voiced as inner dialog.
@@ -958,9 +959,9 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   its own copy, held back (Misty, whom the host runs: a proxy stood at her
   counter and the guest's own Misty, hidden for good with its brain off,
   carried her dialogue's talk choice, which never came up, pair-listen-vendor
-  2026-12-06), is faded rather than hidden when a scene holds it
+  2026-12-06), is kept in the world unseen rather than hidden for good when a scene holds it
   (`npcs::Lendable`) and lent to our V within 6 m (`npcs::Lend`): put
-  where the proxy stands, shown, brain on, the proxy faded out; its lines
+  where the proxy stands, shown, brain on, the proxy out of the way (`TandemVisibility.Absent`); its lines
   go under that proxy's NPC. Lent but not moved, Misty stood 3.9 m from
   the counter fixture: she meditates there on both games (her workspot,
   research `engine/story.md` §13.240), and the host's choice came up from

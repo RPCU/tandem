@@ -1,7 +1,8 @@
 // Our own NPCs held back (Npcs.reds SuppressSoon, HoldBackDue).
 public abstract class VmStubsHeldBack {
+  // (A test's own: VmScenes, tests/scripts/Ledger.reds.)
   public static func SceneSystem_GetScriptInterface() -> ref<SceneSystemInterface> {
-    return null;
+    return TandemVmGet("scenes") as SceneSystemInterface;
   }
 
   // NPC 77 is another game's of the placed entity below.

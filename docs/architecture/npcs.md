@@ -212,9 +212,9 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   character's conversation starts for a frozen guest's V only apart from
   the host and when it is no quest's: `story::RunsFrozen`,
   `conversations::KindOf`, `story.md`) is
-  faded instead, and lent to our V within 6 m (`npcs::Lend`, `LendNear`:
+  kept in the world unseen instead (`TandemVisibility.Absent`), and lent to our V within 6 m (`npcs::Lend`, `LendNear`:
   moved to where the proxy of the same record within 3 m stands unless in
-  a workspot, shown, brain on, that proxy faded out and its collision off,
+  a workspot, shown, brain on, that proxy out of the way (`Absent`),
   its lines under that proxy's NPC), given back beyond 10 m unless a scene
   holds our V (scene-replay.md §14); one within 6 m already is lent at once,
   its brain, reactions and body untouched (`Suppress`: held back first, the

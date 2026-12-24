@@ -106,6 +106,7 @@ FullscreenVendorGameController.SetTimeDilatation 3867498df985 2.51
 GameObject.OnPhysicalDestructionEvent 1ef2555cb84c 2.51
 GameObject.OnVehicleHit 91d7fdffed77 2.51
 GameObject.PlayVoiceOver d767f7e0cdb3 2.51
+GameObject.ProcessDamagePipeline fa5b5e4631aa 2.51
 GrappleBreakFreeDecisions.EnterCondition 2a6c500b5b95 2.51
 GrappleBreakFreeEvents.OnEnter 1433ba50e55f 2.51
 GrappleForceShovePreyEvents.OnEnter 0940d33433e6 2.51
@@ -247,6 +248,7 @@ QuickhacksListGameController.ApplyQuickhackSelection 73770f281644 2.51
 QuickhacksListGameController.OnQuickhackStarted ee1cf34895c2 2.51
 ReactionManagerComponent.OnReactionBehaviorStatus 6809e1d1ac7c 2.51
 ReactionManagerComponent.OnSecurityAreaCrossingPerimeter 6b8a64eb6747 2.51
+ReactionManagerComponent.OnVehicleHit 4b13aa3d1b52 2.51
 ReactionManagerComponent.ReactOnPlayerStealthStim d4a867f23db7 2.51
 ReactionManagerComponent.ShouldEventBeProcessed 512b2865d8e6 2.51
 ReactionManagerComponent.ShouldStimBeProcessed a8b93b931b0d 2.51

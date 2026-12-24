@@ -761,7 +761,12 @@ public class TandemVendors {
     let own = this.FindOwn(entity);
     let hidden = IsDefined(npcs) && IsDefined(own) && !TandemVendors.Spared(own) && npcs.Bury(own.GetEntityID());
     ArrayPush(this.m_buried, entity);
-    ArrayPush(this.m_buriedBodies, own);
+    // (One in a fight is hidden once it is over: Watch asks again.)
+    let body: ref<ScriptedPuppet> = null;
+    if hidden {
+      body = own;
+    }
+    ArrayPush(this.m_buriedBodies, body);
     TandemNative.Log(s"vendor: \(TandemNative.EntityHex(entity)) died in the session: our own copy \(hidden ? "hidden" : "is not here, or is the dead one")");
   }
 
@@ -803,9 +808,9 @@ public class TandemVendors {
       } else {
         let body = this.FindOwn(entity);
         if IsDefined(body) && body != this.m_buriedBodies[i] {
-          this.m_buriedBodies[i] = body;
           if IsDefined(npcs) && !TandemVendors.Spared(body) && npcs.Bury(body.GetEntityID()) {
-            TandemNative.Log(s"vendor: \(TandemNative.EntityHex(entity)) streamed in again: hidden (it died in the session)");
+            this.m_buriedBodies[i] = body;
+            TandemNative.Log(s"vendor: \(TandemNative.EntityHex(entity)) streamed in again, or its fight is over: hidden (it died in the session)");
           }
         }
         i += 1;
