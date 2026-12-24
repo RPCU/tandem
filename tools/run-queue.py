@@ -27,7 +27,8 @@ there, the two binaries have one core, and the checks of its deploy have
 passed (tools/checks-once.sh, where the worktree has it). One that is not
 ready is REFUSED in words and takes no game.
 
-A game that crashed, froze or no longer plays is HELD: nothing runs on it, so
+A game that crashed, froze or no longer plays, or whose run ended without
+saying why, is HELD: nothing runs on it, so
 nothing restarts it, until FILE.release-GAME exists (then removed). Every
 verdict: one line here and in DIR/results.tsv, the run's words in DIR.
 --stay: wait for new lines at the end. FILE.stop ends it after the runs that
@@ -50,6 +51,9 @@ BUILD = re.compile(rb"(?<![\w.])\d+\.\d+\.\d+\+([0-9a-f]{7,12})(?![\w.])")
 # The words of a run after which its game is evidence. On a line that says
 # so (a scenario's own first line may tell of a crash it tests).
 LOST = re.compile(r"^\s*(FAIL|harness|crash|verdict)\b.*(crash|no longer plays|game thread (is )?silent|frozen|does not tick|command not taken|hang)", re.M | re.I)
+# What the queue itself decides: a line that sets one could play on another
+# game than the one it took, the player's own at worst.
+OURS = ("TANDEM_INSTANCE", "TANDEM_PARTNER", "TANDEM_PARALLEL", "TANDEM_PREBUILT", "TANDEM_STEAM_GAME")
 MODS = "/data/Steam/steamapps/common/Cyberpunk 2077"  # Taskfile.yml's MODS_GAME_DIR
 
 Run = collections.namedtuple("Run", "key block where tree name env")
@@ -78,6 +82,9 @@ def read(path):
         env = dict(w.split("=", 1) for w in words[3:] if "=" in w)
         if len(words) < 3 or len(env) != len(words) - 3 or not re.fullmatch(r"any|pair|\w", words[0]):
             wrong.append(f"line {number}: not WHERE WORKTREE SCENARIO [KEY=VALUE...]: {line}")
+            continue
+        if set(env) & set(OURS):
+            wrong.append(f"line {number}: {', '.join(sorted(set(env) & set(OURS)))} is the queue's to set: {line}")
             continue
         seen[line] += 1
         runs.append(Run((line, seen[line]), block, words[0], tree_of(words[1]), words[2], env))
@@ -187,8 +194,8 @@ class Queue:
             return False
         try:
             why = not_ready(run)
-        except (OSError, subprocess.SubprocessError) as error:
-            why = str(error)
+        except Exception as error:  # any: this thread's end would leave the queue waiting for ever
+            why = f"{type(error).__name__}: {error}"
         with self.lock:
             self.ready[run.key] = why
             if why:
@@ -208,7 +215,8 @@ class Queue:
     def play(self, run, games):
         kept = self.out / f"{time.strftime('%H%M%S')}-{run.name}-{''.join(games)}.txt"
         env = {**os.environ, "TANDEM_PREBUILT": "1", "TANDEM_INSTANCE": games[0], **run.env}
-        env.pop("TANDEM_PARTNER", None)
+        for name in ("TANDEM_PARTNER", "TANDEM_PARALLEL", "TANDEM_STEAM_GAME"):
+            env.pop(name, None)
         if len(games) > 1:
             env["TANDEM_PARTNER"] = games[1]
         else:
@@ -219,7 +227,10 @@ class Queue:
         text = kept.read_text(errors="replace")
         failed = next((line.strip() for line in text.splitlines() if line.lstrip().startswith("FAIL:")), "")
         verdict = "PASS" if status == 0 else "STAGING" if "STAGING FAILED" in text else "FAIL"
-        lost = status != 0 and LOST.search(text)
+        found = LOST.search(text) if status else None
+        lost = found.group(0).strip() if found else ""
+        if status and not failed and verdict != "STAGING":
+            lost = lost or f"it ended ({status}) without a FAIL line: nobody knows how its game stands"
         with self.lock:
             for game in games:
                 del self.busy[game]
@@ -232,7 +243,7 @@ class Queue:
                 ran.write(run.key[0] + "\n")
             self.report(run, "+".join(games), verdict, time.time() - start, f"{failed[:200]} [{kept.name}]")
             if lost:
-                say(f"HELD {'+'.join(games)}: the game is evidence ({lost.group(0).strip()[:120]}); nothing restarts it. To go on: touch {self.aside('.release-' + games[0])}")
+                say(f"HELD {'+'.join(games)}: the game is evidence ({lost[:120]}); nothing restarts it. To go on: touch {' '.join(str(self.aside('.release-' + g)) for g in games)}")
             self.lock.notify_all()
 
     def released(self):
@@ -289,9 +300,12 @@ def main():
     parser.add_argument("--stay", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     options = parser.parse_args()
+    games = options.games.split(",")
+    if len(games) > 2 or len(set(games)) != len(games) or not all(re.fullmatch(r"[a-z]", g) for g in games):
+        parser.error("--games: one or two test instances (a,c), never the player's own game")
     out = options.out or options.file.with_name(options.file.name + ".out")
     out.mkdir(parents=True, exist_ok=True)
-    sys.exit(Queue(options.file, options.games.split(","), out, options.dry_run).run(options.stay))
+    sys.exit(Queue(options.file, games, out, options.dry_run).run(options.stay))
 
 
 if __name__ == "__main__":
