@@ -229,6 +229,11 @@ public class TandemTraffic {
   private let m_you: Uint32;
   // Vehicles that are a player's car now (ours too): never shared again.
   private let m_taken: array<EntityID>;
+  // Cars of our own world that were some shared car's body, and where that
+  // one was parked (TandemCar.spot): moved since, each is announced again as
+  // the car of that spot.
+  private let m_spotBodies: array<EntityID>;
+  private let m_spots: array<EntityID>;
   private let m_adopted: array<ref<TandemAdopted>>;
   private let m_evicted: array<ref<TandemEvicted>>;
   private let m_retired: array<ref<TandemRetired>>;
@@ -369,6 +374,7 @@ public class TandemTraffic {
       && entity != system.m_ownCar {
       ArrayRemove(this.m_taken, entity);
     }
+    this.ForgetSpot(entity);
     // It has left (Leaves): its id may be another car's within the second.
     ArrayRemove(this.m_leaving, entity);
     let i = ArraySize(this.m_live) - 1;
@@ -543,6 +549,8 @@ public class TandemTraffic {
     TandemNative.Log(s"street: session over: \(kept) vehicle(s) of ours on bodies we spawned left over to go, \(ArraySize(spawned)) spawned vehicle bodies in all");
     ArrayClear(this.m_cars);
     ArrayClear(this.m_taken);
+    ArrayClear(this.m_spotBodies);
+    ArrayClear(this.m_spots);
     // (the next session notes the vehicle our V sits in again: Tick)
     this.m_mountNoted = false;
     ArrayClear(this.m_adopted);
@@ -1155,7 +1163,7 @@ public class TandemTraffic {
     let i = 0;
     while i < ArraySize(this.m_live) {
       let vehicle = this.m_live[i];
-      if this.m_liveRecords[i] == car.record && IsDefined(vehicle) && TandemTrafficRules.AdoptsOwn(this.ApartOf(car, this.m_livePlaces[i], at), car.claimed, (car.flags & 1) != 0) {
+      if this.m_liveRecords[i] == car.record && IsDefined(vehicle) && TandemTrafficRules.AdoptsOwn(this.ApartOf(car, vehicle.GetEntityID(), this.m_livePlaces[i], at), car.claimed, (car.flags & 1) != 0) {
         let id = vehicle.GetEntityID();
         let free = !IsDefined(this.FindBody(id)) && !ArrayContains(this.m_taken, id) && !entities.IsManaged(id) && this.StandsParked(vehicle, id);
         let body = TandemTraffic.Body(this.m_game, id);
@@ -1170,11 +1178,63 @@ public class TandemTraffic {
     return false;
   }
 
-  // How far our own copy at `there` is from the car standing at `at`: none
-  // at all where that car was parked as its game announced it, wherever it
-  // was moved since (each world has its own copy at that spot).
-  private func ApartOf(car: ref<TandemCar>, there: Vector4, at: Vector4) -> Float {
-    return TandemTrafficRules.AtSpot(car.spot, there.X, there.Y, there.Z) ? 0.0 : Vector4.Distance(there, at);
+  // How far our own copy `id` at `there` is from the car standing at `at`:
+  // none at all where that car was parked as its game announced it, wherever
+  // it was moved since (each world has its own copy at that spot; a placed
+  // one goes by its own id, the same in every game).
+  private func ApartOf(car: ref<TandemCar>, id: EntityID, there: Vector4, at: Vector4) -> Float {
+    let same = EntityID.IsDefined(id) && car.spot == id;
+    return same || TandemTrafficRules.AtSpot(car.spot, there.X, there.Y, there.Z) ? 0.0 : Vector4.Distance(there, at);
+  }
+
+  // A car of our own world is the body of the one parked at `spot`.
+  private func NoteSpot(body: EntityID, spot: EntityID) -> Void {
+    if !EntityID.IsDefined(spot) || ArrayContains(this.m_spotBodies, body) || GameInstance.GetDynamicEntitySystem().IsManaged(body) {
+      return;
+    }
+    if ArraySize(this.m_spotBodies) >= 256 {
+      ArrayErase(this.m_spotBodies, 0);
+      ArrayErase(this.m_spots, 0);
+    }
+    ArrayPush(this.m_spotBodies, body);
+    ArrayPush(this.m_spots, spot);
+  }
+
+  // One that left our world: its id may be another car's within the second
+  // (the crowd gives them again), which stands at a spot of its own.
+  private func ForgetSpot(body: EntityID) -> Void {
+    let i = ArrayFindFirst(this.m_spotBodies, body);
+    if i >= 0 {
+      ArrayErase(this.m_spotBodies, i);
+      ArrayErase(this.m_spots, i);
+    }
+  }
+
+  // Those gone from our world (Check): one that streams in again stands at
+  // its spot, and an id may be another's by then.
+  private func ForgetSpots() -> Void {
+    let i = ArraySize(this.m_spotBodies) - 1;
+    while i >= 0 {
+      if !IsDefined(GameInstance.FindEntityByID(this.m_game, this.m_spotBodies[i])) {
+        ArrayErase(this.m_spotBodies, i);
+        ArrayErase(this.m_spots, i);
+      }
+      i -= 1;
+    }
+  }
+
+  // What a car of ours is announced as: a placed one by its own id, the same
+  // in every game; one parked by its spot (traffic::SpotId), the one it was
+  // first known by if it was moved since: each world has its own copy there.
+  private func SpotOf(body: EntityID, parked: Bool, at: Vector4) -> EntityID {
+    if EntityID.IsStatic(body) {
+      return body;
+    }
+    let i = ArrayFindFirst(this.m_spotBodies, body);
+    if parked && i >= 0 {
+      return this.m_spots[i];
+    }
+    return parked ? TandemTrafficRules.SpotId(at.X, at.Y, at.Z) : EntityID.FromHash(0ul);
   }
 
   // A car of our own world that streamed in where a body we spawned stands
@@ -1198,7 +1258,7 @@ public class TandemTraffic {
       let old = car.record == record ? TandemTraffic.Body(this.m_game, car.body) : null;
       if car.record == record && this.GivesWay(car, old) {
         let at = car.mine ? old.GetWorldPosition() : this.Spot(car);
-        if TandemTrafficRules.TakesOver(car.mine, car.claimed || ArrayContains(this.m_taken, car.body), car.seated, car.flags, car.health, this.ApartOf(car, there, at)) {
+        if TandemTrafficRules.TakesOver(car.mine, car.claimed || ArrayContains(this.m_taken, car.body), car.seated, car.flags, car.health, this.ApartOf(car, id, there, at)) {
           this.TakeOver(car, vehicle, old);
           return true;
         }
@@ -1256,6 +1316,7 @@ public class TandemTraffic {
       let turn = old.GetWorldOrientation();
       this.Unyield(car);
       car.body = vehicle.GetEntityID();
+      this.NoteSpot(car.body, car.spot);
       // The spawned one first: two bodies in one place collide and burn.
       TandemEntities.Delete(old.GetEntityID());
       // Where it stands now, if it was moved.
@@ -1279,6 +1340,7 @@ public class TandemTraffic {
     car.goneSince = 0.0;
     car.goneTries = 0;
     car.reclaimed = true;
+    this.NoteSpot(id, car.spot);
     this.BecomeProxy(car, body);
   }
 
@@ -2129,6 +2191,7 @@ public class TandemTraffic {
   // spawned; a proxy its owner no longer shares goes; a proxy whose body is
   // gone (streamed out, our fast travel) is spawned again.
   private func Check() -> Void {
+    this.ForgetSpots();
     this.ForgetLeft();
     // Our world rebuilt (a fast travel, a respawn, a time skip; as the NPCs'
     // check, Npcs.reds): the bodies it took with it come back as the first
@@ -2792,11 +2855,9 @@ public class TandemTraffic {
     known.z = at.Z;
     known.turn = vehicle.GetWorldOrientation();
     ArrayPush(this.m_cars, known);
-    // A placed vehicle is named by its own id: the same in every game.
-    // One parked, by its spot (traffic::SpotId): each world has its own
-    // copy there, known by it once this one was moved.
-    let entity = EntityID.IsStatic(body) ? body : (known.flags & 1) != 0 ? TandemTrafficRules.SpotId(at.X, at.Y, at.Z) : EntityID.FromHash(0ul);
+    let entity = this.SpotOf(body, (known.flags & 1) != 0, at);
     known.spot = entity;
+    this.NoteSpot(body, entity);
     TandemStreet.SendSpawn(known.id, known.record, known.appearance, entity, at, vehicle.GetWorldOrientation(), known.flags, racer);
     return known;
   }
