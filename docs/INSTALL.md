@@ -614,7 +614,7 @@ unaffected.
   UDP on private networks), or (without a relay) the router does not
   forward UDP 27450. Test on the same network first.
 - "the session is full": a session holds four players.
-- "No game has the code …", "no game answers this join code": ask the host
+- "No game has the code …", "no game answers this code": ask the host
   for the code their panel shows now.
 - "their game is not open to you now (invite only, or full): ask them for
   a code": the host's campaign is invite only.
@@ -622,7 +622,7 @@ unaffected.
   codes; wait.
 - "Joining by code needs a relay": your `tandem.ini` has an empty
   `relay =`. Write the same `relay = …` as the host and restart the game.
-- "the server that finds games did not answer": you are offline, the relay
+- "no answer from the server that finds games": you are offline, the relay
   is down or your network blocks UDP; try again later, or play by address.
 
 ### Version mismatches between players

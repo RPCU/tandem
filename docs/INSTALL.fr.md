@@ -622,7 +622,7 @@ n'est pas touché.
 - « Rejoindre par code demande un relais » : votre `tandem.ini` a un
   `relay =` vide. Écrivez le même `relay = …` que l'hôte et relancez le
   jeu.
-- « le serveur qui trouve les parties n'a pas répondu » : vous êtes hors
+- « le serveur qui trouve les parties ne répond pas » : vous êtes hors
   ligne, le relais est arrêté ou votre réseau
   bloque l'UDP ; réessayez plus tard, ou jouez par adresse.
 

@@ -181,9 +181,10 @@ public class TandemSettings {
   // A guest's status line: the host's rules, read only ("Host's rules: enemy
   // health x1.6, detection x1.2, level gap 8, friendly fire off").
   public static func HostRulesLine(english: Bool) -> String {
-    let line = TandemText.FE(english, "Rule-EnemyHealth", TandemSettings.Shown("enemy_scaling_health", TandemSettings.Value("enemy_scaling_health"), english));
-    line += ", " + TandemText.FE(english, "Rule-Detection", TandemSettings.Shown("stealth_scaling", TandemSettings.Value("stealth_scaling"), english));
-    line += ", " + TandemText.FE(english, "Rule-LevelGap", TandemSettings.Shown("level_gap", TandemSettings.Value("level_gap"), english));
+    let gap = TandemSettings.Value("level_gap");
+    let line = TandemText.FE(english, "Rule-EnemyHealth", TandemSettings.Number("enemy_scaling_health", TandemSettings.Value("enemy_scaling_health")));
+    line += ", " + TandemText.FE(english, "Rule-Detection", TandemSettings.Number("stealth_scaling", TandemSettings.Value("stealth_scaling")));
+    line += ", " + TandemText.FE(english, "Rule-LevelGap", Equals(gap, "off") ? TandemText.T(english, "Settings-NoLimit") : gap);
     line += ", " + TandemText.FE(english, "Rule-FriendlyFire", TandemText.T(english, TandemFight.FriendlyFire() ? "Common-On" : "Common-Off"));
     return TandemText.FE(english, "Status-HostRules", line);
   }
@@ -215,20 +216,28 @@ public class TandemSettings {
     return Equals(key, "enemy_scaling_health") || Equals(key, "stealth_scaling");
   }
 
-  // A value in words: a multiplier for two players, a number of levels as it
-  // is, a choice's text (one of none of its choices, tandem.ini edited by
-  // hand: as written).
-  private static func Shown(key: String, value: String, opt english: Bool) -> String {
-    if TandemSettings.IsTimes(key) {
-      return TandemSettings.Times(key, value, 2);
-    }
+  // A value's text key, "" for a number (a choice of none of ours,
+  // tandem.ini edited by hand: as written, too).
+  private static func ChoiceText(key: String, value: String) -> String {
     if TandemSettings.Kind(key) == 3 {
-      return Equals(value, "off") ? TandemText.T(english, "Settings-NoLimit") : value;
+      return Equals(key, "level_gap") && Equals(value, "off") ? "Settings-NoLimit" : "";
     }
     let values = TandemSettings.Choices(key);
     let texts = TandemSettings.ChoiceTexts(key);
     let i = ArrayFindFirst(values, value);
-    return i < 0 ? value : TandemText.T(english, texts[i]);
+    return i < 0 ? "" : texts[i];
+  }
+
+  // A number as the page writes it: a multiplier for two players, else as
+  // it is.
+  private static func Number(key: String, value: String) -> String {
+    return TandemSettings.IsTimes(key) ? TandemSettings.Times(key, value, 2) : value;
+  }
+
+  // A value in words.
+  private static func Shown(key: String, value: String) -> String {
+    let text = TandemSettings.ChoiceText(key, value);
+    return StrLen(text) > 0 ? TandemText.Get(text) : TandemSettings.Number(key, value);
   }
 
   // What the value is, in words.

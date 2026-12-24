@@ -627,8 +627,8 @@ public class TandemVmTestCoopMenu {
     TandemVmSetStr("relayCode", "K7Q-2M9");
     let plain = TandemCoop.StatusLines(true);
     TandemVmEqualStr(plain[0], "Your game is open to friends", "hosting: no port");
-    TandemVmEqualStr(plain[2], "Seen by someone else? More options, New join code gives another", "how to change it");
-    TandemVmEqualStr(plain[1], "Your friends type this code in Co-op, Join a game", "what the code is for");
+    TandemVmEqualStr(plain[2], "Seen by others? More options, New join code changes it", "how to change it");
+    TandemVmEqualStr(plain[1], "Friends type it in Co-op, Join a game", "what the code is for");
     let details = TandemCoop.StatusLines(true, true);
     TandemVmEqualStr(details[0], "Hosting on port 7777", "More options: the port");
     TandemVmEqualStr(details[1], "Join code: K7Q-2M9", "and the code");
