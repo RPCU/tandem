@@ -42,9 +42,7 @@ public abstract class VmStubsPillion {
     return null;
   }
 
-  public static func TandemNative_EngineOn(feature: String) -> Bool {
-    return true;
-  }
+  // TandemNative_EngineOn: ReviveDown.reds (the bike seat on).
 
   public static func VehicleObject_GetRecord() -> wref<Vehicle_Record> {
     return null;
