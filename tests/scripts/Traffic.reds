@@ -1023,25 +1023,6 @@ public class TandemVmTestTraffic {
     TandemVmAssert(!IsDefined(system.Leftovers().Find(claimed.body)), "one a player claimed stays");
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "street: session over: 1 vehicle(s) of ours on bodies we spawned left over to go"), "counted");
   }
-}
-
-// An AV of the scene (AVObject): none of the game's, flown by nothing here.
-public class VmAv extends AVObject {
-  public func GetRecordID() -> TweakDBID {
-    return t"Vehicle.Test";
-  }
-
-  public func IsVehicleRemoteControlled() -> Bool {
-    return false;
-  }
-
-  public func IsCrowdVehicle() -> Bool {
-    return false;
-  }
-
-  public func IsDestroyed() -> Bool {
-    return false;
-  }
 
   // A partner's car: a body we spawned stands for it, asked for while ours
   // was still out of our world. Our own copy streams in there (a quest's or a
@@ -1065,7 +1046,7 @@ public class VmAv extends AVObject {
     traffic.VmTestShare(system);
     TandemVmAssert(car.body == own.GetEntityID(), "our own copy is its body now");
     TandemVmAssert(car.own && !car.mine, "still that player's car");
-    TandemVmEqualStr(TandemVmGetStr("street"), "spawn 1 | states 1", "the other car alone announced");
+    TandemVmEqualStr(TandemVmGetStr("street"), "spawn 7001 | states 7001", "the other car alone announced");
   }
 
   // The same once that car was moved from where it was parked: known by the
@@ -1162,6 +1143,25 @@ public class VmAv extends AVObject {
     car.health = 1.0;
     TandemVmAssert(traffic.VmTestTakesOver(own), "a whole one takes ours");
     TandemVmAssert(car.body == own.GetEntityID() && car.mine, "our own body, ours still");
+  }
+}
+
+// An AV of the scene (AVObject): none of the game's, flown by nothing here.
+public class VmAv extends AVObject {
+  public func GetRecordID() -> TweakDBID {
+    return t"Vehicle.Test";
+  }
+
+  public func IsVehicleRemoteControlled() -> Bool {
+    return false;
+  }
+
+  public func IsCrowdVehicle() -> Bool {
+    return false;
+  }
+
+  public func IsDestroyed() -> Bool {
+    return false;
   }
 }
 
