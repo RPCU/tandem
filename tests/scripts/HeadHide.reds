@@ -94,12 +94,17 @@ public class TandemVmTestHeadHide {
     for name in ["MorphTargetSkinnedMesh1265", "MorphTargetSkinnedMesh6675", "he_000_pma__basehead", "heb_000_pma__basehead_morph", "morph_m__tattoo_07", "beard", "beard_shadow_01", "i1_000_pma__morphs_earring_04"] {
       TandemVmAssert(TandemSpectate.IsHeadPart(name, true), name);
     }
-    for name in ["hh_045_ma__short_spiked", "h1_012_ma_hat", "h2_001_helmet", "t0_000_pma_base__full_seamfix"] {
+    for name in ["hh_045_ma__short_spiked", "h1_012_ma_hat", "h2_001_helmet", "t0_000_pma_base__full_seamfix", "short", "long", "long2", "buzz", "dreads", "pma_dec", "f1_pma_glasses__gogles_shadow", "i1_020_pma_neck__goggles6842"] {
       TandemVmAssert(TandemSpectate.IsHeadPart(name, false), name);
       TandemVmAssert(!TandemSpectate.IsBodyPart(name), name + ": not the body's");
     }
     for name in ["l1_048_ma_shorts__boxers", "left_arm", "s1_004_ma_boots", "g1_001_ma_gloves", "i0_000_pwa_base__nipple", "a0_003_ma__mantisblade_left", "torso"] {
       TandemVmAssert(!TandemSpectate.IsHeadPart(name, false), name);
+    }
+    // Worn on the body, under names with no area: the check knows them.
+    for name in ["i1_133_pma_full__tactical_gear_baton", "i1_114_pwa_neck__dogtag_johnny1520", "SkinnedMesh0612", "cuff", "shadowmesh"] {
+      TandemVmAssert(!TandemSpectate.IsHeadPart(name, false), name);
+      TandemVmAssert(TandemSpectate.IsBodyPart(name), name + ": the body's");
     }
   }
 

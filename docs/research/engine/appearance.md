@@ -402,6 +402,15 @@ t0_000_pwa_base__full_seamfix MorphTargetSkinnedMesh2004 …`. [2.51-tested]
   `a0_…` nails and `MorphTargetSkinnedMesh0531` (`TPP_Body`). No other name
   of the 464 read is on the wrong side of "a morph target mesh not of the
   body's names, an `h…_` name or the seam is the head's". [2.51-offline]
+- **A garment's meshes are on the puppet's own body, not on the item's**
+  (`optics-look`: a cap's hair, `short`, among them). [2.51-tested] Every
+  `.app` of the clothing factories read (`base` and `ep1`
+  `factories\items\clothing.csv`, up to twelve appearances of each): caps, hats
+  and scarves (`h1_*.app`) bring the hair that shows under them, named
+  `short`, `long`, `long2`, `buzz`, `dreads`; facewear has `f1_…_shadow`,
+  `{pma,pwa}_dec` and one `i1_020_{pma,pwa}_neck__goggles`. On the body under
+  names with no area: `i1_…` gear, `SkinnedMeshNNNN` (trousers, boots,
+  jackets), `cuff`, `shadowmesh`. [2.51-offline]
 - **Seen**: a partner's eyes with those names left out of the hide: walking,
   two eyelid rims and a strip of the face from inside, its skin culled from
   behind (`optics2`). That they are the head's mesh is inferred, not

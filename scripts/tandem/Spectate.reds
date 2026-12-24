@@ -974,6 +974,9 @@ public class TandemSpectate {
   // game's area prefixes (t torso, l legs, a arms, s shoes, g gloves, n
   // nails, each with its layer: t0_, tx_, l1_…; i0_ the body's details), and
   // those with a name of another sort in the creator's bodies and arms.
+  // Worn on it too: i1_ gear (harnesses, dog tags, bottles; the creators'
+  // piercings, …__morphs_…, and goggles are the head's), and the few meshes
+  // of trousers, boots and coats with no area in their name.
   // The strip of skin under the neck (…_seamfix) is the head's: its .app's.
   public static func IsBodyPart(name: String) -> Bool {
     let lower = StrLower(name);
@@ -981,8 +984,9 @@ public class TandemSpectate {
       return false;
     }
     let area = StrFindFirst(lower, "_") == 2 && StrContains("tlasgn", StrLeft(lower, 1));
-    let others = ["morphtargetskinnedmesh0531", "left_arm", "right_arm"];
-    return area || StrBeginsWith(lower, "i0_") || StrBeginsWith(lower, "fx_") || ArrayContains(others, lower);
+    let gear = StrBeginsWith(lower, "i1_") && !StrContains(lower, "morphs") && !StrContains(lower, "goggles");
+    let others = ["morphtargetskinnedmesh0531", "left_arm", "right_arm", "cuff", "shadowmesh"];
+    return area || gear || StrBeginsWith(lower, "skinnedmesh") || StrBeginsWith(lower, "i0_") || StrBeginsWith(lower, "fx_") || ArrayContains(others, lower);
   }
 
   // A mesh of a V's head. What a creator's option puts on the face is a
@@ -991,18 +995,25 @@ public class TandemSpectate {
   // names that say nothing ("MorphTargetSkinnedMesh7243" is the head): each
   // one that is not the body's is the head's. The others (hair, headgear) go
   // by name: the game's h prefixes (h0_ head, h1_ headgear, hh_ hair, heb_
-  // brows…) or a word. Every option of both creators read offline: research
-  // appearance.md §13.516.
+  // brows…), f1_ (what is worn on the face), a word, or the names of the
+  // hair a hat brings with it ("short": the cap's, on the puppet's own body
+  // and not on the item: optics-look, 2026-12-24). Every option of both
+  // creators and every garment of V read offline: research appearance.md
+  // §13.516.
   public static func IsHeadPart(name: String, morph: Bool) -> Bool {
     let lower = StrLower(name);
     if TandemSpectate.IsBodyPart(lower) {
       return false;
     }
     let end = StrFindFirst(lower, "_");
-    if morph || StrContains(lower, "seamfix") || (StrBeginsWith(lower, "h") && (end == 2 || end == 3)) {
+    if morph || StrContains(lower, "seamfix") || (StrBeginsWith(lower, "h") && (end == 2 || end == 3)) || StrBeginsWith(lower, "f1_") {
       return true;
     }
-    for word in ["head", "hair", "beard", "eyes", "eyebrow", "teeth", "face", "glasses", "mask"] {
+    let underHat = ["short", "long", "long2", "buzz", "dreads", "pma_dec", "pwa_dec"];
+    if ArrayContains(underHat, lower) {
+      return true;
+    }
+    for word in ["head", "hair", "beard", "eyes", "eyebrow", "teeth", "face", "glasses", "goggles", "mask"] {
       if StrContains(lower, word) {
         return true;
       }
