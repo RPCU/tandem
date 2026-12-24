@@ -27,11 +27,12 @@ constexpr std::uint64_t kPingIntervalUs = 500'000;
 constexpr std::uint64_t kRttForgetUsPerPing = 200;
 // A guest's first clock (m_lateWelcome): an answer that took longer than this
 // from our question says the host's time worse than kClockJumpUs, which no
-// later correction would slew in. Asked again this often (the referee's
-// pings a second at most), until this long after the Welcome, when the best
+// later correction would slew in. Asked again this often (pings are
+// reliable: those a lost one holds up come at once, with the next ones, and
+// all count in the referee's pings a second), until this long after the Welcome, when the best
 // answer so far does, or this long, when none came at all.
 constexpr std::uint64_t kClockTrustUs = 2 * Endpoint::kClockJumpUs;
-constexpr std::uint64_t kClockAskUs = 200'000;
+constexpr std::uint64_t kClockAskUs = 300'000;
 constexpr std::uint64_t kClockBestUs = 1'000'000, kClockGiveUpUs = 3'000'000;
 // What the host says before we are in, kept at most (m_early).
 constexpr std::size_t kEarlyMost = 4096;
