@@ -6,6 +6,7 @@ peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')"
 expect 'joined \(player [0-9]+' 20
 # (Its round: a spot, the nearest shared NPC, the same as a danger, a rest.)
 expect 'comms: showing ping [0-9]+ of tandem-peer .* on the entity' 60
+happened "$(since | grep -cE 'comms: showing ping [0-9]+ of tandem-peer .* on the entity' || true)" "mark of the partner's on an enemy"
 expect 'comms: ping [0-9]+ heard from its entity \(quickhack_ping, [0-9]+ m\)' 5
 # Others to compare by ear, each on the next round.
 for sound in quickhack_reboot_optics dev_surveillance_camera_detect; do

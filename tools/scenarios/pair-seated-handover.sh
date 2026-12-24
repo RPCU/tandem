@@ -39,7 +39,7 @@ pause 20 # settle: the partner's entries follow; a jump would take one out withi
 handed=$(since | sed -nE 's/.*regions: npc ([0-9]+) is now run by player 2 .*/\1/p' | sort -u)
 both=$(comm -12 <(printf '%s\n' "$seated") <(printf '%s\n' "$handed") | tr '\n' ' ')
 note "handed over of those: ${both:-none}"
-[ -n "$both" ] || fail "not decided: none of the seated NPCs was handed over by the skip"
+happened "$(wc -w <<<"$both")" 'seated NPCs handed over by the skip'
 staged
 reject 'npc anims: proxy [0-9]+ left workspot [0-9]+ [0-9.]+ s after its jump'
 reject 'npc anims: proxy [0-9]+ has no workspot component \([0-9]+ of another name\)'

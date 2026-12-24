@@ -35,6 +35,7 @@ texts_apart bar name
 shot revive-countdown
 # Four readings of the line itself, 12 s apart: each less than the one
 # before, by the time between them (3 s at most off: a query's round trip).
+happened "$(since | grep -c 'revive: our V is down (revivable)' || true)" 'time our V was down with nobody reviving it'
 last='' read_at=0
 for _ in 1 2 3 4; do
   query line revive note
