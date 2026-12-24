@@ -341,8 +341,10 @@ for where in "$box/foreign" "$box/tree/build/linux/peer"; do
   printf '#!%s\necho "$$" >>"%s/started"\nwhile sleep 0.2; do :; done\n' "$shell" "$where" >"$where/tandem-peer"
   chmod +x "$where/tandem-peer"
 done
-# (Marked as another game's: beside every run from here to the end.)
-TANDEM_PEER_OF=a TANDEM_INSTANCE=a "$box/foreign/tandem-peer" join 192.0.2.1:27450 &
+# (Marked as another game's: beside every run from here to the end. Never a
+# real one's name: from outside, this box can be looked into, and the real
+# a's harness, seeing one marked as its own, stopped it, 2026-12-24 07:09.)
+TANDEM_PEER_OF=fake-b TANDEM_INSTANCE=fake-b "$box/foreign/tandem-peer" join 192.0.2.1:27450 &
 foreign+=($!)
 check meets-mock 'mock player: join' '^  PASS \('
 own=$(cat "$box/tree/build/linux/peer/started")
