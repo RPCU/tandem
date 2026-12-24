@@ -635,8 +635,10 @@ helps:
   (`STAGING FAILED`), never a pass; after a miss it is a failure all the
   same. Count the occasion, never the effect: 0 "nodes switched" would call a
   fault of the mod the staging's, so the effect has an `expect` of its own
-  (no occasion: no verdict; an occasion without the effect: a failure). A
-  pass without one
+  (no occasion: no verdict; an occasion without the effect: a failure). Nor
+  count what our own command says as it asks for a thing the game shows:
+  "1 tutorial shown" was said with no popup up (2026-12-24). Wait for the
+  game's own sign of it, then count. A pass without one
   says "its subject is not counted". (2026-12-24: one passed on 0 switched,
   one on a blocked view.) `task scenarios:check` warns about a scenario
   without it; `tools/scenarios-happened.known` holds the older ones and only

@@ -14,7 +14,7 @@ metres() {
   awk -v a="$1" -v b="$2" 'BEGIN { split(a, p, " "); split(b, q, " ")
     printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }'
 }
-menus=0 # opened by one player while the other's game was measured
+menus=0 # whose slow motion was asked while the other's game was measured
 # held partner|ours MENU SECONDS LEAST car|walker: under that player's MENU, its
 # car or its walker goes LEAST metres or more on the other game in 2 s, and
 # its own world keeps its speed.
@@ -139,7 +139,7 @@ expect 'pause: world paused \(1 player' 10
 pgame key 1 >/dev/null
 expect_partner 'pause: our pause menu closed' 10
 expect 'pause: world resumed' 10
-happened "$menus" 'menus opened by one player, the other'"'"'s game measured'
+happened "$menus" 'times a menu'"'"'s slow motion was asked, the other'"'"'s game measured'
 cmd god off
 pcmd god off
 reject 'watchdog: game thread silent'

@@ -19,13 +19,14 @@ slowed='' screens=0
 # after the HUD hides). A slowed world is noted in $slowed, not failed yet: the
 # screens after it are measured too.
 screened() {
-  local who=$1 say=pcmd says=expect_partner here there
-  if [ "$who" = ours ]; then say=cmd says=expect; fi
+  local who=$1 say=pcmd says=expect_partner waits=pawait here there
+  if [ "$who" = ours ]; then say=cmd says=expect waits=await; fi
   shift
   mark
   pmark
   $say "$@"
-  $says "vendor: the shop's screen is up" 15
+  # (Up as the game's own screen says it, not as we ask: none, no verdict.)
+  $waits "vendor: the shop's screen is up" 15 >/dev/null || happened 0 "of $who's $*: no screen came"
   screens=$((screens + 1))
   pause 4 # settle: what the screen sets late, set (time-based, above)
   cmd time speed
