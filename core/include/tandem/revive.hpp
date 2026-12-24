@@ -358,16 +358,17 @@ std::int32_t Outline(std::int32_t life);
 // of ours, theirs is upright only over `kUprightHips`, so that hips about the
 // limit do not go in and out of ours.
 // Measured in the golden traces (our own V's poses while down, 2026-12-24):
-// hips 0.13 once it lies, 0.17 at most (in a car), at 0.5 0.46 to 0.48 s after
-// the fall began, 0.91 s at the latest; one session's stayed at 0.83 for the
-// 12.8 s it was down.
+// hips 0.13 once it lies, 0.17 at most (in a car), under 0.25 at 0.9 s of a
+// fall, 1.4 s at the latest; one session's stayed at 0.83 for the 12.8 s it
+// was down. A crouch is 0.54 to 0.57 there (40 poses), and about 0.37 when low
+// (0.35 m, docs/research/pose-streaming.md): one that sticks is no lying V.
 // `base\workspots\common\ground\
 // generic__lie_ground_lean_back__knockdown__01.workspot` (generic male and
 // female average sets), its path hashed as the game hashes it.
 inline constexpr float kPoseMissing = 0.5f;
 inline constexpr float kFallFor = 2.f;
-inline constexpr float kLyingHips = 0.5f;
-inline constexpr float kUprightHips = 0.65f;
+inline constexpr float kLyingHips = 0.25f;
+inline constexpr float kUprightHips = 0.32f;
 inline constexpr std::uint64_t kDownedWorkspot = 0xdf2ff8afb6a50a0eull;
 std::uint64_t DownedPose(std::int32_t life, bool seated, const PoseSeen &pose, float downFor,
                          bool lying);
