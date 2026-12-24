@@ -60,6 +60,52 @@ public class TandemVmCost {
     TandemVmCost.NpcShare(300);
   }
 
+  // The same with 75 of its own, at a corner a partner runs: 100 people more
+  // the world places there, each with a stand-in of the partner's here, ours
+  // held back (from the twelfth round as the engine's fade holds them).
+  public static func TestCostStandIns() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    TandemVmSetInt("scaling", 1);
+    TandemVmSetInt("covered", 0);
+    TandemVmSetInt("one entry", 0);
+    TandemVmSetInt("note held", 1);
+    TandemVmSetInt("cost stand-ins", 1);
+    TandemVmSet("system:PlayerDevelopmentSystem", new PlayerDevelopmentSystem());
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    let i = 0;
+    while i < 75 {
+      VmScene.Npc(20000ul + Cast<Uint64>(i), t"Character.Test", new Vector4(Cast<Float>(i % 15) * 5.0 - 80.0, Cast<Float>(i / 15) * 8.0, 0.0, 1.0));
+      i += 1;
+    }
+    i = 0;
+    while i < 100 {
+      let at = new Vector4(Cast<Float>(i % 20) * 4.0 + 5.0, Cast<Float>(i / 20) * 8.0 - 20.0, 0.0, 1.0);
+      VmScene.Npc(4294985000ul + Cast<Uint64>(i), t"Character.Test", at).vmHighLevel = gamedataNPCHighLevelState.Relaxed;
+      VmScene.Npc(40000ul + Cast<Uint64>(i), t"Character.Test", at);
+      VmShared.Add(5000u + Cast<Uint32>(i), at.X);
+      npcs.VmTestProxy(5000u + Cast<Uint32>(i), EntityID.FromHash(40000ul + Cast<Uint64>(i))).seenAt = 0.1;
+      i += 1;
+    }
+    let now = 1.0;
+    let round = 0;
+    while round < 40 {
+      if round == 15 {
+        npcs.VmCostFade();
+      }
+      npcs.VmTestShare(now);
+      TandemVmCostStep();
+      now += 0.1;
+      round += 1;
+    }
+    TandemVmAssert(npcs.VmTestHeldBack() >= 90, "ours held back");
+    TandemVmSetInt("cost stand-ins", 0);
+    TandemVmSetInt("note held", 0);
+  }
+
   // 64 new NPCs covered by a higher-ranked player's region, waiting to be
   // held back: 20 rounds inside their first second, each a step (the first
   // ten left out). Admit and HoldBackDue ask AdmitOf once a round between
@@ -192,6 +238,13 @@ public func VmTestSpawn(event: TandemStreetEvent) -> Void {
 public func VmTestShareAt(system: ref<TandemSystem>, now: Float) -> Void {
   this.m_now = now;
   this.Share(system);
+}
+
+@addMethod(TandemNpcs)
+public func VmCostFade() -> Void {
+  for id in this.m_hiddenIds {
+    ArrayPush(this.m_fadedIds, id);
+  }
 }
 
 @addMethod(TandemNpcs)

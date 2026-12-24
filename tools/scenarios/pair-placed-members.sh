@@ -12,7 +12,7 @@
 #    for 21 s or more on either game (a new one of ours held back in
 #    sight walks on 20 s at most before it fades);
 # 2. we announce an entry's NPCs under member ids of their own (indices
-#    from 0, none twice): one of 3 or more, not the first, killed in our
+#    in our own share of 64, none twice): one of 3 or more, not the first, killed in our
 #    game (the partner's lethal punch on its proxy);
 # 3. both Vs gone 510 m off (AWAY, default drake-ave), the partner back
 #    alone: its copy of that entry is kept out once (`ledger: placed npc
@@ -194,7 +194,7 @@ read -r entry count _ <<<"$(head -1 <<<"$list")"
 indices=$(members "$ours" "$entry")
 note "entry $entry: $(tr '\n' ';' <<<"$indices")"
 [ -z "$(cut -d' ' -f1 <<<"$indices" | sort | uniq -d)" ] || fail "two NPCs of entry $entry under one member id: $(tr '\n' ';' <<<"$indices")"
-awk '$1 < 0 || $1 >= 64 { bad = 1 } END { exit bad }' <<<"$indices" || fail "a member id of entry $entry outside its 64: $(tr '\n' ';' <<<"$indices")"
+awk '$1 < 0 || $1 >= 16384 { bad = 1 } END { exit bad }' <<<"$indices" || fail "a member id of entry $entry outside its 16384 (256 players' 64): $(tr '\n' ';' <<<"$indices")"
 victim=$(awk '$1 > 0 && $3 == "alive" { print $2; exit }' <<<"$(sort -n <<<"$indices")")
 [ -n "$victim" ] || fail "entry $entry has no member alive past its first: $(tr '\n' ';' <<<"$indices")"
 pat "${WHERE:-kabuki-market}"

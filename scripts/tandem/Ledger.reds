@@ -58,9 +58,14 @@ public abstract class TandemPlaced {
       return none;
     }
     let hash = EntityID.ToHash(spawner) * 31ul + TDBID.ToNumber(TDBID.Create(NameToString(entry)));
+    // Spread, then a multiple of regions::kEntryMembers: the entry's members
+    // are the ids up to the next one, and two entries of one community (whose
+    // names' numbers may lie close) never share any.
+    hash = hash * 11400714819323198485ul;
+    hash -= hash % 16384ul;
     // Never in the range of the ids the game hands out as it spawns.
     if hash < 4294967296ul {
-      hash += 330712481792ul;
+      hash += 330712481792ul; // (a multiple of it too)
     }
     return EntityID.FromHash(hash);
   }
@@ -150,12 +155,8 @@ public class TandemLedger {
     // as many of ours are kept out as died, the others of it live on.
     // The same body, hidden already, is not buried again (each share round
     // buried it anew: ledger-guest 2026-12-01, one NPC kept out 40 times).
-    let kept = 0;
     let i = 0;
     while i < ArraySize(this.m_keptIds) {
-      if this.m_keptIds[i] == id && this.m_keptOwn[i] != npc.GetEntityID() && IsDefined(GameInstance.FindEntityByID(this.m_game, this.m_keptOwn[i])) {
-        kept += 1;
-      }
       if this.m_keptIds[i] == id && this.m_keptOwn[i] == npc.GetEntityID() && this.m_keptBody[i] == npc {
         return false;
       }
@@ -167,10 +168,53 @@ public class TandemLedger {
     // block, sim.md, 2026-12-24). Nor one held back already, for its twin
     // (one we kept out that streamed in again is a new body, out again: its
     // id is in the list of the held back until the next check).
-    if kept + npcs.LyingOf(id) >= TandemRegions.EntryDeaths(id) || npcs.HoldsBack(npc.GetEntityID()) && !ArrayContains(this.m_keptOwn, npc.GetEntityID()) {
+    // Nor one somebody stands in for: that one is this person, dead or alive.
+    if npcs.StoodIn(npc as NPCPuppet) {
+      return false;
+    }
+    if !this.Owes(npc, id, npcs) || npcs.HoldsBack(npc.GetEntityID()) && !ArrayContains(this.m_keptOwn, npc.GetEntityID()) {
       return false;
     }
     return by == 1u || !TandemLedger.QuestNpc(npc);
+  }
+
+  // One we kept out counts for a death while it is in our world and nobody
+  // stands in for it (then it is that one's copy).
+  private func StillOut(npcs: ref<TandemNpcs>, own: EntityID) -> Bool {
+    let body = GameInstance.FindEntityByID(this.m_game, own) as NPCPuppet;
+    return IsDefined(body) && !npcs.StoodIn(body);
+  }
+
+  // One of ours kept out for a death of the session that stands
+  // (Npcs.reds ReleaseHeld).
+  public func KeepsOut(npc: ref<ScriptedPuppet>, npcs: ref<TandemNpcs>) -> Bool {
+    let i = ArrayFindFirst(this.m_keptOwn, npc.GetEntityID());
+    if i >= 0 && this.m_keptBody[i] == npc && TandemRegions.EntryDeaths(this.m_keptIds[i]) > 0 {
+      return true;
+    }
+    // Its stand-in died here and its body is gone: this one is that person,
+    // kept out from now on. Shown, it stood there alive until it was buried,
+    // or for good in a fight.
+    let id = TandemPlaced.IdOf(npc);
+    let by = this.m_on ? TandemRegions.EntryDiedBy(id) : 0u;
+    if by == 0u || npcs.StoodIn(npc as NPCPuppet) || !this.Owes(npc, id, npcs) || by != 1u && TandemLedger.QuestNpc(npc) {
+      return false;
+    }
+    this.NoteBuried(id, npc, by);
+    return true;
+  }
+
+  // More of this entry died than we keep out, this one aside, and lie here.
+  private func Owes(npc: ref<ScriptedPuppet>, id: EntityID, npcs: ref<TandemNpcs>) -> Bool {
+    let kept = 0;
+    let i = 0;
+    while i < ArraySize(this.m_keptIds) {
+      if this.m_keptIds[i] == id && this.m_keptOwn[i] != npc.GetEntityID() && this.StillOut(npcs, this.m_keptOwn[i]) {
+        kept += 1;
+      }
+      i += 1;
+    }
+    return kept + npcs.LyingOf(id) < TandemRegions.EntryDeaths(id);
   }
 
   // A quest's or the story's NPC (npcs::StoryNpc): the runtime mark
