@@ -238,6 +238,19 @@ tandem puppet]
   - the wraiths' monowire is one file for both, and barghest's holstered
     gorilla arms (a man's) are named as the drawn ones: their holder's own
     arms stay on under the item's.
+- **What unfolds the blades** [2.51-offline] (`a0_003__mantisblades.ent`,
+  its graph `anim_graphs\melee_cyberware.animgraph`, read with
+  `tools/archive/cr2w.py`): the item runs a graph of its own on a rig of
+  its own (`…_mantisblade_skeleton.rig`, `l_blade01_JNT`…). It enters
+  "Equip" while the feature `rightHandItemHandling`'s `itemState` is 1 or
+  less, goes on to "Ready" at that clip's `equip_end`, and from any state
+  at the event `ForceReady` or the wrapper `PhotoModePauseAnim`;
+  `equipUnequipItem` is its other input of that kind. A V's equipment
+  state machine sends it (`HandleWeaponEquip`); nothing does to an item on
+  a puppet, and its blades stayed folded (seen, `pair-arms` 11:28). Sent
+  by `TandemArms.Unfold` [2.5-untested]. Its component `fx_slots` has
+  `mantis_main_L` on `l_blade04_JNT` and `L_Light6_RimHand` on
+  `l_wrist01_GRP`: `TandemArms.Reach`.
 
 ### 13.500 The character creator's options, read offline: what a look's keys are, for each body (2026-12-24, 2.51 archives and the exe read, not run)
 

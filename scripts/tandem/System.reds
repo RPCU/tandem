@@ -52,6 +52,8 @@ public class TandemPuppet {
   public let armsDrawnAt: Float;
   public let armsSeen: Int32;
   public let armsMissing: Bool;
+  // TandemArms.Reach as its hands were first seen.
+  public let armsReach: Float;
   // Asks refused in a row (the body not there yet): asked again sooner.
   public let armRefused: Int32;
   // (a puppet) how many times a taken ask was looked at again since.
@@ -2431,6 +2433,16 @@ public class TandemSystem extends ScriptableSystem {
       }
     }
     return out;
+  }
+
+  // What we keep of player N's puppet (none: no such puppet).
+  public func PuppetFor(player: Uint32) -> ref<TandemPuppet> {
+    for puppet in this.m_puppets {
+      if puppet.player == player {
+        return puppet;
+      }
+    }
+    return null;
   }
 
   // A remote player's puppet in our world (null if none).
