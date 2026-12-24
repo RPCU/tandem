@@ -34,7 +34,7 @@ want() { # NAME STATUS LINE: the log on standard input
 { foot 3 && at 02:01 'player 3 left' && at 02:09 x; } | want 'gone' 0 '^ok   controller: '
 { at 01:00 '[script] player 2: on foot' && at 01:09 x; } | want 'on foot from the start' 0 '^--   controller: 0'
 proxy='11 proxy Vehicle.x default at 10 20 5.0' own='own Vehicle.x at 10.1 20 6.0 unshared' far='own Vehicle.x at 14 20 5.0 unshared'
-{ cars 01:00 "$proxy" "$own" && cars 01:05 "$proxy" "$own"; } | want 'a car twice' 1 '^FAIL doubles: Vehicle.x twice \(11 proxy and own\)'
+{ cars 01:00 "$proxy" "$own" && cars 01:05 "$proxy" "$own"; } | want 'a car twice' 1 '^FAIL doubles: Vehicle.x twice \(11 proxy and own\) .*; 1 car\(s\) so, in 1 of 2 list'
 { cars 01:00 "$proxy" "$own" && cars 01:05 "$proxy"; } | want 'on its way out' 0 '^ok   doubles: 2 car list'
 { cars 01:00 "$proxy" "$far" && cars 01:05 "$proxy" "$far"; } | want 'two alike side by side' 0 '^ok   doubles: '
 { at 01:00 x && at 02:00 'perf: slow tick 141.50 ms, slowest section npcs 90.00 ms; npc parts: none; sampled 1; 2 slow tick(s) not logged before'; } | want 'slow ticks' 0 'slow ticks: 1 in 1.0 min, 1.00 a minute, the longest 141.5 ms \(2 more'

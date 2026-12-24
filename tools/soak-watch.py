@@ -127,7 +127,8 @@ def watch(lines):
         out.append(("ok" if feet else "--", "controller", f"{feet} time(s) a partner on foot"))
     if doubles:
         t, (record, kinds), at = doubles[0]
-        out.append(("FAIL", "doubles", f"{record} twice ({' and '.join(kinds)}) at {at[0]:.0f} {at[1]:.0f}, {clock(t)}; {len(doubles)} list(s) with one"))
+        spots = [(t, key, tuple(round(v) for v in at)) for t, key, at in doubles]
+        out.append(("FAIL", "doubles", f"{record} twice ({' and '.join(kinds)}) at {at[0]:.0f} {at[1]:.0f}, {clock(t)}; {len({(key[0], at) for _, key, at in spots})} car(s) so, in {len({t for t, _, _ in doubles})} of {lists} list(s)"))
     else:
         out.append(("ok" if lists > 1 else "--", "doubles", f"{lists} car list(s)"))
     more = f" ({between} more within a second of one)" if between else ""

@@ -74,7 +74,7 @@ cstatus=0
 python3 tools/street-compare.py "$out/host-lists.log" "$out/partner-lists.log" --near 30 --persist 2 --min-lists "${LISTS:-40}" >"$out/compare-street.txt" 2>&1 || cstatus=$?
 grep -E '^(== compared|== missing|== fewer|  lasting)' "$out/compare-street.txt" | sed 's/^/  /' || true
 # What each game's own lists tell alone: a car twice on one screen (the
-# partner's own on the proxy, 72 lists of pair-crowd-night, 2026-12-23).
+# partner's own on the proxy, pair-crowd-night, 2026-12-23 15:17).
 wstatus=0
 for who in host partner; do
   tools/soak-watch.py "$out/$who-lists.log" >"$out/watches-$who.txt" || wstatus=1
