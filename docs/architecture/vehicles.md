@@ -337,7 +337,9 @@ not teleported, largest error E m in the last 10 to 20 s` (the body
 again`): out and in. The driver of the car our V rides in too: its empty
   seat put our riding V at the copy's wheel once (2026-11-22), the game's
   own switch, which `PassengerSlides` refuses in a car a player drove; only
-  a driver not noted there (`NoteDriver`) is mounted again in place. In place mostly changes nothing:
+  a driver not noted there (`NoteDriver`) is mounted again in place. While it
+  is out, the car stays its driver's (`WheelOf`): followed by their word, its
+  wheel given to no other puppet. In place mostly changes nothing:
   4 drivers of 7 stayed 0.5 to 13 m off until they got out, 6 passengers of 6
   put out and in sat right (logs of 2026-12-20 to 23; until then every
   driver was mounted in place). The cause: a copy just spawned reads at the

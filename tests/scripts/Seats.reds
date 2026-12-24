@@ -158,6 +158,26 @@ public class TandemVmTestSeats {
     TandemVmAssert(puppet.wantsSeat && !EntityID.IsDefined(puppet.seatedIn), "seated on a later frame");
   }
 
+  // Out of the wheel for a moment, the car is still its driver's: followed
+  // by their word, and its wheel given to nobody else. Not once they got out.
+  public static func TestTheWheelStaysTheirsWhileOutOfIt() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    VmMounting.Register();
+    let body = VmScene.Npc(7300ul, t"Character.Puppet", new Vector4(3.0, 5.0, 0.0, 1.0));
+    let car = VmScene.Car(9300ul, t"Vehicle.Car", new Vector4(10.0, 5.0, 0.0, 1.0));
+    let id = EntityID.FromHash(9300ul);
+    let puppet = TandemVmTestSeats.Driver(true);
+    system.VmHold(puppet);
+    TandemVmAssert(system.DrivenByOther(id, 3u), "driven");
+    TandemSeats.Remount(system, puppet, body, car);
+    TandemVmAssert(!EntityID.IsDefined(puppet.seatedIn) && system.DrivenByOther(id, 3u), "out of it for a moment: still theirs");
+    TandemVmAssert(!system.DrivenByOther(id, 2u), "no other than its driver");
+    TandemSeats.Reseat(system, puppet);
+    TandemVmAssert(!system.DrivenByOther(id, 3u), "they got out: nobody's");
+    TandemVmAssert(!system.DrivenByOther(EntityID.FromHash(0ul), 3u), "no car: nobody's");
+  }
+
   // The driver of the car our own V rides in: put out and in too, the
   // game's switch to its empty seat refused (PassengerSlides). Not noted at
   // that wheel, the switch would put our V there: mounted in place.
@@ -178,7 +198,7 @@ public class TandemVmTestSeats {
     TandemSeats.Remount(system, puppet, body, car);
     TandemVmEqualInt(mounting.vmUnmounts, 1, "noted: out of the seat");
     TandemVmAssert(puppet.wantsSeat && !EntityID.IsDefined(puppet.seatedIn), "seated on a later frame");
-    TandemVmAssert(!TandemSeats.PassengerSlides(car, false, false), "our V stays a passenger meanwhile");
+    TandemVmAssert(!TandemSeats.PassengerSlides(car, false, false, false), "our V stays a passenger meanwhile");
     TandemVmSetInt("you", 0);
   }
 

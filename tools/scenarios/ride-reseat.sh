@@ -11,6 +11,16 @@ expect 'seated in seat_front_left' 60
 cmd vehicle ride
 expect "vehicle ride: in player [0-9]+'s car, seat seat_front_right" 10
 pause 2 # settle: past the seat's first 0.2 s, when the game's switch starts to look
+# The car's motion over 6 s with its driver in, then over the three times it
+# is out: said side by side (does the engine brake a car with nobody at the
+# wheel?). The same line twice: the first starts the watch over.
+motion() { since | grep -oE 'ride watch: our car, [0-9]+ frames, top speed [0-9.e-]+ m/s, acceleration rms [0-9.e-]+ max [0-9.e-]+' | tail -1; }
+cmd vehicle ride watch
+pause 6 # settle: a stretch of the ride to compare with
+mark
+cmd vehicle ride watch
+expect 'ride watch: our car, [0-9]+ frames' 5
+note "driver in: $(motion)"
 for _ in 1 2 3; do
   mark
   cmd vehicle reseat
@@ -23,6 +33,10 @@ for _ in 1 2 3; do
   reject 'our seat: [^ ]+ seat_front_left '
   reject 'm off its seat in its car after 5 tries: left there'
 done
+mark
+cmd vehicle ride watch
+expect 'ride watch: our car, [0-9]+ frames, top speed ([2-9]|[1-9][0-9]+)[0-9.]* m/s' 5
+note "driver out and in three times: $(motion)"
 shot ride-reseat
 cmd vehicle unride
 expect 'vehicle ride: out' 10
