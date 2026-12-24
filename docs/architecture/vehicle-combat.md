@@ -243,6 +243,17 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   `TandemOutcomes.HurtsPartner`: `TandemCombat.IsVehicleCollision`). Scenario `wheels-run-over` (the mock player drives
   through our V, `--drive-through`): hit, never twice within 1 s, alive;
   four hits of 10 % in 20 s, 2026-12-07.
+- **A partner's rider is thrown off its bike by its own game only**
+  (`TandemWheelsSync.RiderElsewhere`, over the game's
+  `VehicleComponent.HandleBikeCollisionReaction`). To the other games that
+  rider is an NPC, and the game threw its puppet off when the bike's copy
+  touched any vehicle of theirs (research `vehicles.md` §13.515): seen from
+  the seat behind, twice in each of two rides, 2026-12-24; no
+  release before 0.5.0 stops it. The copy may touch what its owner's bike passes: a car
+  that stands on one game alone, or a proxy drawn a little elsewhere. A real
+  fall still comes by its `VehicleExit` and its seat. A street's rider is
+  thrown as before. Scenario `bike-bumped-here`;
+  `tests/scripts/BikeBumps.reds`.
 - Traffic: rams on world vehicles and their drivers' reactions are
   `traffic.md`'s (`TrafficHit` with the push).
 

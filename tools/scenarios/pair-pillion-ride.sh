@@ -38,8 +38,7 @@ pwatch() { # NAME STICK SECONDS
 pwatch right 1 0.95
 pwatch left -1 1.9
 pwatch ahead 1 0.95
-cmd vehicle ride watch
-pcmd vehicle ride watch
+seats_watch both
 mark
 pmark
 {
@@ -64,8 +63,7 @@ for n in 1 2 3 4 5; do
   shotpair "pair-pillion-ride-$n"
 done
 wait "$riding" || fail "the rider's routine did not pass: $(tail -2 "$out/pilot-ride.log" | tr '\n' ' ')"
-cmd vehicle ride watch
-pcmd vehicle ride watch
+seats_kept both
 expect 'ride watch: a seated puppet, [1-9][0-9]* frames at speed .*its origin off its seat by 0(\.0[0-9]*)? m at most \(seat read true\)' 5
 expect_partner 'ride watch: a seated puppet, [1-9][0-9]* frames at speed .*its origin off its seat by 0(\.0[0-9]*)? m at most \(seat read true\)' 5
 reject "pillion: player $pid lets go"

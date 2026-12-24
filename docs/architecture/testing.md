@@ -100,6 +100,10 @@ run of the game. A game that dies outright writes no watchdog line: its
 log still says it plays (2026-12-24, 05:34). `tools/game.sh crash-dumps
 EPOCH` lists and fetches the dumps written since; every sweep ends with it,
 for all its games, and fails when there is one.
+A ride with a partner's puppet in a seat: `seats_watch [both]` once all sit,
+`seats_kept [both]` before they get out. It fails when a puppet was over 0.5 m
+off its seat for more than 0.1 s in a row in a moving vehicle
+(`RideWatch.reds`), on our game or, `both`, on either.
 More than two players: `peer2 ARGS…` starts a second mock player beside
 the first (`expect_peer2` reads its log, `.cache/peer2.log`); scenario
 `three-players`. Mock players under the same `--name` are shown as "V (2)",

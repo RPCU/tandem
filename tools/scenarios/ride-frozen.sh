@@ -16,6 +16,7 @@ cmd vehicle ride
 expect "vehicle ride: in player [0-9]+'s car, seat " 10
 pause 6 # settle: our V's way into the seat, the first moves of the ride
 mark
+seats_watch
 cmd vehicle camera watch on
 expect "car of player [0-9]+: its driver's game is frozen" 20
 shot ride-frozen-brakes
@@ -25,6 +26,7 @@ expect 'ride camera: [0-9]+ frames' 20
 shot ride-frozen-after
 pause 40 # the ride through five freezes: what is judged below
 cmd vehicle camera watch off
+seats_kept
 synced
 freezes=$(since | grep -cE "car of player [0-9]+: its driver's game is frozen" || true)
 expect_value "$freezes" '>=' 3

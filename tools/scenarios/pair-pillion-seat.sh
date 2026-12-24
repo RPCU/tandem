@@ -34,8 +34,7 @@ reject 'degraded: fallback seat move'
 pcmd vehicle camera medium
 shotpair pair-pillion-seat-still
 # A short straight ride: both puppets' origins on their seats, frame by frame.
-cmd vehicle ride watch
-pcmd vehicle ride watch
+seats_watch both
 {
   echo 'limit 40'
   echo 'needs veh == 1'
@@ -45,8 +44,7 @@ pcmd vehicle ride watch
   echo 'until speed < 0.5 timeout 10'
 } >"$out/pillion-straight.pilot"
 pilot "$out/pillion-straight.pilot"
-cmd vehicle ride watch
-pcmd vehicle ride watch
+seats_kept both
 expect 'ride watch: a seated puppet, [1-9][0-9]* frames at speed .*its origin off its seat by 0(\.0[0-9]*)? m at most \(seat read true\)' 5
 expect_partner 'ride watch: a seated puppet, [1-9][0-9]* frames at speed .*its origin off its seat by 0(\.0[0-9]*)? m at most \(seat read true\)' 5
 await_pvalue pown '~' ' seat_back_left ' 5 mounted
