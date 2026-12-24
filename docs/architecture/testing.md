@@ -638,7 +638,10 @@ helps:
 - The partner of a two-game scenario leaves, is reset and goes to the test
   field while our game resets (`partner_early`), so its join arrives at once;
   anything not done there is done as before in `partner_join`.
-- `task tools:test` runs these steps on folders that answer as games do.
+- `tests/tools_scenario.sh` runs these steps on folders that answer as
+  games do: CI's job "harness (stand-in games)", when `tools/` or it
+  changed. On a machine with real games beside it, it runs in a process
+  namespace of its own (`unshare`) or refuses to.
 
 **Traps** (`tools/scenarios-traps.py`, in `task scenarios:check` and CI):
 what shellcheck does not see and a run on the game machine paid for.
