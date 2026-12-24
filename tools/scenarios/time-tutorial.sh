@@ -1,5 +1,6 @@
 # A real tutorial popup that would stop the game, on screen in a session: the host's world and clock run on under it, the others hear our V "in a menu" while it is up and out once the player's key closes it
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-24 (round 3, instance c)
 # The popup is the game's own (PopupsManager's, its stop set by its own
 # controller), asked for as a quest node asks. Until 2026-12-24 the quest's
 # fact was set and that counted as "shown": the quest has no way from the fact
