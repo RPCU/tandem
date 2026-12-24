@@ -833,6 +833,9 @@ public class TandemSystem extends ScriptableSystem {
       this.m_optics.Stop();
       this.m_optics = null;
     }
+    if worldStays {
+      TandemSeatHacks.End(this.GetGameInstance());
+    }
     if IsDefined(this.m_comms) {
       this.m_comms.Stop();
       this.m_comms = null;

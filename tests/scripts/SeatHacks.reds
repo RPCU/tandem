@@ -316,6 +316,15 @@ public class TandemVmTestSeatHacks {
     system.vmOptics.TandemVmThrough(0u, new Vector4(0.0, 0.0, 0.0, 0.0));
     TandemSeatHacks.Tick(system, 22.7, true);
     TandemVmAssert(!hud.HasCurrentTarget(), "our own eyes again: nothing kept");
+    TandemVmTestSeatHacks.Ride(n"seat_front_right");
+    let seat = GetPlayer(GetGameInstance()).GetHudManager() as VmHud;
+    seat.TandemVmLook(near, near);
+    seat.vmOpen = true;
+    seat.TandemVmLook(none, none);
+    TandemVmAssert(seat.TandemTarget() == near, "held from a seat");
+    TandemVmSetInt("you", 0);
+    TandemSeatHacks.End(GetGameInstance());
+    TandemVmAssert(!seat.HasCurrentTarget(), "the session over, no tick after: nothing kept");
   }
 
   // `optics hack` between two hits of the look: what it found last, 1.5 s.

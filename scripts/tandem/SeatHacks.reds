@@ -75,7 +75,19 @@ public abstract class TandemSeatHacks {
         TandemNative.Log("seat hacks: our V rides with nobody: the scanner is the game's own");
       }
     }
-    // A target held past its time: what the look finds, asked again.
+    TandemSeatHacks.LookAgain(v);
+  }
+
+  // The session over, our world going on (no tick comes after): nothing held.
+  public static func End(game: GameInstance) -> Void {
+    let v = GetPlayer(game);
+    if IsDefined(v) {
+      TandemSeatHacks.LookAgain(v);
+    }
+  }
+
+  // A target held past its time: what the look finds, asked again.
+  private static func LookAgain(v: ref<PlayerPuppet>) -> Void {
     let hud = v.GetHudManager();
     if IsDefined(hud) && hud.m_tandemLostAt > 0.0 {
       hud.TandemLookAgain();
