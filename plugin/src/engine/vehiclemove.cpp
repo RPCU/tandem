@@ -218,33 +218,6 @@ bool CheckVehicleMove() {
 bool CanMoveVehicles() { return VehicleClass() != nullptr && MoveTo() != nullptr; }
 bool CanHoldVehicles() { return CanMoveVehicles() && SetPhysicsState() != nullptr; }
 
-bool MoveVehicle(RED4ext::ent::Entity *entity, float x, float y, float z, float i, float j, float k,
-                 float r, float seconds) {
-  const auto *base = BodyOf(entity);
-  if (!base)
-    return false;
-  if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z) || !std::isfinite(i) ||
-      !std::isfinite(j) || !std::isfinite(k) || !std::isfinite(r) || !std::isfinite(seconds))
-    return false;
-  const float norm = std::sqrt(i * i + j * j + k * k + r * r);
-  if (norm < 0.5f || seconds <= 0.f)
-    return false;
-  RED4ext::WorldTransform to{};
-  to.Position.x.Bits = static_cast<std::int32_t>(std::lround(x * 131072.0));
-  to.Position.y.Bits = static_cast<std::int32_t>(std::lround(y * 131072.0));
-  to.Position.z.Bits = static_cast<std::int32_t>(std::lround(z * 131072.0));
-  to.Orientation.i = i / norm;
-  to.Orientation.j = j / norm;
-  to.Orientation.k = k / norm;
-  to.Orientation.r = r / norm;
-  const MoveToFn move = MoveTo();
-  if (!move)
-    return false;
-  LeaveTraffic(entity, base);
-  move(entity, to, seconds);
-  return true;
-}
-
 namespace {
 constexpr std::size_t kBodyTransform = 0x150;
 constexpr std::size_t kRuntimePosition = 0x10;
@@ -278,6 +251,44 @@ char ReadNear(const std::uint8_t *at, const float nearAt[3], float out[3]) {
   return fixedNear ? 'f' : 'v';
 }
 } // namespace
+
+bool MoveVehicle(RED4ext::ent::Entity *entity, float x, float y, float z, float i, float j, float k,
+                 float r, float seconds) {
+  const auto *base = BodyOf(entity);
+  if (!base)
+    return false;
+  if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z) || !std::isfinite(i) ||
+      !std::isfinite(j) || !std::isfinite(k) || !std::isfinite(r) || !std::isfinite(seconds))
+    return false;
+  const float norm = std::sqrt(i * i + j * j + k * k + r * r);
+  if (norm < 0.5f || seconds <= 0.f)
+    return false;
+  RED4ext::WorldTransform to{};
+  to.Position.x.Bits = static_cast<std::int32_t>(std::lround(x * 131072.0));
+  to.Position.y.Bits = static_cast<std::int32_t>(std::lround(y * 131072.0));
+  to.Position.z.Bits = static_cast<std::int32_t>(std::lround(z * 131072.0));
+  to.Orientation.i = i / norm;
+  to.Orientation.j = j / norm;
+  to.Orientation.k = k / norm;
+  to.Orientation.r = r / norm;
+  const MoveToFn move = MoveTo();
+  if (!move)
+    return false;
+  // Kept under the engine's 100 m/s, past which it puts the body at rest
+  // (moves::MoveSeconds: our slow motion's world step against a partner's
+  // car in real time); where the rigid body is unread, as given.
+  if (const auto *rigid = *reinterpret_cast<const std::uint8_t *const *>(base + kRigidBody)) {
+    const float target[3]{x, y, z};
+    float at[3]{};
+    if (ReadNear(rigid + kBodyTransform, target, at) != '-') {
+      const float dx = x - at[0], dy = y - at[1], dz = z - at[2];
+      seconds = moves::MoveSeconds(seconds, std::sqrt(dx * dx + dy * dy + dz * dz));
+    }
+  }
+  LeaveTraffic(entity, base);
+  move(entity, to, seconds);
+  return true;
+}
 
 bool VehicleInnerPositions(RED4ext::ent::Entity *entity, const float nearAt[3], float body[3],
                            float runtime[3], char &bodyForm, char &runtimeForm) {

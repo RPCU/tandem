@@ -56,6 +56,12 @@ bool MovesKinematic(bool kinematic, bool hold, bool held, bool teleportOnly, boo
 
 float MoveStep(float step) { return std::clamp(step, kStepMin, kStepMax); }
 
+float MoveSeconds(float seconds, float distance) {
+  if (!std::isfinite(distance) || !(seconds > 0.f) || distance < kMoveSpeedCap * seconds)
+    return seconds;
+  return distance / kMoveSpeedCap;
+}
+
 std::int32_t SnapReason(bool first, bool kinematic, bool teleportOnly, bool hold, bool held) {
   if (first)
     return 0;

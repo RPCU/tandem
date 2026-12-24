@@ -277,7 +277,13 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     a parked car are at rest.
   - **A pause** (no world time passed): nothing is moved; over 8 m off
     afterwards, a teleport. **Slow motion** of our own: the step is the
-    world's time, as the physics' own.
+    world's time, as the physics' own; a partner's car moves by real time,
+    so the engine reads it 1/dilation times as fast, and a move it would
+    read at 100 m/s or more puts the body at rest there (research
+    §13.155): past 20 m/s at 0.2, every frame. The step is lengthened to
+    keep the move at 95 m/s (`moves::MoveSeconds`, in `MoveVehicle`, from
+    where the rigid body is), unchanged below (the slow-motion ride of
+    2026-12-23 17:10 peaked at 92.9 m/s).
   - **A body that does not follow** (asked 5 cm or more and not a fifth of
     the way there a frame later, while more than 0.3 m from its place:
     `moves::kStallGap`; nearer, it follows, a body 0.06 m off was given up

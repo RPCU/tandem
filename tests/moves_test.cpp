@@ -267,3 +267,21 @@ TEST_CASE("moves: a takeover after a re-entry starts where MoveBody last sent th
   CHECK(sent.Script(kOther, kOther, elsewhere, r));
   CHECK(sent.Knows(kOther));
 }
+
+TEST_CASE("moves: the engine's move kept under its 100 m/s, unchanged below the cap") {
+  // Normal time and the slow-motion ride of 2026-12-23 17:10 (0.641 m in a
+  // world step of 6.903 ms: 92.9 m/s): bit for bit.
+  CHECK(moves::MoveSeconds(0.0333f, 0.55f) == 0.0333f);
+  CHECK(moves::MoveSeconds(0.006903f, 0.641f) == 0.006903f);
+  CHECK(moves::MoveSeconds(0.0333f, 0.f) == 0.0333f);
+  // At 0.2, a 25 m/s car's 33 ms frame (0.833 m) in a 6.67 ms world step:
+  // 125 m/s, put at rest by the engine; lengthened to the cap.
+  const float seconds = moves::MoveSeconds(0.00667f, 0.833f);
+  CHECK(seconds > 0.00667f);
+  CHECK(0.833f / seconds == doctest::Approx(moves::kMoveSpeedCap));
+  CHECK(0.833f / seconds < 100.f);
+  // Exactly at the cap: lengthened to the same speed; nothing absurd passes.
+  CHECK(0.95f / moves::MoveSeconds(0.01f, 0.95f) == doctest::Approx(moves::kMoveSpeedCap));
+  CHECK(moves::MoveSeconds(0.01f, std::nanf("")) == 0.01f);
+  CHECK(moves::MoveSeconds(0.f, 1.f) == 0.f);
+}
