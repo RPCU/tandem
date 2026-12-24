@@ -168,21 +168,23 @@ Admit AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnsha
 // for it, it is ours to share where no higher-ranked player's region covers
 // it. Where one does, that player's world decides (`theirWorld`): its game
 // has its people loaded there and this one is not among them (a camp it
-// cleared, a place its quest emptied), so ours is held back. Only past
+// cleared, a place its quest emptied), so ours is held back, after
+// kStandInWait (`alone`: how long nobody has stood in for it): that player
+// may have just travelled there, its people still coming. Only past
 // kTheirPeople from its V may its game not have them loaded (it streams them
 // within some 85 to 95 m, and a region covers 100: a guest 95 m from the
 // host had nobody at such a post, the block, sim.md, 2026-12-24): ours is
-// shared there after kStandInWait (`alone`: how long nobody has).
+// shared there after that wait.
 inline constexpr float kStandInWait = 1.5f;
 inline constexpr float kTheirPeople = 80.f;
 Admit AdmitPlaced(twins::Stands stands, bool unplaced, bool assumeTogether, bool covered,
                   bool theirWorld, bool ridesUnshared, bool engaged, bool vendorBuried,
                   float alone);
 // Whether another player's world decides who stands there: a region over it,
-// and its V within kTheirPeople (`near`), or one of the story's or a quest's
+// and its V within kTheirPeople (`close`), or one of the story's or a quest's
 // people (`story`: ours may have it where the other's story moved it on; a
 // guest's own is never shown to the others there).
-bool TheirWorld(bool covered, bool near, bool story);
+bool TheirWorld(bool covered, bool close, bool story);
 // One waiting to be held back for `waited` s goes now: a second after our
 // game first saw it (SuppressSoon), and out of our V's sight, or into its
 // stand-in standing beside it (`beside`); in sight with none beside it,

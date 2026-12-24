@@ -101,6 +101,8 @@ public class TandemStandIns {
 
   // Those gone from our world, once a second.
   public func ForgetGone() -> Void {
+    this.m_gathered = false; // its lists no longer line up with ours
+    this.m_round += 1;
     let i = ArraySize(this.m_ids) - 1;
     while i >= 0 {
       if !IsDefined(GameInstance.FindEntityByID(this.m_game, this.m_ids[i])) {

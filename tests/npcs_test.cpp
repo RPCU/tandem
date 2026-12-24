@@ -220,6 +220,8 @@ TEST_CASE("npcs: one placed is held back when its stand-in is here, never before
   };
   CHECK(there(Stands::No) == Admit::Hold);
   CHECK(there(Stands::Coming) == Admit::Wait);
+  CHECK(npcs::AdmitPlaced(Stands::No, false, false, true, true, false, false, false, 1.4f) ==
+        Admit::Wait); // its people may still be coming
   CHECK(npcs::TheirWorld(true, true, false));
   CHECK(npcs::TheirWorld(true, false, true)); // the story's: wherever covered
   CHECK_FALSE(npcs::TheirWorld(true, false, false));

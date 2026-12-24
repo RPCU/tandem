@@ -293,12 +293,13 @@ Body At(float x, float y = 0.f, std::uint64_t record = kGuardRecord, std::uint64
 TEST_CASE("twins: a placed NPC's twin is ours of the same id, wherever each stands") {
   // Theirs walked 12 m from its post; ours stands at it, next to another of
   // the same record.
-  const std::vector<Body> theirs{At(12.f, 0.f, kGuardRecord, 0xA)};
-  const std::vector<Body> ours{At(11.5f, 0.f, kGuardRecord, 0xB), At(0.f, 0.f, kGuardRecord, 0xA)};
+  const std::vector<Body> theirs{At(12.f, 0.f, kGuardRecord, 0xA0000)};
+  const std::vector<Body> ours{At(11.5f, 0.f, kGuardRecord, 0xB0000),
+                               At(0.f, 0.f, kGuardRecord, 0xA0000)};
   CHECK(Match(theirs, ours) == std::vector<Pair>{{.theirs = 0, .ours = 1, .identity = true}});
   // Named, and we have no such NPC (our story has not put it there): none,
   // never the neighbour of its record.
-  CHECK(Match(theirs, std::vector<Body>{At(12.f, 0.f, kGuardRecord, 0xB), At(12.f)}).empty());
+  CHECK(Match(theirs, std::vector<Body>{At(12.f, 0.f, kGuardRecord, 0xB0000), At(12.f)}).empty());
   // Ours is in a fight: never given up.
   auto busy = ours;
   busy[1].busy = true;
