@@ -413,6 +413,7 @@ struct Options {
   // answer it, decline it (after --link-answer-after), be busy (declined at
   // once), or let it ring out (declined as missed 15 s after, as a game does).
   enum class CallOutcome { Answer, Decline, Busy, Ignore } callOutcome{CallOutcome::Answer};
+  bool answerPings{}; // --answer-pings: another player's ping pinged back at once
   int pingSeconds{0};
   int tagSeconds{0};
   int revealSeconds{0};
@@ -1060,6 +1061,7 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     decline (after --link-answer-after), busy (declined at\n"
          "                     once), ignore (missed: declined 15 s after) (LinkDecline)\n"
          "  --unlink-at N      N seconds after another player is in, break every link\n"
+         "  --answer-pings     ping what another player pings, once each (the answer)\n"
          "  --ping N           every N seconds a ping: in front of the other V, then the\n"
          "                     nearest shared NPC (enemy), the same again (danger), a\n"
          "                     withdrawal, round again\n"
@@ -1733,6 +1735,10 @@ Options Parse(int argc, char **argv) {
     }
     if (flag == "--legacy-wire") {
       options.legacyWire = true;
+      continue;
+    }
+    if (flag == "--answer-pings") {
+      options.answerPings = true;
       continue;
     }
     if (flag == "--ride-along") {
@@ -6936,6 +6942,15 @@ int main(int argc, char **argv) {
                   "for {} s",
                   m.from, m.id, static_cast<int>(m.kind), static_cast<int>(m.target.kind),
                   m.target.id, m.position.x, m.position.y, m.position.z, m.seconds);
+              if (options.answerPings && m.kind != tandem::proto::MarkKind::None &&
+                  m.kind != tandem::proto::MarkKind::Danger)
+                if (const auto answer = pinger.Ping(m.kind == tandem::proto::MarkKind::Target
+                                                        ? tandem::proto::MarkKind::Spot
+                                                        : m.kind,
+                                                    m.target, m.position, tandem::net::NowUs())) {
+                  endpoint->SendMark(*answer);
+                  Log("ping: answered mark {} of player {} with {}", m.id, m.from, answer->id);
+                }
             } else if constexpr (std::is_same_v<E, tandem::events::RemoteOptics>) {
               if (++opticsHeard == 1 || opticsHeard % 300 == 0)
                 Log("optics: player {}'s view heard ({} so far, fov {:.0f})", e.view.player,

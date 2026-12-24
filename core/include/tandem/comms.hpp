@@ -82,20 +82,33 @@ private:
 // What a receiver changes on screen: show a mark (new), hide one (withdrawn,
 // expired, replaced, its sender gone). A replacement is a Hide then a Show.
 struct Change {
-  enum class Kind { Show, Hide };
+  enum class Kind { Show, Hide, Answer };
   Kind kind{};
   proto::Mark mark;
+  // Answer: who answered `mark` last (none: nobody any more).
+  proto::PlayerId by{};
+  // Show: a mark known already, on its own again: no sound.
+  bool quiet{};
 };
 
 // A receiver's marks on show. A sender's team target (MarkKind::Target)
 // replaces its last one and is not counted in its kMarksPerPlayer; pings and
 // team targets never replace each other.
+//
+// An answer: a player who pings what another player's mark shows (SameThing)
+// says "on it". Their ping is not a second mark but a word on the first one,
+// until they take it back; pressed twice it is a danger, a mark of its own.
+// The first mark gone, theirs shows for what is left of it. A receiver's
+// rule: a game without it shows both marks, and nothing on the wire differs.
 class Board {
 public:
+  // Two pings of one thing this close crossed on the way: nobody looks, aims
+  // and answers a ping so soon after seeing it.
+  static constexpr std::uint64_t kCrossingUs = 400'000;
   std::vector<Change> Add(const proto::Mark &mark, std::uint64_t nowUs);
   std::vector<Change> Expire(std::uint64_t nowUs);
   // Its sender left (or vanished), or the session ended.
-  std::vector<Change> Forget(proto::PlayerId player);
+  std::vector<Change> Forget(proto::PlayerId player, std::uint64_t nowUs);
   std::vector<Change> Clear();
   std::size_t Size() const { return m_shown.size(); }
 
@@ -103,8 +116,15 @@ private:
   struct Shown {
     proto::Mark mark;
     std::uint64_t sinceUs{}, untilUs{};
+    std::vector<Shown> answers; // the others' pings of it, the last one last
   };
-  std::vector<Shown> m_shown;
+  using Marks = std::vector<Shown>;
+  Marks::iterator Hide(Marks::iterator it, std::vector<Change> &out, Marks &orphans);
+  // `from`'s answers off (its mark `id` alone, or every one).
+  void DropAnswers(proto::PlayerId from, std::optional<std::uint32_t> id, std::vector<Change> &out);
+  // Answers whose mark went: shown for what is left of them.
+  void Release(Marks orphans, std::uint64_t nowUs, std::vector<Change> &out);
+  Marks m_shown;
 };
 
 // Whom a link consent lets in (null: no consent given).
