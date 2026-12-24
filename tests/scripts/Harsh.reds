@@ -45,6 +45,26 @@ public class TandemHarsh {
     }
     return IsDefined(held);
   }
+
+  // Through another object's field, and an array's place.
+  public static func FieldHeld(npc: ref<Entity>) -> Bool {
+    let keeper = new TandemHarsh();
+    let other: wref<IScriptable> = npc;
+    let i = 0;
+    while i < 2 {
+      keeper.m_held = i == 0 ? other : null;
+      i += 1;
+    }
+    return IsDefined(keeper.m_held);
+  }
+
+  public static func PlaceHeld(npc: ref<Entity>) -> Bool {
+    let held: array<wref<Entity>>;
+    let other: wref<Entity> = npc;
+    ArrayPush(held, other);
+    held[0] = ArraySize(held) > 1 ? other : null;
+    return IsDefined(held[0]);
+  }
 }
 
 public class TandemVmTestHarsh {
@@ -92,6 +112,14 @@ public class TandemVmTestHarsh {
   // `c ? w : null` over an object a wref holds (research re.md §13.406).
   public static func TestRefusesAConditionalsNull() -> Void {
     TandemHarsh.LastHeld(TandemVmTestHarsh.Someone());
+  }
+
+  public static func TestRefusesItInAnothersField() -> Void {
+    TandemHarsh.FieldHeld(TandemVmTestHarsh.Someone());
+  }
+
+  public static func TestRefusesItInAnArray() -> Void {
+    TandemHarsh.PlaceHeld(TandemVmTestHarsh.Someone());
   }
 }
 

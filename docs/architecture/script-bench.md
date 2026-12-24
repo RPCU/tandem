@@ -24,7 +24,7 @@ the scripts (`bench/`, below); "open": nothing does.
 | `let id: TweakDBID;` holds the bundle's record 0, a perk's | the same (scc writes the constant) | `engine/re.md` §13.8, `Tests.reds` `TestDefaults` | as the game; static `scripts-uninitialized.py` |
 | a native struct's fields before anyone set them: what the slot held | zeros (scc emits `Construct` with no argument for a bare struct local) | `engine/presence.md` "Bullets", `engine/autopilot.md` §14.1.3 (2.5-untested) | static `scripts-uninitialized.py` |
 | a local declared in a loop is made once, at the function's entry | the same: its declaration's own bytecode runs each turn | `engine/re.md` §13.406 | as the game |
-| `c ? w : null` into a wref releases a strong reference; the object is freed under its owner after a few rounds | nothing: objects are collected, not counted | `engine/re.md` §13.406 | named when it runs in our code, for a local and a field of `this` alone; another object's field, a struct's or an array's element: only the static `scripts-wrefnull.py` |
+| `c ? w : null` into a wref releases a strong reference; the object is freed under its owner after a few rounds | nothing: objects are collected, not counted | `engine/re.md` §13.406 | named when it runs in our code, whatever holds the wref; static `scripts-wrefnull.py` |
 | a wref to an entity that left the world reads as nothing | it stays | the engine's handles, `engine/re.md` §13.98 | reads as nothing once deleted (live) |
 | a call or a field on nothing: logged, skipped, the type's default, and the function goes on | the test fails there | `testing.md`, "Not the game" | skipped as the game does and listed (live) |
 | a function over some 100 else-if branches or 850 lines dies at its first call | runs | AGENTS.md, `RunCommand` | static `scripts-size.py` |
@@ -130,8 +130,8 @@ living world. Without it they are skipped, and said.
   session shows near our V has a body here within 10 s. And the living
   world's own checks.
 - `VM_LOG=1` prints the plugin's log. `VM_RULES=1` runs the ordinary tests
-  on core's own rules in place of their copies: 13 fail for want of what
-  their stub recorded, none for another answer (2026-12-24, rc-041e).
+  on core's own rules in place of their copies: 20 fail for want of what
+  their stub recorded or was told, none for another answer (2026-12-24, rc-041e).
 
 What it cannot say: what the engine does with an order (a teleport, a
 spawn that lands, an animation), nor how long anything takes.
