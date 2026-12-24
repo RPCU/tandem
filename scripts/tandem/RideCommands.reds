@@ -67,6 +67,10 @@ public abstract class TandemRideCommands {
       // (test) "vehicle move teleport|kinematic|velocity": this run's path,
       // over tandem.ini's; the bodies held so far get their physics back.
       system.Moves().Ask(StrAfterFirst(command, "move "));
+    } else if StrBeginsWith(command, "vehicle exit ") {
+      // DIAGNOSTIC
+      system.m_exitWay = StringToInt(StrAfterFirst(command, "exit "), 0);
+      TandemNative.Log(s"vehicle exit: way \(system.m_exitWay)");
     } else if Equals(command, "vehicle reseat") {
       // (test) every seated puppet out of its seat and in again.
       for puppet in system.m_puppets {

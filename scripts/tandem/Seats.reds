@@ -674,12 +674,47 @@ public abstract class TandemSeats {
     let again = answer / 32 != puppet.settleTries || puppet.settleTries < 6; // steps: a count, from the same answer
     puppet.settleTries = answer / 32; // steps: the same count
     TandemSeats.Forget(puppet, body as GameObject, want);
+    TandemSeats.WatchMind(system, puppet, body as GameObject, want);
     if act != 0 {
       TandemSeats.SetRight(system, puppet, act, again);
     } else if want == 0 && EntityID.IsDefined(puppet.mountedCar) && (answer / 16) % 2 == 1 { // steps: a bit of the answer
       // Out of a seat of ours and on its feet for good (in a seat: once drawn
       // there too, CheckSeat). Not a body just built, not seated yet.
       ArrayRemove(system.m_seatRebuilt, puppet.player);
+    }
+  }
+
+  // DIAGNOSTIC: from its player's exit on, for 8 s, each change of where the
+  // engine has it and of what its mind holds, once a tick.
+  // script logic: a diagnostic's log, on no branch that ships
+  private static func WatchMind(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>, want: Int32) -> Void {
+    let now = system.Now();
+    if want != 0 || !EntityID.IsDefined(puppet.mountedCar) {
+      puppet.mindFootAt = 0.0;
+      return;
+    }
+    let npc = body as NPCPuppet;
+    if puppet.mindFootAt <= 0.0 {
+      puppet.mindFootAt = now;
+      puppet.mindSaid = "";
+      TandemNative.Log(s"mind: player \(puppet.player) got out, way \(system.m_exitWay): \(TandemVehicles.MindTypes(body))");
+      if system.m_exitWay == 3 && IsDefined(npc) && IsDefined(npc.GetAIControllerComponent()) {
+        npc.GetAIControllerComponent().Toggle(false);
+        puppet.mindOff = true;
+      }
+    }
+    if puppet.mindOff && now - puppet.mindFootAt > 3.0 && IsDefined(npc) {
+      npc.GetAIControllerComponent().Toggle(true);
+      puppet.mindOff = false;
+      TandemNative.Log(s"mind: player \(puppet.player)'s back on");
+    }
+    if now - puppet.mindFootAt > 8.0 {
+      return;
+    }
+    let line = s"seen \(TandemSeats.Seen(system, puppet)), ours on its way \(puppet.seatFlight), \(TandemVehicles.MindHeld(body))";
+    if NotEquals(line, puppet.mindSaid) {
+      puppet.mindSaid = line;
+      TandemNative.Log(s"mind: player \(puppet.player) +\(FloatToStringPrec(now - puppet.mindFootAt, 2)) s: \(line)");
     }
   }
 

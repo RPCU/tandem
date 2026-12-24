@@ -57,6 +57,11 @@ public class TandemPuppet {
   // Its body's own mind (TandemSeats.Forget) keeps the mount we took off:
   // said.
   public let mindStays: Bool;
+  // DIAGNOSTIC: what its mind was last said to hold, when it got out, and
+  // whether its mind is held off since.
+  public let mindSaid: String;
+  public let mindFootAt: Float;
+  public let mindOff: Bool;
   public let seatFlight: Int32;
   public let seatFlightAt: Float;
   public let settleTries: Int32;
@@ -201,6 +206,9 @@ public class TandemSystem extends ScriptableSystem {
   // as one or as their V, once DrivePuppets is done with the list.
   private let m_standInPlayers: array<Uint32>;
   private let m_rebuild: array<Uint32>;
+  // DIAGNOSTIC ("vehicle exit N"): 1 as before, 2 its request cleared, 3 that
+  // and its mind off for 3 s; 0: 2.
+  public let m_exitWay: Int32;
   // Whose body was built again because no seat request would do (TandemSeats.
   // Settle): once, until one sits or stands right.
   public let m_seatRebuilt: array<Uint32>;
