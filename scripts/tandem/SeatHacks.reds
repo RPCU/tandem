@@ -79,9 +79,9 @@ public abstract class TandemSeatHacks {
   }
 
   // The session over, our world going on (no tick comes after): nothing held.
-  public static func End(game: GameInstance) -> Void {
+  public static func End(game: GameInstance, worldStays: Bool) -> Void {
     let v = GetPlayer(game);
-    if IsDefined(v) {
+    if worldStays && IsDefined(v) {
       TandemSeatHacks.LookAgain(v);
     }
   }
