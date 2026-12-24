@@ -75,7 +75,7 @@ all_gone() {
   while :; do
     left=''
     for id in $3; do
-      "$2" | grep -qE "bodies: $id gone, out of sight for" || left+=" $id"
+      "$2" | has -E "bodies: $id gone, out of sight for" || left+=" $id"
     done
     [ -n "$left" ] || break
     ((SECONDS - start < 30)) || fail "$1: hidden and not gone after 30 s:$left"
