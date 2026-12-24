@@ -560,7 +560,7 @@ public class TandemVmTestVRecord {
     TandemVmEqualStr(TandemVmGetStr("fallback"), "v record failed: 3 step(s) of the session's gains could not be made", "the fallback, with what is left");
     // And the player told, once, at home, where the registry draws nothing.
     TandemVmEqualInt(TandemVmGetInt("notices"), 1, "one notice");
-    TandemVmEqualStr(TandemVmGetStr("notice"), "HostWorld-HomePart: Back in your own world. Some of what your V brought from co-op could not be given back (steps left out: 3)", "how much is left out");
+    TandemVmEqualStr(TandemVmGetStr("notice"), "HostWorld-HomePart: Back in your own world. Some of what your V brought from co-op could not be given back", "that something is left out");
   }
 
   // The capacity booster's slot among what is left: core gave no boost, and
@@ -571,13 +571,14 @@ public class TandemVmTestVRecord {
     record.VmTestStart();
     TandemVmSetInt("left", 1);
     TandemVmSetInt("booster", 1);
+    TandemVmSet("record:Items.CapacityBoosterUncommon", new VmItemRecord());
     let i = 0;
     while i < 8 {
       record.VmTestRound(10.0 + Cast<Float>(i));
       i += 1;
     }
     TandemVmEqualInt(TandemVmGetInt("notices"), 1, "one notice");
-    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "HostWorld-HomeBooster: "), "the capacity named: " + TandemVmGetStr("notice"));
+    TandemVmEqualStr(TandemVmGetStr("notice"), s"HostWorld-HomeBooster: Back in your own world. The implant \(GetLocalizedTextByKey(n"VmImplant")) could not be put back as it was in co-op: any cyberware capacity earned there was not given back", "the implant by the game's name, and the capacity");
   }
 
   // All given: nothing left out is said.

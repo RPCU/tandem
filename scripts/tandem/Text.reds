@@ -1079,8 +1079,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-HostWorld-JoinSaving", "Co-op: saving your own world before you join...");
     this.Text("Tandem-HostWorld-In", "You are in the host's world: its open areas and its story's people. Your own save is untouched");
     this.Text("Tandem-HostWorld-Home", "Back in your own world. Your V keeps what it earned in co-op: saved");
-    this.Text("Tandem-HostWorld-HomePart", "Back in your own world. Some of what your V brought from co-op could not be given back (steps left out: {1})");
-    this.Text("Tandem-HostWorld-HomeBooster", "Back in your own world. Your V's capacity booster could not be set as it was in co-op: any cyberware capacity earned there was not given back");
+    this.Text("Tandem-HostWorld-HomePart", "Back in your own world. Some of what your V brought from co-op could not be given back");
+    this.Text("Tandem-HostWorld-HomeBooster", "Back in your own world. The implant {1} could not be put back as it was in co-op: any cyberware capacity earned there was not given back");
     this.Text("Tandem-HostWorld-Carried", "You are in the host's world. Your V has what it earned last session: it is saved when you go home");
     this.Text("Tandem-HostWorld-Held", "Your V's co-op gains wait for the save you joined from: load it to get them");
     this.Text("Tandem-HostWorld-Waiting", "Co-op gains from an earlier session are kept: they wait for the save that session was joined from. Load it to get them");
@@ -1914,8 +1914,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-HostWorld-JoinSaving", "Coop : sauvegarde de votre propre monde avant de rejoindre...");
     this.Text("Tandem-HostWorld-In", "Vous êtes dans le monde de l'hôte : ses zones ouvertes et les personnages de son histoire. Votre sauvegarde reste intacte");
     this.Text("Tandem-HostWorld-Home", "De retour dans votre monde. Votre V garde ce qu'il a gagné en coop : sauvegardé");
-    this.Text("Tandem-HostWorld-HomePart", "De retour dans votre monde. Une partie de ce que votre V rapportait de la coop n'a pas pu être rendue (étapes laissées : {1})");
-    this.Text("Tandem-HostWorld-HomeBooster", "De retour dans votre monde. L'amplificateur de capacité de votre V n'a pas pu être remis comme en coop : la capacité de cyberware gagnée là-bas n'a pas été rendue");
+    this.Text("Tandem-HostWorld-HomePart", "De retour dans votre monde. Une partie de ce que votre V rapportait de la coop n'a pas pu lui être rendue");
+    this.Text("Tandem-HostWorld-HomeBooster", "De retour dans votre monde. L'implant {1} n'a pas pu être remis dans l'état où il était en coop : la capacité de cyberware gagnée là-bas n'a pas été rendue");
     this.Text("Tandem-HostWorld-Carried", "Vous êtes dans le monde de l'hôte. Votre V a ce qu'il a gagné à la dernière session : ce sera sauvegardé à votre retour");
     this.Text("Tandem-HostWorld-Held", "Les gains de coop de votre V attendent la sauvegarde d'où vous avez rejoint : chargez-la pour les obtenir");
     this.Text("Tandem-HostWorld-Waiting", "Les gains de coop d'une session précédente sont gardés : ils attendent la sauvegarde d'où cette session a été rejointe. Chargez-la pour les obtenir");

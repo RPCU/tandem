@@ -951,17 +951,23 @@ public class TandemVRecord {
   // The player is told here what is left out: the registry's own notice is
   // drawn in a session only (System.reds' tick), and this is after it. With
   // the capacity booster's slot left, core gave no boost (vrecord::BoostsLast).
-  private func SayLeft(left: Int32) -> Void {
+  // The booster goes by the game's own name for it, in the player's language.
+  private func SayLeft() -> Void {
     let booster = s"\(EnumInt(gamedataEquipmentArea.SystemReplacementCW)) ";
     let key = "HostWorld-HomePart";
+    let name = "";
+    let item = TweakDBInterface.GetItemRecord(t"Items.CapacityBoosterUncommon");
+    if IsDefined(item) {
+      name = GetLocalizedTextByKey(item.DisplayName());
+    }
     let i = 0;
     while i < TandemWorldOverlay.FixSlotCount() {
-      if StrBeginsWith(TandemWorldOverlay.FixSlotName(i), booster) {
+      if StrLen(name) > 0 && StrBeginsWith(TandemWorldOverlay.FixSlotName(i), booster) {
         key = "HostWorld-HomeBooster";
       }
       i += 1;
     }
-    TandemText.NoticeAs(this.m_game, SimpleMessageType.Negative, 10.0, key, s"\(left)");
+    TandemText.NoticeAs(this.m_game, SimpleMessageType.Negative, 10.0, key, name);
   }
 
   // The items' restore is over: `left` steps not made (-1: no V).
@@ -979,7 +985,7 @@ public class TandemVRecord {
       this.SayStatsLeft();
       this.SayItemsLeft();
       TandemDegraded.Fallback("v record failed", s"\(left) step(s) of the session's gains could not be made");
-      this.SayLeft(left);
+      this.SayLeft();
     }
     this.m_left = Max(left, 0);
     this.m_fixRound = 0;
