@@ -35,7 +35,7 @@ for _ in 1 2 3; do
   reject 'our seat: [^ ]+ seat_front_left '
   reject 'm off its seat in its car after 5 tries: left there'
 done
-happened "$reseats" 'times the driver was taken out and seated again'
+happened "$reseats" 'times the driver was seated anew'
 mark
 cmd vehicle ride watch
 expect 'ride watch: our car, [0-9]+ frames, top speed ([2-9]|[1-9][0-9]+)[0-9.]* m/s' 5
