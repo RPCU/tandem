@@ -1,12 +1,12 @@
-# With real saves: a join from in game writes the join's save, the trip home gives our V its gains and saves them, the record is applied by that save's word, and loading again gives nothing twice, a carry shard and a permanent food used in the session among them
+# With real saves: a join from in game writes the join's save, the trip home gives our V its gains and saves them, the record is applied by that save's word, and loading again gives nothing twice: eddies, a carry shard and a permanent food used in the session, an upgraded weapon and a new one with parts
 # shellcheck shell=bash disable=SC2317,SC2154
 # regression: passed in game 2026-12-21 (sweep, instances a and c), before the shard and the food
 # docs/architecture/progression.md, "Save progression". The one hostworld
 # scenario that saves (saves = on, on a test instance, never the player's
 # game): the join's save carries the session's stamp, the save after the
 # gains says it took it, and the record is applied only at that save's
-# word. It leaves two saves, 777 eddies, a carry shard and a health food more
-# on the instance's V. After the last load the shard's effect must not come
+# word. It leaves two saves, 777 eddies, a carry shard, a health food and a
+# handgun more on the instance's V. After the last load the shard's effect must not come
 # again (`used for good: a carry shard's effect` says each time it does).
 # Unattended: every check is read from the log and the files.
 ensure host host_world=on saves=on
@@ -39,7 +39,16 @@ query carry_in vitem carry
 query foods_in vitem foods
 expect_changed "$carry_before" "$carry_in" +2
 expect_value "$foods_in" != "$foods_before"
-pause 8
+# Items (hostworld-leave's: VRecordTest.reds), through the game's own save.
+query change vitem change
+expect_value "$change" '~' '^[0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+$'
+read -r old_num old_seed new_num new_seed _ <<<"$change"
+# The requests handled, then the record's 5 s write with its items' state.
+pause 14
+query old_in vitem state "$old_num" "$old_seed"
+query new_in vitem state "$new_num" "$new_seed"
+expect_value "$old_in" '~' 'upgraded [1-9]'
+expect_value "$new_in" '~' 'upgraded 2'
 query money_in money
 expect_changed "$money_before" "$money_in" +777
 happened "$(since | grep -cE 'used for good: 1 (carry shard|health food)' || true)" 'things used in the host'"'"'s world'
@@ -73,6 +82,10 @@ query carry_again vitem carry
 expect_value "$carry_again" = "$carry_in"
 query foods_again vitem foods
 expect_value "$foods_again" = "$foods_in"
+query old_again vitem state "$old_num" "$old_seed"
+query new_again vitem state "$new_num" "$new_seed"
+expect_value "$old_again" = "$old_in"
+expect_value "$new_again" = "$new_in"
 reject 'used for good: '
 reject 'home: our V.s gains given'
 reject 'home: the co-op record on disk is not this V'

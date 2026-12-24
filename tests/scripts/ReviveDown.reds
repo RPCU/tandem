@@ -263,6 +263,8 @@ public class TandemVmTestReviveDown {
   // One partner up is named, of several none.
   public static func TestDownWords() -> Void {
     TandemVmEqualStr(TandemRevive.DownWords(1, "Judy", 115, false), "You are down. Up beside Judy in 115 s", "one up");
+    TandemVmEqualStr(TandemRevive.DownWords(1, "Judy", 98, false, true), "You are down. Up beside Judy in 98 s, or hold the phone key", "the hold offered");
+    TandemVmEqualStr(TandemRevive.DownWords(1, "Judy", 98, true, true), "Vous êtes à terre. Debout près de Judy dans 98 s, ou maintenez la touche du téléphone", "in French");
     TandemVmEqualStr(TandemRevive.DownWords(2, "Judy or Nova", 9, false), "You are down. Up beside a partner in 9 s", "two up");
     TandemVmEqualStr(TandemRevive.DownWords(1, "Judy", 115, true), "Vous êtes à terre. Debout près de Judy dans 115 s", "one up, in French");
     TandemVmEqualStr(TandemRevive.DownWords(3, "", 9, true), "Vous êtes à terre. Debout près d'un partenaire dans 9 s", "three up, in French");

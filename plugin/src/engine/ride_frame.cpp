@@ -113,9 +113,9 @@ std::uint64_t g_movedFrame{}; // the engine frame (Runtime::EngineFrame) it was 
 float g_movedX{}, g_movedY{}, g_movedZ{};
 // Under g_lock: where the ride's car was last sent (moves::LastSent).
 moves::LastSent g_sent;
-// Under g_lock: the view the early move drew the frame before (its raw
-// view, not its target), and the catch-up after a takeover from MoveBody
-// (moves::CatchUp: MoveBody's move is drawn a frame later than ours).
+// Under g_lock: the view the early move drew last (its raw view, not its
+// target), and the catch-up after a takeover from MoveBody (moves::CatchUp: MoveBody's move is
+// drawn a frame later than ours).
 float g_prevX{}, g_prevY{}, g_prevZ{};
 float g_prevQ[4]{0.f, 0.f, 0.f, 1.f};
 moves::CatchUp g_catchUp;
@@ -335,10 +335,10 @@ void OnPreBuckets(RED4ext::FrameInfo &frame, RED4ext::JobQueue &) {
       if (g_sent.Knows(ask.carHash))
         jumpM = std::sqrt(dx * dx + dy * dy + dz * dz);
     } else {
-      const bool last = movedLast(ask.carHash);
+      const bool last = g_sent.Continues(ask.carHash);
       const float lag = g_catchUp.Lag(last, step);
       if (lag > 0.f) {
-        // From the view drawn the frame before, or at a takeover from
+        // From the view it drew last, or at a takeover from
         // MoveBody's last target (where the car is going this frame).
         const float from[3]{last ? g_prevX : g_sent.at[0], last ? g_prevY : g_sent.at[1],
                             last ? g_prevZ : g_sent.at[2]};

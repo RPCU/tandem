@@ -323,6 +323,7 @@
 {0x1db55eb059ull, "Character.TandemPuppetMaPlain"},
 {0x1dbd894508ull, "Condition.AbilityCanQuickhack"},
 {0x1dbda11f86ull, "Items.Preset_Overture_Default"},
+{0x1dbfe8dac5ull, "Items.CapacityBoosterUncommon"},
 {0x1dcbf561edull, "Items.Preset_Achilles_Default"},
 {0x1dd30d7ce1ull, "BaseStatusEffect.Invulnerable"},
 {0x1ddb7e8baeull, "Character.maxtac_av_mantis_wa"},

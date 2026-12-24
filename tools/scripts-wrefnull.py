@@ -13,8 +13,10 @@ in a loop, a field or a returned value it never is for long.
 
 Reads redscript's own decompile of the compiled bundle (`redscript-cli
 decompile -m code -v`, which shows every implicit conversion) and refuses,
-in our code, such a conditional assigned to a wref local, field or returned
-from a function that returns a wref. A @wrapMethod's body is compiled as
+in our code, such a conditional assigned to a wref local, a field (another
+object's too), an array's element, or returned from a function that returns a
+wref. (As an argument, or into a ref, it is converted and loses nothing:
+counted in the 2.51 exe's VM, research re.md §13.481.) A @wrapMethod's body is compiled as
 `wrapper$N`: it counts as ours when we wrap that method and it names
 something of ours (Tandem…) or is the method's only wrap. Write the if
 instead:
@@ -143,14 +145,23 @@ def check(decompiled: Path, methods):
         if s.startswith("return "):
             dest, rhs, kind = "return", s[len("return ") : -1], ret
         else:
-            m = re.match(r"^([\w$.]+) = (.*);$", s)
+            m = re.match(r"^([\w$.]+(?:\[[^=]*\])?(?:\.\w+)*) = (.*);$", s)
             if not m:
                 continue
             dest, rhs = m.group(1), m.group(2)
-            if dest.startswith("this."):
-                kind = fields.get(cls or "", {}).get(dest[len("this.") :], "")
+            whole, element = re.match(r"^(.*?)(\[.*\])?$", dest).groups()
+            if whole.startswith("this.") and "." not in whole[len("this.") :]:
+                kind = fields.get(cls or "", {}).get(whole[len("this.") :], "")
+            elif "." in whole:
+                # Another object's or a struct's field: its class is not said
+                # here, so any field of that name that could be the one.
+                name = whole.rsplit(".", 1)[-1]
+                kinds = [f[name] for f in fields.values() if name in f]
+                kind = next((k for k in kinds if "wref<" in k), "")
             else:
-                kind = local.get(dest, "")
+                kind = local.get(whole, "")
+            if element:
+                kind = kind[len("array<") : -1] if kind.startswith("array<") else kind.strip("[]")
         if rhs.startswith("RefToWeakRef(") or not kind.startswith("wref<"):
             continue
         name = re.sub(r"\$local\$\d+$", "", dest)

@@ -59,6 +59,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task refs:check`                  | script calls of ours and our TweakDB records exist           |
 | `task names:check`                 | record names table, none compared; mock/sim records 2.50's   |
 | `task scenarios:check`             | scenarios name real peer flags, commands, helpers, log lines |
+| `task tools:test`                  | the test tools on folders that answer as games do            |
 | `task degraded:check`              | degradation ids: catalogue, texts EN + FR, doc rows, uses    |
 | `task exceptions:check`            | story exception file: lines, sections, entries resolve       |
 | `task coverage:check`              | coverage map: rows name real scenarios, regression marks     |
@@ -240,6 +241,11 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   a journal entry the journal still held, every host crashed 40 s in
   (2026-12-20; research `re.md` §13.406; `tools/scripts-wrefnull.py`, run
   by `scripts:check` on the compiled code).
+- **Keep the answer of a function that returns a `ref` from a `wref`**
+  (`let slots = TandemPartyHud.CarSlots(…);`): called as a plain statement,
+  the VM writes the dropped answer to address 8 and the game is gone
+  (research `re.md` §13.481; `tools/scripts-droppedref.py`, run by
+  `scripts:check`).
 - **Never look an item up by an id made again** from its record and seed
   (`CreateFromSeedWithOffset`; `FromTDBID` of a unique record): each gets a
   new running number the inventory and `==` compare. Find it in
@@ -342,6 +348,9 @@ commands, recordings): `docs/architecture/testing.md` and `recordings.md`.
   lines) for each feature you verify in game, so it stays verified: its
   row in `docs/architecture/coverage.md` (`task coverage:check`), and
   `# regression` under its header once it passes in game.
+- **One question** (what does this command say, is this line said, what does
+  it look like): `tools/try.sh 'c:puppet hands 1' 'expect:c:REGEX' shot:NAME`
+  asks the running games, in seconds; no scenario, no restart. Never a pass.
 - **The referee** (`docs/architecture/sim.md`) checks every message the
   mock player hears against the protocol and the authority table, in every
   mode: a `referee:` line in its log fails any scenario. A new message or
