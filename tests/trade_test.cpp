@@ -604,15 +604,35 @@ TEST_CASE("a player gone at each step: closed for the other, or applied if it wa
     CHECK(room.ClosedWith(2) == TradeReason::Down);
     CHECK(room.table.Count() == 0);
   }
-  SUBCASE("a commit nobody ever answers is given up") {
+  SUBCASE("a commit nobody ever answers is told no more, kept while they are here") {
     room.Open();
     room.Offer(1, {Item(0xA)});
     room.lose = [](auto, auto to, const auto &) { return to != 0; };
     room.Confirm(1);
     room.Confirm(2);
     CHECK(room.table.Count() == 1);
+    CHECK(room.table.Busy(1));
     room.Pass(trade::kCommitGiveUpUs);
-    CHECK(room.table.Count() == 0);
+    // Not forgotten: a game that settles is told once more if it leaves and
+    // comes back (trade_keeper_test.cpp). Both may trade again meanwhile.
+    CHECK(room.table.Count() == 1);
+    CHECK_FALSE(room.table.Busy(1));
+    CHECK_FALSE(room.table.Busy(2));
+    room.lose = nullptr;
+    room.Pass(trade::kResendUs);
+    CHECK(room.applied[1] == 0); // told no more
+    SUBCASE("its answer still counts") {
+      const auto id = room.S(1).Id();
+      room.ToHost(1, {proto::Trade{.id = id, .verb = TradeVerb::Applied}});
+      room.ToHost(2, {proto::Trade{.id = id, .verb = TradeVerb::Applied}});
+      CHECK(room.table.Count() == 0);
+    }
+    SUBCASE("gone, neither to be known again: forgotten") {
+      room.Gone(1);
+      CHECK(room.table.Count() == 1);
+      room.Gone(2);
+      CHECK(room.table.Count() == 0);
+    }
   }
 }
 
@@ -1130,6 +1150,55 @@ TEST_CASE("a party that vanishes: closed for the other before the commit, applie
     CHECK(s.a.applied == 1);
     CHECK_FALSE(s.a.Saw(Kind::Closed));
     CHECK(s.host.endpoint->Trades().Count() == 0);
+  }
+  SUBCASE("decided, a game that settles gone before it answered: said again at its return") {
+    // b as the plugin plays it: it answers a commit itself (settlesTrades).
+    const auto port = NextPort();
+    std::string error;
+    Session t;
+    t.host.endpoint = Endpoint::Host({"host"}, port, error, kFast);
+    t.a.endpoint = Endpoint::Join({"a"}, "127.0.0.1", port, error, kFast);
+    const Identity settles{.name = "b", .settlesTrades = true};
+    t.b.endpoint = Endpoint::Join(settles, "127.0.0.1", port, error, kFast);
+    REQUIRE((t.host.endpoint && t.a.endpoint && t.b.endpoint));
+    REQUIRE(Until(t.All(), [&] {
+      return t.a.endpoint->Players().size() == 3 && t.b.endpoint->Players().size() == 3;
+    }));
+    t.a.Send(t.a.seat.Ask(t.b.endpoint->You(), net::NowUs()));
+    REQUIRE(Until(t.All(), [&] { return t.b.Saw(Kind::Asked); }));
+    t.b.Send(t.b.seat.Answer(true, net::NowUs()));
+    REQUIRE(Until(t.All(), [&] { return t.a.seat.Is() == Seat::State::Open; }));
+    t.a.Send(t.a.seat.Offer({Item(0xA)}, 0, 0));
+    REQUIRE(Until(t.All(), [&] { return t.b.seat.Theirs().revision == 1; }));
+    t.a.Send(t.a.seat.Confirm());
+    t.b.Send(t.b.seat.Confirm());
+    REQUIRE(Until(t.All(), [&] { return t.a.applied == 1 && t.b.applied >= 1; }));
+    // Said again each second, each copy to a game that answers itself: it may
+    // have loaded a save since (its keeper knows). Never answered here.
+    const int heard = t.b.applied;
+    REQUIRE(Until(t.All(), [&] { return t.b.applied > heard; }));
+    CHECK(t.host.endpoint->Trades().Count() == 1);
+    // Gone past its place: another game's id by now.
+    t.b.endpoint.reset();
+    REQUIRE(Until(t.All(), [&] { return t.host.endpoint->Players().size() == 2; }));
+    CHECK(t.host.endpoint->Trades().Count() == 1);
+    CHECK_FALSE(t.host.endpoint->Trades().Busy(t.a.endpoint->You()));
+    // A game of an older release under that name is told nothing.
+    Game old;
+    old.endpoint = Endpoint::Join({"b"}, "127.0.0.1", port, error, kFast);
+    REQUIRE(Until({&t.host, &t.a, &old}, [&] { return old.endpoint->IsJoined(); }));
+    Until({&t.host, &t.a, &old}, [] { return false; }, 300ms);
+    CHECK(old.applied == 0);
+    old.endpoint.reset();
+    REQUIRE(Until(t.All(), [&] { return t.host.endpoint->Players().size() == 2; }));
+    Game back;
+    back.endpoint = Endpoint::Join(settles, "127.0.0.1", port, error, kFast);
+    REQUIRE(Until({&t.host, &t.a, &back}, [&] { return back.applied >= 1; }));
+    CHECK(back.seat.Take().items == std::vector{Item(0xA)});
+    CHECK(t.host.endpoint->Trades().Busy(back.endpoint->You()));
+    back.endpoint->SendTrade(proto::Trade{.id = back.seat.Give().id, .verb = TradeVerb::Applied});
+    REQUIRE(Until({&t.host, &t.a, &back}, [&] { return t.host.endpoint->Trades().Count() == 0; }));
+    CHECK(t.a.applied == 1);
   }
   SUBCASE("the host vanishes mid-trade: the guests' session is over, nothing applied") {
     s.b.Send(s.b.seat.Answer(true, net::NowUs()));

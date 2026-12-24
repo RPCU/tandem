@@ -15,8 +15,8 @@ cmd npc punch 40
 expect 'combat: hit on proxy [0-9]{8,} for [0-9.]+' 10
 npc=$(since | grep -oE 'combat: hit on proxy [0-9]{8,}' | tail -1 | grep -oE '[0-9]{8,}')
 expect_peer "region: player 1 hit our npc $npc: [0-9]+ damage, health 0\\.[0-9]+" 10
-pause 2 # settle: its health back from its owner on our copy
-query hurt npc "$npc" health
+# (Wounded here too before the load, or whole against whole would pass.)
+await_value hurt '<' 100 10 npc "$npc" health
 note "npc $npc is at $hurt here before the load"
 mark
 cmd test reload

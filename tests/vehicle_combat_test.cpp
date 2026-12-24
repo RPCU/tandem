@@ -382,7 +382,10 @@ TEST_CASE("how a V left a vehicle, and whether it rolls on") {
   CHECK_FALSE(vc::Rolls(ExitKind::Bail, 15.f, false)); // a passenger: the driver drives on
   CHECK_FALSE(vc::Rolls(ExitKind::Bail, 1.f, true));
   CHECK_FALSE(vc::Rolls(ExitKind::Exploded, 15.f, true));
-  CHECK_FALSE(vc::Rolls(ExitKind::Normal, 15.f, true));
+  // A plain exit from a car still rolling: it rolls on too (2026-12-23).
+  CHECK(vc::Rolls(ExitKind::Normal, 15.f, true));
+  CHECK_FALSE(vc::Rolls(ExitKind::Normal, 1.f, true));
+  CHECK_FALSE(vc::Rolls(ExitKind::Normal, 15.f, false));
   CHECK(vc::Rolls(ExitKind::Knocked, 9.f, true));
 }
 

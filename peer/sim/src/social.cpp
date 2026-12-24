@@ -68,6 +68,9 @@ Social::Social(const Persona &persona, Config config, Random random, Coverage *c
                                               (m_random.Chance(0.6) ? p::kRuleEnemyScaling : 0));
     m_rules.enemyHealth = static_cast<std::uint8_t>(40 + m_random.Index(60));
     m_rules.levelGap = static_cast<std::uint8_t>(m_random.Index(13));
+    m_rules.detection = static_cast<std::uint8_t>(m_random.Index(p::kMaxDetection + 1));
+    m_rules.enemyDamage = static_cast<std::uint16_t>(
+        p::kMinEnemyDamage + m_random.Index(p::kMaxEnemyDamage - p::kMinEnemyDamage + 1));
   }
   // Its own story's gates: Watson open, Dogtown by its save.
   m_gates = static_cast<std::uint8_t>(p::kGateWatsonOpen |

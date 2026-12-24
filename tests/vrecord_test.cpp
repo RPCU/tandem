@@ -803,6 +803,29 @@ TEST_CASE("v record: a record of another game patch waits, never given") {
   CHECK(Judge(*back, Base(), {.took = 5}) == Verdict::Done);
 }
 
+TEST_CASE("v record: the trades V agreed to, beside its items, in the block after its end") {
+  Record record;
+  record.session = 7;
+  record.now.money = 5;
+  record.trades = {{.applied = true, .id = 0x200001, .mine = 0xAB, .theirs = ~0ull},
+                   {.id = 0x200002, .mine = 1, .theirs = 0}};
+  const auto text = Write(record);
+  CHECK(text.find("end\nmore\ntrade applied 200001 ab ffffffffffffffff\n"
+                  "trade held 200002 1 0\nmore-end\n") != std::string::npos);
+  CHECK(Read(text) == record);
+  const auto end = text.find("\nend\n") + 5;
+  for (const std::string bad : {"trade", "trade held", "trade held 1 2", "trade maybe 1 2 3",
+                                "trade held x 2 3", "trade held 1 2 3 4"})
+    CHECK_FALSE(Read(text.substr(0, end) + "more\n" + bad + "\nmore-end\n").has_value());
+  // A session that goes on with it keeps them; another begins with none.
+  Hand hand{.record = record, .file = "vrecord-7.txt"};
+  CHECK(Begin(hand, 9, {}, {}));
+  CHECK(hand.record.trades == record.trades);
+  hand.record.applied = true;
+  CHECK_FALSE(Begin(hand, 9, {}, {}));
+  CHECK(hand.record.trades.empty());
+}
+
 TEST_CASE("v record: the save says whose it is, and that it took it") {
   const auto base = Base();
   Record record{.session = 1000, .baseline = base, .now = base};

@@ -292,7 +292,7 @@ public class TandemVmTestSeatHacks {
     seat.TandemVmLook(none, none);
     TandemVmAssert(seat.TandemTarget() == near, "held from a seat");
     TandemVmSetInt("you", 0);
-    TandemSeatHacks.End(GetGameInstance());
+    TandemSeatHacks.End(GetGameInstance(), true);
     TandemVmAssert(!seat.HasCurrentTarget(), "the session over, no tick after: nothing kept");
   }
 

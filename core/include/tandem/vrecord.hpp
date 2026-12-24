@@ -6,6 +6,8 @@
 // home"). Rules only: the scripts read the V and give it its gains the
 // game's own way; this keeps the record, its file and what to give.
 
+#include "tandem/trade_line.hpp"
+
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -187,6 +189,8 @@ struct Record {
   Snapshot baseline, now;
   std::vector<std::string> ledger;
   std::vector<LockerKept> lockers;
+  // The trades it agreed to in the session, the newest (trade::Keeper).
+  trade::Lines trades;
   bool applied{};
   // `session` is a stamp a save may carry (version 4 on).
   bool stamped{true};
@@ -210,6 +214,7 @@ struct Record {
 // `ledger more` (no ledger word: every build passes over it), so that a file
 // cut between the two is no record, as one cut anywhere else.
 //   used K N   what V used for good in the session (Snapshot::used)
+//   trade held|applied ID MINE THEIRS   a trade agreed to (Record::trades)
 std::string Write(const Record &record);
 std::optional<Record> Read(std::string_view text);
 // What stands before a file's `end`, as an older build reads it: a file cut

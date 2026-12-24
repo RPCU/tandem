@@ -17,6 +17,8 @@ constexpr std::string_view kVersion2 = "tandem-vrecord 2";
 constexpr std::string_view kVersion1 = "tandem-vrecord 1";
 // The block after `end` (Write).
 constexpr std::string_view kMore = "more", kMoreEnd = "more-end";
+// A trade's line there.
+constexpr std::string_view kHeld = "held", kApplied = "applied";
 
 // Two floats read the same (a stat's value read back after it was set).
 // (One that is not a number, or infinite, reads the same only as itself:
@@ -442,6 +444,9 @@ std::string Write(const Record &record) {
   std::string more;
   for (const auto &[kind, n] : record.now.used)
     more += std::format("used {} {}\n", kind, n);
+  for (const auto &trade : record.trades)
+    more += std::format("trade {} {:x} {:x} {:x}\n", trade.applied ? kApplied : kHeld, trade.id,
+                        trade.mine, trade.theirs);
   if (!more.empty())
     out += std::format("ledger {}\n", kMore);
   out += "end\n";
@@ -470,7 +475,17 @@ bool ReadMore(std::string_view text, bool announced, Record &record) {
     auto line = Line(text);
     if (line == kMoreEnd)
       return true;
-    if (Word(line) == "used") {
+    const auto key = Word(line);
+    if (key == "trade") {
+      trade::Line trade;
+      const auto step = Word(line), id = Word(line), mine = Word(line);
+      if ((step != kHeld && step != kApplied) || !Number(id, trade.id, 16) ||
+          !Number(mine, trade.mine, 16) || !Number(line, trade.theirs, 16))
+        return false;
+      trade.applied = step == kApplied;
+      if (record.trades.size() < trade::kLinesKept)
+        record.trades.push_back(trade);
+    } else if (key == "used") {
       std::int32_t kind{}, n{};
       if (!Number(Word(line), kind) || !Number(line, n) || kind < 0 || n <= 0 || n > kUsedMost)
         return false;
