@@ -151,6 +151,9 @@ public abstract class TandemWeapons {
   // left for a later time (`kept`): our game may run that NPC next, and its
   // AI draws its guns by their record from its inventory
   // (AIActionTransactionSystem.GetItemID: a query, any item of it).
+  // The oldest goes first: the one that stays may be ours, without what the
+  // game put on the NPC's own (its level, a mod), so a gun it drops may be
+  // plainer than its owner's.
   public static func Discard(puppet: ref<GameObject>, away: array<ItemID>, lastStays: Bool, out kept: array<ItemID>) -> Int32 {
     let transactions = GameInstance.GetTransactionSystem(puppet.GetGame());
     let right = TandemWeapons.HeldItem(puppet, t"AttachmentSlots.WeaponRight");
