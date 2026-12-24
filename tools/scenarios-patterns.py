@@ -61,12 +61,22 @@ awaited line said once per game run (`if !this.m_x { this.m_x = true; …`,
 never false again) may be behind the mark (testing.md, "What the game runs
 caught").
 
+What was read is kept in ~/.cache/tandem/patterns, under a hash of this file,
+Python's version and every source file: the formats, and the scenarios that
+passed against them (a hash of each). A run looks only at the scenarios that
+have not (none: a second); a change to any of these files starts afresh.
+TANDEM_CHECKS=always, or -v, looks at every scenario.
+
 Usage: tools/scenarios-patterns.py [-v] [SCENARIO.sh...]   (exit 1 on a finding)
 """
 
+import gc
+import hashlib
+import marshal
+import os
 import re
 import sys
-from collections import Counter
+from functools import lru_cache
 from pathlib import Path
 
 try:
@@ -207,58 +217,65 @@ def either(vals):
 
 
 # ---------------------------------------------------------------- sources
+OPS = r"\+=|<<|==|!=|&&|\|\||->|::|<=|>=|-="
+# The next token: blanks, a comment, a string without escapes, the start of
+# another string, a number, a word, an operator.
+TOKEN = {
+    True: re.compile(r"(\s+)|//[^\n]*|(/\*)|([sntr]?)\"(?:([^\"\\\n]*)\")?|([0-9][\w.]*)|(\w+)|(" + OPS + r"|.)", re.S),
+    False: re.compile(r"(\s+)|//[^\n]*|(/\*|R\"|')|()\"(?:([^\"\\\n]*)\")?|([0-9][\w.']*)|(\w+)|(" + OPS + r"|.)", re.S),
+}
+
+
 def tokens(text, reds):
     """(kind, value, line): strings, names, words, numbers, operators."""
-    out, i, n, line = [], 0, len(text), 1
+    out, i, n, line, match = [], 0, len(text), 1, TOKEN[reds].match
     while i < n:
-        c = text[i]
-        if c == "\n":
-            line += 1
-            i += 1
-        elif text.startswith("//", i):
-            j = text.find("\n", i)
-            i = n if j < 0 else j
-        elif text.startswith("/*", i):
-            j = text.find("*/", i + 2)
-            j = n if j < 0 else j + 2
-            line += text.count("\n", i, j)
-            i = j
-        elif c == '"' or (reds and c in "sntr" and text.startswith('"', i + 1) and not (i and (text[i - 1].isalnum() or text[i - 1] == "_"))):
-            prefix = "" if c == '"' else c
-            parts, j = string(text, i + len(prefix), reds and prefix == "s")
+        m = match(text, i)
+        kind, start, i = m.lastindex, i, m.end()
+        if kind == 6:
+            out.append(("word", m.group(6), line))
+        elif kind == 7:
+            out.append(("op", m.group(7), line))
+        elif kind == 1:
+            line += m.group(1).count("\n")
+        elif kind == 5:
+            out.append(("num", m.group(5), line))
+        elif kind == 4:
+            out.append(("str" if m.group(3) in ("", "s") else "name", [m.group(4)], line))
+        elif kind == 3:  # escapes, interpolations, no end on its line
+            prefix = m.group(3)
+            parts, i = string(text, start + len(prefix), reds and prefix == "s")
             out.append(("str" if prefix in ("", "s") else "name", parts, line))
-            line += text.count("\n", i, j)
-            i = j
-        elif not reds and text.startswith('R"', i):
-            end = text.find("(", i)
-            delim = ")" + text[i + 2:end] + '"'
-            close = text.find(delim, end)
-            out.append(("str", [text[end + 1:close]], line))
-            line += text.count("\n", i, close)
-            i = close + len(delim)
-        elif not reds and c == "'":
-            j = i + 1
+            line += text.count("\n", start, i)
+        elif kind == 2 and m.group(2) == "/*":
+            j = text.find("*/", start + 2)
+            i = n if j < 0 else j + 2
+            line += text.count("\n", start, i)
+        elif kind == 2 and m.group(2) == "'":
+            j = start + 1
             while j < n and text[j] != "'":
                 j += 2 if text[j] == "\\" else 1
-            out.append(("num", text[i:j + 1], line))
+            out.append(("num", text[start:j + 1], line))
             i = j + 1
-        elif c.isalnum() or c == "_":
-            j = i
-            while j < n and (text[j].isalnum() or text[j] == "_" or (c.isdigit() and (text[j] == "." or (not reds and text[j] == "'")))):
-                j += 1
-            out.append(("num" if c.isdigit() else "word", text[i:j], line))
-            i = j
-        elif c.isspace():
-            i += 1
-        else:
-            op = text[i:i + 2]
-            if op in ("+=", "<<", "==", "!=", "&&", "||", "->", "::", "<=", ">=", "-="):
-                out.append(("op", op, line))
-                i += 2
-            else:
-                out.append(("op", c, line))
-                i += 1
+        elif kind == 2:  # R"delim( ... )delim"
+            end = text.find("(", start)
+            delim = ")" + text[start + 2:end] + '"'
+            close = text.find(delim, end)
+            out.append(("str", [text[end + 1:close]], line))
+            line += text.count("\n", start, close)
+            i = close + len(delim)
     return out
+
+
+_interpolated = {}
+
+
+def interpolated(text):
+    """The tokens of an interpolation's expression, kept (\\(name) is in
+    hundreds of lines)."""
+    if text not in _interpolated:
+        _interpolated[text] = tokens(text, True)
+    return _interpolated[text]
 
 
 def string(text, i, interpolated):
@@ -340,6 +357,10 @@ def split_top(toks, seps):
     return out
 
 
+COMPARED = ("==", "!=", "<=", ">=", "&&", "||")
+COMPUTED = ("-", "*", "/", "%")
+
+
 def comparisons(toks):
     """toks with the brackets of Cast<T> and array<T> out of the way."""
     out, k = [], 0
@@ -386,6 +407,7 @@ class World:
         # x.field = ... gives a field (source, expression); per field, the
         # values it is given (member).
         self.structs, self.inits, self.assigned, self.members = {}, [], {}, {}
+        self.owners = self.given = None  # a field -> the structs that declare it; a struct -> its inits
         self.busy = set()  # the fields being followed
 
     def member(self, field):
@@ -395,15 +417,23 @@ class World:
         if field in self.members:
             return self.members[field]
         self.members[field] = None  # (while it is being found)
-        owners = [(name, defs[0]) for name, defs in self.structs.items() if any(f == field for d in defs for f, _ in d)]
+        if self.owners is None:  # (every source read)
+            self.owners = {}
+            for name, defs in self.structs.items():
+                for f in {f for d in defs for f, _ in d}:
+                    self.owners.setdefault(f, []).append((name, defs[0]))
+            self.given = {}
+            for source, name, args in self.inits:
+                self.given.setdefault(name, []).append((source, args))
+        owners = self.owners.get(field, ())
         found = None
         if len(owners) == 1 and len(self.structs[owners[0][0]]) == 1:
             struct, fields = owners[0]
             index = [f for f, _ in fields].index(field)
             if fields[index][1]:
                 found = list(self.assigned.get(field, ()))
-                for source, name, args in self.inits:
-                    if name == struct and index < len(args) and not any(a and a[0][1] == "." for a in args):
+                for source, args in self.given.get(struct, ()):
+                    if index < len(args) and not any(a and a[0][1] == "." for a in args):
                         found.append((source, args[index]))
         self.members[field] = found
         return found
@@ -622,7 +652,8 @@ class Source:
             toks = toks[1:-1]
         if not toks or depth > 8:
             return WILD
-        if len(split_top(toks, ["?"])) > 1:
+        ops = {t[1] for t in toks if t[0] == "op"}  # (split only on what is there)
+        if "?" in ops and len(split_top(toks, ["?"])) > 1:
             branches = self.ternary(toks)
             if branches:
                 # (cond ? then : else: then sees what cond says of a number)
@@ -634,17 +665,17 @@ class Source:
                 self.nonzero = said
                 vals.append(self.value(branches[1], depth + 1))
                 return self.one_type(vals) or either(vals)
-        if len(split_top(toks, ["==", "!=", "<=", ">=", "&&", "||"])) > 1 or toks[0][1] == "!":
+        if toks[0][1] == "!" or not ops.isdisjoint(COMPARED) and len(split_top(toks, COMPARED)) > 1:
             return typed(BOOL)
-        if self.reds and len(split_top(comparisons(toks), ["<", ">"])) > 1:
+        if self.reds and ("<" in ops or ">" in ops) and len(split_top(comparisons(toks), ["<", ">"])) > 1:
             return typed(BOOL)
-        pieces = split_top(toks, ["+"])
+        pieces = split_top(toks, ["+"]) if "+" in ops else ()
         if len(pieces) > 1 and all(pieces):
             vals = [self.value(p, depth + 1) for p in pieces]
             if any(any(t[0] == "str" for t in p) or " " in v.text or v.plain for p, v in zip(pieces, vals)):
                 return concat(vals)
             return self.numeric(vals)
-        pieces = split_top(toks, ["-", "*", "/", "%"])
+        pieces = split_top(toks, COMPUTED) if not ops.isdisjoint(COMPUTED) else ()
         if len(pieces) > 1 and all(pieces):
             return self.numeric([self.value(p, depth + 1) for p in pieces])
         if all(t[0] == "str" for t in toks):
@@ -752,7 +783,7 @@ class Source:
             if isinstance(p, tuple) and self.nonzero and re.sub(r"\s", "", p[1]) == self.nonzero:
                 vals.append(typed(NONZERO))
             elif isinstance(p, tuple):
-                vals.append(self.value(tokens(p[1], True), depth + 1))
+                vals.append(self.value(interpolated(p[1]), depth + 1))
             elif p:
                 vals.append(Val.lit(p))
         return concat(vals) if vals else Val.lit("")
@@ -1008,7 +1039,16 @@ def worth(val):
 
 
 class Format:
-    __slots__ = ("regex", "text", "where", "grams", "shown", "nfa", "once", "texts", "lossy", "bare", "universal")
+    __slots__ = ("regex", "text", "where", "tree", "once", "texts", "lossy", "bare", "universal")
+
+    @staticmethod
+    def kept(fields):
+        """A format as KEPT gives it (the cache)."""
+        f = Format.__new__(Format)
+        for name, value in zip(KEPT, fields):
+            setattr(f, name, value)
+        f.bare = f.universal = f.tree = None
+        return f
 
     def __init__(self, val, where, once=None):
         self.regex, self.text, self.where = val.regex, val.text, where
@@ -1026,23 +1066,129 @@ class Format:
         # format with each such value empty (checked when a match is found).
         self.lossy = LOSSY in self.regex or LOSSY_TAIL in self.regex
         self.bare = self.universal = None
-        # Trigrams of all its literal text, and of the text it shows.
-        self.grams, self.shown = set(), set()
-        for piece in literal_pieces(self.regex):
-            self.grams |= grams(piece)
-        for piece in val.text.split("…"):
-            self.shown |= grams(piece)
-        self.nfa = None
+        self.tree = None
+
+    @property
+    def pieces(self):
+        """The runs of its literal text, its values' texts too."""
+        return literal_pieces(self.regex)
+
+    @property
+    def grams(self):
+        return set().union(*map(grams, self.pieces))
+
+    @property
+    def shown(self):
+        """The trigrams of the text it shows."""
+        return set().union(*map(grams, self.text.split("…")))
+
+    def reads(self, pat, first_word):
+        """Can it produce a line in which the pattern finds a match?"""
+        if self.tree is None:
+            self.tree = tree(self.regex, pat.a)
+        return intersect(self.tree, pat, first_word)
+
+
+NOT_LITERAL = re.compile(r"(?<!\\)\[(?:\\.|[^\]])*\]|(?<!\\)\{[0-9]*,?[0-9]*\}|\(\?:")
+LITERALS = re.compile(r"(?:\\.|[^\\()|*+?.^$\x01])+")
+
+
+KEPT = ("regex", "text", "where", "once", "texts", "lossy")
 
 
 def literal_pieces(regex):
     """The runs of literal text in one of our regexes (alternatives too)."""
-    s = re.sub(r"(?<!\\)\[(?:\\.|[^\]])*\]|(?<!\\)\{[0-9]*,?[0-9]*\}|\(\?:", "\x01", regex)
-    return [re.sub(r"\\(.)", r"\1", piece) for piece in re.findall(r"(?:\\.|[^\\()|*+?.^$\x01])+", s)]
+    s = NOT_LITERAL.sub("\x01", regex)
+    return [UNESCAPE.sub(r"\1", piece) if "\\" in piece else piece for piece in LITERALS.findall(s)]
 
 
 def grams(text):
     return {text[i:i + 3] for i in range(len(text) - 2)}
+
+
+class Index:
+    """Formats by the trigrams of a text of theirs. Formats are bits of an
+    int, a count per format is a list of such ints (its bits, the lowest
+    first): thousands of formats counted at once."""
+
+    def __init__(self, texts):
+        """texts: each format's runs of text."""
+        held, self.size = {}, 0  # a run -> the formats that hold it
+        for n, pieces in enumerate(texts):
+            self.size = n + 1
+            for piece in pieces:
+                if len(piece) >= 3:
+                    held.setdefault(piece, []).append(n)
+        self.held = list(held.values())
+        self.runs = {}  # a trigram -> the runs it is in
+        for k, piece in enumerate(held):
+            for g in grams(piece):
+                self.runs.setdefault(g, []).append(k)
+        self.masks = {}
+
+    def mask(self, gram):
+        """The formats that hold a trigram."""
+        if gram not in self.masks:
+            self.masks[gram] = bits_of((n for k in self.runs.get(gram, ()) for n in self.held[k]), self.size)
+        return self.masks[gram]
+
+    def counts(self, wanted, only=-1):
+        """How many of the trigrams each format holds (only: these formats)."""
+        out = []
+        for g in wanted:
+            carry = self.mask(g) & only
+            for i, had in enumerate(out):
+                if not carry:
+                    break
+                out[i], carry = had ^ carry, had & carry
+            if carry:
+                out.append(carry)
+        return out
+
+
+def bits_of(numbers, size):
+    out = bytearray(size // 8 + 1)
+    for n in numbers:
+        out[n >> 3] |= 1 << (n & 7)
+    return int.from_bytes(out, "little")
+
+
+def numbers_of(bits):
+    """The formats of an int, in order."""
+    out, digits = [], bin(bits)[:1:-1]
+    at = digits.find("1")
+    while at >= 0:
+        out.append(at)
+        at = digits.find("1", at + 1)
+    return out
+
+
+def at_least(counts, k):
+    """The formats counted k times or more (k >= 1)."""
+    if k >> len(counts):
+        return 0
+    more, same = 0, -1
+    for i in reversed(range(len(counts))):
+        if k >> i & 1:
+            same &= counts[i]
+        else:
+            more |= same & counts[i]
+            same &= ~counts[i]
+    return more | same
+
+
+def by_count(counts, among):
+    """(count, formats) of these formats, the highest count first."""
+    todo = [(len(counts) - 1, among, 0)]
+    while todo:
+        i, bits, count = todo.pop()
+        if not bits:
+            continue
+        if i < 0:
+            yield count, bits
+            continue
+        todo.append((i - 1, bits & ~counts[i], count))
+        todo.append((i - 1, bits & counts[i], count + (1 << i)))
 
 
 def lines_of(val):
@@ -1057,18 +1203,65 @@ def lines_of(val):
     return [Val(r, t) for r, t in zip(regexes, texts)]
 
 
-def collect():
-    """(game formats, mock-player formats)."""
-    world = World()
+CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "tandem/patterns"
+ALWAYS = os.environ.get("TANDEM_CHECKS") == "always"
+
+
+def source_files():
+    """({script: its text}, {C++ file: its text}): all that collect() reads."""
     reds = {p: p.read_text() for p in sorted((ROOT / "scripts/tandem").rglob("*.reds"))}
+    cpp = {p: p.read_text(errors="replace") for folder in ("plugin/src", "core/src", "core/include", "peer")
+           for p in sorted((ROOT / folder).rglob("*")) if p.suffix in (".cpp", ".hpp", ".h")}
+    return reds, cpp
+
+
+def content_key(files):
+    """A hash of what the formats come from: this file, Python, the sources."""
+    key = hashlib.sha256(Path(__file__).read_bytes() + sys.version.encode())
+    for path, text in files.items():
+        data = text.encode(errors="surrogateescape")
+        key.update(f"\0{path.relative_to(ROOT)}\0{len(data)}\0".encode())
+        key.update(data)
+    return key.hexdigest()
+
+
+def collect(kept=None):
+    """(game formats, mock-player formats); kept: a list to be given the
+    name of these sources' files in the cache."""
+    reds, cpp = source_files()
+    name = CACHE / content_key(reds | cpp)
+    if kept is not None:
+        kept.append(name)
+    file = name.with_suffix(".formats")
+    if not ALWAYS:
+        try:
+            sides = marshal.loads(file.read_bytes())
+            file.touch()
+            return tuple([Format.kept(fields) for fields in side] for side in sides)
+        except (OSError, ValueError, EOFError, TypeError):
+            pass
+    sides = collected(reds, cpp)
+    gc.collect()  # (the sources' tokens, which name each other)
+    try:
+        CACHE.mkdir(parents=True, exist_ok=True)
+        part = name.with_suffix(f".{os.getpid()}")
+        part.write_bytes(marshal.dumps(tuple([tuple(getattr(f, k) for k in KEPT) for f in side] for side in sides)))
+        part.replace(file)
+        # (some 6 MB each: a dozen trees' worth, the last used)
+        for old in sorted(CACHE.glob("*.formats"), key=lambda p: -p.stat().st_mtime)[12:]:
+            old.unlink(missing_ok=True)
+            old.with_suffix(".passed").unlink(missing_ok=True)
+    except OSError:
+        pass  # (no cache: read again the next time)
+    return sides
+
+
+def collected(reds, cpp_files):
+    world = World()
     for text in reds.values():
         world.declare(text)
     sources = [Source(p.relative_to(ROOT), t, True, world) for p, t in reds.items()]
-    cpp = []
-    for folder in ("plugin/src", "core/src", "core/include", "peer"):
-        for path in sorted((ROOT / folder).rglob("*")):
-            if path.suffix in (".cpp", ".hpp", ".h"):
-                cpp.append(Source(path.relative_to(ROOT), path.read_text(errors="replace"), False, world))
+    cpp = [Source(p.relative_to(ROOT), t, False, world) for p, t in cpp_files.items()]
     # The English texts, for a key's text in a line.
     english = reds[ROOT / "scripts/tandem/Text.reds"].split("class TandemTextEnglish", 1)[1].split("\npublic class ", 1)[0]
     texts = []
@@ -1115,6 +1308,8 @@ class Alphabet:
         self.index = {c: i for i, c in enumerate(self.chars)}
         self.all = (1 << len(self.chars)) - 1
         self.sets = {}  # charsets already made
+        self.trees = {}  # a format's regex, or a class of one -> its tree
+        self.groups = {}  # how a long group begins -> [(the group, its tree)]
 
     def bit(self, c):
         return 1 << self.index.get(c, self.index[OTHER])
@@ -1128,21 +1323,18 @@ class Alphabet:
 
 
 class NFA:
-    """Thompson's automaton of a parsed regex, over the alphabet's bits."""
+    """Thompson's automaton of a pattern's parsed regex, over the
+    alphabet's bits; read by intersect() through its steps."""
 
     def __init__(self, alphabet):
         self.a = alphabet
         self.edges, self.eps = [], []
         self.ignore_case = False
-        self.wild, self.inside = 0, set()  # inside a format's wildcard
-        self.start = self.node()
-        self.accept = None
+        self.first = self.accept = None
 
     def node(self):
         self.edges.append([])
         self.eps.append([])
-        if self.wild:
-            self.inside.add(len(self.edges) - 1)
         return len(self.edges) - 1
 
     def char(self, code):
@@ -1189,7 +1381,7 @@ class NFA:
 
     def edge(self, cur, mask):
         nxt = self.node()
-        self.edges[cur].append((mask, nxt, self.wild > 0))
+        self.edges[cur].append((mask, nxt))
         return nxt
 
     def one(self, op, av, cur):
@@ -1209,13 +1401,7 @@ class NFA:
                 self.eps[self.build(seq, start)].append(end)
             return end
         if op is C.SUBPATTERN:
-            if av[0] is None:
-                return self.build(av[-1], cur)
-            self.wild += 1  # a wildcard of the format
-            end = self.build(av[-1], cur)
-            self.wild -= 1
-            self.inside.discard(end)
-            return end
+            return self.build(av[-1], cur)
         if op in (C.MAX_REPEAT, C.MIN_REPEAT) or str(op) == "POSSESSIVE_REPEAT":
             low, high, sub = av
             for _ in range(min(low, 40)):
@@ -1237,126 +1423,268 @@ class NFA:
         if op is C.GROUPREF:
             loop = self.node()
             self.eps[cur].append(loop)
-            self.edges[loop].append((self.a.all, loop, False))
+            self.edges[loop].append((self.a.all, loop))
             return loop
         # Anchors, lookarounds: read loosely (never a reason to fail).
         return cur
 
 
-def compile_regex(regex, alphabet, search):
-    parsed = P.parse(regex)
-    nfa = NFA(alphabet)
-    nfa.ignore_case = bool(parsed.state.flags & re.IGNORECASE)
-    first = nfa.start
-    if search:  # found anywhere in the line: from first on
-        nfa.edges[nfa.start].append((alphabet.all, nfa.start, False))
+class Found(Exception):
+    """A match: the pattern's end is reached."""
+
+
+class Reached(dict):
+    """The pattern's states after some of a format's own text: {the next
+    character: the Reached after it}, filled as asked. A match starts
+    anywhere in that text, so its first states (begin) are always there."""
+
+    __slots__ = ("pat", "on", "live")
+
+    def __init__(self, pat, on, live):
+        self.pat = pat
+        self.on = on  # the states a match under way is in
+        self.live = live  # these and the first ones
+
+    def __missing__(self, c):
+        pat = self.pat
+        got = pat.step(self.live, pat.a.bit(c))
+        if got & pat.accept:
+            raise Found
+        after = pat.reached.get(got)
+        if after is None:
+            after = pat.reached[got] = Reached(pat, got, got | pat.begin)
+        self[c] = after
+        return after
+
+
+class Pattern:
+    """A pattern, found anywhere in a line, as intersect() steps it: its
+    automaton's states as bits, each set of them with what it reaches kept."""
+
+    def __init__(self, regex, alphabet):
+        items = parsed(regex)
+        nfa = NFA(alphabet)
+        nfa.ignore_case = bool(items.state.flags & re.IGNORECASE)
         first = nfa.node()
-    nfa.first = first
-    nfa.accept = nfa.build(parsed, first)
-    return nfa
+        last = nfa.build(items, first)
+        self.a = alphabet
+        self.accept = 1 << last
+        closure = []
+        for s in range(len(nfa.edges)):
+            seen, stack = {s}, [s]
+            while stack:
+                for t in nfa.eps[stack.pop()]:
+                    if t not in seen:
+                        seen.add(t)
+                        stack.append(t)
+            closure.append(sum(1 << t for t in seen))
+        # Per state, its edges as (mask, states reached).
+        self.out = [[(mb, closure[tb]) for mb, tb in edges] for edges in nfa.edges]
+        self.begin = closure[first]
+        self.reached, self.entered, self.stepped = {}, {}, {}
+        self.passed = {}  # (group or wildcard, states before) -> states after
+
+    def forget(self):
+        """Its Reached hold each other and it: let go by hand (no gc)."""
+        for reached in (self.reached, self.entered):
+            for at in reached.values():
+                at.clear()
+            reached.clear()
+
+    def step(self, states, mask):
+        key = (states, mask)
+        got = self.stepped.get(key)
+        if got is None:
+            got, out = 0, self.out
+            while states:
+                low = states & -states
+                states ^= low
+                for mb, reach in out[low.bit_length() - 1]:
+                    if mb & mask:
+                        got |= reach
+            self.stepped[key] = got
+        return got
+
+
+# A format's regex as a tree: a list of
+#   (TEXT, text)   its own text
+#   (CHAR, mask)   one character of a class
+#   (ANYOF, [list, ...])   alternatives
+#   (LOOP, list)   any number of times
+#   (MAYBE, list)  once or not
+#   (WILDCARD, list, open)   a value; open: it ends with a loop of its own,
+#                            where a match may start too (the loose formats)
+TEXT, CHAR, ANYOF, LOOP, MAYBE, WILDCARD = range(6)
+# The regexes the collector writes: text with what re.escape escapes, classes,
+# groups, repeats.
+PIECES = re.compile(r"((?:\\[^A-Za-z0-9]|[^\\()|*+?{}\[\].^$])+)|(\[\^?\]?(?:\\.|[^\]\\])*\])|(\(\?:|[()|.])|([*+?]|\{[0-9]+(?:,[0-9]*)?\})", re.S)
+UNESCAPE = re.compile(r"\\(.)", re.S)
+
+
+def tree(regex, alphabet):
+    """The tree of a format's regex, kept on the alphabet: a group is parsed
+    once, whatever the formats that hold it (Text.reds' texts are in
+    hundreds)."""
+    kept = alphabet.trees
+    if regex in kept:
+        return kept[regex]
+    parser = NFA(alphabet)  # (its classes)
+    stack, branches, seq, i, n = [], [], [], 0, len(regex)
+    while i < n:
+        m = PIECES.match(regex, i)
+        if not m:
+            raise ValueError(f"a format's regex the collector does not write: {regex[i:i + 40]!r} in {regex[:200]!r}")
+        i = m.end()
+        kind = m.lastindex
+        if kind == 1:
+            text = m.group(1)
+            seq.append((TEXT, UNESCAPE.sub(r"\1", text) if "\\" in text else text))
+        elif kind == 2:
+            key = m.group(2)
+            if key not in kept:
+                op, av = P.parse(key)[0]
+                kept[key] = (CHAR, parser.charset(av) if op is C.IN else parser.a.all & ~parser.char(av) if op is C.NOT_LITERAL else parser.char(av))
+            seq.append(kept[key])
+        elif kind == 3:
+            c = m.group(3)
+            if c == ".":
+                seq.append((CHAR, alphabet.all))
+            elif c == "|":
+                branches.append(seq)
+                seq = []
+            elif c == ")":
+                branches.append(seq)
+                wild, start, outer, seq = stack.pop()
+                node = (ANYOF, branches) if len(branches) > 1 else None
+                if wild:
+                    body = [node] if node else branches[0]
+                    node = (WILDCARD, body, bool(body) and body[-1][0] == LOOP)
+                elif not node:
+                    node = (ANYOF, branches)
+                if i - start > 200:
+                    # (the same group elsewhere: skipped to its end)
+                    alphabet.groups.setdefault(regex[start:start + 60], []).append((regex[start:i], node))
+                branches = outer
+                seq.append(node)
+            else:
+                start = m.start()
+                known = next(((g, node) for g, node in alphabet.groups.get(regex[start:start + 60], ())
+                              if regex.startswith(g, start)), None)
+                if known:
+                    seq.append(known[1])
+                    i = start + len(known[0])
+                    continue
+                stack.append((c == "(", start, branches, seq))
+                branches, seq = [], []
+        else:
+            q = m.group(4)
+            low, high = {"*": (0, None), "+": (1, None), "?": (0, 1)}.get(q) or (
+                lambda a, comma, b: (int(a), int(a) if not comma else int(b) if b else None))(*q[1:-1].partition(","))
+            node = seq.pop()
+            if node[0] == TEXT and len(node[1]) > 1:  # (its last character)
+                seq.append((TEXT, node[1][:-1]))
+                node = (TEXT, node[1][-1])
+            seq += [node] * min(low, 40)
+            if high is None or high - low > 40:
+                seq.append((LOOP, [node]))
+            else:
+                seq += [(MAYBE, [node])] * (high - low)
+    if stack:
+        raise ValueError(f"an open group in a format's regex: {regex[:200]!r}")
+    if branches:
+        seq = [(ANYOF, branches + [seq])]
+    kept[regex] = seq
+    return seq
 
 
 def intersect(fmt, pat, first_word):
-    """Can the format produce a line in which the pattern finds a match?
+    """Can the format (its tree) produce a line in which the pattern finds a
+    match?
 
     The match starts in the format's own text, or where a wildcard starts
     when the pattern has no ": " (a name: "tandem-peer left the session"),
     the wildcard then giving it one word (first_word: what that word may
     hold). A value does not hold the words that begin a pattern ("street
     count" before a format's ": ")."""
-    # The pattern's states as bits, on each state of the format: those on
-    # its first word (one[]) and the others (on[]), grown to a fixpoint.
-    out, accept, opens = pattern_steps(pat)
-    fe, fx, inside = fmt.edges, fmt.eps, fmt.inside
-    count = len(fe)
-    begin = out[-1]
-    if begin & accept:
+    if pat.begin & pat.accept:
         return True
-    # Only where the pattern's first character can come next.
-    leads = format_leads(fmt)
-    on, one = [0] * count, [0] * count
-    work = []
-    for a in range(count):
-        if leads[a] & opens and a not in inside:
-            one[a] = begin
-            work.append(a)
+    begin, accept, entered, passed, step = pat.begin, pat.accept, pat.entered, pat.passed, pat.step
 
-    def step(states, mask):
-        got = 0
-        while states:
-            low = states & -states
-            states ^= low
-            for mb, reach in out[low.bit_length() - 1]:
-                if mb & mask:
-                    got |= reach
-        return got
-
-    while work:
-        a = work.pop()
-        here, first = on[a], one[a]
-        moves = [(t, here, first) for t in fx[a]]
-        for ma, ta, wa in fe[a]:
-            if wa:
-                moves.append((ta, step(here, ma), step(first, ma & first_word)))
+    # The states before a part of the format -> those after it: `on`, a
+    # match under way; `one`, one on its first word (begin with it wherever
+    # a match may start).
+    def outside(seq, on, one):
+        for node in seq:
+            kind = node[0]
+            if kind == TEXT:
+                live = on | one
+                at = entered.get(live)
+                if at is None:
+                    at = entered[live] = Reached(pat, on, live)
+                for c in node[1]:
+                    at = at[c]
+                on, one = at.on, begin
+            elif kind == CHAR:
+                on, one = step(on | one, node[1]), begin
+                if on & accept:
+                    raise Found
             else:
-                moves.append((ta, step(here, ma) | step(first, ma), 0))
-        for ta, got, got_first in moves:
-            if (got | got_first) & accept:
-                return True
-            if got & ~on[ta] or got_first & ~one[ta]:
-                on[ta] |= got
-                one[ta] |= got_first
-                work.append(ta)
+                key = (id(node), on, one, first_word)
+                after = passed.get(key)
+                if after is None:
+                    after = passed[key] = group(node, kind, on, one, outside)
+                on, one = after
+        return on, one
+
+    def inside(seq, on, one):
+        for node in seq:
+            kind = node[0]
+            if kind == CHAR:
+                on, one = step(on, node[1]), step(one, node[1] & first_word)
+                if (on | one) & accept:
+                    raise Found
+            elif kind == TEXT:
+                for c in node[1]:
+                    bit = pat.a.bit(c)
+                    on, one = step(on, bit), step(one, bit & first_word)
+                    if (on | one) & accept:
+                        raise Found
+            else:
+                on, one = group(node, kind, on, one, inside)
+        return on, one
+
+    def group(node, kind, on, one, run):
+        if kind == ANYOF:
+            all_on = all_one = 0
+            for seq in node[1]:
+                got, got_one = run(seq, on, one)
+                all_on |= got
+                all_one |= got_one
+            return all_on, all_one
+        if kind == MAYBE:
+            got, got_one = run(node[1], on, one)
+            return on | got, one | got_one
+        if kind == LOOP:
+            while True:
+                got, got_one = run(node[1], on, one)
+                if not (got & ~on or got_one & ~one):
+                    return on, one
+                on |= got
+                one |= got_one
+        # A wildcard: a match may start where it does and after it.
+        if node[2]:
+            on, one = inside(node[1][:-1], on, one)
+            one |= begin
+            on, one = group(node[1][-1], LOOP, on, one, inside)
+        else:
+            on, one = inside(node[1], on, one)
+        return on, one | begin
+
+    try:
+        outside(fmt, 0, begin)
+    except Found:
+        return True
     return False
-
-
-def pattern_steps(pat):
-    """Per state of the pattern, its edges as (mask, states reached with
-    their epsilon closure); last, the closure of its first state; and the
-    accepting bit. Kept on the pattern."""
-    if getattr(pat, "steps", None):
-        return pat.steps
-    count = len(pat.edges)
-    closure = []
-    for s in range(count):
-        seen, stack = {s}, [s]
-        while stack:
-            for t in pat.eps[stack.pop()]:
-                if t not in seen:
-                    seen.add(t)
-                    stack.append(t)
-        closure.append(sum(1 << t for t in seen))
-    out = [[(mb, closure[tb]) for mb, tb, _ in pat.edges[s] if tb != pat.start] for s in range(count)]
-    out.append(closure[pat.first])
-    opens = 0
-    for s in range(count):
-        if closure[pat.first] >> s & 1:
-            opens |= sum(mb for mb, _ in out[s])
-    pat.steps = (out, 1 << pat.accept, opens)
-    return pat.steps
-
-
-def format_leads(fmt):
-    """Per state of a format, the characters that can come next (through
-    its epsilon moves). Kept on the format."""
-    if getattr(fmt, "leads", None):
-        return fmt.leads
-    leads = [0] * len(fmt.edges)
-    for a, edges in enumerate(fmt.edges):
-        for ma, _, _ in edges:
-            leads[a] |= ma
-    changed = True
-    while changed:
-        changed = False
-        for a in range(len(leads) - 1, -1, -1):
-            got = leads[a]
-            for t in fmt.eps[a]:
-                got |= leads[t]
-            if got != leads[a]:
-                leads[a] = got
-                changed = True
-    fmt.leads = leads
-    return leads
 
 
 # ---------------------------------------------------------------- scenarios
@@ -1560,6 +1888,11 @@ def ere_to_python(pattern):
     return pattern, None
 
 
+@lru_cache(maxsize=256)
+def parsed(regex):
+    return P.parse(regex)
+
+
 def required_runs(regex):
     """The literal runs every match of the regex contains."""
     runs, buf = [], []
@@ -1582,7 +1915,7 @@ def required_runs(regex):
                 walk(av[2])
                 flush()
 
-    walk(P.parse(regex))
+    walk(parsed(regex))
     flush()
     return runs
 
@@ -1590,15 +1923,16 @@ def required_runs(regex):
 def lead(regex):
     """The literal text the regex starts with."""
     out = []
-    for op, av in P.parse(regex):
+    for op, av in parsed(regex):
         if op is not C.LITERAL:
             break
         out.append(chr(av))
     return "".join(out)
 
 
-def nearest(regex, formats, shared):
+def nearest(regex, formats, counts):
     """The formats nearest to a pattern: longest common start, then trigrams."""
+    shared = {n: count for count, bits in by_count(counts, at_least(counts, 1)) for n in numbers_of(bits)}
     head = lead(regex)
     scored = []
     for n, f in enumerate(formats):
@@ -1634,27 +1968,69 @@ def own_grams(f):
     script line starts with, nor the texts its values may be (a value's
     "none" kept "story: … off", TandemNames.Of's, from ever being one)."""
     if f.regex not in _own_grams:
-        text = f.text[len("[script] "):] if f.text.startswith("[script] ") else f.text
-        found = set()
-        for piece in text.split("…"):
-            found |= grams(piece)
-        _own_grams[f.regex] = found
+        _own_grams[f.regex] = frozenset().union(*map(grams, f.text.removeprefix("[script] ").split("…")))
     return _own_grams[f.regex]
 
 
-class Checker:
-    """Patterns against one side's formats."""
+class Finder:
+    """The formats a pattern may be read by, the likeliest first."""
 
     def __init__(self, formats, alphabet):
         self.formats, self.alphabet = formats, alphabet
-        self.index, self.done, self.shown, self.loosened = {}, {}, {}, {}
+        self.index = Index(f.pieces for f in formats)
+        self.shown = Index(f.text.split("…") for f in formats)
+        topics = {}
+        for n, f in enumerate(formats):
+            topics.setdefault(topic_of(f.text), []).append(n)
+        self.topics = {topic: bits_of(of, len(formats)) for topic, of in topics.items()}
+        self.own = [own_grams(f) for f in formats]
+        self.brief = {}  # trigrams -> the formats of no more trigrams of their own
+
+    def candidates(self, trigrams):
+        """(the formats to try, as bits; every format's count)."""
+        score = self.index.counts(trigrams)
+        # One with less than a quarter of the pattern's trigrams would have
+        # to make the rest of the pattern out of its values.
+        # Unless the pattern holds all of the format's own text (bar the
+        # "[script] " every script line starts with): "story: … off" makes
+        # "story: GameplayRestriction.NoJump off" of one value, a record's
+        # name being most of the pattern's trigrams.
+        likely = at_least(score, max(1, -(-len(trigrams) // 4)))
+        many = len(trigrams)
+        if many not in self.brief:
+            self.brief[many] = bits_of((n for n, own in enumerate(self.own) if len(own) <= many), len(self.formats))
+        rest = at_least(score, 5) & ~likely & self.brief[many]
+        return likely | bits_of((n for n in numbers_of(rest) if self.own[n] <= trigrams), len(self.formats)), score
+
+    def ordered(self, trigrams, topic=None):
+        """The candidates, the likeliest first: a line of the pattern's
+        topic (the one said to answer it), most of the pattern's trigrams
+        shown, then the plainest."""
+        found, score = self.candidates(trigrams)
+        visible = self.shown.counts(trigrams, found)
+        same = self.topics.get(topic, 0) if topic is not None else 0
+        for part in (found & same, found & ~same):
+            for _, alike in by_count(visible, part):
+                for _, bits in by_count(score, alike):
+                    yield from sorted(numbers_of(bits), key=lambda n: len(self.formats[n].regex))
+
+
+class Checker(Finder):
+    """Patterns against one side's formats."""
+
+    def __init__(self, formats, alphabet):
+        super().__init__(formats, alphabet)
+        self.done, self.loosened, self.near, self.texts = {}, {}, {}, {}
         self.lost = {}  # pattern -> (the format it matches only unproven, how)
         self.canary = None
-        for n, f in enumerate(formats):
-            for g in f.grams:
-                self.index.setdefault(g, []).append(n)
-            for g in f.shown:
-                self.shown.setdefault(g, []).append(n)
+        self.read = None  # (the last pattern compiled, its Pattern)
+
+    def pattern(self, regex):
+        if not self.read or self.read[0] != regex:
+            if self.read:
+                self.read[1].forget()
+            self.read = regex, Pattern(regex, self.alphabet)
+        return self.read[1]
 
     def check(self, regex):
         """(the format that matches, or None and the nearest ones); None
@@ -1666,15 +2042,40 @@ class Checker:
     def closest(self, regex, only=None):
         """[(letters in common, piece, format)], the most first: the longest
         piece of the pattern's literal text (records' names out) found whole
-        in a format's own text (only: the indexes of the formats to look at)."""
+        in a format's own text (only: the formats to look at, as bits)."""
+        key = (regex, only is None)  # (one `only` for a checker)
+        if key not in self.near:
+            self.near[key] = self.closest_of(regex, only)
+        return self.near[key]
+
+    def closest_of(self, regex, only):
         runs = words_of(regex)
+        out = [common(runs, self.formats[n].text) + (self.formats[n],) for n in self.alike(runs, only)]
+        return sorted(out, key=lambda c: -c[0])
+
+    def holds(self, regex, length, only=None):
+        """Does one of the closest formats hold a piece of this length of
+        the pattern's text? (Most hold none: closest() is then not asked.)"""
+        runs = [run for run in words_of(regex) if len(run) >= length]
+        if not runs:
+            return False
+        key = (regex, only is None)
+        if key not in self.texts:
+            self.texts[key] = "\0".join(self.formats[n].text for n in self.alike(words_of(regex), only))
+        text = self.texts[key]
+        return any(run[i:i + length] in text for run in runs for i in range(len(run) - length + 1))
+
+    def alike(self, runs, only):
+        """The 60 formats that show the most of these runs' trigrams."""
         if not runs:
             return []
-        score = Counter()
-        for g in set().union(*(grams(run) for run in runs)):
-            score.update(n for n in self.shown.get(g, ()) if only is None or n in only)
-        out = [common(runs, self.formats[n].text) + (self.formats[n],) for n, _ in score.most_common(60)]
-        return sorted(out, key=lambda c: -c[0])
+        score = self.shown.counts(set().union(*map(grams, runs)), -1 if only is None else only)
+        likely = []
+        for _, bits in by_count(score, at_least(score, 1)):
+            likely += numbers_of(bits)
+            if len(likely) >= 60:
+                break
+        return likely[:60]
 
     def search(self, regex, skip=None):
         """skip(format): a format not to try."""
@@ -1682,38 +2083,17 @@ class Checker:
         if not runs:
             return None
         formats, alphabet = self.formats, self.alphabet
-        trigrams = set().union(*(grams(run) for run in runs))
-        score = Counter()
-        for g in trigrams:
-            score.update(self.index.get(g, ()))
-        pat = compile_regex(regex, alphabet, True)
+        trigrams = set().union(*map(grams, runs))
+        pat = self.pattern(regex)
         first_word = 0 if any(": " in run for run in runs) else alphabet.all & ~alphabet.bit(" ")
         head = lead(regex)
         topic = head[:head.index(": ") + 2] if ": " in head else None
-        # The likeliest first: most of the pattern's trigrams shown, then the
-        # plainest. One with less than a quarter of them would have to make
-        # the rest of the pattern out of its values.
-        # Unless the pattern holds all of the format's own text (bar the
-        # "[script] " every script line starts with): "story: … off" makes
-        # "story: GameplayRestriction.NoJump off" of one value, a record's
-        # name being most of the pattern's trigrams.
-        wanted = len(trigrams) / 4
-        candidates = [
-            n for n in score
-            if score[n] >= wanted
-            or score[n] >= 5 and own_grams(formats[n]) <= trigrams
-        ]
-        visible = {n: len(trigrams & formats[n].shown) for n in candidates}
         lost = None
-        # (a line of the pattern's topic first: the one said to answer it)
-        for n in sorted(candidates, key=lambda n: (topic is not None and topic_of(formats[n].text) != topic,
-                                                   -visible[n], -score[n], len(formats[n].regex))):
+        for n in self.ordered(trigrams, topic):
             f = formats[n]
             if skip and skip(f):
                 continue
-            if f.nfa is None:
-                f.nfa = compile_regex(f.regex, alphabet, False)
-            if intersect(f.nfa, pat, first_word):
+            if f.reads(pat, first_word):
                 # A line whose values can be any text (words and ": " over
                 # and over) gives every pattern: no proof unless its own
                 # text has the words the pattern's topic begins with
@@ -1728,23 +2108,21 @@ class Checker:
                 # Through a value too long to follow: only when the match
                 # does not need its words (else unproven, said as such).
                 if f.bare is None:
-                    f.bare = compile_regex(f.regex.replace(LOSSY_TAIL, "()").replace(LOSSY, "()"), alphabet, False)
+                    f.bare = tree(f.regex.replace(LOSSY_TAIL, "()").replace(LOSSY, "()"), alphabet)
                 if intersect(f.bare, pat, first_word):
                     return f, []
                 lost = lost or (f, f"through the words of a value too long to follow (over {LONGEST} characters)")
         if lost and not skip:
             self.lost[regex] = lost
-        return None, nearest(regex, formats, score)
+        return None, nearest(regex, formats, self.index.counts(trigrams))
 
     def universal(self, f):
         """Can f's values make any text: words no line holds, run on with
         ": " five times over?"""
         if f.universal is None:
             if self.canary is None:
-                self.canary = compile_regex(".*" + ": ".join(UNIVERSAL), self.alphabet, True)
-            if f.nfa is None:
-                f.nfa = compile_regex(f.regex, self.alphabet, False)
-            f.universal = intersect(f.nfa, self.canary, self.alphabet.all & ~self.alphabet.bit(" "))
+                self.canary = Pattern(".*" + ": ".join(UNIVERSAL), self.alphabet)
+            f.universal = f.reads(self.canary, self.alphabet.all & ~self.alphabet.bit(" "))
         return f.universal
 
     def loose(self, f):
@@ -1760,11 +2138,8 @@ class Checker:
         """Can format f produce a line the pattern finds a match in?"""
         runs = [r for r in required_runs(regex) if len(r) >= 3 and VAR not in r]
         alphabet = self.alphabet
-        pat = compile_regex(regex, alphabet, True)
         first_word = 0 if any(": " in run for run in runs) else alphabet.all & ~alphabet.bit(" ")
-        if f.nfa is None:
-            f.nfa = compile_regex(f.regex, alphabet, False)
-        return intersect(f.nfa, pat, first_word)
+        return f.reads(self.pattern(regex), first_word)
 
 
 _lines = {}
@@ -1784,7 +2159,7 @@ def excused(path, line):
     return False
 
 
-def other_line(branch, hit, closest, own, other, only):
+def other_line(branch, hit, own, other, only):
     """The other log's line, when it reads much more like the pattern than
     any of ours: a mock's line awaited in the game's log, or the game's in
     the mock's (coop-host-id waited in the mock's log for the game's
@@ -1792,6 +2167,9 @@ def other_line(branch, hit, closest, own, other, only):
     that line's own text; no raw text of Text.reds (its notices are formats
     of their own). Not when a line of ours with the pattern's topic gives
     it: what that line holds may be a value."""
+    if not other.holds(branch, 12, only):
+        return None
+    closest = own.closest(branch)
     best = closest[0][0] if closest else 0
     theirs = [(c, f) for c, piece, f in other.closest(branch, only)
               if " " in piece.strip() and not f.where.startswith("scripts/tandem/Text.reds:")
@@ -1879,7 +2257,7 @@ def self_check():
     g, p = Checker(game, alphabet), Checker(peer, alphabet)
     for pattern, flagged in ((r"joined \(player", True), (r"\+ player [0-9]+ \(", False)):
         hit, _ = p.check(pattern)
-        found = other_line(pattern, hit, p.closest(pattern), p, g, set(range(len(game))))
+        found = other_line(pattern, hit, p, g, None)
         assert bool(found) == flagged, (pattern, found)
     self_check_shapes()
     self_check_values()
@@ -2047,18 +2425,36 @@ def common(runs, text):
 RECORDISH = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z0-9_.]+")
 
 
+@lru_cache(maxsize=256)
 def words_of(regex):
     """The pattern's literal runs, records' names out."""
     regex = re.sub(r"[A-Za-z_][A-Za-z0-9_]*(?:\\?\.[A-Za-z0-9_]+)+", "(?:.*)", regex)
     return [p for r in required_runs(regex) for p in RECORDISH.split(r) if len(p) >= 3]
 
 
+def scenario_print(path):
+    return hashlib.sha256(f"{path}\0".removeprefix(str(ROOT)).encode() + path.read_bytes()).hexdigest()
+
+
 def main(argv):
+    gc.disable()  # (millions of small tuples, no cycles to speak of)
     self_check()
     verbose = "-v" in argv
     names = [a for a in argv if not a.startswith("-")]
     paths = [Path(a).resolve() for a in names] if names else sorted((ROOT / "tools/scenarios").glob("*.sh"))
-    game, peer = (unique(side) for side in collect())
+    name = []
+    sides = collect(name)
+    passed = name[0].with_suffix(".passed")
+    prints = {path: scenario_print(path) for path in paths}
+    if not verbose and not ALWAYS:
+        try:
+            done = set(passed.read_text().split())
+        except OSError:
+            done = set()
+        paths = [path for path in paths if prints[path] not in done]
+        if not paths:
+            return 0
+    game, peer = (unique(side) for side in sides)
     called = [(path, line, side, pattern, call) for path in paths for line, side, pattern, call in patterns_called(path)]
     found = [(path, line, side, pattern) for path, line, side, pattern, _ in called if side != "value"]
     calls = {(path, line, pattern): call for path, line, side, pattern, call in called}
@@ -2072,16 +2468,18 @@ def main(argv):
     checkers = {"game": Checker(game, alphabet), "peer": Checker(peer, alphabet)}
     # The formats only the other side writes (core's lines are both sides').
     regexes = {side: {f.regex for f in c.formats} for side, c in checkers.items()}
-    only = {side: {n for n, f in enumerate(c.formats) if f.regex not in regexes[other]}
+    only = {side: bits_of((n for n, f in enumerate(c.formats) if f.regex not in regexes[other]), len(c.formats))
             for (side, c), other in zip(checkers.items(), ("peer", "game"))}
     logs = {"game": "the game's log", "peer": "the mock player's log"}
     problems = checked = skipped = 0
+    wrong = set()  # the scenarios with a finding
     for path, line, side, pattern in found:
         where = f"{path.relative_to(ROOT)}:{line}"
         regex, why = ere_to_python(pattern)
         if why:
             print(f"{where}: '{pattern.replace(VAR, '$…')}' {why}", file=sys.stderr)
             problems += 1
+            wrong.add(path)
             continue
         other = "peer" if side == "game" else "game"
         # Each alternative on its own: one that matches nothing is a wording
@@ -2110,17 +2508,17 @@ def main(argv):
                 if hit:
                     continue
             else:
-                closest = checkers[side].closest(branch)
-                best = closest[0][0] if closest else 0
                 head = lead(branch)
                 topic = head[:head.index(": ") + 2] if ": " in head else None
-                theirs = other_line(branch, hit, closest, checkers[side], checkers[other], only[other])
+                theirs = other_line(branch, hit, checkers[side], checkers[other], only[other])
                 if theirs:
                     problems += 1
+                    wrong.add(path)
                     print(f"{where}: {what} reads as {logs[other]}'s line, not {logs[side]}'s: {theirs.where}: {theirs.text[:160]}", file=sys.stderr)
                     continue
                 if hit and (why := own_line(branch, hit, topic, calls.get((path, line, pattern)), checkers[side])):
                     problems += 1
+                    wrong.add(path)
                     print(f"{where}: {what} {why}", file=sys.stderr)
                     continue
                 # A variable that holds one word (each Class.Func(...) is
@@ -2143,6 +2541,7 @@ def main(argv):
                         other, near = None, alike
                     if other is None:
                         problems += 1
+                        wrong.add(path)
                         nearest_line = f": {near[0].where}: {near[0].text[:120]}" if near else ""
                         print(f"{where}: {what} matches no line with its one-word variable one word (each Class.Func its own class's){nearest_line}", file=sys.stderr)
                         continue
@@ -2152,9 +2551,10 @@ def main(argv):
                     # "(activation, 0 s)": a Float reads 0.000000, 2026-12-01).
                     # Not when that line is a notice's (its text is a value of
                     # other lines too).
-                    near_hit = next((c for c, _, f in closest if f is hit), None)
-                    if near_hit is None:
-                        near_hit = common(words_of(branch), hit.text)[0]
+                    near_hit = common(words_of(branch), hit.text)[0]
+                    off_topic = not hit.text.replace("[script] ", "", 1).startswith(topic or "\0")
+                    closest = checkers[side].closest(branch) if off_topic and checkers[side].holds(branch, max(16, near_hit + 8)) else []
+                    best = closest[0][0] if closest else 0
                     # The lines alike: of the pattern's topic ("devices: "),
                     # read with values of any words (what the collector does
                     # not follow); typed ones (a Float's digits) as typed.
@@ -2162,16 +2562,17 @@ def main(argv):
                              and f.text.replace("[script] ", "", 1).startswith(topic or "\0")]
                     # (A line of the pattern's own topic matched through its
                     # values is what the collector cannot follow: trusted.)
-                    off_topic = not hit.text.replace("[script] ", "", 1).startswith(topic or "\0")
                     if best >= 16 and near_hit + 8 <= best and alike and off_topic and not any("Text.reds" in f.where for f in alike):
                         if not any(checkers[side].matches(branch, checkers[side].loose(f)) for f in alike):
                             problems += 1
+                            wrong.add(path)
                             print(f"{where}: {what} matches {hit.where} only through its values ({hit.text[:100]}); the line it reads like does not give it: {alike[0].where}: {alike[0].text[:160]}", file=sys.stderr)
                             continue
                     if verbose:
                         print(f"{where}: {what} <- {hit.where}: {hit.text[:160]}")
                     continue
             problems += 1
+            wrong.add(path)
             if lost := checkers[side].lost.get(branch):
                 print(f"{where}: {what} is unproven: it matches only {lost[0].where} ({lost[0].text[:120]}) {lost[1]}: "
                       f"name what that value can be in a form the collector reads", file=sys.stderr)
@@ -2183,9 +2584,16 @@ def main(argv):
         regex, why = ere_to_python(pattern)
         if regex and (why := number_shapes(regex, checkers["game"])):
             problems += 1
+            wrong.add(path)
             print(f"{path.relative_to(ROOT)}:{line}: the value '{pattern.replace(VAR, '$…')}' {why}", file=sys.stderr)
     if verbose:
         print(f"{len(game)} game formats, {len(peer)} mock-player formats; {checked} patterns checked, {skipped} with no literal to check")
+    try:
+        with passed.open("a") as out:
+            out.write("".join(f"{prints[path]}\n" for path in paths
+                              if path not in wrong and scenario_print(path) == prints[path]))
+    except OSError:
+        pass
     if problems:
         print(f"scenarios-patterns: {problems} pattern(s) match no log line", file=sys.stderr)
         return 1
