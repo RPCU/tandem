@@ -216,16 +216,25 @@ public class TandemSettings {
     return Equals(key, "enemy_scaling_health") || Equals(key, "stealth_scaling");
   }
 
-  // A value's text key, "" for a number (a choice of none of ours,
-  // tandem.ini edited by hand: as written, too).
+  // Shown as a number: a multiplier, a number of levels; or a value that is
+  // none of a row's choices (tandem.ini edited by hand), as written.
+  private static func IsNumber(key: String, value: String) -> Bool {
+    if Equals(value, "off") && Equals(key, "level_gap") {
+      return false;
+    }
+    let values = TandemSettings.Choices(key);
+    return TandemSettings.Kind(key) == 3 || !ArrayContains(values, value);
+  }
+
+  // A choice's text key (one of the row's: IsNumber).
   private static func ChoiceText(key: String, value: String) -> String {
-    if TandemSettings.Kind(key) == 3 {
-      return Equals(key, "level_gap") && Equals(value, "off") ? "Settings-NoLimit" : "";
+    if Equals(key, "level_gap") {
+      return "Settings-NoLimit";
     }
     let values = TandemSettings.Choices(key);
     let texts = TandemSettings.ChoiceTexts(key);
     let i = ArrayFindFirst(values, value);
-    return i < 0 ? "" : texts[i];
+    return texts[Max(i, 0)];
   }
 
   // A number as the page writes it: a multiplier for two players, else as
@@ -236,8 +245,10 @@ public class TandemSettings {
 
   // A value in words.
   private static func Shown(key: String, value: String) -> String {
-    let text = TandemSettings.ChoiceText(key, value);
-    return StrLen(text) > 0 ? TandemText.Get(text) : TandemSettings.Number(key, value);
+    if TandemSettings.IsNumber(key, value) {
+      return TandemSettings.Number(key, value);
+    }
+    return TandemText.Get(TandemSettings.ChoiceText(key, value));
   }
 
   // What the value is, in words.
