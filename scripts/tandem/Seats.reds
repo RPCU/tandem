@@ -74,7 +74,6 @@ public abstract class TandemSeats {
     puppet.seatedIn = none;
     puppet.outOf = none;
     puppet.settleTries = 0;
-    puppet.mindBacks = 0;
     puppet.seatRetryAt = 0.0;
     puppet.seatTries = 0;
     puppet.seatYielded = false;
@@ -94,6 +93,8 @@ public abstract class TandemSeats {
       ArrayPush(system.m_leaving, parked);
       puppet.car = none;
     }
+    puppet.footAgain = false;
+    puppet.footAt = !TDBID.IsValid(record) && EntityID.IsDefined(puppet.mountedCar) ? system.Now() : 0.0;
     if !TDBID.IsValid(record) {
       TandemNative.Log(s"player \(puppet.player): on foot");
       return;
@@ -638,8 +639,12 @@ public abstract class TandemSeats {
       leaving.since = now;
       return true;
     }
-    let mounted = GameInstance.GetMountingFacility(game).IsMountedToAnything(leaving.id);
-    return mounted ? now - leaving.since < 2.0 : now < leaving.mountUntil;
+    if GameInstance.GetMountingFacility(game).IsMountedToAnything(leaving.id) {
+      // (back in by itself: out again, deleted the tick it is)
+      TandemSeats.OutOfAny(game, leaving.id);
+      return now - leaving.since < 2.0;
+    }
+    return now < leaving.mountUntil;
   }
 
   // Taken out a moment ago to be seated again: no controller offered by the
@@ -687,26 +692,6 @@ public abstract class TandemSeats {
     }
   }
 
-  // (SetRight) On foot by its player's word and found in a car: once for a
-  // mount of ours that landed late, twice for one its own mind did before it
-  // was told; from the third on its mind is told the game's other way too, the
-  // event its scripts take an NPC out of a car or a trunk with.
-  private static func BackAgain(puppet: ref<TandemPuppet>, body: ref<GameObject>) -> Void {
-    if TandemSeats.Wants(puppet) != 0 {
-      return;
-    }
-    puppet.mindBacks += 1;
-    if puppet.mindBacks < 3 {
-      return;
-    }
-    let out = new AIEvent();
-    out.name = n"InstantUnmount";
-    body.QueueEvent(out);
-    if puppet.mindBacks == 3 {
-      TandemNative.Log(s"player \(puppet.player): back in the car a third time on foot: its body told to get out the game's way too (\(TandemVehicles.MindText(body)))");
-    }
-  }
-
   // (Settle) While its player's word has it in no seat and no mount of ours is
   // on its way, its own mind is to want none (TandemVehicles.ForgetMount): the
   // request of a mount may reach it after the body was taken out.
@@ -732,7 +717,9 @@ public abstract class TandemSeats {
     }
     if act == 3 {
       TandemDegraded.Fallback("seat stuck", s"player \(puppet.player): the engine left its body \(TandemSeats.Seen(system, puppet) != 0 ? "in a car it has no seat in" : "out of its seat") after \(TandemSeats.MostTries()) tries: its body built again");
-      ArrayPush(system.m_seatRebuilt, puppet.player);
+      if !ArrayContains(system.m_seatRebuilt, puppet.player) {
+        ArrayPush(system.m_seatRebuilt, puppet.player);
+      }
       system.AskRebuild(puppet.player);
       return;
     }
@@ -745,7 +732,6 @@ public abstract class TandemSeats {
     }
     if act == 1 {
       TandemVehicles.Unseat(game, body, at, slot);
-      TandemSeats.BackAgain(puppet, body);
     }
     // The mount detached our controller, if it was on.
     puppet.controlled = false;

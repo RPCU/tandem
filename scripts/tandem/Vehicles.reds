@@ -46,46 +46,40 @@ public abstract class TandemVehicles {
     }
   }
 
-  // An NPC's own mind lets go of the mount it was last asked for. Each mount
-  // leaves its behaviour tree a `MountRequest`, which the tree drops only as
-  // its in-vehicle branch starts (InVehicleDecorator); a body taken out
-  // before that is put back in the car, 0.2 s after each time it is taken
-  // out, for good (seat-exit-in-wait, 2026-12-24, research §13.491). The
-  // game's own scripts clear it before they take an NPC out. 0: none open;
-  // 1: cleared; 2: still there.
+  // An NPC's own mind lets go of the mount it was last asked for. Each mount,
+  // ours or its own, sends it a `Mount` event that sets its behaviour tree's
+  // `MountRequest`; the tree goes into its vehicle branch while one is set,
+  // and mounts the body there. A body taken out before that branch ran is
+  // mounted again, which asks again: back in the car every 0.27 s for good
+  // (seat-exit-in-wait on round-2, 2026-12-24, research §13.491). 0: none
+  // open; 1: cleared; 2: still there.
   public static func ForgetMount(child: ref<GameObject>) -> Int32 {
     let npc = child as NPCPuppet;
     let mind = IsDefined(npc) ? npc.GetAIControllerComponent() : null;
-    if !IsDefined(mind) || !TandemVehicles.WantsMount(mind) {
+    if !IsDefined(mind) || !TandemVehicles.MindHolds(mind, n"MountRequest") {
       return 0;
     }
-    let none: ref<MountEventData>;
+    // (Its declared type first, an ISerializable: a value of another type may
+    // not be taken, and one read as another is null.)
+    let none: ref<ISerializable>;
     mind.SetBehaviorArgument(n"MountRequest", ToVariant(none));
-    if TandemVehicles.WantsMount(mind) {
-      // (its type in the tree is not known: any script object's)
-      let nothing: ref<IScriptable>;
-      mind.SetBehaviorArgument(n"MountRequest", ToVariant(nothing));
+    if TandemVehicles.MindHolds(mind, n"MountRequest") {
+      let no: ref<MountEventData>;
+      mind.SetBehaviorArgument(n"MountRequest", ToVariant(no));
     }
     // Its conditions are asked again now (they read it on this call only).
     mind.InvokeBehaviorCallback(n"OnMountRequest");
-    return TandemVehicles.WantsMount(mind) ? 2 : 1;
+    return TandemVehicles.MindHolds(mind, n"MountRequest") ? 2 : 1;
   }
 
-  private static func WantsMount(mind: ref<AIHumanComponent>) -> Bool {
-    let request = mind.GetBehaviorArgument(n"MountRequest");
-    return IsDefined(FromVariant<ref<IScriptable>>(request)) || IsDefined(FromVariant<ref<MountEventData>>(request));
-  }
-
-  // (the log) what its mind says of that request, and of the vehicle it was
-  // assigned.
-  public static func MindText(child: ref<GameObject>) -> String {
-    let npc = child as NPCPuppet;
-    let mind = IsDefined(npc) ? npc.GetAIControllerComponent() : null;
-    if !IsDefined(mind) {
-      return "no mind";
-    }
-    let request = mind.GetBehaviorArgument(n"MountRequest");
-    return s"mount request open \(IsDefined(FromVariant<ref<MountEventData>>(request))), as any object \(IsDefined(FromVariant<ref<IScriptable>>(request))), a vehicle assigned \(mind.HasVehicleAssigned())";
+  // Whether this argument of its behaviour tree is set, whichever of its types
+  // it is given as (declared ISerializable, a MountEventData in it).
+  public static func MindHolds(mind: ref<AIHumanComponent>, argument: CName) -> Bool {
+    let value = mind.GetBehaviorArgument(argument);
+    let any = FromVariant<ref<ISerializable>>(value);
+    let object = FromVariant<ref<IScriptable>>(value);
+    let mount = FromVariant<ref<MountEventData>>(value);
+    return IsDefined(any) || IsDefined(object) || IsDefined(mount);
   }
 
   // Our V shooting from a passenger seat (its vehicle state 2, set by

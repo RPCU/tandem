@@ -79,7 +79,8 @@ public class VmLateMounting extends VmMounting {
 }
 
 // An NPC's behaviour tree, as far as it keeps the mount it was last asked for
-// (`deaf`: whatever it is told).
+// (`deaf`: whatever it is told). (The game declares the argument an
+// ISerializable; the VM gives none back out of a variant.)
 public class VmSeatMind extends AIHumanComponent {
   public let vmRequest: ref<MountEventData>;
   public let vmDeaf: Bool;
@@ -92,10 +93,6 @@ public class VmSeatMind extends AIHumanComponent {
 
   public final const func GetBehaviorArgument(n: CName) -> Variant {
     return ToVariant(this.vmRequest);
-  }
-
-  public final const func HasVehicleAssigned() -> Bool {
-    return false;
   }
 
   public final const func InvokeBehaviorCallback(cbName: CName) -> Void {
@@ -137,30 +134,37 @@ public class TandemVmTestSeats {
     TandemVmAssert(TandemVmGetInt("mindAsked") >= 2, "its conditions asked again");
   }
 
-  // Deaf to it: from the third time in the car on, the game's own event too.
-  public static func TestADeafMindIsToldTheGamesWayToo() -> Void {
+  // On foot and back in the car by itself, whatever it was told: taken out the
+  // first time, a new body the second, said, even one that was given one.
+  public static func TestBackInTheCarTwiceGetsANewBody() -> Void {
     let system: ref<VmTandemSystem>;
     let mounting: ref<VmLateMounting>;
     let puppet = TandemVmTestSeats.JustSeated(system, mounting);
-    let body = GameInstance.FindEntityByID(GetGameInstance(), puppet.id) as ScriptedPuppet;
-    body.VmMinds(true);
     mounting.Land();
+    TandemVmSetTime(100.1);
+    TandemSeats.Settle(system, puppet);
+    ArrayPush(system.m_seatRebuilt, 2u);
     TandemSeats.Reseat(system, puppet);
     mounting.Land();
+    TandemVmSetTime(100.2);
+    TandemSeats.Settle(system, puppet);
     let i = 1;
-    while i <= 3 {
-      TandemVmSetTime(100.0 + 0.3 * Cast<Float>(i));
-      TandemSeats.Settle(system, puppet);
+    while i <= 2 {
       mounting.vmIn = EntityID.FromHash(9300ul);
-      TandemVmSetTime(100.1 + 0.3 * Cast<Float>(i));
+      TandemVmSetTime(100.1 + 0.27 * Cast<Float>(i));
       TandemSeats.Settle(system, puppet);
-      TandemVmEqualInt(puppet.mindBacks, i, "found in the car again");
-      TandemVmAssert(puppet.mindStays, "its request stays");
+      TandemVmAssert(Equals(ArrayContains(system.VmTestRebuilds(), 2u), i == 2), "a new body at the second");
       mounting.Land();
+      TandemVmSetTime(100.13 + 0.27 * Cast<Float>(i));
+      TandemSeats.Settle(system, puppet);
       i += 1;
     }
-    TandemSeats.Reseat(system, puppet);
-    TandemVmEqualInt(puppet.mindBacks, 0, "its player's next word: from the start");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said once");
+    let kept = 0;
+    for player in system.m_seatRebuilt {
+      kept += player == 2u ? 1 : 0;
+    }
+    TandemVmEqualInt(kept, 1, "noted once");
   }
 
   // Player 2's puppet at the wheel of the copy 9300.
@@ -785,6 +789,20 @@ public func VmSpawn(player: Uint32) -> Void {
 
 // core/src/puppet_rules.cpp SeatPoseLate (kSeatPoseUs, kSeatPoseWait).
 public abstract class VmStubsSeats {
+  // core/src/puppet_rules.cpp FootStep (kFootSeen, kFootSoon, kFootMost).
+  public static func TandemPuppetRules_FootStep(ours: Bool, since: Float, again: Bool, inView: Bool) -> Int32 {
+    if ours {
+      return since >= 2.5 ? 3 : 0;
+    }
+    if since < 1.0 {
+      return 0;
+    }
+    if !again {
+      return 1;
+    }
+    return since < 1.5 || inView && since < 2.5 ? 0 : 2;
+  }
+
   public static func TandemPuppetRules_SeatPoseLate(posed: Uint64, seatPosed: Uint64, since: Float) -> Bool {
     return seatPosed != 0ul && posed <= seatPosed + 300000ul && since < 20.0;
   }
@@ -850,8 +868,10 @@ public abstract class VmStubsSettle {
     if seen == 0 && flight == 0 {
       return 1 + 32 * tries;
     }
-    let lost = landed ? tries : tries + 1;
-    if lost > 5 && !rebuilt {
+    // (kSeatBack: a mount nobody asked for, on foot)
+    let back = landed && flight == 0 && want == 0;
+    let lost = back ? tries + 3 : !landed || flight == 0 && want != 2 ? tries + 1 : tries;
+    if lost > 5 && (back || !rebuilt) {
       return 12;
     }
     return (seen != 0 ? 6 : 8) + 32 * Min(lost, 6);

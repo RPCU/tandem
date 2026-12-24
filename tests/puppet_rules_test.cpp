@@ -481,13 +481,17 @@ TEST_CASE("puppets: a seat's request, step by step") {
   CHECK(settle(SeatWant::Foot, In, kIn, 0.1f) == SeatSettle{kOut, SeatAct::Dismount, 0, false});
   // A mount landed long after; an unmount lost; the same while it waits for
   // its next seat; the mount of the car before.
-  CHECK(settle(SeatWant::Foot, In, kNone, 30.f) == SeatSettle{kOut, SeatAct::Dismount, 1, false});
+  CHECK(settle(SeatWant::Foot, In, kNone, 30.f) == SeatSettle{kOut, SeatAct::Dismount, 3, false});
+  // Again before it stood still for a second: a new body, whatever it was given.
+  CHECK(settle(SeatWant::Foot, In, kNone, .2f, 3) == SeatSettle{kNone, SeatAct::Rebuild, 0, false});
+  CHECK(settle(SeatWant::Foot, In, kNone, .2f, 3, true) ==
+        SeatSettle{kNone, SeatAct::Rebuild, 0, false});
   CHECK(settle(SeatWant::Foot, In, kOut, 1.f, 1) == SeatSettle{kOut, SeatAct::Dismount, 2, false});
   CHECK(settle(SeatWant::Again, In, kNone, .3f) == SeatSettle{kOut, SeatAct::Dismount, 0, false});
   CHECK(settle(SeatWant::Seat, Elsewhere, kNone, 9.f) ==
         SeatSettle{kOut, SeatAct::Dismount, 1, false});
   CHECK(settle(SeatWant::Foot, Elsewhere, kNone, 9.f) ==
-        SeatSettle{kOut, SeatAct::Dismount, 1, false});
+        SeatSettle{kOut, SeatAct::Dismount, 3, false});
   // A mount that never came, and a rider the engine let go of (its car
   // gone): watched for a request's time, then asked for anew.
   CHECK(settle(SeatWant::Seat, Out, kIn, 1.f) == SeatSettle{kNone, SeatAct::Reseat, 1, false});
@@ -507,6 +511,24 @@ TEST_CASE("puppets: a seat's request, step by step") {
         SeatSettle{kOut, kNoAct, kMax + 1, false});
   CHECK(settle(SeatWant::Foot, In, kOut, 5.f, kMax + 1, true) ==
         SeatSettle{kOut, SeatAct::Dismount, kMax + 1, false});
+}
+
+TEST_CASE("puppets: out of its seat, our controller is on its body or it gets a new one") {
+  using puppets::FootAct;
+  using puppets::FootStep;
+  CHECK(FootStep(true, 0.6f, false, true) == FootAct::None);
+  CHECK(FootStep(true, puppets::kFootMost, false, true) == FootAct::Done);
+  // Not yet handed over: nothing for a second. Then once more.
+  CHECK(FootStep(false, 0.9f, false, false) == FootAct::None);
+  CHECK(FootStep(false, 1.f, false, true) == FootAct::HandOver);
+  CHECK(FootStep(false, 1.1f, true, false) == FootAct::None);
+  // Out of our V's view at once, in it a second later at most.
+  CHECK(FootStep(false, puppets::kFootSoon, true, false) == FootAct::Rebuild);
+  CHECK(FootStep(false, puppets::kFootSoon, true, true) == FootAct::None);
+  CHECK(FootStep(false, puppets::kFootMost, true, true) == FootAct::Rebuild);
+  // Lost again at any moment: the same, never "done".
+  CHECK(FootStep(false, 9.f, true, true) == FootAct::Rebuild);
+  static_assert(puppets::kFootMost - puppets::kFootSoon <= 1.f);
 }
 
 TEST_CASE("puppets: the body where its player's word has it, whatever the order") {
@@ -552,8 +574,7 @@ TEST_CASE("puppets: seated again every 50 ms is no stuck body") {
 
 namespace {
 struct Exits {
-  int spent{};     // of 200 exits, those whose storm had cost it a new body already
-  int again{};     // of the others, those whose body was put back in the car
+  int again{};     // of 200 exits, those whose body was put back in the car
   int wrong{};     // those that ended in it
   int rebuilds{};  // new bodies for it
   float longest{}; // the last time it was put back, seconds after the exit
@@ -570,7 +591,6 @@ Exits StormThenOut(bool forgets, bool stubborn) {
                       .word = 1,
                       .forgets = forgets};
     int before = 0, last = 0;
-    bool spent = false;
     for (int frame = 0; frame < 32 * 30; ++frame) {
       const float now = static_cast<float>(frame) / 30.f;
       puppet.engine.Step(frame);
@@ -583,19 +603,12 @@ Exits StormThenOut(bool forgets, bool stubborn) {
         puppet.Out(frame, now);
         before = puppet.engine.own;
         puppet.rebuilds = 0;
-        spent = puppet.rebuilt;
       }
       puppet.Sit(frame, now);
       if (frame > 12 * 30 && puppet.engine.own != before) {
         before = puppet.engine.own;
         last = frame - 12 * 30;
       }
-    }
-    // (One new body until it stays right: no second one for these, their mind
-    // left as it is; not what is counted here.)
-    if (spent) {
-      ++exits.spent;
-      continue;
     }
     exits.again += last != 0;
     exits.wrong += puppet.engine.in != 0;
@@ -607,28 +620,26 @@ Exits StormThenOut(bool forgets, bool stubborn) {
 } // namespace
 
 TEST_CASE("puppets: a body whose own mind wants back in the car") {
-  // The mount it was taken out of is still asked for in its mind: 8 of 11
-  // exits of seat-exit-in-wait were put back every 0.27 s until their player
-  // left (round-2, 2026-12-24). Not told to forget it, or deaf to it: put
-  // back a few times, then a new body, once.
-  const auto left = StormThenOut(false, false);
-  MESSAGE("not told: ", left.again, " of ", 200 - left.spent, " put back, ", left.rebuilds,
-          " new bodies, until ", left.longest, " s after the exit");
-  CHECK(left.again > 20);
-  CHECK(left.wrong == 0);
-  CHECK(left.rebuilds > 5);
-  CHECK(left.longest < 5.f);
-  const auto stubborn = StormThenOut(true, true);
-  CHECK(stubborn.again > 20);
-  CHECK(stubborn.wrong == 0);
-  CHECK(stubborn.longest < 5.f);
-  // Told as it is taken out, and each tick on foot.
-  const auto told = StormThenOut(true, false);
-  MESSAGE("told: ", told.again, " of 200 put back, ", told.rebuilds, " new bodies, until ",
-          told.longest, " s after the exit");
-  CHECK(told.wrong == 0);
-  CHECK(told.rebuilds <= 2);
-  CHECK(told.longest < 1.f);
+  // The mount it was taken out of is still asked for in its mind, and each
+  // mount of its own asks again: 8 of 11 exits of seat-exit-in-wait were put
+  // back every 0.27 s until their player left (round-2, 2026-12-24). Whatever
+  // it is told, the second time ends it: a new body, soon after the exit.
+  for (const bool told : {false, true}) {
+    const auto stubborn = StormThenOut(told, true);
+    MESSAGE("stubborn: ", stubborn.again, " of 200 put back, ", stubborn.rebuilds,
+            " new bodies, until ", stubborn.longest, " s after the exit");
+    CHECK(stubborn.again > 20);
+    CHECK(stubborn.wrong == 0);
+    // (Requests lost or 3 s late here too: seconds, never as long as it stays.)
+    CHECK(stubborn.longest < 3.f);
+    // (A mount of ours that lands late may be the first of the two.)
+    CHECK(stubborn.rebuilds < stubborn.again + 10);
+  }
+  // A mind that forgets when told: never put back, no new body.
+  const auto forgets = StormThenOut(true, false);
+  CHECK(forgets.wrong == 0);
+  CHECK(forgets.rebuilds <= 2);
+  CHECK(forgets.longest < 1.f);
 }
 
 TEST_CASE("puppets: an engine that hears no seat request ends in a new body, once") {

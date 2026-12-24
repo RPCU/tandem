@@ -410,9 +410,20 @@ again`): out and in. The driver of the car our V rides in too: its empty
   body of 8 partners of 11 was back in the seat every 0.27 s after they got
   out, put there by its own mind (its behaviour tree's `MountRequest`, engine
   §13.491). So `TandemVehicles.Unseat` takes that request off
-  (`ForgetMount`), `Settle` again each tick its player's word is on foot; the
-  third time in the car on foot, the game's own event (`InstantUnmount`) too;
-  and such a mount counts as a try. The mend: not yet run in game.
+  (`ForgetMount`), `Settle` again each tick its player's word is on foot; and
+  whatever puts it back, the second mount nobody asked for within a second of
+  standing on foot ends it: its body is built again (`seat stuck`,
+  `puppets::kSeatBack`). The clearing ran in game: 0 of 10 bodies put back, 2
+  of 5 without (seat-exit-ways, 2026-12-24).
+  **On its feet** (`TandemPuppetDriving.OnFoot`, core `puppets::FootStep`):
+  after a seat the game's own movement controller may stay on the body, and
+  the engine drops ours without a word: 5 partners of those 15 stood frozen
+  until they left, while the log said "movement controller back (true)". So
+  the body's one slot is read (`TandemNative.BodyDriver`): not ours 1 s after
+  it stood up, ours is handed over once more; then a new body (`seat stuck`)
+  from 1.5 s on out of our V's view, by 2.5 s in it. "stands on foot, our
+  controller on its body" is the line to wait for. Its stance, left a
+  vehicle's by its mind, is set right meanwhile. Not yet run in game.
   **Seated from afar** (`HideLate`): a player respawning into a partner's
   car, or taking a scene ride's seat, from more than 25 m away gets a loading
   screen; its game says no pose meanwhile, and the last one, standing, stuck

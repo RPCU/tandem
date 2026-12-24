@@ -58,10 +58,12 @@ for round in $(seq "$rounds"); do
   cmd vehicle clear
   expect 'vehicle clear: done' 10
 done
-[ -n "$hit" ] || fail "not decided: in $rounds rounds the mock player never got out while its puppet was out of its seat"
+happened "$((${#hit} > 0 ? 1 : 0))" "exits while its puppet was out of its seat (in $rounds rounds at most)"
 staged
-happened 1 "exit while its puppet was out of its seat (round $hit)"
-expect "player $pid: on foot again, movement controller back \(true\)" 10
+# (Said 2.5 s after it stood up with our controller on its body all the while
+# at the end; "movement controller back" said true of partners that stood
+# frozen, 5 of 15, 2026-12-24.)
+expect "player $pid: stands on foot, our controller on its body" 15
 query seat mounted puppet
 expect_value "$seat" = none
 # (#1263: a body the engine seated or left against its player's word is set
@@ -69,18 +71,19 @@ expect_value "$seat" = none
 note "set right after the exit: $(since | grep -cE "player $pid: still in [^ ]+ of the car by the engine, not by their word: taken out" || true) time(s) taken out, $(since | grep -c "player $pid: not in its seat .* asked for anew" || true) seated anew"
 # It stays out: on round-2 the body was back in the seat every 0.27 s, for as
 # long as its player stayed, after this very line (8 exits of 11, 4 of them
-# counted as passed, 2026-12-24). A mount or two may land late; no more.
+# counted as passed, 2026-12-24). One mount may land late; at the second its
+# body is built again (a fallback, which fails this by itself).
 pause 6 # settle: time-based: 20 of those in it
 synced
 after=$(since | sed -n "/player $pid: on foot[[:space:]]*\$/,\$p")
 back=$(grep -cE "player $pid: still in [^ ]+ of [a-z ]*car by the engine" <<<"$after" || true)
-note "its own mind: $(grep -cE "player $pid: its body.s own mind wanted back in the car: that request taken off" <<<"$after" || true) request(s) taken off, $(grep -cE "player $pid: its body.s own mind .* stays" <<<"$after" || true) that stayed; told the game's way too: $(grep -cE "player $pid: back in the car a third time" <<<"$after" || true)"
-note "back in the car after the exit: $back time(s)"
+note "its own mind: $(grep -cE "player $pid: its body.s own mind wanted back in the car: that request taken off" <<<"$after" || true) request(s) taken off, $(grep -cE "player $pid: its body.s own mind .* stays" <<<"$after" || true) that stayed; built again: $(grep -cE "player $pid: puppet built again" <<<"$after" || true)"
+note "back in the car after the exit: $back time(s); our controller handed over again: $(grep -cE "player $pid: on foot, not moved by our controller.*: handed over again" <<<"$after" || true) time(s)"
 [ "$back" -le 2 ] || fail "its body was back in the car $back times in the 6 s after its player got out"
 query later mounted puppet
 expect_value "$later" = none
 # Moved by it: the engine's own report of a puppet our controller drives.
 mark
-expect "puppet $pid: [1-9][0-9]* frames, body .* 0\.[0-9]+ m from target" 15
+expect "puppet $pid: [1-9][0-9]+ frames, body .* 0\.[0-9]+ m from target" 15
 shot seat-exit-in-wait
 reject 'watchdog: game thread silent'
