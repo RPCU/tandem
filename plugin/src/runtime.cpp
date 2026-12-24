@@ -2110,11 +2110,14 @@ std::vector<proto::PlayerInfo> Runtime::RosterPlayers() {
 
 void Runtime::RequestEpoch(std::uint8_t reason) {
   if (Observer::On()) {
-    constexpr const char *kReasons[] = {"join", "loading screen", "fast travel", "time skip",
-                                        "frozen and back"};
+    constexpr const char *kReasons[] = {"join",      "loading screen",  "fast travel",
+                                        "time skip", "frozen and back", "moved"};
     Observer::Get().Note("epoch", reason < std::size(kReasons) ? kReasons[reason] : "?");
   }
   std::lock_guard _(m_lock);
+  // (A move says less than a rebuild not taken yet.)
+  if (reason == proto::kEpochMoved && m_epochRequest)
+    return;
   m_epochRequest = reason;
 }
 
