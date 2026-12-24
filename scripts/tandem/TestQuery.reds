@@ -285,6 +285,8 @@ public class TandemTestQuery {
       if IsDefined(holder) {
         value = TandemTestQuery.Held(holder);
       }
+    } else if Equals(what, "scan") {
+      value = TandemSeatHacks.Query(system);
     } else if Equals(what, "weapons") {
       let wheels = system.Wheels();
       if Equals(arg, "player") && count > 4 {
