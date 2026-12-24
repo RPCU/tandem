@@ -5,7 +5,7 @@
 # of a vehicle that was no more). RECORD names another vehicle (a bike has
 # its rider's seat only: pillion-bike-gone).
 ensure join
-peer host --mode drive --drive-seconds 600 --body male --vehicle "${RECORD:-Vehicle.v_standard2_archer_quartz_player}"
+peer host --mode drive --drive-seconds 600 --body male --vehicle "${RECORD:-Vehicle.v_standard25_mahir_supron_player}"
 expect 'in the session as player' 30
 expect 'player 1: seated in seat_front_left' 30
 cmd god on
@@ -29,7 +29,7 @@ ride() {
 ride
 mark
 cmd vehicle gone
-expect 'vehicle gone: our V in a copy of ours true, its state 3' 5
+expect 'vehicle gone: raw false, our V in a copy of ours true, its state 3' 5
 expect 'aboard: the vehicle our V is in goes: our V is let out first' 5
 armed deleted
 reject 'aboard: our V seated in no vehicle'
@@ -40,7 +40,7 @@ mark
 ride
 mark
 cmd vehicle gone raw
-expect 'vehicle gone raw: our V in a copy of ours true, its state 3' 5
+expect 'vehicle gone: raw true, our V in a copy of ours true, its state 3' 5
 expect 'aboard: our V seated in no vehicle \(state 3 ' 30
 expect 'aboard: our V is on its feet again \(state 0\)' 15
 # (the engine drops it at the world's origin)

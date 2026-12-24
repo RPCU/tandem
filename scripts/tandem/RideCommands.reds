@@ -185,7 +185,7 @@ public abstract class TandemRideCommands {
       let car: wref<VehicleObject>;
       let player = GetPlayer(system.GetGameInstance());
       let ours = VehicleComponent.GetVehicle(system.GetGameInstance(), player, car) && IsDefined(car) && GameInstance.GetDynamicEntitySystem().IsManaged(car.GetEntityID());
-      TandemNative.Log(s"\(command): our V in a copy of ours \(ours), its state \(TandemAboard.State(system.GetGameInstance(), player))");
+      TandemNative.Log(s"vehicle gone: raw \(Equals(command, "vehicle gone raw")), our V in a copy of ours \(ours), its state \(TandemAboard.State(system.GetGameInstance(), player))");
       if ours && Equals(command, "vehicle gone") {
         TandemEntities.Delete(car.GetEntityID());
       } else if ours {
