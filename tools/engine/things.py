@@ -23,7 +23,7 @@ def games(self) -> dict:
     def item(a):
         """The gameItemData a V or an NPC holds by that id: its handle."""
         for raw in of(a[0]).get("inventory", []):
-            if of(raw)["id"][:13] == a[1][:13]:
+            if of(raw)["id"][:16] == a[1][:16]:  # its running number too
                 return raw
         return None
 
@@ -126,7 +126,13 @@ def games(self) -> dict:
         "ListenerAction.IsAction": lambda this, a: boolean(u64(action(a)[0]) and action(a)[0] == a[1][:8]),
         "ListenerAction.IsButtonJustPressed": lambda this, a: boolean(action(a)[1] == kind(PRESSED)),
         "ListenerAction.IsButtonJustReleased": lambda this, a: boolean(action(a)[1] == kind(RELEASED)),
-        "GetLocalizedText": lambda this, a: a[0],
+        "GetLocalizedText": lambda this, a: self.raw_text(self.text(self.keep_raw(a[0]))),  # a text of its own
+        "TimeSystem.GetActiveTimeDilation": lambda this, a: struct.pack(
+            "<f", next((v for k, v in self.values.items() if k.startswith("dilation:")), 1.0)
+        ),
+        "JournalManager.GetEntryState": lambda this, a: of(a[0]).get("state", bytes(4)),
+        "JournalManager.GetParentEntry": lambda this, a: self.held(of(a[0]).get("parent", NONE)),
+        "JournalEntry.GetId": lambda this, a: self.journal_text(thing(this).get("id")),
         "TimeSystem.SetTimeDilation": lambda this, a: self.values.__setitem__(f"dilation:{u64(a[0])}", f32(a[1])),
         "TimeSystem.UnsetTimeDilation": lambda this, a: self.values.pop(f"dilation:{u64(a[0])}", None) and None,
     }
@@ -151,6 +157,32 @@ def boards(self, answers: dict):
             self.objects[key] = self.handle(self.create(self.cls("IBlackboard")))
         return self.named(key)
 
+    def fields(obj: int):
+        """(name, type, where) of each field of a script object."""
+        cls = self.u64(obj + 0x30)
+        while cls:
+            for p in self.entries(cls + 0x28):
+                holder = self.u64(obj + 0x38) if self.u32(p + 0x28) >> 21 & 1 else obj
+                yield self.u64(p + 8), self.u64(p), holder + self.u32(p + 0x20)
+            cls = self.u64(cls + 0x10)
+
+    def definitions(this, a) -> bytes:
+        """The boards' definitions, as the engine makes them at its start: an
+        object each, and in it a different id per value."""
+        if "definitions" not in self.objects:
+            returns = self.u64(self.u64(self.natives_named("", "GetAllBlackboardDefs")[0] + 0x18))
+            every = self.create(self.u64(returns + 0x10))
+            self.objects["definitions"] = self.handle(every)
+            for board_name, kind, at in fields(every):
+                if self.virtual(kind, 0x20) & 0xFF != 9:
+                    continue
+                one = self.create(self.u64(kind + 0x10))
+                self.write(at, self.handle(one))
+                for _, value, place in fields(one):
+                    self.write(place, struct.pack("<QQ", board_name, place)[: self.virtual(value, 0x10) & 0xFFFFFFFF])
+        return self.named("definitions")
+
+    answers["GetAllBlackboardDefs"] = definitions
     answers["BlackboardSystem.Get"] = lambda this, a: board(f"board:{u64(a[0])}")
     answers["BlackboardSystem.GetLocalInstanced"] = lambda this, a: board(f"board:{u64(a[1])}:{u64(a[0])}")
     cls = self.cls("IBlackboard")

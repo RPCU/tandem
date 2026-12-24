@@ -6,6 +6,8 @@
 #   tools/engine.sh vm call NAME [TYPE:VALUE...] [--in CLASS]
 #   tools/engine.sh vm test                 what the VM does where a stand-in guesses
 #   tools/engine.sh scripts [CLASS-PREFIX...]   tests/scripts in the game's VM
+#   tools/engine.sh fall --test | fall [--late MS] [--height M] [--fps N]
+#   tools/engine.sh street X Y Z [--late MS]    a V on real ground, in the game's PhysX
 #   tools/engine.sh ... --scripts DIR       DIR's .reds compiled over the game's bundle
 #
 # Reads the local copies only: .cache/re/v2.51 (the exe and its address list)
@@ -38,9 +40,9 @@ while [ $# -gt 0 ]; do
 done
 what=${args[0]:-}
 case $what in
-vm | scripts) args=("${args[@]:1}") ;;
+vm | scripts | fall | street) args=("${args[@]:1}") ;;
 *)
-  sed -n '2,15s/^# \{0,1\}//p' "$0" >&2
+  sed -n '2,17s/^# \{0,1\}//p' "$0" >&2
   exit 2
   ;;
 esac
@@ -48,8 +50,10 @@ esac
 python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import game; game.game_files()' "$here" 2>/dev/null ||
   skip "no local copy of the 2.51 exe (.cache/re/v2.51, tools/re/README.md)"
 base=$cache/redscript-base/r6/cache/final.redscripts
-[ -f "$base.bk" ] && base=$base.bk
-[ -f "$base" ] || skip "no local copy of the game's script bundle (task scripts:check copies it)"
+if [ "$what" != fall ] && [ "$what" != street ]; then
+  [ -f "$base.bk" ] && base=$base.bk
+  [ -f "$base" ] || skip "no local copy of the game's script bundle (task scripts:check copies it)"
+fi
 
 mkdir -p "$cache/engine"
 key=$(cat "$here"/*.cpp "$here"/*.hpp | sha256sum | cut -c1-12)
@@ -59,6 +63,17 @@ if [ ! -f "$library" ]; then
     "$here/host.cpp" "$here/win32.cpp" -lpthread
   mv "$library.$$" "$library"
 fi
+
+case $what in
+fall)
+  python3 "$here/street.py" --library "$library" fall "${args[@]}"
+  exit
+  ;;
+street)
+  "$root/tools/archive/with-oodle.sh" "$here/street.py" --library "$library" street "${args[@]}"
+  exit
+  ;;
+esac
 
 # A folder's scripts over a bundle, the game's or one already compiled over it:
 # $bundle, once per contents. redscript-cli and not scc, which refuses a bundle
@@ -70,11 +85,12 @@ over() { # DIR BASE
   [ ! -f "$bundle" ] || return 0
   cli=$cache/redscript/cli-$(sha256sum "$root/nix/redscript.nix" | cut -c1-12)/bin/redscript-cli
   [ -x "$cli" ] || skip "redscript-cli is not built (task scripts:check builds it)"
-  "${run[@]}" "$cli" compile -s "$dir" -b "$base" -o "$bundle.$$" >"$bundle.log" 2>&1 || {
-    cat "$bundle.log" >&2
-    rm -f "$bundle.$$" "$bundle.log"
+  "${run[@]}" "$cli" compile -s "$dir" -b "$base" -o "$bundle.$$" >"$bundle.log" 2>&1 || true
+  if [ ! -f "$bundle.$$" ]; then # (it ends with 0 on a script it refuses)
+    grep -A4 ERROR "$bundle.log" >&2 || cat "$bundle.log" >&2
+    rm -f "$bundle.log"
     exit 1
-  }
+  fi
   mv "$bundle.$$" "$bundle"
   rm -f "$bundle.log"
 }

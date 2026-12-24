@@ -1,32 +1,7 @@
-TandemVmTestBossProxy.TestWearsTheOwnersWord
-TandemVmTestCoopMenu.TestSavePage
-TandemVmTestCoop.TestKeyOf
-TandemVmTestEnemyDamage.TestNpcStrikes
-TandemVmTestLanguage.TestDefaults
-TandemVmTestLanguage.TestSceneInputAndAttitudes
-TandemVmTestLanguage.TestSceneSystems
-TandemVmTestLanguage.TestSceneThings
-TandemVmTestLanguage.TestValueTypes
-TandemVmTestListen.TestHeardByDistance
-TandemVmTestNpcShare.TestKnockedOut
-TandemVmTestOwnContent.TestGigsDoneApartToldOnce
-TandemVmTestPartyHud.TestACarsMarkerSlotIsLookedForOnce
-TandemVmTestRemoteCar.TestRefusedTakeoverNotice
-TandemVmTestRemoteView.TestSampleSaysChangesOnce
-TandemVmTestReviveDown.TestCountDown
-TandemVmTestReviveDown.TestDone
-TandemVmTestRevive.TestDownWhileOthersUp
-TandemVmTestRevive.TestOut
-TandemVmTestSaves.TestSaveBlocker
-TandemVmTestShots.TestShotsAtPuppet
-TandemVmTestSummons.TestArrivalAtRestAndStuck
-TandemVmTestSummons.TestArrivalAtSpeedSaidWhereItStops
-TandemVmTestSummons.TestArrivedCarJoltsInPlace
-TandemVmTestTrade.TestWhyNot
-TandemVmTestTraffic.TestCheckRespawnsAGoneBody
-TandemVmTestVRecord.TestAGivingBeginsOnce
-TandemVmTestVRecord.TestALockerFilledBeforeIsCountedOut
-TandemVmTestVRecord.TestARoundSetsEachStepTheGamesWay
-TandemVmTestVRecord.TestAStatTheGameRefusesIsNeverSaved
-TandemVmTestVRecord.TestTheSnapshotReadsAnItemsOwnState
-TandemVmTestVRecord.TestWhatNeverTakesIsSaid
+# Tests of tests/scripts that fail in the game's own VM, and why. One that
+# passes here again fails the run until its line goes.
+TandemVmTestPartyHud.TestACarsMarkerSlotIsLookedForOnce the test's own fault: a weak reference returned as a strong one and dropped (re.md §13.481), mended in #1261
+TandemVmTestReviveDown.TestDone the test's text: it expects 1 m, the game writes a Float in a string as 1.000000
+TandemVmTestTraffic.TestCheckRespawnsAGoneBody the test's text: it expects "at 0", the game writes 0.000000
+TandemVmTestVRecord.TestARoundSetsEachStepTheGamesWay the test's look-up: an id made again from record and seed is no item held (loot.md §13.482), mended in #1274
+TandemVmTestVRecord.TestTheSnapshotReadsAnItemsOwnState the test's count: the game's StrSplit leaves out empty pieces unless asked, here the one after the last space

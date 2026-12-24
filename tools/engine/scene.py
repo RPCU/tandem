@@ -67,7 +67,14 @@ class Scene:
 
         def native_set(g, a):
             word = text(a[1])
-            of(a[0])[f"slot:{record_id(word[5:])}" if word.startswith("slot:") else word] = self.variant(a[2])
+            value = self.variant(a[2])
+            if word == "inventory":  # an array of handles, ours to hold from now on
+                data, _, size = struct.unpack("<QII", value[:16])
+                value = [self.read(data + 16 * i, 16) for i in range(size)]
+                for raw in value:  # given out as strong and as weak ones: never let go, as handle()'s
+                    count = struct.unpack_from("<Q", raw, 8)[0]
+                    self.write(count, struct.pack("<II", 1 << 20, 1 << 20))
+            of(a[0])[f"slot:{record_id(word[5:])}" if word.startswith("slot:") else word] = value
 
         def native_get(g, a):  # a Variant, its value inside: a count, a flag, a handle
             value, kind = of(a[0]).get(text(a[1])), {"teleports": "Int32", "managed": "Bool"}.get(text(a[1]))
@@ -185,6 +192,18 @@ class Scene:
             "GameObject.RegisterInputListener": lambda this, a: None,
             "GameObject.UnregisterInputListener": lambda this, a: None,
             "VehicleObject.GetLinearVelocity": say("velocity", vector(w=0.0)),
+            # The game's ask TweakDB for the record's kind, and none is loaded. A
+            # stack's id is seed 2; a unique item's gets a running counter each
+            # time one is made, which == and the inventory compare (loot.md).
+            "ItemID.FromTDBID": lambda this, a: a[0][:8] + struct.pack("<IHBB", 2, 0, 2, 0) if u64(a[0]) else NONE,
+            "ItemID.CreateFromSeedWithOffset": self.unique_id,
+            # A text widget lays its letters out by the fonts, and none is loaded.
+            "inkTextWidget.SetText": lambda this, a: self.things.setdefault(this, {}).__setitem__(
+                "text", self.text(self.keep_raw(a[0]))
+            ),
+            "inkTextWidget.GetText": lambda this, a: self.raw_text(
+                self.things.get(this, {}).get("text", "")
+            ),
             "TDBID.ToStringDEBUG": lambda this, a: self.raw_text(
                 self.records.get(u64(a[0]), f"<TDBID:{u64(a[0]):x}>" if u64(a[0]) else "")
             ),
@@ -213,6 +232,10 @@ class Scene:
             heavy = self.u32(cls + 0x68) > 0x60 or self.u32(cls + 0x70) & 1  # an abstract one makes nothing
             if self.scriptable(cls) and heavy and self.u64(cls + 0x18) not in self.classes_made:
                 self.lighten(cls)
+        for name in ("gameHitEvent", "gamedamageAttackData", "gameeventsHitEvent", "gameweaponObject", "vehicleBaseObject"):  # an attack asks the running game
+            cls = self.cls(name)
+            if cls and self.scriptable(cls) and cls not in self.light:
+                self.lighten(cls)
         self.getters()
         self.fakes()
 
@@ -231,6 +254,14 @@ class Scene:
             if self.u64(names + 8 * i) == fnv1a64(member):
                 return struct.pack("<q", struct.unpack("<q", self.read(values + 8 * i, 8))[0])[:4]
         return bytes(4)
+
+    def unique_id(self, this, a) -> bytes:
+        self.numbered = getattr(self, "numbered", 0) + 1
+        seed = struct.unpack("<I", a[1][:4])[0] + struct.unpack("<i", a[2][:4])[0]
+        return a[0][:8] + struct.pack("<IHBB", seed, self.numbered, 1, 0)
+
+    def journal_text(self, value) -> bytes:
+        return self.raw_text(self.text(self.keep_raw(value))) if value else self.raw_text("")
 
     def raw_text(self, words: str) -> bytes:
         return self.read(self.string(words), 0x20)
@@ -259,16 +290,20 @@ class Scene:
         return struct.unpack_from("<Q", raw)[0]
 
     def array(self, items: list[bytes], size: int) -> bytes:
-        """An engine array of ours: never freed by the engine."""
-        room = self.buffer(size * len(items) + 16)
-        self.write(room, b"".join(items))
-        self.write(room + (size * len(items) + 7 & ~7), struct.pack("<Q", self.never_freed()))
-        return struct.pack("<QII", room, len(items), len(items)) if items else self.no_items()
-
-    def no_items(self) -> bytes:
-        cell = self.buffer(16)
-        self.write(cell, struct.pack("<Q", self.never_freed()))
-        return struct.pack("<QII", cell, 0, 0)
+        """An engine array, its room from the engine's own allocator: a script
+        may add to it, and the engine lets it go."""
+        table = self.name("Allocator")
+        if not items:
+            return struct.pack("<QQ", table, 0)
+        cell, got = self.buffer(16), self.buffer(16)
+        self.write(cell, struct.pack("<Q", table))
+        wide = size * len(items) + 7 & ~7
+        self.virtual(cell, 0x08, got, wide + 8, 16)
+        room = self.u64(got)
+        if not room:
+            raise MemoryError("the engine gave no room for an array")
+        self.write(room, b"".join(items).ljust(wide, b"\0") + struct.pack("<Q", table))
+        return struct.pack("<QII", room, len(items), len(items))
 
     def variant(self, raw: bytes) -> bytes:
         """A Variant's value: its type at +0 (bit 0: held inside), then the value or where it is."""
@@ -314,7 +349,7 @@ class Scene:
 
         def native(regs):
             this, frame, out = regs[0], regs[1], regs[2]
-            fake = self.fake_of(this, short, f)
+            fake = 0 if self.u32(f + 0xA8) >> 1 & 1 else self.fake_of(this, short, f)  # a static one's `this` is its caller's
             answer = self.replaced.get(f)
             if not fake and not answer:
                 return self.call(self.originals[f], regs[0], regs[1], regs[2], regs[3])
@@ -325,6 +360,10 @@ class Scene:
             else:
                 self.after = None
                 said = answer(this, args)
+            if self.tracing:
+                owner = self.words(self.u64(self.u64(f + 0xF0) + 0x18)) + "." if self.u64(f + 0xF0) > 0xFFFFFFFF else ""
+                how = " by a fake" if fake else ""
+                self.trace(owner + self.words(short), f, args, said if isinstance(said, bytes) else None, how)
             self.give_back(places)
             returns = self.u64(f + 0x18)
             if out and returns and isinstance(said, bytes):

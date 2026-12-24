@@ -37,6 +37,7 @@ class Host:
         L.host_option.argtypes = [C.c_char_p, C.c_int]
         L.host_fault.restype = C.c_char_p
         self.keep = []
+        self.broken: list[str] = []  # callbacks of ours that raised: their answer was 0
 
     def map(self, path) -> int:
         base = self.lib.host_map(str(path).encode())
@@ -72,6 +73,7 @@ class Host:
             try:
                 return (fn(regs) or 0) & 0xFFFFFFFFFFFFFFFF
             except Exception as e:  # never through the engine's frames
+                self.broken.append(repr(e)[:400])
                 print(f"engine: a callback failed: {e!r}", file=sys.stderr)
                 return 0
 
