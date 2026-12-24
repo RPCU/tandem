@@ -634,11 +634,12 @@ the host's slow ticks, pair-crowd-crossings 2026-12-24. The round now
 keeps only what the states and stealth need at once (`ShareListed`:
 place, orientation, detection, the near list, awareness, its sight of
 the puppets for its shots (a look older than `combat::kPuppetLookGap`,
-0.5 s, is no sight: two slices may be that far apart), the 4 Hz
-animation sample, scaling); the rest (`ShareSlow`: how far its senses
-trace the puppets, attitudes, health and god mode, level, seat, poise,
-knock-out, look) runs in slices (`TandemNpcs.Slice`, rules
-`npcs::SliceTakes`, `SliceNewPass`, `SliceUrgent`):
+0.5 s, is no sight: two slices may be that far apart), a settling NPC's
+animation sample); the rest (`ShareSlow`: how far its senses trace the
+puppets, attitudes, health and god mode, level, seat, poise, knock-out,
+look, the animation sample and scaling on their turns) runs in slices
+(`TandemNpcs.Slice`, rules `npcs::SliceTakes`, `SliceNewPass`,
+`SliceUrgent`):
 
 - A pass over the NPCs we run every `kSlicePassS` (0.25 s), each frame
   taking them while its slices took under `kSliceBudgetUs` (2.5 ms,
@@ -655,13 +656,56 @@ knock-out, look) runs in slices (`TandemNpcs.Slice`, rules
   whose detection changed this round, and one new to us while fewer than
   `kSliceFreshPerRound` (12) new ones went first this round (a partner
   who joins makes every NPC new at once).
-- The recorder's share (outside a session) does it every round.
+- Turns in the slices count passes (`m_slicePasses`, `npcs::SampleDue`,
+  `ScaleDue` with `sliced`): sampled every pass (`kSamplePasses` 1, about
+  4 Hz), read whole one pass in `kFullReadPasses` (8, 2 s), scaled one in
+  `kScalePasses` (2, 0.5 s); an event never waits for a turn. The
+  recorder's share (outside a session) does it every round, on round turns
+  (`kSampleRounds`, `kFullReadRounds`, `kScaleRounds`).
 - The perf line counts both (`sliced`, `urgent`) and marks the engine
   questions wherever they run (netcode.md, Frame cost).
 
-Next (not built): `npc share` itself (6.6 ms median) on frames of its
-own, the 4 Hz states in groups on successive frames, each group at its
-own steady rate (a partial `NpcStates`, `NpcCoder::Encode`).
+The round itself runs over frames (`TandemNpcs.TickRound`, rule
+`npcs::RoundTakes`; the recorder and the tests run it whole, `Share`): in
+one frame, `npc share` alone took a median 6.6 ms on the host's slow ticks
+(pair-crowd-crossings 2026-12-24).
+
+- Its first frame: `DropReborn`, `Around`, `Budget` (who is around, who is
+  shared; the NPCs looked up once, `npcs::IndexIn`, `LookUp`), kept for
+  the next ones; no slices on it. What it knew of each NPC reaches the
+  later frames only through the checks below; the slices never read it.
+- Its NPCs (`RoundStep`, `RoundOne`, `ShareListed`) on the next frames,
+  while that frame spent under `kRoundBudgetUs` (2.5 ms), all of them by
+  `kRoundPassS` (0.06 s) after its first whatever the budget: at 60 fps
+  three or four frames, at 30 fps two (the second, at 0.033 s, owes 69 of
+  125), at 15 fps and below all on the second. The pace wins over the
+  budget: a round never lasts past its 0.06 s and the next frame.
+- Its end, on the frame its last NPC is done: `HoldBackDue`, `SayBudget`,
+  `Sweep`, then one whole `NpcStates`, every listed NPC's place read on
+  that frame, one time (a list of several frames' places would teach the
+  receivers a wrong pace; groups of a partial list, `NpcCoder::Encode`,
+  were not taken: one time a message feeds `NpcVelocities`, and a guest
+  linked with nobody takes whole lists only). The near list between two ends is the last
+  whole round's.
+- Gone between its first frame and its end (deleted, streamed out,
+  detached, dead, handed over, its id on another NPC's body): left out
+  where it is met (its body attached, ours in `m_known`, its record), and
+  again at the end (the states name no NPC dead, gone or no longer ours);
+  `NearForget` takes it off the near list at once (`ForgetKnown`, `Gone`).
+  One a candidate on its first frame and ours since (handed to us) is
+  never admitted again (`Find`), nor one held back since.
+- A round that cannot finish is dropped, nothing of it said, the next
+  begun afresh (`RoundDue`, `RoundDrop`): the clock gone back (a load), a
+  round older than 1 s (a pause, a long frame), the session's end
+  (`End`, `Clear`).
+- Hand-overs never wait for the round: region events and hits are taken
+  each frame before it, as before; the checks above keep a handed NPC out
+  of the round's later frames and its states, so both games never run, or
+  both drop, one NPC. A hit is taken the frame it lands.
+- The perf line's `round` names the frame (1 its first, 2 one of its
+  NPCs', 3 that and its end), beside the parts (`npc around`,
+  `npc budget`, `npc listed`, `npc sweep`, `npc send`, `npc slices`): a
+  slow tick says which part of which frame it was.
 
 ## Attitudes
 

@@ -97,8 +97,9 @@ rule, tried). Each test runs in a process of its own, 300 s at most
 
 `task scripts:cost` (`tools/scripts-cost.py`) plays a busy street's rounds
 (`tests/scripts/Cost.reds`: the host's share of 75, 150 and 300 NPCs, 10
-rounds then 2 s of frames at 60 fps with the slower part's slices, npcs.md
-"The round in slices", each frame a step; 100 cars) and counts bytecode instructions, array elements copied (`for x in
+rounds then 2 s of frames at 60 fps as `Tick` runs them, the round over
+frames and the slower part's slices, npcs.md "The round in slices", each
+frame a step; 100 cars) and counts bytecode instructions, array elements copied (`for x in
 this.m_list` copies the list) and scanned, and calls into the engine or the
 plugin, by section of the tick (`TandemNative.PerfMark`). `cost.tsv` keeps
 the counts; a section that grows by more than 10% fails. `write` keeps new

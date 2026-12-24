@@ -10,7 +10,8 @@ public class TandemVmCost {
   // The host's NPC share, `count` NPCs within 100 m, spread over the street,
   // no other V: 10 rounds that admit them and say their looks, each a step
   // (scripts-cost.py leaves ten out), then 2 s of frames at 60 fps, each a
-  // step: a round every sixth, the slower part's slices on each (npcs.md,
+  // step, as Tick runs them (VmTestFrame): a round begun every 0.1 s, its
+  // NPCs over the next frames, the slower part's slices on each (npcs.md,
   // "The round in slices"; the clock 150 µs on at each reading, about what
   // one NPC's slice took in game, 2026-12-24).
   private static func NpcShare(count: Int32) -> Void {
@@ -40,13 +41,7 @@ public class TandemVmCost {
     TandemVmSetInt("tick step", 150);
     let frame = 0;
     while frame < 120 {
-      let at = now + Cast<Float>(frame) / 60.0;
-      if frame % 6 == 0 {
-        npcs.VmTestRound(at);
-        npcs.VmTestSlice(at, true);
-      } else {
-        npcs.VmTestSlice(at, false);
-      }
+      npcs.VmTestFrame(now + Cast<Float>(frame) / 60.0);
       TandemVmCostStep();
       frame += 1;
     }
