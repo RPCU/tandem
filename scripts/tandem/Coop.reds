@@ -736,6 +736,10 @@ public class TandemCoopMenu {
   // and once more on the next frame, the new rows laid out (Settle).
   public let snap: Bool;
   public let settling: Bool;
+  // The setting's row a step key went down on, until its release: held, an
+  // arrow repeats and walks the cursor off the list before it comes up.
+  public let pressed: Bool;
+  public let pressedKey: String;
   // In a session when the page was built (when a setting takes effect).
   public let sessionNow: Bool;
   // The description of the row under the cursor (the Settings page): its
@@ -1244,6 +1248,7 @@ public class TandemCoopMenu {
 
   // Left or right on a setting's row (`key`): -1 or 1, a step down or up; 0
   // not one. Only reads (the menus' input callback): TakeStep makes it. An
+  // row is the one the key went down on (Press), for a held arrow. An
   // arrow comes here handled: the row under the cursor, a button, has the
   // game's own navigation take it, which may leave for the list's other end
   // (settings-page, 2026-12-24: Back). Ours all the same, on the row it came
@@ -1254,9 +1259,19 @@ public class TandemCoopMenu {
     if step == 0 {
       return 0;
     }
-    key = this.Pointed(list);
+    key = this.pressed ? this.pressedKey : this.Pointed(list);
+    this.pressed = false;
     TandemNative.LogDebug(s"coop: menu key: a step \(step > 0 ? "up" : "down") on \(StrLen(key) > 0 ? key : "no setting")\(e.IsHandled() ? " (handled)" : "")");
     return StrLen(key) > 0 && TandemSettings.Kind(key) != 2 ? step : 0;
+  }
+
+  // A step key goes down: its row, before the game's navigation has moved.
+  public func Press(e: ref<inkPointerEvent>, list: wref<ListController>) -> Void {
+    if this.pressed || !this.OnSettings() || IsDefined(this.inputToken) || TandemCoopMenu.StepKey(e) == 0 {
+      return;
+    }
+    this.pressed = true;
+    this.pressedKey = this.Pointed(list);
   }
 
   // The arrows and a pad's cross (navigate_*), and the keys the game's own
@@ -1531,6 +1546,7 @@ public class TandemCoopMenu {
   // Asks for OnTandemDeferred on the owner next frame; false: no panel to
   // wait on (then the owner switches at once).
   public func Defer(page: TandemCoopPage, owner: ref<IScriptable>, opt cursor: Int32) -> Bool {
+    this.pressed = false;
     this.copiedNow = false;
     this.nextPage = page;
     this.nextCursor = cursor;
@@ -1761,15 +1777,25 @@ protected cb func OnInitialize() -> Bool {
     TandemNative.Log(s"coop: main menu opened again by the game: page \(TandemCoopMenu.PageName(this.m_tandem.page)) kept");
   }
   let result = wrappedMethod();
+  this.RegisterToGlobalInputCallback(n"OnPostOnPress", this, n"OnTandemPress");
   this.m_tandem.CreatePanel(this.GetRootCompoundWidget(), this);
   this.m_tandem.Refresh();
   return result;
+}
+
+@addMethod(SingleplayerMenuGameController)
+protected cb func OnTandemPress(e: ref<inkPointerEvent>) -> Bool {
+  if IsDefined(this.m_tandem) {
+    this.m_tandem.Press(e, this.m_menuListController);
+  }
+  return false;
 }
 
 @wrapMethod(SingleplayerMenuGameController)
 protected cb func OnUninitialize() -> Bool {
   TandemCampaignNative.SavesStop();
   if IsDefined(this.m_tandem) {
+    this.UnregisterFromGlobalInputCallback(n"OnPostOnPress", this, n"OnTandemPress");
     this.m_tandem.Stop();
     // (2.51 closes it for its title screen a moment after it first shows:
     // no command is taken until a key opens it again; tools/scenario.sh cmd.)
@@ -2537,14 +2563,24 @@ private let m_tandemStepKey: String;
 protected cb func OnInitialize() -> Bool {
   this.m_tandem = TandemCoopMenu.Create(true);
   let result = wrappedMethod();
+  this.RegisterToGlobalInputCallback(n"OnPostOnPress", this, n"OnTandemPress");
   this.m_tandem.CreatePanel(this.GetRootCompoundWidget(), this);
   this.m_tandem.Refresh();
   return result;
 }
 
+@addMethod(PauseMenuGameController)
+protected cb func OnTandemPress(e: ref<inkPointerEvent>) -> Bool {
+  if IsDefined(this.m_tandem) {
+    this.m_tandem.Press(e, this.m_menuListController);
+  }
+  return false;
+}
+
 @wrapMethod(PauseMenuGameController)
 protected cb func OnUninitialize() -> Bool {
   if IsDefined(this.m_tandem) {
+    this.UnregisterFromGlobalInputCallback(n"OnPostOnPress", this, n"OnTandemPress");
     this.m_tandem.Stop();
   }
   return wrappedMethod();

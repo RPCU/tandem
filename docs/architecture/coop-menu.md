@@ -449,9 +449,10 @@ mark|unmark` (in game), `coop continue` (main menu: the game's own
   keys of the game's own settings, `option_switch_prev_settings` and
   `option_switch_next_settings`: A and D, a pad's triggers). After a
   step the cursor is snapped back to its row (`TandemCursor`, `Settle`: the
-  arrow's own navigation moves it). **Seen in game** (settings-page,
-  2026-12-24): an arrow steps once; **not seen**: the cursor back on its row,
-  D and A stepping, any pad. **A guest in a session has none of the
+  arrow's own navigation moves it). The row is the one lit as the key goes down
+  (`Press`): held, an arrow repeats and walks the cursor off the list. **Seen
+  in game** (settings-page, 2026-12-24): the arrows, D and A step once each,
+  the cursor back on its row; **not seen**: a held arrow's one step, any pad. **A guest in a session has none of the
   host's rows**: its settings page is its own rows, and its status lines say
   the host's in one line, "Host's rules: enemy health x1.6, enemy damage
   x1.0, detection x1.2, level gap 8, friendly fire off" (`Status-HostRules`, `Rule-*`,
