@@ -1,0 +1,9 @@
+tandem: 0.4.0+ea5b3ec
+role: join
+started: 2077-01-01 00:17:43 UTC
+lasted: 0 min 15 s
+players at most: 2
+ended: the host is gone
+link to the host: 0 ms, 0.0% lost
+consistency: 0 digest mismatch(es), 0 resync(s)
+note: degraded: vehicle move, host world, drawn prompts; fallbacks: look not received x4

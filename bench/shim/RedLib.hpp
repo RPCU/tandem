@@ -35,6 +35,14 @@ struct EngineCall : std::runtime_error {
 } // namespace bench
 
 namespace RED4ext {
+struct CBaseFunction;
+}
+namespace bench {
+// The scripts' static functions, as the VM named them (bench_scripts).
+std::deque<RED4ext::CBaseFunction> &ScriptFunctions();
+} // namespace bench
+
+namespace RED4ext {
 struct CName {
   std::uint64_t hash{};
   constexpr CName() = default;
@@ -44,6 +52,10 @@ struct CName {
   bool IsNone() const { return hash == 0; }
   operator std::uint64_t() const { return hash; }
   friend bool operator==(const CName &a, const CName &b) { return a.hash == b.hash; }
+};
+
+struct CBaseFunction {
+  CName fullName, shortName;
 };
 
 struct TweakDBID {
@@ -134,9 +146,7 @@ struct alignas(16) Quaternion {
 // The engine's own type system is not here: what a native reads of it is an
 // engine call.
 struct CClass;
-struct CBaseFunction {
-  CName fullName, shortName;
-};
+
 namespace rtti {
 enum class ERTTIType { Class, ResourceAsyncReference, Other };
 struct IType {
@@ -228,7 +238,10 @@ struct CRTTISystem {
     static CRTTISystem s_empty;
     return &s_empty;
   }
-  void GetGlobalFunctions(DynArray<CBaseFunction *> &) const {}
+  void GetGlobalFunctions(DynArray<CBaseFunction *> &out) const {
+    for (auto &function : bench::ScriptFunctions())
+      out.PushBack(&function);
+  }
   CClass *GetClass(CName) const { return nullptr; }
 };
 template <class T = IScriptable> struct ResourceAsyncReference {
@@ -273,13 +286,6 @@ using EntityID = RED4ext::ent::EntityID;
 namespace ent = RED4ext::ent;
 namespace game = RED4ext::game;
 
-// Virtual and static script calls from C++: the engine's.
-template <class... A> bool CallVirtual(IScriptable *, const char *name, A &&...) {
-  throw bench::EngineCall(std::string("Red::CallVirtual ") + name);
-}
-template <class... A> bool CallFunction(CBaseFunction *, A &&...) {
-  throw bench::EngineCall("Red::CallFunction");
-}
 inline CClass *GetClass(CName) { return nullptr; }
 } // namespace Red
 
@@ -453,10 +459,16 @@ template <class T> struct Codec<RED4ext::Handle<T>> {
   }
   static void Write(Writer &out, const RED4ext::Handle<T> &value) {
     out.Raw(value.instance ? value.instance->benchObject : std::uint64_t{0});
-    out.Raw(std::uint64_t{0});
+    out.Raw(value.instance ? value.instance->benchEntity : std::uint64_t{0});
     out.Text("");
   }
 };
+
+// A script's static function called from C++: the VM runs it (false: not
+// there, or it failed). `values`: how many `in` holds, one more than its
+// parameters when the first is where its answer goes.
+bool CallScript(const std::string &name, const Writer &in, std::uint32_t values,
+                std::vector<std::uint8_t> &answer);
 
 struct Native {
   std::string name;      // "Class.Method"
@@ -508,6 +520,35 @@ template <class T> struct Class {
 // file: signatures are made once all have run (Describe).
 std::vector<std::function<void()>> &Describers(bool natives);
 } // namespace bench
+
+namespace Red {
+// A method the engine gives an entity (Dispose, HideIrreversibly): the test's
+// world does it (VmLive in tests/scripts/World.reds).
+template <class T> bool CallVirtual(T *object, const char *name) {
+  bench::Writer in;
+  bench::Codec<Handle<T>>::Write(in, Handle<T>(object));
+  std::vector<std::uint8_t> answer;
+  return bench::CallScript(std::string("VmLive::") + name, in, 1, answer);
+}
+template <class T, class... A> bool CallVirtual(T *, const char *name, A &&...) {
+  throw bench::EngineCall(std::string("Red::CallVirtual ") + name);
+}
+
+template <class First, class... A>
+bool CallFunction(CBaseFunction *function, First &first, A &&...rest) {
+  bench::Writer in;
+  bench::Codec<std::remove_cvref_t<First>>::Write(in, first);
+  (bench::Codec<std::remove_cvref_t<A>>::Write(in, rest), ...);
+  std::vector<std::uint8_t> answer;
+  if (!function || !bench::CallScript(function->fullName.ToString(), in, 1 + sizeof...(A), answer))
+    return false;
+  if (!answer.empty()) {
+    bench::Reader out{answer.data(), answer.data() + answer.size()};
+    first = bench::Codec<std::remove_cvref_t<First>>::Read(out);
+  }
+  return true;
+}
+} // namespace Red
 
 #define BENCH_JOIN2(a, b) a##b
 #define BENCH_JOIN(a, b) BENCH_JOIN2(a, b)

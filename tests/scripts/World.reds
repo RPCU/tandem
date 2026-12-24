@@ -594,6 +594,15 @@ public class VmJournalEntry extends JournalEntry {}
 
 // A body that came (live.rs): what the scene's own makers give theirs.
 public abstract class VmLive {
+  // What the plugin asks the engine to do with a body (Red::CallVirtual).
+  public static func Dispose(body: ref<Entity>) -> Void {
+    TandemVmRemove(body);
+  }
+
+  public static func HideIrreversibly(body: ref<Entity>) -> Void {
+    TandemVmRemove(body);
+  }
+
   public static func Came(body: ref<Entity>, spec: ref<DynamicEntitySpec>) -> Void {
     let car = body as VmCar;
     if IsDefined(car) {

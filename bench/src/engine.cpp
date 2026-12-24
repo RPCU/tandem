@@ -6,7 +6,10 @@
 #include "bench.hpp"
 
 #include "engine/access.hpp"
+#include "engine/crowd.hpp"
+#include "engine/guards.hpp"
 #include "engine/quests.hpp"
+#include "engine/vehiclemove.hpp"
 
 #include <RedLib.hpp>
 
@@ -50,7 +53,18 @@ int DropQuestFreeze() {
 }
 std::uint32_t QuestFreezeHeld() { return 0; }
 bool QuestFreezeOverflowed() { return false; }
+bool QuestFrozen() { return g_frozen; }
 std::string QuestFreezeReport() { return g_frozen ? "on" : "off"; }
+
+// The dispose gate on, every scene quiet: a body asked to go goes on the next
+// frame (RunDisposals, wheels_natives.cpp, runs as it is: TandemBench.Frame).
+bool DisposeGateOn() { return true; }
+bool DisposeAllowed(void *, bool) { return true; }
+bool EntityDetached(void *) { return false; }
+int MarkIfCrowdAgent(void *) { return 0; }
+bool TeleportPending(std::uint64_t) { return false; }
+void NoteTeleport(std::uint64_t) {}
+int RemoveIfStubbed(void *, bool) { return 0; }
 } // namespace tandem::plugin::engine
 
 namespace bench {

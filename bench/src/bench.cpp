@@ -327,6 +327,29 @@ std::vector<std::string> &Logged() {
 }
 } // namespace bench
 
+// ---- the scripts, called from C++ -------------------------------------------
+namespace {
+using ScriptCall = int (*)(const char *name, const std::uint8_t *in, std::size_t size,
+                           std::uint32_t values, const std::uint8_t **out, std::size_t *outSize);
+ScriptCall g_script{};
+} // namespace
+
+namespace bench {
+std::deque<RED4ext::CBaseFunction> &ScriptFunctions() {
+  static std::deque<RED4ext::CBaseFunction> functions;
+  return functions;
+}
+bool CallScript(const std::string &name, const Writer &in, std::uint32_t values,
+                std::vector<std::uint8_t> &answer) {
+  const std::uint8_t *out{};
+  std::size_t size{};
+  if (!g_script || g_script(name.c_str(), in.bytes.data(), in.bytes.size(), values, &out, &size))
+    return false;
+  answer.assign(out, out + size);
+  return true;
+}
+} // namespace bench
+
 // ---- the C interface --------------------------------------------------------
 namespace {
 std::vector<std::uint8_t> g_answer;
@@ -349,6 +372,19 @@ BENCH_API std::uint32_t bench_open() {
         describe();
   }
   return static_cast<std::uint32_t>(bench::Natives().size());
+}
+// The VM's side of a call from C++ into the scripts, and the names of their
+// static functions ("Class::Func;Params", a line each).
+BENCH_API void bench_scripts(ScriptCall call, const char *names) {
+  g_script = call;
+  bench::ScriptFunctions().clear();
+  std::string_view left = names;
+  while (!left.empty()) {
+    const auto end = left.find('\n');
+    const std::string name(left.substr(0, end));
+    bench::ScriptFunctions().push_back({.fullName = {name.c_str()}, .shortName = {}});
+    left = end == std::string_view::npos ? std::string_view{} : left.substr(end + 1);
+  }
 }
 BENCH_API const char *bench_name(std::uint32_t i) { return bench::Natives()[i].name.c_str(); }
 BENCH_API const char *bench_signature(std::uint32_t i) {

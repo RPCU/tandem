@@ -24,6 +24,8 @@ public class TandemVmTestRealSession {
   // A game loaded alone, then a host's session joined from the co-op menu
   // (Coop.reds: the menu's word is a command of the tick), left, joined.
   public static func TestJoinFromARunningGame() -> Void {
+    // (The host's world on ours saves ours first: its answer is the game's.)
+    TandemBench.Setting("host_world", "off");
     let system = VmBench.Start(0, new Vector4(0.0, 0.0, 0.0, 1.0));
     VmBench.Seconds(4.0);
     let host = TandemBench.Partner("Pana", true);

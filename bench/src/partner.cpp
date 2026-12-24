@@ -7,6 +7,7 @@
 
 #include "bench.hpp"
 
+#include "engine/guards.hpp"
 #include "regions.hpp"
 #include "runtime.hpp"
 
@@ -362,6 +363,7 @@ struct TandemBench : Red::IScriptable {
     auto &bench = The();
     Advance(static_cast<std::uint64_t>(static_cast<double>(ms) * 1e6));
     plugin::Runtime::Get().NoteEngineFrame();
+    plugin::engine::RunDisposals();
     Net();
     bench.inFrame = true;
   }
