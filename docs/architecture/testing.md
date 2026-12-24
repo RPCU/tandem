@@ -813,6 +813,16 @@ fails the run so that its evidence stays) and `record-drain crash:`; a
 clean run does not show the crash gone. A crash leaves the counts so far
 (`run-LABEL.txt`) and the game's minidump (`reportqueue/`) in its
 evidence. Run it by `tools/sweep.sh --timeout 3600 record-drain`.
+`record-clear` stages its part with no session round after round
+(`CLEAR_ROUNDS` 20) and deletes the four (`npc hostile clear`, where run A
+died on 2026-12-24), one case a run (`CLEAR_CASE`): `fire` (`CLEAR_FIGHT`
+60 s of fire, deleted while they fire), `still` (armed, no target,
+`CLEAR_STILL` 5 s), `bare` (spawned and deleted); `CLEAR_ARM=no` gives no
+gun. Each round's line says how many had V as combat target, which guns
+fired, the clear's time and thread. At the first command not taken it
+keeps the game, takes `tools/game.sh bt`, then its process state (state,
+CPU over 2 s, threads); run it by `tools/scenario.sh record-clear` (a
+sweep restarts the game).
 
 **The thread probe** (`plugin/src/threads.hpp`): whether the hooks of
 `tools/scripts-threads.known` run beside the script tick. Each starts with
