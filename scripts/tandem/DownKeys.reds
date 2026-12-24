@@ -11,7 +11,7 @@ public class TandemDownKeys {
   }
 
   public func Set(player: ref<GameObject>, on: Bool) -> Void {
-    if !IsDefined(player) || this.m_on == on {
+    if !IsDefined(player) || Equals(this.m_on, on) {
       return;
     }
     this.m_on = on;
