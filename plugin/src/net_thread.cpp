@@ -67,6 +67,12 @@ hosts::Joined JoinedOf(const Config &config) {
           .joinCode = config.joinCode,
           .address = {config.address, config.port}};
 }
+
+// A partner's stream of views through its optics ended: its one line.
+void OpticsEnded(const Optics::Ended &ended, const char *why) {
+  log::Info("optics: player {}'s views end ({}): {} over {:.1f} s", ended.player, why, ended.views,
+            ended.seconds);
+}
 } // namespace
 
 struct NetThread::Impl {
@@ -874,7 +880,8 @@ struct NetThread::Impl {
                 runtime.ForgetRemote(e.player);
                 runtime.PushEvent({ScriptEvent::Kind::PlayerLeft, e.player, {}, {}});
                 // Its view, for those who looked through its optics.
-                Optics::Get().Forget(e.player);
+                if (const auto ended = Optics::Get().Forget(e.player))
+                  OpticsEnded(*ended, "it left");
                 // Its car's paint goes with it (a namesake's car is stock).
                 Combat::Get().PushInbound(proto::CarPaint{.player = e.player});
                 // And its summoned car: no one's now (its copy stays parked).
@@ -1509,11 +1516,12 @@ struct NetThread::Impl {
                 Comms::Get().PushInbound(
                     {.kind = CommsInbound::Kind::Message, .message = e.waypoint});
               } else if constexpr (std::is_same_v<E, events::RemoteOptics>) {
-                // A partner's view, through whose optics we look (a line per
-                // view: debug).
-                log::Debug("optics: player {}'s view (play {}, seq {})", e.view.player,
-                           e.view.camera.play, e.view.camera.seq);
-                Optics::Get().Push(e.view, runtime.HostNowUs());
+                // A partner's view, through whose optics we look: a line as
+                // its stream begins and one as it ends (OpticsEnded), with its
+                // count, never one a view.
+                if (Optics::Get().Push(e.view, runtime.HostNowUs()))
+                  log::Info("optics: player {}'s views begin (play {}, seq {})", e.view.player,
+                            e.view.camera.play, e.view.camera.seq);
               } else if constexpr (std::is_same_v<E, events::LinkDeclined>) {
                 log::Info("comms: player {} did not take our link request (reason {})",
                           e.decline.from, e.decline.reason);
@@ -1521,7 +1529,8 @@ struct NetThread::Impl {
                     {.kind = CommsInbound::Kind::Message, .message = e.decline});
               } else if constexpr (std::is_same_v<E, events::Ended>) {
                 Regions::Get().Reset();
-                Optics::Get().Clear();
+                for (const auto &ended : Optics::Get().Clear())
+                  OpticsEnded(ended, "the session ended");
                 Story::Get().PushInbound({.kind = StoryInbound::Kind::Ended});
                 Comms::Get().PushInbound({.kind = CommsInbound::Kind::Ended});
                 log::Info("session ended: {}", e.reason);
@@ -1748,6 +1757,8 @@ struct NetThread::Impl {
       // Our eyes, for those looking through them (never a private scene's).
       if (const auto view = Optics::Get().Take(); view && !Story::Get().Private())
         endpoint->SendOpticsView(*view);
+      for (const auto &ended : Optics::Get().Quiet(runtime.HostNowUs()))
+        OpticsEnded(ended, "none since");
       if (auto appearance = runtime.TakeLocalAppearance()) {
         lastAppearance = *appearance;
         endpoint->SetLocalAppearance(std::move(*appearance));
