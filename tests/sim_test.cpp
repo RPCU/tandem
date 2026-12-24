@@ -1084,8 +1084,8 @@ TEST_CASE("sim: a seed plays the same every time on simulated time") {
   const auto line = [](const auto &lines, const auto &at) {
     return at == lines.end() ? std::string("(no more)") : *at;
   };
-  INFO("line " << apart.in1 - once.begin() << " of " << once.size() << ": " << line(once, apart.in1)
-               << "\nagain: " << line(again, apart.in2));
+  INFO("line ", apart.in1 - once.begin(), " of ", once.size(), ": ", line(once, apart.in1),
+       "\nagain: ", line(again, apart.in2));
   CHECK(once == again);
 }
 
