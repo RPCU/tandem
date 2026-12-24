@@ -1877,6 +1877,8 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
   std::vector<bool> loaded(guestCount + 1);
   std::optional<double> cutUntil;
   bool cutOver = false;
+  std::optional<double> hostLoadedAt;
+  std::vector<double> startedAt(guestCount, -1.), joinedAt(guestCount, -1.);
   // Each guest's sessions when the host quit: one still in the old session
   // (its goodbye lost, the timeout not yet over) may bear the id the new
   // session gave another (sim-fuzz --players 4, seed 604023: its old world's
@@ -1916,6 +1918,7 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
         continue;
       guests[i] = std::make_unique<Game>(
           optionsOf(i + 1, options.seed * 7919 + 1 + 104'729 * i, port), coverage);
+      startedAt[i] = t;
       if (!guests[i]->Start(error))
         fail(std::format("guest {} did not start: {}", i + 1, error));
     }
@@ -1956,6 +1959,8 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
       if (!game->Joined())
         continue; // not in the session yet: when it is
       loaded[i] = true;
+      if (i == 0)
+        hostLoadedAt = t;
       say(i == 0 ? std::string{"party: the host loads a save"}
                  : std::format("party: guest {} loads a save", i));
       game->LoadSave();
@@ -1982,6 +1987,8 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
         guests[i]->Step(1ms);
         const bool in = host && current && guests[i]->Joined() && guests[i]->Wire() &&
                         host->Wire() && host->Wire()->Players().contains(guests[i]->Wire()->You());
+        if (in && !joined[i])
+          joinedAt[i] = t;
         joined[i] = joined[i] || in;
         back[i] = back[i] || (in && hostAgain);
       }
@@ -2035,6 +2042,15 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
     else if (hostAgain && !back[i])
       fail(std::format("guest {} ({}) was not back {:.0f} s after the host hosted again", i + 1,
                        personas[i + 1], kBackWithin));
+  }
+  if (hostLoadedAt) {
+    constexpr double kMetS = PartyResult::kMetS;
+    result.loadMetCut = cutUntil && *hostLoadedAt >= *cutUntil - options.cutSeconds - kMetS &&
+                        *hostLoadedAt <= *cutUntil + kMetS;
+    for (std::size_t i = 0; i < guestCount; ++i)
+      result.loadMetJoin =
+          result.loadMetJoin || (joinedAt[i] >= 0. && *hostLoadedAt >= startedAt[i] - kMetS &&
+                                 *hostLoadedAt <= joinedAt[i] + kMetS);
   }
   result.upKbps = check.UpKbps();
   result.downKbps = check.DownKbps();
@@ -2100,6 +2116,8 @@ int SimUsage(std::string_view error) {
                "  --players N        sim-fuzz: parties of 3 or 4 (a host, N-1 guests arriving\n"
                "                     in turn, networks by seed, the host quitting and hosting\n"
                "                     again, a game of another release refused); default 2\n"
+               "  --mix              sim-fuzz --players 3 or 4: a guest's link cut and the last\n"
+               "                     guest joining around the moment the host loads a save\n"
                "  --real-time        sim-fuzz: on the machine's clock, not a simulated one\n"
                "  --quiet            sim-fuzz: only each pair's result and what it found\n"
                "  --keep-failed DIR  sim-fuzz: each seed's golden traces and its whole log, the\n"
@@ -2121,7 +2139,7 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
   GameOptions options;
   double minutes = 5., seconds = 60.;
   std::uint64_t seeds = 10, first = 1;
-  bool roleGiven = false, quiet = false, realTime = false;
+  bool roleGiven = false, quiet = false, realTime = false, mix = false;
   std::string pairHost, pairGuest; // sim-fuzz --pair HOST:GUEST
   std::size_t players = 2;         // sim-fuzz --players N
   std::optional<proto::Body> body; // sim --body
@@ -2139,6 +2157,10 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
     }
     if (flag == "--quiet") {
       quiet = true;
+      continue;
+    }
+    if (flag == "--mix") {
+      mix = true;
       continue;
     }
     if (flag == "--real-time") {
@@ -2222,6 +2244,8 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
   std::signal(SIGINT, [](int) { g_stop = 1; });
   std::signal(SIGTERM, [](int) { g_stop = 1; });
 
+  if (mix && (command != "sim-fuzz" || players < 3))
+    return SimUsage("--mix is sim-fuzz's, with --players 3 or 4");
   if (command == "sim-fuzz") {
     if (!realTime)
       SimulateTime();
@@ -2229,6 +2253,7 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
     Coverage coverage;
     std::uint32_t failed = 0;
     std::map<std::string, std::uint32_t> soak; // every seed's (Game::Soak)
+    std::uint32_t metCut = 0, metJoin = 0;     // seeds (PartyResult::loadMet…)
     // --keep-failed: a seed's lines, every game's (its wire journal too),
     // printed unless --quiet and kept with its traces when it fails.
     std::vector<std::string> seedLines;
@@ -2306,11 +2331,35 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       }
       // One seed in three has a guest's link pass nothing for 4 s: said
       // silent to the others, heard again (session.md, "Silent").
-      if (seed % 3 == 1) {
+      if (seed % 3 == 1 && !mix) {
         party.cutAt = 0.4;
         if (auto &link = party.links[party.cutGuest]; !link || !link->Active())
           link = net::LinkShape{.latencyMs = 15, .jitterMs = 10};
         cast += ", guest 1's link cut";
+      }
+      // --mix: all of it at once, in every seed. The cut begins from 3.5 s
+      // before the host's load to 1 s after it, the last guest comes from 1 s
+      // before it to 0.5 s after.
+      if (mix) {
+        const double load = 0.4 * seconds;
+        const auto about = [&](std::uint64_t by, double from, double to) {
+          return (load + from + (to - from) * static_cast<double>(seed / by % 10) / 9.) / seconds;
+        };
+        party.hostQuitsAt = 0.;
+        party.stranger = false;
+        party.loadsAt.assign(players, 0.);
+        party.loadsAt[0] = 0.4;
+        if (seed % 3 == 0) // (and a guest's load, a moment later)
+          party.loadsAt[1] = about(2, 1., 4.);
+        party.joinAt.assign(players - 1, 0.);
+        if (players == 4)
+          party.joinAt[1] = 0.1;
+        party.joinAt.back() = about(3, -1., 0.5);
+        party.cutGuest = 1 + seed % (players - 2);
+        cast += std::format(", guest {}'s link cut", party.cutGuest);
+        party.cutAt = about(1, -3.5, 1.);
+        if (auto &link = party.links[party.cutGuest]; !link || !link->Active())
+          link = net::LinkShape{.latencyMs = 15, .jitterMs = 10};
       }
       party.log = seedLog();
       if (!keepDir.empty()) {
@@ -2322,6 +2371,8 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       coverage.Merge(run);
       for (const auto &[what, count] : result.soak)
         soak[what] += count;
+      metCut += result.loadMetCut ? 1 : 0;
+      metJoin += result.loadMetJoin ? 1 : 0;
       const bool everyone = result.guestsJoined == players - 1 &&
                             (party.hostQuitsAt == 0. || result.backAfterHost == players - 1);
       const bool ok = everyone && result.violations == 0 && result.checkFailures == 0;
@@ -2393,6 +2444,11 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       kept += std::format("{}{} x{}", kept.empty() ? "" : ", ", what, count);
     Log("sim-fuzz: soak: {}", kept.empty() ? "no record outlived its NPC, vehicle or player by 20 s"
                                            : "records kept 20 s past theirs: " + kept);
+    // So that a green run says its subject happened.
+    if (metCut + metJoin > 0 || mix)
+      Log("sim-fuzz: the host loaded a save within {:.0f} s of a guest's cut link in {} of {} "
+          "seed(s), of a guest's join in {}",
+          PartyResult::kMetS, metCut, seeds, metJoin);
     Log("sim-fuzz: {} of {} seed(s) failed", failed, seeds);
     return failed == 0 ? 0 : 1;
   }
