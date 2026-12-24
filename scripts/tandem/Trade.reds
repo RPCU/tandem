@@ -81,6 +81,9 @@ public class TandemTradeTable {
   private let m_savedSince: Bool;
   private let m_saveFrom: Float;
   private let m_saveAskedAt: Float;
+  // Nothing came of the last; from when the first unsaved trade asks.
+  private let m_saveFailed: Bool;
+  private let m_saveAskFrom: Float;
   // One was asked for and the game has not said it is written: 1 as its
   // shops ask, 2 as its quests do (AwaitSave), and since when.
   private let m_saveStep: Int32;
@@ -143,15 +146,17 @@ public class TandemTradeTable {
       }
     }
     this.SaveLock(this.HeldOut());
-    if now < this.m_saveFrom {
+    // (One we asked for since the last trade began after it, whenever it ends.)
+    if now < this.m_saveFrom && this.m_saveStep == 0 {
       this.m_savedSince = false;
     }
     if this.m_saveOwed && this.m_savedSince {
       this.m_saveOwed = false;
       this.m_saveStep = 0;
+      this.m_saveFailed = false;
       TandemNative.Log("trade: a save of the game holds the trade");
     }
-    if this.m_saveOwed && now >= this.m_saveFrom && now >= this.m_saveLookAt {
+    if this.m_saveOwed && now >= this.m_saveAskFrom && now >= this.m_saveLookAt && ArraySize(this.m_fixIds) == 0 {
       this.m_saveLookAt = now + 2.0;
       this.AskSave(now);
     }
@@ -997,7 +1002,14 @@ public class TandemTradeTable {
 
   // A trade was applied, of eddies alone too: hosting, a save of the game is
   // to hold it (a guest's V has its record: Durable).
+  // Asked for 3 s after the first trade no save holds, whatever trades follow
+  // it. One under way as another trade is made holds nothing of that one: its
+  // word is not waited for, the next save (a minute after it at most) is.
   private func OweSave() -> Void {
+    if !this.m_saveOwed {
+      this.m_saveAskFrom = this.m_now + 3.0;
+    }
+    this.m_saveStep = 0;
     this.m_saveOwed = TandemNative.IsHost() && TandemWorldOverlay.SavesOn();
     this.m_saveWhySaid = false;
     this.m_savedSince = false;
@@ -1022,7 +1034,7 @@ public class TandemTradeTable {
       return;
     }
     let since = this.m_saveAskedAt < 0.0 ? -1.0 : now - this.m_saveAskedAt;
-    let ask = TandemTradeRules.AsksForSave(this.m_saveOwed, locked, since);
+    let ask = TandemTradeRules.AsksForSave(this.m_saveOwed, locked, since, this.m_saveFailed);
     if ask == 1 && (this.Requested(1, now) || this.Requested(2, now)) {
       this.m_saveAskedAt = now;
       TandemNative.Log(s"trade: the game's own autosave asked for\(this.m_saveStep == 2 ? " (the plain one: the forced one was refused)" : ""), so that a crash does not undo the trade");
@@ -1030,7 +1042,7 @@ public class TandemTradeTable {
     }
     if ask != 0 && !this.m_saveWhySaid {
       this.m_saveWhySaid = true;
-      let why = ["", "the game took no request for one", s"saving is locked (\(this.m_system.SaveLockNames()))", s"the last was asked for \(RoundF(since)) s ago, one in five minutes at most"];
+      let why = ["", "the game took no request for one", s"saving is locked (\(this.m_system.SaveLockNames()))", s"the last was asked for \(RoundF(since)) s ago\(this.m_saveFailed ? " and came to nothing, again five minutes on" : ", one a minute at most")"];
       TandemNative.Log(s"trade: no autosave yet: \(why[ask]); asked for once it may be");
     }
   }
@@ -1077,6 +1089,7 @@ public class TandemTradeTable {
     this.SaveStep(0, now);
     this.m_saveAskedAt = now;
     this.m_saveWhySaid = false;
+    this.m_saveFailed = true;
     TandemDegraded.Fallback("v record failed", s"the host's V keeps a trade in no save yet: the game wrote no autosave (\(word)); asked for again in five minutes");
     TandemCoop.Notice(this.m_game, "HostWorld-SaveNow");
   }

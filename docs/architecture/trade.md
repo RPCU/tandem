@@ -216,12 +216,14 @@ asker                    host (Table)                    asked
   that holds the trade: O or G as after, the host's V as before; so its
   game asks for an autosave of its own after a trade (`Trade.reds` `AskSave`,
   `trade::AsksForSave`): the game's checkpoint request, in its own autosave
-  slots, once the game's save locks allow it, at most one per 5 minutes,
+  slots, once the game's save locks allow it, at most one a minute (3 s
+  after the first trade it is to hold: several in a minute share one; the
+  next a minute after the last asked for, 5 after one that came to nothing),
   none once a save of the game was written since the trade (10 s after it
   or later: one under way as it was made holds nothing of it), none if the
   session ends first. Eddies alone are a trade as any. Why none is asked for yet is
   in the log, once a trade (`trade: no autosave yet: …`: a lock and which, the
-  5 minutes, the game's refusal); a test game says that it never saves. The
+  wait, the game's refusal); a test game says that it never saves. The
   game's "true" to that request is a request queued, not a save: its own word
   is waited for (`OnSavingComplete`), 20 s outside its save locks or until it
   says that it failed. Asked for as the game's own shops do

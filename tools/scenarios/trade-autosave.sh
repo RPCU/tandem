@@ -25,10 +25,10 @@ expect 'trade: applied with .*: gave 0 stacks and 100 eddies, took 0 stacks and 
 query paid money
 expect_changed "$money" "$paid" -100
 traded=$(remote "date +%s")
-# 10 s after the trade at the earliest, then once the game's locks allow it;
+# 3 s after the trade at the earliest, then once the game's locks allow it;
 # asked for as its shops do (written at once), after 20 s as its quests do.
-expect 'trade: the game.s own autosave asked for' 90
-expect 'trade: a save of the game holds the trade' 90
+expect 'trade: the game.s own autosave asked for' 30
+expect 'trade: a save of the game holds the trade' 30
 note "$(since | grep -aoE 'trade: (the game.s own autosave asked for|no autosave written .*|a save of the game holds the trade)' | tr '\n' ';')"
 # The save itself: an autosave's slot, and none of the player's own.
 new=$(remote "find '$saves' -name sav.dat -newermt '@$traded' -printf '%T@ %s %P\n' | sort -rn")
@@ -36,7 +36,7 @@ note "saves written since the trade: $(tr '\n' ';' <<<"${new:-none}")"
 expect_value "${new:-none}" '~' ' AutoSave-[0-9]+/sav\.dat'
 others=$(grep -vE ' AutoSave-[0-9]+/' <<<"$new" || true)
 expect_value "${others:-none}" = none
-pause 15 # settle: one asked for again would be within seconds
+pause 70 # settle: one asked for again would be a minute on
 at_most 1 'trade: the game.s own autosave asked for'
 happened "$(since | grep -c 'trade: applied with ' || true)" 'trade of eddies applied'
 reject 'trade: no autosave asked for'

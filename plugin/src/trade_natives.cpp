@@ -503,8 +503,8 @@ struct TandemTradeRules : Red::IScriptable {
     return Red::CString(trade::WhyNot(item));
   }
   // trade::SaveAsk: 0 none owed, 1 asked for, 2 locked, 3 too soon.
-  static std::int32_t AsksForSave(bool owed, bool locked, float since) {
-    return static_cast<std::int32_t>(trade::AsksForSave(owed, locked, since));
+  static std::int32_t AsksForSave(bool owed, bool locked, float since, bool failed) {
+    return static_cast<std::int32_t>(trade::AsksForSave(owed, locked, since, failed));
   }
   // `reason`: proto::TradeReason (TandemTradeEvent's).
   static Red::CString WhyClosed(std::int32_t reason) {

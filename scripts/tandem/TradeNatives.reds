@@ -109,8 +109,9 @@ public native class TandemTradeRules extends IScriptable {
   // its gamedataItemType by name.
   public static native func WhyNot(valid: Bool, preview: Bool, money: Bool, questTag: Bool, unequipBlocked: Bool, important: Bool, iconic: Bool, iconicTag: Bool, type: String, hiddenTag: Bool, sellable: Bool, equipped: Bool, broken: Bool, permanentFood: Bool) -> String
   // Hosting: an autosave of the game's own asked for a trade no save holds
-  // yet; `since` the seconds since the last one asked for (negative: none).
-  public static native func AsksForSave(owed: Bool, locked: Bool, since: Float) -> Int32
+  // yet; `since` the seconds since the last one asked for (negative: none),
+  // `failed`: nothing came of it.
+  public static native func AsksForSave(owed: Bool, locked: Bool, since: Float, failed: Bool) -> Int32
   // The key of why a trade closed (`reason`: TandemTradeEvent's).
   public static native func WhyClosed(reason: Int32) -> String
 }

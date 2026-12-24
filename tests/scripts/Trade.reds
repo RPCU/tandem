@@ -550,8 +550,8 @@ public abstract class VmStubsTradeSave {
   }
 
   // As core/src/trade.cpp (0 nothing owed, 1 ask, 2 locked, 3 too soon).
-  public static func TandemTradeRules_AsksForSave(owed: Bool, locked: Bool, since: Float) -> Int32 {
-    return !owed ? 0 : locked ? 2 : since >= 0.0 && since < 300.0 ? 3 : 1;
+  public static func TandemTradeRules_AsksForSave(owed: Bool, locked: Bool, since: Float, failed: Bool) -> Int32 {
+    return !owed ? 0 : locked ? 2 : since >= 0.0 && since < (failed ? 300.0 : 60.0) ? 3 : 1;
   }
 }
 
@@ -619,9 +619,9 @@ public class TandemVmTestTradeSave {
   public static func TestARequestNoSaveComesOfIsAskedTheOtherWay() -> Void {
     let saves: ref<VmAutoSaves>;
     let table = TandemVmTestTradeSave.Traded(saves);
-    TandemVmTestTradeSave.Run(table, 100.0, 125.0);
+    TandemVmTestTradeSave.Run(table, 100.0, 120.0);
     TandemVmEqualInt(saves.vmPlain, 0, "its time first");
-    TandemVmTestTradeSave.Run(table, 125.5, 135.0);
+    TandemVmTestTradeSave.Run(table, 120.5, 135.0);
     TandemVmEqualInt(saves.vmPlain, 1, "then the plain one");
     table.VmSaved(true);
     TandemVmTestTradeSave.Run(table, 135.5, 500.0);
@@ -640,6 +640,56 @@ public class TandemVmTestTradeSave {
     table.VmSaved(true);
     TandemVmTestTradeSave.Run(table, 111.5, 140.0);
     TandemVmAssert(!table.VmOwes(), "held");
+  }
+
+  // Trades one after another, each 8 s: they do not put it off, share one a
+  // minute, and none waits longer than that for the save that holds it.
+  public static func TestTradesOneAfterAnotherShareASaveAMinute() -> Void {
+    let saves: ref<VmAutoSaves>;
+    let table = TandemVmTestTradeSave.Traded(saves);
+    let system = TandemSystem.Of(GetGameInstance());
+    let at = 100.0;
+    let oldest = 100.0;
+    let asked = 0;
+    let longest = 0.0;
+    while at < 700.0 {
+      at += 0.5;
+      if at < 500.0 && Cast<Int32>(at * 2.0) % 16 == 0 {
+        table.VmOweSave(system, at);
+        oldest = oldest < 0.0 ? at : oldest;
+      }
+      table.Tick(at, 0u);
+      if saves.vmForced > asked {
+        // Written at once, and said so on the next tick.
+        asked = saves.vmForced;
+        longest = MaxF(longest, at - oldest);
+        oldest = -1.0;
+        table.VmSaved(true);
+      }
+    }
+    TandemVmAssert(!table.VmOwes(), "the last one held too");
+    TandemVmAssert(longest > 40.0 && longest <= 63.0, s"none unsaved for longer than a minute: \(longest)");
+    TandemVmAssert(asked >= 6 && asked <= 8, s"one a minute at most: \(asked) in 400 s");
+    TandemVmEqualInt(saves.vmPlain + TandemVmGetInt("fallbacks") + TandemVmGetInt("notices"), 0, "nothing amiss");
+  }
+
+  // A trade made while a save is on its way: that save's word is not its own.
+  public static func TestATradeMadeWhileASaveIsOnItsWay() -> Void {
+    let saves: ref<VmAutoSaves>;
+    let table = TandemVmTestTradeSave.Traded(saves);
+    TandemVmTestTradeSave.Run(table, 100.0, 105.0);
+    TandemVmEqualInt(saves.vmForced, 1, "seconds after the first");
+    table.VmOweSave(TandemSystem.Of(GetGameInstance()), 106.0);
+    table.VmSaved(true);
+    TandemVmTestTradeSave.Run(table, 106.0, 160.0);
+    TandemVmAssert(table.VmOwes(), "the second is in no save yet");
+    TandemVmEqualInt(saves.vmForced + saves.vmPlain, 1, "nor taken for a silent game");
+    TandemVmTestTradeSave.Run(table, 160.5, 167.0);
+    TandemVmEqualInt(saves.vmForced, 2, "a minute after the one before");
+    table.VmSaved(true);
+    TandemVmTestTradeSave.Run(table, 167.5, 300.0);
+    TandemVmAssert(!table.VmOwes(), "held");
+    TandemVmEqualInt(saves.vmForced, 2, "no more");
   }
 
   // Said to have failed, both: told at once, and again five minutes on.

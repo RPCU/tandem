@@ -288,15 +288,17 @@ const char *WhyNot(const ItemFacts &item);
 // asks for one of its own autosaves (the user, 2026-12-24): only for a trade
 // no save of the game holds yet (`owed`), never past a lock of the game's
 // (`locked`: a fight, a scene, a vehicle), at most one every kSaveEveryS
-// (`since`: seconds since the last we asked for, negative: none yet).
-inline constexpr float kSaveEveryS = 300.f;
+// (`since`: seconds since the last we asked for, negative: none yet), so that
+// several trades in a minute share one and none waits longer; after one that
+// came to nothing (`failed`), kSaveAgainS.
+inline constexpr float kSaveEveryS = 60.f, kSaveAgainS = 300.f;
 enum class SaveAsk : std::uint8_t {
   None = 0,    // nothing owed
   Ask = 1,     // asked for now
   Locked = 2,  // the game's lock is waited for
-  TooSoon = 3, // kSaveEveryS is waited for
+  TooSoon = 3, // kSaveEveryS (kSaveAgainS) is waited for
 };
-SaveAsk AsksForSave(bool owed, bool locked, float since);
+SaveAsk AsksForSave(bool owed, bool locked, float since, bool failed);
 // The Text.reds key of why a trade closed (its {1}: the other player).
 const char *WhyClosed(proto::TradeReason reason);
 } // namespace tandem::trade

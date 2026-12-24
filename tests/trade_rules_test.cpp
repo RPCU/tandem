@@ -9,14 +9,24 @@ TEST_CASE("trade: the host's game is asked for an autosave once a trade is in no
   using tandem::trade::AsksForSave;
   using tandem::trade::kSaveEveryS;
   using tandem::trade::SaveAsk;
-  CHECK(AsksForSave(true, false, -1.f) == SaveAsk::Ask);   // the first
-  CHECK(AsksForSave(false, false, -1.f) == SaveAsk::None); // a save holds it, or no trade
-  CHECK(AsksForSave(false, true, 0.f) == SaveAsk::None);
-  CHECK(AsksForSave(true, true, -1.f) == SaveAsk::Locked); // a fight, a scene, a vehicle: waits
-  CHECK(AsksForSave(true, true, 0.f) == SaveAsk::Locked);
-  CHECK(AsksForSave(true, false, 0.f) == SaveAsk::TooSoon);
-  CHECK(AsksForSave(true, false, kSaveEveryS - 1.f) == SaveAsk::TooSoon);
-  CHECK(AsksForSave(true, false, kSaveEveryS) == SaveAsk::Ask);
+  CHECK(AsksForSave(true, false, -1.f, false) == SaveAsk::Ask);   // the first
+  CHECK(AsksForSave(false, false, -1.f, false) == SaveAsk::None); // a save holds it, or no trade
+  CHECK(AsksForSave(false, true, 0.f, false) == SaveAsk::None);
+  CHECK(AsksForSave(true, true, -1.f, false) ==
+        SaveAsk::Locked); // a fight, a scene, a vehicle: waits
+  CHECK(AsksForSave(true, true, 0.f, false) == SaveAsk::Locked);
+  CHECK(AsksForSave(true, false, 0.f, false) == SaveAsk::TooSoon);
+  CHECK(AsksForSave(true, false, kSaveEveryS - 1.f, false) == SaveAsk::TooSoon);
+  CHECK(AsksForSave(true, false, kSaveEveryS, false) == SaveAsk::Ask);
+  // a trade never waits longer than a minute for a save the game lets us make
+  CHECK(kSaveEveryS <= 60.f);
+  // one that came to nothing: not again at once
+  using tandem::trade::kSaveAgainS;
+  CHECK(AsksForSave(true, false, kSaveEveryS, true) == SaveAsk::TooSoon);
+  CHECK(AsksForSave(true, false, kSaveAgainS - 1.f, true) == SaveAsk::TooSoon);
+  CHECK(AsksForSave(true, false, kSaveAgainS, true) == SaveAsk::Ask);
+  CHECK(AsksForSave(true, true, kSaveAgainS, true) == SaveAsk::Locked);
+  CHECK(AsksForSave(false, false, kSaveAgainS, true) == SaveAsk::None);
 }
 
 #include <string_view>
