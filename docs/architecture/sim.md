@@ -574,6 +574,15 @@ flags 0x0 | npc 5: player 3's, shown`): the roster, welcome and goodbye;
 - Soak scenarios (`tools/scenarios/soak-guest.sh`, `soak-host.sh`;
   `PERSONA`, `SEED`, `MINUTES`): the real game against a simulated host or
   guest for ten minutes.
+  `soak-host` runs for as long as an instance stands empty: `touch` the
+  file it names (`.cache/instances/NAME/soak.stop`) and it ends with its
+  verdict for the minutes it had. That verdict has a `watch:` line for each
+  thing no scenario waits for, read from the log by `tools/soak-watch.py`
+  (usable on any game log): a watched record destroyed or its count absurd,
+  a partner out of a seat without its movement controller for 5 s, a car
+  twice on this screen, the slow ticks (a figure), and the engine's crash
+  dumps. People twice, and anything twice on the partner's screen, are not
+  watched: this game's log does not tell them.
 
 ## Coverage
 

@@ -344,6 +344,64 @@ jobs:
         with:
           name: plugin
 
+  harness:
+    # The harness's own test (tools/scenario.sh, game.sh, sweep.sh on
+    # stand-in games: no game, no network, no build). Here for good: on a
+    # laptop beside real games it runs in a process namespace, or not at all.
+    name: harness (stand-in games)
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # an ancestor's proof (tools/ci-proven.py)
+          filter: blob:none
+
+      - id: inputs
+        name: Already proven on these inputs?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci-proven.py harness
+
+      # Its process namespace: Ubuntu's runners forbid one to a plain user.
+      # gawk: the harness's awk (devenv's), the runner's is mawk.
+      - name: What it needs
+        if: steps.inputs.outputs.proven != 'true'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get update -qq && sudo apt-get install -y -qq gawk
+
+      - name: Scenarios on stand-in games
+        if: steps.inputs.outputs.proven != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/box"
+          status=0
+          KEEP=1 TMPDIR=$RUNNER_TEMP/box tests/tools_scenario.sh >"$RUNNER_TEMP/box/output.txt" 2>&1 || status=$?
+          if [ "$status" != 0 ]; then
+            echo "::error::$(grep -m1 '^tools_scenario: ' "$RUNNER_TEMP/box/output.txt" || echo "it ended with status $status")"
+            sed -n '/^tools_scenario: /,$p' "$RUNNER_TEMP/box/output.txt"
+            echo '--- all of it:'
+          fi
+          cat "$RUNNER_TEMP/box/output.txt"
+          tail -1 "$RUNNER_TEMP/box/output.txt" >>"$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      # What the stand-in games said and the runs kept (no real game's).
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: harness-box
+          path: |
+            ${{ runner.temp }}/box/output.txt
+            ${{ runner.temp }}/box/*/*/game/red4ext/logs
+            ${{ runner.temp }}/box/*/tree/.cache
+            ${{ runner.temp }}/box/*/home/.cache/tandem
+            ${{ runner.temp }}/box/*/sweep
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
+
   checks:
     name: docs, natives, strings, go, manifests
     runs-on: ubuntu-latest
@@ -446,6 +504,11 @@ jobs:
       - name: Scenarios name real flags, commands and helpers
         if: ${{ !cancelled() }}
         run: python3 tools/scenarios-check.py
+
+      # task scenarios:check
+      - name: The soak's log watches
+        if: ${{ !cancelled() }}
+        run: tests/tools_soak_watch.sh
 
       # task scenarios:check
       - name: Scenarios and harness free of the traps already met

@@ -3,11 +3,32 @@
 # game, no network): where the seconds of a run go, a staging failure told
 # from a test's, a teleport that does not hold made again, the partner
 # readied while our game resets. What scenarios find is not tested here.
+#
+# It starts, stops and kills processes by the harness's own ways, so it runs
+# in a process namespace of its own, where nothing else of this machine can
+# be seen (2026-12-24: it ended the real instance a's mock player). Without
+# one it runs in CI only, on a machine nobody else uses; and its games' names
+# are ones no real instance can have (tools/instance.sh create).
 set -euo pipefail
+if [ -z "${TANDEM_BOXED:-}" ]; then
+  alone=(unshare --user --map-current-user --pid --fork --kill-child --mount-proc)
+  if "${alone[@]}" true 2>/dev/null; then
+    exec "${alone[@]}" env TANDEM_BOXED=1 bash "$0" "$@"
+  fi
+  [ "${GITHUB_ACTIONS:-}" = true ] || {
+    echo "tools_scenario: no process namespace here (unshare --user --pid): not run, it could stop another game's processes" >&2
+    exit 1
+  }
+fi
 cd "$(dirname "$0")/.."
+ours=fake-a theirs=fake-c
+for name in "$ours" "$theirs"; do
+  [[ $name == fake-* ]] || { echo "tools_scenario: $name could be a real instance" && exit 1; }
+done
+unset XDG_CACHE_HOME
 box=$(mktemp -d)
-games=()
-trap 'kill "${games[@]}" 2>/dev/null || true; [ -n "${KEEP:-}" ] || rm -rf "$box"' EXIT
+games=() foreign=()
+trap 'kill "${games[@]}" "${foreign[@]}" 2>/dev/null || true; [ -n "${KEEP:-}" ] || rm -rf "$box"' EXIT
 mkdir -p "$box/bin" "$box/home" "$box/tree/build/windows/plugin" "$box/scenarios"
 cp -r tools scripts tweaks dist "$box/tree/"
 echo dll >"$box/tree/build/windows/plugin/tandem.dll"
@@ -18,7 +39,7 @@ SSH
 printf '#!/usr/bin/env bash\necho "scp: none here" >&2\nexit 1\n' >"$box/bin/scp"
 chmod +x "$box/bin/"*
 export HOME=$box/home PATH=$box/bin:$PATH TANDEM_SSH_MUX=0 TANDEM_INSTANCES=$box
-export TANDEM_INSTANCE=a TANDEM_PARTNER=c TANDEM_SCENARIO_DIR=$box/scenarios
+export TANDEM_INSTANCE=$ours TANDEM_PARTNER=$theirs TANDEM_SCENARIO_DIR=$box/scenarios
 unset GAME_DIR TANDEM_GOLDEN GAME_HOST
 stamp=$(cd "$box/tree" && cat build/windows/plugin/tandem.dll scripts/tandem/*.reds tweaks/tandem/*.tweak dist/exceptions.txt | sha256sum | cut -c1-16)
 
@@ -69,7 +90,7 @@ game() { # NAME: a game's side: its commands taken, their lines said
       players=1
       line '[script] in the session as player 2'
       line '[script] arrival: beside player 1 already'
-      echo "[$(date '+%F %T.%3N')] [info    ] [   320] [tandem] joined (player 2, Rook)" >>"$box/a/game/red4ext/logs/tandem-2026-01-01-00-00-00.log"
+      echo "[$(date '+%F %T.%3N')] [info    ] [   320] [tandem] joined (player 2, Rook)" >>"$box/$ours/game/red4ext/logs/tandem-2026-01-01-00-00-00.log"
       ;;
     'coop leave')
       players=none
@@ -85,7 +106,7 @@ exe() { # NAME: a game's process, by its name and its mark
   ) &
   games+=($!)
 }
-for me in a c; do
+for me in "$ours" "$theirs"; do
   plugin=$box/$me/game/red4ext/plugins/tandem
   mkdir -p "$plugin" "$box/$me/game/red4ext/logs"
   : >"$box/$me/.tandem-instance"
@@ -96,11 +117,13 @@ for me in a c; do
   game "$me" &
   games+=($!)
 done
-port_a=$("$box/tree/tools/instance.sh" port a) port_c=$("$box/tree/tools/instance.sh" port c)
-printf 'role = host\nport = %s\n' "$port_a" >"$box/a/game/red4ext/plugins/tandem/tandem.ini"
-printf 'role = off\nport = %s\n' "$port_c" >"$box/c/game/red4ext/plugins/tandem/tandem.ini"
-echo "$stamp host" >"$box/a/game/red4ext/plugins/tandem/.started"
-echo "$stamp off" >"$box/c/game/red4ext/plugins/tandem/.started"
+port_a=$("$box/tree/tools/instance.sh" port "$ours") port_c=$("$box/tree/tools/instance.sh" port "$theirs")
+# (Two names with one port: the partner's is 100 above, as scenario.sh has it.)
+[ "$port_c" != "$port_a" ] || port_c=$((port_a + 100))
+printf 'role = host\nport = %s\n' "$port_a" >"$box/$ours/game/red4ext/plugins/tandem/tandem.ini"
+printf 'role = off\nport = %s\n' "$port_c" >"$box/$theirs/game/red4ext/plugins/tandem/tandem.ini"
+echo "$stamp host" >"$box/$ours/game/red4ext/plugins/tandem/.started"
+echo "$stamp off" >"$box/$theirs/game/red4ext/plugins/tandem/.started"
 
 sc() { printf '# %s\n#\n%s\n' "$1" "${3:-# (one game)}" >"$box/scenarios/$1.sh" && cat >>"$box/scenarios/$1.sh" && : "$2"; }
 sc passes - <<'S'
@@ -214,9 +237,9 @@ S
 sc frozen - <<S
 ensure host
 cmd test say watchdog: game thread silent
-touch "$box/a.frozen"
+touch "$box/$ours.frozen"
 \$game healthy && fail 'a frozen game was called healthy'
-rm "$box/a.frozen"
+rm "$box/$ours.frozen"
 sleep 0.5
 cmd test say watchdog: game thread back
 \$game healthy
@@ -226,7 +249,7 @@ sc freezes-at-the-end - <<S
 ensure host
 cmd degraded
 expect 'degraded: registry end' 5
-touch "$box/a.frozen"
+touch "$box/$ours.frozen"
 S
 # Which pick on the main menu did something (cmd's way back from the title
 # screen sends the others again).
@@ -245,6 +268,28 @@ did "$closed" "$pick" "$page join: [Nova]" || fail 'another page than the one it
 ! did "$pick" "$page save: [Continue]" || fail 'a page nothing is known of was a pick'
 did "$pick" "$page save: [Continue]" "$page join: [Nova]" || fail 'the second page after it was no pick'
 S
+sc meets-mock - <<'S'
+ensure host
+peer join 192.0.2.1:27450 --mode idle
+pgrep -x tandem-peer >/dev/null || fail 'no mock player runs'
+S
+sc hangs - <<S
+ensure host
+touch "$box/$ours.frozen"
+cmd god on
+S
+sc dies - <<S
+ensure host
+d='$box/$ours/compatdata/pfx/drive_c/users/steamuser/AppData/Local/REDEngine/ReportQueue/Cyberpunk2077-20260101-000102-1-2'
+mkdir -p "\$d/attch"
+echo dump >"\$d/Cyberpunk2077.dmp"
+echo save >"\$d/attch/sav.dat"
+echo 'Expression: EXCEPTION_TEST' >"\$d/stacktrace.txt"
+for p in \$(pgrep -f 'Cyberpunk2077.exe'); do
+  tr '\\0' '\\n' <"/proc/\$p/environ" 2>/dev/null | grep -qx 'TANDEM_INSTANCE_ID=$box/$ours' && kill -9 "\$p"
+done
+cmd god on
+S
 check() { # NAME WANT-REGEX... : the run's output has each
   local name=$1 want got
   shift
@@ -259,20 +304,20 @@ check() { # NAME WANT-REGEX... : the run's output has each
   echo "ok: $name"
 }
 check passes '^  PASS \(' '^  game: running this build as host' '^  time: before [0-9]+, reset [1-9][0-9]*, start [0-9]+, join 0, staging [0-9]+, test [1-4], end [0-9]+ s' '^== tested: [1-3] s of [0-9]+ s'
-echo 1 >"$box/a.falls"
+echo 1 >"$box/$ours.falls"
 check falls-once 'ours V not at 10 20 30, settled at 510.00' '^  at 10 20 30' '^  PASS \('
-echo 9 >"$box/a.falls"
+echo 9 >"$box/$ours.falls"
 check falls-same 'FAIL: our V did not come to 10 20 30 .*did not hold' '^  STAGING FAILED \('
-echo 9 >"$box/a.falls" && touch "$box/a.under"
+echo 9 >"$box/$ours.falls" && touch "$box/$ours.under"
 check under-the-map 'FAIL: .*settled at 10 20 -7.8.* \(16.8 m under the 9 asked\)' '^  STAGING FAILED \('
 check lower-ground '^  at 10 20 9' '^  PASS \('
-rm "$box/a.under"
-echo 0 >"$box/a.falls"
+rm "$box/$ours.under"
+echo 0 >"$box/$ours.falls"
 # The landing guard gave up on the way: the mod's failure, never made again.
-echo 1 >"$box/a.falls" && touch "$box/a.lost"
+echo 1 >"$box/$ours.falls" && touch "$box/$ours.lost"
 check falls-once "FAIL: ours V fell on its way .*landing lost" '^  FAILED \('
-rm "$box/a.lost"
-echo 0 >"$box/a.falls"
+rm "$box/$ours.lost"
+echo 0 >"$box/$ours.falls"
 check test-fails '^  FAILED \('
 check before-staged '^  STAGING FAILED \('
 check not-there 'FAIL: staging: ours V does not stand at 10 20 30: 40.0 m off' '^  STAGING FAILED \('
@@ -280,27 +325,111 @@ check rotated 'ok: a last word' '^  PASS \('
 check rotated-reject 'FAIL: unexpected: .*a bad word' '^  FAILED \('
 check frozen '^  PASS \('
 check picks '^  PASS \('
+# Mock players: a scenario stops the one it started, by its process, and no
+# other, whatever its name and its marks.
+shell=$(command -v bash)
+mkdir -p "$box/foreign" "$box/tree/build/linux/peer"
+for where in "$box/foreign" "$box/tree/build/linux/peer"; do
+  printf '#!%s\necho "$$" >>"%s/started"\nwhile sleep 0.2; do :; done\n' "$shell" "$where" >"$where/tandem-peer"
+  chmod +x "$where/tandem-peer"
+done
+# (Marked as another game's: beside every run from here to the end.)
+TANDEM_PEER_OF=a TANDEM_INSTANCE=a "$box/foreign/tandem-peer" join 192.0.2.1:27450 &
+foreign+=($!)
+check meets-mock 'mock player: join' '^  PASS \('
+own=$(cat "$box/tree/build/linux/peer/started")
+if [ -z "$own" ] || kill -0 "$own" 2>/dev/null; then
+  echo "tools_scenario: its own mock player (${own:-none}) still runs, or never did"
+  exit 1
+fi
+# One marked as this very game's, of a harness that wrote it down elsewhere
+# or nowhere (an older worktree's): the run ends before it starts, says so,
+# and leaves it alone.
+(cd "$box/foreign" && TANDEM_PEER_OF=$ours exec ./tandem-peer join 192.0.2.1:27450) &
+other=$!
+for _ in $(seq 50); do
+  [ "$(cat "/proc/$other/comm")" != tandem-peer ] || break
+  sleep 0.1
+done
+check meets-mock "FAIL: a mock player of another harness runs for $ours: pid $other, from $box/foreign: not stopped" '^  STAGING FAILED \('
+kill -0 "$other" || { echo 'tools_scenario: the mock player of another harness was stopped' && exit 1; }
+kill "$other"
+# A game that takes no command keeps what it left, whatever its log says:
+# one that hangs (its process alive), one that died with the engine's dump.
+queue=$box/$ours/compatdata/pfx/drive_c/users/steamuser/AppData/Local/REDEngine/ReportQueue
+# (The stand-in for ssh starts in the tree, the real one at home.)
+owner=$box/tree/.cache/tandem/pilot/$ours/game.owner
+owned() { mkdir -p "${owner%/*}" && echo "$1 1" >"$owner"; }
+export CRASH_BT_SECONDS=5
+# (Asked before any was ever kept here: nothing to tell, and no failure.)
+[ ! -e "$HOME/.cache/tandem/crash-evidence" ] || { echo 'tools_scenario: crash evidence there too early' && exit 1; }
+none=$(cd "$box/tree" && tools/game.sh crash-dumps "$(date +%s)") && [ -z "$none" ] || { echo "tools_scenario: crash-dumps with none: $none" && exit 1; }
+owned 101
+check hangs "FAIL: command not taken: god on" "our game is silent: $ours: process: [0-9]+, .* 0 ticks in 2 s" 'our game is silent: dumps: none' '^  FAILED \('
+rm "$box/$ours.frozen"
+hung=$(sed -n 's/^101-1 //p' "$box/tree/.cache/instances/$ours/crash-evidence.last")
+for want in process.txt log-tail.txt summary.txt; do [ -s "$hung/$want" ] || { echo "tools_scenario: the hang left no $want in $hung" && ls -la "$hung" && exit 1; }; done
+grep -q 'cpu ticks in 2 s, thread, state, name: ' "$hung/process.txt" || { echo "tools_scenario: no CPU of its threads" && cat "$hung/process.txt" && exit 1; }
+kept=$HOME/.cache/tandem/crash-evidence
+mkdir -p "$kept/20200101-000000-$ours"
+export CRASH_WARN_MB=0
+owned 102
+check dies "FAIL: command not taken: god on|the game is not running" "our game is silent: $ours: process: gone\$" 'dumps: Cyberpunk2077-20260101-000102-1-2 *Expression: EXCEPTION_TEST' 'WARNING: .*crash-evidence holds [0-9]+ MB in [0-9]+ folders' '^  FAILED \('
+[ -s "$HOME/.cache/tandem/crash-evidence/20260101-000102-$ours/Cyberpunk2077.dmp" ] || { echo 'tools_scenario: the dump was not fetched' && exit 1; }
+[ ! -e "$HOME/.cache/tandem/crash-evidence/20260101-000102-$ours/attch/sav.dat" ] || { echo 'tools_scenario: a save was fetched' && exit 1; }
+unset CRASH_WARN_MB
+[ -d "$kept/20200101-000000-$ours" ] || { echo 'tools_scenario: older crash evidence went' && exit 1; }
+rm "$owner"
+exe "$ours"
 check freezes-at-the-end "did not take 'degraded'" 'FAIL: degraded: the registry could not be read' '^  FAILED \('
-rm "$box/a.frozen"
+rm "$box/$ours.frozen"
 check pair 'partner \(while ours reset\): .*test reset: ready' '^  PASS \('
 # The partner not readied (it takes nothing early): all of it again, as before.
 TANDEM_PARTNER_EARLY=0 check pair '^  partner: .*test reset: ready' '^  PASS \('
 check pair-car 'car_apart near: player 1.s car here 10.00 20.00 30.00, on the partner.s game 10.00 20.00 30.00: 0.0 m apart' '^  PASS \('
-echo '55.00 20.00 30.00' >"$box/c.car"
+echo '55.00 20.00 30.00' >"$box/$theirs.car"
 check pair-car 'FAIL: car_apart near: player 1.s car stands 45.0 m apart on the two games \(limit 10 m\)' '^  FAILED \('
-rm "$box/c.car"
-[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL5 PASS9 STAGING4 ' ] || {
+rm "$box/$theirs.car"
+[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL7 PASS10 STAGING5 ' ] || {
   echo "tools_scenario: run-times.tsv:"
   cat "$HOME/.cache/tandem/run-times.tsv"
   exit 1
 }
+# texts_apart on what the game drew at 1280 x 720 (2026-12-24).
+apart() { # RED|ok RECTS NAME...: what it says of them
+  local want=$1 rects=$2 said
+  shift 2
+  # shellcheck disable=SC2317,SC2329 # (called by texts_apart)
+  said=$(
+    eval "$(sed -n '/^texts_apart() {/,/^}/p' tools/scenario.sh)"
+    query() { printf -v "$1" '%s' "$rects"; }
+    fail() { echo "FAIL: $*" && exit 1; }
+    texts_apart "$@"
+  ) || true
+  grep -qF -- "$want" <<<"$said" || {
+    echo "tools_scenario: texts_apart said '$said' of '$rects', not '$want'"
+    exit 1
+  }
+}
+# The first downed line, its places read off its picture, and as the game
+# measured it (width 0); the first "REVIVING" under its seconds.
+apart 'words lies over seconds' 'words 655 204 886 218|seconds 635 212 700 235|more 652 198 845 209' words
+apart 'words has no size' 'words 655 204 655 204|seconds 635 212 635 212' words
+apart 'words2 lies over time2' 'words2 37 123 73 133|time2 27 125 59 141' time
+# As they are now: the entry's lines, and a line of 16 W on the game's bar.
+apart '  ok:' 'name2 32 113 104 129|time2 32 136 98 152|distance2 47 152 60 164' name time
+apart '  ok:' 'bar 136 34 703 117|name2 32 113 104 129' bar name
+apart 'bar is not on screen' 'name2 32 113 104 129' bar name
+echo "ok: texts over each other"
 # A sweep: a staging that failed is tried once more, and both tries stay in
 # the results (two falls at one place fail the first run, none the second).
 cp "$box/scenarios/falls-same.sh" "$box/tree/tools/scenarios/zz-falls.sh"
 (cd "$box/tree" && git init -q . && git add -A && git -c user.name=t -c user.email=t@example.com -c core.hooksPath=/dev/null commit -qm t) >/dev/null
-echo 2 >"$box/a.falls"
+# (And a dump the game wrote meanwhile, which no verdict tells, ends it.)
+touch -d '+1 hour' "$queue/Cyberpunk2077-20260101-000102-1-2"
+echo 2 >"$box/$ours.falls"
 got=$(cd "$box/tree" && TANDEM_PARTNER='' TANDEM_SCENARIO_DIR=tools/scenarios TANDEM_PASSES=$box/passes timeout 300 tools/sweep.sh --out "$box/sweep" zz-falls 2>&1) || true
-for want in 'zz-falls +staging failed, once more: our V did not come' 'zz-falls +PASS' '^== 1 staged again:' '^  zz-falls, then PASS: our V did not come'; do
+for want in 'zz-falls +staging failed, once more: our V did not come' 'zz-falls +PASS' '^== 1 staged again:' '^  zz-falls, then PASS: our V did not come' '^== the games crashed: 1 dump' "^  $ours Cyberpunk2077-20260101-000102-1-2: Expression: EXCEPTION_TEST"; do
   grep -qE -- "$want" <<<"$got" || {
     echo "tools_scenario: the sweep: no '$want' in:"
     echo "$got"
@@ -319,6 +448,10 @@ done
 echo "ok: a sweep's second try"
 # (Last: each ends our game's process.)
 check dies-at-the-end "FAIL: the game no longer plays at the scenario's end" '^  FAILED \('
-exe a
+exe "$ours"
 check stops-it 'the game is not playing: its registry' '^  PASS \('
+for pid in "${foreign[@]}"; do
+  kill -0 "$pid" 2>/dev/null || { echo "tools_scenario: a mock player it did not start ($pid) was stopped" && exit 1; }
+done
+echo "ok: the mock players of others still run"
 echo "tools_scenario: all passed"
