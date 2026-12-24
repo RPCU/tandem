@@ -86,7 +86,14 @@ if [ "$what" = scripts ]; then
   ours=$cache/engine/ours-$key.redscripts
   [ -f "$ours" ] || TANDEM_REDSCRIPT_VERSIONS=0.5.32 TANDEM_BUNDLE_OUT=$ours \
     "${run[@]}" "$root/tools/scripts-check.sh" >&2
-  over "$root/tests/scripts" "$ours"
+  # (Not Harsh.reds: what redscript-vm refuses on purpose, some of which the
+  # compiler refuses too.)
+  tests=$(mktemp -d "$cache/engine/tests.XXXXXX")
+  trap 'rm -rf "$tests"' EXIT
+  for file in "$root"/tests/scripts/*.reds; do
+    [ "$(basename "$file")" = Harsh.reds ] || cp "$file" "$tests/"
+  done
+  over "$tests" "$ours"
   python3 "$here/scripts_test.py" --library "$library" --bundle "$bundle" "${args[@]}"
   exit
 fi

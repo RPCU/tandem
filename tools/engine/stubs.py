@@ -36,6 +36,7 @@ class Stubbed(Typed):
         self.say = log
         self.async_id = 900_000
         self.stubbed: set[int] = set()  # the natives made here
+        self.light: set[int] = set()  # what lighten() did
         self.classes_made: set[int] = set()  # and the classes, by name
 
     def listen(self, line: str):
@@ -265,6 +266,7 @@ class Stubbed(Typed):
         for slot, fn in ((0xD8, construct), (0xE0, lambda regs: 0)):
             self.write(room + slot, struct.pack("<Q", self.callback(fn)))
         self.write(cls, struct.pack("<Q", room))
+        self.light.add(cls)
 
     def field_type(self, p: int) -> int:
         name = self.u64(self.u64(p + 0xB8) + 8)
@@ -299,6 +301,33 @@ class Stubbed(Typed):
         self.push(owner + (0x58 if static else 0x48), made["at"])
         self.made["method"] += 1
         self.stubbed.add(at)
+
+    def arguments(self, frame: int, function: int) -> tuple[list[bytes], list]:
+        """A native's arguments, and where each `out` one is to be written."""
+        args, places = [], []
+        for i, p in enumerate(self.entries(function + 0x28)):
+            kind = self.u64(p)
+            size = self.virtual(kind, 0x10) & 0xFFFFFFFF
+            place = 0
+            if self.u64(p + 0x28) >> 9 & 1:
+                place, value = self.take_place(frame, size)
+            elif i == 0 and self.of_struct(function, kind):
+                value = self.take_self(frame, self.u64(kind + 0x10))
+            elif self.virtual(kind, 0x20) & 0xFF == 15:
+                inner = self.u64(kind + 0x10)
+                value = self.take_ref(frame, self.name_of(inner), self.virtual(inner, 0x10) & 0xFFFFFFFF)
+            else:
+                value = self.take(frame, size)
+            args.append(value)
+            places.append(place)
+        return args, places
+
+    def give_back(self, places: list):
+        """What an answer left in its `out` arguments (self.after)."""
+        for place, value in zip(places, self.after or ()):
+            if place and value is not None:
+                self.write(place, value)
+        self.after = None
 
     def of_struct(self, function: int, kind: int) -> bool:
         """A struct's own method: a static native whose first argument is a
@@ -335,19 +364,12 @@ class Stubbed(Typed):
         def native(regs):
             frame, out = regs[1], regs[2]
             self.asked[name] += 1
-            args = []
-            for i, p in enumerate(self.entries(made["at"] + 0x28)):
-                kind = self.u64(p)
-                if i == 0 and self.of_struct(made["at"], kind):
-                    args.append(self.take_self(frame, self.u64(kind + 0x10)))
-                elif self.virtual(kind, 0x20) & 0xFF == 15:
-                    inner = self.u64(kind + 0x10)
-                    args.append(self.take_ref(frame, self.name_of(inner), self.virtual(inner, 0x10) & 0xFFFFFFFF))
-                else:
-                    args.append(self.take(frame, self.virtual(kind, 0x10) & 0xFFFFFFFF))
+            args, places = self.arguments(frame, made["at"])
             self.taken(frame)
             returns = self.u64(made["at"] + 0x18)
+            self.after = None
             answer = self.answers[name](self, args) if name in self.answers else None
+            self.give_back(places)
             if out and returns and answer is not None:
                 kind = self.u64(returns)
                 size = self.virtual(kind, 0x10) & 0xFFFFFFFF

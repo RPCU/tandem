@@ -1068,3 +1068,8 @@ HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
 - **Arrays**: a read past the end leaves the local as it was; `ArrayErase`
   and `ArrayInsert` past the end change nothing. [2.51-offline]
 - `new EulerAngles(a, b, c)`: pitch, yaw, roll. [2.51-offline]
+- **An `out` argument of a script function called from native code never comes
+  back**: `InternalCall` copies the caller's values in, and the call object's
+  slot +0x18, called as it ends, is a bare return (hash 882511585's table). A
+  plugin reads such an answer from the call's own storage, or asks for it as a
+  return value. [2.51-offline]

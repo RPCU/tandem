@@ -1331,10 +1331,12 @@ loader and script VM called as they are; its Windows calls are answered by
 Float:2.6`. `vm list WORD`: their names.
 - `vm test`: §13.453 reproduced, then what the VM does with a call's result, a
   bare local, a null reference… (research `engine/re.md` §13.480).
-- `scripts [PREFIX…]`: `tests/scripts` in the game's VM, a process each: 271
-  of 323 pass (2026-12-24, 2 min). `scripts_test.known` lists the others, each
-  for a native the scene (`scene.py`, `things.py`) does not answer as the
-  test's fakes want, none looked into further; the list only shrinks.
+- `scripts [PREFIX…]`: `tests/scripts` in the game's VM, a process each: 280
+  of 312 pass (2026-12-24, 2 to 4 min; `Harsh.reds`, what redscript-vm refuses
+  on purpose, is left out). `scripts_test.known` lists the 32 others and only
+  shrinks. Two of them are the game's own text for an EntityID (`dynamic:
+'5002'`), one a record's name nothing here knows; the rest stop at what the
+  scene (`scene.py`, `things.py`) does not answer as the test's fakes want.
 - **Natives of plugins** (Codeware's, ours, other mods'): `stubs.py` declares
   them from the bundle as the loader is about to check it (242 classes, 2,302
   methods); an answer is given by name, else it is the type's empty value.

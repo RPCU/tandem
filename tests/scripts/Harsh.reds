@@ -14,8 +14,7 @@ public class TandemHarsh {
   }
 
   public static func HashOfACall(npc: ref<Entity>) -> Uint64 {
-    let read14 = npc.GetEntityID();
-    return EntityID.ToHash(read14);
+    return EntityID.ToHash(npc.GetEntityID());
   }
 
   public static func HashOfALocal(npc: ref<Entity>) -> Uint64 {
@@ -24,13 +23,11 @@ public class TandemHarsh {
   }
 
   public static func SizeOfACall() -> Int32 {
-    let read13 = TandemHarsh.Ids();
-    return ArraySize(read13);
+    return ArraySize(TandemHarsh.Ids());
   }
 
   public static func FieldOfACall(npc: ref<Entity>) -> Float {
-    let read12 = npc.GetWorldPosition();
-    return read12.X;
+    return npc.GetWorldPosition().X;
   }
 
   public static func FieldOfALocal(npc: ref<Entity>) -> Float {

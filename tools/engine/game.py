@@ -44,6 +44,7 @@ HASH = {
     "ScriptLoader": 1811291992,
     "ScriptLoader.Load": 488317325,
     "CStack.vtable": 882511585,
+    "Allocator": 1610876887,  # what an empty array points at
     "Opcodes": 961751128,  # the VM's handler of each opcode
     "CName.Add": 10488987,
     "Natives": 1518151849,  # the VM's table of native handlers
@@ -246,6 +247,16 @@ class Game(Host):
         self._operand(frame, out, 0)
         return self.read(out, size)
 
+    def take_place(self, frame: int, size: int) -> tuple[int, bytes]:
+        """The next argument, an `out` one: where the caller's variable is, and
+        what it holds."""
+        self.write(frame + 0x63, b"\x01")  # the variable itself, no copy
+        spare = self.buffer(max(size, 16))
+        self._operand(frame, spare, 0)
+        self.write(frame + 0x63, b"\0")
+        at = self.u64(frame + 0x30) or spare
+        return at, self.read(at, size)
+
     def take_ref(self, frame: int, kind: str, size: int = 8) -> bytes:
         """The next argument, a script_ref<kind>: what it points at."""
         ref = self.buffer(0x28)
@@ -266,6 +277,42 @@ class Game(Host):
         """After the last argument."""
         self.write(frame + 0x62, b"\0")
         self.write(frame, struct.pack("<Q", self.u64(frame) + 1))
+
+    def watched_stack(self, function: int) -> int:
+        """A call object that keeps what a script function left in its `out`
+        arguments (self.after): the engine drops them for a caller of its own."""
+        self._watched = getattr(self, "_watched", {})
+        if function in self._watched:
+            return self._watched[function]
+        base = self.name("CStack.vtable")
+        kept = []  # one per call under way: a function may call itself
+
+        def build(regs):
+            kept.append(regs[3])  # the call's parameters and locals
+            return self.call(self.u64(base + 0x20), regs[0], regs[1], regs[2], regs[3])
+
+        def ended(regs):
+            after, storage = [], kept.pop()
+            for i in range(self.u32(function + 0x34)):
+                p = self.u64(self.u64(function + 0x28) + 8 * i)
+                kind, at = self.u64(p), storage + self.u32(p + 0x20)
+                if not self.u64(p + 0x28) >> 9 & 1:
+                    after.append(None)
+                    continue
+                size = self.virtual(kind, 0x10) & 0xFFFFFFFF
+                after.append(self.read(at, size))
+                self.write(at, bytes(size))  # ours now: the call's end releases an empty one
+                self.virtual(kind, 0x38, at)
+                if self.virtual(kind, 0x20) & 0xFF == 3:
+                    self.write(at, struct.pack("<Q", self.name("Allocator")))
+            self.after = after
+            return 0
+
+        table = self.buffer(8 * 8)
+        self.write(table, self.read(base, 8 * 8))
+        self.write(table + 0x18, struct.pack("<QQ", self.callback(ended), self.callback(build)))
+        self._watched[function] = table
+        return table
 
     def create(self, cls: int) -> int:
         """A new object of a class, as the engine makes one."""
@@ -298,7 +345,10 @@ class Game(Host):
         returns = self.u64(function + 0x18)
         self.write(slot, struct.pack("<QQ", self.u64(returns) if returns else 0, result))
         stack = self.buffer(0x58)
-        self.write(stack, struct.pack("<QQQQQQQQQ", self.name("CStack.vtable"), 0, 0, context, context,
+        self.after = None
+        outs = [p for i in range(self.u32(function + 0x34)) if self.u64((p := self.u64(self.u64(function + 0x28) + 8 * i)) + 0x28) >> 9 & 1]  # fmt: skip
+        table = self.watched_stack(function) if outs else self.name("CStack.vtable")
+        self.write(stack, struct.pack("<QQQQQQQQQ", table, 0, 0, context, context,
                                       self.u64(self.name("class IScriptable")), values, len(args),
                                       slot if returns else 0))
         door = "Function.CallNative" if self.u32(function + 0xA8) & 1 else "Function.InternalCall"
