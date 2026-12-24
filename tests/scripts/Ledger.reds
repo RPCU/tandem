@@ -74,6 +74,11 @@ public class TandemVmTestLedger {
     return npc;
   }
 
+  private static func State(npc: ref<VmNpc>, state: gamedataNPCHighLevelState) -> Void {
+    npc.vmHighLevel = state;
+    npc.GetPuppetStateBlackboard().SetInt(GetAllBlackboardDefs().PuppetState.HighLevel, EnumInt(state));
+  }
+
   // One of three alike killed here: its body lies here, the two living stay
   // (one of them was kept out for it: the block, 2026-12-24).
   public static func TestTheOthersStay() -> Void {
@@ -164,6 +169,26 @@ public class TandemVmTestLedger {
     TandemVmSetInt("a hiding", 0);
   }
 
+  // One in a fight is not taken out of it for a death: once it is over; and
+  // one that fights though held back is put at rest again, said once.
+  public static func TestNoneOutOfAFight() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("note held", 0);
+    TandemVmSetInt("a hiding", 1);
+    TandemVmSetInt("deaths", 1);
+    let fights = TandemVmTestLedger.Ganger(9951ul, 60.0);
+    TandemVmTestLedger.State(fights, gamedataNPCHighLevelState.Combat);
+    TandemVmAssert(!npcs.VmTestBuries(fights), "it fights on");
+    TandemVmTestLedger.State(fights, gamedataNPCHighLevelState.Relaxed);
+    TandemVmAssert(npcs.VmTestBuries(fights), "kept out once calm");
+    TandemVmEqualInt(npcs.VmTestActs(), 0, "calm");
+    TandemVmTestLedger.State(fights, gamedataNPCHighLevelState.Combat);
+    npcs.VmTestCheckHeld();
+    npcs.VmTestCheckHeld();
+    TandemVmEqualInt(npcs.VmTestActs(), 1, "it fights though held back: said once");
+    TandemVmSetInt("a hiding", 0);
+  }
+
   // One that sinks with its collision off is put back where it stood first,
   // asked again or not.
   public static func TestOneThatSinksIsPutBack() -> Void {
@@ -239,6 +264,16 @@ public static func HideBody(game: GameInstance, body: ref<GameObject>, hide: Boo
   } else if hide {
     TandemVmSetInt("absent hides", TandemVmGetInt("absent hides") + 1);
   }
+}
+
+@addMethod(TandemNpcs)
+public func VmTestCheckHeld() -> Void {
+  this.ForgetGoneIds();
+}
+
+@addMethod(TandemNpcs)
+public func VmTestActs() -> Int32 {
+  return ArraySize(this.m_heldActs);
 }
 
 @addMethod(NPCPuppet)

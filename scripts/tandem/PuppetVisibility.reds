@@ -276,7 +276,7 @@ public class TandemVisibility {
       ArrayPush(this.m_backAt, now + 1.0);
       return;
     }
-    TandemDegraded.Fallback("held back acts", s"npc \(EntityID.ToDebugString(back.id)) shown again stays switched off:\(off)");
+    TandemDegraded.Fallback("held back stays away", s"npc \(EntityID.ToDebugString(back.id)) shown again stays switched off:\(off)");
   }
 
   // Its hit shapes as large as a point, or their own size again: the component
