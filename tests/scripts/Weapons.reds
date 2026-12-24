@@ -157,6 +157,25 @@ public class TandemVmTestWeapons {
     TandemVmEqualInt(hands.vmPutIn, 3, "the hat on alone");
   }
 
+  // Another coat: the glasses stay on, and are counted with what it wears
+  // (partner-woman, 2026-12-24: on her face, and missing from the answer).
+  public static func TestGlassesStayOnUnderAnotherCoat() -> Void {
+    let body = TandemVmTestWeapons.Begin();
+    let hands = GameInstance.GetTransactionSystem(body.GetGame()) as VmHands;
+    VmGarmentRecord.Make(t"Items.VmGlasses", t"AttachmentSlots.Eyes");
+    VmGarmentRecord.Make(t"Items.VmVest", t"AttachmentSlots.Torso");
+    VmGarmentRecord.Make(t"Items.VmCape", t"AttachmentSlots.Torso");
+    TandemOutfit.Change(body, [], [t"Items.VmGlasses", t"Items.VmVest"]);
+    TandemOutfit.Change(body, [t"Items.VmGlasses", t"Items.VmVest"], [t"Items.VmGlasses", t"Items.VmCape"]);
+    TandemVmEqualInt(hands.vmTakenOut, 1, "the vest off alone");
+    TandemVmEqualInt(hands.vmPutIn, 3, "the cape on alone");
+    let shown = false;
+    for slot in TandemOutfit.Slots() {
+      shown = shown || slot == TandemOutfit.SlotOf(t"Items.VmGlasses");
+    }
+    TandemVmAssert(shown, "the glasses' slot is one of its clothes'");
+  }
+
   // Two garments of one slot (a clothing mod's): the slot is emptied for the
   // one that goes, so the one that stays is put on again.
   public static func TestOneThatSharesASlotIsPutOnAgain() -> Void {
