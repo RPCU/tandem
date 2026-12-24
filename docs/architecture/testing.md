@@ -782,8 +782,32 @@ keeps their handles, never copied. TweakDB holds each record for the whole game:
 that sinks is a reference released that was never taken (the crash of
 2026-12-23, research re.md §13.406). A record left with none logs a
 warning (`… no strong reference left (destroyed)`). `record-drain` reads it
-through ten minutes of fire, hosted then with no session (`npc hostile`
-works solo for it).
+through the evening's fight in three parts of eleven minutes of fire, in
+this order: our V with no session (`npc hostile` works solo for it), the
+mock guest's puppet (`npc hostile puppets`), our V hosted. Four gangers
+fire at one target, one with Pulsar Neon and three with their own Saratoga
+Neon (`npc hostile arm RECORD -`: `-` leaves a ganger its gun; the first
+given back when gone, read every 30 s): spawned, turned to their target and
+told of it (`npc hostile wake`: they spawn with V's facing, their backs to
+it; no combat target within 12 s is `STAGING FAILED`, as is a mock guest of
+another release, a puppet never spawned or a guest gone). The target's
+last-shot field makes two records' strong counts flip between two states
+at a flat sum; `tools/record-transfers.py RUN.txt` counts the lasting
+transfers (the pair of states shifted by one for good, the sum flat, the
+losing record's weak count not lower: a ganger changing guns drops both)
+and the minutes watched (two records flipping, nothing else moving). A
+part races (one transfer or more), has none (none in 8 minutes watched: at
+the 4 in 7.7 minutes seen at V hosted on 2026-12-24, a 2 % chance), or is
+unmeasured; the baselines between cycles are logged, not judged (dropped
+guns going when the game clears them and gangers changing guns move
+them; `npc hostile kill`, their guns dropped, is no longer in the run).
+`npc hostile weapons` also names the gun each target's
+TargetShootComponent last took. Two results: `record-drain races:` (the
+game's own, only in a session, none in any part, or not decided; a race
+fails the run so that its evidence stays) and `record-drain crash:`; a
+clean run does not show the crash gone. A crash leaves the counts so far
+(`run-LABEL.txt`) and the game's minidump (`reportqueue/`) in its
+evidence. Run it by `tools/sweep.sh --timeout 3600 record-drain`.
 
 **The thread probe** (`plugin/src/threads.hpp`): whether the hooks of
 `tools/scripts-threads.known` run beside the script tick. Each starts with
