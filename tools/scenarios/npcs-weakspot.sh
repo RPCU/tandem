@@ -28,7 +28,7 @@ pause 4 # settle: our V landed, the drawn gun attached (no line shows it; held w
 cmd npc weakspot shot
 expect 'npc weakspot: a shot of [^ ]+ at each of [1-9][0-9]* open weak spots of [0-9]+ ' 10
 note "$(await 'npc weakspot: our V 3 m ' 1 | sed 's/.*npc weakspot: //')"
-expect 'combat: our hit took [0-9.]+% of weak spot [0-9]+ \([^)]+\) of proxy [0-9]+, for its owner' 5
+expect 'combat: our hit took [0-9.]*[1-9][0-9.]*% of weak spot [0-9]+ \([^)]+\) of proxy [0-9]+, for its owner' 5
 # (Its share rounded: one bullet is under 1 % of hers.)
 expect_peer "player [0-9]+'s fire took [0-9]+% of weak spot [0-9]+ \(0x[0-9a-f]+\) of npc [0-9]+" 10
 cmd npc weakspot shot
