@@ -12,6 +12,10 @@
 // - the panel's target stays chosen for a moment when the look loses it (a
 //   pillar of our car, a turn).
 //
+// And one while our V drives with a partner aboard: its scanner slows no
+// time either (the slow motion is its whole world's, so the car would crawl
+// on the road with the partner in it). The rest is the game's own.
+//
 // Nothing is put on V nor changed in a record: the tick says which vehicle
 // we ride, the hooks read it, so any way out of the seat ends it.
 //
@@ -26,6 +30,10 @@ public let m_tandemRide: EntityID;
 
 @addField(PlayerPuppet)
 public let m_tandemRideNow: Float;
+
+// Our V drives with a partner aboard (the tick's word too).
+@addField(PlayerPuppet)
+public let m_tandemDrives: Bool;
 
 // Since when the look finds nothing while the panel is open (0: it does).
 @addField(HUDManager)
@@ -54,6 +62,11 @@ public abstract class TandemSeatHacks {
       ride = EntityID.FromHash(0ul);
     }
     v.m_tandemRideNow = now;
+    let drives = seated && system.You() != 0u && VehicleComponent.IsDriver(game, v) && TandemSeatHacks.PartnerAboard(system, car);
+    if NotEquals(drives, v.m_tandemDrives) {
+      v.m_tandemDrives = drives;
+      TandemNative.Log(s"seat hacks: our V drives with a partner aboard: \(drives) (the scanner \(drives ? "slows no time" : "is the game's own"))");
+    }
     if ride != v.m_tandemRide {
       v.m_tandemRide = ride;
       if EntityID.IsDefined(ride) {
@@ -67,6 +80,29 @@ public abstract class TandemSeatHacks {
     if IsDefined(hud) && hud.m_tandemLostAt > 0.0 {
       hud.TandemLookAgain();
     }
+  }
+
+  // Another player's V sits in this vehicle.
+  private static func PartnerAboard(system: ref<TandemSystem>, car: wref<VehicleObject>) -> Bool {
+    let game = system.GetGameInstance();
+    let players = system.PuppetPlayers();
+    for player in players {
+      let theirs: wref<VehicleObject>;
+      let puppet = system.PuppetOf(player);
+      if IsDefined(puppet) && VehicleComponent.GetVehicle(game, puppet, theirs) && theirs == car {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // The scanner slows no time: our V rides with a partner, or drives one.
+  public static func AtFullSpeed(v: ref<PlayerPuppet>) -> Bool {
+    if !IsDefined(v) {
+      return false;
+    }
+    let system = TandemSystem.Of(v.GetGame());
+    return TandemSeatHacks.Rides(v) || (v.m_tandemDrives && IsDefined(system) && system.You() != 0u);
   }
 
   // The vehicle our V rides with a partner now; none out of a session.
@@ -131,18 +167,18 @@ public abstract class TandemSeatHacks {
   }
 }
 
-// ---- no slow motion from the seat ----
+// ---- no slow motion from the seat, nor at the wheel with a partner ----
 
 // job thread safe: reads what the tick said of our V.
 @wrapMethod(TimeDilationFocusModeDecisions)
 protected final const func EnterCondition(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
-  return !TandemSeatHacks.Rides(scriptInterface.executionOwner as PlayerPuppet) && wrappedMethod(stateContext, scriptInterface);
+  return !TandemSeatHacks.AtFullSpeed(scriptInterface.executionOwner as PlayerPuppet) && wrappedMethod(stateContext, scriptInterface);
 }
 
 // job thread safe: reads what the tick said of our V.
 @wrapMethod(TimeDilationFocusModeDecisions)
 protected final const func ToTimeDilationReady(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
-  return TandemSeatHacks.Rides(scriptInterface.executionOwner as PlayerPuppet) || wrappedMethod(stateContext, scriptInterface);
+  return TandemSeatHacks.AtFullSpeed(scriptInterface.executionOwner as PlayerPuppet) || wrappedMethod(stateContext, scriptInterface);
 }
 
 // ---- the ride is no target ----

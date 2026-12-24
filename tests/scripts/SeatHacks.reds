@@ -241,6 +241,37 @@ public class TandemVmTestSeatHacks {
     TandemVmAssert(!hud.HasCurrentTarget(), "1.6 s: let go by the tick");
   }
 
+  // At the wheel: the scanner slows no time while a partner sits in our
+  // vehicle; the partner out, in another car, or the session over: ours.
+  public static func TestDriverWithPartner() -> Void {
+    TandemVmTestSeatHacks.Ride(n"seat_front_right");
+    let v = GetPlayer(GetGameInstance());
+    let system = TandemVmTestSeatHacks.System() as VmTandemSystem;
+    let mounting = GameInstance.GetMountingFacility(GetGameInstance()) as VmHackMounting;
+    TandemVmAssert(TandemSeatHacks.AtFullSpeed(v) && !v.m_tandemDrives, "a passenger: full speed");
+    let us = TandemVmTestSeatHacks.Id(7001ul);
+    let them = TandemVmTestSeatHacks.Id(7002ul);
+    let car = TandemVmTestSeatHacks.Id(7003ul);
+    system.vmCopyOwner = 0u;
+    ArrayClear(mounting.mounts);
+    mounting.Sit(us, car, n"seat_front_left");
+    TandemSeatHacks.Tick(system, 10.1, true);
+    TandemVmAssert(!TandemSeatHacks.AtFullSpeed(v), "driving alone: the game's own");
+    mounting.Sit(them, car, n"seat_front_right");
+    TandemSeatHacks.Tick(system, 10.2, true);
+    TandemVmAssert(TandemSeatHacks.AtFullSpeed(v), "a partner aboard: full speed");
+    TandemVmAssert(!TandemSeatHacks.Rides(v), "but no passenger: our car stays a target as in the game");
+    TandemVmSetInt("you", 0);
+    TandemVmAssert(!TandemSeatHacks.AtFullSpeed(v), "the session over, no tick since");
+    TandemVmSetInt("you", 2);
+    VmScene.Car(7006ul, t"Vehicle.Test", new Vector4(0.0, 0.0, 0.0, 1.0));
+    ArrayClear(mounting.mounts);
+    mounting.Sit(us, car, n"seat_front_left");
+    mounting.Sit(them, TandemVmTestSeatHacks.Id(7006ul), n"seat_front_left");
+    TandemSeatHacks.Tick(system, 10.3, true);
+    TandemVmAssert(!TandemSeatHacks.AtFullSpeed(v), "the partner in a car of its own: the game's own");
+  }
+
   // Our V on foot at 0, looking through player 1's optics 300 m off, an
   // enemy (7004) 7 m ahead of those eyes, another (7005) 40 m.
   private static func Through() -> ref<VmHud> {

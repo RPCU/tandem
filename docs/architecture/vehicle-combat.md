@@ -314,7 +314,10 @@ copy; `scripts/tandem/SeatHacks.reds`):
 - **No slow motion.** The scanner's would be a bubble
   ([`time.md`](time.md)) around a car that goes on at its driver's speed:
   the driver's enemies frozen, our own uploads (on the world's time)
-  crawling, and no help to aim, the car moving on.
+  crawling, and no help to aim, the car moving on. Nor for a driver with a
+  partner aboard (`TandemSeatHacks.AtFullSpeed`; not run in game yet): its
+  slow motion is its whole world's, so its car would crawl on the road with
+  the partner in it. The rest below is the passenger's alone.
 - **Our ride is no target**: no panel on it, and the look passes over it to
   what is beyond. A hack on a partner's car is for a V outside it.
 - **The panel's target stays chosen** over a gap in the look (a pillar of
