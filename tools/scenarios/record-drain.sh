@@ -1,64 +1,58 @@
-# Does the evening's fight drain a gun's TweakDB record? Four hostile gangers with four different guns at niwaki-plaza spawned, firing at one target at once, killed (their guns dropped) and deleted, cycle after cycle for DRAIN_MIN minutes (15) in each of three parts: at our V hosted, at the mock guest's puppet, at our V with no session; every gun's strong count and their sum between cycles, and two results: the counts (ours, the game's own, no fall, not decided) and the crash
+# Does the evening's fight move a gun's TweakDB reference for good? Four hostile gangers at niwaki-plaza, one with Pulsar Neon and three with their own Saratoga Neon, firing at one target for DRAIN_MIN minutes (11) in each of three parts, in this order: at our V with no session, at the mock guest's puppet, at our V hosted; the lasting transfers of a strong reference between two guns' records at a flat sum (tools/record-transfers.py), and two results: the races (the game's own, ours, none, not decided) and the crash
 # shellcheck shell=bash disable=SC2317,SC2154
 # The crash of 2026-12-23 20:52:56 (research re.md §13.406, "another
 # path"): Items.Preset_Pulsar_Neon destroyed while TweakDB still held it,
 # after minutes of four gangers' fire, a guest there for the first one.
-# The candidate (unproven): a target's TargetShootComponent keeps a strong
-# reference to the last shooter's gun record, rewritten whenever the gun
-# differs, from AIWeapon.Fire on several NPCs at once, unlocked: two
-# writers release one old record twice and the loser's new one never. The
-# game writes it on V (HandleBeingShot); we write it on a guest's puppet
-# too (Shots.reds TandemShouldHitAsPlayer). So each part's gangers hold
-# different guns (`npc hostile arm`, DRAIN_GUNS: four records) and fire at
-# one target: "v" hosted with no guest (the game's write), "puppet" at the
-# mock guest's puppet (`npc hostile puppets`: the game's write and ours),
-# "solo" at V with no session (the game's alone). Run it on a build that
-# still has our write.
+# The candidate: a target's TargetShootComponent keeps a strong reference
+# to the last shooter's gun record, rewritten whenever the gun differs,
+# from AIWeapon.Fire on several NPCs at once, unlocked: two writers release
+# one old record twice and the loser's new one never, a reference moved for
+# good from one record to another (seen: 4 in 7.7 min at V hosted,
+# 2026-12-24 04:27). The game writes it on V (HandleBeingShot); we write it
+# on a guest's puppet too (Shots.reds TandemShouldHitAsPlayer). Each part's
+# four gangers fire at one target, one with the first gun of DRAIN_GUNS
+# and three with their own (`npc hostile arm` RECORD or `-`; given back
+# every 30 s when its ganger changed to its own): "solo" at V with no
+# session (the game's alone: first, so that a race in a session can be
+# told from the game's own), "puppet" at the mock guest's puppet (`npc
+# hostile puppets`: the game's write and ours; STAGING FAILED when the
+# guest is another release, its puppet never spawned, or it left), "v" at
+# V hosted with no guest.
 # The record watch (testing.md, "The record watch"; test games only) logs
-# once a second the strong counts of the guns (watched before the first
-# baseline), V's default pistol and what the gangers hold. TweakDB holds
-# each record for the whole game: a count that moves for good is a
-# reference released never taken, or taken never released.
-# Cycles, again and again until DRAIN_MIN minutes have gone: "fire" (4
-# spawned and armed, 2 min of fire, deleted), "kill" (30 s of fire, all
-# killed, their guns 20 s on the ground, deleted), "long" (4 min of fire,
-# deleted). After each deletion, 25 s with no ganger: the baseline.
-# How many references a gun on the ground holds to its record is measured
-# first (`calibrate`: one ganger killed with nobody firing), and taken off
-# each baseline for the guns dropped so far. A count (strong or weak) falls:
-# a baseline 2 or more under the first, a 30 s median 2 or more under it,
-# or a "no strong reference left" warning; it rises: a baseline 2 or more
-# above it (not judged without the calibration). The guns' sum tells a race (one falls as
-# another rises, the sum holds) from an over-release (the sum falls). Each
-# cycle's change is fitted per spawn, death and ganger-minute of fire, and
-# averaged per cycle kind: a moving count's verdict names the kind that
-# moved most, where the search for the fault begins.
-# A single reading of a strong count at 0, or `none` after a number: moves.
-# Not decided, never a pass: a watched record with fewer than 30 readings,
-# a deletion without its baseline, a cycle read less than every 2 s, no
-# calibration, the gangers' holdings all one gun, or the
-# target's last-shot gun (`npc hostile weapons`, read each minute) not seen
-# to change in every fire or long cycle.
+# once a second the strong and weak counts of the guns, V's default pistol
+# and what the gangers hold. tools/record-transfers.py reads each stretch
+# of fire: the target's last-shot field makes two records' counts flip
+# between two states at a flat sum; a transfer is that pair of states
+# shifted by one for good, the sum still flat, the losing record's weak
+# count not lower (a ganger changing guns drops both). A part's result:
+# races (one transfer or more), none (none in DRAIN_WATCH_MIN minutes
+# watched, 8: at the rate seen, a 2 % chance), or unmeasured. One cycle a
+# part: spawned, armed, woken, DRAIN_MIN minutes of fire, deleted; the
+# baselines between (25 s with no ganger) are logged, not judged (dropped
+# guns going when the game clears them and gangers changing guns move
+# them).
 # Results, also in $out/verdict.txt:
-#   record-drain counts: ours (moved at the puppet, or at V hosted, and not
-#     with no session), the game's own (moved with no session), no fall,
-#     not decided.
+#   record-drain races: the game's own (a transfer with no session), only
+#     in a session, none in any part, not decided.
 #   record-drain crash: none, or the part it happened in and the minidump.
 # A clean run does not show the crash gone (seen once in an evening).
-# Evidence: $out/run-LABEL.txt (the counted lines, written after every
-# cycle and each minute of fire: they survive a crash), and on a crash the
-# game's minidump folder (REDEngine/ReportQueue, newer than the start) in
-# $out/reportqueue/; the sweep takes every thread's stack.
-# DRAIN_RECORD: another ganger (`npc hostile RECORD`, the V parts); DRAIN_MIN:
-# minutes a part; DRAIN_GUNS: the guns (one only: a control, never decided);
-# DRAIN_PARTS: some of "v puppet solo" (the rest not decided).
-# Long: about 3 × (DRAIN_MIN + 3) minutes and a restart: run it by
-# tools/sweep.sh --timeout 4500 record-drain.
+# Evidence: $out/run-LABEL.txt (the counted lines, written every 30 s of
+# fire: they survive a crash), and on a crash the game's minidump folder
+# (REDEngine/ReportQueue, newer than the start) in $out/reportqueue/; the
+# sweep takes every thread's stack.
+# DRAIN_RECORD: another ganger (`npc hostile RECORD`, the V parts);
+# DRAIN_MIN: minutes of fire a part; DRAIN_GUNS: the four gangers' guns;
+# DRAIN_PARTS: some of "solo puppet v", run in that order.
+# Long: about 3 × (DRAIN_MIN + 3) minutes and a restart (45 min): run it by
+# tools/sweep.sh --timeout 3600 record-drain.
 allow_fallback "hit shown by twitch"
-minutes=${DRAIN_MIN:-15}
+minutes=${DRAIN_MIN:-11} # about 9 watched: the stir of each arming and the first minute's are not
 who=${DRAIN_RECORD:-}
-parts=${DRAIN_PARTS:-v puppet solo}
-guns=${DRAIN_GUNS:-Items.Preset_Pulsar_Neon Items.Preset_Lexington_Default Items.Preset_Yukimura_Default Items.Preset_Overture_Kerry}
+parts=${DRAIN_PARTS:-solo puppet v}
+guns=${DRAIN_GUNS:-Items.Preset_Pulsar_Neon - - -}
+# Watched minutes with no transfer for "none": at the rate seen at V
+# hosted on 2026-12-24 (4 in 7.7 min), none in 8 is a 2 % chance.
+watch_min=${DRAIN_WATCH_MIN:-8}
 mkdir -p "$out"
 started=$(date +%s)
 label=''
@@ -101,7 +95,7 @@ judge() {
     read -r worst
     read -r line
   } < <(
-    python3 - "$1" "$2" "$guns" "$out/drop-refs.txt" "$out/run-$1.txt" "$out/now-$1.txt" <<'PY'
+    python3 - "$1" "$2" "${guns//-/}" "$out/drop-refs.txt" "$out/run-$1.txt" "$out/now-$1.txt" <<'PY'
 import datetime, re, statistics, sys
 
 label, target, guns, refs_file, paths = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4], sys.argv[5:]
@@ -358,49 +352,71 @@ print(
 )
 PY
   )
-  status=${status:-unmeasured}
-  note "verdict, ${line:-$1: no judge output}"
-  echo "${line:-$1: no judge output}" >>"$out/verdict.txt"
+  # The baselines, information only: dropped guns going when the game
+  # clears them and gangers changing guns move them (2026-12-24: FALLS for
+  # a count never under its first). The part's result is its transfers.
+  # none: no transfer in watch_min minutes of the field flipping, or the
+  # field left alone in watch_min minutes of fire: under one flip a minute
+  # (a ganger changing guns reads as one; 204 in 9 min with the field
+  # written, 2026-12-24; a gun it held from before is no flip).
+  local races n watched fired flipped
+  races=$(cat "$out/run-$1.txt" "$out/now-$1.txt" 2>/dev/null | python3 tools/record-transfers.py /dev/stdin)
+  n=$(sed -n 's/^transfers \([0-9]*\) in .*/\1/p' <<<"$races")
+  watched=$(sed -n 's/.* in \([0-9.]*\) min watched.*/\1/p' <<<"$races")
+  fired=$(sed -n 's/.* \([0-9.]*\) min of fire.*/\1/p' <<<"$races")
+  flipped=$(sed -n 's/.* \([0-9]*\) flip(s).*/\1/p' <<<"$races")
+  if [ "${n:-0}" -gt 0 ]; then
+    status=races
+  elif awk -v w="${watched:-0}" -v m="$watch_min" 'BEGIN { exit !(w >= m) }'; then
+    status=none
+  elif awk -v f="${fired:-0}" -v x="${flipped:-999}" -v m="$watch_min" 'BEGIN { exit !(f >= m && x < f) }'; then
+    status=none
+    races="$races (the field left alone: under one flip a minute)"
+  else
+    status=unmeasured
+  fi
+  echo "$1, baselines (not judged): ${line#*: }" >>"$out/verdict.txt"
+  note "verdict, $1: $status: $races"
+  echo "$1: $status: $races (at least $watch_min min watched for none)" >>"$out/verdict.txt"
   echo "$status" >"$out/status-$1"
-  echo "${worst:--}" >"$out/cycle-$1"
+  echo "${races:-}" >"$out/races-$1"
+  : "$worst"
 }
 
-# The cycle kind whose baselines moved most in part LABEL (judge's).
-worst_cycle() {
-  local kind
-  kind=$(cat "$out/cycle-$1" 2>/dev/null || echo -)
-  if [ -z "$kind" ] || [ "$kind" = - ]; then echo "no cycle kind standing out"; else echo "most in its \"$kind\" cycles"; fi
+# A part's transfers line, short (judge's).
+races_of() {
+  local r
+  r=$(cat "$out/races-$1" 2>/dev/null || true)
+  [ -n "$r" ] && echo "${r%%:*}" || echo "unfinished"
 }
 
-# The three parts as two results: the counts, and the crash.
+# The three parts as two results: the races, and the crash.
 concluded=''
 conclude() {
   [ -z "$concluded" ] || return 0
   concluded=yes
-  local v p s whose
+  local v p s whose each
   v=$(cat "$out/status-v" 2>/dev/null || echo unfinished)
   p=$(cat "$out/status-puppet" 2>/dev/null || echo unfinished)
   s=$(cat "$out/status-solo" 2>/dev/null || echo unfinished)
-  if [ "$s" = moves ]; then
-    whose="the game's own: a count moved with no session, $(worst_cycle solo) (at V hosted: $v, at the puppet: $p)"
-  elif [ "$s" = holds ] && [ "$p" = moves ] && [ "$v" != moves ]; then
-    whose="only with a session, at the guest's puppet: ours or the game's own write on a puppet (the same run on a build with branch record-refs' fix tells them apart), $(worst_cycle puppet) (at V hosted: $v)"
-  elif [ "$s" = holds ] && [ "$v" = moves ]; then
-    whose="only with a session, at V: a hook of ours that runs in a session, $(worst_cycle v) (at the puppet: $p)"
-  elif [ "$v" = moves ] || [ "$p" = moves ]; then
-    whose="not decided: a count moved in the session (at V: $v, at the puppet: $p), the part with no session $s"
-  elif [ "$v $p $s" = "holds holds holds" ]; then
-    whose="no fall in any part (says nothing of the crash: seen once in an evening)"
+  each="no session: $s, $(races_of solo); at the puppet: $p, $(races_of puppet); at V hosted: $v, $(races_of v)"
+  if [ "$s" = races ]; then
+    whose="the game's own: a reference moved for good with no session ($each)"
+  elif [ "$s" = none ] && { [ "$p" = races ] || [ "$v" = races ]; }; then
+    whose="only in a session: a write of ours, or the game's own made more often in a session ($each)"
+  elif [ "$s $p $v" = "none none none" ]; then
+    whose="none in any part ($each)"
+  elif [ "$p" = races ] || [ "$v" = races ]; then
+    whose="not decided: a race in a session, the part with no session $s ($each)"
   else
-    whose="not decided: a part measured too little (at V hosted: $v, at the puppet: $p, no session: $s)"
+    whose="not decided: a part watched too little ($each)"
   fi
-  echo "record-drain counts: $whose" | tee -a "$out/verdict.txt"
+  echo "record-drain races: $whose" | tee -a "$out/verdict.txt"
   if [ -n "$crashed" ]; then
     echo "record-drain crash: the game crashed or hung in the ${label:-last} part: $crashed" | tee -a "$out/verdict.txt"
   else
     echo "record-drain crash: none in $((($(date +%s) - started) / 60)) min" | tee -a "$out/verdict.txt"
   fi
-  verdict="$v $p $s"
 }
 
 # On the way out (a pass, a failure, a crash): the counts judged as far as
@@ -438,11 +454,12 @@ expect_count() {
 # The four gangers where the crash had them, each spawned 12 m ahead of
 # our V from its own spot, then V back on the plaza, clear of its info
 # terminal (niwaki-plaza's own spot is against it: no ganger saw V,
-# 2026-12-24 02:26), each given its own gun, turned to its target and told
+# 2026-12-24 02:26), armed (DRAIN_GUNS), turned to their target and told
 # of it (they spawn with V's facing, their backs to it). At the puppet:
 # hostile to the puppets only.
 spawn_gangers() {
   local n=0 x
+  guest_here
   local aim='our V'
   [ "$target" = puppet ] && aim="player [0-9]+'s puppet"
   targeted=$(since | grep -acE "npc hostile: combat target $aim" || true)
@@ -469,6 +486,9 @@ spawn_gangers() {
   else
     cmd npc hostile wake
   fi
+  sleep 0.5
+  since | has -aE 'npc hostile wake: no target' &&
+    fail "STAGING FAILED: npc hostile wake found no target (no puppet body: the guest gone or its puppet never spawned)"
   expect 'npc hostile wake: [1-9] of [1-9] turned to ' 5
 }
 
@@ -506,7 +526,7 @@ weapons() {
 
 # One cycle: KIND, seconds of fire, and whether all four die at the end.
 cycle() {
-  local kind=$1 fight=$2 kill=$3 start line reads=1 aim='our V'
+  local kind=$1 fight=$2 kill=$3 start line reads=1 arms=1 aim='our V'
   [ "$target" = puppet ] && aim="player [0-9]+'s puppet"
   note "$label: cycle $kind at minute $(((SECONDS - run_start) / 60))"
   spawn_gangers
@@ -517,9 +537,22 @@ cycle() {
   note "$label: ${line#*npc hostile weapons: }"
   start=$SECONDS
   while ((SECONDS - start < fight)); do
-    pause $((fight - (SECONDS - start) < 60 ? fight - (SECONDS - start) : 60)) # settle: a minute of fire between two readings (the watch logs every second)
+    pause $((fight - (SECONDS - start) < 30 ? fight - (SECONDS - start) : 30)) # settle: 30 s of fire between two readings of the holders (the watch logs every second)
     reads=$((reads + 1))
     weapons $reads
+    guest_here
+    # The first gun back in a hand when its ganger changed to its own:
+    # three of one gun and one of another hit the target the most races
+    # (2026-12-24).
+    line=$(since | grep -F 'npc hostile weapons: ' | tail -1)
+    if ! grep -qF "holding:" <<<"$line" || ! grep -qF " ${guns%% *}" <<<"${line%%;*}"; then
+      cmd npc hostile arm "$guns"
+      arms=$((arms + 1))
+      expect_count 'npc hostile arm: [0-9]+ of [1-9] standing given:' "$arms" 5
+      pause 3 # settle: the gun spawned in the hand
+      reads=$((reads + 1))
+      weapons $reads
+    fi
     flush
     cmd god heal
     line=$(grep -F 'record watch, ' "$out/now-$label.txt" | tail -1 || true)
@@ -533,21 +566,33 @@ cycle() {
   delete_gangers
 }
 
-# How many references a dropped gun holds to its record: one ganger, hostile
-# to no one here (no puppet), given the first gun, killed with nobody
-# firing; its count before, held, on the ground, and once the body is gone
-# (judge reads them).
-calibrate() {
-  cmd npc hostile puppets
-  expect_count 'npc hostile: [^ ]+ spawning \(true\)' 1 10
-  pause 2 # settle: the ganger attached before its gun (no line says it)
-  cmd npc hostile arm "${guns%% *}"
-  expect 'npc hostile arm: 1 of 1 standing given:' 5
-  pause 10 # settle: the gun spawned in its hand, the count read held
-  cmd npc hostile kill
-  expect 'npc hostile kill: 1 killed' 5
-  pause 15 # settle: the dropped gun on the ground, the count read
-  delete_gangers
+# The mock guest in, its puppet spawned, as the release this game runs (a
+# stale tandem-peer of 0.3.0 joined, its puppet never spawned, and it left
+# 3 s later: no target for the gangers, 2026-12-24 04:46).
+guest_join() {
+  peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male
+  expect 'joined \(player [0-9]+' 20
+  local start=$SECONDS
+  while ((SECONDS - start < 20)); do
+    since | has -aE 'notice: .* runs tandem .*install the same release' &&
+      fail "STAGING FAILED: the mock guest runs another release ($(since | grep -aoE 'runs tandem [^,]+, you run [^:]+' | head -1)): build/linux/peer/tandem-peer is stale"
+    since | has -aE 'could not spawn a puppet for player' &&
+      fail "STAGING FAILED: $(since | grep -aoE 'could not spawn a puppet for player .*' | head -1)"
+    if since | has -aE 'puppet for player [0-9]+ is entity'; then
+      echo "  ok: the guest's puppet spawned"
+      return 0
+    fi
+    sleep 0.5
+  done
+  fail "STAGING FAILED: no puppet for the mock guest within 20 s of its join"
+}
+
+# The mock guest still in (the puppet part): else no target.
+guest_here() {
+  [ "$target" = puppet ] || return 0
+  if since | has -aE '\] player [0-9]+ left'; then
+    fail "STAGING FAILED: the mock guest left ($(since | grep -aE '\] player [0-9]+ left' | tail -1 | cut -c2-24)): no puppet to fire at"
+  fi
 }
 
 # One part: LABEL at TARGET (v or puppet), cycles until DRAIN_MIN minutes
@@ -562,43 +607,39 @@ drain_run() {
   at niwaki-plaza
   cmd god heal
   cmd god immortal
-  for g in $guns; do cmd record watch "$g"; done
+  for g in $guns; do [ "$g" = - ] || cmd record watch "$g"; done
   delete_gangers # the first baseline, every gun watched
-  [ "$target" = puppet ] || calibrate
-  while ((SECONDS - run_start < minutes * 60)); do
-    cycle fire 120 no
-    ((SECONDS - run_start < minutes * 60)) || break
-    cycle kill 30 yes
-    ((SECONDS - run_start < minutes * 60)) || break
-    cycle long 240 no
-  done
+  cycle race $((minutes * 60)) no
   judge "$label" "$target"
   cmd god off
 }
 
-case " $parts " in *" v "*)
-  ensure host
-  drain_run v v
-  ;;
-esac
-case " $parts " in *" puppet "*)
-  ensure host
-  peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male
-  expect 'joined \(player [0-9]+' 20
-  drain_run puppet puppet
-  ;;
-esac
-case " $parts " in *" solo "*)
-  ensure off
-  drain_run solo v
-  ;;
-esac
+for part in $parts; do
+  case $part in
+  solo)
+    ensure off
+    drain_run solo v
+    ;;
+  puppet)
+    ensure host
+    guest_join
+    drain_run puppet puppet
+    ;;
+  v)
+    ensure host
+    drain_run v v
+    ;;
+  *) fail "DRAIN_PARTS: no part \"$part\" (solo, puppet, v)" ;;
+  esac
+done
 label=''
 conclude
 trap 'mirrors_stop; relay_stop' EXIT
-case "$verdict" in
-*moves*) fail "a gun record's strong count moved: $(tr '\n' ' ' <"$out/verdict.txt")" ;;
-"holds holds holds") ;;
-*) fail "not decided: a part measured too little: $(tr '\n' ' ' <"$out/verdict.txt")" ;;
+# A part with fewer parts asked (DRAIN_PARTS) is judged on those it ran.
+ran=''
+for part in $parts; do ran="$ran $(cat "$out/status-$part" 2>/dev/null || echo unfinished)"; done
+case "$ran" in
+*races*) fail "a strong reference moved for good: $(tr '\n' ' ' <"$out/verdict.txt")" ;;
+*unmeasured* | *unfinished*) fail "not decided: a part watched too little: $(tr '\n' ' ' <"$out/verdict.txt")" ;;
 esac
 reject 'watchdog: game thread silent'

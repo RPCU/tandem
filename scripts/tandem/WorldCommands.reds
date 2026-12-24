@@ -82,7 +82,8 @@ public abstract class TandemWorldCommands {
   // NPC in turn given one of the guns (without RECORDs: Pulsar Neon,
   // Lexington, Yukimura, Overture Kerry) in its right hand, each watched: gangers
   // firing different guns at one target rewrite its TargetShootComponent's
-  // record (the host crash of 2026-12-23: research re.md §13.406).
+  // record (the host crash of 2026-12-23: research re.md §13.406). A RECORD
+  // "-" leaves that NPC the gun it spawned with.
   // script logic: (test) a test command's loop, no rule of play
   private static func HostileArm(system: ref<TandemSystem>, asked: String) -> Void {
     let names = StrLen(asked) > 0 ? StrSplit(asked, " ") : ["Items.Preset_Pulsar_Neon", "Items.Preset_Lexington_Default", "Items.Preset_Yukimura_Default", "Items.Preset_Overture_Kerry"];
@@ -92,12 +93,17 @@ public abstract class TandemWorldCommands {
     for id in system.m_testNpcs {
       let npc = GameInstance.GetDynamicEntitySystem().GetEntity(id) as ScriptedPuppet;
       if IsDefined(npc) && !npc.IsDead() && !ScriptedPuppet.IsDefeated(npc) {
-        let gun = TDBID.Create(names[standing % ArraySize(names)]);
-        TandemNative.WatchRecord(gun);
-        if TandemWeapons.Hold(npc, t"AttachmentSlots.WeaponRight", gun) {
-          armed += 1;
+        let name = names[standing % ArraySize(names)];
+        if Equals(name, "-") {
+          given += " -";
+        } else {
+          let gun = TDBID.Create(name);
+          TandemNative.WatchRecord(gun);
+          if TandemWeapons.Hold(npc, t"AttachmentSlots.WeaponRight", gun) {
+            armed += 1;
+          }
+          given += s" \(TandemNames.Of(gun))";
         }
-        given += s" \(TandemNames.Of(gun))";
         standing += 1;
       }
     }
