@@ -522,3 +522,140 @@ public class TandemVmTestTradeUnique {
     TandemVmEqualInt(TandemVmTestTradeBag.Count(player, t"Items.VmPistol", 71u), 2, "what we held comes back as it was");
   }
 }
+
+// The game's autosave system: each request "taken" and counted, a word of the
+// game's coming only when a test says it (OnSaved).
+public class VmAutoSaves extends gameAutoSaveSystem {
+  public let vmPlain: Int32;
+  public let vmForced: Int32;
+
+  public final func RequestCheckpoint() -> Bool {
+    this.vmPlain += 1;
+    return true;
+  }
+
+  public final func RequestForcedCheckpoint() -> Bool {
+    this.vmForced += 1;
+    return true;
+  }
+}
+
+public abstract class VmStubsTradeSave {
+  public static func TandemTrade_TradeAgreeing() -> Bool {
+    return false;
+  }
+
+  // As core/src/trade.cpp (0 nothing owed, 1 ask, 2 locked, 3 too soon).
+  public static func TandemTradeRules_AsksForSave(owed: Bool, locked: Bool, since: Float) -> Int32 {
+    return !owed ? 0 : locked ? 2 : since >= 0.0 && since < 300.0 ? 3 : 1;
+  }
+}
+
+@addMethod(TandemTradeTable)
+public func VmOweSave(system: ref<TandemSystem>, now: Float) -> Void {
+  this.m_system = system;
+  this.m_now = now;
+  this.OweSave();
+}
+
+@addMethod(TandemTradeTable)
+public func VmSaved(success: Bool) -> Void {
+  let none: array<gameSaveLock>;
+  this.OnSaved(success, none);
+}
+
+@addMethod(TandemTradeTable)
+public func VmOwes() -> Bool {
+  return this.m_saveOwed;
+}
+
+// The host's autosave after a trade: the game's "true" is a request taken, no
+// save (2026-12-24: none came of one in 20 s).
+public class TandemVmTestTradeSave {
+  // A trade of ours just applied while we host, at 100 s.
+  private static func Traded(out saves: ref<VmAutoSaves>) -> ref<TandemTradeTable> {
+    // (No V: the tick's save alone.)
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    let table = new TandemTradeTable();
+    table.VmTestStart();
+    saves = new VmAutoSaves();
+    TandemVmSet("GetAutoSaveSystem", saves);
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("savesOn", 1);
+    TandemVmSetInt("fallbacks", 0);
+    TandemVmSetInt("notices", 0);
+    table.VmOweSave(system, 100.0);
+    return table;
+  }
+
+  // From `from` to `to`, twice a second.
+  private static func Run(table: ref<TandemTradeTable>, from: Float, to: Float) -> Void {
+    while from <= to {
+      table.Tick(from, 0u);
+      from += 0.5;
+    }
+  }
+
+  // Written at the first: one request, nothing to say.
+  public static func TestAnAutosaveWrittenHoldsTheTrade() -> Void {
+    let saves: ref<VmAutoSaves>;
+    let table = TandemVmTestTradeSave.Traded(saves);
+    TandemVmTestTradeSave.Run(table, 100.0, 115.0);
+    TandemVmEqualInt(saves.vmPlain, 1, "asked for once");
+    TandemVmAssert(table.VmOwes(), "asked for is not written");
+    table.VmSaved(true);
+    TandemVmTestTradeSave.Run(table, 115.5, 500.0);
+    TandemVmAssert(!table.VmOwes(), "written: nothing owed");
+    TandemVmEqualInt(saves.vmPlain + saves.vmForced, 1, "never again");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks") + TandemVmGetInt("notices"), 0, "nothing to say");
+  }
+
+  // No word of the first: the shops' way, whose save holds it.
+  public static func TestARequestNoSaveComesOfIsAskedTheOtherWay() -> Void {
+    let saves: ref<VmAutoSaves>;
+    let table = TandemVmTestTradeSave.Traded(saves);
+    TandemVmTestTradeSave.Run(table, 100.0, 125.0);
+    TandemVmEqualInt(saves.vmForced, 0, "its time first");
+    TandemVmTestTradeSave.Run(table, 125.5, 135.0);
+    TandemVmEqualInt(saves.vmForced, 1, "then as the shops do");
+    table.VmSaved(true);
+    TandemVmTestTradeSave.Run(table, 135.5, 500.0);
+    TandemVmAssert(!table.VmOwes(), "that one holds it");
+    TandemVmEqualInt(saves.vmPlain + saves.vmForced, 2, "one each");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks") + TandemVmGetInt("notices"), 0, "nothing to say");
+  }
+
+  // Said to have failed, both: told at once, and again five minutes on.
+  public static func TestNoSaveAtAllIsTold() -> Void {
+    let saves: ref<VmAutoSaves>;
+    let table = TandemVmTestTradeSave.Traded(saves);
+    TandemVmTestTradeSave.Run(table, 100.0, 111.0);
+    table.VmSaved(false);
+    TandemVmTestTradeSave.Run(table, 111.5, 114.0);
+    TandemVmEqualInt(saves.vmForced, 1, "failed: not waited for");
+    TandemVmTestTradeSave.Run(table, 114.5, 140.0);
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "an entry");
+    TandemVmEqualInt(TandemVmGetInt("notices"), 1, "the player told to save");
+    TandemVmAssert(table.VmOwes(), "still owed");
+    TandemVmTestTradeSave.Run(table, 140.5, 420.0);
+    TandemVmEqualInt(saves.vmPlain, 1, "not before five minutes");
+    TandemVmTestTradeSave.Run(table, 420.5, 440.0);
+    TandemVmEqualInt(saves.vmPlain, 2, "asked for again");
+    TandemVmEqualInt(TandemVmGetInt("notices"), 1, "told once so far");
+  }
+
+  // A fight begun just after it was asked for: waited out, not told.
+  public static func TestALockWhileWaitingIsNoFailure() -> Void {
+    let saves: ref<VmAutoSaves>;
+    let table = TandemVmTestTradeSave.Traded(saves);
+    TandemVmTestTradeSave.Run(table, 100.0, 111.0);
+    VmSaves.Lock(gameSaveLockReason.Combat);
+    TandemVmTestTradeSave.Run(table, 111.5, 300.0);
+    TandemVmEqualInt(saves.vmForced, 0, "locked: nothing asked for");
+    TandemVmEqualInt(TandemVmGetInt("notices"), 0, "nothing told");
+    ArrayClear(VmSaves.Get().locks);
+    TandemVmTestTradeSave.Run(table, 300.5, 330.0);
+    TandemVmEqualInt(saves.vmForced, 1, "after it");
+  }
+}

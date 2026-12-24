@@ -168,6 +168,17 @@ change its tag and say how.
 Playthrough)` (F:272617), `LoadSavedGame(id)` (F:272615),
   `HasLastCheckpoint()` [R]. `AutoSaveSystem.RequestCheckpoint()` and
   `InvalidateAutoSaveRequests()` (F:203130-203134) [R].
+- What the autosave system's requests answer (2.51 exe): both natives
+  (`0x1424229e0`, `0x142422aa0`) call `0x1424221e0`, which only queues a
+  request object, its kind 2 (checkpoint) or 3 (forced: the same with one bit
+  more), and answer whether there is one: "true" is queued, not saved. False
+  only when autosaves are switched off (the byte at `0x144cea8b8`). One asked
+  for within 0.2 m of the autosave before is marked (0x20). A save written
+  sets a countdown of 300 s (+0x70). [2.51-offline] Who takes them out of the
+  queue, and what it drops, was not found. In game, no save came of a
+  `RequestCheckpoint` answered "true" within 20 s (2026-12-24) [2.51-tested]. The
+  game's scripts ask a forced one as a shop closes, up to five times
+  (`MenuUIUtils.RequestAutoSave`), a plain one after a fast travel.
 - The outcome of a save comes to listeners of the handler's
   `OnSavingComplete(success: Bool, locks: [gameSaveLock])`, registered with
   `RegisterToCallback(n"OnSavingComplete", object, function)`; the pause

@@ -221,7 +221,13 @@ asker                    host (Table)                    asked
   or later: one under way as it was made holds nothing of it), none if the
   session ends first. Eddies alone are a trade as any. Why none is asked for yet is
   in the log, once a trade (`trade: no autosave yet: …`: a lock and which, the
-  5 minutes, the game's refusal); a test game says that it never saves. Nothing in
+  5 minutes, the game's refusal); a test game says that it never saves. The
+  game's "true" to that request is a request queued, not a save: its own word
+  is waited for (`OnSavingComplete`), 20 s outside its save locks or until it
+  says that it failed; then it is asked for as the game's own shops do
+  (`RequestForcedCheckpoint`, an autosave slot too; never a manual or a quick
+  save, which are the player's). No save of that either: `v record failed` and
+  the notice to save now, and it asks again 5 minutes on. Nothing in
   between can double more than that: `tests/trade_keeper_test.cpp` plays
   20,000 seeded orders of deaths, lost links, failed writes, repeats and
   solo play against a count of both items, and against the same orders as

@@ -81,6 +81,12 @@ public class TandemTradeTable {
   private let m_savedSince: Bool;
   private let m_saveFrom: Float;
   private let m_saveAskedAt: Float;
+  // One was asked for and the game has not said it is written: 1 as its
+  // quests ask, 2 as its shops do (AwaitSave), and since when.
+  private let m_saveStep: Int32;
+  private let m_saveStepAt: Float;
+  // The game's word on a save since: it failed (OnSaved).
+  private let m_saveNo: Bool;
   // Why none was asked for yet is in the log, once a trade.
   private let m_saveWhySaid: Bool;
   private let m_saveLookAt: Float;
@@ -142,6 +148,7 @@ public class TandemTradeTable {
     }
     if this.m_saveOwed && this.m_savedSince {
       this.m_saveOwed = false;
+      this.m_saveStep = 0;
       TandemNative.Log("trade: a save of the game holds the trade");
     }
     if this.m_saveOwed && now >= this.m_saveFrom && now >= this.m_saveLookAt {
@@ -202,6 +209,7 @@ public class TandemTradeTable {
     }
     this.CloseTable();
     this.m_saveOwed = false;
+    this.m_saveStep = 0;
     GameInstance.GetSystemRequestsHandler().UnregisterFromCallback(n"OnSavingComplete", this, n"OnSaved");
     if worldStays {
       if TandemTrade.TradeSessionOver() {
@@ -1000,16 +1008,23 @@ public class TandemTradeTable {
   }
 
   // Hosting: the game's own autosave, in its own slots, as its quests ask for
-  // theirs (gameAutoSaveSystem.RequestCheckpoint, never the forced one), so
+  // theirs (gameAutoSaveSystem.RequestCheckpoint), so
   // that a crash of our game does not bring a trade back (core
   // trade::AsksForSave). Any save of the game written since the trade will do.
+  // Its "true" says that the request is queued, not that a save comes of it
+  // (research progression.md): the game's own word is waited for (AwaitSave).
   private func AskSave(now: Float) -> Void {
     let locks: array<gameSaveLock>;
     let locked = GameInstance.IsSavingLocked(this.m_game, locks);
+    if this.m_saveStep > 0 {
+      this.AwaitSave(now, locked);
+      return;
+    }
     let since = this.m_saveAskedAt < 0.0 ? -1.0 : now - this.m_saveAskedAt;
     let ask = TandemTradeRules.AsksForSave(this.m_saveOwed, locked, since);
     if ask == 1 && GameInstance.GetAutoSaveSystem(this.m_game).RequestCheckpoint() {
       this.m_saveAskedAt = now;
+      this.SaveStep(1, now);
       TandemNative.Log("trade: the game's own autosave asked for, so that a crash does not undo the trade");
       return;
     }
@@ -1020,10 +1035,49 @@ public class TandemTradeTable {
     }
   }
 
+  private func SaveStep(step: Int32, now: Float) -> Void {
+    this.m_saveStep = step;
+    this.m_saveStepAt = now;
+    this.m_saveNo = false;
+  }
+
+  // How long the game has to say that the save we asked for is written.
+  public static func SaveWait() -> Float {
+    return 20.0;
+  }
+
+  // No word of a save written, or that it failed: asked for as the game's
+  // shops do as they close (RequestForcedCheckpoint, an autosave too: never
+  // one of the player's own saves nor the quick save). Nothing of that
+  // either: the player is told, and it is asked for again five minutes on.
+  private func AwaitSave(now: Float, locked: Bool) -> Void {
+    if locked {
+      // (a fight, a scene since: the wait begins anew once it is over)
+      this.m_saveStepAt = now;
+      return;
+    }
+    if !this.m_saveNo && now - this.m_saveStepAt < TandemTradeTable.SaveWait() {
+      return;
+    }
+    let word = this.m_saveNo ? "the game says it failed" : s"no word of it in \(RoundF(now - this.m_saveStepAt)) s";
+    if this.m_saveStep == 1 && GameInstance.GetAutoSaveSystem(this.m_game).RequestForcedCheckpoint() {
+      this.SaveStep(2, now);
+      TandemNative.Log(s"trade: no autosave written (\(word)): asked for as the game's shops do");
+      return;
+    }
+    this.SaveStep(0, now);
+    this.m_saveAskedAt = now;
+    this.m_saveWhySaid = false;
+    TandemDegraded.Fallback("v record failed", s"the host's V keeps a trade in no save yet: the game wrote no autosave (\(word)); asked for again in five minutes");
+    TandemCoop.Notice(this.m_game, "HostWorld-SaveNow");
+  }
+
   // job thread safe: one Bool set, which the tick alone reads and clears.
   protected cb func OnSaved(success: Bool, locks: array<gameSaveLock>) -> Bool {
     if success {
       this.m_savedSince = true;
+    } else {
+      this.m_saveNo = true;
     }
     return false;
   }

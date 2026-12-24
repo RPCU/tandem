@@ -10,7 +10,7 @@ public abstract class VmStubsHostWorld {
   }
 
   public static func TandemWorldOverlay_SavesOn() -> Bool {
-    return false;
+    return TandemVmGetInt("savesOn") != 0;
   }
 
   public static func TandemWorldOverlay_EntriesOn() -> Bool {
