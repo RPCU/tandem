@@ -70,8 +70,9 @@ public abstract class TandemEnemyDamage {
     // A barrel or a car that goes up is nobody's hit, whoever shot it: the
     // game names the shooter as its instigator and the thing as its source,
     // and no weapon (a grenade names none either: its source is its thrower
-    // or itself, no device). A car's guns name their weapon.
-    if TandemEnemyDamage.IsThing(source) && source != from && !IsDefined(hitEvent.attackData.GetWeapon()) {
+    // or itself, no device). A car nobody is known to have blown up names
+    // itself as both. A car's guns name their weapon.
+    if TandemEnemyDamage.IsThing(source) && (source != from || IsDefined(source as VehicleObject)) && !IsDefined(hitEvent.attackData.GetWeapon()) {
       kind = 0;
     }
     if TandemCombat.IsVehicleCollision(hitEvent) || from == hitEvent.target || TandemCombat.PuppetPlayer(game, from) != 0u {

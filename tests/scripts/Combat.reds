@@ -348,6 +348,8 @@ public class TandemVmTestEnemyDamage {
   public static func TestCarBlownUp() -> Void {
     let enemy = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Hostile);
     TandemVmAssert(!TandemVmTestEnemyDamage.Struck(enemy, new VmCar(), null, false), "a car an enemy blew up");
+    let car = new VmCar();
+    TandemVmAssert(!TandemVmTestEnemyDamage.Struck(car, car, null, false), "one with no known culprit names itself");
   }
 
   // Our own V's (a car that runs it over names it too), nobody's (a fall).
