@@ -125,7 +125,8 @@ on its remote view|V at X Y Z`.
     not one of these, `time: a shop's screen still slows the shared world`
     says so once a screen, and the NPCs shared stay exempted as before. `pair-menu-screens` opens a trunk's
     storage and a shop on each side and measures both worlds (`time speed`,
-    which names what slows one);
+    which names what slows one): all at full speed, no slow motion on
+    (2026-12-24);
   - a shard's popup (`ShardNotificationController.PauseGameState`, the
     handler's `PauseGame`): unpaused at once, unless a player is in their
     pause menu (the co-op pause holds then, `Pause.reds`).
