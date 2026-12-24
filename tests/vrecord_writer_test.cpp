@@ -4,6 +4,8 @@
 
 #include "tandem/vrecord_writer.hpp"
 
+#include "tandem/sim/virtual_clock.hpp"
+
 #include <doctest/doctest.h>
 
 #include <atomic>
@@ -110,6 +112,7 @@ TEST_CASE("vrecord writer: a failed rename is said, the file keeps its last writ
 
 TEST_CASE("vrecord writer: the newest text reaches the disk, the ones it replaced are dropped") {
   FakeDisk disk;
+  const tandem::sim::RealTime real; // the writer's thread waits on a condition
   vrecord::Writer writer(disk.Ops());
   disk.Hold(true);
   const auto a = writer.Post("r.txt", "a"); // taken, held in its write
