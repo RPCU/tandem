@@ -32,9 +32,9 @@ query popup popup
 up=0
 [[ $popup != shown* ]] || up=1
 happened "$up" 'tutorial popup of the game on screen'
-# Its stop was asked for and taken away (else the world's pace proves nothing).
-stops=$(since | grep -cE 'time: a menu \(UI_TutorialPopup\) would slow the shared world: unset' || true)
-happened "$stops" 'stop of the world the popup set'
+# (Our mod's act, said once a session: noted, neither counted nor expected. A
+# stop we failed to take away is what the pace below fails on.)
+note "the popup's stop taken away: $(since | grep -cE 'time: a menu \(UI_TutorialPopup\) would slow the shared world: unset' || true) line(s)"
 expect "presence: our V in a menu for the others, by the popup's (stop \(UI_TutorialPopup\)|blackboard)" 10
 expect_peer 'player 1 presence: health [0-9]+ %, flags 0x[0-9a-f]*[13579bdf]$' 5
 # The world under it: at full speed as it opened (a second from the command),
