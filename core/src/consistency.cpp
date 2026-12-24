@@ -336,6 +336,34 @@ bool NoticeGate::Allow(std::string_view key, std::uint64_t nowUs, std::uint64_t 
   return true;
 }
 
+const std::uint64_t *DealtAt(const proto::Message &message) {
+  using namespace proto;
+  if (const auto *m = std::get_if<PlayerHit>(&message))
+    return &m->timeUs;
+  if (const auto *m = std::get_if<PlayerHack>(&message))
+    return &m->timeUs;
+  if (const auto *m = std::get_if<NpcHack>(&message))
+    return &m->timeUs;
+  if (const auto *m = std::get_if<NpcAction>(&message))
+    return &m->timeUs;
+  if (const auto *m = std::get_if<VehicleHit>(&message))
+    return &m->timeUs;
+  if (const auto *m = std::get_if<VehicleExit>(&message))
+    return &m->timeUs;
+  if (const auto *m = std::get_if<NpcRam>(&message))
+    return &m->timeUs;
+  if (const auto *m = std::get_if<TrafficHit>(&message))
+    return &m->timeUs;
+  if (const auto *m = std::get_if<Crime>(&message))
+    return &m->timeUs;
+  return nullptr;
+}
+
+void StampDealt(proto::Message &message, std::uint64_t hostNowUs) {
+  if (const auto *at = DealtAt(message); at && *at == 0)
+    *const_cast<std::uint64_t *>(at) = hostNowUs; // (the message is ours to change)
+}
+
 bool IsOneShot(const proto::Message &message) {
   using namespace proto;
   if (const auto *journal = std::get_if<Journal>(&message))

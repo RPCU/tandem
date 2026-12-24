@@ -700,7 +700,8 @@ TEST_CASE("an NPC's hit on a guest reaches that guest only, whole") {
                               .position = {1, 2, 3},
                               .direction = {0, 1, 0},
                               .attack = 0x1234,
-                              .weapon = 0x5678};
+                              .weapon = 0x5678,
+                              .timeUs = host->HostNowUs()}; // (kept: only none is stamped)
   CHECK(host->SendPlayerHit(sent));
   // Nobody to send to: the host's own V, a player not in the session.
   CHECK_FALSE(host->SendPlayerHit({.player = host->You(), .physical = 1.f}));
@@ -3770,6 +3771,49 @@ TEST_CASE("three players: a guest nothing comes from is silent on every screen, 
     // (a is away: nobody waits for it any more.)
     return b->SilentPlayers() == std::vector{host->You(), c->You()};
   }));
+}
+
+TEST_CASE("a namesake never takes the place of a silent or an away player; its own game does") {
+  // Both called "V" (tandem.ini's default), each with its game's token.
+  const Identity first{.name = "V", .seat = 0x1111}, second{.name = "V", .seat = 0x2222};
+  for (const bool away : {false, true}) {
+    CAPTURE(away);
+    const auto timing = away ? kGrace : kFast;
+    const auto port = NextPort();
+    std::string error;
+    auto host = Endpoint::Host({"host"}, port, error, timing);
+    auto a = Endpoint::Join(first, "127.0.0.1", port, error, timing);
+    REQUIRE((host && a));
+    REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t, const auto &) { return a->IsJoined(); }));
+    const auto id = a->You();
+    a.reset(); // its game crashed
+    bool returned = false;
+    const Seen watch = [&](std::size_t i, const auto &events) {
+      returned |= i == 0 && (Has<events::PlayerReturned>(events));
+    };
+    if (away)
+      REQUIRE(Pump({host.get()}, [&](std::size_t, const auto &) { return host->IsAway(id); }));
+    else
+      PumpFor({host.get()}, timing.takeover + 100ms, watch);
+
+    auto other = Endpoint::Join(second, "127.0.0.1", port, error, timing);
+    REQUIRE(other);
+    REQUIRE(Pump({host.get(), other.get()}, [&](std::size_t i, const auto &events) {
+      watch(i, events);
+      return other->IsJoined();
+    }));
+    CHECK(other->You() != id);
+    CHECK_FALSE(returned);
+    CHECK(host->Players().contains(id));
+    CHECK(host->Players().at(other->You()).name == "V (2)");
+
+    auto back = Endpoint::Join(first, "127.0.0.1", port, error, timing);
+    REQUIRE(back);
+    REQUIRE(Pump({host.get(), other.get(), back.get()},
+                 [&](std::size_t, const auto &) { return back->IsJoined(); }));
+    CHECK(back->You() == id);
+    CHECK(host->Players().size() == 3);
+  }
 }
 
 TEST_CASE("a guest silent past the timeout is away, then back under its id, its name kept") {

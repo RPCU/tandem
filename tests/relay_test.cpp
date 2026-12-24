@@ -1232,5 +1232,11 @@ TEST_CASE("an open host's keep secret is the relay's (relay.KeepSecret)") {
   const net::KeepSecret want{0x42, 0x21, 0xd9, 0x5a, 0x60, 0xd4, 0x52,
                              0x56, 0xfe, 0xd1, 0xb8, 0x96, 0xbc, 0x8c};
   CHECK(net::KeepSecretOf(key, 7) == want);
+  // A guest's seat token, of the same key: its own label, never 0.
+  CHECK(net::SeatTokenOf(key) == net::SeatTokenOf(key));
+  CHECK(net::SeatTokenOf(key) != 0);
+  auto otherKey = key;
+  otherKey[15] ^= 1;
+  CHECK(net::SeatTokenOf(otherKey) != net::SeatTokenOf(key));
   CHECK(net::KeepSecretOf(key, 8) != want); // another salt, another secret
 }

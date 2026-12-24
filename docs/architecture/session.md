@@ -35,7 +35,8 @@ the end notice; a host whose tandem.ini `max_players` is 2 or 3,
 full (its host takes fewer players)", `kSessionFullByHost`; a tandem.ini
 key and `coop set`, not a settings row: the page keeps 10), but keeps
 `kSpareConnections` (2) more ENet connections open, so a returning player
-can always reach it. A `Hello` under the name of a player whose connection
+can always reach it. A `Hello` under the name and with the seat token
+(`Hello::seat`, v57) of a player whose connection
 has been silent for **2 s** replaces that connection at once: the player
 keeps its id, so the others keep its puppet and seat (no `PlayerLeft`, no
 `PlayerJoined`; the host sees `PlayerReturned`), and the new game resends
@@ -46,9 +47,16 @@ revision past the old car's, its new game's revision 1 newer still:
 `vehiclecombat::Supersedes`), its weapons in a vehicle none, its trade ids
 start elsewhere (`trade::Seat::StartCountAt`, random per process: its old
 game's were over at the host's table). A live player (heard within 2 s) cannot be
-replaced: a namesake joins as another player, shown as "a (2)". A returning
+replaced: a namesake joins as another player, shown as "a (2)"; nor, with
+another token, does it take a silent or away player's place. A returning
 player is matched by the name it asked for (`Hello::name`, sanitized), not
-the one the session shows it under. A guest numbers its states
+the one the session shows it under, and by its token: a hash of its game's
+`host.key` (`net::SeatTokenOf`), so the same after a crash; with no key kept,
+random for that run (`game key`, degradations.md). It is the same for every
+host: a host can tell that the same game came back, in another session too or
+under another name, and learns nothing else from it (not the key, the host ID,
+the machine nor its player). It is no secret, and a golden trace holds 16 bits
+of it. A guest numbers its states
 from the host clock's millisecond at its `Welcome`, so what it sends after
 coming back is newer than what it sent before.
 

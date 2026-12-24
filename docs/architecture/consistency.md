@@ -122,8 +122,13 @@ others stay on what was decided, and what happens when they do not.
   replaced by one of ours first, `regions.md` §4); a second spawn of an NPC that has a proxy is ignored. Puppets
   against the roster: a puppet of a player no longer in the session goes, a
   player with no puppet gets one.
-- **Stale time-sensitive events.** Kept with their arrival time and dropped
-  when old: an NPC's hit on our V after 1.5 s (behind a loading screen a
+- **Stale time-sensitive events.** Kept with the host time they were made
+  at (`timeUs`, v57, stamped as the endpoint first sends them,
+  `consistency::StampDealt`: `PlayerHit`, `PlayerHack`, `NpcHack`,
+  `NpcAction`, `VehicleHit`, `VehicleExit`, `NpcRam`, `TrafficHit`, `Crime`;
+  a shot or a noise, never sent again, with its arrival) and dropped when old,
+  a cut link's time counted (`DealtHereUs`; until 2026-12-24 a hit dealt before
+  a 4.3 s cut landed after it): an NPC's hit on our V after 1.5 s (behind a loading screen a
   pile of hits at once killed V on arrival), a shot after 0.5 s, a noise
   after 1 s, an NPC netrunner's hack after 3 s. A full queue counts what it
   drops and says so once; the checks above then repair the proxies.
@@ -167,7 +172,7 @@ not merged yet).
 | Proxy bodies (entity streaming) | a proxy's body streamed out or lost in the guest's fast travel; a corpse whose removal was lost | an invisible or missing enemy | done: respawned at its track after 3 s; corpses not in digests (open: corpses for late joiners) |
 | NPC health (`NpcHealth`) | lost (bug), duplicated; its protection (`kNpcProtected`) lost | a wrong health bar; a guest's kill of an NPC that cannot die | done: in the NPC digest (the flag too, when set), dedupe; a kill a guest saw first with no death from the owner 1.5 s on is undone (`Reconcile`) |
 | Hits on NPCs (`NpcHit`, `NpcEffect`, `NpcHack`, `Noise`, `WeakSpotHit`, `HackTraced`) | applied twice; aimed at the host's world before its fast travel; at an NPC that died | double damage; a hit on the wrong enemy | was: exactly once per connection, a dead NPC ignores hits; done: never duplicated by faults, epoch fence, flushed outboxes |
-| Hits on a guest (`PlayerHit`, `PlayerHack`) | queued behind the guest's loading screen, applied all at once | V dies the moment the world comes back | done: dropped after 1.5 s (hacks 3 s) |
+| Hits on a guest (`PlayerHit`, `PlayerHack`) | queued behind the guest's loading screen, applied all at once | V dies the moment the world comes back | done: dropped 1.5 s after it was dealt (hacks 3 s) |
 | Shots, noises (`Shot`, `Noise`) | queued behind a stall | a burst of muzzle flashes; NPCs hearing an old shot | done: dropped after 0.5 s / 1 s |
 | Dual wielding (no message: read from `Held`'s two items, `players.md`) | a `Held` lost (bug); a late joiner; the puppet built again; a left-hand shot, bullet or charge before the left weapon is in the puppet's hand | one pistol shown; a shot with no weapon to draw it from | done: `Held` is reliable, kept by the host for late joiners and applied again to a new body, the wrappers with it; a hand's shot with no weapon there is not drawn (said once), a strike falls back to the active weapon; a charge no longer said ends per hand after 1.2 s |
 | Quickhack state (`NpcHackState`, `NpcStatus`) | the NPC goes mid-upload; the host's netrunner AI never learns the outcome | a stuck upload bar on a proxy | was: the proxy goes with its NPC; done: a hack that runs to its end on the V's game says so to the netrunner's owner (`HackDone`), which ends its AI's hack (`HackingCompleted`, as the game signals it), a one-shot |

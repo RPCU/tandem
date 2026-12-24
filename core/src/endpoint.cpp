@@ -282,7 +282,7 @@ std::unique_ptr<Endpoint> Endpoint::Host(Identity identity, std::uint16_t port, 
   endpoint->m_you = endpoint->m_host = 1;
   endpoint->m_clockSinceUs = net::PeekNowUs(); // the host clock is ours
   endpoint->m_identity.name = names::Sanitize(endpoint->m_identity.name);
-  endpoint->m_askedNames[1] = endpoint->m_identity.name;
+  endpoint->m_askedNames[1] = SeatKey(endpoint->m_identity.name, endpoint->m_identity.seat);
   endpoint->m_players[1] = {1, endpoint->m_identity.name, endpoint->m_identity.body};
   if (CreationHook())
     CreationHook()(*endpoint);
@@ -301,7 +301,7 @@ std::unique_ptr<Endpoint> Endpoint::Offline(Identity identity, bool host, Timing
     endpoint->m_you = endpoint->m_host = 1;
     endpoint->m_clockSinceUs = net::PeekNowUs();
     endpoint->m_identity.name = names::Sanitize(endpoint->m_identity.name);
-    endpoint->m_askedNames[1] = endpoint->m_identity.name;
+    endpoint->m_askedNames[1] = SeatKey(endpoint->m_identity.name, endpoint->m_identity.seat);
     endpoint->m_players[1] = {1, endpoint->m_identity.name, endpoint->m_identity.body};
   }
   if (CreationHook())
@@ -731,6 +731,11 @@ std::uint32_t Endpoint::CarWordsDigest(proto::PlayerId self) const {
 }
 
 bool Endpoint::Send(net::PeerId peer, const proto::Message &message) {
+  if (const auto *dealt = consistency::DealtAt(message); dealt && *dealt == 0) {
+    auto stamped = message;
+    consistency::StampDealt(stamped, std::max<std::uint64_t>(HostNowUs(), 1));
+    return Send(peer, stamped);
+  }
   if (m_wireTap) {
     proto::PlayerId to = m_host;
     if (IsHost()) {
@@ -764,6 +769,12 @@ bool Endpoint::Transmit(net::PeerId peer, const proto::Message &message) {
 }
 
 void Endpoint::Broadcast(const proto::Message &message, net::PeerId except) {
+  if (const auto *dealt = consistency::DealtAt(message); dealt && *dealt == 0) {
+    auto stamped = message;
+    consistency::StampDealt(stamped, std::max<std::uint64_t>(HostNowUs(), 1));
+    Broadcast(stamped, except);
+    return;
+  }
   if (m_wireTap)
     m_wireTap(Wire::Out, proto::kNoPlayer, message);
   if (m_tracer)
@@ -1652,10 +1663,13 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
   // its link dropped) while the old one has not timed out yet: if the old one
   // has gone silent, the new one takes its place, with its id, puppet and
   // seat. A live player keeps its place: a namesake joins as someone else.
-  // Matched by the name it asked for: the session may show it as "V (2)".
+  // Matched by the name it asked for (the session may show it as "V (2)") and
+  // its game's seat token: a second "V" who joins while the first is silent
+  // is somebody else (Hello::seat).
+  const auto seat = SeatKey(asked, hello.seat);
   const auto silent = std::ranges::find_if(m_playerOfPeer, [&](const auto &entry) {
     if (const auto it = m_askedNames.find(entry.second);
-        it == m_askedNames.end() || it->second != asked)
+        it == m_askedNames.end() || it->second != seat)
       return false;
     const auto link = m_session->StatsOf(entry.first);
     return !link || std::chrono::milliseconds{link->quietMs} >= m_timing.takeover;
@@ -1773,7 +1787,7 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
   // new game is a joiner's, under the old id.
   const auto away = std::ranges::find_if(m_away, [&](const auto &entry) {
     const auto it = m_askedNames.find(entry.first);
-    return it != m_askedNames.end() && it->second == asked;
+    return it != m_askedNames.end() && it->second == seat;
   });
   proto::PlayerId player = proto::kNoPlayer;
   const bool back = away != m_away.end();
@@ -1807,7 +1821,7 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
     std::vector<std::string> taken;
     for (const auto &[id, info] : m_players)
       taken.push_back(info.name);
-    m_askedNames[player] = asked;
+    m_askedNames[player] = seat;
     m_players[player] = {player, names::Unique(asked, taken), hello.body};
   }
   // Where it is we do not know yet: linked with nobody until its first
@@ -1845,7 +1859,13 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
   CheckLost(out); // a V up again
 }
 
-// Host: the name a guest's committed trades wait for its return under (""
+// Host: whose seat a player's is (m_askedNames): the name it asked for and its
+// game's token (a name holds no line break, names::Sanitize). Compared only.
+std::string Endpoint::SeatKey(const std::string &asked, std::uint64_t token) {
+  return std::format("{}\n{:x}", asked, token);
+}
+
+// Host: the seat a guest's committed trades wait for its return under (""
 // when its game would not know them again).
 std::string Endpoint::TradeNameOf(proto::PlayerId player) const {
   const auto asked = m_askedNames.find(player);
@@ -2121,17 +2141,18 @@ void Endpoint::OnGuestEvent(const net::Event &event, std::vector<SessionEvent> &
     m_hostPeer = event.peer;
     m_helloUs = net::PeekNowUs();
     {
-      const proto::Hello hello{.version = m_identity.protocol,
-                               .name = m_identity.name,
-                               .gameVersion = m_identity.install.build,
-                               .body = m_identity.body,
-                               .flags = static_cast<std::uint8_t>(
-                                   (m_identity.expansion ? proto::kHelloExpansion : 0) |
-                                   (m_identity.settlesTrades ? proto::kHelloSettles : 0))};
+      const proto::Hello hello{
+          .version = m_identity.protocol,
+          .name = m_identity.name,
+          .gameVersion = m_identity.install.build,
+          .body = m_identity.body,
+          .flags = static_cast<std::uint8_t>((m_identity.expansion ? proto::kHelloExpansion : 0) |
+                                             (m_identity.settlesTrades ? proto::kHelloSettles : 0)),
+          .seat = m_identity.seat};
       if (m_identity.oldHelloLayout) {
-        // Protocol 6's layout: the last field (flags) missing.
+        // Protocol 6's layout: flags and what came after it missing.
         auto bytes = proto::Encode(hello);
-        bytes.pop_back();
+        bytes.resize(bytes.size() - sizeof(hello.flags) - sizeof(hello.seat));
         m_session->SendBytes(m_hostPeer, bytes);
       } else {
         Send(m_hostPeer, hello);

@@ -152,6 +152,41 @@ TEST_CASE("a cut connection is said silent on both sides before its timeout, and
   CHECK_FALSE(pair.guestEnded);
 }
 
+TEST_CASE("a hit held up by a cut link says when it was dealt, and is too old as it comes") {
+  // sim-fuzz --mix, seed 20044 (2026-12-24): dealt 0.14 s before a cut, it
+  // landed 5.3 s later, its age counted from its arrival.
+  Pair pair({.latencyMs = 30, .jitterMs = 10});
+  REQUIRE(pair.Pump(test::Patience(10s), [&] { return pair.Joined(); }));
+  pair.host->SendNpcSpawn({.npc = 7, .record = 1});
+  std::vector<std::uint64_t> ages; // as each arrived, on the guest's clock
+  const auto pump = [&](std::chrono::milliseconds time, std::size_t until) {
+    const auto deadline = std::chrono::steady_clock::now() + time;
+    while (std::chrono::steady_clock::now() < deadline && ages.size() < until) {
+      pair.host->Update(1ms);
+      for (const auto &event : pair.guest->Update(1ms))
+        if (const auto *struck = std::get_if<events::HitByNpc>(&event)) {
+          const auto now = net::NowUs();
+          ages.push_back(
+              now - consistency::DealtHereUs(struck->hit.timeUs, pair.guest->HostNowUs(), now));
+        }
+    }
+  };
+  pump(500ms, 1);
+  const proto::PlayerHit hit{.player = pair.guest->You(), .npc = 7, .physical = 10.f};
+  CHECK(pair.host->SendPlayerHit(hit));
+  pump(test::Patience(2s), 1);
+  REQUIRE(ages.size() == 1);
+  CHECK(ages[0] < consistency::kPlayerHitMaxAgeUs * test::Slowdown());
+  pair.shaper->SetOutage(true);
+  CHECK(pair.host->SendPlayerHit(hit));
+  pump(2'500ms, 2);
+  CHECK(ages.size() == 1);
+  pair.shaper->SetOutage(false);
+  pump(test::Patience(3s), 2);
+  REQUIRE(ages.size() == 2);
+  CHECK(ages[1] > 2'300'000);
+}
+
 TEST_CASE("a join begun before the host listens gets in once it does, before its time is up") {
   // ENet's connect tries back off (0, 0.5, 1.5, 3.5 s); capped like any
   // reliable resend (session.cpp, CapResends): one every 200 ms here.

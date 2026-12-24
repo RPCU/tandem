@@ -355,7 +355,7 @@ holocall up`; `hud: party list hidden (party_hud off)`.
   `PlayerInfo::name` keep their meaning: asked, and shown). A guest learns
   its own from the roster (`events::NamedAs`, the notice "V is taken in this
   session: the others see you as V (2)", `Session-Renamed`). A returning
-  player (`session.md`) is matched by the name it asked for, so it keeps
+  player (`session.md`) is matched by the name it asked for (and its token), so it keeps
   "V (2)". A name freed by a player leaving is given again.
 
 ### 8. Status effects

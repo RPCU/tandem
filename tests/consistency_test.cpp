@@ -441,6 +441,31 @@ TEST_CASE("notices: at most one per key and gap") {
   CHECK(gate.Allow("resync", 9'060'000'000, 60'000'000));
 }
 
+TEST_CASE("a one-shot with an age limit is stamped once, and is as old here as when it was made") {
+  const std::vector<proto::Message> aged{
+      proto::PlayerHit{}, proto::PlayerHack{}, proto::NpcHack{},
+      proto::NpcAction{}, proto::VehicleHit{}, proto::VehicleExit{},
+      proto::NpcRam{},    proto::TrafficHit{}, proto::Crime{}};
+  for (auto message : aged) {
+    CAPTURE(proto::NameOf(message));
+    REQUIRE(consistency::DealtAt(message));
+    CHECK(*consistency::DealtAt(message) == 0);
+    consistency::StampDealt(message, 5'000);
+    consistency::StampDealt(message, 9'000); // a relay's: as it is
+    CHECK(*consistency::DealtAt(message) == 5'000);
+  }
+  CHECK_FALSE(consistency::DealtAt(proto::NpcHit{}));
+  // Made 3 s ago on the host's clock, 100 s ahead of ours.
+  CHECK(consistency::DealtHereUs(147'000'000, 150'000'000, 50'000'000) == 47'000'000);
+  // No time, or one ahead of our idea of the host's clock: now.
+  CHECK(consistency::DealtHereUs(0, 150'000'000, 50'000'000) == 50'000'000);
+  CHECK(consistency::DealtHereUs(151'000'000, 150'000'000, 50'000'000) == 50'000'000);
+  // Older than our own clock counts (a machine just started), or as old: as
+  // old as it goes, never 0 ("no time": the queues would take it for new).
+  CHECK(consistency::DealtHereUs(1, 150'000'000, 50'000'000) == 1);
+  CHECK(consistency::DealtHereUs(100'000'000, 150'000'000, 50'000'000) == 1);
+}
+
 TEST_CASE("stale time-sensitive events are dropped, the rest kept in order") {
   std::vector<consistency::Timed<int>> hits{{1, 100}, {2, 2'000'000}, {3, 2'900'000}};
   CHECK(consistency::DropStale(hits, 3'000'000, 1'500'000) == 1);
