@@ -21,6 +21,8 @@ public class TandemDeleting {
   // Our V in it (Aboard.reds): when it was last let out; said as stuck.
   public let outAt: Float;
   public let stuckSaid: Bool;
+  // Ticks for which neither we nor the plugin had it to delete.
+  public let nobodys: Int32;
 }
 
 // A body asked for, until it exists (TandemSystem.BodiesWaiting).

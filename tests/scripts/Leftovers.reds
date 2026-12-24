@@ -56,6 +56,15 @@ public abstract class VmStubsLeftovers {
     return true;
   }
 
+  // Mounted straight, no way in played.
+  public static func TandemPuppetRules_EnterMove(onFoot: Bool, distance: Float, carSpeed: Float, guard: Bool) -> Bool {
+    return false;
+  }
+
+  public static func TandemWheels_VehicleWaits(id: EntityID) -> Bool {
+    return TandemVmGetInt("vehicleHeld") == 1;
+  }
+
   public static func TandemWheels_TeleportPending(id: EntityID) -> Bool {
     return false;
   }

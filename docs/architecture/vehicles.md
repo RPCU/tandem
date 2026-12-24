@@ -701,6 +701,10 @@ not (`Aboard.reds`, rules `puppets::VehicleGoStep`, `LostSeatStep`):
   on its way (`TandemSeats.PuppetIn`). Asked again each second; after 5 s it
   is said (`car left behind`) and the vehicle stays until they are out: a car
   deleted with a body in it froze the game.
+  Nobody is seated in a vehicle asked to go (`TandemSystem.Going`), for as
+  long as we or the plugin (`TandemWheels.VehicleWaits`) mean to delete it; 30
+  ticks after both let go of it (its scene refused it 600 times) it is a car
+  like another.
 - **A seat in nothing.** V's state seated with V in no vehicle for 2 s (10 s
   when its vehicle is still there, or as it gets in or out; a car driven from
   afar aside, and a V not seen mounted since its world loaded): the unmounting event the mounting facility

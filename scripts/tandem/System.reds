@@ -4308,14 +4308,10 @@ public class TandemSystem extends ScriptableSystem {
         return;
       }
     }
-    // (a vehicle refused at its last moment waits on from its first ask)
-    let deleting = this.Going(id);
-    if !IsDefined(deleting) {
-      deleting = new TandemDeleting();
-      deleting.id = id;
-      deleting.since = this.Now();
-    }
-    ArrayPush(this.m_deleting, deleting);
+    // (marked as going, whoever asks: a vehicle refused at its last moment
+    // too, which waits on from its first ask)
+    this.NoteGoing(id);
+    ArrayPush(this.m_deleting, this.Going(id));
     if !this.m_deletingSaid {
       this.m_deletingSaid = true;
       TandemNative.Log(s"entities: body \(EntityID.ToDebugString(id)) deleted before it exists or with a teleport of ours queued: deleted when it can (said once; the others in debug)");
@@ -4397,6 +4393,15 @@ public class TandemSystem extends ScriptableSystem {
     return null;
   }
 
+  private func WaitsToGo(id: EntityID) -> Bool {
+    for deleting in this.m_deleting {
+      if deleting.id == id {
+        return true;
+      }
+    }
+    return false;
+  }
+
   public func NoteGoing(id: EntityID) -> Void {
     if IsDefined(this.Going(id)) {
       return;
@@ -4407,14 +4412,9 @@ public class TandemSystem extends ScriptableSystem {
     ArrayPush(this.m_going, going);
   }
 
+  // Each tick: the refused ones asked again first, then the marks of those
+  // that go no more taken off.
   public func AskRefusedAgain() -> Void {
-    let gone = ArraySize(this.m_going) - 1;
-    while gone >= 0 {
-      if !GameInstance.GetDynamicEntitySystem().IsManaged(this.m_going[gone].id) {
-        ArrayErase(this.m_going, gone);
-      }
-      gone -= 1;
-    }
     let i = 0;
     while i < 4 {
       if EntityID.IsDefined(this.m_aboardGoes[i]) {
@@ -4422,6 +4422,18 @@ public class TandemSystem extends ScriptableSystem {
         this.m_aboardGoes[i] = EntityID.FromHash(0ul);
       }
       i += 1;
+    }
+    let gone = ArraySize(this.m_going) - 1;
+    while gone >= 0 {
+      let going = this.m_going[gone];
+      // Given up by the plugin (its scene refused it 600 times, said there):
+      // it stays, and may be sat in again. For 30 ticks nobody's: between the
+      // plugin's hands and a list of ours it is in neither for a moment.
+      going.nobodys = this.WaitsToGo(going.id) || TandemWheels.VehicleWaits(going.id) ? 0 : going.nobodys + 1;
+      if going.nobodys > 30 || !GameInstance.GetDynamicEntitySystem().IsManaged(going.id) {
+        ArrayErase(this.m_going, gone);
+      }
+      gone -= 1;
     }
   }
 
