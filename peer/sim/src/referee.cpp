@@ -1276,6 +1276,9 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
         std::format("a crime of player {} came to us (player {})", crime->player, m_self));
   if (const auto *handover = std::get_if<p::NpcHandover>(&message);
       handover && OwnerOf(handover->npc) != m_self &&
+      // (Asked while we ran it, before the host heard that it went or that we
+      // refused it: sim-fuzz --mix, seed 21108.)
+      !NpcRanBy(handover->npc, m_self, LagUs()) &&
       !(m_gaveAway.contains(handover->npc) && m_gaveAway.at(handover->npc) == handover->to))
     Add("authority.not-owner", std::format("the host asks us to hand over npc {}, which player {} "
                                            "runs",

@@ -603,6 +603,21 @@ TEST_CASE("referee: a revive crosses the host's word that a V back from a crash 
   CHECK(Rules(host) == std::vector<std::string>{"authority.revive-not-down"});
 }
 
+TEST_CASE("referee: the host's ask for an NPC crosses our word that it went") {
+  auto guest = Guest();
+  guest.Received(1, proto::NpcSpawn{.npc = 7, .record = 1}, kSecond);
+  guest.Received(1, proto::NpcHandoverState{.npc = 7, .from = 1, .to = 2}, 10 * kSecond);
+  guest.Sent(1, proto::NpcHandoverDone{.npc = 7, .accepted = true}, 10 * kSecond);
+  guest.Sent(1, proto::NpcGone{.npc = 7, .reason = proto::kGoneAway}, 10 * kSecond);
+  // (Said again before our answer reached the host: we have it no more.)
+  guest.Received(1, proto::NpcHandoverState{.npc = 7, .from = 1, .to = 2}, 10 * kSecond);
+  guest.Sent(1, proto::NpcHandoverDone{.npc = 7, .accepted = false}, 10 * kSecond);
+  guest.Received(1, proto::NpcHandover{.npc = 7, .to = 3}, 10 * kSecond + 200'000);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::NpcHandover{.npc = 7, .to = 3}, 20 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
+}
+
 TEST_CASE("referee: a word said while a link was cut may be later by the cut, on no other link") {
   // Player 2's V is up at 20 s; player 3, whose link is cut for 4 s, heard
   // nothing of it and starts a revive meanwhile (sim-fuzz seed 20077).
