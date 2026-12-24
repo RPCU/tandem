@@ -33,6 +33,9 @@ python3 "$root/tools/scripts-uninitialized.py" "$ours"
 # And an array intrinsic or a struct field on a call's result: the VM reads
 # some other variable.
 python3 "$root/tools/scripts-temporaries.py" "$ours"
+# And an item looked up by an id made again from its record and seed: the
+# game never finds it.
+python3 "$root/tools/scripts-madeid.py" "$ours"
 # And a function too big for the VM (RunCommand's crash at the next command).
 python3 "$root/tools/scripts-size.py" "$ours"
 # And a player-facing text that is not in Text.reds (docs/architecture/strings.md).

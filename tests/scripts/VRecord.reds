@@ -20,14 +20,8 @@ public abstract class VmStubsVRecord {
     TandemVmSetStr("lockers", TandemVmGetStr("lockers") + s"\(locker) \(TDBID.ToStringDEBUG(record)) \(seed) x\(count); ");
   }
 
-  // Nothing held for a trade's table.
-  public static func TandemTrade_TradeItemCount(side: Int32) -> Int32 {
-    return 0;
-  }
+  // (A trade's sides: Trade.reds, nothing on them unless its test says so.)
 
-  public static func TandemTrade_TradeMoney(side: Int32) -> Int32 {
-    return 0;
-  }
 
   public static func TandemStory_CarryWords() -> array<Uint64> {
     let none: array<Uint64>;
@@ -62,7 +56,7 @@ public abstract class VmStubsVRecord {
   // rest are stacks.
   public static func ItemID_GetStructure(itemID: ItemID) -> gamedataItemStructure {
     let record = ItemID.GetTDBID(itemID);
-    return record == t"Items.VmGun" || record == t"Items.VmRifle" ? gamedataItemStructure.Unique : gamedataItemStructure.Stackable;
+    return record == t"Items.VmGun" || record == t"Items.VmRifle" || TandemVmTestTradeBag.IsUnique(record) ? gamedataItemStructure.Unique : gamedataItemStructure.Stackable;
   }
 
   // The gun as the game holds it: upgraded once, Rare (3), an old scope;
@@ -412,7 +406,8 @@ public class TandemVmTestVRecord {
     record.VmTestStart();
     record.VmTestRound(10.0);
     let items = GameInstance.GetTransactionSystem(GetGameInstance());
-    TandemVmEqualInt(items.GetItemQuantity(player, ItemID.CreateFromSeedWithOffset(t"Items.VmRifle", 42u, 0)), 1, "the rifle given by its record and seed");
+    TandemVmEqualInt(TandemVmTestTradeBag.Count(player, t"Items.VmRifle", 42u), 1, "the rifle given by its record and seed");
+    TandemVmEqualInt(items.GetItemQuantity(player, ItemID.CreateFromSeedWithOffset(t"Items.VmRifle", 42u, 0)), 0, "an id made again is not that rifle's, as in the game");
     TandemVmEqualInt(items.GetItemQuantity(player, ItemID.FromTDBID(t"Items.VmJunk")), 3, "two junk taken");
     TandemVmEqualInt(items.GetItemQuantity(player, MarketSystem.Money()), 250, "the eddies given");
     TandemVmEqualStr(TandemVmGetStr("queued"), s"install Items.VmGun AttachmentSlots.Scope Items.VmScope 3; unequip \(EnumInt(gamedataEquipmentArea.Face)) 0; equip Items.VmRifle 42 slot 1; learn Items.VmRecipe x1; ", "the item modification, equipment and crafting systems' own requests, the rifle found once given");
