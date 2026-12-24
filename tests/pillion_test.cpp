@@ -251,6 +251,33 @@ TEST_CASE("pillion: the rider puts a foot down, the one behind keeps both up") {
   CHECK(Apart(b, {-a.x, a.y, a.z}) < 0.03f);
 }
 
+TEST_CASE("pillion: high on a tail it sits, it does not kneel") {
+  // The Kusanagi: the rider's feet, tucked up behind it, one seat back and
+  // 0.25 m up are level with that seat.
+  const auto body = PlainBody();
+  const auto seat = *pillion::SeatOffset("sportbike1_vehicle");
+  auto pose = Riding();
+  for (const std::string n : {"Left", "Right"}) {
+    pose.local[B(n + "UpLeg")] = AboutX(1.0f);
+    pose.local[B(n + "Leg")] = AboutX(-2.6f);
+    pose.local[B(n + "Foot")] = AboutX(-0.2f);
+  }
+  const auto clip = pillion::Places(pose, body);
+  REQUIRE(clip[B("LeftFoot")].z > -0.30f);
+  REQUIRE(clip[B("LeftFoot")].y < -0.03f);
+  for (int again = 0; again < 2; ++again) { // (twice, the same)
+    pillion::SitBehind(pose, body, seat, 1.f);
+    const auto at = pillion::Places(pose, body);
+    for (const std::string n : {"Left", "Right"}) {
+      const auto hip = at[B(n + "UpLeg")], knee = at[B(n + "Leg")], foot = at[B(n + "Foot")];
+      CHECK(knee.y > hip.y + 0.20f);                          // the thigh forward
+      CHECK(foot.z < knee.z - 0.15f);                         // the shin down
+      CHECK(foot.z == doctest::Approx(-0.47f).epsilon(0.02)); // at the rider's pegs' height
+      CHECK(at[B(n + "ToeBase")].z > foot.z - 0.10f);
+    }
+  }
+}
+
 TEST_CASE("pillion: a pose sat behind twice is the same pose") {
   const auto body = PlainBody();
   auto once = Riding();
@@ -396,9 +423,25 @@ TEST_CASE("pillion: with the rider gone the hands rest on its own thighs, within
   }
 }
 
+TEST_CASE("pillion: it sits up once its leg is over the bike, not before") {
+  const auto body = PlainBody();
+  auto pose = Riding();
+  for (const float side : {-1.f, 1.f}) // a foot on each side, 0.2 m out
+    pose.local[B(side < 0.f ? "LeftUpLeg" : "RightUpLeg")] =
+        pose::Multiply({0.f, side * std::sin(-0.12f), 0.f, std::cos(0.12f)}, AboutX(1.2f));
+  REQUIRE(pillion::Places(pose, body)[B("RightFoot")].x > 0.12f);
+  CHECK(pillion::LegOver(pose, body));
+  auto swinging = pose; // the right leg up over the tail
+  swinging.local[B("RightUpLeg")] = AboutX(-1.7f);
+  CHECK_FALSE(pillion::LegOver(swinging, body));
+  auto beside = pose; // both feet on the left of it
+  beside.hips = {-0.5f, 0.f, 0.f};
+  CHECK_FALSE(pillion::LegOver(beside, body));
+}
+
 TEST_CASE("pillion: it holds from the end of getting on until it gets off") {
   CHECK_FALSE(pillion::Holds(false, false, 0.f));
-  CHECK_FALSE(pillion::Holds(true, false, 1.5f)); // the leg still going over
+  CHECK_FALSE(pillion::Holds(true, false, 1.5f)); // it has only just begun
   CHECK(pillion::Holds(true, false, 0.3f));
   CHECK(pillion::Holds(true, false, 0.f));
   CHECK_FALSE(pillion::Holds(true, true, 0.f));

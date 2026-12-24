@@ -696,8 +696,9 @@ prompt, rides, and gets off. Built 2026-12-24.
   (`pillion::SitBehind`, in `engine/posestream.cpp`): hips 0.10 m over its
   seat, the trunk up and 11.5 degrees ahead, its bones at their own lengths,
   the head level and turned aside as V's, the hands on the rider's waist
-  (higher where the seat is), the knees outside its hips, both feet up where
-  the clip has them; on its own thighs once the rider got off. One rule for
+  (higher where the seat is), the knees outside its hips, both feet up on
+  the rider's pegs' height, under its own hips (one seat back on the
+  Kusanagi's tail the clip has them level with the seat: it knelt); on its own thighs once the rider got off. One rule for
   every puppet and for our own V, in first person too (`PoseOwnBehindRider`;
   `vehicle pillion arms hold|clip|hide` to compare), so our V's head is where
   the others see it.
@@ -709,9 +710,11 @@ prompt, rides, and gets off. Built 2026-12-24.
   head at least 0.43 m ahead of them, nothing of it aside. `EyesFault` says
   what is wrong with the picture (off V's head, lower than anyone sits, the
   rider's body ahead or aside; `vehicle pillion eyes`).
-- **When**: from 0.6 s before the entry's end until it gets off (`Holds`),
-  blended over 0.35 s; off the bike (a fall, put out), let go at once. Set
-  right twice, a pose is the same. Nothing of it travels.
+- **When**: from the moment its leg is over the bike (`LegOver`: a foot on
+  each side, 0.4 s into the clip's 1.4) until it gets off (`Holds`), blended
+  over 0.35 s: it sits up before that clip bends it down, whose chest would
+  go 0.2 m into the rider's back on the Arch. Off the bike (a fall, put out),
+  let go at once. Set right twice, a pose is the same. Nothing of it travels.
 - **A fall** (`TandemPillion.RiderOff`, `pillion::FallsWith`): the rider
   thrown, knocked off or blown up takes our V with it; one that jumped off
   or died does when the bike goes 3 m/s or more. Our V then leaves as the

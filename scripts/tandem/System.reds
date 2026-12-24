@@ -183,6 +183,9 @@ public class TandemSystem extends ScriptableSystem {
   public let m_pillionRider: Bool;
   public let m_pillionUnarmed: Bool;
   public let m_pillionPosed: Bool;
+  // When it began to get on (0: on nobody's), and that it has sat there.
+  public let m_pillionOnAt: Float;
+  public let m_pillionSat: Bool;
   // When its picture there is said (0: it does not sit yet, -1: said).
   public let m_pillionEyesAt: Float;
   // (test, PillionTest.reds) the bike beside our V.

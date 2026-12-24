@@ -228,10 +228,12 @@ constexpr float kHigherHold = 0.5f, kRiderLeans = 0.45f;
 // sitting body's are, this high over the seat and this far ahead of it (the
 // rider's own clips: 0.03 to 0.14 m over theirs, 0.13 m behind to 0.08 m
 // ahead), its trunk as its rig stands, leaning ahead by this much.
-constexpr float kSitUp = 0.10f, kSitAhead = -0.03f; // m
-constexpr float kSitLean = 0.20f;                   // rad, 11.5 degrees
-constexpr float kRestLean = 0.20f;                  // more, on its own thighs
-constexpr float kLookAside = 1.2f;                  // rad, as far as a neck turns
+constexpr float kSitUp = 0.10f, kSitAhead = -0.03f;       // m
+constexpr float kSitLean = 0.20f;                         // rad, 11.5 degrees
+constexpr float kRestLean = 0.20f;                        // more, on its own thighs
+constexpr float kFootBehind = -0.02f, kPegsUnder = 0.22f; // m, from its seat; the rider's
+constexpr float kToesDown = 0.42f;                        // sine: 25 degrees
+constexpr float kLookAside = 1.2f;                        // rad, as far as a neck turns
 // With nobody ahead: on its own thighs, this far down them, the wrist this
 // high over the bone (the empty seat ahead is out of an arm's reach).
 constexpr float kThighAlong = 0.20f, kThighUp = 0.09f;
@@ -337,7 +339,22 @@ void SitBehind(pose::Pose &pose, const Body &body, const proto::Vec3 &seat, floa
     return;
   const float t = std::min(weight, 1.f);
   pose::Pose out = pose;
-  const Feet feet = BothUp(Stand(pose, body)); // where the clip has them on the bike
+  // The feet where the clip has them on the bike: the rider's pegs, one seat
+  // back. Up on a tail (the Kusanagi's) that is as high as its own seat and
+  // far behind it, a body kneeling: there, no higher than the rider's pegs
+  // and under its own hips, on the bike's wide sides behind the rider's feet.
+  Feet feet = BothUp(Stand(pose, body));
+  for (auto &foot : feet.at) {
+    foot.y = std::max(foot.y, kFootBehind);
+    foot.z = std::min(foot.z, -kPegsUnder - seat.z);
+  }
+  // Its soles on them: the toes no steeper down than this.
+  for (auto &toes : feet.toes)
+    if (toes.z < -kToesDown) {
+      const float level = std::hypot(toes.x, toes.y);
+      const float out = std::sqrt(1.f - kToesDown * kToesDown) / std::max(level, 1e-3f);
+      toes = {toes.x * out, toes.y * out, -kToesDown};
+    }
   SitUp(out, body, std::clamp(alone, 0.f, 1.f));
   Model m = Stand(out, body);
   const Vec3 rider = m.at[pose::kHips] - seat;
@@ -447,6 +464,17 @@ std::string_view EyesFault(const Rider &rider, const proto::Vec3 &eyes, const pr
     if (!(ToRider(rider, eyes, yaw) >= kRiderAside))
       return "the rider's body fills the view aside";
   return {};
+}
+
+bool LegOver(const pose::Pose &pose, const Body &body) {
+  const auto at = Stand(pose, body).at;
+  const auto &sides = Sides();
+  for (const auto &side : sides) {
+    const auto &foot = at[side.leg.end];
+    if (!(foot.x * side.out > 0.12f) || !(foot.z < 0.10f))
+      return false;
+  }
+  return true;
 }
 
 bool Holds(bool sitsBehind, bool gettingOff, float left) {

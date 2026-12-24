@@ -139,6 +139,7 @@ std::array<Binding, kMaxActors> g_actorBindings; // `player` holds the NPC's id
 struct Behind {
   std::atomic<std::uint32_t> player{0};
   std::atomic_bool holds{false}, rider{true};
+  std::atomic_bool over{false}; // its leg is over the bike (pillion::LegOver)
   std::atomic<float> x{0.f}, y{0.f}, z{0.f};
   std::atomic<float> weight{0.f}, alone{0.f};
   std::atomic<std::int64_t> movedNs{0};
@@ -165,6 +166,8 @@ void ForgetOwnView() {
 
 struct Hold {
   float weight = 0.f, alone = 0.f;
+  // While it waits for its leg to be over: told by the pose written next.
+  std::atomic_bool *over = nullptr;
   proto::Vec3 seat{};
 };
 Hold HoldOf(std::uint32_t player) {
@@ -178,14 +181,17 @@ Hold HoldOf(std::uint32_t player) {
                          .count();
     const auto last = slot.movedNs.exchange(now, std::memory_order_acq_rel);
     const float since = last == 0 ? 0.f : std::min(static_cast<float>(now - last) * 1e-9f, 0.1f);
-    const float weight = pillion::SettleWeight(slot.weight.load(std::memory_order_relaxed),
-                                               slot.holds.load(std::memory_order_acquire), since);
+    const float was = slot.weight.load(std::memory_order_relaxed);
+    const bool holds = slot.holds.load(std::memory_order_acquire), waits = holds && !(was > 0.f);
+    const bool sits = holds && (!waits || slot.over.load(std::memory_order_relaxed));
+    const float weight = pillion::SettleWeight(was, sits, since);
     slot.weight.store(weight, std::memory_order_relaxed);
     const float alone = pillion::SettleWeight(slot.alone.load(std::memory_order_relaxed),
                                               !slot.rider.load(std::memory_order_acquire), since);
     slot.alone.store(alone, std::memory_order_relaxed);
     return {weight,
             alone,
+            waits ? &slot.over : nullptr,
             {slot.x.load(std::memory_order_relaxed), slot.y.load(std::memory_order_relaxed),
              slot.z.load(std::memory_order_relaxed)}};
   }
@@ -702,6 +708,8 @@ bool WritePose(const pose::Pose *streamed, std::uintptr_t instance, void *sample
     const float scale = 1.f / map.referenceHips;
     remote.hips = {at[0] * scale, at[1] * scale, at[2] * scale};
   }
+  if (hold.over && map.behind)
+    hold.over->store(pillion::LegOver(remote, map.body), std::memory_order_relaxed);
   if (hold.weight > 0.f && map.behind) {
     if (!streamed && instance == g_ownBehind.load(std::memory_order_acquire)) {
       const auto rider = pillion::RiderAhead(hold.seat);
@@ -777,7 +785,7 @@ void WritePuppet(std::uint32_t player, std::uintptr_t instance, void *sampled) {
   const bool streamed = Runtime::Get().PoseOf(player, remote);
   // (no pose while the game's own clip gets it on or off the bike: its hands
   // and knees go to the rider, or leave it, over that clip)
-  if (!streamed && hold.weight > 0.f)
+  if (!streamed && (hold.weight > 0.f || hold.over))
     WritePose(nullptr, instance, sampled, Onto::Foot, hold);
   if (streamed && WritePose(&remote, instance, sampled, onto, hold))
     g_writes.fetch_add(1, std::memory_order_relaxed);
@@ -816,7 +824,8 @@ void WriteOwn(std::uintptr_t instance, void *sampled) {
   const int arms = g_ownArms.load(std::memory_order_relaxed);
   if (!(hold.weight > 0.f))
     ForgetOwnView();
-  if (!(hold.weight > 0.f) || arms == 1 || !WritePose(nullptr, instance, sampled, Onto::Foot, hold))
+  if (!(hold.weight > 0.f || hold.over) || arms == 1 ||
+      !WritePose(nullptr, instance, sampled, Onto::Foot, hold) || !(hold.weight > 0.f))
     return;
   static const int left = pose::BoneIndex("LeftArm"), right = pose::BoneIndex("RightArm");
   std::uintptr_t rig = 0, address = 0;
@@ -1458,6 +1467,8 @@ void PoseBehindRider(std::uint32_t player, bool holds, bool rider, bool mounted,
     mine->y.store(y, std::memory_order_relaxed);
     mine->z.store(z, std::memory_order_relaxed);
   }
+  if (!holds)
+    mine->over.store(false, std::memory_order_relaxed);
   mine->rider.store(rider, std::memory_order_release);
   mine->holds.store(holds, std::memory_order_release);
   if (!mounted)

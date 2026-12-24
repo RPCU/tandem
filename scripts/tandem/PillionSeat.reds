@@ -264,7 +264,8 @@ public abstract class TandemPillion {
   }
 
   // Each tick, our own V: the same, in first person too, from the moment
-  // its state machine has it seated (gamePSMVehicle Passenger 3); said each
+  // its leg is over the bike (its state machine has it seated only later:
+  // gamePSMVehicle Passenger 3) until it gets off; said each
   // tick while it holds (its body may be built again). It draws no weapon
   // there (its hands are taken, and the game has no such pose): the game's
   // own restriction, put on and taken off here alone, whatever way it gets
@@ -279,7 +280,14 @@ public abstract class TandemPillion {
     let car: wref<VehicleObject>;
     VehicleComponent.GetVehicle(game, player, car);
     let psm = GameInstance.GetBlackboardSystem(game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
-    let holds = IsDefined(psm) && psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vehicle) == EnumInt(gamePSMVehicle.Passenger);
+    let sits = IsDefined(psm) && psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vehicle) == EnumInt(gamePSMVehicle.Passenger);
+    if system.m_pillionOnAt == 0.0 {
+      system.m_pillionOnAt = system.Now();
+    }
+    system.m_pillionSat = system.m_pillionSat || sits;
+    // (as a puppet: from its getting on, not as it gets off)
+    let left = system.m_pillionOnAt + TandemPuppetRules.SeatMoveSeconds(TandemVehicles.EntrySeconds(game, car)) - system.Now();
+    let holds = sits || TandemBody.PillionHolds(!system.m_pillionSat, false, left);
     let rider = holds && VehicleComponent.IsSlotOccupied(game, car.GetEntityID(), TandemPillion.RiderSlot());
     if holds && !system.m_pillionUnarmed {
       system.m_pillionUnarmed = true;
@@ -336,6 +344,8 @@ public abstract class TandemPillion {
   // Our V is behind nobody: its hands and its weapons its own again.
   private static func LetGo(system: ref<TandemSystem>, player: ref<PlayerPuppet>) -> Void {
     system.m_pillionEyesAt = 0.0;
+    system.m_pillionOnAt = 0.0;
+    system.m_pillionSat = false;
     if system.m_pillionPosed {
       // (off the bike: at once, no fade over a fall)
       system.m_pillionPosed = false;

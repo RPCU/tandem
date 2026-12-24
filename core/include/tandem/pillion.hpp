@@ -124,11 +124,17 @@ std::string_view EyesFault(const Rider &rider, const proto::Vec3 &eyes, const pr
 // Where each bone of a posed body is, model space (metres).
 std::array<proto::Vec3, pose::kBones> Places(const pose::Pose &pose, const Body &body);
 
-// The body behind the rider holds it: while it sits there, from the end of
-// its getting on (the entry's clip still playing for `left` seconds: its leg
-// is over by then), and not once it gets off.
-inline constexpr float kHoldBefore = 0.6f; // s before the entry's end
+// The body behind the rider holds it: while it sits there, from the second
+// half of its getting on (the entry's clip still playing for `left`
+// seconds), and not once it gets off.
+inline constexpr float kHoldBefore = 1.3f; // s before the entry's end
 bool Holds(bool sitsBehind, bool gettingOff, float left);
+
+// Its leg is over the bike in the pose the clip has it in: a foot on each
+// side, neither above the seat. From then on it sits up, before that clip
+// bends it down to the handlebars: later, its chest goes 0.2 m into the
+// rider's back on the Arch (0.6 to 1.0 s into the clip's 1.4).
+bool LegOver(const pose::Pose &pose, const Body &body);
 
 // The weight `seconds` later: toward 1 while the body sits there, toward 0
 // as it gets on or off, across kSettleSeconds.
