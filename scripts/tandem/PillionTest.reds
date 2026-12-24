@@ -47,16 +47,15 @@ public abstract class TandemPillionTest {
   }
 
   // (test) "vehicle pillion gone": the copy of the bike a partner sits on
-  // removed under it; refused with our V on it (SeatedInBy).
+  // removed as every body of ours is: our V on it is let out first
+  // (Aboard.reds).
   public static func Gone(system: ref<TandemSystem>) -> Void {
     let puppets = system.m_puppets;
     for puppet in puppets {
       let bike = GameInstance.FindEntityByID(system.GetGameInstance(), puppet.seatedIn) as BikeObject;
       if IsDefined(bike) {
         TandemNative.Log(s"vehicle pillion gone: player \(puppet.player)'s bike, with our seat \(TandemPillion.Has(bike)), our V behind it \(TandemPillion.Behind(system.GetGameInstance(), GetPlayer(system.GetGameInstance())))");
-        if !TandemPillion.Behind(system.GetGameInstance(), GetPlayer(system.GetGameInstance())) {
-          TandemEntities.Delete(puppet.seatedIn);
-        }
+        TandemEntities.Delete(puppet.seatedIn);
         return;
       }
     }

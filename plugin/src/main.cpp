@@ -354,6 +354,9 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // before that system's world attach (an engine race at a load: re.md
     // §13.244). Whatever the role: solo loads too.
     const auto targeting = engine::InstallTargetingGuard(sdk, handle);
+    // Every platform: V's vehicle camera placed for a vehicle that is gone
+    // (engine/vehicles.md §13.474). Whatever the role: solo too.
+    const auto vehicleCamera = engine::InstallVehicleCameraGuard(sdk, handle);
     // Every platform: the crowd managers' spawn, held while another game
     // runs our street (engine/vehicles.md §13.192). A pass-through until then.
     const auto crowdSpawn = engine::InstallCrowdSpawnHook(sdk, handle);
@@ -445,14 +448,14 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
           "tandem: {} (hooks idle: {}; script wraps gated on a session); recorder {}; "
           "transform guard {}; dismemberment guard {}; slide guard {}; vehicle teleport "
           "guard {}; kinematic force guard {}; targeting guard {}; crowd spawn {}; node props {}; "
-          "partner riders {}; turret aim {}; radio song {}; bike seat {}",
+          "partner riders {}; turret aim {}; radio song {}; vehicle camera guard {}; bike seat {}",
           runtime.config.role == Config::Role::Off
               ? std::string("solo, passive")
               : std::format("co-op at load as {}", NameOf(runtime.config.role)),
           hooks,
           runtime.config.recorder ? (runtime.config.recorderFull ? "on (full)" : "on") : "off",
           guard, dismemberment, slide, vehicleTeleport, forceGuard, targeting, crowdSpawn,
-          nodeProps, partnerRiders, turretAim, radioSong, bikeSeat ? "on" : "off");
+          nodeProps, partnerRiders, turretAim, radioSong, vehicleCamera, bikeSeat ? "on" : "off");
     }
     // The session starts when scripts report a loaded game (TandemNative.Start).
     break;

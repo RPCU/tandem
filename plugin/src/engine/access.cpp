@@ -96,6 +96,7 @@ constexpr std::string_view kOrder[] = {
     feature::kSceneFades,
     feature::kConversationOptions,
     feature::kVehicleTeleportGuard,
+    feature::kVehicleCameraGuard,
     feature::kPartnerRiders,
     feature::kNpcRarity,
     feature::kKinematicForceGuard,
