@@ -505,6 +505,7 @@ in either: `TandemText.Said`, above.
 | `Revive-KeepHolding` | Hold to revive | Maintenez pour réanimer | Revive.reds |
 | `Revive-RevivingYou` | {1} is reviving you | {1} vous réanime | Revive.reds |
 | `Revive-StayDown` | Stay down | Restez à terre | Revive.reds |
+| `Revive-UpIn` | Up beside {1} in {2} s if nobody revives you | Debout près de {1} dans {2} s si personne ne vous réanime | Revive.reds |
 | `Revive-Done` | Revived | Réanimation réussie | Revive.reds |
 
 ### Rides and the NCART

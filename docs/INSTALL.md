@@ -369,8 +369,8 @@ What is shared, in short:
   bar, markers on the HUD, minimap and map. Pings and scanner tags reach
   your partners. Partners are in your phone's contacts: call them.
 - **Down, not dead**: a V that would die while a partner is up goes down,
-  with no bleed-out; a partner revives it by holding the interact key on
-  it for 10 seconds. Down again within 5 minutes, it is out, and gets up
+  a partner revives it by holding the interact key on it for 10 seconds.
+  Nobody comes within 2 minutes (counted on your screen): it is out. Down again within 5 minutes, it is out, and gets up
   beside a partner once the fight is over. Only when every V is down at
   once does the host's game show the death screen.
 - **Travel**: when one player fast travels, the others are offered to
