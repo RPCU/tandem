@@ -2412,7 +2412,7 @@ public class TandemTraffic {
         ArrayPush(ids, this.m_nearIds[i]);
         ArrayPush(positions, body.GetWorldPosition());
         ArrayPush(orientations, body.GetWorldOrientation());
-        ArrayPush(velocities, body.GetLinearVelocity());
+        ArrayPush(velocities, TandemClock.RealVelocity(this.m_game, body.GetLinearVelocity()));
         ArrayPush(signals, this.m_nearSignals[i]);
       }
       i += 1;
@@ -2584,7 +2584,7 @@ public class TandemTraffic {
           this.Yield(car, body, afoot);
           let signals = this.SignalsOf(car, body);
           this.Said(car, body);
-          this.Send(car.id, body.GetWorldPosition(), car.turn, car.velocity, signals);
+          this.Send(car.id, body.GetWorldPosition(), car.turn, TandemClock.RealVelocity(this.m_game, car.velocity), signals);
           if step == 2 {
             ArrayPush(this.m_nearBodies, body);
             ArrayPush(this.m_nearIds, car.id);
@@ -2602,6 +2602,8 @@ public class TandemTraffic {
     car.y = at.Y;
     car.z = at.Z;
     car.turn = body.GetWorldOrientation();
+    // (The physics' own: a hand-over puts it on a body, whose world may run
+    // at full speed; each stream says it in real time, RealVelocity.)
     car.velocity = body.GetLinearVelocity();
     car.lane = body.IsCrowdVehicle();
     car.crowdParked = body.IsVehicleParked();
@@ -2779,7 +2781,7 @@ public class TandemTraffic {
     if place == 1 {
       let known = this.Announce(vehicle, body, at, racer);
       ArrayPush(bodies, body);
-      this.Send(known.id, at, vehicle.GetWorldOrientation(), vehicle.GetLinearVelocity(), this.SignalsOf(known, vehicle));
+      this.Send(known.id, at, vehicle.GetWorldOrientation(), TandemClock.RealVelocity(this.m_game, vehicle.GetLinearVelocity()), this.SignalsOf(known, vehicle));
     } else if place == 2 {
       this.m_waiting = vehicle;
       this.m_waitingNear = near;
@@ -2831,7 +2833,7 @@ public class TandemTraffic {
     }
     let at = waiting.GetWorldPosition();
     let swapped = this.Announce(waiting, waiting.GetEntityID(), at, false);
-    this.Send(swapped.id, at, waiting.GetWorldOrientation(), waiting.GetLinearVelocity(), this.SignalsOf(swapped, waiting));
+    this.Send(swapped.id, at, waiting.GetWorldOrientation(), TandemClock.RealVelocity(this.m_game, waiting.GetLinearVelocity()), this.SignalsOf(swapped, waiting));
     this.m_swapped += 1;
     TandemNative.LogDebug(s"street: vehicle \(far.id) (\(farNear) m from the nearest V) gives its place to a nearer one (\(this.m_waitingNear) m)");
   }

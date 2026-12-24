@@ -76,6 +76,20 @@ inline constexpr const char *kTickSections[] = {
     "puppets police",
     "puppets trespass",
     "puppets wheels",
+    // The share's slower part, in slices over the frames (TandemNpcs.Slice,
+    // outside "npcs"), and the engine's questions inside the share's
+    // per-NPC work, wherever it runs (the round or a slice; each mark
+    // returns to the part it came from): the senses (Detected, Notice,
+    // KeepSight, TandemShots.Look), health (SayHealth with its god mode,
+    // stats and effects, SayPoise, KnockedOut), level and scaling, attitudes,
+    // look and seat, the animation sample.
+    "npc slices",
+    "npc senses",
+    "npc health",
+    "npc levels",
+    "npc attitudes",
+    "npc look",
+    "npc anims",
 };
 inline constexpr std::size_t kTickSectionCount = std::size(kTickSections);
 
@@ -98,15 +112,21 @@ enum class TickNote : std::size_t {
   Attached,     // NPCs that came into the world, kept for the unlisted walk
   Around,       // NPCs the share round looked at
   Tried,        // candidates the share round asked Admit about (held back ones too)
-  Scaled,       // 1: the share round scaled enemies (twice a second)
-  Sampled,      // the share round's animation sampling: 0 none, 1 (4 Hz), 2 the 2 s full read
+  Scaled,       // NPCs the share round scaled (each on its turn, npcs::ScaleDue)
+  Sampled,      // NPCs whose animation it sampled (npcs::SampleDue), full reads among them
   Listed,       // NPCs the share round gave ShareListed
   Known,        // NPCs we run (m_known) as the round began
+  Sliced,       // NPCs whose slower part this tick's slices ran (Npcs.reds Slice)
+  Urgent,       // NPCs whose slower part the share round ran at once (npcs::SliceUrgent)
+  FullReads,    // NPCs whose animation it read whole (the share round's or a slice's)
+  RoundPhase,   // the share round's frame: 1 its first, 2 one of its NPCs', 3 that and its end
   Count,
 };
 
-// A tick this long or longer is logged on its own line (test games only).
-inline constexpr std::uint64_t kSlowTickUs = 50'000;
+// A tick this long or longer is logged on its own line (test games only:
+// 10 ms, so that a round spread over frames is still seen; 50 ms until
+// 2026-12-24).
+inline constexpr std::uint64_t kSlowTickUs = 10'000;
 
 class Perf {
 public:
@@ -115,6 +135,8 @@ public:
   // Game thread: the tick's section `section` begins (0: the tick begins,
   // -1: it ends); the time since the last mark goes to the section before.
   void Mark(int section);
+  // Game thread: microseconds since the tick began (0: no tick running).
+  float TickUs() const;
   // Game thread: a count for this tick (the last one given wins).
   void Note(TickNote note, std::int32_t value);
   // A test game (tandem.ini `test = on`): each tick of kSlowTickUs or more
@@ -150,8 +172,8 @@ private:
   // it ends: a section marked twice in a tick counts once, its parts summed.
   std::array<std::uint64_t, kTickSectionCount> m_tickUs{};
   std::array<bool, kTickSectionCount> m_tickMarked{};
-  std::array<std::int32_t, static_cast<std::size_t>(TickNote::Count)> m_notes{-1, -1, -1, -1,
-                                                                              -1, -1, -1, -1};
+  std::array<std::int32_t, static_cast<std::size_t>(TickNote::Count)> m_notes{
+      -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
   void EndTick(std::uint64_t now, bool ended);
   bool m_slowTicks{false};
   std::uint64_t m_slowLoggedUs{};
