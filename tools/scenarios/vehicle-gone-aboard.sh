@@ -5,7 +5,7 @@
 # of a vehicle that was no more). RECORD names another vehicle (a bike has
 # its rider's seat only: pillion-bike-gone).
 ensure join
-peer host --mode drive --drive-seconds 600 --body male --vehicle "${RECORD:-Vehicle.v_standard25_mahir_supron_player}"
+peer host --mode drive --drive-radius 12 --drive-speed 0 --drive-seconds 900 --body male --vehicle "${RECORD:-Vehicle.v_standard25_mahir_supron_player}"
 expect 'in the session as player' 30
 expect 'player 1: seated in seat_front_left' 30
 cmd god on
@@ -20,8 +20,17 @@ armed() {
   expect_value "$vstate" = 0
   reject 'watchdog: game thread silent'
 }
+# home: our V at the test field again, whatever loading screens lie between
+# (raw, the engine drops it at the world's origin, 2 km off).
+home() {
+  mark
+  cmd teleport home
+  expect 'teleport: settled at -91[0-9]' 120
+  await_value theirs '~' ' seat_front_left ' 60 mounted puppet
+}
 ride() {
-  expect 'player 1: seated in seat_front_left' 60
+  # (the partner's next copy may be there before we ask: read, not waited for)
+  await_value theirs '~' ' seat_front_left ' 60 mounted puppet
   cmd vehicle ride
   expect "vehicle ride: in player 1's car, seat seat_" 10
   await_value vstate = 3 15 vstate
@@ -34,24 +43,18 @@ expect 'aboard: the vehicle our V is in goes: our V is let out first' 5
 armed deleted
 reject 'aboard: our V seated in no vehicle'
 reject 'vehicle camera guard: V.s vehicle state changed with no vehicle'
-cmd teleport home
-pause 3 # settle: the partner's vehicle near again
-mark
+home
 ride
 mark
 cmd vehicle gone raw
 expect 'vehicle gone: raw true, our V in a copy of ours true, its state 3' 5
 expect 'aboard: our V seated in no vehicle \(state 3 ' 30
 expect 'aboard: our V is on its feet again \(state 0\)' 15
-# (the engine drops it at the world's origin)
-cmd teleport home
-pause 5 # settle: the ground streams in
+home
 armed raw
 # The same with its weapon out in the seat (seated combat, 2): bringing V
 # back changes that state too with no vehicle under it, where the guard acts.
-cmd teleport home
-pause 3 # settle: the partner's vehicle near again
-mark
+home
 ride
 cmd wheels draw
 await_value vstate = 2 15 vstate
@@ -60,7 +63,6 @@ cmd vehicle gone raw
 expect 'vehicle gone: raw true, our V in a copy of ours true, its state 2' 5
 expect 'aboard: our V is on its feet again \(state 0\)' 30
 expect 'vehicle camera guard: V.s vehicle state changed with no vehicle under it' 5
-cmd teleport home
-pause 5 # settle: the ground streams in
+home
 armed combat
 cmd god off
