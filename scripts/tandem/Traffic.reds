@@ -2487,7 +2487,7 @@ public class TandemTraffic {
           this.Yield(car, body, afoot);
           let signals = this.SignalsOf(car, body);
           this.Said(car, body);
-          this.Send(car.id, body.GetWorldPosition(), car.turn, car.velocity, signals);
+          this.Send(car.id, body.GetWorldPosition(), car.turn, TandemClock.RealVelocity(this.m_game, car.velocity), signals);
           if step == 2 {
             ArrayPush(this.m_nearBodies, body);
             ArrayPush(this.m_nearIds, car.id);
@@ -2505,7 +2505,9 @@ public class TandemTraffic {
     car.y = at.Y;
     car.z = at.Z;
     car.turn = body.GetWorldOrientation();
-    car.velocity = TandemClock.RealVelocity(this.m_game, body.GetLinearVelocity());
+    // (The physics' own: a hand-over puts it on a body, whose world may run
+    // at full speed; each stream says it in real time, RealVelocity.)
+    car.velocity = body.GetLinearVelocity();
     car.lane = body.IsCrowdVehicle();
     car.crowdParked = body.IsVehicleParked();
     car.path = IsDefined(body as AVObject);
