@@ -958,10 +958,11 @@ public class TandemWheelsSync {
     if named == 0u || TandemWheels.IsStreet(named) {
       return 0;
     }
-    let id = shooter.GetEntityID();
-    let proxy = system.NpcOfProxy(id);
-    let runs = proxy != 0u ? TandemRegions.OwnerOf(proxy) : this.m_you;
-    return TandemCombatRules.NpcShotOnCar(runs, TandemWheels.OwnerOf(named), this.m_you, proxy != 0u && shots.IsSimulatedHit(hit), proxy == 0u && shots.HandedAway(id));
+    // (Nobody's, a partner's puppet's among them: 0, and the rule counts
+    // nothing: that V's own game tells its hits.)
+    let runs = system.NpcRunBy(shooter.GetEntityID());
+    let ours = runs == this.m_you;
+    return TandemCombatRules.NpcShotOnCar(runs, TandemWheels.OwnerOf(named), this.m_you, !ours && shots.IsSimulatedHit(hit), ours && shots.HandedAway(shooter.GetEntityID()));
   }
 
   // The owner: another player's game hit one of our vehicles.

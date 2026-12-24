@@ -2428,6 +2428,20 @@ public class TandemSystem extends ScriptableSystem {
     return IsDefined(this.m_npcs) && this.m_you != 0u ? this.m_npcs.NpcOf(id) : 0u;
   }
 
+  // Whose game runs that NPC: a live proxy's owner's, ours for any other of
+  // our world, shared yet or not. 0: a V's puppet (an NPCPuppet too), a
+  // proxy whose NPC is dead.
+  public func NpcRunBy(id: EntityID) -> Uint32 {
+    if !IsDefined(this.m_npcs) || this.m_you == 0u || this.PlayerOfPuppet(id) != 0u {
+      return 0u;
+    }
+    if this.m_npcs.IsProxyEntity(id) {
+      let npc = this.m_npcs.NpcOfProxy(id);
+      return npc != 0u ? TandemRegions.OwnerOf(npc) : 0u;
+    }
+    return this.m_you;
+  }
+
   // Guest: a hit of the host's NPC on our V, run by our damage system.
   public func IsForwardedHit(hit: ref<gameHitEvent>) -> Bool {
     return IsDefined(this.m_npcs) && this.m_npcs.IsForwarded(hit);

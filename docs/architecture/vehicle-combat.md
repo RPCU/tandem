@@ -277,6 +277,7 @@ Known: a shot is told as handed away by its shooter and the last 3 s
 (`TandemShots.HandedAway`), so an NPC that turns from a guest to its own
 game's V in a partner's car hurts that car only after 3 s: one hit too few,
 never two.
+Two Vs shot at in one car: each game's hits have their own 15 points.
 
 ## Passenger combat in a partner's car copy
 
