@@ -254,6 +254,48 @@ public class TandemVmTestRealStreet {
     TandemVmTestRealStreet.HandedOver(10);
   }
 
+  // Our eight parked cars, shared; the host comes with its own at the same
+  // places, all at once, and ours, asked to go, are there for `frames` more.
+  // No car of the host's that had a body is long without.
+  private static func OursSlowToLeave(frames: Int32) -> Void {
+    TandemBenchEngine.DisposeAfter(frames);
+    let host = TandemBench.Partner("Pana", true);
+    let system = VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let still = new Vector4(0.0, 0.0, 0.0, 0.0);
+    TandemBench.PartnerAt(host, new Vector4(900.0, 0.0, 0.0, 1.0), 0.0, still);
+    let i = 0;
+    while i < 8 {
+      system.Traffic().VmTestLive(VmTraffic.Parked(8300ul + Cast<Uint64>(i), new Vector4(8.0 * Cast<Float>(i) - 28.0, 9.0, 0.0, 1.0)));
+      i += 1;
+    }
+    VmBench.Seconds(6.0);
+    TandemBench.PartnerAt(host, new Vector4(15.0, 0.0, 0.0, 1.0), 0.0, still);
+    i = 0;
+    while i < 8 {
+      TandemBench.PartnerCar(host, t"Vehicle.Test", new Vector4(8.0 * Cast<Float>(i) - 28.0, 9.0, 0.0, 1.0), 0.0, still, 1);
+      VmBench.Frames(TandemVmRoll(4));
+      i += 1;
+    }
+    VmBench.Seconds(12.0);
+    let gap = VmBench.LongestGap();
+    TandemNative.Log(s"longest without a body: \(gap) s, ours \(frames) frames to go");
+    TandemVmAssert(gap <= 0.5, s"a car of the host's \(gap) s without a body, ours \(frames) frames to go");
+  }
+
+  public static func TestOursSlowToLeave1() -> Void {
+    TandemVmTestRealStreet.OursSlowToLeave(1);
+  }
+
+  public static func TestOursSlowToLeave15() -> Void {
+    TandemVmTestRealStreet.OursSlowToLeave(15);
+  }
+
+  public static func TestHostileOursSlowToLeave() -> Void {
+    TandemBench.ReliableLag(150.0);
+    TandemBench.NetBetweenNatives(3);
+    TandemVmTestRealStreet.OursSlowToLeave(60);
+  }
+
   // The host leaves its parked cars to us, goes, and comes back three times
   // with its own at the same places: ours stood on bodies we had made.
   public static func TestTheirCarsLeftToUs() -> Void {

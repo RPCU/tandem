@@ -47,6 +47,7 @@ public native class TandemBench extends IScriptable {
 public native class TandemBenchEngine extends IScriptable {
   public static native func Frozen() -> Bool
   public static native func Feature(name: String, on: Bool) -> Void
+  public static native func DisposeAfter(frames: Int32) -> Void
 }
 
 @addMethod(TandemSystem)
@@ -90,6 +91,10 @@ public func VmKnows(id: Uint32) -> Bool {
 }
 
 public class VmMissing {
+  // Those that had a body here once, and the longest any of them was
+  // without one after (seconds).
+  public let had: array<Uint32>;
+  public let longest: Double;
   public let ids: array<Uint32>;
   public let since: array<Double>;
 }
@@ -207,6 +212,12 @@ public abstract class VmBench {
 
   // Each vehicle the session shows us near our V has its body here within
   // 10 s, and no car of ours stays that the session forgot.
+  // The longest a car of another game that had a body here was without.
+  public static func LongestGap() -> Float {
+    let missing = TandemVmGet("missing") as VmMissing;
+    return IsDefined(missing) ? Cast<Float>(missing.longest) : 0.0;
+  }
+
   private static func CheckStreet() -> Void {
     let system = VmBench.System();
     let traffic = system.Traffic();
@@ -229,9 +240,15 @@ public abstract class VmBench {
     for car in cars {
       let at = new Vector4(car.x, car.y, car.z, 1.0);
       let id = car.id;
+      if IsDefined(traffic.VmBodyOf(id)) && !ArrayContains(missing.had, id) {
+        ArrayPush(missing.had, id);
+      }
       if Vector4.Distance(at, here) < 80.0 && !IsDefined(traffic.VmBodyOf(id)) {
         let known = ArrayFindFirst(missing.ids, id);
         let from = known >= 0 ? missing.since[known] : now;
+        if ArrayContains(missing.had, id) && now - from > missing.longest {
+          missing.longest = now - from;
+        }
         if now - from > 10.0d {
           VmBench.Found(s"vehicle \(id) of player \(TandemStreet.RunBy(id)) has no body here for 10 s");
         }

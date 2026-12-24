@@ -13,6 +13,7 @@
 
 #include <RedLib.hpp>
 
+#include <map>
 #include <set>
 #include <string>
 
@@ -21,6 +22,7 @@ std::set<std::string, std::less<>> &Off() {
   static std::set<std::string, std::less<>> off;
   return off;
 }
+int g_refusals{}; // DisposeAllowed
 bool g_frozen = false;
 } // namespace
 
@@ -56,10 +58,19 @@ bool QuestFreezeOverflowed() { return false; }
 bool QuestFrozen() { return g_frozen; }
 std::string QuestFreezeReport() { return g_frozen ? "on" : "off"; }
 
-// The dispose gate on, every scene quiet: a body asked to go goes on the next
-// frame (RunDisposals, wheels_natives.cpp, runs as it is: TandemBench.Frame).
+// The dispose gate on: a body asked to go goes on the next frame
+// (RunDisposals, wheels_natives.cpp, runs as it is: TandemBench.Frame), or
+// once its scene has refused it as often as a test says (DisposeAfter).
 bool DisposeGateOn() { return true; }
-bool DisposeAllowed(void *, bool) { return true; }
+bool DisposeAllowed(void *entity, bool) {
+  if (g_refusals <= 0)
+    return true;
+  static std::map<void *, int> s_refused;
+  if (++s_refused[entity] <= g_refusals)
+    return false;
+  s_refused.erase(entity);
+  return true;
+}
 bool EntityDetached(void *) { return false; }
 int MarkIfCrowdAgent(void *) { return 0; }
 bool TeleportPending(std::uint64_t) { return false; }
@@ -77,6 +88,9 @@ struct TandemBenchEngine : Red::IScriptable {
       tandem::plugin::engine::FeatureOff(name.c_str(), "the test's");
   }
 
+  // A body asked to go is there for `frames` more.
+  static void DisposeAfter(std::int32_t frames) { g_refusals = frames; }
+
   RTTI_IMPL_TYPEINFO(TandemBenchEngine);
   RTTI_IMPL_ALLOCATOR();
 };
@@ -85,4 +99,5 @@ struct TandemBenchEngine : Red::IScriptable {
 RTTI_DEFINE_CLASS(bench::TandemBenchEngine, "TandemBenchEngine", {
   RTTI_METHOD(Frozen);
   RTTI_METHOD(Feature);
+  RTTI_METHOD(DisposeAfter);
 });
