@@ -223,7 +223,11 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   `ArrayContains(f(), x)`, `ArraySize(f())`, `f()[i]` or
   `GetWorldPosition().X` from some other variable: the police forgot
   every remote V's level on the tick it was learnt (2026-11-21;
-  `tools/scripts-temporaries.py`).
+  `tools/scripts-temporaries.py`). Same for a struct, array or handle
+  passed to a `script_ref<>` from a call or a cast:
+  `EntityID.ToHash(npc.GetEntityID())` hashed some other id, and the NPC
+  share admitted every NPC as new on every round (2026-12-23;
+  research `re.md` §13.453).
 - **No `c ? w : null` into a wref**: write the if
   (`let e: wref<T> = null; if c { e = w; }`). redscript emits that `null` bare, and the VM
   releases the wref's old object as a strong reference: in a loop it freed

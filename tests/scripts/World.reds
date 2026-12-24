@@ -129,8 +129,10 @@ public class VmNpcList {
   public let npcs: array<ref<VmNpc>>;
 }
 
-// The NPCs placed within range of this object, still in the scene (vanilla
-// asks the targeting system, which finds nothing in a scene).
+// The NPCs placed within range of this object, still in the scene and the
+// body their id has (one placed again under its id replaces it), unless a
+// test keeps one out of the list (vmUnlisted). Vanilla asks the targeting
+// system, which finds nothing in a scene.
 @replaceMethod(GameObject)
 public final func GetNPCsAroundObject(opt range: Float) -> array<ref<NPCPuppet>> {
   let found: array<ref<NPCPuppet>>;
@@ -141,7 +143,9 @@ public final func GetNPCsAroundObject(opt range: Float) -> array<ref<NPCPuppet>>
   let here = this.GetWorldPosition();
   for npc in placed.npcs {
     let there = npc.GetWorldPosition();
-    if IsDefined(GameInstance.FindEntityByID(GetGameInstance(), npc.GetEntityID())) && (range <= 0.0 || Vector4.Distance(here, there) <= range) {
+    let id = npc.GetEntityID();
+    let current = GameInstance.FindEntityByID(GetGameInstance(), id);
+    if !npc.vmUnlisted && current == npc && (range <= 0.0 || Vector4.Distance(here, there) <= range) {
       ArrayPush(found, npc);
     }
   }
@@ -378,6 +382,8 @@ public func VmSetKiller(killer: ref<Entity>) -> Void {
 // An NPC: what our scripts read of one.
 public class VmNpc extends NPCPuppet {
   public let vmRecord: TweakDBID;
+  // Kept out of GetNPCsAroundObject (one the targeting system does not list).
+  public let vmUnlisted: Bool;
 
   // Its blood pool setting, as SetBloodPuddleSettings' event sets it.
   public func VmBloodPool(on: Bool) -> Void {

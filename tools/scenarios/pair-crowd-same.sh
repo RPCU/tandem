@@ -12,13 +12,18 @@
 # missing on the other in lists 2 s apart or more fails, with the reasons
 # the lists give: the owner's own unshared one (held back soon in sight,
 # unlisted crowd, the budget, unplaced…) or the other's proxy (no body,
-# loading, put off). WHERE: a fixture (default kabuki-east-road); APART:
-# metres between the Vs (default 12).
+# loading, put off). Lists with the Vs not linked (over 150 m apart) are
+# not compared; fewer compared than LISTS fails. The partner's move APART m
+# ahead is listed through, as a player would see it. WHERE: a fixture
+# (default kabuki-east-road); APART: metres between the Vs (default 12);
+# pair-crowd-night sets the session up (night, rain) and runs the rest.
 # To look at: the same passers-by and cars on both screens.
-ensure host
-at "${WHERE:-kabuki-east-road}"
+if [ -z "${crowd_ready:-}" ]; then
+  ensure host
+  at "${WHERE:-kabuki-east-road}"
+  partner_join
+fi
 read -r hx hy hz hyaw <<<"$(spot "${WHERE:-kabuki-east-road}")"
-partner_join
 pmark
 mark
 # lists N: both games' NPCs and cars, N times, about 1.5 s apart.
@@ -39,6 +44,8 @@ lists 8
 read -r px py pyaw < <(awk -v x="$hx" -v y="$hy" -v w="$hyaw" -v d="${APART:-12}" 'BEGIN { r = w * atan2(1, 1) / 45; printf "%.2f %.2f %.1f\n", x - sin(r) * d, y + cos(r) * d, w + 180 }')
 from=$(psettled_lines)
 pcmd teleport "$px $py $hz $pyaw"
+# Listed through the move: its people and cars as a player sees them come.
+lists 8
 await_settled partner "$from" "" "" "" 60 >/dev/null || fail "the partner's V did not settle ${APART:-12} m from ours within 60 s"
 # Each V turned to the other where they stand.
 query here position
@@ -61,12 +68,12 @@ mkdir -p "$out"
 since >"$out/host-lists.log"
 psince >"$out/partner-lists.log"
 status=0
-python3 tools/npc-compare.py "$out/host-lists.log" "$out/partner-lists.log" --near 30 --persist 2 >"$out/compare-npcs.txt" 2>&1 || status=$?
-grep -E '^(== all|== one-sided|  lasting)' "$out/compare-npcs.txt" | sed 's/^/  /' || true
+python3 tools/npc-compare.py "$out/host-lists.log" "$out/partner-lists.log" --near 30 --persist 2 --min-lists "${LISTS:-40}" >"$out/compare-npcs.txt" 2>&1 || status=$?
+grep -E '^(== all|== compared|== one-sided|== fewer|  lasting)' "$out/compare-npcs.txt" | sed 's/^/  /' || true
 cstatus=0
-python3 tools/street-compare.py "$out/host-lists.log" "$out/partner-lists.log" --near 30 --persist 2 >"$out/compare-street.txt" 2>&1 || cstatus=$?
-grep -E '^(== missing|  lasting)' "$out/compare-street.txt" | sed 's/^/  /' || true
-[ "$status" = 0 ] || fail "people drawn on one game only for 2 s or more within 30 m of a V: $(grep -m1 '^  lasting' "$out/compare-npcs.txt" | sed 's/^  lasting: //')"
-[ "$cstatus" = 0 ] || fail "cars drawn on one game only for 2 s or more within 30 m of a V: $(grep -m1 '^  lasting' "$out/compare-street.txt" | sed 's/^  lasting: //')"
+python3 tools/street-compare.py "$out/host-lists.log" "$out/partner-lists.log" --near 30 --persist 2 --min-lists "${LISTS:-40}" >"$out/compare-street.txt" 2>&1 || cstatus=$?
+grep -E '^(== compared|== missing|== fewer|  lasting)' "$out/compare-street.txt" | sed 's/^/  /' || true
+[ "$status" = 0 ] || fail "people: $(grep -m1 -E '^(  lasting|== fewer)' "$out/compare-npcs.txt" | sed -E 's/^(  lasting: |== )//') (one-sided 2 s or more within 30 m of a V, or too few lists compared)"
+[ "$cstatus" = 0 ] || fail "cars: $(grep -m1 -E '^(  lasting|== fewer)' "$out/compare-street.txt" | sed -E 's/^(  lasting: |== )//') (missing 2 s or more within 30 m of a V, or too few lists compared)"
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

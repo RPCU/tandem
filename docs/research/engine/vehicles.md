@@ -1879,3 +1879,76 @@ held no weapon, melee 0`, every report). [2.51-offline]
   shared by two events, is not asked for (`radio song unmatched`, with
   the key). To see in game: `pair-radio-point`, the partner's "asked for
   the driver's song mus_radio_…" and "moved to their point". [2.51-offline]
+
+### 13.451 The engine moves what it drives kinematically in PreBuckets, before what rides it is placed (2026-12-23, the 2.50 and 2.51 exes read with `tools/re` (disassembly, Ghidra); not run)
+
+- **Who registers in PreBuckets** (group 3): the calls of the group
+  registrar (UpdateRegistrar's RegisterGroupUpdate, address-library hash
+  4259268103: 2.50 `0x1420B5370`, 2.51 `0x140E068D0`; arguments: the
+  registrar, the group in `dl`, the system's class, the name, the callback, 0) with `mov dl, 3`, on both exes: `[U]/vehicleMoveSystem/Update`,
+  `TransformAnimator/OnTick`, `DeviceSystem/TickDeviceVisibility`,
+  `EffectorSystem/Tick`, `EnvironmentDamageSystem/Components`,
+  `EnvironmentSystem/Tick`, `FunctionalTests/OnPreWorldTick`,
+  `GuardAreaManager/UpdateCombatConditions`, `PlayerSystem/Tick`,
+  `QuestsSystem/Tick`, `ShootingAccuracySystem/Components`,
+  `SOSystem/Update`, `TransformsHistorySystem/Components`,
+  `TweakActionSystem/PreBuckets`, `VisionModeSystem/Tick`,
+  `WeatherSystem/Tick`; a bucket update `ProjectileSystem/TickPreBuckets`.
+  In PreRenderUpdate (11): `EntityVisualController_Update`,
+  `RuntimeSystemRendering/AttachPendingProxies`, `SceneSystem_Tick`,
+  `EntityStubSystem/Update` and others. [2.5-static] [2.51-offline]
+- **`vehicleMoveSystem`** (RTTI class, 0x90 bytes, vtable `0x1432803D8` on
+  2.50): its `OnRegisterUpdates` (slot +0x108, `0x141908B74`) registers
+  `[U]/vehicleMoveSystem/Update` in group 3 (`0x1421C8990`, `mov dl, 3`);
+  the callback calls its slot +0x200 (`0x140BF11D4`) with the frame's
+  delta, which walks its vehicles (entries keyed by entity id, about 0x9E0
+  bytes each) and moves each along its path (`0x142BAB628`). Whether that
+  path ends in the kinematic move (2933986803, §13.141) was not followed.
+  [2.5-static]
+- **What follows**: the engine's own movers (scripted vehicle paths,
+  transform animators: lifts, moving platforms) run before the buckets
+  (Vehicle, Character, AttachedObject, §13.229), where what is mounted to
+  them is placed, so V riding one is placed against this frame's pose. Our
+  script tick moves a copy in PostBuckets, after the buckets: the car is
+  drawn where it was moved, V and the camera on its head where the car
+  was a frame before (inferred, not measured: the camera watch,
+  `docs/architecture/vehicles.md` "The ride's frame", measures it). The
+  updates of group 3 run as jobs beside each other on worker threads
+  (§13.229), `vehicleMoveSystem/Update` among them with its vehicles'
+  physics: a move from an update of ours there is what the engine does
+  itself. [2.5-static]
+
+### 13.470 A passenger may scan and quickhack: nothing in 2.51's scripts, TweakDB or input files refuses it (2026-12-24, `final-2.51.reds`, `tweakdb_ep1.bin` and the install's `r6/config/inputContexts.xml` read; seen in game the same night)
+
+- **Keys.** The contexts `VehiclePassenger` and `VehicleCombat` (leaning
+  out) both include `VisionActions` (`VisionHold`, `VisionToggle`, `Ping`).
+  The input machine's `vehiclePassengerContext.transitionTo` and
+  `vehicleCombatContext.transitionTo` hold `allUIContexts` (TweakDB
+  `playerStateMachineInputContext.<state>.transitionTo`, an array of
+  strings), as the driver's do; `UiQuickHackPanelContextDecisions` refuses
+  only the vehicle states 1 (driving) and 6 (driver combat), which have
+  contexts of their own, and gives `UI_QuickHackPanelLocomotion`, without
+  `Exit`: the key that accepts a hack (F, X on a pad) leaves the car only
+  when no panel is open. [2.51-offline]
+- **Restrictions.** The scanner is stopped by a status effect tagged
+  `NoScanning` (`UpdateNoScanningRestriction`), the panel by one tagged
+  `NoQuickHacks` or a scene tier of 3 to 5
+  (`QuickhackModule.IsQuickhackBlockedByScene`); a seat's own
+  (`SetVehicleStatusEffects`: `DriverCombatFirearms`,
+  `DriverCombatBikeWeapons`, `NoWeapons`; `Firearms` while leaning out,
+  §13.432) carry neither tag. [2.51-offline]
+- **Lists.** `ScriptedPuppet` and `Device` build theirs without asking
+  about a seat; `VehicleComponentPS.GetQuickHackActions` leaves out Take
+  Control for a V in any vehicle, needs `Intelligence_Right_Milestone_1` and
+  `player.vehicleQuickHacks.maxRange` (100 m) for the rest. [2.51-offline]
+- **Time.** `TimeDilationFocusModeDecisions.ShouldActivate` refuses only the
+  vehicle state 4 (getting in or out): a passenger's scanner slows the world
+  to 0.03 and V to 0.1 as on foot. [2.51-offline]
+- **In game** (2026-12-24 00:39, a passenger in a partner's standing car
+  copy, `tools/pilot` holding Tab and pressing F): the scanner opened, and
+  three programs of the panel uploaded one after the other to an NPC 11.5 m
+  ahead through the windscreen; the world at 0.03 meanwhile. The
+  scanner's target was the NPC, while `GetLookAtObject(player, false,
+  false)` answered V's own car at 0.52 m, and with line of sight and
+  transparent things ignored (`true, true`) nothing. A side window, a
+  moving car, a car or a camera as the target: not seen. [2.51-tested]

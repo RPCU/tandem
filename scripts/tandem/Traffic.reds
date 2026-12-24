@@ -1066,7 +1066,13 @@ public class TandemTraffic {
     if !IsDefined(pair) || !TandemTrafficRules.Paired(owns, Vector4.Distance(here, this.Spot(pair)), pair.claimed) {
       return false;
     }
+    this.Unyield(car);
     this.TakeAsBody(pair, body);
+    // Ours keeps no body: the body is the pair's now. Kept, LeaveSpawned
+    // left it over as ours as it left the share, and the leftovers removed
+    // the pair's proxy body once out of sight; the pair's check spawned it
+    // again 3 s later (riderec2, 2026-12-23).
+    car.body = EntityID.FromHash(0ul);
     TandemNative.Log(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) of ours is vehicle \(pair.id) of player \(TandemStreet.RunBy(pair.id)) at its spot: left to that game's, our body its proxy now");
     return true;
   }

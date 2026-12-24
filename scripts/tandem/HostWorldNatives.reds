@@ -140,7 +140,10 @@ public native class TandemWorldOverlay extends IScriptable {
   public static native func RecordLedgerCount() -> Int32
   public static native func RecordLedgerLine(index: Int32) -> String
   // Beside tandem.ini; every one read at a load (true: one waits).
+  // RecordWrite posts it to the plugin's writer thread (the 5 s writes);
+  // RecordWriteNow waits for it (a leave), at most 3 s.
   public static native func RecordWrite() -> Bool
+  public static native func RecordWriteNow() -> Bool
   public static native func RecordLoad() -> Bool
   public static native func RecordPending() -> Bool
   // A load inside the session, once the trip home has said whose our V is:

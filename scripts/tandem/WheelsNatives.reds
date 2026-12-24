@@ -70,6 +70,25 @@ public native class TandemWheels extends IScriptable {
   // ... and whether it can be used in this game (the layout check).
   public static native func CanMove() -> Bool
   public static native func Move(vehicle: ref<Entity>, position: Vector4, orientation: Quaternion, seconds: Float) -> Bool
+  // The ride's frame (vehicles.md, "The ride's frame"), test switches: the
+  // early move of the car our V rides in that another game drives (false:
+  // it cannot run), the car and its owner every tick (null: none), whether
+  // this frame's early move moved it and how far a point is from where it
+  // moved it (-1.0: it did not); the camera watch, its car every tick, and
+  // the reports.
+  public static native func RideEarly(on: Bool) -> Bool
+  public static native func RideEarlyIs() -> Bool
+  public static native func RideEarlyFor(vehicle: ref<Entity>, owner: Uint32) -> Void
+  public static native func RideMovedEarly(vehicle: ref<Entity>) -> Bool
+  public static native func RideEarlyMiss(vehicle: ref<Entity>, at: Vector4) -> Float
+  public static native func RideEarlyReport() -> String
+  public static native func CameraWatch(on: Bool) -> Bool
+  public static native func CameraWatchCar(vehicle: ref<Entity>) -> Void
+  public static native func CameraReport() -> String
+  public static native func CameraDump(frames: Int32) -> Bool
+  // (test: "vehicle ride record SECONDS") the remote car's drawing and its
+  // states to recordings/ride-HHMMSS.csv (false: one runs).
+  public static native func RideRecord(seconds: Float) -> Bool
   // The engine's kinematic state for a vehicle Move drives (on: a kinematic
   // body, put where told; off: its physics its own again), whether it can
   // be used here, and whether a body is in it now.
@@ -173,6 +192,11 @@ public native class TandemWheels extends IScriptable {
   public static native func RollSeconds() -> Float
   public static native func RamFlags(speed: Float, crowd: Bool) -> Int32
   public static native func CollisionOurs(copy: Bool, weDrive: Bool, partnerDrives: Bool) -> Bool
+  // Our V in a seat, not the wheel, of a vehicle a partner drives (`driver`)
+  // or whose body is a player's copy (`owner`); 0: none (SeatHacks.reds).
+  public static native func RidesWithPartner(session: Bool, seated: Bool, driving: Bool, driver: Uint32, owner: Uint32) -> Bool
+  // The scanner's target then: 0 what the look finds, 1 the panel's kept, 2 none.
+  public static native func SeatTargetOf(found: Bool, panel: Bool, there: Bool, metres: Float, lost: Float) -> Int32
   // A dent (or a part lost) seen on a body: how far from its owner's grid;
   // 0 nothing, 1 our dents to say, 2 our part to say, 3 put back to its
   // owner's after DentWait seconds, 4 a part lost here only.

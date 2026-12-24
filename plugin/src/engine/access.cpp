@@ -26,6 +26,7 @@
 #include "radio_song.hpp"
 #include "ragdoll.hpp"
 #include "rarity.hpp"
+#include "ride_frame.hpp"
 #include "riders.hpp"
 #include "scenelook.hpp"
 #include "scenes.hpp"
@@ -81,6 +82,8 @@ constexpr std::string_view kOrder[] = {
     feature::kDisposeGate,
     feature::kTrace,
     feature::kVehicleMove,
+    feature::kRideFrame,
+    feature::kEngineTime,
     feature::kBodySlots,
     feature::kCrowdSpawners,
     feature::kRagdoll,
@@ -362,6 +365,7 @@ void CheckAccess() {
   CheckWorldState();
   CheckWorkspots();
   CheckVehicleMove();
+  CheckRideFrame();
   CheckPhysics();
   CheckDismembermentGuard();
   CheckSlideGuard();

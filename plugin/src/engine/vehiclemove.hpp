@@ -59,4 +59,20 @@ bool VehiclePhysicsReady(RED4ext::ent::Entity *entity);
 // deletions wait (Entities.reds, RunDisposals). Any thread.
 void NoteTeleport(std::uint64_t entityHash);
 bool TeleportPending(std::uint64_t entityHash);
+
+// (the camera watch, ride_frame.cpp) Where the car's rigid body (+0x2D8,
+// its transform at +0x150) and its runtime data (+0x5F0, +0x10) have it, in
+// the world: each read as fixed point (a WorldPosition, as the move writes
+// it) and as floats, the one within 50 m of `nearAt` (where it is drawn)
+// taken, its form in `bodyForm`/`runtimeForm` ('f' fixed, 'v' floats, '-'
+// neither). Raw reads with no lock: a probe's numbers, never a decision.
+// False: not a vehicle of the measured class with a body.
+// (test: the ride record) the forward speed (m/s) and its share of top speed
+// in the vehicle's runtime data (+0xC8, +0xCC: what the runtime velocity
+// setter writes, read in the exe, not run). Raw reads with no lock: a
+// probe's numbers, never a decision. False: not a vehicle of the measured
+// class with a body and runtime data.
+bool VehicleRuntimeSpeed(RED4ext::ent::Entity *entity, float &forward, float &share);
+bool VehicleInnerPositions(RED4ext::ent::Entity *entity, const float nearAt[3], float body[3],
+                           float runtime[3], char &bodyForm, char &runtimeForm);
 } // namespace tandem::plugin::engine

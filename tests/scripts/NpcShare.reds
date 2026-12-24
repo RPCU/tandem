@@ -160,6 +160,21 @@ public abstract class VmStubsNpcShare {
     return dead && distance < 120.0;
   }
 
+  // npcs::Unlisted (regions::kRadius 60, kUnlistedReach 12, kUnlistedFar 8).
+  public static func TandemNpcRules_Unlisted(ours: Bool, candidate: Bool, distance: Float, nearestOther: Float, farTaken: Int32) -> Int32 {
+    if ours {
+      return distance <= 60.0 ? 1 : 0;
+    }
+    if !candidate {
+      return 0;
+    }
+    let nearest = nearestOther >= 0.0 ? MinF(distance, nearestOther) : distance;
+    if nearest <= 12.0 {
+      return 1;
+    }
+    return nearest <= 60.0 && farTaken < 8 ? 2 : 0;
+  }
+
   // npcs::KillerOf, as core has it.
   public static func TandemNpcRules_KillerOf(named: Uint32, namedOurV: Bool, you: Uint32, guestBy: Uint32, guestAgo: Float, ownAgo: Float) -> Uint32 {
     let own = ownAgo >= 0.0;
@@ -316,6 +331,19 @@ public func VmTestShare(now: Float) -> Void {
   this.m_you = 1u;
   this.m_now = now;
   this.Share();
+}
+
+// One the targeting system does not list, held between refreshes as
+// RefreshUnlisted holds it (its refresh ran this round).
+@addMethod(TandemNpcs)
+public func VmTestHoldUnlisted(npc: ref<NPCPuppet>) -> Void {
+  ArrayPush(this.m_unlisted, npc);
+}
+
+// A rider of one of our shared cars, held as RefreshSeated holds it.
+@addMethod(TandemNpcs)
+public func VmTestHoldRider(npc: ref<NPCPuppet>) -> Void {
+  ArrayPush(this.m_seatedRiders, npc);
 }
 
 public class TandemVmTestNpcShare {
@@ -493,6 +521,90 @@ public class TandemVmTestNpcShare {
     TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;2 Character.Other at 5 0 0;3 Character.Other at 305 0 0;", "announced again");
     npcs.VmTestShare(1.3);
     TandemVmEqualStr(TandemVmGetStr("gone"), "1 0 by 0;2 0 by 0;", "kept once it stays");
+  }
+
+  // An unlisted NPC the street spawns again under its entity id between two
+  // refreshes: the round sees its new body once, never the detached one
+  // beside it (optics-46: npc 260 sampled on both, its phone flickering).
+  public static func TestUnlistedRespawned() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let old = VmScene.Npc(9121ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    old.vmUnlisted = true;
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestShare(1.0);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "", "unlisted, not held yet");
+    npcs.VmTestHoldUnlisted(old);
+    npcs.VmTestShare(1.1);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;", "held: announced");
+    let again = VmScene.Npc(9121ul, t"Character.Test", new Vector4(6.0, 0.0, 0.0, 1.0));
+    TandemVmAssert(!old.IsAttached() && again.IsAttached(), "spawned again under its id");
+    npcs.VmTestShare(1.2);
+    TandemVmEqualStr(TandemVmGetStr("states"), "1 at 6 detected 0;", "listed now: its new body once");
+    again.vmUnlisted = true;
+    npcs.VmTestShare(1.3);
+    TandemVmEqualStr(TandemVmGetStr("states"), "1 at 6 detected 0;", "unlisted too: its new body, not the old");
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;", "the same NPC: announced once");
+    TandemVmRemove(again);
+    npcs.VmTestShare(1.4);
+    TandemVmEqualStr(TandemVmGetStr("states"), "", "gone: neither body");
+  }
+
+  // One of ours the targeting system stops listing between two refreshes
+  // (RefreshUnlisted, once a second): kept under its number until the
+  // refresh holds it, its death said under it (boss-220905: Sasquatch,
+  // killed by the test and unlisted at its phase's floor, dropped as npc
+  // 323 and announced again as 331). Out of our region: gone.
+  public static func TestUnlistedKeptBetweenRefreshes() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npc = VmScene.Npc(9123ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let far = VmScene.Npc(9124ul, t"Character.Test", new Vector4(8.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestShare(1.0);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;2 Character.Test at 8 0 0;", "both announced");
+    npc.vmUnlisted = true;
+    far.vmUnlisted = true;
+    TandemVmPlace(far, EntityID.FromHash(9124ul), new Vector4(70.0, 0.0, 0.0, 1.0), 0.0);
+    npcs.VmTestShare(1.1);
+    TandemVmEqualStr(TandemVmGetStr("gone"), "2 0 by 0;", "the near one kept, the one 70 m off gone");
+    npcs.VmTestHoldUnlisted(npc);
+    npcs.VmTestShare(1.2);
+    TandemVmEqualStr(TandemVmGetStr("states"), "1 at 5 detected 0;", "held by the refresh: shared again under its number");
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;2 Character.Test at 8 0 0;", "never announced again");
+    VmScene.Pools().Set(npc.GetEntityID(), gamedataStatPoolType.Health, 0.0);
+    npc.VmSetKiller(player);
+    npcs.VmTestShare(1.3);
+    TandemVmEqualStr(TandemVmGetStr("gone"), "2 0 by 0;1 1 by 1;", "its death under its number");
+  }
+
+  // The same for a rider of one of our shared cars (RefreshSeated holds it
+  // for half a second).
+  public static func TestRiderRespawned() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let old = VmScene.Npc(9122ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    old.vmUnlisted = true;
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestShare(1.0);
+    npcs.VmTestHoldRider(old);
+    npcs.VmTestShare(1.1);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;", "held: announced");
+    let again = VmScene.Npc(9122ul, t"Character.Test", new Vector4(6.0, 0.0, 0.0, 1.0));
+    npcs.VmTestShare(1.2);
+    TandemVmEqualStr(TandemVmGetStr("states"), "1 at 6 detected 0;", "listed now: its new body once");
+    again.vmUnlisted = true;
+    npcs.VmTestShare(1.3);
+    TandemVmEqualStr(TandemVmGetStr("states"), "1 at 6 detected 0;", "unlisted too: its new body, not the old");
   }
 
   // No more than a receiver's puppet slots hold (npcs::Shares): the farther

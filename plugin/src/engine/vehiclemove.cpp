@@ -245,6 +245,65 @@ bool MoveVehicle(RED4ext::ent::Entity *entity, float x, float y, float z, float 
   return true;
 }
 
+namespace {
+constexpr std::size_t kBodyTransform = 0x150;
+constexpr std::size_t kRuntimePosition = 0x10;
+// What the runtime velocity setter (address-library hash 2951222690) writes
+// from the velocity the kinematic move gives: the forward speed and its
+// share of top speed (read in the 2.50 and 2.51 exes, not run: assumed until
+// checked against a car the game drives).
+constexpr std::size_t kRuntimeForwardSpeed = 0xC8;
+constexpr std::size_t kRuntimeTopSpeedShare = 0xCC;
+constexpr float kInnerNear = 50.f;
+
+// Three coordinates at `at`, fixed point or floats, whichever lies near (`near` is a Windows
+// macro).
+char ReadNear(const std::uint8_t *at, const float nearAt[3], float out[3]) {
+  const auto *bits = reinterpret_cast<const std::int32_t *>(at);
+  const auto *floats = reinterpret_cast<const float *>(at);
+  float fixed[3]{}, plain[3]{};
+  bool fixedNear = true, plainNear = true;
+  for (int i = 0; i < 3; ++i) {
+    fixed[i] = static_cast<float>(bits[i] / 131072.0);
+    plain[i] = floats[i];
+    fixedNear = fixedNear && std::fabs(fixed[i] - nearAt[i]) < kInnerNear;
+    plainNear =
+        plainNear && std::isfinite(plain[i]) && std::fabs(plain[i] - nearAt[i]) < kInnerNear;
+  }
+  const float *pick = fixedNear ? fixed : plainNear ? plain : nullptr;
+  if (!pick)
+    return '-';
+  for (int i = 0; i < 3; ++i)
+    out[i] = pick[i];
+  return fixedNear ? 'f' : 'v';
+}
+} // namespace
+
+bool VehicleInnerPositions(RED4ext::ent::Entity *entity, const float nearAt[3], float body[3],
+                           float runtime[3], char &bodyForm, char &runtimeForm) {
+  bodyForm = runtimeForm = '-';
+  const auto *base = BodyOf(entity);
+  if (!base)
+    return false;
+  const auto *rigid = *reinterpret_cast<const std::uint8_t *const *>(base + kRigidBody);
+  const auto *data = *reinterpret_cast<const std::uint8_t *const *>(base + kRuntimeData);
+  bodyForm = ReadNear(rigid + kBodyTransform, nearAt, body);
+  runtimeForm = ReadNear(data + kRuntimePosition, nearAt, runtime);
+  return true;
+}
+
+bool VehicleRuntimeSpeed(RED4ext::ent::Entity *entity, float &forward, float &share) {
+  const auto *base = BodyOf(entity);
+  if (!base)
+    return false;
+  const auto *data = *reinterpret_cast<const std::uint8_t *const *>(base + kRuntimeData);
+  if (!data)
+    return false;
+  forward = *reinterpret_cast<const float *>(data + kRuntimeForwardSpeed);
+  share = *reinterpret_cast<const float *>(data + kRuntimeTopSpeedShare);
+  return true;
+}
+
 bool VehiclePhysicsReady(RED4ext::ent::Entity *entity) {
   auto *cls = VehicleClass();
   if (!cls || !entity || !entity->GetType() || !entity->GetType()->IsA(cls))

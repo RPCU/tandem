@@ -140,7 +140,14 @@ others`. A real popup's close clears both (`OnPopupCloseRequest` sets
   Tests: `tools/game.sh cmd time menu NAME SECONDS` (`wheel`, `hub`, `map`,
   `stash`, `tutorial`, `breach`: the menu's own slow motion set as the game
   sets it, without the menu; `popup`: a stopping tutorial popup up on the
-  blackboard, without its stop; the world speed logged a second in); scenario
+  blackboard, without its stop; the world speed logged a second in);
+  `tools/game.sh cmd time tutorial FACT PATH`: a real one, the game's own
+  popup and stop, up until the player's key (`close_tutorial`: C, Escape),
+  refused unless `test = on` (it sets a quest fact):
+  its quest raises it while `FACT` is 0 and tutorials are on
+  (`base\quest\tutorials.questphase`), else the command writes the onscreen
+  `PATH` to `Popup_Data` as the quest node does (no video); scenario
+  `time-tutorial` (`vehicles_buying_tutorial`, C closes it); scenario
   `time-menus` (each menu at full speed with the mock player in, and the
   host's clock as the mock player hears it at 8 game seconds a second
   while the map is held; if the clock does not follow the world's slow
@@ -166,7 +173,9 @@ others`. A real popup's close clears both (`OnPopupCloseRequest` sets
     gives in single player it gives here.
   - _When_: whenever the game's scanner state slows time, which is only
     while an enemy or a sensor (camera, turret) is in view (its TweakDB
-    flag), never in a vehicle or a takedown, and only while no other
+    flag), never while getting in or out of a vehicle nor in a takedown,
+    never for a V riding with a partner (`vehicle-combat.md`, "Quickhacks
+    from the passenger's seat"), and only while no other
     dilation is on. The quickhack panel adds no slow motion of its own:
     picking a quickhack is the same one.
   - _The scanning V_ keeps the scanner's slow motion on its own screen, as

@@ -106,13 +106,36 @@ message changed, no version bump.
 - **Hands.** Driver combat and a passenger leaning out are the V's own
   weapons: their shots are `Shot` (the puppet's muzzle, report, shells),
   their hits the shooter's game's, as on foot. The pose stream draws the
-  seated body. `VehicleCombat` says which state the V is in (from the
+  seated body; while V aims its own gun from a seat (`SeatCombat` Driver
+  1 or Passenger 2, `pose::AimsByHand`) its arms, shoulders to weapon
+  bones, are read from V's own bones, not their `shadow_*` copies, which
+  rest on the door (`pose::AimArms`, blended over 0.2 s,
+  `pose::kAimBlendSeconds`): the gun points where V's points. A seated
+  puppet's weapon bones are written at the rig's rest grip off the hand,
+  where its own graph would put them 0.42 m away (research `animation.md`
+  §13.454); on foot its graph keeps them. `puppet hands N` (test,
+  `GunProbe.reds`) logs the hands, the weapon slot, the weapon's root and
+  muzzle and the seat. `VehicleCombat` says which state the V is in (from the
   player state machine's `Vehicle` value: Combat 2, Turret 5,
   DriverCombat 6) and with what, for the others' puppets and for the owner
   of the vehicle a gunner sits in. A V that takes a seat in combat with its
   gun out is in the seat's combat at once, as vanilla's `EnteringEvents`
   makes it (`drawnWeapon`). Tests read the mode as a state: `test query
 weapons` (ours as said), `weapons player N` (theirs as heard).
+- **The grip watch** (test = on, `GripWatch.reds`): ten times a second,
+  each other V's puppet's item in `AttachmentSlots.WeaponRight`
+  (WeaponLeft: the left hand) against its slot component's `RightHand`:
+  over 0.2 m for 0.5 s is `grip watch: player P's item off its right
+hand`; a ranged weapon's muzzle (on the weapon's own bones: where its
+  mesh is drawn) over its reach from the hand (0.35 m for a handgun or a
+  revolver, 1.3 m for a sniper or precision rifle, 1 m else) is `…'s
+muzzle off …`. One reading may lag a moving hand by a frame. Each change
+  of state (on foot, crouched, in a car or on a bike with its seat and
+  mode, the item) logs every position, the WeaponRight slot's with them.
+  It came of a partner's pistol drawn 40 cm from its puppet's hand,
+  leaning out of our car (2026-12-23): the item sat on its WeaponRight
+  slot, and that slot was 0.42 m from the hand (0.08 m on foot), the
+  muzzle 0.44 m (0.26 m). `pair-hand-grip` walks the states.
 - **The vehicle's own weapons** (2.0's mounted guns and missiles, the
   Basilisk's cannon). The game tells every shot to the vehicle
   (`VehicleComponent.OnWeaponShootEvent`, a `VehicleMountedWeaponShootEvent`
@@ -270,6 +293,42 @@ A two-seat car with no seat for a guest is not boarded: the guest follows
 stand-in pistol, `Items.Preset_V_Unity_Cutscene`, when V has none a seat
 takes, as `EnteringCombatEvents` does) and logs the restrictions the V wears; the passenger state is reported as
 `VehicleCombat` mode 2 (`Passenger`).
+
+## Quickhacks from the passenger's seat
+
+A V in any seat but the wheel of a vehicle a partner drives (a car's seat,
+the back of a bike) scans and quickhacks as on foot: the game's own keys,
+panel, costs, upload times and rules, seated or leaning out with its gun.
+2.51's files refuse a passenger nothing (research
+[`vehicles.md`](../research/engine/vehicles.md) §13.470), and the hacks
+reach the partner by the paths of a hack on foot ([`combat.md`](combat.md),
+[`devices.md`](devices.md)): no message is new. Seen in game before what is
+ours below (2026-12-24, a standing car, three uploads on an enemy through
+the windscreen); **what is ours has not run yet** (scenarios
+`pair-seat-hacks`, `pair-seat-hacks-camera`).
+
+Ours, only while our V rides so (`vehiclecombat::RidesWithPartner`: in a
+session, seated, not at the wheel, a partner at it or the body a player's
+copy; `scripts/tandem/SeatHacks.reds`):
+
+- **No slow motion.** The scanner's would be a bubble
+  ([`time.md`](time.md)) around a car that goes on at its driver's speed:
+  the driver's enemies frozen, our own uploads (on the world's time)
+  crawling, and no help to aim, the car moving on.
+- **Our ride is no target**: no panel on it, and the look passes over it to
+  what is beyond. A hack on a partner's car is for a V outside it.
+- **The panel's target stays chosen** over a gap in the look (a pillar of
+  our car, a turn): 1.5 s at most (`kSeatHoldSeconds`), while it stands,
+  within 100 m, and another target looked at takes its place at once. The
+  view is never turned.
+
+A target dead or gone from this game during the upload loses the hack and
+its RAM, as on foot. The tick says which vehicle we ride
+(`PlayerPuppet.m_tandemRide`, never saved), the hooks read it; nothing is
+put on V nor changed in a record, so any way out ends it: out of the seat,
+the wheel taken, the car destroyed, a loading screen, a save loaded, the
+session over. `test query scan` says the scanner, its target, the panel,
+whether time is slowed and whether our V rides so.
 
 ## Bikes, thrown out, bailing out
 
