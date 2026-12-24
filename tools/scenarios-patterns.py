@@ -1241,6 +1241,7 @@ def collect(kept=None):
         except (OSError, ValueError, EOFError, TypeError):
             pass
     sides = collected(reds, cpp)
+    gc.collect()  # (the sources' tokens, which name each other)
     try:
         CACHE.mkdir(parents=True, exist_ok=True)
         part = name.with_suffix(f".{os.getpid()}")
