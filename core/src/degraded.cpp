@@ -413,6 +413,10 @@ constexpr Info kCatalogue[] = {
     {"seat stuck", Degraded, Fallback,
      "the engine would not put a player's puppet in its seat, or not take it out: its body was "
      "built again"},
+    // A guest's clock (net_thread.cpp, Endpoint::ClockUnsure).
+    {"host clock", Degraded, State,
+     "the host's time is a late welcome's, no ping answered yet: what each game shows of the "
+     "other can be seconds old"},
 };
 
 std::size_t OrderOf(std::string_view id) {

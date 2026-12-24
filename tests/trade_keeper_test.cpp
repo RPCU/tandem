@@ -26,37 +26,77 @@ using trade::Seat;
 using Verdict = trade::Keeper::Verdict;
 
 namespace {
-constexpr std::uint64_t kSword = 1, kCoat = 2; // P's, Q's
+// A unique item, as V's bag knows it: its record and its seed. Its running
+// number is no part of it: a new one each time the game makes the item, so no
+// look-up may ask for it (docs/research/engine/loot.md §13.482).
+constexpr std::uint64_t kSeeds = 1000;
+constexpr std::uint64_t kSword = 1 * kSeeds + 7, kCoat = 2 * kSeeds + 7; // P's, Q's
 constexpr proto::PlayerId kQ = 1;
 const std::string kName = "P";
 
-proto::TradeItem Item(std::uint64_t record) {
-  return {.item = {.record = record, .seed = 7, .quantity = 1}};
+proto::TradeItem Item(std::uint64_t key) {
+  return {.item = {.record = key / kSeeds,
+                   .seed = static_cast<std::uint32_t>(key % kSeeds),
+                   .quantity = 1}};
+}
+std::uint64_t KeyOf(const proto::TradeItem &item) {
+  return item.item.record * kSeeds + item.item.seed;
 }
 using Bag = std::map<std::uint64_t, int>;
-void Give(Bag &bag, const proto::TradeOffer &side) {
+// V's own items given back: under their own seed.
+void Back(Bag &bag, const proto::TradeOffer &side) {
   for (const auto &item : side.items)
-    bag[item.item.record] += static_cast<int>(item.item.quantity);
+    ++bag[KeyOf(item)];
+}
+// Items of the other side: one V has already comes in under the next free
+// seed (Trade.reds, NewId), unless `anew` is off.
+void Give(Bag &bag, const proto::TradeOffer &side, bool anew) {
+  for (const auto &item : side.items) {
+    auto key = KeyOf(item);
+    while (anew && bag[key] > 0)
+      ++key;
+    ++bag[key];
+  }
 }
 void Take(Bag &bag, const proto::TradeOffer &side) {
   for (const auto &item : side.items)
-    bag[item.item.record] =
-        std::max<int>(0, bag[item.item.record] - static_cast<int>(item.item.quantity));
+    bag[KeyOf(item)] = std::max(0, bag[KeyOf(item)] - 1);
 }
 bool Covers(Bag bag, const proto::TradeOffer &side) {
   for (const auto &item : side.items)
-    if ((bag[item.item.record] -= static_cast<int>(item.item.quantity)) < 0)
+    if (--bag[KeyOf(item)] < 0)
       return false;
   return true;
 }
+// V's record keeps one item of a record and seed (vrecord.hpp).
+Bag Recorded(Bag bag) {
+  for (auto &[key, count] : bag)
+    count = std::min(count, 1);
+  return bag;
+}
+int CountOf(const Bag &bag, std::uint64_t what) {
+  int count = 0;
+  for (const auto &[key, held] : bag)
+    count += key / kSeeds == what / kSeeds ? held : 0;
+  return count;
+}
+
+// What the two own before, and how the script's look-ups go.
+struct Goods {
+  std::uint64_t p = kSword, q = kCoat; // on the table
+  Bag pBag{{kSword, 1}};               // P's whole V
+  bool finds = true;                   // at a return, P's own item in its bag
+  bool anew = true;                    // Give's
+};
 
 // Q at the host's own table (it never dies), P a guest whose V's record is
 // all that outlives its game.
 struct Model {
-  bool keeps;                      // the keeper, or the game before it
+  bool keeps; // the keeper, or the game before it
+  Goods goods;
   trade::Table table;              // the host's, for its whole session
   Seat q;                          // Q's seat
-  Bag qBag{{kCoat, 1}};            // Q's inventory
+  Bag qBag{{goods.q, 1}};          // Q's inventory
   std::set<proto::TradeId> qHeard; // Q applies a trade once
   std::uint64_t now{1'000'000};
 
@@ -82,7 +122,7 @@ struct Model {
   Record disk;
   // Its own save: the V it had before the session, or, once it was home, the
   // one its record gave it; the record is done with then.
-  Record save{{{kSword, 1}}, {}};
+  Record save{goods.pBag, {}};
   bool waits{}; // the record is on the disk, its V has not taken it
   Record &Kept() { return waits ? disk : save; }
   struct Write {
@@ -97,7 +137,7 @@ struct Model {
   std::deque<proto::Message> toHost, toP;
   int applied{}, judgedAgain{}, refused{};
 
-  explicit Model(bool keeper) : keeps(keeper) {
+  explicit Model(bool keeper, Goods what = {}) : keeps(keeper), goods(std::move(what)) {
     q.SetYou(kQ);
     Start();
   }
@@ -146,7 +186,8 @@ struct Model {
       return;
     Record text{p->bag, p->lines};
     if (p->seat.Holding())
-      Give(text.bag, p->seat.Held());
+      Back(text.bag, p->seat.Held());
+    text.bag = Recorded(std::move(text.bag));
     (writing ? next : writing) = Write{++seq, text};
     p->keeper.Posted(seq);
   }
@@ -224,7 +265,7 @@ struct Model {
         if (qHeard.insert(commit->id).second) {
           q.On(out.message, now);
           Take(qBag, q.Remove());
-          Give(qBag, q.Take());
+          Give(qBag, q.Take(), goods.anew);
         }
         QSays({proto::Trade{.id = commit->id, .verb = TradeVerb::Applied}});
         continue;
@@ -232,7 +273,7 @@ struct Model {
       const auto heard = q.On(out.message, now);
       for (const auto &event : heard.events)
         if (event.kind == Seat::Event::Kind::Returned)
-          Give(qBag, q.Returned());
+          Back(qBag, q.Returned());
       QSays(heard.send);
     }
   }
@@ -287,8 +328,8 @@ struct Model {
       p->toJudge.clear();
     for (const auto &commit : std::exchange(p->toJudge, {})) {
       const auto &mine = commit.first.player == pId ? commit.first : commit.second;
-      const auto judged =
-          p->keeper.Judge(commit, p->seat, pId, p->ready, Covers(p->bag, mine), p->lines);
+      const auto judged = p->keeper.Judge(commit, p->seat, pId, p->ready,
+                                          goods.finds && Covers(p->bag, mine), p->lines);
       if (judged.wait)
         p->toJudge.push_back(commit);
       else if (judged.verdict == Verdict::Apply)
@@ -313,7 +354,7 @@ struct Model {
       ours = ours || event.kind == Seat::Event::Kind::Commit;
     REQUIRE(ours);
     Take(p->bag, p->seat.Remove());
-    Give(p->bag, p->seat.Take());
+    Give(p->bag, p->seat.Take(), goods.anew);
     ++applied;
     if (keeps)
       Say(p->keeper.Applied(commit, p->seat.Give().player, true, p->lines));
@@ -323,7 +364,7 @@ struct Model {
     bool back = false;
     for (const auto &event : heard.events)
       if (event.kind == Seat::Event::Kind::Returned) {
-        Give(p->bag, p->seat.Returned());
+        Back(p->bag, p->seat.Returned());
         if (hosts && keeps)
           p->keeper.TakenBack(p->seat.Returned().id, p->lines);
         back = true;
@@ -377,19 +418,20 @@ struct Model {
     Deliver();
     QSays(q.Answer(true, now));
     Deliver();
-    Say(p->seat.Offer({Item(kSword)}, 0, 0));
-    QSays(q.Offer({Item(kCoat)}, 0, 0));
+    Say(p->seat.Offer({Item(goods.p)}, 0, 0));
+    QSays(q.Offer({Item(goods.q)}, 0, 0));
     Deliver();
     REQUIRE(p->seat.Is() == Seat::State::Open);
     REQUIRE(p->seat.Theirs().items.size() == 1);
   }
 
+  // How many of that record both have, whatever their seeds.
   int Of(std::uint64_t what) {
-    auto count = qBag[what];
+    auto count = CountOf(qBag, what);
     if (q.Holding())
       for (const auto &item : q.Held().items)
-        count += item.item.record == what ? 1 : 0;
-    return count + (p ? p->bag[what] : Kept().bag[what]);
+        count += item.item.record == what / kSeeds ? 1 : 0;
+    return count + CountOf(p ? p->bag : Kept().bag, what);
   }
   // Everything still on its way arrives, P back if it is `alive`.
   void Settle(bool alive) {
@@ -433,8 +475,9 @@ struct Result {
 // One seeded order of steps. `returns`: P comes back in the end, its V with
 // all it had (it may have been home alone); else it sells the sword at home
 // and may be back, or it never comes back.
-Result Play(bool keeps, std::uint32_t seed, bool returns, Model *out = nullptr) {
-  Model m(keeps);
+Result Play(bool keeps, std::uint32_t seed, bool returns, Model *out = nullptr,
+            const Goods &goods = {}) {
+  Model m(keeps, goods);
   m.Open();
   std::mt19937 random(seed);
   const auto roll = [&](int n) { return static_cast<int>(random() % static_cast<unsigned>(n)); };
@@ -539,6 +582,34 @@ TEST_CASE("trade keeper: any order of crashes, lost links and failed writes, P b
   CHECK(before > 20);
   CHECK(swaps > 1000);
   MESSAGE("before the keeper: " << before << " of 20000 orders ended with one doubled, one lost");
+}
+
+TEST_CASE("trade keeper: items alike on both sides: none merged, none lost, none doubled") {
+  // Co-op gives each player its copy: V has the very item it is given (its
+  // record and seed), or both sides of the table are the same.
+  const Goods hasOne{.pBag = {{kSword, 1}, {kCoat, 1}}};
+  const Goods same{.p = kCoat, .q = kCoat, .pBag = {{kCoat, 1}}};
+  const auto orders = [](const Goods &goods, int swords, int coats) {
+    int wrong = 0, swaps = 0;
+    for (std::uint32_t seed = 1; seed <= 10'000; ++seed) {
+      const auto got = Play(true, seed, true, nullptr, goods);
+      wrong += got.swords == swords && got.coats == coats ? 0 : 1;
+      swaps += got.swapped ? 1 : 0;
+    }
+    CHECK(swaps > 500);
+    return wrong;
+  };
+  CHECK(orders(hasOne, 1, 2) == 0);
+  CHECK(orders(same, 0, 2) == 0);
+  // The model notices both faults: an item taken in under a seed V has (its
+  // record keeps one of the two)...
+  auto merged = hasOne;
+  merged.anew = false;
+  CHECK(orders(merged, 1, 2) > 100);
+  // ...and a return that never finds V's own item, by an id made again (until
+  // #1274: a weapon or a garment then stayed with both, or with none).
+  const Goods lost{.finds = false};
+  CHECK(orders(lost, 1, 1) > 20);
 }
 
 TEST_CASE("trade keeper: P never back, or its side sold at home: what is left is what was before") {

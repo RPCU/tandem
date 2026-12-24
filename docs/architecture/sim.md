@@ -530,6 +530,8 @@ sim:fuzz K=50`): K pairs of simulated games in one process over loopback,
   `--quiet` too) under `DIR/seed-N`, each game's wire journal in the log
   (below); removed when the seed passes, kept when it fails, with a line
   `kept in DIR/seed-N; again: tandem-peer sim-fuzz …` that plays it again.
+- `sim-fuzz` runs on simulated time (`testing.md`, "Simulated time"): a 30 s
+  seed takes the time it computes. `--real-time`: the machine's clock.
 - **The wire journal** (`Referee::OnJournal`, `GameOptions::wire`; on
   with `--keep-failed`): a line per message of the ownership domains each
   game's referee sees, sent or heard (`host: wire to 3 NpcOwner owner 3
@@ -551,14 +553,16 @@ flags 0x0 | npc 5: player 3's, shown`): the roster, welcome and goodbye;
   `fuzz.yaml`: endpoint, session, relay, protocol, npcs, `peer/sim`…), on
   every push to `rc-*` that touches `core/`, `peer/` or `vendor/`, and every
   night with other seeds (the day of the
-  year in millions); by hand with its own seeds, count and length. A
+  year in millions); by hand with its own seeds, count and length. On
+  simulated time, and except on a pull request the same seeds on the
+  machine's clock beside it (`real clock` in the names). A
   finding, a sanitizer report or a leak fails its shard; its log and the
   job summary name the seed and the command that plays it again, and the
-  runner's artifact `fuzz-failed-SHARDS` (a week; a folder per shard) holds each failed seed's
+  runner's artifact `fuzz-failed-CLOCK-SHARDS` (a week; a folder per shard) holds each failed seed's
   `--keep-failed` folder and the shard's log. Each shard also keeps the
-  message types its games never sent nor heard (`fuzz-coverage-SHARDS`),
-  and the job `sim fuzz coverage (every message type)` fails when a type
-  crossed in no shard of the run (on a pull request the fixed seeds
+  message types its games never sent nor heard (`fuzz-coverage-CLOCK-SHARDS`),
+  and the job `sim fuzz coverage (every message type, …)`, one per clock, fails when a type
+  crossed in no shard of that clock (on a pull request the fixed seeds
   `1 + 1000 * shard` on: "Coverage"). The laptop builds nothing: CI's `core-build` artifact
   (`build/linux/peer/tandem-peer`, a day) and `sim-asan` (three days) run
   as they are (on NixOS through the loader, with GCC 16's `libstdc++`).
@@ -570,6 +574,15 @@ flags 0x0 | npc 5: player 3's, shown`): the roster, welcome and goodbye;
 - Soak scenarios (`tools/scenarios/soak-guest.sh`, `soak-host.sh`;
   `PERSONA`, `SEED`, `MINUTES`): the real game against a simulated host or
   guest for ten minutes.
+  `soak-host` runs for as long as an instance stands empty: `touch` the
+  file it names (`.cache/instances/NAME/soak.stop`) and it ends with its
+  verdict for the minutes it had. That verdict has a `watch:` line for each
+  thing no scenario waits for, read from the log by `tools/soak-watch.py`
+  (usable on any game log): a watched record destroyed or its count absurd,
+  a partner out of a seat without its movement controller for 5 s, a car
+  twice on this screen, the slow ticks (a figure), and the engine's crash
+  dumps. People twice, and anything twice on the partner's screen, are not
+  watched: this game's log does not tell them.
 
 ## Coverage
 

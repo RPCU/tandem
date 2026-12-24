@@ -417,6 +417,22 @@ bool MarkerHidden(bool plate, bool seated, bool inFrame, float distance) {
   return plate || (!seated && inFrame && !(distance >= kMarkerFace)); // NaN: near
 }
 
+bool LabelNamed(bool held, float x, std::string_view text, float aspect, bool named) {
+  if (held)
+    return false;
+  if (!(x >= 0.f && x <= 1.f) || !(aspect > 0.f))
+    return true; // not known: the game does not hold it, so it is in the frame
+  float letters = 0.f;
+  for (const char c : text) {
+    const auto byte = static_cast<unsigned char>(c);
+    if (byte < 0x80 || byte >= 0xC0)       // a letter's first byte
+      letters += byte >= 0xE3 ? 2.f : 1.f; // Japanese, Korean, Chinese: as wide as two
+  }
+  const float half = letters * kLabelLetter * 0.5f * (16.f / 9.f) / aspect + kLabelMargin +
+                     (named ? 0.f : kLabelSlack);
+  return x >= half && x <= 1.f - half;
+}
+
 proto::Vec3 PlatePoint(const proto::Vec3 &feet, const proto::Vec3 &head, bool headKnown) {
   constexpr float kReach = 3.f; // a head is this near its body's origin
   const float x = head.x - feet.x, y = head.y - feet.y, z = head.z - feet.z;
