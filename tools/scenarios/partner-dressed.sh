@@ -5,7 +5,8 @@
 # there was no picture.
 # To look at: partner-dressed-alone, then -soon-* and -waited-* with -menu (a
 # second under the menu), -menu-late (eight more), -closed (as it closes) and
-# -end: where the partner stands without its clothes or hair, if anywhere.
+# -end: nobody in the picture, or the partner whole: never without its clothes
+# or hair (hidden until they are on: scripts/tandem/Dressing.reds).
 ensure host
 mkdir -p "$out"
 early=0
@@ -26,6 +27,7 @@ leaves() {
 
 joins
 pause 10 # settle: dressed whatever it takes; the watch's lines say when each part came
+expect 'player [0-9]+: shown [0-9.]+ s after its look \(its clothes on\)' 1
 query whole clothes body
 query worn clothes worn
 [ "$whole" != "slots 0 clothes 0 parts 0" ] || fail "left alone for 10 s, the partner has no body at all"
@@ -44,7 +46,6 @@ for when in soon waited; do
   query late clothes body
   shot "partner-dressed-$when-menu-late"
   [ "$under" = "$whole" ] || early=$((early + 1))
-  mark
   $game key 1 >/dev/null
   expect 'pause: our pause menu closed' 10
   query closed clothes body
@@ -55,6 +56,7 @@ for when in soon waited; do
     pause 0.5
     query end clothes body
   done
+  expect 'player [0-9]+: shown [0-9.]+ s after its look \(its clothes on\)' 5
   query wears clothes worn
   shot "partner-dressed-$when-end"
   note "menu $when: under it '$under', then '$late'; as it closed '$closed'; at the end '$end'"
