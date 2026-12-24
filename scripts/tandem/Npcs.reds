@@ -1521,7 +1521,7 @@ public class TandemNpcs {
         moved = Vector4.Distance(shown.GetWorldPosition(), body.GetWorldPosition());
         GameInstance.GetTeleportationFacility(this.m_game).Teleport(body, shown.GetWorldPosition(), TandemYawAngles(shown.GetWorldYaw()));
       }
-      TandemVisibility.Absent(this.m_game, shown, true);
+      TandemVisibility.Absent(this.m_game, shown, true, false, true);
     }
     if held {
       TandemProxies.Wake(body);
