@@ -242,6 +242,9 @@ using puppets::SettleSeat;
 // never; an unmount of a body not mounted does nothing; a mount of a body
 // still mounted waits, and lands some frames after it is out; 1 mount in 30
 // lets go again. A car that goes takes its rider's mount with it.
+// And the body's own mind (its behaviour tree; seat-exit-in-wait on round-2,
+// 2026-12-24): a mount leaves it a request for that car, which it looks at
+// every 0.2 s: in that car, it drops it; in none, it mounts it itself.
 struct LateMounts {
   struct Request {
     int lands{}; // the frame
@@ -253,6 +256,11 @@ struct LateMounts {
   std::vector<int> waiting; // cars whose mount found it mounted
   int in{};                 // the car it is in (0: none)
   int letsGo{};             // the frame a loose mount lets go (0: it holds)
+  bool minds{};             // it has a mind of its own
+  bool stubborn{};          // which forgets nothing it is told to
+  int wants{};              // the car its mind wants to be in (0: none)
+  int looks{};              // the frame its mind looks next
+  int own{};                // mounts its mind did
   std::array<bool, 3> here{true, true, true};
 
   int Dice(int sides) { return std::uniform_int_distribution(0, sides - 1)(random); }
@@ -264,6 +272,23 @@ struct LateMounts {
   void Land(int frame, int car) {
     in = here[static_cast<std::size_t>(car)] ? car : 0;
     letsGo = in != 0 && Dice(30) == 0 ? frame + 1 + Dice(3) : 0;
+    if (minds)
+      wants = in;
+  }
+  void Forget() {
+    if (!stubborn)
+      wants = 0;
+  }
+  void Think(int frame) {
+    if (frame < looks)
+      return;
+    looks = frame + 6 + Dice(3);
+    if (wants != 0 && in == 0 && here[static_cast<std::size_t>(wants)]) {
+      in = wants;
+      ++own;
+    } else if (wants == in) {
+      wants = 0;
+    }
   }
   void Gone(int car) {
     here[static_cast<std::size_t>(car)] = false;
@@ -294,6 +319,7 @@ struct LateMounts {
       waiting.erase(waiting.begin());
       Land(frame, car);
     }
+    Think(frame);
   }
 };
 
@@ -311,6 +337,7 @@ struct SeatScript {
   int tries{};
   bool rebuilt{};
   int rebuilds{};
+  bool forgets{}; // its mind told to forget a mount as the body is taken out
 
   SeatSeen Seen() const {
     return engine.in == 0 ? SeatSeen::Out : engine.in == last ? SeatSeen::In : SeatSeen::Elsewhere;
@@ -328,6 +355,8 @@ struct SeatScript {
     if (settled && flight == SeatFlight::In && engine.in == 0)
       return; // its mount not landed: taken out once it has
     Ask(frame, now, 0);
+    if (forgets)
+      engine.Forget();
   }
   void Settle(int frame, float now) {
     if (last == 0)
@@ -340,11 +369,13 @@ struct SeatScript {
     tries = step.tries;
     if (step.steady)
       rebuilt = false;
+    if (forgets && held == 0 && flight != SeatFlight::In)
+      engine.Forget();
     if (step.act == SeatAct::Rebuild) {
       // A new body: nothing asked for the old one reaches it.
       engine.asked.clear();
       engine.waiting.clear();
-      engine.in = held = last = 0;
+      engine.in = engine.wants = held = last = 0;
       flight = SeatFlight::None;
       rebuilt = true;
       ++rebuilds;
@@ -450,13 +481,17 @@ TEST_CASE("puppets: a seat's request, step by step") {
   CHECK(settle(SeatWant::Foot, In, kIn, 0.1f) == SeatSettle{kOut, SeatAct::Dismount, 0, false});
   // A mount landed long after; an unmount lost; the same while it waits for
   // its next seat; the mount of the car before.
-  CHECK(settle(SeatWant::Foot, In, kNone, 30.f) == SeatSettle{kOut, SeatAct::Dismount, 0, false});
+  CHECK(settle(SeatWant::Foot, In, kNone, 30.f) == SeatSettle{kOut, SeatAct::Dismount, 3, false});
+  // Again before it stood still for a second: a new body, whatever it was given.
+  CHECK(settle(SeatWant::Foot, In, kNone, .2f, 3) == SeatSettle{kNone, SeatAct::Rebuild, 0, false});
+  CHECK(settle(SeatWant::Foot, In, kNone, .2f, 3, true) ==
+        SeatSettle{kNone, SeatAct::Rebuild, 0, false});
   CHECK(settle(SeatWant::Foot, In, kOut, 1.f, 1) == SeatSettle{kOut, SeatAct::Dismount, 2, false});
   CHECK(settle(SeatWant::Again, In, kNone, .3f) == SeatSettle{kOut, SeatAct::Dismount, 0, false});
   CHECK(settle(SeatWant::Seat, Elsewhere, kNone, 9.f) ==
-        SeatSettle{kOut, SeatAct::Dismount, 0, false});
+        SeatSettle{kOut, SeatAct::Dismount, 1, false});
   CHECK(settle(SeatWant::Foot, Elsewhere, kNone, 9.f) ==
-        SeatSettle{kOut, SeatAct::Dismount, 0, false});
+        SeatSettle{kOut, SeatAct::Dismount, 3, false});
   // A mount that never came, and a rider the engine let go of (its car
   // gone): watched for a request's time, then asked for anew.
   CHECK(settle(SeatWant::Seat, Out, kIn, 1.f) == SeatSettle{kNone, SeatAct::Reseat, 1, false});
@@ -517,6 +552,76 @@ TEST_CASE("puppets: seated again every 50 ms is no stuck body") {
   // Six requests lost with no quiet second between: 1 storm in 200 here, where
   // 1 request in 20 is lost.
   CHECK(rebuilds <= 2);
+}
+
+namespace {
+struct Exits {
+  int again{};     // of 200 exits, those whose body was put back in the car
+  int wrong{};     // those that ended in it
+  int rebuilds{};  // new bodies for it
+  float longest{}; // the last time it was put back, seconds after the exit
+};
+
+// seat-exit-in-wait's storm with a body that has a mind of its own, then on
+// foot for 20 s.
+Exits StormThenOut(bool forgets, bool stubborn) {
+  Exits exits;
+  for (unsigned seed = 0; seed < 200; ++seed) {
+    std::mt19937 random(seed);
+    SeatScript puppet{.engine = {.random = random, .minds = true, .stubborn = stubborn},
+                      .settled = true,
+                      .word = 1,
+                      .forgets = forgets};
+    int before = 0, last = 0;
+    for (int frame = 0; frame < 32 * 30; ++frame) {
+      const float now = static_cast<float>(frame) / 30.f;
+      puppet.engine.Step(frame);
+      puppet.Settle(frame, now);
+      if (frame < 12 * 30 && frame % 2 == 0 && puppet.held != 0) {
+        puppet.Out(frame, now);
+        puppet.seatAt = now + 0.2f;
+      } else if (frame == 12 * 30) {
+        puppet.word = puppet.tries = 0;
+        puppet.Out(frame, now);
+        before = puppet.engine.own;
+        puppet.rebuilds = 0;
+      }
+      puppet.Sit(frame, now);
+      if (frame > 12 * 30 && puppet.engine.own != before) {
+        before = puppet.engine.own;
+        last = frame - 12 * 30;
+      }
+    }
+    exits.again += last != 0;
+    exits.wrong += puppet.engine.in != 0;
+    exits.rebuilds += puppet.rebuilds;
+    exits.longest = std::max(exits.longest, static_cast<float>(last) / 30.f);
+  }
+  return exits;
+}
+} // namespace
+
+TEST_CASE("puppets: a body whose own mind wants back in the car") {
+  // The mount it was taken out of is still asked for in its mind, and each
+  // mount of its own asks again: 8 of 11 exits of seat-exit-in-wait were put
+  // back every 0.27 s until their player left (round-2, 2026-12-24). Whatever
+  // it is told, the second time ends it: a new body, soon after the exit.
+  for (const bool told : {false, true}) {
+    const auto stubborn = StormThenOut(told, true);
+    MESSAGE("stubborn: ", stubborn.again, " of 200 put back, ", stubborn.rebuilds,
+            " new bodies, until ", stubborn.longest, " s after the exit");
+    CHECK(stubborn.again > 20);
+    CHECK(stubborn.wrong == 0);
+    // (Requests lost or 3 s late here too: seconds, never as long as it stays.)
+    CHECK(stubborn.longest < 3.f);
+    // (A mount of ours that lands late may be the first of the two.)
+    CHECK(stubborn.rebuilds < stubborn.again + 10);
+  }
+  // A mind that forgets when told: never put back, no new body.
+  const auto forgets = StormThenOut(true, false);
+  CHECK(forgets.wrong == 0);
+  CHECK(forgets.rebuilds <= 2);
+  CHECK(forgets.longest < 1.f);
 }
 
 TEST_CASE("puppets: an engine that hears no seat request ends in a new body, once") {

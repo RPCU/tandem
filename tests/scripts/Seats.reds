@@ -78,7 +78,62 @@ public class VmLateMounting extends VmMounting {
   }
 }
 
+// An NPC's behaviour tree, as far as it keeps the mount it was last asked for
+// (`deaf`: whatever it is told). (The game declares the argument an
+// ISerializable; the VM gives none back out of a variant.)
+public class VmSeatMind extends AIHumanComponent {
+  public let vmRequest: ref<MountEventData>;
+  public let vmDeaf: Bool;
+
+  public final func SetBehaviorArgument(n: CName, nv: Variant) -> Void {
+    if Equals(n, n"MountRequest") && !this.vmDeaf {
+      this.vmRequest = FromVariant<ref<MountEventData>>(nv);
+    }
+  }
+
+  public final const func GetBehaviorArgument(n: CName) -> Variant {
+    return ToVariant(this.vmRequest);
+  }
+
+  public final const func InvokeBehaviorCallback(cbName: CName) -> Void {
+    TandemVmSetInt("mindAsked", TandemVmGetInt("mindAsked") + 1);
+  }
+}
+
+@addMethod(ScriptedPuppet)
+public func VmMinds(deaf: Bool) -> ref<VmSeatMind> {
+  let mind = new VmSeatMind();
+  mind.vmRequest = new MountEventData();
+  mind.vmDeaf = deaf;
+  this.m_aiController = mind;
+  return mind;
+}
+
 public class TandemVmTestSeats {
+  // seat-exit-in-wait on round-2 (2026-12-24): taken out before its mind had
+  // let go of the mount, it was put back in the car every 0.27 s. Its request
+  // is taken off as it is taken out, and again when it comes after that; none
+  // while its seat is its own.
+  public static func TestTakenOutItsMindForgetsTheMount() -> Void {
+    let system: ref<VmTandemSystem>;
+    let mounting: ref<VmLateMounting>;
+    let puppet = TandemVmTestSeats.JustSeated(system, mounting);
+    let body = GameInstance.FindEntityByID(GetGameInstance(), puppet.id) as ScriptedPuppet;
+    let mind = body.VmMinds(false);
+    mounting.Land();
+    TandemVmSetTime(100.1);
+    TandemSeats.Settle(system, puppet);
+    TandemVmAssert(IsDefined(mind.vmRequest), "in its seat: left alone");
+    TandemSeats.Reseat(system, puppet);
+    TandemVmAssert(!IsDefined(mind.vmRequest), "out: forgotten");
+    mind.vmRequest = new MountEventData();
+    mounting.Land();
+    TandemVmSetTime(100.2);
+    TandemSeats.Settle(system, puppet);
+    TandemVmAssert(!IsDefined(mind.vmRequest), "come late: forgotten too");
+    TandemVmAssert(TandemVmGetInt("mindAsked") >= 2, "its conditions asked again");
+  }
+
   // Player 2's puppet at the wheel of the copy 9300.
   private static func Driver(seated: Bool) -> ref<TandemPuppet> {
     let puppet = new TandemPuppet();

@@ -98,10 +98,17 @@ SeatSettle SettleSeat(SeatWant want, SeatSeen seen, SeatFlight flight, float sin
   // In its seat by our word, not by the engine's: as a mount just asked for.
   if (seen == SeatSeen::Out && flight == SeatFlight::None)
     return {SeatFlight::In, SeatAct::None, tries, false};
-  // A request lost is a try; a mount that lands after its word went is not.
-  if (!landed)
+  // A request lost is a try, and so is a mount nobody asked for (the body's
+  // own mind puts it back); a mount of ours that lands after its word went,
+  // or while it is seated again and again, is not.
+  // On foot such a mount comes again and again: the second ends it, with a new
+  // body whatever it was given before (that one was never in the car).
+  const bool back = landed && flight == SeatFlight::None && want == SeatWant::Foot;
+  if (back)
+    tries += kSeatBack;
+  else if (!landed || (flight == SeatFlight::None && want != SeatWant::Again))
     ++tries;
-  if (tries > kSeatTries && !rebuilt)
+  if (tries > kSeatTries && (back || !rebuilt))
     return {SeatFlight::None, SeatAct::Rebuild, 0, false};
   tries = std::min(tries, kSeatTries + 1);
   if (seen != SeatSeen::Out)

@@ -622,13 +622,20 @@ public abstract class TandemSeats {
   // most), or a mount asked for it that has not landed (1 s), taken out if it
   // does.
   public static func LeavesSeat(game: GameInstance, leaving: ref<TandemLeaving>, now: Float) -> Bool {
+    if leaving.mountUntil <= 0.0 {
+      TandemVehicles.ForgetMount(GameInstance.GetDynamicEntitySystem().GetEntity(leaving.id) as GameObject);
+    }
     if leaving.mountUntil > 0.0 && TandemSeats.OutOfAny(game, leaving.id) {
       leaving.mountUntil = 0.0;
       leaving.since = now;
       return true;
     }
-    let mounted = GameInstance.GetMountingFacility(game).IsMountedToAnything(leaving.id);
-    return mounted ? now - leaving.since < 2.0 : now < leaving.mountUntil;
+    if GameInstance.GetMountingFacility(game).IsMountedToAnything(leaving.id) {
+      // (back in by itself: out again, deleted the tick it is)
+      TandemSeats.OutOfAny(game, leaving.id);
+      return now - leaving.since < 2.0;
+    }
+    return now < leaving.mountUntil;
   }
 
   // Taken out a moment ago to be seated again: no controller offered by the
@@ -666,6 +673,7 @@ public abstract class TandemSeats {
     puppet.seatFlight = answer % 4;
     let again = answer / 32 != puppet.settleTries || puppet.settleTries < 6; // steps: a count, from the same answer
     puppet.settleTries = answer / 32; // steps: the same count
+    TandemSeats.Forget(puppet, body as GameObject, want);
     if act != 0 {
       TandemSeats.SetRight(system, puppet, act, again);
     } else if want == 0 && EntityID.IsDefined(puppet.mountedCar) && (answer / 16) % 2 == 1 { // steps: a bit of the answer
@@ -673,6 +681,20 @@ public abstract class TandemSeats {
       // there too, CheckSeat). Not a body just built, not seated yet.
       ArrayRemove(system.m_seatRebuilt, puppet.player);
     }
+  }
+
+  // (Settle) While its player's word has it in no seat and no mount of ours is
+  // on its way, its own mind is to want none (TandemVehicles.ForgetMount): the
+  // request of a mount may reach it after the body was taken out.
+  private static func Forget(puppet: ref<TandemPuppet>, body: ref<GameObject>, want: Int32) -> Void {
+    if want != 0 && want != 2 || puppet.seatFlight == 1 || !EntityID.IsDefined(puppet.mountedCar) {
+      return;
+    }
+    let done = TandemVehicles.ForgetMount(body);
+    if done == 1 || done == 2 && !puppet.mindStays {
+      TandemNative.Log(s"player \(puppet.player): its body's own mind wanted back in the car: \(done == 1 ? "that request taken off" : "that request stays, whatever we do")");
+    }
+    puppet.mindStays = done == 2;
   }
 
   // (Settle) 1: out of the vehicle it is in; 2: its seat asked for anew; 3: a
@@ -686,7 +708,9 @@ public abstract class TandemSeats {
     }
     if act == 3 {
       TandemDegraded.Fallback("seat stuck", s"player \(puppet.player): the engine left its body \(TandemSeats.Seen(system, puppet) != 0 ? "in a car it has no seat in" : "out of its seat") after \(TandemSeats.MostTries()) tries: its body built again");
-      ArrayPush(system.m_seatRebuilt, puppet.player);
+      if !ArrayContains(system.m_seatRebuilt, puppet.player) {
+        ArrayPush(system.m_seatRebuilt, puppet.player);
+      }
       system.AskRebuild(puppet.player);
       return;
     }
