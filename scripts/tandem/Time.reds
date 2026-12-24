@@ -1637,6 +1637,17 @@ public final static func SetTimeDilationWithProfile(requester: wref<GameObject>,
   return wrappedMethod(requester, profileName, enable, allowMultipleTimeDilationSimultaneously);
 }
 
+// (test) "time screen close": a shard's popup closes itself, as its own key
+// does.
+public class TandemCloseShard extends Event {}
+
+// job thread safe: it writes nothing of ours; the popup's own close.
+@addMethod(ShardNotificationController)
+protected cb func OnTandemCloseShard(evt: ref<TandemCloseShard>) -> Bool {
+  this.Close();
+  return false;
+}
+
 // A shard's popup pauses the game (the system requests handler's
 // PauseGame). While another player is in the session it pauses
 // nothing: the popup stays up over a running world (only the pause menu
@@ -1651,15 +1662,4 @@ private final func PauseGameState(enable: Bool) {
     this.GetSystemRequestsHandler().UnpauseGame();
     TandemNative.Log("time: a shard's popup would pause the shared world: unpaused, only the pause menu does");
   }
-}
-
-// (test) "time screen close": a shard's popup closes itself, as its own key
-// does.
-public class TandemCloseShard extends Event {}
-
-// job thread safe: it writes nothing of ours; the popup's own close.
-@addMethod(ShardNotificationController)
-protected cb func OnTandemCloseShard(evt: ref<TandemCloseShard>) -> Bool {
-  this.Close();
-  return false;
 }
