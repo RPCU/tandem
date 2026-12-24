@@ -349,6 +349,10 @@ public class TandemThrows {
 
   // Our V's grenade, knife or launcher round left the hand (its OnShoot).
   private func OnOurThrow(news: ref<TandemThrowNews>) -> Void {
+    let prevention = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"PreventionSystem") as PreventionSystem;
+    if IsDefined(prevention) {
+      prevention.TandemThrew();
+    }
     let object = news.object;
     let copy = new TandemThrowCopy();
     copy.id = this.m_next;

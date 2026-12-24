@@ -12,6 +12,15 @@ public abstract class VmStubsPolice {
     return TandemVmGetInt(s"heat:\(player)");
   }
 
+  public static func TandemNative_RemoteVitalsFlags(player: Uint32) -> Int32 {
+    return TandemVmGetInt(s"vitals:\(player)");
+  }
+
+  // As core has it (revive.cpp Calm).
+  public static func TandemReviveRules_Calm(flags: Int32) -> Bool {
+    return (flags & 1) == 0;
+  }
+
   // Queued from a job, taken by the tick (VmSession).
   public static func TandemStreaming_QueuePoint(kind: Int32, entity: EntityID, other: EntityID, name: CName, position: Vector4, value: Int32) -> Void {
     let session = TandemVmGet("session") as VmSession;
@@ -241,6 +250,89 @@ public class TandemVmTestPolice {
     witness.vmReactions = new ReactionManagerComponent();
     witness.vmReactions.VmTestReacted(TandemVmTestPolice.Reaction(source, behaviour));
     return witness;
+  }
+
+  // Our V's throw hurt nobody, and its witness calls long after it began to
+  // react: ours still. The throw is no act that lets a star in by itself.
+  public static func TestOurThrowAndASlowCaller() -> Void {
+    let player: ref<GameObject>;
+    let partner: ref<GameObject>;
+    let police = TandemVmTestPolice.WitnessGame(player, partner);
+    let prevention = TandemVmGet("system:PreventionSystem") as PreventionSystem;
+    let before = VmWitness.New(null, player);
+    before.vmReactions.VmTestBegan();
+    TandemVmSetTime(105.0);
+    TandemVmAssert(police.Witnessed(before), "our V did nothing yet: not ours");
+    prevention.TandemThrew();
+    TandemVmAssert(!prevention.TandemActed(), "a throw lets no star in by itself");
+    TandemVmSetTime(108.0);
+    let saw = VmWitness.New(null, player);
+    saw.vmReactions.VmTestBegan();
+    TandemVmAssert(!police.Witnessed(saw), "our V threw: ours");
+    TandemVmSetTime(125.0);
+    TandemVmAssert(!police.Witnessed(saw), "it calls 17 s on: ours still");
+    let late = VmWitness.New(null, player);
+    late.vmReactions.VmTestBegan();
+    TandemVmAssert(police.Witnessed(late), "it began long after our V's throw: not ours");
+    TandemVmSetTime(130.0);
+    prevention.TandemThrew();
+    TandemVmAssert(police.Witnessed(late), "our V's throw came after: not ours");
+    TandemVmEqualInt(TandemVmGetInt("crimes"), 0, "nobody told");
+  }
+
+  // A body the partner left: the game names our V, which threw just before.
+  public static func TestABodyFoundNamesNobody() -> Void {
+    let player: ref<GameObject>;
+    let partner: ref<GameObject>;
+    let police = TandemVmTestPolice.WitnessGame(player, partner);
+    (TandemVmGet("system:PreventionSystem") as PreventionSystem).TandemThrew();
+    let finder = VmWitness.New(player, player);
+    finder.vmReactions.VmTestStim(gamedataStimType.DeadBody);
+    TandemVmAssert(police.Witnessed(finder), "not our V's");
+    TandemVmEqualInt(TandemVmGetInt("crimes"), 0, "nobody told");
+  }
+
+  // The partner fires near an officer of ours and hits nobody: heard, then
+  // seen, that V's game is told once. Unseen for 20 s, in a fight elsewhere,
+  // fired by our V or heard by a copy: nobody.
+  public static func TestAPartnersShotHeard() -> Void {
+    let player: ref<GameObject>;
+    let partner: ref<GameObject>;
+    let police = TandemVmTestPolice.WitnessGame(player, partner);
+    let npcs = new TandemNpcs();
+    (TandemSystem.Of(GetGameInstance())).m_npcs = npcs;
+    TandemVmSet("session", new VmSession());
+    let officer = VmOfficer.New(9621ul);
+    let copy = VmOfficer.New(9622ul);
+    npcs.VmTestProxy(44u, copy.GetEntityID());
+    TandemVmSetInt("officerSees", 1);
+    TandemPolice.HeardShot(officer, player, true);
+    TandemPolice.HeardShot(copy, partner, true);
+    TandemVmSetInt("vitals:2", 1);
+    TandemPolice.HeardShot(officer, partner, false);
+    TandemVmEqualInt(TandemVmTestPolice.TakeShots(police, 100.0), 0, "ours, a copy's, a fight elsewhere");
+    TandemPolice.HeardShot(officer, partner, true);
+    TandemVmSetInt("officerSees", 0);
+    TandemVmEqualInt(TandemVmTestPolice.TakeShots(police, 100.0), 0, "heard, not seen");
+    TandemVmSetInt("officerSees", 1);
+    TandemVmEqualInt(TandemVmTestPolice.TakeShots(police, 121.0), 0, "seen too late");
+    TandemVmSetInt("vitals:2", 0);
+    TandemPolice.HeardShot(officer, partner, false);
+    TandemPolice.HeardShot(VmOfficer.New(9623ul), partner, false);
+    TandemVmEqualInt(TandemVmTestPolice.TakeShots(police, 122.0), 1, "heard and seen: told once, though two heard");
+    TandemVmEqualInt(TandemVmGetInt("crimeOf"), 2, "the one who fired");
+    TandemVmEqualInt(TandemVmTestPolice.TakeShots(police, 140.0), 1, "nothing kept");
+  }
+
+  // The tick's side at `now`: the shots queued, then who is seen.
+  private static func TakeShots(police: ref<TandemPolice>, now: Float) -> Int32 {
+    police.VmTestNow(now);
+    let causes = TandemStreaming.TakePoints(TandemPointKind.PoliceCause());
+    for cause in causes {
+      police.Heard(cause);
+    }
+    police.SeeShooters();
+    return TandemVmGetInt("crimes");
   }
 
   // A crowd's caller is handed the local V as the one it saw: what it
@@ -480,6 +572,28 @@ public func VmTestWitness() -> Void {
 public func VmTestIn(you: Uint32) -> Void {
   this.m_game = GetGameInstance();
   this.m_you = you;
+}
+
+@addMethod(TandemPolice)
+public func VmTestNow(now: Float) -> Void {
+  this.m_now = now;
+}
+
+// (IsAgentVisible is the engine's.)
+@replaceMethod(TandemPolice)
+private func OfficerSees(officer: EntityID, shooter: EntityID) -> Bool {
+  return TandemVmGetInt("officerSees") == 1;
+}
+
+@addMethod(ReactionManagerComponent)
+public func VmTestStim(stim: gamedataStimType) -> Void {
+  this.m_activeReaction.stimType = stim;
+}
+
+// Its reaction begins now, as vanilla's CacheReaction stamps it.
+@addMethod(ReactionManagerComponent)
+public func VmTestBegan() -> Void {
+  this.m_activeReaction.recentReactionTimeStamp = EngineTime.ToFloat(GameInstance.GetSimTime(GetGameInstance())) + 120.0;
 }
 
 @addMethod(ReactionManagerComponent)

@@ -1,4 +1,4 @@
-# Two games: an officer and a passer-by our game runs see the partner's V commit a crime: the star is the partner's, once, never ours; a call that names nobody is nobody's star
+# Two games: an officer and a passer-by our game runs see the partner's V commit a crime, or hear it shoot: the star is the partner's, once, never ours; a call that names nobody is nobody's star; our V's own throw is ours
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # police.md, "Crimes: the game's own checks" (#1315, #1321). The crime is the
@@ -31,6 +31,13 @@ our_npc() {
   done
   [ -n "$_spots" ] || fail "no $2 of ours came"
   printf -v "$1" '%s' "$(head -1 <<<"$_spots" | cut -d' ' -f1)"
+}
+# The partner's star gone on both games, the NPCs too.
+stand_down() {
+  cmd npc spawn clear
+  pcmd police calm
+  expect_partner 'police: our wanted level 0 ' 60
+  expect "police: player $pid wanted level [1-5] -> 0" 15
 }
 # ---- a passer-by that saw nobody calls the police ----
 npc=''
@@ -66,10 +73,7 @@ expect "calls the police on player $pid" 5
 expect_partner "police: crime seen by the area's owner: kind 1" 10
 expect_partner 'police: our V gets heat \(' 10
 reject 'police: our V gets heat'
-cmd npc spawn clear
-pcmd police calm
-expect_partner 'police: our wanted level 0 ' 60
-expect "police: player $pid wanted level [1-5] -> 0" 15
+stand_down
 # ---- an officer sees it, and turns ----
 our_npc npc "$officer"
 pause 11 # settle: time-based: past the 10 s an act of either V counts
@@ -98,7 +102,57 @@ told=$(since | grep -c "police: our officer .* turned on player $pid" || true)
 reject 'police: our V gets heat'
 shot pair-police-blame
 pshot pair-police-blame-partner
-pcmd police calm
+stand_down
+# ---- an officer hears the partner shoot, nothing hit ----
+# (police shot: the stimulus alone, as the game gives out a shot's.)
+our_npc npc "$officer"
+pause 11 # settle: time-based: past the 10 s in which one player is told once
+mark
+pmark
+pcmd police shot
+expect_partner "police test: our V's shot heard, nothing hit" 5
+expect "stealth: player $pid makes noise: stim [0-9]+ \\(Gunshot\\)" 10
+heard=0
+for _ in $(seq 1 10); do
+  cmd police saw "$npc"
+  synced
+  heard=$(since | grep -cE "police test: npc $npc fights .* (Investigate|Intruder) to player $pid," || true)
+  [ "$heard" = 0 ] || break
+  sleep 1
+done
+note "$(since | grep "police test: npc $npc fights " | tail -1 | sed 's/.*police test: //')"
+happened "$((heard > 0))" "officers that heard the partner's V shoot"
+expect "police: our officer $npc heard player $pid shoot and saw them" 20
+expect_partner "police: crime seen by the area's owner: kind 2" 10
+expect_partner 'police: our V gets heat \(' 10
+reject 'police: our V gets heat'
+stand_down
+# ---- our V's grenade hurts nobody; a passer-by saw it and calls ----
+# (police throw: the throw's mark and the blast's stimulus, no grenade.)
+our_npc npc "$civilian"
+pause 11 # settle: time-based: past the 10 s an act of either V counts
+mark
+pmark
+cmd police throw "$npc"
+expect "police test: npc $npc sees our V's grenade go off, nobody hurt" 5
+saw=0
+for _ in $(seq 1 10); do
+  cmd police saw "$npc"
+  synced
+  saw=$(since | grep -cE "police test: npc $npc fights .* (Panic|Flee|WalkAway|Surrender) to player 0," || true)
+  [ "$saw" = 0 ] || break
+  sleep 1
+done
+note "$(since | grep "police test: npc $npc fights " | tail -1 | sed 's/.*police test: //')"
+happened "$((saw > 0))" "passers-by that took fright at our V's grenade"
+cmd police call "$npc"
+expect "police test: npc $npc called the police: on our V" 5
+expect 'police: our V gets heat \(' 10
+pause 5 # settle: time-based: a star would come at once
+psynced
+reject_partner 'police: our V gets heat'
+cmd police calm
+expect 'police: our wanted level 0 ' 60
 cmd npc spawn clear
 cmd god off
 pcmd god off
