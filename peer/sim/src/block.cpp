@@ -153,6 +153,7 @@ struct Car {
   p::Vec3 at;
   bool mine{}, own{}, seen{};
   double givenAt{-10.};
+  double twinAt{}, twinSince{};
   float goneSince{};
   int goneTries{};
 };
@@ -1742,6 +1743,21 @@ private:
         car->mine = car->seen = true;
         car->own = false;
         body->at = take->state.position;
+        // Traffic.reds JoinOurs.
+        if (m_options.rules.takenJoins && Managed(car->body))
+          for (auto &other : m_cars)
+            if (auto *ours = BodyOf(other.body);
+                ours && other.mine && other.id != car->id && other.record == car->record &&
+                !Managed(other.body) && traffic::SameSpot(car->spot, other.spot)) {
+              ours->at = take->state.position;
+              Delete(std::exchange(car->body, other.body));
+              ++m_counts["cars taken that joined ours"];
+              m_endpoint->SendTrafficGone({.id = other.id, .reason = p::kTrafficAway});
+              const auto gone = other.id;
+              std::erase_if(m_cars, [&](const Car &c) { return c.id == gone; });
+              car = FindCar(take->state.id);
+              break;
+            }
         m_endpoint->AnswerTraffic(take->state.id, true);
         ++m_counts["cars taken"];
         Log(std::format("{:.1f} vehicle {} taken, body {:x}", m_now, take->state.id, car->body));
@@ -1895,9 +1911,39 @@ private:
     return true;
   }
 
+  // Traffic.reds SpotTwin: once a second.
+  Car *SpotTwin(Car &car) {
+    if (m_now < car.twinAt)
+      return nullptr;
+    car.twinAt = m_now + 1.;
+    Car *twin = nullptr;
+    for (auto &other : m_cars)
+      if (!other.mine && other.record == car.record && traffic::SameSpot(car.spot, other.spot) &&
+          (!twin || other.id < twin->id))
+        twin = &other;
+    if (!twin) {
+      car.twinSince = 0.;
+      return nullptr;
+    }
+    if (car.twinSince <= 0.)
+      car.twinSince = m_now;
+    // traffic::YieldsSpot
+    return twin->id < car.id && m_now - car.twinSince >= 2. ? twin : nullptr;
+  }
   bool TakesPair(Car &car, const Body &body, bool owns) {
-    if (!m_options.rules.pairsCars || owns)
+    if (!m_options.rules.pairsCars)
       return false;
+    if (owns) {
+      Car *twin = m_options.rules.yieldsSpot ? SpotTwin(car) : nullptr;
+      if (!twin)
+        return false;
+      TakeAsBody(*twin, car.body);
+      car.body = 0;
+      ++m_counts["cars that gave way at their spot"];
+      Log(std::format("{:.1f} vehicle {} of ours gives way to {} at its spot", m_now, car.id,
+                      twin->id));
+      return true;
+    }
     const auto apart = [&](const Car &other) {
       return m_options.rules.lateCar && traffic::SameSpot(car.spot, other.spot)
                  ? 0.f

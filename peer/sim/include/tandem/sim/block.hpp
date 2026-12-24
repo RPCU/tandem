@@ -92,6 +92,13 @@ struct BlockRules {
   // story's people are never shared in its region; off: a guest shares
   // whoever the host's game does not show.
   bool theirWorld{true};
+  // Two games that each run their own area share each its own copy of one
+  // spot's car: one gives way (traffic::YieldsSpot); off: both stay shared,
+  // and once one is moved both are seen.
+  bool yieldsSpot{true};
+  // A car handed to a game that runs its own of that spot takes that one's
+  // body, and that one leaves the share; off: it runs both.
+  bool takenJoins{true};
 };
 
 // What a game's V, or its game, does at a moment of the run.

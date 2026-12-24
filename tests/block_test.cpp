@@ -186,3 +186,32 @@ TEST_CASE("block: a few seeds, two to four games") {
     CHECK(results[i].Clean());
   }
 }
+
+TEST_CASE("block: a parked car two games share from their own areas, bumped (F41)") {
+  sim::BlockOptions before{.games = 2,
+                           .seed = 2,
+                           .seconds = 26.,
+                           .grace = 6.,
+                           .plan = {{4., 1, What::Shove, {}}},
+                           .starts = {{85.f, -7.f, 0.f}, {163.f, -6.f, 0.f}},
+                           .drops = false},
+      after = before;
+  before.rules.yieldsSpot = false;
+  const std::vector<sim::BlockOptions> runs{before, after};
+  const auto results = sim::RunBlocks(runs);
+  Say(results[0]);
+  Say(results[1]);
+  CHECK_FALSE(results[0].Clean());
+  CHECK(results[1].Clean());
+}
+
+TEST_CASE("block: a moved car handed to a game that runs its own of that spot (F41, seed 2)") {
+  sim::BlockOptions before{.games = 4, .seed = 2, .grace = 6.}, after = before;
+  before.rules.takenJoins = false;
+  const std::vector<sim::BlockOptions> runs{before, after};
+  const auto results = sim::RunBlocks(runs);
+  Say(results[0]);
+  Say(results[1]);
+  CHECK_FALSE(results[0].Clean());
+  CHECK(results[1].Clean());
+}
