@@ -1575,7 +1575,7 @@ public class TandemComms {
   // tools/game.sh cmd: comms report | comms ping | comms link [NAME] |
   // comms unlink [NAME] | comms accept | comms decline | comms tag |
   // comms callhub | comms callpick TEXT (a call's choices) |
-  // comms target | comms objective
+  // comms target | comms objective | comms aim [NAME] (PingCommands.reds)
   public func Command(command: String) -> Void {
     if Equals(command, "comms hacks") {
       TandemNative.Log(s"comms: \(ArraySize(this.m_hacks)) partner quickhack indicator(s)");
@@ -1623,6 +1623,9 @@ public class TandemComms {
       TandemNative.Log(s"comms: a partner's mark sounds from its entity as \(NameToString(NotEquals(this.m_soundFrom, n"") ? this.m_soundFrom : TandemComms.SoundFrom()))");
     } else if Equals(command, "comms ping") {
       this.PingLookAt();
+    } else if Equals(command, "comms aim") || StrBeginsWith(command, "comms aim ") {
+      let who = StrLen(command) > 10 ? StrAfterFirst(command, "comms aim ") : "";
+      TandemPingCommands.Aim(this.m_game, this.m_system, this.PlayerNamed(who), who);
     } else if Equals(command, "comms accept") {
       this.AcceptOffer();
     } else if Equals(command, "comms decline") {
