@@ -61,6 +61,13 @@ public class TandemVmTestPartyHud {
     TandemVmEqualStr(TandemPartyHud.GameWidget("boss", null), "boss hidden", "no widget");
   }
 
+  // (test query nameplate car) 100 px a metre: the plate 0.5 m aside and
+  // 1.8 m over the car's place on the ground.
+  public static func TestAPlateIsMeasuredFromItsCar() -> Void {
+    TandemVmEqualStr(TandemPartyHud.OverText(0.525, 0.42, 0.5, 0.6, 0.5, 2000.0, 1000.0), "0.50 m beside and 1.80 m over its car, 100 px a metre", "beside and over");
+    TandemVmEqualStr(TandemPartyHud.OverText(0.5, 0.5, 0.5, 0.5, 0.5, 2000.0, 1000.0), "its car too far to measure", "no height to measure by");
+  }
+
   // What the entry (and the sign over its head) says of a partner nothing
   // comes from (presence::Status::Silent).
   public static func TestASilentPartnerIsSaid() -> Void {
