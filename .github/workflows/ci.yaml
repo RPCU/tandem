@@ -391,14 +391,20 @@ jobs:
         run: python3 tools/ci-proven.py harness
 
       # Its process namespace: Ubuntu's runners forbid one to a plain user.
-      # gawk: the harness's awk (devenv's), the runner's is mawk.
-      - name: What it needs
+      - name: A namespace for a plain user
         if: steps.inputs.outputs.proven != 'true'
-        run: |
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo apt-get update -qq && sudo apt-get install -y -qq gawk
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      # The harness's awk is gawk (devenv's), the runner's mawk.
+      - name: Install gawk
+        timeout-minutes: 5
+        if: steps.inputs.outputs.proven != 'true'
+        uses: ./.github/actions/toolchain
+        with:
+          packages: gawk
 
       - name: Scenarios on stand-in games
+        id: scenarios
         if: steps.inputs.outputs.proven != 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/box"
@@ -427,6 +433,10 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Prepared?
+        if: failure() && steps.scenarios.outcome == 'skipped'
+        run: echo "::error title=PREPARATION FAILED, no fault of the code::This job never reached its first scenario (a step before it failed or passed its time limit). Run it again."
 
   checks:
     name: docs, natives, strings, go, manifests
