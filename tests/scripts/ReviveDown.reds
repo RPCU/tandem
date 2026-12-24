@@ -112,6 +112,11 @@ public func VmTestCountDown(now: Float) -> String {
 }
 
 @addMethod(TandemRevive)
+public func VmTestLie() -> Void {
+  this.m_testLie = true;
+}
+
+@addMethod(TandemRevive)
 public func VmTestDownedPoses(now: Float) -> String {
   this.m_now = now;
   let others: array<Uint32>;
@@ -121,11 +126,31 @@ public func VmTestDownedPoses(now: Float) -> String {
 }
 
 public class TandemVmTestReviveDown {
-  // Judy down and none of her poses comes: her puppet lies in our workspot
+  // Judy down and none of her poses comes: for players her puppet stands, its
+  // stream and its hands untouched, said once as a fallback.
+  public static func TestADownedPuppetWithNoPoseStands() -> Void {
+    let revive = VmRevive.Scene(1);
+    TandemVmSetInt("poses", 0);
+    TandemVmSetInt("streamOff", 0);
+    TandemVmSetStr("pause", "");
+    TandemVmSetStr("fallback", "");
+    TandemVmEqualStr(revive.VmTestDownedPoses(100.0), "kept theirs", "just down");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "her pose may still come");
+    TandemVmEqualStr(revive.VmTestDownedPoses(101.0), "kept theirs", "none came: it stands");
+    TandemVmEqualStr(TandemVmGetStr("pause"), "", "her stream never paused");
+    TandemVmAssert(!revive.LiesInOurSpot(2u), "her hands untouched");
+    TandemVmAssert(StrContains(TandemVmGetStr("fallback"), "stands"), "said as a fallback");
+    TandemVmSetStr("fallback", "");
+    revive.VmTestDownedPoses(105.0);
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "said once");
+  }
+
+  // With the test choice, none of her poses comes: her puppet lies in our workspot
   // half a second later, her stream paused, and is hers again as soon as a
   // downed pose comes.
   public static func TestADownedPuppetWithNoPoseLies() -> Void {
     let revive = VmRevive.Scene(1);
+    revive.VmTestLie();
     TandemVmSetInt("poses", 0);
     TandemVmSetInt("streamOff", 0);
     TandemVmSetStr("pause", "");
@@ -181,6 +206,7 @@ public class TandemVmTestReviveDown {
   // hers again at once and nothing of it is kept.
   public static func TestADownedPuppetThatStandsLies() -> Void {
     let revive = VmRevive.Scene(1);
+    revive.VmTestLie();
     TandemVmSetInt("poses", 1);
     TandemVmSetStr("pause", "");
     revive.VmTestDownedPoses(100.0);

@@ -49,6 +49,8 @@ public class TandemDownBody {
   public let pausedAt: Float;
   // Since when it lies in ours.
   public let liesAt: Float;
+  // Said already that it stands though its player is down.
+  public let stands: Bool;
 }
 
 public class TandemRevive {
@@ -102,6 +104,9 @@ public class TandemRevive {
   private let m_kneeling: Bool;
   // Downed partners' puppets on foot (DownedPoses).
   private let m_downBodies: array<ref<TandemDownBody>>;
+  // (test, revive lie) such a puppet lies in a workspot. Off for players until
+  // `revive-lies` has shown a body whole in it and after: it stands, as before.
+  private let m_testLie: Bool;
   private let m_revivers: array<Uint32>;
   // Since when nobody revives our downed V (it went down, the last revive
   // stopped): out after 120 s (TandemReviveRules.GivesUp).
@@ -525,7 +530,7 @@ public class TandemRevive {
   }
 
   // A downed or out partner's puppet on foot that no pose of theirs shows lying
-  // lies in a workspot (core revive::DownedPose), its pose stream paused; a
+  // lies in a workspot (core revive::DownedPose; m_testLie), its pose stream paused; a
   // downed pose, or the player up, gives it back.
   private func DownedPoses(others: array<Uint32>) -> Void {
     for downedPlayer in others {
@@ -533,6 +538,10 @@ public class TandemRevive {
       let down = this.DownBody(downedPlayer, life);
       if IsDefined(down) {
         let want = TandemReviveRules.DownedPose(downedPlayer, life, TDBID.IsValid(TandemNative.RemoteSeatVehicle(downedPlayer)), this.m_now - down.since, down.lies);
+        if want != 0ul && !this.m_testLie {
+          want = 0ul;
+          this.StandsDown(down);
+        }
         this.LiesInOurs(down, want != 0ul);
         let body = this.PuppetOf(downedPlayer) as ScriptedPuppet;
         if IsDefined(body) {
@@ -573,6 +582,15 @@ public class TandemRevive {
     down.spot = new TandemSpot();
     ArrayPush(this.m_downBodies, down);
     return down;
+  }
+
+  // No pose of a downed partner shows it lying, and it is left standing.
+  private func StandsDown(down: ref<TandemDownBody>) -> Void {
+    // (The stream off is a state of its own.)
+    if !down.stands && TandemNative.EngineOn("pose stream") {
+      down.stands = true;
+      TandemDegraded.Fallback("downed pose", s"no downed pose of \(this.NameOf(down.player)): its puppet stands");
+    }
   }
 
   private static func HandsFull(body: ref<GameObject>) -> Bool {
@@ -2591,6 +2609,9 @@ public class TandemRevive {
       this.m_testNote = Equals(words[2], "off") ? "" : words[2];
       this.m_testNoteFrench = ArraySize(words) > 3 && Equals(words[3], "french");
       TandemNative.Log(s"revive note: names \(StrLen(this.m_testNote) > 0 ? this.m_testNote : "who is up")\(this.m_testNoteFrench ? ", in French" : "")");
+    } else if Equals(command, "revive lie on") || Equals(command, "revive lie off") {
+      this.m_testLie = Equals(command, "revive lie on");
+      TandemNative.Log(s"revive lie: a downed partner no pose shows lying \(this.m_testLie ? "lies in a workspot" : "stands")");
     } else if StrBeginsWith(command, "revive nospot") {
       // (test) no spot beside a partner fits, as with no navmesh there
       // (a respawn goes to a ripperdoc); "revive nospot off": the real spots.
@@ -2660,6 +2681,7 @@ public class TandemRevive {
       this.m_testDepth = 0.0;
       this.m_testWreck = false;
       this.m_testOut = false;
+      this.m_testLie = false;
       this.m_testNoSpot = false;
       this.m_testNoDoc = false;
       this.m_testLocked = false;

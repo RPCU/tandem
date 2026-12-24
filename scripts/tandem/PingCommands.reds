@@ -13,8 +13,10 @@ public abstract class TandemPingCommands {
       return;
     }
     let chest = body.GetWorldPosition();
-    // (Down: it lies.)
-    chest.Z += TandemNative.RemoteLife(player) == 0 ? 1.3 : 0.4;
+    // (Lying, its hips are near the ground.)
+    let puppet = body as ScriptedPuppet;
+    let hips = IsDefined(puppet) ? TandemPuppetParts.Height(puppet, n"Hips") : -1.0;
+    chest.Z += hips > -0.5 && hips <= 0.3 ? 0.4 : 1.3;
     chest.W = 1.0;
     let cameras = GameInstance.GetCameraSystem(game);
     let eye: Transform; // assigned on every path
