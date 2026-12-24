@@ -696,15 +696,16 @@ struct TandemPresence : Red::IScriptable {
 
   // The party HUD (presence.hpp): what the partner's entry says
   // (presence::Status: 0 up, 1 down, 2 out, 3 elsewhere, 4 scene, 5 menu,
-  // 6 a remote view: `remote`, its Activity's).
+  // 6 a remote view: `remote`, its Activity's; 7 `silent`: nothing comes
+  // from its game; 8 behind a loading screen).
   static std::int32_t Status(std::int32_t life, std::int32_t place, std::int32_t tier,
-                             std::int32_t storyFlags, bool paused, std::int32_t flags,
-                             bool remote) {
+                             std::int32_t storyFlags, bool paused, std::int32_t flags, bool remote,
+                             bool silent) {
     return static_cast<std::int32_t>(presence::StatusOf(
         static_cast<proto::Life>(Clamped<std::uint8_t>(life, 0, 2)),
         static_cast<proto::Place>(Clamped<std::uint8_t>(place, 0, 4)),
         Clamped<std::uint8_t>(tier, 0, 255), Clamped<std::uint8_t>(storyFlags, 0, 255), paused,
-        Clamped<std::uint8_t>(flags, 0, 255), remote));
+        Clamped<std::uint8_t>(flags, 0, 255), remote, silent));
   }
   // Where `target` is from the camera (`halfFov` in radians).
   static TandemBearing Bearing(Red::Vector4 camera, Red::Vector4 forward, float halfFov,
@@ -730,12 +731,19 @@ struct TandemPresence : Red::IScriptable {
     return presence::NameplateLookOf(distance, PlatesOf(mode)).scale;
   }
   static float StandingSign(std::int32_t status, float distance) {
-    if (status < 0 || status > static_cast<std::int32_t>(presence::Status::Remote))
+    if (status < 0 || status > static_cast<std::int32_t>(presence::Status::Loading))
       return 0.f;
     return presence::StandingSignOpacity(static_cast<presence::Status>(status), distance);
   }
   static bool SeatedPlateHidden(bool seated, bool inOurCar, float distance) {
     return presence::SeatedPlateHidden(seated, inOurCar, distance);
+  }
+  static bool MarkerHidden(bool plate, bool seated, bool inFrame, float distance) {
+    return presence::MarkerHidden(plate, seated, inFrame, distance);
+  }
+  static Red::Vector4 PlatePoint(Red::Vector4 feet, Red::Vector4 head, bool headKnown) {
+    const auto at = presence::PlatePoint(Vec(feet), Vec(head), headKnown);
+    return {at.x, at.y, at.z, 1.f};
   }
   static std::int32_t WeaponMaterialMoves(std::uint64_t oldRight, std::uint64_t oldLeft,
                                           std::uint64_t right, std::uint64_t left) {
@@ -899,6 +907,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(NameplateScale);
   RTTI_METHOD(StandingSign);
   RTTI_METHOD(SeatedPlateHidden);
+  RTTI_METHOD(MarkerHidden);
+  RTTI_METHOD(PlatePoint);
   RTTI_METHOD(WeaponMaterialMoves);
   RTTI_METHOD(SeatDeathType);
   RTTI_METHOD(SendStatusVisuals);

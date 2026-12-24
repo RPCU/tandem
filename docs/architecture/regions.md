@@ -515,7 +515,9 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   woman who walked up to the host's V on the guest's screen only in the
   first trailer's split shot, 0.4.0, 2026-12-23; `pair-crowd-same`, not run
   in game since). A placed one waits in sight for its twin as before
-  (`SuppressSoon`, 20 s at most). Guests' NPCs announced take the
+  (`SuppressSoon`, 20 s at most). Each one waiting is judged again every
+  round (`HoldBackDue`, `AdmitOf`'s verdict), listed or not: a twin and a
+  dead vendor are held back uncovered too (on the host always). Guests' NPCs announced take the
   receiver's puppet slots, not the host's own NPCs' (a game's own need
   none): with three games or more, the farthest idle proxy gives its slot
   up (`npcs::SlotFrom`). One that holds a weapon is faded out the
@@ -966,7 +968,12 @@ map and comes by an hour later. Built and tested without the game.
   one entry share an id, and each is in the ledger by its member id (§13,
   3): as many of our own copies of the entry are kept out as members died
   (`ledger::Deaths::OfEntry`, `TandemRegions.EntryDeaths`,
-  `TandemLedger.Buries`), whichever of ours comes first.
+  `TandemLedger.Buries`), whichever of ours comes first, less those who
+  lie here themselves (`TandemNpcs.LyingOf`: without them, one of a group
+  killed at its post had a living one beside it kept out too, once the
+  fight was over; in 0.4.0 for the one of them it named, found by the
+  simulated block, 2026-12-24; scenario `ledger-group`), never one held
+  back already.
   The vendors (`Vendors.reds`: `SendVendor`, our own vendor of a proxy,
   the dead ones) go by the same id when they have one, else by their
   vendor id and stall (`TandemVendors.IdOf`, `progression.md`: the crowd's
@@ -1009,7 +1016,19 @@ map and comes by an hour later. Built and tested without the game.
   or unconscious for a knock-out), tagged `Tandem.Body`, never shared,
   deleted when our V leaves. Not for a death we saw (its proxy is the
   corpse) nor for our own kill. Its loot is our game's own roll, as for
-  every corpse (`loot.md`).
+  every corpse (`loot.md`), once: a body that may have been looted here
+  before is laid empty (`ledger::Looted`, by person: a knock-out its death
+  follows is the same body, though stamped anew). That is one whose body
+  here lost something to our V (`ledger::LootTaken`, looked at once a
+  second, not known counting as taken: walk 100 m off and back, and it was
+  rolled anew, an iconic included), and everyone in the ledger as a save of
+  ours loads inside the session (the V of that save kept what it had taken
+  by then). A death our V never looted keeps its loot. Let go with the
+  death (`WorldRewound`). Limits: a session left, a save loaded, the session
+  joined again within the 10 minutes, or a V of the other body loaded (the
+  session starts again for it): nothing remembers what was taken, the
+  bodies have loot once more. Script tests `tests/scripts/Bodies.reds`, scenario
+  `ledger-loot-again`.
 - **The host's own save load** (inside the session): its new world runs
   again every NPC the session saw die before, the guests' kills too (a
   quest replayed from the save, the death screen's reload since #709,

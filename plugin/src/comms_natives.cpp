@@ -177,11 +177,12 @@ struct TandemCommsNative : Red::IScriptable {
   // ---- a partner's call (Holocall.reds; comms.md, "The call on screen") ----
   // A journal contact of the partner's own, for the game's call UI to find
   // by its id (tandem_partner_PLAYER): a gameJournalContact made here, never
-  // in the journal, with the partner's name and the unknown avatar (research
+  // in the journal, with the partner's name and the picture `avatar` (research
   // engine/comms.md §13.163: the call UI reads the name's text at +0xA8 and
   // `avatarID` from the entry itself). Null when the class is not laid out
   // as on 2.50 (logged once).
-  static Red::Handle<Red::IScriptable> PartnerContact(std::uint32_t player, Red::CString name) {
+  static Red::Handle<Red::IScriptable> PartnerContact(std::uint32_t player, Red::CString name,
+                                                      Red::TweakDBID avatar) {
     auto *cls = ContactClass();
     if (!cls)
       return {};
@@ -191,8 +192,7 @@ struct TandemCommsNative : Red::IScriptable {
     Red::Handle<Red::IScriptable> contact(instance);
     const auto id = std::format("tandem_partner_{}", player);
     cls->GetProperty("id")->SetValue<Red::CString>(instance, Red::CString(id.c_str()));
-    cls->GetProperty("avatarID")
-        ->SetValue<Red::TweakDBID>(instance, Red::TweakDBID("PhoneAvatars.Avatar_Unknown"));
+    cls->GetProperty("avatarID")->SetValue<Red::TweakDBID>(instance, avatar);
     cls->GetProperty("type")->SetValue<std::int32_t>(instance, 0); // gameContactType.Caller
     cls->GetProperty("isCallableDefault")->SetValue<bool>(instance, true);
     RenameContact(contact, name);
@@ -257,6 +257,10 @@ struct TandemCommsRules : Red::IScriptable {
   static std::int32_t CallNotice(bool done, std::int32_t state, std::int32_t setting) {
     return comms::CallNotice(done, LinkStateOf(state), LinkSettingOf(setting));
   }
+  static std::int32_t PressOnPartner(std::int32_t setting, std::int32_t state, bool ringing) {
+    return static_cast<std::int32_t>(
+        comms::PressOnPartner(LinkSettingOf(setting), LinkStateOf(state), ringing));
+  }
   static std::int32_t NewsOf(bool inSession, std::int32_t now, std::int32_t before,
                              std::int32_t setting) {
     return static_cast<std::int32_t>(
@@ -265,6 +269,11 @@ struct TandemCommsRules : Red::IScriptable {
   static bool CallEnds(std::int32_t now, std::int32_t before, bool justCalled) {
     return comms::CallEnds(LinkStateOf(now), LinkStateOf(before), justCalled);
   }
+  static std::int32_t TipStep(bool owed, bool shown, bool calm, bool pressed, float now,
+                              float since) {
+    return static_cast<std::int32_t>(comms::TipStep(owed, shown, calm, pressed, now, since));
+  }
+  static float TipReach() { return comms::kTipReach; }
   static bool CallLapsed(std::int32_t mode, float now, float since, bool choices) {
     return comms::CallLapsed(mode, now, since, choices);
   }
@@ -296,9 +305,12 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCommsRules, "TandemCommsRules", {
   RTTI_METHOD(CallsOn);
   RTTI_METHOD(CallWhat);
   RTTI_METHOD(CallNotice);
+  RTTI_METHOD(PressOnPartner);
   RTTI_METHOD(NewsOf);
   RTTI_METHOD(CallEnds);
   RTTI_METHOD(CallLapsed);
+  RTTI_METHOD(TipStep);
+  RTTI_METHOD(TipReach);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemCommsNative, "TandemCommsNative", {

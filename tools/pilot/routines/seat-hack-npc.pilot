@@ -1,0 +1,21 @@
+# A quickhack by the game's own panel on the nearest hostile NPC: the view
+# turned to it, the scanner held (LB, Tab), the first program accepted (X, F).
+# In a seat or on foot (pair-seat-hacks). Accepted with no panel open, the
+# key would leave the seat: the scenario checks the seat after it.
+limit 60
+sim npc hostile 0 12
+act equip holster
+wait 1
+act target hostile 60
+check tid != 0
+act look target 9
+wait 0.8
+hold lb
+wait 1.5
+cmd test query scan
+wait 0.3
+press x 0.1
+wait 1
+cmd test query scan
+release lb
+wait 1

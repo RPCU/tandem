@@ -4,6 +4,7 @@
 #include <charconv>
 #include <cmath>
 #include <format>
+#include <iterator>
 
 namespace tandem::vrecord {
 namespace {
@@ -14,6 +15,8 @@ constexpr std::string_view kVersion3 = "tandem-vrecord 3";
 constexpr std::string_view kVersion2 = "tandem-vrecord 2";
 // Before the items' own state (its lines are a subset): read the same way.
 constexpr std::string_view kVersion1 = "tandem-vrecord 1";
+// The block after `end` (Write).
+constexpr std::string_view kMore = "more", kMoreEnd = "more-end";
 
 // Two floats read the same (a stat's value read back after it was set).
 // (One that is not a number, or infinite, reads the same only as itself:
@@ -225,12 +228,18 @@ std::string Mismatch(const Snapshot &loaded, const Snapshot &baseline) {
   return out;
 }
 
+FoodStep EatFood(std::int32_t counter, std::int32_t steps) {
+  const auto last = std::max(steps - 1, 0);
+  const auto index = std::clamp(counter, 0, last);
+  return {.index = index, .counter = std::min(index + 1, last)};
+}
+
 bool Fix::Empty() const { return Size() == 0; }
 
 std::size_t Fix::Size() const {
   return xp.size() + (money != 0 ? 1 : 0) + perks.size() + attributes.size() + points.size() +
          items.size() + parts.size() + stats.size() + recipes.size() + loadout.size() +
-         vehicles.size() + boosts.size();
+         vehicles.size() + boosts.size() + used.size();
 }
 
 namespace {
@@ -245,6 +254,21 @@ std::pair<const char *, std::int32_t> PerkCost(const std::string &perk) {
   if (error != std::errc{} || end != perk.data() + perk.size() || type < 76 || type > 84)
     return {"Primary", 1};
   return {"Espionage", type == 76 || type == 81 || type == 83 ? 3 : 1};
+}
+} // namespace
+
+namespace {
+// The boosts last: a stat reads as the target's only on the target's level,
+// perks and gear, so what it lacks is counted once nothing else is left
+// (counted before, a perk's or a garment's share would be added for good).
+void BoostsLast(Fix &fix, const Snapshot &target, const Snapshot &actual) {
+  if (!fix.Empty())
+    return;
+  for (const auto &[stat, value] : target.boosts) {
+    const auto it = actual.boosts.find(stat);
+    if (it != actual.boosts.end() && value > it->second && !Near(it->second, value))
+      fix.boosts.emplace_back(stat, value - it->second);
+  }
 }
 } // namespace
 
@@ -352,17 +376,54 @@ Fix Restore(const Snapshot &target, const Snapshot &actual) {
   for (const auto vehicle : target.vehicles)
     if (!actual.vehicles.contains(vehicle))
       fix.vehicles.push_back(vehicle);
-  // The boosts last: a stat reads as the target's only on the target's
-  // level, perks and gear, so what it lacks is counted once nothing else
-  // is left (counted before, a perk's or a garment's share would be added
-  // for good).
-  if (fix.Empty())
-    for (const auto &[stat, value] : target.boosts) {
-      const auto it = actual.boosts.find(stat);
-      if (it != actual.boosts.end() && value > it->second && !Near(it->second, value))
-        fix.boosts.emplace_back(stat, value - it->second);
-    }
+  // What was used for good and not given to this V yet, never taken back.
+  for (const auto &[kind, n] : target.used) {
+    const auto it = actual.used.find(kind);
+    const auto had = it == actual.used.end() ? 0 : it->second;
+    if (n > had)
+      fix.used[kind] = n - had;
+  }
+  BoostsLast(fix, target, actual);
   return fix;
+}
+
+void GiveOnce(Giving &giving, Fix &fix, const Snapshot &target, const Snapshot &actual) {
+  if (!giving.begun) {
+    giving.begun = true;
+    auto &left = giving.left;
+    for (const auto &[key, n] : target.items)
+      left[key] += n;
+    for (const auto &[key, n] : actual.items)
+      left[key] -= n;
+    // The parts to install, on items held now or given later.
+    for (const auto &[item, want] : target.data) {
+      const auto count = target.items.find(item);
+      if (count == target.items.end() || count->second <= 0)
+        continue;
+      const auto have = actual.data.find(item);
+      for (const auto &[slot, part] : want.parts) {
+        const bool fitted = have != actual.data.end() && have->second.parts.contains(slot) &&
+                            have->second.parts.at(slot) == part;
+        if (part != ItemKey{} && !fitted)
+          ++left[part];
+      }
+    }
+  }
+  for (auto it = fix.items.begin(); it != fix.items.end();) {
+    auto &[key, delta] = *it;
+    if (delta > 0) {
+      auto &left = giving.left[key];
+      const auto give = std::clamp(left, 0, delta);
+      fix.again += delta - give;
+      left -= give;
+      delta = give;
+    } else {
+      giving.left[key] -= delta; // taken: it may be given back
+    }
+    it = delta == 0 ? fix.items.erase(it) : std::next(it);
+  }
+  // (A copy left out was the last thing missing: the boosts' turn.)
+  BoostsLast(fix, target, actual);
 }
 
 std::string Write(const Record &record) {
@@ -378,9 +439,48 @@ std::string Write(const Record &record) {
       out += std::format("ledger {}\n", line);
   for (const auto &kept : record.lockers)
     out += std::format("locker {:x} {:x} {} {}\n", kept.locker, kept.record, kept.seed, kept.count);
+  std::string more;
+  for (const auto &[kind, n] : record.now.used)
+    more += std::format("used {} {}\n", kind, n);
+  if (!more.empty())
+    out += std::format("ledger {}\n", kMore);
   out += "end\n";
+  if (!more.empty())
+    out += std::format("{}\n{}{}\n", kMore, more, kMoreEnd);
   return out;
 }
+
+namespace {
+// The next line of `text`, taken off it (its line end aside).
+std::string_view Line(std::string_view &text) {
+  const auto newline = text.find('\n');
+  auto line = text.substr(0, newline);
+  text = newline == std::string_view::npos ? std::string_view{} : text.substr(newline + 1);
+  if (!line.empty() && line.back() == '\r')
+    line.remove_suffix(1);
+  return line;
+}
+
+// The block after `end` into `record`: false when it is cut short, or a
+// line it knows is not one.
+bool ReadMore(std::string_view text, bool announced, Record &record) {
+  if (Line(text) != kMore)
+    return !announced;
+  while (!text.empty()) {
+    auto line = Line(text);
+    if (line == kMoreEnd)
+      return true;
+    if (Word(line) == "used") {
+      std::int32_t kind{}, n{};
+      if (!Number(Word(line), kind) || !Number(line, n) || kind < 0 || n <= 0 || n > kUsedMost)
+        return false;
+      if (kind < kUsedKinds) // a later build's kind: nothing here can give it
+        record.now.used[kind] = n;
+    }
+  }
+  return false;
+}
+} // namespace
 
 std::int32_t StatFrom250(std::int32_t stat) {
   // 2.51 added TripleTequilaStacks at 1620: the 2.50 stats from
@@ -390,10 +490,12 @@ std::int32_t StatFrom250(std::int32_t stat) {
   return stat >= kInserted ? stat + 1 : stat;
 }
 
-std::optional<Record> Read(std::string_view text) {
+namespace {
+// `block`: the block after `end` too, whole; false: left aside.
+std::optional<Record> ReadAll(std::string_view text, bool block) {
   Record record;
   record.game.clear();
-  bool first = true, ended = false, from250 = false;
+  bool first = true, ended = false, from250 = false, more = false;
   while (!text.empty()) {
     const auto newline = text.find('\n');
     auto line = text.substr(0, newline);
@@ -429,7 +531,10 @@ std::optional<Record> Read(std::string_view text) {
         return std::nullopt;
       record.game = line;
     } else if (key == "ledger") {
-      record.ledger.emplace_back(line);
+      if (line == kMore)
+        more = true;
+      else
+        record.ledger.emplace_back(line);
     } else if (key == "locker") {
       LockerKept kept;
       auto locker = Word(line), item = Word(line), seed = Word(line);
@@ -446,10 +551,14 @@ std::optional<Record> Read(std::string_view text) {
     }
   }
   // A record cut short (a crash while writing) is no record.
-  if (first || !ended)
+  if (first || !ended || (block && !ReadMore(text, more, record)))
     return std::nullopt;
   return record;
 }
+} // namespace
+
+std::optional<Record> Read(std::string_view text) { return ReadAll(text, true); }
+std::optional<Record> ReadMain(std::string_view text) { return ReadAll(text, false); }
 
 namespace {
 constexpr std::string_view kFileOld = "vrecord.txt";
@@ -534,6 +643,13 @@ Fix RestoreFor(const Hand &hand, const Snapshot &actual) {
   return hand.file.empty() ? Fix{} : Restore(hand.record.now, actual);
 }
 
+Fix RestoreRound(const Hand &hand, const Snapshot &actual, Giving &giving) {
+  auto fix = RestoreFor(hand, actual);
+  if (!hand.file.empty())
+    GiveOnce(giving, fix, hand.record.now, actual);
+  return fix;
+}
+
 bool Begin(Hand &hand, std::uint64_t stamp, const Snapshot &baseline,
            const std::vector<std::string> &taken) {
   if (Continues(hand)) {
@@ -562,7 +678,11 @@ bool HeldNews(std::string &said, const std::vector<Shelved> &shelf) {
 std::optional<Record> ReadBest(std::string_view text, std::string_view copy) {
   if (auto record = Read(text))
     return record;
-  return Read(copy);
+  if (auto record = Read(copy))
+    return record;
+  if (auto record = ReadMain(text))
+    return record;
+  return ReadMain(copy);
 }
 
 std::string_view NameOf(WriteStep step) {
@@ -583,6 +703,17 @@ Loaded LoadFile(std::optional<std::string_view> text, std::string_view copy) {
     loaded.record = Read(*text);
   if (!loaded.record) {
     loaded.record = Read(copy);
+    // Neither whole: what one still says before its end, not lost with
+    // the block after it.
+    if (!loaded.record) {
+      loaded.record = ReadBest(text.value_or(std::string_view{}), copy);
+      if (loaded.record && !loaded.record->applied) {
+        loaded.found = Found::LastGood;
+        loaded.why = "was cut short after its end, and no whole copy reads: what it says before "
+                     "it is read (what V used for good in the session is not)";
+        return loaded;
+      }
+    }
     if (!loaded.record) {
       loaded.found = Found::NotOurs;
       loaded.why = !text ? "could not be read, and no last-good copy reads: left as it is"
