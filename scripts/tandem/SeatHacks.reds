@@ -14,7 +14,8 @@
 // we ride, the hooks read it, so any way out of the seat ends it.
 //
 // The last holds through a partner's optics too (Optics.reds): there it is
-// the partner who turns the head, not the one who hacks.
+// the partner who turns the head, not the one who hacks. The body left out is
+// then the partner's own, whose eyes we look from.
 
 // The vehicle our V rides with a partner (none: it does not), said by the
 // tick, and the tick's clock (real time: the scanner slows the world's).
@@ -94,21 +95,23 @@ public abstract class TandemSeatHacks {
     return EntityID.IsDefined(ride);
   }
 
-  // What the look finds beside the vehicle we ride, the scanner's word
-  // first as in the game (none: nothing, or that vehicle alone).
-  public static func Look(scanner: EntityID, lookAt: EntityID, ride: EntityID) -> EntityID {
-    if EntityID.IsDefined(scanner) && scanner != ride {
+  // What the look finds beside the body left out (the vehicle we ride, the
+  // partner whose eyes we look from), the scanner's word first as in the
+  // game (none: nothing, or that body alone).
+  public static func Look(scanner: EntityID, lookAt: EntityID, leftOut: EntityID) -> EntityID {
+    if EntityID.IsDefined(scanner) && scanner != leftOut {
       return scanner;
     }
     let none = EntityID.FromHash(0ul);
-    return lookAt == ride ? none : lookAt;
+    return lookAt == leftOut ? none : lookAt;
   }
 
   // How far a target is from where we look from: a partner's eyes while we
-  // look through its optics, else our V. Negative: gone, dead, our own ride.
-  public static func MetresTo(v: ref<PlayerPuppet>, target: EntityID, ride: EntityID) -> Float {
+  // look through its optics, else our V. Negative: gone, dead, the body left
+  // out (our ride, that partner's own).
+  public static func MetresTo(v: ref<PlayerPuppet>, target: EntityID, leftOut: EntityID) -> Float {
     let object = GameInstance.FindEntityByID(v.GetGame(), target) as GameObject;
-    if !IsDefined(object) || target == ride || object.IsDead() {
+    if !IsDefined(object) || target == leftOut || object.IsDead() {
       return -1.0;
     }
     let view = TandemOptics.ViewPlace(v.GetGame());
@@ -157,7 +160,8 @@ public const func CanRevealRemoteActionsWheel() -> Bool {
   return wrappedMethod();
 }
 
-// What the look finds, the vehicle we ride left out of it; the panel's
+// What the look finds, the vehicle we ride or the partner whose eyes we look
+// from left out of it (never a partner our own eyes see); the panel's
 // target kept over a short gap (the core rule SeatTargetOf), from a
 // partner's seat and through a partner's optics.
 @wrapMethod(HUDManager)
@@ -169,8 +173,9 @@ private final func ResolveCurrentTarget() -> Bool {
     this.m_tandemLostAt = 0.0;
     return wrappedMethod();
   }
-  let look = TandemSeatHacks.Look(this.m_scannerTarget, this.m_lookAtTarget, ride);
-  let metres = TandemSeatHacks.MetresTo(v, this.TandemTarget(), ride);
+  let leftOut = optics ? TandemOptics.BodyOf(v.GetGame()) : ride;
+  let look = TandemSeatHacks.Look(this.m_scannerTarget, this.m_lookAtTarget, leftOut);
+  let metres = TandemSeatHacks.MetresTo(v, this.TandemTarget(), leftOut);
   let lost = this.m_tandemLostAt > 0.0 ? v.m_tandemRideNow - this.m_tandemLostAt : 0.0;
   let step = TandemWheels.SeatTargetOf(EntityID.IsDefined(look), this.IsQuickHackPanelOpened(), metres >= 0.0, metres, lost);
   if step == 1 {
@@ -178,10 +183,10 @@ private final func ResolveCurrentTarget() -> Bool {
     return false;
   }
   this.m_tandemLostAt = 0.0;
-  if step == 0 && (optics || this.m_scannerTarget != ride) {
+  if step == 0 && (!EntityID.IsDefined(leftOut) || this.m_scannerTarget != leftOut) {
     return wrappedMethod();
   }
-  // (The game would take the scanner's own word, our ride, first.)
+  // (The game would take the scanner's own word, the body left out, first.)
   return this.SetNewTarget(step == 0 ? this.GetActor(look) : null);
 }
 
@@ -190,6 +195,15 @@ private final func ResolveCurrentTarget() -> Bool {
 public final func TandemLookAgain() -> Void {
   if this.ResolveCurrentTarget() {
     this.ReactToTargetChanged();
+  }
+}
+
+// The scanner's word while it is the body left out: the game asks the look
+// again only when the scanner's own word changes, so the tick does.
+@addMethod(HUDManager)
+public final func TandemLookPast(leftOut: EntityID) -> Void {
+  if EntityID.IsDefined(leftOut) && this.m_scannerTarget == leftOut {
+    this.TandemLookAgain();
   }
 }
 
