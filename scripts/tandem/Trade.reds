@@ -72,6 +72,16 @@ public class TandemTradeTable {
   private let m_fixValues: array<Float>;
   private let m_fixAt: Float;
   private let m_trades: Int32;
+  // Hosting: a trade no save of our game holds yet; when its autosave was
+  // last asked for (AskSave; negative: not yet).
+  private let m_saveOwed: Bool;
+  // A save of the game was written since (OnSaved). One that began before
+  // the trade may end just after it and holds nothing of it: none counts, and
+  // none is asked for, until then.
+  private let m_savedSince: Bool;
+  private let m_saveFrom: Float;
+  private let m_saveAskedAt: Float;
+  private let m_saveLookAt: Float;
   // Our agreement waits for our V's record to be written (as last shown).
   private let m_agreeing: Bool;
   // Our save lock while our side is held (SaveLock).
@@ -98,6 +108,8 @@ public class TandemTradeTable {
   public func Start(game: GameInstance, system: ref<TandemSystem>) -> Void {
     this.m_game = game;
     this.m_system = system;
+    this.m_saveAskedAt = -1.0;
+    GameInstance.GetSystemRequestsHandler().RegisterToCallback(n"OnSavingComplete", this, n"OnSaved");
     // A world's first table. A save loaded inside the session left our
     // seat as the old world had it (the old scripts never heard their end):
     // a trade still open closes, and what we held for it stays with the V
@@ -123,6 +135,17 @@ public class TandemTradeTable {
       }
     }
     this.SaveLock(this.HeldOut());
+    if now < this.m_saveFrom {
+      this.m_savedSince = false;
+    }
+    if this.m_saveOwed && this.m_savedSince {
+      this.m_saveOwed = false;
+      TandemNative.Log("trade: a save of the game holds the trade");
+    }
+    if this.m_saveOwed && now >= this.m_saveFrom && now >= this.m_saveLookAt {
+      this.m_saveLookAt = now + 2.0;
+      this.AskSave(now);
+    }
     let agreeing = TandemTrade.TradeAgreeing();
     if NotEquals(agreeing, this.m_agreeing) {
       this.m_agreeing = agreeing;
@@ -176,6 +199,8 @@ public class TandemTradeTable {
       this.Settle();
     }
     this.CloseTable();
+    this.m_saveOwed = false;
+    GameInstance.GetSystemRequestsHandler().UnregisterFromCallback(n"OnSavingComplete", this, n"OnSaved");
     if worldStays {
       if TandemTrade.TradeSessionOver() {
         this.GiveBack();
@@ -960,6 +985,31 @@ public class TandemTradeTable {
     this.Durable();
   }
 
+  // Hosting: the game's own autosave, in its own slots, as its quests ask for
+  // theirs (gameAutoSaveSystem.RequestCheckpoint, never the forced one), so
+  // that a crash of our game does not bring a trade back (core
+  // trade::AsksForSave). Any save of the game written since the trade will do.
+  private func AskSave(now: Float) -> Void {
+    let locks: array<gameSaveLock>;
+    let locked = GameInstance.IsSavingLocked(this.m_game, locks);
+    let since = this.m_saveAskedAt < 0.0 ? -1.0 : now - this.m_saveAskedAt;
+    if !TandemTradeRules.AsksForSave(this.m_saveOwed, locked, since) {
+      return;
+    }
+    if GameInstance.GetAutoSaveSystem(this.m_game).RequestCheckpoint() {
+      this.m_saveAskedAt = now;
+      TandemNative.Log("trade: the game's own autosave asked for, so that a crash does not undo the trade");
+    }
+  }
+
+  // job thread safe: one Bool set, which the tick alone reads and clears.
+  protected cb func OnSaved(success: Bool, locks: array<gameSaveLock>) -> Bool {
+    if success {
+      this.m_savedSince = true;
+    }
+    return false;
+  }
+
   // A guest in the host's world: our V's record written now, so what a
   // trade moved is on disk at once, not up to 5 s later (VRecord.reds).
   private func Durable() -> Void {
@@ -1153,6 +1203,10 @@ public class TandemTradeTable {
     }
     this.m_trades += 1;
     TandemTrade.TradeApplied();
+    // (A test game never saves.)
+    this.m_saveOwed = TandemNative.IsHost() && TandemWorldOverlay.SavesOn();
+    this.m_savedSince = false;
+    this.m_saveFrom = this.m_now + 10.0;
     TandemNative.Log(s"trade: applied with \(this.NameOf(with)): gave \(TandemTrade.TradeItemCount(2)) stacks and \(TandemTrade.TradeMoney(2)) eddies, took \(taken) stacks and \(got) eddies");
     this.Durable();
   }

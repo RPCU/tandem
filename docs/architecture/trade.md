@@ -197,7 +197,13 @@ asker                    host (Table)                    asked
   the coat is gone. Two guests who ask for one name: while the namesake is
   in, the other is not told of its trade until it joins again (the namesake
   has no such line and refuses). The host's own game ending before a save of its own
-  that holds the trade: O or G as after, the host's V as before. Nothing in
+  that holds the trade: O or G as after, the host's V as before; so its
+  game asks for an autosave of its own after a trade (`Trade.reds` `AskSave`,
+  `trade::AsksForSave`): the game's checkpoint request, in its own autosave
+  slots, once the game's save locks allow it, at most one per 5 minutes,
+  none once a save of the game was written since the trade (10 s after it
+  or later: one under way as it was made holds nothing of it), none if the
+  session ends first. Nothing in
   between can double more than that: `tests/trade_keeper_test.cpp` plays
   20,000 seeded orders of deaths, lost links, failed writes, repeats and
   solo play against a count of both items, and against the same orders as
