@@ -376,8 +376,7 @@ std::optional<net::HostKey> Runtime::HostKey() {
     // There and not read (held by another program, no right to it): no ID
     // this session, the file left alone; the next session asks again.
     if (error || !file.is_open()) {
-      log::Warn("{} could not be read: hosting without a host ID this session",
-                log::Shown(config.hostKeyFile.filename()));
+      Degradations::Get().Fallback("game key", "its file is there and could not be read");
       return std::nullopt;
     }
     // Read and not a key: kept aside (never deleted), a new one made.
@@ -400,7 +399,7 @@ std::optional<net::HostKey> Runtime::HostKey() {
       key[i + j] = static_cast<std::uint8_t>(word >> (8 * j));
   }
   if (!files::WriteWhole(config.hostKeyFile, net::HostIdText(key) + "\n")) {
-    log::Warn("could not write {}", log::Shown(config.hostKeyFile.filename()));
+    Degradations::Get().Fallback("game key", "its file could not be written");
     return std::nullopt;
   }
   log::Info("host key made: {}", log::Shown(config.hostKeyFile.filename()));
@@ -410,7 +409,7 @@ std::optional<net::HostKey> Runtime::HostKey() {
 std::uint64_t Runtime::SeatToken() {
   if (const auto key = HostKey())
     return net::SeatTokenOf(*key);
-  // (HostKey said why: back after a crash, this game is a new player.)
+  // (HostKey said why, `game key`: back after a crash, a new player.)
   static const auto once = [] {
     std::random_device random;
     return (std::uint64_t{random()} << 32 | random()) | 1;

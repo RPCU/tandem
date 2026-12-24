@@ -438,6 +438,10 @@ constexpr Info kCatalogue[] = {
     {"bike seat kept", Degraded, Fallback,
      "a bike kept the seat behind its rider after the session: it is not the game's own until it "
      "goes"},
+    // runtime.cpp HostKey: what a seat token (Hello::seat) and a host ID are of.
+    {"game key", Degraded, Fallback,
+     "this game's key file could not be read or kept: back after a crash it joins as a new "
+     "player, and hosts without a host ID"},
     {"held back acts", Degraded, Fallback,
      "one of our own NPCs held back for another game's copy walks, fights or aims on, its brain "
      "off: kept unseen, its shots dropped"},
@@ -446,7 +450,7 @@ constexpr Info kCatalogue[] = {
      "hit, or stands still)"},
 };
 
-constexpr std::string_view kPassingLooks[] = {"arms look", "clothes late", "face shape",
+constexpr std::string_view kPassingLooks[] = {"arms look", "clothes late", "face shape", "game key",
                                               "seat stuck"};
 
 std::size_t OrderOf(std::string_view id) {

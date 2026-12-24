@@ -52,7 +52,11 @@ another token, does it take a silent or away player's place. A returning
 player is matched by the name it asked for (`Hello::name`, sanitized), not
 the one the session shows it under, and by its token: a hash of its game's
 `host.key` (`net::SeatTokenOf`), so the same after a crash; with no key kept,
-random for that run. It is no secret, and a golden trace holds 16 bits of it. A guest numbers its states
+random for that run (`game key`, degradations.md). It is the same for every
+host: a host can tell that the same game came back, in another session too or
+under another name, and learns nothing else from it (not the key, the host ID,
+the machine nor its player). It is no secret, and a golden trace holds 16 bits
+of it. A guest numbers its states
 from the host clock's millisecond at its `Welcome`, so what it sends after
 coming back is newer than what it sent before.
 

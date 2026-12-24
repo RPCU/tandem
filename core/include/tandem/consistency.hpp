@@ -176,13 +176,14 @@ const std::uint64_t *DealtAt(const proto::Message &message);
 void StampDealt(proto::Message &message, std::uint64_t hostNowUs);
 // ...on our own clock (what DropStale and the queues count in): a hit a cut
 // link held for 5 s is 5 s old as it arrives. One made ahead of our idea of
-// the host's clock, or with no time, is made now.
+// the host's clock, or with no time, is made now. Never 0, which the queues
+// read as no time: one older than this machine's clock stays the oldest.
 constexpr std::uint64_t DealtHereUs(std::uint64_t timeUs, std::uint64_t hostNowUs,
                                     std::uint64_t nowUs) {
   if (timeUs == 0 || timeUs >= hostNowUs)
     return nowUs;
   const auto age = hostNowUs - timeUs;
-  return age < nowUs ? nowUs - age : 0;
+  return age < nowUs ? nowUs - age : 1;
 }
 // A hit on a V older than this is not applied.
 inline constexpr std::uint64_t kPlayerHitMaxAgeUs = 1'500'000;
