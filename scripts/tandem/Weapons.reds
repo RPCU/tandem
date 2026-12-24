@@ -130,6 +130,15 @@ public abstract class TandemWeapons {
     return IsDefined(item) ? ItemID.GetTDBID(item.GetItemID()) : TDBID.None();
   }
 
+  // An item `far` metres from a puppet is what its hand let fall, a copy of
+  // what its player still holds (`theirs`) and the hand no longer does: the
+  // game drops a body's weapon by itself (a workspot of a fall, a status, a
+  // blow), and it lay there to take. Not a gun its player threw away (they no
+  // longer hold it), nor somebody else's while the hand holds its own.
+  public static func LetFall(record: TweakDBID, theirs: TweakDBID, hand: TweakDBID, spawning: Bool, far: Float) -> Bool {
+    return TDBID.IsValid(record) && record == theirs && hand != theirs && !spawning && far < 5.0;
+  }
+
   // The item in that hand (an invalid id: none).
   public static func HeldItem(owner: ref<GameObject>, slot: TweakDBID) -> ItemID {
     let item = GameInstance.GetTransactionSystem(owner.GetGame()).GetItemInSlot(owner, slot);

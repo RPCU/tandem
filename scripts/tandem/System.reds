@@ -3937,6 +3937,23 @@ public class TandemSystem extends ScriptableSystem {
     return TandemNative.RemoteHeld(player, left);
   }
 
+  // Whose puppet let `record` fall at `at` (0: nobody's; TandemWeapons.LetFall).
+  public func LetFallBy(record: TweakDBID, at: Vector4) -> Uint32 {
+    let transactions = GameInstance.GetTransactionSystem(this.GetGameInstance());
+    for puppet in this.m_puppets {
+      let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
+      if IsDefined(body) {
+        let far = Vector4.Distance(body.GetWorldPosition(), at);
+        let right = t"AttachmentSlots.WeaponRight";
+        let left = t"AttachmentSlots.WeaponLeft";
+        if TandemWeapons.LetFall(record, TandemNative.RemoteHeld(puppet.player, false), TandemWeapons.Held(body, right), transactions.IsSlotSpawningAnyItem(body, right), far) || TandemWeapons.LetFall(record, TandemNative.RemoteHeld(puppet.player, true), TandemWeapons.Held(body, left), transactions.IsSlotSpawningAnyItem(body, left), far) {
+          return puppet.player;
+        }
+      }
+    }
+    return 0u;
+  }
+
   // Its hands asked again now: it lies down in our workspot, or no longer
   // (Revive.reds LiesInOurs).
   public func RearmPlayer(player: Uint32) -> Void {

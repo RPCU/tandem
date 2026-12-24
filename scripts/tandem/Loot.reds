@@ -227,6 +227,36 @@ public class TandemLoot extends ScriptableSystem {
     }
   }
 
+  // A gun a partner's puppet let fall is a copy: nobody takes it (looked at
+  // for 2 s after it came, its item may be put in after it).
+  private func PuppetGuns() -> Void {
+    let system = GameInstance.GetScriptableSystemsContainer(this.GetGameInstance()).Get(n"TandemSystem") as TandemSystem;
+    if !IsDefined(system) {
+      return;
+    }
+    for seen in this.m_seen {
+      let drop = GameInstance.FindEntityByID(this.GetGameInstance(), seen.id) as gameItemDropObject;
+      if IsDefined(drop) && this.Now() - seen.at < 2.0 {
+        this.EmptyPuppetGun(system, drop);
+      }
+    }
+  }
+
+  private func EmptyPuppetGun(system: ref<TandemSystem>, drop: ref<gameItemDropObject>) -> Void {
+    let transactions = GameInstance.GetTransactionSystem(this.GetGameInstance());
+    let items: array<wref<gameItemData>>;
+    transactions.GetItemList(drop, items);
+    for data in items {
+      let record = ItemID.GetTDBID(data.GetID());
+      let player = system.LetFallBy(record, drop.GetWorldPosition());
+      if player != 0u {
+        transactions.RemoveAllItems(drop);
+        TandemNative.Log(s"loot: \(TandemNames.Of(record)) that player \(player)'s puppet let fall is a copy: emptied");
+        return;
+      }
+    }
+  }
+
   // A tick of the current chain, in a game.
   private func Ticking(chain: Int32) -> Bool {
     return this.m_inGame && chain == this.m_chain;
@@ -260,6 +290,7 @@ public class TandemLoot extends ScriptableSystem {
       this.m_host = TandemNative.IsHost();
     }
     this.Seen();
+    this.PuppetGuns();
     this.Leftovers();
     this.TakeAdded(you);
     let events = TandemNative.TakeLootEvents();
