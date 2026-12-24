@@ -1902,13 +1902,19 @@ public final func TandemActed() -> Bool {
 // that runs an NPC says whom it fights (`Crime`, which marks our V's act).
 // Seen: officers of the host's just come into a partner's sight beside a
 // fight, their brains not off yet, took its V as their target for 0.2 s and
-// it got a star (round-1, 2026-12-24). Whether anybody is wanted or not.
+// it got a star (round-1, 2026-12-24). Whether anybody is wanted or not. A
+// copy our V hit is not its own doing (OwnHitAt: a light hit too, as in single
+// player any hit on an officer gives the star).
 @addMethod(PreventionSystem)
 public final func TandemCopysOwn(requester: wref<GameObject>) -> Bool {
   if NotEquals(this.m_heatStage, EPreventionHeatStage.Heat_0) || !IsDefined(requester) {
     return false;
   }
-  return TandemOwn.IsProxy(this.GetGameInstance(), requester.GetEntityID()) && !this.TandemActed();
+  if !TandemOwn.IsProxy(this.GetGameInstance(), requester.GetEntityID()) || this.TandemActed() {
+    return false;
+  }
+  let officer = requester as NPCPuppet;
+  return !IsDefined(officer) || TandemPolice.OwnHitAt(officer) <= 0.0;
 }
 
 // The one place the level changes: nothing of another player's chase gets

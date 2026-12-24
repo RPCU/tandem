@@ -17,7 +17,7 @@ public class TandemVmTestPolice {
   // as their target before their brains were off, and it got a star.
   public static func TestAnOfficersCopyGivesNoStar() -> Void {
     VmScene.Reset();
-    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     TandemVmSetInt("started", 1);
     TandemVmSetTime(100.0);
     let system = new TandemSystem();
@@ -28,10 +28,8 @@ public class TandemVmTestPolice {
     let ours = TandemVmTestPolice.Officer(9402ul);
     system.m_npcs.VmTestProxy(43u, copy.GetEntityID());
     let prevention = new PreventionSystem();
-    prevention.VmTestReady(player);
-    TandemVmAssert(prevention.CanPreventionReactToInput(), "the system listens");
     prevention.VmTestStarted(TandemVmTestPolice.Request(copy));
-    TandemVmEqualStr(prevention.VmTestSeen(), "stage 0, knows false", "no star, no place known");
+    TandemVmEqualStr(prevention.VmTestSeen(), "no star asked, place unknown", "the copy's own reaction: nothing");
     TandemVmAssert(prevention.TandemCopysOwn(copy), "a copy, our V idle: its own reaction");
     TandemVmAssert(!prevention.TandemCopysOwn(ours), "an officer we run: vanilla's rules");
     TandemVmAssert(!prevention.TandemCopysOwn(null), "nobody: vanilla's");
@@ -40,6 +38,13 @@ public class TandemVmTestPolice {
     TandemVmAssert(!prevention.TandemCopysOwn(copy), "our V did it: counted");
     TandemVmSetTime(111.0);
     TandemVmAssert(prevention.TandemCopysOwn(copy), "11 s later: its own reaction again");
+    // Our V hit it, however lightly: not its own doing (the hit itself is
+    // stamped where it is dealt: TandemVmTestAnger).
+    copy.m_tandemOwnHitAt = 90.0;
+    TandemVmAssert(!prevention.TandemCopysOwn(copy), "a copy our V hit: counted");
+    prevention.VmTestStarted(TandemVmTestPolice.Request(copy));
+    TandemVmEqualStr(prevention.VmTestSeen(), "EnterCombat, place known", "vanilla's request ran");
+    copy.m_tandemOwnHitAt = 0.0;
     // Wanted already: the fight is our V's too.
     prevention.VmTestStage(EPreventionHeatStage.Heat_1);
     TandemVmAssert(!prevention.TandemCopysOwn(copy), "wanted: vanilla's rules");
@@ -51,18 +56,28 @@ public func VmTestStarted(request: ref<PreventionCombatStartedRequest>) -> Void 
   this.OnCombatStartedRequest(request);
 }
 
+// What vanilla made of the requests: the first star it would ask for (the
+// pipeline behind it needs the game), and whether it knows where our V is.
 @addMethod(PreventionSystem)
 public func VmTestSeen() -> String {
-  return s"stage \(EnumInt(this.m_heatStage)), knows \(this.m_policeKnowsPlayerLocation)";
+  let star = Equals(this.m_heatChangeReason, "") ? "no star asked" : this.m_heatChangeReason;
+  return s"\(star), place \(this.m_policeKnowsPlayerLocation ? "known" : "unknown")";
+}
+
+@replaceMethod(PreventionSystem)
+private final func HeatPipeline(heatChangeReason: String) -> Void {
+  this.m_heatChangeReason = heatChangeReason;
+}
+
+@replaceMethod(PreventionSystem)
+private final func UpdateStarState() -> Void {}
+
+@replaceMethod(PreventionSystem)
+public final const func CanPreventionReactToInput() -> Bool {
+  return true;
 }
 
 @addMethod(PreventionSystem)
 public func VmTestStage(stage: EPreventionHeatStage) -> Void {
   this.m_heatStage = stage;
-}
-
-@addMethod(PreventionSystem)
-public func VmTestReady(player: wref<PlayerPuppet>) -> Void {
-  this.m_player = player;
-  this.m_systemEnabled = true;
 }

@@ -445,6 +445,10 @@ pair-car-gunfight-guest drew officers into it (2026-12-06).
   puppet, none on our V (`0 on our V`, our health never dips, no star of
   ours), and that they stand down with its stars.
 
+- **pair-police-copy** (two real games; not yet run): the partner beside an
+  officer our game runs: no star while nobody touches it, one after a single
+  light hit of the partner's (`EnterCombat`), the reason of the star after a
+  harder one said.
 - **pair-police-area** (two real games; not yet run): the same, until our
   officers' proxies are viewers in the partner's prevention system and its
   stars are active (its `police report`: state 1, not the grey 2); the
