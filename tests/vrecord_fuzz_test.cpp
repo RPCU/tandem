@@ -61,11 +61,13 @@ Snapshot Random(std::mt19937_64 &r, int n) {
 TEST_CASE("v record: a file cut anywhere is no record, or the whole one") {
   std::mt19937_64 r(7);
   for (int round = 0; round < 40; ++round) {
-    const Record record{.session = r(),
-                        .baseline = Random(r, static_cast<int>(r() % 4)),
-                        .now = Random(r, static_cast<int>(r() % 4)),
-                        .ledger = {"q 1 a b", "end", ""},
-                        .applied = r() % 2 == 0};
+    Record record{.session = r(),
+                  .baseline = Random(r, static_cast<int>(r() % 4)),
+                  .now = Random(r, static_cast<int>(r() % 4)),
+                  .ledger = {"q 1 a b", "end", ""},
+                  .applied = r() % 2 == 0};
+    if (r() % 2)
+      record.now.used[static_cast<std::int32_t>(r() % kUsedKinds)] = 1 + static_cast<int>(r() % 9);
     const auto text = Write(record);
     const auto whole = Read(text);
     REQUIRE(whole.has_value());
@@ -103,11 +105,13 @@ TEST_CASE("v record: a damaged file is refused or read as a record that stands")
                           "now money "};
   int read = 0;
   for (int round = 0; round < 6000; ++round) {
-    const Record record{.session = r(),
-                        .baseline = Random(r, static_cast<int>(r() % 4)),
-                        .now = Random(r, static_cast<int>(r() % 4)),
-                        .ledger = {"q 1 a b"},
-                        .applied = r() % 2 == 0};
+    Record record{.session = r(),
+                  .baseline = Random(r, static_cast<int>(r() % 4)),
+                  .now = Random(r, static_cast<int>(r() % 4)),
+                  .ledger = {"q 1 a b"},
+                  .applied = r() % 2 == 0};
+    if (r() % 2)
+      record.now.used[static_cast<std::int32_t>(r() % kUsedKinds)] = 1 + static_cast<int>(r() % 9);
     auto text = Write(record);
     const auto changes = 1 + r() % 4;
     for (std::uint64_t change = 0; change < changes && !text.empty(); ++change) {
