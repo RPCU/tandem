@@ -58,7 +58,7 @@ allow_fallback "hit shown by twitch"
 minutes=${DRAIN_MIN:-15}
 who=${DRAIN_RECORD:-}
 parts=${DRAIN_PARTS:-v puppet solo}
-guns=${DRAIN_GUNS:-Items.Preset_Pulsar_Neon Items.Preset_Saratoga_Default Items.Preset_Lexington_Default Items.Preset_Ajax_Default}
+guns=${DRAIN_GUNS:-Items.Preset_Pulsar_Neon Items.Preset_Lexington_Default Items.Preset_Yukimura_Default Items.Preset_Overture_Kerry}
 mkdir -p "$out"
 started=$(date +%s)
 label=''
