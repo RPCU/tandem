@@ -361,16 +361,69 @@ void SitBehind(pose::Pose &pose, const Body &body, const proto::Vec3 &seat, floa
     pose.local[bone] = pose::Slerp(pose.local[bone], out.local[bone], t);
 }
 
-proto::Vec3 HeadMoved(const pose::Pose &before, const pose::Pose &after, const Body &body) {
-  static const std::size_t head = Bone("Head");
-  return Stand(after, body).at[head] - Stand(before, body).at[head];
+proto::Vec3 EyesToHead(const proto::Vec3 &eyes, const proto::Vec3 &head, const proto::Vec3 &rest,
+                       const proto::Quat &hangs, float weight) {
+  const Vec3 move = (head + rest - eyes) * std::clamp(weight, 0.f, 1.f);
+  return Turn(pose::Conjugate(pose::Normalized(hangs)), move);
 }
 
-proto::Vec3 EyesFrom(const proto::Vec3 &move, const proto::Quat &view, const proto::Quat &own,
-                     const proto::Quat &bike) {
-  // view = hung * own: what the camera hangs on, in the world.
-  const Quat hung = pose::Multiply(pose::Normalized(view), pose::Conjugate(pose::Normalized(own)));
-  return Turn(pose::Conjugate(hung), Turn(pose::Normalized(bike), move));
+Rider RiderAhead(const std::array<proto::Vec3, pose::kBones> &clip, const proto::Vec3 &seat) {
+  const auto at = [&](const char *bone) { return clip[Bone(bone)] - seat; };
+  return {.hips = at("Hips"),
+          .chest = at("Spine2"),
+          .neck = at("Neck"),
+          .head = at("Head"),
+          .shoulder = {at("LeftArm"), at("RightArm")},
+          .elbow = {at("LeftForeArm"), at("RightForeArm")}};
+}
+
+float ToRider(const Rider &rider, const proto::Vec3 &eyes, float yaw) {
+  struct Part {
+    Vec3 from, to;
+    float round;
+  };
+  const Vec3 up{0.f, 0.f, 0.09f};
+  const std::array<Part, 8> parts{{{rider.hips, rider.chest, 0.15f},
+                                   {rider.chest, rider.neck, 0.14f},
+                                   {rider.neck, rider.head, 0.08f},
+                                   {rider.head, rider.head + up, 0.11f},
+                                   {rider.neck, rider.shoulder[0], 0.08f},
+                                   {rider.neck, rider.shoulder[1], 0.08f},
+                                   {rider.shoulder[0], rider.elbow[0], 0.07f},
+                                   {rider.shoulder[1], rider.elbow[1], 0.07f}}};
+  const Vec3 look{std::sin(yaw), std::cos(yaw), 0.f};
+  float nearest = kNothing;
+  for (const auto &part : parts) {
+    const Vec3 along = part.to - part.from;
+    const float whole = Dot(along, along);
+    // Forward by as much as is free around: never through it.
+    for (float gone = 0.f; gone < 3.f && gone < nearest;) {
+      const Vec3 here = eyes + look * gone;
+      const float t =
+          whole > 0.f ? std::clamp(Dot(here - part.from, along) / whole, 0.f, 1.f) : 0.f;
+      const float free = Length(here - (part.from + along * t)) - part.round;
+      if (free < 0.002f) {
+        nearest = gone;
+        break;
+      }
+      gone += free;
+    }
+  }
+  return nearest;
+}
+
+std::string_view EyesFault(const Rider &rider, const proto::Vec3 &eyes, const proto::Vec3 &meant) {
+  constexpr float kEighth = 0.7853982f; // 45 degrees
+  if (!(eyes.z >= kEyesLeast))
+    return "lower than anyone's over their seat";
+  if (!(Length(eyes - meant) <= kEyesOff))
+    return "not where our V's head is";
+  if (!(ToRider(rider, eyes, 0.f) >= kRiderAhead))
+    return "the rider's body fills the view ahead";
+  for (const float yaw : {-2.f * kEighth, -kEighth, kEighth, 2.f * kEighth})
+    if (!(ToRider(rider, eyes, yaw) >= kRiderAside))
+      return "the rider's body fills the view aside";
+  return {};
 }
 
 bool Holds(bool sitsBehind, bool gettingOff, float left) {

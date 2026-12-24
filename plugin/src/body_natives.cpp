@@ -30,15 +30,18 @@ struct TandemBody : Red::IScriptable {
     return Red::CString(engine::AddSlot(component.GetPtr(), slot).c_str());
   }
 
-  // Adds the passenger's seat `name` to a vehicle's OccupantSlots being
-  // built, like its seat `like` and `offset` from it, in that seat's frame.
-  // "" when done (or it had the seat already), else why not (nothing
-  // changed).
-  static Red::CString AddSeat(Red::Handle<Red::ent::IComponent> component, Red::CName name,
-                              Red::CName like, Red::Vector4 offset) {
+  // Gives a bike in the world the passenger's seat `name` (its
+  // OccupantSlots), like its seat `like` and `offset` from it, in that
+  // seat's frame. "" when done (or it has the seat), else why not (nothing
+  // changed). TakeSeat: takes it back, nobody in it.
+  static Red::CString GiveSeat(Red::Handle<Red::ent::IComponent> component, Red::CName name,
+                               Red::CName like, Red::Vector4 offset) {
     return Red::CString(
-        engine::AddSeat(component.GetPtr(), name.hash, like.hash, offset.X, offset.Y, offset.Z)
+        engine::GiveSeat(component.GetPtr(), name.hash, like.hash, offset.X, offset.Y, offset.Z)
             .c_str());
+  }
+  static Red::CString TakeSeat(Red::Handle<Red::ent::IComponent> component, Red::CName name) {
+    return Red::CString(engine::TakeSeat(component.GetPtr(), name.hash).c_str());
   }
 
   // pillion::OfferFor, for the rider's seat of a bike in a session: 0 the
@@ -80,23 +83,30 @@ struct TandemBody : Red::IScriptable {
   }
   // (test) its arms there: 0 hold the rider, 1 the game's clip, 2 not drawn.
   static void PoseOwnBehindArms(std::int32_t mode) { engine::PoseOwnBehindArms(mode); }
-  // engine::OwnHeadMoved, pillion::SettleWeight: how far our V's head is
-  // moved behind a rider now, for its first-person camera.
+  // Our own V's eyes behind a rider, where its head has them (from its own
+  // seat: right, forward, up, metres); W: the pose's weight, 0 not held.
   static Red::Vector4 PillionEyes() {
-    float x = 0.f, y = 0.f, z = 0.f;
-    engine::OwnHeadMoved(x, y, z);
-    return Red::Vector4(x, y, z, 1.f);
+    pillion::Rider rider;
+    proto::Vec3 meant;
+    const float weight = engine::OwnEyesBehind(rider, meant);
+    return Red::Vector4(meant.x, meant.y, meant.z, weight);
   }
-  // pillion::EyesFrom: `move`, in the bike's frame, in the camera's.
-  static Red::Vector4 PillionEyesFrom(Red::Vector4 move, Red::Quaternion view, Red::Quaternion own,
-                                      Red::Quaternion bike) {
-    const auto at =
-        pillion::EyesFrom({move.X, move.Y, move.Z}, {view.i, view.j, view.k, view.r},
-                          {own.i, own.j, own.k, own.r}, {bike.i, bike.j, bike.k, bike.r});
-    return Red::Vector4(at.x, at.y, at.z, 0.f);
+  // pillion::EyesFault of the picture taken from `eyes` (as PillionEyes
+  // gives them); "" nothing wrong. PillionToRider: how far the rider's body
+  // is, `yaw` degrees to the right of straight ahead (pillion::ToRider).
+  static Red::CString PillionEyesFault(Red::Vector4 eyes) {
+    pillion::Rider rider;
+    proto::Vec3 meant;
+    if (!(engine::OwnEyesBehind(rider, meant) > 0.f))
+      return Red::CString("our V holds nobody");
+    return Red::CString(
+        std::string(pillion::EyesFault(rider, {eyes.X, eyes.Y, eyes.Z}, meant)).c_str());
   }
-  static float PillionSettle(float weight, bool seated, float seconds) {
-    return pillion::SettleWeight(weight, seated, seconds);
+  static float PillionToRider(Red::Vector4 eyes, float yaw) {
+    pillion::Rider rider;
+    proto::Vec3 meant;
+    engine::OwnEyesBehind(rider, meant);
+    return pillion::ToRider(rider, {eyes.X, eyes.Y, eyes.Z}, yaw * 3.14159265f / 180.f);
   }
   // pillion::FallsWith, Throw: the rider's hard exit takes the one behind.
   static bool PillionFalls(std::int32_t kind, float speed) {
@@ -123,7 +133,8 @@ struct TandemBody : Red::IScriptable {
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemBody, "TandemBody", {
   RTTI_METHOD(AddSlot);
-  RTTI_METHOD(AddSeat);
+  RTTI_METHOD(GiveSeat);
+  RTTI_METHOD(TakeSeat);
   RTTI_METHOD(PillionOffer);
   RTTI_METHOD(MayTakeInstead);
   RTTI_METHOD(PillionOffset);
@@ -132,8 +143,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemBody, "TandemBody", {
   RTTI_METHOD(PoseOwnBehindRider);
   RTTI_METHOD(PoseOwnBehindArms);
   RTTI_METHOD(PillionEyes);
-  RTTI_METHOD(PillionEyesFrom);
-  RTTI_METHOD(PillionSettle);
+  RTTI_METHOD(PillionEyesFault);
+  RTTI_METHOD(PillionToRider);
   RTTI_METHOD(PillionFalls);
   RTTI_METHOD(PillionThrow);
   RTTI_METHOD(RenameSlots);

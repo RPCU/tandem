@@ -168,14 +168,15 @@ public class TandemSystem extends ScriptableSystem {
   public let m_pillionRider: Bool;
   public let m_pillionUnarmed: Bool;
   public let m_pillionPosed: Bool;
-  // Its eyes there: how far moved (0 to 1), from where; a test's
-  // own offset (W 1).
-  public let m_pillionEyes: Float;
-  public let m_pillionEyesFrom: Vector4;
-  public let m_pillionEyesSaid: Bool;
-  public let m_pillionEyesTest: Vector4;
+  // When its picture there is said (0: it does not sit yet, -1: said).
+  public let m_pillionEyesAt: Float;
   // (test, PillionTest.reds) the bike beside our V.
   public let m_pillionTestBike: EntityID;
+  // The bikes given a back seat (TandemPillion.Give), the last that could
+  // not take it, and the last body there that is no player's.
+  public let m_pillionBikes: array<EntityID>;
+  public let m_pillionRefused: EntityID;
+  public let m_pillionStranger: EntityID;
   public let m_bodies: ref<TandemBodies>;
   public let m_joins: array<ref<TandemJoin>>;
   // The players away, their places kept (session.md, "Away"): named when
@@ -736,6 +737,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_travel.WorldStill("");
     }
     this.RemoveAllPuppets();
+    TandemPillion.TakeBack(this, worldStays);
     this.ForgetCarOwners();
     this.EndStreet();
     // The street's proxies someone sat in, kept for reuse until now: ours to
@@ -1837,6 +1839,7 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_bodies) {
       this.m_bodies.Tick();
     }
+    TandemPillion.DriveSeats(this);
     TandemPillion.DriveOwn(this);
     TandemNative.PerfMark(8);
     this.HandleEvents();

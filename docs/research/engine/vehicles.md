@@ -1961,6 +1961,30 @@ held no weapon, melee 0`, every report). [2.51-offline]
   that is loaded. `HasOccupantSlot` (`0x142B99558`) reads the slots' name
   index alone (`stealth.md` §13.46). So a slot and an entry of `slotData`
   added before the attach make a seat. [2.5-static]
+- **A seat on a bike already in the world** (the 2.51 exe with
+  `tools/re/mem.py`'s `Exe`). A slot component's bindings (+0x140, one of
+  0x28 bytes a slot: the animated component's counted handle +0x00, its bone
+  +0x10) are sized and filled by `0x141731850` (hash 2482639100), run at the
+  attach and again whenever the component's parent changes (`0x141731D90`,
+  only once attached): for each slot, `0x141730530` (2666076295) with the
+  binding, the slot and the component, which lets go what the binding held,
+  then finds the body and the bone; a slot with no names is only let go. So
+  one slot more, with one binding more, is as good as one built in. Of
+  `slotData`, three functions read: the attach (`0x1421E5F20`, 1801003031)
+  and the detach (`0x1421E6080`, 58135364), which count the users of each
+  entry's workspot, and the lookup by name (`0x1421E62D0`, 2867207369:
+  component, name, an entry to fill; false and a default one when it has
+  none), which copies; its seven callers get a seat's data nowhere else. An
+  entry added after the attach would be counted down and never up: answer at
+  the lookup instead. The same hashes on 2.50. [2.51-static]
+- **V's camera beside its spine.** In `player_{wa,ma}_fpp.ent` the
+  `gameFPPCameraComponent` `camera` hangs on the slot `camera`, bone
+  `Torso_fppCamera_Aim_JNT`, under `Torso_fppCamera_Control_GRP`,
+  `Torso_Chest_Control_GRP`, `Torso_COG_Control_JNT` and the root: not under
+  the spine or the head. In the reference pose it is 0.04 m ahead of the
+  `Head` bone and 0.04 m under it, both bodies; in the bikes' clips 0.02 to
+  0.12 m ahead of it and up to 0.27 m under it (Arch man, `idle_stand_bike`:
+  head 0.63 m over the seat, camera 0.36). [2.51-offline]
 - **Who finds a seat, in the scripts** (final-2.51.reds): by the record's
   seats: `HasSlot`, `IsSlotAvailable`, `GetSeats`, `GetFirstAvailableSlot`,
   `GetSeatsStatus`, `GetNumberOfOccupiedSlots`, the scanner's and the

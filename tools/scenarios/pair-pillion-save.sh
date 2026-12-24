@@ -1,4 +1,4 @@
-# Two games, on an instance's own saves: the seat behind a bike's rider is in no save: the bike saved without it (pillion = off), with it, and while the partner sits there name the seat the same number of times; no save is made while our V sits behind a rider
+# Two games, on an instance's own saves: the seat behind a bike's rider is in no save: the bike saved without it (pillion = off), with it, while the partner sits there and after the session name the seat the same number of times; no save is made while our V sits behind a rider
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # vehicles.md, "On the back of a bike". The game's own autosave, asked by
@@ -64,14 +64,22 @@ pcmd vehicle pillion save
 expect_partner 'vehicle pillion save: asked false, saving refused true .*our V behind a rider true' 10
 pgame pilot run tools/pilot/routines/leave-car.pilot >"$out/pilot-partner-off.log" 2>&1 ||
   fail "the partner did not get off: $(tail -2 "$out/pilot-partner-off.log" | tr '\n' ' ')"
+# The session over, the bike still there: the save the player goes on with.
+cmd coop leave
+expect 'pillion: [^ ]+ is the game.s own again' 10
+expect 'coop: left the session' 10
+save_now after
 without=$(counts without)
 with=$(counts with)
 ridden=$(counts ridden)
+after=$(counts after)
 note "without the seat: $without"
 note "with it: $with"
 note "the partner on it: $ridden"
+note "after the session: $after"
 expect_value "$with" = "$without"
 expect_value "$ridden" = "$without"
+expect_value "$after" = "$without"
 cmd god off
 pcmd god off
 $game stop >/dev/null

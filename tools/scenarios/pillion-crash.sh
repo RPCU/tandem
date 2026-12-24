@@ -10,7 +10,7 @@ cmd god on
 cmd vehicle ride
 expect "vehicle ride: in player 1's car, seat seat_back_left" 10
 await_value seat '~' ' seat_back_left ' 15 mounted
-expect "pillion: our V's eyes moved: " 10
+expect "pillion: our V's eyes settled: " 10
 shot pillion-crash-riding
 # (the mock sends no riding pose: its body sits as the game's own graph has it)
 cmd vehicle camera close

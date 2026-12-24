@@ -25,8 +25,7 @@ shotpair pair-pillion-ride-still
 pcmd vehicle camera fpp
 pause 2 # settle: first person; no line says it
 shotpair pair-pillion-ride-still-fpp
-expect_partner "pillion: our V's eyes before they move: " 5
-expect_partner "pillion: our V's eyes moved: " 5
+expect_partner "pillion: our V's eyes settled: clear; " 5
 cmd vehicle ride watch
 pcmd vehicle ride watch
 mark

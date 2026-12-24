@@ -1,7 +1,7 @@
 // What a body being built asks of the plugin (plugin/src/body_natives.cpp,
 // engine/slots.hpp). Keep the two in sync: tools/check-natives.py checks
-// them with Natives.reds. Called from Codeware's Entity/Extract (a job
-// thread): it touches only the component it is given.
+// them with Natives.reds. AddSlot and RenameSlots are called from Codeware's
+// Entity/Extract (a job thread): they touch only the component they are given.
 
 public native class TandemBody extends IScriptable {
   // Adds the slot `name`, on `bone` at `offset` from it (no rotation), to a
@@ -9,11 +9,13 @@ public native class TandemBody extends IScriptable {
   // mounting facility find it: "" when done (or it had that slot already),
   // else why not (nothing changed; the feature "body slots" off says so).
   public static native func AddSlot(component: ref<IComponent>, name: CName, bone: CName, offset: Vector4) -> String
-  // Adds the passenger's seat `name` to a vehicle's OccupantSlots being
-  // built, like its seat `like` and `offset` from it, in that seat's frame:
-  // "" when done (or it had the seat already), else why not (nothing
-  // changed; the feature "bike seat" off says so). PillionSeat.reds.
-  public static native func AddSeat(component: ref<IComponent>, name: CName, like: CName, offset: Vector4) -> String
+  // Gives a bike in the world the passenger's seat `name` (its
+  // OccupantSlots), like its seat `like` and `offset` from it, in that
+  // seat's frame: "" when done (or it has the seat), else why not (nothing
+  // changed; the feature "bike seat" off says so). TakeSeat: takes it back,
+  // nobody in it. On the script tick. PillionSeat.reds.
+  public static native func GiveSeat(component: ref<IComponent>, name: CName, like: CName, offset: Vector4) -> String
+  public static native func TakeSeat(component: ref<IComponent>, name: CName) -> String
   // pillion::OfferFor, for the rider's seat of a bike in a session: 0 the
   // game's own answer, 1 the back seat, 2 nothing.
   public static native func PillionOffer(bike: Bool, partnerRides: Bool, hasBack: Bool, backFree: Bool, speed: Float) -> Int32
@@ -29,12 +31,14 @@ public native class TandemBody extends IScriptable {
   public static native func PoseOwnBehindRider(entity: ref<Entity>, holds: Bool, rider: Bool, seat: Vector4) -> Void
   // (test) its arms there: 0 hold the rider, 1 the game's clip, 2 not drawn.
   public static native func PoseOwnBehindArms(mode: Int32) -> Void
-  // engine::OwnHeadMoved, pillion::SettleWeight: how far our V's head is
-  // moved behind a rider now, for its first-person camera.
+  // Our own V's eyes behind a rider, where its head has them (from its own
+  // seat: right, forward, up, metres); W: the pose's weight, 0 not held.
   public static native func PillionEyes() -> Vector4
-  // pillion::EyesFrom: `move`, in the bike's frame, in the camera's.
-  public static native func PillionEyesFrom(move: Vector4, view: Quaternion, own: Quaternion, bike: Quaternion) -> Vector4
-  public static native func PillionSettle(weight: Float, seated: Bool, seconds: Float) -> Float
+  // pillion::EyesFault of the picture taken from `eyes` (as PillionEyes
+  // gives them); "" nothing wrong. PillionToRider: how far the rider's body
+  // is, `yaw` degrees to the right of straight ahead (9: not that way).
+  public static native func PillionEyesFault(eyes: Vector4) -> String
+  public static native func PillionToRider(eyes: Vector4, yaw: Float) -> Float
   // pillion::FallsWith, Throw: the rider's hard exit takes the one behind.
   public static native func PillionFalls(kind: Int32, speed: Float) -> Bool
   public static native func PillionThrow(velocity: Vector4) -> Vector4

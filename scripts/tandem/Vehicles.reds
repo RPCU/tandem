@@ -307,7 +307,7 @@ public abstract class TandemVehicles {
     if !IsDefined(vehicle) {
       return n"None";
     }
-    if IsNameValid(wanted) && TandemPillion.HasSeat(game, vehicle, wanted) && TandemVehicles.FreeFor(game, vehicle, wanted, child) {
+    if IsNameValid(wanted) && TandemPillion.HasSeat(game, vehicle, wanted, child) && TandemVehicles.FreeFor(game, vehicle, wanted, child) {
       return wanted;
     }
     let back = TandemPillion.SeatFor(game, vehicle, wanted, child);

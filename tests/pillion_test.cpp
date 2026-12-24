@@ -45,7 +45,7 @@ TEST_CASE("pillion: a partner is never thrown off its bike for want of a back se
   auto full = Waiting(); // a third player is on it
   full.backFree = false;
   CHECK(pillion::OfferFor(full) == Offer::None);
-  auto without = Waiting(); // built with the switch off, or a layout mismatch
+  auto without = Waiting(); // the switch off, or a layout mismatch
   without.hasBack = false;
   CHECK(pillion::OfferFor(without) == Offer::None);
   auto rolling = Waiting();
@@ -272,29 +272,85 @@ TEST_CASE("pillion: no bone changes its length, whatever the seat") {
   }
 }
 
-TEST_CASE("pillion: the eyes move back on the bike, wherever V looks") {
-  const auto aboutZ = [](float a) {
-    return proto::Quat{0.f, 0.f, std::sin(a / 2), std::cos(a / 2)};
+namespace {
+// The Arch's rider at a stand (its own idle clip, a man), from the rider's
+// seat; seen from the seat behind it (2.51 archives, 2026-12-24).
+pillion::Rider ArchRider() {
+  const proto::Vec3 seat{0.f, -0.34f, 0.04f};
+  const auto from = [&](float x, float y, float z) {
+    return proto::Vec3{x - seat.x, y - seat.y, z - seat.z};
   };
+  return {.hips = from(-0.009f, -0.033f, 0.074f),
+          .chest = from(-0.011f, 0.029f, 0.332f),
+          .neck = from(-0.015f, 0.205f, 0.546f),
+          .head = from(-0.017f, 0.325f, 0.628f),
+          .shoulder = {from(-0.206f, 0.230f, 0.497f), from(0.176f, 0.230f, 0.497f)},
+          .elbow = {from(-0.309f, 0.339f, 0.249f), from(0.291f, 0.339f, 0.249f)}};
+}
+} // namespace
+
+TEST_CASE("pillion: the eyes go to V's own head, whatever the camera's joint hangs from") {
   const auto turn = [](const proto::Quat &q, const proto::Vec3 &v) {
     const auto r = pose::Multiply(pose::Multiply(q, {v.x, v.y, v.z, 0.f}), pose::Conjugate(q));
     return proto::Vec3{r.i, r.j, r.k};
   };
-  const auto bike = pose::Multiply(aboutZ(1.1f), AboutX(0.2f)); // on a slope
-  const proto::Vec3 move{0.02f, -0.20f, 0.08f};
-  const auto want = turn(bike, move);
-  for (const float yaw : {0.f, 0.8f, 1.57f, 2.4f, -1.57f}) {
-    for (const float pitch : {0.f, -0.7f, 0.5f}) {
-      // whichever of the two carries the look: what it hangs on, or itself
-      const auto look = pose::Multiply(aboutZ(yaw), AboutX(pitch));
-      for (const auto &own : {proto::Quat{}, look, AboutX(pitch)}) {
-        const auto hung = pose::Multiply(pose::Multiply(bike, look), pose::Conjugate(own));
-        const auto local = pillion::EyesFrom(move, pose::Multiply(hung, own), own, bike);
-        CHECK(Apart(turn(hung, local), want) < 1e-4f);
-      }
-    }
+  // The Arch man's clip: the joint 0.36 m over the seat, the head at 0.69.
+  const proto::Vec3 eyes{0.f, 0.30f, 0.36f}, head{0.f, 0.21f, 0.69f}, rest{0.f, 0.041f, -0.036f};
+  // (the rig's own frame there, and that clip's lean)
+  for (const auto &hangs : {proto::Quat{}, proto::Quat{0.f, 0.7071f, 0.7071f, 0.f},
+                            proto::Quat{0.f, -0.78f, -0.62f, 0.f}}) {
+    const auto norm = pose::Normalized(hangs);
+    const auto whole = turn(norm, pillion::EyesToHead(eyes, head, rest, hangs, 1.f));
+    CHECK(Apart({eyes.x + whole.x, eyes.y + whole.y, eyes.z + whole.z}, {0.f, 0.251f, 0.654f}) <
+          1e-4f);
+    const auto half = turn(norm, pillion::EyesToHead(eyes, head, rest, hangs, 0.5f));
+    CHECK(Apart(half, {whole.x / 2, whole.y / 2, whole.z / 2}) < 1e-4f);
+    CHECK(Apart(pillion::EyesToHead(eyes, head, rest, hangs, 0.f), {}) < 1e-6f);
   }
-  CHECK(Apart(pillion::EyesFrom(move, bike, {}, bike), move) < 1e-5f);
+}
+
+TEST_CASE("pillion: V's eyes at its head look past the rider, and to either side") {
+  const auto rider = ArchRider();
+  // where the rule puts them, by body and clip, over V's own seat
+  for (const auto &eyes : {proto::Vec3{0.f, 0.25f, 0.65f}, proto::Vec3{0.f, 0.17f, 0.68f},
+                           proto::Vec3{0.f, 0.12f, 0.61f}}) {
+    CHECK(pillion::EyesFault(rider, eyes, eyes) == "");
+    CHECK(pillion::ToRider(rider, eyes, 0.785f) == pillion::kNothing);
+  }
+}
+
+TEST_CASE("pillion: the eyes of 84b97c026, in the rider's jacket, are refused") {
+  // pillion-look on the Arch, 2026-12-24: ahead of the rider's seat, over
+  // it, aside; the look, degrees to the right. Its stills showed the
+  // rider's back over the whole picture, and V's own empty collar.
+  struct Seen {
+    float ahead, over, aside, look;
+  };
+  constexpr Seen kSeen[] = {{-0.333f, 0.361f, -0.003f, 0.2f},   {-0.373f, 0.435f, -0.079f, 27.2f},
+                            {-0.306f, 0.417f, -0.151f, 54.2f},  {-0.219f, 0.404f, -0.189f, 81.0f},
+                            {-0.123f, 0.419f, -0.178f, 108.1f}, {-0.323f, 0.385f, 0.101f, -25.3f},
+                            {-0.278f, 0.371f, 0.164f, -51.6f},  {-0.204f, 0.373f, 0.205f, -78.8f},
+                            {-0.150f, 0.410f, 0.204f, -105.3f}, {-0.397f, 0.444f, 0.005f, 0.7f}};
+  const auto rider = ArchRider();
+  const proto::Vec3 meant{0.f, 0.25f, 0.65f};
+  for (const auto &seen : kSeen) {
+    CAPTURE(seen.look);
+    const proto::Vec3 eyes{seen.aside, seen.ahead + 0.34f, seen.over - 0.04f};
+    CHECK(pillion::EyesFault(rider, eyes, meant) == "lower than anyone's over their seat");
+    // and at the right height, off the head all the same
+    CHECK(pillion::EyesFault(rider, {eyes.x, eyes.y, 0.65f}, meant) == "not where our V's head is");
+  }
+  // Straight ahead, the rider's back was a hand's breadth away: refused by
+  // that alone, were V's head there.
+  const proto::Vec3 ahead{-0.003f, 0.007f, 0.321f};
+  CHECK(pillion::ToRider(rider, ahead, 0.f) < 0.25f);
+  const proto::Vec3 higher{0.f, 0.10f, 0.46f};
+  CHECK(pillion::EyesFault(rider, higher, higher) == "the rider's body fills the view ahead");
+  // beside the rider's shoulder, looking across it
+  const proto::Vec3 beside{-0.35f, 0.57f, 0.46f};
+  CHECK(pillion::EyesFault(rider, beside, beside) == "the rider's body fills the view aside");
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  CHECK(pillion::EyesFault(rider, {nan, nan, nan}, meant) != "");
 }
 
 TEST_CASE("pillion: getting on and off, the hands move without a jump") {

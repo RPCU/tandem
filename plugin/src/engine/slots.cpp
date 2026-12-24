@@ -19,6 +19,16 @@
 // builds the index at +0x150 by 0x140419350, the same hash and 0x18-byte
 // nodes; +0x180 0x141730D10 → 0x141731850 sizes the bindings at +0x140,
 // 0x28 each, to `slots`).
+//
+// A bike's back seat is given to a bike that is attached, and taken back
+// (2.51; the same hashes on 2.50; research vehicles.md §13.469): 0x141731850
+// binds slot i by calling 0x141730530(binding i, slot i, component), a
+// function of those three alone, so one more slot needs one more binding and
+// nothing done to the others. A seat's data (`slotData`) is read by three
+// functions: the attach (0x1421E5F20) and the detach (0x1421E6080), which
+// count its workspot's users, and the lookup by name (0x1421E62D0), which
+// copies the entry out. Ours is answered at that lookup, and the list is left
+// as the game made it: the counts stay even whatever becomes of the bike.
 
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
@@ -37,9 +47,11 @@
 #include <RED4ext/Scripting/Natives/Generated/ent/Slot.hpp>
 #include <RED4ext/Scripting/Natives/Generated/ent/SlotComponent.hpp>
 
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <format>
 #include <optional>
 
@@ -245,6 +257,110 @@ RED4ext::Vector3 TurnedBy(const RED4ext::Quaternion &q, float x, float y, float 
   return {x + q.r * tx + q.j * tz - q.k * ty, y + q.r * ty + q.k * tx - q.i * tz,
           z + q.r * tz + q.i * ty - q.j * tx};
 }
+
+// A slot's binding: the animated component it follows (a counted handle), and
+// its bone there (-1: none).
+struct Binding {
+  void *animated;      // +0x00
+  void *counted;       // +0x08
+  std::int32_t bone;   // +0x10
+  std::uint32_t unk14; // +0x14
+  std::uint64_t boneName, unk20;
+};
+static_assert(sizeof(Binding) == 0x28);
+
+constexpr std::uint32_t kBindSlot = 2666076295; // 0x141730530
+constexpr std::uint32_t kSeatData = 2867207369; // 0x1421E62D0
+using BindSlot = bool (*)(Binding *binding, const RED4ext::ent::Slot *slot,
+                          RED4ext::ent::SlotComponent *component);
+using GetSeatData = bool (*)(RED4ext::ent::SlotComponent *component, std::uint64_t name,
+                             SeatData *out);
+BindSlot g_bindSlot = nullptr;
+GetSeatData g_originalSeatData = nullptr;
+void *g_seatDataTarget = nullptr;
+std::int32_t g_passengerRole = 0;
+// The seat given, and the one it is like (0: none ever was).
+std::atomic<std::uint64_t> g_backSeat{0}, g_backSeatLike{0};
+
+// A seat's data asked for by name (any thread): for the back seat of a bike
+// that has it, the rider's own, with the passenger's role. The game's answer
+// for everything else, a car's real back seat included.
+bool DetourSeatData(RED4ext::ent::SlotComponent *component, std::uint64_t name, SeatData *out) {
+  if (g_originalSeatData(component, name, out))
+    return true;
+  const auto ours = g_backSeat.load(std::memory_order_acquire);
+  if (ours == 0 || name != ours || !component || !out || !IndexOf(component).Get(name) ||
+      !g_originalSeatData(component, g_backSeatLike.load(std::memory_order_relaxed), out))
+    return false;
+  out->slotName = RED4ext::CName(name);
+  out->role = g_passengerRole;
+  return true;
+}
+
+// The three fields of a DynArray, its storage apart.
+template <class T> struct Raw {
+  T *entries;
+  std::uint32_t capacity, size;
+};
+template <class T> Raw<T> &RawOf(RED4ext::DynArray<T> &array) {
+  static_assert(sizeof(RED4ext::DynArray<T>) == sizeof(Raw<T>));
+  return reinterpret_cast<Raw<T> &>(array);
+}
+
+// `array` (of plain values, moved as bytes) with room for one entry more. In a storage of its own
+// when it must grow; the old one is left as it is, never freed: an update that runs beside the
+// script tick (the workspots', the cameras') may be reading it. A few hundred bytes, once for a
+// bike ridden in a session.
+template <class T> void MakeRoom(RED4ext::DynArray<T> &array) {
+  auto &raw = RawOf(array);
+  if (raw.size < raw.capacity)
+    return;
+  RED4ext::DynArray<T> grown(array.GetAllocator());
+  grown.Reserve(raw.size + 2);
+  auto &fresh = RawOf(grown);
+  std::memcpy(static_cast<void *>(fresh.entries), raw.entries, sizeof(T) * raw.size);
+  raw.entries = fresh.entries;
+  std::atomic_signal_fence(std::memory_order_seq_cst);
+  raw.capacity = fresh.capacity;
+  fresh = {};
+}
+
+// The name entered in the index, in the same way.
+void EnterName(NameIndex &index, RED4ext::CName name, std::uint32_t at) {
+  if (index.size < index.capacity) {
+    index.Insert(name, at);
+    return;
+  }
+  NameIndex grown(const_cast<RED4ext::Memory::IAllocator *>(index.GetAllocator()));
+  grown.Reserve(index.capacity + 4);
+  index.ForEach([&](const RED4ext::CName &key, std::uint32_t &value) { grown.Insert(key, value); });
+  grown.Insert(name, at);
+  // (the table before the capacity it is read by)
+  index.nodeList = grown.nodeList;
+  index.indexTable = grown.indexTable;
+  std::atomic_signal_fence(std::memory_order_seq_cst);
+  index.capacity = grown.capacity;
+  index.size = grown.size;
+  grown.indexTable = nullptr;
+  grown.capacity = grown.size = 0;
+}
+
+RED4ext::DynArray<Binding> &BindingArray(RED4ext::ent::SlotComponent *component) {
+  return *reinterpret_cast<RED4ext::DynArray<Binding> *>(
+      reinterpret_cast<std::uint8_t *>(component) + kBindingsAt);
+}
+
+RED4ext::ent::SlotComponent *AsSeats(RED4ext::ent::IComponent *component) {
+  auto *slots = AsSlotComponent(component);
+  auto *cls = RED4ext::CRTTISystem::Get()->GetClass("gameOccupantSlotComponent");
+  return slots && cls && component->GetType()->IsA(cls) ? slots : nullptr;
+}
+
+// The slot's binding let go: what binding a slot with no names does.
+void Unbind(Binding &binding, RED4ext::ent::SlotComponent *component) {
+  const RED4ext::ent::Slot none{};
+  g_bindSlot(&binding, &none, component);
+}
 } // namespace
 
 bool CheckBikeSeat() {
@@ -263,8 +379,15 @@ bool CheckBikeSeat() {
     FeatureOff(f, "a slot cannot be added to a body (body slots)");
     return false;
   }
-  if (ok && !PassengerRole()) {
+  const auto role = PassengerRole();
+  if (ok && !role) {
     FeatureOff(f, "gameMountingSlotRole has no Passenger");
+    return false;
+  }
+  if (ok)
+    g_passengerRole = *role;
+  if (ok && !g_seatDataTarget) {
+    FeatureOff(f, "a seat's data lookup is not hooked");
     return false;
   }
   if (ok)
@@ -272,54 +395,111 @@ bool CheckBikeSeat() {
   return ok;
 }
 
-std::string AddSeat(RED4ext::ent::IComponent *component, std::uint64_t name, std::uint64_t like,
-                    float x, float y, float z) {
+bool InstallBikeSeat(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  g_bindSlot = Find<BindSlot>(feature::kBikeSeat, "a slot's binding", kBindSlot);
+  g_seatDataTarget = Find<void *>(feature::kBikeSeat, "a seat's data by its name", kSeatData);
+  if (!g_bindSlot || !g_seatDataTarget)
+    return false;
+  if (!sdk->hooking->Attach(handle, g_seatDataTarget, reinterpret_cast<void *>(&DetourSeatData),
+                            reinterpret_cast<void **>(&g_originalSeatData))) {
+    FeatureOff(feature::kBikeSeat, "could not hook a seat's data by its name");
+    g_seatDataTarget = nullptr;
+    return false;
+  }
+  return true;
+}
+
+void RemoveBikeSeat(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  if (g_seatDataTarget)
+    sdk->hooking->Detach(handle, g_seatDataTarget);
+  g_seatDataTarget = nullptr;
+}
+
+std::string GiveSeat(RED4ext::ent::IComponent *component, std::uint64_t name, std::uint64_t like,
+                     float x, float y, float z) {
   if (!FeatureIsOn(feature::kBikeSeat))
     return "the bike seat feature is off";
-  auto *slots = AsSlotComponent(component);
-  auto *cls = RED4ext::CRTTISystem::Get()->GetClass("gameOccupantSlotComponent");
-  if (!slots || !cls || !component->GetType()->IsA(cls))
+  auto *slots = AsSeats(component);
+  if (!slots)
     return "not a vehicle's seats";
-  const auto role = PassengerRole();
-  if (!role)
-    return "no passenger's role";
-  auto &seats = SeatsOf(slots);
+  bool empty = false;
+  if (auto fault = IndexFault(slots, empty); !fault.empty())
+    return fault;
   const RED4ext::CName wanted(name), model(like);
+  auto &index = IndexOf(slots);
+  if (index.Get(wanted))
+    return {};
+  auto &bindings = BindingArray(slots);
+  if (empty || slots->slots.Size() == 0 || BindingsOf(slots).size != slots->slots.Size())
+    return "its seats are not attached";
+  const auto *found = index.Get(model);
   const SeatData *data = nullptr;
-  bool has = false;
-  for (const auto &seat : seats) {
-    has = has || seat.slotName == wanted;
+  for (const auto &seat : SeatsOf(slots))
     if (seat.slotName == model)
       data = &seat;
-  }
-  const RED4ext::ent::Slot *place = nullptr;
-  for (const auto &slot : slots->slots)
-    if (slot.slotName == model)
-      place = &slot;
-  if (!data || !place)
+  if (!found || !data)
     return "it has no driver's seat to copy";
   if (!data->workspot.token)
     return "its driver's seat has no workspot loaded with it";
-  const auto off = TurnedBy(place->relativeRotation, x, y, z);
-  const BodySlot slot{.name = name,
-                      .bone = place->boneName.hash,
-                      .x = place->relativePosition.X + off.X,
-                      .y = place->relativePosition.Y + off.Y,
-                      .z = place->relativePosition.Z + off.Z,
-                      .i = place->relativeRotation.i,
-                      .j = place->relativeRotation.j,
-                      .k = place->relativeRotation.k,
-                      .r = place->relativeRotation.r};
-  // The copy is made before the slot is added: nothing below can refuse, so
-  // no slot is left without its data. (A copy of its own: the array may move
-  // while it grows. The workspot's reference is shared, counted.)
-  SeatData seat(*data);
-  seat.slotName = wanted;
-  seat.role = *role;
-  if (auto why = AddSlot(component, slot); !why.empty())
-    return why;
-  if (!has)
-    seats.EmplaceBack(seat);
+  const auto place = slots->slots.Data()[*found];
+  const auto bound = bindings.Data()[*found];
+  if (!bound.animated || bound.bone < 0)
+    return "its driver's seat follows no body";
+  const auto off = TurnedBy(place.relativeRotation, x, y, z);
+  if (!std::isfinite(off.X) || !std::isfinite(off.Y) || !std::isfinite(off.Z))
+    return "no place for it";
+  auto added = place;
+  added.slotName = wanted;
+  added.relativePosition.X += off.X;
+  added.relativePosition.Y += off.Y;
+  added.relativePosition.Z += off.Z;
+  // Bound before anything of the bike changes: on the same body and bone as
+  // the rider's seat, or not at all.
+  Binding binding{.animated = nullptr, .counted = nullptr, .bone = -1};
+  g_bindSlot(&binding, &added, slots);
+  if (binding.animated != bound.animated || binding.bone != bound.bone || binding.bone < 0) {
+    Unbind(binding, slots);
+    return std::format("its place was bound to bone {}, the driver's to {}", binding.bone,
+                       bound.bone);
+  }
+  g_backSeatLike.store(like, std::memory_order_relaxed);
+  g_backSeat.store(name, std::memory_order_release);
+  const std::uint32_t at = slots->slots.Size();
+  MakeRoom(slots->slots);
+  MakeRoom(bindings);
+  // Its binding, its slot, and last its name: found only once whole.
+  RawOf(bindings).entries[at] = binding;
+  RawOf(slots->slots).entries[at] = added;
+  std::atomic_signal_fence(std::memory_order_seq_cst);
+  RawOf(bindings).size = at + 1;
+  RawOf(slots->slots).size = at + 1;
+  std::atomic_signal_fence(std::memory_order_seq_cst);
+  EnterName(index, wanted, at);
+  return {};
+}
+
+std::string TakeSeat(RED4ext::ent::IComponent *component, std::uint64_t name) {
+  if (!FeatureIsOn(feature::kBikeSeat))
+    return "the bike seat feature is off";
+  auto *slots = AsSeats(component);
+  if (!slots)
+    return "not a vehicle's seats";
+  const RED4ext::CName ours(name);
+  auto &index = IndexOf(slots);
+  const auto *at = index.Get(ours);
+  if (!at)
+    return {};
+  const std::uint32_t last = slots->slots.Size() - 1;
+  if (*at != last || slots->slots.Data()[last].slotName != ours)
+    return "another slot was added after it";
+  index.Remove(ours);
+  std::atomic_signal_fence(std::memory_order_seq_cst);
+  RawOf(slots->slots).size = last;
+  auto &bindings = RawOf(BindingArray(slots));
+  if (bindings.size == last + 1) { // (none once the bike is detached)
+    bindings.size = last;
+    Unbind(bindings.entries[last], slots);
+  }
   return {};
 }
 

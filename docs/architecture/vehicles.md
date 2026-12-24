@@ -617,18 +617,24 @@ song's point still unread after 10 s: …`), else the moment a song
 A partner sits on its bike, our V gets on behind it with the game's own
 prompt, rides, and gets off. Built 2026-12-24.
 
-- **The seat** (`PillionSeat.reds`, `engine::AddSeat`; engine facts
-  §13.469). The game's bikes have their rider's seat only. Every bike is
-  given a second one as the engine builds it, session or not (the host's
-  bike is there before its partner joins): a slot `seat_back_left` on the
-  rider's bone, `pillion::SeatOffset` behind it by the bike's kind, with a
-  copy of the rider's seat data and the passenger's role. Memory only: its
-  record, its persistent state and a save hold nothing of it (no save is
-  made while our V sits there: `TandemPillionSaves`). Without a
-  session nothing leads there: whatever looks for a seat in the scripts
-  goes by the record (the list: §13.469). `tandem.ini` `pillion = off`, or
-  the feature `bike seat` off (the layout check), leaves bikes as the game
-  made them.
+- **The seat** (`PillionSeat.reds`, `engine::GiveSeat`, `TakeSeat`; engine
+  facts §13.469). The game's bikes have their rider's seat only. In a
+  session, a bike a player rides (our V, a partner's puppet) is given a
+  second one on the script tick (`TandemPillion.DriveSeats`), however long
+  it was there before the session: a slot `seat_back_left` on the rider's
+  bone, `pillion::SeatOffset` behind it by the bike's kind; the engine's
+  lookup of a seat's data by name is hooked and answers for it with the
+  rider's own, as a passenger's (a pass-through for every other seat). At
+  the session's end our V gets off the back seat and every bike given one is
+  the game's own again (`TakeBack`; one still sat on, once it is empty).
+  With no session no bike, record or seat is touched, and in one no street
+  bike is: only a bike a player rides. Memory only: its record, its
+  persistent state and a save hold nothing of it (no save is made while our V
+  sits there: `TandemPillionSaves`). Only our V and players' puppets are put
+  there (`SeatFor`, `HasSeat`); whatever else looks for a seat goes by the
+  record (the list: §13.469), and a body there that is no player's is
+  logged. `tandem.ini` `pillion = off`, or the feature `bike seat` off, leaves
+  bikes as the game made them.
 - **Who gets it** (`pillion::OfferFor`, through `TandemPillion.Asks`): our
   V asking for the rider's seat of a bike a partner's puppet rides gets the
   back seat when it is free and the bike stands (under 1 m/s), else
@@ -650,12 +656,15 @@ prompt, rides, and gets off. Built 2026-12-24.
   down when the bike goes slowly); on its own thighs once the rider got off. Our own
   V's body is set right by the same rule, in first person too
   (`PoseOwnBehindRider`: its rig has the body's bones; `vehicle pillion arms
-hold|clip|hide` to compare), and its first-person camera moves as
-  that rule moved its head (`HeadMoved`, `TandemPillion.Eyes`), so that the
-  eyes stay over the neck: the camera hangs beside V's spine, not on it, and
-  on something that turns with V's look, so the move is given in the bike's
-  frame (`EyesFrom`; `vehicle pillion eyes` says where they are, with
-  FORWARD UP another place to compare); set right twice, a pose is the same. From
+hold|clip|hide` to compare), and its first-person eyes go to its own head
+  (`pillion::EyesToHead`): the joint the camera hangs on, beside V's spine,
+  is low over the handlebars in the rider's clips, and is put where the rig's
+  reference pose has it from the head bone (0.04 m ahead, 0.04 m under), in
+  the same pose, so the game's own look and shake go on from there. Over its
+  own seat they are 0.51 to 0.72 m up, by bike, body and clip: over the
+  rider's head on the Kusanagi, past it on the Arch. `EyesFault` says what is
+  wrong with the picture (off V's head, lower than anyone sits, the rider's
+  body ahead or aside; `vehicle pillion eyes`); set right twice, a pose is the same. From
   0.6 s before the entry's end until it gets off (`Holds`), blended over
   0.35 s; off the bike (a fall, put out), let go at once. Nothing of it travels.
 - **A fall** (`TandemPillion.RiderOff`, `pillion::FallsWith`): the rider
@@ -672,13 +681,16 @@ hold|clip|hide` to compare), and its first-person camera moves as
   (`SeatedInBy`).
 - **Scenarios**: `pair-pillion-seat` (the seat itself), `pair-pillion-ride`
   (a minute, turns, braking, the rider off first), `pillion-look` (first person, every way), `pillion-crash` (the
-  mock host knocked off), `pair-pillion-save` (the seat is in no save),
-  `bike-alone` (no session: a bike as the game made it to ride, to crash and
-  to every search for a seat).
+  mock host knocked off), `pair-pillion-save` (the seat is in no save, one
+  made after the session either),
+  `bike-alone` (without a session, in one, without again: a bike as the game
+  made it to ride, to crash and to every search for a seat, before and
+  after).
 - **Seen in game** (2026-12-24, 2.51): the engine takes the seat on the
   Arch and the Kusanagi; the ride on two games, the pose from outside; the
   fall with the rider. **Not yet**: the look aside in first person since its
-  mend; the Apollo; the leg as it gets on (reckoned from the entry's clip:
+  mend; the seat given to a bike in the world and taken back (it was built
+  in until 84b97c026); the Apollo; the leg as it gets on (reckoned from the entry's clip:
   clear of a man, 3 to 6 cm into a woman on the Arch and the Apollo; if it
   shows there, those two bikes take the instant mount, faded, instead of the
   clip); a bike with no session; the save proof.

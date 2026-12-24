@@ -1,6 +1,7 @@
-# No session: a bike, built with our seat behind its rider, is the game's own to our V: it gets on, rides, brakes, is knocked off by the game's own crash, gets on again and off; no search of the game's finds our seat and our prompt says nothing
+# A bike without a session, in one, and without one again: the game's own before and after, to ride, to crash, to every search for a seat and in a save; in the session it has our seat behind its rider, the bike that was there before the session too, and no street bike has
 # shellcheck shell=bash disable=SC2317,SC2154
-# vehicles.md, "On the back of a bike"; the readers of a vehicle's seats:
+# vehicles.md, "On the back of a bike" (the save after a session:
+# pair-pillion-save); the readers of a vehicle's seats:
 # research vehicles.md §13.469. The bike is spawned beside our V
 # (`vehicle pillion solo RECORD`, PillionTest.reds): the garage's commands
 # need a session.
@@ -9,7 +10,7 @@ cmd god on
 cmd vehicle pillion solo Vehicle.v_sportbike2_arch_player
 expect 'vehicle pillion solo: Vehicle.v_sportbike2_arch_player spawning \(true\)' 5
 pause 4 # settle: the bike built and on its wheels; no line says it
-untouched="built with our seat true, its record's seats 1, .* ours found free by the game false, someone in it false, our prompt's answer 0"
+untouched="our seat false, its record's seats 1, .* ours found free by the game false, someone in it false, our prompt's answer 0"
 cmd vehicle pillion solo beside
 expect "vehicle pillion solo beside: our V in None; $untouched" 5
 cmd vehicle pillion solo on
@@ -38,6 +39,34 @@ cmd vehicle pillion solo on
 await_value rider '~' ' seat_front_left ' 15 mounted
 pilot tools/pilot/routines/leave-car.pilot
 await_value afoot = none 12 mounted
+reject 'pillion: '
+# In a session: this same bike, here before it began, has the seat once our
+# V rides it; nobody else's bike has.
+mark
+cmd coop host
+expect 'session: starting as host on UDP 27450' 10
+pause 3 # settle: the session's ticks, its street running
+cmd vehicle pillion solo beside
+expect "vehicle pillion solo beside: our V in None; $untouched" 5
+reject 'has a seat behind its rider'
+cmd vehicle pillion solo on
+await_value rider '~' ' seat_front_left ' 15 mounted
+expect 'pillion: Vehicle.v_sportbike1_yaiba_kusanagi_player has a seat behind its rider' 5
+cmd vehicle pillion solo riding
+expect "vehicle pillion solo riding: our V in seat_front_left; our seat true, its record's seats 1, .* ours found free by the game false, someone in it false, our prompt's answer 0" 5
+# Left while our V rides it: the game's own again under it.
+cmd coop leave
+expect 'pillion: Vehicle.v_sportbike1_yaiba_kusanagi_player is the game.s own again' 10
+expect 'coop: left the session' 10
+expect_value "$(since | grep -c 'has a seat behind its rider')" = 1
+cmd vehicle pillion solo riding
+expect "vehicle pillion solo riding: our V in seat_front_left; $untouched" 5
+mark
+pilot "$out/bike-alone.pilot"
+await_value rider '~' ' seat_front_left ' 5 mounted
+pilot tools/pilot/routines/leave-car.pilot
+await_value afoot = none 12 mounted
+shot bike-alone-after-session
 cmd vehicle pillion solo gone
 cmd god off
 reject 'pillion: '

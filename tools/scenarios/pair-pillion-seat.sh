@@ -1,4 +1,4 @@
-# Two games: our V on its bike at a stand, the partner's V gets on behind it into the seat the bike was built with, both bodies stay on their seats on both games over a short straight ride, and it gets off
+# Two games: our V on its bike at a stand, the partner's V gets on behind it into the seat the session gave the bike, both bodies stay on their seats on both games over a short straight ride, and it gets off
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # vehicles.md, "On the back of a bike". The first proof: the engine takes

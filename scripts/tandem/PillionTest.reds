@@ -1,4 +1,4 @@
-// Test commands for the seat behind a bike's rider with no session
+// Test commands for the seat behind a bike's rider with and without a session
 // (PillionSeat.reds; scenario bike-alone): a bike beside our V, V on it as
 // the game's prompt puts it there, knocked off it, and what the game finds
 // of our seat meanwhile. "vehicle pillion solo WHAT".
@@ -41,7 +41,7 @@ public abstract class TandemPillionTest {
     TandemPillionTest.Say(system, player, bike, what);
   }
 
-  // Beside our V, as any bike of the world: built with our seat or not.
+  // Beside our V, as any bike of the world.
   private static func Spawn(system: ref<TandemSystem>, player: ref<PlayerPuppet>, record: String) -> Void {
     let at = player.GetWorldPosition();
     let ahead = player.GetWorldForward();
@@ -71,6 +71,6 @@ public abstract class TandemPillionTest {
     VehicleComponent.GetMountedSlotName(game, player, mine);
     let adjacent = VehicleComponent.IsSlotAvailable(game, bike, TandemPillion.Slot());
     let offer = TandemPillion.Asks(game, bike, TandemPillion.RiderSlot(), true);
-    TandemNative.Log(s"vehicle pillion solo \(what): our V in \(NameToString(mine)); built with our seat \(TandemPillion.Has(bike)), its record's seats \(ArraySize(seats)), a free one \(free ? NameToString(first) : "none"), ours found free by the game \(adjacent), someone in it \(VehicleComponent.IsSlotOccupied(game, bike.GetEntityID(), TandemPillion.Slot())), our prompt's answer \(offer)");
+    TandemNative.Log(s"vehicle pillion solo \(what): our V in \(NameToString(mine)); our seat \(TandemPillion.Has(bike)), its record's seats \(ArraySize(seats)), a free one \(free ? NameToString(first) : "none"), ours found free by the game \(adjacent), someone in it \(VehicleComponent.IsSlotOccupied(game, bike.GetEntityID(), TandemPillion.Slot())), our prompt's answer \(offer)");
   }
 }

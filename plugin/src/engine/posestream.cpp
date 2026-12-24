@@ -149,8 +149,19 @@ std::atomic_int g_behindCount{0}; // 0: nobody ever was, no table is looked at
 // g_behind under an id no player has.
 constexpr std::uint32_t kOurV = 0xFFFFFFFF;
 std::atomic<std::uintptr_t> g_ownBehind{0};
-std::atomic_int g_ownArms{0};                  // PoseOwnBehindArms
-std::array<std::atomic<float>, 3> g_ownHead{}; // OwnHeadMoved
+std::atomic_int g_ownArms{0}; // PoseOwnBehindArms
+// What it sees from there (OwnEyesBehind), written with its pose.
+struct OwnView {
+  pillion::Rider rider{};
+  proto::Vec3 meant{};
+  float weight = 0.f; // 0: not held
+};
+std::mutex g_ownViewLock;
+OwnView g_ownView;
+void ForgetOwnView() {
+  std::lock_guard _(g_ownViewLock);
+  g_ownView.weight = 0.f;
+}
 
 struct Hold {
   float weight = 0.f, alone = 0.f;
@@ -484,6 +495,12 @@ struct TargetMap {
   std::array<proto::Vec3, 2> grip{};
   pillion::Body body{}; // its bones at rest, for a body behind a rider
   bool behind = false;  // `body` read
+  // V's own rig: the joint its first-person camera hangs on (the slot
+  // `camera` of player_*_fpp.ent), the one above it whose place we write (the
+  // look's target hangs there too), the head, and the camera from the head
+  // in the reference pose. -1: a rig with no camera.
+  int eyes = -1, eyesFrom = -1, head = -1;
+  proto::Vec3 eyesRest{};
 };
 std::mutex g_targetLock;
 std::vector<TargetMap> g_targets;
@@ -537,6 +554,22 @@ bool MapTarget(std::uintptr_t rigAddress, TargetMap &map) {
     }
     map.body.offset[bone] = {t.Translation.X, t.Translation.Y, t.Translation.Z};
     map.body.rest[bone] = {t.Rotation.i, t.Rotation.j, t.Rotation.k, t.Rotation.r};
+  }
+  const auto named = [&](const char *name) {
+    const RED4ext::CName wanted(name);
+    for (std::uint32_t i = 0; i < names.Size(); ++i)
+      if (names[i] == wanted)
+        return static_cast<int>(i);
+    return -1;
+  };
+  map.eyes = named("Torso_fppCamera_Aim_JNT");
+  map.eyesFrom = named("Torso_fppCamera_Control_GRP");
+  map.head = map.index[pose::BoneIndex("Head")];
+  if (map.eyes >= 0 && map.eyesFrom >= 0 && map.head >= 0) {
+    const auto &eye = reference[map.eyes].Translation, &head = reference[map.head].Translation;
+    map.eyesRest = {eye.X - head.X, eye.Y - head.Y, eye.Z - head.Z};
+  } else {
+    map.eyes = -1;
   }
   const auto &a = reference[forearm].Translation, &b = reference[hand].Translation;
   map.forearm =
@@ -623,15 +656,13 @@ bool WritePose(const pose::Pose *streamed, std::uintptr_t instance, void *sample
     remote.hips = {at[0] * scale, at[1] * scale, at[2] * scale};
   }
   if (hold.weight > 0.f && map.behind) {
-    const bool own = !streamed && instance == g_ownBehind.load(std::memory_order_acquire);
-    const auto before = own ? remote : pose::Pose{};
-    pillion::SitBehind(remote, map.body, hold.seat, hold.weight, hold.alone);
-    if (own) {
-      const auto moved = pillion::HeadMoved(before, remote, map.body);
-      g_ownHead[0].store(moved.x, std::memory_order_relaxed);
-      g_ownHead[1].store(moved.y, std::memory_order_relaxed);
-      g_ownHead[2].store(moved.z, std::memory_order_relaxed);
+    if (!streamed && instance == g_ownBehind.load(std::memory_order_acquire)) {
+      // Our V's clip is its rider's, one seat back: the rider as it sees it.
+      const auto rider = pillion::RiderAhead(pillion::Places(remote, map.body), hold.seat);
+      std::lock_guard _(g_ownViewLock);
+      g_ownView.rider = rider;
     }
+    pillion::SitBehind(remote, map.body, hold.seat, hold.weight, hold.alone);
   }
 
   for (std::size_t bone = 0; bone < pose::kBones; ++bone) {
@@ -685,29 +716,89 @@ void WritePuppet(std::uint32_t player, std::uintptr_t instance, void *sampled) {
     g_writeMisses.fetch_add(1, std::memory_order_relaxed);
 }
 
+// A bone of a sampled pose in model space: up the rig's parents. False: a
+// chain that does not end.
+struct Placed {
+  proto::Vec3 at{};
+  proto::Quat turn{};
+};
+bool PlaceOf(const std::int16_t *parents, const Transform *bones, std::uint32_t count, int bone,
+             Placed &out) {
+  out = {};
+  for (std::uint32_t steps = 0; steps < count; ++steps) {
+    if (bone < 0)
+      return true;
+    if (static_cast<std::uint32_t>(bone) >= count)
+      return false;
+    const auto &t = bones[bone].translation, &r = bones[bone].rotation;
+    const auto turn = pose::Normalized({r[0], r[1], r[2], r[3]});
+    // (pose::LocalOffset takes a point into a frame; the frame's inverse
+    // brings it out)
+    const auto carried = pose::LocalOffset({}, pose::Conjugate(turn), out.at);
+    out.at = {t[0] + carried.x, t[1] + carried.y, t[2] + carried.z};
+    out.turn = pose::Normalized(pose::Multiply(turn, out.turn));
+    std::int16_t parent = -1;
+    if (!CopyOut(&parents[bone], &parent, sizeof(parent)))
+      return false;
+    bone = parent;
+  }
+  return false;
+}
+
+// Our own V's eyes behind a rider: the camera's joint to where its head now
+// is (pillion::EyesToHead), in the pose the graph hands over, so that the
+// game's own camera, look and shake start from there.
+void MoveEyes(const TargetMap &map, Transform *bones, float weight) {
+  const auto *rig = reinterpret_cast<const RED4ext::anim::Rig *>(map.rig);
+  const auto *parents = rig->parentIndices;
+  std::int16_t above = -1;
+  Placed head, eyes, hangs;
+  if (map.eyes < 0 || !parents || !CopyOut(&parents[map.eyesFrom], &above, sizeof(above)) ||
+      !PlaceOf(parents, bones, map.count, map.head, head) ||
+      !PlaceOf(parents, bones, map.count, map.eyes, eyes) ||
+      !PlaceOf(parents, bones, map.count, above, hangs))
+    return;
+  const auto move = pillion::EyesToHead(eyes.at, head.at, map.eyesRest, hangs.turn, weight);
+  auto &at = bones[map.eyesFrom].translation;
+  at[0] += move.x;
+  at[1] += move.y;
+  at[2] += move.z;
+  std::lock_guard _(g_ownViewLock);
+  g_ownView.meant = {head.at.x + map.eyesRest.x, head.at.y + map.eyesRest.y,
+                     head.at.z + map.eyesRest.z};
+  g_ownView.weight = weight;
+}
+
 // Our own V behind a rider: its hands and knees to the rider, over the
-// game's own pose of it.
+// game's own pose of it, and its eyes to its head.
 void WriteOwn(std::uintptr_t instance, void *sampled) {
   const auto hold = HoldOf(kOurV);
   const int arms = g_ownArms.load(std::memory_order_relaxed);
   if (!(hold.weight > 0.f))
-    for (auto &moved : g_ownHead)
-      moved.store(0.f, std::memory_order_relaxed);
-  if (!(hold.weight > 0.f) || arms == 1 ||
-      !WritePose(nullptr, instance, sampled, Onto::Foot, hold) || arms != 2)
+    ForgetOwnView();
+  if (!(hold.weight > 0.f) || arms == 1 || !WritePose(nullptr, instance, sampled, Onto::Foot, hold))
     return;
   static const int left = pose::BoneIndex("LeftArm"), right = pose::BoneIndex("RightArm");
-  std::uintptr_t rig = 0, bones = 0;
+  std::uintptr_t rig = 0, address = 0;
   if (!ReadAt(instance + kInstanceRig, rig) ||
-      !ReadAt(reinterpret_cast<std::uintptr_t>(sampled) + kSampledBones, bones))
+      !ReadAt(reinterpret_cast<std::uintptr_t>(sampled) + kSampledBones, address))
     return;
-  std::lock_guard _(g_targetLock);
-  for (const auto &map : g_targets)
-    if (map.rig == rig && map.usable)
-      for (const int arm : {left, right}) {
-        auto &scale = reinterpret_cast<Transform *>(bones)[map.index[arm]].scale;
-        scale[0] = scale[1] = scale[2] = 0.001f;
-      }
+  TargetMap map;
+  {
+    std::lock_guard _(g_targetLock);
+    for (const auto &target : g_targets)
+      if (target.rig == rig)
+        map = target;
+  }
+  if (!map.usable)
+    return;
+  auto *bones = reinterpret_cast<Transform *>(address);
+  MoveEyes(map, bones, hold.weight);
+  if (arms == 2)
+    for (const int arm : {left, right}) {
+      auto &scale = bones[map.index[arm]].scale;
+      scale[0] = scale[1] = scale[2] = 0.001f;
+    }
 }
 
 // A scene actor's proxy: the host's pose of that NPC while its stream lasts.
@@ -1349,15 +1440,15 @@ void PoseOwnBehindRider(const RED4ext::Handle<RED4ext::ent::Entity> &entity, boo
   // Off the bike: its address is not kept, another body may get it.
   g_ownBehind.store(instance, std::memory_order_release);
   if (instance == 0)
-    for (auto &moved : g_ownHead)
-      moved.store(0.f, std::memory_order_relaxed);
+    ForgetOwnView();
   PoseBehindRider(kOurV, holds && instance != 0, rider, instance != 0, x, y, z);
 }
 
-void OwnHeadMoved(float &x, float &y, float &z) {
-  x = g_ownHead[0].load(std::memory_order_relaxed);
-  y = g_ownHead[1].load(std::memory_order_relaxed);
-  z = g_ownHead[2].load(std::memory_order_relaxed);
+float OwnEyesBehind(pillion::Rider &rider, proto::Vec3 &meant) {
+  std::lock_guard _(g_ownViewLock);
+  rider = g_ownView.rider;
+  meant = g_ownView.meant;
+  return g_ownView.weight;
 }
 
 void PoseOwnBehindArms(int mode) { g_ownArms.store(mode, std::memory_order_relaxed); }

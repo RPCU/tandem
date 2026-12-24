@@ -355,6 +355,10 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // Every platform: the crowd managers' spawn, held while another game
     // runs our street (engine/vehicles.md §13.192). A pass-through until then.
     const auto crowdSpawn = engine::InstallCrowdSpawnHook(sdk, handle);
+    // Every platform: a vehicle seat's data asked for by name, answered for
+    // the seat behind a bike's rider (engine/slots.cpp, vehicles.md
+    // §13.469). A pass-through until a session gives a bike that seat.
+    const auto bikeSeat = engine::InstallBikeSeat(sdk, handle);
     // Every platform: every world node's attach and detach, which note the
     // instanced destructible ones (the street's physics props: props.md,
     // "World nodes"). A pass-through for any other node.
@@ -439,14 +443,14 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
           "tandem: {} (hooks idle: {}; script wraps gated on a session); recorder {}; "
           "transform guard {}; dismemberment guard {}; slide guard {}; vehicle teleport "
           "guard {}; kinematic force guard {}; targeting guard {}; crowd spawn {}; node props {}; "
-          "partner riders {}; turret aim {}; radio song {}",
+          "partner riders {}; turret aim {}; radio song {}; bike seat {}",
           runtime.config.role == Config::Role::Off
               ? std::string("solo, passive")
               : std::format("co-op at load as {}", NameOf(runtime.config.role)),
           hooks,
           runtime.config.recorder ? (runtime.config.recorderFull ? "on (full)" : "on") : "off",
           guard, dismemberment, slide, vehicleTeleport, forceGuard, targeting, crowdSpawn,
-          nodeProps, partnerRiders, turretAim, radioSong);
+          nodeProps, partnerRiders, turretAim, radioSong, bikeSeat ? "on" : "off");
     }
     // The session starts when scripts report a loaded game (TandemNative.Start).
     break;
@@ -466,6 +470,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     engine::RemoveCrashGuards(g_sdk, handle);
     engine::RemoveForceGuard(g_sdk, handle);
     engine::RemoveCrowdSpawnHook(g_sdk, handle);
+    engine::RemoveBikeSeat(g_sdk, handle);
     engine::RemovePartnerRiders(g_sdk, handle);
     engine::RemoveTurretAim(g_sdk, handle);
     engine::RemoveRadioSong(g_sdk, handle);

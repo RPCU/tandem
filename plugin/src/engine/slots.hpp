@@ -6,6 +6,9 @@
 // nor an NPC's have. The ground for giving a puppet's body one; no script
 // calls it yet (§13.46: where the mount attaches, and what is left).
 
+#include <RED4ext/Api/v1/PluginHandle.hpp>
+#include <RED4ext/Api/v1/Sdk.hpp>
+
 #include <cstdint>
 #include <string>
 
@@ -40,16 +43,24 @@ std::string AddSlot(RED4ext::ent::IComponent *component, const BodySlot &slot);
 // the passenger's role known; the feature "bike seat" is on or off after it.
 bool CheckBikeSeat();
 
-// Appends a passenger's seat to a vehicle's `OccupantSlots` that is not
-// attached yet (docs/architecture/vehicles.md, "On the back of a bike"): a
-// slot on the bone of its seat `like`, `x` `y` `z` metres from that seat in
-// its slot's own frame, and that seat's data (its workspot) with the
-// passenger's role. The engine finds a seat's data by its name in a walk of
-// `slotData`, and counts the workspot's users over the same list at the
-// attach and the detach (research vehicles.md §13.469). "" when done (or it
-// has that seat already), else why not; nothing is changed then.
-std::string AddSeat(RED4ext::ent::IComponent *component, std::uint64_t name, std::uint64_t like,
-                    float x, float y, float z);
+// Hooks the engine's lookup of a seat's data by its name (loader thread): a
+// pass-through for every seat but one GiveSeat gave.
+bool InstallBikeSeat(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
+void RemoveBikeSeat(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle);
+
+// Script tick. Gives the `OccupantSlots` of a bike in the world a passenger's
+// seat (docs/architecture/vehicles.md, "On the back of a bike"): a slot on
+// the bone of its seat `like`, `x` `y` `z` metres from that seat in its
+// slot's own frame, answered with that seat's data (its workspot) and the
+// passenger's role. "" when done (or it has that seat), else why not;
+// nothing is changed then.
+std::string GiveSeat(RED4ext::ent::IComponent *component, std::uint64_t name, std::uint64_t like,
+                     float x, float y, float z);
+
+// Script tick, nobody in that seat. Takes it back: the component's slots,
+// names and bindings are as the game made them. "" when done (or it has
+// none), else why not.
+std::string TakeSeat(RED4ext::ent::IComponent *component, std::uint64_t name);
 
 // Gives a slot component that is not attached yet a name and an id (a
 // script's Clone of another, added to the entity being built as a component

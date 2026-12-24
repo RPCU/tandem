@@ -30,14 +30,43 @@ public class VmBikeSeats extends IMountingFacility {
   }
 }
 
+public class VmBikeOccupantSlots extends ScriptableComponent {}
+
 public abstract class VmStubsPillion {
-  // The bike was built with the back seat ("hasBack").
+  // The bike has the back seat ("hasBack").
   public static func VehicleObject_HasOccupantSlot(slotName: CName) -> Bool {
     return TandemVmGetInt("hasBack") == 1 && Equals(slotName, n"seat_back_left");
   }
 
   public static func VehicleObject_GetAIComponent() -> ref<AIVehicleAgent> {
     return null;
+  }
+
+  public static func TandemNative_EngineOn(feature: String) -> Bool {
+    return true;
+  }
+
+  public static func VehicleObject_GetRecord() -> wref<Vehicle_Record> {
+    return null;
+  }
+
+  public static func Entity_FindComponentByName(name: CName) -> ref<IComponent> {
+    return new VmBikeOccupantSlots();
+  }
+
+  // The plugin's, on the one bike: "refuses" 1, not given.
+  public static func TandemBody_GiveSeat(component: ref<IComponent>, name: CName, like: CName, offset: Vector4) -> String {
+    if TandemVmGetInt("refuses") == 1 {
+      TandemVmSetInt("asked", TandemVmGetInt("asked") + 1);
+      return "refused";
+    }
+    TandemVmSetInt("hasBack", 1);
+    return "";
+  }
+
+  public static func TandemBody_TakeSeat(component: ref<IComponent>, name: CName) -> String {
+    TandemVmSetInt("hasBack", 0);
+    return "";
   }
 
   // As core/src/pillion.cpp answers.
@@ -130,5 +159,53 @@ public class TandemVmTestPillion {
     TandemVmAssert(Equals(TandemPillion.SeatFor(game, bike, n"seat_back_left", me), n"None"), "taken");
     TandemVmAssert(Equals(TandemPillion.OrHandlebars(bike, n"seat_back_left", n"seat_front_left"), n"None"), "never the handlebars instead");
     TandemVmAssert(Equals(TandemPillion.OrHandlebars(bike, n"seat_front_left", n"seat_front_left"), n"seat_front_left"), "the rider's, when it is the rider");
+  }
+
+  // A bike loaded before the session, or a street's: nothing of ours until a
+  // player rides it, and nothing after the session.
+  public static func TestTheSeatIsTheSessionsAlone() -> Void {
+    let bike = TandemVmTestPillion.Scene();
+    let system = TandemSystem.Of(GetGameInstance());
+    let me = EntityID.FromHash(9001ul);
+    TandemVmSetInt("hasBack", 0);
+    system.VmTestSession(false, 0u, false);
+    TandemVmAssert(!TandemPillion.Give(system, bike), "no session: no seat");
+    system.VmTestSession(true, 2u, false);
+    TandemPillion.DriveSeats(system);
+    TandemVmEqualInt(TandemVmGetInt("hasBack"), 0, "nobody we know rides it: the game's own");
+    system.m_puppets[0].seatedIn = bike.GetEntityID();
+    system.m_puppets[0].seatedSlot = n"seat_front_left";
+    TandemPillion.DriveSeats(system);
+    TandemVmEqualInt(TandemVmGetInt("hasBack"), 1, "a partner rides it: the seat is there");
+    TandemVmEqualInt(ArraySize(system.m_pillionBikes), 1, "and remembered");
+    system.VmTestSession(false, 0u, false);
+    TandemVmSetInt("behind", 7002);
+    TandemPillion.TakeBack(system, true);
+    TandemVmEqualInt(TandemVmGetInt("hasBack"), 1, "someone still sits there: a moment later");
+    TandemVmSetInt("behind", 0);
+    TandemPillion.TakeBack(system, true);
+    TandemVmEqualInt(TandemVmGetInt("hasBack"), 0, "the session over: the game's own again");
+    TandemVmEqualInt(ArraySize(system.m_pillionBikes), 0, "and forgotten");
+  }
+
+  public static func TestNoNpcGetsTheSeat() -> Void {
+    let bike = TandemVmTestPillion.Scene();
+    let game = GetGameInstance();
+    let npc = EntityID.FromHash(7777ul);
+    TandemVmAssert(Equals(TandemPillion.SeatFor(game, bike, n"seat_back_left", npc), n"None"), "an NPC's copy: not our seat");
+    TandemVmAssert(!TandemPillion.HasSeat(game, bike, n"seat_back_left", npc), "nor by its name");
+  }
+
+  public static func TestABikeThatCannotIsAskedOnce() -> Void {
+    let bike = TandemVmTestPillion.Scene();
+    let system = TandemSystem.Of(GetGameInstance());
+    TandemVmSetInt("hasBack", 0);
+    TandemVmSetInt("refuses", 1);
+    TandemVmSetInt("asked", 0);
+    system.VmTestSession(true, 2u, false);
+    TandemPillion.Give(system, bike);
+    TandemPillion.Give(system, bike);
+    TandemVmSetInt("refuses", 0);
+    TandemVmEqualInt(TandemVmGetInt("asked"), 1, "asked once");
   }
 }

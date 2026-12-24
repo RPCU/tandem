@@ -10,6 +10,8 @@
 #include <RED4ext/Api/v1/Sdk.hpp>
 #include <RED4ext/Scripting/Natives/entEntity.hpp>
 
+#include "tandem/pillion.hpp"
+
 #include <cstdint>
 #include <string>
 
@@ -40,9 +42,10 @@ void PoseBehindRider(std::uint32_t player, bool holds, bool rider, bool mounted,
 // person: its rig has the body's bones.
 void PoseOwnBehindRider(const RED4ext::Handle<RED4ext::ent::Entity> &entity, bool holds, bool rider,
                         bool mounted, float x, float y, float z);
-// How far that pose moves our V's head now (metres: right, forward, up in
-// its body's axes): what its first-person camera is moved by. Zero: not held.
-void OwnHeadMoved(float &x, float &y, float &z);
+// What our V sees from there: the rider's body, and where its own eyes are
+// meant to be (its head's), in the axes of its own seat, metres. Returns the
+// pose's weight; 0: not held.
+float OwnEyesBehind(pillion::Rider &rider, proto::Vec3 &meant);
 // (test) our V's arms there: 0 hold the rider, 1 as the game's clip has
 // them, 2 not drawn.
 void PoseOwnBehindArms(int mode);
