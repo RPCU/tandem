@@ -591,7 +591,7 @@ RelayOptions Rejoin::Next(RelayOptions configured, const std::optional<HostId> &
   if (m_at.empty() || (turn >= 0 && turn % 3 != 2)) {
     m_elsewhere = !m_at.empty();
     // The relays as tandem.ini names them, one more each round.
-    const auto round = static_cast<std::size_t>(std::max(turn, 0) / 3) % (relays.size() + 1);
+    const auto round = static_cast<std::size_t>(std::max<int>(turn, 0) / 3) % (relays.size() + 1);
     if (turn >= 0 && turn % 3 == 1 && host) {
       options.secret.reset();
       options.hostId = host;
