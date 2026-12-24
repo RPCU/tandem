@@ -1943,8 +1943,9 @@ struct Heat {
 // A crime of a remote V that only the game running the witnesses can see:
 // one of its NPCs called the police on the V's puppet, or its police saw
 // the puppet attack. That game never blames its own V for it: it tells the
-// offender's game, whose prevention system scores it as its own. Area owner
-// to the offender only, through the host; never relayed to anyone else.
+// offender's game, whose prevention system scores it as its own. The game
+// that runs the witness to the offender only, through the host; never relayed
+// to anyone else.
 enum class CrimeKind : std::uint8_t {
   Witness = 1, // an NPC saw it and called it in (PreventionCrimeWitnessRequest)
   Combat = 2,  // the police were attacked or drawn on (PreventionCombatStartedRequest)

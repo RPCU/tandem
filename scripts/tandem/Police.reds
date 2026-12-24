@@ -1726,10 +1726,12 @@ public class TandemPolice {
 
   // ---- owner: whose crime it was ----
 
-  // One of our NPCs calls the police. True when it saw a remote V's puppet
-  // do it: that player's game is told, and ours must not blame our V.
+  // One of our NPCs calls the police, whoever owns the area: we run that
+  // witness, so we say whom it saw. True: not our V, and ours must not be
+  // blamed. A remote V's puppet: that player's game is told. Nobody we can
+  // name: nobody's star, said. Without another V here: vanilla's rules.
   public func Witnessed(witness: ref<GameObject>) -> Bool {
-    if this.m_you == 0u || !TandemArea.Owns() {
+    if this.m_you == 0u {
       return false;
     }
     let npc = witness as ScriptedPuppet;
@@ -1737,42 +1739,102 @@ public class TandemPolice {
     if !IsDefined(npc) || !IsDefined(system) {
       return false;
     }
+    let others = system.PuppetPlayers();
     let culprit = TandemPolice.CulpritOf(npc);
-    if !IsDefined(culprit) {
+    if ArraySize(others) == 0 || (IsDefined(culprit) && culprit.IsPlayer()) {
       return false;
     }
-    let player = system.PlayerOfPuppet(culprit.GetEntityID());
+    let player = IsDefined(culprit) ? system.PlayerOfPuppet(culprit.GetEntityID()) : 0u;
     if player == 0u {
-      return false;
+      TandemNative.Log(s"police: \(TandemNames.Of(npc.GetRecordID())) calls the police on nobody we can name: nobody's star");
+      return true;
     }
     TandemStreet.SendCrime(player, 1, 0, 0, 0.0, system.SharedNpcOf(npc.GetEntityID()), 0u, culprit.GetWorldPosition());
     TandemNative.Log(s"police: \(TandemNames.Of(npc.GetRecordID())) calls the police on player \(player)");
     return true;
   }
 
-  // What an NPC reacts to: the source of the stimulus it is acting on.
+  // The V an NPC reacts to (none: null). A crowd's caller is handed the local
+  // V as its target whoever it saw: what it reacted to before is kept for it
+  // (m_tandemSaw, OnCrowdCallingPoliceEvent below).
   private static func CulpritOf(npc: ref<ScriptedPuppet>) -> ref<GameObject> {
+    let now = EngineTime.ToFloat(GameInstance.GetSimTime(npc.GetGame()));
+    if npc.m_tandemSawAt > 0.0 && now - npc.m_tandemSawAt < 20.0 {
+      return npc.m_tandemSaw;
+    }
+    return TandemPolice.SeenBy(npc);
+  }
+
+  // A crowd's call begun: the reaction is the call, its target the local V.
+  private static func CallBegun(reaction: ref<AIReactionData>) -> Bool {
+    return IsDefined(reaction) && Equals(reaction.reactionBehaviorName, gamedataOutput.CallPolice) && IsDefined(reaction.stimTarget) && reaction.stimTarget.IsPlayer();
+  }
+
+  // After the event: what the caller saw kept, if a call was begun by it.
+  public static func KeepSaw(npc: ref<ScriptedPuppet>, saw: ref<GameObject>, desired: ref<AIReactionData>, pending: ref<AIReactionData>) -> Void {
+    if IsDefined(npc) && TandemNative.IsStarted() && (TandemPolice.CallBegun(desired) || TandemPolice.CallBegun(pending)) {
+      npc.m_tandemSaw = saw;
+      npc.m_tandemSawAt = EngineTime.ToFloat(GameInstance.GetSimTime(npc.GetGame()));
+    }
+  }
+
+  public static func SeenBy(npc: ref<ScriptedPuppet>) -> ref<GameObject> {
     let reactions = npc.GetStimReactionComponent();
     if !IsDefined(reactions) {
       return null;
     }
-    let data = reactions.GetActiveReactionData();
-    if !IsDefined(data) || !IsDefined(data.stimTarget) {
-      data = reactions.GetDesiredReactionData();
+    let doer = TandemPolice.InReaction(npc.GetGame(), reactions.GetActiveReactionData());
+    return IsDefined(doer) ? doer : TandemPolice.InReaction(npc.GetGame(), reactions.GetDesiredReactionData());
+  }
+
+  private static func InReaction(game: GameInstance, data: ref<AIReactionData>) -> ref<GameObject> {
+    if !IsDefined(data) {
+      return null;
     }
-    return IsDefined(data) ? data.stimTarget : null;
+    let attack = data.stimInvestigateData;
+    return TandemPolice.DoerOf(game, data.stimTarget, attack.attackInstigator as GameObject);
+  }
+
+  // The V behind a stimulus: its source, the driver of a car that is its
+  // source, else the attack's instigator. Vanilla fills that last one with the
+  // local V where it knows none (a car with no driver), so our V only when it
+  // did something just now.
+  public static func DoerOf(game: GameInstance, source: wref<GameObject>, instigator: wref<GameObject>) -> ref<GameObject> {
+    let car = source as VehicleObject;
+    let doer: ref<GameObject> = IsDefined(car) ? VehicleComponent.GetDriver(game, car, car.GetEntityID()) : source;
+    if TandemPolice.IsV(game, doer) {
+      return doer;
+    }
+    if !TandemPolice.IsV(game, instigator) || (instigator.IsPlayer() && !TandemPolice.Acted(game)) {
+      return null;
+    }
+    return instigator;
+  }
+
+  private static func IsV(game: GameInstance, body: wref<GameObject>) -> Bool {
+    let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
+    return IsDefined(body) && (body.IsPlayer() || (IsDefined(system) && system.PlayerOfPuppet(body.GetEntityID()) != 0u));
+  }
+
+  private static func Acted(game: GameInstance) -> Bool {
+    let prevention = GameInstance.GetScriptableSystemsContainer(game).Get(n"PreventionSystem") as PreventionSystem;
+    return IsDefined(prevention) && prevention.TandemActed();
   }
 
   // An officer or a turret of ours opens on someone. True when that is a
-  // remote V's puppet: its game hears of the fight, ours is not in it.
+  // remote V's puppet: its game hears of the fight, ours is not in it (in an
+  // area another game owns, that turret is that game's: it says so there).
   public func Engaged(officer: ref<GameObject>, target: ref<GameObject>) -> Bool {
-    if this.m_you == 0u || !TandemArea.Owns() || !IsDefined(target) {
+    if this.m_you == 0u || !IsDefined(target) {
       return false;
     }
     let system = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemSystem") as TandemSystem;
     let player = IsDefined(system) ? system.PlayerOfPuppet(target.GetEntityID()) : 0u;
     if player == 0u {
       return false;
+    }
+    if !TandemArea.Owns() {
+      return true;
     }
     let npc = IsDefined(officer) ? system.SharedNpcOf(officer.GetEntityID()) : 0u;
     TandemStreet.SendCrime(player, 2, 1, 0, 0.0, npc, 0u, target.GetWorldPosition());
@@ -2050,6 +2112,28 @@ public final static func CombatStartedRequestToPreventionSystem(context: GameIns
   wrappedMethod(context, requester);
 }
 
+// What a crowd's caller reacted to before the game hands it the local V as
+// the one it saw (Police.reds CulpritOf).
+@addField(ScriptedPuppet)
+public let m_tandemSaw: wref<GameObject>;
+
+// When (simulation time; 0: no such call): a call broken off leaves it, so it
+// counts for 20 s only.
+@addField(ScriptedPuppet)
+public let m_tandemSawAt: Float;
+
+// Only the one registered caller begins a call here; the others get the
+// event too (final.reds IsCaller).
+// job thread safe: the game's method, then two fields of this NPC's own body.
+@wrapMethod(ReactionManagerComponent)
+protected cb func OnCrowdCallingPoliceEvent(evt: ref<CrowdCallingPoliceEvent>) -> Bool {
+  let npc = this.GetOwnerPuppet();
+  let saw = IsDefined(npc) && TandemNative.IsStarted() ? TandemPolice.SeenBy(npc) : null;
+  let result = wrappedMethod(evt);
+  TandemPolice.KeepSaw(npc, saw, this.m_desiredReaction, this.m_pendingReaction);
+  return result;
+}
+
 // An NPC that calls the police names "the player": the local V, whoever it
 // saw. When it saw a remote V, that V's game is told instead. A copy's call
 // is its own reaction: the witness's own game makes it.
@@ -2060,7 +2144,12 @@ protected func Activate(context: ScriptExecutionContext) -> Void {
     return;
   }
   let police = IsDefined(owner) ? TandemPolice.Of(owner.GetGame()) : null;
-  if IsDefined(police) && police.Witnessed(owner) {
+  let told = IsDefined(police) && police.Witnessed(owner);
+  let caller = owner as ScriptedPuppet;
+  if IsDefined(caller) {
+    caller.m_tandemSawAt = 0.0;
+  }
+  if told {
     return;
   }
   wrappedMethod(context);

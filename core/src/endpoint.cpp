@@ -5356,8 +5356,14 @@ void Endpoint::EndHeatOf(proto::PlayerId player, std::vector<SessionEvent> &out,
 
 bool Endpoint::SendCrime(const proto::Crime &crime) {
   Record(crime);
-  if (!OwnsArea() || !IsHost() || m_ended || crime.player == m_you)
+  if (!IsJoined() || m_ended || crime.player == m_you)
     return false; // our own V's crimes are our game's
+  if (!IsHost()) {
+    if (!m_players.contains(crime.player))
+      return false;
+    Send(m_hostPeer, crime); // the host passes it to that player's game
+    return true;
+  }
   const auto peer = PeerOf(crime.player);
   if (!peer)
     return false;
