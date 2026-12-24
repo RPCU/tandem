@@ -4,6 +4,8 @@
 // living world (redscript-vm live.rs). For the classes named
 // TandemVmTestReal*; nothing here answers for the plugin.
 
+// A save loads (live.rs): the old world goes, no script told.
+native func TandemVmLoad() -> Void
 native func TandemVmHostile(on: Bool) -> Void
 
 public native class TandemBench extends IScriptable {
@@ -28,6 +30,10 @@ public native class TandemBench extends IScriptable {
   public static native func PartnerNpcGone(number: Uint32, id: Uint32, reason: Int32) -> Void
   public static native func PartnerCars(number: Uint32, own: Bool) -> array<Uint32>
   public static native func PartnerNpcs(number: Uint32) -> array<Uint32>
+  // It asks player `to` to trade; how many trades of its are open.
+  public static native func PartnerTrade(number: Uint32, to: Uint32) -> Void
+  public static native func PartnerTrades(number: Uint32) -> Int32
+  public static native func PartnerSeesCarsOf(number: Uint32, of: Uint32) -> Int32
   // Announced to it so far: its NPCs, or cars.
   public static native func PartnerHeard(number: Uint32, cars: Bool) -> Int32
   public static native func PartnerSeesOwner(number: Uint32, car: Uint32) -> Uint32
@@ -97,6 +103,19 @@ public abstract class VmBench {
     VmScene.Player(1ul, at);
     TandemVmSet("system:PlayerDevelopmentSystem", new PlayerDevelopmentSystem());
     TandemBench.Role(role);
+    let system = VmBench.System();
+    system.VmAttachPlayer();
+    return system;
+  }
+
+  // A save of ours loads inside the session: the loading screen (no tick of
+  // ours, the session goes on), then the save's world with our V at `at`.
+  public static func Load(at: Vector4) -> ref<TandemSystem> {
+    VmBench.Stall(5.0);
+    TandemVmLoad();
+    VmScene.Reset();
+    VmScene.Player(1ul, at);
+    TandemVmSet("system:PlayerDevelopmentSystem", new PlayerDevelopmentSystem());
     let system = VmBench.System();
     system.VmAttachPlayer();
     return system;

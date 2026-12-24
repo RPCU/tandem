@@ -157,6 +157,37 @@ public class TandemVmTestRealStreet {
     }
   }
 
+  // The host's street alone (ours has no car there): it leaves its eight cars
+  // to us as it goes, and its world has cars at the same places again when it
+  // is back, as the city parks them anew.
+  public static func TestTheirStreetAgain() -> Void {
+    let host = TandemBench.Partner("Pana", true);
+    VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let away = new Vector4(900.0, 0.0, 0.0, 1.0);
+    let still = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let visit = 0;
+    while visit < 4 {
+      TandemBench.PartnerAt(host, new Vector4(15.0, 0.0, 0.0, 1.0), 0.0, still);
+      VmBench.Seconds(3.0);
+      let i = 0;
+      while i < 8 {
+        TandemBench.PartnerCar(host, t"Vehicle.v_standard2_archer_hella_player", new Vector4(8.0 * Cast<Float>(i) - 28.0, 9.0, 0.0, 1.0), 0.0, still, 1);
+        VmBench.Frames(1 + TandemVmRoll(20));
+        i += 1;
+      }
+      VmBench.Seconds(8.0);
+      TandemBench.PartnerAt(host, away, 0.0, still);
+      VmBench.Seconds(12.0);
+      visit += 1;
+    }
+  }
+
+  public static func TestHostileTheirStreetAgain() -> Void {
+    TandemBench.ReliableLag(150.0);
+    TandemBench.NetBetweenNatives(3);
+    TandemVmTestRealStreet.TestTheirStreetAgain();
+  }
+
   public static func TestHostileTheSameParkedCars() -> Void {
     TandemBench.ReliableLag(150.0);
     TandemBench.NetBetweenNatives(3);
@@ -225,5 +256,66 @@ public class TandemVmTestRealNpcs {
 
   public static func TestHostileTheHostComesAndGoes() -> Void {
     TandemVmTestRealNpcs.TestTheHostComesAndGoes();
+  }
+}
+
+// A save loaded in the middle of the session, twice, as players do.
+public class TandemVmTestRealLoad {
+  private static func Street(system: ref<TandemSystem>, base: Uint64) -> Void {
+    let i = 0;
+    while i < 6 {
+      system.Traffic().VmTestLive(VmTraffic.World(base + Cast<Uint64>(i), new Vector4(-20.0 + 8.0 * Cast<Float>(i), -9.0, 0.0, 1.0)));
+      VmScene.Npc(base + 100ul + Cast<Uint64>(i), t"Character.Test", new Vector4(-15.0 + 5.0 * Cast<Float>(i), -4.0, 0.0, 1.0));
+      i += 1;
+    }
+  }
+
+  // `role`: ours. The partner's street and people beside ours, a trade open.
+  private static func Play(role: Int32) -> Void {
+    let other = TandemBench.Partner("Pana", role == 2);
+    let still = new Vector4(0.0, 0.0, 0.0, 0.0);
+    TandemBench.PartnerAt(other, new Vector4(6.0, 0.0, 0.0, 1.0), 0.0, still);
+    let system = VmBench.Start(role, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmTestRealLoad.Street(system, 40000ul);
+    VmBench.Seconds(5.0);
+    let i = 0;
+    while i < 6 && role == 2 {
+      TandemBench.PartnerCar(other, t"Vehicle.v_standard2_archer_hella_player", new Vector4(-20.0 + 8.0 * Cast<Float>(i), 9.0, 0.0, 1.0), 0.0, still, 1);
+      TandemBench.PartnerNpc(other, t"Character.Test", new Vector4(-15.0 + 5.0 * Cast<Float>(i), 4.0, 0.0, 1.0), 0.0);
+      i += 1;
+    }
+    let you = TandemNative.You();
+    let load = 0;
+    while load < 2 {
+      VmBench.Seconds(6.0);
+      TandemBench.PartnerTrade(other, you);
+      VmBench.Seconds(1.0);
+      VmCommand.Give("trade accept");
+      VmBench.Seconds(2.0);
+      TandemVmEqualInt(TandemBench.PartnerTrades(other), 1, s"load \(load): a trade open");
+      system = VmBench.Load(new Vector4(2.0, 0.0, 0.0, 1.0));
+      VmBench.Seconds(4.0);
+      TandemVmEqualInt(TandemBench.PartnerSeesCarsOf(other, you), 0, s"load \(load): none of our old world's cars for the partner");
+      TandemVmEqualInt(TandemBench.PartnerTrades(other), 0, s"load \(load): the trade is over for the partner too");
+      TandemVmTestRealLoad.Street(system, 50000ul + 1000ul * Cast<Uint64>(load));
+      VmBench.Seconds(12.0);
+      TandemVmAssert(TandemNative.You() == you, s"load \(load): still in the session as ourselves");
+      TandemVmAssert(system.VmPlaying(), s"load \(load): playing");
+      load += 1;
+    }
+  }
+
+  public static func TestAGuestLoadsASave() -> Void {
+    TandemVmTestRealLoad.Play(2);
+  }
+
+  public static func TestTheHostLoadsASave() -> Void {
+    TandemVmTestRealLoad.Play(1);
+  }
+
+  public static func TestHostileAGuestLoadsASave() -> Void {
+    TandemBench.ReliableLag(120.0);
+    TandemBench.NetBetweenNatives(5);
+    TandemVmTestRealLoad.Play(2);
   }
 }

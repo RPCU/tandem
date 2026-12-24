@@ -19,6 +19,7 @@
 
 #include <RedLib.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <deque>
 #include <format>
@@ -61,6 +62,8 @@ struct Game {
   std::uint32_t carCounter{}, npcCounter{}, seq{};
   std::uint64_t nextStatesUs{};
   bool refusesHandovers{};
+  std::map<proto::TradeId, bool> trades; // open once both agreed to trade
+  std::uint32_t tradeCounter{};
   // Announced to it so far (a body recreated is announced again).
   std::int32_t npcSpawns{}, carSpawns{};
 };
@@ -213,6 +216,18 @@ void Answer(Game &game, const SessionEvent &event) {
         } else if constexpr (std::is_same_v<E, events::NpcOwnerChanged>) {
           if (e.owner != us)
             game.npcs.erase(e.npc);
+        } else if constexpr (std::is_same_v<E, events::Trade>) {
+          if (const auto *trade = std::get_if<proto::Trade>(&e.message)) {
+            if (trade->verb == proto::TradeVerb::Request) {
+              game.trades[trade->id] = true;
+              endpoint.SendTrade(proto::Trade{
+                  .id = trade->id, .to = trade->from, .verb = proto::TradeVerb::Accept});
+            } else if (trade->verb == proto::TradeVerb::Accept) {
+              game.trades[trade->id] = true;
+            } else if (trade->verb == proto::TradeVerb::Close) {
+              game.trades.erase(trade->id);
+            }
+          }
         } else if constexpr (std::is_same_v<E, events::Ended>) {
           game.linkedUp = false;
         }
@@ -522,6 +537,31 @@ struct TandemBench : Red::IScriptable {
         out.PushBack(id);
     return out;
   }
+  // It asks player `to` to trade; whether a trade of its is open.
+  static void PartnerTrade(std::uint32_t number, std::uint32_t to) {
+    auto *game = Of(number);
+    if (!game)
+      return;
+    const auto id = proto::MakeTradeId(game->endpoint->You(), ++game->tradeCounter);
+    game->trades[id] = false;
+    game->endpoint->SendTrade(proto::Trade{.id = id, .to = to, .verb = proto::TradeVerb::Request});
+  }
+  static std::int32_t PartnerTrades(std::uint32_t number) {
+    auto *game = Of(number);
+    return !game ? 0
+                 : static_cast<std::int32_t>(std::ranges::count_if(
+                       game->trades, [](const auto &trade) { return trade.second; }));
+  }
+  // The cars of player `of` it knows.
+  static std::int32_t PartnerSeesCarsOf(std::uint32_t number, std::uint32_t of) {
+    auto *game = Of(number);
+    if (!game)
+      return 0;
+    std::int32_t cars = 0;
+    for (const auto &[id, spawn] : game->endpoint->SharedTraffic())
+      cars += game->endpoint->TrafficOwnerOf(id) == of;
+    return cars;
+  }
   static std::int32_t PartnerHeard(std::uint32_t number, bool cars) {
     auto *game = Of(number);
     return !game ? 0 : cars ? game->carSpawns : game->npcSpawns;
@@ -571,6 +611,9 @@ RTTI_DEFINE_CLASS(bench::TandemBench, "TandemBench", {
   RTTI_METHOD(PartnerNpcGone);
   RTTI_METHOD(PartnerCars);
   RTTI_METHOD(PartnerNpcs);
+  RTTI_METHOD(PartnerTrade);
+  RTTI_METHOD(PartnerTrades);
+  RTTI_METHOD(PartnerSeesCarsOf);
   RTTI_METHOD(PartnerHeard);
   RTTI_METHOD(PartnerSeesOwner);
   RTTI_METHOD(Findings);
