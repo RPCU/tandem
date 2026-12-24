@@ -28,6 +28,12 @@
 #                        through its own X server; tandem's log tells when)
 #   stop NAME            kill this instance's processes, and only those
 #   destroy NAME         stop it and delete its directory
+#   without NAME         take tandem out of its game folder (plugin, scripts,
+#                        tweaks moved to NAME/without-tandem/, nothing deleted):
+#                        `start` and `load` then run the game without it (only
+#                        with INSTANCE_WITHOUT_TANDEM=1, so that no other test
+#                        does so unseen). tools/no-tandem-check.sh
+#   with NAME            put it back (nothing to do when it was not taken out)
 #   status               the instances, what runs, the memory left
 #   who                  each running game and whose it is: "ours (steam,
 #                        started by game.sh)", "ours (instance a)" or "the
@@ -160,7 +166,7 @@ if [ "$host" != local ]; then
   for variable in GAME_DIR TANDEM_INSTANCES USER_COMPATDATA STEAM_ROOT PROTON_DIR INSTANCE_MIRROR \
     INSTANCE_PREFIX INSTANCE_LAUNCHER INSTANCE_RUNTIME INSTANCE_FHS INSTANCE_DISPLAY INSTANCE_SIZE INSTANCE_FPS \
     INSTANCE_SANDBOX INSTANCE_HIDE_STEAM INSTANCE_SCOPE INSTANCE_MEMORY_MAX INSTANCE_CPU_WEIGHT INSTANCE_CPUS INSTANCE_MIN_FREE_MB \
-    INSTANCE_PORT INSTANCE_GAME_ARGS INSTANCE_ENV INSTANCE_SOUND INSTANCE_PAD INSTANCE_SETTINGS INSTANCE_TEXTURES INSTANCE_VOLUME INSTANCE_LANGUAGE INSTANCE_ALLOW_FOREIGN; do
+    INSTANCE_PORT INSTANCE_GAME_ARGS INSTANCE_ENV INSTANCE_SOUND INSTANCE_PAD INSTANCE_SETTINGS INSTANCE_TEXTURES INSTANCE_VOLUME INSTANCE_LANGUAGE INSTANCE_ALLOW_FOREIGN INSTANCE_WITHOUT_TANDEM; do
     [ -z "${!variable+set}" ] || forward+=("$variable=${!variable}")
   done
   options=()
@@ -671,10 +677,61 @@ session_env() {
   done < <(tr '\0' '\n' <"/proc/$pid/environ" | grep -E '^(DISPLAY|WAYLAND_DISPLAY|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS|SWAYSOCK)=')
 }
 
+# --- without tandem ----------------------------------------------------------
+
+# Its own folders in the game's (its tandem.ini, logs' folder and records too).
+tandem_parts=(red4ext/plugins/tandem r6/scripts/tandem r6/tweaks/tandem)
+aside() { [ -d "$inst/without-tandem" ]; }
+
+without() {
+  exists
+  refuse_if_foreign
+  [ -z "$(pids)" ] || die "$name is running: stop it first"
+  ! aside || die "$name: tandem is out already (instance.sh with $name puts it back)"
+  local part
+  [ -d "$inst/game/${tandem_parts[0]}" ] || die "$name has no tandem to take out"
+  for part in "${tandem_parts[@]}"; do
+    inside "$inst/game/$part" "$inst/without-tandem/$part"
+    run mkdir -p "$(dirname "$inst/without-tandem/$part")"
+    [ ! -e "$inst/game/$part" ] || run mv -T -- "$inst/game/$part" "$inst/without-tandem/$part"
+  done
+  note "$name: tandem taken out (in $inst/without-tandem)"
+}
+
+# Whatever stands in its place meanwhile (a deploy) goes to
+# without-tandem.replaced: the one taken out has the instance's own ini.
+with() {
+  exists
+  aside || return 0
+  refuse_if_foreign
+  [ -z "$(pids)" ] || die "$name is running without tandem: stop it first"
+  local part
+  for part in "${tandem_parts[@]}"; do
+    [ -e "$inst/without-tandem/$part" ] || continue
+    inside "$inst/game/$part" "$inst/without-tandem/$part" "$inst/without-tandem.replaced/$part"
+    if [ -e "$inst/game/$part" ]; then
+      run rm -rf --one-file-system -- "$inst/without-tandem.replaced/$part"
+      run mkdir -p "$(dirname "$inst/without-tandem.replaced/$part")"
+      run mv -T -- "$inst/game/$part" "$inst/without-tandem.replaced/$part"
+    fi
+    run mkdir -p "$(dirname "$inst/game/$part")"
+    run mv -T -- "$inst/without-tandem/$part" "$inst/game/$part"
+  done
+  # Empty folders only: anything else left is a part not put back.
+  [ "$dry" = 0 ] || return 0
+  find "$inst/without-tandem" -depth -type d -empty -delete
+  ! aside || die "$name: something is left in $inst/without-tandem: look before going on"
+  note "$name: tandem put back"
+}
+
 start() {
   exists
   refuse_if_foreign
   [ -z "$(pids)" ] || die "$name is running already"
+  if aside; then
+    [ "${INSTANCE_WITHOUT_TANDEM:-0}" = 1 ] ||
+      die "$name: tandem was taken out for a test and not put back: tools/instance.sh with $name"
+  fi
   local exe=$inst/game/bin/x64/Cyberpunk2077.exe
   [ -f "$exe" ] || die "no game in $inst/game"
   [ -f "$inst/game/red4ext/plugins/tandem/tandem.dll" ] ||
@@ -1096,8 +1153,11 @@ bt() {
 }
 
 # This start's tandem log (the newest, written since the start).
+# (Without tandem: the log of the test's reader, tools/reader.)
 start_log() {
-  find "$inst/game/red4ext/logs" -maxdepth 1 -name 'tandem-*.log' -newer "$inst/run/pid" -printf '%T@ %p\n' 2>/dev/null |
+  local whose=tandem
+  ! aside || whose=tandem_reader
+  find "$inst/game/red4ext/logs" -maxdepth 1 -name "$whose-*.log" -newer "$inst/run/pid" -printf '%T@ %p\n' 2>/dev/null |
     sort -rn | head -1 | cut -d' ' -f2-
 }
 
@@ -1111,6 +1171,48 @@ wait_log() {
     sleep 1
   done
   return 1
+}
+
+# log_count PATTERN: how many lines of this start's log match it.
+log_count() {
+  local file
+  file=$(start_log)
+  if [ -n "$file" ]; then grep -cE -- "$1" "$file" || true; else echo 0; fi
+}
+
+# As `load`, with tandem taken out: the test's reader (tools/reader) says when
+# the menu opens and closes and when V plays. The menu opens, 2.51 closes it
+# 2 s later for its title screen, a Space opens it again, and the click on
+# Continue closes it for the load; then Space for the loading screen's prompt.
+load_without() {
+  wait_log 'reader: menu open|reader: playing' 300 || die "$name: no main menu in 5 minutes ($(start_log || true))"
+  local size=${INSTANCE_SIZE:-1280x720} waited=$SECONDS opened closed clicked=''
+  local width=${size%x*} height=${size#*x}
+  until [ "$(log_count 'reader: playing')" -gt 0 ]; do
+    ((SECONDS - waited < 180)) || die "$name: the menu did not take Continue in 3 minutes"
+    opened=$(log_count 'reader: menu open') closed=$(log_count 'reader: menu closed')
+    if [ "$closed" -ge "${opened:-0}" ]; then
+      [ -z "$clicked" ] || break # closed by the click: it loads
+      note "$name: the title screen: Space"
+      xdo key space >/dev/null
+      wait_log 'reader: menu open' 4 $((opened + 1)) || true
+    elif [ "$opened" -le 1 ] && ((SECONDS - waited < 8)); then
+      # The first menu: the title screen comes over it, a click there is lost.
+      sleep 0.5
+    else
+      note "$name: on the menu: Continue"
+      sleep 1 # the menu just opened takes the pointer a moment after
+      xdo mousemove $((width / 8)) $((height * 2 / 5)) sleep 0.3 mousemove $((width / 8 + 1)) $((height * 2 / 5)) sleep 0.3 click 1 >/dev/null
+      clicked=1
+      wait_log 'reader: menu closed' 5 $((closed + 1)) || clicked=''
+    fi
+  done
+  waited=$SECONDS
+  until wait_log 'reader: playing' 3; do
+    ((SECONDS - waited < 480)) || die "$name: the save did not finish loading in 8 minutes"
+    xdo key space >/dev/null
+  done
+  note "$name: playing, without tandem"
 }
 
 # From launch to a loaded save, by the instance's own mouse and keys
@@ -1127,6 +1229,10 @@ load() {
     echo "+ wait for the menu; xdo: a click on Continue, then space until playing"
     return 0
   }
+  if aside; then
+    load_without
+    return
+  fi
   wait_log 'main menu world|in game|playing \(solo\)' 300 || die "$name: no main menu in 5 minutes ($(start_log || true))"
   if ! wait_log 'in game|playing \(solo\)' 20; then
     local size=${INSTANCE_SIZE:-1280x720}
@@ -1219,7 +1325,7 @@ shot() {
 case $verb in
 status) status ;;
 who) who ;;
-create | sync | role | settings | start | load | stop | destroy | dir | cmd | log | stats | bt | xdo | shot)
+create | sync | role | settings | without | with | start | load | stop | destroy | dir | cmd | log | stats | bt | xdo | shot)
   instance "${1:-}"
   shift
   case $verb in
@@ -1228,6 +1334,7 @@ create | sync | role | settings | start | load | stop | destroy | dir | cmd | lo
   role)
     exists
     refuse_if_foreign
+    ! aside || die "$name: tandem is taken out: tools/instance.sh with $name"
     role_file "$@"
     ;;
   settings)
@@ -1236,6 +1343,8 @@ create | sync | role | settings | start | load | stop | destroy | dir | cmd | lo
     [ -z "$(pids)" ] || die "$name is running: the game rewrites its settings on exit"
     settings
     ;;
+  without) without ;;
+  with) with ;;
   start) start ;;
   load) load ;;
   stop)
@@ -1259,7 +1368,7 @@ create | sync | role | settings | start | load | stop | destroy | dir | cmd | lo
   esac
   ;;
 *)
-  echo "instance: no verb $verb (create, sync, role, settings, start, load, stop, destroy, status, who, dir, cmd, log, stats, bt, xdo, shot)" >&2
+  echo "instance: no verb $verb (create, sync, role, settings, without, with, start, load, stop, destroy, status, who, dir, cmd, log, stats, bt, xdo, shot)" >&2
   exit 2
   ;;
 esac
