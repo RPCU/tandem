@@ -36,6 +36,7 @@ docs/architecture/progression.md, "The graph position").
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -325,12 +326,15 @@ def main():
     parser.add_argument("--table", default="core/src/own_catalog.inc")
     parser.add_argument("--gig-table", default="core/src/own_gig_phases.inc")
     parser.add_argument("--exceptions", default="dist/exceptions.txt")
+    parser.add_argument("--asked", help="(--offline) where to write what was read of the cache")
     args = parser.parse_args()
     depot = rdar.CachedDepot() if args.offline else rdar.Depot(args.host)
     rows = catalogue(depot)
     Path(args.table).write_text(table(rows))
     gigs = [r[0] for r in rows if r[1] == "gig"]
     Path(args.gig_table).write_text(gig_table(gig_phases(depot, gigs, gig_roots(Path(args.exceptions)))))
+    if args.asked:
+        Path(args.asked).write_text(json.dumps(depot.asked))
 
 
 if __name__ == "__main__":

@@ -36,6 +36,13 @@ this machine with --host ''):
     too);
   - the host's world catalogue is rescanned from the archives.
 
+What the archive cache says is kept in ~/.cache/tandem/exceptions: the gigs'
+phases as owncontent.py writes them, until a file it read (or missed), a tool
+of tools/archive, the RTTI dump or a gig line changes; which cached files
+make a machine dispense, a file read again when its size or time changes.
+TANDEM_CHECKS=always reads it all again. The comparison with the committed
+files is made every time.
+
 What cannot be checked where it runs is printed (`not checked: …`) and
 fails only with --strict. A TweakDB record (interact) and a moment's
 quest:TEXT are resolved by the running game alone (the fallback `story
@@ -45,7 +52,9 @@ exception stale`).
 from __future__ import annotations
 
 import datetime
+import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -179,12 +188,75 @@ def run(args, **kwargs):
     return subprocess.run([sys.executable, "-I", *args], cwd=ROOT, capture_output=True, text=True, **kwargs)
 
 
-def regenerated(label, committed: Path, args, out: Path, errors, skipped):
+KEPT = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "tandem" / "exceptions"
+
+
+def kept(name: str):
+    """What an earlier run kept under this name (None: nothing, or asked not to)."""
+    if os.environ.get("TANDEM_CHECKS") == "always":
+        return None
+    try:
+        return json.loads((KEPT / name).read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def keep(name: str, value):
+    try:
+        KEPT.mkdir(parents=True, exist_ok=True)
+        part = KEPT / f"{name}.{os.getpid()}"
+        part.write_text(json.dumps(value))
+        part.replace(KEPT / name)
+        for old in sorted(KEPT.glob("gigs-*.json"), key=lambda p: -p.stat().st_mtime)[8:]:
+            old.unlink(missing_ok=True)
+    except OSError:
+        pass  # (read again the next time)
+
+
+def gigs_key() -> str:
+    """A hash of what owncontent.py --offline reads beside the cached files."""
+    import cr2w  # noqa: PLC0415
+    import rdar  # noqa: PLC0415
+
+    key = hashlib.sha256(sys.version.encode() + Path(__file__).read_bytes())
+    for tool in sorted((ROOT / "tools/archive").glob("*.py")):
+        key.update(tool.name.encode() + tool.read_bytes())
+    dump = cr2w.rtti_dump()
+    inputs = [*sorted((rdar.CACHE / "index").glob("*.idx")), rdar.CACHE / "paths.txt", *([Path(dump)] if dump else [])]
+    key.update(repr([(str(p), rdar.stamp(p)) for p in inputs]).encode())
+    lines = [line.split("#", 1)[0].split() for line in FILE.read_text().splitlines()]
+    key.update(repr([words for words in lines if "gig" in words]).encode())
+    return key.hexdigest()
+
+
+def offline_gigs(label, committed: Path, args, out: Path, errors, skipped):
+    """regenerated() of the gigs' phases, from an earlier run's when nothing
+    it read has changed (every quest phase of the game: 50 s)."""
+    import rdar  # noqa: PLC0415
+
+    name = f"gigs-{gigs_key()[:32]}.json"
+    old = kept(name)
+    files = rdar.CACHE / "files"
+    if old and all(rdar.stamp(files / asked[:2] / asked) == was for asked, was in old["asked"].items()):
+        out.write_text(old["text"])
+        compared(label, committed, out, errors)
+        return
+    asked = out.with_suffix(".asked")
+    if regenerated(label, committed, [*args, "--asked", str(asked)], out, errors, skipped):
+        keep(name, {"asked": json.loads(asked.read_text()), "text": out.read_text()})
+
+
+def regenerated(label, committed: Path, args, out: Path, errors, skipped) -> bool:
     result = run(args)
     if result.returncode != 0 or not out.exists():
         tail = (result.stderr or result.stdout).strip().splitlines()[-1:] or ["no output"]
         skipped.append(f"{committed.relative_to(ROOT)} not regenerated ({label}): {tail[0]}")
-        return
+        return False
+    compared(label, committed, out, errors)
+    return True
+
+
+def compared(label, committed: Path, out: Path, errors):
     if out.read_text() != committed.read_text():
         errors.append(
             f"{committed.relative_to(ROOT)} differs from what {label} writes from this data: "
@@ -262,7 +334,7 @@ def check_data(entries, errors, skipped, host):
             else:
                 skipped.append("core/src/host_world_catalog.inc not regenerated: no cached scan (worldstate.json)")
             # The gigs' own phases read from the cached quest phases alone.
-            regenerated(
+            offline_gigs(
                 "tools/archive/owncontent.py --offline (the cached phases)",
                 ROOT / "core/src/own_gig_phases.inc",
                 [
@@ -351,6 +423,37 @@ DISPENSES = {
 }
 
 
+def dispensing(files: Path, events) -> dict[str, list[str]]:
+    """{a cached file's name: the events it names}, reading only the files
+    that are new or changed since the last run (2.7 GB in 60000 files)."""
+    old = kept("dispenses.json") or {}
+    if old.get("events") != list(events):
+        old = {"events": list(events), "stamps": {}, "found": {}}
+    stamps = {}
+    for folder in os.scandir(files):
+        if folder.is_dir():
+            for file in os.scandir(folder):
+                if file.is_file():
+                    s = file.stat()
+                    stamps[f"{folder.name}/{file.name}"] = [s.st_size, s.st_mtime_ns]
+    fresh = [name for name, stamp in stamps.items() if old["stamps"].get(name) != stamp]
+    grep = subprocess.run(
+        ["xargs", "-0", "-r", "grep", "-laE", "|".join(events), "--"],
+        input="\0".join(fresh), capture_output=True, text=True, check=False, cwd=files,
+    )
+    named = grep.stdout.split()
+    again = set(fresh)
+    found = {name: has for name, has in old["found"].items() if name in stamps and name not in again}
+    for name in named:
+        data = (files / name).read_bytes()
+        # (Not as the start of a longer name: one is another's prefix.)
+        found[name] = [e for e in events if re.search(e.encode() + rb"(?![A-Za-z])", data)]
+    # (Something grep could not read is not kept as read.)
+    if not grep.stderr and (fresh or len(stamps) != len(old["stamps"])):
+        keep("dispenses.json", {"events": list(events), "stamps": stamps, "found": found})
+    return {name.split("/")[-1]: has for name, has in found.items()}
+
+
 def check_dispenses(entries, errors, skipped):
     import rdar  # noqa: PLC0415
 
@@ -360,17 +463,12 @@ def check_dispenses(entries, errors, skipped):
         skipped.append("no cached game files: the quest content that makes a vending machine dispense not listed")
         return
     events = ("DispenseFreeItem", "DispenseFreeSpecificItem", "DispenseStackOfItems")
-    found = subprocess.run(
-        ["grep", "-rlaE", "|".join(events), str(files)], capture_output=True, text=True, check=False
-    ).stdout.split()
+    found = dispensing(files, events)
     by_hash = {rdar.fnv1a64(path): path for path in paths_file.read_text().splitlines()}
     seen = {}
-    for name in found:
-        data = Path(name).read_bytes()
-        key = int(Path(name).name.split(".")[0], 16)
-        # Longest name first: one is another's prefix.
-        has = {e for e in events if re.search(e.encode() + rb"(?![A-Za-z])", data)}
-        seen[by_hash.get(key, f"{key:016x}")] = has
+    for name, has in found.items():
+        key = int(name.split(".")[0], 16)
+        seen[by_hash.get(key, f"{key:016x}")] = set(has)
     # A listed file the cache never fetched (a partial crawl) is unread, not
     # empty: it is not checked rather than said to dispense nothing.
     def in_cache(path):
