@@ -100,7 +100,8 @@ cmd test give Items.Preset_Lexington_Default
 # (npc-absent-twin: a partner's copy of an NPC mostly stands on the spot of our
 # own, held back, 3 mm apart in pair-crowd-night's lists, 2026-12-23. Hidden
 # the old way ours kept its hit shapes there: whether it took our V's rounds
-# from the visible one is measured; it fails on the new way alone.)
+# from the visible one is measured; it fails on the new way alone. Its first
+# run, 2026-12-24: the old way took 5 of 9 hits, the new way none of 6.)
 # volley NAME: ten rounds at the spot of $seen; $took "HIDDEN TWIN ROUNDS".
 volley() {
   local x y z aim before after
@@ -112,12 +113,18 @@ needs veh == 0
 act equip weapon
 until weapon == 1 timeout 6
 act reload
-wait 3
+wait 4
 act look $x $y $aim 1
 wait 0.6
 PILOT
-  pilot "$out/volley.pilot"
-  hits
+  # (A magazine that runs out is reloaded by itself, and the count is lost:
+  # its first run, 2026-12-24.)
+  for _ in 1 2 3; do
+    pilot "$out/volley.pilot"
+    hits
+    [ "$rounds" -lt 12 ] || break
+  done
+  [ "$rounds" -ge 12 ] || fail "our V's magazine does not fill: $line"
   before=$rounds
   cat >"$out/volley.pilot" <<PILOT
 limit 60
@@ -132,6 +139,7 @@ PILOT
   pause 1 # settle: the last hit through its pipeline
   hits
   after=$rounds
+  [ "$after" -lt "$before" ] || fail "$1: no verdict, the magazine was refilled in the volley ($before, then $after rounds): $line"
   took="$on_it $on_twin $((before - after))"
   note "$1: $on_it hit(s) on the hidden one, $on_twin on the visible one, of $((before - after)) round(s) ($line)"
 }
@@ -160,13 +168,21 @@ passes() {
 if [ -n "${absent_twin:-}" ]; then
   # Nobody else there: what ten rounds do.
   ganger
-  absent near
+  absent still
   volley "one alone"
+  # The control: its time stopped, on the spot aimed at, it takes them all, or
+  # nothing below would say anything. What misses here by itself is allowed below.
+  read -r on_it on_twin fired <<<"$took"
+  astray=$((fired - on_it))
+  [ "$fired" -ge 8 ] && [ "$astray" -le 1 ] || fail "the control: one alone took $on_it of $fired round(s), so a volley here says nothing: $line"
+  happened "$on_it" "round(s) of a volley reached one alone on the spot"
   # The old way.
   ganger
   absent old
   twin
   volley "the old way"
+  read -r on_it on_twin fired <<<"$took"
+  [ "$((on_it + on_twin))" -ge "$((fired - astray))" ] || note "the old way: $((fired - on_it - on_twin)) round(s) reached neither"
   # Out of the way.
   ganger
   absent on
@@ -174,9 +190,8 @@ if [ -n "${absent_twin:-}" ]; then
   shot npc-absent-twin
   volley "out of the way"
   read -r on_it on_twin fired <<<"$took"
-  [ "$fired" -gt 0 ] || fail "no round fired: $line"
   [ "$on_it" = 0 ] || bad+="; $on_it of $fired round(s) hit the one out of the way"
-  [ "$on_twin" -ge "$((fired - 1))" ] || bad+="; only $on_twin of $fired round(s) reached the visible one"
+  [ "$on_twin" -ge "$((fired - astray))" ] || bad+="; only $on_twin of $fired round(s) reached the visible one ($astray went astray at one alone)"
   cmd absent clear
   cmd god off
   reject 'watchdog: game thread silent'
