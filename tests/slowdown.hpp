@@ -10,6 +10,8 @@
 // machine's load per core at each wait (/proc/loadavg), from 1.
 // docs/architecture/testing.md, "Busy machines".
 
+#include "tandem/sim/virtual_clock.hpp"
+
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
@@ -18,6 +20,8 @@
 
 namespace tandem::test {
 inline double Slowdown() {
+  if (!sim::TimeIsReal())
+    return 1.0; // simulated time waits for the machine
   static const double asked = [] {
     if (const char *text = std::getenv("TANDEM_TEST_SLOWDOWN")) {
       char *end = nullptr;

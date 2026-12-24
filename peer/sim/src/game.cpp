@@ -1,6 +1,7 @@
 #include "tandem/sim/game.hpp"
 #include "tandem/sim/golden.hpp"
 #include "tandem/sim/looks.hpp"
+#include "tandem/sim/virtual_clock.hpp"
 
 #include "tandem/compat.hpp"
 #include "tandem/rigpose.hpp"
@@ -84,6 +85,8 @@ Game::Game(GameOptions options, Coverage &coverage)
     m_coverage.Declare("v.hit-as-npc-hit");
   m_coverage.Declare("session.rejoin");
   m_coverage.Declare("session.vanish");
+  m_coverage.Declare("session.silent");
+  m_coverage.Declare("session.heard-again");
   m_coverage.Declare("session.leave");
   for (const char *feature : {"session.mods-compared", "session.mod-names", "session.substitutes"})
     m_coverage.Declare(feature);
@@ -240,6 +243,7 @@ void Game::Drop(bool goodbye, const std::string &reason, std::uint64_t nowUs) {
   // No goodbye: the endpoint goes as a killed game's does, without a word.
   m_endpoint.reset();
   m_shaper.reset();
+  m_silent = {};
   m_scene = {};
   // What our world ran was the session's: gone with it (the host's game
   // inherits what its V is near, regions.md §7).
@@ -260,6 +264,11 @@ void Game::Drop(bool goodbye, const std::string &reason, std::uint64_t nowUs) {
   m_social.Rejoined();
   m_streets.Rejoined();
   m_talk.Rejoined();
+}
+
+void Game::CutLink(bool cut) {
+  if (m_shaper)
+    m_shaper->SetOutage(cut);
 }
 
 void Game::LoadSave() {
@@ -775,6 +784,17 @@ void Game::Step(std::chrono::milliseconds wait) {
     return;
   }
   nowUs = net::NowUs();
+  // Who gives no sign: said, and by a host to its other guests.
+  const auto silence = m_silent.Pass(*m_endpoint, nowUs);
+  for (const auto player : silence.silent) {
+    m_coverage.Hit("session.silent");
+    Say(std::format("sim: player {} silent", player));
+  }
+  for (const auto player : silence.heard)
+    if (m_endpoint->Players().contains(player) && !m_endpoint->IsAway(player)) {
+      m_coverage.Hit("session.heard-again");
+      Say(std::format("sim: player {} heard again", player));
+    }
   if (m_endpoint->IsJoined()) {
     m_scene.self = m_endpoint->You();
     m_scene.host = m_endpoint->HostPlayer();
@@ -1855,6 +1875,8 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
   bool quit = false, hostAgain = false;
   double hostBackAt = 0.;
   std::vector<bool> loaded(guestCount + 1);
+  std::optional<double> cutUntil;
+  bool cutOver = false;
   // Each guest's sessions when the host quit: one still in the old session
   // (its goodbye lost, the timeout not yet over) may bear the id the new
   // session gave another (sim-fuzz --players 4, seed 604023: its old world's
@@ -1937,6 +1959,19 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
       say(i == 0 ? std::string{"party: the host loads a save"}
                  : std::format("party: guest {} loads a save", i));
       game->LoadSave();
+    }
+    // One guest's link passes nothing for a while.
+    if (const std::size_t i = options.cutGuest - 1;
+        options.cutAt > 0. && i < guestCount && guests[i]) {
+      if (!cutUntil && t >= options.cutAt * options.seconds && host && guests[i]->Joined()) {
+        cutUntil = t + options.cutSeconds;
+        say(std::format("party: guest {}'s link cut", i + 1));
+        guests[i]->CutLink(true);
+      } else if (cutUntil && !cutOver && t >= *cutUntil) {
+        cutOver = true;
+        say(std::format("party: guest {}'s link back", i + 1));
+        guests[i]->CutLink(false);
+      }
     }
     if (host)
       host->Step(1ms);
@@ -2065,6 +2100,7 @@ int SimUsage(std::string_view error) {
                "  --players N        sim-fuzz: parties of 3 or 4 (a host, N-1 guests arriving\n"
                "                     in turn, networks by seed, the host quitting and hosting\n"
                "                     again, a game of another release refused); default 2\n"
+               "  --real-time        sim-fuzz: on the machine's clock, not a simulated one\n"
                "  --quiet            sim-fuzz: only each pair's result and what it found\n"
                "  --keep-failed DIR  sim-fuzz: each seed's golden traces and its whole log, the\n"
                "                     games' wire journals in it, under DIR/seed-N, kept for a\n"
@@ -2085,7 +2121,7 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
   GameOptions options;
   double minutes = 5., seconds = 60.;
   std::uint64_t seeds = 10, first = 1;
-  bool roleGiven = false, quiet = false;
+  bool roleGiven = false, quiet = false, realTime = false;
   std::string pairHost, pairGuest; // sim-fuzz --pair HOST:GUEST
   std::size_t players = 2;         // sim-fuzz --players N
   std::optional<proto::Body> body; // sim --body
@@ -2103,6 +2139,10 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
     }
     if (flag == "--quiet") {
       quiet = true;
+      continue;
+    }
+    if (flag == "--real-time") {
+      realTime = true;
       continue;
     }
     if (!flag.starts_with("--")) {
@@ -2183,6 +2223,8 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
   std::signal(SIGTERM, [](int) { g_stop = 1; });
 
   if (command == "sim-fuzz") {
+    if (!realTime)
+      SimulateTime();
     const auto names = PersonaNames();
     Coverage coverage;
     std::uint32_t failed = 0;
@@ -2220,10 +2262,11 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       file << result << '\n';
       for (const auto &finding : findings)
         file << "sim-fuzz:   " << finding << '\n';
-      Log("sim-fuzz:   kept in {}; again: tandem-peer sim-fuzz{} --seeds 1 --first {} "
+      Log("sim-fuzz:   kept in {}; again: tandem-peer sim-fuzz{}{} --seeds 1 --first {} "
           "--seconds {} --pace {} --keep-failed DIR",
-          dir.string(), players > 2 ? std::format(" --players {}", players) : std::string{}, seed,
-          seconds, options.pace);
+          dir.string(), realTime ? " --real-time" : "",
+          players > 2 ? std::format(" --players {}", players) : std::string{}, seed, seconds,
+          options.pace);
     };
     for (std::uint64_t seed = first; seed < first + seeds && !g_stop && players > 2; ++seed) {
       // A party (RunParty): its personas, networks and events by seed. One
@@ -2260,6 +2303,14 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
         cast += std::format("{}{}{}{}", i == 0 ? "" : " ", persona,
                             (seed + i) % 2 == 0 ? std::format("/{}", link) : "",
                             party.legacy.back() ? "/legacy" : "");
+      }
+      // One seed in three has a guest's link pass nothing for 4 s: said
+      // silent to the others, heard again (session.md, "Silent").
+      if (seed % 3 == 1) {
+        party.cutAt = 0.4;
+        if (auto &link = party.links[party.cutGuest]; !link || !link->Active())
+          link = net::LinkShape{.latencyMs = 15, .jitterMs = 10};
+        cast += ", guest 1's link cut";
       }
       party.log = seedLog();
       if (!keepDir.empty()) {

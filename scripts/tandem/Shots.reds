@@ -1429,6 +1429,63 @@ public final func TandemVisibilityOf(weapon: ref<WeaponObject>, sight: Float) ->
   }
 }
 
+// A shot at a V or a puppet: does it land, and where is it aimed if not. In a
+// session our own way through, by the game's rules (its own ShouldBeHit and
+// CalculateMissOffset decide): the game keeps the last shooter's gun and
+// character record in this component, and several NPCs' shots at one target
+// write them at once. The engine's store is not atomic, so the old record
+// loses a reference too many (research re.md §13.463: measured on V's
+// component; the leading cause of the crash of 2026-12-23, not shown to have
+// caused it). Here each shot reads its shooter's records into locals and
+// leaves the component's alone. With no session the game's own runs.
+// job thread safe: it keeps nothing of ours; the last hit's time and the recent hitters are the engine's natives, called as the game calls them
+@wrapMethod(TargetShootComponent)
+public final func HandleBeingShot(weaponOwner: wref<GameObject>, weapon: wref<WeaponObject>, shootAtPoint: Vector4, maxSpread: Float, coefficientMultiplier: Float, out miss: Bool) -> Vector4 {
+  if !TandemNative.IsStarted() {
+    return wrappedMethod(weaponOwner, weapon, shootAtPoint, maxSpread, coefficientMultiplier, miss);
+  }
+  let straight = Vector4(0.0, 0.0, 0.0, 0.0);
+  if !this.IsTimeBetweenHitsEnabled() {
+    return straight;
+  }
+  let gun = TweakDBInterface.GetWeaponItemRecord(ItemID.GetTDBID(weapon.GetItemID()));
+  miss = !this.ShouldBeHit(weaponOwner, weapon, gun, coefficientMultiplier);
+  if miss {
+    return this.HandleMissed(weaponOwner, weapon, shootAtPoint, maxSpread);
+  }
+  this.SetLastHitTime(EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameObject().GetGame())));
+  if this.GetGameObject().IsPlayer() {
+    this.InsertRecentHitter(weaponOwner);
+  }
+  return straight;
+}
+
+// Where a shot that must miss goes (HandleBeingShot above, whose own gun's
+// record the game takes from the component).
+// job thread safe: it only reads
+@wrapMethod(TargetShootComponent)
+private final func HandleMissed(weaponOwner: wref<GameObject>, weapon: wref<WeaponObject>, shootAtPoint: Vector4, maxSpread: Float) -> Vector4 {
+  if !TandemNative.IsStarted() {
+    return wrappedMethod(weaponOwner, weapon, shootAtPoint, maxSpread);
+  }
+  // An NPC's miss may be raised by its record's height, when its gun's
+  // record allows it too; a turret's has none.
+  let raised = false;
+  let height = 0.0;
+  let lowCover = false;
+  let npc = weaponOwner as ScriptedPuppet;
+  if IsDefined(npc) {
+    let gun = TweakDBInterface.GetWeaponItemRecord(ItemID.GetTDBID(weapon.GetItemID()));
+    let kind = TweakDBInterface.GetCharacterRecord(npc.GetRecordID());
+    if IsDefined(kind) {
+      height = kind.ForcedTBHZOffset();
+      raised = IsDefined(gun) && gun.UseForcedTBHZOffset() && kind.UseForcedTBHZOffset();
+    }
+    lowCover = Equals(AICoverHelper.GetCurrentCoverStance(npc), n"Low");
+  }
+  return this.CalculateMissOffset(weaponOwner, weapon, shootAtPoint, maxSpread, raised, height, lowCover);
+}
+
 // The NPC's own sight of each remote V's puppet (index player - 1), for
 // its shots at them (TandemShots.SightOf): since when it has seen it (-1
 // not now, combat::PuppetSeenSince) and when it last did, on the sim
