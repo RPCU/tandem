@@ -651,6 +651,22 @@ public abstract class TandemSeats {
     return IsDefined(state as EnteringDecisions) && IsDefined(car) && (car.tandemPuppetDrove == 0u || now - car.tandemWheelHeldAt > seconds);
   }
 
+  // The car whose wheel it holds, is out of for a moment, or waits for.
+  public static func HeldCar(puppet: ref<TandemPuppet>) -> EntityID {
+    let wheel = TandemSeats.WheelOf(puppet);
+    return EntityID.IsDefined(wheel) ? wheel : puppet.car;
+  }
+
+  // Our own V took the wheel its driver's puppet is out of for a moment (or
+  // for want of a seat): the car is ours to drive, not moved by their word.
+  public static func WeDrive(game: GameInstance, puppet: ref<TandemPuppet>, car: ref<GameObject>) -> Bool {
+    if EntityID.IsDefined(puppet.seatedIn) {
+      return false;
+    }
+    let ride = GameInstance.GetMountingFacility(game).GetMountingInfoSingleWithObjects(GetPlayer(game));
+    return ride.parentId == car.GetEntityID() && VehicleComponent.IsDriverSlot(ride.slotId.id);
+  }
+
   // Each tick (DriveSeat): the car whose wheel this puppet holds (seated at
   // it, its exit from it still playing) or waits for (its own car's), noted
   // on the car for WayIn, on the world's clock as the state's own time.
@@ -659,7 +675,7 @@ public abstract class TandemSeats {
     if !VehicleComponent.IsDriverSlot(leaves ? puppet.seatMoveSlot : puppet.seatedSlot) {
       return;
     }
-    let id = leaves ? puppet.seatMoveCar : EntityID.IsDefined(puppet.seatedIn) ? puppet.seatedIn : puppet.car;
+    let id = leaves ? puppet.seatMoveCar : TandemSeats.HeldCar(puppet);
     if !EntityID.IsDefined(id) || (!leaves && !puppet.wantsSeat && !EntityID.IsDefined(puppet.seatedIn)) {
       return;
     }

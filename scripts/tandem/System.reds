@@ -2753,7 +2753,7 @@ public class TandemSystem extends ScriptableSystem {
             }
           } else {
             let car = GameInstance.FindEntityByID(game, wheel) as GameObject;
-            if IsDefined(car) {
+            if IsDefined(car) && !TandemSeats.WeDrive(game, puppet, car) {
               TandemVehicles.Follow(game, car, puppet.player);
             }
           }
@@ -4288,6 +4288,9 @@ public class TandemSystem extends ScriptableSystem {
     let none = EntityID.FromHash(0ul);
     for puppet in this.m_puppets {
       let stays = owner != 0u && puppet.player != owner && TandemNative.RemoteSeatOwner(puppet.player) == owner && TDBID.IsValid(TandemNative.RemoteSeatVehicle(puppet.player));
+      if puppet.outOf == car && !stays {
+        puppet.outOf = none;
+      }
       if EntityID.IsDefined(puppet.seatedIn) && puppet.seatedIn == car && !stays {
         let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
         if IsDefined(body) {

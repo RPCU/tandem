@@ -6,6 +6,7 @@ public class VmMounting extends IMountingFacility {
   public let vmMounts: Int32;
   public let vmUnmounts: Int32;
   public let vmOurs: EntityID;
+  public let vmOurSlot: CName;
 
   public final func Mount(mountEvent: ref<MountingRequest>) -> Void {
     this.vmMounts += 1;
@@ -19,6 +20,7 @@ public class VmMounting extends IMountingFacility {
   public final func GetMountingInfoSingleWithObjects(opt child: ref<GameObject>, opt parent: ref<GameObject>, opt slotId: MountingSlotId) -> MountingInfo {
     let info: MountingInfo;
     info.parentId = this.vmOurs;
+    info.slotId.id = this.vmOurSlot;
     return info;
   }
 
@@ -176,6 +178,30 @@ public class TandemVmTestSeats {
     TandemSeats.Reseat(system, puppet);
     TandemVmAssert(!system.DrivenByOther(id, 3u), "they got out: nobody's");
     TandemVmAssert(!system.DrivenByOther(EntityID.FromHash(0ul), 3u), "no car: nobody's");
+  }
+
+  // Out of a lent car for a moment: the wheel is still held against our way
+  // in by the passenger's door (WayIn), and the car is theirs to move, unless
+  // our own V took the wheel meanwhile.
+  public static func TestALentCarWhileItsDriverIsOutOfIt() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    let mounting = VmMounting.Register();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let body = VmScene.Npc(7300ul, t"Character.Puppet", new Vector4(3.0, 5.0, 0.0, 1.0));
+    let lent = VmScene.Car(9300ul, t"Vehicle.Car", new Vector4(10.0, 5.0, 0.0, 1.0));
+    let puppet = TandemVmTestSeats.Driver(true);
+    // A car that is not their own.
+    puppet.car = EntityID.FromHash(0ul);
+    TandemSeats.Remount(system, puppet, body, lent);
+    TandemVmAssert(TandemSeats.HeldCar(puppet) == EntityID.FromHash(9300ul), "its wheel still held");
+    mounting.vmOurs = EntityID.FromHash(9300ul);
+    mounting.vmOurSlot = n"seat_front_right";
+    TandemVmAssert(!TandemSeats.WeDrive(GetGameInstance(), puppet, lent), "we ride beside: theirs to move");
+    mounting.vmOurSlot = n"seat_front_left";
+    TandemVmAssert(TandemSeats.WeDrive(GetGameInstance(), puppet, lent), "we took the wheel: ours");
+    puppet.seatedIn = EntityID.FromHash(9300ul);
+    TandemVmAssert(!TandemSeats.WeDrive(GetGameInstance(), puppet, lent), "seated at it: theirs");
   }
 
   // The driver of the car our own V rides in: put out and in too, the
