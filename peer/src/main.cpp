@@ -226,6 +226,7 @@ struct Options {
   int lookChangeSeconds{-1}; // --look-change: another look this long after we joined
   int dressSeconds{-1};      // --dress: our clothes changed and back, from then on
   int driveSeconds{0};       // drive: get out after this long (0: never)
+  float parkWalk{-1.f};      // drive: out of the car this long, walks 5 m off and back (-1: never)
   int sceneSeconds{0};       // drive --scene: a plain ride after this long (0: a scene to the end)
   float driveRadius{12.f};   // drive: the circle's radius round your V
   float driveSpeed{8.f};     // drive: the car's speed on it, m/s (0: stands there, seated)
@@ -852,6 +853,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --vehicle RECORD   drive: the car's record (default "
          "Vehicle.v_standard2_archer_hella_player)\n"
          "  --drive-seconds N  drive: get out after N seconds and stand by the car\n"
+         "  --park-walk S      drive: S seconds out of the car, walk 5 m off along +X and\n"
+         "                     back, 1.5 m/s, again and again\n"
          "  --freeze S         drive: our game frozen S seconds every 8 s, our car with it\n"
          "                     (its last state said again meanwhile, as the game does)\n"
          "  --drive-radius M   drive: the circle round your V, in metres (default 12; 60:\n"
@@ -2217,6 +2220,8 @@ Options Parse(int argc, char **argv) {
       options.holsterAtSeconds = Number<int>(value);
     else if (flag == "--drive-seconds")
       options.driveSeconds = Number<int>(value);
+    else if (flag == "--park-walk")
+      options.parkWalk = Number<float>(value);
     else if (flag == "--scene-seconds")
       options.sceneSeconds = Number<int>(value);
     else if (flag == "--freeze")
@@ -4378,7 +4383,7 @@ public:
       return Front(nowUs);
     case Mode::Drive:
       if (m_parkedAt)
-        return Parked();
+        return Parked(nowUs);
       return Drive(nowUs).first;
     case Mode::Metro:
       return Metro(nowUs);
@@ -4575,13 +4580,17 @@ public:
   // Our game stood still this much longer: the car waits as long.
   void Froze(std::uint64_t us) { m_frozenUs += us; }
   void Park(const Vec3 &at) { m_parkedAt = at; }
-  void Unpark() { m_parkedAt.reset(); }
+  void Unpark() {
+    m_parkedAt.reset();
+    m_parkedUs.reset();
+  }
   // Off again from the car parked at `car` (--summon-board): the circle goes
   // on from there, so the car we drive is the one we got into, not a point
   // of the circle the clock has reached (145 m off: the others' game took
   // it for another car, garage-summon-other 2026-11-28).
   void UnparkFrom(const Vec3 &car, std::uint64_t nowUs) {
     m_parkedAt.reset();
+    m_parkedUs.reset();
     const auto center = Center();
     if (!center)
       return;
@@ -4601,8 +4610,9 @@ public:
 private:
   std::optional<Vec3> m_center;
   std::optional<Vec3> m_parkedAt;
-  std::uint64_t m_frozenUs{}; // drive: how long our game stood still in all (--freeze)
-  float m_angleFrom = 0.f;    // drive: where on the circle it starts (UnparkFrom)
+  std::optional<std::uint64_t> m_parkedUs; // --park-walk: when Parked was first asked
+  std::uint64_t m_frozenUs{};              // drive: how long our game stood still in all (--freeze)
+  float m_angleFrom = 0.f;                 // drive: where on the circle it starts (UnparkFrom)
   std::optional<Vec3> m_beside;
   std::optional<Vec3> m_station;
 
@@ -4649,9 +4659,25 @@ private:
     return out;
   }
 
-  std::optional<PlayerState> Parked() const {
+  std::optional<PlayerState> Parked(std::uint64_t nowUs) {
     PlayerState out;
     out.position = {m_parkedAt->x + 2.f, m_parkedAt->y, m_parkedAt->z};
+    if (m_options.parkWalk < 0.f)
+      return out;
+    // --park-walk: 5 m off along +X and back, at a walk (seat-exit-rebuilt:
+    // a body built again on foot follows its player).
+    if (!m_parkedUs)
+      m_parkedUs = nowUs;
+    const float t = static_cast<float>(nowUs - *m_parkedUs) / 1e6f - m_options.parkWalk;
+    if (t <= 0.f)
+      return out;
+    constexpr float kWay = 5.f, kSpeed = 1.5f, kLeg = kWay / kSpeed;
+    const float phase = std::fmod(t, 2.f * kLeg);
+    const bool away = phase < kLeg;
+    out.position.x += (away ? phase : 2.f * kLeg - phase) * kSpeed;
+    out.velocity = {away ? kSpeed : -kSpeed, 0.f, 0.f};
+    // The game's forward is (-sin, cos) of the yaw: -pi/2 faces +X.
+    out.orientation = tandem::sync::FromYaw((away ? -1.f : 1.f) * std::numbers::pi_v<float> / 2.f);
     return out;
   }
 
