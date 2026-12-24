@@ -540,6 +540,7 @@ in either: `TandemText.Said`, above.
 | `Travel-Labelled` | {1}: {2} | {1} : {2} | Text.reds, Travel.reds |
 | `Travel-Scene` | {1} is starting a scene | {1} lance une scène | Text.reds, Travel.reds |
 | `Travel-Taken` | {1} was taken somewhere else | {1} a été emmené(e) ailleurs | Text.reds, Travel.reds |
+| `Travel-Along` | The story took {1} elsewhere, and you with them | L'histoire a mené {1} ailleurs, et vous avec | Travel.reds |
 | `Travel-Asks` | {1} asks you to join them | {1} vous demande de le rejoindre | Text.reds, Travel.reds |
 | `Travel-Join` | Join {1} | Rejoindre {1} | Travel.reds |
 | `Activities-WaitingAll` | Waiting for the others to agree... | En attente de l'accord des autres... | Activities.reds |
