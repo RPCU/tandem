@@ -71,6 +71,8 @@ public abstract class VmStubsLeftovers {
     return true;
   }
 
+  public static func TandemNative_RecorderLeft() -> Void {}
+
   public static func TandemWheels_ForgetDisposals() -> Void {
     TandemVmSetStr("leaving", "");
   }
