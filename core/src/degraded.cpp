@@ -415,6 +415,11 @@ constexpr Info kCatalogue[] = {
     {"host clock", Degraded, State,
      "the host's time is a late welcome's, no ping answered yet: what each game shows of the "
      "other can be seconds old"},
+    // Our V in a vehicle that goes (engine/guards.cpp, Aboard.reds).
+    {"vehicle camera guard", Degraded, State,
+     "the engine's crash on V's vehicle camera when the vehicle under V is gone is not guarded"},
+    {"seat lost", Degraded, Fallback,
+     "our V's vehicle is gone and V's state stays seated: neither of the game's ways out took"},
 };
 
 std::size_t OrderOf(std::string_view id) {

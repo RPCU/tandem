@@ -59,6 +59,7 @@ query car car player "$pid"
 beside "$car"
 staged
 in_by_passenger look
+happened 1 "entry by the passenger door of the partner's free car" # (the routine's own waits: it had passed)
 query first mounted
 expect_value "${first##* }" != "${own##* }"
 await_value theirs '~' ' seat_front_left ' 15 mounted

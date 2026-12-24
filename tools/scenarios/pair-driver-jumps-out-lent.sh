@@ -58,6 +58,7 @@ pmark
 } >"$out/driver-jumps.pilot"
 pgame pilot run "$out/driver-jumps.pilot" >"$out/pilot-partner-jumps.log" 2>&1 ||
   fail "the partner's pilot did not pass ($out/pilot-partner-jumps.log)"
+happened 1 'jump out of our car at 14 m/s, our V aboard' # (the routine's own waits: it had passed)
 expect_partner 'wheels: our V left vehicle [0-9]+ the hard way \(kind [0-9]+, [0-9.]+ m/s, it rolls on\)' 5
 expect 'wheels: player [0-9]+.s car rolls on with nobody at the wheel' 5
 pause 1 # settle: the measurement: the car 1 s after the exit on both screens

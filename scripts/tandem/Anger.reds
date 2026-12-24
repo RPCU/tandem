@@ -159,6 +159,14 @@ public class TandemAnger {
     return !hit;
   }
 
+  // Said once a body, for our V alone: a behaviour asks again and again.
+  public static func SayRefused(npc: ref<ScriptedPuppet>, target: ref<GameObject>) -> Void {
+    if target.IsPlayer() && !npc.m_tandemOwnTurnSaid {
+      npc.m_tandemOwnTurnSaid = true;
+      TandemNative.LogDebug(s"anger: a copy turned on our V by itself, refused: \(TandemNames.Of(npc.GetRecordID()))");
+    }
+  }
+
   // The attitude our V has to copy onto `player`'s puppet (ToCopy) is not
   // to undo what this rule keeps there: that V did it, or was drawn in. An NPC
   // handed to us mid-fight is new to our copying, and lost its culprit so
@@ -482,18 +490,24 @@ public class TandemAnger {
   }
 }
 
+// This copy's own turn on our V was refused, and said (the hook below).
+@addField(ScriptedPuppet)
+public let m_tandemOwnTurnSaid: Bool;
+
 // An NPC turned on `target` by what it saw, heard or felt of it: the game's
 // own way for every deed (a quest's commands set the attitude themselves).
 // job thread safe: reads the two attitudes, our proxies (TandemOwn.IsProxy)
 // and when our V hit it, calls the wrapped method and queues
-// (TandemStreaming.QueuePoint); an NPC's behaviour and reactions run here,
-// several at once.
+// (TandemStreaming.QueuePoint); it writes one flag of that NPC's own body and
+// a log line (two at once say it twice, no more); an NPC's behaviour and
+// reactions run here, several at once.
 @wrapMethod(AIActionHelper)
 public final static func TryChangingAttitudeToHostile(owner: ref<ScriptedPuppet>, target: ref<GameObject>) -> Bool {
   let mine = IsDefined(owner) ? owner.GetAttitudeAgent() : null;
   let theirs = IsDefined(target) ? target.GetAttitudeAgent() : null;
   let neutral = TandemNative.IsStarted() && IsDefined(mine) && IsDefined(theirs) && Equals(mine.GetAttitudeTowards(theirs), EAIAttitude.AIA_Neutral);
   if neutral && TandemAnger.CopysOwn(owner, target) {
+    TandemAnger.SayRefused(owner, target);
     return false;
   }
   let result = wrappedMethod(owner, target);
