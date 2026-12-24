@@ -1326,11 +1326,14 @@ OUT.ppm@S`: the numbers alone, for a script.
   `x y z qi qj qk qr` (the car as drawn), `true_x true_y true_z` (the
   driver's car at that moment), `put` (1: placed at once, not moved);
   metres. Optional `cam_x cam_y cam_z cam_qi cam_qj cam_qk cam_qr`: the
-  camera, else it sits in the passenger's seat.
+  camera, else it sits in the passenger's seat. The replays of real rides
+  (`TANDEM_RIDE_DUMP`, coming with #1204) write it.
 - **Judder** (mm): how far a frame moved off what the median velocity of the
   nine frames around it, times its own step, says. **Jerk** (m/s³): the
   second difference of the frames' velocities over the step squared.
-  **Lag** (ms): `host_us - moment_us`. **Cabin against the eye** (mm):
+  **Off its car** (m): the drawn place against `true_*`, which is the car at
+  the moment drawn, so the lag is not in it; a copy that waits ahead after a
+  loss looks smooth and is wrong. **Lag** (ms): `host_us - moment_us`. **Cabin against the eye** (mm):
   `--camera-late N`, a camera that keeps its car's place of N frames ago.
 - **Each picture is the last frame drawn by then**, held as a screen holds
   it, never one in between: 120 fps shows a 30 fps ride as it was.

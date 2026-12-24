@@ -6,6 +6,7 @@ view=$1
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+# ahead: a copy that ran 20 m on through a loss and waits: smooth, and wrong.
 # 12 m/s straight on for 10 s, frames of 33 ms and every fifth of 50.
 # smooth: drawn for each frame's own moment, 75 ms behind.
 # stamped: the moment taken when the draw was called, 0 to 8 ms off the frame's
@@ -20,12 +21,13 @@ ride() {
       late = kind == "stamped" ? rand() * 0.008 : 0
       moment = t - 0.075
       printf "%d,%d,%.6f,0,%.6f,0,0,0,0,1,0,12,0,0,%.6f,0,%d\n",
-        t * 1e6, moment * 1e6, step, 12 * (moment + late), 12 * moment, i == 0
+        t * 1e6, moment * 1e6, step, 12 * (moment + late) + (kind == "ahead" ? 20 : 0), 12 * moment, i == 0
     }
   }' >"$work/$1.csv"
 }
 ride smooth
 ride stamped
+ride ahead
 
 p95() { sed -n "s/.*$2 mm p50 [0-9.]* p95 \([0-9.]*\).*/\1/p" <<<"$1"; }
 check() { # WHAT VALUE TEST
@@ -40,6 +42,9 @@ smooth=$("$view" "$work/smooth.csv")
 stamped=$("$view" "$work/stamped.csv")
 check "a smooth ride's judder, mm" "$(p95 "$smooth" judder)" "< 0.5"
 check "a ride stamped at the call's judder, mm" "$(p95 "$stamped" judder)" "> 30"
+ahead=$("$view" "$work/ahead.csv")
+check "a copy 20 m ahead, its judder, mm" "$(p95 "$ahead" judder)" "< 0.5"
+check "the same, metres off its car" "$(sed -n 's/^off its car m p50 \([0-9.]*\).*/\1/p' <<<"$ahead")" "== 20"
 late=$("$view" "$work/smooth.csv" --camera-late 1 | sed -n 's/.*eye mm p95 \([0-9.]*\).*/\1/p')
 check "the cabin against an eye one frame late, mm" "$late" "> 350"
 

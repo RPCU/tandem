@@ -46,7 +46,7 @@ struct Row {
   Vec at, truth, camera;
   Quat turn, cameraTurn;
   bool put = false, hasCamera = false;
-  double judder = 0, jerk = 0, lag = 0, speed = 0; // mm, m/s3, ms, m/s
+  double judder = 0, jerk = 0, lag = 0, speed = 0, off = 0; // mm, m/s3, ms, m/s, m
 };
 
 std::vector<Row> Read(const std::string &path) {
@@ -116,6 +116,7 @@ void Measure(std::vector<Row> &rows) {
       v[i] = (rows[i].at - rows[i - 1].at) * (1 / rows[i].step);
   for (std::size_t i = 0; i < n; ++i) {
     rows[i].lag = (rows[i].t - rows[i].moment) * 1e3;
+    rows[i].off = Len(rows[i].at - rows[i].truth);
     if (cut(i))
       continue;
     std::vector<double> x, y, z;
@@ -458,11 +459,12 @@ int main(int argc, char **argv) {
   Measure(rows);
   // A camera that keeps an older frame of its car: how far the cabin moves
   // against the eye, the fault a passenger calls shaking.
-  std::vector<double> judder, jerk, lag, cabin, step;
+  std::vector<double> judder, jerk, lag, cabin, step, off;
   double put = 0;
   for (std::size_t i = 1; i < rows.size(); ++i) {
     const Row &row = rows[i];
     put += row.put;
+    off.push_back(row.off);
     if (row.put || row.step <= 1e-6)
       continue;
     judder.push_back(row.judder);
@@ -478,6 +480,8 @@ int main(int argc, char **argv) {
               "p95 %.0f; cabin against the eye mm p95 %.1f\n",
               At(judder, 0.5), At(judder, 0.95), At(judder, 1), At(jerk, 0.5), At(jerk, 0.95),
               At(lag, 0.5), At(lag, 0.95), At(cabin, 0.95));
+  std::printf("off its car m p50 %.2f p95 %.2f max %.2f\n", At(off, 0.5), At(off, 0.95),
+              At(off, 1));
   if (video.empty() && picture.empty())
     return 0;
 
@@ -546,7 +550,7 @@ int main(int argc, char **argv) {
   const double base = rows.front().truth.z;
   const double start = rows.front().t + from, end = std::min(rows.back().t, rows.front().t + to);
   const double topJudder = std::max(20.0, At(judder, 0.98)),
-               topLag = std::max(150.0, At(lag, 0.98));
+               topLag = std::max(150.0, At(lag, 0.98)), topOff = std::max(0.5, At(off, 1));
   std::size_t now = 0, drawn = std::size_t(-1);
   Vec chase;
   bool chasing = false;
@@ -613,12 +617,15 @@ int main(int argc, char **argv) {
                  (name.empty() ? view : name) + (late ? " CAMERA LATE" : "") +
                      (row.put ? " PUT" : ""),
                  text);
-      image.Text(270, kHeight + 10, 2, Number("JUDDER %.1f MM", row.judder), warm);
-      image.Text(520, kHeight + 10, 2, Number("TOP %.0f", topJudder), {130, 130, 136});
-      image.Graph(270, kHeight + 32, 480, 84, rows, now, &Row::judder, topJudder, warm);
-      image.Text(790, kHeight + 10, 2, Number("LAG %.0f MS", row.lag), cool);
-      image.Text(1040, kHeight + 10, 2, Number("TOP %.0f", topLag), {130, 130, 136});
-      image.Graph(790, kHeight + 32, 470, 84, rows, now, &Row::lag, topLag, cool);
+      const auto graph = [&](int at, const char *words, double Row::*value, double top,
+                             const char *most, Colour c) {
+        image.Text(at, kHeight + 10, 2, Number(words, row.*value), c);
+        image.Text(at + 210, kHeight + 10, 2, Number(most, top), {130, 130, 136});
+        image.Graph(at, kHeight + 32, 316, 84, rows, now, value, top, c);
+      };
+      graph(262, "JUDDER %.1f MM", &Row::judder, topJudder, "TOP %.0f", warm);
+      graph(604, "OFF CAR %.2f M", &Row::off, topOff, "TOP %.1f", {225, 95, 120});
+      graph(946, "LAG %.0f MS", &Row::lag, topLag, "TOP %.0f", cool);
     }
     if (!picture.empty()) {
       std::FILE *f = std::fopen(picture.c_str(), "wb");
