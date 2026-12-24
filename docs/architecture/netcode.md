@@ -311,17 +311,26 @@ share`, `npc follow`, `npc proxies`, `npc ledger`, `npc check`: a 101 ms
   came into the world (`npc unlisted`), then `npc quiet`, `npc reborn`,
   `npc around`, `npc budget`, its `ShareListed` calls (`npc listed`),
   `npc holdback`, `npc sweep` and `npc send`, the round's own loop left in
-  `npc share`; inside `puppets` (the ride watch), `puppets check`,
+  `npc share`; the slower part's slices after it (`npc slices`; npcs.md,
+  "The round in slices"), and wherever that part or the listing runs, its
+  engine questions: `npc senses` (detection, awareness, the shots' sight,
+  how far the senses trace), `npc health` (health, god mode, poise, knock-out), `npc
+levels`, `npc attitudes`, `npc look` and `npc anims` (the 4 Hz sample);
+  inside `puppets` (the ride watch), `puppets check`,
   `puppets street`, `puppets lights`, `puppets police`, `puppets trespass`
   and `puppets wheels` (the second probe: 28 of 32 slow ticks in
   `npc share` with no admission, pair-crowd-crossings 2026-12-23). A
   section's time is summed per tick, its max a tick's. A test game
-  (`test = on`) logs each tick of 50 ms or more (`kSlowTickUs`, at most one
-  a second, at any log level): `perf: slow tick X ms, slowest section S Y
-ms; npc parts: …; admitted N of N tried, around N, attached N, known N, listed N, scaled N, sampled N; K slow tick(s) not
+  (`test = on`) logs each tick of 10 ms or more (`kSlowTickUs`, 50 ms
+  until 2026-12-24; at most one a second, at any log level): `perf: slow
+tick X ms, slowest section S Y ms; npc parts: …; admitted N of N tried, around N, attached N, known N, listed N, scaled N, sampled N (N whole), sliced N, urgent N, round N; K slow tick(s) not
 logged before` (the counts `TandemNative.PerfNote` gave that tick, -1
-  none: no share round ran; `sampled` 1 for the 4 Hz animation sample, 2
-  for its 2 s full read); the
+  none: no share round ran; `scaled` and `sampled` the NPCs scaled and
+  sampled in that tick, in their slice or at once on an event,
+  `npcs::ScaleDue`, `SampleDue`; `sliced` the NPCs the slices took,
+  `urgent` those the round did at once; `round` the share round's frame,
+  1 its first, 2 one of its NPCs', 3 that and its end, npcs.md "The round
+  in slices"); the
   movement controllers, the pose read and write hooks and the net thread's
   passes are timed where they run, and each log line written (`log write`:
   RED4ext's logger, which writes `red4ext/logs/tandem-*.log`, and our own
