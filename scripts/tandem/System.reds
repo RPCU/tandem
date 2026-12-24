@@ -718,6 +718,7 @@ public class TandemSystem extends ScriptableSystem {
   // worldStays: we stay in this game (the co-op menu's Leave), so bodies go
   // the careful way and the game's own NPCs come back; else the world is
   // going away with them.
+  // script logic: the session's teardown, each system told to end in turn; no rule to move
   private func EndSession(worldStays: Bool) -> Void {
     if !this.m_inGame {
       return;
