@@ -1241,12 +1241,23 @@ public class TandemCoopMenu {
   // Left or right on a setting's row: -1 or 1, a step down or up; 0 not one.
   // Only reads (the menus' input callback): TakeStep makes it.
   public func StepOf(e: ref<inkPointerEvent>, list: wref<ListController>) -> Int32 {
-    if !this.OnSettings() || e.IsHandled() || IsDefined(this.inputToken) {
+    let step = this.OnSettings() ? TandemCoopMenu.StepKey(e) : 0;
+    if step == 0 {
       return 0;
     }
-    let step = e.IsAction(n"navigate_right") ? 1 : (e.IsAction(n"navigate_left") ? -1 : 0);
-    let key = step != 0 ? this.Pointed(list) : "";
-    return StrLen(key) > 0 && TandemSettings.Kind(key) != 2 ? step : 0;
+    let key = this.Pointed(list);
+    let held = e.IsHandled() || IsDefined(this.inputToken);
+    TandemNative.LogDebug(s"coop: menu key: a step \(step > 0 ? "up" : "down") on \(StrLen(key) > 0 ? key : "no setting")\(held ? ", taken by another" : "")");
+    return !held && StrLen(key) > 0 && TandemSettings.Kind(key) != 2 ? step : 0;
+  }
+
+  // The arrows and a pad's cross (navigate_*), and the keys the game's own
+  // settings step by (option_switch_*_settings: A and D, a pad's triggers).
+  private static func StepKey(e: ref<inkPointerEvent>) -> Int32 {
+    if e.IsAction(n"navigate_right") || e.IsAction(n"option_switch_next_settings") {
+      return 1;
+    }
+    return e.IsAction(n"navigate_left") || e.IsAction(n"option_switch_prev_settings") ? -1 : 0;
   }
 
   // The step asked for, made as the page is built again (OnTandemDeferred),

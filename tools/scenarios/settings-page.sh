@@ -34,8 +34,9 @@ reject 'coop: pause menu (row [0-9]+ draws|draws [0-9]+ rows)'
 reject "coop: pause menu status: Host's rules"
 shot settings-host
 # Enemy health a tenth up by a click, the guest plays by it at once; then
-# the right and left arrows (their simulated keys, 106 and 105), a tenth up
-# and down; back as the harness had it.
+# the right and left arrows (their simulated keys, 106 and 105) and the game's
+# own settings keys (D and A, 32 and 30), a step each; back as the harness
+# had it. (`menu key:` says what the page heard: no line, the key never came.)
 mark
 cmd coop pick enemy health
 expect 'coop: setting enemy_scaling_health changed' 10
@@ -43,12 +44,23 @@ expect 'coop: pause menu page settings: \[Enemy health: x1\.7\]' 10
 expect_peer "the session's rules: .*health [+]70 %" 15
 pause 1 # settle: the page drawn with its new number before the picture
 shot settings-health
-mark
-$game key 106 >/dev/null
-expect 'coop: pause menu page settings: \[Enemy health: x1\.8\]' 10
-mark
-$game key 105 >/dev/null
-expect 'coop: pause menu page settings: \[Enemy health: x1\.7\]' 10
+# (32 and 30 are D's and A's places: another letter on a keymap that is not
+# QWERTY, and then the page hears nothing.)
+health=17 # tenths, as the click left it
+for step in "106 1" "105 -1" "32 1" "30 -1"; do
+  read -r code by <<<"$step"
+  want=$((health + by))
+  mark
+  $game key "$code" >/dev/null
+  await 'coop: pause menu page settings: \[Enemy health: x1\.[0-9]\]' 6 >/dev/null || true
+  pause 1 # settle: a second step of the same press, if one came, has drawn its page too
+  now=$(since | grep -aoE 'page settings: \[Enemy health: x[0-9]\.[0-9]' | tail -1 | grep -oE '[0-9]\.[0-9]$' | tr -d . || true)
+  heard=$(since | grep -aoE 'menu key: .*' | tr -d '\r' | tr '\n' '|' || true)
+  note "key $code: x1.${health#1} -> ${now:-no page drawn}, wanted x1.${want#1}; heard: ${heard:-nothing}"
+  [ "${now:-}" = "$want" ] || dead_keys="${dead_keys:-} $code"
+  health=${now:-$health}
+done
+[ -z "${dead_keys:-}" ] || miss "keys that do not step the setting as they should:$dead_keys"
 cmd coop set enemy_scaling_health 0.60
 expect 'coop: setting enemy_scaling_health changed' 10
 # A host's rule: the row says its new value, the guest plays by it at once.
