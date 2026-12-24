@@ -33,7 +33,8 @@ class TweakDB:
         self.data = data = path.read_bytes()
         _, _, _, _, flats, records = struct.unpack_from("<6I", data, 0)
         count = struct.unpack_from("<I", data, records)[0]
-        self.records = {struct.unpack_from("<Q", data, records + 4 + 12 * i)[0] & 0xFFFFFFFFFF for i in range(count)}
+        at = records + 4
+        self.records = {key & 0xFFFFFFFFFF for key, _ in struct.iter_unpack("<QI", data[at : at + 12 * count])}
         self.groups = {}
         for g in range(struct.unpack_from("<I", data, flats)[0]):
             kind, _, _, at = struct.unpack_from("<QIII", data, flats + 4 + 20 * g)
@@ -69,11 +70,12 @@ class TweakDB:
         (n,) = struct.unpack_from("<I", d, at)
         at += 4
         values = []
+        if kind == "TweakDBID":  # (hundreds of thousands: read at once)
+            values = [value & 0xFFFFFFFFFF for value in struct.unpack_from(f"<{n}Q", d, at)]
+            at += 8 * n
+            n = 0
         for _ in range(n):
-            if kind == "TweakDBID":
-                values.append(struct.unpack_from("<Q", d, at)[0] & 0xFFFFFFFFFF)
-                at += 8
-            elif kind == "gamedataLocKeyWrapper":  # a text's key, 0: none
+            if kind == "gamedataLocKeyWrapper":  # a text's key, 0: none
                 values.append(struct.unpack_from("<Q", d, at)[0])
                 at += 8
             elif kind == "CName":
@@ -94,8 +96,7 @@ class TweakDB:
                 raise ValueError(kind)
         (keys,) = struct.unpack_from("<I", d, at)
         out = {}
-        for k in range(keys):
-            key, index = struct.unpack_from("<QI", d, at + 4 + 12 * k)
+        for key, index in struct.iter_unpack("<QI", d[at + 4 : at + 4 + 12 * keys]):
             out[key & 0xFFFFFFFFFF] = values[index]
         self._cache[kind] = out
         return out

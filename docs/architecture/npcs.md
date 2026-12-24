@@ -62,8 +62,12 @@ ends. The thresholds are percentages of the total health the NPC's
 points, one hit must take a quarter more per extra player to stagger it,
 whatever that component read.
 
-**Who counts** (`scaling::Counter`, run on the owner twice a second,
-`TandemProgress.ScaleCount`). A V counts for an NPC from within 100 m of it,
+**Who counts** (`scaling::Counter`, run on the owner for each NPC on its
+own turn of the share rounds, one in `npcs::kScaleRounds` (5: about twice
+a second), and at once for one new to us or a new body, one that has just
+detected a V or gone into combat with one, or one hit since (`npcs::ScaleDue`;
+before 2026-12-23 every NPC on one round twice a second, a spike of 35 to
+109 ms with 125 shared, pair-crowd-crossings), `TandemProgress.ScaleCount`). A V counts for an NPC from within 100 m of it,
 and stops beyond 130 m; or while it fights it (in combat with it, its top
 hostile threat, or it hit the NPC in the last 5 s), from anywhere, and for
 5 s after. 100 m: past the range most fights are fought at, inside the
@@ -98,6 +102,9 @@ protocol bump), kept for late joiners and in the world digest. The settings
 page has both as a host setting (Enemy health, x1.0 when off), changed at once (the
 host sends `Rules` again; every owner puts the modifiers on or off within a
 second); a guest's page shows the host's.
+A notice says it once a session, at the first NPC made tougher
+(`TandemScaling.Tells`): never a boss nor under a boss's bar, the game's
+side notification lies over V's health; bosses alone: only the page tells.
 
 **Hand-overs** (`regions.md`): the modifiers stay on the body. The count the
 old owner said stays the NPC's word until the new owner counts; the new
@@ -425,7 +432,10 @@ paid as the game pays its own`), every other its assist (`Npcs.reds`
   under the component's own names, the `combatLocomotion`/`inCrouch`/
   `inCover` wrappers the controller unlocks, the blackboard, combat mode;
   not the brain's side effects: senses, squads, the local V's combat
-  state; its barks come as the owner's word, Voices), the weapon in the proxy's hand, a look-at of head and
+  state; its barks come as the owner's word, Voices), the weapon in the proxy's hand (what it
+  puts away leaves its inventory at a later change, as a puppet's does, but
+  never the last of its record: our game may run that NPC next, and its AI
+  draws its guns by record; `TandemWeapons.Shed`), a look-at of head and
   chest at the target, the reload sounds when the upper body enters and
   leaves `Reload`, and a shot as the weapon's own effects (flash, report,
   shells). A workspot is played from a `WorkspotResourceComponent` every
@@ -622,6 +632,91 @@ same|differs, on its first tick: same`, debug) and every 2 s within
   find their own copy by it (twins), and its death goes into the session's
   ledger: dead in every game until the session ends.
 
+## The round in slices
+
+The share round (10 Hz) asked the engine about each NPC it lists in one
+frame: 125 listed took a median 26.5 ms in `npc listed` (max 60.8) on
+the host's slow ticks, pair-crowd-crossings 2026-12-24. The round now
+keeps only what the states and stealth need at once (`ShareListed`:
+place, orientation, detection, the near list, awareness, its sight of
+the puppets for its shots (a look older than `combat::kPuppetLookGap`,
+0.5 s, is no sight: two slices may be that far apart), a settling NPC's
+animation sample); the rest (`ShareSlow`: how far its senses trace the
+puppets, attitudes, health and god mode, level, seat, poise, knock-out,
+look, the animation sample and scaling on their turns) runs in slices
+(`TandemNpcs.Slice`, rules `npcs::SliceTakes`, `SliceNewPass`,
+`SliceUrgent`):
+
+- A pass over the NPCs we run every `kSlicePassS` (0.25 s), each frame
+  taking them while its slices took under `kSliceBudgetUs` (2.5 ms,
+  `TandemNative.PerfTickUs`), none on the round's own frame. Behind its
+  pace (done of the pass under its share of 0.25 s: at 30 fps a pass has
+  about five frames between rounds) a frame takes the due ones whatever
+  the budget: the budget stretches, nobody waits past the pass.
+- One gone, handed over, not listed in the last round, dead, detached or
+  whose id is another NPC's body (its record) since the pass began is
+  skipped (looked up by its id, `ArrayContains`
+  in `m_known`); one done this pass already is not done again.
+- Never waits (done in the round, as before): one hit since its last
+  slice (a guest's hit or our V's; a hit in its slice's frame too), one
+  whose detection changed this round, and one new to us while fewer than
+  `kSliceFreshPerRound` (12) new ones went first this round (a partner
+  who joins makes every NPC new at once).
+- Turns in the slices count passes (`m_slicePasses`, `npcs::SampleDue`,
+  `ScaleDue` with `sliced`): sampled every pass (`kSamplePasses` 1, about
+  4 Hz), read whole one pass in `kFullReadPasses` (8, 2 s), scaled one in
+  `kScalePasses` (2, 0.5 s); an event never waits for a turn. The
+  recorder's share (outside a session) does it every round, on round turns
+  (`kSampleRounds`, `kFullReadRounds`, `kScaleRounds`).
+- The perf line counts both (`sliced`, `urgent`) and marks the engine
+  questions wherever they run (netcode.md, Frame cost).
+
+The round itself runs over frames (`TandemNpcs.TickRound`, rule
+`npcs::RoundTakes`; the recorder and the tests run it whole, `Share`): in
+one frame, `npc share` alone took a median 6.6 ms on the host's slow ticks
+(pair-crowd-crossings 2026-12-24).
+
+- Its first frame: `DropReborn`, `Around`, `Budget` (who is around, who is
+  shared; the NPCs looked up once, `npcs::IndexIn`, `LookUp`), kept for
+  the next ones; no slices on it. What it knew of each NPC reaches the
+  later frames only through the checks below; the slices never read it.
+- Its NPCs (`RoundStep`, `RoundOne`, `ShareListed`) on the next frames,
+  while that frame spent under `kRoundBudgetUs` (2.5 ms), all of them by
+  `kRoundPassS` (0.045 s) after its first whatever the budget: at 60 fps
+  three frames, at 30 fps two (the second, at 0.033 s, owes 93 of 125), at
+  20 fps and below all on the second. The pace wins over the budget: a
+  round never lasts past its 0.045 s and the next frame, and the next
+  round begins on the frame after its end (0.06 s let a 20 fps host's
+  round end at 0.1 s and the next begin at 0.15 s: under 7 whole lists a
+  second). At 10 fps and below a round takes two frames where it took one.
+- Its end, on the frame its last NPC is done: `HoldBackDue`, `SayBudget`,
+  `Sweep`, then one whole `NpcStates`, every listed NPC's place read on
+  that frame, one time (a list of several frames' places would teach the
+  receivers a wrong pace; groups of a partial list, `NpcCoder::Encode`,
+  were not taken: one time a message feeds `NpcVelocities`, and a guest
+  linked with nobody takes whole lists only). The near list between two
+  ends is the last whole round's, its next one interval after the end
+  (never on the end's frame: the same places twice).
+- Gone between its first frame and its end (deleted, streamed out,
+  detached, dead, handed over, its id on another NPC's body): left out
+  where it is met (its body attached, ours in `m_known`, its record), and
+  again at the end (the states name no NPC dead, gone or no longer ours);
+  `NearForget` takes it off the near list at once (`ForgetKnown`, `Gone`).
+  One a candidate on its first frame and ours since (handed to us) is
+  never admitted again (`Find`), nor one held back since.
+- A round that cannot finish is dropped, nothing of it said, the next
+  begun afresh (`RoundDue`, `RoundDrop`): the clock gone back (a load), a
+  round older than 1 s (a pause, a long frame), the session's end
+  (`End`, `Clear`).
+- Hand-overs never wait for the round: region events and hits are taken
+  each frame before it, as before; the checks above keep a handed NPC out
+  of the round's later frames and its states, so both games never run, or
+  both drop, one NPC. A hit is taken the frame it lands.
+- The perf line's `round` names the frame (1 its first, 2 one of its
+  NPCs', 3 that and its end), beside the parts (`npc around`,
+  `npc budget`, `npc listed`, `npc sweep`, `npc send`, `npc slices`): a
+  slow tick says which part of which frame it was.
+
 ## Attitudes
 
 An NPC's attitude to each V is its owner's: a proxy takes the same towards
@@ -630,8 +725,9 @@ quickhack hostility and the combat state read on a guest what they read on
 the owner (`scripts/tandem/Attitudes.reds`, `proto::NpcAttitude`,
 protocol 37).
 
-- **The owner** reads each NPC it shares, four times a second at most
-  (`TandemAttitudes.Say`, from `ShareListed`): `GetAttitudeTowards` to its
+- **The owner** reads each NPC it shares in its slice (four times a
+  second; once a round, 0.1 s, at most: `TandemAttitudes.Say`, from
+  `ShareSlow`): `GetAttitudeTowards` to its
   own V and to each puppet (index i: player i + 1), packed two bits per
   player, 3 for a V not there (`npcs::AttitudeMask`), told when the word
   changes. Whatever turned it (a provoked civilian, a gang on whoever hit
@@ -725,6 +821,13 @@ any attitude (`NpcAttitude`): no message of its own.
   all are let go of once it calms, but for one whose deed this game saw, and
   a gang that is V's enemy by its group. (That deed may be an old one,
   against others of the gang: that V stays fought.)
+- **Only the game that runs an NPC** turns it on a V: a copy's own reaction is
+  refused (`CopysOwn`: the game's call would turn its whole group, unless our V
+  hit that copy: `NoteOwnHit`, before `DealOnProxy`) and is no deed
+  (`Heard`), nor are the police's. One who got away is let go of though no
+  V is near the gang any more (`AddFar`), and our V's neutral word, copied
+  onto the puppets, never calms the gang for the one who did it (`Keeps`;
+  a quest's NPC has its own word, for every V).
 - **Known limits.** Cameras and turrets of an angered zone
   are not covered. A quest's behaviour that uses the first call on an NPC
   no quest marks counts as a deed; and a deed lasts the session, so a later
@@ -850,10 +953,15 @@ and frame. Same message and wire form; the receiving side is unchanged.
 
 - Gain: a state leaves on the frame after the change, not up to 250 ms
   later, and a state held for less than 250 ms is no longer skipped.
-- Work left per shared NPC: four times a second, the lookup of what was
-  sent and, out of `Relaxed`, one `GetTopHostileThreat`; every 2 s the
-  whole read (three blackboard reads, the hand's slot,
-  `IsActorInWorkspot`). Before: the whole read four times a second.
+- Work left per shared NPC, on its own turn of the share rounds
+  (`npcs::SampleDue`: one round in `kSampleRounds`, 3, about every 0.3 s,
+  each NPC on another, so the rounds share the work evenly): the lookup of
+  what was sent and, out of `Relaxed`, one `GetTopHostileThreat`; one round
+  in `kFullReadRounds` (18, about every 2 s) the whole read (three
+  blackboard reads, the hand's slot, `IsActorInWorkspot`). Its first sample
+  and a settling one (`Settling`: read on an event, every round until
+  settled) never wait for the turn. Before: the whole read four times a
+  second; until 2026-12-23 every NPC on the same rounds (a spike).
 - The 2 s poll sends what it finds and logs what an event should have told
   (info, the first 10 then every 25th):
   `npc anims: poll caught a change the events missed: npc N stance 3 -> 1 (K missed so far)`.

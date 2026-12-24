@@ -1,7 +1,43 @@
 // scripts/tandem/PartyHud.reds outside the game: where a partner's
 // nameplate hangs.
 
+@addMethod(TandemDialogue)
+public func VmTestHold(on: Bool) -> Void {
+  this.m_holds = on;
+}
+
+// The story system with a dialogue of its own (the VM starts none).
+@addMethod(TandemStorySystem)
+public func VmTestGiveDialogue(dialogue: ref<TandemDialogue>) -> Void {
+  this.m_dialogue = dialogue;
+}
+
+@addMethod(TandemPartyHud)
+public func VmTestChoices() -> Bool {
+  this.m_game = GetGameInstance();
+  return this.Choices();
+}
+
 public class TandemVmTestPartyHud {
+  // A hub of ours the choice widget holds (a host's on a guest, a call's
+  // choices) is not on the game's board: the list yields to it all the same
+  // (hud-layout, 2026-12-24: the hub on screen, the list full beside it).
+  public static func TestAHubOfOursMakesTheListCompact() -> Void {
+    VmScene.Reset();
+    let story = new TandemStorySystem();
+    TandemVmSet("system:TandemStorySystem", story);
+    let dialogue = new TandemDialogue();
+    story.VmTestGiveDialogue(dialogue);
+    let hud = new TandemPartyHud();
+    dialogue.VmTestHold(false);
+    TandemVmAssert(!hud.VmTestChoices(), "none up");
+    dialogue.VmTestHold(true);
+    TandemVmAssert(hud.VmTestChoices(), "ours up");
+    dialogue.VmTestHold(false);
+    TandemVmAssert(!hud.VmTestChoices(), "gone again");
+    TandemVmSet("system:TandemStorySystem", null);
+  }
+
   // On foot: over the head (core's PlatePoint). Seated with the car's marker slot read:
   // on that slot, the car's roof, where our marker hangs; 2 m above a
   // seated body's origin stood a metre over the roof, at the road's
@@ -17,6 +53,12 @@ public class TandemVmTestPartyHud {
     TandemVmAssert(seated.W == 1.0, "a point, not a direction");
     TandemVmAssert(seated.Z < standing.Z - 1.0, "no longer a metre over the roof");
     TandemVmEqualStr(NameToString(TandemPartyHud.CarSlot()), "vehMappin", "the slot the game hangs a car's marker on");
+  }
+
+  // `test query hud game`: a widget that is not there is hidden, by name
+  // (hud-layout counts what is shown).
+  public static func TestAWidgetNotThereIsHidden() -> Void {
+    TandemVmEqualStr(TandemPartyHud.GameWidget("boss", null), "boss hidden", "no widget");
   }
 
   // What the entry (and the sign over its head) says of a partner nothing
@@ -35,16 +77,36 @@ public class TandemVmTestPartyHud {
     let entry = new TandemPartyEntry();
     let car = new VmSlottedCar();
     TandemVmPlace(car, EntityID.FromHash(9400ul), new Vector4(5.0, 5.0, 0.0, 1.0), 0.0);
-    TandemPartyHud.CarSlots(entry, car, 10.0);
-    TandemPartyHud.CarSlots(entry, car, 10.02);
-    TandemPartyHud.CarSlots(entry, car, 10.5);
+    let slots1 = TandemPartyHud.CarSlots(entry, car, 10.0);
+    let slots2 = TandemPartyHud.CarSlots(entry, car, 10.02);
+    let slots3 = TandemPartyHud.CarSlots(entry, car, 10.5);
     TandemVmEqualInt(TandemVmGetInt("carWalks"), 1, "one walk while it sits there");
-    TandemPartyHud.CarSlots(entry, car, 11.1);
+    let slots4 = TandemPartyHud.CarSlots(entry, car, 11.1);
     TandemVmEqualInt(TandemVmGetInt("carWalks"), 2, "none found: again a second later");
     let other = new VmSlottedCar();
     TandemVmPlace(other, EntityID.FromHash(9401ul), new Vector4(9.0, 5.0, 0.0, 1.0), 0.0);
-    TandemPartyHud.CarSlots(entry, other, 11.2);
+    let slots5 = TandemPartyHud.CarSlots(entry, other, 11.2);
     TandemVmEqualInt(TandemVmGetInt("carWalks"), 3, "another car: at once");
+  }
+
+  // The nameplate's line near a side: moved inwards, never out of the frame.
+  public static func TestANameplateStaysInTheFrame() -> Void {
+    TandemVmAssert(TandemPlateAnchor.Inside(1900.0, 200.0, 3840.0) == 1900.0, "in the open: over the head");
+    TandemVmAssert(TandemPlateAnchor.Inside(3800.0, 200.0, 3840.0) == 3640.0, "at the right side: inwards");
+    TandemVmAssert(TandemPlateAnchor.Inside(-20.0, 200.0, 3840.0) == 200.0, "at the left side: inwards");
+    TandemVmAssert(TandemPlateAnchor.Inside(1270.0, 100.0, 1280.0) == 1180.0, "at 720p, in the window's pixels");
+    TandemVmAssert(TandemPlateAnchor.Inside(100.0, 900.0, 1280.0) == 640.0, "wider than the frame: its middle");
+    TandemVmAssert(TandemPlateAnchor.Inside(3800.0, 200.0, 0.0) == 3800.0, "the frame not known: as it is");
+  }
+
+  // The world label's name: asked of core with where the mark falls, and with
+  // the game's word that an edge holds it.
+  public static func TestAHeldLabelHasNoName() -> Void {
+    let hud = new TandemPartyHud();
+    TandemVmSetStr("labelNamed", "");
+    TandemVmAssert(!hud.LabelNamedAt(new Vector4(0.0, 0.0, 0.0, 1.0), true, "Rook  25M", true), "held: the distance alone");
+    TandemVmAssert(hud.LabelNamedAt(new Vector4(0.0, 0.0, 0.0, 1.0), false, "Rook  25M", false), "in the open");
+    TandemVmEqualStr(TandemVmGetStr("labelNamed"), "Rook  25M at -1", "no camera yet: its place not known");
   }
 
   // Markers off: a partner in a car nearby keeps its nameplate (no roof
@@ -71,6 +133,11 @@ public class VmSlottedCar extends VmCar {
 
 // core/src/presence.cpp SeatedPlateHidden (kNameplateGone 20).
 public abstract class VmStubsPartyHud {
+  public static func TandemPresence_LabelNamed(held: Bool, x: Float, text: String, aspect: Float, named: Bool) -> Bool {
+    TandemVmSetStr("labelNamed", s"\(text) at \(RoundF(x))");
+    return !held;
+  }
+
   public static func TandemPresence_SeatedPlateHidden(seated: Bool, inOurCar: Bool, distance: Float) -> Bool {
     return seated && (inOurCar || distance < 20.0);
   }

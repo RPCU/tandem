@@ -36,8 +36,12 @@ const char *WhyNot(const ItemFacts &item) {
   return "";
 }
 
-bool AsksForSave(bool owed, bool locked, float since) {
-  return owed && !locked && (since < 0.f || since >= kSaveEveryS);
+SaveAsk AsksForSave(bool owed, bool locked, float since) {
+  if (!owed)
+    return SaveAsk::None;
+  if (locked)
+    return SaveAsk::Locked;
+  return since < 0.f || since >= kSaveEveryS ? SaveAsk::Ask : SaveAsk::TooSoon;
 }
 
 const char *WhyClosed(proto::TradeReason reason) {

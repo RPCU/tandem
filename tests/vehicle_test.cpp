@@ -14,6 +14,7 @@
 #include <limits>
 #include <numbers>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -1094,6 +1095,101 @@ Freezes DriverFreezes(Copy copy) {
 }
 } // namespace
 
+namespace {
+struct Scanned {
+  double off{};       // metres off the car's own place (as drawn, so late), at most
+  double inScan{};    // the same from 1 s into the scan to its end
+  double after{};     // the same from 2 s after it on
+  double backward{};  // metres it ever went back
+  int put{};          // frames it was put there, not moved
+  double crawl{99.0}; // its drawn speed, mean from 1 s into the scan to its end
+};
+
+// The driver's world slowed to 0.03 from 8 to 13 s (a V scans in its car or
+// beside it: its game's own dilation, eased in over 0.2 s, out at once), its
+// car at `speed`, its frames at 30 a second (+-30 %) all along. The states
+// say the car's speed in real time (`real`), or as the slowed physics reads
+// it, undilated.
+Scanned ThroughAScan(double speed, bool real) {
+  Lcg rng{41};
+  const auto world = [](double t) {
+    return t < 8.0 || t >= 13.0 ? 1.0 : std::max(0.03, 1.0 - (t - 8.0) / 0.2 * 0.97);
+  };
+  std::vector<double> places; // each ms
+  double x = 0.0;
+  for (int ms = 0; ms < 20'000; ++ms) {
+    places.push_back(x);
+    x += speed * world(ms / 1e3) / 1e3;
+  }
+  const auto place = [&](double t) { return places[static_cast<std::size_t>(t * 1e3)]; };
+  std::vector<std::pair<std::uint64_t, proto::VehicleState>> sent;
+  std::uint32_t seq = 0;
+  for (double begun = 1.0; begun < 19.0; begun += rng.In(0.7, 1.3) / 30.0) {
+    const auto stamp = static_cast<std::uint64_t>(begun * 1e6);
+    sent.emplace_back(
+        stamp + static_cast<std::uint64_t>(rng.In(20'000, 60'000)),
+        proto::VehicleState{
+            .seq = ++seq,
+            .timeUs = stamp,
+            .position = {static_cast<float>(place(begun)), 0.f, 0.f},
+            .velocity = {static_cast<float>(real ? speed * world(begun) : speed), 0.f, 0.f}});
+  }
+  std::ranges::stable_sort(sent, {}, [](const auto &one) { return one.first; });
+  sync::VehicleTrack track;
+  std::size_t heard = 0;
+  double lastX = 0.0, crawled = 0.0, crawledS = 0.0;
+  int frames = 0;
+  Scanned result;
+  for (double begun = 3.0, step = 1.0 / 30; begun < 18.0;) {
+    const auto local = static_cast<std::uint64_t>(begun * 1e6);
+    while (heard < sent.size() && sent[heard].first <= local)
+      track.Push(sent[heard++].second);
+    const auto view = track.Draw(local, local - 100'000, static_cast<float>(step));
+    const double off = std::abs(view.position.x - place(begun - 0.1));
+    if (frames >= 2) {
+      const double moved = view.position.x - lastX;
+      result.off = std::max(result.off, off);
+      result.backward = std::max(result.backward, -moved);
+      result.put += std::abs(moved) > 3.0 * speed * step + 0.5 ? 1 : 0;
+      if (begun > 9.0 && begun < 13.0) {
+        result.inScan = std::max(result.inScan, off);
+        crawled += moved;
+        crawledS += step;
+      }
+      if (begun > 15.0)
+        result.after = std::max(result.after, off);
+    }
+    lastX = view.position.x;
+    ++frames;
+    step = rng.In(0.7, 1.3) / 30.0;
+    begun += step;
+  }
+  result.crawl = crawled / crawledS;
+  return result;
+}
+} // namespace
+
+TEST_CASE("a car whose driver's world a scan slows crawls on the others' games, and goes on") {
+  for (const double speed : {10.0, 25.0, 40.0}) {
+    CAPTURE(speed);
+    const auto real = ThroughAScan(speed, true);
+    const auto raw = ThroughAScan(speed, false);
+    for (const auto &[how, copy] :
+         {std::pair{std::string("in real time"), real}, std::pair{std::string("undilated"), raw}})
+      MESSAGE(speed << " m/s through a scan, its speed said " << how << ": off by " << copy.off
+                    << " m at most, " << copy.inScan << " in it, " << copy.after
+                    << " after; back by " << copy.backward << " m a frame, put " << copy.put
+                    << " times, at " << copy.crawl << " m/s in it");
+    CHECK(real.put == 0);
+    CHECK(real.backward < 0.01);
+    CHECK(real.inScan < 0.3);
+    CHECK(real.after < 0.1);
+    CHECK(real.crawl == doctest::Approx(0.03 * speed).epsilon(0.1));
+    // As it was said until 2026-12-24: put back by its car's length and more.
+    CHECK(raw.off > 4.0);
+  }
+}
+
 TEST_CASE("a copy rides through the driver's freezes as a car, not stopping and leaping") {
   // car041's ride: 0.4.0's drawing copied each freeze, the car stopping and
   // leaping on (41 speed jumps over 1.5 m/s, the worst 22). #1071's copy
@@ -2044,4 +2140,102 @@ TEST_CASE("a state with a velocity no car has is dropped") {
   track.Push(At(2, 1'033'000, 0.13f, 2.0e3f)); // 2 km/s
   const auto view = track.Draw(1'040'000, 1'040'000, 1.f / 60.f);
   CHECK(view.position.x < 0.2f);
+}
+
+// What an onlooker sees of a partner's car besides its path (mutants,
+// 2026-12-24: each could go wrong unnoticed).
+TEST_CASE("a car on its way into its first state, and up to a jump, faces and moves as it did") {
+  const auto turned = [](float yaw) {
+    return proto::Quat{0.f, 0.f, std::sin(yaw / 2.f), std::cos(yaw / 2.f)};
+  };
+  sync::VehicleTrack track;
+  // Heard from 1 s on, 12 m/s east, facing so; at 1.3 s put 90 m off.
+  for (std::uint32_t k = 0; k < 14; ++k) {
+    const bool put = k >= 9;
+    const float along = 0.4f * static_cast<float>(k);
+    track.Push({.seq = k + 1,
+                .timeUs = 1'000'000 + k * 33'333ull,
+                .position = put ? proto::Vec3{along, 90.f, 0.f} : proto::Vec3{along, 0.f, 0.f},
+                .orientation = turned(put ? 0.4f : -1.57f),
+                .velocity = {12.f, 0.f, 0.f}});
+  }
+  // 60 ms before its first state: 0.72 m short of it, already driving.
+  auto view = track.At(940'000, 0.f);
+  REQUIRE(view.valid);
+  CHECK(view.position.x == doctest::Approx(-0.72f).epsilon(0.01));
+  CHECK(view.velocity.x == doctest::Approx(12.f));
+  CHECK(pose::Angle(view.orientation, turned(-1.57f)) < 0.001f);
+  constexpr std::uint64_t kPut = 1'000'000 + 9 * 33'333ull;
+  for (std::uint64_t at = 950'000; at < kPut; at += 10'000) {
+    view = track.At(at, 0.01f);
+    CAPTURE(at);
+    // Along its road to the last frame before the jump: no slide towards
+    // where it will be, no turn, no change of speed.
+    CHECK(std::fabs(view.position.y) < 0.01f);
+    CHECK(view.position.x ==
+          doctest::Approx(12.f * (static_cast<float>(at) - 1e6f) / 1e6f).epsilon(0.02));
+    CHECK(view.velocity.x == doctest::Approx(12.f).epsilon(0.02));
+    CHECK(std::fabs(view.velocity.y) < 0.1f);
+    CHECK(pose::Angle(view.orientation, turned(-1.57f)) < 0.01f);
+  }
+  view = track.At(kPut + 1'000, 0.01f);
+  CHECK(view.position.y == doctest::Approx(90.f).epsilon(0.001));
+}
+
+TEST_CASE("a copy ahead of its car waits for it: never backwards while the car drives on") {
+  sync::VehicleTrack track;
+  std::uint32_t seq = 0;
+  // 14 m/s; unheard for 0.6 s, in which the car braked to 3 m/s.
+  constexpr std::uint64_t kFrom = 1'000'000, kGap = 33'333;
+  float x = 0.f;
+  std::vector<proto::VehicleState> states;
+  for (std::uint64_t at = kFrom; at < kFrom + 7'000'000; at += kGap) {
+    const bool lost = at > kFrom + 1'000'000 && at < kFrom + 1'600'000;
+    const float speed = at <= kFrom + 1'000'000 ? 14.f : 3.f;
+    if (!lost)
+      states.push_back(
+          {.seq = ++seq, .timeUs = at, .position = {x, 0.f, 0.f}, .velocity = {speed, 0.f, 0.f}});
+    x += speed * 0.033333f;
+  }
+  std::size_t next = 0;
+  float most = 0.f, slowest = 14.f, drawn = -1.f;
+  sync::VehicleView view;
+  for (std::uint64_t at = kFrom; at < kFrom + 6'800'000; at += 16'667) {
+    for (; next < states.size() && states[next].timeUs <= at + 100'000; ++next)
+      track.Push(states[next]);
+    view = track.At(at, 0.016667f);
+    const auto since = static_cast<float>(at - kFrom) / 1e6f;
+    const float car = since <= 1.f ? 14.f * since : 14.f + 3.f * (since - 1.f);
+    most = std::max(most, view.position.x - car);
+    CAPTURE(since);
+    if (drawn >= 0.f)
+      CHECK(view.position.x >= drawn - 0.001f);
+    drawn = view.position.x;
+    slowest = std::min(slowest, view.velocity.x);
+  }
+  CHECK(most > 2.f); // it did run ahead
+  CHECK(slowest > 0.f);
+  // It waits as its car draws level (measured: some 0.6 m/s to its 3), and is
+  // back on it in the end.
+  CHECK(view.position.x == doctest::Approx(14.f + 3.f * 5.8f).epsilon(0.02));
+  CHECK(view.velocity.x == doctest::Approx(3.f).epsilon(0.05));
+}
+
+TEST_CASE("a car that crept as it was last heard stands soon after, where it crept to") {
+  sync::VehicleTrack track;
+  for (std::uint32_t k = 0; k < 4; ++k)
+    track.Push({.seq = k + 1,
+                .timeUs = 1'000'000 + k * 33'333ull,
+                .position = {0.4f * 0.033333f * static_cast<float>(k), 0.f, 0.f},
+                .velocity = {0.4f, 0.f, 0.f}});
+  sync::VehicleView view;
+  for (std::uint64_t at = 1'000'000; at < 1'400'000; at += 16'667)
+    view = track.At(at, 0.016667f);
+  CHECK(view.velocity.x == doctest::Approx(0.4f).epsilon(0.02)); // creeping on
+  CHECK(view.position.x == doctest::Approx(0.4f * 0.383f).epsilon(0.1));
+  for (std::uint64_t at = 1'400'000; at < 5'000'000; at += 16'667)
+    view = track.At(at, 0.016667f);
+  CHECK(view.velocity.x == doctest::Approx(0.f));
+  CHECK(view.position.x > 0.2f);
+  CHECK(view.position.x < 0.4f * (0.1f + sync::VehicleTrack::kLostCarryS) + 0.02f);
 }

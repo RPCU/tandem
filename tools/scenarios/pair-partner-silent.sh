@@ -12,6 +12,7 @@ partner_join
 mkdir -p "$out"
 nohup build/linux/peer/tandem-peer shape "$shape_port" "$anya_ip:$game_port" --latency 5 --outage-every 90 --outage-for 4 >"$out/shape.log" 2>&1 &
 shaper=$!
+peer_started "$shaper"
 # (The harness's own trap goes with it: tools/scenario.sh.)
 trap 'kill $shaper 2>/dev/null || true; phase_report; early_stop; mirrors_stop; relay_stop' EXIT
 expect_peer '^shape: ' 11 "$out/shape.log" 0

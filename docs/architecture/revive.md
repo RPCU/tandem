@@ -93,17 +93,30 @@
   it for 120 s** (since it went down or the last revive stopped: a partner
   who cannot reach it, a scene, away from the keyboard) our V is out and
   gets up beside a partner by the respawn's rules, "You are out" (scenario
-  `revive-giveup`). Until then a line under the game's warning line
-  counts them, the seconds twice the words' size, light on dark: "Back up
-  beside NAME in 115 s" ("a partner" when several are up), and under it "A
-  partner can revive you sooner" (`TandemRevive.CountDown`, core
-  `revive::DownLeft`, `TandemPartyHud.DownNote`, `TimeLine.reds`; scenario
-  `revive-countdown`; passed 2026-12-24, its first look, thin red text on the
-  bar, replaced the same day, not run since). A downed partner's entry shows
-  what is left of our revive in the same look. A revive clears it, and the
+  `revive-giveup`). Until then the game's own warning bar counts
+  them, "You are down. Up beside NAME in 112 s" ("a partner" when several
+  are up), after "You are down. NAME can revive you" had its 5 s
+  (`TandemRevive.CountDown`, core `revive::DownLeft`, `DownBar.reds`: raised
+  once, then only its text changed, for the bar plays its sound and unfolds
+  at every message; another message there keeps its time, ours comes back; the
+  game holds back its item and XP toasts while the bar is up). Scenario
+  `revive-countdown`: the rule, and the line by day, at night and with a name
+  of 16 W (two lines), seen in game 2026-12-24; its French not yet. A revive clears it, and the
   120 s start again when it stops; with nobody up there is nothing to count.
   Not the game's HUD bar: it writes a percentage and plays its loading sound
-  (`HUDProgressBarController`), for two minutes here. **Leaving is no way out of
+  (`HUDProgressBarController`), for two minutes here. **Getting up sooner**
+  (`DownHold.reds`; scenario `revive-hold-up`: passed in
+  game 2026-12-24, the longest name in English and French whole in the bar):
+  from 20 s after the fall, a partner up and nobody reviving it, our V holds
+  the phone's key 2 s and the 120 s are over at once, all else as when they
+  run out. The game's hint names the key and the bar says it too, only while the hold
+  would work; a
+  revive begun, the last partner down or gone, a call or a regroup offer
+  takes it off and forgets a hold under way. The phone's action because a
+  downed V's input context (`Dead`, `r6/config/inputContexts.xml`: the camera
+  and the chat box) hears no other of F, Space, R (probe `revive-keys-down`);
+  the phone hears no press begun while V is down, but for a call that rings.
+  **Leaving is no way out of
   being down** (decided 2026-11-18): leaving is never refused (a player can
   always kill the game), but a V that is down or out when it leaves (the
   menu's Leave, hosting or joining elsewhere) or when its session ends (the
@@ -296,12 +309,6 @@ travel blocked (host's quest|ours)`; `revive report` says whether
   game.**
 
 ## Open problems
-
-- **Getting up sooner by a key** (2026-12-24, asked first): a downed V's
-  120 s could be cut short by holding a key, up beside a partner by the
-  respawn's rules, if a key reaches a script listener in the death state.
-  Not known; `revive-keys-down` asks (`DownKeys.reds`, test only): the same
-  keys pressed standing, then down.
 
 - **Down and out** (decided by the user, 2026-11-18; milestone 8). (1) A V
   that would die while another V is up (not down) goes **down** instead:
