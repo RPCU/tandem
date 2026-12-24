@@ -227,8 +227,12 @@ View Track::At(std::uint64_t nowHostUs) {
   const auto render = nowHostUs > delay ? nowHostUs - delay : 0;
 
   // Older states than the one just before `render` will never be needed.
-  while (m_samples.size() > 2 && m_samples[1].timeUs <= render)
+  // (A put they told is remembered: several states may come at once.)
+  while (m_samples.size() > 2 && m_samples[1].timeUs <= render) {
+    if (m_samples[1].put)
+      m_putUs = m_samples[1].timeUs;
     m_samples.pop_front();
+  }
 
   const auto &first = m_samples.front();
   const auto &last = m_samples.back();
@@ -290,9 +294,10 @@ View Track::At(std::uint64_t nowHostUs) {
 
   // Put there since the guess: no gap to fade, the body is there.
   if (m_guess && !teleport)
-    teleport = std::ranges::any_of(m_samples, [&](const Sample &sample) {
-      return sample.put && sample.timeUs > m_guess->timeUs && sample.timeUs <= render;
-    });
+    teleport =
+        m_putUs > m_guess->timeUs || std::ranges::any_of(m_samples, [&](const Sample &sample) {
+          return sample.put && sample.timeUs > m_guess->timeUs && sample.timeUs <= render;
+        });
 
   // A correction (states again after a guess along the last velocity, or a
   // newer state to guess from) is not drawn as a snap: the gap between the

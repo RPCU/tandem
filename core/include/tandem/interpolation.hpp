@@ -111,7 +111,8 @@ private:
   void Keep(proto::PlayerState state);
 
   std::deque<Sample> m_samples;
-  float m_toldSpeed{}; // the newest state's speed as told, a jump's too
+  std::uint64_t m_putUs{}; // the newest put no longer kept
+  float m_toldSpeed{};     // the newest state's speed as told, a jump's too
   std::uint32_t m_lastSeq{};
   bool m_haveSeq{};
 

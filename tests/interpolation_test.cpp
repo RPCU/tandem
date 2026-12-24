@@ -197,6 +197,31 @@ TEST_CASE("a V put a few metres off is there at once: neither flown past nor dra
   }
 }
 
+TEST_CASE("a put heard late, several states at once: there at once, no slide") {
+  // 1.5 to 3 m: within what a correction would fade.
+  for (const float way : {1.5f, 2.5f}) {
+    CAPTURE(way);
+    Track track;
+    std::vector<proto::PlayerState> late;
+    for (std::uint32_t n = 1; n < 40; ++n) {
+      const bool put = n >= 20;
+      auto s = StateAt(n, put ? way : 0.f, 0.f,
+                       n == 20 ? way / (static_cast<float>(kStep) / 1e6f) : 0.f);
+      const auto now = s.timeUs + 20'000;
+      if (n >= 20 && n < 27) {
+        late.push_back(s);
+      } else {
+        for (const auto &one : late)
+          track.Push(one, now);
+        late.clear();
+        track.Push(s, now);
+      }
+      const auto x = track.At(now).position.x;
+      CHECK((x == doctest::Approx(0.f) || x == doctest::Approx(way)));
+    }
+  }
+}
+
 TEST_CASE("a V put a few metres on as it runs runs on from there") {
   std::vector<float> places;
   for (int n = 0; n < 60; ++n)
