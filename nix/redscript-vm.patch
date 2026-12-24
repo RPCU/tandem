@@ -6131,7 +6131,7 @@ index d5a6709..26a1afd 100644
      }
  
 diff --git a/vm/src/native.rs b/vm/src/native.rs
-index 28913f4..41567d6 100644
+index 28913f4..7002df4 100644
 --- a/vm/src/native.rs
 +++ b/vm/src/native.rs
 @@ -1,9 +1,22 @@
@@ -6327,7 +6327,7 @@ index 28913f4..41567d6 100644
              Ret(res)
          }
      );
-@@ -268,23 +390,275 @@ pub fn register_natives(vm: &mut VM<'_>, on_log: impl Fn(String) + 'static) {
+@@ -268,23 +390,276 @@ pub fn register_natives(vm: &mut VM<'_>, on_log: impl Fn(String) + 'static) {
      impl_cast!(meta, Uint64, Float);
      impl_cast!(meta, Uint64, Double);
  
@@ -6576,13 +6576,14 @@ index 28913f4..41567d6 100644
 +        Some(Value::F32(parsed.unwrap_or(0.0)))
 +    }));
 +    meta.register_raw_native("StrSplit", raw(|mc, st, pool| {
-+        // StrSplit(s, separator, opt skipEmpty) -> array<String>
-+        let skip_empty = st.pop(mc).unwrap().unpinned().as_bool().copied().unwrap_or(false);
++        // StrSplit(s, separator, opt includeEmpty) -> array<String>: empty
++        // pieces left out unless asked for (the 2.51 exe).
++        let include_empty = st.pop(mc).unwrap().unpinned().as_bool().copied().unwrap_or(false);
 +        let sep = st.pop(mc).unwrap().text(pool).unwrap_or_default();
 +        let s = st.pop(mc).unwrap().text(pool).unwrap_or_default();
 +        let parts: Vec<Value<'_>> = s
 +            .split(sep.as_str())
-+            .filter(|p| !skip_empty || !p.is_empty())
++            .filter(|p| include_empty || !p.is_empty())
 +            .map(|p| str_value(mc, p.to_owned()))
 +            .collect();
 +        Some(Value::Array(Gc::new(mc, RefLock::new(parts))))
@@ -7642,7 +7643,7 @@ index 8285bcc..f4eca8e 100644
  
 diff --git a/vm/src/values.rs b/vm/src/values.rs
 new file mode 100644
-index 0000000..d2e3047
+index 0000000..e3e9839
 --- /dev/null
 +++ b/vm/src/values.rs
 @@ -0,0 +1,578 @@
@@ -8152,12 +8153,12 @@ index 0000000..d2e3047
 +    def!("ItemID.GetRngSeed", 1, |l, mc, a, p| Some(Value::U32(l.item.get(&a[0], "rngSeed").map_or(0, |s| as_u64(&s) as u32))));
 +    def!("ItemID.CreateFromSeedWithOffset", 3, |l, mc, a, p| {
 +        let seed = (as_u64(&a[1]) as u32).wrapping_add(as_i32(&a[2]) as u32);
-+        Some(l.item.make(mc, vec![a[0].clone(), Value::U32(seed), Value::U16(0), Value::U8(0)]))
++        Some(l.item.make(mc, vec![a[0].clone(), Value::U32(seed), Value::U16({ static MADE: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(1); MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed).max(1) }), Value::U8(0)])) // a new number each time, compared as the game does
 +    });
 +    def!("ItemID.GetCombinedHash", 1, |l, mc, a, p| {
 +        let id = l.item.get(&a[0], "id").map_or(0, |id| tweak_number(&tdb_text(&id, p)));
 +        let seed = l.item.get(&a[0], "rngSeed").map_or(0, |s| as_u64(&s));
-+        Some(Value::U64(id ^ (seed << 40)))
++        Some(Value::U64(id ^ (seed << 40) ^ l.item.get(&a[0], "uniqueCounter").map_or(0, |c| as_u64(&c) << 24)))
 +    });
 +    def!("TDBID.ToNumber", 1, |l, mc, a, p| Some(Value::U64(tweak_number(&tdb_text(&a[0], p)))));
 +

@@ -5,6 +5,19 @@
 // The rules as core/src/story.cpp answers them (flags: 1 braindance, 2
 // Johnny, 128 no fast travel; left over: 1 the story, 16 the holds).
 public abstract class VmStubsStory {
+  // Out of a session (the story's tick alone).
+  public static func TandemStory_Playing(was: Bool, now: Float, attachedAt: Float) -> Bool {
+    return true;
+  }
+
+  public static func TandemStory_Solo(you: Uint32, playing: Bool) -> Bool {
+    return you == 0u && playing;
+  }
+
+  public static func TandemStory_Live(you: Uint32, playing: Bool) -> Bool {
+    return you != 0u && playing;
+  }
+
   // 0 Johnny, 1 V again, 2 a braindance, 3 no fast travel, 4 free again.
   public static func TandemStory_HostFlagNews(before: Int32, flags: Int32) -> array<Int32> {
     let news: array<Int32>;
@@ -59,6 +72,73 @@ public func VmTestTiers(step: Int32) -> Void {
     this.ForgetTier(3u);
   } else {
     this.ForgetTiers();
+  }
+}
+
+// The story's real tick on the bench: the session's events are what a test
+// says (a chain begun `storyBegins` times in the next tick, as End and Begin
+// do), and nothing is recorded.
+@wrapMethod(TandemStorySystem)
+private func HandleEvents() -> Void {
+  if TandemVmGetInt("storyTicks") == 0 {
+    wrappedMethod();
+    return;
+  }
+  TandemVmSetInt("storyTicks", TandemVmGetInt("storyTicks") + 1);
+  let begins = TandemVmGetInt("storyBegins");
+  TandemVmSetInt("storyBegins", 0);
+  while begins > 0 {
+    this.m_tickGen += 1;
+    this.Schedule();
+    begins -= 1;
+  }
+}
+
+@wrapMethod(TandemStorySystem)
+private func RecordStory() -> Void {
+  if TandemVmGetInt("storyTicks") == 0 {
+    wrappedMethod();
+  }
+}
+
+@addMethod(TandemStorySystem)
+public func VmTestBeginTicks() -> Void {
+  this.m_inGame = true;
+  this.m_tickGen += 1;
+  this.Schedule();
+}
+
+public class TandemVmTestLiveStoryTick {
+  // The story's ticks in the next second, `begins` new chains begun in the
+  // first of them: ten a second, by whole frames. (One story a test: its
+  // chain goes on after it.)
+  private static func OneChain(begins: Int32, what: String) -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("storyTicks", 1);
+    let story = new TandemStorySystem();
+    story.VmTestBeginTicks();
+    TandemVmSetInt("storyBegins", begins);
+    let i = 0;
+    while i < 40 {
+      TandemVmFrame(0.025);
+      i += 1;
+    }
+    TandemVmEqualInt(TandemVmGetInt("storyTicks") - 1, 10, what);
+  }
+
+  public static func TestTheStorysChainGoesOn() -> Void {
+    TandemVmTestLiveStoryTick.OneChain(0, "ten ticks a second");
+  }
+
+  // A session begun, or ended and begun again, inside a story tick: that
+  // tick schedules nothing more, one chain goes on (two ran before
+  // e09c7c247).
+  public static func TestASessionBegunInAStoryTickLeavesOneChain() -> Void {
+    TandemVmTestLiveStoryTick.OneChain(1, "begun in a tick: still ten");
+  }
+
+  public static func TestAnEndAndABeginInOneStoryTick() -> Void {
+    TandemVmTestLiveStoryTick.OneChain(2, "ended and begun in a tick: still ten");
   }
 }
 
