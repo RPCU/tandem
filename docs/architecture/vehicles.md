@@ -390,6 +390,40 @@ again`): out and in. The driver of the car our V rides in too: its empty
   (`SendSeat`), so no other game hears of it, and a V of ours beside it does
   not slide to the wheel meanwhile (`NoteDriver`, below). Scenarios (not yet run):
   `seat-new-copy`, and `ride-reseat`, the driver of our ride put out and in.
+  **One seat request at a time** (`TandemSeats.Mount`, `Dismount`, `Settle`;
+  core `puppets::SettleSeat`). The engine does a mount or an unmount 30 to
+  90 ms after it is asked, does nothing for an unmount asked before its mount
+  landed, and may land a mount after its body was taken out: a partner who got
+  out in that moment stood in the car by the engine and on foot by our word,
+  and driven by our controller too the body flew 16 km off
+  (seat-exit-in-wait, 2026-12-24; #1188 mended the script's word alone). So a
+  request is waited for (1 s, then lost) before the next, our controller never
+  goes on a mounted body, and each tick the body is set right against its
+  player's word: taken out of a car it has no seat in, its seat asked for anew
+  when the engine let go of it. The vehicle the engine shows counts, whichever
+  it is (a mount in the car before may land after the next was asked for). Five
+  tries, then its body is built again, once until it has stayed right
+  (`seat stuck`), and it is asked for every 5 s. A body that leaves is taken out
+  by the engine's word too, its last mount waited for (`LeavesSeat`). Mount and
+  unmount a partner's puppet through these only, never `TandemVehicles.Seat`; a
+  train's seat is `Transit.reds`' own. Run in game on round-2 (2026-12-24): the
+  body of 8 partners of 11 was back in the seat every 0.27 s after they got
+  out, put there by its own mind (its behaviour tree's `MountRequest`, engine
+  §13.491). So `TandemVehicles.Unseat` takes that request off
+  (`ForgetMount`), `Settle` again each tick its player's word is on foot; and
+  whatever puts it back, the second mount nobody asked for within a second of
+  standing on foot ends it: its body is built again (`seat stuck`,
+  `puppets::kSeatBack`). The clearing ran in game: 0 of 10 bodies put back, 2
+  of 5 without (seat-exit-ways, 2026-12-24).
+  **On its feet** (`TandemPuppetDriving.OnFoot`, core `puppets::FootStep`):
+  after a seat the game's own movement controller may stay on the body, and
+  the engine drops ours without a word: 5 partners of those 15 stood frozen
+  until they left, while the log said "movement controller back (true)". So
+  the body's one slot is read (`TandemNative.BodyDriver`): not ours 1 s after
+  it stood up, ours is handed over once more; then a new body (`seat stuck`)
+  from 1.5 s on out of our V's view, by 2.5 s in it. "stands on foot, our
+  controller on its body" is the line to wait for. Its stance, left a
+  vehicle's by its mind, is set right meanwhile. Not yet run in game.
   **Seated from afar** (`HideLate`): a player respawning into a partner's
   car, or taking a scene ride's seat, from more than 25 m away gets a loading
   screen; its game says no pose meanwhile, and the last one, standing, stuck

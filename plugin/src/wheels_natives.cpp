@@ -777,6 +777,25 @@ struct TandemPuppetRules : Red::IScriptable {
     return puppets::KeepsBody(mirror, controlled, mounted, inWorkspot, busy);
   }
   static bool ArrivalDue(float arrivalAt, float now) { return puppets::ArrivalDue(arrivalAt, now); }
+  // puppets::SettleSeat, its answer in one number: the request on its way (0
+  // none, 1 in, 2 out), + 4 x what to do (0 nothing, 1 take it out, 2 ask for
+  // its seat anew, 3 build its body again), + 16 where its word has it for a
+  // second, + 32 x the tries so far.
+  static std::int32_t SettleSeat(std::int32_t want, std::int32_t seen, std::int32_t flight,
+                                 float since, std::int32_t tries, bool rebuilt) {
+    const auto step =
+        puppets::SettleSeat(static_cast<puppets::SeatWant>(std::clamp(want, 0, 3)),
+                            static_cast<puppets::SeatSeen>(std::clamp(seen, 0, 2)),
+                            static_cast<puppets::SeatFlight>(std::clamp(flight, 0, 2)), since,
+                            std::max(tries, 0), rebuilt);
+    return static_cast<std::int32_t>(step.flight) + 4 * static_cast<std::int32_t>(step.act) +
+           (step.steady ? 16 : 0) + 32 * step.tries;
+  }
+  // puppets::FootStep: 0 nothing, 1 hand our controller over again, 2 build
+  // its body again, 3 it stands, moved by us.
+  static std::int32_t FootStep(bool ours, float since, bool again, bool inView) {
+    return static_cast<std::int32_t>(puppets::FootStep(ours, since, again, inView));
+  }
   static bool SeatPoseLate(std::uint64_t posed, std::uint64_t seatPosed, float since) {
     return puppets::SeatPoseLate(posed, seatPosed, since);
   }
@@ -1269,6 +1288,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
   RTTI_METHOD(ControllerDue);
   RTTI_METHOD(KeepsBody);
   RTTI_METHOD(ArrivalDue);
+  RTTI_METHOD(SettleSeat);
+  RTTI_METHOD(FootStep);
   RTTI_METHOD(SeatPoseLate);
   RTTI_METHOD(ColliderOff);
   RTTI_METHOD(EnterMove);

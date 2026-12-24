@@ -124,6 +124,11 @@ public abstract class VmStubsPuppets {
     return true;
   }
 
+  // Ours, unless a test says whose ("driver": 0 none, 2 + the game's type).
+  public static func TandemNative_BodyDriver(entity: ref<Entity>) -> Int32 {
+    return StrLen(TandemVmGetStr("driver")) > 0 ? StringToInt(TandemVmGetStr("driver"), 1) : 1;
+  }
+
   public static func TandemNative_TakeSnap(player: Uint32) -> Bool {
     TandemVmSetInt("snapsAsked", TandemVmGetInt("snapsAsked") + 1);
     return false;
@@ -194,6 +199,64 @@ public class TandemVmTestPuppets {
     TandemVmEqualStr(TandemVmGetStr("log"), "player 5: arrived, faded in", "faded in, said");
     let shown = (system.Visibility() as VmVisibility).vmLog;
     TandemVmEqualStr(shown[ArraySize(shown) - 1], "-5 arrival", "its arrival's hide lifted");
+  }
+
+  // Out of its seat, the game's own controller left on its body
+  // (seat-exit-ways, 2026-12-24): handed over is not said "back", ours is
+  // handed over once more, then its body is built again.
+  public static func TestFrozenOnFootGetsANewBody() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    VmScene.Player(9104ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let body = VmScene.Npc(9101ul, t"Character.TandemPuppet", new Vector4(0.0, 5.0, 0.0, 1.0));
+    let puppet = system.VmTestPuppet(5u, body);
+    let entities = GameInstance.GetDynamicEntitySystem();
+    TandemVmSetInt("attached", 0);
+    TandemVmSetInt("fallbacks", 0);
+    TandemVmSetStr("driver", "3");
+    puppet.footAt = 10.0;
+    puppet.reattachAt = 10.5;
+    TandemVmSetTime(10.6);
+    TandemPuppetDriving.Attach(puppet, entities);
+    TandemVmAssert(!puppet.controlled, "handed over, not on");
+    TandemVmEqualStr(TandemVmGetStr("log"), "player 5: on foot again, movement controller back (false), the game's own on its body (type 1)", "said as it is");
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+    TandemVmEqualInt(TandemVmGetInt("attached"), 1, "not yet a second");
+    TandemVmSetTime(11.1);
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+    TandemVmEqualInt(TandemVmGetInt("attached"), 2, "handed over again");
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+    TandemVmEqualInt(TandemVmGetInt("attached"), 2, "once");
+    TandemVmSetTime(12.6);
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+    TandemVmAssert(ArrayContains(system.VmTestRebuilds(), 5u), "a new body");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said");
+    TandemVmAssert(puppet.footAt == 0.0, "watched no more");
+    TandemVmSetStr("driver", "");
+  }
+
+  // Ours on its body: said once it has been for a while; mounted again or
+  // seated by its player's word meanwhile, not yet.
+  public static func TestStandsOnFootOnceOursMovesIt() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    VmScene.Player(9104ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let body = VmScene.Npc(9101ul, t"Character.TandemPuppet", new Vector4(0.0, 5.0, 0.0, 1.0));
+    let puppet = system.VmTestPuppet(5u, body);
+    let entities = GameInstance.GetDynamicEntitySystem();
+    puppet.footAt = 10.0;
+    puppet.wantsSeat = true;
+    TandemVmSetTime(13.0);
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+    TandemVmAssert(puppet.footAt == 13.0, "a seat wanted: from the start");
+    puppet.wantsSeat = false;
+    TandemVmSetTime(15.0);
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+    TandemVmAssert(puppet.footAt == 13.0, "not yet");
+    TandemVmSetTime(15.6);
+    TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+    TandemVmEqualStr(TandemVmGetStr("log"), "player 5: stands on foot, our controller on its body", "said");
+    TandemVmAssert(puppet.footAt == 0.0, "watched no more");
   }
 
   // Our V on the puppet's spot: its collider off, said once; on again once
