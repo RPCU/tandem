@@ -54,30 +54,34 @@ if [ "$ours" = "$root/scripts/tandem" ] && [ -z "${TANDEM_REDSCRIPT_VERSIONS:-}"
   fi
 fi
 
+# Each of these once per content too (a check of ours that read none of what
+# changed is not run again).
+kept() { python3 "$root/tools/check-kept.py" "$@"; }
+
 # What scc lets through and the game dies of: a method defined twice.
-python3 "$root/tools/scripts-duplicates.py" "$ours"
+kept scripts-duplicates.py "$ours"
 # And what it lets through and the game misreads: a value-type local read
 # before it was ever set (the VM does not clear it).
-python3 "$root/tools/scripts-uninitialized.py" "$ours"
+kept scripts-uninitialized.py "$ours"
 # And an array intrinsic or a struct field on a call's result: the VM reads
 # some other variable.
-python3 "$root/tools/scripts-temporaries.py" "$ours"
+kept scripts-temporaries.py "$ours"
 # And a function too big for the VM (RunCommand's crash at the next command).
-python3 "$root/tools/scripts-size.py" "$ours"
+kept scripts-size.py "$ours"
 # And a player-facing text that is not in Text.reds (docs/architecture/strings.md).
-python3 "$root/tools/check-strings.py" "$ours"
+kept check-strings.py "$ours"
 # And a co-op menu row that shows the wrong text, or a duplicate entry.
-python3 "$root/tools/menu-check.py" "$ours"
+kept menu-check.py "$ours"
 # And a hook that may run on a job thread and changes script state (heap
 # corruption while a save loads).
-python3 "$root/tools/scripts-threads.py" "$ours"
+kept scripts-threads.py "$ours"
 # And a time read on one clock compared with the other (strand-dogtown's
 # stranded check, armed on engine time, ticked on sim time).
-python3 "$root/tools/scripts-clocks.py" "$ours"
+kept scripts-clocks.py "$ours"
 # And a record's debug name read (empty without CET), or our name table stale.
-[ "$ours" != "$root/scripts/tandem" ] || python3 "$root/tools/record-names.py"
+[ "$ours" != "$root/scripts/tandem" ] || kept record-names.py
 # And a function or a TweakDB record of ours that exists nowhere (CI has no scc).
-[ "$ours" != "$root/scripts/tandem" ] || python3 "$root/tools/scripts-refs.py"
+[ "$ours" != "$root/scripts/tandem" ] || kept scripts-refs.py
 
 # True when an ancestor process holds the build lock (flock ... task deploy):
 # taking it again from here would wait forever.

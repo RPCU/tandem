@@ -1684,6 +1684,12 @@ same), then pass on a rerun. Since 2026-11-19:
   scripts:check, 81 s on a loaded laptop, for each game started before): a
   pass is kept 12 h in `~/.cache/tandem/checks-passed`, by a hash of every
   file those checks read; `TANDEM_CHECKS=always` checks again.
+- Each script and scenario check (`strings:check`, `threads:check`,
+  `clocks:check`, `logic:check`, `names:check`…, alone or in
+  `scripts:check`) goes through `tools/check-kept.py`: one that passed is not
+  run again, in any work tree, until something it read changes. What it read
+  is watched as it runs (files, folders, paths looked for, our modules), not
+  listed by hand. A failure is never kept.
 - `scripts:check` itself keeps a pass 12 h with its bundle
   (`~/.cache/tandem/scripts-passed`), under a hash of all it read (that same
   list, the scenarios, the pilot, the reference scripts, whose mods): the

@@ -95,7 +95,7 @@ class Func:
                 self.types[m.group(1)] = re.sub(r"^w?ref<(\w+)>$", r"\1", m.group(2))
         self.returns_float = returns == "Float"
         self.returns = re.sub(r"^w?ref<(\w+)>$", r"\1", returns or "")
-        self.statements = None  # (Clocks.statements)
+        self.statements = self.prepared = None  # (Clocks.statements, prepared)
         self.locals = {}
         self.ltypes = {}  # local -> its class
 
@@ -399,6 +399,15 @@ class Clocks:
             f.statements = list(self.split(f))
         return f.statements
 
+    def prepared(self, f):
+        """f's statements, each with its words, its place and its calls (where
+        in it, their arguments): the same on every pass of run()."""
+        if f.prepared is None:
+            f.prepared = [(st, [t[1] for t in st], f"{rel(f.path)}:{f.start + st[0][2] - 1}",
+                           [(k, args(st, k + 1)) for k, t in enumerate(st[:-1]) if t[0] == "word" and st[k + 1][1] == "("])
+                          for st in self.statements(f)]
+        return f.prepared
+
     def split(self, f):
         cur = []
         for t in f.body:
@@ -427,10 +436,9 @@ class Clocks:
             changed = False
             for f in self.funcs:
                 f.locals, f.ltypes = {}, {}
-                for st in self.statements(f):
-                    self.note_local(f, st)
-                    where = f"{rel(f.path)}:{f.start + st[0][2] - 1}"
-                    words = [t[1] for t in st]
+                for st, words, where, calls in self.prepared(f):
+                    if words[0] in ("let", "for"):
+                        self.note_local(f, st)
                     # let x[: Float] = expr
                     if words[0] == "let" and "=" in words:
                         e = words.index("=")
@@ -457,10 +465,8 @@ class Clocks:
                         if c and self.func_clock.get(f) != c:
                             self.func_clock[f] = c if f not in self.func_clock else self.func_clock[f]
                             changed = True
-                    for k, t in enumerate(st):
-                        if t[0] != "word" or k + 1 >= len(st) or st[k + 1][1] != "(":
-                            continue
-                        call_args = args(st, k + 1)
+                    for k, call_args in calls:
+                        t = st[k]
                         if t[1] == "ArrayPush" and len(call_args) == 2:
                             names = [x[1] for x in call_args[0]]
                             fld = names[2] if names[:2] == ["this", "."] and len(names) == 3 else None
