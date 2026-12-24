@@ -682,19 +682,32 @@ on_port() {
   [ "$port" = 27450 ] || [ -z "$host_mode" ] || [ -n "$given" ] || printf '%s\n' --port "$port"
 }
 
-# tandem reads (and removes) tandem.cmd twice a second while in a game.
+# For the game machine's shell, in the game's folder: tandem_cmd TRIES [new]
+# gives the game the command on its input and waits (TRIES looks, 0.05 s
+# apart) until its game thread took it: the log's "command: …" line. (Not
+# the file gone: a thread of the plugin's takes the file within 20 ms and
+# keeps the command until the game thread asks, #1097. A frozen game, or
+# one on its title screen, seemed to take every command: coop-menu-walk,
+# 2026-12-24.) One at a time: it waits for the last one's file to go;
+# with `new`, one still there means the game takes none. Written aside and
+# renamed, or one created but not yet written is taken as an empty command.
+# shellcheck disable=SC2016 # (expanded there)
+cmd_fn='tandem_cmd() { local f=red4ext/plugins/tandem/tandem.cmd t l s i; t=$(head -n 1 | sed "s/[ \r]*\$//"); \
+  for i in $(seq 1 100); do [ -e "$f" ] || break; sleep 0.05; done; if [ -e "$f" ] && [ -n "$2" ]; then return 1; fi; \
+  l=$(ls -t red4ext/logs/tandem-*.log 2>/dev/null | head -1); s=$(stat -c %s "$l" 2>/dev/null || echo 0); \
+  printf "%s\n" "$t" > "$f.new" && mv -f "$f.new" "$f"; \
+  for i in $(seq 1 "$1"); do if [ ! -e "$f" ]; then \
+    if [ "$(stat -c %s "$l" 2>/dev/null || echo 0)" -lt "$s" ]; then return 0; fi; \
+    if tail -c "+$((s + 1))" "$l" 2>/dev/null | grep -F "] command: $t" >/dev/null; then return 0; fi; fi; sleep 0.05; done; return 1; }; '
+
 cmd() {
   running || {
     echo "the game is not running" >&2
     exit 1
   }
-  # One at a time: wait until tandem took the previous one (and this one;
-  # up to 30 s, as a command that starts a loading screen is taken only once
-  # the world runs again). Written aside and renamed: tandem polls the file
-  # and took one created but not yet written as an empty command.
-  printf '%s\n' "$*" | remote "f='$dir/red4ext/plugins/tandem/tandem.cmd'; \
-    for i in \$(seq 1 100); do [ -e \"\$f\" ] || break; sleep 0.05; done; cat > \"\$f.new\" && mv -f \"\$f.new\" \"\$f\"; \
-    for i in \$(seq 1 600); do [ -e \"\$f\" ] || exit 0; sleep 0.05; done; echo 'not taken (in a game?)' >&2; exit 1"
+  # (Up to 30 s: a command that starts a loading screen is taken only once
+  # the world runs again.)
+  printf '%s\n' "$*" | remote "$cmd_fn cd '$dir' && tandem_cmd 600 || { echo 'not taken (in a game?)' >&2; exit 1; }"
   echo "sent: $*"
 }
 
@@ -1259,7 +1272,7 @@ deploy() {
 
 # Which game this is, for tools/scenario.sh and tools/sweep.sh (eval).
 where() {
-  printf '%s=%q\n' instance "$instance" dir "$dir" port "$port" cache "$cache" mark "$mark" scoped "$scoped" pids_fn "$pids_fn" run_log "$run_log"
+  printf '%s=%q\n' instance "$instance" dir "$dir" port "$port" cache "$cache" mark "$mark" scoped "$scoped" pids_fn "$pids_fn" run_log "$run_log" cmd_fn "$cmd_fn"
 }
 
 # The newest run's log, its files oldest first: a log of 10 MB rotates
@@ -1284,10 +1297,7 @@ log_healthy() {
 # is removed, never left for a later start to take.
 answers() {
   running || return 1
-  remote "f='$dir/red4ext/plugins/tandem/tandem.cmd'; \
-    for i in \$(seq 1 100); do [ -e \"\$f\" ] || break; sleep 0.05; done; [ -e \"\$f\" ] && exit 1; \
-    printf 'test query world\n' > \"\$f.new\" && mv -f \"\$f.new\" \"\$f\"; \
-    for i in \$(seq 1 200); do [ -e \"\$f\" ] || exit 0; sleep 0.05; done; rm -f \"\$f\"; exit 1"
+  echo 'test query world' | remote "$cmd_fn cd '$dir' && tandem_cmd 200 new || { rm -f red4ext/plugins/tandem/tandem.cmd; exit 1; }"
 }
 
 # The game runs and plays: its log says so, or else it takes a command.

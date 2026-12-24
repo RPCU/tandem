@@ -163,7 +163,7 @@ game=tools/game.sh
 host=${GAME_HOST:-anya}
 # Which game: instance, dir, port, cache (the local folder of its mock
 # players' logs), scoped (stop only its own mock players).
-instance='' dir='' port='' cache='' scoped='' run_log=''
+instance='' dir='' port='' cache='' scoped='' run_log='' cmd_fn=''
 where=$($game where) || exit 2
 eval "$where"
 export GAME_DIR=$dir TANDEM_PEER_OF=$instance
@@ -1129,10 +1129,15 @@ answer_choices() {
 # only while a command is not taken (Space on the menu itself would pick).
 on_menu=''
 menu_up() {
-  local i f="$dir/red4ext/plugins/tandem/tandem.cmd"
+  local i
+  # 2.51 opens a first main menu under the loading screen and closes it for
+  # its title screen 3 to 4.5 s later (ten starts of ten, 2026-12-24): a
+  # command taken by that one was lost with it (coop-menu-walk). Waited for,
+  # 10 s at most (Load Begone shows no title screen).
+  [ -n "$on_menu" ] || await 'coop: main menu closed' 10 >/dev/null || true
   on_menu=1
   for i in 1 2 3 4 5 6; do
-    printf 'coop status\n' | remote "cat > '$f.new' && mv -f '$f.new' '$f'; for i in \$(seq 1 100); do [ -e '$f' ] || exit 0; sleep 0.05; done; exit 1" && return 0
+    echo 'coop status' | remote "$cmd_fn cd '$dir' && tandem_cmd 100" && return 0
     note "the title screen holds the main menu: Space ($i)"
     $game key 57 >/dev/null 2>&1 || true
     sleep 3

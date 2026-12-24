@@ -34,6 +34,8 @@ game() { # NAME: a game's side: its commands taken, their lines said
     }
     text=$(<"$cmd")
     rm -f "$cmd"
+    # (Frozen: the plugin's thread takes the file, the game never the command.)
+    while [ -e "$box/$me.frozen" ]; do sleep 0.05; done
     line "command: $text"
     case $text in
     'test reset') sleep 1 && line '[script] test reset: ready (on foot, at the test field)' ;;
@@ -190,6 +192,17 @@ mark
 pmark
 car_apart near 10 1
 S
+# A game whose thread stands still takes no command, though the file goes.
+sc frozen - <<S
+ensure host
+cmd test say watchdog: game thread silent
+touch "$box/a.frozen"
+\$game healthy && fail 'a frozen game was called healthy'
+rm "$box/a.frozen"
+sleep 0.5
+cmd test say watchdog: game thread back
+\$game healthy
+S
 check() { # NAME WANT-REGEX... : the run's output has each
   local name=$1 want got
   shift
@@ -223,6 +236,7 @@ check before-staged '^  STAGING FAILED \('
 check not-there 'FAIL: staging: ours V does not stand at 10 20 30: 40.0 m off' '^  STAGING FAILED \('
 check rotated 'ok: a last word' '^  PASS \('
 check rotated-reject 'FAIL: unexpected: .*a bad word' '^  FAILED \('
+check frozen '^  PASS \('
 check pair 'partner \(while ours reset\): .*test reset: ready' '^  PASS \('
 # The partner not readied (it takes nothing early): all of it again, as before.
 TANDEM_PARTNER_EARLY=0 check pair '^  partner: .*test reset: ready' '^  PASS \('
@@ -230,7 +244,7 @@ check pair-car 'car_apart near: player 1.s car here 10.00 20.00 30.00, on the pa
 echo '55.00 20.00 30.00' >"$box/c.car"
 check pair-car 'FAIL: car_apart near: player 1.s car stands 45.0 m apart on the two games \(limit 10 m\)' '^  FAILED \('
 rm "$box/c.car"
-[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL4 PASS7 STAGING4 ' ] || {
+[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL4 PASS8 STAGING4 ' ] || {
   echo "tools_scenario: run-times.tsv:"
   cat "$HOME/.cache/tandem/run-times.tsv"
   exit 1
