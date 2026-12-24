@@ -52,7 +52,9 @@ expect 'hud: layout below the holocall \(compact\) at [0-9.]+ [0-9.]+, HUD [0-9]
 # Not hung up: that would break the link too, and the list with it. The call
 # closes by itself (30 s with its choices up), the link stays.
 expect "holocall: the call with $name closed, the link stays" 40
-expect 'hud: layout under the health bar \(full\)' 10
+# Asked anew: the line from before the call says the same.
+mark
+await_report 10 'hud: layout under the health bar \(full\)' presence report
 cmd presence hud holocall off
 query rects hud rects
 [[ $rects =~ (^|\|)name[0-9]+\ [0-9] ]] || fail "the linked partner's name is not on the list ($rects)"
