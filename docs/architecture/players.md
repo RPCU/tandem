@@ -273,22 +273,27 @@ other the plain `holstered_default`; a group our V's state gives no keys
 for sends the plain arms (fallback `arms look`). A change of arms at a
 ripperdoc is a change of look: the puppet is built again with it
 (`puppets::RelookStep`). Drawn: the cyberware's weapon item in the puppet's
-hand brings arms and hands of its own, and once it is in the hand the
-puppet's own arms (its look's components named `a0_…`, `right_arm`,
-`left_arm` and the nails, `puppets::ArmsPart`) are switched off, looked at
-again each second (parts dressed later, a body built again), and those
-it switched off (only those: one the look had off stays off) on again
-once the hand holds something else (`puppets::ArmsStep`, `Arms.reds`), as
-photo mode takes V's holstered arms off once the cyberware's show
-(`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`). Lines:
-`arms: player N's own arms hidden, RECORD drawn in its hand: K parts
-(names)`, `… shown again: …`. The drawn arms keep photo mode's limits: a
-jacket's sleeves show over them, and the skin tone is the item's.
-Glamdoc's arm colours are one pair per game, the renderer's: a partner's
-styled arms are drawn in our V's colours. Scenario `pair-arms`: a close-up
-of each arm, drawn and put away, before any fight; a line missing is judged
-once every arm has its pictures. The launcher is drawn only while its button
-is held (`launcher.pilot`).
+hand brings arms and hands of its own, whose meshes the engine puts on the
+body's own list of components, named as its own are. The puppet's own arms
+(its look's: the plain arms, the holstered cyberware's, `TandemArms.Kind`
+
+1. are switched off only once the item's hands are seen there, twice 0.25 s
+   apart, looked at again each second, and on again as soon as those are not
+   seen or the hand holds something else (`TandemArms.Drive`,
+   `puppets::ArmsStep`); no hands of the item's in 5 s: its own stay
+   (fallback `arms look`). Until 2026-12-24 the item's were switched off with
+   its own: empty sleeves (`pair-arms`, 10:27). Photo mode takes V's holstered
+   arms off the same way, once the cyberware's show
+   (`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`). Lines:
+   `arms: player N's own arms hidden, RECORD drawn in its hand: K parts
+(names)`, `… shown again: …`; `test query arms` counts what shows. The drawn arms keep photo mode's limits: a
+   jacket's sleeves show over them, and the skin tone is the item's.
+   Glamdoc's arm colours are one pair per game, the renderer's: a partner's
+   styled arms are drawn in our V's colours. Scenario `pair-arms`: a close-up
+   of each arm, drawn and put away, before any fight; a line missing is judged
+   once every arm has its pictures. The launcher is drawn only while its button
+   is held (`launcher.pilot`). What shows is counted, not what we switched:
+   drawn, the item's hands and none of its own; put away, its own alone.
 
 ## Open problems
 

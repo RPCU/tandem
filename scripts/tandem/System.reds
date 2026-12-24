@@ -46,6 +46,12 @@ public class TandemPuppet {
   public let armsCheckAt: Float;
   // The parts we switched off (only those are switched on again).
   public let armsOff: array<CName>;
+  // The arm cyberware in its hand, since when none of its hands was seen,
+  // the looks in a row that found them, and that they are missing, said.
+  public let armsDrawn: TweakDBID;
+  public let armsDrawnAt: Float;
+  public let armsSeen: Int32;
+  public let armsMissing: Bool;
   // Asks refused in a row (the body not there yet): asked again sooner.
   public let armRefused: Int32;
   // (a puppet) how many times a taken ask was looked at again since.

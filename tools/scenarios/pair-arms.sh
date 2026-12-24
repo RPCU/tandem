@@ -42,6 +42,26 @@ look_says() {
   missed+=("$arm, $who: $pattern")
   return 1
 }
+# arms_show WANT SECS: what is there to see of the partner's arms on our
+# screen (`test query arms`: its own parts, the drawn item's hands), asked
+# until it is WANT; what it stays at is kept for the round's end. A log line
+# says what we did: with every one of them said, the sleeves were empty
+# (10:27, 2026-12-24).
+arms_show() {
+  local want=$1 secs=$2 start=$SECONDS on_it=''
+  while :; do
+    query on_it arms
+    if grep -qE -- "$want" <<<"$on_it"; then
+      echo "  ok: the partner's arms show: $on_it"
+      return 0
+    fi
+    ((SECONDS - start < secs)) || break
+    sleep 0.3 # settle: asked again, no line says a mesh is drawn
+  done
+  note "NOT SHOWN within $secs s: $want, seen '$on_it'"
+  missed+=("$arm, its arms on our screen: '$on_it', not $want")
+}
+drawn_arms=0
 # The partner's arm cyberware ARM (RECORD, item type TYPE; its holstered
 # arms group GROUP) on its puppet: drawn, then put away, a close-up each.
 arm_look() {
@@ -58,12 +78,20 @@ arm_look() {
     # Drawn only while its button is held: the pilot holds it 12 s, then
     # puts it away unfired (launcher.pilot).
     pause 3 # settle: our copy's new body standing before the launcher comes out; no line says when it is dressed
-    pgame pilot run tools/pilot/routines/launcher.pilot >"$out/pilot-partner-launcher.log" 2>&1 &
+    # (On keys: the gadget button is the middle mouse button, the weapon
+    # button Alt, r6/config/inputUserMappings.xml; the pilot binds neither.)
+    pgame pilot run tools/pilot/routines/launcher.pilot --keys rb=mouse2,y=alt >"$out/pilot-partner-launcher.log" 2>&1 &
     holding=$!
   fi
   # Hidden at once, or (the body not dressed yet then) when looked at again.
   look_says ours "arms: player [0-9]+'s own arms hidden(, $record drawn in its hand| again): [0-9]+ parts" "$([ -n "$holding" ] && echo 8 || echo 30)" || true
   pause 2 # settle: the rebuilt body dressed and the weapon item's meshes streamed in before the picture; no line says when
+  # Hands to see, the item's, and none of its own under them; then the
+  # occasion: the arm was in its hand.
+  arms_show "^$record own 0 hands [1-9]" 4
+  query in_hand arms
+  # shellcheck disable=SC2154 # (set by query)
+  [[ $in_hand != "$record "* ]] || drawn_arms=$((drawn_arms + 1))
   closeup "pair-arms-$arm-drawn"
   if [ -n "$holding" ]; then
     wait "$holding" || note "partner pilot (launcher): $(tail -2 "$out/pilot-partner-launcher.log" | tr '\n' ' ')"
@@ -71,6 +99,7 @@ arm_look() {
   pcmd test arms holster
   look_says ours "arms: player [0-9]+'s own arms shown again: " 15 || true
   pause 2 # settle: the holster's animation done before the picture; no line says when
+  arms_show '^none own [1-9][0-9]* hands 0 other 0$' 4
   closeup "pair-arms-$arm-holstered"
 }
 strikes=0
@@ -135,8 +164,9 @@ pcmd god on
 arm_look launcher Items.ProjectileLauncher Cyb_Launcher holstered_launcher
 cmd god off
 pcmd god off
+happened "$drawn_arms" 'arm cyberware drawn in the hand of the partner on our screen'
 if [ ${#missed[@]} -gt 0 ]; then
-  fail "the arms' looks: ${#missed[@]} line(s) never said ($(printf '%s; ' "${missed[@]}")); the pictures are in $out"
+  fail "the arms' looks: ${#missed[@]} line(s) never said or arms not shown ($(printf '%s; ' "${missed[@]}")); the pictures are in $out"
 fi
 arm_pair mantis Items.MantisBlades Cyb_MantisBlades
 arm_pair gorilla Items.StrongArms Cyb_StrongArms
