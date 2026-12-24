@@ -16,29 +16,65 @@ pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 note "the partner is player $pid"
 cmd god on
 pcmd god on
-# Our car, then our V to its front passenger's seat and the partner at its
-# wheel (lend: crew, tandem.ini's default).
+# The partner takes the wheel of our standing car (lend: crew, tandem.ini's
+# default), then our V gets in beside it. In that order: alone in the
+# passenger's seat of a car no partner drove, our V is slid to its free wheel
+# by the game (3.7 s after it sat, 2026-12-24 21:20:32), and the seat is taken.
 take_car
 {
   echo 'limit 30'
   echo 'needs veh == 1'
   echo 'act exit'
   echo 'until veh == 0 timeout 12'
-  echo 'act mount seat_front_right'
-  echo 'until veh == 1 timeout 12'
 } >"$out/host-aside.pilot"
 pilot "$out/host-aside.pilot"
+pause 3 # settle: the engine's way out over, our V on its feet beside its door
+query here position
 query car summons ours
-pat "$(awk -v c="$car" 'BEGIN { split(c, p, " "); printf "%.2f %.2f %.2f 0", p[1] - 3, p[2], p[3] + 0.3 }')"
+# 4 m from the car on its side away from our V, which would be in the way,
+# facing it.
+pat "$(awk -v c="$car" -v h="$here" 'BEGIN { split(c, p, " "); split(h, q, " "); dx = p[1] - q[1]; dy = p[2] - q[2]; d = sqrt(dx * dx + dy * dy); if (d < 0.1) { dx = -1; dy = 0; d = 1 }; dx /= d; dy /= d; printf "%.2f %.2f %.2f %.1f", p[1] + dx * 4, p[2] + dy * 4, q[3] + 0.3, atan2(dx, -dy) * 45 / atan2(1, 1) }')"
+pcar=none
+for _ in $(seq 1 30); do
+  pquery pcar car player 1
+  if awk -v a="$car" -v b="$pcar" 'BEGIN { if (split(a, p, " ") < 3 || split(b, q, " ") < 3) exit 1; exit !((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2 < 1) }'; then break; fi
+  pcar="none there ($pcar)"
+  sleep 1
+done
+[[ $pcar != none* ]] || fail "not staged: our car (at $car) has no copy in its place on the partner's game within 30 s: $pcar"
+pquery pthere position
+awk -v a="$here" -v b="$pthere" 'BEGIN { split(a, p, " "); split(b, q, " "); d = q[3] - p[3]; exit !(d < 1.5 && d > -1.5) }' ||
+  fail "not staged: the partner stands at $pthere, not at our V's height ($here)"
+query free mounted
+[ "$free" = none ] || fail "not staged: our V is in a car again ($free), its wheel may be taken"
+# (Turned to the car: at eye level the look passes over a low one's roof.)
 {
-  echo 'limit 30'
+  echo 'limit 40'
   echo 'needs veh == 0'
+  echo 'act equip holster'
+  echo 'wait 1'
+  echo 'act target vehicle 8'
+  echo 'check tid != 0'
+  echo 'act look target 9'
+  echo 'wait 0.8'
   echo 'act mount'
   echo 'until veh == 1 and seat == driver timeout 12'
 } >"$out/partner-wheel.pilot"
-pgame pilot run "$out/partner-wheel.pilot" >"$out/pilot-partner-wheel.log" 2>&1 ||
+if ! pgame pilot run "$out/partner-wheel.pilot" >"$out/pilot-partner-wheel.log" 2>&1; then
+  if grep -qE 'FAIL at .*(no vehicle in view|tid)' "$out/pilot-partner-wheel.log"; then
+    fail "not staged: the partner does not look at our car ($out/pilot-partner-wheel.log)"
+  fi
   fail "the partner did not take our car's wheel ($out/pilot-partner-wheel.log)"
+fi
 await_value hdriver '~' ' seat_front_left ' 30 mounted player "$pid"
+{
+  echo 'limit 30'
+  echo 'needs veh == 0'
+  echo 'act mount seat_front_right'
+  echo 'until veh == 1 timeout 12'
+} >"$out/host-beside.pilot"
+pilot "$out/host-beside.pilot"
+await_value hseat '~' ' seat_front_right ' 10 mounted
 reject 'garage: .*refused'
 pause 2 # settle: the seat's entry over before the drive; no line says it
 cmd vehicle ride record 30
