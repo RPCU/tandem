@@ -14,6 +14,9 @@ expect 'time: our V slowed to 0\.0[0-9]*, our world with it .in another V.s bubb
 mark
 from=$SECONDS
 pgame stop >/dev/null 2>&1 || true
+# Its game is gone: nothing of it to check at the end.
+# shellcheck disable=SC2034 # (tools/scenario.sh partner_checks reads it)
+partnered=''
 expect "time: player $pid's bubble ended here: nothing heard of its V for a second" 10
 expect 'time: our V back to its own speed after [0-9]' 2
 note "our world ran again $((SECONDS - from)) s after its game was told to stop"
