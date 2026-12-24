@@ -1613,6 +1613,12 @@ same), then pass on a rerun. Since 2026-11-19:
   scripts:check, 81 s on a loaded laptop, for each game started before): a
   pass is kept 12 h in `~/.cache/tandem/checks-passed`, by a hash of every
   file those checks read; `TANDEM_CHECKS=always` checks again.
+- `scripts:check` itself keeps a pass 12 h with its bundle
+  (`~/.cache/tandem/scripts-passed`), under a hash of all it read (that same
+  list, the scenarios, the pilot, the reference scripts, whose mods): the
+  same files again, from `scripts:test`, a deploy or another work tree, take
+  a second. `TANDEM_CHECKS=always` after installing a mod on the game
+  machine.
 - `task deploy` installs the DLL, scripts and tweaks on the game machine. A
   test `tandem.ini` with `role = host` and `autoload = true` loads the last
   save on its own; run `task peer -- join anya --mode mirror` here.

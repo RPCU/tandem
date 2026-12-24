@@ -118,12 +118,22 @@ ASSIGN = {"=", "+=", "-=", "*=", "/=", "|=", "&="}
 ENGINE = "!"  # a type that is not ours
 
 
+# What needs no look: code up to a comment or a string, a string's text up to
+# its end, an escape or a line's end.
+PLAIN = re.compile(r'[^/"]+')
+QUOTED = re.compile(r'[^"\\\n]+')
+
+
 def mask(text: str) -> str:
     """The text with comments and string contents blanked (same length, same
     lines): what they hold is no code. The expressions of an interpolated
     string, \\(...), are kept."""
     out, i, n = [], 0, len(text)
     while i < n:
+        if m := PLAIN.match(text, i):
+            out.append(m.group())
+            i = m.end()
+            continue
         c = text[i]
         if text.startswith("//", i):
             j = text.find("\n", i)
@@ -139,7 +149,10 @@ def mask(text: str) -> str:
             out.append('"')
             i += 1
             while i < n and text[i] != '"':
-                if text.startswith("\\(", i):
+                if m := QUOTED.match(text, i):
+                    out.append(" " * len(m.group()))
+                    i = m.end()
+                elif text.startswith("\\(", i):
                     depth, j = 0, i + 1
                     while j < n:
                         if text[j] == "(":
@@ -228,16 +241,19 @@ FIELD_DECL = re.compile(
 TOKEN = re.compile(r'"[^"]*"|[A-Za-z_]\w*|\d[\w.]*|->|[-+*/|&=!<>]=|&&|\|\||\S')
 
 
+BRACKETS = {"{}": re.compile(r"[{}]"), "()": re.compile(r"[()]"), "[]": re.compile(r"[\[\]]"), "<>": re.compile(r"[<>]")}
+
+
 def matching(text: str, start: int, open_: str, close: str) -> int:
     """Index after the bracket that closes the one at `start`."""
     depth = 0
-    for i in range(start, len(text)):
-        if text[i] == open_:
+    for m in BRACKETS[open_ + close].finditer(text, start):
+        if m.group() == open_:
             depth += 1
-        elif text[i] == close:
+        else:
             depth -= 1
             if depth == 0:
-                return i + 1
+                return m.end()
     return len(text)
 
 

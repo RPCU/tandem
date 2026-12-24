@@ -95,8 +95,13 @@ class Func:
                 self.types[m.group(1)] = re.sub(r"^w?ref<(\w+)>$", r"\1", m.group(2))
         self.returns_float = returns == "Float"
         self.returns = re.sub(r"^w?ref<(\w+)>$", r"\1", returns or "")
+        self.statements = None  # (Clocks.statements)
         self.locals = {}
         self.ltypes = {}  # local -> its class
+
+
+# A body's braces, its comments and strings taken whole.
+BODY = re.compile(r"""[{}]|//[^\n]*|"(?:\\.|[^"\\])*"?""", re.S)
 
 
 def parse(root):
@@ -106,6 +111,10 @@ def parse(root):
     TYPES.clear()
     for path in sorted(root.rglob("*.reds")):
         lines = path.read_text(errors="replace").splitlines()
+        whole = "\n".join(lines)
+        starts = [0]  # where each line starts in it
+        for line in lines:
+            starts.append(starts[-1] + len(line) + 1)
         cls, depth, pending_cls = None, 0, None
         i = 0
         while i < len(lines):
@@ -123,29 +132,19 @@ def parse(root):
                 owner = pending_cls or (cls if depth >= 1 else None)
                 pending_cls = None
                 # The body: from its brace to the matching one.
-                text = "\n".join(lines[i:])
-                open_at = text.index("{", m.end() if "{" in code[m.end():] else 0)
-                d, j = 0, open_at
-                while j < len(text):
-                    if text[j] == "{":
+                open_at = whole.index("{", starts[i] + (m.end() if "{" in code[m.end():] else 0))
+                d, j = 0, len(whole)
+                for b in BODY.finditer(whole, open_at):
+                    if b.group() == "{":
                         d += 1
-                    elif text[j] == "}":
+                    elif b.group() == "}":
                         d -= 1
                         if d == 0:
+                            j = b.start()
                             break
-                    elif text.startswith("//", j):
-                        j = text.find("\n", j)
-                        if j < 0:
-                            break
-                        continue
-                    elif text[j] == '"':
-                        j += 1
-                        while j < len(text) and text[j] != '"':
-                            j += 2 if text[j] == "\\" else 1
-                    j += 1
-                body = text[open_at + 1:j]
+                body = whole[open_at + 1:j]
                 funcs.append(Func(owner, m.group(1), m.group(2), m.group(3), path, tokens(body), i + 1))
-                i += body.count("\n") + text[:open_at].count("\n") + 1
+                i += body.count("\n") + whole.count("\n", starts[i], open_at) + 1
                 continue
             depth += code.count("{") - code.count("}")
             if depth <= 0:
@@ -395,7 +394,12 @@ class Clocks:
         return clocks.pop()
 
     def statements(self, f):
-        """Token lists of f's statements (split at ; and braces)."""
+        """Token lists of f's statements (split at ; and braces), split once."""
+        if f.statements is None:
+            f.statements = list(self.split(f))
+        return f.statements
+
+    def split(self, f):
         cur = []
         for t in f.body:
             if t[0] == "comment":

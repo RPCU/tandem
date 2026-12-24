@@ -14,7 +14,12 @@
 # Env:   GAME_HOST (anya), GAME_DIR, TANDEM_REDSCRIPT_BASE (the cache),
 #        TANDEM_BUNDLE_OUT (a path: the compiled bundle copied there, for
 #        tools/scripts-test.sh; the game's data: never committed; 0.5.32's),
-#        TANDEM_REDSCRIPT_VERSIONS (default "0.5.32 1.0.5").
+#        TANDEM_REDSCRIPT_VERSIONS (default "0.5.32 1.0.5"),
+#        TANDEM_CHECKS=always (check files that passed before).
+#
+# A pass is kept 12 h with its bundle, under a hash of every file it read
+# (tools/checks-once.sh): the same files again, from here, scripts:test, a
+# deploy or another work tree, are not checked again.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -24,6 +29,28 @@ cache=${XDG_CACHE_HOME:-$HOME/.cache}/tandem
 base=${TANDEM_REDSCRIPT_BASE:-$cache/redscript-base}
 lock=/tmp/tandem-build.lock
 ours=$(cd "${1:-$root/scripts/tandem}" && pwd)
+
+# (Our own tree and both versions only: nothing else is a whole pass.) Beside
+# checks-once.sh's own list: the scenarios and the pilot's routines, which
+# record-names.py reads; the reference scripts scripts-temporaries.py reads;
+# whose mods; Python.
+key() {
+  "$root/tools/checks-once.sh" --key scripts-check.sh "$game" "$(python3 --version)" "$({
+    (cd "$root" && find tools/scenarios tools/pilot -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum)
+    find "$cache/ref/gamescripts/vanilla" "$cache/ref/codeware/scripts" -type f -printf '%p %s %T@\n' 2>/dev/null | LC_ALL=C sort
+  } | sha256sum)"
+}
+passes=$cache/scripts-passed
+before=
+if [ "$ours" = "$root/scripts/tandem" ] && [ -z "${TANDEM_REDSCRIPT_VERSIONS:-}" ]; then
+  before=$(key)
+  pass=$passes/$before.redscripts
+  if [ "${TANDEM_CHECKS:-}" != always ] && [ -n "$(find "$pass" -mmin -720 2>/dev/null)" ]; then
+    [ -z "${TANDEM_BUNDLE_OUT:-}" ] || cp "$pass" "$TANDEM_BUNDLE_OUT"
+    echo "scripts:check: these files passed at $(date -r "$pass" +%H:%M): not checked again (TANDEM_CHECKS=always does)"
+    exit 0
+  fi
+fi
 
 # What scc lets through and the game dies of: a method defined twice.
 python3 "$root/tools/scripts-duplicates.py" "$ours"
@@ -223,6 +250,7 @@ for version in $versions; do
       continue
     fi
     [ -z "${TANDEM_BUNDLE_OUT:-}" ] || cp "$dir/r6/cache/final.redscripts.modded" "$TANDEM_BUNDLE_OUT"
+    built=$dir/r6/cache/final.redscripts.modded
     summary+=("redscript $version: ok, $(grep -c '^\[WARN' "$dir/report" || true) warning(s)")
   else
     # 1.0: ours must say no error, even one the game tolerates (1.0's
@@ -240,4 +268,11 @@ for version in $versions; do
   fi
 done
 [ "$failed" -eq 0 ] || exit 1
+# Kept, unless one of our files changed meanwhile (which was compiled?). The
+# other mods' half of the hash is their copy as refreshed above.
+if [ -n "$before" ] && now=$(key) && [ "${now%-*}" = "${before%-*}" ]; then
+  mkdir -p "$passes"
+  find "$passes" -type f -mmin +720 -delete
+  cp "$built" "$work/passed" && mv "$work/passed" "$passes/$now.redscripts"
+fi
 for line in "${summary[@]}"; do echo "scripts:check: $line"; done
