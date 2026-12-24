@@ -357,6 +357,7 @@ jobs:
             build/windows/plugin/tandem.pdb
             build/windows/plugin/tandem-report.exe
             build/windows/plugin/tandem-report.pdb
+            build/windows/plugin/tandem_reader.dll
           if-no-files-found: error
 
       - uses: ./.github/actions/build-report
@@ -562,6 +563,13 @@ jobs:
       - name: Scenarios wait for log lines the game and the mock player write
         if: ${{ !cancelled() }}
         run: python3 tools/scenarios-patterns.py
+
+      # task tools:test
+      - name: The test tools against folders that answer as games do
+        if: ${{ !cancelled() }}
+        run: |
+          tests/tools_try.sh
+          tests/tools_without_tandem.sh
 
       # task scenarios:check
       - name: Awaited lines no kept log holds are named (the tool's test)

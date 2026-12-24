@@ -16,6 +16,10 @@
 //                         worlduiEntryVisibility, 2 forced hidden)
 //   revive note           the line a downed V reads, how long before it gets
 //                         up by itself, as it is on screen
+//   hud game              the game's own widgets the list yields to, as they
+//                         are drawn (not what `presence hud` forces): "call
+//                         HOW|boss HOW|choices HOW", HOW hidden, or shown
+//                         LEFT TOP RIGHT BOTTOM
 //   hud rects             the down line's text and the party list's, as
 //                         laid out: "NAME LEFT TOP RIGHT BOTTOM", "|"
 //                         between; the bar's in its own widget's units
@@ -23,6 +27,7 @@
 //                         is drawn (not the blackboard, which asks for one):
 //                         hidden, or "shown LEFT TOP RIGHT BOTTOM: TITLE"
 //   hour                  the game's hour of the day, 0 to 23
+//   phone open            yes: the phone's contact list is on screen
 //   stamina               our V's stamina, percent (2 decimals)
 //   dilation              yes: time dilation is on in our game (a
 //                         Sandevistan, a deflect's bullet time), else no
@@ -221,6 +226,8 @@ public class TandemTestQuery {
       value = TandemRevive.Restrictions(game);
     } else if Equals(what, "revive") && Equals(arg, "note") {
       value = TandemDownBar.Read();
+    } else if Equals(what, "hud") && Equals(arg, "game") {
+      value = TandemPartyHud.GameWidgets();
     } else if Equals(what, "hud") && Equals(arg, "rects") {
       let presence = TandemPresenceSync.Of(game);
       let hud = IsDefined(presence) ? presence.Hud() : null;
@@ -229,6 +236,9 @@ public class TandemTestQuery {
       }
     } else if Equals(what, "popup") {
       value = TandemTestPopup.Shown();
+    } else if Equals(what, "phone") && Equals(arg, "open") {
+      let board = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UI_ComDevice);
+      value = IsDefined(board) && board.GetBool(GetAllBlackboardDefs().UI_ComDevice.ContactsActive) ? "yes" : "no";
     } else if Equals(what, "hour") {
       value = s"\((TandemWorld.GameSeconds(game) % 86400) / 3600)";
     } else if Equals(what, "stamina") {
