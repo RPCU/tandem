@@ -1337,6 +1337,17 @@ Float:2.6`. `vm list WORD`: their names.
   shrinks. Two of them are the game's own text for an EntityID (`dynamic:
 '5002'`), one a record's name nothing here knows; the rest stop at what the
   scene (`scene.py`, `things.py`) does not answer as the test's fakes want.
+- `fall --test`, `fall --late MS`, `street X Y Z [--late MS]`
+  (`physx.py`, `street.py`): a V's capsule (0.35 m, 1.80 m, a step of 0.35)
+  in the game's own PhysX (3.4.3), on a floor or on the world's collision there
+  (`tools/archive/ground.py`), the ground as late as asked; `street` then
+  walks it 4 m each way. A ground up to some 0.37 s late lifts V back on it
+  (65 to 70 cm fallen), a later one lets it through for good, at 30, 60 and
+  120 fps. At -1082.18 2031.48 V stands at 13.174 (`spots-ground.tsv`: 13.17).
+  Reads the game's `PhysX3*_x64.dll` and `PxFoundation_x64.dll` from
+  `.cache/re/v2.51/dll/`; `street` also what `task re:ground` does. Not in
+  it: what the game wraps around PhysX (its own locomotion, its gravity, a V
+  held while its place loads), entities' collision, vehicles.
 - **Natives of plugins** (Codeware's, ours, other mods'): `stubs.py` declares
   them from the bundle as the loader is about to check it (242 classes, 2,302
   methods); an answer is given by name, else it is the type's empty value.
