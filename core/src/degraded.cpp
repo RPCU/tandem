@@ -117,6 +117,9 @@ constexpr Info kCatalogue[] = {
      "a body's ragdoll was not read or laid: its copy lies as its own ragdoll left it"},
     {"downed pose", Degraded, Fallback,
      "no pose of a downed partner shows it lying: it lies in a workspot of the game's"},
+    {"held back acts", Degraded, Fallback,
+     "one of our own NPCs held back for another game's copy walks, fights or aims on, its brain "
+     "off: kept unseen, its shots dropped"},
     {"limb cut unshared", Degraded, Fallback,
      "an NPC's cut was not of whole limbs: its copies keep the bodies it lost"},
     {"body incomplete", Degraded, Fallback,
