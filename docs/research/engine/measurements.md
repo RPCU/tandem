@@ -154,6 +154,7 @@ which spawns bodies in rows and logs their components.
   seen done before the log ended or it was asked again. The deletions are
   only those that had to wait, not all. [2.5-verified]
 
+  <!-- prettier-ignore -->
   | what | seen | least | half by | 9 of 10 by | longest | no end |
   | --- | --- | --- | --- | --- | --- | --- |
   | a puppet's body asked -> it animates | 202 | 0.06 s | 0.23 s | 1.97 s | 17.06 s | 60 |
