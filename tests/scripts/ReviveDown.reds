@@ -158,28 +158,18 @@ public class TandemVmTestReviveDown {
     TandemVmAssert(!revive.LiesInOurSpot(2u), "her hands hold what she holds again");
   }
 
-  // A copy of a partner's gun on the ground is known by the item itself: our
-  // V's own gun of the same record, dropped beside a lying partner, stays.
+  // A copy of a partner's gun on the ground is known from any other gun there.
   public static func TestAGunAPuppetLetFall() -> Void {
     let kongou = t"Items.Preset_Kongou";
-    let hers = ItemID.CreateFromSeedWithOffset(kongou, 11u, 0);
-    let ours = ItemID.CreateFromSeedWithOffset(kongou, 12u, 0);
-    let given: array<ItemID>;
-    given = TandemWeapons.AddGiven(given, ItemID.None());
-    TandemVmEqualInt(ArraySize(given), 0, "an empty hand is nothing");
-    given = TandemWeapons.AddGiven(given, hers);
-    given = TandemWeapons.AddGiven(given, hers);
-    TandemVmEqualInt(ArraySize(given), 1, "kept once");
-    TandemVmAssert(TandemWeapons.WasGiven(given, hers), "her puppet's own gun: a copy");
-    TandemVmAssert(!TandemWeapons.WasGiven(given, ours), "ours, the same gun: not hers");
-    TandemVmAssert(!TandemWeapons.WasGiven(given, ItemID.CreateFromSeedWithOffset(t"Items.Preset_Unity_Default", 11u, 0)), "another gun of her seed");
-    let i = 20;
-    while i < 28 {
-      given = TandemWeapons.AddGiven(given, ItemID.CreateFromSeedWithOffset(kongou, Cast<Uint32>(i), 0));
-      i += 1;
-    }
-    TandemVmEqualInt(ArraySize(given), 8, "the last eight");
-    TandemVmAssert(!TandemWeapons.WasGiven(given, hers), "the oldest forgotten");
+    let unity = t"Items.Preset_Unity_Default";
+    let none = TDBID.None();
+    TandemVmAssert(TandemWeapons.LetFall(kongou, kongou, none, false, 1.0), "she holds it, her puppet's hand does not: a copy");
+    TandemVmAssert(!TandemWeapons.LetFall(kongou, kongou, kongou, false, 1.0), "the hand still holds hers: somebody else's");
+    TandemVmAssert(!TandemWeapons.LetFall(kongou, none, none, false, 1.0), "she threw it away: hers to give");
+    TandemVmAssert(!TandemWeapons.LetFall(unity, kongou, none, false, 1.0), "another gun");
+    TandemVmAssert(!TandemWeapons.LetFall(kongou, kongou, none, true, 1.0), "the hand is being given it");
+    TandemVmAssert(!TandemWeapons.LetFall(kongou, kongou, none, false, 9.0), "far from her");
+    TandemVmAssert(!TandemWeapons.LetFall(none, none, none, false, 1.0), "nothing");
   }
 
   // Upright poses that go on: her fall has its time, then it lies; up, it is
