@@ -515,11 +515,46 @@ TEST_CASE("revive: what is sent, what is shown of the others") {
 }
 
 TEST_CASE("a downed puppet lies in a workspot only when no pose shows its owner's") {
-  CHECK(revive::DownedPose(revive::kDown, false, false) == revive::kDownedWorkspot);
-  CHECK(revive::DownedPose(revive::kOut, false, false) == revive::kDownedWorkspot);
-  // Its poses show the owner's own death state.
-  CHECK(revive::DownedPose(revive::kDown, true, false) == 0);
-  // Seated: the seat's death animation.
-  CHECK(revive::DownedPose(revive::kDown, false, true) == 0);
-  CHECK(revive::DownedPose(revive::kUp, false, false) == 0);
+  using revive::DownedPose;
+  using revive::kDownedWorkspot;
+  const revive::PoseSeen off{};
+  CHECK(DownedPose(revive::kDown, false, off, 0.f, false) == kDownedWorkspot);
+  CHECK(DownedPose(revive::kOut, false, off, 0.f, false) == kDownedWorkspot);
+  // Seated: the seat's death animation. Up: nothing.
+  CHECK(DownedPose(revive::kDown, true, off, 9.f, false) == 0);
+  CHECK(DownedPose(revive::kUp, false, off, 9.f, true) == 0);
+}
+
+TEST_CASE("a downed puppet whose poses do not come lies all the same") {
+  using revive::DownedPose;
+  using revive::kDownedWorkspot;
+  const auto at = [](const revive::PoseSeen &pose, float downFor, bool lying = false) {
+    return DownedPose(revive::kDown, false, pose, downFor, lying);
+  };
+  // Never one, or none any more, the last one upright: half a second.
+  const revive::PoseSeen never{.stream = true};
+  CHECK(at(never, 0.4f) == 0);
+  CHECK(at(never, 0.5f) == kDownedWorkspot);
+  const revive::PoseSeen stopped{
+      .stream = true, .heard = true, .age = 0.6f, .every = 0.033f, .hips = 1.f};
+  CHECK(at(stopped, 0.4f) == 0);
+  CHECK(at(stopped, 0.6f) == kDownedWorkspot);
+  // A far partner's come once a second: not missing, a fall may come.
+  const revive::PoseSeen far{.stream = true, .heard = true, .age = 0.9f, .every = 1.f, .hips = 1.f};
+  CHECK(at(far, 1.f) == 0);
+  // Upright ones that come: its fall plays in them, then it lies all the same
+  // (a mock player sends a standing V's).
+  const revive::PoseSeen upright{
+      .stream = true, .heard = true, .age = 0.05f, .every = 0.033f, .hips = 0.95f};
+  CHECK(at(upright, 3.f) == 0);
+  CHECK(at(upright, 4.f) == kDownedWorkspot);
+  // Lying in ours, upright poses do not raise it; a downed one takes over,
+  // and goes on when it is the last to come.
+  CHECK(at(upright, 1.f, true) == kDownedWorkspot);
+  const revive::PoseSeen lies{
+      .stream = true, .heard = true, .age = 0.05f, .every = 0.033f, .hips = 0.15f};
+  CHECK(at(lies, 9.f, true) == 0);
+  const revive::PoseSeen held{
+      .stream = true, .heard = true, .age = 20.f, .every = 0.033f, .hips = 0.15f};
+  CHECK(at(held, 9.f, true) == 0);
 }
