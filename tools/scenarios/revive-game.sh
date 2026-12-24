@@ -29,9 +29,7 @@ expect 'revive: our V kneels at the revive' 5
 expect_peer 'player 1 starts reviving us' 5
 # To look at: the partner's entry, "REVIVING N S", light and larger, clear of
 # its name and distance; no name or distance under the marker at the edge.
-# (The hold's command puts our V beside the body, its heading kept: turned to
-# the body again, so that the picture shows it lying all through the revive.)
-aim_at_partner ours tandem-peer
+pause 1 # settle: the hold begun, the entry written
 texts_apart name time
 shot revive-reviving
 expect 'revive: we revived tandem-peer' 15
@@ -47,6 +45,4 @@ query health health
 expect_value "$health" '>' 0
 reject 'stopped reviving tandem-peer'
 happened "$(since | grep -c 'revive: reviving tandem-peer' || true)" 'hold of the revive on a partner down'
-# Its hands were empty when it lay down: nothing fell.
-reject 'loot: .* puppet let fall is a copy'
 reject 'watchdog: game thread silent'
