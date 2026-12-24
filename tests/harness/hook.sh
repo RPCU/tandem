@@ -33,9 +33,24 @@ fg_tell() {
   fg_tell pmark 'mark partner'
   fg_tell expect_degraded 'degraded "$1"'
 }
+# fg_source WHERE NAME...: the log these helpers look in. (A bare
+# `since | grep` has none: the fake game pairs the two by their shell.)
+fg_source() {
+  local where=$1 name
+  shift
+  for name in "$@"; do
+    declare -F "$name" >/dev/null || continue
+    eval "fg_from_$(declare -f "$name")"
+    eval "$name() { local -x FAKEGAME_SOURCE=\${FAKEGAME_SOURCE:-$where}; fg_from_$name \"\$@\"; }"
+  done
+}
+fg_source ours expect await await_report
+fg_source partner expect_partner pawait await_preport
+fg_source peer expect_peer
+fg_source peer2 expect_peer2
 tail() {
   case ${*: -1} in
-  *peer*.log) [ -n "${FAKEGAME_NOWISH:-}" ] || fgc read peer "${*: -1}" "$(($(sed -n 's/.*-n +\([0-9]*\).*/\1/p' <<<"$*") - 1))" ;;
+  *peer*.log) [ -n "${FAKEGAME_NOWISH:-}" ] || fgc read peer "${*: -1}" "$(($(FAKEGAME_NOWISH=1 sed -n 's/.*-n +\([0-9]*\).*/\1/p' <<<"$*") - 1))" ;;
   esac
   command tail "$@"
 }

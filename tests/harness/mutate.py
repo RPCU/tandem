@@ -9,7 +9,8 @@ The kinds, and what is wanted of the scenario:
   mute      takes every command, says none of its lines  fails
   missing   one line a bare look reads never comes       fails (a run a line)
   old       it was said before the scenario only         fails (a run a line)
-  empty     one query answers nothing                    fails (a run a query)
+  empty     one query answers nothing                    fails (a run a query,
+            but for one whose value is only written down)
   dead      the process is gone half-way                 fails
   frozen    alive, takes no command from half-way on     fails
   refused   one command is taken and not known           fails (a run a command)
@@ -60,6 +61,9 @@ class Mutation:
     def unreachable(self, world):
         return False
 
+    def unwritten(self, world, game):
+        return False
+
 
 class Dead(Mutation):
     def deaf(self, world, game):
@@ -101,13 +105,20 @@ def entries(story, name):
     """The lines a bare look reads (since | grep, await, awk…). One that
     `expect` or its like waits for fails the scenario by itself when it does
     not come, and is read from the mark: the helpers' own runs say so once."""
-    helpers = r"^\s*(expect\w*|await_report|await_preport|loaded)\b.*"
+    helpers = r"^\s*(?:expect\w*|await_report|await_preport|loaded)\b.*"
     texts = (stage.ROOT / f"tools/scenarios/{name}.sh").read_text() + (stage.ROOT / "tools/scenario.sh").read_text()
     waited = "\n".join(re.findall(helpers, texts, re.M)).split("\n")
     return [
         (moment, n) for moment, said in story["says"].items() for n, entry in enumerate(said)
         if not any(entry[3] in line for line in waited)
     ]
+
+
+def only_told(text, what):
+    """The query's variables are read by note and echo alone."""
+    names = set(re.findall(rf"^\s*p?query (\w+) {re.escape(what)}\s*$", text, re.M))
+    used = [line for line in text.splitlines() if any(re.search(rf"\$\{{?{n}\b", line) for n in names)]
+    return bool(names) and all(re.match(r"\s*(note|echo)\b", line) for line in used)
 
 
 def cases(name, story, trace, asked, kinds):
@@ -129,7 +140,10 @@ def cases(name, story, trace, asked, kinds):
                     bent["says"].setdefault(f"{who}:start#1", []).append([who, text, 0.0, pattern])
                 yield kind, f"{who}: {pattern}", bent, None, 1.0
         elif kind == "empty":
+            text = (stage.ROOT / f"tools/scenarios/{name}.sh").read_text()
             for key in sorted({k for k, _, _ in asked}):
+                if only_told(text, key.split(":", 1)[1]):
+                    continue
                 if key.split(":", 1)[1] in ("players", "world", "world sim", "busy", "settle"):
                     continue
                 bent = copy.deepcopy(story)

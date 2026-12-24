@@ -45,7 +45,7 @@ class Learning:
             return usual or "0"
         return collections.Counter(values).most_common(1)[0][0]
 
-    def grep(self, world, parents, args, tool="grep"):
+    def grep(self, world, parents, args, tool="grep", source_=None):
         parsed = {"grep": patterns.of_grep, "sed": patterns.of_sed, "awk": patterns.of_awk}[tool](args)
         if not parsed:
             return
@@ -54,14 +54,27 @@ class Learning:
         if looked is None or NEVER.search(pattern) or looked.search(""):
             return
         files = [f for f in files if not f.startswith("-")]
-        if files:
+        kind = {"peer": ("peer",), "peer2": ("peer",)}.get(source_, (source_,))
+        if source_:
+            # A helper's: the last read of that log.
+            read = next((r for r in reversed(world.reads) if r[1] in kind), None)
+            if read is None and source_.startswith("peer"):
+                logs = world.peer_logs()
+                read = (None, "peer", str(logs[source_]), 0) if source_ in logs else None
+            if read is None and source_ in ("ours", "partner"):
+                name = world.names()[1 if source_ == "partner" else 0]
+                game = world.games.get(name)
+                read = (None, source_, str(game.log), 0) if game and game.log else None
+        elif files:
             read = (None, *source(world, files[-1]), 0) if source(world, files[-1]) else None
         else:
-            near = [r for r in world.reads if set(r[0][1:2]) & set(parents[:2])]
+            near = [r for r in world.reads if not r[4] and set(r[0][1:2]) & set(parents[:2])]
             read = (near or world.reads or [None])[-1]
+            for r in near:
+                r[4] = True
         if not read:
             return
-        _, who, path, line = read
+        _, who, path, line = read[:4]
         if who in ("ours", "partner"):
             game = world.of_path(path)
             who = game.name if game else None
@@ -120,6 +133,12 @@ class Learning:
         change = re.search(r"'(.*)' -> '(.*)' is not (\S+)", failure)
         if change and self.revalue(world, change.group(2), moved(change.group(1), change.group(3))):
             return True
+        # Something that had to move and answered the same place twice.
+        still = re.search(r"\((-?[0-9][-0-9. ]*) -> \1\)", failure)
+        if still:
+            first, *rest = still.group(1).split(" ")
+            if self.revalue(world, still.group(1), " ".join([plain(float(first) + 40), *rest])):
+                return True
         numbers = re.search(r"not numbers: '(.*?)' (?:\S+) '(.*)'", failure)
         if numbers:
             odd = next((x for x in numbers.groups() if not NUMBER.fullmatch(x)), None)
@@ -209,11 +228,19 @@ def plain(number):
     return str(int(number)) if number == int(number) else f"{number:.3f}".rstrip("0")
 
 
-def learn(name, corpus, tries=16):
-    """(story or None, what stopped it, seconds of real time)."""
+def learn(name, corpus, tries=24, limit=0, partial=None):
+    """(story or None, what stopped it, seconds of real time). After limit
+    seconds what is learnt so far goes to the file partial, where the next
+    call goes on from."""
     story = {"games": ["a", "b"], "says": {}, "answers": {}}
+    if partial and partial.exists():
+        story = json.loads(partial.read_text())
     learning, why, spent = Learning(name, corpus, story), "", 0.0
     for _ in range(tries):
+        if limit and spent > limit:
+            if partial:
+                partial.write_text(json.dumps(story))
+            return None, f"more to learn, so far: {why}", spent
         learning.fresh = []
         run = stage.run(name, story, learning=learning)
         spent += run.seconds
@@ -222,6 +249,8 @@ def learn(name, corpus, tries=16):
             again = stage.run(name, story)
             spent += again.seconds
             if again.status == 0:
+                if partial:
+                    partial.unlink(missing_ok=True)
                 return story, "", spent
             why = "on the story alone: " + again.why()
             if not learning.heal(again.output, again.world):
@@ -235,12 +264,12 @@ def learn(name, corpus, tries=16):
 
 
 def one(job):
-    name, corpus_path = job
+    name, corpus_path, limit, out = job
     global CORPUS
     if CORPUS is None:
         CORPUS = load(corpus_path)
     try:
-        story, why, spent = learn(name, CORPUS)
+        story, why, spent = learn(name, CORPUS, limit=limit, partial=out / f"{name}.partial" if limit else None)
     except Exception as error:  # noqa: BLE001 (reported per scenario)
         return name, None, f"learn.py: {error!r}", 0.0
     return name, story, why, spent
@@ -263,6 +292,7 @@ def main():
     ap.add_argument("--corpus")
     ap.add_argument("-j", type=int, default=1)
     ap.add_argument("--out", type=Path, default=HERE / "stories")
+    ap.add_argument("--limit", type=int, default=0, help="seconds a scenario may take now; the same call later goes on")
     ap.add_argument("--shard", default="1/1")
     ap.add_argument("--missing", action="store_true", help="only those with no story yet")
     ap.add_argument("names", nargs="+")
@@ -278,7 +308,7 @@ def main():
     args.out.mkdir(exist_ok=True)
     learnt = 0
     with concurrent.futures.ProcessPoolExecutor(args.j) as pool:
-        jobs = [pool.submit(one, (n, args.corpus)) for n in names]
+        jobs = [pool.submit(one, (n, args.corpus, args.limit, args.out)) for n in names]
         for job in concurrent.futures.as_completed(jobs):
             name, story, why, spent = job.result()
             if story:

@@ -40,6 +40,9 @@ static int Ask(const char *verb, int argc, char **argv) {
   FILE *f = fdopen(fd, "r+");
   int parent = getppid(), above = Parent(parent);
   fprintf(f, "%s\037%d\037%d\037%d", verb, parent, above, Parent(above));
+  // (hook.sh: the log a helper reads, known before its pipe begins.)
+  if (getenv("FAKEGAME_SOURCE") && strcmp(verb, "read") != 0)
+    fprintf(f, "\037source=%s", getenv("FAKEGAME_SOURCE"));
   for (int i = 0; i < argc; i++) {
     fputc('\037', f);
     for (const char *c = argv[i]; *c; c++)

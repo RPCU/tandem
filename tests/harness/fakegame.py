@@ -50,7 +50,7 @@ class Game:
         self.world, self.name, self.dir = world, name, Path(directory)
         self.pid, self.log, self.role, self.at = None, None, "off", FIELD_SPOT
         self.queries, self.players, self.runs, self.taken = {}, {}, 0, 0
-        self.start_sim = 0.0
+        self.start_sim, self.money = 0.0, 1000
         self.child = None
         (self.dir / "red4ext/logs").mkdir(parents=True, exist_ok=True)
         (self.dir / "red4ext/plugins/tandem").mkdir(parents=True, exist_ok=True)
@@ -139,6 +139,8 @@ class Game:
             return told
         if what == "position":
             return "{:.2f} {:.2f} {:.2f}".format(*self.at)
+        if what == "money":
+            return str(self.money)
         if what == "world sim":
             return f"{world.now() - self.start_sim + 100:.2f}"
         if what == "players":
@@ -147,6 +149,13 @@ class Game:
             to = what.split()[1:4]
             return "{:.2f} {:.2f} {:.2f}|".format(*self.at) + " ".join(to)
         return world.default_answer(self.name, what, ANSWERS.get(what))
+
+    def write_record(self, after=5.0):
+        """The V's record a guest in the host's world keeps on disk."""
+        stopped = after > 1 and self.world.mutation and self.world.mutation.unwritten(self.world, self)
+        if not stopped and any("home: in the host" in line for _, line in self.world.said):
+            path = self.dir / "red4ext/plugins/tandem/vrecord-1.txt"
+            self.world.later(after, lambda: path.write_text(f"now money {self.money}\n") and None)
 
     def command(self, text):
         """What the game does with a command every scenario's harness uses;
@@ -166,11 +175,19 @@ class Game:
             later(1.5, ready)
         elif text == "test choice":
             say("[script] test choice: 0 hub(s) up, no call")
+        elif words[:3] == ["test", "query", "vitem"] and words[3:4] == ["cash"]:
+            self.money += int(words[4])
+            say(f"[script] test query: {' '.join(words[2:])} = {self.money}")
+            self.write_record()
         elif words[:2] == ["test", "query"]:
             what = " ".join(words[2:])
             say(f"[script] test query: {what} = {self.answer(what)}")
             if what == "settle":
                 later(1.0, lambda: say("[script] teleport: settled at {:.2f} {:.2f} {:.2f} after 1.0 s".format(*self.at)))
+        elif words[:3] == ["story", "world", "fact"] and len(words) == 4:
+            # (The host's world while a guest is in one: --host-world NAME=V,…)
+            value = self.world.host_facts().get(words[3]) or self.answer("fact " + words[3])
+            say(f"[script] world: fact {words[3]} = {value}")
         elif words[0] == "teleport" and len(words) >= 4:
             self.at = tuple(float(w) for w in words[1:4])
             yaw = words[4] if len(words) > 4 else "0"
@@ -190,6 +207,9 @@ class Game:
                 say("[script] story: off")
                 self.world.left(self)
             self.role = "off"
+        elif text == "save":
+            say(f"save: guest: our V is saved (its record written whole, money {self.money})")
+            self.write_record(0.1)
         elif words[:2] == ["coop", "host"]:
             self.begin("host")
         elif words[:2] == ["coop", "join"]:
@@ -341,6 +361,10 @@ class World:
 
             self.later(self.join_delay, hosted)
 
+    def host_facts(self):
+        given = [p.args[p.args.index("--host-world") + 1] for p in self.peers if "--host-world" in p.args[:-1]]
+        return dict(pair.split("=", 1) for text in given for pair in text.split(",") if "=" in pair)
+
     def peer_gone(self, peer):
         for game in self.games.values():
             if game.players.pop(peer.number, None) or (peer.args[:1] == ["host"] and game.players.pop(1, None)):
@@ -402,13 +426,16 @@ class World:
             return None
         parents, words = fields[:3], [w.replace("\x1e", "\n") for w in fields[3:]]
         self.poll()
+        source = None
+        if words and words[0].startswith("source="):
+            source = words.pop(0)[7:]
         if verb == "ssh":
             return (1, "") if self.mutation and self.mutation.unreachable(self) else (0, "")
         if verb == "read":
-            self.reads.append((parents, words[0], words[1], int(words[2] or 0)))
+            self.reads.append([parents, words[0], words[1], int(words[2] or 0), False])
             del self.reads[:-40]
         elif verb in ("grep", "sed", "awk") and self.learning:
-            self.learning.grep(self, parents, words, verb)
+            self.learning.grep(self, parents, words, verb, source)
         elif verb == "mark":
             name = self.names()[1 if words[0] == "partner" else 0]
             if name in self.games:
@@ -464,32 +491,53 @@ class World:
         server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         server.bind("\0" + self.socket_path)
         server.listen(64)
-        server.settimeout(0.05)
-        begun = time.monotonic()
+        server.settimeout(0.02)
+        begun, waiting = time.monotonic(), []
         while process.poll() is None:
             if time.monotonic() - begun > limit:
                 os.killpg(process.pid, signal.SIGKILL)
                 process.wait()
                 return None
+            # A look whose read has not come yet: `since | grep` starts both at once.
+            for item in list(waiting):
+                link, verb, fields, until = item
+                if self.has_read(fields) or time.monotonic() > until:
+                    waiting.remove(item)
+                    self.reply(link, verb, fields)
             try:
                 link, _ = server.accept()
             except TimeoutError:
                 continue
-            with link:
-                link.settimeout(5)
-                try:
-                    data = b""
-                    while not data.endswith(b"\n"):
-                        more = link.recv(65536)
-                        if not more:
-                            break
-                        data += more
-                    verb, *fields = data.decode(errors="replace").rstrip("\n").split(FIELD)
-                    answer = self.handle(verb, fields)
-                    link.sendall(b"0" if answer is None else f"{answer[0]}\n{answer[1]}".encode())
-                except OSError:
-                    continue
+            link.settimeout(5)
+            try:
+                data = b""
+                while not data.endswith(b"\n"):
+                    more = link.recv(65536)
+                    if not more:
+                        break
+                    data += more
+                verb, *fields = data.decode(errors="replace").rstrip("\n").split(FIELD)
+            except OSError:
+                link.close()
+                continue
+            if self.learning and verb in ("grep", "sed", "awk") and not self.has_read(fields):
+                waiting.append((link, verb, fields, time.monotonic() + 0.1))
+            else:
+                self.reply(link, verb, fields)
         return process.returncode
+
+    def reply(self, link, verb, fields):
+        with link:
+            try:
+                answer = self.handle(verb, fields)
+                link.sendall(b"0" if answer is None else f"{answer[0]}\n{answer[1]}".encode())
+            except OSError:
+                pass
+
+    def has_read(self, fields):
+        """The log this look is at is known: named, or read by its sibling."""
+        named = len(fields) > 3 and fields[3].startswith("source=")
+        return named or any(not r[4] and set(r[0][1:2]) & set(fields[:2]) for r in self.reads)
 
     def close(self):
         for game in self.games.values():
