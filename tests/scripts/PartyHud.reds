@@ -1,7 +1,43 @@
 // scripts/tandem/PartyHud.reds outside the game: where a partner's
 // nameplate hangs.
 
+@addMethod(TandemDialogue)
+public func VmTestHold(on: Bool) -> Void {
+  this.m_holds = on;
+}
+
+// The story system with a dialogue of its own (the VM starts none).
+@addMethod(TandemStorySystem)
+public func VmTestGiveDialogue(dialogue: ref<TandemDialogue>) -> Void {
+  this.m_dialogue = dialogue;
+}
+
+@addMethod(TandemPartyHud)
+public func VmTestChoices() -> Bool {
+  this.m_game = GetGameInstance();
+  return this.Choices();
+}
+
 public class TandemVmTestPartyHud {
+  // A hub of ours the choice widget holds (a host's on a guest, a call's
+  // choices) is not on the game's board: the list yields to it all the same
+  // (hud-layout, 2026-12-24: the hub on screen, the list full beside it).
+  public static func TestAHubOfOursMakesTheListCompact() -> Void {
+    VmScene.Reset();
+    let story = new TandemStorySystem();
+    TandemVmSet("system:TandemStorySystem", story);
+    let dialogue = new TandemDialogue();
+    story.VmTestGiveDialogue(dialogue);
+    let hud = new TandemPartyHud();
+    dialogue.VmTestHold(false);
+    TandemVmAssert(!hud.VmTestChoices(), "none up");
+    dialogue.VmTestHold(true);
+    TandemVmAssert(hud.VmTestChoices(), "ours up");
+    dialogue.VmTestHold(false);
+    TandemVmAssert(!hud.VmTestChoices(), "gone again");
+    TandemVmSet("system:TandemStorySystem", null);
+  }
+
   // On foot: over the head (core's PlatePoint). Seated with the car's marker slot read:
   // on that slot, the car's roof, where our marker hangs; 2 m above a
   // seated body's origin stood a metre over the roof, at the road's
