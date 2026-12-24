@@ -144,6 +144,16 @@ jobs:
       - name: Build
         run: cmake --build --preset linux
 
+      # GCC 16's runtime goes with the binaries: the test shards then need no
+      # apt, which held one for up to 102 minutes, 28 times in four days
+      # (taken for a hanging test, 2026-12-23).
+      - name: The binaries' runtime
+        run: |
+          mkdir -p build/linux/runtime
+          for lib in libstdc++.so.6 libgcc_s.so.1; do
+            cp -L "$("$CXX" -print-file-name="$lib")" build/linux/runtime/
+          done
+
       # A tarball: artifacts drop the executable bit. No objects: the
       # binaries, the scripts' ctest files and the build's configuration.
       - name: Pack the binaries
@@ -181,22 +191,6 @@ jobs:
         with:
           submodules: recursive
 
-      # The binaries link GCC 16's libstdc++.
-      # A mirror that stops answering held this step for up to 2 hours
-      # (2026-12-23): each try has its limit.
-      - name: Install the runtime
-        run: |
-          for try in 1 2 3 4; do
-            if sudo timeout -k 10 150 apt-get -o Acquire::http::Timeout=20 update &&
-              sudo timeout -k 10 240 apt-get -o Acquire::http::Timeout=20 install -y \
-                --no-install-recommends g++-16; then
-              exit 0
-            fi
-            echo "::warning::apt: try $try failed"
-            sudo dpkg --configure -a
-          done
-          exit 1
-
       - uses: actions/setup-go@v7
         if: matrix.shard == 'scripts'
         with:
@@ -214,6 +208,7 @@ jobs:
       - name: Test
         env:
           SHARD: ${{ matrix.shard }}
+          LD_LIBRARY_PATH: ${{ github.workspace }}/build/linux/runtime
         run: |
           if [ "$SHARD" = scripts ]; then
             ctest --preset linux -E '^tandem-tests$'
@@ -236,7 +231,7 @@ jobs:
           (
             sleep 1500
             echo "::error::hung: every thread's stack"
-            sudo apt-get install -y --no-install-recommends gdb >/dev/null 2>&1
+            command -v gdb >/dev/null || sudo timeout -k 10 240 apt-get install -y --no-install-recommends gdb >/dev/null 2>&1
             sudo gdb -p "$tests" -batch -ex 'thread apply all bt' 2>/dev/null
             kill -9 "$tests"
           ) &
@@ -390,6 +385,10 @@ jobs:
       - name: No array intrinsic, struct field or struct script_ref on a call's result
         run: python3 tools/scripts-temporaries.py
 
+      # part of task scripts:check, and of scripts:test (the tests' stubs)
+      - name: No script method, type or test stub defined twice
+        run: python3 tools/scripts-duplicates.py scripts/tandem tests/scripts
+
       # part of task scripts:check
       - name: No script function too big for the VM
         run: python3 tools/scripts-size.py
@@ -417,6 +416,10 @@ jobs:
       # task tools:test
       - name: The test tools against folders that answer as games do
         run: for t in tests/tools_*.sh; do "$t" || exit 1; done
+
+      # task scenarios:check
+      - name: Every spot a scenario names has ground to stand on
+        run: python3 tools/spots.py
 
       # task degraded:check
       - name: No silent fallback (degradation ids, texts, doc rows)

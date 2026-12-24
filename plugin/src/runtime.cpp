@@ -10,6 +10,7 @@
 #include "observer.hpp"
 #include "perf.hpp"
 #include "recording.hpp"
+#include "regions.hpp"
 #include "ride_record.hpp"
 #include "run_record.hpp"
 #include "runtime.hpp"
@@ -82,6 +83,7 @@ void Runtime::Start(proto::Body body) {
     // on again. Theirs to hold off again where it still is so.
     engine::WantCrowdSpawnersOff(false);
     if (!otherBody) {
+      Regions::Get().Loaded();
       m_worldAnew.store(true);
       log::Info("session: a world loaded inside the session: our scripts are new, told the "
                 "session again");
@@ -405,6 +407,11 @@ std::optional<net::HostKey> Runtime::HostKey() {
   return key;
 }
 
+namespace {
+// A join code asked of the relays (CheckCode): the whole question, at most.
+constexpr std::uint32_t kCodeCheckMs = 2500;
+} // namespace
+
 void Runtime::QueryPresence(std::vector<net::HostId> ids,
                             std::vector<std::pair<std::string, std::uint16_t>> addresses) {
   if (config.relay.empty())
@@ -481,6 +488,61 @@ void Runtime::ProbeAddress(std::string address, std::uint16_t port) {
   });
 }
 
+void Runtime::CheckCode(std::string_view typed) {
+  const auto code = net::NormalizeJoinCode(typed);
+  if (!code)
+    return;
+  std::vector<std::string> relays;
+  if (!config.relay.empty()) {
+    relays.push_back(std::format("{}:{}", config.relay, config.relayPort));
+    relays.insert(relays.end(), config.relayMore.begin(), config.relayMore.end());
+  }
+  std::lock_guard _(m_presenceLock);
+  m_askedCode = *code;
+  m_askedRelays = std::move(relays);
+  m_askedState = -1;
+  ++m_askedNumber;
+  if (m_asking)
+    return; // (the running thread takes it, once its question is over)
+  m_asking = true;
+  // The last thread found nothing new and ended: joined at once.
+  if (m_codeThread.joinable())
+    m_codeThread.join();
+  m_codeThread = std::jthread([this] {
+    std::uint64_t answered = 0;
+    for (;;) {
+      std::string asked;
+      std::vector<std::string> from;
+      {
+        std::lock_guard _(m_presenceLock);
+        if (answered == m_askedNumber) {
+          m_asking = false;
+          return;
+        }
+        answered = m_askedNumber;
+        asked = m_askedCode;
+        from = m_askedRelays;
+      }
+      std::string why;
+      const auto state = net::CheckCode(from, asked, kCodeCheckMs, &why);
+      log::Info("join code: asked of the relay before anything loads: {}{}",
+                state == net::CodeState::Found  ? "a session has it"
+                : state == net::CodeState::None ? "no session has it"
+                                                : "not known",
+                why.empty() ? "" : " (" + why + ")");
+      std::lock_guard _(m_presenceLock);
+      if (answered == m_askedNumber)
+        m_askedState = static_cast<std::int32_t>(state);
+    }
+  });
+}
+
+std::int32_t Runtime::CodeStateOf(std::string_view typed) const {
+  const auto code = net::NormalizeJoinCode(typed);
+  std::lock_guard _(m_presenceLock);
+  return code && *code == m_askedCode ? m_askedState : -1;
+}
+
 std::int32_t Runtime::ReachableOf(const std::string &address, std::uint16_t port) const {
   std::lock_guard _(m_presenceLock);
   const auto it = m_reachable.find({address, port});
@@ -529,7 +591,7 @@ Runtime::RelayView Runtime::RelayDetails() const {
 bool Runtime::JoinByCode(std::string_view text) {
   const auto code = net::NormalizeJoinCode(text);
   if (!code) {
-    log::Warn("join by code: {} is not a join code", text);
+    log::Warn("join by code: what was given is not a join code");
     return false;
   }
   if (config.relay.empty()) {
@@ -608,12 +670,10 @@ bool Runtime::ChangeSetting(const std::string &key, const std::string &value) {
   // tick that sends the rules does not run while the menu pauses the game,
   // instance a 2026-11-28); the tick's later send is the same, a repeat.
   if ((key == "friendly_fire" || key == "enemy_scaling" || key == "enemy_scaling_health" ||
-       key == "level_gap" || key == "stealth_scaling") &&
+       key == "level_gap" || key == "stealth_scaling" || key == "stealth_scaling_detection" ||
+       key == "enemy_damage") &&
       Started() && ChosenRole() == Config::Role::Host) {
-    proto::Rules rules{.flags = config.friendlyFire ? proto::kRuleFriendlyFire : std::uint8_t{0},
-                       .levelGap = config.levelGap};
-    rules = scaling::WithRule(rules, config.enemyScaling, config.enemyScalingHealth);
-    Combat::Get().Send(scaling::WithStealthRule(rules, config.stealthScaling));
+    Combat::Get().Send(RulesOf(config));
     log::Info("setting: the session's rules sent at once ({} changed)", key);
   }
   if (key == "code_salt")
@@ -669,6 +729,7 @@ void Runtime::Stop() {
     m_localSeat.reset();
     m_localVehicle.reset();
     m_seats.clear();
+    m_lastCars.clear();
     m_localTransit.reset();
     m_transits.clear();
     m_localRadios.clear();
@@ -709,6 +770,7 @@ void Runtime::Stop() {
     m_npcShotsIn.clear();
     m_localPaused.reset();
     // Nobody pauses us any more: the change count moves so scripts let go.
+    m_remoteSilent.clear();
     if (!m_remotePaused.empty()) {
       m_remotePaused.clear();
       ++m_remotePausedChanges;
@@ -969,10 +1031,29 @@ std::optional<proto::VehicleState> Runtime::TakeLocalVehicle() {
 }
 
 void Runtime::PushRemoteSeat(const proto::Seat &seat) {
-  std::lock_guard _(m_lock);
-  auto &[changes, latest] = m_seats[seat.player];
-  ++changes;
-  latest = seat;
+  bool changed = false, another = false;
+  {
+    std::lock_guard _(m_lock);
+    auto &[changes, latest] = m_seats[seat.player];
+    changed = latest.vehicle != seat.vehicle || latest.owner != seat.owner;
+    ++changes;
+    latest = seat;
+    if (seat.vehicle != 0) {
+      // Another car than the last it sat in (the same again: it got back in).
+      const std::pair car{seat.vehicle, seat.owner};
+      const auto [last, first] = m_lastCars.try_emplace(seat.player, car);
+      another = !first && last->second != car;
+      last->second = car;
+    }
+  }
+  if (!changed)
+    return;
+  std::lock_guard _(m_tracksLock);
+  if (const auto car = m_vehicles.find(seat.player); car != m_vehicles.end()) {
+    car->second.SeatChanged();
+    if (another)
+      car->second.AnotherCar();
+  }
 }
 
 std::optional<proto::Seat> Runtime::RemoteSeat(proto::PlayerId player, std::uint32_t &changes) {
@@ -1040,6 +1121,15 @@ void Runtime::PushRemoteVehicle(const proto::VehicleState &vehicle) {
     log::Info("car of player {}: a new stream from state {}: {:.1f} ms after the newest (past "
               "its guess), {:.2f} m from where the guess held the car",
               vehicle.player, vehicle.seq, pushed.gapS * 1e3f, pushed.apartM);
+  if (pushed.frozen)
+    log::Info("car of player {}: its driver's game is frozen (state {} said again): it brakes",
+              vehicle.player, vehicle.seq);
+}
+
+std::optional<proto::Vec3> Runtime::SaidVehicleVelocity(proto::PlayerId player) {
+  std::unique_lock lock(m_tracksLock);
+  const auto car = m_vehicles.find(player);
+  return car == m_vehicles.end() ? std::nullopt : car->second.SaidVelocity();
 }
 
 sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
@@ -1318,6 +1408,16 @@ void Runtime::SetRemotePaused(std::vector<proto::PlayerId> players) {
     return;
   m_remotePaused = std::move(players);
   ++m_remotePausedChanges;
+}
+
+void Runtime::SetRemoteSilent(std::vector<proto::PlayerId> players) {
+  std::lock_guard _(m_lock);
+  m_remoteSilent = std::move(players);
+}
+
+std::vector<proto::PlayerId> Runtime::RemoteSilent() {
+  std::lock_guard _(m_lock);
+  return m_remoteSilent;
 }
 
 std::vector<proto::PlayerId> Runtime::RemotePaused(std::uint32_t &changes) {
@@ -2110,11 +2210,14 @@ std::vector<proto::PlayerInfo> Runtime::RosterPlayers() {
 
 void Runtime::RequestEpoch(std::uint8_t reason) {
   if (Observer::On()) {
-    constexpr const char *kReasons[] = {"join", "loading screen", "fast travel", "time skip",
-                                        "frozen and back"};
+    constexpr const char *kReasons[] = {"join",      "loading screen",  "fast travel",
+                                        "time skip", "frozen and back", "moved"};
     Observer::Get().Note("epoch", reason < std::size(kReasons) ? kReasons[reason] : "?");
   }
   std::lock_guard _(m_lock);
+  // (A move says less than a rebuild not taken yet.)
+  if (reason == proto::kEpochMoved && m_epochRequest)
+    return;
   m_epochRequest = reason;
 }
 
@@ -2712,6 +2815,12 @@ bool Runtime::IsSeatMoving(proto::PlayerId player) const {
   return false;
 }
 
+std::uint64_t Runtime::NewestPoseUs(proto::PlayerId player) {
+  std::lock_guard _(m_posesLock);
+  const auto it = m_poses.find(player);
+  return it == m_poses.end() ? 0 : it->second.NewestUs();
+}
+
 bool Runtime::PoseOf(proto::PlayerId player, pose::Pose &out) {
   // A player in a private scene: its puppet shows its own idle (story.hpp);
   // one getting into or out of a seat the engine's way, the vehicle's.
@@ -2933,6 +3042,7 @@ void Runtime::ForgetRemote(proto::PlayerId player) {
     m_appearances.erase(player);
     m_held.erase(player);
     m_seats.erase(player);
+    m_lastCars.erase(player);
     m_transits.erase(player);
     m_radios.erase(player);
     m_stealth.erase(player);

@@ -2,8 +2,8 @@
 
 Every boss and mini-boss fight of the base game and Phantom Liberty in
 co-op: what each is made of, the co-op design for each part, what is
-built, the scenarios and the known limits. Built 2026-11-28, **nothing
-run in game**: every row is read from the 2.50 scripts (engine facts
+built, the scenarios and the known limits. Built 2026-11-28; what has
+run in game is in `coverage.md`, Bosses (`boss-*`). Every row is read from the 2.50 scripts (engine facts
 §13.181, `research/engine/npcs.md`) and the quests' known structure; its
 in-game half is the scenarios below and the checklist. Records the scripts
 do not name are found in game with `boss catalogue` and `boss find`
@@ -304,9 +304,9 @@ duration)`, `final.reds (2.50):208539`, `:64190`, and
    the victim's game says its V is in a pair (`kActivityPaired`,
    `activity::Paired`) and every other game shows that V's body in the
    pair, posed by its stream (`fpp-poses.md`, "A pair with an NPC";
-   scenario `fpp-pose-grab`, not run). **The boss's half plays on the
+   scenario `fpp-pose-grab`). **The boss's half plays on the
    owner too** (protocol 56; `owner_grab = on`, the default; research
-   §13.413, scenario `boss-grab-owner`, not run): each puppet carries a
+   §13.413, scenario `boss-grab-owner`, passed 2026-12-22): each puppet carries a
    copy of V's own hit capsule (V's `HitPhysicalQueryMesh`, preset
    `Player Hitbox`: `Body.reds` `GiveCapsule`), off but while a boss of
    the owner's grabs at it (`Grabs.reds`). The owner's sweep decides

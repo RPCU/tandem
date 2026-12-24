@@ -2,8 +2,8 @@
 // the count: core's tandem/scaling.hpp, through ProgressNatives.reds). A
 // hostile NPC is tougher for each extra player near it: health ×(1 + 0.6·(n−1)),
 // poise and the hit reaction thresholds ×(1 + 0.25·(n−1)), armour +10 % per
-// extra player up to +20 %. The damage it deals is never touched: each V takes
-// vanilla hits. Off with the host's tandem.ini `enemy_scaling = off`.
+// extra player up to +20 %. The damage it deals is another rule's
+// (EnemyDamage.reds), the same whatever their number. Off with the host's tandem.ini `enemy_scaling = off`.
 //
 // The game that runs the NPC (the host, or its region's owner) counts the
 // players near it twice a second (within 100 m, fighting it or its target;

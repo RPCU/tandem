@@ -717,10 +717,6 @@ public abstract class VmStubsNpcCheck {
     return false;
   }
 
-  public static func TandemSync_Rebuilds() -> Int32 {
-    return TandemVmGetInt("rebuilds");
-  }
-
   public static func TandemNpcRules_Jumped(checkedAt: Float, now: Float, rebuilt: Bool, placed: Bool, moved: Float, clockAt: Float, clock: Float) -> Bool {
     if checkedAt > 0.0 && now - checkedAt > 3.0 {
       return true;

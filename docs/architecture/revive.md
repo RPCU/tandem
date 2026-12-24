@@ -93,7 +93,14 @@
   it for 120 s** (since it went down or the last revive stopped: a partner
   who cannot reach it, a scene, away from the keyboard) our V is out and
   gets up beside a partner by the respawn's rules, "You are out" (scenario
-  `revive-giveup`, not run). **Leaving is no way out of
+  `revive-giveup`). Until then a note near the top of the screen counts
+  them: "Up beside NAME in N s if nobody revives you"
+  (`TandemRevive.CountDown`, core `revive::DownLeft`,
+  `TandemPartyHud.DownNote`; 2026-12-23,
+  not run in game: scenario `revive-countdown`). A revive clears it, and the
+  120 s start again when it stops; with nobody up there is nothing to count.
+  Not the game's HUD bar: it writes a percentage and plays its loading sound
+  (`HUDProgressBarController`), for two minutes here. **Leaving is no way out of
   being down** (decided 2026-11-18): leaving is never refused (a player can
   always kill the game), but a V that is down or out when it leaves (the
   menu's Leave, hosting or joining elsewhere) or when its session ends (the
@@ -286,6 +293,12 @@ travel blocked (host's quest|ours)`; `revive report` says whether
   game.**
 
 ## Open problems
+
+- **Getting up sooner by a key** (2026-12-24, asked first): a downed V's
+  120 s could be cut short by holding a key, up beside a partner by the
+  respawn's rules, if a key reaches a script listener in the death state.
+  Not known; `revive-keys-down` asks (`DownKeys.reds`, test only): the same
+  keys pressed standing, then down.
 
 - **Down and out** (decided by the user, 2026-11-18; milestone 8). (1) A V
   that would die while another V is up (not down) goes **down** instead:

@@ -245,7 +245,7 @@ public class TandemText {
       "Checkpoint-Saving", "Checkpoint-Failed",
       "Interact-HostOnly", "Interact-Taken", "Interact-TooFar",
       "Interact-Missing", "Interact-Busy", "Trade-NotNow", "Phone-Unreachable", "Turrets-Busy",
-      "Saves-Offer", "Saves-OfferAlone", "Session-HostFailed", "Session-JoinGaveUp",
+      "Saves-Offer", "Saves-OfferAlone", "Session-HostFailed", "Session-JoinGaveUp", "Session-NoGameHasCode",
       "Turrets-BusyCamera", "Remote-CarBusy", "Remote-CarTheirs", "HostWorld-Held", "HostWorld-Waiting", "HostWorld-SaveNow", "HostWorld-StorageLocked",
       "Saves-GuestCharacter", "Saves-GuestFailed", "Saves-GuestJoinSaving", "Saves-GuestNoRejoin",
       "Saves-GuestBlocked"
@@ -318,10 +318,15 @@ public class TandemTextProvider extends ModLocalizationProvider {
 // capitals themselves.
 public class TandemTextEnglish extends ModLocalizationPackage {
   protected func DefineTexts() -> Void {
+    this.DefineSettings();
     // The co-op menu.
     this.Text("Tandem-Menu-Coop", "Co-op");
     this.Text("Tandem-Menu-NewHost", "Start a new co-op game");
-    this.Text("Tandem-Menu-Host", "Host a saved game");
+    this.Text("Tandem-Menu-Host", "Host a game");
+    this.Text("Tandem-Status-HostingOpen", "Your game is open to friends");
+    this.Text("Tandem-Status-CodeUse", "Friends type it in Co-op, Join a game");
+    this.Text("Tandem-Status-CodeUseKept", "Friends type it in Co-op, Join a game: the same every time");
+    this.Text("Tandem-Status-CodeSeen", "Seen by others? More options, New join code changes it");
     this.Text("Tandem-Menu-NewV", "Create a new V");
     this.Text("Tandem-Menu-Join", "Join a game");
     this.Text("Tandem-Menu-Solo", "Play solo");
@@ -337,9 +342,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Popup-Report", "Bug report");
     this.Text("Tandem-Report-Failed", "The report could not be written. tandem's log in red4ext/logs says why.");
     this.Text("Tandem-Report-Written", "Written in the game's folder:\n{1}\n\nIt holds tandem's log, the end of the redscript and RED4ext logs, the versions of the game and the mods tandem needs, tandem.ini without its relay token and join code, and the last session's summary. Attach it to your bug report.");
-    this.Text("Tandem-Menu-Recent", "{1} ({2})");
     // Its status panel.
-    this.Text("Tandem-Status-HostAtLoad", "You host when your game loads (port {1})");
+    this.Text("Tandem-Status-HostAtLoad", "Your game opens to friends when it loads");
     this.Text("Tandem-Status-HostFailed", "Could not host: {1}");
     this.Text("Tandem-Status-Hosting", "Hosting on port {1}");
     this.Text("Tandem-Status-Code", "Join code: {1}");
@@ -354,11 +358,12 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Status-InSessionAt", "In the session at {1}");
     this.Text("Tandem-Status-HostRules", "Host's rules: {1}");
     this.Text("Tandem-Rule-FriendlyFire", "friendly fire {1}");
-    this.Text("Tandem-Rule-EnemyScaling", "enemy scaling {1}");
+    this.Text("Tandem-Rule-EnemyHealth", "enemy health {1}");
+    this.Text("Tandem-Rule-EnemyDamage", "enemy damage {1}");
+    this.Text("Tandem-Rule-Detection", "detection {1}");
     this.Text("Tandem-Rule-LevelGap", "level gap {1}");
-    this.Text("Tandem-Rule-StealthScaling", "stealth scaling {1}");
-    this.Text("Tandem-Status-Retrying", "{1} not reached ({2}), trying again");
-    this.Text("Tandem-Status-Connecting", "Connecting to {1}...");
+    this.Text("Tandem-Status-Retrying", "{1} does not answer yet: {2}. Trying again…");
+    this.Text("Tandem-Status-Connecting", "Joining {1}…");
     this.Text("Tandem-Status-JoinFailed", "Could not join {1}");
     this.Text("Tandem-Status-None", "Not in a session");
     this.Text("Tandem-Status-CompatOff", "Co-op is off: a startup check failed");
@@ -373,6 +378,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Party-Out", "Out");
     this.Text("Tandem-Party-Scene", "In a scene");
     this.Text("Tandem-Party-Menu", "In a menu");
+    this.Text("Tandem-Party-Silent", "Waiting for signal...");
+    this.Text("Tandem-Party-Loading", "Loading");
     this.Text("Tandem-Party-Camera", "In a camera");
     this.Text("Tandem-Party-Turret", "At a turret");
     this.Text("Tandem-Party-RemoteCar", "Driving remotely");
@@ -387,9 +394,9 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Common-On", "on");
     this.Text("Tandem-Common-Off", "off");
     this.Text("Tandem-Status-CodeTarget", "code {1}");
-    this.Text("Tandem-Status-ChooseHostSave", "Choose the save to host");
+    this.Text("Tandem-Status-ChooseHostSave", "Which game do you open to your friends?");
     this.Text("Tandem-Status-ChooseJoinSave", "Your V to join {1}: a new one, or a saved one");
-    this.Text("Tandem-Status-PickHost", "Pick a host, or enter their join code");
+    this.Text("Tandem-Status-PickHost", "Copy the code a friend sent you: it shows here");
     // Invites and popups.
     this.Text("Tandem-Invite-Code", "Join code {1}: friends enter it in Co-op, Join a game");
     this.Text("Tandem-Invite-NoAddress", "Friends join you on port {1} (no network address found)");
@@ -406,7 +413,15 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     // The session.
     this.Text("Tandem-Session-Hosting", "Hosting co-op. {1}");
     this.Text("Tandem-Session-Code", "Co-op join code: {1}");
+    this.Text("Tandem-Session-CodeCopied", "Co-op join code: {1}, copied: paste it to your friends");
     this.Text("Tandem-Session-NoCode", "No join code yet: {1}");
+    this.DefineDegraded();
+    this.DefinePlay();
+  }
+
+  // (By subject: a function over 800 lines dies in the script VM,
+  // tools/scripts-size.py.)
+  private func DefineDegraded() -> Void {
     // What the game runs without (Degraded.reds; one text per id of
     // core/src/degraded.cpp's catalogue: task degraded:check).
     this.Text("Tandem-Session-CoreOff", "Co-op did not start: this game version cannot run it without {1}. See the co-op menu");
@@ -488,6 +503,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-record-substituted", "something from another player's mods is shown otherwise here");
     this.Text("Tandem-Degraded-Id-trade-unheld", "a trade took items that were not held for it");
     this.Text("Tandem-Degraded-Id-look-not-received", "a player sent no look: a stand-in body");
+    this.Text("Tandem-Degraded-Id-arms-look", "your arm cyberware has no third-person arms here: plain arms shown to the others");
     this.Text("Tandem-Degraded-Id-stand-in-look", "a player's look could not be applied: a stand-in body");
     this.Text("Tandem-Degraded-Id-johnny-look", "a player playing as Johnny shows their V");
     this.Text("Tandem-Degraded-Id-partner-call", "a partner's call on the phone as an NPC's (their request is a notice only)");
@@ -569,6 +585,11 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-conversation-not-judged", "a side character's conversation where you landed after a fast travel (it did not start)");
     this.Text("Tandem-Degraded-Id-tick-twice", "co-op's work every frame, which ran twice (it may have run fast or jerky)");
     this.Text("Tandem-Degraded-Id-vendor-pins", "a vendor whose shop icon comes just before his greeting (the Japantown junk shops) does not talk to you");
+  }
+
+  // The session and its reasons, then play: names, story, objects, loot,
+  // revive, rides, travel, the phone, campaigns.
+  private func DefinePlay() -> Void {
     this.Text("Tandem-Session-JoinedOf", "Joined {1}'s session");
     this.Text("Tandem-Session-OpeningFirst", "Your V's opening plays first: you join {1} as soon as it lets you go");
     this.Text("Tandem-Session-OpeningGoesOn", "Your V's opening goes on: once it lets you go, Join {1} brings you there");
@@ -612,14 +633,14 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Reason-RelayError", "the relay refused us (error {1})");
     this.Text("Tandem-Reason-Ended", "the session ended");
     this.Text("Tandem-Reason-HostGone", "the host is gone");
-    this.Text("Tandem-Reason-Unreachable", "could not reach the host");
+    this.Text("Tandem-Reason-Unreachable", "their game did not answer");
     this.Text("Tandem-Reason-Connecting", "connecting");
-    this.Text("Tandem-Reason-RelaySilent", "the relay did not answer");
+    this.Text("Tandem-Reason-RelaySilent", "no answer from the server that finds games: check your connection");
     this.Text("Tandem-Reason-RelayToken", "the relay refused our host token");
     this.Text("Tandem-Reason-RelayNoSession", "the host left");
     this.Text("Tandem-Reason-RelayBusy", "the relay has too many sessions open");
     this.Text("Tandem-Reason-RelayTaken", "another host holds this session on the relay");
-    this.Text("Tandem-Reason-RelayNoCode", "no session has this join code (wrong, or expired)");
+    this.Text("Tandem-Reason-RelayNoCode", "no game has this code: ask your friend for their current one");
     this.Text("Tandem-Reason-RelayThrottled", "too many join attempts: try again in a minute");
     this.Text("Tandem-Reason-RelaySocket", "could not open a socket to the relay");
     this.Text("Tandem-Reason-RelayReconnecting", "the relay went silent: reconnecting");
@@ -630,6 +651,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Reason-RelayDraining", "the relay is restarting: try again in a moment");
     this.Text("Tandem-Reason-RelaySourceBusy", "the relay hosts as many sessions from your address as it may");
     this.Text("Tandem-Player-Unnamed", "Player {1}");
+
     // Names (the co-op menu's prompt; the host's (2), (3)).
     this.Text("Tandem-Name-Title", "Your co-op name");
     this.Text("Tandem-Name-Ask", "The name the other players see over your V and in their party list: 1 to 16 characters (cancel: V for now)");
@@ -764,6 +786,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Revive-KeepHolding", "Hold to revive");
     this.Text("Tandem-Revive-RevivingYou", "{1} is reviving you");
     this.Text("Tandem-Revive-StayDown", "Stay down");
+    this.Text("Tandem-Revive-UpIn", "Up beside {1} in {2} s if nobody revives you");
     this.Text("Tandem-Revive-Done", "Revived");
     this.Text("Tandem-Revive-CarMoving", "Wait for the car to stop");
     this.Text("Tandem-Revive-OutOfCar", "Pulled out of the wreck");
@@ -792,6 +815,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Travel-Labelled", "{1}: {2}");
     this.Text("Tandem-Travel-Scene", "{1} is starting a scene");
     this.Text("Tandem-Travel-Taken", "{1} was taken somewhere else");
+    this.Text("Tandem-Travel-Along", "The story took {1} elsewhere, and you with them");
     this.Text("Tandem-Travel-Asks", "{1} asks you to join them");
     this.Text("Tandem-Travel-Join", "Join {1}");
     this.Text("Tandem-Activities-WaitingAll", "Waiting for the others to agree...");
@@ -869,6 +893,9 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Trade-SideAgreed", "{1} - AGREED");
     this.Text("Tandem-Trade-Agree", "Agree to the trade");
     this.Text("Tandem-Trade-AgreeBack", "Take back your agreement");
+    this.Text("Tandem-Trade-Agreeing", "Agreeing... (keeping your side safe)");
+    this.Text("Tandem-Trade-NotKept", "Not agreed: your V's record could not be written to the disk");
+    this.Text("Tandem-Trade-LeftShort", "A trade from before you left was not finished: you no longer have your side of it");
     this.Text("Tandem-Trade-HintGive", "Eddies you give");
     this.Text("Tandem-Trade-HintAsk", "Eddies you ask for");
     this.Text("Tandem-Trade-Declined", "{1} declined to trade");
@@ -927,7 +954,10 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Comms-Target", "Target");
     this.Text("Tandem-Comms-Here", "Here");
     this.Text("Tandem-Comms-PingOf", "{1}: {2}");
+    this.Text("Tandem-Comms-Answered", "{1} ({2} is on it)");
+    this.Text("Tandem-Comms-AnsweredByYou", "{1} (you are on it)");
     this.Text("Tandem-Comms-YourPing", "Your ping");
+    this.Text("Tandem-Tip-Ping", "Mark what you look at for your partners");
     this.Text("Tandem-Comms-TheirPing", "{1}'s ping");
     this.Text("Tandem-Comms-YourTarget", "Your team target");
     this.Text("Tandem-Comms-TheirTarget", "{1}'s target: focus it");
@@ -1005,41 +1035,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Travel-GetUp", "Get up first: you join {1} once you're on your feet");
     // The settings page (Settings.reds).
     this.Text("Tandem-Menu-Settings", "Co-op settings");
-    this.Text("Tandem-Settings-Saved", "Saved to tandem.ini as you change them");
-    this.Text("Tandem-Settings-Item", "{1}: {2}");
-    this.Text("Tandem-Settings-NextSession", "A change applies from the next session.");
-    this.Text("Tandem-Settings-HostsRule", "The host's rule: it applies to everyone in the sessions you host; as a guest you play by your host's.");
-    this.Text("Tandem-Settings-AfterRestart", "A change applies after the game restarts.");
-    this.Text("Tandem-Settings-Type", "Type the new value (empty: none)");
-    this.Text("Tandem-Settings-Invalid", "Not a value for this setting: {1}");
-    this.Text("Tandem-Settings-NotSet", "not set");
-    this.Text("Tandem-Settings-Name", "Name");
-    this.Text("Tandem-Settings-FriendlyFire", "Friendly fire");
-    this.Text("Tandem-Settings-EnemyScaling", "Enemy scaling");
-    this.Text("Tandem-Settings-LevelGap", "Level gap");
-    this.Text("Tandem-Settings-StealthScaling", "Stealth scaling");
-    this.Text("Tandem-Settings-LevelGap-Eight", "8 max");
-    this.Text("Tandem-Settings-LevelGap-Five", "5 max");
-    this.Text("Tandem-Settings-LevelGap-Twelve", "12 max");
-    this.Text("Tandem-Settings-Notices", "Notices");
-    this.Text("Tandem-Settings-Notices-All", "all");
-    this.Text("Tandem-Settings-Notices-Important", "important");
-    this.Text("Tandem-Settings-Notices-Minimal", "minimal");
-    this.Text("Tandem-Settings-Markers", "Markers");
-    this.Text("Tandem-Settings-Nameplates", "Names");
-    this.Text("Tandem-Settings-Nameplates-Near", "near");
-    this.Text("Tandem-Settings-Nameplates-Always", "always");
-    this.Text("Tandem-Settings-PartyHud", "Party list");
     // Under the page, the description of the row the cursor is on.
-    this.Text("Tandem-Settings-About-Name", "The name the others see over your V and in their party list");
-    this.Text("Tandem-Settings-About-FriendlyFire", "Host's rule: the Vs' shots, blades and explosions hurt each other");
-    this.Text("Tandem-Settings-About-EnemyScaling", "Host's rule: hostile NPCs get more health for each extra player near them");
-    this.Text("Tandem-Settings-About-LevelGap", "Host's rule: enemies follow the players' mean level, but never more than this above the lowest player, so a new V can fight beside a veteran");
-    this.Text("Tandem-Settings-About-StealthScaling", "Host's rule: enemies, cameras and turrets notice every V 20% faster for each extra player in the session");
-    this.Text("Tandem-Settings-About-Notices", "Which co-op notices show: all, no news, or only questions and problems");
-    this.Text("Tandem-Settings-About-Markers", "A marker for each other player on the HUD, the minimap and the map");
-    this.Text("Tandem-Settings-About-Nameplates", "The name over the other players: close by, at any distance, or none");
-    this.Text("Tandem-Settings-About-PartyHud", "The list under your health bar: each linked partner's name, health and state");
     // Co-op campaigns (Coop.reds, CampaignNatives.reds).
     this.Text("Tandem-Menu-ContinueCampaign", "Continue co-op campaign");
     this.Text("Tandem-Menu-LastV", "Your V from last time (level {1}, {2})");
@@ -1057,13 +1053,13 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Session-JoinRetrying", "Can't reach {1} yet ({2}): retrying");
     this.Text("Tandem-Session-JoinGaveUp", "Couldn't join {1}: {2}. You play on in your own world: pause menu, Co-op, to try again");
     this.Text("Tandem-Reason-NoAnswer", "no answer for a minute: their game may be closed, or not open to you");
-    this.Text("Tandem-Reason-CodeNoSession", "the join code led to no session: wrong, or it changed since");
+    this.Text("Tandem-Reason-CodeNoSession", "no game answers this code: ask your friend for their current one");
     this.Text("Tandem-Reason-HostOffline", "they are not online now");
     this.Text("Tandem-Reason-HostNotOpen", "their game is not open to you now (invite only, or full): ask them for a code");
     this.Text("Tandem-Menu-RecentJoinable", "{1} (online: join)");
     this.Text("Tandem-Menu-RecentOnline", "{1} (online, not open to you)");
     this.Text("Tandem-Menu-RecentOffline", "{1} (offline)");
-    this.Text("Tandem-Menu-RecentReachable", "{1} (online, {2})");
+    this.Text("Tandem-Menu-RecentReachable", "{1} (online)");
     this.Text("Tandem-Popup-HostUnreachable", "{1}'s game does not answer at {2}: they are not hosting now, or a firewall blocks the port");
     this.Text("Tandem-Popup-AddressUnreachable", "No game answers at {1}: nobody hosts there now, or a firewall blocks the port");
     this.Text("Tandem-Popup-AddressChecking", "Still waiting for an answer from {1}: try again in a moment");
@@ -1108,19 +1104,82 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Saves-GuestNoRejoin", "Co-op: in your own world your V is saved when you leave this session (it cannot be joined again on its own)");
     this.Text("Tandem-Saves-GuestBlocked", "Co-op: your V cannot be saved right now ({1})");
     this.Text("Tandem-Saves-Why-Vehicle", "you are in a vehicle");
-    this.Text("Tandem-Settings-Campaign", "Co-op campaign");
-    this.Text("Tandem-Settings-Campaign-Open", "open to friends");
-    this.Text("Tandem-Settings-Campaign-Invite", "invite only");
-    this.Text("Tandem-Settings-Campaign-Closed", "closed");
-    this.Text("Tandem-Settings-About-Campaign", "A save you host from the co-op menu is a co-op campaign. Whenever you go on with it, alone or not: open to friends hosts it as it loads, friends drop in with your join code (the same code every session); invite only hosts it with a new code each session, for the friends you send it to; closed plays it alone until Co-op, Host this game");
+  }
+
+  // The co-op menu's settings pages (apart: a function over 800 lines dies in
+  // the script VM, tools/scripts-size.py).
+  private func DefineSettings() -> Void {
+    this.Text("Tandem-Menu-Screen", "Name and screen");
+    this.Text("Tandem-Menu-CopyCode", "Copy the join code");
+    this.Text("Tandem-Menu-JoinCopied", "Join with {1} (copied)");
+    this.Text("Tandem-Invite-Copied", "Copied: paste it to your friends");
+    this.Text("Tandem-Status-FindingGame", "Looking for the game with code {1}…");
+    this.Text("Tandem-Status-GameFound", "Found their game: pick your V to join it");
+    this.Text("Tandem-Status-WhatYouKeep", "Your V keeps what it earns. The world and its story are the host's");
+    this.Text("Tandem-Popup-NoGameHasCode", "No game has the code {1}. Ask your friend for their current one:");
+    this.Text("Tandem-Session-NoGameHasCode", "No game has the code {1}. Ask your friend for their current one, then pause menu, Co-op, to try again");
+    this.Text("Tandem-Menu-More", "More options");
+    this.Text("Tandem-Settings-Item", "{1}: {2}");
+    this.Text("Tandem-Settings-ForEveryone", "For everyone in the games you host");
+    this.Text("Tandem-Settings-ForYou", "For you alone");
+    this.Text("Tandem-Settings-OnTop", "With more players, these multiply your game's difficulty");
+    this.Text("Tandem-Settings-OnTopOf", "With more players, these multiply your game's difficulty ({1})");
+    this.Text("Tandem-Settings-Recommended", "Recommended");
+    this.Text("Tandem-Settings-RecommendedIs", "Recommended: {1}");
+    this.Text("Tandem-Settings-NoLimit", "no limit");
+    this.Text("Tandem-Settings-Now", "{1} with two players, {2} with three.");
+    this.Text("Tandem-Settings-NowEach", "{1} for each of you, two players or more.");
+    this.Text("Tandem-Settings-EnemyHealth", "Enemy health");
+    this.Text("Tandem-Settings-EnemyDamage", "Enemy damage");
+    this.Text("Tandem-Settings-Detection", "Detection");
+    this.Text("Tandem-Settings-LevelGap", "Level gap");
+    this.Text("Tandem-Settings-About-EnemyHealth", "An enemy's health with several of you near it. x1.0: as in solo.");
+    this.Text("Tandem-Settings-About-EnemyDamage", "How much enemies' shots, blades and explosives hurt you. x1.0: as in solo.");
+    this.Text("Tandem-Settings-About-Detection", "How fast enemies, cameras and turrets notice you. x1.0: as in solo.");
+    this.Text("Tandem-Settings-About-LevelGap", "Enemies follow the group's average level, at most this many levels above the lowest player.");
+    this.Text("Tandem-Settings-NextSession", "A change applies from the next session.");
+    this.Text("Tandem-Settings-AfterRestart", "A change applies after the game restarts.");
+    this.Text("Tandem-Settings-Type", "Type the new value (empty: none)");
+    this.Text("Tandem-Settings-Invalid", "Not a value for this setting: {1}");
+    this.Text("Tandem-Settings-NotSet", "not set");
+    this.Text("Tandem-Settings-Name", "Name");
+    this.Text("Tandem-Settings-FriendlyFire", "Friendly fire");
+    this.Text("Tandem-Settings-Notices", "Notices");
+    this.Text("Tandem-Settings-Notices-All", "all");
+    this.Text("Tandem-Settings-Notices-Important", "important");
+    this.Text("Tandem-Settings-Notices-Minimal", "minimal");
+    this.Text("Tandem-Settings-Markers", "Markers");
+    this.Text("Tandem-Settings-Nameplates", "Names");
+    this.Text("Tandem-Settings-Nameplates-Near", "near");
+    this.Text("Tandem-Settings-Nameplates-Always", "always");
+    this.Text("Tandem-Settings-PartyHud", "Party list");
+    this.Text("Tandem-Settings-About-Name", "The name the others see over your V and in their party list");
+    this.Text("Tandem-Settings-About-FriendlyFire", "Your shots, blades and grenades hurt the other players, and theirs you.");
+    this.Text("Tandem-Settings-About-Notices", "Which co-op notices show: all, no news, or only questions and problems");
+    this.Text("Tandem-Settings-About-Markers", "A marker for each other player on the HUD, the minimap and the map");
+    this.Text("Tandem-Settings-About-Nameplates", "The name over the other players: close by, at any distance, or none");
+    this.Text("Tandem-Settings-About-PartyHud", "The list under your health bar: each linked partner's name, health and state");
+    this.Text("Tandem-Settings-Campaign", "Friends may join");
+    this.Text("Tandem-Settings-Campaign-Open", "any time");
+    this.Text("Tandem-Settings-Campaign-Invite", "with a new code");
+    this.Text("Tandem-Settings-Campaign-Closed", "when I host");
+    this.Text("Tandem-Settings-About-Campaign", "For the games you have hosted once, as you load them.");
+    this.Text("Tandem-Settings-About-CampaignOpen", "It opens as it loads, with the same code every time.");
+    this.Text("Tandem-Settings-About-CampaignInvite", "It opens as it loads, with a new code each time, for those you send it to.");
+    this.Text("Tandem-Settings-About-CampaignClosed", "You play alone until you pick Host this game.");
   }
 }
 
 public class TandemTextFrench extends ModLocalizationPackage {
   protected func DefineTexts() -> Void {
+    this.DefineSettings();
     this.Text("Tandem-Menu-Coop", "Coop");
     this.Text("Tandem-Menu-NewHost", "Commencer une nouvelle partie coop");
-    this.Text("Tandem-Menu-Host", "Héberger une partie sauvegardée");
+    this.Text("Tandem-Menu-Host", "Héberger une partie");
+    this.Text("Tandem-Status-HostingOpen", "Votre partie est ouverte à vos amis");
+    this.Text("Tandem-Status-CodeUse", "Vos amis le saisissent dans Coop, Rejoindre une partie");
+    this.Text("Tandem-Status-CodeUseKept", "Vos amis le saisissent dans Coop, Rejoindre une partie : le même à chaque fois");
+    this.Text("Tandem-Status-CodeSeen", "Vu par d'autres ? Autres options, Nouveau code d'invitation le change");
     this.Text("Tandem-Menu-NewV", "Créer un nouveau V");
     this.Text("Tandem-Menu-Join", "Rejoindre une partie");
     this.Text("Tandem-Menu-Solo", "Jouer en solo");
@@ -1136,8 +1195,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Popup-Report", "Rapport de bug");
     this.Text("Tandem-Report-Failed", "Le rapport n'a pas pu être écrit. Le journal de tandem dans red4ext/logs dit pourquoi.");
     this.Text("Tandem-Report-Written", "Écrit dans le dossier du jeu :\n{1}\n\nIl contient le journal de tandem, la fin des journaux de redscript et de RED4ext, les versions du jeu et des mods dont tandem a besoin, tandem.ini sans son jeton de relais ni son code d'invitation, et le résumé de la dernière session. Joignez-le à votre rapport de bug.");
-    this.Text("Tandem-Menu-Recent", "{1} ({2})");
-    this.Text("Tandem-Status-HostAtLoad", "Vous hébergez dès le chargement de votre partie (port {1})");
+    this.Text("Tandem-Status-HostAtLoad", "Votre partie s'ouvre à vos amis dès son chargement");
     this.Text("Tandem-Status-HostFailed", "Hébergement impossible : {1}");
     this.Text("Tandem-Status-Hosting", "Hébergement sur le port {1}");
     this.Text("Tandem-Status-Code", "Code d'invitation : {1}");
@@ -1152,11 +1210,12 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Status-InSessionAt", "Dans la session {1}");
     this.Text("Tandem-Status-HostRules", "Règles de l'hôte : {1}");
     this.Text("Tandem-Rule-FriendlyFire", "tirs alliés : {1}");
-    this.Text("Tandem-Rule-EnemyScaling", "renfort ennemi : {1}");
-    this.Text("Tandem-Rule-LevelGap", "écart de niveau : {1}");
-    this.Text("Tandem-Rule-StealthScaling", "vigilance renforcée : {1}");
-    this.Text("Tandem-Status-Retrying", "{1} injoignable ({2}), nouvel essai");
-    this.Text("Tandem-Status-Connecting", "Connexion à {1}...");
+    this.Text("Tandem-Rule-EnemyHealth", "santé ennemie {1}");
+    this.Text("Tandem-Rule-EnemyDamage", "dégâts ennemis {1}");
+    this.Text("Tandem-Rule-Detection", "détection {1}");
+    this.Text("Tandem-Rule-LevelGap", "écart de niveau {1}");
+    this.Text("Tandem-Status-Retrying", "{1} ne répond pas encore : {2}. Nouvel essai…");
+    this.Text("Tandem-Status-Connecting", "Vous rejoignez {1}…");
     this.Text("Tandem-Status-JoinFailed", "Impossible de rejoindre {1}");
     this.Text("Tandem-Status-None", "Aucune session");
     this.Text("Tandem-Status-CompatOff", "Coop désactivée : une vérification au démarrage a échoué");
@@ -1171,6 +1230,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Party-Out", "Hors combat");
     this.Text("Tandem-Party-Scene", "Dans une scène");
     this.Text("Tandem-Party-Menu", "Dans un menu");
+    this.Text("Tandem-Party-Silent", "En attente du signal...");
+    this.Text("Tandem-Party-Loading", "Chargement");
     this.Text("Tandem-Party-Camera", "Dans une caméra");
     this.Text("Tandem-Party-Turret", "Aux commandes d'une tourelle");
     this.Text("Tandem-Party-RemoteCar", "Conduite à distance");
@@ -1185,9 +1246,9 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Common-On", "oui");
     this.Text("Tandem-Common-Off", "non");
     this.Text("Tandem-Status-CodeTarget", "code {1}");
-    this.Text("Tandem-Status-ChooseHostSave", "Choisissez la sauvegarde à héberger");
+    this.Text("Tandem-Status-ChooseHostSave", "Quelle partie ouvrez-vous à vos amis ?");
     this.Text("Tandem-Status-ChooseJoinSave", "Votre V pour rejoindre {1} : un nouveau, ou une sauvegarde");
-    this.Text("Tandem-Status-PickHost", "Choisissez un hôte, ou saisissez son code d'invitation");
+    this.Text("Tandem-Status-PickHost", "Copiez le code que votre ami vous a envoyé : il apparaît ici");
     this.Text("Tandem-Invite-Code", "Code d'invitation {1} : vos amis le saisissent dans Coop, Rejoindre une partie");
     this.Text("Tandem-Invite-NoAddress", "Vos amis vous rejoignent sur le port {1} (aucune adresse réseau trouvée)");
     this.Text("Tandem-Invite-Addresses", "Vos amis sur votre réseau vous rejoignent à {1}");
@@ -1202,8 +1263,16 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Address-Ipv6", "{1} est une adresse IPv6 : tandem se connecte en IPv4 seulement. Utilisez l'adresse IPv4 de l'hôte (Tailscale et NetBird en donnent une, 100.x.y.z)");
     this.Text("Tandem-Session-Hosting", "Partie coop hébergée. {1}");
     this.Text("Tandem-Session-Code", "Code d'invitation coop : {1}");
+    this.Text("Tandem-Session-CodeCopied", "Code d'invitation coop : {1}, copié : collez-le à vos amis");
     this.Text("Tandem-Session-NoCode", "Pas encore de code d'invitation : {1}");
     this.Text("Tandem-Session-CoreOff", "La coop n'a pas démarré : cette version du jeu ne peut pas la faire fonctionner sans {1}. Voir le menu coop");
+    this.DefineDegraded();
+    this.DefinePlay();
+  }
+
+  // (By subject: a function over 800 lines dies in the script VM,
+  // tools/scripts-size.py.)
+  private func DefineDegraded() -> Void {
     this.Text("Tandem-Degraded-CoreOff", "Ce jeu ne peut pas faire fonctionner la coop sans {1}. tandem ne correspond pas à cette version du jeu ({2}) : mettez à jour tandem, ou le jeu.");
     this.Text("Tandem-Degraded-CoreEnded", "Coop arrêtée : ce jeu ne peut plus la faire fonctionner correctement. Voir le menu coop");
     this.Text("Tandem-Degraded-Off", "La coop fonctionne sans : {1}");
@@ -1282,6 +1351,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-record-substituted", "un élément des mods d'un autre joueur est affiché autrement ici");
     this.Text("Tandem-Degraded-Id-trade-unheld", "un échange a pris des objets qui n'étaient pas retenus pour lui");
     this.Text("Tandem-Degraded-Id-look-not-received", "un joueur n'a envoyé aucune apparence : corps de substitution");
+    this.Text("Tandem-Degraded-Id-arms-look", "votre cyberware de bras n'a pas de bras à la troisième personne ici : bras ordinaires montrés aux autres");
     this.Text("Tandem-Degraded-Id-stand-in-look", "l'apparence d'un joueur n'a pas pu être appliquée : corps de substitution");
     this.Text("Tandem-Degraded-Id-johnny-look", "un joueur qui joue Johnny montre son V");
     this.Text("Tandem-Degraded-Id-partner-call", "l'appel d'un partenaire au téléphone comme celui d'un PNJ (sa demande n'est qu'un avis)");
@@ -1363,6 +1433,11 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-conversation-not-judged", "une conversation d'un personnage secondaire là où vous êtes arrivé après un voyage rapide (elle n'a pas commencé)");
     this.Text("Tandem-Degraded-Id-tick-twice", "le travail de la coop à chaque image, qui a tourné deux fois (il a pu aller trop vite ou par à-coups)");
     this.Text("Tandem-Degraded-Id-vendor-pins", "un vendeur dont l'icône de boutique précède son salut (les brocantes de Japantown) ne vous parle pas");
+  }
+
+  // The session and its reasons, then play: names, story, objects, loot,
+  // revive, rides, travel, the phone, campaigns.
+  private func DefinePlay() -> Void {
     this.Text("Tandem-Session-JoinedOf", "Vous avez rejoint la session de {1}");
     this.Text("Tandem-Session-OpeningFirst", "L'ouverture de votre V se joue d'abord : vous rejoignez {1} dès qu'elle vous laisse partir");
     this.Text("Tandem-Session-OpeningGoesOn", "L'ouverture de votre V continue : quand elle vous laisse partir, Rejoindre {1} vous y amène");
@@ -1407,14 +1482,14 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Reason-Ended", "la session est terminée");
 
     this.Text("Tandem-Reason-HostGone", "l'hôte est parti");
-    this.Text("Tandem-Reason-Unreachable", "hôte injoignable");
+    this.Text("Tandem-Reason-Unreachable", "leur jeu n'a pas répondu");
     this.Text("Tandem-Reason-Connecting", "connexion");
-    this.Text("Tandem-Reason-RelaySilent", "le relais n'a pas répondu");
+    this.Text("Tandem-Reason-RelaySilent", "le serveur qui trouve les parties ne répond pas : vérifiez votre connexion");
     this.Text("Tandem-Reason-RelayToken", "le relais a refusé notre jeton d'hôte");
     this.Text("Tandem-Reason-RelayNoSession", "l'hôte est parti");
     this.Text("Tandem-Reason-RelayBusy", "le relais a trop de sessions ouvertes");
     this.Text("Tandem-Reason-RelayTaken", "un autre hôte tient cette session sur le relais");
-    this.Text("Tandem-Reason-RelayNoCode", "aucune session n'a ce code d'invitation (erroné ou expiré)");
+    this.Text("Tandem-Reason-RelayNoCode", "aucune partie n'a ce code : demandez à votre ami son code actuel");
     this.Text("Tandem-Reason-RelayThrottled", "trop de tentatives : réessayez dans une minute");
     this.Text("Tandem-Reason-RelaySocket", "impossible d'ouvrir une connexion vers le relais");
     this.Text("Tandem-Reason-RelayReconnecting", "le relais ne répond plus : reconnexion");
@@ -1440,17 +1515,17 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Pause-By", "{1} a mis le jeu en pause");
     this.Text("Tandem-Phone-Declined", "{1} a refusé l'appel");
     this.Text("Tandem-Phone-Answered", "{1} a répondu à l'appel");
-    this.Text("Tandem-Phone-HostOnly", "Seul(e) {1} peut répondre à ce contact : il lui est réservé");
+    this.Text("Tandem-Phone-HostOnly", "Ce contact est réservé à {1} : vous ne pouvez pas lui répondre");
     this.Text("Tandem-Phone-Away", "Trop loin de {1} : vous ne pouvez répondre qu'aux appels qui ne laissent pas de choix");
     this.Text("Tandem-Phone-AwayReply", "Trop loin de {1} pour répondre à sa place");
-    this.Text("Tandem-Phone-HostOnlyDial", "Seul(e) {1} peut appeler ce contact : il lui est réservé");
+    this.Text("Tandem-Phone-HostOnlyDial", "Ce contact est réservé à {1} : vous ne pouvez pas l'appeler");
     this.Text("Tandem-Phone-AwayDial", "Trop loin de {1} pour appeler à sa place");
     this.Text("Tandem-Dialogue-Suggests", "{1} suggère : {2}");
     this.Text("Tandem-Dialogue-Suggested", "Suggéré : {1}");
     this.Text("Tandem-Dialogue-MarkSuggests", "{1} suggère");
     this.Text("Tandem-Story-NotRestored", "Coop : votre histoire n'a pas pu être restaurée à l'identique. Chargez votre dernière sauvegarde");
     this.Text("Tandem-Story-SceneStarted", "{1} a lancé une scène");
-    this.Text("Tandem-Story-Busy", "{1} est occupé(e)");
+    this.Text("Tandem-Story-Busy", "{1} n'est pas disponible");
     this.Text("Tandem-Story-Join", "Rejoindre {1}");
     this.Text("Tandem-Story-NoReturn", "{1} a passé le point de non-retour : la fin suit. À son générique, vous rentrez chez vous");
     this.Text("Tandem-Story-NoteAhead", "{1} est plus loin dans l'histoire : attention aux spoilers. Rien n'en est appliqué à votre V");
@@ -1475,7 +1550,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Interact-Taken", "Monde de {1} : quelqu'un d'autre a été plus rapide");
     this.Text("Tandem-Interact-TooFar", "Trop loin dans le monde de {1}");
     this.Text("Tandem-Interact-Missing", "Pas là dans le monde de {1} pour l'instant");
-    this.Text("Tandem-Interact-Busy", "{1} est occupé(e) : réessayez dans un instant");
+    this.Text("Tandem-Interact-Busy", "{1} n'est pas disponible : réessayez dans un instant");
     this.Text("Tandem-Turrets-Busy", "{1} contrôle cette tourelle");
     this.Text("Tandem-Turrets-BusyCamera", "{1} regarde par cette caméra");
     this.Text("Tandem-Remote-CarBusy", "{1} conduit ce véhicule");
@@ -1542,25 +1617,26 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Revive-Out", "Vous êtes hors combat. Vous vous relèverez près de {1}");
     this.Text("Tandem-Revive-AllDown", "Tout le monde est à terre");
     this.Text("Tandem-Revive-WaitHost", "Tout le monde est à terre. En attente du dernier point de contrôle de {1}");
-    this.Text("Tandem-Revive-RevivedBy", "{1} vous a réanimé(e)");
+    this.Text("Tandem-Revive-RevivedBy", "Vous revoilà sur pied, grâce à {1}");
     this.Text("Tandem-Revive-BackBeside", "De retour près de {1}");
     this.Text("Tandem-Revive-PlayerDown", "{1} est à terre");
     this.Text("Tandem-Revive-PlayerOut", "{1} est hors combat");
-    this.Text("Tandem-Revive-PlayerUp", "{1} s'est relevé(e)");
+    this.Text("Tandem-Revive-PlayerUp", "{1} est de nouveau debout");
     this.Text("Tandem-Revive-Prompt", "Réanimer");
     this.Text("Tandem-Revive-Reviving", "Réanimation de {1}");
     this.Text("Tandem-Revive-KeepHolding", "Maintenez pour réanimer");
     this.Text("Tandem-Revive-RevivingYou", "{1} vous réanime");
     this.Text("Tandem-Revive-StayDown", "Restez à terre");
+    this.Text("Tandem-Revive-UpIn", "Debout près de {1} dans {2} s si personne ne vous réanime");
     this.Text("Tandem-Revive-Done", "Réanimation réussie");
     this.Text("Tandem-Revive-CarMoving", "Attendez l'arrêt du véhicule");
-    this.Text("Tandem-Revive-OutOfCar", "Sorti(e) de l'épave");
-    this.Text("Tandem-Revive-AtRipperdoc", "Rafistolé(e) chez un charcudoc");
-    this.Text("Tandem-Revive-AtPoint", "Rafistolé(e), de retour sur pied à {1}");
-    this.Text("Tandem-Revive-StayedNear", "Pas moyen de sortir d'ici : de retour sur pied là où vous êtes tombé(e)");
+    this.Text("Tandem-Revive-OutOfCar", "Vous voilà hors de l'épave");
+    this.Text("Tandem-Revive-AtRipperdoc", "De retour sur pied chez un charcudoc");
+    this.Text("Tandem-Revive-AtPoint", "De retour sur pied à {1}");
+    this.Text("Tandem-Revive-StayedNear", "Pas moyen de sortir d'ici : de retour sur pied à l'endroit de votre chute");
     this.Text("Tandem-Revive-BackInCar", "De retour dans le véhicule de {1}");
-    this.Text("Tandem-Transit-GotOffAt", "{1} est descendu(e) du NCART à {2}");
-    this.Text("Tandem-Transit-GotOff", "{1} est descendu(e) du NCART");
+    this.Text("Tandem-Transit-GotOffAt", "{1} a quitté le NCART à {2}");
+    this.Text("Tandem-Transit-GotOff", "{1} a quitté le NCART");
     this.Text("Tandem-Transit-RidingToward", "{1} prend le NCART vers {2}");
     this.Text("Tandem-Transit-Riding", "{1} prend le NCART");
     this.Text("Tandem-Transit-Skipping", "{1} passe le trajet en NCART");
@@ -1573,11 +1649,12 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Transit-RideOver", "le trajet est terminé");
     this.Text("Tandem-Travel-OnTheWay", "{1} arrive");
     this.Text("Tandem-Travel-Stays", "{1} reste sur place");
-    this.Text("Tandem-Travel-FastTravelledTo", "{1} s'est déplacé(e) rapidement vers {2}");
+    this.Text("Tandem-Travel-FastTravelledTo", "{1} a fait un voyage rapide vers {2}");
     this.Text("Tandem-Travel-FastTravelled", "{1} a utilisé le voyage rapide");
     this.Text("Tandem-Travel-Labelled", "{1} : {2}");
     this.Text("Tandem-Travel-Scene", "{1} lance une scène");
-    this.Text("Tandem-Travel-Taken", "{1} a été emmené(e) ailleurs");
+    this.Text("Tandem-Travel-Taken", "On a emmené {1} ailleurs");
+    this.Text("Tandem-Travel-Along", "L'histoire a mené {1} ailleurs, et vous avec");
     this.Text("Tandem-Travel-Asks", "{1} vous demande de le rejoindre");
     this.Text("Tandem-Travel-Join", "Rejoindre {1}");
     this.Text("Tandem-Activities-WaitingAll", "En attente de l'accord des autres...");
@@ -1655,6 +1732,9 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Trade-SideAgreed", "{1} - D'ACCORD");
     this.Text("Tandem-Trade-Agree", "Accepter l'échange");
     this.Text("Tandem-Trade-AgreeBack", "Retirer votre accord");
+    this.Text("Tandem-Trade-Agreeing", "Accord en cours... (votre part est mise à l'abri)");
+    this.Text("Tandem-Trade-NotKept", "Pas d'accord donné : la fiche de votre V n'a pas pu être écrite sur le disque");
+    this.Text("Tandem-Trade-LeftShort", "Un échange d'avant votre départ n'a pas été terminé : vous n'avez plus votre part");
     this.Text("Tandem-Trade-HintGive", "Eddies que vous donnez");
     this.Text("Tandem-Trade-HintAsk", "Eddies que vous demandez");
     this.Text("Tandem-Trade-Declined", "{1} a refusé l'échange");
@@ -1713,7 +1793,10 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Comms-Target", "Cible");
     this.Text("Tandem-Comms-Here", "Ici");
     this.Text("Tandem-Comms-PingOf", "{1} : {2}");
+    this.Text("Tandem-Comms-Answered", "{1} ({2} s'en occupe)");
+    this.Text("Tandem-Comms-AnsweredByYou", "{1} (vous vous en occupez)");
     this.Text("Tandem-Comms-YourPing", "Votre signal");
+    this.Text("Tandem-Tip-Ping", "Signaler à vos partenaires ce que vous regardez");
     this.Text("Tandem-Comms-TheirPing", "Signal de {1}");
     this.Text("Tandem-Comms-YourTarget", "Votre cible d'équipe");
     this.Text("Tandem-Comms-TheirTarget", "Cible de {1} : concentrez-vous dessus");
@@ -1784,40 +1867,6 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Travel-Blocked", "Voyage rapide impossible pour l'instant");
     this.Text("Tandem-Travel-GetUp", "Levez-vous d'abord : vous rejoindrez {1} une fois debout");
     this.Text("Tandem-Menu-Settings", "Paramètres coop");
-    this.Text("Tandem-Settings-Saved", "Enregistrés dans tandem.ini dès leur modification");
-    this.Text("Tandem-Settings-Item", "{1} : {2}");
-    this.Text("Tandem-Settings-NextSession", "Un changement s'applique à la prochaine session.");
-    this.Text("Tandem-Settings-HostsRule", "Règle de l'hôte : elle s'applique à tous dans les sessions que vous hébergez ; invité, vous suivez celles de votre hôte.");
-    this.Text("Tandem-Settings-AfterRestart", "Un changement s'applique après un redémarrage du jeu.");
-    this.Text("Tandem-Settings-Type", "Saisissez la nouvelle valeur (vide : aucune)");
-    this.Text("Tandem-Settings-Invalid", "Valeur refusée pour ce paramètre : {1}");
-    this.Text("Tandem-Settings-NotSet", "non défini");
-    this.Text("Tandem-Settings-Name", "Nom");
-    this.Text("Tandem-Settings-FriendlyFire", "Tirs alliés");
-    this.Text("Tandem-Settings-EnemyScaling", "Renfort ennemi");
-    this.Text("Tandem-Settings-LevelGap", "Écart de niveau");
-    this.Text("Tandem-Settings-StealthScaling", "Vigilance renforcée");
-    this.Text("Tandem-Settings-LevelGap-Eight", "8 max");
-    this.Text("Tandem-Settings-LevelGap-Five", "5 max");
-    this.Text("Tandem-Settings-LevelGap-Twelve", "12 max");
-    this.Text("Tandem-Settings-Notices", "Alertes");
-    this.Text("Tandem-Settings-Notices-All", "toutes");
-    this.Text("Tandem-Settings-Notices-Important", "importantes");
-    this.Text("Tandem-Settings-Notices-Minimal", "minimales");
-    this.Text("Tandem-Settings-Markers", "Marqueurs");
-    this.Text("Tandem-Settings-Nameplates", "Noms");
-    this.Text("Tandem-Settings-Nameplates-Near", "de près");
-    this.Text("Tandem-Settings-Nameplates-Always", "toujours");
-    this.Text("Tandem-Settings-PartyHud", "Liste du groupe");
-    this.Text("Tandem-Settings-About-Name", "Le nom que les autres voient au-dessus de votre V et dans leur liste de groupe");
-    this.Text("Tandem-Settings-About-FriendlyFire", "Règle de l'hôte : les tirs, lames et explosions des V se blessent entre eux");
-    this.Text("Tandem-Settings-About-EnemyScaling", "Règle de l'hôte : les PNJ hostiles ont plus de santé pour chaque joueur en plus près d'eux");
-    this.Text("Tandem-Settings-About-LevelGap", "Règle de l'hôte : les ennemis suivent le niveau moyen des joueurs, mais jamais plus que ceci au-dessus du joueur le plus bas, pour qu'un nouveau V puisse se battre à côté d'un vétéran");
-    this.Text("Tandem-Settings-About-StealthScaling", "Règle de l'hôte : les ennemis, les caméras et les tourelles repèrent chaque V 20 % plus vite pour chaque joueur en plus dans la session");
-    this.Text("Tandem-Settings-About-Notices", "Les notifications coop affichées : toutes, sans les nouvelles, ou seulement questions et problèmes");
-    this.Text("Tandem-Settings-About-Markers", "Un marqueur pour chaque autre joueur sur l'ATH, la mini-carte et la carte");
-    this.Text("Tandem-Settings-About-Nameplates", "Le nom au-dessus des autres joueurs : de près, à toute distance, ou aucun");
-    this.Text("Tandem-Settings-About-PartyHud", "La liste sous votre barre de santé : nom, santé et état de chaque partenaire lié");
     // Campagnes coop.
     this.Text("Tandem-Menu-ContinueCampaign", "Continuer la campagne coop");
     this.Text("Tandem-Menu-LastV", "Votre V de la dernière fois (niveau {1}, {2})");
@@ -1835,13 +1884,13 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Session-JoinRetrying", "{1} pas encore joignable ({2}) : nouvel essai");
     this.Text("Tandem-Session-JoinGaveUp", "Impossible de rejoindre {1} : {2}. Vous continuez dans votre propre monde : menu pause, Coop, pour réessayer");
     this.Text("Tandem-Reason-NoAnswer", "aucune réponse depuis une minute : son jeu est peut-être fermé, ou pas ouvert pour vous");
-    this.Text("Tandem-Reason-CodeNoSession", "le code d'invitation ne mène à aucune session : erroné, ou il a changé depuis");
+    this.Text("Tandem-Reason-CodeNoSession", "aucune partie ne répond à ce code : demandez à votre ami son code actuel");
     this.Text("Tandem-Reason-HostOffline", "il n'est pas en ligne pour le moment");
     this.Text("Tandem-Reason-HostNotOpen", "sa partie ne vous est pas ouverte pour le moment (sur invitation, ou complète) : demandez-lui un code");
     this.Text("Tandem-Menu-RecentJoinable", "{1} (en ligne : rejoindre)");
     this.Text("Tandem-Menu-RecentOnline", "{1} (en ligne, pas ouvert pour vous)");
     this.Text("Tandem-Menu-RecentOffline", "{1} (hors ligne)");
-    this.Text("Tandem-Menu-RecentReachable", "{1} (en ligne, {2})");
+    this.Text("Tandem-Menu-RecentReachable", "{1} (en ligne)");
     this.Text("Tandem-Popup-HostUnreachable", "Le jeu de {1} ne répond pas à {2} : il n'héberge pas en ce moment, ou un pare-feu bloque le port");
     this.Text("Tandem-Popup-AddressUnreachable", "Aucun jeu ne répond à {1} : personne n'y héberge en ce moment, ou un pare-feu bloque le port");
     this.Text("Tandem-Popup-AddressChecking", "Toujours en attente d'une réponse de {1} : réessayez dans un instant");
@@ -1886,10 +1935,68 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Saves-GuestNoRejoin", "Coop : dans votre propre monde, votre V est sauvegardé quand vous quittez cette session (elle ne peut pas être rejointe d'elle-même)");
     this.Text("Tandem-Saves-GuestBlocked", "Coop : votre V ne peut pas être sauvegardé pour l'instant ({1})");
     this.Text("Tandem-Saves-Why-Vehicle", "vous êtes dans un véhicule");
-    this.Text("Tandem-Settings-Campaign", "Campagne coop");
-    this.Text("Tandem-Settings-Campaign-Open", "ouverte aux amis");
-    this.Text("Tandem-Settings-Campaign-Invite", "sur invitation");
-    this.Text("Tandem-Settings-Campaign-Closed", "fermée");
-    this.Text("Tandem-Settings-About-Campaign", "Une sauvegarde que vous hébergez depuis le menu coop est une campagne coop. Chaque fois que vous la reprenez, seul ou non : ouverte aux amis l'héberge dès le chargement, vos amis vous rejoignent avec votre code d'invitation (le même code à chaque session) ; sur invitation l'héberge avec un nouveau code à chaque session, pour les amis à qui vous l'envoyez ; fermée la joue seul jusqu'à Coop, Héberger cette partie");
+  }
+
+  // The co-op menu's settings pages (apart: a function over 800 lines dies in
+  // the script VM, tools/scripts-size.py).
+  private func DefineSettings() -> Void {
+    this.Text("Tandem-Menu-Screen", "Nom et affichage");
+    this.Text("Tandem-Menu-CopyCode", "Copier le code d'invitation");
+    this.Text("Tandem-Menu-JoinCopied", "Rejoindre avec {1} (copié)");
+    this.Text("Tandem-Invite-Copied", "Copié : collez-le à vos amis");
+    this.Text("Tandem-Status-FindingGame", "Recherche de la partie au code {1}…");
+    this.Text("Tandem-Status-GameFound", "Partie trouvée : choisissez votre V pour la rejoindre");
+    this.Text("Tandem-Status-WhatYouKeep", "Votre V garde ce qu'il gagne. Le monde et son histoire sont ceux de l'hôte");
+    this.Text("Tandem-Popup-NoGameHasCode", "Aucune partie n'a le code {1}. Demandez à votre ami son code actuel :");
+    this.Text("Tandem-Session-NoGameHasCode", "Aucune partie n'a le code {1}. Demandez à votre ami son code actuel, puis menu pause, Coop, pour réessayer");
+    this.Text("Tandem-Menu-More", "Autres options");
+    this.Text("Tandem-Settings-Item", "{1} : {2}");
+    this.Text("Tandem-Settings-ForEveryone", "Pour tous dans les parties que vous hébergez");
+    this.Text("Tandem-Settings-ForYou", "Ne valent que pour vous");
+    this.Text("Tandem-Settings-OnTop", "À plusieurs, ces valeurs multiplient la difficulté de votre jeu");
+    this.Text("Tandem-Settings-OnTopOf", "À plusieurs, ces valeurs multiplient la difficulté de votre jeu ({1})");
+    this.Text("Tandem-Settings-Recommended", "Recommandé");
+    this.Text("Tandem-Settings-RecommendedIs", "Recommandé : {1}");
+    this.Text("Tandem-Settings-NoLimit", "sans limite");
+    this.Text("Tandem-Settings-Now", "{1} à deux joueurs, {2} à trois.");
+    this.Text("Tandem-Settings-NowEach", "{1} pour chacun de vous, dès deux joueurs.");
+    this.Text("Tandem-Settings-EnemyHealth", "Santé ennemie");
+    this.Text("Tandem-Settings-EnemyDamage", "Dégâts ennemis");
+    this.Text("Tandem-Settings-Detection", "Détection");
+    this.Text("Tandem-Settings-LevelGap", "Écart de niveau");
+    this.Text("Tandem-Settings-About-EnemyHealth", "La santé d'un ennemi avec plusieurs d'entre vous près de lui. x1.0 : comme en solo.");
+    this.Text("Tandem-Settings-About-EnemyDamage", "Ce que vous font les tirs, lames et explosifs des ennemis. x1.0 : comme en solo.");
+    this.Text("Tandem-Settings-About-Detection", "La vitesse à laquelle ennemis, caméras et tourelles vous repèrent. x1.0 : comme en solo.");
+    this.Text("Tandem-Settings-About-LevelGap", "Les ennemis suivent le niveau moyen du groupe, au plus à ce nombre de niveaux au-dessus du joueur le plus bas.");
+    this.Text("Tandem-Settings-NextSession", "Un changement s'applique à la prochaine session.");
+    this.Text("Tandem-Settings-AfterRestart", "Un changement s'applique après un redémarrage du jeu.");
+    this.Text("Tandem-Settings-Type", "Saisissez la nouvelle valeur (vide : aucune)");
+    this.Text("Tandem-Settings-Invalid", "Valeur refusée pour ce paramètre : {1}");
+    this.Text("Tandem-Settings-NotSet", "non défini");
+    this.Text("Tandem-Settings-Name", "Nom");
+    this.Text("Tandem-Settings-FriendlyFire", "Tirs alliés");
+    this.Text("Tandem-Settings-Notices", "Alertes");
+    this.Text("Tandem-Settings-Notices-All", "toutes");
+    this.Text("Tandem-Settings-Notices-Important", "importantes");
+    this.Text("Tandem-Settings-Notices-Minimal", "minimales");
+    this.Text("Tandem-Settings-Markers", "Marqueurs");
+    this.Text("Tandem-Settings-Nameplates", "Noms");
+    this.Text("Tandem-Settings-Nameplates-Near", "de près");
+    this.Text("Tandem-Settings-Nameplates-Always", "toujours");
+    this.Text("Tandem-Settings-PartyHud", "Liste du groupe");
+    this.Text("Tandem-Settings-About-Name", "Le nom que les autres voient au-dessus de votre V et dans leur liste de groupe");
+    this.Text("Tandem-Settings-About-FriendlyFire", "Vos tirs, lames et grenades blessent les autres joueurs, et les leurs vous.");
+    this.Text("Tandem-Settings-About-Notices", "Les notifications coop affichées : toutes, sans les nouvelles, ou seulement questions et problèmes");
+    this.Text("Tandem-Settings-About-Markers", "Un marqueur pour chaque autre joueur sur l'ATH, la mini-carte et la carte");
+    this.Text("Tandem-Settings-About-Nameplates", "Le nom au-dessus des autres joueurs : de près, à toute distance, ou aucun");
+    this.Text("Tandem-Settings-About-PartyHud", "La liste sous votre barre de santé : nom, santé et état de chaque partenaire lié");
+    this.Text("Tandem-Settings-Campaign", "Vos amis entrent");
+    this.Text("Tandem-Settings-Campaign-Open", "librement");
+    this.Text("Tandem-Settings-Campaign-Invite", "avec un nouveau code");
+    this.Text("Tandem-Settings-Campaign-Closed", "si j'héberge");
+    this.Text("Tandem-Settings-About-Campaign", "Pour les parties déjà hébergées une fois, à leur chargement.");
+    this.Text("Tandem-Settings-About-CampaignOpen", "Elle s'ouvre dès son chargement, avec le même code à chaque fois.");
+    this.Text("Tandem-Settings-About-CampaignInvite", "Elle s'ouvre dès son chargement, avec un nouveau code à chaque fois, pour ceux à qui vous l'envoyez.");
+    this.Text("Tandem-Settings-About-CampaignClosed", "Vous jouez seul jusqu'à Héberger cette partie.");
   }
 }

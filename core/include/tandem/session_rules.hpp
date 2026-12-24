@@ -72,4 +72,18 @@ inline constexpr std::uint32_t kStillRuns = 4; // it runs again after it was sai
 float StillFor(float before, float realStep, float worldStep, bool held);
 // What the step from `before` to `after` says (kStill* bits).
 std::uint32_t StillNews(float before, float after);
+
+// A stall of our own net thread (a pass long after the last: the machine
+// asleep, starved) makes every connection look silent: nobody is said
+// silent until it has run again for a moment to hear them (the session's
+// own judgement of a dead peer waits the same way, session.cpp Poll).
+class OwnStall {
+public:
+  static constexpr std::uint64_t kGapUs = 250'000, kSettleUs = 1'500'000;
+  // One pass at `nowUs`: whether silence is believed.
+  bool Judges(std::uint64_t nowUs);
+
+private:
+  std::uint64_t m_lastUs{}, m_fromUs{};
+};
 } // namespace tandem::sessionrules
