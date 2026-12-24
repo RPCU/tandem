@@ -256,6 +256,8 @@ public class TandemTraffic {
   private let m_heldBack: Int32;
   private let m_heldBodies: array<EntityID>;
   private let m_despawnAsked: array<EntityID>;
+  // Those of ours we took out of our world, until they are gone (Leaves).
+  private let m_leaving: array<EntityID>;
   private let m_despawn: Bool;
   private let m_despawnRead: Bool;
   // tandem.ini own_crowd (Npcs.reds KeepsOwnCrowd), read once.
@@ -373,6 +375,8 @@ public class TandemTraffic {
       ArrayRemove(this.m_taken, entity);
     }
     this.ForgetSpot(entity);
+    // It has left (Leaves): its id may be another car's within the second.
+    ArrayRemove(this.m_leaving, entity);
     let i = ArraySize(this.m_live) - 1;
     while i >= 0 {
       let vehicle = this.m_live[i];
@@ -560,6 +564,7 @@ public class TandemTraffic {
       slot += 1;
     }
     ArrayClear(this.m_despawnAsked);
+    ArrayClear(this.m_leaving);
     ArrayClear(this.m_heldBodies);
     this.m_heldBack = 0;
     this.m_swapped = 0;
@@ -1262,12 +1267,40 @@ public class TandemTraffic {
     return false;
   }
 
-  // A vehicle of our world that stands parked: nobody at its wheel, still,
+  // A vehicle of our world on its way out: we took it out of our world
+  // (Remove: gone a frame or more later), or it is gone while our list still
+  // holds it. Taken as a car's body, it left that car with none until the
+  // next check (the bench, 2026-12-24: a row of parked cars without a body).
+  // Not one only asked to go (AskDespawn, overlap_despawn = ask): whether the
+  // engine does as asked is not known, and one that stays is that car's copy.
+  private func Leaves(id: EntityID) -> Bool {
+    return ArrayContains(this.m_leaving, id) || !IsDefined(TandemTraffic.Body(this.m_game, id));
+  }
+
+  private func NoteLeaving(id: EntityID) -> Void {
+    if ArraySize(this.m_leaving) >= 64 {
+      ArrayErase(this.m_leaving, 0);
+    }
+    ArrayPush(this.m_leaving, id);
+  }
+
+  // Those gone by now (Check): an id may be another's later.
+  private func ForgetLeft() -> Void {
+    let i = ArraySize(this.m_leaving) - 1;
+    while i >= 0 {
+      if !IsDefined(TandemTraffic.Body(this.m_game, this.m_leaving[i])) {
+        ArrayErase(this.m_leaving, i);
+      }
+      i -= 1;
+    }
+  }
+
+  // A vehicle of our world that stands parked, to stay (Leaves): nobody at its wheel, still,
   // not in a lane of the traffic's (one passing a parked car of its record
   // is no copy of it).
   private func StandsParked(vehicle: ref<VehicleObject>, id: EntityID) -> Bool {
     let laned = vehicle.IsCrowdVehicle() && !vehicle.IsVehicleParked();
-    return !laned && !vehicle.IsPlayerMounted() && !VehicleComponent.HasActiveDriverMounted(this.m_game, id) && Vector4.Length(vehicle.GetLinearVelocity()) < 0.5;
+    return !laned && !this.Leaves(id) && !vehicle.IsPlayerMounted() && !VehicleComponent.HasActiveDriverMounted(this.m_game, id) && Vector4.Length(vehicle.GetLinearVelocity()) < 0.5;
   }
 
   // Its body is none of our world's: one we spawned, here or on its way (one
@@ -2159,6 +2192,7 @@ public class TandemTraffic {
   // gone (streamed out, our fast travel) is spawned again.
   private func Check() -> Void {
     this.ForgetSpots();
+    this.ForgetLeft();
     // Our world rebuilt (a fast travel, a respawn, a time skip; as the NPCs'
     // check, Npcs.reds): the bodies it took with it come back as the first
     // of their kind, no fallback (15 after our own fast travel, regroup
@@ -3147,7 +3181,11 @@ public class TandemTraffic {
     }
     this.m_removed += 1;
     TandemNative.LogDebug(s"street: our \(TandemNames.Of(vehicle.GetRecordID())) \(EntityID.ToDebugString(body)) removed (another game runs the street here)");
-    return vehicle.IsDestroyed() ? TandemWheels.DisposeBySystem(vehicle) : TandemWheels.Dispose(vehicle);
+    let goes = vehicle.IsDestroyed() ? TandemWheels.DisposeBySystem(vehicle) : TandemWheels.Dispose(vehicle);
+    if goes {
+      this.NoteLeaving(body);
+    }
+    return goes;
   }
 
   private func KeepsOwnCrowd() -> Bool {
