@@ -122,7 +122,10 @@ away), and the ids of new ones come from the plugin's counter
 new car with the id of one still shared (traffic.md). Our NPCs and bodies
 still in the record go the same way (`Endpoint::OurWorldAnew`: those a
 partner inherited at our loading screen stay theirs; the others stood
-frozen on the other screens for good), and the new scripts' NPC ids come
+frozen on the other screens for good), the others' NPCs we show are told
+again whole, spawn first (left to the scripts' check they came back at full
+health, unseated: their owners say a health or a seat only when it
+changes), and the new scripts' NPC ids come
 from the plugin's counter (`TandemRegions.NewNpcId`,
 `regions::NextNpcCounter`; counting from 1 again, a new NPC met an id the
 session still held: its spawn dropped as another game's, or shown on an
