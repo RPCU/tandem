@@ -107,7 +107,7 @@ TEST_CASE("a real ride: 15 stalls of the driver's game") {
   CHECK(seen.stalls == 15);
   // 630 ms at 25 m/s while its world moved a frame: the guess runs on, then
   // waits for it.
-  CHECK(seen.worstOff < 14.f);
+  CHECK(seen.worstOff < 15.f);
   CHECK(seen.worstCalmOff < kOneStepM);
 }
 

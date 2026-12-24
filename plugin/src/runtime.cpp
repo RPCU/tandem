@@ -11,6 +11,7 @@
 #include "perf.hpp"
 #include "recording.hpp"
 #include "ride_record.hpp"
+#include "run_record.hpp"
 #include "runtime.hpp"
 
 #include "presence.hpp"
@@ -1073,6 +1074,12 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
                                      m_vehicleSmoothing.load(std::memory_order_relaxed));
   drawn.view = draw.view;
   const auto view = drawn.view;
+  if (view.valid)
+    runs::NoteCar({.player = player,
+                   .bodyDelayUs = bodyUs,
+                   .delayUs = draw.delayUs,
+                   .at = view.position,
+                   .turn = view.orientation});
   // A put of the copy (rare), said once with its reason and size: the
   // frames before a new stream's first state are one put, not one a frame.
   using Put = sync::VehicleTrack::Put;
@@ -1109,6 +1116,7 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
                           .frameStepUs = FrameStepUs(),
                           .hostNowUs = now,
                           .delayUs = draw.delayUs,
+                          .bodyDelayUs = bodyUs,
                           .targetDelayUs = draw.targetDelayUs,
                           .targetUs = draw.targetUs,
                           .trace = trace,

@@ -225,6 +225,11 @@ public:
   // Called inside each step, after it, with the replay's clock set (a
   // referee's Tick, a pair check).
   void OnStep(std::function<void()> callback) { m_onStep = std::move(callback); }
+  // Called with the events an Update reported, inside it (its clock readings
+  // are the endpoint's: read none).
+  void OnEvents(std::function<void(const std::vector<SessionEvent> &)> callback) {
+    m_onEvents = std::move(callback);
+  }
   // What the last step handed the endpoint and what it sent (pair checks).
   const std::vector<proto::Message> &StepHeard() const { return m_stepHeard; }
   const std::vector<std::pair<proto::PlayerId, proto::Message>> &StepSent() const {
@@ -258,6 +263,7 @@ private:
   std::unique_ptr<Endpoint> m_endpoint;
   Report m_report;
   std::function<void()> m_onStep;
+  std::function<void(const std::vector<SessionEvent> &)> m_onEvents;
   std::vector<proto::Message> m_stepHeard;
   std::vector<const Entry *> m_stepRecorded;
   std::size_t m_stepOutAt{};

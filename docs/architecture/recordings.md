@@ -388,3 +388,60 @@ a failure prints its seed and what it drew: `TANDEM_RIDE_SEED=N` runs that
 one alone, `TANDEM_RIDE_SEEDS=2000` more of them (a minute). And two made-up
 faults on the recorded drives, 0.3 to 1.2 s at 2 to 8 m/s: the driver's game
 frozen (`ride::Frozen`), its states lost while it drives on (`ride::Lost`).
+
+## The run record
+
+What each test game said, heard and drew, kept from every scenario run, so
+that a question asked after it needs no new run (2026-12-23; not yet run in
+game). On in a test game (`tandem.ini` `test = on`, what the test roles
+write, unless `run_record = off`), never in a player's (`runs::Records`: a
+`tandem.ini` that names neither key records nothing, host or guest). A
+scenario that measures the game itself switches it off on both games
+(`ensure host run_record=off`, `PARTNER_KEYS=run_record=off`:
+`pair-crowd-crossings`, `record-drain`).
+
+- **Two files a session**, `recordings/runs/TIME-ROLE`: the wire trace
+  (`.ttrace`, "Golden traces": every message heard and sent with its time,
+  every call of the game's) and the frames (`.tframes`,
+  `core/include/tandem/run_frames.hpp`, `plugin/src/run_record.*`). The
+  wire already holds who owns which NPC, hand-overs, seats, our V's and our
+  car's own states with their stamps and orientations. The frames add the
+  rest of what a `sync::Track` or `VehicleTrack` is given: each frame's
+  moment on our clock and the host's, the engine's own step, the world's
+  and its dilation (`F`); where a partner's car was drawn and its driver's
+  body's delay (`C`); each puppet's place against where the stream has it,
+  with its placement (ground, air, climb…: a landing), every frame for a
+  player, every 200 ms for an NPC (`B`); and what else holds it, on a
+  change (seat, ride, grapple or workspot: `P`).
+- **Cost**: some 25 KB/s of wire (more with poses) and 5 to 10 of frames,
+  written by the net and file threads; a session's frames stop at 64 MB, its
+  wire at 256; the folder keeps 1 GB and 200 files, the oldest go.
+  `golden = on` keeps the same files in `recordings/golden/` with the engine
+  boundary's.
+- **Kept here**: at each scenario's end, pass or fail, `tools/scenario.sh`
+  adds what is new of them to `~/.cache/tandem/runs/sessions/GAME/`
+  (`tools/game.sh fetch-runs`: rsync, only the bytes added since; a host's
+  session goes on through many scenarios) and `tools/run-record.py note`
+  writes `runs/NAME/pass|fail/run.txt`: the commit, the scenario's start and
+  end on the game machine's clock, its sessions (both games' of a pair),
+  the mock players' own traces. In the background once the verdict is said
+  (`.cache/…/run-record.log`: its seconds, any trouble), so no copy changes
+  a verdict. The sessions here keep 3 GB; under 15 GB
+  free nothing is copied. `TANDEM_RUNS=0`: not
+  copied. `tools/run-record.py list` says what there is. They hold players'
+  names and mods: not for git as they are.
+
+### A run as a case
+
+`tools/run-record.py case NAME` says what moved in each game of a scenario's
+last pass (`NAME/fail`: its last failure), over the scenario's own seconds;
+`tools/run-record.py case NAME car:1 tests/data/rides/X.ride --from 12 --to 30
+--what TEXT` writes one of them as a ride moment. Kinds: `player`, `npc`,
+`car` (a partner's), `street`. `tandem-peer run-case` does it
+(`peer/sim/src/run_case.cpp`): the wire trace replayed through this build's
+core, what its endpoint reports taken as the plugin hands it to its tracks,
+with that game's own frames; a trace with no frame file (a mock player's, an
+older one) gets even ones (`--fps`, 60). Read back by `tests/ride_replay.hpp`
+(`Replay`, `ReplayBody`, `ReplayStreet`). The file holds no name, address,
+date or place in town; its `--what` is yours. Tested on the simulated
+sessions (`tests/run_case_test.cpp`); no run recorded in game yet.
