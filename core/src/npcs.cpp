@@ -135,15 +135,15 @@ Admit AdmitPlaced(twins::Stands stands, bool unplaced, bool assumeTogether, bool
   if (stands == twins::Stands::Coming)
     return Admit::Wait;
   if (covered && !engaged) {
-    if (theirWorld)
-      return Admit::Hold;
     if (alone < kStandInWait)
       return Admit::Wait;
+    if (theirWorld)
+      return Admit::Hold;
   }
   return Admit::Announce;
 }
 
-bool TheirWorld(bool covered, bool near, bool story) { return covered && (near || story); }
+bool TheirWorld(bool covered, bool close, bool story) { return covered && (close || story); }
 
 bool HoldsNow(float waited, bool seen, bool beside) {
   return waited >= kHoldFresh && (!seen || beside || waited >= kHoldInSight);

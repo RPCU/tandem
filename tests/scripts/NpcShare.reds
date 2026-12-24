@@ -904,8 +904,9 @@ public abstract class VmStubsNpcFollow {
     return 3;
   }
 
+  // TandemVmSetInt("npc owner", P): player P runs every one (0: nobody).
   public static func TandemRegions_OwnerOf(npc: Uint32) -> Uint32 {
-    return 0u;
+    return Cast<Uint32>(TandemVmGetInt("npc owner"));
   }
 
   // regions::Announcer: the top 8 bits, plus one.

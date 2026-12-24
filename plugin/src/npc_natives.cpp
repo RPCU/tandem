@@ -124,8 +124,8 @@ struct TandemNpcRules : Red::IScriptable {
                                                        vendorBuried, alone));
   }
   static float TheirPeople() { return npcs::kTheirPeople; }
-  static bool TheirWorld(bool covered, bool near, bool story) {
-    return npcs::TheirWorld(covered, near, story);
+  static bool TheirWorld(bool covered, bool close, bool story) {
+    return npcs::TheirWorld(covered, close, story);
   }
   static bool TakeWaits(bool body, bool coming, float waited) {
     return npcs::TakeWaits(body, coming, waited);

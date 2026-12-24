@@ -6,6 +6,9 @@ public abstract class VmStubsHeldBack {
 
   // NPC 77 is another game's of the placed entity below.
   public static func TandemRegions_PlacedOf(npc: Uint32) -> EntityID {
+    if npc >= 80u && npc < 83u && TandemVmGetInt("a corner") == 1 {
+      return EntityID.FromHash(4294977999ul);
+    }
     if npc >= 5000u && TandemVmGetInt("cost stand-ins") == 1 {
       return EntityID.FromHash(4294980000ul + Cast<Uint64>(npc));
     }
@@ -80,11 +83,11 @@ public abstract class VmStubsHeldBack {
     if stands >= 2 {
       return 4;
     }
-    if stands == 0 && covered && !engaged && theirWorld {
-      return 2;
-    }
     if stands == 1 || (covered && !engaged && alone < 1.5) {
       return 0;
+    }
+    if covered && !engaged && theirWorld {
+      return 2;
     }
     return 5;
   }
@@ -294,6 +297,8 @@ public class TandemVmTestHeldBack {
     own.vmHighLevel = gamedataNPCHighLevelState.Relaxed;
     npcs.VmTestShare(1.0);
     npcs.VmTestShare(2.1);
+    TandemVmEqualInt(npcs.VmTestHeldBack(), 0, "that player may have just come: a moment");
+    npcs.VmTestShare(2.6);
     TandemVmEqualInt(npcs.VmTestHeldBack(), 1, "empty there: empty here");
     npcs.VmTestFaded(own.GetEntityID());
     npcs.VmTestRelease(3.0);
@@ -314,7 +319,7 @@ public class TandemVmTestHeldBack {
     let own = VmScene.Npc(4294977097ul, t"Character.Test", new Vector4(60.0, 0.0, 0.0, 1.0));
     own.vmHighLevel = gamedataNPCHighLevelState.Relaxed;
     npcs.VmTestShare(1.0);
-    npcs.VmTestShare(2.1);
+    npcs.VmTestShare(2.6);
     npcs.VmTestFaded(own.GetEntityID());
     npcs.VmTestRelease(4.0);
     npcs.VmTestRelease(9.0);
@@ -358,6 +363,15 @@ public class TandemVmTestHeldBack {
     TandemVmEqualStr(TandemVmGetStr("takes"), "77;", "taken");
     npcs.VmTestHand(78u, 2.0);
     TandemVmEqualStr(TandemVmGetStr("takes"), "77;78;", "nothing of it here or coming: answered at once");
+    // One that goes to another player while it waits is not ours to take.
+    npcs.VmTestProxy(79u, EntityID.FromHash(9803ul));
+    npcs.VmTestHand(79u, 3.0);
+    TandemVmSetInt("npc owner", 3);
+    VmScene.Npc(9803ul, t"Character.Test", new Vector4(60.0, 0.0, 0.0, 1.0));
+    npcs.VmTestHandLate(3.2);
+    TandemVmSetInt("npc owner", 0);
+    npcs.VmTestHandLate(3.4);
+    TandemVmEqualStr(TandemVmGetStr("takes"), "77;78;", "handed on meanwhile: dropped");
     TandemVmSetInt("note take", 0);
   }
 
@@ -406,6 +420,49 @@ public class TandemVmTestHeldBack {
     npcs.VmTestRelease(9.0);
     TandemVmEqualInt(npcs.VmTestHeldBack(), 1, "kept out");
     TandemVmSetInt("deaths", 0);
+  }
+
+  // Three of a corner held back for a partner's three; one of theirs is
+  // killed and its body goes. The other two are alive: once that partner
+  // leaves, two of ours are back, one stays out for the dead.
+  public static func TestOneDeadOfThree() -> Void {
+    let npcs = TandemVmTestHeldBack.Begin(1, 0);
+    npcs.VmTestLedger();
+    TandemVmSetInt("one entry", 1);
+    TandemVmSetInt("a corner", 1);
+    let theirs: array<ref<VmNpc>>;
+    let i = 0;
+    while i < 3 {
+      let at = new Vector4(60.0 + Cast<Float>(i), 0.0, 0.0, 1.0);
+      let own = VmScene.Npc(9851ul + Cast<Uint64>(i), t"Character.Test", at);
+      own.vmHighLevel = gamedataNPCHighLevelState.Relaxed;
+      let body = VmScene.Npc(9861ul + Cast<Uint64>(i), t"Character.Test", at);
+      body.vmUnlisted = true;
+      ArrayPush(theirs, body);
+      let proxy = npcs.VmTestProxy(80u + Cast<Uint32>(i), body.GetEntityID());
+      proxy.seenAt = 0.1;
+      proxy.post = at;
+      i += 1;
+    }
+    npcs.VmTestShare(1.0);
+    npcs.VmTestShare(2.1);
+    TandemVmEqualInt(npcs.VmTestHeldBack(), 3, "three for three");
+    npcs.VmTestFadeHeld();
+    TandemVmSetInt("deaths", 1);
+    // The last of them, so that the living ones' copies are looked at first.
+    TandemVmRemove(theirs[2]);
+    npcs.VmTestRelease(3.0);
+    npcs.VmTestRelease(3.5);
+    npcs.VmTestRelease(4.5);
+    TandemVmEqualInt(npcs.VmTestHeldBack(), 3, "two stand there, one is dead");
+    TandemVmRemove(theirs[0]);
+    TandemVmRemove(theirs[1]);
+    npcs.VmTestRelease(5.0);
+    npcs.VmTestRelease(6.1);
+    npcs.VmTestRelease(7.2);
+    TandemVmEqualInt(npcs.VmTestHeldBack(), 1, "two are back, one stays out");
+    TandemVmSetInt("deaths", 0);
+    TandemVmSetInt("a corner", 0);
   }
 
   // Held back for its stand-in, then that one goes (its game left): ours is
@@ -553,4 +610,11 @@ public func VmTestStoodIn(npc: ref<NPCPuppet>) -> Bool {
 @addMethod(TandemNpcs)
 public func VmTestPost(npc: Uint32, x: Float) -> Void {
   this.FindNpc(npc).post = new Vector4(x, 0.0, 0.0, 1.0);
+}
+
+@addMethod(TandemNpcs)
+public func VmTestFadeHeld() -> Void {
+  for id in this.m_hiddenIds {
+    ArrayPush(this.m_fadedIds, id);
+  }
 }

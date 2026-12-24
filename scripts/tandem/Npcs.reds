@@ -416,7 +416,7 @@ public class TandemNpcs {
   // when.
   private let m_takes: array<TandemRegionEvent>;
   private let m_takesAt: array<Float>;
-  // Which tenth of those held back is looked at this round (ReleaseHeld).
+  // Which fifth of those held back is looked at this round (ReleaseHeld).
   private let m_releaseTurn: Int32;
   // The bosses we run and show (Bosses.reds).
   private let m_bosses: ref<TandemBosses>;
@@ -1260,7 +1260,7 @@ public class TandemNpcs {
   // gives them (ShowHeldBack). Not one lent to our V, one kept out for the
   // session's dead, nor a vendor that died in it, nor where another player's
   // world has nobody (npcs::TheirWorld). Every `step`th of them, from
-  // `turn` on: a tenth a round, each once a second.
+  // `turn` on: a fifth a round, each twice a second.
   private func ReleaseHeld(turn: Int32, step: Int32) -> Void {
     let held = this.m_fadedIds;
     let i = turn;
@@ -1942,8 +1942,8 @@ public class TandemNpcs {
     this.NoteRound(sampling, scaling);
     this.SharePart(36);
     this.m_stands.Round(this.m_now);
-    this.m_releaseTurn = (this.m_releaseTurn + 1) % 10;
-    this.ReleaseHeld(this.m_releaseTurn, 10);
+    this.m_releaseTurn = (this.m_releaseTurn + 1) % 5;
+    this.ReleaseHeld(this.m_releaseTurn, 5);
     let around = this.Around(player, this.OtherVs(watched));
     this.SharePart(27);
     TandemNative.PerfNote(2, ArraySize(around));
@@ -5051,6 +5051,10 @@ public class TandemNpcs {
   // Taken, unless its body is still to come: its spawn waits for a copy of
   // ours to go (m_waiting: done now), or loads.
   private func TakeOrWait(event: TandemRegionEvent, since: Float) -> Void {
+    this.DropTake(event.npc);
+    if TandemRegions.OwnerOf(event.npc) != this.m_you {
+      return; // handed on, or inherited, while it waited
+    }
     this.SpawnWaiting(event.npc);
     let proxy = this.FindProxy(event.npc);
     let body = IsDefined(proxy) ? this.ProxyBody(proxy.id) : null;
@@ -5059,6 +5063,18 @@ public class TandemNpcs {
       ArrayPush(this.m_takesAt, since);
     } else {
       this.Take(event);
+    }
+  }
+
+  // A hand-over to us that waits is not to be taken any more.
+  private func DropTake(npc: Uint32) -> Void {
+    let i = ArraySize(this.m_takes) - 1;
+    while i >= 0 {
+      if this.m_takes[i].npc == npc {
+        ArrayErase(this.m_takes, i);
+        ArrayErase(this.m_takesAt, i);
+      }
+      i -= 1;
     }
   }
 
@@ -5092,6 +5108,7 @@ public class TandemNpcs {
   // it, theirs is near). Its state is read, its brain switched off, and its
   // body stays here as the proxy of what is now their NPC: nothing pops.
   private func Give(npc: Uint32, to: Uint32) -> Void {
+    this.DropTake(npc);
     let none: array<TweakDBID>;
     let noTimes: array<Float>;
     let noStacks: array<Int32>;
@@ -5168,6 +5185,7 @@ public class TandemNpcs {
     proxy.npc = npc;
     proxy.id = id;
     proxy.native = !known.managed;
+    proxy.post = known.post;
     proxy.health = health;
     proxy.poise = poise;
     proxy.record = body.GetRecordID();
@@ -5402,6 +5420,7 @@ public class TandemNpcs {
   // it is still here, becomes their proxy. Nobody does: it is ours alone
   // again, and is announced afresh if it is still around.
   private func Lost(npc: Uint32, owner: Uint32) -> Void {
+    this.DropTake(npc);
     let known = this.FindNpc(npc);
     if !IsDefined(known) {
       return;
@@ -5420,6 +5439,7 @@ public class TandemNpcs {
       proxy.npc = npc;
       proxy.id = known.id;
       proxy.native = !known.managed;
+      proxy.post = known.post;
       proxy.health = -1.0;
       proxy.poise = -1.0;
       proxy.record = body.GetRecordID();

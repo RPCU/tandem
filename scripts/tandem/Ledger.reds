@@ -184,7 +184,7 @@ public class TandemLedger {
     // or for good in a fight.
     let id = TandemPlaced.IdOf(npc);
     let by = this.m_on ? TandemRegions.EntryDiedBy(id) : 0u;
-    if by == 0u || !this.Owes(npc, id, npcs) || by != 1u && TandemLedger.QuestNpc(npc) {
+    if by == 0u || npcs.StoodIn(npc as NPCPuppet) || !this.Owes(npc, id, npcs) || by != 1u && TandemLedger.QuestNpc(npc) {
       return false;
     }
     this.NoteBuried(id, npc, by);
