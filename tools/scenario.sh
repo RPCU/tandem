@@ -444,6 +444,29 @@ keep_dead() {
 # after.) Hard all the same: a miss of the staging, one without which the
 # rest means nothing (no session, no body), a game that takes no command,
 # and the ninth.
+# happened N WHAT: what the scenario is about did happen, N times ("4 nodes
+# switched", "17 shots landed"), said in its result and the sweep's. None is
+# no verdict, never a pass: a run passed on 0 switched, another on a blocked
+# view (2026-12-24). Count what the test acted on, not what it looked for.
+no_verdict=''
+happened() {
+  [[ ${1:-} =~ ^[0-9]+$ ]] && [ -n "${2:-}" ] || fail "happened N WHAT: got '${1:-}' '${2:-}'"
+  if [ "$1" = 0 ]; then
+    no_verdict=1
+    fail "no verdict, nothing happened to judge: 0 $2"
+  fi
+  mkdir -p "$out"
+  echo "$1 $2" >>"$out/happened.txt"
+  echo "  HAPPENED: $1 $2"
+}
+happened_said() { [ ! -s "$out/happened.txt" ] || paste -sd';' "$out/happened.txt" | sed 's/;/; /g'; }
+# (`happened` in the scenario's file or the one it sources.)
+says_happened() {
+  local from
+  grep -qE '^ *happened ' "$1" && return 0
+  from=$(sed -nE 's/^[[:space:]]*(source|\.) (tools\/scenarios\/[^ ]+).*/\2/p' "$1" | head -1)
+  [ -n "$from" ] && [ -f "$from" ] && says_happened "$from"
+}
 go_on=${TANDEM_GO_ON:-0}
 hard_miss='joined|in the session|hosting|world loaded|playing|controller (attached|handed)'
 soft() {
@@ -480,6 +503,7 @@ misses_end() {
 fail() {
   local _staging=''
   ! in_staging || _staging=1
+  [ -z "$no_verdict" ] || _staging=1
   # (What missed before a hard stop, in its line: the sweep reads that.)
   if [ "$(missed)" -gt 0 ] && [[ $1 != *'did not hold'* ]]; then
     echo "  FAIL: $1 (and $(missed) check(s) before it did not hold: $(paste -sd'|' "$out/misses.txt" | sed 's/|/ | /g' | cut -c1-400))"
@@ -3316,7 +3340,7 @@ run() {
   }
   out=.cache/scenarios/$name-$(date +%H%M%S)$suffix
   echo "== $name: $(sed -n 's/^# //p;q' "$file")"
-  local start=$SECONDS
+  local start=$SECONDS said
   golden_tmp=$cache/golden/$name
   if [ "${TANDEM_GOLDEN:-0}" != 0 ]; then
     rm -rf "$golden_tmp" && mkdir -p "$golden_tmp"
@@ -3383,6 +3407,10 @@ run() {
     # The session ends here: the guest's story back as it was.
     leave_checks
     misses_end
+    if says_happened "$file" && [ -z "$(happened_said)" ]; then
+      no_verdict=1
+      fail 'no verdict: the scenario ended without its count of what happened'
+    fi
   )
   status=$?
   set -e
@@ -3404,7 +3432,8 @@ run() {
       $game fetch-golden "$golden_tmp" "$golden_tmp/.before" | sed 's/^/  /' || true
       python3 tools/golden.py keep "$name" "$golden_tmp" | sed 's/^/  /' || true
     fi
-    echo "  PASS ($((SECONDS - start)) s)"
+    said=$(happened_said)
+    echo "  PASS ($((SECONDS - start)) s): ${said:-its subject is not counted (happened N WHAT)}"
     spent "$name" PASS
     [ -z "$runs_from" ] || runs_keep "$name" pass "$runs_from" || true
     return 0

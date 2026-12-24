@@ -629,6 +629,14 @@ helps:
   chest, within 3 degrees): a failure before it is `STAGING FAILED` (not passed, and told from
   the test's; a start, a reset or a join that fails is always `FAILED`: our
   mod does those), and its seconds are not the test's.
+- `happened N WHAT` in a scenario: what it is about did happen, N times ("4
+  nodes switched", "17 shots landed"), counted on what the test acted on. The
+  PASS line and the sweep's `results.txt` repeat it; 0, or a count never
+  reached, is no verdict (`STAGING FAILED`), never a pass. A pass without one
+  says "its subject is not counted". (2026-12-24: one passed on 0 switched,
+  one on a blocked view.) `task scenarios:check` warns about a scenario
+  without it; `tools/scenarios-happened.known` holds the older ones and only
+  shrinks.
 - `TANDEM_GO_ON=1` for a run in game: a check that does not hold is a `MISS`,
   written down with both games' logs and pictures (`miss-N*` in the
   evidence), and the scenario goes on; it fails at its end with the list
