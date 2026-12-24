@@ -85,9 +85,8 @@ public class TandemOutcomes {
   // Host: the rules last sent ("" none). Thrown objects (Throws.reds).
   private let m_sentRules: String;
   // What enemies' hits on our V are multiplied by now (EnemyDamage.reds
-  // reads it on the hits' job threads: one number, written by the tick), and
-  // when we last looked.
-  @default(TandemOutcomes, 1.0)
+  // reads it on the hits' job threads: one number, written by the tick; 0:
+  // not known yet), and when we last looked.
   private let m_enemyDamage: Float;
   private let m_lastDamageCheck: Float;
   private let m_throws: ref<TandemThrows>;
@@ -218,7 +217,7 @@ public class TandemOutcomes {
 
   // What an enemy's hit on our V is multiplied by (EnemyDamage.reds).
   public func EnemyDamage() -> Float {
-    return this.m_enemyDamage;
+    return this.m_enemyDamage > 0.0 ? this.m_enemyDamage : 1.0;
   }
 
   // The rule and the players as they are now, four times a second: a change
@@ -230,7 +229,7 @@ public class TandemOutcomes {
     this.m_lastDamageCheck = now;
     let status = TandemNative.SessionStatus();
     let times = TandemProgress.EnemyDamage(status.players);
-    if times != this.m_enemyDamage {
+    if times != this.EnemyDamage() {
       TandemNative.Log(s"outcomes: enemies' hits on our V: x\(FloatToStringPrec(times, 2)) (\(status.players) players)");
       this.m_enemyDamage = times;
     }
