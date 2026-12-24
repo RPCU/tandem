@@ -1,0 +1,111 @@
+// Our own V in a vehicle that goes (scripts/tandem/Aboard.reds): red with
+// the deletion as it was, V falling to the world's origin with its state
+// machine still seated (2026-12-24). The rules: tests/puppet_rules_test.cpp.
+public abstract class VmStubsAboard {
+  // As core/src/puppet_rules.cpp answers.
+  public static func TandemPuppetRules_VehicleGoStep(holds: Bool, mounted: Bool, waited: Float, sinceOut: Float) -> Int32 {
+    if !holds {
+      return 0;
+    }
+    if sinceOut < 0.0 {
+      return 1;
+    }
+    if (!mounted && waited < 5.0) || sinceOut < 1.0 {
+      return 2;
+    }
+    return waited < 5.0 ? 1 : 3;
+  }
+
+  public static func TandemPuppetRules_LostSeatStep(state: Int32, gone: Bool, seconds: Float, done: Int32) -> Int32 {
+    if state == 0 || state == 7 || done >= 3 {
+      return 0;
+    }
+    let first = gone && state != 4 ? 2.0 : 10.0;
+    return seconds >= first + 3.0 * Cast<Float>(done) ? done + 1 : 0;
+  }
+}
+
+public class TandemVmTestAboard {
+  // Our V in the back of a partner's car, 8804, a copy we spawned.
+  private static func Scene() -> ref<TandemSystem> {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let mounting = VmMounting.Register();
+    mounting.vmOurs = EntityID.FromHash(8804ul);
+    mounting.vmOurSlot = n"seat_back_left";
+    VmScene.Car(8804ul, t"Vehicle.Test", new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmTestAboard.State(3);
+    TandemVmSetInt("vehiclesGated", 0);
+    TandemVmSetInt("deleted", 0);
+    TandemVmSetTime(100.0);
+    TandemAboard.Tick(system);
+    return system;
+  }
+
+  private static func State(state: Int32) -> Void {
+    VmScene.StateMachine().SetInt(GetAllBlackboardDefs().PlayerStateMachine.Vehicle, state);
+  }
+
+  private static func Mounting() -> ref<VmMounting> {
+    return TandemVmGet("GetMountingFacility") as VmMounting;
+  }
+
+  private static func Waiting() -> ref<TandemDeleting> {
+    let waiting = new TandemDeleting();
+    waiting.id = EntityID.FromHash(8804ul);
+    waiting.since = 100.0;
+    return waiting;
+  }
+
+  public static func TestNoVehicleIsDeletedUnderOurV() -> Void {
+    let system = TandemVmTestAboard.Scene();
+    let car = EntityID.FromHash(8804ul);
+    TandemEntities.Delete(car);
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated") + TandemVmGetInt("deleted"), 0, "asked: not while our V is in it");
+    let body = GameInstance.GetDynamicEntitySystem().GetEntity(car);
+    TandemVmAssert(!TandemEntities.DeleteNow(body), "nor at the last moment, our V in it since");
+    TandemVmEqualInt(TandemVmGetInt("deleted"), 0, "not deleted");
+    TandemVmAssert(system.m_aboardGoes == car, "asked again by the tick");
+    TandemEntities.Delete(EntityID.FromHash(8804ul));
+  }
+
+  public static func TestOurVIsLetOutThenItGoes() -> Void {
+    let system = TandemVmTestAboard.Scene();
+    let mounting = TandemVmTestAboard.Mounting();
+    let waiting = TandemVmTestAboard.Waiting();
+    TandemVmAssert(!TandemAboard.MayGo(system, waiting), "our V in it");
+    TandemVmEqualInt(mounting.vmUnmounts, 1, "let out, the game's own way");
+    TandemVmAssert(!TandemAboard.MayGo(system, waiting), "on its way");
+    TandemVmEqualInt(mounting.vmUnmounts, 1, "asked once");
+    mounting.vmOurs = EntityID.FromHash(0ul);
+    TandemVmAssert(!TandemAboard.MayGo(system, waiting), "out, its state machine not yet");
+    TandemVmTestAboard.State(0);
+    TandemVmAssert(TandemAboard.MayGo(system, waiting), "on foot: the vehicle goes");
+  }
+
+  public static func TestAVehicleNobodyOfOursIsInGoesAtOnce() -> Void {
+    let system = TandemVmTestAboard.Scene();
+    TandemVmTestAboard.Mounting().vmOurs = EntityID.FromHash(9999ul);
+    TandemVmAssert(TandemAboard.MayGo(system, TandemVmTestAboard.Waiting()), "our V in another vehicle");
+    TandemEntities.Delete(EntityID.FromHash(8804ul));
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 1, "handed to the plugin as before");
+  }
+
+  // Its vehicle gone all the same (the engine's own doing): back on foot.
+  public static func TestASeatInNothingIsLeft() -> Void {
+    let system = TandemVmTestAboard.Scene();
+    TandemVmTestAboard.Mounting().vmOurs = EntityID.FromHash(0ul);
+    system.m_aboardIn = EntityID.FromHash(8899ul);
+    TandemAboard.Tick(system);
+    TandemVmSetTime(101.0);
+    TandemAboard.Tick(system);
+    TandemVmEqualInt(system.m_aboardLostSteps, 0, "a moment is no fault");
+    TandemVmSetTime(102.5);
+    TandemAboard.Tick(system);
+    TandemVmEqualInt(system.m_aboardLostSteps, 1, "the unmounting event");
+    TandemVmTestAboard.State(0);
+    TandemAboard.Tick(system);
+    TandemVmEqualInt(system.m_aboardLostSteps, 0, "on foot: over");
+  }
+}

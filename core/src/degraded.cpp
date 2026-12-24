@@ -233,6 +233,10 @@ constexpr Info kCatalogue[] = {
     {"vehicle teleport guard", Degraded, State,
      "the engine's crash on a vehicle teleported while its physics are not ready (a car just "
      "spawned or being removed) is not guarded"},
+    {"vehicle camera guard", Degraded, State,
+     "the engine's crash on V's vehicle camera when the vehicle under V is gone is not guarded"},
+    {"seat lost", Degraded, Fallback,
+     "our V's vehicle is gone and V's state stays seated: neither of the game's ways out took"},
     // PhysX's check of a force on a kinematic body (engine/forceguard.cpp).
     {"kinematic force guard", Degraded, State,
      "a force on a body held kinematic (another game's car, a prop another game moves) is not "

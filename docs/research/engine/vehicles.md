@@ -1952,3 +1952,24 @@ held no weapon, melee 0`, every report). [2.51-offline]
 false)` answered V's own car at 0.52 m, and with line of sight and
   transparent things ignored (`true, true`) nothing. A side window, a
   moving car, a car or a camera as the target: not seen. [2.51-tested]
+
+### 13.474 A vehicle deleted with V in it: V's vehicle state stays seated, and the vehicle camera reads a vehicle that is no more (2026-12-24, a crash dump and its log, 2.51; the 2.51 exe with `tools/re/mem.py`'s `Exe`; final-2.51.reds)
+
+- **Seen.** Our copy of a partner's bike deleted by Codeware's
+  `DeleteEntity` with V mounted on it: V at (0, 0, 0), mounted on nothing,
+  a loading screen; 35 s later V's weapon drawn (its save's own at a reset);
+  14 s after that a read of null at exe+0x26A3FE5. [2.51-tested]
+- **The function.** `0x1426A3FD0` (hash 2294617448) places V's vehicle camera
+  for its seat: `[camera+0x128]`, the vehicle (`0x1426A5DB0`, called next,
+  takes its occupant slots at +0x648 and the seat's name at camera+0x360), read
+  unchecked and called through +0x318. Four callers: two as V gets in, one
+  not read (`0x14269002F`), and `0x1426A8C10` (2629049704), the listener of an
+  integer that compares it with 2 and 6 (`PlayerStateMachine.Vehicle`'s
+  `Combat` and `DriverCombat`) and runs it when that answer changes. So
+  neither entering nor leaving seated combat is safe with no vehicle; states
+  1, 3 and 4 alone do not reach it. [2.51-static]
+- **Why the state stays.** `PassengerDecisions` has no way out for an owner
+  that is gone (`GunnerDecisions.ToExiting` asks `!IsDefined(owner)`); the
+  forced exit (`VehicleEventsTransition.OnForcedExit`, 286285: state 0) runs
+  on an unmount, which a deletion does not send. [2.51-offline] That V's state
+  was 3 until the weapon is inferred, not logged.

@@ -269,6 +269,10 @@ public class TandemTestQuery {
       if IsDefined(board) {
         value = IntToString(board.GetInt(GetAllBlackboardDefs().UIInteractions.SelectedIndex));
       }
+    } else if Equals(what, "vstate") {
+      // V's vehicle state (gamePSMVehicle: 0 on foot, 3 a passenger, 2 and
+      // 6 seated combat).
+      value = IntToString(TandemAboard.State(game, player));
     } else if Equals(what, "mounted") {
       let who: ref<GameObject> = player;
       if Equals(arg, "puppet") {

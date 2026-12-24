@@ -662,6 +662,39 @@ song's point still unread after 10 s: …`), else the moment a song
   and the ride works; a shared world vehicle (`TrafficSpawn`, no hint) is
   the default car. The player is told once per partner.
 
+## A vehicle that goes with our V in it
+
+The engine deletes a vehicle without a word to who sits in it: V falls to the
+world's origin, its vehicle state stays seated, and the game dies at the next
+change to or from seated combat (a weapon drawn is enough; research
+[vehicles](../research/engine/vehicles.md) §13.474). Three layers, session or
+not (`Aboard.reds`, rules `puppets::VehicleGoStep`, `LostSeatStep`):
+
+- **Out first.** Every deletion of a body of ours goes through
+  `TandemEntities.Delete` and, for a vehicle, `DeleteNow` at its last moment:
+  with our V in it, or V's vehicle state still that seat's, it waits
+  (`TickDeleting`), our V is let out the game's own way (`PutOut`), and it
+  goes once V's state is 0. Asked again each second; after 5 s it is said
+  (`car left behind`) and the vehicle stays until our V is out.
+- **A seat in nothing.** V's state seated with V in no vehicle for 2 s (10 s
+  when its vehicle is still there, or as it gets in or out; a car driven from
+  afar and a scene's seat aside): the unmounting event the mounting facility
+  sends, 3 s later the `Vehicle` state machine ended, then `seat lost`.
+- **The guard** (`vehicle camera guard`, `engine/guards.cpp`): the engine
+  function that reads V's vehicle there is skipped when there is none.
+
+| What happens to a partner's vehicle                                                        | Our V in it                                                                                                                                         |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| its player leaves, its game crashes, the session ends                                      | `Leave` lets our V out at once; the copy stays, parked, and goes later out of sight with nobody in it (`Leftovers.reds`)                            |
+| its player loads or teleports                                                              | the copy stays while our V is in it; a deletion asked meanwhile waits                                                                               |
+| it is destroyed                                                                            | our V stays in the wreck, which is still a vehicle, and gets out by the game's prompt (seen 60 s, 2026-12-24); a wreck removed later waits for that |
+| a proxy's body is replaced or taken back (`Traffic.reds` `TakeOver`, `Reclaim`, `Respawn`) | nothing asked before (until 2026-12-24): now out first                                                                                              |
+| our V gets in after the deletion was handed to the dispose gate (up to 600 frames)         | the same                                                                                                                                            |
+| the engine streams it out or removes it                                                    | not ours to stop: the second and third layers                                                                                                       |
+
+`vehicle-gone-aboard`: both ways, by `vehicle gone` and `vehicle gone raw`.
+For partners' puppets: `Seats.reds`.
+
 ## Open problems
 
 - **Radio: each V's own on foot, the driver's in a car.** On foot every
