@@ -5,6 +5,7 @@
 #   tools/engine.sh vm list [WORD] [--in CLASS]
 #   tools/engine.sh vm call NAME [TYPE:VALUE...] [--in CLASS]
 #   tools/engine.sh vm test                 what the VM does where a stand-in guesses
+#   tools/engine.sh scripts [CLASS-PREFIX...]   tests/scripts in the game's VM
 #   tools/engine.sh ... --scripts DIR       DIR's .reds compiled over the game's bundle
 #
 # Reads the local copies only: .cache/re/v2.51 (the exe and its address list)
@@ -35,11 +36,14 @@ while [ $# -gt 0 ]; do
     ;;
   esac
 done
-[ "${args[0]:-}" = vm ] || {
-  sed -n '2,14s/^# \{0,1\}//p' "$0" >&2
+what=${args[0]:-}
+case $what in
+vm | scripts) args=("${args[@]:1}") ;;
+*)
+  sed -n '2,15s/^# \{0,1\}//p' "$0" >&2
   exit 2
-}
-args=("${args[@]:1}")
+  ;;
+esac
 
 python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import game; game.game_files()' "$here" 2>/dev/null ||
   skip "no local copy of the 2.51 exe (.cache/re/v2.51, tools/re/README.md)"
@@ -56,28 +60,38 @@ if [ ! -f "$library" ]; then
   mv "$library.$$" "$library"
 fi
 
-[ "${args[0]:-}" = test ] && scripts=$here/scripts
-bundle=$base
-if [ -n "$scripts" ]; then
-  key=$({ cat "$scripts"/*.reds && stat -L -c %Y%s "$base"; } | sha256sum | cut -c1-12)
+# A folder's scripts over a bundle, the game's or one already compiled over it:
+# $bundle, once per contents. redscript-cli and not scc, which refuses a bundle
+# that is not the game's own; the same compiler, no other mod and no check.
+over() { # DIR BASE
+  local dir=$1 base=$2 key cli
+  key=$({ cat "$dir"/*.reds && stat -L -c %Y%s "$base"; } | sha256sum | cut -c1-12)
   bundle=$cache/engine/bundle-$key.redscripts
-  if [ ! -f "$bundle" ]; then
-    scc=$cache/redscript/scc-0.5.32-$(sha256sum "$root/nix/redscript.nix" | cut -c1-12)/bin/scc
-    [ -x "$scc" ] || skip "the redscript compiler is not built (task scripts:check builds it)"
-    work=$(mktemp -d "$cache/engine/compile.XXXXXX")
-    trap 'rm -rf "$work"' EXIT
-    mkdir -p "$work/r6/scripts" "$work/r6/cache" "$work/r6/logs"
-    ln -s "$scripts" "$work/r6/scripts/probe"
-    ln -s "$base" "$work/r6/cache/final.redscripts"
-    : >"$work/paths.txt"
-    "${run[@]}" "$scc" -compile "$work/r6/scripts" -compilePathsFile "$work/paths.txt" \
-      -outputCacheFile "$work/out.redscripts" >"$work/log" 2>&1 || {
-      grep -v '^\[INFO' "$work/log" >&2
-      exit 1
-    }
-    mv "$work/out.redscripts" "$bundle"
-  fi
+  [ ! -f "$bundle" ] || return 0
+  cli=$cache/redscript/cli-$(sha256sum "$root/nix/redscript.nix" | cut -c1-12)/bin/redscript-cli
+  [ -x "$cli" ] || skip "redscript-cli is not built (task scripts:check builds it)"
+  "${run[@]}" "$cli" compile -s "$dir" -b "$base" -o "$bundle.$$" >"$bundle.log" 2>&1 || {
+    cat "$bundle.log" >&2
+    rm -f "$bundle.$$" "$bundle.log"
+    exit 1
+  }
+  mv "$bundle.$$" "$bundle"
+  rm -f "$bundle.log"
+}
+
+bundle=$base
+if [ "$what" = scripts ]; then
+  # Our scripts with the other mods', as the game compiles them, then the tests.
+  key=$({ cat "$root"/scripts/tandem/*.reds && stat -L -c %Y%s "$base"; } | sha256sum | cut -c1-12)
+  ours=$cache/engine/ours-$key.redscripts
+  [ -f "$ours" ] || TANDEM_REDSCRIPT_VERSIONS=0.5.32 TANDEM_BUNDLE_OUT=$ours \
+    "${run[@]}" "$root/tools/scripts-check.sh" >&2
+  over "$root/tests/scripts" "$ours"
+  python3 "$here/scripts_test.py" --library "$library" --bundle "$bundle" "${args[@]}"
+  exit
 fi
+[ "${args[0]:-}" = test ] && scripts=$here/scripts
+[ -z "$scripts" ] || over "$scripts" "$base"
 if [ "${args[0]:-}" = test ]; then
   python3 "$here/probe_test.py" --library "$library" --bundle "$bundle"
 else

@@ -35,6 +35,7 @@ class Stubbed(Typed):
         super().__init__(library, self.listen)
         self.say = log
         self.async_id = 900_000
+        self.stubbed: set[int] = set()  # the natives made here
 
     def listen(self, line: str):
         kind = re.sub(r"'[^']*'", "X", line)
@@ -119,6 +120,7 @@ class Stubbed(Typed):
                 made = {}
                 made["at"] = self.native(self.words(self.u64(f + 8)), self.stub(self.words(self.u64(f + 0x50)), made))
                 self.made["function"] += 1
+                self.stubbed.add(made["at"])
 
     def known(self, name: int) -> int:
         return self.virtual(self.rtti, 0x10, name) or self.virtual(self.rtti, 0x108, name)
@@ -159,13 +161,11 @@ class Stubbed(Typed):
 
     def empty_class(self) -> int:
         if not hasattr(self, "_empty"):
-            table = self.rtti + 0x10
-            nodes, count = self.u64(table + 0x10), self.u32(table + 0x08)
             scriptable = self.cls("IScriptable")
-            for i in range(count):
-                t = self.u64(nodes + 24 * i + 16)
+            for t in self.pairs(self.rtti + 0x10).values():
                 if t and self.virtual(t, 0x20) & 0xFF == 2 and self.u64(t + 0x10) == scriptable:
-                    if not any(self.u32(t + at + 12) for at in (0x28, 0x38, 0x48, 0x58)) and self.u32(t + 0x70) & 3 == 2:
+                    empty = not any(self.u32(t + at + 12) for at in (0x28, 0x38, 0x48, 0x58))
+                    if empty and self.u32(t + 0x70) & 3 == 2:
                         self._empty = t
                         break
             else:
@@ -230,6 +230,7 @@ class Stubbed(Typed):
         self.write(at + 0xF0, struct.pack("<QI", owner, self.static(self.stub(name, made)) if static else self.handler(self.stub(name, made))))
         self.push(owner + (0x58 if static else 0x48), made["at"])
         self.made["method"] += 1
+        self.stubbed.add(at)
 
     def of_struct(self, function: int, kind: int) -> bool:
         """A struct's own method: a static native whose first argument is a

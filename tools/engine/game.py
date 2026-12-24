@@ -176,14 +176,25 @@ class Game(Host):
             raise KeyError(f"the engine has no type {name}")
         return t
 
+    def pairs(self, table: int) -> dict:
+        """An engine map of names to pointers, by its chains (its nodes keep
+        what was taken out)."""
+        heads, capacity, nodes = self.u64(table), self.u32(table + 12), self.u64(table + 0x10)
+        found = {}
+        if not self.u32(table + 8):
+            return found
+        for head in struct.unpack(f"<{capacity}I", self.read(heads, 4 * capacity)):
+            while head != 0xFFFFFFFF:
+                at = nodes + 24 * head
+                found[self.u64(at + 8)] = self.u64(at + 16)
+                head = self.u32(at)
+        return found
+
     def functions(self, owner: int | None = None) -> dict:
         """Full name's hash -> function: a class's, or the global ones."""
         found = {}
         if owner is None:
-            table = self.rtti + 0xA0
-            nodes, count = self.u64(table + 0x10), self.u32(table + 0x08)
-            pairs = [(self.u64(nodes + 24 * i + 8), self.u64(nodes + 24 * i + 16)) for i in range(count)]
-            return {k: f for k, f in pairs if f}
+            return self.pairs(self.rtti + 0xA0)
         for at in (0x48, 0x58):
             entries = self.u64(owner + at)
             for i in range(self.u32(owner + at + 12)):
