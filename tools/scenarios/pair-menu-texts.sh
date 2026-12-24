@@ -8,7 +8,7 @@ ensure host
 partner_join
 cmd god on
 pcmd god on
-slowed=''
+slowed='' screens=0
 # screened partner|ours NAME UP DOWN OPEN CLOSE: that player's screen opened by
 # the command OPEN (its line UP), both worlds' speed under it, 3 s in, then
 # closed by CLOSE (its line DOWN). A slowed world is noted in $slowed, not
@@ -21,6 +21,7 @@ screened() {
   # shellcheck disable=SC2086 # (the words, split)
   $say $open
   $says "$up" 15
+  screens=$((screens + 1))
   pause 3 # settle: what the screen sets late, set (time-based)
   cmd time speed
   pcmd time speed
@@ -46,4 +47,5 @@ screened partner phone 'phone: opening the contacts list \(phone enabled true' '
 screened ours phone 'phone: opening the contacts list \(phone enabled true' 'phone: closing the contacts list' 'phone open' 'phone close'
 cmd god off
 pcmd god off
+happened "$screens" 'real screens opened while both worlds were measured'
 [ -z "$slowed" ] || fail "a screen slows a world: $slowed"

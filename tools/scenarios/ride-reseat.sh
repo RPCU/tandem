@@ -21,10 +21,12 @@ mark
 cmd vehicle ride watch
 expect 'ride watch: our car, [0-9]+ frames' 5
 note "driver in: $(motion)"
+reseats=0
 for _ in 1 2 3; do
   mark
   cmd vehicle reseat
   expect 'vehicle reseat: player [0-9]+' 5
+  reseats=$((reseats + 1))
   expect 'player [0-9]+: seated in seat_front_left of player [0-9]+.s car' 5
   pause 3 # settle: the seat's check (0.3 s after, then every 2 s) and the game's switch (0.2 s after the seat freed)
   await_value driver '~' ' seat_front_left ' 5 mounted puppet
@@ -33,6 +35,7 @@ for _ in 1 2 3; do
   reject 'our seat: [^ ]+ seat_front_left '
   reject 'm off its seat in its car after 5 tries: left there'
 done
+happened "$reseats" 'times the driver was taken out and seated again'
 mark
 cmd vehicle ride watch
 expect 'ride watch: our car, [0-9]+ frames, top speed ([2-9]|[1-9][0-9]+)[0-9.]* m/s' 5

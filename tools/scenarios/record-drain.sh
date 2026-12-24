@@ -102,6 +102,7 @@ print(f"{sys.argv[2]}: " + "; ".join(out) + f"; {warned} warning(s)")
 PY
   )
   note "verdict, $verdict"
+  happened "$(grep -c 'record watch, ' "$out/watch-$label.txt" || true)" "readings of the records under fire, $label"
   echo "$verdict" >>"$out/verdict.txt"
   cmd npc hostile clear
   cmd god off
