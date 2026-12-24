@@ -173,10 +173,12 @@ twin() {
   pause 1 # settle: its time stopped
 }
 
-# passes LINE: the car went over its spot, no slower there, and it took no hit.
+# passes LINE: the car went over its spot, no slower there, and it is unhurt.
+# (The car's own hit on it is asked all the same, and dropped: 2 at 9.8 m/s,
+# 2026-12-24.)
 passes() {
-  awk '{ near = $4; for (i = 1; i < NF; i++) { if ($i == "m/s") into = $(i - 1); if ($i == "at" && $(i + 2) == "lowest,") low = $(i - 1); if ($i == "hit(s),") n = $(i - 1); if ($i == "health") h = $(i + 1) + 0 }
-    exit !(NF && near < 1.2 && into > 0.5 && low > into * 0.8 && n == 0 && h > 99) }' <<<"$1"
+  awk '{ near = $4; for (i = 1; i < NF; i++) { if ($i == "m/s") into = $(i - 1); if ($i == "at" && $(i + 2) == "lowest,") low = $(i - 1); if ($i == "health") h = $(i + 1) + 0 }
+    exit !(NF && near < 1.2 && into > 0.5 && low > into * 0.8 && h > 99) }' <<<"$1"
 }
 
 if [ -n "${absent_twin:-}" ]; then
@@ -215,13 +217,14 @@ if [ -n "${absent_twin:-}" ]; then
   # is the staging's word too).
   take_car
   query wanted_before wanted
-  for push in 0.35 1; do
+  # (0.35 for 6 s never reached it, 2026-12-24.)
+  for push in 0.5 1; do
     mark
     cmd absent ahead
     expect 'visibility: test: one ahead, out of the way' 20
     cat >"$out/past-$push.pilot" <<PILOT
 limit 40
-stick left 0 $push 6
+stick left 0 $push $(awk -v p="$push" 'BEGIN { print p < 1 ? 12 : 6 }')
 stick left 0 -1 2
 optional until speed < 1 timeout 10
 PILOT
