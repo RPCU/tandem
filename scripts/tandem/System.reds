@@ -66,6 +66,8 @@ public class TandemPuppet {
   // HideLate; 0: not), and the newest pose's time when it was seated.
   public let latePoseAt: Float;
   public let latePoseFrom: Uint64;
+  // Its car's body is one we spawned, not a car of the world.
+  public let carOurs: Bool;
   // Getting into or out of a seat the engine's way (TandemSeats.StartEntry,
   // StartExit; vehicles.md, "Getting in and out"): until when (0: none), in
   // which car and seat, out or in; whether the seat it is due was asked for
@@ -3308,6 +3310,9 @@ public class TandemSystem extends ScriptableSystem {
     let game = this.GetGameInstance();
     // An arrival's hide belonged to the old body (its fade-in time with it).
     TandemVisibility.Show(game, player, n"arrival", 0.0);
+    // So did its wait for a pose of the seat (TandemSeats.HideLate): the new
+    // body has none, and nothing else would show it.
+    TandemVisibility.Show(game, player, n"latepose", 0.0);
     let local = GetPlayer(game);
     if !IsDefined(local) {
       return;
@@ -3355,6 +3360,7 @@ public class TandemSystem extends ScriptableSystem {
     puppet.record = record;
     puppet.body = body;
     puppet.car = keptCar;
+    puppet.carOurs = GameInstance.GetDynamicEntitySystem().IsManaged(keptCar);
     if EntityID.IsDefined(keptCar) {
       TandemNative.Log(s"player \(player): the new body keeps the copy of their car");
     }

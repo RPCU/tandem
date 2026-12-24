@@ -345,7 +345,10 @@ again`): out and in. The driver of the car our V rides in too: its empty
   then stays where it stood (13 of 69 first seats, none of 71 into a copy
   already standing), so `TrySeat` waits until the copy is in its place
   (`TandemSeats.Placed`), 2 s at most, then seats it all the same; a copy
-  deleted before its driver sat in it is spawned again after 2 s. Putting a
+  we spawned, deleted before its driver sat in it, is spawned again after 2 s
+  (a car taken from the street never: it streams back). A partner who gets
+  out while its puppet waits to be seated again has its movement controller
+  back as from the seat (`OutToWait`, `LeaveSeat`): it stood frozen on foot. Putting a
   driver out and in is this game's alone: only our own V's seat is ever sent
   (`SendSeat`), so no other game hears of it, and a V of ours beside it does
   not slide to the wheel meanwhile (`NoteDriver`, below). Scenarios (not yet run):
