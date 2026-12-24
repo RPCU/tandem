@@ -64,7 +64,9 @@ public class TandemHiding {
     if !IsDefined(body) {
       return;
     }
-    TandemVisibility.Absent(game, body, true);
+    // (`moves`: never put back where it stood, should it sink. That is a
+    // teleport, which this body must not have queued as it is deleted.)
+    TandemVisibility.Absent(game, body, true, false, true);
     let hidden = new TandemHidden();
     hidden.id = id;
     hidden.since = now;
