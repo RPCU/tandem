@@ -3,6 +3,9 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cstdint>
+#include <limits>
+#include <vector>
 
 using tandem::sync::TimeBubbles;
 using Change = TimeBubbles::Change;
@@ -143,7 +146,9 @@ TEST_CASE("the scanner's bubble: cancelled by the other V's slow time, by its st
   CHECK(TimeBubbles::BubbleScale(kTimeScanning, 1.f) == 1.f); // held at normal speed: none
   CHECK(TimeBubbles::BubbleScale(0, 0.2f) == 1.f);
   CHECK(TimeBubbles::BubbleScale(0x10, 0.2f) == 1.f);
-  CHECK(TimeBubbles::BubbleScale(kTimeScanning, 0.f) == doctest::Approx(0.05f));
+  CHECK(TimeBubbles::BubbleScale(kTimeScanning, 0.f) == doctest::Approx(0.02f));
+  // The scanner's own speed (2.51) reaches the others as it is.
+  CHECK(TimeBubbles::BubbleScale(kTimeScanning, 0.03f) == doctest::Approx(0.03f));
 
   // A (player 1) scans at 0.2; B (player 2) stands 10 m away with
   // B's ability. Each game passes its own V's BubbleScale as `own`.
@@ -232,7 +237,7 @@ TEST_CASE("a slow motion no known reason explains (another mod's) is shared as a
   CHECK(TimeBubbles::UnexplainedSlow(1.f, 1.f, false) == 1.f);
   CHECK(TimeBubbles::UnexplainedSlow(0.f, 1.f, false) == 1.f);
   // A world nearly stopped is a bubble at the slowest a bubble goes.
-  CHECK(TimeBubbles::UnexplainedSlow(0.01f, 1.f, false) == doctest::Approx(0.05f));
+  CHECK(TimeBubbles::UnexplainedSlow(0.01f, 1.f, false) == doctest::Approx(0.02f));
 }
 
 TEST_CASE("the partner's cue names whose bubble slows its V, and nobody when none does") {
@@ -268,4 +273,164 @@ TEST_CASE(
   CHECK(TimeBubbles::CoveredSlow(0.05f, 0.3f) == 1.f);
   // Nothing unexplained now: nothing shared.
   CHECK(TimeBubbles::CoveredSlow(1.f, 0.3f) == 1.f);
+}
+
+namespace {
+using Slowing = TimeBubbles::Slowing;
+using Us = TimeBubbles::Us;
+// Player 1 scans at the origin.
+const std::vector<Owner> kScan{{.player = 1, .scale = 0.03f, .position = {0, 0, 0}, .scan = true}};
+} // namespace
+
+TEST_CASE("who scans slows everybody in the bubble alike: the partner's whole world") {
+  // Beside it on foot, in its car, at the wheel of the car it rides in, or in
+  // a car of its own within reach: that game's world at the scanner's speed.
+  for (const bool mounted : {false, true}) {
+    CHECK(TimeBubbles::SlowFor({.player = 2, .position = {2, 0, 0}, .mounted = mounted}, kScan) ==
+          Slowing{.world = 0.03f, .by = 1});
+    CHECK(TimeBubbles::SlowFor({.player = 2, .position = {149, 0, 0}, .mounted = mounted}, kScan)
+              .world == 0.03f);
+    // Out of reach, and out again 15 m past the edge.
+    CHECK(TimeBubbles::SlowFor({.player = 2, .position = {151, 0, 0}, .mounted = mounted}, kScan) ==
+          Slowing{});
+    CHECK(TimeBubbles::SlowFor(
+              {.player = 2, .position = {160, 0, 0}, .inside = true, .mounted = mounted}, kScan)
+              .world == 0.03f);
+    CHECK(TimeBubbles::SlowFor(
+              {.player = 2, .position = {166, 0, 0}, .inside = true, .mounted = mounted}, kScan) ==
+          Slowing{});
+  }
+  // The scanner itself: its own game slows it.
+  CHECK(TimeBubbles::SlowFor({.player = 1, .own = 0.03f}, kScan) == Slowing{});
+  // Dead, in a remote view, in a scene, in another world: never.
+  CHECK(TimeBubbles::SlowFor({.player = 2, .apart = true}, kScan) == Slowing{});
+}
+
+TEST_CASE("an ability of our own in another's bubble: never both slow times on our world") {
+  // Two who scan at once: on an equal footing, each by its own game.
+  std::vector<Owner> both = kScan;
+  both.push_back({.player = 2, .scale = 0.03f, .position = {5, 0, 0}, .scan = true});
+  CHECK(TimeBubbles::SlowFor({.player = 1, .own = 0.03f}, both) == Slowing{});
+  CHECK(TimeBubbles::SlowFor({.player = 2, .own = 0.03f, .position = {5, 0, 0}}, both) ==
+        Slowing{});
+  // The first lets go: the other's bubble holds it now.
+  CHECK(TimeBubbles::SlowFor({.player = 1}, {&both[1], 1}) == Slowing{.world = 0.03f, .by = 2});
+  // A Sandevistan started in the bubble: our world has its own slow time
+  // (0.3); our V alone is slowed by what is left.
+  const auto sandevistan = TimeBubbles::SlowFor({.player = 2, .own = 0.3f}, kScan);
+  CHECK(sandevistan.world == 1.f);
+  CHECK(sandevistan.self == doctest::Approx(0.1f));
+  CHECK(sandevistan.by == 1);
+  // In a vehicle its car would go on without it: nothing.
+  CHECK(TimeBubbles::SlowFor({.player = 2, .own = 0.3f, .mounted = true}, kScan) == Slowing{});
+}
+
+TEST_CASE("a host whose world never slows (time_host = bubble): its V alone, not in a car") {
+  CHECK(TimeBubbles::SlowFor({.player = 2, .worldKept = true}, kScan) ==
+        Slowing{.self = 0.03f, .by = 1});
+  CHECK(TimeBubbles::SlowFor({.player = 2, .mounted = true, .worldKept = true}, kScan) ==
+        Slowing{});
+}
+
+namespace {
+using tandem::sync::BubbleWatch;
+using Heard = BubbleWatch::Heard;
+using Players = std::vector<tandem::proto::PlayerId>;
+// Asks 20 times a second for `seconds`, player 1's newest state standing:
+// how long its bubble held.
+float HeldFor(BubbleWatch &watch, float seconds, Heard heard) {
+  float held = 0.f;
+  for (float t = 0.f; t < seconds; t += 0.05f)
+    if (!watch.Live(0.05f, {&heard, 1}).empty())
+      held += 0.05f;
+  return held;
+}
+} // namespace
+
+TEST_CASE("a scanner's game gone quiet slows nobody after a second") {
+  // Crashed, hung, its link lost, or loading a save: its last word was "I
+  // scan", and no state of its V comes any more.
+  BubbleWatch watch;
+  CHECK(watch.Live(0.05f, std::vector<Heard>{{1, 1000}}) == Players{1});
+  const float held = HeldFor(watch, 10.f, {1, 1000});
+  CHECK(held > 0.9f);
+  CHECK(held < 1.1f);
+  CHECK(watch.TakeQuiet() == Players{1}); // said once
+  CHECK(watch.TakeQuiet().empty());
+  // Another V's bubble is none of its business.
+  CHECK(watch.Live(0.05f, std::vector<Heard>{{1, 1000}, {3, 7}}) == Players{3});
+  // Heard again, still scanning (its game hung a while): it holds again;
+  // quiet again, said again.
+  CHECK(watch.Live(0.05f, std::vector<Heard>{{1, 2000, false, 1}}) == Players{1});
+  HeldFor(watch, 2.f, {1, 2000, false, 1});
+  CHECK(watch.TakeQuiet() == Players{1});
+}
+
+TEST_CASE("a scanner standing still 5 states a second, a lost one or two: its bubble holds") {
+  BubbleWatch watch;
+  for (int tick = 0; tick < 1200; ++tick) {
+    // A new state each 0.6 s: two in three lost.
+    const Heard heard{1, 1000 + static_cast<std::uint64_t>(tick / 12), false,
+                      static_cast<std::uint8_t>(tick / 40)};
+    CHECK(watch.Live(0.05f, {&heard, 1}) == Players{1});
+  }
+  CHECK(watch.TakeQuiet().empty());
+}
+
+TEST_CASE("a pause menu and a hitch of ours end no bubble; a V dead or away has none") {
+  BubbleWatch watch;
+  const Heard heard{1, 1000};
+  CHECK(watch.Live(0.05f, {&heard, 1}) == Players{1});
+  // Five minutes in the pause menu: no tick, then one long step.
+  CHECK(watch.Live(300.f, {&heard, 1}) == Players{1});
+  // Broken steps count nothing.
+  CHECK(watch.Live(-5.f, {&heard, 1}) == Players{1});
+  CHECK(watch.Live(std::numeric_limits<float>::quiet_NaN(), {&heard, 1}) == Players{1});
+  // Dead, or in a braindance, its game still heard: none, and nothing to say.
+  CHECK(watch.Live(0.05f, std::vector<Heard>{{1, 1001, true}}).empty());
+  CHECK(watch.TakeQuiet().empty());
+  CHECK(watch.Live(0.05f, std::vector<Heard>{{1, 1002}}) == Players{1});
+  // Its ability over, or it left: forgotten; its next begins afresh.
+  CHECK(watch.Live(0.05f, {}).empty());
+  CHECK(watch.Live(0.05f, std::vector<Heard>{{1, 1002}}) == Players{1});
+}
+
+TEST_CASE("a scan goes on as long as its game says so, and 5 s more at most") {
+  // Four minutes of scanning, its sign of life every 2 s: held all along.
+  BubbleWatch watch;
+  std::uint64_t at = 1000;
+  std::uint8_t beat = 250; // (it goes round)
+  for (int tick = 0; tick < 4800; ++tick) {
+    if (tick % 40 == 0)
+      ++beat;
+    const Heard heard{1, ++at, false, beat};
+    CHECK(watch.Live(0.05f, {&heard, 1}) == Players{1});
+  }
+  CHECK(watch.TakeUnsaid().empty());
+  // Its end never told, its V heard all along: 5 s, and we are free.
+  ++beat; // the last one
+  float held = 0.f;
+  for (float t = 0.f; t < 20.f; t += 0.05f) {
+    const Heard heard{1, ++at, false, beat};
+    if (!watch.Live(0.05f, {&heard, 1}).empty())
+      held += 0.05f;
+  }
+  CHECK(held > 4.9f);
+  CHECK(held < 5.1f);
+  CHECK(watch.TakeUnsaid() == Players{1});
+  CHECK(watch.TakeUnsaid().empty());
+  CHECK(watch.TakeQuiet().empty());
+  // Said again after all (its game hung in between): it holds again.
+  const Heard again{1, ++at, false, ++beat};
+  CHECK(watch.Live(0.05f, {&again, 1}) == Players{1});
+}
+
+TEST_CASE("one sign of life late or two: the scan holds") {
+  BubbleWatch watch;
+  std::uint64_t at = 1000;
+  for (int tick = 0; tick < 1200; ++tick) {
+    // One each 4 s, not 2.
+    const Heard heard{1, ++at, false, static_cast<std::uint8_t>(tick / 80)};
+    CHECK(watch.Live(0.05f, {&heard, 1}) == Players{1});
+  }
 }

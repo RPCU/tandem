@@ -47,6 +47,7 @@ inline constexpr std::string_view kDisposeGate = "dispose gate";
 inline constexpr std::string_view kTrace = "anim trace";
 inline constexpr std::string_view kVehicleMove = "vehicle move";
 inline constexpr std::string_view kBodySlots = "body slots";
+inline constexpr std::string_view kBikeSeat = "bike seat";
 inline constexpr std::string_view kCrowdSpawners = "crowd spawners";
 inline constexpr std::string_view kCrowdAgents = "crowd agents";
 inline constexpr std::string_view kNodeProps = "node props";

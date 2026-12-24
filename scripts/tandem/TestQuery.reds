@@ -331,6 +331,8 @@ public class TandemTestQuery {
       if IsDefined(holder) {
         value = TandemTestQuery.Held(holder);
       }
+    } else if Equals(what, "clothes") {
+      value = TandemClothesWatch.Query(system, arg);
     } else if Equals(what, "scan") {
       value = TandemSeatHacks.Query(system);
     } else if Equals(what, "weapons") {

@@ -484,6 +484,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-dispose-gate", "the guard against an engine crash when a car is removed");
     this.Text("Tandem-Degraded-Id-anim-trace", "the animation trace");
     this.Text("Tandem-Degraded-Id-vehicle-move", "smooth movement of other players' vehicles (they are teleported)");
+    this.Text("Tandem-Degraded-Id-bike-seat", "riding on the back of a partner's bike");
+    this.Text("Tandem-Degraded-Id-bike-seat-kept", "a bike kept its co-op back seat after the session");
     this.Text("Tandem-Degraded-Id-body-slots", "grapples held by the game on other players' bodies (a grabbed NPC is placed in front of them)");
     this.Text("Tandem-Degraded-Id-crowd-spawners", "our own traffic kept from spawning where another player's game runs the street");
     this.Text("Tandem-Degraded-Id-crowd-agents", "our own crowd taken out where another player's game runs the street (it stays there)");
@@ -523,6 +525,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-wanted-stars", "a wanted partner's stars in the game's own art (shown as a number)");
     this.Text("Tandem-Degraded-Id-placed-entry-shared", "an NPC matched with its own copy in each game (it may show twice)");
     this.Text("Tandem-Degraded-Id-corpse-pose", "a body lying as its owner's lies (it lies as its own fall left it)");
+    this.Text("Tandem-Degraded-Id-held-back-acts", "our own copy of someone another player's game runs, put at rest (it is kept out of sight)");
+    this.Text("Tandem-Degraded-Id-held-back-stays-away", "someone of your own world who is back after another player left (they may not react, or not be hit)");
     this.Text("Tandem-Degraded-Id-limb-cut-unshared", "an enemy's lost limb on the other players' screens (it keeps it there)");
     this.Text("Tandem-Degraded-Id-boss-state", "a boss in the same phase and with the same broken plates as for its host (it shows its own)");
     this.Text("Tandem-Degraded-Id-weak-spot-scaling", "an enemy's weak spots as tough as the rest of it for the players near it (they break faster)");
@@ -535,6 +539,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-pose-data-unread", "a player's pose read from the game's data");
     this.Text("Tandem-Degraded-Id-pose-not-playable", "a third-person animation of a player's scene pose");
     this.Text("Tandem-Degraded-Id-seat-move", "another player getting into a vehicle seat");
+    this.Text("Tandem-Degraded-Id-seat-stuck", "another player stuck in or out of a vehicle seat");
     this.Text("Tandem-Degraded-Id-v-lipsync", "a player's mouth moving with their lines");
     this.Text("Tandem-Degraded-Id-scene-camera-missing", "a scene's camera was missing: your own view stays");
     this.Text("Tandem-Degraded-Id-scene-prop-not-held", "a prop of a scene would not go in its holder's hand: it is not shown there");
@@ -585,6 +590,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-body-not-removed", "a car of your own game where a partner's game fills the street (only you see it)");
     this.Text("Tandem-Degraded-Id-body-not-hidden", "a passer-by of your own game that another game replaces here (it may show again)");
     this.Text("Tandem-Degraded-Id-car-left-behind", "a car of co-op's that could not be removed safely (it stays where it stood until you load a save)");
+    this.Text("Tandem-Degraded-Id-body-deleted-late", "a character of co-op's that took too long to go (hidden by then)");
     this.Text("Tandem-Degraded-Id-saves-unread", "reading every save for the co-op menu (your co-op campaign or your V from last time may be missing)");
     this.Text("Tandem-Degraded-Id-stealth-scaling", "the host's stealth scaling on your V (your own NPCs notice it at single-player speed)");
     this.Text("Tandem-Degraded-Id-story-exception-stale", "an entry of exceptions.txt names nothing this game has (it is not applied)");
@@ -1342,6 +1348,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-dispose-gate", "la protection contre un plantage du moteur quand une voiture est retirée");
     this.Text("Tandem-Degraded-Id-anim-trace", "la trace des animations");
     this.Text("Tandem-Degraded-Id-vehicle-move", "le déplacement fluide des véhicules des autres joueurs (ils sont téléportés)");
+    this.Text("Tandem-Degraded-Id-bike-seat", "monter à l'arrière de la moto d'un partenaire");
+    this.Text("Tandem-Degraded-Id-bike-seat-kept", "une moto a gardé sa place arrière de coop après la session");
     this.Text("Tandem-Degraded-Id-body-slots", "les prises tenues par le jeu sur le corps des autres joueurs (un PNJ saisi est placé devant eux)");
     this.Text("Tandem-Degraded-Id-crowd-spawners", "notre propre circulation empêchée d'apparaître là où le jeu d'un autre joueur gère la rue");
     this.Text("Tandem-Degraded-Id-crowd-agents", "notre propre foule retirée là où le jeu d'un autre joueur gère la rue (elle y reste)");
@@ -1381,6 +1389,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-wanted-stars", "les étoiles d'un partenaire recherché dans le style du jeu (affichées en chiffre)");
     this.Text("Tandem-Degraded-Id-placed-entry-shared", "un PNJ apparié à sa propre copie dans chaque jeu (il peut apparaître deux fois)");
     this.Text("Tandem-Degraded-Id-corpse-pose", "un corps couché comme celui de son propriétaire (il reste comme sa chute l'a laissé)");
+    this.Text("Tandem-Degraded-Id-held-back-acts", "la mise au repos de notre propre copie d'un personnage géré par la partie d'un autre joueur (elle reste hors de vue)");
+    this.Text("Tandem-Degraded-Id-held-back-stays-away", "un personnage de votre monde, de retour après le départ d'un autre joueur (il peut ne pas réagir, ou ne pas être touché)");
     this.Text("Tandem-Degraded-Id-limb-cut-unshared", "le membre perdu d'un ennemi sur l'écran des autres joueurs (il l'y garde)");
     this.Text("Tandem-Degraded-Id-boss-state", "un boss dans la même phase et avec les mêmes plaques brisées que chez son hôte (il montre les siennes)");
     this.Text("Tandem-Degraded-Id-weak-spot-scaling", "les points faibles d'un ennemi aussi résistants que le reste de son corps pour les joueurs proches (ils cèdent plus vite)");
@@ -1393,6 +1403,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-pose-data-unread", "la pose d'un joueur lue dans les données du jeu");
     this.Text("Tandem-Degraded-Id-pose-not-playable", "l'animation à la troisième personne d'une pose de scène d'un joueur");
     this.Text("Tandem-Degraded-Id-seat-move", "un autre joueur qui monte sur un siège de véhicule");
+    this.Text("Tandem-Degraded-Id-seat-stuck", "un autre joueur bloqué dans un siège de véhicule, ou en dehors");
     this.Text("Tandem-Degraded-Id-v-lipsync", "la bouche d'un joueur qui bouge avec ses répliques");
     this.Text("Tandem-Degraded-Id-scene-camera-missing", "la caméra d'une scène manquait : votre propre vue reste");
     this.Text("Tandem-Degraded-Id-scene-prop-not-held", "un accessoire d'une scène n'a pas pu aller dans la main de qui le tient : il n'y est pas montré");
@@ -1443,6 +1454,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-body-not-removed", "une voiture de votre propre partie là où la partie d'un partenaire remplit la rue (vous seul la voyez)");
     this.Text("Tandem-Degraded-Id-body-not-hidden", "un passant de votre propre partie qu'une autre partie remplace ici (il peut réapparaître)");
     this.Text("Tandem-Degraded-Id-car-left-behind", "une voiture de la coop qui n'a pas pu être retirée sans risque (elle reste où elle était jusqu'au chargement d'une sauvegarde)");
+    this.Text("Tandem-Degraded-Id-body-deleted-late", "un personnage de la coop trop long à partir (déjà effacé de l'écran)");
     this.Text("Tandem-Degraded-Id-saves-unread", "la lecture de chaque sauvegarde pour le menu coop (votre campagne coop ou votre V de la dernière fois peuvent manquer)");
     this.Text("Tandem-Degraded-Id-stealth-scaling", "la vigilance renforcée de l'hôte sur votre V (vos propres PNJ la repèrent à la vitesse du jeu en solo)");
     this.Text("Tandem-Degraded-Id-story-exception-stale", "une entrée d'exceptions.txt ne désigne rien que ce jeu possède (elle n'est pas appliquée)");

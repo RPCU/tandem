@@ -138,9 +138,25 @@ public native class TandemWheels extends IScriptable {
   public static native func RemoveLeftover(entity: ref<Entity>) -> Bool
   // Any other deletion of a vehicle of ours (TandemEntities.Delete), the
   // same way (TandemEntities.DeleteNow). False: not queued (the gate off, or
-  // 256 waiting). VehiclesWaiting: how many wait.
+  // 256 waiting). VehiclesWaiting: how many wait; VehicleWaits: this one
+  // does (not in the moment the plugin has it in hand).
   public static native func DeleteVehicle(entity: ref<Entity>) -> Bool
   public static native func VehiclesWaiting() -> Int32
+  public static native func VehicleWaits(id: EntityID) -> Bool
+  // A character's body of ours (TandemEntities.Delete: a proxy, a player's
+  // puppet, the ledger's), the same way, but never left standing: hidden
+  // while its scene is busy, deleted all the same after 2 s
+  // (npcs::RemovalStep). False: not queued (the gate off, or 512 waiting).
+  // BodyLeaving: that body waits so, nobody's any more; BodiesLeaving: how
+  // many do; LeavingBodies: which. TakeBodyToHide: the next one to put out
+  // of sight (none: an empty id), for the tick. HoldBodies (test): every body
+  // waits that long first.
+  public static native func DeleteBody(entity: ref<Entity>) -> Bool
+  public static native func BodyLeaving(id: EntityID) -> Bool
+  public static native func BodiesLeaving() -> Int32
+  public static native func LeavingBodies() -> array<EntityID>
+  public static native func TakeBodyToHide() -> EntityID
+  public static native func HoldBodies(seconds: Float)
   // The riders of our crowd cars near another V (engine traffic-police.md
   // §13.221): the other Vs' places (three at most; none lets them go), kept
   // in our world by the population system, and a car of ours whose occupant
@@ -262,6 +278,17 @@ public native class TandemPuppetRules extends IScriptable {
   public static native func ControllerDue(mirror: Bool, controlled: Bool, wants: Bool, seatMoving: Bool) -> Bool
   public static native func KeepsBody(mirror: Bool, controlled: Bool, mounted: Bool, inWorkspot: Bool, busy: Bool) -> Bool
   public static native func ArrivalDue(arrivalAt: Float, now: Float) -> Bool
+  // A puppet's body against its player's word (`want`: 0 on foot, 1 in its
+  // seat, 2 out of it to be seated again, 3 the engine's way in or out
+  // playing; `seen`: 0 in no vehicle, 1 in its seat's, 2 in another): the
+  // request on its way (0 none, 1 in, 2 out), + 4 x what to do (0 nothing, 1
+  // take it out, 2 ask for its seat anew, 3 build its body again), + 16 where
+  // its word has it for a second, + 32 x the tries so far.
+  public static native func SettleSeat(want: Int32, seen: Int32, flight: Int32, since: Float, tries: Int32, rebuilt: Bool) -> Int32
+  // Out of its seat, on foot: 0 nothing, 1 our controller handed over again,
+  // 2 its body built again, 3 it stands, moved by us. `again`: seconds since it
+  // was handed over again (< 0: it was not).
+  public static native func FootStep(ours: Bool, since: Float, again: Float, inView: Bool) -> Int32
   // Seated from afar: hidden until a pose newer than the seat comes.
   public static native func SeatPoseLate(posed: Uint64, seatPosed: Uint64, since: Float) -> Bool
   // Its collider off (players.md, "Two Vs on one spot"): our V within

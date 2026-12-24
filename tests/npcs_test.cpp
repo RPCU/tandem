@@ -1121,3 +1121,26 @@ TEST_CASE("a gang's anger goes with an NPC handed over") {
   CHECK(AngerHanded(true, true, true, false, false, 2) == Handed::None);
   CHECK(AngerHanded(true, false, false, true, false, 2) == Handed::None);
 }
+
+TEST_CASE("a body to delete waits for its scene, hidden, and never stays") {
+  using npcs::Removal;
+  using npcs::RemovalStep;
+  // Quiet: at once, whatever it waited.
+  CHECK(RemovalStep(true, false, false, 0.f) == Removal::Delete);
+  CHECK(RemovalStep(true, false, true, 9.f) == Removal::Delete);
+  // Busy: a frame or two are not seen, longer it is hidden, once.
+  CHECK(RemovalStep(false, true, false, 0.03f) == Removal::Wait);
+  CHECK(RemovalStep(false, false, false, 0.3f) == Removal::Hide);
+  CHECK(RemovalStep(false, false, true, 0.3f) == Removal::Wait);
+  // Its scene detaching: nothing on it is touched; hidden later if it stays.
+  CHECK(RemovalStep(false, true, false, 0.3f) == Removal::Wait);
+  CHECK(RemovalStep(false, true, false, 1.9f) == Removal::Wait);
+  CHECK(RemovalStep(false, false, false, 1.9f) == Removal::Hide);
+  CHECK(RemovalStep(false, true, true, 0.3f) == Removal::Wait);
+  // Not for ever: the scene detaching at that very moment holds it a little
+  // longer, a request left pending on it does not.
+  CHECK(RemovalStep(false, false, true, 1.9f) == Removal::Wait);
+  CHECK(RemovalStep(false, false, true, 2.f) == Removal::Anyway);
+  CHECK(RemovalStep(false, true, true, 2.1f) == Removal::Wait);
+  CHECK(RemovalStep(false, true, true, 4.f) == Removal::Anyway);
+}

@@ -1,19 +1,27 @@
 # A quickhack by the game's own panel on the nearest hostile NPC: the view
-# turned to it, the scanner held (LB, Tab), the first program accepted (X, F).
+# turned to it and kept there, the scanner held (LB, Tab), the first program
+# accepted (X, F).
 # In a seat or on foot (pair-seat-hacks). Accepted with no panel open, the
 # key would leave the seat: the scenario checks the seat after it.
 limit 60
 sim npc hostile 0 12
 act equip holster
+# The first pad step nudges the view until the game takes input: done here,
+# before the look is on its target.
+stick right 0 0 0.1
 wait 1
 act target hostile 60
 check tid != 0
-act look target 9
-wait 0.8
+act look target 15
+wait 1
 hold lb
 wait 1.5
+# The view and the target, for a scan that finds nothing.
+show
 cmd test query scan
-wait 0.3
+say SCANNING
+# The scenario's screenshots: the panel up, nothing accepted yet.
+wait 1.2
 press x 0.1
 wait 1
 cmd test query scan

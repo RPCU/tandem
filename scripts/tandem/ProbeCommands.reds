@@ -88,6 +88,12 @@ public abstract class TandemProbeCommands {
       if IsDefined(system.m_traffic) {
         TandemNative.Log(system.m_traffic.OverlapReport());
       }
+    } else if StrBeginsWith(command, "absent ") {
+      // (test, PuppetVisibility.reds) "absent near | stand N | still | old | on | off | look | probe | twin | hits | road X Y Z | clear".
+      let v = GetPlayer(system.GetGameInstance());
+      if IsDefined(v) && IsDefined(system.Visibility()) {
+        system.Visibility().Command(command, v, system);
+      }
     } else if Equals(command, "ledger") {
       // (test) the session's dead as our game has them (Ledger.reds).
       TandemNative.Log(IsDefined(system.m_npcs) ? system.m_npcs.LedgerReport() : "ledger: no session");

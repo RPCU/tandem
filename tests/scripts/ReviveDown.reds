@@ -41,6 +41,20 @@ public abstract class VmStubsReviveDown {
     return CeilF(ClampF(120.0 - (now - since), 0.0, 120.0));
   }
 
+  // The one stub of every test file. The pose stream is on unless a test says
+  // otherwise ("streamOff"); the slide guard is off (Seats.reds: the engine's
+  // own way out of a seat is not played, out at once); any other feature is on
+  // (Pillion.reds: the bike seat).
+  public static func TandemNative_EngineOn(feature: String) -> Bool {
+    if Equals(feature, "pose stream") {
+      return TandemVmGetInt("streamOff") == 0;
+    }
+    if Equals(feature, "slide guard") {
+      return false;
+    }
+    return true;
+  }
+
   // kHold 10 s.
   public static func TandemReviveRules_Progress(now: Float, since: Float) -> Float {
     return (now - since) / 10.0;

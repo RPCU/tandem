@@ -577,6 +577,11 @@ jobs:
         run: tests/tools_scenarios_seen.sh
 
       # task scenarios:check
+      - name: Awaited lines no kept log holds are named (the tool's test)
+        if: ${{ !cancelled() }}
+        run: tests/tools_scenarios_seen.sh
+
+      # task scenarios:check
       - name: Every spot a scenario names has ground to stand on
         if: ${{ !cancelled() }}
         run: python3 tools/spots.py

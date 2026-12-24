@@ -224,6 +224,7 @@ struct Options {
   std::string lookKeys; // --look-keys DIR ("": the default)
   std::optional<unsigned> lookSeed;
   int lookChangeSeconds{-1}; // --look-change: another look this long after we joined
+  int dressSeconds{-1};      // --dress: our clothes changed and back, from then on
   int driveSeconds{0};       // drive: get out after this long (0: never)
   int sceneSeconds{0};       // drive --scene: a plain ride after this long (0: a scene to the end)
   float driveRadius{12.f};   // drive: the circle's radius round your V
@@ -819,6 +820,9 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --seed N           --look random: the same outfit every time for N\n"
          "  --look-change S    --look random: S seconds after we joined another look, its\n"
          "                     last body key left out (as after a mirror), once\n"
+         "  --dress S          --look random: from S seconds after we joined, another\n"
+         "                     jacket and ours back three times, once more within a\n"
+         "                     second, then another outfit whole and ours back\n"
          "  --offset X,Y,Z     mirror: metres added to your position (default 2,0,0)\n"
          "  --ahead M          front: stand M metres ahead of your V, still and upright\n"
          "                     (default 3 m, swaying 2 m each way, crouched half the time)\n"
@@ -2275,6 +2279,8 @@ Options Parse(int argc, char **argv) {
       options.lookKeys = value;
     } else if (flag == "--look-change") {
       options.lookChangeSeconds = Number<int>(value);
+    } else if (flag == "--dress") {
+      options.dressSeconds = Number<int>(value);
     } else if (flag == "--look") {
       if (value == "echo")
         options.echoLook = true;
@@ -6178,6 +6184,10 @@ int main(int argc, char **argv) {
   // --look-change: since when we are in, and whether it was sent.
   std::optional<std::chrono::steady_clock::time_point> lookChangeFrom;
   bool lookChanged = false;
+  // --dress: our clothes as we joined, the next change and when.
+  std::optional<tandem::proto::Appearance> dressed;
+  std::size_t dressStep = 0;
+  std::optional<std::chrono::steady_clock::time_point> dressAt;
   // --summon-other: another car of ours, summoned once we stand by the first.
   struct {
     bool done{};
@@ -6230,6 +6240,9 @@ int main(int argc, char **argv) {
   constexpr std::uint64_t kTrain = 0x4E43415254ULL; // "NCART"
   enum class PauseStep { Waiting, Paused, Done } pauseStep = PauseStep::Waiting;
   PauseStep sandevistanStep = PauseStep::Waiting;
+  std::chrono::steady_clock::time_point timeBeatAt{};
+  std::uint8_t timeBeat{};
+  std::map<tandem::proto::PlayerId, tandem::proto::TimeEffect> timeSaid; // the others', logged
   // Fast travel together: done yet, our offers so far, where we last stood.
   bool travelled = false, offeredRegroup = false;
   std::uint32_t offers = 0;
@@ -7262,8 +7275,12 @@ int main(int argc, char **argv) {
                                : std::string("got out"),
                   e.seat.seat);
             } else if constexpr (std::is_same_v<E, tandem::events::RemoteTimeEffect>) {
-              Log("player {}: time abilities {:#x} (world speed {:.2f})", e.effect.player,
-                  e.effect.abilities, e.effect.scale);
+              // (Not each time it says that it goes on.)
+              auto &had = timeSaid[e.effect.player];
+              if (had.abilities != e.effect.abilities || had.scale != e.effect.scale)
+                Log("player {}: time abilities {:#x} (world speed {:.2f})", e.effect.player,
+                    e.effect.abilities, e.effect.scale);
+              had = e.effect;
             } else if constexpr (std::is_same_v<E, tandem::events::RemoteElsewhere>) {
               const auto &away = e.state;
               if (away.place == tandem::proto::Place::City)
@@ -8066,6 +8083,38 @@ int main(int argc, char **argv) {
           }
         }
       }
+      // --dress: another jacket and ours back, three times; the same within
+      // a second; another outfit whole, and ours back.
+      if (options.dressSeconds >= 0 && endpoint->IsJoined()) {
+        struct Change {
+          const char *what;
+          bool other, whole;
+          int next; // seconds to the one after
+        };
+        static constexpr Change kChanges[] = {
+            {"another jacket", true, false, 15}, {"ours back", false, false, 15},
+            {"another jacket", true, false, 15}, {"ours back", false, false, 15},
+            {"another jacket", true, false, 15}, {"ours back", false, false, 15},
+            {"another jacket", true, false, 1},  {"ours back at once", false, false, 15},
+            {"another outfit", true, true, 15},  {"our outfit back", false, true, 15},
+        };
+        if (!dressAt)
+          dressAt = now + std::chrono::seconds(options.dressSeconds);
+        if (dressStep < std::size(kChanges) && now >= *dressAt) {
+          if (!dressed) {
+            dressed = tandem::sim::RandomLook(options.body, lookSeed, ownKeys, options.lookPieces);
+            dressed->voice = options.voice;
+            Log("dress: ours: {}", tandem::sim::ClothesNames(*dressed));
+          }
+          const auto &change = kChanges[dressStep++];
+          const auto look =
+              change.other ? tandem::sim::OtherClothes(*dressed, change.whole) : *dressed;
+          Log("dress: change {} of {}, {}: {}", dressStep, std::size(kChanges), change.what,
+              tandem::sim::ClothesNames(look));
+          endpoint->SetLocalAppearance(look);
+          dressAt = now + std::chrono::seconds(change.next);
+        }
+      }
       // --summon-other: another car of our garage, summoned once we stand by
       // the first (parked by us, or we got out of it): it drives in on its
       // own and parks 6 m from us; the others' copy of the first is old.
@@ -8813,6 +8862,14 @@ int main(int argc, char **argv) {
         sandevistanStep = PauseStep::Paused;
         Log("{} on: world speed {:.2f} around us for {} s", ability, options.sandevistanScale,
             options.sandevistanForSeconds);
+        timeBeatAt = now + 2s;
+      } else if (sandevistanStep == PauseStep::Paused && now >= timeBeatAt &&
+                 now < at + std::chrono::seconds(options.sandevistanForSeconds)) {
+        // It goes on, said every 2 s as a game does (TimeEffect::beat).
+        endpoint->SetLocalTimeEffect({.abilities = options.timeAbility,
+                                      .scale = options.sandevistanScale,
+                                      .beat = ++timeBeat});
+        timeBeatAt = now + 2s;
       } else if (sandevistanStep == PauseStep::Paused &&
                  now >= at + std::chrono::seconds(options.sandevistanForSeconds)) {
         endpoint->SetLocalTimeEffect({});

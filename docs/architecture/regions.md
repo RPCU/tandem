@@ -521,10 +521,25 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   dead vendor are held back uncovered too (on the host always). Guests' NPCs announced take the
   receiver's puppet slots, not the host's own NPCs' (a game's own need
   none): with three games or more, the farthest idle proxy gives its slot
-  up (`npcs::SlotFrom`). One that holds a weapon is faded out the
-  animation system's way (`TandemVisibility.Fade`), not hidden
-  irreversibly: that call on an armed NPC crashed the game (engine facts
-  §13.154); it stays a body one can walk into.
+  up (`npcs::SlotFrom`). One that holds a weapon, one our V sees go, one a
+  scene holds and one kept out for a death stay in the world, nowhere for our
+  V (`TandemVisibility.Absent`): meshes hidden (again in turn, ten bodies a
+  second at most, whatever their number), no collision, hit shapes,
+  targeting, visible object, sound nor interactions (a scene's keep theirs),
+  its hit shapes a point's size, its own time stopped, its shots and the hits
+  on it dropped: with its brain off alone it took steps, and shot at it
+  fought (`npc-absent-armed`, 2026-12-24). None is taken out of a fight
+  (`Bury`). While a scene of ours holds it, its time runs
+  (`KeepStill`). When the copy it made room for goes, ours stays away until
+  it streams out or the session ends: an empty place meanwhile (#1213 shows
+  it again). The
+  first is not hidden irreversibly: that call on an armed NPC crashed the
+  game (engine facts §13.154). Until 2026-12-24 they were only "faded"
+  (`TandemVisibility.Fade`), which draws nothing less (`story.md`, "Hiding a
+  puppet with a fade"): they stood there whole. Known limits: a line a scene
+  of the place plays on such a body is still heard; the talk prompt of one a
+  scene holds may show from it while its owner's V talks to that NPC (it is
+  not lent then).
 
 - **A linked player that outranks us and has said nothing of where it is**
   (we just joined, or it sends no state): for three seconds our game
@@ -575,10 +590,10 @@ does about its own ambient crowd and traffic, beyond the three rules above:
 - **Restored when apart**: the covers go with the link (or the session):
   density is reset, the null areas are disabled, held back cars are shared
   again. NPCs hidden for good meanwhile (the unarmed crowd, out of sight)
-  stay hidden until they stream out (§10); the ones only faded out with
+  stay hidden until they stream out (§10); the ones kept in the world with
   their brain off (armed, in sight, a side character a scene holds) are
   ours again when the session ends in a world that stays: brain and
-  reactions on, faded in (`TandemNpcs.ShowHeldBack`, 2026-12-13, not run in
+  reactions on, shown (`TandemNpcs.ShowHeldBack`, 2026-12-13, not run in
   game: a guest that left beside its own Misty kept an empty room until
   the area streamed again).
 - The game's own levers only (a density, a null area, the bytes the
@@ -999,7 +1014,10 @@ map and comes by an hour later. Built and tested without the game.
 - **Applied** by each game's scripts (`Npcs.reds` `Share`, `Ledger.reds`):
   ten times a second, an NPC of our own world within 90 m whose placed id
   the ledger names is taken out of the shared world if we had announced it
-  and hidden (`Bury`: brain off, `HideIrreversibly`), unless it lies there
+  and hidden (`Bury`: brain off, `TandemVisibility.Absent`, so that it stays in the world: the
+  ledger counts those it keeps out by their ids, and `HideIrreversibly`,
+  which has the scene detach them, let it take a whole group for one death,
+  one a round, as our V came back: niwaki-plaza, 2026-12-24), unless it lies there
   itself (dead, unconscious, defeated) or is one of ours in a fight. A
   quest NPC of our own world is only hidden for a death in the host's
   game: a gig of ours may still need the one a partner killed in its own

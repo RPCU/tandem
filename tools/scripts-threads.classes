@@ -35,6 +35,7 @@ DamageSystem < IDamageSystem < IReplicatedGameSystem < IGameSystem < IScriptable
 DeathDecisions < HighLevelTransition < DefaultTransition < StateFunctor < IScriptable
 DeathDecisionsWithResurrection < HighLevelTransition < DefaultTransition < StateFunctor < IScriptable
 DefaultLoadingScreenLogicController < ILoadingLogicController < inkLogicController < inkILogicController < IScriptable
+DefaultTransition < StateFunctor < IScriptable
 DestructibleMasterDevice < InteractiveMasterDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 DestructibleMasterLight < DestructibleMasterDevice < InteractiveMasterDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 DestructibleRoadSign < BaseDestructibleDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
@@ -71,6 +72,7 @@ InitialLoadingScreenLogicController < ILoadingLogicController < inkLogicControll
 InitiateCyberwareExplosionEffector < Effector < IScriptable
 Inventory < GameComponent < IComponent < IScriptable
 InvisibleSceneStash < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
+IsNpcMountedInSlotPrereq < IScriptablePrereq < IPrereq < IScriptable
 IsTargetObjectPlayer < AIbehaviorconditionScript < AIBehaviorScriptBase < IScriptable
 KurtzBossComponent < ScriptableComponent < GameComponent < IComponent < IScriptable
 KurtzComponent < ScriptableComponent < GameComponent < IComponent < IScriptable
@@ -179,4 +181,5 @@ gameuiInGameMenuGameController < gameuiBaseMenuGameController < inkGameControlle
 gameuiInventoryGameController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 gameuiMenuItemListGameController < gameuiSaveHandlingController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 gameuiVehicleShopGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
+gamevehicleVehicleMountableComponent < MountableComponent < IComponent < IScriptable
 hudCarRaceController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable

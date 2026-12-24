@@ -37,6 +37,8 @@ constexpr Info kCatalogue[] = {
      "vehicles other games run are teleported every frame, not moved by the engine"},
     {"body slots", Degraded, State,
      "a puppet's body gets no grapple slot: a grappled NPC is held in front of it"},
+    {"bike seat", Degraded, State,
+     "a bike has no seat behind its rider: nobody can ride on the back of a partner's bike"},
     {"crowd spawners", Degraded, State,
      "where another game runs the street, our own traffic and parked cars still spawn there "
      "and are removed out of sight"},
@@ -222,6 +224,9 @@ constexpr Info kCatalogue[] = {
     {"car left behind", Degraded, Fallback,
      "a car of ours could not be removed safely (its scene refused it, or the dispose gate is "
      "off for one someone sat in): it stays where it stood until a save loads"},
+    {"body deleted late", Degraded, Fallback,
+     "a character's body of ours whose scene would not let it go for 2 s was deleted all the "
+     "same, hidden by then: the engine may still have been busy with it"},
     // The engine's world state (engine/worldstate.cpp), then its fallback.
     {"world nodes", Degraded, State,
      "a guest in the host's world keeps its own story's world nodes and prefab variants (a "
@@ -410,6 +415,9 @@ constexpr Info kCatalogue[] = {
     // frame, frame after frame (observer::TickTwice): a second chain.
     {"tick twice", Degraded, Fallback,
      "co-op's tick ran twice in every frame: everything it does ran twice"},
+    {"seat stuck", Degraded, Fallback,
+     "the engine would not put a player's puppet in its seat, or not take it out: its body was "
+     "built again"},
     // A guest's clock (net_thread.cpp, Endpoint::ClockUnsure).
     {"host clock", Degraded, State,
      "the host's time is a late welcome's, no ping answered yet: what each game shows of the "
@@ -419,6 +427,15 @@ constexpr Info kCatalogue[] = {
      "the engine's crash on V's vehicle camera when the vehicle under V is gone is not guarded"},
     {"seat lost", Degraded, Fallback,
      "our V's vehicle is gone and V's state stays seated: neither of the game's ways out took"},
+    {"bike seat kept", Degraded, Fallback,
+     "a bike kept the seat behind its rider after the session: it is not the game's own until it "
+     "goes"},
+    {"held back acts", Degraded, Fallback,
+     "one of our own NPCs held back for another game's copy walks, fights or aims on, its brain "
+     "off: kept unseen, its shots dropped"},
+    {"held back stays away", Degraded, Fallback,
+     "one of our own NPCs held back, ours again: a part of it stays switched off (it may not be "
+     "hit, or stands still)"},
 };
 
 std::size_t OrderOf(std::string_view id) {
