@@ -764,6 +764,54 @@ TEST_CASE("referee: pings held up by a cut are no flood, as many without one are
 
 // The other rules a cut had made red (sim-fuzz seeds 20077, 20413, 50377): the
 // same word, 5.5 s late, on a link that was cut for 4 s and on one that was not.
+TEST_CASE("referee: a guest's word that it saw our epoch may be late by the cut, no more") {
+  // sim-fuzz --mix, seed 75973: said in the frame of its Welcome, 1 ms before
+  // its link was cut, heard 7.7 s after our epoch.
+  const auto play = [](bool cut, std::uint64_t untilUs) {
+    auto host = Host();
+    host.Sent(
+        3, proto::Epoch{.player = 1, .epoch = 2, .seenHost = 2, .reason = proto::kEpochFastTravel},
+        kSecond);
+    if (cut)
+      host.NoteCut(true, 3 * kSecond);
+    if (cut)
+      host.NoteCut(false, 7 * kSecond);
+    std::uint32_t seq = 0;
+    for (auto at = 7 * kSecond; at <= untilUs; at += 250'000) {
+      host.Received(3, proto::PlayerState{.seq = ++seq}, at);
+      host.Tick(at);
+    }
+    return Rules(host);
+  };
+  using Found = std::vector<std::string>;
+  CHECK(play(true, 9 * kSecond).empty());
+  CHECK(play(false, 9 * kSecond) == Found{"epoch.unacknowledged"});
+  CHECK(play(true, 13 * kSecond) == Found{"epoch.unacknowledged"});
+}
+
+TEST_CASE("referee: an early word on an NPC shown and gone again in one poll is answered") {
+  // sim-fuzz --mix, seed 61083: our own NPC, gone, inherited by the host; its
+  // twitch came before the spawn that shows it, and a resync let it go in the
+  // spawn's own poll: 2 s later the twitch was still held against the host.
+  const auto play = [](bool shown) {
+    auto guest = Guest();
+    const auto npc = regions::MakeNpcId(2, 2);
+    guest.Sent(1, proto::NpcSpawn{.npc = npc, .record = 1}, kSecond);
+    guest.Sent(1, proto::NpcGone{.npc = npc, .reason = proto::kGoneAway}, 4 * kSecond);
+    guest.Received(1, proto::NpcReaction{.npc = npc, .type = 1}, 7 * kSecond);
+    guest.Tick(7 * kSecond);
+    guest.Received(1, proto::NpcOwner{.npc = npc, .owner = 1}, 7 * kSecond + 300'000);
+    if (shown)
+      guest.Received(1, proto::NpcSpawn{.npc = npc, .record = 1}, 7 * kSecond + 300'000);
+    guest.Received(1, proto::NpcGone{.npc = npc, .reason = proto::kGoneAway},
+                   7 * kSecond + 300'000);
+    guest.Tick(10 * kSecond);
+    return Rules(guest);
+  };
+  CHECK(play(true).empty());
+  CHECK(play(false) == std::vector<std::string>{"authority.not-shared"});
+}
+
 TEST_CASE("referee: a cut it is told of holds words up, however short the speech before it") {
   // sim-fuzz --mix, seed 20823: the link cut 0.6 s after the join, a body's
   // cast lost just before; the body and its cast came 5.4 s apart.

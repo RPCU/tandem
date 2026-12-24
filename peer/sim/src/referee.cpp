@@ -3252,6 +3252,10 @@ void Referee::Note(const p::Message &message, bool sent) {
           // Whoever runs it announces it (the host, or a guest since regions).
           m_npcs[m.npc] =
               Npc{.record = m.record, .appearance = m.appearance, .live = true, .announced = true};
+          // (Here, not at the next tick: it may go again within the same poll,
+          // and its next absence is not the one an early word was of.
+          // sim-fuzz --mix, seed 61083.)
+          m_notShownEarly.erase(m.npc);
         } else if constexpr (std::is_same_v<M, p::NpcOwner>) {
           if (!sent)
             m_gaveAway.erase(m.npc);
@@ -3513,7 +3517,7 @@ void Referee::Tick(std::uint64_t nowUs) {
     if (known == m_npcs.end() || known->second.live || known->second.dead ||
         known->second.goneReason != p::kGoneAway)
       return true; // shown again (or dead: other rules)
-    if (nowUs - early.second.second <= 2'000'000)
+    if (nowUs - early.second.second <= 2'000'000 + CutUs())
       return false;
     Add("authority.not-shared", early.second.first);
     return true;
@@ -3693,7 +3697,10 @@ void Referee::Tick(std::uint64_t nowUs) {
          std::format("the host's call has been ringing for {:.0f} s", seconds(m_ringing->sinceUs)));
   }
   for (auto &[player, since] : m_epochOwed) {
-    if (since.flagged || nowUs - since.sinceUs <= limits.epochAckUs)
+    // (It may have said so just before a cut: a guest that saw our epoch in
+    // its Welcome's frame, its link cut 1 ms later, was heard to say it
+    // 7.7 s after we sent it. sim-fuzz --mix, seed 75973.)
+    if (since.flagged || nowUs - since.sinceUs <= limits.epochAckUs + CutUs())
       continue;
     // Only a game still talking to us owes the word: one whose link died
     // as we rebuilt is gone before its timeout says so (sim-fuzz
