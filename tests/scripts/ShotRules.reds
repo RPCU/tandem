@@ -22,6 +22,7 @@ public class TandemVmTestLiveShotRules {
     let hits = 0;
     let misses = 0;
     let raised = 0;
+    let low = 0;
     for gun in guns {
       for shooter in shooters {
         for target in targets {
@@ -33,12 +34,13 @@ public class TandemVmTestLiveShotRules {
               hits += game.vmMiss ? 0 : 1;
               misses += game.vmMiss ? 1 : 0;
               raised += game.vmMiss && game.vmRaised ? 1 : 0;
+              low += game.vmMiss && game.vmLow ? 1 : 0;
             }
           }
         }
       }
     }
-    TandemVmAssert(hits > 20 && misses > 20 && raised > 5, s"hits, misses and raised misses among them (\(hits), \(misses), \(raised))");
+    TandemVmAssert(hits > 20 && misses > 20 && raised > 5 && low > 5, s"hits, misses, raised ones and ones out of low cover among them (\(hits), \(misses), \(raised), \(low))");
   }
 
   // The time between hits switched off for this target: straight at it, and
@@ -145,8 +147,8 @@ public class TandemVmTestLiveShotRules {
     return weapon;
   }
 
-  // An NPC whose record raises its misses, one whose record does not, a
-  // shooter that is no NPC (a turret), and one with no source component.
+  // An NPC whose record raises its misses, the same in low cover, one whose
+  // record does not, a shooter that is no NPC (a turret), and one with no source component.
   private static func Shooters() -> array<ref<GameObject>> {
     let shooters: array<ref<GameObject>>;
     let raising = new VmRuledKind();
@@ -158,6 +160,9 @@ public class TandemVmTestLiveShotRules {
     TandemVmSet("record:Character.VmFlat", flat);
     ArrayPush(shooters, TandemVmTestLiveShotRules.Npc(811ul, t"Character.VmRaising"));
     ArrayPush(shooters, TandemVmTestLiveShotRules.Npc(812ul, t"Character.VmFlat"));
+    let low = TandemVmTestLiveShotRules.Npc(813ul, t"Character.VmRaising") as ScriptedPuppet;
+    low.VmInCover(n"Low");
+    ArrayPush(shooters, low);
     let turret = new VmShotAt();
     TandemVmPlace(turret, EntityID.FromHash(814ul), Vector4(5.0, 0.0, 0.0, 1.0), 0.0);
     turret.VmSource(new VmSourceShoot());
@@ -237,12 +242,30 @@ public class VmRuledKind extends VmCharacterRecord {
   }
 }
 
+// A shooter in cover, its stance on its own cover blackboard.
+@addMethod(ScriptedPuppet)
+public func VmInCover(stance: CName) -> Void {
+  let mind = new VmMind();
+  mind.vmCover = IBlackboard.Create(GetAllBlackboardDefs().AICover);
+  mind.vmCover.SetName(GetAllBlackboardDefs().AICover.currentCoverStance, stance);
+  this.m_aiController = mind;
+}
+
+public class VmMind extends AIHumanComponent {
+  public let vmCover: ref<IBlackboard>;
+
+  public func GetCoverBlackboard() -> ref<IBlackboard> {
+    return this.vmCover;
+  }
+}
+
 // The target's component: the engine's natives, each saying what it was given.
 public class VmAimedAt extends TargetShootComponent {
   public let vmObject: ref<GameObject>;
   public let vmOn: Bool;
   public let vmMiss: Bool;
   public let vmRaised: Bool;
+  public let vmLow: Bool;
   public let vmOffset: Vector4;
   public let vmLastHit: Float;
   public let vmHitters: Int32;
@@ -304,6 +327,7 @@ public class VmAimedAt extends TargetShootComponent {
 
   public func CalculateMissOffset(weaponOwner: wref<GameObject>, weapon: wref<WeaponObject>, shootAtPointWS: Vector4, maxSpread: Float, useForcedMissZOffset: Bool, forcedMissZOffset: Float, isInLowCover: Bool) -> Vector4 {
     this.vmRaised = useForcedMissZOffset;
+    this.vmLow = isInLowCover;
     this.vmMissed = s"\(shootAtPointWS.X) \(shootAtPointWS.Y) \(shootAtPointWS.Z) spread \(maxSpread) raised \(useForcedMissZOffset) by \(forcedMissZOffset) low \(isInLowCover)";
     return Vector4(maxSpread, forcedMissZOffset, useForcedMissZOffset ? 1.0 : 0.5, 0.0);
   }
