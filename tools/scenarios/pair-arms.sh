@@ -78,6 +78,23 @@ blades_out() {
   note "NOT SHOWN: the blades stay folded, '$blade'"
   missed+=("$arm: its blades stay folded on our screen ('$blade')")
 }
+# launcher_aimed: the left arm raised ahead, the right one hanging. V's own
+# clip leaves the right one straight out to the side (its hand 0.74 m aside,
+# 1.5 m up in the rig; seen at 17:34, 2026-12-24).
+launcher_aimed() {
+  local hands start=$SECONDS
+  while :; do
+    query hands hands
+    if [[ $hands == left*right* && $hands != *\?* ]] && awk '{ exit !($2 > 1.2 && $3 > 0.2 && $6 < 1.1 && $8 < 0.5) }' <<<"$hands"; then
+      echo "  ok: the launcher aimed, the other arm down: $hands"
+      return 0
+    fi
+    ((SECONDS - start < 4)) || break
+    sleep 0.3 # settle: asked again, no line says an arm has moved
+  done
+  note "NOT SHOWN: the left arm aiming and the right one down, '$hands'"
+  missed+=("$arm: its arms on our screen are at '$hands', not the left ahead and the right down")
+}
 drawn_arms=0
 # The partner's arm cyberware ARM (RECORD, item type TYPE; its holstered
 # arms group GROUP) on its puppet: drawn, then put away, a close-up each.
@@ -115,6 +132,7 @@ arm_look() {
   # occasion: the arm was in its hand.
   arms_show "^$record own 0 hands [1-9]" 4
   [ "$arm" != mantis ] || blades_out
+  [ "$arm" != launcher ] || launcher_aimed
   query in_hand arms
   # shellcheck disable=SC2154 # (set by query)
   [[ $in_hand != "$record "* ]] || drawn_arms=$((drawn_arms + 1))

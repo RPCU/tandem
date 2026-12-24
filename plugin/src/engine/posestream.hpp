@@ -62,6 +62,9 @@ void PoseSeatedHips(int mode);
 // gun from a seat, its arms are read from its own bones, not its shadow's
 // (pose::AimsByHand; vehicle-combat.md, "Hands"). Any thread.
 void PoseSeatCombat(int mode);
+// Our V has its arm launcher out, its right hand empty: that arm is sent
+// hanging (pose::RestRightArm). Any thread.
+void PoseLauncher(bool drawn);
 
 // Scene replay (docs/architecture/scene-replay.md), game thread. Host: the
 // NPC whose body is read as actor `npc` (null entity: no longer). Guest: the

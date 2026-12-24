@@ -307,7 +307,14 @@ the item's. Glamdoc's arm colours are one pair per game, the renderer's: a
 partner's styled arms are drawn in our V's colours. Scenario `pair-arms`: a
 close-up of each arm, drawn and put away, before any fight; a line missing
 is judged once every arm has its pictures. The launcher is drawn only while
-its button is held (`launcher.pilot`). What shows is counted, not what we
+its button is held (`launcher.pilot`). Its clips move V's left arm alone and
+leave the right one in the rig's reference pose, straight out to the side:
+with a launcher out and the right hand empty (`PoseLauncher`), the sender
+hangs that arm (`pose::RestRightArm`, as far as it is in that pose, 0.3 s
+after too). Its own graph keeps the launcher open in the forearm with
+nothing told (research appearance.md §13.502); a long sleeve covers it, as
+in photo mode: not yet seen on bare arms. `test query hands` says where the
+puppet's hands are. What shows is counted, not what we
 switched: drawn, the item's hands and none of its own, the blades moved out
 of the forearms; put away, its own alone.
 

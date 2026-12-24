@@ -679,6 +679,9 @@ public native class TandemNative extends IScriptable {
   // item): put out while their own graph has them folded. True: found on it;
   // null: let go.
   public static native func PoseBlades(player: Uint32, entity: ref<Entity>) -> Bool
+  // Our V has its launcher out and its right hand empty: that arm, which
+  // the game leaves straight out to the side, is sent hanging.
+  public static native func PoseLauncher(drawn: Bool)
   public static native func VehicleSmoothing(on: Bool)
   public static native func SendRegroup(to: Uint32, reason: Int32, point: TweakDBID, marker: NodeRef, position: Vector4, orientation: Quaternion, label: String) -> Uint32
   // Host: our V taken far with no travel of ours: kept, offered to the

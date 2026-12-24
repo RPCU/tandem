@@ -171,6 +171,19 @@ void AimArms(std::span<proto::Quat, kBones> model, std::span<const proto::Quat, 
 // across kAimBlendSeconds.
 inline constexpr float kAimBlendSeconds = 0.2f;
 float AimWeight(float weight, bool aiming, float seconds);
+// ---- the arm launcher (docs/architecture/players.md, "Arm cyberware") ----
+
+// V's launcher clips move the left arm alone: its right one stays in the
+// rig's reference pose, straight out to the side, where first person never
+// shows it (research appearance.md §13.502). `pose`'s right arm, as far as
+// it is in that reference pose, hangs at its side instead, the elbow a
+// little bent, whatever the chest does; one that the game moves is left.
+void RestRightArm(Pose &pose);
+// How long the arm may still be out there once the launcher is put away.
+inline constexpr float kRestAfterSeconds = 0.3f;
+// The seconds left of it, `seconds` later: all of them while it is drawn.
+float RestLeft(float left, bool drawn, float seconds);
+
 // A child bone's position in its parent's frame, from both in model space
 // (a rig's reference pose): a weapon bone's rest grip off its hand.
 proto::Vec3 LocalOffset(proto::Vec3 parentPosition, const proto::Quat &parentRotation,
