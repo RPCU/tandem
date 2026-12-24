@@ -217,7 +217,15 @@ jobs:
           status=0
           tools/ci-core-tests.sh build/linux/tests/tandem-tests "$RUNNER_TEMP/unit.log" || status=1
           tools/ci-unit-tests.sh build/linux/tests/tandem-tests || status=1
-          python3 tools/ci-verdicts.py "$RUNNER_TEMP/unit.log" "$LOGS"/*.log | tee -a "$GITHUB_STEP_SUMMARY" || status=1
+          python3 tools/ci-verdicts.py "$RUNNER_TEMP/unit.log" "$LOGS"/*.log | tee verdicts || status=1
+          # The run stays green: say it where it cannot be overlooked.
+          if [ "$status" = 0 ]; then
+            echo "## Core tests: green on both clocks" >>"$GITHUB_STEP_SUMMARY"
+          else
+            echo "# RED: the core tests on the machine's clock, though this run may say success" >>"$GITHUB_STEP_SUMMARY"
+            echo "::error title=REAL CLOCK RED::core tests: $(tr '\n' '|' <verdicts | cut -c1-900)"
+          fi
+          sed 's/^/- /' verdicts >>"$GITHUB_STEP_SUMMARY"
           exit "$status"
 
   plugin:
