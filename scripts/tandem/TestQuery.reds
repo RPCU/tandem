@@ -31,6 +31,8 @@
 //   fact NAME             a quest fact's value (0: never set)
 //   journal PATH [CLASS]  a journal entry's state (Inactive, Active, ...)
 //   position              our V's X Y Z (2 decimals)
+//   drawn                 the first remote player's puppet: shown, or hidden
+//                         (TandemVisibility, for any reason)
 //   mounted [player N | puppet]  the vehicle and seat our V (or player N's
 //                         puppet, or the first remote player's) is mounted
 //                         in: RECORD SLOT ENTITYHASH
@@ -287,6 +289,11 @@ public class TandemTestQuery {
       // V's vehicle state (gamePSMVehicle: 0 on foot, 3 a passenger, 2 and
       // 6 seated combat).
       value = IntToString(TandemAboard.State(game, player));
+    } else if Equals(what, "drawn") {
+      let players = system.PuppetPlayers();
+      if ArraySize(players) > 0 && IsDefined(system.PuppetOf(players[0])) {
+        value = TandemVisibility.IsHidden(game, players[0]) ? "hidden" : "shown";
+      }
     } else if Equals(what, "mounted") {
       let who: ref<GameObject> = player;
       if Equals(arg, "puppet") {

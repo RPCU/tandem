@@ -228,6 +228,8 @@ struct Options {
   int sceneSeconds{0};       // drive --scene: a plain ride after this long (0: a scene to the end)
   float driveRadius{12.f};   // drive: the circle's radius round your V
   float driveSpeed{8.f};     // drive: the car's speed on it, m/s (0: stands there, seated)
+  float seatFrom{0.f};       // drive: on foot this far from our car, then seated at once (0: no)
+  int seatLoadSeconds{8};    // --seat-from: a loading screen this long from then on
   float freezeSeconds{0.f};  // drive: our game frozen this long every 8 s (0: never)
   // drive: the car's radio (ERadioStationList index, -1 off); unset: none sent
   std::optional<int> radioStation;
@@ -848,6 +850,10 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --vehicle RECORD   drive: the car's record (default "
          "Vehicle.v_standard2_archer_hella_player)\n"
          "  --drive-seconds N  drive: get out after N seconds and stand by the car\n"
+         "  --seat-from M      drive: first 12 s on foot M metres from our car, in your V's\n"
+         "                     pose, then at its wheel at once (a respawn, a scene's ride)\n"
+         "  --seat-load S      --seat-from: behind a loading screen for S seconds from the\n"
+         "                     seat on: no pose, our V still where it was (default 8)\n"
          "  --freeze S         drive: our game frozen S seconds every 8 s, our car with it\n"
          "                     (its last state said again meanwhile, as the game does)\n"
          "  --drive-radius M   drive: the circle round your V, in metres (default 12; 60:\n"
@@ -2215,6 +2221,10 @@ Options Parse(int argc, char **argv) {
       options.driveSeconds = Number<int>(value);
     else if (flag == "--scene-seconds")
       options.sceneSeconds = Number<int>(value);
+    else if (flag == "--seat-from")
+      options.seatFrom = std::clamp(Number<float>(value), 0.f, 75.f);
+    else if (flag == "--seat-load")
+      options.seatLoadSeconds = Number<int>(value);
     else if (flag == "--freeze")
       options.freezeSeconds = std::clamp(Number<float>(value), 0.f, 6.f);
     else if (flag == "--drive-radius")
@@ -4313,8 +4323,10 @@ public:
   std::optional<tandem::proto::PoseState> NextPose(std::uint64_t nowUs, const PoseClip *clip) {
     if (clip)
       return clip->At(nowUs);
-    // mirror and front show your own pose back (front: in view, facing you).
-    if (m_options.mode != Mode::Mirror && m_options.mode != Mode::Front)
+    // mirror and front show your own pose back (front: in view, facing you),
+    // and so does --seat-from.
+    if (m_options.mode != Mode::Mirror && m_options.mode != Mode::Front &&
+        !(m_options.mode == Mode::Drive && m_options.seatFrom > 0.f))
       return std::nullopt;
     const auto delayUs = static_cast<std::uint64_t>(m_options.delay.count()) * 1000;
     const tandem::proto::PoseState *pick = nullptr;
@@ -6186,7 +6198,9 @@ int main(int argc, char **argv) {
     std::uint64_t sentUs{};
   } summonOther;
   std::optional<std::chrono::steady_clock::time_point> outOfCarAt; // --drive-seconds
-  bool plainRide = false;                                          // --scene-seconds ran out
+  int seatFromStep = 0; // --seat-from: 1 on foot afar, 2 seated and loading, 3 over
+  std::chrono::steady_clock::time_point seatFromAt{}; // when that step ends
+  bool plainRide = false;                             // --scene-seconds ran out
   std::optional<Vec3> outOfCarPlace;
   std::uint64_t seatedAtUs = 0;
   // --freeze: since when our game stands still, and up to when that is counted.
@@ -7805,6 +7819,27 @@ int main(int argc, char **argv) {
         nextSend = now + interval;
       if (!togetherSince && endpoint->IsJoined() && endpoint->Players().size() > 1)
         togetherSince = now;
+      // --seat-from: on foot far from our car, then in it behind a loading
+      // screen: our V said where it was, no pose, until it is over.
+      if (options.mode == Mode::Drive && options.seatFrom > 0.f && seatFromStep < 3) {
+        const auto center = puppeteer.Center();
+        if (seatFromStep == 0 && togetherSince && center) {
+          puppeteer.StandAt(Vec3{center->x, center->y + options.seatFrom, center->z});
+          seatFromAt = now + 12s;
+          seatFromStep = 1;
+          Log("seat from afar: on foot {:.0f} m from you", options.seatFrom);
+        } else if (seatFromStep == 1 && now >= seatFromAt) {
+          seatFromAt = now + std::chrono::seconds(options.seatLoadSeconds);
+          seatFromStep = 2;
+          Log("seat from afar: in our car, our game loading for {} s", options.seatLoadSeconds);
+        } else if (seatFromStep == 2 && now >= seatFromAt) {
+          puppeteer.StandAt(std::nullopt);
+          seatFromStep = 3;
+          Log("seat from afar: loaded, our pose said again");
+        }
+      }
+      const bool seatWaits =
+          options.mode == Mode::Drive && options.seatFrom > 0.f && seatFromStep < 2;
       auto state = puppeteer.Next(tandem::net::NowUs());
       // Down or out: where it fell, still. Reviving: beside the downed V.
       if (ourLife != 0) {
@@ -7939,7 +7974,8 @@ int main(int argc, char **argv) {
             tandem::scene::PackCamera(std::max<std::uint32_t>(1, sceneScript.stage.Play()), view,
                                       std::exchange(sceneScript.cameraCut, false)));
       }
-      if (auto pose = puppeteer.NextPose(tandem::net::NowUs(), poseClip)) {
+      auto pose = puppeteer.NextPose(tandem::net::NowUs(), poseClip);
+      if (pose && seatFromStep != 2) {
         endpoint->SendLocalPose(*pose);
         // --story: the scene's actors take the same pose (ActorPose), so a
         // game shows the stream on its proxies.
@@ -8117,7 +8153,8 @@ int main(int argc, char **argv) {
           }
         }
       }
-      if (options.mode == Mode::Drive && !parked && (options.summonSeconds < 0 || summon.boarded)) {
+      if (options.mode == Mode::Drive && !parked && !seatWaits &&
+          (options.summonSeconds < 0 || summon.boarded)) {
         const auto nowUs = tandem::net::NowUs();
         const bool driving = options.seat == "seat_front_left";
         const auto car = puppeteer.Drive(nowUs).second;
