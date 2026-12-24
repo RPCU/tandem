@@ -116,14 +116,15 @@ SeatSettle SettleSeat(SeatWant want, SeatSeen seen, SeatFlight flight, float sin
   return {SeatFlight::None, SeatAct::Reseat, tries, false};
 }
 
-FootAct FootStep(bool ours, float since, bool again, bool inView) {
+FootAct FootStep(bool ours, float since, float again, bool inView) {
+  const bool handed = again >= 0.f, waits = handed && again < kFootAgain;
   if (ours)
-    return since >= kFootMost ? FootAct::Done : FootAct::None;
+    return since >= kFootMost && !waits ? FootAct::Done : FootAct::None;
   if (since < kFootSeen)
     return FootAct::None;
-  if (!again)
+  if (!handed)
     return FootAct::HandOver;
-  if (since < kFootSoon || (inView && since < kFootMost))
+  if (waits || since < kFootSoon || (inView && since < kFootMost))
     return FootAct::None;
   return FootAct::Rebuild;
 }

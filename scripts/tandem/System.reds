@@ -58,9 +58,10 @@ public class TandemPuppet {
   // said.
   public let mindStays: Bool;
   // On foot since it got out of a seat, until our controller is seen to move
-  // it (TandemPuppetDriving.OnFoot; 0: not watched); handed over again.
+  // it (TandemPuppetDriving.OnFoot; 0: not watched); when it was handed over
+  // again (0: not).
   public let footAt: Float;
-  public let footAgain: Bool;
+  public let footAgain: Float;
   public let seatFlight: Int32;
   public let seatFlightAt: Float;
   public let settleTries: Int32;

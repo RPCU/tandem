@@ -789,18 +789,20 @@ public func VmSpawn(player: Uint32) -> Void {
 
 // core/src/puppet_rules.cpp SeatPoseLate (kSeatPoseUs, kSeatPoseWait).
 public abstract class VmStubsSeats {
-  // core/src/puppet_rules.cpp FootStep (kFootSeen, kFootSoon, kFootMost).
-  public static func TandemPuppetRules_FootStep(ours: Bool, since: Float, again: Bool, inView: Bool) -> Int32 {
+  // core/src/puppet_rules.cpp FootStep (kFootSeen, kFootSoon, kFootMost,
+  // kFootAgain).
+  public static func TandemPuppetRules_FootStep(ours: Bool, since: Float, again: Float, inView: Bool) -> Int32 {
+    let waits = again >= 0.0 && again < 0.5;
     if ours {
-      return since >= 2.5 ? 3 : 0;
+      return since >= 2.5 && !waits ? 3 : 0;
     }
     if since < 1.0 {
       return 0;
     }
-    if !again {
+    if again < 0.0 {
       return 1;
     }
-    return since < 1.5 || inView && since < 2.5 ? 0 : 2;
+    return waits || since < 1.5 || inView && since < 2.5 ? 0 : 2;
   }
 
   public static func TandemPuppetRules_SeatPoseLate(posed: Uint64, seatPosed: Uint64, since: Float) -> Bool {

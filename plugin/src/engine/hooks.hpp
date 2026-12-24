@@ -28,6 +28,6 @@ bool AttachController(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::
 // Game thread: whose movement controller is on this body now (its move
 // component's one slot): 0 none, 1 ours, else the game's, 2 + its type. The
 // engine drops one handed over while the slot's own has priority. 1 as well
-// where nothing can be told (movement off, no move component).
+// where nothing can be told (movement off, no move component, a failed read).
 std::int32_t BodyDriver(const RED4ext::Handle<RED4ext::ent::Entity> &entity);
 } // namespace tandem::plugin::engine
