@@ -68,6 +68,9 @@ public class TandemPlateAnchor {
   // root are in the HUD's own space (3840 x 2160 at 16:9): window pixels
   // times this (measured 2026-11-22 at 1280 x 720: 246 275 for our 729 827).
   public let toHost: Float = 1.0;
+  // Half the plate's width as drawn, and the frame's: its line stays inside.
+  public let half: Float;
+  public let wide: Float;
 
   // The engine's word, each time it projects (inkScreenProjection.
   // RegisterListener, as the damage numbers listen to theirs).
@@ -83,8 +86,17 @@ public class TandemPlateAnchor {
     this.inScreen = projection.IsInScreen();
     this.updates += 1;
     if IsDefined(this.plate) {
-      this.plate.SetMargin(inkMargin(this.x, this.y, 0.0, 0.0));
+      this.plate.SetMargin(inkMargin(TandemPlateAnchor.Inside(this.x, this.half, this.wide), this.y, 0.0, 0.0));
     }
+  }
+
+  // `x` moved inwards so that a line `half` wide on each side stays in a frame
+  // `wide` across (0: not known, as it is); wider than the frame, its middle.
+  public static func Inside(x: Float, half: Float, wide: Float) -> Float {
+    if wide <= 0.0 {
+      return x;
+    }
+    return half * 2.0 >= wide ? wide * 0.5 : ClampF(x, half, wide - half);
   }
 }
 
@@ -249,6 +261,11 @@ public class TandemPartyHud {
   // game's notification queue both wait for the world (time.md, menus).
   private let m_pauseNote: ref<inkText>;
   private let m_pauseText: String;
+  // The camera of this tick, for the world labels (LabelNamed).
+  private let m_eye: Vector4;
+  private let m_eyeForward: Vector4;
+  private let m_eyeRight: Vector4;
+  private let m_eyeHalf: Float;
   // Our V down: how long before it gets up by itself (DownNote).
   private let m_downNote: ref<inkText>;
 
@@ -385,6 +402,23 @@ public class TandemPartyHud {
     let presence = TandemPresenceSync.Of(game);
     let hud = IsDefined(presence) ? presence.Hud() : null;
     return IsDefined(hud) && hud.MarkerOffNow(player);
+  }
+
+  // Whether the world label of a mark at `at` writes its name too (core's
+  // LabelNamed): not held at an edge, and inside the frame there.
+  public static func LabelNamed(game: GameInstance, at: Vector4, held: Bool, text: String, named: Bool) -> Bool {
+    let presence = TandemPresenceSync.Of(game);
+    let hud = IsDefined(presence) ? presence.Hud() : null;
+    return IsDefined(hud) ? hud.LabelNamedAt(at, held, text, named) : !held;
+  }
+
+  public func LabelNamedAt(at: Vector4, held: Bool, text: String, named: Bool) -> Bool {
+    let x = -1.0;
+    if this.m_visible && this.m_eyeHalf > 0.0 {
+      let point = TandemPresence.Project(this.m_eye, this.m_eyeForward, this.m_eyeRight, this.m_eyeHalf, this.m_fovVertical, this.m_aspect, at);
+      x = point.x;
+    }
+    return TandemPresence.LabelNamed(held, x, text, this.m_aspect, named);
   }
 
   public func MarkerOffNow(player: Uint32) -> Bool {
@@ -1264,7 +1298,7 @@ public class TandemPartyHud {
     }
     if engine {
       entry.plate.Reparent(this.m_projected);
-      entry.plate.SetMargin(inkMargin(entry.head.x, entry.head.y, 0.0, 0.0));
+      entry.plate.SetMargin(inkMargin(TandemPlateAnchor.Inside(entry.head.x, entry.head.half, entry.head.wide), entry.head.y, 0.0, 0.0));
       entry.head.plate = entry.plate;
     } else {
       if IsDefined(entry.head) {
@@ -1532,6 +1566,10 @@ public class TandemPartyHud {
       half = this.m_fovVertical ? 0.445 : Deg2Rad(40.0);
     }
     let wide = this.m_fovVertical ? TandemPartyHud.HorizontalHalf(half, this.m_aspect) : half;
+    this.m_eye = camera;
+    this.m_eyeForward = forward;
+    this.m_eyeRight = right;
+    this.m_eyeHalf = half;
     let story = TandemStorySystem.Get(this.m_game);
     let away = TandemElsewhere.Get(this.m_game);
     let revive = TandemRevive.Of(this.m_game);
@@ -1685,8 +1723,10 @@ public class TandemPartyHud {
           // Under the carrier's root: its units, its scale; the place is
           // the engine's listener's (TandemPlateAnchor.OnProjected).
           entry.plate.SetScale(Vector2(scale, scale));
+          entry.head.half = entry.plate.GetDesiredWidth() * scale * 0.5;
+          entry.head.wide = this.m_hostWidth;
         } else {
-          entry.plate.SetMargin(inkMargin(point.x * this.m_windowWidth, point.y * this.m_windowHeight, 0.0, 0.0));
+          entry.plate.SetMargin(inkMargin(TandemPlateAnchor.Inside(point.x * this.m_windowWidth, entry.plate.GetDesiredWidth() * scale * this.m_scale * 0.5, this.m_windowWidth), point.y * this.m_windowHeight, 0.0, 0.0));
           entry.plate.SetScale(Vector2(scale * this.m_scale, scale * this.m_scale));
         }
         entry.plate.SetOpacity(opacity);

@@ -627,6 +627,9 @@ private let m_tandemText: inkTextRef;
 private let m_tandemNoText: inkTextRef;
 @addField(QuestMappinController)
 private let m_tandemTaken: Bool;
+// Its name was written last (TandemFits: no flicker at the limit).
+@addField(QuestMappinController)
+private let m_tandemNamed: Bool;
 
 // (test, markers distance) when this label last logged what it holds.
 @addField(QuestMappinController)
@@ -639,6 +642,16 @@ public func TandemTakeText() -> Void {
     this.distanceText = this.m_tandemNoText;
     this.m_tandemTaken = true;
   }
+}
+
+// Whether the name fits before the distance where the mark is drawn: at a
+// screen edge, where the game holds it, the distance alone as under its own
+// quest marks (the party list and the colour say who).
+@addMethod(QuestMappinController)
+public func TandemFits(player: Uint32, name: String) -> Bool {
+  let distance = TandemMarkers.LabelText(TandemMarkers.LabelDistance(player, this.GetDistanceToPlayer()));
+  this.m_tandemNamed = TandemPartyHud.LabelNamed(GetGameInstance(), this.GetMappin().GetWorldPosition(), this.isCurrentlyClamped, TandemText.F("Marker-Distance", name, distance), this.m_tandemNamed);
+  return this.m_tandemNamed;
 }
 
 // What the world label holds now: a player's (`player`), a ping's (a name
@@ -688,7 +701,7 @@ protected cb func OnUpdate() -> Bool {
   // One name over a player: none with nameplates = off, the nameplate's
   // where it shows (PartyHud.reds), else the marker's. Pings keep theirs.
   let withName = NotEquals(name, "") && !(player != 0u && (TandemSettings.NameplateMode() == 2 || TandemPartyHud.PlateShown(GetGameInstance(), player)));
-  this.TandemWrite(player, name, withName);
+  this.TandemWrite(player, name, withName && this.TandemFits(player, name));
   if ours || this.m_tandemTaken {
     // The engine updates a mark only when it changed: ours each frame, so
     // that it follows the nameplate and the distance of two Vs standing
