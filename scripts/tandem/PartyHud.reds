@@ -2016,8 +2016,9 @@ public final func TandemPortrait() -> wref<inkWidget> {
 // (test) The first choice hub on screen, nothing while none is.
 @addMethod(dialogWidgetGameController)
 public final func TandemHub() -> wref<inkWidget> {
-  let shown = IsDefined(this.m_root) && this.m_root.IsVisible();
-  if !shown || ArraySize(this.m_hubControllers) == 0 || !IsDefined(this.m_hubControllers[0]) {
+  // (TandemRootVisible, not m_root: null here, Dialogue.reds; read "hidden"
+  // with the hub on screen, hud-layout 2026-12-24.)
+  if !this.TandemRootVisible() || ArraySize(this.m_hubControllers) == 0 || !IsDefined(this.m_hubControllers[0]) {
     return null;
   }
   return this.m_hubControllers[0].GetRootWidget();
