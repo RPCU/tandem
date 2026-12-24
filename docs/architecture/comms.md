@@ -386,7 +386,7 @@ yet**. `scripts/tandem/PhoneContacts.reds`.
   caller among journal contacts by name (`GetIncomingContact`): a partner
   is a `gameJournalContact` of our own, never in the journal
   (`TandemCommsNative.PartnerContact`: id, their name as the entry's text,
-  `PhoneAvatars.Avatar_Unknown`; research `engine/ui.md` §13.163), which
+  `TandemHolocall.Picture`; research `engine/ui.md` §13.163), which
   that look-up (both controllers') is wrapped to return. A partner's call
   writes no `phonecall_*` fact and is no story call (`Phone.reds` skips
   `tandem_partner_*`).
@@ -451,13 +451,14 @@ busy | ignore`), `pair-phone-call` and `pair-phone-choices` (two games).
     first: the call's give way. Test commands `comms callhub` (the
     options in English, drawn or not), `comms callpick TEXT`; scenario
     `pair-phone-choices`.
-  - The partner's portrait: a known limit, the unknown avatar shows. A
-    contact's picture is a `PhoneAvatars` record (an image in an atlas):
-    the game ships none of a player's V, and the scripts name only
-    `Avatar_Unknown` as a fallback (`InkImageUtils.RequestAvatarOrUnknown`,
-    final.reds (2.50):344579); a holocall's live picture
-    (`HudPhoneAvatarController.m_HolocallRenderTexture`) is the engine's
-    render of the caller's scene, which a puppet is not in.
+  - The partner's picture (2026-12-24, not run): the wardrobe's outline of a
+    person (`UIIcon.WardrobeOutfitSilhouette`, a record of the game's; its
+    question mark, `PhoneAvatars.Avatar_Unknown`, without it). Not V's face:
+    the phone's three atlases hold the story's people, a few signs and the
+    unknown caller, no V of either body (research `ui.md` §13.460); a
+    holocall's live picture (`m_HolocallRenderTexture`) is the engine's render of the caller's scene,
+    which a puppet is not in; and a picture of ours would need a game
+    archive, which tandem does not ship.
 - **How, in the game's scripts** (`final.reds:408140`, wrapped, each a
   `public final func` of the HUD controller, reached from its own input
   listener on the game thread; none is a cb func or a per-entity class,

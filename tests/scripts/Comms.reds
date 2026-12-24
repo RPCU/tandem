@@ -103,7 +103,7 @@ public abstract class VmStubsComms {
   }
 
   // The partner's contact the phone shows (the plugin makes it): none here.
-  public static func TandemCommsNative_PartnerContact(player: Uint32, name: String) -> ref<JournalContact> {
+  public static func TandemCommsNative_PartnerContact(player: Uint32, name: String, avatar: TweakDBID) -> ref<JournalContact> {
     return null;
   }
 

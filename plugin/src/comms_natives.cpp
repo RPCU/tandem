@@ -177,11 +177,12 @@ struct TandemCommsNative : Red::IScriptable {
   // ---- a partner's call (Holocall.reds; comms.md, "The call on screen") ----
   // A journal contact of the partner's own, for the game's call UI to find
   // by its id (tandem_partner_PLAYER): a gameJournalContact made here, never
-  // in the journal, with the partner's name and the unknown avatar (research
+  // in the journal, with the partner's name and the picture `avatar` (research
   // engine/comms.md §13.163: the call UI reads the name's text at +0xA8 and
   // `avatarID` from the entry itself). Null when the class is not laid out
   // as on 2.50 (logged once).
-  static Red::Handle<Red::IScriptable> PartnerContact(std::uint32_t player, Red::CString name) {
+  static Red::Handle<Red::IScriptable> PartnerContact(std::uint32_t player, Red::CString name,
+                                                      Red::TweakDBID avatar) {
     auto *cls = ContactClass();
     if (!cls)
       return {};
@@ -191,8 +192,7 @@ struct TandemCommsNative : Red::IScriptable {
     Red::Handle<Red::IScriptable> contact(instance);
     const auto id = std::format("tandem_partner_{}", player);
     cls->GetProperty("id")->SetValue<Red::CString>(instance, Red::CString(id.c_str()));
-    cls->GetProperty("avatarID")
-        ->SetValue<Red::TweakDBID>(instance, Red::TweakDBID("PhoneAvatars.Avatar_Unknown"));
+    cls->GetProperty("avatarID")->SetValue<Red::TweakDBID>(instance, avatar);
     cls->GetProperty("type")->SetValue<std::int32_t>(instance, 0); // gameContactType.Caller
     cls->GetProperty("isCallableDefault")->SetValue<bool>(instance, true);
     RenameContact(contact, name);
