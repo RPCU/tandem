@@ -140,7 +140,9 @@ Rig ReadRig(const std::string &which) {
 // ---- the rules ----
 // Their limits: 2939 frames of the game's clips (seats, bikes, rifles and
 // pistols on foot) keep within them; the widest are a climb into a seat (feet
-// 0.11 m over the hips) and a dodge (the head 0.04 m over the chest).
+// 0.11 m over the hips) and a dodge (the head 0.04 m over the chest),
+// and a pistol held in both hands (0.014 m between the bones, the
+// woman's rig: hands do meet, only one place for both is a fault).
 
 struct Holds {
   bool onFoot = true; // its feet carry it
@@ -171,7 +173,7 @@ std::vector<std::string> Broken(const Body &body, const Holds &holds) {
     if (const float over = body[side + "Foot"].z - body["Hips"].z; over > 0.15f)
       say(side + " foot over the hips, m:", over);
   }
-  if (const float apart = Length(body["LeftHand"] - body["RightHand"]); apart < 0.03f)
+  if (const float apart = Length(body["LeftHand"] - body["RightHand"]); apart < 0.005f)
     say("both hands at one place, m:", apart);
   if (const float up = body["Head"].z - body["Spine3"].z; up < 0.f)
     say("the head not over the chest, m:", up);
@@ -398,7 +400,7 @@ TEST_CASE("the game's own clips obey the body rules once streamed") {
     return; // opt-in: the clips are the game's
   std::ifstream file(path);
   REQUIRE(file.good());
-  const auto rig = ReadRig("man");
+  const std::array rigs{ReadRig("man"), ReadRig("woman")};
   std::size_t frames = 0;
   std::string last;
   for (std::string line; std::getline(file, line); ++frames) {
@@ -414,22 +416,24 @@ TEST_CASE("the game's own clips obey the body rules once streamed") {
     const bool seated = clip.find("passenger") != std::string::npos ||
                         clip.find("driver") != std::string::npos ||
                         clip.find("bike") != std::string::npos;
-    auto graph = rig.rest;
-    graph[pose::kWeapons[1]].translation[0] = off[1]; // as far off as the clip has it
-    graph[pose::kWeapons[1]].translation[1] = graph[pose::kWeapons[1]].translation[2] = 0.f;
-    const auto drawn =
-        Drawn(source, rig.body.hips, rig, graph, seated ? pose::Onto::Seated : pose::Onto::Foot);
-    auto broken = Broken(drawn, {.onFoot = false});
-    if (clip.find("bike") != std::string::npos)
-      for (const auto &line :
-           Broken(Drawn(Behind(source, rig), rig.body.hips, rig, graph, pose::Onto::Seated),
-                  {.onFoot = false}))
-        broken.push_back("sat behind: " + line);
-    if (!broken.empty() && clip != last) {
-      MESSAGE(clip, " at ", time, " s: ", Joined(broken));
-      last = clip;
+    for (const auto &rig : rigs) {
+      auto graph = rig.rest;
+      graph[pose::kWeapons[1]].translation[0] = off[1]; // as far off as the clip has it
+      graph[pose::kWeapons[1]].translation[1] = graph[pose::kWeapons[1]].translation[2] = 0.f;
+      const auto drawn =
+          Drawn(source, rig.body.hips, rig, graph, seated ? pose::Onto::Seated : pose::Onto::Foot);
+      auto broken = Broken(drawn, {.onFoot = false});
+      if (clip.find("bike") != std::string::npos)
+        for (const auto &line :
+             Broken(Drawn(Behind(source, rig), rig.body.hips, rig, graph, pose::Onto::Seated),
+                    {.onFoot = false}))
+          broken.push_back("sat behind: " + line);
+      if (!broken.empty() && clip != last) {
+        MESSAGE(clip, " at ", time, " s: ", Joined(broken));
+        last = clip;
+      }
+      CHECK(broken.empty());
     }
-    CHECK(broken.empty());
   }
   MESSAGE(frames, " frames of the game's clips");
   CHECK(frames > 0);

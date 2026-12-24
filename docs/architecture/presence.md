@@ -450,7 +450,7 @@ a puppet`, `status: player P's effects cleared (puppet gone)`.
 - `tests/pose_body_test.cpp`, **pose rules**: a pose sent and written on the
   game's own body rigs (`pose::WriteOnto`, `data/body-rest-2.51.tsv`), its
   bones placed, then: the gun within 0.14 m of its hand, elbows and knees not
-  folded, two hands apart, the head over the chest, a foot near the ground
+  folded, the hands not in one place, the head over the chest, a foot near the ground
   when standing, every joint where the sender has it (5 mm on one rig, 12 cm
   between the two), a nameplate just over a standing head. The poses are made
   up; `TANDEM_CLIPS=FILE` runs the rules on the game's own clips
