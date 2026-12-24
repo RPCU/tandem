@@ -525,7 +525,11 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   scene holds and one kept out for a death stay in the world, nowhere for our
   V (`TandemVisibility.Absent`): meshes hidden (again in turn, ten bodies a
   second at most, whatever their number), no collision, hit shapes,
-  targeting, visible object nor interactions (a scene's keep theirs). The
+  targeting, visible object, sound nor interactions (a scene's keep theirs),
+  its hit shapes a point's size, its own time stopped, its shots and the hits
+  on it dropped: with its brain off alone it took steps, and shot at it
+  fought (`npc-absent-armed`, 2026-12-24). None is taken out of a fight
+  (`Bury`). The
   first is not hidden irreversibly: that call on an armed NPC crashed the
   game (engine facts §13.154). Until 2026-12-24 they were only "faded"
   (`TandemVisibility.Fade`), which draws nothing less (`story.md`, "Hiding a

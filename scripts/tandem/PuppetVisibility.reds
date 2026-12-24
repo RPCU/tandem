@@ -37,8 +37,12 @@ public class TandemAbsentBody {
   // Its owner moves it (a proxy), and it was said to have sunk.
   public let moves: Bool;
   public let sank: Bool;
+  public let frozen: Bool;
   // Its targeting and sound components we switched off.
   public let parts: array<wref<IComponent>>;
+  // Shown again: those, looked at a second later, and tried once more.
+  public let wasOn: array<wref<IComponent>>;
+  public let again: Bool;
 }
 
 @addMethod(ScriptedPuppet)
@@ -58,6 +62,14 @@ public class TandemVisibility {
   // still to be switched off, in turn, and when next.
   private let m_testIds: array<EntityID>;
   private let m_testShots: Int32;
+  private let m_testHits: Int32;
+  // (test) "absent twin": another one put on its very spot, its hits.
+  private let m_twin: EntityID;
+  private let m_twinHeld: Bool;
+  private let m_twinHits: Int32;
+  // Those just shown again: looked at once more a second later (CheckBack).
+  private let m_back: array<ref<TandemAbsentBody>>;
+  private let m_backAt: array<Float>;
   private let m_probe: array<wref<IComponent>>;
   private let m_probeOff: array<wref<IComponent>>;
   private let m_probeAt: Float;
@@ -122,6 +134,7 @@ public class TandemVisibility {
   // from the unseen body). `moves`: a proxy, which its owner moves. Its brain, senses
   // and reactions are the caller's (TandemProxies.Pacify). Undone by `gone`
   // false: what vanilla keeps off on one that lies stays off (Wake).
+  // script logic: which of one body's parts the engine has, each switched off or on.
   public static func Absent(game: GameInstance, body: ref<GameObject>, gone: Bool, opt talk: Bool, opt moves: Bool) -> Void {
     if !IsDefined(body) {
       return;
@@ -140,7 +153,7 @@ public class TandemVisibility {
     if gone && IsDefined(npc) {
       let off = TandemVisibility.PartsOff(npc);
       if IsDefined(visibility) {
-        visibility.KeepParts(body, off);
+        visibility.KeepParts(body, off, !talk && !moves);
       }
     }
     if IsDefined(npc) {
@@ -151,6 +164,15 @@ public class TandemVisibility {
       let hits = npc.GetHitRepresantationSlotComponent();
       if IsDefined(hits) {
         hits.Toggle(!gone);
+      }
+      TandemVisibility.HitShapes(npc, !gone);
+      // Its own time stopped too: with its brain off it still took steps, and
+      // went into combat once shot at (npc-absent-armed, 2026-12-24). Not a
+      // proxy, which its owner moves, nor one whose scene must go on.
+      if gone && !talk && !moves {
+        TandemVisibility.Freeze(npc);
+      } else if !gone {
+        TandemVisibility.Thaw(npc);
       }
       let talks = npc.TandemInteractions();
       if IsDefined(talks) && !(gone && talk) {
@@ -163,6 +185,32 @@ public class TandemVisibility {
   public static func IsAway(body: ref<GameObject>) -> Bool {
     let visibility = TandemVisibility.Get(body.GetGame());
     return IsDefined(visibility) && ArraySize(visibility.m_absent) > 0 && visibility.IsAbsent(body);
+  }
+
+  // A hit on one out of the way (Combat.reds DecidedElsewhere): dropped, said
+  // with its kind (a bullet's finds none of its shapes: one here is a shot
+  // the body before it lost).
+  // job thread safe: it reads lists only the tick changes; the counts (scalars) are a test's, a lost one does no harm
+  public static func TakesNoHit(hitEvent: ref<gameHitEvent>) -> Bool {
+    let visibility = TandemVisibility.Get(hitEvent.target.GetGame());
+    if !IsDefined(visibility) {
+      return false;
+    }
+    let away = ArraySize(visibility.m_absent) > 0 && visibility.IsAbsent(hitEvent.target);
+    if hitEvent.projectionPipeline {
+      return away;
+    }
+    if away {
+      TandemNative.LogDebug(s"visibility: a hit on one out of the way dropped (type \(EnumInt(hitEvent.attackData.GetAttackType())), \(EntityID.ToDebugString(hitEvent.target.GetEntityID())))");
+    }
+    if ArraySize(visibility.m_testIds) > 0 {
+      if hitEvent.target.GetEntityID() == visibility.m_testIds[0] {
+        visibility.m_testHits += 1;
+      } else if hitEvent.target.GetEntityID() == visibility.m_twin {
+        visibility.m_twinHits += 1;
+      }
+    }
+    return away;
   }
 
   // An NPC whose own voice lines go unsaid (NpcVoices.reds): a proxy, or one
@@ -191,6 +239,69 @@ public class TandemVisibility {
     return false;
   }
 
+  // One shown again a second ago: what of it is still switched off, once more;
+  // still off a second later, it would stand there untouchable: reported.
+  // (Its hit shapes' size cannot be read back.)
+  // script logic: reads each part of one body back from the engine.
+  private func CheckBack(now: Float) -> Void {
+    if ArraySize(this.m_back) == 0 || now < this.m_backAt[0] {
+      return;
+    }
+    let back = this.m_back[0];
+    ArrayErase(this.m_back, 0);
+    ArrayErase(this.m_backAt, 0);
+    let npc = GameInstance.FindEntityByID(this.m_game, back.id) as NPCPuppet;
+    if !IsDefined(npc) || back.body != npc || npc.IsDead() || this.IsAbsent(npc) {
+      return;
+    }
+    let off = "";
+    for part in back.wasOn {
+      if IsDefined(part) && !part.IsEnabled() {
+        off += " " + NameToString(part.GetName());
+        part.Toggle(true);
+      }
+    }
+    if npc.HasIndividualTimeDilation(n"tandemAbsent") {
+      off += " its time";
+      TandemVisibility.Thaw(npc);
+    }
+    if Equals(off, "") {
+      return;
+    }
+    if !back.again {
+      back.again = true;
+      TandemNative.Log(s"visibility: npc \(EntityID.ToDebugString(back.id)) shown again, still off:\(off): once more");
+      TandemVisibility.Absent(this.m_game, npc, false);
+      ArrayPush(this.m_back, back);
+      ArrayPush(this.m_backAt, now + 1.0);
+      return;
+    }
+    TandemDegraded.Fallback("held back acts", s"npc \(EntityID.ToDebugString(back.id)) shown again stays switched off:\(off)");
+  }
+
+  // Its hit shapes as large as a point, or their own size again: the component
+  // off alone leaves them where they are (a hidden ganger was still found by
+  // our V's view and hurt by its shots, npc-absent-armed 2026-12-24).
+  private static func HitShapes(npc: ref<NPCPuppet>, on: Bool) -> Void {
+    if on {
+      npc.QueueEvent(new HitRepresentation_ResetAllScaleMultipliers());
+    } else {
+      let small = new HitRepresentation_SetSingleScaleMultiplier_AllShapes();
+      small.scaleMultiplier = Vector4(0.001, 0.001, 0.001, 1.0);
+      npc.QueueEvent(small);
+    }
+  }
+
+  private static func Freeze(npc: ref<NPCPuppet>) -> Void {
+    npc.SetIndividualTimeDilation(n"tandemAbsent", 0.0001, 999.0, n"None", n"None", true, false);
+  }
+
+  private static func Thaw(npc: ref<NPCPuppet>) -> Void {
+    if npc.HasIndividualTimeDilation(n"tandemAbsent") {
+      npc.UnsetIndividualTimeDilation(n"None");
+    }
+  }
+
   private static func PartsOff(npc: ref<NPCPuppet>) -> array<ref<IComponent>> {
     let off: array<ref<IComponent>>;
     for component in npc.GetComponents() {
@@ -203,9 +314,10 @@ public class TandemVisibility {
     return off;
   }
 
-  private func KeepParts(body: ref<GameObject>, off: array<ref<IComponent>>) -> Void {
+  private func KeepParts(body: ref<GameObject>, off: array<ref<IComponent>>, frozen: Bool) -> Void {
     for absent in this.m_absent {
       if absent.body == body {
+        absent.frozen = frozen;
         for component in off {
           ArrayPush(absent.parts, component);
         }
@@ -221,6 +333,7 @@ public class TandemVisibility {
             component.Toggle(true);
           }
         }
+        absent.wasOn = absent.parts;
         ArrayClear(absent.parts);
       }
     }
@@ -275,6 +388,10 @@ public class TandemVisibility {
     }
     if IsDefined(was) {
       this.PutBack(was, body);
+      if !gone {
+        ArrayPush(this.m_back, was);
+        ArrayPush(this.m_backAt, this.m_now + 1.0);
+      }
     }
     if gone {
       // (Asked again for the same body: the place it stood at first.)
@@ -314,9 +431,10 @@ public class TandemVisibility {
   // back an armed one was until 2026-12-24 (its brain off, Fade); "absent
   // on": out of the way (Absent); "absent off": back, its brain too;
   // "absent look": where it is, its health, its state, its shots since the
-  // last look, whether our V's view finds it; "absent freeze": its own time
-  // stopped; "absent probe": what of it our V's view finds, by switching its
-  // parts off one by one until it is found no more; "absent clear": deleted.
+  // last look, whether our V's view finds it; "absent probe": what of it our V's view finds, by switching its
+  // parts off one by one until it is found no more; "absent clear": deleted;
+  // "absent twin": another ganger put on its very spot, standing still;
+  // "absent hits": the hits each took since, our V's rounds.
   public func Command(command: String, player: ref<GameObject>, system: ref<TandemSystem>) -> Void {
     if Equals(command, "absent look") {
       this.TestLook(player);
@@ -329,6 +447,19 @@ public class TandemVisibility {
     if Equals(command, "absent near") {
       this.TestNear(system);
     }
+    if Equals(command, "absent twin") {
+      this.TestTwin(system);
+      return;
+    }
+    if Equals(command, "absent hits") {
+      let gun = ScriptedPuppet.GetWeaponRight(player);
+      let twin = GameInstance.FindEntityByID(this.m_game, this.m_twin) as GameObject;
+      let left = IsDefined(twin) ? GameInstance.GetStatPoolsSystem(this.m_game).GetStatPoolValue(Cast<StatsObjectID>(this.m_twin), gamedataStatPoolType.Health, true) : -1.0;
+      TandemNative.Log(s"visibility: test: hits: \(this.m_testHits) on it, \(this.m_twinHits) on its twin (health \(left)), \(IsDefined(gun) ? WeaponObject.GetMagazineAmmoCount(gun) : 0u) round(s) in our V's magazine");
+      this.m_testHits = 0;
+      this.m_twinHits = 0;
+      return;
+    }
     if Equals(command, "absent probe") {
       this.TestProbe();
       return;
@@ -336,6 +467,10 @@ public class TandemVisibility {
     if Equals(command, "absent clear") {
       for id in this.m_testIds {
         TandemEntities.Delete(id);
+      }
+      if EntityID.IsDefined(this.m_twin) {
+        TandemEntities.Delete(this.m_twin);
+        this.m_twin = EntityID.FromHash(0ul);
       }
       TandemNative.Log(s"visibility: test: absent clear: \(ArraySize(this.m_testIds)) deleted");
       ArrayClear(this.m_testIds);
@@ -356,9 +491,6 @@ public class TandemVisibility {
             reactions.Toggle(false);
           }
         }
-        if Equals(command, "absent freeze") {
-          body.SetIndividualTimeDilation(n"tandemAbsent", 0.0001, 999.0, n"None", n"None", true, false);
-        }
         if Equals(command, "absent old") {
           TandemVisibility.Fade(this.m_game, body, false, 0.0);
         } else if Equals(command, "absent on") {
@@ -373,6 +505,9 @@ public class TandemVisibility {
   // 5 s whom to fight, brain off or not, instance a 2026-12-24.)
   private func TestNear(system: ref<TandemSystem>) -> Void {
     let gangers = system.m_testNpcs;
+    if ArraySize(this.m_testIds) > 0 && IsDefined(GameInstance.FindEntityByID(this.m_game, this.m_testIds[0])) {
+      return;
+    }
     let transactions = GameInstance.GetTransactionSystem(this.m_game);
     ArrayClear(this.m_testIds);
     for id in gangers {
@@ -382,6 +517,42 @@ public class TandemVisibility {
         ArrayRemove(system.m_testNpcs, id);
         ArrayRemove(system.m_testHostile, id);
       }
+    }
+  }
+
+  // (Never told whom to fight, its brain off and its time stopped once here:
+  // it stands where it came.)
+  private func TestTwin(system: ref<TandemSystem>) -> Void {
+    let body = ArraySize(this.m_testIds) > 0 ? GameInstance.FindEntityByID(this.m_game, this.m_testIds[0]) as GameObject : null;
+    if !IsDefined(body) {
+      TandemNative.Log("visibility: test: none of them here");
+      return;
+    }
+    // (Hidden the old way it would fight once hit, and leave the spot.)
+    let held = body as NPCPuppet;
+    if IsDefined(held) && !this.IsAbsent(held) {
+      TandemVisibility.Freeze(held);
+    }
+    if EntityID.IsDefined(this.m_twin) {
+      TandemEntities.Delete(this.m_twin);
+    }
+    this.m_twin = system.SpawnTestHostile(t"Character.kab_tyger_claws_biker1_ranged1_saratoga_ma", body.GetWorldPosition(), body.GetWorldOrientation(), true);
+    ArrayRemove(system.m_testNpcs, this.m_twin);
+    this.m_twinHeld = false;
+  }
+
+  private func TickTwin() -> Void {
+    if this.m_twinHeld || !EntityID.IsDefined(this.m_twin) || ArraySize(this.m_testIds) == 0 {
+      return;
+    }
+    let twin = GameInstance.FindEntityByID(this.m_game, this.m_twin) as NPCPuppet;
+    let body = GameInstance.FindEntityByID(this.m_game, this.m_testIds[0]) as GameObject;
+    if IsDefined(twin) && twin.IsAttached() && IsDefined(body) {
+      this.m_twinHeld = true;
+      TandemProxies.Pacify(twin);
+      TandemVisibility.Freeze(twin);
+      let at = twin.GetWorldPosition();
+      TandemNative.Log(s"visibility: test: twin at \(at.X) \(at.Y) \(at.Z), \(Vector4.Distance(at, body.GetWorldPosition())) m from it");
     }
   }
 
@@ -505,7 +676,7 @@ public class TandemVisibility {
     let hit = viewed == best && IsDefined(part) ? s" by \(NameToString(part.GetName())) (\(NameToString(part.GetClassName())))" : "";
     let shots = this.m_testShots;
     this.m_testShots = 0;
-    TandemNative.Log(s"visibility: test: at \(at.X) \(at.Y) \(at.Z), \(bestAt) m off, state \(EnumInt(best.GetHighLevelStateFromBlackboard())), \(shots) shot(s) since, health \(health), our V's view \(viewed == best ? "finds it" : "does not find it")\(hit), \(TandemVisibility.StillOn(best))");
+    TandemNative.Log(s"visibility: test: at \(at.X) \(at.Y) \(at.Z), \(bestAt) m off, state \(EnumInt(best.GetHighLevelStateFromBlackboard())), \(shots) shot(s) since, health \(health)\(best.HasIndividualTimeDilation(n"tandemAbsent") ? ", its time stopped" : ""), our V's view \(viewed == best ? "finds it" : "does not find it")\(hit), \(TandemVisibility.StillOn(best))");
   }
 
   // A mesh put on or streamed in later is drawn: each absent body hidden
@@ -526,6 +697,11 @@ public class TandemVisibility {
     if IsDefined(body) && absent.body == body {
       TandemElsewhere.HideBody(this.m_game, body, true);
       this.PutBack(absent, body);
+      // (Its slowness ends by itself, or a hit reaction's takes its place.)
+      let npc = body as NPCPuppet;
+      if absent.frozen && IsDefined(npc) && !npc.HasIndividualTimeDilation(n"tandemAbsent") {
+        TandemVisibility.Freeze(npc);
+      }
       this.m_absentNext += 1;
     } else {
       ArrayErase(this.m_absent, this.m_absentNext);
@@ -615,7 +791,9 @@ public class TandemVisibility {
   public func Tick(now: Float, system: ref<TandemSystem>) -> Void {
     this.m_now = now;
     this.HideAbsentAgain(now);
+    this.CheckBack(now);
     this.TickProbe(now);
+    this.TickTwin();
     for hidden in this.m_hidden {
       let body = system.PuppetOf(hidden.player);
       if IsDefined(body) {
@@ -642,6 +820,25 @@ public class TandemVisibility {
   public func End() -> Void {
     for hidden in this.m_hidden {
       this.Reveal(hidden, 0.0);
+    }
+    // (Ours held back were shown by Npcs.reds ShowHeldBack before: any left
+    // here would stay out of the way for good. A proxy goes, deleted.)
+    let left: array<ref<GameObject>>;
+    for absent in this.m_absent {
+      let body = GameInstance.FindEntityByID(this.m_game, absent.id) as GameObject;
+      if IsDefined(body) && absent.body == body && !absent.moves {
+        ArrayPush(left, body);
+      }
+    }
+    for body in left {
+      TandemVisibility.Absent(this.m_game, body, false);
+      let npc = body as ScriptedPuppet;
+      if IsDefined(npc) && !npc.IsDead() {
+        TandemProxies.Wake(npc);
+      }
+    }
+    if ArraySize(left) > 0 {
+      TandemNative.Log(s"visibility: the session is over, \(ArraySize(left)) npc(s) out of the way are back");
     }
     if ArraySize(this.m_hidden) > 0 {
       TandemNative.Log(s"visibility: the session is over, \(ArraySize(this.m_hidden)) puppet(s) shown");

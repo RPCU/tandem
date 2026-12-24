@@ -152,8 +152,13 @@ public class TandemVmTestLedger {
     TandemVmEqualInt(visibility.VmTestAbsentCount(), 1, "one gone from the world is let go");
     TandemVisibility.Absent(game, second, true);
     TandemVmAssert(second.VmTestNoCollision(), "the other as well");
+    TandemVmEqualInt(TandemVmGetInt("frozen:9922"), 1, "its own time stopped");
     TandemVisibility.Absent(game, second, false);
     TandemVmAssert(!second.VmTestNoCollision(), "ours again: it stands in the way");
+    TandemVmEqualInt(TandemVmGetInt("frozen:9922"), 0, "its time runs again");
+    TandemVisibility.Absent(game, second, true, true);
+    TandemVmEqualInt(TandemVmGetInt("frozen:9922"), 0, "one a scene holds goes on");
+    TandemVisibility.Absent(game, second, false);
     visibility.VmTestAbsent(second, false);
     TandemVmEqualInt(visibility.VmTestAbsentCount(), 0, "and is hidden no more");
     TandemVmSetInt("a hiding", 0);
@@ -239,6 +244,17 @@ public static func HideBody(game: GameInstance, body: ref<GameObject>, hide: Boo
 @addMethod(NPCPuppet)
 public func VmTestNoCollision() -> Bool {
   return this.m_disableCollisionRequested;
+}
+
+// Its own time and its shapes, the engine's: whether it is stopped.
+@wrapMethod(TandemVisibility)
+private static func Freeze(npc: ref<NPCPuppet>) -> Void {
+  TandemVmSetInt(s"frozen:\(EntityID.GetHash(npc.GetEntityID()))", 1);
+}
+
+@wrapMethod(TandemVisibility)
+private static func Thaw(npc: ref<NPCPuppet>) -> Void {
+  TandemVmSetInt(s"frozen:\(EntityID.GetHash(npc.GetEntityID()))", 0);
 }
 
 // Its targeting components as last switched (their Toggle is the engine's).
