@@ -56,9 +56,9 @@ public abstract class TandemEntities {
     if !entities.IsManaged(id) {
       return;
     }
-    // Not under our own V: it is let out first (Aboard.reds).
+    // Not under our own V nor a partner's puppet: out first (Aboard.reds).
     let ours = TandemSystem.Of(GetGameInstance());
-    if IsDefined(ours) && TandemAboard.Holds(ours, id) {
+    if IsDefined(ours) && TandemAboard.Anyone(ours, id) {
       ours.DeleteLater(id);
       return;
     }
@@ -95,12 +95,12 @@ public abstract class TandemEntities {
 
   // The plugin, on the game thread's frame, the dispose gate passed
   // (wheels_natives.cpp RunGatedDeletes): the deletion itself; put off when
-  // our V got into it since it was asked (a field alone is written here: the
-  // tick asks again).
+  // our V or a partner's puppet got into it since it was asked (a fixed slot
+  // alone is written here: the tick asks again).
   public static func DeleteNow(entity: ref<Entity>) -> Bool {
     let system = TandemSystem.Of(GetGameInstance());
-    if IsDefined(system) && IsDefined(entity) && TandemAboard.Holds(system, entity.GetEntityID()) {
-      system.m_aboardGoes = entity.GetEntityID();
+    if IsDefined(system) && IsDefined(entity) && TandemAboard.Anyone(system, entity.GetEntityID()) {
+      TandemAboard.AskAgain(system, entity.GetEntityID());
       return false;
     }
     return IsDefined(entity) && GameInstance.GetDynamicEntitySystem().DeleteEntity(entity.GetEntityID());

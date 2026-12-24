@@ -228,7 +228,8 @@ public class TandemSystem extends ScriptableSystem {
   // steps taken.
   public let m_aboardIn: EntityID;
   public let m_aboardSlot: MountingSlotId;
-  public let m_aboardGoes: EntityID;
+  // (one slot for each gated deletion the plugin serves a frame)
+  public let m_aboardGoes: [EntityID; 4];
   public let m_aboardLostAt: Float;
   public let m_aboardLostSteps: Int32;
   public let m_rideCar: EntityID;

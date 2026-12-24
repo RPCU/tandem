@@ -691,8 +691,10 @@ not (`Aboard.reds`, rules `puppets::VehicleGoStep`, `LostSeatStep`):
   `TandemEntities.Delete` and, for a vehicle, `DeleteNow` at its last moment:
   with our V in it, or V's vehicle state still that seat's, it waits
   (`TickDeleting`), our V is let out the game's own way (`PutOut`), and it
-  goes once V's state is 0. Asked again each second; after 5 s it is said
-  (`car left behind`) and the vehicle stays until our V is out.
+  goes once V's state is 0. The same for a partner's puppet, or a mount of it
+  on its way (`TandemSeats.PuppetIn`). Asked again each second; after 5 s it
+  is said (`car left behind`) and the vehicle stays until they are out: a car
+  deleted with a body in it froze the game.
 - **A seat in nothing.** V's state seated with V in no vehicle for 2 s (10 s
   when its vehicle is still there, or as it gets in or out; a car driven from
   afar aside, and a V not seen mounted since its world loaded): the unmounting event the mounting facility
