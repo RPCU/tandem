@@ -193,6 +193,8 @@ Feet BothUp(const Model &m) {
   return feet;
 }
 
+constexpr float kStraight = 0.985f; // of a limb's length, as far as it reaches
+
 // The limb bent so that its end is at `to`, its joint toward `bend`: the
 // turns of its two bones, its end's own direction kept.
 void Reach(Model &m, const Limb &limb, const Vec3 &to, const Vec3 &bend) {
@@ -201,7 +203,7 @@ void Reach(Model &m, const Limb &limb, const Vec3 &to, const Vec3 &bend) {
   const float a = Length(upper), b = Length(lower);
   const Vec3 along = Unit(to - root, {0.f, 1.f, 0.f});
   // Never quite straight: a straight limb has no bend and snaps.
-  const float far = std::clamp(Length(to - root), std::abs(a - b) + 0.01f, (a + b) * 0.985f);
+  const float far = std::clamp(Length(to - root), std::abs(a - b) + 0.01f, (a + b) * kStraight);
   const float ahead = (a * a - b * b + far * far) / (2.f * far);
   const float aside = std::sqrt(std::max(0.f, a * a - ahead * ahead));
   const Vec3 out = Unit(Across(bend, along), {0.f, 0.f, -1.f});
@@ -233,7 +235,6 @@ constexpr float kSitLean = 0.20f;                         // rad, 11.5 degrees
 constexpr float kRestLean = 0.20f;                        // more, on its own thighs
 constexpr float kFootBehind = -0.02f, kPegsUnder = 0.22f; // m, from its seat; the rider's
 constexpr float kToesDown = 0.42f;                        // sine: 25 degrees
-constexpr float kLookAside = 1.2f;                        // rad, as far as a neck turns
 // With nobody ahead: on its own thighs, this far down them, the wrist this
 // high over the bone (the empty seat ahead is out of an arm's reach).
 constexpr float kThighAlong = 0.20f, kThighUp = 0.09f;
@@ -245,11 +246,36 @@ constexpr float kFingerBend = 0.35f;
 
 void Set(pose::Pose &out, const Model &m, std::size_t bone);
 
+// The trunk turned to the right by `angle` about its own line, from the hips
+// up to the shoulders, a share a bone, the neck left where it was: `m`, the
+// body as it sits, keeps that neck's place and turn. Of `m`, the bones of the
+// trunk are turned.
+void TurnTrunk(pose::Pose &out, Model &m, const Body &body, float angle) {
+  static const std::array spine{Bone("Spine"), Bone("Spine1"), Bone("Spine2"), Bone("Spine3")};
+  static const std::size_t neck = Bone("Neck");
+  if (angle == 0.f)
+    return;
+  const Vec3 root = m.at[spine[0]], top = m.at[neck];
+  const Vec3 line = Unit(top - root, {0.f, 0.f, 1.f});
+  for (std::size_t i = 0; i < spine.size(); ++i) {
+    const float share = static_cast<float>(i + 1) / static_cast<float>(spine.size());
+    m.turn[spine[i]] = pose::Multiply(About(line, -angle * share), m.turn[spine[i]]);
+    Set(out, m, spine[i]);
+  }
+  // A spine is no straight rod: turned, its top is a hair aside.
+  const Quat back = Between(Stand(out, body).at[neck] - root, top - root);
+  for (const auto bone : spine)
+    m.turn[bone] = pose::Normalized(pose::Multiply(back, m.turn[bone]));
+  Set(out, m, spine[0]);
+}
+
 // The hips and the trunk sat up, the shoulders as the rig stands; the legs'
 // directions kept, and how far the head looks aside, not up or down: that
 // clip looks 24 to 38 degrees down at the handlebars (the neck takes half).
 // Places, not turns from where they are: done twice, it is the same.
-void SitUp(pose::Pose &out, const Body &body, float alone) {
+// Where its arms hang from with its trunk straight ahead: the left, the right.
+std::array<Vec3, 2> SitUp(pose::Pose &out, const Body &body, float alone,
+                          std::optional<float> looks) {
   static const std::size_t neck = Bone("Neck"), head = Bone("Head");
   static const std::array trunk{Bone("Spine"),  Bone("Spine1"),       Bone("Spine2"),
                                 Bone("Spine3"), Bone("LeftShoulder"), Bone("RightShoulder"),
@@ -273,13 +299,52 @@ void SitUp(pose::Pose &out, const Body &body, float alone) {
   }
   const Vec3 look =
       Turn(pose::Multiply(before.turn[head], pose::Conjugate(rest.turn[head])), {0.f, 1.f, 0.f});
-  const float aside = std::clamp(std::atan2(look.x, look.y), -kLookAside, kLookAside);
-  m.turn[neck] =
-      pose::Normalized(pose::Multiply(About({0.f, 0.f, 1.f}, -aside / 2.f), m.turn[neck]));
+  const float aside =
+      std::clamp(looks.value_or(std::atan2(look.x, look.y)), -kLookAside, kLookAside);
+  const std::array ahead{m.at[Sides()[0].arm.upper], m.at[Sides()[1].arm.upper]};
+  TurnTrunk(out, m, body, TrunkTurn(aside));
+  // (about its own line, so that the head, and our V's eyes with it, stay
+  // where they are)
+  const Vec3 line = Unit(m.at[head] - m.at[neck], {0.f, 0.f, 1.f});
+  m.turn[neck] = pose::Normalized(pose::Multiply(About(line, -aside / 2.f), m.turn[neck]));
   Set(out, m, neck);
   m = Stand(out, body);
   m.turn[head] = pose::Normalized(pose::Multiply(About({0.f, 0.f, 1.f}, -aside), rest.turn[head]));
   Set(out, m, head);
+  return ahead;
+}
+
+// The arm brought to its hand's place `to`: the shoulder that the turned
+// trunk took back comes forward by what the arm lacks, no farther than a
+// collarbone goes.
+constexpr float kShoulderMost = 0.45f; // rad
+void BringShoulder(pose::Pose &out, Model &m, const Body &body, const Side &side, const Vec3 &to) {
+  const auto collar = static_cast<std::size_t>(pose::kParents[side.arm.upper]);
+  const float reach = (Length(m.at[side.arm.lower] - m.at[side.arm.upper]) +
+                       Length(m.at[side.arm.end] - m.at[side.arm.lower])) *
+                      kStraight;
+  const Quat was = m.turn[collar];
+  Quat turned{};
+  for (int step = 0; step < 6; ++step) { // (each closes most of what is left)
+    const float lacks = Length(to - m.at[side.arm.upper]) - reach;
+    if (!(lacks > 1e-4f))
+      break;
+    const Vec3 base = m.at[collar], hangs = m.at[side.arm.upper] - base;
+    const Vec3 pull = Across(to - m.at[side.arm.upper], Unit(hangs, {1.f, 0.f, 0.f}));
+    const float along = Dot(Unit(pull, {}), Unit(to - m.at[side.arm.upper], {}));
+    if (!(along > 0.2f)) // (the arm in line with its collarbone: nothing to gain)
+      break;
+    turned = pose::Normalized(
+        pose::Multiply(Between(hangs, hangs + Unit(pull, {}) * (lacks / along)), turned));
+    const float angle = pose::Angle(turned, {});
+    if (angle > kShoulderMost)
+      turned = pose::Slerp({}, turned, kShoulderMost / angle);
+    m.turn[collar] = pose::Normalized(pose::Multiply(turned, was));
+    Set(out, m, collar);
+    m = Stand(out, body);
+    if (angle > kShoulderMost)
+      break;
+  }
 }
 
 void Set(pose::Pose &out, const Model &m, std::size_t bone) {
@@ -333,8 +398,35 @@ std::array<proto::Vec3, pose::kBones> Places(const pose::Pose &pose, const Body 
   return Stand(pose, body).at;
 }
 
+float TrunkTurn(float aside) {
+  const float t = std::clamp((std::abs(aside) - kGlance) / (kLookAside - kGlance), 0.f, 1.f);
+  return std::copysign(kTrunkMost * t * t * (3.f - 2.f * t), aside);
+}
+
+void LookAside(pose::Pose &pose, const Body &body, float yaw, float weight) {
+  static const std::size_t head = Bone("Head");
+  if (!std::isfinite(yaw) || !(weight > 0.f))
+    return;
+  pose::Pose standing = pose;
+  standing.local = body.rest;
+  Model m = Stand(pose, body);
+  const Quat aside = About({0.f, 0.f, 1.f}, -std::clamp(yaw, -kLookAside, kLookAside));
+  const Quat turned = pose::Normalized(pose::Multiply(aside, Stand(standing, body).turn[head]));
+  m.turn[head] = pose::Slerp(m.turn[head], turned, std::min(weight, 1.f));
+  Set(pose, m, head);
+}
+
+float EaseLook(float now, float wanted, float seconds) {
+  if (!std::isfinite(wanted) || !std::isfinite(now))
+    return 0.f;
+  const float to = std::clamp(wanted, -kLookAside, kLookAside);
+  const float s = std::clamp(seconds, 0.f, 0.1f);
+  const float step = (to - now) * (1.f - std::exp(-s / kLookSettles));
+  return now + std::clamp(step, -kLookFastest * s, kLookFastest * s);
+}
+
 void SitBehind(pose::Pose &pose, const Body &body, const proto::Vec3 &seat, float weight,
-               float alone) {
+               float alone, std::optional<float> look) {
   if (!(weight > 0.f))
     return;
   const float t = std::min(weight, 1.f);
@@ -355,7 +447,7 @@ void SitBehind(pose::Pose &pose, const Body &body, const proto::Vec3 &seat, floa
       const float out = std::sqrt(1.f - kToesDown * kToesDown) / std::max(level, 1e-3f);
       toes = {toes.x * out, toes.y * out, -kToesDown};
     }
-  SitUp(out, body, std::clamp(alone, 0.f, 1.f));
+  const auto shoulders = SitUp(out, body, std::clamp(alone, 0.f, 1.f), look);
   Model m = Stand(out, body);
   const Vec3 rider = m.at[pose::kHips] - seat;
   const float held = kWaistUp + kHigherHold * std::max(0.f, seat.z);
@@ -386,8 +478,14 @@ void SitBehind(pose::Pose &pose, const Body &body, const proto::Vec3 &seat, floa
     const float off = std::clamp(alone, 0.f, 1.f);
     const Vec3 waist{side.out * kWaistSide, leans + kWaistForward, held};
     const Vec3 thigh = hip + (m.at[side.leg.lower] - hip) * kThighAlong + Vec3{0.f, 0.f, kThighUp};
-    Reach(m, side.arm, (rider + waist) * (1.f - off) + thigh * off,
-          {side.out * 0.55f, -0.40f, -0.70f});
+    // The hand where its arm lays it with the trunk straight ahead (short of
+    // that place where the seat is far), however the trunk is turned.
+    const Vec3 from = shoulders[which], wanted = (rider + waist) * (1.f - off) + thigh * off - from;
+    const float reach =
+        (Length(body.offset[side.arm.lower]) + Length(body.offset[side.arm.end])) * kStraight;
+    const Vec3 to = from + Unit(wanted, {0.f, 1.f, 0.f}) * std::min(Length(wanted), reach);
+    BringShoulder(out, m, body, side, to);
+    Reach(m, side.arm, to, {side.out * 0.55f, -0.40f, -0.70f});
     for (const auto bone : {side.arm.upper, side.arm.lower})
       Set(out, m, bone);
     LayHand(out, m, side, body, off);

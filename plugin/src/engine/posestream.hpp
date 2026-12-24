@@ -39,9 +39,10 @@ void BindPosePuppet(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::En
 void PoseBehindRider(std::uint32_t player, bool holds, bool rider, bool mounted, float x, float y,
                      float z);
 // Game thread. The same for our own V (`entity`), in first and third
-// person: its rig has the body's bones.
+// person: its rig has the body's bones. `look`: where it looks, radians to
+// the right of straight ahead, for its body and the pose it sends.
 void PoseOwnBehindRider(const RED4ext::Handle<RED4ext::ent::Entity> &entity, bool holds, bool rider,
-                        bool mounted, float x, float y, float z);
+                        bool mounted, float x, float y, float z, float look);
 // What our V sees from there: the rider's body, and where its own eyes are
 // meant to be (its head's), in the axes of its own seat, metres. Returns the
 // pose's weight; 0: not held.

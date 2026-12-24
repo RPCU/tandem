@@ -27,8 +27,8 @@ public native class TandemBody extends IScriptable {
   // Game thread: a player's puppet behind a rider holds it (or, `rider`
   // false, rests its hands), or lets go (engine/posestream.hpp); `seat` W 0: off the bike, at once.
   public static native func PoseBehindRider(player: Uint32, holds: Bool, rider: Bool, seat: Vector4) -> Void
-  // The same for our own V.
-  public static native func PoseOwnBehindRider(entity: ref<Entity>, holds: Bool, rider: Bool, seat: Vector4) -> Void
+  // The same for our own V; `look`: where it looks, radians to the right.
+  public static native func PoseOwnBehindRider(entity: ref<Entity>, holds: Bool, rider: Bool, seat: Vector4, look: Float) -> Void
   // (test) its arms there: 0 hold the rider, 1 the game's clip, 2 not drawn.
   public static native func PoseOwnBehindArms(mode: Int32) -> Void
   // Our own V's eyes behind a rider, where its head has them (from its own

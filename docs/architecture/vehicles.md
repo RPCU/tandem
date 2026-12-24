@@ -759,6 +759,16 @@ prompt, rides, and gets off. Built 2026-12-24.
   head at least 0.43 m ahead of them, nothing of it aside. `EyesFault` says
   what is wrong with the picture (off V's head, lower than anyone sits, the
   rider's body ahead or aside; `vehicle pillion eyes`).
+- **Its look**: the game turns the first-person camera alone, V's head and
+  trunk face ahead (pose read at every look to 129 degrees, 2026-12-24). So
+  the script gives the look (`TandemPillion.Look`: 0 from the outside camera)
+  to our V's pose, and to the head bone of the pose it sends
+  (`pillion::LookAside`): no message of its own. The head turns 69 degrees
+  at most, the trunk after it (`TrunkTurn`: nothing under 17 degrees, then
+  softly to 20) about its own line, so the neck, the head and the eyes stay
+  where they are, and the hands on the rider: a shoulder taken back comes
+  forward by what its arm lacks (`BringShoulder`). `vehicle pillion look
+DEGREES|free` gives a look for a still from outside.
 - **When**: from the moment its leg is over the bike (`LegOver`: a foot on
   each side, 0.4 s into the clip's 1.4) until it gets off (`Holds`), blended
   over 0.35 s: it sits up before that clip bends it down, whose chest would

@@ -26,6 +26,18 @@ pcmd vehicle camera fpp
 pause 2 # settle: first person; no line says it
 shotpair pair-pillion-ride-still-fpp
 expect_partner "pillion: our V's eyes settled: clear; " 5
+# The passenger looks aside in first person: our game sees its head and trunk
+# turn after it, its hands on the rider (vehicles.md; pillion::LookAside).
+pwatch() { # NAME STICK SECONDS
+  printf 'limit 10\nstick right %s 0 %s\nstick right 0 0\n' "$2" "$3" >"$out/pwatch.pilot"
+  pgame pilot run "$out/pwatch.pilot" >"$out/pilot-partner-look.log" 2>&1 ||
+    fail "the partner did not look aside: $(tail -2 "$out/pilot-partner-look.log" | tr '\n' ' ')"
+  pause 1 # its pose is on its way
+  shotpair "pair-pillion-ride-look-$1"
+}
+pwatch right 1 0.95
+pwatch left -1 1.9
+pwatch ahead 1 0.95
 cmd vehicle ride watch
 pcmd vehicle ride watch
 mark

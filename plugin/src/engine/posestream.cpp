@@ -86,6 +86,7 @@
 #include <format>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -158,12 +159,17 @@ struct OwnView {
   pillion::Rider rider{};
   proto::Vec3 meant{};
   float weight = 0.f; // 0: not held
+  // Where its body looks now (pillion::EaseLook), and its bones at rest, for
+  // the pose it sends (ReadSource).
+  float look = 0.f;
+  pillion::Body body{};
 };
 std::mutex g_ownViewLock;
 OwnView g_ownView;
+std::atomic<float> g_ownLook{0.f}; // the look the script told last
 void ForgetOwnView() {
   std::lock_guard _(g_ownViewLock);
-  g_ownView.weight = 0.f;
+  g_ownView.weight = g_ownView.look = 0.f;
 }
 
 struct Hold {
@@ -171,6 +177,8 @@ struct Hold {
   // While it waits for its leg to be over: told by the pose written next.
   std::atomic_bool *over = nullptr;
   proto::Vec3 seat{};
+  float since = 0.f;         // s since this body's pose before
+  std::optional<float> look; // our own V's; a puppet's is in its pose
 };
 Hold HoldOf(std::uint32_t player) {
   if (g_behindCount.load(std::memory_order_acquire) == 0)
@@ -202,7 +210,8 @@ Hold HoldOf(std::uint32_t player) {
             alone,
             waits ? &slot.over : nullptr,
             {slot.x.load(std::memory_order_relaxed), slot.y.load(std::memory_order_relaxed),
-             slot.z.load(std::memory_order_relaxed)}};
+             slot.z.load(std::memory_order_relaxed)},
+            since};
   }
   return {};
 }
@@ -390,7 +399,14 @@ void ReadSource(std::uintptr_t object) {
     }
     pose::AimArms(model, view, aimWeight);
   }
-  Runtime::Get().SubmitLocalPose(pose::Pack(pose::FromModel(model, hips, referenceHips)));
+  auto sent = pose::FromModel(model, hips, referenceHips);
+  if (g_ownBehind.load(std::memory_order_acquire) != 0) {
+    // Behind a rider: the look its body has no part in (pillion::LookAside).
+    std::lock_guard _(g_ownViewLock);
+    if (g_ownView.weight > 0.f)
+      pillion::LookAside(sent, g_ownView.body, g_ownView.look, g_ownView.weight);
+  }
+  Runtime::Get().SubmitLocalPose(pose::Pack(sent));
   g_reads.fetch_add(1, std::memory_order_relaxed);
   {
     std::lock_guard _(g_hipsLock);
@@ -708,8 +724,9 @@ bool WritePose(const pose::Pose *streamed, std::uintptr_t instance, void *sample
       const auto rider = pillion::RiderAhead(hold.seat);
       std::lock_guard _(g_ownViewLock);
       g_ownView.rider = rider;
+      g_ownView.body = map.body;
     }
-    pillion::SitBehind(remote, map.body, hold.seat, hold.weight, hold.alone);
+    pillion::SitBehind(remote, map.body, hold.seat, hold.weight, hold.alone, hold.look);
   }
 
   for (std::size_t bone = 0; bone < pose::kBones; ++bone) {
@@ -813,7 +830,13 @@ void MoveEyes(const TargetMap &map, Transform *bones, float weight) {
 // Our own V behind a rider: its hands and knees to the rider, over the
 // game's own pose of it, and its eyes to its head.
 void WriteOwn(std::uintptr_t instance, void *sampled) {
-  const auto hold = HoldOf(kOurV);
+  auto hold = HoldOf(kOurV);
+  if (hold.weight > 0.f) {
+    std::lock_guard _(g_ownViewLock);
+    g_ownView.look =
+        pillion::EaseLook(g_ownView.look, g_ownLook.load(std::memory_order_relaxed), hold.since);
+    hold.look = g_ownView.look;
+  }
   const int arms = g_ownArms.load(std::memory_order_relaxed);
   if (!(hold.weight > 0.f))
     ForgetOwnView();
@@ -1479,7 +1502,8 @@ void PoseBehindRider(std::uint32_t player, bool holds, bool rider, bool mounted,
 }
 
 void PoseOwnBehindRider(const RED4ext::Handle<RED4ext::ent::Entity> &entity, bool holds, bool rider,
-                        bool mounted, float x, float y, float z) {
+                        bool mounted, float x, float y, float z, float look) {
+  g_ownLook.store(look, std::memory_order_relaxed);
   std::uintptr_t instance = 0;
   if (entity && mounted && LayoutOk())
     if (const auto component = RootComponent(entity))

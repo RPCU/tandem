@@ -76,9 +76,31 @@ struct Body {
 // `pose` made the passenger's by `weight` (0: as it is, 1: whole). `seat`:
 // from the rider's seat to this one, in the body's own axes (X right, Y
 // forward, Z up), as SeatOffset gives it. `alone` (0 to 1): the rider got
-// off, the hands rest on its own thighs instead of the rider's waist.
+// off, the hands rest on its own thighs instead of the rider's waist. `look`:
+// where it looks (below), radians to the right; none: where `pose` has its
+// head turned.
 void SitBehind(pose::Pose &pose, const Body &body, const proto::Vec3 &seat, float weight,
-               float alone = 0.f);
+               float alone = 0.f, std::optional<float> look = std::nullopt);
+
+// ---- where the one behind looks ----
+
+// The game turns the first-person camera, not V's body: its head and trunk
+// face ahead whatever the look (129 degrees each way, 2026-12-24). So our V's
+// look, `yaw` radians to the right of straight ahead, is put into its pose
+// and into the one it sends: the head turns with it as far as a neck does,
+// and SitBehind turns the trunk after the head, on every game alike.
+inline constexpr float kLookAside = 1.2f; // rad, 69 degrees
+// How far the trunk turns for a head turned `aside`, both to the right: not
+// at all for a glance, then softly, this far at most. The hips stay on the
+// seat, the hands on the rider, the head and the eyes where they are.
+inline constexpr float kGlance = 0.30f, kTrunkMost = 0.35f; // rad: 17, 20 degrees
+float TrunkTurn(float aside);
+// The head of `pose` turned by `weight` to look that way, level.
+void LookAside(pose::Pose &pose, const Body &body, float yaw, float weight);
+// The look `seconds` later on its way from `now` to `wanted` (told some ten
+// times a second, drawn every frame), quick at first and never a jump.
+inline constexpr float kLookSettles = 0.12f, kLookFastest = 5.f; // s; rad/s
+float EaseLook(float now, float wanted, float seconds);
 
 // ---- our own V's eyes behind a rider, in first person ----
 

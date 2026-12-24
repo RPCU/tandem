@@ -90,7 +90,7 @@ public abstract class VmStubsPillion {
     TandemVmSetInt("posed", TandemVmGetInt("posed") + 1);
   }
 
-  public static func TandemBody_PoseOwnBehindRider(entity: ref<Entity>, holds: Bool, rider: Bool, seat: Vector4) -> Void {
+  public static func TandemBody_PoseOwnBehindRider(entity: ref<Entity>, holds: Bool, rider: Bool, seat: Vector4, look: Float) -> Void {
     TandemVmSetInt("ownPosed", TandemVmGetInt("ownPosed") + 1);
   }
 

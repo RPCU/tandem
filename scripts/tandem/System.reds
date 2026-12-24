@@ -226,6 +226,9 @@ public class TandemSystem extends ScriptableSystem {
   public let m_pillionSat: Bool;
   // When its picture there is said (0: it does not sit yet, -1: said).
   public let m_pillionEyesAt: Float;
+  // (test, "vehicle pillion look") a look of its own, radians to the right.
+  public let m_pillionLookTest: Bool;
+  public let m_pillionLook: Float;
   // (test, PillionTest.reds) the bike beside our V.
   public let m_pillionTestBike: EntityID;
   // The bikes given a back seat (TandemPillion.Give), those that could
