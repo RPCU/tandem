@@ -6,9 +6,13 @@ public abstract class TandemOutfit {
   // The slots a V's visible clothes sit in. Since 2.0 a wardrobe outfit
   // overrides the others and is only seen in its own slot. The underwear's
   // two are a puppet's too (Modest; a shower's look): hidden with the rest.
+  // Glasses, masks and visors, all of the face's area, go in Eyes, never in
+  // Face (every clothing record of 2.51; EquipmentSystem's own CreateSlotInfo
+  // too): left out until 2026-12-24, a partner's glasses were not counted
+  // with what it wears, nor hidden and faded with it (partner-woman).
   public static func Slots() -> array<TweakDBID> {
     return [
-      t"AttachmentSlots.Head", t"AttachmentSlots.Face", t"AttachmentSlots.Chest",
+      t"AttachmentSlots.Head", t"AttachmentSlots.Eyes", t"AttachmentSlots.Face", t"AttachmentSlots.Chest",
       t"AttachmentSlots.Torso", t"AttachmentSlots.Legs", t"AttachmentSlots.Feet",
       t"AttachmentSlots.Outfit", t"AttachmentSlots.UnderwearTop", t"AttachmentSlots.UnderwearBottom"
     ];

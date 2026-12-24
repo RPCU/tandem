@@ -22,10 +22,11 @@ expect 'look: entity [0-9a-f]+ dressed \(1[0-9] keys\)' 15
 reject 'spawning .*Character\.TandemStandIn'
 stills=0
 # The parts on the body are hers: head, body and arms, by the names the
-# game's own files give them; none of the other body's.
+# game's own files give them (a V's head is ht_000_, an NPC's h0_000_); none
+# of the other body's.
 parts() {
   local part
-  for part in "h0_000_$hers" "t0_000_${hers}_base" "a0_00[01]_${hers}_base"; do
+  for part in "ht_000_${hers}__basehead" "t0_000_${hers}_base" "a0_00[01]_${hers}_base"; do
     expect "clothes: player [0-9]+'s body .*came:.* $part" 10
   done
   reject "clothes: player [0-9]+'s body .*came:.*_${his}_"
