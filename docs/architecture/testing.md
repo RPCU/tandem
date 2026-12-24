@@ -1733,6 +1733,14 @@ off: …` line (`cmd engine` asked of a running game first) and fails when
   (`tests/tools_ci_build.sh`). Prefer it to a build on the game machine
   beside a game. CI keeps `core-build` one day. Then `TANDEM_PREBUILT=1`,
   below.
+- **`tools/run-queue.py FILE`** keeps two instances busy from a list of
+  `WHERE WORKTREE SCENARIO [KEY=VALUE…]` lines (`a`, `c`, `any`, `pair`;
+  `---` between blocks): the next run is made ready (files, builds that fit,
+  the deploy's checks) while the present one plays, runs of the worktree a
+  game already plays go first, `TANDEM_PARTNER` is set for a pair, a run that
+  is not ready takes no game, and a game that crashed or froze is held, with
+  nothing restarting it, until `FILE.release-GAME` exists
+  (`tests/tools_run_queue.sh`).
 - `tools/remote.sh TASK…` runs a task on the game machine instead (more
   cores): it syncs the working tree to `~/.cache/tandem/src/<worktree>`
   there, runs the task in devenv in one of that machine's three build slots at low
