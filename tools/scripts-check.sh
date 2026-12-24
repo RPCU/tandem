@@ -81,6 +81,9 @@ kept scripts-uninitialized.py "$ours"
 # And an array intrinsic or a struct field on a call's result: the VM reads
 # some other variable.
 kept scripts-temporaries.py "$ours"
+# And an item looked up by an id made again from its record and seed: the
+# game never finds it.
+kept scripts-madeid.py "$ours"
 # And a function too big for the VM (RunCommand's crash at the next command).
 kept scripts-size.py "$ours"
 # And a player-facing text that is not in Text.reds (docs/architecture/strings.md).

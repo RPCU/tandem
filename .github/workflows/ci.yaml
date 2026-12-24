@@ -480,6 +480,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 tools/scripts-temporaries.py
 
+      # part of task scripts:check
+      - name: No item looked up by an id made again from its record and seed
+        if: ${{ !cancelled() }}
+        run: python3 tools/scripts-madeid.py
+
       # part of task scripts:check, and of scripts:test (the tests' stubs)
       - name: No script method, type or test stub defined twice
         if: ${{ !cancelled() }}

@@ -41,6 +41,7 @@ own_peers() {
 }
 # foreign_peer: "PID, from FOLDER" of a mock player marked as this game's
 # that is not written down here: another harness's, never stopped from here.
+# (This game's own only: one marked as the partner's is not looked for.)
 foreign_peer() {
   local ours pid
   ours=" $(own_peers -x tandem-peer | tr '\n' ' ')"

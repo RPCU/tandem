@@ -4,12 +4,25 @@
 # from a test's, a teleport that does not hold made again, the partner
 # readied while our game resets. What scenarios find is not tested here.
 #
-# It starts, stops and kills processes by the harness's own ways, so it runs
-# in a process namespace of its own, where nothing else of this machine can
-# be seen (2026-12-24: it ended the real instance a's mock player). Without
-# one it runs in CI only, on a machine nobody else uses; and its games' names
-# are ones no real instance can have (tools/instance.sh create).
+# In CI only (the job "harness (stand-in games)"): it starts, stops and kills
+# processes by the harness's own ways. Beside real games it ended instance
+# a's mock player, and a's own harness, which can look into its box, stopped
+# one of its (both 2026-12-24). TANDEM_HARNESS_TEST_BESIDE_GAMES=1 runs it
+# elsewhere; refused, it ends with 78, before anything is started. There and
+# here it runs in a process namespace of its own, under names no real
+# instance can have (tools/instance.sh create).
 set -euo pipefail
+if [ "${GITHUB_ACTIONS:-}" != true ] && [ "${TANDEM_HARNESS_TEST_BESIDE_GAMES:-}" != 1 ]; then
+  cat >&2 <<'NO'
+tools_scenario: not run: this test runs in CI only.
+Its stand-in games can meet the harness of a real one beside them: on 2026-12-24
+it ended the mock player of instance a in the middle of a proof.
+To have it run: push the branch, and read the job "harness (stand-in games)".
+TANDEM_HARNESS_TEST_BESIDE_GAMES=1 runs it here all the same: for a machine none
+of our games is played from, with the leave of whoever coordinates them.
+NO
+  exit 78
+fi
 if [ -z "${TANDEM_BOXED:-}" ]; then
   alone=(unshare --user --map-current-user --pid --fork --kill-child --mount-proc)
   if "${alone[@]}" true 2>/dev/null; then
@@ -17,7 +30,7 @@ if [ -z "${TANDEM_BOXED:-}" ]; then
   fi
   [ "${GITHUB_ACTIONS:-}" = true ] || {
     echo "tools_scenario: no process namespace here (unshare --user --pid): not run, it could stop another game's processes" >&2
-    exit 1
+    exit 78
   }
 fi
 cd "$(dirname "$0")/.."
@@ -37,6 +50,9 @@ cat >"$box/bin/ssh" <<'SSH'
 exec bash -c "${!#}"
 SSH
 printf '#!/usr/bin/env bash\necho "scp: none here" >&2\nexit 1\n' >"$box/bin/scp"
+# (Nothing here is ever deployed: a run that wants to took a game for another
+# build, a mistake of this test.)
+printf '#!/usr/bin/env bash\necho "task $*: a stand-in game was to be deployed to" >&2\nexit 1\n' >"$box/bin/task"
 chmod +x "$box/bin/"*
 export HOME=$box/home PATH=$box/bin:$PATH TANDEM_SSH_MUX=0 TANDEM_INSTANCES=$box
 export TANDEM_INSTANCE=$ours TANDEM_PARTNER=$theirs TANDEM_SCENARIO_DIR=$box/scenarios
@@ -158,7 +174,31 @@ S
 sc before-staged - <<'S'
 ensure host
 expect 'a line that never comes' 1
-staged
+staged # (what comes before is no verdict)
+S
+# Checks that do not hold, in a run that goes on (TANDEM_GO_ON=1): the rest
+# runs, and it fails at its end with all of them.
+sc misses - <<'S'
+ensure host
+expect 'a first line that never comes' 1
+expect_value 1 = 2
+cmd test say a last word
+expect 'a last word' 5
+S
+sc misses-one - <<'S'
+ensure host
+soft expect 'a line that never comes' 1
+cmd test say a last word
+expect 'a last word' 5
+S
+sc misses-hard - <<'S'
+ensure host
+expect 'a first line that never comes' 1
+expect 'joined \(player [0-9]+' 1
+note 'gone on'
+S
+sc sources-it - <<'S'
+source tools/scenarios/zz-before.sh
 S
 sc not-there - <<'S'
 ensure host
@@ -290,8 +330,9 @@ for p in \$(pgrep -f 'Cyberpunk2077.exe'); do
 done
 cmd god on
 S
+got=''
 check() { # NAME WANT-REGEX... : the run's output has each
-  local name=$1 want got
+  local name=$1 want
   shift
   got=$(cd "$box/tree" && timeout 120 tools/scenario.sh "$name" 2>&1) || true
   for want in "$@"; do
@@ -320,6 +361,17 @@ rm "$box/$ours.lost"
 echo 0 >"$box/$ours.falls"
 check test-fails '^  FAILED \('
 check before-staged '^  STAGING FAILED \('
+check misses "FAIL: no 'a first line that never comes'" '^  FAILED \([0-9]+ s\)$'
+[ "$(grep -c 'a last word' <<<"$got" || true)" = 0 ] || { echo 'tools_scenario: misses: went on without being asked to' && exit 1; }
+TANDEM_GO_ON=1 check misses "^  MISS 1: no 'a first line that never comes'" "^  MISS 2: value '1', expected = '2'" 'ok: a last word' \
+  "^  FAIL: 2 check\(s\) did not hold, the rest ran: no 'a first line that never comes' .* \| value '1', expected = '2'" '^  FAILED \([0-9]+ s\), 2 check\(s\) did not hold: '
+check misses-one "^  MISS 1: no 'a line that never comes'" 'ok: a last word' '^  FAIL: 1 check\(s\) did not hold' '^  FAILED \('
+TANDEM_GO_ON=1 check misses-hard '^  MISS 1: ' "^  FAIL: no 'joined .* \(and 1 check\(s\) before it did not hold: no 'a first line" '^  FAILED \('
+! grep -q 'gone on' <<<"$got" || { echo 'tools_scenario: misses-hard: went on without a session' && exit 1; }
+# A staging that fails ends it all the same.
+TANDEM_GO_ON=1 check before-staged '^  STAGING FAILED \('
+cp "$box/scenarios/before-staged.sh" "$box/tree/tools/scenarios/zz-before.sh"
+check sources-it '^  STAGING FAILED \('
 check not-there 'FAIL: staging: ours V does not stand at 10 20 30: 40.0 m off' '^  STAGING FAILED \('
 check rotated 'ok: a last word' '^  PASS \('
 check rotated-reject 'FAIL: unexpected: .*a bad word' '^  FAILED \('
@@ -333,8 +385,10 @@ for where in "$box/foreign" "$box/tree/build/linux/peer"; do
   printf '#!%s\necho "$$" >>"%s/started"\nwhile sleep 0.2; do :; done\n' "$shell" "$where" >"$where/tandem-peer"
   chmod +x "$where/tandem-peer"
 done
-# (Marked as another game's: beside every run from here to the end.)
-TANDEM_PEER_OF=a TANDEM_INSTANCE=a "$box/foreign/tandem-peer" join 192.0.2.1:27450 &
+# (Marked as another game's: beside every run from here to the end. Never a
+# real one's name: from outside, this box can be looked into, and the real
+# a's harness, seeing one marked as its own, stopped it, 2026-12-24 07:09.)
+TANDEM_PEER_OF=fake-b TANDEM_INSTANCE=fake-b "$box/foreign/tandem-peer" join 192.0.2.1:27450 &
 foreign+=($!)
 check meets-mock 'mock player: join' '^  PASS \('
 own=$(cat "$box/tree/build/linux/peer/started")
@@ -364,8 +418,10 @@ export CRASH_BT_SECONDS=5
 # (Asked before any was ever kept here: nothing to tell, and no failure.)
 [ ! -e "$HOME/.cache/tandem/crash-evidence" ] || { echo 'tools_scenario: crash evidence there too early' && exit 1; }
 none=$(cd "$box/tree" && tools/game.sh crash-dumps "$(date +%s)") && [ -z "$none" ] || { echo "tools_scenario: crash-dumps with none: $none" && exit 1; }
+# (Its ticks are told, not judged: silent is one that takes no command. The
+# stand-in used one on a busy runner, 2026-12-24.)
 owned 101
-check hangs "FAIL: command not taken: god on" "our game is silent: $ours: process: [0-9]+, .* 0 ticks in 2 s" 'our game is silent: dumps: none' '^  FAILED \('
+check hangs "FAIL: command not taken: god on" "our game is silent: $ours: process: [0-9]+, .* [0-9]+ ticks in 2 s" 'our game is silent: dumps: none' '^  FAILED \('
 rm "$box/$ours.frozen"
 hung=$(sed -n 's/^101-1 //p' "$box/tree/.cache/instances/$ours/crash-evidence.last")
 for want in process.txt log-tail.txt summary.txt; do [ -s "$hung/$want" ] || { echo "tools_scenario: the hang left no $want in $hung" && ls -la "$hung" && exit 1; }; done
@@ -390,7 +446,7 @@ check pair-car 'car_apart near: player 1.s car here 10.00 20.00 30.00, on the pa
 echo '55.00 20.00 30.00' >"$box/$theirs.car"
 check pair-car 'FAIL: car_apart near: player 1.s car stands 45.0 m apart on the two games \(limit 10 m\)' '^  FAILED \('
 rm "$box/$theirs.car"
-[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL7 PASS10 STAGING5 ' ] || {
+[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL11 PASS10 STAGING7 ' ] || {
   echo "tools_scenario: run-times.tsv:"
   cat "$HOME/.cache/tandem/run-times.tsv"
   exit 1
