@@ -84,7 +84,7 @@ public class TandemVmTestPolice {
     theirs.TandemOwnAct();
     theirs.VmTestWitness();
     theirs.VmTestWitness();
-    TandemVmEqualInt(Cast<Int32>(theirs.GetHeatStageAsInt()), 1, "three calls: one star");
+    TandemVmEqualInt(theirs.VmTestStars(), 1, "three calls: one star");
   }
 
   // Nobody we can name: nobody's star, never our V's by default.
@@ -233,6 +233,11 @@ private final func UpdateStarState() -> Void {}
 @replaceMethod(PreventionSystem)
 public final const func CanPreventionReactToInput() -> Bool {
   return true;
+}
+
+@addMethod(PreventionSystem)
+public func VmTestStars() -> Int32 {
+  return EnumInt(this.m_heatStage);
 }
 
 @addMethod(PreventionSystem)
