@@ -25,14 +25,13 @@ public class TandemDeleting {
 public class TandemHidden {
   public let id: EntityID;
   public let since: Float;
-  public let told: Bool;
 }
 
 // The bodies of ours their scene keeps for a moment (the plugin notes them,
-// TandemWheels.TakeBodyToHide): put out of the way on our tick, their guns
-// with them, never shown again. One log line as each is hidden, one of what
-// is still on 0.5 s later (the switches are queued events), one once it is
-// gone.
+// TandemWheels.TakeBodyToHide): out of sight and not walked into on our tick,
+// their guns with them, never shown again. No more than that is switched on a
+// body its scene is busy with (not TandemVisibility.Absent). One log
+// line as each is hidden, one once it is gone.
 public class TandemHiding {
   private let m_hidden: array<ref<TandemHidden>>;
 
@@ -48,12 +47,6 @@ public class TandemHiding {
       if !TandemWheels.BodyLeaving(hidden.id) {
         TandemNative.LogDebug(s"bodies: \(EntityID.ToDebugStringDecimal(hidden.id)) gone, out of sight for \(now - hidden.since) s");
         ArrayErase(this.m_hidden, i);
-      } else if !hidden.told && now - hidden.since >= 0.5 {
-        hidden.told = true;
-        let npc = GameInstance.FindEntityByID(game, hidden.id) as ScriptedPuppet;
-        if IsDefined(npc) {
-          TandemNative.LogDebug(s"bodies: \(EntityID.ToDebugStringDecimal(hidden.id)) still waits, \(TandemVisibility.StillOn(npc))");
-        }
       }
       i -= 1;
     }
@@ -64,9 +57,14 @@ public class TandemHiding {
     if !IsDefined(body) {
       return;
     }
-    // (`moves`: never put back where it stood, should it sink. That is a
-    // teleport, which this body must not have queued as it is deleted.)
-    TandemVisibility.Absent(game, body, true, false, true);
+    // Once, and not through TandemVisibility.Unseen: its list hides a body
+    // again in turn, when this one's scene may be detaching it, and puts back
+    // one that sank by a teleport, which must not be queued on it now.
+    TandemElsewhere.HideBody(game, body, true);
+    let npc = body as NPCPuppet;
+    if IsDefined(npc) {
+      npc.DisableCollision();
+    }
     let hidden = new TandemHidden();
     hidden.id = id;
     hidden.since = now;

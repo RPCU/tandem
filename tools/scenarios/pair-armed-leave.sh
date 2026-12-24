@@ -41,30 +41,29 @@ done
 pmark
 expect_partner "shots: npc [0-9]+.s shot at us fired from its proxy" 45
 # Each body waits 8 s first (in play a frame or two: no time to look): hidden
-# on both games meanwhile, by its components and on the picture, then gone.
+# on both games meanwhile (look at the picture: no ganger, no gun), then gone.
 cmd npc bodies hold 8
 pcmd npc bodies hold 8
 mark
 pmark
 cmd npc hostile clear
 expect 'npc hostile clear: [1-9][0-9]* test NPC\(s\) deleted' 5
-expect 'bodies: [0-9]+ still waits, ' 5
-expect_partner 'bodies: [0-9]+ still waits, ' 8
+expect 'bodies: [0-9]+ out of sight while it waits' 5
+expect_partner 'bodies: [0-9]+ out of sight while it waits' 8
+pause 1 # settle: each of them hidden, the frame after drawn
 shotpair pair-armed-leave-wait
 expect 'bodies: [0-9]+ of ours deleted so far, .* 0 waiting' 30
 expect_partner 'bodies: [0-9]+ of ours deleted so far, .* 0 waiting' 30
 note "ours: $(since | grep -oE 'bodies: [0-9]+ of ours deleted.*' | tail -1)"
 pause 1 # settle: the ticks after the last deletion say each body gone
-# hidden_all NAME LOG: every body hidden had nothing still on, and went.
+# hidden_all NAME LOG: every body hidden went.
 hidden_all() {
-  local hid gone_after on
+  local hid gone_after
   hid=$(grep -cE 'bodies: [0-9]+ out of sight while it waits' <<<"$2" || true)
   gone_after=$(grep -cE 'bodies: [0-9]+ gone, out of sight for' <<<"$2" || true)
-  on=$(grep -E 'bodies: [0-9]+ still waits, still on:' <<<"$2" | head -1 || true)
   [ "$hid" -gt 0 ] || fail "$1: no body was hidden while it waited"
   [ "$gone_after" = "$hid" ] || fail "$1: $hid bodies hidden, $gone_after gone"
-  [ -z "$on" ] || fail "$1: a body that waits is not wholly hidden: ${on##*bodies: }"
-  note "$1: $hid bodies hidden while they waited, nothing on, all gone"
+  note "$1: $hid bodies hidden while they waited, all gone"
 }
 hidden_all "our game" "$(since)"
 hidden_all "the partner's game" "$(psince)"

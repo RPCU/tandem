@@ -601,7 +601,8 @@ Since SeatLost(bool alive, bool inSeat, std::int32_t tries, float since, float n
 // scene (npcs.md, "Bodies taken away"). `quiet`: the dispose gate lets it
 // (attached, no scene request pending, the scene not detaching) and no
 // teleport of ours is queued on it: deleted. Else it waits; after
-// kRemovalHide hidden, once, so nobody sees it stand; after kRemovalMost
+// kRemovalHide hidden, once, so nobody sees it stand (never while the scene
+// detaches: it is leaving, and nothing on it is to be switched then); after kRemovalMost
 // deleted all the same, unless the scene is detaching at that moment, twice
 // that at most: a body is never left standing.
 enum class Removal : std::uint8_t { Wait = 0, Hide = 1, Delete = 2, Anyway = 3 };

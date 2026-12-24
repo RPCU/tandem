@@ -355,7 +355,9 @@ public class TandemVisibility {
     }
     let absent = this.m_absent[this.m_absentNext];
     let body = GameInstance.FindEntityByID(this.m_game, absent.id) as GameObject;
-    if IsDefined(body) && absent.body == body {
+    // (Not one waiting to be deleted: its scene may be detaching it, and
+    // TandemHiding has it from there.)
+    if IsDefined(body) && absent.body == body && !TandemWheels.BodyLeaving(absent.id) {
       TandemElsewhere.HideBody(this.m_game, body, true);
       this.PutBack(absent, body);
       this.m_absentNext += 1;

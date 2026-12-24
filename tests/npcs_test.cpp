@@ -915,7 +915,12 @@ TEST_CASE("a body to delete waits for its scene, hidden, and never stays") {
   CHECK(RemovalStep(true, false, true, 9.f) == Removal::Delete);
   // Busy: a frame or two are not seen, longer it is hidden, once.
   CHECK(RemovalStep(false, true, false, 0.03f) == Removal::Wait);
-  CHECK(RemovalStep(false, true, false, 0.3f) == Removal::Hide);
+  CHECK(RemovalStep(false, false, false, 0.3f) == Removal::Hide);
+  CHECK(RemovalStep(false, false, true, 0.3f) == Removal::Wait);
+  // Its scene detaching: nothing on it is touched; hidden later if it stays.
+  CHECK(RemovalStep(false, true, false, 0.3f) == Removal::Wait);
+  CHECK(RemovalStep(false, true, false, 1.9f) == Removal::Wait);
+  CHECK(RemovalStep(false, false, false, 1.9f) == Removal::Hide);
   CHECK(RemovalStep(false, true, true, 0.3f) == Removal::Wait);
   // Not for ever: the scene detaching at that very moment holds it a little
   // longer, a request left pending on it does not.

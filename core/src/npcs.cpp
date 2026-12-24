@@ -510,6 +510,6 @@ Removal RemovalStep(bool quiet, bool detaching, bool hidden, float waited) {
     return Removal::Delete;
   if (waited >= 2.0f * kRemovalMost || (waited >= kRemovalMost && !detaching))
     return Removal::Anyway;
-  return waited >= kRemovalHide && !hidden ? Removal::Hide : Removal::Wait;
+  return waited >= kRemovalHide && !hidden && !detaching ? Removal::Hide : Removal::Wait;
 }
 } // namespace tandem::npcs
