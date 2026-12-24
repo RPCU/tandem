@@ -602,7 +602,9 @@ answers each pattern. The formats, and the scenarios that passed against them,
 are kept in `~/.cache/tandem/patterns` under a hash of the tool, Python's
 version and every source: a run looks only at the scenarios changed since,
 at all of them once a source is (`TANDEM_CHECKS=always`: whatever is kept;
-`tests/tools_scenarios_patterns.sh`). It catches the rewordings and the Float formatting
+`tests/tools_scenarios_patterns.sh`). It misses a wrong pattern that some line's
+free values can spell (`devices: hacked at [0-9]+ parsecs`, a second
+alternative of plain words: both pass). It catches the rewordings and the Float formatting
 that failed scenarios in game, not a changed order of events (`0 -> 3`
 logged as `0 -> 1 -> 3`). Each alternative of a pattern (`a|b`, or one
 group of them) is checked alone. A pattern that reads as the other
