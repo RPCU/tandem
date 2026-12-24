@@ -258,14 +258,13 @@ public class TandemVmTestNetworkPulse {
     return comms;
   }
 
-  // Our scan of an NPC on no network says nothing; a pulse is a reveal of
-  // the device it comes from, for as long as the game's own.
+  // Our scan of an NPC gone since says nothing; a pulse is a reveal of the
+  // device it comes from, for as long as the game's own. (The access point of
+  // a live one is the game's to read: in game only.)
   public static func TestScanOfAnNpc() -> Void {
     let comms = TandemVmTestNetworkPulse.Session();
-    VmScene.Npc(9401ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
-    comms.NetworkScanned(EntityID.FromHash(9401ul));
     comms.NetworkScanned(EntityID.FromHash(9402ul));
-    TandemVmEqualStr(TandemVmGetStr("tags"), "", "on no network, or gone since: nothing");
+    TandemVmEqualStr(TandemVmGetStr("tags"), "", "gone since: nothing");
     comms.VmTestPulse(EntityID.FromHash(4294977098ul));
     TandemVmEqualStr(TandemVmGetStr("tags"), "1 true 10 0 4294977098;", "the access point revealed for the linked");
   }
