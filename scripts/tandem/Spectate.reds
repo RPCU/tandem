@@ -978,6 +978,8 @@ public class TandemSpectate {
   // piercings, …__morphs_…, and goggles are the head's), and the few meshes
   // of trousers, boots and coats with no area in their name.
   // The strip of skin under the neck (…_seamfix) is the head's: its .app's.
+  // script logic: a table of the game's mesh names, no rule of the session;
+  // its test (HeadHide.reds) runs it on the names read offline.
   public static func IsBodyPart(name: String) -> Bool {
     let lower = StrLower(name);
     if StrContains(lower, "seamfix") {
@@ -1000,6 +1002,8 @@ public class TandemSpectate {
   // and not on the item: optics-look, 2026-12-24). Every option of both
   // creators and every garment of V read offline: research appearance.md
   // §13.516.
+  // script logic: a table of the game's mesh names, no rule of the session;
+  // its test (HeadHide.reds) runs it on the names read offline.
   public static func IsHeadPart(name: String, morph: Bool) -> Bool {
     let lower = StrLower(name);
     if TandemSpectate.IsBodyPart(lower) {
