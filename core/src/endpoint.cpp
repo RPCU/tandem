@@ -2524,8 +2524,9 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
               }
             m_players = std::move(next);
             // Whom we are linked with counts the roster's players only: the
-            // host's pairs may be here already, and are not said again.
-            NoteGroup(out);
+            // host's pairs, here already, are not said again.
+            if (m_regionsRevision != 0)
+              NoteGroup(out);
           },
           [&](const proto::PlayerAway &away) {
             // A repeat (a joiner's, a resync's word) changes nothing.
