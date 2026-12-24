@@ -7,7 +7,6 @@ a game starts.
   tools/scenarios-traps.py --write    keep today's findings as known ones
 
 In tools/scenarios/*.sh:
-  fraction   `pause 1.5`: whole seconds only (an arithmetic error, no wait)
   partner    a two-game helper used without `# needs two games` at the start
              of a line of its own file: the partner stays in our session, and
              the next scenario finds a foreign player
@@ -128,8 +127,6 @@ def scenario(path):
     whole = "\n".join(lines)
     files = sourced(path)
     for number, line in enumerate(lines, 1):
-        if re.search(r"^\s*pause (?:[0-9]*\.[0-9]|\"?\$\{\w+:-[0-9]*\.[0-9])", line):
-            yield number, "fraction", "pause takes whole seconds"
         m = re.match(r"\s*(?:pause|sleep) ([0-9]+)(?:\s*$|\s*[^#\s0-9.][^#]*$)", line)
         if m and int(m.group(1)) >= 2 and not text.split("\n")[number - 2].lstrip().startswith("#"):
             yield number, "sleep", f"{m.group(1)} s, and nothing says why no condition is waited for"

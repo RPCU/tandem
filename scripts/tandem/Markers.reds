@@ -58,6 +58,9 @@ public class TandemMarkers extends ScriptableSystem {
   private let m_lastTick: Float;
   private let m_chain: Int32;
   private let m_reported: Bool;
+  // The mappins taken back in the last 30 s, and when (TakeOff).
+  private let m_offIds: array<NewMappinID>;
+  private let m_offAt: array<Float>;
   // (test, markers distance) until when the world labels log what they hold.
   private let m_probeUntil: Float;
 
@@ -409,7 +412,8 @@ public class TandemMarkers extends ScriptableSystem {
     if chain != this.m_chain {
       return;
     }
-    if ArraySize(this.m_markers) == 0 {
+    this.TakeOff(this.Now());
+    if ArraySize(this.m_markers) == 0 && ArraySize(this.m_offIds) == 0 {
       this.m_lastTick = 0.0;
       return;
     }
@@ -447,8 +451,8 @@ public class TandemMarkers extends ScriptableSystem {
           }
         }
         // The game drops a registration when its queue is full (a save
-        // loading with many mods): asked again a second after.
-        if marker.mappin.value != 0ul && marker.dropped < 5 && this.m_lastTick - marker.registeredAt > 1.0 && !IsDefined(GameInstance.GetMappinSystem(game).GetMappin(marker.mappin)) {
+        // loading with many mods): asked again (core's PinLost, 1 to 16 s).
+        if marker.mappin.value != 0ul && TandemStory.PinLost(IsDefined(GameInstance.GetMappinSystem(game).GetMappin(marker.mappin)), this.m_lastTick - marker.registeredAt, marker.dropped) {
           marker.dropped += 1;
           TandemNative.Log(s"marker: player \(marker.player)'s was dropped by the game: registered again (\(marker.dropped))");
           this.Unregister(marker);
@@ -463,6 +467,23 @@ public class TandemMarkers extends ScriptableSystem {
     tick.markers = this;
     tick.chain = chain;
     GameInstance.GetDelaySystem(game).DelayCallback(tick, 0.25, false);
+  }
+
+  // A marker taken back that the game has all the same (the request to take
+  // it off dropped too, or its registration late): taken off again, else it
+  // would stay with nobody to move it. As Objectives.reds does its pins.
+  public func TakeOff(now: Float) -> Void {
+    let mappins = GameInstance.GetMappinSystem(this.GetGameInstance());
+    let i = ArraySize(this.m_offIds) - 1;
+    while i >= 0 {
+      if now - this.m_offAt[i] > 30.0 || now < this.m_offAt[i] {
+        ArrayErase(this.m_offIds, i);
+        ArrayErase(this.m_offAt, i);
+      } else if now > this.m_offAt[i] && IsDefined(mappins.GetMappin(this.m_offIds[i])) {
+        mappins.UnregisterMappin(this.m_offIds[i]);
+      }
+      i -= 1;
+    }
   }
 
   private func Register(marker: ref<TandemMarker>, target: wref<GameObject>, inCar: Bool) -> Void {
@@ -500,6 +521,8 @@ public class TandemMarkers extends ScriptableSystem {
   private func Unregister(marker: ref<TandemMarker>) -> Void {
     if marker.mappin.value != 0ul {
       GameInstance.GetMappinSystem(this.GetGameInstance()).UnregisterMappin(marker.mappin);
+      ArrayPush(this.m_offIds, marker.mappin);
+      ArrayPush(this.m_offAt, this.Now());
     }
     let none: NewMappinID;
     let nobody = EntityID.FromHash(0ul);
