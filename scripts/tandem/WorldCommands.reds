@@ -42,12 +42,12 @@ public abstract class TandemWorldCommands {
 
   // (test, record-drain) "npc hostile arm [RECORD …]": each standing test
   // NPC in turn given one of the guns (without RECORDs: Pulsar Neon,
-  // Saratoga, Lexington, Ajax) in its right hand, each watched: gangers
+  // Lexington, Yukimura, Overture Kerry) in its right hand, each watched: gangers
   // firing different guns at one target rewrite its TargetShootComponent's
   // record (the host crash of 2026-12-23: research re.md §13.406).
   // script logic: (test) a test command's loop, no rule of play
   private static func HostileArm(system: ref<TandemSystem>, asked: String) -> Void {
-    let names = StrLen(asked) > 0 ? StrSplit(asked, " ") : ["Items.Preset_Pulsar_Neon", "Items.Preset_Saratoga_Default", "Items.Preset_Lexington_Default", "Items.Preset_Ajax_Default"];
+    let names = StrLen(asked) > 0 ? StrSplit(asked, " ") : ["Items.Preset_Pulsar_Neon", "Items.Preset_Lexington_Default", "Items.Preset_Yukimura_Default", "Items.Preset_Overture_Kerry"];
     let armed = 0;
     let standing = 0;
     let given = "";
