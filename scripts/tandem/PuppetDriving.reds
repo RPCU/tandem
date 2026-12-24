@@ -48,6 +48,10 @@ public abstract class TandemPuppetDriving {
     } else if arm == 2 {
       system.CheckArmed(puppet);
     }
+    // Its own arms against an arm cyberware drawn in its hand (Arms.reds).
+    if puppet.dressed {
+      TandemArms.Drive(system, puppet, entities.GetEntity(puppet.id) as GameObject);
+    }
   }
 
   // Its seat (changed, tried, checked) and its car's copy (DrivePuppets).

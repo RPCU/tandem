@@ -1093,12 +1093,12 @@ Every way of fighting, by attacker and target:
 | Launcher rounds (§5.3) | built: the round's copy flies on the others' games (`Throw` Launcher); its explosion is the shooter's |
 | Death prevention before downed, Second Heart (§5.5) | built (revive.md) |
 | AI followers spawned by cyberware (§5.6) | nothing to do on 2.51: only `SpawnSubCharacterEffector` spawns one (final-2.51.reds 305132, the only script that asks for it), and no record of `tweakdb_ep1.bin` names that effector (each used one, `SystemCollapseLifetimeEffector` say, is named once); Flathead is left to its quests (read offline 2026-12-24) |
-| Quickhack queue on defeat, squad spread, control hacks, ping, System Collapse, upload awareness, police (§6.2, §6.3) | built (combat.md "Quickhacks"; `TandemHacks.ByAnotherV` for System Collapse's buffs, comms.md for the ping, devices.md "Breach Protocol"); open: seeing System Collapse's buffs on a guest in game |
-| Passenger collision damage and run-overs (§7) | open (vehicles.md) |
-| Status-effect VFX on the puppet (cosmetic) | open: the puppet shows its V's look, weapons and pose, not its buffs' effects |
-| Ground slam, landings, dash effects (cosmetic) | open |
+| Quickhack queue on defeat, squad spread, control hacks, ping, System Collapse, upload awareness, police (§6.2, §6.3) | built (combat.md "Quickhacks"); System Collapse's buffs stay with the caster (`TandemHacks.ByAnotherV`; not yet seen on a guest in game), ping is shared (comms.md, "The Ping's network"), Breach Protocol by `breach-guest` and `breach-host` (passed 2026-12-22) |
+| Passenger collision damage and run-overs (§7) | run-overs built (`wheels-run-over`, passed 2026-12-22); passenger collision damage open (vehicles.md) |
+| Status-effect VFX on the puppet (cosmetic) | built for a burn, camo and healing (`presence-status`, passed 2026-12-22); not every buff was looked at |
+| Ground slam, landings, dash effects (cosmetic) | the slam and the cyberware explosion built (`presence-abilities`, passed 2026-12-22), landings by `presence-moves`; the dash not checked |
 | Thrown knives, launcher rounds, smart rounds (cosmetic) | built: `Throw` copies (combat-coverage.md "Throws"); vehicle missiles open |
-| Relic attack records, perfect-charge shots (cosmetic) | open: the shot shows, not the charge |
+| Relic attack records, perfect-charge shots (cosmetic) | the charge built (`presence-charge`, a tech rifle, passed 2026-12-22); Relic attack records not checked |
 | Airborne puppet placement (cosmetic) | built (players.md "Every way a V moves") |
 | `Cool_Right_Perk_3_1` knife pickup (§3.4) | built: only the owner can pick up its knife (the real one, in its world); the copies refuse |
 | Blade bullet block and deflect for a guest (§2.5, §3.2) | built: NPC shots at a guest are fired and decided on its game, so its perks apply; the host's NPC hears of a block or parry (`Defended`). Until 2026-11-19 those hits were dropped as a proxy's own (`IsProxyComputed`) |

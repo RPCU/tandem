@@ -32,6 +32,12 @@ public class TandemPuppet {
   public let armCheckAt: Float;
   // The two make a pair the game dual wields (TandemWeapons.IsPair).
   public let dual: Bool;
+  // Its own arms hidden while an arm cyberware is drawn in its hand
+  // (TandemArms.Drive), and when they are looked at again.
+  public let armsHidden: Bool;
+  public let armsCheckAt: Float;
+  // The parts we switched off (only those are switched on again).
+  public let armsOff: array<CName>;
   // Asks refused in a row (the body not there yet): asked again sooner.
   public let armRefused: Int32;
   // (a puppet) how many times a taken ask was looked at again since.
@@ -303,6 +309,7 @@ public class TandemSystem extends ScriptableSystem {
   private let m_stillId: String;
   // Our look as last sent.
   private let m_sentItems: array<TweakDBID>;
+  private let m_sentArms: String;
   private let m_sentAppearance: Bool;
   private let m_lastAppearanceCheck: Float;
   // What our V holds, as last sent.
@@ -1803,6 +1810,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     TandemNative.PerfMark(4);
     TandemHacks.Tick(this.GetGameInstance(), this.Now(), this.m_playing ? this.m_you : 0u);
+    TandemSeatHacks.Tick(this, this.Now(), this.m_playing);
     TandemBreach.Tick(this.GetGameInstance(), this.Now(), this.m_playing ? this.m_you : 0u);
     TandemNative.PerfMark(5);
     // Grapples, takedowns, carried bodies (Takedowns.reds); 0: not in a session.
@@ -2903,7 +2911,10 @@ public class TandemSystem extends ScriptableSystem {
       return;
     }
     let shown = TandemOutfit.Shown(player);
-    if this.m_sentAppearance && TandemOutfit.Same(shown, this.m_sentItems) {
+    // The arms of the arm cyberware it wears (a ripperdoc's change): its
+    // puppet built again with them on the others' games (RelookStep).
+    let arms = TandemArms.Ours(player);
+    if this.m_sentAppearance && TandemOutfit.Same(shown, this.m_sentItems) && Equals(arms, this.m_sentArms) {
       return;
     }
     let male = Equals(player.GetResolvedGenderName(), n"Male");
@@ -2911,10 +2922,11 @@ public class TandemSystem extends ScriptableSystem {
     // which the game keeps in play (the mirror reads it, final.reds 378326).
     let state = GameInstance.GetCharacterCustomizationSystem(game).GetState();
     let voiceMale = IsDefined(state) ? state.IsBrainGenderMale() : male;
-    let keys = TandemNative.SubmitAppearance(state, male, voiceMale, shown, TandemMods.ItemHints(shown));
+    let keys = TandemNative.SubmitAppearance(state, male, voiceMale, arms, shown, TandemMods.ItemHints(shown));
     this.m_sentItems = shown;
+    this.m_sentArms = arms;
     this.m_sentAppearance = true;
-    TandemNative.Log(s"our look sent: \(keys) keys, \(ArraySize(shown)) clothes, voice \(voiceMale ? "male" : "female")");
+    TandemNative.Log(s"our look sent: \(keys) keys, \(ArraySize(shown)) clothes, arms \(arms), voice \(voiceMale ? "male" : "female")");
   }
 
   private func SampleLocal() -> Void {
