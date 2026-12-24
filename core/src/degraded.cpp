@@ -37,6 +37,8 @@ constexpr Info kCatalogue[] = {
      "vehicles other games run are teleported every frame, not moved by the engine"},
     {"body slots", Degraded, State,
      "a puppet's body gets no grapple slot: a grappled NPC is held in front of it"},
+    {"bike seat", Degraded, State,
+     "a bike has no seat behind its rider: nobody can ride on the back of a partner's bike"},
     {"crowd spawners", Degraded, State,
      "where another game runs the street, our own traffic and parked cars still spawn there "
      "and are removed out of sight"},

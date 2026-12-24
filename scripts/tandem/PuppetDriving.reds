@@ -77,6 +77,7 @@ public abstract class TandemPuppetDriving {
         TandemVehicles.Follow(system.GetGameInstance(), car, puppet.player);
       }
     }
+    TandemPillion.DriveHold(system, puppet);
   }
 
   // Its pose, its movement controller (back on foot, attached when wanted,

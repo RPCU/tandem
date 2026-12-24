@@ -35,6 +35,22 @@ bool CheckBodySlots();
 // builder's thread).
 std::string AddSlot(RED4ext::ent::IComponent *component, const BodySlot &slot);
 
+// The startup check (engine/access.cpp) of a vehicle's seats:
+// gameOccupantSlotComponent and gameOccupantSlotData laid out as measured,
+// the passenger's role known; the feature "bike seat" is on or off after it.
+bool CheckBikeSeat();
+
+// Appends a passenger's seat to a vehicle's `OccupantSlots` that is not
+// attached yet (docs/architecture/vehicles.md, "On the back of a bike"): a
+// slot on the bone of its seat `like`, `x` `y` `z` metres from that seat in
+// its slot's own frame, and that seat's data (its workspot) with the
+// passenger's role. The engine finds a seat's data by its name in a walk of
+// `slotData`, and counts the workspot's users over the same list at the
+// attach and the detach (research vehicles.md §13.469). "" when done (or it
+// has that seat already), else why not; nothing is changed then.
+std::string AddSeat(RED4ext::ent::IComponent *component, std::uint64_t name, std::uint64_t like,
+                    float x, float y, float z);
+
 // Gives a slot component that is not attached yet a name and an id (a
 // script's Clone of another, added to the entity being built as a component
 // of its own). "" when done, else why not.

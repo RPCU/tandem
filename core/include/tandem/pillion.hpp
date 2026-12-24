@@ -1,0 +1,107 @@
+#pragma once
+
+// Riding on the back of a partner's bike (docs/architecture/vehicles.md, "On
+// the back of a bike"): who is offered the seat behind the rider, where that
+// seat is on each kind of bike, and when its passenger comes off. The
+// scripts read the world into these values and do what they answer
+// (`TandemPillion`, plugin/src/body_natives.cpp, BodyNatives.reds).
+
+#include "tandem/pose.hpp"
+#include "tandem/protocol.hpp"
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string_view>
+
+namespace tandem::pillion {
+// What a V asking for the driver's seat of a vehicle gets: the game's own
+// answer (alone, a car, an empty bike, an NPC's bike); the seat behind the
+// partner who sits on it; nothing (never the partner thrown off its bike).
+enum class Offer : std::uint8_t { Game = 0, Back = 1, None = 2 };
+struct Asked {
+  bool inSession{};
+  bool bike{};
+  bool driverSeat{};   // the seat asked for is the rider's
+  bool partnerRides{}; // a partner's puppet holds that seat
+  bool hasBack{};      // the bike has our seat (built with it)
+  bool backFree{};     // nobody sits in it nor is on the way to it
+  float speed{};       // m/s
+};
+inline constexpr float kBoardSpeed = 1.f; // m/s, as puppets::kSeatMoveStill
+Offer OfferFor(const Asked &asked);
+
+// The seat a passenger's puppet takes when it is not where its player says
+// (its own bike here has no back seat: a mismatch, the switch off): never the
+// rider's, which would hand it the bike.
+bool MayTakeInstead(bool bike, bool driverSeat, bool askedDriverSeat);
+
+// The back seat from the rider's, in the frame of the rider's seat slot:
+// metres to the right, forward and up. By the bike's seating template
+// (VehicleDataPackage.seatingTemplateOverride: its three families). None:
+// a bike we do not know has no room we know of.
+std::optional<proto::Vec3> SeatOffset(std::string_view seatingTemplate);
+
+// The rider left the bike the hard way (its VehicleExit), the bike going at
+// `speed` m/s: whether the one behind comes off with it. Thrown, knocked off
+// or blown up: always, the bike goes down. Jumped off or dead: a bike still
+// moving falls with nobody to steer it; one at a stand keeps its passenger.
+inline constexpr float kFallSpeed = 3.f; // m/s
+bool FallsWith(proto::ExitKind rider, float speed);
+
+// How our V is thrown then: with the bike's own speed, capped, and up.
+inline constexpr float kThrowMost = 12.f, kThrowUp = 3.f; // m/s
+proto::Vec3 Throw(const proto::Vec3 &velocity);
+
+// ---- the pose behind the rider ----
+
+// The game has no passenger's animation for a bike: the body behind the
+// rider plays the rider's own clips one seat back (so it sits, leans and
+// brakes with the bike, its feet behind the rider's), and this sets right
+// what those clips do for handlebars it does not hold: its hands go to the
+// rider's waist, its knees round the rider's hips. Drawn on a puppet by
+// every game (engine/posestream.cpp); nothing of it travels.
+
+// A body's own bones, from its rig's reference pose: each bone's place in
+// its parent's frame (metres) and its rotation there; the hips' height.
+struct Body {
+  std::array<proto::Vec3, pose::kBones> offset{};
+  std::array<proto::Quat, pose::kBones> rest{};
+  float hips{1.f};
+};
+
+// `pose` made the passenger's by `weight` (0: as it is, 1: whole). `seat`:
+// from the rider's seat to this one, in the body's own axes (X right, Y
+// forward, Z up), as SeatOffset gives it. `alone` (0 to 1): the rider got
+// off, the hands rest on its own thighs instead of the rider's waist.
+void SitBehind(pose::Pose &pose, const Body &body, const proto::Vec3 &seat, float weight,
+               float alone = 0.f);
+
+// Our own V's eyes behind a rider, in first person: moved as SitBehind
+// moved its head (right, forward, up in the body's axes), so that they stay
+// over its neck as the game has them: the camera hangs on V's rig beside its
+// spine, not on it. 0.12 to 0.23 m back, 0.06 to 0.21 m up in V's clips.
+proto::Vec3 HeadMoved(const pose::Pose &before, const pose::Pose &after, const Body &body);
+
+// That move, given in the bike's frame, in the frame the camera's own place
+// is kept in: what it hangs on turns with V's look (given as it is, the eyes
+// slid sideways off V's neck as it looked aside, and saw its empty collar:
+// pair-pillion-ride, 2026-12-24). From where the picture looks (`view`,
+// world), the camera's own turn on what it hangs on, and the bike's.
+proto::Vec3 EyesFrom(const proto::Vec3 &move, const proto::Quat &view, const proto::Quat &own,
+                     const proto::Quat &bike);
+
+// Where each bone of a posed body is, model space (metres).
+std::array<proto::Vec3, pose::kBones> Places(const pose::Pose &pose, const Body &body);
+
+// The body behind the rider holds it: while it sits there, from the end of
+// its getting on (the entry's clip still playing for `left` seconds: its leg
+// is over by then), and not once it gets off.
+inline constexpr float kHoldBefore = 0.6f; // s before the entry's end
+bool Holds(bool sitsBehind, bool gettingOff, float left);
+
+// The weight `seconds` later: toward 1 while the body sits there, toward 0
+// as it gets on or off, across kSettleSeconds.
+inline constexpr float kSettleSeconds = 0.35f;
+float SettleWeight(float weight, bool seated, float seconds);
+} // namespace tandem::pillion

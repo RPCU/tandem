@@ -40,6 +40,40 @@ public abstract class TandemRideCommands {
       }
       return true;
     }
+    if StrBeginsWith(command, "vehicle pillion arms ") {
+      // (test) our V's arms behind a rider: hold (the rider), clip (the
+      // game's, for handlebars), hide (not drawn).
+      let how = StrAfterLast(command, " ");
+      TandemBody.PoseOwnBehindArms(Equals(how, "clip") ? 1 : Equals(how, "hide") ? 2 : 0);
+      TandemNative.Log(s"vehicle pillion arms: \(how)");
+      return true;
+    }
+    if StrBeginsWith(command, "vehicle pillion solo ") {
+      TandemPillionTest.Solo(system, StrAfterFirst(command, "vehicle pillion solo "));
+      return true;
+    }
+    if Equals(command, "vehicle pillion eyes") {
+      // (test) where the picture is taken from now, on the bike.
+      TandemPillion.SayEyes(system, GetPlayer(system.GetGameInstance()), "now");
+      return true;
+    }
+    if StrBeginsWith(command, "vehicle pillion eyes ") {
+      // (test) "vehicle pillion eyes FORWARD UP" (metres, as -0.20 0.06):
+      // where our V's eyes go behind a rider, to compare; none: core's.
+      let words = StrSplit(StrAfterFirst(command, "vehicle pillion eyes "), " ");
+      let given = ArraySize(words) == 2;
+      system.m_pillionEyesTest = given ? Vector4(0.0, StringToFloat(words[0]), StringToFloat(words[1]), 1.0) : Vector4(0.0, 0.0, 0.0, 0.0);
+      TandemNative.Log(s"vehicle pillion eyes: \(given ? "the test's" : "ours") (\(system.m_pillionEyesTest.Y) forward, \(system.m_pillionEyesTest.Z) up)");
+      return true;
+    }
+    if Equals(command, "vehicle pillion save") {
+      TandemPillion.Save(system);
+      return true;
+    }
+    if Equals(command, "vehicle pillion") {
+      TandemPillion.Board(system);
+      return true;
+    }
     if Equals(command, "lights") {
       // (test, Lights.reds) the traffic lights: ours said, our area owner's
       // followed, and the colour of each within 60 m.

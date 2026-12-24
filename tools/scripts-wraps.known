@@ -127,6 +127,7 @@ InitiateCyberwareExplosionEffector.RepeatedAction 495dfdbf9d30 2.51
 Inventory.OnInteractionUsed 4d205274641c 2.51
 InvisibleSceneStash.OnQuestDressPlayer a7f36ea7ecb3 2.51
 InvisibleSceneStash.OnQuestUndressPlayer d6b2f9823ed2 2.51
+IsNpcMountedInSlotPrereq.IsFulfilled 6141de8d9be4 ?
 IsTargetObjectPlayer.Check b12437f8634c 2.51
 KurtzBossComponent.OnAIEvent cd1295b23ac0 2.51
 KurtzComponent.OnAIEvent da094cbd5a14 2.51
@@ -330,6 +331,7 @@ UploadFromNPCToPlayerListener.OnStatPoolValueChanged e891e558215c 2.51
 VehicleComponent.OnGridDestruction 347da8d95bd2 2.51
 VehicleComponent.OnVehicleOnPartDetached f1304d816cae 2.51
 VehicleComponent.OnWeaponShootEvent 35b09ffbd454 2.51
+VehicleComponent.SetAnimsetOverrideForPassenger 3588b4014b54 ?
 VehicleComponentPS.OnToggleTakeOverControl f3c5becd464c 2.51
 VehicleComponentPS.OnVehicleOverrideAccelerate 2a9b026b8772 2.51
 VehicleComponentPS.OnVehicleOverrideExplode 0c1c703f7ee3 2.51
@@ -360,4 +362,5 @@ gameuiInGameMenuGameController.HandleQuickSave b864c1d26a9f 2.51
 gameuiInventoryGameController.OnCloseMenu 29f8495ac828 2.51
 gameuiMenuItemListGameController.AddMenuItem c2b0ff911403 2.51
 gameuiVehicleShopGameController.OnVehicleShopPurchaseEventEvent db737b882345 2.51
+gamevehicleVehicleMountableComponent.MountEntityToSlot b8a92451e79f ?
 hudCarRaceController.OnForwardVehicleRaceUIEvent 120df5c05aee 2.51
