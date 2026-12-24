@@ -684,6 +684,14 @@ public native class TandemNative extends IScriptable {
   // code, or no relay in tandem.ini; starts now, or with the next game).
   public static native func RelayCode() -> String
   public static native func RelayStatus() -> String
+  // The system's clipboard, for join codes alone: ours put there
+  // (CodeCopied reads back: 1 it is, 0 another program holds it, -1 not known
+  // yet: the plugin does it on a thread of its own); one a friend sent, when it
+  // holds that and nothing else ("K7Q-2M9"; "" otherwise: nothing of it is
+  // told). Asked only while the Join list is open.
+  public static native func CopyCode(code: String) -> Void
+  public static native func CodeCopied() -> Int32
+  public static native func CopiedCode() -> String
   // The host's code is its kept one (the same next session); another code
   // now (false: not hosting through a relay); the connection check
   // ("direct": direct connections likely, "relay": relay only, "" not
@@ -692,6 +700,11 @@ public native class TandemNative extends IScriptable {
   public static native func RelayNewCode() -> Bool
   public static native func RelayCheck() -> String
   public static native func RelayDirect() -> Int32
+  // A join code asked of the relay before anything loads for it; CodeState
+  // reads it back: 0 no session has it, 1 one does, 2 no answer, -1 not
+  // answered yet.
+  public static native func CheckCode(code: String) -> Void
+  public static native func CodeState(code: String) -> Int32
   public static native func JoinByCode(code: String) -> Bool
   // Join a recent host by its ID (TandemHost.hostId) through tandem.ini's
   // relay, with no code (false: no relay, or not an ID).

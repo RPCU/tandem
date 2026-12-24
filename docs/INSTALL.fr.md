@@ -30,11 +30,12 @@ différentes se refusent, avec un message.
 
 ## Ce qu'il faut
 
-| Quoi                    | Version                        | Remarques                                                                                               |
-| ----------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| Cyberpunk 2077 (PC)     | patch **2.51**                 | la version de fichier de l'exécutable est `3.0.88.65183` ; un patch 2.x plus récent : plus bas          |
-| **Phantom Liberty**     | possédée, installée et activée | l'extension est obligatoire sur le jeu de **chaque** joueur (voir plus bas)                             |
-| Windows 10/11, ou Linux | Linux : Steam avec Proton      | option de lancement Steam `WINEDLLOVERRIDES="winmm,version=n,b" %command%`, comme pour tout mod RED4ext |
+<!-- prettier-ignore -->
+| Quoi | Version | Remarques |
+| --- | --- | --- |
+| Cyberpunk 2077 (PC) | patch **2.51** | la version de fichier de l'exécutable est `3.0.88.65183` ; un patch 2.x plus récent : plus bas |
+| **Phantom Liberty** | possédée, installée et activée | l'extension est obligatoire sur le jeu de **chaque** joueur (voir plus bas) |
+| Windows 10/11, ou Linux | Linux : Steam avec Proton | option de lancement Steam `WINEDLLOVERRIDES="winmm,version=n,b" %command%`, comme pour tout mod RED4ext |
 
 **Les mods dont tandem a besoin sont dans son zip**, dans les versions avec
 lesquelles il a été fait : [RED4ext][red4ext] (charge `tandem.dll`),
@@ -178,27 +179,28 @@ session suivante).
 
 La page Coop du menu principal :
 
-| Entrée                                 | Quoi                                                                                    |
-| -------------------------------------- | --------------------------------------------------------------------------------------- |
-| **Continuer la campagne coop**         | la dernière sauvegarde d'un monde que vous avez hébergé en coop, hébergée au chargement |
-| **Commencer une nouvelle partie coop** | la Nouvelle partie du jeu (parcours, création du personnage), hébergée dès le début     |
-| **Héberger une partie sauvegardée**    | Continuer ou Charger une partie du jeu, hébergée                                        |
-| **Rejoindre une partie**               | les hôtes déjà rejoints, ou **Saisir un code d'invitation**                             |
-| **Rejoindre par adresse**              | un hôte sur votre réseau ou votre VPN, sans le relais                                   |
-| **Jouer en solo**                      | annule un choix fait plus haut                                                          |
-| **Écrire un rapport de bug**           | [Signaler un bug](#signaler-un-bug)                                                     |
-| **Paramètres coop**                    | [Paramètres](#paramètres)                                                               |
+<!-- prettier-ignore -->
+| Entrée | Quoi |
+| --- | --- |
+| **Continuer la campagne coop** | la dernière sauvegarde d'un monde que vous avez hébergé en coop, hébergée au chargement |
+| **Héberger une partie** | **Continuer** ou **Charger une partie** du jeu, ou **Commencer une nouvelle partie coop** (parcours, création du personnage), hébergée |
+| **Rejoindre une partie** | les hôtes déjà rejoints, ou **Saisir un code d'invitation** |
+| **Jouer en solo** | annule un choix fait plus haut |
+| **Paramètres coop** | [Paramètres](#paramètres) |
+| **Autres options** | **Rejoindre par adresse** (un hôte sur votre réseau ou votre VPN, sans le relais), **Sessions publiques**, **Écrire un rapport de bug** ([Signaler un bug](#signaler-un-bug)) |
 
-La page Coop du menu pause propose **Héberger cette partie**, **Rejoindre
-une partie** et **Rejoindre par adresse** hors session ; en session,
-**Inviter** et **Nouveau code d'invitation** (hôte), **Mods des
-partenaires** et **Quitter la session** ; puis **Écrire un rapport de bug**
-et **Paramètres coop**.
+La page Coop du menu pause propose **Héberger cette partie** et **Rejoindre
+une partie** hors session ; en session, **Inviter** (hôte) et **Quitter la
+session** ; puis **Paramètres coop** et **Autres options** : ce qu'a le menu
+principal, et en session **Nouveau code d'invitation** (hôte) et **Mods des
+partenaires**.
 
-Les deux pages affichent un **panneau d'état** : qui est dans la session et
-son ping, le code d'invitation, l'état de la campagne, les règles de
-l'hôte, ce qui diffère entre votre jeu et ceux des autres, et ce sans quoi
-votre jeu fonctionne (voir [En cas de problème](#le-panneau-détat)).
+Les deux pages affichent un **panneau d'état** : le code d'invitation de
+l'hôte en grandes lettres, qui est dans la session et son ping, l'état de la
+campagne, les règles de l'hôte, ce qui diffère entre votre jeu et ceux des
+autres, et ce sans quoi votre jeu fonctionne (voir [En cas de
+problème](#le-panneau-détat)). L'état de la connexion (le port, directe ou
+par le relais) est dans **Autres options**.
 
 ## Héberger
 
@@ -206,10 +208,10 @@ Une session a un hôte et jusqu'à trois invités. Le jeu de l'hôte fait
 tourner le monde : l'histoire, les ennemis, l'heure, la météo. Pour
 héberger :
 
-- **Commencer une nouvelle partie coop** (menu principal, Coop) : deux amis
-  qui commencent une campagne ensemble. La Nouvelle partie du jeu suit ; la
+- **Commencer une nouvelle partie coop** (menu principal, Coop, Héberger
+  une partie) : deux amis qui commencent une campagne ensemble. La Nouvelle partie du jeu suit ; la
   session démarre quand le monde du nouveau V se charge.
-- **Héberger une partie sauvegardée** (menu principal, Coop) : votre
+- **Héberger une partie** (menu principal, Coop) : votre
   Continuer, ou n'importe quelle sauvegarde.
 - **Continuer la campagne coop** (menu principal, Coop) : la dernière
   sauvegarde d'un monde déjà hébergé.
@@ -219,23 +221,25 @@ héberger :
 Un monde hébergé depuis le menu Coop devient une **campagne coop** : chaque
 sauvegarde suivante s'en souvient. Quand vous le rechargez, de n'importe
 quelle façon (le Continuer du jeu, un chargement rapide, après une mort),
-tandem fait ce que dit son paramètre **Campagne coop** (Paramètres coop,
+tandem fait ce que dit son paramètre **Vos amis entrent** (Paramètres coop,
 propre à l'hôte) :
 
-- **ouverte aux amis** (par défaut) : elle est hébergée dès le chargement ;
+- **librement** (par défaut) : elle est hébergée dès le chargement ;
   les amis qui vous ont déjà rejoint reviennent en un clic (plus bas), les
   autres avec votre code d'invitation. « Campagne coop ouverte : vos amis
   peuvent vous rejoindre. »
-- **sur invitation** : elle est hébergée avec un nouveau code à chaque
+- **avec un nouveau code** : elle est hébergée avec un nouveau code à chaque
   session, pour les amis à qui vous l'envoyez ; le retour en un clic est
   refusé.
-- **fermée** : vous jouez seul ; menu pause → Coop → Héberger cette partie
+- **si j'héberge** : vous jouez seul ; menu pause → Coop → Héberger cette partie
   l'ouvre.
 
 **Le code d'invitation.** Avec un relais (par défaut), dès que le relais
 donne un code à votre session, votre ATH l'affiche quelques secondes,
-« Code d'invitation coop : K7Q-2M9 ». Il reste sur le panneau d'état du
-menu pause et dans **Inviter**. Envoyez-le à vos amis. Sans jeton d'hôte,
+« Code d'invitation coop : K7Q-2M9, copié : collez-le à vos amis » : il est
+dans votre presse-papiers. Il reste sur le panneau d'état du menu pause en
+grandes lettres, et **Copier le code d'invitation** le copie de nouveau.
+Envoyez-le à vos amis. Sans jeton d'hôte,
 le code change à chaque session (et pendant que vous hébergez, quand il
 expire : le panneau montre toujours le code du moment) ; **Nouveau code
 d'invitation** en donne un nouveau tout de suite, ce qui ferme la porte à
@@ -276,7 +280,7 @@ relay_token = 64 chiffres hexadécimaux
 
 Un **jeton d'hôte** lève les limites d'un relais ouvert sur vos sessions,
 et avec lui le code d'invitation de votre campagne reste **le même à chaque
-session** (Campagne coop ouverte aux amis). Un relais réservé aux
+session** (Vos amis entrent : librement). Un relais réservé aux
 détenteurs de jeton l'exige. Gardez-le pour vous. Un `relay =` vide
 désactive les relais.
 
@@ -304,9 +308,10 @@ désactive les relais.
 Menu principal → Coop → **Rejoindre une partie** (ou celui du menu pause,
 qui rejoint depuis le monde où vous êtes) :
 
-1. **Choisissez l'hôte.** La première fois, **Saisir un code d'invitation**
-   et tapez le code qu'affiche le jeu de votre ami (`K7Q-2M9` ; le tiret
-   est facultatif). Ensuite, les hôtes rejoints sont listés. Un hôte qui
+1. **Choisissez l'hôte.** La première fois, copiez le code que votre ami
+   vous a envoyé : **Rejoindre avec K7Q-2M9 (copié)** est la première ligne.
+   Ou **Saisir un code d'invitation** et tapez celui qu'affiche son jeu (le
+   tiret est facultatif). Ensuite, les hôtes rejoints sont listés. Un hôte qui
    héberge sur un relais a un badge : **NOM (en ligne : rejoindre)**
    rejoint en un choix, sans code ; **NOM (en ligne, pas ouvert pour
    vous)** est sur invitation ou complet : demandez-lui un code ; **NOM
@@ -324,8 +329,10 @@ qui rejoint depuis le monde où vous êtes) :
 **Rejoindre par adresse** fait de même sans code, pour un hôte sur votre
 réseau ou votre VPN.
 
-Pendant la connexion, les problèmes sont dits en clair : « NOM pas encore
-joignable (hôte injoignable) : nouvel essai ». Un refus qu'aucun nouvel
+Un code qu'aucune partie n'a est signalé tout de suite, dans le menu, avant
+tout chargement : demandez à votre ami celui de son menu pause, il a pu
+changer. Pendant la connexion, les problèmes sont dits en clair : « NOM pas
+encore joignable (leur jeu n'a pas répondu) : nouvel essai ». Un refus qu'aucun nouvel
 essai ne change (une autre version, la session complète, pas de Phantom
 Liberty, un code qu'aucune session n'a) arrête tout de suite ; le reste
 arrête au bout d'une minute : « Impossible de rejoindre NOM : RAISON. Vous
@@ -371,16 +378,20 @@ s'il faut quitter sans sauvegarder.
 
 L'hôte décide, pour tous ceux de sa session (Paramètres coop, sur le jeu de
 l'hôte ; la page d'un invité montre celles de l'hôte en une ligne,
-« Règles de l'hôte : tirs alliés : non, renfort ennemi : oui, écart de
-niveau : 8 ») :
+« Règles de l'hôte : santé ennemie x1.6, détection x1.2, écart de niveau 8,
+tirs alliés : non ») :
 
-| Règle               | Par défaut | Quoi                                                                                                                                      |
-| ------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| **Tirs alliés**     | non        | les tirs, les lames et les explosions des V se blessent entre eux                                                                         |
-| **Renfort ennemi**  | oui        | un PNJ hostile est plus résistant pour chaque joueur de plus près de lui (santé ×1,6 à deux, ×2,2 à trois, ×2,8 à quatre)                 |
-| **Écart de niveau** | 8 max      | les ennemis suivent le niveau moyen des joueurs, jamais plus de ce nombre de niveaux au-dessus du joueur le plus faible (5, 8, 12 ou non) |
+<!-- prettier-ignore -->
+| Ligne | Recommandé | Quoi |
+| --- | --- | --- |
+| **Santé ennemie** | x1.6 | la santé d'un ennemi avec deux d'entre vous près de lui, de x1.0 (comme en solo) à x2.5 ; la page la dit aussi pour trois (x2.2) |
+| **Détection** | x1.2 | la vitesse à laquelle ennemis, caméras et tourelles vous repèrent, à deux : x1.2 (x1.4 à trois), ou x1.0 comme en solo |
+| **Écart de niveau** | 8 | les ennemis suivent le niveau moyen des joueurs, au plus à ce nombre de niveaux au-dessus du joueur le plus bas : 5, 8, 12, sans limite |
+| **Tirs alliés** | non | vos tirs, lames et grenades blessent les autres joueurs |
 
-La difficulté du jeu de l'hôte s'applique aussi à tout le monde. Les
+Santé ennemie et détection multiplient la difficulté du jeu, que la page
+nomme. Les dégâts que vous recevez ne changent jamais. Choisissez une ligne
+pour l'augmenter, ou utilisez gauche et droite. La difficulté du jeu de l'hôte s'applique aussi à tout le monde. Les
 règles d'un invité comptent de nouveau quand c'est lui qui héberge.
 
 ## Jouer ensemble
@@ -460,17 +471,20 @@ d'état.
 
 ## Paramètres
 
-**Paramètres coop** (la page Coop des deux menus) tient sur une page :
+**Paramètres coop** (la page Coop des deux menus) commence par [les règles
+de l'hôte](#les-règles-de-lhôte), les vôtres quand vous hébergez (un invité
+en session n'a pas ces lignes), et **Vos amis entrent** : librement, avec un
+nouveau code, si j'héberge ([Héberger](#héberger)). **Nom et affichage**,
+derrière, est propre à chaque joueur (la seule page d'un invité) :
 
-| Ligne                                                    | Quoi                                                                                                                                   |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| **Nom**                                                  | votre nom en coop                                                                                                                      |
-| **Tirs alliés**, **Renfort ennemi**, **Écart de niveau** | [les règles de l'hôte](#les-règles-de-lhôte) : les vôtres quand vous hébergez (un invité en session n'a pas ces lignes)                |
-| **Campagne coop**                                        | ouverte aux amis, sur invitation, fermée ([Héberger](#héberger)) ; propre à l'hôte                                                     |
-| **Alertes**                                              | toutes ; importantes (pas les nouvelles : trajets, appels, pauses…) ; minimales (seulement ce qui demande une réponse ou a mal tourné) |
-| **Marqueurs**                                            | les marqueurs des autres joueurs sur l'ATH, la mini-carte et la carte                                                                  |
-| **Noms**                                                 | le nom au-dessus des autres joueurs : de près (jusqu'à 12 m), toujours, non                                                            |
-| **Liste du groupe**                                      | la liste sous votre barre de santé                                                                                                     |
+<!-- prettier-ignore -->
+| Ligne | Quoi |
+| --- | --- |
+| **Nom** | votre nom en coop |
+| **Alertes** | toutes ; importantes (pas les nouvelles : trajets, appels, pauses…) ; minimales (seulement ce qui demande une réponse ou a mal tourné) |
+| **Marqueurs** | les marqueurs des autres joueurs sur l'ATH, la mini-carte et la carte |
+| **Noms** | le nom au-dessus des autres joueurs : de près (jusqu'à 12 m), toujours, non |
+| **Liste du groupe** | la liste sous votre barre de santé |
 
 Chaque changement est enregistré tout de suite. Le reste est dans
 `red4ext/plugins/tandem/tandem.ini`, lu au lancement du jeu, avec un
@@ -488,11 +502,12 @@ anglais) : [Every setting](INSTALL.md#every-setting).
 
 Tous sous le dossier du jeu :
 
-| Fichier                           | Ce qu'il dit                                                                   |
-| --------------------------------- | ------------------------------------------------------------------------------ |
-| `red4ext/logs/tandem-<date>.log`  | le journal de tandem : ce qu'il a trouvé au lancement, la session, les erreurs |
-| `red4ext/logs/red4ext-<date>.log` | celui de RED4ext : si `tandem.dll` a été chargé, et sinon pourquoi             |
-| `r6/logs/redscript_rCURRENT.log`  | celui de redscript : si les scripts ont compilé                                |
+<!-- prettier-ignore -->
+| Fichier | Ce qu'il dit |
+| --- | --- |
+| `red4ext/logs/tandem-<date>.log` | le journal de tandem : ce qu'il a trouvé au lancement, la session, les erreurs |
+| `red4ext/logs/red4ext-<date>.log` | celui de RED4ext : si `tandem.dll` a été chargé, et sinon pourquoi |
+| `r6/logs/redscript_rCURRENT.log` | celui de redscript : si les scripts ont compilé |
 
 Les premières lignes du journal de tandem disent ce qu'il a trouvé :
 
@@ -590,14 +605,14 @@ n'est pas touché.
 
 ### Un invité n'arrive pas à se connecter
 
-- « hôte injoignable » : le code ou l'adresse est faux, l'hôte n'a pas
+- « leur jeu n'a pas répondu » : le code ou l'adresse est faux, l'hôte n'a pas
   encore chargé de sauvegarde en tant qu'hôte, son jeu est fermé ou ne vous
   est pas ouvert, son pare-feu bloque le jeu (autorisez `Cyberpunk2077.exe`
   en UDP sur les réseaux privés), ou (sans relais) sa box ne redirige pas
   l'UDP 27450. Essayez d'abord sur le même réseau.
 - « la session est complète » : une session tient quatre joueurs.
-- « aucune session n'a ce code d'invitation (erroné ou expiré) », « le
-  code d'invitation ne mène à aucune session » : demandez à l'hôte le code
+- « Aucune partie n'a le code … », « aucune partie ne répond à ce code
+  d'invitation » : demandez à l'hôte le code
   que son panneau montre maintenant.
 - « sa partie ne vous est pas ouverte pour le moment (sur invitation, ou
   complète) : demandez-lui un code » : la campagne de l'hôte est sur
@@ -607,7 +622,8 @@ n'est pas touché.
 - « Rejoindre par code demande un relais » : votre `tandem.ini` a un
   `relay =` vide. Écrivez le même `relay = …` que l'hôte et relancez le
   jeu.
-- « le relais n'a pas répondu » : le relais est arrêté ou votre réseau
+- « le serveur qui trouve les parties ne répond pas » : vous êtes hors
+  ligne, le relais est arrêté ou votre réseau
   bloque l'UDP ; réessayez plus tard, ou jouez par adresse.
 
 ### Versions différentes entre joueurs
@@ -684,15 +700,16 @@ dites ce que vous avez fait, ce que vous attendiez, ce qui s'est passé, et
 
 Le zip contient exactement :
 
-| Fichier               | Quoi                                                                                                                                                                 |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `versions.txt`        | la version de tandem ; celles du jeu, de RED4ext, Codeware, TweakXL, ArchiveXL ; les empreintes des fichiers de tandem ; le résultat de la vérification au lancement |
-| `tandem.log`          | le dernier `red4ext/logs/tandem-*.log` (ses 2 derniers Mo)                                                                                                           |
-| `tandem.previous.log` | celui d'avant (la partie qui a planté, quand vous avez relancé pour faire le rapport)                                                                                |
-| `red4ext.log`         | les 200 dernières lignes du dernier `red4ext/logs/red4ext-*.log`                                                                                                     |
-| `redscript.log`       | les 200 dernières lignes de `r6/logs/redscript_rCURRENT.log`                                                                                                         |
-| `tandem.ini`          | vos réglages, sans `relay_token` ni `join`                                                                                                                           |
-| `last-session.txt`    | la dernière session en quelques lignes : rôle, durée, nombre de joueurs, pourquoi elle s'est terminée, ping, resynchronisations                                      |
+<!-- prettier-ignore -->
+| Fichier | Quoi |
+| --- | --- |
+| `versions.txt` | la version de tandem ; celles du jeu, de RED4ext, Codeware, TweakXL, ArchiveXL ; les empreintes des fichiers de tandem ; le résultat de la vérification au lancement |
+| `tandem.log` | le dernier `red4ext/logs/tandem-*.log` (ses 2 derniers Mo) |
+| `tandem.previous.log` | celui d'avant (la partie qui a planté, quand vous avez relancé pour faire le rapport) |
+| `red4ext.log` | les 200 dernières lignes du dernier `red4ext/logs/red4ext-*.log` |
+| `redscript.log` | les 200 dernières lignes de `r6/logs/redscript_rCURRENT.log` |
+| `tandem.ini` | vos réglages, sans `relay_token` ni `join` |
+| `last-session.txt` | la dernière session en quelques lignes : rôle, durée, nombre de joueurs, pourquoi elle s'est terminée, ping, resynchronisations |
 
 Avant d'y entrer, chaque fichier est nettoyé : le dossier du jeu devient
 `<game>`, le nom d'utilisateur dans un chemin devient `<user>`, et les
