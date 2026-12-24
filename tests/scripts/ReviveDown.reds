@@ -55,6 +55,16 @@ public abstract class VmStubsReviveDown {
     return true;
   }
 
+  // Core's rule on what the test says of Judy's poses: "poses" 0 none came,
+  // 1 upright ones, 2 downed ones.
+  public static func TandemReviveRules_DownedPose(player: Uint32, life: Int32, seated: Bool, downFor: Float, lying: Bool) -> Uint64 {
+    let poses = TandemVmGetInt("poses");
+    if life != 1 && life != 2 || seated || poses == 2 {
+      return 0ul;
+    }
+    return lying || downFor >= (poses == 0 ? 0.5 : 2.0) ? 7ul : 0ul;
+  }
+
   // kHold 10 s.
   public static func TandemReviveRules_Progress(now: Float, since: Float) -> Float {
     return (now - since) / 10.0;
@@ -110,7 +120,115 @@ public func VmTestCountDown(now: Float) -> String {
   return s"said \(this.m_downSaid - 1)";
 }
 
+@addMethod(TandemRevive)
+public func VmTestLie() -> Void {
+  this.m_testLie = true;
+}
+
+@addMethod(TandemRevive)
+public func VmTestDownedPoses(now: Float) -> String {
+  this.m_now = now;
+  let others: array<Uint32>;
+  ArrayPush(others, 2u);
+  this.DownedPoses(others);
+  return s"\(ArraySize(this.m_downBodies) > 0 ? "kept" : "none") \(ArraySize(this.m_downBodies) > 0 && this.m_downBodies[0].lies ? "ours" : "theirs")";
+}
+
 public class TandemVmTestReviveDown {
+  // Judy down and none of her poses comes: for players her puppet stands, its
+  // stream and its hands untouched, said once as a fallback.
+  public static func TestADownedPuppetWithNoPoseStands() -> Void {
+    let revive = VmRevive.Scene(1);
+    TandemVmSetInt("poses", 0);
+    TandemVmSetInt("streamOff", 0);
+    TandemVmSetStr("pause", "");
+    TandemVmSetStr("fallback", "");
+    TandemVmEqualStr(revive.VmTestDownedPoses(100.0), "kept theirs", "just down");
+    revive.VmTestDownedPoses(100.8);
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no body of hers here: nothing stands, nothing said");
+    let puppet = VmScene.Npc(9502ul, t"Character.Puppet", new Vector4(1.0, 0.0, 0.0, 1.0));
+    (TandemVmGet("system:TandemSystem") as VmTandemSystem).Puppet(2u, puppet);
+    TandemVmEqualStr(revive.VmTestDownedPoses(101.0), "kept theirs", "none came: it stands");
+    TandemVmEqualStr(TandemVmGetStr("pause"), "", "her stream never paused");
+    TandemVmAssert(!revive.LiesInOurSpot(2u), "her hands untouched");
+    TandemVmAssert(StrContains(TandemVmGetStr("fallback"), "stands"), "said as a fallback");
+    TandemVmSetStr("fallback", "");
+    revive.VmTestDownedPoses(105.0);
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "said once");
+  }
+
+  // With the test choice, none of her poses comes: her puppet lies in our workspot
+  // half a second later, her stream paused, and is hers again as soon as a
+  // downed pose comes.
+  public static func TestADownedPuppetWithNoPoseLies() -> Void {
+    let revive = VmRevive.Scene(1);
+    revive.VmTestLie();
+    TandemVmSetInt("poses", 0);
+    TandemVmSetInt("streamOff", 0);
+    TandemVmSetStr("pause", "");
+    TandemVmSetStr("fallback", "");
+    TandemVmEqualStr(revive.VmTestDownedPoses(100.0), "kept theirs", "just down");
+    TandemVmEqualStr(revive.VmTestDownedPoses(100.4), "kept theirs", "her pose may still come");
+    TandemVmEqualStr(TandemVmGetStr("pause"), "", "nothing paused yet");
+    TandemVmEqualStr(revive.VmTestDownedPoses(100.6), "kept ours", "none came: it lies");
+    TandemVmEqualStr(TandemVmGetStr("pause"), "2 true", "her stream paused");
+    TandemVmAssert(revive.LiesInOurSpot(2u), "her hands are asked empty (Rearm)");
+    TandemVmAssert(StrContains(TandemVmGetStr("fallback"), "downed pose"), "said as a fallback");
+    TandemVmSetInt("poses", 1);
+    TandemVmEqualStr(revive.VmTestDownedPoses(101.0), "kept ours", "an upright pose does not raise it");
+    // Somebody else's hold of her stream ended: paused again within a second.
+    TandemVmSetStr("pause", "2 false");
+    revive.VmTestDownedPoses(101.7);
+    TandemVmEqualStr(TandemVmGetStr("pause"), "2 true", "her stream paused again");
+    TandemVmSetInt("poses", 2);
+    TandemVmEqualStr(revive.VmTestDownedPoses(102.0), "kept theirs", "a downed one: hers again");
+    TandemVmEqualStr(TandemVmGetStr("pause"), "2 false", "her stream goes on");
+    TandemVmAssert(!revive.LiesInOurSpot(2u), "her hands hold what she holds again");
+  }
+
+  // A copy of a partner's gun on the ground is known by the item itself: our
+  // V's own gun of the same record, dropped beside a lying partner, stays.
+  // (The VM's unique items: VmGun, VmRifle; tests/scripts/VRecord.reds.)
+  public static func TestAGunAPuppetLetFall() -> Void {
+    let gun = t"Items.VmGun";
+    let hers = ItemID.CreateFromSeedWithOffset(gun, 11u, 0);
+    let ours = ItemID.CreateFromSeedWithOffset(gun, 12u, 0);
+    let given: array<ItemID>;
+    given = TandemWeapons.AddGiven(given, ItemID.None());
+    TandemVmEqualInt(ArraySize(given), 0, "an empty hand is nothing");
+    let grenade = ItemID.CreateFromSeedWithOffset(t"Items.GrenadeFragRegular", 2u, 0);
+    given = TandemWeapons.AddGiven(given, grenade);
+    TandemVmEqualInt(ArraySize(given), 0, "a stack's item is never noted");
+    given = TandemWeapons.AddGiven(given, hers);
+    given = TandemWeapons.AddGiven(given, hers);
+    TandemVmEqualInt(ArraySize(given), 1, "kept once");
+    TandemVmAssert(TandemWeapons.WasGiven(given, hers), "her puppet's own gun: a copy");
+    TandemVmAssert(!TandemWeapons.WasGiven(given, ours), "ours, the same gun: not hers");
+    TandemVmAssert(!TandemWeapons.WasGiven(given, ItemID.CreateFromSeedWithOffset(t"Items.VmRifle", 11u, 0)), "another gun of her seed");
+    let i = 20;
+    while i < 28 {
+      given = TandemWeapons.AddGiven(given, ItemID.CreateFromSeedWithOffset(gun, Cast<Uint32>(i), 0));
+      i += 1;
+    }
+    TandemVmEqualInt(ArraySize(given), 8, "the last eight");
+    TandemVmAssert(!TandemWeapons.WasGiven(given, hers), "the oldest forgotten");
+  }
+
+  // Upright poses that go on: her fall has its time, then it lies; up, it is
+  // hers again at once and nothing of it is kept.
+  public static func TestADownedPuppetThatStandsLies() -> Void {
+    let revive = VmRevive.Scene(1);
+    revive.VmTestLie();
+    TandemVmSetInt("poses", 1);
+    TandemVmSetStr("pause", "");
+    revive.VmTestDownedPoses(100.0);
+    TandemVmEqualStr(revive.VmTestDownedPoses(101.0), "kept theirs", "her fall plays");
+    TandemVmEqualStr(revive.VmTestDownedPoses(102.0), "kept ours", "still upright: it lies");
+    TandemVmSetInt("life:2", 0);
+    TandemVmEqualStr(revive.VmTestDownedPoses(110.0), "none theirs", "up");
+    TandemVmEqualStr(TandemVmGetStr("pause"), "2 false", "her stream goes on");
+  }
+
   // Down with Judy up: the screen counts our 120 s, a revive clears it, and
   // it counts again from 120 once the revive stops.
   public static func TestCountDown() -> Void {

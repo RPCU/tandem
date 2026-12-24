@@ -2857,6 +2857,19 @@ std::uint64_t Runtime::NewestPoseUs(proto::PlayerId player) {
   return it == m_poses.end() ? 0 : it->second.NewestUs();
 }
 
+revive::PoseSeen Runtime::PoseSeenOf(proto::PlayerId player) {
+  const auto now = HostNowUs();
+  std::lock_guard _(m_posesLock);
+  const auto it = m_poses.find(player);
+  if (it == m_poses.end() || it->second.NewestUs() == 0)
+    return {};
+  const auto newest = it->second.NewestUs();
+  return {.heard = true,
+          .age = now > newest ? static_cast<float>(now - newest) / 1e6f : 0.f,
+          .every = static_cast<float>(it->second.IntervalUs()) / 1e6f,
+          .hips = it->second.NewestHips()};
+}
+
 bool Runtime::PoseOf(proto::PlayerId player, pose::Pose &out) {
   // A player in a private scene: its puppet shows its own idle (story.hpp);
   // one getting into or out of a seat the engine's way, the vehicle's.

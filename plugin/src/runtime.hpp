@@ -19,6 +19,7 @@
 #include "tandem/pose.hpp"
 #include "tandem/presence.hpp"
 #include "tandem/protocol.hpp"
+#include "tandem/revive.hpp"
 #include "tandem/rigpose.hpp"
 #include "tandem/session.hpp"
 #include "tandem/timebubble.hpp"
@@ -430,6 +431,8 @@ public:
   bool IsSeatMoving(proto::PlayerId player) const;
   // Host clock of the newest pose heard of a player (0: none).
   std::uint64_t NewestPoseUs(proto::PlayerId player);
+  // The same for its downed puppet (`stream` is the caller's to say).
+  revive::PoseSeen PoseSeenOf(proto::PlayerId player);
   std::uint32_t PosesReceived(proto::PlayerId player);
 
   // Scene replay (docs/architecture/scene-replay.md): the body poses of a

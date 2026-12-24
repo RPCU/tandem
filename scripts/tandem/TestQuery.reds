@@ -27,6 +27,8 @@
 //                         is drawn (not the blackboard, which asks for one):
 //                         hidden, or "shown LEFT TOP RIGHT BOTTOM: TITLE"
 //   hour                  the game's hour of the day, 0 to 23
+//   parts                 what is there to see of the first partner's puppet:
+//                         "meshes N worn M: ITEMS" (PuppetParts.reds)
 //   phone open            yes: the phone's contact list is on screen
 //   stamina               our V's stamina, percent (2 decimals)
 //   dilation              yes: time dilation is on in our game (a
@@ -234,6 +236,10 @@ public class TandemTestQuery {
       if IsDefined(hud) {
         value = hud.Rects();
       }
+    } else if Equals(what, "parts") {
+      value = TandemPuppetParts.Of(game, system);
+    } else if Equals(what, "lies") {
+      value = TandemPuppetParts.Lies(game, system);
     } else if Equals(what, "popup") {
       value = TandemTestPopup.Shown();
     } else if Equals(what, "phone") && Equals(arg, "open") {

@@ -47,6 +47,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task engine:check`                | the plugin's startup checks against the exe in `.cache/re`   |
 | `task bounds:check`                | every list and text of a message bounded in `proto::Decode`  |
 | `task guards:check`                | no `__try` outside `guarded.hpp`; its handlers in the DLL    |
+| `task workspots:check`             | no workspot our code uses carries a status effect            |
 | `task strings:check`               | player-facing texts only from `Text.reds`, English + French  |
 | `task menu:check`                  | co-op menu: settings rows aligned, texts EN + FR, no dupes   |
 | `task threads:check`               | script hooks that may run on job threads only read and queue |

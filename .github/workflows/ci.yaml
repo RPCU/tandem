@@ -487,6 +487,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 tools/re/engine_check.py
 
+      # task workspots:check
+      - name: No workspot of ours carries a status effect
+        if: ${{ !cancelled() }}
+        run: python3 tools/check-workspots.py
       # task bounds:check
       - name: Every protocol list and text is bounded in Decode
         if: ${{ !cancelled() }}
