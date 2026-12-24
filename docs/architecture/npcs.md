@@ -725,7 +725,8 @@ any attitude (`NpcAttitude`): no message of its own.
 - Tests: `tests/npcs_test.cpp`, VM `TandemVmTestAnger`
   (`TestQuestWordCopied`: a quest's fight reaches everyone); scenarios
   `pair-shared-anger`, `pair-shared-anger-guest` (far, near, away; the host
-  and the guest as the culprit, each on its own game), `pair-npc-attitude`
+  and the guest as the culprit, each on its own game),
+  `pair-shared-anger-car` (the partner in our moving car), `pair-npc-attitude`
   (the guest as the culprit on the host's game).
 
 ## Voices
