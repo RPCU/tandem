@@ -1733,6 +1733,10 @@ off: …` line (`cmd engine` asked of a running game first) and fails when
   (`tests/tools_ci_build.sh`). Prefer it to a build on the game machine
   beside a game. CI keeps `core-build` one day. Then `TANDEM_PREBUILT=1`,
   below.
+- `tools/engine-delays.py [LOG|FOLDER…]` reads from the kept game logs how
+  long the engine took (a body asked to there, a seat, a deletion, a loading
+  screen): the numbers a stand-in of the engine must be as slow as
+  (`docs/research/engine/measurements.md`, "Delays").
 - `tools/remote.sh TASK…` runs a task on the game machine instead (more
   cores): it syncs the working tree to `~/.cache/tandem/src/<worktree>`
   there, runs the task in devenv in one of that machine's three build slots at low
