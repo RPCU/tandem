@@ -201,6 +201,8 @@ public class TandemSystem extends ScriptableSystem {
   public let m_gripWatch: ref<TandemGripWatch>;
   // Bodies asked for that are not here yet (TandemEntities.Create).
   private let m_asked: array<ref<TandemAsked>>;
+  // (test) each one's arrival said (command "bodies watch").
+  private let m_askedWatched: Bool;
   // How the vehicles other games run are moved here (VehicleMoves.reds).
   private let m_moves: ref<TandemVehicleMoves>;
   // Bodies someone sat in that a session left over (Leftovers.reds).
@@ -1549,8 +1551,8 @@ public class TandemSystem extends ScriptableSystem {
 
   // A tutorial popup that stops the game while it is read (its settings'
   // pauseGame: TutorialPopupGameController.PauseGame, dilation
-  // UI_TutorialPopup at 0), up now, or that stop on. On the host with
-  // another player in the session the stop is unset at once (Time.reds
+  // UI_TutorialPopup at 0), up now, or that stop on. With another player in
+  // the session the stop is unset at once (Time.reds
   // DropMenus): the settings still say it. The player reads it as in a menu
   // (Presence.reds: the others see "In a menu"). A popup that leaves the game
   // running (a hint in a corner) is not one.
@@ -1758,6 +1760,9 @@ public class TandemSystem extends ScriptableSystem {
     this.DrainStreamed();
     this.TickDeleting();
     this.Hiding().Tick(this.GetGameInstance(), this.Now());
+    if this.m_askedWatched {
+      this.BodiesWaiting();
+    }
     // Bodies someone sat in that a session left over, session or not.
     this.Leftovers().Sweep(this, this.Now());
     // The warning line's waiting notices, each in its turn, session or not
@@ -2337,6 +2342,16 @@ public class TandemSystem extends ScriptableSystem {
     return null;
   }
 
+  // The remote players' puppets' entities (what PlayerOfPuppet knows), for
+  // the NPCs' round lookup (Npcs.reds LookUp).
+  public func PuppetIds() -> array<EntityID> {
+    let ids: array<EntityID>;
+    for puppet in this.m_puppets {
+      ArrayPush(ids, puppet.id);
+    }
+    return ids;
+  }
+
   // The remote player a puppet entity is (0: none).
   public func PlayerOfPuppet(id: EntityID) -> Uint32 {
     for puppet in this.m_puppets {
@@ -2511,6 +2526,9 @@ public class TandemSystem extends ScriptableSystem {
     }
     if IsDefined(this.m_vehicleChurn) {
       this.RunCommand("vehicle churn stop");
+    }
+    if this.m_askedWatched {
+      this.WatchBodies(false);
     }
     for id in this.m_testNpcs {
       TandemEntities.Delete(id);
@@ -3047,7 +3065,7 @@ public class TandemSystem extends ScriptableSystem {
     let remote = TandemRemoteView.OurOwnCar(game);
     if IsDefined(remote) && !VehicleComponent.GetVehicle(game, player, car) {
       // Our own car driven remotely: its transform, as when we drive it.
-      TandemNative.SendVehicle(remote.GetWorldPosition(), remote.GetWorldOrientation(), remote.GetLinearVelocity());
+      TandemNative.SendVehicle(remote.GetWorldPosition(), remote.GetWorldOrientation(), TandemClock.RealVelocity(game, remote.GetLinearVelocity()));
     } else if VehicleComponent.GetVehicle(game, player, car) && IsDefined(car) {
       let id = car.GetEntityID();
       let own = this.CopyOwner(id) == 0u;
@@ -3058,7 +3076,7 @@ public class TandemSystem extends ScriptableSystem {
       if (own && (driving || IsDefined(TandemTransit.Carried(game, this))))
         || (driving && EntityID.IsDefined(this.m_wheel) && id == this.m_wheel)
         || (!driving && EntityID.IsDefined(this.m_ownCar) && id == this.m_ownCar && !this.DrivenByOther(id, 0u) && !this.RolledByWord(id)) {
-        TandemNative.SendVehicle(car.GetWorldPosition(), car.GetWorldOrientation(), car.GetLinearVelocity());
+        TandemNative.SendVehicle(car.GetWorldPosition(), car.GetWorldOrientation(), TandemClock.RealVelocity(game, car.GetLinearVelocity()));
       }
     }
   }
@@ -4277,6 +4295,15 @@ public class TandemSystem extends ScriptableSystem {
     ArrayPush(this.m_asked, asked);
   }
 
+  // (test) Each body's arrival said, or no more; test reset ends it.
+  public func WatchBodies(on: Bool) -> Void {
+    this.m_askedWatched = on;
+    if on {
+      ArrayClear(this.m_asked);
+    }
+    TandemNative.Log(s"bodies watch: \(on ? "on" : "off")");
+  }
+
   // How many bodies of ours were asked for in the last seconds and do not
   // exist yet (one whose record never spawns stops counting after
   // TandemEntities.WaitLimit).
@@ -4290,6 +4317,8 @@ public class TandemSystem extends ScriptableSystem {
     for asked in this.m_asked {
       if entities.IsManaged(asked.id) && !entities.IsSpawned(asked.id) && now - asked.at < TandemEntities.WaitLimit() {
         ArrayPush(kept, asked);
+      } else if this.m_askedWatched {
+        TandemNative.Log(TandemEntities.ArrivalLine(asked, entities, now));
       }
     }
     this.m_asked = kept;
@@ -4451,6 +4480,20 @@ public abstract class TandemClock {
 
   public static func Between(from: Double, to: Double) -> Float {
     return Cast<Float>(to - from);
+  }
+
+  // A velocity of our physics (a car's GetLinearVelocity: metres a second of
+  // our world's time) in metres a second of real time, as every stream says
+  // it: in our slow motion (a scan's: 0.03) our car crawls while its physics
+  // still reads 25 m/s, and the others' copies ran 20 m ahead of it and were
+  // put back (tests/vehicle_test.cpp, "whose driver's world a scan slows").
+  public static func RealVelocity(game: GameInstance, velocity: Vector4) -> Vector4 {
+    let times = GameInstance.GetTimeSystem(game);
+    if !IsDefined(times) || !times.IsTimeDilationActive() {
+      return velocity;
+    }
+    let factor = times.GetActiveTimeDilation();
+    return factor >= 0.0 ? velocity * factor : velocity;
   }
 }
 

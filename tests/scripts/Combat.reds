@@ -376,3 +376,18 @@ public class TandemVmTestEnemyDamage {
     TandemVmAssert(!TandemEnemyDamage.Struck(GetGameInstance(), hit, false), "a V's");
   }
 }
+
+public class TandemVmTestWeakSpotStand {
+  // npcs-weakspot's stand: 3 m off, on the side asked for, facing the boss.
+  public static func TestSides() -> Void {
+    VmScene.Reset();
+    let player = VmScene.Player(1ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    let boss = VmScene.Npc(2ul, t"Character.Test", new Vector4(0.0, 0.0, 5.0, 1.0));
+    TandemWeakSpots.Test(GetGameInstance(), boss, 40.0, "behind");
+    let at = player.GetWorldPosition();
+    TandemVmAssert(AbsF(at.X) < 0.01 && AbsF(at.Y + 3.0) < 0.01 && AbsF(at.Z - 5.0) < 0.01, s"behind: \(at.X) \(at.Y) \(at.Z)");
+    TandemWeakSpots.Test(GetGameInstance(), boss, 40.0, "front");
+    at = player.GetWorldPosition();
+    TandemVmAssert(AbsF(at.X) < 0.01 && AbsF(at.Y - 3.0) < 0.01, s"front: \(at.X) \(at.Y)");
+  }
+}

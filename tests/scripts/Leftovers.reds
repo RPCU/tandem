@@ -217,12 +217,14 @@ public class TandemVmTestLeftovers {
     let npc = VmScene.Npc(8806ul, t"Character.Test", new Vector4(0.0, -20.0, 0.0, 1.0));
     let npcs = new TandemNpcs();
     TandemVmAssert(!npcs.IsProxyEntity(npc.GetEntityID()), "an NPC like any other");
+    TandemVmAssert(!npcs.VmLooksLikeAProxy(npc), "to the share round too");
     TandemVmSetInt("sceneBusy", 1);
     TandemEntities.Delete(npc.GetEntityID());
     TandemEntities.Delete(npc.GetEntityID());
     TandemVmEqualInt(TandemVmGetInt("bodiesGated"), 1, "handed over once");
     TandemVmEqualInt(TandemVmGetInt("deleted"), 0, "it waits");
     TandemVmAssert(npcs.IsProxyEntity(npc.GetEntityID()), "ours still, on its way out");
+    TandemVmAssert(npcs.VmLooksLikeAProxy(npc), "the share round reads the same");
     let hiding = new TandemHiding();
     let game = npc.GetGame();
     hiding.Tick(game, 1.0);
@@ -307,4 +309,10 @@ public class VmAskedStats extends StatsSystem {
     TandemVmSetInt("statsAsked", TandemVmGetInt("statsAsked") + 1);
     return 0.0;
   }
+}
+
+@addMethod(TandemNpcs)
+public func VmLooksLikeAProxy(npc: ref<NPCPuppet>) -> Bool {
+  this.LookUp([npc]);
+  return this.m_lookProxy[0];
 }

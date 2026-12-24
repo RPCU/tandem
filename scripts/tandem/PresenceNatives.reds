@@ -207,6 +207,9 @@ public native class TandemPresence extends IScriptable {
   // The world marker over a partner is not drawn: its nameplate shows, or it
   // is on foot, in the frame and near (nothing on a face).
   public static native func MarkerHidden(plate: Bool, seated: Bool, inFrame: Bool, distance: Float) -> Bool;
+  // A world label writes its name before the distance (`text`, both): it fits
+  // in the frame at `x` (0..1; -1 not known), and no edge holds it.
+  public static native func LabelNamed(held: Bool, x: Float, text: String, aspect: Float, named: Bool) -> Bool;
   // Where a V's nameplate hangs: over its head, else over its feet.
   public static native func PlatePoint(feet: Vector4, head: Vector4, headKnown: Bool) -> Vector4;
   // A proxy dead in a seat with no death reaction from its owner: the seat's

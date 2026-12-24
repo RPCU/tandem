@@ -944,7 +944,7 @@ ToHash` with bit 0 of its parameter flags set (frame +0x60, a bitmask:
   look-up admitted every NPC as new on every round with it (share-even,
   2026-12-23).
 
-### 13.463 A handle field written from two threads releases its old value twice (2026-12-24: the 2.51 exe and the minidump of 2026-12-23 20:52:56 read offline, a mock of the store run on Linux)
+### 13.463 A handle field written from two threads releases its old value twice (2026-12-24: the 2.51 exe and the minidump of 2026-12-23 20:52:56 read offline, a mock of the store run on Linux, the counts read in game)
 
 - **The store**: a native's returned handle goes straight to its
   destination, a field too (Assign, `0x140405850`, passes the field's
@@ -955,25 +955,51 @@ ToHash` with bit 0 of its parameter flags set (frame +0x60, a bitmask:
   release it, and the first one's new value is never released. The sum of
   the counts stays the same. [2.51-offline]
 - **Where**: `TargetShootComponent.m_weaponRecord`, a strong ref on the
-  target. Vanilla's `HandleBeingShot` rewrites it, before it decides hit or
-  miss, when the shooter's gun differs from the last one; `AIWeapon.Fire`
-  runs for several NPCs at once. Our `TandemShouldHitAsPlayer` did the same
-  on a partner's puppet (2026-11-21 to 0.4.0): it reads the record into a
-  local since. [2.51-offline]
-- **How often** (a mock of the store, the engine's instructions in their
-  order, a laptop): two writers released the old value twice in 229 of 1000
-  pairs started at the same instant, 108 with each start spread over 200 ns,
-  23 over 1000 ns: a window of about 22 ns. In the crash's log, 12 pairs of
-  shots at the puppet by different NPCs came within about 1 ms, of 294: even
-  all within 20 us, about 0.01 reference lost. Shots at V that missed are
-  not logged; ten times as many pairs would lose about 0.1.
+  target, and `m_characterRecord` beside it, each with its id
+  (`m_weaponTDBID`, `m_characterTDBID`). Vanilla's `HandleBeingShot`
+  rewrites the first, before it decides hit or miss, when the shooter's gun
+  differs from the last one; `HandleMissed` the second, when a miss's
+  shooter is of another character record. `AIWeapon.Fire` runs for several
+  NPCs at once. Nothing else reads or writes the four in the 2.51 scripts,
+  the class's RTTI has none of them as native, Codeware's scripts and
+  sources do not name the class. [2.51-offline]
+- **Measured** (record-drain 2026-12-24 04:32 to 04:46 on rc-041d, hosted, no
+  guest, so vanilla's write alone, on V; strong counts read once a second):
+  in steady fire (no spawn, no death) V's field shows as one reference that
+  moves between the guns' counts; four times in about 8.5 minutes a
+  reference moved for good from one gun to another. From 04:38:06 to
+  04:41:42 the sum of the seven guns' counts was 44 at every reading while
+  two went from `Items.Preset_Pulsar_Neon` (one ganger) to
+  `Items.Preset_Saratoga_Neon` (three): two writers of one gun can only
+  take from the other. A record held by TweakDB alone reads 2 (by id and by
+  type; each attached gun holds one more, `WeaponObject.m_weaponRecord`);
+  one came down to 1. Baselines after a deletion hide it: each deletion
+  leaves references behind (Saratoga's up by 3 a cycle). [2.51-verified]
+- **How often**: about once in two minutes of four gangers' fire. A mock of
+  the store (the engine's instructions in their order, a laptop) has a
+  window of about 22 ns (229 of 1000 pairs started at the same instant
+  released twice, 23 with the starts spread over 1000 ns), which, with the
+  shots of one log taken as spread over 20 us, gave ten times less at the
+  least: the AI's jobs meet there far more closely.
 - **The crash of 2026-12-23** (§13.406, "another path"): the record's
   strong count was 0 before the condition's lookup, which is balanced, and
-  its object already freed. TweakDB keeps a record by id and by type, and
-  each attached gun holds one (`WeaponObject.m_weaponRecord`), so several
-  references went missing: at the rates above, not by this race (unless the AI's
-  jobs meet at this store far more closely than assumed). The cause is open; a weak count released too often (its block freed
-  while the record lives) would look the same in the dump. [unverified]
+  its object already freed, its weak count above 0, TweakDB still pointing
+  at it: where this ends. Leading cause, race measured, not shown to have
+  caused that crash: with one ganger holding that gun some 4 losses were
+  needed in 2 min 40 s, 1 to 2 expected from the shots at V alone; the
+  guest's puppet was a second target, with our own write then. [unverified]
+- **Ours**: `TandemShouldHitAsPlayer` wrote the same field on a partner's
+  puppet (2026-11-21 to 0.4.0); a local since. In a session both vanilla
+  methods are ours (`Shots.reds`, wraps that run the game's own with no
+  session): each shot reads its records into locals.
+  Accepted limit: a shot fired as a session starts or ends may take one
+  method of each, its miss then raised by another gun's record or none.
+- **The same pattern elsewhere** (read, 2.51 scripts): of the functions
+  `AIWeapon.Fire` reaches (77, by name, 8 calls deep) only these two store a
+  counted reference in an object the shooters share; of the damage
+  pipelines' (564, 7 deep) `DamageSystem.m_previewTarget` alone, a wref
+  written under the game's own `RWLock`. Not followed: natives, and what
+  the events they queue run. [2.51-offline]
 - Read and found right, for that crash: every ref and wref write of the
   scripts compiled from 6afe17098 (three `c ? w : null` left, into empty
   slots), the handle kinds of our natives against their C++, and of 3285
@@ -1017,6 +1043,9 @@ HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
   one: vik-garage reads a surface 1.13 m up, V settled there 15 times.
   [2.5-verified] for the heights
 - Not in it: entities' collision, and when the ground is streamed in.
+- In it though not in the world: the collision of prefab variants a quest
+  has not switched on (story.md §13.193). `ground.py` takes every node of a
+  sector as there, likely why vik-garage reads a surface 1.13 m up.
 - **Traffic lanes.** `sectors\_generated\traffic\all.traffic_persistent`
   (`worldTrafficPersistentResource`, 33953 lanes: `maxSpeed`, `width`,
   `length`, `accumulatedLengths`) has no points; they are in

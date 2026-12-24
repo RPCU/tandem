@@ -32,7 +32,9 @@ public abstract class TandemProbeCommands {
     } else if Equals(command, "record stop") {
       TandemNative.RecordStop();
       TandemNative.Log("record stop: asked");
-    } else if StrBeginsWith(command, "record") {
+    } else if StrBeginsWith(command, "record") && !StrBeginsWith(command, "record watch ") {
+      // ("record watch RECORD" is WorldCommands': caught here, it set the
+      // puppets' record to "watch RECORD", 2026-12-24.)
       system.m_recordOverride = StrLen(command) > 7 ? StrAfterFirst(command, " ") : "";
       TandemNative.Log(s"puppets spawn from \(Equals(system.m_recordOverride, "") ? "the configured records" : system.m_recordOverride)");
     } else if Equals(command, "crouch target") || Equals(command, "stand target") {

@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# tandem-tests in slices side by side on one CI runner: its cases are
-# sessions over loopback in real time, which wait more than they compute.
+# tandem-tests on the machine's clock, in slices side by side on one CI
+# runner: its cases are sessions over loopback, which wait more than they
+# compute (on simulated time: tools/ci-core-tests.sh).
 #
-#   tools/ci-unit-tests.sh BINARY      SLICES (12), AT_ONCE (4), HUNG (1500 s)
+#   tools/ci-unit-tests.sh BINARY      SLICES (12), AT_ONCE (4), HUNG (1500 s),
+#                                      LOGS (a folder that keeps their output)
 #
 # Each slice has its own temporary folder; its whole output is shown when it
 # ends. A slice still running after HUNG seconds is hung: every thread's stack
 # is shown and it is killed (the job's own limit drops the log).
 set -euo pipefail
+export TANDEM_TEST_REAL_TIME=1
 
 bin=$(realpath "$1")
 slices=${SLICES:-12} at_once=${AT_ONCE:-4} hung=${HUNG:-1500}
@@ -57,6 +60,7 @@ for ((n = 1; n <= slices; n++)); do
   running=$((running + 1))
 done
 while ((running--)); do wait -n || failed=1; done
+[ -z "${LOGS:-}" ] || { mkdir -p "$LOGS" && cp "$out"/*.log "$LOGS"; }
 rm -rf "$out"
 times
 exit "$failed"

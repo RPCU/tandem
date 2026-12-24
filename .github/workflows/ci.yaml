@@ -55,6 +55,7 @@ jobs:
       proven: ${{ steps.inputs.outputs.proven }}
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 2
         with:
           submodules: recursive
           fetch-depth: 0 # the build is named after the commit (core/CMakeLists.txt)
@@ -67,38 +68,33 @@ jobs:
 
       # Swap, ccache, CMAKE_BUILD_PARALLEL_LEVEL from the runner's memory.
       - uses: ./.github/actions/build-host
+        timeout-minutes: 2
         if: steps.inputs.outputs.proven != 'true'
 
       # relay-loopback builds the relay with Go and runs sessions through it.
       - uses: actions/setup-go@v7
+        timeout-minutes: 1
         if: steps.inputs.outputs.proven != 'true'
         with:
           go-version-file: relay/go.mod
           cache: false
 
-      # Each apt try has its limit, as the test shards' (a mirror that
-      # stops answering held this step 29 minutes, 2026-12-23).
       - name: Install the toolchain
+        timeout-minutes: 5
         if: steps.inputs.outputs.proven != 'true'
-        run: |
-          for try in 1 2 3 4; do
-            if sudo timeout -k 10 150 apt-get -o Acquire::http::Timeout=20 update &&
-              sudo timeout -k 10 240 apt-get -o Acquire::http::Timeout=20 install -y \
-                --no-install-recommends g++-16 ninja-build; then
-              exit 0
-            fi
-            echo "::warning::apt: try $try failed"
-            sudo dpkg --configure -a
-          done
-          exit 1
+        uses: ./.github/actions/toolchain
+        with:
+          packages: g++-16 ninja-build
 
       - uses: ./.github/actions/ccache-restore
+        timeout-minutes: 3
         if: steps.inputs.outputs.proven != 'true'
         with:
           name: linux
 
       # task test
       - name: Configure
+        id: configure
         if: steps.inputs.outputs.proven != 'true'
         run: cmake --preset linux
 
@@ -139,8 +135,12 @@ jobs:
         with:
           name: linux
 
+      - name: Prepared?
+        if: failure() && steps.configure.outcome == 'skipped'
+        run: echo "::error title=PREPARATION FAILED, no fault of the code::This job never reached the build (a step before it failed or passed its time limit). Run it again."
+
   core-test:
-    name: core tests (${{ matrix.shard }})
+    name: core tests (${{ matrix.suite }})
     needs: core
     if: needs.core.outputs.proven != 'true' && (github.event_name != 'workflow_dispatch' || inputs.tests)
     runs-on: ubuntu-latest
@@ -148,40 +148,110 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # tandem-tests' cases in slices, all on this runner (real-time
-        # sessions over loopback: they wait more than they compute); and the
-        # shell suites over tandem-peer and a real relay (tests/peer_*.sh,
-        # relay-loopback), not the game scripts' tests (tests/scripts).
-        shard: [unit, peer and relay scripts]
+        # unit: every case of tandem-tests on simulated time, counted; the
+        # few that need the machine's clock take it themselves (testing.md,
+        # "Simulated time"). And the shell suites over tandem-peer and a real
+        # relay, on the machine's clock (tests/peer_*.sh, relay-loopback):
+        # not the game scripts' tests (tests/scripts).
+        suite: [unit, peer and relay scripts]
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 1
         with:
           submodules: recursive
 
       - uses: actions/setup-go@v7
-        if: matrix.shard != 'unit'
+        timeout-minutes: 1
+        if: matrix.suite != 'unit'
         with:
           go-version-file: relay/go.mod
           cache: false
 
       - uses: actions/download-artifact@v7
+        timeout-minutes: 2
         with:
           name: core-build
           path: ${{ runner.temp }}
 
       - name: Unpack the binaries
+        timeout-minutes: 1
         run: tar -xf "$RUNNER_TEMP/core-build.tar"
 
       - name: Test
+        id: test
         env:
-          SHARD: ${{ matrix.shard }}
+          SUITE: ${{ matrix.suite }}
           LD_LIBRARY_PATH: ${{ github.workspace }}/build/linux/runtime
         run: |
-          if [ "$SHARD" != unit ]; then
+          if [ "$SUITE" != unit ]; then
             ctest --preset linux -E '^tandem-tests$'
           else
-            tools/ci-unit-tests.sh build/linux/tests/tandem-tests
+            tools/ci-core-tests.sh build/linux/tests/tandem-tests "$RUNNER_TEMP/unit.log"
           fi
+
+      - uses: actions/upload-artifact@v7
+        if: failure() && matrix.suite == 'unit'
+        with:
+          name: core-tests-log
+          path: ${{ runner.temp }}/unit.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Prepared?
+        if: failure() && steps.test.outcome == 'skipped'
+        run: echo "::error title=PREPARATION FAILED, no fault of the code::This job never reached its first test (a step before it failed or passed its time limit). Run it again."
+
+  # The second opinion: every case on the machine's clock too, for a release
+  # candidate and by hand. It never holds the verdict up (continue-on-error)
+  # but is read: a final candidate is green on both clocks, and a case whose
+  # verdict differs is a fault of the case, of core or of the clock.
+  core-real-clock:
+    name: real clock (core tests, second opinion)
+    needs: core
+    if: >-
+      needs.core.outputs.proven != 'true' &&
+      (startsWith(github.ref, 'refs/heads/rc-') || (github.event_name == 'workflow_dispatch' && inputs.tests))
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 2
+
+      - uses: actions/download-artifact@v7
+        timeout-minutes: 2
+        with:
+          name: core-build
+          path: ${{ runner.temp }}
+
+      - name: Unpack the binaries
+        timeout-minutes: 1
+        run: tar -xf "$RUNNER_TEMP/core-build.tar"
+
+      - name: Both clocks
+        id: test
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/build/linux/runtime
+          LOGS: ${{ runner.temp }}/real
+        run: |
+          set -o pipefail
+          status=0
+          tools/ci-core-tests.sh build/linux/tests/tandem-tests "$RUNNER_TEMP/unit.log" || status=1
+          tools/ci-unit-tests.sh build/linux/tests/tandem-tests || status=1
+          python3 tools/ci-verdicts.py "$RUNNER_TEMP/unit.log" "$LOGS"/*.log | tee verdicts || status=1
+          # The run stays green: say it where it cannot be overlooked.
+          if [ "$status" = 0 ]; then
+            echo "## Core tests: green on both clocks" >>"$GITHUB_STEP_SUMMARY"
+          else
+            echo "# RED: the core tests on the machine's clock, though this run may say success" >>"$GITHUB_STEP_SUMMARY"
+            echo "::error title=REAL CLOCK RED::core tests: $(tr '\n' '|' <verdicts | cut -c1-900)"
+          fi
+          sed 's/^/- /' verdicts >>"$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Prepared?
+        if: failure() && steps.test.outcome == 'skipped'
+        run: echo "::error title=PREPARATION FAILED, no fault of the code::This job never reached its first test (a step before it failed or passed its time limit). Run it again."
 
   plugin:
     name: plugin (Windows, clang-cl)
@@ -195,6 +265,7 @@ jobs:
       XWIN_VERSION: 0.9.0
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 2
         with:
           submodules: recursive
           fetch-depth: 0 # the build is named after the commit (core/CMakeLists.txt)
@@ -218,16 +289,17 @@ jobs:
           path: build/windows/plugin
 
       - uses: ./.github/actions/build-host
+        timeout-minutes: 2
         if: steps.inputs.outputs.proven != 'true'
 
       # Ubuntu's own LLVM 20 (20.1.8 on 26.04, as in devenv); apt.llvm.org
       # has no LLVM 20 for 26.04.
       - name: Install LLVM 20
+        timeout-minutes: 5
         if: steps.inputs.outputs.proven != 'true'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-20 lld-20 llvm-20 ninja-build
-          "$TANDEM_CLANG_CL" --version | head -1
+        uses: ./.github/actions/toolchain
+        with:
+          packages: clang-20 lld-20 llvm-20 ninja-build
 
       # task sysroot. The MSVC CRT and the Windows SDK: Microsoft's licence
       # is accepted for this repository's CI. SDK 10.0.26100 has no x86_64
@@ -244,6 +316,7 @@ jobs:
           key: xwin-${{ env.XWIN_VERSION }}-x86_64-sdk-10.0.22621
 
       - name: Fetch the sysroot
+        timeout-minutes: 5
         if: steps.inputs.outputs.proven != 'true' && steps.sysroot.outputs.cache-hit != 'true'
         run: |
           curl -fsSL -o "$RUNNER_TEMP/xwin.tar.gz" \
@@ -256,14 +329,18 @@ jobs:
           du -sh "$TANDEM_XWIN"
 
       - uses: ./.github/actions/ccache-restore
+        timeout-minutes: 3
         if: steps.inputs.outputs.proven != 'true'
         with:
           name: plugin
 
       # task build:plugin
       - name: Configure
+        id: configure
         if: steps.inputs.outputs.proven != 'true'
-        run: cmake --preset windows
+        run: |
+          "$TANDEM_CLANG_CL" --version | head -1
+          cmake --preset windows
 
       - name: Build
         if: steps.inputs.outputs.proven != 'true'
@@ -291,6 +368,78 @@ jobs:
         with:
           name: plugin
 
+      - name: Prepared?
+        if: failure() && steps.configure.outcome == 'skipped'
+        run: echo "::error title=PREPARATION FAILED, no fault of the code::This job never reached the build (a step before it failed or passed its time limit). Run it again."
+
+  harness:
+    # The harness's own test (tools/scenario.sh, game.sh, sweep.sh on
+    # stand-in games: no game, no network, no build). Here for good: on a
+    # laptop beside real games it runs in a process namespace, or not at all.
+    name: harness (stand-in games)
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # an ancestor's proof (tools/ci-proven.py)
+          filter: blob:none
+
+      - id: inputs
+        name: Already proven on these inputs?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci-proven.py harness
+
+      # Its process namespace: Ubuntu's runners forbid one to a plain user.
+      - name: A namespace for a plain user
+        if: steps.inputs.outputs.proven != 'true'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      # The harness's awk is gawk (devenv's), the runner's mawk.
+      - name: Install gawk
+        timeout-minutes: 5
+        if: steps.inputs.outputs.proven != 'true'
+        uses: ./.github/actions/toolchain
+        with:
+          packages: gawk
+
+      - name: Scenarios on stand-in games
+        id: scenarios
+        if: steps.inputs.outputs.proven != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/box"
+          status=0
+          KEEP=1 TMPDIR=$RUNNER_TEMP/box tests/tools_scenario.sh >"$RUNNER_TEMP/box/output.txt" 2>&1 || status=$?
+          if [ "$status" != 0 ]; then
+            echo "::error::$(grep -m1 '^tools_scenario: ' "$RUNNER_TEMP/box/output.txt" || echo "it ended with status $status")"
+            sed -n '/^tools_scenario: /,$p' "$RUNNER_TEMP/box/output.txt"
+            echo '--- all of it:'
+          fi
+          cat "$RUNNER_TEMP/box/output.txt"
+          tail -1 "$RUNNER_TEMP/box/output.txt" >>"$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      # What the stand-in games said and the runs kept (no real game's).
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: harness-box
+          path: |
+            ${{ runner.temp }}/box/output.txt
+            ${{ runner.temp }}/box/*/*/game/red4ext/logs
+            ${{ runner.temp }}/box/*/tree/.cache
+            ${{ runner.temp }}/box/*/home/.cache/tandem
+            ${{ runner.temp }}/box/*/sweep
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Prepared?
+        if: failure() && steps.scenarios.outcome == 'skipped'
+        run: echo "::error title=PREPARATION FAILED, no fault of the code::This job never reached its first scenario (a step before it failed or passed its time limit). Run it again."
+
   checks:
     name: docs, natives, strings, go, manifests
     runs-on: ubuntu-latest
@@ -306,7 +455,7 @@ jobs:
           python-version: "3.x"
 
       - name: What each job reads
-        run: python3 tools/ci-proven.py --test
+        run: python3 tools/ci-proven.py --test && python3 tools/ci-verdicts.py --test
 
       # Each check runs whatever failed above it: one red check hid the
       # others behind it.
@@ -369,6 +518,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 tools/scripts-temporaries.py
 
+      # part of task scripts:check
+      - name: No item looked up by an id made again from its record and seed
+        if: ${{ !cancelled() }}
+        run: python3 tools/scripts-madeid.py
+
       # part of task scripts:check, and of scripts:test (the tests' stubs)
       - name: No script method, type or test stub defined twice
         if: ${{ !cancelled() }}
@@ -393,6 +547,11 @@ jobs:
       - name: Scenarios name real flags, commands and helpers
         if: ${{ !cancelled() }}
         run: python3 tools/scenarios-check.py
+
+      # task scenarios:check
+      - name: The soak's log watches
+        if: ${{ !cancelled() }}
+        run: tests/tools_soak_watch.sh
 
       # task scenarios:check
       - name: Scenarios and harness free of the traps already met

@@ -177,6 +177,7 @@ public class TandemTestReset {
     TandemDegraded.ResetFallbacks();
     TandemNoticeLine.Clear();
     TandemTestReset.RecordAgain();
+    TandemTestReset.WorldAgain(system.GetGameInstance());
     // Our V's god mode off and its health full, as a session's reset has
     // them: a partner game kept an earlier scenario's 0 health points (its
     // "god on" kept it standing), so pair-combat-target's and
@@ -483,6 +484,15 @@ public class TandemTestReset {
 
   // Everything that needs no waiting: abilities, test worlds, holds, life,
   // health, effects, police, the tests' NPCs and cars.
+  // The world variants a test switched, as they were (HostWorld.reds).
+  private static func WorldAgain(game: GameInstance) -> Void {
+    let story = TandemStorySystem.Get(game);
+    let world: ref<TandemHostWorld> = IsDefined(story) ? story.HostWorld() : null;
+    if IsDefined(world) {
+      world.ClearTest();
+    }
+  }
+
   private func Clear(now: Float) -> Void {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
@@ -508,6 +518,7 @@ public class TandemTestReset {
     TandemStorySystem.Get(this.m_game).Command("story hub off");
     TandemStorySystem.Get(this.m_game).Command("quest freeze off");
     TandemTestReset.RecordAgain();
+    TandemTestReset.WorldAgain(this.m_game);
     // No test of interiors we cannot load (story spectate missing on).
     let spectate = TandemStorySystem.Get(this.m_game).Spectate();
     if IsDefined(spectate) {
