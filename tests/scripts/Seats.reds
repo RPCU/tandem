@@ -35,25 +35,24 @@ public class VmMounting extends IMountingFacility {
 // The engine as the logs show it: what it is asked takes effect only when it
 // lands (Land); an unmount of a body not mounted does nothing.
 public class VmLateMounting extends VmMounting {
-  public let vmAsked: array<Int32>;
+  // Each: the car mounted in, none: taken out.
+  public let vmAsked: array<EntityID>;
   public let vmIn: EntityID;
-  public let vmCar: EntityID;
 
   public final func Mount(mountEvent: ref<MountingRequest>) -> Void {
     this.vmMounts += 1;
-    this.vmCar = mountEvent.lowLevelMountingInfo.parentId;
-    ArrayPush(this.vmAsked, 1);
+    ArrayPush(this.vmAsked, mountEvent.lowLevelMountingInfo.parentId);
   }
 
   public final func Unmount(unmountEvent: ref<UnmountingRequest>) -> Void {
     this.vmUnmounts += 1;
-    ArrayPush(this.vmAsked, 2);
+    ArrayPush(this.vmAsked, EntityID.FromHash(0ul));
   }
 
   // Everything asked so far lands, in its order.
   public func Land() -> Void {
     for asked in this.vmAsked {
-      this.vmIn = asked == 1 ? this.vmCar : EntityID.FromHash(0ul);
+      this.vmIn = asked;
     }
     ArrayClear(this.vmAsked);
   }
@@ -132,7 +131,7 @@ public class TandemVmTestSeats {
     mounting.Land();
     TandemVmSetTime(100.2);
     TandemSeats.Settle(system, puppet);
-    TandemVmAssert(!TandemSeats.InTheCar(system, puppet) && puppet.seatFlight == 0, "out by the engine too");
+    TandemVmAssert(TandemSeats.Seen(system, puppet) == 0 && puppet.seatFlight == 0, "out by the engine too");
   }
 
   // The same mount, long after, with nothing on its way: undone too.
@@ -178,6 +177,7 @@ public class TandemVmTestSeats {
     TandemVmEqualInt(mounting.vmUnmounts, 1, "asked out");
     TandemVmAssert(!IsDefined(TandemSeats.CopyReady(system, puppet, body, car, 2u)), "not out yet: waited for");
     mounting.Land();
+    TandemSeats.Settle(system, puppet);
     TandemVmAssert(IsDefined(TandemSeats.CopyReady(system, puppet, body, car, 2u)), "out: its seat");
   }
 
@@ -199,6 +199,70 @@ public class TandemVmTestSeats {
     TandemVmAssert(StrBeginsWith(TandemVmGetStr("fallback"), "seat stuck: "), "by its id");
     TandemVmEqualInt(system.VmRebuilds(), 1, "a new body asked for once");
     TandemVmAssert(mounting.vmUnmounts > 6, "asked on and on all the same");
+  }
+
+  // Its player changed cars before the first mount had landed: no second mount
+  // is asked meanwhile, and the first, landing after all, is undone though it
+  // is not the car we last mounted it in.
+  public static func TestAMountInTheCarBefore() -> Void {
+    let system: ref<VmTandemSystem>;
+    let mounting: ref<VmLateMounting>;
+    let puppet = TandemVmTestSeats.JustSeated(system, mounting);
+    let body = GameInstance.FindEntityByID(GetGameInstance(), puppet.id) as GameObject;
+    let other = VmScene.Car(9400ul, t"Vehicle.Other", new Vector4(12.0, 5.0, 0.0, 1.0));
+    TandemSeats.OutToWait(system, puppet, body);
+    TandemVmAssert(!IsDefined(TandemSeats.CopyReady(system, puppet, body, other, 2u)), "the first on its way: waited for");
+    TandemVmSetTime(101.1);
+    TandemSeats.Settle(system, puppet);
+    TandemVmAssert(IsDefined(TandemSeats.CopyReady(system, puppet, body, other, 2u)), "lost: the other car's");
+    TandemSeats.Mount(system, puppet, body, other, n"seat_front_left");
+    puppet.seatedIn = EntityID.FromHash(9400ul);
+    puppet.wantsSeat = false;
+    // The other car's never lands, the first car's does.
+    mounting.vmIn = EntityID.FromHash(9300ul);
+    TandemVmEqualInt(TandemSeats.Seen(system, puppet), 2, "in another car");
+    TandemVmSetTime(102.2);
+    TandemSeats.Settle(system, puppet);
+    TandemVmEqualInt(mounting.vmUnmounts, 1, "taken out of it");
+    TandemVmAssert(puppet.wantsSeat && !EntityID.IsDefined(puppet.seatedIn), "its own seat asked for after");
+  }
+
+  // Mounted in its seat but drawn beside it whatever is tried: a new body
+  // once; stuck again, left there, until it has sat right.
+  public static func TestABodyDrawnBesideItsSeatIsBuiltAgainOnce() -> Void {
+    let system: ref<VmTandemSystem>;
+    let mounting: ref<VmLateMounting>;
+    let puppet = TandemVmTestSeats.JustSeated(system, mounting);
+    TandemSeats.OffForGood(system, puppet);
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "a new body");
+    mounting.Land();
+    TandemVmSetTime(105.0);
+    TandemSeats.Settle(system, puppet);
+    TandemVmSetTime(107.0);
+    TandemSeats.Settle(system, puppet);
+    TandemSeats.OffForGood(system, puppet);
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "not again: a mount that lands is not a body drawn right");
+  }
+
+  // Leaving with its mount on its way: not deleted under it, taken out once it
+  // lands; no vehicle may go under it meanwhile.
+  public static func TestALeavingBodyWaitsForItsMount() -> Void {
+    let system: ref<VmTandemSystem>;
+    let mounting: ref<VmLateMounting>;
+    TandemVmTestSeats.JustSeated(system, mounting);
+    let car = EntityID.FromHash(9300ul);
+    TandemVmAssert(TandemSeats.PuppetIn(system, car), "its mount on its way");
+    TandemVmAssert(!TandemSeats.PuppetIn(system, EntityID.FromHash(9999ul)), "in no other");
+    system.VmLeave(2u);
+    let leaving = system.m_leaving[0];
+    TandemVmAssert(TandemSeats.LeavesSeat(GetGameInstance(), leaving, 100.2), "waited for");
+    TandemVmAssert(TandemSeats.PuppetIn(system, car), "nor its car deleted");
+    mounting.Land();
+    TandemVmAssert(TandemSeats.LeavesSeat(GetGameInstance(), leaving, 100.3), "landed: taken out first");
+    TandemVmEqualInt(mounting.vmUnmounts, 1, "once");
+    mounting.Land();
+    TandemVmAssert(!TandemSeats.LeavesSeat(GetGameInstance(), leaving, 100.4), "out: it may go");
+    TandemVmAssert(!TandemSeats.PuppetIn(system, car), "and its car");
   }
 
   // Its player leaves, or the session ends, with a request on its way: no
@@ -389,6 +453,8 @@ public class TandemVmTestSeats {
     TandemSeats.Remount(system, puppet, body, car);
     TandemVmEqualInt(mounting.vmUnmounts, 0, "not noted at the wheel: its seat never empty");
     TandemVmEqualInt(mounting.vmMounts, 1, "mounted in place");
+    // (Seen done by the engine: Settle.)
+    puppet.seatFlight = 0;
     TandemSeats.NoteDriver(car, n"seat_front_left", 2u);
     TandemSeats.Remount(system, puppet, body, car);
     TandemVmEqualInt(mounting.vmUnmounts, 1, "noted: out of the seat");
@@ -641,24 +707,24 @@ public abstract class VmStubsSettle {
     return false;
   }
 
-  public static func TandemPuppetRules_SettleSeat(want: Int32, mounted: Bool, flight: Int32, since: Float, tries: Int32, rebuilt: Bool) -> Int32 {
-    let landed = flight == 0 || Equals(mounted, flight == 1);
-    if !landed && since < 1.0 {
-      return flight + 16 * tries;
+  public static func TandemPuppetRules_SettleSeat(want: Int32, seen: Int32, flight: Int32, since: Float, tries: Int32, rebuilt: Bool) -> Int32 {
+    let landed = flight == 0 || seen == (flight == 1 ? 1 : 0);
+    if !landed && since < (rebuilt && tries > 5 ? 5.0 : 1.0) {
+      return flight + 32 * tries;
     }
     if want == 3 {
-      return 0;
+      return 32 * tries;
     }
-    if Equals(mounted, want == 1) {
-      return want == 2 ? 16 * tries : 0;
+    if seen == (want == 1 ? 1 : 0) {
+      return want != 2 && flight == 0 && since >= 1.0 ? 16 : 32 * tries;
     }
-    if !mounted && flight == 0 {
-      return 1 + 16 * tries;
+    if seen == 0 && flight == 0 {
+      return 1 + 32 * tries;
     }
-    if tries >= 5 && !rebuilt {
+    let lost = landed ? tries : tries + 1;
+    if lost > 5 && !rebuilt {
       return 12;
     }
-    let next = Min(tries + 1, 6);
-    return (mounted ? 6 : 8) + 16 * next;
+    return (seen != 0 ? 6 : 8) + 32 * Min(lost, 6);
   }
 }

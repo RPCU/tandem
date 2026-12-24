@@ -139,6 +139,8 @@ public class TandemLeaving {
   public let player: Uint32;
   public let id: EntityID;
   public let car: EntityID;
+  // A mount asked for its body may still land until then (0: none).
+  public let mountUntil: Float;
   public let since: Float;
   public let bodyGone: Bool;
   // Left as its session ended: `player` is that session's number, which
@@ -4195,6 +4197,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     ArrayRemove(this.m_standInPlayers, player);
     ArrayRemove(this.m_johnnyPlayers, player);
+    ArrayRemove(this.m_seatRebuilt, player);
   }
 
   private func RemovePuppet(player: Uint32) -> Void {
@@ -4233,9 +4236,8 @@ public class TandemSystem extends ScriptableSystem {
       this.m_attitudes.Release(puppet.player);
     }
     let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
-    if EntityID.IsDefined(puppet.seatedIn) && IsDefined(body) {
-      TandemVehicles.Unseat(game, body, puppet.seatedIn, puppet.seatedSlot);
-    }
+    // By the engine's word, not ours: it may sit in a car it had got out of.
+    TandemSeats.OutOfAny(game, puppet.id);
     // Our own V riding in their car: its driver is gone (it may have
     // vanished without a word) and the copy will never move again. Out of
     // it at once, where it stands.
@@ -4252,6 +4254,8 @@ public class TandemSystem extends ScriptableSystem {
     leaving.id = puppet.id;
     leaving.car = puppet.car;
     leaving.since = this.Now();
+    // Its mount still on its way: waited for, not deleted under it.
+    leaving.mountUntil = puppet.seatFlight == 1 ? this.Now() + 1.0 : 0.0;
     ArrayPush(this.m_leaving, leaving);
     TandemNative.Log(s"player \(puppet.player): leaving (seated \(EntityID.IsDefined(puppet.seatedIn)), car \(EntityID.IsDefined(puppet.car)))");
   }
@@ -4343,7 +4347,7 @@ public class TandemSystem extends ScriptableSystem {
     let kept: array<ref<TandemLeaving>>;
     for leaving in this.m_leaving {
       if !leaving.bodyGone {
-        if GameInstance.GetMountingFacility(game).IsMountedToAnything(leaving.id) && this.Now() - leaving.since < 2.0 {
+        if TandemSeats.LeavesSeat(game, leaving, this.Now()) {
           ArrayPush(kept, leaving);
         } else {
           TandemNative.Log(s"player \(leaving.player): deleting the body");

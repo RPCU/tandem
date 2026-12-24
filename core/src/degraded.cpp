@@ -133,9 +133,6 @@ constexpr Info kCatalogue[] = {
     {"seat move", Degraded, Fallback,
      "the engine's entry of a seat did not seat a player's puppet: seated again at once, popping "
      "into its seat"},
-    {"seat stuck", Degraded, Fallback,
-     "the engine would not put a player's puppet in its seat, or not take it out: its body was "
-     "built again"},
     {"scene camera missing", Degraded, Fallback,
      "a scene's camera body has no camera: our own eyes stay"},
     {"scene prop not held", Degraded, Fallback,
@@ -413,6 +410,9 @@ constexpr Info kCatalogue[] = {
     // frame, frame after frame (observer::TickTwice): a second chain.
     {"tick twice", Degraded, Fallback,
      "co-op's tick ran twice in every frame: everything it does ran twice"},
+    {"seat stuck", Degraded, Fallback,
+     "the engine would not put a player's puppet in its seat, or not take it out: its body was "
+     "built again"},
 };
 
 std::size_t OrderOf(std::string_view id) {

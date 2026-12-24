@@ -400,9 +400,13 @@ again`): out and in. The driver of the car our V rides in too: its empty
   request is waited for (1 s, then lost) before the next, our controller never
   goes on a mounted body, and each tick the body is set right against its
   player's word: taken out of a car it has no seat in, its seat asked for anew
-  when the engine let go of it. Five tries, then its body is built again, once
-  (`seat stuck`). Mount and unmount a partner's puppet through these two only,
-  never `TandemVehicles.Seat`. Not yet run in game.
+  when the engine let go of it. The vehicle the engine shows counts, whichever
+  it is (a mount in the car before may land after the next was asked for). Five
+  tries, then its body is built again, once until it has stayed right
+  (`seat stuck`), and it is asked for every 5 s. A body that leaves is taken out
+  by the engine's word too, its last mount waited for (`LeavesSeat`). Mount and
+  unmount a partner's puppet through these only, never `TandemVehicles.Seat`; a
+  train's seat is `Transit.reds`' own. Not yet run in game.
   **Seated from afar** (`HideLate`): a player respawning into a partner's
   car, or taking a scene ride's seat, from more than 25 m away gets a loading
   screen; its game says no pose meanwhile, and the last one, standing, stuck

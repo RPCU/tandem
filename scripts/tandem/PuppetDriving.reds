@@ -91,7 +91,7 @@ public abstract class TandemPuppetDriving {
     if TandemPuppetRules.ReattachDue(puppet.controlled, puppet.reattachAt, system.Now()) && !GameInstance.GetMountingFacility(system.GetGameInstance()).IsMountedToAnything(puppet.id) {
       TandemPuppetDriving.Attach(puppet, entities);
     }
-    if TandemPuppetRules.ControllerDue(mirror, puppet.controlled, TandemNative.WantsController(puppet.player), puppet.seatMoveUntil > 0.0 || TandemSeats.InTheCar(system, puppet) || TandemSeats.InBetween(system, puppet)) {
+    if TandemPuppetRules.ControllerDue(mirror, puppet.controlled, TandemNative.WantsController(puppet.player), puppet.seatMoveUntil > 0.0 || TandemSeats.Seen(system, puppet) != 0 || TandemSeats.InBetween(system, puppet)) {
       TandemPuppetDriving.Attach(puppet, entities);
     }
     TandemPuppetDriving.KeepBody(system, puppet, entities, mirror);
