@@ -208,6 +208,22 @@ TEST_CASE("revive: down 120 s with nobody reviving it, our V is out") {
   CHECK_FALSE(revive::GivesUp(revive::kUp, false, 500.0f, 10.0f));
 }
 
+TEST_CASE("revive: a downed V is told how long it lies there, while nobody revives it") {
+  using revive::DownLeft;
+  CHECK(DownLeft(revive::kDown, false, 1, 10.0f, 10.0f) == 120);
+  CHECK(DownLeft(revive::kDown, false, 1, 10.5f, 10.0f) == 120);
+  CHECK(DownLeft(revive::kDown, false, 1, 100.0f, 10.0f) == 30);
+  CHECK(DownLeft(revive::kDown, false, 1, 129.9f, 10.0f) == 1);
+  // At 0 it is out (GivesUp); never under, nor over on a clock gone back.
+  CHECK(DownLeft(revive::kDown, false, 1, 500.0f, 10.0f) == 0);
+  CHECK(DownLeft(revive::kDown, false, 1, 5.0f, 10.0f) == 120);
+  // Being revived, nobody up to get up beside, out or up: nothing to count.
+  CHECK(DownLeft(revive::kDown, true, 1, 50.0f, 10.0f) == -1);
+  CHECK(DownLeft(revive::kDown, false, 0, 50.0f, 10.0f) == -1);
+  CHECK(DownLeft(revive::kOut, false, 1, 50.0f, 10.0f) == -1);
+  CHECK(DownLeft(revive::kUp, false, 1, 50.0f, 10.0f) == -1);
+}
+
 TEST_CASE("revive: alone and down, our V dies after 3 s, 120 s after a lost session") {
   CHECK(revive::AloneFor(false) == 3.0f);
   CHECK(revive::AloneFor(true) == 120.0f);
