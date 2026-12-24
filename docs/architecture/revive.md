@@ -93,11 +93,14 @@
   it for 120 s** (since it went down or the last revive stopped: a partner
   who cannot reach it, a scene, away from the keyboard) our V is out and
   gets up beside a partner by the respawn's rules, "You are out" (scenario
-  `revive-giveup`). Until then a note near the top of the screen counts
-  them: "Up beside NAME in N s if nobody revives you"
-  (`TandemRevive.CountDown`, core `revive::DownLeft`,
-  `TandemPartyHud.DownNote`; 2026-12-23,
-  not run in game: scenario `revive-countdown`). A revive clears it, and the
+  `revive-giveup`). Until then a line under the game's warning line
+  counts them, the seconds twice the words' size, light on dark: "Back up
+  beside NAME in 115 s" ("a partner" when several are up), and under it "A
+  partner can revive you sooner" (`TandemRevive.CountDown`, core
+  `revive::DownLeft`, `TandemPartyHud.DownNote`, `TimeLine.reds`; scenario
+  `revive-countdown`; passed 2026-12-24, its first look, thin red text on the
+  bar, replaced the same day, not run since). A downed partner's entry shows
+  what is left of our revive in the same look. A revive clears it, and the
   120 s start again when it stops; with nobody up there is nothing to count.
   Not the game's HUD bar: it writes a percentage and plays its loading sound
   (`HUDProgressBarController`), for two minutes here. **Leaving is no way out of

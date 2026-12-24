@@ -51,6 +51,16 @@ public class TandemText {
     return TandemText.Fill(TandemText.T(english, key), a, b);
   }
 
+  // (test) As F, in French whatever the game's language: does it fit?
+  public static func FF(french: Bool, key: String, a: String) -> String {
+    if !french {
+      return TandemText.F(key, a);
+    }
+    let package = new TandemTextFrench();
+    let entry = package.GetEntries(EntryType.Interface).Get(LocalizationEntry.Hash("Tandem-" + key)) as LocalizationEntry;
+    return IsDefined(entry) ? TandemText.Fill(entry.GetVariant(PlayerGender.Default), a, "") : key;
+  }
+
   public static func Fill(text: String, a: String, b: String) -> String {
     return StrReplaceAll(StrReplaceAll(text, "{1}", a), "{2}", b);
   }
@@ -375,6 +385,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Party-Kilometres", "{1} km");
     this.Text("Tandem-Party-Down", "Down");
     this.Text("Tandem-Party-Reviving", "Reviving {1}");
+    this.Text("Tandem-Party-ReviveIn", "Reviving");
     this.Text("Tandem-Party-Out", "Out");
     this.Text("Tandem-Party-Scene", "In a scene");
     this.Text("Tandem-Party-Menu", "In a menu");
@@ -786,7 +797,10 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Revive-KeepHolding", "Hold to revive");
     this.Text("Tandem-Revive-RevivingYou", "{1} is reviving you");
     this.Text("Tandem-Revive-StayDown", "Stay down");
-    this.Text("Tandem-Revive-UpIn", "Up beside {1} in {2} s if nobody revives you");
+    this.Text("Tandem-Revive-UpIn", "Back up beside {1} in");
+    this.Text("Tandem-Revive-UpInAny", "Back up beside a partner in");
+    this.Text("Tandem-Revive-Seconds", "{1} s");
+    this.Text("Tandem-Revive-UpSooner", "A partner can revive you sooner");
     this.Text("Tandem-Revive-Done", "Revived");
     this.Text("Tandem-Revive-CarMoving", "Wait for the car to stop");
     this.Text("Tandem-Revive-OutOfCar", "Pulled out of the wreck");
@@ -1227,6 +1241,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Party-Kilometres", "{1} km");
     this.Text("Tandem-Party-Down", "À terre");
     this.Text("Tandem-Party-Reviving", "Réanimation {1}");
+    this.Text("Tandem-Party-ReviveIn", "Réanimation");
     this.Text("Tandem-Party-Out", "Hors combat");
     this.Text("Tandem-Party-Scene", "Dans une scène");
     this.Text("Tandem-Party-Menu", "Dans un menu");
@@ -1627,7 +1642,10 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Revive-KeepHolding", "Maintenez pour réanimer");
     this.Text("Tandem-Revive-RevivingYou", "{1} vous réanime");
     this.Text("Tandem-Revive-StayDown", "Restez à terre");
-    this.Text("Tandem-Revive-UpIn", "Debout près de {1} dans {2} s si personne ne vous réanime");
+    this.Text("Tandem-Revive-UpIn", "Vous vous relevez près de {1} dans");
+    this.Text("Tandem-Revive-UpInAny", "Vous vous relevez près d'un partenaire dans");
+    this.Text("Tandem-Revive-Seconds", "{1} s");
+    this.Text("Tandem-Revive-UpSooner", "Un partenaire peut vous réanimer plus tôt");
     this.Text("Tandem-Revive-Done", "Réanimation réussie");
     this.Text("Tandem-Revive-CarMoving", "Attendez l'arrêt du véhicule");
     this.Text("Tandem-Revive-OutOfCar", "Vous voilà hors de l'épave");

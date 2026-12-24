@@ -16,6 +16,8 @@
 //                         worlduiEntryVisibility, 2 forced hidden)
 //   revive note           the line a downed V reads, how long before it gets
 //                         up by itself, as it is on screen
+//   revive wide           how wide that line is, in the HUD's 3840
+//   hour                  the game's hour of the day, 0 to 23
 //   stamina               our V's stamina, percent (2 decimals)
 //   dilation              yes: time dilation is on in our game (a
 //                         Sandevistan, a deflect's bullet time), else no
@@ -207,6 +209,12 @@ public class TandemTestQuery {
       if IsDefined(hud) {
         value = hud.DownText();
       }
+    } else if Equals(what, "revive") && Equals(arg, "wide") {
+      let presence = TandemPresenceSync.Of(game);
+      let hud = IsDefined(presence) ? presence.Hud() : null;
+      value = IsDefined(hud) ? s"\(RoundF(hud.DownWide()))" : "none";
+    } else if Equals(what, "hour") {
+      value = s"\((TandemWorld.GameSeconds(game) % 86400) / 3600)";
     } else if Equals(what, "stamina") {
       if IsDefined(player) {
         value = FloatToStringPrec(GameInstance.GetStatPoolsSystem(game).GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Stamina, true), 2);
