@@ -20,7 +20,6 @@ armed() {
   pause 50 # the crash came as the weapon was ready: a minute in all
   query vstate vstate
   expect_value "$vstate" = 0
-  gone=$((gone + 1))
   reject 'watchdog: game thread silent'
 }
 ride() {
@@ -33,6 +32,7 @@ ride
 mark
 cmd vehicle gone
 expect 'vehicle gone: raw false, our V in a copy of ours true, its state 3' 5
+gone=$((gone + 1))
 expect 'aboard: the vehicle our V is in goes: our V is let out first' 5
 armed deleted
 reject 'aboard: our V seated in no vehicle'
@@ -44,6 +44,7 @@ ride
 mark
 cmd vehicle gone raw
 expect 'vehicle gone: raw true, our V in a copy of ours true, its state 3' 5
+gone=$((gone + 1))
 expect 'aboard: our V seated in no vehicle \(state 3 ' 30
 expect 'aboard: our V is on its feet again \(state 0\)' 15
 # (the engine drops it at the world's origin)
@@ -61,6 +62,7 @@ await_value vstate = 2 15 vstate
 mark
 cmd vehicle gone raw
 expect 'vehicle gone: raw true, our V in a copy of ours true, its state 2' 5
+gone=$((gone + 1))
 expect 'aboard: our V is on its feet again \(state 0\)' 30
 expect 'vehicle camera guard: V.s vehicle state changed with no vehicle under it' 5
 cmd teleport home

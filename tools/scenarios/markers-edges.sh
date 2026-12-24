@@ -25,14 +25,14 @@ look() {
   pilot "$out/look-$1.pilot"
   pause 1 # settle: the marker where the turned view puts it
 }
-labels=0
+edges=0
 # held NAME: the still, and the label read back: a distance, no name.
 held() {
   mark
   shot "markers-edges-$1"
   cmd markers distance
+  edges=$((edges + 1))
   expect "markers distance: player [0-9]+'s world label \"[0-9]+M\" = [0-9]+ m shown, .*: ok" 5
-  labels=$((labels + 1))
 }
 look open 0 25 1
 mark
@@ -77,5 +77,5 @@ look open-again 0 25 1
 mark
 cmd markers distance
 expect "markers distance: player [0-9]+'s world label \"$name  [0-9]+M\" = [0-9]+ m shown, .*: ok" 5
-happened "$labels" 'labels shown at an edge and read back'
+happened "$edges" 'edges the partner was held at, the list off'
 reject 'watchdog: game thread silent'

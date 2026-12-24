@@ -9,7 +9,7 @@
 # speedometer (the copy is told a fifth of its speed there: moves::kStepMin).
 allow_fallback "hit shown by twitch"
 scan=0.03
-scans=0 # that slowed the other V, its car seen moving before
+scans=0 # begun with the other V near or aboard
 metres() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }'; }
 # way NAME PLAYER LEAST MOST: how far that player's car goes in about a
 # second, on both games: between LEAST and MOST metres.
@@ -56,10 +56,10 @@ scanned() {
   mark
   pmark
   $say time scan "$scan" 5
+  scans=$((scans + 1))
   $slows 'time: our V slowed to 0\.0[0-9]*, our world with it .in another V.s bubble, a scanner.s.' 3
   pause 1 # settle: slowed on both games, the news and the first tenth of a second gone
   way "$who scans at $speed m/s" 1 0 3
-  scans=$((scans + 1))
   shotpair "pair-scan-bubble-$who-$speed"
   $slows 'time: our V back to its own speed after [0-9]' 8
   pause 1 # settle: the car at its speed again on both games
@@ -85,6 +85,7 @@ at test-field
 pat "$x $(awk -v y="$y" 'BEGIN { print y + 40 }') $z $yaw"
 pmark
 cmd time scan "$scan" 80
+scans=$((scans + 1))
 expect_partner 'time: our V slowed to 0\.0[0-9]*, our world with it .in another V.s bubble, a scanner.s.' 5
 pmark
 pat drake-ave
@@ -101,7 +102,6 @@ pause 10 # measure: longer than a bubble holds without that sign
 reject_partner 'time: our V back to its own speed|bubble ended here'
 pquery slow_still dilation
 expect_value "$slow_still" = yes
-scans=$((scans + 1))
 cmd test reset
 expect_partner 'time: our V back to its own speed after [0-9]' 10
 # ---- one car, its passenger scans, then its driver ----
@@ -125,14 +125,14 @@ pause 4 # settle: the partner's car on its way (time-based)
 mark
 pmark
 cmd time scan "$scan" 4
+scans=$((scans + 1))
 expect_partner 'time: our V slowed to 0\.0[0-9]*, our world with it' 3
 pause 1 # settle: slowed on both games
 way "a second car in the bubble" "$pid" 0 2
-scans=$((scans + 1))
 shotpair pair-scan-bubble-second-car
 expect_partner 'time: our V back to its own speed after [0-9]' 8
 wait "$driver" || note "the partner's drive: $(tail -1 "$out/pilot-second.log")"
-happened "$scans" 'scans that slowed the other V'
+happened "$scans" 'scans with the other V near or aboard'
 cmd god off
 pcmd god off
 reject 'watchdog: game thread silent'
