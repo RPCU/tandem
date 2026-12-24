@@ -623,6 +623,8 @@ in either: `TandemText.Said`, above.
 | `Comms-Target` | Target | Cible | Comms.reds |
 | `Comms-Here` | Here | Ici | Comms.reds |
 | `Comms-PingOf` | {1}: {2} | {1} : {2} | Comms.reds |
+| `Comms-Answered` | {1} ({2} is on it) | {1} ({2} s'en occupe) | Comms.reds |
+| `Comms-AnsweredByYou` | {1} (you are on it) | {1} (vous vous en occupez) | Comms.reds |
 | `Comms-YourPing` | Your ping | Votre signal | Comms.reds |
 | `Comms-TheirPing` | {1}'s ping | Signal de {1} | Comms.reds |
 | `Comms-YourTarget` | Your team target | Votre cible d'équipe | Comms.reds |

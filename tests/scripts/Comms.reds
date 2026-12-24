@@ -129,6 +129,11 @@ public func VmTestRinging(player: Uint32) -> Bool {
   return this.m_holocall.IsCalling(player);
 }
 
+@addMethod(TandemComms)
+public func VmTestYou(you: Uint32) -> Void {
+  this.m_you = you;
+}
+
 @addMethod(TandemHolocall)
 public func VmTestSet(player: Uint32, name: String, mode: Int32, since: Float) -> Void {
   this.m_game = GetGameInstance();
@@ -217,6 +222,15 @@ public class TandemVmTestComms {
     back.VmTestSet(2u, "Judy", 4, 10.0);
     back.Tick(5.0, false);
     TandemVmEqualInt(back.VmTestMode(), 0, "a clock gone back: over");
+  }
+
+  // A ping answered (comms::Board): what its mark says.
+  public static func TestAnsweredLabel() -> Void {
+    let comms = TandemVmTestComms.Comms();
+    comms.VmTestYou(1u);
+    TandemVmEqualStr(comms.AnsweredLabel("Enemy", 0u), "Enemy", "nobody");
+    TandemVmEqualStr(comms.AnsweredLabel("Enemy", 2u), "Enemy (Judy is on it)", "a partner");
+    TandemVmEqualStr(comms.AnsweredLabel("Judy: Enemy", 1u), "Judy: Enemy (you are on it)", "our V");
   }
 
   // Linked, broken, gone while we called.
