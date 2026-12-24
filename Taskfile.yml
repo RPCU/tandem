@@ -331,6 +331,11 @@ tasks:
     cmds:
       - ssh {{.GAME_HOST}} 'tail -n 50 -F "$(ls -t "{{.GAME_DIR}}"/red4ext/logs/tandem-*.log | head -1)"'
 
+  ride:view:
+    desc: "A replayed ride's CSV as the passenger or a partner sees it: a video, judder, jerk, lag (-- RIDE.csv --video OUT.mp4; --beside A.csv B.csv)"
+    cmds:
+      - tools/ride-view.sh {{.CLI_ARGS}}
+
   re:sectors:
     desc: "Placed nodes of the game's streaming sectors: class, position (opt-in Wine from nixpkgs; task re:sectors -- nodes --near X Y R --class C; tools/re/README.md)"
     cmds:
