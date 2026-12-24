@@ -1238,7 +1238,9 @@ skip_choices() {
 # An instance whose tandem a test took out and never put back
 # (tools/no-tandem-check.sh killed): stopped, and tandem put back.
 back_in() {
-  [ "$instance" != main ] && remote "[ -d '${dir%/game}/without-tandem' ]" || return 0
+  [ "$instance" != main ] || return 0
+  # (Its reader's DLL, beside tandem's, went with no deploy.)
+  remote "rm -f '$dir/red4ext/plugins/tandem/tandem_reader.dll'; [ -d '${dir%/game}/without-tandem' ]" || return 0
   echo "tandem was taken out of $instance by a test: put back first" >&2
   tools/instance.sh stop "$instance" >&2 || true
   tools/instance.sh with "$instance" >&2

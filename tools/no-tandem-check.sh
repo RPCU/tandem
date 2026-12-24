@@ -6,8 +6,10 @@
 #
 # On an instance only, never the player's game. Its own saves are copied
 # first and put back at the end, tandem taken out of its folder
-# (tools/instance.sh without) and put back, whatever happens; killed
-# outright, the next run, and tools/game.sh ensure for tandem, do it.
+# (tools/instance.sh without) and put back, whatever happens, and the end
+# checks that it is, file by file; killed outright, the next run, and
+# tools/game.sh ensure for tandem, do it. The reader goes nowhere but in
+# tandem's own two folders (red4ext/plugins/tandem, r6/scripts/tandem).
 #
 #   1. hostworld-saved-home (saves = on): a session's gains (a carry shard, a
 #      permanent food, an upgraded weapon, a new one with parts, a spec) given
@@ -44,18 +46,49 @@ mkdir -p "$out"
 # shellcheck disable=SC2029 # the paths expand here on purpose
 remote() { ssh "$host" "$@"; }
 
+plugin="$dir/red4ext/plugins/tandem" scripts="$dir/r6/scripts/tandem"
 restore_saves() {
   remote "[ ! -d '$kept' ] || { rsync -a --delete '$kept/' '$saves/' && rm -rf '$kept' && echo '  its saves put back'; }"
 }
-remove_reader() { remote "rm -rf '$dir/r6/scripts/tandem_reader' '$dir/red4ext/plugins/tandem_reader'"; }
+put_reader() {
+  remote "mkdir -p '$plugin' '$scripts'"
+  scp -q "$reader" "$host:$plugin/"
+  scp -q tools/reader/TandemReader.reds "$host:$scripts/"
+}
+# (And the folders, when it was alone in them.)
+remove_reader() {
+  remote "rm -f '$plugin/tandem_reader.dll' '$scripts/TandemReader.reds'; rmdir '$plugin' '$scripts' 2>/dev/null; true"
+}
+# tandem as it stands in the instance: each file that makes it, by its sum.
+tandem_files() {
+  remote "cd '$dir' && { find r6/scripts/tandem r6/tweaks/tandem -type f; ls red4ext/plugins/tandem/tandem.{dll,pdb,ini}; } | sort | xargs -d '\\n' sha256sum"
+}
 clean() {
   local status=$?
   trap - EXIT
   set +e
-  "$game" stop >/dev/null 2>&1
-  tools/instance.sh with "$instance" || echo "no-tandem-check: tandem NOT put back: tools/instance.sh with $instance" >&2
+  "$game" stop >/dev/null 2>&1 || tools/instance.sh stop "$instance" >/dev/null 2>&1
   remove_reader
-  restore_saves || echo "no-tandem-check: saves NOT put back: they are in $kept" >&2
+  tools/instance.sh with "$instance"
+  [ ! -f "$out/tandem.ini" ] || scp -q "$out/tandem.ini" "$host:$plugin/tandem.ini"
+  restore_saves || {
+    echo "no-tandem-check: FAIL: its saves are NOT put back: they are in $kept" >&2
+    status=1
+  }
+  # The instance as it was, said either way.
+  if [ -f "$out/files.before" ]; then
+    tandem_files >"$out/files.after"
+    cmp -s "$out/files.before" "$out/files.after" || {
+      echo "no-tandem-check: FAIL: tandem is not back as it was: diff $out/files.before $out/files.after" >&2
+      status=1
+    }
+  fi
+  if [ -n "$(remote "ls -d '$plugin/tandem_reader.dll' '$scripts/TandemReader.reds' '$home/without-tandem' 2>/dev/null")" ] ||
+    ! remote "[ -f '$plugin/tandem.dll' ]"; then
+    echo "no-tandem-check: FAIL: the instance is not as it was: look at $plugin and $home/without-tandem" >&2
+    status=1
+  fi
+  [ "$status" != 0 ] || echo "no-tandem-check: tandem and the saves are back as they were"
   exit "$status"
 }
 
@@ -85,7 +118,9 @@ read_v() {
 }
 
 "$game" stop >/dev/null 2>&1 || true
-tools/instance.sh with "$instance" # a run killed before
+# A run killed before this one.
+remove_reader
+tools/instance.sh with "$instance"
 restore_saves
 trap clean EXIT
 remote "cp -a --reflink=auto '$saves' '$kept'"
@@ -100,18 +135,22 @@ if [ "${SKIP_SCENARIO:-0}" != 1 ]; then
   "$game" stop >/dev/null 2>&1 || true
 fi
 
-remote "mkdir -p '$dir/r6/scripts/tandem_reader' '$dir/red4ext/plugins/tandem_reader'"
-scp -q tools/reader/TandemReader.reds "$host:$dir/r6/scripts/tandem_reader/"
-scp -q "$reader" "$host:$dir/red4ext/plugins/tandem_reader/"
-
 echo "== 2. that save with tandem"
-"$game" ensure host saves=off
+# Its own start, not `ensure`: a deploy would take the reader's script away.
+tandem_files >"$out/files.before"
+scp -q "$host:$plugin/tandem.ini" "$out/tandem.ini"
+tools/instance.sh role "$instance" off
+put_reader
+tools/instance.sh start "$instance"
+tools/instance.sh load "$instance"
 read_v with
 "$game" shot no-tandem-with >/dev/null && cp "$cache"/shots/no-tandem-with.png "$out/" || echo "  (no picture)"
-"$game" stop >/dev/null
+tools/instance.sh stop "$instance" >/dev/null
+remove_reader
 
 echo "== 3. the same save without tandem"
 tools/instance.sh without "$instance"
+put_reader
 export INSTANCE_WITHOUT_TANDEM=1
 tools/instance.sh start "$instance"
 tools/instance.sh load "$instance"
