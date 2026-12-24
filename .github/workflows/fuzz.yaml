@@ -164,7 +164,9 @@ jobs:
         # Eight shards on two runners: on the machine's clock the games
         # mostly wait, and the account runs 20 jobs at once. Shards 0 to 2
         # are pairs, 3 and 4 parties of three, 5 to 7 of four.
-        shards: ["0 1 3 5", "2 4 6 7"]
+        # The mix (sim.md) on a third: a release candidate's push, each night
+        # and by hand.
+        shards: ${{ fromJSON(github.event_name == 'pull_request' && '["0 1 3 5", "2 4 6 7"]' || '["0 1 3 5", "2 4 6 7", "mix0 mix1 mix2 mix3"]') }}
     steps:
       - uses: actions/download-artifact@v7
         timeout-minutes: 2
@@ -258,7 +260,7 @@ jobs:
         run: |
           shopt -s nullglob
           files=(fuzz-coverage/*.txt)
-          echo "$CLOCK clock: coverage: ${#files[@]} of 8 shards reported" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "$CLOCK clock: coverage: ${#files[@]} shards reported" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "${#files[@]}" = 0 ]; then
             echo "::error::no shard reported its coverage"
             exit 1
