@@ -1182,7 +1182,7 @@ public class TandemTraffic {
   // it is that car.
   private func TakesOver(vehicle: ref<VehicleObject>, id: EntityID) -> Bool {
     let entities = GameInstance.GetDynamicEntitySystem();
-    if entities.IsManaged(id) || ArrayContains(this.m_taken, id) || !this.StandsParked(vehicle, id) {
+    if entities.IsManaged(id) || ArrayContains(this.m_taken, id) || this.Leaves(id) || !this.StandsParked(vehicle, id) {
       return false;
     }
     let there = vehicle.GetWorldPosition();
@@ -1200,6 +1200,15 @@ public class TandemTraffic {
       }
     }
     return false;
+  }
+
+  // A vehicle of our world on its way out: asked of the engine (AskDespawn),
+  // or gone already while our list still holds it. Taken as a car's body, it
+  // left that car with none until the next check, which spawned one, for
+  // ours to be taken again (the bench, 2026-12-24: a row of parked cars
+  // without a body for 10 s).
+  private func Leaves(id: EntityID) -> Bool {
+    return ArrayContains(this.m_despawnAsked, id) || !IsDefined(TandemTraffic.Body(this.m_game, id));
   }
 
   // A vehicle of our world that stands parked: nobody at its wheel, still,
