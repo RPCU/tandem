@@ -224,6 +224,7 @@ public:
   // restore) and what is left to set of the record's items.
   vrecord::Snapshot &VActual() { return m_vactual; }
   vrecord::Fix &VFix() { return m_vfix; }
+  vrecord::Giving &VGiving() { return m_vgiving; }
   // The host's world applied this session: the leave is the trip home.
   bool &HostWorldUsed() { return m_hostWorldUsed; }
   // Story gates (docs/architecture/story.md, "Story gates"), game thread:
@@ -294,6 +295,7 @@ private:
   vrecord::Snapshot m_vloaded;
   vrecord::Snapshot m_vactual;
   vrecord::Fix m_vfix;
+  vrecord::Giving m_vgiving; // the giving under way: what it may still give
   bool m_hostWorldUsed{};
   std::int32_t m_gatesSent{-1};
   std::map<proto::PlayerId, std::uint8_t> m_gates;

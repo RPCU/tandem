@@ -72,9 +72,10 @@ proto::Vec3 Fade(const proto::Vec3 &offset, float seconds, float timeConstant, f
   return {offset.x * keep, offset.y * keep, offset.z * keep};
 }
 
-Track::Track(std::uint32_t sendRateHz)
+Track::Track(std::uint32_t sendRateHz, double delayGrow)
     // 15 ms + 1.5 send intervals: 65 ms at 30 Hz.
-    : m_baseUs(15'000 + 1'500'000 / std::max<std::uint32_t>(sendRateHz, 1)) {}
+    : m_baseUs(15'000 + 1'500'000 / std::max<std::uint32_t>(sendRateHz, 1)),
+      m_delayGrow(delayGrow) {}
 
 void Track::Push(const proto::PlayerState &stateIn, std::uint64_t arrivalHostUs, bool recovered) {
   // Drop what is older than what we have: newest wins on the state channel.
@@ -154,7 +155,7 @@ std::uint64_t Track::TargetDelayUs() const {
   const auto needed =
       static_cast<std::uint64_t>(std::max(0.0, m_transitUs) + m_intervalUs + lossExtra) +
       jitterExtra;
-  return std::min(std::max(base, needed), std::max(kMaxDelayUs, base));
+  return std::max(std::min(std::max(base, needed), std::max(kMaxDelayUs, base)), m_floorUs);
 }
 
 std::uint64_t Track::DelayUs() const {
@@ -199,7 +200,12 @@ View Track::At(std::uint64_t nowHostUs) {
     m_haveDelay = true;
   } else {
     const double elapsed = static_cast<double>(dt) * 1e6;
-    m_delayUs += std::clamp(target - m_delayUs, -elapsed * kDelayCatchUp, elapsed * kDelayGrow);
+    // Toward the target by a share of the gap (kDelaySettleUs), not the
+    // whole gap at the bounded pace: each state moves the target a little,
+    // and a delay that took each move in one frame drew the body that much
+    // faster or slower for that frame (6 % of a walk at 60 fps).
+    const double toward = (target - m_delayUs) * std::min(1.0, elapsed / kDelaySettleUs);
+    m_delayUs += std::clamp(toward, -elapsed * kDelayCatchUp, elapsed * m_delayGrow);
   }
   m_lastViewUs = nowHostUs;
   const auto delay = static_cast<std::uint64_t>(m_delayUs);
@@ -228,7 +234,17 @@ View Track::At(std::uint64_t nowHostUs) {
     const auto &b = m_samples[i + 1];
     const float span = Seconds(a.timeUs, b.timeUs);
     const float jump = Distance(a.state.position, b.state.position);
-    if (jump > kTeleportDistance && jump > kTeleportSpeed * span) {
+    // A teleport: faster than anyone moves, or (a silence between the two:
+    // a respawn, a fast travel, a stream back after a loading screen) metres
+    // more than the states' own velocities carry it over the span. Read by
+    // its speed alone, a respawn 200 m away after 5 s of silence was a walk
+    // at 40 m/s: drawn gliding into place with a sprint's animation.
+    const auto &va = a.state.velocity, &vb = b.state.velocity;
+    const proto::Vec3 carried{a.state.position.x + (va.x + vb.x) * 0.5f * span,
+                              a.state.position.y + (va.y + vb.y) * 0.5f * span,
+                              a.state.position.z + (va.z + vb.z) * 0.5f * span};
+    if (jump > kTeleportDistance &&
+        (jump > kTeleportSpeed * span || Distance(carried, b.state.position) > kTeleportDistance)) {
       // A teleport: where it was until then (b takes over once reached).
       view.position = a.state.position;
       view.yaw = YawOf(a.state.orientation);

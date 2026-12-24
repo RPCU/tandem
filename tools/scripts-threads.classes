@@ -29,6 +29,7 @@ CerberusComponent < ScriptableComponent < GameComponent < IComponent < IScriptab
 CerberusDetectionCombat < AIbehaviorconditionScript < AIBehaviorScriptBase < IScriptable
 CerberusDetectionOpticalCamo < AIbehaviorconditionScript < AIBehaviorScriptBase < IScriptable
 CerberusRangedKillTask < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
+ConsumeAction < BaseItemAction < BaseScriptableAction < DeviceAction < Event < IScriptable
 DamageSystem < IDamageSystem < IReplicatedGameSystem < IGameSystem < IScriptable
 DeathDecisions < HighLevelTransition < DefaultTransition < StateFunctor < IScriptable
 DeathDecisionsWithResurrection < HighLevelTransition < DefaultTransition < StateFunctor < IScriptable
@@ -159,6 +160,7 @@ UploadFromNPCToPlayerListener < QuickHackUploadListener < ActionUploadListener <
 VehicleComponent < ScriptableDeviceComponent < DeviceComponent < GameComponent < IComponent < IScriptable
 VehicleComponentPS < ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable
 VehicleObject < GameObject < GameEntity < Entity < IScriptable
+VehicleTransition < DefaultTransition < StateFunctor < IScriptable
 Vendor < IScriptable
 VendorDataManager < IScriptable
 VendorHubMenuGameController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable

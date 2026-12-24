@@ -110,4 +110,43 @@ bool StillHeld(bool held, float at, float now);
 // The car our own V is mounted to is teleported every other frame while a
 // body of ours waits to spawn (§13.141), unless that hold is off.
 bool RideTeleports(bool holdOff, std::int32_t waiting, std::int32_t frames);
+
+// The ride's frame (vehicles.md, "The ride's frame"): one mover a frame for
+// the car our V rides in, the early move (PreBuckets) or MoveBody
+// (PostBuckets), the early move deciding first. MoveBody's move is drawn the
+// next frame, the early move's the same frame: taken over at once, the car
+// made two frames' steps in one (36.7 m/s on the camera watch at each ride's
+// start, ride 71, 2026-12-23). The early move starts a frame behind, where
+// MoveBody's last move was going, and sheds that frame over kCatchUpS
+// (smoothstep: at 18 m/s and 30 fps, 3.6 m/s² at most). Handed back, the car
+// stands one frame (MoveBody's move lands the next): each hand-back is said.
+inline constexpr float kCatchUpS = 1.0f;
+struct CatchUp {
+  float t = kCatchUpS; // seconds since the takeover; kCatchUpS: caught up
+  // A frame of the early move: `continued` when it placed the car the frame
+  // before, `step` this frame's seconds. The share of a frame's step it
+  // draws the car behind its view: 1 at a takeover, 0 once caught up.
+  float Lag(bool continued, float step);
+};
+// Where to aim: `view` less `lag` of the way back to `before` (the view of
+// the frame before; at a takeover, MoveBody's last target).
+inline float Behind(float view, float before, float lag) { return view - lag * (view - before); }
+// Where the ride's car was last sent, by the early move or by MoveBody: a
+// takeover starts from it, and a view farther from it than kSnap is a jump
+// the early move does not carry. MoveBody's moves count for the car asked
+// for the early move and for the one the early move last sent, asked or
+// not: kept for the asked one only, a re-entry took the car over from
+// where the early move left it at the exit, 4.16 m back on a car that had
+// rolled on meanwhile (take 92, 2026-12-23).
+struct LastSent {
+  std::uint64_t hash = 0; // 0: none known
+  float at[3]{0.f, 0.f, 0.f};
+  float q[4]{0.f, 0.f, 0.f, 1.f}; // its orientation (i, j, k, r)
+  // The early move sent car `car` to `p`, `r`.
+  void Early(std::uint64_t car, const float p[3], const float r[4]);
+  // MoveBody sent car `car` to `p`, `r`; `asked` the car asked for the
+  // early move (0: none). False: not kept (another car).
+  bool Script(std::uint64_t car, std::uint64_t asked, const float p[3], const float r[4]);
+  bool Knows(std::uint64_t car) const { return car != 0 && car == hash; }
+};
 } // namespace tandem::moves

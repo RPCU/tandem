@@ -204,7 +204,10 @@ Audit (players, NPC proxies, cars; the jitter buffer; the clock), as found:
 - A still V's slow rate would have widened the delay.
 
 Fixes: the delay moves to its target at most 10 % slower or 3 % faster
-than real time (`Track::kDelayGrow`, `kDelayCatchUp`); the clock offset is
+than real time (`Track::kDelayGrow`, `kDelayCatchUp`), each view a share of
+the way (elapsed / `kDelaySettleUs`, 250 ms; 2026-12-23: taking each state's
+small move of the target at once had drawn a walk 6 % faster or slower for
+that frame); the clock offset is
 slewed at 50 µs a ms (`Endpoint::kClockSlew`; over 250 ms off it jumps);
 a correction after a guess fades out with a 0.1 s time constant
 (`Track::kBlendSeconds`; above 3 m, 5 m for a car, it is a snap: a
@@ -296,14 +299,36 @@ none; revives are checked on the reviver's side against a still body.
 - **Profiling** (`plugin/src/perf.hpp`): `TandemSystem.OnTick` marks its
   27 sections (`TandemNative.PerfMark`, the order of `kTickSections`; the
   tick's end apart: `degraded`, `command`, `join save`, `pilot`, `reset`,
-  `probes`); the
+  `probes`), and `TandemNpcs.Tick` its parts after `npcs`'s first (`npc
+share`, `npc follow`, `npc proxies`, `npc ledger`, `npc check`: a 101 ms
+  tick in `npcs` named no part, riderec2 2026-12-23), and inside `npc share`
+  its admissions (`npc admit`) and its once-a-second walk over the NPCs that
+  came into the world (`npc unlisted`), then `npc quiet`, `npc reborn`,
+  `npc around`, `npc budget`, its `ShareListed` calls (`npc listed`),
+  `npc holdback`, `npc sweep` and `npc send`, the round's own loop left in
+  `npc share`; inside `puppets` (the ride watch), `puppets check`,
+  `puppets street`, `puppets lights`, `puppets police`, `puppets trespass`
+  and `puppets wheels` (the second probe: 28 of 32 slow ticks in
+  `npc share` with no admission, pair-crowd-crossings 2026-12-23). A
+  section's time is summed per tick, its max a tick's. A test game
+  (`test = on`) logs each tick of 50 ms or more (`kSlowTickUs`, at most one
+  a second, at any log level): `perf: slow tick X ms, slowest section S Y
+ms; npc parts: …; admitted N of N tried, around N, attached N, known N, listed N, scaled N, sampled N; K slow tick(s) not
+logged before` (the counts `TandemNative.PerfNote` gave that tick, -1
+  none: no share round ran; `sampled` 1 for the 4 Hz animation sample, 2
+  for its 2 s full read); the
   movement controllers, the pose read and write hooks and the net thread's
-  passes are timed where they run; the deepest each queue was when taken
+  passes are timed where they run, and each log line written (`log write`:
+  RED4ext's logger, which writes `red4ext/logs/tandem-*.log`, and our own
+  `TANDEM_LOG` file with its lock's wait; every thread writes its lines
+  itself, the game thread too; timing our file alone read 0.3 us, as no
+  instance sets `TANDEM_LOG`); the deepest each queue was when taken
   (`Runtime::QueueReport`). Once a minute and on `cmd perf`: `perf: script
 tick M ms mean, X ms max, N/s; sections (ms a tick): …; native:
 controller U us x N/s (max …), pose read …, pose write …, net pass …;
 queues at most: …`, with `slowest: SECTION X ms` (the section of the
-  slowest tick: a freeze a few times a minute hides in the means).
+  slowest tick: a freeze a few times a minute hides in the means); `log
+write` follows `net pass` when a line was written.
 - **No file work on the game thread** (`plugin/src/file_work.hpp`): the
   command file (`tools/game.sh cmd`, looked for every 20 ms, in every game)
   and the test pilot's state (20 Hz) are read and written by a thread of

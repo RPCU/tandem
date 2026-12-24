@@ -20,6 +20,7 @@
 #include "engine/posestream.hpp"
 #include "engine/radio_song.hpp"
 #include "engine/rarity.hpp"
+#include "engine/record_watch.hpp"
 #include "engine/trace.hpp"
 #include "engine/weather.hpp"
 #include "file_work.hpp"
@@ -2408,6 +2409,12 @@ struct TandemNative : Red::IScriptable {
   }
   // tools/game.sh cmd threads, and a session's end: the hooks seen so far.
   static void ThreadsReport() { threads::Report(); }
+  // (test) The game thread: one more record for the record watch (a test
+  // game's counts of TweakDB records, engine/record_watch.hpp). 1 added, 0
+  // watched already, -1 the list full.
+  static std::int32_t WatchRecord(Red::TweakDBID record) {
+    return engine::WatchRecord(record.value);
+  }
   // Any thread: the game's loading screen shows (Loading.reds): the
   // watchdog and the observer take it as a pause (Runtime::NoteLoadingSign,
   // an atomic store).
@@ -2421,6 +2428,11 @@ struct TandemNative : Red::IScriptable {
   // The script tick's section `section` begins (perf.hpp kTickSections; 0:
   // the tick begins, -1: it ends).
   static void PerfMark(std::int32_t section) { Perf::Get().Mark(section); }
+  // A count for this tick (perf.hpp TickNote), named on a slow tick's line.
+  static void PerfNote(std::int32_t note, std::int32_t value) {
+    if (note >= 0)
+      Perf::Get().Note(static_cast<TickNote>(note), value);
+  }
   // tools/game.sh cmd perf: the frame cost, queues and traffic now.
   static void PerfReport() { Runtime::Get().RequestPerfReport(); }
   // Host: is guest `player`'s V within `limit` metres of our NPC `npc`, as
@@ -2940,9 +2952,11 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(OnGameThread);
   RTTI_METHOD(HookRan);
   RTTI_METHOD(ThreadsReport);
+  RTTI_METHOD(WatchRecord);
   RTTI_METHOD(LoadingSign);
   RTTI_METHOD(SkipSign);
   RTTI_METHOD(PerfMark);
+  RTTI_METHOD(PerfNote);
   RTTI_METHOD(PerfReport);
   RTTI_METHOD(InReach);
 });

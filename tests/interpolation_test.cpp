@@ -1,9 +1,12 @@
+#include "tandem/host_clock.hpp"
 #include "tandem/interpolation.hpp"
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <vector>
 
 using namespace tandem;
 using sync::Track;
@@ -79,6 +82,65 @@ TEST_CASE("past the last state it extrapolates briefly, then holds") {
         doctest::Approx(lastX + 3.f * Track::kExtrapolateUs / 1e6f).epsilon(1e-3));
 }
 
+TEST_CASE("a jump after a silence is put there, not walked; a move the velocities explain is") {
+  // Standing, then silent for `silenceUs` (a respawn, a fast travel, a
+  // loading screen), then standing (or moving on) `jump` metres along.
+  // States every `intervalUs` (a V's 30 a second, an NPC's 10).
+  const auto run = [](std::uint64_t silenceUs, float jump, float speed, float &worstBetween,
+                      float &worstSpeed, std::uint64_t intervalUs = kStep) {
+    Track track;
+    std::vector<proto::PlayerState> states;
+    for (std::uint32_t i = 1; i <= 30; ++i) {
+      auto s = StateAt(i, speed * static_cast<float>(i * intervalUs) / 1e6f, 0.f, speed);
+      s.timeUs = kStart + i * intervalUs;
+      states.push_back(s);
+    }
+    const float from = states.back().position.x;
+    for (std::uint32_t i = 31; i <= 60; ++i) {
+      auto s = StateAt(i, 0.f, 0.f, speed);
+      s.timeUs = kStart + i * intervalUs + silenceUs;
+      s.position.x = from + jump + speed * static_cast<float>((i - 31) * intervalUs) / 1e6f;
+      states.push_back(s);
+    }
+    worstBetween = 0.f;
+    worstSpeed = 0.f;
+    std::size_t heard = 0;
+    for (auto now = kStart + 20 * kStep; now < states.back().timeUs; now += 16'667) {
+      while (heard < states.size() && states[heard].timeUs + 20'000 <= now) {
+        track.Push(states[heard], states[heard].timeUs + 20'000);
+        ++heard;
+      }
+      const auto view = track.At(now);
+      REQUIRE(view.valid);
+      // How far inside the jump the body is drawn (0 at either end).
+      const float inside =
+          std::min(std::abs(view.position.x - from), std::abs(view.position.x - from - jump));
+      if (heard > 30 && std::abs(view.position.x - from) < std::abs(jump))
+        worstBetween = std::max(worstBetween, inside);
+      worstSpeed = std::max(worstSpeed, view.speed);
+    }
+  };
+  float between = 0.f, speed = 0.f;
+  // A respawn 200 m away after 5 s, and 40 m after 1 s: read by their speed
+  // alone (40 m/s), drawn gliding the last metres with a sprint's animation.
+  run(5'000'000, 200.f, 0.f, between, speed);
+  CHECK(between < 0.01f);
+  CHECK(speed < 0.5f);
+  run(1'000'000, 40.f, 0.f, between, speed);
+  CHECK(between < 0.01f);
+  CHECK(speed < 0.5f);
+  // A V in a car at 30 m/s silent for a second: where its velocity carries
+  // it, drawn on as before.
+  run(1'000'000, 30.f, 30.f, between, speed);
+  CHECK(speed > 25.f);
+  // An NPC walking at 10 states a second put 30 m on (respawned under its
+  // id) with one state lost: 200 ms apart, under 150 m/s, so it was drawn
+  // crossing them at 150 m/s, its animation's speed 100.
+  run(100'000, 30.f, 1.5f, between, speed, 100'000);
+  CHECK(between < 0.01f);
+  CHECK(speed < 2.f);
+}
+
 TEST_CASE("late and duplicate states are dropped") {
   Track track;
   track.Push(StateAt(5, 5.f), kStart + 5 * kStep);
@@ -145,4 +207,128 @@ TEST_CASE("turning across ±pi takes the short way") {
   const auto mid = kStart + kStep + kStep / 2 + track.DelayUs();
   const float yaw = track.At(mid).yaw;
   CHECK(std::abs(std::abs(yaw) - pi) < 0.05f);
+}
+
+namespace {
+// The same draws on every standard library.
+struct Lcg {
+  std::uint64_t state;
+  double Next() {
+    state = state * 6364136223846793005ULL + 1442695040888963407ULL;
+    return static_cast<double>(state >> 11) / 9007199254740992.0;
+  }
+  double In(double lo, double hi) { return lo + (hi - lo) * Next(); }
+};
+
+struct Wobble {
+  double worst{}, rms{}; // the drawn speed's change from frame to frame, m/s
+};
+
+// A body going along +X at `speed`, its owner's game at `ownerFps` and ours
+// at `ourFps`, each frame's step up to `uneven` off the mean (a share).
+// 0.4.0 (`atCall`): the owner's state stamped by its net thread as it sends
+// (2 to 12 ms after its game read it), and drawn at our clock read by each
+// call, 0 to 8 ms into our frame. Now: each side's moment is its clock read
+// as its engine frame begins (Runtime::NoteEngineFrame), the same for every
+// read of that frame, `startJitterMs` of spread in where that read falls.
+// States 20 to 40 ms on the way, drawn by sync::Track.
+Wobble Walked(bool atCall, double speed, double uneven, double ownerFps, double ourFps,
+              double startJitterMs) {
+  Lcg rng{7};
+  struct Sent {
+    std::uint64_t arrivalUs;
+    proto::PlayerState state;
+  };
+  const auto us = [](double seconds) { return static_cast<std::uint64_t>(seconds * 1e6); };
+  std::vector<Sent> sent;
+  double frame = 1.0, x = 0.0;
+  std::uint32_t seq = 0;
+  while (frame < 21.0) {
+    const auto readUs = us(frame + rng.In(0, atCall ? 8.0 : startJitterMs) / 1e3);
+    const auto sendUs = readUs + us(rng.In(0.002, 0.012));
+    proto::PlayerState state;
+    state.seq = ++seq;
+    state.timeUs = atCall ? sendUs : readUs;
+    state.position = {static_cast<float>(x), 0.f, 0.f};
+    state.orientation = sync::FromYaw(0.f);
+    state.velocity = {static_cast<float>(speed), 0.f, 0.f};
+    sent.push_back({sendUs + us(rng.In(0.020, 0.040)), state});
+    // Sent at 30 a second at most, as a V's state.
+    const double step = rng.In(1.0 - uneven, 1.0 + uneven) / ownerFps;
+    x += speed * step;
+    frame += step;
+  }
+  std::ranges::stable_sort(sent, {}, &Sent::arrivalUs);
+  Track track;
+  std::size_t heard = 0;
+  double at = 3.0, step = 1.0 / ourFps, lastX = 0.0, lastSpeed = 0.0, sum = 0.0;
+  int frames = 0, counted = 0;
+  Wobble wobble;
+  while (at < 19.0) {
+    const auto readUs = us(at + rng.In(0, atCall ? 8.0 : startJitterMs) / 1e3);
+    while (heard < sent.size() && sent[heard].arrivalUs <= readUs)
+      track.Push(sent[heard].state, sent[heard].arrivalUs), ++heard;
+    const auto view = track.At(readUs);
+    const double drawnSpeed = (view.position.x - lastX) / step;
+    if (at >= 4.0) { // after the first second
+      const double change = std::abs(drawnSpeed - lastSpeed);
+      wobble.worst = std::max(wobble.worst, change);
+      sum += change * change;
+      ++counted;
+    }
+    lastX = view.position.x;
+    lastSpeed = drawnSpeed;
+    ++frames;
+    step = rng.In(1.0 - uneven, 1.0 + uneven) / ourFps;
+    at += step;
+  }
+  wobble.rms = std::sqrt(sum / counted);
+  return wobble;
+}
+} // namespace
+
+TEST_CASE("a V running and an NPC walking, stamped and drawn at their frames' moments") {
+  // 0.4.0: a V's states stamped by the net thread as it sent them, and
+  // every body drawn at the clock read by the call: its speed changed from
+  // frame to frame by what those reads differed, not by the engine's steps.
+  // Read as each frame begins, the read's place in the frame spreads by
+  // what runs before it (other plugins, the loop): unmeasured yet, so
+  // 0.1, 0.25 and 1 ms. The bound, a share of the speed, rms and worst, is
+  // each spread's; 0.4.0 is outside every one.
+  struct Spread {
+    double ms, rms, worst;
+  };
+  for (const auto spread :
+       {Spread{0.1, 0.03, 0.1}, Spread{0.25, 0.05, 0.15}, Spread{1.0, 0.12, 0.3}}) {
+    double rms = 0.0, worst = 0.0;
+    for (const double ourFps : {20.0, 30.0, 60.0, 120.0}) {
+      for (const double ownerFps : {30.0, 60.0}) {
+        for (const double uneven : {0.02, 0.2}) {
+          for (const double speed : {6.0, 1.5}) {
+            CAPTURE(spread.ms);
+            CAPTURE(ourFps);
+            CAPTURE(ownerFps);
+            CAPTURE(uneven);
+            CAPTURE(speed);
+            const auto read = Walked(true, speed, uneven, ownerFps, ourFps, spread.ms);
+            const auto start = Walked(false, speed, uneven, ownerFps, ourFps, spread.ms);
+            const auto within = [speed, spread](const Wobble &w) {
+              return w.rms < spread.rms * speed && w.worst < spread.worst * speed;
+            };
+            CHECK(within(start));
+            CHECK_FALSE(within(read));
+            if (ourFps == 120.0)
+              MESSAGE(spread.ms << " ms spread, " << speed << " m/s, ours 120 fps, owner's "
+                                << ownerFps << ", frames " << uneven * 100 << " % uneven: rms "
+                                << start.rms << " (worst " << start.worst << "), 0.4.0 rms "
+                                << read.rms << " (worst " << read.worst << ")");
+            rms = std::max(rms, start.rms / speed);
+            worst = std::max(worst, start.worst / speed);
+          }
+        }
+      }
+    }
+    MESSAGE(spread.ms << " ms spread: at most rms " << rms * 100 << " % of the speed, worst "
+                      << worst * 100 << " %");
+  }
 }

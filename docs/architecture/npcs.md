@@ -159,7 +159,15 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   shared, and a guest held its own back, 2026-12-05; all within 60 m took
   every puppet slot, pair-glass 2026-12-06; a MaxTac trooper 4 m from the
   partner's V and 31 m from the host's was never listed, its blows on the
-  partner from no proxy, pair-arms 2026-12-06), announces each new one (`NpcSpawn`: a session id, record, appearance,
+  partner from no proxy, pair-arms 2026-12-06; one held between refreshes,
+  or a seated rider, once detached is the body its id has now, `Live`: the
+  street spawned npc 260 again under its id and both bodies were sampled
+  as one, its phone flickering, optics-46 2026-12-23; one of ours the
+  list drops between two refreshes is kept by `Sweep` the same way until
+  the next refresh holds it, never dropped and announced again under a new
+  number: Sasquatch killed by the test, unlisted 0.5 s at its phase's floor,
+  was npc 323 then 331, a second copy on the partner's game and its weak
+  spot scaled on the dying body, boss-220905 2026-12-23), announces each new one (`NpcSpawn`: a session id, record, appearance,
   transform), sends where all of them are (`NpcStates`) and which left
   (`NpcGone`). Its game changing one's look (Adam Smasher's stage, a look
   its behaviour sets) announces it again with the new look (`SayLook`):
@@ -221,7 +229,10 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   our own unshared ones with why, whether they are drawn and their
   entity, those the targeting query lacks among them; `--persist S` fails
   on an NPC one-sided in lists S seconds apart, `tools/street-compare.py`
-  the same for cars: `pair-crowd-same`). Two
+  the same for cars: `pair-crowd-same`; lists with the Vs over 150 m
+  apart, not linked, are not compared, `--link`: a night variant counted
+  its first 8 lists, the Vs 227 m apart, as 11 people one-sided, then 191
+  of 191 on both, 2026-12-23). Two
   instances at a Kabuki crossing, 2026-11-23: with the 60 m share, 14 to
   25 of 34 to 45 NPCs within 100 m of either V were on one screen only
   (each game's own crowd 60 to 100 m out, and the drivers below); with
@@ -421,7 +432,11 @@ paid as the game pays its own`), every other its assist (`Npcs.reds`
   proxy gets while it is assembled (its record watched at `Entity/Extract`
   before each body of ours is spawned: `SpawnProxy`, and `Rebody`, whose
   new body starts out of any workspot; a hand-over's body of the game's own
-  has none, and stands until it is rebodied, pair-world 2026-12-05): the host's resource is written into
+  has none, and stands until it is rebodied, pair-world 2026-12-05; one
+  already seated in the game's own workspot stays in it as the game plays
+  it, never jumped to its owner's entry, which took it out within a tick,
+  ride 27 2026-12-23; one the game lets go follows its owner, no fallback,
+  `TandemSpot.own`, `pair-seated-handover`): the host's resource is written into
   it (by RTTI name), it is placed where the proxy stands, the proxy is put
   in it (`PlayNpcInWorkspot`) and jumped to the host's entry; meanwhile
   the controller keeps still (`HoldPuppet`). It goes in only once the

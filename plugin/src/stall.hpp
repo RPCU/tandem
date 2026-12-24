@@ -6,7 +6,8 @@
 // (2026-11-21: a guest's join froze the game, its net thread and its log at
 // once, no watchdog line). A thread of its own watches the net thread, which
 // never rests 5 s: it shares no lock with the game, the net thread or the
-// logger (atomics only), and writes `stall.log` beside tandem.ini with Win32
+// logger (atomics only), and writes `stall.log` beside tandem.ini (the last
+// run's kept as stall.prev.log) with Win32
 // calls alone: how long each thread has been silent, the net thread's last
 // step, then the net thread's and the game threads' stacks (module+offset:
 // tandem.pdb, tools/re/addr.py).

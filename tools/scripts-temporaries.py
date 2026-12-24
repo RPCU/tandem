@@ -17,7 +17,15 @@ either. Refused here:
 - a field of a struct a call returned: `GetWorldPosition().X`,
   `TandemNative.SessionStatus().role` (the callee's declared return type is
   looked up in our scripts, the vanilla dump when it is there, and the
-  math structs).
+  math structs);
+- a call's result, a cast or any other expression passed to a
+  `script_ref<>` parameter of a struct, an array or a handle:
+  `EntityID.ToHash(npc.GetEntityID())` hashed some other EntityID, so the
+  NPC share's look-up found none of the NPCs it knew and admitted every one
+  as new on every round (share-even, 2026-12-23). redscript 1.0 refuses
+  exactly these (a temporary String, CName, TweakDBID or number is copied
+  and passes). Declarations: our scripts, the vanilla dump and Codeware's
+  scripts when they are cached, and REFS for CI.
 
 Put the value in a local first: `let tags = record.GameplayTags();`.
 A field of a class a call returned (`GetAllBlackboardDefs().UIGameData`)
@@ -32,6 +40,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 VANILLA = Path.home() / ".cache/tandem/ref/gamescripts/vanilla/final.reds"
+CODEWARE = Path.home() / ".cache/tandem/ref/codeware/scripts"
+# Codeware's natives with a struct script_ref we call, for CI (no cache):
+# (name, arity) -> the positions of such parameters.
+REFS = {("ToHash", 1): {0}}
+# A temporary of these types passes a script_ref (redscript 1.0 copies it).
+PLAIN = {"Bool", "Int8", "Int16", "Int32", "Int64", "Uint8", "Uint16", "Uint32", "Uint64",
+         "Float", "Double", "String", "CName", "TweakDBID", "ResRef", "redResourceReferenceScriptToken",
+         "LocalizationString"}
+DECLARATION = re.compile(r"\bfunc\s+(\w+)\s*\(([^()]*)\)")
+ENUM = re.compile(r"^\s*(?:(?:public|private|protected|importonly|native)\s+)*enum\s+(\w+)", re.M)
+REF = re.compile(r"script_ref\s*<\s*(.+)>\s*$")
+CALLED = re.compile(r"(?<![\w.]func )(?<!func )\b(\w+)\s*\(")
 INTRINSICS = ("ArraySize", "ArrayContains", "ArrayCount", "ArrayFindFirst",
               "ArrayFindLast", "ArrayLast", "ArrayPop")
 MATH = {"Vector2", "Vector3", "Vector4", "Quaternion", "EulerAngles", "WorldPosition",
@@ -100,6 +120,48 @@ def first_argument(code: str, start: int) -> str:
     return code[start + 1:]
 
 
+def arguments(code: str, start: int) -> list:
+    """The texts of the arguments of the call whose '(' is at start."""
+    depth, i, begin, found = 0, start, start + 1, []
+    while i < len(code):
+        c = code[i]
+        if c in "([":
+            depth += 1
+        elif c in ")]":
+            depth -= 1
+            if depth == 0:
+                found.append(code[begin:i])
+                break
+        elif c == "," and depth == 1:
+            found.append(code[begin:i])
+            begin = i + 1
+        i += 1
+    return [a for a in found if a.strip()]
+
+
+def struct_refs(texts: list) -> dict:
+    """(name, arity) -> positions where every declaration takes a script_ref
+    of a type a temporary cannot pass (not PLAIN, not an enum)."""
+    enums = set()
+    for text in texts:
+        enums.update(ENUM.findall(text))
+    refs = {}
+    for text in texts:
+        for name, params in DECLARATION.findall(text):
+            kinds = [p.split(":", 1)[-1].strip() for p in re.split(r",(?![^<]*>)", params)
+                     if p.strip()]
+            positions = set()
+            for i, kind in enumerate(kinds):
+                m = REF.match(kind)
+                if m and m.group(1).strip() not in PLAIN | enums:
+                    positions.add(i)
+            key = (name, len(kinds))
+            refs[key] = positions if key not in refs else refs[key] & positions
+    for key, positions in REFS.items():
+        refs.setdefault(key, positions)
+    return refs
+
+
 def main() -> int:
     directory = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "scripts/tandem"
     files = sorted(directory.rglob("*.reds"))
@@ -109,6 +171,10 @@ def main() -> int:
     texts = list(sources.values())
     if VANILLA.exists():
         texts.append(VANILLA.read_text(errors="replace"))
+    declared = list(texts)
+    if CODEWARE.exists():
+        declared += [path.read_text(errors="replace") for path in CODEWARE.rglob("*.reds")]
+    refs = struct_refs(declared)
     for text in texts:
         structs.update(STRUCT.findall(text))
         for name, kind in FUNC.findall(text):
@@ -133,6 +199,14 @@ def main() -> int:
                 print(f"{path}:{line_of(m.start())}: {name}(...).{field} reads a field of a "
                       f"returned struct: put it in a local first", file=sys.stderr)
                 found += 1
+        for m in CALLED.finditer(code):
+            given = arguments(code, m.end() - 1)
+            for i in sorted(refs.get((m.group(1), len(given)), ())):
+                argument = given[i].strip()
+                if not VARIABLE.match(argument):
+                    print(f"{path}:{line_of(m.start())}: {m.group(1)}({argument}) passes a "
+                          f"temporary to a script_ref: put it in a local first", file=sys.stderr)
+                    found += 1
     if found:
         print(f"scripts-temporaries: {found} temporary read(s)", file=sys.stderr)
     return 1 if found else 0

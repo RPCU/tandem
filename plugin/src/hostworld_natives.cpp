@@ -12,6 +12,7 @@
 #include "engine/quests.hpp"
 #include "engine/worldstate.hpp"
 #include "log.hpp"
+#include "perf.hpp"
 #include "runtime.hpp"
 #include "story.hpp"
 
@@ -19,6 +20,7 @@
 #include "tandem/hostworld.hpp"
 #include "tandem/progress.hpp"
 #include "tandem/vrecord.hpp"
+#include "tandem/vrecord_writer.hpp"
 
 #include <RedLib.hpp>
 
@@ -120,9 +122,15 @@ std::vector<std::string> RecordFiles() {
 }
 } // namespace
 
-// The record written by the leave's Home mode before our save is loaded (or
-// the game exits): progress_natives.cpp LeaveTick.
+// The record in hand posted to the writer's thread (the 5 s writes); false:
+// no record in force, or no folder for it.
 bool WriteVRecordFile();
+// The same, waited for (at most `limit`): home, a leave, a save that applied
+// the record (progress_natives.cpp LeaveTick). False: not written in time
+// (registered: `v record unwritten`) or failed.
+bool WriteVRecordFileNow(std::chrono::milliseconds limit);
+// How long a waited write may take: a 233 KB record took well under it.
+constexpr std::chrono::milliseconds kVRecordWait{3000};
 
 struct TandemWorldOverlay : Red::IScriptable {
   // ---- the catalogue ----
@@ -434,6 +442,11 @@ struct TandemWorldOverlay : Red::IScriptable {
     if (auto *s = SnapshotOf(which))
       s->boosts[stat] = value;
   }
+  // How many of a kind (vrecord::Used) V used for good, counted.
+  static void SnapUsed(std::int32_t which, std::int32_t kind, std::int32_t count) {
+    if (auto *s = SnapshotOf(which); s && count > 0)
+      s->used[kind] = count;
+  }
   static void SnapRecipe(std::int32_t which, Red::TweakDBID recipe) {
     if (auto *s = SnapshotOf(which))
       s->recipes.insert(IdOf(recipe));
@@ -592,6 +605,8 @@ struct TandemWorldOverlay : Red::IScriptable {
     return InRange(index, ledger.size()) ? Text(ledger[index]) : Text("");
   }
   static bool RecordWrite() { return WriteVRecordFile(); }
+  // Written before the script goes on (a leave: VRecord.reds WriteWhole).
+  static bool RecordWriteNow() { return WriteVRecordFileNow(kVRecordWait); }
   // Read at a load (after SaveStamps): every record not applied waits for
   // its V; an applied one, and one the loaded save took already (the game
   // ended between the save and the mark), is removed.
@@ -707,7 +722,9 @@ struct TandemWorldOverlay : Red::IScriptable {
       return false;
     hand.owing = false;
     hand.record.applied = true;
-    const auto written = RecordWrite();
+    // Waited for: a crash after the save must not find the record unmarked
+    // (its gains given again).
+    const auto written = WriteVRecordFileNow(kVRecordWait);
     hand = {};
     Story::Get().VLockersCarried().clear();
     return written;
@@ -715,9 +732,12 @@ struct TandemWorldOverlay : Red::IScriptable {
   // ---- the items' restore, round by round (vrecord::Restore) ----
   // What is left to set: the record's V now against the V as it stands
   // (snapshot 3, read just before); answers how many steps.
-  static std::int32_t FixTake() {
+  // `first`: a giving's first round (its count of what it may give anew).
+  static std::int32_t FixTake(bool first) {
     auto &story = Story::Get();
-    story.VFix() = vrecord::RestoreFor(story.VHand(), story.VActual());
+    if (first)
+      story.VGiving() = {};
+    story.VFix() = vrecord::RestoreRound(story.VHand(), story.VActual(), story.VGiving());
     return static_cast<std::int32_t>(story.VFix().Size());
   }
   // The development's steps: a name and a number each (XP to add, the
@@ -827,6 +847,22 @@ struct TandemWorldOverlay : Red::IScriptable {
     const auto *e = At(Story::Get().VFix().boosts, index);
     return e ? e->second : 0.0f;
   }
+  // How many of a kind to use for V (0: none).
+  static std::int32_t FixUsed(std::int32_t kind) {
+    const auto &used = Story::Get().VFix().used;
+    const auto it = used.find(kind);
+    return it == used.end() ? 0 : it->second;
+  }
+  // Copies the last round did not give again (vrecord::GiveOnce).
+  static std::int32_t FixAgain() { return Story::Get().VFix().again; }
+  // A food's step from the save's counter: the index of its list, and the
+  // counter after it.
+  static std::int32_t FoodIndex(std::int32_t counter, std::int32_t steps) {
+    return vrecord::EatFood(counter, steps).index;
+  }
+  static std::int32_t FoodCounter(std::int32_t counter, std::int32_t steps) {
+    return vrecord::EatFood(counter, steps).counter;
+  }
   static std::int32_t FixSlotCount() {
     return static_cast<std::int32_t>(Story::Get().VFix().loadout.size());
   }
@@ -847,87 +883,123 @@ struct TandemWorldOverlay : Red::IScriptable {
   RTTI_IMPL_TYPEINFO(TandemWorldOverlay);
   RTTI_IMPL_ALLOCATOR();
 };
-// Written beside tandem.ini (a pending record: applied false).
-// The record in hand, to its own file (none: no session's record and none
-// being given, nothing to write).
-bool WriteVRecordFile() {
+namespace {
+// The writes' thread (tandem/vrecord_writer.hpp): made at the first write,
+// stopped at the unload (StopVRecordWriter). Game thread only. Never
+// destroyed: a thread joined by a static's destructor, under the loader's
+// lock at the DLL's detach, could wait forever.
+vrecord::Writer *g_writer = nullptr;
+// The newest post: its number, file and record, put on the shelf once its
+// write is reported (vrecord::Put, as the write used to before returning).
+struct Posted {
+  std::uint64_t seq = 0;
+  std::string file;
+  vrecord::Record record;
+};
+Posted g_posted;
+// The writes' failures in a row: said at the first and when the reason
+// changes, the state held until a write is made (`v record unwritten`).
+std::string g_failing;
+std::uint32_t g_failures = 0;
+std::string g_said; // the file whose first write was said
+
+void Failed(const std::string &file, const std::string &failed) {
+  ++g_failures;
+  if (failed != g_failing) {
+    g_failing = failed;
+    log::Warn("home: our V's record {} could not be written ({}); the file keeps its last write",
+              file, failed);
+  }
+  Degradations::Get().Start("v record unwritten", std::format("{}: {}", file, failed));
+}
+
+// What the writer's thread did since the last call, said as the write used
+// to say it (game thread).
+void ReportVRecordWrites() {
+  if (!g_writer)
+    return;
+  auto &story = Story::Get();
+  for (const auto &result : g_writer->TakeResults()) {
+    Perf::Get().Add(Work::VRecordWrite, result.us);
+    const auto file = result.path.filename().string();
+    if (!result.notKept.empty())
+      log::Warn("home: {}: its last-good copy not kept ({}): written on", log::Shown(result.path),
+                result.notKept);
+    if (!result.failed.empty()) {
+      Failed(file, result.failed);
+      continue;
+    }
+    if (g_failures > 0) {
+      log::Info("home: our V's record {} written again after {} failed write(s)", file, g_failures);
+      Degradations::Get().End("v record unwritten");
+      g_failures = 0;
+      g_failing.clear();
+    }
+    if (g_said != file) {
+      g_said = file;
+      log::Info("home: our V's record {} written ({} bytes; each write beside it, then renamed, "
+                "the one before kept as .bak; off the game thread, {:.1f} ms)",
+                file, result.bytes, static_cast<double>(result.us) / 1000.0);
+    }
+    if (result.seq == g_posted.seq)
+      vrecord::Put(story.VShelf(), g_posted.file, g_posted.record);
+  }
+}
+
+// The record in hand posted: its number, 0 when not (none in force, no
+// folder: said).
+std::uint64_t PostVRecord() {
+  ReportVRecordWrites();
   auto &story = Story::Get();
   if (story.VRecordFile().empty())
-    return false; // no record in force: nothing to write
-  // The write's failures in a row: said at the first and when the reason
-  // changes, the state held until a write is made (`v record unwritten`).
-  static std::string failing;
-  static std::uint32_t failures = 0;
-  static std::string said; // the file whose first write was said
+    return 0; // no record in force: nothing to write
   const auto &dir = Runtime::Get().config.vrecordDir;
-  const auto path = dir / story.VRecordFile();
-  const auto copy = std::filesystem::path(path).concat(".bak");
-  const auto aside = std::filesystem::path(path).concat(".new");
-  const auto text = vrecord::Write(story.VRecord());
-  std::string failed;
-  if (dir.empty())
-    failed = "no folder for it (tandem.ini's is not known)";
-  // The steps in the order the rule gives (vrecord::kWriteSteps): a kill at
-  // any moment leaves a record whole on disk.
-  for (const auto step : vrecord::kWriteSteps) {
-    if (!failed.empty())
-      break;
-    std::error_code ec;
-    switch (step) {
-    case vrecord::WriteStep::KeepLastGood:
-      // (The first write has nothing to keep. One not kept leaves the file
-      // as it stands, still whole: the write goes on, said.)
-      if (std::filesystem::exists(path, ec) &&
-          !std::filesystem::copy_file(path, copy, std::filesystem::copy_options::overwrite_existing,
-                                      ec))
-        log::Warn("home: {}: its last-good copy not kept ({}): written on", log::Shown(path),
-                  ec ? ec.message() : std::string("not copied"));
-      break;
-    case vrecord::WriteStep::WriteAside: {
-      std::ofstream out(aside, std::ios::binary | std::ios::trunc);
-      out.write(text.data(), static_cast<std::streamsize>(text.size()));
-      out.flush();
-      if (!out)
-        failed =
-            std::format("{}: {} not written", vrecord::NameOf(step), log::Shown(aside.filename()));
-      break;
-    }
-    case vrecord::WriteStep::PutInPlace:
-      std::filesystem::rename(aside, path, ec);
-      if (ec)
-        failed = std::format("{}: {}", vrecord::NameOf(step), ec.message());
-      break;
-    }
+  if (dir.empty()) {
+    Failed(story.VRecordFile(), "no folder for it (tandem.ini's is not known)");
+    return 0;
   }
-  if (!failed.empty()) {
-    std::error_code ignored;
-    std::filesystem::remove(aside, ignored);
-    ++failures;
-    if (failed != failing) {
-      failing = failed;
-      log::Warn("home: our V's record {} could not be written ({}); the file keeps its last "
-                "write",
-                log::Shown(path), failed);
-    }
-    Degradations::Get().Start("v record unwritten",
-                              std::format("{}: {}", story.VRecordFile(), failed));
+  std::string text;
+  {
+    Perf::Scope timed(Work::VRecordText);
+    text = vrecord::Write(story.VRecord());
+  }
+  if (!g_writer)
+    g_writer = new vrecord::Writer();
+  const auto seq = g_writer->Post(dir / story.VRecordFile(), std::move(text));
+  if (seq)
+    g_posted = {.seq = seq, .file = story.VRecordFile(), .record = story.VRecord()};
+  return seq;
+}
+} // namespace
+
+// Beside tandem.ini (a pending record: applied false). The record in hand,
+// to its own file (none: no session's record and none being given, nothing
+// to write), by the writer's thread: its steps in vrecord::kWriteSteps'
+// order, so a kill at any moment leaves a record whole on disk; a text not
+// begun when a newer comes is dropped, never the newest.
+bool WriteVRecordFile() { return PostVRecord() != 0; }
+
+bool WriteVRecordFileNow(std::chrono::milliseconds limit) {
+  const auto seq = PostVRecord();
+  if (!seq)
+    return false;
+  const auto result = g_writer->Wait(seq, limit);
+  ReportVRecordWrites();
+  if (!result) {
+    Failed(g_posted.file, std::format("not written within {} ms", limit.count()));
     return false;
   }
-  if (failures > 0) {
-    log::Info("home: our V's record {} written again after {} failed write(s)", story.VRecordFile(),
-              failures);
-    Degradations::Get().End("v record unwritten");
-    failures = 0;
-    failing.clear();
-  }
-  if (said != story.VRecordFile()) {
-    said = story.VRecordFile();
-    log::Info("home: our V's record {} written ({} bytes; each write beside it, then renamed, the "
-              "one before kept as .bak)",
-              said, text.size());
-  }
-  vrecord::Put(story.VShelf(), story.VRecordFile(), story.VRecord());
-  return true;
+  return result->failed.empty();
+}
+
+// At the unload (main.cpp): what waits written, at most kVRecordWait.
+void StopVRecordWriter() {
+  if (!g_writer)
+    return;
+  if (!g_writer->Stop(kVRecordWait))
+    log::Warn("home: our V's record {} not written within {} ms of the exit", g_posted.file,
+              kVRecordWait.count());
+  ReportVRecordWrites();
 }
 } // namespace tandem::plugin
 
@@ -992,6 +1064,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(SnapPoints);
   RTTI_METHOD(SnapVehicle);
   RTTI_METHOD(SnapBoost);
+  RTTI_METHOD(SnapUsed);
   RTTI_METHOD(SnapRecipe);
   RTTI_METHOD(SnapSlot);
   RTTI_METHOD(SnapPerk);
@@ -1008,6 +1081,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(RecordLedgerCount);
   RTTI_METHOD(RecordLedgerLine);
   RTTI_METHOD(RecordWrite);
+  RTTI_METHOD(RecordWriteNow);
   RTTI_METHOD(OwnBagsAnew);
   RTTI_METHOD(RecordLockerClear);
   RTTI_METHOD(RecordLocker);
@@ -1051,6 +1125,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(FixBoostCount);
   RTTI_METHOD(FixBoostStat);
   RTTI_METHOD(FixBoostValue);
+  RTTI_METHOD(FixUsed);
+  RTTI_METHOD(FixAgain);
+  RTTI_METHOD(FoodIndex);
+  RTTI_METHOD(FoodCounter);
   RTTI_METHOD(FixSlotCount);
   RTTI_METHOD(FixSlotName);
   RTTI_METHOD(FixSlotRecord);
