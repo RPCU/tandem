@@ -36,6 +36,88 @@ const std::vector<std::vector<std::string_view>> &Pieces() {
   return s_pieces;
 }
 constexpr std::size_t kJacket = 1;
+
+constexpr LookPart kWoman[] = {
+    {"base\\characters\\head\\player_base_heads\\appearances\\head\\ht_000__basehead.app",
+     "female_ht_000__basehead"},
+    {"base\\characters\\head\\player_base_heads\\appearances\\head\\h0_000__basehead_d05.app",
+     "h0_000_pwa__basehead__05_bl_espresso"},
+    {"ep1\\characters\\head\\player_base_heads\\appearances\\head\\face_rig\\h0_000__basehead_face_"
+     "rig_ep1.app",
+     "h0_000_pwa__basehead__face_rig"},
+    {"archive_xl\\characters\\head\\player_base_heads\\appearances\\head\\hel_000_pwa__basehead."
+     "app",
+     "female__05_brown_liquorice"},
+    {"archive_xl\\characters\\head\\player_base_heads\\appearances\\head\\he_000_pwa__basehead.app",
+     "he_000_pwa__basehead__09_blood_gradient_yellow"},
+    {"archive_xl\\characters\\head\\player_base_heads\\appearances\\head\\eyebrows\\heb_000_pwa__"
+     "basehead_02.app",
+     "female__05_brown_liquorice"},
+    {"base\\characters\\head\\player_base_heads\\appearances\\head\\hx_000__cyberware.app",
+     "hx_000_pwa__cyberware_07__05_bl_espresso"},
+    {"base\\characters\\head\\player_base_heads\\appearances\\head\\makeup_eyes\\hx_000__basehead_"
+     "makeup_eyes_01.app",
+     "hx_000_pwa__basehead_makeup_eyes__02_blue"},
+    {"base\\characters\\head\\player_base_heads\\appearances\\head\\piercings\\i0_000__earring_11."
+     "app",
+     "i0_000_pwa__earring__01_silver"},
+    {"base\\characters\\head\\player_base_heads\\appearances\\hairs\\hh_026_pwa__hairs_083_bulb_01."
+     "app",
+     "17_blue_steel"},
+    {"base\\characters\\common\\player_base_bodies\\appearances\\t0_000_base__full.app",
+     "t0_000_pwa_base__05_bl_espresso"},
+    {"base\\characters\\common\\player_base_bodies\\appearances\\l0_000_base__full.app",
+     "l0_000_pwa_base__05_bl_espresso"},
+    {"base\\characters\\common\\player_base_bodies\\appearances\\l0_000_base__cs_flat.app",
+     "l0_000_pwa_base__05_bl_espresso"},
+    {"base\\characters\\common\\player_base_bodies\\appearances\\a0_000_base__full.app",
+     "a0_000_pwa_base__05_bl_espresso"},
+    {"base\\characters\\common\\player_base_bodies\\appearances\\a0_000_base__nails.app",
+     "a0_000_pwa_base__nails_02_fire__multilayer"},
+    {"base\\characters\\common\\player_base_bodies\\appearances\\arms\\a0_000_holstered_data.app",
+     "holstered_arms_data_female"},
+};
+constexpr LookPart kMan[] = {
+    {"base\\characters\\head\\player_base_heads\\appearances\\head\\ht_000__basehead.app",
+     "male_ht_000__basehead"},
+    {"base\\characters\\head\\player_base_heads\\appearances\\head\\h0_000__basehead_d04.app",
+     "h0_000_pma__basehead__01_ca_pale_00_warm_ivory"},
+    {"ep1\\characters\\head\\player_base_heads\\appearances\\head\\face_rig\\h0_000__basehead_face_"
+     "rig_ep1.app",
+     "h0_000_pma__basehead__face_rig"},
+    {"archive_xl\\characters\\head\\player_base_heads\\appearances\\head\\hel_000_pma__basehead."
+     "app",
+     "male__05_brown_liquorice"},
+    {"archive_xl\\characters\\head\\player_base_heads\\appearances\\head\\he_000_pma__basehead.app",
+     "he_000_pma__basehead__09_blood_gradient_yellow"},
+    {"archive_xl\\characters\\head\\player_base_heads\\appearances\\head\\eyebrows\\heb_000_pma__"
+     "basehead_07.app",
+     "male__05_brown_liquorice"},
+    {"base\\characters\\head\\player_base_heads\\appearances\\head\\hx_000__cyberware.app",
+     "hx_000_pma__cyberware_07__01_ca_pale_00_warm_ivory"},
+    {"base\\characters\\head\\player_base_heads\\appearances\\hairs\\hh_010_pma__hairs_037.app",
+     "05_brown_liquorice"},
+    {"base\\characters\\common\\player_base_bodies\\appearances\\t0_000_base__full.app",
+     "t0_000_pma_base__01_ca_pale_00_warm_ivory"},
+    {"base\\characters\\common\\player_base_bodies\\appearances\\a0_000_base__full.app",
+     "a0_000_pma_base__01_ca_pale_00_warm_ivory"},
+    {"base\\characters\\common\\player_base_bodies\\appearances\\a0_000_base__nails.app",
+     "a0_000_pma_base__nails_beige"},
+    {"base\\characters\\common\\player_base_bodies\\appearances\\arms\\personal_link\\a0_000_"
+     "holstered_personal_link.app",
+     "male_a0_000_personal_link"},
+    {"base\\characters\\common\\player_base_bodies\\appearances\\arms\\a0_000_holstered_data.app",
+     "holstered_arms_data_male"},
+};
+
+// FNV-1a 64, the game's hash of a name and (of names already in its lower
+// case and backslashes, as above) of a resource path.
+std::uint64_t Hash(std::string_view text) {
+  std::uint64_t hash = 0xCBF29CE484222325;
+  for (const unsigned char c : text)
+    hash = (hash ^ c) * 0x100000001B3;
+  return hash;
+}
 } // namespace
 
 std::filesystem::path LookKeysDir(const std::string &option) {
@@ -64,6 +146,24 @@ std::vector<proto::AppearanceKey> LoadLookKeys(const std::filesystem::path &file
   }
   if (keys.size() > proto::kMaxAppearanceKeys)
     keys.resize(proto::kMaxAppearanceKeys);
+  return keys;
+}
+
+std::span<const LookPart> StockLook(proto::Body body) {
+  if (body == proto::Body::Male)
+    return kMan;
+  return kWoman;
+}
+
+proto::AppearanceKey KeyOf(const LookPart &part) {
+  return {Hash(part.resource), Hash(part.appearance)};
+}
+
+std::vector<proto::AppearanceKey> LookKeysOf(const std::string &option, proto::Body body) {
+  auto keys = LoadLookKeys(LookKeysFile(LookKeysDir(option), body));
+  if (keys.empty() && option.empty())
+    for (const auto &part : StockLook(body))
+      keys.push_back(KeyOf(part));
   return keys;
 }
 

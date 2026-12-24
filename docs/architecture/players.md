@@ -94,7 +94,9 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   (`puppets::DressStep`; then shown as it is, `clothes late`), and shown at
   once when seated, down, hit or firing. The mock
   player's random look wears a real V body: the keys of every look it hears
-  are kept per body (`~/.cache/tandem/looks/{female,male}.keys`,
+  are kept per body, and one never heard is the creator's own
+  ([`testing.md`](testing.md), "A mock's body";
+  `~/.cache/tandem/looks/{female,male}.keys`,
   `--look-keys DIR`). Hiding hides every mesh of the body and of its item
   entities together, after the reason's delay; no fade is drawn (the call
   taken for one is the animation system's forced visibility: research

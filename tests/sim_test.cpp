@@ -1117,3 +1117,44 @@ TEST_CASE("sim look: the saved body keys, male by default") {
   CHECK(sim::ClothesNames(look).find("Items.") == 0);
   std::filesystem::remove_all(dir);
 }
+
+// The mock's own V of each body, as the game's creator starts one: whole,
+// and nothing of the other's (partner-woman; a man's head on a woman's body,
+// soak-guest 2026-12-22).
+TEST_CASE("sim look: a woman's V and a man's share no part") {
+  const auto woman = sim::StockLook(proto::Body::Female);
+  const auto man = sim::StockLook(proto::Body::Male);
+  CHECK(woman.size() == 16);
+  CHECK(man.size() == 13);
+  for (const auto &hers : woman) {
+    CAPTURE(hers.appearance);
+    CHECK(hers.appearance.find("pma") == std::string_view::npos);
+    CHECK(hers.resource.find("pma") == std::string_view::npos);
+    for (const auto &his : man)
+      CHECK(sim::KeyOf(hers) != sim::KeyOf(his));
+  }
+  for (const auto &his : man) {
+    CHECK(his.appearance.find("pwa") == std::string_view::npos);
+    CHECK(his.appearance.find("female") == std::string_view::npos);
+  }
+  // The head, the body and the arms, each of its own.
+  for (const std::string_view part : {"h0_000_pwa", "t0_000_pwa", "a0_000_pwa"})
+    CHECK(std::ranges::any_of(woman,
+                              [&](const auto &hers) { return hers.appearance.starts_with(part); }));
+  // The game's own hashes: the face rig's key, as a real man's V sent it.
+  CHECK(sim::KeyOf(man[2]) == proto::AppearanceKey{0xc2c5694529df1f96ull, 0x187347ae5788bac0ull});
+}
+
+TEST_CASE("sim look: the keys of the body asked for, never the other's") {
+  const auto dir = std::filesystem::temp_directory_path() /
+                   std::format("tandem-looks-test-{}", std::random_device{}());
+  std::filesystem::create_directories(dir);
+  std::ofstream(sim::LookKeysFile(dir, proto::Body::Male)) << "0000000000000001 0000000000000002\n";
+  // A directory of the caller's own: what it holds, else none.
+  CHECK(sim::LookKeysOf(dir.string(), proto::Body::Female).empty());
+  CHECK(sim::LookKeysOf(dir.string(), proto::Body::Male).size() == 1);
+  std::filesystem::remove_all(dir);
+  // None said: a whole look, either body's.
+  CHECK(sim::LookKeysOf("", proto::Body::Female).size() >= 10);
+  CHECK(sim::LookKeysOf("", proto::Body::Male).size() >= 10);
+}
