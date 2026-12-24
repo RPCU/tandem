@@ -1563,11 +1563,17 @@ public class TandemNpcs {
     if held.IsDead() || ArrayContains(this.m_lentIds, id) || TandemVisibility.PlaysNow(held) || !NPCPuppet.IsInCombat(held) {
       return;
     }
+    // Its time ran for a scene, as it should: stopped again, no fallback. In
+    // combat with its time stopped, or once more, it is.
+    if TandemVisibility.BackToRest(held as NPCPuppet) {
+      return;
+    }
+    let doing = TandemVisibility.Doing(held);
     TandemProxies.Pacify(held);
     TandemProxies.OutOfFight(held);
     if !ArrayContains(this.m_heldActs, id) {
       ArrayPush(this.m_heldActs, id);
-      TandemDegraded.Fallback("held back acts", s"our own \(TandemNames.Of(held.GetRecordID())) (\(EntityID.ToDebugString(id))) is in combat though held back: put at rest again");
+      TandemDegraded.Fallback("held back acts", s"our own \(TandemNames.Of(held.GetRecordID())) (\(EntityID.ToDebugString(id))) is in combat though held back (\(doing)): put at rest again");
     }
   }
 

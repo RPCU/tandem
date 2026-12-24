@@ -174,6 +174,10 @@ public class VmStates extends NPCStatesComponent {
     return this.vmStance;
   }
 
+  public final func GetReplicatedUpperBodyState() -> Int32 {
+    return 0;
+  }
+
   protected final func SetReplicatedStanceState(stance: Int32) -> Bool {
     this.vmStance = stance;
     return true;
