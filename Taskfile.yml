@@ -210,6 +210,11 @@ tasks:
     cmds:
       - python3 tools/scripts-refs.py
 
+  tools:test:
+    desc: "The test tools' own tests, on folders that answer as games do (tests/tools_*.sh)"
+    cmds:
+      - for t in tests/tools_*.sh; do "$t" || exit 1; done
+
   scenarios:check:
     desc: "Scenarios name mock-player flags, game commands and helpers that exist, and wait for log lines that can be written"
     cmds:
@@ -260,11 +265,9 @@ tasks:
 
   deploy:files:
     desc: "deploy without building: the DLL already in build/ (tools/remote.sh brought it)"
-    deps:
-      - natives:check
-      - task: scripts:check
-        vars: { GAME_DIR: "{{.MODS_GAME_DIR}}" }
     cmds:
+      # natives:check and scripts:check, once per content of the files.
+      - GAME_HOST="{{.GAME_HOST}}" GAME_DIR="{{.MODS_GAME_DIR}}" tools/checks-once.sh {{.TASK_EXE}} natives:check scripts:check GAME_HOST="{{.GAME_HOST}}" GAME_DIR="{{.MODS_GAME_DIR}}"
       - ssh {{.GAME_HOST}} 'mkdir -p "{{.PLUGIN_DIR}}" "{{.SCRIPTS_DIR}}" "{{.TWEAKS_DIR}}"'
       - rsync --protect-args {{.BWLIMIT}} -t build/windows/plugin/tandem.dll build/windows/plugin/tandem.pdb "{{.GAME_HOST}}:{{.PLUGIN_DIR}}/"
       # Never overwrite a tandem.ini already there: it is the player's.
@@ -417,6 +420,7 @@ tasks:
       - task: names:check
       - task: logic:check
       - task: scenarios:check
+      - task: tools:test
       - task: degraded:check
       - task: exceptions:check
       - task: coverage:check

@@ -1687,6 +1687,14 @@ same), then pass on a rerun. Since 2026-11-19:
 
 ## Driving the game and the builds
 
+- **One question to running games: `tools/try.sh STEP...`** (its header lists
+  the steps): a command to our game (`TEXT`), the other (`c:TEXT`) or both
+  (`both:TEXT`), the lines it brings printed; a line waited for
+  (`expect:REGEX`) or refused (`none:REGEX`), a picture (`shot:NAME`), a file
+  of steps (`@FILE`); its last line is the verdict and the seconds. It
+  deploys, resets and restarts nothing, refuses the Steam game, and refuses
+  while a scenario runs from this machine (`-f`: beside it). Its own test:
+  `tests/tools_try.sh` (`task tools:test`).
 - `tools/scenario.sh` deploys first. Scripts and tweaks alone are
   hot-reloaded with RedHotTools (1.3.0-rc.7, MIT, installed on anya
   2026-11-21: `red4ext/plugins/RedHotTools`, its CET mod beside it;
@@ -1697,6 +1705,10 @@ same), then pass on a rerun. Since 2026-11-19:
   evidence is kept under `.cache/scenarios/`.
   After a fresh start the reset runs as `ensure`; it also clears test
   abilities and the revive cooldown.
+- A deploy checks each content once (`tools/checks-once.sh`: natives:check and
+  scripts:check, 81 s on a loaded laptop, for each game started before): a
+  pass is kept 12 h in `~/.cache/tandem/checks-passed`, by a hash of every
+  file those checks read; `TANDEM_CHECKS=always` checks again.
 - `task deploy` installs the DLL, scripts and tweaks on the game machine. A
   test `tandem.ini` with `role = host` and `autoload = true` loads the last
   save on its own; run `task peer -- join anya --mode mirror` here.

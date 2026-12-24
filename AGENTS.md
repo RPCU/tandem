@@ -57,6 +57,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task refs:check`                  | script calls of ours and our TweakDB records exist           |
 | `task names:check`                 | record names table, none compared; mock/sim records 2.50's   |
 | `task scenarios:check`             | scenarios name real peer flags, commands, helpers, log lines |
+| `task tools:test` | the test tools on folders that answer as games do |
 | `task degraded:check`              | degradation ids: catalogue, texts EN + FR, doc rows, uses    |
 | `task exceptions:check`            | story exception file: lines, sections, entries resolve       |
 | `task coverage:check`              | coverage map: rows name real scenarios, regression marks     |
@@ -333,6 +334,9 @@ commands, recordings): `docs/architecture/testing.md` and `recordings.md`.
   lines) for each feature you verify in game, so it stays verified: its
   row in `docs/architecture/coverage.md` (`task coverage:check`), and
   `# regression` under its header once it passes in game.
+- **One question** (what does this command say, is this line said, what does
+  it look like): `tools/try.sh 'c:puppet hands 1' 'expect:c:REGEX' shot:NAME`
+  asks the running games, in seconds; no scenario, no restart. Never a pass.
 - **The referee** (`docs/architecture/sim.md`) checks every message the
   mock player hears against the protocol and the authority table, in every
   mode: a `referee:` line in its log fails any scenario. A new message or
