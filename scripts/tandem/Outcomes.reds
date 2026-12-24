@@ -1309,7 +1309,7 @@ public class TandemOutcomes {
     hit.attackComputed.SetAttackValue(event.thermal, gamedataDamageType.Thermal);
     hit.attackComputed.SetAttackValue(event.electric, gamedataDamageType.Electric);
     hit.attackComputed.SetAttackValue(event.chemical, gamedataDamageType.Chemical);
-    npcs.Forward(hit, 0.0, true);
+    npcs.Forward(hit, 0.0);
     GameInstance.GetDamageSystem(this.m_game).QueueHitEvent(hit, player);
     TandemNative.Log(s"outcomes: player \(event.player)'s area effect on our V: \(event.physical) physical, \(event.thermal) thermal, type \(event.attackType)");
   }

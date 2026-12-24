@@ -28,6 +28,30 @@ public abstract class TandemWorldCommands {
     TandemNative.Log(s"npc hostile weapons: \(standing) of \(ArraySize(system.m_testNpcs)) standing, holding:\(held)");
   }
 
+  // (test, pair-enemy-damage) "npc hostile blast [puppet]": the first
+  // standing test NPC's frag grenade goes off at our V, or at the first
+  // partner's puppet: a blast of an enemy, with no weapon.
+  // script logic: (test) a test command, no rule of play
+  private static func HostileBlast(system: ref<TandemSystem>, puppet: Bool) -> Void {
+    let game = system.GetGameInstance();
+    let target: ref<GameObject> = GetPlayer(game);
+    if puppet {
+      let puppets = system.PuppetPlayers();
+      target = ArraySize(puppets) > 0 ? system.PuppetOf(puppets[0]) : null;
+    }
+    for id in system.m_testNpcs {
+      let npc = GameInstance.GetDynamicEntitySystem().GetEntity(id) as ScriptedPuppet;
+      if IsDefined(npc) && IsDefined(target) && !npc.IsDead() && !ScriptedPuppet.IsDefeated(npc) {
+        let flags: array<SHitFlag>;
+        let attack = RPGManager.PrepareGameEffectAttack(game, npc, npc, t"Attacks.FragGrenade", target.GetWorldPosition(), flags);
+        let started = IsDefined(attack) && attack.StartAttack();
+        TandemNative.Log(s"npc hostile blast: at \(puppet ? "the partner's puppet" : "our V"), started \(started)");
+        return;
+      }
+    }
+    TandemNative.Log("npc hostile blast: no test NPC standing, or nobody to hit");
+  }
+
   public static func Command(system: ref<TandemSystem>, command: String) -> Bool {
     if Equals(command, "test reload") {
       // (test) our last save loaded again: a test game never saves (saves =
@@ -230,6 +254,8 @@ public abstract class TandemWorldCommands {
         gods.AddGodMode(id, gameGodModeType.Immortal, n"TandemTest");
       }
       TandemNative.Log(s"npc hostile immortal: \(ArraySize(system.m_testNpcs)) test NPC(s)");
+    } else if StrBeginsWith(command, "npc hostile blast") {
+      TandemWorldCommands.HostileBlast(system, Equals(command, "npc hostile blast puppet"));
     } else if Equals(command, "npc hostile weapons") {
       // (test, record-drain) how many test NPCs still stand, and the gun in
       // each one's right hand, each watched by the record watch (a test

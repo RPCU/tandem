@@ -1303,8 +1303,12 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           finite = std::isfinite(m.physical) && std::isfinite(m.thermal) &&
                    std::isfinite(m.electric) && std::isfinite(m.chemical) && Finite(m.position) &&
                    Finite(m.direction);
-          inRange = !finite || (m.physical >= 0.f && m.thermal >= 0.f && m.electric >= 0.f &&
-                                m.chemical >= 0.f);
+          // Known flags; only an NPC's hit is said to be an enemy's (v57).
+          constexpr auto kKnown =
+              std::is_same_v<M, p::PlayerHit> ? p::kPlayerHitFlags : p::kAreaHitFlags;
+          inRange =
+              (m.flags & ~kKnown) == 0 && (!finite || (m.physical >= 0.f && m.thermal >= 0.f &&
+                                                       m.electric >= 0.f && m.chemical >= 0.f));
         } else if constexpr (std::is_same_v<M, p::NpcAnims>) {
           // An AI event and its count come together (none: both 0); a
           // pulse is an event's (v52); known flags.

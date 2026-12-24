@@ -371,22 +371,18 @@ TEST_CASE("enemy damage: the rule, for two players or more") {
 TEST_CASE("enemy damage: whose hits it multiplies") {
   using scaling::Attacker;
   using scaling::IsEnemyHit;
-  // An NPC's, hostile or not yet (its first hit), never a friend's.
-  CHECK(IsEnemyHit(Attacker::Npc, true, false, false));
-  CHECK(IsEnemyHit(Attacker::Npc, false, false, false));
-  CHECK_FALSE(IsEnemyHit(Attacker::Npc, false, true, false));
-  // An enemy turret's, an enemy's car's; not a barrel's nor traffic's.
-  for (const auto by : {Attacker::Device, Attacker::Vehicle}) {
-    CHECK(IsEnemyHit(by, true, false, false));
-    CHECK_FALSE(IsEnemyHit(by, false, false, false));
-    CHECK_FALSE(IsEnemyHit(by, false, true, false));
+  // An NPC's, an enemy turret's, an enemy's car's guns: hostile to the V hit.
+  // A neutral or a friend is no enemy.
+  for (const auto by : {Attacker::Npc, Attacker::Device, Attacker::Vehicle}) {
+    CHECK(IsEnemyHit(by, true, false));
+    CHECK_FALSE(IsEnemyHit(by, false, false));
+    // A scripted scene's damage is the story's.
+    CHECK_FALSE(IsEnemyHit(by, true, true));
   }
-  // A fall, our own blast, a partner's friendly fire: no enemy's, whatever
-  // the attitude says.
-  CHECK_FALSE(IsEnemyHit(Attacker::None, true, false, false));
-  CHECK_FALSE(IsEnemyHit(Attacker::V, true, false, false));
-  // A scripted scene's damage is the story's.
-  CHECK_FALSE(IsEnemyHit(Attacker::Npc, true, false, true));
+  // A fall, a barrel, our own blast, a partner's friendly fire: no enemy's,
+  // whatever the attitude says.
+  CHECK_FALSE(IsEnemyHit(Attacker::None, true, false));
+  CHECK_FALSE(IsEnemyHit(Attacker::V, true, false));
 }
 
 TEST_CASE("the session's rules in a line") {

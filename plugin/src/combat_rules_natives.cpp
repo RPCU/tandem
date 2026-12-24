@@ -193,8 +193,8 @@ struct TandemCombatRules : Red::IScriptable {
   }
 
   // Whether a hit on our V is an enemy's (scaling::IsEnemyHit).
-  static bool IsEnemyHit(std::int32_t by, bool hostile, bool friendly, bool scripted) {
-    return scaling::IsEnemyHit(static_cast<scaling::Attacker>(by), hostile, friendly, scripted);
+  static bool IsEnemyHit(std::int32_t by, bool hostile, bool scripted) {
+    return scaling::IsEnemyHit(static_cast<scaling::Attacker>(by), hostile, scripted);
   }
 
   RTTI_IMPL_TYPEINFO(TandemCombatRules);

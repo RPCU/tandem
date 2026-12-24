@@ -9579,7 +9579,9 @@ int main(int argc, char **argv) {
                  .npc = shooter,
                  .physical = physical,
                  .attackType = attackType,
-                 .flags = options.hitYouMelee && !area ? tandem::proto::kHitMelee : std::uint8_t{0},
+                 .flags = static_cast<std::uint8_t>(
+                     tandem::proto::kHitByEnemy |
+                     (options.hitYouMelee && !area ? tandem::proto::kHitMelee : 0)),
                  .position = them.value_or(Vec3{}),
                  .direction = {0.f, area ? 0.f : 1.f, area ? -1.f : 0.f},
                  .attack =

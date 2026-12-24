@@ -168,7 +168,7 @@ public native class TandemCombatRules extends IScriptable {
   // Whether a hit on our V is an enemy's (scaling::IsEnemyHit), for the
   // host's enemy damage. by: 0 nobody, 1 a V, 2 an NPC, 3 a device, 4 a
   // vehicle (its driver's attitude).
-  public static native func IsEnemyHit(by: Int32, hostile: Bool, friendly: Bool, scripted: Bool) -> Bool
+  public static native func IsEnemyHit(by: Int32, hostile: Bool, scripted: Bool) -> Bool
   // Guest: a hit another game computed, on our V. What our rules may raise
   // it by (the police's and the record's multipliers, each at least 1); each
   // damage type at most the sender's times that, 1 % and 1 point over (a

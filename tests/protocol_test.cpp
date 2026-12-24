@@ -389,7 +389,7 @@ TEST_CASE("every message survives encoding") {
                        .electric = 0.5f,
                        .chemical = 1.f,
                        .attackType = 10,
-                       .flags = kHitWeakSpot | kHitCritical,
+                       .flags = kHitWeakSpot | kHitCritical | kHitByEnemy,
                        .pierce = 0.25f,
                        .position = {1, 2, 3},
                        .direction = {0, -1, 0},

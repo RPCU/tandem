@@ -160,7 +160,7 @@ public abstract class TandemCombat {
     let thermal = values.GetAttackValue(gamedataDamageType.Thermal);
     let electric = values.GetAttackValue(gamedataDamageType.Electric);
     let chemical = values.GetAttackValue(gamedataDamageType.Chemical);
-    let flags = TandemCombat.Flags(hitEvent);
+    let flags = TandemCombat.Flags(hitEvent) + (TandemEnemyDamage.Struck(game, hitEvent, false) ? 64 : 0);
     TandemNative.SendPlayerHit(victim, npc, physical, thermal, electric, chemical, EnumInt(hitEvent.attackData.GetAttackType()), flags, pierce, hitEvent.hitPosition, hitEvent.hitDirection, attackId, weaponId);
     TandemNative.LogDebug(s"combat: \(IsDefined(from) ? TandemNames.Of(GameObject.GetTDBID(from)) : "?") (npc \(npc)) hit player \(victim)'s puppet: \(physical) physical, \(thermal) thermal, \(electric) electric, \(chemical) chemical, type \(EnumInt(hitEvent.attackData.GetAttackType())), flags \(flags), sent to their game");
   }
@@ -238,6 +238,7 @@ public abstract class TandemCombat {
     if (hit.flags & 32) != 0 {
       event.attackData.AddFlag(hitFlag.CannotKillPlayer, n"tandem_npc_hit");
     }
+    event.tandemByEnemy = (hit.flags & 64) != 0;
     event.attackComputed = new gameAttackComputed();
     event.attackComputed.SetAttackValue(hit.physical, gamedataDamageType.Physical);
     event.attackComputed.SetAttackValue(hit.thermal, gamedataDamageType.Thermal);

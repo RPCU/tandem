@@ -18,7 +18,7 @@ declare -A value=(
   ["--hack-player"]=6 ["--npc-hack"]=AIQuickHack.HackRevealPosition ["--hack-car"]=5
   ["--npc"]=Character.x ["--detect-at"]=15 ["--detect-for"]=10 ["--camo"]=10 ["--camo-record"]=BaseStatusEffect.OpticalCamoCoolPerkShort ["--shoot"]=3
   ["--strike"]=nonlethal ["--difficulty"]=veryhard ["--area-hit"]=5
-  ["--friendly-fire"]=on ["--enemy-scaling"]=on ["--enemy-scaling-health"]=0.8 ["--near-npc"]=--check ["--throw"]=5 ["--throw-item"]=Items.x ["--smart"]=5 ["--defend"]=5
+  ["--friendly-fire"]=on ["--enemy-scaling"]=on ["--enemy-damage"]=2 ["--enemy-scaling-health"]=0.8 ["--near-npc"]=--check ["--throw"]=5 ["--throw-item"]=Items.x ["--smart"]=5 ["--defend"]=5
   ["--hit-you-melee"]=on ["--hit-you-kind"]=explosion ["--hit-record"]=Character.x
   ["--throw-kind"]=knife ["--arms"]=mantis ["--strike-attack"]=Attacks.x ["--strike-you"]=4
   ["--drive-through"]=--check ["--protocol"]=26 ["--hello-layout"]=old

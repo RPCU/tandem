@@ -208,16 +208,16 @@ proto::Rules WithEnemyDamage(proto::Rules rules, float times);
 
 // Who dealt a hit on our V, as its game sees it.
 enum class Attacker : std::int32_t {
-  None = 0,    // nobody: a fall, fire on the ground
+  None = 0,    // nobody: a fall, fire on the ground, a barrel, a car's knock
   V = 1,       // ours, or a partner (friendly fire)
   Npc = 2,     // with a body here or not (a hit forwarded by its owner)
-  Device = 3,  // a turret, a mine, a barrel
+  Device = 3,  // a turret, a mine
   Vehicle = 4, // its driver's attitude counts
 };
-// Whether the hit is an enemy's, which the rule multiplies: an NPC that is
-// no friend, a device or a vehicle's driver that is an enemy; never within a
+// Whether the hit is an enemy's, which the rule multiplies: an NPC, a device
+// or a vehicle (its driver) `hostile` to the V it lands on; never within a
 // scripted scene (`scripted`: its damage is the story's).
-bool IsEnemyHit(Attacker by, bool hostile, bool friendly, bool scripted);
+bool IsEnemyHit(Attacker by, bool hostile, bool scripted);
 
 // The rules in a line, for the log: "friendly fire off, enemy scaling on,
 // health +60 % per extra player, level gap 8, stealth scaling on (detection

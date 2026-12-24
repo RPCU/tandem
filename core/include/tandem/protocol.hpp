@@ -523,6 +523,10 @@ inline constexpr std::uint8_t kHitWeakSpot = 1, kHitCritical = 2, kHitMelee = 4,
 // PlayerHit and AreaHit only: the attack's own rules for the V it lands on
 // (hitFlag.IgnoreDifficulty, hitFlag.CannotKillPlayer: a brawl leaves 1 HP).
 inline constexpr std::uint8_t kHitIgnoreDifficulty = 16, kHitCannotKill = 32;
+// PlayerHit only: the attacker is an enemy of that V, in the game that runs
+// it (scaling::IsEnemyHit); Rules' enemy damage multiplies such a hit.
+inline constexpr std::uint8_t kHitByEnemy = 64;
+inline constexpr std::uint8_t kPlayerHitFlags = 127, kAreaHitFlags = 63;
 
 // An NPC's health as the host's game has it, sent when it changes. Death
 // is NpcGone with reason 1.

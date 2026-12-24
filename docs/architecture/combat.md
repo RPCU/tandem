@@ -163,20 +163,25 @@
   `IsEnemyHit`; **not yet run in game**): with two players or more an
   enemy's hit on any V is multiplied by it, on top of the difficulty.
   **Once, by the game of the V that is hit**, at its pipeline's last stage
-  before the game's one-shot protection (`ProcessOneShotProtection`), which
-  so still caps a hit with a weapon at the difficulty's share of the V's
-  health. An attacker's game sends its hit unmultiplied; what it sent caps
+  before the game's one-shot protection (`ProcessOneShotProtection`). That
+  protection covers a hit with a weapon alone (at the difficulty's share of
+  the V's health): a grenade, a tick or a hack has none, so at x3.0 a grenade
+  can kill outright. An attacker's game sends its hit unmultiplied, with
+  whether an enemy of that V struck (`kHitByEnemy`: the game that runs the
+  attacker knows it, `TandemEnemyDamage.Struck`); what it sent caps
   the hit here (`CapForwarded`), and that cap is multiplied as the hit was
   (`gameHitEvent.tandemDamage`).
 
-  | A hit on our V                                                                 | Multiplied          |
-  | ------------------------------------------------------------------------------ | ------------------- |
-  | an NPC's shot, blade, blast, grab, on our game or sent by its owner            | yes                 |
-  | a tick of an effect an NPC put on our V (its fire, its quickhack)              | yes, each tick once |
-  | an enemy turret's, an enemy's car's (its driver's attitude)                    | yes                 |
-  | a barrel (whoever shot it), traffic, a fall, fire on the ground, our own blast | no                  |
-  | a partner's, under friendly fire (`TandemSentDamage.byV`)                      | no                  |
-  | anything in a scripted scene (tier 3 and up)                                   | no                  |
+  | A hit on our V                                                                                                      | Multiplied          |
+  | ------------------------------------------------------------------------------------------------------------------- | ------------------- |
+  | the shot, blade, grenade, rocket or grab of an NPC hostile to that V, on our game or sent by its owner              | yes                 |
+  | a tick of an effect such an NPC put on our V (its fire, its quickhack), while the NPC is there                      | yes, each tick once |
+  | the same tick, the NPC already gone                                                                                 | no                  |
+  | an enemy turret's or mine's; the guns of an enemy's car (its driver's attitude, with none its own)                  | yes                 |
+  | a barrel, a car or a device blown up, even by an enemy's shot (the game names the shooter and the thing, no weapon) | no                  |
+  | a car running V over or knocking into it, an enemy's too; a fall; fire on the ground; our own blast                 | no                  |
+  | a neutral NPC's, a friend's; a partner's, under friendly fire                                                       | no                  |
+  | anything in a scripted scene (tier 3 and up)                                                                        | no                  |
 
   The multiplier is one number the tick keeps (`TandemOutcomes`
   `FollowEnemyDamage`, four times a second: the host's change counts from

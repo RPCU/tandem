@@ -5,6 +5,11 @@
 // another V's fire takes (TandemWeakSpots.Pick).
 
 public abstract class VmStubsCombat {
+  // scaling::IsEnemyHit as core has it.
+  public static func TandemCombatRules_IsEnemyHit(by: Int32, hostile: Bool, scripted: Bool) -> Bool {
+    return hostile && !scripted && by >= 2 && by <= 4;
+  }
+
   // combat::Allowance, CapForwarded and PickSpot as core has them.
   public static func TandemCombatRules_Allowance(prevention: Float, recordMultiplier: Float) -> Float {
     return MaxF(prevention, 1.0) * MaxF(recordMultiplier, 1.0);
@@ -275,5 +280,62 @@ public class TandemVmTestEnemyDamage {
     hit = VmCombat.Hit(t"Attacks.Test", 1.0, [60.0], [10.0]);
     TandemCombat.CapForwarded(GetGameInstance(), hit);
     TandemVmEqualStr(VmCombat.Said(hit), "10.1 ", "not multiplied: what was sent");
+  }
+
+  // Who struck, a row of the table each (docs/architecture/combat.md,
+  // "Enemy damage"): `towards` is the attacker's attitude to the V.
+  private static func Struck(from: ref<GameObject>, source: ref<GameObject>, weapon: ref<WeaponObject>, scripted: Bool) -> Bool {
+    let hit = VmCombat.Hit(t"Attacks.Test", 1.0, [10.0], []);
+    hit.attackData.SetInstigator(from);
+    hit.attackData.SetSource(source);
+    hit.attackData.SetWeapon(weapon);
+    return TandemEnemyDamage.Struck(GetGameInstance(), hit, scripted);
+  }
+
+  private static func Npc(towards: EAIAttitude) -> ref<VmNpc> {
+    let npc = new VmNpc();
+    npc.vmAttitude = new VmAttitude();
+    npc.vmAttitude.vmTowards = towards;
+    return npc;
+  }
+
+  // An NPC's shot, and its grenade, which names no weapon: an enemy's when
+  // it is hostile to that V; a neutral's and a friend's are not; nothing
+  // within a scripted scene is.
+  public static func TestNpcStrikes() -> Void {
+    let gun = new WeaponObject();
+    let enemy = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Hostile);
+    TandemVmAssert(TandemVmTestEnemyDamage.Struck(enemy, enemy, gun, false), "an enemy's shot");
+    TandemVmAssert(TandemVmTestEnemyDamage.Struck(enemy, enemy, null, false), "its grenade, its quickhack's tick");
+    TandemVmAssert(!TandemVmTestEnemyDamage.Struck(enemy, enemy, gun, true), "the story's");
+    let neutral = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Neutral);
+    TandemVmAssert(!TandemVmTestEnemyDamage.Struck(neutral, neutral, gun, false), "a neutral's");
+    let friend = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Friendly);
+    TandemVmAssert(!TandemVmTestEnemyDamage.Struck(friend, friend, gun, false), "a friend's");
+  }
+
+  // A barrel, a car or a turret an enemy blew up: nobody's.
+  public static func TestThingsBlownUp() -> Void {
+    let enemy = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Hostile);
+    TandemVmAssert(!TandemVmTestEnemyDamage.Struck(enemy, new VmDevice(), null, false), "a barrel an enemy shot");
+    TandemVmAssert(!TandemVmTestEnemyDamage.Struck(enemy, new VmCar(), null, false), "a car an enemy blew up");
+    TandemVmAssert(TandemVmTestEnemyDamage.Struck(enemy, new VmCar(), new WeaponObject(), false), "the gun of an enemy's car");
+  }
+
+  // Our own V's (a car that runs it over names it too), nobody's (a fall).
+  public static func TestOwnAndNobody() -> Void {
+    TandemVmAssert(!TandemVmTestEnemyDamage.Struck(null, null, null, false), "a fall");
+    let hit = VmCombat.Hit(t"Attacks.CarHitPlayer", 1.0, [10.0], []);
+    hit.attackData.SetInstigator(hit.target);
+    hit.attackData.SetSource(hit.target);
+    TandemVmAssert(!TandemEnemyDamage.Struck(GetGameInstance(), hit, false), "a car running V over, our own blast");
+    let enemy = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Hostile);
+    hit = VmCombat.Hit(t"Attacks.VehicleCollision", 1.0, [10.0], []);
+    hit.attackData.SetInstigator(enemy);
+    hit.attackData.SetSource(enemy);
+    TandemVmAssert(!TandemEnemyDamage.Struck(GetGameInstance(), hit, false), "a car's knock, whoever drives");
+    hit = VmCombat.Hit(t"Attacks.Test", 1.0, [10.0], []);
+    hit.attackData.SetInstigator(new VmPlayer());
+    TandemVmAssert(!TandemEnemyDamage.Struck(GetGameInstance(), hit, false), "a V's");
   }
 }

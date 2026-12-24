@@ -163,10 +163,9 @@ proto::Rules WithEnemyDamage(proto::Rules rules, float times) {
   return rules;
 }
 
-bool IsEnemyHit(Attacker by, bool hostile, bool friendly, bool scripted) {
-  if (scripted || friendly)
-    return false;
-  return by == Attacker::Npc || (hostile && (by == Attacker::Device || by == Attacker::Vehicle));
+bool IsEnemyHit(Attacker by, bool hostile, bool scripted) {
+  return !scripted && hostile &&
+         (by == Attacker::Npc || by == Attacker::Device || by == Attacker::Vehicle);
 }
 
 std::string RulesText(const proto::Rules &rules) {

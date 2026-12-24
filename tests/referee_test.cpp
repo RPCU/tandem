@@ -640,6 +640,18 @@ TEST_CASE("referee: the session's rules are the host's, each flag one of the pro
   CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
 }
 
+TEST_CASE("referee: an NPC's hit says it is an enemy's, a V's area hit never") {
+  auto guest = Guest();
+  guest.Received(1, proto::PlayerHit{.player = 2, .physical = 1.f, .flags = proto::kHitByEnemy},
+                 kSecond);
+  guest.Received(1, proto::AreaHit{.from = 1, .player = 2, .flags = proto::kHitCannotKill},
+                 kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::PlayerHit{.player = 2, .physical = 1.f, .flags = 128}, kSecond);
+  guest.Received(1, proto::AreaHit{.from = 1, .player = 2, .flags = proto::kHitByEnemy}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range", "value.range"});
+}
+
 TEST_CASE("referee: a car's paint is its owner's word, passed on, never back") {
   auto guest = Guest();
   guest.Received(1,
