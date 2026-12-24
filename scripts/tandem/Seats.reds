@@ -611,7 +611,7 @@ public abstract class TandemSeats {
       }
     }
     for leaving in system.m_leaving {
-      if !leaving.bodyGone && (leaving.mountUntil > 0.0 && leaving.car == vehicle || TandemSeats.VehicleOf(game, leaving.id, slot) == vehicle) {
+      if !leaving.bodyGone && (leaving.mountUntil > 0.0 && leaving.mountedCar == vehicle || TandemSeats.VehicleOf(game, leaving.id, slot) == vehicle) {
         return EntityID.IsDefined(vehicle);
       }
     }
@@ -650,10 +650,11 @@ public abstract class TandemSeats {
   // right against its player's word (core's SettleSeat). A body in the car
   // with no seat of its own (a mount that landed after it was taken out) sat
   // there for good, and driven by our controller too it flew off
-  // (seat-exit-in-wait, 2026-12-24). A train's seat is Transit.reds'.
+  // (seat-exit-in-wait, 2026-12-24). A train's seat is Transit.reds' during
+  // the ride; still in it after, it is taken out here.
   public static func Settle(system: ref<TandemSystem>, puppet: ref<TandemPuppet>) -> Void {
     let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id);
-    if !EntityID.IsDefined(puppet.mountedCar) || !IsDefined(body) || puppet.transitMode == 1 {
+    if !IsDefined(body) || puppet.transitMode == 1 {
       return;
     }
     let want = TandemSeats.Wants(puppet);

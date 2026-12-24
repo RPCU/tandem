@@ -141,6 +141,8 @@ public class TandemLeaving {
   public let car: EntityID;
   // A mount asked for its body may still land until then (0: none).
   public let mountUntil: Float;
+  // In which vehicle (a passenger's is not its own car).
+  public let mountedCar: EntityID;
   public let since: Float;
   public let bodyGone: Bool;
   // Left as its session ended: `player` is that session's number, which
@@ -4256,6 +4258,7 @@ public class TandemSystem extends ScriptableSystem {
     leaving.since = this.Now();
     // Its mount still on its way: waited for, not deleted under it.
     leaving.mountUntil = puppet.seatFlight == 1 ? this.Now() + 1.0 : 0.0;
+    leaving.mountedCar = puppet.mountedCar;
     ArrayPush(this.m_leaving, leaving);
     TandemNative.Log(s"player \(puppet.player): leaving (seated \(EntityID.IsDefined(puppet.seatedIn)), car \(EntityID.IsDefined(puppet.car)))");
   }

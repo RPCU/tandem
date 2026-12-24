@@ -244,12 +244,40 @@ public class TandemVmTestSeats {
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "not again: a mount that lands is not a body drawn right");
   }
 
+  // Out of a train by our word, still in it by the engine's (its unmount
+  // lost), never in a car of ours: taken out, then its car's seat. It was
+  // waited for for good.
+  public static func TestStillInTheTrainAfterTheRide() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    let mounting = VmLateMounting.Late();
+    let body = VmScene.Npc(7300ul, t"Character.Puppet", new Vector4(9.0, 5.0, 0.0, 1.0));
+    let car = VmScene.Car(9300ul, t"Vehicle.Car", new Vector4(10.0, 5.0, 0.0, 1.0));
+    VmScene.Car(9500ul, t"Vehicle.Train", new Vector4(8.0, 5.0, 0.0, 1.0));
+    TandemVmSetTime(100.0);
+    let puppet = TandemVmTestSeats.Driver(false);
+    mounting.vmIn = EntityID.FromHash(9500ul);
+    puppet.transitMode = 1;
+    TandemSeats.Settle(system, puppet);
+    TandemVmEqualInt(mounting.vmUnmounts, 0, "during the ride: the train's");
+    puppet.transitMode = 0;
+    TandemVmAssert(!IsDefined(TandemSeats.CopyReady(system, puppet, body, car, 2u)), "not mounted while in the train");
+    TandemSeats.Settle(system, puppet);
+    TandemVmEqualInt(mounting.vmUnmounts, 1, "taken out of it");
+    mounting.Land();
+    TandemVmSetTime(100.1);
+    TandemSeats.Settle(system, puppet);
+    TandemVmAssert(IsDefined(TandemSeats.CopyReady(system, puppet, body, car, 2u)), "then its car's seat");
+  }
+
   // Leaving with its mount on its way: not deleted under it, taken out once it
   // lands; no vehicle may go under it meanwhile.
   public static func TestALeavingBodyWaitsForItsMount() -> Void {
     let system: ref<VmTandemSystem>;
     let mounting: ref<VmLateMounting>;
-    TandemVmTestSeats.JustSeated(system, mounting);
+    let puppet = TandemVmTestSeats.JustSeated(system, mounting);
+    // A passenger: the car is not its own.
+    puppet.car = EntityID.FromHash(0ul);
     let car = EntityID.FromHash(9300ul);
     TandemVmAssert(TandemSeats.PuppetIn(system, car), "its mount on its way");
     TandemVmAssert(!TandemSeats.PuppetIn(system, EntityID.FromHash(9999ul)), "in no other");
