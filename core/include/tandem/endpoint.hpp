@@ -2550,6 +2550,7 @@ private:
   struct Body {
     proto::NpcSpawn spawn;
     std::uint8_t flags{}; // NpcGone's
+    std::optional<proto::NpcPlaced> placed;
     std::optional<proto::CorpsePose> rest;
   };
   std::map<proto::NpcId, Body> m_bodies;

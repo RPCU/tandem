@@ -27,7 +27,7 @@ await_value again = "$hurt" 30 npc "$npc" health
 # The body: no record lists it, its owner said it once.
 expect "npcs: proxy $dead lay dead before our load: shown again" 10
 expect "npcs: proxy $dead's body came after its death: it dies now" 60
-expect 'loot: a body from before our load, .* taken off it' 10
+expect 'loot: a body from before our load, .* is shown empty' 10
 # Parted by the load, a new link tells everything anyway: the path is not tested.
 reject 'regions: linked with nobody'
 reject 'session: starting as host'

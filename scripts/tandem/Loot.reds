@@ -970,10 +970,11 @@ public class TandemLoot extends ScriptableSystem {
     GameInstance.GetDelaySystem(game).DelayCallback(check, 1.0, false);
   }
 
-  // A body of before our own save's load, shown again in our new world: our V
-  // may have what it carried already (its save, or its record), so its rolled
-  // loot goes. What every V gets whoever loots it (Important) stays: looted
-  // before, it is ours already, and once more changes nothing.
+  // A body of before our own save's load, shown again in our new world: what
+  // it still holds is not known here, and our V may have looted it before that
+  // save, so it is shown empty. (Kept, an iconic of our own looting, noted
+  // nowhere, would come once more at each load, and go on to each partner; a
+  // quest's prop too. Its owner's own body holds what nobody took.)
   public static func Emptied(game: GameInstance, id: EntityID) -> Void {
     let check = new TandemCorpseCheck();
     check.game = game;
@@ -983,22 +984,12 @@ public class TandemLoot extends ScriptableSystem {
   }
 
   public static func Empty(game: GameInstance, id: EntityID) -> Void {
-    let body = GameInstance.GetDynamicEntitySystem().GetEntity(id) as ScriptedPuppet;
-    if !IsDefined(body) {
-      return;
+    let body = GameInstance.FindEntityByID(game, id) as ScriptedPuppet;
+    if IsDefined(body) {
+      GameInstance.GetTransactionSystem(game).RemoveAllItems(body);
+      ScriptedPuppet.EvaluateLootQualityByTask(body);
+      TandemNative.Log(s"loot: a body from before our load, \(TandemNames.Of(body.GetRecordID())), is shown empty");
     }
-    let ts = GameInstance.GetTransactionSystem(game);
-    let items: array<wref<gameItemData>>;
-    ts.GetItemList(body, items);
-    let gone = 0;
-    for data in items {
-      if !TandemLoot.Important(data) {
-        ts.RemoveItem(body, data.GetID(), data.GetQuantity());
-        gone += 1;
-      }
-    }
-    ScriptedPuppet.EvaluateLootQualityByTask(body);
-    TandemNative.Log(s"loot: a body from before our load, \(TandemNames.Of(body.GetRecordID())): \(gone) item(s) taken off it");
   }
 
   public static func CheckCorpse(game: GameInstance, id: EntityID) -> Void {

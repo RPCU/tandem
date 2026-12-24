@@ -125,8 +125,9 @@ public class TandemNpcProxy {
   public let deathKiller: Uint32;
   public let deathPool: Bool;
   // A body of before our own load (NoteRetold): what it carried is not given
-  // twice (TandemLoot.Emptied).
+  // twice (TandemLoot.Emptied); its knock-out's was taken off it already.
   public let retold: Bool;
+  public let emptied: Bool;
   // Its cuts put on again once its ragdoll was laid with more bodies than
   // its owner's (TandemOutcomes.Recut).
   public let recut: Bool;
@@ -3272,8 +3273,9 @@ public class TandemNpcs {
       return false;
     }
     if !proxy.dead {
-      if proxy.retold && proxy.layTries == 1 {
-        proxy.retold = false; // (once: what its knock-out rolls)
+      // (Once: what its knock-out rolls. Killed where it lies, DieHere's.)
+      if proxy.retold && !proxy.emptied && (proxy.layTries > 0 || ScriptedPuppet.IsUnconscious(npc)) {
+        proxy.emptied = true;
         TandemLoot.Emptied(this.m_game, proxy.id);
       }
       this.LayDown(proxy, npc, now);
@@ -4239,10 +4241,11 @@ public class TandemNpcs {
       paid.SetBountyAwarded(true);
     }
     if proxy.retold {
-      // (Nothing in its hands to drop beside it: it fell before our load.)
+      // (Nothing in its hands to drop beside it, and no death played below: it
+      // fell before our load.)
       GameInstance.GetTransactionSystem(this.m_game).RemoveAllItems(body);
     }
-    body.Kill(ours ? GetPlayer(this.m_game) : null, false, false);
+    body.Kill(ours ? GetPlayer(this.m_game) : null, proxy.retold, false);
     // Its owner's cut waiting for this death, in the frame of its Kill as
     // on its owner's game (TandemOutcomes.ShowWounds).
     let outcomes = TandemOutcomes.Of(this.m_game);

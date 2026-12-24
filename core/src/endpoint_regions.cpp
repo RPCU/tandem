@@ -89,8 +89,11 @@ void Endpoint::KeepBody(const proto::NpcGone &gone) {
   if (gone.reason != proto::kGoneDead && gone.reason != proto::kGoneKnockedOut)
     return;
   // (A body's later word, a knock-out then a death: as it was kept.)
-  if (const auto spawn = m_npcs.find(gone.npc); spawn != m_npcs.end())
-    m_bodies[gone.npc] = {.spawn = spawn->second};
+  if (const auto spawn = m_npcs.find(gone.npc); spawn != m_npcs.end()) {
+    auto &body = m_bodies[gone.npc] = {.spawn = spawn->second};
+    if (const auto placed = m_npcPlaced.find(gone.npc); placed != m_npcPlaced.end())
+      body.placed = placed->second;
+  }
   if (const auto body = m_bodies.find(gone.npc); body != m_bodies.end())
     body->second.flags = gone.flags;
 }
@@ -113,6 +116,10 @@ void Endpoint::ShowBodiesHere(std::vector<SessionEvent> &out) {
       spawn.yaw = body.rest->yaw;
     }
     out.push_back(events::HostNpcSpawn{spawn});
+    // (Which placed NPC it was, before its death: the ledger lays no body of
+    // its own beside it.)
+    if (body.placed)
+      out.push_back(events::Combat{*body.placed});
     out.push_back(events::HostNpcGone{
         .gone = {.npc = npc, .reason = lies->second, .flags = body.flags}, .retold = true});
     if (body.rest)

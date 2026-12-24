@@ -504,6 +504,8 @@ TEST_CASE("a save loaded inside the session: the others' bodies are shown again 
       return loader.proxies.contains(dead) && loader.proxies.contains(out) &&
              loader.proxies.contains(left) && owner.proxies.contains(ours);
     }));
+    REQUIRE(owner.endpoint->SendCombat(proto::NpcPlaced{.npc = dead, .entity = 0xABCDE}));
+    s->For(200ms);
     owner.endpoint->SendNpcGone(
         {.npc = dead, .reason = proto::kGoneDead, .killer = you, .flags = proto::kGoneNoPool});
     owner.endpoint->SendNpcGone({.npc = out, .reason = proto::kGoneKnockedOut, .killer = you});
@@ -542,12 +544,14 @@ TEST_CASE("a save loaded inside the session: the others' bodies are shown again 
         } else if (const auto *word = std::get_if<events::Combat>(&event)) {
           if (const auto *lies = std::get_if<proto::CorpsePose>(&word->message))
             told[lies->npc].push_back("rest");
+          else if (const auto *placed = std::get_if<proto::NpcPlaced>(&word->message))
+            told[placed->npc].push_back("placed");
         }
       }
       owner.See(owner.endpoint->Update(1ms));
     }
     using V = std::vector<std::string>;
-    CHECK(told[dead] == V{"spawn", "again", "rest"}); // in that order, once
+    CHECK(told[dead] == V{"spawn", "placed", "again", "rest"}); // in that order, once
     CHECK(told[out] == V{"spawn", "again"});
     CHECK(told[left].empty());
     CHECK(told[ours].empty());

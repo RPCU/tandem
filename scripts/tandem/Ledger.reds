@@ -209,6 +209,7 @@ public class TandemLedger {
 
   // We saw this placed NPC die here (its proxy is the corpse): no other body.
   public func Witness(entity: EntityID) -> Void {
+    this.TakeBody(entity);
     if EntityID.IsDefined(entity) && !ArrayContains(this.m_witnessed, entity) {
       if ArraySize(this.m_witnessed) >= 256 {
         ArrayErase(this.m_witnessed, 0);
@@ -217,6 +218,39 @@ public class TandemLedger {
       ArrayPush(this.m_witnessed, entity);
       ArrayPush(this.m_witnessedAt, this.m_last);
     }
+  }
+
+  // A body of ours that stands for a placed NPC whose own proxy lies here now
+  // (told again after our own save's load, when the ledger may have laid its
+  // body first): only the proxy stays.
+  private func TakeBody(entity: EntityID) -> Void {
+    let i = ArraySize(this.m_bodies) - 1;
+    while i >= 0 {
+      if this.m_bodies[i].entity == entity && EntityID.IsDefined(entity) {
+        TandemNative.Log(s"ledger: the body of placed npc \(EntityID.ToDebugString(entity)) goes: its proxy lies here");
+        TandemEntities.Delete(this.m_bodies[i].id);
+        ArrayErase(this.m_bodies, i);
+      }
+      i -= 1;
+    }
+  }
+
+  // Our body `id` stands for `entity` from now on.
+  public func Stands(entity: EntityID, id: EntityID, knockedOut: Bool) -> Void {
+    let body = new TandemLedgerBody();
+    body.entity = entity;
+    body.knockedOut = knockedOut;
+    body.id = id;
+    ArrayPush(this.m_bodies, body);
+  }
+
+  // (test) How many of our bodies lie here for `entity`.
+  public func BodiesFor(entity: EntityID) -> Int32 {
+    let count = 0;
+    for body in this.m_bodies {
+      count += body.entity == entity ? 1 : 0;
+    }
+    return count;
   }
 
   // One of our bodies (never an NPC of ours to share).
@@ -316,11 +350,7 @@ public class TandemLedger {
     spec.spawnInView = true;
     spec.active = true;
     ArrayPush(spec.tags, n"Tandem.Body");
-    let body = new TandemLedgerBody();
-    body.entity = death.entity;
-    body.knockedOut = death.knockedOut;
-    body.id = TandemEntities.Create(spec);
-    ArrayPush(this.m_bodies, body);
+    this.Stands(death.entity, TandemEntities.Create(spec), death.knockedOut);
     TandemNative.Log(s"ledger: a body for placed npc \(EntityID.ToDebugString(death.entity)) (\(death.knockedOut ? "knocked out" : "dead") \(death.age) s ago, player \(death.by)'s) at (\(death.x), \(death.y), \(death.z))");
   }
 
