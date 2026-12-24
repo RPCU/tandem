@@ -413,7 +413,7 @@ def main() -> int:
     for path in (ROOT / "scripts/tandem").rglob("*.reds"):
         for text in re.findall(r'"([a-z][a-z0-9-]*)[ "]', path.read_text()):
             commands.add(text)
-    harness = (ROOT / "tools/scenario.sh").read_text()
+    harness = (ROOT / "tools/scenario.sh").read_text() + (ROOT / "tools/peers.sh").read_text()
     helpers = set(re.findall(r"^\s*(\w+)\(\)\s*\{", harness, re.M))
     test_query = (ROOT / "scripts/tandem/TestQuery.reds").read_text()
     # Each `Equals(what, "X")`, and the routes to a family's own command

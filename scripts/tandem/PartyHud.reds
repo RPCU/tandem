@@ -113,8 +113,8 @@ public class TandemPartyEntry {
   public let root: ref<inkVerticalPanel>;
   public let name: ref<inkText>;
   public let state: ref<inkText>;
-  // Down and we revive them: what is left of it, in the state's place.
-  public let time: ref<TandemTimeLine>;
+  // Down and we revive them: "Reviving 7 s", in the state's place.
+  public let time: ref<inkText>;
   public let bar: ref<inkRectangle>;
   public let where: ref<inkHorizontalPanel>;
   public let arrow: ref<inkCanvas>;
@@ -251,8 +251,6 @@ public class TandemPartyHud {
   // game's notification queue both wait for the world (time.md, menus).
   private let m_pauseNote: ref<inkText>;
   private let m_pauseText: String;
-  // Our V down: how long before it gets up by itself (DownNote).
-  private let m_downNote: ref<TandemTimeLine>;
 
   public static func BarWidth() -> Float {
     return 420.0;
@@ -301,10 +299,6 @@ public class TandemPartyHud {
       this.m_pauseNote.Reparent(null);
     }
     this.m_pauseNote = null;
-    if IsDefined(this.m_downNote) {
-      this.m_downNote.root.Reparent(null);
-    }
-    this.m_downNote = null;
     this.m_pauseText = "";
     this.m_root = null;
     this.m_plates = null;
@@ -401,6 +395,61 @@ public class TandemPartyHud {
     return false;
   }
 
+  // The partner's entry says where they are (its arrow and distance) now:
+  // their marker, held at the screen's edge, needs no label of its own, which
+  // sat on the list (revive-game, 2026-12-24).
+  public static func EntrySaysWhere(game: GameInstance, player: Uint32) -> Bool {
+    let presence = TandemPresenceSync.Of(game);
+    let hud = IsDefined(presence) ? presence.Hud() : null;
+    if !IsDefined(hud) || !hud.m_visible || !hud.m_listOn {
+      return false;
+    }
+    for entry in hud.m_entries {
+      if entry.player == player {
+        return entry.root.IsVisible() && entry.where.IsVisible();
+      }
+    }
+    return false;
+  }
+
+  // (test query hud rects) "NAME LEFT TOP RIGHT BOTTOM" of a widget as it is
+  // laid out, "" when it is not shown. `scale`: its tree's (the place told has
+  // it, the size does not).
+  public static func RectOf(name: String, widget: wref<inkWidget>, scale: Float) -> String {
+    if !IsDefined(widget) || !widget.IsVisible() {
+      return "";
+    }
+    let from = WidgetUtils.LocalToGlobal(widget, Vector2(0.0, 0.0));
+    let size = widget.GetDesiredSize();
+    return s"\(name) \(RoundF(from.X)) \(RoundF(from.Y)) \(RoundF(from.X + size.X * scale)) \(RoundF(from.Y + size.Y * scale))";
+  }
+
+  // The texts of the party list as they are drawn, and the down line's
+  // ("|" between; "none").
+  public func Rects() -> String {
+    let all: array<String>;
+    ArrayPush(all, TandemDownBar.Rect());
+    if this.m_visible && this.m_listOn {
+      for entry in this.m_entries {
+        if entry.root.IsVisible() {
+          ArrayPush(all, TandemPartyHud.RectOf(s"name\(entry.player)", entry.name, this.m_scale));
+          ArrayPush(all, TandemPartyHud.RectOf(s"state\(entry.player)", entry.state, this.m_scale));
+          ArrayPush(all, TandemPartyHud.RectOf(s"time\(entry.player)", entry.time, this.m_scale));
+          if entry.where.IsVisible() {
+            ArrayPush(all, TandemPartyHud.RectOf(s"distance\(entry.player)", entry.distance, this.m_scale));
+          }
+        }
+      }
+    }
+    let value = "";
+    for one in all {
+      if StrLen(one) > 0 {
+        value += (StrLen(value) > 0 ? "|" : "") + one;
+      }
+    }
+    return StrLen(value) > 0 ? value : "none";
+  }
+
   // The partner's head is down near its feet (HeadOf).
   public static func LyingNow(game: GameInstance, player: Uint32) -> Bool {
     let presence = TandemPresenceSync.Of(game);
@@ -495,44 +544,9 @@ public class TandemPartyHud {
     TandemNative.Log(StrLen(text) > 0 ? s"hud: paused note shown [\(text)]" : "hud: paused note gone");
   }
 
-  // Our V down with nobody reviving it: how long before it gets up by itself
-  // ("": nothing to say; Revive.reds CountDown). Under the game's warning line,
-  // whose bar ends at 516 of the HUD's units (seen at 720p, 2026-12-24).
-  public func DownNote(words: String, seconds: String, more: String) -> Void {
-    if !IsDefined(this.m_downNote) {
-      let window = this.Window();
-      if !IsDefined(window) || StrLen(words) == 0 {
-        return;
-      }
-      let note = TandemTimeLine.Make(n"tandem_down_left", 52);
-      note.root.SetAnchor(inkEAnchor.TopCenter);
-      note.root.SetAnchorPoint(Vector2(0.5, 0.0));
-      // Scaled about its top edge: about its middle, a small window draws it
-      // lower than its margin says (the old line touched the bar so).
-      note.root.SetRenderTransformPivot(Vector2(0.5, 0.0));
-      note.root.Reparent(window);
-      this.m_downNote = note;
-    }
-    let scale = this.m_scale > 0.0 ? this.m_scale : 1.0;
-    this.m_downNote.root.SetScale(Vector2(scale, scale));
-    this.m_downNote.root.SetMargin(inkMargin(0.0, 600.0 * scale, 0.0, 0.0));
-    this.m_downNote.Say(words, seconds, more);
-  }
-
-  // (test query revive note) What that line shows now, read from the screen's
-  // own text ("none": nothing).
-  public func DownText() -> String {
-    return IsDefined(this.m_downNote) ? this.m_downNote.Read() : "none";
-  }
-
-  // (test query revive wide) How wide that line is, in the HUD's 3840.
-  public func DownWide() -> Float {
-    return IsDefined(this.m_downNote) ? this.m_downNote.root.GetDesiredWidth() : 0.0;
-  }
-
   // A text in the HUD's font: in a colour of the game's style (`style`), or
   // in a player's own colour (`player`, when not 0).
-  public static func Text(name: CName, size: Int32, weight: CName, style: CName, player: Uint32) -> ref<inkText> {
+  private static func Text(name: CName, size: Int32, weight: CName, style: CName, player: Uint32) -> ref<inkText> {
     let text = new inkText();
     text.SetName(name);
     text.SetFontFamily("base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily");
@@ -557,7 +571,7 @@ public class TandemPartyHud {
 
   // The player's identity colour, the same in every game and on every mark
   // of theirs (marker, pings, quickhacks), else the game's style colour.
-  public static func Tint(widget: ref<inkWidget>, style: CName, player: Uint32) -> Void {
+  private static func Tint(widget: ref<inkWidget>, style: CName, player: Uint32) -> Void {
     if player != 0u {
       widget.SetTintColor(TandemMarkers.ColorOf(player));
     } else {
@@ -638,9 +652,10 @@ public class TandemPartyHud {
     entry.state = TandemPartyHud.Text(n"state", 30, n"Regular", n"MainColors.Red", 0u);
     entry.state.SetVisible(false);
     entry.state.Reparent(root);
-    entry.time = TandemTimeLine.Make(n"time", 30);
-    entry.time.root.SetHAlign(inkEHorizontalAlign.Left);
-    entry.time.root.Reparent(root);
+    // What is left of our revive of them: larger, in the game's light colour.
+    entry.time = TandemPartyHud.Text(n"time", 38, n"Medium", n"MainColors.White", 0u);
+    entry.time.SetVisible(false);
+    entry.time.Reparent(root);
 
     // Off screen: an arrow turned their way, and how far.
     let where = new inkHorizontalPanel();
@@ -1591,7 +1606,8 @@ public class TandemPartyHud {
       entry.state.SetText(text);
       let timed = status == 1 && left >= 0.0;
       entry.state.SetVisible(!timed && StrLen(text) > 0);
-      entry.time.Say(timed ? TandemText.Get("Party-ReviveIn") : "", timed ? TandemText.F("Revive-Seconds", s"\(CeilF(left))") : "");
+      entry.time.SetText(timed ? text : "");
+      entry.time.SetVisible(timed);
 
       // Where they are: the body here, hidden or not (a V elsewhere has
       // its body where it was left). A body just spawned stands at the

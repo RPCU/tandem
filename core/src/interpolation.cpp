@@ -208,6 +208,10 @@ View Track::At(std::uint64_t nowHostUs) {
   // The drawn timeline: the delay moves to its target at a bounded pace, so
   // what is drawn never jumps in time (a slower or quicker timeline for a
   // moment, not a skip).
+  if (m_lastViewUs && nowHostUs > m_lastViewUs + kHitchUs) {
+    m_guess.reset();
+    m_offset = {};
+  }
   const float dt = m_lastViewUs ? std::clamp(Seconds(m_lastViewUs, nowHostUs), 0.f, 0.25f) : 1.f;
   const auto target = static_cast<double>(TargetDelayUs());
   if (!m_haveDelay || nowHostUs - m_lastViewUs > 1'000'000) {

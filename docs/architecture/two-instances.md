@@ -524,10 +524,13 @@ TANDEM_INSTANCE=a tools/scenario.sh three-players   # one scenario on a, by hand
   had c's mock players join a, 2026-11-29), in its `tandem.ini`. The scenarios name
   27450: `tools/game.sh peer` and `peer2` turn a mock player's
   `ADDRESS:27450` into the game's port and give a mock host `--port`.
-- **Mock players** carry `TANDEM_PEER_OF=GAME`; beside another game
-  (`TANDEM_PARALLEL`, which the sweep sets) or on an instance, the harness
-  and the scenarios' `pkill` (a function of `tools/scenario.sh`) stop only
-  the game's own. Their logs, the pilot's, screenshots and `bt.txt` go to
+- **Mock players** are stopped by process, never by name: the harness writes
+  down each one it starts for a game (`tools/peers.sh`,
+  `~/.cache/tandem/peers/INSTANCE`), and it and the scenarios' `pkill` (a
+  function of `tools/scenario.sh`) stop only those. One marked for this game
+  (`TANDEM_PEER_OF`) that is not written down is another harness's (an older
+  worktree's): the run ends before it starts and names it. Names in `fake-` are the
+  harness's own stand-in games', refused by `create`. Their logs, the pilot's, screenshots and `bt.txt` go to
   `.cache/instances/NAME/` (`$peer_log` in a scenario); evidence to
   `.cache/scenarios/SCENARIO-TIME-on-NAME/`.
 - **One at a time**: game starts (until "playing": a start under load

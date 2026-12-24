@@ -241,6 +241,11 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   a journal entry the journal still held, every host crashed 40 s in
   (2026-12-20; research `re.md` §13.406; `tools/scripts-wrefnull.py`, run
   by `scripts:check` on the compiled code).
+- **Never look an item up by an id made again** from its record and seed
+  (`CreateFromSeedWithOffset`; `FromTDBID` of a unique record): each gets a
+  new running number the inventory and `==` compare. Find it in
+  `GetItemList` by record and seed, use its own id (`loot.md` §13.482;
+  `tools/scripts-madeid.py`).
 - **Keep `TandemSystem.RunCommand` from growing**: a test command goes in
   its domain's command file (`RideCommands.reds`, `WorldCommands.reds`,
   `PartyCommands.reds`…, out of `System.reds`, which every scenario

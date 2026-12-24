@@ -2470,6 +2470,8 @@ struct TandemNative : Red::IScriptable {
   // The script tick's section `section` begins (perf.hpp kTickSections; 0:
   // the tick begins, -1: it ends).
   static void PerfMark(std::int32_t section) { Perf::Get().Mark(section); }
+  // Microseconds since this tick began (0: none running): a frame's budget.
+  static float PerfTickUs() { return Perf::Get().TickUs(); }
   // A count for this tick (perf.hpp TickNote), named on a slow tick's line.
   static void PerfNote(std::int32_t note, std::int32_t value) {
     if (note >= 0)
@@ -3007,6 +3009,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(LoadingSign);
   RTTI_METHOD(SkipSign);
   RTTI_METHOD(PerfMark);
+  RTTI_METHOD(PerfTickUs);
   RTTI_METHOD(PerfNote);
   RTTI_METHOD(PerfReport);
   RTTI_METHOD(InReach);

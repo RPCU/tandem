@@ -31,7 +31,8 @@ the scripts (`bench/`, below); "open": nothing does.
 | a method defined twice dies at its first call | the second wins; of two stubs of one native, the first found | `engine/re.md` §13.8 | static `scripts-duplicates.py`, our tests too |
 | `RandF`, `RandRange` | drew from the system's entropy until 2026-12-24: a test could differ from run to run | `vm/src/native.rs` | seeded |
 | `RoundF` truncates (2.6: 2), `RoundMath` is trunc(x + 0.5); a Float out of range or not a number becomes the lowest Int32, a Uint32 takes the low half of 64 bits | rounded, saturated | the 2.51 exe's own natives called outside the game (2026-12-24) | as the exe (`Harsh.reds`); a Double's casts taken to be alike, not measured |
-| `FloatToString` has six decimals (the same source); a Float in an `s"…"` too (`testing.md`, "What the game runs caught") | the shortest text | | `FloatToString` as the exe; `s"…"`: open, the tests' expected lines rest on it |
+| `StrSplit` leaves empty pieces out unless `includeEmpty`; `ItemID.CreateFromSeedWithOffset` numbers each id it makes, so one made again is another | the pieces kept; the two alike | the game's own VM (2026-12-24); `engine/loot.md` §13.482 | as the exe |
+| `FloatToString` has six decimals (the same source); a Float in an `s"…"` too (`testing.md`, "What the game runs caught") | the shortest text | | `FloatToString` as the exe; `s"…"`: open: 43 tests' expected lines hold the short one |
 
 ### Time and order
 
@@ -182,8 +183,10 @@ answer met in 200 runs.
 ## The cost of a tick
 
 `task scripts:cost` (`tools/scripts-cost.py`) plays a busy street's rounds
-(`tests/scripts/Cost.reds`: the host's share of 75, 150 and 300 NPCs, 100
-cars) and counts bytecode instructions, array elements copied (`for x in
+(`tests/scripts/Cost.reds`: the host's share of 75, 150 and 300 NPCs, 10
+rounds then 2 s of frames at 60 fps as `Tick` runs them, the round over
+frames and the slower part's slices, npcs.md "The round in slices", each
+frame a step; 100 cars) and counts bytecode instructions, array elements copied (`for x in
 this.m_list` copies the list) and scanned, and calls into the engine or the
 plugin, by section of the tick (`TandemNative.PerfMark`). `cost.tsv` keeps
 the counts; a section that grows by more than 10% fails. `write` keeps new
