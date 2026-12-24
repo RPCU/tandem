@@ -340,6 +340,7 @@ found through this table, each number once.
 | 13.474 | A vehicle deleted with V in it: V at the world's origin, its vehicle state still seated; the vehicle camera's placing (`0x1426A3FD0`) reads its vehicle unchecked as that state enters or leaves seated combat (2, 6) | `vehicles.md` |
 | 13.481 | A dropped answer made from a wref is written to address 8: a function that returns a `wref` as a `ref`, called as a plain statement, faults in the VM's WeakRefToRef | `re.md` |
 | 13.482 | An item's id: what the game compares, and why one made again is another (2.51, 2026-12-24) | `loot.md` |
+| 13.496 | How many of V's lines have a lipsync clip (2026-12-24, 2.51's archives read with `tools/archive`: every scene, the English lipmap and sets; not run) | `story.md` |
 
 ## Top traps (one line each)
 

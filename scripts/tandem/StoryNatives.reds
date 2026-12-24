@@ -516,13 +516,15 @@ public native class TandemStory extends IScriptable {
   public static native func FaceBind(npc: Uint32, entity: ref<Entity>) -> Void;
   // A V's line on its puppet: the line's own lipsync clip on its face
   // (listen: a line of the player's listen-in scene, else the host's
-  // scene; voice 1 female, 2 male: the speaker's voice tone,
-  // TandemNative.RemoteVoice; seek: seconds into the line; the voice
-  // language, as /language VoiceOver says it). Off or not found: v lipsync.
-  public static native func LipsyncSpeak(speaker: ref<Entity>, line: Uint64, player: Uint32, listen: Bool, voice: Int32, seek: Float, voiceLanguage: String) -> Void;
+  // scene; ownClip false: a bark, LipsyncHasClip; voice 1 female, 2 male:
+  // the speaker's voice tone, TandemNative.RemoteVoice; seek: seconds into
+  // the line, length: its seconds, 0 not known; the voice language, as
+  // /language VoiceOver says it). Without its own clip the mouth moves
+  // plainly; off, or a clip that could not be had: v lipsync.
+  public static native func LipsyncSpeak(speaker: ref<Entity>, line: Uint64, player: Uint32, listen: Bool, ownClip: Bool, voice: Int32, seek: Float, length: Float, voiceLanguage: String) -> Void;
   public static native func LipsyncStop(speaker: EntityID, line: Uint64) -> Void;
   // A V's line of the host's scene replay has a clip to look for (its
-  // SceneLine flags: lipsync::HasClip; a bark has none, said as nothing).
+  // SceneLine flags: lipsync::HasClip; a bark has none).
   public static native func LipsyncHasClip(flags: Int32) -> Bool;
   public static native func ActorBind(npc: Uint32, entity: ref<Entity>) -> Void;
   public static native func ActorsClear() -> Void;
