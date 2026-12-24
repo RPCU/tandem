@@ -335,7 +335,7 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   from 150 m off, ours in our world only nearer; one we took over from a
   player that left) takes that body's place (`traffic::TakesOver`, `street:
 vehicle N …: our own copy of it streamed in`), unless someone sat in it,
-  or it is one we run and is hurt: both stood there before, in 0.4.0 too
+  or it is one we run and is hurt (ours goes then: `Doubled`): both stood there before, in 0.4.0 too
   (the simulated block, sim.md, 2026-12-24; scenario `pair-parked-late`). A
   parked car is announced with its spot as its entity (`traffic::SpotId` in
   `TrafficSpawn::entity`, 0 before; a game of 0.4.0 finds no such entity
@@ -352,8 +352,10 @@ vehicle N …: our own copy of it streamed in`), unless someone sat in it,
   higher id gives way after 2 s (`traffic::YieldsSpot`, `SpotTwin`), its body
   the other's from then on. One handed to a game that runs its own of that
   spot (the car's game left and came back while a third had it) takes that
-  one's body where it was moved to (`JoinOurs`; not a wreck, nor one with
-  somebody in it: both stay). A wreck of ours
+  one's body where it was moved to (`JoinOurs`); a wreck, or one with
+  somebody in it, keeps its own, and ours goes from our world, seen or not
+  (`Doubled`, a copy of ours that streams in there later too, and beside a
+  hurt one we run; not a quest's car, which stays: known limit). A wreck of ours
   goes only the population system's way (`TandemWheels.DisposeBySystem`:
   one it did not spawn stays, and no proxy comes onto it) (`entEntity.Dispose`,
   `TandemWheels.Dispose`; `TandemTraffic.Remove`; never one with a player

@@ -1218,7 +1218,9 @@ public class TandemTraffic {
   // it was moved since (each world has its own copy at that spot; a placed
   // one goes by its own id, the same in every game).
   private func ApartOf(car: ref<TandemCar>, id: EntityID, there: Vector4, at: Vector4) -> Float {
-    let same = EntityID.IsDefined(id) && car.spot == id;
+    // (Ours moved too while another shared car had it for its body: by the
+    // spot it was first known by.)
+    let same = EntityID.IsDefined(id) && TandemTrafficRules.SameSpot(car.spot, this.SpotOf(id, true, there));
     return same || TandemTrafficRules.AtSpot(car.spot, there.X, there.Y, there.Z) ? 0.0 : Vector4.Distance(there, at);
   }
 
@@ -1293,7 +1295,7 @@ public class TandemTraffic {
       let old = car.record == record ? TandemTraffic.Body(this.m_game, car.body) : null;
       if car.record == record && this.GivesWay(car, old) {
         let at = car.mine ? old.GetWorldPosition() : this.Spot(car);
-        if TandemTrafficRules.TakesOver(car.mine, car.claimed || ArrayContains(this.m_taken, car.body), car.seated, car.flags, car.health, this.ApartOf(car, id, there, at)) {
+        if TandemTrafficRules.TakesOver(car.mine, car.claimed || ArrayContains(this.m_taken, car.body), car.seated || IsDefined(old) && this.Occupied(old), car.flags, car.health, this.ApartOf(car, id, there, at)) {
           this.TakeOver(car, vehicle, old);
           return true;
         }
@@ -2059,21 +2061,58 @@ public class TandemTraffic {
   // A car handed to us whose spot is that of one of our own world we run
   // already (it was moved, its game's world was read anew, and we announced
   // our copy at the old place): one car, ours its body now, where it was moved
-  // to; what we announced leaves the share. Not one with somebody
-  // in it, nor a wreck (known limit: beside ours whole, it stays).
+  // to; what we announced leaves the share. A wreck, or one with somebody in
+  // it, keeps the body that shows it: ours goes from our world (Doubled; known
+  // limit: not a quest's, which nothing of ours takes out).
   private func JoinOurs(car: ref<TandemCar>, body: ref<VehicleObject>) -> ref<VehicleObject> {
     let ours = this.OursAtSpot(car);
     let own = IsDefined(ours) ? TandemTraffic.Body(this.m_game, ours.body) : null;
-    if !IsDefined(own) || (car.flags & 4) != 0 || !GameInstance.GetDynamicEntitySystem().IsManaged(car.body) || this.PlayerIn(own) || this.Occupied(body) {
+    let entities = GameInstance.GetDynamicEntitySystem();
+    if !IsDefined(own) || !entities.IsManaged(car.body) || this.PlayerIn(own) {
+      return body;
+    }
+    let keeps = this.KeepsBody(car, body);
+    if keeps && !this.OneSided(own, ours.body, entities) {
       return body;
     }
     this.Unyield(ours);
     // (At once: bodiless in the share, it would be handed to a partner near.)
     this.Forget(ours.id);
     TandemStreet.SendGone(ours.id, 0);
+    if keeps {
+      TandemNative.Log(s"street: vehicle \(car.id) handed to us is vehicle \(ours.id) of ours, a wreck or taken: ours goes");
+      return body;
+    }
     this.TakeOver(car, own, body);
     TandemNative.Log(s"street: vehicle \(car.id) handed to us is vehicle \(ours.id) of ours, moved: one car now");
     return own;
+  }
+
+  // No other body can stand in for its own: a wreck, or somebody sits in it.
+  private func KeepsBody(car: ref<TandemCar>, body: ref<VehicleObject>) -> Bool {
+    return (car.flags & 4) != 0 || this.Occupied(body);
+  }
+
+  // One of our crowd's parked, shared by nobody, whose spot is that of a car
+  // that stands here on another body and keeps it (KeepsBody; one we run and
+  // that is hurt too, TakesOver): the same car twice. Ours goes, seen or not.
+  private func Doubled(vehicle: ref<VehicleObject>, body: EntityID, at: Vector4, entities: ref<DynamicEntitySystem>) -> Bool {
+    let twin = this.OtherAtSpot(vehicle.GetRecordID(), body, at);
+    let there = IsDefined(twin) ? TandemTraffic.Body(this.m_game, twin.body) : null;
+    if !IsDefined(there) || !(twin.mine && twin.health < 1.0 || this.KeepsBody(twin, there)) {
+      return false;
+    }
+    return this.OneSided(vehicle, body, entities);
+  }
+
+  // The car of `record` on another body that was parked where `body` was.
+  private func OtherAtSpot(record: TweakDBID, body: EntityID, at: Vector4) -> ref<TandemCar> {
+    for car in this.m_cars {
+      if car.record == record && car.body != body && TandemTrafficRules.SameSpot(car.spot, this.SpotOf(body, true, at)) {
+        return car;
+      }
+    }
+    return null;
   }
 
   private func Occupied(body: ref<VehicleObject>) -> Bool {
@@ -2753,6 +2792,19 @@ public class TandemTraffic {
     return bodies;
   }
 
+  // One of ours held back, taken out of our world now, or asked to despawn;
+  // tried again at the next round. True: gone.
+  private func HeldGoes(vehicle: ref<VehicleObject>, body: EntityID, doubled: Bool) -> Bool {
+    if !doubled && this.KeepsOwnCrowd() {
+      return false;
+    }
+    if this.Remove(vehicle, body, doubled) {
+      return true;
+    }
+    this.AskDespawn(vehicle, body);
+    return false;
+  }
+
   // New ones (Share), only where our game runs the area around our V (deep
   // in a higher-ranked player's region, its game announces the street).
   // How many of ours are held back.
@@ -2776,19 +2828,14 @@ public class TandemTraffic {
         // drove beside the host's and crashed into its copies, 2026-11-22).
         // So is any other car of our own making there (a parked crowd car),
         // when another game runs our area.
-        let held = TandemTrafficRules.HoldAsked(away, known, remote) && (this.HeldBack(vehicle, body, at, owns, entities) || this.OneSidedThere(owns, vehicle, body, entities));
-        let removed = false;
-        if held {
+        let doubled = !known && this.Doubled(vehicle, body, at, entities);
+        let held = TandemTrafficRules.HoldAsked(away, known, remote) && (doubled || this.TheirStreets(owns, vehicle, body, at, entities));
+        if held && !doubled {
           heldBack += 1;
         }
         // own_crowd = keep (Npcs.reds): not announced, and left as the engine
         // runs it.
-        if held && !this.KeepsOwnCrowd() {
-          removed = this.Remove(vehicle, body);
-          if !removed {
-            this.AskDespawn(vehicle, body);
-          }
-        }
+        let removed = held && this.HeldGoes(vehicle, body, doubled);
         if !removed {
           ArrayPush(live, vehicle);
         }
@@ -2835,6 +2882,11 @@ public class TandemTraffic {
     }
     ArrayPush(bodies, body);
     return true;
+  }
+
+  // One of ours where another game runs the street, its crowd's or its own.
+  private func TheirStreets(owns: Bool, vehicle: ref<VehicleObject>, body: EntityID, at: Vector4, entities: ref<DynamicEntitySystem>) -> Bool {
+    return this.HeldBack(vehicle, body, at, owns, entities) || this.OneSidedThere(owns, vehicle, body, entities);
   }
 
   // A car of our own making where another game runs our area (OneSided).
@@ -3191,13 +3243,14 @@ public class TandemTraffic {
   // (overlap_despawn = remove, the default) Out of our world at once: the
   // vehicle and the NPCs in its seats (our crowd's driver and passengers;
   // never a player or a puppet). True when it was removed.
-  private func Remove(vehicle: ref<VehicleObject>, body: EntityID) -> Bool {
+  // `inSight`: even before the player's eyes (one car standing twice).
+  private func Remove(vehicle: ref<VehicleObject>, body: EntityID, opt inSight: Bool) -> Bool {
     this.ReadDespawn();
     if !TandemTrafficRules.RemoveAsked(Equals(this.m_despawnMode, "remove"), vehicle.IsPlayerMounted()) {
       return false;
     }
     // Never before the player's eyes: it goes once out of sight.
-    if TandemSight.Seen(this.m_game, vehicle, 1.5, 2.5) {
+    if !inSight && TandemSight.Seen(this.m_game, vehicle, 1.5, 2.5) {
       this.m_popWaited += 1;
       return false;
     }

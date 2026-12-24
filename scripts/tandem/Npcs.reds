@@ -1787,6 +1787,23 @@ public class TandemNpcs {
       }
     }
     this.m_lendable = kept;
+    this.HideLentProxies();
+  }
+
+  // A proxy made anew (Rebody, sent again), or come only after ours was lent
+  // to our V, stands beside ours, seen: out of the way as the first was.
+  private func HideLentProxies() -> Void {
+    let i = 0;
+    while i < ArraySize(this.m_lentIds) {
+      let own = GameInstance.FindEntityByID(this.m_game, this.m_lentIds[i]) as ScriptedPuppet;
+      let proxy = this.m_lentProxies[i] != 0u ? this.FindProxy(this.m_lentProxies[i]) : IsDefined(own) ? this.StandIn(own) : null;
+      let body = IsDefined(proxy) ? this.ProxyBody(proxy.id) as GameObject : null;
+      if IsDefined(own) && IsDefined(body) && !TandemVisibility.IsAway(body) {
+        this.m_lentProxies[i] = proxy.npc;
+        TandemVisibility.Absent(this.m_game, body, true, false, true);
+      }
+      i += 1;
+    }
   }
 
   // One we hold back now: lendable (npcs::Lendable), kept for LendNear.

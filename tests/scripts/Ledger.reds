@@ -12,6 +12,11 @@ public abstract class VmStubsLedger {
   }
 
   // core/src/npcs.cpp as is.
+  // (Nothing changes hands: 0.)
+  public static func TandemNpcRules_Lend(lent: Bool, inScene: Bool, metres: Float, held: Bool, ownerTalks: Bool) -> Int32 {
+    return 0;
+  }
+
   public static func TandemNpcRules_Lendable(inScene: Bool, crowd: Bool, vendor: Bool) -> Bool {
     return inScene && !crowd && !vendor;
   }
@@ -372,6 +377,22 @@ public class TandemVmTestLedger {
     TandemVmSetInt("a hiding", 0);
   }
 
+  // The copy ours stands in for, lent to our V, made anew meanwhile: out of
+  // the way as the first was.
+  public static func TestALentCopyMadeAnew() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("a hiding", 1);
+    let visibility = VmTandemSystem.Register().Visibility();
+    visibility.Start(GetGameInstance());
+    let own = TandemVmTestLedger.Ganger(9942ul, 62.0);
+    let anew = TandemVmTestLedger.Ganger(9943ul, 62.5);
+    npcs.VmTestProxy(77u, anew.GetEntityID());
+    npcs.VmTestLent(own, 77u);
+    TandemVmAssert(visibility.IsAbsent(anew), "the copy made anew is out of the way");
+    TandemVmAssert(!visibility.IsAbsent(own), "ours is not");
+    TandemVmSetInt("a hiding", 0);
+  }
+
   // One already held back for its twin is not the one kept out for a death
   // elsewhere: the one that stands here is.
   public static func TestNotOneHeldBack() -> Void {
@@ -433,6 +454,14 @@ public func VmTestSeatless(body: ref<NPCPuppet>) -> Void {
   TandemVmAssert(body.VmTestNoCollision(), "out of the way while it waits");
   this.ShowSeatless(proxy, body);
   TandemVmAssert(!proxy.seatWaits, "it waits no more");
+}
+
+@addMethod(TandemNpcs)
+public func VmTestLent(own: ref<NPCPuppet>, npc: Uint32) -> Void {
+  ArrayPush(this.m_lendable, own.GetEntityID());
+  ArrayPush(this.m_lentIds, own.GetEntityID());
+  ArrayPush(this.m_lentProxies, npc);
+  this.LendNear();
 }
 
 @addMethod(TandemNpcs)
