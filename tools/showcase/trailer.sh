@@ -27,6 +27,13 @@ if [ "${1:-}" = sync ]; then
   shift
   PATH=$ffmpeg_bin/bin:$PATH exec python3 -I tools/showcase/sync.py "$@"
 fi
+# While the games stand for film.sh (.cache/showcase/film/marks-later): its
+# marks scan is left for the edit, which scans every take it uses at full
+# size; a scan of a whole take holds the games for minutes.
+if [ "${1:-}" = marks ] && [ -e .cache/showcase/film/marks-later ]; then
+  echo "  raw text: not scanned here (marks-later: the edit scans the takes it uses)"
+  exit 0
+fi
 if [ "${1:-}" = marks ] || [ "${1:-}" = soundsync ]; then
   script=$([ "$1" = marks ] && echo marks || echo soundsync)
   shift
