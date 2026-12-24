@@ -337,6 +337,7 @@ found through this table, each number once.
 | 13.462 | The glamdoc's arm style is a customization option (in V's look); its two colours are the renderer's, one pair for the scene | `appearance.md` |
 | 13.470 | The world's collision offline: `worldCookedCollisionNode` groups, shapes in one PhysX geometry cache, terrain height fields; ground heights within 3 cm of where V settled at 78 of 122 places | `re.md` |
 | 13.471 | A passenger may scan and quickhack: the input contexts, restrictions and hack lists of 2.51 refuse a seat nothing (Take Control of a car aside); the scanner slows time from a passenger's seat as on foot; in game the scanner and the panel worked on an NPC through the windscreen, though a look without line of sight answers V's own car | `vehicles.md` |
+| 13.491 | An NPC's own mind mounts it again: its behaviour tree's `MountRequest` stays open when the body is taken out before the in-vehicle branch started, and puts it back every 0.27 s; the game's scripts null it and queue `InstantUnmount` | `vehicles.md` |
 
 ## Top traps (one line each)
 

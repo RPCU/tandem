@@ -54,6 +54,10 @@ public class TandemPuppet {
   // The vehicle we last mounted it in, our last request (1 in, 2 out) while
   // the engine has not shown it done, and when (TandemSeats.Settle).
   public let mountedCar: EntityID;
+  // Its body's own mind (TandemSeats.Forget) keeps the mount we took off:
+  // said; and how often it was found in a car since its player got out.
+  public let mindStays: Bool;
+  public let mindBacks: Int32;
   public let seatFlight: Int32;
   public let seatFlightAt: Float;
   public let settleTries: Int32;

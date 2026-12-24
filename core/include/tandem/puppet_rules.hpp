@@ -99,8 +99,9 @@ bool ArrivalDue(float arrivalAt, float now);
 // in or out of a seat playing (left to end). `seen`: where the engine has it:
 // in no vehicle, in its seat's, in another. `flight`: our last request, not
 // seen done; `since`: seconds since it was asked, or since `flight` was
-// answered. `tries`: how many requests were lost since it last stayed right,
-// given back each time; `rebuilt`: its body was built again for that already.
+// answered. `tries`: how many requests were lost, or mounts came that nobody
+// asked for, since it last stayed right, given back each time; `rebuilt`: its body was built again
+// for that already.
 enum class SeatWant : std::uint8_t { Foot = 0, Seat = 1, Again = 2, Moving = 3 };
 enum class SeatSeen : std::uint8_t { Out = 0, In = 1, Elsewhere = 2 };
 enum class SeatFlight : std::uint8_t { None = 0, In = 1, Out = 2 };
