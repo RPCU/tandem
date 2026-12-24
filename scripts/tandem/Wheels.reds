@@ -894,12 +894,13 @@ public class TandemWheelsSync {
 
   // Our hit landed on a vehicle (VehicleObject.DamagePipelineFinalized): on
   // a copy of a player's car, or a shared vehicle's tyre, it is the owner's.
+  // So is an NPC's shot ours to count (NpcShotOn), at a car we ride.
   public func OurHit(vehicle: ref<VehicleObject>, hit: ref<gameHitEvent>, system: ref<TandemSystem>) -> Void {
     if this.m_you == 0u || !IsDefined(vehicle) || !IsDefined(hit) {
       return;
     }
     let by = hit.attackData.GetInstigator();
-    if !IsDefined(by) || !by.IsPlayer() {
+    if !IsDefined(by) || !by.IsPlayer() && this.NpcShotOn(vehicle, hit, system, TandemShots.Of(this.m_game)) != 2 {
       return;
     }
     let named = this.RefOf(vehicle, system);
@@ -943,6 +944,25 @@ public class TandemWheelsSync {
     }
     TandemWheels.SendHit(named, damage, flags, tyre, window, hit.hitPosition, hit.hitDirection);
     this.m_hitsSent += 1;
+  }
+
+  // An NPC's shot that struck a player's car here: 0 nothing to count, 1
+  // dealt to our car, 2 told to its driver's game (combat::NpcShotOnCar:
+  // each shot once, on one game). The damage pipeline: it only reads.
+  public func NpcShotOn(vehicle: ref<VehicleObject>, hit: ref<gameHitEvent>, system: ref<TandemSystem>, shots: ref<TandemShots>) -> Int32 {
+    let shooter = hit.attackData.GetInstigator() as NPCPuppet;
+    if !IsDefined(shooter) || !IsDefined(shots) || !AttackData.IsRangedOrDirect(hit.attackData.GetAttackType()) {
+      return 0;
+    }
+    let named = this.RefOf(vehicle, system);
+    if named == 0u || TandemWheels.IsStreet(named) {
+      return 0;
+    }
+    // (Nobody's, a partner's puppet's among them: 0, and the rule counts
+    // nothing: that V's own game tells its hits.)
+    let runs = system.NpcRunBy(shooter.GetEntityID());
+    let ours = runs == this.m_you;
+    return TandemCombatRules.NpcShotOnCar(runs, TandemWheels.OwnerOf(named), this.m_you, !ours && shots.IsSimulatedHit(hit), ours && shots.HandedAway(shooter.GetEntityID()));
   }
 
   // The owner: another player's game hit one of our vehicles.
