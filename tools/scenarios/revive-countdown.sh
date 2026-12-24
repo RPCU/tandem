@@ -1,8 +1,8 @@
-# As host: down with a partner up, a note counts down the seconds before our V gets up by itself, on screen, before a bright sky and at night; it goes as the partner's revive begins and stays gone once our V is up
+# As host: down with a partner up, the game's warning bar counts down the seconds before our V gets up by itself, before a bright sky and at night; it goes as the partner's revive begins and stays gone once our V is up
 # shellcheck shell=bash disable=SC2317,SC2154
 ensure host
-# (--revive 60: the mock begins its revive 60 s after our V goes down.)
-peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --revive 60 --skip-answer yes
+# (--revive 90: the mock begins its revive 90 s after our V goes down.)
+peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --revive 90 --skip-answer yes
 expect 'joined \(player [0-9]+' 20
 # to_hour HOUR: a shared time skip to it, the mock agreeing.
 to_hour() {
@@ -24,15 +24,14 @@ expect 'revive fresh: no recent revive' 5
 staged
 cmd revive down
 expect 'revive: our V is down \(revivable\)' 10
-expect 'revive: nobody reviving us: 1[12][0-9] s before we get up beside tandem-peer, said on screen' 5
-# To look at: "BACK UP BESIDE TANDEM-PEER IN N S", light on dark, the seconds
-# largest, whole, under the game's warning line and not touching it. The
-# first picture has that line whole ("YOU ARE DOWN. TANDEM-PEER CAN REVIVE
-# YOU"); 5 s after it came the game folds it away, its text cut meanwhile
-# (the 2026-12-24 picture).
-pause 2 # settle: the game's warning line unfolded, read whole
+# To look at: the game's warning bar, first "YOU ARE DOWN. TANDEM-PEER CAN
+# REVIVE YOU", then, once that folded away, "YOU ARE DOWN. UP BESIDE
+# TANDEM-PEER IN N S", whole, its seconds changing with no blink or sound.
+pause 2 # settle: the bar unfolded
 shot revive-countdown-notice
-pause 5 # settle: the warning line folded away again
+expect 'revive: nobody reviving us: 1[01][0-9] s before we get up beside tandem-peer, said on screen' 15
+pause 2 # settle: the bar unfolded with our line
+texts_apart bar name
 shot revive-countdown
 # Four readings of the line itself, 12 s apart: each less than the one
 # before, by the time between them (3 s at most off: a query's round trip).
@@ -51,7 +50,10 @@ for _ in 1 2 3 4; do
   last=$left read_at=$now
   pause 12 # settle: the measurement: the time the count must lose
 done
+texts_apart bar name
 shot revive-countdown-later
+# Raised once in all that time: its sound and unfolding once, not a second.
+expect_value "$(since | grep -cF 'down bar: raised' || true)" = 1
 reject 'revive: our V is out'
 # Gone as the revive begins, and still once our V is up.
 expect 'revive: tandem-peer is reviving us' 40
@@ -61,22 +63,24 @@ expect 'revive: our V is up at 40 %' 15
 query line revive note
 expect_value "$line" = none
 # At night, and the longest name (16 of the widest letter) in both languages:
-# on one line between the party list and the minimap (2600 of 3840).
+# the bar wraps it.
 to_hour 23
 mark
 cmd revive fresh
 expect 'revive fresh: no recent revive' 5
 cmd revive down
 expect 'revive: our V is down \(revivable\)' 10
-pause 8 # settle: the warning line folded away again
+expect 'revive: nobody reviving us: 1[01][0-9] s before we get up beside tandem-peer, said on screen' 15
+pause 2 # settle: the bar unfolded with our line
+texts_apart bar name
 shot revive-countdown-night
 for language in english french; do
   cmd revive note WWWWWWWWWWWWWWWW "$language"
   expect 'revive note: names W+' 5
   pause 2 # settle: the line is written once a second
-  query wide revive wide
-  expect_value "$wide" '>' 500
-  expect_value "$wide" '<' 2600
+  query line revive note
+  expect_value "$line" '~' 'W{16}'
+  texts_apart bar name
   shot "revive-countdown-$language"
 done
 cmd revive note off

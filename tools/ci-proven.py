@@ -4,7 +4,7 @@ in an ancestor's CI run and nothing it reads has changed since: it would build
 and test the same inputs again. (That job, not that whole run: a red check on
 rc-* would else have every branch of it build everything.)
 
-  tools/ci-proven.py JOB       go, kubernetes, core or plugin: says why, and
+  tools/ci-proven.py JOB       go, kubernetes, core, plugin or harness: says why, and
                                writes proven=true|false to $GITHUB_OUTPUT, with
                                the ancestor's commit= and run=
   tools/ci-proven.py --test    (CI's checks job)
@@ -32,6 +32,9 @@ TEXTS = r"[^/]*\.md$|(LICENSE|NOTICE|Taskfile\.yml|default\.nix|devenv\.[a-z]+|\
 UNREAD = {
     # `go vet`, `go test` and gofumpt in relay/ and tools/pilot/; nothing else.
     "go": r"(?!relay/|tools/pilot/)",
+    # tests/tools_scenario.sh runs tools/ (it copies scripts, tweaks and dist
+    # too, but only hashes them).
+    "harness": r"(?!tools/|tests/tools_)",
     # deploy/kubernetes, rendered and validated; nothing else.
     "kubernetes": r"(?!deploy/)",
     # The Linux build and its tests read core, peer, tests, vendor, relay
@@ -68,6 +71,7 @@ def github(path):
 PASSES = {
     "core": ("", ("core build (Linux)", "core tests")),
     "plugin": ("", ("plugin (Windows, clang-cl)",)),
+    "harness": ("", ("harness (stand-in games)",)),
     "go": ("docs, natives, strings", ("Go modules already proven?", "Relay (", "Test pilot (", "Go formatting")),
     "kubernetes": ("docs, natives, strings", ("Manifests already proven?", "Render and validate the manifests")),
 }
@@ -132,6 +136,8 @@ def proof(job):
 def test():
     for job, path, want in (
             ("go", "relay/go.mod", True), ("go", "tools/pilot/main.go", True), ("go", "core/src/relay.cpp", False),
+            ("harness", "tools/scenario.sh", True), ("harness", "tools/scenarios/smoke.sh", True), ("harness", "tests/tools_scenario.sh", True),
+            ("harness", "scripts/tandem/System.reds", False), ("harness", "core/src/npcs.cpp", False), ("harness", "docs/ARCHITECTURE.md", False),
             ("kubernetes", "deploy/kubernetes/base/relay.yaml", True), ("kubernetes", "relay/Dockerfile", False),
             ("core", "core/src/npcs.cpp", True), ("core", "relay/internal/relay/wire.go", True), ("core", "dist/exceptions.txt", True),
             ("core", "scripts/tandem/Natives.reds", True), ("core", "scripts/tandem/System.reds", False), ("core", "tests/npcs_test.cpp", True),

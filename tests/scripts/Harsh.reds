@@ -198,6 +198,29 @@ public class TandemVmTestLive {
     TandemVmTestLive.Frames(30);
   }
 
+  // "bodies watch": a body's arrival is said once, when it is there.
+  public static func TestABodysArrivalIsSaidOnce() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    system.WatchBodies(true);
+    let spec = new DynamicEntitySpec();
+    spec.recordID = t"Vehicle.Test";
+    spec.position = new Vector4(4.0, 0.0, 0.0, 1.0);
+    let kept = new TandemHarshCount();
+    TandemVmSet("system:Kept", kept);
+    kept.body = TandemEntities.Create(spec);
+    let entities = GameInstance.GetDynamicEntitySystem();
+    TandemVmEqualInt(system.BodiesWaiting(), 1, "asked, not here");
+    TandemVmTestLive.Frames(4);
+    TandemVmEqualInt(system.BodiesWaiting(), 0, "here: said, and forgotten");
+    let asked = new TandemAsked();
+    asked.id = kept.body;
+    asked.at = 1.0;
+    TandemVmAssert(StrContains(TandemEntities.ArrivalLine(asked, entities, 1.5), " came 0.5"), TandemEntities.ArrivalLine(asked, entities, 1.5));
+    entities.DeleteEntity(kept.body);
+    TandemVmAssert(!StrContains(TandemEntities.ArrivalLine(asked, entities, 1.5), " came "), "deleted: it never came");
+  }
+
   // The id at once, the body frames later, attached later still.
   public static func TestABodyComesLater() -> Void {
     VmScene.Reset();
