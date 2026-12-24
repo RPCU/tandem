@@ -13,22 +13,21 @@ metres() {
   awk -v a="$1" -v b="$2" 'BEGIN { split(a, p, " "); split(b, q, " ")
     printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }'
 }
-# held MENU SECONDS LEAST QUERY…: under the partner's MENU, what QUERY places
-# here goes LEAST metres or more in 2 s, and its world keeps its speed.
+# held MENU SECONDS LEAST car|walker: under the partner's MENU, its car or its
+# walker goes LEAST metres or more here in 2 s, and its world keeps its speed.
 held() {
-  local menu=$1 seconds=$2 least=$3 from='' to='' far
-  shift 3
+  local menu=$1 seconds=$2 least=$3 what=$4 before='' after='' far
   pmark
   pcmd time menu "$menu" "$seconds"
   expect_partner 'would slow the shared world: (refused|unset), no menu slows it' 5
-  query from "$@"
+  if [ "$what" = car ]; then query before car player "$pid"; else query before npc "$npc" position; fi
   pause 2 # settle: the two seconds the way is measured over (time-based)
-  query to "$@"
-  [ "$from" != none ] && [ "$to" != none ] || fail "nothing to follow: test query $*"
-  far=$(metres "$from" "$to")
-  note "under the partner's $menu: $far m in about 2 s"
+  if [ "$what" = car ]; then query after car player "$pid"; else query after npc "$npc" position; fi
+  [ "$before" != none ] && [ "$after" != none ] || fail "the partner's $what is not in our world"
+  far=$(metres "$before" "$after")
+  note "under the partner's $menu its $what went $far m in about 2 s"
   awk -v f="$far" -v l="$least" 'BEGIN { exit !(f >= l) }' ||
-    fail "it stood still or crawled under the partner's $menu: $far m ($least at least)"
+    fail "the partner's $what stood still or crawled under its $menu: $far m ($least at least)"
   expect_partner 'time: world speed (0\.9[0-9]|1\.0)[0-9]* over the test' 5
   expect_partner 'time: test menu over' "$((seconds + 3))"
 }
@@ -56,8 +55,8 @@ pmark
 pcmd npc walkpast "$npc"
 expect_partner 'npc walkpast: our NPC sent [0-9.]+ m through player [0-9]+.s body' 10
 pause 3 # settle: it is on its way before the first measure (no line says so)
-held map 5 1.5 npc "$npc" position
-held wheel 5 1.5 npc "$npc" position
+held map 5 1.5 walker
+held wheel 5 1.5 walker
 cmd npc spawn clear
 # ---- its car, our V aboard ----
 take_car partner
@@ -72,7 +71,7 @@ for menu in map wheel; do
   pgame pilot run tools/pilot/routines/car-throttle.pilot >"$out/pilot-partner-$menu.log" 2>&1 &
   driver=$!
   pause 4 # settle: the car up to its speed before the menu (time-based)
-  held "$menu" 4 8 car player "$pid"
+  held "$menu" 4 8 car
   wait "$driver" || note "the partner's drive: $(tail -1 "$out/pilot-partner-$menu.log")"
 done
 cmd god off
