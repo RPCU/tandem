@@ -784,7 +784,8 @@ def edit(shots, settings, total, clips, stand_ins, out):
                f":fontcolor=white:shadowcolor=black@0.8:shadowx=2:shadowy=2:box=1:boxcolor=black@0.45:boxborderw=10"
                f":alpha='if(gt(t,{REEL_TAG_TIME - 0.3}),({REEL_TAG_TIME}-t)/0.3,1)':enable='lt(t,{REEL_TAG_TIME})',")
     filters.append("".join(vlabels) + f"concat=n={len(vlabels)}:v=1:a=0,format=yuv420p,{tag}"
-                   f"fade=in:st=0:d={fade_in},fade=out:st={total - fade_out:.3f}:d={fade_out}[video]")
+                   + (f"fade=in:st=0:d={fade_in}," if fade_in > 0 else "")  # fade in 0: a hard start on the picture
+                   + f"fade=out:st={total - fade_out:.3f}:d={fade_out}[video]")
     # The game's sound, shot by shot at its gain.
     gains = "+".join(f"{s.game}*between(t,{s.start:.3f},{s.start + s.length:.3f})" for s in shots)
     filters.append("".join(alabels) + f"concat=n={len(alabels)}:v=0:a=1,volume='0.8*({gains})':eval=frame[game]")
@@ -796,7 +797,7 @@ def edit(shots, settings, total, clips, stand_ins, out):
     filters.append(f"[{bed_index}:a]atrim=duration={total:.3f},volume='0.6*({music_gains})':eval=frame[bed]")
     filters.append("[game1][bed]amix=inputs=2:normalize=0:duration=first[mixed]")
     for label in ("mixed", "game2"):
-        filters.append(f"[{label}]afade=in:st=0:d={fade_in},afade=out:st={total - fade_out:.3f}:d={fade_out}[{label}f]")
+        filters.append(f"[{label}]afade=in:st=0:d={max(fade_in, 0.02)},afade=out:st={total - fade_out:.3f}:d={fade_out}[{label}f]")
     graph = ";\n".join(filters)
     with open(os.path.join(out, "graph.txt"), "w", encoding="utf-8") as f:
         f.write(graph + "\n")
