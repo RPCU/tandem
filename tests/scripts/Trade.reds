@@ -197,6 +197,10 @@ public class VmItemRecord extends Item_Record {
     return this.vmType;
   }
 
+  public func DisplayName() -> CName {
+    return n"VmImplant";
+  }
+
   public func ItemCategory() -> wref<ItemCategory_Record> {
     let none: wref<ItemCategory_Record>;
     return none;
