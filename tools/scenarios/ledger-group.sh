@@ -30,11 +30,13 @@ before=$(since | grep -aoE ': [0-9]+ alive, 0 kept out, 0 dead' | tail -1 | grep
 shot ledger-group-before
 mark
 cmd ledger group kill
-await_report 15 'ledger: group [0-9a-f]+ .*: [0-9]+ alive, [0-9]+ kept out, 1 dead, 1 death\(s\) in the ledger' ledger group again
+# (The dead one leaves the count: the query lists the living. With the fault
+# the whole group did, at niwaki-plaza: "no group within 60 m".)
+await_report 15 'ledger: (group [0-9a-f]+ .*, 1 death\(s\) in the ledger|no group within)' ledger group again
 # Calm again: one in a fight is never kept out, so the fault showed only then.
 pause 25 # settle: the others' alarm over (the living one went within a second of it)
 cmd ledger group again
-expect "ledger: group [0-9a-f]+ .*: $((before - 1)) alive, 0 kept out, 1 dead" 5
+expect "ledger: group [0-9a-f]+ .*: $((before - 1)) alive, 0 kept out, [0-9]+ dead, 1 death\\(s\\) in the ledger" 5
 shot ledger-group-after
 reject 'our copy is kept out of our world'
 reject 'watchdog: game thread silent'
