@@ -93,16 +93,25 @@ note "the partner's: $(psince | grep -oE 'bodies: [0-9]+ of ours deleted.*' | ta
 [ "$(fired)" = "$fired_before" ] || fail "a body that waits fires on: $(($(fired) - fired_before)) shot(s) at the partner's V after it was hidden"
 note "shots of waiting bodies dropped: $(since | grep -c 'fires on its way out' || true) in our game, $(psince | grep -c 'fires on its way out' || true) in the partner's"
 happened "$hidden" 'armed bodies waiting to be deleted, on both games'
-# None left standing: no body of a ganger in either game's list.
+# None left standing: no body of a ganger in either game's list within 50 m of
+# its V, where ours fought. (Six of the world's own people stand 78 m off, at
+# -843 1922, two of them of the same record: 2026-12-24.)
+# ganger_near: the first such line of `npc list` on stdin.
+# shellcheck disable=SC2016 # awk's own fields
+ganger_near() {
+  awk '{ for (i = 1; i <= NF; i++) if ($i == "at") { x = $(i + 1); y = $(i + 2) } }
+    /npc list: our V at / { vx = x; vy = y; v = 1; next }
+    /npc list: .*kab_tyger_claws_biker1_ranged1_saratoga_ma at / && v && (x - vx) ^ 2 + (y - vy) ^ 2 < 2500 { print; exit }'
+}
 mark
 pmark
 cmd npc list
 pcmd npc list
 expect 'npc list: [0-9]+ ours, ' 5
 expect_partner 'npc list: [0-9]+ ours, ' 5
-left=$(since | grep -aE 'npc list: .*kab_tyger_claws_biker1_ranged1_saratoga_ma at ' | head -1 || true)
+left=$(since | ganger_near)
 [ -z "$left" ] || fail "a ganger still stands in our game: ${left##*npc list: }"
-left=$(psince | grep -aE 'npc list: .*kab_tyger_claws_biker1_ranged1_saratoga_ma at ' | head -1 || true)
+left=$(psince | ganger_near)
 [ -z "$left" ] || fail "a ganger still stands in the partner's game: ${left##*npc list: }"
 pause 20 # settle: a game that goes down after a deletion does so within seconds (2026-12-24: under one)
 query alive players
