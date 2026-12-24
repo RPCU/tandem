@@ -2075,3 +2075,27 @@ false)` answered V's own car at 0.52 m, and with line of sight and
   all with `silentUnmount`. `OnForcedExit` returns before it writes 0 while
   `wasSwitching` is set (a change of seats). [2.51-offline] That V's state
   was 3 until the weapon is inferred, not logged.
+
+### 13.491 An NPC's own mind mounts it again: the `MountRequest` of its behaviour tree (2026-12-24, 2.51: `root.behavior`, `root_dmm.behavior` and `vehicle.behavior` read with `tools/archive`, `final.reds`; logs of seat-exit-in-wait, 14 exits)
+
+- A puppet (an NPC) taken out by `IMountingFacility.Unmount` shortly
+  after its mount was in the seat again 0.267 s later, each time, mostly until its
+  player left: 8 exits of 11, up to 76 times in 20 s, no mount of ours asked. [2.51-tested]
+- Every mount sends it an AI event `Mount` (an unmount `Unmount`), whose
+  resolver sets the tree's argument `MountRequest` (`UnmountRequest`), a
+  `MountEventData` in an argument declared `ISerializable`. The root tree goes
+  to its vehicle branch while `MountRequest` is set and the body is not in that
+  seat (`WaitingMountCommandCondition`, `MountRequestPassiveCondition`); the
+  branch copies it to `MountData` and mounts from that (`MountToEntTask`, at
+  once when `isInstant`), which sends `Mount` again. Only the in-vehicle
+  branch, once it runs, sets it to null (`InVehicleDecorator`). The scripts' `HasNewMountRequest` and
+  `MountRequestCondition` (every 0.20 s) read it too. [2.51-offline]
+- `AIEvent` `InstantUnmount` queued on such a body halved the time to 0.133 s:
+  no way out. [2.51-tested]
+- The vehicle the mind has assigned (`HasVehicleAssigned`) stays set after the
+  unmount; none of those conditions reads it. [2.51-offline]
+- `AIComponent.GetBehaviorArgument` read as a `MountEventData` or an
+  `IScriptable` gave null in that state (seat-mind, 2 exits): read it as its
+  declared `ISerializable`. Set to null that way from a script outside the
+  tree, it stayed null and the body was not put back (10 exits; with nothing
+  cleared it was open after 5 of 5 and 2 were). [2.51-tested]

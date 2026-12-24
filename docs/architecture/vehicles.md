@@ -406,7 +406,14 @@ again`): out and in. The driver of the car our V rides in too: its empty
   (`seat stuck`), and it is asked for every 5 s. A body that leaves is taken out
   by the engine's word too, its last mount waited for (`LeavesSeat`). Mount and
   unmount a partner's puppet through these only, never `TandemVehicles.Seat`; a
-  train's seat is `Transit.reds`' own. Not yet run in game.
+  train's seat is `Transit.reds`' own. Run in game on round-2 (2026-12-24): the
+  body of 8 partners of 11 was back in the seat every 0.27 s after they got
+  out, put there by its own mind (its behaviour tree's `MountRequest`, engine
+  §13.491). So `TandemVehicles.Unseat` takes that request off
+  (`ForgetMount`), `Settle` again each tick its player's word is on foot: in
+  game none of 10 bodies was put back, 2 of 5 without it (seat-exit-ways). A
+  body may still stand frozen after its player got out, the game's own
+  controller left on it (4 of those 10): open.
   **Seated from afar** (`HideLate`): a player respawning into a partner's
   car, or taking a scene ride's seat, from more than 25 m away gets a loading
   screen; its game says no pose meanwhile, and the last one, standing, stuck
