@@ -6,6 +6,7 @@
 #include "sha256.hpp"
 #include "slowdown.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/hide_codes.hpp"
 
 #include <doctest/doctest.h>
 
