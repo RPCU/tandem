@@ -26,11 +26,6 @@ public abstract class VmStubsTips {
   public static func TandemCommsNative_PingsOn() -> Bool {
     return TandemVmGetInt("pingsOff") == 0;
   }
-
-  public static func TandemNative_SetSetting(key: String, value: String) -> Bool {
-    TandemVmSetStr("setting:" + key, value);
-    return true;
-  }
 }
 
 @addMethod(TandemPingTip)
