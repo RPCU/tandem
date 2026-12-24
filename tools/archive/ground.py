@@ -5,7 +5,7 @@ tools/archive/with-oodle.sh (task re:ground): opt-in, like task re:sectors.
     task re:ground -- at X Y Z [X Y Z…]      each spot's verdict
     task re:ground -- column X Y             every surface over X Y
 
-What it reads (research docs/research/engine/world.md §13.455): each
+What it reads (research docs/research/engine/re.md §13.470): each
 streaming sector's collision nodes, their shapes in the world's geometry
 cache (PhysX triangle meshes and hulls), the terrain's height fields. What
 it cannot see: collision that belongs to an entity (a door, a lift's floor,
