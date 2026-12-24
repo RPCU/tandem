@@ -1917,7 +1917,9 @@ public class TandemPolice {
     }
     let active = reactions.GetActiveReactionData();
     let desired = reactions.GetDesiredReactionData();
-    if !IsDefined(active) && !IsDefined(desired) {
+    // (Its own call running names the local V, whoever it saw: the mark kept
+    // for it, KeepSaw, is over after 20 s.)
+    if (!IsDefined(active) && !IsDefined(desired)) || TandemPolice.CallBegun(active) || TandemPolice.CallBegun(desired) {
       return TandemPolice.LastFear(npc.GetGame(), reactions.GetReactionCache());
     }
     let doer = TandemPolice.InReaction(npc.GetGame(), active);
@@ -1926,14 +1928,15 @@ public class TandemPolice {
 
   // A passer-by calls once its fright is over, its reaction gone: the V its
   // last one was at, if that was a fright begun in the last 30 s. The last
-  // alone: an older one is another crime's. (Its own call is no reaction to
+  // alone: an older one is another crime's. A fright at a car names nobody:
+  // who drove it then is not known now. (Its own call is no reaction to
   // anyone: the game hands it the local V.)
   private static func LastFear(game: GameInstance, past: array<ref<AIReactionData>>) -> ref<GameObject> {
     let i = ArraySize(past) - 1;
     while i >= 0 && IsDefined(past[i]) && Equals(past[i].reactionBehaviorName, gamedataOutput.CallPolice) {
       i -= 1;
     }
-    if i < 0 || !IsDefined(past[i]) || !TandemPolice.IsFright(past[i].reactionBehaviorName) {
+    if i < 0 || !IsDefined(past[i]) || !TandemPolice.IsFright(past[i].reactionBehaviorName) || IsDefined(past[i].stimTarget as VehicleObject) {
       return null;
     }
     let kept = TweakDBInterface.GetFloat(t"AIGeneralSettings.recentReactionValidTimeStamp", 120.0);
