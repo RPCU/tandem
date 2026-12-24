@@ -80,6 +80,8 @@ public abstract class TandemPillion {
   // Each tick, a player's puppet: behind a rider it holds the rider's waist
   // (or rests its hands on its thighs once the rider got off), from the end of its
   // getting on until it gets off (core pillion::Holds, SitBehind).
+  // script logic: gathers the seat and the engine's moves into core's rule
+  // (pillion::Holds) and acts on its answer, saying only what changed.
   public static func DriveHold(system: ref<TandemSystem>, puppet: ref<TandemPuppet>) -> Void {
     let game = system.GetGameInstance();
     let sits = EntityID.IsDefined(puppet.seatedIn) && Equals(puppet.seatedSlot, TandemPillion.Slot());

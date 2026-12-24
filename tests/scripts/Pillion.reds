@@ -9,6 +9,25 @@ public class VmBike extends BikeObject {
   public func GetRecordID() -> TweakDBID {
     return this.vmRecord;
   }
+
+  public func GetLinearVelocity() -> Vector4 {
+    return Vector4(Cast<Float>(TandemVmGetInt("bikeSpeed")), 0.0, 0.0, 0.0);
+  }
+}
+
+// Who sits where on the bike 8810: "rider" and "behind" are the ids of the
+// bodies in its two seats (0: nobody).
+public class VmMounting extends IMountingFacility {
+  public func GetMountingInfoSingleWithIds(opt childId: EntityID, opt parentId: EntityID, opt slotId: MountingSlotId) -> MountingInfo {
+    let info: MountingInfo;
+    let who = Equals(slotId.id, n"seat_front_left") ? TandemVmGetInt("rider") : Equals(slotId.id, n"seat_back_left") ? TandemVmGetInt("behind") : 0;
+    if who > 0 && parentId == EntityID.FromHash(8810ul) {
+      info.childId = EntityID.FromHash(Cast<Uint64>(who));
+      info.parentId = parentId;
+      info.slotId = slotId;
+    }
+    return info;
+  }
 }
 
 public abstract class VmStubsPillion {
@@ -17,25 +36,8 @@ public abstract class VmStubsPillion {
     return TandemVmGetInt("hasBack") == 1 && Equals(slotName, n"seat_back_left");
   }
 
-  public static func VehicleObject_GetLinearVelocity() -> Vector4 {
-    return Vector4(Cast<Float>(TandemVmGetInt("bikeSpeed")), 0.0, 0.0, 0.0);
-  }
-
   public static func VehicleObject_GetAIComponent() -> ref<AIVehicleAgent> {
     return null;
-  }
-
-  // Who sits where on the bike 8810: "rider" and "behind" are the ids of
-  // the bodies in the two seats (0: nobody).
-  public static func IMountingFacility_GetMountingInfoSingleWithIds(opt childId: EntityID, opt parentId: EntityID, opt slotId: MountingSlotId) -> MountingInfo {
-    let info: MountingInfo;
-    let who = Equals(slotId.id, n"seat_front_left") ? TandemVmGetInt("rider") : Equals(slotId.id, n"seat_back_left") ? TandemVmGetInt("behind") : 0;
-    if who > 0 && parentId == EntityID.FromHash(8810ul) {
-      info.childId = EntityID.FromHash(Cast<Uint64>(who));
-      info.parentId = EntityID.FromHash(8810ul);
-      info.slotId = slotId;
-    }
-    return info;
   }
 
   // As core/src/pillion.cpp answers.
@@ -44,6 +46,22 @@ public abstract class VmStubsPillion {
       return 0;
     }
     return hasBack && backFree && speed < 1.0 ? 1 : 2;
+  }
+
+  public static func TandemBody_PillionHolds(sitsBehind: Bool, gettingOff: Bool, left: Float) -> Bool {
+    return sitsBehind && !gettingOff && left < 0.6;
+  }
+
+  public static func TandemBody_PillionOffset(family: CName) -> Vector4 {
+    return Vector4(0.0, -0.4, 0.1, 1.0);
+  }
+
+  public static func TandemBody_PoseBehindRider(player: Uint32, holds: Bool, rider: Bool, seat: Vector4) -> Void {
+    TandemVmSetInt("posed", TandemVmGetInt("posed") + 1);
+  }
+
+  public static func TandemBody_PoseOwnBehindRider(entity: ref<Entity>, holds: Bool, rider: Bool, seat: Vector4) -> Void {
+    TandemVmSetInt("ownPosed", TandemVmGetInt("ownPosed") + 1);
   }
 
   public static func TandemBody_MayTakeInstead(bike: Bool, driverSeat: Bool, askedDriverSeat: Bool) -> Bool {
@@ -55,6 +73,7 @@ public class TandemVmTestPillion {
   // Player 1's puppet (7001) on its bike at a stand, our V (9001) beside it.
   private static func Scene() -> ref<VmBike> {
     VmScene.Reset();
+    TandemVmSet("GetMountingFacility", new VmMounting());
     TandemVmSetInt("you", 2);
     TandemVmSetInt("hasBack", 1);
     TandemVmSetInt("bikeSpeed", 0);

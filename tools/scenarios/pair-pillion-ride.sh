@@ -9,7 +9,9 @@ pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 note "the partner is player $pid"
 cmd god on
 pcmd god on
-cmd garage bike
+# The Kusanagi unless BIKE names another kind (sportbike2_vehicle the Arch,
+# sportbike3_vehicle the Apollo): its passenger sits highest.
+cmd garage bike "${BIKE:-sportbike1_vehicle}"
 expect 'garage: our bike [^ ]+ called' 10
 take_car
 await_pvalue rider '~' ' seat_front_left ' 30 mounted player 1
