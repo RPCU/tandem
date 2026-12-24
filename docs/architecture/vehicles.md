@@ -201,7 +201,13 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     script ticks stop for 0.3 s or more (`FrozenWatch::kAfterUs`) and its car was
     moving, its net thread says the car's last state again, its number and
     all, 20 times a second (`Endpoint::RepeatLocalVehicle`; a game that does
-    not know drops a repeat). Heard so, the copy brakes at 18 m/s²
+    not know drops a repeat), until 2 s after its last tick (`kForUs`): heard
+    once is enough, however long the freeze, the rest are for links that lose
+    some. Only of a car our V is in, said since it sat down there, and not
+    once the loading screen shows: a driver that loads a save is seen braking
+    and standing in its car until the loaded world says its seat. (Said for
+    the whole of a load, the last came 13 s behind the clock:
+    `session-load-busy`, 2026-12-24.) Heard so, the copy brakes at 18 m/s²
     (`kFrozenAccel`), waits for its car up to 80 m ahead of it
     (`kFrozenSnapM`) and gets going as hard once the states are back; nothing
     heard, the states are lost and the copy drives on for up to 1 s
