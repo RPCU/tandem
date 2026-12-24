@@ -1,5 +1,6 @@
 #include "tandem/endpoint.hpp"
 #include "tandem/interpolation.hpp"
+#include "tandem/netcode.hpp"
 #include "tandem/pose.hpp"
 #include "tandem/vehicle.hpp"
 
@@ -1081,6 +1082,168 @@ TEST_CASE("a car is drawn as far back as its own stream needs, its delay moving 
   const auto bad = CarDelay(23, 0, 600'000, 0.05);
   CHECK(bad.most <= sync::Track::kMaxDelayUs);
   CHECK(bad.fastest <= sync::VehicleTrack::kDelaySlew + 1e-4); // a microsecond rounded
+}
+
+TEST_CASE("a game frozen while its car moves says so: when") {
+  netcode::FrozenWatch watch;
+  constexpr std::uint64_t kTick = 5'000'000, kAfter = netcode::FrozenWatch::kAfterUs;
+  CHECK_FALSE(watch.Due(kTick + 1'000'000, kTick)); // no car
+  watch.Said(At(1, 1'000'000, 0.f, 0.f));
+  CHECK_FALSE(watch.Due(kTick + 1'000'000, kTick)); // standing: nothing to tell
+  watch.Said(At(2, 1'033'000, 0.f, 9.f));
+  CHECK_FALSE(watch.Due(kTick + kAfter - 1, kTick)); // a slow frame
+  CHECK(watch.Due(kTick + kAfter, kTick));
+  CHECK_FALSE(watch.Due(kTick + kAfter + 20'000, kTick)); // 20 times a second
+  CHECK(watch.Due(kTick + kAfter + netcode::FrozenWatch::kEveryUs, kTick));
+  CHECK_FALSE(watch.Due(kTick + 1'000'000, kTick + 990'000)); // ticking again
+  watch.Out();
+  CHECK_FALSE(watch.Due(kTick + 3'000'000, kTick)); // our V left it at speed
+}
+
+TEST_CASE("a frozen game's last car state, said again, reaches the others as it was") {
+  std::string error;
+  auto host = Endpoint::Host({"host"}, 41905, error);
+  REQUIRE_MESSAGE(host, error);
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", 41905, error);
+  REQUIRE_MESSAGE(guest, error);
+  std::vector<proto::VehicleState> heard;
+  const auto turn = [&](int times) {
+    for (int i = 0; i < times; ++i) {
+      host->Update(std::chrono::milliseconds(1));
+      for (const auto &event : guest->Update(std::chrono::milliseconds(1)))
+        if (const auto *car = std::get_if<events::RemoteVehicle>(&event))
+          heard.push_back(car->vehicle);
+    }
+  };
+  for (int i = 0; i < 400 && !guest->IsJoined(); ++i)
+    turn(1);
+  REQUIRE(guest->IsJoined());
+  host->RepeatLocalVehicle(); // nothing said yet: nothing to repeat
+  turn(20);
+  CHECK(heard.empty());
+  auto car = At(0, 0, 5.f, 12.f);
+  host->SendLocalVehicle(car);
+  turn(20);
+  REQUIRE(heard.size() == 1);
+  host->RepeatLocalVehicle();
+  turn(20);
+  REQUIRE(heard.size() == 2);
+  CHECK(heard[1] == heard[0]);
+  sync::VehicleTrack track;
+  CHECK_FALSE(track.Push(heard[0]).frozen);
+  CHECK(track.Push(heard[1]).frozen);
+  CHECK_FALSE(track.Push(heard[1]).frozen); // said once
+}
+
+namespace {
+struct Rode {
+  double worst{}; // the drawn speed's largest change in a frame, m/s
+  double off{};   // m off the car at most, once it is heard again
+  double slowest{99.0};
+  int puts{};
+};
+// At `speed` on a straight road at 30 states a second, 30 ms on the way,
+// drawn 100 ms behind at 60 fps; from 5 s, for `gapS`: frozen (its world one
+// 66 ms step on), its last state said again from kAfterUs on if `told`; or
+// its states lost while it drives on.
+Rode Ride(float speed, float gapS, bool frozen, bool told) {
+  sync::VehicleTrack track;
+  std::vector<std::pair<std::uint64_t, proto::VehicleState>> sent;
+  std::uint32_t seq = 0;
+  const auto gapUs = static_cast<std::uint64_t>(gapS * 1e6f);
+  float x = 0.f;
+  bool done = false;
+  for (std::uint64_t t = 1'000'000; t < 16'000'000;) {
+    std::uint64_t step = 33'333;
+    if (frozen || t < 5'000'000 || t >= 5'000'000 + gapUs)
+      sent.emplace_back(t + 30'000, At(++seq, t, x, speed));
+    if (frozen && !done && t >= 5'000'000) {
+      done = true;
+      step = gapUs;
+      for (auto again = netcode::FrozenWatch::kAfterUs; told && again < gapUs;
+           again += netcode::FrozenWatch::kEveryUs)
+        sent.emplace_back(t + again + 30'000, sent.back().second);
+    }
+    x += speed * static_cast<float>(std::min<std::uint64_t>(step, 66'000)) / 1e6f;
+    t += step;
+  }
+  Rode rode;
+  std::size_t heard = 0;
+  std::optional<double> lastX, lastSpeed;
+  for (std::uint64_t now = 2'000'000; now < 15'500'000; now += 16'667) {
+    for (; heard < sent.size() && sent[heard].first <= now; ++heard)
+      CHECK(track.Push(sent[heard].second).restart == sync::VehicleTrack::Restart::None);
+    const auto view = track.Draw(now, now - 100'000, 1.f / 60.f);
+    if (lastX) {
+      const double drawn = (view.position.x - *lastX) * 60.0;
+      if (lastSpeed)
+        rode.worst = std::max(rode.worst, std::abs(drawn - *lastSpeed));
+      if (now > 4'000'000)
+        rode.slowest = std::min(rode.slowest, drawn);
+      lastSpeed = drawn;
+      rode.puts += track.LastTrace().put != sync::VehicleTrack::Put::None;
+    }
+    if (now > 5'000'000 + gapUs + 130'000)
+      rode.off = std::max<double>(rode.off, track.LastTrace().offsetM);
+    lastX = view.position.x;
+  }
+  return rode;
+}
+} // namespace
+
+TEST_CASE("a frozen driver's car brakes and goes on with it, never put, however long") {
+  for (const float speed : {5.f, 12.f, 25.f})
+    for (const float gapS : {0.3f, 0.6f, 1.f, 1.5f, 2.f, 3.f, 6.f}) {
+      CAPTURE(speed);
+      CAPTURE(gapS);
+      const auto rode = Ride(speed, gapS, true, true);
+      CHECK(rode.puts == 0);
+      CHECK(rode.worst < 0.5); // 18 m/s2 at 60 fps: 0.3 m/s a frame
+      CHECK(rode.off < sync::VehicleTrack::kSnapM);
+      CHECK(rode.slowest > -0.5); // it waits for its car, never drives back to it
+    }
+}
+
+TEST_CASE("a car whose states are lost drives on: near where it is when heard again") {
+  for (const float speed : {5.f, 12.f, 25.f})
+    for (const float gapS : {0.3f, 0.6f, 1.f, 1.5f}) {
+      CAPTURE(speed);
+      CAPTURE(gapS);
+      const auto rode = Ride(speed, gapS, false, false);
+      CHECK(rode.puts == 0);
+      CHECK(rode.worst < 0.5);
+      CHECK(rode.off < (gapS <= 1.f ? 0.3 : 3.0)); // 25 m/s, 1 s: 6.5 m before
+    }
+}
+
+TEST_CASE("a car its driver leaves at speed is no frozen one: it rolls to a stand") {
+  // The Seat says so (SeatChanged), before or after the silence begins.
+  using Track = sync::VehicleTrack;
+  for (const int late : {0, 9, 30}) { // frames after its last state
+    CAPTURE(late);
+    Track track;
+    std::uint32_t seq = 0;
+    std::uint64_t now = 1'000'000;
+    float x = 0.f;
+    for (; now < 3'000'000; now += 33'333, x += 15.f * 0.033333f) {
+      track.Push(At(++seq, now, x, 15.f));
+      track.Draw(now, now - 66'000, 1.f / 30.f);
+    }
+    double last = -1, lastSpeed = 15.0, worst = 0, speed = 15.0;
+    for (int frame = 0; frame < 180; ++frame, now += 33'333) {
+      if (frame == late)
+        track.SeatChanged();
+      const auto view = track.Draw(now, now - 66'000, 1.f / 30.f);
+      if (last >= 0) {
+        speed = (view.position.x - last) * 30.0;
+        worst = std::max(worst, std::abs(speed - lastSpeed));
+        lastSpeed = speed;
+      }
+      last = view.position.x;
+    }
+    CHECK(worst < 0.5); // rolling out at 8 m/s2, never a dead stop
+    CHECK(speed == doctest::Approx(0.0).epsilon(0.01));
+  }
 }
 
 TEST_CASE("where a player sits reaches a late joiner") {

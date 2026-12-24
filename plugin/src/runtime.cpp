@@ -1045,6 +1045,9 @@ void Runtime::PushRemoteVehicle(const proto::VehicleState &vehicle) {
     log::Info("car of player {}: a new stream from state {}: {:.1f} ms after the newest (past "
               "its guess), {:.2f} m from where the guess held the car",
               vehicle.player, vehicle.seq, pushed.gapS * 1e3f, pushed.apartM);
+  if (pushed.frozen)
+    log::Info("car of player {}: its driver's game is frozen (state {} said again): it brakes",
+              vehicle.player, vehicle.seq);
 }
 
 sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {

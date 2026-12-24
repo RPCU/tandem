@@ -790,6 +790,9 @@ public:
   // Where we sit (kept and handed to late joiners), and the car we drive.
   void SetLocalSeat(proto::Seat seat);
   void SendLocalVehicle(proto::VehicleState vehicle);
+  // The last one sent, again, its number and all: our game is frozen, our
+  // car with it (netcode::FrozenWatch says when). Nothing before the first.
+  void RepeatLocalVehicle();
   // The radio of the car we drive: sent now (each call, even unchanged: a
   // passenger getting in is sent it again), kept and handed to late joiners.
   void SetLocalVehicleRadio(proto::VehicleRadio radio);
