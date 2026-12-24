@@ -86,9 +86,9 @@ expect 'optics: gaze turned to yaw' 5
 expect 'optics: the look-at follows the optics view' 15
 pilot_bg partner "$rook_walk"
 walk_p=$!
-# Rook hangs up (its call's choices off its screen) if the view outlives
-# the call: otherwise the take says so (OPTICS_HANGUP=0 keeps the call).
-if [ "${OPTICS_HANGUP:-1}" = 1 ]; then
+# The view ends with the call (take 2, OPTICS_HANGUP=1): the call kept,
+# its choices on Rook's screen (the cut uses Nova's screen for the hack).
+if [ "${OPTICS_HANGUP:-0}" = 1 ]; then
   pcmd comms hangup
   pause 1.5
   since | grep -aq 'optics: our own eyes again' && fail "the optics view ended with the call (retake with OPTICS_HANGUP=0)"
