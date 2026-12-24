@@ -244,6 +244,25 @@ public class TandemVmTestSeats {
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "not again: a mount that lands is not a body drawn right");
   }
 
+  // The new body stands there, not dressed nor seated yet: it has proved
+  // nothing, the mark stays (else built again without end).
+  public static func TestANewBodyKeepsTheMark() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    VmLateMounting.Late();
+    VmScene.Npc(7300ul, t"Character.Puppet", new Vector4(9.0, 5.0, 0.0, 1.0));
+    TandemVmSetTime(100.0);
+    ArrayPush(system.m_seatRebuilt, 2u);
+    let puppet = TandemVmTestSeats.Driver(false);
+    puppet.wantsSeat = false;
+    TandemSeats.Settle(system, puppet);
+    TandemVmEqualInt(ArraySize(system.m_seatRebuilt), 1, "never in a seat of ours: the mark stays");
+    puppet.mountedCar = EntityID.FromHash(9300ul);
+    puppet.seatFlightAt = 98.0;
+    TandemSeats.Settle(system, puppet);
+    TandemVmEqualInt(ArraySize(system.m_seatRebuilt), 0, "out of one and on foot for a second: gone");
+  }
+
   // Out of a train by our word, still in it by the engine's (its unmount
   // lost), never in a car of ours: taken out, then its car's seat. It was
   // waited for for good.

@@ -668,8 +668,9 @@ public abstract class TandemSeats {
     puppet.settleTries = answer / 32; // steps: the same count
     if act != 0 {
       TandemSeats.SetRight(system, puppet, act, again);
-    } else if want == 0 && (answer / 16) % 2 == 1 { // steps: a bit of the answer
-      // On its feet for good (in a seat: once drawn there too, CheckSeat).
+    } else if want == 0 && EntityID.IsDefined(puppet.mountedCar) && (answer / 16) % 2 == 1 { // steps: a bit of the answer
+      // Out of a seat of ours and on its feet for good (in a seat: once drawn
+      // there too, CheckSeat). Not a body just built, not seated yet.
       ArrayRemove(system.m_seatRebuilt, puppet.player);
     }
   }
