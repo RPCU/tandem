@@ -31,3 +31,4 @@ expect 'save: home: loading our own save' 30
 mark
 cmd test reload
 expect 'campaign: a world loaded' 120
+expect 'playing' 60 # (till here it ends in a loading screen: a crash in it would pass)

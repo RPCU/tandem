@@ -135,6 +135,8 @@
 # game's registry (tools/game.sh degraded) holds no state and no fallback the
 # scenario did not declare, and the game told the mock player of none
 # (`degraded: player N's game runs without: …` in its log).
+# And the game still plays at the end, unless the scenario itself stops it or
+# leaves to the main menu: one that died after the last line awaited passed.
 # A failed check stops the scenario and keeps the evidence under
 # .cache/scenarios/NAME-TIME/: the game's log since the start, the mock
 # player's log, a screenshot and, when the game thread went silent, every
@@ -1810,11 +1812,22 @@ own_world_allowed() {
   [ "$own_world_ours" = 1 ] || [ "$own_world_partner" = 1 ] || return 0
   args+=(--allow 'host world')
 }
+# leaves_the_game FILE: it stops the game or goes to the main menu, itself or
+# in a scenario it sources. (`cmd exit check` and `… dry` leave nothing.)
+leaves_the_game() {
+  local from
+  sed '/^[[:space:]]*#/d' "$1" | has -E '[$]game stop|cmd exit (menu|desktop)( anyway)?[[:space:]]*$|menu_up' && return 0
+  from=$(sed -nE 's/^[[:space:]]*(source|\.) (tools\/scenarios\/[^ ]+).*/\2/p' "$1" | head -1)
+  [ -n "$from" ] && [ -f "$from" ] && leaves_the_game "$from"
+}
 no_silent_fallback() {
   local args=() id output status=0
   # (A scenario that ends out of the game, in the main menu or with the game
-  # stopped, has no registry to ask.)
+  # stopped, has no registry to ask. In any other the game died after the
+  # last line it waited for: that was a pass.)
   if ! $game healthy >/dev/null 2>&1; then
+    leaves_the_game "$scenario_file" ||
+      fail "the game no longer plays at the scenario's end, and nothing in it stops the game or leaves to the menu: it crashed, closed or hangs"
     echo "  the game is not playing: its registry of what it runs without was not read"
     return 0
   fi
