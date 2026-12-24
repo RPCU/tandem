@@ -1101,6 +1101,12 @@ public class TandemNpcAnims {
     return false;
   }
 
+  // Its owner says it fights (gamedataNPCHighLevelState.Combat).
+  public func Fights(id: Uint32) -> Bool {
+    let proxy = this.FindProxy(id);
+    return IsDefined(proxy) && proxy.anim.highLevel == 2;
+  }
+
   public func Released(id: Uint32) -> Void {
     for proxy in this.m_proxies {
       if proxy.npc == id && IsDefined(proxy.spot) {

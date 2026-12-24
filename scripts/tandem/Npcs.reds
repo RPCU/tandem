@@ -3384,6 +3384,10 @@ public class TandemNpcs {
       this.PlacedReport(player);
       return;
     }
+    if Equals(command, "npc riders") {
+      this.RidersReport();
+      return;
+    }
     let watched = this.Watched(player);
     if StrBeginsWith(command, "npc hide ") {
       this.m_noHide = Equals(command, "npc hide off");
@@ -3432,6 +3436,37 @@ public class TandemNpcs {
       }
     }
     TandemNative.Log(s"npc parity: \(said) NPC(s) of ours notice a V or are hostile to one");
+  }
+
+  // (test: `npc riders`, scenario pair-riders-seated) the living proxies
+  // whose owner says they sit in a vehicle: how many are seen here standing,
+  // not in a seat or in it without the stance that sits.
+  private func RidersReport() -> Void {
+    let said = 0;
+    let away = 0;
+    let sits = 0;
+    let fights = 0;
+    let standing = "";
+    let count = 0;
+    for proxy in this.m_proxies {
+      let body = this.ProxyBody(proxy.id) as ScriptedPuppet;
+      if IsDefined(body) && proxy.seatOwner != 0u && !proxy.dead && !proxy.down {
+        said += 1;
+        let states = body.GetStatesComponent();
+        let stance = IsDefined(states) ? states.GetCurrentStanceState() : gamedataNPCStanceState.Stand;
+        if TandemVisibility.IsAway(body) {
+          away += 1;
+        } else if VehicleComponent.IsMountedToVehicle(this.m_game, body) && (Equals(stance, gamedataNPCStanceState.Vehicle) || Equals(stance, gamedataNPCStanceState.VehicleWindow)) {
+          sits += 1;
+        } else if this.m_anims.Fights(proxy.npc) {
+          fights += 1;
+        } else {
+          count += 1;
+          standing += s" \(proxy.npc)";
+        }
+      }
+    }
+    TandemNative.Log(s"npc riders: \(said) said to sit: \(sits) seen seated, \(away) out of sight, \(fights) fighting unseated, \(count) seen standing\(standing)");
   }
 
   // (test: `npc list`, tools/npc-compare.py) every NPC our game has within
