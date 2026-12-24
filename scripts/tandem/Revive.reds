@@ -136,6 +136,10 @@ public class TandemRevive {
   // N m under water.
   private let m_lastWater: Float;
   private let m_testDepth: Float;
+  // (test) "revive note NAME [french]": the line of a downed V names NAME,
+  // in French whatever the game's language; "revive note off": as it is.
+  private let m_testNote: String;
+  private let m_testNoteFrench: Bool;
   // (test) "revive out": the next fall is out.
   private let m_testOut: Bool;
   // (test) "god immortal" or "god on": our V stays up, never down (a
@@ -766,22 +770,39 @@ public class TandemRevive {
       TandemNative.Log(s"revive: nobody reviving us: \(left) s before we get up beside \(this.UpNames()), said on screen");
     }
     this.m_downSaid = left + 1;
-    this.SayDownLeft(left < 0 ? "" : TandemText.F("Revive-UpIn", this.UpNames(), s"\(left)"));
+    this.SayDownLeft(left);
   }
 
   // Up, dying or the session over: nothing left on screen.
   private func StopCount() -> Void {
     if this.m_downSaid != 0 {
       this.m_downSaid = 0;
-      this.SayDownLeft("");
+      this.SayDownLeft(-1);
     }
   }
 
-  private func SayDownLeft(text: String) -> Void {
+  // One partner up is named; of several, nobody knows which: "a partner",
+  // and it always fits.
+  public static func DownWords(up: Int32, name: String, french: Bool) -> String {
+    return up == 1 ? TandemText.FF(french, "Revive-UpIn", name) : TandemText.FF(french, "Revive-UpInAny", "");
+  }
+
+  // `left` seconds (below 0: nothing).
+  private func SayDownLeft(left: Int32) -> Void {
+    let words = "";
+    let seconds = "";
+    let more = "";
+    if left >= 0 {
+      let french = this.m_testNoteFrench;
+      let named = StrLen(this.m_testNote) > 0;
+      words = TandemRevive.DownWords(named ? 1 : this.UpOthers(), named ? this.m_testNote : this.UpNames(), french);
+      seconds = TandemText.FF(french, "Revive-Seconds", s"\(left)");
+      more = TandemText.FF(french, "Revive-UpSooner", "");
+    }
     let presence = TandemPresenceSync.Of(this.m_game);
     let hud = IsDefined(presence) ? presence.Hud() : null;
     if IsDefined(hud) {
-      hud.DownNote(text);
+      hud.DownNote(words, seconds, more);
     }
   }
 
@@ -2496,6 +2517,11 @@ public class TandemRevive {
       let depth = StrLen(command) > 13 ? StringToFloat(StrAfterFirst(StrAfterFirst(command, " "), " ")) : 0.0;
       this.m_testDepth = MaxF(0.0, depth);
       TandemNative.Log(s"revive water: \(this.m_testDepth > 0.0 ? s"as if \(this.m_testDepth) m under water" : "the real water")");
+    } else if StrBeginsWith(command, "revive note ") {
+      let words = StrSplit(command, " ");
+      this.m_testNote = Equals(words[2], "off") ? "" : words[2];
+      this.m_testNoteFrench = ArraySize(words) > 3 && Equals(words[3], "french");
+      TandemNative.Log(s"revive note: names \(StrLen(this.m_testNote) > 0 ? this.m_testNote : "who is up")\(this.m_testNoteFrench ? ", in French" : "")");
     } else if StrBeginsWith(command, "revive nospot") {
       // (test) no spot beside a partner fits, as with no navmesh there
       // (a respawn goes to a ripperdoc); "revive nospot off": the real spots.
@@ -2568,6 +2594,8 @@ public class TandemRevive {
       this.m_testNoSpot = false;
       this.m_testNoDoc = false;
       this.m_testLocked = false;
+      this.m_testNote = "";
+      this.m_testNoteFrench = false;
       // Still down or out from an earlier test: up first.
       if this.m_life != 0 && !this.m_dying {
         TandemNative.Log("revive fresh: our V was down: it stands up");

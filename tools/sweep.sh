@@ -623,7 +623,7 @@ partner_prep() {
   [ "$pport" != "$1" ] || [ -n "${TANDEM_PARTNER_PORT:-}" ] || pport=$(($1 + 100))
   (
     unset GAME_DIR PILOT_INSTANCE
-    export TANDEM_PARALLEL=1 TANDEM_INSTANCE=$TANDEM_PARTNER TANDEM_GAME_PORT=$pport TANDEM_PEER_OF=$TANDEM_PARTNER
+    export TANDEM_PARALLEL=1 TANDEM_INSTANCE=$TANDEM_PARTNER TANDEM_GAME_PORT=$pport
     echo "== partner $TANDEM_PARTNER: brought up for the pairs (co-op off, port $pport)"
     # shellcheck disable=SC2086 # (PARTNER_KEYS: tandem.ini keys, split)
     if timeout 1200 "$game" ensure off ${PARTNER_KEYS:-} </dev/null >>"$out/partner-prep.log" 2>&1; then

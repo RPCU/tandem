@@ -156,7 +156,7 @@
 # (tools/game.sh): its folder and port, the mock players' logs in
 # .cache/instances/NAME/, evidence in .cache/scenarios/NAME-TIME-on-NAME/. A
 # scenario's ADDRESS:27450 for the mock player becomes this game's port; its
-# `pkill` stops only this game's mock players (with TANDEM_PARALLEL too).
+# `pkill` stops only the mock players started for this game (tools/peers.sh).
 # shellcheck disable=SC2029,SC2034 # (SC2034: $played, $peer_log are read by the scenarios it sources)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -164,11 +164,11 @@ cd "$(dirname "$0")/.."
 game=tools/game.sh
 host=${GAME_HOST:-anya}
 # Which game: instance, dir, port, cache (the local folder of its mock
-# players' logs), scoped (stop only its own mock players).
-instance='' dir='' port='' cache='' scoped='' run_log='' cmd_fn=''
+# players' logs).
+instance='' dir='' port='' cache='' run_log='' cmd_fn=''
 where=$($game where) || exit 2
 eval "$where"
-export GAME_DIR=$dir TANDEM_PEER_OF=$instance
+export GAME_DIR=$dir
 peer_log=$cache/peer.log
 suffix=''
 [ "$instance" = main ] || suffix=-on-$instance
@@ -209,30 +209,19 @@ fresh_vrecord() {
 # (In the background: exec, so that $! is ssh itself and a kill stops it.)
 remote_exec() { exec ssh "${ssh_mux[@]}" "$host" "$@"; }
 
-# This game's mock players (pgrep ARGS), as tools/game.sh's own_peers.
-own_peers() {
-  local p
-  for p in $(pgrep "$@" 2>/dev/null); do
-    tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null | has -xF "TANDEM_PEER_OF=$instance" && echo "$p"
-  done
-  return 0
-}
-# Scenarios stop their mock players with pkill -x tandem-peer (or -f a
-# pattern): scoped, only this game's, with pkill's exit status.
+# This game's mock players: tools/peers.sh. Scenarios stop them with
+# pkill -x tandem-peer (or -f a pattern): only those this harness started for
+# this game, by process id, with pkill's exit status.
+# shellcheck source=tools/peers.sh
+source tools/peers.sh
 pkill() {
-  [ -n "$scoped" ] || {
-    command pkill "$@"
-    return
-  }
   local pids
   pids=$(own_peers "$@")
   [ -n "$pids" ] || return 1
   # shellcheck disable=SC2086 # a list of pids
   kill $pids
 }
-peers_running() {
-  if [ -n "$scoped" ]; then [ -n "$(own_peers -x tandem-peer)" ]; else pgrep -x tandem-peer >/dev/null 2>&1; fi
-}
+peers_running() { [ -n "$(own_peers -x tandem-peer)" ]; }
 
 # The game's log, streamed: every check reads the log since the mark. Asked
 # of the game machine, each read was an ssh round trip carrying the whole
@@ -667,6 +656,7 @@ peer2() {
     args+=(--trace "$golden_file")
   fi
   nohup build/linux/peer/tandem-peer "${args[@]}" >"$cache/peer2.log" 2>&1 &
+  peer_started $!
   echo "  second mock player: ${args[*]} ($cache/peer2.log)"
 }
 # The scenarios name the Steam game's port (27450); on an instance the game
@@ -1912,7 +1902,7 @@ if [ -n "$partner" ]; then
   pdir=$(GAME_DIR='' TANDEM_INSTANCE=$partner TANDEM_GAME_PORT=$pport $game where | sed -n 's/^dir=//p') || exit 2
   eval "pdir=$pdir"
 fi
-pgame() { GAME_DIR=$pdir TANDEM_INSTANCE=$partner TANDEM_GAME_PORT=$pport TANDEM_PEER_OF=$partner $game "$@"; }
+pgame() { GAME_DIR=$pdir TANDEM_INSTANCE=$partner TANDEM_GAME_PORT=$pport $game "$@"; }
 pmark() {
   pmark_file=$(remote "cd '$pdir'; ls -t red4ext/logs/tandem-*.log | head -1")
   log_at "$pdir/$pmark_file"
@@ -3275,9 +3265,14 @@ run() {
     phase before
     # The last scenario's player leaves, its session ends in the game, what
     # it left is repaired, and the game comes to its test state.
-    local had_peer=''
+    local had_peer='' foreign
     peers_running && had_peer=1
     pkill -x tandem-peer 2>/dev/null || true
+    # One of another harness would be a second player in this one's session.
+    if foreign=$(foreign_peer); then
+      echo "  FAIL: a mock player of another harness runs for $instance: pid $foreign: not stopped from here"
+      exit 4
+    fi
     if $game healthy >/dev/null 2>&1; then
       if [ -n "$had_peer" ]; then teardown | sed 's/^/  /'; fi
       repair "$file"
