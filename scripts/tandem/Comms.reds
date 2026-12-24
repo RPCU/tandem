@@ -84,6 +84,8 @@ public class TandemComms {
   private let m_marks: array<ref<TandemCommsMark>>;
   private let m_waypoints: array<ref<TandemCommsWaypoint>>;
   private let m_listening: Bool;
+  // (test, comms sound NAME) another sound from a mark's entity.
+  private let m_soundFrom: CName;
   private let m_lastWaypointPoll: Float;
   // A partner's link request on screen (0: none), since when, the phone key.
   private let m_offerFrom: Uint32;
@@ -209,6 +211,14 @@ public class TandemComms {
       return n"ui_hacking_access_granted";
     }
     return kind == 6 ? n"ui_jingle_chip_malfunction" : n"ui_menu_map_pin_created";
+  }
+
+  // A partner's mark on something of our world is heard from there too, over
+  // the flat UI sound: the Ping quickhack's own, authored with a distance (50
+  // m; every `ui_*` sound has none, wherever it is queued: research
+  // presence.md §13.461). A mark at a place has no entity to sound from.
+  public static func SoundFrom() -> CName {
+    return n"quickhack_ping";
   }
 
   // ---- the team target: the "Mark target" quickhack ----
@@ -680,6 +690,11 @@ public class TandemComms {
     let player = GetPlayer(this.m_game);
     if IsDefined(player) && e.before == 0 {
       GameObject.PlaySoundEvent(player, TandemComms.SoundOf(e.type));
+    }
+    let from = NotEquals(this.m_soundFrom, n"") ? this.m_soundFrom : TandemComms.SoundFrom();
+    if !ours && e.before == 0 && IsDefined(player) && EntityID.IsDefined(mark.target) {
+      GameObject.PlaySoundEvent(target, from);
+      TandemNative.Log(s"comms: ping \(e.id) heard from its entity (\(NameToString(from)), \(RoundF(Vector4.Distance(player.GetWorldPosition(), target.GetWorldPosition()))) m)");
     }
     let where = EntityID.IsDefined(mark.target) ? "on the entity" : "at a place";
     TandemNative.Log(s"comms: showing ping \(e.id) of \(ours ? "ours" : this.NameOf(e.player)) (\(TandemComms.Word(e.type)), \(e.seconds) s) \(where), registered \(mark.mappin.value != 0ul)");
@@ -1581,6 +1596,10 @@ public class TandemComms {
       } else {
         TandemNative.Log(s"comms: our objective at (\(objective.X), \(objective.Y), \(objective.Z))\(manual ? ", not shared: a waypoint is tracked by hand" : ", shared")");
       }
+    } else if StrBeginsWith(command, "comms sound") {
+      // (test) the sound a partner's mark makes from its entity ("": ours).
+      this.m_soundFrom = StringToName(StrLen(command) > 12 ? StrAfterFirst(StrAfterFirst(command, " "), " ") : "");
+      TandemNative.Log(s"comms: a partner's mark sounds from its entity as \(NameToString(NotEquals(this.m_soundFrom, n"") ? this.m_soundFrom : TandemComms.SoundFrom()))");
     } else if Equals(command, "comms ping") {
       this.PingLookAt();
     } else if Equals(command, "comms accept") {

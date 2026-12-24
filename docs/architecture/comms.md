@@ -83,6 +83,11 @@ recommendation below as built, and no text chat (6).
 3. **Pings reach everyone in the session**, linked or not: a ping is said
    on purpose, a tag is information that flows on its own (the link gates
    only the latter). `pings = off` neither sends nor shows them.
+   **Heard from where it is** (2026-12-24, not run, needs ears): a partner's
+   mark on an entity plays, over the flat UI sound, the Ping quickhack's own
+   from that entity (`quickhack_ping`, authored to 50 m; `comms sound NAME`
+   tries another). A mark at a place stays flat: no script plays a sound at a
+   point. Scenario `comms-ping-sound`.
    **A ping of what another player's ping shows is an answer** (2026-12-23):
    no second mark, the first one's label gains "(NAME is on it)" on every
    game that knows it, the asker's too, with the ping's soft sound. Taken
