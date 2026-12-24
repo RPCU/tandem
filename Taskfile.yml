@@ -343,7 +343,7 @@ tasks:
       - tools/archive/with-oodle.sh tools/archive/sectors.py {{.CLI_ARGS}}
 
   re:ground:
-    desc: "The ground under a spot, what is over it and in its way, from the game's own collision (opt-in Wine from nixpkgs; task re:ground -- at X Y Z, column X Y, spots: rewrites tools/spots-ground.tsv)"
+    desc: "The ground under a spot, what is over it and in its way, from the game's own collision (opt-in Wine from nixpkgs; task re:ground -- at X Y Z, column X Y, sight X Y Z X Y Z, spots: rewrites tools/spots-ground.tsv)"
     cmds:
       - tools/archive/with-oodle.sh tools/archive/ground.py {{.CLI_ARGS}}
 

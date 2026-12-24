@@ -71,7 +71,7 @@ public abstract class TandemPuppetDriving {
     } else if seat == 2 {
       TandemSeats.CheckSeat(system, puppet);
     }
-    if TandemPuppetRules.FollowsCar(EntityID.IsDefined(puppet.car), puppet.car == system.m_wheel) && !system.DrivenByOther(puppet.car, puppet.player) {
+    if TandemPuppetRules.FollowsCar(EntityID.IsDefined(puppet.car), puppet.car == system.m_wheel) && !system.DrivenByOther(puppet.car, puppet.player) && !system.RolledByWord(puppet.car) {
       let car = TandemTraffic.Body(system.GetGameInstance(), puppet.car);
       if IsDefined(car) {
         TandemVehicles.Follow(system.GetGameInstance(), car, puppet.player);

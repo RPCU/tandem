@@ -167,7 +167,12 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // that is not the host (a guest apart from it whose area is its own:
 // devices.md, "A device's fire") and a Seen or Lost the host passes to that
 // speaker. A game of 55 cannot read them.
-inline constexpr std::uint16_t kProtocolVersion = 56;
+// 57 (the one bump of 0.5.0): Rules.detection (how much faster the NPCs
+// notice the Vs per extra player, an amount where v45 had a flag alone) and
+// Rules.enemyDamage (what enemies' hits on a V are multiplied by, combat.md
+// "Enemy damage"); NpcHandoverState.drawnIn (the Vs a gang's anger drew in,
+// npcs.md "Whom a provoked gang fights"). A game of 56 cannot read them.
+inline constexpr std::uint16_t kProtocolVersion = 57;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
 // ENet channels. State is unreliable and sequenced (newest wins), events are
@@ -208,6 +213,10 @@ struct Quat {
 // enabled: tandem needs it on every game (tandem/compat.hpp), so a host
 // refuses a guest without it.
 inline constexpr std::uint8_t kHelloExpansion = 1 << 0;
+// Its V's record says which trades it agreed to and applied (trade_keeper.hpp),
+// so the commit of one it left before applying may be said again when it is
+// back. (0.4.0's Hello never says it, and reads it as nothing.)
+inline constexpr std::uint8_t kHelloSettles = 1 << 1;
 
 // The texts' bounds, in bytes of UTF-8 (Decode refuses a message past one:
 // no game sends it). A name a guest asks for is names::kMaxLength code
@@ -519,6 +528,10 @@ inline constexpr std::uint8_t kHitWeakSpot = 1, kHitCritical = 2, kHitMelee = 4,
 // PlayerHit and AreaHit only: the attack's own rules for the V it lands on
 // (hitFlag.IgnoreDifficulty, hitFlag.CannotKillPlayer: a brawl leaves 1 HP).
 inline constexpr std::uint8_t kHitIgnoreDifficulty = 16, kHitCannotKill = 32;
+// PlayerHit only: the attacker is an enemy of that V, in the game that runs
+// it (scaling::IsEnemyHit); Rules' enemy damage multiplies such a hit.
+inline constexpr std::uint8_t kHitByEnemy = 64;
+inline constexpr std::uint8_t kPlayerHitFlags = 127, kAreaHitFlags = 63;
 
 // An NPC's health as the host's game has it, sent when it changes. Death
 // is NpcGone with reason 1.
@@ -1708,6 +1721,8 @@ struct NpcHandoverState {
   std::uint8_t flags{};     // kHandover*
   PlayerId target{};        // the V it fights (kNoPlayer: none)
   std::uint8_t hostileTo{}; // bit (player - 1): hostile to that V
+  std::uint8_t drawnIn{};   // of those, the ones that did nothing: let go of
+                            // once it calms (npcs::AngerFor; v57)
   std::uint8_t highLevel{}; // gamedataNPCHighLevelState
   std::vector<NpcEffectState> effects; // at most kMaxNpcEffects
   friend bool operator==(const NpcHandoverState &, const NpcHandoverState &) = default;
@@ -2140,18 +2155,31 @@ struct ThrowEnd {
 // this many levels above the lowest player; 0, the plain mean), applied by
 // the host's endpoint as it sends it, and shown on a guest's menu (v24).
 // kRuleStealthScaling: every game's NPCs notice the Vs faster for each extra
-// player in the session, +20 % each (tandem/scaling.hpp DetectionFor;
-// docs/architecture/stealth.md, "Stealth scaling"; v45). A flag alone: the
-// amount is core's, so Rules' bytes stay as the golden traces have them.
+// player in the session, by `detection` percent each (tandem/scaling.hpp
+// DetectionFor; docs/architecture/stealth.md, "Stealth scaling"; v45, the
+// amount since v57).
+// enemyDamage: with two players or more, an enemy's hit on any V is
+// multiplied by it, in percent (100: as in solo), once, by the game of the V
+// that is hit (scaling::EnemyDamageFor; combat.md, "Enemy damage"; v57).
 inline constexpr std::uint8_t kRuleFriendlyFire = 1, kRuleEnemyScaling = 2, kRuleStealthScaling = 4;
 inline constexpr std::uint8_t kRuleFlags =
     kRuleFriendlyFire | kRuleEnemyScaling | kRuleStealthScaling;
 inline constexpr std::uint8_t kMaxEnemyHealth = 250; // percent per extra player
 inline constexpr std::uint8_t kMaxLevelGap = 60;
+inline constexpr std::uint8_t kMaxDetection = 100; // percent per extra player
+inline constexpr std::uint16_t kMinEnemyDamage = 50, kMaxEnemyDamage = 300; // percent
 struct Rules {
-  std::uint8_t flags{};         // kRule*
-  std::uint8_t enemyHealth{60}; // kRuleEnemyScaling: health percent per extra player
-  std::uint8_t levelGap{8};     // 0 to kMaxLevelGap (progress::kDefaultLevelGap)
+  std::uint8_t flags{};           // kRule*
+  std::uint8_t enemyHealth{60};   // kRuleEnemyScaling: health percent per extra player
+  std::uint8_t levelGap{8};       // 0 to kMaxLevelGap (progress::kDefaultLevelGap)
+  std::uint8_t detection{20};     // kRuleStealthScaling: percent per extra player
+  std::uint16_t enemyDamage{100}; // percent, kMinEnemyDamage to kMaxEnemyDamage
+  // Every value one the session may play by.
+  bool Fits() const {
+    return (flags & ~kRuleFlags) == 0 && enemyHealth <= kMaxEnemyHealth &&
+           levelGap <= kMaxLevelGap && detection <= kMaxDetection &&
+           enemyDamage >= kMinEnemyDamage && enemyDamage <= kMaxEnemyDamage;
+  }
   friend bool operator==(const Rules &, const Rules &) = default;
 };
 
@@ -2694,7 +2722,8 @@ struct VehicleHit {                                  // Event channel
 
 // How a V left a vehicle when it was not a plain exit: jumped out of a car
 // on the move, thrown out by a crash or off a bike, died in the seat, or the
-// vehicle blew up under it. Sent by that V's game (Event channel; the host
+// vehicle blew up under it; and a plain exit (Normal) by its driver from a
+// car still rolling, said for its kExitRolling. Sent by that V's game (Event channel; the host
 // stamps and relays; not kept: it is of the moment), before its Seat says
 // it is on foot. With kExitRolling the car went on without a driver: its
 // game (the one simulating it) keeps sending its VehicleState until it
@@ -4466,6 +4495,22 @@ struct SceneLook {
 };
 // Of a play; a known fade, a length that is a number within kMaxFadeSeconds.
 bool Fits(const SceneLook &look);
+// A guest nothing comes from (appended; session.md, "Silent"): its
+// connection gave the host no message and no acknowledgement for
+// Timing::silent, which only the host can tell. Its place, its body and all
+// it holds stay: a word for the others' screens ("Waiting for signal..."),
+// before the timeout makes it PlayerAway. `silent` 0: heard again. Host to
+// the other guests, Event channel; a state, said as it changes, a repeat
+// applied nowhere, never kept: a joiner is not told, and hears of the player
+// by what comes next (its states, its away). A player away or gone is no
+// longer silent, no other word needed.
+struct PlayerSilent {
+  PlayerId player{};
+  std::uint8_t silent{1}; // 1 silent, 0 heard again
+  friend bool operator==(const PlayerSilent &, const PlayerSilent &) = default;
+};
+// A player id of the session's range and a known `silent`.
+bool Fits(const PlayerSilent &silent);
 
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
@@ -4493,7 +4538,8 @@ using MessageVariant = std::variant<
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
     NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound, QuestObjectives,
-    StoryProgress, PlayerAway, DeathPose, HackDone, OpticsView, SceneSection, SceneGrip, SceneLook>;
+    StoryProgress, PlayerAway, DeathPose, HackDone, OpticsView, SceneSection, SceneGrip, SceneLook,
+    PlayerSilent>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,

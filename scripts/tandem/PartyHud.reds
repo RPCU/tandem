@@ -514,6 +514,12 @@ public class TandemPartyHud {
     this.m_downNote.SetVisible(StrLen(text) > 0);
   }
 
+  // (test query revive note) What that line shows now, read from the screen's
+  // own text ("none": nothing).
+  public func DownText() -> String {
+    return IsDefined(this.m_downNote) && this.m_downNote.IsVisible() ? this.m_downNote.GetText() : "none";
+  }
+
   // A text in the HUD's font: in a colour of the game's style (`style`), or
   // in a player's own colour (`player`, when not 0).
   private static func Text(name: CName, size: Int32, weight: CName, style: CName, player: Uint32) -> ref<inkText> {
