@@ -65,6 +65,18 @@ recommendation below as built, and no text chat (6).
 3. **Pings reach everyone in the session**, linked or not: a ping is said
    on purpose, a tag is information that flows on its own (the link gates
    only the latter). `pings = off` neither sends nor shows them.
+   **A ping of what another player's ping shows is an answer** (2026-12-23):
+   no second mark, the first one's label gains "(NAME is on it)" on every
+   game that knows it, the asker's too, with the ping's soft sound. Taken
+   back as any ping; pressed twice within 1.5 s it is a danger, a mark of
+   its own; the first mark over, the answer's shows, quietly, for what is
+   left of it. A team target is answered the same way. It is a receiver's
+   rule on the marks as they are sent (`comms::Board`, `SameThing`: the same
+   target, or places within 2 m): no message changed, a game without it
+   shows two marks. Two pings of one thing
+   within 0.4 s crossed on the way: in every game the lower player's is the
+   mark, the other's the answer (`Board::kCrossingUs`). Scenarios `comms-ping-answer`, `pair-ping-answer`,
+   not run.
 4. **The shared waypoint is the map pin, or the map point a player
    tracks; with neither, its tracked objective.** Polled once a second
    (`MappinSystem.GetManuallyTrackedMappinID`: the world map's custom pin
