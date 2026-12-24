@@ -5,6 +5,7 @@ target_compile_definitions(tandem-tests PRIVATE TANDEM_TEST_DATA="${CMAKE_CURREN
                                                 TANDEM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 # Core's own headers too, for what tests check below the public API (sha256.hpp).
 target_include_directories(tandem-tests PRIVATE "${CMAKE_SOURCE_DIR}/core/src")
+tandem_simulated_time(tandem-tests)
 add_test(NAME tandem-tests COMMAND tandem-tests)
 add_test(NAME peer-flags COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/peer_flags.sh" $<TARGET_FILE:tandem-peer>)
 add_test(NAME peer-replay COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/peer_replay.sh" $<TARGET_FILE:tandem-peer>)
