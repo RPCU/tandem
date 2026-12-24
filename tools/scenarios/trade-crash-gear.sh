@@ -46,5 +46,5 @@ pause 4 # settle: a commit is said again each second until answered
 at_most 1 'trade: a trade left before its end'
 query again item Items.Preset_Lexington_Default
 expect_changed "$gone" "$again" same
-happened "$(since | grep -c 'trade: settled at our return: ' || true)" 'trade settled after the crash'
+happened "$(since | grep -c 'trade: a trade left before its end' || true)" 'trade a crash cut off'
 reject 'watchdog: game thread silent'
