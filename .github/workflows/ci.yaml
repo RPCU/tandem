@@ -22,10 +22,10 @@ jobs:
       - uses: ./.github/actions/ccache-restore
         with:
           name: linux
-      - run: cmake --preset linux && cmake --build --preset linux --target tandem-tests
+      - run: cmake --preset linux && cmake --build --preset linux --target tandem-tests tandem-peer
       - run: .github/red.sh now
       - run: |
           git apply -R .github/port.patch
           git diff | cat
-          cmake --build --preset linux --target tandem-tests
+          cmake --build --preset linux --target tandem-tests tandem-peer
           .github/red.sh old
