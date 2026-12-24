@@ -534,7 +534,11 @@ engine() {
 # allowed (--expect ID: must be there; --allow ID: may be).
 degraded() {
   if running; then
-    cmd degraded >/dev/null || true
+    # (Not taken: the last registry in the log is an older one's.)
+    cmd degraded >/dev/null || {
+      echo "the game did not take 'degraded' (frozen?): its registry was not written" >&2
+      return 2
+    }
     sleep 1
   fi
   remote "cd '$dir'; grep -ah 'degraded: ' \"\$(ls -t red4ext/logs/tandem-*.log | head -1)\"" | tools/degraded.py registry "$@"
@@ -691,14 +695,18 @@ on_port() {
 # 2026-12-24.) One at a time: it waits for the last one's file to go;
 # with `new`, one still there means the game takes none. Written aside and
 # renamed, or one created but not yet written is taken as an empty command.
+# (A join code is cut in the log of a game without `test = on`: `coop join`
+# is known by those two words. `pilot beat` is never logged, so it would
+# never count as taken here: the pilot writes the file itself.)
 # shellcheck disable=SC2016 # (expanded there)
-cmd_fn='tandem_cmd() { local f=red4ext/plugins/tandem/tandem.cmd t l s i; t=$(head -n 1 | sed "s/[ \r]*\$//"); \
+cmd_fn='tandem_cmd() { local f=red4ext/plugins/tandem/tandem.cmd t k l s i; t=$(head -n 1 | sed "s/[ \r]*\$//"); \
+  case $t in "coop join "*) k="coop join " ;; *) k=$t ;; esac; \
   for i in $(seq 1 100); do [ -e "$f" ] || break; sleep 0.05; done; if [ -e "$f" ] && [ -n "$2" ]; then return 1; fi; \
   l=$(ls -t red4ext/logs/tandem-*.log 2>/dev/null | head -1); s=$(stat -c %s "$l" 2>/dev/null || echo 0); \
   printf "%s\n" "$t" > "$f.new" && mv -f "$f.new" "$f"; \
   for i in $(seq 1 "$1"); do if [ ! -e "$f" ]; then \
     if [ "$(stat -c %s "$l" 2>/dev/null || echo 0)" -lt "$s" ]; then return 0; fi; \
-    if tail -c "+$((s + 1))" "$l" 2>/dev/null | grep -F "] command: $t" >/dev/null; then return 0; fi; fi; sleep 0.05; done; return 1; }; '
+    if tail -c "+$((s + 1))" "$l" 2>/dev/null | grep -F "] command: $k" >/dev/null; then return 0; fi; fi; sleep 0.05; done; return 1; }; '
 
 cmd() {
   running || {
@@ -707,7 +715,7 @@ cmd() {
   }
   # (Up to 30 s: a command that starts a loading screen is taken only once
   # the world runs again.)
-  printf '%s\n' "$*" | remote "$cmd_fn cd '$dir' && tandem_cmd 600 || { echo 'not taken (in a game?)' >&2; exit 1; }"
+  printf '%s\n' "$*" | remote "$cmd_fn cd '$dir' && tandem_cmd 600 || { echo 'not taken (in a game?)' >&2; exit 1; }" || return 1
   echo "sent: $*"
 }
 
