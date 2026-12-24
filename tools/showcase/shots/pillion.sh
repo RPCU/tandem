@@ -40,39 +40,44 @@ pcmd vehicle camera fpp
 pause 2 # settle: the camera behind the bike on ours; no line says it
 cmd vehicle ride watch
 pcmd vehicle ride watch
-# The ride: up the street, then the game's AutoDrive (its turns, its
-# braking: a fixed route ended in a wall, pair-pillion-ride).
+# The ride: the game's AutoDrive from the start (it keeps to the road and
+# takes its curves at speed, leaning; take 1's own drive went up the
+# pavement into the fence). Nova's camera comes round from behind the bike
+# to its side while they ride (the right stick in the game's camera,
+# eased), and is nudged on so the game does not swing it back behind.
 ride=$(
   pilot_file pillion-ride <<P
 limit 60
 needs veh == 1
-calibrate steer
-drive ~0 ~60 speed ${PILLION_SPEED:-10}
-optional act autodrive on
-wait ${PILLION_AUTODRIVE:-22}
+act autodrive on
+until auto == 1 timeout 5
+wait 1.5
+$(ease right "${PILLION_ORBIT:-0.6}" 0 1.8)
+repeat 10
+  stick right ${PILLION_NUDGE:-0.07} 0 0.35
+  wait 0.6
+end
+wait ${PILLION_AUTODRIVE:-12}
 optional act autodrive off
 trigger lt 1 3
 until speed < 0.5 timeout 10
 P
 )
-# Rook looks around as a passenger does, never at one speed: eased to the
-# right with a little overshoot, a pause, across to the left at another
-# pace and a bit up, ahead again; then the other way round, unevenly.
+# Rook as a passenger: a look to the side the camera comes round to, held,
+# ahead again, a glance the other way; eased, uneven, never in step with
+# Nova's camera.
 look=$(
   pilot_file rook-look <<P
 limit 40
-wait 2.6
-$(ease right 0.5 0.04 1.5)
+wait 4.6
+$(ease right "${PILLION_LOOK:-0.45}" 0.03 1.4)
+wait 2.2
+$(ease right "-${PILLION_LOOK:-0.45}" -0.03 1.7)
+wait 3.1
+$(ease right -0.25 0.04 1.1)
 wait 1.3
-$(ease right -0.45 -0.03 2.6)
-wait 0.9
-$(ease right 0.25 0.06 1.1)
-wait 2.4
-$(ease right -0.38 0 1.2)
-wait 1.7
-$(ease right 0.55 -0.05 2.4)
-wait 1.1
-$(ease right -0.3 0.02 1.3)
+$(ease right 0.25 -0.04 1.2)
+wait 2
 P
 )
 rec_start ours partner
@@ -81,8 +86,8 @@ pilot_bg ours "$ride"
 riding=$!
 pilot_bg partner "$look"
 looking=$!
-# Nova's camera behind the bike for the first looks, then its own eyes.
-pause 14
+# Nova's camera round the bike for the heart of the shot, then its own eyes.
+pause "${PILLION_TPP:-20}"
 cmd vehicle camera fpp
 wait "$looking" || note "rook's looks: $(tail -2 "$out/pilot-partner-rook-look.log" | tr '\n' ' ')"
 wait "$riding" || note "the ride: $(grep -E 'FAIL|WARN' "$out/pilot-pillion-ride.log" | tail -1)"
