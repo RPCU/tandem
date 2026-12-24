@@ -236,6 +236,9 @@ public class TandemSystem extends ScriptableSystem {
   public let m_aboardSlot: MountingSlotId;
   // (one slot for each gated deletion the plugin serves a frame)
   private let m_aboardGoes: [EntityID; 4];
+  // The vehicles asked to be deleted, until they are gone (Going): nobody is
+  // seated in one any more, and its wait counts from the first ask.
+  private let m_going: array<ref<TandemDeleting>>;
   public let m_aboardLostAt: Float;
   public let m_aboardLostSteps: Int32;
   public let m_rideCar: EntityID;
@@ -728,6 +731,7 @@ public class TandemSystem extends ScriptableSystem {
     this.m_attached = false;
     // The world goes, and Codeware's bodies with it.
     ArrayClear(this.m_deleting);
+    ArrayClear(this.m_going);
     TandemAboard.Forget(this);
     TandemWheels.ForgetDisposals();
     this.m_tickGen += 1;
@@ -4304,9 +4308,13 @@ public class TandemSystem extends ScriptableSystem {
         return;
       }
     }
-    let deleting = new TandemDeleting();
-    deleting.id = id;
-    deleting.since = this.Now();
+    // (a vehicle refused at its last moment waits on from its first ask)
+    let deleting = this.Going(id);
+    if !IsDefined(deleting) {
+      deleting = new TandemDeleting();
+      deleting.id = id;
+      deleting.since = this.Now();
+    }
     ArrayPush(this.m_deleting, deleting);
     if !this.m_deletingSaid {
       this.m_deletingSaid = true;
@@ -4378,7 +4386,35 @@ public class TandemSystem extends ScriptableSystem {
     TandemDegraded.Fallback("car left behind", "more than four vehicles refused at their last moment between two ticks: one stays");
   }
 
+  // This vehicle was asked to be deleted, and is not gone yet (none: it was
+  // not).
+  public func Going(id: EntityID) -> ref<TandemDeleting> {
+    for going in this.m_going {
+      if going.id == id {
+        return going;
+      }
+    }
+    return null;
+  }
+
+  public func NoteGoing(id: EntityID) -> Void {
+    if IsDefined(this.Going(id)) {
+      return;
+    }
+    let going = new TandemDeleting();
+    going.id = id;
+    going.since = this.Now();
+    ArrayPush(this.m_going, going);
+  }
+
   public func AskRefusedAgain() -> Void {
+    let gone = ArraySize(this.m_going) - 1;
+    while gone >= 0 {
+      if !GameInstance.GetDynamicEntitySystem().IsManaged(this.m_going[gone].id) {
+        ArrayErase(this.m_going, gone);
+      }
+      gone -= 1;
+    }
     let i = 0;
     while i < 4 {
       if EntityID.IsDefined(this.m_aboardGoes[i]) {
