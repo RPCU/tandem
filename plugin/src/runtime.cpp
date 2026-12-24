@@ -10,6 +10,7 @@
 #include "observer.hpp"
 #include "perf.hpp"
 #include "recording.hpp"
+#include "regions.hpp"
 #include "ride_record.hpp"
 #include "run_record.hpp"
 #include "runtime.hpp"
@@ -82,6 +83,7 @@ void Runtime::Start(proto::Body body) {
     // on again. Theirs to hold off again where it still is so.
     engine::WantCrowdSpawnersOff(false);
     if (!otherBody) {
+      Regions::Get().Loaded();
       m_worldAnew.store(true);
       log::Info("session: a world loaded inside the session: our scripts are new, told the "
                 "session again");

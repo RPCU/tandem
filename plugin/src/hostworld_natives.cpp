@@ -442,6 +442,11 @@ struct TandemWorldOverlay : Red::IScriptable {
     if (auto *s = SnapshotOf(which))
       s->boosts[stat] = value;
   }
+  // How many of a kind (vrecord::Used) V used for good, counted.
+  static void SnapUsed(std::int32_t which, std::int32_t kind, std::int32_t count) {
+    if (auto *s = SnapshotOf(which); s && count > 0)
+      s->used[kind] = count;
+  }
   static void SnapRecipe(std::int32_t which, Red::TweakDBID recipe) {
     if (auto *s = SnapshotOf(which))
       s->recipes.insert(IdOf(recipe));
@@ -727,9 +732,12 @@ struct TandemWorldOverlay : Red::IScriptable {
   // ---- the items' restore, round by round (vrecord::Restore) ----
   // What is left to set: the record's V now against the V as it stands
   // (snapshot 3, read just before); answers how many steps.
-  static std::int32_t FixTake() {
+  // `first`: a giving's first round (its count of what it may give anew).
+  static std::int32_t FixTake(bool first) {
     auto &story = Story::Get();
-    story.VFix() = vrecord::RestoreFor(story.VHand(), story.VActual());
+    if (first)
+      story.VGiving() = {};
+    story.VFix() = vrecord::RestoreRound(story.VHand(), story.VActual(), story.VGiving());
     return static_cast<std::int32_t>(story.VFix().Size());
   }
   // The development's steps: a name and a number each (XP to add, the
@@ -838,6 +846,22 @@ struct TandemWorldOverlay : Red::IScriptable {
   static float FixBoostValue(std::int32_t index) {
     const auto *e = At(Story::Get().VFix().boosts, index);
     return e ? e->second : 0.0f;
+  }
+  // How many of a kind to use for V (0: none).
+  static std::int32_t FixUsed(std::int32_t kind) {
+    const auto &used = Story::Get().VFix().used;
+    const auto it = used.find(kind);
+    return it == used.end() ? 0 : it->second;
+  }
+  // Copies the last round did not give again (vrecord::GiveOnce).
+  static std::int32_t FixAgain() { return Story::Get().VFix().again; }
+  // A food's step from the save's counter: the index of its list, and the
+  // counter after it.
+  static std::int32_t FoodIndex(std::int32_t counter, std::int32_t steps) {
+    return vrecord::EatFood(counter, steps).index;
+  }
+  static std::int32_t FoodCounter(std::int32_t counter, std::int32_t steps) {
+    return vrecord::EatFood(counter, steps).counter;
   }
   static std::int32_t FixSlotCount() {
     return static_cast<std::int32_t>(Story::Get().VFix().loadout.size());
@@ -1040,6 +1064,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(SnapPoints);
   RTTI_METHOD(SnapVehicle);
   RTTI_METHOD(SnapBoost);
+  RTTI_METHOD(SnapUsed);
   RTTI_METHOD(SnapRecipe);
   RTTI_METHOD(SnapSlot);
   RTTI_METHOD(SnapPerk);
@@ -1100,6 +1125,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(FixBoostCount);
   RTTI_METHOD(FixBoostStat);
   RTTI_METHOD(FixBoostValue);
+  RTTI_METHOD(FixUsed);
+  RTTI_METHOD(FixAgain);
+  RTTI_METHOD(FoodIndex);
+  RTTI_METHOD(FoodCounter);
   RTTI_METHOD(FixSlotCount);
   RTTI_METHOD(FixSlotName);
   RTTI_METHOD(FixSlotRecord);

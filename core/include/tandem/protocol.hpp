@@ -1784,7 +1784,9 @@ struct TrafficSpawn { // Event channel; kept by the owner's side for late joiner
   std::uint64_t appearance{}; // CName hash of its appearance
   // Its EntityID hash in the owner's world when it is a placed vehicle (the
   // same in every game: the others take their own instance over instead of
-  // spawning a copy); 0 for what the owner's traffic spawned.
+  // spawning a copy). For another that was parked as it was announced: its
+  // spot (traffic::SpotId), by which a game knows its own copy of it there. 0
+  // for one on the move.
   std::uint64_t entity{};
   Vec3 position;
   Quat orientation;

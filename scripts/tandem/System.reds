@@ -48,6 +48,9 @@ public class TandemPuppet {
   public let seatChanges: Int32;
   public let car: EntityID;
   public let seatedIn: EntityID;
+  // The car it is out of for a moment, to be seated in it again
+  // (TandemSeats.OutToWait).
+  public let outOf: EntityID;
   public let seatedSlot: CName;
   public let wantsSeat: Bool;
   // Out of a seat: our movement controller goes back on at this time.
@@ -715,6 +718,7 @@ public class TandemSystem extends ScriptableSystem {
   // worldStays: we stay in this game (the co-op menu's Leave), so bodies go
   // the careful way and the game's own NPCs come back; else the world is
   // going away with them.
+  // script logic: the session's teardown, each system told to end in turn; no rule to move
   private func EndSession(worldStays: Bool) -> Void {
     if !this.m_inGame {
       return;
@@ -837,6 +841,9 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_optics) {
       this.m_optics.Stop();
       this.m_optics = null;
+    }
+    if worldStays {
+      TandemSeatHacks.End(this.GetGameInstance());
     }
     if IsDefined(this.m_comms) {
       this.m_comms.Stop();
@@ -1852,7 +1859,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     TandemNative.PerfMark(4);
     TandemHacks.Tick(this.GetGameInstance(), this.Now(), this.m_playing ? this.m_you : 0u);
-    TandemSeatHacks.Tick(this, this.Now(), this.m_playing);
+    TandemSeatHacks.Tick(this, TandemClock.Real(this.GetGameInstance()), this.m_playing);
     TandemBreach.Tick(this.GetGameInstance(), this.Now(), this.m_playing ? this.m_you : 0u);
     TandemNative.PerfMark(5);
     // Grapples, takedowns, carried bodies (Takedowns.reds); 0: not in a session.
@@ -2693,7 +2700,7 @@ public class TandemSystem extends ScriptableSystem {
   // A remote player other than `owner` is at the wheel of this car here.
   public func DrivenByOther(id: EntityID, owner: Uint32) -> Bool {
     for puppet in this.m_puppets {
-      if puppet.player != owner && EntityID.IsDefined(puppet.seatedIn) && puppet.seatedIn == id && VehicleComponent.IsDriverSlot(puppet.seatedSlot) {
+      if puppet.player != owner && EntityID.IsDefined(id) && TandemSeats.WheelOf(puppet) == id {
         return true;
       }
     }
@@ -2787,18 +2794,19 @@ public class TandemSystem extends ScriptableSystem {
   private func FollowLentCars() -> Void {
     let game = this.GetGameInstance();
     for puppet in this.m_puppets {
-      if EntityID.IsDefined(puppet.seatedIn) && VehicleComponent.IsDriverSlot(puppet.seatedSlot) {
+      let wheel = TandemSeats.WheelOf(puppet);
+      if EntityID.IsDefined(wheel) {
         let owner = TandemNative.RemoteSeatOwner(puppet.player);
         if owner != puppet.player && owner != 0u {
-          let allowed = owner != this.m_you || this.LendsTo(puppet.player, puppet.seatedIn);
+          let allowed = owner != this.m_you || this.LendsTo(puppet.player, wheel);
           if !allowed {
             if !ArrayContains(this.m_refusedDrivers, puppet.player) {
               ArrayPush(this.m_refusedDrivers, puppet.player);
               TandemNative.Log(s"garage: \(this.NameOf(puppet.player)) at our car's wheel against our word (lend \(TandemProgress.OwnLend())): not followed");
             }
           } else {
-            let car = GameInstance.FindEntityByID(game, puppet.seatedIn) as GameObject;
-            if IsDefined(car) {
+            let car = GameInstance.FindEntityByID(game, wheel) as GameObject;
+            if IsDefined(car) && !TandemSeats.WeDrive(game, puppet, car) {
               TandemVehicles.Follow(game, car, puppet.player);
             }
           }
@@ -4349,6 +4357,9 @@ public class TandemSystem extends ScriptableSystem {
     let none = EntityID.FromHash(0ul);
     for puppet in this.m_puppets {
       let stays = owner != 0u && puppet.player != owner && TandemNative.RemoteSeatOwner(puppet.player) == owner && TDBID.IsValid(TandemNative.RemoteSeatVehicle(puppet.player));
+      if puppet.outOf == car && !stays {
+        puppet.outOf = none;
+      }
       if EntityID.IsDefined(puppet.seatedIn) && puppet.seatedIn == car && !stays {
         let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
         if IsDefined(body) {

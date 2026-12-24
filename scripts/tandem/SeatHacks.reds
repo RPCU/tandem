@@ -14,9 +14,13 @@
 //
 // Nothing is put on V nor changed in a record: the tick says which vehicle
 // we ride, the hooks read it, so any way out of the seat ends it.
+//
+// The last holds through a partner's optics too (Optics.reds): there it is
+// the partner who turns the head, not the one who hacks.
 
 // The vehicle our V rides with a partner (none: it does not), said by the
-// tick, and the tick's clock. Never saved.
+// tick, and the tick's clock (real time: the scanner slows the world's).
+// Never saved.
 @addField(PlayerPuppet)
 public let m_tandemRide: EntityID;
 
@@ -58,7 +62,19 @@ public abstract class TandemSeatHacks {
         TandemNative.Log("seat hacks: our V rides with nobody: the scanner is the game's own");
       }
     }
-    // A target held past its time: what the look finds, asked again.
+    TandemSeatHacks.LookAgain(v);
+  }
+
+  // The session over, our world going on (no tick comes after): nothing held.
+  public static func End(game: GameInstance) -> Void {
+    let v = GetPlayer(game);
+    if IsDefined(v) {
+      TandemSeatHacks.LookAgain(v);
+    }
+  }
+
+  // A target held past its time: what the look finds, asked again.
+  private static func LookAgain(v: ref<PlayerPuppet>) -> Void {
     let hud = v.GetHudManager();
     if IsDefined(hud) && hud.m_tandemLostAt > 0.0 {
       hud.TandemLookAgain();
@@ -90,13 +106,15 @@ public abstract class TandemSeatHacks {
     return lookAt == ride ? none : lookAt;
   }
 
-  // How far a target is from our V; negative: gone, dead, or our own ride.
+  // How far a target is from where we look from: a partner's eyes while we
+  // look through its optics, else our V. Negative: gone, dead, our own ride.
   public static func MetresTo(v: ref<PlayerPuppet>, target: EntityID, ride: EntityID) -> Float {
     let object = GameInstance.FindEntityByID(v.GetGame(), target) as GameObject;
     if !IsDefined(object) || target == ride || object.IsDead() {
       return -1.0;
     }
-    return Vector4.Distance(object.GetWorldPosition(), v.GetWorldPosition());
+    let view = TandemOptics.ViewPlace(v.GetGame());
+    return Vector4.Distance(object.GetWorldPosition(), view.W > 0.5 ? view : v.GetWorldPosition());
   }
 
   // (test) `test query scan`: the scanner, its target, the quickhack panel,
@@ -152,12 +170,14 @@ public const func CanRevealRemoteActionsWheel() -> Bool {
 }
 
 // What the look finds, the vehicle we ride left out of it; the panel's
-// target kept over a short gap (the core rule SeatTargetOf).
+// target kept over a short gap (the core rule SeatTargetOf), from a
+// partner's seat and through a partner's optics.
 @wrapMethod(HUDManager)
 private final func ResolveCurrentTarget() -> Bool {
   let v = GetPlayer(this.GetGameInstance());
   let ride = TandemSeatHacks.Ride(v);
-  if !EntityID.IsDefined(ride) {
+  let optics = IsDefined(v) && TandemOptics.Looking(v.GetGame()) != 0u;
+  if !EntityID.IsDefined(ride) && !optics {
     this.m_tandemLostAt = 0.0;
     return wrappedMethod();
   }
@@ -170,7 +190,7 @@ private final func ResolveCurrentTarget() -> Bool {
     return false;
   }
   this.m_tandemLostAt = 0.0;
-  if step == 0 && this.m_scannerTarget != ride {
+  if step == 0 && (optics || this.m_scannerTarget != ride) {
     return wrappedMethod();
   }
   // (The game would take the scanner's own word, our ride, first.)
@@ -183,6 +203,12 @@ public final func TandemLookAgain() -> Void {
   if this.ResolveCurrentTarget() {
     this.ReactToTargetChanged();
   }
+}
+
+// What the look finds now, whatever is chosen (none: nothing).
+@addMethod(HUDManager)
+public final const func TandemLookedAt() -> EntityID {
+  return this.m_lookAtTarget;
 }
 
 // The scanner's target now (none: nothing). The game's own GetCurrentTargetID
