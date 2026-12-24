@@ -1,4 +1,4 @@
-# A partner who plays a woman's V, seen as one: her own head, hair, body, arms and hands, none of a man's, dressed; standing, in another jacket, walking, crouched, a pistol in her hand, down, then seated in a car (BODY=male: the man's, for comparison)
+# A partner who plays a woman's V, seen as one: her own head, hair, body, arms and hands, none of a man's, dressed; standing, in another jacket, walking, crouched, a pistol in her hand, down, then at the wheel beside us (BODY=male: the man's, the same steps, for comparison)
 # shellcheck shell=bash disable=SC2317,SC2154
 # Half of all players have a woman's V, and none was ever seen as a partner:
 # the two-game saves are one man's, no woman's look was ever heard, and the
@@ -9,10 +9,16 @@
 # wrists joined to her body; one pair of feet, in her shoes; nothing bare
 # that a garment covers, no garment hanging off a man's shape; the pistol in
 # her hand; behind the wheel, her head under the roof.
+# Crouched and at the wheel she takes our own V's poses, sent back, as a real
+# partner's come: without any a puppet stands idle, whatever its stance says
+# (2026-12-24; in play the pose stream never stops, and no session runs
+# without it). Down she lies in the workspot that stands in for poses that
+# stay upright: some 4 s after her fall, so the picture waits for it.
 ensure host
 body=${BODY:-female}
 case $body in female) hers=pwa his=pma ;; male) hers=pma his=pwa ;; *) fail "BODY=$body: female or male" ;; esac
 address="$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450
+who=$([ "$body" = female ] && echo woman || echo man)
 mkdir -p "$out"
 query armed clothes dress
 peer join "$address" --mode show --show-step 9 --body "$body" --voice "$body" --look random --seed 7
@@ -31,13 +37,27 @@ parts() {
   done
   reject "clothes: player [0-9]+'s body .*came:.*_${his}_"
 }
-for step in front side jacket walk crouch crouch-side pistol pistol-side down; do
+for step in front side jacket walk pistol pistol-side crouch crouch-side down; do
   expect_peer "show: $step" 40
-  pause 3 # settle: the step's pose, clothes or weapon drawn before the picture
-  shot "partner-woman-$step"
+  case $step in
+  down)
+    expect "revive: .*puppet lies down in a workspot" 8
+    expect 'revive: downed puppet [0-9]+ in workspot' 5
+    pause 4 # settle: it has lain down before the picture
+    ;;
+  *) pause 3 ;; # settle: the step's pose, clothes or weapon drawn before the picture
+  esac
+  shot "partner-$who-$step"
   stills=$((stills + 1))
   case $step in
   side) parts ;;
+  pistol-side) pilot tools/pilot/routines/crouch.pilot ;; # for the step after
+  crouch | crouch-side)
+    query hips lies
+    [[ $hips =~ hips\ (-?[0-9.]+)\  ]] || fail "$step: no hips of the partner's puppet: $hips"
+    awk -v h="${BASH_REMATCH[1]}" 'BEGIN { exit !(h > 0.25 && h < 0.75) }' || fail "$step: the partner's puppet is not crouched: $hips"
+    ;;
+  down) body_lies 'down' ;;
   jacket)
     # One garment changed: hers, as she says it, the rest left on.
     want=$(grep -aoE 'show: jacket: .*' "$peer_log" | tail -1 | sed 's/show: jacket: //')
@@ -58,22 +78,30 @@ expect 'marker: player [0-9]+ removed' 45
 # ---- seated in a car ----
 mark
 query armed clothes dress
-peer join "$address" --mode drive --drive-speed 0 --drive-radius 5 --body "$body" --voice "$body" --look random --seed 7
+peer join "$address" --mode drive --drive-speed 0 --drive-radius 5 --drive-seconds 900 --echo-pose --body "$body" --voice "$body" --look random --seed 7
 expect 'joined \(player [0-9]+' 20
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 expect "player $pid: seated in seat_front_left of player $pid.s car" 60
-expect "puppet $pid: [0-9]+ frames, body \(" 15
-read -r x y z < <(since | sed -nE "s/.*puppet $pid: [0-9]+ frames, body \(([-0-9.]+), ([-0-9.]+), ([-0-9.]+)\).*/\1 \2 \3/p" | tail -1)
-[ -n "${z:-}" ] || fail "no position of player $pid's body in its car"
+expect "player $pid: in its seat seat_front_left" 15
 parts
-# The car stands facing +Y, its driver on the -X side: from there, then from
-# ahead of it.
-cmd teleport "$(awk -v v="$x" 'BEGIN { print v - 2.4 }')" "$(awk -v v="$y" 'BEGIN { print v + 0.3 }')" "$z" -90
+# (A seated puppet has no "frames, body" line of its own: its car's place.)
+query place car player "$pid"
+read -r x y z <<<"$place"
+[ -n "${z:-}" ] || fail "no place of player $pid's car: $place"
+# The car stands facing +Y: from ahead of it, on foot, then from the seat
+# beside her, our V turned to her.
+cmd teleport "$x" "$(awk -v v="$y" 'BEGIN { print v + 5 }')" "$z" 180
 pause 3 # settle: our V on its feet, the car drawn from there
-shot partner-woman-seat-side
-cmd teleport "$x" "$(awk -v v="$y" 'BEGIN { print v + 4.5 }')" "$z" 180
-pause 3 # settle: as above
-shot partner-woman-seat-front
+shot "partner-$who-seat-outside"
+mark
+cmd vehicle ride
+expect "vehicle ride: in player $pid's car, seat seat_front_right" 10
+await_value vstate = 3 15 vstate
+aim_at_partner ours tandem-peer
+pause 1 # settle: the view still before the picture
+shot "partner-$who-seat-beside"
 stills=$((stills + 2))
+cmd vehicle unride
+expect 'vehicle ride: out' 10
 happened "$stills" "stills of a partner with a ${body}'s V"
 reject 'watchdog: game thread silent'

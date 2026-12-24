@@ -1,0 +1,12 @@
+# V on foot crouches and stays so (partner-woman: the mock player shows our
+# V's poses back).
+limit 12
+needs veh == 0
+press b
+optional until crouch == 1 timeout 1.5
+# A tap the game did not take as ToggleCrouch's: its hold toggles crouch
+# too (stealth.pilot).
+if crouch == 0
+  press b 0.5
+end
+until crouch == 1 timeout 3
