@@ -407,6 +407,8 @@ BENCH_API int bench_call(std::uint32_t i, const std::uint8_t *in, std::size_t si
     g_answer = std::move(writer.bytes);
     if (reader.at != reader.end)
       code = Fail("bench: more arguments than the native takes");
+    else if (bench::Natives()[i].signature.contains("->array"))
+      bench::AfterList();
   } catch (const bench::EngineCall &missing) {
     Fail(missing.what());
     code = 2;

@@ -111,11 +111,11 @@ public class TandemVmTestRealStreet {
     while trip < trips {
       VmPlayerWalk.To(new Vector4(-60.0, 0.0, 0.0, 1.0), 60);
       TandemBench.PartnerAt(guest, new Vector4(70.0, 0.0, 0.0, 1.0), 0.0, new Vector4(0.0, 0.0, 0.0, 0.0));
-      VmBench.Frames(240 + TandemVmRoll(60));
+      VmBench.Seconds(8.0 + Cast<Float>(TandemVmRoll(60)) / 30.0);
       TandemVmAssert(ArraySize(TandemBench.PartnerCars(guest, true)) == 10, s"trip \(trip): the guest runs the cars we left (\(ArraySize(TandemBench.PartnerCars(guest, true))) of 10)");
       VmPlayerWalk.To(new Vector4(50.0, 0.0, 0.0, 1.0), 60);
       TandemBench.PartnerAt(guest, new Vector4(-70.0, 0.0, 0.0, 1.0), 0.0, new Vector4(0.0, 0.0, 0.0, 0.0));
-      VmBench.Frames(240 + TandemVmRoll(60));
+      VmBench.Seconds(8.0 + Cast<Float>(TandemVmRoll(60)) / 30.0);
       TandemVmAssert(ArraySize(TandemBench.PartnerCars(guest, true)) == 0, s"trip \(trip): and gives them back (\(ArraySize(TandemBench.PartnerCars(guest, true))) kept)");
       trip += 1;
     }
@@ -210,6 +210,14 @@ public class TandemVmTestRealStreet {
   public static func TestHostileCarsHandedOver() -> Void {
     TandemBench.NetBetweenNatives(5);
     TandemVmTestRealStreet.HandedOver(6);
+  }
+
+  // The same on a slow game (two frames a second: every round and check of
+  // ours falls in one tick) whose session moves on after each list it reads.
+  public static func TestHostileCarsHandedOverSlowly() -> Void {
+    TandemBench.NetAfterLists(true);
+    TandemVmSetInt("frameMs", 500);
+    TandemVmTestRealStreet.HandedOver(10);
   }
 
   // The host leaves its parked cars to us, goes, and comes back three times

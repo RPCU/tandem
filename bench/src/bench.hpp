@@ -30,4 +30,7 @@ std::map<std::string, std::uint32_t> &EngineCalls();
 // Before each native the scripts call: the net thread's pass between two of
 // them, when a test asked for it (TandemBench.NetBetweenNatives).
 void BeforeNative();
+// After a native that gave the scripts a list: a pass, when a test asked for
+// it (TandemBench.NetAfterLists): what they read next is newer than the list.
+void AfterList();
 } // namespace bench

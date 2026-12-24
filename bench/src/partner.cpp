@@ -88,6 +88,8 @@ struct Bench {
   std::int32_t passes{2};
   // The net thread runs a pass before every Nth native (0: only between frames).
   std::int32_t between{};
+  // And after each native that answers a list.
+  bool afterLists{};
   std::int32_t calls{};
   bool inFrame{};
   std::vector<std::string> findings;
@@ -355,6 +357,15 @@ void BeforeNative() {
   NetPass();
 }
 
+void AfterList() {
+  auto &bench = The();
+  if (!bench.afterLists || !bench.inFrame)
+    return;
+  Collect();
+  Deliver();
+  NetPass();
+}
+
 // The scripts of the tests: TandemBench.*.
 struct TandemBench : Red::IScriptable {
   // Our game as tandem.ini has it: 1 host, 2 join, and its other keys.
@@ -409,6 +420,9 @@ struct TandemBench : Red::IScriptable {
   // A net pass before every Nth native the scripts call in a frame: the
   // session's record changes between two of them (0: never).
   static void NetBetweenNatives(std::int32_t every) { The().between = every; }
+  // One after every native that gave them a list, too: a list and what is
+  // read next of the session never come from one moment.
+  static void NetAfterLists(bool on) { The().afterLists = on; }
   static double Seconds() { return static_cast<double>(NowNs()) / 1e9; }
 
   // Another game: our host (when we join), or a guest of the session. Its
@@ -606,6 +620,7 @@ RTTI_DEFINE_CLASS(bench::TandemBench, "TandemBench", {
   RTTI_METHOD(Latency);
   RTTI_METHOD(ReliableLag);
   RTTI_METHOD(NetBetweenNatives);
+  RTTI_METHOD(NetAfterLists);
   RTTI_METHOD(Seconds);
   RTTI_METHOD(Partner);
   RTTI_METHOD(PartnerLeaves);

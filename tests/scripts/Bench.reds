@@ -17,6 +17,7 @@ public native class TandemBench extends IScriptable {
   public static native func Latency(ms: Float) -> Void
   public static native func ReliableLag(ms: Float) -> Void
   public static native func NetBetweenNatives(every: Int32) -> Void
+  public static native func NetAfterLists(on: Bool) -> Void
   public static native func Seconds() -> Double
   public static native func Partner(name: String, hosts: Bool) -> Uint32
   public static native func PartnerLeaves(number: Uint32, goodbye: Bool) -> Void
@@ -150,7 +151,8 @@ public abstract class VmBench {
   // Frames of `ms`: the net thread, the other games and the wire, then the
   // engine's frame with our tick in it; each checked.
   public static func Frames(count: Int32, opt ms: Float) -> Void {
-    let step = ms > 0.0 ? ms : 33.0;
+    let slow = TandemVmGetInt("frameMs");
+    let step = ms > 0.0 ? ms : (slow > 0 ? Cast<Float>(slow) : 33.0);
     let i = 0;
     while i < count {
       // A hostile world: a hitch now and then, a frame that takes no time.
@@ -168,7 +170,8 @@ public abstract class VmBench {
   }
 
   public static func Seconds(seconds: Float) -> Void {
-    VmBench.Frames(CeilF(seconds * 30.0), 33.0);
+    let slow = TandemVmGetInt("frameMs");
+    VmBench.Frames(slow > 0 ? CeilF(seconds * 1000.0 / Cast<Float>(slow)) : CeilF(seconds * 30.0));
   }
 
   // Our tick stands still (a loading screen) while the session goes on.
