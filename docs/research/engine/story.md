@@ -2001,6 +2001,15 @@ index compared). [2.5-ida] (exe, decompiled)
   vtable 0x14321f808 (`tools/re/addr.py`). [2.5-ida]
 - On 2.51: the same offsets and slots, at new addresses (§13.256).
   [2.51-offline]
+- **Where a variant stands** (2026-12-24): the world's two
+  `all.streamingblock` files list, per sector, its `variants`: the prefab's
+  ref, the name, `enabledByDefault`, the range of the sector's nodes it
+  holds (`rangeIndex`), the sector's box and category. 1713 of the
+  catalogue's 2218 have sectors, 1338 of them in one that is not a quest
+  prefab's: those stream in on any game. Such a one, compact and off by
+  default: `#loc_sq024_watson_racetrack_gameplay` `finish_barriers`, 22
+  meshes and their collision about (-1047, 1499, 25.9), one sector
+  (`exterior_-17_23_0_0`). [2.51-offline]
 
 ### 13.216 How a vendor's default dialogue waits for V: its talk choice's reach; where Misty and Viktor stand (2026-12-05, read in the 2.50 archives with `tools/archive/cr2w.py` and `task re:sectors`; not run)
 
@@ -2042,7 +2051,7 @@ index compared). [2.5-ida] (exe, decompiled)
 
 - **The guest's own hub was up as its scene began**: `Listen.reds`
   `HubUp` (a hub on its `UIInteractions.DialogChoiceHubs` board) was true
-  at its first sample: the host logged `Alan chooses: their options are
+  at its first sample: the host logged `Rook chooses: their options are
 theirs` 44 ms after the guest's play began (10:25:00.679). `test choice`
   read 0 hubs 27 s and 43 s on. Between, 11 s in, the guest held its own
   Misty back (the twin of the host's npc 4: `TandemProxies.Pacify` (AI,

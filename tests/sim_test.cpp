@@ -1027,6 +1027,32 @@ TEST_CASE("sim: a domain apart by one message on its way after another does not 
   CHECK(moving.Oldest(10 * kS) == 0);
 }
 
+// A guest whose link passes nothing for 4 s: the host says it silent to the
+// other guest, then heard again, before the timeout (session.md, "Silent").
+TEST_CASE("sim: a guest's link cut a while is said to the other guest, and taken back") {
+  const Timing fast{.digest = 1000ms, .resyncCooldown = 2000ms};
+  sim::Coverage coverage;
+  const net::LinkShape link{.latencyMs = 15, .jitterMs = 10};
+  const auto result = sim::RunParty({.personas = {"companion", "companion", "companion"},
+                                     .seed = 11,
+                                     .seconds = 16.,
+                                     .pace = 4.f,
+                                     .timing = fast,
+                                     .playDir = "no-recordings",
+                                     .links = {std::nullopt, link, std::nullopt},
+                                     .joinAt = {0., 0.1},
+                                     .cutAt = 0.4},
+                                    coverage);
+  for (const auto &finding : result.findings)
+    MESSAGE(finding);
+  CHECK(result.guestsJoined == 2);
+  CHECK(result.violations == 0);
+  CHECK(result.checkFailures == 0);
+  CHECK(coverage.Hits("session.silent") > 0);
+  CHECK(coverage.Hits("session.heard-again") > 0);
+  CHECK_FALSE(std::ranges::contains(coverage.NeverSeen(), std::string("PlayerSilent")));
+}
+
 // A guest that knocks in the frame the host quits: the same connection is
 // welcomed by the host that hosts again, in the new session (sim-fuzz
 // --players 3, seeds 604119 and 604146: counted as never back).

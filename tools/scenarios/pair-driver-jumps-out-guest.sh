@@ -12,6 +12,9 @@
 # the passenger's "seen" rows, the driver's "local" ones); the pictures at
 # 1 s and 3 s show where the car is on each screen.
 ensure host
+# Our V there first (it rides in the partner's car, whose copy must be
+# in our world when `vehicle ride` asks for it), then the partner.
+at jumps-street
 partner_join
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 note "the partner is player $pid"
@@ -20,7 +23,8 @@ pcmd god on
 # Staged on a street straight for 300 m ahead of the fixture jumps-street
 # (fixtures.txt, its yaw the street's way): the drive and the roll stay on
 # the road.
-pat jumps-street
+# (6 m ahead of our V along the street, not in its place.)
+pat "$(spot jumps-street | awk '{ a = $4 * atan2(1, 1) / 45; printf "%.2f %.2f %.2f %s", $1 - 6 * sin(a), $2 + 6 * cos(a), $3, $4 }')"
 take_car partner
 await_value hdriver '~' ' seat_front_left ' 30 mounted player "$pid"
 cmd vehicle ride

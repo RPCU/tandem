@@ -147,3 +147,53 @@ which spawns bodies in rows and logs their components.
   7304775167351189356 (122 root sets + 115 from extensions); putting that
   graph and its sets on the third-person body (rig 14264052059588999261)
   crashed the game at spawn (2026-11-17 19:53). [2.5-verified]
+- **Delays**: what the stand-ins of the engine (tests/scripts' living world,
+  the simulated games, the fake game) should be as slow as. Read by
+  `tools/engine-delays.py` from the 815 game logs of 2026-11 and 12 our runs
+  kept, asked to done, frame time and our own steps included; "no end": never
+  seen done before the log ended or it was asked again. The deletions are
+  only those that had to wait, not all. [2.5-verified]
+
+  <!-- prettier-ignore -->
+  | what | seen | least | half by | 9 of 10 by | longest | no end |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | a puppet's body asked -> it animates | 202 | 0.06 s | 0.23 s | 1.97 s | 17.06 s | 60 |
+  | a puppet's body asked -> our controller on it | 261 | 0.03 s | 0.10 s | 0.19 s | 16.93 s | 1 |
+  | a car's copy asked -> its driver seated in it | 33 | 0.06 s | 0.07 s | 0.33 s | 4.72 s | 9 |
+  | out of a seat asked -> the controller off | 14 | 0.03 s | 0.15 s | 0.23 s | 0.34 s | 29 |
+  | out of a seat and in again asked -> seated | 42 | 0.18 s | 0.23 s | 0.27 s | 0.57 s | 1 |
+  | a puppet hidden for a jump -> shown | 310 | 0.36 s | 0.41 s | 0.56 s | 0.76 s | 5 |
+  | a deletion asked before it could be done -> done | 96722 | 0.02 s | 0.59 s | 1.51 s | 10.04 s | 0 |
+  | a workspot left by its jump -> out of it | 81 | 0.03 s | 0.97 s | 4.27 s | 5.64 s | 0 |
+  | a teleport -> settled (whole seconds) | 421 | 1 s | 1 s | 2 s | 40.4 s | 0 |
+  | a loading screen in a session | 5 | 2.29 s | 2.37 s | 12.50 s | 12.50 s | 3 |
+  | the plugin loaded -> the main menu | 55 | 8.6 s | 11.3 s | 14.8 s | 44.0 s | 17 |
+  | the main menu -> closed by the game itself, for its title screen | 58 | 1.97 s | 1.99 s | 2.00 s | 2.03 s | 3 |
+  | the world loaded -> playing | 65 | 2.23 s | 2.34 s | 2.42 s | 2.92 s | 1 |
+
+- **What it refuses, loses or undoes**, for the same stand-ins; each read or
+  run where it says:
+  - a body asked for while our V sits in a car that is teleported every frame
+    never comes, and comes 0.07 to 0.4 s after the teleports stop
+    (`vehicles.md` §13.141: on foot a car came in 0.07 s, an NPC in 0.20 s);
+  - a move component holds one controller: the game's own replaces ours, and
+    ours never comes back by itself (`puppets.md` §13.211);
+  - a body deleted before its stub exists is freed under the population
+    system: a crash within a frame (`vehicles.md` §13.140);
+  - an armed NPC hidden for good crashed, an unarmed one never did
+    (`npcs.md`);
+  - a status effect a hit carries is applied a frame later (`combat.md`);
+  - a police record the game lacks is answered "no" after some 50 ms
+    (`traffic-police.md`).
+- **Seen on 2026-12-24, cause read, not measured**: a mount answers 30 to
+  90 ms late, and two asked close together may land in the wrong order
+  (`seat-exit-in-wait`); a vehicle deleted under our V leaves V's vehicle
+  state at Passenger, and drawing a weapon then crashed (one dump);
+  `TandemVisibility.Fade` on an NPC may stop its animation only and leave it
+  drawn (`npc-absent-armed` decides). [unverified]
+- **Not measured, and worth one short run of one game**: how long a body
+  takes in a busy street (§13.141 is one of each, in a quiet place; the
+  command `bodies watch` on any run there, read by `tools/engine-delays.py`); a mount asked to felt, frame by
+  frame (30 to 90 ms late in the runs of 2026-12-24), and how often one asked
+  within that time is lost or lands out of order; a hidden body: drawn, solid, hit, targeted, each
+  by the way it is hidden; how long a deleted NPC that fires stays.

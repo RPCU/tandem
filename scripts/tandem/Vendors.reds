@@ -656,17 +656,52 @@ public class TandemVendors {
       return false;
     }
     let own = this.OwnOf(npc);
-    let data = new VendorPanelData();
-    data.data.vendorId = TandemNames.Of(MarketSystem.GetVendorID(own));
-    data.data.entityID = own.GetEntityID();
-    data.data.isActive = true;
-    GameInstance.GetUISystem(this.m_game).RequestVendorMenu(data);
+    this.Request(own);
     this.HidePrompt();
     this.m_opened = own.GetEntityID();
     this.m_openedAt = this.m_now;
     this.m_opens += 1;
     TandemNative.Log(s"vendor: shop open: \(name) (npc \(npc), type \(EnumInt(own.GetVendorType()))), our own vendor \(TandemNative.EntityHex(TandemProgress.VendorOf(npc))) \(TandemNames.Of(MarketSystem.GetVendorID(own)))");
     return true;
+  }
+
+  // The game's own shop screen of a vendor of our world.
+  private func Request(own: ref<ScriptedPuppet>) -> Void {
+    let data = new VendorPanelData();
+    data.data.vendorId = TandemNames.Of(MarketSystem.GetVendorID(own));
+    data.data.entityID = own.GetEntityID();
+    data.data.isActive = true;
+    GameInstance.GetUISystem(this.m_game).RequestVendorMenu(data);
+  }
+
+  // (test) `vendor own`: the shop's screen of the nearest vendor of our own
+  // world (a host's, which has no proxy of it to open), as its prompt opens it.
+  private func OpenOwn(player: ref<PlayerPuppet>) -> Void {
+    let own = this.NearestOwn(player, 6.0);
+    if !IsDefined(own) {
+      TandemNative.Log("vendor: no vendor of our own world within 6 m");
+      return;
+    }
+    this.Request(own);
+    this.m_openedAt = this.m_now;
+    TandemNative.Log(s"vendor: our own \(TandemVendors.NameOf(own))'s screen asked for (a test)");
+  }
+
+  // (test) `vendor trunk`: the storage screen of the vehicle our V sits in, as
+  // its trunk's prompt opens it (VehicleComponent.OnVehiclePlayerTrunk,
+  // final-2.51.reds:64301); the stash's is the same screen on another object.
+  // Nothing is moved.
+  private func OpenTrunk(player: ref<PlayerPuppet>) -> Void {
+    let car: wref<VehicleObject>;
+    if !VehicleComponent.GetVehicle(this.m_game, player, car) || !IsDefined(car) {
+      TandemNative.Log("vendor: our V sits in no vehicle, no trunk to open");
+      return;
+    }
+    let storage = new StorageUserData();
+    storage.storageObject = car;
+    GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().StorageBlackboard).SetVariant(GetAllBlackboardDefs().StorageBlackboard.StorageData, ToVariant(storage), true);
+    this.m_openedAt = this.m_now;
+    TandemNative.Log("vendor: the trunk's screen asked for (a test)");
   }
 
   // The notice's key for a shop that stays shut ("": nothing to say).
@@ -784,7 +819,8 @@ public class TandemVendors {
   }
 
   // ---- tools/game.sh cmd vendor ... ----
-  // vendor | vendor near | vendor goto | vendor open | vendor close
+  // vendor | vendor near | vendor goto | vendor open | vendor own | vendor
+  // trunk | vendor close
   public func Command(command: String) -> Void {
     let words = StrSplit(command, " ");
     let verb = ArraySize(words) > 1 ? words[1] : "status";
@@ -837,6 +873,14 @@ public class TandemVendors {
         TandemNative.Log("vendor: walked up to it first");
       }
       this.Open(npc, body);
+      return;
+    }
+    if Equals(verb, "own") {
+      this.OpenOwn(player);
+      return;
+    }
+    if Equals(verb, "trunk") {
+      this.OpenTrunk(player);
       return;
     }
     if Equals(verb, "close") {

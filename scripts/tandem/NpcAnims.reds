@@ -240,6 +240,9 @@ public class TandemNpcAnimSent {
   // Read once more at this time (0: no): what an event's change brings a
   // moment after it (the workspot's instance, whom it is after).
   public let settleAt: Float;
+  // No longer in the owner's list (Forget, Clear): a record kept on its
+  // NPC (Npcs.reds TandemNpcKnown.animSent) is looked up again.
+  public let dropped: Bool;
   // The round of events it was last read in (several events in a tick: one
   // read).
   public let round: Int32;
@@ -271,6 +274,8 @@ public class TandemNpcAnimProxy {
   // not played yet: several in one tick each play (research §13.218).
   public let aiEvents: array<CName>;
   public let aiSeqs: array<Int32>;
+  // The guns its hand put away (TandemWeapons.Shed).
+  public let putAway: array<ItemID>;
 }
 
 // A workspot played on a body tandem moves (an NPC proxy, a player's
@@ -620,7 +625,6 @@ public class TandemSpot {
 public class TandemNpcAnims {
   private let m_game: GameInstance;
   private let m_npcs: wref<TandemNpcs>;
-  private let m_last: Float;
   private let m_sent: array<ref<TandemNpcAnimSent>>;
   private let m_proxies: array<ref<TandemNpcAnimProxy>>;
   private let m_shots: Int32;
@@ -629,12 +633,12 @@ public class TandemNpcAnims {
   // The records whose Assemble we watch (WatchRecord).
   private let m_records: array<TweakDBID>;
 
-  // Owner: the time of this tick, the last 2 s poll and whether this
-  // sampling is one, the round of events.
+  // Owner: the time of this tick, the round of events.
   private let m_now: Float;
-  private let m_lastSlow: Float;
-  private let m_slow: Bool;
   private let m_round: Int32;
+  // Owner: the NPCs read on an event and not settled yet (sampled every
+  // round until they are: Settling).
+  private let m_settling: array<Uint32>;
   // Owner: the game's own changes taken off the queue, by what changed
   // (high, upper, stance, weapon, workspot, attach), for NPCs we share.
   private let m_events: array<Int32>;
@@ -655,15 +659,11 @@ public class TandemNpcAnims {
   // Guest: the host's NPC shots whose bullet was drawn.
   private let m_bullets: Int32;
 
-  // Whom an NPC out of Relaxed is after is read this often, and an NPC once
-  // more this long after an event.
+  // An NPC is read once more this long after an event (whom one out of
+  // Relaxed is after: on each sample, npcs::kSampleRounds; everything: the
+  // full read, npcs::kFullReadRounds).
   public static func Interval() -> Float {
     return 0.25;
-  }
-
-  // Everything is read this often, under the events.
-  public static func SlowInterval() -> Float {
-    return 2.0;
   }
 
   // The component a proxy plays the host's workspots from.
@@ -733,7 +733,11 @@ public class TandemNpcAnims {
   }
 
   public func Clear() -> Void {
+    for sent in this.m_sent {
+      sent.dropped = true;
+    }
     ArrayClear(this.m_sent);
+    ArrayClear(this.m_settling);
     ArrayClear(this.m_proxies);
   }
 
@@ -772,6 +776,9 @@ public class TandemNpcAnims {
             let anim = this.StateOf(npc, sent.npc, you);
             let changed = TandemNpcAnims.Changed(sent.anim, anim);
             sent.settleAt = now + TandemNpcAnims.Interval();
+            if !ArrayContains(this.m_settling, sent.npc) {
+              ArrayPush(this.m_settling, sent.npc);
+            }
             if changed != 0 {
               TandemNative.LogDebug(s"npc anims: event (\(NameToString(event.cls))): npc \(sent.npc)\(TandemNpcAnims.Diff(sent.anim, anim, changed))");
               anim.aiEvent = sent.anim.aiEvent;
@@ -806,34 +813,24 @@ public class TandemNpcAnims {
     return 4;
   }
 
-  // Whether this tick samples (Npcs.Share runs at 10 Hz, Sample at 4), and
-  // whether as the 2 s poll.
-  public func Due(now: Float) -> Bool {
-    this.m_now = now;
-    if now - this.m_last >= TandemNpcAnims.Interval() {
-      this.m_last = now;
-      this.m_slow = now - this.m_lastSlow >= TandemNpcAnims.SlowInterval();
-      if this.m_slow {
-        this.m_lastSlow = now;
-      }
-      return true;
-    }
-    return false;
+  // Read on an event and not settled yet: Npcs.Share samples it every
+  // round until it is, not on its turn only.
+  public func Settling(npc: Uint32) -> Bool {
+    return ArrayContains(this.m_settling, npc);
   }
 
-  // Whether the last sampling round (Due) was the 2 s full read.
-  public func SlowRound() -> Bool {
-    return this.m_slow;
-  }
-
-  // One shared NPC, four times a second. Its first time: everything, sent.
-  // Every 2 s, and once a moment after an event: everything, sent when it
-  // differs from what was sent; a state, a weapon or a workspot found
-  // there is one the events missed, and logged. In between: only whom an
-  // NPC out of Relaxed is after.
+  // One shared NPC, on its own turn of the share rounds (npcs::SampleDue:
+  // every third round, each NPC on another; every round while it settles).
+  // Its first time: everything, sent. On the full read (`full`, every 2 s,
+  // npcs::kFullReadRounds), and once a moment after an event: everything,
+  // sent when it differs from what was sent; a state, a weapon or a
+  // workspot found there is one the events missed, and logged. In between:
+  // only whom an NPC out of Relaxed is after.
   // `seated`: its seat is sent (Npcs.ShareSeat: NpcSeat, its vehicle shared).
-  public func Sample(npc: ref<ScriptedPuppet>, id: Uint32, you: Uint32, seated: Bool) -> Void {
-    let sent = this.FindSent(id);
+  // `kept`: what Sample returned for it last (none: looked up, FindSent);
+  // the caller keeps what it returns, so a round looks none up.
+  public func Sample(npc: ref<ScriptedPuppet>, id: Uint32, you: Uint32, seated: Bool, full: Bool, kept: ref<TandemNpcAnimSent>) -> ref<TandemNpcAnimSent> {
+    let sent = TandemNpcAnims.Live(id, kept) ? kept : this.FindSent(id);
     if !IsDefined(sent) {
       sent = new TandemNpcAnimSent();
       sent.npc = id;
@@ -843,9 +840,20 @@ public class TandemNpcAnims {
       this.m_first += 1;
       this.Send(sent.anim);
       this.NoteUnread(npc, sent, seated);
-      return;
+      return sent;
     }
-    if this.m_slow {
+    this.Resample(npc, id, you, seated, full, sent);
+    return sent;
+  }
+
+  // A record kept for NPC `id` that is still in the owner's list.
+  public static func Live(id: Uint32, kept: ref<TandemNpcAnimSent>) -> Bool {
+    return IsDefined(kept) && !kept.dropped && kept.npc == id;
+  }
+
+  // Sample's read of one it sent before.
+  private func Resample(npc: ref<ScriptedPuppet>, id: Uint32, you: Uint32, seated: Bool, full: Bool, sent: ref<TandemNpcAnimSent>) -> Void {
+    if full {
       this.NoteUnread(npc, sent, seated);
     }
     // A held item can leave the hand with no slot event (a ganger's Unity
@@ -864,8 +872,9 @@ public class TandemNpcAnims {
       return;
     }
     let settling = sent.settleAt > 0.0;
-    if this.m_slow || (settling && this.m_now >= sent.settleAt) {
+    if full || (settling && this.m_now >= sent.settleAt) {
       sent.settleAt = 0.0;
+      ArrayRemove(this.m_settling, id);
       let anim = this.StateOf(npc, id, you);
       let changed = TandemNpcAnims.Changed(sent.anim, anim);
       if changed == 0 {
@@ -1124,10 +1133,13 @@ public class TandemNpcAnims {
   }
 
   public func Forget(id: Uint32) -> Void {
+    ArrayRemove(this.m_settling, id);
     let kept: array<ref<TandemNpcAnimSent>>;
     for sent in this.m_sent {
       if sent.npc != id {
         ArrayPush(kept, sent);
+      } else {
+        sent.dropped = true;
       }
     }
     this.m_sent = kept;
@@ -1465,6 +1477,10 @@ public class TandemNpcAnims {
     let want = proxy.anim.weapon;
     let have = TandemWeapons.Held(body, t"AttachmentSlots.WeaponRight");
     if NotEquals(want, have) {
+      // As a puppet's at each change (System.reds Rearm): Hold gives a new
+      // item, and an owner that draws and puts away for long left one each.
+      let left = TandemWeapons.Held(body, t"AttachmentSlots.WeaponLeft");
+      proxy.putAway = TandemWeapons.Shed(body, proxy.putAway, want, left, true);
       TandemWeapons.Hold(body, t"AttachmentSlots.WeaponRight", want);
     }
   }

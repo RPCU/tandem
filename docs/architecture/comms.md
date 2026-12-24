@@ -78,8 +78,15 @@ recommendation below as built, and no text chat (6).
    and sees a mark (a place, "Here", never an enemy's; a car's, a vehicle's).
    While our request rings there it says so and leaves it. Ending a link,
    automatic or asked, is the phone's Hang up. The rule is core's
-   (`comms::PressOnPartner`); scenarios `comms-ping-partner`,
-   `pair-ping-partner`, not run.
+   (`comms::PressOnPartner`); scenarios `comms-ping-partner` (its first run
+   failed, 2026-12-24: the mock player, stepping 2 m to each side, was 0.7 m
+   or more beside the line V looked along, so the press marked the place
+   there, 74 m off; the scenario now aims, not
+   run since), `pair-ping-partner`, not run.
+   **No allowance off the crosshair**: the scanner's tag, on the same key,
+   takes what `GetLookAtObject` answers, as ours does, and the cut
+   multiplayer's ping followed one straight line (`ui.md` §13.39): a partner
+   beside the crosshair is not what V pointed at.
 3. **Pings reach everyone in the session**, linked or not: a ping is said
    on purpose, a tag is information that flows on its own (the link gates
    only the latter). `pings = off` neither sends nor shows them.
@@ -570,7 +577,8 @@ it more than 15 m from the position that comes with it, shows the place.
 - `tools/game.sh cmd comms report | ping | link [NAME] | unlink [NAME] |
 accept | tag`, `comms decline` (a link request) and `comms objective`
   (the tracked objective we would share, and whether a waypoint tracked
-  by hand takes its place).
+  by hand takes its place); `comms aim [NAME]` turns our V's view to a
+  partner's chest and says how far off it was (scenarios: `aim_at_partner`).
 
 ## Consistency
 
