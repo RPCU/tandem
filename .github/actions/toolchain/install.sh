@@ -33,6 +33,18 @@ apt() { # SECONDS ARGS...
     -o Acquire::https::Timeout=15 -o Acquire::Retries=0 "$@"
 }
 
+# On the image already: no package is asked for, nothing is kept.
+installed() {
+  local package
+  for package in "${packages[@]}"; do
+    [ "$(dpkg-query -W -f '${Status}' "$package" 2>/dev/null)" = "install ok installed" ] || return 1
+  done
+}
+
+if installed; then
+  echo "toolchain: ${packages[*]}, on the runner already"
+  exit 0
+fi
 if from_folder; then
   echo "toolchain: ${packages[*]}, from the cache"
   exit 0
