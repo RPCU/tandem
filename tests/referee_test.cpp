@@ -710,6 +710,23 @@ TEST_CASE("referee: a word said while a link was cut may be later by the cut, on
   CHECK(stranger(false) == std::vector<std::string>{"ids.unknown-player"});
 }
 
+// Pings said twice a second and heard at once when the link is back (seed
+// 5023), beside a guest that does ask as often as that.
+TEST_CASE("referee: pings held up by a cut are no flood, as many without one are") {
+  const auto play = [](bool cut) {
+    auto host = Host();
+    std::uint32_t seq = 0;
+    for (auto now = 10 * kSecond; now <= 15 * kSecond; now += 250'000)
+      if (!cut || now <= 11 * kSecond || now == 15 * kSecond)
+        host.Received(2, proto::PlayerState{.player = 2, .seq = ++seq}, now);
+    for (int i = 0; i < 25; ++i)
+      host.Received(2, proto::Ping{.sentUs = 11 * kSecond + 160'000ull * i}, 15 * kSecond);
+    return Rules(host);
+  };
+  CHECK(play(true).empty());
+  CHECK(play(false) == std::vector<std::string>{"rate.over-budget"});
+}
+
 // The other rules a cut had made red (sim-fuzz seeds 20077, 20413, 50377): the
 // same word, 5.5 s late, on a link that was cut for 4 s and on one that was not.
 TEST_CASE("referee: strikes, turrets and listen-in bodies late by a cut, and late without one") {

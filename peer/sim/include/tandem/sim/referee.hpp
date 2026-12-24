@@ -341,9 +341,9 @@ private:
     std::uint64_t lastedUs{}, overUs{};
   };
   std::map<proto::PlayerId, Cut> m_cuts;
-  std::map<proto::PlayerId, std::uint32_t> m_steady;   // its states without such a gap
-  std::map<proto::PlayerId, std::uint64_t> m_silentUs; // PlayerSilent, not heard again yet
-  std::uint64_t CutUs() const;
+  std::map<proto::PlayerId, std::uint32_t> m_steady;          // its states without such a gap
+  std::map<proto::PlayerId, std::uint64_t> m_silentUs;        // PlayerSilent, not heard again yet
+  std::uint64_t CutUs(std::uint64_t agoUs = 3'000'000) const; // of a cut over for less than agoUs
   std::uint64_t LagUs() const;
   std::map<TypeAndPlayer, std::pair<std::vector<std::byte>, std::uint64_t>> m_lastOneShot;
   // World items: who took each stack.

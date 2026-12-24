@@ -807,10 +807,10 @@ constexpr std::uint64_t kCutUs = 1'000'000;
 // the host passes it on: as late as a reliable word may come, and the cut on
 // top. Only for as long after the cut as those resends take; in a session
 // where no link was cut, nothing (sim-fuzz seeds 10219, 20077, 20413).
-std::uint64_t Referee::CutUs() const {
+std::uint64_t Referee::CutUs(std::uint64_t agoUs) const {
   std::uint64_t cut = 0;
   for (const auto &[player, last] : m_cuts)
-    if (m_nowUs - last.overUs <= 3'000'000)
+    if (m_nowUs - last.overUs <= agoUs)
       cut = std::max(cut, last.lastedUs);
   // One that goes on now: what is owed since is not late yet.
   for (const auto &[player, heardUs] : m_heardUs)
@@ -1786,7 +1786,12 @@ void Referee::CheckRate(p::PlayerId from, const p::Message &message, std::size_t
     auto copy = message;
     const auto *sender = SenderOf(copy);
     auto &rate = m_rates[{message.index(), sender ? *sender : from}];
-    if (const auto n = count(rate); n > budget * window && due(rate))
+    // (What was said while a link was cut comes at once behind it, a state,
+    // never sent again, does not: 13 pings of 6 s, sim-fuzz seed 5023.)
+    const double owed = p::IsReliable(message)
+                            ? static_cast<double>(CutUs(3'000'000 + limits.rateWindowUs)) / 1e6
+                            : 0.;
+    if (const auto n = count(rate); n > budget * (window + owed) && due(rate))
       Add("rate.over-budget", std::format("{} at {:.0f} a second from player {} (budget {:.0f})",
                                           name, n / window, sender ? *sender : from, budget));
   }
