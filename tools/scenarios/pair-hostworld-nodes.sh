@@ -39,7 +39,7 @@ state_is() {
       if psince | has -E "world: variant $piece: ($words) here,"; then break; fi
     fi
     ((SECONDS - start < secs)) || return 1
-    sleep 2
+    sleep 2 # settle: its state is only answered when asked, no line comes by itself: asked again
   done
   echo "  ok ($who): the piece is $words"
 }
