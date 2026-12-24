@@ -7,14 +7,17 @@ and the host stamps every relayed `PlayerState` with the sender's own id: a
 guest cannot speak for someone else.
 
 **Liveness** (`core/src/session.cpp`, `Timing` in `endpoint.hpp`): a
-connection that acknowledges nothing for **5 s** is dead, on either side.
+connection nothing comes from for **5 s** is dead, on either side.
 ENet pings an idle peer every 0.5 s, so a live one is heard from several
 times a second and a hiccup of 1–2 s passes. `Session::Poll` checks it
-itself (time since the peer's last acknowledgement) because ENet's own
-timeout only fires when a backed-off resend is due (5 to 30 s); ENet's
-stays as a backstop at 10 s. A host that never answers a connect is given
-up after the same 5 s ("could not reach the host"). After a stall of our
-own (`Poll` not called for a while) peers get a moment to be heard before
+itself (time since the peer's last message or acknowledgement); one that
+speaks and acknowledges nothing for 10 s does not hear us and is dropped
+too. ENet's own timeout, counted from the oldest message lost since the
+last acknowledgement, stays as a backstop at 10 s. So a link back
+within 4.6 s keeps its player, whatever was lost just before it went (a V
+that stands still says so five times a second). A host that never
+answers a connect is given up after the same 5 s ("could not reach the
+host"). After a stall of our own (`Poll` not called for a while) peers get a moment to be heard before
 they are judged. A goodbye (`Refused`, `Bye`) is delivered before the
 disconnect that follows it, and a guest's `Bye` removes it at once.
 **One host**: the session is the host's game's. When the host leaves (a
@@ -81,12 +84,17 @@ leaves…", "a joiner takes an away player's slot…"
 not run): before the timeout, a player nothing comes from (no message, no
 acknowledgement for 3 s) is said so on the others' screens (`presence.md`,
 "nothing comes from its game"). The host sees it of a guest and tells the
-other guests (`Endpoint::TellSilent`); a guest sees it of the host by its own
+other guests (`Endpoint::TellSilent`), each pass by `SilentWatch`
+(`tandem/silent.hpp`: the plugin's net thread and the simulated games run the
+same; a stall of our own thread adds nobody and takes nobody back); a guest sees it of the host by its own
 link, and then of everyone. Nothing else changes: its place, body and holds
 stay until it is away. A state said on change, not kept: a joiner is not told
 and waits for nothing; away or a leave ends it. Two players need none of it.
-Test: "three players: a guest nothing comes from…"
-(`tests/endpoint_test.cpp`), referee `silent.broken`.
+Tests: "three players: a guest nothing comes from…"
+(`tests/endpoint_test.cpp`), "who gives no sign…" (`tests/session_rules_test.cpp`),
+"a guest's link cut a while…" (`tests/sim_test.cpp`; one party seed in three of
+`sim-fuzz` cuts a guest's link for 4 s), referee `silent.broken`; scenario
+`pair-partner-silent`.
 
 **Names** (`core/include/tandem/names.hpp`, [`presence.md`](presence.md),
 Names): the host sanitizes the name each `Hello` brings (controls and

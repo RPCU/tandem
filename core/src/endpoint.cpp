@@ -25,6 +25,16 @@ constexpr std::uint64_t kPingIntervalUs = 500'000;
 // The clock offset follows the lowest-RTT ping, but forgets it slowly so a
 // route change or a drifting clock is picked up.
 constexpr std::uint64_t kRttForgetUsPerPing = 200;
+// A guest's first clock (m_lateWelcome): an answer that took longer than this
+// from our question says the host's time worse than kClockJumpUs, which no
+// later correction would slew in. Asked at once and then as always (oftener
+// gains nothing: pings are reliable, a lost one holds up those behind it),
+// until this long after the Welcome, when the best answer so far does, or this
+// long, when none came at all.
+constexpr std::uint64_t kClockTrustUs = 2 * Endpoint::kClockJumpUs;
+constexpr std::uint64_t kClockBestUs = 1'000'000, kClockGiveUpUs = 3'000'000;
+// What the host says before we are in, kept at most (m_early).
+constexpr std::size_t kEarlyMost = 4096;
 // How long after our world is rebuilt a guest that has not said it saw it
 // has its world requests dropped (proto::Epoch): far longer than a round trip.
 constexpr std::uint64_t kFenceUs = 2'000'000;
@@ -258,6 +268,8 @@ Endpoint::Endpoint(std::unique_ptr<net::Session> session, Identity identity, Tim
   m_skips.SetAnswerTime(Us(timing.skipAnswer));
 }
 
+Endpoint::~Endpoint() = default;
+
 std::unique_ptr<Endpoint> Endpoint::Host(Identity identity, std::uint16_t port, std::string &error,
                                          Timing timing, std::optional<net::RelayOptions> relay) {
   auto session = net::Session::Listen(port, kMaxGuests + kSpareConnections, error, timing.timeout,
@@ -448,6 +460,11 @@ std::vector<SessionEvent> Endpoint::UpdateNow(std::chrono::milliseconds wait) {
       m_session = std::move(session);
       m_hostPeer = 0;
       m_throughRelay = true;
+      m_lateWelcome.reset(); // the direct attempt's
+      m_lateWelcomeUs = 0;
+      m_early.clear();
+      m_earlyLost = false;
+      m_bestRttUs = UINT64_MAX;
     } else {
       m_ended = true;
       out.push_back(events::Ended{error});
@@ -464,6 +481,17 @@ std::vector<SessionEvent> Endpoint::UpdateNow(std::chrono::milliseconds wait) {
       EndTimeSkip(*lapsed, true, out);
   }
 
+  if (m_lateWelcome && !m_ended) {
+    const auto now = net::NowUs();
+    const auto waited = now - m_lateWelcomeUs;
+    if (waited >= (m_bestRttUs != UINT64_MAX ? kClockBestUs : kClockGiveUpUs)) {
+      m_clockUnsure = m_bestRttUs == UINT64_MAX;
+      TakeLateWelcome(out);
+    } else if (now - m_lastPingUs >= kPingIntervalUs) {
+      m_lastPingUs = now;
+      Send(m_hostPeer, proto::Ping{now});
+    }
+  }
   if (!IsHost() && IsJoined()) {
     const auto now = net::NowUs();
     if (now - m_lastPingUs >= kPingIntervalUs) {
@@ -2090,6 +2118,7 @@ void Endpoint::OnGuestEvent(const net::Event &event, std::vector<SessionEvent> &
   switch (event.kind) {
   case Kind::Connected:
     m_hostPeer = event.peer;
+    m_helloUs = net::PeekNowUs();
     {
       const proto::Hello hello{.version = m_identity.protocol,
                                .name = m_identity.name,
@@ -2122,20 +2151,46 @@ void Endpoint::OnGuestEvent(const net::Event &event, std::vector<SessionEvent> &
     break;
   case Kind::Received: {
     const auto &message = *event.message;
+    // A Welcome long under way (resent on a lossy link: 3.2 s, sim-fuzz
+    // seed 7019) says a host time that old: we are in once a ping has told
+    // the clock, as if the Welcome came only then.
+    if (const auto *welcome = std::get_if<proto::Welcome>(&message);
+        welcome && !IsJoined() && net::PeekNowUs() - m_helloUs > kClockTrustUs) {
+      if (!m_lateWelcome) {
+        m_lateWelcome = *welcome;
+        m_lateWelcomeUs = net::PeekNowUs();
+      }
+      break;
+    }
+    if (m_lateWelcome && std::holds_alternative<proto::Pong>(message)) {
+      OnGuestMessage(message, out); // the clock
+      if (m_bestRttUs <= kClockTrustUs)
+        TakeLateWelcome(out);
+      break;
+    }
     // The bulk channel (the journal snapshot) can overtake the Welcome on
     // the event channel when a packet is lost: kept until we are in, never
     // dropped. States before it are worth nothing.
     if (!IsJoined() && !std::holds_alternative<proto::Welcome>(message) &&
         !std::holds_alternative<proto::Refused>(message) &&
         !std::holds_alternative<proto::Bye>(message)) {
-      if (proto::ChannelOf(message) != proto::Channel::State && m_early.size() < 4096)
-        m_early.push_back(message);
+      if (proto::ChannelOf(message) != proto::Channel::State) {
+        if (m_early.size() < kEarlyMost)
+          m_early.push_back(message);
+        else
+          m_earlyLost = true; // asked again once we are in
+      }
       break;
     }
     OnGuestMessage(message, out);
     break;
   }
   }
+}
+
+void Endpoint::TakeLateWelcome(std::vector<SessionEvent> &out) {
+  const proto::Message welcome = *std::exchange(m_lateWelcome, std::nullopt);
+  OnGuestMessage(welcome, out);
 }
 
 void Endpoint::SetHostCard(const proto::HostCard &card) {
@@ -2429,9 +2484,12 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             m_you = welcome.you;
             m_host = welcome.host;
             m_welcomeFloors = {.npc = welcome.npcFloor, .traffic = welcome.trafficFloor};
-            SetClockOffset(static_cast<std::int64_t>(welcome.hostTimeUs) -
-                               static_cast<std::int64_t>(net::NowUs()),
-                           true);
+            // (A late one: a ping told the clock, TakeLateWelcome.)
+            if (m_bestRttUs == UINT64_MAX)
+              SetClockOffset(
+                  static_cast<std::int64_t>(welcome.hostTimeUs) -
+                      static_cast<std::int64_t>(m_lateWelcomeUs ? m_lateWelcomeUs : net::NowUs()),
+                  true);
             m_clockSinceUs = welcome.hostTimeUs;
             // Sequences start at the host clock's millisecond: a player
             // back under its old id (after a crash) is newer than
@@ -2467,6 +2525,13 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             // What overtook the Welcome, in the order it came.
             for (const auto &early : std::exchange(m_early, {}))
               OnGuestMessage(early, out);
+            // More came than was kept: the host's whole record, again.
+            if (std::exchange(m_earlyLost, false)) {
+              Send(m_hostPeer, proto::ResyncRequest{proto::kAllDomains});
+              Send(m_hostPeer, proto::DeviceSet{});
+              out.push_back(events::Resync{
+                  m_you, static_cast<std::uint8_t>(proto::kAllDomains | proto::kDomainDevices)});
+            }
           },
           [&](const proto::Refused &refused) {
             m_ended = true;
@@ -2493,10 +2558,11 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
               m_bestRttUs += kRttForgetUsPerPing;
             if (rtt <= m_bestRttUs) {
               m_bestRttUs = rtt;
+              m_clockUnsure = false;
               const auto midpoint = pong.pingSentUs + rtt / 2;
               SetClockOffset(static_cast<std::int64_t>(pong.hostTimeUs) -
                                  static_cast<std::int64_t>(midpoint),
-                             false);
+                             !IsJoined()); // not in yet: nothing drawn to protect
             }
           },
           [&](const proto::Roster &roster) {
@@ -2521,6 +2587,7 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
                 out.push_back(events::PlayerLeft{id});
               }
             m_players = std::move(next);
+            NoteGroupHeard(out);
           },
           [&](const proto::PlayerAway &away) {
             // A repeat (a joiner's, a resync's word) changes nothing.
@@ -2535,6 +2602,7 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
               m_away.erase(away.player);
             }
             out.push_back(events::PlayerAway{known->second, away.away != 0});
+            NoteGroupHeard(out);
           },
           [&](const proto::PlayerSilent &silent) {
             // (SilentPlayers says it; the timeout's PlayerAway, or a word of
@@ -3230,6 +3298,7 @@ void Endpoint::SetLocalSeat(proto::Seat seat) {
     m_tap(seat);
   seat.revision = ++m_seatRevision;
   m_localSeat = seat;
+  m_aboardSaid = false; // until a state of the car this seat is in
   SendLocalSeatNow();
 }
 
@@ -3578,6 +3647,7 @@ void Endpoint::OurWorldAnew() {
     m_tracer->Invoke("OurWorldAnew", {});
   if (!IsJoined() || m_ended)
     return;
+  m_aboardSaid = false; // the car our V was in is the old world's
   std::vector<proto::NpcId> ours;
   for (const auto &[npc, spawn] : m_npcs)
     if (OwnsNpc(npc))
@@ -4299,6 +4369,7 @@ void Endpoint::SendLocalVehicle(proto::VehicleState vehicle) {
             ? proto::Message(netcode::Compact(send, m_sentVehicle ? &*m_sentVehicle : nullptr))
             : proto::Message(send);
     m_sentVehicle = send;
+    m_aboardSaid = m_localSeat && m_localSeat->vehicle != 0;
     if (IsHost())
       Broadcast(wire);
     else
@@ -4309,7 +4380,7 @@ void Endpoint::SendLocalVehicle(proto::VehicleState vehicle) {
 void Endpoint::RepeatLocalVehicle() {
   if (m_tracer)
     m_tracer->Invoke("RepeatLocalVehicle", {});
-  if (!IsJoined() || m_ended || !m_sentVehicle)
+  if (!IsJoined() || m_ended || !m_sentVehicle || !m_aboardSaid)
     return;
   const auto wire = m_compact ? proto::Message(netcode::Compact(*m_sentVehicle, nullptr))
                               : proto::Message(*m_sentVehicle);

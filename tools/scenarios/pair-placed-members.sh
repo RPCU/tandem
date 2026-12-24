@@ -12,7 +12,7 @@
 #    for 21 s or more on either game (a new one of ours held back in
 #    sight walks on 20 s at most before it fades);
 # 2. we announce an entry's NPCs under member ids of their own (indices
-#    from 0, none twice): one of 3 or more, not the first, killed in our
+#    in our own share of 64, none twice): one of 3 or more, not the first, killed in our
 #    game (the partner's lethal punch on its proxy);
 # 3. both Vs gone 510 m off (AWAY, default drake-ave), the partner back
 #    alone: its copy of that entry is kept out once (`ledger: placed npc
@@ -101,14 +101,18 @@ theirs=$got
 list=$(entries "$theirs" 2)
 note "the partner's entries of 2 or more at ${WHERE:-kabuki-market}: $(tr '\n' ';' <<<"$list")"
 [ -n "$list" ] || fail "no community entry with 2 or more NPCs the partner runs at ${WHERE:-kabuki-market} (a spot without one)"
-read -r entry count ex ey ez <<<"$(head -1 <<<"$list")"
 grounds
 ground=$got
 # Two spots 60 to 92 m from the entry, 160 m or more apart, the farthest
-# pair first: "OX OY OZ PX PY PZ" a line.
-# shellcheck disable=SC2016 # awk's own fields
-pairs=$(awk -v ex="$ex" -v ey="$ey" -v ez="$ez" '{ d = sqrt(($1 - ex) ^ 2 + ($2 - ey) ^ 2); h = $3 - ez; if (d >= 60 && d <= 92 && h * h < 36) { x[++n] = $1; y[n] = $2; z[n] = $3 } }
+# pair first: "OX OY OZ PX PY PZ" a line. The largest entry that has them
+# (niwaki-plaza's first had none, its third has: 2026-12-24).
+while read -r entry count ex ey ez; do
+  # shellcheck disable=SC2016 # awk's own fields
+  pairs=$(awk -v ex="$ex" -v ey="$ey" -v ez="$ez" '{ d = sqrt(($1 - ex) ^ 2 + ($2 - ey) ^ 2); h = $3 - ez; if (d >= 60 && d <= 92 && h * h < 100) { x[++n] = $1; y[n] = $2; z[n] = $3 } }
   END { for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) { s = sqrt((x[i] - x[j]) ^ 2 + (y[i] - y[j]) ^ 2); if (s >= 160) printf "%06.1f %s %s %s %s %s %s\n", s, x[i], y[i], z[i], x[j], y[j], z[j] } }' <<<"$ground" | sort -r | cut -d' ' -f2- | head -6)
+  [ -z "$pairs" ] || break
+done <<<"$list"
+[ -n "$entry" ] || read -r entry count ex ey ez <<<"$(head -1 <<<"$list")"
 if [ -n "${PLACED_OURS:-}" ] && [ -n "${PLACED_PARTNER:-}" ]; then
   pairs="$PLACED_OURS $PLACED_PARTNER"
 fi
@@ -135,6 +139,7 @@ theirs=$got
 note "before the meeting: ours $(members "$ours" "$entry" | tr '\n' ';') the partner's $(members "$theirs" "$entry" | tr '\n' ';')"
 [ -n "$(members "$ours" "$entry")" ] || fail "our game runs no NPC of entry $entry from ${apart% / *}: both copies were not shared before the meeting"
 [ -n "$(members "$theirs" "$entry")" ] || fail "the partner runs no NPC of entry $entry from ${apart#* / }: both copies were not shared before the meeting"
+happened "$(members "$theirs" "$entry" | grep -c . || true)" 'people of one entry run by both games as they met'
 # The meeting: the partner beside the entry, 60 to 92 m from our V (linked
 # under 150 m, not inside our region).
 mark
@@ -189,7 +194,7 @@ read -r entry count _ <<<"$(head -1 <<<"$list")"
 indices=$(members "$ours" "$entry")
 note "entry $entry: $(tr '\n' ';' <<<"$indices")"
 [ -z "$(cut -d' ' -f1 <<<"$indices" | sort | uniq -d)" ] || fail "two NPCs of entry $entry under one member id: $(tr '\n' ';' <<<"$indices")"
-awk '$1 < 0 || $1 >= 64 { bad = 1 } END { exit bad }' <<<"$indices" || fail "a member id of entry $entry outside its 64: $(tr '\n' ';' <<<"$indices")"
+awk '$1 < 0 || $1 >= 16384 { bad = 1 } END { exit bad }' <<<"$indices" || fail "a member id of entry $entry outside its 16384 (256 players' 64): $(tr '\n' ';' <<<"$indices")"
 victim=$(awk '$1 > 0 && $3 == "alive" { print $2; exit }' <<<"$(sort -n <<<"$indices")")
 [ -n "$victim" ] || fail "entry $entry has no member alive past its first: $(tr '\n' ';' <<<"$indices")"
 pat "${WHERE:-kabuki-market}"

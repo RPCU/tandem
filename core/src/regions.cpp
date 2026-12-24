@@ -279,16 +279,17 @@ proto::NpcId PlacedHolder(std::uint64_t entity, proto::NpcId npc,
   return 0;
 }
 
-std::uint64_t PlacedMember(std::uint64_t entry, const std::vector<std::uint64_t> &ours,
-                           const std::vector<std::uint64_t> &theirs) {
-  if (entry == 0)
+std::uint64_t PlacedMember(std::uint64_t entry, const std::vector<std::uint64_t> &taken,
+                           proto::NpcId npc, bool alone) {
+  if (entry == 0 || npc == 0)
     return 0;
-  for (std::uint64_t index = 0; index < kEntryMembers; ++index) {
-    const std::uint64_t member = entry + index;
-    if (member == 0 || std::ranges::find(ours, member) != ours.end() ||
-        (index > 0 && std::ranges::find(theirs, member) != theirs.end()))
-      continue;
-    return member;
+  if (alone)
+    return std::ranges::find(taken, entry) == taken.end() ? entry : 0;
+  const std::uint64_t share = std::uint64_t{npc >> kNpcCounterBits} * kMembersEach;
+  for (std::uint64_t i = 0; i < kMembersEach; ++i) {
+    const std::uint64_t member = entry + share + (CounterOf(npc) + i) % kMembersEach;
+    if (member != 0 && std::ranges::find(taken, member) == taken.end())
+      return member;
   }
   return 0;
 }

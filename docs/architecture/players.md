@@ -157,6 +157,18 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   controller holds, and `OnUpdate` asks for the next one
   (`RequestForcedUpdate`, as vanilla's stealth marks do). Not yet run in
   game.
+  **Inside the picture**: a mark the game holds at an edge
+  (`isCurrentlyClamped`) shows the distance alone under its icon, as the
+  game's quest marks do: the game leaves no more room, and a name ran out of
+  the frame (markers-film, 2026-12-24). A partner's shows its icon alone
+  there while the party list gives their arrow and distance
+  (`EntrySaysWhere`); the list starts right of the strip where the game
+  holds marks, so an icon at the left edge never lies on a name
+  (`TandemPartyHud.ListLeft`). A ping always keeps its distance. In the open the name goes before the
+  distance only where the whole line fits (`presence::LabelNamed`, core: the
+  mark's place projected, a letter's share of the frame, wide letters twice);
+  a ping's label the same. The nameplate's line near a side is moved inwards
+  (`TandemPlateAnchor.Inside`). Scenario `markers-edges`, not yet run.
   **One name, one icon** (`TandemPresence.MarkerHidden`, core): the marker is
   not drawn while the nameplate shows, which has its icon, the name and the
   distance on one line, nor over a V on foot in the frame nearer than 5 m,
@@ -307,7 +319,8 @@ of each arm, drawn and holstered.
   character controller with gravity and collisions) is not known: the
   health line (`puppet N: … m from target, …, <placement>, K teleports`)
   and the `teleport #` lines tell. To check in game:
-  `tandem-peer join <game> --mode course` (scenario `movement-course`),
+  `tandem-peer join <game> --mode course` (scenario `movement-course`; dead
+  stops: `--stops`, `movement-stops`),
   then `--save-path` a real jump/ladder/swim session and replay it with
   `--mode path`. Since built elsewhere: elevators (each V carried by its
   own game's cabin, the cabins leaving together: `devices.md`,

@@ -68,7 +68,7 @@ public class VmListenStory extends TandemStorySystem {
   }
 
   public func NameOf(player: Uint32) -> String {
-    return player == 2u ? "Alan" : "?";
+    return player == 2u ? "Rook" : "?";
   }
 
   public func Dialogue() -> ref<TandemDialogue> {
@@ -119,7 +119,7 @@ public class TandemVmTestListen {
     return event;
   }
 
-  // Alan's V talks to a vendor 10 m from ours, then 30 m, then 60 m: heard
+  // Rook's V talks to a vendor 10 m from ours, then 30 m, then 60 m: heard
   // and read, heard only, nothing. Its hub holds the scene: a fallback, once.
   // The end stops its voice and hides its subtitle.
   public static func TestHeardByDistance() -> Void {
@@ -137,11 +137,11 @@ public class TandemVmTestListen {
     listen.VmTestStart(story);
 
     listen.OnEvent(TandemVmTestListen.Event(70, 8, 81ul, 0.0, ""));
-    TandemVmAssert(StrContains(TandemVmGetStr("log"), "listen: Alan's conversation 81 begins (play 1,"), "it begins");
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "listen: Rook's conversation 81 begins (play 1,"), "it begins");
     listen.OnEvent(TandemVmTestListen.Event(73, 4, 0ul, 0.0, ""));
     TandemVmEqualStr(listen.Report(), "listen: ours play 0 (0 bodies, 0 faces read); listening to 1 conversation(s), 1 actor(s), 0 voice(s)", "its actor");
 
-    // Alan's V speaks (flags 8), 10 m off: its voice on its puppet, its subtitle.
+    // Rook's V speaks (flags 8), 10 m off: its voice on its puppet, its subtitle.
     listen.OnEvent(TandemVmTestListen.Event(75, 8, 97ul, 0.5, "A beer."));
     TandemVmEqualInt(ArraySize(TandemVmQueued(puppet)), 1, "voiced on its puppet");
     TandemVmEqualInt(ArraySize(story.vmDialogue.vmShown), 1, "its subtitle shown");
@@ -164,8 +164,8 @@ public class TandemVmTestListen {
     listen.OnEvent(TandemVmTestListen.Event(75, 8 | 16, 100ul, 0.0, "[Leave]"));
     TandemVmEqualInt(ArraySize(TandemVmQueued(puppet)), 2, "a pick is not voiced");
     TandemVmEqualInt(ArraySize(story.vmDialogue.vmShown), 2, "a pick is read");
-    TandemVmEqualStr(story.vmDialogue.vmShown[1], "100 Alan: [Leave] (type 1)", "under its picker's name");
-    TandemVmAssert(StrContains(TandemVmGetStr("log"), "listen: Alan picked \"[Leave]\""), "said");
+    TandemVmEqualStr(story.vmDialogue.vmShown[1], "100 Rook: [Leave] (type 1)", "under its picker's name");
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "listen: Rook picked \"[Leave]\""), "said");
 
     // Its hub holds it: read, not chosen here; said once, after 2 s without
     // the host's hub shown here (HubTick, on the story's tick, at any
@@ -178,7 +178,7 @@ public class TandemVmTestListen {
     listen.VmTestHubTick(3.0);
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "listen hub once");
     TandemVmEqualInt(TandemVmGetInt("lipsyncs"), 2, "each line of its V on its puppet's face");
-    TandemVmAssert(StrBeginsWith(TandemVmGetStr("fallback"), "listen hub: Alan's conversation"), "the hub's fallback");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("fallback"), "listen hub: Rook's conversation"), "the hub's fallback");
 
     // Over: its voices stop, its subtitles go, nothing of it stays.
     listen.OnEvent(TandemVmTestListen.Event(72, 0, 0ul, 0.0, ""));
@@ -186,7 +186,7 @@ public class TandemVmTestListen {
     TandemVmAssert(ArraySize(story.vmDialogue.vmHidden) >= 2, "its subtitles hidden");
     TandemVmAssert(TandemVmGetInt("lipsync stops") >= 2, "its lines' clips stopped with their voices");
   }
-  // Alan's V has a male body and speaks with the female voice (its look's
+  // Rook's V has a male body and speaks with the female voice (its look's
   // voice tone, protocol 55): its line plays in her recording and its
   // mouth tries her clip first, not its body's.
   public static func TestVoiceToneNotBody() -> Void {

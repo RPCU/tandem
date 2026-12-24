@@ -11,6 +11,8 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+
 #include <string>
 
 using namespace tandem;
@@ -57,15 +59,27 @@ TEST_CASE("ledger: the host stamps each death once; a guest keeps what the host 
   CHECK(order[0].entity == 0xAu);
   CHECK(order[1].entity == 0xBu);
 
+  // The count goes on from the newest word heard, also an old one that came
+  // last (a host whose ledger is another's: its next death is none of them).
+  CHECK(guest.LastOrder() == 2u);
+
+  // The next session starts anew: its first death is number 1, and taken.
+  CHECK(guest.Forget(2));
   guest.Clear();
   CHECK(guest.Empty());
   CHECK(guest.Digest() == ledger::Deaths{}.Digest());
+  CHECK(guest.LastOrder() == 0u);
+  CHECK(guest.Note(*first));
+  host.Clear();
+  const auto anew = host.Record(Report(0xD), 1, 20 * kSecond);
+  REQUIRE(anew.has_value());
+  CHECK(anew->order == 1u);
 }
 
 TEST_CASE("ledger: each member of a community entry dies once; the entry counts its dead") {
-  // Three of one entry (0xE00, its members 0xE00 to 0xE02): two die, by a
+  // Three of one entry (0xE0000, its members 0xE0000 to 0xE0002): two die, by a
   // guest's game then by the host's; another entry's death is not theirs.
-  constexpr std::uint64_t entry = 0xE00;
+  constexpr std::uint64_t entry = 0xE0000;
   ledger::Deaths host;
   using Entry = ledger::Deaths::EntryDeaths;
   CHECK(host.OfEntry(entry) == Entry{});
@@ -81,6 +95,9 @@ TEST_CASE("ledger: each member of a community entry dies once; the entry counts 
   REQUIRE(guests.Record(Report(entry + 2), 3, 10 * kSecond).has_value());
   REQUIRE(guests.Record(Report(entry), 2, 11 * kSecond).has_value());
   CHECK(guests.OfEntry(entry) == Entry{.count = 2, .by = 3});
+  // ...whichever of the members it is, and with a third game's after it.
+  REQUIRE(guests.Record(Report(entry + 3), 4, 12 * kSecond).has_value());
+  CHECK(guests.OfEntry(entry) == Entry{.count = 3, .by = 3});
   CHECK(guests.OfEntry(0) == Entry{});
 }
 
@@ -339,9 +356,9 @@ TEST_CASE("twins: a placed NPC's twin is ours of the same id, wherever each stan
 
 TEST_CASE("twins: the members of one community entry pair by place, one to one, named or not") {
   // A Kabuki corner's entry posts three alike (10:16:49 on 2026-12-23: npcs
-  // 126 to 128, one entry): the owner names them 0xE00, 0xE01 and 0xE02 in
-  // the order it announced them; ours all go by the entry's id, 0xE00.
-  constexpr std::uint64_t entry = 0xE00;
+  // 126 to 128, one entry): the owner names them 0xE0000, 0xE0001 and 0xE0002 in
+  // the order it announced them; ours all go by the entry's id, 0xE0000.
+  constexpr std::uint64_t entry = 0xE0000;
   const std::vector<Body> theirs{At(0.f, 0.f, kGuardRecord, entry + 2),
                                  At(40.f, 0.f, kGuardRecord, entry),
                                  At(20.f, 0.f, kGuardRecord, entry + 1)};
@@ -373,7 +390,7 @@ TEST_CASE("twins: a 0.4.0 owner's entry: its first pairs by the entry's id, the 
   // others as ordinary NPCs. Ours all go by the entry's id: its first
   // pairs with the nearest of them, its others with none (by place, ours
   // carrying an id are never taken), as on 0.4.0 with itself.
-  constexpr std::uint64_t entry = 0xE00;
+  constexpr std::uint64_t entry = 0xE0000;
   const std::vector<Body> theirs{At(0.f, 0.f, kGuardRecord, entry), At(5.f), At(10.f)};
   const std::vector<Body> ours{At(10.f, 0.f, kGuardRecord, entry),
                                At(0.5f, 0.f, kGuardRecord, entry),
@@ -418,4 +435,39 @@ TEST_CASE("twins: by place only within reach, of the same record, and never one 
         std::vector<Pair>{{.theirs = 0, .ours = 1, .identity = true}, {.theirs = 1, .ours = 0}});
   CHECK(Match({}, mine).empty());
   CHECK(Match(mixed, {}).empty());
+}
+
+TEST_CASE("twins: who stands in for each of three alike, one for one") {
+  using twins::StandIn;
+  using twins::Stands;
+  constexpr std::uint64_t entry = 0xC4CEA62160E34000ull;
+  const std::vector<twins::Body> ours{{.position = {0.f, 0.f, 0.f}, .entity = entry},
+                                      {.position = {1.9f, 0.f, 0.f}, .entity = entry},
+                                      {.position = {0.f, 1.9f, 0.f}, .entity = entry}};
+  const auto stands = [&](const std::vector<StandIn> &theirs) {
+    std::vector<Stands> out;
+    for (std::size_t i = 0; i < ours.size(); ++i)
+      out.push_back(twins::StandsFor(theirs, ours, i, ours[i].position));
+    return out;
+  };
+  // One of theirs, at the second's post, standing at `at`.
+  const auto at = [&](proto::Vec3 post, proto::Vec3 now, bool here = true) {
+    return StandIn{.post = {.position = post, .entity = entry + 65}, .at = now, .here = here};
+  };
+  const proto::Vec3 first{0.1f, 0.f, 0.f}, second{2.1f, 0.f, 0.f}, third{0.f, 2.f, 0.f};
+  CHECK(stands({}) == std::vector{Stands::No, Stands::No, Stands::No});
+  // One of theirs holds back one of ours, the one at its post.
+  CHECK(stands({at(second, second)}) == std::vector{Stands::No, Stands::Beside, Stands::No});
+  CHECK(stands({at(second, second, false)}) == std::vector{Stands::No, Stands::Coming, Stands::No});
+  // It walked off: that one's still.
+  CHECK(stands({at(second, {30.f, 0.f, 0.f})}) ==
+        std::vector{Stands::No, Stands::Here, Stands::No});
+  // The third is ours to share (their game has nobody there), and the first's
+  // stand-in walks past it: the two held back stay held, the third ours.
+  CHECK(stands({at(first, third), at(second, second)}) ==
+        std::vector{Stands::Beside, Stands::Beside, Stands::No});
+  // Two games name one person, each at its post: the third has nobody.
+  const auto twice = stands({at(first, first), at(first, first)});
+  CHECK(twice[0] == Stands::Beside);
+  CHECK(std::ranges::count(twice, Stands::No) == 1);
 }

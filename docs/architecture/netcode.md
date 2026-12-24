@@ -168,7 +168,9 @@ events, taps and recordings above it see `PlayerState`, `PoseState`,
   5 m or more from where the last one sent puts it by now (a teleport, a
   fast travel) goes at once, near or far: per-player regions decide links
   from these places.
-- **Still**: a V or a car that does not move goes 5 times a second; when it
+- **Still**: a V or a car that does not move goes 5 times a second, once a
+  state said so (one that just stopped is told at once: the others carried
+  its last speed on for the 0.2 s, past the place and back); when it
   moves again the last held state goes first with its own time, so it
   leaves from where and when it stood; not one held over a pause in the
   states (our V elsewhere: a state 4.4 s old, refused by the referee's
@@ -211,7 +213,12 @@ that frame); the clock offset is
 slewed at 50 µs a ms (`Endpoint::kClockSlew`; over 250 ms off it jumps);
 a correction after a guess fades out with a 0.1 s time constant
 (`Track::kBlendSeconds`; above 3 m, 5 m for a car, it is a snap: a
-teleport); an NPC's velocity is the one between its last two states; cars
+teleport); a V put a few metres off (over 40 m/s faster from one state to
+the next, `Track::kPutSpeedUp`) is held, then put there, and its jump's
+speed is never carried on: from 1.4 m at 30 states a second, 4 m for an NPC
+at 10, 8 m for a V far off at 5 (shorter: drawn as a quick slide); after 0.15 s without a frame
+of ours (`Track::kHitchUs`: a hitch) the body is where its states have it in
+the next one, not faded there (a runner took 1.2 s to come back 1.9 m); an NPC's velocity is the one between its last two states; cars
 follow a cubic through both states and their velocities (Hermite), the
 chord when the velocities disagree with the motion; still gaps are left out
 of the interval estimate. A view asked for twice in a frame is computed
@@ -306,17 +313,26 @@ share`, `npc follow`, `npc proxies`, `npc ledger`, `npc check`: a 101 ms
   came into the world (`npc unlisted`), then `npc quiet`, `npc reborn`,
   `npc around`, `npc budget`, its `ShareListed` calls (`npc listed`),
   `npc holdback`, `npc sweep` and `npc send`, the round's own loop left in
-  `npc share`; inside `puppets` (the ride watch), `puppets check`,
+  `npc share`; the slower part's slices after it (`npc slices`; npcs.md,
+  "The round in slices"), and wherever that part or the listing runs, its
+  engine questions: `npc senses` (detection, awareness, the shots' sight,
+  how far the senses trace), `npc health` (health, god mode, poise, knock-out), `npc
+levels`, `npc attitudes`, `npc look` and `npc anims` (the 4 Hz sample);
+  inside `puppets` (the ride watch), `puppets check`,
   `puppets street`, `puppets lights`, `puppets police`, `puppets trespass`
   and `puppets wheels` (the second probe: 28 of 32 slow ticks in
   `npc share` with no admission, pair-crowd-crossings 2026-12-23). A
   section's time is summed per tick, its max a tick's. A test game
-  (`test = on`) logs each tick of 50 ms or more (`kSlowTickUs`, at most one
-  a second, at any log level): `perf: slow tick X ms, slowest section S Y
-ms; npc parts: …; admitted N of N tried, around N, attached N, known N, listed N, scaled N, sampled N; K slow tick(s) not
+  (`test = on`) logs each tick of 10 ms or more (`kSlowTickUs`, 50 ms
+  until 2026-12-24; at most one a second, at any log level): `perf: slow
+tick X ms, slowest section S Y ms; npc parts: …; admitted N of N tried, around N, attached N, known N, listed N, scaled N, sampled N (N whole), sliced N, urgent N, round N; K slow tick(s) not
 logged before` (the counts `TandemNative.PerfNote` gave that tick, -1
-  none: no share round ran; `sampled` 1 for the 4 Hz animation sample, 2
-  for its 2 s full read); the
+  none: no share round ran; `scaled` and `sampled` the NPCs scaled and
+  sampled in that tick, in their slice or at once on an event,
+  `npcs::ScaleDue`, `SampleDue`; `sliced` the NPCs the slices took,
+  `urgent` those the round did at once; `round` the share round's frame,
+  1 its first, 2 one of its NPCs', 3 that and its end, npcs.md "The round
+  in slices"); the
   movement controllers, the pose read and write hooks and the net thread's
   passes are timed where they run, and each log line written (`log write`:
   RED4ext's logger, which writes `red4ext/logs/tandem-*.log`, and our own

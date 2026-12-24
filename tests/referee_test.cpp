@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <set>
 
 using namespace std::chrono_literals;
 using namespace tandem;
@@ -403,9 +404,17 @@ TEST_CASE("referee: a frozen driver's car says its last state again, whole") {
   stood.Received(1, still, kSecond);
   stood.Received(1, still, kSecond + 300'000);
   CHECK(Rules(stood) == std::vector<std::string>{"oneshot.seq-repeated"});
+  // Up to 2 s after the freeze began, and a link's delay: one said on and on
+  // (a save's load, 13 s of it) is a repeat like any other.
+  guest.Received(1, car, kSecond + 2'400'000);
+  CHECK(Rules(guest).empty());
+  auto load = Guest();
+  load.Received(1, car, kSecond);
+  load.Received(1, car, kSecond + 2'600'000);
+  CHECK(Rules(load) == std::vector<std::string>{"oneshot.seq-repeated"});
   // The same number on another state is a repeat like any other.
   car.position.x = 3.f;
-  guest.Received(1, car, kSecond + 400'000);
+  guest.Received(1, car, kSecond + 2'450'000);
   CHECK(Rules(guest) == std::vector<std::string>{"oneshot.seq-repeated"});
 }
 
@@ -592,6 +601,194 @@ TEST_CASE("referee: a revive crosses the host's word that a V back from a crash 
   host.Received(3, proto::Revive{.player = 3, .target = 2, .step = proto::ReviveStep::Start},
                 30 * kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"authority.revive-not-down"});
+}
+
+TEST_CASE("referee: the host's ask for an NPC crosses our word that it went") {
+  auto guest = Guest();
+  guest.Received(1, proto::NpcSpawn{.npc = 7, .record = 1}, kSecond);
+  guest.Received(1, proto::NpcHandoverState{.npc = 7, .from = 1, .to = 2}, 10 * kSecond);
+  guest.Sent(1, proto::NpcHandoverDone{.npc = 7, .accepted = true}, 10 * kSecond);
+  guest.Sent(1, proto::NpcGone{.npc = 7, .reason = proto::kGoneAway}, 10 * kSecond);
+  // (Said again before our answer reached the host: we have it no more.)
+  guest.Received(1, proto::NpcHandoverState{.npc = 7, .from = 1, .to = 2}, 10 * kSecond);
+  guest.Sent(1, proto::NpcHandoverDone{.npc = 7, .accepted = false}, 10 * kSecond);
+  guest.Received(1, proto::NpcHandover{.npc = 7, .to = 3}, 10 * kSecond + 200'000);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::NpcHandover{.npc = 7, .to = 3}, 20 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
+}
+
+TEST_CASE("referee: a word said while a link was cut may be later by the cut, on no other link") {
+  // Player 2's V is up at 20 s; player 3, whose link is cut for 4 s, heard
+  // nothing of it and starts a revive meanwhile (sim-fuzz seed 20077).
+  const auto revive = [](proto::PlayerId by) {
+    return proto::Revive{.player = by, .target = 2, .step = proto::ReviveStep::Start};
+  };
+  const auto play = [&](bool cut) {
+    auto host = Host();
+    host.Received(2, proto::Vitals{.player = 2, .life = proto::Life::Down}, kSecond);
+    std::uint32_t seq = 0;
+    for (auto at = 15 * kSecond; at < 20 * kSecond; at += 500'000)
+      host.Received(3, proto::PlayerState{.seq = ++seq}, at);
+    host.Received(2, proto::Vitals{.player = 2, .revision = 2}, 20 * kSecond);
+    for (auto at = 20 * kSecond; !cut && at < 24 * kSecond; at += 500'000)
+      host.Received(3, proto::PlayerState{.seq = ++seq}, at);
+    for (const auto at : {24 * kSecond, 25 * kSecond})
+      host.Received(3, proto::PlayerState{.seq = ++seq}, at);
+    host.Received(3, revive(3), 25 * kSecond + 100'000);
+    return Rules(host);
+  };
+  CHECK(play(true).empty());
+  CHECK(play(false) == std::vector<std::string>{"authority.revive-not-down"});
+  // Long after the cut its words are in time again.
+  auto host = Host();
+  host.Received(2, proto::Vitals{.player = 2, .life = proto::Life::Down}, kSecond);
+  host.Received(2, proto::Vitals{.player = 2, .revision = 2}, 2 * kSecond);
+  std::uint32_t seq = 0;
+  for (auto at = 2 * kSecond; at <= 10 * kSecond; at += 500'000)
+    if (at <= 4 * kSecond || at >= 6 * kSecond)
+      host.Received(3, proto::PlayerState{.seq = ++seq}, at);
+  host.Received(3, revive(3), 10 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.revive-not-down"});
+
+  // A view we no longer look through: ours to see for as long as our word
+  // on it may take, the cut on top (seed 10219).
+  enum class Link { Whole, Ours, Theirs };
+  const auto views = [](Link cut, std::uint64_t lastUs) {
+    auto guest = Guest();
+    guest.Sent(1, proto::Link{.player = 2, .revision = 1, .mode = proto::LinkMode::Everyone},
+               kSecond);
+    guest.Received(1, proto::Link{.player = 3, .revision = 1, .mode = proto::LinkMode::Everyone},
+                   kSecond);
+    guest.Sent(1,
+               proto::Activity{.player = 2,
+                               .kind = proto::ActivityKind::Remote,
+                               .device = 3,
+                               .entry = static_cast<std::uint32_t>(proto::RemoteSort::Optics)},
+               10 * kSecond);
+    std::uint32_t seq = 0;
+    const auto view = [&](std::uint64_t at) {
+      guest.Received(
+          1,
+          proto::OpticsView{
+              .player = 3,
+              .camera = {.play = 1, .seq = ++seq, .position = {1.f, 2.f, 3.f}, .fov = 70.f}},
+          at);
+    };
+    for (auto at = 10 * kSecond; at <= 20 * kSecond; at += 500'000)
+      view(at);
+    guest.Sent(1, proto::Activity{.player = 2}, 20 * kSecond);
+    for (auto at = 20 * kSecond + 500'000; cut != Link::Ours && at < 24 * kSecond; at += 500'000)
+      view(at);
+    if (cut == Link::Theirs) { // as the host says of it: silent for 3 s by the first word
+      guest.Received(1, proto::PlayerSilent{.player = 3, .silent = 1}, 23 * kSecond + 500'000);
+      guest.Received(1, proto::PlayerSilent{.player = 3, .silent = 0}, 23 * kSecond + 900'000);
+    }
+    for (auto at = 24 * kSecond; at <= lastUs; at += 500'000)
+      view(at);
+    const auto rules = Rules(guest);
+    return std::set<std::string>(rules.begin(), rules.end());
+  };
+  CHECK(views(Link::Ours, 25 * kSecond + 500'000).empty());
+  CHECK(views(Link::Theirs, 25 * kSecond + 500'000).empty());
+  CHECK(views(Link::Whole, 25 * kSecond + 500'000) == std::set<std::string>{"optics.unwatched"});
+  CHECK(views(Link::Ours, 28 * kSecond) == std::set<std::string>{"optics.unwatched"});
+
+  // The roster that names a new player lost with the link: owed once it is
+  // back, not while it is cut (seed 50119).
+  const auto stranger = [](bool cut) {
+    auto guest = Guest();
+    std::uint32_t seq = 0;
+    for (auto at = 10 * kSecond; at <= 12 * kSecond; at += 250'000)
+      guest.Received(1, proto::PlayerState{.player = 1, .seq = ++seq}, at);
+    guest.Received(1, proto::HitTaken{.player = 3, .by = proto::HitBy::Player, .attacker = 4},
+                   12 * kSecond);
+    for (auto at = 12 * kSecond; !cut && at <= 15 * kSecond; at += 250'000)
+      guest.Received(1, proto::PlayerState{.player = 1, .seq = ++seq}, at);
+    guest.Tick(15 * kSecond);
+    return Rules(guest);
+  };
+  CHECK(stranger(true).empty());
+  CHECK(stranger(false) == std::vector<std::string>{"ids.unknown-player"});
+}
+
+// Pings said twice a second and heard at once when the link is back (seed
+// 5023), beside a guest that does ask as often as that.
+TEST_CASE("referee: pings held up by a cut are no flood, as many without one are") {
+  const auto play = [](bool cut) {
+    auto host = Host();
+    std::uint32_t seq = 0;
+    for (auto now = 10 * kSecond; now <= 15 * kSecond; now += 250'000)
+      if (!cut || now <= 11 * kSecond || now == 15 * kSecond)
+        host.Received(2, proto::PlayerState{.player = 2, .seq = ++seq}, now);
+    for (int i = 0; i < 25; ++i)
+      host.Received(2, proto::Ping{.sentUs = 11 * kSecond + 160'000ull * i}, 15 * kSecond);
+    return Rules(host);
+  };
+  CHECK(play(true).empty());
+  CHECK(play(false) == std::vector<std::string>{"rate.over-budget"});
+}
+
+// The other rules a cut had made red (sim-fuzz seeds 20077, 20413, 50377): the
+// same word, 5.5 s late, on a link that was cut for 4 s and on one that was not.
+TEST_CASE("referee: strikes, turrets and listen-in bodies late by a cut, and late without one") {
+  // Our guest hears the host from 10 s to `untilUs`, but from 20 to 24 s when
+  // its link is cut; `at` runs at each step.
+  const auto hears = [](Referee &guest, bool cut, std::uint64_t untilUs, const auto &at) {
+    std::uint32_t seq = 0;
+    for (auto now = 10 * kSecond; now <= untilUs; now += 500'000) {
+      at(now);
+      if (!cut || now <= 20 * kSecond || now >= 24 * kSecond)
+        guest.Received(1, proto::PlayerState{.player = 1, .seq = ++seq}, now);
+    }
+  };
+  using Found = std::vector<std::string>;
+  for (const bool cut : {true, false}) {
+    CAPTURE(cut);
+    // An NPC of ours went at 20 s; a strike on it another made meanwhile.
+    auto struck = Guest();
+    const auto npc = regions::MakeNpcId(3, 1);
+    struck.Received(1, proto::NpcSpawn{.npc = npc, .record = 1}, kSecond);
+    struck.Received(1, proto::NpcHandoverState{.npc = npc, .from = 3, .to = 2}, 10 * kSecond);
+    struck.Sent(1, proto::NpcHandoverDone{.npc = npc, .accepted = true}, 10 * kSecond);
+    hears(struck, cut, 25 * kSecond + 500'000, [&](std::uint64_t now) {
+      if (now == 20 * kSecond)
+        struck.Received(1, proto::NpcOwner{.npc = npc, .owner = 3}, now);
+    });
+    struck.Received(1, proto::NpcStrike{.player = 3, .npc = npc, .damage = 1.f},
+                    25 * kSecond + 500'000);
+    CHECK(Rules(struck) == (cut ? Found{} : Found{"authority.not-owner"}));
+
+    // A turret we claim from 20 s on; the host's word that it is another's.
+    auto held = Guest();
+    hears(held, cut, 25 * kSecond + 500'000, [&](std::uint64_t now) {
+      if (now >= 20 * kSecond)
+        held.Sent(1, proto::TurretHands{.entity = 7}, now);
+    });
+    held.Received(1, proto::TurretHands{.player = 3, .entity = 7}, 25 * kSecond + 500'000);
+    CHECK(Rules(held) == (cut ? Found{} : Found{"authority.turret-two-hands"}));
+
+    // A body of a listen-in scene, its cast lost.
+    auto bodies = Guest();
+    bodies.Received(1, proto::NpcSpawn{.npc = 8, .record = 1}, kSecond);
+    bodies.Received(1,
+                    proto::ListenScene{.player = 3,
+                                       .play = 1,
+                                       .scene = 0x51,
+                                       .flags = proto::kListenStaged,
+                                       .actors = {{.npc = 8, .flags = 0}}},
+                    kSecond);
+    hears(bodies, cut, 25 * kSecond + 500'000, [&](std::uint64_t now) {
+      proto::ListenPose pose{.player = 3, .npc = 9};
+      pose.frame.seq = 9;
+      pose.frame.key = 4;
+      if (now == 20 * kSecond)
+        bodies.Received(1, pose, now);
+    });
+    bodies.Tick(25 * kSecond + 500'000);
+    const auto found = Rules(bodies);
+    CHECK(std::ranges::contains(found, std::string("listen.not-cast")) == !cut);
+  }
 }
 
 TEST_CASE("referee: a revive crosses the host's word that a V that lay down left") {

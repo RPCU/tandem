@@ -2,13 +2,13 @@
 // read from its text.
 
 public class TandemVmTestMarkers {
-  // The last number: a name may hold digits ("Victor (2)  7M" read as 2 m,
+  // The last number: a name may hold digits ("Nova (2)  7M" read as 2 m,
   // pair-marker-distance 2026-11-29).
   public static func TestParseMetresTakesTheLastNumber() -> Void {
-    TandemVmEqualInt(RoundF(TandemMarkers.ParseMetres("Victor (2)  7M")), 7, "a name's digit before the distance");
+    TandemVmEqualInt(RoundF(TandemMarkers.ParseMetres("Nova (2)  7M")), 7, "a name's digit before the distance");
     TandemVmEqualInt(RoundF(TandemMarkers.ParseMetres("124 m")), 124, "metres");
-    TandemVmEqualInt(RoundF(TandemMarkers.ParseMetres("Alan 1.2KM")), 1200, "kilometres");
-    TandemVmEqualInt(RoundF(TandemMarkers.ParseMetres("Alan")), -1, "no number");
+    TandemVmEqualInt(RoundF(TandemMarkers.ParseMetres("Rook 1.2KM")), 1200, "kilometres");
+    TandemVmEqualInt(RoundF(TandemMarkers.ParseMetres("Rook")), -1, "no number");
   }
 
   // A marker taken back whose registration comes late (the game's queue
@@ -37,6 +37,8 @@ public class TandemVmTestMarkers {
   public static func TestALabelOfOursIsNeverTheGamesToWrite() -> Void {
     let label = new VmQuestLabel();
     TandemVmSetStr("label", "");
+    TandemVmSetInt("showDistance", 1);
+    TandemVmSetInt("nameHidden", 0);
     TandemVmSetInt("refs", 1);
     label.TandemTakeText();
     // The widget has no name line of its own (default_mappin).
@@ -46,6 +48,20 @@ public class TandemVmTestMarkers {
     // The pool hands the controller to another mark: written by us still.
     label.TandemWrite(0u, "", false);
     TandemVmEqualStr(TandemVmGetStr("label"), "24M", "another mark: its distance");
+    // A ping held at an edge: its name left out, its distance still shown,
+    // whatever the game says of its own marks.
+    TandemVmSetInt("showDistance", 0);
+    label.TandemWrite(0u, "Nova", false);
+    TandemVmEqualStr(TandemVmGetStr("label"), "24M", "a ping without room for its name: the distance");
+    TandemVmEqualInt(TandemVmGetInt("labelShown"), 1, "and shown");
+    // Its last name does not stay on the game's own name line.
+    TandemVmSetInt("refs", 1);
+    label.TandemWrite(0u, "Nova", false);
+    TandemVmEqualInt(TandemVmGetInt("nameHidden"), 1, "the name line hidden");
+    TandemVmSetInt("refs", 0);
+    label.TandemWrite(0u, "", false);
+    TandemVmEqualInt(TandemVmGetInt("labelShown"), 0, "another mark: as the game says");
+    TandemVmSetInt("showDistance", 1);
     // A controller that never held a mark of ours stays the game's.
     TandemVmSetStr("label", "");
     let theirs = new VmQuestLabel();
@@ -68,7 +84,7 @@ public class VmQuestLabel extends QuestMappinController {
   }
 
   public func ShouldShowDistance() -> Bool {
-    return true;
+    return TandemVmGetInt("showDistance") != 0;
   }
 }
 
@@ -78,7 +94,13 @@ public abstract class VmStubsMarkers {
     return TandemVmGetInt("refs") != 0;
   }
 
-  public static func inkWidgetRef_SetVisible(self: inkWidgetRef, visible: Bool) -> Void {}
+  // The distance line's is the last asked; a name line hidden is noted.
+  public static func inkWidgetRef_SetVisible(self: inkWidgetRef, visible: Bool) -> Void {
+    TandemVmSetInt("labelShown", visible ? 1 : 0);
+    if !visible && TandemVmGetInt("refs") != 0 {
+      TandemVmSetInt("nameHidden", 1);
+    }
+  }
 
   public static func inkTextRef_SetText(self: inkTextRef, displayText: String, opt textParams: ref<inkTextParams>) -> Void {
     TandemVmSetStr("label", displayText);

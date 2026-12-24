@@ -6,6 +6,7 @@ cmd teleport home
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --link ask --link-at 10
 expect 'joined \(player [0-9]+' 20
 expect 'comms: link with tandem-peer: 0 -> 2' 30
+happened "$(since | grep -c 'comms: link with tandem-peer: 0 -> 2' || true)" 'call of the partner'
 expect 'holocall: ringing from tandem-peer: the phone.s own call' 5
 await_report 7 "holocall: mode 1 .*the phone: tandem_partner_[0-9]+ phase 1 theirs, contact tandem-peer UIIcon.WardrobeOutfitSilhouette; the HUD's ring: [^ ]" comms holocall
 shot holocall-ringing

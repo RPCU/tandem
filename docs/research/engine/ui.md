@@ -330,6 +330,16 @@ reason}`, script field `lifetime`) goes to `GameObject.RevealObject`
 - **Look-at.** `TargetingSystem.GetLookAtObject(instigator, withLOS,
 ignoreTransparent)` and `GetLookAtPosition` (`:108382`); the camera's
   forward `CameraSystem.GetActiveCameraForward` (`:174229`).
+- **What a ping picks** (2026-12-24, read, not run). The scanner's tag
+  (`FocusModeTaggingSystem.OnActionWithOwner`): the scanner's own target,
+  else `GetLookAtObject(owner, true, true)`, else, already revealed,
+  `GetLookAtObject(owner, false)`; no angle in the scripts. The cut
+  `PingSystem.TriggerPing` (2.50: 0x142e21e7c, its work 0x142e218cc) takes
+  the camera's place and forward, queries the segment 100 m along it
+  (0x14046ebdc, read as a physics ray) and pings only on a hit: no angle or
+  radius among what it passes. Whether the native `GetLookAtObject` has a tolerance
+  of its own is not read. `GetObjectClosestToCrosshair` (a query, with an
+  angle) is the weapons' and takedowns' call, no ping's.
 - **UI sounds** played with `GameObject.PlaySoundEvent(player, name)`
   (2D): the map's own `ui_menu_map_pin_created` / `ui_menu_map_pin_on`,
   `ui_hacking_access_granted`, `ui_hacking_close`, `ui_phone_sms`,

@@ -795,8 +795,41 @@ std::uint64_t Referee::CrossingUs() const {
   // The State channel's words are never sent again: a link's delay. A
   // reliable one sent before its sender heard of a move may come as late as
   // its resends allow (CheckValues' reliable lag).
-  return m_lossy ? 3'000'000 : std::max<std::uint64_t>(3'000'000, m_options.limits.reliableLagUs);
+  return m_lossy ? 3'000'000 : std::max<std::uint64_t>(3'000'000, LagUs());
 }
+
+// A cut link (Referee::Cut): this many states over this long at least, no gap
+// among them longer than this, then a gap longer than this.
+constexpr std::uint32_t kSteady = 5;
+constexpr std::uint64_t kCutUs = 1'000'000;
+
+bool Referee::SpokeSteadily(p::PlayerId from) const {
+  const auto steady = m_steady.find(from);
+  const auto heard = m_heardUs.find(from);
+  return steady != m_steady.end() && heard != m_heardUs.end() && steady->second.states >= kSteady &&
+         heard->second >= steady->second.sinceUs + kCutUs;
+}
+
+// What a player said while its link passed nothing comes after it, resent, and
+// the host passes it on: as late as a reliable word may come, and the cut on
+// top. Only for as long after the cut as those resends take; in a session
+// where no link was cut, nothing (sim-fuzz seeds 10219, 20077, 20413).
+std::uint64_t Referee::CutUs(std::uint64_t agoUs) const {
+  std::uint64_t cut = 0;
+  for (const auto &[player, last] : m_cuts)
+    if (m_nowUs - last.overUs <= agoUs)
+      cut = std::max(cut, last.lastedUs);
+  // One that goes on now: what is owed since is not late yet.
+  for (const auto &[player, heardUs] : m_heardUs)
+    if (heardUs <= m_nowUs && SpokeSteadily(player))
+      if (const auto quiet = m_nowUs - heardUs;
+          quiet > kCutUs && quiet <= m_options.limits.reliableLagUs + kCutUs)
+        cut = std::max(cut, quiet);
+  return cut;
+}
+
+// How late a reliable word may be.
+std::uint64_t Referee::LagUs() const { return m_options.limits.reliableLagUs + CutUs(); }
 
 p::PlayerId Referee::CarOwnerOf(p::TrafficId car) const {
   const auto it = m_carOwners.find(car);
@@ -818,7 +851,7 @@ void Referee::Sent(p::PlayerId to, const p::Message &message, std::uint64_t nowU
     const auto life = m_lives.find(welcome->you);
     const auto was = m_wasDownUs.find(welcome->you);
     const bool wasDown = (life != m_lives.end() && life->second.life == p::Life::Down) ||
-                         (was != m_wasDownUs.end() && nowUs - was->second <= 5'000'000);
+                         (was != m_wasDownUs.end() && nowUs - was->second <= LagUs());
     Forget(welcome->you);
     if (wasDown)
       m_wasDownUs[welcome->you] = nowUs;
@@ -848,8 +881,7 @@ void Referee::Sent(p::PlayerId to, const p::Message &message, std::uint64_t nowU
       run = TurretRefusals{.firstUs = nowUs, .lastUs = nowUs, .count = 1};
     } else {
       run.lastUs = nowUs;
-      if (++run.count >= 3 && !run.reported &&
-          nowUs - run.firstUs > m_options.limits.reliableLagUs) {
+      if (++run.count >= 3 && !run.reported && nowUs - run.firstUs > LagUs()) {
         run.reported = true;
         Add("authority.turret-taken",
             std::format("player {} kept claiming turret {:x} for {:.1f} s after we refused it "
@@ -943,6 +975,25 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   m_from = from;
   m_hostNowUs = hostUs;
   ++m_received[message.index()];
+  // Its link was cut: it spoke steadily, then nothing came for over a second.
+  // (Longer than the timeout is no cut: it had left.)
+  if (const auto heard = m_heardUs.find(from);
+      heard != m_heardUs.end() && nowUs > heard->second + kCutUs) {
+    if (SpokeSteadily(from) && nowUs - heard->second <= m_options.limits.reliableLagUs + kCutUs)
+      m_cuts[from] = {.lastedUs = nowUs - heard->second, .overUs = nowUs};
+    m_steady.erase(from);
+  }
+  if (m_lossy && ++m_steady[from].states == 1)
+    m_steady[from].sinceUs = nowUs;
+  // Another guest's, as the host says it: silent for 3 s by then (Timing).
+  if (const auto *silent = std::get_if<p::PlayerSilent>(&message); silent && !m_host) {
+    if (silent->silent)
+      m_silentUs[silent->player] = nowUs;
+    else if (const auto since = m_silentUs.find(silent->player); since != m_silentUs.end()) {
+      m_cuts[silent->player] = {.lastedUs = nowUs - since->second + 3'000'000, .overUs = nowUs};
+      m_silentUs.erase(since);
+    }
+  }
   m_heardUs[from] = nowUs;
   if (m_left)
     return;
@@ -1065,7 +1116,7 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
     if (const auto *given = std::get_if<p::TrafficHandoverState>(&message)) {
       const auto again = m_carGivenBy.find(given->id);
       const bool repeat = again != m_carGivenBy.end() && again->second.from == from &&
-                          again->second.to == given->to && m_nowUs - again->second.atUs < 5'000'000;
+                          again->second.to == given->to && m_nowUs - again->second.atUs < LagUs();
       // (Its give may cross the host's taking of it, as its other words do:
       // its world rebuilt, the car went to an heir as the giver answered an
       // ask; the host drops that give. sim-fuzz --players 4, seed 7011.)
@@ -1173,8 +1224,8 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
     CheckNpcStriker(effect->player, effect->by, effect->attacker, effect->source, effect->npc);
   if (AsksOwner(message) && OwnerOf(NpcOf(message)) != m_self && !leftRecord &&
       !m_gaveAway.contains(NpcOf(message)) &&
-      !(gave != m_gaveAwayUs.end() && m_nowUs - gave->second < 5'000'000) &&
-      !NpcRanBy(NpcOf(message), m_self, 5'000'000))
+      !(gave != m_gaveAwayUs.end() && m_nowUs - gave->second < LagUs()) &&
+      !NpcRanBy(NpcOf(message), m_self, LagUs()))
     Add("authority.not-owner", std::format("the host passed us {} for npc {}, which player {} runs",
                                            name, NpcOf(message), OwnerOf(NpcOf(message))));
   // (The host's record letting go of one of ours, NpcGone "away": nobody
@@ -1198,7 +1249,7 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
       }
   // (Requests the host passed on before our gift, or our refusal, reached
   // it, or as it took the vehicle from us, cross them: as an NPC's.)
-  const auto carTaken = [&](p::TrafficId id) { return CarRanBy(id, m_self, 5'000'000); };
+  const auto carTaken = [&](p::TrafficId id) { return CarRanBy(id, m_self, LagUs()); };
   if (const auto car = TrafficAsked(message);
       car && CarOwnerOf(*car) != m_self && !m_carsGaveAway.contains(*car) && !carTaken(*car))
     Add("authority.not-owner", std::format("the host passed us {} for vehicle {:#x}, which player "
@@ -1231,6 +1282,10 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
         std::format("a crime of player {} came to us (player {})", crime->player, m_self));
   if (const auto *handover = std::get_if<p::NpcHandover>(&message);
       handover && OwnerOf(handover->npc) != m_self &&
+      // (Asked while we ran it, before the host heard that it went or that we
+      // refused it: sim-fuzz --mix, seed 21108.)
+      !(gave != m_gaveAwayUs.end() && m_nowUs - gave->second < LagUs()) &&
+      !NpcRanBy(handover->npc, m_self, LagUs()) &&
       !(m_gaveAway.contains(handover->npc) && m_gaveAway.at(handover->npc) == handover->to))
     Add("authority.not-owner", std::format("the host asks us to hand over npc {}, which player {} "
                                            "runs",
@@ -1673,10 +1728,9 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
   // datagrams) may be late by its resends as well, never early.
   if (timeUs != 0 && hostUs != 0) {
     const auto skew = timeUs > hostUs ? timeUs - hostUs : hostUs - timeUs;
-    const auto allowed = m_options.limits.clockSkewUs +
-                         (timeUs < hostUs && p::ChannelOf(message) != p::Channel::State
-                              ? m_options.limits.reliableLagUs
-                              : 0);
+    const auto allowed =
+        m_options.limits.clockSkewUs +
+        (timeUs < hostUs && p::ChannelOf(message) != p::Channel::State ? LagUs() : 0);
     auto &rate = m_rates[{message.index() + 1000, p::kNoPlayer}];
     if (skew > allowed && (rate.flaggedUs == 0 || m_nowUs - rate.flaggedUs > kAgainUs)) {
       rate.flaggedUs = m_nowUs;
@@ -1739,7 +1793,12 @@ void Referee::CheckRate(p::PlayerId from, const p::Message &message, std::size_t
     auto copy = message;
     const auto *sender = SenderOf(copy);
     auto &rate = m_rates[{message.index(), sender ? *sender : from}];
-    if (const auto n = count(rate); n > budget * window && due(rate))
+    // (What was said while a link was cut comes at once behind it, a state,
+    // never sent again, does not: 13 pings of 6 s, sim-fuzz seed 5023.)
+    const double owed = p::IsReliable(message)
+                            ? static_cast<double>(CutUs(3'000'000 + limits.rateWindowUs)) / 1e6
+                            : 0.;
+    if (const auto n = count(rate); n > budget * (window + owed) && due(rate))
       Add("rate.over-budget", std::format("{} at {:.0f} a second from player {} (budget {:.0f})",
                                           name, n / window, sender ? *sender : from, budget));
   }
@@ -1810,7 +1869,8 @@ void Referee::CheckSequence(p::PlayerId from, const p::Message &message) {
   // unreliable); the same number again is a repeat.
   // A moving car's last state said again whole, stamp and all, a while
   // after: its driver's game is frozen (netcode::FrozenWatch). Sooner, it is
-  // a double send, which the others would take for a freeze.
+  // a double send, which the others would take for a freeze; later, one that
+  // never ended (a save's load said the old car for 13 s).
   if (const auto *vehicle = std::get_if<p::VehicleState>(&message)) {
     constexpr auto kSoonest = netcode::FrozenWatch::kAfterUs - 50'000;
     auto &[said, saidUs] = m_carSaid[vehicle->player];
@@ -1818,7 +1878,8 @@ void Referee::CheckSequence(p::PlayerId from, const p::Message &message) {
       const auto &v = vehicle->velocity;
       const auto age =
           m_hostNowUs > vehicle->timeUs ? m_hostNowUs - vehicle->timeUs : m_nowUs - saidUs;
-      if (std::hypot(v.x, v.y, v.z) > netcode::FrozenWatch::kMovingMs && age >= kSoonest)
+      if (std::hypot(v.x, v.y, v.z) > netcode::FrozenWatch::kMovingMs && age >= kSoonest &&
+          age <= netcode::FrozenWatch::kLatestUs)
         return;
     } else {
       said = *vehicle;
@@ -1847,7 +1908,7 @@ void Referee::CheckNpcStriker(p::PlayerId striker, std::uint16_t by, p::NpcId at
     return;
   if ((by & p::kStrikeByNpc) && attacker != 0 && m_npcs.contains(attacker)) {
     if (OwnerOf(attacker) != striker && regions::Announcer(attacker) != striker &&
-        !NpcRanBy(attacker, striker, 5'000'000))
+        !NpcRanBy(attacker, striker, LagUs()))
       Add("authority.not-yours",
           std::format("player {}'s NPC strike on npc {} names npc {}, which player {} runs",
                       striker, npc, attacker, OwnerOf(attacker)));
@@ -1855,7 +1916,7 @@ void Referee::CheckNpcStriker(p::PlayerId striker, std::uint16_t by, p::NpcId at
   if ((by & p::kStrikeByVehicle) && source != 0) {
     const auto car = static_cast<p::TrafficId>(source);
     if (CarOwnerOf(car) != striker && p::TrafficOwner(car) != striker &&
-        !CarRanBy(car, striker, 5'000'000))
+        !CarRanBy(car, striker, LagUs()))
       Add("authority.not-yours",
           std::format("player {}'s vehicle strike on npc {} names vehicle {:#x}, which player {} "
                       "runs",
@@ -2035,7 +2096,7 @@ void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
     // long with no life said.
     if (m_lossy) {
       const auto first = m_actingDownUs.try_emplace(from, m_nowUs).first->second;
-      if (m_nowUs - first < limits.reliableLagUs)
+      if (m_nowUs - first < LagUs())
         return;
     }
     Add("authority.acting-while-down",
@@ -2149,7 +2210,7 @@ void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
       const auto target = m_lives.find(revive->target);
       const bool down = target != m_lives.end() && target->second.life == p::Life::Down;
       const auto was = m_wasDownUs.find(revive->target);
-      if (!down && (was == m_wasDownUs.end() || m_nowUs - was->second > 5'000'000) &&
+      if (!down && (was == m_wasDownUs.end() || m_nowUs - was->second > LagUs()) &&
           m_everPlayers.contains(revive->target))
         Add("authority.revive-not-down",
             std::format("player {} revives player {}, whose V is not down", from, revive->target));
@@ -2332,8 +2393,7 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           // Limits::reliableLagUs on a lossy link; a chaos guest's look over,
           // views still coming 2.6 s later, 2026-12-21).
           notOurs(m.player);
-          const bool settled = m_nowUs - m_looksAtUs >
-                               std::max<std::uint64_t>(2'000'000, m_options.limits.reliableLagUs);
+          const bool settled = m_nowUs - m_looksAtUs > std::max<std::uint64_t>(2'000'000, LagUs());
           const bool unwatched = settled && m.player != m_looksAt;
           if (unwatched)
             Add("optics.unwatched",
@@ -2499,8 +2559,7 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           notOurs(m.player);
           if (const auto held = m_turretsHeld.find(m.entity);
               held != m_turretsHeld.end() && !(m.flags & p::kHandsLetGo) &&
-              m_nowUs - held->second.firstUs >
-                  std::max(kTurretOursUs, m_options.limits.reliableLagUs) &&
+              m_nowUs - held->second.firstUs > std::max(kTurretOursUs, LagUs()) &&
               m_nowUs - held->second.lastUs < kTurretQuietUs && m.player != m_self)
             Add("authority.turret-two-hands",
                 std::format("the host passed on player {}'s hands on turret {:x}, which we have "
@@ -3101,7 +3160,7 @@ void Referee::Moved(p::PlayerId subject) {
   // into its own, both through the host's bad link). Told once its states
   // kept coming that long with no other seat said.
   const auto first = m_seatMovesUs.try_emplace(subject, m_nowUs).first->second;
-  if (m_nowUs - first < m_options.limits.reliableLagUs)
+  if (m_nowUs - first < LagUs())
     return;
   auto &rate = m_rates[{2000, subject}];
   if (rate.flaggedUs != 0 && m_nowUs - rate.flaggedUs < kAgainUs)
@@ -3120,7 +3179,7 @@ bool Referee::ApartFromHost(p::PlayerId player) const {
   // The host's Regions to it and its words back are reliable: each may take
   // a reliable message's lag on a lossy link.
   return linked != m_linkedWithHostUs.end() &&
-         m_nowUs - linked->second <= std::max(kLinkGraceUs, 2 * m_options.limits.reliableLagUs);
+         m_nowUs - linked->second <= std::max(kLinkGraceUs, 2 * LagUs());
 }
 
 void Referee::Note(const p::Message &message, bool sent) {
@@ -3412,11 +3471,12 @@ void Referee::Tick(std::uint64_t nowUs) {
   // A clock read before the last message was stamped: no earlier than it.
   nowUs = std::max(nowUs, m_nowUs);
   m_nowUs = nowUs;
-  // A name no roster brought within 2 s (NeedPlayer).
+  // A name no roster brought within 2 s (NeedPlayer), a cut link's time on top
+  // (the roster lost with it: sim-fuzz seeds 40519, 50119).
   std::erase_if(m_unknownEarly, [&](const auto &early) {
     if (m_everPlayers.contains(early.first))
       return true;
-    if (nowUs - early.second.second <= 2'000'000)
+    if (nowUs - early.second.second <= 2'000'000 + CutUs())
       return false;
     Add("ids.unknown-player", std::format("{} names player {}, who was never in the session",
                                           early.second.first, early.first));
@@ -3436,7 +3496,7 @@ void Referee::Tick(std::uint64_t nowUs) {
     if (m_npcs.contains(early.first))
       return true;
     const auto &[what, us, from] = early.second;
-    if (nowUs - us <= std::max<std::uint64_t>(2'000'000, m_options.limits.reliableLagUs))
+    if (nowUs - us <= std::max<std::uint64_t>(2'000'000, LagUs()))
       return false;
     // Its sender silent since (host: the game that sent it; guest: the
     // host's relay): the spawn, lost on its last datagrams, has no game left
@@ -3459,7 +3519,7 @@ void Referee::Tick(std::uint64_t nowUs) {
   // seed 167, 2026-12-13; 3 s too, the cast 3.9 s behind its first bodies:
   // seed 610032, 2026-12-14).
   std::erase_if(m_listenEarly, [&](const auto &early) {
-    if (nowUs - early.second <= m_options.limits.reliableLagUs)
+    if (nowUs - early.second <= LagUs())
       return false;
     // The game that sent it silent since (host: the owner's; guest: the
     // host's, which relays only bodies of a cast it knows and sent us

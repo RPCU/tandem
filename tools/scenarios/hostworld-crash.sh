@@ -48,6 +48,7 @@ expect_value "$spec_in" = known
 reject 'watchdog: game thread silent'
 # The crash: the process killed, nothing of it saved.
 $game stop >/dev/null
+happened "$(if $game healthy >/dev/null 2>&1; then echo 0; else echo 1; fi)" 'game killed in the session, its gear changed there'
 pkill -x tandem-peer
 # The crash left the session's record on disk (every 5 s in the host's
 # world): none here is the session's write, not the next load's read.
@@ -76,3 +77,4 @@ reject 'watchdog: game thread silent'
 mark
 cmd test reload
 expect 'campaign: a world loaded' 120
+expect 'playing' 60 # (till here it ends in a loading screen: a crash in it would pass)

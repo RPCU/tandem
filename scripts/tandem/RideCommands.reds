@@ -178,6 +178,29 @@ public abstract class TandemRideCommands {
           }
         }
       }
+    } else if Equals(command, "vehicle gone") || Equals(command, "vehicle gone raw") {
+      // (test) the vehicle our V is in, a copy we spawned, deleted: as every
+      // deletion of ours (our V is let out first), or raw, by the engine's
+      // call alone, as a vehicle that goes on its own.
+      let car: wref<VehicleObject>;
+      let player = GetPlayer(system.GetGameInstance());
+      let ours = VehicleComponent.GetVehicle(system.GetGameInstance(), player, car) && IsDefined(car) && GameInstance.GetDynamicEntitySystem().IsManaged(car.GetEntityID());
+      TandemNative.Log(s"vehicle gone: raw \(Equals(command, "vehicle gone raw")), our V in a copy of ours \(ours), its state \(TandemAboard.State(system.GetGameInstance(), player))");
+      if ours && Equals(command, "vehicle gone") {
+        TandemEntities.Delete(car.GetEntityID());
+      } else if ours {
+        GameInstance.GetDynamicEntitySystem().DeleteEntity(car.GetEntityID());
+      }
+    } else if StrBeginsWith(command, "vehicle vstate ") {
+      // (test) our V's vehicle state said from here, as its state machine
+      // says it: on foot, to seated combat (2) and back, what the vehicle
+      // camera guard is for (engine/guards.cpp; without it the game dies).
+      let state = StringToInt(StrAfterLast(command, " "), 0);
+      let psm = GameInstance.GetBlackboardSystem(system.GetGameInstance()).GetLocalInstanced(GetPlayer(system.GetGameInstance()).GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+      if TandemNative.EngineOn("vehicle camera guard") {
+        psm.SetInt(GetAllBlackboardDefs().PlayerStateMachine.Vehicle, state);
+      }
+      TandemNative.Log(s"vehicle vstate: \(state) said, guard on \(TandemNative.EngineOn("vehicle camera guard"))");
     } else if Equals(command, "vehicle unride") {
       TandemVehicles.Unseat(system.GetGameInstance(), GetPlayer(system.GetGameInstance()), system.m_rideCar, system.m_rideSlot);
       TandemNative.Log("vehicle ride: out");
@@ -266,6 +289,9 @@ public abstract class TandemRideCommands {
       } else {
         TandemNative.Log("vehicle probe: no probe car");
       }
+    } else if StrBeginsWith(command, "bodies watch") {
+      // (test) bodies watch | bodies watch off: when each body asked for came.
+      system.WatchBodies(!Equals(command, "bodies watch off"));
     } else if StrBeginsWith(command, "vehicle churn") {
       // (test) vehicle churn [ROUNDS] | vehicle churn stop (VehicleProbe.reds).
       if IsDefined(system.m_vehicleChurn) {

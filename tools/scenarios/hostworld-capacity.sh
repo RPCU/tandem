@@ -25,22 +25,28 @@ expect_value "$shard" = given
 # leave: only the shards come home. A permanent food of each kind, eaten.
 query carry_before vitem carry
 query foods_before vitem foods
+uses=0 # of things that change our V, in the host's world
 query used vitem use carry
 expect_value "$used" = used
+uses=$((uses + 1))
 expect 'used for good: a carry shard.s effect on our V' 5
 query used vitem use carry
 expect_value "$used" = used
+uses=$((uses + 1))
 expect 'used for good: 1 carry shard, 2 since this V.s record or load' 5
 query carry_in vitem carry
 expect_changed "$carry_before" "$carry_in" +4
 for food in health stamina memory; do
   query used vitem use "$food"
   expect_value "$used" = used
+  uses=$((uses + 1))
   expect "used for good: 1 $food food" 10
 done
 query foods_in vitem foods
 query used vitem use booster
 expect_value "$used" = used
+uses=$((uses + 1))
+happened "$uses" 'things used in the host'"'"'s world'
 # The record's 5 s write.
 pause 8
 query capacity_in vitem capacity
@@ -65,3 +71,4 @@ reject 'watchdog: game thread silent'
 mark
 cmd test reload
 expect 'campaign: a world loaded' 120
+expect 'playing' 60 # (till here it ends in a loading screen: a crash in it would pass)

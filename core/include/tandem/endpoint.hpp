@@ -770,6 +770,8 @@ public:
                                         std::string &error, Timing timing = {});
   static std::unique_ptr<Endpoint> Join(Identity identity, const std::string &host,
                                         std::uint16_t port, std::string &error, Timing timing = {});
+  // (Not inline: the script bench hears of our session's end there.)
+  ~Endpoint();
 
   // Services the network; call every frame or tick. Returns what happened.
   std::vector<SessionEvent> Update(std::chrono::milliseconds wait = std::chrono::milliseconds{0});
@@ -802,7 +804,9 @@ public:
   void SetLocalSeat(proto::Seat seat);
   void SendLocalVehicle(proto::VehicleState vehicle);
   // The last one sent, again, its number and all: our game is frozen, our
-  // car with it (netcode::FrozenWatch says when). Nothing before the first.
+  // car with it (netcode::FrozenWatch says when). Nothing before the first,
+  // of a car our V is not in (left, parked, coming on its own), nor of the
+  // world before a load.
   void RepeatLocalVehicle();
   // The radio of the car we drive: sent now (each call, even unchanged: a
   // passenger getting in is sent it again), kept and handed to late joiners.
@@ -1470,6 +1474,9 @@ public:
   std::uint64_t HostNowUs() const;
   // The same on net::PeekNowUs (a referee's, a recorder's: no reading taken).
   std::uint64_t PeekHostNowUs() const;
+  // Guest: in the session on a late Welcome's time, no ping answered yet:
+  // behind by that Welcome's way (`host clock`, degradations.md).
+  bool ClockUnsure() const { return m_clockUnsure; }
   // The game's "now" stamps stamped again as they went (clock::Stale: made
   // before this session's clock was known, or with another session's).
   std::uint64_t Restamped() const { return m_restamped; }
@@ -1520,8 +1527,8 @@ public:
   // 0.5 s). The net thread answers through
   // a menu, a pause and a loading screen, so none of those counts. A guest
   // hears everyone through the host: the host silent, they all are; another
-  // guest silent, the host says so (TellSilent). The caller skips a stall of its own
-  // (sessionrules::OwnStall).
+  // guest silent, the host says so (TellSilent). SilentWatch asks it
+  // each pass, and skips a stall of its own.
   std::vector<proto::PlayerId> SilentPlayers() const;
   // Host: the other guests are told that nothing comes from `player`, or that
   // it is heard again (proto::PlayerSilent).
@@ -1803,6 +1810,10 @@ private:
   void SendRegionHoldNow();
   // Our links or our group's leader changed: said once.
   void NoteGroup(std::vector<SessionEvent> &out);
+  // A guest, its players changed (a roster, one away or back): Linked() counts
+  // those only, and the host's pairs, here already, are not said again. Not
+  // while they leave one out (it counts as linked: its own are on their way).
+  void NoteGroupHeard(std::vector<SessionEvent> &out);
   // We run this NPC, or its body is the corpse of one we ran.
   bool SpeaksFor(proto::NpcId npc) const;
   // A strike's or an effect's striker (kStrikeBy* bits, attacker, source)
@@ -2000,6 +2011,13 @@ private:
   std::uint64_t SessionStamp(std::uint64_t stampUs);
   std::uint64_t m_bestRttUs{UINT64_MAX};
   std::uint64_t m_lastPingUs{};
+  // When our Hello went, and a Welcome that took too long to tell the clock,
+  // kept until a ping has (IsJoined false until then).
+  std::uint64_t m_helloUs{};
+  std::optional<proto::Welcome> m_lateWelcome;
+  std::uint64_t m_lateWelcomeUs{};
+  bool m_clockUnsure{};
+  void TakeLateWelcome(std::vector<SessionEvent> &out);
   std::uint32_t m_seq{};
   std::uint32_t m_poseSeq{};
   // Netcode (netcode.md): how often our V's streams go, our pose encoder,
@@ -2017,6 +2035,9 @@ private:
   // (`before`: netcode.md, Loss).
   std::optional<proto::PlayerState> m_sentState;
   std::optional<proto::VehicleState> m_sentVehicle;
+  // It is of the car our V is in (at the wheel, a scene's ride, driven from
+  // afar), said since it sat down there and since our world was loaded.
+  bool m_aboardSaid{};
   // The newest seq heard of each player's V and car: a `before` newer than
   // it was lost on the way, and is put back.
   std::map<proto::PlayerId, std::uint32_t> m_heardState, m_heardVehicle;
@@ -2587,6 +2608,7 @@ private:
   void KeepRest(const proto::CorpsePose &rest);
   void ShowBodiesHere(std::vector<SessionEvent> &out);
   std::vector<proto::Message> m_early;
+  bool m_earlyLost{};
   // Devices: the record (host: the authority; guest: its copy). Host: the
   // requests granted and not answered by a report yet, and each guest's
   // last resync. Guest: our requests the host has not answered yet.

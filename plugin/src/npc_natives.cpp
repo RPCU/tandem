@@ -27,6 +27,10 @@ struct TandemNpcQuiet {
 };
 static_assert(alignof(TandemNpcQuiet) <= 8, "the script VM aligns struct locals to 8");
 
+twins::Stands StandsOf(std::int32_t stands) {
+  return static_cast<twins::Stands>(std::clamp(stands, 0, 3));
+}
+
 // A timer (npcs::Since): since when (0: not so), and whether it ran out.
 struct TandemNpcSince {
   float since{};
@@ -110,6 +114,28 @@ struct TandemNpcRules : Red::IScriptable {
                                                     ridesUnshared, engaged, vendorBuried, hides,
                                                     twin, seen, placed));
   }
+  // The same answers, for one placed in the world, by who stands in for it
+  // here (`stands`: TandemRegions.StandsFor).
+  static std::int32_t AdmitPlaced(std::int32_t stands, bool unplaced, bool assumeTogether,
+                                  bool covered, bool theirWorld, bool ridesUnshared, bool engaged,
+                                  bool vendorBuried, float alone) {
+    return static_cast<std::int32_t>(npcs::AdmitPlaced(StandsOf(stands), unplaced, assumeTogether,
+                                                       covered, theirWorld, ridesUnshared, engaged,
+                                                       vendorBuried, alone));
+  }
+  static float TheirPeople() { return npcs::kTheirPeople; }
+  static bool TheirWorld(bool covered, bool close, bool story) {
+    return npcs::TheirWorld(covered, close, story);
+  }
+  static bool TakeWaits(bool body, bool coming, float waited) {
+    return npcs::TakeWaits(body, coming, waited);
+  }
+  static bool HoldsNow(float waited, bool seen, bool beside) {
+    return npcs::HoldsNow(waited, seen, beside);
+  }
+  static bool Released(std::int32_t stands, float empty, bool theirWorld) {
+    return npcs::Released(StandsOf(stands), empty, theirWorld);
+  }
   // 0 free, 1 rider, 2 waits for its vehicle, 3 leaves the shared world.
   static std::int32_t RideOf(bool mounted, bool shared, bool held, bool keep, bool known,
                              float waited) {
@@ -123,6 +149,42 @@ struct TandemNpcRules : Red::IScriptable {
     return npcs::Reborn(sameRecord, jumped, fixed);
   }
   static bool WakeDue(float wokeAt, float now) { return npcs::WakeDue(wokeAt, now); }
+  // The share round's lookups, one pass a list (npcs::IndexIn).
+  static Red::DynArray<std::int32_t> IndexIn(Red::DynArray<std::uint64_t> keys,
+                                             Red::DynArray<std::uint64_t> table) {
+    const std::vector<std::uint64_t> k(keys.begin(), keys.end());
+    const std::vector<std::uint64_t> t(table.begin(), table.end());
+    Red::DynArray<std::int32_t> out;
+    for (const auto index : npcs::IndexIn(k, t))
+      out.EmplaceBack(index);
+    return out;
+  }
+  static bool SliceTakes(std::int32_t done, std::int32_t total, float passS, float spentUs,
+                         bool roundFrame) {
+    return npcs::SliceTakes(done, total, passS, spentUs, roundFrame);
+  }
+  static bool RoundTakes(std::int32_t done, std::int32_t total, float sinceS, float spentUs) {
+    return npcs::RoundTakes(done, total, sinceS, spentUs);
+  }
+  static bool SliceNewPass(std::int32_t done, std::int32_t total, float passS) {
+    return npcs::SliceNewPass(done, total, passS);
+  }
+  static bool SliceUrgent(float slicedAt, float lastHitAt, float lastOwnHitAt,
+                          bool detectionChanged, std::int32_t fresh) {
+    return npcs::SliceUrgent(slicedAt, lastHitAt, lastOwnHitAt, detectionChanged, fresh);
+  }
+  // The share's work on each NPC's turn (npcs::ScaleDue, SampleDue).
+  static bool ScaleDue(bool on, std::uint32_t npc, std::int32_t turn, float scaledAt, float hitAt,
+                       float ownHitAt, std::int32_t detected, std::int32_t detectedBefore,
+                       bool sliced) {
+    return npcs::ScaleDue(on, npc, static_cast<std::uint32_t>(turn), scaledAt, hitAt, ownHitAt,
+                          detected, detectedBefore, sliced);
+  }
+  static std::int32_t SampleDue(std::uint32_t npc, std::int32_t turn, bool first, bool settling,
+                                bool sliced) {
+    return static_cast<std::int32_t>(
+        npcs::SampleDue(npc, static_cast<std::uint32_t>(turn), first, settling, sliced));
+  }
   static bool HealthSay(float health, float sent, std::int32_t protect, std::int32_t sentProtect) {
     return npcs::HealthSay(health, sent, protect, sentProtect);
   }
@@ -220,6 +282,11 @@ struct TandemNpcRules : Red::IScriptable {
   static bool TwinDue(float since, float now) { return npcs::TwinDue(since, now); }
   static bool TwinCandidate(bool dead, bool down, bool managed) {
     return npcs::TwinCandidate(dead, down, managed);
+  }
+  static bool StandInWaits(float ours) { return npcs::StandInWaits(ours); }
+  static bool StandInHere(float since) { return npcs::StandInHere(since); }
+  static bool OneTooMany(std::int32_t standIns, std::int32_t ours) {
+    return npcs::OneTooMany(standIns, ours);
   }
   static bool Lendable(bool inScene, bool crowd, bool vendor) {
     return npcs::Lendable(inScene, crowd, vendor);
@@ -370,10 +437,23 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(Shares);
   RTTI_METHOD(CountOf);
   RTTI_METHOD(AdmitNew);
+  RTTI_METHOD(AdmitPlaced);
+  RTTI_METHOD(TheirPeople);
+  RTTI_METHOD(TheirWorld);
+  RTTI_METHOD(TakeWaits);
+  RTTI_METHOD(HoldsNow);
+  RTTI_METHOD(Released);
   RTTI_METHOD(RideOf);
   RTTI_METHOD(Listed);
   RTTI_METHOD(Reborn);
   RTTI_METHOD(WakeDue);
+  RTTI_METHOD(SliceTakes);
+  RTTI_METHOD(SliceNewPass);
+  RTTI_METHOD(RoundTakes);
+  RTTI_METHOD(SliceUrgent);
+  RTTI_METHOD(IndexIn);
+  RTTI_METHOD(ScaleDue);
+  RTTI_METHOD(SampleDue);
   RTTI_METHOD(HealthSay);
   RTTI_METHOD(PoiseSay);
   RTTI_METHOD(Kept);
@@ -406,6 +486,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(WatchTwin);
   RTTI_METHOD(TwinDue);
   RTTI_METHOD(TwinCandidate);
+  RTTI_METHOD(OneTooMany);
+  RTTI_METHOD(StandInWaits);
+  RTTI_METHOD(StandInHere);
   RTTI_METHOD(Lendable);
   RTTI_METHOD(Lend);
   RTTI_METHOD(ControllerDue);

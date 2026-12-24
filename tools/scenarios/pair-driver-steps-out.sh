@@ -29,6 +29,7 @@ pmark
   echo 'until veh == 0 timeout 12'
 } >"$out/driver-out.pilot"
 pilot "$out/driver-out.pilot"
+out_in=1
 expect_partner 'player 1: out of its seat \(the engine.s exit over\)' 10
 pause 10 # out 10 s: the game's switch came 1.5 s after the exit (2026-12-23)
 pquery pown mounted
@@ -51,6 +52,8 @@ shotpair pair-driver-steps-out-waiting
   echo 'until speed < 0.5 timeout 10'
 } >"$out/driver-in.pilot"
 pilot "$out/driver-in.pilot"
+out_in=$((out_in + 1))
+happened "$out_in" 'times the driver got out or in beside a seated passenger'
 await_pvalue pback '~' ' seat_front_left ' 15 mounted player 1
 pquery pown mounted
 expect_value "$pown" '~' ' seat_front_right '

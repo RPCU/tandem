@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <format>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -186,6 +187,10 @@ TEST_CASE("v record: what was used for good is given once, round by round") {
   // for nothing more, and nothing is taken back.
   home.used = {{0, 3}};
   CHECK(Restore(target, home).used == std::map<std::int32_t, std::int32_t>{{1, 1}});
+  // One of three there already (a round cut short, one used at home): the
+  // two missing, no more.
+  home.used = {{0, 1}, {1, 1}};
+  CHECK(Restore(target, home).used == std::map<std::int32_t, std::int32_t>{{0, 2}});
   home.used = {{0, 4}, {1, 1}};
   CHECK(Restore(target, home).Empty());
   // No part in whose record it is.
@@ -245,6 +250,82 @@ TEST_CASE("v record: a copy given once is never given again, whatever the pack s
   Giving idle;
   CHECK(RestoreRound(Hand{}, v, idle).Empty());
   CHECK_FALSE(idle.begun);
+}
+
+TEST_CASE("v record: a boost waits for no item but the capacity booster in its slot") {
+  const ItemKey gun{0x61ull, 5}, coat{0xC0ull, 6}, scope{0x5Cull, 9};
+  auto v = Base();
+  v.boosts = {{837, 10.f}};
+  auto target = v;
+  target.boosts = {{837, 14.f}};
+  target.items[gun] = 1;
+  target.data[gun] = {.stats = {}, .parts = {{4, scope}}}; // that part never fits
+  Hand hand{.record = {.now = target}, .file = "vrecord-1.txt"};
+  const std::vector<std::pair<std::int32_t, float>> lacks{{837, 4.f}};
+  Giving giving;
+  auto fix = RestoreRound(hand, v, giving);
+  CHECK(fix.items.at(gun) == 1);
+  CHECK(fix.boosts == lacks); // beside the items
+  v.boosts[837] += 4.f;
+  v.items[gun] = 1;
+  v.data[gun] = {};
+  for (int round = 0; round < 8; ++round) { // the part still wanted, the boost once
+    fix = RestoreRound(hand, v, giving);
+    CHECK(fix.parts.size() == 1);
+    CHECK(fix.boosts.empty());
+  }
+  // Other capacity gained and a capacity shard unused in the pack: both come.
+  const ItemKey shard{0xCA9ull, 0};
+  v = Base();
+  v.boosts = {{837, 10.f}};
+  target = v;
+  target.boosts = {{837, 14.f}};
+  target.items[shard] = 1;
+  hand.record.now = target;
+  Giving pack;
+  fix = RestoreRound(hand, v, pack);
+  CHECK(fix.items.at(shard) == 1);
+  CHECK(fix.boosts == lacks);
+  v.boosts[837] += 4.f + 2.f; // given, and the shard used as it came
+  CHECK(RestoreRound(hand, v, pack).Empty());
+  // A worn coat that never comes says nothing to it either.
+  const auto booster = std::format("{} 0", kBoosterArea);
+  const auto worn = [&](const std::string &slot, bool want, bool have) {
+    v = Base();
+    v.boosts = {{837, 10.f}};
+    target = v;
+    target.boosts = {{837, 14.f}};
+    if (want) {
+      target.items[coat] = 1;
+      target.loadout[slot] = coat;
+    }
+    if (have) {
+      v.items[coat] = 1;
+      v.loadout[slot] = coat;
+    }
+    hand.record.now = target;
+  };
+  worn("3 0", true, false);
+  Giving garment;
+  CHECK(RestoreRound(hand, v, garment).boosts == lacks);
+  // The capacity booster has its share in the stat: until it is on, or off as
+  // the record has it, no boost, in any round.
+  for (const bool want : {true, false}) {
+    worn(booster, want, !want);
+    Giving implant;
+    for (int round = 0; round < 8; ++round) {
+      fix = RestoreRound(hand, v, implant);
+      CHECK(fix.boosts.empty());
+      CHECK_FALSE(fix.loadout.empty());
+    }
+  }
+  worn(booster, true, true); // on: what lacks beside it
+  Giving on;
+  CHECK(RestoreRound(hand, v, on).boosts == lacks);
+  // The level a stat rests on is no item: it is waited for.
+  hand.record.now.xp["Level"] = v.xp["Level"] + 100;
+  Giving level;
+  CHECK(RestoreRound(hand, v, level).boosts.empty());
 }
 
 TEST_CASE("v record: a scope of ours fitted to the session's new gun comes home on it") {
@@ -690,6 +771,59 @@ TEST_CASE("home: after a load the record is given to its V, then saved") {
   lost.Tick({.now = 3, .playing = true, .given = true});
   CHECK(lost.Tick({.now = 4, .playing = true}) == HomeAction::Save);
   CHECK(lost.Tick({.now = 4 + kHomeSavedBy, .playing = true}) == HomeAction::SaveFailed);
+}
+
+// The game's clock is minutes old at least when a world loads, and a world
+// loads more than once a run.
+TEST_CASE("home: each load, and each wait, counts from its own start") {
+  Home home;
+  home.Loaded(1000);
+  const auto give = [&](double from) {
+    HomeInput in{.now = from, .pending = true, .matches = true, .playing = true};
+    CHECK(home.Tick(in) == HomeAction::None);
+    in.now = from + kHomeSettle;
+    CHECK(home.Tick(in) == HomeAction::Give);
+    // Giving took 3 minutes (a big stash): the save's waits start after it.
+    CHECK(home.Tick({.now = from + 200, .playing = true, .given = true}) == HomeAction::None);
+  };
+  give(1000);
+  // In a fight: asked again until kHomeSaveBy, then the player is told, once.
+  CHECK(home.Tick({.now = 1200 + kHomeSaveBy - 1, .playing = true, .blocked = true}) ==
+        HomeAction::None);
+  CHECK(home.Tick({.now = 1200 + kHomeSaveBy, .playing = true, .blocked = true}) ==
+        HomeAction::SaveFailed);
+  CHECK(home.Step() == HomeStep::Idle);
+  CHECK(home.Tick({.now = 1200 + kHomeSaveBy + 1, .playing = true}) == HomeAction::None);
+
+  // Loaded again: given again (its record still waits), the save asked anew
+  // and waited for from there.
+  home.Loaded(2000);
+  give(2000);
+  CHECK(home.Tick({.now = 2201, .playing = true}) == HomeAction::Save);
+  CHECK(home.Tick({.now = 2201 + kHomeSavedBy - 1, .playing = true}) == HomeAction::None);
+  CHECK(home.Tick({.now = 2201 + kHomeSavedBy, .playing = true}) == HomeAction::SaveFailed);
+  CHECK(home.Step() == HomeStep::Idle);
+  home.Loaded(3000);
+  give(3000);
+  CHECK(home.Tick({.now = 3201, .playing = true}) == HomeAction::Save);
+
+  // Another V's record: held after kHomeHeldAfter of play, not at once.
+  Home other;
+  other.Loaded(1000);
+  CHECK(other.Tick({.now = 1000, .pending = true, .playing = true}) == HomeAction::None);
+  CHECK(other.Tick({.now = 1000 + kHomeHeldAfter - 1, .pending = true, .playing = true}) ==
+        HomeAction::None);
+  CHECK(other.Tick({.now = 1000 + kHomeHeldAfter, .pending = true, .playing = true}) ==
+        HomeAction::Held);
+
+  // A join's save has kHomeSavedBy from the join.
+  Home join;
+  CHECK(join.Tick({.now = 1000, .session = true}) == HomeAction::JoinSave);
+  CHECK(join.Tick({.now = 1000 + kHomeSavedBy - 1, .session = true}) == HomeAction::None);
+  CHECK(join.Tick({.now = 1000 + kHomeSavedBy, .session = true}) == HomeAction::NoOverlay);
+  CHECK(join.Tick({.now = 1100, .session = false}) == HomeAction::None);
+  CHECK(join.Step() == HomeStep::Idle);
+  CHECK(join.Tick({.now = 1200, .session = true}) == HomeAction::JoinSave);
 }
 
 // ---- Save progression (docs/architecture/progression.md) ----
@@ -1187,8 +1321,9 @@ TEST_CASE("home: our world's stash moves nothing while the V's record is in forc
 // shard's XP once. Lost, never given twice, only of what came in the frames
 // around the record's last write, before a leave or a crash:
 // - a carry shard gone from the pack whose effect has not come yet;
-// - what a capacity or a point shard still in the pack gives, hidden by a
-//   larger lack (the stat and the unspent points are read, not counted);
+// - what a point shard still in the pack gives, and a capacity shard when XP
+//   or perks come home too, hidden by a larger lack (the stat and the unspent
+//   points are read, not counted);
 // - what junk (components) or a money shard still in the pack turns into:
 //   the next round takes it, the record's V had none of it.
 namespace {
@@ -1414,10 +1549,13 @@ struct Model {
     auto a = now.v, b = durable.v;
     const auto capacity = a.boosts[kCapacity];
     auto wanted = b.boosts[kCapacity];
+    // A shard's own, still to come: added where only items lacked, else (XP,
+    // perks: the boosts wait) hidden by a larger lack. Never more than both.
+    const auto toCome = 2.f * static_cast<float>(base ? capacityToCome : 0);
+    CHECK(capacity <= wanted + toCome);
     if (base)
-      wanted =
-          std::max(wanted, base->boosts.at(kCapacity) + 2.f * static_cast<float>(capacityToCome));
-    CHECK(capacity == wanted);
+      wanted = std::max(wanted, base->boosts.at(kCapacity) + toCome);
+    CHECK(capacity >= wanted);
     // Unspent points: all of them when XP was all V lacked for (given in one
     // round with the shard), else the larger lack hides the shard's.
     const auto points = a.points["Primary"], written = b.points["Primary"];
