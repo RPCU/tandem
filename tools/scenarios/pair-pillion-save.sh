@@ -1,7 +1,7 @@
 # Two games, on an instance's own saves: the seat behind a bike's rider is in no save: the bike saved without it (pillion = off), with it, while the partner sits there and after the session name the seat the same number of times; no save is made while our V sits behind a rider
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
-# vehicles.md, "On the back of a bike". The game's own autosave, asked by
+# vehicles.md, "On the back of a bike". The game's own quick save, asked by
 # `vehicle pillion save` (a test game only), read by tools/save-names.py.
 # The host instance's saves are copied aside first (saves.before-pillion) and
 # put back on every way out; a copy a killed run left is put back first.
@@ -30,11 +30,12 @@ trap 'saves_back || true; phase_report; early_stop; mirrors_stop; relay_stop' EX
 remote "[ -d '$saves' ] && cp -aT '$saves' '$kept.part' && mv '$kept.part' '$kept'" ||
   fail "the instance's saves could not be copied aside ($saves)"
 mkdir -p "$out"
-# save_now NAME: the autosave asked for now, brought here as NAME.sav. Asked
+# save_now NAME: a quick save asked for now, brought here as NAME.sav. Asked
 # again while the game refuses (our V getting on, a session just left): 40 s at
-# most, the last answer names the locks.
+# most, the last answer names the locks. Then the game's own word, that it was
+# written, is waited for; the save folder's new files are noted either way.
 save_now() {
-  local name=$1 stamp newest='' asked=$SECONDS
+  local name=$1 stamp new newest asked=$SECONDS answer='' waited
   stamp=$(remote "date +%s")
   while :; do
     mark
@@ -44,14 +45,18 @@ save_now() {
     pause 2 # a lock of a moment
   done
   expect 'vehicle pillion save: asked true, saving refused false' 10
-  for _ in $(seq 20); do
-    newest=$(remote "find '$saves' -name sav.dat -newermt '@$stamp' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-")
-    [ -n "$newest" ] && break
-    pause 1 # the game writes the save; no line says when it is whole
+  waited=$SECONDS
+  while ((SECONDS - waited < 90)); do
+    answer=$(since | grep -aoE 'the game says the save (was written|failed) .*' | tail -1 || true)
+    [ -z "$answer" ] || break
+    pause 1 # the game writes the save
   done
-  [ -n "$newest" ] || fail "the game wrote no save for $name"
-  pause 3 # its last bytes
-  remote "cat '$newest'" >"$out/$name.sav"
+  new=$(remote "find '$saves' -type f -newermt '@$stamp' -printf '%T@ %s %P\n' | sort -rn")
+  note "$name: ${answer:-no word from the game in 90 s}, $((SECONDS - waited)) s after it was asked; new files: $(tr '\n' ';' <<<"${new:-none}")"
+  [[ $answer == *'was written'* ]] || fail "the game wrote no save for $name: ${answer:-no word from it in 90 s}"
+  newest=$(sed -n 's/^[^ ]* [^ ]* \(.*sav\.dat\)$/\1/p' <<<"$new" | head -1)
+  [ -n "$newest" ] || fail "the game says $name was written, but no sav.dat is new in $saves"
+  remote "cat '$saves/$newest'" >"$out/$name.sav"
 }
 counts() {
   python3 tools/save-names.py "$out/$1.sav" --name seat_back_left --name TandemPillion >"$out/$1.names" ||

@@ -112,3 +112,16 @@ public abstract class TandemPillionTest {
     TandemNative.Log(s"vehicle pillion solo \(what): our V in \(NameToString(mine)); our seat \(TandemPillion.Has(bike)), its record's seats \(ArraySize(seats)), a free one \(free ? NameToString(first) : "none"), ours found free by the game \(adjacent), someone in it \(VehicleComponent.IsSlotOccupied(game, bike.GetEntityID(), TandemPillion.Slot())), our prompt's answer \(offer)");
   }
 }
+
+// (test) The game's own word on a save asked by "vehicle pillion save".
+public class TandemPillionSaved extends IScriptable {
+  // job thread safe: it only logs
+  protected cb func OnSavingComplete(success: Bool, locks: array<gameSaveLock>) -> Bool {
+    let names = "";
+    for lock in locks {
+      names += s" \(EnumValueToString("gameSaveLockReason", Cast<Int64>(EnumInt(lock.reason))))";
+    }
+    TandemNative.Log(s"vehicle pillion save: the game says the save \(success ? "was written" : "failed") (locks:\(StrLen(names) > 0 ? names : " none"))");
+    return false;
+  }
+}

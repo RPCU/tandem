@@ -231,6 +231,7 @@ public class TandemSystem extends ScriptableSystem {
   public let m_pillionLook: Float;
   // (test, PillionTest.reds) the bike beside our V.
   public let m_pillionTestBike: EntityID;
+  public let m_pillionSaved: ref<TandemPillionSaved>;
   // The bikes given a back seat (TandemPillion.Give), those that could
   // not take it, how often a seat could not be taken back, and the last body
   // there that is no player's.

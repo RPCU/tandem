@@ -455,7 +455,8 @@ public abstract class TandemPillion {
     TandemNative.Log("vehicle pillion: no partner on a bike within 6 m");
   }
 
-  // (test) "vehicle pillion save": the game asked for its own autosave, on a
+  // (test) "vehicle pillion save": the game asked for a quick save, as the
+  // pause menu does, its answer said (TandemPillionSaved), on a
   // test game alone (tandem.ini test = on; an instance's saves), for the
   // proof that no save holds the seat (tools/save-names.py); says whether
   // saving is refused.
@@ -467,8 +468,17 @@ public abstract class TandemPillion {
     }
     let locks: array<gameSaveLock>;
     let locked = GameInstance.IsSavingLocked(game, locks);
-    let asked = !locked && GameInstance.GetAutoSaveSystem(game).RequestCheckpoint();
-    TandemNative.Log(s"vehicle pillion save: asked \(asked), saving refused \(locked) (\(system.SaveLockNames()); ours: \(TandemPillionTest.OurLocks(system))), our V behind a rider \(TandemPillion.Behind(game, GetPlayer(game)))");
+    // (Not the autosave system's RequestCheckpoint: true there is a request
+    // taken, no save came of it in 20 s, 2026-12-24.)
+    if !locked {
+      let handler = GameInstance.GetSystemRequestsHandler();
+      if !IsDefined(system.m_pillionSaved) {
+        system.m_pillionSaved = new TandemPillionSaved();
+        handler.RegisterToCallback(n"OnSavingComplete", system.m_pillionSaved, n"OnSavingComplete");
+      }
+      handler.QuickSave();
+    }
+    TandemNative.Log(s"vehicle pillion save: asked \(!locked), saving refused \(locked) (\(system.SaveLockNames()); ours: \(TandemPillionTest.OurLocks(system))), our V behind a rider \(TandemPillion.Behind(game, GetPlayer(game)))");
   }
 
   // A session starts: the switch off is the player's own choice, said. Also
