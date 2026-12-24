@@ -235,7 +235,7 @@ public class TandemSystem extends ScriptableSystem {
   public let m_aboardIn: EntityID;
   public let m_aboardSlot: MountingSlotId;
   // (one slot for each gated deletion the plugin serves a frame)
-  public let m_aboardGoes: [EntityID; 4];
+  private let m_aboardGoes: [EntityID; 4];
   public let m_aboardLostAt: Float;
   public let m_aboardLostSteps: Int32;
   public let m_rideCar: EntityID;
@@ -4360,6 +4360,42 @@ public class TandemSystem extends ScriptableSystem {
   // ---- vehicles other games run: how their bodies are moved here ----
   // (docs/architecture/vehicles.md, "How a copy is moved"; the moves
   // themselves: VehicleMoves.reds)
+
+  // The plugin's frame: a vehicle's deletion refused at its last moment
+  // (TandemEntities.DeleteNow), for the tick. No array is resized: the plugin
+  // serves four a frame at most (wheels_natives.cpp kGatedPerFrame), and each
+  // tick empties the slots. (Here, not in Aboard.reds: the game's scripts
+  // write a fixed array's element in their own object alone.)
+  public func Refused(vehicle: EntityID) -> Void {
+    let i = 0;
+    while i < 4 {
+      if !EntityID.IsDefined(this.m_aboardGoes[i]) || this.m_aboardGoes[i] == vehicle {
+        this.m_aboardGoes[i] = vehicle;
+        return;
+      }
+      i += 1;
+    }
+    TandemDegraded.Fallback("car left behind", "more than four vehicles refused at their last moment between two ticks: one stays");
+  }
+
+  public func AskRefusedAgain() -> Void {
+    let i = 0;
+    while i < 4 {
+      if EntityID.IsDefined(this.m_aboardGoes[i]) {
+        this.DeleteLater(this.m_aboardGoes[i]);
+        this.m_aboardGoes[i] = EntityID.FromHash(0ul);
+      }
+      i += 1;
+    }
+  }
+
+  public func ForgetRefused() -> Void {
+    let i = 0;
+    while i < 4 {
+      this.m_aboardGoes[i] = EntityID.FromHash(0ul);
+      i += 1;
+    }
+  }
 
   private func TickDeleting() -> Void {
     if ArraySize(this.m_deleting) == 0 {

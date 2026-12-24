@@ -69,7 +69,11 @@ public class TandemVmTestAboard {
     let body = GameInstance.GetDynamicEntitySystem().GetEntity(car);
     TandemVmAssert(!TandemEntities.DeleteNow(body), "nor at the last moment, our V in it since");
     TandemVmEqualInt(TandemVmGetInt("deleted"), 0, "not deleted");
-    TandemVmAssert(system.m_aboardGoes[0] == car, "asked again by the tick");
+    TandemVmEqualInt(system.VmTestRefused(), 1, "kept for the tick");
+    TandemVmAssert(!TandemEntities.DeleteNow(body), "refused again");
+    TandemVmEqualInt(system.VmTestRefused(), 1, "kept once");
+    TandemAboard.Tick(system);
+    TandemVmEqualInt(system.VmTestRefused(), 0, "asked again by the tick");
     TandemEntities.Delete(EntityID.FromHash(8804ul));
   }
 
@@ -205,4 +209,17 @@ public class TandemVmTestAboard {
     mounting.vmOurs = EntityID.FromHash(8804ul);
     TandemVmAssert(TandemAboard.Holds(system, EntityID.FromHash(8804ul)), "a car it sits in is held");
   }
+}
+
+@addMethod(TandemSystem)
+public func VmTestRefused() -> Int32 {
+  let count = 0;
+  let i = 0;
+  while i < 4 {
+    if EntityID.IsDefined(this.m_aboardGoes[i]) {
+      count += 1;
+    }
+    i += 1;
+  }
+  return count;
 }

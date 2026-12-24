@@ -108,7 +108,7 @@ public abstract class TandemEntities {
   public static func DeleteNow(entity: ref<Entity>) -> Bool {
     let system = TandemSystem.Of(GetGameInstance());
     if IsDefined(system) && IsDefined(entity) && TandemAboard.Anyone(system, entity.GetEntityID()) {
-      TandemAboard.AskAgain(system, entity.GetEntityID());
+      system.Refused(entity.GetEntityID());
       return false;
     }
     return IsDefined(entity) && GameInstance.GetDynamicEntitySystem().DeleteEntity(entity.GetEntityID());

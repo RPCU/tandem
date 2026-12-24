@@ -45,21 +45,6 @@ public abstract class TandemAboard {
     return TandemAboard.Holds(system, vehicle) || TandemSeats.PuppetIn(system, vehicle);
   }
 
-  // The plugin's frame: a deletion refused at its last moment, for the tick.
-  // No array is resized: the plugin serves four a frame at most
-  // (wheels_natives.cpp kGatedPerFrame), and each tick empties the slots.
-  public static func AskAgain(system: ref<TandemSystem>, vehicle: EntityID) -> Void {
-    let i = 0;
-    while i < 4 {
-      if !EntityID.IsDefined(system.m_aboardGoes[i]) || system.m_aboardGoes[i] == vehicle {
-        system.m_aboardGoes[i] = vehicle;
-        return;
-      }
-      i += 1;
-    }
-    TandemNative.LogDebug(s"aboard: no slot for \(EntityID.ToDebugString(vehicle)), refused at its last moment: it stays");
-  }
-
   // The partners' puppets out of it (Settle seats one again where its player
   // still sits).
   private static func PuppetsOut(system: ref<TandemSystem>, vehicle: EntityID) -> Void {
@@ -120,11 +105,7 @@ public abstract class TandemAboard {
   public static func Forget(system: ref<TandemSystem>) -> Void {
     let none = EntityID.FromHash(0ul);
     system.m_aboardIn = none;
-    let i = 0;
-    while i < 4 {
-      system.m_aboardGoes[i] = none;
-      i += 1;
-    }
+    system.ForgetRefused();
     system.m_aboardLostAt = 0.0;
     system.m_aboardLostSteps = 0;
   }
@@ -135,15 +116,7 @@ public abstract class TandemAboard {
   // then by its state put back.
   public static func Tick(system: ref<TandemSystem>) -> Void {
     // (whether or not there is a V: the slots are the plugin's next frame's)
-    // A deletion refused at its last moment (TandemEntities.DeleteNow).
-    let i = 0;
-    while i < 4 {
-      if EntityID.IsDefined(system.m_aboardGoes[i]) {
-        system.DeleteLater(system.m_aboardGoes[i]);
-        system.m_aboardGoes[i] = EntityID.FromHash(0ul);
-      }
-      i += 1;
-    }
+    system.AskRefusedAgain();
     let game = system.GetGameInstance();
     let player = GetPlayer(game);
     if !IsDefined(player) {
