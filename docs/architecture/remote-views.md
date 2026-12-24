@@ -173,6 +173,14 @@ eyes`. The look is a thin ray: 2 cm over a head it finds nothing, as on
   ([`vehicle-combat.md`](vehicle-combat.md), "Quickhacks from the
   passenger's seat"). The quickhack's own range and line of sight are native and
   unmeasured.
+- **The partner's own body is no target** while the picture is its eyes':
+  the camera stands just ahead of its eyes, yet its puppet came first on the
+  look's ray (`GetLookAtObject`, seen in two takes; why was not measured). `Optics.reds` `LeaveOut` takes that puppet alone out of our V's
+  look, as the game does a camera's own body (`AddIgnoredLookAtEntity`,
+  §13.414), each frame by its entity (a puppet made anew too), from the
+  camera live to the look's end; `ResolveCurrentTarget` keeps the scanner's
+  word off it as off our ride (`TandemOptics.BodyOf`). Our own eyes find the
+  partner, a third player's puppet is found as ever. Not run in game yet.
 - Not shared: the partner's HUD (its scanner's panels, its mappins): what
   we see tagged is what our own scanner tags in the picture, and the
   partner's tags that reach us anyway over the link (`comms.md`).
@@ -217,6 +225,9 @@ their activities. Script only: the game's reads, the log and HUD words
   alone, paced, through the host, stopped with the look or the link),
   `tests/referee_test.cpp` (`optics.unwatched`, `authority.not-linked`),
   `tests/budget_test.cpp` ("through the host's optics").
+- Scripts: `tests/scripts/SeatHacks.reds` `TestOptics*` (the panel's target
+  kept, the partner's own body passed, `optics hack`'s target at most 1.5 s
+  old and of this view).
 - The mock player: `--activity remote` (a camera's view 20 m off its V);
   `--optics-look N` (through player N's eyes; its own view to whoever
   looks; with no state of its own, `--mode idle`, its eyes 2 m from the

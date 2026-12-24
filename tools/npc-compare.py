@@ -92,8 +92,9 @@ def flat(a, b):
 
 def shows(row):
     """Shown on this game: a body that is alive (or knocked down), not held
-    out of sight."""
-    return row is not None and row["pos"] is not None and row["state"] in ("alive", "down", "loading")
+    out of sight. "waits": a rider out of sight until its turn for its seat
+    (Npcs.reds WaitUnseen, seconds), counted as there."""
+    return row is not None and row["pos"] is not None and row["state"] in ("alive", "down", "loading", "waits")
 
 
 def why_not(row, shared, owner_side):
