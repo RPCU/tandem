@@ -1069,7 +1069,9 @@ public class TandemTraffic {
   // says. Its proxy's body before (put off by OwnNear, or come before ours)
   // retired. True when ours leaves the share.
   private func TakesPair(car: ref<TandemCar>, body: ref<VehicleObject>, owns: Bool) -> Bool {
-    if !IsDefined(body) || owns {
+    // (Never one a player got into: it is that player's car, wherever the
+    // other's of its spot was driven.)
+    if !IsDefined(body) || owns || car.claimed || ArrayContains(this.m_taken, car.body) {
       return false;
     }
     let here = body.GetWorldPosition();
@@ -1096,7 +1098,7 @@ public class TandemTraffic {
     for vehicle in this.m_live {
       if IsDefined(vehicle) && vehicle.GetRecordID() == car.record {
         let id = vehicle.GetEntityID();
-        let free = !IsDefined(this.FindBody(id)) && !ArrayContains(this.m_taken, id) && !entities.IsManaged(id) && !vehicle.IsPlayerMounted();
+        let free = !IsDefined(this.FindBody(id)) && !ArrayContains(this.m_taken, id) && !entities.IsManaged(id) && this.StandsParked(vehicle, id);
         let there = vehicle.GetWorldPosition();
         let body = TandemTraffic.Body(this.m_game, id);
         if free && IsDefined(body) && TandemTrafficRules.AdoptsOwn(this.ApartOf(car, there, at), car.claimed, (car.flags & 1) != 0) {
@@ -1126,7 +1128,7 @@ public class TandemTraffic {
   // it is that car.
   private func TakesOver(vehicle: ref<VehicleObject>, id: EntityID) -> Bool {
     let entities = GameInstance.GetDynamicEntitySystem();
-    if entities.IsManaged(id) || ArrayContains(this.m_taken, id) || vehicle.IsPlayerMounted() {
+    if entities.IsManaged(id) || ArrayContains(this.m_taken, id) || !this.StandsParked(vehicle, id) {
       return false;
     }
     let there = vehicle.GetWorldPosition();
@@ -1146,6 +1148,14 @@ public class TandemTraffic {
     return false;
   }
 
+  // A vehicle of our world that stands parked: nobody at its wheel, still,
+  // not in a lane of the traffic's (one passing a parked car of its record
+  // is no copy of it).
+  private func StandsParked(vehicle: ref<VehicleObject>, id: EntityID) -> Bool {
+    let laned = vehicle.IsCrowdVehicle() && !vehicle.IsVehicleParked();
+    return !laned && !vehicle.IsPlayerMounted() && !VehicleComponent.HasActiveDriverMounted(this.m_game, id) && Vector4.Length(vehicle.GetLinearVelocity()) < 0.5;
+  }
+
   // Its body is none of our world's: one we spawned, here or on its way (one
   // we run must be here), or none yet.
   private func GivesWay(car: ref<TandemCar>, body: ref<VehicleObject>) -> Bool {
@@ -1155,13 +1165,16 @@ public class TandemTraffic {
 
   private func TakeOver(car: ref<TandemCar>, vehicle: ref<VehicleObject>, old: ref<VehicleObject>) -> Void {
     if car.mine {
-      // Where it stands now, if it was moved.
-      if Vector4.Distance(vehicle.GetWorldPosition(), old.GetWorldPosition()) > 0.5 {
-        TandemVehicles.Teleport(this.m_game, vehicle, old.GetWorldPosition(), Quaternion.ToEulerAngles(old.GetWorldOrientation()));
-      }
+      let at = old.GetWorldPosition();
+      let turn = old.GetWorldOrientation();
       this.Unyield(car);
       car.body = vehicle.GetEntityID();
+      // The spawned one first: two bodies in one place collide and burn.
       TandemEntities.Delete(old.GetEntityID());
+      // Where it stands now, if it was moved.
+      if Vector4.Distance(vehicle.GetWorldPosition(), at) > 0.5 {
+        TandemVehicles.Teleport(this.m_game, vehicle, at, Quaternion.ToEulerAngles(turn));
+      }
     } else {
       this.TakeAsBody(car, vehicle);
     }

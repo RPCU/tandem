@@ -1099,6 +1099,50 @@ public class VmAv extends AVObject {
     TandemVmEqualStr(TandemVmGetStr("street"), "", "not announced as another car");
   }
 
+  // A car of its record passing a parked one, or in a lane beside it, is no
+  // copy of it.
+  public static func TestAPassingCarIsNotTaken() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let copy = VmScene.Car(8831ul, t"Vehicle.Test", new Vector4(20.0, 0.0, 0.0, 1.0));
+    let car = VmTraffic.Car(5u, copy, 1, 1.0);
+    car.record = t"Vehicle.Test";
+    car.x = 20.0;
+    traffic.VmTestAdd(car);
+    let passing = VmTraffic.World(8832ul, new Vector4(21.0, 0.0, 0.0, 1.0));
+    TandemVmSetNative(passing, "velocity", ToVariant(new Vector4(0.0, 6.0, 0.0, 0.0)));
+    TandemVmAssert(!traffic.VmTestTakesOver(passing), "it drives by");
+    let laned = VmTraffic.World(8833ul, new Vector4(21.0, 0.0, 0.0, 1.0));
+    laned.vmCrowd = true;
+    TandemVmAssert(!traffic.VmTestTakesOver(laned), "it waits in its lane");
+    TandemVmAssert(car.body == copy.GetEntityID(), "the parked one as it was");
+  }
+
+  // Our V in its own copy of a car a partner drove off with: it stays our
+  // V's, though the two were parked at one spot.
+  public static func TestOurVsCarIsNoPair() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    TandemVmSetInt("notOurArea", 1);
+    let ours = VmTraffic.Ours(1u, 8841ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    ours.spot = TandemTrafficRules.SpotId(20.0, 0.0, 0.0);
+    let theirs = VmTraffic.Car(2u, VmScene.Car(8842ul, t"Vehicle.Test", new Vector4(300.0, 0.0, 0.0, 1.0)), 0, 1.0);
+    theirs.record = t"Vehicle.Test";
+    theirs.x = 300.0;
+    theirs.spot = ours.spot;
+    traffic.VmTestAdd(ours);
+    traffic.VmTestAdd(theirs);
+    traffic.VmTestTaken(ours.body);
+    traffic.VmTestShare(system);
+    TandemVmAssert(theirs.body == EntityID.FromHash(8842ul), "theirs keeps its body");
+  }
+
   // One we run on a body we spawned (taken over from a player that left),
   // whole: our own copy takes its place, still ours; one that is hurt keeps
   // the body that shows it.
@@ -1119,6 +1163,11 @@ public class VmAv extends AVObject {
     TandemVmAssert(traffic.VmTestTakesOver(own), "a whole one takes ours");
     TandemVmAssert(car.body == own.GetEntityID() && car.mine, "our own body, ours still");
   }
+}
+
+@addMethod(TandemTraffic)
+public func VmTestTaken(body: EntityID) -> Void {
+  ArrayPush(this.m_taken, body);
 }
 
 @addMethod(TandemTraffic)
