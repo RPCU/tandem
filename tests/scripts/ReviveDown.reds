@@ -135,7 +135,10 @@ public class TandemVmTestReviveDown {
     TandemVmSetStr("pause", "");
     TandemVmSetStr("fallback", "");
     TandemVmEqualStr(revive.VmTestDownedPoses(100.0), "kept theirs", "just down");
-    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "her pose may still come");
+    revive.VmTestDownedPoses(100.8);
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no body of hers here: nothing stands, nothing said");
+    let puppet = VmScene.Npc(9502ul, t"Character.Puppet", new Vector4(1.0, 0.0, 0.0, 1.0));
+    (TandemVmGet("system:TandemSystem") as VmTandemSystem).Puppet(2u, puppet);
     TandemVmEqualStr(revive.VmTestDownedPoses(101.0), "kept theirs", "none came: it stands");
     TandemVmEqualStr(TandemVmGetStr("pause"), "", "her stream never paused");
     TandemVmAssert(!revive.LiesInOurSpot(2u), "her hands untouched");

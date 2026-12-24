@@ -538,12 +538,15 @@ public class TandemRevive {
       let down = this.DownBody(downedPlayer, life);
       if IsDefined(down) {
         let want = TandemReviveRules.DownedPose(downedPlayer, life, TDBID.IsValid(TandemNative.RemoteSeatVehicle(downedPlayer)), this.m_now - down.since, down.lies);
+        let body = this.PuppetOf(downedPlayer) as ScriptedPuppet;
         if want != 0ul && !this.m_testLie {
           want = 0ul;
-          this.StandsDown(down);
+          // (No body of theirs here: nothing stands.)
+          if IsDefined(body) {
+            this.StandsDown(down);
+          }
         }
         this.LiesInOurs(down, want != 0ul);
-        let body = this.PuppetOf(downedPlayer) as ScriptedPuppet;
         if IsDefined(body) {
           // Its hands first (Rearm), half a second at most.
           if want != 0ul && down.spot.state == 0 && this.m_now - down.liesAt < 0.5 && TandemRevive.HandsFull(body) {

@@ -4,7 +4,7 @@ ensure host
 # (The mock player sends our own V's pose back, upright: its puppet lies in a
 # workspot 2 s after its fall. This run passed: the choice becomes the default.)
 allow_fallback 'downed pose'
-peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --ahead 2 --body female --go-down 18
+peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --ahead 5 --body female --go-down 18
 expect 'joined \(player [0-9]+' 20
 # An earlier scenario's revive must not make this fall an "out" (300 s cooldown).
 cmd revive fresh
@@ -23,23 +23,30 @@ expect "revive: tandem-peer.s puppet lies down in a workspot" 8
 expect 'player [0-9]+: holds none / none \(true\)' 5
 expect 'revive: downed puppet [0-9]+ in workspot' 5
 pause 3 # settle: it has lain down before the picture
-# The game's own hold prompt on the body, "[Hold F] Revive" with its ring, our
-# V turned to it. To look at: the partner lies, no gun beside it.
+# From 5 m, nothing of ours before it. To look at: the partner lies on the
+# ground, dressed, head and arms there, no gun beside it.
 aim_at_partner ours tandem-peer
-pause 2 # settle: the screenshot shows the game's hold prompt on the body
-shot revive-lies-down
+pause 1 # settle: the view still before the picture
+shot revive-lies-far
 body_lies 'down'
 body_kept 'lying'
-cmd revive hold
-expect 'revive: reviving tandem-peer \(test hold\)' 5
+# Beside it: the game's own prompt on the lying body, "[Hold F] Revive".
+cmd prompts face
+expect 'prompts face: our V [0-9.]+ m from player [0-9]+.s puppet' 5
+aim_at_partner ours tandem-peer
+pause 2 # settle: the prompt drawn before the picture
+shot revive-lies-prompt
+query path prompt
+expect_value "$path" '~' '^game shown layer on active true shown true choice revive '
+# The real key (33: F) held on it, past the 10 s.
+$game hold 13 33 >/dev/null &
+expect 'prompts: revive pressed on tandem-peer: the game.s choice event' 5
+expect 'revive: reviving tandem-peer.?$' 5
 # Our V kneels (the game's own crouch) while it holds the revive.
 expect 'revive: our V kneels at the revive' 5
 expect_peer 'player 1 starts reviving us' 5
 # To look at: the partner's entry, "REVIVING N S", light and larger, clear of
 # its name and distance; no name or distance under the marker at the edge.
-# (The hold's command puts our V beside the body, its heading kept: turned to
-# the body again, so that the picture shows it lying all through the revive.)
-aim_at_partner ours tandem-peer
 texts_apart name time
 shot revive-lies-reviving
 body_lies 'while revived'
