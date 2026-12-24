@@ -360,10 +360,24 @@ tandem puppet]
   draws of twelve, `pair-arms` 17:33); a gun and fists too, until the next
   `Held` put the hands right (`pair-hand-grip` 2026-12-21), though not every
   time (fists, `pair-arms` 17:33:03: not seen). [2.51-tested]
-- **The arms**: the puppet's own arms controller
-  (`gameuiCharacterCustomizationArmCyberwareController`) listens to the
-  puppet's own slots, not to our V's, and changes nothing while none of its
-  weapon and arm slots has an item. [2.51-offline]
+- **The holstered arms** (`RightArm`: `Items.HolsteredFists`, or the
+  cyberware's `holsteredItem`, entity `holstered_arms`): the item shows its
+  `appearanceName`'s group of the customization (`holstered_default`: the
+  arms, nails and personal link; `holstered_mantis`…). Taken out, it takes
+  those appearances off the body, a look's same ones too. `pair-arms` 19:36
+  with the two weapon slots alone left out: a partner with a launcher in its
+  look showed 11 parts beside our plain arms, 3 (its launcher's) as our V
+  drew, its nails and link gone with ours; one with plain arms, none at all.
+  [2.51-tested] for the parts, [2.51-offline] for the groups
+- **The arms controller** (`gameuiCharacterCustomizationArmCyberwareController`)
+  reads the body's own `WeaponRight`, `WeaponLeft` and `RightArm`: only items
+  whose record `isCustomizable` (arm cyberware and holstered arms, no gun)
+  and the visual tag `hide_ArmCyberware`; with none there it changes nothing.
+  [2.51-offline]
+- **A body that copies nothing**: the game has records for it
+  (`Character.TPP_Player_Cutscene_No_Impostor_Male`). Ours keep the template
+  and leave out all the slots of `Character.Player_Puppet_Base` (23): the
+  woman's no-impostor template differs elsewhere. On a puppet: [unverified]
 
 ### 13.516 The meshes of a V's head, by component name and class (2026-12-24, every option of both creators read offline, up to four appearances of each `.app`; two puppets' logs)
 
