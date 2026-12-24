@@ -22,7 +22,6 @@ public abstract class VmStubsVRecord {
 
   // (A trade's sides: Trade.reds, nothing on them unless its test says so.)
 
-
   public static func TandemStory_CarryWords() -> array<Uint64> {
     let none: array<Uint64>;
     return none;
