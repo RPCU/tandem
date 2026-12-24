@@ -1810,7 +1810,8 @@ void Referee::CheckSequence(p::PlayerId from, const p::Message &message) {
   // unreliable); the same number again is a repeat.
   // A moving car's last state said again whole, stamp and all, a while
   // after: its driver's game is frozen (netcode::FrozenWatch). Sooner, it is
-  // a double send, which the others would take for a freeze.
+  // a double send, which the others would take for a freeze; later, one that
+  // never ended (a save's load said the old car for 13 s).
   if (const auto *vehicle = std::get_if<p::VehicleState>(&message)) {
     constexpr auto kSoonest = netcode::FrozenWatch::kAfterUs - 50'000;
     auto &[said, saidUs] = m_carSaid[vehicle->player];
@@ -1818,7 +1819,8 @@ void Referee::CheckSequence(p::PlayerId from, const p::Message &message) {
       const auto &v = vehicle->velocity;
       const auto age =
           m_hostNowUs > vehicle->timeUs ? m_hostNowUs - vehicle->timeUs : m_nowUs - saidUs;
-      if (std::hypot(v.x, v.y, v.z) > netcode::FrozenWatch::kMovingMs && age >= kSoonest)
+      if (std::hypot(v.x, v.y, v.z) > netcode::FrozenWatch::kMovingMs && age >= kSoonest &&
+          age <= netcode::FrozenWatch::kLatestUs)
         return;
     } else {
       said = *vehicle;

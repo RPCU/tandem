@@ -2,10 +2,14 @@
 # shellcheck shell=bash disable=SC2317
 ensure host
 at test-field
-peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body female --link ask
+peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --ahead 3 --body female --link ask
 expect 'joined \(player [0-9]+' 20
 expect 'comms: link with tandem-peer: 1 -> 3' 20
 expect 'puppet [0-9]+: controller handed to the engine' 30
+# 3 m ahead of our V, standing still (--ahead). The turn is the staging's; a
+# ping of anything but the partner after it is the key's fault.
+aim_at_partner ours tandem-peer
+staged
 mark
 # (As the key outside the scanner, on what V looks at.)
 cmd comms ping
@@ -21,6 +25,7 @@ reject 'comms: link with tandem-peer: 3 ->'
 cmd phone call tandem-peer
 expect 'comms: hanging up on tandem-peer \(link was 3\)' 10
 expect 'comms: link with tandem-peer: 3 -> 2' 10
+aim_at_partner ours tandem-peer
 cmd comms ping
 expect 'comms: the ping key on tandem-peer \(link 2\): a call' 5
 expect 'comms: link with tandem-peer: 2 -> 3' 10

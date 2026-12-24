@@ -160,7 +160,9 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   **Inside the picture**: a mark the game holds at an edge
   (`isCurrentlyClamped`) shows the distance alone under its icon, as the
   game's quest marks do: the game leaves no more room, and a name ran out of
-  the frame (markers-film, 2026-12-24). In the open the name goes before the
+  the frame (markers-film, 2026-12-24). A partner's shows its icon alone
+  there while the party list gives their arrow and distance
+  (`EntrySaysWhere`); a ping always keeps its distance. In the open the name goes before the
   distance only where the whole line fits (`presence::LabelNamed`, core: the
   mark's place projected, a letter's share of the frame, wide letters twice);
   a ping's label the same. The nameplate's line near a side is moved inwards
@@ -315,7 +317,8 @@ of each arm, drawn and holstered.
   character controller with gravity and collisions) is not known: the
   health line (`puppet N: … m from target, …, <placement>, K teleports`)
   and the `teleport #` lines tell. To check in game:
-  `tandem-peer join <game> --mode course` (scenario `movement-course`),
+  `tandem-peer join <game> --mode course` (scenario `movement-course`; dead
+  stops: `--stops`, `movement-stops`),
   then `--save-path` a real jump/ladder/swim session and replay it with
   `--mode path`. Since built elsewhere: elevators (each V carried by its
   own game's cabin, the cabins leaving together: `devices.md`,

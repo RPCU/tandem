@@ -7,6 +7,8 @@
 // puppet is sampled four times a second for 12 s and the closest logged.
 // With the puppet an obstacle (Body.reds MakeObstacle) the NPC goes around
 // it as around our own V; without, it walks through it (0 m).
+// "npc walkpast N": NPC N we run instead, one handed to us too
+// (pair-guest-menus: a walker the partner's game runs).
 public class TandemPathTest extends DelayCallback {
   private let m_game: GameInstance;
   private let m_npc: wref<ScriptedPuppet>;
@@ -16,7 +18,7 @@ public class TandemPathTest extends DelayCallback {
   private let m_left: Int32;
 
   public static func Command(game: GameInstance, command: String) -> Bool {
-    if !Equals(command, "npc walkpast") {
+    if !StrBeginsWith(command, "npc walkpast") {
       return false;
     }
     let system = TandemSystem.Of(game);
@@ -26,6 +28,11 @@ public class TandemPathTest extends DelayCallback {
       if !IsDefined(npc) && IsDefined(candidate) && !candidate.IsDead() {
         npc = candidate;
       }
+    }
+    let named = Cast<Uint32>(StringToInt(StrAfterFirst(command, "walkpast "), 0));
+    if named != 0u {
+      let npcs = IsDefined(system) ? system.NpcsSync() : null;
+      npc = IsDefined(npcs) && npcs.Owns(named) ? GameInstance.FindEntityByID(game, npcs.EntityOfNpc(named)) as ScriptedPuppet : null;
     }
     if !IsDefined(system) || !IsDefined(npc) {
       TandemNative.Log("npc walkpast: no test NPC (npc spawn) or no session");

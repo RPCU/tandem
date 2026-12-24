@@ -456,7 +456,10 @@ regression`): every scenario marked `# regression` (passed in game,
   10 MB, the stream goes on, and a mark counted in the new file pointed at
   the copy's old lines, which answered the next check. The game takes a
   command every frame (`System.reds` `HandleCommand`; was twice a second)
-  and `tools/game.sh cmd` sees it taken within 0.05 s (was 0.25 s).
+  and `tools/game.sh cmd` sees it taken within 0.05 s (was 0.25 s): by the
+  log's `command: …` line, said as the game thread takes it (`cmd_fn`). The
+  file gone says nothing: a thread of the plugin's takes it, frozen game or
+  not.
   **Not yet run in game** (2026-11-29). A check on a log is
   `since | has ARGS` (`grep -q ARGS` that reads to the end), never
   `| grep -q`: under `pipefail`, a first match more than 64 KiB before the
@@ -611,7 +614,8 @@ helps:
 
 - `staged` in a scenario, once each V stands where it should and the target
   is there (`stands ours|partner SPOT [METRES] [DEGREES]` reads a V's place
-  back): a failure before it is `STAGING FAILED` (not passed, and told from
+  back; `aim_at_partner ours|partner [NAME]` turns a V's view to the other's
+  chest, within 3 degrees): a failure before it is `STAGING FAILED` (not passed, and told from
   the test's; a start, a reset or a join that fails is always `FAILED`: our
   mod does those), and its seconds are not the test's.
 - `at` and `pat` make a teleport that did not hold again, twice at most (the
@@ -716,6 +720,7 @@ read):
 | `mounted [player N \| puppet]` | `RECORD SLOT ENTITYHASH` of the vehicle our V (player N's puppet, the first remote player's) is mounted in (`MountingFacility`) |
 | `held [player N \| puppet]` | `RIGHT LEFT HOW`: the records in the right and left hand slots of our V (player N's puppet, the first remote player's; `none`: empty; `TransactionSystem`) and `dual` when the game dual wields them (our V: its state machine's `IsDualWielding`; a puppet: two weapons in hand, both tagged `DualWield`), else `single` |
 | `npc ID health` | a shared NPC's health, percent: our own NPC or our proxy |
+| `npc ID position` | where it stands here, our own or our proxy: X Y Z (2 decimals) |
 | `wanted` | our V's wanted level, 0..5 (`PreventionSystem.GetHeatStageAsInt`) |
 | `attitude group NAME` | `V a/b puppet c/d`: the group's relation to V's group / V's to it, then to the first puppet's group / its to it (`AttitudeSystem.GetAttitudeRelation`, the group table; 0 friendly, 1 neutral, 2 hostile) |
 | `attitude npc ID\|fresh\|nearest` | the same between agents (`GameObject.GetAttitudeBetween`), then the NPC's group: a shared NPC's id, the last NPC that came into the world beside a puppet, or the nearest to our V within 60 m |
@@ -1720,6 +1725,14 @@ off: …` line (`cmd engine` asked of a running game first) and fails when
 - The game is launched through the Steam already running in anya's Sway
   session (`steam steam://rungameid/1091500` with that session's
   environment). Read `red4ext/logs/tandem-*.log` for the outcome.
+- **`tools/ci-build.py [COMMIT] [--into WORKTREE]…`** puts CI's DLL (`.pdb`
+  too) and CI's `tandem-peer` of a pushed commit in a worktree, in about 70 s
+  (seconds when kept in `~/.cache/tandem/ci-builds`, the last 4): the mock
+  without debug information (7 MB for 1.5 GB) and with a loader NixOS has.
+  It refuses a mock of another `core` or `vendor` than the DLL's
+  (`tests/tools_ci_build.sh`). Prefer it to a build on the game machine
+  beside a game. CI keeps `core-build` one day. Then `TANDEM_PREBUILT=1`,
+  below.
 - `tools/remote.sh TASK…` runs a task on the game machine instead (more
   cores): it syncs the working tree to `~/.cache/tandem/src/<worktree>`
   there, runs the task in devenv in one of that machine's three build slots at low

@@ -1,4 +1,4 @@
-# A partner's world marker held at each edge of the picture: the distance alone under its icon, whole, as the game's own quest marks; in the open its long name before the distance; a still of each
+# A partner's world marker held at each edge of the picture: the distance alone under its icon, whole, as the game's own quest marks (the icon alone while the party list says it); in the open its long name before the distance; a still of each
 # shellcheck shell=bash disable=SC2317,SC2154
 # markers-film (rc-041f, 2026-12-24): held at the right edge, "tandem-peer 2"
 # ran out of the picture before its distance. Core's LabelNamed: no name on a
@@ -36,8 +36,17 @@ mark
 shot markers-edges-open
 cmd markers distance
 expect "markers distance: player [0-9]+'s world label \"$name  [0-9]+M\" = [0-9]+ m shown, .*: ok" 5
-# The partner off to the right, the left, above and below what our V sees.
+# Off to the right with the party list up, which says their arrow and
+# distance: the icon alone (looked at in the still).
 look right -30 4 1
+mark
+shot markers-edges-right-list
+cmd markers distance
+expect "markers distance: player [0-9]+'s world label .* m hidden, " 5
+# The list off: the distance under the icon, on each side.
+cmd coop set party_hud off
+expect 'setting: party_hud = off' 10
+pause 1 # settle: the label with the list gone
 held right
 look left 30 4 1
 held left
@@ -53,6 +62,8 @@ cmd comms ping
 expect 'comms: showing ping [0-9]+ of ' 5
 look ping-right -30 4 1
 shot markers-edges-ping
+cmd coop set party_hud on
+expect 'setting: party_hud = on' 10
 look open-again 0 25 1
 mark
 cmd markers distance

@@ -135,6 +135,8 @@
 # game's registry (tools/game.sh degraded) holds no state and no fallback the
 # scenario did not declare, and the game told the mock player of none
 # (`degraded: player N's game runs without: …` in its log).
+# And the game still plays at the end, unless the scenario itself stops it or
+# leaves to the main menu: one that died after the last line awaited passed.
 # A failed check stops the scenario and keeps the evidence under
 # .cache/scenarios/NAME-TIME/: the game's log since the start, the mock
 # player's log, a screenshot and, when the game thread went silent, every
@@ -163,7 +165,7 @@ game=tools/game.sh
 host=${GAME_HOST:-anya}
 # Which game: instance, dir, port, cache (the local folder of its mock
 # players' logs), scoped (stop only its own mock players).
-instance='' dir='' port='' cache='' scoped='' run_log=''
+instance='' dir='' port='' cache='' scoped='' run_log='' cmd_fn=''
 where=$($game where) || exit 2
 eval "$where"
 export GAME_DIR=$dir TANDEM_PEER_OF=$instance
@@ -658,21 +660,42 @@ peer2() {
 # instance's, tools/instance.sh port), which the mock player's arguments
 # already follow: the game's lines and commands too.
 game_port=$port
+# since | picked "coop pick …": the last such pick did something: the menu
+# closed, or went to another page than the one it was taken on. (That one is
+# the last page said, or the one the menu closed with, "closed (page X)",
+# and comes back on. Neither in these lines: the first page after the pick
+# may be the same one built again, so it says nothing.)
+picked() {
+  awk -v want="] command: $1" '
+    index($0, want) { taken = 1; done = 0; next }
+    match($0, /main menu closed \(page [a-z]+/) { if (taken) done = 1; else page = substr($0, RSTART + 23, RLENGTH - 23); next }
+    match($0, /main menu page [a-z]+:/) {
+      now = substr($0, RSTART + 15, RLENGTH - 16)
+      if (taken && page != "" && now != page) done = 1
+      page = now
+    }
+    END { exit !(taken && done) }'
+}
 cmd() {
   local text="$*"
   text=${text//27450/$game_port}
   $game cmd "$text" >/dev/null && return 0
   # On the main menu (menu_up), 2.51 closes the menu for its title screen
   # a moment after it first shows, its page kept (Coop.reds OnUninitialize,
-  # "coop: main menu closed"; coop-arrive-load 2026-12-16): the command is
-  # taken back, the menu brought up again (its page restored), and, once it
-  # has read its saves again (a pick taken while it reads them loads
-  # nothing: coop-campaign-open), sent again.
+  # "coop: main menu closed"; coop-arrive-load 2026-12-16): the menu is
+  # brought up again (its page restored). The command waits in the plugin,
+  # first in, first out: it has run by the time menu_up's own is taken. Sent
+  # again only for a pick that did nothing (one taken while the menu reads
+  # its saves loads nothing: coop-campaign-open), once they are read: a
+  # second one would pick on the page the first one opened.
   if [ -n "$on_menu" ]; then
-    note "the title screen came back over the main menu: the command again after a Space"
-    remote "rm -f '$dir/red4ext/plugins/tandem/tandem.cmd'"
+    note "the title screen came back over the main menu: the command waits for it, after a Space"
     menu_up
+    case $text in 'coop pick '*) ;; *) return 0 ;; esac
     pause 3 # settle: the menu's saves read again
+    synced
+    if since | picked "$text"; then return 0; fi
+    note "the pick did nothing (the menu was reading its saves): once more"
     $game cmd "$text" >/dev/null && return 0
   fi
   fail "command not taken: $text"
@@ -1129,10 +1152,15 @@ answer_choices() {
 # only while a command is not taken (Space on the menu itself would pick).
 on_menu=''
 menu_up() {
-  local i f="$dir/red4ext/plugins/tandem/tandem.cmd"
+  local i
+  # 2.51 opens a first main menu under the loading screen and closes it for
+  # its title screen 3 to 4.5 s later (ten starts of ten, 2026-12-24): a
+  # command taken by that one was lost with it (coop-menu-walk). Waited for,
+  # 10 s at most (Load Begone shows no title screen).
+  [ -n "$on_menu" ] || await 'coop: main menu closed' 10 >/dev/null || true
   on_menu=1
   for i in 1 2 3 4 5 6; do
-    printf 'coop status\n' | remote "cat > '$f.new' && mv -f '$f.new' '$f'; for i in \$(seq 1 100); do [ -e '$f' ] || exit 0; sleep 0.05; done; exit 1" && return 0
+    echo 'coop status' | remote "$cmd_fn cd '$dir' && tandem_cmd 100" && return 0
     note "the title screen holds the main menu: Space ($i)"
     $game key 57 >/dev/null 2>&1 || true
     sleep 3
@@ -1810,11 +1838,22 @@ own_world_allowed() {
   [ "$own_world_ours" = 1 ] || [ "$own_world_partner" = 1 ] || return 0
   args+=(--allow 'host world')
 }
+# leaves_the_game FILE: it stops the game or goes to the main menu, itself or
+# in a scenario it sources. (`cmd exit check` and `… dry` leave nothing.)
+leaves_the_game() {
+  local from
+  sed '/^[[:space:]]*#/d' "$1" | has -E '[$]game stop|cmd exit (menu|desktop)( anyway)?[[:space:]]*$|menu_up' && return 0
+  from=$(sed -nE 's/^[[:space:]]*(source|\.) (tools\/scenarios\/[^ ]+).*/\2/p' "$1" | head -1)
+  [ -n "$from" ] && [ -f "$from" ] && leaves_the_game "$from"
+}
 no_silent_fallback() {
   local args=() id output status=0
   # (A scenario that ends out of the game, in the main menu or with the game
-  # stopped, has no registry to ask.)
+  # stopped, has no registry to ask. In any other the game died after the
+  # last line it waited for: that was a pass.)
   if ! $game healthy >/dev/null 2>&1; then
+    leaves_the_game "$scenario_file" ||
+      fail "the game no longer plays at the scenario's end, and nothing in it stops the game or leaves to the menu: it crashed, closed or hangs"
     echo "  the game is not playing: its registry of what it runs without was not read"
     return 0
   fi
@@ -2454,6 +2493,62 @@ stands() {
     printf "%s %.1f m off, turned %.0f degrees away", (d <= m && t <= deg) ? "ok" : "no", d, t }')
   [ "${_st_said%% *}" = ok ] || fail "staging: $1 V does not stand at $2: ${_st_said#* } (it is at $_st_at)"
   echo "  ok ($1): stands at $2: ${_st_said#* }"
+}
+# aim_at_partner ours|partner [NAME]: that V's view turned to the chest of
+# NAME's V on its screen (`comms aim`, the game's own look-at; none named:
+# the first), asked again until it is within 3 degrees, 10 s at most. The
+# line says how far off, and what the game then says V looks at. The other V
+# must stand still: a mock player in front needs `--ahead` (it steps 2 m to
+# each side without: comms-ping-partner pinged a place 74 m off, 2026-12-24).
+aim_at_partner() {
+  local _aim_who=$1 _aim_start=$SECONDS _aim_from _aim_line='' _aim_off='' _aim_say=cmd _aim_log=since _aim_sync=synced
+  shift
+  if [ "$_aim_who" = partner ]; then _aim_say=pcmd _aim_log=psince _aim_sync=psynced; fi
+  while ((SECONDS - _aim_start < 10)); do
+    $_aim_sync
+    _aim_from=$($_aim_log | grep -cF 'comms aim: ' || true)
+    $_aim_say comms aim "$@"
+    _aim_line=''
+    while [ -z "$_aim_line" ] && ((SECONDS - _aim_start < 10)); do
+      _aim_line=$($_aim_log | grep -F 'comms aim: ' | sed -n "$((_aim_from + 1))p" || true)
+      [ -n "$_aim_line" ] || sleep 0.2
+    done
+    _aim_line=${_aim_line%$'\r'}
+    _aim_off=$(sed -nE 's/.*chest ([0-9.]+) degrees off.*/\1/p' <<<"$_aim_line")
+    if [ -n "$_aim_off" ] && awk -v off="$_aim_off" 'BEGIN { exit !(off <= 3) }'; then
+      echo "  ok ($_aim_who): ${_aim_line#*comms aim: }"
+      return 0
+    fi
+    sleep 0.3
+  done
+  fail "staging: $_aim_who V did not turn to the other V within 10 s: ${_aim_line#*comms aim: }"
+}
+# texts_apart NAME...: our texts on the HUD as they are drawn (`test query hud
+# rects`: the down line, "bar", and the party list's), before a picture of
+# them: each NAME there, each wider and higher than 0, no two over each other
+# (revive-countdown 2026-12-24: three lines on one spot, passed until a person
+# looked). A NAME is the start of a rectangle's: "time" for "time2".
+texts_apart() {
+  local _ta_rects='' _ta_said
+  query _ta_rects hud rects
+  _ta_said=$(awk -v rects="$_ta_rects" -v names="$*" 'BEGIN {
+    n = split(rects, r, "|"); if (rects == "none") n = 0
+    for (i = 1; i <= n; i++) {
+      split(r[i], p, " "); name[i] = p[1]; l[i] = p[2]; t[i] = p[3]; e[i] = p[4]; b[i] = p[5]
+      if (e[i] - l[i] < 2 || b[i] - t[i] < 2) { print name[i] " has no size"; exit }
+    }
+    k = split(names, want, " ")
+    for (j = 1; j <= k; j++) {
+      found = 0
+      for (i = 1; i <= n; i++) if (index(name[i], want[j]) == 1) found = 1
+      if (!found) { print want[j] " is not on screen"; exit }
+    }
+    for (i = 1; i < n; i++) for (j = i + 1; j <= n; j++)
+      if (l[i] < e[j] - 1 && l[j] < e[i] - 1 && t[i] < b[j] - 1 && t[j] < b[i] - 1) { print name[i] " lies over " name[j]; exit }
+    print "ok"
+  }')
+  [ "$_ta_said" = ok ] || fail "the HUD's texts: $_ta_said ($_ta_rects)"
+  echo "  ok: the HUD's texts apart: $_ta_rects"
 }
 # pwalk TO [PACE]: the partner's V walks on foot from where it stands to TO
 # (a fixture or "X Y Z [YAW]"), as a player comes in: along the game's own
