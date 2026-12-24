@@ -92,13 +92,18 @@ float MoveStep(float step);
 // In our slow motion the step is the world's (6.5 ms a 33 ms frame at 0.2)
 // while a partner's car moves by real time, so it reads 5 times its speed:
 // past 20 m/s at 0.2, every frame (register L3). `seconds` lengthened to
-// `distance` over kMoveSpeedCap when the move would reach it, else
-// returned as is (bit for bit; the fastest frame of the slow-motion ride
-// of 2026-12-23 17:10, 18.6 m/s at 0.2, read 92.9 m/s). The cap stays under
-// the engine's 100 m/s by what our read of where the body is may differ from
-// the engine's own.
+// `distance` over kMoveSpeedCap when the move would reach it over
+// `seconds` but not over `realStep` (the engine's undilated step: the
+// car's own speed is under the cap, only the world's slow step reads it
+// over); else returned as is, bit for bit: every move under the cap (the
+// fastest frame of the slow-motion ride of 2026-12-23 17:10, 18.6 m/s at
+// 0.2, read 92.9 m/s), and a jump in normal time (3.2 to 8 m in a frame,
+// under moves::kSnap), put at rest as before rather than hitting whatever
+// it touches at 95 m/s (a51c22's review). `realStep` unknown (0): as is.
+// The cap stays under the engine's 100 m/s by what our read of where the
+// body is may differ from the engine's own.
 inline constexpr float kMoveSpeedCap = 95.0f;
-float MoveSeconds(float seconds, float distance);
+float MoveSeconds(float seconds, float distance, float realStep);
 // Why it is teleported: 0 its first placement, 1 the path off, 2 it does not
 // follow, 3 not held yet, 4 too far.
 std::int32_t SnapReason(bool first, bool kinematic, bool teleportOnly, bool hold, bool held);

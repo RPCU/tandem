@@ -282,8 +282,12 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     read at 100 m/s or more puts the body at rest there (research
     §13.155): past 20 m/s at 0.2, every frame. The step is lengthened to
     keep the move at 95 m/s (`moves::MoveSeconds`, in `MoveVehicle`, from
-    where the rigid body is), unchanged below (the slow-motion ride of
-    2026-12-23 17:10 peaked at 92.9 m/s).
+    where the rigid body is) when only the world's slow step reads it over
+    (over the engine's undilated step, `engine::EngineStep`, it is under);
+    unchanged otherwise: below (the slow-motion ride of 2026-12-23 17:10
+    peaked at 92.9 m/s), and a jump in normal time, put at rest as before.
+    The body is put at its target whatever the step (the transform is
+    written in both branches, research §13.155): only its velocity changes.
   - **A body that does not follow** (asked 5 cm or more and not a fifth of
     the way there a frame later, while more than 0.3 m from its place:
     `moves::kStallGap`; nearer, it follows, a body 0.06 m off was given up

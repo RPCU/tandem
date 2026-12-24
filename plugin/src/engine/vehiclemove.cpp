@@ -33,7 +33,9 @@
 #include <RED4ext/RED4ext.hpp>
 
 #include "../log.hpp"
+#include "../runtime.hpp"
 #include "access.hpp"
+#include "ride_frame.hpp"
 #include "tandem/moves.hpp"
 #include "vehiclemove.hpp"
 
@@ -282,7 +284,10 @@ bool MoveVehicle(RED4ext::ent::Entity *entity, float x, float y, float z, float 
     float at[3]{};
     if (ReadNear(rigid + kBodyTransform, target, at) != '-') {
       const float dx = x - at[0], dy = y - at[1], dz = z - at[2];
-      seconds = moves::MoveSeconds(seconds, std::sqrt(dx * dx + dy * dy + dz * dz));
+      float real = 0.f;
+      if (!EngineStep(real, Runtime::Get().EngineFrame()))
+        real = 0.f;
+      seconds = moves::MoveSeconds(seconds, std::sqrt(dx * dx + dy * dy + dz * dz), real);
     }
   }
   LeaveTraffic(entity, base);
