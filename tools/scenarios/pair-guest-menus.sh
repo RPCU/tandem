@@ -1,10 +1,11 @@
-# Two games, the partner's (a guest's) phone and map slow nothing we see: its car drives on with our V aboard, and a walker its game runs walks on
+# Two games: nobody's phone, wheel or map slows or stops anything the other sees (the guest's car with our V aboard and a walker its game runs, then our car with the guest's V aboard); a pause menu, ours or the guest's, stops both games
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # time.md, "Menus". Each menu's slow motion is asked as the game asks it
 # (`time menu wheel`: the phone's and the wheels' profile; `map`: its stop),
-# without the screen. What we read is our own game's: where the car and the
-# walker are here, before and after.
+# without the screen. What we read is the other game's: where the car and the
+# walker are there, before and after. The pause menu is the real one, by its
+# key.
 ensure host
 partner_join
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
@@ -13,24 +14,43 @@ metres() {
   awk -v a="$1" -v b="$2" 'BEGIN { split(a, p, " "); split(b, q, " ")
     printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }'
 }
-# held MENU SECONDS LEAST car|walker: under the partner's MENU, its car or its
-# walker goes LEAST metres or more here in 2 s, and its world keeps its speed.
+# held partner|ours MENU SECONDS LEAST car|walker: under that player's MENU, its
+# car or its walker goes LEAST metres or more on the other game in 2 s, and
+# its own world keeps its speed.
 held() {
-  local menu=$1 seconds=$2 least=$3 what=$4 before='' after='' far
+  local who=$1 menu=$2 seconds=$3 least=$4 what=$5 before='' after='' far
+  local say=pcmd says=expect_partner read=query hears=reject player=$pid whose="the partner's"
+  if [ "$who" = ours ]; then say=cmd says=expect read=pquery hears=reject_partner player=1 whose=our; fi
+  mark
   pmark
-  pcmd time menu "$menu" "$seconds"
-  expect_partner 'would slow the shared world: (refused|unset), no menu slows it' 5
-  if [ "$what" = car ]; then query before car player "$pid"; else query before npc "$npc" position; fi
+  $say time menu "$menu" "$seconds"
+  # (That its slow motion was unset is logged once a session a menu.)
+  $says "time: test menu $menu for " 5
+  if [ "$what" = car ]; then $read before car player "$player"; else $read before npc "$npc" position; fi
   pause 2 # settle: the two seconds the way is measured over (time-based)
-  if [ "$what" = car ]; then query after car player "$pid"; else query after npc "$npc" position; fi
-  [ "$before" != none ] && [ "$after" != none ] || fail "the partner's $what is not in our world"
+  if [ "$what" = car ]; then $read after car player "$player"; else $read after npc "$npc" position; fi
+  [ "$before" != none ] && [ "$after" != none ] || fail "$whose $what is not in the other game's world"
   far=$(metres "$before" "$after")
-  note "under the partner's $menu its $what went $far m in about 2 s"
+  note "under $whose $menu, $whose $what went $far m in about 2 s"
   awk -v f="$far" -v l="$least" 'BEGIN { exit !(f >= l) }' ||
-    fail "the partner's $what stood still or crawled under its $menu: $far m ($least at least)"
-  expect_partner 'time: world speed (0\.9[0-9]|1\.0)[0-9]* over the test' 5
-  expect_partner 'time: test menu over' "$((seconds + 3))"
+    fail "$whose $what stood still or crawled under $whose $menu: $far m ($least at least)"
+  $says 'time: world speed (0\.9[0-9]|1\.0)[0-9]* over the test' 5
+  $says 'time: test menu over' "$((seconds + 3))"
+  # A menu is no time bubble for the other either.
+  $hears "time: player $player abilities [1-9]"
+  reject 'watchdog: game thread silent'
+  reject_partner 'watchdog: game thread silent'
 }
+# ---- a scan is no menu: its bubble holds while a wheel or the phone opens ----
+mark
+pmark
+pcmd time scan 0.25 15
+expect "time: player $pid abilities 8 " 5
+pcmd time menu wheel 3
+expect_partner 'time: test menu wheel for ' 5
+expect_partner 'time: test menu over' 6
+reject "time: player $pid abilities 0 "
+expect "time: player $pid abilities 0 " 20
 # ---- a walker the partner's game runs ----
 cmd god on
 pcmd god on
@@ -55,8 +75,8 @@ pmark
 pcmd npc walkpast "$npc"
 expect_partner 'npc walkpast: our NPC sent [0-9.]+ m through player [0-9]+.s body' 10
 pause 3 # settle: it is on its way before the first measure (no line says so)
-held map 5 1.5 walker
-held wheel 5 1.5 walker
+held partner map 5 1.5 walker
+held partner wheel 5 1.5 walker
 cmd npc spawn clear
 # ---- its car, our V aboard ----
 take_car partner
@@ -71,12 +91,52 @@ for menu in map wheel; do
   pgame pilot run tools/pilot/routines/car-throttle.pilot >"$out/pilot-partner-$menu.log" 2>&1 &
   driver=$!
   pause 4 # settle: the car up to its speed before the menu (time-based)
-  held "$menu" 4 8 car
+  held partner "$menu" 4 8 car
   wait "$driver" || note "the partner's drive: $(tail -1 "$out/pilot-partner-$menu.log")"
 done
+# ---- our car, the partner's V aboard ----
+cmd vehicle unride
+expect 'vehicle ride: out' 10
+{
+  echo 'limit 20'
+  echo 'needs veh == 1'
+  echo 'act exit'
+  echo 'until veh == 0 timeout 12'
+} >"$out/partner-out.pilot"
+pgame pilot run "$out/partner-out.pilot" >"$out/pilot-partner-out.log" 2>&1 ||
+  fail "the partner's V did not get out ($out/pilot-partner-out.log)"
+take_car
+await_pvalue pdriver '~' ' seat_front_left ' 30 mounted player 1
+mark
+pmark
+pcmd vehicle ride
+expect_partner "vehicle ride: in player 1's car, seat seat_(front_right|back_left|back_right)" 10
+await_value seated '~' ' seat_(front_right|back_left|back_right) ' 15 mounted player "$pid"
+for menu in map wheel; do
+  $game pilot run tools/pilot/routines/car-throttle.pilot >"$out/pilot-ours-$menu.log" 2>&1 &
+  driver=$!
+  pause 4 # settle: the car up to its speed before the menu (time-based)
+  held ours "$menu" 4 8 car
+  wait "$driver" || note "our drive: $(tail -1 "$out/pilot-ours-$menu.log")"
+done
+# ---- the pause menu alone stops both games ----
+mark
+pmark
+$game key 1 >/dev/null
+expect 'pause: our pause menu opened, pausing everyone' 10
+expect_partner 'pause: world paused \(1 player' 10
+$game key 1 >/dev/null
+expect 'pause: our pause menu closed' 10
+expect_partner 'pause: world resumed' 10
+mark
+pmark
+pgame key 1 >/dev/null
+expect_partner 'pause: our pause menu opened, pausing everyone' 10
+expect 'pause: world paused \(1 player' 10
+pgame key 1 >/dev/null
+expect_partner 'pause: our pause menu closed' 10
+expect 'pause: world resumed' 10
 cmd god off
 pcmd god off
-# A menu is no time bubble for the others either.
-reject "time: player $pid abilities [1-9]"
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

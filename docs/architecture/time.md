@@ -128,6 +128,11 @@ on its remote view|V at X Y Z`.
     handler's `PauseGame`): unpaused at once, unless a player is in their
     pause menu (the co-op pause holds then, `Pause.reds`).
 
+  A scan is no menu: the scanner sets `focusMode` by itself, not through a
+  profile, and the wheels' and the hub's reasons are others (`radial`,
+  `hubMenu`, `vehicleRadioMenu` in 2.51's TweakDB), so its bubble holds while
+  one of them opens.
+
   Kept: the time-skip wheel (`TimeSkip`: a skip is asked of
   everyone, `activities.md`) and the breach's dive (`NetworkBreach`: a
   listener waits for its end, `research/coop-time.md` §8 question 6). A
