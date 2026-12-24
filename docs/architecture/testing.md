@@ -636,8 +636,10 @@ helps:
   (`STAGING FAILED`), never a pass; after a miss it is a failure all the
   same. Count the occasion, never the effect: 0 "nodes switched" would call a
   fault of the mod the staging's, so the effect has an `expect` of its own
-  (no occasion: no verdict; an occasion without the effect: a failure). A
-  pass without one
+  (no occasion: no verdict; an occasion without the effect: a failure). Nor
+  count what our own command says as it asks for a thing the game shows:
+  "1 tutorial shown" was said with no popup up (2026-12-24). Wait for the
+  game's own sign of it, then count. A pass without one
   says "its subject is not counted". (2026-12-24: one passed on 0 switched,
   one on a blocked view.) `task scenarios:check` warns about a scenario
   without it; `tools/scenarios-happened.known` holds the older ones and only
@@ -663,6 +665,14 @@ helps:
 - The partner of a two-game scenario leaves, is reset and goes to the test
   field while our game resets (`partner_early`), so its join arrives at once;
   anything not done there is done as before in `partner_join`.
+- The mock player must be of the DLL's build (`mock_fits`, before the first
+  mock starts): the version in `build/linux/peer/tandem-peer` against the
+  game log's `tandem VERSION loaded`. Refused, `STAGING FAILED` with both
+  versions, when `core/` or `vendor/` differs between the two commits, when
+  `peer/` does and the mock's is not the later, or when a commit is not
+  known here; a difference in scripts, docs or `plugin/` alone passes.
+  Changes built before their commit do not show. `# mock of another build`
+  in a scenario turns it off.
 - `tests/tools_scenario.sh` runs these steps on folders that answer as
   games do: CI's job "harness (stand-in games)", when `tools/` or it
   changed. Only there: elsewhere it refuses before it starts anything (exit
@@ -684,6 +694,14 @@ with no limit. `# harness: TRAP: why` on or above the line keeps one that
 is right; `tools/scenarios-traps.known` holds the older ones and only
 shrinks. `pnear` names the other device of the kind that stayed the
 nearest when it fails.
+
+**Was it ever said?** (`tools/scenarios-seen.py [NAME…|--all]`, warnings
+only, in `task scenarios:check` for the scenarios a branch changes): the
+awaited lines (`expect…`, `await…`) that none of the logs kept on this machine
+holds (`.cache/scenarios/*/*.log` of every worktree). New, or never said: read
+the source line that says it before a run in game rests on it. What was found
+stays found (`~/.cache/tandem/lines-seen.json`); CI keeps no logs and runs the
+tool's test alone.
 
 **Log patterns** (`tools/scenarios-patterns.py`, in `task scenarios:check`
 and CI): a reworded log line leaves its scenarios waiting for a
@@ -757,6 +775,7 @@ read):
 | `fact NAME` | the quest fact's value (`QuestsSystem`, 0: never set) |
 | `journal PATH [CLASS]` | the entry's state (`JournalManager`: `Inactive`, `Active`, `Succeeded`…) |
 | `position` | our V's X Y Z |
+| `vstate` | our V's vehicle state (`gamePSMVehicle`: 0 on foot, 1 driving, 3 a passenger, 2 and 6 seated combat) |
 | `mounted [player N \| puppet]` | `RECORD SLOT ENTITYHASH` of the vehicle our V (player N's puppet, the first remote player's) is mounted in (`MountingFacility`) |
 | `held [player N \| puppet]` | `RIGHT LEFT HOW`: the records in the right and left hand slots of our V (player N's puppet, the first remote player's; `none`: empty; `TransactionSystem`) and `dual` when the game dual wields them (our V: its state machine's `IsDualWielding`; a puppet: two weapons in hand, both tagged `DualWield`), else `single` |
 | `npc ID health` | a shared NPC's health, percent: our own NPC or our proxy |

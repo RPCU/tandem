@@ -196,6 +196,11 @@ public class VmItemRecord extends Item_Record {
     return this.vmType;
   }
 
+  public func ItemCategory() -> wref<ItemCategory_Record> {
+    let none: wref<ItemCategory_Record>;
+    return none;
+  }
+
   public func TagsContains(item: CName) -> Bool {
     return false;
   }
@@ -309,6 +314,16 @@ public class VmTradeGear extends gameItemData {
     return Equals(type, gamedataStatType.Quality) ? this.vmTier : 0.0;
   }
 
+  public func GetUsedSlotsOnItem(out usedSlots: array<TweakDBID>) -> Void {
+    if TDBID.IsValid(this.vmPart) {
+      ArrayPush(usedSlots, t"AttachmentSlots.Scope");
+    }
+  }
+
+  public func HasPartInSlot(slotID: TweakDBID) -> Bool {
+    return TDBID.IsValid(this.vmPart);
+  }
+
   public func GetItemParts(out parts: array<InnerItemData>) -> Bool {
     let none: InnerItemData;
     if TDBID.IsValid(this.vmPart) {
@@ -341,7 +356,7 @@ public func VmTestReceive(side: Int32) -> Int32 {
 
 public abstract class TandemVmTestTradeBag {
   public static func IsUnique(record: TweakDBID) -> Bool {
-    return record == t"Items.VmPistol" || record == t"Items.VmJacket";
+    return record == t"Items.VmPistol" || record == t"Items.VmJacket" || record == t"Items.VmSight";
   }
 
   public static func Line(side: Int32, index: Int32) -> ref<VmTradeLine> {
