@@ -506,6 +506,11 @@ jobs:
         run: python3 tools/scenarios-check.py
 
       # task scenarios:check
+      - name: The soak's log watches
+        if: ${{ !cancelled() }}
+        run: tests/tools_soak_watch.sh
+
+      # task scenarios:check
       - name: Scenarios and harness free of the traps already met
         if: ${{ !cancelled() }}
         run: python3 tools/scenarios-traps.py
