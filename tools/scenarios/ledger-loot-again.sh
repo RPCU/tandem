@@ -18,14 +18,14 @@ expect "ledger: placed npc .* died in player 1's game" 15
 at kabuki-market
 expect 'ledger: a body for placed npc .* \((dead|knocked out) [0-9.]+ s ago, player 1.s\) at' 20
 await_report 13 'ledger: .* 1 bodies shown \(1 laid so far\)' ledger
-sleep 6 # its loot rolled and counted (WatchLoot, from 1 s after its fall)
+pause 6 # settle: its loot rolled and counted, from 1 s after its fall (WatchLoot; no line says it)
 reject 'ledger: the body of placed npc .* was looted here'
 at vik-clinic
 await_report 13 'ledger: .* 0 bodies shown' ledger
 mark
 at kabuki-market
 expect 'ledger: a body for placed npc .* \((dead|knocked out) [0-9.]+ s ago, player 1.s\) at' 20
-sleep 6
+pause 6 # settle: its loot rolled and counted, from 1 s after its fall (WatchLoot; no line says it)
 cmd ledger take
 expect 'ledger: take: the body of placed npc .* held [1-9][0-9]* thing' 5
 expect 'ledger: the body of placed npc .* was looted here' 5

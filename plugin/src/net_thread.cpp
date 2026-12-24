@@ -31,6 +31,7 @@
 #include "tandem/play.hpp"
 #include "tandem/recorder.hpp"
 #include "tandem/report.hpp"
+#include "tandem/session_rules.hpp"
 #include "tandem/trace.hpp"
 #include "tandem/traffic.hpp"
 
@@ -186,6 +187,8 @@ struct NetThread::Impl {
       return "time skip";
     case proto::kEpochFrozen:
       return "back from a standstill";
+    case proto::kEpochMoved:
+      return "moved far by the game";
     default:
       return "join";
     }
@@ -586,8 +589,11 @@ struct NetThread::Impl {
       endpoint->SetLocalActivity(*lastActivity);
     if (lastVitals)
       endpoint->SetLocalVitals(*lastVitals);
-    if (lastPresence)
-      endpoint->SetLocalPresence(*lastPresence);
+    // (Through the mark below: a session that begins behind a loading screen.)
+    presence::LoadingMark loadingMark;
+    bool loadingSaid = false;
+    if (const auto presence = loadingMark.Step(lastPresence, false, net::NowUs()))
+      endpoint->SetLocalPresence(*presence);
     if (lastStatusVisuals)
       endpoint->SetLocalStatusVisuals(*lastStatusVisuals);
     // Comms: whom we share tags with, and our waypoint, from the start.
@@ -622,6 +628,8 @@ struct NetThread::Impl {
     auto lastTrafficUs = net::NowUs();
     auto nextStatus = std::chrono::steady_clock::now() + 500ms;
     bool ended = false;
+    sessionrules::OwnStall ownStall;
+    std::vector<proto::PlayerId> silentSaid;
     // Our game announced or removed NPCs of its own: the owners the scripts
     // read change with them.
     bool announced = false;
@@ -1559,6 +1567,19 @@ struct NetThread::Impl {
       if (street && !ended)
         ShareStreet(runtime, *endpoint);
       summary.peakPlayers = std::max(summary.peakPlayers, endpoint->Players().size());
+      // Who gives no sign (the party entry's "Waiting for signal...").
+      if (auto silent = !ended && ownStall.Judges(net::NowUs()) ? endpoint->SilentPlayers()
+                                                                : std::vector<proto::PlayerId>{};
+          silent != silentSaid) {
+        for (const auto player : silent)
+          if (!std::ranges::contains(silentSaid, player))
+            log::Info("player {} silent: nothing from its connection for 3 s", player);
+        for (const auto player : silentSaid)
+          if (!std::ranges::contains(silent, player))
+            log::Info("player {} no longer silent", player);
+        silentSaid = silent;
+        runtime.SetRemoteSilent(std::move(silent));
+      }
       // Events dropped because a queue was full (the game was not taking
       // them: a stall, a loading screen): a fallback of the catalogue, never
       // a log line alone; a guest whose game missed the session's word on
@@ -2159,8 +2180,16 @@ struct NetThread::Impl {
       }
       for (const auto &revive : runtime.TakeLocalRevives())
         endpoint->SendRevive(revive);
-      if (auto presence = PresenceState::Get().TakeLocal()) {
-        lastPresence = *presence;
+      auto ourPresence = PresenceState::Get().TakeLocal();
+      if (ourPresence)
+        lastPresence = *ourPresence;
+      const auto passUs = net::NowUs();
+      if (auto presence =
+              loadingMark.Step(std::move(ourPresence), runtime.LoadingShown(passUs), passUs)) {
+        const bool loading = (presence->flags & proto::kPresenceLoading) != 0;
+        if (loading != std::exchange(loadingSaid, loading))
+          log::Info("our V {} for the others",
+                    loading ? "behind a loading screen" : "out of its loading screen");
         endpoint->SetLocalPresence(*presence);
       }
       for (const auto &cue : PresenceState::Get().TakeLocalCues())
@@ -2300,6 +2329,8 @@ struct NetThread::Impl {
     runtime.ForgetClock();
     // Nobody in this session pauses us any more; its code is gone.
     runtime.SetRemotePaused({});
+    // (A last pass may have written it after Runtime::Stop cleared it.)
+    runtime.SetRemoteSilent({});
     runtime.ClearRemoteElsewhere();
     Activities::Get().EndSession();
     runtime.SetRelay("", "");

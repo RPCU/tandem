@@ -331,6 +331,8 @@ found through this table, each number once.
 | 13.463 | A handle field written from two threads: the engine's store is not atomic, both writers release the old value; `TargetShootComponent.m_weaponRecord`, rewritten for each shot of a different gun; too rare to explain the record destroyed on 2026-12-23 | `re.md` |
 | 13.453 | A struct temporary given to a native's `script_ref` (`EntityID.ToHash(npc.GetEntityID())`) reads another value: one constant for 39 NPCs in game; a local is read right (AsRef takes the frame's last lvalue address over the temporary's buffer) | `re.md` |
 | 13.454 | A seated puppet's own graph puts its WeaponRight bone 0.42 m off its hand (the slot follows the bone, the item its slot; on foot 0.08 m); V's shadow arms rest on the door in a seat's combat while its own arms aim | `animation.md` |
+| 13.460 | The pictures a phone contact can show: any `UIIcon` record; the phone's atlases have no picture of V, the wardrobe's person outline is one | `ui.md` |
+| 13.464 | Which sounds have a place (`eventsmetadata.json`, `maxAttenuation`): no `ui_*` a mark uses, the quickhacks' own 50 m | `presence.md` |
 | 13.461 | A map marker asked for while the mappin system's queue (4096 requests) is full is dropped although it gets an id; an unregister too; `GetMappin` a second later tells | `ui.md` |
 | 13.462 | The glamdoc's arm style is a customization option (in V's look); its two colours are the renderer's, one pair for the scene | `appearance.md` |
 | 13.470 | The world's collision offline: `worldCookedCollisionNode` groups, shapes in one PhysX geometry cache, terrain height fields; ground heights within 3 cm of where V settled at 78 of 122 places | `re.md` |

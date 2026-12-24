@@ -481,6 +481,20 @@ entityID, isActive}` (`:203110`). The only script caller is the drop
   time with a name and an avatar is a contact the call UI draws.
   [2.5-verified] (Ghidra; in game: `phone-holocall-ring`, to run)
 
+### 13.460 The pictures a phone contact can show (2026-12-24, the game's archives and TweakDB of 2.51)
+
+- A contact's picture is a `UIIcon` record by id (`avatarID`, §13.163):
+  `InkImageUtils.RequestSetImage` takes any, not only `PhoneAvatars.*`.
+  [2.51-static]
+- `base\gameplay\gui\common\icons\avatars\avatars0.inkatlas` to `avatars2`:
+  one part per contact, all named after the story's people, brands or signs
+  (`ncpd`, `betting`, `restricted`, `unknown`…); none for V, of either body.
+  [2.51-static]
+- `UIIcon.WardrobeOutfitSilhouette` (its record, `atlasPartName` and
+  `atlasResourcePath` are in 2.51's TweakDB): what the wardrobe puts in an
+  outfit's slot (`UpdateIcon`, an item's empty image). Its look at a
+  caller's size: [to-see].
+
 ### 13.461 A map marker asked for while the mappin queue is full is lost, with an id (2026-12-24, the 2.50 and 2.51 exes read with capstone, not run)
 
 - **One queue for every request**: `MappinSystem.RegisterMappin`,

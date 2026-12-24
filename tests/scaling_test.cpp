@@ -278,3 +278,51 @@ TEST_CASE("stealth scaling: our V's visible object, the game's value as the base
   CHECK_FALSE(CheckOurSeen(0.9f, 1.f, true, false).miss);
   CHECK_FALSE(CheckOurSeen(0.9f, std::numeric_limits<float>::quiet_NaN(), false, false).miss);
 }
+
+TEST_CASE("the settings page: a multiplier as it is written") {
+  CHECK(scaling::Times(100) == "x1.0");
+  CHECK(scaling::Times(160) == "x1.6");
+  CHECK(scaling::Times(165) == "x1.65");
+  CHECK(scaling::Times(105) == "x1.05");
+  CHECK(scaling::Times(1000) == "x10.0");
+}
+
+TEST_CASE("the settings page: enemy health for two, three and four players") {
+  const scaling::Rule rule{.on = true};
+  CHECK(scaling::HealthPercent(rule, 1) == 100);
+  CHECK(scaling::HealthPercent(rule, 2) == 160);
+  CHECK(scaling::HealthPercent(rule, 3) == 220);
+  CHECK(scaling::HealthPercent(rule, 4) == 280);
+  CHECK(scaling::HealthPercent({.on = false}, 3) == 100);
+  // Every value tandem.ini may hold shows to the percent the wire carries.
+  for (int percent = 0; percent <= 250; ++percent)
+    CHECK(scaling::HealthPercent({.on = true, .health = static_cast<float>(percent) / 100.f}, 2) ==
+          100 + percent);
+}
+
+TEST_CASE("the settings page: enemy health, a tenth at a time") {
+  // Up from x1.0 to the top, every tenth once, then round to x1.0; down the
+  // same way, stopping there.
+  scaling::Rule rule{.on = false};
+  for (int percent = 110; percent <= scaling::kTopStep; percent += 10) {
+    rule = scaling::HealthStep(rule, true, true);
+    CHECK(rule.on);
+    CHECK(scaling::HealthPercent(rule, 2) == percent);
+  }
+  CHECK(scaling::HealthPercent(scaling::HealthStep(rule, true, false), 2) == scaling::kTopStep);
+  CHECK_FALSE(scaling::HealthStep(rule, true, true).on);
+  for (int percent = scaling::kTopStep - 10; percent >= 100; percent -= 10) {
+    rule = scaling::HealthStep(rule, false, false);
+    CHECK(scaling::HealthPercent(rule, 2) == percent);
+  }
+  CHECK_FALSE(rule.on);
+  CHECK_FALSE(scaling::HealthStep(rule, false, true).on);
+  // Between two steps: the next one, either way.
+  const scaling::Rule between{.on = true, .health = 0.65f};
+  CHECK(scaling::HealthPercent(scaling::HealthStep(between, true, false), 2) == 170);
+  CHECK(scaling::HealthPercent(scaling::HealthStep(between, false, false), 2) == 160);
+  // Above the top, written by hand: it stays, or comes down to a step.
+  const scaling::Rule above{.on = true, .health = 2.15f};
+  CHECK(scaling::HealthPercent(scaling::HealthStep(above, true, false), 2) == 315);
+  CHECK(scaling::HealthPercent(scaling::HealthStep(above, false, false), 2) == 310);
+}

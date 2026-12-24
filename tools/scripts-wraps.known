@@ -35,6 +35,7 @@ CerberusComponent.OnAIEvent 9b32e7548e32 2.51
 CerberusDetectionCombat.Check 44bc9a03948d 2.51
 CerberusDetectionOpticalCamo.Check 58a709fff03a 2.51
 CerberusRangedKillTask.Activate c7c31bb6bbbe 2.51
+ConsumeAction.ProcessPermanentFood f107dc79657d 2.51
 DamageSystem.CalculateSourceModifiers 107b142cc24a 2.51
 DamageSystem.CalculateTargetModifiers 9bfd524c3763 2.51
 DamageSystem.CheckForQuickExit 91c55995755d 2.51
@@ -186,6 +187,7 @@ PauseMenuBackgroundGameController.OnInitialize 91f5b2bed5ac 2.51
 PauseMenuBackgroundGameController.OnUninitialize feead28f8a05 2.51
 PauseMenuGameController.HandlePressToQuickSaveGame 27243b50cf26 2.51
 PauseMenuGameController.HandlePressToSaveGame f76e210eb45a 2.51
+PauseMenuGameController.OnGlobalRelease 287de1010dd2 2.51
 PauseMenuGameController.OnInitialize c7ce70bd5dce 2.51
 PauseMenuGameController.OnMenuItemActivated 7e9bb13eae73 2.51
 PauseMenuGameController.OnSetMenuEventDispatcher 979d8d680975 2.51
@@ -256,6 +258,7 @@ ScriptedPuppet.OnAccessPointMiniGameStatus c6409b4bf6ea 2.51
 ScriptedPuppet.OnHackTargetEvent 105938c60574 2.51
 ScriptedPuppet.OnInteractionActivated 54c70e8d05af 2.51
 ScriptedPuppet.OnInteractionUsed 814c9da79921 2.51
+ScriptedPuppet.OnScanningLookAtEvent 75b084065441 2.51
 ScriptedPuppet.OnUploadProgressStateChanged 631e233db9a2 2.51
 ScriptedPuppet.OnWorkspotFinishedEvent a38d3a5858e2 2.51
 ScriptedPuppet.OnWorkspotStartedEvent 16ee9d6baf22 2.51
