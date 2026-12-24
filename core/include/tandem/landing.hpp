@@ -68,7 +68,10 @@ inline constexpr float kFloorMetres = kDropMetres + kLevelMetres; // a floor und
 // Under the ground the trace found by more than this, falling: through it
 // (a floor that came while our V was 0.1 to 2.5 m under the spot ended the
 // guard, and our V fell on below it unwatched: the C++ review of
-// 2026-12-23, 14 to 155 of 201 arrival moments lost at 30 fps).
+// 2026-12-23, 14 to 155 of 201 arrival moments lost at 30 fps). Falling
+// under it by less: no decision, traced again next tick (ending the guard
+// there lost a V the engine does not lift onto the floor: CI 2026-12-24,
+// 15 to 44 of 201 at 20 to 120 fps).
 inline constexpr float kUnderMetres = 0.1f;
 inline constexpr float kGroundMetres = 500.f; // the trace's reach under a spot
 inline constexpr float kFallMetres = 45.f;    // a fall again after a put-back on found ground
