@@ -1102,6 +1102,76 @@ public class TandemVmTestTraffic {
     TandemVmAssert(car.body == copy.GetEntityID(), "the parked one as it was");
   }
 
+  // One of our crowd's we took out of our world (another game runs the
+  // street there), or gone while our list still holds it, is nobody's body:
+  // taken, that car had none until the next check.
+  public static func TestOneOnItsWayOutIsNotTaken() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let copy = VmScene.Car(8871ul, t"Vehicle.Test", new Vector4(20.0, 0.0, 0.0, 1.0));
+    let car = VmTraffic.Car(5u, copy, 1, 1.0);
+    car.record = t"Vehicle.Test";
+    car.x = 20.0;
+    traffic.VmTestAdd(car);
+    let leaves = VmTraffic.World(8872ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    traffic.VmTestLeaving(leaves.GetEntityID());
+    TandemVmAssert(!traffic.VmTestTakesOver(leaves), "on its way out");
+    let gone = VmTraffic.World(8873ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    TandemVmRemove(gone);
+    TandemVmAssert(!traffic.VmTestTakesOver(gone), "gone already");
+    TandemVmAssert(car.body == copy.GetEntityID(), "it keeps its body");
+    // (overlap_despawn = ask: the engine may never take it away.)
+    let stays = VmTraffic.World(8874ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    traffic.VmTestAsked(stays.GetEntityID());
+    TandemVmAssert(traffic.VmTestTakesOver(stays), "asked to go, and still there: taken");
+  }
+
+  // Once it has left, its id is free: a car the crowd parks under it within
+  // the second is taken as any.
+  public static func TestTheIdOfOneThatLeftIsFree() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let copy = VmScene.Car(8891ul, t"Vehicle.Test", new Vector4(20.0, 0.0, 0.0, 1.0));
+    let car = VmTraffic.Car(5u, copy, 1, 1.0);
+    car.record = t"Vehicle.Test";
+    car.x = 20.0;
+    traffic.VmTestAdd(car);
+    let leaves = VmTraffic.World(8892ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    traffic.VmTestLeaving(leaves.GetEntityID());
+    traffic.VmTestDetached(leaves.GetEntityID());
+    let next = VmTraffic.World(8892ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    TandemVmAssert(traffic.VmTestTakesOver(next), "another car under that id");
+  }
+
+  // The same as that game announces its car (AdoptOwn), in 0.4.0 too.
+  public static func TestOneOnItsWayOutIsNotAdopted() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let at = new Vector4(20.0, 0.0, 0.0, 1.0);
+    let own = VmTraffic.World(8881ul, at);
+    traffic.VmTestLive(own);
+    let car = new TandemCar();
+    car.id = 6u;
+    car.record = t"Vehicle.Test";
+    car.flags = 1;
+    car.x = 20.0;
+    traffic.VmTestLeaving(own.GetEntityID());
+    TandemVmAssert(!traffic.VmTestAdopts(car, at), "on its way out");
+    let next = new TandemTraffic();
+    next.VmTestStart(10.0, 7u);
+    next.VmTestLive(own);
+    TandemVmAssert(next.VmTestAdopts(car, at), "one that stays is its body");
+  }
+
   // Our V in its own copy of a car a partner drove off with: it stays our
   // V's, though the two were parked at one spot.
   public static func TestOurVsCarIsNoPair() -> Void {
@@ -1163,6 +1233,26 @@ public class VmAv extends AVObject {
   public func IsDestroyed() -> Bool {
     return false;
   }
+}
+
+@addMethod(TandemTraffic)
+public func VmTestDetached(body: EntityID) -> Void {
+  this.Detached(body);
+}
+
+@addMethod(TandemTraffic)
+public func VmTestLeaving(body: EntityID) -> Void {
+  this.NoteLeaving(body);
+}
+
+@addMethod(TandemTraffic)
+public func VmTestAsked(body: EntityID) -> Void {
+  ArrayPush(this.m_despawnAsked, body);
+}
+
+@addMethod(TandemTraffic)
+public func VmTestAdopts(car: ref<TandemCar>, at: Vector4) -> Bool {
+  return this.AdoptOwn(car, at);
 }
 
 @addMethod(TandemTraffic)
