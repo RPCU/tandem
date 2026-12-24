@@ -143,12 +143,14 @@ Fix Restore(const Snapshot &target, const Snapshot &actual);
 // each copy given anew was one more bonus for good, up to seven times.
 struct Giving {
   bool begun{};
-  std::int32_t rounds{}; // begun so far
   std::map<ItemKey, std::int32_t> left;
 };
-// From this round of a giving on the boosts wait for no item any more (the
-// script makes 7): one that cannot be settled never costs the V a boost.
-constexpr std::int32_t kBoostsAnyway = 6;
+// The one slot whose item has a share in a boosted stat (VRecord.reds
+// OwnStats: Humanity, the cyberware capacity): gamedataEquipmentArea's
+// SystemReplacementCW, the capacity boosters'. In 2.51's TweakDB no other item,
+// mod or garment has a modifier of the Humanity stat. The number moves with
+// the game (36 on 2.50): held to its own by tests/scripts/VRecord.reds.
+constexpr std::int32_t kBoosterArea = 37;
 // `fix` (Restore of these two) held to that: a copy given once is never
 // given again, whatever the pack says (`Fix::again` counts them): one the
 // game used as it came is used that once.

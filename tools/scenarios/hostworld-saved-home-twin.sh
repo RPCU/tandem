@@ -33,6 +33,7 @@ expect_value "$ours_in" = "$ours"
 cmd trade own Items.Preset_Lexington_Default "$seed"
 expect 'trade: own Items.Preset_Lexington_Default seed [0-9]+: true' 10
 query guns_in item Items.Preset_Lexington_Default
+happened "$((guns_in - guns))" 'copy of our own gun gained beside it'
 expect_changed "$guns" "$guns_in" +1
 pause 14 # settle: the record written twice, each item's state read
 # The host goes: home by the join's save, the gains given, then saved.
