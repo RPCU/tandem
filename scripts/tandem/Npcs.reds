@@ -1552,7 +1552,7 @@ public class TandemNpcs {
   // behaviour runs on without the AI component, research npcs.md §13.154):
   // put at rest once more, said once a body.
   private func CheckCalm(held: ref<ScriptedPuppet>, id: EntityID) -> Void {
-    if held.IsDead() || ArrayContains(this.m_lentIds, id) || !NPCPuppet.IsInCombat(held) {
+    if held.IsDead() || ArrayContains(this.m_lentIds, id) || TandemVisibility.PlaysNow(held) || !NPCPuppet.IsInCombat(held) {
       return;
     }
     TandemProxies.Pacify(held);
@@ -1853,6 +1853,13 @@ public class TandemNpcs {
     let inScene = IsDefined(scenes) && scenes.IsEntityInScene(body.GetEntityID());
     let metres = Vector4.Distance(body.GetWorldPosition(), player.GetWorldPosition());
     return TandemNpcRules.Lend(false, inScene, metres, PlayerPuppet.GetSceneTier(player) >= 2, this.OwnerTalks(this.StandInNpc(body))) == 1;
+  }
+
+  // A partner's copy stands in for one of ours, where ours is.
+  public static func StoodInFor(game: GameInstance, body: ref<ScriptedPuppet>) -> Bool {
+    let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
+    let npcs = IsDefined(system) ? system.Npcs() : null;
+    return IsDefined(npcs) && npcs.StandInNpc(body) != 0u;
   }
 
   // The NPC of the proxy that stands in for one of ours (0: none).
