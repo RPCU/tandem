@@ -272,23 +272,27 @@ public class TandemVisibility {
     return false;
   }
 
-  // One of our own scenes has taken it since it was put out of the way: a
-  // quest that waits for its walk or its line would stand still for good. Its
-  // time runs again, and it may be lent to our V (Npcs.reds HeldInScene).
-  private func TakenByScene(absent: ref<TandemAbsentBody>, npc: ref<NPCPuppet>) -> Bool {
+  // A scene of ours holds it now: its time runs while it does (a quest that
+  // waits for its walk or its line would stand still for good), unseen as
+  // before, and is stopped again after. Never lent for it: any bark is a
+  // scene, and a ganger out of the way was back beside our V within 3 s
+  // (npc-absent-armed on round-4, 2026-12-24).
+  private func InScene(id: EntityID) -> Bool {
     let scenes = GameInstance.GetSceneSystem(this.m_game).GetScriptInterface();
-    if !IsDefined(scenes) || !scenes.IsEntityInScene(absent.id) {
-      return false;
+    return IsDefined(scenes) && scenes.IsEntityInScene(id);
+  }
+
+  private func KeepStill(absent: ref<TandemAbsentBody>, npc: ref<NPCPuppet>) -> Void {
+    if this.InScene(absent.id) {
+      if TandemVisibility.IsFrozen(npc) {
+        TandemVisibility.Thaw(npc);
+        TandemNative.LogDebug(s"visibility: npc \(EntityID.ToDebugString(absent.id)) out of the way is in a scene of ours: its time runs");
+      }
+      absent.at = npc.GetWorldPosition();
+    } else if !TandemVisibility.IsFrozen(npc) {
+      // (Its slowness ended by itself too, or a hit reaction's took its place.)
+      TandemVisibility.Freeze(npc);
     }
-    let system = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemSystem") as TandemSystem;
-    let npcs = IsDefined(system) ? system.Npcs() : null;
-    let lendable = IsDefined(npcs) && npcs.HeldInScene(npc);
-    let talks = npc.TandemInteractions();
-    if lendable && IsDefined(talks) {
-      talks.Toggle(true);
-    }
-    TandemNative.Log(s"visibility: npc \(EntityID.ToDebugString(absent.id)) out of the way is in a scene of ours now: its time runs\(lendable ? ", it may be lent to our V" : "")");
-    return true;
   }
 
   // One shown again a second ago: what of it is still switched off, once more;
@@ -812,7 +816,7 @@ public class TandemVisibility {
     let hit = viewed == best && IsDefined(part) ? s" by \(NameToString(part.GetName())) (\(NameToString(part.GetClassName())))" : "";
     let shots = this.m_testShots;
     this.m_testShots = 0;
-    TandemNative.Log(s"visibility: test: at \(at.X) \(at.Y) \(at.Z), \(bestAt) m off, state \(EnumInt(best.GetHighLevelStateFromBlackboard())), \(shots) shot(s) since, health \(health)\(best.HasIndividualTimeDilation(n"tandemAbsent") ? ", its time stopped" : ""), our V's view \(viewed == best ? "finds it" : "does not find it")\(hit), \(TandemVisibility.StillOn(best))");
+    TandemNative.Log(s"visibility: test: at \(at.X) \(at.Y) \(at.Z), \(bestAt) m off, state \(EnumInt(best.GetHighLevelStateFromBlackboard())), \(shots) shot(s) since, health \(health)\(best.HasIndividualTimeDilation(n"tandemAbsent") ? ", its time stopped" : "")\(this.InScene(best.GetEntityID()) ? ", in a scene" : ""), our V's view \(viewed == best ? "finds it" : "does not find it")\(hit), \(TandemVisibility.StillOn(best))");
   }
 
   // A mesh put on or streamed in later is drawn: each absent body hidden
@@ -833,16 +837,11 @@ public class TandemVisibility {
     let body = GameInstance.FindEntityByID(this.m_game, absent.id) as GameObject;
     if IsDefined(body) && absent.body == body {
       TandemElsewhere.HideBody(this.m_game, body, true);
-      this.PutBack(absent, body);
-      // (Its slowness ends by itself, or a hit reaction's takes its place.)
       let npc = body as NPCPuppet;
-      if absent.frozen && IsDefined(npc) && this.TakenByScene(absent, npc) {
-        absent.frozen = false;
-        absent.scene = true;
-        TandemVisibility.Thaw(npc);
-      } else if absent.frozen && IsDefined(npc) && !TandemVisibility.IsFrozen(npc) {
-        TandemVisibility.Freeze(npc);
+      if absent.frozen && IsDefined(npc) {
+        this.KeepStill(absent, npc);
       }
+      this.PutBack(absent, body);
       this.m_absentNext += 1;
     } else {
       ArrayErase(this.m_absent, this.m_absentNext);

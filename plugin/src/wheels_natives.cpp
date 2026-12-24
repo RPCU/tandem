@@ -792,6 +792,15 @@ struct TandemPuppetRules : Red::IScriptable {
     return puppets::ExitMove(sinceHardExit, vehicleSpeed, guarded) == puppets::SeatMove::Animated;
   }
   static float SeatMoveSeconds(float authored) { return puppets::SeatMoveSeconds(authored); }
+  // VehicleGoStep: 0 deleted, 1 our V let out first, 2 waits, 3 let out
+  // again and said.
+  static std::int32_t VehicleGoStep(bool holds, bool mounted, float waited, float sinceOut) {
+    return static_cast<std::int32_t>(puppets::VehicleGoStep(holds, mounted, waited, sinceOut));
+  }
+  static std::int32_t LostSeatStep(std::int32_t state, bool gone, float seconds,
+                                   std::int32_t done) {
+    return puppets::LostSeatStep(state, gone, seconds, done);
+  }
   static std::int32_t SeatMoveEnd(bool mounted, bool inSeatSlot, bool inSeatWorkspot, float late) {
     return static_cast<std::int32_t>(
         puppets::SeatMoveEnd(mounted, inSeatSlot, inSeatWorkspot, late));
@@ -1274,6 +1283,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
   RTTI_METHOD(EnterMove);
   RTTI_METHOD(ExitMove);
   RTTI_METHOD(SeatMoveSeconds);
+  RTTI_METHOD(VehicleGoStep);
+  RTTI_METHOD(LostSeatStep);
   RTTI_METHOD(SeatMoveEnd);
   RTTI_METHOD(ReattachDelay);
   RTTI_METHOD(ObstacleOn);

@@ -298,6 +298,12 @@ if has -aE 'our V.s view finds it' <<<"$seen"; then
   expect 'visibility: test: probe done: ' 90
   while read -r line; do note "$line"; done < <(since | grep -aoE 'probe(:| of| done:) .*' | tail -40)
 fi
+# (A bark is a scene: its time runs until that is over, 20 s at most.)
+for _ in 1 2 3 4 5; do
+  has -aE ', in a scene' <<<"$seen" || break
+  pause 4 # settle: its scene over
+  looked
+done
 acts
 note "out of the way, what it does: $acts"
 case $acts in still*) ;; *) bad+="; it acts out of the way: $acts" ;; esac

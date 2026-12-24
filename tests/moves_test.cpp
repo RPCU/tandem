@@ -268,6 +268,118 @@ TEST_CASE("moves: a takeover after a re-entry starts where MoveBody last sent th
   CHECK(sent.Knows(kOther));
 }
 
+namespace {
+// The passenger's frames around the driver's pause menu (two games,
+// 2026-12-24, 07:24:34 to :45; engine frames 28726 to 28728, then 29039 on:
+// between them nobody moved the car): the engine's step (ms), where the
+// view had the car and where it was shown, metres from the first.
+struct PauseFrame {
+  float stepMs, view[3], shown[3];
+};
+constexpr std::size_t kBeforePause = 3;
+constexpr PauseFrame kPause[] = {
+    {37.85f, {0.0000f, 0.0000f, 0.0000f}, {0.0000f, 0.0000f, 0.0000f}},
+    {28.36f, {0.1965f, -0.6437f, 0.0067f}, {0.1965f, -0.6437f, 0.0067f}},
+    {43.79f, {0.4961f, -1.6258f, 0.0170f}, {0.4961f, -1.6258f, 0.0170f}},
+    {33.14f, {0.7202f, -2.3601f, 0.0247f}, {0.4961f, -1.6258f, 0.0170f}},
+    {33.66f, {0.9435f, -3.0921f, 0.0324f}, {0.7209f, -2.3626f, 0.0247f}},
+    {33.20f, {1.1580f, -3.7949f, 0.0398f}, {0.9463f, -3.1011f, 0.0325f}},
+    {33.95f, {1.3731f, -4.4997f, 0.0472f}, {1.1641f, -3.8149f, 0.0400f}},
+    {32.67f, {1.5790f, -5.1739f, 0.0544f}, {1.3831f, -4.5325f, 0.0476f}},
+    {33.32f, {1.7886f, -5.8604f, 0.0618f}, {1.5945f, -5.2248f, 0.0550f}},
+    {33.32f, {1.9985f, -6.5475f, 0.0692f}, {1.8105f, -5.9319f, 0.0626f}},
+    {33.38f, {2.2102f, -7.2405f, 0.0767f}, {2.0277f, -6.6432f, 0.0702f}},
+    {33.44f, {2.4237f, -7.9397f, 0.0842f}, {2.2477f, -7.3634f, 0.0780f}},
+    {37.58f, {2.6657f, -8.7320f, 0.0927f}, {2.4774f, -8.1153f, 0.0861f}},
+    {29.09f, {2.8545f, -9.3499f, 0.0993f}, {2.7148f, -8.8924f, 0.0944f}},
+    {33.18f, {3.0716f, -10.0602f, 0.1070f}, {2.9207f, -9.5665f, 0.1017f}},
+    {33.34f, {3.2915f, -10.7805f, 0.1147f}, {3.1490f, -10.3139f, 0.1097f}},
+    {33.41f, {3.5145f, -11.5108f, 0.1225f}, {3.3809f, -11.0733f, 0.1178f}},
+    {33.74f, {3.7426f, -12.2578f, 0.1305f}, {3.6173f, -11.8477f, 0.1261f}},
+    {32.85f, {3.9674f, -12.9942f, 0.1383f}, {3.8551f, -12.6261f, 0.1344f}},
+    {33.68f, {4.2001f, -13.7562f, 0.1464f}, {4.0956f, -13.4138f, 0.1428f}},
+    {32.97f, {4.4297f, -14.5080f, 0.1544f}, {4.3377f, -14.2070f, 0.1512f}},
+    {33.69f, {4.6662f, -15.2826f, 0.1626f}, {4.5831f, -15.0105f, 0.1597f}},
+    {33.01f, {4.8991f, -16.0456f, 0.1706f}, {4.8282f, -15.8133f, 0.1682f}},
+    {33.35f, {5.1354f, -16.8191f, 0.1796f}, {5.0742f, -16.6187f, 0.1773f}},
+    {33.30f, {5.3723f, -17.5945f, 0.1894f}, {5.3211f, -17.4271f, 0.1873f}},
+    {33.31f, {5.6100f, -18.3727f, 0.1997f}, {5.5683f, -18.2363f, 0.1979f}},
+    {33.37f, {5.8490f, -19.1540f, 0.2123f}, {5.8161f, -19.0463f, 0.2105f}},
+    {33.27f, {6.0884f, -19.9344f, 0.2275f}, {6.0635f, -19.8533f, 0.2259f}},
+    {33.46f, {6.3299f, -20.7209f, 0.2438f}, {6.3121f, -20.6628f, 0.2426f}},
+    {34.23f, {6.5777f, -21.5271f, 0.2595f}, {6.5658f, -21.4885f, 0.2588f}},
+    {33.24f, {6.8189f, -22.3117f, 0.2748f}, {6.8123f, -22.2902f, 0.2743f}},
+    {39.19f, {7.1039f, -23.2382f, 0.2932f}, {7.1010f, -23.2287f, 0.2930f}},
+    {39.18f, {7.3868f, -24.1588f, 0.3089f}, {7.3864f, -24.1576f, 0.3089f}},
+    {30.75f, {7.6088f, -24.8816f, 0.3190f}, {7.6088f, -24.8816f, 0.3190f}},
+    {32.64f, {7.8460f, -25.6551f, 0.3279f}, {7.8460f, -25.6551f, 0.3279f}},
+    {35.41f, {8.1031f, -26.4957f, 0.3350f}, {8.1031f, -26.4957f, 0.3350f}},
+};
+
+// Those frames moved by the early move, a pause between: where it puts the
+// car; `takenOver`: the pause read as MoveBody's, as until 2026-12-24.
+struct Shown {
+  float worstChange = 0.f; // of the speed from one frame to the next (m/s)
+  float offShown = 0.f;    // m from where that game showed it, at most
+};
+Shown ThroughThePause(bool takenOver) {
+  constexpr std::uint64_t kCar = 7;
+  const float r[4]{0.f, 0.f, 0.f, 1.f};
+  moves::LastSent sent;
+  moves::CatchUp catchUp;
+  float before[3]{}, last[3]{}, speed[3]{};
+  Shown result;
+  for (std::size_t n = 0; n < std::size(kPause); ++n) {
+    const auto &frame = kPause[n];
+    const bool goesOn = n > 0 && sent.Continues(kCar) && !(takenOver && n == kBeforePause);
+    const float lag = n == 0 ? 0.f : catchUp.Lag(goesOn, frame.stepMs / 1e3f);
+    float to[3], change = 0.f, off = 0.f;
+    for (int i = 0; i < 3; ++i) {
+      to[i] = moves::Behind(frame.view[i], goesOn ? before[i] : sent.at[i], lag);
+      const float now = (to[i] - last[i]) / (frame.stepMs / 1e3f);
+      change += (now - speed[i]) * (now - speed[i]);
+      off += (to[i] - frame.shown[i]) * (to[i] - frame.shown[i]);
+      speed[i] = now;
+      last[i] = to[i];
+      before[i] = frame.view[i];
+    }
+    if (n >= 2)
+      result.worstChange = std::max(result.worstChange, std::sqrt(change));
+    result.offShown = std::max(result.offShown, std::sqrt(off));
+    sent.Early(kCar, to, r);
+  }
+  return result;
+}
+} // namespace
+
+TEST_CASE("moves: after a pause menu the ride's car goes on, no takeover: a real second of it") {
+  // As it was: what that game showed, within a millimetre or so, and over
+  // the ride's limit of 1.5 m/s from one frame to the next.
+  const auto was = ThroughThePause(true);
+  CHECK(was.offShown < 0.005f);
+  CHECK(was.worstChange > 1.5f);
+  const auto now = ThroughThePause(false);
+  MESSAGE("after the pause: " << now.worstChange << " m/s from frame to frame at most, "
+                              << was.worstChange << " before");
+  CHECK(now.worstChange < 1.5f);
+}
+
+TEST_CASE("moves: the early move goes on only with a car nobody else moved since") {
+  constexpr std::uint64_t kCar = 7;
+  const float p[3]{1.f, 2.f, 3.f}, r[4]{0.f, 0.f, 0.f, 1.f};
+  moves::LastSent sent;
+  CHECK_FALSE(sent.Continues(kCar));
+  sent.Early(kCar, p, r);
+  CHECK(sent.Continues(kCar));
+  CHECK_FALSE(sent.Continues(kCar + 1));
+  // MoveBody moved it, once: a takeover, as before.
+  CHECK(sent.Script(kCar, kCar, p, r));
+  CHECK(sent.Knows(kCar));
+  CHECK_FALSE(sent.Continues(kCar));
+  sent.Early(kCar, p, r);
+  CHECK(sent.Continues(kCar));
+}
+
 TEST_CASE("moves: the engine's move kept under its 100 m/s in slow motion, unchanged otherwise") {
   // Normal time (the real step the world's) and the slow-motion ride of
   // 2026-12-23 17:10 (0.641 m in a world step of 6.903 ms, 34.4 ms real:

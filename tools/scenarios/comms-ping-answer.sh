@@ -10,6 +10,7 @@ mark
 cmd comms ping
 expect 'comms: ping .*: marked' 5
 expect 'comms: showing ping [0-9]+ of ours' 5
+happened "$(since | grep -cE 'comms: ping .*: marked' || true)" 'ping of ours marked for the partner'
 expect_peer 'ping: answered mark [0-9]+ of player 1' 10
 expect 'comms: ping [0-9]+ of ours: tandem-peer is on it, registered true' 10
 # No mark of its own.

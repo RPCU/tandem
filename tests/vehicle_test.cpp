@@ -2141,3 +2141,101 @@ TEST_CASE("a state with a velocity no car has is dropped") {
   const auto view = track.Draw(1'040'000, 1'040'000, 1.f / 60.f);
   CHECK(view.position.x < 0.2f);
 }
+
+// What an onlooker sees of a partner's car besides its path (mutants,
+// 2026-12-24: each could go wrong unnoticed).
+TEST_CASE("a car on its way into its first state, and up to a jump, faces and moves as it did") {
+  const auto turned = [](float yaw) {
+    return proto::Quat{0.f, 0.f, std::sin(yaw / 2.f), std::cos(yaw / 2.f)};
+  };
+  sync::VehicleTrack track;
+  // Heard from 1 s on, 12 m/s east, facing so; at 1.3 s put 90 m off.
+  for (std::uint32_t k = 0; k < 14; ++k) {
+    const bool put = k >= 9;
+    const float along = 0.4f * static_cast<float>(k);
+    track.Push({.seq = k + 1,
+                .timeUs = 1'000'000 + k * 33'333ull,
+                .position = put ? proto::Vec3{along, 90.f, 0.f} : proto::Vec3{along, 0.f, 0.f},
+                .orientation = turned(put ? 0.4f : -1.57f),
+                .velocity = {12.f, 0.f, 0.f}});
+  }
+  // 60 ms before its first state: 0.72 m short of it, already driving.
+  auto view = track.At(940'000, 0.f);
+  REQUIRE(view.valid);
+  CHECK(view.position.x == doctest::Approx(-0.72f).epsilon(0.01));
+  CHECK(view.velocity.x == doctest::Approx(12.f));
+  CHECK(pose::Angle(view.orientation, turned(-1.57f)) < 0.001f);
+  constexpr std::uint64_t kPut = 1'000'000 + 9 * 33'333ull;
+  for (std::uint64_t at = 950'000; at < kPut; at += 10'000) {
+    view = track.At(at, 0.01f);
+    CAPTURE(at);
+    // Along its road to the last frame before the jump: no slide towards
+    // where it will be, no turn, no change of speed.
+    CHECK(std::fabs(view.position.y) < 0.01f);
+    CHECK(view.position.x ==
+          doctest::Approx(12.f * (static_cast<float>(at) - 1e6f) / 1e6f).epsilon(0.02));
+    CHECK(view.velocity.x == doctest::Approx(12.f).epsilon(0.02));
+    CHECK(std::fabs(view.velocity.y) < 0.1f);
+    CHECK(pose::Angle(view.orientation, turned(-1.57f)) < 0.01f);
+  }
+  view = track.At(kPut + 1'000, 0.01f);
+  CHECK(view.position.y == doctest::Approx(90.f).epsilon(0.001));
+}
+
+TEST_CASE("a copy ahead of its car waits for it: never backwards while the car drives on") {
+  sync::VehicleTrack track;
+  std::uint32_t seq = 0;
+  // 14 m/s; unheard for 0.6 s, in which the car braked to 3 m/s.
+  constexpr std::uint64_t kFrom = 1'000'000, kGap = 33'333;
+  float x = 0.f;
+  std::vector<proto::VehicleState> states;
+  for (std::uint64_t at = kFrom; at < kFrom + 7'000'000; at += kGap) {
+    const bool lost = at > kFrom + 1'000'000 && at < kFrom + 1'600'000;
+    const float speed = at <= kFrom + 1'000'000 ? 14.f : 3.f;
+    if (!lost)
+      states.push_back(
+          {.seq = ++seq, .timeUs = at, .position = {x, 0.f, 0.f}, .velocity = {speed, 0.f, 0.f}});
+    x += speed * 0.033333f;
+  }
+  std::size_t next = 0;
+  float most = 0.f, slowest = 14.f, drawn = -1.f;
+  sync::VehicleView view;
+  for (std::uint64_t at = kFrom; at < kFrom + 6'800'000; at += 16'667) {
+    for (; next < states.size() && states[next].timeUs <= at + 100'000; ++next)
+      track.Push(states[next]);
+    view = track.At(at, 0.016667f);
+    const auto since = static_cast<float>(at - kFrom) / 1e6f;
+    const float car = since <= 1.f ? 14.f * since : 14.f + 3.f * (since - 1.f);
+    most = std::max(most, view.position.x - car);
+    CAPTURE(since);
+    if (drawn >= 0.f)
+      CHECK(view.position.x >= drawn - 0.001f);
+    drawn = view.position.x;
+    slowest = std::min(slowest, view.velocity.x);
+  }
+  CHECK(most > 2.f); // it did run ahead
+  CHECK(slowest > 0.f);
+  // It waits as its car draws level (measured: some 0.6 m/s to its 3), and is
+  // back on it in the end.
+  CHECK(view.position.x == doctest::Approx(14.f + 3.f * 5.8f).epsilon(0.02));
+  CHECK(view.velocity.x == doctest::Approx(3.f).epsilon(0.05));
+}
+
+TEST_CASE("a car that crept as it was last heard stands soon after, where it crept to") {
+  sync::VehicleTrack track;
+  for (std::uint32_t k = 0; k < 4; ++k)
+    track.Push({.seq = k + 1,
+                .timeUs = 1'000'000 + k * 33'333ull,
+                .position = {0.4f * 0.033333f * static_cast<float>(k), 0.f, 0.f},
+                .velocity = {0.4f, 0.f, 0.f}});
+  sync::VehicleView view;
+  for (std::uint64_t at = 1'000'000; at < 1'400'000; at += 16'667)
+    view = track.At(at, 0.016667f);
+  CHECK(view.velocity.x == doctest::Approx(0.4f).epsilon(0.02)); // creeping on
+  CHECK(view.position.x == doctest::Approx(0.4f * 0.383f).epsilon(0.1));
+  for (std::uint64_t at = 1'400'000; at < 5'000'000; at += 16'667)
+    view = track.At(at, 0.016667f);
+  CHECK(view.velocity.x == doctest::Approx(0.f));
+  CHECK(view.position.x > 0.2f);
+  CHECK(view.position.x < 0.4f * (0.1f + sync::VehicleTrack::kLostCarryS) + 0.02f);
+}

@@ -190,7 +190,7 @@ public class TandemVmTestLedger {
   }
 
   // One held back with its time stopped that a scene of ours takes: its time
-  // runs, for good, wherever its scene walks it; it is unseen still.
+  // runs as long as the scene does, and it is unseen still, never lent.
   public static func TestASceneTakesOneHeldBack() -> Void {
     let npcs = TandemVmTestLedger.Begin();
     TandemVmSetInt("a hiding", 1);
@@ -205,9 +205,11 @@ public class TandemVmTestLedger {
     visibility.VmTestAgain(3.0);
     TandemVmEqualInt(TandemVmGetInt("frozen:9961"), 0, "the scene's: its time runs");
     visibility.VmTestAgain(5.0);
-    TandemVmEqualInt(TandemVmGetInt("frozen:9961"), 0, "and is not stopped again");
+    TandemVmEqualInt(TandemVmGetInt("frozen:9961"), 0, "and is not stopped in it");
     TandemVmAssert(visibility.IsAbsent(body), "unseen still");
     TandemVmSet("scenes", null);
+    visibility.VmTestAgain(7.0);
+    TandemVmEqualInt(TandemVmGetInt("frozen:9961"), 1, "the scene over: stopped again");
     TandemVmSetInt("a hiding", 0);
     TandemVmAssert(IsDefined(npcs), "set up");
   }

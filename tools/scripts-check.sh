@@ -296,6 +296,10 @@ for version in $versions; do
       failed=1
       continue
     fi
+    if ! python3 "$root/tools/scripts-droppedref.py" "$dir/decompiled.reds" "$ours"; then
+      failed=1
+      continue
+    fi
     [ -z "${TANDEM_BUNDLE_OUT:-}" ] || cp "$dir/r6/cache/final.redscripts.modded" "$TANDEM_BUNDLE_OUT"
     built=$dir/r6/cache/final.redscripts.modded
     summary+=("redscript $version: ok, $(grep -c '^\[WARN' "$dir/report" || true) warning(s)")
