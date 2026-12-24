@@ -184,6 +184,14 @@ jobs:
             tools/ci-core-tests.sh build/linux/tests/tandem-tests "$RUNNER_TEMP/unit.log"
           fi
 
+      - uses: actions/upload-artifact@v7
+        if: failure() && matrix.suite == 'unit'
+        with:
+          name: core-tests-log
+          path: ${{ runner.temp }}/unit.log
+          retention-days: 7
+          if-no-files-found: ignore
+
   # The second opinion: every case on the machine's clock too, for a release
   # candidate and by hand. It never holds the verdict up (continue-on-error)
   # but is read: a final candidate is green on both clocks, and a case whose

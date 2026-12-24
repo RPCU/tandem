@@ -7,7 +7,8 @@
 set -uo pipefail
 
 bin=$(realpath "$1") log=$(realpath "$2")
-cd "$(dirname "$0")/.." || exit
+here=$(realpath "$(dirname "$0")")
+cd "$here/.." || exit
 written=$(cat tests/*.cpp | grep -cE '^ *TEST_CASE\(')
 built=$("$bin" --count | grep 'test cases' | grep -o '[0-9]\+$')
 
@@ -21,7 +22,11 @@ grep -a '^clock: ' "$log"
 echo "$written cases in tests/, $built in the binary, ${ran:-0} run: ${passed:-0} passed, ${failed:-?} failed, ${skipped:-?} not reached"
 echo "of them $(grep -ac 'unset: skipped' "$log") need a real relay: they run in relay-loopback, on the machine's clock"
 if [ "$status" != 0 ]; then
-  echo "::error::core tests: exit $status"
+  # Every red case by name first: the details below are cut.
+  red=$(python3 "$here/ci-verdicts.py" --failed "$log")
+  echo "::error title=CORE TESTS RED::exit $status: $(grep -c FAILED <<<"$red") case(s): $(tr '\n' '|' <<<"$red" | cut -c1-900)"
+  echo "$red"
+  printf '## Core tests: red\n%s\n' "${red//FAILED /- FAILED }" >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
   grep -aE -A6 'ERROR: |CRASHED|^virtual clock: ' "$log" | head -200
   tail -20 "$log"
   exit 1

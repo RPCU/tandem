@@ -1674,8 +1674,15 @@ not wait costs 0.2 ms, a reading 0.2 us. The sockets stay real.
 - **Never in the game**: the clock is part of `tandem-peer` and
   `tandem-tests` (`tandem_simulated_time`), not of core, nor of any
   Windows build (`TANDEM_BUILD_PEER` is off there).
-- **What it does not show**: a machine too slow for its frames. A test that
-  is about uneven frames or a hitch makes them itself.
+- **What it does not show**: a machine too slow for its frames, threads
+  that run late or into each other, the system's own delays between a send
+  and its reading: on it nobody is ever late, and a seed draws other losses
+  than on the machine's clock. A test that is about uneven frames or a hitch
+  makes them itself. So a final candidate runs on both clocks, the cases and
+  the fuzz's seeds. The example: party seed 7019 is green on simulated time
+  and red on the machine's (run 51514849075: a guest on a bad link had the
+  host's Welcome 3.2 s late and set its clock by it until the first Pong),
+  one of 200 seeds; the 199 others and every case were alike.
 
 ## Busy machines
 
