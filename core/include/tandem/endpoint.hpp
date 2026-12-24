@@ -1342,7 +1342,8 @@ public:
   // everyone (NpcGone, away), as a script would report it gone (those a
   // partner inherited at our loading screen are theirs already). The others'
   // NPCs we show are told again whole, spawn first (events::HostNpcSpawn,
-  // HostNpcHealth…): the new scripts show none of them. Host: our
+  // HostNpcHealth…): the new scripts show none of them. NPCs our V
+  // held (a grapple, a carry) are let go of. Host: our
   // records of the world we publish are the old world's too, and our new
   // world is the session's truth (consistency.md, "A host's save load"):
   // every device of the record is asked of our new game (events::

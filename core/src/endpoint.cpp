@@ -3555,6 +3555,24 @@ void Endpoint::OurWorldAnew() {
   // resync, asked after this, says what its record does not keep.)
   for (const auto &[npc, spawn] : ProxiedNpcs())
     ShowNpcHere(npc, m_pending);
+  // The others' NPCs our V held in the old world: let go of, asked of their
+  // owners as our game asks it. An owner keeps a grapple or a carry until
+  // then, or until our puppet goes, which stays; a takedown or a finisher
+  // ends with its animation there.
+  for (const auto &[npc, hold] : m_npcHolds) {
+    using How = proto::NpcHoldKind;
+    if (hold.player != m_you || (hold.how != How::Grappled && hold.how != How::Carried))
+      continue;
+    const proto::NpcAction letGo{.player = m_you,
+                                 .npc = npc,
+                                 .kind = hold.how == How::Grappled ? proto::NpcActionKind::Release
+                                                                   : proto::NpcActionKind::Drop};
+    // (Its answer is for us, as in SendNpcAction.)
+    if (IsHost())
+      if (const auto owner = BodyOwner(npc); owner != proto::kNoPlayer && owner != m_you)
+        PushAsker(npc, m_you, letGo.kind);
+    AskOwner(npc, letGo);
+  }
   if (IsHost()) {
     OurRecordsAnew();
     return;
