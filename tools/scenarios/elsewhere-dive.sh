@@ -44,6 +44,7 @@ expect 'elsewhere: we are where the others are not' 5
 expect "elsewhere: player [0-9]+'s puppet hidden: we are in cyberspace" 5
 expect 'marker: player [0-9]+ off for now' 5
 # Moving about in cyberspace (300 m up): the body stays at home.
+# no ground: 300 m up on purpose, clear of the streets
 cmd teleport -915 1879.5 336.3
 pause 4 # settle: the move up applied before the report (in cyberspace the body is held already: no line says it)
 cmd elsewhere state
@@ -63,6 +64,7 @@ pause 5 # settle: time-based: past kLateWorldUs (4 s) after the jump home, befor
 cmd elsewhere test johnny
 expect_peer 'player 1 is in Johnny \(in place\)' 5
 # A flashback: the scene takes him away; the body stays at home, hidden.
+# no ground: 300 m up on purpose, clear of the streets
 cmd teleport -915 1879.5 336.3
 expect_peer 'player 1 is in Johnny, body left at \(-91[0-9]' 20
 cmd elsewhere test off

@@ -409,6 +409,10 @@ jobs:
       - name: Scenarios wait for log lines the game and the mock player write
         run: python3 tools/scenarios-patterns.py
 
+      # task scenarios:check
+      - name: Every spot a scenario names has ground to stand on
+        run: python3 tools/spots.py
+
       # task degraded:check
       - name: No silent fallback (degradation ids, texts, doc rows)
         run: python3 tools/degraded.py lint
