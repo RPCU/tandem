@@ -495,7 +495,7 @@ commands, recordings): `docs/architecture/testing.md` and `recordings.md`.
   hooks passing: treefmt, shellcheck), **push the branch** to `rpcu` and
   open a pull request into `main` (`gh pr create --fill`). CI
   (`.github/workflows/`) runs on every push and pull request: core's build
-  (Linux), its tests in four shards, `tandem.dll` (Windows), Go, the
+  (Linux), its tests in two jobs, `tandem.dll` (Windows), Go, the
   manifests and the docs checks; a newer push cancels the older run of the
   same ref (`gh run watch`, `gh run view --log-failed`; the job summary
   lists the compiler cache's hits and the heaviest compiles). Merge with

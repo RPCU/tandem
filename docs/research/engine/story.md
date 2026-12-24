@@ -2042,7 +2042,7 @@ index compared). [2.5-ida] (exe, decompiled)
 
 - **The guest's own hub was up as its scene began**: `Listen.reds`
   `HubUp` (a hub on its `UIInteractions.DialogChoiceHubs` board) was true
-  at its first sample: the host logged `Alan chooses: their options are
+  at its first sample: the host logged `Rook chooses: their options are
 theirs` 44 ms after the guest's play began (10:25:00.679). `test choice`
   read 0 hubs 27 s and 43 s on. Between, 11 s in, the guest held its own
   Misty back (the twin of the host's npc 4: `TandemProxies.Pacify` (AI,

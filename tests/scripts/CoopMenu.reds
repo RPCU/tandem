@@ -690,6 +690,12 @@ public class TandemVmTestCoopMenu {
     let details = TandemCoop.StatusLines(true, true);
     TandemVmEqualStr(details[0], "Hosting on port 7777", "More options: the port");
     TandemVmEqualStr(details[1], "Join code: K7Q-2M9", "and the code");
+    let away = TandemCoop.StatusLines(true, false, true);
+    TandemVmEqualStr(away[0], "Your game is open to friends", "a page without the code: open all the same");
+    for line in away {
+      TandemVmAssert(!StrContains(line, "Friends type it") && !StrContains(line, "Seen by others"), "nothing about a code not there");
+    }
+    TandemVmAssert(VmCoopMenu.Menu(TandemCoopPage.Coop, true).ShowsCode() && !VmCoopMenu.Menu(TandemCoopPage.Settings, true).ShowsCode() && !VmCoopMenu.Menu(TandemCoopPage.Screen, true).ShowsCode() && !VmCoopMenu.Menu(TandemCoopPage.Lobby, true).ShowsCode(), "where the code stands");
     TandemVmSetStr("relayCode", "");
     VmSession.Status(1, 5);
     session.status.detail = "port in use";

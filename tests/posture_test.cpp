@@ -114,6 +114,79 @@ TEST_CASE("posture: free, in the moment, watching, as the parts say") {
   CHECK(posture.Lift() == Change::None);
 }
 
+TEST_CASE("posture: the session's end, a load, our restrictions lifted: nothing of it is left") {
+  auto cut = Beside(10.f, 5);
+  cut.watch.hostWatch = true;
+  const auto nothingOnTheKey = [](const story::Posture &posture) {
+    CHECK(posture.Answer().offer == Offer::None);
+    CHECK(posture.Answer().why == Why::None);
+    CHECK_FALSE(posture.Answer().joinGated);
+    CHECK_FALSE(posture.Answer().joinLapsed);
+    CHECK_FALSE(posture.Chosen());
+  };
+  // The host vanished while we watched its cutscene: our own V, no key.
+  story::Posture watching;
+  REQUIRE(watching.Update(cut).stance == Stance::Watching);
+  CHECK(watching.Lift() == Change::Stop);
+  CHECK(watching.Answer().stance == Stance::Free);
+  nothingOnTheKey(watching);
+  // The next session's cutscene is watched as the first was.
+  CHECK(watching.Update(cut).change == Change::Start);
+
+  // The same with the host's eyes chosen, and after a "Stop watching" of
+  // the old session: the next one starts with neither.
+  story::Posture chosen;
+  chosen.Update(Beside(10.f));
+  chosen.Taken(Offer::Eyes);
+  REQUIRE(chosen.Update(Beside(10.f)).stance == Stance::Watching);
+  CHECK(chosen.Lift() == Change::Stop);
+  nothingOnTheKey(chosen);
+  CHECK(chosen.Update(Beside(10.f)).stance == Stance::InMoment);
+  REQUIRE(chosen.Update(cut).stance == Stance::Watching);
+  CHECK(chosen.Leave() == Change::Stop);
+  nothingOnTheKey(chosen);
+  REQUIRE(chosen.Watch().Declined());
+  chosen.Lift();
+  CHECK(chosen.Update(cut).stance == Stance::Watching);
+
+  // An offer shown (or gated) in the old session is shown again in the new.
+  auto far = Beside(150.f, 4);
+  story::Posture asked;
+  REQUIRE(asked.Update(far).offer == Offer::Join);
+  asked.Lift();
+  nothingOnTheKey(asked);
+  CHECK(asked.Update(far).offer == Offer::Join);
+  far.gate = true;
+  story::Posture gated;
+  REQUIRE(gated.Update(far).joinGated);
+  gated.Lift();
+  nothingOnTheKey(gated);
+  CHECK(gated.Update(far).joinGated);
+
+  // A load inside the session, watching: free, holding nothing, until the
+  // next answer starts the watch again.
+  story::Posture loaded;
+  REQUIRE(loaded.Update(cut).stance == Stance::Watching);
+  loaded.Reload();
+  CHECK(loaded.Answer().stance == Stance::Free);
+  CHECK(loaded.Answer().change == Change::None);
+  CHECK(loaded.Answer().why == Why::None);
+  CHECK(loaded.Answer().holds.empty());
+  CHECK(loaded.Update(cut).change == Change::Start);
+
+  // Our restrictions lifted: out of the moment, a watch goes on.
+  story::Posture moment;
+  REQUIRE(moment.Update(Beside(10.f)).stance == Stance::InMoment);
+  moment.LeaveMoment();
+  CHECK(moment.Answer().stance == Stance::Free);
+  CHECK_FALSE(moment.Answer().inMoment);
+  CHECK_FALSE(moment.InMoment());
+  CHECK(moment.Update(Beside(10.f)).inMomentChanged);
+  REQUIRE(moment.Update(cut).stance == Stance::Watching);
+  moment.LeaveMoment();
+  CHECK(moment.Answer().stance == Stance::Watching);
+}
+
 TEST_CASE("posture: a private scene, another world, apart: never in, never watching") {
   for (int which = 0; which < 3; ++which) {
     story::Posture posture;
