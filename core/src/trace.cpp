@@ -1311,6 +1311,8 @@ bool ApplyInvoke(Endpoint &endpoint, std::string_view method,
     endpoint.AskTimeSkip(static_cast<proto::SkipReason>(n(0)),
                          static_cast<std::int32_t>(static_cast<std::uint32_t>(n(1))),
                          static_cast<std::int32_t>(static_cast<std::uint32_t>(n(2))));
+  else if (method == "TellSilent")
+    endpoint.TellSilent(static_cast<proto::PlayerId>(n(0)), n(1) != 0);
   else if (method == "SetLocalStatusVisuals")
     endpoint.SetLocalStatusVisuals(args.empty() ? std::vector<std::uint64_t>{} : args[0].list);
   else if (method == "AskGunner")

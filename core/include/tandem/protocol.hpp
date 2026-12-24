@@ -4456,6 +4456,22 @@ struct SceneLook {
 };
 // Of a play; a known fade, a length that is a number within kMaxFadeSeconds.
 bool Fits(const SceneLook &look);
+// A guest nothing comes from (appended; session.md, "Silent"): its
+// connection gave the host no message and no acknowledgement for
+// Timing::silent, which only the host can tell. Its place, its body and all
+// it holds stay: a word for the others' screens ("Waiting for signal..."),
+// before the timeout makes it PlayerAway. `silent` 0: heard again. Host to
+// the other guests, Event channel; a state, said as it changes, a repeat
+// applied nowhere, never kept: a joiner is not told, and hears of the player
+// by what comes next (its states, its away). A player away or gone is no
+// longer silent, no other word needed.
+struct PlayerSilent {
+  PlayerId player{};
+  std::uint8_t silent{1}; // 1 silent, 0 heard again
+  friend bool operator==(const PlayerSilent &, const PlayerSilent &) = default;
+};
+// A player id of the session's range and a known `silent`.
+bool Fits(const PlayerSilent &silent);
 
 // The alternatives, in id order. Code uses Message (below).
 using MessageVariant = std::variant<
@@ -4483,7 +4499,8 @@ using MessageVariant = std::variant<
     OpenWorldDone, PropStates, PropRest, PropPush, HostCard, BossState, ScriptedKill, DeviceHack,
     ListenScene, ListenLine, ListenPose, HostWorld, HostWorldNodes, ListenRig, ListenTracks,
     NpcAttitude, NpcRarity, PropRefused, NpcDefeat, NoReturn, WorldRewound, QuestObjectives,
-    StoryProgress, PlayerAway, DeathPose, HackDone, OpticsView, SceneSection, SceneGrip, SceneLook>;
+    StoryProgress, PlayerAway, DeathPose, HackDone, OpticsView, SceneSection, SceneGrip, SceneLook,
+    PlayerSilent>;
 
 // A message: MessageVariant, its copies, moves and conversions compiled in
 // message.cpp only (tandem/closed_variant.hpp). std::visit, std::get_if,

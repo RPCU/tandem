@@ -3371,6 +3371,22 @@ TEST_CASE("referee: a device's and a vehicle's strike, an NPC's effect, as their
   CHECK(Rules(host) == std::vector<std::string>{"value.range"});
 }
 
+TEST_CASE("referee: a silent guest is the host's word, of another guest of the roster") {
+  auto guest = Guest();
+  guest.Received(1, proto::PlayerSilent{.player = 3}, 2 * kSecond);
+  guest.Received(1, proto::PlayerSilent{.player = 3}, 2 * kSecond); // a repeat
+  guest.Received(1, proto::PlayerSilent{.player = 3, .silent = 0}, 3 * kSecond);
+  CHECK(Rules(guest).empty());
+  // The host, ourselves, nobody of the roster.
+  for (const proto::PlayerId player : {1u, 2u, 5u})
+    guest.Received(1, proto::PlayerSilent{.player = player}, 3 * kSecond);
+  CHECK(Rules(guest) ==
+        std::vector<std::string>{"silent.broken", "silent.broken", "silent.broken"});
+  auto host = Host();
+  host.Received(2, proto::PlayerSilent{.player = 3}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
+}
+
 TEST_CASE("referee: a player away keeps its place, its words over until it is back") {
   const auto camera = static_cast<std::uint32_t>(proto::RemoteSort::Camera);
   auto guest = Guest();

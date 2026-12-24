@@ -77,6 +77,17 @@ leaves…", "a joiner takes an away player's slot…"
 (`tests/endpoint_test.cpp`), referee `away.broken` and away as a leave for
 `stuck.after-leave`; scenario `vanish-back` (not run).
 
+**Silent** (protocol 57, `proto::PlayerSilent`, `Timing::silent`, 2026-12-24,
+not run): before the timeout, a player nothing comes from (no message, no
+acknowledgement for 3 s) is said so on the others' screens (`presence.md`,
+"nothing comes from its game"). The host sees it of a guest and tells the
+other guests (`Endpoint::TellSilent`); a guest sees it of the host by its own
+link, and then of everyone. Nothing else changes: its place, body and holds
+stay until it is away. A state said on change, not kept: a joiner is not told
+and waits for nothing; away or a leave ends it. Two players need none of it.
+Test: "three players: a guest nothing comes from…"
+(`tests/endpoint_test.cpp`), referee `silent.broken`.
+
 **Names** (`core/include/tandem/names.hpp`, [`presence.md`](presence.md),
 Names): the host sanitizes the name each `Hello` brings (controls and
 comment signs dropped, 16 characters at most, nothing left is `V`) and

@@ -1569,12 +1569,17 @@ struct NetThread::Impl {
       if (auto silent = !ended && ownStall.Judges(net::NowUs()) ? endpoint->SilentPlayers()
                                                                 : std::vector<proto::PlayerId>{};
           silent != silentSaid) {
+        // (Host: the other guests hear it from us; TellSilent, a guest: nothing.)
         for (const auto player : silent)
-          if (!std::ranges::contains(silentSaid, player))
+          if (!std::ranges::contains(silentSaid, player)) {
             log::Info("player {} silent: nothing from its connection for 3 s", player);
+            endpoint->TellSilent(player, true);
+          }
         for (const auto player : silentSaid)
-          if (!std::ranges::contains(silent, player))
+          if (!std::ranges::contains(silent, player)) {
             log::Info("player {} no longer silent", player);
+            endpoint->TellSilent(player, false);
+          }
         silentSaid = silent;
         runtime.SetRemoteSilent(std::move(silent));
       }

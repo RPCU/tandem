@@ -2747,6 +2747,23 @@ TEST_CASE("a player away: a session message, reliable, kept, appended") {
   CHECK_FALSE(Decode(Encode(PlayerAway{.player = 2, .away = 2})).has_value());
 }
 
+TEST_CASE("a guest nothing comes from: a session message, reliable, appended") {
+  const PlayerSilent silent{.player = 3};
+  RoundTrips(silent);
+  RoundTrips(PlayerSilent{.player = 3, .silent = 0});
+  CHECK(Message(silent).index() == Message(SceneLook{}).index() + 1); // appended
+  CHECK(std::string_view(NameOf(silent)) == "PlayerSilent");
+  CHECK(ChannelOf(silent) == Channel::Event);
+  CHECK(IsReliable(silent));
+  CHECK_FALSE(IsCombat(silent));
+  CHECK_FALSE(IsStory(silent));
+  CHECK_FALSE(tandem::consistency::IsOneShot(silent)); // a state
+  CHECK(Encode(silent).size() < 8);
+  CHECK_FALSE(Decode(Encode(PlayerSilent{.player = 0})).has_value());
+  CHECK_FALSE(Decode(Encode(PlayerSilent{.player = kMaxPlayerId + 1})).has_value());
+  CHECK_FALSE(Decode(Encode(PlayerSilent{.player = 2, .silent = 2})).has_value());
+}
+
 TEST_CASE("a ledger death's body at rest: a combat message, reliable, kept, appended") {
   const DeathPose pose{.entity = 0xABCDEF0123456789ULL,
                        .position = {10.f, -4.f, 7.5f},
