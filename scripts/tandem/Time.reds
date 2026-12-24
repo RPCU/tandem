@@ -83,7 +83,7 @@
 //   own multiplayer branch has it (the wrap at the end); those set by name
 //   (the map, a shop's, the stash's or the ripperdoc's screen, a tutorial
 //   popup, the breach's screen: MenuReasons) are unset as soon as they are
-//   set (DropMenus); a shard's popup pauses nothing (its wrap at the end).
+//   set (DropMenus); a shard's popup pauses nothing (Pause.reds LiftShard).
 // - Pause, time skips: not here (Pause.reds, Activities.reds).
 //
 // Runs from TandemSystem.Tick, every frame once the world plays: the script
@@ -1814,20 +1814,15 @@ protected cb func OnTandemCloseShard(evt: ref<TandemCloseShard>) -> Bool {
   return false;
 }
 
-// A shard's popup pauses the game (the system requests handler's
-// PauseGame). While another player is in the session it pauses
-// nothing: the popup stays up over a running world (only the pause menu
-// stops everyone: Pause.reds, which holds its pause again at once).
-// job thread safe: it changes no script state; the handler's unpause is the
-// one this controller's own close calls.
+// A shard's popup pauses the game (the system requests handler's PauseGame).
+// While another player is in the session that pause is lifted for as long as
+// the popup is up (Pause.reds LiftShard: every frame, the world paused too);
+// only the pause menu stops everyone.
+// job thread safe: it writes two flags of TandemPause, which its frame reads.
 @wrapMethod(ShardNotificationController)
 private final func PauseGameState(enable: Bool) {
+  TandemPause.ShardUp(enable);
   wrappedMethod(enable);
-  let paused = TandemNative.PausedPlayers();
-  if enable && TandemTime.SharedWorld() && ArraySize(paused) == 0 {
-    this.GetSystemRequestsHandler().UnpauseGame();
-    TandemNative.Log("time: a shard's popup would pause the shared world: unpaused, only the pause menu does");
-  }
 }
 
 // Our game's own abilities in another V's bubble: the state machine starts a
