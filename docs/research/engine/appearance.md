@@ -123,8 +123,8 @@ holstered_strong…, character_customization, personal_link_*, *_launcher, *_man
   opaque growth, insertion point unknown (`NCO-PROVENANCE.md:73-75`). [2.31-only internals]
 - Never hand an appearance blob to the engine while on the main menu: `GetState` returns nothing; keep
   the bytes until a live state exists (`MAP:1114-1126`).
-- Morph targets: `SetTargetWeightWithNormalize` **633871992** (CW: `MorphTargetManager_ApplyMorphTarget`),
-  `ResetWeights` **1054086242**, weight array at component+0x98 — declared, unused. [unverified]
+- Morph targets (used by tandem: §13.501): `SetTargetWeightWithNormalize` **633871992** (CW: `MorphTargetManager_ApplyMorphTarget`),
+  `ResetWeights` **1054086242**, weight array at component+0x98. [2.51-offline]
 
 **Session/character flow lessons**
 
@@ -279,6 +279,34 @@ tandem puppet]
   [unverified] (`partner-woman`).
 - **Not in the keys**: the face's shape (`eyes`, `nose`, `mouth`, `jaw`,
   `ear`), `breast` and long nails are `gameuiMorphInfo`, morph targets, not
-  appearances: the getters add an appearance alone per key. A partner's face
-  has the default shape. [2.51-offline: the options' classes; not looked at
-  in game]
+  appearances: the getters add an appearance alone per key. [2.51-offline]
+  Where they are and how they are put on: §13.501.
+
+### 13.501 A V's face shape and breast size: where the state keeps them, how they go on a body (2026-12-24, the 2.51 exe and archives read, not run)
+
+- **In the customization state** (`gameuiCharacterCustomizationState`, vtable
+  `0x14494EEF0`), beside the appearances the look's keys are made of: arrays
+  of `gameuiCustomizationGroup` (0x28 bytes: name, `customization`,
+  `morphs` at +0x18) for the head at +0x70, the body +0x80, the arms +0x90,
+  under the lock +0x40; `gameuiCustomizationMorph` (0x20 bytes) is a
+  `regionName` (+0x10) and a `targetName` (+0x18). No getter copies them:
+  the virtual slots +0x1C8, +0x1D0, +0x1D8 (`0x1430D15A0`, `0x1430D1640`,
+  `0x1430D16E0`) put a group's on an entity (`0x1430D1CB0`: its first
+  `entMorphTargetManagerComponent`, every target at weight 1).
+- **The regions** (`*_cco`): `eyes`, `nose`, `mouth`, `jaw`, `ear`, targets
+  `h011` to `h215` for a woman and `h205` for a man (`h`, the slider's
+  position, the region's digit; position 0 has none); `nails_l`, `nails_r`
+  (long nails); a woman's `breast` (small and big have a target, the middle
+  one none); the genitals' size, which tandem leaves out with their group.
+  The same in the base game's and Phantom Liberty's.
+- **The manager** (`ApplyMorphTarget`, 633871992, `0x1417D7EA0`; Codeware's
+  `Entity.ApplyMorphTarget(target, region, value)` calls it): keeps
+  {target, region, weight} at +0x98 and its mesh components at +0xD8, gives
+  each what it has; a region's other targets are scaled down so that the
+  region's sum is at most 1, so another target at 1 takes the place of the
+  first, and None at 1 empties the region. A mesh component that comes later
+  is given all it keeps (`0x1417D7C60`): once per body is enough, a garment
+  or a head still loading takes it as it comes. Both puppet templates
+  (`player_{wa,ma}_tpp_cutscene.ent`) have the component.
+- [2.51-offline] for all of it; on a puppet: [unverified] (`partner-face`,
+  `pair-face`).

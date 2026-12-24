@@ -12,6 +12,19 @@ Look LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt, fl
   return !bodyOn && now >= lookRetryAt ? Look::Retry : Look::Keep;
 }
 
+std::vector<proto::ShapePart> ShapeSteps(const std::vector<proto::ShapePart> &worn,
+                                         const std::vector<proto::ShapePart> &wanted) {
+  std::vector<proto::ShapePart> steps;
+  for (const auto &part : wanted)
+    if (part.region && part.target && !std::ranges::contains(worn, part) &&
+        !std::ranges::contains(steps, part.region, &proto::ShapePart::region))
+      steps.push_back(part);
+  for (const auto &part : worn)
+    if (!std::ranges::contains(wanted, part.region, &proto::ShapePart::region))
+      steps.push_back({part.region, 0});
+  return steps;
+}
+
 Dressed DressStep(bool clothesOn, float waited, bool again, bool needed) {
   if (clothesOn || needed)
     return Dressed::Show;

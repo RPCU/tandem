@@ -3253,7 +3253,8 @@ void Endpoint::SetLocalAppearance(proto::Appearance appearance) {
   // The same look again (a mirror or a wardrobe left without a change): the
   // others would only redress the puppet.
   if (m_localAppearance && m_localAppearance->body == appearance.body &&
-      m_localAppearance->look == appearance.look && m_localAppearance->items == appearance.items)
+      m_localAppearance->look == appearance.look && m_localAppearance->items == appearance.items &&
+      m_localAppearance->shape == appearance.shape)
     return;
   appearance.revision = ++m_appearanceRevision;
   m_localAppearance = std::move(appearance);

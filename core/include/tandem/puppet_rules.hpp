@@ -7,14 +7,25 @@
 // what they answer, through `TandemPuppetRules` (plugin/src/wheels_natives.cpp,
 // WheelsNatives.reds). Times are the script's seconds, as floats.
 
+#include "tandem/protocol.hpp"
+
 #include <cstdint>
 #include <string_view>
+#include <vector>
 
 namespace tandem::puppets {
 // Its look: dressed first; dressed again when its player's look changed;
 // else, hidden for want of a body, a stand-in looked for again when due.
 enum class Look : std::uint8_t { Keep = 0, Dress = 1, Redress = 2, Retry = 3 };
 Look LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt, float now);
+// The shape of a body (its face's regions, breast size, long nails) as asked
+// of the engine's morph target manager, a region each: the target it is to
+// have. Region by region, what differs from what it wears: a new target
+// takes the old one's place; one gone from the look goes back to the
+// default (`target` 0). The manager keeps what it was given for parts that
+// come later, so nothing is asked twice of one body.
+std::vector<proto::ShapePart> ShapeSteps(const std::vector<proto::ShapePart> &worn,
+                                         const std::vector<proto::ShapePart> &wanted);
 // A new body whose look was just put on, hidden while its clothes come:
 // shown once they are on; at once when it must be seen (seated, down); at the
 // latest `kDressMost` seconds of a world that runs after its look, one built

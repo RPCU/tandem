@@ -32,6 +32,22 @@ std::vector<proto::AppearanceKey>
 CollectLook(const RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationState> &state,
             bool male, std::string_view arms);
 
+// "look shape": the state's morph targets (off: CollectShape is empty, the
+// others see the default face).
+bool CheckLookShape();
+
+// The shape of `state`'s V beside its keys: its face's regions, breast size
+// and long nails, each region that is not the default's. Empty when the
+// state is unusable (logged).
+std::vector<proto::ShapePart>
+CollectShape(const RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationState> &state,
+             bool male, std::string_view arms);
+
+// What `entity`'s morph target manager is still to be asked for `shape`
+// (puppets::ShapeSteps), taken as worn from now on.
+std::vector<proto::ShapePart> TakeShapeSteps(std::uint64_t entity,
+                                             const std::vector<proto::ShapePart> &shape);
+
 // Schedules keys received from another player on `entity`. An entity that
 // already wears exactly these keys is left alone (re-applying an identical
 // look many times crashed NCO's observers). One that wears other keys is not

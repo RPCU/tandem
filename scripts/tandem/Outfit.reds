@@ -97,6 +97,31 @@ public abstract class TandemOutfit {
     return placed;
   }
 
+  // The shape of its player's V on `puppet`: its face's regions, breast size
+  // and long nails (morph targets, by Codeware's call on the body's own
+  // manager, which keeps them for the parts and garments that come later).
+  // Only what it does not wear yet; a region of theirs back to the default
+  // is asked for as None.
+  public static func Shape(puppet: ref<Entity>, player: Uint32) -> Void {
+    let parts = TandemNative.TakeShape(puppet, player);
+    if ArraySize(parts) == 0 {
+      return;
+    }
+    let said = "";
+    let put = true;
+    let i = 0;
+    while i + 1 < ArraySize(parts) {
+      put = puppet.ApplyMorphTarget(parts[i + 1], parts[i], 1.0) && put;
+      said += s" \(NameToString(parts[i])) \(NameToString(parts[i + 1]))";
+      i += 2;
+    }
+    if put {
+      TandemNative.Log(s"player \(player): their shape:\(said)");
+    } else {
+      TandemDegraded.Fallback("face shape", s"player \(player): its body has no morph target manager: the default face (\(said))");
+    }
+  }
+
   // Empties the slots these records went in.
   public static func TakeOff(puppet: ref<GameObject>, records: array<TweakDBID>) -> Void {
     let transactions = GameInstance.GetTransactionSystem(puppet.GetGame());

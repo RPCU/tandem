@@ -61,6 +61,14 @@ RandomLook(proto::Body body, unsigned seed, std::vector<proto::AppearanceKey> ke
            const std::vector<std::pair<std::string, proto::RecordHint>> &extra = {},
            std::string *picked = nullptr);
 
+// A shape for a V of `body` as the creator's sliders say it:
+// "eyes=14,nose=16,mouth=6,jaw=16,ear=11,breast=2,nails=1" (each region by
+// its slider's position, 0 the default's but for the breast size: 0 small, 1,
+// 2 big; one not said is the default's), or "creator", its corpo preset's.
+// None and `error` set when it is not one of that body's.
+std::optional<std::vector<proto::ShapePart>> ShapeOf(proto::Body body, std::string_view spec,
+                                                     std::string &error);
+
 // That look with another jacket or coat, or (`whole`) with every piece of
 // RandomLook's another of its slot. A mod's pieces stay.
 proto::Appearance OtherClothes(proto::Appearance look, bool whole);

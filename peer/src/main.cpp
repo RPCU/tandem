@@ -228,16 +228,18 @@ struct Options {
   bool echoLook{};
   std::string lookKeys; // --look-keys DIR ("": the default)
   std::optional<unsigned> lookSeed;
-  int lookChangeSeconds{-1}; // --look-change: another look this long after we joined
-  int dressSeconds{-1};      // --dress: our clothes changed and back, from then on
-  int driveSeconds{0};       // drive: get out after this long (0: never)
-  float parkWalk{-1.f};      // drive: out of the car this long, walks 5 m off and back (-1: never)
-  int sceneSeconds{0};       // drive --scene: a plain ride after this long (0: a scene to the end)
-  float driveRadius{12.f};   // drive: the circle's radius round your V
-  float driveSpeed{8.f};     // drive: the car's speed on it, m/s (0: stands there, seated)
-  float seatFrom{0.f};       // drive: on foot this far from our car, then seated at once (0: no)
-  int seatLoadSeconds{8};    // --seat-from: a loading screen this long from then on
-  float freezeSeconds{0.f};  // drive: our game frozen this long every 8 s (0: never)
+  int lookChangeSeconds{-1};    // --look-change: another look this long after we joined
+  std::string shape, shapeThen; // --shape, --shape-then ("": the default's)
+  int shapeAtSeconds{-1};       // --shape-at: --shape-then's, this long after we joined
+  int dressSeconds{-1};         // --dress: our clothes changed and back, from then on
+  int driveSeconds{0};          // drive: get out after this long (0: never)
+  float parkWalk{-1.f};     // drive: out of the car this long, walks 5 m off and back (-1: never)
+  int sceneSeconds{0};      // drive --scene: a plain ride after this long (0: a scene to the end)
+  float driveRadius{12.f};  // drive: the circle's radius round your V
+  float driveSpeed{8.f};    // drive: the car's speed on it, m/s (0: stands there, seated)
+  float seatFrom{0.f};      // drive: on foot this far from our car, then seated at once (0: no)
+  int seatLoadSeconds{8};   // --seat-from: a loading screen this long from then on
+  float freezeSeconds{0.f}; // drive: our game frozen this long every 8 s (0: never)
   // drive: the car's radio (ERadioStationList index, -1 off); unset: none sent
   std::optional<int> radioStation;
   // drive: our car's custom paint (unset: none said), and when it goes back
@@ -830,6 +832,12 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --seed N           --look random: the same outfit every time for N\n"
          "  --look-change S    --look random: S seconds after we joined another look, its\n"
          "                     last body key left out (as after a mirror), once\n"
+         "  --shape SPEC       --look random: our V's shape by the creator's sliders,\n"
+         "                     eyes=14,nose=16,mouth=6,jaw=16,ear=11,breast=2,nails=1 (one\n"
+         "                     not said: the default), or creator, its corpo preset's\n"
+         "  --shape-then SPEC  that shape instead, as after a mirror, --shape-at seconds\n"
+         "                     after we joined\n"
+         "  --shape-at S       (default 15)\n"
          "  --dress S          --look random: from S seconds after we joined, another\n"
          "                     jacket and ours back three times, once more within a\n"
          "                     second, then another outfit whole and ours back\n"
@@ -2300,6 +2308,14 @@ Options Parse(int argc, char **argv) {
       options.otherVehicle = value;
     } else if (flag == "--look-keys") {
       options.lookKeys = value;
+    } else if (flag == "--shape") {
+      options.shape = std::string(value);
+    } else if (flag == "--shape-then") {
+      options.shapeThen = std::string(value);
+      if (options.shapeAtSeconds < 0)
+        options.shapeAtSeconds = 15;
+    } else if (flag == "--shape-at") {
+      options.shapeAtSeconds = std::max(0, Number<int>(value));
     } else if (flag == "--look-change") {
       options.lookChangeSeconds = Number<int>(value);
     } else if (flag == "--dress") {
@@ -4921,10 +4937,12 @@ void SaveLookKeys(const std::filesystem::path &file,
 tandem::proto::Appearance
 RandomLook(tandem::proto::Body body, tandem::proto::Body voice, unsigned seed,
            std::vector<tandem::proto::AppearanceKey> keys,
-           const std::vector<std::pair<std::string, tandem::proto::RecordHint>> &extra = {}) {
+           const std::vector<std::pair<std::string, tandem::proto::RecordHint>> &extra,
+           const std::vector<tandem::proto::ShapePart> &shape) {
   std::string picked;
   auto look = tandem::sim::RandomLook(body, seed, std::move(keys), extra, &picked);
   look.voice = voice;
+  look.shape = shape;
   Log("our look: random (seed {}), {} body keys{}:{}", seed, look.look.size(),
       voice == tandem::proto::Body::Unknown ? ""
       : voice == tandem::proto::Body::Male  ? ", male voice"
@@ -5750,9 +5768,21 @@ int main(int argc, char **argv) {
   const auto lookKeysDir = LookKeysDir(options.lookKeys);
   const auto lookSeed = options.lookSeed.value_or(std::random_device{}());
   auto ownKeys = tandem::sim::LookKeysOf(options.lookKeys, options.body);
+  // --shape, --shape-then: our V's face and body, and as a mirror leaves it.
+  const auto shapeOf = [&](const std::string &spec) {
+    std::string wrong;
+    const auto shape = tandem::sim::ShapeOf(options.body, spec, wrong);
+    if (!shape) {
+      std::cerr << "tandem-peer: " << wrong << '\n';
+      std::exit(2);
+    }
+    return *shape;
+  };
+  auto ourShape = shapeOf(options.shape);
+  const auto thenShape = shapeOf(options.shapeThen);
   if (!options.echoLook && !playback && !sessionPlay)
     endpoint->SetLocalAppearance(
-        RandomLook(options.body, options.voice, lookSeed, ownKeys, options.lookPieces));
+        RandomLook(options.body, options.voice, lookSeed, ownKeys, options.lookPieces, ourShape));
   // --record-session: what the host sends us, from its welcome on (kept
   // until we know who we are, then written with a header that says it).
   tandem::play::Writer sessionOut;
@@ -6287,6 +6317,9 @@ int main(int argc, char **argv) {
   // --look-change: since when we are in, and whether it was sent.
   std::optional<std::chrono::steady_clock::time_point> lookChangeFrom;
   bool lookChanged = false;
+  // --shape-then: since when we are in, and whether it was sent.
+  std::optional<std::chrono::steady_clock::time_point> shapeFrom;
+  bool shapeChanged = false;
   // --dress: our clothes as we joined, the next change and when.
   std::optional<tandem::proto::Appearance> dressed;
   std::size_t dressStep = 0;
@@ -6779,7 +6812,7 @@ int main(int argc, char **argv) {
                     e.appearance.body == options.body) {
                   ownKeys = e.appearance.look;
                   endpoint->SetLocalAppearance(RandomLook(options.body, options.voice, lookSeed,
-                                                          ownKeys, options.lookPieces));
+                                                          ownKeys, options.lookPieces, ourShape));
                 }
               }
               if (options.echoLook &&
@@ -7956,6 +7989,7 @@ int main(int argc, char **argv) {
         if (showing == "front" || showing == "jacket") {
           auto look = tandem::sim::RandomLook(options.body, lookSeed, ownKeys, options.lookPieces);
           look.voice = options.voice;
+          look.shape = ourShape;
           if (showing == "jacket") {
             look = tandem::sim::OtherClothes(look, false);
             endpoint->SetLocalAppearance(look);
@@ -8228,9 +8262,21 @@ int main(int argc, char **argv) {
             keys.pop_back();
             Log("look change: our look sent again, {} body keys instead of {}", keys.size(),
                 ownKeys.size());
-            endpoint->SetLocalAppearance(
-                RandomLook(options.body, options.voice, lookSeed, keys, options.lookPieces));
+            endpoint->SetLocalAppearance(RandomLook(options.body, options.voice, lookSeed, keys,
+                                                    options.lookPieces, ourShape));
           }
+        }
+      }
+      // --shape-then: a mirror's change of the face alone.
+      if (options.shapeAtSeconds >= 0 && !shapeChanged && endpoint->IsJoined()) {
+        if (!shapeFrom)
+          shapeFrom = now;
+        if (now >= *shapeFrom + std::chrono::seconds(options.shapeAtSeconds)) {
+          shapeChanged = true;
+          ourShape = thenShape;
+          Log("shape change: {} region(s) of our own", ourShape.size());
+          endpoint->SetLocalAppearance(RandomLook(options.body, options.voice, lookSeed, ownKeys,
+                                                  options.lookPieces, ourShape));
         }
       }
       // --dress: another jacket and ours back, three times; the same within
@@ -8254,6 +8300,7 @@ int main(int argc, char **argv) {
           if (!dressed) {
             dressed = tandem::sim::RandomLook(options.body, lookSeed, ownKeys, options.lookPieces);
             dressed->voice = options.voice;
+            dressed->shape = ourShape;
             Log("dress: ours: {}", tandem::sim::ClothesNames(*dressed));
           }
           const auto &change = kChanges[dressStep++];
