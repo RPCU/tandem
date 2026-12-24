@@ -143,7 +143,8 @@ public class TandemVmTestListen {
 
     // Alan's V speaks (flags 8), 10 m off: its voice on its puppet, its subtitle.
     listen.OnEvent(TandemVmTestListen.Event(75, 8, 97ul, 0.5, "A beer."));
-    TandemVmEqualInt(ArraySize(TandemVmQueued(puppet)), 1, "voiced on its puppet");
+    let read4 = TandemVmQueued(puppet);
+    TandemVmEqualInt(ArraySize(read4), 1, "voiced on its puppet");
     TandemVmEqualInt(ArraySize(story.vmDialogue.vmShown), 1, "its subtitle shown");
     TandemVmEqualStr(story.vmDialogue.vmShown[0], "97 V: A beer. (type 1)", "the owner's text");
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "): voiced, subtitle shown"), "said");
@@ -151,18 +152,21 @@ public class TandemVmTestListen {
     // 30 m: heard, not read.
     TandemVmPlace(puppet, EntityID.FromHash(7002ul), new Vector4(0.0, 30.0, 0.0, 1.0), 0.0);
     listen.OnEvent(TandemVmTestListen.Event(75, 8, 98ul, 0.0, "Thanks."));
-    TandemVmEqualInt(ArraySize(TandemVmQueued(puppet)), 2, "voiced at 30 m");
+    let read3 = TandemVmQueued(puppet);
+    TandemVmEqualInt(ArraySize(read3), 2, "voiced at 30 m");
     TandemVmEqualInt(ArraySize(story.vmDialogue.vmShown), 1, "no subtitle at 30 m");
     // 60 m: nothing.
     TandemVmPlace(puppet, EntityID.FromHash(7002ul), new Vector4(0.0, 60.0, 0.0, 1.0), 0.0);
     listen.OnEvent(TandemVmTestListen.Event(75, 8, 99ul, 0.0, "Bye."));
-    TandemVmEqualInt(ArraySize(TandemVmQueued(puppet)), 2, "not voiced at 60 m");
+    let read2 = TandemVmQueued(puppet);
+    TandemVmEqualInt(ArraySize(read2), 2, "not voiced at 60 m");
     TandemVmEqualInt(ArraySize(story.vmDialogue.vmShown), 1, "no subtitle at 60 m");
 
     // Its silent pick, 10 m off: read under its name, never voiced.
     TandemVmPlace(puppet, EntityID.FromHash(7002ul), new Vector4(0.0, 10.0, 0.0, 1.0), 0.0);
     listen.OnEvent(TandemVmTestListen.Event(75, 8 | 16, 100ul, 0.0, "[Leave]"));
-    TandemVmEqualInt(ArraySize(TandemVmQueued(puppet)), 2, "a pick is not voiced");
+    let read1 = TandemVmQueued(puppet);
+    TandemVmEqualInt(ArraySize(read1), 2, "a pick is not voiced");
     TandemVmEqualInt(ArraySize(story.vmDialogue.vmShown), 2, "a pick is read");
     TandemVmEqualStr(story.vmDialogue.vmShown[1], "100 Alan: [Leave] (type 1)", "under its picker's name");
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "listen: Alan picked \"[Leave]\""), "said");

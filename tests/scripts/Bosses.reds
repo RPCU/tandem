@@ -490,7 +490,8 @@ public class TandemVmTestBossKill {
     event.z = 1.5;
     bosses.Killed(event, npcs);
     TandemVmEqualStr(TandemVmGetStr("log"), "bosses: npc 21's scripted kill of our V dropped (no proxy of it here)", "no proxy: dropped");
-    TandemVmAssert(player.GetWorldPosition().X == 0.0, "not moved");
+    let read19 = player.GetWorldPosition();
+    TandemVmAssert(read19.X == 0.0, "not moved");
 
     npcs.vmProxy = EntityID.FromHash(3100ul);
     bosses.Killed(event, npcs);

@@ -18,7 +18,7 @@ under the scripts (`bench/`, its own change); "open": nothing does.
 <!-- prettier-ignore -->
 | The game | redscript-vm | Source | Bench |
 | --- | --- | --- | --- |
-| a struct, array or handle a call returned, given to a native's `script_ref`: another value, one constant for 39 NPCs | the value itself | `engine/re.md` §13.453 | refused by name in our code; static `scripts-temporaries.py` |
+| a struct a call returned, given to a struct's own native method (`EntityID.ToHash`): freed memory, one constant for 39 NPCs; an ordinary `script_ref` parameter reads right | the value itself | `engine/re.md` §13.453 | refused by name in our code; static `scripts-temporaries.py` |
 | an array intrinsic or an index on a call's result: some other variable | the value itself | `engine/re.md` §13.8 | the same |
 | a struct field of a call's result: refused by redscript 1.0, not seen in game | the value itself | `engine/re.md` §13.8 (2.5-untested) | the same |
 | `let id: TweakDBID;` holds the bundle's record 0, a perk's | the same (scc writes the constant) | `engine/re.md` §13.8, `Tests.reds` `TestDefaults` | as the game; static `scripts-uninitialized.py` |
