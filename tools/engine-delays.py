@@ -35,6 +35,9 @@ PAIRS = [
 ]
 SAID = [
     ("a deletion asked before it could be done -> done", r"deleted ([\d.]+) s after it was asked"),
+    ("a vehicle asked -> there (bodies watch)", r"^bodies watch: vehicle .* came ([\d.]+) s after"),
+    ("another body asked -> there (bodies watch)", r"^bodies watch: body .* came ([\d.]+) s after"),
+    ("a body asked, not there after the wait (bodies watch)", r"^bodies watch: body .* not here yet ([\d.]+) s after"),
     ("a workspot left by its jump -> out of it", r"ran to its exit ([\d.]+) s after its jump"),
     ("a teleport -> settled (whole seconds)", r"^teleport: settled .* after ([\d.]+) s"),
 ]
