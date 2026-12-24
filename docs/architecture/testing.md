@@ -1082,6 +1082,7 @@ decline`, `busy KIND|off`, `busy report`, `apartment report`. Scenarios
   ask: every request accepted), `--link-at N` (asks everyone N s in), `--link-answer-after N` (ask: accepts N s after the request, a call ringing),
   `--unlink-at N` (breaks every link N s in: the party HUD's entry goes,
   scenario `hud-linked`),
+  `--answer-pings` (pings what another player pings, once each),
   `--ping N` (every N s: a spot before the other V, the nearest shared NPC
   as an enemy and at once again as a danger, then taken back), `--tag N`
   (scan tag on and off of the nearest shared NPC), `--reveal N` (up to 4
@@ -1123,8 +1124,8 @@ decline`, `busy KIND|off`, `busy report`, `apartment report`. Scenarios
   it (a `Cue`); `--hurt N` takes a quarter of its V's health every N s (full
   again under 30%; `--hurt-hit world|npc|you`: each as the hit it was, a
   `HitTaken`: a bullet on its left leg by nobody known, by the first
-  shared NPC, or by the other V), `--menu-at N` is "in a menu" N s in, for 5 s (both as
-  `Presence`); `host --react-npcs N` has one of the NPCs it sends play a
+  shared NPC, or by the other V), `--menu-at N` is "in a menu" N s in, for 5 s,
+  `--loading-at N` "behind a loading screen" the same (`Presence`); `host --react-npcs N` has one of the NPCs it sends play a
   hit reaction every N s (twitch, impact, stagger, knockdown, ragdoll, its
   end), `host --voice-npcs N` one say a voice line every N s (`NpcVoice`:
   `start_combat`, `enemy_warning`, `vo_any_damage_hit`,

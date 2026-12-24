@@ -199,6 +199,8 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Party-Out` | Out | Hors combat | PartyHud.reds |
 | `Party-Scene` | In a scene | Dans une scène | PartyHud.reds |
 | `Party-Menu` | In a menu | Dans un menu | PartyHud.reds |
+| `Party-Loading` | Loading | Chargement | PartyHud.reds |
+| `Party-Silent` | Waiting for signal... | En attente du signal... | PartyHud.reds |
 | `Party-Cyberspace` | Cyberspace | Cyberespace | PartyHud.reds |
 | `Party-Braindance` | Braindance | Danse sensorielle | PartyHud.reds |
 | `Party-Johnny` | As Johnny | Dans la peau de Johnny | PartyHud.reds |
@@ -505,6 +507,7 @@ in either: `TandemText.Said`, above.
 | `Revive-KeepHolding` | Hold to revive | Maintenez pour réanimer | Revive.reds |
 | `Revive-RevivingYou` | {1} is reviving you | {1} vous réanime | Revive.reds |
 | `Revive-StayDown` | Stay down | Restez à terre | Revive.reds |
+| `Revive-UpIn` | Up beside {1} in {2} s if nobody revives you | Debout près de {1} dans {2} s si personne ne vous réanime | Revive.reds |
 | `Revive-Done` | Revived | Réanimation réussie | Revive.reds |
 
 ### Rides and the NCART
@@ -537,6 +540,7 @@ in either: `TandemText.Said`, above.
 | `Travel-Labelled` | {1}: {2} | {1} : {2} | Text.reds, Travel.reds |
 | `Travel-Scene` | {1} is starting a scene | {1} lance une scène | Text.reds, Travel.reds |
 | `Travel-Taken` | {1} was taken somewhere else | {1} a été emmené(e) ailleurs | Text.reds, Travel.reds |
+| `Travel-Along` | The story took {1} elsewhere, and you with them | L'histoire a mené {1} ailleurs, et vous avec | Travel.reds |
 | `Travel-Asks` | {1} asks you to join them | {1} vous demande de le rejoindre | Text.reds, Travel.reds |
 | `Travel-Join` | Join {1} | Rejoindre {1} | Travel.reds |
 | `Activities-WaitingAll` | Waiting for the others to agree... | En attente de l'accord des autres... | Activities.reds |
@@ -622,7 +626,10 @@ in either: `TandemText.Said`, above.
 | `Comms-Danger` | Danger | Danger | Comms.reds |
 | `Comms-Target` | Target | Cible | Comms.reds |
 | `Comms-Here` | Here | Ici | Comms.reds |
+| `Tip-Ping` | Mark what you look at for your partners | Signaler à vos partenaires ce que vous regardez | Tips.reds |
 | `Comms-PingOf` | {1}: {2} | {1} : {2} | Comms.reds |
+| `Comms-Answered` | {1} ({2} is on it) | {1} ({2} s'en occupe) | Comms.reds |
+| `Comms-AnsweredByYou` | {1} (you are on it) | {1} (vous vous en occupez) | Comms.reds |
 | `Comms-YourPing` | Your ping | Votre signal | Comms.reds |
 | `Comms-TheirPing` | {1}'s ping | Signal de {1} | Comms.reds |
 | `Comms-YourTarget` | Your team target | Votre cible d'équipe | Comms.reds |

@@ -10,7 +10,8 @@
 //   and a short UI sound, until it expires; a mark on an NPC, a device or a
 //   car hangs on that entity, so an enemy's mark follows its proxy.
 // - The link. Aimed at a partner's V, the same key asks to link (or accepts
-//   their request, or breaks the link). Linked players share what each one
+//   their request); once linked it pings there, and never ends the link:
+//   the phone's Hang up does. Linked players share what each one
 //   scans and tags (the scanner's own tag, through FocusModeTaggingSystem)
 //   and what the Ping quickhack reveals (outlined for its length, the way
 //   the game reveals for the automatic tagging perk). tandem.ini's `link`:
@@ -62,6 +63,10 @@ public class TandemCommsMark {
   public let kind: Int32;
   public let mappin: NewMappinID;
   public let target: EntityID;
+  // What its marker says, its label with no answer, where it was put.
+  public let data: ref<TandemCommsMappinData>;
+  public let label: String;
+  public let at: Vector4;
 }
 
 public class TandemCommsWaypoint {
@@ -79,6 +84,8 @@ public class TandemComms {
   private let m_marks: array<ref<TandemCommsMark>>;
   private let m_waypoints: array<ref<TandemCommsWaypoint>>;
   private let m_listening: Bool;
+  // (test, comms sound NAME) another sound from a mark's entity.
+  private let m_soundFrom: CName;
   private let m_lastWaypointPoll: Float;
   // A partner's link request on screen (0: none), since when, the phone key.
   private let m_offerFrom: Uint32;
@@ -91,6 +98,8 @@ public class TandemComms {
   // (PhoneReject held), done on the tick.
   private let m_holocall: ref<TandemHolocall>;
   private let m_hangUp: Bool;
+  // The ping key's hint, once (Tips.reds).
+  private let m_tip: ref<TandemPingTip>;
   // Our team target (none: no hash), and when we last looked at it.
   public let m_ownTarget: EntityID;
   private let m_ownTargetSeen: Float;
@@ -202,6 +211,14 @@ public class TandemComms {
       return n"ui_hacking_access_granted";
     }
     return kind == 6 ? n"ui_jingle_chip_malfunction" : n"ui_menu_map_pin_created";
+  }
+
+  // A partner's mark on something of our world is heard from there too, over
+  // the flat UI sound: the Ping quickhack's own, authored with a distance (50
+  // m; every `ui_*` sound has none, wherever it is queued: research
+  // presence.md §13.464). A mark at a place has no entity to sound from.
+  public static func SoundFrom() -> CName {
+    return n"quickhack_ping";
   }
 
   // ---- the team target: the "Mark target" quickhack ----
@@ -317,6 +334,8 @@ public class TandemComms {
     this.m_system = system;
     this.m_holocall = new TandemHolocall();
     this.m_holocall.Start(game);
+    this.m_tip = new TandemPingTip();
+    this.m_tip.Start(game);
     let player = GetPlayer(game);
     if IsDefined(player) && !this.m_listening {
       player.RegisterInputListener(this, n"TagButton");
@@ -331,6 +350,9 @@ public class TandemComms {
       player.UnregisterInputListener(this, n"TagButton");
     }
     this.m_listening = false;
+    if IsDefined(this.m_tip) {
+      this.m_tip.Stop();
+    }
     this.HideOffer();
     if IsDefined(this.m_holocall) {
       this.m_holocall.Stop();
@@ -383,6 +405,9 @@ public class TandemComms {
     }
     this.m_holocall.Tick(now, this.CallUp());
     this.UpdateKeys();
+    if IsDefined(this.m_tip) && IsDefined(this.m_system) {
+      this.m_tip.Tick(now, this.m_system.PuppetPlayers(), this.m_offerFrom != 0u || TandemComms.HolocallUp(this.m_game));
+    }
   }
 
   // The call's own button: our call taken back, or the link broken.
@@ -437,6 +462,9 @@ public class TandemComms {
         case 11:
           this.LinkDeclined(e.player, e.type);
           break;
+        case 12:
+          this.AnswerMark(e.player, e.id, Cast<Uint32>(e.before));
+          break;
         default:
           break;
       }
@@ -464,6 +492,9 @@ public class TandemComms {
       return false;
     }
     this.PingLookAt();
+    if IsDefined(this.m_tip) {
+      this.m_tip.Pressed();
+    }
     return false;
   }
 
@@ -476,7 +507,7 @@ public class TandemComms {
     return IsDefined(blackboard) && blackboard.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vision) == 1;
   }
 
-  // What V looks at, pinged (or, a partner's V: the link).
+  // What V looks at, pinged (or, a partner's V not linked yet: the link).
   public func PingLookAt() -> Int32 {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) || this.m_you == 0u || !IsDefined(this.m_system) {
@@ -488,13 +519,13 @@ public class TandemComms {
     if Vector4.IsZero(at) {
       at = player.GetWorldPosition() + Vector4.Normalize(GameInstance.GetCameraSystem(this.m_game).GetActiveCameraForward()) * 10.0;
     }
+    let partner = 0u;
     if IsDefined(target) {
-      let partner = this.m_system.PlayerOfPuppet(target.GetEntityID());
+      partner = this.m_system.PlayerOfPuppet(target.GetEntityID());
       if partner == 0u {
         partner = this.m_system.PlayerOfCar(target.GetEntityID());
       }
-      if partner != 0u {
-        this.ToggleLink(partner);
+      if partner != 0u && !this.PressOnPartner(partner) {
         return 0;
       }
     }
@@ -502,7 +533,9 @@ public class TandemComms {
     let npc = 0u;
     let entity = EntityID.FromHash(0ul);
     if IsDefined(target) {
-      kind = this.KindOf(target, player);
+      // (A partner's V is a place, never an enemy, whatever its body's
+      // attitude: a duel, friendly fire.)
+      kind = partner != 0u && !IsDefined(target as VehicleObject) ? 1 : this.KindOf(target, player);
       if kind != 1 || IsDefined(target as ScriptedPuppet) {
         at = target.GetWorldPosition();
         npc = this.NpcOf(target);
@@ -636,6 +669,7 @@ public class TandemComms {
     mark.player = e.player;
     mark.id = e.id;
     mark.kind = e.type;
+    mark.at = at;
     // On the entity when it is here and where the sender saw it (else a
     // proxy elsewhere, a static id reused): it moves with it.
     let target = this.EntityOf(e);
@@ -645,6 +679,8 @@ public class TandemComms {
     } else {
       mark.mappin = this.RegisterAt(at, data);
     }
+    mark.data = data;
+    mark.label = data.label;
     ArrayPush(this.m_marks, mark);
     // A partner's team target is outlined too, the way a shared tag is
     // (ours: the mark alone, nothing revealed on our side).
@@ -652,11 +688,42 @@ public class TandemComms {
       this.RevealTarget(target, true, e.seconds);
     }
     let player = GetPlayer(this.m_game);
-    if IsDefined(player) {
+    if IsDefined(player) && e.before == 0 {
       GameObject.PlaySoundEvent(player, TandemComms.SoundOf(e.type));
+    }
+    let from = NotEquals(this.m_soundFrom, n"") ? this.m_soundFrom : TandemComms.SoundFrom();
+    if !ours && e.before == 0 && IsDefined(player) && EntityID.IsDefined(mark.target) {
+      GameObject.PlaySoundEvent(target, from);
+      TandemNative.Log(s"comms: ping \(e.id) heard from its entity (\(NameToString(from)), \(RoundF(Vector4.Distance(player.GetWorldPosition(), target.GetWorldPosition()))) m)");
     }
     let where = EntityID.IsDefined(mark.target) ? "on the entity" : "at a place";
     TandemNative.Log(s"comms: showing ping \(e.id) of \(ours ? "ours" : this.NameOf(e.player)) (\(TandemComms.Word(e.type)), \(e.seconds) s) \(where), registered \(mark.mappin.value != 0ul)");
+  }
+
+  // A partner (or our V) pinged what this mark shows: "on it", said on the
+  // mark (comms::Board: no second mark); `by` 0: they took it back. The
+  // marker is made again at its place: its label is read as it is made.
+  private func AnswerMark(player: Uint32, id: Uint32, by: Uint32) -> Void {
+    for mark in this.m_marks {
+      if mark.player == player && mark.id == id {
+        mark.data.label = this.AnsweredLabel(mark.label, by);
+        this.Unregister(mark.mappin);
+        let target = GameInstance.FindEntityByID(this.m_game, mark.target) as GameObject;
+        mark.mappin = IsDefined(target) ? this.RegisterOn(target, mark.data) : this.RegisterAt(mark.at, mark.data);
+        let us = GetPlayer(this.m_game);
+        if by != 0u && IsDefined(us) {
+          GameObject.PlaySoundEvent(us, TandemComms.SoundOf(1));
+        }
+        TandemNative.Log(s"comms: ping \(id) of \(player == this.m_you ? "ours" : this.NameOf(player)): \(by == 0u ? "nobody" : by == this.m_you ? "we are" : this.NameOf(by) + " is") on it, registered \(mark.mappin.value != 0ul)");
+      }
+    }
+  }
+
+  public func AnsweredLabel(label: String, by: Uint32) -> String {
+    if by == 0u {
+      return label;
+    }
+    return by == this.m_you ? TandemText.F("Comms-AnsweredByYou", label) : TandemText.F("Comms-Answered", label, this.NameOf(by));
   }
 
   private func HideMark(player: Uint32, id: Uint32) -> Void {
@@ -897,19 +964,20 @@ public class TandemComms {
 
   // ---- the link ----
 
-  private func ToggleLink(player: Uint32) -> Void {
+  // The ping key on a partner's V or car (comms::PressOnPartner): true, the
+  // press pings there. It never ends the link.
+  private func PressOnPartner(player: Uint32) -> Bool {
     let state = TandemCommsNative.LinkState(player);
-    if TandemCommsNative.LinkSetting() == 2 {
+    let press = TandemCommsRules.PressOnPartner(TandemCommsNative.LinkSetting(), state, this.m_holocall.IsCalling(player));
+    TandemNative.Log(s"comms: the ping key on \(this.NameOf(player)) (link \(state)): \(press == 0 ? "a ping" : press == 1 ? "a call" : press == 2 ? "links are off" : "still ringing")");
+    if press == 1 {
+      this.PhoneCall(player);
+    } else if press == 2 {
       this.Notice("Comms-LinksOff");
-      return;
+    } else if press == 3 {
+      this.Notice("Comms-LinkSent", this.NameOf(player));
     }
-    // Linked or asked: break it; else ask (or accept their request).
-    let on = state == 0 || state == 2;
-    if on && this.m_offerFrom != player {
-      this.m_holocall.Calling(player, this.NameOf(player), this.m_now);
-    }
-    TandemCommsNative.SetLink(player, on);
-    TandemNative.Log(s"comms: \(on ? "link with" : "unlink from") \(this.NameOf(player)) (was \(state))");
+    return press == 0;
   }
 
   public func Link(player: Uint32, on: Bool) -> Bool {
@@ -1528,6 +1596,10 @@ public class TandemComms {
       } else {
         TandemNative.Log(s"comms: our objective at (\(objective.X), \(objective.Y), \(objective.Z))\(manual ? ", not shared: a waypoint is tracked by hand" : ", shared")");
       }
+    } else if StrBeginsWith(command, "comms sound") {
+      // (test) the sound a partner's mark makes from its entity ("": ours).
+      this.m_soundFrom = StringToName(StrLen(command) > 12 ? StrAfterFirst(StrAfterFirst(command, " "), " ") : "");
+      TandemNative.Log(s"comms: a partner's mark sounds from its entity as \(NameToString(NotEquals(this.m_soundFrom, n"") ? this.m_soundFrom : TandemComms.SoundFrom()))");
     } else if Equals(command, "comms ping") {
       this.PingLookAt();
     } else if Equals(command, "comms accept") {

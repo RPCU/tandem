@@ -6758,6 +6758,20 @@ std::optional<net::Stats> Endpoint::LinkStatsOf(proto::PlayerId player) const {
   return std::nullopt;
 }
 
+std::vector<proto::PlayerId> Endpoint::SilentPlayers() const {
+  std::vector<proto::PlayerId> out;
+  if (!IsJoined() || m_ended)
+    return out;
+  for (const auto &[id, info] : m_players) {
+    if (id == m_you)
+      continue;
+    const auto link = LinkStatsOf(IsHost() ? id : m_host);
+    if (link && std::chrono::milliseconds{link->unheardMs} >= m_timing.silent)
+      out.push_back(id);
+  }
+  return out;
+}
+
 void Endpoint::Leave(const std::string &reason) {
   if (m_ended)
     return;

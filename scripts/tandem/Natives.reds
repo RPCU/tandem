@@ -567,6 +567,9 @@ public native class TandemNative extends IScriptable {
   public static native func SendPaused(paused: Bool)
   public static native func PausedPlayers() -> array<Uint32>
   public static native func PausedChanges() -> Int32
+  // The other players nothing comes from now (Endpoint::SilentPlayers): their
+  // connection gives no sign for 3 s, not a menu, a pause or a loading screen.
+  public static native func SilentPlayers() -> array<Uint32>
   public static native func PhysicsBacklog() -> Int32
   public static native func PhysicsBacklogLimit() -> Int32
   public static native func PlayerName(player: Uint32) -> String
