@@ -140,7 +140,8 @@ std::array<Binding, kMaxActors> g_actorBindings; // `player` holds the NPC's id
 struct Behind {
   std::atomic<std::uint32_t> player{0};
   std::atomic_bool holds{false}, rider{true};
-  std::atomic_bool over{false}; // its leg is over the bike (pillion::LegOver)
+  std::atomic_bool over{false};   // its leg is over the bike (pillion::LegOver)
+  std::atomic<float> waited{0.f}; // s it holds with its leg not over yet
   std::atomic<float> x{0.f}, y{0.f}, z{0.f};
   std::atomic<float> weight{0.f}, alone{0.f};
   std::atomic<std::int64_t> movedNs{0};
@@ -184,7 +185,14 @@ Hold HoldOf(std::uint32_t player) {
     const float since = last == 0 ? 0.f : std::min(static_cast<float>(now - last) * 1e-9f, 0.1f);
     const float was = slot.weight.load(std::memory_order_relaxed);
     const bool holds = slot.holds.load(std::memory_order_acquire), waits = holds && !(was > 0.f);
-    const bool sits = holds && (!waits || slot.over.load(std::memory_order_relaxed));
+    // Cleaned while nobody holds: a pose written as the hold ended may have
+    // said its leg is over after it was let go.
+    if (!holds)
+      slot.over.store(false, std::memory_order_relaxed);
+    const float waited = waits ? slot.waited.load(std::memory_order_relaxed) + since : 0.f;
+    slot.waited.store(waited, std::memory_order_relaxed);
+    const bool sits =
+        holds && (!waits || pillion::SitsUp(slot.over.load(std::memory_order_relaxed), waited));
     const float weight = pillion::SettleWeight(was, sits, since);
     slot.weight.store(weight, std::memory_order_relaxed);
     const float alone = pillion::SettleWeight(slot.alone.load(std::memory_order_relaxed),
@@ -1451,8 +1459,10 @@ void PoseBehindRider(std::uint32_t player, bool holds, bool rider, bool mounted,
     mine->y.store(y, std::memory_order_relaxed);
     mine->z.store(z, std::memory_order_relaxed);
   }
-  if (!holds)
+  if (!holds) { // (here too: HoldOf runs for a drawn body alone)
     mine->over.store(false, std::memory_order_relaxed);
+    mine->waited.store(0.f, std::memory_order_relaxed);
+  }
   mine->rider.store(rider, std::memory_order_release);
   mine->holds.store(holds, std::memory_order_release);
   if (!mounted)

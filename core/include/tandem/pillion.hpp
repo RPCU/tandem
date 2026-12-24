@@ -135,6 +135,10 @@ bool Holds(bool sitsBehind, bool gettingOff, float left);
 // bends it down to the handlebars: later, its chest goes 0.2 m into the
 // rider's back on the Arch (0.6 to 1.0 s into the clip's 1.4).
 bool LegOver(const pose::Pose &pose, const Body &body);
+// Whether it sits up now: its leg over, or held for so long (`waited`
+// seconds, from Holds) that the getting on is done whatever the clip shows.
+inline constexpr float kOverMost = kHoldBefore + 0.2f; // s
+bool SitsUp(bool legOver, float waited);
 
 // The weight `seconds` later: toward 1 while the body sits there, toward 0
 // as it gets on or off, across kSettleSeconds.

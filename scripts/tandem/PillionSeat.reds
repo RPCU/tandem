@@ -295,7 +295,8 @@ public abstract class TandemPillion {
     VehicleComponent.GetVehicle(game, player, car);
     let holds = TandemPillion.OwnHolds(system, player, car);
     let rider = holds && VehicleComponent.IsSlotOccupied(game, car.GetEntityID(), TandemPillion.RiderSlot());
-    if holds && !system.m_pillionUnarmed {
+    // (once seated: its weapon is put away by the game as it gets on)
+    if holds && system.m_pillionSat && !system.m_pillionUnarmed {
       system.m_pillionUnarmed = true;
       StatusEffectHelper.ApplyStatusEffect(player, t"GameplayRestriction.NoWeapons");
     }
