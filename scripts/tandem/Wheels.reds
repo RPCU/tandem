@@ -1804,6 +1804,10 @@ protected cb func OnVehicleBumpEvent(evt: ref<VehicleBumpEvent>) -> Bool {
 @wrapMethod(GameObject)
 protected cb func OnVehicleHit(evt: ref<gameVehicleHitEvent>) -> Bool {
   TandemNative.HookRan(n"Wheels.GameObject.OnVehicleHit");
+  // One out of our V's way takes no hit of any car.
+  if TandemVisibility.IsAway(this) {
+    return false;
+  }
   let wheels = TandemWheelsSync.Of(this.GetGame());
   if IsDefined(wheels) && wheels.InSession() && !wheels.VehicleHit(this, evt, TandemSystem.Of(this.GetGame())) {
     return false;
