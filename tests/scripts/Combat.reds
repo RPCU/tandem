@@ -242,23 +242,23 @@ public class TandemVmTestEnemyDamage {
   public static func TestFollows() -> Void {
     TandemVmSetStr("enemyDamage", "2.00");
     let outcomes = new TandemOutcomes();
-    TandemVmEqualFloat(outcomes.EnemyDamage(), 1.0, "before anything is known");
+    TandemVmAssert(AbsF(outcomes.EnemyDamage() - 1.0) < 0.001, "before anything is known");
     TandemVmTestEnemyDamage.Players(1);
-    TandemVmEqualFloat(outcomes.VmTestFollowDamage(10.0), 1.0, "alone");
+    TandemVmAssert(AbsF(outcomes.VmTestFollowDamage(10.0) - 1.0) < 0.001, "alone");
     TandemVmTestEnemyDamage.Players(2);
-    TandemVmEqualFloat(outcomes.VmTestFollowDamage(10.1), 1.0, "looked at four times a second");
-    TandemVmEqualFloat(outcomes.VmTestFollowDamage(10.3), 2.0, "with a partner");
+    TandemVmAssert(AbsF(outcomes.VmTestFollowDamage(10.1) - 1.0) < 0.001, "looked at four times a second");
+    TandemVmAssert(AbsF(outcomes.VmTestFollowDamage(10.3) - 2.0) < 0.001, "with a partner");
     TandemVmSetStr("enemyDamage", "1.50");
-    TandemVmEqualFloat(outcomes.VmTestFollowDamage(10.6), 1.5, "the host changed it");
+    TandemVmAssert(AbsF(outcomes.VmTestFollowDamage(10.6) - 1.5) < 0.001, "the host changed it");
     TandemVmTestEnemyDamage.Players(1);
-    TandemVmEqualFloat(outcomes.VmTestFollowDamage(10.9), 1.0, "the partner lost");
+    TandemVmAssert(AbsF(outcomes.VmTestFollowDamage(10.9) - 1.0) < 0.001, "the partner lost");
     TandemVmTestEnemyDamage.Players(2);
-    TandemVmEqualFloat(outcomes.VmTestFollowDamage(11.2), 1.5, "back");
+    TandemVmAssert(AbsF(outcomes.VmTestFollowDamage(11.2) - 1.5) < 0.001, "back");
     // A save loaded in the session: the world's clock behind.
     TandemVmSetStr("enemyDamage", "2.00");
-    TandemVmEqualFloat(outcomes.VmTestFollowDamage(3.0), 2.0, "the clock went back: looked at");
+    TandemVmAssert(AbsF(outcomes.VmTestFollowDamage(3.0) - 2.0) < 0.001, "the clock went back: looked at");
     outcomes.End();
-    TandemVmEqualFloat(outcomes.EnemyDamage(), 1.0, "the session over");
+    TandemVmAssert(AbsF(outcomes.EnemyDamage() - 1.0) < 0.001, "the session over");
   }
 
   // The cap of a sent hit is multiplied as the hit was: neither cut back to
