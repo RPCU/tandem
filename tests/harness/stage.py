@@ -22,6 +22,17 @@ from pathlib import Path
 
 import fakegame
 
+# In a process namespace of its own, where nothing else of this machine can be
+# seen or stopped: the harness's own test, played as instance "a", ended the
+# real a's mock player (2026-12-24 06:43).
+# (A shell first in it: it collects the children nobody waits for.)
+if os.environ.get("TANDEM_BOXED") != "1":
+    ALONE = ["unshare", "--user", "--map-current-user", "--pid", "--fork", "--kill-child", "--mount-proc"]
+    if subprocess.run([*ALONE, "true"], stderr=subprocess.DEVNULL).returncode == 0:
+        os.execvp(ALONE[0], [*ALONE, "bash", "-c", '"$@"; exit $?', "box", "env", "TANDEM_BOXED=1", *sys.orig_argv])
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        sys.exit("stage.py: no process namespace here (unshare --user --pid): not run, it could stop another game's processes")
+
 HERE = Path(__file__).resolve().parent
 # (FAKEGAME_TREE: another worktree's tools and scenarios, tried on this fake game.)
 ROOT = Path(os.environ.get("FAKEGAME_TREE", HERE.parent.parent))
@@ -121,14 +132,17 @@ def run(name, story, mutation=None, learning=None, limit=120, keep=None, join_de
             "PATH": f"{SHARED}/bin:{os.environ['PATH']}", "HOME": str(home), "LANG": "C.UTF-8", "TZ": "UTC",
             "FAKEGAME_ROOT": str(root), "FAKEGAME_CLOCK": str(root / "clock"), "FAKEGAME_SOCKET": world.socket_path.rstrip("\0"),
             "FAKEGAME_REAL": str(SHARED / "real"), "LD_PRELOAD": str(SHARED / "vclock.so"),
-            "GAME_HOST": "fake", "TANDEM_INSTANCE": "a", "TANDEM_SSH_MUX": "0", "USER": "tester",
+            "GAME_HOST": "fake", "TANDEM_INSTANCE": fakegame.instance_of("a"), "TANDEM_SSH_MUX": "0", "USER": "tester",
         }
         if learning:
             env["FAKEGAME_LEARN"] = "1"
         world.game("a")
         if two_games(name):
-            env["TANDEM_PARTNER"] = "b"
+            env["TANDEM_PARTNER"] = fakegame.instance_of("b")
             world.game("b")
+        for key in ("TANDEM_INSTANCE", "TANDEM_PARTNER"):
+            if not env.get(key, fakegame.FAKE).startswith(fakegame.FAKE):
+                sys.exit(f"stage.py: {key}={env[key]} could be a real instance")
         begun = time.monotonic()
         output = root / "output"
         with open(output, "wb") as f:

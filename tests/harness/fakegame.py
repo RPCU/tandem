@@ -38,6 +38,15 @@ GAME_EXE = "S:\\tandem\\bin\\x64\\Cyberpunk2077.exe"
 FIELD_SPOT = (-915.0, 1879.5, 36.19)
 
 
+# The games' instances: names no real one can have (tools/instance.sh create
+# refuses them). A story calls them a and b.
+FAKE = "fake-"
+
+
+def instance_of(name):
+    return FAKE + name.removeprefix(FAKE)
+
+
 class Peer:
     def __init__(self, pid, log, args, number):
         self.pid, self.log, self.args, self.number = pid, Path(log), args, number
@@ -112,7 +121,7 @@ class Game:
         return self.child is not None and self.child.poll() is None
 
     def say(self, text):
-        if not self.log:
+        if not self.log or not self.alive():
             return
         world = self.world
         for line in world.mutate_line(self, text):
@@ -276,8 +285,9 @@ class World:
 
     # ---- the games ----
     def game(self, name):
+        name = name.removeprefix(FAKE)
         if name not in self.games:
-            self.games[name] = Game(self, name, self.root / f"remote/tandem-instances/{name}/Cyberpunk 2077")
+            self.games[name] = Game(self, name, self.root / f"remote/tandem-instances/{instance_of(name)}/Cyberpunk 2077")
         return self.games[name]
 
     def of_path(self, path):
