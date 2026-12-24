@@ -346,6 +346,11 @@ jobs:
         if: steps.inputs.outputs.proven != 'true'
         run: cmake --build --preset windows
 
+      # task guards:check, on the DLL.
+      - name: Every guard against a fault has its handler
+        if: steps.inputs.outputs.proven != 'true'
+        run: python3 tools/guards-check.py build/windows/plugin/tandem.dll build/windows/plugin/tandem.pdb
+
       # Everything tools/package.py takes from build/windows/plugin: a
       # release is packaged from this artifact (release.md, Cutting a
       # release).
@@ -470,6 +475,11 @@ jobs:
       - name: Natives.reds matches natives.cpp
         if: ${{ !cancelled() }}
         run: python3 tools/check-natives.py
+
+      # task guards:check (the sources; the DLL's part is in the plugin job)
+      - name: Every guard against a fault goes through guarded.hpp
+        if: ${{ !cancelled() }}
+        run: python3 tools/guards-check.py
 
       # task engine:check (the sources only: the exe is not here; every
       # code constant of plugin/src/engine has its reader)

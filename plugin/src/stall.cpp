@@ -1,5 +1,6 @@
 #include "stall.hpp"
 
+#include "engine/guarded.hpp"
 #include "runtime.hpp"
 #include "threads.hpp"
 
@@ -87,7 +88,7 @@ bool ContextOf(std::uint32_t id, CONTEXT &context) {
 // moved on since leaves a stack that no longer matches).
 std::uint32_t Walk(CONTEXT &context, std::uint64_t *pcs) {
   std::uint32_t count = 0;
-  __try {
+  engine::Guarded<bool>(false, [&] {
     while (count < kMaxFrames && context.Rip) {
       pcs[count++] = context.Rip;
       DWORD64 base = 0;
@@ -102,8 +103,8 @@ std::uint32_t Walk(CONTEXT &context, std::uint64_t *pcs) {
       RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, context.Rip, entry, &context, &data, &frame,
                        nullptr);
     }
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-  }
+    return true;
+  });
   return count;
 }
 

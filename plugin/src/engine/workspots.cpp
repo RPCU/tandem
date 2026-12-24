@@ -3,6 +3,7 @@
 
 #include "../log.hpp"
 #include "access.hpp"
+#include "guarded.hpp"
 #include "workspots.hpp"
 
 #include <RED4ext/RTTISystem.hpp>
@@ -107,29 +108,28 @@ template <class T> T Read(const void *base, std::size_t offset) {
 // The instance of an entity in the system's map (kLookupCode's walk), or
 // null. Under the system's shared lock; a fault reads as none.
 RED4ext::work::WorkspotInstance *FindInstance(const void *system, std::uint64_t entity) {
-  __try {
-    const auto size = Read<std::uint32_t>(system, kMapSize);
-    const auto buckets = Read<std::uint32_t>(system, kMapBuckets);
-    if (size == 0 || buckets == 0)
-      return nullptr;
-    const auto *index = Read<const std::uint32_t *>(system, kMapIndex);
-    const auto *nodes = Read<const std::uint8_t *>(system, kMapNodes);
-    const auto stride = Read<std::uint32_t>(system, kMapStride);
-    if (!index || !nodes || stride < kNodeValue + 8)
-      return nullptr;
-    const auto hashed = static_cast<std::uint32_t>(entity);
-    auto at = index[hashed % buckets];
-    for (std::uint32_t steps = 0; at != 0xFFFFFFFFu && steps <= size; ++steps) {
-      const auto *node = nodes + static_cast<std::uint32_t>(stride * at);
-      if (Read<std::uint32_t>(node, kNodeHash) == hashed &&
-          Read<std::uint64_t>(node, kNodeKey) == entity)
-        return Read<RED4ext::work::WorkspotInstance *>(node, kNodeValue);
-      at = Read<std::uint32_t>(node, kNodeNext);
-    }
-    return nullptr;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return nullptr;
-  }
+  return Guarded<RED4ext::work::WorkspotInstance *>(
+      nullptr, [&]() -> RED4ext::work::WorkspotInstance * {
+        const auto size = Read<std::uint32_t>(system, kMapSize);
+        const auto buckets = Read<std::uint32_t>(system, kMapBuckets);
+        if (size == 0 || buckets == 0)
+          return nullptr;
+        const auto *index = Read<const std::uint32_t *>(system, kMapIndex);
+        const auto *nodes = Read<const std::uint8_t *>(system, kMapNodes);
+        const auto stride = Read<std::uint32_t>(system, kMapStride);
+        if (!index || !nodes || stride < kNodeValue + 8)
+          return nullptr;
+        const auto hashed = static_cast<std::uint32_t>(entity);
+        auto at = index[hashed % buckets];
+        for (std::uint32_t steps = 0; at != 0xFFFFFFFFu && steps <= size; ++steps) {
+          const auto *node = nodes + static_cast<std::uint32_t>(stride * at);
+          if (Read<std::uint32_t>(node, kNodeHash) == hashed &&
+              Read<std::uint64_t>(node, kNodeKey) == entity)
+            return Read<RED4ext::work::WorkspotInstance *>(node, kNodeValue);
+          at = Read<std::uint32_t>(node, kNodeNext);
+        }
+        return nullptr;
+      });
 }
 } // namespace
 

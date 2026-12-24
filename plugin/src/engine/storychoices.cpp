@@ -36,6 +36,7 @@
 #include "../log.hpp"
 #include "../regions.hpp"
 #include "access.hpp"
+#include "guarded.hpp"
 #include "quests.hpp"
 #include "storychoices.hpp"
 
@@ -145,20 +146,18 @@ const char *CategoryName(std::int8_t category) {
              : "?";
 }
 
-// ---- guarded reads (no C++ objects with destructors in __try functions) ----
+// ---- guarded reads (guarded.hpp) ----
 
 bool IsSceneSystem(void *system) {
-  __try {
+  return Guarded<bool>(false, [&] {
     return static_cast<RED4ext::ISerializable *>(system)->GetType() == g_systemType;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 // Up to `max` of the system's entries. False: not laid out as measured.
 bool ReadList(std::uintptr_t system, Entry *out, std::uint32_t max, std::uint32_t &count) {
   count = 0;
-  __try {
+  const bool read = Guarded<bool>(false, [&] {
     const auto head = *reinterpret_cast<const ArrayHead *>(system + kListAt);
     if (head.size == 0)
       return true; // empty: its entries pointer is not one
@@ -173,15 +172,15 @@ bool ReadList(std::uintptr_t system, Entry *out, std::uint32_t max, std::uint32_
       out[i].resource = *reinterpret_cast<const std::uintptr_t *>(at + kEntryHandle);
     }
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  });
+  if (!read)
     count = 0;
-    return false;
-  }
+  return read;
 }
 
 // The entry's resource is a scene resource of that path: its category.
 bool SceneOf(const Entry &entry, std::int8_t &category) {
-  __try {
+  return Guarded<bool>(false, [&] {
     if (!entry.resource ||
         static_cast<RED4ext::ISerializable *>(reinterpret_cast<void *>(entry.resource))
                 ->GetType() != g_sceneType ||
@@ -189,15 +188,13 @@ bool SceneOf(const Entry &entry, std::int8_t &category) {
       return false;
     category = *reinterpret_cast<const std::int8_t *>(entry.resource + g_category);
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 // The running node's scene, id and options' set; false when it is not laid
 // out as measured (its manager not yet made: no pass runs before it is).
 bool NodeOf(const std::uint8_t *node, std::uint64_t &path, std::uint32_t &id, std::uint32_t &mask) {
-  __try {
+  return Guarded<bool>(false, [&] {
     const auto vtable = *reinterpret_cast<const std::uintptr_t *>(node);
     const auto manager = *reinterpret_cast<const std::uintptr_t *>(node + kNodeManager);
     if (!InGameImage(vtable) || manager < 0x10000 ||
@@ -208,17 +205,12 @@ bool NodeOf(const std::uint8_t *node, std::uint64_t &path, std::uint32_t &id, st
     id = *reinterpret_cast<const std::uint32_t *>(node + kNodeId);
     mask = *reinterpret_cast<const std::uint32_t *>(node + kNodeMask);
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 bool CodeIs(std::uintptr_t at, const std::uint8_t *expected, std::size_t size) {
-  __try {
-    return std::memcmp(reinterpret_cast<const void *>(at), expected, size) == 0;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  return Guarded<bool>(
+      false, [&] { return std::memcmp(reinterpret_cast<const void *>(at), expected, size) == 0; });
 }
 
 // ---- the pass (the scene system's thread) ----

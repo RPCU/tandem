@@ -25,6 +25,7 @@
 
 #include "../log.hpp"
 #include "access.hpp"
+#include "guarded.hpp"
 #include "mappins.hpp"
 
 #include <RED4ext/RTTISystem.hpp>
@@ -65,24 +66,19 @@ RED4ext::CClass *SystemClass() {
   return cls;
 }
 
-// The engine's call, guarded: a refusal by fault is a refusal (no C++
-// objects with destructors in a __try function).
-bool CallSetPhase(void *mappin, std::uint32_t phase, bool &faulted) {
-  __try {
-    return g_setPhase(mappin, phase);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    faulted = true;
-    return false;
-  }
+// The engine's calls, guarded. False: it faulted.
+bool CallSetPhase(void *mappin, std::uint32_t phase) {
+  return Guarded<bool>(false, [&] {
+    g_setPhase(mappin, phase); // (its answer: SetPoiPhase)
+    return true;
+  });
 }
 
 bool CallTrack(void *system, std::uint64_t id) {
-  __try {
+  return Guarded<bool>(false, [&] {
     g_track(system, id);
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 } // namespace
 
@@ -110,9 +106,7 @@ bool SetPoiPhase(RED4ext::game::mappins::IMappin *mappin, std::uint8_t phase) {
   auto *type = mappin->GetType();
   if (!type || !type->IsA(PoiClass()))
     return false;
-  bool faulted = false;
-  static_cast<void>(CallSetPhase(mappin, phase, faulted));
-  if (faulted) {
+  if (!CallSetPhase(mappin, phase)) {
     FeatureOff(feature::kActivityMarks, "the engine's phase setter faulted");
     log::Error("openworld: setting a map pin's phase faulted: activity marks off");
     return false;
