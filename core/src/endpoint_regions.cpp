@@ -1254,6 +1254,13 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
               out.push_back(events::HitByNpc{hit});
             return true;
           },
+          [&](const proto::Crime &crime) {
+            // A witness that game runs, or one it does not share (0). (Never
+            // its own V: RouteToPlayer.)
+            if ((crime.npc == 0 || owns(crime.npc)) && RouteToPlayer(crime.player, crime, player))
+              out.push_back(events::CrimeReported{crime});
+            return true;
+          },
           [&](const proto::PlayerHack &hack) {
             if (owns(hack.npc) && SharedWith(hack.npc, hack.player) &&
                 RouteToPlayer(hack.player, hack, player))

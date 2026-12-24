@@ -910,8 +910,9 @@ sender's leave forgets it.
   the sim's NPCs keep the game's enums and rules, not its pacing.
 - A V coming near a conversation mid-scene (`listen.came-mid`) is never
   reached: the partner is near at its start or never comes.
-- A guest's world reports no crime to another game (`SendCrime` is the
-  host's), its civilians' witnesses of the host's V go unreported; its
+- A sim guest's world reports no crime to another game (the endpoint takes a
+  guest's `SendCrime` now, through the host; the world model does not say it
+  yet); its
   placed NPCs are never the host's twins (`twins::Match`, `NpcPlaced`
   across games), and a regroup's travel is its only meeting at speed.
 - Message types the fuzz crossed rarely or never until 2026-12-20 (240
