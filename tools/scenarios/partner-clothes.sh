@@ -60,5 +60,6 @@ for change in $(seq 1 "$changes"); do
   echo "  ok: change $change ($what): $moves; $pack in its inventory"
 done
 [ "$longest" -le 2000 ] || fail "a slot stood empty for $longest ms between two garments"
-note "happened $seen changes of clothes seen on the puppet (of $changes sent, one undone within a second); a slot empty for $longest ms at most; $count garments kept"
+happened "$(tail -n +$((peer_mark + 1)) "$peer_log" | grep -cE 'dress: change [0-9]+ of ' || true)" 'changes of clothes sent by the partner'
+note "$seen of them seen on the puppet (one is undone within a second); a slot empty for $longest ms at most; $count garments kept"
 reject 'watchdog: game thread silent'
