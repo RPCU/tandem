@@ -74,6 +74,13 @@ public:
     if (m_real == 0)
       m_now = std::max({m_now, kBeginNs, RealNs()});
   }
+  void Restart() {
+    const std::lock_guard lock(m_mutex);
+    if (m_real > 0)
+      return;
+    m_now = kBeginNs;
+    m_lastWoken = 0;
+  }
   std::uint64_t Now() {
     const std::lock_guard lock(m_mutex);
     if (m_real == 0)
@@ -244,6 +251,7 @@ RealTime::RealTime() {
 }
 RealTime::~RealTime() { Clock::Get().SetReal(false); }
 bool TimeIsReal() { return Clock::Get().Real(); }
+void RestartTime() { Clock::Get().Restart(); }
 } // namespace tandem::sim
 
 extern "C" {

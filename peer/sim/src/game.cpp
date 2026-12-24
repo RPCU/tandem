@@ -2269,6 +2269,7 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
           options.pace);
     };
     for (std::uint64_t seed = first; seed < first + seeds && !g_stop && players > 2; ++seed) {
+      RestartTime();
       // A party (RunParty): its personas, networks and events by seed. One
       // seed in three has the host quit and host again, one in two a game
       // of another release at the door.
@@ -2345,6 +2346,7 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       keep(seed, ok, result.findings, said);
     }
     for (std::uint64_t seed = first; seed < first + seeds && !g_stop && players == 2; ++seed) {
+      RestartTime();
       // Every pairing of personas comes round, each seed its own.
       const auto &hostPersona = pairHost.empty() ? names[seed % names.size()] : pairHost;
       const auto &guestPersona =

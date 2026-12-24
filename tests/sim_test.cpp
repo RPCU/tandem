@@ -1061,6 +1061,7 @@ TEST_CASE("sim: a seed plays the same every time on simulated time") {
   if (sim::TimeIsReal())
     return;
   const auto play = [] {
+    sim::RestartTime();
     std::vector<std::string> lines;
     sim::Coverage coverage;
     const net::LinkShape bad{
@@ -1086,7 +1087,7 @@ TEST_CASE("sim: a seed plays the same every time on simulated time") {
   };
   INFO("line ", apart.in1 - once.begin(), " of ", once.size(), ": ", line(once, apart.in1),
        "\nagain: ", line(again, apart.in2));
-  CHECK(once == again);
+  CHECK((once == again)); // (hundreds of lines: only the first apart is shown)
 }
 
 TEST_CASE("sim: a guest knocking as the host quits is of the host's next session") {

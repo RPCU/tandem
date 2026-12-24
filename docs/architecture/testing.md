@@ -1685,8 +1685,9 @@ of them is changed. The clock moves only when every thread waits and no
 socket has anything to read, then to the first deadline; a poll that does
 not wait costs 0.2 ms, a reading 0.2 us. The sockets stay real.
 Its threads run one at a time, in turn, and it begins at the same moment in
-every run: a seed plays the same again (`sim_test.cpp`, "a seed plays the
-same every time").
+every run, a fuzz's for each seed: a seed plays the same again, alone or
+among others (`sim_test.cpp`, "a seed plays the same every time"; tried on
+two seeds in three programs, 2026-12-24: the same to the last figure).
 
 - **On the machine's clock**: `TANDEM_TEST_REAL_TIME=1`, a run against a
   real relay (`tests/relay_loopback.sh`), every other mode of `tandem-peer`,

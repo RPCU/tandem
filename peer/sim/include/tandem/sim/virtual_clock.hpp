@@ -17,6 +17,9 @@ namespace tandem::sim {
 // which goes on from the same moment.
 void SimulateTime();
 bool TimeIsReal();
+// Simulated time begins again: what is played next is played as at the start
+// of a program (a fuzz's seed as when it runs alone). With no session alive.
+void RestartTime();
 // How often a RealTime (below) was taken so far.
 std::uint64_t RealTimesTaken();
 
