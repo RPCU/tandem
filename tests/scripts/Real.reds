@@ -106,12 +106,61 @@ public class TandemVmTestRealStreet {
       VmPlayerWalk.To(new Vector4(-60.0, 0.0, 0.0, 1.0), 60);
       TandemBench.PartnerAt(guest, new Vector4(70.0, 0.0, 0.0, 1.0), 0.0, new Vector4(0.0, 0.0, 0.0, 0.0));
       VmBench.Seconds(8.0);
+      TandemVmAssert(ArraySize(TandemBench.PartnerCars(guest, true)) == 10, s"trip \(trip): the guest runs the cars we left (\(ArraySize(TandemBench.PartnerCars(guest, true))) of 10)");
       VmPlayerWalk.To(new Vector4(50.0, 0.0, 0.0, 1.0), 60);
       TandemBench.PartnerAt(guest, new Vector4(-70.0, 0.0, 0.0, 1.0), 0.0, new Vector4(0.0, 0.0, 0.0, 0.0));
       VmBench.Seconds(8.0);
+      TandemVmAssert(ArraySize(TandemBench.PartnerCars(guest, true)) == 0, s"trip \(trip): and gives them back (\(ArraySize(TandemBench.PartnerCars(guest, true))) kept)");
       trip += 1;
     }
-    TandemVmAssert(TandemVmGetInt("handed over") >= 0, "");
+  }
+
+  // The same eight cars stand parked in both worlds, as every parked car of
+  // the city does: the host comes to our street and leaves it, four times,
+  // its game announcing its own at each visit and driving one of them off.
+  public static func TestTheSameParkedCars() -> Void {
+    let host = TandemBench.Partner("Pana", true);
+    let system = VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let away = new Vector4(900.0, 0.0, 0.0, 1.0);
+    let still = new Vector4(0.0, 0.0, 0.0, 0.0);
+    TandemBench.PartnerAt(host, away, 0.0, still);
+    let i = 0;
+    while i < 8 {
+      let car = VmTraffic.Parked(8300ul + Cast<Uint64>(i), new Vector4(8.0 * Cast<Float>(i) - 28.0, 9.0, 0.0, 1.0));
+      system.Traffic().VmTestLive(car);
+      i += 1;
+    }
+    VmBench.Seconds(6.0);
+    let visit = 0;
+    while visit < 4 {
+      TandemBench.PartnerAt(host, new Vector4(15.0, 0.0, 0.0, 1.0), 0.0, still);
+      VmBench.Seconds(3.0);
+      let cars: array<Uint32>;
+      i = 0;
+      while i < 8 {
+        // (Its own, where its world has them: 1, parked.)
+        let id = TandemBench.PartnerCar(host, t"Vehicle.Test", new Vector4(8.0 * Cast<Float>(i) - 28.0, 9.0, 0.0, 1.0), 0.0, still, 1);
+        if id != 0u {
+          ArrayPush(cars, id);
+        }
+        VmBench.Frames(1 + TandemVmRoll(20));
+        i += 1;
+      }
+      VmBench.Seconds(8.0);
+      TandemBench.PartnerAt(host, away, 0.0, still);
+      VmBench.Seconds(8.0);
+      for id in cars {
+        TandemBench.PartnerCarGone(host, id, 0);
+      }
+      VmBench.Seconds(5.0);
+      visit += 1;
+    }
+  }
+
+  public static func TestHostileTheSameParkedCars() -> Void {
+    TandemBench.ReliableLag(150.0);
+    TandemBench.NetBetweenNatives(3);
+    TandemVmTestRealStreet.TestTheSameParkedCars();
   }
 
   public static func TestHostileCarsHandedOver() -> Void {
