@@ -23,7 +23,9 @@ std::optional<std::uint64_t> LinkModel::Release(std::uint64_t nowUs) {
     // average; enter it as often as keeps the share lost at `loss`.
     const float leave = 1.f / m_shape.burst;
     const float enter = m_shape.loss * leave / (1.f - m_shape.loss);
-    m_bad = chance(m_rng) < (m_bad ? 1.f - leave : enter);
+    const bool quiet = nowUs > m_enteredUs + kBurstOverUs;
+    m_enteredUs = nowUs;
+    m_bad = chance(m_rng) < (quiet ? m_shape.loss : m_bad ? 1.f - leave : enter);
     if (m_bad) {
       ++m_lost;
       return std::nullopt;

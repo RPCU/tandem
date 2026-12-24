@@ -26,7 +26,9 @@ struct LinkShape {
   float reorder{};           // 0..1: the chance one is held back behind later ones
   // Losses come in bursts of this many datagrams on average (0 or 1: each
   // one on its own). The share lost stays `loss` (a Gilbert-Elliott model:
-  // a bad state that loses everything, entered and left at random).
+  // a bad state that loses everything, entered and left at random). A burst
+  // is a moment of the link's, not a number of tries: over a line quiet for
+  // LinkModel::kBurstOverUs it is past.
   float burst{};
   bool Active() const { return latencyMs || jitterMs || loss > 0.f || reorder > 0.f; }
 };
@@ -35,6 +37,10 @@ class LinkModel {
 public:
   // A held-back datagram leaves this much after it would have (plus jitter).
   static constexpr std::uint64_t kReorderHoldUs = 30'000;
+  // A join's tries, 0.5 s apart, are each a throw of their own: as one burst's
+  // datagrams, ten in a row were lost once in 800 joins, and the guest "could
+  // not reach the host" (sim-fuzz --mix, seeds 55620 and 66097).
+  static constexpr std::uint64_t kBurstOverUs = 200'000;
 
   explicit LinkModel(LinkShape shape, std::uint64_t seed = 1);
 
@@ -50,7 +56,8 @@ public:
 private:
   LinkShape m_shape;
   std::mt19937_64 m_rng;
-  bool m_bad{}; // in a loss burst
+  bool m_bad{};                // in a loss burst
+  std::uint64_t m_enteredUs{}; // the last datagram's entry
   std::uint64_t m_lastUs{};
   std::uint64_t m_passed{}, m_lost{}, m_reordered{};
 };
