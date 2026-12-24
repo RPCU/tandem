@@ -510,7 +510,10 @@ TEST_CASE("a save loaded inside the session: the others' bodies are shown again 
     loader.endpoint->SendNpcGone(
         {.npc = ours, .reason = proto::kGoneDead, .killer = loader.endpoint->You()});
     const proto::CorpsePose rest{
-        .npc = dead, .position = {4.f, 5.f, 6.f}, .yaw = 1.f, .bodies = {{}}};
+        .npc = dead,
+        .position = {4.f, 5.f, 6.f},
+        .yaw = 1.f,
+        .bodies = {{.rotation = {0, 0, 0, 32767}}}}; // (a unit turn: the referee checks it)
     REQUIRE(owner.endpoint->SendCombat(rest));
     REQUIRE(s->Until([&] {
       return loader.gones[dead].size() == 1 && loader.gones[out].size() == 1 &&
