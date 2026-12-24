@@ -209,9 +209,9 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   character's conversation starts for a frozen guest's V only apart from
   the host and when it is no quest's: `story::RunsFrozen`,
   `conversations::KindOf`, `story.md`) is
-  faded instead, and lent to our V within 6 m (`npcs::Lend`, `LendNear`:
+  kept in the world unseen instead (`TandemVisibility.Absent`), and lent to our V within 6 m (`npcs::Lend`, `LendNear`:
   moved to where the proxy of the same record within 3 m stands unless in
-  a workspot, shown, brain on, that proxy faded out and its collision off,
+  a workspot, shown, brain on, that proxy out of the way (`Absent`),
   its lines under that proxy's NPC), given back beyond 10 m unless a scene
   holds our V (scene-replay.md §14); one within 6 m already is lent at once,
   its brain, reactions and body untouched (`Suppress`: held back first, the
@@ -815,6 +815,13 @@ any attitude (`NpcAttitude`): no message of its own.
   all are let go of once it calms, but for one whose deed this game saw, and
   a gang that is V's enemy by its group. (That deed may be an old one,
   against others of the gang: that V stays fought.)
+- **Only the game that runs an NPC** turns it on a V: a copy's own reaction is
+  refused (`CopysOwn`: the game's call would turn its whole group, unless our V
+  hit that copy: `NoteOwnHit`, before `DealOnProxy`) and is no deed
+  (`Heard`), nor are the police's. One who got away is let go of though no
+  V is near the gang any more (`AddFar`), and our V's neutral word, copied
+  onto the puppets, never calms the gang for the one who did it (`Keeps`;
+  a quest's NPC has its own word, for every V).
 - **Known limits.** Cameras and turrets of an angered zone
   are not covered. A quest's behaviour that uses the first call on an NPC
   no quest marks counts as a deed; and a deed lasts the session, so a later

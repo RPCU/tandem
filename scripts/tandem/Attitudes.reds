@@ -532,11 +532,12 @@ public class TandemAttitudes {
             let pair = this.Pair(npc.GetEntityID(), body.GetEntityID());
             pair.seenAt = now;
             if EnumInt(toV) != pair.toV || EnumInt(fromV) != pair.fromV {
-              if NotEquals(npcAgent.GetAttitudeTowards(bodyAgent), toV) {
+              let keeps = this.m_anger.Keeps(npc, body, EnumInt(toV));
+              if !keeps && NotEquals(npcAgent.GetAttitudeTowards(bodyAgent), toV) {
                 npcAgent.SetAttitudeTowards(bodyAgent, toV);
                 copied += 1;
               }
-              if NotEquals(bodyAgent.GetAttitudeTowards(npcAgent), fromV) {
+              if !keeps && NotEquals(bodyAgent.GetAttitudeTowards(npcAgent), fromV) {
                 bodyAgent.SetAttitudeTowards(npcAgent, fromV);
                 copied += 1;
               }

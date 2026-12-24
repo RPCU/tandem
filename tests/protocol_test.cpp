@@ -91,6 +91,7 @@ TEST_CASE("every message survives encoding") {
   RoundTrips(Pause{.player = 3, .paused = true});
   RoundTrips(Pause{.player = 2, .paused = false});
   RoundTrips(TimeEffect{.player = 2, .abilities = kTimeSandevistan, .scale = 0.25f});
+  RoundTrips(TimeEffect{.player = 2, .abilities = kTimeScanning, .scale = 0.03f, .beat = 255});
   RoundTrips(NpcShotAt{.player = 2,
                        .npc = 7,
                        .timeUs = 123'456'789'012ULL,

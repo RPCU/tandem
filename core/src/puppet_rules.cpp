@@ -79,6 +79,36 @@ bool KeepsBody(bool mirror, bool controlled, bool mounted, bool inWorkspot, bool
 
 bool ArrivalDue(float arrivalAt, float now) { return arrivalAt > 0.0f && now >= arrivalAt; }
 
+SeatSettle SettleSeat(SeatWant want, SeatSeen seen, SeatFlight flight, float since,
+                      std::int32_t tries, bool rebuilt) {
+  const bool stuck = rebuilt && tries > kSeatTries;
+  const bool landed = flight == SeatFlight::None ||
+                      seen == (flight == SeatFlight::In ? SeatSeen::In : SeatSeen::Out);
+  if (!landed && since < (stuck ? kSeatStuck : kSeatRequest))
+    return {flight, SeatAct::None, tries, false};
+  if (want == SeatWant::Moving)
+    return {SeatFlight::None, SeatAct::None, tries, false};
+  if (seen == (want == SeatWant::Seat ? SeatSeen::In : SeatSeen::Out)) {
+    // Right: the tries are forgotten once it stays so (a mount may let go
+    // again the next tick), and never between two seats.
+    const bool steady =
+        want != SeatWant::Again && flight == SeatFlight::None && since >= kSeatRequest;
+    return {SeatFlight::None, SeatAct::None, steady ? 0 : tries, steady};
+  }
+  // In its seat by our word, not by the engine's: as a mount just asked for.
+  if (seen == SeatSeen::Out && flight == SeatFlight::None)
+    return {SeatFlight::In, SeatAct::None, tries, false};
+  // A request lost is a try; a mount that lands after its word went is not.
+  if (!landed)
+    ++tries;
+  if (tries > kSeatTries && !rebuilt)
+    return {SeatFlight::None, SeatAct::Rebuild, 0, false};
+  tries = std::min(tries, kSeatTries + 1);
+  if (seen != SeatSeen::Out)
+    return {SeatFlight::Out, SeatAct::Dismount, tries, false};
+  return {SeatFlight::None, SeatAct::Reseat, tries, false};
+}
+
 bool SeatPoseLate(std::uint64_t posed, std::uint64_t seatPosed, float since) {
   return seatPosed != 0 && posed <= seatPosed + kSeatPoseUs && since < kSeatPoseWait;
 }
@@ -107,6 +137,32 @@ float SeatMoveSeconds(float authored) {
   if (!(authored > 0.f))
     return 1.5f;
   return std::clamp(authored, 1.f, 3.f);
+}
+
+VehicleGo VehicleGoStep(bool holds, bool mounted, float waited, float sinceOut) {
+  if (!holds)
+    return VehicleGo::Goes;
+  if (sinceOut < 0.f)
+    return VehicleGo::LetOut;
+  // Out of the seat, its state machine a frame or two behind: left to it
+  // (LostSeatStep takes over when it stays).
+  if (!mounted && waited < kGoMost)
+    return VehicleGo::Waits;
+  if (sinceOut < kGoOutAgain)
+    return VehicleGo::Waits;
+  return waited < kGoMost ? VehicleGo::LetOut : VehicleGo::LetAgain;
+}
+
+int LostSeatStep(int state, bool gone, float seconds, int done) {
+  constexpr int kNone = 0, kTransition = 4, kScene = 7;
+  constexpr float kFirst = 2.f, kNext = 3.f, kLonger = 10.f;
+  if (state == kNone || done >= 3)
+    return 0;
+  if (state == kScene)
+    return gone && seconds >= kLonger ? 4 : 0;
+  const float first = gone && state != kTransition ? kFirst : kLonger;
+  const float due = first + kNext * static_cast<float>(done);
+  return seconds >= due ? done + 1 : 0;
 }
 
 SeatEnd SeatMoveEnd(bool mounted, bool inSeatSlot, bool inSeatWorkspot, float late) {

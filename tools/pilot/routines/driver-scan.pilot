@@ -1,0 +1,14 @@
+# Our V at the wheel of its standing car, the scanner held on the nearest
+# hostile NPC (pair-driver-scan): what it says, whether time is slowed.
+limit 40
+sim npc hostile 0 12
+act target hostile 60
+check tid != 0
+act look target 9
+wait 0.8
+hold lb
+wait 2
+cmd test query scan
+wait 0.5
+release lb
+wait 1.5

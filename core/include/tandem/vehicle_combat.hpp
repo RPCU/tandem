@@ -255,9 +255,8 @@ private:
 // passenger's seat"): `seated` in a vehicle, not at its wheel (`driving`),
 // that another player drives (`driver`, 0: none) or whose body here is a
 // player's copy (`owner`, 0: none; its driver may have got out). A car's
-// seat or a bike's. While it does, its scanner slows no time (the driver
-// goes on at full speed, so a bubble would only freeze the NPCs around them
-// both and our own uploads) and the vehicle it rides is no quickhack target.
+// seat or a bike's. While it does,
+// the vehicle it rides is no quickhack target.
 bool RidesWithPartner(bool session, bool seated, bool driving, proto::PlayerId driver,
                       proto::PlayerId owner);
 

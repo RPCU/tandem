@@ -462,6 +462,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-dismemberment-guard", "the guard against an engine crash when an NPC is removed");
     this.Text("Tandem-Degraded-Id-slide-guard", "the guard against an engine crash when an NPC is seated in a car");
     this.Text("Tandem-Degraded-Id-vehicle-teleport-guard", "the guard against an engine crash when a car is moved as it appears or goes");
+    this.Text("Tandem-Degraded-Id-vehicle-camera-guard", "the guard against an engine crash when the car you sit in is gone");
+    this.Text("Tandem-Degraded-Id-seat-lost", "getting out of a car that is gone");
     this.Text("Tandem-Degraded-Id-kinematic-force-guard", "the guard against a physics crash on a held car or prop");
     this.Text("Tandem-Degraded-Id-targeting-guard", "the guard against an engine crash as a game loads");
     this.Text("Tandem-Degraded-Id-scripts-natives", "tandem's scripts of the same release as its DLL (install both again)");
@@ -527,11 +529,13 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-boss-grab-missed", "a boss's grab its host decided, played on your V (it missed you here)");
     this.Text("Tandem-Degraded-Id-body-incomplete", "a player's body is missing a part");
     this.Text("Tandem-Degraded-Id-workspot-not-entered", "an NPC could not take its work spot");
+    this.Text("Tandem-Degraded-Id-downed-pose", "how a downed partner lies");
     this.Text("Tandem-Degraded-Id-workspot-unread", "what an NPC sits or leans on, read for the others");
     this.Text("Tandem-Degraded-Id-pose-data", "which of a player's poses have a third-person animation");
     this.Text("Tandem-Degraded-Id-pose-data-unread", "a player's pose read from the game's data");
     this.Text("Tandem-Degraded-Id-pose-not-playable", "a third-person animation of a player's scene pose");
     this.Text("Tandem-Degraded-Id-seat-move", "another player getting into a vehicle seat");
+    this.Text("Tandem-Degraded-Id-seat-stuck", "another player stuck in or out of a vehicle seat");
     this.Text("Tandem-Degraded-Id-v-lipsync", "a player's mouth moving with their lines");
     this.Text("Tandem-Degraded-Id-scene-camera-missing", "a scene's camera was missing: your own view stays");
     this.Text("Tandem-Degraded-Id-scene-prop-not-held", "a prop of a scene would not go in its holder's hand: it is not shown there");
@@ -550,6 +554,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-landing-returned", "a jump whose ground never loaded: you were put back where you stood before, or beside your partner");
     this.Text("Tandem-Degraded-Id-world-stopped", "a running world: the game stopped your world's time (not a menu), co-op waits for it");
     this.Text("Tandem-Degraded-Id-world-still", "a running world: your world's time stands still and the game does not say why, co-op waits for it");
+    this.Text("Tandem-Degraded-Id-host-clock", "the host's exact time (its line does not answer yet: movements can show late)");
     this.Text("Tandem-Degraded-Id-menu-stop-left", "a shop's screen that left without closing still stopped your world: started again by hand");
     this.Text("Tandem-Degraded-Id-screen-not-closed", "you were moved while a screen that would not close was open");
     this.Text("Tandem-Degraded-Id-police-not-spawned", "a police unit could not appear");
@@ -1311,6 +1316,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-dismemberment-guard", "la protection contre un plantage du moteur quand un PNJ est retiré");
     this.Text("Tandem-Degraded-Id-slide-guard", "la protection contre un plantage du moteur quand un PNJ est assis dans une voiture");
     this.Text("Tandem-Degraded-Id-vehicle-teleport-guard", "la protection contre un plantage du moteur quand une voiture est déplacée au moment où elle apparaît ou disparaît");
+    this.Text("Tandem-Degraded-Id-vehicle-camera-guard", "la protection contre un plantage du moteur quand la voiture où vous êtes disparaît");
+    this.Text("Tandem-Degraded-Id-seat-lost", "sortir d'une voiture qui a disparu");
     this.Text("Tandem-Degraded-Id-kinematic-force-guard", "la protection contre un plantage de la physique sur une voiture ou un objet tenu");
     this.Text("Tandem-Degraded-Id-targeting-guard", "la protection contre un plantage du moteur au chargement d'une partie");
     this.Text("Tandem-Degraded-Id-scripts-natives", "les scripts de tandem de la même version que sa DLL (réinstaller les deux)");
@@ -1376,11 +1383,13 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-boss-grab-missed", "une saisie de boss décidée par son hôte, jouée sur votre V (elle vous a manqué ici)");
     this.Text("Tandem-Degraded-Id-body-incomplete", "il manque un élément au corps d'un joueur");
     this.Text("Tandem-Degraded-Id-workspot-not-entered", "un PNJ n'a pas pu prendre son poste d'activité");
+    this.Text("Tandem-Degraded-Id-downed-pose", "la position d'un partenaire à terre");
     this.Text("Tandem-Degraded-Id-workspot-unread", "ce sur quoi un PNJ est assis ou appuyé, lu pour les autres");
     this.Text("Tandem-Degraded-Id-pose-data", "quelles poses d'un joueur ont une animation à la troisième personne");
     this.Text("Tandem-Degraded-Id-pose-data-unread", "la pose d'un joueur lue dans les données du jeu");
     this.Text("Tandem-Degraded-Id-pose-not-playable", "l'animation à la troisième personne d'une pose de scène d'un joueur");
     this.Text("Tandem-Degraded-Id-seat-move", "un autre joueur qui monte sur un siège de véhicule");
+    this.Text("Tandem-Degraded-Id-seat-stuck", "un autre joueur bloqué dans un siège de véhicule, ou en dehors");
     this.Text("Tandem-Degraded-Id-v-lipsync", "la bouche d'un joueur qui bouge avec ses répliques");
     this.Text("Tandem-Degraded-Id-scene-camera-missing", "la caméra d'une scène manquait : votre propre vue reste");
     this.Text("Tandem-Degraded-Id-scene-prop-not-held", "un accessoire d'une scène n'a pas pu aller dans la main de qui le tient : il n'y est pas montré");
@@ -1399,6 +1408,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-landing-returned", "un saut dont le sol ne s'est jamais chargé : vous avez été remis là où vous étiez avant, ou près de votre partenaire");
     this.Text("Tandem-Degraded-Id-world-stopped", "un monde qui tourne : le jeu a arrêté le temps de votre monde (pas un menu), la coop l'attend");
     this.Text("Tandem-Degraded-Id-world-still", "un monde qui tourne : le temps de votre monde est figé et le jeu ne dit pas pourquoi, la coop l'attend");
+    this.Text("Tandem-Degraded-Id-host-clock", "l'heure exacte de l'hôte (sa ligne ne répond pas encore : les mouvements peuvent s'afficher en retard)");
     this.Text("Tandem-Degraded-Id-menu-stop-left", "un écran de magasin parti sans se fermer arrêtait encore votre monde : relancé à la main");
     this.Text("Tandem-Degraded-Id-screen-not-closed", "vous avez été déplacé alors qu'un écran qui refusait de se fermer était ouvert");
     this.Text("Tandem-Degraded-Id-police-not-spawned", "une unité de police n'a pas pu apparaître");

@@ -42,7 +42,34 @@ public class VmHolsteredRecord extends Item_Record {
   }
 }
 
+// Our V's equipment with `item` in its arms area (the game's own data).
+@addMethod(EquipmentSystemPlayerData)
+public func VmWearArms(item: ItemID) -> Void {
+  let slot: SEquipSlot;
+  slot.itemID = item;
+  let area: SEquipArea;
+  area.areaType = gamedataEquipmentArea.ArmsCW;
+  ArrayPush(area.equipSlots, slot);
+  ArrayClear(this.m_equipment.equipAreas);
+  ArrayPush(this.m_equipment.equipAreas, area);
+  ArrayResize(this.m_equipAreaIndexCache, 60);
+  this.m_equipAreaIndexCache[EnumInt(gamedataEquipmentArea.ArmsCW)] = 0;
+}
+
 public class TandemVmTestArms {
+  // Whatever its item category: the launcher's is Cyberware, not Weapon, and
+  // the game's GetActiveMeleeWare does not know it (its arm never sent,
+  // pair-arms 2026-12-24).
+  public static func TestTheLauncherIsWornToo() -> Void {
+    let data = new EquipmentSystemPlayerData();
+    for record in [t"Items.ProjectileLauncher", t"Items.MantisBlades"] {
+      data.VmWearArms(ItemID.FromTDBID(record));
+      TandemVmEqualStr(TDBID.ToStringDEBUG(ItemID.GetTDBID(TandemArms.Worn(data))), TDBID.ToStringDEBUG(record), "the arms worn");
+    }
+    data.VmWearArms(ItemID.None());
+    TandemVmAssert(!ItemID.IsValid(TandemArms.Worn(data)), "none worn");
+  }
+
   // Installed under `record`, its holstered item showing `appearance`
   // (n"None": a record with no holstered item).
   private static func Install(record: TweakDBID, appearance: CName) -> Void {

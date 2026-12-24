@@ -69,7 +69,12 @@ workspot`). Teleported from the seat, V landed still in its workspot
   regroup of ours, a move we expect (a test's teleport, a race's grid, the
   test commands': `TandemTravel.ExpectMove`), a vehicle or a ride, our V
   down or just up (a respawn), the host's moment (the guests beside it
-  watch it, `story.md`), an offer of ours in the last 15 s. Once V has
+  watch it, `story.md`), an offer of ours in the last 15 s. A far
+  move brings a loading screen, behind which our scripts stand still (16 s,
+  `pair-along-line` 2026-12-24, the guest beside a body "Loading" all that
+  time): the net thread offers it as that screen shows (`travel::TakenFar`,
+  core `jump.hpp`), 1 to 2 s after the move. With no loading screen, or our V
+  standing 100 m and more from what was said, once V has
   stood there a second of the world's time, the others get `Regroup`
   reason 3 ("NAME was taken somewhere else"), shown to the far ones only
   (`tools/game.sh cmd regroup jump X Y Z`: such a teleport). **A guest that
@@ -82,7 +87,15 @@ workspot`). Teleported from the seat, V landed still in its workspot
   screen, any hop over 4 m too (2026-11-27: no black of our own,
   `Curtain.reds`, before it any more); the game's fast
   travel locks, or a story gate between the two (`StoryWorld.reds`), keep
-  the offer as before. Not yet run in game (by hand: the mock player sends
+  the offer as before. The rule: `travel::GoesAlong`. While the host loads, its
+  game does not know its side of a gate yet: with one our story keeps closed
+  and the host's does not, the guest waits for its screen's end (`HeldAlong`;
+  still loading after 60 s: offered, not followed). Taken on meanwhile: the
+  guest goes to the second place, asked nothing; with such a gate perhaps
+  between while it is already on its way, it ends the first way and is offered
+  the second there. Our line (`Travel-Along`) comes 1.5 s after the last
+  loading screen. The host gone meanwhile: all of it forgotten, our V home by
+  the leave's own rules (`StoryWorld.reds` `Leave`). Not yet run in game (by hand: the mock player sends
   no reason 3).
 
 - **The arrival** (`Travel.reds` `ArriveBeside`, 2026-11-21, not yet run

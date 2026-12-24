@@ -2,6 +2,7 @@
 # shellcheck shell=bash disable=SC2317
 # regression: passed in game 2026-11-22 (sweep)
 ensure host
+allow_fallback 'downed pose' # the mock player sends no downed pose
 # Round V at walking speed: in view in front of it, off screen behind it.
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode ghost --body female --name Panam \
   --hurt 5 --menu-at 8 --go-down 30
@@ -28,4 +29,5 @@ expect 'hud: party shown, 1 entries, widget built' 5
 # To look at (a person there): the entry under the health bar in the HUD's
 # own font and colours; the nameplate over the head, fading from 12 to 20 m;
 # all of it gone in photo mode and in a cinematic.
+happened "$(since | grep -cE 'hud: player [0-9]+ "Panam" .* m, in view, nameplate on' || true)" 'states of the entry with the partner in view'
 reject 'watchdog: game thread silent'

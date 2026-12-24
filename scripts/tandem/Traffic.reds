@@ -1466,7 +1466,7 @@ public class TandemTraffic {
     }
     let id = vehicle.GetEntityID();
     let player = GetPlayer(game);
-    if system.SeatedInBy(id) || (IsDefined(player) && VehicleComponent.IsMountedToProvidedVehicle(game, player.GetEntityID(), vehicle)) {
+    if system.SeatedInBy(id) || TandemAboard.Holds(system, id) || (IsDefined(player) && VehicleComponent.IsMountedToProvidedVehicle(game, player.GetEntityID(), vehicle)) {
       return true;
     }
     let mounting = GameInstance.GetMountingFacility(game);

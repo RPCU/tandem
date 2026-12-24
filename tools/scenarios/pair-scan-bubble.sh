@@ -1,0 +1,139 @@
+# Two games: whoever scans slows everybody in the bubble alike. The passenger scans at 10 and at 25 m/s and the shared car crawls on both games, then goes on at its speed; so when its driver scans; a partner in a car of its own is slowed too; on foot the partner is slowed within 150 m and free beyond
+# shellcheck shell=bash disable=SC2317,SC2154
+# needs two games
+# time.md, "The scanner's slow time is a bubble too". The scan is `time scan`:
+# the dilation as the scanner's state sets it, at its own 0.03, for the time
+# asked (pair-seat-hacks scans with the keys).
+# To look at: pair-scan-bubble-*: the car and the street around it on both
+# screens while a V scans; on the passenger's, the wheels and the
+# speedometer (the copy is told a fifth of its speed there: moves::kStepMin).
+allow_fallback "hit shown by twitch"
+scan=0.03
+scans=0 # begun with the other V near or aboard
+metres() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }'; }
+# way NAME PLAYER LEAST MOST: how far that player's car goes in about a
+# second, on both games: between LEAST and MOST metres.
+way() {
+  local name=$1 who=$2 least=$3 most=$4 from1='' to1='' from2='' to2='' here there
+  query from1 car player "$who"
+  pquery from2 car player "$who"
+  pause 1 # settle: the second the way is measured over (time-based)
+  query to1 car player "$who"
+  pquery to2 car player "$who"
+  here=$(metres "$from1" "$to1") there=$(metres "$from2" "$to2")
+  note "$name: player $who's car went $here m on our game, $there m on the partner's (between $least and $most)"
+  awk -v h="$here" -v t="$there" -v l="$least" -v m="$most" 'BEGIN { exit !(h >= l && t >= l && h <= m && t <= m) }' ||
+    fail "$name: $here m on our game, $there m on the partner's, not between $least and $most"
+}
+# road AHEAD: that many metres along jumps-street from its spot (its yaw).
+road() { spot jumps-street | awk -v d="$1" '{ a = $4 * atan2(1, 1) / 45; printf "%.1f %.1f", $1 - d * sin(a), $2 + d * cos(a) }'; }
+# scanned WHO SPEED: our car, driven by us at SPEED with the partner's V in
+# it, and WHO (ours or partner) scans for 5 s.
+scanned() {
+  local who=$1 speed=$2 driver say=cmd slows=expect_partner
+  if [ "$who" = partner ]; then say=pcmd slows=expect; fi
+  at jumps-street
+  take_car
+  await_pvalue pdriver '~' ' seat_front_left ' 30 mounted player 1
+  pcmd vehicle ride
+  await_value seated '~' ' seat_(front_right|back_left|back_right) ' 15 mounted player "$pid"
+  pause 2 # settle: the seat's entry animation ends (no line says it)
+  {
+    echo 'limit 60'
+    echo 'needs veh == 1'
+    echo 'calibrate steer'
+    echo "drive $(road 290) speed $speed"
+  } >"$out/scan-drive.pilot"
+  $game pilot run "$out/scan-drive.pilot" >"$out/pilot-$who-$speed.log" 2>&1 &
+  driver=$!
+  # Both games record the ride: the engine's dilation, what is sent and drawn.
+  cmd vehicle ride record 20
+  expect 'vehicle ride record: 20(\.0+)? s, started' 5
+  pcmd vehicle ride record 20
+  expect_partner 'vehicle ride record: 20(\.0+)? s, started' 5
+  pause 6 # settle: up to its speed before the scan (time-based; the way below says it)
+  way "before the scan at $speed m/s" 1 "$((speed / 2))" "$((speed * 4))"
+  mark
+  pmark
+  $say time scan "$scan" 5
+  scans=$((scans + 1))
+  $slows 'time: our V slowed to 0\.0[0-9]*, our world with it .in another V.s bubble, a scanner.s.' 3
+  pause 1 # settle: slowed on both games, the news and the first tenth of a second gone
+  way "$who scans at $speed m/s" 1 0 3
+  shotpair "pair-scan-bubble-$who-$speed"
+  $slows 'time: our V back to its own speed after [0-9]' 8
+  pause 1 # settle: the car at its speed again on both games
+  way "after the scan at $speed m/s" 1 "$((speed / 2))" "$((speed * 4))"
+  car_apart "after-$who-$speed" 8 1
+  wait "$driver" || note "our drive: $(tail -1 "$out/pilot-$who-$speed.log")"
+  pcmd vehicle unride
+  await_value gone = none 20 mounted player "$pid"
+  reject 'watchdog: game thread silent'
+  reject_partner 'watchdog: game thread silent'
+}
+ensure host
+partner_join
+pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
+note "the partner is player $pid"
+cmd god on
+pcmd god on
+cmd police off
+expect 'police: off for the test' 5
+# ---- on foot: within 150 m and beyond ----
+read -r x y z yaw <<<"$(spot test-field)"
+at test-field
+pat "$x $(awk -v y="$y" 'BEGIN { print y + 40 }') $z $yaw"
+pmark
+cmd time scan "$scan" 80
+scans=$((scans + 1))
+expect_partner 'time: our V slowed to 0\.0[0-9]*, our world with it .in another V.s bubble, a scanner.s.' 5
+pmark
+pat drake-ave
+expect_partner 'time: our V back to its own speed' 20
+pause 3 # settle: landed beyond the bubble, 700 m off
+reject_partner 'time: our V slowed to'
+pmark
+pat "$x $(awk -v y="$y" 'BEGIN { print y + 40 }') $z $yaw"
+expect_partner 'time: our V slowed to 0\.0[0-9]*, our world with it' 30
+pmark
+# A scan holds as long as it lasts: the partner in reach all along is still
+# slowed 10 s on (the scanner's sign of life every 2 s; without it 5 s).
+pause 10 # measure: longer than a bubble holds without that sign
+reject_partner 'time: our V back to its own speed|bubble ended here'
+pquery slow_still dilation
+expect_value "$slow_still" = yes
+cmd test reset
+expect_partner 'time: our V back to its own speed after [0-9]' 10
+# ---- one car, its passenger scans, then its driver ----
+scanned partner 10
+scanned partner 25
+scanned ours 25
+# ---- a car of its own inside the bubble ----
+at jumps-street
+pat jumps-street
+take_car partner
+await_value pdriver '~' ' seat_front_left ' 30 mounted player "$pid"
+{
+  echo 'limit 60'
+  echo 'needs veh == 1'
+  echo 'calibrate steer'
+  echo "drive $(road 140) speed 12"
+} >"$out/scan-drive.pilot"
+pgame pilot run "$out/scan-drive.pilot" >"$out/pilot-second.log" 2>&1 &
+driver=$!
+pause 4 # settle: the partner's car on its way (time-based)
+mark
+pmark
+cmd time scan "$scan" 4
+scans=$((scans + 1))
+expect_partner 'time: our V slowed to 0\.0[0-9]*, our world with it' 3
+pause 1 # settle: slowed on both games
+way "a second car in the bubble" "$pid" 0 2
+shotpair pair-scan-bubble-second-car
+expect_partner 'time: our V back to its own speed after [0-9]' 8
+wait "$driver" || note "the partner's drive: $(tail -1 "$out/pilot-second.log")"
+happened "$scans" 'scans with the other V near or aboard'
+cmd god off
+pcmd god off
+reject 'watchdog: game thread silent'
+reject_partner 'watchdog: game thread silent'

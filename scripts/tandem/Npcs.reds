@@ -333,7 +333,8 @@ public class TandemNpcs {
   private let m_lookPuppet: array<Bool>;
   private let m_lookProxy: array<Bool>;
   private let m_lookHidden: array<Bool>;
-  // Those of them faded out with their brain off (HoldBack), never hidden
+  // Those of them kept in the world, nowhere for our V (HoldBack,
+  // TandemVisibility.Absent; "faded" in the logs), never hidden
   // for good: brought back when the session ends (ShowHeldBack).
   private let m_fadedIds: array<EntityID>;
   // Of those, the ones our V may talk to (a side character in its dialogue,
@@ -459,6 +460,14 @@ public class TandemNpcs {
   private let m_goneIds: array<Uint32>;
   private let m_goneAt: array<Float>;
   private let m_goneWhy: array<String>;
+  // NPCs of ours handed over in a street car whose body had left our world
+  // (the traffic took the car and its riders as it was handed over): no
+  // proxy until that car's body is here, then one in their seat (Lost,
+  // Carried). Their seat's owner and slot, and when they were noted.
+  private let m_carriedIds: array<Uint32>;
+  private let m_carriedOwners: array<Uint32>;
+  private let m_carriedSlots: array<CName>;
+  private let m_carriedAt: array<Float>;
   // Each V's level, the session's, and our NPCs' or proxies' (Levels.reds).
   private let m_levels: ref<TandemLevels>;
   // Enemies tougher for each extra player near them (Scaling.reds).
@@ -734,8 +743,8 @@ public class TandemNpcs {
 
   // A proxy leaves: deleted when it is ours; a body of the game's own (an
   // NPC of ours we handed over) is hidden for good instead: it belongs to
-  // another player's world now. One that holds a weapon is faded out the
-  // animation system's way, as HoldBack does: HideIrreversibly on an armed
+  // another player's world now. One that holds a weapon is kept out of the
+  // way in the world, as HoldBack does: HideIrreversibly on an armed
   // NPC took the game down a moment later (engine/npcs.md §13.154).
   private func Dispose(proxy: ref<TandemNpcProxy>) -> Void {
     if proxy.native {
@@ -745,7 +754,7 @@ public class TandemNpcs {
         let right = transactions.GetItemInSlot(body, t"AttachmentSlots.WeaponRight");
         let left = transactions.GetItemInSlot(body, t"AttachmentSlots.WeaponLeft");
         if IsDefined(right) || IsDefined(left) {
-          TandemVisibility.Fade(this.m_game, body, false, 0.0);
+          TandemVisibility.Absent(this.m_game, body, true);
           this.m_faded += 1;
           ArrayPush(this.m_fadedIds, proxy.id);
         } else {
@@ -968,6 +977,10 @@ public class TandemNpcs {
     ArrayClear(this.m_goneIds);
     ArrayClear(this.m_goneAt);
     ArrayClear(this.m_goneWhy);
+    ArrayClear(this.m_carriedIds);
+    ArrayClear(this.m_carriedOwners);
+    ArrayClear(this.m_carriedSlots);
+    ArrayClear(this.m_carriedAt);
     this.ShowHeldBack();
     this.Stop();
   }
@@ -989,7 +1002,7 @@ public class TandemNpcs {
         if IsDefined(reactions) {
           reactions.Toggle(true);
         }
-        TandemVisibility.Fade(this.m_game, body, true, 0.4);
+        TandemVisibility.Absent(this.m_game, body, false);
         shown += 1;
       }
     }
@@ -1455,8 +1468,8 @@ public class TandemNpcs {
       reactions.Toggle(false);
     }
     if !this.m_noHide && seen {
-      // In sight all the same (a twin that gives way, 20 s up): faded out.
-      TandemVisibility.Fade(this.m_game, npc, false, 0.6);
+      // In sight all the same (a twin that gives way, 20 s up).
+      TandemVisibility.Absent(this.m_game, npc, true, lendable);
       this.m_faded += 1;
       ArrayPush(this.m_fadedIds, id);
     } else if !this.m_noHide {
@@ -1464,13 +1477,19 @@ public class TandemNpcs {
       // moment later, three times in three (0xc0000005 at +0x253048: a
       // component with no owner told of the visibility change; gangers and
       // a quest's armed freaks, never the unarmed crowd: engine/npcs.md
-      // §13.154). An armed one is faded out the animation system's way, its
-      // weapon with it (TandemVisibility.Fade, as a puppet is hidden).
+      // §13.154). An armed one stays in the world, unseen and out of the way,
+      // its weapon with it (TandemVisibility.Absent).
       let transactions = GameInstance.GetTransactionSystem(this.m_game);
       let right = transactions.GetItemInSlot(npc, t"AttachmentSlots.WeaponRight");
       let left = transactions.GetItemInSlot(npc, t"AttachmentSlots.WeaponLeft");
-      if IsDefined(right) || IsDefined(left) || this.m_fadeAll || lendable {
-        TandemVisibility.Fade(this.m_game, npc, false, 0.0);
+      // So is one of an entry somebody of died, whose copy we keep out: hidden
+      // for good, the scene detaches it (vehicles.md §13.194), and the ledger,
+      // which finds those it keeps out by their ids, took the next one of the
+      // group too, 0.14 s later, then the last (niwaki-plaza, 2026-12-24:
+      // three gone for one death, as the place was entered again).
+      let died = TandemRegions.EntryDiedBy(TandemPlaced.IdOf(npc)) != 0u;
+      if IsDefined(right) || IsDefined(left) || this.m_fadeAll || lendable || died {
+        TandemVisibility.Absent(this.m_game, npc, true, lendable);
         this.m_faded += 1;
         ArrayPush(this.m_fadedIds, id);
       } else {
@@ -1614,19 +1633,18 @@ public class TandemNpcs {
     // Ours where the proxy stands, should ours have stopped short of its
     // spot while held back; the proxy is its owner's NPC at it. One in a
     // workspot is at its spot already (Misty meditating 3.9 m from her
-    // counter on both games: research story.md §13.240). The proxy's
-    // collision off while ours stands in it (vanilla's switch, a carried
-    // body's).
+    // counter on both games: research story.md §13.240). The proxy is out of
+    // the way while ours stands in it.
     let moved = -1.0;
+    if held {
+      TandemVisibility.Absent(this.m_game, body, false);
+    }
     if IsDefined(shown) {
       if held && !GameInstance.GetWorkspotSystem(this.m_game).IsActorInWorkspot(body) {
         moved = Vector4.Distance(shown.GetWorldPosition(), body.GetWorldPosition());
         GameInstance.GetTeleportationFacility(this.m_game).Teleport(body, shown.GetWorldPosition(), TandemYawAngles(shown.GetWorldYaw()));
       }
-      let blocker = shown as NPCPuppet;
-      if IsDefined(blocker) {
-        blocker.DisableCollision();
-      }
+      TandemVisibility.Absent(this.m_game, shown, true, false, true);
     }
     if held {
       TandemProxies.Wake(body);
@@ -1634,10 +1652,6 @@ public class TandemNpcs {
       if IsDefined(reactions) {
         reactions.Toggle(true);
       }
-      TandemVisibility.Fade(this.m_game, body, true, 0.4);
-    }
-    if IsDefined(shown) {
-      TandemVisibility.Fade(this.m_game, shown, false, 0.4);
     }
     ArrayPush(this.m_lentIds, body.GetEntityID());
     ArrayPush(this.m_lentProxies, npc);
@@ -1688,7 +1702,7 @@ public class TandemNpcs {
       if IsDefined(reactions) {
         reactions.Toggle(false);
       }
-      TandemVisibility.Fade(this.m_game, body, false, 0.4);
+      TandemVisibility.Absent(this.m_game, body, true, true);
       // (One lent at once was never held back before: ShowHeldBack.)
       if !ArrayContains(this.m_fadedIds, id) {
         ArrayPush(this.m_fadedIds, id);
@@ -1698,11 +1712,7 @@ public class TandemNpcs {
     if IsDefined(proxy) {
       let shown = this.ProxyBody(proxy.id) as GameObject;
       if IsDefined(shown) {
-        TandemVisibility.Fade(this.m_game, shown, true, 0.4);
-        let blocker = shown as NPCPuppet;
-        if IsDefined(blocker) {
-          blocker.EnableCollision();
-        }
+        TandemVisibility.Absent(this.m_game, shown, false);
       }
     }
     TandemNative.Log(s"npcs: our own \(EntityID.ToDebugString(id)) given back: held back again (proxy \(npc) shown)");
@@ -2467,14 +2477,26 @@ public class TandemNpcs {
     // Before the round lists any (its count of listed ones so far: none).
     let count = 0;
     let far = 0;
+    // Who we run and the proxies, collected once: IsProxyEntity and Find
+    // walk (and copy) their lists, and per NPC that came into the world they
+    // took 692,000 of the walk's 733,000 instructions with 290 attached and
+    // 125 proxies, up to 50 ms in game (ab138 2026-12-24).
+    let knownIds: array<EntityID>;
+    for known in this.m_known {
+      ArrayPush(knownIds, known.id);
+    }
+    let proxyIds: array<EntityID>;
+    for proxy in this.m_proxies {
+      ArrayPush(proxyIds, proxy.id);
+    }
     for id in this.m_attachedIds {
       let npc = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
       if IsDefined(npc) {
         ArrayPush(kept, id);
         let at = npc.GetWorldPosition();
         let distance = Vector4.Distance(at, here);
-        let candidate = TandemNpcRules.Candidate(count, riding, npc.IsDead(), this.IsPuppet(id), this.IsProxyEntity(id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), distance);
-        let unlisted = ArrayContains(found, npc) ? 0 : TandemNpcRules.Unlisted(IsDefined(this.Find(id)), candidate, distance, TandemNpcs.NearestV(at, others), far);
+        let candidate = TandemNpcRules.Candidate(count, riding, npc.IsDead(), this.IsPuppet(id), ArrayContains(proxyIds, id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), distance);
+        let unlisted = ArrayContains(found, npc) ? 0 : TandemNpcRules.Unlisted(ArrayContains(knownIds, id), candidate, distance, TandemNpcs.NearestV(at, others), far);
         if unlisted > 0 {
           ArrayPush(this.m_unlisted, npc);
         }
@@ -3661,6 +3683,17 @@ public class TandemNpcs {
         seated.seatChanged = true;
         seated.seatRetryAt = 0.0;
       }
+      // One waiting for its car: in another seat now; out of it (got out,
+      // or the car dropped: player 0), on foot, spawned by the check once
+      // within our range, no fallback (PutOff).
+      let carried = ArrayFindFirst(this.m_carriedIds, event.npc);
+      if carried >= 0 && event.player != 0u {
+        this.m_carriedOwners[carried] = event.player;
+        this.m_carriedSlots[carried] = event.appearance;
+      } else if carried >= 0 {
+        this.ForgetCarried(carried);
+        this.PutOff(event.npc);
+      }
     } else if event.kind == 1 {
       this.FollowSpawn(event, now);
     } else if event.kind == 2 {
@@ -4303,6 +4336,58 @@ public class TandemNpcs {
 
   // ---- guest: consistency (docs/architecture/consistency.md, Consistency) ----
 
+  // One that went with its seat's vehicle (Lost): no fallback; spawned once
+  // that vehicle's body is here, to be seated in it (SeatIn); forgotten
+  // once nobody shares it.
+  private func Carried(npc: TandemSyncNpc) -> Bool {
+    let i = ArrayFindFirst(this.m_carriedIds, npc.npc);
+    if i < 0 {
+      return false;
+    }
+    let owner = this.m_carriedOwners[i];
+    let slot = this.m_carriedSlots[i];
+    if !IsDefined(TandemTraffic.Body(this.m_game, this.SeatBody(owner))) {
+      return true;
+    }
+    this.ForgetCarried(i);
+    let half = npc.yaw * 0.5;
+    this.SpawnProxy(npc.npc, npc.record, npc.appearance, Vector4(npc.x, npc.y, npc.z, 1.0), Quaternion(0.0, 0.0, SinF(half), CosF(half)));
+    let proxy = this.FindProxy(npc.npc);
+    if IsDefined(proxy) {
+      proxy.seatOwner = owner;
+      proxy.seatSlot = slot;
+      proxy.seatChanged = true;
+      proxy.seatRetryAt = 0.0;
+    }
+    TandemNative.Log(s"npcs: proxy \(npc.npc) spawned with its seat's vehicle, for \(NameToString(slot))");
+    return true;
+  }
+
+  // Shared, neither a proxy nor ours here, nor waiting for its vehicle.
+  private func MissingHere(npc: TandemSyncNpc) -> Bool {
+    return !IsDefined(this.FindProxy(npc.npc)) && !IsDefined(this.FindNpc(npc.npc)) && !this.Carried(npc);
+  }
+
+  private func ForgetCarried(i: Int32) -> Void {
+    ArrayErase(this.m_carriedIds, i);
+    ArrayErase(this.m_carriedOwners, i);
+    ArrayErase(this.m_carriedSlots, i);
+    ArrayErase(this.m_carriedAt, i);
+  }
+
+  // Those nobody shares any more (gone on their owner's game), 2 s after
+  // they were noted: the net thread tells of the hand-over before the
+  // session's record has the NPC as the new owner's.
+  private func PruneCarried(now: Float) -> Void {
+    let i = ArraySize(this.m_carriedIds) - 1;
+    while i >= 0 {
+      if !TandemSync.IsNpcShared(this.m_carriedIds[i]) && now - this.m_carriedAt[i] > 2.0 {
+        this.ForgetCarried(i);
+      }
+      i -= 1;
+    }
+  }
+
   // Our proxies against the session's record of what the host shares (the
   // events that build them can be lost to a full queue, a loading screen,
   // a body streamed out): a proxy whose NPC the host no longer has goes, one
@@ -4316,6 +4401,7 @@ public class TandemNpcs {
     let missing: array<Uint32>;
     let since: array<Float>;
     let sharedNow = TandemSync.SharedNpcs();
+    this.PruneCarried(now);
     for npc in sharedNow {
       // A proxy far from where its owner says (carried off by a car, fallen
       // through, held by a seat it left: 130 to 440 m off on a rider's game,
@@ -4328,7 +4414,7 @@ public class TandemNpcs {
       }
       // One beyond 250 m of our V waits there, unshown; within again, it
       // is spawned as its put-off spawn would have been (npcs::MissingFor).
-      if !IsDefined(this.FindProxy(npc.npc)) && !IsDefined(this.FindNpc(npc.npc)) {
+      if this.MissingHere(npc) {
         let first = this.MissingSince(npc.npc, now);
         let v = GetPlayer(this.m_game);
         let away = IsDefined(v) ? Vector4.Distance(v.GetWorldPosition(), Vector4(npc.x, npc.y, npc.z, 1.0)) : -1.0;
@@ -5707,8 +5793,29 @@ public class TandemNpcs {
       // our modifier off it first.
       this.m_levels.Release(known, known.id);
       this.LetTakenGo(known, body);
+      this.NoteCarried(npc, known, body, owner);
     }
     TandemNative.Log(s"regions: npc \(npc) is no longer ours (now player \(owner)'s)");
+  }
+
+  // Gone with its seat's vehicle: expected, its proxy comes with that
+  // vehicle's body (crossings 2026-12-24: a driver handed over with a
+  // street car the traffic had just taken was respawned beside it, a
+  // fallback, 3 s later). A street car's seat only: a seat in our V's car
+  // is in no copy here (CarOf(m_you)).
+  private func NoteCarried(npc: Uint32, known: ref<TandemNpcKnown>, body: ref<ScriptedPuppet>, owner: Uint32) -> Void {
+    if owner == 0u || IsDefined(body) || !EntityID.IsDefined(known.seatVehicle) || !TandemStreet.IsStreetSeat(known.seatOwner) {
+      return;
+    }
+    let old = ArrayFindFirst(this.m_carriedIds, npc);
+    if old >= 0 {
+      this.ForgetCarried(old);
+    }
+    ArrayPush(this.m_carriedIds, npc);
+    ArrayPush(this.m_carriedOwners, known.seatOwner);
+    ArrayPush(this.m_carriedSlots, known.seat);
+    ArrayPush(this.m_carriedAt, this.m_now);
+    TandemNative.Log(s"regions: npc \(npc) went with its seat's vehicle: its proxy comes with that vehicle's body");
   }
 
   // Nobody runs it now: a living body we spawned (a proxy taken over) is no

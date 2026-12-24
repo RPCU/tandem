@@ -10,10 +10,14 @@ read -r fx fy fz _ <<<"$(spot niwaki-plaza)"
 pmark
 cmd regroup jump "$fx" "$fy" "$fz"
 expect 'travel: our V was taken [0-9]+ m with no travel of ours' 10
-expect_partner 'travel: the host was taken from beside us: going along' 10
+# Said as the host's loading screen shows (1 to 2 s), not after it (16 s,
+# 2026-12-24): both screens at once.
+expect 'travel: our V taken far, behind its loading screen: offered to everyone' 5
+expect_partner 'travel: the host was taken from beside us: going along' 5
 expect_partner 'travel: arrived next to ' 90
 expect_partner 'coop notice: The story took .+ elsewhere, and you with them \[Travel-Along\]' 5
 shotpair pair-along-line
 reject_partner 'coop notice: .*\[Session-JoinedOf\]'
+happened "$(since | grep -cE 'travel: our V was taken [0-9]+ m with no travel of ours' || true)" 'host taken far from beside the partner'
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

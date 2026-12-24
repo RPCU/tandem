@@ -107,9 +107,4 @@ enum class Say : std::int32_t {
 Say SayView(std::int32_t lastKind, std::int32_t lastEntry, std::int32_t entry,
             std::uint64_t lastDevice, std::uint64_t device, std::uint32_t lastTraffic,
             std::uint32_t traffic, float moved);
-
-// The factor our V is slowed by in another V's bubble: none while it is
-// dead or mounted in a vehicle (`still`), nor in a remote view (`remote`:
-// the camera, turret or car it acts through has no time of its own).
-float SelfFactor(float factor, bool still, bool remote);
 } // namespace tandem::remote_views

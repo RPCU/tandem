@@ -127,8 +127,10 @@ weapons` (ours as said), `weapons player N` (theirs as heard).
   (WeaponLeft: the left hand) against its slot component's `RightHand`:
   over 0.2 m for 0.5 s is `grip watch: player P's item off its right
 hand`; a ranged weapon's muzzle (on the weapon's own bones: where its
-  mesh is drawn) over its reach from the hand (0.35 m for a handgun or a
-  revolver, 1.3 m for a sniper or precision rifle, 1 m else) is `…'s
+  mesh is drawn) over its reach from the hand (its own length, the
+  shortest read of that record, a grip and 5 cm; at most 0.45 m for a
+  handgun or a revolver, 1.3 m for a sniper or precision rifle, 1 m for any
+  other) is `…'s
 muzzle off …`. One reading may lag a moving hand by a frame. Each change
   of state (on foot, crouched, in a car or on a bike with its seat and
   mode, the item) logs every position, the WeaponRight slot's with them.
@@ -307,14 +309,13 @@ ours below (2026-12-24, a standing car, three uploads on an enemy through
 the windscreen); **what is ours has not run yet** (scenarios
 `pair-seat-hacks`, `pair-seat-hacks-camera`).
 
+Its scanner's slow time is a bubble, as on foot: the car, its driver and
+the street slow with it, and so when the driver scans ([`time.md`](time.md)).
+
 Ours, only while our V rides so (`vehiclecombat::RidesWithPartner`: in a
 session, seated, not at the wheel, a partner at it or the body a player's
 copy; `scripts/tandem/SeatHacks.reds`):
 
-- **No slow motion.** The scanner's would be a bubble
-  ([`time.md`](time.md)) around a car that goes on at its driver's speed:
-  the driver's enemies frozen, our own uploads (on the world's time)
-  crawling, and no help to aim, the car moving on.
 - **Our ride is no target**: no panel on it, and the look passes over it to
   what is beyond. A hack on a partner's car is for a V outside it.
 - **The panel's target stays chosen** over a gap in the look (a pillar of

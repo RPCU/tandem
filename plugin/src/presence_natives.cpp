@@ -741,6 +741,9 @@ struct TandemPresence : Red::IScriptable {
   static bool MarkerHidden(bool plate, bool seated, bool inFrame, float distance) {
     return presence::MarkerHidden(plate, seated, inFrame, distance);
   }
+  static bool LabelNamed(bool held, float x, Red::CString text, float aspect, bool named) {
+    return presence::LabelNamed(held, x, text.c_str(), aspect, named);
+  }
   static Red::Vector4 PlatePoint(Red::Vector4 feet, Red::Vector4 head, bool headKnown) {
     const auto at = presence::PlatePoint(Vec(feet), Vec(head), headKnown);
     return {at.x, at.y, at.z, 1.f};
@@ -908,6 +911,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPresence, "TandemPresence", {
   RTTI_METHOD(StandingSign);
   RTTI_METHOD(SeatedPlateHidden);
   RTTI_METHOD(MarkerHidden);
+  RTTI_METHOD(LabelNamed);
   RTTI_METHOD(PlatePoint);
   RTTI_METHOD(WeaponMaterialMoves);
   RTTI_METHOD(SeatDeathType);
