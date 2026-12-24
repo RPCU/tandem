@@ -627,6 +627,9 @@ private let m_tandemText: inkTextRef;
 private let m_tandemNoText: inkTextRef;
 @addField(QuestMappinController)
 private let m_tandemTaken: Bool;
+// Its name was written last (TandemFits: no flicker at the limit).
+@addField(QuestMappinController)
+private let m_tandemNamed: Bool;
 
 // (test, markers distance) when this label last logged what it holds.
 @addField(QuestMappinController)
@@ -641,17 +644,29 @@ public func TandemTakeText() -> Void {
   }
 }
 
+// Whether the name fits before the distance where the mark is drawn: at a
+// screen edge, where the game holds it, the distance alone as under its own
+// quest marks (the party list and the colour say who).
+@addMethod(QuestMappinController)
+public func TandemFits(player: Uint32, name: String) -> Bool {
+  let distance = TandemMarkers.LabelText(TandemMarkers.LabelDistance(player, this.GetDistanceToPlayer()));
+  this.m_tandemNamed = TandemPartyHud.LabelNamed(GetGameInstance(), this.GetMappin().GetWorldPosition(), this.isCurrentlyClamped, TandemText.F("Marker-Distance", name, distance), this.m_tandemNamed);
+  return this.m_tandemNamed;
+}
+
 // What the world label holds now: a player's (`player`), a ping's (a name
 // alone), or another mark's on a controller of ours.
 @addMethod(QuestMappinController)
 public func TandemWrite(player: Uint32, name: String, withName: Bool) -> Void {
   let ownLine = inkWidgetRef.IsValid(this.displayName);
+  // A player's or a ping's, its name written or left out (TandemFits).
+  let ours = player != 0u || NotEquals(name, "");
   if ownLine {
-    // The game's own name line: ours, or none, on a player's marker.
+    // The game's own name line: ours, or none, on a mark of ours.
     if withName {
       inkTextRef.SetText(this.displayName, name);
       inkWidgetRef.SetVisible(this.displayName, true);
-    } else if player != 0u {
+    } else if ours {
       inkWidgetRef.SetVisible(this.displayName, false);
     }
   }
@@ -660,7 +675,6 @@ public func TandemWrite(player: Uint32, name: String, withName: Bool) -> Void {
     // A player's: the one distance (TandemMarkers.DistanceTo), not the
     // mappin's to the body or car copy it hangs on.
     let distance = TandemMarkers.LabelText(TandemMarkers.LabelDistance(player, this.GetDistanceToPlayer()));
-    let ours = player != 0u || withName;
     inkTextRef.SetText(this.m_tandemText, withName && !ownLine ? TandemText.F("Marker-Distance", name, distance) : distance);
     inkWidgetRef.SetVisible(this.m_tandemText, ours || this.ShouldShowDistance());
   }
@@ -705,7 +719,7 @@ protected cb func OnUpdate() -> Bool {
     this.TandemWrite(player, name, false);
     this.TandemNoLabel();
   } else {
-    this.TandemWrite(player, name, withName);
+    this.TandemWrite(player, name, withName && this.TandemFits(player, name));
   }
   if ours || this.m_tandemTaken {
     // The engine updates a mark only when it changed: ours each frame, so
