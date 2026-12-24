@@ -122,17 +122,22 @@ void Regions::Reset() {
   m_placed.clear();
   m_deaths.Clear();
   m_deathNews.clear();
-  m_loadedUs = 0;
+  m_looted.Clear();
 }
 
-void Regions::Loaded(std::uint64_t hostUs) {
+void Regions::Loaded() {
   std::lock_guard _(m_lock);
-  m_loadedUs = hostUs;
+  m_looted.Loaded(m_deaths);
 }
 
-std::uint64_t Regions::LoadedUs() {
+void Regions::NoteLooted(std::uint64_t entity) {
   std::lock_guard _(m_lock);
-  return m_loadedUs;
+  m_looted.Note(entity);
+}
+
+bool Regions::WasLooted(std::uint64_t entity) {
+  std::lock_guard _(m_lock);
+  return m_looted.Has(entity);
 }
 
 void Regions::NotePlaced(const proto::NpcPlaced &placed) {
@@ -192,6 +197,7 @@ ledger::Deaths::EntryDeaths Regions::EntryDeaths(std::uint64_t entry) {
 void Regions::Rewind(std::uint32_t through) {
   std::lock_guard _(m_lock);
   m_deaths.Forget(through);
+  m_looted.Keep(m_deaths);
   std::erase_if(m_deathNews, [&](const auto &death) { return death.order <= through; });
 }
 

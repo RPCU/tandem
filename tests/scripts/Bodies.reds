@@ -6,17 +6,19 @@ public abstract class VmStubsBodies {
   // Its marker's quality, worked out later by the game: nothing here.
   public static func DelaySystem_QueueTask(obj: ref<IScriptable>, taskData: ref<ScriptTaskData>, functionName: CName, stage: gameScriptTaskExecutionStage) -> Void {}
 
+  public static func RagdollActivationRequestEvent_DebugSetSourceName(sourceName: CName) -> Void {}
+
   public static func GameObject_GetOwner() -> ref<GameObject> {
     return null;
   }
 
   // core/src/ledger.cpp as is.
   public static func TandemRegions_LootTaken(before: Int32, now: Int32, laidFor: Float) -> Bool {
-    return before < 0 || now < 0 ? laidFor > 2.5 : now < before;
+    return before < 0 || now < 0 ? laidFor > 2.5 : laidFor >= 2.0 && now < before;
   }
 
-  public static func TandemRegions_LootedBefore(age: Float, lootedAgo: Float) -> Bool {
-    return lootedAgo >= 0.0 && age > lootedAgo;
+  public static func TandemRegions_NoteLooted(entity: EntityID) -> Void {
+    TandemVmSetInt("looted", TandemVmGetInt("looted") + 1);
   }
 }
 
@@ -73,53 +75,62 @@ public class TandemVmTestBodies {
     ledger.Witness(EntityID.FromHash(0ul));
     TandemVmEqualInt(ledger.BodiesFor(other), 1, "an NPC that is not placed takes nothing");
   }
-  private static func Death(empty: Bool, age: Float) -> TandemDeath {
-    let death: TandemDeath;
-    death.entity = EntityID.FromHash(330712481792ul);
-    death.record = t"Character.Test";
-    death.age = age;
-    death.empty = empty;
-    return death;
-  }
-
-  // A death from before our own save's load (its body beyond the retold
-  // ones': none is told again): the ledger's own body is laid empty, or what
-  // our V looted before the load would be rolled and looted again. One of a
-  // death we never saw keeps what it rolled.
-  public static func TestTheLedgersBodyFromBeforeOurLoad() -> Void {
+  // One our V may have looted (TandemDeath.empty: ledger::Looted) is emptied
+  // as it is laid; one of a death it never saw keeps what it rolled.
+  public static func TestTheLedgersBodyMayBeLooted() -> Void {
     let ledger = TandemVmTestBodies.Ledger();
-    let before = TandemVmTestBodies.Death(true, 300.0);
-    TandemVmAssert(ledger.Empties(before), "it fell before our load");
-    ledger.VmTestLaid(11ul, ledger.Empties(before));
+    ledger.VmTestLaid(11ul, true, false);
     TandemVmEqualInt(TandemVmGetInt("to empty"), 1, "laid, then emptied");
-    let unseen = TandemVmTestBodies.Death(false, 300.0);
-    TandemVmAssert(!ledger.Empties(unseen), "never seen: its loot is ours to find");
-    ledger.VmTestLaid(12ul, ledger.Empties(unseen));
-    TandemVmEqualInt(TandemVmGetInt("to empty"), 1, "left as it rolled");
+    ledger.VmTestLaid(12ul, false, false);
+    TandemVmEqualInt(TandemVmGetInt("to empty"), 1, "never seen: left as it rolled");
   }
 
-  // Our V takes something, walks off until the body goes, and comes back:
-  // laid again, empty. Nothing taken: laid again with its loot; and so is
-  // the body of a later death of that NPC.
-  public static func TestLootedThenBack() -> Void {
+  // Once our V takes something of it, the session's book knows (its next body
+  // is empty). Its weapon falling as it lies down is nobody's looting.
+  public static func TestLootedIsNoted() -> Void {
     let ledger = TandemVmTestBodies.Ledger();
-    let death = TandemVmTestBodies.Death(false, 60.0);
-    ledger.VmTestLaid(11ul, false);
-    TandemVmSetInt("held", 4);
+    ledger.VmTestLaid(11ul, false, false);
+    TandemVmSetInt("held", 5);
     ledger.VmTestWatch(11.0);
-    ledger.VmTestWatch(12.0);
-    TandemVmAssert(!ledger.Empties(death), "nothing taken");
+    TandemVmSetInt("held", 4);
+    ledger.VmTestWatch(11.9);
+    ledger.VmTestWatch(13.0);
+    TandemVmEqualInt(TandemVmGetInt("looted"), 0, "nothing taken");
     TandemVmSetInt("held", 3);
     ledger.VmTestWatch(14.0);
-    TandemVmAssert(ledger.Empties(death), "one thing taken: no second roll");
-    ledger.VmTestWatch(30.0);
-    TandemVmAssert(!ledger.Empties(TandemVmTestBodies.Death(false, 5.0)), "it died again since");
+    ledger.VmTestWatch(15.0);
+    TandemVmEqualInt(TandemVmGetInt("looted"), 1, "one thing taken, said once");
+  }
+
+  // Knocked out, looted, then killed where it lies: what that death rolls is
+  // taken off it. Not looted: it keeps it, and its fall is no looting.
+  public static func TestLootedThenKilledWhereItLies() -> Void {
+    let ledger = TandemVmTestBodies.Ledger();
+    ledger.VmTestLaid(11ul, false, true);
+    TandemVmSetInt("held", 4);
+    ledger.VmTestWatch(12.0);
+    TandemVmSetInt("held", 2);
+    ledger.VmTestWatch(13.0);
+    ledger.VmTestKilled();
+    TandemVmEqualInt(TandemVmGetInt("to empty"), 1, "emptied once more");
+    let other = TandemVmTestBodies.Ledger();
+    other.VmTestLaid(11ul, false, true);
+    TandemVmSetInt("held", 4);
+    other.VmTestWatch(12.0);
+    other.VmTestKilled();
+    TandemVmSetInt("held", 3);
+    other.VmTestWatch(13.0);
+    other.VmTestWatch(14.0);
+    TandemVmEqualInt(TandemVmGetInt("to empty"), 0, "its loot stays");
+    TandemVmEqualInt(TandemVmGetInt("looted"), 0, "its weapon fell, nothing taken");
   }
 
   private static func Ledger() -> ref<TandemLedger> {
     VmScene.Reset();
     TandemVmSetInt("bodies' loot", 1);
     TandemVmSetInt("held", -1);
+    TandemVmSetInt("looted", 0);
+    TandemVmSetInt("to empty", 0);
     VmLaidNpc.Place(11ul);
     VmLaidNpc.Place(12ul);
     let ledger = new TandemLedger();
@@ -130,10 +141,18 @@ public class TandemVmTestBodies {
 
 // One of our bodies, spawned and laid at 10 s.
 @addMethod(TandemLedger)
-public func VmTestLaid(id: Uint64, empty: Bool) -> Void {
-  this.Stands(EntityID.FromHash(330712481792ul), EntityID.FromHash(id), false, empty);
+public func VmTestLaid(id: Uint64, empty: Bool, knockedOut: Bool) -> Void {
+  this.Stands(EntityID.FromHash(330712481792ul), EntityID.FromHash(id), knockedOut, empty);
   this.Lay(9.0);
   this.Lay(10.0);
+}
+
+// The session says each of them dead now, not knocked out.
+@addMethod(TandemLedger)
+public func VmTestKilled() -> Void {
+  for body in this.m_bodies {
+    this.Upgrade(body, false);
+  }
 }
 
 // Its once-a-second look at what they hold.

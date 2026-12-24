@@ -4,7 +4,8 @@
 # vik-clinic, 870 m away; we go there (its body is laid, its loot rolled in
 # our game), `ledger take` empties it as a V looting it would, we go back to
 # the clinic (the body is deleted 100 m off) and there once more. On a build
-# without the rule the second body is laid like the first, with a new roll.
+# without the rule that body is laid like the first, with a new roll. Before
+# that, once there and back with nobody touching it: it keeps its loot.
 ensure join
 at vik-clinic
 read -r x y z _ <<<"$(spot kabuki-market)"
@@ -17,7 +18,14 @@ expect "ledger: placed npc .* died in player 1's game" 15
 at kabuki-market
 expect 'ledger: a body for placed npc .* \((dead|knocked out) [0-9.]+ s ago, player 1.s\) at' 20
 await_report 13 'ledger: .* 1 bodies shown \(1 laid so far\)' ledger
-sleep 4 # its loot rolled and counted (WatchLoot, from 1 s after its fall)
+sleep 6 # its loot rolled and counted (WatchLoot, from 1 s after its fall)
+reject 'ledger: the body of placed npc .* was looted here'
+at vik-clinic
+await_report 13 'ledger: .* 0 bodies shown' ledger
+mark
+at kabuki-market
+expect 'ledger: a body for placed npc .* \((dead|knocked out) [0-9.]+ s ago, player 1.s\) at' 20
+sleep 6
 cmd ledger take
 expect 'ledger: take: the body of placed npc .* held [1-9][0-9]* thing' 5
 expect 'ledger: the body of placed npc .* was looted here' 5

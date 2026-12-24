@@ -24,7 +24,7 @@ public class TandemLedgerBody {
   public let fellAt: Float;
   public let posedAt: Float;
   public let posed: Bool;
-  // Laid with nothing on it (TandemLedger.Empties), and how many things it
+  // Laid with nothing on it (TandemDeath.empty), or looted since, and how many things it
   // held once its loot was rolled (-1: not counted yet).
   public let empty: Bool;
   public let held: Int32;
@@ -112,10 +112,6 @@ public class TandemLedger {
   private let m_keptOwn: array<EntityID>;
   private let m_keptBody: array<wref<ScriptedPuppet>>;
   private let m_laid: Int32;
-  // The placed NPCs whose body of ours lost something to our V, and when (the
-  // ledger's clock): laid once more, it would be looted once more.
-  private let m_looted: array<EntityID>;
-  private let m_lootedAt: array<Float>;
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
@@ -368,17 +364,8 @@ public class TandemLedger {
     spec.spawnInView = true;
     spec.active = true;
     ArrayPush(spec.tags, n"Tandem.Body");
-    let empty = this.Empties(death);
-    this.Stands(death.entity, TandemEntities.Create(spec), death.knockedOut, empty);
-    TandemNative.Log(s"ledger: a body for placed npc \(EntityID.ToDebugString(death.entity)) (\(death.knockedOut ? "knocked out" : "dead") \(death.age) s ago, player \(death.by)'s\(empty ? ", empty: our V may have looted it" : "")) at (\(death.x), \(death.y), \(death.z))");
-  }
-
-  // Its body is laid with nothing on it: our V may have looted it before our
-  // own save's load, or looted the last one laid for it (ledger::LaidEmpty,
-  // LootedBefore). One of a death we never saw keeps its loot.
-  public func Empties(death: TandemDeath) -> Bool {
-    let i = ArrayFindFirst(this.m_looted, death.entity);
-    return death.empty || TandemRegions.LootedBefore(death.age, i >= 0 ? this.m_last - this.m_lootedAt[i] : -1.0);
+    this.Stands(death.entity, TandemEntities.Create(spec), death.knockedOut, death.empty);
+    TandemNative.Log(s"ledger: a body for placed npc \(EntityID.ToDebugString(death.entity)) (\(death.knockedOut ? "knocked out" : "dead") \(death.age) s ago, player \(death.by)'s\(death.empty ? ", empty: our V may have looted it" : "")) at (\(death.x), \(death.y), \(death.z))");
   }
 
   // Which of the bodies laid lost something since its loot was rolled: once a
@@ -390,28 +377,18 @@ public class TandemLedger {
       if body.laid && !body.empty && now - body.fellAt >= 1.0 {
         let held = TandemLoot.Held(this.m_game, body.id);
         if TandemRegions.LootTaken(body.held, held, now - body.fellAt) {
-          this.NoteLooted(body.entity, now);
+          this.NoteLooted(body);
         }
         body.held = held;
       }
     }
   }
 
-  public func NoteLooted(entity: EntityID, now: Float) -> Void {
-    let i = ArrayFindFirst(this.m_looted, entity);
-    if i < 0 {
-      TandemNative.Log(s"ledger: the body of placed npc \(EntityID.ToDebugString(entity)) was looted here: laid again, it is empty");
-    }
-    if i >= 0 {
-      this.m_lootedAt[i] = now;
-      return;
-    }
-    if ArraySize(this.m_looted) >= 256 {
-      ArrayErase(this.m_looted, 0);
-      ArrayErase(this.m_lootedAt, 0);
-    }
-    ArrayPush(this.m_looted, entity);
-    ArrayPush(this.m_lootedAt, now);
+  // Laid again, it is empty; killed where it lies knocked out, too (Upgrade).
+  private func NoteLooted(body: ref<TandemLedgerBody>) -> Void {
+    TandemRegions.NoteLooted(body.entity);
+    body.empty = true;
+    TandemNative.Log(s"ledger: the body of placed npc \(EntityID.ToDebugString(body.entity)) was looted here: laid again, it is empty");
   }
 
   // A body laid down knocked out whose NPC was then killed where it lay
@@ -426,6 +403,9 @@ public class TandemLedger {
     if body.laid && IsDefined(npc) && !npc.IsDead() {
       npc.Kill(null, true, false);
       this.EmptyLaid(body);
+      // What it holds is counted anew, its hands empty.
+      body.held = -1;
+      body.fellAt = this.m_last;
     }
     TandemNative.Log(s"ledger: placed npc \(EntityID.ToDebugString(body.entity)) knocked out, then killed: its body is dead");
   }

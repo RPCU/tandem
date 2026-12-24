@@ -92,7 +92,7 @@ struct TandemDeath {
   std::uint32_t by{}; // whose game ran it
   bool knockedOut{};  // not dead: out for good
   float age{};        // seconds since, on the host clock
-  bool empty{};       // its body is laid with nothing on it (ledger::LaidEmpty)
+  bool empty{};       // its body is laid with nothing on it (ledger::Looted)
 };
 static_assert(alignof(TandemDeath) <= 8, "the script VM aligns struct locals to 8");
 
@@ -131,7 +131,7 @@ TandemDeath DeathOf(const proto::NpcDeath &death, std::uint64_t hostUs) {
           .by = death.by,
           .knockedOut = (death.flags & proto::kDeathKnockedOut) != 0,
           .age = hostUs > death.timeUs ? static_cast<float>(hostUs - death.timeUs) / 1e6f : 0.f,
-          .empty = ledger::LaidEmpty(death, Regions::Get().LoadedUs())};
+          .empty = Regions::Get().WasLooted(death.entity)};
 }
 
 // The counter of the last id we gave an NPC of ours (NewNpcId): the
@@ -368,9 +368,7 @@ struct TandemRegions : Red::IScriptable {
   static bool LootTaken(std::int32_t before, std::int32_t now, float laidFor) {
     return ledger::LootTaken(before, now, laidFor);
   }
-  static bool LootedBefore(float age, float lootedAgo) {
-    return ledger::LootedBefore(age, lootedAgo);
-  }
+  static void NoteLooted(Red::EntityID entity) { Regions::Get().NoteLooted(entity.hash); }
   // The deaths whose body our game shows with our V at this point: another
   // game's, recent, near (ledger::Bodies; `shown`: the ones it shows now).
   static Red::DynArray<TandemDeath> Bodies(float x, float y, float z,
@@ -536,7 +534,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemRegions, "TandemRegions", {
   RTTI_METHOD(EntryDeaths);
   RTTI_METHOD(TakeDeaths);
   RTTI_METHOD(DeathsNear);
-  RTTI_METHOD(LootedBefore);
+  RTTI_METHOD(NoteLooted);
   RTTI_METHOD(LootTaken);
   RTTI_METHOD(Bodies);
   RTTI_METHOD(MatchTwins);

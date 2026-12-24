@@ -229,22 +229,36 @@ TEST_CASE("ledger: a body lies where a placed NPC fell, for a while, in the othe
   CHECK(shown.back().entity == 0x100u + ledger::kMaxBodies);
 }
 
-TEST_CASE("ledger: a body our V may have looted before is laid empty; one of a death it never saw "
-          "is not") {
-  ledger::Deaths host;
-  host.Record(Report(0xA, 5, {0.f, 0.f, 0.f}), 2, 100 * kSecond);
-  const auto death = host.InOrder().front();
-  CHECK_FALSE(ledger::LaidEmpty(death, 0)); // no save of ours loaded in the session
-  CHECK(ledger::LaidEmpty(death, 101 * kSecond));
-  CHECK_FALSE(ledger::LaidEmpty(death, 100 * kSecond)); // it fell in our new world's time
-  CHECK_FALSE(ledger::LaidEmpty(death, 40 * kSecond));
-  // Our V looted the body laid for it, walked off, and is back.
-  CHECK(ledger::LootedBefore(120.f, 30.f));
-  CHECK_FALSE(ledger::LootedBefore(120.f, -1.f)); // it took nothing
-  CHECK_FALSE(ledger::LootedBefore(10.f, 30.f));  // another death since
+TEST_CASE("ledger: a body our V may have looted is laid empty, whatever its death is stamped") {
+  ledger::Deaths deaths;
+  auto out = Report(0xA, 5);
+  out.flags = proto::kDeathKnockedOut;
+  deaths.Record(out, 2, 100 * kSecond);
+  deaths.Record(Report(0xB, 5), 2, 100 * kSecond);
+  ledger::Looted looted;
+  CHECK_FALSE(looted.Has(0xA)); // never seen: its loot is ours to find
+  // Knocked out, looted here, then killed where it lay: stamped anew, still
+  // the same body.
+  looted.Note(0xA);
+  deaths.Record(Report(0xA, 5), 2, 200 * kSecond);
+  looted.Keep(deaths);
+  CHECK(looted.Has(0xA));
+  CHECK_FALSE(looted.Has(0xB));
+  // A save of ours loaded: everyone dead by now; one that dies since is not.
+  looted.Loaded(deaths);
+  deaths.Record(Report(0xC, 5), 2, 300 * kSecond);
+  CHECK(looted.Has(0xB));
+  CHECK_FALSE(looted.Has(0xC));
+  // The host's save load: they live again, and die another death.
+  deaths.Forget(deaths.LastOrder());
+  looted.Keep(deaths);
+  CHECK_FALSE(looted.Has(0xA));
+  CHECK_FALSE(looted.Has(0xB));
+
   CHECK(ledger::LootTaken(4, 3, 60.f));
   CHECK_FALSE(ledger::LootTaken(4, 4, 60.f));
-  CHECK_FALSE(ledger::LootTaken(-1, 4, 1.5f)); // the first look, nobody could have
+  CHECK_FALSE(ledger::LootTaken(4, 3, 1.8f));  // its weapon fell: nobody loots it yet
+  CHECK_FALSE(ledger::LootTaken(-1, 4, 1.5f)); // the first look
   CHECK(ledger::LootTaken(-1, 4, 5.f));        // too late to know
   CHECK(ledger::LootTaken(4, -1, 60.f));
 }
