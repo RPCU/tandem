@@ -96,8 +96,10 @@ public abstract class TandemAboard {
     }
     let state = TandemAboard.State(game, player);
     let now = system.Now();
-    // (a car driven from afar is a vehicle state with nobody mounted)
-    if mounted || state == 0 || TandemAboard.Remote(game, player) {
+    // (a car driven from afar is a vehicle state with nobody mounted; and a V
+    // never seen mounted in this world has no seat to lose: a save loading in
+    // a car, a scene's seat)
+    if mounted || state == 0 || !EntityID.IsDefined(system.m_aboardIn) || TandemAboard.Remote(game, player) {
       if system.m_aboardLostSteps > 0 {
         TandemNative.Log(s"aboard: our V is on its feet again (state \(state))");
       }

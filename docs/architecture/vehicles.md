@@ -695,7 +695,7 @@ not (`Aboard.reds`, rules `puppets::VehicleGoStep`, `LostSeatStep`):
   (`car left behind`) and the vehicle stays until our V is out.
 - **A seat in nothing.** V's state seated with V in no vehicle for 2 s (10 s
   when its vehicle is still there, or as it gets in or out; a car driven from
-  afar aside): the unmounting event the mounting facility
+  afar aside, and a V not seen mounted since its world loaded): the unmounting event the mounting facility
   sends, 3 s later the `Vehicle` state machine ended, 3 s later the state put
   back to 0 and `seat lost` said (a scene's seat, state 7, is only said).
 - **The guard** (`vehicle camera guard`, `engine/guards.cpp`): the engine
