@@ -4784,7 +4784,7 @@ private:
     const float t = static_cast<float>(nowUs - *m_courseStartUs) / 1e6f;
     const float every = m_options.showStepSeconds;
     m_showStep = std::min(static_cast<std::size_t>(t / every), std::size(kShown) - 1);
-    const auto shown = kShown[m_showStep];
+    const auto shown = kShown[*m_showStep];
     constexpr float kAhead = 3.f, kWay = 1.5f, kSpeed = 1.2f, kPi = std::numbers::pi_v<float>;
     const float fx = -std::sin(m_courseYaw), fy = std::cos(m_courseYaw);
     const float rx = std::cos(m_courseYaw), ry = std::sin(m_courseYaw);
