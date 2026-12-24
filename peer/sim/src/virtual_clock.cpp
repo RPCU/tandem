@@ -22,6 +22,7 @@
 #include <pthread.h>
 #include <set>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include <enet/enet.h>
@@ -33,6 +34,13 @@ constexpr std::uint64_t kNever = std::numeric_limits<std::uint64_t>::max();
 // of the clock: time moves in a loop that never waits.
 constexpr int kStuckS = 30;
 constexpr std::uint64_t kPollNs = 200'000, kReadNs = 200;
+// Where simulated time begins, the same in every run (some 115 days), and how
+// long a new thread waits for its turn at most: its maker may wait for it on
+// something the clock does not see.
+constexpr std::uint64_t kBeginNs = 10'000'000'000'000'000;
+constexpr long kFirstTurnNs = 50'000'000;
+// This thread's number (Clock::Started; 0: the program's own).
+thread_local std::uint64_t t_thread = 0;
 } // namespace
 
 extern "C" {
@@ -64,7 +72,7 @@ public:
     // The real one is the machine's as it is, which a timed wait on a
     // condition variable counts on.
     if (m_real == 0)
-      m_now = std::max(m_now, RealNs());
+      m_now = std::max({m_now, kBeginNs, RealNs()});
   }
   std::uint64_t Now() {
     const std::lock_guard lock(m_mutex);
@@ -75,17 +83,22 @@ public:
   }
 
   // Waits until `forNs` from now, or one of `fds` has something to read.
-  void Wait(std::uint64_t forNs, std::vector<pollfd> fds) {
+  void Wait(std::uint64_t forNs, std::vector<pollfd> fds, bool first = false) {
     std::unique_lock lock(m_mutex);
-    const auto self = m_waiting.insert(
-        m_waiting.end(), {forNs == kNever ? kNever : m_now + forNs, std::move(fds), false});
+    const auto self = m_waiting.insert(m_waiting.end(), {forNs == kNever ? kNever : m_now + forNs,
+                                                         std::move(fds), t_thread, false});
     MoveOn();
     // (Not wait_for: it would read the clock, this one, whose lock we hold.)
     auto moves = m_moves;
-    const auto patience = [] {
+    const auto patience = [&] {
       timespec limit{};
       clock_gettime(CLOCK_MONOTONIC, &limit);
-      limit.tv_sec += kStuckS;
+      if (!first) {
+        limit.tv_sec += kStuckS;
+      } else if ((limit.tv_nsec += kFirstTurnNs) >= 1'000'000'000) {
+        limit.tv_nsec -= 1'000'000'000;
+        ++limit.tv_sec;
+      }
       return limit;
     };
     auto limit = patience();
@@ -93,6 +106,8 @@ public:
       if (pthread_cond_clockwait(m_changed.native_handle(), m_mutex.native_handle(),
                                  CLOCK_MONOTONIC, &limit) == ETIMEDOUT &&
           !self->awake) {
+        if (first)
+          break;
         // (A long wait among threads that work is none of it.)
         if (moves != m_moves) {
           moves = m_moves;
@@ -146,6 +161,7 @@ private:
   struct Waiting {
     std::uint64_t until{};
     std::vector<pollfd> fds;
+    std::uint64_t thread{};
     bool awake{};
   };
 
@@ -155,8 +171,10 @@ private:
   }
   std::uint64_t NowLocked() const { return m_real > 0 ? RealNs() : m_now; }
 
-  // Every thread waits: wakes those with something to read, else moves the
-  // clock to the first deadline.
+  // Every thread waits: wakes one, with something to read or else the first
+  // whose time comes, to which the clock moves. One at a time, in turn by
+  // their numbers: what one does never falls beside another's, and a run is
+  // the same every time.
   void MoveOn() {
     int asleep = 0;
     for (const auto &waiting : m_waiting)
@@ -164,21 +182,27 @@ private:
     if (asleep == 0 || asleep < m_threads)
       return;
     ++m_moves;
-    bool any = false;
+    // After the last one woken, round.
+    const auto turn = [&](const Waiting &waiting) {
+      return std::pair{waiting.thread <= m_lastWoken, waiting.thread};
+    };
+    Waiting *next = nullptr;
     for (auto &waiting : m_waiting)
-      if (!waiting.awake && !waiting.fds.empty() &&
+      if (!waiting.awake && !waiting.fds.empty() && (!next || turn(waiting) < turn(*next)) &&
           ::poll(waiting.fds.data(), waiting.fds.size(), 0) > 0)
-        any = waiting.awake = true;
-    if (!any) {
-      auto first = kNever;
-      for (const auto &waiting : m_waiting)
-        first = std::min(first, waiting.until);
-      if (first == kNever)
-        return; // (everyone joins somebody: the 30 s above tell)
-      m_now = std::max(m_now, first);
+        next = &waiting;
+    if (!next) {
       for (auto &waiting : m_waiting)
-        waiting.awake = waiting.awake || waiting.until <= m_now;
+        if (!waiting.awake && waiting.until != kNever &&
+            (!next || waiting.until < next->until ||
+             (waiting.until == next->until && turn(waiting) < turn(*next))))
+          next = &waiting;
+      if (!next)
+        return; // (everyone joins somebody: the job's own limit ends it)
+      m_now = std::max(m_now, next->until);
     }
+    next->awake = true;
+    m_lastWoken = next->thread;
     m_changed.notify_all();
   }
 
@@ -189,7 +213,7 @@ private:
   int m_threads{1};        // the program's own, and those it started
   std::uint64_t m_moves{}; // a standstill is when this one stands
   std::list<Waiting> m_waiting;
-  std::uint64_t m_lastThread{};
+  std::uint64_t m_lastThread{}, m_lastWoken{};
   std::map<pthread_t, std::uint64_t> m_ids;
   std::set<std::uint64_t> m_joined, m_ended; // being joined; ended, not joined yet
 };
@@ -289,6 +313,9 @@ void __wrap__ZNSt6thread15_M_start_threadESt10unique_ptrINS_6_StateESt14default_
   struct Counted : ThreadState {
     Counted(std::unique_ptr<ThreadState> run, std::uint64_t n) : inner(std::move(run)), number(n) {}
     void Run() override {
+      t_thread = number;
+      if (auto &clock = Clock::Get(); !clock.Real())
+        clock.Wait(0, {}, true);
       inner->Run();
       inner.reset();
       Clock::Get().Ended(number);

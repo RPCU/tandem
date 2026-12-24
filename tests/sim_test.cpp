@@ -3,6 +3,7 @@
 
 #include "tandem/sim/game.hpp"
 #include "tandem/sim/looks.hpp"
+#include "tandem/sim/virtual_clock.hpp"
 
 #include "ports.hpp"
 #include "tandem/combat.hpp"
@@ -1056,6 +1057,38 @@ TEST_CASE("sim: a guest's link cut a while is said to the other guest, and taken
 // A guest that knocks in the frame the host quits: the same connection is
 // welcomed by the host that hosts again, in the new session (sim-fuzz
 // --players 3, seeds 604119 and 604146: counted as never back).
+TEST_CASE("sim: a seed plays the same every time on simulated time") {
+  if (sim::TimeIsReal())
+    return;
+  const auto play = [] {
+    std::vector<std::string> lines;
+    sim::Coverage coverage;
+    const net::LinkShape bad{
+        .latencyMs = 60, .jitterMs = 40, .loss = 0.06f, .reorder = 0.03f, .burst = 3.f};
+    sim::RunParty({.personas = {"chaos", "companion", "chaos"},
+                   .seed = 10531,
+                   .seconds = 6.,
+                   .pace = 4.f,
+                   .log = [&](const std::string &line) { lines.push_back(line); },
+                   .links = {std::nullopt, bad, bad},
+                   .loadsAt = {0.4, 0., 0.},
+                   .cutAt = 0.45,
+                   .cutSeconds = 2.,
+                   .wire = true},
+                  coverage);
+    return lines;
+  };
+  const auto once = play(), again = play();
+  CHECK(once.size() > 50);
+  const auto apart = std::ranges::mismatch(once, again);
+  const auto line = [](const auto &lines, const auto &at) {
+    return at == lines.end() ? std::string("(no more)") : *at;
+  };
+  INFO("line " << apart.in1 - once.begin() << " of " << once.size() << ": " << line(once, apart.in1)
+               << "\nagain: " << line(again, apart.in2));
+  CHECK(once == again);
+}
+
 TEST_CASE("sim: a guest knocking as the host quits is of the host's next session") {
   const Timing fast{.digest = 1000ms, .resyncCooldown = 2000ms};
   sim::Coverage coverage;

@@ -8,6 +8,7 @@
 #include <atomic>
 #include <chrono>
 #include <thread>
+#include <vector>
 
 namespace {
 using namespace std::chrono_literals;
@@ -59,4 +60,28 @@ TEST_CASE("simulated time: a wait lasts what it says, and the shorter ones pass 
   const auto took = Clock::now() - start;
   CHECK(took >= 10s);
   CHECK(took < 10s + 1ms);
+}
+
+TEST_CASE("simulated time: threads run one at a time, in the same order every time") {
+  if (tandem::sim::TimeIsReal())
+    return;
+  // Due at the same moments, writing one list with no lock.
+  const auto play = [] {
+    std::vector<int> order;
+    std::vector<std::thread> threads;
+    for (int who = 0; who < 4; ++who)
+      threads.emplace_back([&order, who] {
+        for (int i = 0; i < 200; ++i) {
+          order.push_back(who);
+          std::this_thread::sleep_for(who % 2 == 0 ? 2ms : 4ms);
+        }
+      });
+    for (auto &thread : threads)
+      thread.join();
+    return order;
+  };
+  const auto once = play();
+  CHECK(once.size() == 800);
+  for (int i = 0; i < 5; ++i)
+    CHECK(play() == once);
 }

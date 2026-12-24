@@ -1684,6 +1684,9 @@ program, of core and of ENet to it (`--wrap`, `peer/CMakeLists.txt`); none
 of them is changed. The clock moves only when every thread waits and no
 socket has anything to read, then to the first deadline; a poll that does
 not wait costs 0.2 ms, a reading 0.2 us. The sockets stay real.
+Its threads run one at a time, in turn, and it begins at the same moment in
+every run: a seed plays the same again (`sim_test.cpp`, "a seed plays the
+same every time").
 
 - **On the machine's clock**: `TANDEM_TEST_REAL_TIME=1`, a run against a
   real relay (`tests/relay_loopback.sh`), every other mode of `tandem-peer`,
