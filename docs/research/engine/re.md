@@ -1074,5 +1074,6 @@ HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
   a script's Int32, String, array, struct and Vector4, a native's Strings, all
   read right after the call. By RED4ext's (`ExecuteFunction`: a `CStack` into
   `InternalCall`) it does not: the caller's values are copied in, and the call
-  object's slot +0x18, called as it ends, is a bare return. The plugin calls by
+  object's slot +0x18 (its table hash 882511585), called as it ends, is a bare
+  return. The plugin calls by
   RedLib's only. [2.51-offline]
