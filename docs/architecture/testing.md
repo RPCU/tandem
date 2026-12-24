@@ -782,12 +782,15 @@ keeps their handles, never copied. TweakDB holds each record for the whole game:
 that sinks is a reference released that was never taken (the crash of
 2026-12-23, research re.md §13.406). A record left with none logs a
 warning (`… no strong reference left (destroyed)`). `record-drain` reads it
-through the evening's fight in three parts of eleven minutes of fire, in
-this order: our V with no session (`npc hostile` works solo for it), the
-mock guest's puppet (`npc hostile puppets`), our V hosted. Four gangers
-fire at one target, one with Pulsar Neon and three with their own Saratoga
-Neon (`npc hostile arm RECORD -`: `-` leaves a ganger its gun; the first
-given back when gone, read every 30 s): spawned, turned to their target and
+through the evening's fight in three parts, each until 8 minutes had both
+guns firing (20 at most, `DRAIN_MIN`), in this order: our V with no session
+(`npc hostile` works solo for it), the mock guest's puppet (`npc hostile
+puppets`), our V hosted. Four gangers fire at one target, one with Pulsar
+Neon and three with their own Saratoga Neon (`npc hostile arm !RECORD -`:
+`-` leaves a ganger its gun, `!` takes every other weapon from the one
+given RECORD, which changed back to its own 20 times in 11 minutes before;
+given back if gone anyway, read every 30 s, the re-armings in the
+verdict): spawned, turned to their target and
 told of it (`npc hostile wake`: they spawn with V's facing, their backs to
 it; no combat target within 12 s is `STAGING FAILED`, as is a mock guest of
 another release, a puppet never spawned or a guest gone; the verdict names the

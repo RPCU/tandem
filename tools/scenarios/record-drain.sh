@@ -1,4 +1,4 @@
-# Does the evening's fight move a gun's TweakDB reference for good? Four hostile gangers at niwaki-plaza, one with Pulsar Neon and three with their own Saratoga Neon, firing at one target for DRAIN_MIN minutes (11) in each of three parts, in this order: at our V with no session, at the mock guest's puppet, at our V hosted; the lasting transfers of a strong reference between two guns' records at a flat sum (tools/record-transfers.py), and two results: the races (the game's own, ours, none, not decided) and the crash
+# Does the evening's fight move a gun's TweakDB reference for good? Four hostile gangers at niwaki-plaza, one with Pulsar Neon and three with their own Saratoga Neon, firing at one target until 8 minutes had both guns firing (20 at most) in each of three parts, in this order: at our V with no session, at the mock guest's puppet, at our V hosted; the lasting transfers of a strong reference between two guns' records at a flat sum (tools/record-transfers.py), and two results: the races (the game's own, ours, none, not decided) and the crash
 # shellcheck shell=bash disable=SC2317,SC2154
 # The crash of 2026-12-23 20:52:56 (research re.md §13.406, "another
 # path"): Items.Preset_Pulsar_Neon destroyed while TweakDB still held it,
@@ -11,8 +11,10 @@
 # 2026-12-24 04:27). The game writes it on V (HandleBeingShot); we write it
 # on a guest's puppet too (Shots.reds TandemShouldHitAsPlayer). Each part's
 # four gangers fire at one target, one with the first gun of DRAIN_GUNS
-# and three with their own (`npc hostile arm` RECORD or `-`; given back
-# every 30 s when its ganger changed to its own): "solo" at V with no
+# and three with their own (`npc hostile arm` RECORD or `-`; `!RECORD`:
+# every other weapon of its ganger taken, so that it has nothing to change
+# back to, 20 times in 11 minutes before, 2026-12-24; given back when its
+# ganger dropped it anyway, the re-armings in the verdict): "solo" at V with no
 # session (the game's alone: first, so that a race in a session can be
 # told from the game's own), "puppet" at the mock guest's puppet (`npc
 # hostile puppets`: the game's write and ours; STAGING FAILED when the
@@ -27,7 +29,8 @@
 # count not lower (a ganger changing guns drops both). A part's result:
 # races (one transfer or more), none (none in DRAIN_WATCH_MIN minutes
 # watched, 8: at the rate seen, a 2 % chance), or unmeasured. One cycle a
-# part: spawned, armed, woken, DRAIN_MIN minutes of fire, deleted; the
+# part: spawned, armed, woken, fire until DRAIN_WATCH_MIN minutes had both
+# guns firing (DRAIN_MIN at most, 20), deleted; the
 # baselines between (25 s with no ganger) are logged, not judged (dropped
 # guns going when the game clears them and gangers changing guns move
 # them).
@@ -41,15 +44,17 @@
 # (REDEngine/ReportQueue, newer than the start) in $out/reportqueue/; the
 # sweep takes every thread's stack.
 # DRAIN_RECORD: another ganger (`npc hostile RECORD`, the V parts);
-# DRAIN_MIN: minutes of fire a part; DRAIN_GUNS: the four gangers' guns;
+# DRAIN_MIN: the most minutes of fire a part; DRAIN_GUNS: the four gangers' guns;
 # DRAIN_PARTS: some of "solo puppet v", run in that order.
-# Long: about 3 × (DRAIN_MIN + 3) minutes and a restart (45 min): run it by
+# Long: about 3 × (11 to DRAIN_MIN + 3) minutes and a restart: run it by
 # tools/sweep.sh --timeout 3600 record-drain.
 allow_fallback "hit shown by twitch"
-minutes=${DRAIN_MIN:-11} # about 9 watched: the stir of each arming and the first minute's are not
+minutes=${DRAIN_MIN:-20} # the longest: a part ends once watch_min minutes had both guns firing
 who=${DRAIN_RECORD:-}
 parts=${DRAIN_PARTS:-solo puppet v}
-guns=${DRAIN_GUNS:-Items.Preset_Pulsar_Neon - - -}
+guns=${DRAIN_GUNS:-!Items.Preset_Pulsar_Neon - - -}
+gun=${guns%% *} # the first gun given (its "!": every other weapon of its ganger taken)
+gun=${gun#!}
 # Watched minutes with no transfer for "none": at the rate seen at V
 # hosted on 2026-12-24 (4 in 7.7 min), none in 8 is a 2 % chance.
 watch_min=${DRAIN_WATCH_MIN:-8}
@@ -95,7 +100,7 @@ judge() {
     read -r worst
     read -r line
   } < <(
-    python3 - "$1" "$2" "${guns//-/}" "$out/drop-refs.txt" "$out/run-$1.txt" "$out/now-$1.txt" <<'PY'
+    python3 - "$1" "$2" "$(tr -d '!-' <<<"$guns")" "$out/drop-refs.txt" "$out/run-$1.txt" "$out/now-$1.txt" <<'PY'
 import datetime, re, statistics, sys
 
 label, target, guns, refs_file, paths = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4], sys.argv[5:]
@@ -364,7 +369,7 @@ PY
   # one; 204 in 9 min with the field written, 2026-12-24; a gun it held
   # from before is no flip). Anything else: unmeasured, never a pass.
   local races n watched fired flipped
-  races=$(cat "$out/run-$1.txt" "$out/now-$1.txt" 2>/dev/null | python3 tools/record-transfers.py --gun "${guns%% *}" /dev/stdin)
+  races=$(cat "$out/run-$1.txt" "$out/now-$1.txt" 2>/dev/null | python3 tools/record-transfers.py --gun "$gun" /dev/stdin)
   n=$(sed -n 's/^transfers \([0-9]*\) in .*/\1/p' <<<"$races")
   watched=$(sed -n 's/.* in \([0-9.]*\) min watched.*/\1/p' <<<"$races")
   fired=$(sed -n 's/.* \([0-9.]*\) min with two guns firing.*/\1/p' <<<"$races")
@@ -547,7 +552,7 @@ weapons() {
 
 # One cycle: KIND, seconds of fire, and whether all four die at the end.
 cycle() {
-  local kind=$1 fight=$2 kill=$3 start line reads=1 arms=1 aim='our V'
+  local kind=$1 fight=$2 kill=$3 start line both reads=1 arms=1 aim='our V'
   [ "$target" = puppet ] && aim="player [0-9]+'s puppet"
   note "$label: cycle $kind at minute $(((SECONDS - run_start) / 60))"
   spawn_gangers
@@ -557,7 +562,10 @@ cycle() {
   line=$(since | grep -F 'npc hostile weapons: ' | tail -1)
   note "$label: ${line#*npc hostile weapons: }"
   start=$SECONDS
-  while ((SECONDS - start < fight)); do
+  both=0
+  # Until watch_min minutes had both guns firing (record-transfers.py on
+  # the readings so far), fight seconds at most (main, 2026-12-24).
+  while ((SECONDS - start < fight)) && ! awk -v b="$both" -v m="$watch_min" 'BEGIN { exit !(b >= m) }'; do
     pause $((fight - (SECONDS - start) < 30 ? fight - (SECONDS - start) : 30)) # settle: 30 s of fire between two readings of the holders (the watch logs every second)
     reads=$((reads + 1))
     weapons $reads
@@ -566,7 +574,7 @@ cycle() {
     # three of one gun and one of another hit the target the most races
     # (2026-12-24).
     line=$(since | grep -F 'npc hostile weapons: ' | tail -1)
-    if ! grep -qF "holding:" <<<"$line" || ! grep -qF " ${guns%% *}" <<<"${line%%;*}"; then
+    if ! grep -qF "holding:" <<<"$line" || ! grep -qF " $gun" <<<"${line%%;*}"; then
       cmd npc hostile arm "$guns"
       arms=$((arms + 1))
       expect_count 'npc hostile arm: [0-9]+ of [1-9] standing given:' "$arms" 5
@@ -575,10 +583,13 @@ cycle() {
       weapons $reads
     fi
     flush
+    both=$(cat "$out/run-$label.txt" "$out/now-$label.txt" 2>/dev/null | python3 tools/record-transfers.py --gun "$gun" /dev/stdin | sed -n 's/.* \([0-9.]*\) min with two guns firing.*/\1/p')
+    both=${both:-0}
     cmd god heal
     line=$(grep -F 'record watch, ' "$out/now-$label.txt" | tail -1 || true)
-    note "$label, $kind: ${line#*record watch, }"
+    note "$label, $kind: ${line#*record watch, }; $both min with both guns firing"
   done
+  echo "$label: re-armings $((arms - 1)) (none wanted: the first gun's ganger left nothing else), $(since | grep -aoE '[0-9]+ other weapon\(s\) taken' | head -1 || echo 'no other weapon taken'), $(((SECONDS - start) / 60)) min of fire, $both min with both guns firing" >>"$out/verdict.txt"
   if [ "$kill" = yes ]; then
     cmd npc hostile kill
     expect 'npc hostile kill: [1-9] killed' 5
@@ -629,7 +640,7 @@ drain_run() {
   at niwaki-plaza
   cmd god heal
   cmd god immortal
-  for g in $guns; do [ "$g" = - ] || cmd record watch "$g"; done
+  for g in $guns; do [ "$g" = - ] || cmd record watch "${g#!}"; done
   delete_gangers # the first baseline, every gun watched
   cycle race $((minutes * 60)) no
   judge "$label" "$target"

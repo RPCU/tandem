@@ -83,12 +83,14 @@ public abstract class TandemWorldCommands {
   // Lexington, Yukimura, Overture Kerry) in its right hand, each watched: gangers
   // firing different guns at one target rewrite its TargetShootComponent's
   // record (the host crash of 2026-12-23: research re.md §13.406). A RECORD
-  // "-" leaves that NPC the gun it spawned with.
+  // "-" leaves that NPC the gun it spawned with; "!RECORD" gives RECORD and
+  // takes every other weapon it carries (TakeOtherGuns).
   // script logic: (test) a test command's loop, no rule of play
   private static func HostileArm(system: ref<TandemSystem>, asked: String) -> Void {
     let names = StrLen(asked) > 0 ? StrSplit(asked, " ") : ["Items.Preset_Pulsar_Neon", "Items.Preset_Lexington_Default", "Items.Preset_Yukimura_Default", "Items.Preset_Overture_Kerry"];
     let armed = 0;
     let standing = 0;
+    let taken = 0;
     let given = "";
     for id in system.m_testNpcs {
       let npc = GameInstance.GetDynamicEntitySystem().GetEntity(id) as ScriptedPuppet;
@@ -97,17 +99,47 @@ public abstract class TandemWorldCommands {
         if Equals(name, "-") {
           given += " -";
         } else {
-          let gun = TDBID.Create(name);
+          let only = StrBeginsWith(name, "!");
+          let gun = TDBID.Create(only ? StrAfterFirst(name, "!") : name);
           TandemNative.WatchRecord(gun);
           if TandemWeapons.Hold(npc, t"AttachmentSlots.WeaponRight", gun) {
             armed += 1;
+          }
+          if only {
+            taken += TandemWorldCommands.TakeOtherGuns(npc, gun);
           }
           given += s" \(TandemNames.Of(gun))";
         }
         standing += 1;
       }
     }
-    TandemNative.Log(s"npc hostile arm: \(armed) of \(standing) standing given:\(given)");
+    TandemNative.Log(s"npc hostile arm: \(armed) of \(standing) standing given:\(given); \(taken) other weapon(s) taken");
+  }
+
+  // (test, record-drain) The weapons `npc` carries other than `keep` taken
+  // from it, worn or not: its AI then has nothing to change back to (the
+  // game equips an NPC's primary only from what it holds:
+  // AIActionTransactionSystem.GetEquipment asks HasItem; a holder of Pulsar
+  // Neon changed back to its own Saratoga 20 times in 11 minutes,
+  // 2026-12-24). How many were taken.
+  // script logic: (test) a test command's loop, no rule of play
+  private static func TakeOtherGuns(npc: ref<ScriptedPuppet>, keep: TweakDBID) -> Int32 {
+    let transactions = GameInstance.GetTransactionSystem(npc.GetGame());
+    let items: array<wref<gameItemData>>; // assigned on every path
+    transactions.GetItemList(npc, items);
+    let taken = 0;
+    for data in items {
+      if IsDefined(data) {
+        let id = data.GetID();
+        if RPGManager.IsItemWeapon(id) && ItemID.GetTDBID(id) != keep {
+          transactions.RemoveItemFromAnySlot(npc, id);
+          if transactions.RemoveItem(npc, id, data.GetQuantity()) {
+            taken += 1;
+          }
+        }
+      }
+    }
+    return taken;
   }
 
   // (test, record-drain) "npc hostile kill [N]": N standing test NPCs (all
