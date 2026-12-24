@@ -194,6 +194,30 @@ public class TandemVmTestLedger {
     TandemVmSetInt("a hiding", 0);
   }
 
+  // Ours, handed over mid-fight, its body then put out of the way for one of
+  // our own spawning: it fights no more by its state, and is not taken for
+  // one that acts though held back (pair-shared-anger-handover, 2026-12-24).
+  // One that enters combat afterwards still is.
+  public static func TestHandedOverMidFightIsCalm() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("a hiding", 1);
+    TandemVmSetInt("fallbacks", 0);
+    let body = TandemVmTestLedger.Ganger(4294977097ul, 60.0);
+    body.VmStands();
+    TandemVmSet("follows", body);
+    TandemVmTestLedger.State(body, gamedataNPCHighLevelState.Combat);
+    npcs.VmTestDispose(169u, body.GetEntityID());
+    npcs.VmTestCheckHeld();
+    TandemVmEqualInt(npcs.VmTestActs(), 0, "out of its fight");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing to say");
+    TandemVmTestLedger.State(body, gamedataNPCHighLevelState.Combat);
+    npcs.VmTestCheckHeld();
+    TandemVmEqualInt(npcs.VmTestActs(), 1, "it fights again: said");
+    TandemVmAssert(!NPCPuppet.IsInCombat(body), "and out of its fight again");
+    TandemVmSet("follows", null);
+    TandemVmSetInt("a hiding", 0);
+  }
+
   // One held back with its time stopped that a scene of ours takes: its time
   // runs as long as the scene does, and it is unseen still, never lent.
   public static func TestASceneTakesOneHeldBack() -> Void {
@@ -467,6 +491,27 @@ public func VmTestLent(own: ref<NPCPuppet>, npc: Uint32) -> Void {
 @addMethod(TandemNpcs)
 public func VmTestCheckHeld() -> Void {
   this.ForgetGoneIds();
+}
+
+// The states a body is shown, as told: its high level on its blackboard.
+@wrapMethod(NPCStatesComponent)
+public final func TandemFollow(high: gamedataNPCHighLevelState, upper: gamedataNPCUpperBodyState, stance: gamedataNPCStanceState) -> Void {
+  let body = TandemVmGet("follows") as VmNpc;
+  if !IsDefined(body) {
+    wrappedMethod(high, upper, stance);
+    return;
+  }
+  body.GetPuppetStateBlackboard().SetInt(GetAllBlackboardDefs().PuppetState.HighLevel, EnumInt(high));
+}
+
+// A proxy whose body is the game's own goes (Rebody, CheckProxies).
+@addMethod(TandemNpcs)
+public func VmTestDispose(npc: Uint32, id: EntityID) -> Void {
+  let proxy = new TandemNpcProxy();
+  proxy.npc = npc;
+  proxy.id = id;
+  proxy.native = true;
+  this.Dispose(proxy);
 }
 
 @addMethod(TandemNpcs)

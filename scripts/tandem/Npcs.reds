@@ -786,6 +786,7 @@ public class TandemNpcs {
         let right = transactions.GetItemInSlot(body, t"AttachmentSlots.WeaponRight");
         let left = transactions.GetItemInSlot(body, t"AttachmentSlots.WeaponLeft");
         if IsDefined(right) || IsDefined(left) || EntityID.IsDefined(TandemPlaced.IdOf(body)) {
+          TandemProxies.OutOfFight(body);
           TandemVisibility.Absent(this.m_game, body, true);
           this.m_faded += 1;
           ArrayPush(this.m_fadedIds, proxy.id);
@@ -1563,6 +1564,7 @@ public class TandemNpcs {
       return;
     }
     TandemProxies.Pacify(held);
+    TandemProxies.OutOfFight(held);
     if !ArrayContains(this.m_heldActs, id) {
       ArrayPush(this.m_heldActs, id);
       TandemDegraded.Fallback("held back acts", s"our own \(TandemNames.Of(held.GetRecordID())) (\(EntityID.ToDebugString(id))) is in combat though held back: put at rest again");
@@ -1579,6 +1581,7 @@ public class TandemNpcs {
       this.m_popOut += 1;
     }
     TandemProxies.Pacify(npc);
+    TandemProxies.OutOfFight(npc);
     // Nor does it react to anything: its reactions off, as vanilla turns a
     // dead NPC's (ReactionManagerComponent.OnHighLevelStateDataEvent). With
     // its brain off it still took a lure's stimulus and could take its
@@ -1913,6 +1916,7 @@ public class TandemNpcs {
     ArrayErase(this.m_lentProxies, i);
     if IsDefined(body) {
       TandemProxies.Pacify(body);
+      TandemProxies.OutOfFight(body);
       let reactions = body.GetStimReactionComponent();
       if IsDefined(reactions) {
         reactions.Toggle(false);

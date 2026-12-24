@@ -442,10 +442,14 @@ public class TandemCorpses {
     }
   }
 
-  // A copy never laid though tried (a lay failed): the `corpse pose`
-  // fallback, once; then nothing more is done with it.
+  // A copy never laid though tried again (a lay failed): the `corpse pose`
+  // fallback, once; then nothing more is done with it. The first try alone
+  // is no fallback: a body just come has no ragdoll yet, it is made to and
+  // laid a second later (Show); one gone within that second had no turn (a
+  // passer-by dead in a crossfire, its copy's game teleported away:
+  // pair-armed-leave, 2026-12-24).
   private func GiveUp(shown: ref<TandemCorpseShown>, what: String) -> Void {
-    if shown.lays != 0 || StrLen(shown.lastWhy) == 0 {
+    if shown.lays != 0 || StrLen(shown.lastWhy) == 0 || shown.triedAt <= shown.firstTry {
       return;
     }
     TandemDegraded.Fallback("corpse pose", s"npc \(shown.npc): its copy was not laid as its owner's body (\(what) after \(FloatToStringPrec(shown.triedAt - shown.firstTry, 1)) s of tries; the last: \(shown.lastWhy)); it lay as its own fall left it");

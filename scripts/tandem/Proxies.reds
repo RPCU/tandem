@@ -49,6 +49,19 @@ public abstract class TandemProxies {
     return done;
   }
 
+  // One put out of the way as it fought is in combat by its state for good:
+  // its brain is off and its time stopped, nothing takes it out. Said relaxed
+  // here, as a proxy is shown its owner's states (TandemFollow): in combat
+  // again after this, it acts (Npcs.reds CheckCalm). One handed over
+  // mid-fight was taken for that a second later, and both players read of a
+  // fallback (pair-shared-anger-handover, 2026-12-24).
+  public static func OutOfFight(npc: ref<ScriptedPuppet>) -> Void {
+    let states = npc.GetStatesComponent();
+    if IsDefined(states) && NPCPuppet.IsInCombat(npc) {
+      states.TandemFollow(gamedataNPCHighLevelState.Relaxed, gamedataNPCUpperBodyState.Normal, states.GetCurrentStanceState());
+    }
+  }
+
   // The reverse of Pacify, for a proxy our game takes over (regions: its
   // owner left it with us) and for a body of ours given back to us. What its
   // behaviour tree was doing is gone: it decides again from what it senses.
