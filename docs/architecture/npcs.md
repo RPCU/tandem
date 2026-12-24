@@ -91,11 +91,11 @@ health bar would be right without it (`NpcHealth` and
 from its own scaled pool).
 
 **The host's rule.** `tandem.ini` `enemy_scaling = on|off` (on by default)
-and `enemy_scaling_health = 0.6` (advanced: ini only, 0 to 2.5), the host's
+and `enemy_scaling_health = 0.6` (0 to 2.5; the settings page's Enemy health, `coop-menu.md`), the host's
 for the whole session: `Rules` carries them (`kRuleEnemyScaling`,
 `enemyHealth` in whole percent; added before `Rules` was released, so no
 protocol bump), kept for late joiners and in the world digest. The settings
-page has it as a host setting (`Settings-EnemyScaling`), changed at once (the
+page has both as a host setting (Enemy health, x1.0 when off), changed at once (the
 host sends `Rules` again; every owner puts the modifiers on or off within a
 second); a guest's page shows the host's.
 

@@ -349,6 +349,12 @@ public:
   // main menu): ReachableOf is -1 until it answered or timed out.
   void ProbeAddress(std::string address, std::uint16_t port);
 
+  // A join code asked of the relays (net::CheckCode) on a thread of its own,
+  // before a save loads for it; CodeStateOf: 0 no session has it, 1 one
+  // does, 2 no answer, -1 not answered yet (or not asked).
+  void CheckCode(std::string_view typed);
+  std::int32_t CodeStateOf(std::string_view typed) const;
+
   // tandem-relay, net thread -> game thread: the host's join code to show
   // ("K7Q-2M9", "" none yet or no relay) and what the link is doing (""
   // no relay, "connecting", "ready", else what went wrong).
@@ -1090,6 +1096,13 @@ private:
   std::vector<std::pair<std::string, std::uint16_t>> m_probeQueue;
   bool m_probing{false}; // m_presenceLock
   std::jthread m_probeThread;
+  // CheckCode's last question and its answer (m_presenceLock), its thread.
+  std::string m_askedCode;
+  std::vector<std::string> m_askedRelays;
+  std::int32_t m_askedState{-1};
+  std::uint64_t m_askedNumber{0};
+  bool m_asking{false};
+  std::jthread m_codeThread;
   mutable std::mutex m_compatLock;
   std::vector<std::string> m_differences; // m_compatLock
   proto::Body m_body{};                   // m_lock: the last Start's

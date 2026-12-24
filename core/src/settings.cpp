@@ -18,15 +18,20 @@ bool IsEditable(std::string_view key) {
   // changes (Settings.reds IniKeys, relay_token). (code_salt: saved by the
   // pause menu's "new code" action; last_address: by the co-op menu's Join
   // by address.)
-  // (lobby: the co-op menu's Public session switch; ping_tip: the hint of the
-  // ping key, off once seen, Tips.reds.)
-  static constexpr std::array<std::string_view, 27> kKeys{
-      "name",     "recorder",     "friendly_fire", "enemy_scaling",   "notices",
-      "markers",  "nameplates",   "party_hud",     "relay",           "relay_token",
-      "story",    "quest_freeze", "scene_privacy", "time_host",       "direct",
-      "code",     "code_salt",    "link",          "pings",           "last_address",
-      "race_car", "level_gap",    "campaign",      "stealth_scaling", "max_players",
-      "lobby",    "ping_tip"};
+  // (lobby: the co-op menu's Public session switch; enemy_scaling_health: the
+  // page's Enemy health row; ping_tip: the hint of the ping key, off once seen,
+  // Tips.reds.)
+  static constexpr std::array<std::string_view, 28> kKeys{
+      "name",          "recorder",     "friendly_fire",
+      "enemy_scaling", "notices",      "markers",
+      "nameplates",    "party_hud",    "relay",
+      "relay_token",   "story",        "quest_freeze",
+      "scene_privacy", "time_host",    "direct",
+      "code",          "code_salt",    "link",
+      "pings",         "last_address", "race_car",
+      "level_gap",     "campaign",     "stealth_scaling",
+      "max_players",   "lobby",        "enemy_scaling_health",
+      "ping_tip"};
   for (const auto k : kKeys)
     if (k == key)
       return true;
