@@ -10,7 +10,8 @@
 //   and a short UI sound, until it expires; a mark on an NPC, a device or a
 //   car hangs on that entity, so an enemy's mark follows its proxy.
 // - The link. Aimed at a partner's V, the same key asks to link (or accepts
-//   their request, or breaks the link). Linked players share what each one
+//   their request); once linked it pings there, and never ends the link:
+//   the phone's Hang up does. Linked players share what each one
 //   scans and tags (the scanner's own tag, through FocusModeTaggingSystem)
 //   and what the Ping quickhack reveals (outlined for its length, the way
 //   the game reveals for the automatic tagging perk). tandem.ini's `link`:
@@ -476,7 +477,7 @@ public class TandemComms {
     return IsDefined(blackboard) && blackboard.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vision) == 1;
   }
 
-  // What V looks at, pinged (or, a partner's V: the link).
+  // What V looks at, pinged (or, a partner's V not linked yet: the link).
   public func PingLookAt() -> Int32 {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) || this.m_you == 0u || !IsDefined(this.m_system) {
@@ -488,13 +489,13 @@ public class TandemComms {
     if Vector4.IsZero(at) {
       at = player.GetWorldPosition() + Vector4.Normalize(GameInstance.GetCameraSystem(this.m_game).GetActiveCameraForward()) * 10.0;
     }
+    let partner = 0u;
     if IsDefined(target) {
-      let partner = this.m_system.PlayerOfPuppet(target.GetEntityID());
+      partner = this.m_system.PlayerOfPuppet(target.GetEntityID());
       if partner == 0u {
         partner = this.m_system.PlayerOfCar(target.GetEntityID());
       }
-      if partner != 0u {
-        this.ToggleLink(partner);
+      if partner != 0u && !this.PressOnPartner(partner) {
         return 0;
       }
     }
@@ -502,7 +503,9 @@ public class TandemComms {
     let npc = 0u;
     let entity = EntityID.FromHash(0ul);
     if IsDefined(target) {
-      kind = this.KindOf(target, player);
+      // (A partner's V is a place, never an enemy, whatever its body's
+      // attitude: a duel, friendly fire.)
+      kind = partner != 0u && !IsDefined(target as VehicleObject) ? 1 : this.KindOf(target, player);
       if kind != 1 || IsDefined(target as ScriptedPuppet) {
         at = target.GetWorldPosition();
         npc = this.NpcOf(target);
@@ -897,19 +900,20 @@ public class TandemComms {
 
   // ---- the link ----
 
-  private func ToggleLink(player: Uint32) -> Void {
+  // The ping key on a partner's V or car (comms::PressOnPartner): true, the
+  // press pings there. It never ends the link.
+  private func PressOnPartner(player: Uint32) -> Bool {
     let state = TandemCommsNative.LinkState(player);
-    if TandemCommsNative.LinkSetting() == 2 {
+    let press = TandemCommsRules.PressOnPartner(TandemCommsNative.LinkSetting(), state, this.m_holocall.IsCalling(player));
+    TandemNative.Log(s"comms: the ping key on \(this.NameOf(player)) (link \(state)): \(press == 0 ? "a ping" : press == 1 ? "a call" : press == 2 ? "links are off" : "still ringing")");
+    if press == 1 {
+      this.PhoneCall(player);
+    } else if press == 2 {
       this.Notice("Comms-LinksOff");
-      return;
+    } else if press == 3 {
+      this.Notice("Comms-LinkSent", this.NameOf(player));
     }
-    // Linked or asked: break it; else ask (or accept their request).
-    let on = state == 0 || state == 2;
-    if on && this.m_offerFrom != player {
-      this.m_holocall.Calling(player, this.NameOf(player), this.m_now);
-    }
-    TandemCommsNative.SetLink(player, on);
-    TandemNative.Log(s"comms: \(on ? "link with" : "unlink from") \(this.NameOf(player)) (was \(state))");
+    return press == 0;
   }
 
   public func Link(player: Uint32, on: Bool) -> Bool {

@@ -42,6 +42,16 @@ public abstract class VmStubsComms {
     return done && state == 0 && setting == 0 ? 2 : 0;
   }
 
+  public static func TandemCommsRules_PressOnPartner(setting: Int32, state: Int32, ringing: Bool) -> Int32 {
+    if setting == 2 {
+      return 2;
+    }
+    if state == 3 {
+      return 0;
+    }
+    return state == 1 && ringing ? 3 : 1;
+  }
+
   public static func TandemCommsRules_NewsOf(inSession: Bool, now: Int32, before: Int32, setting: Int32) -> Int32 {
     if !inSession {
       return 1;
@@ -125,6 +135,11 @@ public func VmTestLinkChanged(player: Uint32, now: Int32, before: Int32) -> Void
 }
 
 @addMethod(TandemComms)
+public func VmTestPress(player: Uint32) -> Bool {
+  return this.PressOnPartner(player);
+}
+
+@addMethod(TandemComms)
 public func VmTestRinging(player: Uint32) -> Bool {
   return this.m_holocall.IsCalling(player);
 }
@@ -186,6 +201,62 @@ public class TandemVmTestComms {
     TandemVmEqualStr(TandemVmGetStr("links"), "2 false, 2 true", "the stale request withdrawn, then a new one");
     TandemVmEqualStr(TandemVmGetStr("log"), "comms: calling Judy (link was 0)", "a new call");
     TandemVmAssert(stale.VmTestRinging(2u), "it rings again");
+  }
+
+  // The ping key on a partner: linked, a ping and no consent touched (it
+  // ended the link for both until 2026-12-23); not linked, the call.
+  public static func TestPingKeyNeverUnlinks() -> Void {
+    let setting = 0;
+    while setting < 2 {
+      let comms = TandemVmTestComms.Comms();
+      TandemVmSetInt("linkSetting", setting);
+      TandemVmSetInt("link:2", 3);
+      TandemVmAssert(comms.VmTestPress(2u), "linked: the press pings");
+      TandemVmAssert(comms.VmTestPress(2u), "and again");
+      TandemVmEqualStr(TandemVmGetStr("links"), "", "no consent changed: linked on both sides");
+      TandemVmEqualInt(TandemVmGetInt("notices"), 0, "nothing said of the link");
+      setting += 1;
+    }
+    let asks = TandemVmTestComms.Comms();
+    TandemVmSetStr("links", "");
+    TandemVmSetInt("link:2", 0);
+    TandemVmSetInt("linkSetting", 1);
+    TandemVmAssert(!asks.VmTestPress(2u), "not linked: no ping");
+    TandemVmEqualStr(TandemVmGetStr("links"), "2 true", "asked");
+    TandemVmAssert(asks.VmTestRinging(2u), "it rings");
+    // Pressed again while it rings: said, not taken back.
+    TandemVmSetInt("link:2", 1);
+    TandemVmAssert(!asks.VmTestPress(2u), "still asking: no ping");
+    TandemVmEqualStr(TandemVmGetStr("links"), "2 true", "the request stands");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Comms-LinkSent: "), "said");
+    // Their request: accepted.
+    let theirs = TandemVmTestComms.Comms();
+    TandemVmSetStr("links", "");
+    TandemVmSetInt("linkSetting", 1);
+    TandemVmSetInt("link:2", 2);
+    TandemVmAssert(!theirs.VmTestPress(2u), "their request: no ping");
+    TandemVmEqualStr(TandemVmGetStr("links"), "2 true", "accepted");
+    // Links off: said, nothing changed.
+    let off = TandemVmTestComms.Comms();
+    TandemVmSetStr("links", "");
+    TandemVmSetInt("linkSetting", 2);
+    TandemVmAssert(!off.VmTestPress(2u), "links off: no ping");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Comms-LinksOff: "), "said");
+    TandemVmEqualStr(TandemVmGetStr("links"), "", "no consent changed");
+  }
+
+  // The phone hangs up whatever began the link: automatic, or asked.
+  public static func TestPhoneEndsEveryLink() -> Void {
+    let setting = 0;
+    while setting < 2 {
+      let comms = TandemVmTestComms.Comms();
+      TandemVmSetStr("links", "");
+      TandemVmSetInt("linkSetting", setting);
+      TandemVmSetInt("link:2", 3);
+      TandemVmAssert(comms.PhoneCall(2u), "hung up");
+      TandemVmEqualStr(TandemVmGetStr("links"), "2 false", "our consent taken back");
+      setting += 1;
+    }
   }
 
   // Links off: refused in words, nothing changed.
