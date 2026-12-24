@@ -64,6 +64,9 @@
 #                              start NAME ... record stop) to recordings/play/NAME.tplay
 #   tools/game.sh fetch-recordings [--since YYYYMMDD]  the recorder's segments
 #                              (recorder = on) and their index to recordings/auto/
+#   tools/game.sh fetch-runs DIR SINCE  the run records (run_record: on in a
+#                              test game) written to since SINCE (epoch
+#                              seconds), to DIR: only what is new of each
 #   tools/game.sh fetch-observer  the observer's files (observer = on: story
 #                              trails, captures, summaries) to .cache/observer/,
 #                              then tools/observer-report.py reads them. Only
@@ -754,6 +757,21 @@ fetch_golden() {
   echo "golden: $copied file(s) from the game to $to"
 }
 
+# The run records (plugin/src/run_record.hpp, recordings/runs/) this game
+# wrote to since SINCE (epoch seconds, its machine's clock), to DIR. A session
+# goes on through many scenarios and its files only grow: what DIR has of one
+# is kept, the rest added.
+fetch_runs() {
+  local to=${1:?a folder} since=${2:?epoch seconds} list
+  local from="$dir/red4ext/plugins/tandem/recordings/runs"
+  list=$(remote "cd '$from' 2>/dev/null && find . -maxdepth 1 -type f \( -name '*.ttrace' -o -name '*.tframes' \) -newermt '@$since' -printf '%f\n'" || true)
+  [ -n "$list" ] || return 0
+  mkdir -p "$to"
+  # (-s: the game's folder has a space in it.)
+  rsync -tzs --append ${TANDEM_BWLIMIT:+--bwlimit="$TANDEM_BWLIMIT"} -e "ssh ${ssh_mux[*]}" \
+    --files-from=- "$host:$from/" "$to/" <<<"$list"
+}
+
 # The observer's files (plugin/src/observer.hpp): every session-*.tsv,
 # summary-*.txt and captures/ of this game's observer/ folder, copied here
 # (the game machine's side is only read).
@@ -1342,6 +1360,10 @@ golden-list) golden_list ;;
 fetch-golden)
   shift
   fetch_golden "$@"
+  ;;
+fetch-runs)
+  shift
+  fetch_runs "$@"
   ;;
 peer)
   shift

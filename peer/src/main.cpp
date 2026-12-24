@@ -221,9 +221,10 @@ struct Options {
   bool echoLook{};
   std::string lookKeys; // --look-keys DIR ("": the default)
   std::optional<unsigned> lookSeed;
-  int driveSeconds{0};     // drive: get out after this long (0: never)
-  int sceneSeconds{0};     // drive --scene: a plain ride after this long (0: a scene to the end)
-  float driveRadius{12.f}; // drive: the circle's radius round your V
+  int lookChangeSeconds{-1}; // --look-change: another look this long after we joined
+  int driveSeconds{0};       // drive: get out after this long (0: never)
+  int sceneSeconds{0};       // drive --scene: a plain ride after this long (0: a scene to the end)
+  float driveRadius{12.f};   // drive: the circle's radius round your V
   // drive: the car's radio (ERadioStationList index, -1 off); unset: none sent
   std::optional<int> radioStation;
   // drive: our car's custom paint (unset: none said), and when it goes back
@@ -807,6 +808,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     ~/.cache/tandem/looks): the body keys of a real V,\n"
          "                     saved from every look heard with keys\n"
          "  --seed N           --look random: the same outfit every time for N\n"
+         "  --look-change S    --look random: S seconds after we joined another look, its\n"
+         "                     last body key left out (as after a mirror), once\n"
          "  --offset X,Y,Z     mirror: metres added to your position (default 2,0,0)\n"
          "  --ahead M          front: stand M metres ahead of your V, still and upright\n"
          "                     (default 3 m, swaying 2 m each way, crouched half the time)\n"
@@ -2231,6 +2234,8 @@ Options Parse(int argc, char **argv) {
       options.otherVehicle = value;
     } else if (flag == "--look-keys") {
       options.lookKeys = value;
+    } else if (flag == "--look-change") {
+      options.lookChangeSeconds = Number<int>(value);
     } else if (flag == "--look") {
       if (value == "echo")
         options.echoLook = true;
@@ -6048,6 +6053,9 @@ int main(int argc, char **argv) {
     std::uint64_t sentUs{};
     std::optional<std::chrono::steady_clock::time_point> parkedAt;
   } summon;
+  // --look-change: since when we are in, and whether it was sent.
+  std::optional<std::chrono::steady_clock::time_point> lookChangeFrom;
+  bool lookChanged = false;
   // --summon-other: another car of ours, summoned once we stand by the first.
   struct {
     bool done{};
@@ -7903,6 +7911,25 @@ int main(int argc, char **argv) {
           summon.boarded = true;
           puppeteer.UnparkFrom(summon.stop, nowUs);
           Log("summon: we get in our car");
+        }
+      }
+      // --look-change: another body look, once (a mirror's, a ripperdoc's).
+      // Without a real V's keys there is none to change: said, not silent.
+      if (options.lookChangeSeconds >= 0 && !lookChanged && endpoint->IsJoined()) {
+        if (!lookChangeFrom)
+          lookChangeFrom = now;
+        if (now >= *lookChangeFrom + std::chrono::seconds(options.lookChangeSeconds)) {
+          lookChanged = true;
+          if (options.echoLook || ownKeys.size() < 2) {
+            Log("look change: no body keys of a real V to change (--look random, --look-keys)");
+          } else {
+            auto keys = ownKeys;
+            keys.pop_back();
+            Log("look change: our look sent again, {} body keys instead of {}", keys.size(),
+                ownKeys.size());
+            endpoint->SetLocalAppearance(
+                RandomLook(options.body, options.voice, lookSeed, keys, options.lookPieces));
+          }
         }
       }
       // --summon-other: another car of our garage, summoned once we stand by

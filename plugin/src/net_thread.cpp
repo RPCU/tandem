@@ -13,6 +13,7 @@
 #include "presence.hpp"
 #include "recording.hpp"
 #include "regions.hpp"
+#include "run_record.hpp"
 #include "runtime.hpp"
 #include "stall.hpp"
 #include "story.hpp"
@@ -102,11 +103,9 @@ struct NetThread::Impl {
   std::optional<proto::Elsewhere> lastElsewhere;
   std::optional<proto::Activity> lastActivity;
   // Guest through a relay: the session's secret, to join again after the
-  // code expired.
-  std::optional<net::RelaySecret> relaySecret;
-  // ...and the relay replica holding the session ("ip:port"): the secret
-  // does not say which one of a fleet it is.
-  std::string relayAt;
+  // code expired, and the relay replica that held it; when that one stays
+  // away, where else the session may be.
+  net::Rejoin rejoin;
   // Host on a relay: this game's host key (host.key), its ID bound there.
   // Guest: the host's card heard and noted on its recent entry.
   std::optional<net::HostKey> hostKey;
@@ -197,15 +196,14 @@ struct NetThread::Impl {
   // stale code would only spend the relay's lookups). A secret the relay no
   // longer knows is dropped (Run): then the host's ID, tandem.ini's or its
   // card's, else the code.
-  std::optional<net::RelayOptions> RelayOf() const {
+  std::optional<net::RelayOptions> RelayOf() {
     if (config.relay.empty())
       return std::nullopt;
     net::RelayOptions options{.address = config.relay,
                               .port = config.relayPort,
                               .more = config.relayMore,
                               .token = config.relayToken,
-                              .secret = relaySecret,
-                              .code = relaySecret ? std::string() : config.joinCode,
+                              .code = config.joinCode,
                               .direct = Runtime::Get().directOn,
                               .keepCode = KeepsCode(config),
                               .codeSalt = Runtime::Get().codeSalt};
@@ -214,14 +212,15 @@ struct NetThread::Impl {
     if (config.role == Config::Role::Host) {
       options.hostKey = hostKey;
       options.hostOpen = config.campaign != Config::Campaign::Invite;
-    } else if (!relaySecret && !config.hostId.empty()) {
+    } else if (rejoin.Known()) {
+      auto host = config.hostId.empty() ? std::nullopt : net::ParseHostId(config.hostId);
+      if (!host && cardNoted)
+        host = cardNoted->id;
+      return rejoin.Next(std::move(options), host);
+    } else if (!config.hostId.empty()) {
       options.hostId = net::ParseHostId(config.hostId);
-    } else if (!relaySecret && rejoinHostId) {
+    } else if (rejoinHostId) {
       options.hostId = rejoinHostId;
-    }
-    if (relaySecret && !relayAt.empty()) {
-      net::ParseRelayAddress(relayAt, options.address, options.port);
-      options.more.clear(); // where the session is: no other to ask
     }
     return options;
   }
@@ -309,9 +308,7 @@ struct NetThread::Impl {
       // is back (asked every 5 s, as tandem.ini's ID; the code if the host
       // is not open to a join by its ID), else tandem.ini's ID or the code;
       // with none, nothing can.
-      if (relaySecret && ended.find(net::kRelayNoSession) != std::string::npos) {
-        relaySecret.reset();
-        relayAt.clear();
+      if (rejoin.Ended(ended)) {
         rejoinHostId.reset();
         if (cardNoted)
           rejoinHostId = cardNoted->id;
@@ -324,7 +321,7 @@ struct NetThread::Impl {
         }
         log::Info("the session's secret is gone from the relay: joining again by the host's {}",
                   rejoinHostId || !config.hostId.empty() ? "ID" : "join code");
-      } else if (rejoinHostId && !relaySecret && config.hostId.empty() &&
+      } else if (rejoinHostId && !rejoin.Known() && config.hostId.empty() &&
                  !config.joinCode.empty() &&
                  ended.find(net::kRelayHostNotOpen) != std::string::npos) {
         // Not open to a join by its card's ID (invite only): the code, its
@@ -332,7 +329,7 @@ struct NetThread::Impl {
         rejoinHostId.reset();
         codeTries = 0;
       }
-      if (!config.joinCode.empty() && !relaySecret && codeTries >= 3) {
+      if (!config.joinCode.empty() && !rejoin.Known() && codeTries >= 3) {
         log::Warn("not joining again: code {} led to no session",
                   net::DisplayJoinCode(config.joinCode));
         Publish(SessionStatus::State::Failed, "the join code led to no session");
@@ -495,10 +492,17 @@ struct NetThread::Impl {
     // Golden traces (tandem.ini golden = on, docs/architecture/recordings.md):
     // everything this session's endpoint hears, says and decides, from its
     // first call on; tools/scenario.sh fetches them. Gone before the endpoint.
+    // A test game's run record (run_record.hpp) is the same trace in a folder
+    // of its own, with the frames beside it; golden = on: its folder's, the
+    // frames there too.
     std::unique_ptr<trace::Recorder> golden;
-    if (config.golden) {
-      const auto path =
-          config.commandFile.parent_path() / "recordings" / "golden" /
+    if (config.golden || config.RunRecord()) {
+      const auto folder =
+          config.commandFile.parent_path() / "recordings" / (config.golden ? "golden" : "runs");
+      if (!config.golden)
+        runs::Prepare(folder);
+      auto path =
+          folder /
           std::format("{}-{}.ttrace",
                       record::SegmentName(std::chrono::duration_cast<std::chrono::seconds>(
                                               std::chrono::system_clock::now().time_since_epoch())
@@ -512,6 +516,8 @@ struct NetThread::Impl {
         golden.reset();
       } else {
         log::Info("golden: tracing this session to {}", log::Shown(path));
+        if (config.RunRecord())
+          runs::Begin(path.replace_extension(".tframes"), NameOf(config.role));
       }
     }
     if (config.role == Config::Role::Host && relay && hostKey)
@@ -784,9 +790,8 @@ struct NetThread::Impl {
                 log::Info("in the session as player {} (host {}{})", e.you, e.host,
                           endpoint->ThroughRelay() ? ", through the relay" : "");
                 if (const auto secret = endpoint->RelaySessionSecret()) {
-                  relaySecret = secret;
-                  if (const auto relay = endpoint->Relay())
-                    relayAt = relay->at;
+                  const auto relay = endpoint->Relay();
+                  rejoin.Joined(*secret, relay ? relay->at : std::string());
                 }
                 wasIn = true;
                 // Our ids from now on: past any the session's record held
@@ -2332,6 +2337,9 @@ struct NetThread::Impl {
                 golden->Full() || golden->Failed() ? " (" + golden->Error() + ")" : "");
       golden.reset();
     }
+    // (A try that never joined leaves nothing: a guest whose host is gone
+    // tries again every few seconds, and the oldest runs went for them.)
+    runs::End(wasIn || config.golden);
     // Stopped (the co-op menu's Leave, another choice, the game left): the
     // story side ends its session too (a guest gets its own story back).
     if (stop.stop_requested() && !ended) {
