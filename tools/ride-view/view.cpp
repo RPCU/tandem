@@ -49,7 +49,7 @@ struct Row {
   double judder = 0, jerk = 0, lag = 0, speed = 0, off = 0; // mm, m/s3, ms, m/s, m
 };
 
-std::vector<Row> Read(const std::string &path) {
+std::vector<Row> Read(const std::string &path, int &cut) {
   std::ifstream in(path);
   std::vector<Row> rows;
   std::string line;
@@ -70,8 +70,10 @@ std::vector<Row> Read(const std::string &path) {
     std::stringstream cells(line);
     for (std::string cell; std::getline(cells, cell, ',');)
       v.push_back(std::strtod(cell.c_str(), nullptr));
-    if (v.size() < column.size())
+    if (v.size() < column.size()) {
+      ++cut;
       continue;
+    }
     const auto get = [&](const char *name) { return v[column.at(name)]; };
     Row row;
     row.t = get("host_us") * 1e-6;
@@ -451,9 +453,17 @@ int main(int argc, char **argv) {
     Usage();
     return 2;
   }
-  auto rows = Read(csv);
+  int cut = 0;
+  auto rows = Read(csv, cut);
   if (rows.size() < 12) {
     std::fprintf(stderr, "ride-view: %s: no ride in it\n", csv.c_str());
+    return 1;
+  }
+  if (cut)
+    std::printf("%d row(s) cut short, left out: is the file whole?\n", cut);
+  if (!picture.empty() && pictureAt > rows.back().t - rows.front().t) {
+    std::fprintf(stderr, "ride-view: no picture at %.1f s: the ride ends at %.1f s\n", pictureAt,
+                 rows.back().t - rows.front().t);
     return 1;
   }
   Measure(rows);

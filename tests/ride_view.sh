@@ -56,6 +56,13 @@ pixel() { od -An -tu1 -j $((16 + 3 * (1280 * $2 + $1))) -N 3 "$work/seat.ppm" | 
   echo "FAILED: no bonnet before the passenger: $(pixel 500 470)" >&2
   exit 1
 }
+# Past the ride's end there is no picture, and it says so; a row cut short
+# is counted.
+if "$view" "$work/smooth.csv" --picture "$work/none.ppm@99" 2>"$work/said"; then exit 1; fi
+grep -q "the ride ends at" "$work/said"
+{ cat "$work/smooth.csv" && echo "1,2,3"; } >"$work/torn.csv"
+"$view" "$work/torn.csv" >"$work/said"
+grep -q "^1 row(s) cut short" "$work/said"
 # A file that is no ride is refused in words.
 echo "a,b" >"$work/none.csv"
 if "$view" "$work/none.csv" 2>"$work/said"; then exit 1; fi
