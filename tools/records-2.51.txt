@@ -36,6 +36,7 @@ BaseStatusEffect.SystemCollapse
 BaseStatusEffect.Unconscious
 BaseStatusEffect.WeaponMalfunction
 Character.Cyberninja_Oda boss named
+Character.HomelessMan - nameless
 Character.Judy - named
 Character.Panam - named
 Character.Placide boss named
@@ -158,6 +159,7 @@ UIIcon.WardrobeOutfitSilhouette
 Vehicle.av_rayfield_excalibur
 Vehicle.v_sport2_porsche_911turbo
 Vehicle.v_sportbike1_yaiba_kusanagi
+Vehicle.v_sportbike1_yaiba_kusanagi_player
 Vehicle.v_sportbike2_arch_player
 Vehicle.v_standard25_mahir_supron_player
 Vehicle.v_standard2_archer_hella

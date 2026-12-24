@@ -55,6 +55,9 @@ std::string InstallTargetingGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plug
 // entity too (a hide: its detach request is then a no-op). Game thread.
 void CheckDisposeGate();
 bool DisposeAllowed(void *entity, bool attachedOnly = true);
+// Whether the entity's scene runs its async detach phase now, as the gate
+// reads it. False while the gate is off (nothing read). Game thread.
+bool SceneDetaching(void *entity);
 // Whether the gate is on (its check passed). Any thread.
 bool DisposeGateOn();
 // Whether an entity is out of its scene now (its status +0x156 not 4:

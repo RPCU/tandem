@@ -386,6 +386,17 @@ PairEnd OwnersPairEnd(float age, bool npcInWorkspot, bool victimUp, bool victimW
 enum class ProxyHitStage : std::int32_t { Damage = 0, Reaction = 1, Effects = 2 };
 bool RunsProxyHitStage(ProxyHitStage stage, bool onOurV, bool ourVGrabbed, bool defended);
 
+// An NPC's shot that struck a player's car here. Who drives a car owns its
+// damage, and each shot hurts it once. The shot's one game: the V's it is
+// aimed at (`handedToUs`: NpcShotAt, fired from the proxy), or the NPC's own
+// (`npcOwner`) when it was left to nobody (`handedAway`: that game fired it
+// for its looks alone). There: dealt to our own car; told to its driver's
+// game (VehicleHit) for another's, but not when that game runs the NPC too:
+// its own shot, fired for its looks, strikes its own car.
+enum class CarShot : std::int32_t { None = 0, Deal = 1, Tell = 2 };
+CarShot NpcShotOnCar(std::uint32_t npcOwner, std::uint32_t carOwner, std::uint32_t you,
+                     bool handedToUs, bool handedAway);
+
 // ---- Every game: a remote V's status effect worn for real by its puppet (StatusVisuals.reds) ----
 
 // A V's status effects show on its puppet as their look only: a real copy

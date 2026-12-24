@@ -674,10 +674,60 @@ Fix RestoreFor(const Hand &hand, const Snapshot &actual) {
   return hand.file.empty() ? Fix{} : Restore(hand.record.now, actual);
 }
 
+namespace {
+// How far above its twin's a second item's seed may be (the next free one); the
+// game's own are random 32-bit numbers, never this near by chance.
+constexpr std::uint32_t kTwinSeeds = 32;
+// The record's V, a second item of one seed with the factory parts the game
+// built it with. It goes home under the next seed (VRecord.reds NameItems), and
+// its receiver, barrel, magazines follow that seed; swapped for the record's
+// own, a magazine came off and stayed off, a receiver refused
+// (hostworld-saved-home-twin, 2026-12-24). Factory parts are known by its twin,
+// an item of the same record and a seed just below, in the record or in the save
+// it began on (ours sold since): two or more the very same, seeds too, in the
+// same slots. One alone may be a mod moved from there, given and fitted as ever.
+Snapshot AsBuilt(const Record &record, const Snapshot &actual, const std::set<ItemKey> &held) {
+  auto target = record.now;
+  // An item of `s` built from the same seed as `want`: two of its parts or
+  // more are the very same in the same slots, `slot`'s among them.
+  const auto twin = [](const Snapshot &s, const ItemKey &key, const ItemData &want,
+                       std::uint64_t slot) {
+    const auto from = key.second > kTwinSeeds ? key.second - kTwinSeeds : 0;
+    for (auto it = s.data.lower_bound({key.first, from}); it != s.data.end() && it->first < key;
+         ++it) {
+      const auto same = [&](const auto &part) {
+        const auto theirs = it->second.parts.find(part.first);
+        return theirs != it->second.parts.end() && theirs->second == part.second;
+      };
+      if (same(*want.parts.find(slot)) && std::ranges::count_if(want.parts, same) >= 2)
+        return true;
+    }
+    return false;
+  };
+  for (auto &[key, want] : target.data) {
+    const auto have = actual.data.find(key);
+    if (held.contains(key) || have == actual.data.end())
+      continue;
+    const auto as = want;
+    for (auto &[slot, part] : want.parts)
+      if (const auto it = have->second.parts.find(slot);
+          it != have->second.parts.end() && it->second.first == part.first &&
+          (twin(record.now, key, as, slot) || twin(record.baseline, key, as, slot)))
+        part = it->second;
+  }
+  return target;
+}
+} // namespace
+
 Fix RestoreRound(const Hand &hand, const Snapshot &actual, Giving &giving) {
-  auto fix = RestoreFor(hand, actual);
-  if (!hand.file.empty())
-    GiveOnce(giving, fix, hand.record.now, actual);
+  if (hand.file.empty())
+    return {};
+  if (!giving.begun)
+    for (const auto &[key, n] : actual.items)
+      giving.held.insert(key);
+  const auto target = AsBuilt(hand.record, actual, giving.held);
+  auto fix = Restore(target, actual);
+  GiveOnce(giving, fix, target, actual);
   return fix;
 }
 

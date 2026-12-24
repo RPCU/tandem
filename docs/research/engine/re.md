@@ -1056,6 +1056,35 @@ HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
   read clear of the world's collision for 320 m: (-918.99, 1907.55, 62.48)
   yaw -90, (-247.64, 267.90, 28.60) yaw -125. [2.51-offline]
 
+### 13.472 A crash inside the engine's allocator: a handle's counter written after it was freed (2026-12-24, a minidump of 2.51 read offline, no heap in it)
+
+- record-drain's part without a session (instance a, 05:34:25), within a
+  second of `npc hostile clear` (four gangers firing at V deleted from the
+  script tick): a write to `0xFFFFFFFE` at `0x1406d407d`, on the worker that
+  had run that tick. No tandem, Codeware or TweakXL frame. [2.51-offline]
+- **The stack, unwound**: `0x1406d3ee0` (94979435: a list of 0x70-byte
+  objects made, each with its handle), `0x141dfd600` (1044976733), the
+  update `Audio/BatchRaycastResolverCall` (`0x141de4660`, 3023515296,
+  registered by `0x141de1200`), the update job `0x140e2e5c0`. [2.51-offline]
+- **The fault**: `0x1402a0850` (3269860719) asks the default allocator for
+  the 8 bytes of a handle's counters (strong +0, weak +4) and got
+  `0xFFFFFFFE`. A free block holds the next one's address in those 8 bytes
+  (`0x140291a00` takes the head, `0x14028ea00` and `0x140291cd0` give one
+  back); one given back by another thread ends its list with 0. A strong
+  count lowered twice in such a block reads `0x00000000FFFFFFFE`. So: some
+  handle released twice more after its last reference had gone; the audio
+  update only took the block next. When, and by whom, is not in the dump.
+  [unverified]
+- Not §13.463's records: TweakDB held all four watched to the end, so their
+  counters were never freed. The crash of 2026-12-23 (§13.406) is a handle
+  released too often too, of another object. Of 19 older dumps of instances
+  a and c (2026-12-11 to 24) none is at this place.
+- **To name it on a live game** (the crash handler keeps the process for
+  half a minute at the least): at `0x1406d407d` `rsi` is the list (entries
+  +0, count +0xC, 16 bytes each); the last entry's +8 is the damaged block.
+  Every other place that holds its address is a stale handle, its object 8
+  bytes before.
+
 ### 13.481 A dropped answer made from a wref is written to address 8 (2026-12-24: the 2.51 exe's script VM run outside the game, scripts compiled by redscript 0.5.32)
 
 - A function declared to return a `ref` that gives a `wref` (a field, an empty

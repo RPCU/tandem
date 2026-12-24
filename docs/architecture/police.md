@@ -57,16 +57,23 @@ not players. So:
     are called on the player");
   - a prevention turret opening on its target.
 
-  Both are wrapped on the owner. The culprit is read from the game itself
-  (the stimulus the witness reacts to keeps its source,
-  `AIReactionData.stimTarget`; the turret's target): when it is a remote
-  V's puppet, the owner's game does **not** run the vanilla request, and
-  sends `Crime{player, kind, npc, position}` to that player's game alone.
+  Both are wrapped on the game that runs the witness, whoever owns the area
+  (a turret: the area's owner; a copy of one says nothing). The culprit is
+  read from the game itself: the source of the stimulus the witness reacts to
+  (`AIReactionData.stimTarget`), the driver of a car that is its source, else
+  the attack's instigator; what a crowd's caller reacted to before the game
+  hands it the local V (`m_tandemSaw`); the turret's target. When it is a
+  remote V's puppet, that game does **not** run the vanilla request, and
+  sends `Crime{player, kind, npc, position}` to that player's game alone,
+  through the host (a guest's word on a witness it runs).
   There the same vanilla request is queued on that game's own prevention
   system (`CrimeWitnessRequestToPreventionSystem`,
   `CombatStartedRequestToPreventionSystem`, `CreateNewDamageRequest`), as
-  if its own NPCs had seen its own V. When the culprit is the owner's V,
-  or nobody we can name, vanilla runs untouched.
+  if its own NPCs had seen its own V. When the culprit is our own V, vanilla
+  runs untouched. Nobody we can name: nobody's star, said in the log, never
+  our V's by default (vanilla fills an unknown instigator with the local V:
+  counted only when our V did something in the last 10 s). With no other V in
+  the session: vanilla's rules.
 
 - **A copy never raises our V's level by itself.** An NPC another game runs
   thinks there; its copy here has a brain for the first moments after it
@@ -75,11 +82,30 @@ not players. So:
   "combat started" counts only when our V did something in the last 10 s (its
   own hit, or a `Crime` from the owner: `PreventionSystem.TandemCopysOwn`), a
   copy's call to the police never (`CallPolice`): its own game makes it.
-- **Known limits** (read in the code). An owner's officer that turns on a
-  partner's puppet nobody hit (a weapon drawn, trespass) tells nobody: no
-  star, where single player gives one. A witness our game runs in an area
-  another game owns: `Witnessed` answers no, and vanilla blames our own V for
-  what a partner did.
+- **A witness whose fright is over when it calls** (`TandemPolice.LastFear`):
+  the V its last reaction was at, if that was a fright begun in the last
+  30 s, and not at a car (its driver then is not known now); else nobody. The
+  same for a call still running once `KeepSaw`'s mark is over. A passer-by takes fright at a hit, a shot, a car taken;
+  at `CrimeWitness` it only looks (no fear tag, game data 2.51).
+- **An officer that turns on a partner's V nobody hit** gives that V the star
+  single player gives. The game that runs the officer tells, when the officer
+  answers a deed of that V's: at once, for a stimulus vanilla lets an officer
+  fight for directly (`CanTriggerPreventionCombatDirectly`: a car rammed or
+  taken, a crime, a hit in a fight; `TandemPolice.SawCause`), or when it takes
+  that V as its combat target within 20 s of a reaction to it as an intruder,
+  to its throw, or of a warning to it (`TookTarget`, from vanilla's last five
+  reactions). Then `Crime` kind 2 to that player's game, once in 10 s and only
+  at no star. A copy's answer tells nothing, nor does an officer that took a
+  threat or an ally's fight, or only looked into a noise: no deed to name.
+- **Known limit** (read in the code). A partner's gunshot that hits nobody
+  gives no star from an officer that hears it: vanilla has officers look into
+  a shot that is not the local player's (`ProcessReactionOutput`), so ours
+  does not turn. A stimulus the game broadcasts for its own player only
+  reaches no officer from a puppet either.
+- **Known limit** (read in the code). Our own V can lose a witness's star when
+  only the attack's instigator names it and it did nothing for 10 s: a grenade
+  that hurts nobody, a caller slow to its phone, a body found later (vanilla
+  names the local V there whoever it was).
 
 `Crime` has kinds for damage and a kill as well: unused today (the
 offender's game sees its own hits), kept for the cases found in game where
@@ -346,10 +372,10 @@ quest sector's area exists only while its quest streams it).
 
 Appended to the protocol; no existing message changed.
 
-| Message | Channel         | From → to                      | What                                              |
-| ------- | --------------- | ------------------------------ | ------------------------------------------------- |
-| `Heat`  | Event           | each game → host → all (kept)  | that V's wanted level 0..5 and star state         |
-| `Crime` | Event, one-shot | area owner → the offender only | a crime of that V only the owner's game could see |
+| Message | Channel         | From → to                                                            | What                                       |
+| ------- | --------------- | -------------------------------------------------------------------- | ------------------------------------------ |
+| `Heat`  | Event           | each game → host → all (kept)                                        | that V's wanted level 0..5 and star state  |
+| `Crime` | Event, one-shot | the game that runs the witness → the offender only, through the host | a crime of that V only that game could see |
 
 Nothing else: the units are NPCs (`NpcSpawn`…), their cars and the AV are
 world vehicles (`TrafficSpawn` with the police flag), their sight is

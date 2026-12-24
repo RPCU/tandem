@@ -2,12 +2,10 @@
 // vehicle-combat.md, "Quickhacks from the passenger's seat"). The game lets
 // a passenger scan and quickhack as on foot: its keys, panel, costs, upload
 // times and rules, and the hacks reach the partner as on foot (Hacks.reds,
-// Devices.reds). Three things are ours, only while our V rides with a
-// partner (tandem/vehicle_combat.hpp, RidesWithPartner):
+// Devices.reds); its scanner's slow time is a bubble as on foot, and slows
+// the car and its driver too (Time.reds). Two things are ours, only while our
+// V rides with a partner (tandem/vehicle_combat.hpp, RidesWithPartner):
 //
-// - the scanner slows no time: the car goes on at its driver's speed, so
-//   the slow motion would freeze the NPCs around the driver and crawl our
-//   own uploads, and help no aim;
 // - the vehicle we ride is no quickhack target, nor in the look's way;
 // - the panel's target stays chosen for a moment when the look loses it (a
 //   pillar of our car, a turn).
@@ -57,9 +55,9 @@ public abstract class TandemSeatHacks {
     if ride != v.m_tandemRide {
       v.m_tandemRide = ride;
       if EntityID.IsDefined(ride) {
-        TandemNative.Log(s"seat hacks: our V rides with player \(driver != 0u ? driver : owner): the scanner slows no time, the ride is no target");
+        TandemNative.Log(s"seat hacks: our V rides with player \(driver != 0u ? driver : owner): the ride is no target");
       } else {
-        TandemNative.Log("seat hacks: our V rides with nobody: the scanner is the game's own");
+        TandemNative.Log("seat hacks: our V rides with nobody");
       }
     }
     TandemSeatHacks.LookAgain(v);
@@ -118,7 +116,8 @@ public abstract class TandemSeatHacks {
   }
 
   // (test) `test query scan`: the scanner, its target, the quickhack panel,
-  // the world's speed, whether our V rides with a partner.
+  // the world's speed, whether our V rides with a partner, what its look
+  // finds (the target may be none because the look rests beside it).
   public static func Query(system: ref<TandemSystem>) -> String {
     let game = system.GetGameInstance();
     let v = GetPlayer(game);
@@ -138,23 +137,12 @@ public abstract class TandemSeatHacks {
         target += " (our ride)";
       }
     }
+    let lookedAt = hud.TandemLookedAt();
+    let found = GameInstance.FindEntityByID(game, lookedAt) as GameObject;
+    let look = !IsDefined(found) ? "nothing" : lookedAt == v.m_tandemRide ? "our ride" : NameToString(found.GetClassName());
     let slowed = GameInstance.GetTimeSystem(game).IsTimeDilationActive(n"focusMode");
-    return s"scanner \(scanning ? "on" : "off"), target \(target), panel \(hud.IsQuickHackPanelOpened() ? "open" : "closed"), slowed \(slowed), rides \(TandemSeatHacks.Rides(v))";
+    return s"scanner \(scanning ? "on" : "off"), target \(target), panel \(hud.IsQuickHackPanelOpened() ? "open" : "closed"), slowed \(slowed), rides \(TandemSeatHacks.Rides(v)), look on \(look)";
   }
-}
-
-// ---- no slow motion from the seat ----
-
-// job thread safe: reads what the tick said of our V.
-@wrapMethod(TimeDilationFocusModeDecisions)
-protected final const func EnterCondition(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
-  return !TandemSeatHacks.Rides(scriptInterface.executionOwner as PlayerPuppet) && wrappedMethod(stateContext, scriptInterface);
-}
-
-// job thread safe: reads what the tick said of our V.
-@wrapMethod(TimeDilationFocusModeDecisions)
-protected final const func ToTimeDilationReady(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>) -> Bool {
-  return TandemSeatHacks.Rides(scriptInterface.executionOwner as PlayerPuppet) || wrappedMethod(stateContext, scriptInterface);
 }
 
 // ---- the ride is no target ----

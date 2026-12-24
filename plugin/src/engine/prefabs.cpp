@@ -44,6 +44,7 @@
 
 #include "../log.hpp"
 #include "access.hpp"
+#include "guarded.hpp"
 #include "prefabs.hpp"
 
 #include <RED4ext/GameEngine.hpp>
@@ -113,29 +114,12 @@ struct ModeEntry {
 };
 static_assert(sizeof(ModeEntry) == kEntrySize);
 
-// ---- guarded reads (no C++ objects with destructors in __try functions) ----
-
-bool CopyOut(const void *from, void *to, std::size_t size) {
-  __try {
-    std::memcpy(to, from, size);
-    return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
-}
-
-template <class T> bool ReadAt(std::uintptr_t address, T &value) {
-  if (address < 0x10000 || address > 0x00007FFFFFFFFFF0)
-    return false;
-  return CopyOut(reinterpret_cast<const void *>(address), &value, sizeof(T));
-}
+// ---- guarded reads (guarded.hpp) ----
 
 RED4ext::CClass *NativeTypeOf(void *object) {
-  __try {
+  return Guarded<RED4ext::CClass *>(nullptr, [&]() -> RED4ext::CClass * {
     return static_cast<RED4ext::ISerializable *>(object)->GetNativeType();
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return nullptr;
-  }
+  });
 }
 
 // CheckPrefabs (the first frame): the RTTI sizes and SetMode.

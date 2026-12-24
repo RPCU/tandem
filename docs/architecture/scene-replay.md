@@ -116,9 +116,9 @@ reliable and ordered.
 - A scene's line the host shows while no scene is announced waits for the
   next sample (4 a second, `scene::kLineHoldUs` at most): the scene it opens
   is announced first and the line carries its play. With no scene holding
-  the host's V, a V's line is its bark (`kVoiceOverhead`), which no
-  screenplay holds: its guest looks for no lipsync clip
-  (`lipsync::HasClip`). Sent at once, a V's line before its scene's
+  the host's V, a V's line is its bark (`kVoiceOverhead`): no scene is
+  said with it, so its guest looks for no lipsync clip (`lipsync::HasClip`)
+  and moves the mouth plainly (`fpp-poses.md`, "V's face"). Sent at once, a V's line before its scene's
   announcement went outside any scene (pair-same-spot 2026-12-21: `v
 lipsync`, "its scene is not known here").
 - Times are host-clock microseconds (`uint64_t`): a guest that hears of a
@@ -958,9 +958,9 @@ pick … said for the players near (a silent option)` / `was spoken` on the
   its own copy, held back (Misty, whom the host runs: a proxy stood at her
   counter and the guest's own Misty, hidden for good with its brain off,
   carried her dialogue's talk choice, which never came up, pair-listen-vendor
-  2026-12-06), is faded rather than hidden when a scene holds it
+  2026-12-06), is kept in the world unseen rather than hidden for good when a scene holds it
   (`npcs::Lendable`) and lent to our V within 6 m (`npcs::Lend`): put
-  where the proxy stands, shown, brain on, the proxy faded out; its lines
+  where the proxy stands, shown, brain on, the proxy out of the way (`TandemVisibility.Absent`); its lines
   go under that proxy's NPC. Lent but not moved, Misty stood 3.9 m from
   the counter fixture: she meditates there on both games (her workspot,
   research `engine/story.md` §13.240), and the host's choice came up from

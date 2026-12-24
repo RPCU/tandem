@@ -1,0 +1,14 @@
+# Our V at the wheel on the throttle, the scanner held 5 s on the way and let
+# go, the throttle kept 3 s more, then the brakes (pair-driver-scan).
+limit 60
+sim npc hostile 0 12
+stick left 0 1 3
+hold lb
+stick left 0 1 1.5
+cmd test query scan
+stick left 0 1 3.5
+cmd test query scan
+release lb
+stick left 0 1 3
+stick left 0 -1 2
+optional until speed < 1 timeout 10

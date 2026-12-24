@@ -93,20 +93,18 @@ public abstract class VmStubsSession {
     }
     let taken: array<TandemStreamedPoint>;
     let kept: array<TandemStreamedPoint>;
+    let kinds: array<Int32>;
     let i = 0;
     while i < ArraySize(session.points) {
       if session.kinds[i] == kind {
         ArrayPush(taken, session.points[i]);
       } else {
         ArrayPush(kept, session.points[i]);
+        ArrayPush(kinds, session.kinds[i]);
       }
       i += 1;
     }
     session.points = kept;
-    let kinds: array<Int32>;
-    for point in kept {
-      ArrayPush(kinds, -1);
-    }
     session.kinds = kinds;
     return taken;
   }

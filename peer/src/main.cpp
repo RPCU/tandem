@@ -224,10 +224,14 @@ struct Options {
   std::string lookKeys; // --look-keys DIR ("": the default)
   std::optional<unsigned> lookSeed;
   int lookChangeSeconds{-1}; // --look-change: another look this long after we joined
+  int dressSeconds{-1};      // --dress: our clothes changed and back, from then on
   int driveSeconds{0};       // drive: get out after this long (0: never)
+  float parkWalk{-1.f};      // drive: out of the car this long, walks 5 m off and back (-1: never)
   int sceneSeconds{0};       // drive --scene: a plain ride after this long (0: a scene to the end)
   float driveRadius{12.f};   // drive: the circle's radius round your V
   float driveSpeed{8.f};     // drive: the car's speed on it, m/s (0: stands there, seated)
+  float seatFrom{0.f};       // drive: on foot this far from our car, then seated at once (0: no)
+  int seatLoadSeconds{8};    // --seat-from: a loading screen this long from then on
   float freezeSeconds{0.f};  // drive: our game frozen this long every 8 s (0: never)
   // drive: the car's radio (ERadioStationList index, -1 off); unset: none sent
   std::optional<int> radioStation;
@@ -819,6 +823,9 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --seed N           --look random: the same outfit every time for N\n"
          "  --look-change S    --look random: S seconds after we joined another look, its\n"
          "                     last body key left out (as after a mirror), once\n"
+         "  --dress S          --look random: from S seconds after we joined, another\n"
+         "                     jacket and ours back three times, once more within a\n"
+         "                     second, then another outfit whole and ours back\n"
          "  --offset X,Y,Z     mirror: metres added to your position (default 2,0,0)\n"
          "  --ahead M          front: stand M metres ahead of your V, still and upright\n"
          "                     (default 3 m, swaying 2 m each way, crouched half the time)\n"
@@ -848,6 +855,12 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --vehicle RECORD   drive: the car's record (default "
          "Vehicle.v_standard2_archer_hella_player)\n"
          "  --drive-seconds N  drive: get out after N seconds and stand by the car\n"
+         "  --seat-from M      drive: first 12 s on foot M metres from our car, in your V's\n"
+         "                     pose, then at its wheel at once (a respawn, a scene's ride)\n"
+         "  --seat-load S      --seat-from: behind a loading screen for S seconds from the\n"
+         "                     seat on: no pose, our V still where it was (default 8)\n"
+         "  --park-walk S      drive: S seconds out of the car, walk 5 m off along +X and\n"
+         "                     back, 1.5 m/s, again and again\n"
          "  --freeze S         drive: our game frozen S seconds every 8 s, our car with it\n"
          "                     (its last state said again meanwhile, as the game does)\n"
          "  --drive-radius M   drive: the circle round your V, in metres (default 12; 60:\n"
@@ -2213,8 +2226,14 @@ Options Parse(int argc, char **argv) {
       options.holsterAtSeconds = Number<int>(value);
     else if (flag == "--drive-seconds")
       options.driveSeconds = Number<int>(value);
+    else if (flag == "--park-walk")
+      options.parkWalk = Number<float>(value);
     else if (flag == "--scene-seconds")
       options.sceneSeconds = Number<int>(value);
+    else if (flag == "--seat-from")
+      options.seatFrom = std::clamp(Number<float>(value), 0.f, 75.f);
+    else if (flag == "--seat-load")
+      options.seatLoadSeconds = Number<int>(value);
     else if (flag == "--freeze")
       options.freezeSeconds = std::clamp(Number<float>(value), 0.f, 6.f);
     else if (flag == "--drive-radius")
@@ -2275,6 +2294,8 @@ Options Parse(int argc, char **argv) {
       options.lookKeys = value;
     } else if (flag == "--look-change") {
       options.lookChangeSeconds = Number<int>(value);
+    } else if (flag == "--dress") {
+      options.dressSeconds = Number<int>(value);
     } else if (flag == "--look") {
       if (value == "echo")
         options.echoLook = true;
@@ -4313,8 +4334,10 @@ public:
   std::optional<tandem::proto::PoseState> NextPose(std::uint64_t nowUs, const PoseClip *clip) {
     if (clip)
       return clip->At(nowUs);
-    // mirror and front show your own pose back (front: in view, facing you).
-    if (m_options.mode != Mode::Mirror && m_options.mode != Mode::Front)
+    // mirror and front show your own pose back (front: in view, facing you),
+    // and so does --seat-from.
+    if (m_options.mode != Mode::Mirror && m_options.mode != Mode::Front &&
+        !(m_options.mode == Mode::Drive && m_options.seatFrom > 0.f))
       return std::nullopt;
     const auto delayUs = static_cast<std::uint64_t>(m_options.delay.count()) * 1000;
     const tandem::proto::PoseState *pick = nullptr;
@@ -4372,7 +4395,7 @@ public:
       return Front(nowUs);
     case Mode::Drive:
       if (m_parkedAt)
-        return Parked();
+        return Parked(nowUs);
       return Drive(nowUs).first;
     case Mode::Metro:
       return Metro(nowUs);
@@ -4569,13 +4592,17 @@ public:
   // Our game stood still this much longer: the car waits as long.
   void Froze(std::uint64_t us) { m_frozenUs += us; }
   void Park(const Vec3 &at) { m_parkedAt = at; }
-  void Unpark() { m_parkedAt.reset(); }
+  void Unpark() {
+    m_parkedAt.reset();
+    m_parkedUs.reset();
+  }
   // Off again from the car parked at `car` (--summon-board): the circle goes
   // on from there, so the car we drive is the one we got into, not a point
   // of the circle the clock has reached (145 m off: the others' game took
   // it for another car, garage-summon-other 2026-11-28).
   void UnparkFrom(const Vec3 &car, std::uint64_t nowUs) {
     m_parkedAt.reset();
+    m_parkedUs.reset();
     const auto center = Center();
     if (!center)
       return;
@@ -4595,8 +4622,9 @@ public:
 private:
   std::optional<Vec3> m_center;
   std::optional<Vec3> m_parkedAt;
-  std::uint64_t m_frozenUs{}; // drive: how long our game stood still in all (--freeze)
-  float m_angleFrom = 0.f;    // drive: where on the circle it starts (UnparkFrom)
+  std::optional<std::uint64_t> m_parkedUs; // --park-walk: when Parked was first asked
+  std::uint64_t m_frozenUs{};              // drive: how long our game stood still in all (--freeze)
+  float m_angleFrom = 0.f;                 // drive: where on the circle it starts (UnparkFrom)
   std::optional<Vec3> m_beside;
   std::optional<Vec3> m_station;
 
@@ -4643,9 +4671,25 @@ private:
     return out;
   }
 
-  std::optional<PlayerState> Parked() const {
+  std::optional<PlayerState> Parked(std::uint64_t nowUs) {
     PlayerState out;
     out.position = {m_parkedAt->x + 2.f, m_parkedAt->y, m_parkedAt->z};
+    if (m_options.parkWalk < 0.f)
+      return out;
+    // --park-walk: 5 m off along +X and back, at a walk (seat-exit-rebuilt:
+    // a body built again on foot follows its player).
+    if (!m_parkedUs)
+      m_parkedUs = nowUs;
+    const float t = static_cast<float>(nowUs - *m_parkedUs) / 1e6f - m_options.parkWalk;
+    if (t <= 0.f)
+      return out;
+    constexpr float kWay = 5.f, kSpeed = 1.5f, kLeg = kWay / kSpeed;
+    const float phase = std::fmod(t, 2.f * kLeg);
+    const bool away = phase < kLeg;
+    out.position.x += (away ? phase : 2.f * kLeg - phase) * kSpeed;
+    out.velocity = {away ? kSpeed : -kSpeed, 0.f, 0.f};
+    // The game's forward is (-sin, cos) of the yaw: -pi/2 faces +X.
+    out.orientation = tandem::sync::FromYaw((away ? -1.f : 1.f) * std::numbers::pi_v<float> / 2.f);
     return out;
   }
 
@@ -6178,6 +6222,10 @@ int main(int argc, char **argv) {
   // --look-change: since when we are in, and whether it was sent.
   std::optional<std::chrono::steady_clock::time_point> lookChangeFrom;
   bool lookChanged = false;
+  // --dress: our clothes as we joined, the next change and when.
+  std::optional<tandem::proto::Appearance> dressed;
+  std::size_t dressStep = 0;
+  std::optional<std::chrono::steady_clock::time_point> dressAt;
   // --summon-other: another car of ours, summoned once we stand by the first.
   struct {
     bool done{};
@@ -6186,7 +6234,9 @@ int main(int argc, char **argv) {
     std::uint64_t sentUs{};
   } summonOther;
   std::optional<std::chrono::steady_clock::time_point> outOfCarAt; // --drive-seconds
-  bool plainRide = false;                                          // --scene-seconds ran out
+  int seatFromStep = 0; // --seat-from: 1 on foot afar, 2 seated and loading, 3 over
+  std::chrono::steady_clock::time_point seatFromAt{}; // when that step ends
+  bool plainRide = false;                             // --scene-seconds ran out
   std::optional<Vec3> outOfCarPlace;
   std::uint64_t seatedAtUs = 0;
   // --freeze: since when our game stands still, and up to when that is counted.
@@ -6230,6 +6280,9 @@ int main(int argc, char **argv) {
   constexpr std::uint64_t kTrain = 0x4E43415254ULL; // "NCART"
   enum class PauseStep { Waiting, Paused, Done } pauseStep = PauseStep::Waiting;
   PauseStep sandevistanStep = PauseStep::Waiting;
+  std::chrono::steady_clock::time_point timeBeatAt{};
+  std::uint8_t timeBeat{};
+  std::map<tandem::proto::PlayerId, tandem::proto::TimeEffect> timeSaid; // the others', logged
   // Fast travel together: done yet, our offers so far, where we last stood.
   bool travelled = false, offeredRegroup = false;
   std::uint32_t offers = 0;
@@ -7262,8 +7315,12 @@ int main(int argc, char **argv) {
                                : std::string("got out"),
                   e.seat.seat);
             } else if constexpr (std::is_same_v<E, tandem::events::RemoteTimeEffect>) {
-              Log("player {}: time abilities {:#x} (world speed {:.2f})", e.effect.player,
-                  e.effect.abilities, e.effect.scale);
+              // (Not each time it says that it goes on.)
+              auto &had = timeSaid[e.effect.player];
+              if (had.abilities != e.effect.abilities || had.scale != e.effect.scale)
+                Log("player {}: time abilities {:#x} (world speed {:.2f})", e.effect.player,
+                    e.effect.abilities, e.effect.scale);
+              had = e.effect;
             } else if constexpr (std::is_same_v<E, tandem::events::RemoteElsewhere>) {
               const auto &away = e.state;
               if (away.place == tandem::proto::Place::City)
@@ -7805,6 +7862,27 @@ int main(int argc, char **argv) {
         nextSend = now + interval;
       if (!togetherSince && endpoint->IsJoined() && endpoint->Players().size() > 1)
         togetherSince = now;
+      // --seat-from: on foot far from our car, then in it behind a loading
+      // screen: our V said where it was, no pose, until it is over.
+      if (options.mode == Mode::Drive && options.seatFrom > 0.f && seatFromStep < 3) {
+        const auto center = puppeteer.Center();
+        if (seatFromStep == 0 && togetherSince && center) {
+          puppeteer.StandAt(Vec3{center->x, center->y + options.seatFrom, center->z});
+          seatFromAt = now + 12s;
+          seatFromStep = 1;
+          Log("seat from afar: on foot {:.0f} m from you", options.seatFrom);
+        } else if (seatFromStep == 1 && now >= seatFromAt) {
+          seatFromAt = now + std::chrono::seconds(options.seatLoadSeconds);
+          seatFromStep = 2;
+          Log("seat from afar: in our car, our game loading for {} s", options.seatLoadSeconds);
+        } else if (seatFromStep == 2 && now >= seatFromAt) {
+          puppeteer.StandAt(std::nullopt);
+          seatFromStep = 3;
+          Log("seat from afar: loaded, our pose said again");
+        }
+      }
+      const bool seatWaits =
+          options.mode == Mode::Drive && options.seatFrom > 0.f && seatFromStep < 2;
       auto state = puppeteer.Next(tandem::net::NowUs());
       // Down or out: where it fell, still. Reviving: beside the downed V.
       if (ourLife != 0) {
@@ -7939,7 +8017,8 @@ int main(int argc, char **argv) {
             tandem::scene::PackCamera(std::max<std::uint32_t>(1, sceneScript.stage.Play()), view,
                                       std::exchange(sceneScript.cameraCut, false)));
       }
-      if (auto pose = puppeteer.NextPose(tandem::net::NowUs(), poseClip)) {
+      auto pose = puppeteer.NextPose(tandem::net::NowUs(), poseClip);
+      if (pose && seatFromStep != 2) {
         endpoint->SendLocalPose(*pose);
         // --story: the scene's actors take the same pose (ActorPose), so a
         // game shows the stream on its proxies.
@@ -8066,6 +8145,38 @@ int main(int argc, char **argv) {
           }
         }
       }
+      // --dress: another jacket and ours back, three times; the same within
+      // a second; another outfit whole, and ours back.
+      if (options.dressSeconds >= 0 && endpoint->IsJoined()) {
+        struct Change {
+          const char *what;
+          bool other, whole;
+          int next; // seconds to the one after
+        };
+        static constexpr Change kChanges[] = {
+            {"another jacket", true, false, 15}, {"ours back", false, false, 15},
+            {"another jacket", true, false, 15}, {"ours back", false, false, 15},
+            {"another jacket", true, false, 15}, {"ours back", false, false, 15},
+            {"another jacket", true, false, 1},  {"ours back at once", false, false, 15},
+            {"another outfit", true, true, 15},  {"our outfit back", false, true, 15},
+        };
+        if (!dressAt)
+          dressAt = now + std::chrono::seconds(options.dressSeconds);
+        if (dressStep < std::size(kChanges) && now >= *dressAt) {
+          if (!dressed) {
+            dressed = tandem::sim::RandomLook(options.body, lookSeed, ownKeys, options.lookPieces);
+            dressed->voice = options.voice;
+            Log("dress: ours: {}", tandem::sim::ClothesNames(*dressed));
+          }
+          const auto &change = kChanges[dressStep++];
+          const auto look =
+              change.other ? tandem::sim::OtherClothes(*dressed, change.whole) : *dressed;
+          Log("dress: change {} of {}, {}: {}", dressStep, std::size(kChanges), change.what,
+              tandem::sim::ClothesNames(look));
+          endpoint->SetLocalAppearance(look);
+          dressAt = now + std::chrono::seconds(change.next);
+        }
+      }
       // --summon-other: another car of our garage, summoned once we stand by
       // the first (parked by us, or we got out of it): it drives in on its
       // own and parks 6 m from us; the others' copy of the first is old.
@@ -8117,7 +8228,8 @@ int main(int argc, char **argv) {
           }
         }
       }
-      if (options.mode == Mode::Drive && !parked && (options.summonSeconds < 0 || summon.boarded)) {
+      if (options.mode == Mode::Drive && !parked && !seatWaits &&
+          (options.summonSeconds < 0 || summon.boarded)) {
         const auto nowUs = tandem::net::NowUs();
         const bool driving = options.seat == "seat_front_left";
         const auto car = puppeteer.Drive(nowUs).second;
@@ -8813,6 +8925,14 @@ int main(int argc, char **argv) {
         sandevistanStep = PauseStep::Paused;
         Log("{} on: world speed {:.2f} around us for {} s", ability, options.sandevistanScale,
             options.sandevistanForSeconds);
+        timeBeatAt = now + 2s;
+      } else if (sandevistanStep == PauseStep::Paused && now >= timeBeatAt &&
+                 now < at + std::chrono::seconds(options.sandevistanForSeconds)) {
+        // It goes on, said every 2 s as a game does (TimeEffect::beat).
+        endpoint->SetLocalTimeEffect({.abilities = options.timeAbility,
+                                      .scale = options.sandevistanScale,
+                                      .beat = ++timeBeat});
+        timeBeatAt = now + 2s;
       } else if (sandevistanStep == PauseStep::Paused &&
                  now >= at + std::chrono::seconds(options.sandevistanForSeconds)) {
         endpoint->SetLocalTimeEffect({});

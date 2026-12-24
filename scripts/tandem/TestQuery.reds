@@ -27,6 +27,8 @@
 //                         is drawn (not the blackboard, which asks for one):
 //                         hidden, or "shown LEFT TOP RIGHT BOTTOM: TITLE"
 //   hour                  the game's hour of the day, 0 to 23
+//   parts                 what is there to see of the first partner's puppet:
+//                         "meshes N worn M: ITEMS" (PuppetParts.reds)
 //   phone open            yes: the phone's contact list is on screen
 //   stamina               our V's stamina, percent (2 decimals)
 //   dilation              yes: time dilation is on in our game (a
@@ -36,9 +38,15 @@
 //   fact NAME             a quest fact's value (0: never set)
 //   journal PATH [CLASS]  a journal entry's state (Inactive, Active, ...)
 //   position              our V's X Y Z (2 decimals)
+//   drawn                 the first remote player's puppet: shown, or hidden
+//                         (TandemVisibility, for any reason)
 //   mounted [player N | puppet]  the vehicle and seat our V (or player N's
 //                         puppet, or the first remote player's) is mounted
 //                         in: RECORD SLOT ENTITYHASH
+//   arms                  the first remote player's puppet, its arms as they
+//                         show: "RECORD own N hands N other N", the arm
+//                         cyberware in its hand (none), its own arm parts on,
+//                         the item's hands on, its other parts (Arms.reds)
 //   held [player N | puppet]  what our V (or player N's puppet, or the
 //                         first remote player's) holds: RIGHT LEFT HOW, the
 //                         records in its right and left hand slots (none:
@@ -234,6 +242,10 @@ public class TandemTestQuery {
       if IsDefined(hud) {
         value = hud.Rects();
       }
+    } else if Equals(what, "parts") {
+      value = TandemPuppetParts.Of(game, system);
+    } else if Equals(what, "lies") {
+      value = TandemPuppetParts.Lies(game, system);
     } else if Equals(what, "popup") {
       value = TandemTestPopup.Shown();
     } else if Equals(what, "phone") && Equals(arg, "open") {
@@ -297,6 +309,11 @@ public class TandemTestQuery {
       // V's vehicle state (gamePSMVehicle: 0 on foot, 3 a passenger, 2 and
       // 6 seated combat).
       value = IntToString(TandemAboard.State(game, player));
+    } else if Equals(what, "drawn") {
+      let players = system.PuppetPlayers();
+      if ArraySize(players) > 0 && IsDefined(system.PuppetOf(players[0])) {
+        value = TandemVisibility.IsHidden(game, players[0]) ? "hidden" : "shown";
+      }
     } else if Equals(what, "mounted") {
       let who: ref<GameObject> = player;
       if Equals(arg, "puppet") {
@@ -314,6 +331,8 @@ public class TandemTestQuery {
       if IsDefined(who) {
         value = TandemTestQuery.Mounted(game, who);
       }
+    } else if Equals(what, "arms") {
+      value = TandemArms.Report(system);
     } else if Equals(what, "held") {
       let holder: ref<GameObject> = player;
       if Equals(arg, "puppet") {
@@ -331,6 +350,8 @@ public class TandemTestQuery {
       if IsDefined(holder) {
         value = TandemTestQuery.Held(holder);
       }
+    } else if Equals(what, "clothes") {
+      value = TandemClothesWatch.Query(system, arg);
     } else if Equals(what, "scan") {
       value = TandemSeatHacks.Query(system);
     } else if Equals(what, "weapons") {

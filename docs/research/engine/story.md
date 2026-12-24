@@ -3846,3 +3846,32 @@ their node ran since`. [2.51-offline]
   at the leave an entry it touched; one it did not and new since the join
   is the guest's own game's, kept (`Story.reds` `CheckBaseline`). Without
   the journal's layout every one is held (`vendor pins`). [unverified]
+
+### 13.496 How many of V's lines have a lipsync clip (2026-12-24, 2.51's archives read with `tools/archive`: every scene, the English lipmap and sets; not run)
+
+[2.51-offline]. A line counts once (by its locstring id), when a player
+actor speaks it in a scene outside `…\scenes\versions\` (kept for old
+saves) and the English voice-over maps (`voiceovermap*.json`, base and
+ep1) hold a recording of it; its set is the one `en-us.lipmap` gives for
+the scene and the speaker's voicetag.
+
+- **19,216 voiced lines of V's: 5,051 have a clip** (2,593 both voices',
+  2,073 `f_` only, 385 `m_` only), **14,165 none**: 7,817 in scenes the
+  lipmap has no set of V's for, 6,290 not in their set, 58 in a set no
+  archive holds. With a clip, by path: main quests 1,422 of 6,180, side
+  and minor 1,018 of 5,751, ep1 1,941 of 5,131. V is in first person
+  there: a clip exists where V is seen [inferred].
+- The set a scene names itself (`…\lipsync\en\<scene>\v.anims`,
+  `lipsyncAnimSets`, §13.184's second choice) is in no archive, for any of
+  the unmapped scenes: no lipmap entry, no clip.
+- V's voicetag is 1103967280742240864 in nearly every scene (names
+  `Player`, `V`, `v`); 1851716938809483264 (`V`, `V_Posessed`) and
+  1103967280742240508 (`Player`) in a few. `en-us.lipmap` lists 489 sets of
+  the first; the first of them has 28 clips, the longest 8.1 s.
+- **A thought is marked**: the scene's `scnDialogLineEvent` has
+  `visualStyle` `innerDialog` or `voParams.voExpression`
+  `Vo_Expression_InnerDialog` for about 1,880 of the 21,000 events that say
+  a voiced line of V's; the rest are spoken, on the phone (259), in
+  cyberspace, or barks.
+- Other voice languages: their packs were not on the machine read; their
+  lipmaps not counted. No lipmap lies in the text archives.

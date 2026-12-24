@@ -354,6 +354,13 @@ public abstract class TandemCombat {
     }
   }
 
+  // A proxy's handed shot on the car we drive (combat::NpcShotOnCar).
+  public static func HandedShotOnCar(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
+    let car = hitEvent.target as VehicleObject;
+    let wheels = IsDefined(car) ? TandemWheelsSync.Of(game) : null;
+    return IsDefined(wheels) && wheels.NpcShotOn(car, hitEvent, TandemCombat.System(game), TandemShots.Of(game)) == 1;
+  }
+
   // Guest: a proxy's own hit, dropped (DealDamages). What it hit and how: a
   // proxy's shot at our V that lands is ours (Shots.IsSimulatedHit), never
   // dropped (boss-animals' HMG, 2026-11-29: 283 shots to land, none on our
@@ -807,7 +814,12 @@ public abstract class TandemCombat {
   // here. Any game: a bullet drawn here for someone else's shot
   // (Presence.reds): its shooter's game decided what it hit. Else our V's
   // bullet that hit this after a ricochet: the others draw its bounce.
+  // Nor is one of ours out of our V's way hurt (TandemVisibility.Absent): a
+  // blast's hit; a shot finds none of its shapes.
   public static func DecidedElsewhere(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
+    if IsDefined(hitEvent.target) && TandemVisibility.TakesNoHit(hitEvent) {
+      return true;
+    }
     let shots = TandemShots.Of(game);
     if IsDefined(shots) && shots.SimulatedByGuest(hitEvent) {
       return true;
@@ -1305,6 +1317,13 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
       TandemNative.LogDebug(s"combat: npc hit applied to our V: \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage, health \(had) -> \(left) (a paired grab's blow, type \(EnumInt(hitEvent.attackData.GetAttackType())), \(TandemCombat.PairedBlowOf(game, hitEvent)))");
       return;
     }
+    // An enemy's shot at our V, left to our game, that struck the car we
+    // drive: its damage is dealt here and nowhere else.
+    if TandemCombat.HandedShotOnCar(game, hitEvent) {
+      wrappedMethod(hitEvent);
+      TandemNative.LogDebug(s"combat: an enemy's shot at us hit our car: \(hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health)) damage, health \(TandemCombat.Health(game, hitEvent.target))");
+      return;
+    }
     TandemCombat.DropProxyOwn(game, hitEvent);
     return;
   }
@@ -1472,6 +1491,11 @@ private final func InvulnerabilityCheck(hitEvent: ref<gameHitEvent>, cache: ref<
 @wrapMethod(DamageSystem)
 private final func ProcessPipeline(hitEvent: ref<gameHitEvent>, cache: ref<CacheData>) {
   let game = GetGameInstance();
+  // A body of ours on its way out (TandemEntities.Delete): nobody's any
+  // more, no hit on it is dealt or paid.
+  if IsDefined(hitEvent.target) && TandemWheels.BodyLeaving(hitEvent.target.GetEntityID()) {
+    return;
+  }
   if TandemCombat.DecidedElsewhere(game, hitEvent) {
     return;
   }

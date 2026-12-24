@@ -12,6 +12,7 @@ public abstract class VmStubsLoadedAnew {
 
   public static func TandemNative_SendTimeEffect(abilities: Int32, scale: Float) -> Void {
     TandemVmSetStr("said:time", s"\(abilities) \(RoundF(scale * 100.0))");
+    TandemVmSetInt("said:times", TandemVmGetInt("said:times") + 1);
   }
 
   public static func TandemNative_SendPaused(paused: Bool) -> Void {

@@ -17,7 +17,15 @@ public class TandemPuppet {
   public let bodyOn: Bool;
   // The items its hands put away at their last change (TandemWeapons.Discard).
   public let putAway: array<ItemID>;
+  // The last items its hands held (NoteGiven): one of them on the ground is
+  // a copy it let fall.
+  public let given: array<ItemID>;
   public let lookRetryAt: Float;
+  // Hidden while its clothes come (Dressing.reds), since that time of the
+  // world; and whether it was built in place of another body of its player.
+  public let undressed: Bool;
+  public let undressedAt: Float;
+  public let again: Bool;
   // The looks received for this player that the puppet wears (0: ours, as a
   // stand-in), and the clothes it was given.
   public let appearanceChanges: Int32;
@@ -38,6 +46,12 @@ public class TandemPuppet {
   public let armsCheckAt: Float;
   // The parts we switched off (only those are switched on again).
   public let armsOff: array<CName>;
+  // The arm cyberware in its hand, since when none of its hands was seen,
+  // the looks in a row that found them, and that they are missing, said.
+  public let armsDrawn: TweakDBID;
+  public let armsDrawnAt: Float;
+  public let armsSeen: Int32;
+  public let armsMissing: Bool;
   // Asks refused in a row (the body not there yet): asked again sooner.
   public let armRefused: Int32;
   // (a puppet) how many times a taken ask was looked at again since.
@@ -51,6 +65,20 @@ public class TandemPuppet {
   // The car it is out of for a moment, to be seated in it again
   // (TandemSeats.OutToWait).
   public let outOf: EntityID;
+  // The vehicle we last mounted it in, our last request (1 in, 2 out) while
+  // the engine has not shown it done, and when (TandemSeats.Settle).
+  public let mountedCar: EntityID;
+  // Its body's own mind (TandemSeats.Forget) keeps the mount we took off:
+  // said.
+  public let mindStays: Bool;
+  // On foot since it got out of a seat, until our controller is seen to move
+  // it (TandemPuppetDriving.OnFoot; 0: not watched); when it was handed over
+  // again (0: not).
+  public let footAt: Float;
+  public let footAgain: Float;
+  public let seatFlight: Int32;
+  public let seatFlightAt: Float;
+  public let settleTries: Int32;
   public let seatedSlot: CName;
   public let wantsSeat: Bool;
   // Out of a seat: our movement controller goes back on at this time.
@@ -89,6 +117,10 @@ public class TandemPuppet {
   public let seatMoveUntil: Float;
   public let seatMoveCar: EntityID;
   public let seatMoveSlot: CName;
+  // On the back of a bike (TandemPillion.DriveHold): it holds its rider, or
+  // rests its hands on its thighs when `pillionRider` is false.
+  public let pillionHolds: Bool;
+  public let pillionRider: Bool;
   public let seatMoveOut: Bool;
   public let seatFromFoot: Bool;
   public let hardExitAt: Float;
@@ -137,6 +169,10 @@ public class TandemLeaving {
   public let player: Uint32;
   public let id: EntityID;
   public let car: EntityID;
+  // A mount asked for its body may still land until then (0: none).
+  public let mountUntil: Float;
+  // In which vehicle (a passenger's is not its own car).
+  public let mountedCar: EntityID;
   public let since: Float;
   public let bodyGone: Bool;
   // Left as its session ended: `player` is that session's number, which
@@ -178,6 +214,25 @@ public class TandemSystem extends ScriptableSystem {
   private let m_lastPosition: Vector4;
   private let m_haveLast: Bool;
   public let m_probe: ref<TandemProbe>;
+  // Our V on the back of a bike (TandemPillion.DriveOwn).
+  public let m_pillionHolds: Bool;
+  public let m_pillionRider: Bool;
+  public let m_pillionUnarmed: Bool;
+  public let m_pillionPosed: Bool;
+  // When it began to get on (0: on nobody's), and that it has sat there.
+  public let m_pillionOnAt: Float;
+  public let m_pillionSat: Bool;
+  // When its picture there is said (0: it does not sit yet, -1: said).
+  public let m_pillionEyesAt: Float;
+  // (test, PillionTest.reds) the bike beside our V.
+  public let m_pillionTestBike: EntityID;
+  // The bikes given a back seat (TandemPillion.Give), those that could
+  // not take it, how often a seat could not be taken back, and the last body
+  // there that is no player's.
+  public let m_pillionBikes: array<EntityID>;
+  public let m_pillionRefused: array<EntityID>;
+  public let m_pillionTries: Int32;
+  public let m_pillionStranger: EntityID;
   public let m_bodies: ref<TandemBodies>;
   public let m_joins: array<ref<TandemJoin>>;
   // The players away, their places kept (session.md, "Away"): named when
@@ -192,6 +247,9 @@ public class TandemSystem extends ScriptableSystem {
   // as one or as their V, once DrivePuppets is done with the list.
   private let m_standInPlayers: array<Uint32>;
   private let m_rebuild: array<Uint32>;
+  // Whose body was built again because no seat request would do (TandemSeats.
+  // Settle): once, until one sits or stands right.
+  public let m_seatRebuilt: array<Uint32>;
   // Players shown as Johnny (Elsewhere.reds: playing him in place), their
   // puppet built from Character.TandemJohnny.
   private let m_johnnyPlayers: array<Uint32>;
@@ -216,12 +274,18 @@ public class TandemSystem extends ScriptableSystem {
   // Bodies to delete once they exist (Entities.reds).
   private let m_deleting: array<ref<TandemDeleting>>;
   private let m_deletingSaid: Bool;
+  // Those hidden while they wait for their scene (Entities.reds).
+  private let m_hiding: ref<TandemHiding>;
   // Our own V's vehicle (Aboard.reds): the last it was in and its seat, one
   // whose deletion was put off for it; since when it sits in none, and the
   // steps taken.
   public let m_aboardIn: EntityID;
   public let m_aboardSlot: MountingSlotId;
-  public let m_aboardGoes: EntityID;
+  // (one slot for each gated deletion the plugin serves a frame)
+  private let m_aboardGoes: [EntityID; 4];
+  // The vehicles asked to be deleted, until they are gone (Going): nobody is
+  // seated in one any more, and its wait counts from the first ask.
+  private let m_going: array<ref<TandemDeleting>>;
   public let m_aboardLostAt: Float;
   public let m_aboardLostSteps: Int32;
   public let m_rideCar: EntityID;
@@ -286,8 +350,13 @@ public class TandemSystem extends ScriptableSystem {
   // (test) "npc hostile puppets late": a puppet that comes after the NPC
   // was set up is left to the reports, as in npcs-shoot-puppet 2026-12-21.
   public let m_hostileLate: Bool;
+  // (test) "npc hostile … standing": they hold their position.
+  public let m_hostileStands: Bool;
   // "test reset" (TestReset.reds): one known state before each scenario.
   private let m_testReset: ref<TandemTestReset>;
+  // (test) What a partner's puppet wears, watched (OutfitTest.reds).
+  public let m_clothesWatch: ref<TandemClothesWatch>;
+  public let m_dressWatch: ref<TandemDressWatch>;
   // Our teleports held while the ground streams in (Landing.reds).
   private let m_landing: ref<TandemLanding>;
   // The test pilot (Pilot.reds): our V played by tools/pilot.
@@ -635,6 +704,7 @@ public class TandemSystem extends ScriptableSystem {
     ArrayClear(this.m_refusedDrivers);
     this.m_bodies = new TandemBodies();
     this.m_bodies.Start(this.GetGameInstance());
+    TandemPillion.SessionStarts(this);
     this.m_world = new TandemWorld();
     this.m_world.Start(this.GetGameInstance());
     this.m_pause = new TandemPause();
@@ -714,6 +784,8 @@ public class TandemSystem extends ScriptableSystem {
     this.m_attached = false;
     // The world goes, and Codeware's bodies with it.
     ArrayClear(this.m_deleting);
+    this.Hiding().Forget();
+    ArrayClear(this.m_going);
     TandemAboard.Forget(this);
     TandemWheels.ForgetDisposals();
     this.m_tickGen += 1;
@@ -727,6 +799,12 @@ public class TandemSystem extends ScriptableSystem {
     }
     TandemNative.Log("left the game");
     this.EndSession(false);
+    // The bodies it just handed over go with their world as well, and the
+    // vehicles it put off for whoever sat in them.
+    ArrayClear(this.m_deleting);
+    ArrayClear(this.m_going);
+    TandemAboard.Forget(this);
+    TandemWheels.ForgetDisposals();
   }
 
   // Out of the session, its puppets, proxies and borrowed state with it.
@@ -740,6 +818,7 @@ public class TandemSystem extends ScriptableSystem {
     // The thread probe's findings of this session, in the log.
     TandemNative.ThreadsReport();
     TandemNative.PoseSource(null);
+    TandemPillion.Forget(this);
     // Guest: every device the session changed, back as our own save had it
     // (before the plugin stops: nothing of this goes to anyone).
     let devices = TandemDevices.Get(this.GetGameInstance());
@@ -753,6 +832,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_travel.WorldStill("");
     }
     this.RemoveAllPuppets();
+    TandemPillion.TakeBack(this, worldStays);
     this.ForgetCarOwners();
     this.EndStreet();
     // The street's proxies someone sat in, kept for reuse until now: ours to
@@ -839,6 +919,9 @@ public class TandemSystem extends ScriptableSystem {
       this.m_elsewhere.Stop();
       this.m_elsewhere = null;
     }
+    // (Whoever is still out of our V's way would stay so in the world that
+    // stays: npc-absent-armed, 2026-12-24, left through the co-op menu.)
+    TandemVisibility.Leave(this.m_visibility, worldStays);
     this.m_visibility = null;
     if IsDefined(this.m_travel) {
       this.m_travel.Stop();
@@ -1380,6 +1463,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     if !this.m_inGame {
       TandemNative.PoseSource(null);
+      TandemPillion.Forget(this);
     }
   }
 
@@ -1547,7 +1631,7 @@ public class TandemSystem extends ScriptableSystem {
   private func WorldHeld() -> Bool {
     let game = this.GetGameInstance();
     let handler = GameInstance.GetSystemRequestsHandler();
-    return (IsDefined(handler) && handler.IsGamePaused()) || TandemDialogue.MenuOpen(game) || TandemSystem.PopupShown(game);
+    return (IsDefined(handler) && handler.IsGamePaused()) || TandemDialogue.MenuOpen(game) || TandemSystem.PopupShown(game) || TandemTime.ScanSlows(game);
   }
 
   // A tutorial popup up (UIGameData.Popup_IsShown, the game's own), or its
@@ -1768,6 +1852,7 @@ public class TandemSystem extends ScriptableSystem {
     this.DrainStreamed();
     TandemAboard.Tick(this);
     this.TickDeleting();
+    this.Hiding().Tick(this.GetGameInstance(), this.Now());
     if this.m_askedWatched {
       this.BodiesWaiting();
     }
@@ -1895,6 +1980,8 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_bodies) {
       this.m_bodies.Tick();
     }
+    TandemPillion.DriveSeats(this);
+    TandemPillion.DriveOwn(this);
     TandemNative.PerfMark(8);
     this.HandleEvents();
     this.SpawnJoined();
@@ -2001,8 +2088,8 @@ public class TandemSystem extends ScriptableSystem {
     // world runs and we are in a session. (It ran from the plugin's
     // per-frame call before: the game crashed there loading a save and froze
     // right after "playing", 2026-11-18.)
-    if IsDefined(this.m_time) && this.m_playing && this.m_you != 0u {
-      this.m_time.Update();
+    if IsDefined(this.m_time) {
+      this.m_time.Frame(this.m_playing && this.m_you != 0u);
     }
     // Other mods (Mods.reds): what our game shows otherwise, said.
     if this.m_playing {
@@ -2062,6 +2149,12 @@ public class TandemSystem extends ScriptableSystem {
     TandemNative.PerfMark(25);
     if IsDefined(this.m_testReset) {
       this.m_testReset.Tick(this.Now());
+    }
+    if IsDefined(this.m_clothesWatch) {
+      this.m_clothesWatch.Tick(this.Now());
+    }
+    if IsDefined(this.m_dressWatch) {
+      this.m_dressWatch.Tick(this);
     }
     TandemNative.PerfMark(26);
     this.Landing().CheckFall(this.GetGameInstance(), this.Now());
@@ -2447,6 +2540,20 @@ public class TandemSystem extends ScriptableSystem {
     return IsDefined(this.m_npcs) && this.m_you != 0u ? this.m_npcs.NpcOf(id) : 0u;
   }
 
+  // Whose game runs that NPC: a live proxy's owner's, ours for any other of
+  // our world, shared yet or not. 0: a V's puppet (an NPCPuppet too), a
+  // proxy whose NPC is dead.
+  public func NpcRunBy(id: EntityID) -> Uint32 {
+    if !IsDefined(this.m_npcs) || this.m_you == 0u || this.PlayerOfPuppet(id) != 0u {
+      return 0u;
+    }
+    if this.m_npcs.IsProxyEntity(id) {
+      let npc = this.m_npcs.NpcOfProxy(id);
+      return npc != 0u ? TandemRegions.OwnerOf(npc) : 0u;
+    }
+    return this.m_you;
+  }
+
   // Guest: a hit of the host's NPC on our V, run by our damage system.
   public func IsForwardedHit(hit: ref<gameHitEvent>) -> Bool {
     return IsDefined(this.m_npcs) && this.m_npcs.IsForwarded(hit);
@@ -2546,6 +2653,7 @@ public class TandemSystem extends ScriptableSystem {
     ArrayClear(this.m_testPairNpc);
     ArrayClear(this.m_testPairBody);
     this.m_hostileLate = false;
+    this.m_hostileStands = false;
     this.m_hostileReports = 0;
     for test in this.m_proxyTests {
       TandemEntities.Delete(test.id);
@@ -3418,8 +3526,12 @@ public class TandemSystem extends ScriptableSystem {
         old.car = none;
       }
     }
+    let before = ArraySize(this.m_puppets);
     this.RemovePuppet(player);
+    let again = ArraySize(this.m_puppets) < before;
     let game = this.GetGameInstance();
+    // So did the wait for its clothes (Dressing.reds).
+    TandemVisibility.Show(game, player, n"undressed", 0.0);
     // An arrival's hide belonged to the old body (its fade-in time with it).
     TandemVisibility.Show(game, player, n"arrival", 0.0);
     // So did its wait for a pose of the seat (TandemSeats.HideLate): the new
@@ -3475,6 +3587,7 @@ public class TandemSystem extends ScriptableSystem {
     // parked, TandemSeats.Reseat.)
     puppet.car = keptCar;
     puppet.carRecord = keptRecord;
+    puppet.again = again;
     puppet.carOurs = GameInstance.GetDynamicEntitySystem().IsManaged(keptCar);
     if EntityID.IsDefined(keptCar) {
       TandemNative.Log(s"player \(player): the new body keeps the copy of their car");
@@ -3661,6 +3774,7 @@ public class TandemSystem extends ScriptableSystem {
     if Equals(localMale, puppet.body == 2) {
       puppet.worn = TandemOutfit.Shown(GetPlayer(game));
       let on = TandemOutfit.WearPreview(entity as GameObject, puppet.worn);
+      TandemDressing.Begin(this, puppet, false);
       TandemNative.Log(s"player \(puppet.player): no look received, wearing our clothes (\(on))");
     }
   }
@@ -3701,6 +3815,13 @@ public class TandemSystem extends ScriptableSystem {
       TandemNative.Log(s"player \(wearer): plays as Johnny: his body");
     } else {
       TandemNative.Log(s"player \(wearer): is V again: their body");
+    }
+  }
+
+  // This player's puppet built again on the next tick (Rebuild).
+  public func AskRebuild(player: Uint32) -> Void {
+    if !ArrayContains(this.m_rebuild, player) {
+      ArrayPush(this.m_rebuild, player);
     }
   }
 
@@ -3864,6 +3985,9 @@ public class TandemSystem extends ScriptableSystem {
           TandemNative.Log(s"npc hostile: attitude to our V \(toV), neutral again (to the puppets only)");
         }
       }
+      if IsDefined(npc) && this.m_hostileStands && (report || !ArrayContains(this.m_testHostile, id)) {
+        TandemWorldCommands.HoldStill(npc);
+      }
       if IsDefined(npc) && !ArrayContains(this.m_testHostile, id) {
         ArrayPush(this.m_testHostile, id);
         let agent = npc.GetAttitudeAgent();
@@ -3935,8 +4059,8 @@ public class TandemSystem extends ScriptableSystem {
       return;
     }
     puppet.heldChanges = TandemNative.RemoteHeldChanges(puppet.player);
-    let right = TandemNative.RemoteHeld(puppet.player, false);
-    let left = TandemNative.RemoteHeld(puppet.player, true);
+    let right = this.HandOf(puppet.player, false);
+    let left = this.HandOf(puppet.player, true);
     if !again && puppet.armCheckAt > 0.0 && right == puppet.askedRight && left == puppet.askedLeft {
       TandemNative.LogDebug(s"player \(puppet.player): holds the same again, still spawning");
       return;
@@ -3962,6 +4086,78 @@ public class TandemSystem extends ScriptableSystem {
     }
     puppet.dual = dual;
     TandemWeapons.DualWield(entity, dual);
+  }
+
+  // What a puppet's hand holds: its player's, but nothing while it lies in
+  // our workspot (Revive.reds): it let its gun fall there, a copy anyone
+  // could take (revive-game, 2026-12-24).
+  private func HandOf(player: Uint32, left: Bool) -> TweakDBID {
+    if IsDefined(this.m_revive) && this.m_revive.LiesInOurSpot(player) {
+      return TDBID.None();
+    }
+    return TandemNative.RemoteHeld(player, left);
+  }
+
+  // What the puppets' hands hold now, kept to know it on the ground (the loot
+  // watch, four times a second).
+  public func NoteGiven() -> Void {
+    for puppet in this.m_puppets {
+      let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
+      if IsDefined(body) {
+        puppet.given = TandemWeapons.AddGiven(puppet.given, TandemWeapons.HeldItem(body, t"AttachmentSlots.WeaponRight"));
+        puppet.given = TandemWeapons.AddGiven(puppet.given, TandemWeapons.HeldItem(body, t"AttachmentSlots.WeaponLeft"));
+      }
+    }
+  }
+
+  // Whose puppet was given this very item (0: nobody's).
+  public func GivenTo(item: ItemID) -> Uint32 {
+    for puppet in this.m_puppets {
+      if TandemWeapons.WasGiven(puppet.given, item) {
+        return puppet.player;
+      }
+    }
+    return 0u;
+  }
+
+  // The seeds of the guns of this record given to puppets, for the log
+  // ("": none).
+  public func GivenSeeds(record: TweakDBID) -> String {
+    let seeds = "";
+    for puppet in this.m_puppets {
+      for item in puppet.given {
+        if ItemID.GetTDBID(item) == record {
+          seeds += s" \(ItemID.GetRngSeed(item))";
+        }
+      }
+    }
+    return seeds;
+  }
+
+  // (test) The first puppet with something in its right hand drops it, as the
+  // game makes a body drop its weapon.
+  public func DropPuppetGun() -> String {
+    for puppet in this.m_puppets {
+      let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as ScriptedPuppet;
+      if IsDefined(body) {
+        let item = TandemWeapons.HeldItem(body, t"AttachmentSlots.WeaponRight");
+        if ItemID.IsValid(item) {
+          body.DropWeapons();
+          return s"player \(puppet.player)'s puppet, \(TandemNames.Of(ItemID.GetTDBID(item))) seed \(ItemID.GetRngSeed(item))";
+        }
+      }
+    }
+    return "no puppet holds anything";
+  }
+
+  // Its hands asked again now: it lies down in our workspot, or no longer
+  // (Revive.reds LiesInOurs).
+  public func RearmPlayer(player: Uint32) -> Void {
+    for puppet in this.m_puppets {
+      if puppet.player == player {
+        this.Rearm(puppet, true);
+      }
+    }
   }
 
   // A puppet's hand was used for something else (a grenade's copy thrown
@@ -4029,6 +4225,7 @@ public class TandemSystem extends ScriptableSystem {
         if puppet.player == shot.player {
           let entity = entities.GetEntity(puppet.id) as GameObject;
           if IsDefined(entity) {
+            TandemDressing.Needed(this, shot.player);
             TandemWeapons.Fire(entity, shot.left, shot.effect);
             if IsDefined(this.m_presence) {
               this.m_presence.Fired(shot.player, entity, shot.left, shot.effect, EngineTime.ToFloat(GameInstance.GetEngineTime(this.GetGameInstance())));
@@ -4066,6 +4263,7 @@ public class TandemSystem extends ScriptableSystem {
       }
       return;
     }
+    let had = puppet.bodyOn;
     let keys = TandemNative.ApplyRemoteLook(entity, puppet.player);
     if keys == -2 {
       // Another look than the one this body wears (their hair after a
@@ -4087,10 +4285,10 @@ public class TandemSystem extends ScriptableSystem {
       this.StandIn(puppet, entity, "their look has no body");
     }
     if !TandemOutfit.Same(items, puppet.worn) {
-      TandemOutfit.TakeOff(entity, puppet.worn);
+      TandemOutfit.Change(entity, puppet.worn, items);
       puppet.worn = items;
-      TandemOutfit.WearPreview(entity, items);
     }
+    TandemDressing.Begin(this, puppet, had);
     TandemNative.Log(s"player \(puppet.player): their look (\(keys) keys scheduled, \(ArraySize(items)) clothes)");
   }
 
@@ -4216,6 +4414,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     ArrayRemove(this.m_standInPlayers, player);
     ArrayRemove(this.m_johnnyPlayers, player);
+    ArrayRemove(this.m_seatRebuilt, player);
   }
 
   private func RemovePuppet(player: Uint32) -> Void {
@@ -4254,9 +4453,8 @@ public class TandemSystem extends ScriptableSystem {
       this.m_attitudes.Release(puppet.player);
     }
     let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
-    if EntityID.IsDefined(puppet.seatedIn) && IsDefined(body) {
-      TandemVehicles.Unseat(game, body, puppet.seatedIn, puppet.seatedSlot);
-    }
+    // By the engine's word, not ours: it may sit in a car it had got out of.
+    TandemSeats.OutOfAny(game, puppet.id);
     // Our own V riding in their car: its driver is gone (it may have
     // vanished without a word) and the copy will never move again. Out of
     // it at once, where it stands.
@@ -4273,6 +4471,9 @@ public class TandemSystem extends ScriptableSystem {
     leaving.id = puppet.id;
     leaving.car = puppet.car;
     leaving.since = this.Now();
+    // Its mount still on its way: waited for, not deleted under it.
+    leaving.mountUntil = puppet.seatFlight == 1 ? this.Now() + 1.0 : 0.0;
+    leaving.mountedCar = puppet.mountedCar;
     ArrayPush(this.m_leaving, leaving);
     TandemNative.Log(s"player \(puppet.player): leaving (seated \(EntityID.IsDefined(puppet.seatedIn)), car \(EntityID.IsDefined(puppet.car)))");
   }
@@ -4285,10 +4486,10 @@ public class TandemSystem extends ScriptableSystem {
         return;
       }
     }
-    let deleting = new TandemDeleting();
-    deleting.id = id;
-    deleting.since = this.Now();
-    ArrayPush(this.m_deleting, deleting);
+    // (marked as going, whoever asks: a vehicle refused at its last moment
+    // too, which waits on from its first ask)
+    this.NoteGoing(id);
+    ArrayPush(this.m_deleting, this.Going(id));
     if !this.m_deletingSaid {
       this.m_deletingSaid = true;
       TandemNative.Log(s"entities: body \(EntityID.ToDebugString(id)) deleted before it exists or with a teleport of ours queued: deleted when it can (said once; the others in debug)");
@@ -4342,6 +4543,93 @@ public class TandemSystem extends ScriptableSystem {
   // (docs/architecture/vehicles.md, "How a copy is moved"; the moves
   // themselves: VehicleMoves.reds)
 
+  private func Hiding() -> ref<TandemHiding> {
+    if !IsDefined(this.m_hiding) {
+      this.m_hiding = new TandemHiding();
+    }
+    return this.m_hiding;
+  }
+
+  // The plugin's frame: a vehicle's deletion refused at its last moment
+  // (TandemEntities.DeleteNow), for the tick. No array is resized: the plugin
+  // serves four a frame at most (wheels_natives.cpp kGatedPerFrame), and each
+  // tick empties the slots. (Here, not in Aboard.reds: the game's scripts
+  // write a fixed array's element in their own object alone.)
+  public func Refused(vehicle: EntityID) -> Void {
+    let i = 0;
+    while i < 4 {
+      if !EntityID.IsDefined(this.m_aboardGoes[i]) || this.m_aboardGoes[i] == vehicle {
+        this.m_aboardGoes[i] = vehicle;
+        return;
+      }
+      i += 1;
+    }
+    TandemDegraded.Fallback("car left behind", "more than four vehicles refused at their last moment between two ticks: one stays");
+  }
+
+  // This vehicle was asked to be deleted, and is not gone yet (none: it was
+  // not).
+  public func Going(id: EntityID) -> ref<TandemDeleting> {
+    for going in this.m_going {
+      if going.id == id {
+        return going;
+      }
+    }
+    return null;
+  }
+
+  private func WaitsToGo(id: EntityID) -> Bool {
+    for deleting in this.m_deleting {
+      if deleting.id == id {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public func NoteGoing(id: EntityID) -> Void {
+    if IsDefined(this.Going(id)) {
+      return;
+    }
+    let going = new TandemDeleting();
+    going.id = id;
+    going.since = this.Now();
+    ArrayPush(this.m_going, going);
+  }
+
+  // Each tick: the refused ones asked again first, then the marks of those
+  // that go no more taken off.
+  public func AskRefusedAgain() -> Void {
+    let i = 0;
+    while i < 4 {
+      if EntityID.IsDefined(this.m_aboardGoes[i]) {
+        this.DeleteLater(this.m_aboardGoes[i]);
+        this.m_aboardGoes[i] = EntityID.FromHash(0ul);
+      }
+      i += 1;
+    }
+    let gone = ArraySize(this.m_going) - 1;
+    while gone >= 0 {
+      let going = this.m_going[gone];
+      // Given up by the plugin (its scene refused it 600 times, said there):
+      // it stays, and may be sat in again. For 30 ticks nobody's: between the
+      // plugin's hands and a list of ours it is in neither for a moment.
+      going.nobodys = this.WaitsToGo(going.id) || TandemWheels.VehicleWaits(going.id) ? 0 : going.nobodys + 1;
+      if going.nobodys > 30 || !GameInstance.GetDynamicEntitySystem().IsManaged(going.id) {
+        ArrayErase(this.m_going, gone);
+      }
+      gone -= 1;
+    }
+  }
+
+  public func ForgetRefused() -> Void {
+    let i = 0;
+    while i < 4 {
+      this.m_aboardGoes[i] = EntityID.FromHash(0ul);
+      i += 1;
+    }
+  }
+
   private func TickDeleting() -> Void {
     if ArraySize(this.m_deleting) == 0 {
       return;
@@ -4355,7 +4643,7 @@ public class TandemSystem extends ScriptableSystem {
       } else if !entities.IsManaged(deleting.id) {
         TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(deleting.id)) never came (no stub)");
       } else if entities.IsSpawned(deleting.id) && TandemEntities.DeleteGated(deleting.id) {
-        TandemNative.LogDebug(s"entities: vehicle \(EntityID.ToDebugString(deleting.id)) handed to the gated deletion \(now - deleting.since) s after it was asked");
+        TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(deleting.id)) handed to the gated deletion \(now - deleting.since) s after it was asked");
       } else if (entities.IsSpawned(deleting.id) && !TandemWheels.TeleportPending(deleting.id) && !TandemEntities.GateFull(deleting.id)) || (!entities.IsSpawned(deleting.id) && now - deleting.since > TandemEntities.WaitLimit()) {
         TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(deleting.id)) deleted \(now - deleting.since) s after it was asked");
         entities.DeleteEntity(deleting.id);
@@ -4377,7 +4665,7 @@ public class TandemSystem extends ScriptableSystem {
     let kept: array<ref<TandemLeaving>>;
     for leaving in this.m_leaving {
       if !leaving.bodyGone {
-        if GameInstance.GetMountingFacility(game).IsMountedToAnything(leaving.id) && this.Now() - leaving.since < 2.0 {
+        if TandemSeats.LeavesSeat(game, leaving, this.Now()) {
           ArrayPush(kept, leaving);
         } else {
           TandemNative.Log(s"player \(leaving.player): deleting the body");
@@ -4418,7 +4706,7 @@ public class TandemSystem extends ScriptableSystem {
       if EntityID.IsDefined(puppet.seatedIn) && puppet.seatedIn == car && !stays {
         let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
         if IsDefined(body) {
-          TandemVehicles.Unseat(game, body, car, puppet.seatedSlot);
+          TandemSeats.Dismount(this, puppet, body, car, puppet.seatedSlot);
         }
         puppet.seatedIn = none;
         puppet.controlled = false;
@@ -4433,6 +4721,7 @@ public class TandemSystem extends ScriptableSystem {
       this.Leave(puppet);
     }
     ArrayClear(this.m_puppets);
+    ArrayClear(this.m_seatRebuilt);
   }
 
   // The session is over, its player numbers with it: the next session may

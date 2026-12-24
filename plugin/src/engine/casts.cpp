@@ -39,6 +39,7 @@
 #include "../log.hpp"
 #include "access.hpp"
 #include "casts.hpp"
+#include "guarded.hpp"
 
 #include <RED4ext/RTTISystem.hpp>
 #include <RED4ext/RTTITypes.hpp>
@@ -178,16 +179,6 @@ const CClass *HandleInner(const RED4ext::CProperty *param) {
   if (!type || type->GetType() != RED4ext::rtti::ERTTIType::Class)
     return nullptr;
   return static_cast<const CClass *>(type);
-}
-
-// No C++ objects with destructors in a __try function.
-bool CopyOut(const void *from, void *to, std::size_t size) {
-  __try {
-    std::memcpy(to, from, size);
-    return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
 }
 
 int Nibble(char c) {

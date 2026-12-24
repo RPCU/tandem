@@ -21,6 +21,7 @@
 
 #include "../log.hpp"
 #include "access.hpp"
+#include "guarded.hpp"
 #include "physics.hpp"
 
 #include <windows.h>
@@ -102,9 +103,8 @@ bool CodeMatches(const Code &code) {
 std::uintptr_t g_system = 0; // the global's address (0: watch off)
 
 // The fullest live queue's count, or -1 when something could not be read.
-// No C++ objects with destructors in a __try function.
 std::int32_t ReadBacklog(std::uintptr_t global) {
-  __try {
+  return Guarded<std::int32_t>(-1, [&]() -> std::int32_t {
     const auto system = *reinterpret_cast<const std::uintptr_t *>(global);
     if (!system)
       return 0; // no world yet
@@ -127,9 +127,7 @@ std::int32_t ReadBacklog(std::uintptr_t global) {
         most = count;
     }
     return most > 0x7FFFFFFF ? 0x7FFFFFFF : static_cast<std::int32_t>(most);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return -1;
-  }
+  });
 }
 } // namespace
 

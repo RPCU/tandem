@@ -70,6 +70,16 @@ public class TandemSceneHeld {
   }
 }
 
+// A weapon a scene put in a hand and took out of it, to leave that body's
+// inventory a second later: at the change itself it is still leaving the
+// slot (TandemWeapons.Discard).
+public class TandemScenePutDown {
+  public let on: EntityID;
+  public let item: ItemID;
+  public let npc: Bool;
+  public let since: Float;
+}
+
 // Guest: something the host's scene set down that nobody holds, spawned
 // here from the same template.
 public class TandemScenePlaced {
@@ -122,6 +132,7 @@ public class TandemScenes {
   private let m_voices: array<ref<TandemSceneVoice>>;
   private let m_held: array<ref<TandemSceneHeld>>;
   private let m_placed: array<ref<TandemScenePlaced>>;
+  private let m_putDown: array<ref<TandemScenePutDown>>;
   // Guest: the host's fade over the watch camera's picture (SceneLook.reds).
   private let m_fade: ref<TandemSceneFade>;
 
@@ -671,9 +682,40 @@ public class TandemScenes {
     let body = GameInstance.FindEntityByID(this.m_game, held.on) as GameObject;
     let slot = this.HandSlot(held.left);
     if IsDefined(body) && Equals(TandemWeapons.Held(body, slot), held.record) {
+      let down = new TandemScenePutDown();
+      down.on = held.on;
+      down.item = TandemWeapons.HeldItem(body, slot);
+      down.npc = held.npc != 0u;
+      ArrayPush(this.m_putDown, down);
       TandemWeapons.Hold(body, slot, TDBID.None());
-      GameInstance.GetTransactionSystem(this.m_game).RemoveItem(body, ItemID.FromTDBID(held.record), 1);
     }
+  }
+
+  // What scenes put down, out of its body's inventory a second after. An
+  // NPC's proxy keeps the last of its record (its own gun, if the scene
+  // found it in its hand).
+  private func DropPutDown(now: Float) -> Void {
+    if ArraySize(this.m_putDown) == 0 {
+      return;
+    }
+    let kept: array<ref<TandemScenePutDown>>;
+    for down in this.m_putDown {
+      if down.since == 0.0 {
+        down.since = now;
+      }
+      if now - down.since < 1.0 {
+        ArrayPush(kept, down);
+      } else {
+        let body = GameInstance.FindEntityByID(this.m_game, down.on) as GameObject;
+        if IsDefined(body) {
+          let away: array<ItemID>;
+          let last: array<ItemID>;
+          ArrayPush(away, down.item);
+          TandemWeapons.Discard(body, away, down.npc, last);
+        }
+      }
+    }
+    this.m_putDown = kept;
   }
 
   // A prop set down by the host's scene: spawned from its template there,
@@ -938,6 +980,7 @@ public class TandemScenes {
     }
     ArrayClear(this.m_voices);
     this.End();
+    ArrayClear(this.m_putDown);
     // (No tick of ours after the session to wait for its blend.)
     this.DeleteOldCamera(true);
     TandemStory.ActorsClear();
@@ -963,6 +1006,7 @@ public class TandemScenes {
 
   public func GuestTick(now: Float) -> Void {
     this.DeleteOldCamera();
+    this.DropPutDown(now);
     if this.m_mode == 0 || now - this.m_lastTick < 0.2 {
       return;
     }
@@ -1065,13 +1109,11 @@ public class TandemScenes {
     // A V's line in the recording of that V's voice tone, not of ours.
     let gendered = data.isPlayer && TandemStory.VoiceGender(voice, this.VoiceOf(event.player));
     speaker.QueueEvent(voice);
-    if data.isPlayer && TandemStory.LipsyncHasClip(event.flags) {
+    if data.isPlayer {
       // A V's mouth: the line's own clip on its puppet's face, as its scene
-      // plays it (docs/architecture/fpp-poses.md, "V's face"); the plugin
-      // says v lipsync when it cannot.
-      TandemStory.LipsyncSpeak(speaker, event.line, event.player, false, this.VoiceOf(event.player), event.duration, TandemVoiceLanguage(this.m_game));
-    } else if data.isPlayer {
-      TandemNative.LogDebug(s"scene: player \(event.player)'s line is its bark: no scene holds its clip");
+      // plays it (docs/architecture/fpp-poses.md, "V's face"); a bark, or a
+      // line the plugin has no clip for: a plain movement as long as it lasts.
+      TandemStory.LipsyncSpeak(speaker, event.line, event.player, false, TandemStory.LipsyncHasClip(event.flags), this.VoiceOf(event.player), event.duration, Cast<Float>(event.index) / 1000.0, TandemVoiceLanguage(this.m_game));
     }
     let spoken = new TandemSceneVoice();
     spoken.line = event.line;

@@ -121,6 +121,11 @@ tasks:
     cmds:
       - python3 tools/check-natives.py
 
+  guards:check:
+    desc: "The plugin's guards against a fault: none outside engine/guarded.hpp; each has its handler in the DLL (-- DLL PDB)"
+    cmds:
+      - python3 tools/guards-check.py {{.CLI_ARGS}}
+
   engine:check:
     desc: "The plugin's startup checks (code bytes, digests, class sizes, vtable slots, hashes) against the exe in .cache/re; the 2.50 functions 2.51 inlined, emulated (sources only without the exe; -- --list)"
     cmds:
@@ -153,6 +158,11 @@ tasks:
     desc: "Compile scripts/tandem as the game does (its redscript, bundle and other mods' scripts); task scripts:check -- DIR for another copy"
     cmds:
       - GAME_HOST="{{.GAME_HOST}}" GAME_DIR="{{.GAME_DIR}}" tools/scripts-check.sh {{.CLI_ARGS}}
+
+  workspots:check:
+    desc: "No workspot our code puts a body in carries a status effect (a corpse's stripped a partner)"
+    cmds:
+      - python3 tools/check-workspots.py
 
   bounds:check:
     desc: "Every list and text of a protocol message has its bound in proto::Decode"
@@ -195,6 +205,17 @@ tasks:
     cmds:
       - tools/bench-lib.sh fetch
       - tools/scripts-test.sh {{.CLI_ARGS | default "TandemVmTestReal"}}
+
+  hooks:check:
+    desc: "Every hook of the plugin in the engine says what it does without a session (`// alone:` above it; -- --list)"
+    cmds:
+      - python3 tools/check-hooks-alone.py {{.CLI_ARGS}}
+      - tests/tools_scripts_solo.sh
+
+  scripts:solo:
+    desc: "Alone, the game is the game's own: what our scripts do to the world with no session, every wrap and callback, on the plugin's own code, no game (-- PLACE-PART to pick; the plugin's Linux build comes from CI)"
+    cmds:
+      - python3 tools/scripts-solo.py {{.CLI_ARGS}}
 
   scripts:cost:
     desc: "What a busy street's tick costs our scripts, counted in redscript-vm, against tests/scripts/cost.tsv (-- write: keep the new counts; -- show: the heaviest functions; -- callers: who makes each call)"
@@ -423,6 +444,7 @@ tasks:
       - task: natives:check
       - task: engine:check
       - task: bounds:check
+      - task: workspots:check
       - task: strings:check
       - task: menu:check
       - task: threads:check

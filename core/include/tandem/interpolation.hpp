@@ -104,6 +104,8 @@ public:
   void FloorDelay(std::uint64_t us) { m_floorUs = us; }
   TrackStats Stats() const;
   bool Empty() const { return m_samples.empty(); }
+  // Its newest state's stamp (0: none).
+  std::uint64_t NewestUs() const { return m_samples.empty() ? 0 : m_samples.back().timeUs; }
 
 private:
   struct Sample {

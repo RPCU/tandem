@@ -7,6 +7,7 @@
 
 #include "../log.hpp"
 #include "access.hpp"
+#include "guarded.hpp"
 #include "poses.hpp"
 
 #include <RED4ext/RTTISystem.hpp>
@@ -54,15 +55,13 @@ std::uint64_t PathAt(const std::uint8_t *at) {
 }
 
 bool IsA(const void *object, RED4ext::CClass *type) {
-  __try {
+  return Guarded<bool>(false, [&] {
     auto *found = static_cast<RED4ext::ISerializable *>(const_cast<void *>(object))->GetType();
     return found && type && found->IsA(type);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
-// ---- guarded reads (no C++ objects with destructors in __try functions) ----
+// ---- guarded reads (guarded.hpp) ----
 
 constexpr std::uint32_t kMaxRigs = 32;
 struct Rigs {
@@ -71,7 +70,7 @@ struct Rigs {
 };
 
 bool ReadWorkspot(const std::uint8_t *resource, const Layout &l, Rigs &out) {
-  __try {
+  return Guarded<bool>(false, [&] {
     // A handle: the instance at +0.
     const auto *tree = *reinterpret_cast<const std::uint8_t *const *>(resource + l.workspotTree);
     if (!tree)
@@ -93,13 +92,11 @@ bool ReadWorkspot(const std::uint8_t *resource, const Layout &l, Rigs &out) {
         out.hashes[out.count++] = rig;
     }
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 bool ReadScene(const std::uint8_t *resource, const Layout &l, Rigs &out) {
-  __try {
+  return Guarded<bool>(false, [&] {
     const auto actors = ArrayAt(resource + l.playerActors);
     const auto sets = ArrayAt(resource + l.refs + l.cinematicSets);
     if (actors.size > kMaxItems || sets.size > 4096 || (actors.size && !actors.entries) ||
@@ -119,18 +116,14 @@ bool ReadScene(const std::uint8_t *resource, const Layout &l, Rigs &out) {
       }
     }
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 bool ReadPath(const std::uint8_t *object, std::uint32_t offset, std::uint64_t &out) {
-  __try {
+  return Guarded<bool>(false, [&] {
     out = PathAt(object + offset);
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 std::vector<std::uint64_t> Unique(const Rigs &rigs) {

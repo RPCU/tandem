@@ -12,8 +12,10 @@
 #include <RED4ext/Scripting/Natives/entIComponent.hpp>
 #include <RED4ext/Scripting/Natives/entIPlacedComponent.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <windows.h>
 
 namespace tandem::plugin::engine {
 namespace {
@@ -66,6 +68,7 @@ struct ControllerHead {
   RED4ext::move::Component *component; // 10
 };
 
+// alone: nothing: only a body registered as a puppet is asked for, and there is none.
 void DetourSetAnimation(void *controller, AnimationData &data) {
   static std::atomic_bool s_logged{false};
   if (!s_logged.exchange(true))
@@ -100,6 +103,7 @@ void DetourSetAnimation(void *controller, AnimationData &data) {
 // a priority (a synced animation's, a workspot's, if they carry one) still takes the slot, said.
 // Any thread: reads the slot, our controller and the puppet slots, takes no lock across the
 // engine's call, logs after.
+// alone: nothing: it refuses only where our own controller holds the body.
 void DetourAttach(RED4ext::move::Component *move, void *incoming) {
   if (g_movementOn.load(std::memory_order_relaxed) && move && incoming) {
     const auto *current = *reinterpret_cast<ControllerHead *const *>(
@@ -197,18 +201,50 @@ bool CheckMovement() {
   return g_movementOn;
 }
 
+namespace {
+RED4ext::move::Component *MoveComponentOf(const RED4ext::Handle<RED4ext::ent::Entity> &entity) {
+  auto *moveClass = RED4ext::CRTTISystem::Get()->GetClass("moveComponent");
+  for (const auto &component : entity->components)
+    if (component && component->GetType()->IsA(moveClass))
+      return reinterpret_cast<RED4ext::move::Component *>(component.instance);
+  return nullptr;
+}
+
+// A copy that says no where the memory is gone, instead of a fault. (Asked of
+// the system, not a __try: clang documents plain loads inside one as not
+// surely covered without /EHa, which we do not build with; not measured.)
+template <class T> bool ReadOwn(const void *from, T &to) {
+  SIZE_T done = 0;
+  return ReadProcessMemory(GetCurrentProcess(), from, &to, sizeof to, &done) && done == sizeof to;
+}
+} // namespace
+
+std::int32_t BodyDriver(const RED4ext::Handle<RED4ext::ent::Entity> &entity) {
+  if (!g_movementOn.load(std::memory_order_relaxed) || !entity)
+    return 1;
+  const auto *move = MoveComponentOf(entity);
+  if (!move)
+    return 1;
+  // (The workspot manager's update may run beside the script tick, re.md
+  // §13.229: whether it swaps a controller there is not known.)
+  const std::uint8_t *head = nullptr;
+  std::uint32_t type = 0;
+  if (!ReadOwn(reinterpret_cast<const std::uint8_t *>(move) + kMoveControllerSlot, head))
+    return 1;
+  if (!head)
+    return 0;
+  if (!ReadOwn(head + __builtin_offsetof(ControllerHead, type), type))
+    return 1;
+  return type == PuppetController::kType
+             ? 1
+             : 2 + static_cast<std::int32_t>(std::min<std::uint32_t>(type, 1000));
+}
+
 bool AttachController(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::Entity> &entity) {
   if (!g_movementOn.load(std::memory_order_relaxed) || !entity)
     return false;
 
-  auto *moveClass = RED4ext::CRTTISystem::Get()->GetClass("moveComponent");
-  RED4ext::move::Component *move = nullptr;
-  for (const auto &component : entity->components) {
-    if (component && component->GetType()->IsA(moveClass)) {
-      move = reinterpret_cast<RED4ext::move::Component *>(component.instance);
-      break;
-    }
-  }
+  auto *move = MoveComponentOf(entity);
   if (!move) {
     log::Warn("puppet {}: no move component, can't drive it", player);
     Degradations::Get().Fallback("puppet not driven",

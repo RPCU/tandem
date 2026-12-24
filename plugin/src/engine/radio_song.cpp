@@ -222,6 +222,8 @@ std::atomic<std::uint64_t> g_askedCount{0};
 // On the thread that posts: one of the radio's songs, posted by the game's
 // sound objects, asks Wwise for its point; Wwise's post, then the sound
 // kept. No lock, no allocation, no log.
+// alone: acts, unheard: a radio's song is posted with the flag that lets its point be
+// read, whatever the session, since a partner may join while it plays.
 std::uint32_t PostDetour(std::uint32_t event, std::uint64_t object, std::uint32_t flags,
                          void *callback, void *cookie, std::uint32_t externals, void *external,
                          std::uint32_t playing) {

@@ -49,6 +49,19 @@ public native class TandemNpcRules extends IScriptable {
   public static native func ShareKind(candidate: Bool, ours: Bool, dead: Bool, keeps: Bool) -> Int32
   public static native func Shares(distances: array<Float>, kinds: array<Int32>, budget: Int32, others: array<Float>) -> array<Int32>
   public static native func CountOf(values: array<Int32>, value: Int32) -> Int32
+  // Those of one placed in the world (npcs::AdmitPlaced; `stands`:
+  // TandemRegions.StandsFor; `alone`: how long nobody has stood in for it);
+  // whether one waiting to be held back goes now; whether one held back
+  // comes back, its stand-in's body not here for `empty` s.
+  public static native func AdmitPlaced(stands: Int32, unplaced: Bool, assumeTogether: Bool, covered: Bool, theirWorld: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, alone: Float) -> Int32
+  // Another player's world decides who stands there (its V within
+  // TheirPeople, or one of the story's).
+  public static native func TheirPeople() -> Float
+  public static native func TheirWorld(covered: Bool, near: Bool, story: Bool) -> Bool
+  // One handed to us whose body is not here yet waits for it.
+  public static native func TakeWaits(body: Bool, coming: Bool, waited: Float) -> Bool
+  public static native func HoldsNow(waited: Float, seen: Bool, beside: Bool) -> Bool
+  public static native func Released(stands: Int32, empty: Float, theirWorld: Bool) -> Bool
   public static native func AdmitNew(unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, hides: Bool, twin: Bool, seen: Bool, placed: Bool) -> Int32
   // Seated in a vehicle (npcs::RideOf): 0 as any other, 1 a rider of one
   // we hold back, 2 waits for its vehicle, 3 leaves the shared world.
@@ -130,6 +143,11 @@ public native class TandemNpcRules extends IScriptable {
   public static native func WatchTwin(outranks: Bool, pending: Int32) -> Bool
   public static native func TwinDue(since: Float, now: Float) -> Bool
   public static native func TwinCandidate(dead: Bool, down: Bool, managed: Bool) -> Bool
+  public static native func OneTooMany(standIns: Int32, ours: Int32) -> Bool
+  // The stand-in of one of ours our game first saw `ours` s ago waits to be
+  // asked for; its body attached `since` s ago counts as here (below 0: no).
+  public static native func StandInWaits(ours: Float) -> Bool
+  public static native func StandInHere(since: Float) -> Bool
   // One of ours held back that our V may talk to: lendable (faded, not
   // hidden for good); Lend: 1 lend it to our V near, 2 give it back, 0 as it
   // is (`ownerTalks`: its owner's V in a conversation with it, never lent).

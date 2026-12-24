@@ -501,10 +501,10 @@ public class TandemActivities {
   }
 
   // Our world stands still: paused, or slowed to nothing (the time skip
-  // wheel, a menu's time dilation).
+  // wheel, a menu's time dilation). A scan's 0.03 is slow, not still.
   private func StandsStill() -> Bool {
     let time = GameInstance.GetTimeSystem(this.m_game);
-    return time.IsPausedState() || (time.IsTimeDilationActive() && time.GetActiveTimeDilation() < 0.05);
+    return time.IsPausedState() || (time.IsTimeDilationActive() && time.GetActiveTimeDilation() < 0.05 && !TandemTime.ScanSlows(this.m_game));
   }
 
   // ---- the clock ----

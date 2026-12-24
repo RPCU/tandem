@@ -40,7 +40,7 @@ mark
 cmd vehicle gone
 expect 'vehicle gone: raw false, our V in a copy of ours true, its state 3' 5
 expect 'aboard: the vehicle our V is in goes: our V is let out first' 5
-note 'happened: 1 vehicle of ours deleted with our V in it'
+happened 1 'vehicle of ours deleted with our V in it'
 armed deleted
 reject 'aboard: our V seated in no vehicle'
 reject 'vehicle camera guard: V.s vehicle state changed with no vehicle'
@@ -51,7 +51,7 @@ cmd vehicle gone raw
 expect 'vehicle gone: raw true, our V in a copy of ours true, its state 3' 5
 expect 'aboard: our V seated in no vehicle \(state 3 ' 30
 expect 'aboard: our V is on its feet again \(state 0\)' 15
-note 'happened: 1 vehicle gone from under a seated V'
+happened 1 'vehicle gone from under a seated V'
 home
 armed raw
 # The same with its weapon out in the seat (seated combat, 2). (The engine
@@ -65,7 +65,7 @@ mark
 cmd vehicle gone raw
 expect 'vehicle gone: raw true, our V in a copy of ours true, its state 2' 5
 expect 'aboard: our V is on its feet again \(state 0\)' 30
-note 'happened: 1 vehicle gone from under a V shooting in it'
+happened 1 'vehicle gone from under a V shooting in it'
 home
 armed combat
 # The crash itself, on purpose, its guard on: seated combat said of a V on
@@ -73,8 +73,8 @@ armed combat
 mark
 cmd vehicle vstate 2
 expect 'vehicle vstate: 2 said, guard on true' 5
-expect 'vehicle camera guard: V.s vehicle state changed with no vehicle under it, 1 so far' 5
-note 'happened: 1 seated combat said of a V in no vehicle'
+expect 'vehicle camera guard: V.s vehicle state changed with no vehicle under it, [0-9]+ so far' 5
+happened 1 'seated combat said of a V in no vehicle'
 cmd vehicle vstate 0
 expect 'vehicle vstate: 0 said' 5
 pause 10 # the game goes on

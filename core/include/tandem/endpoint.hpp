@@ -1134,9 +1134,9 @@ public:
   void SetLocalHeat(proto::Heat heat);
   // Every wanted player this game knows of (us included), by player.
   const std::map<proto::PlayerId, proto::Heat> &Heats() const { return m_heat; }
-  // Area owner only: `crime.player`'s puppet committed a crime here. To that
-  // player's game alone; false when it is not a guest in the session (our
-  // own V's crimes are our game's).
+  // `crime.player`'s puppet committed a crime that an NPC we run saw. To that
+  // player's game alone, through the host; false when it is not in the
+  // session (our own V's crimes are our game's).
   bool SendCrime(const proto::Crime &crime);
   // Vehicle combat (docs/architecture/vehicle-combat.md). The game that
   // simulates a vehicle owns it: our car (PlayerCar(You())), or a shared
