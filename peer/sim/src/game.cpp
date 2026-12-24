@@ -2228,10 +2228,11 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
       file << result << '\n';
       for (const auto &finding : findings)
         file << "sim-fuzz:   " << finding << '\n';
-      Log("sim-fuzz:   kept in {}; again: tandem-peer sim-fuzz{} --seeds 1 --first {} "
+      Log("sim-fuzz:   kept in {}; again: tandem-peer sim-fuzz{}{} --seeds 1 --first {} "
           "--seconds {} --pace {} --keep-failed DIR",
-          dir.string(), players > 2 ? std::format(" --players {}", players) : std::string{}, seed,
-          seconds, options.pace);
+          dir.string(), realTime ? " --real-time" : "",
+          players > 2 ? std::format(" --players {}", players) : std::string{}, seed, seconds,
+          options.pace);
     };
     for (std::uint64_t seed = first; seed < first + seeds && !g_stop && players > 2; ++seed) {
       // A party (RunParty): its personas, networks and events by seed. One
