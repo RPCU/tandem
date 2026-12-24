@@ -1,7 +1,10 @@
 # our V rides in a partner's car whose driver's game freezes 1.5 s every 8 s: the copy brakes and goes on with its car, never put
 # shellcheck shell=bash disable=SC2317
-# To look at, from the seat: the car brakes hard, waits, and sets off again
-# with its driver's; it never jumps. (Not run in game: the bar on the car's
+# To look at, from the seat, once: the car brakes hard, waits, and sets off
+# again with its driver's; it never jumps. The wait must read as a car that
+# stands, not as a game that hangs: our camera turns and the street goes on
+# (three pictures of one wait: ride-frozen-*). And what stands ahead of a car
+# that waits beyond its driver's: a wall, a crossing car. (Not run in game: the bar on the car's
 # change of speed is the replays' 0.6 m/s at 30 fps with room.)
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --body male --drive-seconds 90 --drive-radius 60 --latency 20 --jitter 10 --freeze 1.5
@@ -13,7 +16,11 @@ pause 6 # settle: our V's way into the seat, the first moves of the ride
 mark
 cmd vehicle camera watch on
 expect "car of player [0-9]+: its driver's game is frozen" 20
+shot ride-frozen-brakes
+pause 0.6 # (the wait: 1.2 s of the 1.5 are left once it is said)
+shot ride-frozen-waits
 expect 'ride camera: [0-9]+ frames' 20
+shot ride-frozen-after
 pause 40 # the ride through five freezes: what is judged below
 cmd vehicle camera watch off
 worst=$(since | sed -n 's/.*ride camera: .*car speed change [0-9.]* m\/s rms, \([0-9.]*\) max.*/\1/p' | sort -n | tail -1)

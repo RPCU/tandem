@@ -201,8 +201,7 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     Over 528 freezes and losses of 0.3 to 3 s on recorded drives, those with
     a jump over 0.25 m: 0.4.0 253 (up to 60 m), untold 110 (38 m), told 34
     (32 m), every one a loss, 31 of them of 1.5 s or more at 10 m/s and over;
-    hitches of up to 0.3 s ride as untold (0.3 m/s a frame at 30 fps).
-    A 0.4.0 driver's freeze is taken for a loss. Scenario `ride-frozen`. Street cars (`TrafficOf`) are drawn as before 0.4.1
+    hitches of up to 0.3 s ride as untold (0.3 m/s a frame at 30 fps). Scenario `ride-frozen`. Street cars (`TrafficOf`) are drawn as before 0.4.1
     (`SetAsBefore`): the follower is proven on player cars only. Before
     0.4.1 a fade started at 6 m/s (a 389 m/s² jolt) and a driver's 486 ms
     hitch ran the copy 6.4 m on and snapped it back (ride passes,
