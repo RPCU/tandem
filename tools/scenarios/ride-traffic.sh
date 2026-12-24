@@ -11,6 +11,7 @@ cmd vehicle ride
 expect "vehicle ride: in player [0-9]+'s car, seat seat_(front_right|back_left|back_right)" 10
 query ours mounted
 expect_value "$ours" '~' '^Vehicle\.v_standard2_archer_hella_player seat_[a-z_]+ [0-9]+$'
+seats_watch
 # The street comes while we ride: five proxies asked for (four driving
 # round us, one parked), and each gets its body (a teleport of our seat's car
 # every frame kept every one of them from spawning: vehicles.md §13.141).
@@ -30,6 +31,7 @@ expect 'vehicle moves: path (teleport|kinematic|velocity), ' 5
 expect 'vehicle moves: .* 0 body\(ies\) that do not follow, 0 refused' 5
 query riding mounted
 expect_value "$riding" '~' '^Vehicle\.v_standard2_archer_hella_player seat_[a-z_]+ [0-9]+$'
+seats_kept
 cmd vehicle unride
 expect 'player [0-9]+: on foot|vehicle ride: out' 30
 # No proxy was asked for again for want of a body.

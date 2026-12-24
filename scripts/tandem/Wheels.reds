@@ -1060,6 +1060,18 @@ public class TandemWheelsSync {
     return TandemWheels.CollisionOurs(copy, IsDefined(driver) && driver.IsPlayer(), system.DrivenByOther(id, 0u));
   }
 
+  // `vehicle` is a bike a partner's puppet rides, by its player's word: only
+  // that player's game throws it off (its VehicleExit and its seat tell us).
+  // Not one whose wheel our V took meanwhile (CollisionOurs). Reads only.
+  public static func RiderElsewhere(vehicle: ref<VehicleObject>) -> Bool {
+    if !IsDefined(vehicle) {
+      return false;
+    }
+    let game = vehicle.GetGame();
+    let system = TandemSystem.Of(game);
+    return IsDefined(system) && system.You() != 0u && system.DrivenByOther(vehicle.GetEntityID(), 0u) && !TandemWheelsSync.CollisionOurs(game, system, vehicle);
+  }
+
   // job thread safe: a log line's counter (the hit queue's job: two hits at once may lose a count)
   public func Dropped() -> Void {
     this.m_dropped += 1;
@@ -1818,6 +1830,21 @@ protected cb func OnVehicleBumpEvent(evt: ref<VehicleBumpEvent>) -> Bool {
     wheels.Bumped(this, evt.hitVehicle, evt.impactVelocityChange, TandemSystem.Of(this.GetGame()));
   }
   return result;
+}
+
+// The game's knock-off of a bike's rider: a bump with a vehicle, a front tyre
+// lost. To our game a partner's puppet is an NPC: past half the force its V
+// would bear, it was ragdolled and taken out of its seat 0.4 s after its bike
+// touched a car of our world, though it rode on in its own (2026-12-24;
+// research vehicles.md §13.515). job thread safe: it only reads.
+@wrapMethod(VehicleComponent)
+public final func HandleBikeCollisionReaction(impactVelocityChange: Float, impactHitNormal: Vector4) -> Void {
+  let vehicle = this.GetVehicle();
+  if TandemWheelsSync.RiderElsewhere(vehicle) {
+    TandemNative.LogDebug(s"wheels: a partner's bike \(TandemNames.Of(vehicle.GetRecordID())) hit something here at \(impactVelocityChange) m/s: its rider is its own game's to throw off");
+    return;
+  }
+  wrappedMethod(impactVelocityChange, impactHitNormal);
 }
 
 // A vehicle ran into something: a copy's collision is its driver's game's;

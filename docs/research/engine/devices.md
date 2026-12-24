@@ -1779,6 +1779,21 @@ TryGetControlledProxy` (13170) returns the takeover's object only when V
   `gameCameraComponent` activated) counts as that camera is not known:
   measured each second while looking (`Optics.reds` `CheckAim`, `optics
 own eyes`). [native]
+- **The body the camera stands in is a target like any other**: through a
+  partner's eyes (the camera 0.3 m ahead of them), `GetLookAtObject(V,
+true, true)` answered the partner's own puppet in two takes, 41 m from V
+  (2026-12-24, no kept target involved: `optics hack`), and with `false,
+false` an NPC body whose feet were 1.57 m from the camera. [2.51-tested]
+  Whether `UI_TargetingInfo.CurrentVisibleTarget` and
+  `UI_Scanner.ScannedObject` (what the HUD chooses from) answered it too was
+  not logged. [native]
+- **The game leaves that body out itself**: `Device.
+TakeControlOverCamera` (final-2.51.reds 77889) calls
+  `AddIgnoredLookAtEntity(V, device)` and `AddIgnoredCollisionEntities`
+  as V takes a camera, and removes both after; takedowns ignore their
+  target's look the same way (284429), an armoured vehicle itself (63858).
+  The first is per instigator, the second for everyone. That it covers both
+  blackboard values is not read. [2.51-offline]
 - **The quickhack's range and line of sight** from a V whose camera is far
   from its body: native (the quickhack menu's own checks), not read.
   [native]

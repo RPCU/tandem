@@ -2123,3 +2123,22 @@ false)` answered V's own car at 0.52 m, and with line of sight and
 - So the save of a rider whose partner sits behind loads with that seat
   empty, with tandem or without. Loading it is `tools/no-tandem-check.sh`
   with `SAVE` and `EXPECT`: not run yet. [unverified]
+
+### 13.515 A bump throws an NPC off its bike by script, at half a player's force (2026-12-24, final-2.51.reds, the 2.51 TweakDB; logs of two rides)
+
+- `VehicleObject.OnVehicleBumpEvent` (66808) gives a bike's bump with a
+  vehicle to `VehicleComponent.HandleBikeCollisionReaction` (64512), and so
+  does a front tyre lost over 5 m/s (`OnToggleBrokenTireEvent`, 291313). Only
+  for a bike in the camera's view. Over `KnockOffForce` (13; for an
+  `NPCPuppet` times `AIGeneralSettings.aiBikeKnockOffModifier`, 0.5: 6.5 m/s
+  of velocity change) it queues, for an NPC, a forced ragdoll
+  (`BikeknockDownEvent`) after 0.30 s, and for either rider
+  `DelayedBikeKnockOffEvent` after 0.40 s, whose handler (64550) takes an NPC
+  out of the seat (`UnmountFromVehicle`, instant) and knocks the bike over. A
+  car has nothing of the kind. [2.51-offline]
+- A puppet at a copy's handlebars is an `NPCPuppet`: the copy dented on a car
+  at 14:08:31.367, the puppet in no vehicle at 31.815 (0.45 s), seated again at
+  33.084; the owner's rider never left. [2.51-tested]
+- Seated again, the body left the seat once or twice more within 2 s with no
+  bump seen, in its riding pose, up to 114 m off. The forced ragdoll still on
+  as it is mounted is the likely reason. [unverified]

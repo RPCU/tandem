@@ -68,6 +68,38 @@ public class VmHud extends HUDManager {
   }
 }
 
+// The engine's look along one ray: the first body on it that is not left out
+// for our V.
+public class VmLookRay extends TargetingSystem {
+  public let onRay: array<EntityID>;
+  public let leftOut: array<EntityID>;
+
+  public func GetLookAtObject(instigator: wref<GameObject>, opt withLOS: Bool, opt ignoreTranparent: Bool) -> ref<GameObject> {
+    for id in this.onRay {
+      if !ArrayContains(this.leftOut, id) {
+        return GameInstance.FindEntityByID(GetGameInstance(), id) as GameObject;
+      }
+    }
+    return null;
+  }
+
+  public func AddIgnoredLookAtEntity(instigator: wref<GameObject>, ignoredEntityId: EntityID) -> Void {
+    ArrayPush(this.leftOut, ignoredEntityId);
+  }
+
+  public func RemoveIgnoredLookAtEntity(instigator: wref<GameObject>, ignoredEntityId: EntityID) -> Void {
+    ArrayRemove(this.leftOut, ignoredEntityId);
+  }
+
+  // What the ray finds now, said to the HUD as the game's blackboard does.
+  public func Say(hud: ref<VmHud>) -> EntityID {
+    let found = this.GetLookAtObject(null, true, true);
+    let id = IsDefined(found) ? found.GetEntityID() : EntityID.FromHash(0ul);
+    hud.TandemVmLook(id, id);
+    return hud.TandemTarget();
+  }
+}
+
 // The session's system, our player id the test's.
 public class VmRideSystem extends VmTandemSystem {
   public let vmOptics: ref<TandemOptics>;
@@ -78,6 +110,11 @@ public class VmRideSystem extends VmTandemSystem {
 
   public func You() -> Uint32 {
     return Cast<Uint32>(TandemVmGetInt("you"));
+  }
+
+  public func TandemVmNoPuppets() -> Void {
+    ArrayClear(this.vmPlayers);
+    ArrayClear(this.vmPuppets);
   }
 }
 
@@ -90,6 +127,12 @@ public abstract class VmStubsSeatHacks {
 
   public static func TandemWheels_RidesWithPartner(session: Bool, seated: Bool, driving: Bool, driver: Uint32, owner: Uint32) -> Bool {
     return session && seated && !driving && (driver != 0u || owner != 0u);
+  }
+
+  // (No view heard: the last picture stays.)
+  public static func TandemOpticsRules_View(player: Uint32) -> TandemOpticsView {
+    let none: TandemOpticsView;
+    return none;
   }
 
   public static func TandemWheels_SeatTargetOf(found: Bool, panel: Bool, there: Bool, metres: Float, lost: Float) -> Int32 {
@@ -109,8 +152,30 @@ public func TandemVmThrough(player: Uint32, eyes: Vector4) -> Void {
 }
 
 @addMethod(TandemOptics)
+public func TandemVmOf(system: ref<TandemSystem>) -> Void {
+  this.m_system = system;
+}
+
+// The look alone moved, the scanner's word as it was: the game does not
+// choose again.
+@addMethod(HUDManager)
+public final func TandemVmLookOnly(lookAt: EntityID) -> Void {
+  this.m_lookAtTarget = lookAt;
+}
+
+@addMethod(TandemOptics)
 public func TandemVmSee(now: Float) -> Void {
   this.See(now);
+}
+
+// A frame of the look, its picture the partner's eyes' (`live`) or not yet;
+// the rules and the aim not asked again.
+@addMethod(TandemOptics)
+public func TandemVmFrame(live: Bool, now: Float) -> Void {
+  this.m_cameraLive = live;
+  this.m_checkedAt = now;
+  this.m_aimedAt = now;
+  this.Watch(now);
 }
 
 @addMethod(HUDManager)
@@ -313,5 +378,135 @@ public class TandemVmTestSeatHacks {
     TandemVmAssert(IsDefined(kept) && kept.GetEntityID() == near, "1 s later: kept");
     TandemVmSetTime(6.7);
     TandemVmAssert(!IsDefined(system.vmOptics.Kept(v)), "1.7 s: gone");
+  }
+
+  // Through player 1's eyes: its own body (7002) first on the look's ray, an
+  // enemy (7004) behind it, player 3's puppet (7006) known too.
+  private static func BehindBody() -> ref<VmHud> {
+    let hud = TandemVmTestSeatHacks.Through();
+    let system = TandemVmTestSeatHacks.System() as VmRideSystem;
+    system.TandemVmNoPuppets();
+    system.Puppet(1u, VmScene.Npc(7002ul, t"Character.Test", new Vector4(300.0, 0.0, 0.0, 1.0)));
+    system.Puppet(3u, VmScene.Npc(7006ul, t"Character.Test", new Vector4(310.0, 0.0, 0.0, 1.0)));
+    system.vmOptics.TandemVmOf(system);
+    hud.Know(TandemVmTestSeatHacks.Id(7002ul));
+    hud.Know(TandemVmTestSeatHacks.Id(7006ul));
+    let ray = new VmLookRay();
+    TandemVmSet("GetTargetingSystem", ray);
+    TandemVmTestSeatHacks.Ray(7002ul, 7004ul);
+    return hud;
+  }
+
+  private static func HacksOn(body: ref<Entity>) -> Int32 {
+    let count = 0;
+    let events = TandemVmQueued(body);
+    for event in events {
+      if IsDefined(event as ExecutePuppetActionEvent) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  private static func Ray(first: Uint64, second: Uint64) -> ref<VmLookRay> {
+    let ray = GameInstance.GetTargetingSystem(GetGameInstance()) as VmLookRay;
+    ArrayClear(ray.onRay);
+    ArrayPush(ray.onRay, TandemVmTestSeatHacks.Id(first));
+    ArrayPush(ray.onRay, TandemVmTestSeatHacks.Id(second));
+    return ray;
+  }
+
+  // The partner's own body is in no way of its eyes: the enemy behind it is
+  // found, a third player's puppet still is, and the partner again as soon
+  // as the eyes are our own or another's.
+  public static func TestOpticsPassTheirBody() -> Void {
+    let hud = TandemVmTestSeatHacks.BehindBody();
+    let optics = (TandemVmTestSeatHacks.System() as VmRideSystem).vmOptics;
+    let partner = TandemVmTestSeatHacks.Id(7002ul);
+    let near = TandemVmTestSeatHacks.Id(7004ul);
+    let third = TandemVmTestSeatHacks.Id(7006ul);
+    let ray = TandemVmTestSeatHacks.Ray(7002ul, 7004ul);
+    optics.TandemVmFrame(false, 5.0);
+    TandemVmAssert(ray.Say(hud) == partner, "no picture yet: our own eyes find the partner");
+    optics.TandemVmFrame(true, 5.1);
+    TandemVmAssert(ray.Say(hud) == near, "the enemy behind the partner's body");
+    optics.TandemVmFrame(true, 5.2);
+    ray = TandemVmTestSeatHacks.Ray(7006ul, 7004ul);
+    TandemVmAssert(ray.Say(hud) == third, "a third player's puppet");
+    ray = TandemVmTestSeatHacks.Ray(7002ul, 7006ul);
+    optics.Leave("");
+    TandemVmAssert(ArraySize(ray.leftOut) == 0, "the view over: nobody left out");
+    TandemVmAssert(ray.Say(hud) == partner, "our own eyes find the partner");
+    // Another player's eyes: that one's body, no longer the first's.
+    optics.TandemVmThrough(3u, new Vector4(310.0, 0.0, 0.0, 1.0));
+    optics.TandemVmFrame(true, 5.3);
+    TandemVmAssert(ray.Say(hud) == partner, "player 1 through player 3's eyes");
+    ray = TandemVmTestSeatHacks.Ray(7006ul, 7004ul);
+    TandemVmAssert(ray.Say(hud) == near, "past player 3's body");
+  }
+
+  // The partner's puppet made anew, then gone, while we look: the new body
+  // left out, never the old; the look over: nothing left.
+  public static func TestOpticsBodyAnew() -> Void {
+    let hud = TandemVmTestSeatHacks.BehindBody();
+    let system = TandemVmTestSeatHacks.System() as VmRideSystem;
+    let ray = TandemVmTestSeatHacks.Ray(7002ul, 7004ul);
+    system.vmOptics.TandemVmFrame(true, 5.0);
+    TandemVmAssert(ray.Say(hud) == TandemVmTestSeatHacks.Id(7004ul), "past its body");
+    system.TandemVmNoPuppets();
+    system.vmOptics.TandemVmFrame(true, 5.1);
+    TandemVmAssert(ArraySize(ray.leftOut) == 0, "no body: nobody left out");
+    system.Puppet(1u, VmScene.Npc(7007ul, t"Character.Test", new Vector4(300.0, 0.0, 0.0, 1.0)));
+    ray = TandemVmTestSeatHacks.Ray(7007ul, 7004ul);
+    system.vmOptics.TandemVmFrame(true, 5.2);
+    TandemVmAssert(ray.Say(hud) == TandemVmTestSeatHacks.Id(7004ul), "past its new body");
+    system.TandemVmNoPuppets();
+    system.vmOptics.Stop();
+    TandemVmAssert(ArraySize(ray.leftOut) == 0, "it left: nobody left out");
+  }
+
+  // The scanner's own word on the partner's body (should its engine side not
+  // pass it): what the look finds beyond, asked by the tick; no target else.
+  public static func TestOpticsScannerOnTheirBody() -> Void {
+    let hud = TandemVmTestSeatHacks.BehindBody();
+    let optics = (TandemVmTestSeatHacks.System() as VmRideSystem).vmOptics;
+    let none = TandemVmTestSeatHacks.Id(0ul);
+    let partner = TandemVmTestSeatHacks.Id(7002ul);
+    let near = TandemVmTestSeatHacks.Id(7004ul);
+    hud.TandemVmLook(partner, partner);
+    TandemVmAssert(hud.TandemTarget() == partner, "before the picture: the partner");
+    hud.vmOpen = true;
+    optics.TandemVmFrame(true, 5.0);
+    TandemVmAssert(!hud.HasCurrentTarget(), "its eyes now: let go at once, panel open or not");
+    hud.TandemVmLook(partner, near);
+    TandemVmAssert(hud.TandemTarget() == near, "the look beyond it");
+    hud.TandemVmLook(partner, none);
+    hud.TandemVmLookOnly(TandemVmTestSeatHacks.Id(7005ul));
+    optics.TandemVmFrame(true, 5.1);
+    TandemVmAssert(hud.TandemTarget() == TandemVmTestSeatHacks.Id(7005ul), "the look moved on, the scanner's word still its body");
+  }
+
+  // `optics hack` never keeps the partner's own body, nor a target of a view
+  // that is over.
+  public static func TestOpticsHackNotTheirBody() -> Void {
+    let hud = TandemVmTestSeatHacks.BehindBody();
+    let optics = (TandemVmTestSeatHacks.System() as VmRideSystem).vmOptics;
+    // (Our V near them too: no distance is why nothing is kept.)
+    let v = VmScene.Player(7001ul, new Vector4(290.0, 0.0, 0.0, 1.0));
+    let partner = TandemVmTestSeatHacks.Id(7002ul);
+    hud.TandemVmLook(partner, partner);
+    optics.TandemVmFrame(true, 5.0);
+    TandemVmSetTime(5.1);
+    TandemVmAssert(!IsDefined(optics.Kept(v)), "its own body: never kept");
+    let near = TandemVmTestSeatHacks.Id(7004ul);
+    optics.Command("optics hack QuickHack.OverheatLvl1Hack");
+    let body = GameInstance.FindEntityByID(GetGameInstance(), partner);
+    let enemy = GameInstance.FindEntityByID(GetGameInstance(), near);
+    TandemVmAssert(TandemVmTestSeatHacks.HacksOn(body) == 0 && TandemVmTestSeatHacks.HacksOn(enemy) == 1, "the hack: on the enemy behind, not on its body");
+    hud.TandemVmLook(near, near);
+    optics.TandemVmFrame(true, 5.2);
+    TandemVmAssert(IsDefined(optics.Kept(v)), "the enemy: kept");
+    optics.Leave("");
+    TandemVmAssert(!IsDefined(optics.Kept(v)), "the view over: not kept");
   }
 }

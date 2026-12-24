@@ -9,6 +9,7 @@ expect 'copy spawning' 30
 expect 'seated in seat_front_left' 30
 cmd vehicle ride
 expect "vehicle ride: in player [0-9]+'s car, seat seat_(front_right|back_left|back_right)" 10
+seats_watch
 # The street comes while we ride: each proxy gets its body from the seat
 # (the kinematic move is no teleport of our V's mount: vehicles.md §13.141).
 expect_peer 'street: 4 cars of .* round player' 45
@@ -20,6 +21,7 @@ shot ride-kinematic
 cmd vehicle moves
 expect 'vehicle moves: path kinematic, [1-9][0-9]* moved by the engine, [1-9][0-9]* held kinematic now' 5
 expect 'vehicle moves: .* 0 over 8\.0+ m, 0 of bodies that do not follow, 0 with the path off(, [0-9]+ not held yet)?\), 0 body\(ies\) that do not follow, 0 refused, 0 frame\(s\) our seat.s car was not teleported, largest error 0\.0[0-4]' 5
+seats_kept
 cmd vehicle unride
 expect 'player [0-9]+: on foot|vehicle ride: out' 30
 reject "street: check: vehicle [0-9]+'s body was gone"

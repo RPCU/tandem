@@ -2389,6 +2389,40 @@ reject_partner() {
   fi
   echo "  ok, none (partner): $1"
 }
+# seats_watch [both]: from here on where each partner's puppet sits is read
+# every frame on our game (both: on the partner's too; RideWatch.reds).
+# seats_kept [both]: fails when one was over 0.5 m off its seat for more than
+# 0.1 s in a row since, the vehicle moving; or when none was read moving.
+seats_watch() {
+  cmd vehicle ride watch
+  expect 'ride watch: (on|our car, )' 5
+  [ "${1:-}" = both ] || return 0
+  pcmd vehicle ride watch
+  expect_partner 'ride watch: (on|our car, )' 5
+}
+seats_kept() {
+  seats_said since cmd 'our game'
+  [ "${1:-}" != both ] || seats_said psince pcmd "the partner's game"
+}
+seats_said() { # LOG CMD WHERE: its watch's verdict, asked for now
+  local log=$1 ask=$2 before i verdict='ride watch: (seats kept over|a puppet LEFT its seat)' last=''
+  before=$($log | grep -acE "$verdict" || true)
+  $ask vehicle ride watch
+  for ((i = 0; i < 20; i++)); do
+    if (($($log | grep -acE "$verdict" || true) > before)); then
+      last=$($log | grep -aE "$verdict" | tail -1)
+      break
+    fi
+    sleep 0.5
+  done
+  last=${last#*ride watch: }
+  case $last in
+  'seats kept over 0 '*) miss "no puppet seated in a moving vehicle was read on $3" ;;
+  'seats kept over '*) echo "  ok ($3): $last" ;;
+  '') miss "no word of the seats' watch on $3 in 10 s" ;;
+  *) miss "on $3: $last" ;;
+  esac
+}
 pquery() {
   local _var=$1 _asked _from _line _start=$SECONDS
   shift
