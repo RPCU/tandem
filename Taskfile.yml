@@ -190,6 +190,11 @@ tasks:
     cmds:
       - tools/scripts-test.sh {{.CLI_ARGS}}
 
+  scripts:cost:
+    desc: "What a busy street's tick costs our scripts, counted in redscript-vm, against tests/scripts/cost.tsv (-- write: keep the new counts; -- show: the heaviest functions)"
+    cmds:
+      - python3 tools/scripts-cost.py {{.CLI_ARGS}}
+
   logic:check:
     desc: "Decision logic goes in core: no new script function over the bars (-- --report: where the scripts' decisions live)"
     cmds:
@@ -212,6 +217,7 @@ tasks:
       - python3 tools/scenarios-traps.py
       - python3 tools/record-names.py scenarios
       - python3 tools/scenarios-patterns.py
+      - python3 tools/spots.py
       # (the regression sweep's skip: each scenario's inputs, computed)
       - python3 tools/scenario-inputs.py smoke front >/dev/null
 
@@ -254,11 +260,9 @@ tasks:
 
   deploy:files:
     desc: "deploy without building: the DLL already in build/ (tools/remote.sh brought it)"
-    deps:
-      - natives:check
-      - task: scripts:check
-        vars: { GAME_DIR: "{{.MODS_GAME_DIR}}" }
     cmds:
+      # natives:check and scripts:check, once per content of the files.
+      - GAME_HOST="{{.GAME_HOST}}" GAME_DIR="{{.MODS_GAME_DIR}}" tools/checks-once.sh {{.TASK_EXE}} natives:check scripts:check GAME_HOST="{{.GAME_HOST}}" GAME_DIR="{{.MODS_GAME_DIR}}"
       - ssh {{.GAME_HOST}} 'mkdir -p "{{.PLUGIN_DIR}}" "{{.SCRIPTS_DIR}}" "{{.TWEAKS_DIR}}"'
       - rsync --protect-args {{.BWLIMIT}} -t build/windows/plugin/tandem.dll build/windows/plugin/tandem.pdb "{{.GAME_HOST}}:{{.PLUGIN_DIR}}/"
       # Never overwrite a tandem.ini already there: it is the player's.
@@ -329,6 +333,11 @@ tasks:
     desc: "Placed nodes of the game's streaming sectors: class, position (opt-in Wine from nixpkgs; task re:sectors -- nodes --near X Y R --class C; tools/re/README.md)"
     cmds:
       - tools/archive/with-oodle.sh tools/archive/sectors.py {{.CLI_ARGS}}
+
+  re:ground:
+    desc: "The ground under a spot, what is over it and in its way, from the game's own collision (opt-in Wine from nixpkgs; task re:ground -- at X Y Z, column X Y, spots: rewrites tools/spots-ground.tsv)"
+    cmds:
+      - tools/archive/with-oodle.sh tools/archive/ground.py {{.CLI_ARGS}}
 
   re:archive:
     desc: "Run a tools/archive script with the game's Oodle under Wine (task re:archive -- tools/archive/scan.py ...)"

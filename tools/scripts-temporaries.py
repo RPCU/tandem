@@ -63,11 +63,20 @@ FIELD = re.compile(r"\b(\w+)\s*(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))\s*\.\s
 VARIABLE = re.compile(r"^(?:this|\w+)(?:\s*\.\s*\w+|\s*\[[^\[\]]*\])*$")
 
 
+# What needs no look: code up to a comment or a string, a string's text up to
+# its end, an escape or a line's end.
+CODE_RUN = re.compile(r'[^/"]+')
+TEXT_RUN = re.compile(r'[^"\\\n]+')
+
+
 def strip(text: str) -> str:
     """The code without comments and string literals, same offsets and lines."""
     out, i, n = [], 0, len(text)
     while i < n:
-        if text.startswith("//", i):
+        if m := CODE_RUN.match(text, i):
+            out.append(m.group())
+            i = m.end()
+        elif text.startswith("//", i):
             j = text.find("\n", i)
             j = n if j < 0 else j
             out.append(" " * (j - i))
@@ -82,7 +91,10 @@ def strip(text: str) -> str:
             out.append(" ")
             j = i + 1
             while j < n and text[j] != '"':
-                if text.startswith("\\(", j):
+                if m := TEXT_RUN.match(text, j):
+                    out.append(" " * len(m.group()))
+                    j = m.end()
+                elif text.startswith("\\(", j):
                     depth, k = 1, j + 2
                     while k < n and depth:
                         depth += {"(": 1, ")": -1}.get(text[k], 0)

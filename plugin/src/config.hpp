@@ -94,7 +94,7 @@
 //                        ; each other (proto::Rules, every game follows the host's)
 //   enemy_scaling = on   ; host: hostile NPCs are tougher for each extra player near
 //                        ; them (health, poise, armour; tandem/scaling.hpp, Rules)
-//   enemy_scaling_health = 0.6 ; host, advanced (ini only): the health added per
+//   enemy_scaling_health = 0.6 ; host (the menu's Enemy health): the health added per
 //                        ; extra player, 0..2.5 (0.6: x1.6 for two, x2.2 for three)
 //   stealth_scaling = on ; host: the NPCs notice the Vs 20 % faster for each extra
 //                        ; player in the session (tandem/scaling.hpp, Rules)
@@ -161,6 +161,7 @@
 //                        ; (until you break it); ask, the partners you link with
 //                        ; (a request they accept); off, nobody
 //   pings = on           ; off: you neither send nor see pings
+//   ping_tip = on        ; the ping key's hint, shown once: tandem saves off
 //   last_address =       ; the co-op menu's Join by address: the last one joined
 //                        ; ("host:port", an empty answer joins it again)
 //   campaign = open      ; a co-op campaign of yours as it loads: open (hosted,
@@ -365,6 +366,7 @@ struct Config {
   enum class Link { Auto, Ask, Off };
   Link link{Link::Auto};
   bool pings{true};
+  bool pingTip{true}; // the ping key's hint still to show (Tips.reds saves off)
   // The co-op menu's Join by address: the last address joined ("host:port").
   std::string lastAddress;
   // A host's co-op campaign (a playthrough the co-op menu hosted; Coop.reds,

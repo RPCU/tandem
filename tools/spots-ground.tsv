@@ -1,0 +1,85 @@
+# The ground under each spot the scenarios name, from the game's own
+# collision: written by `task re:ground -- spots` (tools/archive/ground.py),
+# read by tools/spots.py. X Y Z as named, the ground's height, the verdict, what is close;
+# not seen here: an entity's own collision (doors, lifts, cars), when the ground is streamed in.
+-1042.18 2031.48 13.18	-	no ground within 3 m under it (walkable heights here: 44.36, 44.38, 44.41)	-
+-1082.18 2031.48 13.18	13.17	ok	-
+-1082.18 2034.48 13.18	13.14	ok	-
+-1083.98 2033.08 13.18	12.96	ok	-
+-1085.18 2033.28 13.18	12.96	ok	-
+-1086.18 2035.48 13.18	12.93	ok	-
+-1088.18 2030.98 13.18	12.98	ok	-
+-1088.18 2031.48 13.18	12.98	ok	-
+-1088.18 2033.48 13.18	12.96	ok	-
+-1088.18 2034.98 13.18	12.94	ok	-
+-1094.18 2030.98 13.18	13.15	ok	-
+-1094.18 2034.98 13.18	13.15	ok	-
+-1096.18 2033.08 13.18	13.17	ok	-
+-1096.49 1610.00 2.43	2.43	ok	on an edge
+-1100.18 2031.48 13.18	13.19	ok	-
+-1107.81 1609.79 2.43	2.48	ok	-
+-1112.18 2031.48 13.18	-	no ground within 3 m under it (walkable heights here: 87.85, 88.05, 89.09, 89.44)	-
+-1151.01 1654.45 22.80	22.77	ok	-
+-1151.83 1646.53 22.73	22.73	ok	-
+-1158.70 1612.00 23.00	22.18	ok	-
+-1158.78 2014.22 12.06	12.06	ok	-
+-1165.63 1596.72 23.10	22.34	ok	-
+-1170.05 1556.18 23.12	22.92	ok	-
+-1172.09 1571.04 23.12	23.12	ok	World Static 0.26 m from the body's axis
+-1179.05 2039.01 20.15	20.09	ok	World Static 0.09 m from the body's axis
+-1389.66 1271.12 123.08	123.08	ok	-
+-1389.72 1298.91 119.09	119.09	ok	-
+-1390.79 1963.74 -25.02	-24.99	ok	-
+-1394.59 1307.97 119.08	119.08	ok	-
+-1397.31 1278.07 123.08	123.08	ok	-
+-1399.00 1303.00 119.08	119.08	ok	-
+-1402.11 1293.98 119.08	119.07	ok	World Static 0.25 m from the body's axis
+-1430.90 1337.48 119.08	119.08	ok	-
+-1445.17 1311.96 119.07	119.08	ok	-
+-1525.62 1253.85 18.86	18.82	ok	-
+-1531.38 1248.38 19.09	19.06	ok	-
+-1542.43 1230.36 11.52	11.52	ok	World Static 0.01 m from the body's axis
+-1543.66 1229.50 11.52	11.55	ok	-
+-1544.43 1197.09 15.86	15.87	ok	a surface 1.15 m over the ground; World Static 0.00 m from the body's axis
+-1544.66 1227.09 11.52	11.56	ok	a surface 0.78 m over the ground; World Dynamic 0.00 m from the body's axis
+-1546.73 1227.39 11.52	11.52	ok	-
+-1548.46 1237.10 11.52	11.52	ok	a surface 1.13 m over the ground; World Static 0.00 m from the body's axis
+-1568.79 1228.01 17.64	17.27	ok	-
+-1575.89 1227.24 17.01	17.01	ok	-
+-1608.11 1772.70 18.38	18.38	ok	-
+-1608.11 1784.70 18.38	18.38	ok	-
+-1758.01 -2441.61 29.88	29.91	ok	-
+-1811.40 -2326.70 40.50	40.40	ok	a surface 1.62 m over the ground; Simple Environment Collision 0.17 m from the body's axis; on an edge
+-1854.91 79.92 6.84	6.84	ok	-
+-1860.55 92.34 7.42	7.41	ok	-
+-1865.86 78.39 7.72	7.44	ok	-
+-1866.93 82.78 7.43	7.43	ok	Player Blocker 0.08 m from the body's axis
+-1889.95 78.17 7.70	7.69	ok	-
+-1890.10 79.12 7.70	7.69	ok	a surface 1.07 m over the ground; World Static 0.00 m from the body's axis
+-1890.82 79.75 7.70	7.69	ok	a surface 1.07 m over the ground; World Static 0.00 m from the body's axis
+-1902.84 -2285.49 345.26	345.36	ok	-
+-2073.96 -2496.75 25.69	25.71	ok	a surface 1.10 m over the ground; Simple Environment Collision 0.00 m from the body's axis
+-209.26 -1454.22 7.60	7.60	ok	-
+-2288.29 -2934.09 122.72	-	no ground within 3 m under it (walkable heights here: 107.52, 138.25, 139.44)	-
+-230.49 306.01 29.55	29.55	ok	-
+-2389.62 -2461.42 -0.11	-0.07	ok	-
+-592.19 920.48 24.34	24.32	ok	-
+-599.97 912.70 21.42	21.20	ok	-
+-634.33 807.22 128.25	128.25	ok	World Static 0.23 m from the body's axis
+-666.50 846.16 19.47	19.49	ok	-
+-666.59 846.85 19.47	19.49	ok	-
+-666.69 847.54 19.47	19.49	ok	-
+-666.79 940.38 20.00	19.91	ok	-
+-666.79 951.38 19.90	19.90	ok	-
+-791.51 1939.86 38.46	38.43	ok	-
+-814.31 1969.18 30.37	29.84	ok	-
+-845.29 1897.20 35.51	35.66	ok	-
+-907.84 1923.25 35.65	36.16	ok	-
+-912.00 1880.00 36.19	36.24	ok	-
+-913.50 1883.50 36.19	36.16	ok	-
+-914.50 1880.50 36.19	36.19	ok	-
+-914.50 1886.50 36.19	36.18	ok	-
+-915.00 1879.50 336.30	-	no ground within 3 m under it (walkable heights here: 36.19)	-
+-915.00 1879.50 36.19	36.19	ok	-
+-915.00 1879.50 36.30	36.19	ok	-
+-924.03 1839.92 36.39	36.01	ok	-

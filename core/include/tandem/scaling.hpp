@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <map>
 #include <span>
+#include <string>
 
 namespace tandem::scaling {
 // ---- the defaults (tandem.ini enemy_scaling, enemy_scaling_health) ----
@@ -73,6 +74,21 @@ struct Multipliers {
   friend bool operator==(const Multipliers &, const Multipliers &) = default;
 };
 Multipliers For(std::uint8_t players, const Rule &rule);
+
+// ---- as the settings page shows them (Settings.reds) ----
+
+// "x1.6": a multiplier in whole percent, to a hundredth, no trailing zero
+// but one decimal ("x1.0", "x1.65").
+std::string Times(int percent);
+// The health of an enemy with `players` near it, as For scales it, in
+// percent (as the wire carries it): 100 with the rule off, or alone.
+int HealthPercent(const Rule &rule, int players);
+// The Enemy health row, one step up (`up`) or down from what it is: with two
+// players a tenth at a time from x1.0 to kTopStep; a value between two steps
+// goes to the next one. Off is x1.0 (as in solo). Past the top: back to off
+// (`round`, a click), else it stays (one written by hand above it too).
+inline constexpr int kTopStep = 250; // percent, for two players
+Rule HealthStep(const Rule &rule, bool up, bool round);
 
 // A stat pool (health, poise) at `value` of `oldMax` once its maximum is
 // `newMax`: the same share, so a count that changes mid-fight neither heals
