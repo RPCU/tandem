@@ -1980,3 +1980,20 @@ false)` answered V's own car at 0.52 m, and with line of sight and
   all with `silentUnmount`. `OnForcedExit` returns before it writes 0 while
   `wasSwitching` is set (a change of seats). [2.51-offline] That V's state
   was 3 until the weapon is inferred, not logged.
+
+### 13.491 An NPC's own mind mounts it again: the `MountRequest` of its behaviour tree (2026-12-24, `final.reds` 2.51 read; the log of seat-exit-in-wait on round-2, 11 exits)
+
+- A puppet (an NPC) taken out by `IMountingFacility.Unmount` shortly
+  after its mount was in the seat again 0.267 s later, each time, mostly until its
+  player left: 8 exits of 11, up to 76 times in 20 s, no mount of ours asked. [2.51-tested]
+- Its tree keeps the last mount asked for as the argument
+  `MountRequest` (a `MountEventData`: vehicle, slot). `HasNewMountRequest` and
+  `MountRequestPassiveCondition` hold while the body is not in that vehicle
+  and slot, `MountRequestCondition` looks every 0.20 s; only
+  `InVehicleDecorator`, as the in-vehicle branch starts, or while in it once
+  the body sits there, sets it to null. [2.51-offline]
+- The game's scripts that take an NPC out set the argument to null
+  and queue an `AIEvent` named `InstantUnmount` on it; a body in a trunk gets
+  the event alone. [2.51-offline]
+- Not run: that the open request is what mounts it, and that
+  `AIComponent.SetBehaviorArgument` from outside the tree takes it off. [unverified]
