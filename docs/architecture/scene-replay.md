@@ -455,7 +455,8 @@ shares him. What was open: he is there through the Relic only.
   holds it on the host. The guest shows or hides the proxy to match, with
   the component's own effects (`teleportEndEffect` or `spawnEffect` to
   appear, `teleportStartEffect` to go: `johnny_teleport_start` is the
-  effect scenes use for his exit) and the animation system's fade. A ghost
+  effect scenes use for his exit), its body out of the way
+  (`TandemVisibility.Absent`). A ghost
   that leaves the cast goes the same way: he is not there for the host
   either.
 - His lines are voiced as inner dialog.
