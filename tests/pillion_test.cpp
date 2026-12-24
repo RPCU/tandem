@@ -167,7 +167,6 @@ const proto::Vec3 kSeat{0.f, -0.40f, 0.08f};
 TEST_CASE("pillion: behind a rider the hands go to its waist, not to the handlebars") {
   const auto body = PlainBody();
   auto pose = Riding();
-  const auto before = pillion::Places(pose, body);
   pillion::SitBehind(pose, body, kSeat, 1.f);
   const auto at = pillion::Places(pose, body);
   const auto hips = at[pose::kHips];
@@ -188,29 +187,37 @@ TEST_CASE("pillion: behind a rider the hands go to its waist, not to the handleb
     CHECK(knuckle.y > hand.y + 0.05f);
     CHECK((tip.x - knuckle.x) * side < 0.f);
   }
-  // it sits where the clip has it
-  CHECK(Apart(hips, before[pose::kHips]) < 1e-4f);
+  // it sits on its seat, not where the clip has it
+  CHECK(Apart(hips, {0.f, -0.03f, 0.10f}) < 1e-4f);
 }
 
-TEST_CASE("pillion: a rider hunched over its handlebars, the one behind upright, its look kept") {
+TEST_CASE("pillion: it sits up whatever the clip under it, its head where it was turned") {
   const auto body = PlainBody();
-  auto pose = Riding();
-  pose.local[B("Spine")] = AboutX(-0.5f); // hunched: its head well ahead of its hips
-  const auto lookBefore = pose::ToModel(pose)[B("Head")];
-  const auto was = pillion::Places(pose, body);
-  pillion::SitBehind(pose, body, kSeat, 1.f);
-  const auto at = pillion::Places(pose, body);
-  const auto head = at[B("Head")], hips = at[pose::kHips];
-  REQUIRE(was[B("Head")].y - hips.y > 0.35f);
-  CHECK(std::atan2(head.y - hips.y, head.z - hips.z) < 0.42f); // 18 degrees, and the neck's share
-  CHECK(head.y < was[B("Head")].y - 0.12f);                    // back from the rider
-  CHECK(pose::Angle(pose::ToModel(pose)[B("Head")], lookBefore) < 0.01f);
-  // one that sits upright already is left so
-  auto sitting = Riding();
-  sitting.local[B("Spine1")] = {};
-  const auto still = pillion::Places(sitting, body);
-  pillion::SitBehind(sitting, body, kSeat, 1.f);
-  CHECK(Apart(pillion::Places(sitting, body)[B("Head")], still[B("Head")]) < 1e-3f);
+  // the last frame of getting on (hips under the seat, bent to the
+  // handlebars, looking down), riding hunched, and sitting straight
+  auto crouched = Riding();
+  crouched.hips = {0.f, 0.05f, -0.10f};
+  crouched.local[B("Spine")] = AboutX(-0.9f);
+  auto hunched = Riding();
+  hunched.local[B("Spine")] = AboutX(-0.5f);
+  auto straight = Riding();
+  straight.local[B("Spine1")] = {};
+  for (auto pose : {crouched, hunched, straight}) {
+    pillion::SitBehind(pose, body, kSeat, 1.f);
+    const auto at = pillion::Places(pose, body);
+    const auto head = at[B("Head")], hips = at[pose::kHips];
+    CHECK(head.z > 0.70f); // over its own seat
+    CHECK(std::atan2(head.y - hips.y, head.z - hips.z) == doctest::Approx(0.20f).epsilon(0.05));
+    CHECK(pose::Angle(pose::ToModel(pose)[B("Head")], {}) < 0.01f); // level, ahead
+  }
+  // looking 50 degrees to the right and down: to the right still
+  auto aside = crouched;
+  aside.local[B("Head")] = pose::Multiply(
+      pose::Conjugate(pose::ToModel(crouched)[B("Neck1")]),
+      pose::Multiply({0.f, 0.f, std::sin(-0.436f), std::cos(-0.436f)}, AboutX(-0.4f)));
+  pillion::SitBehind(aside, body, kSeat, 1.f);
+  CHECK(pose::Angle(pose::ToModel(aside)[B("Head")],
+                    {0.f, 0.f, std::sin(-0.436f), std::cos(-0.436f)}) < 0.02f);
 }
 
 TEST_CASE("pillion: the feet stay where the clip has them, the knees swing out") {
@@ -272,22 +279,7 @@ TEST_CASE("pillion: no bone changes its length, whatever the seat") {
   }
 }
 
-namespace {
-// The Arch's rider at a stand (its own idle clip, a man), from the rider's
-// seat; seen from the seat behind it (2.51 archives, 2026-12-24).
-pillion::Rider ArchRider() {
-  const proto::Vec3 seat{0.f, -0.34f, 0.04f};
-  const auto from = [&](float x, float y, float z) {
-    return proto::Vec3{x - seat.x, y - seat.y, z - seat.z};
-  };
-  return {.hips = from(-0.009f, -0.033f, 0.074f),
-          .chest = from(-0.011f, 0.029f, 0.332f),
-          .neck = from(-0.015f, 0.205f, 0.546f),
-          .head = from(-0.017f, 0.325f, 0.628f),
-          .shoulder = {from(-0.206f, 0.230f, 0.497f), from(0.176f, 0.230f, 0.497f)},
-          .elbow = {from(-0.309f, 0.339f, 0.249f), from(0.291f, 0.339f, 0.249f)}};
-}
-} // namespace
+namespace {} // namespace
 
 TEST_CASE("pillion: the eyes go to V's own head, whatever the camera's joint hangs from") {
   const auto turn = [](const proto::Quat &q, const proto::Vec3 &v) {
@@ -309,11 +301,28 @@ TEST_CASE("pillion: the eyes go to V's own head, whatever the camera's joint han
   }
 }
 
+TEST_CASE(
+    "pillion: on every bike, from every clip, V's eyes are over its seat and past the rider") {
+  const auto body = PlainBody();
+  const proto::Vec3 rest{0.f, 0.041f, -0.036f}; // V's own rig's
+  for (auto family : {"sportbike1_vehicle", "sportbike2_vehicle", "sportbike3_vehicle"}) {
+    const auto seat = *pillion::SeatOffset(family);
+    auto crouched = Riding();
+    crouched.hips = {0.f, 0.05f, -0.10f};
+    crouched.local[B("Spine")] = AboutX(-0.9f);
+    for (auto pose : {Riding(), crouched}) {
+      pillion::SitBehind(pose, body, seat, 1.f);
+      const auto head = pillion::Places(pose, body)[B("Head")];
+      const proto::Vec3 eyes{head.x + rest.x, head.y + rest.y, head.z + rest.z};
+      CHECK(pillion::EyesFault(pillion::RiderAhead(seat), eyes, eyes) == "");
+    }
+  }
+}
+
 TEST_CASE("pillion: V's eyes at its head look past the rider, and to either side") {
-  const auto rider = ArchRider();
-  // where the rule puts them, by body and clip, over V's own seat
-  for (const auto &eyes : {proto::Vec3{0.f, 0.25f, 0.65f}, proto::Vec3{0.f, 0.17f, 0.68f},
-                           proto::Vec3{0.f, 0.12f, 0.61f}}) {
+  const auto rider = pillion::RiderAhead(*pillion::SeatOffset("sportbike2_vehicle"));
+  // where the rule puts them, a man's and a woman's, over V's own seat
+  for (const auto &eyes : {proto::Vec3{0.f, 0.13f, 0.73f}, proto::Vec3{0.f, 0.15f, 0.67f}}) {
     CHECK(pillion::EyesFault(rider, eyes, eyes) == "");
     CHECK(pillion::ToRider(rider, eyes, 0.785f) == pillion::kNothing);
   }
@@ -331,7 +340,7 @@ TEST_CASE("pillion: the eyes of 84b97c026, in the rider's jacket, are refused") 
                             {-0.123f, 0.419f, -0.178f, 108.1f}, {-0.323f, 0.385f, 0.101f, -25.3f},
                             {-0.278f, 0.371f, 0.164f, -51.6f},  {-0.204f, 0.373f, 0.205f, -78.8f},
                             {-0.150f, 0.410f, 0.204f, -105.3f}, {-0.397f, 0.444f, 0.005f, 0.7f}};
-  const auto rider = ArchRider();
+  const auto rider = pillion::RiderAhead(*pillion::SeatOffset("sportbike2_vehicle"));
   const proto::Vec3 meant{0.f, 0.25f, 0.65f};
   for (const auto &seen : kSeen) {
     CAPTURE(seen.look);
@@ -344,10 +353,10 @@ TEST_CASE("pillion: the eyes of 84b97c026, in the rider's jacket, are refused") 
   // that alone, were V's head there.
   const proto::Vec3 ahead{-0.003f, 0.007f, 0.321f};
   CHECK(pillion::ToRider(rider, ahead, 0.f) < 0.25f);
-  const proto::Vec3 higher{0.f, 0.10f, 0.46f};
+  const proto::Vec3 higher{0.f, 0.25f, 0.56f};
   CHECK(pillion::EyesFault(rider, higher, higher) == "the rider's body fills the view ahead");
   // beside the rider's shoulder, looking across it
-  const proto::Vec3 beside{-0.35f, 0.57f, 0.46f};
+  const proto::Vec3 beside{-0.60f, 0.62f, 0.56f};
   CHECK(pillion::EyesFault(rider, beside, beside) == "the rider's body fills the view aside");
   const float nan = std::numeric_limits<float>::quiet_NaN();
   CHECK(pillion::EyesFault(rider, {nan, nan, nan}, meant) != "");
@@ -380,8 +389,8 @@ TEST_CASE("pillion: with the rider gone the hands rest on its own thighs, within
   const auto at = pillion::Places(pose, body);
   for (const std::string n : {"Left", "Right"}) {
     const auto hip = at[B(n + "UpLeg")], knee = at[B(n + "Leg")];
-    const proto::Vec3 on{hip.x + (knee.x - hip.x) * 0.35f, hip.y + (knee.y - hip.y) * 0.35f,
-                         hip.z + (knee.z - hip.z) * 0.35f + 0.09f};
+    const proto::Vec3 on{hip.x + (knee.x - hip.x) * 0.20f, hip.y + (knee.y - hip.y) * 0.20f,
+                         hip.z + (knee.z - hip.z) * 0.20f + 0.09f};
     // there, not stopped short by an arm held out straight
     CHECK(Apart(at[B(n + "Hand")], on) < 0.02f);
   }

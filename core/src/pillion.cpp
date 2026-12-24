@@ -221,13 +221,20 @@ void Reach(Model &m, const Limb &limb, const Vec3 &to, const Vec3 &bend) {
 // clips: forward by this for each metre up (not the body's own lean: that
 // one is straightened below, and bends as V looks about).
 constexpr float kHigherHold = 0.5f, kRiderLeans = 0.45f;
-// The one behind sits upright where the rider's clip hunches over the
-// handlebars (its head 35 to 50 degrees ahead of its hips, which put its
-// face in the rider's back): its head at most this far ahead.
-constexpr float kMostHunched = 0.31f; // rad, 18 degrees
+// How the one behind sits: its own posture, not the clip's. The game holds a
+// passenger's body on the last frame of the rider's getting on (its sitting
+// and riding clips are the driver's alone), bent over the handlebars with its
+// hips 0.10 m under the seat to 0.02 m over it. So its hips are where a
+// sitting body's are, this high over the seat and this far ahead of it (the
+// rider's own clips: 0.03 to 0.14 m over theirs, 0.13 m behind to 0.08 m
+// ahead), its trunk as its rig stands, leaning ahead by this much.
+constexpr float kSitUp = 0.10f, kSitAhead = -0.03f; // m
+constexpr float kSitLean = 0.20f;                   // rad, 11.5 degrees
+constexpr float kRestLean = 0.20f;                  // more, on its own thighs
+constexpr float kLookAside = 1.2f;                  // rad, as far as a neck turns
 // With nobody ahead: on its own thighs, this far down them, the wrist this
 // high over the bone (the empty seat ahead is out of an arm's reach).
-constexpr float kThighAlong = 0.35f, kThighUp = 0.09f;
+constexpr float kThighAlong = 0.20f, kThighUp = 0.09f;
 constexpr float kWaistSide = 0.17f, kWaistForward = -0.09f, kWaistUp = 0.12f;
 // The knees swung out about the line from hip to foot: past the rider's hips.
 constexpr float kKneesOut = 0.30f, kKneesMost = 0.40f; // rad
@@ -236,25 +243,40 @@ constexpr float kFingerBend = 0.35f;
 
 void Set(pose::Pose &out, const Model &m, std::size_t bone);
 
-// The trunk turned up about the hips until the head is no further ahead than
-// kMostHunched; the head keeps where it looks, the neck half way. An angle
-// not passed, not a turn: done twice, it is the same.
-void Upright(pose::Pose &out, const Body &body) {
-  static const std::size_t spine = Bone("Spine"), neck = Bone("Neck"), head = Bone("Head");
+// The hips and the trunk sat up, the shoulders as the rig stands; the legs'
+// directions kept, and how far the head looks aside, not up or down: that
+// clip looks 24 to 38 degrees down at the handlebars (the neck takes half).
+// Places, not turns from where they are: done twice, it is the same.
+void SitUp(pose::Pose &out, const Body &body, float alone) {
+  static const std::size_t neck = Bone("Neck"), head = Bone("Head");
+  static const std::array trunk{Bone("Spine"),  Bone("Spine1"),       Bone("Spine2"),
+                                Bone("Spine3"), Bone("LeftShoulder"), Bone("RightShoulder"),
+                                Bone("Neck"),   Bone("Neck1")};
+  const auto hips = static_cast<std::size_t>(pose::kHips);
   const Model before = Stand(out, body);
-  const Vec3 line = before.at[head] - before.at[pose::kHips];
-  const float hunched = std::atan2(line.y, line.z);
-  if (!(line.z > 0.f) || !(hunched > kMostHunched))
-    return;
+  pose::Pose standing = out;
+  standing.local = body.rest;
+  const Model rest = Stand(standing, body);
   Model m = before;
-  m.turn[spine] = pose::Normalized(
-      pose::Multiply(About({1.f, 0.f, 0.f}, hunched - kMostHunched), before.turn[spine]));
-  Set(out, m, spine);
+  m.turn[hips] = pose::Normalized(
+      pose::Multiply(About({1.f, 0.f, 0.f}, -kSitLean - kRestLean * alone), rest.turn[hips]));
+  Set(out, m, hips);
+  out.hips = Vec3{0.f, kSitAhead, kSitUp} * (1.f / body.hips);
+  for (const auto bone : trunk)
+    out.local[bone] = body.rest[bone];
   m = Stand(out, body);
-  m.turn[neck] = pose::Slerp(m.turn[neck], before.turn[neck], 0.5f);
+  for (const auto &side : Sides()) {
+    m.turn[side.leg.upper] = before.turn[side.leg.upper];
+    Set(out, m, side.leg.upper);
+  }
+  const Vec3 look =
+      Turn(pose::Multiply(before.turn[head], pose::Conjugate(rest.turn[head])), {0.f, 1.f, 0.f});
+  const float aside = std::clamp(std::atan2(look.x, look.y), -kLookAside, kLookAside);
+  m.turn[neck] =
+      pose::Normalized(pose::Multiply(About({0.f, 0.f, 1.f}, -aside / 2.f), m.turn[neck]));
   Set(out, m, neck);
   m = Stand(out, body);
-  m.turn[head] = before.turn[head];
+  m.turn[head] = pose::Normalized(pose::Multiply(About({0.f, 0.f, 1.f}, -aside), rest.turn[head]));
   Set(out, m, head);
 }
 
@@ -315,12 +337,12 @@ void SitBehind(pose::Pose &pose, const Body &body, const proto::Vec3 &seat, floa
     return;
   const float t = std::min(weight, 1.f);
   pose::Pose out = pose;
-  Upright(out, body);
+  const Feet feet = BothUp(Stand(pose, body)); // where the clip has them on the bike
+  SitUp(out, body, std::clamp(alone, 0.f, 1.f));
   Model m = Stand(out, body);
   const Vec3 rider = m.at[pose::kHips] - seat;
   const float held = kWaistUp + kHigherHold * std::max(0.f, seat.z);
   const float leans = kRiderLeans * held;
-  const Feet feet = BothUp(m);
   for (const auto &side : Sides()) {
     // The leg: the foot where the clip puts it, or up beside the other; the
     // knee swings out.
@@ -359,6 +381,7 @@ void SitBehind(pose::Pose &pose, const Body &body, const proto::Vec3 &seat, floa
   }
   for (std::size_t bone = 0; bone < pose::kBones; ++bone)
     pose.local[bone] = pose::Slerp(pose.local[bone], out.local[bone], t);
+  pose.hips = pose.hips * (1.f - t) + out.hips * t;
 }
 
 proto::Vec3 EyesToHead(const proto::Vec3 &eyes, const proto::Vec3 &head, const proto::Vec3 &rest,
@@ -367,14 +390,14 @@ proto::Vec3 EyesToHead(const proto::Vec3 &eyes, const proto::Vec3 &head, const p
   return Turn(pose::Conjugate(pose::Normalized(hangs)), move);
 }
 
-Rider RiderAhead(const std::array<proto::Vec3, pose::kBones> &clip, const proto::Vec3 &seat) {
-  const auto at = [&](const char *bone) { return clip[Bone(bone)] - seat; };
-  return {.hips = at("Hips"),
-          .chest = at("Spine2"),
-          .neck = at("Neck"),
-          .head = at("Head"),
-          .shoulder = {at("LeftArm"), at("RightArm")},
-          .elbow = {at("LeftForeArm"), at("RightForeArm")}};
+Rider RiderAhead(const proto::Vec3 &seat) {
+  const auto at = [&](float x, float y, float z) { return Vec3{x, y, z} - seat; };
+  return {.hips = at(0.f, -0.03f, 0.07f),
+          .chest = at(0.f, 0.03f, 0.33f),
+          .neck = at(0.f, 0.21f, 0.55f),
+          .head = at(0.f, 0.33f, 0.63f),
+          .shoulder = {at(-0.19f, 0.23f, 0.50f), at(0.19f, 0.23f, 0.50f)},
+          .elbow = {at(-0.30f, 0.34f, 0.25f), at(0.30f, 0.34f, 0.25f)}};
 }
 
 float ToRider(const Rider &rider, const proto::Vec3 &eyes, float yaw) {

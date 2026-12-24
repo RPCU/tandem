@@ -56,11 +56,14 @@ proto::Vec3 Throw(const proto::Vec3 &velocity);
 // ---- the pose behind the rider ----
 
 // The game has no passenger's animation for a bike: the body behind the
-// rider plays the rider's own clips one seat back (so it sits, leans and
-// brakes with the bike, its feet behind the rider's), and this sets right
-// what those clips do for handlebars it does not hold: its hands go to the
+// rider gets on with the rider's own clip one seat back, and is then held on
+// that clip's last frame, crouched to handlebars it does not hold (the
+// sitting and riding clips are the driver's alone: seen in game, 2026-12-24).
+// This gives it a posture of its own, whatever clip is under it: sat up on
+// its seat, its feet where the clip has them on the bike, its hands on the
 // rider's waist, its knees round the rider's hips. Drawn on a puppet by
-// every game (engine/posestream.cpp); nothing of it travels.
+// every game and on our own V, in first person too (engine/posestream.cpp):
+// one rule, so our V's head is where the others see it. Nothing of it travels.
 
 // A body's own bones, from its rig's reference pose: each bone's place in
 // its parent's frame (metres) and its rotation there; the hips' height.
@@ -80,9 +83,8 @@ void SitBehind(pose::Pose &pose, const Body &body, const proto::Vec3 &seat, floa
 // ---- our own V's eyes behind a rider, in first person ----
 
 // The game hangs the first-person camera on a joint of V's rig beside its
-// spine, which its clips keep near the head bone. The rider's clips put it
-// low over the handlebars (0.31 to 0.45 m over the seat, the Arch man's
-// 0.36), and SitBehind, which sits the body up, does not move it. The eyes'
+// spine, which its clips keep near the head bone; SitBehind, which sits the
+// body up, does not move it. The eyes'
 // place is where the rig's own reference pose has them from the head bone
 // (`rest`: 0.04 m ahead of it and 0.04 m under it, both bodies), from the
 // head bone as the body is now posed.
@@ -94,14 +96,16 @@ proto::Vec3 EyesToHead(const proto::Vec3 &eyes, const proto::Vec3 &head, const p
                        const proto::Quat &hangs, float weight);
 
 // What our V sees of the rider, from where the picture is taken in the game
-// (`eyes`, in the axes of our V's own seat). The rider's body, as our V's
-// own clip has it one seat ahead: the trunk, the neck, the head, the arms to
-// the elbows, a clothed body's width round its bones.
+// (`eyes`, in the axes of our V's own seat). The rider's body one seat ahead
+// (`seat` as SeatOffset gives it): a man at a stand on the Arch, by its clip;
+// the heads of both bodies in every clip on the three bikes are within 0.13 m
+// of his, nearly all lower. The trunk, the neck, the head, the arms to the
+// elbows, a clothed body's width round its bones.
 struct Rider {
   proto::Vec3 hips, chest, neck, head;
   std::array<proto::Vec3, 2> shoulder, elbow;
 };
-Rider RiderAhead(const std::array<proto::Vec3, pose::kBones> &clip, const proto::Vec3 &seat);
+Rider RiderAhead(const proto::Vec3 &seat);
 // How far that body is along a level look `yaw` radians to the right of
 // straight ahead, metres; kNothing when it is not in that way.
 inline constexpr float kNothing = 9.f;
@@ -112,7 +116,7 @@ float ToRider(const Rider &rider, const proto::Vec3 &eyes, float yaw);
 // shoulder or past its head is as it should be; 45 and 90 degrees to either
 // side, nothing of it is near).
 inline constexpr float kEyesOff = 0.08f;    // m from where V's head has them
-inline constexpr float kEyesLeast = 0.45f;  // m over V's own seat
+inline constexpr float kEyesLeast = 0.55f;  // m over V's own seat
 inline constexpr float kRiderAhead = 0.30f; // m, looking straight ahead
 inline constexpr float kRiderAside = 0.60f; // m, 45 and 90 degrees each way
 std::string_view EyesFault(const Rider &rider, const proto::Vec3 &eyes, const proto::Vec3 &meant);

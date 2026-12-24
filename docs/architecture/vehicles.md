@@ -687,28 +687,31 @@ prompt, rides, and gets off. Built 2026-12-24.
   (`IsNpcMountedInSlotPrereq`) and the mount its use asks for. `Seat` says
   the slot: no message of its own. A passenger whose seat this game's bike
   lacks is hidden, never put at the handlebars (`MayTakeInstead`).
-- **What it plays.** The game has no passenger's animation for a bike: V
-  plays the rider's clips one seat back (getting on and off, sitting,
-  leaning), switched on by the rider's animation variable
-  (`SetAnimsetOverrideForPassenger`). On a puppet each game sets right what
-  those clips do for handlebars out of reach (`pillion::SitBehind`, in
-  `engine/posestream.cpp`): the trunk upright where the rider hunches (its
-  head at most 18 degrees ahead of its hips; else its face is in the
-  rider's back), the hands on the rider's waist (higher where the seat is), the knees outside its hips, both feet up (the clip puts one
-  down when the bike goes slowly); on its own thighs once the rider got off. Our own
-  V's body is set right by the same rule, in first person too
-  (`PoseOwnBehindRider`: its rig has the body's bones; `vehicle pillion arms
-hold|clip|hide` to compare), and its first-person eyes go to its own head
-  (`pillion::EyesToHead`): the joint the camera hangs on, beside V's spine,
-  is low over the handlebars in the rider's clips, and is put where the rig's
+- **What it plays.** The game has no passenger's animation for a bike. V
+  gets on and off with the rider's clips one seat back, switched on by the
+  rider's animation variable (`SetAnimsetOverrideForPassenger`), and in
+  between is held on the last frame of getting on, crouched to the
+  handlebars (the sitting and riding clips are the driver's alone: §13.469).
+  So the body behind a rider has a posture of ours, whatever is under it
+  (`pillion::SitBehind`, in `engine/posestream.cpp`): hips 0.10 m over its
+  seat, the trunk up and 11.5 degrees ahead, its bones at their own lengths,
+  the head level and turned aside as V's, the hands on the rider's waist
+  (higher where the seat is), the knees outside its hips, both feet up where
+  the clip has them; on its own thighs once the rider got off. One rule for
+  every puppet and for our own V, in first person too (`PoseOwnBehindRider`;
+  `vehicle pillion arms hold|clip|hide` to compare), so our V's head is where
+  the others see it.
+- **Its first-person eyes** go to that head (`pillion::EyesToHead`): the
+  joint the camera hangs on, beside V's spine, is put where the rig's
   reference pose has it from the head bone (0.04 m ahead, 0.04 m under), in
-  the same pose, so the game's own look and shake go on from there. Over its
-  own seat they are 0.51 to 0.72 m up, by bike, body and clip: over the
-  rider's head on the Kusanagi, past it on the Arch. `EyesFault` says what is
-  wrong with the picture (off V's head, lower than anyone sits, the rider's
-  body ahead or aside; `vehicle pillion eyes`); set right twice, a pose is the same. From
-  0.6 s before the entry's end until it gets off (`Holds`), blended over
-  0.35 s; off the bike (a fall, put out), let go at once. Nothing of it travels.
+  the same pose, so the game's own look and shake go on from there: 0.67 m
+  (a woman) or 0.74 m (a man) over its own seat on every bike, the rider's
+  head at least 0.43 m ahead of them, nothing of it aside. `EyesFault` says
+  what is wrong with the picture (off V's head, lower than anyone sits, the
+  rider's body ahead or aside; `vehicle pillion eyes`).
+- **When**: from 0.6 s before the entry's end until it gets off (`Holds`),
+  blended over 0.35 s; off the bike (a fall, put out), let go at once. Set
+  right twice, a pose is the same. Nothing of it travels.
 - **A fall** (`TandemPillion.RiderOff`, `pillion::FallsWith`): the rider
   thrown, knocked off or blown up takes our V with it; one that jumped off
   or died does when the bike goes 3 m/s or more. Our V then leaves as the

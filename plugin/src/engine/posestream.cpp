@@ -704,8 +704,7 @@ bool WritePose(const pose::Pose *streamed, std::uintptr_t instance, void *sample
   }
   if (hold.weight > 0.f && map.behind) {
     if (!streamed && instance == g_ownBehind.load(std::memory_order_acquire)) {
-      // Our V's clip is its rider's, one seat back: the rider as it sees it.
-      const auto rider = pillion::RiderAhead(pillion::Places(remote, map.body), hold.seat);
+      const auto rider = pillion::RiderAhead(hold.seat);
       std::lock_guard _(g_ownViewLock);
       g_ownView.rider = rider;
     }
@@ -721,6 +720,29 @@ bool WritePose(const pose::Pose *streamed, std::uintptr_t instance, void *sample
     out.rotation[1] = q.j;
     out.rotation[2] = q.k;
     out.rotation[3] = q.r;
+  }
+  // The trunk's and the limbs' own lengths behind a rider: the clip V is held
+  // on there shortens its spine by up to 0.12 m a bone, to keep its chest out
+  // of its own picture over the handlebars.
+  if (hold.weight > 0.f && map.behind) {
+    static const auto body = [] {
+      std::array<bool, pose::kBones> under{};
+      for (std::size_t bone = 0; bone < pose::kBones; ++bone) {
+        const int up = pose::kParents[bone];
+        under[bone] = up == pose::kHips || (up >= 0 && under[static_cast<std::size_t>(up)]);
+      }
+      return under;
+    }();
+    const float t = std::min(hold.weight, 1.f);
+    for (std::size_t bone = 0; bone < pose::kBones; ++bone) {
+      if (!body[bone])
+        continue;
+      auto &at = bones[map.index[bone]].translation;
+      const auto &rest = map.body.offset[bone];
+      at[0] += (rest.x - at[0]) * t;
+      at[1] += (rest.y - at[1]) * t;
+      at[2] += (rest.z - at[2]) * t;
+    }
   }
   auto &hips = bones[map.index[pose::kHips]].translation;
   if (onto != Onto::SeatedOwnHips) {

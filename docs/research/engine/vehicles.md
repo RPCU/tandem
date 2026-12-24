@@ -1942,6 +1942,15 @@ held no weapon, melee 0`, every report). [2.51-offline]
   `VehicleComponent.SetAnimsetOverrideForPassenger` names it from the
   body's slot, so a body in another slot plays none of them.
   [2.51-offline]
+- **A passenger on a bike is held on the last frame of `enter_l`** (our V
+  in the seat a session gives, with that variable on): its head bone read in
+  game 0.26 m ahead of its seat and 0.29 m over it on the Arch, 0.17 and
+  0.43 on the Kusanagi, that frame's (pillion-look, 2026-12-24). There the
+  hips are 0.10 m under the seat to 0.02 m over it, and the first-person
+  clip shortens `Spine1` to `Spine3` by 0.02 to 0.12 m each. The sitting and
+  riding clips play for the driver only: `PassengerEvents` says `isDriver`
+  false to the graph (`AnimFeature_VehicleData`), `DriveEvents` true each
+  tick (548067, 548270). [2.51-tested]
 - **The place behind the rider**, read off each bike's whole-body mesh
   (`base\vehicles\appearances\sportbike\proxy\`:
   `yaiba_kusanagi_basic_player_01`, `arch_nemesis_basic_player_01`,
