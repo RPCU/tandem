@@ -255,7 +255,8 @@ modules, so it follows the game's own signals itself
 (`TandemPartyHud.Layout`, every frame). **Nothing here is measured on
 screen yet**: the places are first picks from the vanilla scripts and the
 HUD as it is played; scenario `hud-layout` screenshots every case for a
-person to check, and `presence hud at X Y` / `call-at X Y` move the two
+person to check (a partner's call, a choice hub and a boss bar drawn by the
+game itself: `test query hud game` says which are up; not yet run so), and `presence hud at X Y` / `call-at X Y` move the two
 places without a rebuild.
 
 **Units.** Places and sizes are in the HUD's own units: 3840 x 2160 at
@@ -471,7 +472,7 @@ Scenarios (`tools/scenario.sh NAME`), each checking the game's log:
 | `presence-moves` | jump, landing, climb, the blade's swing and its impact |
 | `presence-swim` | into the water, strokes, a dive, back up, out: each heard on the puppet, its water gone with it |
 | `presence-hud` | the entry, health, menu, down, off screen with its arrow, the nameplate; logs the camera's projection |
-| `hud-layout` | screenshots of each case: the list under the health bar, below a holocall (compact), with the boss bar, with the choice hub (compact), the game's HUD hidden, `party_hud = off`; the layout line with its scale. After a call between players, `phone-holocall-ring` asks that the list is back under the health bar, full (not yet run) |
+| `hud-layout` | screenshots of each case: the list under the health bar, below a partner's call in the phone's own window (compact), with the game's choice hub (compact), with a boss's bar, each counted when its widget is on screen (`test query hud game`), the longest name on the list; the game's HUD hidden (forced), `party_hud = off`; the layout line with its scale. After a call between players, `phone-holocall-ring` asks that the list is back under the health bar, full (not yet run) |
 | `hud-linked` | a linked partner's entry with health, its plate the name alone; the link broken from its side: no entry, the plate stays; `nameplates = always`; a vanish takes plate and marker |
 | `nameplate-projection` | the engine's projection places the plate (the carrier found, the slot, the plate in the screen, less than a tenth of the screen's height from our own projection on the same tick); ours on demand, and back. Not yet run |
 | `names-prompt` | the pause menu's Host this game asks for a name while it is V; a bad one asked again; a good one saved, then hosting |
