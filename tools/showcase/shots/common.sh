@@ -218,3 +218,14 @@ ride_near() {
   done
   note "ride_near: the partner's hand at z ${hz:-?} on our game"
 }
+
+# ease STICK X Y SECS: a pilot's stick moved as a hand moves it: eased in
+# and out over SECS (never one speed), a slight overshoot taken back at its
+# end. Prints routine lines (for a pilot_file's here-document).
+ease() {
+  awk -v st="$1" -v x="$2" -v y="$3" -v s="$4" 'BEGIN {
+    split("0.25 0.6 0.95 1 0.7 0.3", f, " ")
+    for (i = 1; i <= 6; i++) printf "stick %s %.2f %.2f %.2f\n", st, x * f[i], y * f[i], s / 6
+    printf "stick %s %.2f %.2f 0.12\nstick %s 0 0\n", st, -0.18 * x, -0.18 * y, st
+  }'
+}

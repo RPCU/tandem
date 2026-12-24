@@ -52,7 +52,20 @@ if speed < 1
   act autodrive on
   until auto == 1 timeout 5
 end
-wait 45
+# Nova never a statue at the wheel: once Rook's recording runs (the
+# shot's "vehicle camera fpp" again, a no-op in the log), it glances at
+# Rook as Rook looks at it, then checks its left, eased like a hand.
+mark
+optional expect vehicle camera: fpp timeout 60
+wait 4.5
+$(ease right 0.32 0 1.0)
+wait 1.5
+$(ease right -0.32 0 1.0)
+wait 2
+$(ease right -0.22 0.04 0.8)
+wait 0.8
+$(ease right 0.22 -0.04 0.8)
+wait 20
 optional act autodrive off
 P
   )
@@ -81,13 +94,9 @@ head=$(
   pilot_file rook-head <<P
 limit 40
 wait 3
-stick right -$turn 0
-wait $secs
-stick right 0 0
+$(ease right "-$turn" 0 "$secs")
 wait 4
-stick right $turn 0
-wait $secs
-stick right 0 0
+$(ease right "$turn" 0 "$secs")
 wait 8
 P
 )
@@ -96,6 +105,7 @@ rec_start partner
 pause 1
 pilot_bg partner "$head"
 rook=$!
+cmd vehicle camera fpp # Nova's glances start (its drive pilot waits for this line)
 pause 5
 pshot rideseat-head >/dev/null 2>&1 || true # mid-hold: Nova in Rook's view?
 wait "$rook" || note "rook's head: $(grep -E 'FAIL|WARN' "$out/pilot-partner-rook-head.log" | tail -2 | tr '\n' ' ')"

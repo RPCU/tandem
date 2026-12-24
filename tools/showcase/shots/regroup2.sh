@@ -39,12 +39,29 @@ if [ -n "$still_dir" ]; then
 fi
 mark
 pmark
-rec_start partner
-pause 2 # lead-in: Rook's street, alone
+wander=$(
+  pilot_file rook-wander <<P
+limit 12
+stick left 0.2 0.4
+wait 1.2
+stick left -0.15 0.3
+$(ease right 0.35 0.02 1.0)
+stick left 0 0.15
+wait 0.6
+stick left 0 0
+$(ease right -0.45 -0.03 1.1)
+wait 0.4
+P
+)
+rec_start partner ours
+pilot_bg partner "$wander"
+wander_p=$!
+pause 2 # lead-in: Rook's street, alone, Rook walking and looking round
 cmd regroup offer
 expect 'travel: offered everyone to join us \(offer [0-9]+, reason 1\)' 10
 expect_partner 'travel: showing offer [0-9]+ of Nova' 15
 pause 3 # the offer read on Rook's screen (the game's notice, with its binding): 2 s and more
+wait "$wander_p" || true
 pcmd regroup accept
 expect_partner 'travel: arrived next to Nova' 60
 expect_partner 'travel: screen restored' 10
@@ -54,22 +71,40 @@ query ours position
 pquery theirs position
 read -r nx ny nz _ <<<"$ours"
 read -r tx ty tz _ <<<"$theirs"
+# Nobody a statue (the sixth cut's take: Nova stood still, its back to
+# Rook): each turns to the other by the stick (eased, proportional), Nova
+# walks in on a slight curve and glances aside, Rook steps in; two pilots,
+# two rhythms.
+rz=$(awk -v z="$nz" 'BEGIN { print z + 1.6 }')
 face=$(
   pilot_file nova-face <<P
-limit 10
-optional face $tx $ty $tz tolerance 6 timeout 3
+limit 12
+wait 0.3
+optional face $tx $ty $tz tolerance 8 timeout 2.5
+stick left 0.15 0.45
+wait 0.9
+stick left 0 0.22
+wait 0.5
+stick left 0 0
+$(ease right 0.3 0.04 0.8)
+wait 0.7
+optional face $tx $ty $tz tolerance 6 timeout 2
 wait 1
 P
 )
 look=$(
   pilot_file rook-look <<P
-limit 10
-act look $nx $ny $(awk -v z="$nz" 'BEGIN { print z + 1.6 }') 1.5
-wait 2
+limit 12
+optional face $nx $ny $rz tolerance 5 timeout 2.5
+stick left -0.1 0.35 0.7
+stick left 0 0
+wait 0.6
+$(ease right -0.22 0.03 0.8)
+wait 0.5
+optional face $nx $ny $rz tolerance 5 timeout 2
+wait 1.5
 P
 )
-pilot_bg ours "$face"
-pilot_bg partner "$look"
 pause 7 # both turned (2 s), then 4 s and more on both facing
 rec_stop
 query ours position

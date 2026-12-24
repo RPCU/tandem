@@ -36,6 +36,9 @@ cmd npc hostile open
 # The gangers by their record: "act target hostile" found none on take 1
 # (its attitude to our V reads 1 until it is hostile again).
 gun=Character.kab_tyger_claws_biker1_ranged1_saratoga_ma
+# Never a statue, never in step: Nova strafes and crouches between bursts,
+# Rook jogs in on a curve and side-steps; each aim comes to its target by
+# the stick (face: proportional, eased), never snapped by a command.
 nova_fire=$(
   pilot_file nova-fire <<P
 limit 40
@@ -43,14 +46,40 @@ act target hostile 40 $gun
 check tid != 0
 act equip weapon
 until weapon == 1 timeout 6
-repeat 30
+repeat 4
   optional act target hostile 40 $gun
   if tdead == 0
-    optional act look target 1
-    optional face target tolerance 4 timeout 2
+    optional face target tolerance 3 timeout 1.6
+    trigger rt 1 0.25
+    wait 0.2
+  end
+  stick left 0.55 0.12
+  if tdead == 0
+    trigger rt 1 0.2
+  end
+  wait 0.35
+  stick left 0.2 0
+  wait 0.2
+  stick left 0 0
+  optional act target hostile 40 $gun
+  if tdead == 0
+    optional face target tolerance 3 timeout 1.2
     trigger rt 1 0.25
   end
-  wait 0.4
+  press b
+  wait 0.5
+  if tdead == 0
+    optional face target tolerance 3 timeout 1
+    trigger rt 1 0.25
+  end
+  wait 0.3
+  press b
+  stick left -0.5 -0.08
+  wait 0.45
+  stick left -0.15 0
+  wait 0.15
+  stick left 0 0
+  wait 0.25
 end
 P
 )
@@ -61,16 +90,36 @@ act target proxy
 check tid != 0
 act equip weapon
 until weapon == 1 timeout 6
-# Carnage reaches 10 m: Rook steps in, as a player with a shotgun does.
-optional walk target within 8 pace walk timeout 5
-repeat 30
+# Carnage reaches 10 m: Rook jogs in on a curve, as a player with a shotgun does.
+stick left -0.35 0.9
+wait 0.7
+stick left 0.3 0.8
+wait 0.6
+stick left 0 0.35
+wait 0.3
+stick left 0 0
+optional walk target within 8 pace walk timeout 4
+repeat 7
   optional act target proxy
   if tdead == 0
-    optional act look target 1
-    optional face target tolerance 4 timeout 2
+    optional face target tolerance 4 timeout 1.8
     trigger rt 1 0.25
   end
-  wait 0.5
+  wait 0.55
+  stick left -0.6 0.2
+  wait 0.4
+  stick left 0 0
+  optional act target proxy
+  if tdead == 0
+    optional face target tolerance 4 timeout 1.4
+    trigger rt 1 0.25
+  end
+  wait 0.7
+  stick left 0.45 -0.15
+  wait 0.55
+  stick left 0.1 0
+  wait 0.2
+  stick left 0 0
 end
 P
 )
