@@ -125,6 +125,10 @@ public:
   // The session is over: nothing more is owed, time finds nothing more.
   void End() { m_ended = true; }
 
+  // A link of the session was cut, or passes words again: told by what cut it
+  // (a party), it needs no steady speech before to be known for a cut.
+  void NoteCut(bool cut, std::uint64_t nowUs);
+
   // Called with every finding as it is made (also those Take() no longer
   // keeps), on the thread that fed the referee.
   void OnFinding(std::function<void(const Finding &)> callback) {
@@ -341,6 +345,8 @@ private:
     std::uint64_t lastedUs{}, overUs{};
   };
   std::map<proto::PlayerId, Cut> m_cuts;
+  std::optional<Cut> m_toldCut;                  // NoteCut's, once it is over
+  std::optional<std::uint64_t> m_toldCutSinceUs; // the one that goes on now
   // Its states without such a gap: how many, since when.
   struct Steady {
     std::uint32_t states{};

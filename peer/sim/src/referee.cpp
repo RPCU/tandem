@@ -819,6 +819,10 @@ std::uint64_t Referee::CutUs(std::uint64_t agoUs) const {
   for (const auto &[player, last] : m_cuts)
     if (m_nowUs - last.overUs <= agoUs)
       cut = std::max(cut, last.lastedUs);
+  if (m_toldCutSinceUs && *m_toldCutSinceUs < m_nowUs)
+    cut = std::max(cut, m_nowUs - *m_toldCutSinceUs);
+  else if (m_toldCut && m_nowUs <= m_toldCut->overUs + agoUs)
+    cut = std::max(cut, m_toldCut->lastedUs);
   // One that goes on now: what is owed since is not late yet.
   for (const auto &[player, heardUs] : m_heardUs)
     if (heardUs <= m_nowUs && SpokeSteadily(player))
@@ -826,6 +830,15 @@ std::uint64_t Referee::CutUs(std::uint64_t agoUs) const {
           quiet > kCutUs && quiet <= m_options.limits.reliableLagUs + kCutUs)
         cut = std::max(cut, quiet);
   return cut;
+}
+
+void Referee::NoteCut(bool cut, std::uint64_t nowUs) {
+  if (cut) {
+    m_toldCutSinceUs = nowUs;
+  } else if (m_toldCutSinceUs) {
+    m_toldCut = {.lastedUs = nowUs - *m_toldCutSinceUs, .overUs = nowUs};
+    m_toldCutSinceUs.reset();
+  }
 }
 
 // How late a reliable word may be.
@@ -3342,6 +3355,11 @@ void Referee::Note(const p::Message &message, bool sent) {
           if (sent && !m.accepted && m_given.erase(m.npc) > 0) {
             m_owners[m.npc] = m_hostPlayer;
             m_gaveAwayUs[m.npc] = m_nowUs;
+            // Ours until now, as a vehicle's: what we said of it (its fall,
+            // between a gift taken and the same one refused, sent twice over
+            // a cut) crosses the host's next move of it (sim-fuzz --mix,
+            // seed 30002).
+            m_npcWas[m.npc][m_self] = m_nowUs;
           } else if (sent)
             m_given.erase(m.npc);
         } else if constexpr (std::is_same_v<M, p::NpcGone>) {

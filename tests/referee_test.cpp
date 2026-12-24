@@ -496,6 +496,26 @@ TEST_CASE("referee: our death of an NPC crossing the host's move of it to an hei
   CHECK(Rules(guest) == std::vector<std::string>{"ids.reused"});
 }
 
+TEST_CASE(
+    "referee: an NPC we took, that died, and refused when given again, may come back an heir's") {
+  // sim-fuzz --mix, seed 30002: the host's NPC, given to us twice over a cut
+  // of our link; we took it, it died, our world was rebuilt, and the second
+  // gift was refused. The host gave it to an heir before our death of it came.
+  const auto npc = regions::MakeNpcId(1, 2);
+  const auto given =
+      proto::NpcHandoverState{.npc = npc, .from = 1, .to = 2, .flags = proto::kHandoverInherited};
+  auto guest = Guest();
+  guest.Received(1, proto::NpcSpawn{.npc = npc, .record = 1}, kSecond);
+  guest.Received(1, given, 2 * kSecond);
+  guest.Sent(1, proto::NpcHandoverDone{.npc = npc, .accepted = true}, 2 * kSecond);
+  guest.Sent(1, proto::NpcGone{.npc = npc, .reason = proto::kGoneDead}, 2 * kSecond);
+  guest.Received(1, given, 2 * kSecond + 3'000);
+  guest.Sent(1, proto::NpcHandoverDone{.npc = npc, .accepted = false}, 2 * kSecond + 3'000);
+  guest.Received(1, proto::NpcOwner{.npc = npc, .owner = 3}, 2 * kSecond + 300'000);
+  guest.Received(1, proto::NpcSpawn{.npc = npc, .record = 1}, 2 * kSecond + 300'000);
+  CHECK(Rules(guest).empty());
+}
+
 TEST_CASE("referee: an NPC first heard of gone, then shown, is not another NPC") {
   // sim-fuzz --players 3, seed 803011: our game back under its old id (a
   // fresh referee); the host gave the NPCs of our old run to player 3, told
@@ -731,6 +751,33 @@ TEST_CASE("referee: pings held up by a cut are no flood, as many without one are
 
 // The other rules a cut had made red (sim-fuzz seeds 20077, 20413, 50377): the
 // same word, 5.5 s late, on a link that was cut for 4 s and on one that was not.
+TEST_CASE("referee: a cut it is told of holds words up, however short the speech before it") {
+  // sim-fuzz --mix, seed 20823: the link cut 0.6 s after the join, a body's
+  // cast lost just before; the body and its cast came 5.4 s apart.
+  const auto play = [](bool told, std::uint64_t castUs) {
+    auto guest = Guest();
+    const auto theirs = regions::MakeNpcId(1, 1);
+    guest.Received(1, proto::NpcSpawn{.npc = theirs, .record = 1}, kSecond);
+    guest.Received(
+        1,
+        proto::ListenRig{.player = 1, .rig = {.npc = theirs, .part = proto::kRigFace, .bones = 4}},
+        kSecond + 500'000);
+    if (told)
+      guest.NoteCut(true, kSecond + 600'000);
+    if (told)
+      guest.NoteCut(false, 5 * kSecond + 900'000);
+    for (auto at = 5 * kSecond + 900'000; at < castUs; at += 100'000) {
+      guest.Received(1, proto::Ping{}, at);
+      guest.Tick(at);
+    }
+    return Rules(guest);
+  };
+  using Found = std::vector<std::string>;
+  CHECK(play(true, 7 * kSecond).empty());
+  CHECK(play(false, 7 * kSecond) == Found{"listen.not-cast"});
+  CHECK(play(true, 12 * kSecond) == Found{"listen.not-cast"}); // never cast
+}
+
 TEST_CASE("referee: strikes, turrets and listen-in bodies late by a cut, and late without one") {
   // Our guest hears the host from 10 s to `untilUs`, but from 20 to 24 s when
   // its link is cut; `at` runs at each step.
