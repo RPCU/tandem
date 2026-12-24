@@ -2614,6 +2614,7 @@ public class TandemRevive {
       this.m_testLocked = false;
       this.m_testNote = "";
       this.m_testNoteFrench = false;
+      TandemDownPrompts.Clear(this.m_game);
       // Still down or out from an earlier test: up first.
       if this.m_life != 0 && !this.m_dying {
         TandemNative.Log("revive fresh: our V was down: it stands up");

@@ -27,6 +27,15 @@ public class TandemDownPrompts {
     TandemNative.Log(s"revive prompt: offered \(hub.active), our V down \(IsDefined(revive) && revive.IsDown())");
   }
 
+  // (test, revive fresh) an earlier test's prompt, still up, is taken off.
+  public static func Clear(game: GameInstance) -> Void {
+    let defs = GetAllBlackboardDefs().UIInteractions;
+    let hub = FromVariant<InteractionChoiceHubData>(GameInstance.GetBlackboardSystem(game).Get(defs).GetVariant(defs.InteractionChoiceHub));
+    if hub.active && hub.id == 731499 {
+      TandemDownPrompts.Test(game, false);
+    }
+  }
+
   // (test, revive prompt on|off) a prompt that stays, as a passer-by's "Talk":
   // ours are withdrawn by themselves from a V that is down.
   public static func Test(game: GameInstance, on: Bool) -> Void {

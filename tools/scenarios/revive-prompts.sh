@@ -27,6 +27,9 @@ pause 2 # settle: V on the ground before the picture
 # To look at: no "[F] Revive".
 shot revive-prompts-down
 cmd revive fresh
+# (That took the test's prompt off: offered again as V stands up.)
+expect 'revive prompt: \(test\) a prompt taken off' 5
+cmd revive prompt on
 expect "revive: the game.s prompts drawn again" 15
 pause 3 # settle: V has stood up
 cmd revive prompt
