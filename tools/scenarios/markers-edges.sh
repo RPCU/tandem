@@ -36,7 +36,7 @@ look open 0 25 1
 mark
 shot markers-edges-open
 cmd markers distance
-expect "markers distance: player [0-9]+'s world label \"$name  [0-9]+M\" = [0-9]+ m shown, .*: ok" 5
+expect "markers distance: player [0-9]+'s world label \"$name +[0-9]+M\" = [0-9]+ m shown, .*: ok" 5
 # Off to the right with the party list up, which says their arrow and
 # distance: the icon alone (looked at in the still).
 look right -30 4 1
@@ -74,5 +74,5 @@ expect 'setting: party_hud = on' 10
 look open-again 0 25 1
 mark
 cmd markers distance
-expect "markers distance: player [0-9]+'s world label \"$name  [0-9]+M\" = [0-9]+ m shown, .*: ok" 5
+expect "markers distance: player [0-9]+'s world label \"$name +[0-9]+M\" = [0-9]+ m shown, .*: ok" 5
 reject 'watchdog: game thread silent'
