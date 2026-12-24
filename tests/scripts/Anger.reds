@@ -20,6 +20,15 @@ public abstract class VmStubsAnger {
     return attitude == 1 ? 1 : 0;
   }
 
+  // A hit on a proxy (DealOnProxy): nobody's strike, nothing to report.
+  public static func TandemCombatRules_StrikerOf(instigator: Bool, byOurV: Bool, byRemoteV: Bool, byOurNpc: Bool, vehicleCollision: Bool, vehicleOurs: Bool, device: Bool) -> Int32 {
+    return 0;
+  }
+
+  public static func TandemCombatRules_ReportOf(striker: Int32, friendly: Bool, friendlyFire: Bool, damage: Float, instantKill: Bool, everyCopy: Bool) -> Int32 {
+    return 0;
+  }
+
   // core/src/npcs.cpp AngerHanded.
   public static func TandemNpcRules_AngerHanded(hostile: Bool, said: Bool, drawnIn: Bool, unsaid: Bool, deed: Bool, table: Int32) -> Int32 {
     if !hostile || table == 2 {
@@ -75,6 +84,12 @@ public class VmGroupTable extends AttitudeSystem {
   }
 }
 
+// The stage of the pipeline that deals a hit's damage, with our wrap.
+@addMethod(DamageSystem)
+public func VmTestDeal(hit: ref<gameHitEvent>) -> Void {
+  this.DealDamages(hit);
+}
+
 public class VmAnger {
   public let anger: ref<TandemAnger>;
   public let gang: array<ref<NPCPuppet>>;
@@ -120,6 +135,17 @@ public class VmAnger {
     scene.anger = new TandemAnger();
     scene.anger.Start(GetGameInstance());
     return scene;
+  }
+
+  // `by`'s shot that hits `target`, as the damage pipeline has it.
+  public static func Hit(by: ref<GameObject>, target: ref<GameObject>) -> ref<gameHitEvent> {
+    let hit = new gameHitEvent();
+    hit.target = target;
+    hit.attackData = new AttackData();
+    hit.attackData.SetInstigator(by);
+    hit.attackData.SetAttackType(gamedataAttackType.Ranged);
+    hit.attackComputed = new VmAttackComputed();
+    return hit;
   }
 
   // Player `who`'s deed: the whole gang hostile to that V, and fighting.
@@ -334,7 +360,12 @@ public class TandemVmTestAnger {
     TandemVmAssert(!AIActionHelper.TryChangingAttitudeToHostile(scene.gang[0], scene.bodies[0]), "refused");
     TandemVmEqualStr(scene.Seen(), "1 1 1;1 1 1;", "nobody turned");
     TandemVmAssert(TandemAnger.CopysOwn(scene.gang[0], scene.bodies[0]), "its own doing");
-    scene.gang[0].m_tandemOwnHitAt = 12.0;
+    // Through the damage pipeline: the partner's puppet hits it, then our V.
+    TandemVmSetTime(12.0);
+    let damage = new DamageSystem();
+    damage.VmTestDeal(VmAnger.Hit(scene.bodies[1], scene.gang[0]));
+    TandemVmAssert(TandemAnger.CopysOwn(scene.gang[0], scene.bodies[0]), "another's hit on it: still its own doing");
+    damage.VmTestDeal(VmAnger.Hit(scene.bodies[0], scene.gang[0]));
     TandemVmAssert(!TandemAnger.CopysOwn(scene.gang[0], scene.bodies[0]), "our V hit it: a deed");
     TandemVmAssert(TandemAnger.CopysOwn(scene.gang[0], scene.bodies[1]), "not the partner's");
     TandemVmAssert(!TandemAnger.CopysOwn(scene.gang[1], scene.bodies[0]), "one we run: as the game has it");
@@ -360,6 +391,9 @@ public class TandemVmTestAnger {
     TandemVmEqualInt(scene.anger.ToCopy(npc, scene.bodies[0], 1u, 2), 1, "our V drawn in: neutral to copy");
     TandemVmAssert(scene.anger.Keeps(npc, scene.bodies[1], 1), "the partner did it: stays its enemy");
     TandemVmAssert(!scene.anger.Keeps(npc, scene.bodies[1], 2), "a hostile word goes");
+    VmScene.Character(t"Character.Story").vmStory = true;
+    (npc as VmNpc).vmRecord = t"Character.Story";
+    TandemVmAssert(!scene.anger.Keeps(npc, scene.bodies[1], 1), "a quest's NPC: its word goes");
     scene = VmAnger.Scene();
     scene.Provoke(1);
     scene.Step(10.0);

@@ -10,7 +10,9 @@ allow_fallback "hit shown by twitch"
 # metres A B: between two places "x y z".
 metres() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.1f", sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2) }'; }
 enemy() {
-  cmd npc hostile puppets in sight
+  # Hostile to our V too: here it is the one who scans ("puppets" is neutral
+  # to it: the pilot found no hostile, 2026-12-24).
+  cmd npc hostile in sight
   expect 'npc hostile: .* spawning \(true\)' 10
   pause 2 # settle: the ganger stands
 }

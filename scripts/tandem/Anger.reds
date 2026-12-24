@@ -163,9 +163,10 @@ public class TandemAnger {
   // to undo what this rule keeps there: that V did it, or was drawn in. An NPC
   // handed to us mid-fight is new to our copying, and lost its culprit so
   // (round-1, 2026-12-24: hostile to player 1 for half a second).
+  // A quest's NPC has its own word, for every V (ToCopy).
   public func Keeps(npc: ref<NPCPuppet>, body: ref<GameObject>, attitude: Int32) -> Bool {
     let agent = npc.GetAttitudeAgent();
-    if attitude == 2 || !Equals(agent.GetAttitudeTowards(body.GetAttitudeAgent()), EAIAttitude.AIA_Hostile) {
+    if attitude == 2 || !Equals(agent.GetAttitudeTowards(body.GetAttitudeAgent()), EAIAttitude.AIA_Hostile) || TandemLedger.QuestNpc(npc) {
       return false;
     }
     let player = this.PlayerOf(body.GetEntityID(), 0u);
@@ -483,9 +484,10 @@ public class TandemAnger {
 
 // An NPC turned on `target` by what it saw, heard or felt of it: the game's
 // own way for every deed (a quest's commands set the attitude themselves).
-// job thread safe: reads the two attitudes, calls the wrapped method and
-// queues (TandemStreaming.QueuePoint); an NPC's behaviour and reactions run
-// here, several at once.
+// job thread safe: reads the two attitudes, our proxies (TandemOwn.IsProxy)
+// and when our V hit it, calls the wrapped method and queues
+// (TandemStreaming.QueuePoint); an NPC's behaviour and reactions run here,
+// several at once.
 @wrapMethod(AIActionHelper)
 public final static func TryChangingAttitudeToHostile(owner: ref<ScriptedPuppet>, target: ref<GameObject>) -> Bool {
   let mine = IsDefined(owner) ? owner.GetAttitudeAgent() : null;

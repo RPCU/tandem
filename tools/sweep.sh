@@ -469,6 +469,7 @@ classify() {
   *'not in its test state'*) echo reset && return ;;
   *'is not running this build'*) echo launch && return ;;
   *"pilot's routine"*) echo pilot && return ;;
+  *'did not hold, the rest ran'*) echo misses && return ;;
   esac
   # Before its test (tools/scenario.sh: a staging helper, or `staged` not
   # reached): nothing is known of what it tests.
