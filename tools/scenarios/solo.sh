@@ -3,9 +3,9 @@
 # regression: passed in game 2026-11-22 (sweep)
 # touches: all (a canary: re-run after any change to the game-facing build, tools/scenario-inputs.py)
 ensure off recorder=off campaign=closed
-log_file=$(remote "cd '$dir'; ls -t red4ext/logs/tandem-*.log | head -1")
-remote "cd '$dir'; grep -q 'tandem: solo, passive' '$log_file'" || fail "no 'tandem: solo, passive' startup line"
-note "$(remote "cd '$dir'; grep -m1 'tandem: solo, passive' '$log_file'" | cut -c1-200)"
+solo=$(run_lines | grep -a 'tandem: solo, passive' | head -1 || true)
+[ -n "$solo" ] || fail "no 'tandem: solo, passive' startup line"
+note "$(cut -c1-200 <<<"$solo")"
 cmd where
 expect 'where: '
 cmd teleport home

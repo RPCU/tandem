@@ -27,8 +27,10 @@
   driver steps out: the vehicle state machine's switch to a free driver's
   seat (`PassangerSwitchSeatsCondition`, vanilla's unasked 0.2 s after the
   seat frees) is refused in a session in a car a player's puppet drove
-  (`TandemSeats.PassengerSlides`, `NoteDriver`); a quest's forced switch
-  and an exit through the far door stay (gunfight2-223349 2026-12-23: the
+  (`TandemSeats.PassengerSlides`, `NoteDriver`); a quest's forced switch,
+  an exit through the far door and the way in by the passenger's door to a
+  free wheel (the game's Entering state, no puppet at the wheel since it
+  began: `WayIn`, `HoldWheel`) stay (gunfight2-223349 2026-12-23: the
   partner slid to the host's wheel and the host found its seat taken;
   scenario `pair-driver-steps-out`).
 - **How a copy is moved** (`TandemVehicleMoves.MoveBody`, `scripts/tandem/VehicleMoves.reds`;
@@ -178,7 +180,12 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     usual gap) starts a new stream, the copy put on it at rest (a car parked and driven again
     elsewhere: no slide, no lurch; before its first state's moment the copy
     is on its path into it); a car heard again where it stood (its driver's
-    long frame at a wall) goes on settling, never put. Each start over (a
+    long frame at a wall), or on the way its guess drew short of its end
+    (within `kOnPathM`, `OnGuessedPath`: the driver's game froze while its
+    car went slowly, its world one step on), or past its end on the line
+    its speed would have taken it (its states lost while it drove on),
+    goes on settling, never put.
+    A state with a velocity of 1000 m/s or more is dropped (`Sane`). Each start over (a
     stamp not past the newest, a new stream), put (first drawn, a frame
     over `kResetS`, before the first state, a jump, past `kSnapM`), moment
     taken at once (`RenderClock::kSnapUs`) and refused early move logs one
@@ -327,9 +334,22 @@ not teleported, largest error E m in the last 10 to 20 s` (the body
   farther than 0.5 m from its seat (the car's own slot, from whichever slot
   component has it; out of the car's box when no slot reads), it is seated
   again, five times at most in a row (`player N: … m off its seat …: seated
-again`): in place for a driver's seat or a seat of the car our V rides in
-  (unseated, the driver's empty seat put our riding V at the copy's wheel and
-  our game drove it away), else out and in. A seat the record lists and the
+again`): out and in, except in the car our V rides in, where it is mounted
+  again in place (unseated, the driver's empty seat put our riding V at the
+  copy's wheel and our game drove it away). In place mostly changes nothing:
+  4 drivers of 7 stayed 0.5 to 13 m off until they got out, 6 passengers of 6
+  put out and in sat right (logs of 2026-12-20 to 23; until then every
+  driver was mounted in place). The cause: a copy just spawned reads at the
+  world's origin until its place is applied, and a puppet mounted into it
+  then stays where it stood (13 of 69 first seats, none of 71 into a copy
+  already standing), so `TrySeat` waits until the copy is in its place
+  (`TandemSeats.Placed`), 2 s at most, then seats it all the same; a copy
+  deleted before its driver sat in it is spawned again after 2 s. Putting a
+  driver out and in is this game's alone: only our own V's seat is ever sent
+  (`SendSeat`), so no other game hears of it, and a V of ours beside it does
+  not slide to the wheel meanwhile (`NoteDriver`, below). **Limit:** in the
+  car our own V rides in the driver is still mounted in place, and may stay
+  beside its seat for that ride. Scenario `seat-new-copy` (not yet run). A seat the record lists and the
   body has no slot for (the back seats of a two-seater) is never given
   (`FreeSlot`): a V seated there sat at the car's origin. Two rides after
   it (2026-11-22, teleports, up to 38 m/s, a forced reseat at speed): both

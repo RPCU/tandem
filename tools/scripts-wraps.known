@@ -231,6 +231,7 @@ ProjectileLauncherRound.Release c2f0f4adeea5 2.51
 QuestDetailsObjectiveController.Setup fac06bfcfc05 ?
 QuestMappinController.OnUpdate 0103e51471e9 2.51
 QuestMappinController.UpdateIcon fd1cde221ff9 2.51
+QuestMappinController.UpdateVisibility c3f5ed1baeaf 2.51
 QuestTrackerObjectiveLogicController.SetData 8d1a9afd9e03 ?
 QuickHackMappinController.OnIntro 15ac299b44e6 2.51
 QuickHackMappinController.UpdateView 62e63dd612d6 2.51
@@ -330,7 +331,7 @@ VehicleObject.OnGameAttached 399c10c3cb66 2.51
 VehicleObject.OnMountingEvent f4e11c8cab43 2.51
 VehicleObject.OnTrafficAudioEvent d1fa48708d8b 2.51
 VehicleObject.OnVehicleBumpEvent c9034260a112 2.51
-VehicleTransition.PassangerSwitchSeatsCondition a4d8beec6004 ?
+VehicleTransition.PassangerSwitchSeatsCondition a4d8beec6004 2.51
 Vendor.DispenseItemFromVendor 035b22ba6af6 2.51
 Vendor.DispenseItemStackFromVendor 49c7b0ef4848 2.51
 VendorDataManager.GetStorageItems bea0fe72a916 2.51
