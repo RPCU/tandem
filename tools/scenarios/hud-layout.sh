@@ -1,6 +1,6 @@
 # The party list beside the game's own widgets, for real, with the longest name: a partner's call (the phone's own window and portrait), a dialogue's choice hub, a boss's health bar; then the game's HUD hidden (forced) and party_hud off; a screenshot of each for a person to check that nothing overlaps
 # shellcheck shell=bash disable=SC2317,SC2154
-# regression: passed in game 2026-11-22 (sweep), its call, boss bar and choices only forced then
+# regression: passed in game 2026-12-24 (round 3, instance a), the game's own widgets up
 # Until 2026-12-24 the first three were `presence hud ... on`: the list moved
 # out of the way of nothing. Now the game's own widget is up beside it, and
 # `test query hud game` reads that from the widget (never from the signal the

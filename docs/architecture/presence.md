@@ -256,7 +256,8 @@ modules, so it follows the game's own signals itself
 screen yet**: the places are first picks from the vanilla scripts and the
 HUD as it is played; scenario `hud-layout` screenshots every case for a
 person to check (a partner's call, a choice hub and a boss bar drawn by the
-game itself: `test query hud game` says which are up; not yet run so), and `presence hud at X Y` / `call-at X Y` move the two
+game itself: `test query hud game` says which are up; passed 2026-12-24, the list
+clear of all three), and `presence hud at X Y` / `call-at X Y` move the two
 places without a rebuild.
 
 **Units.** Places and sizes are in the HUD's own units: 3840 x 2160 at
