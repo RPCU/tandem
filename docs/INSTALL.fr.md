@@ -378,19 +378,21 @@ s'il faut quitter sans sauvegarder.
 
 L'hôte décide, pour tous ceux de sa session (Paramètres coop, sur le jeu de
 l'hôte ; la page d'un invité montre celles de l'hôte en une ligne,
-« Règles de l'hôte : santé ennemie x1.6, détection x1.2, écart de niveau 8,
+« Règles de l'hôte : santé ennemie x1.6, dégâts ennemis x1.0, détection x1.2, écart de niveau 8,
 tirs alliés : non ») :
 
 <!-- prettier-ignore -->
 | Ligne | Recommandé | Quoi |
 | --- | --- | --- |
 | **Santé ennemie** | x1.6 | la santé d'un ennemi avec deux d'entre vous près de lui, de x1.0 (comme en solo) à x2.5 ; la page la dit aussi pour trois (x2.2) |
-| **Détection** | x1.2 | la vitesse à laquelle ennemis, caméras et tourelles vous repèrent, à deux : x1.2 (x1.4 à trois), ou x1.0 comme en solo |
+| **Dégâts ennemis** | x1.0 | ce que font les tirs, lames et explosifs des ennemis, le même pour chacun, de x0.5 à x3.0 ; pas une chute, un baril ni le tir d'un partenaire |
+| **Détection** | x1.2 | la vitesse à laquelle ennemis, caméras et tourelles vous repèrent, à deux : de x1.0 (comme en solo) à x2.0 ; la page la dit aussi pour trois (x1.4) |
 | **Écart de niveau** | 8 | les ennemis suivent le niveau moyen des joueurs, au plus à ce nombre de niveaux au-dessus du joueur le plus bas : 5, 8, 12, sans limite |
 | **Tirs alliés** | non | vos tirs, lames et grenades blessent les autres joueurs |
 
 Santé ennemie et détection multiplient la difficulté du jeu, que la page
-nomme. Les dégâts que vous recevez ne changent jamais. Choisissez une ligne
+nomme. Un coup ne prend jamais plus de votre santé que ce que permet la
+difficulté. Seul, rien de tout cela ne s'applique. Choisissez une ligne
 pour l'augmenter, ou utilisez gauche et droite. La difficulté du jeu de l'hôte s'applique aussi à tout le monde. Les
 règles d'un invité comptent de nouveau quand c'est lui qui héberge.
 
@@ -417,10 +419,14 @@ Ce qui est partagé, en bref :
   votre barre de santé, des marqueurs sur l'ATH, la mini-carte et la
   carte. Les pings et les marques du scanner arrivent chez vos partenaires.
   Vos partenaires sont dans les contacts de votre téléphone : appelez-les.
+  Pour ne plus partager vos analyses avec l'un d'eux, choisissez son nom
+  puis **Raccrocher** ; **Appeler** les partage de nouveau. Le jeu ferme le
+  téléphone en combat et pendant les scènes : raccrochez avant ou après. Le
+  lien avec un partenaire qui part s'arrête de lui-même.
 - **À terre, pas mort** : un V qui mourrait pendant qu'un partenaire est
-  debout tombe à terre, sans se vider de son sang ; un partenaire le
-  réanime en maintenant la touche d'interaction sur lui pendant 10
-  secondes. À terre de nouveau dans les 5 minutes, il est hors combat, et
+  debout tombe à terre ; un partenaire le réanime en maintenant la touche
+  d'interaction sur lui pendant 10 secondes. Si personne ne vient en 2
+  minutes (décomptées à l'écran), il est hors combat. À terre de nouveau dans les 5 minutes, il est hors combat, et
   se relève à côté d'un partenaire une fois le combat fini. C'est seulement
   quand tous les V sont à terre en même temps que le jeu de l'hôte affiche
   l'écran de mort.
@@ -428,6 +434,9 @@ Ce qui est partagé, en bref :
   se voient proposer de le suivre ; vous pouvez monter dans la voiture d'un
   partenaire quand une place est libre. Vos partenaires peuvent conduire
   vos voitures (`lend` dans `tandem.ini`).
+- **Montrer** : la touche de marquage du scanner (le bouton du milieu de la
+  souris par défaut), hors du scanner, signale à vos partenaires ce que vous
+  regardez ; deux fois de suite, c'est un danger.
 - **Propre à chaque joueur** : le butin (chacun tire et ramasse le sien ;
   les objets de quête et les armes iconiques arrivent chez chaque V), les
   vendeurs et leur stock, l'argent, votre appartement et votre coffre,
@@ -512,7 +521,7 @@ Tous sous le dossier du jeu :
 Les premières lignes du journal de tandem disent ce qu'il a trouvé :
 
 ```
-tandem <version>+<commit> loaded (protocol 56)
+tandem <version>+<commit> loaded (protocol 57)
 game 3.0.88.65183 (built for patch 2.51, 3.0.88.65183)
 RED4ext: 1.32.3
 Codeware: 1.22.3.1604
@@ -635,7 +644,8 @@ Ces messages viennent en anglais.
   host's (0.2.0+2fa03ca) protocol 27: both players need the same tandem
   release_ ; l'hôte lit _NAME could not join: their tandem (…) speaks
   protocol 26, yours (…) protocol 27_. Installez la même version sur
-  chaque jeu.
+  chaque jeu :
+  la 0.5.0 ne joue pas avec la 0.4.0.
 - **Un joueur n'a pas Phantom Liberty** : il est refusé. Il lit _Could not
   join: your game has no Phantom Liberty: tandem needs the expansion on
   every player's game_ et l'hôte _NAME could not join: their game has no

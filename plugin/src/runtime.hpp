@@ -427,6 +427,8 @@ public:
   // jobs read.
   void SeatMoving(proto::PlayerId player, bool moving);
   bool IsSeatMoving(proto::PlayerId player) const;
+  // Host clock of the newest pose heard of a player (0: none).
+  std::uint64_t NewestPoseUs(proto::PlayerId player);
   std::uint32_t PosesReceived(proto::PlayerId player);
 
   // Scene replay (docs/architecture/scene-replay.md): the body poses of a
@@ -562,6 +564,9 @@ public:
   std::optional<bool> TakeLocalPaused();
   void SetRemotePaused(std::vector<proto::PlayerId> players);
   std::vector<proto::PlayerId> RemotePaused(std::uint32_t &changes);
+  // The players nothing comes from (Endpoint::SilentPlayers), net -> game.
+  void SetRemoteSilent(std::vector<proto::PlayerId> players);
+  std::vector<proto::PlayerId> RemoteSilent();
   // Time abilities (scripts/tandem/Time.reds): ours, game -> net (newest
   // only); the other players' active ones, net -> game (latest + a count of
   // changes, 0: none yet).
@@ -1258,6 +1263,7 @@ private:
   std::optional<bool> m_localPaused;                                   // m_lock
   std::vector<proto::PlayerId> m_remotePaused;                         // m_lock
   std::uint32_t m_remotePausedChanges{};                               // m_lock
+  std::vector<proto::PlayerId> m_remoteSilent;                         // m_lock
   std::vector<proto::NpcShotAt> m_shotsAt;                             // m_lock
   std::vector<proto::ShotHit> m_shotHits;                              // m_lock
   std::map<proto::PlayerId, std::string> m_names;                      // m_lock

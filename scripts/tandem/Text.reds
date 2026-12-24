@@ -359,6 +359,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Status-HostRules", "Host's rules: {1}");
     this.Text("Tandem-Rule-FriendlyFire", "friendly fire {1}");
     this.Text("Tandem-Rule-EnemyHealth", "enemy health {1}");
+    this.Text("Tandem-Rule-EnemyDamage", "enemy damage {1}");
     this.Text("Tandem-Rule-Detection", "detection {1}");
     this.Text("Tandem-Rule-LevelGap", "level gap {1}");
     this.Text("Tandem-Status-Retrying", "{1} does not answer yet: {2}. Trying again…");
@@ -377,6 +378,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Party-Out", "Out");
     this.Text("Tandem-Party-Scene", "In a scene");
     this.Text("Tandem-Party-Menu", "In a menu");
+    this.Text("Tandem-Party-Silent", "Waiting for signal...");
+    this.Text("Tandem-Party-Loading", "Loading");
     this.Text("Tandem-Party-Camera", "In a camera");
     this.Text("Tandem-Party-Turret", "At a turret");
     this.Text("Tandem-Party-RemoteCar", "Driving remotely");
@@ -412,6 +415,13 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Session-Code", "Co-op join code: {1}");
     this.Text("Tandem-Session-CodeCopied", "Co-op join code: {1}, copied: paste it to your friends");
     this.Text("Tandem-Session-NoCode", "No join code yet: {1}");
+    this.DefineDegraded();
+    this.DefinePlay();
+  }
+
+  // (By subject: a function over 800 lines dies in the script VM,
+  // tools/scripts-size.py.)
+  private func DefineDegraded() -> Void {
     // What the game runs without (Degraded.reds; one text per id of
     // core/src/degraded.cpp's catalogue: task degraded:check).
     this.Text("Tandem-Session-CoreOff", "Co-op did not start: this game version cannot run it without {1}. See the co-op menu");
@@ -493,6 +503,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-record-substituted", "something from another player's mods is shown otherwise here");
     this.Text("Tandem-Degraded-Id-trade-unheld", "a trade took items that were not held for it");
     this.Text("Tandem-Degraded-Id-look-not-received", "a player sent no look: a stand-in body");
+    this.Text("Tandem-Degraded-Id-arms-look", "your arm cyberware has no third-person arms here: plain arms shown to the others");
     this.Text("Tandem-Degraded-Id-stand-in-look", "a player's look could not be applied: a stand-in body");
     this.Text("Tandem-Degraded-Id-johnny-look", "a player playing as Johnny shows their V");
     this.Text("Tandem-Degraded-Id-partner-call", "a partner's call on the phone as an NPC's (their request is a notice only)");
@@ -574,6 +585,11 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-conversation-not-judged", "a side character's conversation where you landed after a fast travel (it did not start)");
     this.Text("Tandem-Degraded-Id-tick-twice", "co-op's work every frame, which ran twice (it may have run fast or jerky)");
     this.Text("Tandem-Degraded-Id-vendor-pins", "a vendor whose shop icon comes just before his greeting (the Japantown junk shops) does not talk to you");
+  }
+
+  // The session and its reasons, then play: names, story, objects, loot,
+  // revive, rides, travel, the phone, campaigns.
+  private func DefinePlay() -> Void {
     this.Text("Tandem-Session-JoinedOf", "Joined {1}'s session");
     this.Text("Tandem-Session-OpeningFirst", "Your V's opening plays first: you join {1} as soon as it lets you go");
     this.Text("Tandem-Session-OpeningGoesOn", "Your V's opening goes on: once it lets you go, Join {1} brings you there");
@@ -635,6 +651,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Reason-RelayDraining", "the relay is restarting: try again in a moment");
     this.Text("Tandem-Reason-RelaySourceBusy", "the relay hosts as many sessions from your address as it may");
     this.Text("Tandem-Player-Unnamed", "Player {1}");
+
     // Names (the co-op menu's prompt; the host's (2), (3)).
     this.Text("Tandem-Name-Title", "Your co-op name");
     this.Text("Tandem-Name-Ask", "The name the other players see over your V and in their party list: 1 to 16 characters (cancel: V for now)");
@@ -769,6 +786,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Revive-KeepHolding", "Hold to revive");
     this.Text("Tandem-Revive-RevivingYou", "{1} is reviving you");
     this.Text("Tandem-Revive-StayDown", "Stay down");
+    this.Text("Tandem-Revive-UpIn", "Up beside {1} in {2} s if nobody revives you");
     this.Text("Tandem-Revive-Done", "Revived");
     this.Text("Tandem-Revive-CarMoving", "Wait for the car to stop");
     this.Text("Tandem-Revive-OutOfCar", "Pulled out of the wreck");
@@ -797,6 +815,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Travel-Labelled", "{1}: {2}");
     this.Text("Tandem-Travel-Scene", "{1} is starting a scene");
     this.Text("Tandem-Travel-Taken", "{1} was taken somewhere else");
+    this.Text("Tandem-Travel-Along", "The story took {1} elsewhere, and you with them");
     this.Text("Tandem-Travel-Asks", "{1} asks you to join them");
     this.Text("Tandem-Travel-Join", "Join {1}");
     this.Text("Tandem-Activities-WaitingAll", "Waiting for the others to agree...");
@@ -932,7 +951,10 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Comms-Target", "Target");
     this.Text("Tandem-Comms-Here", "Here");
     this.Text("Tandem-Comms-PingOf", "{1}: {2}");
+    this.Text("Tandem-Comms-Answered", "{1} ({2} is on it)");
+    this.Text("Tandem-Comms-AnsweredByYou", "{1} (you are on it)");
     this.Text("Tandem-Comms-YourPing", "Your ping");
+    this.Text("Tandem-Tip-Ping", "Mark what you look at for your partners");
     this.Text("Tandem-Comms-TheirPing", "{1}'s ping");
     this.Text("Tandem-Comms-YourTarget", "Your team target");
     this.Text("Tandem-Comms-TheirTarget", "{1}'s target: focus it");
@@ -1103,10 +1125,13 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Settings-RecommendedIs", "Recommended: {1}");
     this.Text("Tandem-Settings-NoLimit", "no limit");
     this.Text("Tandem-Settings-Now", "{1} with two players, {2} with three.");
+    this.Text("Tandem-Settings-NowEach", "{1} for each of you, two players or more.");
     this.Text("Tandem-Settings-EnemyHealth", "Enemy health");
+    this.Text("Tandem-Settings-EnemyDamage", "Enemy damage");
     this.Text("Tandem-Settings-Detection", "Detection");
     this.Text("Tandem-Settings-LevelGap", "Level gap");
-    this.Text("Tandem-Settings-About-EnemyHealth", "An enemy's health with several of you near it. x1.0: as in solo. The damage you take never changes.");
+    this.Text("Tandem-Settings-About-EnemyHealth", "An enemy's health with several of you near it. x1.0: as in solo.");
+    this.Text("Tandem-Settings-About-EnemyDamage", "How much enemies' shots, blades and explosives hurt you. x1.0: as in solo.");
     this.Text("Tandem-Settings-About-Detection", "How fast enemies, cameras and turrets notice you. x1.0: as in solo.");
     this.Text("Tandem-Settings-About-LevelGap", "Enemies follow the group's average level, at most this many levels above the lowest player.");
     this.Text("Tandem-Settings-NextSession", "A change applies from the next session.");
@@ -1183,6 +1208,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Status-HostRules", "Règles de l'hôte : {1}");
     this.Text("Tandem-Rule-FriendlyFire", "tirs alliés : {1}");
     this.Text("Tandem-Rule-EnemyHealth", "santé ennemie {1}");
+    this.Text("Tandem-Rule-EnemyDamage", "dégâts ennemis {1}");
     this.Text("Tandem-Rule-Detection", "détection {1}");
     this.Text("Tandem-Rule-LevelGap", "écart de niveau {1}");
     this.Text("Tandem-Status-Retrying", "{1} ne répond pas encore : {2}. Nouvel essai…");
@@ -1201,6 +1227,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Party-Out", "Hors combat");
     this.Text("Tandem-Party-Scene", "Dans une scène");
     this.Text("Tandem-Party-Menu", "Dans un menu");
+    this.Text("Tandem-Party-Silent", "En attente du signal...");
+    this.Text("Tandem-Party-Loading", "Chargement");
     this.Text("Tandem-Party-Camera", "Dans une caméra");
     this.Text("Tandem-Party-Turret", "Aux commandes d'une tourelle");
     this.Text("Tandem-Party-RemoteCar", "Conduite à distance");
@@ -1235,6 +1263,13 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Session-CodeCopied", "Code d'invitation coop : {1}, copié : collez-le à vos amis");
     this.Text("Tandem-Session-NoCode", "Pas encore de code d'invitation : {1}");
     this.Text("Tandem-Session-CoreOff", "La coop n'a pas démarré : cette version du jeu ne peut pas la faire fonctionner sans {1}. Voir le menu coop");
+    this.DefineDegraded();
+    this.DefinePlay();
+  }
+
+  // (By subject: a function over 800 lines dies in the script VM,
+  // tools/scripts-size.py.)
+  private func DefineDegraded() -> Void {
     this.Text("Tandem-Degraded-CoreOff", "Ce jeu ne peut pas faire fonctionner la coop sans {1}. tandem ne correspond pas à cette version du jeu ({2}) : mettez à jour tandem, ou le jeu.");
     this.Text("Tandem-Degraded-CoreEnded", "Coop arrêtée : ce jeu ne peut plus la faire fonctionner correctement. Voir le menu coop");
     this.Text("Tandem-Degraded-Off", "La coop fonctionne sans : {1}");
@@ -1313,6 +1348,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-record-substituted", "un élément des mods d'un autre joueur est affiché autrement ici");
     this.Text("Tandem-Degraded-Id-trade-unheld", "un échange a pris des objets qui n'étaient pas retenus pour lui");
     this.Text("Tandem-Degraded-Id-look-not-received", "un joueur n'a envoyé aucune apparence : corps de substitution");
+    this.Text("Tandem-Degraded-Id-arms-look", "votre cyberware de bras n'a pas de bras à la troisième personne ici : bras ordinaires montrés aux autres");
     this.Text("Tandem-Degraded-Id-stand-in-look", "l'apparence d'un joueur n'a pas pu être appliquée : corps de substitution");
     this.Text("Tandem-Degraded-Id-johnny-look", "un joueur qui joue Johnny montre son V");
     this.Text("Tandem-Degraded-Id-partner-call", "l'appel d'un partenaire au téléphone comme celui d'un PNJ (sa demande n'est qu'un avis)");
@@ -1394,6 +1430,11 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-conversation-not-judged", "une conversation d'un personnage secondaire là où vous êtes arrivé après un voyage rapide (elle n'a pas commencé)");
     this.Text("Tandem-Degraded-Id-tick-twice", "le travail de la coop à chaque image, qui a tourné deux fois (il a pu aller trop vite ou par à-coups)");
     this.Text("Tandem-Degraded-Id-vendor-pins", "un vendeur dont l'icône de boutique précède son salut (les brocantes de Japantown) ne vous parle pas");
+  }
+
+  // The session and its reasons, then play: names, story, objects, loot,
+  // revive, rides, travel, the phone, campaigns.
+  private func DefinePlay() -> Void {
     this.Text("Tandem-Session-JoinedOf", "Vous avez rejoint la session de {1}");
     this.Text("Tandem-Session-OpeningFirst", "L'ouverture de votre V se joue d'abord : vous rejoignez {1} dès qu'elle vous laisse partir");
     this.Text("Tandem-Session-OpeningGoesOn", "L'ouverture de votre V continue : quand elle vous laisse partir, Rejoindre {1} vous y amène");
@@ -1583,6 +1624,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Revive-KeepHolding", "Maintenez pour réanimer");
     this.Text("Tandem-Revive-RevivingYou", "{1} vous réanime");
     this.Text("Tandem-Revive-StayDown", "Restez à terre");
+    this.Text("Tandem-Revive-UpIn", "Debout près de {1} dans {2} s si personne ne vous réanime");
     this.Text("Tandem-Revive-Done", "Réanimation réussie");
     this.Text("Tandem-Revive-CarMoving", "Attendez l'arrêt du véhicule");
     this.Text("Tandem-Revive-OutOfCar", "Sorti(e) de l'épave");
@@ -1609,6 +1651,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Travel-Labelled", "{1} : {2}");
     this.Text("Tandem-Travel-Scene", "{1} lance une scène");
     this.Text("Tandem-Travel-Taken", "{1} a été emmené(e) ailleurs");
+    this.Text("Tandem-Travel-Along", "L'histoire a mené {1} ailleurs, et vous avec");
     this.Text("Tandem-Travel-Asks", "{1} vous demande de le rejoindre");
     this.Text("Tandem-Travel-Join", "Rejoindre {1}");
     this.Text("Tandem-Activities-WaitingAll", "En attente de l'accord des autres...");
@@ -1744,7 +1787,10 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Comms-Target", "Cible");
     this.Text("Tandem-Comms-Here", "Ici");
     this.Text("Tandem-Comms-PingOf", "{1} : {2}");
+    this.Text("Tandem-Comms-Answered", "{1} ({2} s'en occupe)");
+    this.Text("Tandem-Comms-AnsweredByYou", "{1} (vous vous en occupez)");
     this.Text("Tandem-Comms-YourPing", "Votre signal");
+    this.Text("Tandem-Tip-Ping", "Signaler à vos partenaires ce que vous regardez");
     this.Text("Tandem-Comms-TheirPing", "Signal de {1}");
     this.Text("Tandem-Comms-YourTarget", "Votre cible d'équipe");
     this.Text("Tandem-Comms-TheirTarget", "Cible de {1} : concentrez-vous dessus");
@@ -1907,10 +1953,13 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Settings-RecommendedIs", "Recommandé : {1}");
     this.Text("Tandem-Settings-NoLimit", "sans limite");
     this.Text("Tandem-Settings-Now", "{1} à deux joueurs, {2} à trois.");
+    this.Text("Tandem-Settings-NowEach", "{1} pour chacun de vous, dès deux joueurs.");
     this.Text("Tandem-Settings-EnemyHealth", "Santé ennemie");
+    this.Text("Tandem-Settings-EnemyDamage", "Dégâts ennemis");
     this.Text("Tandem-Settings-Detection", "Détection");
     this.Text("Tandem-Settings-LevelGap", "Écart de niveau");
-    this.Text("Tandem-Settings-About-EnemyHealth", "La santé d'un ennemi avec plusieurs d'entre vous près de lui. x1.0 : comme en solo. Les dégâts que vous recevez ne changent jamais.");
+    this.Text("Tandem-Settings-About-EnemyHealth", "La santé d'un ennemi avec plusieurs d'entre vous près de lui. x1.0 : comme en solo.");
+    this.Text("Tandem-Settings-About-EnemyDamage", "Ce que vous font les tirs, lames et explosifs des ennemis. x1.0 : comme en solo.");
     this.Text("Tandem-Settings-About-Detection", "La vitesse à laquelle ennemis, caméras et tourelles vous repèrent. x1.0 : comme en solo.");
     this.Text("Tandem-Settings-About-LevelGap", "Les ennemis suivent le niveau moyen du groupe, au plus à ce nombre de niveaux au-dessus du joueur le plus bas.");
     this.Text("Tandem-Settings-NextSession", "Un changement s'applique à la prochaine session.");

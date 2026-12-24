@@ -389,7 +389,7 @@ TEST_CASE("every message survives encoding") {
                        .electric = 0.5f,
                        .chemical = 1.f,
                        .attackType = 10,
-                       .flags = kHitWeakSpot | kHitCritical,
+                       .flags = kHitWeakSpot | kHitCritical | kHitByEnemy,
                        .pierce = 0.25f,
                        .position = {1, 2, 3},
                        .direction = {0, -1, 0},
@@ -1667,6 +1667,7 @@ TEST_CASE("region messages survive encoding, are reliable and bounded") {
                               .flags = kHandoverCombat,
                               .target = 2,
                               .hostileTo = 3,
+                              .drawnIn = 1,
                               .highLevel = 2,
                               .effects = {{.record = 77, .remaining = 3.5f, .stacks = 2}}});
   RoundTrips(NpcHandoverDone{.npc = 9, .accepted = true});
@@ -1693,8 +1694,10 @@ TEST_CASE("region messages survive encoding, are reliable and bounded") {
 }
 
 TEST_CASE("presence, cues and NPC reactions round-trip, on the right channels, and stay small") {
-  RoundTrips(Presence{
-      .player = 2, .revision = 9, .health = 128, .flags = kPresenceMenu | kPresenceCombat});
+  RoundTrips(Presence{.player = 2,
+                      .revision = 9,
+                      .health = 128,
+                      .flags = kPresenceMenu | kPresenceCombat | kPresenceLoading});
   RoundTrips(Cue{.player = 3,
                  .seq = 77,
                  .kind = CueKind::Trace,
@@ -2197,6 +2200,13 @@ TEST_CASE("throws, their ends, the session's rules and a defence survive encodin
   // The host's level_gap (v24): off, and its largest.
   RoundTrips(Rules{.flags = kRuleEnemyScaling, .levelGap = 0});
   RoundTrips(Rules{.levelGap = kMaxLevelGap});
+  // How much faster the NPCs notice, what enemies' hits are multiplied by
+  // (v57): their ends.
+  RoundTrips(Rules{.flags = kRuleStealthScaling, .detection = kMaxDetection});
+  RoundTrips(Rules{.detection = 0, .enemyDamage = kMinEnemyDamage});
+  RoundTrips(Rules{.enemyDamage = kMaxEnemyDamage});
+  CHECK(Rules{}.enemyDamage == 100);
+  CHECK(Rules{}.detection == 20);
   CHECK(Rules{}.enemyHealth == 60);
   CHECK(Rules{}.levelGap == 8);
   RoundTrips(Defended{.player = 2, .npc = 7, .how = DefendKind::Parried});
@@ -2243,6 +2253,12 @@ TEST_CASE("throws, rules and defences of kinds the receiver does not know are re
   bytes = Encode(Rules{.flags = kRuleEnemyScaling, .enemyHealth = kMaxEnemyHealth + 1});
   CHECK_FALSE(Decode(bytes).has_value());
   bytes = Encode(Rules{.levelGap = kMaxLevelGap + 1});
+  CHECK_FALSE(Decode(bytes).has_value());
+  bytes = Encode(Rules{.detection = kMaxDetection + 1});
+  CHECK_FALSE(Decode(bytes).has_value());
+  bytes = Encode(Rules{.enemyDamage = kMinEnemyDamage - 1});
+  CHECK_FALSE(Decode(bytes).has_value());
+  bytes = Encode(Rules{.enemyDamage = kMaxEnemyDamage + 1});
   CHECK_FALSE(Decode(bytes).has_value());
   bytes = Encode(Defended{.how = static_cast<DefendKind>(0)});
   CHECK_FALSE(Decode(bytes).has_value());
@@ -2745,6 +2761,23 @@ TEST_CASE("a player away: a session message, reliable, kept, appended") {
   CHECK_FALSE(Decode(Encode(PlayerAway{.player = 0})).has_value());
   CHECK_FALSE(Decode(Encode(PlayerAway{.player = kMaxPlayerId + 1})).has_value());
   CHECK_FALSE(Decode(Encode(PlayerAway{.player = 2, .away = 2})).has_value());
+}
+
+TEST_CASE("a guest nothing comes from: a session message, reliable, appended") {
+  const PlayerSilent silent{.player = 3};
+  RoundTrips(silent);
+  RoundTrips(PlayerSilent{.player = 3, .silent = 0});
+  CHECK(Message(silent).index() == Message(SceneLook{}).index() + 1); // appended
+  CHECK(std::string_view(NameOf(silent)) == "PlayerSilent");
+  CHECK(ChannelOf(silent) == Channel::Event);
+  CHECK(IsReliable(silent));
+  CHECK_FALSE(IsCombat(silent));
+  CHECK_FALSE(IsStory(silent));
+  CHECK_FALSE(tandem::consistency::IsOneShot(silent)); // a state
+  CHECK(Encode(silent).size() < 8);
+  CHECK_FALSE(Decode(Encode(PlayerSilent{.player = 0})).has_value());
+  CHECK_FALSE(Decode(Encode(PlayerSilent{.player = kMaxPlayerId + 1})).has_value());
+  CHECK_FALSE(Decode(Encode(PlayerSilent{.player = 2, .silent = 2})).has_value());
 }
 
 TEST_CASE("a ledger death's body at rest: a combat message, reliable, kept, appended") {

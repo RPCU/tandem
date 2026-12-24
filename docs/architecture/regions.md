@@ -225,7 +225,8 @@ host                 giver O                         receiver P
 - **The snapshot** (`NpcHandoverState`): position, yaw, health and poise
   (fractions; −1: unknown, keep the proxy's), flags (in combat, defeated,
   unconscious, blind: the giver had no body to read), the V it fights
-  (`target`) and the Vs it is hostile to (`hostileTo`, a bit per player),
+  (`target`), the Vs it is hostile to (`hostileTo`, a bit per player) and
+  which of them a gang's anger only drew in (`drawnIn`, npcs.md),
   its high-level state, and up to 8 status effects with remaining time and
   stacks. What cannot be carried (the behaviour tree's inner state, cover,
   squad, the animation in progress) is in coop-regions §2.3: the receiver's
@@ -968,7 +969,12 @@ map and comes by an hour later. Built and tested without the game.
   one entry share an id, and each is in the ledger by its member id (§13,
   3): as many of our own copies of the entry are kept out as members died
   (`ledger::Deaths::OfEntry`, `TandemRegions.EntryDeaths`,
-  `TandemLedger.Buries`), whichever of ours comes first.
+  `TandemLedger.Buries`), whichever of ours comes first, less those who
+  lie here themselves (`TandemNpcs.LyingOf`: without them, one of a group
+  killed at its post had a living one beside it kept out too, once the
+  fight was over; in 0.4.0 for the one of them it named, found by the
+  simulated block, 2026-12-24; scenario `ledger-group`), never one held
+  back already.
   The vendors (`Vendors.reds`: `SendVendor`, our own vendor of a proxy,
   the dead ones) go by the same id when they have one, else by their
   vendor id and stall (`TandemVendors.IdOf`, `progression.md`: the crowd's

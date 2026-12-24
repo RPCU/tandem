@@ -19,6 +19,7 @@ public native struct TandemRegionEvent {
   native let flags: Int32;
   native let target: Uint32;
   native let hostileTo: Int32;
+  native let drawnIn: Int32;
   native let highLevel: Int32;
   native let effects: Int32;
 }
@@ -138,7 +139,7 @@ public native class TandemRegions extends IScriptable {
   // One of our NPCs never changes owner.
   public static native func Pin(npc: Uint32)
   // Our answers to event 1 and to event 2.
-  public static native func Give(npc: Uint32, to: Uint32, x: Float, y: Float, z: Float, yaw: Float, health: Float, poise: Float, flags: Int32, target: Uint32, hostileTo: Int32, highLevel: Int32, effects: array<TweakDBID>, remaining: array<Float>, stacks: array<Int32>)
+  public static native func Give(npc: Uint32, to: Uint32, x: Float, y: Float, z: Float, yaw: Float, health: Float, poise: Float, flags: Int32, target: Uint32, hostileTo: Int32, drawnIn: Int32, highLevel: Int32, effects: array<TweakDBID>, remaining: array<Float>, stacks: array<Int32>)
   public static native func Refuse(npc: Uint32)
   public static native func Adopt(npc: Uint32, accepted: Bool)
 }

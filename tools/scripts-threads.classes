@@ -5,6 +5,7 @@
 # for the first time, or add its line by hand (a class the decompiled scripts
 # do not declare: its name alone).
 ABaseQuestObjectiveWrapper < AJournalEntryWrapper < ABaseWrapper < IScriptable
+AIActionHelper < IScriptable
 AIActionTarget < IScriptable
 AIDeathReactionsTask < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
 AIHitReactionTask < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
@@ -59,6 +60,7 @@ GrappleBreakFreeDecisions < GrappleStandEvents < LocomotionTakedownEvents < Loco
 GrappleBreakFreeEvents < GrappleStandEvents < LocomotionTakedownEvents < LocomotionEventsTransition < LocomotionTransition < DefaultTransition < StateFunctor < IScriptable
 GrappleForceShovePreyEvents < LocomotionTakedownEvents < LocomotionEventsTransition < LocomotionTransition < DefaultTransition < StateFunctor < IScriptable
 GunnerEvents < VehicleEventsTransition < VehicleTransition < DefaultTransition < StateFunctor < IScriptable
+HUDManager < NativeHudManager < ScriptableSystem < IScriptableSystem < IScriptable
 HighLevelTransition < DefaultTransition < StateFunctor < IScriptable
 HitReactionComponent < AIMandatoryComponents < AIRelatedComponents < ScriptableComponent < GameComponent < IComponent < IScriptable
 ImmediateExitWithForceEvents < ExitingEventsBase < VehicleEventsTransition < VehicleTransition < DefaultTransition < StateFunctor < IScriptable
@@ -128,6 +130,7 @@ SecurityLocker < InteractiveDevice < Device < DeviceBase < GameObject < GameEnti
 SecurityTurret < SensorDevice < ExplosiveDevice < BasicDistractionDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 SenseComponent < IPlacedComponent < IComponent < IScriptable
 SensorDevice < ExplosiveDevice < BasicDistractionDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
+SecuritySystemControllerPS < DeviceSystemBaseControllerPS < MasterControllerPS < ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable
 SensorDeviceControllerPS < ExplosiveDeviceControllerPS < BasicDistractionDeviceControllerPS < ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable
 SetFriendlyEffector < Effector < IScriptable
 SetTimeDilationEffector < Effector < IScriptable
@@ -149,6 +152,7 @@ TakedownUtils < IScriptable
 TargetTrackingExtension < TargetTrackerComponent < GameComponent < IComponent < IScriptable
 ThrowEvents < CarriedObjectEvents < CarriedObjectTransition < DefaultTransition < StateFunctor < IScriptable
 ThrowableKnifeNPC < BaseProjectile < ItemObject < TimeDilatable < GameObject < GameEntity < Entity < IScriptable
+TimeDilationFocusModeDecisions < TimeDilationTransitions < DefaultTransition < StateFunctor < IScriptable
 TimeDilationHelper < IScriptable
 TimeskipGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 TrafficLight < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable

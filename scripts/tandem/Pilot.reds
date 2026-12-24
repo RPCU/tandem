@@ -349,11 +349,39 @@ public class TandemPilot {
   }
 
   // Where to aim at something: an NPC's chest (lower once it lies down).
+  // target vehicle|camera [RANGE]: the nearest vehicle beside the one our V
+  // sits in, the nearest surveillance camera (pair-seat-hacks).
+  private func NearestThing(player: ref<PlayerPuppet>, kind: String, range: Float) -> wref<GameObject> {
+    if Equals(kind, "camera") {
+      let devices = TandemDevices.Get(this.m_game);
+      return IsDefined(devices) ? devices.NearestOf("camera", range) : null;
+    }
+    let ride: wref<VehicleObject>;
+    VehicleComponent.GetVehicle(this.m_game, player, ride);
+    let here = player.GetWorldPosition();
+    let best = range;
+    let found: ref<GameObject>;
+    let around = player.GetEntitiesAroundObject(range);
+    for entity in around {
+      let car = entity as VehicleObject;
+      if IsDefined(car) && car != ride && !car.IsDestroyed() {
+        let metres = Vector4.Distance(here, car.GetWorldPosition());
+        if metres < best {
+          best = metres;
+          found = car;
+        }
+      }
+    }
+    return found;
+  }
+
   private func AimPoint(target: wref<GameObject>) -> Vector4 {
     let at = target.GetWorldPosition();
     let puppet = target as ScriptedPuppet;
     if IsDefined(puppet) {
       at.Z += puppet.IsDead() || ScriptedPuppet.IsDefeated(puppet) ? 0.3 : 1.3;
+    } else if IsDefined(target as VehicleObject) {
+      at.Z += 0.6; // its place is on the ground
     }
     return at;
   }
@@ -439,7 +467,9 @@ public class TandemPilot {
       this.m_followAttacker = true;
       return nearest;
     }
-    if Equals(kind, "view") {
+    if Equals(kind, "vehicle") || Equals(kind, "camera") {
+      this.m_target = this.NearestThing(player, kind, StringToFloat(rangeText, 40.0));
+    } else if Equals(kind, "view") {
       this.m_target = GameInstance.GetTargetingSystem(this.m_game).GetLookAtObject(player, false, false);
     } else if Equals(kind, "proxy") {
       if IsDefined(this.m_system) && IsDefined(this.m_system.Npcs()) {
@@ -479,7 +509,7 @@ public class TandemPilot {
         return s"fail:nothing_found_among_\(around)_around_\(ofRecord)_of_the_record_\(hostiles)_hostile";
       }
     } else {
-      return "fail:target_nearest|hostile|attacker|proxy|view|none";
+      return "fail:target_nearest|hostile|attacker|proxy|vehicle|camera|view|none";
     }
     if !IsDefined(this.m_target) {
       return "fail:nothing_found";

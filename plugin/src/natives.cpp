@@ -707,6 +707,10 @@ struct TandemNative : Red::IScriptable {
   static void SeatMoving(std::uint32_t player, bool moving) {
     Runtime::Get().SeatMoving(player, moving);
   }
+  // Host clock of the newest pose heard of that player (0: none).
+  static std::uint64_t RemotePoseUs(std::uint32_t player) {
+    return Runtime::Get().NewestPoseUs(player);
+  }
 
   // Where a remote player is drawn now (spawn position, debug).
   static Red::Vector4 RemotePosition(std::uint32_t player) {
@@ -922,16 +926,17 @@ struct TandemNative : Red::IScriptable {
   static void VehicleSmoothing(bool on) { Runtime::Get().SetVehicleSmoothing(on); }
 
   // Our V's look (customization keys + the clothes shown, its voice tone),
-  // sent when it changes. Answers the number of look keys (0: the state was
+  // sent when it changes; `arms` the arms group of the arm cyberware worn
+  // (puppets::ArmsGroup). Answers the number of look keys (0: the state was
   // not usable).
   static std::int32_t
   SubmitAppearance(Red::Handle<Red::game::ui::ICharacterCustomizationState> state, bool male,
-                   bool voiceMale, Red::DynArray<Red::TweakDBID> items,
+                   bool voiceMale, Red::CString arms, Red::DynArray<Red::TweakDBID> items,
                    Red::DynArray<TandemRecordHint> hints) {
     proto::Appearance appearance;
     appearance.body = male ? proto::Body::Male : proto::Body::Female;
     appearance.voice = voiceMale ? proto::Body::Male : proto::Body::Female;
-    appearance.look = engine::CollectLook(state, male);
+    appearance.look = engine::CollectLook(state, male, arms.c_str());
     for (std::uint32_t i = 0; i < items.size(); ++i)
       if (appearance.items.size() < proto::kMaxAppearanceItems) {
         appearance.items.push_back(items[i].value);
@@ -1364,6 +1369,13 @@ struct TandemNative : Red::IScriptable {
     std::uint32_t changes = 0;
     Red::DynArray<std::uint32_t> out;
     for (const auto player : Runtime::Get().RemotePaused(changes))
+      out.EmplaceBack(player);
+    return out;
+  }
+  // The other players whose connection gives no sign (Endpoint::SilentPlayers).
+  static Red::DynArray<std::uint32_t> SilentPlayers() {
+    Red::DynArray<std::uint32_t> out;
+    for (const auto player : Runtime::Get().RemoteSilent())
       out.EmplaceBack(player);
     return out;
   }
@@ -2772,6 +2784,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(SceneAnimationSeen);
   RTTI_METHOD(SceneAnimation);
   RTTI_METHOD(SeatMoving);
+  RTTI_METHOD(RemotePoseUs);
   RTTI_METHOD(PuppetRecord);
   RTTI_METHOD(IsProbe);
   RTTI_METHOD(ClipLengths);
@@ -2885,6 +2898,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(FollowHostWeather);
   RTTI_METHOD(SendPaused);
   RTTI_METHOD(PausedPlayers);
+  RTTI_METHOD(SilentPlayers);
   RTTI_METHOD(PausedChanges);
   RTTI_METHOD(PhysicsBacklog);
   RTTI_METHOD(PhysicsBacklogLimit);

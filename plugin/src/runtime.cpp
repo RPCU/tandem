@@ -668,12 +668,10 @@ bool Runtime::ChangeSetting(const std::string &key, const std::string &value) {
   // tick that sends the rules does not run while the menu pauses the game,
   // instance a 2026-11-28); the tick's later send is the same, a repeat.
   if ((key == "friendly_fire" || key == "enemy_scaling" || key == "enemy_scaling_health" ||
-       key == "level_gap" || key == "stealth_scaling") &&
+       key == "level_gap" || key == "stealth_scaling" || key == "stealth_scaling_detection" ||
+       key == "enemy_damage") &&
       Started() && ChosenRole() == Config::Role::Host) {
-    proto::Rules rules{.flags = config.friendlyFire ? proto::kRuleFriendlyFire : std::uint8_t{0},
-                       .levelGap = config.levelGap};
-    rules = scaling::WithRule(rules, config.enemyScaling, config.enemyScalingHealth);
-    Combat::Get().Send(scaling::WithStealthRule(rules, config.stealthScaling));
+    Combat::Get().Send(RulesOf(config));
     log::Info("setting: the session's rules sent at once ({} changed)", key);
   }
   if (key == "code_salt")
@@ -769,6 +767,7 @@ void Runtime::Stop() {
     m_npcShotsIn.clear();
     m_localPaused.reset();
     // Nobody pauses us any more: the change count moves so scripts let go.
+    m_remoteSilent.clear();
     if (!m_remotePaused.empty()) {
       m_remotePaused.clear();
       ++m_remotePausedChanges;
@@ -1378,6 +1377,16 @@ void Runtime::SetRemotePaused(std::vector<proto::PlayerId> players) {
     return;
   m_remotePaused = std::move(players);
   ++m_remotePausedChanges;
+}
+
+void Runtime::SetRemoteSilent(std::vector<proto::PlayerId> players) {
+  std::lock_guard _(m_lock);
+  m_remoteSilent = std::move(players);
+}
+
+std::vector<proto::PlayerId> Runtime::RemoteSilent() {
+  std::lock_guard _(m_lock);
+  return m_remoteSilent;
 }
 
 std::vector<proto::PlayerId> Runtime::RemotePaused(std::uint32_t &changes) {
@@ -2170,11 +2179,14 @@ std::vector<proto::PlayerInfo> Runtime::RosterPlayers() {
 
 void Runtime::RequestEpoch(std::uint8_t reason) {
   if (Observer::On()) {
-    constexpr const char *kReasons[] = {"join", "loading screen", "fast travel", "time skip",
-                                        "frozen and back"};
+    constexpr const char *kReasons[] = {"join",      "loading screen",  "fast travel",
+                                        "time skip", "frozen and back", "moved"};
     Observer::Get().Note("epoch", reason < std::size(kReasons) ? kReasons[reason] : "?");
   }
   std::lock_guard _(m_lock);
+  // (A move says less than a rebuild not taken yet.)
+  if (reason == proto::kEpochMoved && m_epochRequest)
+    return;
   m_epochRequest = reason;
 }
 
@@ -2770,6 +2782,12 @@ bool Runtime::IsSeatMoving(proto::PlayerId player) const {
     if (slot.load(std::memory_order_relaxed) == player)
       return true;
   return false;
+}
+
+std::uint64_t Runtime::NewestPoseUs(proto::PlayerId player) {
+  std::lock_guard _(m_posesLock);
+  const auto it = m_poses.find(player);
+  return it == m_poses.end() ? 0 : it->second.NewestUs();
 }
 
 bool Runtime::PoseOf(proto::PlayerId player, pose::Pose &out) {
