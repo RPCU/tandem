@@ -11,6 +11,7 @@
 #include "perf.hpp"
 #include "recording.hpp"
 #include "ride_record.hpp"
+#include "run_record.hpp"
 #include "runtime.hpp"
 
 #include "presence.hpp"
@@ -647,6 +648,9 @@ bool Runtime::NameToAsk() const { return !m_nameAsked && names::IsDefault(SavedS
 void Runtime::Stop() {
   // The ride's cars let go (their weak handles: engine memory).
   engine::ForgetRideCars();
+  // Our V aims from no seat once the session is over (the next one's
+  // scripts say a seat combat only when it changes from none).
+  engine::PoseSeatCombat(0);
   for (const auto &[key, value] : m_pendingSettings)
     ApplySetting(config, key, value, 0);
   m_pendingSettings.clear();
@@ -1082,6 +1086,12 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
                    ? car->second.Draw(localUs, target, stepS)
                    : car->second.At(target, stepS);
   const auto view = drawn.view;
+  if (view.valid)
+    runs::NoteCar({.player = player,
+                   .bodyDelayUs = bodyUs,
+                   .delayUs = delayUs,
+                   .at = view.position,
+                   .turn = view.orientation});
   // A put of the copy (rare), said once with its reason and size: the
   // frames before a new stream's first state are one put, not one a frame.
   using Put = sync::VehicleTrack::Put;
@@ -1118,6 +1128,7 @@ sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
                           .frameStepUs = FrameStepUs(),
                           .hostNowUs = now,
                           .delayUs = delayUs,
+                          .bodyDelayUs = bodyUs,
                           .targetDelayUs = targetDelayUs,
                           .targetUs = target,
                           .trace = car->second.LastTrace(),
@@ -2699,6 +2710,12 @@ bool Runtime::IsSeatMoving(proto::PlayerId player) const {
     if (slot.load(std::memory_order_relaxed) == player)
       return true;
   return false;
+}
+
+std::uint64_t Runtime::NewestPoseUs(proto::PlayerId player) {
+  std::lock_guard _(m_posesLock);
+  const auto it = m_poses.find(player);
+  return it == m_poses.end() ? 0 : it->second.NewestUs();
 }
 
 bool Runtime::PoseOf(proto::PlayerId player, pose::Pose &out) {

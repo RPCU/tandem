@@ -1,0 +1,25 @@
+# V's poses on foot with its weapon in hand, for the other game's grip
+# watch (pair-hand-grip, GripWatch.reds): standing, aiming, crouched,
+# crouched and aiming (as over cover), standing again; 2 to 3 s each.
+limit 40
+needs veh == 0
+# the scenario drew it (test give); a weapon put away is drawn again
+if weapon == 0
+  act equip weapon
+end
+until weapon == 1 timeout 8
+wait 2
+trigger lt 1 2.5
+press b
+optional until crouch == 1 timeout 1.5
+# A tap the game did not take as ToggleCrouch's: its hold toggles crouch
+# too (stealth.pilot).
+if crouch == 0
+  press b 0.5
+end
+until crouch == 1 timeout 3
+wait 2
+trigger lt 1 3
+press b
+until crouch == 0 timeout 3
+wait 1

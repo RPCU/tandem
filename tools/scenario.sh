@@ -70,6 +70,14 @@
 #   expect_value V OP W    V = != ~ (ERE) < <= > >= W
 #   expect_changed A B HOW B against A: down, up, same, changed, N, +N, -N
 #   pause SECS             let time pass (still watching for a stall)
+#   staged                 what the scenario needed is there (each V where it
+#                          should be, the target in view…): a failure before it
+#                          is "staging failed", one after it the test's. Not
+#                          said: only a failure inside a staging helper
+#                          (ensure, partner_join, at, pat, moved, find_spot,
+#                          take_car, pwalk, stands…) is staging's
+#   stands ours|partner "X Y Z [YAW]" [METRES] [DEGREES]  that V stands there
+#                          now, asked of its game (2 m, 30 degrees)
 #   shot NAME              a screenshot kept with the results
 #   note TEXT              a line in the report
 #   expect_degraded ID     the game runs without ID on purpose here (a state
@@ -134,6 +142,12 @@
 # are hot-reloaded: RedHotTools is installed on anya). Never run this while
 # someone plays (AGENTS.md).
 #
+# Each run says where its seconds went ("time: …", kept in
+# ~/.cache/tandem/run-times.tsv) and the list ends with the tested share: the
+# test's own seconds over all of them (testing.md, "Where the minutes go").
+# A run that failed before its test says "  STAGING FAILED (N s)" instead of
+# "  FAILED (N s)" (`run` status 4): not passed all the same.
+#
 # TANDEM_INSTANCE=NAME runs them on instance NAME of tools/instance.sh
 # (tools/game.sh): its folder and port, the mock players' logs in
 # .cache/instances/NAME/, evidence in .cache/scenarios/NAME-TIME-on-NAME/. A
@@ -147,7 +161,7 @@ game=tools/game.sh
 host=${GAME_HOST:-anya}
 # Which game: instance, dir, port, cache (the local folder of its mock
 # players' logs), scoped (stop only its own mock players).
-instance='' dir='' port='' cache='' scoped=''
+instance='' dir='' port='' cache='' scoped='' run_log=''
 where=$($game where) || exit 2
 eval "$where"
 export GAME_DIR=$dir TANDEM_PEER_OF=$instance
@@ -177,14 +191,16 @@ has() { grep -q "$@" && {
 # is held: `v record held` in an unrelated scenario (revive-peer after
 # own-hustle-home failed, instance c, 2026-12-06). Test reset reads the
 # record again (TestReset.reds), so one a load already took waits no more.
+# (find, not rm with two globs: the game machine's shell is zsh, where one
+# that matches nothing cancels the command, and no .bak left every record.)
 # The partner's only for a scenario that plays it ("# needs two games"): a
 # sweep names the partner for every scenario of ours while it runs its own
 # mock ones, and hostworld-crash-facts' record on c, left by its kill for
 # the restart to give, went with our revive-game's start on a (2026-12-22).
 fresh_vrecord() {
-  remote "rm -f '$dir/red4ext/plugins/tandem/'vrecord*.txt '$dir/red4ext/plugins/tandem/'vrecord*.txt.bak" || true
+  remote "find '$dir/red4ext/plugins/tandem' -maxdepth 1 -name 'vrecord*.txt*' -delete" || true
   if [ -z "$partner" ] || ! grep -q '^# needs two games' "$1"; then return 0; fi
-  remote "rm -f '$pdir/red4ext/plugins/tandem/'vrecord*.txt '$pdir/red4ext/plugins/tandem/'vrecord*.txt.bak" || true
+  remote "find '$pdir/red4ext/plugins/tandem' -maxdepth 1 -name 'vrecord*.txt*' -delete" || true
 }
 # (In the background: exec, so that $! is ssh itself and a kill stops it.)
 remote_exec() { exec ssh "${ssh_mux[@]}" "$host" "$@"; }
@@ -288,10 +304,82 @@ since() {
   { mirrored "$dir/$mark_file" "$mark_line" || remote "cd '$dir'; tail -n +$((mark_line + 1)) '$mark_file'"; } |
     { grep -av '] \[script\] test reset: ' || true; }
 }
+# run_lines [partner]: the game's whole log since it started, its rotated
+# files too, whatever the mark: only for what a game says once a run (its
+# start, a root the freeze names once). An earlier scenario's line answers.
+run_lines() {
+  local of=$dir
+  [ "${1:-}" != partner ] || of=$pdir
+  remote "$run_log cd '$of'; run_log"
+}
 synced() { mirror_sync "$dir/$mark_file"; }
+
+# ---- where a run's seconds go ----
+# One clock over the phases of a run (testing.md, "Where the minutes go"):
+# before (the last one's end, repairs), reset, start (ensure), join
+# (partner_join), staging (the helpers that bring V, its car and its target
+# in place), test (everything else), end (the checks after the scenario).
+# The outermost helper names the phase; `staged` ends the staging.
+phase_now='' phase_from=0 phase_depth=0 phase_test=''
+declare -A phase_ms=()
+now_ms() {
+  local t=${EPOCHREALTIME/[.,]/}
+  echo $((t / 1000))
+}
+phase() { # NAME: the seconds since the last call go to the phase that ends
+  local at
+  at=$(now_ms)
+  [ -z "$phase_now" ] || phase_ms[$phase_now]=$((${phase_ms[$phase_now]:-0} + at - phase_from))
+  phase_now=$1 phase_from=$at
+}
+in_phase() { # NAME COMMAND…: COMMAND's seconds are NAME's
+  local _ph_status=0 _ph_was=$phase_now _ph_name=$1
+  shift
+  if ((phase_depth > 0)) || [ -z "$phase_now" ]; then
+    "$@"
+    return
+  fi
+  phase "$_ph_name"
+  phase_depth=1
+  # (Not `|| …`: errexit would be off in all of COMMAND.)
+  "$@"
+  _ph_status=$?
+  phase_depth=0
+  phase "$_ph_was"
+  return "$_ph_status"
+}
+staged() {
+  phase_test=1
+  echo "  staged: from here on, the test"
+}
+# A failure now is the staging's: inside a helper of it, or before `staged`
+# in a scenario that says it. Never a start's, a reset's or a join's: our mod
+# does those too, and one that fails now and then must be seen (a sweep runs
+# a staging failure once more).
+in_staging() {
+  [ -z "$phase_test" ] || return 1
+  case $phase_now in
+  staging) true ;;
+  test) grep -q '^ *staged$' "${scenario_file:-/dev/null}" ;;
+  *) false ;;
+  esac
+}
+phase_report() { # the run's "time:" line (its trap: a failure's too)
+  local p line=''
+  [ -n "$phase_now" ] || return 0
+  phase ''
+  for p in before reset start join staging test end; do
+    line+="$p $(((${phase_ms[$p]:-0} + 500) / 1000)), "
+  done
+  echo "  time: ${line%, } s"
+  mkdir -p "$cache"
+  for p in before reset start join staging test end; do printf '%s ' "${phase_ms[$p]:-0}"; done >"$cache/phases"
+}
 
 out=''
 fail() {
+  local _staging=''
+  ! in_staging || _staging=1
   echo "  FAIL: $1"
   mkdir -p "$out"
   synced >/dev/null 2>&1 || true
@@ -311,7 +399,8 @@ fail() {
     echo "  the game thread stopped: backtraces in $out/bt.txt"
   fi
   echo "  evidence: $out"
-  # Ends the scenario (it runs in a subshell of its own).
+  # Ends the scenario (it runs in a subshell of its own); 4: before its test.
+  [ -z "$_staging" ] || exit 4
   exit 1
 }
 
@@ -404,9 +493,54 @@ golden_trace() { # (in this shell: its count goes on)
   golden_n=$((golden_n + 1))
   golden_file=$golden_tmp/peer-$golden_n.ttrace
 }
+# The run record (recordings.md, "The run record"): what the games wrote of
+# this scenario's sessions, copied and noted after its verdict is said, in
+# the background (one copy at a time; the next scenario's reset is longer):
+# whatever becomes of it, the verdict stands. Its seconds and any trouble go
+# to $cache/run-record.log, whose last line the next scenario shows.
+# TANDEM_RUNS=0: neither that nor the mock players' traces (the games write
+# theirs all the same: tandem.ini run_record).
+runs_dir=${TANDEM_RUNS_DIR:-$HOME/.cache/tandem/runs}
+runs_on() { [ "${TANDEM_RUNS:-1}" != 0 ] && [ "${TANDEM_GOLDEN:-0}" = 0 ]; }
+runs_copy() { # NAME pass|fail START_MS END_MS PEERS-DIR
+  local games=("$instance") free start=$SECONDS line
+  free=$(df -Pk "$HOME" | awk 'NR == 2 { print int($4 / 1048576) }')
+  if [ "${free:-0}" -lt 15 ]; then
+    echo "run record: $1 not copied, $free GB free here"
+    return 0
+  fi
+  timeout 60 "$game" fetch-runs "$runs_dir/sessions/$instance" "$(($3 / 1000))" ||
+    echo "run record: $1: no copy from $instance"
+  if [ -n "$partner" ] && grep -q '^# needs two games' "${TANDEM_SCENARIO_DIR:-tools/scenarios}/$1.sh"; then
+    games+=("$partner")
+    # (pgame's own environment: timeout runs no function.)
+    GAME_DIR=$pdir TANDEM_INSTANCE=$partner TANDEM_GAME_PORT=$pport timeout 60 "$game" \
+      fetch-runs "$runs_dir/sessions/$partner" "$(($3 / 1000))" ||
+      echo "run record: $1: no copy from $partner"
+  fi
+  line=$(python3 tools/run-record.py note "$1" "$2" "$3" "$4" --peers "$5" "${games[@]}") ||
+    line="run record: $1 not noted"
+  echo "$line, $((SECONDS - start)) s"
+}
+runs_keep() { # NAME pass|fail START_MS: returns at once
+  local end peers
+  end=$(remote 'date +%s%3N' 2>/dev/null) && [ -n "$3" ] && [ -n "$end" ] || return 0
+  mkdir -p "$runs_dir" "$cache"
+  # The mock players' traces out of the way of this scenario's next run (one
+  # still playing writes on in the moved file).
+  peers=$golden_tmp-$3
+  mv "$golden_tmp" "$peers" || return 0
+  (
+    set +e
+    exec 9>"$runs_dir/.lock"
+    flock -w 300 9 && runs_copy "$1" "$2" "$3" "$end" "$peers"
+    rm -rf "$peers"
+  ) </dev/null >>"$cache/run-record.log" 2>&1 &
+  disown
+}
 peer() {
   recordings_here "$@"
-  if [ "${TANDEM_GOLDEN:-0}" != 0 ]; then
+  if [ "${TANDEM_GOLDEN:-0}" != 0 ] || runs_on; then
     golden_trace
     TANDEM_GOLDEN_TRACE=$golden_file $game peer "$@" | sed 's/^/  /'
   else
@@ -469,7 +603,7 @@ peer2() {
     for i in "${!args[@]}"; do args[i]=${args[i]/%:27450/:$port}; done
     [ "${args[0]:-}" != host ] || [[ " ${args[*]} " == *' --port '* ]] || args+=(--port "$port")
   fi
-  if [ "${TANDEM_GOLDEN:-0}" != 0 ]; then
+  if [ "${TANDEM_GOLDEN:-0}" != 0 ] || runs_on; then
     golden_trace
     args+=(--trace "$golden_file")
   fi
@@ -765,13 +899,31 @@ spot() {
   awk -v n="$1" '$1 == n { print $2, $3, $4, $5; found = 1; exit } END { exit !found }' "$fixture_file"
 }
 fixtures() { awk '!/^#/ && NF >= 4 { print $1 }' "$fixture_file"; }
+# lost_ground ours|partner: how often that game's landing guard gave up
+# (`landing lost`: it holds V until the ground is there, or puts V back).
+lost_ground() {
+  if [ "$1" = ours ]; then since; else psince; fi | grep -cE 'degraded: (fallback )?landing lost' || true
+}
+# again_at ours|partner SPOT FELL LOST: a staging teleport may be made again.
+# Not when the guard gave up on it (more often than LOST times now): that is
+# our mod's own fault, the test's failure whatever the scenario tests.
+again_at() {
+  if [ "$1" = ours ]; then synced; else psynced; fi
+  if [ "$(lost_ground "$1")" -gt "$4" ]; then
+    phase_test=1
+    fail "$1 V fell on its way to $2, settled at $3: the landing guard lost the ground ('landing lost')"
+  fi
+  echo "  staging: $1 V not at $2, settled at $3: the teleport again in 3 s"
+  sleep 3
+}
 at() {
-  local where x y z start=$SECONDS line='' silent back from limit=45 status
+  local where x y z start=$SECONDS line='' silent back from limit=45 status tries=0 fell='' lost
   where=$(spot "$1") || fail "no fixture '$1' in $fixture_file"
   read -r x y z _ <<<"$where"
   silent=$(watchdog_lines 'silent|paused')
   back=$(watchdog_lines back)
   from=$(settled_lines)
+  lost=$(lost_ground ours)
   cmd teleport "$where"
   from=$(settled_before ours "$from")
   # There and settled: the game's line within 4 m of the spot (our V stood
@@ -792,6 +944,17 @@ at() {
         echo "  not at $1 ($where): settled at ${line##*settled at } instead: skipped"
         return 1
       }
+      # Not held once: the ground may not have streamed in yet, asked again
+      # when it has (tonight's takes: the second or third try held). The
+      # same place twice is the spot's fault.
+      if ((tries < 2)) && [ "${line##*settled at }" != "$fell" ]; then
+        tries=$((tries + 1)) fell=${line##*settled at }
+        again_at ours "$1" "$fell" "$lost"
+        from=$(settled_lines) start=$SECONDS
+        cmd teleport "$where"
+        from=$(settled_before ours "$from")
+        continue
+      fi
       fail "our V did not come to $1 ($where): the teleport did not hold, settled at ${line##*settled at } instead (under the ground or in a wall there: a bad spot)"
     fi
     [ "$(watchdog_lines 'silent|paused')" = "$silent" ] || limit=90
@@ -1611,13 +1774,17 @@ no_silent_fallback() {
   [ "$status" = 0 ] || fail "degraded: $(head -1 <<<"$output") (docs/architecture/degradations.md)"
   echo "  ok: nothing degraded that was not declared"
 }
-pause() {
-  local start=$SECONDS
-  while ((SECONDS - start < $1)); do
+pause() { # SECS, 1.5 too
+  local until left
+  [[ ${1:-} =~ ^[0-9]+(\.[0-9]+)?$ ]] || fail "pause: not a number of seconds: '${1:-}'"
+  until=$(awk -v n="$(now_ms)" -v s="$1" 'BEGIN { printf "%d", n + s * 1000 }')
+  while :; do
     if stalled; then
       fail "game thread silent"
     fi
-    sleep 1
+    left=$((until - $(now_ms)))
+    ((left > 0)) || return 0
+    if ((left > 1000)); then sleep 1; else sleep "$(printf '%d.%03d' $((left / 1000)) $((left % 1000)))"; fi
   done
 }
 
@@ -1684,7 +1851,115 @@ shotpair() {
   wait "$mine" || fail "no screenshot of ours"
   cp "$cache/shots/$1.png" "$theirs" "$out/"
 }
+# partner_early: the partner out of its session, reset and at the test field
+# while our own reset runs (the same steps as partner_join's, which then only
+# checks them): its join arrives at once instead of through a loading screen
+# from wherever the last scenario left it (23 s against 5 s, 14 takes of
+# 2026-12-23), and its reset (6 to 12 s) costs nothing. Any step not done, a
+# game that does not tick or a restart since: partner_join does it all, as
+# before. TANDEM_PARTNER_EARLY=0: off.
+early_pid='' early_log=''
+partner_early() {
+  early_pid=''
+  [ -n "$partner" ] && [ "${TANDEM_PARTNER_EARLY:-1}" != 0 ] && grep -q '^# needs two games' "$1" || return 0
+  mkdir -p "$cache"
+  early_log=$cache/partner-early.log
+  set -m # (a process group of its own, for early_stop)
+  (
+    trap - EXIT
+    # (Streams of its own: ours are the scenario's to stop.)
+    mirror_pid=() mirror_base=() mirror_out=() mirror_dir=$cache/mirror-early
+    trap mirrors_stop EXIT
+    fail() {
+      echo "not done: $1"
+      exit 1
+    }
+    pgame healthy >/dev/null 2>&1 || fail "the partner does not tick"
+    pmark
+    pcmd coop leave
+    others='' said=''
+    for _ in $(seq 1 20); do
+      pquery others players
+      [ "$others" != none ] || break
+      sleep 0.5
+    done
+    [ "$others" = none ] || fail "still in a session: $others"
+    said=$(pgame test-reset 2>&1) || fail "its reset: $said"
+    echo "$said"
+    from=$(psettled_lines)
+    pcmd teleport home
+    from=$(settled_before partner "$from")
+    await_settled partner "$from" -915 1879.5 36.19 60 first >/dev/null || fail "not settled at the test field"
+    echo "early: ready"
+  ) >"$early_log" 2>&1 </dev/null &
+  early_pid=$!
+  set +m
+}
+# early_stop: a run that ended before its partner_join leaves nothing sending
+# commands to the partner behind it.
+# (Its whole process group: the command it was at would go on alone.)
+early_stop() {
+  local i
+  [ -n "$early_pid" ] || return 0
+  kill -- "-$early_pid" 2>/dev/null || true
+  for i in $(seq 1 30); do
+    kill -0 -- "-$early_pid" 2>/dev/null || break
+    [ "$i" != 20 ] || kill -KILL -- "-$early_pid" 2>/dev/null || true
+    sleep 0.1
+  done
+  early_pid=''
+}
+# early_done: partner_early ran to its end; waited for once.
+early_done() {
+  [ -n "$early_pid" ] || return 1
+  local pid=$early_pid status=0
+  early_pid=''
+  wait "$pid" || status=$?
+  if [ "$status" = 0 ] && grep -qx 'early: ready' "$early_log"; then return 0; fi
+  echo "  partner: not ready early ($(tail -1 "$early_log" | cut -c1-160)): from the start again"
+  return 1
+}
+# The partner out of its session and in its test state, its log marked.
+partner_reset() {
+  local output status=0
+  pcmd coop leave
+  # Out of any session before its reset (solo, the reset has nothing of
+  # ours to put back): its own count of players, asked until none (a
+  # session's end takes a moment; was a fixed 3 s), 10 s at most.
+  local others='' i
+  for i in $(seq 1 20); do
+    pquery others players
+    [ "$others" != none ] || break
+    sleep 0.5
+  done
+  output=$(pgame test-reset 2>&1) || status=$?
+  echo "  partner: ${output:-test reset: no answer}"
+  # Its V dead, down or not healed (TestReset.reds Unwell), or kept in a
+  # seat or a workspot: a new load brings it back. A boss's grab left the
+  # partner's V down at 0 health and its reset said ready: the next four
+  # pairs fought with a V on the ground (2026-12-21). A menu its dialogue
+  # pick opened, or a hub that stays up (tools/game.sh skip_choices), the
+  # same. Stopped, started again, reset again.
+  if [[ $output == *'test reset: failed ('* ]]; then
+    echo "  harness: the partner's reset failed: the partner stopped, started again"
+    pgame stop >/dev/null 2>&1 || true
+    status=0
+    # shellcheck disable=SC2086 # (PARTNER_KEYS: tandem.ini keys, split)
+    pgame ensure off ${PARTNER_KEYS:-} >/dev/null 2>&1 || fail "the partner game ($partner) did not start again"
+    output=$(pgame test-reset 2>&1) || status=$?
+    echo "  partner: ${output:-test reset: no answer}"
+    # Its new log: the queries below read the one the restart left behind
+    # otherwise ("no answer to the partner's 'test query world'",
+    # pair-aggro and pair-car-gunfight 2026-12-22).
+    pmark
+  fi
+  [ "$status" = 0 ] || fail "the partner game is not in its test state"
+  world_runs partner
+  pmark
+}
 partner_join() {
+  local early=''
+  ! early_done || early=1
   [ -n "$partner" ] || fail "no partner game: TANDEM_PARTNER=NAME (another instance, two-instances.md)"
   local output status=0 line
   # Dead on its death screen or in the main menu since its last load (an
@@ -1735,41 +2010,16 @@ partner_join() {
     fail "the partner game ($partner) is not running this build"
   fi
   [ -z "$state" ] || echo ok >"$state"
+  # Started again by ensure, or its keys: a new game, not the one readied.
+  if grep -qE '^launched|reloaded' <<<"$output"; then early=''; fi
   pmark
-  pcmd coop leave
-  # Out of any session before its reset (solo, the reset has nothing of
-  # ours to put back): its own count of players, asked until none (a
-  # session's end takes a moment; was a fixed 3 s), 10 s at most.
-  local others='' i
-  for i in $(seq 1 20); do
-    pquery others players
-    [ "$others" != none ] || break
-    sleep 0.5
-  done
-  output=$(pgame test-reset 2>&1) || status=$?
-  echo "  partner: ${output:-test reset: no answer}"
-  # Its V dead, down or not healed (TestReset.reds Unwell), or kept in a
-  # seat or a workspot: a new load brings it back. A boss's grab left the
-  # partner's V down at 0 health and its reset said ready: the next four
-  # pairs fought with a V on the ground (2026-12-21). A menu its dialogue
-  # pick opened, or a hub that stays up (tools/game.sh skip_choices), the
-  # same. Stopped, started again, reset again.
-  if [[ $output == *'test reset: failed ('* ]]; then
-    echo "  harness: the partner's reset failed: the partner stopped, started again"
-    pgame stop >/dev/null 2>&1 || true
-    status=0
-    # shellcheck disable=SC2086 # (PARTNER_KEYS: tandem.ini keys, split)
-    pgame ensure off ${PARTNER_KEYS:-} >/dev/null 2>&1 || fail "the partner game ($partner) did not start again"
-    output=$(pgame test-reset 2>&1) || status=$?
-    echo "  partner: ${output:-test reset: no answer}"
-    # Its new log: the queries below read the one the restart left behind
-    # otherwise ("no answer to the partner's 'test query world'",
-    # pair-aggro and pair-car-gunfight 2026-12-22).
+  if [ -n "$early" ]; then
+    grep -F 'test reset: ' "$early_log" | tail -1 | sed 's/^/  partner (while ours reset): /'
+    world_runs partner
     pmark
+  else
+    partner_reset
   fi
-  [ "$status" = 0 ] || fail "the partner game is not in its test state"
-  world_runs partner
-  pmark
   partnered=1
   # PARTNER_JOIN_ADDRESS: another way in (proof-loss-cover: a bad link of
   # tandem-peer shape in between), as given: pcmd's 27450 → our port moved
@@ -1790,8 +2040,11 @@ partner_join() {
 # The partner follows the device ID of KIND (its `device near KIND` names
 # it): asked every 3 s, 45 s at most, its devices streaming in after a
 # teleport (none within 200 m 5 s after its V stood there, 2026-11-28).
+# (`device near` names the nearest only: another one of the kind nearer the
+# partner's V answers for ever. The failure names it. Not sooner: how late
+# the wanted one can stream in was never measured.)
 pnear() {
-  local kind=$1 id=$2 i
+  local kind=$1 id=$2 i other='' now
   for i in $(seq 1 15); do
     pmark
     pcmd device near "$kind"
@@ -1800,8 +2053,10 @@ pnear() {
       echo "  ok (partner): follows $kind $id"
       return 0
     fi
+    now=$(psince | sed -n "s/.*devices: nearest $kind \([0-9a-f]*\) .*/\1/p" | tail -1)
+    [ -z "$now" ] || other=$now
   done
-  fail "the partner never followed the $kind $id (device near $kind, 45 s)"
+  fail "the partner never followed the $kind $id (device near $kind, 45 s)${other:+: its nearest is $other, two of them there; its V must stand nearer to $id}"
 }
 expect_partner() {
   local pattern=${1//27450/$game_port} timeout=${2:-30} start=$SECONDS
@@ -2063,16 +2318,25 @@ partner_crowd() {
 }
 # The partner's V at a spot (as `at`: within 4 m, then the world streams in).
 pat() {
-  local where x y z start=$SECONDS line from status=0
+  local where x y z start=$SECONDS line from status=0 tries=0 fell='' lost
   where=$(spot "$1") || fail "no fixture '$1' in $fixture_file"
   read -r x y z _ <<<"$where"
-  from=$(psettled_lines)
-  pcmd teleport "$where"
-  from=$(settled_before partner "$from")
   # As at: the partner's own "teleport: settled" line there, 60 s at most;
   # its first one elsewhere fails at once. (Was: its position asked every
   # 1.5 s, then a fixed 5 s.)
-  line=$(await_settled partner "$from" "$x" "$y" "$z" 60 first) || status=$?
+  # Not held: again, as at.
+  psynced
+  lost=$(lost_ground partner)
+  while :; do
+    status=0
+    from=$(psettled_lines)
+    pcmd teleport "$where"
+    from=$(settled_before partner "$from")
+    line=$(await_settled partner "$from" "$x" "$y" "$z" 60 first) || status=$?
+    [ "$status" = 3 ] && ((tries < 2)) && [ "${line##*settled at }" != "$fell" ] || break
+    tries=$((tries + 1)) fell=${line##*settled at }
+    again_at partner "$1" "$fell" "$lost"
+  done
   if [ "$status" = 0 ]; then
     echo "  partner at $1 ($where) in $((SECONDS - start)) s"
     return 0
@@ -2080,6 +2344,21 @@ pat() {
   [ "$status" != 3 ] || fail "the partner's V did not come to $1 ($where): the teleport did not hold, settled at ${line##*settled at } instead (under the ground or in a wall there: a bad spot)"
   line=$(psince | grep -F 'teleport: settled at ' | tail -n +$((from + 1)) | tail -1 || true)
   fail "the partner's V did not come to $1 ($where) within 60 s (last: ${line:-not settled})"
+}
+# stands WHO "X Y Z [YAW]" [METRES] [DEGREES]: that V stands there now, by its
+# own game's word (a teleport that held says where V landed, not where a car, a
+# fall or the pilot took it since). WHO: ours or partner.
+stands() {
+  local _st_ask=query _st_at='' _st_said
+  [ "$1" = ours ] || _st_ask=pquery
+  $_st_ask _st_at position
+  _st_said=$(awk -v at="$_st_at" -v want="$(spot "$2")" -v m="${3:-2}" -v deg="${4:-30}" 'BEGIN {
+    split(at, a, " "); n = split(want, w, " ")
+    d = sqrt((a[1] - w[1]) ^ 2 + (a[2] - w[2]) ^ 2 + (a[3] - w[3]) ^ 2)
+    t = 0; if (n >= 4) { t = (a[4] - w[4]) % 360; if (t < 0) t += 360; if (t > 180) t = 360 - t }
+    printf "%s %.1f m off, turned %.0f degrees away", (d <= m && t <= deg) ? "ok" : "no", d, t }')
+  [ "${_st_said%% *}" = ok ] || fail "staging: $1 V does not stand at $2: ${_st_said#* } (it is at $_st_at)"
+  echo "  ok ($1): stands at $2: ${_st_said#* }"
 }
 # pwalk TO [PACE]: the partner's V walks on foot from where it stands to TO
 # (a fixture or "X Y Z [YAW]"), as a player comes in: along the game's own
@@ -2573,7 +2852,7 @@ expect_story_lost() {
 }
 leave_checks() {
   local role ended='' lost lines='journal: restore mismatch|save: stays locked \(our story could not be put back'
-  role=$(sed -n 's/^ensure //p' "$scenario_file" | head -1)
+  role=$(ensure_of "$scenario_file")
   role=${role%% *}
   if [ -n "$partnered" ] && grep -q '^# needs two games' "$scenario_file"; then
     pmark
@@ -2645,9 +2924,23 @@ REMOTE
 # stopped, the scenario's ensure starts it again); co-op left off (coop leave) in the role this scenario runs in,
 # which ensure would not restart: hosted or joined again from the co-op
 # menu, at tandem.ini's address.
+# ensure_of FILE: its first `ensure` line's words (ROLE KEY=VALUE…), its own
+# or that of a scenario it sources; boss_fight ensures a host for the
+# scenarios that are only one. (`task scenarios:check`, trap "role":
+# none has nothing.)
+ensure_of() {
+  local found from
+  found=$(sed -nE 's/^[[:space:]]*ensure ((host|join|off)( .*)?)$/\1/p' "$1" | head -1)
+  if [ -z "$found" ]; then
+    from=$(sed -nE 's/^[[:space:]]*(source|\.) (tools\/scenarios\/[^ ]+).*/\2/p' "$1" | head -1)
+    [ -z "$from" ] || [ ! -f "$from" ] || found=$(ensure_of "$from")
+  fi
+  [ -n "$found" ] || ! grep -q '^boss_fight ' "$1" || found=host
+  echo "$found"
+}
 repair() {
   local want dead locked menu chosen started address why
-  want=$(sed -n 's/^ensure //p' "$1" | head -1)
+  want=$(ensure_of "$1")
   # As tools/game.sh ensure writes .started: golden traces add their key
   # (without it a sweep's game left solo by hostworld-leave's trip home was
   # never joined again, and hostworld-crash found its story side off,
@@ -2742,8 +3035,36 @@ alone() {
   [ "$others" = none ] || fail "a foreign player in our session before the scenario: $others"
 }
 
+# The staging helpers' seconds and failures are the staging's (in_phase).
+timed() { # PHASE FUNCTION…: each one wrapped, its body unchanged
+  local name=$1 f
+  shift
+  for f in "$@"; do
+    eval "$(declare -f "$f" | sed "1s/^$f /timed_$f /")"
+    eval "$f() { in_phase $name timed_$f \"\$@\"; }"
+  done
+}
+timed start ensure
+timed join partner_join
+timed staging at pat moved find_spot find_glass at_device take_car pwalk pwalk_aside pfree stands partner_crowd
+
+# spent NAME VERDICT: the run's phases to ~/.cache/tandem/run-times.tsv (when,
+# scenario, game, verdict, seconds of before reset start join staging test
+# end), its test's seconds to the list's.
+tested_ms=0
+spent() {
+  local -a ms=()
+  [ -s "$cache/phases" ] || return 0
+  read -r -a ms <"$cache/phases" || true
+  tested_ms=$((tested_ms + ${ms[5]:-0}))
+  mkdir -p "$HOME/.cache/tandem"
+  awk -v when="$(date '+%F %T')" -v name="$1" -v on="$instance" -v verdict="$2" \
+    '{ printf "%s\t%s\t%s\t%s", when, name, on, verdict; for (i = 1; i <= NF; i++) printf "\t%.1f", $i / 1000; print "" }' \
+    "$cache/phases" >>"$HOME/.cache/tandem/run-times.tsv"
+}
+
 run() {
-  local name=$1 file=tools/scenarios/$1.sh
+  local name=$1 file=${TANDEM_SCENARIO_DIR:-tools/scenarios}/$1.sh
   [ -f "$file" ] || {
     echo "no scenario $name" >&2
     return 2
@@ -2756,14 +3077,23 @@ run() {
     rm -rf "$golden_tmp" && mkdir -p "$golden_tmp"
     $game golden-list >"$golden_tmp/.before" 2>/dev/null || true
   fi
+  local runs_from=''
+  if runs_on; then
+    rm -rf "$golden_tmp" && mkdir -p "$golden_tmp"
+    runs_from=$(remote 'date +%s%3N' 2>/dev/null) || runs_from=''
+    [ ! -s "$cache/run-record.log" ] || echo "  (last $(tail -1 "$cache/run-record.log"))"
+  fi
   # The first failed step ends the scenario (fail exits this subshell; set -e
   # stops it on any other failing command). Not run as an if condition or
   # on the left of ||: bash ignores set -e there, in the whole subshell.
   local status
+  rm -f "$cache/phases"
   set +e
   (
     set -e
-    trap 'mirrors_stop; relay_stop' EXIT
+    trap 'phase_report; early_stop; mirrors_stop; relay_stop' EXIT
+    scenario_file=$file phase_ms=() phase_depth=0 phase_test=''
+    phase before
     # The last scenario's player leaves, its session ends in the game, what
     # it left is repaired, and the game comes to its test state.
     local had_peer=''
@@ -2776,6 +3106,8 @@ run() {
     # (After the last session's end: in the host's world a guest writes
     # its record every 5 s.)
     fresh_vrecord "$file"
+    partner_early "$file"
+    phase reset
     probe_file='' probe_line=0
     if $game healthy >/dev/null 2>&1; then
       mark
@@ -2788,8 +3120,10 @@ run() {
     scenario_file=$file
     degraded_expected=() degraded_allowed=('look not received' 'stand-in look')
     story_lost=''
+    phase test
     # shellcheck source=/dev/null
     source "$file"
+    phase end
     # What the mock player heard broke no protocol or authority rule.
     reject_peer 'referee: \[' "$referee_from"
     on_game_thread
@@ -2820,9 +3154,19 @@ run() {
       python3 tools/golden.py keep "$name" "$golden_tmp" | sed 's/^/  /' || true
     fi
     echo "  PASS ($((SECONDS - start)) s)"
+    spent "$name" PASS
+    [ -z "$runs_from" ] || runs_keep "$name" pass "$runs_from" || true
     return 0
   fi
+  if [ "$status" = 4 ]; then
+    echo "  STAGING FAILED ($((SECONDS - start)) s)"
+    spent "$name" STAGING
+    [ -z "$runs_from" ] || runs_keep "$name" fail "$runs_from" || true
+    return 4
+  fi
   echo "  FAILED ($((SECONDS - start)) s)"
+  spent "$name" FAIL
+  [ -z "$runs_from" ] || runs_keep "$name" fail "$runs_from" || true
   [ "$status" = 3 ] && return 3
   return 1
 }
@@ -2849,6 +3193,7 @@ list)
   done
   pkill -x tandem-peer 2>/dev/null || true
   echo "== $passed/$total passed${failures:+, failed: ${failures[*]}}"
+  [ "$tested_ms" = 0 ] || awk -v t="$tested_ms" -v s="$SECONDS" 'BEGIN { if (s < 1) s = 1; printf "== tested: %d s of %d s (%d %%)\n", t / 1000, s, t / 10 / s }'
   [ "$passed" = "$total" ]
   ;;
 esac

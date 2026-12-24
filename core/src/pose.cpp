@@ -510,6 +510,44 @@ void LeanSpine(Pose &pose, float pitch, float roll) {
   local = Normalized(Multiply(Multiply(Multiply(Conjugate(parent), lean), parent), local));
 }
 
+bool IsAimingArm(std::size_t bone) {
+  static const auto arms = [] {
+    std::array<bool, kBones> is{};
+    for (const auto *name : {"LeftShoulder", "RightShoulder", "LeftArm", "RightArm", "LeftForeArm",
+                             "RightForeArm", "LeftHand", "RightHand", "WeaponLeft", "WeaponRight"})
+      if (const int i = BoneIndex(name); i >= 0)
+        is[static_cast<std::size_t>(i)] = true;
+    return is;
+  }();
+  return bone < kBones && arms[bone];
+}
+
+bool AimsByHand(proto::SeatCombat mode) {
+  return mode == proto::SeatCombat::Driver || mode == proto::SeatCombat::Passenger;
+}
+
+void AimArms(std::span<proto::Quat, kBones> model, std::span<const proto::Quat, kBones> view,
+             float weight) {
+  if (!(weight > 0.f))
+    return;
+  const float t = std::min(weight, 1.f);
+  for (std::size_t bone = 0; bone < kBones; ++bone)
+    if (IsAimingArm(bone))
+      model[bone] = t >= 1.f ? Normalized(view[bone]) : Slerp(model[bone], view[bone], t);
+}
+
+float AimWeight(float weight, bool aiming, float seconds) {
+  const float step = seconds > 0.f ? seconds / kAimBlendSeconds : 0.f;
+  return std::clamp(weight + (aiming ? step : -step), 0.f, 1.f);
+}
+
+proto::Vec3 LocalOffset(proto::Vec3 parentPosition, const proto::Quat &parentRotation,
+                        proto::Vec3 childPosition) {
+  return Rotate(Conjugate(Normalized(parentRotation)),
+                {childPosition.x - parentPosition.x, childPosition.y - parentPosition.y,
+                 childPosition.z - parentPosition.z});
+}
+
 void PoseTrack::Push(const proto::PoseState &state) {
   // Newest wins; a late or repeated pose is dropped (32-bit wrap-safe).
   if (m_haveSeq && static_cast<std::int32_t>(state.seq - m_lastSeq) <= 0)

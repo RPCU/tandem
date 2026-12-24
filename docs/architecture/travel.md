@@ -155,10 +155,14 @@ arriving from M m away: hidden for the jump`, then `arrived, faded in`.
 stands under the spot of WHY after N hold(s) and M put-back(s): its
 ground came (health H % then, H % now)`, health read at the first
     put-back).
-  - **Found once fallen through** (V fell before the collision came): put
+  - **Found once fallen through** (V fell before the collision came: more
+    than 2.5 m under the spot, or 0.1 m under the ground found, a floor at
+    the spot's level found while V was 0.1 to 2.5 m under it having ended
+    the guard with V falling on under it, the C++ review 2026-12-23; falling
+    less than 0.1 m under it, traced again the next tick, CI 2026-12-24): put
     back on the spot once (`landing: our V fell to Z under the spot of WHY
 before the ground streamed in: put back on it`), over once it is seen
-    there; a fall of more than 45 m again is `landing lost`.
+    there, above that ground; a fall of more than 45 m again is `landing lost`.
   - **The arrival**: the teleport lands a few ticks later (until then V is
     read where it was): nothing is judged until V is seen within 10 m of
     the spot, or 3 s. Seen there once, V gone more than 10 m from it (its

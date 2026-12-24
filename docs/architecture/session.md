@@ -128,8 +128,9 @@ health, unseated: their owners say a health or a seat only when it
 changes), their bodies too (`ShowBodiesHere`: no record lists one, no
 resync says it; each shown where it lies, with no credit, no death
 played, and empty, `TandemLoot.Emptied`: our V may have looted it before
-the load, and what it holds now is not known here; a placed NPC's instead of the death
-ledger's own body), and the new scripts' NPC ids come
+the load, and what it holds now is not known here; a placed NPC's instead of
+the death ledger's own body), the others' NPCs our V held (grappled,
+carried) are let go of on their owners' games, and the new scripts' NPC ids come
 from the plugin's counter (`TandemRegions.NewNpcId`,
 `regions::NextNpcCounter`; counting from 1 again, a new NPC met an id the
 session still held: its spawn dropped as another game's, or shown on an
@@ -146,7 +147,9 @@ the partners' waypoints are shown again (`Comms::WorldAnew`), the bodies
 read and written by address are forgotten (`engine::ForgetPoseWorld`) and
 our crowd's hold is lifted (pass 3, 2026-12-14, read offline, not run).
 The bodies at rest the others told (`PushCorpsePose`) are forgotten
-there too. A loaded V of the other body (`Runtime::Start`'s `body`) starts
+there too. What our V was busy with, its slow motion, its weapons in a
+vehicle and its pause menu: the new scripts say none of it is on as they
+start (`tests/scripts/LoadedAnew.reds`), for they say only a change after. A loaded V of the other body (`Runtime::Start`'s `body`) starts
 the session again instead: no message says a body inside a session (our
 `Hello`, the host's roster), so the others would build our puppet on the
 old one; the net thread stops (a guest's `Bye`, then a join with the new
