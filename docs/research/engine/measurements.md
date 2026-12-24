@@ -166,6 +166,7 @@ which spawns bodies in rows and logs their components.
   | a teleport -> settled (whole seconds) | 421 | 1 s | 1 s | 2 s | 40.4 s | 0 |
   | a loading screen in a session | 5 | 2.29 s | 2.37 s | 12.50 s | 12.50 s | 3 |
   | the plugin loaded -> the main menu | 55 | 8.6 s | 11.3 s | 14.8 s | 44.0 s | 17 |
+  | the main menu -> closed by the game itself, for its title screen | 58 | 1.97 s | 1.99 s | 2.00 s | 2.03 s | 3 |
   | the world loaded -> playing | 65 | 2.23 s | 2.34 s | 2.42 s | 2.92 s | 1 |
 
 - **What it refuses, loses or undoes**, for the same stand-ins; each read or
@@ -182,8 +183,14 @@ which spawns bodies in rows and logs their components.
   - a status effect a hit carries is applied a frame later (`combat.md`);
   - a police record the game lacks is answered "no" after some 50 ms
     (`traffic-police.md`).
+- **Seen on 2026-12-24, cause read, not measured**: a mount answers 30 to
+  90 ms late, and two asked close together may land in the wrong order
+  (`seat-exit-in-wait`); a vehicle deleted under our V leaves V's vehicle
+  state at Passenger, and drawing a weapon then crashed (one dump);
+  `TandemVisibility.Fade` on an NPC may stop its animation only and leave it
+  drawn (`npc-absent-armed` decides). [unverified]
 - **Not measured, and worth one short run of one game**: how long a body
   takes in a busy street (§13.141 is one of each, in a quiet place); a mount asked to felt, frame by
   frame (30 to 90 ms late in the runs of 2026-12-24), and how often one asked
-  within that time is lost; a hidden body: drawn, solid, hit, targeted, each
+  within that time is lost or lands out of order; a hidden body: drawn, solid, hit, targeted, each
   by the way it is hidden; how long a deleted NPC that fires stays.

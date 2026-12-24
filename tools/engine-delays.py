@@ -30,6 +30,7 @@ PAIRS = [
     ("a puppet hidden for a jump -> shown", r"player (\d+): arriving from", r"player (\d+): arrived, faded in"),
     ("a loading screen in a session", r"our V behind a loading", r"our V out of its loading"),
     ("the plugin loaded -> the main menu", r"tandem \S+ loaded", r"main menu world: "),
+    ("the main menu -> closed by the game itself", r"main menu world: ", r"coop: main menu closed"),
     ("the world loaded -> playing", r"campaign: a world loaded", r"playing"),
 ]
 SAID = [
