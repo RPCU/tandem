@@ -1011,6 +1011,10 @@ on` its camera's views go out, scene or not, for a guest to spectate
   leaves, reliable messages too (as a bug would lose them), and a share of
   its state goes twice: the game must converge anyway (Consistency;
   scenarios `desync-npcs`, `desync-rejoin`). Resyncs and epochs are logged.
+  It tests the digests and the resync, not a player's line: ENet says a
+  lost reliable message again, in its order, and delays what follows it
+  (for that: "A bad network", below). A red run under `--drop` is a fault of
+  the repair; ask apart whether a player can meet it.
 - `--vanish-at N` (any mode): N s after another player is in the session
   the peer ends with no goodbye, as a killed game does (scenarios
   `vanish-down`, `vanish-drive`, `vanish-story`, `story-session-items`).
