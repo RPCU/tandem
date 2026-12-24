@@ -67,8 +67,8 @@ struct TandemBody : Red::IScriptable {
   static bool PillionHolds(bool sitsBehind, bool gettingOff, float left) {
     return pillion::Holds(sitsBehind, gettingOff, left);
   }
-  // Game thread: a player's puppet behind a rider holds it (or its empty
-  // seat, `rider` false), or lets go (engine/posestream.hpp).
+  // Game thread: a player's puppet behind a rider holds it (or, `rider`
+  // false, rests its hands), or lets go (engine/posestream.hpp).
   static void PoseBehindRider(std::uint32_t player, bool holds, bool rider, Red::Vector4 seat) {
     engine::PoseBehindRider(player, holds, rider, seat.X, seat.Y, seat.Z);
   }

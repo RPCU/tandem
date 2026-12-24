@@ -73,7 +73,7 @@ struct Body {
 // `pose` made the passenger's by `weight` (0: as it is, 1: whole). `seat`:
 // from the rider's seat to this one, in the body's own axes (X right, Y
 // forward, Z up), as SeatOffset gives it. `alone` (0 to 1): the rider got
-// off, the hands rest on its empty seat instead of its waist.
+// off, the hands rest on its own thighs instead of the rider's waist.
 void SitBehind(pose::Pose &pose, const Body &body, const proto::Vec3 &seat, float weight,
                float alone = 0.f);
 

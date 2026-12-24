@@ -56,7 +56,7 @@ expect 'ride watch: a seated puppet, [1-9][0-9]* frames at speed .*its origin of
 expect_partner 'ride watch: a seated puppet, [1-9][0-9]* frames at speed .*its origin off its seat by 0(\.0[0-9]*)? m at most \(seat read true\)' 5
 reject "pillion: player $pid lets go"
 await_pvalue pown '~' ' seat_back_left ' 5 mounted
-# The rider gets off: the passenger stays behind, its hands on the empty seat.
+# The rider gets off: the passenger stays behind, its hands on its thighs.
 {
   echo 'limit 20'
   echo 'needs veh == 1'
@@ -64,7 +64,7 @@ await_pvalue pown '~' ' seat_back_left ' 5 mounted
   echo 'until veh == 0 timeout 12'
 } >"$out/rider-off.pilot"
 pilot "$out/rider-off.pilot"
-expect "pillion: player $pid holds the empty seat ahead" 10
+expect "pillion: player $pid rests its hands" 10
 pause 3 # the game's own switch to a free driver's seat comes 0.2 s to 1.5 s after
 await_pvalue pown '~' ' seat_back_left ' 5 mounted
 shotpair pair-pillion-ride-alone

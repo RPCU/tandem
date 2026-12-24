@@ -68,15 +68,17 @@ public abstract class TandemPillion {
   // The back seat from the rider's on this bike (W 0: none known).
   public static func OffsetOf(vehicle: wref<VehicleObject>) -> Vector4 {
     let family = n"None";
-    let record = IsDefined(vehicle) ? vehicle.GetRecord() : null;
-    if IsDefined(record) && IsDefined(record.VehDataPackage()) {
-      family = record.VehDataPackage().SeatingTemplateOverride();
+    if IsDefined(vehicle) {
+      let record = vehicle.GetRecord();
+      if IsDefined(record) && IsDefined(record.VehDataPackage()) {
+        family = record.VehDataPackage().SeatingTemplateOverride();
+      }
     }
     return TandemBody.PillionOffset(family);
   }
 
   // Each tick, a player's puppet: behind a rider it holds the rider's waist
-  // (or the empty seat ahead once the rider got off), from the end of its
+  // (or rests its hands on its thighs once the rider got off), from the end of its
   // getting on until it gets off (core pillion::Holds, SitBehind).
   public static func DriveHold(system: ref<TandemSystem>, puppet: ref<TandemPuppet>) -> Void {
     let game = system.GetGameInstance();
@@ -95,7 +97,7 @@ public abstract class TandemPillion {
     }
     puppet.pillionHolds = holds;
     puppet.pillionRider = rider;
-    TandemNative.Log(s"pillion: player \(puppet.player) \(!holds ? "lets go" : rider ? "holds the rider" : "holds the empty seat ahead")");
+    TandemNative.Log(s"pillion: player \(puppet.player) \(!holds ? "lets go" : rider ? "holds the rider" : "rests its hands")");
   }
 
   // Our V sits behind the rider of a bike.
@@ -133,7 +135,7 @@ public abstract class TandemPillion {
     }
     system.m_pillionHolds = holds;
     system.m_pillionRider = rider;
-    TandemNative.Log(s"pillion: our V \(!holds ? "lets go" : rider ? "holds the rider" : "holds the empty seat ahead")");
+    TandemNative.Log(s"pillion: our V \(!holds ? "lets go" : rider ? "holds the rider" : "rests its hands")");
   }
 
   // Our V is behind nobody: its hands and its weapons its own again.
@@ -291,9 +293,10 @@ public class TandemPillionSaves extends ScriptableSystem {
 // The bike's mount prompt is shown only while no NPC sits in the seat it
 // leads to, and a partner's puppet is one: it does not count where the
 // prompt leads to the seat behind it.
+// (cb: the engine calls it, so the game keeps it under its bare name.)
 // job thread safe: it only reads
 @wrapMethod(IsNpcMountedInSlotPrereq)
-public const func IsFulfilled(game: GameInstance, context: ref<IScriptable>) -> Bool {
+public const cb func IsFulfilled(game: GameInstance, context: ref<IScriptable>) -> Bool {
   let vehicle = context as VehicleObject;
   if IsDefined(vehicle) && TandemPillion.Asks(game, vehicle, this.slotName, true) == 1 {
     return this.isCheckInverted;

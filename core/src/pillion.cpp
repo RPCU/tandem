@@ -17,13 +17,15 @@ bool MayTakeInstead(bool bike, bool driverSeat, bool askedDriverSeat) {
   return !bike || !driverSeat || askedDriverSeat;
 }
 
+// Read off each bike's own mesh (research vehicles.md §13.469): the top of
+// its pad or tail behind the rider, against the rider's own seat.
 std::optional<proto::Vec3> SeatOffset(std::string_view seatingTemplate) {
-  if (seatingTemplate == "sportbike1_vehicle")
-    return proto::Vec3{0.f, -0.40f, 0.08f};
-  if (seatingTemplate == "sportbike2_vehicle")
-    return proto::Vec3{0.f, -0.40f, 0.05f};
-  if (seatingTemplate == "sportbike3_vehicle")
-    return proto::Vec3{0.f, -0.40f, 0.05f};
+  if (seatingTemplate == "sportbike1_vehicle") // Kusanagi: up on its tail
+    return proto::Vec3{0.f, -0.40f, 0.25f};
+  if (seatingTemplate == "sportbike2_vehicle") // Arch: a flat pad, short
+    return proto::Vec3{0.f, -0.34f, 0.04f};
+  if (seatingTemplate == "sportbike3_vehicle") // Apollo: a step up
+    return proto::Vec3{0.f, -0.40f, 0.12f};
   return std::nullopt;
 }
 
@@ -116,6 +118,7 @@ struct Hand {
 struct Side {
   float out; // -1 the left, +1 the right
   Limb arm, leg;
+  std::size_t toes;
   Hand hand;
 };
 const std::array<Side, 2> &Sides() {
@@ -127,6 +130,7 @@ const std::array<Side, 2> &Sides() {
       side.out = i == 0 ? -1.f : 1.f;
       side.arm = {Bone(name + "Arm"), Bone(name + "ForeArm"), Bone(name + "Hand")};
       side.leg = {Bone(name + "UpLeg"), Bone(name + "Leg"), Bone(name + "Foot")};
+      side.toes = Bone(name + "ToeBase");
       side.hand.thumb = Bone(name + "HandThumb1");
       side.hand.index = Bone(name + "HandIndex1");
       side.hand.middle = Bone(name + "HandMiddle1");
@@ -164,6 +168,31 @@ Model Stand(const pose::Pose &pose, const Body &body) {
   return m;
 }
 
+// Where the two feet go, and where each one's toes point. The rider puts a
+// foot down when the bike goes slowly; the one behind keeps both up: the
+// lower foot goes where the other one is, on its own side.
+struct Feet {
+  std::array<Vec3, 2> at{}, toes{};
+};
+constexpr float kFootDown = 0.05f, kFootWell = 0.15f; // m lower: begins, whole
+Feet BothUp(const Model &m) {
+  Feet feet;
+  const auto &sides = Sides();
+  for (std::size_t i = 0; i < 2; ++i) {
+    feet.at[i] = m.at[sides[i].leg.end];
+    feet.toes[i] = Unit(m.at[sides[i].toes] - feet.at[i], {0.f, 1.f, 0.f});
+  }
+  const std::size_t low = feet.at[0].z < feet.at[1].z ? 0 : 1, high = 1 - low;
+  const float t = std::clamp(
+      (feet.at[high].z - feet.at[low].z - kFootDown) / (kFootWell - kFootDown), 0.f, 1.f);
+  const float middle = m.at[pose::kHips].x;
+  const Vec3 up{2.f * middle - feet.at[high].x, feet.at[high].y, feet.at[high].z};
+  const Vec3 toes{-feet.toes[high].x, feet.toes[high].y, feet.toes[high].z};
+  feet.at[low] = feet.at[low] * (1.f - t) + up * t;
+  feet.toes[low] = Unit(feet.toes[low] * (1.f - t) + toes * t, toes);
+  return feet;
+}
+
 // The limb bent so that its end is at `to`, its joint toward `bend`: the
 // turns of its two bones, its end's own direction kept.
 void Reach(Model &m, const Limb &limb, const Vec3 &to, const Vec3 &bend) {
@@ -186,12 +215,17 @@ void Reach(Model &m, const Limb &limb, const Vec3 &to, const Vec3 &bend) {
   m.at[limb.end] = end;
 }
 
-// Where the hands hold the rider: from its hips, to the side, forward and
-// up; the wrist, the hand lying forward from it along the waist.
-constexpr Vec3 kEmptySeat{0.10f, 0.02f, -0.02f};
-constexpr float kWaistSide = 0.17f, kWaistForward = -0.05f, kWaistUp = 0.12f;
+// Where the hands hold the rider: this far up its trunk from its hips (more
+// for a body that sits higher), beside it and behind its middle; the wrist,
+// the hand lying forward from it. The rider plays the same clip, so its
+// trunk leans as the body's own does.
+constexpr float kHigherHold = 0.5f;
+// With nobody ahead: on its own thighs, this far down them, the wrist this
+// high over the bone (the empty seat ahead is out of an arm's reach).
+constexpr float kThighAlong = 0.35f, kThighUp = 0.09f;
+constexpr float kWaistSide = 0.17f, kWaistForward = -0.09f, kWaistUp = 0.12f;
 // The knees swung out about the line from hip to foot: past the rider's hips.
-constexpr float kKneesOut = 0.45f;
+constexpr float kKneesOut = 0.45f, kKneesMost = 0.6f; // rad
 // Each joint of the fingers bent a little round the waist.
 constexpr float kFingerBend = 0.35f;
 
@@ -215,7 +249,7 @@ void LayHand(pose::Pose &out, Model &m, const Side &side, const Body &body, floa
       Unit(Across(knuckle(side.hand.index) - knuckle(side.hand.pinky), finger), {0.f, 1.f, 0.f});
   // The fingers forward along the waist, slightly round it and down; the
   // thumb's side of the knuckles up: the palm then faces the rider.
-  // On an empty seat: palms down, so the knuckles' row to the middle.
+  // On its thighs: palms down, so the knuckles' row to the middle.
   const Vec3 forward = Unit({-side.out * 0.30f, 0.93f, -0.18f - 0.12f * alone}, {0.f, 1.f, 0.f});
   const Vec3 thumb{-side.out * alone, 0.f, 1.f - alone};
   const Vec3 up = Unit(Across(thumb, forward), {0.f, 0.f, 1.f});
@@ -254,26 +288,39 @@ void SitBehind(pose::Pose &pose, const Body &body, const proto::Vec3 &seat, floa
   pose::Pose out = pose;
   Model m = Stand(pose, body);
   const Vec3 rider = m.at[pose::kHips] - seat;
+  static const std::size_t chest = Bone("Spine3");
+  const Vec3 trunk = m.at[chest] - m.at[pose::kHips];
+  const float held = kWaistUp + kHigherHold * std::max(0.f, seat.z);
+  const float leans = trunk.z > 0.1f ? std::clamp(trunk.y / trunk.z, -0.5f, 1.5f) * held : 0.f;
+  const Feet feet = BothUp(m);
   for (const auto &side : Sides()) {
-    // The leg: the foot stays where the clip puts it, the knee swings out.
-    const Vec3 hip = m.at[side.leg.upper], foot = m.at[side.leg.end];
+    // The leg: the foot where the clip puts it, or up beside the other; the
+    // knee swings out.
+    const auto which = static_cast<std::size_t>(side.out < 0.f ? 0 : 1);
+    const Vec3 hip = m.at[side.leg.upper], foot = feet.at[which];
+    const Vec3 pointed = m.at[side.toes] - m.at[side.leg.end];
     const Vec3 line = Unit(foot - hip, {0.f, 0.f, -1.f});
     const Vec3 knee = Unit(Across(m.at[side.leg.lower] - hip, line), {0.f, 1.f, 0.f});
     const Vec3 outward = Unit(Across({side.out, 0.f, 0.f}, line), {side.out, 0.f, 0.f});
-    const Vec3 ahead = Unit(Across(knee, outward), Unit(Cross(outward, line), {0.f, 1.f, 0.f}));
+    Vec3 ahead = Unit(Cross(outward, line), {0.f, 1.f, 0.f});
+    if (ahead.y + ahead.z < 0.f)
+      ahead = ahead * -1.f;
     // (an angle, not a turn from where it is: a pose sat behind twice, by its
-    // own game and by the one that draws it, is the same)
+    // own game and by the one that draws it, is the same; the leg that was
+    // down comes up with the other's, not splayed)
     const float now = std::atan2(Dot(knee, outward), Dot(knee, ahead));
-    const float swung = std::max(now, kKneesOut);
+    const float swung = std::clamp(now, kKneesOut, kKneesMost);
     Reach(m, side.leg, foot, ahead * std::cos(swung) + outward * std::sin(swung));
+    m.turn[side.leg.end] =
+        pose::Normalized(pose::Multiply(Between(pointed, feet.toes[which]), m.turn[side.leg.end]));
     for (const auto bone : {side.leg.upper, side.leg.lower, side.leg.end})
       Set(out, m, bone);
     // The arm.
     const float off = std::clamp(alone, 0.f, 1.f);
-    const Vec3 waist{side.out * kWaistSide, kWaistForward, kWaistUp};
-    const Vec3 empty{side.out * kEmptySeat.x, kEmptySeat.y, kEmptySeat.z};
-    Reach(m, side.arm, rider + waist * (1.f - off) + empty * off,
-          {side.out * 0.75f, -0.35f, -0.55f});
+    const Vec3 waist{side.out * kWaistSide, leans + kWaistForward, held};
+    const Vec3 thigh = hip + (m.at[side.leg.lower] - hip) * kThighAlong + Vec3{0.f, 0.f, kThighUp};
+    Reach(m, side.arm, (rider + waist) * (1.f - off) + thigh * off,
+          {side.out * 0.55f, -0.40f, -0.70f});
     for (const auto bone : {side.arm.upper, side.arm.lower})
       Set(out, m, bone);
     LayHand(out, m, side, body, off);

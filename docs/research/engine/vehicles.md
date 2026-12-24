@@ -1936,11 +1936,22 @@ held no weapon, melee 0`, every report). [2.51-offline]
   `base\animations\vehicle\sportbike{,2,3}\character\` have the rider's
   clips only (`enter_l`, `enter_r`, `exit_l`, `exit_r`, `idle_stand`,
   `drive_*`, `tpp_aim_*`, the additive leans, impacts and falls); listed:
-  man, woman and big man (sportbike), V's third person (`tpp_pma` for the
-  three, `tpp_pwa` for sportbike). The workspot's sets are switched on by
+  man, woman and big man (sportbike), V in third and first person, both
+  bodies, on the three (`tpp_pma`, `tpp_pwa`, `pma`, `pwa`). The workspot's sets are switched on by
   the variable `sportbikeN_vehicle_seat_front_left` (`finalAnimsets`):
   `VehicleComponent.SetAnimsetOverrideForPassenger` names it from the
   body's slot, so a body in another slot plays none of them.
+  [2.51-offline]
+- **The place behind the rider**, read off each bike's whole-body mesh
+  (`base\vehicles\appearances\sportbike\proxy\`:
+  `yaiba_kusanagi_basic_player_01`, `arch_nemesis_basic_player_01`,
+  `brennan_apollo_police_basic_police_01`; the tops of the points within
+  0.11 m of the middle), from the rider's slot: Kusanagi, a tail 0.17 to
+  0.32 m up from 0.25 m back; Arch, a pad at 0.03 to 0.06 m to 0.50 m back,
+  then down; Apollo, a pad at 0.11 to 0.14 m to 0.60 m back. The rider's
+  hips sit 0.03 to 0.14 m over the slot. In `drive_slow_bike` the rider's
+  right foot is down on the road; in `drive_fast_bike` both are up. In every
+  clip its hands are on the rig's `steering_left` and `steering_right`.
   [2.51-offline]
 - **A seat's data** is found by name in a walk of
   `gameOccupantSlotComponent.slotData` (`0x1408A308C`, entries of 0x50

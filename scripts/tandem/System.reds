@@ -68,7 +68,7 @@ public class TandemPuppet {
   public let seatMoveCar: EntityID;
   public let seatMoveSlot: CName;
   // On the back of a bike (TandemPillion.DriveHold): it holds its rider, or
-  // the empty seat ahead when `pillionRider` is false.
+  // rests its hands on its thighs when `pillionRider` is false.
   public let pillionHolds: Bool;
   public let pillionRider: Bool;
   public let seatMoveOut: Bool;

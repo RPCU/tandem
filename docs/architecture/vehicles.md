@@ -624,8 +624,9 @@ prompt, rides, and gets off. Built 2026-12-24, not run in game yet.
   leaning), switched on by the rider's animation variable
   (`SetAnimsetOverrideForPassenger`). On a puppet each game sets right what
   those clips do for handlebars out of reach (`pillion::SitBehind`, in
-  `engine/posestream.cpp`): the hands on the rider's waist, the knees
-  outside its hips; on the empty seat ahead once the rider got off. Our own
+  `engine/posestream.cpp`): the hands on the rider's waist (higher where
+  the seat is), the knees outside its hips, both feet up (the clip puts one
+  down when the bike goes slowly); on its own thighs once the rider got off. Our own
   V's body is set right by the same rule, in first person too
   (`PoseOwnBehindRider`: its rig has the body's bones; `vehicle pillion arms
 hold|clip|hide` to compare); set right twice, a pose is the same. From
