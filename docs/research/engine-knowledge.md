@@ -331,6 +331,7 @@ found through this table, each number once.
 | 13.453 | A struct temporary given to a native's `script_ref` (`EntityID.ToHash(npc.GetEntityID())`) reads another value: one constant for 39 NPCs in game; a local is read right (AsRef takes the frame's last lvalue address over the temporary's buffer) | `re.md` |
 | 13.454 | A seated puppet's own graph puts its WeaponRight bone 0.42 m off its hand (the slot follows the bone, the item its slot; on foot 0.08 m); V's shadow arms rest on the door in a seat's combat while its own arms aim | `animation.md` |
 | 13.469 | A bike has one seat and no passenger's animation (records, templates, sets of 2.51); a seat's data is found by a walk of `slotData`, counted at the attach and the detach; which readers of a vehicle's seats go by the record, the mounts or the slots; the mount prompt hidden by an NPC in the seat | `vehicles.md` |
+| 13.471 | Rigs and clips from the archives (`tools/archive/anims.py`); the body rig's seat clips park WeaponRight 0.15 to 1.06 m off the hand (passenger `idle` 0.421 m), V's own keep it at 0.10 to 0.12 m | `animation.md` |
 
 ## Top traps (one line each)
 
