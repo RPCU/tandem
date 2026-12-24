@@ -7,6 +7,10 @@
 # by its exit button (the game's SpeedExitingEvents). Both games record the
 # ride (`vehicle ride record`); pictures at 1 s, 3 s and at rest.
 ensure host
+# Staged on a street straight for 300 m ahead of the fixture jumps-street
+# (fixtures.txt, its yaw the street's way): the drive and the roll stay on
+# the road.
+at jumps-street
 partner_join
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 note "the partner is player $pid"
@@ -47,7 +51,7 @@ pmark
   echo 'limit 40'
   echo 'needs veh == 1'
   echo 'calibrate steer'
-  echo 'drive ~0 ~300 speed 16'
+  echo "drive $(spot jumps-street | awk '{ a = $4 * atan2(1, 1) / 45; printf "%.1f %.1f", $1 - 300 * sin(a), $2 + 300 * cos(a) }') speed 16"
   echo 'until speed > 14 timeout 20'
   echo 'press b 0.6'
   echo 'until veh == 0 timeout 12'
@@ -59,10 +63,14 @@ expect 'wheels: player [0-9]+.s car rolls on with nobody at the wheel' 5
 pause 1 # settle: the measurement: the car 1 s after the exit on both screens
 shotpair pair-driver-jumps-out-lent-1s
 pause 2 # settle: the measurement: 3 s after the exit
+# The same place on both games while it rolls (the 45 m of 2026-12-23
+# 17:39 fails it): a state's delay at 10 m/s is a metre or two.
+car_apart 3s 10 1
 shotpair pair-driver-jumps-out-lent-3s
 query own mounted
 expect_value "$own" '~' ' seat_front_right '
 pause 6 # settle: the car at rest on both games before the end
+car_apart rest 4 1
 shotpair pair-driver-jumps-out-lent-rest
 {
   echo 'limit 20'

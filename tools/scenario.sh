@@ -2157,6 +2157,39 @@ pquery() {
   done
   fail "no answer to the partner's 'test query $_asked' within 10 s"
 }
+# car_apart LABEL LIMIT PLAYER: player PLAYER's car on both games, asked of
+# both at once (`test query car player N`: its own car on its game, the
+# copy on the other), no farther apart than LIMIT metres (flat); the
+# places go in a note (vehicle-combat.md, "The car rolls on, still ours").
+car_apart() {
+  local label=$1 limit=$2 asked="car player $3" from pfrom here='' there='' line start=$SECONDS gap
+  synced
+  psynced
+  from=$(since | grep -cF "test query: $asked = " || true)
+  pfrom=$(psince | grep -cF "test query: $asked = " || true)
+  cmd test query "$asked" &
+  pcmd test query "$asked"
+  wait
+  while ((SECONDS - start < 10)) && { [ -z "$here" ] || [ -z "$there" ]; }; do
+    [ -n "$here" ] || {
+      line=$(since | grep -F "test query: $asked = " | sed -n "$((from + 1))p" || true)
+      here=${line%$'\r'}
+    }
+    [ -n "$there" ] || {
+      line=$(psince | grep -F "test query: $asked = " | sed -n "$((pfrom + 1))p" || true)
+      there=${line%$'\r'}
+    }
+    [ -n "$here" ] && [ -n "$there" ] || nap "$dir/$mark_file"
+  done
+  [ -n "$here" ] && [ -n "$there" ] || fail "car_apart $label: no answer to 'test query $asked' from both games within 10 s"
+  here=${here#*"test query: $asked = "}
+  there=${there#*"test query: $asked = "}
+  gap=$(awk -v a="$here" -v b="$there" 'BEGIN { if (split(a, p, " ") < 3 || split(b, q, " ") < 3) { print "none"; exit } printf "%.1f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }')
+  note "car_apart $label: player $3's car here $here, on the partner's game $there: $gap m apart (limit $limit)"
+  [ "$gap" != none ] || fail "car_apart $label: player $3's car is not on both games ($here / $there)"
+  awk -v g="$gap" -v l="$limit" 'BEGIN { exit !(g <= l) }' ||
+    fail "car_apart $label: player $3's car stands $gap m apart on the two games (limit $limit m)"
+}
 # world_fact VAR NAME [partner]: one fact of the host's world's catalogue as
 # that game has it now (story.md, "The host's world": `story world fact`).
 world_fact() {

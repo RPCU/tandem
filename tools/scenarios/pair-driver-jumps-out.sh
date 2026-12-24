@@ -12,6 +12,10 @@
 # the passenger's "seen" rows, the driver's "local" ones); the pictures at
 # 1 s and 3 s show where the car is on each screen.
 ensure host
+# Staged on a street straight for 300 m ahead of the fixture jumps-street
+# (fixtures.txt, its yaw the street's way): the drive and the roll stay on
+# the road.
+at jumps-street
 partner_join
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 note "the partner is player $pid"
@@ -33,7 +37,7 @@ pmark
   echo 'limit 40'
   echo 'needs veh == 1'
   echo 'calibrate steer'
-  echo 'drive ~0 ~300 speed 16'
+  echo "drive $(spot jumps-street | awk '{ a = $4 * atan2(1, 1) / 45; printf "%.1f %.1f", $1 - 300 * sin(a), $2 + 300 * cos(a) }') speed 16"
   echo 'until speed > 14 timeout 20'
   echo 'press b 0.6'
   echo 'until veh == 0 timeout 12'
@@ -48,10 +52,14 @@ pquery rolled1 car player 1
 awk -v a="${rolled0}" -v b="${rolled1}" 'BEGIN { if (split(a, p, " ") < 3 || split(b, q, " ") < 3) exit 1; exit !(sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) > 3) }' ||
   fail "the car stood on the other game after the exit (the partner's copy: ${rolled0} -> ${rolled1})"
 pause 2 # settle: the measurement: 3 s after the exit
+# The same place on both games while it rolls (the 45 m of 2026-12-23
+# 17:39 fails it): a state's delay at 10 m/s is a metre or two.
+car_apart 3s 10 1
 shotpair pair-driver-jumps-out-3s
 pquery pown mounted
 expect_value "$pown" '~' ' seat_front_right '
 pause 6 # settle: the car at rest on both games before the end
+car_apart rest 4 1
 shotpair pair-driver-jumps-out-rest
 pcmd vehicle unride
 expect_partner 'vehicle ride: out' 10
