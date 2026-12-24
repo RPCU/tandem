@@ -295,7 +295,7 @@ enough for the mantis blades: their own graph keeps them folded on a puppet
 reference pose has them, out, as that graph hands its pose over
 (`blades::Unfold`, `HoldBladesOut`; an arm the graph plays out is left; a
 distant body, sampled with fewer bones, keeps them folded; let go as its
-hand holds something else or its puppet goes; not yet run). Until 2026-12-24
+hand holds something else or its puppet goes; seen out in `pair-arms` 13:34). Until 2026-12-24
 the item's were switched off with its own: empty sleeves (`pair-arms`,
 10:27). Photo mode takes V's holstered arms off the same way, once the
 cyberware's show
