@@ -62,11 +62,7 @@ public abstract class TandemSeatHacks {
       ride = EntityID.FromHash(0ul);
     }
     v.m_tandemRideNow = now;
-    let drives = seated && system.You() != 0u && VehicleComponent.IsDriver(game, v) && TandemSeatHacks.PartnerAboard(system, car);
-    if NotEquals(drives, v.m_tandemDrives) {
-      v.m_tandemDrives = drives;
-      TandemNative.Log(s"seat hacks: our V drives with a partner aboard: \(drives) (the scanner \(drives ? "slows no time" : "is the game's own"))");
-    }
+    TandemSeatHacks.SayDrives(system, v, car, seated);
     if ride != v.m_tandemRide {
       v.m_tandemRide = ride;
       if EntityID.IsDefined(ride) {
@@ -91,6 +87,15 @@ public abstract class TandemSeatHacks {
     let hud = v.GetHudManager();
     if IsDefined(hud) && hud.m_tandemLostAt > 0.0 {
       hud.TandemLookAgain();
+    }
+  }
+
+  // Whether our V drives with a partner aboard, told as it changes.
+  private static func SayDrives(system: ref<TandemSystem>, v: ref<PlayerPuppet>, car: wref<VehicleObject>, seated: Bool) -> Void {
+    let drives = seated && system.You() != 0u && VehicleComponent.IsDriver(v.GetGame(), v) && TandemSeatHacks.PartnerAboard(system, car);
+    if NotEquals(drives, v.m_tandemDrives) {
+      v.m_tandemDrives = drives;
+      TandemNative.Log(s"seat hacks: our V drives with a partner aboard: \(drives) (the scanner \(drives ? "slows no time" : "is the game's own"))");
     }
   }
 
