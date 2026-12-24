@@ -94,6 +94,10 @@ public native class TandemNpcRules extends IScriptable {
   public static native func AttitudeOf(mask: Int32, player: Uint32) -> Int32
   public static native func MirrorAttitude(said: Int32, applied: Int32, player: Uint32, current: Int32) -> Int32
   public static native func MirrorApplied(said: Int32, applied: Int32, present: Int32) -> Int32
+  // A gang's anger (Anger.reds; npcs::AngerFor): its fight goes on (or
+  // calmed a moment ago); 0 nothing, 1 it turns on that V too, 2 lets go.
+  public static native func FightGoesOn(fights: Bool, foughtAt: Float, now: Float) -> Bool
+  public static native func AngerFor(drawn: Bool, culprit: Bool, fightGoesOn: Bool, attitude: Int32, toNpc: Float, toCulprit: Float) -> Int32
   // Another player's status effect on our NPC: dropped; still waiting for
   // its player's puppet.
   public static native func EffectDropped(dead: Bool, relicMark: Bool, ownMarker: Bool, valid: Bool) -> Bool
