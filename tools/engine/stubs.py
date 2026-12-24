@@ -36,6 +36,7 @@ class Stubbed(Typed):
         self.say = log
         self.async_id = 900_000
         self.stubbed: set[int] = set()  # the natives made here
+        self.classes_made: set[int] = set()  # and the classes, by name
 
     def listen(self, line: str):
         kind = re.sub(r"'[^']*'", "X", line)
@@ -99,6 +100,8 @@ class Stubbed(Typed):
         return 1
 
     def declare(self, bundle: int):
+        self._bodies: dict = {}
+        self._construct_empty = self.u64(self.u64(self.empty_class()) + 0xD8)
         native = lambda f: self.u32(f + 0xF8) >> 4 & 1  # noqa: E731
         classes = [c for c in self.entries(bundle + 0xD8) if self.u8(c + 0xD1) & 1]
         self.definitions = {self.u64(c + 8): c for c in classes}
@@ -157,6 +160,7 @@ class Stubbed(Typed):
         self.write(cls + 0x74, struct.pack("<I", 16))
         self.write(cls, struct.pack("<Q", self.life(like, cls, parent, fields, size)))
         self.made["class"] += 1
+        self.classes_made.add(name)
         return cls
 
     def empty_class(self) -> int:
@@ -177,11 +181,15 @@ class Stubbed(Typed):
         table = self.buffer(8 * 40)
         self.write(table, self.read(self.u64(like), 8 * 40))
 
+        scriptable = self.scriptable(cls)
+
         def construct(regs):
             at = regs[1]
             self.write(at, bytes(size))
-            if parent:
+            if parent and self.u64(self.u64(parent) + 0xD8) != self.u64(self.u64(like) + 0xD8):
                 self.virtual(parent, 0xD8, at)
+            if scriptable:
+                self.embody(at, cls)
             for kind, offset in fields:
                 self.virtual(kind, 0x38, at + offset)
             return 0
@@ -194,9 +202,69 @@ class Stubbed(Typed):
                 self.virtual(parent, 0xE0, at)
             return 0
 
-        for slot, fn in ((0xD8, construct), (0xE0, destruct)):
+        # A struct is copied and compared by its fields (the lent class has none).
+        def assign(regs):
+            if parent:
+                self.virtual(parent, 0x50, regs[1], regs[2])
+            for kind, offset in fields:
+                self.virtual(kind, 0x50, regs[1] + offset, regs[2] + offset)
+            return 0
+
+        def equal(regs):
+            return all(self.virtual(kind, 0x48, regs[1] + offset, regs[2] + offset, 0) & 0xFF for kind, offset in fields)
+
+        copied = () if scriptable else ((0x48, equal), (0x50, assign), (0x58, assign))
+        for slot, fn in ((0xD8, construct), (0xE0, destruct), *copied):
             self.write(table + slot, struct.pack("<Q", self.callback(fn)))
         return table
+
+    def scriptable(self, cls: int) -> bool:
+        base = self.cls("IScriptable")
+        while cls and cls != base:
+            cls = self.u64(cls + 0x10)
+        return bool(cls)
+
+    def embody(self, at: int, cls: int):
+        """An object of a class of ours needs an engine object's methods: an
+        empty class's when its base is abstract; the first of them, which says
+        its native class, is ours."""
+        if not self.u64(at):
+            self.call(self._construct_empty, self.empty_class(), at)
+        table = self.u64(at)
+        if (table, cls) not in self._bodies:
+            room = self.buffer(8 * 96)
+            self.write(room, self.read(table, 8 * 96))
+            self.write(room, struct.pack("<Q", self.callback(lambda regs: cls)))
+            self._bodies[table, cls] = room
+        self.write(at, struct.pack("<Q", self._bodies[table, cls]))
+
+    def create(self, cls: int) -> int:
+        """An object; of an abstract class too (a blackboard): zeros with an
+        empty class's methods, kept for good."""
+        if made := super().create(cls) if cls else 0:
+            return made
+        at = self.buffer((self.u32(cls + 0x68) if cls else 0) + 0x100)
+        self.embody(at, cls or self.empty_class())
+        self.write(at + 0x30, struct.pack("<Q", cls or self.empty_class()))
+        return at
+
+    def lighten(self, cls: int):
+        """A native class whose own constructor wants the running game (an
+        entity's components, a system's threads): its objects are zeros with an
+        empty class's methods. For what a test's fake stands on."""
+        table = self.u64(cls)
+        size = self.u32(cls + 0x68)
+        room = self.buffer(8 * 40)
+        self.write(room, self.read(table, 8 * 40))
+
+        def construct(regs):
+            self.write(regs[1], bytes(size))
+            self.embody(regs[1], cls)
+            return 0
+
+        for slot, fn in ((0xD8, construct), (0xE0, lambda regs: 0)):
+            self.write(room + slot, struct.pack("<Q", self.callback(fn)))
+        self.write(cls, struct.pack("<Q", room))
 
     def field_type(self, p: int) -> int:
         name = self.u64(self.u64(p + 0xB8) + 8)

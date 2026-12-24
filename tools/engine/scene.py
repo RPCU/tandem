@@ -10,6 +10,7 @@ import math
 import struct
 import zlib
 
+import things
 from engine import fnv1a64
 
 NONE = bytes(16)
@@ -44,6 +45,7 @@ class Scene:
         self.placed: dict[int, bytes] = {}  # an entity's id -> its handle
         self.values: dict[str, float] = {}
         self.originals: dict[int, int] = {}
+        self.action_size = self.virtual(self.cls("ListenerAction"), 0x10) & 0xFFFFFFFF
         self.replaced: dict[int, object] = {}
         text = lambda raw: self.text(self.keep_raw(raw))  # noqa: E731
         address = lambda raw: struct.unpack_from("<Q", raw)[0]  # noqa: E731
@@ -63,14 +65,29 @@ class Scene:
         def tag(g, a):
             of(a[0]).setdefault("tags", []).append(u64(a[1]))
 
-        def native_set(g, a):  # a Variant: its type's address in the low bits' place, its value
-            of(a[0])[text(a[1])] = self.variant(a[2])
+        def native_set(g, a):
+            word = text(a[1])
+            of(a[0])[f"slot:{record_id(word[5:])}" if word.startswith("slot:") else word] = self.variant(a[2])
+
+        def native_get(g, a):  # a Variant, its value inside: a count, a flag, a handle
+            value, kind = of(a[0]).get(text(a[1])), {"teleports": "Int32", "managed": "Bool"}.get(text(a[1]))
+            if value is None or not kind:
+                return bytes(24)
+            return struct.pack("<Q", self.type(kind) | 1) + value.ljust(16, b"\0")
+
+        def act(g, a):  # an action's struct: a mark of its own, told apart by it
+            mark = struct.pack("<Q", 0xAC710000 + len(self.actions)).ljust(self.action_size, b"\0")
+            self.actions[mark] = (a[0][:8], a[1][:4], a[2][:4])
+            return mark
 
         self.answers |= {
             "TandemVmPlace": place,
             "TandemVmRemove": remove,
             "TandemVmTag": tag,
             "TandemVmSetNative": native_set,
+            "TandemVmNative": native_get,
+            "TandemVmAction": act,
+            "TandemVmQueued": lambda g, a: self.array([self.held(e) for e in of(a[0]).get("queued", [])], 16),
             "TandemVmSetTime": lambda g, a: self.values.__setitem__("time", f32(a[0])),
             "TandemVmSetTimeExact": lambda g, a: self.values.__setitem__("time", struct.unpack_from("<d", a[0])[0]),
             "EntityID.FromHash": lambda g, a: a[0][:8],
@@ -168,18 +185,58 @@ class Scene:
             "GameObject.RegisterInputListener": lambda this, a: None,
             "GameObject.UnregisterInputListener": lambda this, a: None,
             "VehicleObject.GetLinearVelocity": say("velocity", vector(w=0.0)),
-            "TDBID.ToStringDEBUG": lambda this, a: self.read(self.string(f"<TDBID:{u64(a[0]):x}>"), 0x20),
+            "TDBID.ToStringDEBUG": lambda this, a: self.raw_text(
+                self.records.get(u64(a[0]), f"<TDBID:{u64(a[0]):x}>" if u64(a[0]) else "")
+            ),
+            "GetLocalizedTextByKey": lambda this, a: self.raw_text(self.words(u64(a[0]))),
+            "inkIWidgetController.GetSystemRequestsHandler": lambda this, a: NONE,
         }
+        handler = lambda this, a: self.held(self.read(this + 8, 16)) if this else NONE  # noqa: E731
+        for name in ("RegisterCallback", "RegisterStaticCallback", "RegisterEvent"):
+            games[f"CallbackSystem.{name}"] = lambda this, a: self.registered()
+        for name in ("AddTarget", "RemoveTarget", "SetLifetime", "SetRunMode"):
+            games[f"CallbackSystemHandler.{name}"] = handler
+        for name in ("Unregister",):
+            games[f"CallbackSystemHandler.{name}"] = lambda this, a: None
+        for name in ("UnregisterCallback", "UnregisterStaticCallback", "DispatchEvent", "DispatchEventAs"):
+            games[f"CallbackSystem.{name}"] = lambda this, a: None
+        games["CallbackSystemHandler.IsRegistered"] = lambda this, a: boolean(True)
         for name in ("DelayEvent", "DelayCallback", "DelayEventNextFrame", "DelayCallbackNextFrame"):
             games[f"DelaySystem.{name}"] = lambda this, a: bytes(8)
+        self.actions: dict[bytes, tuple] = {}
+        games = things.games(self) | games
         for name, answer in games.items():
             owner, _, short = name.rpartition(".")
             for f in self.natives_named(owner, short):
                 self.replace(f, answer)
+        for cls in {base for c in self.classes("Vm").values() if (base := self.native_base(c))}:
+            if self.scriptable(cls) and self.u32(cls + 0x68) > 0x60 and self.u64(cls + 0x18) not in self.classes_made:
+                self.lighten(cls)
         self.getters()
         self.fakes()
 
     # what the answers are made of
+
+    def native_base(self, cls: int) -> int:
+        while cls and not self.u32(cls + 0x70) & 2:
+            cls = self.u64(cls + 0x10)
+        return cls
+
+    def enum(self, name: str, member: str) -> bytes:
+        """A member's value, from the engine's own enumeration (4 bytes)."""
+        t = self.type(name) if self.virtual(self.rtti, 0, fnv1a64(name)) else self.virtual(self.rtti, 0x110, fnv1a64(name))
+        names, values = self.u64(t + 0x28), self.u64(t + 0x38)
+        for i in range(self.u32(t + 0x34)):
+            if self.u64(names + 8 * i) == fnv1a64(member):
+                return struct.pack("<q", struct.unpack("<q", self.read(values + 8 * i, 8))[0])[:4]
+        return bytes(4)
+
+    def raw_text(self, words: str) -> bytes:
+        return self.read(self.string(words), 0x20)
+
+    def registered(self) -> bytes:
+        self.ints["registered"] = self.ints.get("registered", 0) + 1
+        return self.handle(self.create(self.cls("CallbackSystemHandler")))
 
     def held(self, raw: bytes) -> bytes:
         """One more holder of an object."""
@@ -299,15 +356,25 @@ class Scene:
         return self._fakes[key]
 
     def fakes(self):
-        """Every native a class of the tests declares again."""
+        """Every native a class of the tests declares again; and every final
+        script method, called as directly: the fake's body is laid over it
+        (its return, parameters, locals and code), for every object: a test's
+        objects of such a class are its fakes."""
         self._fakes = {}
         for cls in self.classes("Vm").values():
-            mine = {self.u64(m + 0x10) for m in self.entries(cls + 0x48)}
+            mine = {self.u64(m + 0x10): m for m in self.entries(cls + 0x48)}
             base = self.u64(cls + 0x10)
             while base:
                 for m in self.entries(base + 0x48):
-                    if self.u32(m + 0xA8) & 1 and self.u64(m + 0x10) in mine:
+                    fake = mine.get(self.u64(m + 0x10))
+                    if not fake:
+                        continue
+                    flags = self.u32(m + 0xA8)
+                    if flags & 1:
                         self.replace(m, None)
+                    elif flags >> 2 & 1 and self.u32(m + 0x34) == self.u32(fake + 0x34):
+                        self.write(m + 0x18, self.read(fake + 0x18, 0x90))
+                        self.write(m + 0xAC, self.read(fake + 0xAC, 4))
                 base = self.u64(base + 0x10)
 
     def getters(self):
@@ -336,4 +403,6 @@ class Scene:
         """A strong handle to an object made here: its count is never let go."""
         count = self.buffer(16)
         self.write(count, struct.pack("<II", 1 << 20, 1 << 20))
-        return struct.pack("<QQ", obj, count)
+        raw = struct.pack("<QQ", obj, count)
+        self.write(obj + 8, raw)  # its own weak reference: `this` in a script
+        return raw

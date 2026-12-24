@@ -185,6 +185,11 @@ tasks:
     cmds:
       - python3 tools/scripts-threads.py {{.CLI_ARGS}}
 
+  engine:
+    desc: "The game's own script VM outside the game (-- vm call NAME TYPE:VALUE; -- vm test; -- scripts PREFIX); needs the local copy of the 2.51 exe"
+    cmds:
+      - tools/engine.sh {{.CLI_ARGS}}
+
   scripts:test:
     desc: "Run tests/scripts in redscript-vm over the bundle scripts:check compiles: our scripts outside the game (-- PREFIX to pick tests)"
     cmds:

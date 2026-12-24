@@ -1311,6 +1311,34 @@ trace-replay`): a change to core that alters what a recorded session
    machine (a record id is its name's CRC-32 and length): `record-names.py
 tweakdb` does for the mock's, the simulator's and the scenarios'.
 
+### The engine outside the game
+
+`tools/engine.sh` (`task engine -- …`, `tools/engine/`): the 2.51 exe mapped
+into a Linux process (no Wine, no game running), its own type system, script
+loader and script VM called as they are; its Windows calls are answered by
+`win32.cpp`. For what redscript-vm can only be told (script-bench.md).
+
+- `vm call NAME [TYPE:VALUE…] [--in CLASS] [--scripts DIR]`: a script
+  function or a native, the game's or one of DIR's: `vm call RoundF
+Float:2.6`. `vm list WORD`: their names.
+- `vm test`: §13.453 reproduced, then what the VM does with a call's result, a
+  bare local, a null reference… (research `engine/re.md` §13.480).
+- `scripts [PREFIX…]`: `tests/scripts` in the game's VM, a process each: 250
+  of 301 pass (2026-12-24, 2 min). `scripts_test.known` lists the others, each
+  for a native the scene (`scene.py`, `things.py`) does not answer as the
+  test's fakes want, none looked into further; the list only shrinks.
+- **Natives of plugins** (Codeware's, ours, other mods'): `stubs.py` declares
+  them from the bundle as the loader is about to check it (242 classes, 2,302
+  methods); an answer is given by name, else it is the type's empty value.
+- **Reads, and never copies into the repository**: `.cache/re/v2.51/`
+  (`Cyberpunk2077.exe`, `cyberpunk2077_addresses.json`, from the game:
+  tools/re/README.md), `~/.cache/tandem/redscript-base` (the game's bundle, the
+  mods' scripts) and the redscript tools `task scripts:check` builds; writes
+  `~/.cache/tandem/engine`. Without them it says so and exits 3. Not in CI.
+- **Cannot show**: threads (one runs), the engine's objects (an entity here
+  is zeros with an empty class's methods), our plugin's C++, what Codeware
+  changes in the VM (its own `New` and `Cast` opcodes), timing. Only 2.51.
+
 ### What the game runs caught
 
 The in-game sweeps b29 to b33 and the test loop of 2026-12-05 (PRs #382 to
