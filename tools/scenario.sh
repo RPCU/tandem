@@ -421,6 +421,18 @@ phase_report() { # the run's "time:" line (its trap: a failure's too)
 }
 
 out=''
+# keep_dead COMMAND WHO PREFIX: a game that takes no command keeps what it
+# left before anything stops it (tools/game.sh crash-evidence: the process,
+# its threads' CPU and stacks, a screenshot, the engine's dumps, the kernel's
+# log). Nothing for one that answers.
+keep_dead() {
+  local said at
+  said=$($1 crash-evidence </dev/null 2>/dev/null) || return 0
+  while IFS= read -r at; do echo "  $2 is silent: $at"; done <<<"$said"
+  at=$(sed -n 's/^crash-evidence: //p' <<<"$said")
+  echo "$at" >>"$out/crash-evidence.txt"
+  cp "$at/bt.txt" "$out/$3bt.txt" 2>/dev/null || true
+}
 fail() {
   local _staging=''
   ! in_staging || _staging=1
@@ -432,6 +444,8 @@ fail() {
   tail -n +$((peer_mark + 1)) "$peer_log" >"$out/peer.log" 2>/dev/null || true
   [ -z "${partnered:-}" ] || psince >"$out/partner.log" 2>/dev/null || true
   [ -z "$piloted" ] || cp "$cache/pilot.log" "$out/pilot.log" 2>/dev/null || true
+  keep_dead "$game" 'our game' ''
+  [ -z "${partnered:-}" ] || keep_dead pgame "the partner's game" partner-
   $game shot "scenario-fail" >/dev/null 2>&1 && cp "$cache/shots/scenario-fail.png" "$out/" || true
   # The stall report (plugin/src/stall.hpp): the net thread stopped too, so
   # no watchdog line came; its stacks are in it.
@@ -439,7 +453,7 @@ fail() {
   [ -s "$out/stall.log" ] || rm -f "$out/stall.log"
   if grep -q 'watchdog: game thread silent' "$out/game.log" 2>/dev/null ||
     { [ -f "$out/stall.log" ] && ! tail -1 "$out/stall.log" | has ' is back after '; }; then
-    $game bt >/dev/null 2>&1 && cp "$cache/re/bt.txt" "$out/bt.txt" || true
+    [ -s "$out/bt.txt" ] || { $game bt >/dev/null 2>&1 && cp "$cache/re/bt.txt" "$out/bt.txt"; } || true
     echo "  the game thread stopped: backtraces in $out/bt.txt"
   fi
   echo "  evidence: $out"
@@ -2073,6 +2087,8 @@ partner_join() {
     # handler waits forever): pair-glass's partner crashed, and each pair
     # after it failed on "coop leave", never taken (2026-11-29).
     echo "  harness: the partner does not tick (crashed, hung or not started): stopped, started again"
+    mkdir -p "$out"
+    keep_dead pgame "the partner's game" partner-
     pgame stop >/dev/null 2>&1 || true
   elif ! pgame cmd coop status >/dev/null 2>&1; then
     # Running and "playing" in its log, yet it takes no command: frozen
@@ -2081,10 +2097,8 @@ partner_join() {
     # controller detached), healthy said yes, and the 18 pairs after it
     # failed on "coop leave", never taken. Its stacks kept, then restarted.
     echo "  harness: the partner takes no command (frozen or crashed): its stacks kept, stopped, started again"
-    local pcache=.cache/instances/$partner
-    [ "$partner" != main ] || pcache=.cache
     mkdir -p "$out"
-    pgame bt >/dev/null 2>&1 && cp "$pcache/re/bt.txt" "$out/partner-bt.txt" || true
+    keep_dead pgame "the partner's game" partner-
     remote "rm -f '$pdir/red4ext/plugins/tandem/tandem.cmd'" || true
     pgame stop >/dev/null 2>&1 || true
   fi

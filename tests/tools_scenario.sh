@@ -245,6 +245,23 @@ did "$closed" "$pick" "$page join: [Nova]" || fail 'another page than the one it
 ! did "$pick" "$page save: [Continue]" || fail 'a page nothing is known of was a pick'
 did "$pick" "$page save: [Continue]" "$page join: [Nova]" || fail 'the second page after it was no pick'
 S
+sc hangs - <<S
+ensure host
+touch "$box/a.frozen"
+cmd god on
+S
+sc dies - <<S
+ensure host
+d='$box/a/compatdata/pfx/drive_c/users/steamuser/AppData/Local/REDEngine/ReportQueue/Cyberpunk2077-20260101-000102-1-2'
+mkdir -p "\$d/attch"
+echo dump >"\$d/Cyberpunk2077.dmp"
+echo save >"\$d/attch/sav.dat"
+echo 'Expression: EXCEPTION_TEST' >"\$d/stacktrace.txt"
+for p in \$(pgrep -f 'Cyberpunk2077.exe'); do
+  tr '\\0' '\\n' <"/proc/\$p/environ" 2>/dev/null | grep -qx 'TANDEM_INSTANCE_ID=$box/a' && kill -9 "\$p"
+done
+cmd god on
+S
 check() { # NAME WANT-REGEX... : the run's output has each
   local name=$1 want got
   shift
@@ -280,6 +297,25 @@ check rotated 'ok: a last word' '^  PASS \('
 check rotated-reject 'FAIL: unexpected: .*a bad word' '^  FAILED \('
 check frozen '^  PASS \('
 check picks '^  PASS \('
+# A game that takes no command keeps what it left, whatever its log says:
+# one that hangs (its process alive), one that died with the engine's dump.
+queue=$box/a/compatdata/pfx/drive_c/users/steamuser/AppData/Local/REDEngine/ReportQueue
+# (The stand-in for ssh starts in the tree, the real one at home.)
+owner=$box/tree/.cache/tandem/pilot/a/game.owner
+owned() { mkdir -p "${owner%/*}" && echo "$1 1" >"$owner"; }
+export CRASH_BT_SECONDS=5
+owned 101
+check hangs "FAIL: command not taken: god on" 'our game is silent: a: process: [0-9]+, .* 0 ticks in 2 s' 'our game is silent: dumps: none' '^  FAILED \('
+rm "$box/a.frozen"
+hung=$(sed -n 's/^101-1 //p' "$box/tree/.cache/instances/a/crash-evidence.last")
+for want in process.txt log-tail.txt summary.txt; do [ -s "$hung/$want" ] || { echo "tools_scenario: the hang left no $want in $hung" && ls -la "$hung" && exit 1; }; done
+grep -q 'cpu ticks in 2 s, thread, state, name: ' "$hung/process.txt" || { echo "tools_scenario: no CPU of its threads" && cat "$hung/process.txt" && exit 1; }
+owned 102
+check dies "FAIL: command not taken: god on|the game is not running" 'our game is silent: a: process: gone$' 'dumps: Cyberpunk2077-20260101-000102-1-2 *Expression: EXCEPTION_TEST' '^  FAILED \('
+[ -s "$HOME/.cache/tandem/crash-evidence/20260101-000102-a/Cyberpunk2077.dmp" ] || { echo 'tools_scenario: the dump was not fetched' && exit 1; }
+[ ! -e "$HOME/.cache/tandem/crash-evidence/20260101-000102-a/attch/sav.dat" ] || { echo 'tools_scenario: a save was fetched' && exit 1; }
+rm "$owner"
+exe a
 check freezes-at-the-end "did not take 'degraded'" 'FAIL: degraded: the registry could not be read' '^  FAILED \('
 rm "$box/a.frozen"
 check pair 'partner \(while ours reset\): .*test reset: ready' '^  PASS \('
@@ -298,9 +334,11 @@ rm "$box/c.car"
 # the results (two falls at one place fail the first run, none the second).
 cp "$box/scenarios/falls-same.sh" "$box/tree/tools/scenarios/zz-falls.sh"
 (cd "$box/tree" && git init -q . && git add -A && git -c user.name=t -c user.email=t@example.com -c core.hooksPath=/dev/null commit -qm t) >/dev/null
+# (And a dump the game wrote meanwhile, which no verdict tells, ends it.)
+touch -d '+1 hour' "$queue/Cyberpunk2077-20260101-000102-1-2"
 echo 2 >"$box/a.falls"
 got=$(cd "$box/tree" && TANDEM_PARTNER='' TANDEM_SCENARIO_DIR=tools/scenarios TANDEM_PASSES=$box/passes timeout 300 tools/sweep.sh --out "$box/sweep" zz-falls 2>&1) || true
-for want in 'zz-falls +staging failed, once more: our V did not come' 'zz-falls +PASS' '^== 1 staged again:' '^  zz-falls, then PASS: our V did not come'; do
+for want in 'zz-falls +staging failed, once more: our V did not come' 'zz-falls +PASS' '^== 1 staged again:' '^  zz-falls, then PASS: our V did not come' '^== the games crashed: 1 dump' '^  a Cyberpunk2077-20260101-000102-1-2: Expression: EXCEPTION_TEST'; do
   grep -qE -- "$want" <<<"$got" || {
     echo "tools_scenario: the sweep: no '$want' in:"
     echo "$got"
