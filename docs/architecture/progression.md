@@ -505,6 +505,13 @@ record write` time each side.
   not seen in game). Now it is given, and used, once. They stay items of the
   record: left out, one our save's pack held unused before the session would
   stay there with its gain come home as well.
+- **What is lost, never given twice** (known: the journeys' model): of what
+  the game uses as it comes, only one V picked up in the frames around the
+  record's last write, a leave or a crash right there: a carry shard whose
+  effect had not come; a cyberware capacity or point shard still in the
+  pack, when the session gave other capacity or points too (its own is hidden
+  by that lack); the components of junk V's perk takes apart, and the eddies
+  of a money shard, still in the pack. A skill shard's XP is not lost.
 - **What the player sees**: the game's own saving icon at the join and at
   home; one line each in the game's notice: `HostWorld-JoinSaving`,
   `HostWorld-In` (or `HostWorld-Carried` when it plays on with the last

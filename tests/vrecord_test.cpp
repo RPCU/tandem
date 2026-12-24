@@ -1154,25 +1154,34 @@ TEST_CASE("home: our world's stash moves nothing while the V's record is in forc
 // the record's mark; and what V does with its things meanwhile: stacks and
 // parts found, guns found (some with a part of their own), parts fitted,
 // taken off and moved between old and new guns, things sold, dropped and
-// traded, and those the game uses the moment they come (a permanent food, a
-// carry shard, a cyberware capacity shard), the record written before, amid
-// or after that. The trip home is the real one, round by round
-// (RestoreRound), on a game that does what each round asks and then uses
-// what came. After every load the V is exactly what was last made durable (a
-// save's word in solo, a record's write in a session): every item once, what
-// was used for good once. Lost, never given twice, in two cases only, both in
-// the frames in which the game uses what just came: a carry shard gone from
-// the pack whose effect has not come yet (counted by neither), and a
-// capacity shard still in the pack whose +2 is hidden by a larger lack (the
-// stat is read, not counted).
+// traded, and those the game uses the moment they come (a permanent food; a
+// carry, a cyberware capacity, a skill, a point shard; junk V's perk takes
+// apart; a money shard), the record written before, amid or after that. The
+// trip home is the real one, round by round (RestoreRound), on a game that
+// does what each round asks and then uses what came. After every load the V
+// is exactly what was last made durable (a save's word in solo, a record's
+// write in a session): every item once, what was used for good once, a skill
+// shard's XP once. Lost, never given twice, only of what came in the frames
+// around the record's last write, before a leave or a crash:
+// - a carry shard gone from the pack whose effect has not come yet;
+// - what a capacity or a point shard still in the pack gives, hidden by a
+//   larger lack (the stat and the unspent points are read, not counted);
+// - what junk (components) or a money shard still in the pack turns into:
+//   the next round takes it, the record's V had none of it.
 namespace {
 constexpr std::int32_t kCapacity = 837; // the V's own boosted stat
-constexpr ItemKey kStack{0xBBull, 0}, kCarryShard{0xCA44ull, 0}, kCapacityShard{0xCA9ull, 0};
+constexpr ItemKey kStack{0xBBull, 0}, kCarryShard{0xCA44ull, 0}, kCapacityShard{0xCA9ull, 0},
+    kSkillShard{0x5C1ull, 0}, kPointShard{0x901ull, 0}, kJunk{0x7Full, 0}, kMoneyShard{0x3Dull, 0},
+    kComponent{0xC0ull, 0};
+constexpr std::int32_t kSkillXp = 100; // what a skill shard gives
 constexpr std::uint64_t kFood = 0xF00Dull, kGun = 0x6000ull, kPart = 0x9A47ull;
 
 bool ComesUsed(const ItemKey &key) {
-  return key == kCarryShard || key == kCapacityShard || key.first == kFood;
+  return key == kCarryShard || key == kCapacityShard || key == kSkillShard || key == kPointShard ||
+         key == kJunk || key == kMoneyShard || key.first == kFood;
 }
+// A weapon mod: destroyed when taken off or replaced (a scope is not).
+bool IsMod(const ItemKey &part) { return part.first == kPart && part.second == 2; }
 // The part a gun has as the game makes it, by its seed (none: {0, 0}).
 ItemKey OwnPart(const ItemKey &gun) {
   return gun.second % 2 == 0 ? ItemKey{} : ItemKey{kPart, gun.second % 3};
@@ -1202,13 +1211,14 @@ struct ModelV {
       parts[1] = OwnPart(key);
   }
   // A part from the pack into a slot ({0, 0}: taken off); what was there
-  // goes to the pack.
+  // goes to the pack, or nowhere (a mod).
   void Fit(const ItemKey &gun, std::uint64_t slot, const ItemKey &part) {
     if (part != ItemKey{})
       Add(part, -1);
     auto &parts = v.data[gun].parts;
     if (const auto old = parts.find(slot); old != parts.end()) {
-      Add(old->second, 1);
+      if (!IsMod(old->second))
+        Add(old->second, 1);
       parts.erase(old);
     }
     if (part != ItemKey{})
@@ -1235,10 +1245,10 @@ struct Model {
   // out of the pack whose effect is still to come.
   std::vector<ItemKey> came;
   std::int32_t effects{};
-  // What a load must bring back, and the capacity shards among it that were
-  // still in the pack.
+  // What a load must bring back, and the capacity and point shards among it
+  // that were still in the pack.
   ModelV durable;
-  std::int32_t capacityToCome{};
+  std::int32_t capacityToCome{}, pointsToCome{};
   std::uint32_t guns{};
   std::int32_t mostRounds{};
   std::uint64_t clock{1000};
@@ -1274,6 +1284,14 @@ struct Model {
       ++effects;
     else if (key == kCapacityShard)
       now.v.boosts[kCapacity] += 2.f;
+    else if (key == kSkillShard)
+      now.v.xp["Level"] += kSkillXp;
+    else if (key == kPointShard)
+      ++now.v.points["Primary"];
+    else if (key == kJunk)
+      now.Add(kComponent, 3);
+    else if (key == kMoneyShard)
+      now.v.money += 50;
     else
       now.UseForGood(1 + static_cast<std::int32_t>(key.second));
     return true;
@@ -1302,7 +1320,10 @@ struct Model {
     now.v.money += 1 + static_cast<std::int64_t>(Next() % 5);
     now.v.xp["Level"] += 10;
     const auto held = Held(true);
-    switch (Next() % 12) {
+    switch (Next() % 14) {
+    case 12:
+      Come(Any(std::vector{kSkillShard, kPointShard, kJunk, kMoneyShard}), 1);
+      break;
     case 0:
       Come(kStack, 1 + static_cast<std::int32_t>(Next() % 3));
       break;
@@ -1317,6 +1338,7 @@ struct Model {
       break;
     case 4:
     case 5:
+    case 13:
       UseOne();
       break;
     case 6:
@@ -1349,29 +1371,42 @@ struct Model {
   // the pack will be used once more, at home.
   void MakeDurable() {
     durable = now;
-    capacityToCome = 0;
+    capacityToCome = pointsToCome = 0;
     for (const auto &key : came) {
       durable.Add(key, -1);
       if (key == kCarryShard)
         ++durable.raised[static_cast<std::int32_t>(Used::CarryShard)];
       else if (key == kCapacityShard)
         ++capacityToCome;
-      else
+      else if (key == kPointShard)
+        ++pointsToCome;
+      else if (key == kSkillShard)
+        durable.v.xp["Level"] += kSkillXp;
+      else if (key.first == kFood)
         ++durable.raised[1 + static_cast<std::int32_t>(key.second)];
     }
   }
-  // `base`: the capacity of the save a record was given to (none: no record).
-  void CheckDurable(std::optional<float> base) const {
+  // `base`: the V of the save a record was given to (none: no record).
+  void CheckDurable(const std::optional<Snapshot> &base) const {
     auto a = now.v, b = durable.v;
     const auto capacity = a.boosts[kCapacity];
     auto wanted = b.boosts[kCapacity];
     if (base)
-      wanted = std::max(wanted, *base + 2.f * static_cast<float>(capacityToCome));
+      wanted =
+          std::max(wanted, base->boosts.at(kCapacity) + 2.f * static_cast<float>(capacityToCome));
     CHECK(capacity == wanted);
+    // Unspent points: all of them when XP was all V lacked for (given in one
+    // round with the shard), else the larger lack hides the shard's.
+    const auto points = a.points["Primary"], written = b.points["Primary"];
+    CHECK(points <= written + (base ? pointsToCome : 0));
+    CHECK(points >=
+          (base ? std::max(written, base->points.at("Primary") + pointsToCome) : written));
     a.used.clear();
     b.used.clear();
     a.boosts.clear();
     b.boosts.clear();
+    a.points.clear();
+    b.points.clear();
     CHECK(a == b);
     CHECK(now.raised == durable.raised);
   }
@@ -1405,6 +1440,8 @@ struct Model {
     auto &v = now.v;
     for (const auto &[kind, more] : fix.xp)
       v.xp[kind] += more;
+    for (const auto &[kind, more] : fix.points)
+      v.points[kind] += more;
     v.money += fix.money;
     for (const auto &[key, n] : fix.items) {
       if (n > 0)
@@ -1427,16 +1464,17 @@ struct Model {
       ;
   }
   void GiveHome() {
+    const auto saved = now.v.money;
     Giving giving;
     for (std::int32_t round = 1;; ++round) {
       const auto fix = RestoreRound(hand, now.v, giving);
-      REQUIRE(fix.money >= 0); // never below the save
       if (fix.Empty())
         break;
       mostRounds = std::max(mostRounds, round);
       REQUIRE(round <= 7); // as many as VRecord.reds makes
       Round(fix);
     }
+    CHECK(now.v.money >= saved); // never below the save
   }
   // The newest save loads (a crash, a leave, an exit and a start): the
   // records its save took are done with, the one it is owed (or whose
@@ -1452,10 +1490,10 @@ struct Model {
     stamps = saves.back().stamps;
     for (const auto &file : Taken(shelf, stamps))
       std::erase_if(shelf, [&](const Shelved &shelved) { return shelved.file == file; });
-    std::optional<float> base;
+    std::optional<Snapshot> base;
     if (const auto pick = Pick(shelf, now.v, stamps)) {
       hand = {.record = shelf[*pick].record, .file = shelf[*pick].file};
-      base = now.v.boosts[kCapacity];
+      base = now.v;
       GiveHome();
       stamps = {.owed = 0, .took = hand.record.session};
       hand.owing = true;
@@ -1533,6 +1571,7 @@ TEST_CASE("v journeys: joins, crashes and failed saves lose nothing and give not
     model.seed = seed;
     model.now.v = Base();
     model.now.v.boosts = {{kCapacity, 10.f}};
+    model.now.v.points = {{"Primary", 2}};
     model.Save();
     for (int step = 0; step < 400; ++step) {
       CAPTURE(step);
