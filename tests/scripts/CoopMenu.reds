@@ -627,6 +627,7 @@ public class TandemVmTestCoopMenu {
     let join = new TandemPendingJoin();
     TandemVmEqualInt(join.Step(0.25), 0, "none waits");
     TandemVmSetStr("codeState", "1");
+    TandemVmSetStr("checked", "k7q-2m9");
     join.Start("k7q-2m9");
     join.SeenByMenu(0.5);
     TandemVmEqualInt(join.Step(0.5), 0, "the menu has it");
@@ -636,6 +637,7 @@ public class TandemVmTestCoopMenu {
     TandemVmEqualStr(join.Take(), "k7q-2m9", "that code");
     TandemVmEqualInt(join.Step(5.0), 0, "once");
     TandemVmSetStr("codeState", "0");
+    TandemVmSetStr("checked", "K7Q-2N9");
     join.Start("K7Q-2N9");
     TandemVmEqualInt(join.Step(0.5), 0, "just asked");
     TandemVmEqualInt(join.Step(0.5), 2, "no game has it");
@@ -659,6 +661,7 @@ public class TandemVmTestCoopMenu {
     TandemVmSetStr("setting:relay", "relay.example.org:27460");
     let system = VmTandemSystem.Register();
     TandemVmSetStr("codeState", "0");
+    TandemVmSetStr("checked", "k7q-2n9");
     system.PendingJoin().Start("k7q-2n9");
     system.VmTestPendingJoin(0.5);
     TandemVmAssert(system.PendingJoin().Waits(), "waits");
