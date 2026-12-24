@@ -637,4 +637,8 @@ TEST_CASE("a look sent again unchanged (a mirror left as it was) redresses nobod
   s.a->SetLocalAppearance(changed);
   Pump(s.All(), count, 300ms);
   CHECK(heard == 2);
+  changed.shape = {{.region = 5, .target = 6}}; // its nose alone
+  s.a->SetLocalAppearance(changed);
+  Pump(s.All(), count, 300ms);
+  CHECK(heard == 3);
 }

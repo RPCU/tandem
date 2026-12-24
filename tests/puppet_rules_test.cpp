@@ -29,6 +29,19 @@ TEST_CASE("puppets: dressed first, again on a change of look, a stand-in looked 
   CHECK_FALSE(puppets::StandsIn("Character.Judy"));
 }
 
+TEST_CASE("puppets: a body's shape is asked for once, and a region back to its default") {
+  using Shape = std::vector<proto::ShapePart>;
+  const Shape face{{1, 11}, {2, 12}};
+  CHECK(puppets::ShapeSteps({}, face) == face); // a new body
+  CHECK(puppets::ShapeSteps(face, face).empty());
+  CHECK(puppets::ShapeSteps({}, {}).empty());
+  // A mirror: another nose, the eyes the default's again.
+  CHECK(puppets::ShapeSteps(face, {{2, 13}}) == Shape{{2, 13}, {1, 0}});
+  CHECK(puppets::ShapeSteps(face, {}) == Shape{{1, 0}, {2, 0}});
+  // What a broken game says is not asked of the engine.
+  CHECK(puppets::ShapeSteps({}, {{1, 11}, {1, 12}, {0, 9}, {4, 0}}) == Shape{{1, 11}});
+}
+
 TEST_CASE("puppets: a new body is seen dressed, and never stays unseen") {
   using puppets::Dressed;
   using puppets::DressStep;

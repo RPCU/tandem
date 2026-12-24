@@ -1145,6 +1145,20 @@ TEST_CASE("sim look: a woman's V and a man's share no part") {
   CHECK(sim::KeyOf(man[2]) == proto::AppearanceKey{0xc2c5694529df1f96ull, 0x187347ae5788bac0ull});
 }
 
+TEST_CASE("sim look: a shape by the creator's sliders") {
+  std::string error;
+  const auto one = sim::ShapeOf(proto::Body::Female, "eyes=1,breast=1", error);
+  REQUIRE(one);
+  // (The game's own names and hashes: "eyes", "h011".)
+  CHECK(*one == std::vector<proto::ShapePart>{{0xef907f6092ccf1abull, 0xd787d2cd653b46b7ull}});
+  CHECK(sim::ShapeOf(proto::Body::Female, "creator", error)->size() == 8);
+  CHECK(sim::ShapeOf(proto::Body::Male, "creator", error)->size() == 4);
+  CHECK(sim::ShapeOf(proto::Body::Male, "", error)->empty());
+  CHECK_FALSE(sim::ShapeOf(proto::Body::Male, "breast=2", error));
+  CHECK_FALSE(sim::ShapeOf(proto::Body::Male, "eyes=21", error));
+  CHECK_FALSE(sim::ShapeOf(proto::Body::Female, "chin=2", error));
+}
+
 TEST_CASE("sim look: the keys of the body asked for, never the other's") {
   const auto dir = std::filesystem::temp_directory_path() /
                    std::format("tandem-looks-test-{}", std::random_device{}());

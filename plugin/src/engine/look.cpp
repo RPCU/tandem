@@ -4,19 +4,24 @@
 #include "../degradations.hpp"
 #include "../log.hpp"
 #include "access.hpp"
+#include "guarded.hpp"
 #include "look.hpp"
 
 #include "tandem/puppet_rules.hpp"
 
 #include <RED4ext/ResourcePath.hpp>
 #include <RED4ext/Scripting/Natives/Generated/world/RuntimeSystemEntityAppearanceChanger.hpp>
+#include <RED4ext/SharedSpinLock.hpp>
 #include <RedLib.hpp>
 
+#include <array>
+#include <cstring>
 #include <format>
 #include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <shared_mutex>
 #include <string>
 #include <string_view>
 
@@ -196,6 +201,8 @@ std::int32_t Schedule(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
 // by a flag). A second, different look on the same entity would be worn over
 // the first (puppets::RelookStep).
 std::map<std::uint64_t, std::uint64_t> g_applied;
+// The shape each entity's morph target manager was asked for (game thread).
+std::map<std::uint64_t, std::vector<proto::ShapePart>> g_shaped;
 
 std::uint64_t Mix(std::uint64_t hash, std::uint64_t value) {
   return (hash ^ value) * 0x100000001B3;
@@ -237,6 +244,87 @@ std::int32_t Wear(const RED4ext::Handle<RED4ext::ent::Entity> &entity, std::uint
   if (scheduled >= 0)
     g_applied[id] = hash;
   return scheduled;
+}
+
+// ---- the shape: the state's morph targets (research appearance.md §13.501) ----
+
+// gameuiCustomizationMorph (censorship first) and gameuiCustomizationGroup,
+// by the RTTI; the state's arrays of groups by the code that puts a group's
+// morphs on a body (its virtual slots +0x1C8, +0x1D0, +0x1D8).
+struct Morph {
+  std::uint8_t censorship[0x10];
+  std::uint64_t region;
+  std::uint64_t target;
+};
+static_assert(sizeof(Morph) == 0x20);
+struct MorphArray {
+  const Morph *entries;
+  std::uint32_t capacity;
+  std::uint32_t size;
+};
+struct Group {
+  std::uint64_t name;
+  std::uint8_t appearances[0x10];
+  MorphArray morphs;
+};
+static_assert(sizeof(Group) == 0x28);
+constexpr std::size_t kStateLock = 0x40, kHeadGroups = 0x70, kBodyGroups = 0x80, kArmsGroups = 0x90;
+// (state, its array of groups, a name, third person): the group of that name
+// there, or of the name its perspectives give it (a woman's
+// `holstered_default` is `holstered_default_tpp`); null: none.
+using GroupOf = const Group *(*)(const void *, const void *, std::uint64_t, bool);
+constexpr std::uint32_t kGroupLookup = 816722662; // 0x1430D1C40
+GroupOf g_groupOf = nullptr;                      // CheckLookShape
+struct ShapeCode {
+  const char *what;
+  std::uint32_t hash;
+  std::size_t offset;
+  std::uint8_t bytes[8];
+  std::size_t size;
+};
+constexpr ShapeCode kShapeCode[] = {
+    // lea rdx, [rbp+0x70]; lea rbx, [rax+0x18]
+    {"the head morphs' groups", 699868017, 0x30, {0x48, 0x8D, 0x55, 0x70}, 4},
+    {"the head morphs' array", 699868017, 0x50, {0x48, 0x8D, 0x58, 0x18}, 4},
+    {"the head morphs' lock", 699868017, 0x20, {0x48, 0x83, 0xC1, 0x40}, 4},
+    {"the body morphs' groups", 867181453, 0x30, {0x48, 0x8D, 0x95, 0x80, 0, 0, 0}, 7},
+    {"the arms morphs' groups", 897786770, 0x30, {0x48, 0x8D, 0x95, 0x90, 0, 0, 0}, 7},
+    // mov rax, [rcx+0xA0] (its perspectives); add rax, 0x28 (a group)
+    {"the group lookup", kGroupLookup, 0, {0x48, 0x8B, 0x81, 0xA0, 0, 0, 0}, 7},
+    {"the group lookup's step", kGroupLookup, 0x55, {0x48, 0x83, 0xC0, 0x28}, 4},
+};
+
+struct GroupAsked {
+  std::size_t array;
+  std::uint64_t name;
+};
+struct RawShape {
+  std::uint32_t count = 0;
+  proto::ShapePart parts[proto::kMaxShapeParts] = {};
+};
+
+// The regions of these groups that have a target of their own. False:
+// unreadable.
+bool ReadShape(const std::uint8_t *state, const std::array<GroupAsked, 6> &asked, RawShape &out) {
+  return Guarded<bool>(false, [&] {
+    const auto none = RED4ext::CName("None").hash;
+    for (const auto &group : asked) {
+      const auto *found = g_groupOf(state, state + group.array, group.name, true);
+      if (!found)
+        continue;
+      if (found->morphs.size > 64 || (found->morphs.size && !found->morphs.entries))
+        return false;
+      for (std::uint32_t i = 0; i < found->morphs.size; ++i) {
+        const auto &morph = found->morphs.entries[i];
+        bool have = !morph.region || !morph.target || morph.target == none;
+        for (std::uint32_t k = 0; k < out.count; ++k)
+          have = have || out.parts[k].region == morph.region;
+        if (!have && out.count < proto::kMaxShapeParts)
+          out.parts[out.count++] = {morph.region, morph.target};
+      }
+    }
+    return true;
+  });
 }
 } // namespace
 
@@ -282,7 +370,82 @@ std::int32_t ScheduleLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
   return Wear(entity, HashOf(keys), std::move(pending));
 }
 
-void ForgetLook(std::uint64_t entity) { g_applied.erase(entity); }
+void ForgetLook(std::uint64_t entity) {
+  g_applied.erase(entity);
+  g_shaped.erase(entity);
+}
+
+bool CheckLookShape() {
+  const auto f = feature::kLookShape;
+  bool ok = ClassSizeIs(f, "gameuiCustomizationGroup", sizeof(Group));
+  ok = PropertyAt(f, "gameuiCustomizationGroup", "name", 0) && ok;
+  ok = PropertyAt(f, "gameuiCustomizationGroup", "morphs", __builtin_offsetof(Group, morphs)) && ok;
+  ok = ClassSizeIs(f, "gameuiCustomizationMorph", sizeof(Morph)) && ok;
+  ok = PropertyAt(f, "gameuiCustomizationMorph", "regionName", __builtin_offsetof(Morph, region)) &&
+       ok;
+  ok = PropertyAt(f, "gameuiCustomizationMorph", "targetName", __builtin_offsetof(Morph, target)) &&
+       ok;
+  const auto lookup = FindAddress(f, "the state's lookup of a group", kGroupLookup);
+  ok = lookup && ok;
+  for (const auto &code : kShapeCode) {
+    const auto at = FindAddress(f, code.what, code.hash);
+    ok = at && ok;
+    std::array<std::uint8_t, 8> bytes{};
+    if (at &&
+        (!InGameImage(at + code.offset + bytes.size()) ||
+         !CopyOut(reinterpret_cast<const void *>(at + code.offset), bytes.data(), code.size) ||
+         std::memcmp(bytes.data(), code.bytes, code.size) != 0)) {
+      FeatureOff(
+          f, std::format("{} is not the code measured on 2.51 (+0x{:X})", code.what, code.offset));
+      ok = false;
+    }
+  }
+  if (!ok)
+    return false;
+  g_groupOf = reinterpret_cast<GroupOf>(lookup);
+  FeatureOn(f);
+  return true;
+}
+
+std::vector<proto::ShapePart>
+CollectShape(const RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationState> &state,
+             bool male, std::string_view arms) {
+  if (!FeatureIsOn(feature::kLookShape) || !g_groupOf || !UsableState(state, male))
+    return {};
+  auto *raw = reinterpret_cast<std::uint8_t *>(state.GetPtr());
+  const std::string holstered(arms.empty() ? "holstered_default" : arms);
+  // (Never the group "genitals", as in the look's keys.)
+  const std::array<GroupAsked, 6> asked{{
+      {kHeadGroups, RED4ext::CName("TPP").hash},
+      {kHeadGroups, RED4ext::CName("face").hash},
+      {kBodyGroups, RED4ext::CName("TPP_Body").hash},
+      {kBodyGroups, RED4ext::CName("breast").hash},
+      {kArmsGroups, RED4ext::CName(holstered.c_str()).hash},
+      {kArmsGroups, RED4ext::CName("nails").hash},
+  }};
+  RawShape read;
+  bool ok = false;
+  {
+    // The state's own lock, as its getters take it; nothing of the engine's
+    // that waits is called under it (the lookup walks two arrays).
+    auto &lock = *reinterpret_cast<RED4ext::SharedSpinLock *>(raw + kStateLock);
+    std::shared_lock _(lock);
+    ok = ReadShape(raw, asked, read);
+  }
+  if (!ok) {
+    FeatureOff(feature::kLookShape, "the state's groups could not be read");
+    return {};
+  }
+  return {read.parts, read.parts + read.count};
+}
+
+std::vector<proto::ShapePart> TakeShapeSteps(std::uint64_t entity,
+                                             const std::vector<proto::ShapePart> &shape) {
+  auto &worn = g_shaped[entity];
+  auto steps = puppets::ShapeSteps(worn, shape);
+  worn = shape;
+  return steps;
+}
 
 std::int32_t
 ApplyLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,

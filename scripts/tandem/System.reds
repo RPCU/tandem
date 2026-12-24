@@ -4292,6 +4292,7 @@ public class TandemSystem extends ScriptableSystem {
       // Theirs (0: what it already wears).
       puppet.bodyOn = true;
       TandemVisibility.Show(this.GetGameInstance(), puppet.player, n"nolook", 0.3);
+      TandemOutfit.Shape(entity, puppet.player);
     } else {
       // No keys, or they failed: never their clothes on no body.
       this.StandIn(puppet, entity, "their look has no body");

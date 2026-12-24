@@ -657,6 +657,10 @@ public native class TandemNative extends IScriptable {
   // The keys scheduled (0: what it wears already), -1 none or failed, -2 it
   // wears another look: nothing scheduled, its body is to be built again.
   public static native func ApplyRemoteLook(entity: ref<Entity>, player: Uint32) -> Int32
+  // What this puppet is still to be given of its player's shape (its face,
+  // breast size, long nails): a region, then its target, each in turn; None:
+  // the default again. Taken: worn from now on.
+  public static native func TakeShape(entity: ref<Entity>, player: Uint32) -> array<CName>
   // A stand-in look of that body (1 female, 2 male) when a player's own is
   // missing or failed: the last real one seen (-1: none yet).
   public static native func ApplyStandInLook(entity: ref<Entity>, body: Int32) -> Int32

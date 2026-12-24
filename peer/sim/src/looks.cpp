@@ -4,6 +4,7 @@
 #include "tandem/sim/names.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cstdlib>
 #include <exception>
 #include <format>
@@ -197,6 +198,47 @@ proto::Appearance RandomLook(proto::Body body, unsigned seed,
   if (picked)
     *picked = std::move(names);
   return look;
+}
+
+std::optional<std::vector<proto::ShapePart>> ShapeOf(proto::Body body, std::string_view spec,
+                                                     std::string &error) {
+  const bool male = body == proto::Body::Male;
+  if (spec == "creator")
+    spec = male ? "eyes=1,nose=6,mouth=13,jaw=11"
+                : "eyes=14,nose=16,mouth=6,jaw=16,ear=11,breast=2,nails=1";
+  constexpr std::string_view kFace[] = {"eyes", "nose", "mouth", "jaw", "ear"};
+  std::vector<proto::ShapePart> shape;
+  while (!spec.empty()) {
+    const auto comma = spec.find(',');
+    const auto part = spec.substr(0, comma);
+    spec = comma == std::string_view::npos ? std::string_view{} : spec.substr(comma + 1);
+    const auto equals = part.find('=');
+    const auto region = part.substr(0, equals);
+    int at = -1;
+    if (equals != std::string_view::npos)
+      std::from_chars(part.data() + equals + 1, part.data() + part.size(), at);
+    const auto face = std::ranges::find(kFace, region);
+    if (face != std::end(kFace) && at >= 0 && at <= (male ? 20 : 21)) {
+      // The head's targets: h, the position, the region's own digit.
+      if (at > 0)
+        shape.push_back(
+            {Hash(region), Hash(std::format("h{:02}{}", at, face - std::begin(kFace) + 1))});
+    } else if (region == "breast" && !male && at >= 0 && at <= 2) {
+      if (at != 1)
+        shape.push_back({Hash(region), Hash(at == 0 ? "t0_000_wa_base__full_breast_small"
+                                                    : "t0_000_wa_base__full_breast_big")});
+    } else if (region == "nails" && (at == 0 || at == 1)) {
+      for (const char side : {'l', 'r'})
+        if (at == 1)
+          shape.push_back({Hash(std::format("nails_{}", side)),
+                           Hash(male ? std::format("a0_000_pma_base__nails_{}_001", side)
+                                     : std::format("a0_000_pwa_base__nails_{}", side))});
+    } else {
+      error = std::format("shape: no '{}' of a {} V", part, male ? "male" : "female");
+      return std::nullopt;
+    }
+  }
+  return shape;
 }
 
 proto::Appearance OtherClothes(proto::Appearance look, bool whole) {

@@ -68,7 +68,14 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   game), its clothes as the TweakDB ids of what the wardrobe shows. Sent as
   `Appearance` (reliable) when the clothes change; the host keeps everyone's
   latest for late joiners. A puppet wears the clothes as preview items, the
-  way the inventory paper doll dresses V. V's templates have no meshes of
+  way the inventory paper doll dresses V. The shape chosen at the V's
+  creation goes with the look (`Appearance.shape`: the face's regions, breast
+  size, long nails, each not the default's: a region's name and its
+  target's) and is given to the puppet's morph target manager
+  (`TandemOutfit.Shape`, what differs alone: `puppets::ShapeSteps`), which
+  keeps it for parts and clothes that come later; a new body is given it
+  again, a mirror's change goes on in place (research `appearance.md`
+  §13.501). V's templates have no meshes of
   their own, so clothes are never shown on no body: a look with no keys
   (the mock player's random look) or keys that fail get a stand-in body,
   the last real look of that body seen this game (ours or another

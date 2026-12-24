@@ -29,6 +29,23 @@ public abstract class VmStubsPuppets {
     return waited >= (again ? 1.5 : 3.0) ? 2 : 0;
   }
 
+  // The plugin's memory of what each body wears, as puppets::ShapeSteps has
+  // it: "shape" is a region and a target.
+  public static func TandemNative_TakeShape(entity: ref<Entity>, player: Uint32) -> array<CName> {
+    let steps: array<CName>;
+    if TandemVmGetInt("shape") > 0 && TandemVmGetInt("shape worn") != TandemVmGetInt("shape") {
+      ArrayPush(steps, n"eyes");
+      ArrayPush(steps, TandemVmGetInt("shape") == 1 ? n"h011" : n"None");
+      TandemVmSetInt("shape worn", TandemVmGetInt("shape"));
+    }
+    return steps;
+  }
+
+  public static func Entity_ApplyMorphTarget(target: CName, region: CName, value: Float) -> Bool {
+    TandemVmSetStr("morph", s"\(NameToString(region))=\(NameToString(target))@\(value)");
+    return TandemVmGetInt("no morphs") == 0;
+  }
+
   public static func TandemPuppetRules_StandsIn(record: String) -> Bool {
     return StrBeginsWith(record, "Character.TandemPuppet") && NotEquals(record, "Character.TandemPuppetTest");
   }
@@ -390,6 +407,34 @@ public class TandemVmTestPuppets {
     TandemVmTestPuppets.DriveAt(11.6);
     TandemVmAssert(!puppet.undressed, "a second and a half");
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said");
+  }
+
+  // Its player's face goes on with the look, once; a mirror's change of it
+  // alone in place; a body that cannot take it keeps the default one, said.
+  public static func TestAPartnerHasItsOwnFace() -> Void {
+    TandemVmSetInt("shape", 1);
+    let puppet = TandemVmTestPuppets.Undressed(false);
+    TandemVmSetInt("clothesLate", 0);
+    let system = TandemVmTestPuppets.DriveAt(10.6);
+    TandemVmEqualStr(TandemVmGetStr("morph"), "eyes=h011@1", "their eyes");
+    TandemVmSetStr("morph", "");
+    TandemVmSetInt("lookChanges", 2);
+    TandemVmSetInt("lookKeys", 0);
+    system.VmTestDrive();
+    TandemVmEqualStr(TandemVmGetStr("morph"), "", "the same look again: not asked twice");
+    TandemVmSetInt("shape", 2);
+    TandemVmSetInt("lookChanges", 3);
+    system.VmTestDrive();
+    TandemVmEqualStr(TandemVmGetStr("morph"), "eyes=None@1", "a mirror: the default eyes again");
+    TandemVmAssert(!puppet.undressed, "in sight");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing lesser");
+    TandemVmSetInt("no morphs", 1);
+    TandemVmSetInt("shape", 1);
+    TandemVmSetInt("lookChanges", 4);
+    system.VmTestDrive();
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "the default face, said");
+    TandemVmSetInt("no morphs", 0);
+    TandemVmSetInt("shape", 0);
   }
 
   // Seated, or in a fight: seen at once.

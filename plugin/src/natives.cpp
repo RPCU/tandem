@@ -85,6 +85,15 @@ proto::Body BodyOf(std::int32_t body) {
   }
 }
 
+// A shape's regions and targets by name, for the log.
+std::string ShapeText(const std::vector<proto::ShapePart> &shape) {
+  std::string text;
+  for (const auto &part : shape)
+    text += std::format("{}{} {}", text.empty() ? "" : ", ", Red::CName(part.region).ToString(),
+                        Red::CName(part.target).ToString());
+  return text.empty() ? "the default" : text;
+}
+
 // When our V's player state machine last said a scene's animation plays on
 // it (SceneAnimationSeen, from its ForceIdle state's checks, a job thread),
 // steady clock milliseconds; 0: never.
@@ -957,6 +966,7 @@ struct TandemNative : Red::IScriptable {
     appearance.body = male ? proto::Body::Male : proto::Body::Female;
     appearance.voice = voiceMale ? proto::Body::Male : proto::Body::Female;
     appearance.look = engine::CollectLook(state, male, arms.c_str());
+    appearance.shape = engine::CollectShape(state, male, arms.c_str());
     for (std::uint32_t i = 0; i < items.size(); ++i)
       if (appearance.items.size() < proto::kMaxAppearanceItems) {
         appearance.items.push_back(items[i].value);
@@ -968,6 +978,7 @@ struct TandemNative : Red::IScriptable {
     // Our own look's pieces are on our disk: the check of a partner's.
     ModRecords::Get().CheckDepot(appearance.look);
     const auto keys = static_cast<std::int32_t>(appearance.look.size());
+    log::Info("look: our shape: {}", ShapeText(appearance.shape));
     Runtime::Get().SubmitLocalAppearance(std::move(appearance));
     return keys;
   }
@@ -1011,6 +1022,23 @@ struct TandemNative : Red::IScriptable {
     if (keys.empty())
       return -1;
     return engine::ScheduleLook(entity, keys);
+  }
+
+  // What this puppet's morph target manager is still to be asked for its
+  // player's shape (engine::TakeShapeSteps): a region then its target, each
+  // in turn; a target of None: back to the default.
+  static Red::DynArray<Red::CName> TakeShape(Red::Handle<Red::ent::Entity> entity,
+                                             std::uint32_t player) {
+    Red::DynArray<Red::CName> out;
+    std::uint32_t changes = 0;
+    const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
+    if (!entity || !appearance)
+      return out;
+    for (const auto &step : engine::TakeShapeSteps(entity->entityID.hash, appearance->shape)) {
+      out.EmplaceBack(Red::CName(step.region));
+      out.EmplaceBack(Red::CName(step.target));
+    }
+    return out;
   }
 
   // How many body keys the player's latest look has (0: none, or no look).
@@ -3063,6 +3091,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RemoteAppearanceChanges);
   RTTI_METHOD(RemoteItems);
   RTTI_METHOD(ApplyRemoteLook);
+  RTTI_METHOD(TakeShape);
   RTTI_METHOD(ApplyStandInLook);
   RTTI_METHOD(RemoteLookKeys);
   RTTI_METHOD(RemoteVoice);

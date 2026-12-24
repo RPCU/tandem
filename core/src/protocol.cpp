@@ -595,6 +595,7 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
   if (const auto *appearance = std::get_if<Appearance>(&message);
       appearance && (appearance->look.size() > kMaxAppearanceKeys ||
                      appearance->items.size() > kMaxAppearanceItems ||
+                     appearance->shape.size() > kMaxShapeParts ||
                      appearance->hints.size() > appearance->items.size()))
     return std::nullopt;
   if (const auto *npcs = std::get_if<NpcStates>(&message);

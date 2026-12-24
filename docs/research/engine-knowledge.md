@@ -347,6 +347,7 @@ found through this table, each number once.
 | 13.496 | How many of V's lines have a lipsync clip (2026-12-24, 2.51's archives read with `tools/archive`: every scene, the English lipmap and sets; not run) | `story.md` |
 | 13.499 | A held arm cyberware's meshes are on the holder's own component list, told from its look's by name | `appearance.md` |
 | 13.500 | The character creator's options offline (`female_cco`, `male_cco`): which parts tandem's look keys are, a woman's and a man's, and how they differ | `appearance.md` |
+| 13.501 | A V's face shape and breast size: in the customization state's groups (`morphs`), put on a body by its morph target manager, which keeps them for parts that load later | `appearance.md` |
 
 ## Top traps (one line each)
 
