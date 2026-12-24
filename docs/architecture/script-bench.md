@@ -104,8 +104,9 @@ runner loads it (`TANDEM_BENCH_LIB`) for the test classes named
 living world. `task scripts:sessions` runs them, some 20 minutes;
 `scripts:test` skips them, and says so.
 
-- **Getting it**: CI builds it on every push that touches it
-  (`.github/workflows/bench.yaml`, artifact `script-bench`);
+- **Getting it**: CI builds it on the pushes that touch it to `main`,
+  `rc-*` and `bench-*`, elsewhere by hand (`gh workflow run bench --ref
+BRANCH`; `.github/workflows/bench.yaml`, artifact `script-bench`);
   `tools/bench-lib.sh fetch` puts the one of this tree's sources into
   `~/.cache/tandem/bench/`, as `task scripts:sessions` does first.
 - **The shim** (`bench/shim`): the value types of RED4ext and RedLib the

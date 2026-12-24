@@ -5,7 +5,7 @@
 #        tools/bench-lib.sh fetch   the library of the newest CI run whose tree has that
 #                                   digest, into ~/.cache/tandem/bench/KEY/ (gh)
 # Without a run for it (local changes to core/, plugin/src, bench/ or
-# peer/sim): push the branch and fetch again.
+# peer/sim): push the branch, `gh workflow run bench --ref BRANCH`, fetch again.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
