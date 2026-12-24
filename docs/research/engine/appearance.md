@@ -202,3 +202,17 @@ tandem puppet]
   a hidden slot `AddItemToSlot(owner, slot, item, n"empty_appearance_default")`;
   and `OnItemAddedToEquipmentSlot(owner, item, opt garmentAppearance, opt appearanceItem)` /
   `OnItemRemovedFromEquipmentSlot` tell the engine about equipment changes.
+
+### 13.462 The glamdoc's arm style is in V's look, its colours are the scene's (2026-12-24, `final-2.51.reds` and the 2.50 and 2.51 exes read, not run)
+
+- `CyberwareCustomizationSystem` keeps the style (a switcher's name and
+  index) and two colours. `SetIndexForCustomizationSwitcher`
+  (`0x142196910` on 2.50) makes an option change of the character
+  customization system, as a mirror does: the style is in the
+  customization state, whose arms keys a look sends. A jacket with long
+  sleeves changes the index (`PlayerPuppet.OnItemAddedToSlot`). [2.5-untested]
+- `SetCustomizationParameters(enabled, primary, secondary)`
+  (`0x1421967D0`; the call at `0x1423A3D98` on 2.51) hands the colours to
+  the renderer for the whole scene (its vtable +0x168), no entity named:
+  one pair of colours a game. A partner's styled arms would show ours.
+  [2.5-untested]

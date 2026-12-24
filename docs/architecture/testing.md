@@ -1339,6 +1339,7 @@ Spots' fallback, Sample's bar and hits, the bar ended on a boss's death
 or once it is gone, a scripted kill's teleport),
 `RemoteView.reds` (Ours, OurCentre, IsOwnRestriction, Sample, the car
 driven remotely, our own car, a refused takeover's notice),
+`Objectives.reds` (a guest's quest pin the game dropped, placed again),
 `OpenWorld.reds` (the host's send, a guest's lead, the steps applied, the
 credit, a track given back), `Coop.reds` (join codes, Resolve, KeyOf, the
 menu's words), `CoopMenu.reds` (each page's entries and their
