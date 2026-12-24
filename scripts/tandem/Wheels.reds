@@ -1320,9 +1320,10 @@ public class TandemWheelsSync {
   }
 
   // A car its driver left rolling, followed on: its body here (not streamed
-  // out), its time not over, not at rest once its first half second is (by
-  // its newest state, RemoteVehicleSpeed: the copy stands in a silence
-  // while the car rolls), its driver still in the session and on foot (a
+  // out), its time not over, not at rest once its first half second is (its
+  // newest state at rest, RemoteVehicleSpeed: the copy stands in a silence
+  // while the car rolls; and the copy too, its last centimetres to the
+  // state's place), its driver still in the session and on foot (a
   // seat in a car said since it got out, this one or another: its one
   // stream is that car's; its own seat is still the car until the tick's
   // seats are read, after the wheels), and nobody else at its wheel, our V
@@ -1334,12 +1335,13 @@ public class TandemWheelsSync {
     if !IsDefined(body) || this.m_now - roller.since >= TandemWheels.RollSeconds() {
       return false;
     }
-    if this.m_now - roller.since > 0.5 && TandemNative.RemoteVehicleSpeed(roller.player) < TandemWheels.RestSpeed() {
+    let vehicle = body as VehicleObject;
+    let copyStands = !IsDefined(vehicle) || Vector4.Length(vehicle.GetLinearVelocity()) < TandemWheels.RestSpeed();
+    if this.m_now - roller.since > 0.5 && TandemNative.RemoteVehicleSpeed(roller.player) < TandemWheels.RestSpeed() && copyStands {
       return false;
     }
     let seated = TDBID.IsValid(TandemNative.RemoteSeatVehicle(roller.player)) && TandemNative.RemoteSeatChanges(roller.player) != roller.seatChanges;
     let me = GetPlayer(this.m_game);
-    let vehicle = body as VehicleObject;
     let ours = IsDefined(me) && IsDefined(vehicle) && VehicleComponent.IsMountedToProvidedVehicle(this.m_game, me.GetEntityID(), vehicle) && VehicleComponent.IsDriver(this.m_game, me);
     return !ours && !seated && IsDefined(system.PuppetOf(roller.player)) && !system.DrivenByOther(roller.body, roller.player);
   }

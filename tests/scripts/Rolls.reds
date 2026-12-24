@@ -193,7 +193,10 @@ public class TandemVmTestRolls {
     TandemVmSetInt("streamSpeedDm", 80);
     TandemVmAssert(wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "its copy standing, its stream at 8 m/s: followed");
     TandemVmSetInt("streamSpeedDm", 2);
-    TandemVmAssert(!wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "its stream at rest");
+    TandemVmAssert(!wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "its stream at rest, its copy standing");
+    TandemVmSetNative(TandemVmTestRolls.Car(), "velocity", ToVariant(new Vector4(0.0, 1.5, 0.0, 0.0)));
+    TandemVmAssert(wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "its stream at rest, its copy still moving to its place: followed");
+    TandemVmSetNative(TandemVmTestRolls.Car(), "velocity", ToVariant(new Vector4(0.0, 0.0, 0.0, 0.0)));
     TandemVmSetInt("streamSpeedDm", -1);
     TandemVmAssert(!wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "no stream");
     wheels.VmSet(GetGameInstance(), 1u, 100.2);
