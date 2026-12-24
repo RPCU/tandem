@@ -10,14 +10,15 @@ source tools/showcase/shots/common.sh
 # up: no teleport on screen (revive hold puts the reviver beside the body).
 # (the coordinator, revive take 1: Rook's side too dark, looking at a
 # dumpster with Nova cut off at the bottom; the first 8 s a far figure
-# standing) On the call's lit street (kabuki-east-road, CALL_GAP 18 m
-# down it, where Rook's call view had the shops): Nova down there facing
-# up the street, Rook 7 m beyond it and already jogging in as Nova falls,
+# standing) On the call's lit street (kabuki-east-road): Rook starts on
+# its call spot (18 m down it, its view back up the street on the shops;
+# take 2: 25 m did not hold), Nova 6 m before it facing it, Rook already
+# jogging in as Nova falls,
 # its view on Nova and the shops behind; during the hold Rook looks down
 # (eased) so the whole body and the bar are in its picture; up, both face
 # each other 2 s, then run off the same way, back up the street.
 place=${PLACE:-kabuki-east-road}
-gap=${REVIVE_AT:-18}
+gap=${REVIVE_AT:-12}
 showcase_session
 # Nova mortal again (showcase_session's god mode keeps it from going down:
 # "revive down" set its health to 0 and nothing followed, 2026-12-23).
@@ -29,7 +30,7 @@ yaw=$(spot "$place" | awk '{ print $4 }')
 back=$(awk -v y="$yaw" 'BEGIN { print y + 180 }')
 nova=$(offset "$place" "$gap" 0)
 at "$nova"
-pat "$(offset "$place" "$((gap + ${REVIVE_FROM:-7}))" 1.5 "$back")"
+pat "$(offset "$place" "$((gap + ${REVIVE_FROM:-6}))" 0 "$back")"
 pause 3 # settle: Rook's puppet at its spot on our game
 # Where Rook stops: 1.5 m from Nova, on its own side, facing it.
 stand=$(offset "$place" "$(awk -v g="$gap" 'BEGIN { print g + 1.5 }')" 0.4)
