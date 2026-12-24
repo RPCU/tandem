@@ -312,7 +312,8 @@ share`, `npc follow`, `npc proxies`, `npc ledger`, `npc check`: a 101 ms
   `npc share` with no admission, pair-crowd-crossings 2026-12-23). A
   section's time is summed per tick, its max a tick's. A test game
   (`test = on`) logs each tick of 10 ms or more (`kSlowTickUs`, 50 ms
-  until 2026-12-24; at most one a second, at any log level): `perf: slow tick X ms, slowest section S Y
+  until 2026-12-24; at most one a second unless longer than the last one
+  written, at any log level): `perf: slow tick X ms, slowest section S Y
 ms; npc parts: …; admitted N of N tried, around N, attached N, known N, listed N, scaled N, sampled N; K slow tick(s) not
 logged before` (the counts `TandemNative.PerfNote` gave that tick, -1
   none: no share round ran; `sampled` 1 for the 4 Hz animation sample, 2

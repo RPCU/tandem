@@ -66,7 +66,9 @@ void Perf::EndTick(std::uint64_t now, bool ended) {
   if (ended) {
     m_tick.Add(tickUs);
     if (m_slowTicks && tickUs >= kSlowTickUs) {
-      if (m_slowLoggedUs && now - m_slowLoggedUs < 1'000'000) {
+      // At most one a second, unless longer than the last one written (a
+      // 12 ms tick hid a 60 ms one in the same second).
+      if (m_slowLoggedUs && now - m_slowLoggedUs < 1'000'000 && tickUs <= m_slowLoggedTickUs) {
         ++m_slowSkipped;
       } else {
         // Its slowest section, then each npc part it ran ("npcs" is their
@@ -93,6 +95,7 @@ void Perf::EndTick(std::uint64_t now, bool ended) {
                     note(TickNote::Listed), note(TickNote::Scaled), note(TickNote::Sampled),
                     m_slowSkipped);
         m_slowLoggedUs = now;
+        m_slowLoggedTickUs = tickUs;
         m_slowSkipped = 0;
       }
     }

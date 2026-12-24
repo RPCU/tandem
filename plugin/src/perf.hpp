@@ -121,7 +121,8 @@ public:
   void Note(TickNote note, std::int32_t value);
   // A test game (tandem.ini `test = on`): each tick of kSlowTickUs or more
   // gets a line of its own (when, which section, the npc parts, the notes),
-  // at most one a second, whatever the log level.
+  // at most one a second unless longer than the last one written, whatever
+  // the log level.
   void SetSlowTicks(bool on) { m_slowTicks = on; }
   // Any thread: `us` of `work`.
   void Add(Work work, std::uint64_t us);
@@ -156,7 +157,7 @@ private:
                                                                               -1, -1, -1, -1};
   void EndTick(std::uint64_t now, bool ended);
   bool m_slowTicks{false};
-  std::uint64_t m_slowLoggedUs{};
+  std::uint64_t m_slowLoggedUs{}, m_slowLoggedTickUs{};
   std::uint32_t m_slowSkipped{};
   int m_section{-1};
   std::uint64_t m_sectionStartUs{}, m_tickStartUs{};
