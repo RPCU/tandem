@@ -15,7 +15,7 @@ several replicas share the load and outlive each other's restarts
 
 What to know before offering one to others:
 
-- **Game traffic is not encrypted** (not planned for 0.4.0: no sensitive
+- **Game traffic is not encrypted** (not planned: no sensitive
   data crosses it). The relay (and anyone on the path) can read it:
   positions, names, the story's state. Run a relay for people who trust
   you, and play through one run by someone you trust.
