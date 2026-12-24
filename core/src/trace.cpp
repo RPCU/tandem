@@ -1282,6 +1282,8 @@ bool ApplyInvoke(Endpoint &endpoint, std::string_view method,
     endpoint.RefuseNpc(static_cast<proto::NpcId>(n(0)));
   else if (method == "AdoptNpc")
     endpoint.AdoptNpc(static_cast<proto::NpcId>(n(0)), n(1) != 0);
+  else if (method == "RepeatLocalVehicle")
+    endpoint.RepeatLocalVehicle();
   else if (method == "BumpEpoch")
     endpoint.BumpEpoch(static_cast<std::uint8_t>(n(0)));
   else if (method == "AskResync")
