@@ -262,6 +262,8 @@ public native class TandemPuppetRules extends IScriptable {
   public static native func ControllerDue(mirror: Bool, controlled: Bool, wants: Bool, seatMoving: Bool) -> Bool
   public static native func KeepsBody(mirror: Bool, controlled: Bool, mounted: Bool, inWorkspot: Bool, busy: Bool) -> Bool
   public static native func ArrivalDue(arrivalAt: Float, now: Float) -> Bool
+  // Seated from afar: hidden until a pose newer than the seat comes.
+  public static native func SeatPoseLate(posed: Uint64, seatPosed: Uint64, since: Float) -> Bool
   // Its collider off (players.md, "Two Vs on one spot"): our V within
   // reach of it (flat: metres on the flat, < 0 no V; rise: up or down);
   // `off`: it is off now.

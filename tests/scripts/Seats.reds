@@ -290,6 +290,89 @@ public class TandemVmTestSeats {
     TandemSeats.HoldWheel(system, partner);
     TandemVmAssert(TandemVmTestSeats.In(car, 0.25, 40.0), "a partner in another seat: the wheel is free");
   }
+
+  // gunprobe 75: seated from 233 m away, its game loading, the puppet stood
+  // through the roof for 6 s, drawn in the last pose heard. Hidden until a
+  // newer one; from beside the car, never.
+  public static func TestSeatedFromAfarWaitsForItsPose() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    system.Visibility();
+    let body = VmScene.Npc(7300ul, t"Character.Puppet", new Vector4(3.0, 5.0, 0.0, 1.0));
+    let far = VmScene.Car(9300ul, t"Vehicle.Car", new Vector4(233.0, 5.0, 0.0, 1.0));
+    let near = VmScene.Car(9301ul, t"Vehicle.Car", new Vector4(5.0, 5.0, 0.0, 1.0));
+    let puppet = TandemVmTestSeats.Driver(false);
+    TandemVmSetTime(100.0);
+    TandemVmSetInt("posed", 5000000);
+    TandemSeats.HideLate(system, puppet, body, near);
+    TandemVmEqualInt(ArraySize(system.vmVisibility.vmLog), 0, "from beside the car: shown");
+    TandemSeats.HideLate(system, puppet, body, far);
+    TandemVmEqualStr(system.vmVisibility.vmLog[0], "+2 latepose", "from afar: hidden");
+    TandemVmSetTime(106.0);
+    TandemSeats.LatePose(system, puppet);
+    TandemVmEqualInt(ArraySize(system.vmVisibility.vmLog), 1, "its game loading: still hidden");
+    TandemVmSetInt("posed", 11000000);
+    TandemSeats.LatePose(system, puppet);
+    TandemVmEqualStr(system.vmVisibility.vmLog[1], "-2 latepose", "its pose of the seat: shown");
+    TandemSeats.LatePose(system, puppet);
+    TandemVmEqualInt(ArraySize(system.vmVisibility.vmLog), 2, "once");
+    // No newer pose ever comes: shown all the same after 20 s.
+    TandemVmSetTime(200.0);
+    TandemSeats.HideLate(system, puppet, body, far);
+    TandemVmSetTime(219.0);
+    TandemSeats.LatePose(system, puppet);
+    TandemVmEqualInt(ArraySize(system.vmVisibility.vmLog), 3, "19 s in: hidden");
+    TandemVmSetTime(220.5);
+    TandemSeats.LatePose(system, puppet);
+    TandemVmEqualStr(system.vmVisibility.vmLog[3], "-2 latepose", "20 s: shown whatever happens");
+  }
+
+  // Hidden for its pose of the seat, and in the middle of it: its body built
+  // again (a stand-in, a respawn), its player out of the car, dead there
+  // (it stays seated, its game says no pose). Never hidden for good.
+  public static func TestHiddenLateThenBuiltAgainOutOrDead() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    system.Visibility();
+    VmMounting.Register();
+    let body = VmScene.Npc(7300ul, t"Character.Puppet", new Vector4(3.0, 5.0, 0.0, 1.0));
+    let far = VmScene.Car(9300ul, t"Vehicle.Car", new Vector4(233.0, 5.0, 0.0, 1.0));
+    TandemVmSetInt("posed", 5000000);
+    TandemVmSetTime(100.0);
+    let puppet = TandemVmTestSeats.Driver(false);
+    TandemSeats.HideLate(system, puppet, body, far);
+    // (No V of ours in this scene: SpawnPuppet stops once the old body went.)
+    system.VmSpawn(2u);
+    TandemVmAssert(ArrayContains(system.vmVisibility.vmLog, "-2 latepose"), "built again: the new body is shown");
+    ArrayClear(system.vmVisibility.vmLog);
+    puppet = TandemVmTestSeats.Driver(false);
+    TandemSeats.HideLate(system, puppet, body, far);
+    TandemSeats.Reseat(system, puppet);
+    TandemVmAssert(ArrayContains(system.vmVisibility.vmLog, "-2 latepose"), "out of the car: shown");
+    TandemVmAssert(puppet.latePoseAt == 0.0, "waited for no more");
+    ArrayClear(system.vmVisibility.vmLog);
+    puppet = TandemVmTestSeats.Driver(false);
+    TandemSeats.HideLate(system, puppet, body, far);
+    TandemVmSetTime(121.0);
+    TandemSeats.LatePose(system, puppet);
+    TandemVmAssert(ArrayContains(system.vmVisibility.vmLog, "-2 latepose"), "dead in its seat, no pose: shown after 20 s");
+  }
+}
+
+@addMethod(TandemSystem)
+public func VmSpawn(player: Uint32) -> Void {
+  this.SpawnPuppet(player, "Rook", 2);
+}
+
+// core/src/puppet_rules.cpp SeatPoseLate (kSeatPoseUs, kSeatPoseWait).
+public abstract class VmStubsSeats {
+  public static func TandemPuppetRules_SeatPoseLate(posed: Uint64, seatPosed: Uint64, since: Float) -> Bool {
+    return seatPosed != 0ul && posed <= seatPosed + 300000ul && since < 20.0;
+  }
+
+  public static func TandemNative_RemotePoseUs(player: Uint32) -> Uint64 {
+    return Cast<Uint64>(TandemVmGetInt("posed"));
+  }
 }
 
 @addMethod(TandemSystem)

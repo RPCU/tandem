@@ -64,6 +64,7 @@ public abstract class TandemSeats {
     puppet.seatYielded = false;
     puppet.adoptUntil = 0.0;
     puppet.copyWaitAt = 0.0;
+    TandemSeats.ShowLate(system, puppet, "out of that seat");
     // Hidden for want of a seat: seen again (TrySeat hides it again if the
     // new seat is taken too).
     TandemVisibility.Show(game, puppet.player, n"noseat", 0.3);
@@ -541,6 +542,37 @@ public abstract class TandemSeats {
     puppet.reattachAt = system.Now() + TandemPuppetRules.ReattachDelay(sinceHard);
   }
 
+  // Seated from afar (farther than an arrival's jump, or just arrived): its
+  // player's game is in a loading screen, and the pose we hold is the one
+  // before it, a V standing through the car's roof. Hidden until a pose of
+  // the seat comes (core's SeatPoseLate; LatePose each tick, DriveBody).
+  public static func HideLate(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>, vehicle: ref<GameObject>) -> Void {
+    let far = Vector4.Distance(body.GetWorldPosition(), vehicle.GetWorldPosition());
+    let posed = TandemNative.RemotePoseUs(puppet.player);
+    if (far <= TandemPuppetDriving.ArrivalJump() && puppet.arrivalAt <= 0.0) || !TandemPuppetRules.SeatPoseLate(posed, posed, 0.0) {
+      return;
+    }
+    puppet.latePoseAt = system.Now();
+    puppet.latePoseFrom = posed;
+    TandemVisibility.Hide(system.GetGameInstance(), puppet.player, n"latepose", 0.0);
+    TandemNative.Log(s"player \(puppet.player): seated from \(Cast<Int32>(far)) m away: hidden until a pose of the seat comes");
+  }
+
+  public static func LatePose(system: ref<TandemSystem>, puppet: ref<TandemPuppet>) -> Void {
+    if puppet.latePoseAt > 0.0 && !TandemPuppetRules.SeatPoseLate(TandemNative.RemotePoseUs(puppet.player), puppet.latePoseFrom, system.Now() - puppet.latePoseAt) {
+      TandemSeats.ShowLate(system, puppet, "its pose of the seat");
+    }
+  }
+
+  public static func ShowLate(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, why: String) -> Void {
+    if puppet.latePoseAt <= 0.0 {
+      return;
+    }
+    TandemNative.Log(s"player \(puppet.player): shown again \(FloatToStringPrec(system.Now() - puppet.latePoseAt, 1)) s after (\(why))");
+    puppet.latePoseAt = 0.0;
+    TandemVisibility.Show(system.GetGameInstance(), puppet.player, n"latepose", TandemPuppetDriving.ArrivalFade());
+  }
+
   // Mounted in the free seat found (TrySeat): the engine's entry played when
   // it walked there on foot and the vehicle stands still beside it, else at
   // once as before.
@@ -550,6 +582,7 @@ public abstract class TandemSeats {
     let speed = IsDefined(car) ? Vector4.Length(car.GetLinearVelocity()) : 0.0;
     let animate = IsDefined(car) && TandemPuppetRules.EnterMove(puppet.seatFromFoot, Vector4.Distance(body.GetWorldPosition(), vehicle.GetWorldPosition()), speed, TandemNative.EngineOn("slide guard"));
     puppet.seatFromFoot = false;
+    TandemSeats.HideLate(system, puppet, body, vehicle);
     TandemVehicles.Seat(game, body, vehicle, slot);
     TandemSeats.NoteDriver(car, slot, puppet.player);
     puppet.seatedIn = vehicle.GetEntityID();

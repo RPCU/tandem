@@ -68,6 +68,10 @@ public class TandemPuppet {
   // Since when its car's copy, found, has no place yet or, gone, is waited
   // for (TandemSeats.WaitedOut, CopyGone; 0: not waiting).
   public let copyWaitAt: Float;
+  // Seated from afar, hidden until a pose of the seat comes (TandemSeats.
+  // HideLate; 0: not), and the newest pose's time when it was seated.
+  public let latePoseAt: Float;
+  public let latePoseFrom: Uint64;
   // Its car's body is one we spawned, not a car of the world.
   public let carOurs: Bool;
   // Getting into or out of a seat the engine's way (TandemSeats.StartEntry,
@@ -3318,6 +3322,9 @@ public class TandemSystem extends ScriptableSystem {
     let game = this.GetGameInstance();
     // An arrival's hide belonged to the old body (its fade-in time with it).
     TandemVisibility.Show(game, player, n"arrival", 0.0);
+    // So did its wait for a pose of the seat (TandemSeats.HideLate): the new
+    // body has none, and nothing else would show it.
+    TandemVisibility.Show(game, player, n"latepose", 0.0);
     let local = GetPlayer(game);
     if !IsDefined(local) {
       return;
