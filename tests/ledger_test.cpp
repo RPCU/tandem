@@ -11,6 +11,8 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+
 #include <string>
 
 using namespace tandem;
@@ -384,4 +386,28 @@ TEST_CASE("twins: by place only within reach, of the same record, and never one 
         std::vector<Pair>{{.theirs = 0, .ours = 1, .identity = true}, {.theirs = 1, .ours = 0}});
   CHECK(Match({}, mine).empty());
   CHECK(Match(mixed, {}).empty());
+}
+
+TEST_CASE("twins: who stands in for each of three alike, one for one") {
+  using twins::Stands;
+  constexpr std::uint64_t entry = 0xC4CEA62160E3371Aull;
+  const std::vector<twins::Body> ours{{.position = {0.f, 0.f, 0.f}, .entity = entry},
+                                      {.position = {1.9f, 0.f, 0.f}, .entity = entry},
+                                      {.position = {0.f, 1.9f, 0.f}, .entity = entry}};
+  const auto stands = [&](const std::vector<twins::Body> &theirs, const std::vector<bool> &here) {
+    return std::vector<Stands>{twins::StandsFor(theirs, here, ours, 0),
+                               twins::StandsFor(theirs, here, ours, 1),
+                               twins::StandsFor(theirs, here, ours, 2)};
+  };
+  const twins::Body second{.position = {2.1f, 0.f, 0.f}, .entity = entry + 65};
+  const twins::Body walked{.position = {30.f, 0.f, 0.f}, .entity = entry + 66};
+  CHECK(stands({}, {}) == std::vector{Stands::No, Stands::No, Stands::No});
+  // One of theirs holds back one of ours, the one at its post.
+  CHECK(stands({second}, {true}) == std::vector{Stands::No, Stands::Beside, Stands::No});
+  CHECK(stands({second}, {false}) == std::vector{Stands::No, Stands::Coming, Stands::No});
+  // One that walked off is one of them still.
+  const auto both = stands({second, walked}, {true, true});
+  CHECK(both[1] == Stands::Beside);
+  CHECK(std::ranges::count(both, Stands::Here) == 1);
+  CHECK(std::ranges::count(both, Stands::No) == 1);
 }

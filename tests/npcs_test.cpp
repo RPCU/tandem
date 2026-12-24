@@ -188,6 +188,43 @@ TEST_CASE("npcs: a candidate is announced unless a cover, a buried vendor or its
         Admit::Hold);
 }
 
+TEST_CASE("npcs: one placed is held back when its stand-in is here, never before") {
+  using npcs::Admit;
+  using twins::Stands;
+  const auto admit = [](Stands stands, bool covered, float alone) {
+    return npcs::AdmitPlaced(stands, false, false, covered, false, false, false, alone);
+  };
+  CHECK(admit(Stands::Here, false, 0.f) == Admit::HoldTwin); // the host's too
+  CHECK(admit(Stands::Beside, true, 0.f) == Admit::HoldTwin);
+  // Its body on its way, or failed: ours stands there, not said as another.
+  CHECK(admit(Stands::Coming, false, 9.f) == Admit::Wait);
+  CHECK(admit(Stands::Coming, true, 9.f) == Admit::Wait);
+  // Nobody: ours to share; under a cover after a moment for that game's own.
+  CHECK(admit(Stands::No, false, 0.f) == Admit::Announce);
+  CHECK(admit(Stands::No, true, 1.4f) == Admit::Wait);
+  CHECK(admit(Stands::No, true, 1.5f) == Admit::Announce);
+  // In a fight: said at once. A dead vendor's copy, a cover unknown, a ride
+  // we hold back: as any other's.
+  CHECK(npcs::AdmitPlaced(Stands::No, false, false, true, false, true, false, 0.f) ==
+        Admit::Announce);
+  CHECK(npcs::AdmitPlaced(Stands::No, false, false, false, false, false, true, 0.f) ==
+        Admit::HoldBuried);
+  CHECK(npcs::AdmitPlaced(Stands::Here, true, false, false, false, false, false, 0.f) ==
+        Admit::Wait);
+  CHECK(npcs::AdmitPlaced(Stands::No, false, false, true, true, false, false, 9.f) == Admit::Rider);
+
+  CHECK_FALSE(npcs::HoldsNow(0.9f, false, true)); // it has just streamed in
+  CHECK(npcs::HoldsNow(1.f, false, false));       // out of sight
+  CHECK(npcs::HoldsNow(1.f, true, true));         // into the one beside it
+  CHECK_FALSE(npcs::HoldsNow(19.f, true, false));
+  CHECK(npcs::HoldsNow(20.f, true, false));
+
+  CHECK_FALSE(npcs::Released(Stands::Here, 9.f));
+  CHECK_FALSE(npcs::Released(Stands::No, 0.9f));
+  CHECK(npcs::Released(Stands::No, 1.f));
+  CHECK(npcs::Released(Stands::Coming, 1.f));
+}
+
 TEST_CASE("npcs: one seated in a vehicle is shared together with it") {
   using npcs::Ride;
   // ride(mounted, shared, held, keep, known, waited)

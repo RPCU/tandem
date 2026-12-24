@@ -9,6 +9,54 @@ public abstract class VmStubsHeldBack {
     return EntityID.FromHash(npc == 77u ? 4294977097ul : 0ul);
   }
 
+  // twins::StandsFor, for one of ours alone in its entry: nearest first.
+  public static func TandemRegions_StandsFor(theirEntities: array<EntityID>, theirPlaces: array<Vector4>, theirHere: array<Bool>, entry: EntityID, ourPlaces: array<Vector4>, self: Int32) -> Int32 {
+    let i = 0;
+    let n = 0;
+    while i < ArraySize(theirEntities) {
+      if theirEntities[i] == entry {
+        if n == self {
+          if !theirHere[i] {
+            return 1;
+          }
+          return Vector4.Distance(theirPlaces[i], ourPlaces[self]) < 2.5 ? 3 : 2;
+        }
+        n += 1;
+      }
+      i += 1;
+    }
+    return 0;
+  }
+
+  // core/src/npcs.cpp as is (kStandInWait 1.5, kHoldFresh 1, kHoldInSight 20,
+  // kEmptyWait 1).
+  public static func TandemNpcRules_AdmitPlaced(stands: Int32, unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, alone: Float) -> Int32 {
+    if unplaced && !assumeTogether {
+      return 0;
+    }
+    if covered && ridesUnshared {
+      return 1;
+    }
+    if vendorBuried {
+      return 3;
+    }
+    if stands >= 2 {
+      return 4;
+    }
+    if stands == 1 || (covered && !engaged && alone < 1.5) {
+      return 0;
+    }
+    return 5;
+  }
+
+  public static func TandemNpcRules_HoldsNow(waited: Float, seen: Bool, beside: Bool) -> Bool {
+    return waited >= 1.0 && (!seen || beside || waited >= 20.0);
+  }
+
+  public static func TandemNpcRules_Released(stands: Int32, empty: Float) -> Bool {
+    return stands < 2 && empty >= 1.0;
+  }
+
   public static func TandemRegions_OfEntry(member: EntityID, entry: EntityID) -> Bool {
     return member == entry;
   }
@@ -50,6 +98,9 @@ public class TandemVmTestHeldBack {
     let npcs = TandemVmTestHeldBack.Begin(1, 0);
     let own = VmScene.Npc(4294977097ul, t"Character.Test", new Vector4(60.0, 0.0, 0.0, 1.0));
     own.vmHighLevel = gamedataNPCHighLevelState.Relaxed;
+    // Its body is here (a proxy the session shares: StandIns.reds).
+    VmShared.Add(77u, 60.0);
+    VmScene.Npc(9802ul, t"Character.Test", new Vector4(60.0, 0.0, 0.0, 1.0));
     npcs.VmTestProxy(77u, EntityID.FromHash(9802ul));
     npcs.VmTestShare(1.0);
     npcs.VmTestShare(1.5);
@@ -78,4 +129,73 @@ public class TandemVmTestHeldBack {
     npcs.VmTestShare(2.2);
     TandemVmEqualInt(npcs.VmTestHeldBack(), 2, "the other once its fight is over");
   }
+
+  // Its stand-in is shared with us and its body is not here (late, or it
+  // never comes): ours stays where it stands, never announced beside it, and
+  // goes as that body is there.
+  public static func TestNeverAnEmptyPost() -> Void {
+    let npcs = TandemVmTestHeldBack.Begin(1, 0);
+    let own = VmScene.Npc(4294977097ul, t"Character.Test", new Vector4(60.0, 0.0, 0.0, 1.0));
+    own.vmHighLevel = gamedataNPCHighLevelState.Relaxed;
+    VmShared.Add(77u, 60.0);
+    npcs.VmTestProxy(77u, EntityID.FromHash(9802ul));
+    npcs.VmTestShare(1.0);
+    npcs.VmTestShare(2.5);
+    npcs.VmTestShare(9.0);
+    TandemVmEqualInt(npcs.VmTestHeldBack(), 0, "nobody stands there: ours stays");
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "", "not announced as another");
+    VmScene.Npc(9802ul, t"Character.Test", new Vector4(60.0, 0.0, 0.0, 1.0));
+    npcs.VmTestShare(9.1);
+    TandemVmEqualInt(npcs.VmTestHeldBack(), 1, "its stand-in is here: held back at once");
+  }
+
+  // Covered by the host's region, and that game has nobody at the post (90 m
+  // from its V, its people streamed in to 85): ours to share after a moment.
+  public static func TestCoveredWithNobody() -> Void {
+    let npcs = TandemVmTestHeldBack.Begin(2, 1);
+    let own = VmScene.Npc(4294977097ul, t"Character.Test", new Vector4(60.0, 0.0, 0.0, 1.0));
+    own.vmHighLevel = gamedataNPCHighLevelState.Relaxed;
+    npcs.VmTestShare(1.0);
+    npcs.VmTestShare(2.2);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "", "a moment for that game's own to come");
+    npcs.VmTestShare(2.6);
+    TandemVmAssert(StrContains(TandemVmGetStr("spawn"), "Character.Test at 60 0 0"), "announced: nobody else has it");
+    TandemVmEqualInt(npcs.VmTestHeldBack(), 0, "never hidden");
+  }
+
+  // Held back for its stand-in, then that one goes (its game left): ours is
+  // back a second later, and shared.
+  public static func TestBackWhenItsStandInGoes() -> Void {
+    let npcs = TandemVmTestHeldBack.Begin(1, 0);
+    let own = VmScene.Npc(4294977097ul, t"Character.Test", new Vector4(60.0, 0.0, 0.0, 1.0));
+    own.vmHighLevel = gamedataNPCHighLevelState.Relaxed;
+    VmShared.Add(77u, 60.0);
+    let body = VmScene.Npc(9802ul, t"Character.Test", new Vector4(60.0, 0.0, 0.0, 1.0));
+    npcs.VmTestProxy(77u, EntityID.FromHash(9802ul));
+    npcs.VmTestShare(1.0);
+    npcs.VmTestShare(2.1);
+    npcs.VmTestFaded(own.GetEntityID());
+    npcs.VmTestRelease(3.0);
+    TandemVmEqualInt(npcs.VmTestHeldBack(), 1, "held while it stands there");
+    TandemVmRemove(body);
+    ArrayClear(VmShared.Get().npcs);
+    npcs.VmTestRelease(4.0);
+    TandemVmEqualInt(npcs.VmTestHeldBack(), 1, "not at once: its body may only be renewed");
+    npcs.VmTestRelease(5.1);
+    TandemVmEqualInt(npcs.VmTestHeldBack(), 0, "back");
+    npcs.VmTestShare(5.2);
+    TandemVmAssert(StrContains(TandemVmGetStr("spawn"), "Character.Test at 60 0 0"), "and shared");
+  }
+}
+
+@addMethod(TandemNpcs)
+public func VmTestFaded(id: EntityID) -> Void {
+  ArrayPush(this.m_fadedIds, id);
+}
+
+@addMethod(TandemNpcs)
+public func VmTestRelease(now: Float) -> Void {
+  this.m_now = now;
+  this.m_stands.Round(now);
+  this.ReleaseHeld();
 }
