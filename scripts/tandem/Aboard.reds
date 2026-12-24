@@ -109,12 +109,16 @@ public abstract class TandemAboard {
       system.m_aboardLostAt = now;
     }
     let step = TandemPuppetRules.LostSeatStep(state, !IsDefined(GameInstance.FindEntityByID(game, system.m_aboardIn)), now - system.m_aboardLostAt, system.m_aboardLostSteps);
-    if step == 0 {
-      return;
+    if step != 0 {
+      TandemAboard.BringBack(system, player, step, state, now - system.m_aboardLostAt);
     }
+  }
+
+  // One step of it (puppets::LostSeatStep).
+  private static func BringBack(system: ref<TandemSystem>, player: ref<GameObject>, step: Int32, state: Int32, seconds: Float) -> Void {
     system.m_aboardLostSteps = step;
     if step == 1 {
-      TandemNative.Log(s"aboard: our V seated in no vehicle (state \(state) for \(now - system.m_aboardLostAt) s): the game's own way out");
+      TandemNative.Log(s"aboard: our V seated in no vehicle (state \(state) for \(seconds) s): the game's own way out");
       TandemAboard.Unmounted(system, player);
     } else if step == 2 {
       TandemNative.Log(s"aboard: our V still in state \(state): its vehicle state machine ended");
@@ -127,7 +131,7 @@ public abstract class TandemAboard {
       // (a forced exit in the middle of a change of seats ends the machine
       // and leaves the state: VehicleEventsTransition.OnForcedExit)
       if step == 3 {
-        let psm = GameInstance.GetBlackboardSystem(game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+        let psm = GameInstance.GetBlackboardSystem(system.GetGameInstance()).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
         psm.SetInt(GetAllBlackboardDefs().PlayerStateMachine.Vehicle, 0);
       }
       TandemDegraded.Fallback("seat lost", s"our V stayed in vehicle state \(state) with no vehicle\(step == 3 ? ": put back to 0" : ", a scene's")");
