@@ -37,6 +37,9 @@ cat >"$box/bin/ssh" <<'SSH'
 exec bash -c "${!#}"
 SSH
 printf '#!/usr/bin/env bash\necho "scp: none here" >&2\nexit 1\n' >"$box/bin/scp"
+# (Nothing here is ever deployed: a run that wants to took a game for another
+# build, a mistake of this test.)
+printf '#!/usr/bin/env bash\necho "task $*: a stand-in game was to be deployed to" >&2\nexit 1\n' >"$box/bin/task"
 chmod +x "$box/bin/"*
 export HOME=$box/home PATH=$box/bin:$PATH TANDEM_SSH_MUX=0 TANDEM_INSTANCES=$box
 export TANDEM_INSTANCE=$ours TANDEM_PARTNER=$theirs TANDEM_SCENARIO_DIR=$box/scenarios
