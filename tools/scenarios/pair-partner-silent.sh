@@ -2,16 +2,18 @@
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # The mock joins through tandem-peer shape on this machine (SHAPE_PORT), which
-# drops everything for the last 4 s of every 45 s: past the 3 s after which
-# a player is said silent, short of the 5 s timeout.
+# drops everything for the last 4 s of every 90 s (the join has the 86 s
+# before): past the 3 s after which a player is said silent, short of the 5 s
+# timeout.
 shape_port=${SHAPE_PORT:-27461}
 ensure host
 anya_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
 partner_join
 mkdir -p "$out"
-nohup build/linux/peer/tandem-peer shape "$shape_port" "$anya_ip:$game_port" --latency 5 --outage-every 45 --outage-for 4 >"$out/shape.log" 2>&1 &
+nohup build/linux/peer/tandem-peer shape "$shape_port" "$anya_ip:$game_port" --latency 5 --outage-every 90 --outage-for 4 >"$out/shape.log" 2>&1 &
 shaper=$!
-trap 'kill $shaper 2>/dev/null || true' EXIT
+# (The harness's own trap goes with it: tools/scenario.sh.)
+trap 'kill $shaper 2>/dev/null || true; phase_report; early_stop; mirrors_stop; relay_stop' EXIT
 expect_peer '^shape: ' 11 "$out/shape.log" 0
 mark
 pmark
@@ -25,7 +27,7 @@ reject_partner "player $player silent: nothing"
 # ---- the link cut ----
 mark
 pmark
-expect_peer '^shape: outage on' 60 "$out/shape.log" "$(wc -l <"$out/shape.log")"
+expect_peer '^shape: outage on' 100 "$out/shape.log" "$(wc -l <"$out/shape.log")"
 expect "player $player silent: nothing from its connection" 6
 expect_partner "player $player silent: nothing from its connection" 6
 expect_partner "hud: player $player \"Panam\" health [0-9]+ % status silent \[Waiting for signal\.\.\.\]" 5
