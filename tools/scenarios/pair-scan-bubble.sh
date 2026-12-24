@@ -27,6 +27,37 @@ way() {
 }
 # road AHEAD: that many metres along jumps-street from its spot (its yaw).
 road() { spot jumps-street | awk -v d="$1" '{ a = $4 * atan2(1, 1) / 45; printf "%.1f %.1f", $1 - d * sin(a), $2 + d * cos(a) }'; }
+# However it ends: the drive's pilot stopped while the world still runs, the
+# car braked, its driver out, the partner out of it. A failed run left the
+# pilot at the wheel, the next reset's loading screen took its key's release,
+# and our V walked off the test field under every scenario after it
+# (2026-12-24).
+driver='' wheel='' # the drive's pilot; whose V is at the wheel: ours, partner
+# end_ssh PID: the pilot's connections under this process of ours: the pilot
+# lets its keys go as its connection goes.
+end_ssh() {
+  local child
+  for child in $(pgrep -P "$1"); do end_ssh "$child"; done
+  [ "$(ps -o comm= -p "$1" 2>/dev/null)" != ssh ] || kill "$1" 2>/dev/null || true
+}
+scan_off() {
+  if [ -n "$driver" ] && kill -0 "$driver" 2>/dev/null; then
+    end_ssh "$driver"
+    wait "$driver" 2>/dev/null || true
+    sleep 1 # the pilot on the game machine lets go and ends
+  fi
+  driver=''
+  case $wheel in
+  ours)
+    pcmd vehicle unride >/dev/null 2>&1 || true
+    $game pilot run tools/pilot/routines/stop-and-leave.pilot >"$out/pilot-off.log" 2>&1 || true
+    ;;
+  partner) pgame pilot run tools/pilot/routines/stop-and-leave.pilot >"$out/pilot-off.log" 2>&1 || true ;;
+  esac
+  wheel=''
+}
+# (The harness's own trap goes with it: tools/scenario.sh.)
+trap 'scan_off || true; phase_report; early_stop; mirrors_stop; relay_stop' EXIT
 # driving LOG: the pilot's steering is tried out, the car goes (4 s from the
 # start; a scan before it slowed a car that stood).
 driving() {
@@ -40,9 +71,12 @@ driving() {
 # scanned WHO SPEED: our car, driven by us at SPEED with the partner's V in
 # it, and WHO (ours or partner) scans for 5 s.
 scanned() {
-  local who=$1 speed=$2 driver say=cmd slows=expect_partner
+  local who=$1 speed=$2 say=cmd slows=expect_partner
   if [ "$who" = partner ]; then say=pcmd slows=expect; fi
+  # (62 m up is that street's own height, over the test field's: the road is
+  # straight there for 300 m, fixtures.txt.)
   at jumps-street
+  wheel=ours
   take_car
   await_pvalue pdriver '~' ' seat_front_left ' 30 mounted player 1
   pcmd vehicle ride
@@ -77,12 +111,10 @@ scanned() {
   way "after the scan at $speed m/s" 1 "$((speed / 2))" "$((speed * 4))"
   car_apart "after-$who-$speed" 8 1
   wait "$driver" || note "our drive: $(tail -1 "$out/pilot-$who-$speed.log")"
-  pcmd vehicle unride
-  await_value gone = none 20 mounted player "$pid"
   # (One drive a scenario: a car called while it is out stays where it
   # stopped, at the end of the road, `garage dismiss` or not, 2026-12-24.)
-  $game pilot run tools/pilot/routines/leave-car.pilot >"$out/pilot-leave-$who-$speed.log" 2>&1 ||
-    fail "our V did not leave its car: $(tail -2 "$out/pilot-leave-$who-$speed.log" | tr '\n' ' ')"
+  scan_off
+  await_value gone = none 20 mounted player "$pid"
   reject 'watchdog: game thread silent'
   reject_partner 'watchdog: game thread silent'
 }
@@ -133,6 +165,7 @@ scanned partner 10
 # ---- a car of its own inside the bubble ----
 at jumps-street
 pat jumps-street
+wheel=partner
 take_car partner
 await_value pdriver '~' ' seat_front_left ' 30 mounted player "$pid"
 {
@@ -157,6 +190,7 @@ shotpair pair-scan-bubble-second-car
 expect_partner 'time: our V back to its own speed after [0-9]' 8
 wait "$driver" || note "the partner's drive: $(tail -1 "$out/pilot-second.log")"
 happened "$scans" 'scans with the other V near or aboard'
+scan_off
 cmd god off
 pcmd god off
 reject 'watchdog: game thread silent'
