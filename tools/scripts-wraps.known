@@ -253,6 +253,7 @@ ReactionManagerComponent.OnCrowdCallingPoliceEvent 874c2db06073 2.51
 ReactionManagerComponent.OnReactionBehaviorStatus 6809e1d1ac7c 2.51
 ReactionManagerComponent.OnSecurityAreaCrossingPerimeter 6b8a64eb6747 2.51
 ReactionManagerComponent.OnVehicleHit 4b13aa3d1b52 2.51
+ReactionManagerComponent.ProcessReactionOutput e8965dafeadf 2.51
 ReactionManagerComponent.ReactOnPlayerStealthStim d4a867f23db7 2.51
 ReactionManagerComponent.ShouldEventBeProcessed 512b2865d8e6 2.51
 ReactionManagerComponent.ShouldStimBeProcessed a8b93b931b0d 2.51

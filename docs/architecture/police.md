@@ -97,15 +97,23 @@ not players. So:
   reactions). Then `Crime` kind 2 to that player's game, once in 10 s and only
   at no star. A copy's answer tells nothing, nor does an officer that took a
   threat or an ally's fight, or only looked into a noise: no deed to name.
-- **Known limit** (read in the code). A partner's gunshot that hits nobody
-  gives no star from an officer that hears it: vanilla has officers look into
-  a shot that is not the local player's (`ProcessReactionOutput`), so ours
-  does not turn. A stimulus the game broadcasts for its own player only
-  reaches no officer from a puppet either.
-- **Known limit** (read in the code). Our own V can lose a witness's star when
-  only the attack's instigator names it and it did nothing for 10 s: a grenade
-  that hurts nobody, a caller slow to its phone, a body found later (vanilla
-  names the local V there whoever it was).
+- **A partner's gunshot that hits nobody** (`TandemPolice.HeardShot`,
+  `SeeShooters`): an officer of ours that hears it (the game's own distance and
+  hearing checks) and sees the shooter within 20 s gives that V the star
+  (`Crime` kind 2, once in 10 s, only at no star). Not while that V is in a
+  fight, unless it fires within 12 m of the officer or its way: vanilla's rule
+  for our V (`ShouldIgnoreCombatStim`). The officer itself only looks into the
+  shot, as vanilla has it for one that is not the local player's
+  (`ProcessReactionOutput`): it starts no fight by this.
+- **Known limit** (read in the code). A stimulus the game broadcasts for its
+  own player only reaches no officer from a puppet.
+- **Our own V, named by the attack's instigator alone**, is the doer when it
+  did something in the 10 s before the witness began to react: an act that
+  marks it, damage dealt, or a throw or launch (`TandemActedBy`), so a grenade
+  that hurts nobody and a caller slow to its phone count.
+- **A body found names nobody**: vanilla names the local V whoever killed, so
+  our V gets no star for it in a session either (the kill's own witnesses do
+  give one).
 
 `Crime` has kinds for damage and a kill as well: unused today (the
 offender's game sees its own hits), kept for the cases found in game where
