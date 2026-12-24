@@ -245,6 +245,7 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
               .gapS = -Seconds(state.timeUs, m_samples.back().timeUs),
               .apartM = Length(Minus(state.position, m_samples.back().position))};
     m_samples.clear();
+    m_frozen = m_resumed = false;
   }
   // The driver stopped sending: a state later than its newest one's guess
   // lasts (carried on, then eased down to a stand, ReferenceAt), and not
@@ -270,15 +271,23 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
     const float gapS = Seconds(m_samples.back().timeUs, state.timeUs);
     // Later than kHeardAgainS (a game frozen for seconds), only near its
     // guess, as 0.4.0 faded it whatever the silence.
-    // Known frozen, it never was silent.
-    const bool near = m_frozen               ? apart < kFrozenSnapM
-                      : gapS <= kHeardAgainS ? apart < kSnapM && Reached(m_samples.back(), state)
+    // Known frozen, it never was silent, and its car stood: near the guess
+    // that ran on, and near where it froze (put elsewhere by a loading
+    // screen or a fast travel, it is not). A second's way of room: the first
+    // states back may be lost.
+    const auto &last = m_samples.back();
+    const float speed = std::max(Length(last.velocity), Length(state.velocity));
+    const bool near = m_frozen
+                          ? apart < kFrozenSnapM && Length(Minus(state.position, last.position)) <=
+                                                        speed * 1.f + kFrozenNearM
+                      : gapS <= kHeardAgainS ? apart < kSnapM && Reached(last, state)
                                              : apart < kMaxBlendM;
     const bool same = near && !m_seatChanged && !TurnedOver(state.orientation, guess.orientation);
     if (apart > kOwedMs * m_gapS && !same) {
       pushed = {.restart = Restart::NewStream, .gapS = gapS, .apartM = apart};
       m_samples.clear();
       m_haveDrawn = false;
+      m_frozen = m_resumed = false; // no car to wait for any more
     }
   }
   m_resumed = m_resumed || m_frozen;

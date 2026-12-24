@@ -1211,6 +1211,28 @@ TEST_CASE("a frozen driver's car brakes and goes on with it, never put, however 
     }
 }
 
+TEST_CASE("a frozen game that comes back elsewhere: a new stream, not a slide") {
+  // A loading screen or a fast travel stops the driver's game as a freeze.
+  using Track = sync::VehicleTrack;
+  const auto back = [](float x, float y) {
+    Track track;
+    track.Push(At(1, 1'000'000, 0.f, 12.f));
+    track.Push(At(2, 1'033'000, 0.4f, 12.f));
+    for (std::uint64_t now = 1'033'000; now < 4'000'000; now += 16'667) {
+      if (now > 1'350'000)
+        track.Push(At(2, 1'033'000, 0.4f, 12.f));
+      track.Draw(now, now - 100'000, 1.f / 60.f);
+    }
+    auto state = At(3, 4'000'000, x, 12.f);
+    state.position.y = y;
+    return track.Push(state).restart;
+  };
+  CHECK(back(1.2f, 0.f) == Track::Restart::None);       // where it froze
+  CHECK(back(10.f, 0.f) == Track::Restart::None);       // its first states back lost
+  CHECK(back(0.4f, 50.f) == Track::Restart::NewStream); // to the side
+  CHECK(back(-30.f, 0.f) == Track::Restart::NewStream); // behind
+}
+
 TEST_CASE("a car whose states are lost drives on: near where it is when heard again") {
   for (const float speed : {5.f, 12.f, 25.f})
     for (const float gapS : {0.3f, 0.6f, 1.f, 1.5f}) {

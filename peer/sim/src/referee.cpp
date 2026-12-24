@@ -1791,13 +1791,22 @@ void Referee::CheckSequence(p::PlayerId from, const p::Message &message) {
   // On a guest, of another guest's stream the host passes on, any number
   // back is that restart (its first ones may be lost: the stream is
   // unreliable); the same number again is a repeat.
-  // A car's last state said again whole, stamp and all: its driver's game is
-  // frozen (netcode::FrozenWatch).
+  // A moving car's last state said again whole, stamp and all, a while
+  // after: its driver's game is frozen (netcode::FrozenWatch). Sooner, it is
+  // a double send, which the others would take for a freeze.
   if (const auto *vehicle = std::get_if<p::VehicleState>(&message)) {
-    auto &said = m_carSaid[vehicle->player];
-    if (last != m_seqs.end() && last->second == vehicle->seq && said == *vehicle)
-      return;
-    said = *vehicle;
+    constexpr auto kSoonest = netcode::FrozenWatch::kAfterUs - 50'000;
+    auto &[said, saidUs] = m_carSaid[vehicle->player];
+    if (last != m_seqs.end() && last->second == vehicle->seq && said == *vehicle) {
+      const auto &v = vehicle->velocity;
+      const auto age =
+          m_hostNowUs > vehicle->timeUs ? m_hostNowUs - vehicle->timeUs : m_nowUs - saidUs;
+      if (std::hypot(v.x, v.y, v.z) > netcode::FrozenWatch::kMovingMs && age >= kSoonest)
+        return;
+    } else {
+      said = *vehicle;
+      saidUs = m_nowUs;
+    }
   }
   const bool again = last != m_seqs.end() && ((seq->second == 1 && last->second > 1) ||
                                               (!m_host && seq->first != m_hostPlayer &&

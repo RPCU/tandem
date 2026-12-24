@@ -344,12 +344,23 @@ TEST_CASE("referee: a frozen driver's car says its last state again, whole") {
   auto guest = Guest();
   proto::VehicleState car{.player = 1, .seq = 7, .timeUs = kSecond, .velocity = {20.f, 0.f, 0.f}};
   guest.Received(1, car, kSecond);
-  guest.Received(1, car, kSecond + 150'000);
-  guest.Received(1, car, kSecond + 200'000);
+  guest.Received(1, car, kSecond + 300'000);
+  guest.Received(1, car, kSecond + 350'000);
   CHECK(Rules(guest).empty());
+  // At once, or of a car that stands: sent twice.
+  auto twice = Guest();
+  twice.Received(1, car, kSecond);
+  twice.Received(1, car, kSecond + 5'000);
+  CHECK(Rules(twice) == std::vector<std::string>{"oneshot.seq-repeated"});
+  auto stood = Guest();
+  auto still = car;
+  still.velocity = {};
+  stood.Received(1, still, kSecond);
+  stood.Received(1, still, kSecond + 300'000);
+  CHECK(Rules(stood) == std::vector<std::string>{"oneshot.seq-repeated"});
   // The same number on another state is a repeat like any other.
   car.position.x = 3.f;
-  guest.Received(1, car, kSecond + 250'000);
+  guest.Received(1, car, kSecond + 400'000);
   CHECK(Rules(guest) == std::vector<std::string>{"oneshot.seq-repeated"});
 }
 

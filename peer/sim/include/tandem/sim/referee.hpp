@@ -336,7 +336,8 @@ private:
   std::map<proto::WorldItemId, std::vector<proto::PlayerId>> m_items;
   // Sequences and rates, by message type and player.
   std::map<TypeAndPlayer, std::uint32_t> m_seqs;
-  std::map<proto::PlayerId, proto::VehicleState> m_carSaid; // each one's car, its last state
+  // Each one's car: its last state, and when it first came.
+  std::map<proto::PlayerId, std::pair<proto::VehicleState, std::uint64_t>> m_carSaid;
   std::map<TypeAndPlayer, Rate> m_rates;
   std::map<proto::PlayerId, Rate> m_events;
   std::deque<std::pair<std::uint64_t, std::size_t>> m_bytes;

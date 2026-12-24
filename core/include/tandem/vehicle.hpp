@@ -126,6 +126,7 @@ public:
   // Ahead of a frozen car by less than this, the copy waits for it (at 40
   // m/s it takes 44 m to stop); kSnapM is for a car that may be elsewhere.
   static constexpr float kFrozenSnapM = 80.f;
+  static constexpr float kFrozenNearM = 3.f;
   // The states' change of velocity their pace held back in a frame is owed
   // (taken in the frames after) from this much (m/s); less goes to the
   // correction.
