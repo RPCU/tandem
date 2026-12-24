@@ -457,6 +457,7 @@ class World:
         # x.field = ... gives a field (source, expression); per field, the
         # values it is given (member).
         self.structs, self.inits, self.assigned, self.members = {}, [], {}, {}
+        self.set = {}  # a script object's field -> what x.field = ... gives it
         self.owners = self.given = None  # a field -> the structs that declare it; a struct -> its inits
         self.busy = set()  # the fields being followed
 
@@ -607,6 +608,8 @@ class Source:
                 if not self.reds and toks[k + 1][1] == "{" and not (k and toks[k - 1][1] in ("struct", "class", "enum", "namespace", "union")):
                     close = matching(toks, k + 1)
                     self.world.inits.append((self, value, split_top(toks[k + 2:close], [","])))
+                if self.reds and k and toks[k - 1][1] == "." and toks[k + 1][1] == "=":
+                    self.world.set.setdefault(value, []).append((self, toks[k + 2:expression_end(toks, k + 2)]))
                 if not self.reds and k and toks[k - 1][1] in (".", "->"):
                     # A member (x.f = v), or a designated initializer ({.f = v, ...})
                     if toks[k + 1][1] == "=":
@@ -762,12 +765,16 @@ class Source:
                 return self.var(name, depth)
             if self.reds and (r := self.world.typed_name(name, local=self.names, field=len(toks) > 1)):
                 return typed(r)
-            if not self.reds and len(toks) >= 3 and toks[-2][1] in (".", "->") and name not in self.world.busy \
-                    and (given := self.world.member(name)):
+            # A field of another object: of a script's (a String), what any
+            # script gives a field of that name (item.label, a settings row's
+            # "Friendly fire: off", read in the page's items: settings-page).
+            if len(toks) >= 3 and toks[-2][1] in (".", "->") and name not in self.world.busy \
+                    and (given := self.world.set.get(name) if self.reds and self.world.fields.get(name) == {"String"}
+                         else None if self.reds else self.world.member(name)):
                 # (a field is a step of no depth, said once on the way)
                 vals = [WILD]  # (and what the collector does not see: a copy)
                 self.world.busy.add(name)
-                for source, expr in given[:30]:
+                for source, expr in given[:60]:
                     source.frames.append({})
                     vals.append(source.value(expr, depth))
                     source.frames.pop()
@@ -2174,7 +2181,7 @@ class Checker(Finder):
                 # ("stays shut: dead" in "vendor: … stays shut: …"; mods.cpp's
                 # "mods: unknown … from …" gave "npcs: npc N's melee hit on
                 # our V held N ms", 2026-12-06).
-                if (len(begins) < 4 or begins not in f.text and other_topic(f, topic, regex)) and self.universal(f):
+                if (not topic and len(begins) < 4 or begins not in f.text and other_topic(f, topic, regex)) and self.universal(f):
                     lost = lost or (f, "a line without the pattern's first words, through values that can be any text")
                     continue
                 return f, []
