@@ -136,8 +136,13 @@ public abstract class TandemWeapons {
     return ItemID.IsValid(a) && ItemID.IsValid(b) && ItemID.GetTDBID(a) == ItemID.GetTDBID(b) && ItemID.GetRngSeed(a) == ItemID.GetRngSeed(b);
   }
 
-  // `item` among the last eight a puppet's hands held.
+  // `item` among the last eight a puppet's hands held. Unique ones alone: a
+  // stack's seed is the same for every item of it (loot.md §13.482), so a
+  // grenade thrown from its hand would be every such grenade on the ground.
   public static func AddGiven(given: array<ItemID>, item: ItemID) -> array<ItemID> {
+    if !Equals(ItemID.GetStructure(item), gamedataItemStructure.Unique) {
+      return given;
+    }
     if !ItemID.IsValid(item) || TandemWeapons.WasGiven(given, item) {
       return given;
     }
