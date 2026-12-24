@@ -49,7 +49,7 @@ public abstract class TandemReader {
     let game = player.GetGame();
     let stats = GameInstance.GetStatsSystem(game);
     let id = Cast<StatsObjectID>(player.GetEntityID());
-    let lines = 3;
+    let lines = 4;
     TandemReader.Log(s"begin \(read)");
     TandemReader.Log(s"carry \(FloatToStringPrec(stats.GetStatValue(id, gamedataStatType.CarryCapacity), 2)) cyberware \(FloatToStringPrec(stats.GetStatValue(id, gamedataStatType.Humanity), 2))");
     let health = player.GetPermanentFoodBonus(gamedataStatType.HealthBonusBlackmarket);
@@ -57,6 +57,7 @@ public abstract class TandemReader {
     let memory = player.GetPermanentFoodBonus(gamedataStatType.MemoryRegenBonusBlackmarket);
     TandemReader.Log(s"foods \(Cast<Int32>(health)) \(Cast<Int32>(stamina)) \(Cast<Int32>(memory))");
     TandemReader.Log(s"raised health \(FloatToStringPrec(stats.GetStatValue(id, gamedataStatType.Health), 2)) stamina \(FloatToStringPrec(stats.GetStatValue(id, gamedataStatType.StaminaRegenRateAdd), 4)) memory \(FloatToStringPrec(stats.GetStatValue(id, gamedataStatType.MemoryRegenRateMult), 4))");
+    TandemReader.Ride(game, player);
     let items: array<wref<gameItemData>>;
     GameInstance.GetTransactionSystem(game).GetItemList(player, items);
     for item in items {
@@ -66,6 +67,20 @@ public abstract class TandemReader {
       }
     }
     TandemReader.Log(s"end \(read) \(lines)");
+  }
+
+  // The vehicle V sits in, V's seat, and who sits behind the driver (a
+  // partner's body there as the save was made: pair-pillion-save).
+  private static func Ride(game: GameInstance, player: ref<PlayerPuppet>) -> Void {
+    let ride: wref<VehicleObject>;
+    if !VehicleComponent.GetVehicle(game, player, ride) || !IsDefined(ride) {
+      TandemReader.Log("ride none");
+      return;
+    }
+    let slot = n"None";
+    VehicleComponent.GetMountedSlotName(game, player, slot);
+    let behind = VehicleComponent.IsSlotOccupied(game, ride.GetEntityID(), n"seat_back_left");
+    TandemReader.Log(s"ride \(TDBID.ToNumber(ride.GetRecordID())) in \(NameToString(slot)) behind \(behind ? "somebody" : "nobody")");
   }
 
   // One line an item: its record and seed, how many, what the game saved on

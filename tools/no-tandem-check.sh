@@ -15,11 +15,14 @@
 #   1. hostworld-saved-home (saves = on): a session's gains (a carry shard, a
 #      permanent food, an upgraded weapon, a new one with parts, a spec) given
 #      at home and saved by the game. Skipped with SKIP_SCENARIO=1: the
-#      instance's newest save as it is.
+#      instance's newest save as it is. SAVE=DIR: this save instead (a save's
+#      folder kept here under its own name, as pair-pillion-save's ridden-save/…):
+#      the only one in the instance's folder meanwhile.
 #   2. That save loaded with tandem: the reader (tools/reader, its native in
 #      plugin/reader) writes what V holds.
 #   3. tandem taken out, the same save loaded: the reader writes it again.
 #   4. The two compared, line by line. `no-tandem-check: PASS` or what differs.
+#      EXPECT=REGEX: a line both reads must have, too.
 #
 # Needs build/windows/plugin/tandem_reader.dll (CI's artifact, beside
 # tandem.dll). Evidence: .cache/no-tandem/TIME/ (both reads, both screens).
@@ -44,6 +47,11 @@ saves="$home/compatdata/pfx/drive_c/users/steamuser/Saved Games/CD Projekt Red/C
 kept="$home/saves-before-no-tandem"
 out=.cache/no-tandem/$(date +%m%d-%H%M%S)
 mkdir -p "$out"
+save=${SAVE:-}
+[ -z "$save" ] || [ -s "$save/sav.dat" ] || {
+  echo "no-tandem-check: no sav.dat in $save" >&2
+  exit 2
+}
 # shellcheck disable=SC2029 # the paths expand here on purpose
 remote() { ssh "$host" "$@"; }
 # What follows writes there without tools/instance.sh: an instance it made,
@@ -122,7 +130,11 @@ read_v() {
         echo "no-tandem-check: FAIL: $1: $(wc -l <"$out/$1.txt") lines read, $lines said" >&2
         exit 1
       }
-      echo "  $1: $lines lines; $(grep '^carry\|^foods' "$out/$1.txt" | paste -sd' ')"
+      if [ -n "${EXPECT:-}" ] && ! grep -qE -- "$EXPECT" "$out/$1.txt"; then
+        echo "no-tandem-check: FAIL: $1: no line '$EXPECT'; $(grep '^ride' "$out/$1.txt")" >&2
+        exit 1
+      fi
+      echo "  $1: $lines lines; $(grep '^ride' "$out/$1.txt"); $(grep '^carry\|^foods' "$out/$1.txt" | paste -sd' ')"
       return 0
     fi
     sleep 2
@@ -139,7 +151,12 @@ restore_saves
 trap clean EXIT
 keep_saves
 
-if [ "${SKIP_SCENARIO:-0}" != 1 ]; then
+if [ -n "$save" ]; then
+  echo "== 1. the save $save"
+  # (Its own are whole in $kept: nothing goes before that is seen.)
+  remote "[ -d '$kept' ] && find '$saves' -mindepth 1 -maxdepth 1 -type d -name '*Save-*' -exec rm -rf {} + && mkdir '$saves/$(basename "$save")'"
+  scp -q "$save"/* "$host:$saves/$(basename "$save")/"
+elif [ "${SKIP_SCENARIO:-0}" != 1 ]; then
   echo "== 1. a session's gains, given at home and saved"
   tools/scenario.sh hostworld-saved-home | tee "$out/scenario.txt"
   grep -q 'PASS' "$out/scenario.txt" || {
