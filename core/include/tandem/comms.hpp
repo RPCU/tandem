@@ -82,20 +82,33 @@ private:
 // What a receiver changes on screen: show a mark (new), hide one (withdrawn,
 // expired, replaced, its sender gone). A replacement is a Hide then a Show.
 struct Change {
-  enum class Kind { Show, Hide };
+  enum class Kind { Show, Hide, Answer };
   Kind kind{};
   proto::Mark mark;
+  // Answer: who answered `mark` last (none: nobody any more).
+  proto::PlayerId by{};
+  // Show: a mark known already, on its own again: no sound.
+  bool quiet{};
 };
 
 // A receiver's marks on show. A sender's team target (MarkKind::Target)
 // replaces its last one and is not counted in its kMarksPerPlayer; pings and
 // team targets never replace each other.
+//
+// An answer: a player who pings what another player's mark shows (SameThing)
+// says "on it". Their ping is not a second mark but a word on the first one,
+// until they take it back; pressed twice it is a danger, a mark of its own.
+// The first mark gone, theirs shows for what is left of it. A receiver's
+// rule: a game without it shows both marks, and nothing on the wire differs.
 class Board {
 public:
+  // Two pings of one thing this close crossed on the way: nobody looks, aims
+  // and answers a ping so soon after seeing it.
+  static constexpr std::uint64_t kCrossingUs = 400'000;
   std::vector<Change> Add(const proto::Mark &mark, std::uint64_t nowUs);
   std::vector<Change> Expire(std::uint64_t nowUs);
   // Its sender left (or vanished), or the session ended.
-  std::vector<Change> Forget(proto::PlayerId player);
+  std::vector<Change> Forget(proto::PlayerId player, std::uint64_t nowUs);
   std::vector<Change> Clear();
   std::size_t Size() const { return m_shown.size(); }
 
@@ -103,8 +116,15 @@ private:
   struct Shown {
     proto::Mark mark;
     std::uint64_t sinceUs{}, untilUs{};
+    std::vector<Shown> answers; // the others' pings of it, the last one last
   };
-  std::vector<Shown> m_shown;
+  using Marks = std::vector<Shown>;
+  Marks::iterator Hide(Marks::iterator it, std::vector<Change> &out, Marks &orphans);
+  // `from`'s answers off (its mark `id` alone, or every one).
+  void DropAnswers(proto::PlayerId from, std::optional<std::uint32_t> id, std::vector<Change> &out);
+  // Answers whose mark went: shown for what is left of them.
+  void Release(Marks orphans, std::uint64_t nowUs, std::vector<Change> &out);
+  Marks m_shown;
 };
 
 // Whom a link consent lets in (null: no consent given).
@@ -305,6 +325,19 @@ private:
   std::map<Key, std::uint64_t> m_lastAction;
 };
 
+// ---- The ping key's hint, once (Tips.reds) ----
+
+// Nobody finds the key alone. Shown the first quiet moment beside a partner
+// (kTipReach, kTipCalm s of calm), for kTipFor s; pressed or shown to its
+// end, it is seen for good. Something louder (a fight, a scene) takes it off
+// and it comes back at the next quiet moment.
+inline constexpr float kTipReach = 30.f, kTipCalm = 3.f, kTipFor = 12.f;
+enum class Tip : std::uint8_t { Keep = 0, Show = 1, Hide = 2, Seen = 3 };
+// `owed`: not seen yet, pings on; `calm`: no fight, scene, menu or offer, a
+// partner up within kTipReach; `pressed`: the key, since the last ask;
+// `since`: when it showed, or when the calm began.
+Tip TipStep(bool owed, bool shown, bool calm, bool pressed, float now, float since);
+
 // A waypoint worth sending again: another kind, or moved more than 1 m.
 bool Moved(const proto::Waypoint &a, const proto::Waypoint &b);
 // ---- The phone's call to a partner, a link's change (Comms.reds acts on
@@ -330,6 +363,18 @@ const char *CallWhat(LinkState state);
 // (Phone-Cancelled), 2 our request sent with link = auto (Comms-LinkSent;
 // LinkChanged says it for the others), 0 nothing.
 std::int32_t CallNotice(bool done, LinkState state, LinkSetting setting);
+
+// The ping key pressed on a partner's V or car (Comms.reds PressOnPartner).
+// It never ends a link (the user, 2026-12-23): a partner crosses the
+// crosshair of whoever pings an enemy in a fight, and the shared scans and
+// party bars went with that press. Hanging up is the phone's.
+enum class PartnerPress : std::uint8_t {
+  Ping = 0,     // linked: the press pings, there, as anywhere else
+  Call = 1,     // the phone's call: ask, ask again, or accept theirs
+  LinksOff = 2, // told that links are off
+  Asked = 3,    // our call still rings there: told so, not taken back
+};
+PartnerPress PressOnPartner(LinkSetting setting, LinkState state, bool ringing);
 
 // A link with a player changed (Comms.reds LinkChanged): gone from the
 // session; linked; the link broken; a new request of theirs (not the

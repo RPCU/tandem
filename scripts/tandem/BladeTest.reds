@@ -11,8 +11,9 @@
 //                         stamina, the melee state (block, deflect), time
 //                         dilation
 //   test arms RECORD      arm cyberware (Items.MantisBlades, Items.StrongArms,
-//                         Items.NanoWires) installed in the arms' slot, as a
-//                         build installs it (EquipRequest), then drawn
+//                         Items.NanoWires, Items.ProjectileLauncher) installed
+//                         in the arms' slot, as a build installs it
+//                         (EquipRequest), then drawn
 //   test arms holster     our V's weapon put away (the arms' holstered look)
 //   test arms report      the arms' slot, the weapon in our right hand and
 //                         its item type, the melee state

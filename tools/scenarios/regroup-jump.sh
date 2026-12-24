@@ -10,12 +10,14 @@ expect_peer 'in the session: player [0-9]+' 13
 # 300 m up and back (god on: the fall is long). A test's teleport is ours:
 # nothing offered.
 cmd god on
+# no ground: 300 m up on purpose, clear of the streets
 cmd teleport -915 1879.5 336.3
 pause 2 # settle: the jump up applied before the one home (V falls there: no settle line)
 cmd teleport home
 pause 4 # settle: both test teleports seen by the travel watch, which must offer nothing
 reject 'travel: our V was taken'
 # The same, as a quest's teleport would: the others are offered to join.
+# no ground: 300 m up on purpose, clear of the streets
 cmd regroup jump -915 1879.5 336.3
 expect 'travel: our V was taken [0-9]+ m with no travel of ours' 10
 expect 'travel: offered everyone to join us \(offer [0-9]+, reason 3\)' 10

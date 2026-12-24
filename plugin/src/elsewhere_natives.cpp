@@ -83,6 +83,11 @@ struct TandemAway : Red::IScriptable {
                   body.position.x, body.position.y, body.position.z,
                   elsewhere::kTeleportUs / 1'000'000);
     }
+    // The host's V put far away by a quest: hits and uploads on their way
+    // from guests aimed at the place it left (consistency.md, Epochs).
+    if (body.unsaidJump && runtime.ChosenRole() == Config::Role::Host &&
+        runtime.You() != proto::kNoPlayer)
+      runtime.RequestEpoch(proto::kEpochMoved);
     if (body.releasePose) {
       runtime.ReleaseLocalPose();
       log::Info("elsewhere: back with our body");
