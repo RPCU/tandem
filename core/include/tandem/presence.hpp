@@ -163,6 +163,24 @@ private:
   std::uint64_t m_atUs{};
 };
 
+// Our V behind a loading screen, for the others (kPresenceLoading): the net
+// thread's, as our scripts stand still there. A screen shorter than kLoadingFor
+// is not worth a word; what our game says meanwhile carries the bit, and the
+// screen gone, what it said last goes again without it.
+class LoadingMark {
+public:
+  static constexpr std::uint64_t kLoadingFor = 1'000'000;
+  // One pass of the net thread: what our game said since the last one, and
+  // whether its loading screen shows. What to send, if anything.
+  std::optional<proto::Presence> Step(std::optional<proto::Presence> fromGame, bool loading,
+                                      std::uint64_t nowUs);
+
+private:
+  std::optional<proto::Presence> m_last; // as our game said it
+  std::uint64_t m_sinceUs{};             // 0: no loading screen
+  bool m_said{};
+};
+
 // ---- the party HUD ----
 
 // What the partner's entry says, one thing at a time (the most important).
@@ -174,14 +192,17 @@ enum class Status : std::uint8_t {
   Scene = 4,     // in a cinematic scene
   Menu = 5,      // in the pause menu or another full-screen menu
   Remote = 6,    // looking through a camera, at a turret, driving a car remotely
+  Silent = 7,    // nothing comes from its game (Endpoint::SilentPlayers): it stands still
+  Loading = 8,   // behind a loading screen (kPresenceLoading)
 };
 const char *NameOf(Status status);
 
 // `tier` is StoryState::tier (GameplayTier 1..5: 3 and up are scenes that
 // take the controls), `storyFlags` its flags; `remote`: its Activity is a
-// remote view (proto::ActivityKind::Remote).
+// remote view (proto::ActivityKind::Remote); `silent`: nothing comes from its
+// game, said over all but down and out (what it last said may be over).
 Status StatusOf(proto::Life life, proto::Place place, std::uint8_t tier, std::uint8_t storyFlags,
-                bool paused, std::uint8_t presenceFlags, bool remote = false);
+                bool paused, std::uint8_t presenceFlags, bool remote = false, bool silent = false);
 
 // Where the partner is from our camera: how far, and which way when the
 // camera does not see them.
@@ -239,10 +260,10 @@ struct PlateLook {
 PlateLook NameplateLookOf(float distance, Nameplates mode);
 
 // The sign over a partner who stands there without playing: in a menu
-// (the pause menu, the inventory, the map…) or looking through a remote
-// view. It shows up close whatever tandem.ini `nameplates` says (a V that
-// does not move when walked up to says why), fading as the near nameplate
-// does: its opacity, 0 for every other status.
+// (the pause menu, the inventory, the map…), looking through a remote
+// view, or silent (nothing comes from its game). It shows up close whatever tandem.ini `nameplates`
+// says (a V that does not move when walked up to says why), fading as the near nameplate does: its
+// opacity, 0 for every other status.
 float StandingSignOpacity(Status status, float distance);
 
 // A partner seated in a car shows neither nameplate nor sign while it sits in
@@ -250,6 +271,18 @@ float StandingSignOpacity(Status status, float distance);
 // and the party list name it already, as the game shows no plate over its own
 // companions in a car. Beyond (nameplates `always`) its plate hangs on the car.
 bool SeatedPlateHidden(bool seated, bool inOurCar, float distance);
+
+// The world marker over a partner (its icon, name and distance) is not drawn
+// while its nameplate shows, which has them all, nor over a V on foot in the
+// frame nearer than kMarkerFace: up close it sat on the face.
+inline constexpr float kMarkerFace = 5.f;
+bool MarkerHidden(bool plate, bool seated, bool inFrame, float distance);
+
+// Where the nameplate of a V on foot hangs: kPlateOverHead above its head,
+// whatever its pose (lying, crouched, on a ledge); a head not read (or read
+// out of any body's reach): kPlateOverFeet above its feet.
+inline constexpr float kPlateOverHead = 0.3f, kPlateOverFeet = 2.f;
+proto::Vec3 PlatePoint(const proto::Vec3 &feet, const proto::Vec3 &head, bool headKnown);
 
 // ---- a puppet that is hit ----
 

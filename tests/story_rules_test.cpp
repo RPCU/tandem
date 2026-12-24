@@ -309,6 +309,17 @@ TEST_CASE("story rules: a guest's pin for the host's") {
   CHECK(story::PinFor(true, 40.f) == story::kPinOnProxy);
   CHECK(story::PinFor(true, -1.f) == story::kPinOnProxy);
   CHECK(story::PinFor(false, -1.f) == story::kPinAtPlace);
+
+  // A pin the game dropped is asked for again, not in the moment before the
+  // game takes it, nor for ever.
+  CHECK_FALSE(story::PinLost(false, 0.5f, 0));
+  CHECK(story::PinLost(false, 1.5f, 0));
+  CHECK_FALSE(story::PinLost(true, 1.5f, 0));
+  CHECK_FALSE(story::PinLost(false, 1.5f, 1));
+  CHECK(story::PinLost(false, 2.5f, 1));
+  CHECK_FALSE(story::PinLost(false, 15.f, story::kPinAgain - 1));
+  CHECK(story::PinLost(false, 17.f, story::kPinAgain - 1));
+  CHECK_FALSE(story::PinLost(false, 1000.f, story::kPinAgain));
 }
 
 TEST_CASE("story rules: our own fast travel locks and a join of another player") {

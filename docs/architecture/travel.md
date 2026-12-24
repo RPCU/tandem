@@ -75,7 +75,9 @@ workspot`). Teleported from the seat, V landed still in its workspot
   (`tools/game.sh cmd regroup jump X Y Z`: such a teleport). **A guest that
   stood beside the host** (grouped, within 40 m in the last 8 s:
   `NoteBeside`) is not asked: it goes along at once (`TakenAlong`, the
-  user's rule of 2026-11-21: shared play resumes with no prompt), the
+  user's rule of 2026-11-21: shared play resumes with no prompt; once
+  there, one line says why, "The story took NAME elsewhere, and you with
+  them", 2026-12-24, not run: scenario `pair-along-line`), the
   join's usual way with every move behind the fast travel's loading
   screen, any hop over 4 m too (2026-11-27: no black of our own,
   `Curtain.reds`, before it any more); the game's fast
@@ -158,7 +160,8 @@ ground came (health H % then, H % now)`, health read at the first
   - **Found once fallen through** (V fell before the collision came: more
     than 2.5 m under the spot, or 0.1 m under the ground found, a floor at
     the spot's level found while V was 0.1 to 2.5 m under it having ended
-    the guard with V falling on under it, the C++ review 2026-12-23): put
+    the guard with V falling on under it, the C++ review 2026-12-23; falling
+    less than 0.1 m under it, traced again the next tick, CI 2026-12-24): put
     back on the spot once (`landing: our V fell to Z under the spot of WHY
 before the ground streamed in: put back on it`), over once it is seen
     there, above that ground; a fall of more than 45 m again is `landing lost`.
