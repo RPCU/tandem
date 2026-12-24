@@ -91,6 +91,10 @@ public class TandemPuppet {
   public let seatMoveUntil: Float;
   public let seatMoveCar: EntityID;
   public let seatMoveSlot: CName;
+  // On the back of a bike (TandemPillion.DriveHold): it holds its rider, or
+  // rests its hands on its thighs when `pillionRider` is false.
+  public let pillionHolds: Bool;
+  public let pillionRider: Bool;
   public let seatMoveOut: Bool;
   public let seatFromFoot: Bool;
   public let hardExitAt: Float;
@@ -184,6 +188,25 @@ public class TandemSystem extends ScriptableSystem {
   private let m_lastPosition: Vector4;
   private let m_haveLast: Bool;
   public let m_probe: ref<TandemProbe>;
+  // Our V on the back of a bike (TandemPillion.DriveOwn).
+  public let m_pillionHolds: Bool;
+  public let m_pillionRider: Bool;
+  public let m_pillionUnarmed: Bool;
+  public let m_pillionPosed: Bool;
+  // When it began to get on (0: on nobody's), and that it has sat there.
+  public let m_pillionOnAt: Float;
+  public let m_pillionSat: Bool;
+  // When its picture there is said (0: it does not sit yet, -1: said).
+  public let m_pillionEyesAt: Float;
+  // (test, PillionTest.reds) the bike beside our V.
+  public let m_pillionTestBike: EntityID;
+  // The bikes given a back seat (TandemPillion.Give), those that could
+  // not take it, how often a seat could not be taken back, and the last body
+  // there that is no player's.
+  public let m_pillionBikes: array<EntityID>;
+  public let m_pillionRefused: array<EntityID>;
+  public let m_pillionTries: Int32;
+  public let m_pillionStranger: EntityID;
   public let m_bodies: ref<TandemBodies>;
   public let m_joins: array<ref<TandemJoin>>;
   // The players away, their places kept (session.md, "Away"): named when
@@ -644,6 +667,7 @@ public class TandemSystem extends ScriptableSystem {
     ArrayClear(this.m_refusedDrivers);
     this.m_bodies = new TandemBodies();
     this.m_bodies.Start(this.GetGameInstance());
+    TandemPillion.SessionStarts(this);
     this.m_world = new TandemWorld();
     this.m_world.Start(this.GetGameInstance());
     this.m_pause = new TandemPause();
@@ -749,6 +773,7 @@ public class TandemSystem extends ScriptableSystem {
     // The thread probe's findings of this session, in the log.
     TandemNative.ThreadsReport();
     TandemNative.PoseSource(null);
+    TandemPillion.Forget(this);
     // Guest: every device the session changed, back as our own save had it
     // (before the plugin stops: nothing of this goes to anyone).
     let devices = TandemDevices.Get(this.GetGameInstance());
@@ -762,6 +787,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_travel.WorldStill("");
     }
     this.RemoveAllPuppets();
+    TandemPillion.TakeBack(this, worldStays);
     this.ForgetCarOwners();
     this.EndStreet();
     // The street's proxies someone sat in, kept for reuse until now: ours to
@@ -1389,6 +1415,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     if !this.m_inGame {
       TandemNative.PoseSource(null);
+      TandemPillion.Forget(this);
     }
   }
 
@@ -1901,6 +1928,8 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_bodies) {
       this.m_bodies.Tick();
     }
+    TandemPillion.DriveSeats(this);
+    TandemPillion.DriveOwn(this);
     TandemNative.PerfMark(8);
     this.HandleEvents();
     this.SpawnJoined();

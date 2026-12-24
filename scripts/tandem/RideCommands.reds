@@ -40,6 +40,35 @@ public abstract class TandemRideCommands {
       }
       return true;
     }
+    if StrBeginsWith(command, "vehicle pillion arms ") {
+      // (test) our V's arms behind a rider: hold (the rider), clip (the
+      // game's, for handlebars), hide (not drawn).
+      let how = StrAfterLast(command, " ");
+      TandemBody.PoseOwnBehindArms(Equals(how, "clip") ? 1 : Equals(how, "hide") ? 2 : 0);
+      TandemNative.Log(s"vehicle pillion arms: \(how)");
+      return true;
+    }
+    if StrBeginsWith(command, "vehicle pillion solo ") {
+      TandemPillionTest.Solo(system, StrAfterFirst(command, "vehicle pillion solo "));
+      return true;
+    }
+    if Equals(command, "vehicle pillion eyes") {
+      // (test) where the picture is taken from now, and what is wrong with it.
+      TandemPillion.SayEyes(system, GetPlayer(system.GetGameInstance()), "now");
+      return true;
+    }
+    if Equals(command, "vehicle pillion gone") {
+      TandemPillionTest.Gone(system);
+      return true;
+    }
+    if Equals(command, "vehicle pillion save") {
+      TandemPillion.Save(system);
+      return true;
+    }
+    if Equals(command, "vehicle pillion") {
+      TandemPillion.Board(system);
+      return true;
+    }
     if Equals(command, "lights") {
       // (test, Lights.reds) the traffic lights: ours said, our area owner's
       // followed, and the colour of each within 60 m.
