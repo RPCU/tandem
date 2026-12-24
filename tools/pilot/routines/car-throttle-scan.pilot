@@ -1,0 +1,13 @@
+# Our V at the wheel on the throttle, the scanner held on the way
+# (pair-driver-scan): what the scanner says twice, then the brakes.
+limit 60
+sim npc hostile 0 12
+stick left 0 1 3
+hold lb
+stick left 0 1 1.5
+cmd test query scan
+stick left 0 1 4
+cmd test query scan
+release lb
+stick left 0 -1 2
+optional until speed < 1 timeout 10
