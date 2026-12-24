@@ -104,6 +104,9 @@ public native class TandemWorldOverlay extends IScriptable {
   // raises for good (gamedataStatType), as it reads.
   public static native func SnapVehicle(which: Int32, vehicle: TweakDBID) -> Void
   public static native func SnapBoost(which: Int32, stat: Int32, value: Float) -> Void
+  // How many of a kind V used for good, counted (UsedForGood.reds: 0 carry
+  // shards, 1 to 3 the permanent foods, health, stamina, memory).
+  public static native func SnapUsed(which: Int32, kind: Int32, count: Int32) -> Void
   // `slot`: "AREA INDEX".
   public static native func SnapSlot(which: Int32, slot: String, record: TweakDBID, seed: Uint32) -> Void
   public static native func SnapPerk(which: Int32, name: String, level: Int32) -> Void
@@ -200,4 +203,9 @@ public native class TandemWorldOverlay extends IScriptable {
   public static native func FixBoostCount() -> Int32
   public static native func FixBoostStat(index: Int32) -> Int32
   public static native func FixBoostValue(index: Int32) -> Float
+  // How many of a kind to use for V; a food's step from the save's counter:
+  // the index of its list, and the counter after it (`steps`: the list's size).
+  public static native func FixUsed(kind: Int32) -> Int32
+  public static native func FoodIndex(counter: Int32, steps: Int32) -> Int32
+  public static native func FoodCounter(counter: Int32, steps: Int32) -> Int32
 }
