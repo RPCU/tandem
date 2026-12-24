@@ -112,6 +112,8 @@ public class TandemLedger {
   private let m_keptOwn: array<EntityID>;
   private let m_keptBody: array<wref<ScriptedPuppet>>;
   private let m_laid: Int32;
+  // (test) The people `ledger group` counted last.
+  private let m_group: EntityID;
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
@@ -503,9 +505,11 @@ public class TandemLedger {
   // (test, "ledger group" | "ledger group kill") the nearest people of our
   // own world within 60 m that one community entry posts together: how many
   // of them stand here alive, are kept out of sight, and lie dead; kill: the
-  // nearest of them dies first, by nobody (scenario ledger-group).
+  // nearest of them dies first, by nobody (scenario ledger-group). "ledger
+  // group again": the same ones as last time, whoever is nearest now (another
+  // group was, once those ran from the kill: niwaki-plaza, 2026-12-24).
   // script logic: a count of what stands in the engine's world, for a test.
-  private func Group(player: ref<PlayerPuppet>, npcs: ref<TandemNpcs>, kill: Bool) -> Void {
+  private func Group(player: ref<PlayerPuppet>, npcs: ref<TandemNpcs>, kill: Bool, again: Bool) -> Void {
     let here = player.GetWorldPosition();
     let bodies: array<ref<NPCPuppet>>;
     for body in player.GetNPCsAroundObject(60.0) {
@@ -517,7 +521,7 @@ public class TandemLedger {
     let bestAt = 61.0;
     for body in bodies {
       let far = Vector4.Distance(here, body.GetWorldPosition());
-      if far < bestAt && this.InGroup(bodies, body) > 1 {
+      if far < bestAt && (again ? TandemPlaced.IdOf(body) == this.m_group : this.InGroup(bodies, body) > 1) {
         best = body;
         bestAt = far;
       }
@@ -530,6 +534,7 @@ public class TandemLedger {
       best.Kill(null, false, false);
     }
     let entry = TandemPlaced.IdOf(best);
+    this.m_group = entry;
     let alive = 0;
     let out = 0;
     let dead = 0;
@@ -573,7 +578,7 @@ public class TandemLedger {
       return;
     }
     if StrContains(command, "group") {
-      this.Group(player, npcs, StrContains(command, "kill"));
+      this.Group(player, npcs, StrContains(command, "kill"), StrContains(command, "again"));
       return;
     }
     let here = player.GetWorldPosition();
