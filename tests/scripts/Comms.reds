@@ -356,11 +356,6 @@ public class TandemVmTestNetworkPulse {
 }
 
 @addMethod(TandemComms)
-public func VmTestYou(you: Uint32) -> Void {
-  this.m_you = you;
-}
-
-@addMethod(TandemComms)
 public func VmTestPulse(device: EntityID) -> Void {
   this.SayPulse(device, "test");
 }
