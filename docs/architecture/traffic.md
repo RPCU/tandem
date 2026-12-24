@@ -747,11 +747,17 @@ from that moment: `NpcSeat` out, then its states as for any NPC.
   A body that stops being a proxy has its own life back: retired (its
   vehicle gone, the session over: a placed car of our own world, a body
   kept for reuse) or taken by a player (its car from then on,
-  `Wheels.reds`). A body kept for reuse keeps its "someone sat in it" mark
-  through the reuse (never deleted in a session, engine `vehicles.md`
-  §13.101), and one with anyone mounted in it is kept. At the session's
-  end such bodies are left over and go once settled and out of sight
-  ("Left over", below). At the session's end a car of ours
+  `Wheels.reds`). A body someone sat in is never deleted at once when its
+  vehicle is dropped (a car deleted with somebody in it or 0.3 s after
+  froze the game, engine `vehicles.md` §13.101, §13.416): it is left over,
+  in the session too, and goes once settled and out of sight ("Left over",
+  below). Until it is handed to that removal, the next vehicle of its
+  record and look takes it (`TandemTraffic.Reuse`), its "someone sat in
+  it" mark kept; never with a player in it. One
+  our V gets into is V's car and stays. Kept until the session's end
+  instead, as before 2026-12-24, one stood across a road 36 minutes on the
+  host's screen alone, its game and its guest long gone (a hearse, 16777494,
+  seathack). At the session's end a car of ours
   stopped for a partner on foot drives on, and every body the session held
   kinematic gets its physics back (`TandemVehicleMoves.TickHeld`).
 - At zero the owner's vehicle explodes the game's way. On the others the
@@ -771,9 +777,10 @@ from that moment: `NpcSeat` out, then its states as for any NPC.
 
 ## Left over
 
-A body of ours someone sat in outlives its session: a partner's car copy
-its puppet drove or rode in (a summoned car's old copy too, `garage.md`),
-a street proxy kept for reuse because someone sat in it. So does a car of
+A body of ours someone sat in outlives its session (a partner's car copy
+its puppet drove or rode in, a summoned car's old copy too, `garage.md`)
+or its vehicle (a street proxy, from the moment it is no longer shared:
+`TandemLeftovers.AddSpare`). So does a car of
 ours on a body we spawned (a proxy handed over to us, or inherited from a
 player that left or timed out, `TandemTraffic.LeaveSpawned`) once it
 leaves our street: out of everyone's reach (at once with nobody left to
@@ -785,13 +792,15 @@ of five joins in one world, while its ridden cars went from 10 to 2
 (pair-partner-riders). Not a car a player took or claimed, nor a quest's.
 `street leave untracked` leaves over the ones an older build left. Built
 2026-12-20 (`scripts/tandem/Leftovers.reds`, not run in game): at the
-session's end the street's kept bodies (`TandemTraffic.TakeRetired`) and,
-from the tick out of a session, the parked copies (`LeaveParked`, a
+session's end the street's proxies someone sat in and, from the tick out of
+a session, the parked copies (`LeaveParked`, a
 leaving puppet's car parked a few frames after its body went) are ours to
 remove. Each goes the way the game lets a parked car it no longer needs
 go, once (`traffic::LeftoverStep`, in this order):
 
-- nobody in it by any account: a remote player's puppet seated, our V, the
+- nobody in it by any account: a remote player's puppet seated or on its way
+  in, our V (its state machine still seated too, `TandemAboard.Anyone`, or
+  driving it from afar), the
   vehicle's own count, a mount in any of its seats, a stale one whose body
   is gone included;
 - no leaving player's body still there;
@@ -805,7 +814,8 @@ go, once (`traffic::LeftoverStep`, in this order):
 A shared car announced again where one stands (a guest that left and came
 back: the street's record shared once more) takes it back as its proxy
 body: same record, within 5 m of where its owner says the car stands, not
-handed to the removal yet (`TandemLeftovers.TakeBack`,
+handed to the removal yet, nor a spare of this session, `Reuse`'s
+(`TandemLeftovers.TakeBack`,
 `TandemTraffic.Reclaim`, as the spawn and the body check ask). Left on the
 list, it stood in its own way: the proxy's spawn waits while a body of our
 world stands within 5 m (`OwnNear`), and a leftover goes only out of our
