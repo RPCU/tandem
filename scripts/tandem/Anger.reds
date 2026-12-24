@@ -329,8 +329,11 @@ public class TandemAnger {
 
   // An NPC of ours given to another game: which of the Vs it is hostile to
   // (`hostile`, index i: player i + 1) were only drawn in, a bit each. They
-  // are the new owner's to let go of.
-  public func HandedOut(npc: EntityID, hostile: array<Bool>) -> Int32 {
+  // are the new owner's to let go of. The deeds since the last scan first:
+  // one drawn in that hit it just now did it.
+  public func HandedOut(npc: EntityID, hostile: array<Bool>, you: Uint32) -> Int32 {
+    this.Take(you);
+    this.OwnDeeds(you);
     let drawnIn: array<Bool>;
     let p = 1u;
     for against in hostile {
@@ -359,7 +362,7 @@ public class TandemAnger {
       let theirs = IsDefined(v) ? v.GetAttitudeAgent() : null;
       if IsDefined(theirs) {
         let hostile = Equals(agent.GetAttitudeTowards(theirs), EAIAttitude.AIA_Hostile);
-        let step = TandemNpcRules.AngerHanded(hostile, TandemNpcRules.HostileTo(event.drawnIn, p), (event.flags & 8) != 0, IsDefined(this.DeedOf(group, p)), EnumInt(system.GetAttitudeRelation(group, theirs.GetAttitudeGroup())));
+        let step = TandemNpcRules.AngerHanded(hostile, TandemNpcRules.HostileTo(event.hostileTo, p), TandemNpcRules.HostileTo(event.drawnIn, p), (event.flags & 8) != 0, IsDefined(this.DeedOf(group, p)), EnumInt(system.GetAttitudeRelation(group, theirs.GetAttitudeGroup())));
         if step == 1 {
           this.Draw(now, npc.GetEntityID(), v.GetEntityID(), p);
         } else if step == 2 {

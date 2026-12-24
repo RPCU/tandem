@@ -723,7 +723,8 @@ any attitude (`NpcAttitude`): no message of its own.
   the new one lets go of them by the same rule and takes the rest for the
   ones who did it (`npcs::AngerHanded`). When its owner left, nobody can say:
   all are let go of once it calms, but for one whose deed this game saw, and
-  a gang that is V's enemy by its group.
+  a gang that is V's enemy by its group. (That deed may be an old one,
+  against others of the gang: that V stays fought.)
 - **Known limits.** Cameras and turrets of an angered zone
   are not covered. A quest's behaviour that uses the first call on an NPC
   no quest marks counts as a deed; and a deed lasts the session, so a later

@@ -299,10 +299,12 @@ Anger AngerFor(bool drawn, bool culprit, bool fightGoesOn, std::int32_t attitude
   return attitude == 1 ? Anger::DrawIn : Anger::None;
 }
 
-Handed AngerHanded(bool hostile, bool drawnIn, bool unsaid, bool deed, std::int32_t table) {
+Handed AngerHanded(bool hostile, bool said, bool drawnIn, bool unsaid, bool deed,
+                   std::int32_t table) {
   if (!hostile || table == 2)
     return Handed::None;
-  return drawnIn || (unsaid && !deed) ? Handed::Drawn : Handed::Deed;
+  const bool did = unsaid ? deed : said && !drawnIn;
+  return did ? Handed::Deed : Handed::Drawn;
 }
 
 bool EffectDropped(bool dead, bool relicMark, bool ownMarker, bool valid) {

@@ -196,9 +196,10 @@ struct TandemNpcRules : Red::IScriptable {
         npcs::AngerFor(drawn, culprit, fightGoesOn, attitude, toNpc, toCulprit));
   }
   // Of one handed over: 0 nothing, 1 that V was drawn in, 2 it did it.
-  static std::int32_t AngerHanded(bool hostile, bool drawnIn, bool unsaid, bool deed,
+  static std::int32_t AngerHanded(bool hostile, bool said, bool drawnIn, bool unsaid, bool deed,
                                   std::int32_t table) {
-    return static_cast<std::int32_t>(npcs::AngerHanded(hostile, drawnIn, unsaid, deed, table));
+    return static_cast<std::int32_t>(
+        npcs::AngerHanded(hostile, said, drawnIn, unsaid, deed, table));
   }
   static bool EffectDropped(bool dead, bool relicMark, bool ownMarker, bool valid) {
     return npcs::EffectDropped(dead, relicMark, ownMarker, valid);

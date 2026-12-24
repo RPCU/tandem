@@ -21,11 +21,12 @@ public abstract class VmStubsAnger {
   }
 
   // core/src/npcs.cpp AngerHanded.
-  public static func TandemNpcRules_AngerHanded(hostile: Bool, drawnIn: Bool, unsaid: Bool, deed: Bool, table: Int32) -> Int32 {
+  public static func TandemNpcRules_AngerHanded(hostile: Bool, said: Bool, drawnIn: Bool, unsaid: Bool, deed: Bool, table: Int32) -> Int32 {
     if !hostile || table == 2 {
       return 0;
     }
-    return drawnIn || unsaid && !deed ? 1 : 2;
+    let did = unsaid ? deed : said && !drawnIn;
+    return did ? 2 : 1;
   }
 
   // Bit player - 1.
@@ -243,9 +244,10 @@ public class TandemVmTestAnger {
     scene.Provoke(1);
     scene.Step(10.0);
     let npc = scene.gang[0];
-    TandemVmEqualInt(scene.anger.HandedOut(npc.GetEntityID(), [true, true, false]), 2, "the partner was only drawn in");
+    TandemVmEqualInt(scene.anger.HandedOut(npc.GetEntityID(), [true, true, false], 1u), 2, "the partner was only drawn in");
     let event: TandemRegionEvent;
     event.flags = 0;
+    event.hostileTo = 3;
     event.drawnIn = 2;
     scene.HandIn(event);
     scene.Calm();
@@ -258,11 +260,22 @@ public class TandemVmTestAnger {
     scene.Provoke(1);
     scene.Step(10.0);
     event.flags = 24;
+    event.hostileTo = 0;
     event.drawnIn = 0;
     scene.HandIn(event);
     scene.Calm();
     scene.Step(20.0);
     TandemVmEqualStr(scene.Seen(), "1 1 1;1 1 1;", "nobody fought for good");
+    // Hostile by the hand-over itself (the V it fights), its owner said it
+    // was not: no deed.
+    scene = VmAnger.Scene();
+    scene.Provoke(2);
+    event.flags = 0;
+    event.hostileTo = 0;
+    scene.HandIn(event);
+    scene.Calm();
+    scene.Step(20.0);
+    TandemVmEqualStr(scene.Seen(), "1 1 1;1 1 1;", "let go of");
     // A gang that is everyone's enemy stays one.
     scene = VmAnger.Scene();
     scene.Provoke(1);
@@ -271,6 +284,17 @@ public class TandemVmTestAnger {
     scene.Calm();
     scene.Step(20.0);
     TandemVmEqualStr(scene.Seen(), "2 1 1;2 1 1;", "an enemy by its group: never let go of");
+    // One drawn in that hit it since the last scan did it: said so.
+    scene = VmAnger.Scene();
+    scene.Provoke(1);
+    scene.Step(10.0);
+    let system = TandemSystem.Of(GetGameInstance());
+    system.m_you = 1u;
+    system.m_npcs = new TandemNpcs();
+    let known = system.m_npcs.VmTestKnow(5u, scene.gang[0].GetEntityID());
+    known.lastHitBy = 2u;
+    known.lastHitAt = 11.0;
+    TandemVmEqualInt(scene.anger.HandedOut(scene.gang[0].GetEntityID(), [true, true, false], 1u), 0, "the partner hit it just now");
   }
 
   // The session over: what we set is undone, a deed is not.

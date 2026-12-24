@@ -4847,7 +4847,7 @@ public class TandemNpcs {
     let target = TandemNpcRules.FightTarget(fights, to);
     let hostileTo = TandemNpcRules.HostileMask(hostile);
     let anger = TandemAnger.Of(this.m_game);
-    let drawnIn = IsDefined(anger) ? anger.HandedOut(id, hostile) : 0;
+    let drawnIn = IsDefined(anger) ? anger.HandedOut(id, hostile, this.m_you) : 0;
     // Its status effects that run out (burning, poison, a stun): the ones
     // with time left, as many as a message carries.
     let effects: array<TweakDBID>;
