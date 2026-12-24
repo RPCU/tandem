@@ -27,6 +27,7 @@
 //                         is drawn (not the blackboard, which asks for one):
 //                         hidden, or "shown LEFT TOP RIGHT BOTTOM: TITLE"
 //   hour                  the game's hour of the day, 0 to 23
+//   phone open            yes: the phone's contact list is on screen
 //   stamina               our V's stamina, percent (2 decimals)
 //   dilation              yes: time dilation is on in our game (a
 //                         Sandevistan, a deflect's bullet time), else no
@@ -235,6 +236,9 @@ public class TandemTestQuery {
       }
     } else if Equals(what, "popup") {
       value = TandemTestPopup.Shown();
+    } else if Equals(what, "phone") && Equals(arg, "open") {
+      let board = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UI_ComDevice);
+      value = IsDefined(board) && board.GetBool(GetAllBlackboardDefs().UI_ComDevice.ContactsActive) ? "yes" : "no";
     } else if Equals(what, "hour") {
       value = s"\((TandemWorld.GameSeconds(game) % 86400) / 3600)";
     } else if Equals(what, "stamina") {
