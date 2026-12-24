@@ -337,14 +337,42 @@ bool SendVitals(bool sent, std::int32_t life, std::int32_t flags, std::int32_t s
                 std::int32_t sentFlags);
 // A partner's life changed: 0 no notice, 1 down, 2 out, 3 up.
 std::int32_t LifeNotice(std::int32_t was, std::int32_t life);
+// The newest pose heard of a partner, for its downed puppet.
+struct PoseSeen {
+  bool stream{}; // the pose stream is on here
+  bool heard{};  // a pose of theirs came
+  float age{};   // how long ago the newest, seconds
+  float every{}; // how far apart they come, seconds (a far partner's: less often)
+  float hips{};  // the newest one's hips, 1 standing (pose::PoseTrack::NewestHips)
+};
 // A downed (4) or out (1) puppet's outline.
 std::int32_t Outline(std::int32_t life);
 // A downed or out partner's puppet on foot, when no pose shows its owner's
-// death state here (`posesShown` false: the pose stream off): the workspot
-// it lies in instead (0: none; its poses, or its seat's death animation,
-// show it). `base\workspots\common\ground\
-// generic__lie_ground_lean_back__knockdown__01.workspot` (generic male and
-// female average sets), its path hashed as the game hashes it.
-inline constexpr std::uint64_t kDownedWorkspot = 0xdf2ff8afb6a50a0eull;
-std::uint64_t DownedPose(std::int32_t life, bool posesShown, bool seated);
+// death state here: the workspot it lies in instead (0: none; its poses, or
+// its seat's death animation, show it), so that nobody runs past a V in need
+// that stands. The stream off: at once. No pose for `kPoseMissing` (or three
+// of their intervals): after that long down. Poses that come but stay upright:
+// after `kFallFor`, for a V's fall comes in them. A pose with its hips at or under
+// `kLyingHips` is a downed one, fresh or held: theirs again. `lying`: it lies
+// in ours already, and upright poses do not raise it while they are down; out
+// of ours, theirs is upright only over `kUprightHips`, so that hips about the
+// limit do not go in and out of ours.
+// Measured in the golden traces (our own V's poses while down, 2026-12-24):
+// hips 0.13 once it lies, 0.17 at most (in a car), under 0.25 at 0.9 s of a
+// fall, 1.4 s at the latest; one session's stayed at 0.83 for the 12.8 s it
+// was down. A crouch is 0.54 to 0.57 there (40 poses), and about 0.37 when low
+// (0.35 m, docs/research/pose-streaming.md): one that sticks is no lying V.
+// `base\workspots\common\ground\
+// generic__lie_ground_lean_right__knockdown__01.workspot` (generic male and
+// female average sets), its path hashed as the game hashes it. Not its
+// sibling `..._lean_back__knockdown__01`: that one puts WorkspotStatus.Death on
+// who enters it, and the puppet lost its clothes, head and arms for good
+// (research 13.492).
+inline constexpr float kPoseMissing = 0.5f;
+inline constexpr float kFallFor = 2.f;
+inline constexpr float kLyingHips = 0.25f;
+inline constexpr float kUprightHips = 0.32f;
+inline constexpr std::uint64_t kDownedWorkspot = 0x9621e024c14d2dddull;
+std::uint64_t DownedPose(std::int32_t life, bool seated, const PoseSeen &pose, float downFor,
+                         bool lying);
 } // namespace tandem::revive

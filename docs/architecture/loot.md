@@ -109,6 +109,12 @@ shared`) stays in the guest's world. A claim's answer is waited for
   its quantity). Test command `loot vend`
   (our V buys the nearest machine's first item); scenarios `vending-can`,
   `pair-vending-can`.
+  **A partner's gun is never on the ground to take**: one their puppet lets
+  fall (the game drops a body's weapon by itself) is a copy, emptied within a
+  tick of the loot watch (`TandemLoot.PuppetGuns`). Known by the item itself,
+  record and seed, among the last eight the puppet's hands held: two players
+  often own the same gun, and a real one stays. The game's drop keeps
+  the seed (2402568572 given and fallen, `loot-puppet-gun`, 2026-12-24).
   **Not yet verified in game** (engine-knowledge §13.19): that a proxy's
   death rolls its loot and drops its weapon (a proxy whose brain went off
   before it drew its weapon may drop none), which class the drop bag is,

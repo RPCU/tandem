@@ -96,6 +96,7 @@
 {0x141faa1900ull, "Attacks.PressureWave"},
 {0x142f85b77cull, "Items.Hat_02_rich_02"},
 {0x1437fdee0cull, "BaseStatusEffect.EMP"},
+{0x143bdf1ea3ull, "WorkspotStatus.Death"},
 {0x143d764afeull, "Character.River_Ward"},
 {0x144c8f27d8ull, "AttachmentSlots.Face"},
 {0x1467f49653ull, "Districts.LagunaBend"},
