@@ -2081,7 +2081,6 @@ false)` answered V's own car at 0.52 m, and with line of sight and
   `wasSwitching` is set (a change of seats). [2.51-offline] That V's state
   was 3 until the weapon is inferred, not logged.
 
-### 13.491 An NPC's own mind mounts it again: the `MountRequest` of its behaviour tree (2026-12-24, `final.reds` 2.51 read; the log of seat-exit-in-wait on round-2, 11 exits)
 ### 13.491 An NPC's own mind mounts it again: the `MountRequest` of its behaviour tree (2026-12-24, 2.51: `root.behavior`, `root_dmm.behavior` and `vehicle.behavior` read with `tools/archive`, `final.reds`; logs of seat-exit-in-wait, 14 exits)
 
 - A puppet (an NPC) taken out by `IMountingFacility.Unmount` shortly
