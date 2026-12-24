@@ -354,9 +354,9 @@ quest sector's area exists only while its quest streams it).
 
 Appended to the protocol; no existing message changed.
 
-| Message | Channel         | From → to                      | What                                              |
-| ------- | --------------- | ------------------------------ | ------------------------------------------------- |
-| `Heat`  | Event           | each game → host → all (kept)  | that V's wanted level 0..5 and star state         |
+| Message | Channel         | From → to                                                            | What                                       |
+| ------- | --------------- | -------------------------------------------------------------------- | ------------------------------------------ |
+| `Heat`  | Event           | each game → host → all (kept)                                        | that V's wanted level 0..5 and star state  |
 | `Crime` | Event, one-shot | the game that runs the witness → the offender only, through the host | a crime of that V only that game could see |
 
 Nothing else: the units are NPCs (`NpcSpawn`…), their cars and the AV are
