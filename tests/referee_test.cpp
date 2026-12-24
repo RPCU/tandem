@@ -612,9 +612,10 @@ TEST_CASE("referee: a word said while a link was cut may be later by the cut, on
   const auto play = [&](bool cut) {
     auto host = Host();
     host.Received(2, proto::Vitals{.player = 2, .life = proto::Life::Down}, kSecond);
-    host.Received(3, proto::PlayerState{.seq = 1}, 19 * kSecond + 500'000);
+    std::uint32_t seq = 0;
+    for (auto at = 15 * kSecond; at < 20 * kSecond; at += 500'000)
+      host.Received(3, proto::PlayerState{.seq = ++seq}, at);
     host.Received(2, proto::Vitals{.player = 2, .revision = 2}, 20 * kSecond);
-    std::uint32_t seq = 1;
     for (auto at = 20 * kSecond; !cut && at < 24 * kSecond; at += 500'000)
       host.Received(3, proto::PlayerState{.seq = ++seq}, at);
     host.Received(3, proto::PlayerState{.seq = ++seq}, 24 * kSecond);
@@ -627,16 +628,17 @@ TEST_CASE("referee: a word said while a link was cut may be later by the cut, on
   auto host = Host();
   host.Received(2, proto::Vitals{.player = 2, .life = proto::Life::Down}, kSecond);
   host.Received(2, proto::Vitals{.player = 2, .revision = 2}, 2 * kSecond);
-  host.Received(3, proto::PlayerState{.seq = 1}, 2 * kSecond);
-  std::uint32_t seq = 1;
-  for (auto at = 6 * kSecond; at < 9 * kSecond; at += 500'000)
-    host.Received(3, proto::PlayerState{.seq = ++seq}, at);
-  host.Received(3, revive(3), 9 * kSecond);
+  std::uint32_t seq = 0;
+  for (auto at = 2 * kSecond; at <= 10 * kSecond; at += 500'000)
+    if (at <= 4 * kSecond || at >= 6 * kSecond)
+      host.Received(3, proto::PlayerState{.seq = ++seq}, at);
+  host.Received(3, revive(3), 10 * kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"authority.revive-not-down"});
 
   // A view we no longer look through: ours to see for as long as our word
   // on it may take, the cut on top (seed 10219).
-  const auto views = [](bool cut, std::uint64_t lastUs) {
+  enum class Link { Whole, Ours, Theirs };
+  const auto views = [](Link cut, std::uint64_t lastUs) {
     auto guest = Guest();
     guest.Sent(1, proto::Link{.player = 2, .revision = 1, .mode = proto::LinkMode::Everyone},
                kSecond);
@@ -660,16 +662,21 @@ TEST_CASE("referee: a word said while a link was cut may be later by the cut, on
     for (auto at = 10 * kSecond; at <= 20 * kSecond; at += 500'000)
       view(at);
     guest.Sent(1, proto::Activity{.player = 2}, 20 * kSecond);
-    for (auto at = 20 * kSecond + 500'000; !cut && at < 24 * kSecond; at += 500'000)
+    for (auto at = 20 * kSecond + 500'000; cut != Link::Ours && at < 24 * kSecond; at += 500'000)
       view(at);
+    if (cut == Link::Theirs) { // as the host says of it: silent for 3 s by the first word
+      guest.Received(1, proto::PlayerSilent{.player = 3, .silent = 1}, 23 * kSecond + 500'000);
+      guest.Received(1, proto::PlayerSilent{.player = 3, .silent = 0}, 23 * kSecond + 900'000);
+    }
     for (auto at = 24 * kSecond; at <= lastUs; at += 500'000)
       view(at);
     const auto rules = Rules(guest);
     return std::set<std::string>(rules.begin(), rules.end());
   };
-  CHECK(views(true, 25 * kSecond + 500'000).empty());
-  CHECK(views(false, 25 * kSecond + 500'000) == std::set<std::string>{"optics.unwatched"});
-  CHECK(views(true, 27 * kSecond) == std::set<std::string>{"optics.unwatched"});
+  CHECK(views(Link::Ours, 25 * kSecond + 500'000).empty());
+  CHECK(views(Link::Theirs, 25 * kSecond + 500'000).empty());
+  CHECK(views(Link::Whole, 25 * kSecond + 500'000) == std::set<std::string>{"optics.unwatched"});
+  CHECK(views(Link::Ours, 28 * kSecond) == std::set<std::string>{"optics.unwatched"});
 }
 
 TEST_CASE("referee: a revive crosses the host's word that a V that lay down left") {

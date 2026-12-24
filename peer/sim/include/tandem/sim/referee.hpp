@@ -335,13 +335,16 @@ private:
   // came may have vanished with its cast unsent (a reliable word is never
   // resent once its game is gone).
   std::map<proto::PlayerId, std::uint64_t> m_heardUs;
-  // The last time nothing came from one for over a second: how long, until
-  // when. A word said meanwhile is later by as much (CutUs).
+  // The last time a game that spoke steadily was not heard for over a second,
+  // its link cut: how long, until when. A word said meanwhile is later by as much (LagUs).
   struct Cut {
     std::uint64_t lastedUs{}, overUs{};
   };
   std::map<proto::PlayerId, Cut> m_cuts;
-  std::uint64_t CutUs(proto::PlayerId from) const;
+  std::map<proto::PlayerId, std::uint32_t> m_steady;   // its states without such a gap
+  std::map<proto::PlayerId, std::uint64_t> m_silentUs; // PlayerSilent, not heard again yet
+  std::uint64_t CutUs() const;
+  std::uint64_t LagUs() const;
   std::map<TypeAndPlayer, std::pair<std::vector<std::byte>, std::uint64_t>> m_lastOneShot;
   // World items: who took each stack.
   std::map<proto::WorldItemId, std::vector<proto::PlayerId>> m_items;
