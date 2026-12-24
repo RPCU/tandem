@@ -280,9 +280,11 @@ proto::NpcId PlacedHolder(std::uint64_t entity, proto::NpcId npc,
 }
 
 std::uint64_t PlacedMember(std::uint64_t entry, const std::vector<std::uint64_t> &taken,
-                           proto::NpcId npc) {
+                           proto::NpcId npc, bool alone) {
   if (entry == 0 || npc == 0)
     return 0;
+  if (alone && std::ranges::find(taken, entry) == taken.end())
+    return entry;
   const std::uint64_t share = std::uint64_t{npc >> kNpcCounterBits} * kMembersEach;
   for (std::uint64_t i = 0; i < kMembersEach; ++i) {
     const std::uint64_t member = entry + share + (CounterOf(npc) + i) % kMembersEach;

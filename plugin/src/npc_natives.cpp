@@ -225,6 +225,8 @@ struct TandemNpcRules : Red::IScriptable {
   static bool TwinCandidate(bool dead, bool down, bool managed) {
     return npcs::TwinCandidate(dead, down, managed);
   }
+  static bool StandInWaits(float ours) { return npcs::StandInWaits(ours); }
+  static bool StandInHere(float since) { return npcs::StandInHere(since); }
   static bool OneTooMany(std::int32_t standIns, std::int32_t ours) {
     return npcs::OneTooMany(standIns, ours);
   }
@@ -414,6 +416,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(TwinDue);
   RTTI_METHOD(TwinCandidate);
   RTTI_METHOD(OneTooMany);
+  RTTI_METHOD(StandInWaits);
+  RTTI_METHOD(StandInHere);
   RTTI_METHOD(Lendable);
   RTTI_METHOD(Lend);
   RTTI_METHOD(ControllerDue);

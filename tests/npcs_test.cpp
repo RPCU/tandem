@@ -603,6 +603,14 @@ TEST_CASE("npcs: a spawn is shown unless its proxy exists, we run it, or it is b
   CHECK_FALSE(npcs::OneTooMany(2, 2));
   CHECK(npcs::OneTooMany(3, 2));
   CHECK_FALSE(npcs::OneTooMany(1, 0));
+  // Asked for once ours may go; ours goes once its body has loaded.
+  CHECK(npcs::StandInWaits(0.f));
+  CHECK(npcs::StandInWaits(0.9f));
+  CHECK_FALSE(npcs::StandInWaits(1.f));
+  CHECK_FALSE(npcs::StandInWaits(-1.f)); // none of ours there: at once
+  CHECK_FALSE(npcs::StandInHere(-1.f));
+  CHECK_FALSE(npcs::StandInHere(0.1f));
+  CHECK(npcs::StandInHere(0.3f));
   // A side character in its dialogue, held back: lendable; crowd and a
   // stall's vendor are not.
   CHECK(npcs::Lendable(true, false, false));

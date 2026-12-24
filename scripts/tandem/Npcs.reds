@@ -404,6 +404,10 @@ public class TandemNpcs {
   // own NPCs is still to be found.
   private let m_ledger: ref<TandemLedger>;
   private let m_twins: array<ref<TandemTwinPending>>;
+  // Stand-ins announced whose person of ours just streamed in there, and
+  // what came about each since: taken in order a moment later
+  // (npcs::StandInWaits).
+  private let m_waiting: array<TandemNpcEvent>;
   // The bosses we run and show (Bosses.reds).
   private let m_bosses: ref<TandemBosses>;
   // Ours fighting a puppet animate as seen (AnimFocus.reds).
@@ -851,6 +855,7 @@ public class TandemNpcs {
     this.m_focus.End();
     this.m_stands.End();
     ArrayClear(this.m_twins);
+    ArrayClear(this.m_waiting);
     ArrayClear(this.m_known);
     this.m_anims.Clear();
     ArrayClear(this.m_missingIds);
@@ -1366,6 +1371,10 @@ public class TandemNpcs {
     }
   }
 
+  private func FadeTime(npc: ref<ScriptedPuppet>) -> Float {
+    return this.StandsFor(npc as NPCPuppet) == 3 ? 0.0 : 0.6;
+  }
+
   // One of ours another game's proxy stands in for, out of the way: its
   // brain and reactions off, faded or hidden for good.
   private func HoldBack(npc: ref<ScriptedPuppet>, lendable: Bool) -> Void {
@@ -1389,7 +1398,8 @@ public class TandemNpcs {
     }
     if !this.m_noHide && seen {
       // In sight all the same (a twin that gives way, 20 s up): faded out.
-      TandemVisibility.Fade(this.m_game, npc, false, 0.6);
+      // Into its stand-in beside it: at once.
+      TandemVisibility.Fade(this.m_game, npc, false, this.FadeTime(npc));
       this.m_faded += 1;
       ArrayPush(this.m_fadedIds, id);
     } else if !this.m_noHide {
@@ -2369,7 +2379,7 @@ public class TandemNpcs {
       // 2026-12-23).
       let entry = TandemPlaced.IdOf(npc);
       if EntityID.IsDefined(entry) {
-        let placed = TandemRegions.PlacedFree(known.npc, entry, this.PlacedOfEntry(entry));
+        let placed = TandemRegions.PlacedFree(known.npc, entry, this.PlacedOfEntry(entry), this.m_stands.Copies(entry) <= 1);
         if EntityID.IsDefined(placed) {
           known.placed = placed;
           TandemRegions.Placed(known.npc, placed);
@@ -3247,9 +3257,7 @@ public class TandemNpcs {
   }
 
   private func Follow(now: Float) -> Void {
-    for event in TandemNative.TakeNpcEvents() {
-      this.FollowEvent(event, now);
-    }
+    this.FollowEvents(now);
     this.MergeTwins(now);
     this.m_seatBid = null;
     this.m_seatBidMetres = -1.0;
@@ -3277,6 +3285,29 @@ public class TandemNpcs {
     }
     this.ProcessLeaving(now);
     this.m_anims.Follow(now, this.m_you);
+  }
+
+  private func FollowEvents(now: Float) -> Void {
+    let events = this.m_waiting;
+    ArrayClear(this.m_waiting);
+    for event in TandemNative.TakeNpcEvents() {
+      ArrayPush(events, event);
+    }
+    let waiting: array<Uint32>;
+    for event in events {
+      if ArrayContains(waiting, event.npc) {
+        ArrayPush(this.m_waiting, event);
+      } else if event.kind == 1 && this.StandInWaits(event.npc, event.record, Vector4(event.x, event.y, event.z, 1.0)) {
+        ArrayPush(waiting, event.npc);
+        ArrayPush(this.m_waiting, event);
+      } else {
+        this.FollowEvent(event, now);
+      }
+    }
+  }
+
+  private func StandInWaits(npc: Uint32, record: TweakDBID, at: Vector4) -> Bool {
+    return !IsDefined(this.FindProxy(npc)) && TandemNpcRules.StandInWaits(this.m_stands.Standing(record, at));
   }
 
   // One event of the NPCs another game runs, by its kind.
@@ -3950,7 +3981,7 @@ public class TandemNpcs {
         let first = this.MissingSince(npc.npc, now);
         let v = GetPlayer(this.m_game);
         let away = IsDefined(v) ? Vector4.Distance(v.GetWorldPosition(), Vector4(npc.x, npc.y, npc.z, 1.0)) : -1.0;
-        let action = TandemNpcRules.MissingFor(ArrayContains(lost, npc.npc), streamed, IsDefined(v), away, first, now);
+        let action = this.MissingAction(npc, TandemNpcRules.MissingFor(ArrayContains(lost, npc.npc), streamed, IsDefined(v), away, first, now));
         if action >= 2 {
           let owner = TandemNpcRules.OwnerOr(TandemRegions.OwnerOf(npc.npc), npc.npc);
           if TandemNpcRules.WatchTwin(TandemRegionRules.Outranks(owner, this.m_you), ArraySize(this.m_twins)) {
@@ -4117,6 +4148,11 @@ public class TandemNpcs {
       far.strayAt = 0.0;
       this.m_strays += 1;
     }
+  }
+
+  // (Check) not spawned yet, where one of ours just streamed in there.
+  private func MissingAction(npc: TandemSyncNpc, action: Int32) -> Int32 {
+    return action >= 2 && this.StandInWaits(npc.npc, npc.record, Vector4(npc.x, npc.y, npc.z, 1.0)) ? 0 : action;
   }
 
   // A spawn put off while far (npcs::SpawnFor Far): the checks spawn it

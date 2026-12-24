@@ -121,7 +121,7 @@ public native class TandemRegions extends IScriptable {
   // id of the entry (TandemPlaced.IdOf) our new NPC is named under, none
   // other shared carries nor `ours` (the ids our own NPCs carry), none dead
   // (undefined: every one taken); OfEntry, a member id is the entry's.
-  public static native func PlacedFree(npc: Uint32, entry: EntityID, ours: array<EntityID>) -> EntityID
+  public static native func PlacedFree(npc: Uint32, entry: EntityID, ours: array<EntityID>, alone: Bool) -> EntityID
   public static native func OfEntry(member: EntityID, entry: EntityID) -> Bool
   public static native func PlacedOf(npc: Uint32) -> EntityID
   public static native func DiedBy(entity: EntityID) -> Uint32

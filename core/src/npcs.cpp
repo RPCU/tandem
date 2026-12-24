@@ -140,6 +140,10 @@ bool HoldsNow(float waited, bool seen, bool beside) {
   return waited >= kHoldFresh && (!seen || beside || waited >= kHoldInSight);
 }
 
+bool StandInWaits(float ours) { return ours >= 0.f && ours < kHoldFresh; }
+
+bool StandInHere(float since) { return since >= kLoads; }
+
 bool Released(twins::Stands stands, float empty) {
   return stands < twins::Stands::Here && empty >= kEmptyWait;
 }

@@ -115,6 +115,10 @@ public native class TandemNpcRules extends IScriptable {
   public static native func TwinDue(since: Float, now: Float) -> Bool
   public static native func TwinCandidate(dead: Bool, down: Bool, managed: Bool) -> Bool
   public static native func OneTooMany(standIns: Int32, ours: Int32) -> Bool
+  // The stand-in of one of ours our game first saw `ours` s ago waits to be
+  // asked for; its body attached `since` s ago counts as here (below 0: no).
+  public static native func StandInWaits(ours: Float) -> Bool
+  public static native func StandInHere(since: Float) -> Bool
   // One of ours held back that our V may talk to: lendable (faded, not
   // hidden for good); Lend: 1 lend it to our V near, 2 give it back, 0 as it
   // is (`ownerTalks`: its owner's V in a conversation with it, never lent).

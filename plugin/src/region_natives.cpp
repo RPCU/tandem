@@ -317,13 +317,13 @@ struct TandemRegions : Red::IScriptable {
   // `ours`: the ids our own NPCs carry (the session may not list the ones
   // announced this round yet).
   static Red::EntityID PlacedFree(std::uint32_t npc, Red::EntityID entry,
-                                  Red::DynArray<Red::EntityID> ours) {
+                                  Red::DynArray<Red::EntityID> ours, bool alone) {
     if (entry.hash == 0)
       return {};
     std::vector<std::uint64_t> carried;
     for (const auto &id : ours)
       carried.push_back(id.hash);
-    return Red::EntityID(Regions::Get().PlacedFree(npc, entry.hash, carried));
+    return Red::EntityID(Regions::Get().PlacedFree(npc, entry.hash, carried, alone));
   }
   // `member` is one of `entry`'s member ids (regions::OfEntry).
   static bool OfEntry(Red::EntityID member, Red::EntityID entry) {

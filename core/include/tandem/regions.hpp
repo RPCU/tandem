@@ -125,9 +125,11 @@ inline constexpr bool SameEntry(std::uint64_t a, std::uint64_t b) {
 // one another game took over as our world was rebuilt gave its id to the
 // next we announced, before we were told of it again.) `taken`: the members
 // our game holds (PlacedHolder's: run or announced by it) and the session's
-// dead. 0: every one taken.
+// dead. 0: every one taken. `alone`: our world has one of that entry, or it is
+// a static entity: the entry's own id while it is free, which is all a game of
+// 0.4.0 knows such an NPC by.
 std::uint64_t PlacedMember(std::uint64_t entry, const std::vector<std::uint64_t> &taken,
-                           proto::NpcId npc);
+                           proto::NpcId npc, bool alone = false);
 
 // A game's new epoch (proto::Epoch's reason) takes its NPCs out of its
 // world: the players left behind inherit those near them, the rest go

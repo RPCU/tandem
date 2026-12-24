@@ -14,6 +14,8 @@ public class TandemStandIns {
   private let m_bodies: array<wref<NPCPuppet>>;
   private let m_ids: array<EntityID>;
   private let m_entries: array<EntityID>;
+  // When our game first saw each.
+  private let m_seenAt: array<Float>;
   // 0: someone does.
   private let m_aloneAt: array<Float>;
   private let m_emptyAt: array<Float>;
@@ -38,6 +40,7 @@ public class TandemStandIns {
     ArrayClear(this.m_bodies);
     ArrayClear(this.m_ids);
     ArrayClear(this.m_entries);
+    ArrayClear(this.m_seenAt);
     ArrayClear(this.m_aloneAt);
     ArrayClear(this.m_emptyAt);
     ArrayClear(this.m_refused);
@@ -68,6 +71,7 @@ public class TandemStandIns {
     ArrayPush(this.m_ids, id);
     ArrayPush(this.m_bodies, npc);
     ArrayPush(this.m_entries, entry);
+    ArrayPush(this.m_seenAt, this.m_now);
     ArrayPush(this.m_aloneAt, 0.0);
     ArrayPush(this.m_emptyAt, 0.0);
     return ArraySize(this.m_ids) - 1;
@@ -81,6 +85,7 @@ public class TandemStandIns {
         ArrayErase(this.m_ids, i);
         ArrayErase(this.m_bodies, i);
         ArrayErase(this.m_entries, i);
+        ArrayErase(this.m_seenAt, i);
         ArrayErase(this.m_aloneAt, i);
         ArrayErase(this.m_emptyAt, i);
       }
@@ -115,7 +120,7 @@ public class TandemStandIns {
       if EntityID.IsDefined(placed) {
         let proxy = this.m_npcs.ProxyOf(npc.npc);
         if !IsDefined(proxy) || !proxy.native {
-          this.Add(placed, Vector4(npc.x, npc.y, npc.z, 1.0), IsDefined(proxy) && this.Attached(proxy.id));
+          this.Add(placed, Vector4(npc.x, npc.y, npc.z, 1.0), IsDefined(proxy) && this.Attached(proxy.id) && TandemNpcRules.StandInHere(this.m_now - proxy.seenAt));
         }
       }
     }
@@ -165,6 +170,33 @@ public class TandemStandIns {
       i += 1;
     }
     return TandemRegions.StandsFor(this.m_theirEntities, this.m_theirPlaces, this.m_theirHere, entry, places, self);
+  }
+
+  // How many of our own copies of an entry's people our world has.
+  public func Copies(entry: EntityID) -> Int32 {
+    let count = 0;
+    let i = 0;
+    while i < ArraySize(this.m_ids) {
+      count += this.m_entries[i] == entry && IsDefined(this.m_bodies[i]) ? 1 : 0;
+      i += 1;
+    }
+    return count;
+  }
+
+  // How long our game has had the youngest of our own copies of `record` that
+  // stand at `at`, in sight of anyone there (-1: none does).
+  public func Standing(record: TweakDBID, at: Vector4) -> Float {
+    let age = -1.0;
+    let i = 0;
+    while i < ArraySize(this.m_ids) {
+      let body = this.m_bodies[i];
+      if IsDefined(body) && !this.m_npcs.HoldsBack(this.m_ids[i]) && body.GetRecordID() == record && Vector4.Distance(body.GetWorldPosition(), at) < 2.5 {
+        let since = this.m_now - this.m_seenAt[i];
+        age = age < 0.0 ? since : MinF(age, since);
+      }
+      i += 1;
+    }
+    return age;
   }
 
   // More stand in for the people of the entry `placed` is of than we have

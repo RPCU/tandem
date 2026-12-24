@@ -180,6 +180,16 @@ Admit AdmitPlaced(twins::Stands stands, bool unplaced, bool assumeTogether, bool
 inline constexpr float kHoldFresh = 1.0f;
 inline constexpr float kHoldInSight = 20.0f;
 bool HoldsNow(float waited, bool seen, bool beside);
+// The stand-in for one of ours that stands in its place is asked for once
+// ours may go (kHoldFresh after our game first saw it, `ours` s ago; below 0:
+// none stands there): asked for at once, the two stood there together until
+// then, before our V where it had just travelled (the block, 2026-12-24).
+bool StandInWaits(float ours);
+// The stand-in's body counts as here once it has been attached for kLoads
+// (`since`: seconds; below 0: not attached), its look on. Ours then goes at
+// once where it stands beside it, no fade: over 0.6 s the two showed.
+inline constexpr float kLoads = 0.3f;
+bool StandInHere(float since);
 // One of ours held back comes back: its stand-in's body has not been here
 // for `empty` s (it went, it never came).
 inline constexpr float kEmptyWait = 1.0f;

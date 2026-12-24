@@ -503,6 +503,10 @@ TEST_CASE("the NPCs of one community entry are each announced under a member id 
   CHECK(PlacedMember(entry, all, host(7)) == 0);
   CHECK(PlacedMember(entry, all, guest(7)) != 0);
   CHECK(PlacedMember(0, {}, host(1)) == 0);
+  // The only one of it our world has: the entry's own, as 0.4.0 names it,
+  // unless one before it had it.
+  CHECK(PlacedMember(entry, {}, guest(1), true) == entry);
+  CHECK(PlacedMember(entry, {entry}, guest(1), true) == entry + 2 * kMembersEach + 1);
   // Members of the entry, and only of it.
   CHECK(OfEntry(entry, entry));
   CHECK(OfEntry(entry + kEntryMembers - 1, entry));
