@@ -240,7 +240,7 @@ struct SlowHost {
   std::optional<proto::Welcome> welcome; // made at the Hello, not sent yet
   std::vector<std::uint64_t> pings;      // not answered yet
   std::vector<proto::PlayerState> states;
-  int answered{};
+  int answered{}, resyncs{};
   bool ended{};
 
   // The host's clock: far from the guest's own, so that none is right by chance.
@@ -272,6 +272,8 @@ struct SlowHost {
           pings.push_back(ping->sentUs);
         else if (const auto *state = std::get_if<proto::PlayerState>(&*event.message))
           states.push_back(*state);
+        else if (std::holds_alternative<proto::ResyncRequest>(*event.message))
+          ++resyncs;
       }
       for (const auto &event : guest->Update(1ms))
         ended = ended || std::holds_alternative<events::Ended>(event);
@@ -303,6 +305,7 @@ TEST_CASE("a Welcome 3 s under way: the guest is in once a ping told the host's 
   host.Answer(host.pings.back());
   REQUIRE(host.Pump(test::Patience(5s), [&] { return host.guest->IsJoined(); }));
   CHECK(std::abs(host.ClockOffS()) < 0.25);
+  CHECK_FALSE(host.guest->ClockUnsure());
   CHECK(host.guest->Players().size() == 2);
   // Its very first state is on the host's clock, and none after it jumps.
   REQUIRE(host.Pump(test::Patience(5s), [&] {
@@ -336,7 +339,24 @@ TEST_CASE("a late Welcome and no ping ever answered: the guest is in all the sam
   CHECK_FALSE(host.guest->IsJoined());
   REQUIRE(host.Pump(test::Patience(5s), [&] { return host.guest->IsJoined(); }));
   CHECK(host.answered == 0);
+  // Said as a lesser path, until a ping is answered.
+  CHECK(host.guest->ClockUnsure());
   // Behind by the Welcome's way at most, not by the wait too.
   CHECK(host.ClockOffS() < 0.0);
   CHECK(host.ClockOffS() > -0.7 * test::Slowdown() - 0.5);
+  host.Answer(host.pings.back());
+  REQUIRE(host.Pump(test::Patience(5s), [&] { return !host.guest->ClockUnsure(); }));
+}
+
+TEST_CASE("more said before a late Welcome is taken than is kept: asked again") {
+  SlowHost host;
+  REQUIRE(host.Pump(test::Patience(5s), [&] { return host.welcome.has_value(); }));
+  host.Pump(700ms, [] { return false; });
+  host.session->Send(host.peer, *host.welcome);
+  const proto::Roster roster{{{1, "host"}, {2, "guest"}}};
+  for (int i = 0; i < 4200; ++i)
+    host.session->Send(host.peer, roster);
+  REQUIRE(host.Pump(test::Patience(10s), [&] { return host.guest->IsJoined(); }));
+  REQUIRE(host.Pump(test::Patience(5s), [&] { return host.resyncs > 0; }));
+  CHECK(host.guest->Players().size() == 2);
 }

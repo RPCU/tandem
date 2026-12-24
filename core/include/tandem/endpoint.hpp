@@ -1472,6 +1472,9 @@ public:
   std::uint64_t HostNowUs() const;
   // The same on net::PeekNowUs (a referee's, a recorder's: no reading taken).
   std::uint64_t PeekHostNowUs() const;
+  // Guest: in the session on a late Welcome's time, no ping answered yet:
+  // behind by that Welcome's way (`host clock`, degradations.md).
+  bool ClockUnsure() const { return m_clockUnsure; }
   // The game's "now" stamps stamped again as they went (clock::Stale: made
   // before this session's clock was known, or with another session's).
   std::uint64_t Restamped() const { return m_restamped; }
@@ -2007,6 +2010,7 @@ private:
   std::uint64_t m_helloUs{};
   std::optional<proto::Welcome> m_lateWelcome;
   std::uint64_t m_lateWelcomeUs{};
+  bool m_clockUnsure{};
   void TakeLateWelcome(std::vector<SessionEvent> &out);
   std::uint32_t m_seq{};
   std::uint32_t m_poseSeq{};
@@ -2598,6 +2602,7 @@ private:
   void KeepRest(const proto::CorpsePose &rest);
   void ShowBodiesHere(std::vector<SessionEvent> &out);
   std::vector<proto::Message> m_early;
+  bool m_earlyLost{};
   // Devices: the record (host: the authority; guest: its copy). Host: the
   // requests granted and not answered by a report yet, and each guest's
   // last resync. Guest: our requests the host has not answered yet.

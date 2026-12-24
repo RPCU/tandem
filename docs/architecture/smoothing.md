@@ -34,7 +34,8 @@
   more than 0.5 s after our `Hello` (resent on a lossy link) is kept, and so
   is everything after it, until a ping answered within 0.5 s has told the
   host's time (asked every 0.2 s; after 1 s the best answer so far, after
-  3 s with none the `Welcome`): only then are we in the session, so nothing
+  3 s with none the `Welcome`, registered as `host clock` until a ping is
+  answered): only then are we in the session, so nothing
   is stamped or drawn on a wrong clock and nothing jumps after. A quicker
   `Welcome` is taken at once, as ever. Until 0.5.0 (every release before it)
   the guest's clock was behind by the `Welcome`'s whole way until the first
