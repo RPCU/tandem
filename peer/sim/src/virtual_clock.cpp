@@ -152,14 +152,17 @@ private:
 };
 } // namespace
 
-namespace {
 // std::thread::_State, which is private: libstdc++'s two virtual functions,
-// in its order (the ABI's, unchanged since GCC 6).
-struct ThreadState {
-  virtual ~ThreadState() = default;
+// in its order (the ABI's, unchanged since GCC 6). Not in the unnamed
+// namespace: there the compiler sees every class made of it, takes our own
+// for the only one, and calls it where libstdc++'s was meant (-O2).
+namespace tandem::sim::thread_abi {
+struct State {
+  virtual ~State() = default;
   virtual void Run() = 0;
 };
-} // namespace
+} // namespace tandem::sim::thread_abi
+using ThreadState = tandem::sim::thread_abi::State;
 
 namespace tandem::sim {
 void SimulateTime() { Clock::Get().SetReal(false); }
