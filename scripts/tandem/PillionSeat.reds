@@ -263,6 +263,20 @@ public abstract class TandemPillion {
     return IsDefined(player) && VehicleComponent.GetVehicle(game, player, car) && IsDefined(car as BikeObject) && VehicleComponent.GetMountedSlotName(game, player, slot) && Equals(slot, TandemPillion.Slot());
   }
 
+  // Our V on the back holds the rider: seated there by its state machine, or
+  // still getting on, as a puppet does (pillion::Holds); not as it gets off.
+  private static func OwnHolds(system: ref<TandemSystem>, player: ref<PlayerPuppet>, car: ref<VehicleObject>) -> Bool {
+    let game = system.GetGameInstance();
+    let psm = GameInstance.GetBlackboardSystem(game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+    let sits = IsDefined(psm) && psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vehicle) == EnumInt(gamePSMVehicle.Passenger);
+    if system.m_pillionOnAt == 0.0 {
+      system.m_pillionOnAt = system.Now();
+    }
+    system.m_pillionSat = system.m_pillionSat || sits;
+    let left = system.m_pillionOnAt + TandemPuppetRules.SeatMoveSeconds(TandemVehicles.EntrySeconds(game, car)) - system.Now();
+    return sits || TandemBody.PillionHolds(!system.m_pillionSat, false, left);
+  }
+
   // Each tick, our own V: the same, in first person too, from the moment
   // its leg is over the bike (its state machine has it seated only later:
   // gamePSMVehicle Passenger 3) until it gets off; said each
@@ -279,15 +293,7 @@ public abstract class TandemPillion {
     }
     let car: wref<VehicleObject>;
     VehicleComponent.GetVehicle(game, player, car);
-    let psm = GameInstance.GetBlackboardSystem(game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
-    let sits = IsDefined(psm) && psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vehicle) == EnumInt(gamePSMVehicle.Passenger);
-    if system.m_pillionOnAt == 0.0 {
-      system.m_pillionOnAt = system.Now();
-    }
-    system.m_pillionSat = system.m_pillionSat || sits;
-    // (as a puppet: from its getting on, not as it gets off)
-    let left = system.m_pillionOnAt + TandemPuppetRules.SeatMoveSeconds(TandemVehicles.EntrySeconds(game, car)) - system.Now();
-    let holds = sits || TandemBody.PillionHolds(!system.m_pillionSat, false, left);
+    let holds = TandemPillion.OwnHolds(system, player, car);
     let rider = holds && VehicleComponent.IsSlotOccupied(game, car.GetEntityID(), TandemPillion.RiderSlot());
     if holds && !system.m_pillionUnarmed {
       system.m_pillionUnarmed = true;

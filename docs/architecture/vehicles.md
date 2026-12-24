@@ -734,7 +734,7 @@ prompt, rides, and gets off. Built 2026-12-24.
   `bike-alone` (without a session, in one, without again: a bike as the game
   made it to ride, to crash and to every search for a seat, before and
   after; streamed out and in with the seat on it), `pillion-bike-gone` (the
-  bike removed under both), `pillion-host-lost` (the session ended by its
+  bike removed under its rider, its next copy ridden), `pillion-host-lost` (the session ended by its
   connection).
 - **Seen in game** (2026-12-24, 2.51): the engine takes the seat on the
   Arch and the Kusanagi; the ride on two games, the pose from outside; the
