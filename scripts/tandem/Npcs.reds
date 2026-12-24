@@ -1641,6 +1641,12 @@ public class TandemNpcs {
     return lendable;
   }
 
+  // One held back that a scene of ours has taken since (PuppetVisibility.reds
+  // TakenByScene): lendable from now on, when it may be.
+  public func HeldInScene(npc: ref<ScriptedPuppet>) -> Bool {
+    return this.NoteLendable(npc);
+  }
+
   // One our scene holds near our V: lent (LendNear), or lent at once
   // without being held back first (Suppress: `held` false, its brain, its
   // reactions and its body as they were).
@@ -1830,6 +1836,11 @@ public class TandemNpcs {
   public func Bury(id: EntityID) -> Bool {
     let own = GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet;
     if !IsDefined(own) || own.IsDead() || this.IsProxyEntity(id) {
+      return false;
+    }
+    // Not out of a fight: once it is over (the ledger asks each round, a
+    // vendor's word again while it stands: Vendors.reds).
+    if NPCPuppet.IsInCombat(own) {
       return false;
     }
     let known = this.Find(id);

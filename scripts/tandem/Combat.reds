@@ -814,7 +814,12 @@ public abstract class TandemCombat {
   // here. Any game: a bullet drawn here for someone else's shot
   // (Presence.reds): its shooter's game decided what it hit. Else our V's
   // bullet that hit this after a ricochet: the others draw its bounce.
+  // Nor is one of ours out of our V's way hurt (TandemVisibility.Absent): a
+  // blast's hit; a shot finds none of its shapes.
   public static func DecidedElsewhere(game: GameInstance, hitEvent: ref<gameHitEvent>) -> Bool {
+    if IsDefined(hitEvent.target) && TandemVisibility.TakesNoHit(hitEvent) {
+      return true;
+    }
     let shots = TandemShots.Of(game);
     if IsDefined(shots) && shots.SimulatedByGuest(hitEvent) {
       return true;

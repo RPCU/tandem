@@ -74,6 +74,11 @@ public class TandemVmTestLedger {
     return npc;
   }
 
+  private static func State(npc: ref<VmNpc>, state: gamedataNPCHighLevelState) -> Void {
+    npc.vmHighLevel = state;
+    npc.GetPuppetStateBlackboard().SetInt(GetAllBlackboardDefs().PuppetState.HighLevel, EnumInt(state));
+  }
+
   // One of three alike killed here: its body lies here, the two living stay
   // (one of them was kept out for it: the block, 2026-12-24).
   public static func TestTheOthersStay() -> Void {
@@ -152,11 +157,59 @@ public class TandemVmTestLedger {
     TandemVmEqualInt(visibility.VmTestAbsentCount(), 1, "one gone from the world is let go");
     TandemVisibility.Absent(game, second, true);
     TandemVmAssert(second.VmTestNoCollision(), "the other as well");
+    TandemVmEqualInt(TandemVmGetInt("frozen:9922"), 1, "its own time stopped");
     TandemVisibility.Absent(game, second, false);
     TandemVmAssert(!second.VmTestNoCollision(), "ours again: it stands in the way");
+    TandemVmEqualInt(TandemVmGetInt("frozen:9922"), 0, "its time runs again");
+    TandemVisibility.Absent(game, second, true, true);
+    TandemVmEqualInt(TandemVmGetInt("frozen:9922"), 0, "one a scene holds goes on");
+    TandemVisibility.Absent(game, second, false);
     visibility.VmTestAbsent(second, false);
     TandemVmEqualInt(visibility.VmTestAbsentCount(), 0, "and is hidden no more");
     TandemVmSetInt("a hiding", 0);
+  }
+
+  // One in a fight is not taken out of it for a death: once it is over; and
+  // one that fights though held back is put at rest again, said once.
+  public static func TestNoneOutOfAFight() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("note held", 0);
+    TandemVmSetInt("a hiding", 1);
+    TandemVmSetInt("deaths", 1);
+    let fights = TandemVmTestLedger.Ganger(9951ul, 60.0);
+    TandemVmTestLedger.State(fights, gamedataNPCHighLevelState.Combat);
+    TandemVmAssert(!npcs.VmTestBuries(fights), "it fights on");
+    TandemVmTestLedger.State(fights, gamedataNPCHighLevelState.Relaxed);
+    TandemVmAssert(npcs.VmTestBuries(fights), "kept out once calm");
+    TandemVmEqualInt(npcs.VmTestActs(), 0, "calm");
+    TandemVmTestLedger.State(fights, gamedataNPCHighLevelState.Combat);
+    npcs.VmTestCheckHeld();
+    npcs.VmTestCheckHeld();
+    TandemVmEqualInt(npcs.VmTestActs(), 1, "it fights though held back: said once");
+    TandemVmSetInt("a hiding", 0);
+  }
+
+  // One held back with its time stopped that a scene of ours takes: its time
+  // runs, for good, wherever its scene walks it; it is unseen still.
+  public static func TestASceneTakesOneHeldBack() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("a hiding", 1);
+    let system = VmTandemSystem.Register();
+    let visibility = system.Visibility();
+    visibility.Start(GetGameInstance());
+    let body = TandemVmTestLedger.Ganger(9961ul, 60.0);
+    TandemVisibility.Absent(GetGameInstance(), body, true);
+    visibility.VmTestAgain(1.0);
+    TandemVmEqualInt(TandemVmGetInt("frozen:9961"), 1, "its time stopped");
+    TandemVmSet("scenes", new VmScenes());
+    visibility.VmTestAgain(3.0);
+    TandemVmEqualInt(TandemVmGetInt("frozen:9961"), 0, "the scene's: its time runs");
+    visibility.VmTestAgain(5.0);
+    TandemVmEqualInt(TandemVmGetInt("frozen:9961"), 0, "and is not stopped again");
+    TandemVmAssert(visibility.IsAbsent(body), "unseen still");
+    TandemVmSet("scenes", null);
+    TandemVmSetInt("a hiding", 0);
+    TandemVmAssert(IsDefined(npcs), "set up");
   }
 
   // One that sinks with its collision off is put back where it stood first,
@@ -236,14 +289,40 @@ public static func HideBody(game: GameInstance, body: ref<GameObject>, hide: Boo
   }
 }
 
+@addMethod(TandemNpcs)
+public func VmTestCheckHeld() -> Void {
+  this.ForgetGoneIds();
+}
+
+@addMethod(TandemNpcs)
+public func VmTestActs() -> Int32 {
+  return ArraySize(this.m_heldActs);
+}
+
 @addMethod(NPCPuppet)
 public func VmTestNoCollision() -> Bool {
   return this.m_disableCollisionRequested;
 }
 
+// Its own time and its shapes, the engine's: whether it is stopped.
+@wrapMethod(TandemVisibility)
+private static func Freeze(npc: ref<NPCPuppet>) -> Void {
+  TandemVmSetInt(s"frozen:\(EntityID.GetHash(npc.GetEntityID()))", 1);
+}
+
+@wrapMethod(TandemVisibility)
+private static func IsFrozen(npc: ref<NPCPuppet>) -> Bool {
+  return TandemVmGetInt(s"frozen:\(EntityID.GetHash(npc.GetEntityID()))") == 1;
+}
+
+@wrapMethod(TandemVisibility)
+private static func Thaw(npc: ref<NPCPuppet>) -> Void {
+  TandemVmSetInt(s"frozen:\(EntityID.GetHash(npc.GetEntityID()))", 0);
+}
+
 // Its targeting components as last switched (their Toggle is the engine's).
 @wrapMethod(TandemVisibility)
-private static func TargetsOff(npc: ref<NPCPuppet>) -> array<ref<IComponent>> {
+private static func PartsOff(npc: ref<NPCPuppet>) -> array<ref<IComponent>> {
   if TandemVmGetInt("a hiding") == 0 {
     return wrappedMethod(npc);
   }
@@ -269,6 +348,13 @@ public func VmTestAbsentCount() -> Int32 {
 @wrapMethod(TandemProxies)
 public static func Pacify(npc: ref<ScriptedPuppet>) -> String {
   return TandemVmGetInt("a hiding") == 0 ? wrappedMethod(npc) : "";
+}
+
+// Every entity in a scene.
+public class VmScenes extends SceneSystemInterface {
+  public func IsEntityInScene(entityId: EntityID) -> Bool {
+    return true;
+  }
 }
 
 public abstract class VmLedgerTeleports {
