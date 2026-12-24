@@ -9,6 +9,9 @@
 # To look at: the NPC put in by V, no body left beside it.
 ensure host
 at_device DISPOSAL_AT disposal 2 8
+spot_here disposal 0 40 || fail "the container is not among the devices our game follows here"
+container=$found_device
+query before device "$container" state
 far_here disposal || fail "the container is no longer in the game's list"
 read -r cx cy _ <<<"$far_at"
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male
@@ -34,6 +37,10 @@ cmd story interact use device disposal
 expect 'interact use: (Nonlethal)?TakedownAndDispose[A-Za-z]* on DisposalDevice' 5
 expect 'takedowns: our dispose on [0-9]+ shown to the guests' 15
 expect 'takedowns: [0-9]+ disposed of: gone for everyone' 30
+# The game's own count of the bodies it still takes (its value): one less.
+query after device "$container" state
+note "the container: $before, then $after"
+expect_changed "${before##*value }" "${after##*value }" -1
 shot takedowns-dispose
 cmd god off
 reject 'watchdog: game thread silent'
