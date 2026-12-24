@@ -13,10 +13,12 @@ expect 'revive fresh: no recent revive' 5
 expect_peer 'our V is down \(--go-down\)' 20
 expect 'revive: tandem-peer is down' 5
 expect "revive: tandem-peer.s puppet lies down in a workspot" 8
+# Its hands emptied first: no gun of its own left on the ground to take.
+expect 'player [0-9]+: holds none / none \(true\)' 5
 expect 'revive: downed puppet [0-9]+ in workspot' 5
 pause 3 # settle: it has lain down before the picture
 # The game's own hold prompt on the body, "[Hold F] Revive" with its ring, our
-# V turned to it. To look at: the partner lies.
+# V turned to it. To look at: the partner lies, no gun beside it.
 aim_at_partner ours tandem-peer
 pause 2 # settle: the screenshot shows the game's hold prompt on the body
 shot revive-hold-prompt

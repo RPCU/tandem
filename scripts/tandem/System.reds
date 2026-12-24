@@ -3898,8 +3898,8 @@ public class TandemSystem extends ScriptableSystem {
       return;
     }
     puppet.heldChanges = TandemNative.RemoteHeldChanges(puppet.player);
-    let right = TandemNative.RemoteHeld(puppet.player, false);
-    let left = TandemNative.RemoteHeld(puppet.player, true);
+    let right = this.HandOf(puppet.player, false);
+    let left = this.HandOf(puppet.player, true);
     if !again && puppet.armCheckAt > 0.0 && right == puppet.askedRight && left == puppet.askedLeft {
       TandemNative.LogDebug(s"player \(puppet.player): holds the same again, still spawning");
       return;
@@ -3925,6 +3925,26 @@ public class TandemSystem extends ScriptableSystem {
     }
     puppet.dual = dual;
     TandemWeapons.DualWield(entity, dual);
+  }
+
+  // What a puppet's hand holds: its player's, but nothing while it lies in
+  // our workspot (Revive.reds): it let its gun fall there, a copy anyone
+  // could take (revive-game, 2026-12-24).
+  private func HandOf(player: Uint32, left: Bool) -> TweakDBID {
+    if IsDefined(this.m_revive) && this.m_revive.LiesInOurSpot(player) {
+      return TDBID.None();
+    }
+    return TandemNative.RemoteHeld(player, left);
+  }
+
+  // Its hands asked again now: it lies down in our workspot, or no longer
+  // (Revive.reds LiesInOurs).
+  public func RearmPlayer(player: Uint32) -> Void {
+    for puppet in this.m_puppets {
+      if puppet.player == player {
+        this.Rearm(puppet, true);
+      }
+    }
   }
 
   // A puppet's hand was used for something else (a grenade's copy thrown

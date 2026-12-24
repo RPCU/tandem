@@ -135,6 +135,7 @@ public class TandemVmTestReviveDown {
     TandemVmEqualStr(TandemVmGetStr("pause"), "", "nothing paused yet");
     TandemVmEqualStr(revive.VmTestDownedPoses(100.6), "kept ours", "none came: it lies");
     TandemVmEqualStr(TandemVmGetStr("pause"), "2 true", "her stream paused");
+    TandemVmAssert(revive.LiesInOurSpot(2u), "her hands are asked empty (Rearm)");
     TandemVmAssert(StrContains(TandemVmGetStr("fallback"), "downed pose"), "said as a fallback");
     TandemVmSetInt("poses", 1);
     TandemVmEqualStr(revive.VmTestDownedPoses(101.0), "kept ours", "an upright pose does not raise it");
@@ -145,6 +146,7 @@ public class TandemVmTestReviveDown {
     TandemVmSetInt("poses", 2);
     TandemVmEqualStr(revive.VmTestDownedPoses(102.0), "kept theirs", "a downed one: hers again");
     TandemVmEqualStr(TandemVmGetStr("pause"), "2 false", "her stream goes on");
+    TandemVmAssert(!revive.LiesInOurSpot(2u), "her hands hold what she holds again");
   }
 
   // Upright poses that go on: her fall has its time, then it lies; up, it is
