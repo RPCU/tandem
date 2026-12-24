@@ -37,8 +37,9 @@ UNREAD = {
     # The Linux build and its tests read core, peer, tests, vendor, relay
     # (relay-loopback) and, through TANDEM_SOURCE_DIR (checked by --test),
     # dist, docs/research/data and scripts/tandem/*Natives.reds.
+    # Of tools/, the three that run its tests and count them.
     # tests/scripts is the scripts' suite, for redscript-vm (not in CI).
-    "core": r"docs/.*\.md$|scripts/(?!.*Natives\.reds$)|(tweaks|plugin|deploy|nix|npins|tools|deps)/|tests/(scripts/|tools_)|" + TEXTS,
+    "core": r"docs/.*\.md$|scripts/(?!.*Natives\.reds$)|(tweaks|plugin|deploy|nix|npins|deps)/|tools/(?!ci-(core-tests|unit-tests|verdicts)\.)|tests/(scripts/|tools_)|" + TEXTS,
     # The DLL: plugin, core, vendor, cmake (TANDEM_BUILD_PEER is off).
     "plugin": r"(docs|scripts|tweaks|peer|tests|relay|deploy|nix|npins|dist|tools|deps)/|" + TEXTS,
 }
@@ -136,6 +137,7 @@ def test():
             ("core", "scripts/tandem/Natives.reds", True), ("core", "scripts/tandem/System.reds", False), ("core", "tests/npcs_test.cpp", True),
             ("core", "tests/scripts/Rides.reds", False), ("core", "vendor/enet", True), ("core", "CMakePresets.json", True),
             ("core", "docs/research/data/v-poses-2.50.tsv", True), ("core", "docs/ARCHITECTURE.md", False), ("core", "a/new/place", True),
+            ("core", "tools/ci-core-tests.sh", True), ("core", "tools/ci-unit-tests.sh", True), ("core", "tools/ci-verdicts.py", True), ("core", "tools/scenario.sh", False),
             ("plugin", "plugin/src/main.cpp", True), ("plugin", "core/include/tandem/protocol.hpp", True), ("plugin", "vendor/RED4ext.SDK", True),
             ("plugin", "cmake/windows.cmake", True), ("plugin", "tests/npcs_test.cpp", False), ("plugin", "tools/scenarios/smoke.sh", False)):
         assert reads(job, path) == want, (job, path)
