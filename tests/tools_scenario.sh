@@ -4,12 +4,25 @@
 # from a test's, a teleport that does not hold made again, the partner
 # readied while our game resets. What scenarios find is not tested here.
 #
-# It starts, stops and kills processes by the harness's own ways, so it runs
-# in a process namespace of its own, where nothing else of this machine can
-# be seen (2026-12-24: it ended the real instance a's mock player). Without
-# one it runs in CI only, on a machine nobody else uses; and its games' names
-# are ones no real instance can have (tools/instance.sh create).
+# In CI only (the job "harness (stand-in games)"): it starts, stops and kills
+# processes by the harness's own ways. Beside real games it ended instance
+# a's mock player, and a's own harness, which can look into its box, stopped
+# one of its (both 2026-12-24). TANDEM_HARNESS_TEST_BESIDE_GAMES=1 runs it
+# elsewhere; refused, it ends with 78, before anything is started. There and
+# here it runs in a process namespace of its own, under names no real
+# instance can have (tools/instance.sh create).
 set -euo pipefail
+if [ "${GITHUB_ACTIONS:-}" != true ] && [ "${TANDEM_HARNESS_TEST_BESIDE_GAMES:-}" != 1 ]; then
+  cat >&2 <<'NO'
+tools_scenario: not run: this test runs in CI only.
+Its stand-in games can meet the harness of a real one beside them: on 2026-12-24
+it ended the mock player of instance a in the middle of a proof.
+To have it run: push the branch, and read the job "harness (stand-in games)".
+TANDEM_HARNESS_TEST_BESIDE_GAMES=1 runs it here all the same: for a machine none
+of our games is played from, with the leave of whoever coordinates them.
+NO
+  exit 78
+fi
 if [ -z "${TANDEM_BOXED:-}" ]; then
   alone=(unshare --user --map-current-user --pid --fork --kill-child --mount-proc)
   if "${alone[@]}" true 2>/dev/null; then
@@ -17,7 +30,7 @@ if [ -z "${TANDEM_BOXED:-}" ]; then
   fi
   [ "${GITHUB_ACTIONS:-}" = true ] || {
     echo "tools_scenario: no process namespace here (unshare --user --pid): not run, it could stop another game's processes" >&2
-    exit 1
+    exit 78
   }
 fi
 cd "$(dirname "$0")/.."
