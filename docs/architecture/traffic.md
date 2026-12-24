@@ -435,8 +435,10 @@ world with it`). A guest's driver who walked to its own crowd car held
   once all the same: one in a fight, in a scene here or in a
   conversation we listen in on; dead, knocked out, on foot or handed to us,
   as before. Not seated after 20 s (`SeatLate`; its car not here, no seat
-  free): seen standing where its owner's sits, the fallback `workspot not
-entered`, and still seated when it can be. `npc riders` counts them;
+  free): the fallback `workspot not
+entered`, and still seated when it can be; a street car's rider out of sight
+  until then (never a person standing in the road), a player's passenger seen
+  standing where its owner's sits. `npc riders` counts them;
   pair-riders-seated.
   With the guard off (degraded `slide guard`) or `npc seats hold`, a seated proxy
   waits out of sight and the car has nobody at the wheel (`npc-compare`:

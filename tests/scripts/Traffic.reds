@@ -410,8 +410,10 @@ public abstract class VmStubsTraffic {
     return record;
   }
 
+  // Nothing said of where a car is, but one "drove to" some metres along x.
   public static func TandemStreet_Position(id: Uint32) -> Vector4 {
-    return new Vector4(0.0, 0.0, 0.0, 0.0);
+    let x = TandemVmGetInt(s"drove to:\(id)");
+    return new Vector4(Cast<Float>(x), 0.0, 0.0, x != 0 ? 1.0 : 0.0);
   }
 
   public static func TandemStreet_Orientation(id: Uint32) -> Quaternion {
@@ -1209,6 +1211,34 @@ public class TandemVmTestTraffic {
     TandemVmAssert(IsDefined(system.Leftovers().Find(EntityID.FromHash(8751ul))), "still left over to go");
     TandemVmTestTraffic.Again(traffic, -100.0);
     TandemVmAssert(traffic.VmTestCars()[0].body != EntityID.FromHash(8751ul), "not taken from 100 m away");
+  }
+
+  // Its body put off as it was announced (that moment's spawns were spent), a
+  // car drives on, and the next one of its queue comes to stand where it was:
+  // its body is asked for all the same, where it is now (pair-crowd-crossings,
+  // 2026-12-24: never, 17 s on). One standing where it is now keeps it waiting.
+  public static func TestAPutOffCarDroveOn() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    VmStreet.Share(45u, new Vector4(20.0, 0.0, 0.0, 1.0));
+    VmStreet.Share(46u, new Vector4(20.5, 0.0, 0.0, 1.0));
+    let car = new TandemCar();
+    car.id = 45u;
+    car.record = t"Vehicle.Test";
+    car.x = 20.0;
+    traffic.VmTestAdd(car);
+    let next = VmTraffic.Car(46u, VmScene.Car(8846ul, t"Vehicle.Test", new Vector4(20.5, 0.0, 0.0, 1.0)), 32, 1.0);
+    traffic.VmTestAdd(next);
+    traffic.VmTestCheck(11.0);
+    TandemVmAssert(!EntityID.IsDefined(car.body), "another one's body stands where it is: put off");
+    TandemVmSetInt("drove to:45", 60);
+    traffic.VmTestCheck(12.0);
+    TandemVmAssert(EntityID.IsDefined(car.body), "it drove on: its body asked for");
+    TandemVmAssert(StrContains(TandemVmGetStr("created"), "Vehicle.Test at 60;"), s"where it is now: \(TandemVmGetStr("created"))");
+    TandemVmSetInt("drove to:45", 0);
   }
 
   // A partner's car: a body we spawned stands for it, asked for while ours
