@@ -40,8 +40,45 @@ parked=$(cars "$(since)" | awk -v x="$hx" -v y="$hy" '$1 != "proxy" && ($3 - x) 
 note "$parked car(s) of our world within 60 m of $where"
 [ "$parked" -gt 0 ] || fail "no car of our world within 60 m of $where: nothing to see twice"
 pmark
-pat "$(awk -v x="$hx" 'BEGIN { print x + 3 }') $hy $hz $hyaw"
-pause 12 # settle: its own cars in, and the checks once a second since
+# (Not waited for: the lists are of its arrival too.)
+pcmd teleport "$(awk -v x="$hx" 'BEGIN { print x + 3 }') $hy $hz $hyaw"
+# How long each parked car has no body on its screen meanwhile (a car of its
+# own on its way out, taken as that car's body, left it with none until the
+# next check: parked-leaves, 2026-12-24): a list every second or so.
+for _ in $(seq 14); do
+  pcmd street list
+  pause 1
+done
+psynced
+bare=$(
+  python3 - <(psince) <<'PY'
+import datetime, re, sys
+stamp = re.compile(r"\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+)\]")
+since, longest = {}, {}
+listed, at = {}, None
+for line in open(sys.argv[1], errors="replace"):
+    if m := stamp.search(line):
+        now = datetime.datetime.strptime(m[1], "%Y-%m-%d %H:%M:%S.%f").timestamp()
+    if "street list: our V at" in line:
+        listed, at = {}, now
+    elif at and (m := re.search(r"street list: (\d+) (?:ours|proxy) (\S+) (no body)?", line)):
+        listed[m[1]] = (m[2], bool(m[3]))
+    elif at and re.search(r"street list: \d+ vehicle\(s\)", line):
+        for car, (record, none) in listed.items():
+            if none:
+                first = since.setdefault(car, at)
+                longest[car] = max(longest.get(car, (0, record))[0], at - first), record
+            else:
+                since.pop(car, None)
+        at = None
+for car, (seconds, record) in sorted(longest.items(), key=lambda e: -e[1][0]):
+    print(f"{seconds:.1f} s {car} {record}")
+PY
+)
+note "cars without a body on the partner's screen, the longest first: $(head -5 <<<"$bare" | tr '\n' ';') ($(grep -c . <<<"$bare" || true) in all)"
+pquery there position
+awk -v t="$there" -v x="$hx" -v y="$hy" 'BEGIN { split(t, p, " "); exit !((p[1] - x) ^ 2 + (p[2] - y) ^ 2 < 100) }' ||
+  fail "the partner's V did not come back to $where: it is at $there"
 doubles=''
 for sample in 1 2; do
   from=$(psince | grep -cE 'street list: [0-9]+ vehicle\(s\)' || true)
