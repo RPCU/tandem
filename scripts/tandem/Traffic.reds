@@ -2450,6 +2450,14 @@ public class TandemTraffic {
       car.body = EntityID.FromHash(0ul);
       TandemNative.Log(s"street: check: vehicle \(car.id)'s body of our own world is gone: a proxy of ours instead");
     }
+    // Where its owner says it is now: with no body to follow its states, a car
+    // that had driven on was judged by where it was announced, and one come to
+    // stand there kept its body put off for good (OwnNear: its driver waited
+    // 20 s for a seat, pair-crowd-crossings 2026-12-24).
+    let said = this.Spot(car);
+    car.x = said.X;
+    car.y = said.Y;
+    car.z = said.Z;
     let body = TandemTraffic.Body(this.m_game, car.body);
     // A body that does not come is asked for again later each time (3 s,
     // 6, 12… up to a minute), the one before it deleted first: asked for

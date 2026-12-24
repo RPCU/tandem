@@ -377,9 +377,9 @@ public class TandemVmTestRiders {
     TandemVmTestRiders.Done();
   }
 
-  // Its car never comes (or its seat is refused): 20 s, then it is seen
-  // standing where its owner's sits, said, once; its car there after all, it
-  // is seated.
+  // Its street car never comes (or its seat is refused): said after 20 s,
+  // once, and it stays out of sight, never a person standing in the road; its
+  // car there after all, it is seated.
   public static func TestACarThatNeverComes() -> Void {
     let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
     let car = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9502ul));
@@ -389,27 +389,44 @@ public class TandemVmTestRiders {
     TandemVmAssert(TandemVmTestRiders.Away(2u), "10 s: still waits");
     TandemVmEqualStr(TandemVmGetStr("fallback"), "", "nothing said yet");
     npcs.VmTestSeats(120.0);
-    TandemVmAssert(!TandemVmTestRiders.Away(2u), "20 s: seen");
+    TandemVmAssert(TandemVmTestRiders.Away(2u), "20 s: still unseen");
     TandemVmAssert(StrBeginsWith(TandemVmGetStr("fallback"), "workspot not entered: proxy 2 was not seated in seat_front_left"), s"said: \(TandemVmGetStr("fallback"))");
     TandemVmSetStr("fallback", "");
     npcs.VmTestSeats(141.0);
-    TandemVmAssert(!TandemVmTestRiders.Away(2u), "and stays seen");
+    TandemVmAssert(TandemVmTestRiders.Away(2u), "and stays unseen");
     TandemVmEqualStr(TandemVmGetStr("fallback"), "", "said once");
     VmScene.Car(9502ul, t"Vehicle.Test", new Vector4(0.0, 30.0, 0.0, 1.0));
     npcs.VmTestSeats(142.0);
-    TandemVmAssert(npcs.VmTestSeatedIn(2u) && !TandemVmTestRiders.Away(2u), "its car came: seated");
+    TandemVmAssert(npcs.VmTestSeatedIn(2u), "its car came: seated");
+    npcs.VmTestSeats(142.4);
+    npcs.VmTestSeats(142.8);
+    TandemVmAssert(!TandemVmTestRiders.Away(2u), "and seen, sitting");
     TandemVmTestRiders.Done();
   }
 
-  // Shown late, it keeps its place before the others: its car there at last,
+  // A passenger of a player's own car is somebody to that player: after 20 s
+  // seen standing where its owner's sits.
+  public static func TestAPlayersPassengerIsSeenLate() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    npcs.VmTestSeatEvent(2u, 1u, n"seat_front_right");
+    npcs.VmTestSeats(100.0);
+    npcs.VmTestSeats(110.0);
+    TandemVmAssert(TandemVmTestRiders.Away(2u), "10 s: waits");
+    npcs.VmTestSeats(120.0);
+    TandemVmAssert(!TandemVmTestRiders.Away(2u), "20 s: seen");
+    TandemVmAssert(StrContains(TandemVmGetStr("fallback"), "seen standing"), "said");
+    TandemVmTestRiders.Done();
+  }
+
+  // Late, it keeps its place before the others: its car there at last,
   // it is seated before a nearer one that has just come.
-  public static func TestOneShownLateKeepsItsPlace() -> Void {
+  public static func TestALateOneKeepsItsPlace() -> Void {
     let npcs = TandemVmTestRiders.Begin(20.0, 60.0);
     TandemVmRemove(GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9501ul)));
     TandemVmRemove(GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9502ul)));
     npcs.VmTestSeats(100.0);
     npcs.VmTestSeats(120.0);
-    TandemVmAssert(!TandemVmTestRiders.Away(2u), "waited too long: seen");
+    TandemVmAssert(TandemVmTestRiders.Away(2u), "waited too long: still unseen");
     npcs.VmTestSeatEvent(1u, TandemVmTestRiders.Street(1u), n"seat_front_left");
     npcs.VmTestSeats(121.0);
     VmScene.Car(9501ul, t"Vehicle.Test", new Vector4(0.0, 20.0, 0.0, 1.0));
@@ -426,7 +443,7 @@ public class TandemVmTestRiders {
     TandemVmRemove(GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9502ul)));
     npcs.VmTestSeats(100.0);
     npcs.VmTestSeats(120.0);
-    TandemVmAssert(!TandemVmTestRiders.Away(2u), "waited too long: seen");
+    TandemVmAssert(TandemVmTestRiders.Away(2u), "waited too long: still unseen");
     npcs.VmTestSeatEvent(2u, TandemVmTestRiders.Street(2u), n"seat_front_right");
     npcs.VmTestSeats(121.0);
     TandemVmAssert(TandemVmTestRiders.Away(2u), "another seat said: a new wait");
