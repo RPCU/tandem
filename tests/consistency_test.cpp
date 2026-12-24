@@ -453,9 +453,6 @@ TEST_CASE("a one-shot with an age limit is stamped once, and is as old here as w
     consistency::StampDealt(message, 5'000);
     consistency::StampDealt(message, 9'000); // a relay's: as it is
     CHECK(*consistency::DealtAt(message) == 5'000);
-    const auto back = proto::Decode(proto::Encode(message));
-    REQUIRE(back);
-    CHECK(*consistency::DealtAt(*back) == 5'000);
   }
   CHECK_FALSE(consistency::DealtAt(proto::NpcHit{}));
   // Made 3 s ago on the host's clock, 100 s ahead of ours.

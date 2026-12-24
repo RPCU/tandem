@@ -701,7 +701,7 @@ TEST_CASE("an NPC's hit on a guest reaches that guest only, whole") {
                               .direction = {0, 1, 0},
                               .attack = 0x1234,
                               .weapon = 0x5678,
-                              .timeUs = 42}; // (kept: only none is stamped)
+                              .timeUs = host->HostNowUs()}; // (kept: only none is stamped)
   CHECK(host->SendPlayerHit(sent));
   // Nobody to send to: the host's own V, a player not in the session.
   CHECK_FALSE(host->SendPlayerHit({.player = host->You(), .physical = 1.f}));

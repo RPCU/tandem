@@ -151,8 +151,11 @@ TEST_CASE("heat is per player: only the offender is wanted, and everyone knows w
 TEST_CASE("a crime seen by the area's owner is told to the offender alone") {
   auto s = Session(kQuick);
   const auto a = s.a->You();
-  const proto::Crime witnessed{
-      .player = a, .kind = proto::CrimeKind::Witness, .npc = 7, .position = {1, 2, 3}};
+  const proto::Crime witnessed{.player = a,
+                               .kind = proto::CrimeKind::Witness,
+                               .npc = 7,
+                               .position = {1, 2, 3},
+                               .timeUs = s.host->HostNowUs()};
   CHECK(s.host->SendCrime(witnessed));
   // The host's own V's crimes are its game's; a player not here gets none.
   CHECK_FALSE(s.host->SendCrime({.player = 1, .kind = proto::CrimeKind::Witness}));
@@ -173,8 +176,14 @@ TEST_CASE("a crime seen by the area's owner is told to the offender alone") {
 TEST_CASE("a crime a guest's own witness saw is told to the offender alone, through the host") {
   auto s = Session(kQuick);
   const auto a = s.a->You(), b = s.b->You();
-  const proto::Crime ofA{.player = a, .kind = proto::CrimeKind::Witness, .position = {1, 2, 3}};
-  const proto::Crime ofHost{.player = 1, .kind = proto::CrimeKind::Witness, .position = {4, 5, 6}};
+  const proto::Crime ofA{.player = a,
+                         .kind = proto::CrimeKind::Witness,
+                         .position = {1, 2, 3},
+                         .timeUs = s.b->HostNowUs()};
+  const proto::Crime ofHost{.player = 1,
+                            .kind = proto::CrimeKind::Witness,
+                            .position = {4, 5, 6},
+                            .timeUs = s.b->HostNowUs()};
   CHECK(s.b->SendCrime(ofA));
   CHECK(s.b->SendCrime(ofHost));
   // Its own V's are its game's; a player not here gets none.
