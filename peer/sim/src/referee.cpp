@@ -798,6 +798,11 @@ std::uint64_t Referee::CrossingUs() const {
   return m_lossy ? 3'000'000 : std::max<std::uint64_t>(3'000'000, LagUs());
 }
 
+// A cut link (Referee::Cut): this many states with no gap longer than this
+// before it, then a gap longer than this.
+constexpr std::uint32_t kSteady = 5;
+constexpr std::uint64_t kCutUs = 1'000'000;
+
 // What a player said while its link passed nothing comes after it, resent, and
 // the host passes it on: as late as a reliable word may come, and the cut on
 // top. Only for as long after the cut as those resends take; in a session
@@ -807,6 +812,13 @@ std::uint64_t Referee::CutUs() const {
   for (const auto &[player, last] : m_cuts)
     if (m_nowUs - last.overUs <= 3'000'000)
       cut = std::max(cut, last.lastedUs);
+  // One that goes on now: what is owed since is not late yet.
+  for (const auto &[player, heardUs] : m_heardUs)
+    if (const auto steady = m_steady.find(player);
+        steady != m_steady.end() && steady->second >= kSteady && heardUs <= m_nowUs)
+      if (const auto quiet = m_nowUs - heardUs;
+          quiet > kCutUs && quiet <= m_options.limits.reliableLagUs + kCutUs)
+        cut = std::max(cut, quiet);
   return cut;
 }
 
@@ -961,8 +973,8 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   // (Longer than the timeout is no cut: it had left.)
   auto &steady = m_steady[from];
   if (const auto heard = m_heardUs.find(from);
-      heard != m_heardUs.end() && nowUs > heard->second + 1'000'000) {
-    if (steady >= 5 && nowUs - heard->second <= m_options.limits.reliableLagUs + 1'000'000)
+      heard != m_heardUs.end() && nowUs > heard->second + kCutUs) {
+    if (steady >= kSteady && nowUs - heard->second <= m_options.limits.reliableLagUs + kCutUs)
       m_cuts[from] = {.lastedUs = nowUs - heard->second, .overUs = nowUs};
     steady = 0;
   }
@@ -3444,11 +3456,12 @@ void Referee::Tick(std::uint64_t nowUs) {
   // A clock read before the last message was stamped: no earlier than it.
   nowUs = std::max(nowUs, m_nowUs);
   m_nowUs = nowUs;
-  // A name no roster brought within 2 s (NeedPlayer).
+  // A name no roster brought within 2 s (NeedPlayer), a cut link's time on top
+  // (the roster lost with it: sim-fuzz seeds 40519, 50119).
   std::erase_if(m_unknownEarly, [&](const auto &early) {
     if (m_everPlayers.contains(early.first))
       return true;
-    if (nowUs - early.second.second <= 2'000'000)
+    if (nowUs - early.second.second <= 2'000'000 + CutUs())
       return false;
     Add("ids.unknown-player", std::format("{} names player {}, who was never in the session",
                                           early.second.first, early.first));

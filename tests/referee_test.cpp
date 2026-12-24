@@ -677,6 +677,22 @@ TEST_CASE("referee: a word said while a link was cut may be later by the cut, on
   CHECK(views(Link::Theirs, 25 * kSecond + 500'000).empty());
   CHECK(views(Link::Whole, 25 * kSecond + 500'000) == std::set<std::string>{"optics.unwatched"});
   CHECK(views(Link::Ours, 28 * kSecond) == std::set<std::string>{"optics.unwatched"});
+
+  // The roster that names a new player lost with the link: owed once it is
+  // back, not while it is cut (seed 50119).
+  const auto stranger = [](bool cut) {
+    auto guest = Guest();
+    std::uint32_t seq = 0;
+    for (auto at = 10 * kSecond; at <= 12 * kSecond; at += 250'000)
+      guest.Received(1, proto::PlayerState{.player = 1, .seq = ++seq}, at);
+    guest.Received(1, proto::PlayerState{.player = 4, .seq = 1}, 12 * kSecond);
+    for (auto at = 12 * kSecond; !cut && at <= 15 * kSecond; at += 250'000)
+      guest.Received(1, proto::PlayerState{.player = 1, .seq = ++seq}, at);
+    guest.Tick(15 * kSecond);
+    return Rules(guest);
+  };
+  CHECK(stranger(true).empty());
+  CHECK(stranger(false) == std::vector<std::string>{"ids.unknown-player"});
 }
 
 TEST_CASE("referee: a revive crosses the host's word that a V that lay down left") {
