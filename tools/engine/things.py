@@ -50,6 +50,11 @@ def games(self) -> dict:
             of(a[0])["inventory"].remove(raw)
         return boolean(True)
 
+    def list_items(this, a):
+        held = [self.held(raw) for raw in of(a[0]).get("inventory", [])]
+        self.after = [None, self.array(held, 16)]
+        return boolean(True)
+
     gods = self.gods = {}
 
     def god(a):
@@ -90,6 +95,7 @@ def games(self) -> dict:
         "TransactionSystem.GetItemQuantity": lambda this, a: integer(count(item(a))),
         "TransactionSystem.GetItemData": lambda this, a: self.held(item(a) or NONE),
         "TransactionSystem.GetItemInSlot": lambda this, a: self.held(of(a[0]).get(f"slot:{u64(a[1])}", NONE)),
+        "TransactionSystem.GetItemList": list_items,
         "gameItemData.GetID": lambda this, a: thing(this).get("id", NONE),
         "gameItemData.GetQuantity": lambda this, a: thing(this).get("quantity", bytes(4)),
         "gameItemData.GetName": lambda this, a: thing(this).get("name", bytes(8)),

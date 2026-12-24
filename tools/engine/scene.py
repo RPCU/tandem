@@ -210,7 +210,8 @@ class Scene:
             for f in self.natives_named(owner, short):
                 self.replace(f, answer)
         for cls in {base for c in self.classes("Vm").values() if (base := self.native_base(c))}:
-            if self.scriptable(cls) and self.u32(cls + 0x68) > 0x60 and self.u64(cls + 0x18) not in self.classes_made:
+            heavy = self.u32(cls + 0x68) > 0x60 or self.u32(cls + 0x70) & 1  # an abstract one makes nothing
+            if self.scriptable(cls) and heavy and self.u64(cls + 0x18) not in self.classes_made:
                 self.lighten(cls)
         self.getters()
         self.fakes()
@@ -317,19 +318,14 @@ class Scene:
             answer = self.replaced.get(f)
             if not fake and not answer:
                 return self.call(self.originals[f], regs[0], regs[1], regs[2], regs[3])
-            kinds = [self.u64(p) for p in self.entries(f + 0x28)]
-            args = []
-            for kind in kinds:
-                if self.virtual(kind, 0x20) & 0xFF == 15:
-                    inner = self.u64(kind + 0x10)
-                    args.append(self.take_ref(frame, self.name_of(inner), self.virtual(inner, 0x10) & 0xFFFFFFFF))
-                else:
-                    args.append(self.take(frame, self.virtual(kind, 0x10) & 0xFFFFFFFF))
+            args, places = self.arguments(frame, f)
             self.taken(frame)
             if fake:
                 said = self.run_typed(fake, list(zip([self.u64(p) for p in self.entries(fake + 0x28)], args)), this)
             else:
+                self.after = None
                 said = answer(this, args)
+            self.give_back(places)
             returns = self.u64(f + 0x18)
             if out and returns and isinstance(said, bytes):
                 size = self.virtual(self.u64(returns), 0x10) & 0xFFFFFFFF
@@ -394,6 +390,9 @@ class Scene:
             if self.u32(f + 0xA8) & 1 and returns and self.words(self.u64(f + 0x10)).startswith("Get"):
                 kind = self.u64(returns)
                 if self.virtual(kind, 0x20) & 0xFF in (9, 10) and f not in self.replaced:
+                    system_class = self.native_base(self.u64(kind + 0x10))
+                    if self.scriptable(system_class) and system_class not in self.light:
+                        self.lighten(system_class)
                     self.replace(f, system(self.words(self.u64(f + 0x10)), self.u64(kind + 0x10)))
         for f in self.functions(self.cls("TweakDBInterface")).values():
             if self.words(self.u64(f + 0x10)).endswith("Record") and self.u32(f + 0x34) == 1:
