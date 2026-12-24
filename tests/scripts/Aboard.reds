@@ -95,6 +95,43 @@ public class TandemVmTestAboard {
     TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 1, "handed to the plugin as before");
   }
 
+  // A car with our V in it and an armed body are both asked to go: the car
+  // waits for our V, the body for its scene, neither the other's way; and the
+  // body, still there, fires nothing (Leftovers.reds has it alone).
+  public static func TestACarAndABodyEachWaitTheirOwnWay() -> Void {
+    let system = TandemVmTestAboard.Scene();
+    let car = EntityID.FromHash(8804ul);
+    TandemVmSet("GetStatsSystem", new VmAskedStats());
+    let npc = VmScene.Npc(8811ul, t"Character.Test", new Vector4(0.0, -20.0, 0.0, 1.0));
+    let gun = new WeaponObject();
+    TandemVmPlace(gun, EntityID.FromHash(8812ul), new Vector4(0.0, -20.0, 1.0, 1.0), 0.0);
+    TandemVmSetInt("bodiesGated", 0);
+    TandemVmSetInt("sceneBusy", 1);
+    TandemEntities.Delete(car);
+    TandemEntities.Delete(npc.GetEntityID());
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 0, "the car waits: our V is in it");
+    TandemVmEqualInt(system.VmTestStillWaiting(), 1, "on the tick's list");
+    TandemVmEqualInt(TandemVmGetInt("bodiesGated"), 1, "the body is handed over");
+    TandemVmAssert(TandemWheels.BodyLeaving(npc.GetEntityID()) && !TandemWheels.BodyLeaving(car), "it alone waits for its scene");
+    TandemVmSetInt("statsAsked", 0);
+    AIWeapon.Fire(npc, gun, 0.0, 0.0, gamedataTriggerMode.SemiAuto);
+    TandemVmEqualInt(TandemVmGetInt("statsAsked"), 0, "it fires nothing");
+    TandemVmAssert(!TandemEntities.DeleteNow(GameInstance.GetDynamicEntitySystem().GetEntity(car)), "the car is refused at its last moment");
+    TandemVmSetInt("deleted", 0);
+    TandemEntities.DeleteNow(npc);
+    TandemVmEqualInt(TandemVmGetInt("deleted"), 1, "the body is not");
+    TandemVmSetInt("sceneBusy", 0);
+    TandemVmSetStr("leaving", "");
+    // The tick asks for the car again: not before our V is out of it.
+    system.VmTestTickDeleting();
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 0, "our V in it: the tick keeps it");
+    TandemVmTestAboard.Mounting().vmOurs = EntityID.FromHash(0ul);
+    TandemVmTestAboard.State(0);
+    system.VmTestTickDeleting();
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 1, "our V on foot: it goes");
+    TandemVmEqualInt(system.VmTestStillWaiting(), 0, "nothing is left to delete");
+  }
+
   // Its vehicle gone all the same (the engine's own doing): back on foot.
   public static func TestASeatInNothingIsLeft() -> Void {
     let system = TandemVmTestAboard.Scene();
@@ -181,4 +218,9 @@ public class TandemVmTestAboard {
     mounting.vmOurs = EntityID.FromHash(8804ul);
     TandemVmAssert(TandemAboard.Holds(system, EntityID.FromHash(8804ul)), "a car it sits in is held");
   }
+}
+
+@addMethod(TandemSystem)
+public func VmTestTickDeleting() -> Void {
+  this.TickDeleting();
 }
