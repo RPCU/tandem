@@ -130,8 +130,13 @@ on its remote view|V at X Y Z`.
     text and the guest's map (`time screen map|shard|close` opens and closes
     the game's own; `phone open|close`): not yet run in game;
   - a shard's popup (`ShardNotificationController.PauseGameState`, the
-    handler's `PauseGame`): unpaused at once, unless a player is in their
-    pause menu (the co-op pause holds then, `Pause.reds`).
+    handler's `PauseGame`): lifted for as long as the popup is up, on every
+    frame, the world paused too (`TandemPause.LiftShard`), never while the
+    pause menu, the death screen or a co-op pause stands. (Unpaused in the
+    popup's own call it stopped the reader's world all the same:
+    `pair-menu-texts`, 2026-12-24.) In 2.51's scripts only it and the pause
+    menu's background call `PauseGame`; photo mode's stop is the engine's
+    and stays (`activities.md`).
 
   A scan is no menu: the scanner sets `focusMode` by itself, not through a
   profile, and the wheels' and the hub's reasons are others (`radial`,

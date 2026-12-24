@@ -1,0 +1,156 @@
+// A shard's text read with another player in the session (scripts/tandem/
+// Pause.reds, LiftShard): our world goes on under it, and nothing but that
+// popup's own pause is ever lifted.
+
+public abstract class VmStubsShardPause {
+  public static func TandemNative_PausedChanges() -> Int32 {
+    return TandemVmGetInt("pausedChanges");
+  }
+
+  // TandemVmSetInt("partnerPaused", PLAYER): in their pause menu.
+  public static func TandemNative_PausedPlayers() -> array<Uint32> {
+    let out: array<Uint32>;
+    if TandemVmGetInt("partnerPaused") != 0 {
+      ArrayPush(out, Cast<Uint32>(TandemVmGetInt("partnerPaused")));
+    }
+    return out;
+  }
+
+  public static func TandemNative_PhysicsBacklog() -> Int32 {
+    return -1;
+  }
+}
+
+// The game's pause: asked for, it is in a frame later, and an unpause asked
+// for before that does nothing (2.51, pair-menu-texts 2026-12-24).
+public class VmPauseHandler extends inkISystemRequestsHandler {
+  public let vmPaused: Bool;
+  public let vmAsked: Bool;
+  public let vmLifts: Int32;
+
+  public func PauseGame() -> Void {
+    this.vmAsked = true;
+  }
+
+  public func UnpauseGame() -> Void {
+    if this.vmPaused {
+      this.vmPaused = false;
+      this.vmLifts += 1;
+    }
+  }
+
+  public func IsGamePaused() -> Bool {
+    return this.vmPaused;
+  }
+
+  public func VmFrame() -> Void {
+    this.vmPaused = this.vmPaused || this.vmAsked;
+    this.vmAsked = false;
+  }
+}
+
+public class VmPauseSystem extends TandemSystem {
+  public let vmPause: ref<TandemPause>;
+
+  public func PauseSync() -> ref<TandemPause> {
+    return this.vmPause;
+  }
+}
+
+@addMethod(TandemPause)
+public func VmHandler(handler: ref<VmPauseHandler>) -> Void {
+  this.m_handler = handler;
+}
+
+// The popup's pause, as its PauseGameState has it (Time.reds' wrap first; the
+// handler it asks is a native no stub answers here).
+public abstract class VmShard {
+  public static func Popup(handler: ref<VmPauseHandler>, up: Bool) -> Void {
+    TandemPause.ShardUp(up);
+    if up {
+      handler.PauseGame();
+    } else {
+      handler.UnpauseGame();
+    }
+  }
+}
+
+public class TandemVmTestShardPause {
+  private static func Begin(others: Int32) -> ref<VmPauseHandler> {
+    VmScene.Reset();
+    TandemVmSetInt("started", 1);
+    TandemVmSetInt("pausedChanges", 0);
+    TandemVmSetInt("partnerPaused", 0);
+    if others > 0 {
+      VmSession.Join(5u, "Rook");
+    }
+    let handler = new VmPauseHandler();
+    TandemVmSet("pauseHandler", handler); // (kept: the pause holds it weakly)
+    let system = new VmPauseSystem();
+    system.vmPause = new TandemPause();
+    system.vmPause.Start(GetGameInstance());
+    system.vmPause.SetReady();
+    system.vmPause.VmHandler(handler);
+    TandemVmSet("system:TandemSystem", system);
+    return handler;
+  }
+
+  // The engine's frame, then ours: is the world paused after it?
+  private static func Frame(handler: ref<VmPauseHandler>) -> Bool {
+    handler.VmFrame();
+    (TandemVmGet("system:TandemSystem") as VmPauseSystem).vmPause.Update();
+    return handler.vmPaused;
+  }
+
+  public static func TestOurWorldGoesOnUnderAShard() -> Void {
+    let handler = TandemVmTestShardPause.Begin(1);
+    VmShard.Popup(handler, true);
+    TandemVmAssert(!TandemVmTestShardPause.Frame(handler), "read: our world runs");
+    TandemVmAssert(!TandemVmTestShardPause.Frame(handler), "and goes on");
+    // Asked for again under it: lifted again.
+    handler.PauseGame();
+    TandemVmAssert(!TandemVmTestShardPause.Frame(handler), "for as long as it is up");
+    TandemVmEqualInt(handler.vmLifts, 2, "each pause lifted once");
+    VmShard.Popup(handler, false);
+    handler.PauseGame();
+    TandemVmAssert(TandemVmTestShardPause.Frame(handler), "closed: a pause is nobody's to lift");
+  }
+
+  public static func TestAloneAShardPauses() -> Void {
+    let handler = TandemVmTestShardPause.Begin(0);
+    VmShard.Popup(handler, true);
+    TandemVmAssert(TandemVmTestShardPause.Frame(handler), "alone: single player's");
+    // A partner comes in while it is read.
+    VmSession.Join(5u, "Rook");
+    TandemVmAssert(!TandemVmTestShardPause.Frame(handler), "our world runs from then on");
+  }
+
+  // The pause menu's pause, ours or the death screen's, stands whatever a
+  // shard's popup has said.
+  public static func TestThePauseMenuStaysPaused() -> Void {
+    let handler = TandemVmTestShardPause.Begin(1);
+    VmShard.Popup(handler, true);
+    TandemVmTestShardPause.Frame(handler);
+    TandemPause.Background(true);
+    handler.PauseGame();
+    TandemVmAssert(TandemVmTestShardPause.Frame(handler), "its pause stands");
+    TandemVmAssert(TandemVmTestShardPause.Frame(handler), "and goes on standing");
+    TandemPause.Background(false);
+    TandemVmAssert(!TandemVmTestShardPause.Frame(handler), "gone, the shard still up: the world runs");
+  }
+
+  // A partner's pause menu stops us too, shard or not; over, our world runs
+  // though the shard is up still.
+  public static func TestAPartnersPauseHoldsUnderAShard() -> Void {
+    let handler = TandemVmTestShardPause.Begin(1);
+    VmShard.Popup(handler, true);
+    TandemVmSetInt("partnerPaused", 5);
+    TandemVmSetInt("pausedChanges", 1);
+    TandemVmTestShardPause.Frame(handler);
+    TandemVmAssert(TandemVmTestShardPause.Frame(handler), "paused with them");
+    TandemVmAssert(TandemVmTestShardPause.Frame(handler), "for as long as they are");
+    TandemVmSetInt("partnerPaused", 0);
+    TandemVmSetInt("pausedChanges", 2);
+    TandemVmAssert(!TandemVmTestShardPause.Frame(handler), "they are back: our world runs");
+  }
+}
