@@ -40,7 +40,7 @@ the scripts (`bench/`, below); "open": nothing does.
 | --- | --- | --- | --- |
 | a delayed callback runs, on the next frame at the soonest | counted, never run | `Tick.reds`' own stand-in | runs when due (live) |
 | a session begun inside a tick leaves that tick to finish and schedule again: two ticks a frame for a whole session | the test called `OnTick` itself | `netcode.md`, "One tick a frame" | two chains of one callback, 5 frames in a row, are named (live) |
-| `CreateEntity` answers an id at once; `GetEntity` answers a body frames later, attached later still; a horn on it before that crashed a guest | the scene's bodies are there and attached | `engine/vehicles.md` §13.417 | the body comes, then attaches (live), up to 100 frames later with `VM_HOSTILE=1`; an order to it before that is named |
+| `CreateEntity` answers an id at once; `GetEntity` answers a body frames later, attached later still; a horn on it before that crashed a guest | the scene's bodies are there and attached | `engine/vehicles.md` §13.417 | the body comes, then attaches (live), 0.23 s later as at the game's median (`engine/measurements.md`, "Delays"), up to 7 s with `VM_HOSTILE=1`; an order to it before that is named |
 | a deleted body is gone, its stub maybe not made yet | `TandemVmRemove` by hand | `engine/vehicles.md` §13.140 | gone with its weak references (live) |
 | the script tick stops behind a loading screen while the engine's frames and the session go on; world time stands still in a menu | one clock, moved by the test | `engine/time.md`, `observer.md` | `TandemVmPause` (live), `VmBench.Stall` (session) |
 | past 65 536 s a Float clock moves by 1/128 s | the same, when the test sets such a clock | `engine/time.md`, "Timers" | `Clocks.reds`; static `scripts-clocks.py` |
@@ -77,7 +77,7 @@ A test class named `TandemVmTestLive*` runs in one (redscript-vm
   the frame that asked; world time stands still under `TandemVmPause(true)`,
   engine time never.
 - `CreateEntity` answers an id; the body (a `VmCar` for a `Vehicle.` record,
-  else a `VmNpc`) comes two frames later and attaches on the next. Deleted,
+  else a `VmNpc`) comes 0.23 s later and attaches on the next frame. Deleted,
   it goes with every weak reference to it.
 - A call or a field on nothing is skipped with its type's default, a native
   with no answer gives its type's default; `VM_REPORT=1` lists both.
@@ -88,6 +88,11 @@ A test class named `TandemVmTestLive*` runs in one (redscript-vm
   not attached yet.
 - `VM_SEED=N` (default 1) and `VM_HOSTILE=1`: late bodies, late attaches.
   The same seed, the same run.
+
+- A switch of the bench (`TandemBench*`) the library does not have fails the
+  test: it would have passed on a scene it never made.
+- `VM_TEMPORARIES=wrong`: a call's result given to a native's `script_ref`
+  is not refused but read as one wrong value, to see what a player got.
 
 A `TestRefuses*` test passes when the run fails (`Harsh.reds`: each harsh
 rule, tried). Each test runs in a process of its own, 300 s at most

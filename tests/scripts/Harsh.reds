@@ -207,7 +207,9 @@ public class TandemVmTestLive {
     let entities = GameInstance.GetDynamicEntitySystem();
     TandemVmAssert(EntityID.IsDefined(kept.body), "an id at once");
     TandemVmAssert(entities.IsSpawning(kept.body) && !IsDefined(entities.GetEntity(kept.body)), "no body yet");
-    TandemVmTestLive.Frames(2);
+    TandemVmTestLive.Frames(6);
+    TandemVmAssert(entities.IsSpawning(kept.body), "0.2 s on: none yet (0.23 s, the game's median)");
+    TandemVmTestLive.Frames(1);
     let body: wref<Entity> = entities.GetEntity(kept.body);
     TandemVmAssert(IsDefined(body) && !body.IsAttached(), "a body, not attached");
     TandemVmTestLive.Frames(2);
@@ -248,7 +250,7 @@ public class TandemVmTestLive {
     TandemVmSet("system:Kept", kept);
     kept.body = TandemHarshCount.SpawnAndForget();
     let i = 0;
-    while i < 10 && !TandemHarshCount.Horn(kept.body) {
+    while i < 20 && !TandemHarshCount.Horn(kept.body) {
       TandemVmTestLive.Frames(1);
       i += 1;
     }
