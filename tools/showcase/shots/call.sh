@@ -36,8 +36,66 @@ pause 2
 pcmd loot take
 expect_partner 'loot take: world item [0-9]+, true' 10
 pause 3
+# (the coordinator, call-1: both stood still, Nova behind a black van) Both
+# walk while they phone, along the neon shops that Rook's take 1 faced
+# (yaw + 180 from Nova's spot): each turned 45 degrees from the shops
+# towards the way they walk (CALL_SIDE 1: to the shops' right as seen,
+# -1: their left), the left stick taking them along the street at a
+# stroll, the right stick looking round. Rook stops when its phone rings,
+# Nova stops for the phone's menu (a held stick would move its rows), walks
+# on while the call's choices are up and stops when Trade is picked.
+side=${CALL_SIDE:-1}
+yaw=$(spot "$place" | awk '{ print $4 }')
+face=$(awk -v y="$yaw" -v s="$side" 'BEGIN { print y + 180 + 45 * s }')
+at "$(offset "$place" 0 0 "$face")"
+pat "$(offset "$place" "${CALL_GAP:-18}" 0 "$face")"
+pause 2 # settle: both turned before the pilots take them
+sx=$(awk -v s="$side" 'BEGIN { printf "%.2f", -0.22 * s }')
+nova_walk=$(
+  pilot_file nova-walk <<P
+limit 70
+stick left $(awk -v x="$sx" 'BEGIN { printf "%.2f", x * 0.5 }') 0.12 0.4
+stick left $sx 0.24
+wait 0.5
+$(ease right "$(awk -v s="$side" 'BEGIN { print 0.22 * s }')" 0 1.1)
+wait 0.6
+stick left $(awk -v x="$sx" 'BEGIN { printf "%.2f", x * 0.5 }') 0.12 0.35
+stick left 0 0
+$(ease right 0 -0.3 0.5)
+# (the phone's menu: no stick held while it is up, it would move its rows)
+expect choice: a call.s choices shown timeout 40
+$(ease right 0 0.3 0.5)
+stick left $(awk -v x="$sx" 'BEGIN { printf "%.2f", x * 0.5 }') 0.12 0.4
+stick left $sx 0.24
+$(ease right "$(awk -v s="$side" 'BEGIN { print -0.18 * s }')" 0.03 1.2)
+optional expect holocall: Trade chosen timeout 20
+stick left $(awk -v x="$sx" 'BEGIN { printf "%.2f", x * 0.5 }') 0.12 0.35
+stick left 0 0
+P
+)
+rook_walk=$(
+  pilot_file rook-walk <<P
+limit 70
+wait 0.3
+stick left $(awk -v x="$sx" 'BEGIN { printf "%.2f", x * 0.6 }') 0.15 0.5
+stick left $(awk -v x="$sx" 'BEGIN { printf "%.2f", x * 1.1 }') 0.26
+$(ease right "$(awk -v s="$side" 'BEGIN { print -0.2 * s }')" 0.04 1.4)
+wait 1.5
+$(ease right "$(awk -v s="$side" 'BEGIN { print 0.3 * s }')" -0.03 1.2)
+optional expect holocall: ringing from timeout 40
+stick left $(awk -v x="$sx" 'BEGIN { printf "%.2f", x * 0.5 }') 0.1 0.35
+stick left 0 0
+wait 0.4
+$(ease right 0 -0.25 0.6)
+P
+)
 rec_start ours partner
-pause 1
+pilot_bg partner "$rook_walk"
+rook=$!
+pause 0.6
+pilot_bg ours "$nova_walk"
+nova=$!
+pause 4 # lead-in: both strolling along the shops before the phone comes up
 phone_call
 # On the call, Nova picks Trade: Rook is asked, accepts, the table opens on
 # both games (the game's vendor screen as the table).
@@ -74,6 +132,8 @@ expect 'trade: applied with Rook: gave 1 stacks and 0 eddies, took [01] stacks a
 expect_partner 'trade: applied with Nova: gave [01] stacks and 2000 eddies, took 1 stacks and 0 eddies' 15
 pause 4 # the katana Rook's now: the table closes, the game's item log on its screen
 rec_stop
+wait "$nova" || true
+wait "$rook" || true
 at_most 1 'trade: applied with'
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'
