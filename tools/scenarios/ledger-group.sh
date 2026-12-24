@@ -1,7 +1,8 @@
 # As a host: one of several people a community posts together is killed; the others stay, alive and in sight, once it is calm again
 # shellcheck shell=bash disable=SC2317,SC2154
-# Not run in game yet. Before the fix one of the living was kept out for the
-# death (Ledger.reds Buries): "N-2 alive, 1 kept out".
+# Before the fix one of the living was kept out for the death (Ledger.reds
+# Buries), 40 ms after it at niwaki-plaza on rc-041d (2026-12-24): "N-2
+# alive, 1 kept out".
 # Where: LEDGER_GROUP_AT (a fixture or "X Y Z"), else the first of these
 # fixtures with a group within 60 m of it.
 ensure host
@@ -29,12 +30,24 @@ before=$(since | grep -aoE ': [0-9]+ alive, 0 kept out, 0 dead' | tail -1 | grep
 shot ledger-group-before
 mark
 cmd ledger group kill
-await_report 15 'ledger: group [0-9a-f]+ .*: [0-9]+ alive, [0-9]+ kept out, 1 dead, 1 death\(s\) in the ledger' ledger group
+await_report 15 'ledger: (group [0-9a-f]+ .*, 1 death\(s\) in the ledger.*; the one killed: lies dead|no group within)' ledger group again
 # Calm again: one in a fight is never kept out, so the fault showed only then.
 pause 25 # settle: the others' alarm over (the living one went within a second of it)
 mark
-cmd ledger group
-expect "ledger: group [0-9a-f]+ .*: $((before - 1)) alive, 0 kept out, 1 dead" 5
+cmd ledger group again
+expect 'ledger: (group|no group) ' 5
+note "calm again: $(since | grep -aoE 'ledger: (group|no group) .*' | tail -1)"
+expect "ledger: group [0-9a-f]+ .*: $((before - 1)) alive, 0 kept out, 1 dead, 1 death\\(s\\) in the ledger.*; the one killed: lies dead" 2
 shot ledger-group-after
-reject 'our copy is kept out of our world'
+# Left and entered again: the others stand there, the one killed does not
+# come back alive (the game may post it anew: then its copy is kept out).
+at "${LEDGER_GROUP_AWAY:-drake-ave}"
+pause 15 # settle: the place streams out (no line says when)
+at "$where"
+mark
+# (Its people stream in for some seconds: asked again until they stand there.)
+await_report 40 "ledger: group [0-9a-f]+ .*: $((before - 1)) alive, [01] kept out, [01] dead, 1 death\\(s\\) in the ledger" ledger group again
+note "back: $(since | grep -aoE 'ledger: (group|no group) .*' | tail -1)"
+since | has -aE 'the one killed: ALIVE' && fail "the one killed stands there alive again"
+shot ledger-group-back
 reject 'watchdog: game thread silent'
