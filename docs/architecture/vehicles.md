@@ -187,13 +187,20 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     taken at once (`RenderClock::kSnapUs`) and refused early move logs one
     info line with its reason and size (`car of player N: …`,
     `ride early: …`; `VehicleTrack::Pushed`, `Trace::put`). A jump heard after its moment is put there as
-    it comes (each state checked once, by sequence). The known price: a
-    loss and a freeze of the driver's game look alike while they last, so
-    the guess carries on through both; a freeze longer than 1.5 s or so is
-    put back further than before 0.4.1 (32 m against 11 after 2 s at
-    25 m/s, 13 m against 6 after 3 s at 14 m/s), for a gentle slow-down
-    through the common short interruptions (states lost 1 s at 25 m/s: 6.5 m
-    behind, back in 3 s, eased; 2 s: one forward jump). Street cars (`TrafficOf`) are drawn as before 0.4.1
+    it comes (each state checked once, by sequence). **A freeze and a
+    loss are told apart** with no message of their own: while the driver's
+    script ticks stop for `FrozenWatch::kAfterUs` or more and its car was
+    moving, its net thread says the car's last state again, its number and
+    all, 20 times a second (`Endpoint::RepeatLocalVehicle`; a game that does
+    not know drops a repeat). Heard so, the copy brakes at 18 m/s²
+    (`kFrozenAccel`) and gets going as hard once the states are back; nothing
+    heard, the states are lost and the copy drives on for up to 1 s
+    (`kLostCarryS`), then eases down at 8 m/s². A driver that leaves the car
+    at speed is neither (`SeatChanged`): eased down at 8 m/s² from there.
+    Over 528 freezes and losses of 0.3 to 3 s on recorded drives, those with
+    a jump over 0.25 m: 0.4.0 253 (up to 60 m), untold 110 (38 m), told 30
+    (32 m), every one a loss, 27 of them of 1.5 s or more at 10 m/s and over.
+    A 0.4.0 driver's freeze is taken for a loss. Scenario `ride-frozen`. Street cars (`TrafficOf`) are drawn as before 0.4.1
     (`SetAsBefore`): the follower is proven on player cars only. Before
     0.4.1 a fade started at 6 m/s (a 389 m/s² jolt) and a driver's 486 ms
     hitch ran the copy 6.4 m on and snapped it back (ride passes,
@@ -596,11 +603,6 @@ song's point still unread after 10 s: …`), else the moment a song
   the default car. The player is told once per partner.
 
 ## Open problems
-
-- **A loss and a freeze told apart (after 0.4.1).** A frozen game's net
-  thread still answers while a lost link does not: the driver's game could
-  say it is frozen, and the copy hold instead of guessing on, by a known
-  cause rather than a guess (the price above).
 
 - **Radio: each V's own on foot, the driver's in a car.** On foot every
   player listens to their own pocket radio, which nobody else hears. In a
