@@ -47,6 +47,26 @@ public class TandemVmTestPartyHud {
     TandemVmEqualInt(TandemVmGetInt("carWalks"), 3, "another car: at once");
   }
 
+  // The nameplate's line near a side: moved inwards, never out of the frame.
+  public static func TestANameplateStaysInTheFrame() -> Void {
+    TandemVmAssert(TandemPlateAnchor.Inside(1900.0, 200.0, 3840.0) == 1900.0, "in the open: over the head");
+    TandemVmAssert(TandemPlateAnchor.Inside(3800.0, 200.0, 3840.0) == 3640.0, "at the right side: inwards");
+    TandemVmAssert(TandemPlateAnchor.Inside(-20.0, 200.0, 3840.0) == 200.0, "at the left side: inwards");
+    TandemVmAssert(TandemPlateAnchor.Inside(1270.0, 100.0, 1280.0) == 1180.0, "at 720p, in the window's pixels");
+    TandemVmAssert(TandemPlateAnchor.Inside(100.0, 900.0, 1280.0) == 640.0, "wider than the frame: its middle");
+    TandemVmAssert(TandemPlateAnchor.Inside(3800.0, 200.0, 0.0) == 3800.0, "the frame not known: as it is");
+  }
+
+  // The world label's name: asked of core with where the mark falls, and with
+  // the game's word that an edge holds it.
+  public static func TestAHeldLabelHasNoName() -> Void {
+    let hud = new TandemPartyHud();
+    TandemVmSetStr("labelNamed", "");
+    TandemVmAssert(!hud.LabelNamedAt(new Vector4(0.0, 0.0, 0.0, 1.0), true, "Rook  25M", true), "held: the distance alone");
+    TandemVmAssert(hud.LabelNamedAt(new Vector4(0.0, 0.0, 0.0, 1.0), false, "Rook  25M", false), "in the open");
+    TandemVmEqualStr(TandemVmGetStr("labelNamed"), "Rook  25M at -1", "no camera yet: its place not known");
+  }
+
   // Markers off: a partner in a car nearby keeps its nameplate (no roof
   // marker names it); in our own car, none.
   public static func TestMarkersOffKeepsASeatedPartnersName() -> Void {
@@ -71,6 +91,11 @@ public class VmSlottedCar extends VmCar {
 
 // core/src/presence.cpp SeatedPlateHidden (kNameplateGone 20).
 public abstract class VmStubsPartyHud {
+  public static func TandemPresence_LabelNamed(held: Bool, x: Float, text: String, aspect: Float, named: Bool) -> Bool {
+    TandemVmSetStr("labelNamed", s"\(text) at \(RoundF(x))");
+    return !held;
+  }
+
   public static func TandemPresence_SeatedPlateHidden(seated: Bool, inOurCar: Bool, distance: Float) -> Bool {
     return seated && (inOurCar || distance < 20.0);
   }

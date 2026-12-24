@@ -227,6 +227,7 @@ struct Options {
   int driveSeconds{0};       // drive: get out after this long (0: never)
   int sceneSeconds{0};       // drive --scene: a plain ride after this long (0: a scene to the end)
   float driveRadius{12.f};   // drive: the circle's radius round your V
+  float driveSpeed{8.f};     // drive: the car's speed on it, m/s (0: stands there, seated)
   float freezeSeconds{0.f};  // drive: our game frozen this long every 8 s (0: never)
   // drive: the car's radio (ERadioStationList index, -1 off); unset: none sent
   std::optional<int> radioStation;
@@ -851,6 +852,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     (its last state said again meanwhile, as the game does)\n"
          "  --drive-radius M   drive: the circle round your V, in metres (default 12; 60:\n"
          "                     a ride that leaves a guest on foot behind)\n"
+         "  --drive-speed M    drive: the car's speed round it, in m/s (default 8, up to 60;\n"
+         "                     0: it stands there, seated)\n"
          "  --drive-through    drive: back and forth through your V (25 m each way, 12 m/s)\n"
          "                     instead of round it: our car runs into your V on every pass\n"
          "  --radio STATION    drive: the car's radio plays STATION (0-13 or its name,\n"
@@ -1205,7 +1208,9 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --race-join S      join every street race another game starts on its grid\n"
          "                     (activities.md, \"Races\"), pass a checkpoint every S s once\n"
          "                     it runs, finish at its last\n"
-         "  --trade-give LIST  what we put on the table: RECORD[:N],... (Items.CommonMaterial1:2)\n"
+         "  --trade-give LIST  what we put on the table: RECORD[:N][#SEED],... "
+         "(Items.CommonMaterial1:2;\n"
+         "                     #SEED: a unique item, a weapon or a garment)\n"
          "  --trade-money N    the eddies we give\n"
          "  --trade-asks N     the eddies we ask for in return (a sale)\n"
          "  --drop-item RECORD drop one RECORD (Items.FirstAidWhiffV0...) as a shared world\n"
@@ -2214,6 +2219,8 @@ Options Parse(int argc, char **argv) {
       options.freezeSeconds = std::clamp(Number<float>(value), 0.f, 6.f);
     else if (flag == "--drive-radius")
       options.driveRadius = std::clamp(Number<float>(value), 3.f, 400.f);
+    else if (flag == "--drive-speed")
+      options.driveSpeed = std::clamp(Number<float>(value), 0.f, 60.f);
     else if (flag == "--radio") {
       if (value == "off")
         options.radioStation = -1;
@@ -4528,8 +4535,8 @@ private:
   }
 
 public:
-  // A car going round a 12 m circle (--drive-radius) at 8 m/s around where
-  // your V was first heard (fixed, so you can watch it pass): the driver's
+  // A car going round a 12 m circle (--drive-radius) at 8 m/s (--drive-speed)
+  // around where your V was first heard (fixed, so you can watch it pass): the driver's
   // state, and the car's.
   std::pair<std::optional<PlayerState>, std::optional<tandem::proto::VehicleState>>
   Drive(std::uint64_t nowUs) {
@@ -4540,7 +4547,7 @@ public:
     if (!m_center)
       m_center = m_heard.back().second.position;
     const float kRadius = m_options.driveRadius;
-    constexpr float kSpeed = 8.f;
+    const float kSpeed = m_options.driveSpeed;
     const float angle =
         static_cast<float>((nowUs - m_frozenUs) / 1e6) * kSpeed / kRadius + m_angleFrom;
     const Vec3 at{m_center->x + kRadius * std::cos(angle), m_center->y + kRadius * std::sin(angle),
@@ -4573,7 +4580,7 @@ public:
     if (!center)
       return;
     const float kRadius = m_options.driveRadius;
-    constexpr float kSpeed = 8.f; // Drive's
+    const float kSpeed = m_options.driveSpeed; // Drive's
     m_angleFrom = std::atan2(car.y - center->y, car.x - center->x) -
                   static_cast<float>((nowUs - m_frozenUs) / 1e6) * kSpeed / kRadius;
   }
@@ -5834,12 +5841,18 @@ int main(int argc, char **argv) {
       auto one = rest.substr(0, comma);
       rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
       std::uint32_t quantity = 1;
+      std::uint32_t seed = 0;
+      if (const auto hash = one.rfind('#'); hash != std::string_view::npos) {
+        seed = Number<std::uint32_t>(one.substr(hash + 1));
+        one = one.substr(0, hash);
+      }
       if (const auto colon = one.rfind(':'); colon != std::string_view::npos) {
         quantity = Number<std::uint32_t>(one.substr(colon + 1));
         one = one.substr(0, colon);
       }
       if (!one.empty() && quantity > 0)
-        items.push_back({.item = {.record = TweakDBID(std::string(one)), .quantity = quantity}});
+        items.push_back(
+            {.item = {.record = TweakDBID(std::string(one)), .seed = seed, .quantity = quantity}});
     }
     if (items.empty() && options.tradeMoney == 0 && options.tradeAsks == 0)
       return;

@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -277,6 +278,17 @@ bool SeatedPlateHidden(bool seated, bool inOurCar, float distance);
 // frame nearer than kMarkerFace: up close it sat on the face.
 inline constexpr float kMarkerFace = 5.f;
 bool MarkerHidden(bool plate, bool seated, bool inFrame, float distance);
+
+// Whether a world label writes its name before the distance: `text` (both),
+// centred under its icon at `x` (0..1 across the frame, outside: not known),
+// stays inside the frame. Never on a mark the game holds at an edge (`held`):
+// it leaves room for a distance there, as under its own quest marks, and a
+// name ran out of the picture ("tandem-peer 2…", markers-film, 2026-12-24).
+// `aspect`: the frame's (the HUD's letters keep their share of its height).
+// `named`: the label has its name now (a name at the limit does not flicker).
+inline constexpr float kLabelLetter = 0.006f; // of a 16:9 frame's width, wide ones
+inline constexpr float kLabelMargin = 0.01f, kLabelSlack = 0.01f;
+bool LabelNamed(bool held, float x, std::string_view text, float aspect, bool named);
 
 // Where the nameplate of a V on foot hangs: kPlateOverHead above its head,
 // whatever its pose (lying, crouched, on a ledge); a head not read (or read

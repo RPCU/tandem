@@ -45,6 +45,26 @@ public class TandemHarsh {
     }
     return IsDefined(held);
   }
+
+  // Through another object's field, and an array's place.
+  public static func FieldHeld(npc: ref<Entity>) -> Bool {
+    let keeper = new TandemHarsh();
+    let other: wref<IScriptable> = npc;
+    let i = 0;
+    while i < 2 {
+      keeper.m_held = i == 0 ? other : null;
+      i += 1;
+    }
+    return IsDefined(keeper.m_held);
+  }
+
+  public static func PlaceHeld(npc: ref<Entity>) -> Bool {
+    let held: array<wref<Entity>>;
+    let other: wref<Entity> = npc;
+    ArrayPush(held, other);
+    held[0] = ArraySize(held) > 1 ? other : null;
+    return IsDefined(held[0]);
+  }
 }
 
 public class TandemVmTestHarsh {
@@ -92,6 +112,14 @@ public class TandemVmTestHarsh {
   // `c ? w : null` over an object a wref holds (research re.md §13.406).
   public static func TestRefusesAConditionalsNull() -> Void {
     TandemHarsh.LastHeld(TandemVmTestHarsh.Someone());
+  }
+
+  public static func TestRefusesItInAnothersField() -> Void {
+    TandemHarsh.FieldHeld(TandemVmTestHarsh.Someone());
+  }
+
+  public static func TestRefusesItInAnArray() -> Void {
+    TandemHarsh.PlaceHeld(TandemVmTestHarsh.Someone());
   }
 }
 
@@ -170,6 +198,29 @@ public class TandemVmTestLive {
     TandemVmTestLive.Frames(30);
   }
 
+  // "bodies watch": a body's arrival is said once, when it is there.
+  public static func TestABodysArrivalIsSaidOnce() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    system.WatchBodies(true);
+    let spec = new DynamicEntitySpec();
+    spec.recordID = t"Vehicle.Test";
+    spec.position = new Vector4(4.0, 0.0, 0.0, 1.0);
+    let kept = new TandemHarshCount();
+    TandemVmSet("system:Kept", kept);
+    kept.body = TandemEntities.Create(spec);
+    let entities = GameInstance.GetDynamicEntitySystem();
+    TandemVmEqualInt(system.BodiesWaiting(), 1, "asked, not here");
+    TandemVmTestLive.Frames(10);
+    TandemVmEqualInt(system.BodiesWaiting(), 0, "here: said, and forgotten");
+    let asked = new TandemAsked();
+    asked.id = kept.body;
+    asked.at = 1.0;
+    TandemVmAssert(StrContains(TandemEntities.ArrivalLine(asked, entities, 1.5), " came 0.5"), TandemEntities.ArrivalLine(asked, entities, 1.5));
+    entities.DeleteEntity(kept.body);
+    TandemVmAssert(!StrContains(TandemEntities.ArrivalLine(asked, entities, 1.5), " came "), "deleted: it never came");
+  }
+
   // The id at once, the body frames later, attached later still.
   public static func TestABodyComesLater() -> Void {
     VmScene.Reset();
@@ -179,13 +230,34 @@ public class TandemVmTestLive {
     let entities = GameInstance.GetDynamicEntitySystem();
     TandemVmAssert(EntityID.IsDefined(kept.body), "an id at once");
     TandemVmAssert(entities.IsSpawning(kept.body) && !IsDefined(entities.GetEntity(kept.body)), "no body yet");
-    TandemVmTestLive.Frames(2);
+    TandemVmTestLive.Frames(6);
+    TandemVmAssert(entities.IsSpawning(kept.body), "0.2 s on: none yet (0.23 s, the game's median)");
+    TandemVmTestLive.Frames(1);
     let body: wref<Entity> = entities.GetEntity(kept.body);
     TandemVmAssert(IsDefined(body) && !body.IsAttached(), "a body, not attached");
     TandemVmTestLive.Frames(2);
     TandemVmAssert(body.IsAttached(), "attached");
     entities.DeleteEntity(kept.body);
     TandemVmAssert(!IsDefined(body), "deleted: a weak reference to it is nothing");
+  }
+
+  // `x = nobody.F()`: the call is skipped and x keeps what it held; a
+  // reference comes back null (the 2.51 exe's own VM, 2026-12-24).
+  public static func TestACallOnNothingKeepsTheLocal() -> Void {
+    VmScene.Reset();
+    let nobody: ref<TandemHarshCount>;
+    let ran = 3;
+    ran = nobody.ran;
+    TandemVmEqualInt(ran, 3, "a field");
+    let car: ref<VehicleObject>;
+    let at = new Vector4(9.0, 9.0, 9.0, 1.0);
+    at = car.GetWorldPosition();
+    TandemVmAssert(at.X == 9.0, "a call");
+    let held: wref<Entity> = VmScene.Npc(9801ul, t"Character.Test", at);
+    held = GameInstance.GetDynamicEntitySystem().GetEntity(EntityID.FromHash(1ul));
+    TandemVmAssert(!IsDefined(held), "a reference: none");
+    let sum = nobody.ran + 4;
+    TandemVmEqualInt(sum, 4, "inside an expression: its type's default");
   }
 
   public static func TestRefusesABodyNobodyTracks() -> Void {
@@ -201,7 +273,7 @@ public class TandemVmTestLive {
     TandemVmSet("system:Kept", kept);
     kept.body = TandemHarshCount.SpawnAndForget();
     let i = 0;
-    while i < 10 && !TandemHarshCount.Horn(kept.body) {
+    while i < 20 && !TandemHarshCount.Horn(kept.body) {
       TandemVmTestLive.Frames(1);
       i += 1;
     }

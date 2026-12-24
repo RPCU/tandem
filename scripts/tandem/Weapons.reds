@@ -147,28 +147,53 @@ public abstract class TandemWeapons {
   // for hours left thousands in its puppet). Not at the change itself: the
   // item is still leaving its slot then. Never one a hand holds now. As
   // vanilla's ForceUnequipItemFromPlayer: out of the slot, then RemoveItem.
-  public static func Discard(puppet: ref<GameObject>, away: array<ItemID>) -> Int32 {
+  // `lastStays` (an NPC's proxy): never the last one of its record, which is
+  // left for a later time (`kept`): our game may run that NPC next, and its
+  // AI draws its guns by their record from its inventory
+  // (AIActionTransactionSystem.GetItemID: a query, any item of it).
+  // The oldest goes first: the one that stays may be ours, without what the
+  // game put on the NPC's own (its level, a mod), so a gun it drops may be
+  // plainer than its owner's.
+  public static func Discard(puppet: ref<GameObject>, away: array<ItemID>, lastStays: Bool, out kept: array<ItemID>) -> Int32 {
     let transactions = GameInstance.GetTransactionSystem(puppet.GetGame());
     let right = TandemWeapons.HeldItem(puppet, t"AttachmentSlots.WeaponRight");
     let left = TandemWeapons.HeldItem(puppet, t"AttachmentSlots.WeaponLeft");
     let removed = 0;
     for item in away {
-      if item != right && item != left && transactions.RemoveItem(puppet, item, 1) {
-        removed += 1;
+      if item != right && item != left {
+        if lastStays && TandemWeapons.CountOf(puppet, ItemID.GetTDBID(item)) < 2 {
+          ArrayPush(kept, item);
+        } else if transactions.RemoveItem(puppet, item, 1) {
+          removed += 1;
+        }
       }
     }
     return removed;
   }
 
-  // A puppet's hands about to be asked for `right` and `left`: what they put
-  // away before (`away`) is discarded; answers what they put away now, for
-  // the next time.
-  public static func Shed(puppet: ref<GameObject>, away: array<ItemID>, right: TweakDBID, left: TweakDBID) -> array<ItemID> {
-    let discarded = TandemWeapons.Discard(puppet, away);
+  // How many items of that record its inventory holds, the hands' included.
+  public static func CountOf(owner: ref<GameObject>, record: TweakDBID) -> Int32 {
+    let items: array<wref<gameItemData>>;
+    let count = 0;
+    GameInstance.GetTransactionSystem(owner.GetGame()).GetItemList(owner, items);
+    for item in items {
+      let id = item.GetID();
+      if ItemID.GetTDBID(id) == record {
+        count += item.GetQuantity();
+      }
+    }
+    return count;
+  }
+
+  // A puppet's hands, or an NPC's proxy's (`lastStays`: Discard), about to be
+  // asked for `right` and `left`: what they put away before (`away`) is
+  // discarded; answers what they put away now, for the next time.
+  public static func Shed(puppet: ref<GameObject>, away: array<ItemID>, right: TweakDBID, left: TweakDBID, opt lastStays: Bool) -> array<ItemID> {
+    let now: array<ItemID>;
+    let discarded = TandemWeapons.Discard(puppet, away, lastStays, now);
     if discarded > 0 {
       TandemNative.LogDebug(s"weapons: \(discarded) item(s) a puppet's hands put away earlier out of its inventory");
     }
-    let now: array<ItemID>;
     let wasRight = TandemWeapons.HeldItem(puppet, t"AttachmentSlots.WeaponRight");
     let wasLeft = TandemWeapons.HeldItem(puppet, t"AttachmentSlots.WeaponLeft");
     if TandemWeapons.LeavesHand(wasRight, right) {

@@ -8,6 +8,7 @@ cmd revive fresh
 expect 'revive fresh: no recent revive' 5
 cmd revive keys on
 expect 'down keys: listening to [0-9]+ actions' 5
+reached=0 # of the keys held, those our listener heard standing: they do reach the game
 # press WHERE: each key held half a second, what the listener heard noted.
 press() {
   local code heard
@@ -17,9 +18,11 @@ press() {
     pause 1 # settle: the release heard
     heard=$(since | grep -oE 'down keys: [A-Za-z_0-9]+ (pressed|released)' | sed 's/down keys: //' | paste -sd, -)
     note "$1, key $code: ${heard:-nothing heard}"
+    [ "$1" != standing ] || [ -z "$heard" ] || reached=$((reached + 1))
   done
 }
 press standing
+happened "$reached" 'keys heard standing'
 cmd revive down
 expect 'revive: our V is down \(revivable\)' 10
 pause 4 # settle: the fall over, the death state on

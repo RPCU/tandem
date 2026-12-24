@@ -1,0 +1,49 @@
+name: Toolchain
+description: >-
+  Install Ubuntu packages (the compilers) from the repository's cache, else
+  from a mirror that answers. Needs the checkout.
+
+# Ubuntu's mirror stopped in the middle of the compiler's 83 MB and held
+# builds for up to 17 minutes, or failed them (2026-12-24). A cached package
+# needs no mirror; without one a download that hangs is cut after
+# TRY_SECONDS and goes on, from where it was, from the next mirror. A cache
+# with a broken package in it stays, and every run downloads (slow, not red):
+# delete it, `gh cache delete KEY` with the key this step prints.
+
+inputs:
+  packages:
+    description: What to install, separated by spaces
+    required: true
+  try-seconds:
+    description: How long each of the three downloads may take
+    default: "70"
+
+runs:
+  using: composite
+  steps:
+    # The packages fit the image they were chosen on, no other.
+    - id: which
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+      run: |
+        echo "key=toolchain-${ImageOS:-local}-${ImageVersion:-0}-${PACKAGES// /_}" >>"$GITHUB_OUTPUT"
+
+    - id: cache
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ runner.temp }}/toolchain
+        key: ${{ steps.which.outputs.key }}
+
+    - id: install
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        TRY_SECONDS: ${{ inputs.try-seconds }}
+      run: .github/actions/toolchain/install.sh "$RUNNER_TEMP/toolchain"
+
+    - uses: actions/cache/save@v6
+      if: steps.install.outputs.downloaded == 'true'
+      with:
+        path: ${{ runner.temp }}/toolchain
+        key: ${{ steps.which.outputs.key }}

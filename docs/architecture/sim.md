@@ -61,7 +61,7 @@ say a host's or a guest's message.
 | `ids.unknown-npc`, `ids.unknown-player`, `ids.unknown-item`, `ids.unknown-offer`, `ids.reused` | names never announced (an NPC, a player, a world item's stack, a regroup offer); an NPC id announced again as another NPC, or after it died or was disposed of (out of view and back, a link that broke and formed again, is the same NPC) |
 | `oneshot.*`, `authority.outcome-back` | the second welcome, a state sequence number repeated, a bag dropped twice, a death, a knock-out, a reward, a game over, a quest item or an NPC shot at us twice; an NPC knocked out after it died or was disposed of (npcs.md, "Outcomes"); a thrown object's end after it exploded or went (a knife may stick first, once: `oneshot.throw-end-twice`); one stack to two takers; the same hit byte for byte within 30 ms (hint); more health drops than our hits with nobody else fighting (hint) |
 | `reply.unasked`, `roster.broken` | an answer (takedown reply, upload, pickup, pong, a turret's refusal) to nothing we asked; a roster without us or the host, with a player twice, or too long |
-| `value.not-finite`, `value.range`, `value.clock` | NaN or infinite numbers; health, poise, damage, factors, tiers, phone actions out of range; a hit taken (`HitTaken`) off its V's body, by an unnamed attacker or a named nobody; flags no version knows (`NpcShotAt`'s, a cue's); a charge's step or level out of range; a state stamped more than 3 s from the host clock (a reliable one, late by its resends on a lossy link, up to the session's timeout more behind it) |
+| `value.not-finite`, `value.range`, `value.clock` | NaN or infinite numbers; health, poise, damage, factors, tiers, phone actions out of range; a hit taken (`HitTaken`) off its V's body, by an unnamed attacker or a named nobody; flags no version knows (`NpcShotAt`'s, a cue's); a charge's step or level out of range; a state stamped more than 3 s from the host clock (a reliable one, late by its resends on a lossy link, up to the session's timeout more behind it; after a cut link, of the sender's or ours, that cut more: `Referee::LagUs`) |
 | `rate.over-budget`, `rate.events` (hint), `rate.bytes` (hint), `rate.digest-silent`, `size.over-budget`, `size.state-fragmented` (hint) | states, poses, cars, shots, NPC states, awareness, digests, pings over their budget, more resync requests than two per digest period (6 in 10 s at the game's 3 s; `Attach` reads the endpoint's timings, which tests shorten); a `PlayerState` over 64 bytes; an unreliable message over a datagram; no digest for six digest periods |
 | `digest.diverged`, `digest.resync-loop` | our copy of a domain differing from the host's longer than two digests and a resync take; a guest asking for the same domain four times in a row (our resync does not heal it) |
 | `epoch.backwards`, `epoch.unknown`, `epoch.unacknowledged` | an epoch going back; a guest naming a host epoch we never had; a guest still talking to us (heard in the last second) that has not acknowledged our new world within 5 s, or its link timeout + 2 s if longer |
@@ -530,6 +530,8 @@ sim:fuzz K=50`): K pairs of simulated games in one process over loopback,
   `--quiet` too) under `DIR/seed-N`, each game's wire journal in the log
   (below); removed when the seed passes, kept when it fails, with a line
   `kept in DIR/seed-N; again: tandem-peer sim-fuzz …` that plays it again.
+- `sim-fuzz` runs on simulated time (`testing.md`, "Simulated time"): a 30 s
+  seed takes the time it computes. `--real-time`: the machine's clock.
 - **The wire journal** (`Referee::OnJournal`, `GameOptions::wire`; on
   with `--keep-failed`): a line per message of the ownership domains each
   game's referee sees, sent or heard (`host: wire to 3 NpcOwner owner 3
@@ -551,14 +553,16 @@ flags 0x0 | npc 5: player 3's, shown`): the roster, welcome and goodbye;
   `fuzz.yaml`: endpoint, session, relay, protocol, npcs, `peer/sim`…), on
   every push to `rc-*` that touches `core/`, `peer/` or `vendor/`, and every
   night with other seeds (the day of the
-  year in millions); by hand with its own seeds, count and length. A
+  year in millions); by hand with its own seeds, count and length. On
+  simulated time, and except on a pull request the same seeds on the
+  machine's clock beside it (`real clock` in the names). A
   finding, a sanitizer report or a leak fails its shard; its log and the
   job summary name the seed and the command that plays it again, and the
-  runner's artifact `fuzz-failed-SHARDS` (a week; a folder per shard) holds each failed seed's
+  runner's artifact `fuzz-failed-CLOCK-SHARDS` (a week; a folder per shard) holds each failed seed's
   `--keep-failed` folder and the shard's log. Each shard also keeps the
-  message types its games never sent nor heard (`fuzz-coverage-SHARDS`),
-  and the job `sim fuzz coverage (every message type)` fails when a type
-  crossed in no shard of the run (on a pull request the fixed seeds
+  message types its games never sent nor heard (`fuzz-coverage-CLOCK-SHARDS`),
+  and the job `sim fuzz coverage (every message type, …)`, one per clock, fails when a type
+  crossed in no shard of that clock (on a pull request the fixed seeds
   `1 + 1000 * shard` on: "Coverage"). The laptop builds nothing: CI's `core-build` artifact
   (`build/linux/peer/tandem-peer`, a day) and `sim-asan` (three days) run
   as they are (on NixOS through the loader, with GCC 16's `libstdc++`).
@@ -570,6 +574,15 @@ flags 0x0 | npc 5: player 3's, shown`): the roster, welcome and goodbye;
 - Soak scenarios (`tools/scenarios/soak-guest.sh`, `soak-host.sh`;
   `PERSONA`, `SEED`, `MINUTES`): the real game against a simulated host or
   guest for ten minutes.
+  `soak-host` runs for as long as an instance stands empty: `touch` the
+  file it names (`.cache/instances/NAME/soak.stop`) and it ends with its
+  verdict for the minutes it had. That verdict has a `watch:` line for each
+  thing no scenario waits for, read from the log by `tools/soak-watch.py`
+  (usable on any game log): a watched record destroyed or its count absurd,
+  a partner out of a seat without its movement controller for 5 s, a car
+  twice on this screen, the slow ticks (a figure), and the engine's crash
+  dumps. People twice, and anything twice on the partner's screen, are not
+  watched: this game's log does not tell them.
 
 ## Coverage
 
