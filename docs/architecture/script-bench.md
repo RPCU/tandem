@@ -9,8 +9,9 @@ forgiven. How to run and write the tests: [testing.md](testing.md),
 
 On 2026-12-23 a change passed 214 script tests and made both games
 recreate every NPC ten times a second. Each row is one way that can
-happen again. "Bench": what answers it now ("live": a living world only,
-below); "static": a check of the source; "open": nothing does.
+happen again. "Bench": what answers it now ("live": in a living world,
+below); "static": a check of the source; "session": the plugin's own code under
+the scripts (`bench/`, below); "open": nothing does.
 
 ### The script VM
 
@@ -23,14 +24,14 @@ below); "static": a check of the source; "open": nothing does.
 | `let id: TweakDBID;` holds the bundle's record 0, a perk's | the same (scc writes the constant) | `engine/re.md` §13.8, `Tests.reds` `TestDefaults` | as the game; static `scripts-uninitialized.py` |
 | a native struct's fields before anyone set them: what the slot held | zeros (scc emits `Construct` with no argument for a bare struct local) | `engine/presence.md` "Bullets", `engine/autopilot.md` §14.1.3 (2.5-untested) | static `scripts-uninitialized.py` |
 | a local declared in a loop is made once, at the function's entry | the same: its declaration's own bytecode runs each turn | `engine/re.md` §13.406 | as the game |
-| `c ? w : null` into a wref releases a strong reference; the object is freed under its owner after a few rounds | nothing: objects are collected, not counted | `engine/re.md` §13.406 | the release is named where it happens, in our code; static `scripts-wrefnull.py` |
+| `c ? w : null` into a wref releases a strong reference; the object is freed under its owner after a few rounds | nothing: objects are collected, not counted | `engine/re.md` §13.406 | named when it runs in our code, for a local and a field of `this` alone; another object's field, a struct's or an array's element: only the static `scripts-wrefnull.py` |
 | a wref to an entity that left the world reads as nothing | it stays | the engine's handles, `engine/re.md` §13.98 | reads as nothing once deleted (live) |
 | a call or a field on nothing: logged, skipped, the type's default, and the function goes on | the test fails there | `testing.md`, "Not the game" | skipped as the game does and listed (live) |
 | a function over some 100 else-if branches or 850 lines dies at its first call | runs | AGENTS.md, `RunCommand` | static `scripts-size.py` |
 | a method defined twice dies at its first call | the second wins | `engine/re.md` §13.8 | static `scripts-duplicates.py` |
 | `RandF`, `RandRange` | drew from the system's entropy until 2026-12-24: a test could differ from run to run | `vm/src/native.rs` | seeded |
-| a Float outside Int32, or not a number, cast to an integer | saturates (Rust) where x86 gives 0x80000000 | not measured | open |
-| a Float's text | approximate | `testing.md`, "Not the game" | open |
+| `RoundF` truncates (2.6: 2), `RoundMath` is trunc(x + 0.5); a Float out of range or not a number becomes the lowest Int32, a Uint32 takes the low half of 64 bits | rounded, saturated | the 2.51 exe's own natives called outside the game (2026-12-24) | as the exe (`Harsh.reds`); a Double's casts taken to be alike, not measured |
+| `FloatToString` has six decimals (the same source); a Float in an `s"…"` too (`testing.md`, "What the game runs caught") | the shortest text | | `FloatToString` as the exe; `s"…"`: open, the tests' expected lines rest on it |
 
 ### Time and order
 
@@ -39,12 +40,12 @@ below); "static": a check of the source; "open": nothing does.
 | --- | --- | --- | --- |
 | a delayed callback runs, on the next frame at the soonest | counted, never run | `Tick.reds`' own stand-in | runs when due (live) |
 | a session begun inside a tick leaves that tick to finish and schedule again: two ticks a frame for a whole session | the test called `OnTick` itself | `netcode.md`, "One tick a frame" | two chains of one callback, 5 frames in a row, are named (live) |
-| `CreateEntity` answers an id at once; `GetEntity` answers a body frames later, attached later still; a horn on it before that crashed a guest | the scene's bodies are there and attached | `engine/vehicles.md` §13.417 | the body comes, then attaches (live), late in a hostile world |
+| `CreateEntity` answers an id at once; `GetEntity` answers a body frames later, attached later still; a horn on it before that crashed a guest | the scene's bodies are there and attached | `engine/vehicles.md` §13.417 | the body comes, then attaches (live), up to 100 frames later with `VM_HOSTILE=1`; an order to it before that is named |
 | a deleted body is gone, its stub maybe not made yet | `TandemVmRemove` by hand | `engine/vehicles.md` §13.140 | gone with its weak references (live) |
-| the script tick stops behind a loading screen while the engine's frames and the session go on; world time stands still in a menu | one clock, moved by the test | `engine/time.md`, `observer.md` | `TandemVmPause`, `TandemBench.Net` (live) |
+| the script tick stops behind a loading screen while the engine's frames and the session go on; world time stands still in a menu | one clock, moved by the test | `engine/time.md`, `observer.md` | `TandemVmPause` (live), `VmBench.Stall` (session) |
 | past 65 536 s a Float clock moves by 1/128 s | the same, when the test sets such a clock | `engine/time.md`, "Timers" | `Clocks.reds`; static `scripts-clocks.py` |
 | hooks of entities, AI, hits and state machines run on job threads, several at once | one thread | `engine/combat.md` §13.226, §13.227; `engine/re.md` §13.229 | static `scripts-threads.py`; the interleaving itself: open |
-| the net thread changes the session's record between two natives of one tick | the record is the test's | `traffic.md`; #1068 | a pass of the real net thread between natives (live, `NetBetweenNatives`) |
+| the net thread changes the session's record between two natives of one tick | the record is the test's | [traffic.md](traffic.md); #1068 | `NetBetweenNatives(N)`: a pass of the real net thread before every Nth native (session) |
 | a status effect asked for is applied a frame later | at once | `engine/combat.md` §13.10 | open |
 
 ### What the engine answers
@@ -52,7 +53,7 @@ below); "static": a check of the source; "open": nothing does.
 <!-- prettier-ignore -->
 | The game | The tests | Source | Bench |
 | --- | --- | --- | --- |
-| `GetNPCsAroundObject` leaves out NPCs that are there, for half a second or for good | lists every one in range | `../architecture/npcs.md` "Inside the plugin"; #1113 | some missing for some rounds (hostile) |
+| `GetNPCsAroundObject` leaves out NPCs that are there, for half a second or for good | lists every one in range | `../architecture/npcs.md` "Inside the plugin"; #1113 | some missing for a few rounds in a hostile world (live) |
 | an entity's id given to another body, in another record | the test does it by hand | #978, `npcs::Reborn` | open |
 | `TDBID.ToStringDEBUG` is empty without CET | the name | AGENTS.md, "Record names" | static `record-names.py` |
 | the street's bodies come and go by themselves | only the test's | `engine/vehicles.md` §13.400 | open |
@@ -63,6 +64,106 @@ below); "static": a check of the source; "open": nothing does.
 <!-- prettier-ignore -->
 | The game | The tests | Source | Bench |
 | --- | --- | --- | --- |
-| 1 615 natives of the plugin: rules of core, the Runtime's queues and snapshots | script stubs, some of them core's rules written again by hand | `tests/scripts/*.reds` | the plugin's own code (below) |
-| what the session answers changes by itself: owners, links, hand-overs | what the test set | #1068, #1100 | a real session with real partners (live) |
-| the messages our scripts cause are judged by the referee | a string the stub recorded | `sim.md` | every partner is refereed (live) |
+| 1 615 natives of the plugin: rules of core, the Runtime's queues and snapshots | script stubs, some of them core's rules written again by hand | `tests/scripts/*.reds` | 1,596 of the 1,615 are the plugin's own code (session) |
+| what the session answers changes by itself: owners, links, hand-overs | what the test set | #1068, #1100 | real endpoints on both sides (session) |
+| the messages our scripts cause are judged by the referee | a string the stub recorded | `sim.md` | a referee on every partner's wire (session) |
+
+## A living world
+
+A test class named `TandemVmTestLive*` runs in one (redscript-vm
+`live.rs`); `TandemVmFrame(seconds)` is a frame of it:
+
+- `DelayCallback`, `DelayEvent` and `QueueRequest` run when due, never in
+  the frame that asked; world time stands still under `TandemVmPause(true)`,
+  engine time never.
+- `CreateEntity` answers an id; the body (a `VmCar` for a `Vehicle.` record,
+  else a `VmNpc`) comes two frames later and attaches on the next. Deleted,
+  it goes with every weak reference to it.
+- A call or a field on nothing is skipped with its type's default, a native
+  with no answer gives its type's default; `VM_REPORT=1` lists both.
+- After every frame, whatever the test: no body of ours that no script of
+  ours holds the id of for 60 frames (reached from our systems and the
+  callbacks that wait), no body held as `body` by two of our objects, no
+  callback chain that runs twice a frame for 5 frames, no order to a body
+  not attached yet.
+- `VM_SEED=N` (default 1) and `VM_HOSTILE=1`: late bodies, late attaches.
+  The same seed, the same run.
+
+A `TestRefuses*` test passes when the run fails (`Harsh.reds`: each harsh
+rule, tried). Each test runs in a process of its own, 300 s at most
+(`VM_TEST_SECONDS`): a crash or an endless loop is that test's failure.
+
+## The plugin under the scripts
+
+`bench/` builds plugin/src for Linux as `libtandem_bench.so`: the natives as
+they are, the real Runtime, net thread (net_thread.cpp) and Endpoint. The
+runner loads it (`TANDEM_BENCH_LIB`) for the test classes named
+`TandemVmTestReal*`, which run the whole of `TandemSystem`'s tick in a
+living world. Without it they are skipped, and said.
+
+- **Getting it**: CI builds it on every push that touches it
+  (`.github/workflows/bench.yaml`, artifact `script-bench`);
+  `tools/bench-lib.sh fetch` puts the one of this tree's sources into
+  `~/.cache/tandem/bench/`, where `task scripts:test` finds it.
+- **The shim** (`bench/shim`): the value types of RED4ext and RedLib the
+  plugin names, and `RTTI_DEFINE_CLASS` made into a table of natives. A
+  native's types are checked against its `.reds` in CI (`bench/check.py`)
+  and its bytes at each call. TandemLobby and TandemPilotNative (19
+  natives) need Windows or the engine's own types and are left out.
+- **The engine is not there.** `bench/stubs.py` writes a stub for each
+  function of it the plugin calls (some 150). One that returns nothing or a
+  number is noted and answers 0, the native goes on; one that returns a
+  string or a struct ends the native, whose answer is its type's default.
+  `bench/src/engine.cpp` answers what a session needs: every feature on, the
+  quest freeze held as told, the dispose gate open. `TandemBench.EngineAsked`
+  lists the rest, `VM_REPORT=1` every native and game call that got a default.
+- **Time is the test's.** Every clock the library reads is the bench's
+  (`-Wl,--wrap`); the net thread runs one pass at a time and only while a
+  native waits for it. The same test and seed, the same run.
+- **The others** (`bench/src/partner.cpp`) are real endpoints without a
+  socket, on a wire with a latency, a longer one for reliable words if asked
+  (`ReliableLag`); each says its V's place, its cars and NPCs, answers
+  hand-overs and trades, and has a referee.
+- **After every frame** (`VmBench.Check`), whatever the test: no finding of
+  a referee, no degradation the bench's missing engine does not explain, the
+  scripts and the engine's hook agree on the freeze, each vehicle the
+  session shows near our V has a body here within 10 s. And the living
+  world's own checks.
+- `VM_LOG=1` prints the plugin's log. `VM_RULES=1` runs the ordinary tests
+  on core's own rules in place of their copies: 13 fail for want of what
+  their stub recorded, none for another answer (2026-12-24, rc-041e).
+
+What it cannot say: what the engine does with an order (a teleport, a
+spawn that lands, an animation), nor how long anything takes.
+
+## The cost of a tick
+
+`task scripts:cost` (`tools/scripts-cost.py`) plays a busy street's rounds
+(`tests/scripts/Cost.reds`: the host's share of 75, 150 and 300 NPCs, 100
+cars) and counts bytecode instructions, array elements copied (`for x in
+this.m_list` copies the list) and scanned, and calls into the engine or the
+plugin, by section of the tick (`TandemNative.PerfMark`). `cost.tsv` keeps
+the counts; a section that grows by more than 10% fails. `write` keeps new
+ones, `show` names the heaviest functions, `read FILE...` compares counts
+kept with `VM_COST_OUT`.
+
+A count is not a time: it leaves out what the engine does inside a call. A
+cheaper count is a gain only once `perf:` lines in game say so.
+
+## What it has been shown to catch
+
+A fault already fixed, its code put back, the tests run on it. "Knew": a
+check or a test written with that fault in mind proves only that it works,
+not that the bench finds what nobody has met yet.
+
+<!-- prettier-ignore -->
+| Fault | Caught by | Knew it |
+| --- | --- | --- |
+| share-even's look-up (3584ce5d7, 2026-12-23) | 17 tests of `NpcShare.reds` and `HeldBack.reds`; all had passed before | the check (a temporary in a `script_ref`), not the tests |
+| the conditional's null in a wref (c290129f2) | no test: none runs one of those lines over a held object; `scripts-wrefnull.py` reads the bytecode and does | the check |
+
+Written knowing a fault, all of them: the temporaries, the wref's null, an
+order to a body not attached yet (the horn, 74c248886), two chains of one
+callback (the double tick), a body nobody tracks (b3290dc48), a body held
+twice (#1100). Written without one: a test's own process, the numbers of the
+exe, deleted bodies' weak references.

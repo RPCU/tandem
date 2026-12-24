@@ -177,7 +177,14 @@ public class TandemVmTestRealStreet {
       }
       VmBench.Seconds(8.0);
       TandemBench.PartnerAt(host, away, 0.0, still);
-      VmBench.Seconds(12.0);
+      VmBench.Seconds(4.0);
+      // Its crowd went with it: the next visit's cars are others, at the
+      // same places.
+      let left = TandemBench.PartnerCars(host, true);
+      for id in left {
+        TandemBench.PartnerCarGone(host, id, 0);
+      }
+      VmBench.Seconds(8.0);
       visit += 1;
     }
   }
