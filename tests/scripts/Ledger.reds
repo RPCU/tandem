@@ -46,6 +46,16 @@ public func VmTestLedger() -> Void {
   this.m_ledger.Start(GetGameInstance());
 }
 
+@addMethod(TandemNpcs)
+public func VmTestFell(npc: ref<NPCPuppet>) -> Void {
+  this.m_ledger.NoteFell(npc);
+}
+
+@addMethod(TandemNpcs)
+public func VmTestLedgerAt(now: Float) -> Void {
+  this.m_ledger.m_last = now;
+}
+
 // One we run, alive or lying there, under a member id of its own.
 @addMethod(TandemNpcs)
 public func VmTestOurs(npc: ref<NPCPuppet>, id: Uint32, dead: Bool) -> Void {
@@ -98,6 +108,47 @@ public class TandemVmTestLedger {
     TandemVmSetInt("deaths", 1);
     TandemVmAssert(!npcs.VmTestBuries(second), "the second lives on");
     TandemVmAssert(!npcs.VmTestBuries(third), "the third too");
+  }
+
+  // The one killed here is the one kept out when the three are posted anew,
+  // not the first looked at (ledger-group, 2026-12-25): the others wait for
+  // it, 3 s at most; it comes under its id, another body.
+  public static func TestTheOneThatFellIsKeptOut() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("note held", 0);
+    TandemVmSetInt("a hiding", 1);
+    npcs.VmTestFell(TandemVmTestLedger.Ganger(9942ul, 62.0));
+    TandemVmSetInt("deaths", 1);
+    TandemVmRemove(GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9942ul)));
+    npcs.VmTestLedgerAt(100.0);
+    let first = TandemVmTestLedger.Ganger(9941ul, 60.0);
+    TandemVmAssert(!npcs.VmTestBuries(first), "the first of them: the dead one is waited for");
+    let fell = TandemVmTestLedger.Ganger(9942ul, 62.0);
+    npcs.VmTestLedgerAt(101.0);
+    TandemVmAssert(!npcs.VmTestBuries(first), "the first of them lives on");
+    TandemVmAssert(npcs.VmTestBuries(fell), "the one that fell is kept out");
+    TandemVmAssert(!npcs.VmTestBuries(first), "and nobody else");
+    // The place left and entered again: the same once more.
+    TandemVmRemove(fell);
+    npcs.VmTestLedgerAt(200.0);
+    TandemVmAssert(!npcs.VmTestBuries(first), "waited for anew");
+    TandemVmSetInt("a hiding", 0);
+  }
+
+  // Posted under an id nobody knows: one of them goes for it, 3 s after.
+  public static func TestOneThatFellAndIsNotBack() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    let fell = TandemVmTestLedger.Ganger(9952ul, 62.0);
+    npcs.VmTestFell(fell);
+    TandemVmSetInt("deaths", 1);
+    TandemVmRemove(fell);
+    let first = TandemVmTestLedger.Ganger(9953ul, 60.0);
+    npcs.VmTestLedgerAt(100.0);
+    TandemVmAssert(!npcs.VmTestBuries(first), "waited for");
+    npcs.VmTestLedgerAt(102.0);
+    TandemVmAssert(!npcs.VmTestBuries(first), "still");
+    npcs.VmTestLedgerAt(103.5);
+    TandemVmAssert(npcs.VmTestBuries(first), "no more: one of ours goes for it");
   }
 
   // One of them died in another game, no body of it here: one of ours is

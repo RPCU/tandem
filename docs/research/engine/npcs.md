@@ -25,6 +25,12 @@ targeting system's search) on two loads of the same save:
   encounter member's (spawner id, record) is a useful cross-check. No placed
   (static-id) NPC was in range: to measure where a quest NPC stands (Judy,
   a vendor). [2.5-verified]
+- In one loaded world a community's people come back under the ids they
+  had: at (-212, 352) left 1.9 km and entered again 90 s later, 37 of 40
+  ids of the range 9009737 to 9009783 the same, each of the same attitude
+  group; three others new, near in number (`ledger-group`, 2026-12-25).
+  That an id is the same post, record and look is not logged there.
+  [2.51-tested]
 
 ### 13.9 A guest's own NPCs off (2026-11-18)
 
