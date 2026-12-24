@@ -399,7 +399,7 @@ staged() {
 # a failure, 2026-12-24.)
 says_staged() {
   local from
-  grep -q '^ *staged$' "$1" && return 0
+  grep -qE '^ *staged *(#.*)?$' "$1" && return 0
   from=$(sed -nE 's/^[[:space:]]*(source|\.) (tools\/scenarios\/[^ ]+).*/\2/p' "$1" | head -1)
   [ -n "$from" ] && [ -f "$from" ] && says_staged "$from"
 }

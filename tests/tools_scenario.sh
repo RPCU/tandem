@@ -174,7 +174,7 @@ S
 sc before-staged - <<'S'
 ensure host
 expect 'a line that never comes' 1
-staged
+staged # (what comes before is no verdict)
 S
 # Checks that do not hold, in a run that goes on (TANDEM_GO_ON=1): the rest
 # runs, and it fails at its end with all of them.
