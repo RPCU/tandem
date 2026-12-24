@@ -456,7 +456,10 @@ regression`): every scenario marked `# regression` (passed in game,
   10 MB, the stream goes on, and a mark counted in the new file pointed at
   the copy's old lines, which answered the next check. The game takes a
   command every frame (`System.reds` `HandleCommand`; was twice a second)
-  and `tools/game.sh cmd` sees it taken within 0.05 s (was 0.25 s).
+  and `tools/game.sh cmd` sees it taken within 0.05 s (was 0.25 s): by the
+  log's `command: …` line, said as the game thread takes it (`cmd_fn`). The
+  file gone says nothing: a thread of the plugin's takes it, frozen game or
+  not.
   **Not yet run in game** (2026-11-29). A check on a log is
   `since | has ARGS` (`grep -q ARGS` that reads to the end), never
   `| grep -q`: under `pipefail`, a first match more than 64 KiB before the

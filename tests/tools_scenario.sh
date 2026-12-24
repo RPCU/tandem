@@ -34,6 +34,8 @@ game() { # NAME: a game's side: its commands taken, their lines said
     }
     text=$(<"$cmd")
     rm -f "$cmd"
+    # (Frozen: the plugin's thread takes the file, the game never the command.)
+    while [ -e "$box/$me.frozen" ]; do sleep 0.05; done
     line "command: $text"
     case $text in
     'test reset') sleep 1 && line '[script] test reset: ready (on foot, at the test field)' ;;
@@ -207,6 +209,41 @@ staged
 remote "$pids_fn"'kill $(game_pids -f "[C]yberpunk2077.exe")'
 [ -n "$dir" ] || $game stop
 S
+# A game whose thread stands still takes no command, though the file goes.
+sc frozen - <<S
+ensure host
+cmd test say watchdog: game thread silent
+touch "$box/a.frozen"
+\$game healthy && fail 'a frozen game was called healthy'
+rm "$box/a.frozen"
+sleep 0.5
+cmd test say watchdog: game thread back
+\$game healthy
+S
+# Frozen after its last line: an older registry in the log answers nothing.
+sc freezes-at-the-end - <<S
+ensure host
+cmd degraded
+expect 'degraded: registry end' 5
+touch "$box/a.frozen"
+S
+# Which pick on the main menu did something (cmd's way back from the title
+# screen sends the others again).
+sc picks - <<'S'
+ensure host
+page='[x] [tandem] [script] coop: main menu page' pick='[x] [tandem] command: coop pick continue' closed='[x] [tandem] [script] coop: main menu closed (page save)'
+did() { printf '%s\n' "$@" | picked 'coop pick continue'; }
+did "$page save: [Continue]" "$pick" "$closed" || fail 'a save loading was no pick'
+did "$page join: [Nova]" "$pick" "$page save: [Continue]" || fail 'another page was no pick'
+! did "$page save: [Back]" "$pick" "$page save: [Continue] [Back]" || fail 'the same page built again was a pick'
+! did "$closed" "$page save: [Continue]" "$pick" || fail 'a menu closed before it was a pick'
+! did "$page save: [Continue]" "$closed" || fail 'no pick at all was one'
+# The page it was taken on known from the closing line alone, or not at all.
+! did "$closed" "$pick" "$page save: [Continue]" || fail 'the page the menu came back on was a pick'
+did "$closed" "$pick" "$page join: [Nova]" || fail 'another page than the one it closed with was no pick'
+! did "$pick" "$page save: [Continue]" || fail 'a page nothing is known of was a pick'
+did "$pick" "$page save: [Continue]" "$page join: [Nova]" || fail 'the second page after it was no pick'
+S
 check() { # NAME WANT-REGEX... : the run's output has each
   local name=$1 want got
   shift
@@ -240,6 +277,10 @@ check before-staged '^  STAGING FAILED \('
 check not-there 'FAIL: staging: ours V does not stand at 10 20 30: 40.0 m off' '^  STAGING FAILED \('
 check rotated 'ok: a last word' '^  PASS \('
 check rotated-reject 'FAIL: unexpected: .*a bad word' '^  FAILED \('
+check frozen '^  PASS \('
+check picks '^  PASS \('
+check freezes-at-the-end "did not take 'degraded'" 'FAIL: degraded: the registry could not be read' '^  FAILED \('
+rm "$box/a.frozen"
 check pair 'partner \(while ours reset\): .*test reset: ready' '^  PASS \('
 # The partner not readied (it takes nothing early): all of it again, as before.
 TANDEM_PARTNER_EARLY=0 check pair '^  partner: .*test reset: ready' '^  PASS \('
@@ -247,7 +288,7 @@ check pair-car 'car_apart near: player 1.s car here 10.00 20.00 30.00, on the pa
 echo '55.00 20.00 30.00' >"$box/c.car"
 check pair-car 'FAIL: car_apart near: player 1.s car stands 45.0 m apart on the two games \(limit 10 m\)' '^  FAILED \('
 rm "$box/c.car"
-[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL4 PASS7 STAGING4 ' ] || {
+[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL5 PASS9 STAGING4 ' ] || {
   echo "tools_scenario: run-times.tsv:"
   cat "$HOME/.cache/tandem/run-times.tsv"
   exit 1
