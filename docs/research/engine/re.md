@@ -1068,8 +1068,11 @@ HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
 - **Arrays**: a read past the end leaves the local as it was; `ArrayErase`
   and `ArrayInsert` past the end change nothing. [2.51-offline]
 - `new EulerAngles(a, b, c)`: pitch, yaw, roll. [2.51-offline]
-- **An `out` argument of a script function called from native code never comes
-  back**: `InternalCall` copies the caller's values in, and the call object's
-  slot +0x18, called as it ends, is a bare return (hash 882511585's table). A
-  plugin reads such an answer from the call's own storage, or asks for it as a
-  return value. [2.51-offline]
+- **An `out` argument of a function called from native code** comes back by
+  RedLib's way (`Red::CallVirtual`, `CallFunction`…: a frame of Param opcodes,
+  each with the variable's address, into `InternalExecute`, hash 404169501):
+  a script's Int32, String, array, struct and Vector4, a native's Strings, all
+  read right after the call. By RED4ext's (`ExecuteFunction`: a `CStack` into
+  `InternalCall`) it does not: the caller's values are copied in, and the call
+  object's slot +0x18, called as it ends, is a bare return. The plugin calls by
+  RedLib's only. [2.51-offline]
