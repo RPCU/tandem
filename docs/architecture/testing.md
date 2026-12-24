@@ -614,7 +614,8 @@ helps:
 
 - `staged` in a scenario, once each V stands where it should and the target
   is there (`stands ours|partner SPOT [METRES] [DEGREES]` reads a V's place
-  back): a failure before it is `STAGING FAILED` (not passed, and told from
+  back; `aim_at_partner ours|partner [NAME]` turns a V's view to the other's
+  chest, within 3 degrees): a failure before it is `STAGING FAILED` (not passed, and told from
   the test's; a start, a reset or a join that fails is always `FAILED`: our
   mod does those), and its seconds are not the test's.
 - `at` and `pat` make a teleport that did not hold again, twice at most (the
@@ -1873,6 +1874,14 @@ ccache:stats` for the game machine's.
   Function names in `tandem.pdb` (`tools/game.sh bt`) are unaffected; a
   debugger looking for source lines may open the other worktree's file, or
   none if it is gone.
+
+## Do the tests notice?
+
+`tools/mutate.py` makes one build of a source file with a few hundred small
+changes in it, each behind a number, and runs the tests once per change: one
+they pass with is a rule nothing checks. Its header says how to run it. What
+it found first (2026-12-24): clocks that start at 0 in a test hide a turned
+sign (`now - since`), so a test's time starts elsewhere.
 
 ## Compile memory
 

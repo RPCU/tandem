@@ -101,6 +101,27 @@ TEST_CASE(
   CHECK(traffic::YieldStep(false, true, 0.0f, 5.0f) == Yield::Clearing);
   CHECK(traffic::YieldStep(false, true, 4.0f, 5.0f) == Yield::Keep);
   CHECK(traffic::YieldStep(false, true, 4.0f, 5.1f) == Yield::DriveOn);
+  // The same anywhere in the city, heading anywhere: a V 6 m ahead in the
+  // lane stops the car, one in the next lane, behind it or on the bridge
+  // above does not.
+  const proto::Vec3 street{-1'240.f, 1'870.f, 34.f};
+  for (float turn = 0.f; turn < 6.28f; turn += 0.7f) {
+    CAPTURE(turn);
+    const proto::Vec3 way{-std::sin(turn), std::cos(turn), 0.f};
+    const proto::Vec3 across{std::cos(turn), std::sin(turn), 0.f};
+    const auto blocked = [&](float along, float aside, float up) {
+      const proto::Vec3 spot[]{{street.x + way.x * along + across.x * aside,
+                                street.y + way.y * along + across.y * aside, street.z + up}};
+      return traffic::LaneBlocked(street, way, across, 17.5f, spot);
+    };
+    CHECK(blocked(6.f, 0.5f, 0.f));
+    CHECK(blocked(17.f, 0.f, 0.f));
+    CHECK_FALSE(blocked(18.f, 0.f, 0.f));
+    CHECK_FALSE(blocked(6.f, 4.f, 0.f));
+    CHECK_FALSE(blocked(6.f, -4.f, 0.f));
+    CHECK_FALSE(blocked(-6.f, 0.f, 0.f));
+    CHECK_FALSE(blocked(6.f, 0.f, 6.f));
+  }
 }
 
 TEST_CASE("traffic rules: the checks' timers: rebuilt 20 s, missing 2 s, a body asked again 3, 6, "

@@ -308,6 +308,52 @@ TEST_CASE("beside a partner on a lift or a platform, the spot moves with it") {
   CHECK(Run(guard, {10.f, -2.f, 26.f}, now, 1.2f, &up, true) == Act::Stood);
 }
 
+// Every spot above is on an axis through the world's origin; no lift of the
+// city is.
+TEST_CASE("the spot and the feet move with the partner in every direction, wherever it is") {
+  const proto::Vec3 partner{-1'500.f, 1'200.f, 30.f}, spot{-1'501.5f, 1'198.5f, 30.f};
+  landing::Guard guard;
+  float now = 100.f;
+  guard.Start(spot, true, &partner, now);
+  CHECK_FALSE(guard.AtFeet());
+  const proto::Vec3 on{-1'497.f, 1'195.f, 34.f};
+  const proto::Vec3 behind{-1'498.5f, 1'193.5f, 34.f}; // the same place beside it
+  const auto under = [](proto::Vec3 at) { return proto::Vec3{at.x, at.y, at.z - 3.f}; };
+  CHECK(guard.Step(under(behind), &on, true, now += 0.03f) == Act::Hold);
+  CHECK(guard.Target() == behind);
+  CHECK(guard.Step(under(behind), &on, true, now += 0.03f) == Act::Hold);
+  CHECK(guard.Step(under(behind), &on, true, now += 0.03f) == Act::Feet);
+  CHECK(guard.Target() == on);
+  // At its feet already when sent there; beside it along one axis, not.
+  landing::Guard feet, east, north;
+  feet.Start(partner, true, &partner, now);
+  CHECK(feet.AtFeet());
+  east.Start({partner.x + 2.f, partner.y, partner.z}, true, &partner, now);
+  CHECK_FALSE(east.AtFeet());
+  north.Start({partner.x, partner.y + 2.f, partner.z}, true, &partner, now);
+  CHECK_FALSE(north.AtFeet());
+}
+
+TEST_CASE(
+    "put back on found ground and falling far past it again: lost, once it had time to land") {
+  landing::Guard guard;
+  const proto::Vec3 spot{0.f, 0.f, 50.f};
+  float now = 100.f;
+  guard.Start(spot, true, nullptr, now);
+  CHECK(guard.Step({0.f, 0.f, 45.f}, nullptr, true, now += 0.03f, kFalling, 0.f) == Act::Back);
+  // Read where it fell to until the put-back lands: not lost yet.
+  const proto::Vec3 far{0.f, 0.f, 50.f - landing::kFallMetres - 1.f};
+  const float from = now;
+  while (now + 0.03f < from + landing::kLandSeconds - 0.02f)
+    CHECK(guard.Step(far, nullptr, true, now += 0.03f, kFalling, 0.f) == Act::None);
+  CHECK(guard.Active());
+  now += 0.03f;
+  guard.Step(far, nullptr, true, now, kFalling, 0.f);
+  const auto last = guard.Step(far, nullptr, true, now += 0.03f, kFalling, 0.f);
+  CHECK((last == Act::Lost || !guard.Active()));
+  CHECK_FALSE(guard.Active());
+}
+
 // 2 m behind a partner is often off a ledge, a balcony, a bridge or outside
 // a small lift cabin; its own place stands on something.
 TEST_CASE("put back twice behind a partner with nothing under it, our V goes to its feet") {

@@ -2494,6 +2494,35 @@ stands() {
   [ "${_st_said%% *}" = ok ] || fail "staging: $1 V does not stand at $2: ${_st_said#* } (it is at $_st_at)"
   echo "  ok ($1): stands at $2: ${_st_said#* }"
 }
+# aim_at_partner ours|partner [NAME]: that V's view turned to the chest of
+# NAME's V on its screen (`comms aim`, the game's own look-at; none named:
+# the first), asked again until it is within 3 degrees, 10 s at most. The
+# line says how far off, and what the game then says V looks at. The other V
+# must stand still: a mock player in front needs `--ahead` (it steps 2 m to
+# each side without: comms-ping-partner pinged a place 74 m off, 2026-12-24).
+aim_at_partner() {
+  local _aim_who=$1 _aim_start=$SECONDS _aim_from _aim_line='' _aim_off='' _aim_say=cmd _aim_log=since _aim_sync=synced
+  shift
+  if [ "$_aim_who" = partner ]; then _aim_say=pcmd _aim_log=psince _aim_sync=psynced; fi
+  while ((SECONDS - _aim_start < 10)); do
+    $_aim_sync
+    _aim_from=$($_aim_log | grep -cF 'comms aim: ' || true)
+    $_aim_say comms aim "$@"
+    _aim_line=''
+    while [ -z "$_aim_line" ] && ((SECONDS - _aim_start < 10)); do
+      _aim_line=$($_aim_log | grep -F 'comms aim: ' | sed -n "$((_aim_from + 1))p" || true)
+      [ -n "$_aim_line" ] || sleep 0.2
+    done
+    _aim_line=${_aim_line%$'\r'}
+    _aim_off=$(sed -nE 's/.*chest ([0-9.]+) degrees off.*/\1/p' <<<"$_aim_line")
+    if [ -n "$_aim_off" ] && awk -v off="$_aim_off" 'BEGIN { exit !(off <= 3) }'; then
+      echo "  ok ($_aim_who): ${_aim_line#*comms aim: }"
+      return 0
+    fi
+    sleep 0.3
+  done
+  fail "staging: $_aim_who V did not turn to the other V within 10 s: ${_aim_line#*comms aim: }"
+}
 # pwalk TO [PACE]: the partner's V walks on foot from where it stands to TO
 # (a fixture or "X Y Z [YAW]"), as a player comes in: along the game's own
 # human navmesh walk (`test query walk`, its points), the pilot at the pad
