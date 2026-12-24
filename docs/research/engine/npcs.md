@@ -654,3 +654,23 @@ id's low 32 bits, u64 key, instance +0x10}`; true when the instance's
   the Chimera failed (attached and not placed, or not attached) is not
   measured: both are checked. Owners that are our V, or an NPC running its
   behaviour tree (a task's `Activate`), are set up by then. [2.51-offline]
+
+### 13.492 A workspot can put a status effect on who enters it: 27 of the game's lay down the dead (2026-12-24, the cached 2.51 workspots)
+
+- `workWorkspotTree.statusEffectID` (a TweakDBID). Of the 2427 cached
+  `.workspot` files, 67 have one; the commonest, on 27, is
+  `WorkspotStatus.Death`: `base\workspots\common\ground\
+generic__lie_ground_lean_*__dead__*` and
+  `generic__lie_ground_lean_back__knockdown__01`. The game marks an NPC
+  with it for death (`coop-npcs-combat.md`, `MarkForDeath`). A partner's
+  puppet that entered the last one lost its gun, clothes, head and arms, and
+  did not get them back (two runs of revive-game).
+  That the effect does it is by reading, not measured: scenario
+  `puppet-whole`, with `SPOT` that workspot and without. [2.5-untested]
+- `generic__lie_ground_lean_right__knockdown__01` (hash
+  0x9621e024c14d2ddd) lies the same way (`lie_ground_90__dead__01`, sets for
+  man_base, man_big and woman_base) with none, and no item action in its
+  tree. `q101_07c__player_lying_on_ground` has none either. [2.51-offline]
+- Before a puppet is put in a workspot of ours: read its `statusEffectID`
+  (`tools/archive/cr2w.py`) and count the puppet's parts in game
+  (`body_whole`, `body_kept`).

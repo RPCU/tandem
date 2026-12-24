@@ -2601,6 +2601,22 @@ stands() {
   [ "${_st_said%% *}" = ok ] || fail "staging: $1 V does not stand at $2: ${_st_said#* } (it is at $_st_at)"
   echo "  ok ($1): stands at $2: ${_st_said#* }"
 }
+# body_whole / body_kept WHEN: what is there to see of the partner's puppet
+# (`test query parts`: its shown meshes and the items it wears) noted while it
+# stands dressed, then the same after a pose, a seat or a revive, or the
+# scenario fails. Eyes alone saw a puppet without clothes, head and arms
+# (revive-game, 2026-12-24).
+_body_parts=''
+body_whole() {
+  query _body_parts parts
+  [[ $_body_parts =~ ^meshes\ [1-9][0-9]*\ worn\ [1-9] ]] || fail "staging: the partner's puppet is not dressed yet: $_body_parts"
+}
+body_kept() {
+  local _bk_now=''
+  query _bk_now parts
+  [ "$_bk_now" = "$_body_parts" ] || fail "the partner's puppet is not whole $1: $_bk_now, before: $_body_parts"
+  echo "  ok: the partner's puppet is whole $1"
+}
 # aim_at_partner ours|partner [NAME]: that V's view turned to the chest of
 # NAME's V on its screen (`comms aim`, the game's own look-at; none named:
 # the first), asked again until it is within 3 degrees, 10 s at most. The

@@ -20,6 +20,8 @@
 //                         laid out: "NAME LEFT TOP RIGHT BOTTOM", "|"
 //                         between; the bar's in its own widget's units
 //   hour                  the game's hour of the day, 0 to 23
+//   parts                 what is there to see of the first partner's puppet:
+//                         "meshes N worn M: ITEMS" (PuppetParts.reds)
 //   stamina               our V's stamina, percent (2 decimals)
 //   dilation              yes: time dilation is on in our game (a
 //                         Sandevistan, a deflect's bullet time), else no
@@ -224,6 +226,8 @@ public class TandemTestQuery {
       if IsDefined(hud) {
         value = hud.Rects();
       }
+    } else if Equals(what, "parts") {
+      value = TandemPuppetParts.Of(game, system);
     } else if Equals(what, "hour") {
       value = s"\((TandemWorld.GameSeconds(game) % 86400) / 3600)";
     } else if Equals(what, "stamina") {
