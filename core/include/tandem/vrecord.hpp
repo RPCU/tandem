@@ -148,8 +148,8 @@ struct Giving {
 // The one slot whose item has a share in a boosted stat (VRecord.reds
 // OwnStats: Humanity, the cyberware capacity): gamedataEquipmentArea's
 // SystemReplacementCW, the capacity boosters'. In 2.51's TweakDB no other item,
-// mod or garment has a modifier of the Humanity stat. The number moves with
-// the game (36 on 2.50): held to its own by tests/scripts/VRecord.reds.
+// mod or garment has a modifier of the Humanity stat. A patch may move the
+// number: held to the game's own by tests/scripts/VRecord.reds.
 constexpr std::int32_t kBoosterArea = 37;
 // `fix` (Restore of these two) held to that: a copy given once is never
 // given again, whatever the pack says (`Fix::again` counts them): one the
