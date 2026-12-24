@@ -220,6 +220,22 @@ public abstract class TandemPillion {
     TandemNative.Log("vehicle pillion: no partner on a bike within 6 m");
   }
 
+  // (test) "vehicle pillion save": the game asked for its own autosave, on a
+  // test game alone (tandem.ini test = on; an instance's saves), for the
+  // proof that no save holds the seat (tools/save-names.py); says whether
+  // saving is refused.
+  public static func Save(system: ref<TandemSystem>) -> Void {
+    let game = system.GetGameInstance();
+    if NotEquals(TandemNative.Setting("test"), "on") {
+      TandemNative.Log("vehicle pillion save: not a test game: nothing asked");
+      return;
+    }
+    let locks: array<gameSaveLock>;
+    let locked = GameInstance.IsSavingLocked(game, locks);
+    let asked = !locked && GameInstance.GetAutoSaveSystem(game).RequestCheckpoint();
+    TandemNative.Log(s"vehicle pillion save: asked \(asked), saving refused \(locked) (\(ArraySize(locks)) locks), our V behind a rider \(TandemPillion.Behind(game, GetPlayer(game)))");
+  }
+
   // A session starts: the switch off is the player's own choice, said.
   public static func SessionStarts() -> Void {
     if Equals(TandemNative.Setting("pillion"), "off") {

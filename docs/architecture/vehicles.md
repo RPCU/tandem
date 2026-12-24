@@ -666,10 +666,12 @@ hold|clip|hide` to compare); set right twice, a pose is the same. From
   (`SeatedInBy`).
 - **Scenarios**: `pair-pillion-seat` (the seat itself), `pair-pillion-ride`
   (a minute, turns, braking, the rider off first), `pillion-crash` (the
-  mock host knocked off).
+  mock host knocked off), `pair-pillion-save` (the seat is in no save).
 - **To see in game**: that V's state machine takes the seat; the height and
-  place of the back seat on each kind of bike; whether the leg passes
-  through the rider as it gets on; our own hands in first person.
+  place of the back seat on each kind of bike; the leg as
+  it gets on (reckoned from the entry's clip: clear of a man, 3 to 6 cm
+  into a woman on the Arch and the Apollo; if it shows there, those two
+  bikes take the instant mount, faded, instead of the clip); our own hands in first person.
 
 ## Open problems
 

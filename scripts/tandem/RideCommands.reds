@@ -48,6 +48,10 @@ public abstract class TandemRideCommands {
       TandemNative.Log(s"vehicle pillion arms: \(how)");
       return true;
     }
+    if Equals(command, "vehicle pillion save") {
+      TandemPillion.Save(system);
+      return true;
+    }
     if Equals(command, "vehicle pillion") {
       TandemPillion.Board(system);
       return true;

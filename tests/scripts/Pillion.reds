@@ -17,7 +17,7 @@ public class VmBike extends BikeObject {
 
 // Who sits where on the bike 8810: "rider" and "behind" are the ids of the
 // bodies in its two seats (0: nobody).
-public class VmMounting extends IMountingFacility {
+public class VmBikeSeats extends IMountingFacility {
   public func GetMountingInfoSingleWithIds(opt childId: EntityID, opt parentId: EntityID, opt slotId: MountingSlotId) -> MountingInfo {
     let info: MountingInfo;
     let who = Equals(slotId.id, n"seat_front_left") ? TandemVmGetInt("rider") : Equals(slotId.id, n"seat_back_left") ? TandemVmGetInt("behind") : 0;
@@ -73,7 +73,7 @@ public class TandemVmTestPillion {
   // Player 1's puppet (7001) on its bike at a stand, our V (9001) beside it.
   private static func Scene() -> ref<VmBike> {
     VmScene.Reset();
-    TandemVmSet("GetMountingFacility", new VmMounting());
+    TandemVmSet("GetMountingFacility", new VmBikeSeats());
     TandemVmSetInt("you", 2);
     TandemVmSetInt("hasBack", 1);
     TandemVmSetInt("bikeSpeed", 0);
