@@ -212,7 +212,7 @@ remote_exec() { exec ssh "${ssh_mux[@]}" "$host" "$@"; }
 # This game's mock players: tools/peers.sh. Scenarios stop them with
 # pkill -x tandem-peer (or -f a pattern): only those this harness started for
 # this game, by process id, with pkill's exit status.
-# shellcheck source=tools/peers.sh
+# shellcheck source=tools/peers.sh disable=SC1091 # (checked by itself)
 source tools/peers.sh
 pkill() {
   local pids
@@ -389,11 +389,19 @@ staged() {
 # in a scenario that says it. Never a start's, a reset's or a join's: our mod
 # does those too, and one that fails now and then must be seen (a sweep runs
 # a staging failure once more).
+# (Said in the file it sources too: seat-exit-one-reseat's "not decided" was
+# a failure, 2026-12-24.)
+says_staged() {
+  local from
+  grep -q '^ *staged$' "$1" && return 0
+  from=$(sed -nE 's/^[[:space:]]*(source|\.) (tools\/scenarios\/[^ ]+).*/\2/p' "$1" | head -1)
+  [ -n "$from" ] && [ -f "$from" ] && says_staged "$from"
+}
 in_staging() {
   [ -z "$phase_test" ] || return 1
   case $phase_now in
   staging) true ;;
-  test) grep -q '^ *staged$' "${scenario_file:-/dev/null}" ;;
+  test) says_staged "${scenario_file:-/dev/null}" ;;
   *) false ;;
   esac
 }

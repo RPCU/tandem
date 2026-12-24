@@ -640,8 +640,9 @@ helps:
   anything not done there is done as before in `partner_join`.
 - `tests/tools_scenario.sh` runs these steps on folders that answer as
   games do: CI's job "harness (stand-in games)", when `tools/` or it
-  changed. On a machine with real games beside it, it runs in a process
-  namespace of its own (`unshare`) or refuses to.
+  changed. Only there: elsewhere it refuses before it starts anything (exit
+  78), unless `TANDEM_HARNESS_TEST_BESIDE_GAMES=1` is set on purpose, on a
+  machine none of our games is played from.
 
 **Traps** (`tools/scenarios-traps.py`, in `task scenarios:check` and CI):
 what shellcheck does not see and a run on the game machine paid for.
