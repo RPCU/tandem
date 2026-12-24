@@ -1,14 +1,18 @@
-# Shot todo-faces (the sixth cut, 3 s kept, split): a woman's V and a man's face to face in good light, each seeing the other's own face and clothes; both step slowly in (the push in), then Rook turns its head away and back; recorded on both games
+# Shot todo-faces (the sixth cut, 3 s kept, split): a woman's V and a man's, their own faces in good light; Rook walks slowly in on hers, then turns to his; recorded on both games
 # shellcheck shell=bash disable=SC2154,SC2034
 # needs two games
-# Two real games, no mock: what each screen shows is the other V as its own
-# game built it (the face and body shape chosen at its creation and its
-# clothes go with the look, players.md; partner-woman and partner-face prove
-# it against the mock). Needs one instance's save with a woman's V and the
-# other's with a man's: refused at once when both are the same (each game
-# says its own V's voice in "our look sent", the body's). The light: by day
-# in the sun (SHOWCASE_HOUR, SHOWCASE_WEATHER, PLACE). Spoils it: a stand-in
-# body or face, a hat or glasses over the face, a passer-by between them.
+# No instance has a save with a woman's V: she is the mock player, a third
+# V in the session (--body female; the look partner-woman and partner-face
+# prove: seed 21 for no hat and no glasses, the creator's corpo face),
+# named Mika (invented). She stands --ahead in front of Nova's V, facing it,
+# and moves as Nova's V does: its own poses sent back, FACES_DELAY ms late
+# so that the two do not breathe as one (a puppet with no poses stands
+# idle, a hand on its hip: never in the picture). Nova stays still (she
+# keeps her place in front of Nova); Rook, a real game's V, comes in from
+# the side: the push in on her face, then a slow turn to Nova's (the
+# man's). Nova's screen: her face full on, Rook walking in.
+# Spoils it: a stand-in body, a hat or glasses over a face, a passer-by
+# between them, her hand on her hip.
 # shellcheck source=/dev/null # (the shots' helpers, tools/showcase/shots/common.sh)
 ensure host name=Nova scene_test=on
 # shellcheck source=/dev/null
@@ -16,62 +20,52 @@ source tools/showcase/shots/common.sh
 export SHOWCASE_HOUR=${SHOWCASE_HOUR:-15}
 export SHOWCASE_WEATHER=${SHOWCASE_WEATHER:-24h_weather_sunny}
 showcase_session
-# sex_of GAMEDIR: female or male, the V that game last sent as its own.
-sex_of() {
-  remote "cd '$1'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1); grep -a 'our look sent:' \"\$f\" | tail -1" |
-    grep -oE 'voice (male|female)' | cut -d' ' -f2
-}
-nova=$(sex_of "$dir")
-rook=$(sex_of "$pdir")
-note "Nova's V: ${nova:-?}, Rook's V: ${rook:-?}"
-[ -n "$nova" ] && [ -n "$rook" ] || fail "faces: a game sent no look of its V"
-[ "$nova" != "$rook" ] || fail "faces: both Vs are ${nova}: one instance needs a save with a woman's V, the other a man's"
 place=${PLACE:-kabuki-east-road}
+ahead=${FACES_AHEAD:-1.8}
+her=${FACES_NAME:-Mika}
 at "${place//_/ }"
-# Rook 4.5 m ahead, facing Nova; both turned to the other's face.
-pat "$(offset "$place" 4.5 0 "$(awk -v y="$(spot "$place" | awk '{ print $4 }')" 'BEGIN { print y + 180 }')")"
+address="$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450
+mark
+pmark
+peer join "$address" --mode front --ahead "$ahead" --delay "${FACES_DELAY:-1200}" --body female --voice female \
+  --look random --seed 21 --shape creator --name "$her"
+expect "$her joined \\(player [0-9]+" 20
+expect 'player [0-9]+: their look \([1-9][0-9]* keys scheduled' 30
+expect 'look: entity [0-9a-f]+ dressed \([1-9][0-9]* keys\)' 20
+expect "clothes: player [0-9]+'s body .*came:.* ht_000_pwa__basehead" 15
+expect_partner 'look: entity [0-9a-f]+ dressed \([1-9][0-9]* keys\)' 30
+# Rook beside the two, FACES_SIDE m off their line, facing it, turned to
+# her face.
+yaw=$(spot "$place" | awk '{ print $4 }')
+half=$(awk -v a="$ahead" 'BEGIN { print a / 2 }')
+pat "$(offset "$place" "$half" "${FACES_SIDE:-4}" "$(awk -v y="$yaw" 'BEGIN { print y + 90 }')")"
 await_pvalue pworld = running 20 world
-pause 3 # settle: each puppet drawn, dressed, on the other's game
-aim_at_partner ours
-aim_at_partner partner
+pause 3 # settle: each puppet drawn and dressed on both games
+aim_at_partner partner "$her"
 pause 1
-# The push in: both step slowly in to some 2 m apart; then Rook looks
-# aside (its head and body turn on Nova's screen) and back at Nova.
-nova_in=$(
-  pilot_file nova-in <<P
-limit 15
-wait 1
-stick left 0 ${FACES_STICK:-0.3} ${FACES_NOVA_SECS:-3}
-stick left 0 0
-wait 4
-P
-)
+# Rook: slowly in (her face grows), held, then a slow turn left to Nova.
 rook_in=$(
   pilot_file rook-in <<P
 limit 15
-wait 1
-stick left 0 ${FACES_STICK:-0.3} ${FACES_ROOK_SECS:-2}
+wait 1.5
+stick left 0 ${FACES_STICK:-0.3} ${FACES_WALK_SECS:-2.5}
 stick left 0 0
 wait 1.5
-stick right 0.45 0 0.9
+stick right ${FACES_PAN:--0.25} 0 ${FACES_PAN_SECS:-1.2}
 stick right 0 0
-wait 1.2
-stick right -0.45 0 0.9
-stick right 0 0
-wait 2
+wait 2.5
 P
 )
 rec_start ours partner
-pause 1 # lead-in: face to face, still
-pilot_bg ours "$nova_in"
-nova_p=$!
 pilot_bg partner "$rook_in"
 rook_p=$!
-wait "$nova_p" || note "nova's steps: $(tail -2 "$out/pilot-nova-in.log" | tr '\n' ' ')"
 wait "$rook_p" || note "rook's steps: $(tail -2 "$out/pilot-partner-rook-in.log" | tr '\n' ' ')"
-pause 1
 rec_stop
 reject 'spawning .*Character\.TandemStandIn'
 reject_partner 'spawning .*Character\.TandemStandIn'
+reject "clothes: player [0-9]+'s body .*came:.*_pma_"
+mark
+pkill -x tandem-peer || true
+expect 'marker: player [0-9]+ removed' 45
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'
