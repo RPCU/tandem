@@ -125,7 +125,8 @@ partner inherited at our loading screen stay theirs; the others stood
 frozen on the other screens for good), the others' NPCs we show are told
 again whole, spawn first (left to the scripts' check they came back at full
 health, unseated: their owners say a health or a seat only when it
-changes), and the new scripts' NPC ids come
+changes), the others' NPCs our V held (grappled, carried) are let go of
+on their owners' games, and the new scripts' NPC ids come
 from the plugin's counter (`TandemRegions.NewNpcId`,
 `regions::NextNpcCounter`; counting from 1 again, a new NPC met an id the
 session still held: its spawn dropped as another game's, or shown on an
