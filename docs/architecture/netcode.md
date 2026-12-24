@@ -168,7 +168,9 @@ events, taps and recordings above it see `PlayerState`, `PoseState`,
   5 m or more from where the last one sent puts it by now (a teleport, a
   fast travel) goes at once, near or far: per-player regions decide links
   from these places.
-- **Still**: a V or a car that does not move goes 5 times a second; when it
+- **Still**: a V or a car that does not move goes 5 times a second, once a
+  state said so (one that just stopped is told at once: the others carried
+  its last speed on for the 0.2 s, past the place and back); when it
   moves again the last held state goes first with its own time, so it
   leaves from where and when it stood; not one held over a pause in the
   states (our V elsewhere: a state 4.4 s old, refused by the referee's
@@ -211,7 +213,9 @@ that frame); the clock offset is
 slewed at 50 µs a ms (`Endpoint::kClockSlew`; over 250 ms off it jumps);
 a correction after a guess fades out with a 0.1 s time constant
 (`Track::kBlendSeconds`; above 3 m, 5 m for a car, it is a snap: a
-teleport); an NPC's velocity is the one between its last two states; cars
+teleport); a V put a few metres off (over 40 m/s faster from one state to
+the next, `Track::kPutSpeedUp`) is held, then put there, and its jump's
+speed is never carried on; an NPC's velocity is the one between its last two states; cars
 follow a cubic through both states and their velocities (Hermite), the
 chord when the velocities disagree with the motion; still gaps are left out
 of the interval estimate. A view asked for twice in a frame is computed

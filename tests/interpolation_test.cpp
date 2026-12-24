@@ -1,11 +1,13 @@
 #include "tandem/host_clock.hpp"
 #include "tandem/interpolation.hpp"
+#include "tandem/netcode.hpp"
 
 #include <doctest/doctest.h>
 
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <optional>
 #include <vector>
 
 using namespace tandem;
@@ -139,6 +141,152 @@ TEST_CASE("a jump after a silence is put there, not walked; a move the velocitie
   run(100'000, 30.f, 1.5f, between, speed, 100'000);
   CHECK(between < 0.01f);
   CHECK(speed < 2.f);
+}
+
+namespace {
+// Told along +X at 30 Hz, each speed as a V's game measures it (the way since
+// the last state), `lost` left out; drawn at 60 fps.
+struct Told {
+  std::vector<float> drawn; // x of each frame
+  float back{};             // the most a frame went back, m
+  float fastest{};          // m/s from frame to frame
+};
+Told DrawTold(const std::vector<float> &places, const std::vector<std::size_t> &lost = {}) {
+  Track track;
+  Told told;
+  std::size_t next = 0;
+  constexpr std::uint64_t kFrame = 16'667;
+  for (std::uint64_t now = kStart + 20'000; now < kStart + (places.size() + 6) * kStep;
+       now += kFrame) {
+    for (; next < places.size() && kStart + next * kStep + 20'000 <= now; ++next) {
+      if (std::ranges::find(lost, next) != lost.end())
+        continue;
+      const float speed =
+          next ? (places[next] - places[next - 1]) / (static_cast<float>(kStep) / 1e6f) : 0.f;
+      const auto s = StateAt(static_cast<std::uint32_t>(next), places[next], 0.f, speed);
+      track.Push(s, s.timeUs + 20'000);
+    }
+    const auto view = track.At(now);
+    REQUIRE(view.valid);
+    if (!told.drawn.empty()) {
+      const float way = view.position.x - told.drawn.back();
+      told.back = std::max(told.back, -way);
+      told.fastest = std::max(told.fastest, way / (static_cast<float>(kFrame) / 1e6f));
+    }
+    told.drawn.push_back(view.position.x);
+  }
+  return told;
+}
+} // namespace
+
+TEST_CASE("a V put a few metres off is there at once: neither flown past nor drawn back") {
+  for (const float way : {1.5f, 2.f, 3.5f, 7.f, 12.f, 19.f}) {
+    // Alone, and with the states after it lost: its last word is the jump.
+    for (const auto &lost :
+         {std::vector<std::size_t>{}, std::vector<std::size_t>{21, 22, 23, 24}}) {
+      CAPTURE(way);
+      CAPTURE(lost.size());
+      std::vector<float> places(20, 0.f);
+      places.resize(40, way);
+      const auto told = DrawTold(places, lost);
+      for (const float x : told.drawn)
+        CHECK((x == doctest::Approx(0.f) || x == doctest::Approx(way)));
+      CHECK(told.back == 0.f);
+      CHECK(told.drawn.back() == doctest::Approx(way));
+    }
+  }
+}
+
+TEST_CASE("a V put a few metres on as it runs runs on from there") {
+  std::vector<float> places;
+  for (int n = 0; n < 60; ++n)
+    places.push_back(0.2f * static_cast<float>(n) + (n >= 30 ? 7.f : 0.f));
+  const auto told = DrawTold(places);
+  int jumps = 0;
+  for (std::size_t n = 1; n < told.drawn.size(); ++n)
+    jumps += told.drawn[n] - told.drawn[n - 1] > 1.f;
+  CHECK(jumps == 1);
+  // The state of the jump says nothing of the run: held for it at most.
+  CHECK(told.back < 0.01f);
+  CHECK(told.drawn.back() >= places.back() - 0.1f);
+}
+
+TEST_CASE("a dash, a fall and a ride are fast, not puts: drawn all the way") {
+  const float step = static_cast<float>(kStep) / 1e6f;
+  const auto along = [&](auto speedAt) {
+    std::vector<float> places{0.f};
+    for (int n = 1; n < 120; ++n)
+      places.push_back(places.back() + speedAt(static_cast<float>(n) * step) * step);
+    return places;
+  };
+  struct Move {
+    const char *what;
+    std::vector<float> places;
+    float fastest;
+  };
+  const Move moves[] = {
+      // From standing to its full speed in one state, and over in 0.3 s.
+      {"a dash", along([](float t) { return t > 1.f && t < 1.3f ? 25.f : 0.f; }), 25.f},
+      {"a dash under a Sandevistan",
+       along([](float t) { return t > 1.f && t < 1.3f ? 38.f : 5.f; }), 38.f},
+      {"a fall", along([](float t) { return 9.81f * t; }), 40.f},
+      {"a fast car", along([](float t) { return std::min(20.f * t, 75.f); }), 75.f},
+  };
+  for (const auto &move : moves) {
+    for (const auto &lost : {std::vector<std::size_t>{}, std::vector<std::size_t>{50, 51}}) {
+      CAPTURE(move.what);
+      CAPTURE(lost.size());
+      const auto told = DrawTold(move.places, lost);
+      // Every frame of it a frame's way: none held and then put on.
+      CHECK(told.fastest < move.fastest * 1.15f + 2.f * Track::kBlendSpeed);
+      CHECK(told.fastest > move.fastest * 0.9f);
+    }
+  }
+}
+
+TEST_CASE("a V that runs and stops, as it is sent: drawn to where it stopped, no further") {
+  netcode::StillGate<proto::PlayerState> gate;
+  Track track;
+  float x = 0.f, most = 0.f, last = 0.f, back = 0.f;
+  for (std::uint32_t n = 1; n < 90; ++n) {
+    const float speed = n < 45 ? 6.f : 0.f;
+    x += speed * static_cast<float>(kStep) / 1e6f;
+    for (const auto &state : gate.Offer(StateAt(n, x, 0.f, speed), 0))
+      track.Push(state, state.timeUs + 20'000);
+    for (int frame = 0; frame < 2; ++frame) {
+      const auto view = track.At(kStart + n * kStep + 20'000 + frame * 16'667u);
+      most = std::max(most, view.position.x);
+      back = std::max(back, last - view.position.x);
+      last = view.position.x;
+    }
+  }
+  CHECK(most == doctest::Approx(x).epsilon(0.001));
+  CHECK(back < 0.01f);
+}
+
+TEST_CASE("found driving fast after a silence: put there once, then driven on") {
+  Track track;
+  std::uint64_t at = kStart;
+  auto s = StateAt(1, 0.f);
+  s.timeUs = at;
+  track.Push(s, at + 20'000);
+  float x = 8.f;
+  at += 5'000'000;
+  std::vector<float> ways;
+  std::optional<float> before;
+  for (std::uint32_t n = 2; n < 40;
+       ++n, at += kStep, x += 45.f * static_cast<float>(kStep) / 1e6f) {
+    s = StateAt(n, x, 0.f, 45.f);
+    s.timeUs = at;
+    track.Push(s, at + 20'000);
+    const auto view = track.At(at + 20'000);
+    if (before)
+      ways.push_back(view.position.x - *before);
+    before = view.position.x;
+  }
+  // From the first state after it is past, 1.5 m a state, evenly.
+  for (std::size_t n = 8; n < ways.size(); ++n)
+    CHECK(ways[n] == doctest::Approx(1.5f).epsilon(0.12));
 }
 
 TEST_CASE("late and duplicate states are dropped") {
