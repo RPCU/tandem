@@ -35,6 +35,7 @@ class Stubbed(Typed):
         super().__init__(library, self.listen)
         self.say = log
         self.async_id = 900_000
+        self.tracing = None  # a function: every native asked, in words
         self.stubbed: set[int] = set()  # the natives made here
         self.light: set[int] = set()  # what lighten() did
         self.classes_made: set[int] = set()  # and the classes, by name
@@ -316,11 +317,33 @@ class Stubbed(Typed):
             elif self.virtual(kind, 0x20) & 0xFF == 15:
                 inner = self.u64(kind + 0x10)
                 value = self.take_ref(frame, self.name_of(inner), self.virtual(inner, 0x10) & 0xFFFFFFFF)
+                place = self.ref_place
             else:
                 value = self.take(frame, size)
             args.append(value)
             places.append(place)
         return args, places
+
+    def trace(self, name: str, function: int, args: list, answer, how: str = ""):
+        """With self.tracing: what was asked and what it was told, in words."""
+        if not self.tracing:
+            return
+
+        def words(kind, raw):
+            if not isinstance(raw, bytes):
+                return "-"
+            if self.virtual(kind, 0x20) & 0xFF == 15:
+                kind = self.u64(kind + 0x10)
+            at = self.buffer(max(len(raw), 0x40) + 16)
+            self.write(at, raw)
+            return self.show(kind, at)[:160]
+
+        kinds = [self.u64(p) for p in self.entries(function + 0x28)]
+        said = ", ".join(words(k, a) for k, a in zip(kinds, args))
+        returns = self.u64(function + 0x18)
+        told = words(self.u64(returns), answer) if returns and answer is not None else "its empty value" if returns else ""
+        outs = [words(k, a) for k, a in zip(kinds, self.after or []) if a is not None]
+        self.tracing(f"{name}({said}){how} -> {told}" + (f" out {', '.join(outs)}" if outs else ""))
 
     def give_back(self, places: list):
         """What an answer left in its `out` arguments (self.after)."""
@@ -369,6 +392,7 @@ class Stubbed(Typed):
             returns = self.u64(made["at"] + 0x18)
             self.after = None
             answer = self.answers[name](self, args) if name in self.answers else None
+            self.trace(name, made["at"], args, answer)
             self.give_back(places)
             if out and returns and answer is not None:
                 kind = self.u64(returns)

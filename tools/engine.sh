@@ -85,11 +85,12 @@ over() { # DIR BASE
   [ ! -f "$bundle" ] || return 0
   cli=$cache/redscript/cli-$(sha256sum "$root/nix/redscript.nix" | cut -c1-12)/bin/redscript-cli
   [ -x "$cli" ] || skip "redscript-cli is not built (task scripts:check builds it)"
-  "${run[@]}" "$cli" compile -s "$dir" -b "$base" -o "$bundle.$$" >"$bundle.log" 2>&1 || {
-    cat "$bundle.log" >&2
-    rm -f "$bundle.$$" "$bundle.log"
+  "${run[@]}" "$cli" compile -s "$dir" -b "$base" -o "$bundle.$$" >"$bundle.log" 2>&1 || true
+  if [ ! -f "$bundle.$$" ]; then # (it ends with 0 on a script it refuses)
+    grep -A4 ERROR "$bundle.log" >&2 || cat "$bundle.log" >&2
+    rm -f "$bundle.log"
     exit 1
-  }
+  fi
   mv "$bundle.$$" "$bundle"
   rm -f "$bundle.log"
 }

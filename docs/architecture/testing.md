@@ -1331,12 +1331,16 @@ loader and script VM called as they are; its Windows calls are answered by
 Float:2.6`. `vm list WORD`: their names.
 - `vm test`: §13.453 reproduced, then what the VM does with a call's result, a
   bare local, a null reference… (research `engine/re.md` §13.480).
-- `scripts [PREFIX…]`: `tests/scripts` in the game's VM, a process each: 280
-  of 312 pass (2026-12-24, 2 to 4 min; `Harsh.reds`, what redscript-vm refuses
-  on purpose, is left out). `scripts_test.known` lists the 32 others and only
-  shrinks. Two of them are the game's own text for an EntityID (`dynamic:
-'5002'`), one a record's name nothing here knows; the rest stop at what the
-  scene (`scene.py`, `things.py`) does not answer as the test's fakes want.
+- `scripts [PREFIX…]`: `tests/scripts` in the game's VM, a process each: 307
+  of 312 pass (2026-12-24; `Harsh.reds`, what redscript-vm refuses on
+  purpose, is left out). `scripts_test.known` lists the 5 others, each with
+  its reason, and only shrinks: the tests' own expectations, no script of the
+  mod. `--trace`: every native a test asks and what it is told.
+  `--real libtandem_bench.so` (`tools/bench-lib.sh`): each rule of ours a
+  test answers with a stub is asked of core too, and a difference said.
+  Not the game: TweakDB is not loaded, so an item's kind is the scene's
+  (`FromTDBID`: a stack); the engine's own systems and entities answer from
+  the scene.
 - `fall --test`, `fall --late MS`, `street X Y Z [--late MS]`
   (`physx.py`, `street.py`): a V's capsule (0.35 m, 1.80 m, a step of 0.35)
   in the game's own PhysX (3.4.3), on a floor or on the world's collision there

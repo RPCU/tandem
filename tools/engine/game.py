@@ -264,6 +264,7 @@ class Game(Host):
             self.write(ref + 0x10, struct.pack("<QQ", self.type(kind), self.buffer(max(size, 16))))
         self._operand(frame, ref, ref)
         at = self.u64(ref + 0x18)
+        self.ref_place = at  # what it points at: a script_ref's target may be written
         return self.read(at, size) if at else b""
 
     def _operand(self, frame: int, out: int, ref: int):
@@ -325,20 +326,23 @@ class Game(Host):
 
     def run(self, function: int, args=(), context: int = 0, out: int = 32) -> bytes:
         """Calls a script function through the engine's own door: args are
-        (type, bytes) pairs; what it returned, as bytes. The context: an object
+        (type, bytes) pairs, a type by its name or its address; what it
+        returned, as bytes. The context: an object
         nobody else holds, as in the game there always is a caller (a native
         class's static called with none faults)."""
         context = context or self.caller()
         values = self.buffer(16 * max(1, len(args)))
+        refs = {}
         for i, (kind, data) in enumerate(args):
             at = self.buffer(max(16, len(data)))
             self.write(at, data)
-            t = self.type(kind)
+            t = kind if isinstance(kind, int) else self.type(kind)
             if i < self.u32(function + 0x34):
                 wanted = self.u64(self.u64(self.u64(function + 0x28) + 8 * i))
                 if wanted != t and self.virtual(wanted, 0x20) & 0xFF == SCRIPT_REF:
                     ref = self.buffer(0x28)
                     self.write(ref + 0x10, struct.pack("<QQ", t, at))
+                    refs[i] = (at, len(data))
                     t, at = wanted, ref
             self.write(values + 16 * i, struct.pack("<QQ", t, at))
         result, slot = self.buffer(max(out, 16)), self.buffer(16)
@@ -354,4 +358,8 @@ class Game(Host):
         door = "Function.CallNative" if self.u32(function + 0xA8) & 1 else "Function.InternalCall"
         if not self.call(self.name(door), function, stack, 0) & 0xFF:
             raise Fault("the engine did not run the function")
+        if refs:  # what a script_ref pointed at, as the function left it
+            self.after = [None] * len(args) if self.after is None else list(self.after)
+            for i, (at, size) in refs.items():
+                self.after[i] = self.read(at, size)
         return self.read(result, out)

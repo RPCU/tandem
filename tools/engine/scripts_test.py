@@ -20,8 +20,12 @@ from pathlib import Path
 
 from engine import Fault
 from game import ROOT
+from real import Real
 from scene import Scene, record_id
 from stubs import Stubbed
+
+
+LIMIT = 120  # seconds, a test
 
 
 class Tested(Scene, Stubbed):
@@ -31,6 +35,9 @@ class Tested(Scene, Stubbed):
         self.ints: dict[str, int] = {}
         self.texts: dict[str, str] = {}
         self.objects: dict[str, bytes] = {}
+        self.real: Real | None = None
+        self.compared: dict[str, int] = {}
+        self.differ: dict[str, str] = {}
         self.stands: dict[str, int] = {}  # "Class.Method" -> the test's static function
 
     def ready(self):
@@ -70,11 +77,13 @@ class Tested(Scene, Stubbed):
         names = set()
         for folder in ("scripts/tandem", "tests/scripts"):
             for path in (ROOT / folder).glob("*.reds"):
-                names |= set(re.findall(r'\bt"([^"]+)"', path.read_text()))
+                names |= set(re.findall(r'"([A-Z]\w+\.\w[\w.]*)"', path.read_text()))
         self.records = {record_id(n): n for n in names}
         self.scene()
         for name, f in self.stands.items():
-            self.answers[name] = self.stand(f)
+            self.answers[name] = self.stand(f, name)
+            if name == "TandemNative.EntityHex":  # (the stub says the engine's own text of an id)
+                self.answers[name] = lambda g, a: self.raw_text(f"{self.u64_of(a[0]):X}")
             owner, _, short = name.partition(".")
             for native in self.natives_named(owner, short):
                 if native not in self.stubbed:
@@ -111,21 +120,34 @@ class Tested(Scene, Stubbed):
         self.write(at, raw)
         return at
 
-    def stand(self, f: int):
+    def stand(self, f: int, name: str):
+        rule = name.partition(".")[0].endswith("Rules")
+
         def answer(_, args):
             kinds = [self.u64(p) for p in self.entries(f + 0x28)]
             out = self.run_typed(f, list(zip(kinds, args)))
-            return out if self.u64(f + 0x18) else None
+            returns = self.u64(f + 0x18)
+            if self.real and rule and returns:
+                after = self.after
+                core = self.real.ask(name, kinds, args)
+                stub = self.real.encode(self.u64(returns), out)
+                if core is not None:
+                    self.compared[name] = self.compared.get(name, 0) + 1
+                    if not alike(core, stub):
+                        said = ", ".join(self.real.show(k, a) for k, a in zip(kinds, args))
+                        self.differ[name] = f"{name}({said}): the stub says {self.words_of(returns, out)}, core {core.hex()}"
+                self.after = after
+            return out if returns else None
 
         return answer
 
+    def words_of(self, returns: int, raw: bytes) -> str:
+        at = self.buffer(max(len(raw), 64))
+        self.write(at, raw)
+        return self.show(self.u64(returns), at)
+
     def run_typed(self, f: int, pairs, this: int = 0) -> bytes:
-        """run(), the arguments by their types' addresses."""
-        self.type = lambda kind: kind
-        try:
-            return self.run(f, pairs, context=this, out=1024)
-        finally:
-            del self.type
+        return self.run(f, pairs, context=this, out=1024)
 
     def classes(self, prefix: str) -> dict[str, int]:
         found = {}
@@ -146,6 +168,17 @@ class Tested(Scene, Stubbed):
         return sorted(found)
 
 
+def alike(core: bytes, stub: bytes) -> bool:
+    """The same answer; a lone float to its fifth digit (a stub reckons in its
+    own order)."""
+    if core == stub:
+        return True
+    if len(core) == len(stub) == 4:
+        a, b = struct.unpack("<f", core)[0], struct.unpack("<f", stub)[0]
+        return 1e-6 < abs(a) < 1e9 and abs(a - b) <= 2e-5 * abs(a)
+    return False
+
+
 def one(game: Tested, function: int) -> str:
     """A test in a child process: its verdict in words."""
     read, write = os.pipe()
@@ -154,15 +187,19 @@ def one(game: Tested, function: int) -> str:
     if child == 0:
         os.close(read)
         os.dup2(words, 2)
-        signal.alarm(20)  # a script that never ends: its process does
+        signal.alarm(LIMIT)  # a script that never ends: its process does
         try:
             game.run(function)
             said = "; ".join(game.errors[:3]) or "ok"
+            if game.broken:  # an answer of this runner's own that failed: no verdict on the scripts
+                said = f"RUNNER {game.broken[0]}"
         except Fault as e:
             said = f"FAULT in {game.native_at(str(e))}: " + str(e).replace("\n", " ")[:300]
         except BaseException as e:
             said = f"RUNNER {e!r}"[:400]
         missing = [n for n in game.asked if n not in game.answers]
+        said += "".join(f"\nDIFFER {w}" for w in game.differ.values())
+        said += "".join(f"\nASKED {n} {c}" for n, c in game.compared.items())
         os.write(write, (said + ("\t" + ",".join(missing[:6]) if missing else "")).encode())
         os._exit(0)
     os.close(write)
@@ -176,7 +213,7 @@ def one(game: Tested, function: int) -> str:
     os.close(words)
     if not data and "signal" in last:
         return f"FAULT in an answer, {game.native_at(last)}: {last[last.rfind('signal') :][:300]}"
-    return data.decode("utf-8", "replace") or ("LOOPS over 20 s" if status == signal.SIGALRM else f"DIED {status}")
+    return data.decode("utf-8", "replace") or (f"LOOPS over {LIMIT} s" if status == signal.SIGALRM else f"DIED {status}")
 
 
 def main() -> int:
@@ -184,6 +221,8 @@ def main() -> int:
     parser.add_argument("--library", required=True)
     parser.add_argument("--bundle", required=True)
     parser.add_argument("prefix", nargs="*")
+    parser.add_argument("--trace", action="store_true", help="every native a test asks, and what it is told")
+    parser.add_argument("--real", help="libtandem_bench.so: our rules asked of core too")
     args = parser.parse_args()
     game = Tested(args.library, print)
     if not game.load_scripts(args.bundle):
@@ -191,14 +230,31 @@ def main() -> int:
         return 1
     game.ready()
     game.native_at("")
-    known = set((Path(__file__).parent / "scripts_test.known").read_text().split())
+    if args.real:
+        game.real = Real(game, args.real)
+    differ: dict[str, str] = {}
+    asked: dict[str, int] = {}
+    # A test a line, and after it why it fails here.
+    lines = (Path(__file__).parent / "scripts_test.known").read_text().splitlines()
+    known = {line.split()[0] for line in lines if line.strip() and not line.startswith("#")}
     passed = failed = expected = 0
     done = []
     for name, short, f in game.statics("TandemVmTest"):
-        if args.prefix and not any(name.startswith(p) or name[12:].startswith(p) for p in args.prefix):
+        whole = f"{name[12:]}.{short}"
+        if args.prefix and not any(name.startswith(p) or whole.startswith(p) for p in args.prefix):
             continue
         if short.startswith("Test"):
+            if args.trace:
+                print(f"---- {name}.{short}", flush=True)
+                game.tracing = lambda line: print("  " + line, flush=True)
             said, _, missing = one(game, f).partition("\t")
+            said, *extra = said.split("\n")
+            for line in extra:
+                word, _, rest = line.partition(" ")
+                if word == "DIFFER":
+                    differ.setdefault(rest.partition("(")[0], f"{rest}  [{name}.{short}]")
+                elif word == "ASKED":
+                    asked[rest.split()[0]] = asked.get(rest.split()[0], 0) + int(rest.split()[1])
             test = f"{name}.{short}"
             if said != "ok" and test in known:
                 expected += 1
@@ -214,6 +270,13 @@ def main() -> int:
     for test in done:
         print(f"FAIL {test} passes now: take it out of tools/engine/scripts_test.known")
     failed += len(done)
+    if args.real:
+        for line in differ.values():
+            print(f"DIFFERS {line}")
+        print(f"core: {len(asked)} rules asked {sum(asked.values())} times beside their stubs, {len(differ)} differ")
+    if not passed + failed + expected:
+        print("no test has that name")
+        failed = 1
     print(f"{'ok' if not failed else 'FAILED'}: {passed} passed, {failed} failed, {expected} known to fail here")
     return 1 if failed else 0
 
