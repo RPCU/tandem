@@ -1957,13 +1957,15 @@ false)` answered V's own car at 0.52 m, and with line of sight and
 
 - **Seen.** Our copy of a partner's bike deleted by Codeware's
   `DeleteEntity` with V mounted on it: V at (0, 0, 0), mounted on nothing,
-  a loading screen; 35 s later V's weapon drawn (its save's own at a reset);
-  14 s after that a read of null at exe+0x26A3FE5. [2.51-tested]
+  a loading screen; 35 s later V's weapon drawn (its save's own at a reset),
+  another loading screen, and 0.2 s after it a read of null at
+  exe+0x26A3FE5. [2.51-tested]
 - **The function.** `0x1426A3FD0` (hash 2294617448) places V's vehicle camera
   for its seat: `[camera+0x128]`, the vehicle (`0x1426A5DB0`, called next,
   takes its occupant slots at +0x648 and the seat's name at camera+0x360), read
-  unchecked and called through +0x318. Four callers: two as V gets in, one
-  not read (`0x14269002F`), and `0x1426A8C10` (2629049704), the listener of an
+  unchecked and called through +0x318. Three callers: two as V gets in
+  (`0x142626A8B`, `0x142628963`: the vehicle's own functions, passing
+  themselves), and `0x1426A8C10` (2629049704), the listener of an
   integer that compares it with 2 and 6 (`PlayerStateMachine.Vehicle`'s
   `Combat` and `DriverCombat`) and runs it when that answer changes. So
   neither entering nor leaving seated combat is safe with no vehicle; states
@@ -1971,5 +1973,10 @@ false)` answered V's own car at 0.52 m, and with line of sight and
 - **Why the state stays.** `PassengerDecisions` has no way out for an owner
   that is gone (`GunnerDecisions.ToExiting` asks `!IsDefined(owner)`); the
   forced exit (`VehicleEventsTransition.OnForcedExit`, 286285: state 0) runs
-  on an unmount, which a deletion does not send. [2.51-offline] That V's state
+  on an unmount, which a deletion does not send. The `Vehicle` state machine
+  is added and removed by the player's own handlers of the mounting events
+  (`OnStartMountingEvent`, `OnStartUnmountingEvent`, 290140), which go by the
+  event's `relationship` (type `Parent`, the other a `Vehicle`), and not at
+  all with `silentUnmount`. `OnForcedExit` returns before it writes 0 while
+  `wasSwitching` is set (a change of seats). [2.51-offline] That V's state
   was 3 until the weapon is inferred, not logged.

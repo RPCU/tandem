@@ -1,4 +1,4 @@
-# As a guest in a partner's vehicle that is deleted with our V in it: let out first, on foot, its weapon in its hand a minute later; deleted by the engine alone, our V is brought back to its feet and the game goes on
+# As a guest in a partner's vehicle that is deleted with our V in it: let out first, on foot, its weapon in its hand a minute later; deleted by the engine alone, our V is brought back to its feet, from its seat and from shooting there, and the game goes on
 # shellcheck shell=bash disable=SC2317,SC2154
 # vehicles.md, "A vehicle that goes with our V in it" (the crash of
 # 2026-12-24: the state left at 3, a weapon drawn, the vehicle camera's read
@@ -15,7 +15,7 @@ armed() {
   await_value afoot = none 5 mounted
   pilot tools/pilot/routines/draw-weapon.pilot
   shot "vehicle-gone-$1"
-  pause 50 # the crash came 14 s after the weapon: a minute in all
+  pause 50 # the crash came as the weapon was ready: a minute in all
   query vstate vstate
   expect_value "$vstate" = 0
   reject 'watchdog: game thread silent'
@@ -47,4 +47,20 @@ expect 'aboard: our V is on its feet again \(state 0\)' 15
 cmd teleport home
 pause 5 # settle: the ground streams in
 armed raw
+# The same with its weapon out in the seat (seated combat, 2): bringing V
+# back changes that state too with no vehicle under it, where the guard acts.
+cmd teleport home
+pause 3 # settle: the partner's vehicle near again
+mark
+ride
+cmd wheels draw
+await_value vstate = 2 15 vstate
+mark
+cmd vehicle gone raw
+expect 'vehicle gone: raw true, our V in a copy of ours true, its state 2' 5
+expect 'aboard: our V is on its feet again \(state 0\)' 30
+expect 'vehicle camera guard: V.s vehicle state changed with no vehicle under it' 5
+cmd teleport home
+pause 5 # settle: the ground streams in
+armed combat
 cmd god off

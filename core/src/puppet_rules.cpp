@@ -156,8 +156,10 @@ VehicleGo VehicleGoStep(bool holds, bool mounted, float waited, float sinceOut) 
 int LostSeatStep(int state, bool gone, float seconds, int done) {
   constexpr int kNone = 0, kTransition = 4, kScene = 7;
   constexpr float kFirst = 2.f, kNext = 3.f, kLonger = 10.f;
-  if (state == kNone || state == kScene || done >= 3)
+  if (state == kNone || done >= 3)
     return 0;
+  if (state == kScene)
+    return gone && seconds >= kLonger ? 4 : 0;
   const float first = gone && state != kTransition ? kFirst : kLonger;
   const float due = first + kNext * static_cast<float>(done);
   return seconds >= due ? done + 1 : 0;
