@@ -17,6 +17,44 @@ public abstract class TandemPuppetParts {
     return "none";
   }
 
+  // "spot N hips H head H" of the first partner's puppet ("none": no body):
+  // 1 when the engine holds it in a workspot, and how high over its feet its
+  // hips and head are drawn (metres; -1: no such slot). A workspot under a
+  // pose stream is entered and shows nothing (puppet-whole, 2026-12-24).
+  public static func Lies(game: GameInstance, system: ref<TandemSystem>) -> String {
+    for player in system.PuppetPlayers() {
+      let body = system.PuppetOf(player) as ScriptedPuppet;
+      if IsDefined(body) {
+        let spot = GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(body) ? 1 : 0;
+        return s"spot \(spot) hips \(FloatToStringPrec(TandemPuppetParts.Height(body, n"Hips"), 2)) head \(FloatToStringPrec(TandemPuppetParts.Height(body, n"Head"), 2))";
+      }
+    }
+    return "none";
+  }
+
+  public static func Height(body: ref<ScriptedPuppet>, slot: CName) -> Float {
+    let slots = body.GetSlotComponent();
+    let transform: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
+    if !IsDefined(slots) || !slots.GetSlotTransform(slot, transform) {
+      return -1.0;
+    }
+    let at = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(transform));
+    let feet = body.GetWorldPosition();
+    return at.Z - feet.Z;
+  }
+
+  // `pose pause on|off`: the first partner's pose stream held off its puppet
+  // (its own workspot or idle shows), as a private scene does. Gone with
+  // that partner (plugin Story, StoryInbound::Kind::Left).
+  public static func Pause(system: ref<TandemSystem>, on: Bool) -> Void {
+    for player in system.PuppetPlayers() {
+      TandemStory.PausePose(player, on);
+      TandemNative.Log(s"pose pause: player \(player)'s poses \(on ? "held off its puppet" : "shown again")");
+      return;
+    }
+    TandemNative.Log("pose pause: no partner here");
+  }
+
   private static func Meshes(body: ref<GameObject>, player: Uint32) -> String {
     let shown = 0;
     let names = "";

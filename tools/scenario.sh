@@ -2617,6 +2617,24 @@ body_kept() {
   [ "$_bk_now" = "$_body_parts" ] || fail "the partner's puppet is not whole $1: $_bk_now, before: $_body_parts"
   echo "  ok: the partner's puppet is whole $1"
 }
+# body_lies / body_stands WHEN: how the partner's puppet is drawn (`test query
+# lies`), or the scenario fails: lying, the engine holds it in a workspot and
+# its hips are at most 0.3 m over its feet (a low crouch's: 0.35); standing,
+# over 0.7. body_kept proves a pose harmless only for a body that body_lies.
+body_lies() {
+  local _bl=''
+  query _bl lies
+  [[ $_bl =~ ^spot\ 1\ hips\ (-?[0-9.]+)\  ]] || fail "the partner's puppet is in no workspot $1: $_bl"
+  awk -v h="${BASH_REMATCH[1]}" 'BEGIN { exit !(h > -0.5 && h <= 0.3) }' || fail "the partner's puppet does not lie $1: $_bl"
+  echo "  ok: the partner's puppet lies $1"
+}
+body_stands() {
+  local _bs=''
+  query _bs lies
+  [[ $_bs =~ hips\ (-?[0-9.]+)\  ]] || fail "staging: no hips of the partner's puppet $1: $_bs"
+  awk -v h="${BASH_REMATCH[1]}" 'BEGIN { exit !(h > 0.7) }' || fail "the partner's puppet does not stand $1: $_bs"
+  echo "  ok: the partner's puppet stands $1"
+}
 # aim_at_partner ours|partner [NAME]: that V's view turned to the chest of
 # NAME's V on its screen (`comms aim`, the game's own look-at; none named:
 # the first), asked again until it is within 3 degrees, 10 s at most. The

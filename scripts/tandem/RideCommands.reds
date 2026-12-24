@@ -134,6 +134,8 @@ public abstract class TandemRideCommands {
       if IsDefined(street) {
         street.LampsCommand(command);
       }
+    } else if Equals(command, "pose pause on") || Equals(command, "pose pause off") {
+      TandemPuppetParts.Pause(system, Equals(command, "pose pause on"));
     } else if StrBeginsWith(command, "pose hips ") {
       // (test) a seated puppet's hips: "pose hips seat" (their height only,
       // the puppet's own place in its seat) or "pose hips stream".
