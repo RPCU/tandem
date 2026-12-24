@@ -50,6 +50,9 @@ public class TandemThrowCopy {
   // How many of that grenade its thrower held before it was given (an NPC's
   // proxy: its own record's, its corpse's loot, never taken out).
   public let heldBefore: Int32;
+  // The item given, by its own id: a knife or an axe is found by no other
+  // (research loot.md §13.482); a grenade's is its stack's.
+  public let givenItem: ItemID;
   // A launcher round: the thrower's round put on the puppet's arm.
   public let fitted: Bool;
   public let launched: Bool;
@@ -121,6 +124,7 @@ public class TandemThrowTrack {
 public class TandemSpentGrenade {
   public let thrower: EntityID;
   public let item: TweakDBID;
+  public let id: ItemID;
   public let at: Float;
   // What stays in its inventory (-1: none, a puppet's: every one goes).
   public let keep: Int32;
@@ -878,6 +882,7 @@ public class TandemThrows {
     let spent = new TandemSpentGrenade();
     spent.thrower = thrower.GetEntityID();
     spent.item = copy.item;
+    spent.id = copy.givenItem;
     spent.at = now + 10.0;
     // An NPC's proxy keeps what it had before: only the ones given for its
     // throws go (each throw left one more on its corpse to loot).
@@ -912,14 +917,14 @@ public class TandemThrows {
       return;
     }
     for copy in this.m_copies {
-      if TandemThrows.FromHand(copy) && copy.item == spent.item {
+      if TandemThrows.FromHand(copy) && copy.given && copy.givenItem == spent.id {
         let theirs = this.ThrowerOf(copy);
         if IsDefined(theirs) && theirs.GetEntityID() == spent.thrower {
           return;
         }
       }
     }
-    let id = ItemID.FromTDBID(spent.item);
+    let id = spent.id;
     if TandemWeapons.HeldItem(thrower, t"AttachmentSlots.WeaponLeft") == id || TandemWeapons.HeldItem(thrower, t"AttachmentSlots.WeaponRight") == id {
       return;
     }
@@ -986,8 +991,9 @@ public class TandemThrows {
     }
     if !copy.fitted {
       copy.fitted = true;
-      let round = ItemID.FromTDBID(copy.item);
-      if !transactions.HasItem(thrower, round) {
+      let round = TandemWeapons.ItemOf(thrower, copy.item);
+      if !ItemID.IsValid(round) {
+        round = ItemID.FromTDBID(copy.item);
         transactions.GiveItem(thrower, round, 1);
       }
       // What ItemModificationSystem.InstallItemPart does (final.reds 83581).
@@ -1100,6 +1106,7 @@ public class TandemThrows {
         transactions.RemoveItemFromSlot(thrower, slot);
         let id = ItemID.FromTDBID(copy.item);
         copy.heldBefore = transactions.GetItemQuantity(thrower, id);
+        copy.givenItem = id;
         transactions.GiveItem(thrower, id, 1);
         transactions.AddItemToSlot(thrower, slot, id);
       }

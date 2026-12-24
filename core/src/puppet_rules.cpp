@@ -12,6 +12,12 @@ Look LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt, fl
   return !bodyOn && now >= lookRetryAt ? Look::Retry : Look::Keep;
 }
 
+Dressed DressStep(bool clothesOn, float waited, bool again, bool needed) {
+  if (clothesOn || needed)
+    return Dressed::Show;
+  return waited >= (again ? kRedressMost : kDressMost) ? Dressed::Late : Dressed::Wait;
+}
+
 Relook RelookStep(bool wears, std::uint64_t worn, std::uint64_t wanted) {
   if (!wears)
     return Relook::Schedule;

@@ -40,4 +40,11 @@ proto::Appearance
 RandomLook(proto::Body body, unsigned seed, std::vector<proto::AppearanceKey> keys,
            const std::vector<std::pair<std::string, proto::RecordHint>> &extra = {},
            std::string *picked = nullptr);
+
+// That look with another jacket or coat, or (`whole`) with every piece of
+// RandomLook's another of its slot. A mod's pieces stay.
+proto::Appearance OtherClothes(proto::Appearance look, bool whole);
+// Its clothes' record names (an id where none is known), sorted, a space
+// between: what a scenario compares with a puppet's slots.
+std::string ClothesNames(const proto::Appearance &look);
 } // namespace tandem::sim
