@@ -41,9 +41,14 @@ public abstract class VmStubsReviveDown {
     return CeilF(ClampF(120.0 - (now - since), 0.0, 120.0));
   }
 
-  // The pose stream is on unless a test says otherwise ("streamOff").
+  // The pose stream is on unless a test says otherwise ("streamOff"); any
+  // other engine feature is off here (Seats.reds: the engine's own way out of
+  // a seat, "slide guard", is not played: out at once).
   public static func TandemNative_EngineOn(feature: String) -> Bool {
-    return TandemVmGetInt("streamOff") == 0;
+    if Equals(feature, "pose stream") {
+      return TandemVmGetInt("streamOff") == 0;
+    }
+    return false;
   }
 
   // Core's rule on what the test says of Judy's poses: "poses" 0 none came,

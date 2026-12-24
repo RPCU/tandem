@@ -745,10 +745,8 @@ public abstract class VmStubsSeatGap {
 // core/src/puppet_rules.cpp SettleSeat (kSeatRequest 1, kSeatTries 5), in the
 // native's one number.
 public abstract class VmStubsSettle {
-  // The engine's own way out of a seat is not played here: out at once.
-  public static func TandemNative_EngineOn(name: String) -> Bool {
-    return false;
-  }
+  // TandemNative_EngineOn: ReviveDown.reds ("slide guard" off: the engine's
+  // own way out of a seat is not played here, out at once).
 
   public static func TandemPuppetRules_ExitMove(sinceHardExit: Float, speed: Float, slideGuard: Bool) -> Bool {
     return false;
