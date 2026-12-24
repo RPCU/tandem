@@ -418,8 +418,10 @@ export CRASH_BT_SECONDS=5
 # (Asked before any was ever kept here: nothing to tell, and no failure.)
 [ ! -e "$HOME/.cache/tandem/crash-evidence" ] || { echo 'tools_scenario: crash evidence there too early' && exit 1; }
 none=$(cd "$box/tree" && tools/game.sh crash-dumps "$(date +%s)") && [ -z "$none" ] || { echo "tools_scenario: crash-dumps with none: $none" && exit 1; }
+# (Its ticks are told, not judged: silent is one that takes no command. The
+# stand-in used one on a busy runner, 2026-12-24.)
 owned 101
-check hangs "FAIL: command not taken: god on" "our game is silent: $ours: process: [0-9]+, .* 0 ticks in 2 s" 'our game is silent: dumps: none' '^  FAILED \('
+check hangs "FAIL: command not taken: god on" "our game is silent: $ours: process: [0-9]+, .* [0-9]+ ticks in 2 s" 'our game is silent: dumps: none' '^  FAILED \('
 rm "$box/$ours.frozen"
 hung=$(sed -n 's/^101-1 //p' "$box/tree/.cache/instances/$ours/crash-evidence.last")
 for want in process.txt log-tail.txt summary.txt; do [ -s "$hung/$want" ] || { echo "tools_scenario: the hang left no $want in $hung" && ls -la "$hung" && exit 1; }; done
