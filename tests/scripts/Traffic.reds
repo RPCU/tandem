@@ -1147,6 +1147,27 @@ public class TandemVmTestTraffic {
     TandemVmAssert(again[0].spot == TandemTrafficRules.SpotId(20.0, 0.0, 0.0), "the car of that spot still");
   }
 
+  // Its body left our world, and the crowd gave the id to a car parked
+  // elsewhere before the next check: that one goes by its own spot.
+  public static func TestASpotGoesWithItsBody() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let body = VmTraffic.Parked(8852ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    traffic.VmTestLive(body);
+    traffic.VmTestShare(system);
+    traffic.VmTestForgetCars();
+    traffic.VmTestDetached(body.GetEntityID());
+    let next = VmTraffic.Parked(8852ul, new Vector4(45.0, 0.0, 0.0, 1.0));
+    traffic.VmTestLive(next);
+    traffic.VmTestShare(system);
+    let cars = traffic.VmTestCars();
+    TandemVmEqualInt(ArraySize(cars), 1, "announced");
+    TandemVmAssert(cars[0].spot == TandemTrafficRules.SpotId(45.0, 0.0, 0.0), "by where it stands");
+  }
+
   // A placed car (its id the same in every game) a partner's game announced,
   // then moved away: our own copy, at its place, is that car's body.
   public static func TestAPlacedCarMovedAway() -> Void {
@@ -1208,6 +1229,11 @@ public class VmAv extends AVObject {
   public func IsDestroyed() -> Bool {
     return false;
   }
+}
+
+@addMethod(TandemTraffic)
+public func VmTestDetached(body: EntityID) -> Void {
+  this.Detached(body);
 }
 
 @addMethod(TandemTraffic)

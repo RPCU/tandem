@@ -372,6 +372,7 @@ public class TandemTraffic {
       && entity != system.m_ownCar {
       ArrayRemove(this.m_taken, entity);
     }
+    this.ForgetSpot(entity);
     let i = ArraySize(this.m_live) - 1;
     while i >= 0 {
       let vehicle = this.m_live[i];
@@ -1192,6 +1193,16 @@ public class TandemTraffic {
     }
     ArrayPush(this.m_spotBodies, body);
     ArrayPush(this.m_spots, spot);
+  }
+
+  // One that left our world: its id may be another car's within the second
+  // (the crowd gives them again), which stands at a spot of its own.
+  private func ForgetSpot(body: EntityID) -> Void {
+    let i = ArrayFindFirst(this.m_spotBodies, body);
+    if i >= 0 {
+      ArrayErase(this.m_spotBodies, i);
+      ArrayErase(this.m_spots, i);
+    }
   }
 
   // Those gone from our world (Check): one that streams in again stands at
