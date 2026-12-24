@@ -2524,8 +2524,10 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
               }
             m_players = std::move(next);
             // Whom we are linked with counts the roster's players only: the
-            // host's pairs, here already, are not said again.
-            if (m_regionsRevision != 0)
+            // host's pairs, here already, are not said again. (One they do
+            // not name yet counts as linked: its own are on their way.)
+            if (std::ranges::all_of(
+                    m_players, [&](const auto &player) { return m_links.Named(player.first); }))
               NoteGroup(out);
           },
           [&](const proto::PlayerAway &away) {
