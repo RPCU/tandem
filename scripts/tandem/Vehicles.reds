@@ -59,18 +59,27 @@ public abstract class TandemVehicles {
     if !IsDefined(mind) || !TandemVehicles.MindHolds(mind, n"MountRequest") {
       return 0;
     }
-    // (Its declared type, an ISerializable: a value of another type is not
-    // taken, and one read as another is null.)
+    // (Its declared type first, an ISerializable: a value of another type may
+    // not be taken, and one read as another is null.)
     let none: ref<ISerializable>;
     mind.SetBehaviorArgument(n"MountRequest", ToVariant(none));
+    if TandemVehicles.MindHolds(mind, n"MountRequest") {
+      let no: ref<MountEventData>;
+      mind.SetBehaviorArgument(n"MountRequest", ToVariant(no));
+    }
     // Its conditions are asked again now (they read it on this call only).
     mind.InvokeBehaviorCallback(n"OnMountRequest");
     return TandemVehicles.MindHolds(mind, n"MountRequest") ? 2 : 1;
   }
 
-  // Whether this argument of its behaviour tree (an ISerializable) is set.
+  // Whether this argument of its behaviour tree is set, whichever of its types
+  // it is given as (declared ISerializable, a MountEventData in it).
   public static func MindHolds(mind: ref<AIHumanComponent>, argument: CName) -> Bool {
-    return IsDefined(FromVariant<ref<ISerializable>>(mind.GetBehaviorArgument(argument)));
+    let value = mind.GetBehaviorArgument(argument);
+    let any = FromVariant<ref<ISerializable>>(value);
+    let object = FromVariant<ref<IScriptable>>(value);
+    let mount = FromVariant<ref<MountEventData>>(value);
+    return IsDefined(any) || IsDefined(object) || IsDefined(mount);
   }
 
   // Our V shooting from a passenger seat (its vehicle state 2, set by

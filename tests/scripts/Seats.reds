@@ -79,14 +79,15 @@ public class VmLateMounting extends VmMounting {
 }
 
 // An NPC's behaviour tree, as far as it keeps the mount it was last asked for
-// (`deaf`: whatever it is told).
+// (`deaf`: whatever it is told). (The game declares the argument an
+// ISerializable; the VM gives none back out of a variant.)
 public class VmSeatMind extends AIHumanComponent {
-  public let vmRequest: ref<ISerializable>;
+  public let vmRequest: ref<MountEventData>;
   public let vmDeaf: Bool;
 
   public final func SetBehaviorArgument(n: CName, nv: Variant) -> Void {
     if Equals(n, n"MountRequest") && !this.vmDeaf {
-      this.vmRequest = FromVariant<ref<ISerializable>>(nv);
+      this.vmRequest = FromVariant<ref<MountEventData>>(nv);
     }
   }
 
