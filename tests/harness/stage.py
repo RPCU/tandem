@@ -33,6 +33,10 @@ if os.environ.get("TANDEM_BOXED") != "1":
     if os.environ.get("GITHUB_ACTIONS") != "true":
         sys.exit("stage.py: no process namespace here (unshare --user --pid): not run, it could stop another game's processes")
 
+# (The game's log and the programs it runs beside read one clock.)
+os.environ["TZ"] = "UTC"
+time.tzset()
+
 HERE = Path(__file__).resolve().parent
 # (FAKEGAME_TREE: another worktree's tools and scenarios, tried on this fake game.)
 ROOT = Path(os.environ.get("FAKEGAME_TREE", HERE.parent.parent))

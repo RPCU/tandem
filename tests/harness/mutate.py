@@ -15,6 +15,9 @@ The kinds, and what is wanted of the scenario:
   frozen    alive, takes no command from half-way on     fails
   refused   one command is taken and not known           fails (a run a command)
   slow      every line comes 3 s later                   passes
+  tenth     the engine takes what one in ten of its      passes: a wait that
+            answers took at least (engine.py)            fails is too short
+  worst     one thing the engine does takes its longest  told only (a run each)
   rotated   the log rotates half-way                     passes
   late      the partner's or mock player's join takes 12 s   passes
   twice     every line is said twice                     told only
@@ -29,11 +32,12 @@ import sys
 import time
 from pathlib import Path
 
+import engine
 import stage
 
 HERE = Path(__file__).resolve().parent
-MUST_PASS = {"healthy", "slow", "rotated", "late"}
-KINDS = ["healthy", "mute", "missing", "old", "empty", "dead", "frozen", "refused", "slow", "rotated", "late", "twice"]
+MUST_PASS = {"healthy", "slow", "tenth", "rotated", "late"}
+KINDS = ["healthy", "mute", "missing", "old", "empty", "dead", "frozen", "refused", "slow", "tenth", "worst", "rotated", "late", "twice"]
 # The harness's own commands: refused, they are caught there (or are not the scenario's).
 HARNESS = re.compile(r"^\w*:(test |teleport |degraded$|coop (leave|join|host|status)|\(mark\)|start$|key |peer |pilot |god )|^:")
 STAGING = "STAGING FAILED"
@@ -57,6 +61,9 @@ class Mutation:
 
     def delay(self, world, entry):
         return entry[2]
+
+    def engine(self, line):
+        return 0.0
 
     def unreachable(self, world):
         return False
@@ -84,6 +91,21 @@ class Frozen(Mutation):
 class Slow(Mutation):
     def delay(self, world, entry):
         return entry[2] + 3
+
+
+class Engine(Mutation):
+    """The real engine's times (engine.py): column 0, all at one in ten;
+    1, one thing at its longest."""
+
+    def __init__(self, column, only=None):
+        super().__init__()
+        self.column, self.only = column, only
+
+    def engine(self, line):
+        return engine.delay(line, self.column, self.only)
+
+    def delay(self, world, entry):
+        return entry[2] + self.engine(entry[1])
 
 
 class Rotated(Mutation):
@@ -128,6 +150,13 @@ def cases(name, story, trace, asked, kinds):
     for kind in kinds:
         if kind in ("healthy", "late"):
             yield kind, "", story, None, 12.0 if kind == "late" else 1.0
+        elif kind == "tenth":
+            yield kind, "", story, Engine(0), 1.0
+        elif kind == "worst":
+            lines = [e[1] for said in story["says"].values() for e in said] + ["teleport: settled at "]
+            for what, pattern, *_ in engine.DELAYS:
+                if any(re.search(pattern, line) for line in lines):
+                    yield kind, what, story, Engine(1, what), 1.0
         elif kind == "mute":
             yield kind, "", {**story, "says": {}}, None, 1.0
         elif kind in ("missing", "old"):
@@ -170,6 +199,8 @@ def verdict(kind, run):
         return "never ends: " + run.why()
     if kind in MUST_PASS:
         return "" if passed or staging else run.why()
+    if kind == "worst":
+        return "" if passed else ("staging: " if staging else "") + run.why()
     if kind == "twice":
         return "" if not passed else "passes"
     return "passes" if passed else ""

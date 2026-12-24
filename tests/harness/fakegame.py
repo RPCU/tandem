@@ -184,7 +184,7 @@ class Game:
                 say("[script] teleport: settled at {:.2f} {:.2f} {:.2f} after 1.0 s".format(*self.at))
                 say("[script] test reset: ready (on foot, at the test field)")
 
-            later(1.5, ready)
+            later(1.5 + self.world.engine("teleport: settled at "), ready)
         elif text == "test choice":
             say("[script] test choice: 0 hub(s) up, no call")
         elif words[:3] == ["test", "query", "vitem"] and words[3:4] == ["cash"]:
@@ -195,7 +195,7 @@ class Game:
             what = " ".join(words[2:])
             say(f"[script] test query: {what} = {self.answer(what)}")
             if what == "settle":
-                later(1.0, lambda: say("[script] teleport: settled at {:.2f} {:.2f} {:.2f} after 1.0 s".format(*self.at)))
+                later(1.0 + self.world.engine("teleport: settled at "), lambda: say("[script] teleport: settled at {:.2f} {:.2f} {:.2f} after 1.0 s".format(*self.at)))
         elif words[:3] == ["story", "world", "fact"] and len(words) == 4:
             # (The host's world while a guest is in one: --host-world NAME=V,…)
             value = self.world.host_facts().get(words[3]) or self.answer("fact " + words[3])
@@ -205,7 +205,7 @@ class Game:
             yaw = words[4] if len(words) > 4 else "0"
             say("[script] teleport: ({:.2f}, {:.2f}, {:.2f}) yaw {}".format(*self.at, yaw))
             at = self.at
-            later(2.0, lambda: say("[script] teleport: settled at {:.2f} {:.2f} {:.2f} after 1.0 s".format(*at)))
+            later(2.0 + self.world.engine("teleport: settled at "), lambda: say("[script] teleport: settled at {:.2f} {:.2f} {:.2f} after 1.0 s".format(*at)))
         elif text == "degraded":
             held = [f"degraded: state {i} [degraded]: declared by the scenario" for i in self.world.declared]
             say(f"degraded: registry: 0 core, {len(held)} degraded, 0 chosen, 0 fallbacks (0 times)")
@@ -415,6 +415,10 @@ class World:
 
     def mutate_line(self, game, text):
         return self.mutation.lines(self, game, text) if self.mutation else [text]
+
+    def engine(self, line):
+        """What the engine's own time adds to a line of the game's."""
+        return self.mutation.engine(line) if self.mutation else 0.0
 
     def mutate_delay(self, entry):
         return self.mutation.delay(self, entry) if self.mutation else entry[2]
