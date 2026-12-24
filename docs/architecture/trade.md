@@ -188,7 +188,12 @@ asker                    host (Table)                    asked
   alone first (its record is given and done with), or its side sold before
   it is settled (`Trade-LeftShort`): G has the sword still and O has it too,
   the coat is gone. The host's own game ending before a save of its own
-  that holds the trade: O or G as after, the host's V as before. Nothing in
+  that holds the trade: O or G as after, the host's V as before; so its
+  game asks for an autosave of its own after a trade (`Trade.reds` `AskSave`,
+  `trade::AsksForSave`): the game's checkpoint request, in its own autosave
+  slots, once the game's save locks allow it, at most one per 5 minutes,
+  none once any save of the game was written since the trade, none if the
+  session ends first. Nothing in
   between can double more than that: `tests/trade_keeper_test.cpp` plays
   20,000 seeded orders of deaths, lost links, failed writes, repeats and
   solo play against a count of both items, and against the same orders as

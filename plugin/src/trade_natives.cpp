@@ -489,6 +489,9 @@ struct TandemTradeRules : Red::IScriptable {
                                 .permanentFood = permanentFood};
     return Red::CString(trade::WhyNot(item));
   }
+  static bool AsksForSave(bool owed, bool locked, float since) {
+    return trade::AsksForSave(owed, locked, since);
+  }
   // `reason`: proto::TradeReason (TandemTradeEvent's).
   static Red::CString WhyClosed(std::int32_t reason) {
     if (reason < 0 || reason > static_cast<std::int32_t>(proto::TradeReason::Off))
@@ -528,6 +531,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTradePart, "TandemTradePart", {
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemTradeRules, "TandemTradeRules", {
   RTTI_METHOD(WhyNot);
+  RTTI_METHOD(AsksForSave);
   RTTI_METHOD(WhyClosed);
 });
 

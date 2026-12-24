@@ -283,6 +283,14 @@ struct ItemFacts {
 // used up (skill books, readables, money shards, keycards) or counted in
 // charges (grenades, inhalers, injectors).
 const char *WhyNot(const ItemFacts &item);
+// The host's own V keeps a trade only in its game's next save: until then a
+// crash brings its side back while the other party has it too. So its game
+// asks for one of its own autosaves (the user, 2026-12-24): only for a trade
+// no save of the game holds yet (`owed`), never past a lock of the game's
+// (`locked`: a fight, a scene, a vehicle), at most one every kSaveEveryS
+// (`since`: seconds since the last we asked for, negative: none yet).
+inline constexpr float kSaveEveryS = 300.f;
+bool AsksForSave(bool owed, bool locked, float since);
 // The Text.reds key of why a trade closed (its {1}: the other player).
 const char *WhyClosed(proto::TradeReason reason);
 } // namespace tandem::trade
