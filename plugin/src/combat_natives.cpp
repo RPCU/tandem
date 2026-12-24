@@ -302,26 +302,15 @@ struct TandemFight : Red::IScriptable {
   // Whether a thrown blade asked to go goes (combat::BladeGoes): a copy of
   // another V's only at its owner's word. Any thread (a projectile's hooks).
   static bool BladeGoes(bool copy, bool ownersWord) { return combat::BladeGoes(copy, ownersWord); }
-  // Host: the session's rules, sent when they change: ConfiguredRules' word
-  // (proto::kRule* in the low byte, enemyHealth in the next, levelGap in the
-  // third).
-  static void SendRules(std::int32_t rules) {
-    Combat::Get().Send(proto::Rules{.flags = static_cast<std::uint8_t>(rules & proto::kRuleFlags),
-                                    .enemyHealth = static_cast<std::uint8_t>(std::min<std::int32_t>(
-                                        (rules >> 8) & 0xFF, proto::kMaxEnemyHealth)),
-                                    .levelGap = static_cast<std::uint8_t>(std::min<std::int32_t>(
-                                        (rules >> 16) & 0xFF, proto::kMaxLevelGap))});
+  // Host: the rules tandem.ini asks for (RulesOf), sent; and as a line, for
+  // the scripts to compare with what they sent, and the log.
+  static void SendRules() { Combat::Get().Send(RulesOf(Runtime::Get().config)); }
+  static Red::CString ConfiguredRules() {
+    return Red::CString(scaling::RulesText(RulesOf(Runtime::Get().config)).c_str());
   }
-  // Host: the rules tandem.ini asks for (friendly_fire, enemy_scaling,
-  // enemy_scaling_health, level_gap, stealth_scaling), as one word: one
-  // number for the scripts to compare with what they sent.
-  static std::int32_t ConfiguredRules() {
-    const auto &config = Runtime::Get().config;
-    proto::Rules rules{.flags = config.friendlyFire ? proto::kRuleFriendlyFire : std::uint8_t{0},
-                       .levelGap = config.levelGap};
-    rules = scaling::WithRule(rules, config.enemyScaling, config.enemyScalingHealth);
-    rules = scaling::WithStealthRule(rules, config.stealthScaling);
-    return rules.flags | rules.enemyHealth << 8 | rules.levelGap << 16;
+  // The session's rules as this game knows them, the same line.
+  static Red::CString RulesText() {
+    return Red::CString(scaling::RulesText(Combat::Get().Rules()).c_str());
   }
   // The session's rules as this game knows them: the Vs hurt each other.
   static bool FriendlyFire() { return combat::FriendlyFire(Combat::Get().Rules()); }
@@ -628,6 +617,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemFight, "TandemFight", {
   RTTI_METHOD(BladeGoes);
   RTTI_METHOD(SendRules);
   RTTI_METHOD(ConfiguredRules);
+  RTTI_METHOD(RulesText);
   RTTI_METHOD(FriendlyFire);
   RTTI_METHOD(LevelGap);
   RTTI_METHOD(SendDefended);

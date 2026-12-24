@@ -330,7 +330,18 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   before, OwnNear put the proxy off for good and the owner's car stood still
   here. Shared on both sides after a join, each showed twice on both screens
   (16777608 and 67109536, proof-dents 2026-12-21); pair-devices-mine checks both
-  lists for a proxy beside ours or a bodiless one beside our unshared copy. A wreck of ours
+  lists for a proxy beside ours or a bodiless one beside our unshared copy. **Our own copy that
+  streams in after** a body we spawned for that car (a partner's car shown
+  from 150 m off, ours in our world only nearer; one we took over from a
+  player that left) takes that body's place (`traffic::TakesOver`, `street:
+vehicle N …: our own copy of it streamed in`), unless someone sat in it,
+  or it is one we run and is hurt: both stood there before, in 0.4.0 too
+  (the simulated block, sim.md, 2026-12-24; scenario `pair-parked-late`). A
+  parked car is announced with its spot as its entity (`traffic::SpotId` in
+  `TrafficSpawn::entity`, 0 before; a game of 0.4.0 finds no such entity
+  and does as before): once it was driven off or rammed away, another
+  game's own copy at that spot is still known for it (`AtSpot`,
+  `SameSpot`). A wreck of ours
   goes only the population system's way (`TandemWheels.DisposeBySystem`:
   one it did not spawn stays, and no proxy comes onto it) (`entEntity.Dispose`,
   `TandemWheels.Dispose`; `TandemTraffic.Remove`; never one with a player
@@ -490,7 +501,14 @@ signals A -> B`. Off (degraded `vehicle lamps`): the lamps stay dark and
   shared 96 vehicles of, took the game down twice, `+0x22CA324`), never within
   5 m of a vehicle of ours still standing or 2.5 m of another proxy's body
   (`OwnNear`: copies spawned onto each other flickered and burnt on one
-  game). `street list` counts the proxies wrecked here only.
+  game). `street list` counts the proxies wrecked here only. With this
+  moment's spawns spent nothing asks `OwnNear` (`SpawnsSpent`), and
+  `OwnNear` and `AdoptOwn` read each vehicle of our world's record and
+  place once a tick (`LiveRead`), our cars' bodies looked for only among
+  those within reach: every car announced at once (about forty, our V
+  arriving in another game's street) asked the engine of every vehicle of
+  our world each, the partner's `puppets` 26 to 87 ms in a tick
+  (pair-crowd-crossings, 2026-12-23).
 - **The look** is the owner's: a proxy takes the appearance its owner
   announced when its body is first shown (a body reused from another proxy,
   our own instance of a placed car, a wreck), the wreck's too (an

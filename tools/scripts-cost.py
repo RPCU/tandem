@@ -27,7 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TABLE = ROOT / "tests/scripts/cost.tsv"
 SHARE = 0.10
-# An engine call against an instruction: see "How well it agrees".
+# An engine call against an instruction: a guess, not measured in game.
 CALL = 12
 # Rounds that settle the scene (everyone admitted, looks said), not judged.
 SETTLE = 10
@@ -73,14 +73,17 @@ def summary(steps: list[dict]) -> dict[str, int]:
     return out
 
 
-def run() -> str:
+def run() -> dict[str, list[dict]]:
     out = tempfile.NamedTemporaryFile(prefix="tandem-cost-", suffix=".tsv", delete=False).name
     env = os.environ | {"VM_COST_OUT": out}
     done = subprocess.run([ROOT / "tools/scripts-test.sh", "TandemVmCost"], env=env, stdout=subprocess.PIPE, text=True)
     if done.returncode:
         sys.stdout.write(done.stdout)
+        os.unlink(out)
         sys.exit("scripts-cost: the cost tests did not run")
-    return out
+    tests = load(out)
+    os.unlink(out)
+    return tests
 
 
 def show(steps: list[dict], top: int) -> None:
@@ -113,8 +116,7 @@ def main() -> int:
                 first = values[0] or 1
                 print(f"  {key:16}" + "".join(f"{v:10} {100 * v // first:4}%" for v in values))
         return 0
-    path = run()
-    tests = load(path)
+    tests = run()
     if mode == "show":
         for name, steps in tests.items():
             print(name, summary(steps))
@@ -132,8 +134,14 @@ def main() -> int:
         if line and not line.startswith("#"):
             test, key, value = line.split("\t")
             before[test][key] = int(value)
+    # (A section that costs nothing any more says so by its test's mean.)
     failed = 0
+    for test in before.keys() - now.keys():
+        failed += 1
+        print(f"{test}: in {TABLE.name}, not run: its cost is no longer watched")
     for test, s in now.items():
+        for key in before.get(test, {}).keys() - s.keys():
+            print(f"{test}: {key} {before[test][key]} -> not there any more")
         total = before.get(test, {}).get("mean", 0)
         for key, value in s.items():
             was = before.get(test, {}).get(key, 0)
@@ -143,7 +151,7 @@ def main() -> int:
                 print(f"{test}: {key} {was} -> {value} ({100 * (value - was) // (was or 1):+}%)")
         print(f"scripts-cost: {test}: {s['mean']} a round, worst {s['worst']} (was {total}, {before.get(test, {}).get('worst', 0)})")
     if failed:
-        print(f"scripts-cost: a round grew by more than {SHARE:.0%}: make it cheaper, or `write` with the reason in the commit")
+        print(f"scripts-cost: a round grew by more than {SHARE:.0%}, or a test is gone: make it cheaper, or `write` with the reason in the commit")
     return 1 if failed else 0
 
 

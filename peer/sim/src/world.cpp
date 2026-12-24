@@ -874,6 +874,7 @@ void HostWorld::Fire(SimNpc &npc, const SeenPlayer &target, std::uint64_t nowUs,
                .npc = npc.id,
                .physical = 9.f,
                .attackType = kRanged,
+               .flags = p::kHitByEnemy,
                .position = target.position,
                .direction = Forward(npc.yaw),
                .weapon = weapon});
@@ -887,7 +888,7 @@ void HostWorld::Melee(SimNpc &npc, const SeenPlayer &target, Outbox &out) {
                          .npc = npc.id,
                          .physical = 16.f,
                          .attackType = kMeleeAttack,
-                         .flags = p::kHitMelee,
+                         .flags = p::kHitMelee | p::kHitByEnemy,
                          .position = target.position,
                          .direction = Forward(npc.yaw),
                          .weapon = TweakDBID(npc.spec.weapon)};

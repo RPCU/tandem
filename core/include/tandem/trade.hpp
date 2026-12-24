@@ -29,6 +29,7 @@
 #include <deque>
 #include <map>
 #include <set>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -37,6 +38,7 @@ inline constexpr std::uint64_t kRequestLapseUs = 15'000'000; // an unanswered re
 inline constexpr std::uint64_t kIdleUs = 300'000'000;        // an open trade nobody touches
 inline constexpr std::uint64_t kResendUs = 1'000'000;        // a commit not yet applied
 inline constexpr std::uint64_t kCommitGiveUpUs = 60'000'000; // ...and never answered
+inline constexpr std::size_t kUnsettledKept = 32;            // ...kept for a return, at most
 // A guest whose link said nothing for this long (its pings: 4 of them) is
 // not committed to: a commit it might not hear would leave it as before and
 // the other side done (trade.md, "A party gone"). The endpoint's `present`.
@@ -77,7 +79,14 @@ public:
   // (Down), or its world was rebuilt around it (Away). Its trades close;
   // one already committed stands (a player that is gone has nothing more to
   // be told; one that is still there is told until it has applied it).
-  std::vector<Out> Drop(proto::PlayerId player, proto::TradeReason reason);
+  // `name` (Gone: the name it asked for, "" not known): a committed trade
+  // whose side of it did not answer Applied is kept for its return (Back).
+  std::vector<Out> Drop(proto::PlayerId player, proto::TradeReason reason,
+                        const std::string &name = {});
+  // A player that left comes back under the name it had, maybe with another
+  // id: the commits it never answered, said again. Its game knows by its V's
+  // record whether they are its V's to apply (trade_keeper.hpp).
+  std::vector<Out> Back(proto::PlayerId player, const std::string &name, std::uint64_t nowUs);
   // Requests that lapsed, trades left open too long, commits to send again.
   std::vector<Out> Tick(std::uint64_t nowUs);
 
@@ -97,6 +106,11 @@ private:
     proto::TradeOffer offers[2];
     bool confirmed[2]{};
     bool applied[2]{};
+    // Committed, a side that will not answer now: left, under this name
+    // (its party 0 until Back), or told for kCommitGiveUpUs unanswered.
+    bool away[2]{};
+    std::string name[2];
+    bool Waits(int side) const { return !applied[side] && !away[side]; }
   };
   std::map<proto::TradeId, Deal> m_deals;
   // Trades that are over: a request that names one again is not a new one.
@@ -105,6 +119,7 @@ private:
 
   static int Side(const Deal &deal, proto::PlayerId player);
   void Finish(proto::TradeId id);
+  void CapUnsettled();
   bool IsOver(proto::TradeId id) const;
   static Out Say(const Deal &deal, int toSide, proto::TradeVerb verb, proto::TradeReason reason);
   static Out Over(proto::TradeId id, proto::PlayerId to);
@@ -148,6 +163,7 @@ public:
       Commit,      // decided: take `Take()` now; what we held is given, and
                    // `Remove()` (normally nothing) leaves our inventory
       Returned,    // what we held goes back into our inventory: `Returned()`
+      Unsaid,      // our own agreement never left our game (Unsay)
     };
     Kind kind{};
     proto::PlayerId with{};
@@ -174,6 +190,9 @@ public:
                                     std::uint32_t asks);
   std::vector<proto::Message> Confirm();
   std::vector<proto::Message> Withdraw();
+  // Our agreement is off before the host heard it (it could not be kept on
+  // our disk first: Keeper): what we held comes back, nothing is said.
+  Heard Unsay();
   std::vector<proto::Message> Close(proto::TradeReason reason);
   // Our world goes away with our V (a load, the game quitting): what is open
   // closes (Away), and what we held is not given back (it went with the V
@@ -264,6 +283,14 @@ struct ItemFacts {
 // used up (skill books, readables, money shards, keycards) or counted in
 // charges (grenades, inhalers, injectors).
 const char *WhyNot(const ItemFacts &item);
+// The host's own V keeps a trade only in its game's next save: until then a
+// crash brings its side back while the other party has it too. So its game
+// asks for one of its own autosaves (the user, 2026-12-24): only for a trade
+// no save of the game holds yet (`owed`), never past a lock of the game's
+// (`locked`: a fight, a scene, a vehicle), at most one every kSaveEveryS
+// (`since`: seconds since the last we asked for, negative: none yet).
+inline constexpr float kSaveEveryS = 300.f;
+bool AsksForSave(bool owed, bool locked, float since);
 // The Text.reds key of why a trade closed (its {1}: the other player).
 const char *WhyClosed(proto::TradeReason reason);
 } // namespace tandem::trade

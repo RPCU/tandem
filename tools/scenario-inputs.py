@@ -300,12 +300,17 @@ class Inputs:
                 hits.add(place(f))
         if hits:
             return hits
-        # Else the one tools/scenarios-patterns.py takes (a value in the
-        # pattern: a record's name, a number).
+        # Else (a value in the pattern: a record's name, a number) those that
+        # can give it, the likeliest first, down to one that needs no long
+        # value for it: a line whose values can be hundreds of texts gives
+        # many patterns, and is no proof that it writes this one (29 lists
+        # lost their real writer to such a line, 2026-12-24).
         for n in self.finder.ordered(trigrams):
             if formats[n].reads(pat, first_word):
-                return {place(formats[n])}
-        return set()
+                hits.add(place(formats[n]))
+                if not sp.NAME.search(formats[n].regex):
+                    break
+        return hits
 
     def of(self, name):
         """{path: why} of one scenario's inputs."""

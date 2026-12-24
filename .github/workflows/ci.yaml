@@ -385,6 +385,10 @@ jobs:
       - name: No array intrinsic, struct field or struct script_ref on a call's result
         run: python3 tools/scripts-temporaries.py
 
+      # part of task scripts:check, and of scripts:test (the tests' stubs)
+      - name: No script method, type or test stub defined twice
+        run: python3 tools/scripts-duplicates.py scripts/tandem tests/scripts
+
       # part of task scripts:check
       - name: No script function too big for the VM
         run: python3 tools/scripts-size.py

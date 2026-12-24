@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <vector>
 
 namespace tandem::ledger {
@@ -89,6 +90,35 @@ private:
 // Whether the game of player `you` shows a body for this death now: not its
 // own kill's (its world has the real one), only while it is recent.
 bool ShowsBody(const proto::NpcDeath &death, proto::PlayerId you, std::uint64_t hostUs);
+
+// The placed NPCs whose body our V may have looted here: laid once more, it
+// would be rolled and looted once more, so it is laid with nothing on it. By
+// person, never by its death's age: a knock-out its death follows is stamped
+// anew (Deaths::Record), and it is the same body. Let go once the session
+// holds no death of it (the host's save load): it lives, and dies anew.
+class Looted {
+public:
+  // Our V took something of its body.
+  void Note(std::uint64_t entity) { m_entities.insert(entity); }
+  // A save of ours loaded inside the session: our V has what it had when it
+  // saved, looted from any of the dead of now for all we know.
+  void Loaded(const Deaths &deaths);
+  void Keep(const Deaths &deaths);
+  bool Has(std::uint64_t entity) const { return m_entities.contains(entity); }
+  void Clear() { m_entities.clear(); }
+
+private:
+  std::set<std::uint64_t> m_entities;
+};
+
+// Whether our V took something of a body laid `laidFor` seconds ago: it held
+// `before` things at the last look (below 0: none yet) and holds `now` (below
+// 0: it is not here). Nobody loots it in its first kLootLocked seconds (what
+// it loses then fell from its hands). Not known counts as taken: never looked
+// at by kLootUnknown, or gone.
+inline constexpr float kLootLocked = 2.f;
+inline constexpr float kLootUnknown = 2.5f;
+bool LootTaken(std::int32_t before, std::int32_t now, float laidFor);
 
 // The deaths whose body the game of `you` shows with its V at `at`: those
 // ShowsBody accepts within kBodyIn (kBodyOut for the ones in `shown`, which

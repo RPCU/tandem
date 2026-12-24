@@ -79,7 +79,9 @@ if [ "${1:-}" = --golden ]; then
   exit 1
 fi
 
+tests=${TANDEM_SCRIPT_TESTS:-$root/tests/scripts}
+python3 "$root/tools/scripts-duplicates.py" "$root/scripts/tandem" "$tests"
 if [ "${NOCOMPILE:-0}" != 1 ] || [ ! -f "$bundle" ]; then
   TANDEM_BUNDLE_OUT=$bundle "$root/tools/scripts-check.sh" >&2
 fi
-exec "$vm/bin/redscript-sh" "$bundle" "${TANDEM_SCRIPT_TESTS:-$root/tests/scripts}" "$@"
+exec "$vm/bin/redscript-sh" "$bundle" "$tests" "$@"

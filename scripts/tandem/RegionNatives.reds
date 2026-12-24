@@ -19,6 +19,7 @@ public native struct TandemRegionEvent {
   native let flags: Int32;
   native let target: Uint32;
   native let hostileTo: Int32;
+  native let drawnIn: Int32;
   native let highLevel: Int32;
   native let effects: Int32;
 }
@@ -63,6 +64,7 @@ public native struct TandemDeath {
   native let by: Uint32;
   native let knockedOut: Bool;
   native let age: Float;
+  native let empty: Bool;
 }
 
 public native class TandemRegions extends IScriptable {
@@ -131,6 +133,12 @@ public native class TandemRegions extends IScriptable {
   public static native func EntryDeaths(entry: EntityID) -> Int32
   public static native func TakeDeaths() -> array<TandemDeath>
   public static native func DeathsNear(x: Float, y: Float, z: Float, radius: Float) -> Int32
+  // Our V took something of the body laid here for this placed NPC
+  // (ledger::Looted): laid again, it is empty (TandemDeath.empty).
+  public static native func NoteLooted(entity: EntityID) -> Void
+  // A body laid `laidFor` s ago held `before` things at the last look (-1:
+  // no look yet) and holds `now` (-1: it is not here): something was taken.
+  public static native func LootTaken(before: Int32, now: Int32, laidFor: Float) -> Bool
   public static native func Bodies(x: Float, y: Float, z: Float, shown: array<EntityID>) -> array<TandemDeath>
   // Who stands in here for our own copy `self` of a placed entry's people, of
   // `ourPlaces`, all of them in our world: 0 nobody, 1 its body is not here
@@ -142,7 +150,7 @@ public native class TandemRegions extends IScriptable {
   // One of our NPCs never changes owner.
   public static native func Pin(npc: Uint32)
   // Our answers to event 1 and to event 2.
-  public static native func Give(npc: Uint32, to: Uint32, x: Float, y: Float, z: Float, yaw: Float, health: Float, poise: Float, flags: Int32, target: Uint32, hostileTo: Int32, highLevel: Int32, effects: array<TweakDBID>, remaining: array<Float>, stacks: array<Int32>)
+  public static native func Give(npc: Uint32, to: Uint32, x: Float, y: Float, z: Float, yaw: Float, health: Float, poise: Float, flags: Int32, target: Uint32, hostileTo: Int32, drawnIn: Int32, highLevel: Int32, effects: array<TweakDBID>, remaining: array<Float>, stacks: array<Int32>)
   public static native func Refuse(npc: Uint32)
   public static native func Adopt(npc: Uint32, accepted: Bool)
 }

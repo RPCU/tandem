@@ -169,6 +169,9 @@ struct HostActorPose {
 };
 struct HostNpcGone {
   proto::NpcGone gone;
+  // A body of before our own save's load, told to our new world (not its
+  // death: no credit, and what it carried may be in our pack already).
+  bool retold{};
 };
 struct HostNpcHealth {
   proto::NpcHealth health;
@@ -694,6 +697,11 @@ struct Identity {
   // and the tests: yes). A host without it takes nobody; a guest without
   // it is refused (compat::kExpansion*).
   bool expansion{true};
+  // This game answers a commit itself, once it is applied and kept
+  // (trade::Keeper; SendTrade with Applied): said in our Hello
+  // (kHelloSettles). Else the endpoint answers it as it comes (the mock
+  // player and the tests).
+  bool settlesTrades{};
   // The protocol this game speaks: always this build's, but for the mock
   // player's `--protocol N` (a game of another release: its Hello says N,
   // and as a host it takes only guests of N). With oldHelloLayout its
@@ -793,6 +801,9 @@ public:
   // Where we sit (kept and handed to late joiners), and the car we drive.
   void SetLocalSeat(proto::Seat seat);
   void SendLocalVehicle(proto::VehicleState vehicle);
+  // The last one sent, again, its number and all: our game is frozen, our
+  // car with it (netcode::FrozenWatch says when). Nothing before the first.
+  void RepeatLocalVehicle();
   // The radio of the car we drive: sent now (each call, even unchanged: a
   // passenger getting in is sent it again), kept and handed to late joiners.
   void SetLocalVehicleRadio(proto::VehicleRadio radio);
@@ -1509,9 +1520,12 @@ public:
   // 0.5 s). The net thread answers through
   // a menu, a pause and a loading screen, so none of those counts. A guest
   // hears everyone through the host: the host silent, they all are; another
-  // guest silent, only the host knows. The caller skips a stall of its own
+  // guest silent, the host says so (TellSilent). The caller skips a stall of its own
   // (sessionrules::OwnStall).
   std::vector<proto::PlayerId> SilentPlayers() const;
+  // Host: the other guests are told that nothing comes from `player`, or that
+  // it is heard again (proto::PlayerSilent).
+  void TellSilent(proto::PlayerId player, bool silent);
   // The UDP port we listen on (host) or send from (guest).
   std::uint16_t LocalPort() const { return m_session->LocalPort(); }
   // The link to a player: host, to each guest; guest, to the host only
@@ -1660,6 +1674,8 @@ private:
   // Host: the away players and when their grace time ends (net::NowUs);
   // guest: the players the host said away (0).
   std::map<proto::PlayerId, std::uint64_t> m_away;
+  // Guest: the other guests the host says nothing comes from (PlayerSilent).
+  std::set<proto::PlayerId> m_silent;
   // The away players into a players digest (none: the hash as before).
   consistency::Hasher &AddAway(consistency::Hasher &hash, proto::PlayerId self) const;
   // Guest: what we kept of another player, forgotten (it left, or is away).
@@ -2512,7 +2528,11 @@ private:
   // event). Every game: the trades whose commit it has applied.
   trade::Table m_trades;
   std::set<proto::TradeId> m_tradesApplied;
+  std::set<proto::TradeId> m_tradesSettled;    // answered Applied by our game (settlesTrades)
+  std::set<proto::PlayerId> m_tradesSettledBy; // host: the guests that settle (kHelloSettles)
   void RouteTrade(const std::vector<trade::Out> &outs, std::vector<SessionEvent> &out);
+  std::string TradeNameOf(proto::PlayerId player) const;
+  void TradesBack(proto::PlayerId player, bool settles, std::vector<SessionEvent> &out);
   void HearTrade(const proto::Message &message, std::vector<SessionEvent> &out);
   // The players in the session whose link is alive at `nowUs`: ourselves,
   // and each guest whose last ping came within trade::kLiveUs (or none yet:
@@ -2553,6 +2573,19 @@ private:
   // goes (its later word moves them on, never back: npcs::BodyTakes).
   consistency::Checker m_checker;
   std::map<proto::NpcId, std::uint8_t> m_corpses;
+  // ...and what shows one again to our new world after a save of ours loaded
+  // in the session (OurWorldAnew): its spawn where it fell, its last word,
+  // its rest. The others' bodies only, while m_corpseOwner has them.
+  struct Body {
+    proto::NpcSpawn spawn;
+    std::uint8_t flags{}; // NpcGone's
+    std::optional<proto::NpcPlaced> placed;
+    std::optional<proto::CorpsePose> rest;
+  };
+  std::map<proto::NpcId, Body> m_bodies;
+  void KeepBody(const proto::NpcGone &gone);
+  void KeepRest(const proto::CorpsePose &rest);
+  void ShowBodiesHere(std::vector<SessionEvent> &out);
   std::vector<proto::Message> m_early;
   // Devices: the record (host: the authority; guest: its copy). Host: the
   // requests granted and not answered by a report yet, and each guest's

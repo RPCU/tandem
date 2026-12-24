@@ -114,6 +114,10 @@ public native class TandemWorldOverlay extends IScriptable {
   // The save's stamps (vrecord::Stamps; TandemStorySystem's persistent
   // fields): the session this save is owed, the last one it took.
   public static native func SaveStamps(owed: Uint64, took: Uint64) -> Void
+  // The trades our V agreed to (trade::Packed), as this save says; those of
+  // the record in hand, for the save that holds its gains.
+  public static native func SaveTrades(words: array<Uint64>) -> Void
+  public static native func RecordTrades() -> array<Uint64>
   // The stamp of a join's save about to be written (the save carries it as
   // owed, the session's record takes it); dropped when it was not written.
   public static native func JoinStamp() -> Uint64

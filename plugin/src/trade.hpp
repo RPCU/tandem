@@ -8,6 +8,7 @@
 #include "tandem/protocol.hpp"
 #include "tandem/trade.hpp"
 
+#include <cstdint>
 #include <deque>
 #include <mutex>
 #include <vector>
@@ -31,4 +32,11 @@ private:
   std::deque<proto::Message> m_inbound;
   std::vector<proto::Message> m_outbound;
 };
+
+// Our V's record on its way to the disk (hostworld_natives.cpp), for what
+// our seat says only once it is there (trade::Keeper; game thread).
+void TradeRecordPosted(std::uint64_t seq);
+void TradeRecordWritten(std::uint64_t seq, bool ok);
+// The results of the record's writes so far, taken now (hostworld_natives.cpp).
+void ReportVRecordWrites();
 } // namespace tandem::plugin

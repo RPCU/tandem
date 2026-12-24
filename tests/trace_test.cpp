@@ -165,6 +165,59 @@ TEST_CASE("trace: what the core would send differently is a diff") {
   CHECK(replay.Result().diffs.front().what.find("Digest") != std::string::npos);
 }
 
+// A machine that holds the game's thread inside a call (a busy runner,
+// 2026-12-23: this suite went red on it): the readings the call made were
+// kept from its last send on, and the replay stamped it milliseconds later.
+TEST_CASE("trace: a call the machine held for 5 ms at each clock reading replays with its own "
+          "stamps") {
+  struct Held : net::ClockSource {
+    std::uint64_t now = net::PeekNowUs();
+    std::uint64_t Now() override { return now += 5'000; }
+    // The time a send is recorded at: later than the reading that stamped it.
+    std::uint64_t Peek() override { return now += 5'000; }
+  };
+  const Timing fast{.timeout = 1000ms, .takeover = 400ms};
+  const auto port = test::NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, fast);
+  REQUIRE_MESSAGE(host, error);
+  trace::Recorder recorder(*host, {.note = "held"});
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error, fast);
+  REQUIRE_MESSAGE(guest, error);
+  const auto deadline = std::chrono::steady_clock::now() + test::Patience(3s);
+  while (host->Players().size() < 2 && std::chrono::steady_clock::now() < deadline) {
+    host->Update(1ms);
+    guest->Update(1ms);
+  }
+  REQUIRE(host->Players().size() == 2);
+  {
+    Held held;
+    net::SetThreadClock(&held);
+    host->SendNpcSpawn({.npc = 7, .record = 1});
+    std::vector<rig::Bone> reference(24);
+    auto pose = reference;
+    const std::vector<float> rest(12, 0.25f);
+    auto values = rest;
+    for (int frame = 0; frame < 60; ++frame) {
+      pose[5].translation.z = 0.004f * std::sin(static_cast<float>(frame) * 0.3f);
+      values[4] = 0.5f + 0.5f * std::sin(static_cast<float>(frame) * 0.3f);
+      host->SendRigPose(7, proto::kRigFace, 5, reference, pose);
+      host->SendRigTracks(7, proto::kRigFace, 6, rest, values);
+      held.now += static_cast<std::uint64_t>(frame % 7) * 1'000;
+    }
+    net::SetThreadClock(nullptr);
+  }
+  recorder.Detach();
+  const auto recorded = recorder.Snapshot();
+  trace::Replayer replay(recorded);
+  replay.Run();
+  INFO(replay.Result().Summary());
+  for (const auto &diff : replay.Result().diffs)
+    MESSAGE(diff.Line());
+  CHECK(replay.Result().replayedOut >= 20);
+  CHECK(replay.Result().Clean());
+}
+
 TEST_CASE("trace: a face's bones and tracks (SendRigPose, SendRigTracks) replay clean") {
   const Timing fast{.timeout = 1000ms, .takeover = 400ms};
   const auto port = test::NextPort();
@@ -231,6 +284,8 @@ TEST_CASE("trace: a face's bones and tracks (SendRigPose, SendRigTracks) replay 
   });
   replay.Run();
   INFO(replay.Result().Summary());
+  for (const auto &diff : replay.Result().diffs)
+    MESSAGE(diff.Line());
   CHECK(replay.Result().Clean());
   CHECK(replay.Result().unapplied == 0);
   CHECK(replay.Result().clockOff == 0);

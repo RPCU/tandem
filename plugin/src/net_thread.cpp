@@ -440,7 +440,8 @@ struct NetThread::Impl {
                             .mods = ModRecords::Get().OursForIdentity(),
                             .tellsMods = true,
                             .expansion = runtime.Expansion() != compat::Expansion::Disabled &&
-                                         runtime.Expansion() != compat::Expansion::Missing};
+                                         runtime.Expansion() != compat::Expansion::Missing,
+                            .settlesTrades = true};
     ModRecords::Get().Ended();
     runtime.ClearDifferences();
     report::SessionSummary summary{
@@ -529,7 +530,8 @@ struct NetThread::Impl {
                                               : SessionStatus::State::Connecting,
             {}, endpoint.get());
     std::string endReason, refusal;
-    bool wasIn = false; // hosting, or welcomed by a host
+    bool wasIn = false;          // hosting, or welcomed by a host
+    netcode::FrozenWatch frozen; // our game frozen while our car moves
     // Host: our new world is asked about the old record's devices (its log
     // line once it is over).
     bool devicesAnew = false;
@@ -983,11 +985,13 @@ struct NetThread::Impl {
                 runtime.PushNpcEvent({NpcEvent::Kind::Spawn, e.spawn, 0});
               } else if constexpr (std::is_same_v<E, events::HostNpcGone>) {
                 shared = true;
-                runtime.PushNpcEvent({.kind = NpcEvent::Kind::Gone,
-                                      .spawn = {.npc = e.gone.npc},
-                                      .reason = e.gone.reason,
-                                      .player = e.gone.killer,
-                                      .flags = e.gone.flags});
+                runtime.PushNpcEvent(
+                    {.kind = NpcEvent::Kind::Gone,
+                     .spawn = {.npc = e.gone.npc},
+                     .reason = e.gone.reason,
+                     .player = e.gone.killer,
+                     // (128: a body shown again, HostNpcGone::retold)
+                     .flags = static_cast<std::uint8_t>(e.gone.flags | (e.retold ? 128 : 0))});
                 runtime.ForgetRemote(kNpcPuppetBase + e.gone.npc);
               } else if constexpr (std::is_same_v<E, events::HostNpcHealth>) {
                 runtime.PushNpcEvent({.kind = NpcEvent::Kind::Health,
@@ -1198,9 +1202,11 @@ struct NetThread::Impl {
                                          .position = e.hit.position,
                                          .vector = e.hit.direction});
               } else if constexpr (std::is_same_v<E, events::RemoteVehicleExit>) {
-                log::Info("wheels: player {} left vehicle {:#x} the hard way (kind {}, flags {})",
-                          e.exit.player, e.exit.vehicle, static_cast<int>(e.exit.kind),
-                          e.exit.flags);
+                log::Info("wheels: player {} left vehicle {:#x} {} (kind {}, flags {})",
+                          e.exit.player, e.exit.vehicle,
+                          e.exit.kind == proto::ExitKind::Normal ? "by a plain exit"
+                                                                 : "the hard way",
+                          static_cast<int>(e.exit.kind), e.exit.flags);
                 runtime.PushWheelsEvent({.kind = WheelsEvent::Kind::Exit,
                                          .player = e.exit.player,
                                          .vehicle = e.exit.vehicle,
@@ -1569,12 +1575,17 @@ struct NetThread::Impl {
       if (auto silent = !ended && ownStall.Judges(net::NowUs()) ? endpoint->SilentPlayers()
                                                                 : std::vector<proto::PlayerId>{};
           silent != silentSaid) {
+        // (Host: the other guests hear it from us; TellSilent, a guest: nothing.)
         for (const auto player : silent)
-          if (!std::ranges::contains(silentSaid, player))
+          if (!std::ranges::contains(silentSaid, player)) {
             log::Info("player {} silent: nothing from its connection for 3 s", player);
+            endpoint->TellSilent(player, true);
+          }
         for (const auto player : silentSaid)
-          if (!std::ranges::contains(silent, player))
+          if (!std::ranges::contains(silent, player)) {
             log::Info("player {} no longer silent", player);
+            endpoint->TellSilent(player, false);
+          }
         silentSaid = silent;
         runtime.SetRemoteSilent(std::move(silent));
       }
@@ -1750,9 +1761,14 @@ struct NetThread::Impl {
       if (auto seat = runtime.TakeLocalSeat()) {
         lastSeat = *seat;
         endpoint->SetLocalSeat(*seat);
+        frozen.Out(); // until a state of the car we drive now
       }
-      if (auto vehicle = runtime.TakeLocalVehicle())
+      if (auto vehicle = runtime.TakeLocalVehicle()) {
         endpoint->SendLocalVehicle(*vehicle);
+        frozen.Said(*vehicle);
+      } else if (frozen.Due(net::NowUs(), runtime.LastGameFrameUs())) {
+        endpoint->RepeatLocalVehicle();
+      }
       if (auto transit = runtime.TakeLocalTransit()) {
         lastTransit = *transit;
         endpoint->SetLocalTransit(*transit);

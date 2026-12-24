@@ -64,7 +64,9 @@ std::uint32_t WorldDigest(const std::optional<proto::World> &world,
     hash.Add(std::uint64_t{0xD1})
         .Add(std::uint64_t{rules->flags})
         .Add(std::uint64_t{rules->enemyHealth})
-        .Add(std::uint64_t{rules->levelGap});
+        .Add(std::uint64_t{rules->levelGap})
+        .Add(std::uint64_t{rules->detection})
+        .Add(std::uint64_t{rules->enemyDamage});
   return hash.Value();
 }
 

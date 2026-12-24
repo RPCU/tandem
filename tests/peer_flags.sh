@@ -6,7 +6,7 @@ peer=$1
 declare -A value=(
   ["--port"]=27451 ["--look"]=random ["--look-keys"]=looks ["--seed"]=7 ["--look-change"]=5 ["--name"]=test ["--body"]=male ["--voice"]=female ["--mode"]=idle ["--offset"]="1,2,3"
   ["--delay"]=100 ["--rate"]=30 ["--pose"]=x.tpose ["--vehicle"]=Vehicle.x
-  ["--drive-seconds"]=5 ["--drive-radius"]=60 ["--radio"]=radio_station_09_downtempo ["--paint"]="ff0000,00ff00@120" ["--paint-off-at"]=20 ["--summon"]=5 ["--summon-again"]=15 ["--summon-board"]=10 ["--summon-other"]=5 ["--other-vehicle"]=Vehicle.y ["--time"]=06:30 ["--weather"]=24h_weather_rain
+  ["--drive-seconds"]=5 ["--drive-radius"]=60 ["--freeze"]=1.5 ["--radio"]=radio_station_09_downtempo ["--paint"]="ff0000,00ff00@120" ["--paint-off-at"]=20 ["--summon"]=5 ["--summon-again"]=15 ["--summon-board"]=10 ["--summon-other"]=5 ["--other-vehicle"]=Vehicle.y ["--time"]=06:30 ["--weather"]=24h_weather_rain
   ["--record"]=x.rec ["--replay"]=x.rec ["--anims"]=x.anims ["--hit-npcs"]=2 ["--hit-you"]=2 ["--pause-at"]=10 ["--pause-for"]=3
   ["--drive-seconds"]=5 ["--time"]=06:30 ["--weather"]=24h_weather_rain ["--rain-wetness"]="0.9,0.8"
   ["--record"]=x.rec ["--replay"]=x.rec ["--hit-npcs"]=2 ["--pause-at"]=10 ["--pause-for"]=3
@@ -18,7 +18,7 @@ declare -A value=(
   ["--hack-player"]=6 ["--npc-hack"]=AIQuickHack.HackRevealPosition ["--hack-car"]=5
   ["--npc"]=Character.x ["--detect-at"]=15 ["--detect-for"]=10 ["--camo"]=10 ["--camo-record"]=BaseStatusEffect.OpticalCamoCoolPerkShort ["--shoot"]=3
   ["--strike"]=nonlethal ["--difficulty"]=veryhard ["--area-hit"]=5
-  ["--friendly-fire"]=on ["--enemy-scaling"]=on ["--enemy-scaling-health"]=0.8 ["--near-npc"]=--check ["--throw"]=5 ["--throw-item"]=Items.x ["--smart"]=5 ["--defend"]=5
+  ["--friendly-fire"]=on ["--enemy-scaling"]=on ["--enemy-damage"]=2 ["--enemy-scaling-health"]=0.8 ["--near-npc"]=--check ["--throw"]=5 ["--throw-item"]=Items.x ["--smart"]=5 ["--defend"]=5
   ["--hit-you-melee"]=on ["--hit-you-kind"]=explosion ["--hit-record"]=Character.x
   ["--throw-kind"]=knife ["--arms"]=mantis ["--strike-attack"]=Attacks.x ["--strike-you"]=4
   ["--drive-through"]=--check ["--protocol"]=26 ["--hello-layout"]=old

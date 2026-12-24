@@ -137,6 +137,11 @@ public:
   // their news too.
   void Rewind(std::uint32_t through);
   std::vector<proto::NpcDeath> Deaths();
+  // Whose body here our V may have looted (ledger::Looted): a save of ours
+  // loaded inside the session; it took something; asked.
+  void Loaded();
+  void NoteLooted(std::uint64_t entity);
+  bool WasLooted(std::uint64_t entity);
   // The deaths heard since the last call, once each.
   // Net thread: what the queues dropped since the last call, named.
   Runtime::Overflows TakeOverflows();
@@ -162,6 +167,7 @@ private:
   std::optional<proto::Vec3> m_here;
   std::map<proto::NpcId, std::uint64_t> m_placed;
   ledger::Deaths m_deaths;
+  ledger::Looted m_looted;
   std::vector<proto::NpcDeath> m_deathNews;
 };
 } // namespace tandem::plugin

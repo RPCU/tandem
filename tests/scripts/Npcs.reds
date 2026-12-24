@@ -59,7 +59,7 @@ public abstract class VmStubsNpcs {
     return TandemVmGetInt("holds") != 0;
   }
 
-  public static func TandemRegions_Give(npc: Uint32, to: Uint32, x: Float, y: Float, z: Float, yaw: Float, health: Float, poise: Float, flags: Int32, target: Uint32, hostileTo: Int32, highLevel: Int32, effects: array<TweakDBID>, remaining: array<Float>, stacks: array<Int32>) -> Void {
+  public static func TandemRegions_Give(npc: Uint32, to: Uint32, x: Float, y: Float, z: Float, yaw: Float, health: Float, poise: Float, flags: Int32, target: Uint32, hostileTo: Int32, drawnIn: Int32, highLevel: Int32, effects: array<TweakDBID>, remaining: array<Float>, stacks: array<Int32>) -> Void {
     TandemVmSetStr("give", s"\(npc) to \(to) at \(x) \(y) \(z) health \(health) poise \(poise) flags \(flags) target \(target) hostile \(hostileTo) effects \(TandemBosses.Names(effects)) stacks \(TandemBosses.Ints(stacks))");
   }
 

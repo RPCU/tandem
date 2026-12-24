@@ -15,6 +15,7 @@
 #include "perf.hpp"
 #include "runtime.hpp"
 #include "story.hpp"
+#include "trade.hpp"
 
 #include "tandem/files.hpp"
 #include "tandem/hostworld.hpp"
@@ -485,6 +486,18 @@ struct TandemWorldOverlay : Red::IScriptable {
     auto &story = Story::Get();
     story.VStamps() = {.owed = owed, .took = took};
   }
+  // The trades it says our V agreed to (trade::Packed), told with them; and
+  // those of the record just given, for the next save.
+  static void SaveTrades(Red::DynArray<std::uint64_t> words) {
+    Story::Get().VTradesCarried() =
+        trade::Unpacked(std::vector<std::uint64_t>(words.begin(), words.end()));
+  }
+  static Red::DynArray<std::uint64_t> RecordTrades() {
+    Red::DynArray<std::uint64_t> words;
+    for (const auto word : trade::Packed(Story::Get().VRecord().trades))
+      words.PushBack(word);
+    return words;
+  }
   // The stamp of a join's save about to be written (wall-clock
   // milliseconds, past every record's file): the save carries it as owed,
   // the session's record takes it.
@@ -525,6 +538,8 @@ struct TandemWorldOverlay : Red::IScriptable {
       // A record of its own: nothing carried from one given before.
       story.VLockersCarried().clear();
       hand.record.lockers.clear();
+      // (But the trades of our V a host may still say again: trade::Keeper.)
+      hand.record.trades = story.VTradesCarried();
       log::Info("home: this session's record is {} ({} earlier one(s) wait for their V)", hand.file,
                 vrecord::Waiting(story.VShelf(), hand.file));
     }
@@ -913,6 +928,8 @@ void Failed(const std::string &file, const std::string &failed) {
   Degradations::Get().Start("v record unwritten", std::format("{}: {}", file, failed));
 }
 
+} // namespace
+
 // What the writer's thread did since the last call, said as the write used
 // to say it (game thread).
 void ReportVRecordWrites() {
@@ -925,6 +942,7 @@ void ReportVRecordWrites() {
     if (!result.notKept.empty())
       log::Warn("home: {}: its last-good copy not kept ({}): written on", log::Shown(result.path),
                 result.notKept);
+    TradeRecordWritten(result.seq, result.failed.empty());
     if (!result.failed.empty()) {
       Failed(file, result.failed);
       continue;
@@ -946,6 +964,7 @@ void ReportVRecordWrites() {
   }
 }
 
+namespace {
 // The record in hand posted: its number, 0 when not (none in force, no
 // folder: said).
 std::uint64_t PostVRecord() {
@@ -968,6 +987,8 @@ std::uint64_t PostVRecord() {
   const auto seq = g_writer->Post(dir / story.VRecordFile(), std::move(text));
   if (seq)
     g_posted = {.seq = seq, .file = story.VRecordFile(), .record = story.VRecord()};
+  if (seq)
+    TradeRecordPosted(seq);
   return seq;
 }
 } // namespace
@@ -1070,6 +1091,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(SnapPerk);
   RTTI_METHOD(SnapAttribute);
   RTTI_METHOD(SaveStamps);
+  RTTI_METHOD(SaveTrades);
+  RTTI_METHOD(RecordTrades);
   RTTI_METHOD(JoinStamp);
   RTTI_METHOD(JoinStampDrop);
   RTTI_METHOD(RecordContinues);

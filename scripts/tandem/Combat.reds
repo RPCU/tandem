@@ -160,7 +160,7 @@ public abstract class TandemCombat {
     let thermal = values.GetAttackValue(gamedataDamageType.Thermal);
     let electric = values.GetAttackValue(gamedataDamageType.Electric);
     let chemical = values.GetAttackValue(gamedataDamageType.Chemical);
-    let flags = TandemCombat.Flags(hitEvent);
+    let flags = TandemCombat.Flags(hitEvent) + (TandemEnemyDamage.Struck(game, hitEvent, false) ? 64 : 0);
     TandemNative.SendPlayerHit(victim, npc, physical, thermal, electric, chemical, EnumInt(hitEvent.attackData.GetAttackType()), flags, pierce, hitEvent.hitPosition, hitEvent.hitDirection, attackId, weaponId);
     TandemNative.LogDebug(s"combat: \(IsDefined(from) ? TandemNames.Of(GameObject.GetTDBID(from)) : "?") (npc \(npc)) hit player \(victim)'s puppet: \(physical) physical, \(thermal) thermal, \(electric) electric, \(chemical) chemical, type \(EnumInt(hitEvent.attackData.GetAttackType())), flags \(flags), sent to their game");
   }
@@ -238,6 +238,7 @@ public abstract class TandemCombat {
     if (hit.flags & 32) != 0 {
       event.attackData.AddFlag(hitFlag.CannotKillPlayer, n"tandem_npc_hit");
     }
+    event.tandemByEnemy = (hit.flags & 64) != 0;
     event.attackComputed = new gameAttackComputed();
     event.attackComputed.SetAttackValue(hit.physical, gamedataDamageType.Physical);
     event.attackComputed.SetAttackValue(hit.thermal, gamedataDamageType.Thermal);
@@ -322,7 +323,8 @@ public abstract class TandemCombat {
     // (A stand-in's own damage means nothing: Attacks.REMOVE_BulletWithDamage
     // computed 1 for a 20-point area hit, combat-friendly-fire, 2026-11-22:
     // the sender's word is the hit. combat::CapForwarded.)
-    let capped = TandemCombatRules.CapForwarded(values, sent, standIn, allowance, TandemCombat.OneShotOf(game, hitEvent));
+    let allowed = TandemEnemyDamage.Sent(hitEvent, sent);
+    let capped = TandemCombatRules.CapForwarded(values, allowed, standIn, allowance, TandemCombat.OneShotOf(game, hitEvent));
     hitEvent.attackComputed.SetAttackValues(capped);
     let now = hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health);
     if now < had - 0.01 {

@@ -13,7 +13,8 @@ changes the code behind them, and whoever cuts a release.
 [`0.2.0.md`](../release-notes/0.2.0.md), [`0.2.1.md`](../release-notes/0.2.1.md),
 [`0.3.0.md`](../release-notes/0.3.0.md)). 0.3.0 went out before its in-game
 pass (step 4), at the user's word (2026-12-11): the regression sweep and a
-two-player session on its zip come after. 0.4.0 (protocol 56, not
+two-player session on its zip come after. 0.5.0 speaks protocol 57 and does not
+play with 0.4.0 (56). 0.4.0 (protocol 56, not
 compatible with 0.3.x: [`0.4.0.md`](../release-notes/0.4.0.md), still a
 draft) is step 1 of the [checklist](#cutting-a-release) (2026-12-21): its
 notes and number wait for the in-game pass and the user's go. The compatibility checks below are built and tested offline; the

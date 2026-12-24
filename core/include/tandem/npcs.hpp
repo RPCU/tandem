@@ -354,6 +354,39 @@ std::int32_t MirrorAttitude(std::int32_t said, std::int32_t applied, std::uint32
 // (a puppet that comes later still gets its owner's word).
 std::int32_t MirrorApplied(std::int32_t said, std::int32_t applied, std::int32_t present);
 
+// ---- A gang's anger (npcs.md, "Whom a provoked gang fights") ----
+
+// A neutral NPC that one V turned on itself (`culprit`: that V is here and
+// the NPC is hostile to it) turns on every other V close to the fight too,
+// on the game that runs the NPC (the user, 2026-12-24). Close: within
+// kAngerIn of the NPC or of the V that did it, whichever is nearer (below 0:
+// not here). Less than the 50 m to which an NPC sees a puppet
+// (combat::kPuppetSightRange), so whoever is drawn in can be fought; drawn
+// in, until past kAngerOut of both, more than those 50 m, so that nobody is
+// let go of while still shot at and nobody flickers at the edge. Only while
+// the fight goes on; it is over for them kAngerCalm after the NPC calmed.
+// Hostile is not seen: the NPC still has to find them. Only a neutral NPC
+// is turned (`attitude`: EAIAttitude, 0 friendly, 1 neutral, 2 hostile): an
+// ally of that V stays one, and one a quest makes its friend meanwhile is
+// let go of.
+inline constexpr float kAngerIn = 40.0f, kAngerOut = 60.0f, kAngerCalm = 5.0f;
+enum class Anger : std::uint8_t { None = 0, DrawIn = 1, LetGo = 2 };
+bool FightGoesOn(bool fights, float foughtAt, float now);
+Anger AngerFor(bool drawn, bool culprit, bool fightGoesOn, std::int32_t attitude, float toNpc,
+               float toCulprit);
+// What its new owner takes a V's place to be, of an NPC handed over that is
+// hostile to that V (`hostile`). Its old owner said whether it was hostile
+// to that V (`said`; not: made so by the hand-over itself, for the V it
+// fights, which did nothing) and whether that V was drawn in (`drawnIn`); if
+// it could not (`unsaid`: it left, or had no body to
+// read), drawn in, unless this game saw that V's deed itself (`deed`): the
+// one who did it may be forgiven with the calm, nobody innocent fought for
+// good. An enemy by its group's own table (`table`: that relation) is
+// nobody's deed.
+enum class Handed : std::uint8_t { None = 0, Drawn = 1, Deed = 2 };
+Handed AngerHanded(bool hostile, bool said, bool drawnIn, bool unsaid, bool deed,
+                   std::int32_t table);
+
 // A status effect another player's hit put on our NPC: dropped when its
 // body is dead (but for the Relic's marks), it is a guest's own XP marker,
 // or our game lacks it. One waiting for its player's puppet waits this long.

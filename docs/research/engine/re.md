@@ -1017,3 +1017,12 @@ HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
   one: vik-garage reads a surface 1.13 m up, V settled there 15 times.
   [2.5-verified] for the heights
 - Not in it: entities' collision, and when the ground is streamed in.
+- **Traffic lanes.** `sectors\_generated\traffic\all.traffic_persistent`
+  (`worldTrafficPersistentResource`, 33953 lanes: `maxSpeed`, `width`,
+  `length`, `accumulatedLengths`) has no points; they are in
+  `all.lane_polygons` beside it, after its properties: a u32 count, then per
+  lane its index (u16), a packed count of Vector3 along the lane, a packed
+  count of Vector2 round it. One point more than `accumulatedLengths` on
+  every lane. Straight for 330 m or more within 1 m, lanes joined: 940; two
+  read clear of the world's collision for 320 m: (-918.99, 1907.55, 62.48)
+  yaw -90, (-247.64, 267.90, 28.60) yaw -125. [2.51-offline]

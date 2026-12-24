@@ -233,7 +233,14 @@ struct TandemProgress : Red::IScriptable {
   static bool StealthScaling() { return scaling::StealthOn(Combat::Get().Rules()); }
   // The detection multiplier for a session of `players`, by that rule.
   static float DetectionScale(std::int32_t players) {
-    return scaling::DetectionFor(players, scaling::StealthOn(Combat::Get().Rules()));
+    const auto rules = Combat::Get().Rules();
+    return scaling::DetectionFor(players, scaling::StealthOn(rules), scaling::DetectionOf(rules));
+  }
+  // The session's detection per extra player, and what its enemies' hits on a
+  // V are multiplied by (Rules.enemyDamage; with `players`, 1 alone).
+  static float StealthScalingDetection() { return scaling::DetectionOf(Combat::Get().Rules()); }
+  static float EnemyDamage(std::int32_t players) {
+    return scaling::EnemyDamageFor(Combat::Get().Rules(), players);
   }
   // What a V's visible object should carry (-1: none), whether it does, and
   // whether our V's missed it long enough to say so (scaling.hpp).
@@ -609,6 +616,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemProgress, "TandemProgress", {
   RTTI_METHOD(SendNpcScale);
   RTTI_METHOD(StealthScaling);
   RTTI_METHOD(DetectionScale);
+  RTTI_METHOD(StealthScalingDetection);
+  RTTI_METHOD(EnemyDamage);
   RTTI_METHOD(SeenMultiplier);
   RTTI_METHOD(SeenTaken);
   RTTI_METHOD(SeenStuck);

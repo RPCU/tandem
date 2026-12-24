@@ -8,9 +8,10 @@ Checks scripts/tandem against plugin/src/config.cpp and core/src/settings.cpp:
   two short pages (at most MAX_ROWS rows each, so that Back shows without
   scrolling; no groups: the user, 2026-11-28);
 - HostRules() are the host's rules sent in proto::Rules (friendly_fire,
-  enemy_scaling, enemy_scaling_health, level_gap, stealth_scaling), each a
-  row or in IniKeys() (enemy_scaling, a part of Enemy health); IniKeys()
-  are not rows;
+  enemy_scaling, enemy_scaling_health, level_gap, stealth_scaling,
+  stealth_scaling_detection, enemy_damage), each a row or in IniKeys()
+  (enemy_scaling, stealth_scaling: the switches of Enemy health and
+  Detection); IniKeys() are not rows;
 - every setting, and every IniKeys() key, is one tandem.ini's parser takes
   (ApplySetting) and the page may save (settings::IsEditable);
 - every label, description and choice text is a key of Text.reds in English
@@ -37,7 +38,7 @@ EDITABLE = root / "core" / "src" / "settings.cpp"
 # game's list goes past the screen (settings-host's picture, 2026-12-23).
 MAX_ROWS = 6
 # The host's rules, as proto::Rules carries them to every game.
-HOST_RULES = ["friendly_fire", "enemy_scaling", "enemy_scaling_health", "level_gap", "stealth_scaling"]
+HOST_RULES = ["friendly_fire", "enemy_scaling", "enemy_scaling_health", "level_gap", "stealth_scaling", "stealth_scaling_detection", "enemy_damage"]
 
 # The game's own entries in its main and pause menus, and the Mod Settings
 # mod's (English, lower case).

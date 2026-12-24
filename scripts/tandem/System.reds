@@ -766,6 +766,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_world.End(true);
     }
     this.m_world = null;
+    TandemAttitudes.End(this.m_attitudes, worldStays);
     this.m_attitudes = null;
     if IsDefined(this.m_stealth) {
       this.m_stealth.End();
@@ -841,6 +842,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_optics.Stop();
       this.m_optics = null;
     }
+    TandemSeatHacks.End(this.GetGameInstance(), worldStays);
     if IsDefined(this.m_comms) {
       this.m_comms.Stop();
       this.m_comms = null;
@@ -1855,7 +1857,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     TandemNative.PerfMark(4);
     TandemHacks.Tick(this.GetGameInstance(), this.Now(), this.m_playing ? this.m_you : 0u);
-    TandemSeatHacks.Tick(this, this.Now(), this.m_playing);
+    TandemSeatHacks.Tick(this, TandemClock.Real(this.GetGameInstance()), this.m_playing);
     TandemBreach.Tick(this.GetGameInstance(), this.Now(), this.m_playing ? this.m_you : 0u);
     TandemNative.PerfMark(5);
     // Grapples, takedowns, carried bodies (Takedowns.reds); 0: not in a session.
@@ -3049,10 +3051,17 @@ public class TandemSystem extends ScriptableSystem {
       }
       if (own && (driving || IsDefined(TandemTransit.Carried(game, this))))
         || (driving && EntityID.IsDefined(this.m_wheel) && id == this.m_wheel)
-        || (!driving && EntityID.IsDefined(this.m_ownCar) && id == this.m_ownCar && !this.DrivenByOther(id, 0u)) {
+        || (!driving && EntityID.IsDefined(this.m_ownCar) && id == this.m_ownCar && !this.DrivenByOther(id, 0u) && !this.RolledByWord(id)) {
         TandemNative.SendVehicle(car.GetWorldPosition(), car.GetWorldOrientation(), car.GetLinearVelocity());
       }
     }
+  }
+
+  // A car rolling on by a player's word (TandemWheelsSync.RollsByWord):
+  // that stream alone moves it.
+  public func RolledByWord(id: EntityID) -> Bool {
+    let wheels = this.Wheels();
+    return IsDefined(wheels) && wheels.RollsByWord(id);
   }
 
   // ---- the others ----

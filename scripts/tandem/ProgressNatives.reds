@@ -78,6 +78,10 @@ public native class TandemProgress extends IScriptable {
   // say so; one check of our V's (the game's Visibility as the base).
   public static native func StealthScaling() -> Bool
   public static native func DetectionScale(players: Int32) -> Float
+  // The rule's detection per extra player; what enemies' hits on a V are
+  // multiplied by in a session of `players` (EnemyDamage.reds; alone: 1).
+  public static native func StealthScalingDetection() -> Float
+  public static native func EnemyDamage(players: Int32) -> Float
   public static native func SeenMultiplier(visibility: Float, detection: Float) -> Float
   public static native func SeenTaken(current: Float, wanted: Float) -> Bool
   public static native func SeenStuck(misses: Int32) -> Bool

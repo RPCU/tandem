@@ -3127,11 +3127,13 @@ private func TandemCopyTick() -> Void {
 // The code asked for: joined once a game has it; none does: asked again.
 @addMethod(PauseMenuGameController)
 private func TandemAskedTick() -> Void {
-  if IsDefined(this.m_tandem.inputToken) {
-    return;
-  }
   let system = this.CoopSystem();
   if StrLen(this.m_tandem.asked) == 0 || !IsDefined(system) {
+    return;
+  }
+  // A popup asks for another code: that one is not joined meanwhile.
+  if IsDefined(this.m_tandem.inputToken) {
+    system.PendingJoin().SeenByMenu(Cast<Float>(this.m_tandem.askedTicks) * 0.5);
     return;
   }
   // Gone on with already, or something else was chosen since.

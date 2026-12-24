@@ -64,6 +64,48 @@ bool AdoptsOwn(float apart, bool claimed, bool parked) {
   return parked && !claimed && apart >= 0.f && apart <= kPairMetres;
 }
 
+bool TakesOver(bool mine, bool claimed, bool seated, std::int32_t flags, float health,
+               float apart) {
+  const bool whole =
+      (flags & (proto::kTrafficDestroyed | proto::kTrafficBurning)) == 0 && health >= 1.f;
+  return !seated && (!mine || whole) &&
+         AdoptsOwn(apart, claimed, (flags & proto::kTrafficParked) != 0);
+}
+
+namespace {
+// 16 bits of mark, 18 of x and of y (0.1 m), 12 of z (0.5 m).
+constexpr std::uint64_t kSpotMark = 0x7A5Bull << 48;
+constexpr float kSpotStep = 0.1f, kSpotRise = 0.5f;
+std::uint64_t Step(float value, float step, unsigned bits) {
+  const float half = static_cast<float>(1u << (bits - 1));
+  return static_cast<std::uint64_t>(std::clamp(std::round(value / step), -half, half - 1.f) + half);
+}
+float Back(std::uint64_t code, float step, unsigned bits) {
+  const auto part = static_cast<float>(code & ((1ull << bits) - 1));
+  return (part - static_cast<float>(1u << (bits - 1))) * step;
+}
+proto::Vec3 SpotOf(std::uint64_t entity) {
+  return {Back(entity >> 30, kSpotStep, 18), Back(entity >> 12, kSpotStep, 18),
+          Back(entity, kSpotRise, 12)};
+}
+} // namespace
+
+std::uint64_t SpotId(const proto::Vec3 &at) {
+  return kSpotMark | Step(at.x, kSpotStep, 18) << 30 | Step(at.y, kSpotStep, 18) << 12 |
+         Step(at.z, kSpotRise, 12);
+}
+
+bool AtSpot(std::uint64_t entity, const proto::Vec3 &at) {
+  if (entity >> 48 != kSpotMark >> 48)
+    return false;
+  const auto spot = SpotOf(entity);
+  return std::hypot(at.x - spot.x, at.y - spot.y, at.z - spot.z) <= kPairMetres;
+}
+
+bool SameSpot(std::uint64_t a, std::uint64_t b) {
+  return b >> 48 == kSpotMark >> 48 && AtSpot(a, SpotOf(b));
+}
+
 Ours OursStep(bool body, bool away, bool taken, float nearest, float reach) {
   if (!body || !KeepsShared(away, taken, nearest, reach))
     return Ours::Drop;

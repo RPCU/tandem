@@ -426,8 +426,9 @@ mark|unmark` (in game), `coop continue` (main menu: the game's own
     of a session (they apply to the sessions this player hosts):
     **Enemy health** (`enemy_scaling_health` as a multiplier for two
     players, x1.0 to x2.5 a tenth at a time; x1.0 is `enemy_scaling` off),
-    **Detection** (`stealth_scaling`: x1.2 or x1.0; the wire carries on or
-    off, the amount is core's), **Level gap** (`level_gap`, a number of
+    **Enemy damage** (`enemy_damage`, x0.5 to x3.0, x1.0 by default;
+    `combat.md`, "Enemy damage"), **Detection** (`stealth_scaling_detection`
+    the same way, x1.0 to x2.0; x1.0 is `stealth_scaling` off), **Level gap** (`level_gap`, a number of
     levels); **Friendly fire**; **Friends may join** (`campaign`, Campaigns
     above); then Name and screen (`TandemCoopAction.ScreenPage`);
   - **Name and screen** (page `screen`), each player's own: `name`,
@@ -439,22 +440,22 @@ mark|unmark` (in game), `coop continue` (main menu: the game's own
   the game's own word, `TandemSettings.GameDifficulty`; not named in the main
   menu). The description says each for two and three players
   (`Settings-Now`). The numbers and steps are core's (`scaling::Times`,
-  `HealthPercent`, `HealthStep`; `tests/scaling_test.cpp`): a value of
+  `HealthPercent`, `StepOf`; `tests/scaling_test.cpp`): a value of
   tandem.ini's between two steps, or above the last, shows as it is and
   stays until it is stepped. A click steps up and goes round; left and right
   step down and up and stop at the ends (`TandemCoopMenu.StepOf`, `TakeStep`,
   `navigate_left`, `navigate_right`). **A guest in a session has none of the
   host's rows**: its settings page is its own rows, and its status lines say
-  the host's in one line, "Host's rules: enemy health x1.6, detection x1.2,
-  level gap 8, friendly fire off" (`Status-HostRules`, `Rule-*`,
+  the host's in one line, "Host's rules: enemy health x1.6, enemy damage
+  x1.0, detection x1.2, level gap 8, friendly fire off" (`Status-HostRules`, `Rule-*`,
   `TandemSettings.HostRulesLine`, from the `Rules` the host sent), on the
   Co-op page and the settings
-  page alike. Not on a page, with their default for everyone: the damage a
-  V takes (never scaled), revive (10 s, `revive.md`), loot (each their
+  page alike. Not on a page, with their default for everyone: revive (10 s, `revive.md`), loot (each their
   own), who moves the story (the host), time skips (each is asked).
 
   Every other key is `tandem.ini`'s alone, at its default (`IniKeys`:
-  `enemy_scaling`, behind Enemy health, `link`, `pings`, `recorder`, `relay`, `code`, `direct`, `story`,
+  `enemy_scaling` and `stealth_scaling`, the switches of Enemy health and
+  Detection, `link`, `pings`, `recorder`, `relay`, `code`, `direct`, `story`,
   `quest_freeze`, `scene_privacy`, `time_host`, `race_car`, `lobby` (the
   Co-op page's Public session switch, [Public sessions](#public-sessions)); what each does:
   `plugin/src/config.hpp`); `coop settings` logs them and `coop set`
@@ -489,7 +490,7 @@ value)`: the plugin checks it with tandem.ini's own parser
   `TandemNative.Setting(key)` reads one back.
 
 - **The host's rules come from the host**: the host's game sends them as
-  `Rules` (flags, `enemyHealth`, `levelGap`: `TandemFight.ConfiguredRules`
+  `Rules` (flags, `enemyHealth`, `levelGap`, `detection`, `enemyDamage`: `RulesOf`, `TandemFight.ConfiguredRules`
   / `SendRules`, checked every 2 s, `Outcomes.reds`) when its tandem.ini's
   change; every game plays by the last `Rules` it heard (`Combat::Rules`),
   kept by the host for late joiners and in the world digest

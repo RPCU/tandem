@@ -478,6 +478,19 @@ struct TandemTrafficRules : Red::IScriptable {
     const std::vector<float> d(distances.begin(), distances.end());
     return traffic::StreamedHeir(d);
   }
+  static bool TakesOver(bool mine, bool claimed, bool seated, std::int32_t flags, float health,
+                        float apart) {
+    return traffic::TakesOver(mine, claimed, seated, flags, health, apart);
+  }
+  static Red::EntityID SpotId(float x, float y, float z) {
+    return Red::EntityID(traffic::SpotId({x, y, z}));
+  }
+  static bool AtSpot(Red::EntityID entity, float x, float y, float z) {
+    return traffic::AtSpot(entity.hash, {x, y, z});
+  }
+  static bool SameSpot(Red::EntityID a, Red::EntityID b) {
+    return traffic::SameSpot(a.hash, b.hash);
+  }
   static bool AdoptsOwn(float apart, bool claimed, bool parked) {
     return traffic::AdoptsOwn(apart, claimed, parked);
   }
@@ -775,6 +788,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(RiderInterval);
   RTTI_METHOD(LeavesOneSided);
   RTTI_METHOD(Paired);
+  RTTI_METHOD(TakesOver);
+  RTTI_METHOD(SpotId);
+  RTTI_METHOD(AtSpot);
+  RTTI_METHOD(SameSpot);
   RTTI_METHOD(AdoptsOwn);
   RTTI_METHOD(StreamedHeir);
   RTTI_METHOD(PairMetres);

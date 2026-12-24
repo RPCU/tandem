@@ -38,12 +38,25 @@ public abstract class TandemSeats {
     if system.m_sentSeat && record == system.m_sentVehicle && Equals(slot, system.m_sentSlot) && owner == system.m_sentOwner {
       return;
     }
+    TandemSeats.SayPlainExit(system, record);
     TandemNative.SendSeat(record, slot, owner, TandemMods.VehicleHint(record));
     TandemNative.Log(s"our seat: \(TandemNames.Of(record)) \(NameToString(slot)) (car of player \(owner))");
     system.m_sentVehicle = record;
     system.m_sentSlot = slot;
     system.m_sentOwner = owner;
     system.m_sentSeat = true;
+  }
+
+  // Out of the car our V drove (its seat gone, not a hard exit): said
+  // before the seat, so that a car still rolling rolls on (Wheels.reds).
+  private static func SayPlainExit(system: ref<TandemSystem>, record: TweakDBID) -> Void {
+    if !system.m_sentSeat || TDBID.IsValid(record) || !VehicleComponent.IsDriverSlot(system.m_sentSlot) {
+      return;
+    }
+    let wheels = TandemWheelsSync.Of(system.GetGameInstance());
+    if IsDefined(wheels) {
+      wheels.PlainExit(system);
+    }
   }
 
   // The player changed seats: out of the old one, their car copy kept only

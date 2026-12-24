@@ -4,6 +4,7 @@ tools/archive/with-oodle.sh (task re:ground): opt-in, like task re:sectors.
 
     task re:ground -- at X Y Z [X Y Z…]      each spot's verdict
     task re:ground -- column X Y             every surface over X Y
+    task re:ground -- sight X Y Z X Y Z      do two bodies standing there see each other
 
 What it reads (research docs/research/engine/re.md §13.470): each
 streaming sector's collision nodes, their shapes in the world's geometry
@@ -525,6 +526,41 @@ def verdict(collision: Collision, x: float, y: float, z: float) -> Verdict:
     return out
 
 
+EYE = 1.65  # a standing body's eyes over its feet
+
+
+def sight(collision: Collision, a: tuple, b: tuple) -> list:
+    """What stands between two points: [(metres from a, preset, height of
+    its top)], nearest first, each solid once. Of the solids that hold
+    a body (HOLDING): an invisible blocker counts too, glass is not told
+    from a wall, and an entity's own collision is not in it."""
+    d = less(b, a)
+    length = math.sqrt(dot(d, d))
+    middle = [(p + q) / 2 for p, q in zip(a, b)]
+    out = []
+    for solid in collision.near(middle[0], middle[1], length / 2 + 0.5):
+        if any(solid.hi[i] < min(a[i], b[i]) or solid.lo[i] > max(a[i], b[i]) for i in range(3)):
+            continue
+        best = None
+        for t in solid.triangles:
+            p, q, r = (solid.points[i] for i in t)
+            e1, e2 = less(q, p), less(r, p)
+            h = cross(d, e2)
+            k = dot(e1, h)
+            if abs(k) < 1e-9:
+                continue
+            w = less(a, p)
+            u = dot(w, h) / k
+            m = cross(w, e1)
+            v = dot(d, m) / k
+            at = dot(e2, m) / k
+            if u >= 0 and v >= 0 and u + v <= 1 and 0 < at < 1 and (best is None or at < best):
+                best = at
+        if best is not None:
+            out.append((best * length, HOLDING[solid.preset], solid.hi[2]))
+    return sorted(out)
+
+
 UNSEEN = "not seen here: an entity's own collision (doors, lifts, cars), when the ground is streamed in"
 
 
@@ -535,7 +571,7 @@ def line(where: str, v: Verdict) -> str:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("what", choices=["at", "column", "spots"])
+    parser.add_argument("what", choices=["at", "column", "sight", "spots"])
     parser.add_argument("numbers", nargs="*", type=float)
     parser.add_argument("--host", default=rdar.HOST, help="ssh host of the game's archives ('' for this machine)")
     parser.add_argument("--block", choices=["all", "base", "ep1"], default="all")
@@ -546,6 +582,18 @@ def main():
         x, y = args.numbers
         for z, slope, solid in crossings(collision.near(x, y), x, y):
             print(f"{z:9.3f}  {'floor' if slope >= WALKABLE else 'steep'}  {HOLDING[solid.preset]}  {solid.sector.rsplit(chr(92), 1)[-1]}")
+    elif args.what == "sight":
+        if len(args.numbers) != 6:
+            parser.error("sight X Y Z X Y Z")
+        eyes = []
+        for x, y, z in (args.numbers[:3], args.numbers[3:]):
+            ground = verdict(collision, x, y, z).ground
+            eyes.append((x, y, (z if ground is None else ground) + EYE))
+        between = sight(collision, *eyes)
+        for metres, what, top in between:
+            print(f"{metres:.1f} m from the first: {what}, its top {top - eyes[0][2] + EYE:.2f} m over the first one's feet")
+        print("blocked" if between else "clear", f"over {math.dist(*eyes):.1f} m at eye height")
+        print(f"ground: {UNSEEN}", file=sys.stderr)
     elif args.what == "at":
         if not args.numbers or len(args.numbers) % 3:
             parser.error("at X Y Z [X Y Z…]")

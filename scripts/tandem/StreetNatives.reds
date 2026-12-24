@@ -168,6 +168,11 @@ public native class TandemTrafficRules extends IScriptable {
   // Ours and another game's car of its record at one spot, where another
   // game runs our area: ours leaves the share (`apart` below 0: none).
   public static native func Paired(owns: Bool, apart: Float, claimed: Bool) -> Bool
+  public static native func TakesOver(mine: Bool, claimed: Bool, seated: Bool, flags: Int32, health: Float, apart: Float) -> Bool
+  // Where a car was parked as it was announced, as an id (traffic::SpotId).
+  public static native func SpotId(x: Float, y: Float, z: Float) -> EntityID
+  public static native func AtSpot(entity: EntityID, x: Float, y: Float, z: Float) -> Bool
+  public static native func SameSpot(a: EntityID, b: EntityID) -> Bool
   public static native func AdoptsOwn(apart: Float, claimed: Bool, parked: Bool) -> Bool
   public static native func StreamedHeir(distances: array<Float>) -> Int32
   public static native func PairMetres() -> Float

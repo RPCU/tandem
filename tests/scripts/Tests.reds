@@ -15,6 +15,7 @@ native func TandemVmSetStr(key: String, value: String) -> Void
 native func TandemVmGetStr(key: String) -> String
 
 public class VmStubs {
+  // TandemVmSetInt("started", 1): a session runs, or a join does.
   public static func TandemNative_IsStarted() -> Bool {
     return TandemVmGetInt("started") != 0;
   }

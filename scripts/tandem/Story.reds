@@ -175,6 +175,11 @@ public class TandemStorySystem extends ScriptableSystem {
   // record is given to its save and never twice.
   private persistent let m_vOwed: Uint64;
   private persistent let m_vTook: Uint64;
+  // The trades our V agreed to in those sessions (core trade::Packed): a host
+  // may say one again after a crash of ours, and the record that said it is
+  // done with once this save holds its gains (trade.md, "Settled at the
+  // return").
+  private persistent let m_vTrades: array<Uint64>;
   // Items a security locker of this save still holds that our V took back
   // in a co-op session and no longer has (sold, dropped, traded: vrecord::
   // LockerKept): taken out of that locker once it is in our world
@@ -277,6 +282,7 @@ public class TandemStorySystem extends ScriptableSystem {
 
   public func Begin() -> Void {
     TandemWorldOverlay.SaveStamps(this.m_vOwed, this.m_vTook);
+    TandemWorldOverlay.SaveTrades(this.m_vTrades);
     this.WorldAnew();
     // A world loaded: its gigs done apart (its ledger's, made to stand here)
     // to the quest node hook, in or out of co-op, the world before's
@@ -728,6 +734,12 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_vOwed = owed;
     this.m_vTook = took;
     TandemWorldOverlay.SaveStamps(owed, took);
+  }
+
+  // A record was given: its trades go into the save with its gains.
+  public func KeepTrades() -> Void {
+    this.m_vTrades = TandemWorldOverlay.RecordTrades();
+    TandemWorldOverlay.SaveTrades(this.m_vTrades);
   }
 
   public func RecordOwed() -> Uint64 {

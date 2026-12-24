@@ -298,7 +298,7 @@ public class TandemVRecord {
     // In the host's world: the record, every 5 s; its unique items' own
     // state, 24 a tick.
     if guest && TandemWorldOverlay.Overlay() {
-      if now - this.m_lastWrite >= 5.0 {
+      if now - this.m_lastWrite >= 5.0 && !this.m_testStill {
         this.m_lastWrite = now;
         this.Snapshot(1);
         TandemWorldOverlay.RecordWrite();
@@ -342,9 +342,32 @@ public class TandemVRecord {
     return this.WriteWhole();
   }
 
+  // (test: trade-crash) No write but an agreement's: a kill now finds the
+  // record as it stood when our V agreed to its trade.
+  public let m_testStill: Bool;
+
+  // Our V now into the record, whole, and the record on its way to the disk
+  // without waiting for it (Trade.reds: an agreement is said once it is
+  // there). False: no record in force, or it could not be posted.
+  public func PostNow() -> Bool {
+    if !TandemWorldOverlay.Overlay() {
+      return false;
+    }
+    this.ReadWhole();
+    return TandemWorldOverlay.RecordWrite();
+  }
+
   // Our V now into the record, every unique item's own state read at once,
   // and the record written.
   private func WriteWhole() -> Bool {
+    if this.m_testStill {
+      return false;
+    }
+    this.ReadWhole();
+    return TandemWorldOverlay.RecordWriteNow();
+  }
+
+  private func ReadWhole() -> Void {
     this.Snapshot(1);
     let count = ArraySize(this.m_dataItems);
     let i = 0;
@@ -361,7 +384,6 @@ public class TandemVRecord {
     // run past the world's clock (a young V: the menus, its character
     // creation, every loading screen and pause since).
     this.m_lastWrite = this.m_tickAt;
-    return TandemWorldOverlay.RecordWriteNow();
   }
 
   // The stats the game keeps on a unique item as saved modifiers (what its
@@ -810,6 +832,7 @@ public class TandemVRecord {
       let story = this.m_story;
       if took != 0ul && IsDefined(story) {
         story.RecordStamps(0ul, took);
+        story.KeepTrades();
       }
     }
   }

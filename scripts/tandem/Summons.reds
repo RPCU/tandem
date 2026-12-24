@@ -699,7 +699,7 @@ public class TandemSummons {
     let me = GetPlayer(game);
     if system.CarOf(other) == entry.body || system.PartnerAtWheel(entry.body)
       || (IsDefined(me) && VehicleComponent.IsMountedToProvidedVehicle(game, me.GetEntityID(), body))
-      || (IsDefined(wheels) && wheels.FollowsRoller(other)) {
+      || (IsDefined(wheels) && wheels.RollsByWord(entry.body)) {
       entry.placeUntil = 0.0;
       return;
     }

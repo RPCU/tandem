@@ -141,22 +141,76 @@ asker                    host (Table)                    asked
   other side closes; a request nobody answers lapses on both sides.
 - **A party gone.** Before the commit: the other is told (gone), nothing
   changed; a guest that crashed comes home with what it held (its record
-  counts it). After it: the one left applies its side; the host stops
-  telling a player that is gone. What cannot be closed, by any protocol
-  between two games that each keep their own durable state over a link
-  that can drop its last message (the two generals' problem): a party
-  that vanishes between the host's commit and its own record of it
-  (receipt, then the record's write) leaves the other side done and itself
-  as before. Every other moment ends both as before or both done. The host
-  commits only to a party whose link spoke within `trade::kLiveUs` (2 s,
-  its pings: the endpoint's `Present`); else both agreements are off
+  counts it). After it: the one left applies its side, and a guest that
+  left before it applied and answered is settled at its return (below). The
+  host commits only to a party whose link spoke within `trade::kLiveUs`
+  (2 s, its pings: the endpoint's `Present`); else both agreements are off
   (`Withdraw`, reason `Gone`, "NAME can't be reached right now") and both
-  agree again once it is back. Until pass 5 a link gone silent (dropped
-  only at the 5 s timeout) took the commit for its whole silence. The
-  window is that 2 s plus the trip and the record's write; what it can
-  make is the vanished side's own side twice (its record still holds it,
-  the other got it) and the other side's lost, never something from
-  nothing.
+  agree again once it is back.
+- **Settled at the return** (0.5.0, `core/include/tandem/trade_keeper.hpp`;
+  not run in game). Until then a guest whose game died between the commit
+  and its own record of it had its side twice (its record still held it,
+  the other had it) and the other's side was lost. Three steps, each on the
+  disk before the next:
+  1. As a guest in the host's world agrees, its V's record is written with
+     a line `trade held` (the trade, and a hash of each side), and only then
+     does the host hear the agreement. The screen says so meanwhile
+     (`Trade-Agreeing`); a write that fails takes the agreement back
+     (`Trade-NotKept`).
+  2. A commit applied turns the line to `trade applied` in the same write
+     as the items; only once that write is made (never from memory alone: a
+     failed one, a lost link, then a death, `trade_keeper_test.cpp`) is
+     `Applied` said (`Identity::settlesTrades`:
+     the game answers, not the endpoint).
+  3. The host says a commit each second until it is answered, for a minute
+     (`kCommitGiveUpUs`), then no more: both may trade again, it is still
+     kept. It keeps a commit not answered by a guest that left (its table's
+     `Drop`, by the name it asked for, 32 at most, until its session ends)
+     and says it again once that name is back (`Table::Back`), if its
+     `Hello` says it settles (`kHelloSettles`; 0.4.0's never does). Once the
+     V is the one its record says (the host's world in force), the record
+     decides (`Keeper::Judge`): `applied`, only answered; `held` with the
+     same two sides, applied now, its own side taken out of its inventory;
+     anything else (another V, a namesake), nothing moves and the host keeps
+     it for a later return (`Close`, reason `Over`).
+
+  What the guest (G, giving a sword) and the other (O, giving a coat) own
+  when G's game dies and is back in the same session:
+
+  | G's game dies                      | on the disk | G, back         | O     |
+  | ---------------------------------- | ----------- | --------------- | ----- |
+  | before its agreement is written    | nothing     | sword           | coat  |
+  | written, the host has not heard it | held        | sword           | coat  |
+  | committed, G has not heard it      | held        | coat (settled)  | sword |
+  | applied in its game, not written   | held        | coat (settled)  | sword |
+  | applied and written, not answered  | applied     | coat (answered) | sword |
+  | answered                           | applied     | coat            | sword |
+
+  G may load its save and be home for a while first: its record is given to
+  its V and done with, so the lines go on in that save (`trade::Packed`,
+  `TandemStorySystem.m_vTrades`) and the next session's record begins with
+  them. Until our V is the one its record says, nothing is decided
+  (`Keeper::Judge`, `ready`); a trade no line speaks of is refused after
+  60 s, one of ours never for being slow.
+
+  What stays open, as before 0.5.0: G never back in that session, or its
+  side sold before it is settled (`Trade-LeftShort`): G has the sword still
+  or its price, O has it too, and
+  the coat is gone. Two guests who ask for one name: while the namesake is
+  in, the other is not told of its trade until it joins again (the namesake
+  has no such line and refuses). The host's own game ending before a save of its own
+  that holds the trade: O or G as after, the host's V as before; so its
+  game asks for an autosave of its own after a trade (`Trade.reds` `AskSave`,
+  `trade::AsksForSave`): the game's checkpoint request, in its own autosave
+  slots, once the game's save locks allow it, at most one per 5 minutes,
+  none once a save of the game was written since the trade (10 s after it
+  or later: one under way as it was made holds nothing of it), none if the
+  session ends first. Nothing in
+  between can double more than that: `tests/trade_keeper_test.cpp` plays
+  20,000 seeded orders of deaths, lost links, failed writes, repeats and
+  solo play against a count of both items, and against the same orders as
+  the game was before.
+
 - **The whole item.** A unique item travels as its record and seed, the
   stats its game saved on it (quality, tier, upgrade count, level, crafted
   and bought flags) and the parts the player installed, each with its slot
@@ -203,10 +257,11 @@ party gone silent is answered as an unmet price is, its reason `Gone`.
 | Our seat for the scripts                                                       | `plugin/src/trade_natives.cpp` (`TandemTrade`), `plugin/src/trade.cpp`                                                                                                                     |
 | Prompt, request, table, tradable rule, applying the commit, the screen's wraps | `scripts/tandem/Trade.reds`                                                                                                                                                                |
 | Tests                                                                          | `tests/trade_test.cpp`: every step with a message lost, repeated, or a player gone; over loopback with real endpoints, a vanish at each step, down, a fast travel, and 25 % loss both ways |
+| A trade over a crash (the record's lines, what a return settles)               | `core/src/trade_keeper.cpp`, `core/include/tandem/trade_line.hpp`, `Trade.reds` (`KeepAgreement`, `SettleLeft`), `tests/trade_keeper_test.cpp`                                             |
 | The escrow (held, given back, settled)                                         | `core/src/trade.cpp` (`Seat`, `Settle`), `Trade.reds` (`StillHeld`, `Hold`, `GiveBack`, `Apply`), `VRecord.reds` (`SnapHeld`)                                                              |
 | Mock player                                                                    | `--trade-offer`, `--trade-accept`, `--trade-give RECORD[:N],…`, `--trade-money N`, `--trade-asks N`                                                                                        |
-| In game without the screen                                                     | `tools/game.sh cmd trade [ask [PLAYER] \| accept \| decline \| give RECORD [N] \| back RECORD [N] \| money N \| asks N \| agree \| cancel]`                                                |
-| Scenario                                                                       | `trade-peer` (as a guest, so nothing reaches a save); `phone-trade` (from the phone, 40 m apart, as a guest)                                                                               |
+| In game without the screen                                                     | `tools/game.sh cmd trade [ask [PLAYER] \| accept \| decline \| give RECORD [N] \| back RECORD [N] \| money N \| asks N \| agree \| still \| cancel]`                                       |
+| Scenario                                                                       | `trade-peer` (as a guest, so nothing reaches a save); `phone-trade` (from the phone, 40 m apart, as a guest); `trade-crash` (our game killed after the commit, settled at its return)      |
 
 ## Not verified, in the order to check
 

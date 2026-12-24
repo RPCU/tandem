@@ -5,9 +5,6 @@
 // in the VM: the catalogue's entries are 0 here).
 
 public abstract class VmStubsHostWorld {
-  // host_world switched off registers its choice (TandemDegraded.Chosen).
-  public static func TandemDegraded_Chosen(id: String, reason: String) -> Void {}
-
   public static func TandemWorldOverlay_Enabled() -> Bool {
     return TandemVmGetInt("hwOff") == 0;
   }

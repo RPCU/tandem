@@ -921,3 +921,59 @@ TEST_CASE("npcs: an owner's cut on a copy waits for its ragdoll") {
   CHECK_FALSE(npcs::RecutDue(-1, 21, true, false));
   CHECK_FALSE(npcs::RecutDue(20, -1, true, false));
 }
+
+TEST_CASE("a provoked gang turns on every V close to the fight, and on none far away") {
+  using npcs::Anger;
+  using npcs::AngerFor;
+  // Neutral, provoked by a V that is here, its fight on: near it, or near
+  // the V that did it.
+  CHECK(AngerFor(false, true, true, 1, 10.f, 200.f) == Anger::DrawIn);
+  CHECK(AngerFor(false, true, true, 1, 200.f, 10.f) == Anger::DrawIn);
+  CHECK(AngerFor(false, true, true, 1, npcs::kAngerIn, -1.f) == Anger::DrawIn);
+  // Far from both: never.
+  CHECK(AngerFor(false, true, true, 1, 41.f, 41.f) == Anger::None);
+  CHECK(AngerFor(false, true, true, 1, 2000.f, 2000.f) == Anger::None);
+  CHECK(AngerFor(false, true, true, 1, -1.f, -1.f) == Anger::None);
+  // Nobody provoked it, its fight is over, an ally, hostile already.
+  CHECK(AngerFor(false, false, true, 1, 10.f, 10.f) == Anger::None);
+  CHECK(AngerFor(false, true, false, 1, 10.f, 10.f) == Anger::None);
+  CHECK(AngerFor(false, true, true, 0, 10.f, 10.f) == Anger::None);
+  CHECK(AngerFor(false, true, true, 2, 10.f, 10.f) == Anger::None);
+  // Drawn in: no flicker between the two reaches, though the V that did it
+  // is gone; put back on when something calmed it alone.
+  for (const float metres : {39.f, 41.f, 59.f})
+    CHECK(AngerFor(true, false, true, 2, metres, -1.f) == Anger::None);
+  CHECK(AngerFor(true, true, true, 1, 50.f, 50.f) == Anger::DrawIn);
+  // Made a friend of that V meanwhile (a quest, a scene): left one.
+  CHECK(AngerFor(true, true, true, 0, 10.f, 10.f) == Anger::LetGo);
+  // Away from both, or the fight over: let go.
+  CHECK(AngerFor(true, true, true, 2, 61.f, 61.f) == Anger::LetGo);
+  CHECK(AngerFor(true, true, true, 2, 61.f, 30.f) == Anger::None);
+  CHECK(AngerFor(true, true, false, 2, 5.f, 5.f) == Anger::LetGo);
+  // Whoever is drawn in can be seen, and is not let go of while seen.
+  CHECK(npcs::kAngerIn < 50.f);
+  CHECK(npcs::kAngerOut > 50.f);
+  CHECK(npcs::FightGoesOn(true, 0.f, 100.f));
+  CHECK(npcs::FightGoesOn(false, 97.f, 100.f));
+  CHECK_FALSE(npcs::FightGoesOn(false, 95.f, 100.f));
+  CHECK_FALSE(npcs::FightGoesOn(false, 0.f, 3.f));
+}
+
+TEST_CASE("a gang's anger goes with an NPC handed over") {
+  using npcs::AngerHanded;
+  using npcs::Handed;
+  // As its old owner said.
+  CHECK(AngerHanded(true, true, true, false, false, 1) == Handed::Drawn);
+  CHECK(AngerHanded(true, true, false, false, false, 1) == Handed::Deed);
+  CHECK(AngerHanded(false, false, false, false, true, 1) == Handed::None);
+  // Hostile by the hand-over itself, its old owner said it was not: nobody's
+  // deed.
+  CHECK(AngerHanded(true, false, false, false, false, 1) == Handed::Drawn);
+  // Its old owner is gone, or had no body to read: nobody innocent is fought
+  // for good; one whose deed this game saw is known.
+  CHECK(AngerHanded(true, false, false, true, false, 1) == Handed::Drawn);
+  CHECK(AngerHanded(true, false, false, true, true, 1) == Handed::Deed);
+  // A gang that is V's enemy anyway: nobody's deed, never let go of.
+  CHECK(AngerHanded(true, true, true, false, false, 2) == Handed::None);
+  CHECK(AngerHanded(true, false, false, true, false, 2) == Handed::None);
+}

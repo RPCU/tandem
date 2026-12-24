@@ -403,7 +403,9 @@ TEST_CASE("a drive's copy: stamped when read, drawn smoothly, never a jolt") {
   // passenger feels a jolt: ride pass 2, 2026-12-23, one frame at 389 m/s2
   // as the copy left a guess). Above 1 g on a curve only: the reference of
   // a frozen car turns no more, and its copy corrects at kCorrectAccel.
-  constexpr double kMostAccel = 1.25 * kOneG;
+  // 1.6 g: until its driver's game is known frozen (0.3 s), the copy drives
+  // on along its curve as if its states were lost, not easing down at once.
+  constexpr double kMostAccel = 1.6 * kOneG;
   constexpr double kSeconds = 60;
   const Drive drive(kSeconds, Weave);
   for (const double fps : {30.0, 60.0}) {
