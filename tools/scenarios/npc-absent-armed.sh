@@ -31,9 +31,9 @@ ganger() {
 away=0
 absent() {
   mark
-  [ "$1" != on ] || away=$((away + 1))
   cmd absent "$1"
   expect "visibility: test: absent $1: 1 armed npc" 5
+  [ "$1" != on ] || away=$((away + 1))
 }
 # looked: the ganger as `absent look` says it, in $seen.
 looked() {
