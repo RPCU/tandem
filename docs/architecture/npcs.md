@@ -622,6 +622,43 @@ same|differs, on its first tick: same`, debug) and every 2 s within
   find their own copy by it (twins), and its death goes into the session's
   ledger: dead in every game until the session ends.
 
+## The round in slices
+
+The share round (10 Hz) asked the engine about each NPC it lists in one
+frame: 125 listed took a median 26.5 ms in `npc listed` (max 60.8) on
+the host's slow ticks, pair-crowd-crossings 2026-12-24. The round now
+keeps only what the states and stealth need at once (`ShareListed`:
+place, orientation, detection, the near list, awareness, its sight of
+the puppets for its shots (a look older than `combat::kPuppetLookGap`,
+0.5 s, is no sight: two slices may be that far apart), the 4 Hz
+animation sample, scaling); the rest (`ShareSlow`: how far its senses
+trace the puppets, attitudes, health and god mode, level, seat, poise,
+knock-out, look) runs in slices (`TandemNpcs.Slice`, rules
+`npcs::SliceTakes`, `SliceNewPass`, `SliceUrgent`):
+
+- A pass over the NPCs we run every `kSlicePassS` (0.25 s), each frame
+  taking them while its slices took under `kSliceBudgetUs` (2.5 ms,
+  `TandemNative.PerfTickUs`), none on the round's own frame. Behind its
+  pace (done of the pass under its share of 0.25 s: at 30 fps a pass has
+  about five frames between rounds) a frame takes the due ones whatever
+  the budget: the budget stretches, nobody waits past the pass.
+- One gone, handed over, not listed in the last round, dead, detached or
+  whose id is another NPC's body (its record) since the pass began is
+  skipped (looked up by its id, `ArrayContains`
+  in `m_known`); one done this pass already is not done again.
+- Never waits (done in the round, as before): one hit since its last
+  slice (a guest's hit or our V's; a hit in its slice's frame too), one
+  whose detection changed this round, and one new to us while fewer than
+  `kSliceFreshPerRound` (12) new ones went first this round (a partner
+  who joins makes every NPC new at once).
+- The recorder's share (outside a session) does it every round.
+- The perf line counts both (`sliced`, `urgent`) and marks the engine
+  questions wherever they run (netcode.md, Frame cost).
+
+Next (not built): `npc share` itself (6.6 ms median) on frames of its
+own, the 4 Hz states in groups on successive frames, each group at its
+own steady rate (a partial `NpcStates`, `NpcCoder::Encode`).
+
 ## Attitudes
 
 An NPC's attitude to each V is its owner's: a proxy takes the same towards
@@ -630,8 +667,9 @@ quickhack hostility and the combat state read on a guest what they read on
 the owner (`scripts/tandem/Attitudes.reds`, `proto::NpcAttitude`,
 protocol 37).
 
-- **The owner** reads each NPC it shares, four times a second at most
-  (`TandemAttitudes.Say`, from `ShareListed`): `GetAttitudeTowards` to its
+- **The owner** reads each NPC it shares in its slice (four times a
+  second; once a round, 0.1 s, at most: `TandemAttitudes.Say`, from
+  `ShareSlow`): `GetAttitudeTowards` to its
   own V and to each puppet (index i: player i + 1), packed two bits per
   player, 3 for a V not there (`npcs::AttitudeMask`), told when the word
   changes. Whatever turned it (a provoked civilian, a gang on whoever hit

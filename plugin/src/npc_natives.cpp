@@ -123,6 +123,17 @@ struct TandemNpcRules : Red::IScriptable {
     return npcs::Reborn(sameRecord, jumped, fixed);
   }
   static bool WakeDue(float wokeAt, float now) { return npcs::WakeDue(wokeAt, now); }
+  static bool SliceTakes(std::int32_t done, std::int32_t total, float passS, float spentUs,
+                         bool roundFrame) {
+    return npcs::SliceTakes(done, total, passS, spentUs, roundFrame);
+  }
+  static bool SliceNewPass(std::int32_t done, std::int32_t total, float passS) {
+    return npcs::SliceNewPass(done, total, passS);
+  }
+  static bool SliceUrgent(float slicedAt, float lastHitAt, float lastOwnHitAt,
+                          bool detectionChanged, std::int32_t fresh) {
+    return npcs::SliceUrgent(slicedAt, lastHitAt, lastOwnHitAt, detectionChanged, fresh);
+  }
   static bool HealthSay(float health, float sent, std::int32_t protect, std::int32_t sentProtect) {
     return npcs::HealthSay(health, sent, protect, sentProtect);
   }
@@ -374,6 +385,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(Listed);
   RTTI_METHOD(Reborn);
   RTTI_METHOD(WakeDue);
+  RTTI_METHOD(SliceTakes);
+  RTTI_METHOD(SliceNewPass);
+  RTTI_METHOD(SliceUrgent);
   RTTI_METHOD(HealthSay);
   RTTI_METHOD(PoiseSay);
   RTTI_METHOD(Kept);

@@ -10,6 +10,7 @@
 
 #include <doctest/doctest.h>
 
+#include <limits>
 #include <vector>
 
 using namespace tandem;
@@ -383,6 +384,44 @@ TEST_CASE(
   CHECK(npcs::WakeDue(10.0f, 11.5f));
   CHECK_FALSE(npcs::WakeDue(10.0f, 11.4f));
   CHECK_FALSE(npcs::WakeDue(0.0f, 100.0f));
+}
+
+TEST_CASE("npcs: the share's slower part in slices: a budget a frame, a whole pass in 0.25 s") {
+  // Within the budget, ahead of the pace: one more; past the budget: none.
+  CHECK(npcs::SliceTakes(0, 125, 0.0f, 0.0f, false));
+  CHECK(npcs::SliceTakes(10, 125, 0.0f, 2400.0f, false));
+  CHECK_FALSE(npcs::SliceTakes(10, 125, 0.0f, 2600.0f, false));
+  // The round's own frame takes none while the pass keeps its pace.
+  CHECK_FALSE(npcs::SliceTakes(10, 125, 0.0f, 0.0f, true));
+  // Behind the pace (30 fps: 7 frames a pass), the budget stretches: at
+  // 0.125 s, 63 of 125 are due whatever the frame took.
+  CHECK(npcs::SliceTakes(62, 125, 0.125f, 9000.0f, true));
+  CHECK_FALSE(npcs::SliceTakes(63, 125, 0.125f, 9000.0f, false));
+  // Past the pass, everyone left is due; none left, none.
+  CHECK(npcs::SliceTakes(124, 125, 0.4f, 9000.0f, true));
+  CHECK_FALSE(npcs::SliceTakes(125, 125, 0.4f, 0.0f, false));
+  CHECK_FALSE(npcs::SliceTakes(0, 0, 0.0f, 0.0f, false));
+  // A frame with no clock (NaN) keeps to the pace alone.
+  CHECK_FALSE(npcs::SliceTakes(0, 125, 0.0f, std::numeric_limits<float>::quiet_NaN(), false));
+  // A new pass once the last is done and its 0.25 s over; none yet: at once.
+  CHECK(npcs::SliceNewPass(125, 125, 0.25f));
+  CHECK_FALSE(npcs::SliceNewPass(125, 125, 0.2f));
+  CHECK_FALSE(npcs::SliceNewPass(100, 125, 0.4f));
+  CHECK(npcs::SliceNewPass(0, 0, 0.0f));
+  CHECK(npcs::SliceNewPass(10, 125, -3.0f));
+  // Never waits: hit since its slice (a guest's, ours; in its slice's frame
+  // too), detection changed, new while few new went first this round.
+  CHECK(npcs::SliceUrgent(5.0f, 5.1f, 0.0f, false, 0));
+  CHECK(npcs::SliceUrgent(5.0f, 0.0f, 5.1f, false, 0));
+  CHECK(npcs::SliceUrgent(5.0f, 5.0f, 0.0f, false, 0));
+  CHECK(npcs::SliceUrgent(5.0f, 0.0f, 0.0f, true, 0));
+  CHECK_FALSE(npcs::SliceUrgent(5.0f, 4.9f, 4.9f, false, 0));
+  CHECK(npcs::SliceUrgent(0.0f, 0.0f, 0.0f, false, 0));
+  CHECK(npcs::SliceUrgent(0.0f, 0.0f, 0.0f, false, npcs::kSliceFreshPerRound - 1));
+  // The thirteenth new one of a round (a partner joined: 125 new) waits.
+  CHECK_FALSE(npcs::SliceUrgent(0.0f, 0.0f, 0.0f, false, npcs::kSliceFreshPerRound));
+  // ... unless hit first.
+  CHECK(npcs::SliceUrgent(0.0f, 3.0f, 0.0f, false, npcs::kSliceFreshPerRound));
 }
 
 TEST_CASE(
