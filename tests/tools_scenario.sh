@@ -304,6 +304,9 @@ queue=$box/a/compatdata/pfx/drive_c/users/steamuser/AppData/Local/REDEngine/Repo
 owner=$box/tree/.cache/tandem/pilot/a/game.owner
 owned() { mkdir -p "${owner%/*}" && echo "$1 1" >"$owner"; }
 export CRASH_BT_SECONDS=5
+# (Asked before any was ever kept here: nothing to tell, and no failure.)
+[ ! -e "$HOME/.cache/tandem/crash-evidence" ] || { echo 'tools_scenario: crash evidence there too early' && exit 1; }
+none=$(cd "$box/tree" && tools/game.sh crash-dumps "$(date +%s)") && [ -z "$none" ] || { echo "tools_scenario: crash-dumps with none: $none" && exit 1; }
 owned 101
 check hangs "FAIL: command not taken: god on" 'our game is silent: a: process: [0-9]+, .* 0 ticks in 2 s' 'our game is silent: dumps: none' '^  FAILED \('
 rm "$box/a.frozen"

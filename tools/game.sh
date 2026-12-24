@@ -1345,6 +1345,7 @@ dump_folder() { # NAME: where it is kept here
 # Nothing here removes any: a person does, told the size once it is large.
 crash_size() {
   local mb
+  [ -d "$crash_home" ] || return 0
   mb=$(du -sm "$crash_home" 2>/dev/null | cut -f1)
   [ "${mb:-0}" -lt "${CRASH_WARN_MB:-500}" ] ||
     echo "WARNING: $crash_home holds $mb MB in $(find "$crash_home" -mindepth 1 -maxdepth 1 -type d | wc -l) folders: remove those no longer needed"
