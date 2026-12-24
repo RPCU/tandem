@@ -513,6 +513,24 @@ TEST_CASE("puppets: a seat's request, step by step") {
         SeatSettle{kOut, SeatAct::Dismount, kMax + 1, false});
 }
 
+TEST_CASE("puppets: out of its seat, our controller is on its body or it gets a new one") {
+  using puppets::FootAct;
+  using puppets::FootStep;
+  CHECK(FootStep(true, 0.6f, false, true) == FootAct::None);
+  CHECK(FootStep(true, puppets::kFootMost, false, true) == FootAct::Done);
+  // Not yet handed over: nothing for a second. Then once more.
+  CHECK(FootStep(false, 0.9f, false, false) == FootAct::None);
+  CHECK(FootStep(false, 1.f, false, true) == FootAct::HandOver);
+  CHECK(FootStep(false, 1.1f, true, false) == FootAct::None);
+  // Out of our V's view at once, in it a second later at most.
+  CHECK(FootStep(false, puppets::kFootSoon, true, false) == FootAct::Rebuild);
+  CHECK(FootStep(false, puppets::kFootSoon, true, true) == FootAct::None);
+  CHECK(FootStep(false, puppets::kFootMost, true, true) == FootAct::Rebuild);
+  // Lost again at any moment: the same, never "done".
+  CHECK(FootStep(false, 9.f, true, true) == FootAct::Rebuild);
+  static_assert(puppets::kFootMost - puppets::kFootSoon <= 1.f);
+}
+
 TEST_CASE("puppets: the body where its player's word has it, whatever the order") {
   const auto now = Minutes(true);
   MESSAGE("longest away from its word: ", now.longest, " s; new bodies: ", now.rebuilds);

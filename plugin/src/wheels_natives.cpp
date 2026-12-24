@@ -791,6 +791,11 @@ struct TandemPuppetRules : Red::IScriptable {
     return static_cast<std::int32_t>(step.flight) + 4 * static_cast<std::int32_t>(step.act) +
            (step.steady ? 16 : 0) + 32 * step.tries;
   }
+  // puppets::FootStep: 0 nothing, 1 hand our controller over again, 2 build
+  // its body again, 3 it stands, moved by us.
+  static std::int32_t FootStep(bool ours, float since, bool again, bool inView) {
+    return static_cast<std::int32_t>(puppets::FootStep(ours, since, again, inView));
+  }
   static bool SeatPoseLate(std::uint64_t posed, std::uint64_t seatPosed, float since) {
     return puppets::SeatPoseLate(posed, seatPosed, since);
   }
@@ -1284,6 +1289,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
   RTTI_METHOD(KeepsBody);
   RTTI_METHOD(ArrivalDue);
   RTTI_METHOD(SettleSeat);
+  RTTI_METHOD(FootStep);
   RTTI_METHOD(SeatPoseLate);
   RTTI_METHOD(ColliderOff);
   RTTI_METHOD(EnterMove);

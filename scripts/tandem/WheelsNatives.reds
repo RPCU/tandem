@@ -269,6 +269,9 @@ public native class TandemPuppetRules extends IScriptable {
   // take it out, 2 ask for its seat anew, 3 build its body again), + 16 where
   // its word has it for a second, + 32 x the tries so far.
   public static native func SettleSeat(want: Int32, seen: Int32, flight: Int32, since: Float, tries: Int32, rebuilt: Bool) -> Int32
+  // Out of its seat, on foot: 0 nothing, 1 our controller handed over again,
+  // 2 its body built again, 3 it stands, moved by us.
+  public static native func FootStep(ours: Bool, since: Float, again: Bool, inView: Bool) -> Int32
   // Seated from afar: hidden until a pose newer than the seat comes.
   public static native func SeatPoseLate(posed: Uint64, seatPosed: Uint64, since: Float) -> Bool
   // Its collider off (players.md, "Two Vs on one spot"): our V within

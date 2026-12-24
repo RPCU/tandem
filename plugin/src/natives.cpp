@@ -679,6 +679,12 @@ struct TandemNative : Red::IScriptable {
     return engine::AttachController(player, entity);
   }
 
+  // Whose movement controller is on this body: 0 none, 1 ours, 2 + the type of
+  // the game's (engine/hooks.hpp).
+  static std::int32_t BodyDriver(Red::Handle<Red::ent::Entity> entity) {
+    return engine::BodyDriver(entity);
+  }
+
   // The controller asked for this puppet's body to be teleported to where
   // the player is drawn (it could not take it there): once per request.
   static bool TakeSnap(std::uint32_t player) { return Runtime::Get().TakeSnap(player); }
@@ -2787,6 +2793,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(PuppetRoom);
   RTTI_METHOD(WantsController);
   RTTI_METHOD(AttachController);
+  RTTI_METHOD(BodyDriver);
   RTTI_METHOD(RemotePosition);
   RTTI_METHOD(RemoteYaw);
   RTTI_METHOD(RemoteSpeed);

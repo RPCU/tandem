@@ -20,7 +20,7 @@ mark
 await_value seat '~' "^$VEHICLE seat_front_left [0-9]+\$" 5 mounted puppet
 if [ "$played" = 1 ]; then expect 'on foot' 600; else expect 'on foot' 40; fi
 expect 'car left parked' 10
-expect 'movement controller back' 10
+expect 'player [0-9]+: stands on foot, our controller on its body' 15
 query afoot mounted puppet
 expect_value "$afoot" = none
 # The copy its driver sat in can be deleted (it crashed while our Mount

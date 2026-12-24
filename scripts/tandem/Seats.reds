@@ -93,6 +93,8 @@ public abstract class TandemSeats {
       ArrayPush(system.m_leaving, parked);
       puppet.car = none;
     }
+    puppet.footAgain = false;
+    puppet.footAt = !TDBID.IsValid(record) && EntityID.IsDefined(puppet.mountedCar) ? system.Now() : 0.0;
     if !TDBID.IsValid(record) {
       TandemNative.Log(s"player \(puppet.player): on foot");
       return;

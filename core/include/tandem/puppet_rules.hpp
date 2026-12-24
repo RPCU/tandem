@@ -127,6 +127,17 @@ struct SeatSettle {
 };
 SeatSettle SettleSeat(SeatWant want, SeatSeen seen, SeatFlight flight, float since,
                       std::int32_t tries, bool rebuilt);
+// Out of its seat onto its feet: whether our movement controller really is on
+// its body. The game's own may stay on it after a seat (5 partners of 15 stood
+// frozen on foot until they left, seat-exit-ways, 2026-12-24), and one handed
+// over then is dropped without a word. `ours`: the body's one slot holds ours;
+// `since`: seconds it has stood out of any vehicle; `again`: handed over again
+// already; `inView`: our V has it in view. Handed over once more after
+// kFootSeen; a new body (a fallback, said) from kFootSoon on, out of our V's
+// view, at kFootMost whatever our V sees.
+enum class FootAct : std::uint8_t { None = 0, HandOver = 1, Rebuild = 2, Done = 3 };
+inline constexpr float kFootSeen = 1.f, kFootSoon = 1.5f, kFootMost = 2.5f; // s
+FootAct FootStep(bool ours, float since, bool again, bool inView);
 // A puppet seated from afar (its player respawned into a partner's car, took
 // a scene ride's seat) waits hidden for a pose of the seat: that player's
 // game stands in a loading screen and says none, and the last one it said, a

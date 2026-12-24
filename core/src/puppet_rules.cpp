@@ -116,6 +116,18 @@ SeatSettle SettleSeat(SeatWant want, SeatSeen seen, SeatFlight flight, float sin
   return {SeatFlight::None, SeatAct::Reseat, tries, false};
 }
 
+FootAct FootStep(bool ours, float since, bool again, bool inView) {
+  if (ours)
+    return since >= kFootMost ? FootAct::Done : FootAct::None;
+  if (since < kFootSeen)
+    return FootAct::None;
+  if (!again)
+    return FootAct::HandOver;
+  if (since < kFootSoon || (inView && since < kFootMost))
+    return FootAct::None;
+  return FootAct::Rebuild;
+}
+
 bool SeatPoseLate(std::uint64_t posed, std::uint64_t seatPosed, float since) {
   return seatPosed != 0 && posed <= seatPosed + kSeatPoseUs && since < kSeatPoseWait;
 }

@@ -95,6 +95,7 @@ public abstract class TandemPuppetDriving {
       TandemPuppetDriving.Attach(puppet, entities);
     }
     TandemPuppetDriving.KeepBody(system, puppet, entities, mirror);
+    TandemPuppetDriving.OnFoot(system, puppet, entities, mirror);
     // (TakeSnap takes the snap: asked only of a controlled body.)
     if puppet.controlled && TandemNative.TakeSnap(puppet.player) {
       TandemPuppetDriving.SnapPuppet(system, puppet);
@@ -117,10 +118,57 @@ public abstract class TandemPuppetDriving {
     if !IsDefined(body) {
       return;
     }
-    puppet.controlled = TandemNative.AttachController(puppet.player, body);
+    // (Handed over is not on: the game's own, left on the body, keeps it off.)
+    let handed = TandemNative.AttachController(puppet.player, body);
+    let driver = TandemNative.BodyDriver(body);
+    puppet.controlled = handed && driver == 1;
     if puppet.reattachAt > 0.0 {
       puppet.reattachAt = 0.0;
-      TandemNative.Log(s"player \(puppet.player): on foot again, movement controller back (\(puppet.controlled))");
+      TandemNative.Log(s"player \(puppet.player): on foot again, movement controller back (\(puppet.controlled))\(TandemPuppetDriving.DriverText(driver))");
+    }
+  }
+
+  // (the log) Whose controller a body has, when not ours.
+  public static func DriverText(driver: Int32) -> String {
+    return driver == 1 ? "" : driver == 0 ? ", none on its body" : s", the game's own on its body (type \(driver - 2))";
+  }
+
+  // Out of its seat and on foot: watched until our controller is seen on its
+  // body for a while (core puppets::FootStep). The engine leaves its own on
+  // some, which stood frozen until their player left; the script took them for
+  // moved. Handed over once more, then its body is built again. Its stance is
+  // set right too: its mind goes on in a vehicle's.
+  // script logic: gathers what the engine says for the rule and does its answer
+  public static func OnFoot(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, entities: ref<DynamicEntitySystem>, mirror: Bool) -> Void {
+    let body = entities.GetEntity(puppet.id) as NPCPuppet;
+    if puppet.footAt <= 0.0 || mirror || !IsDefined(body) {
+      return;
+    }
+    let game = system.GetGameInstance();
+    let now = system.Now();
+    let busy = IsDefined(system.m_activities) && system.m_activities.Busy(puppet.player);
+    if TandemSeats.Wants(puppet) != 0 || GameInstance.GetMountingFacility(game).IsMountedToAnything(puppet.id) || busy || TandemNative.RemoteLife(puppet.player) != 0 {
+      // Not on its own feet yet, or something else has its body.
+      puppet.footAt = now;
+      return;
+    }
+    if Equals(body.GetStanceStateFromBlackboard(), gamedataNPCStanceState.Vehicle) {
+      puppet.stance = gamedataNPCStanceState.Invalid;
+    }
+    let driver = TandemNative.BodyDriver(body);
+    let act = TandemPuppetRules.FootStep(driver == 1, now - puppet.footAt, puppet.footAgain, TandemSummons.InView(game, body));
+    if act == 1 {
+      puppet.footAgain = true;
+      TandemNative.Log(s"player \(puppet.player): on foot, not moved by our controller\(TandemPuppetDriving.DriverText(driver)): handed over again");
+      puppet.reattachAt = now;
+      TandemPuppetDriving.Attach(puppet, entities);
+    } else if act == 2 {
+      puppet.footAt = 0.0;
+      TandemDegraded.Fallback("seat stuck", s"player \(puppet.player): out of its seat, its body frozen on foot\(TandemPuppetDriving.DriverText(driver)): its body built again");
+      system.AskRebuild(puppet.player);
+    } else if act == 3 {
+      puppet.footAt = 0.0;
+      TandemNative.Log(s"player \(puppet.player): stands on foot, our controller on its body");
     }
   }
 

@@ -12,6 +12,7 @@
 #include <RED4ext/Scripting/Natives/entIComponent.hpp>
 #include <RED4ext/Scripting/Natives/entIPlacedComponent.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <cstring>
 
@@ -197,18 +198,36 @@ bool CheckMovement() {
   return g_movementOn;
 }
 
+namespace {
+RED4ext::move::Component *MoveComponentOf(const RED4ext::Handle<RED4ext::ent::Entity> &entity) {
+  auto *moveClass = RED4ext::CRTTISystem::Get()->GetClass("moveComponent");
+  for (const auto &component : entity->components)
+    if (component && component->GetType()->IsA(moveClass))
+      return reinterpret_cast<RED4ext::move::Component *>(component.instance);
+  return nullptr;
+}
+} // namespace
+
+std::int32_t BodyDriver(const RED4ext::Handle<RED4ext::ent::Entity> &entity) {
+  if (!g_movementOn.load(std::memory_order_relaxed) || !entity)
+    return 1;
+  const auto *move = MoveComponentOf(entity);
+  if (!move)
+    return 1;
+  const auto *head = *reinterpret_cast<ControllerHead *const *>(
+      reinterpret_cast<const std::uint8_t *>(move) + kMoveControllerSlot);
+  if (!head)
+    return 0;
+  return head->type == PuppetController::kType
+             ? 1
+             : 2 + static_cast<std::int32_t>(std::min<std::uint32_t>(head->type, 1000));
+}
+
 bool AttachController(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::Entity> &entity) {
   if (!g_movementOn.load(std::memory_order_relaxed) || !entity)
     return false;
 
-  auto *moveClass = RED4ext::CRTTISystem::Get()->GetClass("moveComponent");
-  RED4ext::move::Component *move = nullptr;
-  for (const auto &component : entity->components) {
-    if (component && component->GetType()->IsA(moveClass)) {
-      move = reinterpret_cast<RED4ext::move::Component *>(component.instance);
-      break;
-    }
-  }
+  auto *move = MoveComponentOf(entity);
   if (!move) {
     log::Warn("puppet {}: no move component, can't drive it", player);
     Degradations::Get().Fallback("puppet not driven",

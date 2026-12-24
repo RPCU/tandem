@@ -57,6 +57,10 @@ public class TandemPuppet {
   // Its body's own mind (TandemSeats.Forget) keeps the mount we took off:
   // said.
   public let mindStays: Bool;
+  // On foot since it got out of a seat, until our controller is seen to move
+  // it (TandemPuppetDriving.OnFoot; 0: not watched); handed over again.
+  public let footAt: Float;
+  public let footAgain: Bool;
   public let seatFlight: Int32;
   public let seatFlightAt: Float;
   public let settleTries: Int32;

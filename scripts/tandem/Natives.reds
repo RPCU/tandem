@@ -423,6 +423,9 @@ public native class TandemNative extends IScriptable {
   public static native func PuppetRoom() -> Int32
   public static native func WantsController(player: Uint32) -> Bool
   public static native func AttachController(player: Uint32, entity: ref<Entity>) -> Bool
+  // Whose movement controller is on this body: 0 none, 1 ours, 2 + the type of
+  // the game's.
+  public static native func BodyDriver(entity: ref<Entity>) -> Int32
   public static native func RemotePosition(player: Uint32) -> Vector4
   public static native func RemoteYaw(player: Uint32) -> Float
   public static native func RemoteSpeed(player: Uint32) -> Float
