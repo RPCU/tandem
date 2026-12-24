@@ -94,6 +94,21 @@ walk main join
 expect "coop: main menu page join: \[Join with $code \(copied\)\]" 5
 walk main more
 walk main settings
+# The arrows step a row here too (another controller than the pause menu's):
+# right then left on the first row, its value as it was after both.
+health() { since | grep -aoE 'coop: main menu page settings: \[Enemy health: x[0-9.]+' | tail -1 | grep -oE '[0-9.]+$'; }
+first=$(health)
+mark
+$game key 106 >/dev/null
+expect 'coop: main menu page settings: \[Enemy health: x' 6
+up=$(health)
+mark
+$game key 105 >/dev/null
+expect 'coop: main menu page settings: \[Enemy health: x' 6
+back=$(health)
+note "main menu, right then left: x$first -> x$up -> x$back"
+expect_value "$up" '>' "$first"
+expect_value "$back" = "$first"
 # Host a game, Continue: that save loads and the session opens.
 mark
 cmd coop menu coop

@@ -59,6 +59,17 @@ for step in "106 1" "105 -1" "32 1" "30 -1"; do
   [ "${now:-}" = "$want" ] || dead_keys="${dead_keys:-} $code"
   health=${now:-$health}
 done
+# An arrow held 2 s steps once, at its release (an instance's own display).
+if [ "${instance:-main}" != main ]; then
+  mark
+  tools/instance.sh xdo "$instance" keydown 114 >/dev/null
+  pause 2 # settle: time-based: the arrow held
+  tools/instance.sh xdo "$instance" keyup 114 >/dev/null
+  pause 1 # settle: the page drawn after the release
+  steps=$(since | grep -ac 'coop: setting enemy_scaling_health changed' || true)
+  note "right held 2 s: $steps step(s), $(since | grep -ac 'menu key: ' || true) key event(s)"
+  [ "$steps" = 1 ] || miss "an arrow held 2 s stepped $steps times, not once"
+fi
 [ -z "${dead_keys:-}" ] || miss "keys that do not step the setting as they should:$dead_keys"
 cmd coop set enemy_scaling_health 0.60
 expect 'coop: setting enemy_scaling_health changed' 10
