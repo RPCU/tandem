@@ -388,18 +388,19 @@ TEST_CASE(
   CHECK_FALSE(npcs::WakeDue(0.0f, 100.0f));
 }
 
-TEST_CASE("npcs: the round over frames: 2.5 ms a frame, every NPC by 0.06 s") {
+TEST_CASE("npcs: the round over frames: 2.5 ms a frame, every NPC by 0.045 s") {
   CHECK(npcs::RoundTakes(0, 125, 0.0f, 0.0f));
   CHECK(npcs::RoundTakes(20, 125, 0.0f, 2400.0f));
   CHECK_FALSE(npcs::RoundTakes(20, 125, 0.0f, 2600.0f));
-  // At 30 fps the second frame (0.033 s) owes 69 of 125 whatever it spent.
-  CHECK(npcs::RoundTakes(68, 125, 0.0333f, 9000.0f));
-  CHECK_FALSE(npcs::RoundTakes(70, 125, 0.0333f, 9000.0f));
-  CHECK(npcs::RoundTakes(124, 125, 0.06f, 9000.0f));
-  // At 15 fps and below, every NPC is due on the round's second frame.
-  for (std::int32_t done = 0; done < 125; ++done)
-    CHECK(npcs::RoundTakes(done, 125, 0.0667f, 1e6f));
+  // At 30 fps the second frame (0.033 s) owes 93 of 125 whatever it spent,
+  // the third all: the next round begins on the fourth, at 0.1 s.
+  CHECK(npcs::RoundTakes(92, 125, 0.0333f, 9000.0f));
+  CHECK_FALSE(npcs::RoundTakes(93, 125, 0.0333f, 9000.0f));
+  CHECK(npcs::RoundTakes(124, 125, 0.045f, 9000.0f));
   CHECK_FALSE(npcs::RoundTakes(125, 125, 0.5f, 0.0f));
+  // At 20 fps and below, every NPC is due on the round's second frame.
+  for (std::int32_t done = 0; done < 125; ++done)
+    CHECK(npcs::RoundTakes(done, 125, 0.05f, 1e6f));
   // The general rule: held, only what the pace owes.
   CHECK_FALSE(npcs::PaceTakes(0, 10, 0.0f, 1.0f, 0.0f, 100.0f, true));
   CHECK(npcs::PaceTakes(0, 10, 0.5f, 1.0f, 0.0f, 100.0f, true));

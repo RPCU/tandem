@@ -259,7 +259,7 @@ bool SliceTakes(std::int32_t done, std::int32_t total, float passS, float spentU
 // while it spent under kRoundBudgetUs, all of them by kRoundPassS after
 // the round began whatever the budget (a frame behind its pace takes the
 // due ones), the rest of the round (Sweep, the states) once all are done.
-inline constexpr float kRoundPassS = 0.06f;
+inline constexpr float kRoundPassS = 0.045f;
 inline constexpr float kRoundBudgetUs = 2500.0f;
 bool RoundTakes(std::int32_t done, std::int32_t total, float sinceS, float spentUs);
 // Both: `done` of `total` by the pace of `periodS` (`sinceS` into it),

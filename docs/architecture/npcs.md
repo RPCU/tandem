@@ -676,17 +676,21 @@ one frame, `npc share` alone took a median 6.6 ms on the host's slow ticks
   later frames only through the checks below; the slices never read it.
 - Its NPCs (`RoundStep`, `RoundOne`, `ShareListed`) on the next frames,
   while that frame spent under `kRoundBudgetUs` (2.5 ms), all of them by
-  `kRoundPassS` (0.06 s) after its first whatever the budget: at 60 fps
-  three or four frames, at 30 fps two (the second, at 0.033 s, owes 69 of
-  125), at 15 fps and below all on the second. The pace wins over the
-  budget: a round never lasts past its 0.06 s and the next frame.
+  `kRoundPassS` (0.045 s) after its first whatever the budget: at 60 fps
+  three frames, at 30 fps two (the second, at 0.033 s, owes 93 of 125), at
+  20 fps and below all on the second. The pace wins over the budget: a
+  round never lasts past its 0.045 s and the next frame, and the next
+  round begins on the frame after its end (0.06 s let a 20 fps host's
+  round end at 0.1 s and the next begin at 0.15 s: under 7 whole lists a
+  second). At 10 fps and below a round takes two frames where it took one.
 - Its end, on the frame its last NPC is done: `HoldBackDue`, `SayBudget`,
   `Sweep`, then one whole `NpcStates`, every listed NPC's place read on
   that frame, one time (a list of several frames' places would teach the
   receivers a wrong pace; groups of a partial list, `NpcCoder::Encode`,
   were not taken: one time a message feeds `NpcVelocities`, and a guest
-  linked with nobody takes whole lists only). The near list between two ends is the last
-  whole round's.
+  linked with nobody takes whole lists only). The near list between two
+  ends is the last whole round's, its next one interval after the end
+  (never on the end's frame: the same places twice).
 - Gone between its first frame and its end (deleted, streamed out,
   detached, dead, handed over, its id on another NPC's body): left out
   where it is met (its body attached, ours in `m_known`, its record), and

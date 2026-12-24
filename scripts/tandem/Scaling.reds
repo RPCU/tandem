@@ -33,11 +33,11 @@ public class TandemScaled {
   public let mods: array<ref<gameStatModifierData>>;
   // The Health multiplier those modifiers put on it (1 or 0: none).
   public let multiplier: Float;
-  // Its weak spots' health modifiers (bosses.md, "Health scaled"): each
-  // spot's entity and the modifier on it.
   // No longer in the list (Forget): an entry kept on its NPC
   // (Npcs.reds TandemNpcKnown.scaled) is looked up again.
   public let dropped: Bool;
+  // Its weak spots' health modifiers (bosses.md, "Health scaled"): each
+  // spot's entity and the modifier on it.
   public let spots: array<EntityID>;
   public let spotMods: array<ref<gameStatModifierData>>;
   // Owner: hostile to a V once (only those are scaled), and the count last said.

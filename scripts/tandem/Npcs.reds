@@ -701,6 +701,8 @@ public class TandemNpcs {
       if this.RoundStep(false) {
         TandemNative.PerfNote(11, 3);
         this.RoundEnd();
+        // The whole list said: the near list's next after its interval.
+        this.m_lastNear = now;
       }
       this.SharePart(27);
     }
@@ -2462,7 +2464,8 @@ public class TandemNpcs {
     ArrayClear(this.m_unlisted);
     let kept: array<EntityID>;
     let riding = this.OnMetro();
-    let count = ArraySize(this.m_shareIds);
+    // Before the round lists any (its count of listed ones so far: none).
+    let count = 0;
     let far = 0;
     for id in this.m_attachedIds {
       let npc = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;

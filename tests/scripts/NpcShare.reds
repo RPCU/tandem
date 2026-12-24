@@ -191,12 +191,12 @@ public abstract class VmStubsNpcShare {
     return !roundFrame && spentUs < 2500.0;
   }
 
-  // npcs::RoundTakes (kRoundPassS 0.06, kRoundBudgetUs 2500).
+  // npcs::RoundTakes (kRoundPassS 0.045, kRoundBudgetUs 2500).
   public static func TandemNpcRules_RoundTakes(done: Int32, total: Int32, sinceS: Float, spentUs: Float) -> Bool {
     if done >= total {
       return false;
     }
-    let pace = MinF(MaxF(sinceS / 0.06, 0.0), 1.0);
+    let pace = MinF(MaxF(sinceS / 0.045, 0.0), 1.0);
     if done < CeilF(Cast<Float>(total) * pace) {
       return true;
     }
@@ -1016,27 +1016,30 @@ public class TandemVmTestNpcShare {
   public static func TestRoundOverFrames() -> Void {
     let npcs = TandemVmTestNpcShare.FiveKnown(9301ul);
     TandemVmSetStr("states", "-");
+    TandemVmSetStr("near", "-");
     TandemVmSetInt("tick step", 3000);
     npcs.VmTestFrame(1.1);
     TandemVmEqualStr(npcs.VmTestRoundOn(), "true 0 of 5", "its first frame: who is around");
     npcs.VmTestFrame(1.1167);
     TandemVmEqualStr(npcs.VmTestRoundOn(), "true 2 of 5", "two by the pace");
     npcs.VmTestFrame(1.1333);
-    TandemVmEqualStr(npcs.VmTestRoundOn(), "true 3 of 5", "one more");
+    TandemVmEqualStr(npcs.VmTestRoundOn(), "true 4 of 5", "two more");
     TandemVmEqualStr(TandemVmGetStr("states"), "-", "nothing said before its end");
+    TandemVmSetStr("near", "-");
     npcs.VmTestFrame(1.15);
-    TandemVmEqualStr(npcs.VmTestRoundOn(), "false 0 of 0", "all by 0.06 s: over");
+    TandemVmEqualStr(npcs.VmTestRoundOn(), "false 0 of 0", "all by 0.045 s: over");
+    TandemVmEqualStr(TandemVmGetStr("near"), "-", "no near list on the frame that said the whole one");
     TandemVmEqualStr(TandemVmGetStr("states"), "1 at 5 detected 0;2 at 6 detected 0;3 at 7 detected 0;4 at 8 detected 0;5 at 9 detected 0;", "one whole list");
     TandemVmSetInt("tick step", 0);
   }
 
-  // At 15 fps (and below) the pace has every NPC due on the round's second
-  // frame: a round never takes more than two.
+  // At 20 fps (and below) the pace has every NPC due on the round's second
+  // frame: the next round begins on the third, 0.1 s after this one.
   public static func TestRoundAtLowFrameRates() -> Void {
     let npcs = TandemVmTestNpcShare.FiveKnown(9311ul);
     TandemVmSetInt("tick step", 3000);
     npcs.VmTestFrame(1.1);
-    npcs.VmTestFrame(1.1667);
+    npcs.VmTestFrame(1.15);
     TandemVmEqualStr(npcs.VmTestRoundOn(), "false 0 of 0", "over on its second frame");
     TandemVmEqualStr(TandemVmGetStr("states"), "1 at 5 detected 0;2 at 6 detected 0;3 at 7 detected 0;4 at 8 detected 0;5 at 9 detected 0;", "every NPC");
     TandemVmSetInt("tick step", 0);
