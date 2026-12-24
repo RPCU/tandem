@@ -697,7 +697,7 @@ struct TandemPresence : Red::IScriptable {
   // The party HUD (presence.hpp): what the partner's entry says
   // (presence::Status: 0 up, 1 down, 2 out, 3 elsewhere, 4 scene, 5 menu,
   // 6 a remote view: `remote`, its Activity's; 7 `silent`: nothing comes
-  // from its game).
+  // from its game; 8 behind a loading screen).
   static std::int32_t Status(std::int32_t life, std::int32_t place, std::int32_t tier,
                              std::int32_t storyFlags, bool paused, std::int32_t flags, bool remote,
                              bool silent) {
@@ -731,7 +731,7 @@ struct TandemPresence : Red::IScriptable {
     return presence::NameplateLookOf(distance, PlatesOf(mode)).scale;
   }
   static float StandingSign(std::int32_t status, float distance) {
-    if (status < 0 || status > static_cast<std::int32_t>(presence::Status::Silent))
+    if (status < 0 || status > static_cast<std::int32_t>(presence::Status::Loading))
       return 0.f;
     return presence::StandingSignOpacity(static_cast<presence::Status>(status), distance);
   }

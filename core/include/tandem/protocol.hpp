@@ -1951,6 +1951,10 @@ struct Crime {                                   // Event channel
 inline constexpr std::uint8_t kPresenceMenu = 1;   // in a full-screen menu (inventory, map…)
 inline constexpr std::uint8_t kPresencePhoto = 2;  // in photo mode
 inline constexpr std::uint8_t kPresenceCombat = 4; // in combat
+// Behind a loading screen (said by its net thread: its scripts stand still).
+// Appended 2026-12-24, no version bump: a game without it says nothing of a
+// loading screen and reads nothing of this bit.
+inline constexpr std::uint8_t kPresenceLoading = 8;
 struct Presence {
   PlayerId player{};
   std::uint32_t revision{};

@@ -591,8 +591,11 @@ struct NetThread::Impl {
       endpoint->SetLocalActivity(*lastActivity);
     if (lastVitals)
       endpoint->SetLocalVitals(*lastVitals);
-    if (lastPresence)
-      endpoint->SetLocalPresence(*lastPresence);
+    // (Through the mark below: a session that begins behind a loading screen.)
+    presence::LoadingMark loadingMark;
+    bool loadingSaid = false;
+    if (const auto presence = loadingMark.Step(lastPresence, false, net::NowUs()))
+      endpoint->SetLocalPresence(*presence);
     if (lastStatusVisuals)
       endpoint->SetLocalStatusVisuals(*lastStatusVisuals);
     // Comms: whom we share tags with, and our waypoint, from the start.
@@ -2178,8 +2181,16 @@ struct NetThread::Impl {
       }
       for (const auto &revive : runtime.TakeLocalRevives())
         endpoint->SendRevive(revive);
-      if (auto presence = PresenceState::Get().TakeLocal()) {
-        lastPresence = *presence;
+      auto ourPresence = PresenceState::Get().TakeLocal();
+      if (ourPresence)
+        lastPresence = *ourPresence;
+      const auto passUs = net::NowUs();
+      if (auto presence =
+              loadingMark.Step(std::move(ourPresence), runtime.LoadingShown(passUs), passUs)) {
+        const bool loading = (presence->flags & proto::kPresenceLoading) != 0;
+        if (loading != std::exchange(loadingSaid, loading))
+          log::Info("our V {} for the others",
+                    loading ? "behind a loading screen" : "out of its loading screen");
         endpoint->SetLocalPresence(*presence);
       }
       for (const auto &cue : PresenceState::Get().TakeLocalCues())

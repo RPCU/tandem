@@ -262,9 +262,27 @@ bool Gate::ShouldSend(std::uint8_t health, std::uint8_t flags, std::uint64_t now
   return send;
 }
 
+std::optional<proto::Presence> LoadingMark::Step(std::optional<proto::Presence> fromGame,
+                                                 bool loading, std::uint64_t nowUs) {
+  if (fromGame)
+    m_last = fromGame;
+  if (!loading)
+    m_sinceUs = 0;
+  else if (m_sinceUs == 0)
+    m_sinceUs = nowUs;
+  const bool say = m_last && loading && nowUs - m_sinceUs >= kLoadingFor;
+  if (say == m_said && !fromGame)
+    return std::nullopt;
+  m_said = say;
+  auto out = m_last;
+  if (out && say)
+    out->flags |= proto::kPresenceLoading;
+  return out;
+}
+
 const char *NameOf(Status status) {
-  constexpr const char *names[] = {"up",    "down", "out",    "elsewhere",
-                                   "scene", "menu", "remote", "silent"};
+  constexpr const char *names[] = {"up",   "down",   "out",    "elsewhere", "scene",
+                                   "menu", "remote", "silent", "loading"};
   return names[static_cast<std::size_t>(status)];
 }
 
@@ -276,6 +294,8 @@ Status StatusOf(proto::Life life, proto::Place place, std::uint8_t tier, std::ui
     return Status::Down;
   if (silent)
     return Status::Silent;
+  if (presenceFlags & proto::kPresenceLoading)
+    return Status::Loading;
   if (place != proto::Place::City ||
       (storyFlags & (proto::kStoryBraindance | proto::kStoryReplacer)))
     return Status::Elsewhere;
@@ -383,7 +403,8 @@ PlateLook NameplateLookOf(float distance, Nameplates mode) {
 }
 
 float StandingSignOpacity(Status status, float distance) {
-  if (status != Status::Menu && status != Status::Remote && status != Status::Silent)
+  if (status != Status::Menu && status != Status::Remote && status != Status::Silent &&
+      status != Status::Loading)
     return 0.f;
   return NameplateOpacity(distance);
 }
