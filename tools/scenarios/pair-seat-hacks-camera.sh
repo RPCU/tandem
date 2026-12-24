@@ -26,6 +26,7 @@ wait "$hacker" || fail "the partner's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-c
 expect_partner 'test query: scan = scanner on, target SurveillanceCamera [0-9]+ [0-9.]+ m, panel open, slowed false, rides true' 5
 expect_partner 'devices: [0-9a-f]+ [A-Za-z]+ changed here .*: asked of the host' 30
 expect 'devices: player [0-9]+ operated [0-9a-f]+' 10
+happened "$(psince | grep -cE 'devices: [0-9a-f]+ [A-Za-z]+ changed here .*: asked of the host' || true)" 'hack of a camera begun from the seat'
 pquery pseat_now mounted player 1
 expect_value "$pseat_now" '~' ' seat_front_left '
 reject 'watchdog: game thread silent'

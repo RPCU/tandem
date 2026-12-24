@@ -75,7 +75,7 @@ public abstract class TandemPuppetDriving {
     if TandemPuppetRules.FollowsCar(EntityID.IsDefined(puppet.car), puppet.car == system.m_wheel) && !system.DrivenByOther(puppet.car, puppet.player) && !system.RolledByWord(puppet.car) {
       let car = TandemTraffic.Body(system.GetGameInstance(), puppet.car);
       if IsDefined(car) {
-        TandemVehicles.Follow(system.GetGameInstance(), car, puppet.player);
+        TandemSeats.FollowCar(system, puppet, car);
       }
     }
   }

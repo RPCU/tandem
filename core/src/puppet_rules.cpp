@@ -115,6 +115,32 @@ float SeatMoveSeconds(float authored) {
   return std::clamp(authored, 1.f, 3.f);
 }
 
+VehicleGo VehicleGoStep(bool holds, bool mounted, float waited, float sinceOut) {
+  if (!holds)
+    return VehicleGo::Goes;
+  if (sinceOut < 0.f)
+    return VehicleGo::LetOut;
+  // Out of the seat, its state machine a frame or two behind: left to it
+  // (LostSeatStep takes over when it stays).
+  if (!mounted && waited < kGoMost)
+    return VehicleGo::Waits;
+  if (sinceOut < kGoOutAgain)
+    return VehicleGo::Waits;
+  return waited < kGoMost ? VehicleGo::LetOut : VehicleGo::LetAgain;
+}
+
+int LostSeatStep(int state, bool gone, float seconds, int done) {
+  constexpr int kNone = 0, kTransition = 4, kScene = 7;
+  constexpr float kFirst = 2.f, kNext = 3.f, kLonger = 10.f;
+  if (state == kNone || done >= 3)
+    return 0;
+  if (state == kScene)
+    return gone && seconds >= kLonger ? 4 : 0;
+  const float first = gone && state != kTransition ? kFirst : kLonger;
+  const float due = first + kNext * static_cast<float>(done);
+  return seconds >= due ? done + 1 : 0;
+}
+
 SeatEnd SeatMoveEnd(bool mounted, bool inSeatSlot, bool inSeatWorkspot, float late) {
   if (mounted && inSeatWorkspot)
     return SeatEnd::Took;

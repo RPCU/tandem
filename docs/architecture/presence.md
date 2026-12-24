@@ -255,7 +255,9 @@ modules, so it follows the game's own signals itself
 (`TandemPartyHud.Layout`, every frame). **Nothing here is measured on
 screen yet**: the places are first picks from the vanilla scripts and the
 HUD as it is played; scenario `hud-layout` screenshots every case for a
-person to check, and `presence hud at X Y` / `call-at X Y` move the two
+person to check (a partner's call, a choice hub and a boss bar drawn by the
+game itself: `test query hud game` says which are up; passed 2026-12-24, the list
+clear of all three), and `presence hud at X Y` / `call-at X Y` move the two
 places without a rebuild.
 
 **Units.** Places and sizes are in the HUD's own units: 3840 x 2160 at
@@ -283,7 +285,7 @@ toggling their root's visibility):
 | --- | --- | --- | --- |
 | health bar, buffs, cyberware cooldowns (`healthbarWidgetGameController`, `inkCooldownGameController`) | top left | the list sits under them (168, 340), right of the strip along the edge where the game holds marks (icons end at 120: `ListLeft`) | fixed: the list starts below them |
 | holocall / audio call portrait (`NewHudPhoneGameController`, `HoloAudioCallLogicController`) | left column, under the health bar | **yes** | while `UI_ComDevice.PhoneCallInformation` is in its `IncomingCall` or `StartCall` phase, or a call between players is drawn with the same widgets (`TandemComms.HolocallUp`, comms.md): the list moves below the portrait (96, 1080) and turns compact |
-| dialogue choice hub (`dialogWidgetGameController`), subtitles | right of centre; bottom centre | no | while `UIInteractions.DialogChoiceHubs` has a hub: compact in place (a conversation needs no arrow or distance) |
+| dialogue choice hub (`dialogWidgetGameController`), subtitles | right of centre; bottom centre | no | while `UIInteractions.DialogChoiceHubs` has a hub, or the widget holds one of ours (`TandemDialogue.HoldsHub`: a host's hub on a guest, a call's choices; the board loses those within a frame): compact in place (a conversation needs no arrow or distance) |
 | boss health bar (`BossHealthBarGameController`) | top centre | no, at any aspect from 16:10 to 32:9 | nothing to yield: logged (its root's visibility), the partners' health stays whole in a boss fight |
 | minimap, wanted level, quest tracker and objectives, district name (`MinimapContainerController`, `WantedBarGameController`, `QuestTrackerGameController`) | top right | no | none |
 | ammo and weapon (`WeaponRosterGameController`), input hints (`InputHintManagerGameController`, ours too) | bottom right | no | none |
@@ -471,7 +473,7 @@ Scenarios (`tools/scenario.sh NAME`), each checking the game's log:
 | `presence-moves` | jump, landing, climb, the blade's swing and its impact |
 | `presence-swim` | into the water, strokes, a dive, back up, out: each heard on the puppet, its water gone with it |
 | `presence-hud` | the entry, health, menu, down, off screen with its arrow, the nameplate; logs the camera's projection |
-| `hud-layout` | screenshots of each case: the list under the health bar, below a holocall (compact), with the boss bar, with the choice hub (compact), the game's HUD hidden, `party_hud = off`; the layout line with its scale. After a call between players, `phone-holocall-ring` asks that the list is back under the health bar, full (not yet run) |
+| `hud-layout` | screenshots of each case: the list under the health bar, below a partner's call in the phone's own window (compact), with the game's choice hub (compact), with a boss's bar, each counted when its widget is on screen (`test query hud game`), the longest name on the list; the game's HUD hidden (forced), `party_hud = off`; the layout line with its scale. After a call between players, `phone-holocall-ring` asks that the list is back under the health bar, full (not yet run) |
 | `hud-linked` | a linked partner's entry with health, its plate the name alone; the link broken from its side: no entry, the plate stays; `nameplates = always`; a vanish takes plate and marker |
 | `nameplate-projection` | the engine's projection places the plate (the carrier found, the slot, the plate in the screen, less than a tenth of the screen's height from our own projection on the same tick); ours on demand, and back. Not yet run |
 | `names-prompt` | the pause menu's Host this game asks for a name while it is V; a bad one asked again; a good one saved, then hosting |

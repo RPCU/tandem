@@ -277,6 +277,11 @@ public native class TandemPuppetRules extends IScriptable {
   public static native func EnterMove(fromFoot: Bool, distance: Float, vehicleSpeed: Float, guarded: Bool) -> Bool
   public static native func ExitMove(sinceHardExit: Float, vehicleSpeed: Float, guarded: Bool) -> Bool
   public static native func SeatMoveSeconds(authored: Float) -> Float
+  // VehicleGoStep: 0 deleted, 1 our V let out first, 2 waits, 3 let out
+  // again and said. LostSeatStep: 0 nothing, 1 the unmounting event, 2 the
+  // state machine ended, 3 the state put back to 0 and said, 4 only said.
+  public static native func VehicleGoStep(holds: Bool, mounted: Bool, waited: Float, sinceOut: Float) -> Int32
+  public static native func LostSeatStep(state: Int32, gone: Bool, seconds: Float, done: Int32) -> Int32
   // After an animated entry, `late` s after its time: 0 kept, 1 waited on
   // (mounted, not in the seat's workspot yet), 2 seated again, 3 kept
   // (mounted in that seat's slot, out of its workspot).

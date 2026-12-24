@@ -144,6 +144,31 @@ SeatMove ExitMove(float sinceHardExit, float vehicleSpeed, bool guarded);
 // seat kept until it ends): the vehicle's authored entry (its data
 // package's Entering + SlideDuration), between 1 and 3 s; 1.5 s unknown.
 float SeatMoveSeconds(float authored);
+
+// ---- our own V in a vehicle that goes ----
+
+// A vehicle of ours to be deleted (scripts/tandem/Aboard.reds). `holds`: our
+// V is in it, or its state machine still is; `mounted`: the engine's own
+// word; `waited`: since the deletion was asked; `sinceOut`: since our V was
+// last let out (< 0: not yet).
+enum class VehicleGo : std::uint8_t {
+  Goes,     // nobody of ours in it: deleted
+  LetOut,   // our V let out first
+  Waits,    // on its way out
+  LetAgain, // still in it past kGoMost: let out again, said; never deleted under it
+};
+inline constexpr float kGoOutAgain = 1.f; // s between two ways out asked
+inline constexpr float kGoMost = 5.f;     // s, then it is said
+VehicleGo VehicleGoStep(bool holds, bool mounted, float waited, float sinceOut);
+
+// Our V in no vehicle while its vehicle state (gamePSMVehicle) says it sits
+// in one, for `seconds`; `done`: the last step taken (0 none). The next: 1
+// the game's own unmounting event, 2 its vehicle state machine ended, 3 the
+// state itself put back to 0, and said as a fallback; 0: nothing yet. `gone`:
+// the vehicle it was in is no more; a vehicle that is still there, or getting
+// in or out (4), is given longer. A scene's seat (7) is the scene's: only
+// said (4), once its vehicle is gone.
+int LostSeatStep(int state, bool gone, float seconds, int done);
 // After an animated entry, `late` seconds after its time was up: kept
 // when the body is mounted in the seat's workspot (Took); mounted but not
 // in it yet, waited on up to kSeatSettle (the entry's own end into the

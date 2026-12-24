@@ -491,6 +491,41 @@ public class TandemPartyHud {
     return StrLen(value) > 0 ? value : "none";
   }
 
+  // (test) One of the game's own widgets: "NAME hidden", or "NAME shown LEFT
+  // TOP RIGHT BOTTOM", its corners as the widget itself places them.
+  public static func GameWidget(name: String, widget: wref<inkWidget>) -> String {
+    // (Faded out is hidden too: the call's portrait goes by its opacity.)
+    if !IsDefined(widget) || !widget.IsVisible() || widget.GetOpacity() <= 0.0 {
+      return name + " hidden";
+    }
+    let from = WidgetUtils.LocalToGlobal(widget, Vector2(0.0, 0.0));
+    let to = WidgetUtils.LocalToGlobal(widget, widget.GetDesiredSize());
+    return s"\(name) shown \(RoundF(from.X)) \(RoundF(from.Y)) \(RoundF(to.X)) \(RoundF(to.Y))";
+  }
+
+  // (test) What the list yields to as the game draws it (`test query hud
+  // game`): the call view, the boss bar, the choice hub, "|" between. Read
+  // from the widgets, never from the signals Layout follows nor what
+  // `presence hud` forces.
+  public static func GameWidgets() -> String {
+    let call: wref<inkWidget> = null;
+    let boss: wref<inkWidget> = null;
+    let choices: wref<inkWidget> = null;
+    let layer = GameInstance.GetInkSystem().GetLayer(n"inkHUDLayer");
+    if IsDefined(layer) {
+      for controller in layer.GetGameControllers() {
+        if IsDefined(controller as NewHudPhoneGameController) {
+          call = (controller as NewHudPhoneGameController).TandemCallView();
+        } else if IsDefined(controller as BossHealthBarGameController) {
+          boss = (controller as BossHealthBarGameController).GetRootWidget();
+        } else if IsDefined(controller as dialogWidgetGameController) {
+          choices = (controller as dialogWidgetGameController).TandemHub();
+        }
+      }
+    }
+    return TandemPartyHud.GameWidget("call", call) + "|" + TandemPartyHud.GameWidget("boss", boss) + "|" + TandemPartyHud.GameWidget("choices", choices);
+  }
+
   // The partner's head is down near its feet (HeadOf).
   public static func LyingNow(game: GameInstance, player: Uint32) -> Bool {
     let presence = TandemPresenceSync.Of(game);
@@ -920,8 +955,15 @@ public class TandemPartyHud {
     return Equals(call.callPhase, questPhoneCallPhase.IncomingCall) || Equals(call.callPhase, questPhoneCallPhase.StartCall);
   }
 
-  // The dialogue choice hub is up (dialogWidgetGameController's blackboard).
+  // The dialogue choice hub is up: dialogWidgetGameController's blackboard, or
+  // one of ours its widget holds, which the board loses at once (the list
+  // stayed full beside it, hud-layout 2026-12-24).
   private func Choices() -> Bool {
+    let story = TandemStorySystem.Get(this.m_game);
+    let dialogue = IsDefined(story) ? story.Dialogue() : null;
+    if IsDefined(dialogue) && dialogue.HoldsHub() {
+      return true;
+    }
     let board = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UIInteractions);
     if !IsDefined(board) {
       return false;
@@ -1961,4 +2003,30 @@ public func TandemStarIcon() -> wref<inkImage> {
 @addMethod(StarController)
 public func TandemIcon() -> wref<inkImage> {
   return inkWidgetRef.Get(this.m_icon) as inkImage;
+}
+
+// (test) The call view on screen (the portrait's), nothing while none is.
+@addMethod(NewHudPhoneGameController)
+public final func TandemCallView() -> wref<inkWidget> {
+  let view = this.m_holoAudioCallLogicController;
+  if !IsDefined(view) || !this.GetRootWidget().IsVisible() || !view.GetRootWidget().IsVisible() {
+    return null;
+  }
+  return view.TandemPortrait();
+}
+
+@addMethod(HoloAudioCallLogicController)
+public final func TandemPortrait() -> wref<inkWidget> {
+  return inkWidgetRef.Get(this.m_AvatarControllerRef);
+}
+
+// (test) The first choice hub on screen, nothing while none is.
+@addMethod(dialogWidgetGameController)
+public final func TandemHub() -> wref<inkWidget> {
+  // (TandemRootVisible, not m_root: null here, Dialogue.reds; read "hidden"
+  // with the hub on screen, hud-layout 2026-12-24.)
+  if !this.TandemRootVisible() || ArraySize(this.m_hubControllers) == 0 || !IsDefined(this.m_hubControllers[0]) {
+    return null;
+  }
+  return this.m_hubControllers[0].GetRootWidget();
 }

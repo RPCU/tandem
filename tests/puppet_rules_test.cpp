@@ -236,3 +236,38 @@ TEST_CASE("puppets: its own arms hidden while an arm cyberware is drawn, shown a
   CHECK(puppets::ArmsStep(false, true, 9.0f, 5.0f) == Arms::Show);
   CHECK(puppets::ArmsStep(false, false, 0.0f, 5.0f) == Arms::Keep);
 }
+
+TEST_CASE("puppets: no vehicle goes under our V: out first, then the vehicle") {
+  using Go = puppets::VehicleGo;
+  CHECK(puppets::VehicleGoStep(false, false, 0.f, -1.f) == Go::Goes);
+  CHECK(puppets::VehicleGoStep(true, true, 0.f, -1.f) == Go::LetOut);
+  CHECK(puppets::VehicleGoStep(true, true, 0.5f, 0.5f) == Go::Waits);
+  CHECK(puppets::VehicleGoStep(true, true, 1.2f, 1.2f) == Go::LetOut); // it did not take
+  // out of the seat, its state machine a moment behind
+  CHECK(puppets::VehicleGoStep(true, false, 2.f, 2.f) == Go::Waits);
+  // however long: never deleted under it
+  CHECK(puppets::VehicleGoStep(true, true, 60.f, 2.f) == Go::LetAgain);
+  CHECK(puppets::VehicleGoStep(true, false, 60.f, 2.f) == Go::LetAgain);
+  CHECK(puppets::VehicleGoStep(true, true, 60.f, 0.2f) == Go::Waits);
+}
+
+TEST_CASE("puppets: our V seated in no vehicle is brought back to its feet, step by step") {
+  for (const int state : {1, 2, 3, 5, 6}) {
+    CHECK(puppets::LostSeatStep(state, true, 1.9f, 0) == 0);
+    CHECK(puppets::LostSeatStep(state, true, 2.f, 0) == 1);
+    CHECK(puppets::LostSeatStep(state, true, 4.9f, 1) == 0);
+    CHECK(puppets::LostSeatStep(state, true, 5.f, 1) == 2);
+    CHECK(puppets::LostSeatStep(state, true, 8.f, 2) == 3);
+    CHECK(puppets::LostSeatStep(state, true, 99.f, 3) == 0);  // said once
+    CHECK(puppets::LostSeatStep(state, false, 9.9f, 0) == 0); // its vehicle is there
+    CHECK(puppets::LostSeatStep(state, false, 10.f, 0) == 1);
+  }
+  CHECK(puppets::LostSeatStep(0, true, 99.f, 0) == 0);
+  // a scene's seat is the scene's: said once its vehicle is gone, no more
+  CHECK(puppets::LostSeatStep(7, false, 99.f, 0) == 0);
+  CHECK(puppets::LostSeatStep(7, true, 9.f, 0) == 0);
+  CHECK(puppets::LostSeatStep(7, true, 10.f, 0) == 4);
+  CHECK(puppets::LostSeatStep(7, true, 99.f, 4) == 0);
+  CHECK(puppets::LostSeatStep(4, true, 9.f, 0) == 0); // getting in or out
+  CHECK(puppets::LostSeatStep(4, true, 10.f, 0) == 1);
+}

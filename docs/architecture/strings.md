@@ -120,6 +120,15 @@ or a choice's `LocKey`), message by message.
 - **French for a player**: worded so that nothing agrees with them ("{1} est
   de nouveau debout", "{1} a quitté le NCART"), never "(e)": a V's body is
   known (`Body`), the person playing it is not.
+- **The game's own French for its own things** (2.51's localisation, base
+  and Phantom Liberty, read 2026-12-24): cyberware "matériel
+  cybernétique", its capacity "cyber-capacité", perks "avantages", the
+  Relic "la Relic", quickhack "piratage rapide", health bar "jauge de
+  santé", weak spot "point faible", street cred "réputation", ripperdoc
+  "charcudoc", braindance "danse sensorielle", gig "contrat"; optics
+  "optiques", eddies, netrunner and scanner as in English. "Revive" is
+  "Ranimer" once in the game: ours says "réanimer" everywhere. Our own
+  word "coop" is feminine: "la coop est désactivée".
 - More languages: one package each, the lint keeps them complete.
 - Not yet checked in game: that Codeware's merge reaches the main menu
   (else the English fallback shows there in every language), and the French
@@ -372,13 +381,13 @@ mods by category), a startup warning, the core feature sentences that
 | `Said-DiffersScriptsTweaks` | {1}'s tandem scripts and tweaks differ from yours: install the whole release again on both games | les scripts et les tweaks tandem de {1} diffèrent des vôtres : réinstallez la version complète sur les deux jeux | Text.reds |
 | `Said-DiffersScripts` | {1}'s tandem scripts differ from yours: install the whole release again on both games | les scripts tandem de {1} diffèrent des vôtres : réinstallez la version complète sur les deux jeux | Text.reds |
 | `Said-DiffersTweaks` | {1}'s tandem tweaks differ from yours: install the whole release again on both games | les tweaks tandem de {1} diffèrent des vôtres : réinstallez la version complète sur les deux jeux | Text.reds |
-| `Said-GameVersion` | This tandem is built for Cyberpunk 2077 patch {1}; this game is version {2}. Co-op is off: install the tandem release made for your game. | Ce tandem est fait pour le patch {1} de Cyberpunk 2077 ; ce jeu est en version {2}. Le coop est désactivé : installez la version de tandem faite pour votre jeu. | Text.reds |
-| `Said-ModMissing` | {1} is not installed. tandem needs {1} {2} or newer. Co-op is off. | {1} n'est pas installé. tandem a besoin de {1} {2} ou plus récent. Le coop est désactivé. | Text.reds |
-| `Said-ModOld` | {1} is too old: tandem needs {2} or newer. Co-op is off. | {1} est trop ancien : tandem a besoin de la version {2} ou plus récente. Le coop est désactivé. | Text.reds |
-| `Said-ScriptsMissing` | tandem's scripts are missing (r6/scripts/tandem): install the whole release again. Co-op is off. | Les scripts de tandem sont absents (r6/scripts/tandem) : réinstallez la version complète. Le coop est désactivé. | Text.reds |
-| `Said-TweaksMissing` | tandem's tweaks are missing (r6/tweaks/tandem): install the whole release again. Co-op is off. | Les tweaks de tandem sont absents (r6/tweaks/tandem) : réinstallez la version complète. Le coop est désactivé. | Text.reds |
-| `Said-ExpansionDisabled` | Phantom Liberty is owned but not installed or not enabled in this game. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Install and enable it. Co-op is off. | Phantom Liberty est possédé mais pas installé ou pas activé dans ce jeu. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et atouts de la Relique qu'un V apporte n'existent qu'avec). Installez-le et activez-le. Le coop est désactivé. | Text.reds |
-| `Said-ExpansionMissing` | This game does not have the Phantom Liberty expansion. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Co-op is off. | Ce jeu n'a pas l'extension Phantom Liberty. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et atouts de la Relique qu'un V apporte n'existent qu'avec). Le coop est désactivé. | Text.reds |
+| `Said-GameVersion` | This tandem is built for Cyberpunk 2077 patch {1}; this game is version {2}. Co-op is off: install the tandem release made for your game. | Ce tandem est fait pour le patch {1} de Cyberpunk 2077 ; ce jeu est en version {2}. La coop est désactivée : installez la version de tandem faite pour votre jeu. | Text.reds |
+| `Said-ModMissing` | {1} is not installed. tandem needs {1} {2} or newer. Co-op is off. | {1} n'est pas installé. tandem a besoin de {1} {2} ou plus récent. La coop est désactivée. | Text.reds |
+| `Said-ModOld` | {1} is too old: tandem needs {2} or newer. Co-op is off. | {1} est trop ancien : tandem a besoin de la version {2} ou plus récente. La coop est désactivée. | Text.reds |
+| `Said-ScriptsMissing` | tandem's scripts are missing (r6/scripts/tandem): install the whole release again. Co-op is off. | Les scripts de tandem sont absents (r6/scripts/tandem) : réinstallez la version complète. La coop est désactivée. | Text.reds |
+| `Said-TweaksMissing` | tandem's tweaks are missing (r6/tweaks/tandem): install the whole release again. Co-op is off. | Les tweaks de tandem sont absents (r6/tweaks/tandem) : réinstallez la version complète. La coop est désactivée. | Text.reds |
+| `Said-ExpansionDisabled` | Phantom Liberty is owned but not installed or not enabled in this game. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Install and enable it. Co-op is off. | Phantom Liberty est possédé mais pas installé ou pas activé dans ce jeu. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et avantages de la Relic qu'un V apporte n'existent qu'avec). Installez-le et activez-le. La coop est désactivée. | Text.reds |
+| `Said-ExpansionMissing` | This game does not have the Phantom Liberty expansion. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Co-op is off. | Ce jeu n'a pas l'extension Phantom Liberty. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et avantages de la Relic qu'un V apporte n'existent qu'avec). La coop est désactivée. | Text.reds |
 | `Reason-ListenPort` | could not listen on UDP port {1} (another program, or another game, has it) | impossible d'écouter sur le port UDP {1} (un autre programme, ou un autre jeu, l'utilise) | Text.reds |
 | `Reason-UnknownHost` | unknown host {1} | hôte inconnu : {1} | Text.reds |
 | `Reason-UnknownRelay` | unknown relay {1} | relais inconnu : {1} | Text.reds |
@@ -527,6 +536,10 @@ in either: `TandemText.Said`, above.
 | `Revive-StayDown` | Stay down | Restez à terre | Revive.reds |
 | `Revive-UpIn` | You are down. Up beside {1} in {2} s | Vous êtes à terre. Debout près de {1} dans {2} s | Revive.reds |
 | `Revive-UpInAny` | You are down. Up beside a partner in {1} s | Vous êtes à terre. Debout près d'un partenaire dans {1} s | Revive.reds |
+| `Revive-UpInHold` | You are down. Up beside {1} in {2} s, or hold the phone key | Vous êtes à terre. Debout près de {1} dans {2} s, ou maintenez la touche du téléphone | Revive.reds |
+| `Revive-UpInAnyHold` | You are down. Up beside a partner in {1} s, or hold the phone key | Vous êtes à terre. Debout près d'un partenaire dans {1} s, ou maintenez la touche du téléphone | Revive.reds |
+| `Revive-HoldUp` | Hold: get up beside {1} | Maintenir : se relever près de {1} | Revive.reds (the game's hint draws the key, a hold as a notch on it alone) |
+| `Revive-HoldUpAny` | Hold: get up beside a partner | Maintenir : se relever près d'un partenaire | Revive.reds |
 | `Revive-Done` | Revived | Réanimation réussie | Revive.reds |
 
 ### Rides and the NCART

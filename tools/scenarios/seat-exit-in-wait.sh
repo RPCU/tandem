@@ -44,6 +44,7 @@ for round in $(seq "$rounds"); do
 done
 [ -n "$hit" ] || fail "not decided: in $rounds rounds the mock player never got out while its puppet was out of its seat"
 staged
+happened 1 "exit while its puppet was out of its seat (round $hit)"
 expect "player $pid: on foot again, movement controller back \(true\)" 10
 query seat mounted puppet
 expect_value "$seat" = none

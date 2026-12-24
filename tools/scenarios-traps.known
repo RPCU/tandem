@@ -6,7 +6,6 @@ hostworld-locker.sh	sleep	pause 2
 hostworld-rejoin-carried.sh	sleep	pause 8
 hostworld-save.sh	sleep	pause 3
 hostworld-saved-home.sh	sleep	pause 12
-hostworld-saved-home.sh	sleep	pause 8
 hostworld-stash.sh	sleep	pause 3
 mods-weather.sh	sleep	pause 16
 npc-path-puppet.sh	sleep	pause 3

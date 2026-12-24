@@ -82,6 +82,10 @@ public class TandemPuppet {
   public let latePoseFrom: Uint64;
   // Its car's body is one we spawned, not a car of the world.
   public let carOurs: Bool;
+  // The vehicle its player's seat said when that copy became its car's
+  // (TandemSeats.CarOfSeat): not the copy's own record, which another game's
+  // stand-in for a mod's vehicle may differ from.
+  public let carRecord: TweakDBID;
   // Getting into or out of a seat the engine's way (TandemSeats.StartEntry,
   // StartExit; vehicles.md, "Getting in and out"): until when (0: none), in
   // which car and seat, out or in; whether the seat it is due was asked for
@@ -217,6 +221,14 @@ public class TandemSystem extends ScriptableSystem {
   // Bodies to delete once they exist (Entities.reds).
   private let m_deleting: array<ref<TandemDeleting>>;
   private let m_deletingSaid: Bool;
+  // Our own V's vehicle (Aboard.reds): the last it was in and its seat, one
+  // whose deletion was put off for it; since when it sits in none, and the
+  // steps taken.
+  public let m_aboardIn: EntityID;
+  public let m_aboardSlot: MountingSlotId;
+  public let m_aboardGoes: EntityID;
+  public let m_aboardLostAt: Float;
+  public let m_aboardLostSteps: Int32;
   public let m_rideCar: EntityID;
   public let m_rideSlot: CName;
   // (test) "ride npc": the NPC to seat in our vehicle once it exists.
@@ -710,6 +722,7 @@ public class TandemSystem extends ScriptableSystem {
     this.m_attached = false;
     // The world goes, and Codeware's bodies with it.
     ArrayClear(this.m_deleting);
+    TandemAboard.Forget(this);
     TandemWheels.ForgetDisposals();
     this.m_tickGen += 1;
     if IsDefined(this.m_saves) {
@@ -1761,6 +1774,7 @@ public class TandemSystem extends ScriptableSystem {
     // What the world streamed in and out since, session or not (queued by
     // wraps that may run on job threads: StreamingNatives.reds).
     this.DrainStreamed();
+    TandemAboard.Tick(this);
     this.TickDeleting();
     if this.m_askedWatched {
       this.BodiesWaiting();
@@ -3409,10 +3423,12 @@ public class TandemSystem extends ScriptableSystem {
     // after). The new body is seated in it as soon as it is dressed.
     let none = EntityID.FromHash(0ul);
     let keptCar = EntityID.FromHash(0ul);
+    let keptRecord = TDBID.None();
     for old in this.m_puppets {
       if old.player == player && EntityID.IsDefined(old.car) && TandemNative.RemoteSeatOwner(player) == player
         && TDBID.IsValid(TandemNative.RemoteSeatVehicle(player)) {
         keptCar = old.car;
+        keptRecord = old.carRecord;
         old.car = none;
       }
     }
@@ -3473,7 +3489,10 @@ public class TandemSystem extends ScriptableSystem {
     puppet.id = id;
     puppet.record = record;
     puppet.body = body;
+    // (In another by now: left alone until the new body is dressed, then
+    // parked, TandemSeats.Reseat.)
     puppet.car = keptCar;
+    puppet.carRecord = keptRecord;
     puppet.again = again;
     puppet.carOurs = GameInstance.GetDynamicEntitySystem().IsManaged(keptCar);
     if EntityID.IsDefined(keptCar) {
@@ -4353,7 +4372,9 @@ public class TandemSystem extends ScriptableSystem {
     let now = this.Now();
     let kept: array<ref<TandemDeleting>>;
     for deleting in this.m_deleting {
-      if !entities.IsManaged(deleting.id) {
+      if entities.IsManaged(deleting.id) && !TandemAboard.MayGo(this, deleting) {
+        ArrayPush(kept, deleting);
+      } else if !entities.IsManaged(deleting.id) {
         TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(deleting.id)) never came (no stub)");
       } else if entities.IsSpawned(deleting.id) && TandemEntities.DeleteGated(deleting.id) {
         TandemNative.LogDebug(s"entities: vehicle \(EntityID.ToDebugString(deleting.id)) handed to the gated deletion \(now - deleting.since) s after it was asked");
