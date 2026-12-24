@@ -403,9 +403,17 @@ TEST_CASE("referee: a frozen driver's car says its last state again, whole") {
   stood.Received(1, still, kSecond);
   stood.Received(1, still, kSecond + 300'000);
   CHECK(Rules(stood) == std::vector<std::string>{"oneshot.seq-repeated"});
+  // Up to 2 s after the freeze began, and a link's delay: one said on and on
+  // (a save's load, 13 s of it) is a repeat like any other.
+  guest.Received(1, car, kSecond + 2'400'000);
+  CHECK(Rules(guest).empty());
+  auto load = Guest();
+  load.Received(1, car, kSecond);
+  load.Received(1, car, kSecond + 2'600'000);
+  CHECK(Rules(load) == std::vector<std::string>{"oneshot.seq-repeated"});
   // The same number on another state is a repeat like any other.
   car.position.x = 3.f;
-  guest.Received(1, car, kSecond + 400'000);
+  guest.Received(1, car, kSecond + 2'450'000);
   CHECK(Rules(guest) == std::vector<std::string>{"oneshot.seq-repeated"});
 }
 

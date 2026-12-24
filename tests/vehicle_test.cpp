@@ -4,6 +4,8 @@
 #include "tandem/pose.hpp"
 #include "tandem/vehicle.hpp"
 
+#include "ports.hpp"
+
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -1119,6 +1121,15 @@ TEST_CASE("a game frozen while its car moves says so: when") {
   CHECK_FALSE(watch.Due(kTick + kAfter + 20'000, kTick)); // 20 times a second
   CHECK(watch.Due(kTick + kAfter + netcode::FrozenWatch::kEveryUs, kTick));
   CHECK_FALSE(watch.Due(kTick + 1'000'000, kTick + 990'000)); // ticking again
+  // For 2 s in all, however long the freeze: heard once is enough.
+  int said = 0;
+  for (std::uint64_t now = kTick; now < kTick + 20'000'000; now += 1'000)
+    if (watch.Due(now, kTick)) {
+      ++said;
+      CHECK(now < kTick + netcode::FrozenWatch::kForUs);
+    }
+  CHECK(said > 30);
+  CHECK(said < 40);
   watch.Out();
   CHECK_FALSE(watch.Due(kTick + 3'000'000, kTick)); // our V left it at speed
 }
@@ -1145,6 +1156,7 @@ TEST_CASE("a frozen game's last car state, said again, reaches the others as it 
   turn(20);
   CHECK(heard.empty());
   auto car = At(0, 0, 5.f, 12.f);
+  host->SetLocalSeat({.vehicle = 7, .seat = 8});
   host->SendLocalVehicle(car);
   turn(20);
   REQUIRE(heard.size() == 1);
@@ -1162,6 +1174,141 @@ TEST_CASE("a frozen game's last car state, said again, reaches the others as it 
   CHECK_FALSE(track.Push(heard[0]).frozen);
   CHECK(track.Push(heard[1]).frozen);
   CHECK_FALSE(track.Push(heard[1]).frozen); // said once
+}
+
+namespace {
+// Two endpoints on a clock of their own: a host at the wheel at 12 m/s for a
+// second, its net thread as the plugin's (FrozenWatch, then the endpoint),
+// its game then frozen; what its guest hears of the car meanwhile.
+struct ThreadClock : net::ClockSource {
+  std::uint64_t now = net::PeekNowUs();
+  ThreadClock() { net::SetThreadClock(this); }
+  ~ThreadClock() override { net::SetThreadClock(nullptr); }
+  std::uint64_t Now() override { return now; }
+  std::uint64_t Peek() override { return now; }
+};
+struct FrozenDrive {
+  enum class How { Driving, LeftIt, LoadsASave };
+  int states{}, repeats{};  // heard before the freeze; said again in it
+  std::uint64_t oldestUs{}; // how old the last repeat came
+  int known{};              // times the copy was told of a freeze
+  bool newStream{};         // the drive after it: put, not gone on
+};
+FrozenDrive DriveAndFreeze(FrozenDrive::How how, double seconds) {
+  using How = FrozenDrive::How;
+  FrozenDrive out;
+  ThreadClock clock;
+  std::string error;
+  const auto port = test::NextPort();
+  auto host = Endpoint::Host({"host"}, port, error);
+  REQUIRE_MESSAGE(host, error);
+  auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error);
+  REQUIRE_MESSAGE(guest, error);
+  sync::VehicleTrack track;
+  std::uint32_t newest = 0;
+  bool frozen = false;
+  const auto pass = [&] {
+    clock.now += 5'000;
+    host->Update(std::chrono::milliseconds(0));
+    for (const auto &event : guest->Update(std::chrono::milliseconds(1)))
+      if (const auto *car = std::get_if<events::RemoteVehicle>(&event)) {
+        if (frozen && car->vehicle.seq == newest) {
+          ++out.repeats;
+          out.oldestUs = std::max(out.oldestUs, clock.now - car->vehicle.timeUs);
+        } else {
+          ++out.states;
+        }
+        newest = car->vehicle.seq;
+        const auto pushed = track.Push(car->vehicle);
+        out.known += pushed.frozen;
+        out.newStream |= pushed.restart != sync::VehicleTrack::Restart::None;
+      }
+  };
+  for (int i = 0; i < 2'000 && !guest->IsJoined(); ++i)
+    pass();
+  REQUIRE(guest->IsJoined());
+
+  netcode::FrozenWatch watch;
+  float x = 0.f;
+  std::uint64_t tick = clock.now;
+  const auto drive = [&](int ticks) {
+    for (int i = 0; i < ticks; ++i) {
+      tick = clock.now;
+      const auto car = At(0, 0, x += 0.36f, 12.f);
+      host->SendLocalVehicle(car);
+      watch.Said(car);
+      for (int n = 0; n < 6; ++n)
+        pass();
+    }
+  };
+  host->SetLocalSeat({.vehicle = 7, .seat = 8});
+  drive(33);
+  REQUIRE(out.states > 25);
+  if (how == How::LeftIt) {
+    // Out of it as it rolls; its last state was read in that very tick.
+    host->SetLocalSeat({});
+    watch.Out();
+    const auto rolling = At(0, 0, x += 0.36f, 12.f);
+    host->SendLocalVehicle(rolling);
+    watch.Said(rolling);
+    for (int n = 0; n < 200; ++n) { // a second on foot, its game running
+      tick = clock.now;
+      pass();
+    }
+  }
+  frozen = true;
+  for (const auto until = clock.now + static_cast<std::uint64_t>(seconds * 1e6);
+       clock.now < until;) {
+    if (watch.Due(net::NowUs(), tick))
+      host->RepeatLocalVehicle();
+    pass();
+  }
+  if (how == How::LoadsASave) {
+    // The loaded world: nothing of the old one's car is said any more, by
+    // whoever asks, until our V sits in one again.
+    const int before = out.repeats;
+    host->OurWorldAnew();
+    host->RepeatLocalVehicle();
+    host->SetLocalSeat({});
+    host->RepeatLocalVehicle();
+    for (int n = 0; n < 40; ++n)
+      pass();
+    CHECK(out.repeats == before);
+  }
+  frozen = false;
+  if (how == How::Driving) {
+    drive(10);
+    CHECK(out.states > 35);
+  }
+  return out;
+}
+} // namespace
+
+// (The referee every test runs under refuses a repeat past kLatestUs and a
+// state 3 s behind the clock: tests/main.cpp.)
+TEST_CASE("a freeze of 3 and of 8 s: the car's repeats end after 2 s, the drive goes on") {
+  for (const double seconds : {3.0, 8.0}) {
+    CAPTURE(seconds);
+    const auto got = DriveAndFreeze(FrozenDrive::How::Driving, seconds);
+    CHECK(got.repeats > 20);
+    CHECK(got.oldestUs < 2'300'000);
+    CHECK(got.known == 1);
+    CHECK_FALSE(got.newStream);
+  }
+}
+
+TEST_CASE("a save loaded for 13 s at the wheel: its car is not said for the whole of it") {
+  // session-load-busy, rc-041f, 2026-12-24.
+  const auto got = DriveAndFreeze(FrozenDrive::How::LoadsASave, 13.0);
+  CHECK(got.repeats > 20); // (its first moment is a freeze like any other)
+  CHECK(got.oldestUs < 2'300'000);
+  CHECK(got.known == 1);
+}
+
+TEST_CASE("a freeze or a load on foot, the car left a second ago: nothing is said of it") {
+  const auto got = DriveAndFreeze(FrozenDrive::How::LeftIt, 13.0);
+  CHECK(got.repeats == 0);
+  CHECK(got.known == 0);
 }
 
 namespace {
@@ -1189,7 +1336,8 @@ Rode Ride(float speed, float gapS, bool frozen, bool told) {
     if (frozen && !done && t >= 5'000'000) {
       done = true;
       step = gapUs;
-      for (auto again = netcode::FrozenWatch::kAfterUs; told && again < gapUs;
+      for (auto again = netcode::FrozenWatch::kAfterUs;
+           told && again < std::min(gapUs, netcode::FrozenWatch::kForUs);
            again += netcode::FrozenWatch::kEveryUs)
         sent.emplace_back(t + again + 30'000, sent.back().second);
     }
@@ -1233,6 +1381,60 @@ TEST_CASE("a frozen driver's car brakes and goes on with it, never put, however 
     }
 }
 
+TEST_CASE(
+    "a frozen driver's car stays braked once its last repeat is past, the first ones lost too") {
+  // Frozen from 3 s on, for good; its repeats end at 2 s, and only those from
+  // `from` on arrive (a burst of loss).
+  using Track = sync::VehicleTrack;
+  using Watch = netcode::FrozenWatch;
+  constexpr std::uint64_t kFroze = 3'000'000;
+  for (const float speed : {5.f, 12.f, 25.f, 40.f})
+    for (const std::uint64_t from : {std::uint64_t{0}, std::uint64_t{800'000},
+                                     std::uint64_t{1'400'000}, Watch::kForUs - Watch::kEveryUs}) {
+      CAPTURE(speed);
+      CAPTURE(from);
+      Track track;
+      std::vector<std::pair<std::uint64_t, proto::VehicleState>> sent;
+      std::uint32_t seq = 0;
+      std::uint64_t t = 1'000'000;
+      for (; t < kFroze; t += 33'333)
+        sent.emplace_back(t + 30'000, At(++seq, t, speed * static_cast<float>(t) / 1e6f, speed));
+      const auto last = sent.back().second;
+      for (auto again = Watch::kAfterUs; again < Watch::kForUs; again += Watch::kEveryUs)
+        if (again >= from)
+          sent.emplace_back(last.timeUs + again + 30'000, last);
+      const auto known = last.timeUs + std::max(from, Watch::kAfterUs) + 30'000;
+      std::size_t heard = 0;
+      std::optional<double> lastX, lastSpeed, stood;
+      double worst = 0;
+      for (std::uint64_t now = 2'000'000; now < 20'000'000; now += 16'667) {
+        for (; heard < sent.size() && sent[heard].first <= now; ++heard)
+          track.Push(sent[heard].second);
+        const auto view = track.Draw(now, now - 100'000, 1.f / 60.f);
+        if (lastX) {
+          const double drawn = (view.position.x - *lastX) * 60.0;
+          if (lastSpeed) {
+            worst = std::max(worst, std::abs(drawn - *lastSpeed));
+            // Told, it brakes: never on at speed again, never back.
+            if (now > known + 100'000)
+              CHECK(drawn < *lastSpeed + 0.05);
+            CHECK(drawn > -0.05);
+          }
+          lastSpeed = drawn;
+        }
+        lastX = view.position.x;
+        // Standing by the time braking takes, and there from then on.
+        if (now > known + 100'000 + static_cast<std::uint64_t>(speed / Track::kFrozenAccel * 1e6f) +
+                      300'000) {
+          if (!stood)
+            stood = view.position.x;
+          CHECK(view.position.x == doctest::Approx(*stood).epsilon(0.0001));
+        }
+      }
+      CHECK(worst < 0.5);
+    }
+}
+
 TEST_CASE("a pause menu stops every game: the ride goes on as if it had not") {
   // The driver opens it at 25 m/s; ours stops 60 ms later (the word's way)
   // and draws nothing; the driver's plays again `ours` ms before or after us.
@@ -1251,7 +1453,8 @@ TEST_CASE("a pause menu stops every game: the ride goes on as if it had not") {
         sent.emplace_back(t + 20'000, At(++seq, t, x, 25.f));
         std::uint64_t step = 33'333;
         if (t < kStop && t + step >= kStop) {
-          for (auto again = netcode::FrozenWatch::kAfterUs; again < pauseUs;
+          for (auto again = netcode::FrozenWatch::kAfterUs;
+               again < std::min(pauseUs, netcode::FrozenWatch::kForUs);
                again += netcode::FrozenWatch::kEveryUs)
             sent.emplace_back(t + again + 20'000, sent.back().second);
           step += pauseUs;

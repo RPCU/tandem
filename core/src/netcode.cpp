@@ -255,7 +255,8 @@ void FrozenWatch::Said(const proto::VehicleState &state) {
 }
 
 bool FrozenWatch::Due(std::uint64_t nowUs, std::uint64_t tickUs) {
-  if (!m_moving || tickUs == 0 || nowUs < tickUs + kAfterUs || nowUs < m_lastUs + kEveryUs)
+  if (!m_moving || tickUs == 0 || nowUs < tickUs + kAfterUs || nowUs >= tickUs + kForUs ||
+      nowUs < m_lastUs + kEveryUs)
     return false;
   m_lastUs = nowUs;
   return true;
