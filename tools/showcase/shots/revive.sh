@@ -40,14 +40,24 @@ mark
 pmark
 rec_start ours partner # (the sixth cut: both views of the same moment, synced by their sound)
 pause 0.6
-# Rook on its way before Nova falls (never a statue waiting).
-(pwalk "$stand" jog) &
+# Rook on its way before Nova falls (never a statue waiting): straight
+# along the street by the stick (take 2: the navmesh had no walk there).
+read -r sx sy _ <<<"$stand"
+read -r nx ny _ <<<"$nova"
+approach=$(
+  pilot_file rook-approach <<P
+limit 14
+walk $sx $sy within 1.0 pace jog timeout 10
+face $nx $ny tolerance 10 timeout 2
+P
+)
+pilot_bg partner "$approach"
 walk=$!
 pause 0.7
 cmd revive down
 expect 'revive: our V is down \(revivable\)' 10
 expect_partner 'revive: [^ ]+ is down' 10
-wait "$walk" || fail "Rook did not reach Nova (its walk, pilot-partner-walk-*.log)"
+wait "$walk" || fail "Rook did not reach Nova (pilot-partner-rook-approach.log)"
 pcmd prompts press
 expect_partner 'prompts: revive pressed on [^ ]+: the game.s choice event' 5
 expect_partner 'revive: our V kneels at the revive' 5
