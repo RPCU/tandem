@@ -436,6 +436,11 @@ TEST_CASE("a drive's copy: stamped when read, drawn smoothly, never a jolt") {
     CHECK(a.accelMax < kMostAccel);
     CHECK(a.accelMax < s.accelMax);
     CHECK(a.calmErrMax < 0.5);
+    // Facing as the car does (measured here from the start, and never
+    // checked: a copy that always faced north passed, 2026-12-24).
+    CHECK(b.turnErrRms < 0.004);
+    CHECK(s.turnErrRms < 0.004);
+    CHECK(a.turnErrRms < 0.02);
   }
 }
 
@@ -460,6 +465,7 @@ TEST_CASE("a hitch of the driver's game: the copy eases, no jump (ride pass 2026
   CHECK(a.accelMax < kOneG);
   CHECK(a.posErrMax < 8.0); // eased along the road, never put back
   CHECK(a.calmErrMax < 0.1);
+  CHECK(a.turnErrRms < 0.001);
 }
 
 TEST_CASE("a car that hits a wall: its copy stops, scrapes on or rolls back with it") {

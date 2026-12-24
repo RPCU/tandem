@@ -692,6 +692,59 @@ TEST_CASE("home: after a load the record is given to its V, then saved") {
   CHECK(lost.Tick({.now = 4 + kHomeSavedBy, .playing = true}) == HomeAction::SaveFailed);
 }
 
+// The game's clock is minutes old at least when a world loads, and a world
+// loads more than once a run.
+TEST_CASE("home: each load, and each wait, counts from its own start") {
+  Home home;
+  home.Loaded(1000);
+  const auto give = [&](double from) {
+    HomeInput in{.now = from, .pending = true, .matches = true, .playing = true};
+    CHECK(home.Tick(in) == HomeAction::None);
+    in.now = from + kHomeSettle;
+    CHECK(home.Tick(in) == HomeAction::Give);
+    // Giving took 3 minutes (a big stash): the save's waits start after it.
+    CHECK(home.Tick({.now = from + 200, .playing = true, .given = true}) == HomeAction::None);
+  };
+  give(1000);
+  // In a fight: asked again until kHomeSaveBy, then the player is told, once.
+  CHECK(home.Tick({.now = 1200 + kHomeSaveBy - 1, .playing = true, .blocked = true}) ==
+        HomeAction::None);
+  CHECK(home.Tick({.now = 1200 + kHomeSaveBy, .playing = true, .blocked = true}) ==
+        HomeAction::SaveFailed);
+  CHECK(home.Step() == HomeStep::Idle);
+  CHECK(home.Tick({.now = 1200 + kHomeSaveBy + 1, .playing = true}) == HomeAction::None);
+
+  // Loaded again: given again (its record still waits), the save asked anew
+  // and waited for from there.
+  home.Loaded(2000);
+  give(2000);
+  CHECK(home.Tick({.now = 2201, .playing = true}) == HomeAction::Save);
+  CHECK(home.Tick({.now = 2201 + kHomeSavedBy - 1, .playing = true}) == HomeAction::None);
+  CHECK(home.Tick({.now = 2201 + kHomeSavedBy, .playing = true}) == HomeAction::SaveFailed);
+  CHECK(home.Step() == HomeStep::Idle);
+  home.Loaded(3000);
+  give(3000);
+  CHECK(home.Tick({.now = 3201, .playing = true}) == HomeAction::Save);
+
+  // Another V's record: held after kHomeHeldAfter of play, not at once.
+  Home other;
+  other.Loaded(1000);
+  CHECK(other.Tick({.now = 1000, .pending = true, .playing = true}) == HomeAction::None);
+  CHECK(other.Tick({.now = 1000 + kHomeHeldAfter - 1, .pending = true, .playing = true}) ==
+        HomeAction::None);
+  CHECK(other.Tick({.now = 1000 + kHomeHeldAfter, .pending = true, .playing = true}) ==
+        HomeAction::Held);
+
+  // A join's save has kHomeSavedBy from the join.
+  Home join;
+  CHECK(join.Tick({.now = 1000, .session = true}) == HomeAction::JoinSave);
+  CHECK(join.Tick({.now = 1000 + kHomeSavedBy - 1, .session = true}) == HomeAction::None);
+  CHECK(join.Tick({.now = 1000 + kHomeSavedBy, .session = true}) == HomeAction::NoOverlay);
+  CHECK(join.Tick({.now = 1100, .session = false}) == HomeAction::None);
+  CHECK(join.Step() == HomeStep::Idle);
+  CHECK(join.Tick({.now = 1200, .session = true}) == HomeAction::JoinSave);
+}
+
 // ---- Save progression (docs/architecture/progression.md) ----
 
 TEST_CASE("v record: version 4 names its game; older ones read, never by a stamp") {
