@@ -96,6 +96,8 @@ public class TandemComms {
   // (PhoneReject held), done on the tick.
   private let m_holocall: ref<TandemHolocall>;
   private let m_hangUp: Bool;
+  // The ping key's hint, once (Tips.reds).
+  private let m_tip: ref<TandemPingTip>;
   // Our team target (none: no hash), and when we last looked at it.
   public let m_ownTarget: EntityID;
   private let m_ownTargetSeen: Float;
@@ -322,6 +324,8 @@ public class TandemComms {
     this.m_system = system;
     this.m_holocall = new TandemHolocall();
     this.m_holocall.Start(game);
+    this.m_tip = new TandemPingTip();
+    this.m_tip.Start(game);
     let player = GetPlayer(game);
     if IsDefined(player) && !this.m_listening {
       player.RegisterInputListener(this, n"TagButton");
@@ -336,6 +340,9 @@ public class TandemComms {
       player.UnregisterInputListener(this, n"TagButton");
     }
     this.m_listening = false;
+    if IsDefined(this.m_tip) {
+      this.m_tip.Stop();
+    }
     this.HideOffer();
     if IsDefined(this.m_holocall) {
       this.m_holocall.Stop();
@@ -388,6 +395,9 @@ public class TandemComms {
     }
     this.m_holocall.Tick(now, this.CallUp());
     this.UpdateKeys();
+    if IsDefined(this.m_tip) && IsDefined(this.m_system) {
+      this.m_tip.Tick(now, this.m_system.PuppetPlayers(), this.m_offerFrom != 0u || TandemComms.HolocallUp(this.m_game));
+    }
   }
 
   // The call's own button: our call taken back, or the link broken.
@@ -472,6 +482,9 @@ public class TandemComms {
       return false;
     }
     this.PingLookAt();
+    if IsDefined(this.m_tip) {
+      this.m_tip.Pressed();
+    }
     return false;
   }
 

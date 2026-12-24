@@ -34,6 +34,15 @@ recommendation below as built, and no text chat (6).
    native replicated system. To check in game: that `TagButton` reaches a
    listener outside focus mode on keyboard and pad, and what else the pad's
    binding does there (§13.39).
+   **Its hint, once** (2026-12-24, not run in game; scenario `ping-tip`): the
+   key does nothing in single player, so nobody finds it alone. The first
+   quiet moment beside a partner (3 s with no fight, scene, screen or call,
+   a partner up within 30 m) the game's own input hint shows it with the
+   player's binding for 12 s, "Mark what you look at for your partners"
+   (`Tips.reds`, core `comms::TipStep`). A fight takes it off and it comes
+   back later; shown to its end, or the key pressed, it is seen for good:
+   `ping_tip = off` in `tandem.ini`, never the save. The test roles have it
+   off (`tools/game.sh role`).
 2. **The link: automatic in a co-op pair, with a setting** (decided).
    `tandem.ini` `link = auto` (default): every partner is linked from the
    start, until either side breaks it; `ask`: a link starts on a request

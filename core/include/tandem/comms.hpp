@@ -325,6 +325,19 @@ private:
   std::map<Key, std::uint64_t> m_lastAction;
 };
 
+// ---- The ping key's hint, once (Tips.reds) ----
+
+// Nobody finds the key alone. Shown the first quiet moment beside a partner
+// (kTipReach, kTipCalm s of calm), for kTipFor s; pressed or shown to its
+// end, it is seen for good. Something louder (a fight, a scene) takes it off
+// and it comes back at the next quiet moment.
+inline constexpr float kTipReach = 30.f, kTipCalm = 3.f, kTipFor = 12.f;
+enum class Tip : std::uint8_t { Keep = 0, Show = 1, Hide = 2, Seen = 3 };
+// `owed`: not seen yet, pings on; `calm`: no fight, scene, menu or offer, a
+// partner up within kTipReach; `pressed`: the key, since the last ask;
+// `since`: when it showed, or when the calm began.
+Tip TipStep(bool owed, bool shown, bool calm, bool pressed, float now, float since);
+
 // A waypoint worth sending again: another kind, or moved more than 1 m.
 bool Moved(const proto::Waypoint &a, const proto::Waypoint &b);
 // ---- The phone's call to a partner, a link's change (Comms.reds acts on
