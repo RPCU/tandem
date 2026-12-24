@@ -25,7 +25,11 @@ jobs:
       - run: cmake --preset linux && cmake --build --preset linux --target tandem-tests tandem-peer
       - run: .github/red.sh now
       - run: |
+          sed -i 's/kQuickTries = 3;/kQuickTries = 60000;/' core/src/session.cpp
+          cmake --build --preset linux --target tandem-tests
+          .github/red.sh nobrake
+          git checkout core
+      - run: |
           git apply -R .github/port.patch
-          git diff | cat
           cmake --build --preset linux --target tandem-tests tandem-peer
           .github/red.sh old
