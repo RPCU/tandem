@@ -59,6 +59,9 @@ public class TandemPuppet {
   // Until when its car's body waits for the street car it got into to be
   // said taken (TandemSeats.OwnCar; 0: not waiting).
   public let adoptUntil: Float;
+  // Since when its car's copy, found, has no place yet or, gone, is waited
+  // for (TandemSeats.WaitedOut, CopyGone; 0: not waiting).
+  public let copyWaitAt: Float;
   // Getting into or out of a seat the engine's way (TandemSeats.StartEntry,
   // StartExit; vehicles.md, "Getting in and out"): until when (0: none), in
   // which car and seat, out or in; whether the seat it is due was asked for
@@ -178,6 +181,9 @@ public class TandemSystem extends ScriptableSystem {
   public let m_vehicleChurn: ref<TandemVehicleChurn>;
   // (test) a ride measured every frame (RideWatch.reds).
   public let m_rideWatch: ref<TandemRideWatch>;
+  // (test) Whether other Vs' puppets hold their weapons (GripWatch.reds),
+  // on a game with test = on.
+  public let m_gripWatch: ref<TandemGripWatch>;
   // Bodies asked for that are not here yet (TandemEntities.Create).
   private let m_asked: array<ref<TandemAsked>>;
   // How the vehicles other games run are moved here (VehicleMoves.reds).
@@ -402,6 +408,9 @@ public class TandemSystem extends ScriptableSystem {
     // ask for it (tools/scripts-threads.py).
     this.m_outcomes = new TandemOutcomes();
     this.m_outcomes.Start(this.GetGameInstance());
+    if Equals(TandemNative.Setting("test"), "on") {
+      this.m_gripWatch = new TandemGripWatch();
+    }
   }
 
   // The world goes: on a save loaded too, where OnPlayerDetach does not run
@@ -1819,6 +1828,9 @@ public class TandemSystem extends ScriptableSystem {
     // Where the cars were drawn last frame, before anything moves them.
     if IsDefined(this.m_rideWatch) {
       this.m_rideWatch.Tick(this.GetGameInstance(), TandemClock.WorldSeconds(this.GetGameInstance()), this.m_puppets);
+    }
+    if IsDefined(this.m_gripWatch) && this.m_playing {
+      this.m_gripWatch.Tick(this.GetGameInstance(), TandemClock.WorldSeconds(this.GetGameInstance()), this.m_puppets);
     }
     // (the perf line's parts of the "puppets" section: plugin/src/perf.hpp)
     TandemNative.PerfMark(42);

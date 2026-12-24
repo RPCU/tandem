@@ -1226,25 +1226,36 @@ public class TandemNpcs {
   // Every round, each of ours waiting to be held back (SuppressSoon), listed
   // this round or not: one the lists dropped after its first look was never
   // looked at again, and stood unshared on our screen only, out of sight 8 s
-  // (pair-crowd-same, 2026-12-23). One no cover holds any more is a
-  // candidate again.
-  private func HoldBackDue(hides: Bool) -> Void {
+  // (pair-crowd-same, 2026-12-23). Its verdict is asked again (AdmitOf): the
+  // twin of a proxy and a vendor dead in the session are held back where no
+  // region covers them too (always so on the host; forgotten as uncovered,
+  // they were never hidden: two of one NPC on its screen), one in a fight or
+  // in a vehicle is not. One to announce waits on while covered (seen now,
+  // it is held back once out of sight unless announced before); uncovered,
+  // it is a candidate again.
+  private func HoldBackDue(hides: Bool, carrier: ref<VehicleObject>) -> Void {
     let fresh = this.m_freshIds;
     for id in fresh {
-      let npc = GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet;
+      let npc = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
       if IsDefined(npc) && !IsDefined(this.Find(id)) {
-        let unplaced = false;
-        let by = hides ? TandemRegionRules.CoveredBy(npc.GetWorldPosition(), TandemRegionRules.Share(), unplaced) : 0u;
-        if by != 0u {
+        let admit = this.AdmitOf(npc, hides, carrier);
+        if admit >= 2 && admit <= 4 {
           this.SuppressSoon(npc);
-        } else if !unplaced {
-          let i = ArrayFindFirst(this.m_freshIds, id);
-          if i >= 0 {
-            ArrayErase(this.m_freshIds, i);
-            ArrayErase(this.m_freshAt, i);
-          }
+        } else if admit == 5 {
+          this.ForgetUncovered(npc, id, hides);
         }
       }
+    }
+  }
+
+  // (HoldBackDue) one no cover holds any more waits to be held back no more.
+  private func ForgetUncovered(npc: ref<NPCPuppet>, id: EntityID, hides: Bool) -> Void {
+    let unplaced = false;
+    let by = hides ? TandemRegionRules.CoveredBy(npc.GetWorldPosition(), TandemRegionRules.Share(), unplaced) : 0u;
+    let i = ArrayFindFirst(this.m_freshIds, id);
+    if by == 0u && !unplaced && i >= 0 {
+      ArrayErase(this.m_freshIds, i);
+      ArrayErase(this.m_freshAt, i);
     }
   }
 
@@ -1815,7 +1826,7 @@ public class TandemNpcs {
     TandemNative.PerfNote(3, tried);
     this.m_focus.Round();
     this.SharePart(39);
-    this.HoldBackDue(hides);
+    this.HoldBackDue(hides, carrier);
     this.SharePart(27);
     this.SayBudget(verdicts);
     // Not listed: dead (a corpse stays known, reported dead once, until it

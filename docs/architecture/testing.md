@@ -133,11 +133,14 @@ the world away the garage's way (`DespawnPlayerVehicle`, as `garage
 dismiss`; `test reset: N car(s) of ours sent away (…)`; one occupied
 stays, listed in the ready line): pair-car-gunfight-guest's quadra left
 at the summon spot took the next scenario's archer (2026-12-06); locks
-again the armed car `garage armed` unlocked for a test save with none
-(gunner-turret; Codeware's `EnablePlayerVehicleID`, the garage's own
-unlock; `garage: our armed car X unlocked for the test (was locked)`,
-then `… locked again after the test`, at the ready line, the car gone;
-saves are refused while it is lent, so no save keeps it); zeroes the summoned cars' counters
+again the armed car `garage armed` (or the bike `garage bike`) unlocked
+for a test save with none (gunner-turret, pair-hand-grip; Codeware's
+`EnablePlayerVehicleID`, the garage's own unlock; `garage: our armed car
+X unlocked for the test (was locked)`, then `… locked again after the
+test` (`garage: our lent vehicle X …`), at the ready line, the car gone; saves are
+refused while it is lent, so no save keeps it) and makes the vehicles
+active before either active again (`garage: our active vehicle put back
+after the test`); zeroes the summoned cars' counters
 (`test query summons`); then teleports V to the test field
 (-915.0 1879.5 36.19) and waits until it has stood still there for 1.5 s
 (3 s at least: the world streams in); takes a seat's restrictions off a
@@ -554,6 +557,11 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   end prints the passes, game starts, `harness:` repairs, and the failures
   grouped by class. `--rerun-failed FILE` runs a results file's failures
   again (in a new folder).
+- **When time is short: `--risk`** (`tools/sweep-order.py`): the two games'
+  ones first, then by past failures per minute (every worktree's
+  `results.txt` of the last 21 days), a game start counted once per role and
+  keys; those that did not fail in their last runs (3 at least) after all the
+  others. `--risk --list` shows each one's past.
 - **Classes**, the first that fits: `abort` (the scripts do not compile:
   the sweep stops), `crash`, `hang` (also a `game thread silent` failure),
   `timeout` (the sweep's limit), `by-hand`, `dns` (a mock player or
@@ -607,8 +615,8 @@ over ssh, an unquoted `$list` there (the game machine's shell is zsh: a
 glob that matches nothing cancels the command, `$list` is one word), a loop
 with no limit. `# harness: TRAP: why` on or above the line keeps one that
 is right; `tools/scenarios-traps.known` holds the older ones and only
-shrinks. `pnear` fails at once when another device of the kind stays the
-nearest.
+shrinks. `pnear` names the other device of the kind that stayed the
+nearest when it fails.
 
 **Log patterns** (`tools/scenarios-patterns.py`, in `task scenarios:check`
 and CI, about 80 s): a reworded log line leaves its scenarios waiting for a
@@ -1354,6 +1362,8 @@ refused or pinned, given with its place, pools, hostility and effects),
 poise said again on their steps, dead once then gone, a guest's kill,
 knocked out, held back under a cover; Check: an orphan removed, a missing
 one spawned; Follow: one proxy per spawn, its owner's health),
+`HeldBack.reds` (our own waiting to be held back: a proxy's twin where
+nobody covers it, one off the lists, one in a fight not),
 `Takedowns.reds` (a guest's request refused with no puppet, held by
 another V, out of reach, a drop of what it does not hold, a grab of a
 corpse), `Revive.reds` (what our V's death becomes: down, out, the session lost,

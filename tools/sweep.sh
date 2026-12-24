@@ -32,6 +32,10 @@
 #                  sweep's order, with a 7th column, the game. Those that
 #                  need the Steam game (needs_main, below) stay on it.
 #                  regression: 2 (ours and the partner) unless 1 is given
+#   --risk         the order that finds failures soonest instead of the one
+#                  below: two games first, then by past failures per minute,
+#                  still grouped by role; those that never fail come last
+#                  (tools/sweep-order.py, from every worktree's results)
 #   --weights FILE a results.txt whose seconds balance the slices (default:
 #                  one per scenario)
 #
@@ -81,7 +85,7 @@ remote() { ssh "${ssh_mux[@]}" "$host" "$@"; }
 instance='' dir='' cache='' pids_fn=''
 
 out='' limit=${SWEEP_TIMEOUT:-900} by_hand='' list='' rerun='' names=() instances='' weights=''
-regression='' no_skip='' full=''
+regression='' no_skip='' full='' risk=''
 passes=${TANDEM_PASSES:-$HOME/.cache/tandem/passes.txt}
 while [ $# -gt 0 ]; do
   case $1 in
@@ -91,11 +95,12 @@ while [ $# -gt 0 ]; do
   --timeout) limit=${2:?--timeout SECONDS} && shift ;;
   --by-hand) by_hand=1 ;;
   --list) list=1 ;;
+  --risk) risk=1 ;;
   --rerun-failed) rerun=${2:?--rerun-failed FILE} && shift ;;
   --instances) instances=${2:?--instances N} && shift ;;
   --weights) weights=${2:?--weights FILE} && shift ;;
   -h | --help)
-    sed -n '2,59p' "$0"
+    sed -n '2,63p' "$0"
     exit 0
     ;;
   -*)
@@ -284,7 +289,11 @@ for name in "${names[@]}"; do
 done
 [ -n "$regression" ] || [ -n "$list" ] || load_prints "${names[@]}"
 instances=${instances:-1}
-mapfile -t ordered < <(order "${names[@]}")
+mapfile -t ordered < <(order "${names[@]}" | if [ -n "$risk" ]; then python3 tools/sweep-order.py ${list:+--why}; else cat; fi)
+[ ${#ordered[@]} = "${#names[@]}" ] || {
+  echo "sweep: ${#ordered[@]} of ${#names[@]} scenarios in the order" >&2
+  exit 2
+}
 # Regression on two games: the mock ones in slices side by side, the pairs
 # after them, on both.
 pairs=()
