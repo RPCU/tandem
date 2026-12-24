@@ -243,7 +243,7 @@ public func VmTestNoCollision() -> Bool {
 
 // Its targeting components as last switched (their Toggle is the engine's).
 @wrapMethod(TandemVisibility)
-private static func TargetsOff(npc: ref<NPCPuppet>) -> array<ref<IComponent>> {
+private static func PartsOff(npc: ref<NPCPuppet>) -> array<ref<IComponent>> {
   if TandemVmGetInt("a hiding") == 0 {
     return wrappedMethod(npc);
   }

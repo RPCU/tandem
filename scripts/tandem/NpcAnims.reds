@@ -118,6 +118,11 @@ public final static func Fire(
   opt muzzleOffset: Vector4,
   opt weaponCustomEvent: CName
 ) {
+  // One out of our V's way (TandemVisibility.Absent) fires nothing: its
+  // behaviour may run on with its brain off, as a proxy's does (§13.207).
+  if IsDefined(weaponOwner) && TandemVisibility.Fires(weaponOwner) {
+    return;
+  }
   // At a guest's puppet: that guest's game fires it and decides the hit
   // (Shots.reds). The cosmetic shot below then skips that guest (its proxy
   // fires for real): the endpoint leaves it out. A shot at a point (no

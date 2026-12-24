@@ -208,13 +208,14 @@ public class TandemNpcVoices {
 
 // A proxy's own lines, from the game's scripts (its 70 callers of
 // PlayVoiceOver: OnHit, hit reactions, death, combat start, warnings, fear,
-// grenade throws, grapples), are left unsaid: its owner's word says them.
+// grenade throws, grapples), are left unsaid: its owner's word says them. So
+// are those of one of ours out of our V's way (TandemVisibility.Absent).
 // Our own lines (proxies, puppets: Scripts:TandemNpcVoice,
 // Scripts:TandemPresence) go as they are. Reads and calls the game's: a
 // hit's or a reaction's may run on a job thread.
 @wrapMethod(GameObject)
 public final static func PlayVoiceOver(self: ref<GameObject>, voName: CName, debugInitialContext: CName, opt delay: Float, opt answeringEntityID: EntityID, opt canPlayInVehicle: Bool) -> DelayID {
-  if TandemNative.IsStarted() && IsDefined(self) && IsNameValid(voName) && self.IsNPC() && NotEquals(debugInitialContext, n"Scripts:TandemNpcVoice") && NotEquals(debugInitialContext, n"Scripts:TandemPresence") && TandemPresence.IsNpcProxy(self.GetEntityID()) {
+  if TandemNative.IsStarted() && IsDefined(self) && IsNameValid(voName) && self.IsNPC() && NotEquals(debugInitialContext, n"Scripts:TandemNpcVoice") && NotEquals(debugInitialContext, n"Scripts:TandemPresence") && TandemVisibility.SaysNothing(self) {
     return GetInvalidDelayID();
   }
   return wrappedMethod(self, voName, debugInitialContext, delay, answeringEntityID, canPlayInVehicle);
