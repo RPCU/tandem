@@ -1,52 +1,65 @@
 # tools/scripts-cost.py write: each cost test's weight a round, by section.
-TestCostArrival	mean	2129175
-TestCostArrival	worst	2129175
-TestCostArrival	sample	2129175
-TestCostNpcs150	mean	1147655
-TestCostNpcs150	worst	1329400
-TestCostNpcs150	npc listed	471164
-TestCostNpcs150	npc budget	280211
-TestCostNpcs150	npc around	253232
-TestCostNpcs150	npc share	95584
-TestCostNpcs150	npc reborn	41781
-TestCostNpcs150	npc sweep	5433
-TestCostNpcs150	npc send	197
-TestCostNpcs150	npc holdback	30
-TestCostNpcs150	npc unlisted	22
-TestCostNpcs300	mean	2025899
-TestCostNpcs300	worst	2207644
-TestCostNpcs300	npc budget	722111
-TestCostNpcs300	npc around	659436
-TestCostNpcs300	npc listed	472804
-TestCostNpcs300	npc share	123934
-TestCostNpcs300	npc reborn	41781
-TestCostNpcs300	npc sweep	5583
-TestCostNpcs300	npc send	197
-TestCostNpcs300	npc holdback	30
-TestCostNpcs300	npc unlisted	22
-TestCostNpcs75	mean	463921
-TestCostNpcs75	worst	553271
-TestCostNpcs75	npc listed	223480
-TestCostNpcs75	npc budget	84686
-TestCostNpcs75	npc around	72107
-TestCostNpcs75	npc share	55059
-TestCostNpcs75	npc reborn	25081
-TestCostNpcs75	npc sweep	3258
-TestCostNpcs75	npc send	197
-TestCostNpcs75	npc holdback	30
-TestCostNpcs75	npc unlisted	22
-TestCostStandIns	mean	1619196
-TestCostStandIns	worst	1776542
-TestCostStandIns	npc budget	768168
-TestCostStandIns	npc around	447398
-TestCostStandIns	npc listed	219474
-TestCostStandIns	npc share	92161
-TestCostStandIns	npc admit	32459
-TestCostStandIns	npc holdback	31274
-TestCostStandIns	npc reborn	24568
-TestCostStandIns	npc sweep	3425
-TestCostStandIns	npc send	243
-TestCostStandIns	npc unlisted	22
-TestCostStreet	mean	206320
-TestCostStreet	worst	210905
-TestCostStreet	sample	206320
+TestCostArrival	mean	170020
+TestCostArrival	worst	170020
+TestCostArrival	sample	170020
+TestCostNpcs150	mean	83688
+TestCostNpcs150	worst	153929
+TestCostNpcs150	npc share	21674
+TestCostNpcs150	npc senses	9742
+TestCostNpcs150	npc around	8873
+TestCostNpcs150	npc budget	8083
+TestCostNpcs150	npc reborn	6397
+TestCostNpcs150	npc send	6256
+TestCostNpcs150	npc slices	5238
+TestCostNpcs150	npc listed	4720
+TestCostNpcs150	npc levels	3948
+TestCostNpcs150	npc health	3090
+TestCostNpcs150	npc attitudes	2504
+TestCostNpcs150	npc anims	1912
+TestCostNpcs150	npc sweep	815
+TestCostNpcs150	npc look	383
+TestCostNpcs150	npc unlisted	43
+TestCostNpcs150	npc holdback	4
+TestCostNpcs300	mean	110383
+TestCostNpcs300	worst	264881
+TestCostNpcs300	npc share	27513
+TestCostNpcs300	npc budget	17321
+TestCostNpcs300	npc around	17178
+TestCostNpcs300	npc senses	9806
+TestCostNpcs300	npc slices	8094
+TestCostNpcs300	npc reborn	6397
+TestCostNpcs300	npc send	6280
+TestCostNpcs300	npc listed	5064
+TestCostNpcs300	npc levels	3948
+TestCostNpcs300	npc health	3090
+TestCostNpcs300	npc attitudes	2504
+TestCostNpcs300	npc anims	1912
+TestCostNpcs300	npc sweep	837
+TestCostNpcs300	npc look	383
+TestCostNpcs300	npc unlisted	43
+TestCostNpcs300	npc holdback	4
+TestCostNpcs75	mean	47041
+TestCostNpcs75	worst	96505
+TestCostNpcs75	npc share	12051
+TestCostNpcs75	npc senses	5910
+TestCostNpcs75	npc around	4527
+TestCostNpcs75	npc budget	3946
+TestCostNpcs75	npc reborn	3840
+TestCostNpcs75	npc send	3199
+TestCostNpcs75	npc slices	2841
+TestCostNpcs75	npc listed	2791
+TestCostNpcs75	npc levels	2460
+TestCostNpcs75	npc health	1938
+TestCostNpcs75	npc attitudes	1570
+TestCostNpcs75	npc anims	1199
+TestCostNpcs75	npc sweep	489
+TestCostNpcs75	npc look	240
+TestCostNpcs75	npc unlisted	27
+TestCostNpcs75	npc holdback	4
+TestCostStreet	mean	263928
+TestCostStreet	worst	268513
+TestCostStreet	sample	263928
+TestCostUnlisted	mean	163337
+TestCostUnlisted	worst	163337
+TestCostUnlisted	npc unlisted	163155
+TestCostUnlisted	npc around	182

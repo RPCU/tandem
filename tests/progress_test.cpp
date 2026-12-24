@@ -418,6 +418,70 @@ TEST_CASE("an exit asked while leave = save waits switches to the shorter wait")
   CHECK(l.Next(60.0 + kLeaveSaveSoonBy + 0.5) == LeaveAction::GaveUp);
 }
 
+TEST_CASE("asked while our world still comes back: an exit's save, a leave of our own") {
+  // The session ended by itself (the host went); the pause menu's Exit a
+  // moment later, the bodies not gone yet: the save it asked for is made.
+  Leaving exit(LeaveMode::Stay);
+  exit.in.session = true;
+  exit.At(100.0);
+  exit.in.session = false;
+  exit.in.left = kLeftBodies;
+  exit.At(101.0);
+  exit.in.save = true;
+  CHECK(exit.At(101.5) == LeaveAction::None);
+  exit.in.save = false;
+  exit.in.left = 0;
+  CHECK(exit.Next(104.0) == LeaveAction::Clean);
+  CHECK(exit.leave.Step() == LeaveStep::Waiting);
+  CHECK(exit.Next(105.0) == LeaveAction::Save);
+
+  // The same with the menu's Leave, leave = reload: the load it chose.
+  Leaving leave(LeaveMode::Reload);
+  leave.in.session = true;
+  leave.At(100.0);
+  leave.in.session = false;
+  leave.in.left = kLeftBodies;
+  leave.At(101.0);
+  leave.in.chosen = true;
+  leave.At(101.5);
+  leave.in.chosen = false;
+  leave.in.left = 0;
+  CHECK(leave.Next(104.0) == LeaveAction::Clean);
+  CHECK(leave.Next(105.0) == LeaveAction::Save);
+  leave.in.saved = 1;
+  CHECK(leave.Next(106.0) == LeaveAction::Load);
+
+  // The next session's end is judged anew: lost this time, so no load.
+  leave.leave.Reset();
+  leave.in = {.now = 200.0, .session = true};
+  leave.At(200.0);
+  leave.in.session = false;
+  leave.At(201.0);
+  CHECK(leave.Next(204.0) == LeaveAction::Clean);
+  CHECK(leave.Next(205.0) == LeaveAction::Save);
+  leave.in.saved = 1;
+  CHECK(leave.Next(206.0) == LeaveAction::Saved);
+}
+
+TEST_CASE("the owed save, asked long after its session: its waits start then") {
+  Leaving l(LeaveMode::Stay);
+  l.in.session = true;
+  l.At(100.0);
+  l.in.session = false;
+  l.At(101.0);
+  CHECK(l.Next(104.0) == LeaveAction::Clean);
+  // Ten minutes of play, then Exit, in a fight: the short wait, not none.
+  l.in.save = true;
+  l.in.blocked = true;
+  CHECK(l.At(700.0) == LeaveAction::None);
+  CHECK(l.Next(700.0 + kLeaveSaveSoonBy - 0.5) == LeaveAction::None);
+  l.in.blocked = false;
+  CHECK(l.Next(716.0) == LeaveAction::Save);
+  l.in.saved = 1;
+  CHECK(l.Next(717.0) == LeaveAction::Saved);
+  CHECK_FALSE(l.leave.Owed());
+}
+
 TEST_CASE("a checkpoint's save is dropped when the session is back first") {
   Leaving l(LeaveMode::Stay);
   l.in.session = true;

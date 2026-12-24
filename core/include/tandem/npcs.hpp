@@ -252,9 +252,86 @@ std::int32_t Listed(bool ours, std::int32_t count, bool riding, bool dead);
 inline constexpr float kRebornJump = 200.0f; // a car at 300 km/h covers 8 m a round
 bool Reborn(bool sameRecord, float jumped, bool fixed);
 
+// The share round's work that runs less often than every round goes to
+// each NPC on its own turn: one round in every `period` (TurnDue), counted
+// in share rounds, so a round that comes late or a frame that skips one
+// leaves nobody out. Done for every NPC on the same round, it made a spike:
+// 35 to 109 ms in 28 of the host's 32 slow ticks with 125 NPCs shared
+// (pair-crowd-crossings, 2026-12-23). The turn comes from a mix of the id,
+// so consecutive ids and ids of one stride (multiples of 5, of 18) spread
+// as evenly as any (npcs_test: the busiest round at most about 1.5 times
+// the mean). The periods keep each NPC's rate: the rounds run at 10 Hz at
+// most, every 0.1 to 0.13 s. In a session that work runs in each NPC's
+// slice (npcs.md, "The round in slices"), its turn counted in the slices'
+// passes of kSlicePassS (`sliced`): the same rates per NPC.
+inline constexpr std::uint32_t kScaleRounds = 5;     // enemy scaling (was every NPC at 2 Hz)
+inline constexpr std::uint32_t kSampleRounds = 3;    // the animation sample (every 0.25 s or more)
+inline constexpr std::uint32_t kFullReadRounds = 18; // the animation's full read (every 2 s)
+inline constexpr std::uint32_t kScalePasses = 2;     // scaling in the slices (0.5 s)
+inline constexpr std::uint32_t kSamplePasses = 1;    // the sample in the slices (0.25 s)
+inline constexpr std::uint32_t kFullReadPasses = 8;  // the full read in the slices (2 s)
+// Which of a period's rounds is this NPC's turn (0 .. period - 1).
+std::uint32_t TurnPhase(std::uint32_t npc, std::uint32_t period);
+bool TurnDue(std::uint32_t npc, std::uint32_t round, std::uint32_t period);
+// Scaled this round or slice (on: scaling in a session; `turn`: the round,
+// or the pass when `sliced`): on its turn, and at once
+// for one not scaled yet (scaledAt 0: new to us, a new body), one that has
+// just detected a V or gone into combat with one (`detected`, its players'
+// mask, non-zero where `detectedBefore` was zero), or one hit since it was
+// last scaled (hitAt: a guest's hit, ownHitAt: our V's; 0 none): an event
+// never waits for the turn.
+bool ScaleDue(bool on, std::uint32_t npc, std::uint32_t turn, float scaledAt, float hitAt,
+              float ownHitAt, std::int32_t detected, std::int32_t detectedBefore, bool sliced);
+// The animation sample this round or slice (`turn`, `sliced` as ScaleDue):
+// 0 none, 1 the sample, 2 the full read.
+// Its first sample, and one settling after an event, are not kept waiting.
+enum class SampleKind : std::int32_t { None = 0, Sample = 1, Full = 2 };
+SampleKind SampleDue(std::uint32_t npc, std::uint32_t turn, bool first, bool settling, bool sliced);
+
+// For each key its index in `table` (the first of equal entries), -1 none:
+// the share round's lookups in one pass a list (Npcs.reds LookUp: the NPCs
+// we run, the puppets, the proxies, the held back, by entity hash), where a
+// walk of the list per NPC made 150 x 125 steps a round.
+std::vector<std::int32_t> IndexIn(std::span<const std::uint64_t> keys,
+                                  std::span<const std::uint64_t> table);
+
 // Taken over this long ago: did its brain come back (wokeAt 0: checked)?
 inline constexpr float kWakeCheck = 1.5f;
 bool WakeDue(float wokeAt, float now);
+
+// The share's slower part (its health, look, sight, attitudes, level, seat;
+// npcs.md, "The round in slices"), spread over frames: a pass over the NPCs
+// we run every kSlicePassS, kSliceBudgetUs of a frame at most. A frame takes
+// one more while the pass is behind its pace (done of total by passS of
+// kSlicePassS: at 30 fps the budget stretches, nobody waits past the pass),
+// else while the frame's slices took less than the budget, never on the
+// frame of the share round itself (`roundFrame`) unless behind.
+inline constexpr float kSlicePassS = 0.25f;
+inline constexpr float kSliceBudgetUs = 2500.0f;
+bool SliceTakes(std::int32_t done, std::int32_t total, float passS, float spentUs, bool roundFrame);
+// The share round itself over frames (npcs.md, "The round in slices"):
+// Around and Budget on its first frame, then its NPCs, a frame taking them
+// while it spent under kRoundBudgetUs, all of them by kRoundPassS after
+// the round began whatever the budget (a frame behind its pace takes the
+// due ones), the rest of the round (Sweep, the states) once all are done.
+inline constexpr float kRoundPassS = 0.045f;
+inline constexpr float kRoundBudgetUs = 2500.0f;
+bool RoundTakes(std::int32_t done, std::int32_t total, float sinceS, float spentUs);
+// Both: `done` of `total` by the pace of `periodS` (`sinceS` into it),
+// else while under `budgetUs`, never while `held`.
+bool PaceTakes(std::int32_t done, std::int32_t total, float sinceS, float periodS, float spentUs,
+               float budgetUs, bool held);
+// A new pass begins: the last one done and its kSlicePassS over (or none;
+// or the clock went back: new scripts, a session again).
+bool SliceNewPass(std::int32_t done, std::int32_t total, float passS);
+// Never waits for its slice: hit since its last slice (a guest's or our
+// V's; a hit in the frame of its slice too), whose detection changed this
+// round, or new to us (never sliced) while fewer than kSliceFreshPerRound
+// new ones went first this round (`fresh`): a partner who joins makes
+// every NPC new at once, the rest wait for their slice.
+inline constexpr std::int32_t kSliceFreshPerRound = 12;
+bool SliceUrgent(float slicedAt, float lastHitAt, float lastOwnHitAt, bool detectionChanged,
+                 std::int32_t fresh);
 
 // Said again: health on a change of a hundredth or when whether our game
 // can kill it changes; poise on a change of kPoiseStep or when it breaks.

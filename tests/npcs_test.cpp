@@ -10,6 +10,9 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <cmath>
+#include <limits>
 #include <vector>
 
 using namespace tandem;
@@ -441,6 +444,63 @@ TEST_CASE(
   CHECK(npcs::WakeDue(10.0f, 11.5f));
   CHECK_FALSE(npcs::WakeDue(10.0f, 11.4f));
   CHECK_FALSE(npcs::WakeDue(0.0f, 100.0f));
+}
+
+TEST_CASE("npcs: the round over frames: 2.5 ms a frame, every NPC by 0.045 s") {
+  CHECK(npcs::RoundTakes(0, 125, 0.0f, 0.0f));
+  CHECK(npcs::RoundTakes(20, 125, 0.0f, 2400.0f));
+  CHECK_FALSE(npcs::RoundTakes(20, 125, 0.0f, 2600.0f));
+  // At 30 fps the second frame (0.033 s) owes 93 of 125 whatever it spent,
+  // the third all: the next round begins on the fourth, at 0.1 s.
+  CHECK(npcs::RoundTakes(92, 125, 0.0333f, 9000.0f));
+  CHECK_FALSE(npcs::RoundTakes(93, 125, 0.0333f, 9000.0f));
+  CHECK(npcs::RoundTakes(124, 125, 0.045f, 9000.0f));
+  CHECK_FALSE(npcs::RoundTakes(125, 125, 0.5f, 0.0f));
+  // At 20 fps and below, every NPC is due on the round's second frame.
+  for (std::int32_t done = 0; done < 125; ++done)
+    CHECK(npcs::RoundTakes(done, 125, 0.05f, 1e6f));
+  // The general rule: held, only what the pace owes.
+  CHECK_FALSE(npcs::PaceTakes(0, 10, 0.0f, 1.0f, 0.0f, 100.0f, true));
+  CHECK(npcs::PaceTakes(0, 10, 0.5f, 1.0f, 0.0f, 100.0f, true));
+  CHECK(npcs::PaceTakes(0, 10, 0.0f, 0.0f, 0.0f, 100.0f, true)); // no period: all due
+}
+
+TEST_CASE("npcs: the share's slower part in slices: a budget a frame, a whole pass in 0.25 s") {
+  // Within the budget, ahead of the pace: one more; past the budget: none.
+  CHECK(npcs::SliceTakes(0, 125, 0.0f, 0.0f, false));
+  CHECK(npcs::SliceTakes(10, 125, 0.0f, 2400.0f, false));
+  CHECK_FALSE(npcs::SliceTakes(10, 125, 0.0f, 2600.0f, false));
+  // The round's own frame takes none while the pass keeps its pace.
+  CHECK_FALSE(npcs::SliceTakes(10, 125, 0.0f, 0.0f, true));
+  // Behind the pace (30 fps: 7 frames a pass), the budget stretches: at
+  // 0.125 s, 63 of 125 are due whatever the frame took.
+  CHECK(npcs::SliceTakes(62, 125, 0.125f, 9000.0f, true));
+  CHECK_FALSE(npcs::SliceTakes(63, 125, 0.125f, 9000.0f, false));
+  // Past the pass, everyone left is due; none left, none.
+  CHECK(npcs::SliceTakes(124, 125, 0.4f, 9000.0f, true));
+  CHECK_FALSE(npcs::SliceTakes(125, 125, 0.4f, 0.0f, false));
+  CHECK_FALSE(npcs::SliceTakes(0, 0, 0.0f, 0.0f, false));
+  // A frame with no clock (NaN) keeps to the pace alone.
+  CHECK_FALSE(npcs::SliceTakes(0, 125, 0.0f, std::numeric_limits<float>::quiet_NaN(), false));
+  // A new pass once the last is done and its 0.25 s over; none yet: at once.
+  CHECK(npcs::SliceNewPass(125, 125, 0.25f));
+  CHECK_FALSE(npcs::SliceNewPass(125, 125, 0.2f));
+  CHECK_FALSE(npcs::SliceNewPass(100, 125, 0.4f));
+  CHECK(npcs::SliceNewPass(0, 0, 0.0f));
+  CHECK(npcs::SliceNewPass(10, 125, -3.0f));
+  // Never waits: hit since its slice (a guest's, ours; in its slice's frame
+  // too), detection changed, new while few new went first this round.
+  CHECK(npcs::SliceUrgent(5.0f, 5.1f, 0.0f, false, 0));
+  CHECK(npcs::SliceUrgent(5.0f, 0.0f, 5.1f, false, 0));
+  CHECK(npcs::SliceUrgent(5.0f, 5.0f, 0.0f, false, 0));
+  CHECK(npcs::SliceUrgent(5.0f, 0.0f, 0.0f, true, 0));
+  CHECK_FALSE(npcs::SliceUrgent(5.0f, 4.9f, 4.9f, false, 0));
+  CHECK(npcs::SliceUrgent(0.0f, 0.0f, 0.0f, false, 0));
+  CHECK(npcs::SliceUrgent(0.0f, 0.0f, 0.0f, false, npcs::kSliceFreshPerRound - 1));
+  // The thirteenth new one of a round (a partner joined: 125 new) waits.
+  CHECK_FALSE(npcs::SliceUrgent(0.0f, 0.0f, 0.0f, false, npcs::kSliceFreshPerRound));
+  // ... unless hit first.
+  CHECK(npcs::SliceUrgent(0.0f, 3.0f, 0.0f, false, npcs::kSliceFreshPerRound));
 }
 
 TEST_CASE(
@@ -920,6 +980,161 @@ TEST_CASE("npcs: an owner's cut on a copy waits for its ragdoll") {
   CHECK_FALSE(npcs::RecutDue(22, 20, true, false));
   CHECK_FALSE(npcs::RecutDue(-1, 21, true, false));
   CHECK_FALSE(npcs::RecutDue(20, -1, true, false));
+}
+
+TEST_CASE("each NPC's turn comes once in its period, whoever comes and goes") {
+  // 400 share rounds; NPCs arrive and leave on rounds of their own. One
+  // present for a whole window of `period` rounds has exactly one turn in
+  // it, wherever the window starts: the turn is the round's count, not its
+  // time, so a round that comes late (a slow frame, 0.1 to 0.13 s at 30 fps)
+  // moves everyone's turn with it and skips no one.
+  std::uint32_t state = 12345;
+  const auto next = [&state] {
+    state = state * 1664525u + 1013904223u;
+    return state >> 8;
+  };
+  struct Stay {
+    std::uint32_t npc, from, until; // present on rounds [from, until)
+  };
+  std::vector<Stay> stays;
+  for (std::uint32_t i = 0; i < 300; ++i) {
+    const auto from = next() % 400, length = 1 + next() % 120;
+    stays.push_back({16777216u + 1u + i, from, std::min<std::uint32_t>(400, from + length)});
+  }
+  for (const auto period : {npcs::kSampleRounds, npcs::kScaleRounds, npcs::kFullReadRounds}) {
+    CAPTURE(period);
+    for (const auto &stay : stays) {
+      for (auto start = stay.from; start + period <= stay.until; ++start) {
+        int turns = 0;
+        for (auto round = start; round < start + period; ++round)
+          turns += npcs::TurnDue(stay.npc, round, period) ? 1 : 0;
+        REQUIRE(turns == 1);
+      }
+    }
+  }
+}
+
+TEST_CASE("turns spread evenly: consecutive ids and ids of one stride do not bunch") {
+  // The busiest round of a period against the mean. A turn of id % period
+  // would put every multiple of 5 on one round of 5 (the spike back); a mix
+  // of the id spreads any family of ids as random ones: within 4.5 standard
+  // deviations of the mean (a stride of 18 into 18 rounds, 125 ids: 18
+  // against 6.9), and for consecutive ids, multiples of 5 and random ones
+  // (what NewNpcId's counters give) at most 1.5 times the mean, plus 3.
+  const auto busiest = [](const std::vector<std::uint32_t> &ids, std::uint32_t period) {
+    std::vector<int> load(period, 0);
+    for (const auto id : ids)
+      ++load[npcs::TurnPhase(id, period)];
+    return *std::ranges::max_element(load);
+  };
+  std::uint32_t state = 777;
+  const auto random = [&state] {
+    state = state * 1664525u + 1013904223u;
+    return state;
+  };
+  for (const std::uint32_t count : {16u, 40u, 125u, 250u}) {
+    for (const std::uint32_t stride : {1u, 2u, 3u, 5u, 18u, 89u, 90u, 144u, 0u}) {
+      std::vector<std::uint32_t> ids;
+      for (std::uint32_t i = 1; i <= count; ++i)
+        ids.push_back(stride == 0 ? random() : 16777216u + stride * i);
+      for (const auto period : {npcs::kSampleRounds, npcs::kScaleRounds, npcs::kFullReadRounds}) {
+        CAPTURE(count);
+        CAPTURE(stride);
+        CAPTURE(period);
+        const double mean = static_cast<double>(count) / period;
+        CHECK(busiest(ids, period) <= mean + 4.5 * std::sqrt(mean) + 3.0);
+        if (stride == 1 || stride == 5 || stride == 0)
+          CHECK(busiest(ids, period) <= 1.5 * mean + 3.0);
+      }
+    }
+  }
+  // The phase stays in its period.
+  for (std::uint32_t id = 0; id < 1000; ++id)
+    CHECK(npcs::TurnPhase(id, 7) < 7);
+  CHECK(npcs::TurnPhase(42, 1) == 0);
+  CHECK(npcs::TurnDue(42, 3, 1));
+}
+
+TEST_CASE("an event never waits for its NPC's turn: scaling and the animation sample") {
+  constexpr std::uint32_t npc = 16777301;
+  std::uint32_t turn = 0;
+  while (!npcs::TurnDue(npc, turn, npcs::kScaleRounds))
+    ++turn;
+  const auto off = turn + 1; // a round that is not its scaling turn
+  // Off: never.
+  CHECK_FALSE(npcs::ScaleDue(false, npc, turn, 0.f, 9.f, 9.f, 1, 0, false));
+  // Its turn (scaled at 10 s, hits before that, nothing new detected).
+  CHECK(npcs::ScaleDue(true, npc, turn, 10.f, 4.f, 5.f, 1, 1, false));
+  CHECK_FALSE(npcs::ScaleDue(true, npc, off, 10.f, 4.f, 5.f, 1, 1, false));
+  CHECK_FALSE(npcs::ScaleDue(true, npc, off, 10.f, 0.f, 0.f, 0, 0, false));
+  // Otherwise only an event: not scaled yet (new to us, a new body), ...
+  CHECK(npcs::ScaleDue(true, npc, off, 0.f, 0.f, 0.f, 0, 0, false));
+  // ... a V just detected or fought (a bit set where none was) ...
+  CHECK(npcs::ScaleDue(true, npc, off, 10.f, 0.f, 0.f, 2, 0, false));
+  CHECK_FALSE(npcs::ScaleDue(true, npc, off, 10.f, 0.f, 0.f, 2, 1, false)); // already engaged
+  // ... or a hit since (a guest's, our V's; one at the moment it was scaled too).
+  CHECK(npcs::ScaleDue(true, npc, off, 10.f, 10.5f, 0.f, 0, 0, false));
+  CHECK(npcs::ScaleDue(true, npc, off, 10.f, 0.f, 10.5f, 0, 0, false));
+  CHECK(npcs::ScaleDue(true, npc, off, 10.f, 10.f, 0.f, 0, 0, false));
+  // The sample: the first and a settling one on any round; otherwise its
+  // turn, and the full read once in kFullReadRounds rounds.
+  int samples = 0, full = 0;
+  for (std::uint32_t round = 0; round < 90; ++round) {
+    CHECK(npcs::SampleDue(npc, round, true, false, false) == npcs::SampleKind::Sample);
+    CHECK(npcs::SampleDue(npc, round, false, true, false) != npcs::SampleKind::None);
+    const auto kind = npcs::SampleDue(npc, round, false, false, false);
+    samples += kind == npcs::SampleKind::Sample ? 1 : 0;
+    full += kind == npcs::SampleKind::Full ? 1 : 0;
+    if (kind == npcs::SampleKind::Sample)
+      CHECK(npcs::TurnDue(npc, round, npcs::kSampleRounds));
+  }
+  CHECK(full == 90 / static_cast<int>(npcs::kFullReadRounds));
+  CHECK(samples + full >= 90 / static_cast<int>(npcs::kSampleRounds));
+}
+
+TEST_CASE("in the slices, each NPC's turn counts passes: sampled every pass, read whole every "
+          "eighth, scaled every second") {
+  constexpr std::uint32_t npc = 16777301;
+  int samples = 0, full = 0, scaled = 0;
+  for (std::uint32_t pass = 0; pass < 80; ++pass) {
+    const auto kind = npcs::SampleDue(npc, pass, false, false, true);
+    samples += kind == npcs::SampleKind::Sample ? 1 : 0;
+    full += kind == npcs::SampleKind::Full ? 1 : 0;
+    scaled += npcs::ScaleDue(true, npc, pass, 1.f, 0.f, 0.f, 0, 0, true) ? 1 : 0;
+  }
+  CHECK(samples + full == 80);
+  CHECK(full == 80 / static_cast<int>(npcs::kFullReadPasses));
+  CHECK(scaled == 80 / static_cast<int>(npcs::kScalePasses));
+  // The first is never the full read; events as in the rounds.
+  CHECK(npcs::SampleDue(npc, 0, true, false, true) == npcs::SampleKind::Sample);
+  CHECK(npcs::ScaleDue(true, npc, 1, 0.f, 0.f, 0.f, 0, 0, true));
+  CHECK_FALSE(npcs::ScaleDue(false, npc, 1, 0.f, 0.f, 0.f, 0, 0, true));
+}
+
+TEST_CASE("the round's lookup finds each key where a walk of the list would") {
+  const std::vector<std::uint64_t> table{40, 7, 99, 7, 0, 123456789012345ull};
+  const std::vector<std::uint64_t> keys{7, 99, 5, 0, 123456789012345ull, 40, 41, 7};
+  const auto found = npcs::IndexIn(keys, table);
+  // The first of equal entries, as a walk returns it; -1 for none.
+  CHECK(found == std::vector<std::int32_t>{1, 2, -1, 4, 5, 0, -1, 1});
+  CHECK(npcs::IndexIn({}, table).empty());
+  CHECK(npcs::IndexIn(keys, {}) == std::vector<std::int32_t>(keys.size(), -1));
+  // A crowd's worth against a walk.
+  std::uint32_t state = 99;
+  const auto random = [&state] {
+    state = state * 1664525u + 1013904223u;
+    return static_cast<std::uint64_t>(state % 300);
+  };
+  std::vector<std::uint64_t> big, asked;
+  for (int i = 0; i < 125; ++i)
+    big.push_back(random());
+  for (int i = 0; i < 150; ++i)
+    asked.push_back(random());
+  const auto fast = npcs::IndexIn(asked, big);
+  for (std::size_t i = 0; i < asked.size(); ++i) {
+    const auto it = std::ranges::find(big, asked[i]);
+    CHECK(fast[i] == (it == big.end() ? -1 : static_cast<std::int32_t>(it - big.begin())));
+  }
 }
 
 TEST_CASE("a provoked gang turns on every V close to the fight, and on none far away") {

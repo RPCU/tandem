@@ -246,7 +246,8 @@ convert.
   not our own; offered, never joined on its own. No clipboard (Proton,
   another program holding it): no such row, the plain notice, and Copy the
   join code shows the code in a popup. Everyone who sees the screen reads
-  the code: the panel says where to change it (`Status-CodeSeen`).
+  the code: the panel says where to change it (`Status-CodeSeen`), on the
+  pages that show the code alone (`ShowsCode`).
 - **Join codes in the log**: a player sends their log with a bug report, so
   each line keeps only a code's first two characters ("K7…",
   `net::HideJoinCodes`, applied to every line in `plugin/src/log.hpp`). A

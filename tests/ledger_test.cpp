@@ -59,9 +59,21 @@ TEST_CASE("ledger: the host stamps each death once; a guest keeps what the host 
   CHECK(order[0].entity == 0xAu);
   CHECK(order[1].entity == 0xBu);
 
+  // The count goes on from the newest word heard, also an old one that came
+  // last (a host whose ledger is another's: its next death is none of them).
+  CHECK(guest.LastOrder() == 2u);
+
+  // The next session starts anew: its first death is number 1, and taken.
+  CHECK(guest.Forget(2));
   guest.Clear();
   CHECK(guest.Empty());
   CHECK(guest.Digest() == ledger::Deaths{}.Digest());
+  CHECK(guest.LastOrder() == 0u);
+  CHECK(guest.Note(*first));
+  host.Clear();
+  const auto anew = host.Record(Report(0xD), 1, 20 * kSecond);
+  REQUIRE(anew.has_value());
+  CHECK(anew->order == 1u);
 }
 
 TEST_CASE("ledger: each member of a community entry dies once; the entry counts its dead") {
@@ -83,6 +95,9 @@ TEST_CASE("ledger: each member of a community entry dies once; the entry counts 
   REQUIRE(guests.Record(Report(entry + 2), 3, 10 * kSecond).has_value());
   REQUIRE(guests.Record(Report(entry), 2, 11 * kSecond).has_value());
   CHECK(guests.OfEntry(entry) == Entry{.count = 2, .by = 3});
+  // ...whichever of the members it is, and with a third game's after it.
+  REQUIRE(guests.Record(Report(entry + 3), 4, 12 * kSecond).has_value());
+  CHECK(guests.OfEntry(entry) == Entry{.count = 3, .by = 3});
   CHECK(guests.OfEntry(0) == Entry{});
 }
 

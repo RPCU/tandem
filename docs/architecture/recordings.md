@@ -58,7 +58,7 @@ host` records alone). Everything the game asks its `Endpoint` to send
   pose codec work; a `.tplay` carries the pose stream itself.
 
   **A recording session** (5–10 min, by whoever plays; the game as host
-  with `tandem.ini` `role = host`, `name = Victor`; `tools/game.sh cmd …`
+  with `tandem.ini` `role = host`, `name = Nova`; `tools/game.sh cmd …`
   from this machine, or the co-op menu's console later):
   1. `teleport home`, then `record start street`: walk 30 s through the
      streets around, sprint 20 s, walk back; climb and go down a flight of
@@ -381,3 +381,6 @@ scenario that measures the game itself switches it off on both games
   free nothing is copied. `TANDEM_RUNS=0`: not
   copied. `tools/run-record.py list` says what there is. They hold players'
   names and mods: not for git as they are.
+- **Stops**: `tools/run-stops.py FILE.tframes PLAYER` says of each time a
+  partner's V stopped on foot how far past the place its stream and its body
+  went: right for a V that goes straight from stop to stop (`movement-stops`).

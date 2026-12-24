@@ -212,7 +212,7 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
 | `Party-Down` | Down | À terre | PartyHud.reds |
-| `Party-Reviving` | Reviving {1} | Réanimation {1} | PartyHud.reds |
+| `Party-Reviving` | Reviving {1} s | Réanimation {1} s | PartyHud.reds |
 | `Party-Out` | Out | Hors combat | PartyHud.reds |
 | `Party-Scene` | In a scene | Dans une scène | PartyHud.reds |
 | `Party-Menu` | In a menu | Dans un menu | PartyHud.reds |
@@ -524,7 +524,8 @@ in either: `TandemText.Said`, above.
 | `Revive-KeepHolding` | Hold to revive | Maintenez pour réanimer | Revive.reds |
 | `Revive-RevivingYou` | {1} is reviving you | {1} vous réanime | Revive.reds |
 | `Revive-StayDown` | Stay down | Restez à terre | Revive.reds |
-| `Revive-UpIn` | Up beside {1} in {2} s if nobody revives you | Debout près de {1} dans {2} s si personne ne vous réanime | Revive.reds |
+| `Revive-UpIn` | You are down. Up beside {1} in {2} s | Vous êtes à terre. Debout près de {1} dans {2} s | Revive.reds |
+| `Revive-UpInAny` | You are down. Up beside a partner in {1} s | Vous êtes à terre. Debout près d'un partenaire dans {1} s | Revive.reds |
 | `Revive-Done` | Revived | Réanimation réussie | Revive.reds |
 
 ### Rides and the NCART

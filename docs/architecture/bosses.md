@@ -31,7 +31,7 @@ owner (`WeakSpotHit`), its proxy's health and death the owner's.
 | Sasquatch, Pyramid Song area (q114) | `q114_main_boss_sasquatch`, `main_boss_sasquatch` (Human) | `SasquatchComponent`; a weak spot | `Phase1`, `PainInhibitors`, `Healing` at attach; `WeakspotDestruction`: drops her hammer, fights the local V | the Netwatch effect on V (`NetwatcherGeneral`, removed at her defeat) | yes | ✓ her weak spot broken on both; ✓ the V who broke it is the one she turns on |
 | Oda, Play It Safe (q112) | `main_boss_oda`, `Cyberninja_Oda` (Human) | `OdaComponent`; a weak spot (his mask) | `Oda.Masked` at attach, its removal the fact `q112_oda_mask_destroyed`; `Oda.Emergency` at 70/55/40/25/10 %; cloak and heal by tags | his blades and cloak (AI events); the fight's end: C (watch a) | yes | ✓ mask, cloak, emergency on the proxy; ✓ the AI events' blade light |
 | Adam Smasher, the endings (q113, q116) | `main_boss_adam_smasher`, `q113_boss_smasher`, `q116_boss_smasher` (Human) | `AdamSmasherComponent`; plate, torso, launcher and head weak spots (hit shapes switched per phase) | health 80 % plate off, 50 % phase 2 (arm off, every weak spot broken), 30 % `Invulnerable` emergency, 5 % phase 3; hacks jump phases (`Overload`, `SmasherCustomHack`) | teleports around his target (`SmasherFindTeleportPositionAroundTarget`); the rip finisher (`AdamSmasherRipInteraction`); the tower's cutscenes C | yes, dividers from his record | ✓ hack-driven phases on the proxy; ✓ his teleport in the targeted V's view |
-| The Animals' boss, Grand Imperial Mall (q110) | `q110_animals_boss` (Human) | none of its own; a boss takedown (Sasquatch's) | its health | free fight | yes | ✓ the bar on both |
+| The Animals' boss, Grand Imperial Mall (q110) | `q110_animals_boss` (Human) | none of its own; a weak spot (her back); a boss takedown (Sasquatch's) | its health | free fight | yes | ✓ the bar on both |
 | Placide, the Voodoo Boys' line (q110: a fight if V turns on them) | `name:placide` (not read) | not read | its health | scenes around it (S, own) | if rarity Boss | to read: `boss find name:placide` |
 | Woodman, Automatic Love (q105: a fight if V picks one) | `sq026_woodman` (`boss find name:woodman`, 2026-11-29): rarity Normal (b32, `scaling: … rarity 3`) | none | its health | the Clouds' back rooms | no: an ordinary NPC (`IsBoss` is rarity Boss), not shared as a boss, no scenario | none |
 | An exo boss of a side job (mq062) | `mq062_boss_darius` (Human, a Royce takedown) | not read | its health | | yes | ✓ the bar on both |
@@ -286,7 +286,7 @@ order:
 5. `boss-chimera`, `boss-cerberus`, `boss-pl-miniboss`, `boss-pl-droid`,
    `boss-kurt`.
 6. `boss-placide`.
-7. `npcs-weakspot` (by hand: a person's shots at a proxy's weak spot).
+7. `npcs-weakspot` (our V's bullets at a proxy's weak spot, from 3 m on its side).
 
 ## Known limits
 

@@ -233,6 +233,45 @@ TEST_CASE("the links as sent and as a guest reads them") {
   CHECK_FALSE(alone.Linked(1, 2));
 }
 
+TEST_CASE("the links of a player that left, of the next word, of the next session") {
+  Links host;
+  Places places{{1, At(0)}, {2, At(1000)}, {3, At(2000)}};
+  host.Update(places);
+  host.Wait(4);
+  REQUIRE_FALSE(host.Linked(1, 2));
+  REQUIRE(host.Waiting(4));
+  // 2 leaves: another V under its id starts as any whose place is unknown;
+  // the pair of those that stay is as it was.
+  host.Forget(2);
+  CHECK(host.Linked(1, 2));
+  CHECK(host.Linked(3, 2));
+  CHECK_FALSE(host.Linked(1, 3));
+  CHECK(host.Waiting(4));
+  host.Forget(4);
+  CHECK_FALSE(host.Waiting(4));
+
+  // A guest: the host's newest word is all there is.
+  Links guest;
+  guest.Set({.revision = 1, .pairs = {1, 1, 2, 2, 3, 3}});
+  CHECK_FALSE(guest.Linked(1, 2));
+  guest.Set({.revision = 2, .pairs = {1, 1, 3, 3, 1, 3}});
+  CHECK(guest.Linked(1, 3));
+  CHECK(guest.Linked(1, 2)); // named no more
+  guest.Forget(3);
+  CHECK(guest.Linked(3, 1));
+  guest.Set({.revision = 3, .pairs = {1, 1, 2, 2}});
+  CHECK_FALSE(guest.Linked(1, 2));
+  // The session is over: nothing of it is left for the next, which this
+  // game may host.
+  guest.Wait(2);
+  guest.Clear();
+  CHECK(guest.Linked(1, 2));
+  CHECK_FALSE(guest.Waiting(2));
+  const Places near{{1, At(0)}, {5, At(1000)}};
+  guest.Update(near);
+  CHECK_FALSE(guest.Linked(1, 5));
+}
+
 TEST_CASE("an NPC is taken over when its owner leaves it and a linked player is near") {
   Links links;
   Places places{{1, At(0)}, {2, At(50)}};
@@ -253,6 +292,29 @@ TEST_CASE("an NPC is taken over when its owner leaves it and a linked player is 
   places[2] = At(50);
   CHECK(Taker(npc, 1, places, links) == proto::kNoPlayer);
   CHECK(Taker(npc, 2, places, links) == proto::kNoPlayer);
+}
+
+// Night City is tall: every place above has one axis, and a rule that forgot
+// the height (or the street across) passed them all.
+TEST_CASE("how far apart: across and up count as along") {
+  CHECK(Distance({1.f, 2.f, 3.f}, {4.f, 6.f, 15.f}) == doctest::Approx(13.f));
+  CHECK(Distance({4.f, 6.f, 15.f}, {1.f, 2.f, 3.f}) == doctest::Approx(13.f));
+  const auto up = [](float z) { return Place{.position = {300.f, -200.f, z}, .known = true}; };
+  const auto across = [](float y) { return Place{.position = {300.f, y, 20.f}, .known = true}; };
+  for (const auto &[near, far] : {std::pair{up(20.f), up(20.f + kLinkOut + 1.f)},
+                                  std::pair{across(-200.f), across(-200.f - kLinkOut - 1.f)}}) {
+    Links links;
+    links.Update({{1, near}, {2, near}});
+    CHECK(links.Linked(1, 2));
+    links.Update({{1, near}, {2, far}});
+    CHECK_FALSE(links.Linked(1, 2));
+  }
+  // The owner took the lift, 90 m up; the other V stayed with the NPC.
+  const Places places{{1, up(110.f)}, {2, up(20.f)}};
+  Links links;
+  links.Update(places);
+  REQUIRE(links.Linked(1, 2));
+  CHECK(Taker({305.f, -200.f, 20.f}, 1, places, links) == 2u);
 }
 
 TEST_CASE("only a player linked with the owner takes its NPC; the highest-ranked of several") {

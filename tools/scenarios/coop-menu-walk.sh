@@ -1,4 +1,4 @@
-# A walk through the co-op menu, unattended, a picture of each screen for a person to look at: hosting from the pause menu (the join code in large letters, copied, More options, the two settings pages), then the main menu (Co-op, Host a game, Join a game with the copied code first, a code no game has, More options). Each page is read back from the screen as built, every one with Back (shots: walk-*)
+# A walk through the co-op menu, unattended, a picture of each screen for a person to look at: hosting from the pause menu (the join code in large letters, copied, More options, the two settings pages), then the main menu (Co-op, Host a game, Join a game with the copied code first, More options), the last save hosted from there until the session opens, and a code no game has. Each page is read back from the screen as built, every one with Back (shots: walk-*)
 # shellcheck shell=bash disable=SC2317,SC2154
 ensure off campaign=open
 relay_here
@@ -65,19 +65,64 @@ expect 'coop: left the session' 10
 cmd coop campaign unmark
 expect 'campaign: this world is no longer a co-op campaign' 10
 
+# The first menu is under the loading screen, and 2.51 closes it for its title
+# screen 3 to 5 s after: nothing of it is a player's to see. The one a Space
+# opens after the title screen is.
+main_menu() {
+  mark
+  cmd exit menu anyway
+  expect 'exit: to the main menu' 15
+  expect 'coop: main menu closed' 40
+  menu_up
+  pause 3 # settle: the menu drawn after the title screen, its saves read
+}
+# press WHAT LINE: Space on the row the cursor is on, as a player presses it;
+# not taken, the same row by command, and it says so.
+press() {
+  $game key 57 >/dev/null
+  await "$2" 6 >/dev/null && return 0
+  note "Space did not press '$1': by command"
+  cmd coop pick "$1"
+  expect "$2" 10
+}
+
 # ---- the main menu: the code hosting copied is still in the clipboard ----
-mark
-cmd exit menu anyway
-expect 'exit: to the main menu' 15
-expect 'campaign: reading the metadata of [0-9]+ save' 30
-menu_up
+main_menu
 walk main coop
 walk main host
 walk main join
 expect "coop: main menu page join: \[Join with $code \(copied\)\]" 5
 walk main more
 walk main settings
-# A code no game has: said here, nothing loads.
+# Host a game, Continue: that save loads and the session opens.
+mark
+cmd coop menu coop
+expect 'coop: main menu page coop' 10
+first=$(since | grep -c 'coop: main menu page coop: \[Host a game\]' || true)
+mark
+if [ "$first" != 0 ]; then
+  press 'host a game' 'coop: main menu page host'
+else # a co-op campaign the menu knows of stands first
+  cmd coop pick host a game
+fi
+expect 'coop: main menu page host: \[Continue\]' 10
+pause 1 # settle: the page drawn, its cursor on the first row
+mark
+press continue 'coop: main menu: Continue'
+loaded 'session: starting as host on UDP 27450' 120
+expect 'coop notice: Co-op join code: [0-9A-Z-]+' 60
+cmd coop status
+expect 'coop: Hosting on port 27450' 10
+reject 'coop notice: .*\[Session-HostFailed\]'
+pause 1 # settle: the notice drawn before the picture
+shot walk-main-hosted
+cmd coop leave
+expect 'coop: left the session' 10
+cmd coop campaign unmark
+expect 'campaign: this world is no longer a co-op campaign' 10
+
+# ---- a code no game has: said in the menu, nothing loads ----
+main_menu
 mark
 cmd coop join AAA-AAA
 expect 'coop: no game has the join code AAA-AAA: asking again' 15
