@@ -1372,7 +1372,8 @@ bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
 lines, `ok: N passed, M failed`, exit 1 on a failure. 163 tests:
 `Tests.reds` (the VM's semantics, defaults, value types, the scene, its
-systems, things, input and attitudes), `Bosses.reds` (Owner, Take/Wear,
+systems, things, input and attitudes), `Anger.reds` (whom a provoked
+gang fights), `Bosses.reds` (Owner, Take/Wear,
 Spots' fallback, Sample's bar and hits, the bar ended on a boss's death
 or once it is gone, a scripted kill's teleport),
 `RemoteView.reds` (Ours, OurCentre, IsOwnRestriction, Sample, the car

@@ -131,6 +131,10 @@ bool Fits(const PlayerAway &away) {
   return away.player != kNoPlayer && away.player <= kMaxPlayerId && away.away <= 1;
 }
 
+bool Fits(const PlayerSilent &silent) {
+  return silent.player != kNoPlayer && silent.player <= kMaxPlayerId && silent.silent <= 1;
+}
+
 bool Fits(const DeathPose &pose) {
   return pose.entity != 0 && std::isfinite(pose.position.x) && std::isfinite(pose.position.y) &&
          std::isfinite(pose.position.z) && std::isfinite(pose.yaw) && !pose.bodies.empty() &&
@@ -754,9 +758,7 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   if (const auto *end = std::get_if<ThrowEnd>(&message); end && end->how > ThrowEndKind::Gone)
     return std::nullopt;
-  if (const auto *rules = std::get_if<Rules>(&message);
-      rules && ((rules->flags & ~kRuleFlags) != 0 || rules->enemyHealth > kMaxEnemyHealth ||
-                rules->levelGap > kMaxLevelGap))
+  if (const auto *rules = std::get_if<Rules>(&message); rules && !rules->Fits())
     return std::nullopt;
   if (const auto *scale = std::get_if<NpcScale>(&message);
       scale && (scale->players == 0 || scale->players > kMaxPlayerId))
@@ -841,6 +843,8 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
   if (const auto *progress = std::get_if<StoryProgress>(&message); progress && !Fits(*progress))
     return std::nullopt;
   if (const auto *away = std::get_if<PlayerAway>(&message); away && !Fits(*away))
+    return std::nullopt;
+  if (const auto *silent = std::get_if<PlayerSilent>(&message); silent && !Fits(*silent))
     return std::nullopt;
   if (const auto *optics = std::get_if<OpticsView>(&message); optics && !Fits(*optics))
     return std::nullopt;
@@ -1314,7 +1318,8 @@ const char *NameOfKind(std::size_t kind) {
                                    "OpticsView",
                                    "SceneSection",
                                    "SceneGrip",
-                                   "SceneLook"};
+                                   "SceneLook",
+                                   "PlayerSilent"};
   static_assert(std::size(names) == std::variant_size_v<Message>);
   return kind < std::size(names) ? names[kind] : "?";
 }

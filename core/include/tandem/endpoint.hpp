@@ -1520,9 +1520,12 @@ public:
   // 0.5 s). The net thread answers through
   // a menu, a pause and a loading screen, so none of those counts. A guest
   // hears everyone through the host: the host silent, they all are; another
-  // guest silent, only the host knows. The caller skips a stall of its own
+  // guest silent, the host says so (TellSilent). The caller skips a stall of its own
   // (sessionrules::OwnStall).
   std::vector<proto::PlayerId> SilentPlayers() const;
+  // Host: the other guests are told that nothing comes from `player`, or that
+  // it is heard again (proto::PlayerSilent).
+  void TellSilent(proto::PlayerId player, bool silent);
   // The UDP port we listen on (host) or send from (guest).
   std::uint16_t LocalPort() const { return m_session->LocalPort(); }
   // The link to a player: host, to each guest; guest, to the host only
@@ -1671,6 +1674,8 @@ private:
   // Host: the away players and when their grace time ends (net::NowUs);
   // guest: the players the host said away (0).
   std::map<proto::PlayerId, std::uint64_t> m_away;
+  // Guest: the other guests the host says nothing comes from (PlayerSilent).
+  std::set<proto::PlayerId> m_silent;
   // The away players into a players digest (none: the hash as before).
   consistency::Hasher &AddAway(consistency::Hasher &hash, proto::PlayerId self) const;
   // Guest: what we kept of another player, forgotten (it left, or is away).

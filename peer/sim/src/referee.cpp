@@ -54,6 +54,8 @@ TANDEM_SAID_BY(Host, StoryProgress)
 TANDEM_SAID_BY(Host, WorldRewound)
 // A player away, its place kept: the session's word (session.md, "Away").
 TANDEM_SAID_BY(Host, PlayerAway)
+// A guest nothing comes from: only the host can tell (session.md, "Silent").
+TANDEM_SAID_BY(Host, PlayerSilent)
 // A ledger death's body at rest: the host's, from its owner's CorpsePose.
 TANDEM_SAID_BY(Host, DeathPose)
 TANDEM_SAID_BY(Host, GameOver)
@@ -1310,8 +1312,12 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           finite = std::isfinite(m.physical) && std::isfinite(m.thermal) &&
                    std::isfinite(m.electric) && std::isfinite(m.chemical) && Finite(m.position) &&
                    Finite(m.direction);
-          inRange = !finite || (m.physical >= 0.f && m.thermal >= 0.f && m.electric >= 0.f &&
-                                m.chemical >= 0.f);
+          // Known flags; only an NPC's hit is said to be an enemy's (v57).
+          constexpr auto kKnown =
+              std::is_same_v<M, p::PlayerHit> ? p::kPlayerHitFlags : p::kAreaHitFlags;
+          inRange =
+              (m.flags & ~kKnown) == 0 && (!finite || (m.physical >= 0.f && m.thermal >= 0.f &&
+                                                       m.electric >= 0.f && m.chemical >= 0.f));
         } else if constexpr (std::is_same_v<M, p::NpcAnims>) {
           // An AI event and its count come together (none: both 0); a
           // pulse is an event's (v52); known flags.
@@ -1401,8 +1407,9 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::NpcHandoverState>) {
           finite = Finite(m.position) && std::isfinite(m.yaw) && std::isfinite(m.health) &&
                    std::isfinite(m.poise);
-          inRange = !finite || (m.health <= 1.001f && m.poise <= 1.001f &&
-                                m.effects.size() <= p::kMaxNpcEffects);
+          inRange =
+              !finite || (m.health <= 1.001f && m.poise <= 1.001f &&
+                          m.effects.size() <= p::kMaxNpcEffects && (m.drawnIn & ~m.hostileTo) == 0);
         } else if constexpr (std::is_same_v<M, p::SceneCast>) {
           inRange = m.actors.size() <= p::kMaxSceneActors;
         } else if constexpr (std::is_same_v<M, p::ActorPose> ||
@@ -1590,12 +1597,14 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::PlayerAway>) {
           // A player of the session's range, away or back.
           inRange = p::Fits(m);
+        } else if constexpr (std::is_same_v<M, p::PlayerSilent>) {
+          // A player of the session's range, silent or heard again.
+          inRange = p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::DeathPose>) {
           // An entity, finite, 1 to 32 bodies.
           inRange = p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::Rules>) {
-          inRange = (m.flags & ~p::kRuleFlags) == 0 && m.enemyHealth <= p::kMaxEnemyHealth &&
-                    m.levelGap <= p::kMaxLevelGap;
+          inRange = m.Fits();
         } else if constexpr (std::is_same_v<M, p::Presence>) {
           inRange = (m.flags & ~(p::kPresenceMenu | p::kPresencePhoto | p::kPresenceCombat |
                                  p::kPresenceLoading)) == 0;
@@ -2546,6 +2555,13 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
             Add("away.broken", std::format("player {} said {} (us {}, host {}, {} the roster)",
                                            m.player, m.away ? "away" : "back", m_self, m_hostPlayer,
                                            m_players.contains(m.player) ? "in" : "not in"));
+        } else if constexpr (std::is_same_v<M, p::PlayerSilent>) {
+          // As PlayerAway: a guest of the roster, never the one who hears it.
+          if (m.player == m_self || m.player == m_hostPlayer || !m_players.contains(m.player))
+            Add("silent.broken",
+                std::format("player {} said {} (us {}, host {}, {} the roster)", m.player,
+                            m.silent ? "silent" : "heard", m_self, m_hostPlayer,
+                            m_players.contains(m.player) ? "in" : "not in"));
         } else if constexpr (std::is_same_v<M, p::PlayerState> || std::is_same_v<M, p::PoseState> ||
                              std::is_same_v<M, p::Shot>) {
           // State channel: it may overtake the roster that brings its player.

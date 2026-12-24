@@ -2536,6 +2536,17 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             }
             out.push_back(events::PlayerAway{known->second, away.away != 0});
           },
+          [&](const proto::PlayerSilent &silent) {
+            // (SilentPlayers says it; the timeout's PlayerAway, or a word of
+            // the roster, ends it: ForgetPlayerHere.)
+            if (silent.player == m_you || silent.player == m_host ||
+                !m_players.contains(silent.player) || IsAway(silent.player))
+              return;
+            if (silent.silent)
+              m_silent.insert(silent.player);
+            else
+              m_silent.erase(silent.player);
+          },
           [&](const proto::PlayerState &state) {
             // (Of a player the roster has not brought or has taken away: a
             // late state on its unreliable channel would make it a place,
@@ -3076,6 +3087,7 @@ void Endpoint::ForgetPlayerHere(proto::PlayerId id, std::vector<SessionEvent> &o
   EndElsewhereOf(id, out, false);
   EndActivityOf(id, out, false);
   // Its state goes with it: a namesake joining later starts afresh.
+  m_silent.erase(id);
   m_appearances.erase(id);
   m_held.erase(id);
   m_seats.erase(id);
@@ -6815,13 +6827,26 @@ std::vector<proto::PlayerId> Endpoint::SilentPlayers() const {
   if (!IsJoined() || m_ended)
     return out;
   for (const auto &[id, info] : m_players) {
-    if (id == m_you)
+    if (id == m_you || IsAway(id))
       continue;
     const auto link = LinkStatsOf(IsHost() ? id : m_host);
-    if (link && std::chrono::milliseconds{link->unheardMs} >= m_timing.silent)
+    if (m_silent.contains(id))
+      out.push_back(id);
+    else if (link && std::chrono::milliseconds{link->unheardMs} >= m_timing.silent)
       out.push_back(id);
   }
   return out;
+}
+
+void Endpoint::TellSilent(proto::PlayerId player, bool silent) {
+  if (m_tracer)
+    m_tracer->Invoke("TellSilent", {TraceNumber(player), TraceNumber(silent ? 1 : 0)});
+  if (!IsHost() || m_ended || player == m_you || !m_players.contains(player) || IsAway(player))
+    return;
+  const auto peer = std::ranges::find_if(m_playerOfPeer,
+                                         [&](const auto &entry) { return entry.second == player; });
+  Broadcast(proto::PlayerSilent{.player = player, .silent = static_cast<std::uint8_t>(silent)},
+            peer == m_playerOfPeer.end() ? net::PeerId{0} : peer->first);
 }
 
 void Endpoint::Leave(const std::string &reason) {

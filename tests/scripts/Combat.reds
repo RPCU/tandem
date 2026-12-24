@@ -5,6 +5,17 @@
 // another V's fire takes (TandemWeakSpots.Pick).
 
 public abstract class VmStubsCombat {
+  // scaling::IsEnemyHit as core has it.
+  public static func TandemCombatRules_IsEnemyHit(by: Int32, hostile: Bool, scripted: Bool) -> Bool {
+    return hostile && !scripted && by >= 2 && by <= 4;
+  }
+
+  // scaling::EnemyHitTimes as core has it.
+  public static func TandemCombatRules_EnemyHitTimes(times: Float, damage: Float, weapon: Bool, oneShot: Float) -> Float {
+    TandemVmSetStr("times", s"\(times) \(damage) \(weapon) \(oneShot)");
+    return weapon || times <= 1.0 || damage <= 0.0 ? times : MaxF(1.0, MinF(times, oneShot / damage));
+  }
+
   // combat::Allowance, CapForwarded and PickSpot as core has them.
   public static func TandemCombatRules_Allowance(prevention: Float, recordMultiplier: Float) -> Float {
     return MaxF(prevention, 1.0) * MaxF(recordMultiplier, 1.0);
@@ -106,6 +117,14 @@ public class VmAttackComputed extends gameAttackComputed {
 
   public func SetAttackValues(attackValues: array<Float>) -> Void {
     this.vmValues = attackValues;
+  }
+
+  public func MultAttackValue(val: Float, opt damageType: gamedataDamageType) -> Void {
+    let i = 0;
+    while i < ArraySize(this.vmValues) {
+      this.vmValues[i] *= val;
+      i += 1;
+    }
   }
 
   public func GetTotalAttackValue(statPoolType: gamedataStatPoolType) -> Float {
@@ -218,5 +237,142 @@ public class TandemVmTestCombatCap {
     TandemCombat.CapForwarded(GetGameInstance(), hit);
     TandemVmEqualStr(TandemVmGetStr("cap"), "", "the rule not asked");
     TandemVmEqualStr(VmCombat.Said(hit), "30 ", "unchanged");
+  }
+}
+
+@addMethod(TandemOutcomes)
+public func VmTestFollowDamage(now: Float) -> Float {
+  this.FollowEnemyDamage(now);
+  return this.EnemyDamage();
+}
+
+// Enemy damage (scripts/tandem/EnemyDamage.reds): the number the hits read,
+// through a session's life, and the cap of a hit another game sent.
+public class TandemVmTestEnemyDamage {
+  private static func Players(count: Int32) -> Void {
+    let session = VmSession.Get();
+    session.status.players = count;
+  }
+
+  // The host's rule once somebody is with us; its change during a fight,
+  // from the next look; the others gone (the connection lost), or the
+  // session over: a solo game's.
+  public static func TestFollows() -> Void {
+    TandemVmSetStr("enemyDamage", "2.00");
+    let outcomes = new TandemOutcomes();
+    TandemVmAssert(AbsF(outcomes.EnemyDamage() - 1.0) < 0.001, "before anything is known");
+    TandemVmTestEnemyDamage.Players(1);
+    TandemVmAssert(AbsF(outcomes.VmTestFollowDamage(10.0) - 1.0) < 0.001, "alone");
+    TandemVmTestEnemyDamage.Players(2);
+    TandemVmAssert(AbsF(outcomes.VmTestFollowDamage(10.1) - 1.0) < 0.001, "looked at four times a second");
+    TandemVmAssert(AbsF(outcomes.VmTestFollowDamage(10.3) - 2.0) < 0.001, "with a partner");
+    TandemVmSetStr("enemyDamage", "1.50");
+    TandemVmAssert(AbsF(outcomes.VmTestFollowDamage(10.6) - 1.5) < 0.001, "the host changed it");
+    TandemVmTestEnemyDamage.Players(1);
+    TandemVmAssert(AbsF(outcomes.VmTestFollowDamage(10.9) - 1.0) < 0.001, "the partner lost");
+    TandemVmTestEnemyDamage.Players(2);
+    TandemVmAssert(AbsF(outcomes.VmTestFollowDamage(11.2) - 1.5) < 0.001, "back");
+    // A save loaded in the session: the world's clock behind.
+    TandemVmSetStr("enemyDamage", "2.00");
+    TandemVmAssert(AbsF(outcomes.VmTestFollowDamage(3.0) - 2.0) < 0.001, "the clock went back: looked at");
+    outcomes.End();
+    TandemVmAssert(AbsF(outcomes.EnemyDamage() - 1.0) < 0.001, "the session over");
+  }
+
+  // The cap of a sent hit is multiplied as the hit was: neither cut back to
+  // what was sent, nor multiplied twice. One not multiplied: as it was.
+  public static func TestSentCap() -> Void {
+    let hit = VmCombat.Hit(t"Attacks.Test", 1.0, [16.0], [10.0]);
+    hit.tandemDamage = 2.0;
+    TandemCombat.CapForwarded(GetGameInstance(), hit);
+    TandemVmEqualStr(VmCombat.Said(hit), "16 ", "8 left of 10 by our armour, twice");
+    hit = VmCombat.Hit(t"Attacks.Test", 1.0, [60.0], [10.0]);
+    hit.tandemDamage = 2.0;
+    TandemCombat.CapForwarded(GetGameInstance(), hit);
+    TandemVmEqualStr(VmCombat.Said(hit), "20.2 ", "at most twice what was sent");
+    hit = VmCombat.Hit(t"Attacks.Test", 1.0, [60.0], [10.0]);
+    TandemCombat.CapForwarded(GetGameInstance(), hit);
+    TandemVmEqualStr(VmCombat.Said(hit), "10.1 ", "not multiplied: what was sent");
+  }
+
+  // Who struck, a row of the table each (docs/architecture/combat.md,
+  // "Enemy damage"): `towards` is the attacker's attitude to the V.
+  private static func Struck(from: ref<GameObject>, source: ref<GameObject>, weapon: ref<WeaponObject>, scripted: Bool) -> Bool {
+    let hit = VmCombat.Hit(t"Attacks.Test", 1.0, [10.0], []);
+    hit.attackData.SetInstigator(from);
+    hit.attackData.SetSource(source);
+    hit.attackData.SetWeapon(weapon);
+    return TandemEnemyDamage.Struck(GetGameInstance(), hit, scripted);
+  }
+
+  private static func Npc(towards: EAIAttitude) -> ref<VmNpc> {
+    let npc = new VmNpc();
+    npc.vmAttitude = new VmAttitude();
+    npc.vmAttitude.vmTowards = towards;
+    return npc;
+  }
+
+  // An NPC's shot: an enemy's when it is hostile to that V; a neutral's and
+  // a friend's are not; nothing within a scripted scene is.
+  public static func TestNpcStrikes() -> Void {
+    let gun = new WeaponObject();
+    let enemy = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Hostile);
+    TandemVmAssert(TandemVmTestEnemyDamage.Struck(enemy, enemy, gun, false), "an enemy's shot");
+    TandemVmAssert(!TandemVmTestEnemyDamage.Struck(enemy, enemy, gun, true), "the story's");
+    let neutral = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Neutral);
+    TandemVmAssert(!TandemVmTestEnemyDamage.Struck(neutral, neutral, gun, false), "a neutral's");
+    let friend = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Friendly);
+    TandemVmAssert(!TandemVmTestEnemyDamage.Struck(friend, friend, gun, false), "a friend's");
+  }
+
+  // An enemy's grenade names no weapon: its thrower or itself is its source.
+  public static func TestGrenade() -> Void {
+    let enemy = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Hostile);
+    TandemVmAssert(TandemVmTestEnemyDamage.Struck(enemy, enemy, null, false), "its thrower as the source");
+    TandemVmAssert(TandemVmTestEnemyDamage.Struck(enemy, new ItemObject(), null, false), "itself as the source");
+  }
+
+  public static func TestRocket() -> Void {
+    let enemy = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Hostile);
+    TandemVmAssert(TandemVmTestEnemyDamage.Struck(enemy, new ItemObject(), new WeaponObject(), false), "with its launcher");
+    TandemVmAssert(TandemVmTestEnemyDamage.Struck(enemy, new ItemObject(), null, false), "with no weapon named");
+  }
+
+  // The gun of an enemy's car names its weapon, the car its source.
+  public static func TestMountedGun() -> Void {
+    let enemy = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Hostile);
+    TandemVmAssert(TandemVmTestEnemyDamage.Struck(enemy, new VmCar(), new WeaponObject(), false), "an enemy's");
+    let neutral = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Neutral);
+    TandemVmAssert(!TandemVmTestEnemyDamage.Struck(neutral, new VmCar(), new WeaponObject(), false), "a neutral's");
+  }
+
+  // A barrel or a car an enemy blew up is nobody's.
+  public static func TestBarrel() -> Void {
+    let enemy = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Hostile);
+    TandemVmAssert(!TandemVmTestEnemyDamage.Struck(enemy, new VmDevice(), null, false), "a barrel an enemy shot");
+  }
+
+  public static func TestCarBlownUp() -> Void {
+    let enemy = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Hostile);
+    TandemVmAssert(!TandemVmTestEnemyDamage.Struck(enemy, new VmCar(), null, false), "a car an enemy blew up");
+    let car = new VmCar();
+    TandemVmAssert(!TandemVmTestEnemyDamage.Struck(car, car, null, false), "one with no known culprit names itself");
+  }
+
+  // Our own V's (a car that runs it over names it too), nobody's (a fall).
+  public static func TestOwnAndNobody() -> Void {
+    TandemVmAssert(!TandemVmTestEnemyDamage.Struck(null, null, null, false), "a fall");
+    let hit = VmCombat.Hit(t"Attacks.CarHitPlayer", 1.0, [10.0], []);
+    hit.attackData.SetInstigator(hit.target);
+    hit.attackData.SetSource(hit.target);
+    TandemVmAssert(!TandemEnemyDamage.Struck(GetGameInstance(), hit, false), "a car running V over, our own blast");
+    let enemy = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Hostile);
+    hit = VmCombat.Hit(t"Attacks.VehicleCollision", 1.0, [10.0], []);
+    hit.attackData.SetInstigator(enemy);
+    hit.attackData.SetSource(enemy);
+    TandemVmAssert(!TandemEnemyDamage.Struck(GetGameInstance(), hit, false), "a car's knock, whoever drives");
+    hit = VmCombat.Hit(t"Attacks.Test", 1.0, [10.0], []);
+    hit.attackData.SetInstigator(new VmPlayer());
+    TandemVmAssert(!TandemEnemyDamage.Struck(GetGameInstance(), hit, false), "a V's");
   }
 }
