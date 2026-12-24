@@ -482,7 +482,7 @@ public class TandemAnger {
   }
 }
 
-// A copy whose own turn was refused, said (the hook below).
+// This copy's own turn on our V was refused, and said (the hook below).
 @addField(ScriptedPuppet)
 public let m_tandemOwnTurnSaid: Bool;
 
@@ -490,18 +490,19 @@ public let m_tandemOwnTurnSaid: Bool;
 // own way for every deed (a quest's commands set the attitude themselves).
 // job thread safe: reads the two attitudes, our proxies (TandemOwn.IsProxy)
 // and when our V hit it, calls the wrapped method and queues
-// (TandemStreaming.QueuePoint); an NPC's behaviour and reactions run here,
-// several at once.
+// (TandemStreaming.QueuePoint); it writes one flag of that NPC's own body and
+// a log line (two at once say it twice, no more); an NPC's behaviour and
+// reactions run here, several at once.
 @wrapMethod(AIActionHelper)
 public final static func TryChangingAttitudeToHostile(owner: ref<ScriptedPuppet>, target: ref<GameObject>) -> Bool {
   let mine = IsDefined(owner) ? owner.GetAttitudeAgent() : null;
   let theirs = IsDefined(target) ? target.GetAttitudeAgent() : null;
   let neutral = TandemNative.IsStarted() && IsDefined(mine) && IsDefined(theirs) && Equals(mine.GetAttitudeTowards(theirs), EAIAttitude.AIA_Neutral);
   if neutral && TandemAnger.CopysOwn(owner, target) {
-    // Said once a body (its own flag, a scalar): a behaviour asks again and again.
-    if !owner.m_tandemOwnTurnSaid {
+    // Said once a body, for our V alone: a behaviour asks again and again.
+    if target.IsPlayer() && !owner.m_tandemOwnTurnSaid {
       owner.m_tandemOwnTurnSaid = true;
-      TandemNative.LogDebug(s"anger: a copy turned on \(target.IsPlayer() ? "our V" : "another") by itself, refused: \(TandemNames.Of(owner.GetRecordID()))");
+      TandemNative.LogDebug(s"anger: a copy turned on our V by itself, refused: \(TandemNames.Of(owner.GetRecordID()))");
     }
     return false;
   }
