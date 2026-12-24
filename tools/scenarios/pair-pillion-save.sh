@@ -16,12 +16,19 @@ kept="$prefix/saves.before-pillion"
 remote "[ -d '$saves' ] && [ ! -e '$kept' ] && cp -a '$saves' '$kept'" ||
   fail "the instance's saves could not be copied aside ($saves; a copy left by a failed run?)"
 mkdir -p "$out"
-# save_now NAME: the autosave asked for now, brought here as NAME.sav.
+# save_now NAME: the autosave asked for now, brought here as NAME.sav. Asked
+# again while the game refuses (our V getting on, a session just left): 40 s at
+# most, the last answer names the locks.
 save_now() {
-  local name=$1 stamp newest=''
+  local name=$1 stamp newest='' asked=$SECONDS
   stamp=$(remote "date +%s")
-  mark
-  cmd vehicle pillion save
+  while :; do
+    mark
+    cmd vehicle pillion save
+    pause 1 # its answer
+    if since | has 'vehicle pillion save: asked true' || ((SECONDS - asked > 40)); then break; fi
+    pause 2 # a lock of a moment
+  done
   expect 'vehicle pillion save: asked true, saving refused false' 10
   for _ in $(seq 20); do
     newest=$(remote "find '$saves' -name sav.dat -newermt '@$stamp' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-")
@@ -37,11 +44,20 @@ counts() {
     fail "$1.sav was not read whole: $(tail -1 "$out/$1.names")"
   sed -n 's/^  //p' "$out/$1.names" | tr '\n' ';'
 }
+# our_bike: our own bike called, and our V at its bars. Never by the pilot
+# (take_car): a game it played in saves nothing until it ends.
+our_bike() {
+  cmd garage bike sportbike1_vehicle
+  expect 'garage: our bike [^ ]+ called' 10
+  await_value bike '~' '^-?[0-9]' 30 summons ours
+  cmd vehicle pillion solo own
+  expect 'vehicle pillion solo own: Vehicle' 5
+  await_value vstate = 1 20 vstate
+  await_value seat '~' ' seat_front_left ' 10 mounted
+}
 # The bike as the game made it.
 ensure host saves=on pillion=off
-cmd garage bike sportbike1_vehicle
-expect 'garage: our bike [^ ]+ called' 10
-take_car
+our_bike
 save_now without
 # The same with the seat, before and while the partner sits on it.
 ensure host saves=on
@@ -49,9 +65,7 @@ partner_join
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 cmd god on
 pcmd god on
-cmd garage bike sportbike1_vehicle
-expect 'garage: our bike [^ ]+ called' 10
-take_car
+our_bike
 await_pvalue rider '~' ' seat_front_left ' 30 mounted player 1
 save_now with
 query here position
