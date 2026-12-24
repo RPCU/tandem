@@ -1,0 +1,52 @@
+commit 6066d31ad138e24d25babea48f1540265d4611e2
+Author: ビクタ　ハング <vhvictorhang@gmail.com>
+Date:   Wed Dec 23 13:21:49 2026 +0100
+
+    peer tests: the mock host takes a free port and says which (#1083)
+    
+    * peer tests: the mock host takes a free port (--port 0) and says the one it bound
+    
+    peer-street failed on CI with "could not listen on UDP port 46952": the
+    tests chose ports from their pid inside the system's ephemeral range, where
+    any other socket may hold one. The host now logs the port it bound (the
+    shaper's when the link is shaped), and every peer test and relay-loopback
+    start their hosts on port 0 and read it.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+    
+    * session: a host's relay link is told the port ENet bound, not the one asked
+    
+    Asked for port 0 (the system's pick), the relay link sent relayed guests
+    to loopback port 0, and relay-loopback's guest never reached its host
+    once the test hosted on --port 0.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+    
+    ---------
+    
+    Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/core/src/session.cpp b/core/src/session.cpp
+index 2f586cf58..b57c080ed 100644
+--- a/core/src/session.cpp
++++ b/core/src/session.cpp
+@@ -296,9 +296,16 @@ std::unique_ptr<Session> Session::Listen(std::uint16_t port, std::size_t maxConn
+     return nullptr;
+   }
+   impl->Bound();
+-  if (relay)
+-    impl->relay = std::make_unique<RelayLink>(RelayLink::Role::Host, *relay, port, ENetAddress{},
+-                                              impl->timeoutMs);
++  if (relay) {
++    // Relayed guests reach ENet on loopback at the port it bound: asked for
++    // port 0 (the system's pick), the relay link was told 0 and its guests
++    // never reached the host (relay-loopback with --port 0, 2026-12-23).
++    ENetAddress bound{};
++    const auto enetPort =
++        enet_socket_get_address(impl->host->socket, &bound) == 0 ? bound.port : port;
++    impl->relay = std::make_unique<RelayLink>(RelayLink::Role::Host, *relay, enetPort,
++                                              ENetAddress{}, impl->timeoutMs);
++  }
+   return std::unique_ptr<Session>(new Session(std::move(impl), true));
+ }
+ 
