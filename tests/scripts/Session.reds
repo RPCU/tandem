@@ -72,8 +72,11 @@ public abstract class VmStubsSession {
     return none;
   }
 
-  // None unless a test says a seat ("seatVehicle").
+  // None unless a test says a seat ("seatVehicle": 1 a car, 2 a bike).
   public static func TandemNative_RemoteSeatVehicle(player: Uint32) -> TweakDBID {
+    if TandemVmGetInt("seatVehicle") == 2 {
+      return t"Vehicle.Bike";
+    }
     return TandemVmGetInt("seatVehicle") != 0 ? t"Vehicle.Car" : TDBID.None();
   }
 

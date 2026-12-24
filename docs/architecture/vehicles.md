@@ -385,7 +385,11 @@ again`): out and in. The driver of the car our V rides in too: its empty
   we spawned, deleted before its driver sat in it, is spawned again after 2 s
   (a car taken from the street never: it streams back). A partner who gets
   out while its puppet waits to be seated again has its movement controller
-  back as from the seat (`OutToWait`, `LeaveSeat`): it stood frozen on foot. Putting a
+  back as from the seat (`OutToWait`, `LeaveSeat`): it stood frozen on foot.
+  A body built again keeps its car's copy (`SpawnPuppet`), but seats are not
+  read until it is dressed: its player in another vehicle of its own by then,
+  that copy stays where it stands and is parked at the next seat read
+  (`CarOfSeat`: the record its seat said then and now). Putting a
   driver out and in is this game's alone: only our own V's seat is ever sent
   (`SendSeat`), so no other game hears of it, and a V of ours beside it does
   not slide to the wheel meanwhile (`NoteDriver`, below). Scenarios (not yet run):
