@@ -351,9 +351,9 @@ TEST_CASE("joining again: where the session was, then elsewhere, in turn") {
     CHECK_FALSE(rejoin.Ended(net::kRelaySilent));
   }
   // The one that held it is back and has it no more: dead.
-  asks("relay.example", false);
+  asks("other.example", false);
   CHECK_FALSE(rejoin.Ended(net::kRelaySilent));
-  asks("relay.example", true);
+  asks("other.example", true);
   CHECK_FALSE(rejoin.Ended(net::kRelaySilent));
   asks("192.0.2.1", false);
   CHECK(rejoin.Ended(net::kRelayNoSession));
