@@ -67,7 +67,14 @@ class Scene:
 
         def native_set(g, a):
             word = text(a[1])
-            of(a[0])[f"slot:{record_id(word[5:])}" if word.startswith("slot:") else word] = self.variant(a[2])
+            value = self.variant(a[2])
+            if word == "inventory":  # an array of handles, ours to hold from now on
+                data, _, size = struct.unpack("<QII", value[:16])
+                value = [self.read(data + 16 * i, 16) for i in range(size)]
+                for raw in value:  # given out as strong and as weak ones: never let go, as handle()'s
+                    count = struct.unpack_from("<Q", raw, 8)[0]
+                    self.write(count, struct.pack("<II", 1 << 20, 1 << 20))
+            of(a[0])[f"slot:{record_id(word[5:])}" if word.startswith("slot:") else word] = value
 
         def native_get(g, a):  # a Variant, its value inside: a count, a flag, a handle
             value, kind = of(a[0]).get(text(a[1])), {"teleports": "Int32", "managed": "Bool"}.get(text(a[1]))

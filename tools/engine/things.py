@@ -23,7 +23,7 @@ def games(self) -> dict:
     def item(a):
         """The gameItemData a V or an NPC holds by that id: its handle."""
         for raw in of(a[0]).get("inventory", []):
-            if of(raw)["id"][:13] == a[1][:13]:
+            if of(raw)["id"][:16] == a[1][:16]:  # its running number too
                 return raw
         return None
 
