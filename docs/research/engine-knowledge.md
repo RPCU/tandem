@@ -331,6 +331,7 @@ found through this table, each number once.
 | 13.453 | A struct temporary given to a native's `script_ref` (`EntityID.ToHash(npc.GetEntityID())`) reads another value: one constant for 39 NPCs in game; a local is read right (AsRef takes the frame's last lvalue address over the temporary's buffer) | `re.md` |
 | 13.454 | A seated puppet's own graph puts its WeaponRight bone 0.42 m off its hand (the slot follows the bone, the item its slot; on foot 0.08 m); V's shadow arms rest on the door in a seat's combat while its own arms aim | `animation.md` |
 | 13.470 | The world's collision offline: `worldCookedCollisionNode` groups, shapes in one PhysX geometry cache, terrain height fields; ground heights within 3 cm of where V settled at 78 of 122 places | `re.md` |
+| 13.471 | A passenger may scan and quickhack: the input contexts, restrictions and hack lists of 2.51 refuse a seat nothing (Take Control of a car aside); the scanner slows time from a passenger's seat as on foot; in game the scanner and the panel worked on an NPC through the windscreen, though a look without line of sight answers V's own car | `vehicles.md` |
 
 ## Top traps (one line each)
 
