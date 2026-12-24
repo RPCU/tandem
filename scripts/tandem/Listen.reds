@@ -712,6 +712,35 @@ public class TandemListen {
     this.m_play = 0;
   }
 
+  // (test) test query choices: the game's choice board as it is now
+  // (UIInteractions.DialogChoiceHubs; TestQuery.reds): its options, its
+  // hubs, how many options stand there a second time, and each hub's id
+  // and count, * on the active one.
+  public static func Choices(game: GameInstance) -> Void {
+    let defs = GetAllBlackboardDefs().UIInteractions;
+    let board = GameInstance.GetBlackboardSystem(game).Get(defs);
+    let hubs = FromVariant<DialogChoiceHubs>(board.GetVariant(defs.DialogChoiceHubs));
+    let active = board.GetInt(defs.ActiveChoiceHubID);
+    let options = 0;
+    let repeated = 0;
+    let seen: array<String>;
+    let value = "";
+    for hub in hubs.choiceHubs {
+      let count = ArraySize(hub.choices);
+      options += count;
+      for choice in hub.choices {
+        if ArrayContains(seen, choice.localizedName) {
+          repeated += 1;
+        } else {
+          ArrayPush(seen, choice.localizedName);
+        }
+      }
+      value += s"\(StrLen(value) > 0 ? " | " : "")\(hub.id) \(count)\(hub.id == active ? "*" : "")";
+    }
+    let total = ArraySize(hubs.choiceHubs);
+    TandemNative.Log(s"test query: choices = \(options) option(s) in \(total) hub(s), \(repeated) repeated\(StrLen(value) > 0 ? s": \(value)" : "")");
+  }
+
   // (test) test query subtitles: the game's subtitle board as it is now
   // (TestQuery.reds).
   public static func Subtitles(game: GameInstance) -> Void {

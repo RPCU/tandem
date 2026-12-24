@@ -199,6 +199,8 @@ public:
   bool Waiting(proto::PlayerId player) const { return m_waiting.contains(player); }
   // A guest: as the host said (Pairs).
   void Set(const proto::Regions &regions);
+  // A guest: did the host's last word name `player` (place it)?
+  bool Named(proto::PlayerId player) const { return m_named.contains(player); }
   // What the host sends: every player of `players` paired with itself (so a
   // player linked with nobody is named too), then each linked pair, lower
   // id first.
