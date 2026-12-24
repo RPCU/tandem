@@ -2,7 +2,7 @@
 // what the tick says of our V's ride, and the hooks that read it.
 
 // Who sits where: one mount per entity.
-public class VmRideMounting extends IMountingFacility {
+public class VmHackMounting extends IMountingFacility {
   public let mounts: array<MountingInfo>;
 
   public func Sit(who: EntityID, car: EntityID, slot: CName) -> Void {
@@ -131,7 +131,7 @@ public class TandemVmTestSeatHacks {
     TandemVmSet("system:TandemSystem", system);
     system.Puppet(1u, partner);
     system.vmCopyOwner = 1u;
-    let mounting = new VmRideMounting();
+    let mounting = new VmHackMounting();
     mounting.Sit(TandemVmTestSeatHacks.Id(7001ul), TandemVmTestSeatHacks.Id(7003ul), slot);
     TandemVmSet("GetMountingFacility", mounting);
     let hud = new VmHud();
@@ -161,7 +161,7 @@ public class TandemVmTestSeatHacks {
     TandemVmSetInt("you", 0);
     TandemVmAssert(!TandemSeatHacks.Rides(v), "the session over, no tick since");
     TandemVmSetInt("you", 2);
-    let mounting = GameInstance.GetMountingFacility(GetGameInstance()) as VmRideMounting;
+    let mounting = GameInstance.GetMountingFacility(GetGameInstance()) as VmHackMounting;
     ArrayClear(mounting.mounts);
     TandemSeatHacks.Tick(system, 10.3, true);
     TandemVmAssert(!TandemSeatHacks.Rides(v), "out of the seat");
