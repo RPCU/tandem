@@ -815,6 +815,11 @@ any attitude (`NpcAttitude`): no message of its own.
   all are let go of once it calms, but for one whose deed this game saw, and
   a gang that is V's enemy by its group. (That deed may be an old one,
   against others of the gang: that V stays fought.)
+- **Only the game that runs an NPC** turns it on a V: a copy's own reaction is
+  refused (`CopysOwn`: the game's call would turn its whole group, unless our V
+  hit that copy) and is no deed (`Heard`), nor are the police's. One who got away is let go of though no
+  V is near the gang any more (`AddFar`), and our V's neutral word, copied
+  onto the puppets, never calms the gang for the one who did it (`Keeps`).
 - **Known limits.** Cameras and turrets of an angered zone
   are not covered. A quest's behaviour that uses the first call on an NPC
   no quest marks counts as a deed; and a deed lasts the session, so a later
