@@ -186,6 +186,10 @@ TEST_CASE("v record: what was used for good is given once, round by round") {
   // for nothing more, and nothing is taken back.
   home.used = {{0, 3}};
   CHECK(Restore(target, home).used == std::map<std::int32_t, std::int32_t>{{1, 1}});
+  // One of three there already (a round cut short, one used at home): the
+  // two missing, no more.
+  home.used = {{0, 1}, {1, 1}};
+  CHECK(Restore(target, home).used == std::map<std::int32_t, std::int32_t>{{0, 2}});
   home.used = {{0, 4}, {1, 1}};
   CHECK(Restore(target, home).Empty());
   // No part in whose record it is.

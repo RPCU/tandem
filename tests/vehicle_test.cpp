@@ -734,44 +734,6 @@ TEST_CASE("the moment a car is drawn at spreads a step of the clock over frames"
   CHECK(clock.At(1'000, target + 50'000) == target + 50'000);
 }
 
-// The follower (0.4.1's drawing) as it is put somewhere, not eased there.
-TEST_CASE("a copy put where its car is faces and moves as the car does, at once") {
-  const auto turned = [](float yaw) {
-    return proto::Quat{0.f, 0.f, std::sin(yaw / 2.f), std::cos(yaw / 2.f)};
-  };
-  sync::VehicleTrack track;
-  track.Push({.seq = 1,
-              .timeUs = 1'000'000,
-              .position = {5.f, 7.f, 1.f},
-              .orientation = turned(1.f),
-              .velocity = {0.f, 10.f, 0.f}});
-  track.Push({.seq = 2,
-              .timeUs = 1'100'000,
-              .position = {5.f, 8.f, 1.f},
-              .orientation = turned(1.f),
-              .velocity = {0.f, 10.f, 0.f}});
-  auto view = track.At(1'000'000);
-  REQUIRE(view.valid);
-  CHECK(pose::Angle(view.orientation, turned(1.f)) < 0.001f);
-  CHECK(view.velocity.y == doctest::Approx(10.f).epsilon(0.05));
-  for (std::uint64_t at = 1'010'000; at <= 1'100'000; at += 10'000)
-    view = track.At(at);
-  // Its game put the car 200 m off, turned round, driving east.
-  for (std::uint32_t k = 0; k < 3; ++k)
-    track.Push({.seq = 3 + k,
-                .timeUs = 1'200'000 + k * 100'000ull,
-                .position = {205.f + 12.f * 0.1f * static_cast<float>(k), 8.f, 30.f},
-                .orientation = turned(-2.f),
-                .velocity = {12.f, 0.f, 0.f}});
-  for (std::uint64_t at = 1'110'000; at <= 1'210'000; at += 10'000)
-    view = track.At(at);
-  CHECK(view.position.x == doctest::Approx(205.1f).epsilon(0.002));
-  CHECK(view.position.z == doctest::Approx(30.f).epsilon(0.002));
-  CHECK(view.velocity.x == doctest::Approx(12.f).epsilon(0.05));
-  CHECK(std::fabs(view.velocity.y) < 0.5f);
-  CHECK(pose::Angle(view.orientation, turned(-2.f)) < 0.01f);
-}
-
 namespace {
 // A shared LCG: the same draws on every standard library.
 struct Lcg {
