@@ -8,6 +8,8 @@
 # a mod installed on the game machine meanwhile is seen only by a real check.
 #
 #   tools/checks-once.sh [CHECK-COMMAND...]   default: the two tasks
+#   tools/checks-once.sh --key [CHECK-COMMAND...]   that hash alone
+#                        (scripts-check.sh keeps its passes under it)
 #   TANDEM_CHECKS=always   check whatever passed before
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -33,6 +35,12 @@ ours_of() {
 base_of() {
   { find "$base" -type f -printf '%P %s %T@\n' 2>/dev/null || true; } | LC_ALL=C sort | sha256sum | cut -c1-32
 }
+
+if [ "$1" = --key ]; then
+  shift
+  echo "$(ours_of "$@")-$(base_of)"
+  exit 0
+fi
 
 # Two games deploying at once: the second waits, then finds it passed.
 exec 7>"$passed/lock"

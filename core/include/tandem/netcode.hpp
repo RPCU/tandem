@@ -50,8 +50,43 @@ private:
   std::uint64_t m_heldCount{};
 };
 
+// Standing where the last one sent said it stands. One that came to a stop is
+// not: until told, the others carry the last speed said on (0.2 s of it).
 bool IsStill(const proto::PlayerState &state, const proto::PlayerState &last);
 bool IsStill(const proto::VehicleState &state, const proto::VehicleState &last);
+
+// The driver's game is frozen (a stall, a pause: its script ticks stopped)
+// while its net thread runs on: the car's last state is said again, its
+// number and all, so the others know it for a freeze and not for lost states
+// (sync::VehicleTrack::kFrozenAccel). No message of its own: a game that
+// does not know drops a repeat, as any older state. For a car that moved.
+// Heard once, the copy brakes and waits however long the freeze is: the
+// repeats after it are for links that lose some, and end after kForUs. (Said
+// for the whole of a save's load, the last came 13 s behind the clock:
+// session-load-busy, 2026-12-24.)
+class FrozenWatch {
+public:
+  // Not for a hitch: said after 0.15 s, one of 0.2 s made the copy dip by
+  // 7.3 m/s for 4.8; from 0.3 s on, those up to 0.3 s ride as unsaid, and no
+  // longer one jumps either way.
+  static constexpr std::uint64_t kAfterUs = 300'000;
+  static constexpr std::uint64_t kEveryUs = 50'000;
+  static constexpr std::uint64_t kForUs = 2'000'000; // since the game's last tick
+  // How old a repeat may come (the referee's): a state said up to 0.2 s
+  // before that tick to those far off, and a link's delay.
+  static constexpr std::uint64_t kLatestUs = kForUs + 500'000;
+  static constexpr float kMovingMs = 0.5f;
+
+  void Said(const proto::VehicleState &state); // each state the game hands over
+  void Out() { m_moving = false; }             // our V out of the car, or our world loading
+  // Net thread, every pass: say it again now? `tickUs`: the game's last
+  // script tick on the clock of `nowUs`.
+  bool Due(std::uint64_t nowUs, std::uint64_t tickUs);
+
+private:
+  bool m_moving{};
+  std::uint64_t m_lastUs{};
+};
 
 extern template class StillGate<proto::PlayerState>;
 extern template class StillGate<proto::VehicleState>;

@@ -58,6 +58,23 @@ public native class TandemNpcRules extends IScriptable {
   // One we run whose entity is another NPC now (npcs::Reborn): gone.
   public static native func Reborn(sameRecord: Bool, jumped: Float, fixed: Bool) -> Bool
   public static native func WakeDue(wokeAt: Float, now: Float) -> Bool
+  // The share's slower part in slices (npcs::SliceTakes, SliceNewPass,
+  // SliceUrgent).
+  public static native func SliceTakes(done: Int32, total: Int32, passS: Float, spentUs: Float, roundFrame: Bool) -> Bool
+  public static native func SliceNewPass(done: Int32, total: Int32, passS: Float) -> Bool
+  // The round's NPCs over frames (npcs::RoundTakes).
+  public static native func RoundTakes(done: Int32, total: Int32, sinceS: Float, spentUs: Float) -> Bool
+  public static native func SliceUrgent(slicedAt: Float, lastHitAt: Float, lastOwnHitAt: Float, detectionChanged: Bool, fresh: Int32) -> Bool
+  // The share's work on each NPC's own turn, of the rounds or (`sliced`)
+  // of the slices' passes (npcs::kScaleRounds, kSampleRounds,
+  // kFullReadRounds; kScalePasses, kSamplePasses, kFullReadPasses): scaled
+  // now; the animation sample now (0 none, 1 the sample, 2 the full read).
+  // An event never waits.
+  public static native func ScaleDue(on: Bool, npc: Uint32, turn: Int32, scaledAt: Float, hitAt: Float, ownHitAt: Float, detected: Int32, detectedBefore: Int32, sliced: Bool) -> Bool
+  public static native func SampleDue(npc: Uint32, turn: Int32, first: Bool, settling: Bool, sliced: Bool) -> Int32
+  // For each key its index in `table` (the first of equal ones), -1 none
+  // (npcs::IndexIn): the share round's lookups by entity hash, one pass a list.
+  public static native func IndexIn(keys: array<Uint64>, table: array<Uint64>) -> array<Int32>
   public static native func HealthSay(health: Float, sent: Float, protect: Int32, sentProtect: Int32) -> Bool
   public static native func PoiseSay(poise: Float, sent: Float) -> Bool
   // Not listed: kept, or a corpse near our V (else gone).
@@ -94,6 +111,12 @@ public native class TandemNpcRules extends IScriptable {
   public static native func AttitudeOf(mask: Int32, player: Uint32) -> Int32
   public static native func MirrorAttitude(said: Int32, applied: Int32, player: Uint32, current: Int32) -> Int32
   public static native func MirrorApplied(said: Int32, applied: Int32, present: Int32) -> Int32
+  // A gang's anger (Anger.reds; npcs::AngerFor): its fight goes on (or
+  // calmed a moment ago); 0 nothing, 1 it turns on that V too, 2 lets go.
+  public static native func FightGoesOn(fights: Bool, foughtAt: Float, now: Float) -> Bool
+  public static native func AngerFor(drawn: Bool, culprit: Bool, fightGoesOn: Bool, attitude: Int32, toNpc: Float, toCulprit: Float) -> Int32
+  // Of one handed over: 0 nothing, 1 that V was drawn in, 2 it did it.
+  public static native func AngerHanded(hostile: Bool, said: Bool, drawnIn: Bool, unsaid: Bool, deed: Bool, table: Int32) -> Int32
   // Another player's status effect on our NPC: dropped; still waiting for
   // its player's puppet.
   public static native func EffectDropped(dead: Bool, relicMark: Bool, ownMarker: Bool, valid: Bool) -> Bool

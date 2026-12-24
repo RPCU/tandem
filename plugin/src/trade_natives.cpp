@@ -11,16 +11,20 @@
 #include "log.hpp"
 #include "mods.hpp"
 #include "runtime.hpp"
+#include "story.hpp"
 #include "trade.hpp"
 
 #include "tandem/session.hpp"
 #include "tandem/trade.hpp"
+#include "tandem/trade_keeper.hpp"
 
 #include <RedLib.hpp>
 
 #include <algorithm>
 #include <deque>
+#include <optional>
 #include <random>
+#include <utility>
 
 namespace tandem::plugin {
 // One thing that happened at the table (kinds in TradeNatives.reds).
@@ -55,6 +59,20 @@ struct Table {
   trade::Seat seat;
   // What the host said and the scripts have not heard yet.
   std::deque<proto::Message> inbound;
+  // What our V's record says of our trades, and what waits for its write.
+  trade::Keeper keeper;
+  // A commit for which we hold nothing: a trade left before it was applied
+  // and answered, or none of ours (TradeSettle).
+  struct Waiting {
+    proto::TradeCommit commit;
+    std::uint64_t sinceUs{};
+  };
+  std::deque<Waiting> settling;
+  std::deque<proto::TradeCommit> settled; // ours: applied at the next events
+  bool settles{};                         // the last commit was one of those
+  std::optional<proto::TradeCommit> last;
+  // What our seat did outside TradeTakeEvents (an agreement not written).
+  std::deque<trade::Seat::Heard> done;
   // Our offer being written by the scripts (OfferBegin … OfferSend).
   std::vector<proto::TradeItem> items;
   std::uint32_t money{}, asks{};
@@ -78,10 +96,48 @@ trade::Seat &Seat() {
   return seat;
 }
 
+// The lines of our V's record while it is in force (a guest in the host's
+// world); else none is kept, and a trade is said at once.
+bool Durable() {
+  auto &story = Story::Get();
+  return story.Home().Overlay() && !story.VRecordFile().empty();
+}
+trade::Lines &Lines() {
+  static trade::Lines none;
+  if (Durable())
+    return Story::Get().VRecord().trades;
+  none.clear();
+  return none;
+}
+
+// Before our V is ready: the lines known of it so far, the record's in hand
+// (being given), a record's that waits, the save's.
+trade::Lines KnownLines() {
+  auto &story = Story::Get();
+  auto lines = story.VRecord().trades;
+  for (const auto &shelved : story.VShelf())
+    lines.insert(lines.end(), shelved.record.trades.begin(), shelved.record.trades.end());
+  lines.insert(lines.end(), story.VTradesCarried().begin(), story.VTradesCarried().end());
+  return lines;
+}
+
+// A commit none of them speaks of waits this long for our V's record.
+constexpr std::uint64_t kSettleWaitUs = 60'000'000;
+
+// Which side of a commit is ours: by the player we are, or were as we
+// agreed (our session may have ended since).
+bool FirstIsOurs(const proto::TradeCommit &commit) {
+  const auto &seat = TheTable().seat;
+  const auto you =
+      seat.Holding() && seat.Held().id == commit.id ? seat.Held().player : Runtime::Get().You();
+  return commit.first.player == you;
+}
+
 // 0 our side, 1 theirs, 2 what the last commit has us give, 3 take, 4 what
 // we hold out of our inventory for the table (the escrow), 5 what was last
 // given back to us, 6 what the last commit takes out of our inventory beyond
-// what we held (normally nothing).
+// what we held (normally nothing), 7 our side of the commit to settle
+// (TradeSettling).
 const proto::TradeOffer &Side(std::int32_t side) {
   static const proto::TradeOffer none;
   const auto &seat = TheTable().seat;
@@ -100,6 +156,13 @@ const proto::TradeOffer &Side(std::int32_t side) {
     return seat.Returned();
   case 6:
     return seat.Remove();
+  case 7: {
+    const auto &settling = TheTable().settling;
+    if (settling.empty())
+      return none;
+    const auto &commit = settling.front().commit;
+    return FirstIsOurs(commit) ? commit.first : commit.second;
+  }
   default:
     return none;
   }
@@ -112,6 +175,18 @@ const proto::TradeItem *ItemOf(std::int32_t side, std::int32_t index) {
 
 std::int32_t KindOf(trade::Seat::Event::Kind kind) { return static_cast<std::int32_t>(kind) + 1; }
 } // namespace
+
+void TradeRecordPosted(std::uint64_t seq) { TheTable().keeper.Posted(seq); }
+
+void TradeRecordWritten(std::uint64_t seq, bool ok) {
+  auto &table = TheTable();
+  const auto step = table.keeper.Written(seq, ok, table.seat, Lines());
+  TradeLink::Get().Send(step.send);
+  if (step.unsaid) {
+    log::Warn("trade: our agreement could not be kept in our V's record: taken back, not said");
+    table.done.push_back(table.seat.Unsay());
+  }
+}
 
 struct TandemTrade : Red::IScriptable {
   // tandem.ini `trade`.
@@ -167,10 +242,70 @@ struct TandemTrade : Red::IScriptable {
     return !said.empty();
   }
   static bool TradeConfirm() {
-    const auto said = Seat().Confirm();
-    TradeLink::Get().Send(said);
-    return !said.empty();
+    auto &seat = Seat();
+    auto said = seat.Confirm();
+    if (said.empty())
+      return false;
+    TradeLink::Get().Send(
+        TheTable().keeper.Agree(std::move(said), seat.Held(), seat.Theirs(), Durable(), Lines()));
+    return true;
   }
+  // Our agreement waits for our V's record to be written: not said yet.
+  static bool TradeAgreeing() { return TheTable().keeper.Agreeing(); }
+  // That record could not even be posted: the agreement is taken back.
+  static void TradeNotWritten() {
+    TradeRecordPosted(0);
+    TradeRecordWritten(0, false);
+  }
+  // A commit for which we hold nothing waits (side 7: what it has us give).
+  static bool TradeSettling() { return !TheTable().settling.empty(); }
+  // It is judged (trade::Keeper::Judge). `ready`: our V is the one its
+  // record says; `covers`: side 7 is all in its inventory. 0 waits on,
+  // 1 ours (its events come next), 2 applied before (answered), 3 not ours,
+  // 4 ours once, but our side of it is not whole any more, 5 applied, and
+  // answered once our V's record says so on the disk.
+  static std::int32_t TradeSettle(bool ready, bool covers) {
+    auto &table = TheTable();
+    if (Runtime::Get().You() == proto::kNoPlayer)
+      table.settling.clear(); // (out of that session: said again in the next)
+    if (table.settling.empty())
+      return 0;
+    const auto waiting = table.settling.front();
+    const auto &commit = waiting.commit;
+    const auto you = FirstIsOurs(commit) ? commit.first.player : commit.second.player;
+    const bool late = net::NowUs() - waiting.sinceUs >= kSettleWaitUs;
+    const auto judged =
+        table.keeper.Judge(commit, table.seat, you, ready, covers, ready ? Lines() : KnownLines());
+    using Verdict = trade::Keeper::Verdict;
+    // (One that is ours is never refused for our V being slow to be ready.)
+    if (judged.wait && (!late || judged.verdict == Verdict::Apply))
+      return 0;
+    table.settling.pop_front();
+    if (!judged.wait && judged.verdict == Verdict::Apply) {
+      table.settled.push_back(commit);
+      return 1;
+    }
+    if (!judged.wait && judged.verdict == Verdict::Again) {
+      if (judged.unkept)
+        return 5;
+      TradeLink::Get().Send(trade::Keeper::Answer(commit.id));
+      return 2;
+    }
+    TradeLink::Get().Send(trade::Keeper::Refuse(commit.id));
+    return judged.lacks ? 4 : 3;
+  }
+  // The commit of the last event 8 has moved its items: our V's record says
+  // so, and is to be written now; the host hears it once it is.
+  static void TradeApplied() {
+    auto &table = TheTable();
+    if (!table.last)
+      return;
+    const auto commit = *std::exchange(table.last, std::nullopt);
+    TradeLink::Get().Send(
+        table.keeper.Applied(commit, table.seat.Give().player, Durable(), Lines()));
+  }
+  // It was one we had left before applying it (nothing was held for it).
+  static bool TradeSettled() { return TheTable().settles; }
   static bool TradeWithdraw() {
     const auto said = Seat().Withdraw();
     TradeLink::Get().Send(said);
@@ -192,6 +327,8 @@ struct TandemTrade : Red::IScriptable {
   static bool TradeWorldGone() {
     auto &seat = Seat();
     const bool had = seat.Holding() || seat.Is() != trade::Seat::State::None;
+    TheTable().keeper.WorldGone();
+    TheTable().settling.clear();
     TradeLink::Get().Send(seat.Abandon());
     return had;
   }
@@ -223,6 +360,8 @@ struct TandemTrade : Red::IScriptable {
     Red::DynArray<TandemTradeEvent> out;
     auto &table = TheTable();
     auto &seat = Seat();
+    if (table.keeper.Awaits() != 0)
+      ReportVRecordWrites();
     for (auto &message : TradeLink::Get().TakeInbound())
       table.inbound.push_back(std::move(message));
     const auto report = [&](const trade::Seat::Heard &heard) {
@@ -238,10 +377,46 @@ struct TandemTrade : Red::IScriptable {
       }
       return commit;
     };
+    // The host's word on our agreement, other than a commit: no line of it.
+    // (Given back because the session we agreed in is over is no such word:
+    // the host may have committed what never reached us.)
+    const auto hears = [&](const proto::Message &message) {
+      const bool same = seat.Held().player == Runtime::Get().You();
+      const auto heard = seat.On(message, net::NowUs());
+      for (const auto &event : heard.events)
+        if (same && event.kind == trade::Seat::Event::Kind::Returned)
+          table.keeper.TakenBack(seat.Returned().id, Lines());
+      return report(heard);
+    };
+    while (!table.done.empty()) {
+      const auto heard = std::move(table.done.front());
+      table.done.pop_front();
+      if (report(heard))
+        return out;
+    }
+    while (!table.settled.empty()) {
+      const auto commit = std::move(table.settled.front());
+      table.settled.pop_front();
+      table.last = commit;
+      table.settles = true;
+      if (hears(commit))
+        return out;
+    }
     while (!table.inbound.empty()) {
       const auto message = std::move(table.inbound.front());
       table.inbound.pop_front();
-      if (report(seat.On(message, net::NowUs())))
+      if (const auto *commit = std::get_if<proto::TradeCommit>(&message)) {
+        if (!seat.Holding() || seat.Held().id != commit->id) {
+          // (Said again each second until it is answered.)
+          if (std::ranges::none_of(table.settling,
+                                   [&](const auto &w) { return w.commit.id == commit->id; }))
+            table.settling.push_back({*commit, net::NowUs()});
+          continue;
+        }
+        table.last = *commit;
+        table.settles = false;
+      }
+      if (hears(message))
         return out;
     }
     report(seat.Tick(net::NowUs()));
@@ -327,6 +502,10 @@ struct TandemTradeRules : Red::IScriptable {
                                 .permanentFood = permanentFood};
     return Red::CString(trade::WhyNot(item));
   }
+  // trade::SaveAsk: 0 none owed, 1 asked for, 2 locked, 3 too soon.
+  static std::int32_t AsksForSave(bool owed, bool locked, float since) {
+    return static_cast<std::int32_t>(trade::AsksForSave(owed, locked, since));
+  }
   // `reason`: proto::TradeReason (TandemTradeEvent's).
   static Red::CString WhyClosed(std::int32_t reason) {
     if (reason < 0 || reason > static_cast<std::int32_t>(proto::TradeReason::Off))
@@ -366,6 +545,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTradePart, "TandemTradePart", {
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemTradeRules, "TandemTradeRules", {
   RTTI_METHOD(WhyNot);
+  RTTI_METHOD(AsksForSave);
   RTTI_METHOD(WhyClosed);
 });
 
@@ -379,6 +559,12 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrade, "TandemTrade", {
   RTTI_METHOD(TradeOfferPart);
   RTTI_METHOD(TradeOfferSend);
   RTTI_METHOD(TradeConfirm);
+  RTTI_METHOD(TradeAgreeing);
+  RTTI_METHOD(TradeNotWritten);
+  RTTI_METHOD(TradeSettling);
+  RTTI_METHOD(TradeSettle);
+  RTTI_METHOD(TradeApplied);
+  RTTI_METHOD(TradeSettled);
   RTTI_METHOD(TradeWithdraw);
   RTTI_METHOD(TradeClose);
   RTTI_METHOD(TradeWorldGone);

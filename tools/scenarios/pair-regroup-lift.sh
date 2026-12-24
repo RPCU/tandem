@@ -13,7 +13,7 @@
 # at the spot, then the partner's feet; pair-devices-lift-paused 2026-12-22:
 # the teleport beside our V fell 44 m down the shaft).
 # To look at (the shots): both Vs in the cabin at the top.
-# (The test roles name our host's V Victor, the partner's Alan.)
+# (The test roles name our host's V Nova, the partner's Rook.)
 ensure host
 at "${DEVICES_AT:-h11-basement}"
 partner_join
@@ -39,9 +39,9 @@ up=$(awk -v a="$low" -v b="$here" 'BEGIN { split(a, p, " "); split(b, q, " "); p
 expect_value "$up" '>' 20
 mark
 pmark
-pcmd regroup Victor
-expect_partner 'travel: regroup with Victor: on the way' 5
-expect_partner 'travel: arrived next to Victor' 60
+pcmd regroup Nova
+expect_partner 'travel: regroup with Nova: on the way' 5
+expect_partner 'travel: arrived next to Nova' 60
 psince | grep -E 'landing: ' | cut -c1-200 || true
 pause 5
 pquery arrived position

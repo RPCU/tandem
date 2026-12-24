@@ -403,7 +403,9 @@ TEST_CASE("a drive's copy: stamped when read, drawn smoothly, never a jolt") {
   // passenger feels a jolt: ride pass 2, 2026-12-23, one frame at 389 m/s2
   // as the copy left a guess). Above 1 g on a curve only: the reference of
   // a frozen car turns no more, and its copy corrects at kCorrectAccel.
-  constexpr double kMostAccel = 1.25 * kOneG;
+  // 1.6 g: until its driver's game is known frozen (0.3 s), the copy drives
+  // on along its curve as if its states were lost, not easing down at once.
+  constexpr double kMostAccel = 1.6 * kOneG;
   constexpr double kSeconds = 60;
   const Drive drive(kSeconds, Weave);
   for (const double fps : {30.0, 60.0}) {
@@ -436,6 +438,11 @@ TEST_CASE("a drive's copy: stamped when read, drawn smoothly, never a jolt") {
     CHECK(a.accelMax < kMostAccel);
     CHECK(a.accelMax < s.accelMax);
     CHECK(a.calmErrMax < 0.5);
+    // Facing as the car does (measured here from the start, and never
+    // checked: a copy that always faced north passed, 2026-12-24).
+    CHECK(b.turnErrRms < 0.004);
+    CHECK(s.turnErrRms < 0.004);
+    CHECK(a.turnErrRms < 0.02);
   }
 }
 
@@ -460,6 +467,7 @@ TEST_CASE("a hitch of the driver's game: the copy eases, no jump (ride pass 2026
   CHECK(a.accelMax < kOneG);
   CHECK(a.posErrMax < 8.0); // eased along the road, never put back
   CHECK(a.calmErrMax < 0.1);
+  CHECK(a.turnErrRms < 0.001);
 }
 
 TEST_CASE("a car that hits a wall: its copy stops, scrapes on or rolls back with it") {

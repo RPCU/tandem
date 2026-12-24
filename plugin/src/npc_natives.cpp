@@ -123,6 +123,42 @@ struct TandemNpcRules : Red::IScriptable {
     return npcs::Reborn(sameRecord, jumped, fixed);
   }
   static bool WakeDue(float wokeAt, float now) { return npcs::WakeDue(wokeAt, now); }
+  // The share round's lookups, one pass a list (npcs::IndexIn).
+  static Red::DynArray<std::int32_t> IndexIn(Red::DynArray<std::uint64_t> keys,
+                                             Red::DynArray<std::uint64_t> table) {
+    const std::vector<std::uint64_t> k(keys.begin(), keys.end());
+    const std::vector<std::uint64_t> t(table.begin(), table.end());
+    Red::DynArray<std::int32_t> out;
+    for (const auto index : npcs::IndexIn(k, t))
+      out.EmplaceBack(index);
+    return out;
+  }
+  static bool SliceTakes(std::int32_t done, std::int32_t total, float passS, float spentUs,
+                         bool roundFrame) {
+    return npcs::SliceTakes(done, total, passS, spentUs, roundFrame);
+  }
+  static bool RoundTakes(std::int32_t done, std::int32_t total, float sinceS, float spentUs) {
+    return npcs::RoundTakes(done, total, sinceS, spentUs);
+  }
+  static bool SliceNewPass(std::int32_t done, std::int32_t total, float passS) {
+    return npcs::SliceNewPass(done, total, passS);
+  }
+  static bool SliceUrgent(float slicedAt, float lastHitAt, float lastOwnHitAt,
+                          bool detectionChanged, std::int32_t fresh) {
+    return npcs::SliceUrgent(slicedAt, lastHitAt, lastOwnHitAt, detectionChanged, fresh);
+  }
+  // The share's work on each NPC's turn (npcs::ScaleDue, SampleDue).
+  static bool ScaleDue(bool on, std::uint32_t npc, std::int32_t turn, float scaledAt, float hitAt,
+                       float ownHitAt, std::int32_t detected, std::int32_t detectedBefore,
+                       bool sliced) {
+    return npcs::ScaleDue(on, npc, static_cast<std::uint32_t>(turn), scaledAt, hitAt, ownHitAt,
+                          detected, detectedBefore, sliced);
+  }
+  static std::int32_t SampleDue(std::uint32_t npc, std::int32_t turn, bool first, bool settling,
+                                bool sliced) {
+    return static_cast<std::int32_t>(
+        npcs::SampleDue(npc, static_cast<std::uint32_t>(turn), first, settling, sliced));
+  }
   static bool HealthSay(float health, float sent, std::int32_t protect, std::int32_t sentProtect) {
     return npcs::HealthSay(health, sent, protect, sentProtect);
   }
@@ -185,6 +221,21 @@ struct TandemNpcRules : Red::IScriptable {
   }
   static std::int32_t MirrorApplied(std::int32_t said, std::int32_t applied, std::int32_t present) {
     return npcs::MirrorApplied(said, applied, present);
+  }
+  // A gang's anger: 0 nothing, 1 it turns on that V too, 2 it lets go.
+  static bool FightGoesOn(bool fights, float foughtAt, float now) {
+    return npcs::FightGoesOn(fights, foughtAt, now);
+  }
+  static std::int32_t AngerFor(bool drawn, bool culprit, bool fightGoesOn, std::int32_t attitude,
+                               float toNpc, float toCulprit) {
+    return static_cast<std::int32_t>(
+        npcs::AngerFor(drawn, culprit, fightGoesOn, attitude, toNpc, toCulprit));
+  }
+  // Of one handed over: 0 nothing, 1 that V was drawn in, 2 it did it.
+  static std::int32_t AngerHanded(bool hostile, bool said, bool drawnIn, bool unsaid, bool deed,
+                                  std::int32_t table) {
+    return static_cast<std::int32_t>(
+        npcs::AngerHanded(hostile, said, drawnIn, unsaid, deed, table));
   }
   static bool EffectDropped(bool dead, bool relicMark, bool ownMarker, bool valid) {
     return npcs::EffectDropped(dead, relicMark, ownMarker, valid);
@@ -359,6 +410,13 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(Listed);
   RTTI_METHOD(Reborn);
   RTTI_METHOD(WakeDue);
+  RTTI_METHOD(SliceTakes);
+  RTTI_METHOD(SliceNewPass);
+  RTTI_METHOD(RoundTakes);
+  RTTI_METHOD(SliceUrgent);
+  RTTI_METHOD(IndexIn);
+  RTTI_METHOD(ScaleDue);
+  RTTI_METHOD(SampleDue);
   RTTI_METHOD(HealthSay);
   RTTI_METHOD(PoiseSay);
   RTTI_METHOD(Kept);
@@ -380,6 +438,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(AttitudeOf);
   RTTI_METHOD(MirrorAttitude);
   RTTI_METHOD(MirrorApplied);
+  RTTI_METHOD(FightGoesOn);
+  RTTI_METHOD(AngerFor);
+  RTTI_METHOD(AngerHanded);
   RTTI_METHOD(EffectDropped);
   RTTI_METHOD(EffectIsHit);
   RTTI_METHOD(EffectWaits);

@@ -88,6 +88,16 @@ TEST_CASE("an older NpcHit becomes a strike with the same meaning") {
   CHECK(strike.position == proto::Vec3{1, 2, 3});
 }
 
+TEST_CASE("an older NpcHit's flags, each alone") {
+  const auto of = [](std::uint8_t flags) { return combat::FromHit({.npc = 7, .flags = flags}); };
+  CHECK(of(0).flags == 0);
+  CHECK(of(0).attackType == 10);
+  CHECK(of(proto::kHitWeakSpot).flags == proto::kStrikeWeakSpot);
+  CHECK(of(proto::kHitCritical).flags == proto::kStrikeCritical);
+  CHECK(of(proto::kHitMelee).flags == proto::kStrikeMelee);
+  CHECK(of(proto::kHitLethal).flags == proto::kStrikeInstantKill);
+}
+
 TEST_CASE("an NPC's melee hit on a guest waits until its proxy is drawn landing it") {
   // Proxy drawn 120 ms behind the host, the hit 40 ms on the way: 80 ms more.
   CHECK(combat::MeleeHoldUs(120'000, 40'000) == 80'000);
@@ -650,21 +660,40 @@ TEST_CASE("an NPC's automatic fire on another game's NPC goes merged, a few stri
   CHECK(merger.Offer(byNpc(3.f), 2'200'000).empty());
   auto apart = merger.Offer(byNpc(4.f, proto::kStrikeNonlethal), 2'210'000);
   REQUIRE(apart.size() == 1);
+  CHECK(apart[0].damage == 3.f);
   CHECK((apart[0].flags & proto::kStrikeNonlethal) == 0);
   CHECK(merger.Held() == 1);
   // Another target is another pair; a V's strike is never held.
   CHECK(merger.Offer(byNpc(1.f, 0, 10), 2'220'000).size() == 1);
   CHECK(merger.Offer(proto::NpcStrike{.npc = 9, .damage = 3.f}, 2'230'000).size() == 1);
-  // The lowest minimum health of the merged hits is kept.
+  // What waited goes with its own damage only, not that of the one before.
+  auto alone = merger.Due(2'500'000);
+  REQUIRE(alone.size() == 1);
+  CHECK(alone[0].damage == 4.f);
+  CHECK((alone[0].flags & proto::kStrikeNonlethal) != 0);
+  // The same as the window ends (Due not asked since): both go, neither lost.
+  combat::NpcStrikeMerger over;
+  CHECK(over.Offer(byNpc(1.f), 0).size() == 1);
+  CHECK(over.Offer(byNpc(3.f), 50'000).empty());
+  const auto both = over.Offer(byNpc(4.f, proto::kStrikeNonlethal), 300'000);
+  REQUIRE(both.size() == 2);
+  CHECK(both[0].damage == 3.f);
+  CHECK((both[0].flags & proto::kStrikeNonlethal) == 0);
+  CHECK(both[1].damage == 4.f);
+  CHECK((both[1].flags & proto::kStrikeNonlethal) != 0);
+  // The lowest minimum health of the merged hits is kept, whichever came
+  // first.
   auto floor = byNpc(1.f);
   floor.minHealth = 10.f;
   CHECK(combat::Merged(floor, byNpc(1.f)).minHealth == 0.f);
+  CHECK(combat::Merged(byNpc(1.f), floor).minHealth == 0.f);
   // Beyond kNpcStrikePairs pairs held at once, each goes as it comes.
   combat::NpcStrikeMerger full;
   for (proto::NpcId target = 1; target <= combat::kNpcStrikePairs; ++target)
     CHECK(full.Offer(byNpc(1.f, 0, target), 0).size() == 1);
   CHECK(full.Offer(byNpc(1.f, 0, 1), 1).empty());
   CHECK(full.Offer(byNpc(1.f, 0, 999), 1).size() == 1);
+  CHECK(full.Offer(byNpc(1.f, 0, 999), 2).size() == 1); // no window of its own
   // A turret's burst merges per device and target, apart from an NPC's.
   combat::NpcStrikeMerger turret;
   const proto::NpcStrike shot{

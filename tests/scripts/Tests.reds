@@ -15,6 +15,7 @@ native func TandemVmSetStr(key: String, value: String) -> Void
 native func TandemVmGetStr(key: String) -> String
 
 public class VmStubs {
+  // TandemVmSetInt("started", 1): a session runs, or a join does.
   public static func TandemNative_IsStarted() -> Bool {
     return TandemVmGetInt("started") != 0;
   }
@@ -31,6 +32,13 @@ public class VmStubs {
   // The frame cost's marks and counts (plugin/src/perf.hpp): nothing to time.
   public static func TandemNative_PerfMark(section: Int32) -> Void {}
   public static func TandemNative_PerfNote(note: Int32, value: Int32) -> Void {}
+  // The tick's clock for a frame's budget: TandemVmSetInt("tick us", N),
+  // advanced by "tick step" at each reading.
+  public static func TandemNative_PerfTickUs() -> Float {
+    let us = TandemVmGetInt("tick us");
+    TandemVmSetInt("tick us", us + TandemVmGetInt("tick step"));
+    return Cast<Float>(us);
+  }
 
   // The warning line is free in every test: a notice is written at once.
   public static func TandemNoticeLine_Push(key: String, text: String, kind: Int32, seconds: Float, importance: Int32) -> Bool {

@@ -31,7 +31,7 @@
 #include "tandem/play.hpp"
 #include "tandem/recorder.hpp"
 #include "tandem/report.hpp"
-#include "tandem/session_rules.hpp"
+#include "tandem/silent.hpp"
 #include "tandem/trace.hpp"
 #include "tandem/traffic.hpp"
 
@@ -66,6 +66,12 @@ hosts::Joined JoinedOf(const Config &config) {
   return {.hostId = config.hostId,
           .joinCode = config.joinCode,
           .address = {config.address, config.port}};
+}
+
+// A partner's stream of views through its optics ended: its one line.
+void OpticsEnded(const Optics::Ended &ended, const char *why) {
+  log::Info("optics: player {}'s views end ({}): {} over {:.1f} s", ended.player, why, ended.views,
+            ended.seconds);
 }
 } // namespace
 
@@ -440,7 +446,8 @@ struct NetThread::Impl {
                             .mods = ModRecords::Get().OursForIdentity(),
                             .tellsMods = true,
                             .expansion = runtime.Expansion() != compat::Expansion::Disabled &&
-                                         runtime.Expansion() != compat::Expansion::Missing};
+                                         runtime.Expansion() != compat::Expansion::Missing,
+                            .settlesTrades = true};
     ModRecords::Get().Ended();
     runtime.ClearDifferences();
     report::SessionSummary summary{
@@ -529,7 +536,9 @@ struct NetThread::Impl {
                                               : SessionStatus::State::Connecting,
             {}, endpoint.get());
     std::string endReason, refusal;
-    bool wasIn = false; // hosting, or welcomed by a host
+    bool wasIn = false;          // hosting, or welcomed by a host
+    bool clockUnsure = false;    // `host clock` registered (Endpoint::ClockUnsure)
+    netcode::FrozenWatch frozen; // our game frozen while our car moves
     // Host: our new world is asked about the old record's devices (its log
     // line once it is over).
     bool devicesAnew = false;
@@ -628,8 +637,7 @@ struct NetThread::Impl {
     auto lastTrafficUs = net::NowUs();
     auto nextStatus = std::chrono::steady_clock::now() + 500ms;
     bool ended = false;
-    sessionrules::OwnStall ownStall;
-    std::vector<proto::PlayerId> silentSaid;
+    SilentWatch silentWatch;
     // Our game announced or removed NPCs of its own: the owners the scripts
     // read change with them.
     bool announced = false;
@@ -872,7 +880,8 @@ struct NetThread::Impl {
                 runtime.ForgetRemote(e.player);
                 runtime.PushEvent({ScriptEvent::Kind::PlayerLeft, e.player, {}, {}});
                 // Its view, for those who looked through its optics.
-                Optics::Get().Forget(e.player);
+                if (const auto ended = Optics::Get().Forget(e.player))
+                  OpticsEnded(*ended, "it left");
                 // Its car's paint goes with it (a namesake's car is stock).
                 Combat::Get().PushInbound(proto::CarPaint{.player = e.player});
                 // And its summoned car: no one's now (its copy stays parked).
@@ -983,11 +992,13 @@ struct NetThread::Impl {
                 runtime.PushNpcEvent({NpcEvent::Kind::Spawn, e.spawn, 0});
               } else if constexpr (std::is_same_v<E, events::HostNpcGone>) {
                 shared = true;
-                runtime.PushNpcEvent({.kind = NpcEvent::Kind::Gone,
-                                      .spawn = {.npc = e.gone.npc},
-                                      .reason = e.gone.reason,
-                                      .player = e.gone.killer,
-                                      .flags = e.gone.flags});
+                runtime.PushNpcEvent(
+                    {.kind = NpcEvent::Kind::Gone,
+                     .spawn = {.npc = e.gone.npc},
+                     .reason = e.gone.reason,
+                     .player = e.gone.killer,
+                     // (128: a body shown again, HostNpcGone::retold)
+                     .flags = static_cast<std::uint8_t>(e.gone.flags | (e.retold ? 128 : 0))});
                 runtime.ForgetRemote(kNpcPuppetBase + e.gone.npc);
               } else if constexpr (std::is_same_v<E, events::HostNpcHealth>) {
                 runtime.PushNpcEvent({.kind = NpcEvent::Kind::Health,
@@ -1198,9 +1209,11 @@ struct NetThread::Impl {
                                          .position = e.hit.position,
                                          .vector = e.hit.direction});
               } else if constexpr (std::is_same_v<E, events::RemoteVehicleExit>) {
-                log::Info("wheels: player {} left vehicle {:#x} the hard way (kind {}, flags {})",
-                          e.exit.player, e.exit.vehicle, static_cast<int>(e.exit.kind),
-                          e.exit.flags);
+                log::Info("wheels: player {} left vehicle {:#x} {} (kind {}, flags {})",
+                          e.exit.player, e.exit.vehicle,
+                          e.exit.kind == proto::ExitKind::Normal ? "by a plain exit"
+                                                                 : "the hard way",
+                          static_cast<int>(e.exit.kind), e.exit.flags);
                 runtime.PushWheelsEvent({.kind = WheelsEvent::Kind::Exit,
                                          .player = e.exit.player,
                                          .vehicle = e.exit.vehicle,
@@ -1503,11 +1516,12 @@ struct NetThread::Impl {
                 Comms::Get().PushInbound(
                     {.kind = CommsInbound::Kind::Message, .message = e.waypoint});
               } else if constexpr (std::is_same_v<E, events::RemoteOptics>) {
-                // A partner's view, through whose optics we look (a line per
-                // view: debug).
-                log::Debug("optics: player {}'s view (play {}, seq {})", e.view.player,
-                           e.view.camera.play, e.view.camera.seq);
-                Optics::Get().Push(e.view, runtime.HostNowUs());
+                // A partner's view, through whose optics we look: a line as
+                // its stream begins and one as it ends (OpticsEnded), with its
+                // count, never one a view.
+                if (Optics::Get().Push(e.view, runtime.HostNowUs()))
+                  log::Info("optics: player {}'s views begin (play {}, seq {})", e.view.player,
+                            e.view.camera.play, e.view.camera.seq);
               } else if constexpr (std::is_same_v<E, events::LinkDeclined>) {
                 log::Info("comms: player {} did not take our link request (reason {})",
                           e.decline.from, e.decline.reason);
@@ -1515,7 +1529,8 @@ struct NetThread::Impl {
                     {.kind = CommsInbound::Kind::Message, .message = e.decline});
               } else if constexpr (std::is_same_v<E, events::Ended>) {
                 Regions::Get().Reset();
-                Optics::Get().Clear();
+                for (const auto &ended : Optics::Get().Clear())
+                  OpticsEnded(ended, "the session ended");
                 Story::Get().PushInbound({.kind = StoryInbound::Kind::Ended});
                 Comms::Get().PushInbound({.kind = CommsInbound::Kind::Ended});
                 log::Info("session ended: {}", e.reason);
@@ -1566,17 +1581,14 @@ struct NetThread::Impl {
         ShareStreet(runtime, *endpoint);
       summary.peakPlayers = std::max(summary.peakPlayers, endpoint->Players().size());
       // Who gives no sign (the party entry's "Waiting for signal...").
-      if (auto silent = !ended && ownStall.Judges(net::NowUs()) ? endpoint->SilentPlayers()
-                                                                : std::vector<proto::PlayerId>{};
-          silent != silentSaid) {
-        for (const auto player : silent)
-          if (!std::ranges::contains(silentSaid, player))
-            log::Info("player {} silent: nothing from its connection for 3 s", player);
-        for (const auto player : silentSaid)
-          if (!std::ranges::contains(silent, player))
-            log::Info("player {} no longer silent", player);
-        silentSaid = silent;
-        runtime.SetRemoteSilent(std::move(silent));
+      // (Host: the other guests hear it from us, SilentWatch::Pass.)
+      if (const auto news = ended ? silentWatch.End() : silentWatch.Pass(*endpoint, net::NowUs());
+          news.Any()) {
+        for (const auto player : news.silent)
+          log::Info("player {} silent: nothing from its connection for 3 s", player);
+        for (const auto player : news.heard)
+          log::Info("player {} no longer silent", player);
+        runtime.SetRemoteSilent(silentWatch.Said());
       }
       // Events dropped because a queue was full (the game was not taking
       // them: a stall, a loading screen): a fallback of the catalogue, never
@@ -1686,6 +1698,14 @@ struct NetThread::Impl {
       runtime.FollowClock(endpoint->IsJoined() && !ended,
                           static_cast<std::int64_t>(endpoint->HostNowUs()) -
                               static_cast<std::int64_t>(net::NowUs()));
+      if (const bool unsure = endpoint->ClockUnsure() && !ended; unsure != clockUnsure) {
+        clockUnsure = unsure;
+        if (unsure)
+          Degradations::Get().Start("host clock",
+                                    "the host's welcome came late and no ping was answered in 3 s");
+        else
+          Degradations::Get().End("host clock");
+      }
       if (auto request = runtime.TakeRecordingRequest())
         Record(*request, *endpoint);
       // Our V's state (the script tick) and pose (the animation job) come a
@@ -1737,6 +1757,8 @@ struct NetThread::Impl {
       // Our eyes, for those looking through them (never a private scene's).
       if (const auto view = Optics::Get().Take(); view && !Story::Get().Private())
         endpoint->SendOpticsView(*view);
+      for (const auto &ended : Optics::Get().Quiet(runtime.HostNowUs()))
+        OpticsEnded(ended, "none since");
       if (auto appearance = runtime.TakeLocalAppearance()) {
         lastAppearance = *appearance;
         endpoint->SetLocalAppearance(std::move(*appearance));
@@ -1750,9 +1772,16 @@ struct NetThread::Impl {
       if (auto seat = runtime.TakeLocalSeat()) {
         lastSeat = *seat;
         endpoint->SetLocalSeat(*seat);
+        frozen.Out(); // until a state of the car we drive now
       }
-      if (auto vehicle = runtime.TakeLocalVehicle())
+      if (auto vehicle = runtime.TakeLocalVehicle()) {
         endpoint->SendLocalVehicle(*vehicle);
+        frozen.Said(*vehicle);
+      } else if (const auto nowUs = net::NowUs(); runtime.LoadingShown(nowUs)) {
+        frozen.Out(); // no freeze: another world comes, its own states after it
+      } else if (frozen.Due(nowUs, runtime.LastGameFrameUs())) {
+        endpoint->RepeatLocalVehicle();
+      }
       if (auto transit = runtime.TakeLocalTransit()) {
         lastTransit = *transit;
         endpoint->SetLocalTransit(*transit);
@@ -2362,6 +2391,8 @@ struct NetThread::Impl {
     // After the session's own reset, so the menu still says it.
     if (!refusal.empty())
       runtime.NoteDifference(refusal);
+    if (clockUnsure)
+      Degradations::Get().End("host clock");
     endpoint->Leave(stop.stop_requested() ? "left the session" : "the game closed");
     if (golden) {
       log::Info("golden: {} entries, {} KB{}", golden->Entries(), golden->Bytes() >> 10,

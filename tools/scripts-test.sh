@@ -15,6 +15,8 @@
 #          the trace; exit 0 when both make the same calls with the same
 #          arguments (REV -: the work tree's alone, its calls printed)
 # Env:   as tools/scripts-check.sh (GAME_HOST unreachable: the cached base);
+#        TANDEM_BENCH_LIB (the plugin on Linux: tools/bench-lib.sh fetch),
+#        VM_SEED, VM_HOSTILE=1, VM_REPORT=1 (docs/architecture/script-bench.md),
 #        TANDEM_SCRIPT_TESTS (default tests/scripts), NOCOMPILE=1 (the last
 #        bundle again), VM_TRACE=1 (each opcode), VM_PANIC_TRACE=1.
 set -euo pipefail
@@ -79,7 +81,20 @@ if [ "${1:-}" = --golden ]; then
   exit 1
 fi
 
+tests=${TANDEM_SCRIPT_TESTS:-$root/tests/scripts}
+python3 "$root/tools/scripts-duplicates.py" "$root/scripts/tandem" "$tests"
 if [ "${NOCOMPILE:-0}" != 1 ] || [ ! -f "$bundle" ]; then
   TANDEM_BUNDLE_OUT=$bundle "$root/tools/scripts-check.sh" >&2
 fi
-exec "$vm/bin/redscript-sh" "$bundle" "${TANDEM_SCRIPT_TESTS:-$root/tests/scripts}" "$@"
+# The plugin on Linux (bench/, docs/architecture/script-bench.md): the
+# TandemVmTestReal* tests (task scripts:sessions) run on it. Looked for only
+# when they are asked for: they take some 20 minutes, the others 40 seconds.
+if [ -z "${TANDEM_BENCH_LIB:-}" ] && [[ " $* " == *" TandemVmTestReal"* ]]; then
+  for lib in "$root/build/linux/bench/libtandem_bench.so" "$cache/bench/$("$root/tools/bench-lib.sh" key)/libtandem_bench.so"; do
+    if [ -f "$lib" ]; then
+      export TANDEM_BENCH_LIB=$lib
+      break
+    fi
+  done
+fi
+exec "$vm/bin/redscript-sh" "$bundle" "$tests" "$@"

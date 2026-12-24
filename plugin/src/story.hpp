@@ -209,6 +209,9 @@ public:
   // the bags our V dropped before it are real only if that record is given
   // at this load (progress::OwnBagsReal).
   std::string &VBagsRecord() { return m_vbagsRecord; }
+  // What the loaded save says of the trades our V agreed to in sessions
+  // before (trade::Lines): the next session's record begins with them.
+  trade::Lines &VTradesCarried() { return m_vtradesCarried; }
   // The lockers' items owed by the record given at this load (it goes on in
   // the session: the script's lockers were forgotten at the load, these are
   // kept in every write of it; vrecord::LockerKept).
@@ -289,6 +292,7 @@ private:
   vrecord::Stamps m_vstamps;
   std::uint64_t m_vjoinStamp{};
   std::string m_vbagsRecord;
+  trade::Lines m_vtradesCarried;
   std::vector<vrecord::LockerKept> m_vlockersCarried;
   std::string m_vheldSaid;
   std::vector<vrecord::Shelved> m_vshelf;

@@ -50,22 +50,13 @@ KEY = re.compile(r"^[A-Z][A-Za-z]*(-[A-Z][A-Za-z0-9]*)+$")
 ALLOW = "// text: test only"
 
 
+# Code, strings taken whole, up to a comment.
+CODE = re.compile(r"""(?:[^"/]+|"(?:\\.?|[^"\\]+)*(?:"|\Z)|/(?!/))*""", re.S)
+
+
 def code_of(line):
     """The line without its // comment (outside strings)."""
-    out, quoted, i = [], False, 0
-    while i < len(line):
-        c = line[i]
-        if quoted and c == "\\":
-            out.append(line[i : i + 2])
-            i += 2
-            continue
-        if c == '"':
-            quoted = not quoted
-        elif not quoted and line.startswith("//", i):
-            break
-        out.append(c)
-        i += 1
-    return "".join(out)
+    return CODE.match(line).group()
 
 
 def packages(text):

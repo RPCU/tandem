@@ -3,6 +3,7 @@
 # read by tools/spots.py. X Y Z as named, the ground's height, the verdict, what is close;
 # not seen here: an entity's own collision (doors, lifts, cars), when the ground is streamed in.
 -1042.18 2031.48 13.18	-	no ground within 3 m under it (walkable heights here: 44.36, 44.38, 44.41)	-
+-1057.50 1480.81 26.16	26.16	ok	-
 -1082.18 2031.48 13.18	13.17	ok	-
 -1082.18 2034.48 13.18	13.14	ok	-
 -1083.98 2033.08 13.18	12.96	ok	-
@@ -82,4 +83,5 @@
 -915.00 1879.50 336.30	-	no ground within 3 m under it (walkable heights here: 36.19)	-
 -915.00 1879.50 36.19	36.19	ok	-
 -915.00 1879.50 36.30	36.19	ok	-
+-918.99 1907.55 62.48	62.48	ok	-
 -924.03 1839.92 36.39	36.01	ok	-

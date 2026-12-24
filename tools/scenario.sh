@@ -135,6 +135,8 @@
 # game's registry (tools/game.sh degraded) holds no state and no fallback the
 # scenario did not declare, and the game told the mock player of none
 # (`degraded: player N's game runs without: …` in its log).
+# And the game still plays at the end, unless the scenario itself stops it or
+# leaves to the main menu: one that died after the last line awaited passed.
 # A failed check stops the scenario and keeps the evidence under
 # .cache/scenarios/NAME-TIME/: the game's log since the start, the mock
 # player's log, a screenshot and, when the game thread went silent, every
@@ -150,11 +152,17 @@
 # A run that failed before its test says "  STAGING FAILED (N s)" instead of
 # "  FAILED (N s)" (`run` status 4): not passed all the same.
 #
+# TANDEM_GO_ON=1: a check of the test that does not hold (expect, reject,
+# expect_value…) is written down as "MISS n", with both games' logs and
+# pictures (miss-n*), and the scenario goes on; it fails at its end with all
+# of them ("FAIL: n check(s) did not hold, the rest ran: …"). `soft CHECK…` in
+# a scenario does so for one check in every run. What stays a stop: miss.
+#
 # TANDEM_INSTANCE=NAME runs them on instance NAME of tools/instance.sh
 # (tools/game.sh): its folder and port, the mock players' logs in
 # .cache/instances/NAME/, evidence in .cache/scenarios/NAME-TIME-on-NAME/. A
 # scenario's ADDRESS:27450 for the mock player becomes this game's port; its
-# `pkill` stops only this game's mock players (with TANDEM_PARALLEL too).
+# `pkill` stops only the mock players started for this game (tools/peers.sh).
 # shellcheck disable=SC2029,SC2034 # (SC2034: $played, $peer_log are read by the scenarios it sources)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -162,11 +170,11 @@ cd "$(dirname "$0")/.."
 game=tools/game.sh
 host=${GAME_HOST:-anya}
 # Which game: instance, dir, port, cache (the local folder of its mock
-# players' logs), scoped (stop only its own mock players).
-instance='' dir='' port='' cache='' scoped='' run_log=''
+# players' logs).
+instance='' dir='' port='' cache='' run_log='' cmd_fn=''
 where=$($game where) || exit 2
 eval "$where"
-export GAME_DIR=$dir TANDEM_PEER_OF=$instance
+export GAME_DIR=$dir
 peer_log=$cache/peer.log
 suffix=''
 [ "$instance" = main ] || suffix=-on-$instance
@@ -207,30 +215,19 @@ fresh_vrecord() {
 # (In the background: exec, so that $! is ssh itself and a kill stops it.)
 remote_exec() { exec ssh "${ssh_mux[@]}" "$host" "$@"; }
 
-# This game's mock players (pgrep ARGS), as tools/game.sh's own_peers.
-own_peers() {
-  local p
-  for p in $(pgrep "$@" 2>/dev/null); do
-    tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null | has -xF "TANDEM_PEER_OF=$instance" && echo "$p"
-  done
-  return 0
-}
-# Scenarios stop their mock players with pkill -x tandem-peer (or -f a
-# pattern): scoped, only this game's, with pkill's exit status.
+# This game's mock players: tools/peers.sh. Scenarios stop them with
+# pkill -x tandem-peer (or -f a pattern): only those this harness started for
+# this game, by process id, with pkill's exit status.
+# shellcheck source=tools/peers.sh disable=SC1091 # (checked by itself)
+source tools/peers.sh
 pkill() {
-  [ -n "$scoped" ] || {
-    command pkill "$@"
-    return
-  }
   local pids
   pids=$(own_peers "$@")
   [ -n "$pids" ] || return 1
   # shellcheck disable=SC2086 # a list of pids
   kill $pids
 }
-peers_running() {
-  if [ -n "$scoped" ]; then [ -n "$(own_peers -x tandem-peer)" ]; else pgrep -x tandem-peer >/dev/null 2>&1; fi
-}
+peers_running() { [ -n "$(own_peers -x tandem-peer)" ]; }
 
 # The game's log, streamed: every check reads the log since the mark. Asked
 # of the game machine, each read was an ssh round trip carrying the whole
@@ -244,19 +241,57 @@ peers_running() {
 # evidence, the copy catches up with the game machine's line count
 # (mirror_sync). Its stream gone or behind: read on the game machine, as
 # before.
-declare -A mirror_pid=() mirror_base=() mirror_out=()
+# The game's log rotates at 10 MB: PATH is a new, short file then, what it
+# held PATH's .1.log. A place in the log is its line's number over all these
+# files, from the one PATH was when first looked at (log_origin, its inode):
+# the stream, the reads without it and every mark count so. Counted in the
+# new file alone, a mark set after a rotation pointed at old lines of the
+# stream's copy, and one of those answered the next check.
+declare -A mirror_pid=() mirror_base=() mirror_out=() log_origin=()
 mirror_dir=$cache/mirror
-# mirror PATH FROM: PATH (on the game machine) streamed from its line FROM+1.
+# For the remote shell: log_files PATH INODE names those files, oldest first;
+# log_span: INODE, their lines, the lines before the newest one.
+# shellcheck disable=SC2016 # (expanded there)
+log_fn='log_files() { find "$(dirname "$1")" -maxdepth 1 \( -name "$(basename "$1")" -o -name "$(basename "$1" .log).[0-9]*.log" \) -printf "%T@ %i %p\n" | sort -n | sed "s/^[^ ]* //" | sed -n "/^$2 /,\$p" | sed "s/^[^ ]* //"; }; log_span() { local o t=0 b=0 n f; o=${2:-$(stat -c %i "$1")}; log_files "$1" "$o" | { while IFS= read -r f; do n=$(wc -l <"$f"); b=$t; t=$((t + n)); done; echo "$o $t $b"; }; }; '
+# log_look PATH: $log_lines and $log_before as they are now.
+log_lines=0 log_before=0
+log_look() {
+  local origin
+  read -r origin log_lines log_before < <(remote "$log_fn log_span '$1' '${log_origin[$1]:-}'") || return 1
+  [ -n "${log_before:-}" ] || return 1
+  log_origin[$1]=$origin
+}
+# log_rest PATH FROM: its lines after line FROM, read on the game machine.
+log_rest() {
+  if [ -n "${log_origin[$1]:-}" ]; then
+    remote "$log_fn log_files '$1' '${log_origin[$1]}' | tr '\n' '\0' | xargs -0 cat | tail -n +$(($2 + 1))"
+  else
+    remote "tail -n +$(($2 + 1)) '$1'"
+  fi
+}
+# mirror PATH FROM: PATH (on the game machine) streamed from its line FROM+1
+# (from the newest file's first, when FROM is in an older one).
 mirror() {
   local path=$1 from=$2 pid=${mirror_pid[$1]:-}
   if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && [ "${mirror_base[$path]}" -le "$from" ]; then return 0; fi
   [ -z "$pid" ] || kill "$pid" 2>/dev/null || true
   [ -z "${mirror_out[$path]:-}" ] || rm -f "${mirror_out[$path]}"
+  log_look "$path" || return 0
+  ((from >= log_before)) || from=$log_before
   mkdir -p "$mirror_dir"
   mirror_out[$path]=$mirror_dir/$(printf '%s' "$path" | md5sum | cut -c1-12)-$from-$$.log
   # (A scenario is stopped at 900 s: the stream ends by then on its own too.)
-  remote_exec "exec timeout ${MIRROR_MAX:-1200} tail -s 0.1 -n +$((from + 1)) -F '$path' 2>/dev/null" </dev/null >"${mirror_out[$path]}" 2>/dev/null &
+  remote_exec "exec timeout ${MIRROR_MAX:-1200} tail -s 0.1 -n +$((from - log_before + 1)) -F '$path' 2>/dev/null" </dev/null >"${mirror_out[$path]}" 2>/dev/null &
   mirror_pid[$path]=$! mirror_base[$path]=$from
+}
+# log_at PATH: $log_lines, all there are so far.
+log_at() {
+  if mirror_alive "$1"; then mirror_sync "$1"; fi
+  if mirror_alive "$1"; then
+    log_lines=$((mirror_base[$1] + $(wc -l <"${mirror_out[$1]}")))
+  else
+    log_look "$1" || fail "the game's log cannot be read: $1"
+  fi
 }
 mirror_alive() { [ -n "${mirror_pid[$1]:-}" ] && kill -0 "${mirror_pid[$1]}" 2>/dev/null; }
 # mirrored PATH FROM: its complete lines after line FROM; status 1 (nothing
@@ -272,11 +307,11 @@ mirrored() {
 # mirror_sync PATH: the copy holds every line the game machine has (3 s at
 # most; else its stream is dropped and reads go to the game machine).
 mirror_sync() {
-  local path=$1 want i
+  local path=$1 i
   mirror_alive "$path" || return 0
-  want=$(remote "wc -l < '$path'") || return 0
+  log_look "$path" || return 0
   for i in $(seq 1 30); do
-    (($(wc -l <"${mirror_out[$path]}") + mirror_base[$path] >= want)) && return 0
+    (($(wc -l <"${mirror_out[$path]}") + mirror_base[$path] >= log_lines)) && return 0
     sleep 0.1
   done
   echo "  harness: the log's stream of $path is behind: read on the game machine"
@@ -296,14 +331,16 @@ nap() { if mirror_alive "$1"; then sleep 0.1; else sleep 0.5; fi; }
 # The game log's lines since the mark (its file and line count at the start).
 mark_file='' mark_line=0 referee_from=0 peer_mark=0
 mark() {
-  read -r mark_file mark_line < <(remote "cd '$dir'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1); echo \"\$f \$(wc -l < \"\$f\")\"")
+  mark_file=$(remote "cd '$dir'; ls -t red4ext/logs/tandem-*.log | head -1")
+  log_at "$dir/$mark_file"
+  mark_line=$log_lines
   peer_mark=$(wc -l <"$peer_log" 2>/dev/null || echo 0)
   mirror "$dir/$mark_file" "$mark_line"
 }
 # (Not the test reset's own lines: "test reset: ready (on foot, …)" would
 # answer a scenario's 'on foot'.)
 since() {
-  { mirrored "$dir/$mark_file" "$mark_line" || remote "cd '$dir'; tail -n +$((mark_line + 1)) '$mark_file'"; } |
+  { mirrored "$dir/$mark_file" "$mark_line" || log_rest "$dir/$mark_file" "$mark_line"; } |
     { grep -av '] \[script\] test reset: ' || true; }
 }
 # run_lines [partner]: the game's whole log since it started, its rotated
@@ -358,11 +395,19 @@ staged() {
 # in a scenario that says it. Never a start's, a reset's or a join's: our mod
 # does those too, and one that fails now and then must be seen (a sweep runs
 # a staging failure once more).
+# (Said in the file it sources too: seat-exit-one-reseat's "not decided" was
+# a failure, 2026-12-24.)
+says_staged() {
+  local from
+  grep -qE '^ *staged *(#.*)?$' "$1" && return 0
+  from=$(sed -nE 's/^[[:space:]]*(source|\.) (tools\/scenarios\/[^ ]+).*/\2/p' "$1" | head -1)
+  [ -n "$from" ] && [ -f "$from" ] && says_staged "$from"
+}
 in_staging() {
   [ -z "$phase_test" ] || return 1
   case $phase_now in
   staging) true ;;
-  test) grep -q '^ *staged$' "${scenario_file:-/dev/null}" ;;
+  test) says_staged "${scenario_file:-/dev/null}" ;;
   *) false ;;
   esac
 }
@@ -379,10 +424,95 @@ phase_report() { # the run's "time:" line (its trap: a failure's too)
 }
 
 out=''
+# keep_dead COMMAND WHO PREFIX: a game that takes no command keeps what it
+# left before anything stops it (tools/game.sh crash-evidence: the process,
+# its threads' CPU and stacks, a screenshot, the engine's dumps, the kernel's
+# log). Nothing for one that answers.
+keep_dead() {
+  local said at
+  said=$($1 crash-evidence </dev/null 2>/dev/null) || return 0
+  while IFS= read -r at; do echo "  $2 is silent: $at"; done <<<"$said"
+  at=$(sed -n 's/^crash-evidence: //p' <<<"$said")
+  echo "$at" >>"$out/crash-evidence.txt"
+  cp "$at/bt.txt" "$out/$3bt.txt" 2>/dev/null || true
+}
+# miss MESSAGE [PATTERN]: a check that did not hold. It ends the scenario, as
+# fail does, unless the run goes on (TANDEM_GO_ON=1, or `soft CHECK…` for one
+# check): then the miss is written down, both games' logs and pictures kept,
+# and the scenario fails at its end with the list of all of them. (Round 1,
+# 2026-12-24: five of eight stops were a wrong expectation, and hid what came
+# after.) Hard all the same: a miss of the staging, one without which the
+# rest means nothing (no session, no body), a game that takes no command,
+# and the ninth.
+# happened N WHAT: the occasion the scenario judges came, N times ("4 nodes
+# that differed", "17 shots fired at it"), said in its result and the
+# sweep's. None is no verdict, never a pass: a run passed on 0 switched,
+# another on a blocked view (2026-12-24). The occasion, never the effect:
+# whether our mod switched them is an expect of its own, and a failure; 0
+# "nodes switched" here would call that fault the staging's.
+no_verdict=''
+happened() {
+  [[ ${1:-} =~ ^[0-9]+$ ]] && [ -n "${2:-}" ] || fail "happened N WHAT: got '${1:-}' '${2:-}'"
+  if [ "$1" = 0 ]; then
+    no_verdict=1
+    fail "no verdict, nothing happened to judge: 0 $2"
+  fi
+  mkdir -p "$out"
+  echo "$1 $2" >>"$out/happened.txt"
+  echo "  HAPPENED: $1 $2"
+}
+happened_said() { [ ! -s "$out/happened.txt" ] || paste -sd';' "$out/happened.txt" | sed 's/;/; /g'; }
+# (`happened` in the scenario's file or the one it sources.)
+says_happened() {
+  local from
+  grep -qE '^ *happened ' "$1" && return 0
+  from=$(sed -nE 's/^[[:space:]]*(source|\.) (tools\/scenarios\/[^ ]+).*/\2/p' "$1" | head -1)
+  [ -n "$from" ] && [ -f "$from" ] && says_happened "$from"
+}
+go_on=${TANDEM_GO_ON:-0}
+hard_miss='joined|in the session|hosting|world loaded|playing|controller (attached|handed)'
+soft() {
+  local go_on=1
+  "$@"
+}
+missed() { if [ -s "$out/misses.txt" ]; then wc -l <"$out/misses.txt"; else echo 0; fi; }
+miss() {
+  local n
+  if [ "$go_on" != 1 ] || in_staging || [ "$phase_now" != test ] || has -E "$hard_miss" <<<"${2:-}"; then
+    fail "$1"
+  fi
+  if $game crash-evidence </dev/null >/dev/null 2>&1; then fail "$1"; fi
+  if [ -n "${partnered:-}" ] && pgame crash-evidence </dev/null >/dev/null 2>&1; then fail "$1"; fi
+  mkdir -p "$out"
+  n=$(($(missed) + 1))
+  tr '\n\t' '  ' <<<"$1" | cut -c1-240 >>"$out/misses.txt"
+  echo "  MISS $n: $1"
+  since >"$out/miss-$n.log" 2>/dev/null || true
+  $game shot "miss-$n" >/dev/null 2>&1 && cp "$cache/shots/miss-$n.png" "$out/" || true
+  if [ -n "${partnered:-}" ]; then
+    psince >"$out/miss-$n-partner.log" 2>/dev/null || true
+    n=$(pgame shot "miss-$n-partner" 2>/dev/null) && cp "$n" "$out/" || true
+  fi
+  [ "$(missed)" -lt 9 ] || fail 'the ninth check that did not hold: stopped here'
+}
+# misses_end: the scenario ran to its end; it passes only without a miss.
+misses_end() {
+  local n
+  n=$(missed)
+  [ "$n" -gt 0 ] || return 0
+  fail "$n check(s) did not hold, the rest ran: $(paste -sd'|' "$out/misses.txt" | sed 's/|/ | /g')"
+}
 fail() {
   local _staging=''
   ! in_staging || _staging=1
-  echo "  FAIL: $1"
+  # (Not when a check missed before: a miss outweighs a missing count.)
+  [ -z "$no_verdict" ] || [ "$(missed)" -gt 0 ] || _staging=1
+  # (What missed before a hard stop, in its line: the sweep reads that.)
+  if [ "$(missed)" -gt 0 ] && [[ $1 != *'did not hold'* ]]; then
+    echo "  FAIL: $1 (and $(missed) check(s) before it did not hold: $(paste -sd'|' "$out/misses.txt" | sed 's/|/ | /g' | cut -c1-400))"
+  else
+    echo "  FAIL: $1"
+  fi
   mkdir -p "$out"
   synced >/dev/null 2>&1 || true
   [ -z "${partnered:-}" ] || psynced >/dev/null 2>&1 || true
@@ -390,6 +520,8 @@ fail() {
   tail -n +$((peer_mark + 1)) "$peer_log" >"$out/peer.log" 2>/dev/null || true
   [ -z "${partnered:-}" ] || psince >"$out/partner.log" 2>/dev/null || true
   [ -z "$piloted" ] || cp "$cache/pilot.log" "$out/pilot.log" 2>/dev/null || true
+  keep_dead "$game" 'our game' ''
+  [ -z "${partnered:-}" ] || keep_dead pgame "the partner's game" partner-
   $game shot "scenario-fail" >/dev/null 2>&1 && cp "$cache/shots/scenario-fail.png" "$out/" || true
   # The stall report (plugin/src/stall.hpp): the net thread stopped too, so
   # no watchdog line came; its stacks are in it.
@@ -397,7 +529,7 @@ fail() {
   [ -s "$out/stall.log" ] || rm -f "$out/stall.log"
   if grep -q 'watchdog: game thread silent' "$out/game.log" 2>/dev/null ||
     { [ -f "$out/stall.log" ] && ! tail -1 "$out/stall.log" | has ' is back after '; }; then
-    $game bt >/dev/null 2>&1 && cp "$cache/re/bt.txt" "$out/bt.txt" || true
+    [ -s "$out/bt.txt" ] || { $game bt >/dev/null 2>&1 && cp "$cache/re/bt.txt" "$out/bt.txt"; } || true
     echo "  the game thread stopped: backtraces in $out/bt.txt"
   fi
   echo "  evidence: $out"
@@ -457,7 +589,8 @@ ensure() {
       fi
       sleep 1
     done
-    boot_line=$(remote "cd '$dir'; wc -l < '$mark_file'")
+    log_at "$dir/$mark_file"
+    boot_line=$log_lines
   fi
   # At the scenario's first ensure, the game running its build: alone.
   [ -n "$alone_checked" ] || {
@@ -610,6 +743,7 @@ peer2() {
     args+=(--trace "$golden_file")
   fi
   nohup build/linux/peer/tandem-peer "${args[@]}" >"$cache/peer2.log" 2>&1 &
+  peer_started $!
   echo "  second mock player: ${args[*]} ($cache/peer2.log)"
 }
 # The scenarios name the Steam game's port (27450); on an instance the game
@@ -617,21 +751,42 @@ peer2() {
 # instance's, tools/instance.sh port), which the mock player's arguments
 # already follow: the game's lines and commands too.
 game_port=$port
+# since | picked "coop pick …": the last such pick did something: the menu
+# closed, or went to another page than the one it was taken on. (That one is
+# the last page said, or the one the menu closed with, "closed (page X)",
+# and comes back on. Neither in these lines: the first page after the pick
+# may be the same one built again, so it says nothing.)
+picked() {
+  awk -v want="] command: $1" '
+    index($0, want) { taken = 1; done = 0; next }
+    match($0, /main menu closed \(page [a-z]+/) { if (taken) done = 1; else page = substr($0, RSTART + 23, RLENGTH - 23); next }
+    match($0, /main menu page [a-z]+:/) {
+      now = substr($0, RSTART + 15, RLENGTH - 16)
+      if (taken && page != "" && now != page) done = 1
+      page = now
+    }
+    END { exit !(taken && done) }'
+}
 cmd() {
   local text="$*"
   text=${text//27450/$game_port}
   $game cmd "$text" >/dev/null && return 0
   # On the main menu (menu_up), 2.51 closes the menu for its title screen
   # a moment after it first shows, its page kept (Coop.reds OnUninitialize,
-  # "coop: main menu closed"; coop-arrive-load 2026-12-16): the command is
-  # taken back, the menu brought up again (its page restored), and, once it
-  # has read its saves again (a pick taken while it reads them loads
-  # nothing: coop-campaign-open), sent again.
+  # "coop: main menu closed"; coop-arrive-load 2026-12-16): the menu is
+  # brought up again (its page restored). The command waits in the plugin,
+  # first in, first out: it has run by the time menu_up's own is taken. Sent
+  # again only for a pick that did nothing (one taken while the menu reads
+  # its saves loads nothing: coop-campaign-open), once they are read: a
+  # second one would pick on the page the first one opened.
   if [ -n "$on_menu" ]; then
-    note "the title screen came back over the main menu: the command again after a Space"
-    remote "rm -f '$dir/red4ext/plugins/tandem/tandem.cmd'"
+    note "the title screen came back over the main menu: the command waits for it, after a Space"
     menu_up
+    case $text in 'coop pick '*) ;; *) return 0 ;; esac
     pause 3 # settle: the menu's saves read again
+    synced
+    if since | picked "$text"; then return 0; fi
+    note "the pick did nothing (the menu was reading its saves): once more"
     $game cmd "$text" >/dev/null && return 0
   fi
   fail "command not taken: $text"
@@ -724,7 +879,7 @@ at_most() {
   if [ "$count" -le "$1" ]; then
     echo "  ok, $count (at most $1): $2"
   else
-    fail "$count lines (more than $1): $2"
+    miss "$count lines (more than $1): $2"
   fi
 }
 played=0
@@ -801,7 +956,7 @@ past_loading() {
   # marked away and levels-host failed, 2026-12-06).
   local back_at
   back_at=$({ mirrored "$dir/$mark_file" "$mark_line" ||
-    remote "cd '$dir'; tail -n +$((mark_line + 1)) '$mark_file'"; } |
+    log_rest "$dir/$mark_file" "$mark_line"; } |
     grep -anE 'watchdog: game thread back' | tail -1 | cut -d: -f1 || true)
   if [ -n "$back_at" ]; then
     mark_line=$((mark_line + back_at))
@@ -1088,10 +1243,15 @@ answer_choices() {
 # only while a command is not taken (Space on the menu itself would pick).
 on_menu=''
 menu_up() {
-  local i f="$dir/red4ext/plugins/tandem/tandem.cmd"
+  local i
+  # 2.51 opens a first main menu under the loading screen and closes it for
+  # its title screen 3 to 4.5 s later (ten starts of ten, 2026-12-24): a
+  # command taken by that one was lost with it (coop-menu-walk). Waited for,
+  # 10 s at most (Load Begone shows no title screen).
+  [ -n "$on_menu" ] || await 'coop: main menu closed' 10 >/dev/null || true
   on_menu=1
   for i in 1 2 3 4 5 6; do
-    printf 'coop status\n' | remote "cat > '$f.new' && mv -f '$f.new' '$f'; for i in \$(seq 1 100); do [ -e '$f' ] || exit 0; sleep 0.05; done; exit 1" && return 0
+    echo 'coop status' | remote "$cmd_fn cd '$dir' && tandem_cmd 100" && return 0
     note "the title screen holds the main menu: Space ($i)"
     $game key 57 >/dev/null 2>&1 || true
     sleep 3
@@ -1488,7 +1648,7 @@ expect() {
     fi
     nap "$dir/$mark_file"
   done
-  fail "no '$pattern' in the game log within $timeout s"
+  miss "no '$pattern' in the game log within $timeout s" "$pattern"
 }
 # expect_from FILE LINE REGEX [SECS]: as expect, in the game log since an
 # earlier mark (its mark_file and mark_line then): a line said as our V
@@ -1506,7 +1666,7 @@ expect_peer() {
     fi
     sleep 0.5
   done
-  fail "no '$pattern' in $log within $timeout s"
+  miss "no '$pattern' in $log within $timeout s" "$pattern"
 }
 expect_peer2() { expect_peer "$1" "${2:-30}" "$cache/peer2.log" 0; }
 # await_puppet [SECS]: the mock player's puppet in its last body. Its look
@@ -1542,7 +1702,7 @@ reject() {
     lines=$(awk '/elsewhere: a teleport/ { t = NR } /watchdog: game thread silent/ && t && NR - t <= 40 { next } { print }' <<<"$lines")
   fi
   if grep -qE "$pattern" <<<"$lines"; then
-    fail "unexpected: $(grep -E "$pattern" <<<"$lines" | head -1 | cut -c1-160)"
+    miss "unexpected: $(grep -E "$pattern" <<<"$lines" | head -1 | cut -c1-160)"
   else
     echo "  ok, none: $1"
   fi
@@ -1550,7 +1710,7 @@ reject() {
 reject_peer() {
   local from=${2:-$peer_mark}
   if tail -n +$((from + 1)) "$peer_log" 2>/dev/null | has -E "$1"; then
-    fail "unexpected (peer): $(tail -n +$((from + 1)) "$peer_log" | grep -E "$1" | head -1 | cut -c1-160)"
+    miss "unexpected (peer): $(tail -n +$((from + 1)) "$peer_log" | grep -E "$1" | head -1 | cut -c1-160)"
   else
     echo "  ok, none (peer): $1"
   fi
@@ -1579,26 +1739,40 @@ query() {
   fail "no answer to 'test query $_asked' within 10 s"
 }
 # expect_value VALUE OP WANT: OP = or != (text), ~ (an ERE), < <= > >=
-# (numbers).
+# (numbers). An empty value is nothing to compare: two answers that never
+# came were equal.
 expect_value() {
   local ok=0
+  case $2 in = | !=) [ -n "$1" ] || {
+    miss "nothing to compare: an empty value, expected $2 '$3'"
+    return 0
+  } ;; esac
   case $2 in
   =) if [ "$1" = "$3" ]; then ok=1; fi ;;
   !=) if [ "$1" != "$3" ]; then ok=1; fi ;;
   '~') if grep -qE -- "$3" <<<"$1"; then ok=1; fi ;;
   '<' | '<=' | '>' | '>=')
-    if ! numeric "$1" || ! numeric "$3"; then fail "not numbers: '$1' $2 '$3'"; fi
+    if ! numeric "$1" || ! numeric "$3"; then
+      miss "not numbers: '$1' $2 '$3'"
+      return 0
+    fi
     if awk -v a="$1" -v b="$3" "BEGIN { exit !(a + 0 $2 b + 0) }"; then ok=1; fi
     ;;
   *) fail "expect_value: no operator '$2'" ;;
   esac
-  [ "$ok" = 1 ] || fail "value '$1', expected $2 '$3'"
+  [ "$ok" = 1 ] || {
+    miss "value '$1', expected $2 '$3'"
+    return 0
+  }
   echo "  ok: '$1' $2 '$3'"
 }
 # expect_changed BEFORE AFTER HOW: two answers of one query, as numbers;
 # HOW: down, up, same, changed, or N / +N / -N (AFTER - BEFORE, exactly).
 expect_changed() {
-  if ! numeric "$1" || ! numeric "$2"; then fail "not numbers: '$1' -> '$2'"; fi
+  if ! numeric "$1" || ! numeric "$2"; then
+    miss "not numbers: '$1' -> '$2'"
+    return 0
+  fi
   case $3 in
   down | up | same | changed | [+-][0-9]* | [0-9]*) ;;
   *) fail "expect_changed: no such change '$3'" ;;
@@ -1610,7 +1784,10 @@ expect_changed() {
     if (how == "same") exit !(d == 0)
     if (how == "changed") exit !(d != 0)
     exit !(d - how < 0.005 && how - d < 0.005)
-  }' || fail "'$1' -> '$2' is not $3"
+  }' || {
+    miss "'$1' -> '$2' is not $3"
+    return 0
+  }
   echo "  ok: '$1' -> '$2' ($3)"
 }
 numeric() { [[ $1 =~ ^-?[0-9]+(\.[0-9]+)?$ ]]; }
@@ -1629,6 +1806,7 @@ numeric() { [[ $1 =~ ^-?[0-9]+(\.[0-9]+)?$ ]]; }
 #       1 s until a line it answers since matches REGEX
 #   await_preport SECS REGEX COMMAND…           the same on the partner (pcmd)
 value_holds() {
+  case $2 in = | !=) [ -n "$1" ] || return 1 ;; esac
   case $2 in
   =) [ "$1" = "$3" ] ;;
   !=) [ "$1" != "$3" ] ;;
@@ -1716,7 +1894,7 @@ report_until() {
     done
     ((SECONDS - start < secs)) || break
   done
-  fail "no '$pattern' in $where within $secs s (asked again: $*)"
+  miss "no '$pattern' in $where within $secs s (asked again: $*)" "$pattern"
 }
 await_report() { report_until ours "$@"; }
 await_preport() { report_until partner "$@"; }
@@ -1730,7 +1908,7 @@ probe_since() {
     since
     return
   fi
-  { mirrored "$dir/$probe_file" "$probe_line" || remote "cd '$dir'; tail -n +$((probe_line + 1)) '$probe_file'"; } 2>/dev/null || true
+  { mirrored "$dir/$probe_file" "$probe_line" || log_rest "$dir/$probe_file" "$probe_line"; } 2>/dev/null || true
   # A new log since (the game started again): all of the current one too.
   [ "$mark_file" = "$probe_file" ] || since
 }
@@ -1766,11 +1944,22 @@ own_world_allowed() {
   [ "$own_world_ours" = 1 ] || [ "$own_world_partner" = 1 ] || return 0
   args+=(--allow 'host world')
 }
+# leaves_the_game FILE: it stops the game or goes to the main menu, itself or
+# in a scenario it sources. (`cmd exit check` and `… dry` leave nothing.)
+leaves_the_game() {
+  local from
+  sed '/^[[:space:]]*#/d' "$1" | has -E '[$]game stop|cmd exit (menu|desktop)( anyway)?[[:space:]]*$|menu_up' && return 0
+  from=$(sed -nE 's/^[[:space:]]*(source|\.) (tools\/scenarios\/[^ ]+).*/\2/p' "$1" | head -1)
+  [ -n "$from" ] && [ -f "$from" ] && leaves_the_game "$from"
+}
 no_silent_fallback() {
   local args=() id output status=0
   # (A scenario that ends out of the game, in the main menu or with the game
-  # stopped, has no registry to ask.)
+  # stopped, has no registry to ask. In any other the game died after the
+  # last line it waited for: that was a pass.)
   if ! $game healthy >/dev/null 2>&1; then
+    leaves_the_game "$scenario_file" ||
+      fail "the game no longer plays at the scenario's end, and nothing in it stops the game or leaves to the menu: it crashed, closed or hangs"
     echo "  the game is not playing: its registry of what it runs without was not read"
     return 0
   fi
@@ -1815,13 +2004,15 @@ if [ -n "$partner" ]; then
   pdir=$(GAME_DIR='' TANDEM_INSTANCE=$partner TANDEM_GAME_PORT=$pport $game where | sed -n 's/^dir=//p') || exit 2
   eval "pdir=$pdir"
 fi
-pgame() { GAME_DIR=$pdir TANDEM_INSTANCE=$partner TANDEM_GAME_PORT=$pport TANDEM_PEER_OF=$partner $game "$@"; }
+pgame() { GAME_DIR=$pdir TANDEM_INSTANCE=$partner TANDEM_GAME_PORT=$pport $game "$@"; }
 pmark() {
-  read -r pmark_file pmark_line < <(remote "cd '$pdir'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1); echo \"\$f \$(wc -l < \"\$f\")\"")
+  pmark_file=$(remote "cd '$pdir'; ls -t red4ext/logs/tandem-*.log | head -1")
+  log_at "$pdir/$pmark_file"
+  pmark_line=$log_lines
   mirror "$pdir/$pmark_file" "$pmark_line"
 }
 psince() {
-  { mirrored "$pdir/$pmark_file" "$pmark_line" || remote "cd '$pdir'; tail -n +$((pmark_line + 1)) '$pmark_file'"; } |
+  { mirrored "$pdir/$pmark_file" "$pmark_line" || log_rest "$pdir/$pmark_file" "$pmark_line"; } |
     { grep -av '] \[script\] test reset: ' || true; }
 }
 psynced() { mirror_sync "$pdir/$pmark_file"; }
@@ -1880,7 +2071,7 @@ partner_early() {
   (
     trap - EXIT
     # (Streams of its own: ours are the scenario's to stop.)
-    mirror_pid=() mirror_base=() mirror_out=() mirror_dir=$cache/mirror-early
+    mirror_pid=() mirror_base=() mirror_out=() log_origin=() mirror_dir=$cache/mirror-early
     trap mirrors_stop EXIT
     fail() {
       echo "not done: $1"
@@ -1988,6 +2179,8 @@ partner_join() {
     # handler waits forever): pair-glass's partner crashed, and each pair
     # after it failed on "coop leave", never taken (2026-11-29).
     echo "  harness: the partner does not tick (crashed, hung or not started): stopped, started again"
+    mkdir -p "$out"
+    keep_dead pgame "the partner's game" partner-
     pgame stop >/dev/null 2>&1 || true
   elif ! pgame cmd coop status >/dev/null 2>&1; then
     # Running and "playing" in its log, yet it takes no command: frozen
@@ -1996,10 +2189,8 @@ partner_join() {
     # controller detached), healthy said yes, and the 18 pairs after it
     # failed on "coop leave", never taken. Its stacks kept, then restarted.
     echo "  harness: the partner takes no command (frozen or crashed): its stacks kept, stopped, started again"
-    local pcache=.cache/instances/$partner
-    [ "$partner" != main ] || pcache=.cache
     mkdir -p "$out"
-    pgame bt >/dev/null 2>&1 && cp "$pcache/re/bt.txt" "$out/partner-bt.txt" || true
+    keep_dead pgame "the partner's game" partner-
     remote "rm -f '$pdir/red4ext/plugins/tandem/tandem.cmd'" || true
     pgame stop >/dev/null 2>&1 || true
   fi
@@ -2079,7 +2270,7 @@ expect_partner() {
     fi
     nap "$pdir/$pmark_file"
   done
-  fail "no '$pattern' in the partner's log within $timeout s"
+  miss "no '$pattern' in the partner's log within $timeout s" "$pattern"
 }
 # expect_partner_from FILE LINE REGEX [SECS]: as expect_partner, in the
 # partner's log since an earlier mark (its pmark_file and pmark_line then).
@@ -2134,7 +2325,8 @@ reject_partner() {
   psynced
   lines=$(psince)
   if grep -qE "$1" <<<"$lines"; then
-    fail "unexpected (partner): $(grep -E "$1" <<<"$lines" | head -1 | cut -c1-160)"
+    miss "unexpected (partner): $(grep -E "$1" <<<"$lines" | head -1 | cut -c1-160)"
+    return 0
   fi
   echo "  ok, none (partner): $1"
 }
@@ -2156,6 +2348,42 @@ pquery() {
     nap "$pdir/$pmark_file"
   done
   fail "no answer to the partner's 'test query $_asked' within 10 s"
+}
+# car_apart LABEL LIMIT PLAYER: player PLAYER's car on both games, asked of
+# both at once (`test query car player N`: its own car on its game, the
+# copy on the other), no farther apart than LIMIT metres (flat); the
+# places go in a note (vehicle-combat.md, "The car rolls on, still ours").
+car_apart() {
+  local label=$1 limit=$2 asked="car player $3" from pfrom here='' there='' line start=$SECONDS gap mine
+  synced
+  psynced
+  from=$(since | grep -cF "test query: $asked = " || true)
+  pfrom=$(psince | grep -cF "test query: $asked = " || true)
+  # (Our command's own child only: a bare wait would wait for the log
+  # mirrors mark and pmark started, as shotpair.)
+  cmd test query "$asked" &
+  mine=$!
+  pcmd test query "$asked"
+  wait "$mine" || fail "car_apart $label: our game did not take the command"
+  while ((SECONDS - start < 10)) && { [ -z "$here" ] || [ -z "$there" ]; }; do
+    [ -n "$here" ] || {
+      line=$(since | grep -F "test query: $asked = " | sed -n "$((from + 1))p" || true)
+      here=${line%$'\r'}
+    }
+    [ -n "$there" ] || {
+      line=$(psince | grep -F "test query: $asked = " | sed -n "$((pfrom + 1))p" || true)
+      there=${line%$'\r'}
+    }
+    [ -n "$here" ] && [ -n "$there" ] || nap "$dir/$mark_file"
+  done
+  [ -n "$here" ] && [ -n "$there" ] || fail "car_apart $label: no answer to 'test query $asked' from both games within 10 s"
+  here=${here#*"test query: $asked = "}
+  there=${there#*"test query: $asked = "}
+  gap=$(awk -v a="$here" -v b="$there" 'BEGIN { if (split(a, p, " ") < 3 || split(b, q, " ") < 3) { print "none"; exit } printf "%.1f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }')
+  note "car_apart $label: player $3's car here $here, on the partner's game $there: $gap m apart (limit $limit)"
+  [ "$gap" != none ] || fail "car_apart $label: player $3's car is not on both games ($here / $there)"
+  awk -v g="$gap" -v l="$limit" 'BEGIN { exit !(g <= l) }' ||
+    miss "car_apart $label: player $3's car stands $gap m apart on the two games (limit $limit m)"
 }
 # world_fact VAR NAME [partner]: one fact of the host's world's catalogue as
 # that game has it now (story.md, "The host's world": `story world fact`).
@@ -2372,6 +2600,63 @@ stands() {
     printf "%s %.1f m off, turned %.0f degrees away", (d <= m && t <= deg) ? "ok" : "no", d, t }')
   [ "${_st_said%% *}" = ok ] || fail "staging: $1 V does not stand at $2: ${_st_said#* } (it is at $_st_at)"
   echo "  ok ($1): stands at $2: ${_st_said#* }"
+}
+# aim_at_partner ours|partner [NAME]: that V's view turned to the chest of
+# NAME's V on its screen (`comms aim`, the game's own look-at; none named:
+# the first), asked again until it is within 3 degrees, 10 s at most. The
+# line says how far off, and what the game then says V looks at. The other V
+# must stand still: a mock player in front needs `--ahead` (it steps 2 m to
+# each side without: comms-ping-partner pinged a place 74 m off, 2026-12-24).
+aim_at_partner() {
+  local _aim_who=$1 _aim_start=$SECONDS _aim_from _aim_line='' _aim_off='' _aim_say=cmd _aim_log=since _aim_sync=synced
+  shift
+  if [ "$_aim_who" = partner ]; then _aim_say=pcmd _aim_log=psince _aim_sync=psynced; fi
+  while ((SECONDS - _aim_start < 10)); do
+    $_aim_sync
+    _aim_from=$($_aim_log | grep -cF 'comms aim: ' || true)
+    $_aim_say comms aim "$@"
+    _aim_line=''
+    while [ -z "$_aim_line" ] && ((SECONDS - _aim_start < 10)); do
+      _aim_line=$($_aim_log | grep -F 'comms aim: ' | sed -n "$((_aim_from + 1))p" || true)
+      [ -n "$_aim_line" ] || sleep 0.2
+    done
+    _aim_line=${_aim_line%$'\r'}
+    _aim_off=$(sed -nE 's/.*chest ([0-9.]+) degrees off.*/\1/p' <<<"$_aim_line")
+    if [ -n "$_aim_off" ] && awk -v off="$_aim_off" 'BEGIN { exit !(off <= 3) }'; then
+      echo "  ok ($_aim_who): ${_aim_line#*comms aim: }"
+      return 0
+    fi
+    sleep 0.3
+  done
+  fail "staging: $_aim_who V did not turn to the other V within 10 s: ${_aim_line#*comms aim: }"
+}
+# texts_apart NAME...: our texts on the HUD as they are drawn (`test query hud
+# rects`: the down line, "bar", and the party list's), before a picture of
+# them: each NAME there, each wider and higher than 0, no two of the party
+# list over each other (revive-countdown 2026-12-24: three lines on one spot,
+# passed until a person looked). The bar is the game's widget and its place is
+# in that widget's own units, not the list's: its size alone is read. A NAME is the start of a rectangle's: "time" for "time2".
+texts_apart() {
+  local _ta_rects='' _ta_said
+  query _ta_rects hud rects
+  _ta_said=$(awk -v rects="$_ta_rects" -v names="$*" 'BEGIN {
+    n = split(rects, r, "|"); if (rects == "none") n = 0
+    for (i = 1; i <= n; i++) {
+      split(r[i], p, " "); name[i] = p[1]; l[i] = p[2]; t[i] = p[3]; e[i] = p[4]; b[i] = p[5]
+      if (e[i] - l[i] < 2 || b[i] - t[i] < 2) { print name[i] " has no size"; exit }
+    }
+    k = split(names, want, " ")
+    for (j = 1; j <= k; j++) {
+      found = 0
+      for (i = 1; i <= n; i++) if (index(name[i], want[j]) == 1) found = 1
+      if (!found) { print want[j] " is not on screen"; exit }
+    }
+    for (i = 1; i < n; i++) for (j = i + 1; j <= n; j++)
+      if (name[i] != "bar" && name[j] != "bar" && l[i] < e[j] - 1 && l[j] < e[i] - 1 && t[i] < b[j] - 1 && t[j] < b[i] - 1) { print name[i] " lies over " name[j]; exit }
+    print "ok"
+  }')
+  [ "$_ta_said" = ok ] || fail "the HUD's texts: $_ta_said ($_ta_rects)"
+  echo "  ok: the HUD's texts apart: $_ta_rects"
 }
 # pwalk TO [PACE]: the partner's V walks on foot from where it stands to TO
 # (a fixture or "X Y Z [YAW]"), as a player comes in: along the game's own
@@ -2750,7 +3035,9 @@ boss_fight() {
   if [ -n "${BOSS_INVULNERABLE:-}" ]; then
     expect "outcomes: ($bid struck by player $me: 0(\.0+)? of |player $me's strike on $bid deals no damage here)" 15
   else
-    expect "outcomes: ($bid struck by player $me: |player $me's strike on $bid deals no damage here)" 15
+    # (More than 0 health: a hit that took none passed. Each real one took
+    # 9 to 17 of some 14000, too little for the health in % below to show.)
+    expect "outcomes: ($bid struck by player $me: (0\\.0*[1-9]|[1-9])[0-9.]* of |player $me's strike on $bid deals no damage here)" 15
   fi
   pause 2 # settle: the three punches landed before its health is noted; no line counts them
   query after boss health
@@ -3084,7 +3371,7 @@ run() {
   }
   out=.cache/scenarios/$name-$(date +%H%M%S)$suffix
   echo "== $name: $(sed -n 's/^# //p;q' "$file")"
-  local start=$SECONDS
+  local start=$SECONDS said
   golden_tmp=$cache/golden/$name
   if [ "${TANDEM_GOLDEN:-0}" != 0 ]; then
     rm -rf "$golden_tmp" && mkdir -p "$golden_tmp"
@@ -3109,9 +3396,14 @@ run() {
     phase before
     # The last scenario's player leaves, its session ends in the game, what
     # it left is repaired, and the game comes to its test state.
-    local had_peer=''
+    local had_peer='' foreign
     peers_running && had_peer=1
     pkill -x tandem-peer 2>/dev/null || true
+    # One of another harness would be a second player in this one's session.
+    if foreign=$(foreign_peer); then
+      echo "  FAIL: a mock player of another harness runs for $instance: pid $foreign: not stopped from here"
+      exit 4
+    fi
     if $game healthy >/dev/null 2>&1; then
       if [ -n "$had_peer" ]; then teardown | sed 's/^/  /'; fi
       repair "$file"
@@ -3145,6 +3437,11 @@ run() {
     partner_checks
     # The session ends here: the guest's story back as it was.
     leave_checks
+    misses_end
+    if says_happened "$file" && [ -z "$(happened_said)" ]; then
+      no_verdict=1
+      fail 'no verdict: the scenario ended without its count of what happened'
+    fi
   )
   status=$?
   set -e
@@ -3166,7 +3463,8 @@ run() {
       $game fetch-golden "$golden_tmp" "$golden_tmp/.before" | sed 's/^/  /' || true
       python3 tools/golden.py keep "$name" "$golden_tmp" | sed 's/^/  /' || true
     fi
-    echo "  PASS ($((SECONDS - start)) s)"
+    said=$(happened_said)
+    echo "  PASS ($((SECONDS - start)) s): ${said:-its subject is not counted (happened N WHAT)}"
     spent "$name" PASS
     [ -z "$runs_from" ] || runs_keep "$name" pass "$runs_from" || true
     return 0
@@ -3177,7 +3475,7 @@ run() {
     [ -z "$runs_from" ] || runs_keep "$name" fail "$runs_from" || true
     return 4
   fi
-  echo "  FAILED ($((SECONDS - start)) s)"
+  echo "  FAILED ($((SECONDS - start)) s)$([ "$(missed)" = 0 ] || echo ", $(missed) check(s) did not hold: $out/misses.txt")"
   spent "$name" FAIL
   [ -z "$runs_from" ] || runs_keep "$name" fail "$runs_from" || true
   [ "$status" = 3 ] && return 3

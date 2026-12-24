@@ -6,6 +6,7 @@
 #include "tandem/combat.hpp"
 #include "tandem/endpoint.hpp"
 #include "tandem/scaling.hpp"
+#include "tandem/silent.hpp"
 #include "tandem/timebubble.hpp"
 
 #include <doctest/doctest.h>
@@ -3687,6 +3688,68 @@ struct AwaySeen {
   }
 };
 } // namespace
+
+TEST_CASE("three players: a guest nothing comes from is silent on every screen, then away") {
+  const auto port = NextPort();
+  std::string error;
+  const Timing timing{.timeout = 3'000ms, .takeover = 800ms, .silent = 1'000ms, .grace = 5'000ms};
+  auto host = Endpoint::Host({"host"}, port, error, timing);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error, timing);
+  auto b = Endpoint::Join({"b"}, "127.0.0.1", port, error, timing);
+  REQUIRE((host && a && b));
+  REQUIRE(Pump({host.get(), a.get(), b.get()}, [&](std::size_t, const auto &) {
+    return host->Players().size() == 3 && a->IsJoined() && b->IsJoined() &&
+           b->Players().size() == 3;
+  }));
+  const auto id = a->You();
+  // As the net thread and the simulated games: what changed, told.
+  SilentWatch watch;
+  const auto tell = [&] { watch.Pass(*host, net::NowUs()); };
+  CHECK(b->SilentPlayers().empty());
+  // A guest cannot tell it: nothing happens.
+  b->TellSilent(id, true);
+  CHECK(b->SilentPlayers().empty());
+
+  // a freezes, its process alive: no message, no acknowledgement.
+  bool heard = false;
+  REQUIRE(Pump({host.get(), b.get()}, [&](std::size_t, const auto &) {
+    tell();
+    heard = b->SilentPlayers() == std::vector{id};
+    return heard;
+  }));
+  CHECK(host->Players().size() == 3);
+  CHECK_FALSE(b->IsAway(id));
+  // Someone who joins now is told nothing, and waits for nothing.
+  auto c = Endpoint::Join({"c"}, "127.0.0.1", port, error, timing);
+  REQUIRE(c);
+  // a runs again: heard, everywhere.
+  REQUIRE(Pump({host.get(), a.get(), b.get(), c.get()}, [&](std::size_t, const auto &) {
+    tell();
+    return c->IsJoined() && b->SilentPlayers().empty() && host->SilentPlayers().empty();
+  }));
+  CHECK(c->SilentPlayers().empty());
+
+  // Gone for good: silent, then away, which ends the silence.
+  a.reset();
+  bool silent = false;
+  REQUIRE(Pump(
+      {host.get(), b.get(), c.get()},
+      [&](std::size_t, const auto &) {
+        tell();
+        silent = silent || b->SilentPlayers() == std::vector{id};
+        return b->IsAway(id) && c->IsAway(id);
+      },
+      1ms, 8s));
+  CHECK(silent);
+  CHECK(b->SilentPlayers().empty());
+  CHECK(c->SilentPlayers().empty());
+
+  // The host itself silent: each guest's own rule says everyone.
+  REQUIRE(Pump({b.get()}, [&](std::size_t, const auto &) {
+    // (a is away: nobody waits for it any more.)
+    return b->SilentPlayers() == std::vector{host->You(), c->You()};
+  }));
+}
 
 TEST_CASE("a guest silent past the timeout is away, then back under its id, its name kept") {
   const auto port = NextPort();

@@ -675,8 +675,10 @@ test watch|play|off`.
     and Songbird's glitch effects on the host's V (`StoryEffect`) go onto a
     guest's V within 30 m while they last. Songbird's calls keep their own
     widget. The host playing as Johnny (`isReplacer`) or in a braindance
-    counts as a cinematic for the holds and the offer, with a notice. The
-    host's puppet does not yet take Johnny's look.
+    counts as a cinematic for the holds and the offer, with a notice. A
+    player as Johnny in place shows Johnny's body to the others (since
+    0.4.0, [`elsewhere.md`](elsewhere.md)); one taken into one of Johnny's
+    memories is elsewhere, its body kept as other worlds keep it.
   - _Private scenes_ (`engine/scenes.cpp`, design §2.12): each game
     classifies the scene it plays from the scene resource's category tag
     and actors: Minor (chats, open-world and minor one-to-one scenes),
@@ -1416,8 +1418,11 @@ the join; `hostworld-save` the same after the player's save.
   fact reads as before the join), `hostworld-crash` (killed mid-session:
   the save loads as before the join, the record waiting on disk given),
   `hostworld-save` (the player's save in the session: the record written
-  at once, no game save; killed, the same), `pair-hostworld-nodes` (two games: our world nodes and variants said,
-  every one the partner can switch switched, home by its own save).
+  at once, no game save; killed, the same), `pair-hostworld-nodes` (two games: one
+  variant only the story switches put up on the host, a race's road barriers
+  in Kabuki, `story world variant REF NAME [show|hide]`: absent from the
+  partner's own world, there once it has joined, absent again at home; fails
+  when nothing was switched).
   Not checked by a scenario yet: a story NPC's place (no catalogue entry
   is known to differ between two test saves).
 

@@ -68,6 +68,9 @@ public class TandemPlateAnchor {
   // root are in the HUD's own space (3840 x 2160 at 16:9): window pixels
   // times this (measured 2026-11-22 at 1280 x 720: 246 275 for our 729 827).
   public let toHost: Float = 1.0;
+  // Half the plate's width as drawn, and the frame's: its line stays inside.
+  public let half: Float;
+  public let wide: Float;
 
   // The engine's word, each time it projects (inkScreenProjection.
   // RegisterListener, as the damage numbers listen to theirs).
@@ -83,8 +86,17 @@ public class TandemPlateAnchor {
     this.inScreen = projection.IsInScreen();
     this.updates += 1;
     if IsDefined(this.plate) {
-      this.plate.SetMargin(inkMargin(this.x, this.y, 0.0, 0.0));
+      this.plate.SetMargin(inkMargin(TandemPlateAnchor.Inside(this.x, this.half, this.wide), this.y, 0.0, 0.0));
     }
+  }
+
+  // `x` moved inwards so that a line `half` wide on each side stays in a frame
+  // `wide` across (0: not known, as it is); wider than the frame, its middle.
+  public static func Inside(x: Float, half: Float, wide: Float) -> Float {
+    if wide <= 0.0 {
+      return x;
+    }
+    return half * 2.0 >= wide ? wide * 0.5 : ClampF(x, half, wide - half);
   }
 }
 
@@ -113,6 +125,8 @@ public class TandemPartyEntry {
   public let root: ref<inkVerticalPanel>;
   public let name: ref<inkText>;
   public let state: ref<inkText>;
+  // Down and we revive them: "Reviving 7 s", in the state's place.
+  public let time: ref<inkText>;
   public let bar: ref<inkRectangle>;
   public let where: ref<inkHorizontalPanel>;
   public let arrow: ref<inkCanvas>;
@@ -249,8 +263,18 @@ public class TandemPartyHud {
   // game's notification queue both wait for the world (time.md, menus).
   private let m_pauseNote: ref<inkText>;
   private let m_pauseText: String;
-  // Our V down: how long before it gets up by itself (DownNote).
-  private let m_downNote: ref<inkText>;
+  // The camera of this tick, for the world labels (LabelNamed).
+  private let m_eye: Vector4;
+  private let m_eyeForward: Vector4;
+  private let m_eyeRight: Vector4;
+  private let m_eyeHalf: Float;
+
+  // Where the list starts from the left, in the HUD's 3840: clear of the strip
+  // along the edge where the game holds marks, whose icon lay on a name
+  // (revive-game, 2026-12-24: it ends at 40 of 1280 pixels, 120 here).
+  public static func ListLeft() -> Float {
+    return 168.0;
+  }
 
   public static func BarWidth() -> Float {
     return 420.0;
@@ -260,11 +284,11 @@ public class TandemPartyHud {
     this.m_game = game;
     // Under the player's own health bar and buffs (the HUD's space is
     // 3840 x 2160 whatever the screen).
-    this.m_left = 96.0;
+    this.m_left = TandemPartyHud.ListLeft();
     this.m_top = 340.0;
     // Below the holo portrait, which takes the left column under the
     // health bar (a first pick: presence.md, Layout, to check on screen).
-    this.m_callLeft = 96.0;
+    this.m_callLeft = TandemPartyHud.ListLeft();
     this.m_callTop = 1080.0;
     this.m_why = "no session";
     this.m_listOn = true;
@@ -299,10 +323,6 @@ public class TandemPartyHud {
       this.m_pauseNote.Reparent(null);
     }
     this.m_pauseNote = null;
-    if IsDefined(this.m_downNote) {
-      this.m_downNote.Reparent(null);
-    }
-    this.m_downNote = null;
     this.m_pauseText = "";
     this.m_root = null;
     this.m_plates = null;
@@ -387,6 +407,23 @@ public class TandemPartyHud {
     return IsDefined(hud) && hud.MarkerOffNow(player);
   }
 
+  // Whether the world label of a mark at `at` writes its name too (core's
+  // LabelNamed): not held at an edge, and inside the frame there.
+  public static func LabelNamed(game: GameInstance, at: Vector4, held: Bool, text: String, named: Bool) -> Bool {
+    let presence = TandemPresenceSync.Of(game);
+    let hud = IsDefined(presence) ? presence.Hud() : null;
+    return IsDefined(hud) ? hud.LabelNamedAt(at, held, text, named) : !held;
+  }
+
+  public func LabelNamedAt(at: Vector4, held: Bool, text: String, named: Bool) -> Bool {
+    let x = -1.0;
+    if this.m_visible && this.m_eyeHalf > 0.0 {
+      let point = TandemPresence.Project(this.m_eye, this.m_eyeForward, this.m_eyeRight, this.m_eyeHalf, this.m_fovVertical, this.m_aspect, at);
+      x = point.x;
+    }
+    return TandemPresence.LabelNamed(held, x, text, this.m_aspect, named);
+  }
+
   public func MarkerOffNow(player: Uint32) -> Bool {
     if !this.m_visible {
       return false;
@@ -397,6 +434,61 @@ public class TandemPartyHud {
       }
     }
     return false;
+  }
+
+  // The partner's entry says where they are (its arrow and distance) now:
+  // their marker, held at the screen's edge, needs no label of its own, which
+  // sat on the list (revive-game, 2026-12-24).
+  public static func EntrySaysWhere(game: GameInstance, player: Uint32) -> Bool {
+    let presence = TandemPresenceSync.Of(game);
+    let hud = IsDefined(presence) ? presence.Hud() : null;
+    if !IsDefined(hud) || !hud.m_visible || !hud.m_listOn {
+      return false;
+    }
+    for entry in hud.m_entries {
+      if entry.player == player {
+        return entry.root.IsVisible() && entry.where.IsVisible();
+      }
+    }
+    return false;
+  }
+
+  // (test query hud rects) "NAME LEFT TOP RIGHT BOTTOM" of a widget as it is
+  // laid out, "" when it is not shown. `scale`: its tree's (the place told has
+  // it, the size does not).
+  public static func RectOf(name: String, widget: wref<inkWidget>, scale: Float) -> String {
+    if !IsDefined(widget) || !widget.IsVisible() {
+      return "";
+    }
+    let from = WidgetUtils.LocalToGlobal(widget, Vector2(0.0, 0.0));
+    let size = widget.GetDesiredSize();
+    return s"\(name) \(RoundF(from.X)) \(RoundF(from.Y)) \(RoundF(from.X + size.X * scale)) \(RoundF(from.Y + size.Y * scale))";
+  }
+
+  // The texts of the party list as they are drawn, and the down line's
+  // ("|" between; "none").
+  public func Rects() -> String {
+    let all: array<String>;
+    ArrayPush(all, TandemDownBar.Rect());
+    if this.m_visible && this.m_listOn {
+      for entry in this.m_entries {
+        if entry.root.IsVisible() {
+          ArrayPush(all, TandemPartyHud.RectOf(s"name\(entry.player)", entry.name, this.m_scale));
+          ArrayPush(all, TandemPartyHud.RectOf(s"state\(entry.player)", entry.state, this.m_scale));
+          ArrayPush(all, TandemPartyHud.RectOf(s"time\(entry.player)", entry.time, this.m_scale));
+          if entry.where.IsVisible() {
+            ArrayPush(all, TandemPartyHud.RectOf(s"distance\(entry.player)", entry.distance, this.m_scale));
+          }
+        }
+      }
+    }
+    let value = "";
+    for one in all {
+      if StrLen(one) > 0 {
+        value += (StrLen(value) > 0 ? "|" : "") + one;
+      }
+    }
+    return StrLen(value) > 0 ? value : "none";
   }
 
   // The partner's head is down near its feet (HeadOf).
@@ -422,8 +514,9 @@ public class TandemPartyHud {
     return IsDefined(hud) && hud.Covered();
   }
 
+  // (`presence hud hudhidden on|off|auto` forces it too: time-mod-slowmo.)
   public func Covered() -> Bool {
-    return IsDefined(this.m_host) && !this.HostShown();
+    return this.Forced(3, IsDefined(this.m_host) && !this.HostShown());
   }
 
   // ---- widgets ----
@@ -490,28 +583,6 @@ public class TandemPartyHud {
     this.m_pauseNote.SetText(text);
     this.m_pauseNote.SetVisible(StrLen(text) > 0);
     TandemNative.Log(StrLen(text) > 0 ? s"hud: paused note shown [\(text)]" : "hud: paused note gone");
-  }
-
-  // Our V down with nobody reviving it: how long before it gets up by itself
-  // ("": nothing to say). Under the pause note's line (Revive.reds CountDown).
-  public func DownNote(text: String) -> Void {
-    if !IsDefined(this.m_downNote) {
-      let window = this.Window();
-      if !IsDefined(window) || StrLen(text) == 0 {
-        return;
-      }
-      let note = TandemPartyHud.Text(n"tandem_down_left", 40, n"Medium", n"MainColors.Red", 0u);
-      note.SetAnchor(inkEAnchor.TopCenter);
-      note.SetAnchorPoint(Vector2(0.5, 0.0));
-      note.SetHAlign(inkEHorizontalAlign.Center);
-      note.Reparent(window);
-      this.m_downNote = note;
-    }
-    let scale = this.m_scale > 0.0 ? this.m_scale : 1.0;
-    this.m_downNote.SetScale(Vector2(scale, scale));
-    this.m_downNote.SetMargin(inkMargin(0.0, 330.0 * scale, 0.0, 0.0));
-    this.m_downNote.SetText(text);
-    this.m_downNote.SetVisible(StrLen(text) > 0);
   }
 
   // A text in the HUD's font: in a colour of the game's style (`style`), or
@@ -622,6 +693,10 @@ public class TandemPartyHud {
     entry.state = TandemPartyHud.Text(n"state", 30, n"Regular", n"MainColors.Red", 0u);
     entry.state.SetVisible(false);
     entry.state.Reparent(root);
+    // What is left of our revive of them: larger, in the game's light colour.
+    entry.time = TandemPartyHud.Text(n"time", 38, n"Medium", n"MainColors.White", 0u);
+    entry.time.SetVisible(false);
+    entry.time.Reparent(root);
 
     // Off screen: an arrow turned their way, and how far.
     let where = new inkHorizontalPanel();
@@ -1257,7 +1332,7 @@ public class TandemPartyHud {
     }
     if engine {
       entry.plate.Reparent(this.m_projected);
-      entry.plate.SetMargin(inkMargin(entry.head.x, entry.head.y, 0.0, 0.0));
+      entry.plate.SetMargin(inkMargin(TandemPlateAnchor.Inside(entry.head.x, entry.head.half, entry.head.wide), entry.head.y, 0.0, 0.0));
       entry.head.plate = entry.plate;
     } else {
       if IsDefined(entry.head) {
@@ -1525,6 +1600,10 @@ public class TandemPartyHud {
       half = this.m_fovVertical ? 0.445 : Deg2Rad(40.0);
     }
     let wide = this.m_fovVertical ? TandemPartyHud.HorizontalHalf(half, this.m_aspect) : half;
+    this.m_eye = camera;
+    this.m_eyeForward = forward;
+    this.m_eyeRight = right;
+    this.m_eyeHalf = half;
     let story = TandemStorySystem.Get(this.m_game);
     let away = TandemElsewhere.Get(this.m_game);
     let revive = TandemRevive.Of(this.m_game);
@@ -1570,7 +1649,10 @@ public class TandemPartyHud {
         text = TandemText.F("Party-Wanted", s"\(stage)");
       }
       entry.state.SetText(text);
-      entry.state.SetVisible(StrLen(text) > 0);
+      let timed = status == 1 && left >= 0.0;
+      entry.state.SetVisible(!timed && StrLen(text) > 0);
+      entry.time.SetText(timed ? text : "");
+      entry.time.SetVisible(timed);
 
       // Where they are: the body here, hidden or not (a V elsewhere has
       // its body where it was left). A body just spawned stands at the
@@ -1678,8 +1760,10 @@ public class TandemPartyHud {
           // Under the carrier's root: its units, its scale; the place is
           // the engine's listener's (TandemPlateAnchor.OnProjected).
           entry.plate.SetScale(Vector2(scale, scale));
+          entry.head.half = entry.plate.GetDesiredWidth() * scale * 0.5;
+          entry.head.wide = this.m_hostWidth;
         } else {
-          entry.plate.SetMargin(inkMargin(point.x * this.m_windowWidth, point.y * this.m_windowHeight, 0.0, 0.0));
+          entry.plate.SetMargin(inkMargin(TandemPlateAnchor.Inside(point.x * this.m_windowWidth, entry.plate.GetDesiredWidth() * scale * this.m_scale * 0.5, this.m_windowWidth), point.y * this.m_windowHeight, 0.0, 0.0));
           entry.plate.SetScale(Vector2(scale * this.m_scale, scale * this.m_scale));
         }
         entry.plate.SetOpacity(opacity);

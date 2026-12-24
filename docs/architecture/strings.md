@@ -117,9 +117,9 @@ or a choice's `LocKey`), message by message.
 
 ## Open problems
 
-- **French for other players**: "(e)" where the agreement follows the
-  other V; the puppet's body is known (`Body`), so the gendered variant
-  could follow it (Codeware's `Text(key, female, male)` follows our own V).
+- **French for a player**: worded so that nothing agrees with them ("{1} est
+  de nouveau debout", "{1} a quitté le NCART"), never "(e)": a V's body is
+  known (`Body`), the person playing it is not.
 - More languages: one package each, the lint keeps them complete.
 - Not yet checked in game: that Codeware's merge reaches the main menu
   (else the English fallback shows there in every language), and the French
@@ -185,6 +185,7 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Status-HostRules` | Host's rules: {1} | Règles de l'hôte : {1} | Settings.reds |
 | `Rule-FriendlyFire` | friendly fire {1} | tirs alliés : {1} | Settings.reds |
 | `Rule-EnemyHealth` | enemy health {1} | santé ennemie {1} | Settings.reds |
+| `Rule-EnemyDamage` | enemy damage {1} | dégâts ennemis {1} | Settings.reds |
 | `Rule-Detection` | detection {1} | détection {1} | Settings.reds |
 | `Rule-LevelGap` | level gap {1} | écart de niveau {1} | Settings.reds |
 | `Status-Retrying` | {1} does not answer yet: {2}. Trying again… | {1} ne répond pas encore : {2}. Nouvel essai… | Coop.reds |
@@ -211,7 +212,7 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
 | `Party-Down` | Down | À terre | PartyHud.reds |
-| `Party-Reviving` | Reviving {1} | Réanimation {1} | PartyHud.reds |
+| `Party-Reviving` | Reviving {1} s | Réanimation {1} s | PartyHud.reds |
 | `Party-Out` | Out | Hors combat | PartyHud.reds |
 | `Party-Scene` | In a scene | Dans une scène | PartyHud.reds |
 | `Party-Menu` | In a menu | Dans un menu | PartyHud.reds |
@@ -471,7 +472,7 @@ in either: `TandemText.Said`, above.
 | --- | --- | --- | --- |
 | `Story-NotRestored` | Co-op: your story could not be restored exactly. Load your last save | Coop : votre histoire n'a pas pu être restaurée à l'identique. Chargez votre dernière sauvegarde | Story.reds, Text.reds |
 | `Story-SceneStarted` | {1} started a scene | {1} a lancé une scène | Story.reds, Text.reds |
-| `Story-Busy` | {1} is busy | {1} est occupé(e) | Story.reds |
+| `Story-Busy` | {1} is busy | {1} n'est pas disponible | Story.reds |
 | `Story-Join` | Join {1} | Rejoindre {1} | Story.reds |
 
 ### Scene replay
@@ -513,17 +514,18 @@ in either: `TandemText.Said`, above.
 | `Revive-Out` | You are out. You will get up beside {1} | Vous êtes hors combat. Vous vous relèverez près de {1} | Revive.reds, Text.reds |
 | `Revive-AllDown` | Everyone is down | Tout le monde est à terre | Revive.reds, Text.reds |
 | `Revive-WaitHost` | Everyone is down. Waiting for {1} to load the last checkpoint | Tout le monde est à terre. En attente du dernier point de contrôle de {1} | Revive.reds, Text.reds |
-| `Revive-RevivedBy` | {1} revived you | {1} vous a réanimé(e) | Revive.reds |
+| `Revive-RevivedBy` | {1} revived you | Vous revoilà sur pied, grâce à {1} | Revive.reds |
 | `Revive-BackBeside` | Back beside {1} | De retour près de {1} | Revive.reds |
 | `Revive-PlayerDown` | {1} is down | {1} est à terre | Revive.reds |
 | `Revive-PlayerOut` | {1} is out | {1} est hors combat | Revive.reds |
-| `Revive-PlayerUp` | {1} is back up | {1} s'est relevé(e) | Revive.reds |
+| `Revive-PlayerUp` | {1} is back up | {1} est de nouveau debout | Revive.reds |
 | `Revive-Prompt` | Revive | Réanimer | Revive.reds |
 | `Revive-Reviving` | Reviving {1} | Réanimation de {1} | Revive.reds |
 | `Revive-KeepHolding` | Hold to revive | Maintenez pour réanimer | Revive.reds |
 | `Revive-RevivingYou` | {1} is reviving you | {1} vous réanime | Revive.reds |
 | `Revive-StayDown` | Stay down | Restez à terre | Revive.reds |
-| `Revive-UpIn` | Up beside {1} in {2} s if nobody revives you | Debout près de {1} dans {2} s si personne ne vous réanime | Revive.reds |
+| `Revive-UpIn` | You are down. Up beside {1} in {2} s | Vous êtes à terre. Debout près de {1} dans {2} s | Revive.reds |
+| `Revive-UpInAny` | You are down. Up beside a partner in {1} s | Vous êtes à terre. Debout près d'un partenaire dans {1} s | Revive.reds |
 | `Revive-Done` | Revived | Réanimation réussie | Revive.reds |
 
 ### Rides and the NCART
@@ -531,8 +533,8 @@ in either: `TandemText.Said`, above.
 <!-- prettier-ignore -->
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
-| `Transit-GotOffAt` | {1} got off the NCART at {2} | {1} est descendu(e) du NCART à {2} | Transit.reds |
-| `Transit-GotOff` | {1} got off the NCART | {1} est descendu(e) du NCART | Transit.reds |
+| `Transit-GotOffAt` | {1} got off the NCART at {2} | {1} a quitté le NCART à {2} | Transit.reds |
+| `Transit-GotOff` | {1} got off the NCART | {1} a quitté le NCART | Transit.reds |
 | `Transit-RidingToward` | {1} is riding the NCART toward {2} | {1} prend le NCART vers {2} | Transit.reds |
 | `Transit-Riding` | {1} is riding the NCART | {1} prend le NCART | Transit.reds |
 | `Transit-Skipping` | {1} is skipping the NCART ride | {1} passe le trajet en NCART | Transit.reds |
@@ -551,11 +553,11 @@ in either: `TandemText.Said`, above.
 | --- | --- | --- | --- |
 | `Travel-OnTheWay` | {1} is on the way | {1} arrive | Travel.reds |
 | `Travel-Stays` | {1} stays where they are | {1} reste sur place | Travel.reds |
-| `Travel-FastTravelledTo` | {1} fast travelled to {2} | {1} s'est déplacé(e) rapidement vers {2} | Text.reds, Travel.reds |
+| `Travel-FastTravelledTo` | {1} fast travelled to {2} | {1} a fait un voyage rapide vers {2} | Text.reds, Travel.reds |
 | `Travel-FastTravelled` | {1} fast travelled | {1} a utilisé le voyage rapide | Text.reds, Travel.reds |
 | `Travel-Labelled` | {1}: {2} | {1} : {2} | Text.reds, Travel.reds |
 | `Travel-Scene` | {1} is starting a scene | {1} lance une scène | Text.reds, Travel.reds |
-| `Travel-Taken` | {1} was taken somewhere else | {1} a été emmené(e) ailleurs | Text.reds, Travel.reds |
+| `Travel-Taken` | {1} was taken somewhere else | On a emmené {1} ailleurs | Text.reds, Travel.reds |
 | `Travel-Along` | The story took {1} elsewhere, and you with them | L'histoire a mené {1} ailleurs, et vous avec | Travel.reds |
 | `Travel-Asks` | {1} asks you to join them | {1} vous demande de le rejoindre | Text.reds, Travel.reds |
 | `Travel-Join` | Join {1} | Rejoindre {1} | Travel.reds |
@@ -604,6 +606,9 @@ in either: `TandemText.Said`, above.
 | `Trade-SideAgreed` | {1} - AGREED | {1} - D'ACCORD | Trade.reds |
 | `Trade-Agree` | Agree to the trade | Accepter l'échange | Trade.reds |
 | `Trade-AgreeBack` | Take back your agreement | Retirer votre accord | Trade.reds |
+| `Trade-Agreeing` | Agreeing... (keeping your side safe) | Accord en cours... (votre part est mise à l'abri) | Trade.reds |
+| `Trade-NotKept` | Not agreed: your V's record could not be written to the disk | Pas d'accord donné : la fiche de votre V n'a pas pu être écrite sur le disque | Trade.reds |
+| `Trade-LeftShort` | A trade from before you left was not finished: you no longer have your side of it | Un échange d'avant votre départ n'a pas été terminé : vous n'avez plus votre part | Trade.reds |
 | `Trade-HintGive` | Eddies you give | Eddies que vous donnez | Trade.reds |
 | `Trade-HintAsk` | Eddies you ask for | Eddies que vous demandez | Trade.reds |
 | `Trade-Declined` | {1} declined to trade | {1} a refusé l'échange | Trade.reds |
@@ -706,10 +711,13 @@ in either: `TandemText.Said`, above.
 | `Settings-RecommendedIs` | Recommended: {1} | Recommandé : {1} | Settings.reds |
 | `Settings-NoLimit` | no limit | sans limite | Settings.reds |
 | `Settings-Now` | {1} with two players, {2} with three. | {1} à deux joueurs, {2} à trois. | Settings.reds |
+| `Settings-NowEach` | {1} for each of you, two players or more. | {1} pour chacun de vous, dès deux joueurs. | Settings.reds |
 | `Settings-EnemyHealth` | Enemy health | Santé ennemie | Settings.reds |
+| `Settings-EnemyDamage` | Enemy damage | Dégâts ennemis | Settings.reds |
 | `Settings-Detection` | Detection | Détection | Settings.reds |
 | `Settings-LevelGap` | Level gap | Écart de niveau | Settings.reds |
-| `Settings-About-EnemyHealth` | An enemy's health with several of you near it. x1.0: as in solo. The damage you take never changes. | La santé d'un ennemi avec plusieurs d'entre vous près de lui. x1.0 : comme en solo. Les dégâts que vous recevez ne changent jamais. | Settings.reds |
+| `Settings-About-EnemyHealth` | An enemy's health with several of you near it. x1.0: as in solo. | La santé d'un ennemi avec plusieurs d'entre vous près de lui. x1.0 : comme en solo. | Settings.reds |
+| `Settings-About-EnemyDamage` | How much enemies' shots, blades and explosives hurt you. x1.0: as in solo. | Ce que vous font les tirs, lames et explosifs des ennemis. x1.0 : comme en solo. | Settings.reds |
 | `Settings-About-Detection` | How fast enemies, cameras and turrets notice you. x1.0: as in solo. | La vitesse à laquelle ennemis, caméras et tourelles vous repèrent. x1.0 : comme en solo. | Settings.reds |
 | `Settings-About-LevelGap` | Enemies follow the group's average level, at most this many levels above the lowest player. | Les ennemis suivent le niveau moyen du groupe, au plus à ce nombre de niveaux au-dessus du joueur le plus bas. | Settings.reds |
 | `Settings-About-FriendlyFire` | Your shots, blades and grenades hurt the other players, and theirs you. | Vos tirs, lames et grenades blessent les autres joueurs, et les leurs vous. | Settings.reds |

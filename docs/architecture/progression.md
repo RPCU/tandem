@@ -1023,7 +1023,7 @@ NPCs through it like any hitch.
 | A guest, after leaving with `stay` and before any save | The same loss: `leave = save` closes this window, and the pause menu's Exit saves first (`Leave::Owed`). |
 | The host | Its last autosave: the world goes back to it for everyone. The guests' session ends; their own worlds come back (the leave steps), their Vs keep what they earned since joining, **including rewards of quest steps the host's save no longer has**. When the host replays those steps, the guests' ledger pays nothing twice. Kill XP and loot from the lost stretch stay with whoever got them: a few minutes of gains, the price of no shared ledger. |
 | The host exits (the pause menu) | Not a crash: its guests hear its goodbye at once (`Bye` "left the session", sent as its world detaches, `EndSession` then `TandemNative.Stop`, or at the latest as the plugin unloads on quit); a guest that hears nothing ends 5 s later all the same. Their leave steps run as for a lost host: their Vs keep what they earned in the running game, and their own Exit saves it first. Checked in the code, unchanged; scenario `exit-host`. |
-| Either, during a trade | Before the commit: nothing changed hands; what a guest held for the table is in its record. After it: each game that heard the commit applied it once, a guest's record written at once; a vanish within the trip between the commit and that write is the one window left ([`trade.md`](trade.md), "A party gone"). |
+| Either, during a trade | Before the commit: nothing changed hands; what a guest held for the table is in its record. After it: each game that heard the commit applied it once, a guest's record written at once; a guest that left before that is settled at its return to the session ([`trade.md`](trade.md)); one that never comes back to it, or is home alone first, is the window left |
 
 A guest saves its V mid-session by its own save keys ("A guest's save in
 a session": the record in the host's world, a checkpoint in its own) or
@@ -1143,7 +1143,8 @@ overturn there):
   (`AskSave`; `dry` taken at once, a checkpoint's save counted as written);
   `cmd vendor`
   the vendors' proxies and their answer, `vendor near` / `goto` our own
-  nearest vendor, `vendor open` / `close` the shop.
+  nearest vendor, `vendor open` / `close` the shop, `vendor own` the screen of a vendor of our
+  own world, `vendor trunk` the storage screen of the vehicle V sits in.
 - Save progression: `tests/vrecord_test.cpp` (whose record by the save's
   stamps, versions 1 to 4, another patch's record, the session that goes on
   with a record, the vehicles and boosts, the last-good copy, and "v

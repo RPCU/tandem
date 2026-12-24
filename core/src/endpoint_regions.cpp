@@ -84,6 +84,49 @@ void Endpoint::NoteCorpse(proto::NpcId npc, proto::PlayerId owner) {
       witnesses.insert(player);
 }
 
+void Endpoint::KeepBody(const proto::NpcGone &gone) {
+  std::erase_if(m_bodies, [&](const auto &body) { return !m_corpseOwner.contains(body.first); });
+  if (gone.reason != proto::kGoneDead && gone.reason != proto::kGoneKnockedOut)
+    return;
+  // (A body's later word, a knock-out then a death: as it was kept.)
+  if (const auto spawn = m_npcs.find(gone.npc); spawn != m_npcs.end()) {
+    auto &body = m_bodies[gone.npc] = {.spawn = spawn->second};
+    if (const auto placed = m_npcPlaced.find(gone.npc); placed != m_npcPlaced.end())
+      body.placed = placed->second;
+  }
+  if (const auto body = m_bodies.find(gone.npc); body != m_bodies.end())
+    body->second.flags = gone.flags;
+}
+
+void Endpoint::KeepRest(const proto::CorpsePose &rest) {
+  if (const auto body = m_bodies.find(rest.npc); body != m_bodies.end())
+    body->second.rest = rest;
+}
+
+void Endpoint::ShowBodiesHere(std::vector<SessionEvent> &out) {
+  for (const auto &[npc, body] : m_bodies) {
+    const auto owner = m_corpseOwner.find(npc);
+    const auto lies = m_corpses.find(npc);
+    if (owner == m_corpseOwner.end() || lies == m_corpses.end() || m_npcs.contains(npc) ||
+        owner->second == m_you || !Sees(m_you, owner->second))
+      continue;
+    auto spawn = body.spawn;
+    if (body.rest) {
+      spawn.position = body.rest->position;
+      spawn.yaw = body.rest->yaw;
+    }
+    out.push_back(events::HostNpcSpawn{spawn});
+    // (Which placed NPC it was, before its death: the ledger lays no body of
+    // its own beside it.)
+    if (body.placed)
+      out.push_back(events::Combat{*body.placed});
+    out.push_back(events::HostNpcGone{
+        .gone = {.npc = npc, .reason = lies->second, .flags = body.flags}, .retold = true});
+    if (body.rest)
+      out.push_back(events::Combat{*body.rest});
+  }
+}
+
 void Endpoint::ShareCorpse(const proto::CorpsePose &corpse, proto::PlayerId owner,
                            net::PeerId except) {
   const auto witnesses = m_corpseWitnesses.find(corpse.npc);
@@ -264,6 +307,13 @@ void Endpoint::NoteGroup(std::vector<SessionEvent> &out) {
   m_linkedShown = linked;
   m_leaderShown = leader;
   out.push_back(events::RegionsChanged{.linked = std::move(linked), .leader = leader});
+}
+
+void Endpoint::NoteGroupHeard(std::vector<SessionEvent> &out) {
+  for (const auto &[id, info] : m_players)
+    if (!m_away.contains(id) && !m_links.Named(id))
+      return;
+  NoteGroup(out);
 }
 
 void Endpoint::PinNpc(proto::NpcId npc) {
@@ -1052,6 +1102,7 @@ bool Endpoint::OnOwnerMessage(net::PeerId peer, proto::PlayerId player,
                 !npcs::BodyTakes(body->second, gone.reason))
               return true;
             NoteVendorGone(gone, &out);
+            KeepBody(gone);
             ForgetNpc(gone.npc);
             if (gone.reason == proto::kGoneDead || gone.reason == proto::kGoneKnockedOut)
               m_corpses[gone.npc] = gone.reason;

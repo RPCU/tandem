@@ -162,33 +162,39 @@ tasks:
   strings:check:
     desc: "Every player-facing text comes from Text.reds, in English and French (also run by scripts:check)"
     cmds:
-      - python3 tools/check-strings.py
+      - python3 tools/check-kept.py check-strings.py
       - python3 tools/check-reasons.py
 
   menu:check:
     desc: "Co-op menu: settings arrays aligned, every row's texts in English + French, keys the plugin takes, no duplicate entry (also run by scripts:check)"
     cmds:
-      - python3 tools/menu-check.py
+      - python3 tools/check-kept.py menu-check.py
 
   clocks:check:
     desc: "No script time read on one clock (real, world) compared with the other (also run by scripts:check)"
     cmds:
-      - python3 tools/scripts-clocks.py {{.CLI_ARGS}}
+      - python3 tools/check-kept.py scripts-clocks.py {{.CLI_ARGS}}
 
   wraps:check:
     desc: "Every vanilla method our scripts wrap is in tools/scripts-wraps.known as it was read; with the game's scripts as text, none changed since (-- --list; -- write)"
     cmds:
-      - python3 tools/scripts-wraps.py {{.CLI_ARGS}}
+      - python3 tools/check-kept.py scripts-wraps.py {{.CLI_ARGS}}
 
   threads:check:
     desc: "Script hooks that may run on job threads only read, call the wrapped method and enqueue (also run by scripts:check; -- --list for every hook)"
     cmds:
-      - python3 tools/scripts-threads.py {{.CLI_ARGS}}
+      - python3 tools/check-kept.py scripts-threads.py {{.CLI_ARGS}}
 
   scripts:test:
     desc: "Run tests/scripts in redscript-vm over the bundle scripts:check compiles: our scripts outside the game (-- PREFIX to pick tests)"
     cmds:
       - tools/scripts-test.sh {{.CLI_ARGS}}
+
+  scripts:sessions:
+    desc: "Whole sessions of our scripts on the plugin's own code, no game: the TandemVmTestReal* tests, about 20 minutes (-- TandemVmTestRealStreet.TestSome to pick; the plugin's Linux build comes from CI)"
+    cmds:
+      - tools/bench-lib.sh fetch
+      - tools/scripts-test.sh {{.CLI_ARGS | default "TandemVmTestReal"}}
 
   scripts:cost:
     desc: "What a busy street's tick costs our scripts, counted in redscript-vm, against tests/scripts/cost.tsv (-- write: keep the new counts; -- show: the heaviest functions)"
@@ -198,17 +204,17 @@ tasks:
   logic:check:
     desc: "Decision logic goes in core: no new script function over the bars (-- --report: where the scripts' decisions live)"
     cmds:
-      - python3 tools/scripts-logic.py {{.CLI_ARGS}}
+      - python3 tools/check-kept.py scripts-logic.py {{.CLI_ARGS}}
 
   names:check:
     desc: "Record names: our table current (core/src/record_names.inc; -- write), ToStringDEBUG only in TandemNames, no name compared, every scenario record held, the mock's, sim's and scenarios' records 2.51's (tools/records-2.51.txt; -- tweakdb FILE) (also run by scripts:check)"
     cmds:
-      - python3 tools/record-names.py {{.CLI_ARGS}}
+      - python3 tools/check-kept.py record-names.py {{.CLI_ARGS}}
 
   refs:check:
     desc: "Every TandemX.Name(...) call and every record of ours the scripts name exists (also run by scripts:check)"
     cmds:
-      - python3 tools/scripts-refs.py
+      - python3 tools/check-kept.py scripts-refs.py
 
   tools:test:
     desc: "The test tools' own tests, on folders that answer as games do (tests/tools_*.sh)"
@@ -218,9 +224,10 @@ tasks:
   scenarios:check:
     desc: "Scenarios name mock-player flags, game commands and helpers that exist, and wait for log lines that can be written"
     cmds:
-      - python3 tools/scenarios-check.py
-      - python3 tools/scenarios-traps.py
-      - python3 tools/record-names.py scenarios
+      - python3 tools/check-kept.py scenarios-check.py
+      - tests/tools_soak_watch.sh
+      - python3 tools/check-kept.py scenarios-traps.py
+      - python3 tools/check-kept.py record-names.py scenarios
       - python3 tools/scenarios-patterns.py
       - python3 tools/spots.py
       # (the regression sweep's skip: each scenario's inputs, computed)
@@ -340,7 +347,7 @@ tasks:
       - tools/archive/with-oodle.sh tools/archive/sectors.py {{.CLI_ARGS}}
 
   re:ground:
-    desc: "The ground under a spot, what is over it and in its way, from the game's own collision (opt-in Wine from nixpkgs; task re:ground -- at X Y Z, column X Y, spots: rewrites tools/spots-ground.tsv)"
+    desc: "The ground under a spot, what is over it and in its way, from the game's own collision (opt-in Wine from nixpkgs; task re:ground -- at X Y Z, column X Y, sight X Y Z X Y Z, spots: rewrites tools/spots-ground.tsv)"
     cmds:
       - tools/archive/with-oodle.sh tools/archive/ground.py {{.CLI_ARGS}}
 

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace tandem::npcs {
 float QuietRange(bool quiet) { return quiet ? regions::kRadius : regions::kQuietIn; }
@@ -165,7 +166,93 @@ bool Reborn(bool sameRecord, float jumped, bool fixed) {
   return !sameRecord || (!fixed && jumped > kRebornJump);
 }
 
+std::vector<std::int32_t> IndexIn(std::span<const std::uint64_t> keys,
+                                  std::span<const std::uint64_t> table) {
+  std::vector<std::pair<std::uint64_t, std::int32_t>> sorted;
+  sorted.reserve(table.size());
+  for (std::size_t i = 0; i < table.size(); ++i)
+    sorted.emplace_back(table[i], static_cast<std::int32_t>(i));
+  std::ranges::sort(sorted); // equal keys by index: the first comes first
+  std::vector<std::int32_t> out;
+  out.reserve(keys.size());
+  for (const auto key : keys) {
+    const auto it = std::ranges::lower_bound(sorted, std::pair{key, std::int32_t{-1}});
+    out.push_back(it != sorted.end() && it->first == key ? it->second : -1);
+  }
+  return out;
+}
+
+std::uint32_t TurnPhase(std::uint32_t npc, std::uint32_t period) {
+  if (period <= 1)
+    return 0;
+  // murmur3's finaliser: every bit of the id moves every bit of the mix.
+  std::uint32_t h = npc;
+  h ^= h >> 16;
+  h *= 0x85ebca6bu;
+  h ^= h >> 13;
+  h *= 0xc2b2ae35u;
+  h ^= h >> 16;
+  return static_cast<std::uint32_t>((static_cast<std::uint64_t>(h) * period) >> 32);
+}
+
+bool TurnDue(std::uint32_t npc, std::uint32_t round, std::uint32_t period) {
+  return period <= 1 || round % period == TurnPhase(npc, period);
+}
+
+bool ScaleDue(bool on, std::uint32_t npc, std::uint32_t turn, float scaledAt, float hitAt,
+              float ownHitAt, std::int32_t detected, std::int32_t detectedBefore, bool sliced) {
+  if (!on)
+    return false;
+  const bool first = scaledAt <= 0.0f;
+  const bool engaged = detected != 0 && detectedBefore == 0;
+  // A hit at the moment it was scaled may have come after it in that tick.
+  const bool hit = (hitAt > 0.0f && hitAt >= scaledAt) || (ownHitAt > 0.0f && ownHitAt >= scaledAt);
+  return first || engaged || hit || TurnDue(npc, turn, sliced ? kScalePasses : kScaleRounds);
+}
+
+SampleKind SampleDue(std::uint32_t npc, std::uint32_t turn, bool first, bool settling,
+                     bool sliced) {
+  if (!first && TurnDue(npc, turn, sliced ? kFullReadPasses : kFullReadRounds))
+    return SampleKind::Full;
+  return first || settling || TurnDue(npc, turn, sliced ? kSamplePasses : kSampleRounds)
+             ? SampleKind::Sample
+             : SampleKind::None;
+}
+
 bool WakeDue(float wokeAt, float now) { return wokeAt > 0.0f && now - wokeAt >= kWakeCheck; }
+
+bool PaceTakes(std::int32_t done, std::int32_t total, float sinceS, float periodS, float spentUs,
+               float budgetUs, bool held) {
+  if (done >= total)
+    return false;
+  const float pace =
+      std::isfinite(sinceS) && periodS > 0.0f ? std::clamp(sinceS / periodS, 0.0f, 1.0f) : 1.0f;
+  if (static_cast<float>(done) < std::ceil(static_cast<float>(total) * pace))
+    return true;
+  return !held && std::isfinite(spentUs) && spentUs < budgetUs;
+}
+
+bool SliceTakes(std::int32_t done, std::int32_t total, float passS, float spentUs,
+                bool roundFrame) {
+  return PaceTakes(done, total, passS, kSlicePassS, spentUs, kSliceBudgetUs, roundFrame);
+}
+
+bool RoundTakes(std::int32_t done, std::int32_t total, float sinceS, float spentUs) {
+  return PaceTakes(done, total, sinceS, kRoundPassS, spentUs, kRoundBudgetUs, false);
+}
+
+bool SliceNewPass(std::int32_t done, std::int32_t total, float passS) {
+  return total <= 0 || passS < 0.0f || (done >= total && !(passS < kSlicePassS));
+}
+
+bool SliceUrgent(float slicedAt, float lastHitAt, float lastOwnHitAt, bool detectionChanged,
+                 std::int32_t fresh) {
+  const bool never = !(slicedAt > 0.0f);
+  const float since = never ? 0.0f : slicedAt;
+  return (lastHitAt > 0.0f && lastHitAt >= since) ||
+         (lastOwnHitAt > 0.0f && lastOwnHitAt >= since) || detectionChanged ||
+         (never && fresh < kSliceFreshPerRound);
+}
 
 bool HealthSay(float health, float sent, std::int32_t protect, std::int32_t sentProtect) {
   return std::fabs(health - sent) >= kHealthStep || protect != sentProtect;
@@ -280,6 +367,31 @@ std::int32_t MirrorApplied(std::int32_t said, std::int32_t applied, std::int32_t
   for (int i = 0; i < 8; ++i)
     mask |= (((present >> i) & 1) != 0 ? now : before) & (3 << (2 * i));
   return mask;
+}
+
+bool FightGoesOn(bool fights, float foughtAt, float now) {
+  return fights || (foughtAt > 0.0f && now >= foughtAt && now - foughtAt < kAngerCalm);
+}
+
+Anger AngerFor(bool drawn, bool culprit, bool fightGoesOn, std::int32_t attitude, float toNpc,
+               float toCulprit) {
+  const auto within = [&](float reach) {
+    return (toNpc >= 0.0f && toNpc <= reach) || (toCulprit >= 0.0f && toCulprit <= reach);
+  };
+  if (!drawn)
+    return culprit && fightGoesOn && attitude == 1 && within(kAngerIn) ? Anger::DrawIn
+                                                                       : Anger::None;
+  if (!fightGoesOn || !within(kAngerOut) || attitude == 0)
+    return Anger::LetGo;
+  return attitude == 1 ? Anger::DrawIn : Anger::None;
+}
+
+Handed AngerHanded(bool hostile, bool said, bool drawnIn, bool unsaid, bool deed,
+                   std::int32_t table) {
+  if (!hostile || table == 2)
+    return Handed::None;
+  const bool did = unsaid ? deed : said && !drawnIn;
+  return did ? Handed::Deed : Handed::Drawn;
 }
 
 bool EffectDropped(bool dead, bool relicMark, bool ownMarker, bool valid) {

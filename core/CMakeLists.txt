@@ -56,6 +56,7 @@ add_library(tandem_core STATIC
   src/coop_menu.cpp
   src/lobby.cpp
   src/session_rules.cpp
+  src/silent.cpp
   src/wording.cpp
   src/timebubble.cpp
   src/shaping.cpp
@@ -93,6 +94,7 @@ add_library(tandem_core STATIC
   src/progress.cpp
   src/scaling.cpp
   src/trade.cpp
+  src/trade_keeper.cpp
   src/trade_rules.cpp
   src/comms.cpp
   src/comms_rules.cpp

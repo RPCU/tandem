@@ -1,4 +1,4 @@
-# Two games, whom enemies fight: a neutral ganger of the host's world the guest shoots first turns on the guest, not on the host; hostiles between both Vs: the one our V shoots turns on it, the rest keep the partner (the counts of each V as their top threat)
+# Two games, whom enemies fight: a neutral ganger of the host's world the guest shoots first turns on the guest; hostiles between both Vs: the one our V shoots turns on it, the rest keep the partner (the counts of each V as their top threat)
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # regression: passed in game 2026-12-21 (sweep, instances a and c)
@@ -33,7 +33,9 @@ pause 5 # settle: a weapon's first draw plays its long equip animation, no shot 
 mkdir -p "$out"
 pgame pilot run tools/pilot/routines/shoot-nearest.pilot >"$out/pilot-partner.log" 2>&1 || note "partner pilot: $(tail -2 "$out/pilot-partner.log" | tr '\n' ' ')"
 await_report 18 'threats: npc [0-9]+ top player [0-9]+ ' npc threats
-since | grep -E 'threats: npc [0-9]+ top our V' && fail "the ganger the guest shot fights our V"
+# Our V, 13 m from it, is drawn in too (npcs.md, "Whom a provoked gang
+# fights"): hostile, so it may weigh our V as well; the guest it was turned
+# on by has to be one it fights (the report above).
 note "$(since | grep -E 'threats: npc ' | tail -2 | sed 's/.*threats: //' | tr '\n' '|')"
 cmd npc hostile clear
 # The hooligan gone too ("npc hostile clear" leaves "npc spawn" bodies):
@@ -56,6 +58,9 @@ pause 5 # settle: the hooligan cleared, the partner up and our gun's long first 
 # stand still are no reason to change target: in b32 every hostile kept the
 # partner's V, its first (injected) target, 48 reports of 48. Our V fires at
 # one: the damage term turns that one on our V, the rest keep the partner.
+# (Hit, never down: three gangers no shot kills, on it for 36 s. All four
+# passes kept from 2026-12-21 and 22 ended with our game "not playing".)
+cmd god immortal
 mark
 cmd npc hostile
 cmd npc hostile
@@ -79,6 +84,8 @@ note "over 36 s, their top threat: our V $ours times, the partner's V $theirs ti
 [ "$ours" -gt 0 ] && [ "$theirs" -gt 0 ] || fail "the hostiles did not share their targets (our V $ours, the partner's $theirs)"
 cmd npc hostile clear
 cmd revive fresh
+cmd god heal
+cmd god off
 pcmd revive fresh
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

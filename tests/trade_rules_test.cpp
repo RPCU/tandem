@@ -5,6 +5,20 @@
 
 #include <doctest/doctest.h>
 
+TEST_CASE("trade: the host's game is asked for an autosave once a trade is in none, sparingly") {
+  using tandem::trade::AsksForSave;
+  using tandem::trade::kSaveEveryS;
+  using tandem::trade::SaveAsk;
+  CHECK(AsksForSave(true, false, -1.f) == SaveAsk::Ask);   // the first
+  CHECK(AsksForSave(false, false, -1.f) == SaveAsk::None); // a save holds it, or no trade
+  CHECK(AsksForSave(false, true, 0.f) == SaveAsk::None);
+  CHECK(AsksForSave(true, true, -1.f) == SaveAsk::Locked); // a fight, a scene, a vehicle: waits
+  CHECK(AsksForSave(true, true, 0.f) == SaveAsk::Locked);
+  CHECK(AsksForSave(true, false, 0.f) == SaveAsk::TooSoon);
+  CHECK(AsksForSave(true, false, kSaveEveryS - 1.f) == SaveAsk::TooSoon);
+  CHECK(AsksForSave(true, false, kSaveEveryS) == SaveAsk::Ask);
+}
+
 #include <string_view>
 
 using namespace tandem;

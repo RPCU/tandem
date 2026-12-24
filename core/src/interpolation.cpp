@@ -77,6 +77,27 @@ Track::Track(std::uint32_t sendRateHz, double delayGrow)
     : m_baseUs(15'000 + 1'500'000 / std::max<std::uint32_t>(sendRateHz, 1)),
       m_delayGrow(delayGrow) {}
 
+void Track::Keep(proto::PlayerState state) {
+  bool put = false;
+  float told = Length(state.velocity);
+  if (!m_samples.empty()) {
+    const auto &last = m_samples.back();
+    const float way = Distance(last.state.position, state.position);
+    const float span = Seconds(last.timeUs, state.timeUs);
+    const float speed = std::max(told, way / span);
+    // Against the speed told before, a jump's own too: a car found driving
+    // fast after a silence is put once, not at each state.
+    put = way > kPutDistance && speed - m_toldSpeed > kPutSpeedUp;
+    if (put)
+      state.velocity = {};
+  }
+  m_toldSpeed = told;
+  m_samples.push_back({state.timeUs, state, put});
+  while (m_samples.size() > kMaxSamples)
+    m_samples.pop_front();
+  m_pushed = true;
+}
+
 void Track::Push(const proto::PlayerState &stateIn, std::uint64_t arrivalHostUs, bool recovered) {
   // Drop what is older than what we have: newest wins on the state channel.
   if (m_haveSeq && static_cast<std::int32_t>(stateIn.seq - m_lastSeq) <= 0) {
@@ -93,10 +114,7 @@ void Track::Push(const proto::PlayerState &stateIn, std::uint64_t arrivalHostUs,
     // Drawn as any state; the stream's timing is the one that brought it.
     ++m_stats.recovered;
     m_lostOne = true;
-    m_samples.push_back({stateIn.timeUs, stateIn});
-    while (m_samples.size() > kMaxSamples)
-      m_samples.pop_front();
-    m_pushed = true;
+    Keep(stateIn);
     return;
   }
   ++m_stats.received;
@@ -137,10 +155,7 @@ void Track::Push(const proto::PlayerState &stateIn, std::uint64_t arrivalHostUs,
   m_lastTransitUs = transit;
   m_lastArrivalUs = arrivalHostUs;
 
-  m_samples.push_back({state.timeUs, state});
-  while (m_samples.size() > kMaxSamples)
-    m_samples.pop_front();
-  m_pushed = true;
+  Keep(state);
 }
 
 std::uint64_t Track::TargetDelayUs() const {
@@ -193,6 +208,10 @@ View Track::At(std::uint64_t nowHostUs) {
   // The drawn timeline: the delay moves to its target at a bounded pace, so
   // what is drawn never jumps in time (a slower or quicker timeline for a
   // moment, not a skip).
+  if (m_lastViewUs && nowHostUs > m_lastViewUs + kHitchUs) {
+    m_guess.reset();
+    m_offset = {};
+  }
   const float dt = m_lastViewUs ? std::clamp(Seconds(m_lastViewUs, nowHostUs), 0.f, 0.25f) : 1.f;
   const auto target = static_cast<double>(TargetDelayUs());
   if (!m_haveDelay || nowHostUs - m_lastViewUs > 1'000'000) {
@@ -212,8 +231,12 @@ View Track::At(std::uint64_t nowHostUs) {
   const auto render = nowHostUs > delay ? nowHostUs - delay : 0;
 
   // Older states than the one just before `render` will never be needed.
-  while (m_samples.size() > 2 && m_samples[1].timeUs <= render)
+  // (A put they told is remembered: several states may come at once.)
+  while (m_samples.size() > 2 && m_samples[1].timeUs <= render) {
+    if (m_samples[1].put)
+      m_putUs = m_samples[1].timeUs;
     m_samples.pop_front();
+  }
 
   const auto &first = m_samples.front();
   const auto &last = m_samples.back();
@@ -243,8 +266,9 @@ View Track::At(std::uint64_t nowHostUs) {
     const proto::Vec3 carried{a.state.position.x + (va.x + vb.x) * 0.5f * span,
                               a.state.position.y + (va.y + vb.y) * 0.5f * span,
                               a.state.position.z + (va.z + vb.z) * 0.5f * span};
-    if (jump > kTeleportDistance &&
-        (jump > kTeleportSpeed * span || Distance(carried, b.state.position) > kTeleportDistance)) {
+    if (b.put ||
+        (jump > kTeleportDistance && (jump > kTeleportSpeed * span ||
+                                      Distance(carried, b.state.position) > kTeleportDistance))) {
       // A teleport: where it was until then (b takes over once reached).
       view.position = a.state.position;
       view.yaw = YawOf(a.state.orientation);
@@ -271,6 +295,13 @@ View Track::At(std::uint64_t nowHostUs) {
     const proto::Vec3 v = moving ? last.state.velocity : proto::Vec3{};
     measured = Seconds(last.timeUs, render) <= kExtrapolateUs / 1e6f ? std::hypot(v.x, v.y) : 0.f;
   }
+
+  // Put there since the guess: no gap to fade, the body is there.
+  if (m_guess && !teleport)
+    teleport =
+        m_putUs > m_guess->timeUs || std::ranges::any_of(m_samples, [&](const Sample &sample) {
+          return sample.put && sample.timeUs > m_guess->timeUs && sample.timeUs <= render;
+        });
 
   // A correction (states again after a guess along the last velocity, or a
   // newer state to guess from) is not drawn as a snap: the gap between the

@@ -39,3 +39,17 @@ mkdir -p "$box/cache/tandem/redscript-base" # (none until here: a fresh machine)
 echo mod >"$box/cache/tandem/redscript-base/mod.reds"
 runs 7 "another mod's script changed"
 TANDEM_CHECKS=always runs 8 "asked to check always"
+
+# --key: that hash alone (scripts-check.sh keeps its passes under it), the
+# same for the same files and question, another for any other.
+key() { "$box/tree/tools/checks-once.sh" --key "$@"; }
+was=$(key a)
+[ "$(key a)" = "$was" ] || { echo "tools_checks_once: --key: not the same twice" && exit 1; }
+[ "$(key b)" != "$was" ] || { echo "tools_checks_once: --key: another question, the same hash" && exit 1; }
+echo five >"$box/tree/scripts/tandem/A.reds"
+[ "$(key a)" != "$was" ] || { echo "tools_checks_once: --key: a script changed, the same hash" && exit 1; }
+was=$(key a)
+echo mod2 >"$box/cache/tandem/redscript-base/mod2.reds"
+[ "$(key a)" != "$was" ] || { echo "tools_checks_once: --key: another mod's script, the same hash" && exit 1; }
+[ "$(wc -l <"$COUNT")" = 8 ] || { echo "tools_checks_once: --key ran the check" && exit 1; }
+echo "ok: --key"

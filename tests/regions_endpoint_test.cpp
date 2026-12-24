@@ -7,6 +7,7 @@
 #include "referee_expect.hpp"
 #include "slowdown.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/sim/virtual_clock.hpp"
 
 #include <doctest/doctest.h>
 
@@ -480,6 +481,83 @@ TEST_CASE("a save loaded inside the session: the others' NPCs are told again to 
     CHECK(health);
     CHECK(seat);
     CHECK(loader.duplicateSpawns == 0);
+  }
+}
+
+TEST_CASE("a save loaded inside the session: the others' bodies are shown again where they lie") {
+  // No record lists a body, no resync says it, and its owner says it once, as
+  // it falls: after our load it was missing on our screen alone.
+  for (const bool host : {true, false}) {
+    CAPTURE(host);
+    auto s = Start();
+    auto &owner = host ? s->ga : s->h;
+    auto &loader = host ? s->h : s->ga;
+    const auto you = owner.endpoint->You();
+    const auto dead = MakeNpcId(you, 1), out = MakeNpcId(you, 2), left = MakeNpcId(you, 3),
+               ours = MakeNpcId(loader.endpoint->You(), 1);
+    for (const std::uint32_t n : {1, 2, 3})
+      owner.Announce(n);
+    loader.Announce(1);
+    REQUIRE(s->Until([&] {
+      return loader.proxies.contains(dead) && loader.proxies.contains(out) &&
+             loader.proxies.contains(left) && owner.proxies.contains(ours);
+    }));
+    REQUIRE(owner.endpoint->SendCombat(proto::NpcPlaced{.npc = dead, .entity = 0xABCDE}));
+    s->For(200ms);
+    owner.endpoint->SendNpcGone(
+        {.npc = dead, .reason = proto::kGoneDead, .killer = you, .flags = proto::kGoneNoPool});
+    owner.endpoint->SendNpcGone({.npc = out, .reason = proto::kGoneKnockedOut, .killer = you});
+    owner.endpoint->SendNpcGone({.npc = left, .reason = proto::kGoneDead, .killer = you});
+    loader.endpoint->SendNpcGone(
+        {.npc = ours, .reason = proto::kGoneDead, .killer = loader.endpoint->You()});
+    const proto::CorpsePose rest{
+        .npc = dead,
+        .position = {4.f, 5.f, 6.f},
+        .yaw = 1.f,
+        .bodies = {{.rotation = {0, 0, 0, 32767}}}}; // (a unit turn: the referee checks it)
+    REQUIRE(owner.endpoint->SendCombat(rest));
+    REQUIRE(s->Until([&] {
+      return loader.gones[dead].size() == 1 && loader.gones[out].size() == 1 &&
+             loader.gones[left].size() == 1;
+    }));
+    // One of them went meanwhile.
+    owner.endpoint->SendNpcGone({.npc = left, .reason = proto::kGoneAway});
+    REQUIRE(s->Until([&] { return loader.gones[left].size() == 2; }));
+    s->For(300ms);
+
+    loader.endpoint->OurWorldAnew();
+    if (!host)
+      loader.endpoint->AskResync(proto::kDomainNpcs);
+    std::map<proto::NpcId, std::vector<std::string>> told;
+    proto::Vec3 where;
+    std::uint8_t flags = 0;
+    const auto until = std::chrono::steady_clock::now() + 700ms;
+    while (std::chrono::steady_clock::now() < until) {
+      for (const auto &event : loader.endpoint->Update(1ms)) {
+        if (const auto *said = std::get_if<events::HostNpcSpawn>(&event)) {
+          told[said->spawn.npc].push_back("spawn");
+          if (said->spawn.npc == dead)
+            where = said->spawn.position;
+        } else if (const auto *gone = std::get_if<events::HostNpcGone>(&event)) {
+          told[gone->gone.npc].push_back(gone->retold ? "again" : "gone");
+          if (gone->gone.npc == dead)
+            flags = gone->gone.flags;
+        } else if (const auto *word = std::get_if<events::Combat>(&event)) {
+          if (const auto *lies = std::get_if<proto::CorpsePose>(&word->message))
+            told[lies->npc].push_back("rest");
+          else if (const auto *placed = std::get_if<proto::NpcPlaced>(&word->message))
+            told[placed->npc].push_back("placed");
+        }
+      }
+      owner.See(owner.endpoint->Update(1ms));
+    }
+    using V = std::vector<std::string>;
+    CHECK(told[dead] == V{"spawn", "placed", "again", "rest"}); // in that order, once
+    CHECK(told[out] == V{"spawn", "again"});
+    CHECK(told[left].empty());
+    CHECK(told[ours].empty());
+    CHECK(where == rest.position);
+    CHECK(flags == proto::kGoneNoPool);
   }
 }
 
@@ -1251,6 +1329,45 @@ TEST_CASE("a receiver that cannot run the NPC: it goes for everyone, never left 
   REQUIRE(s->Until([&] { return s->a->NpcOwner(1) == proto::kNoPlayer; }));
   CHECK(s->host->SharedNpcs().empty());
   CHECK(s->a->SharedNpcs().empty());
+}
+
+// peer-regions, CI run 51522221230: a guest beside the host under a loss of a
+// quarter heard the host's pairs before the roster that names the host, and
+// never the roster's players' group: nothing differed any more, so no resync
+// came, and its game went on alone.
+TEST_CASE("a guest is told whom it is linked with, whatever of the join is lost") {
+  test::ExpectReferee({"oneshot.seq-repeated", "digest.resync-loop"});
+  const auto seeds = tandem::sim::TimeIsReal() ? 2u : 200u;
+  std::string alone;
+  for (std::uint32_t seed = 1; seed <= seeds; ++seed) {
+    const auto port = NextPort();
+    std::string error;
+    Session s;
+    s.host = Endpoint::Host({"host"}, port, error, kPatient);
+    s.a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kPatient);
+    REQUIRE((s.host && s.a));
+    s.h.endpoint = s.host.get();
+    s.ga.endpoint = s.a.get();
+    s.host->SetFaults({.drop = 0.25, .seed = seed});
+    s.a->SetFaults({.drop = 0.25, .seed = seed + 1000});
+    const auto stand = [&](float guestX, std::chrono::milliseconds time) {
+      const auto until = std::chrono::steady_clock::now() + time;
+      while (std::chrono::steady_clock::now() < until) {
+        Place(*s.host, 0);
+        Place(*s.a, guestX);
+        s.For(30ms);
+      }
+    };
+    stand(6, 3s);
+    s.host->SetFaults({});
+    s.a->SetFaults({});
+    stand(6, 1500ms);
+    CAPTURE(seed);
+    CHECK(s.a->Linked() == std::vector{s.host->You()});
+    if (s.ga.linked != s.a->Linked())
+      alone += std::to_string(seed) + " ";
+  }
+  CHECK(alone == "");
 }
 
 TEST_CASE("hand-overs go through although a third of everything is lost") {

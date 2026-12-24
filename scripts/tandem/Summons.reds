@@ -288,7 +288,7 @@ public class TandemSummons {
         // Moving on its own: its transform for the copies, as a driven car's.
         if TandemClock.Between(this.m_lastSent, exact) >= 0.0333 {
           this.m_lastSent = exact;
-          TandemNative.SendVehicle(at, car.GetWorldOrientation(), velocity);
+          TandemNative.SendVehicle(at, car.GetWorldOrientation(), TandemClock.RealVelocity(this.m_game, velocity));
         }
         break;
       case 2:
@@ -699,7 +699,7 @@ public class TandemSummons {
     let me = GetPlayer(game);
     if system.CarOf(other) == entry.body || system.PartnerAtWheel(entry.body)
       || (IsDefined(me) && VehicleComponent.IsMountedToProvidedVehicle(game, me.GetEntityID(), body))
-      || (IsDefined(wheels) && wheels.FollowsRoller(other)) {
+      || (IsDefined(wheels) && wheels.RollsByWord(entry.body)) {
       entry.placeUntil = 0.0;
       return;
     }

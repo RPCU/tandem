@@ -186,6 +186,10 @@ TEST_CASE("v record: what was used for good is given once, round by round") {
   // for nothing more, and nothing is taken back.
   home.used = {{0, 3}};
   CHECK(Restore(target, home).used == std::map<std::int32_t, std::int32_t>{{1, 1}});
+  // One of three there already (a round cut short, one used at home): the
+  // two missing, no more.
+  home.used = {{0, 1}, {1, 1}};
+  CHECK(Restore(target, home).used == std::map<std::int32_t, std::int32_t>{{0, 2}});
   home.used = {{0, 4}, {1, 1}};
   CHECK(Restore(target, home).Empty());
   // No part in whose record it is.
@@ -692,6 +696,59 @@ TEST_CASE("home: after a load the record is given to its V, then saved") {
   CHECK(lost.Tick({.now = 4 + kHomeSavedBy, .playing = true}) == HomeAction::SaveFailed);
 }
 
+// The game's clock is minutes old at least when a world loads, and a world
+// loads more than once a run.
+TEST_CASE("home: each load, and each wait, counts from its own start") {
+  Home home;
+  home.Loaded(1000);
+  const auto give = [&](double from) {
+    HomeInput in{.now = from, .pending = true, .matches = true, .playing = true};
+    CHECK(home.Tick(in) == HomeAction::None);
+    in.now = from + kHomeSettle;
+    CHECK(home.Tick(in) == HomeAction::Give);
+    // Giving took 3 minutes (a big stash): the save's waits start after it.
+    CHECK(home.Tick({.now = from + 200, .playing = true, .given = true}) == HomeAction::None);
+  };
+  give(1000);
+  // In a fight: asked again until kHomeSaveBy, then the player is told, once.
+  CHECK(home.Tick({.now = 1200 + kHomeSaveBy - 1, .playing = true, .blocked = true}) ==
+        HomeAction::None);
+  CHECK(home.Tick({.now = 1200 + kHomeSaveBy, .playing = true, .blocked = true}) ==
+        HomeAction::SaveFailed);
+  CHECK(home.Step() == HomeStep::Idle);
+  CHECK(home.Tick({.now = 1200 + kHomeSaveBy + 1, .playing = true}) == HomeAction::None);
+
+  // Loaded again: given again (its record still waits), the save asked anew
+  // and waited for from there.
+  home.Loaded(2000);
+  give(2000);
+  CHECK(home.Tick({.now = 2201, .playing = true}) == HomeAction::Save);
+  CHECK(home.Tick({.now = 2201 + kHomeSavedBy - 1, .playing = true}) == HomeAction::None);
+  CHECK(home.Tick({.now = 2201 + kHomeSavedBy, .playing = true}) == HomeAction::SaveFailed);
+  CHECK(home.Step() == HomeStep::Idle);
+  home.Loaded(3000);
+  give(3000);
+  CHECK(home.Tick({.now = 3201, .playing = true}) == HomeAction::Save);
+
+  // Another V's record: held after kHomeHeldAfter of play, not at once.
+  Home other;
+  other.Loaded(1000);
+  CHECK(other.Tick({.now = 1000, .pending = true, .playing = true}) == HomeAction::None);
+  CHECK(other.Tick({.now = 1000 + kHomeHeldAfter - 1, .pending = true, .playing = true}) ==
+        HomeAction::None);
+  CHECK(other.Tick({.now = 1000 + kHomeHeldAfter, .pending = true, .playing = true}) ==
+        HomeAction::Held);
+
+  // A join's save has kHomeSavedBy from the join.
+  Home join;
+  CHECK(join.Tick({.now = 1000, .session = true}) == HomeAction::JoinSave);
+  CHECK(join.Tick({.now = 1000 + kHomeSavedBy - 1, .session = true}) == HomeAction::None);
+  CHECK(join.Tick({.now = 1000 + kHomeSavedBy, .session = true}) == HomeAction::NoOverlay);
+  CHECK(join.Tick({.now = 1100, .session = false}) == HomeAction::None);
+  CHECK(join.Step() == HomeStep::Idle);
+  CHECK(join.Tick({.now = 1200, .session = true}) == HomeAction::JoinSave);
+}
+
 // ---- Save progression (docs/architecture/progression.md) ----
 
 TEST_CASE("v record: version 4 names its game; older ones read, never by a stamp") {
@@ -748,6 +805,29 @@ TEST_CASE("v record: a record of another game patch waits, never given") {
   CHECK(Judge(*none, {}, {.owed = 5}) == Verdict::Held);
   // The save that took it says so whatever the game: done with.
   CHECK(Judge(*back, Base(), {.took = 5}) == Verdict::Done);
+}
+
+TEST_CASE("v record: the trades V agreed to, beside its items, in the block after its end") {
+  Record record;
+  record.session = 7;
+  record.now.money = 5;
+  record.trades = {{.applied = true, .id = 0x200001, .mine = 0xAB, .theirs = ~0ull},
+                   {.id = 0x200002, .mine = 1, .theirs = 0}};
+  const auto text = Write(record);
+  CHECK(text.find("end\nmore\ntrade applied 200001 ab ffffffffffffffff\n"
+                  "trade held 200002 1 0\nmore-end\n") != std::string::npos);
+  CHECK(Read(text) == record);
+  const auto end = text.find("\nend\n") + 5;
+  for (const std::string bad : {"trade", "trade held", "trade held 1 2", "trade maybe 1 2 3",
+                                "trade held x 2 3", "trade held 1 2 3 4"})
+    CHECK_FALSE(Read(text.substr(0, end) + "more\n" + bad + "\nmore-end\n").has_value());
+  // A session that goes on with it keeps them; another begins with none.
+  Hand hand{.record = record, .file = "vrecord-7.txt"};
+  CHECK(Begin(hand, 9, {}, {}));
+  CHECK(hand.record.trades == record.trades);
+  hand.record.applied = true;
+  CHECK_FALSE(Begin(hand, 9, {}, {}));
+  CHECK(hand.record.trades.empty());
 }
 
 TEST_CASE("v record: the save says whose it is, and that it took it") {

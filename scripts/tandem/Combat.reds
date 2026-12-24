@@ -160,7 +160,7 @@ public abstract class TandemCombat {
     let thermal = values.GetAttackValue(gamedataDamageType.Thermal);
     let electric = values.GetAttackValue(gamedataDamageType.Electric);
     let chemical = values.GetAttackValue(gamedataDamageType.Chemical);
-    let flags = TandemCombat.Flags(hitEvent);
+    let flags = TandemCombat.Flags(hitEvent) + (TandemEnemyDamage.Struck(game, hitEvent, false) ? 64 : 0);
     TandemNative.SendPlayerHit(victim, npc, physical, thermal, electric, chemical, EnumInt(hitEvent.attackData.GetAttackType()), flags, pierce, hitEvent.hitPosition, hitEvent.hitDirection, attackId, weaponId);
     TandemNative.LogDebug(s"combat: \(IsDefined(from) ? TandemNames.Of(GameObject.GetTDBID(from)) : "?") (npc \(npc)) hit player \(victim)'s puppet: \(physical) physical, \(thermal) thermal, \(electric) electric, \(chemical) chemical, type \(EnumInt(hitEvent.attackData.GetAttackType())), flags \(flags), sent to their game");
   }
@@ -238,6 +238,7 @@ public abstract class TandemCombat {
     if (hit.flags & 32) != 0 {
       event.attackData.AddFlag(hitFlag.CannotKillPlayer, n"tandem_npc_hit");
     }
+    event.tandemByEnemy = (hit.flags & 64) != 0;
     event.attackComputed = new gameAttackComputed();
     event.attackComputed.SetAttackValue(hit.physical, gamedataDamageType.Physical);
     event.attackComputed.SetAttackValue(hit.thermal, gamedataDamageType.Thermal);
@@ -322,7 +323,8 @@ public abstract class TandemCombat {
     // (A stand-in's own damage means nothing: Attacks.REMOVE_BulletWithDamage
     // computed 1 for a 20-point area hit, combat-friendly-fire, 2026-11-22:
     // the sender's word is the hit. combat::CapForwarded.)
-    let capped = TandemCombatRules.CapForwarded(values, sent, standIn, allowance, TandemCombat.OneShotOf(game, hitEvent));
+    let allowed = TandemEnemyDamage.Sent(hitEvent, sent);
+    let capped = TandemCombatRules.CapForwarded(values, allowed, standIn, allowance, TandemCombat.OneShotOf(game, hitEvent));
     hitEvent.attackComputed.SetAttackValues(capped);
     let now = hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health);
     if now < had - 0.01 {
@@ -1092,6 +1094,29 @@ public abstract class TandemWeakSpots {
     return pick;
   }
 
+  // (test) Our V 3 m behind (or before) the proxy, facing it; and where its
+  // weak spots stand out of its body, for a shot that hit the body instead.
+  public static func Stand(game: GameInstance, player: ref<PlayerPuppet>, proxy: ref<ScriptedPuppet>, behind: Bool) -> Void {
+    if !IsDefined(player) || !IsDefined(proxy) {
+      TandemNative.Log("npc weakspot: no proxy to stand by");
+      return;
+    }
+    let at = proxy.GetWorldPosition();
+    let ahead = proxy.GetWorldForward();
+    let right = proxy.GetWorldRight();
+    let to = at + ahead * (behind ? -3.0 : 3.0);
+    to.W = 1.0;
+    GameInstance.GetTeleportationFacility(game).Teleport(player, to, Vector4.ToRotation(at - to));
+    let where = "";
+    for spot in TandemWeakSpots.Of(proxy) {
+      if IsDefined(spot) {
+        let off = spot.GetWorldPosition() - at;
+        where += s" \(FloatToStringPrec(Vector4.Dot(off, ahead), 2)) ahead \(FloatToStringPrec(Vector4.Dot(off, right), 2)) right \(FloatToStringPrec(off.Z, 2)) up,";
+      }
+    }
+    TandemNative.Log(s"npc weakspot: our V 3 m \(behind ? "behind" : "before") \(EntityID.ToDebugStringDecimal(proxy.GetEntityID())), its spots:\(where)");
+  }
+
   // (test) tools/game.sh cmd "npc weakspot [N]": our V's hit of N (default
   // 40) on the first whole weak spot of the nearest proxy that takes hits
   // (a boss's plate shut in its phase does not: IsInvulnerable). A built
@@ -1099,8 +1124,16 @@ public abstract class TandemWeakSpots {
   // "npc weakspot draw" (our V draws its last weapon), then "npc weakspot
   // shot" (a real bullet of the gun in V's hands at each open spot, as
   // the game fires one at a place: its hit is the game's own).
+  // "npc weakspot behind" (or "front") first: our V 3 m off on that side.
+  // The spots stand out of one side of the body (the Sasquatch's tank, her
+  // back): from the other the same bullet stops in the body, a plain hit
+  // (q113's Smasher shot from 23 m, 2026-12-24: his abdomen).
   public static func Test(game: GameInstance, proxy: ref<ScriptedPuppet>, amount: Float, how: String) -> Void {
     let player = GetPlayer(game);
+    if Equals(how, "behind") || Equals(how, "front") {
+      TandemWeakSpots.Stand(game, player, proxy, Equals(how, "behind"));
+      return;
+    }
     let target: wref<WeakspotObject>;
     let open: array<wref<WeakspotObject>>;
     let shut = 0;
@@ -1314,6 +1347,10 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
     }
     return;
   }
+  // Its body keeps when our V hit it: only such a copy turns its gang here
+  // (TandemAnger.CopysOwn). Vanilla's own stamp comes with the damage event,
+  // which DealOnProxy never queues.
+  TandemCombat.NoteOwnHit(game, hitEvent);
   TandemCombat.DealOnProxy(game, npc, hitEvent);
 }
 
