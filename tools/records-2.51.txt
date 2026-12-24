@@ -44,6 +44,7 @@ Character.ma_std_rcr_11_cyberpsycho boss named
 Character.main_boss_oda boss nameless
 Character.maxtac_av_mantis_wa - named
 Character.mq062_Yard_Combat2_Exosqueleton boss named
+Character.prevention_police_shotgun_wa - named
 Character.q003_royce_boss boss named
 Character.q110_animals_boss boss named
 Character.q113_boss_smasher boss named

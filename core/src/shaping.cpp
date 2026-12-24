@@ -204,7 +204,14 @@ struct Shaper::Impl {
       for (const auto &client : known)
         if (ENET_SOCKETSET_CHECK(ready, client.upstream))
           Drain(client.upstream, down, bytesDown, backOutage,
-                [&](const ENetAddress &, ENetSocket &from, ENetAddress &to) {
+                [&](const ENetAddress &sender, ENetSocket &from, ENetAddress &to) {
+                  // The target's alone: a port the system gives again still
+                  // hears whoever spoke to the last program that had it, and
+                  // the client's ENet would take it for the target's (two
+                  // fuzz programs on one machine: seed 5016 heard another
+                  // session's host, 84 s ahead of its own).
+                  if (!Same(sender, target))
+                    return false;
                   from = listen;
                   to = client.address;
                   return true;

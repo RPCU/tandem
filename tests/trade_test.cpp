@@ -15,6 +15,9 @@
 
 #include <algorithm>
 #include <functional>
+#include <map>
+#include <set>
+#include <vector>
 
 using namespace std::chrono_literals;
 using namespace tandem;
@@ -992,6 +995,195 @@ TEST_CASE("a trade that is over stays over: its words said again open nothing") 
   CHECK(room.applied[2] == 1);
   CHECK(Count(room, 2, Kind::Asked) == 1);
   CHECK_FALSE(room.S(1).Holding());
+}
+
+// The host's table alone, a word at a time: what its mutants showed nobody
+// asked (2026-12-24). A word at the wrong moment, or about something older,
+// moves nothing and decides nothing.
+struct Alone {
+  trade::Table table;
+  proto::TradeId id = proto::MakeTradeId(1, 1);
+  std::uint64_t now{1'000'000};
+
+  std::vector<trade::Out> Say(proto::PlayerId from, TradeVerb verb, std::uint32_t mine = 0,
+                              std::uint32_t theirs = 0) {
+    return table.On(from,
+                    proto::Trade{.id = id,
+                                 .from = from,
+                                 .to = static_cast<proto::PlayerId>(3 - from),
+                                 .verb = verb,
+                                 .mine = mine,
+                                 .theirs = theirs},
+                    now, {1, 2});
+  }
+  std::vector<trade::Out> Lay(proto::PlayerId from, std::uint32_t revision, std::uint64_t record,
+                              std::uint32_t asks = 0, proto::PlayerId as = 0) {
+    return table.On(from,
+                    proto::TradeOffer{.id = id,
+                                      .player = as ? as : from,
+                                      .revision = revision,
+                                      .asks = asks,
+                                      .items = {Item(record)}},
+                    now);
+  }
+  // Open, 1 with item 10 and 2 with item 20 on it.
+  Alone() {
+    Say(1, TradeVerb::Request);
+    Say(2, TradeVerb::Accept);
+    Lay(1, 1, 10);
+    Lay(2, 1, 20);
+  }
+  static std::map<proto::PlayerId, proto::TradeCommit>
+  Commits(const std::vector<trade::Out> &outs) {
+    std::map<proto::PlayerId, proto::TradeCommit> to;
+    for (const auto &out : outs)
+      if (const auto *commit = std::get_if<proto::TradeCommit>(&out.message))
+        to[out.to] = *commit;
+    return to;
+  }
+  // Who is told the commit again, and that it is this one.
+  std::set<proto::PlayerId> ToldAgain(std::uint64_t first, std::uint64_t second) {
+    now += trade::kResendUs;
+    std::set<proto::PlayerId> who;
+    for (const auto &[player, commit] : Commits(table.Tick(now))) {
+      who.insert(player);
+      REQUIRE(commit.first.items.size() == 1);
+      REQUIRE(commit.second.items.size() == 1);
+      CHECK(commit.first.player == 1);
+      CHECK(commit.first.items[0].item.record == first);
+      CHECK(commit.second.player == 2);
+      CHECK(commit.second.items[0].item.record == second);
+    }
+    return who;
+  }
+};
+
+TEST_CASE("the host's table: a word at the wrong moment moves nothing") {
+  using Told = std::set<proto::PlayerId>;
+  SUBCASE("after the commit an offer, a withdrawal, an agreement change nothing of it") {
+    Alone t;
+    t.Say(1, TradeVerb::Confirm, 1, 1);
+    REQUIRE(Alone::Commits(t.Say(2, TradeVerb::Confirm, 1, 1)).size() == 2);
+    for (const proto::PlayerId who : {1, 2}) {
+      CAPTURE(int(who));
+      CHECK(t.Lay(who, 9, 99).empty());
+      CHECK(t.Say(who, TradeVerb::Withdraw).empty());
+      CHECK(t.Say(who, TradeVerb::Confirm, 1, 1).empty());
+    }
+    CHECK(t.ToldAgain(10, 20) == Told{1, 2});
+    // A close of the table for another reason than a leave: decided all the same.
+    t.table.Drop(1, TradeReason::Cancelled);
+    CHECK(t.ToldAgain(10, 20) == Told{1, 2});
+  }
+  SUBCASE("each is told the commit again until it has answered, whichever answers first") {
+    for (const proto::PlayerId first : {1, 2}) {
+      CAPTURE(int(first));
+      const auto last = static_cast<proto::PlayerId>(3 - first);
+      Alone t;
+      // (Before there is a commit, an answer to it is nothing.)
+      t.Say(last, TradeVerb::Applied);
+      t.Say(1, TradeVerb::Confirm, 1, 1);
+      t.Say(2, TradeVerb::Confirm, 1, 1);
+      CHECK(t.ToldAgain(10, 20) == Told{1, 2});
+      t.Say(first, TradeVerb::Applied);
+      CHECK(t.ToldAgain(10, 20) == Told{last});
+      t.Say(last, TradeVerb::Applied);
+      CHECK(t.ToldAgain(10, 20).empty());
+      CHECK_FALSE(t.table.Busy(1));
+      CHECK_FALSE(t.table.Busy(2));
+    }
+  }
+  SUBCASE("a side that changes takes the other's agreement off, whichever changes") {
+    for (const proto::PlayerId changes : {1, 2}) {
+      CAPTURE(int(changes));
+      const auto agreed = static_cast<proto::PlayerId>(3 - changes);
+      Alone t;
+      t.Say(agreed, TradeVerb::Confirm, 1, 1);
+      t.Lay(changes, 2, 30);
+      CHECK(Alone::Commits(t.Say(changes, TradeVerb::Confirm, 2, 1)).empty());
+      // It agrees to the table as it is now.
+      CHECK(Alone::Commits(t.Say(agreed, TradeVerb::Confirm, 1, 2)).size() == 2);
+      CHECK(t.ToldAgain(changes == 1 ? 30 : 10, changes == 2 ? 30 : 20) == Told{1, 2});
+    }
+  }
+  SUBCASE("an older offer, and one in the other's name") {
+    Alone t;
+    t.Lay(1, 3, 30);
+    CHECK(t.Lay(1, 2, 40).empty());
+    CHECK(t.Lay(1, 3, 50).empty());
+    const auto passed = t.Lay(2, 2, 60, 0, 1);
+    REQUIRE(passed.size() == 1);
+    CHECK(passed[0].to == 1);
+    CHECK(std::get<proto::TradeOffer>(passed[0].message).player == 2);
+    t.Say(1, TradeVerb::Confirm, 3, 2);
+    CHECK(Alone::Commits(t.Say(2, TradeVerb::Confirm, 2, 3)).size() == 2);
+    CHECK(t.ToldAgain(30, 60) == Told{1, 2});
+  }
+  SUBCASE("agreeing at a table not opened yet agrees to nothing") {
+    Alone asked;
+    asked.table = {};
+    asked.Say(1, TradeVerb::Request);
+    CHECK(asked.Say(1, TradeVerb::Confirm).empty());
+    CHECK(asked.Lay(1, 1, 10).empty());
+    asked.Say(2, TradeVerb::Accept);
+    asked.Lay(1, 1, 10);
+    CHECK(Alone::Commits(asked.Say(2, TradeVerb::Confirm, 0, 1)).empty());
+  }
+  SUBCASE("a price not met: both are told what the table holds, each its own side first") {
+    Alone t;
+    t.Lay(1, 2, 10, 500);
+    t.Lay(1, 3, 10, 500);
+    t.Say(1, TradeVerb::Confirm, 3, 1);
+    const auto outs = t.Say(2, TradeVerb::Confirm, 1, 3);
+    CHECK(Alone::Commits(outs).empty());
+    std::map<proto::PlayerId, proto::Trade> off;
+    for (const auto &out : outs)
+      if (const auto *said = std::get_if<proto::Trade>(&out.message);
+          said && said->verb == TradeVerb::Withdraw)
+        off[out.to] = *said;
+    REQUIRE(off.size() == 2);
+    CHECK(off[1].mine == 3);
+    CHECK(off[1].theirs == 1);
+    CHECK(off[2].mine == 1);
+    CHECK(off[2].theirs == 3);
+  }
+  SUBCASE("about a trade the host has not: whoever says it is told it is over") {
+    Alone t;
+    t.id = proto::MakeTradeId(1, 77);
+    const auto over = [](const std::vector<trade::Out> &outs, proto::PlayerId to) {
+      REQUIRE(outs.size() == 1);
+      CHECK(outs[0].to == to);
+      const auto &said = std::get<proto::Trade>(outs[0].message);
+      CHECK(said.verb == TradeVerb::Close);
+      CHECK(said.reason == TradeReason::Over);
+    };
+    over(t.Lay(1, 1, 10), 1);
+    over(t.Say(2, TradeVerb::Confirm, 1, 1), 2);
+    CHECK(t.Say(2, TradeVerb::Applied).empty());
+  }
+}
+
+TEST_CASE("asked for a trade while at a table: refused, ours goes on as it was") {
+  Room room{1, 2, 3};
+  room.Open();
+  room.Offer(1, {Item(10)});
+  room.Offer(2, {Item(20)});
+  room.Confirm(1);
+  const auto mine = room.S(1).Mine();
+  const auto heard = room.S(1).On(
+      proto::Trade{.id = proto::MakeTradeId(3, 1), .from = 3, .to = 1, .verb = TradeVerb::Request},
+      room.now);
+  REQUIRE(heard.send.size() == 1);
+  CHECK(std::get<proto::Trade>(heard.send[0]).to == 3);
+  CHECK(std::get<proto::Trade>(heard.send[0]).reason == TradeReason::Busy);
+  // Nor does saying yes to nobody start our table anew.
+  CHECK(room.S(1).Answer(true, room.now).empty());
+  CHECK(room.S(1).Is() == Seat::State::Open);
+  CHECK(room.S(1).Mine() == mine);
+  CHECK(room.S(1).Holding());
+  room.Confirm(2);
+  CHECK(room.applied[1] == 1);
+  CHECK(room.applied[2] == 1);
 }
 
 TEST_CASE("a sale by the one who was asked: its price must be met too") {
