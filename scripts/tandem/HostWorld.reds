@@ -39,6 +39,10 @@ public class TandemHostWorld {
   private let m_lastState: Float;
   private let m_stateRead: Bool;
   private let m_nodesSaid: Bool;
+  // (test) variants `story world variant` switched, "REF NAME", and whether
+  // each was shown before: put back by the test reset.
+  private let m_staged: array<String>;
+  private let m_stagedShown: array<Bool>;
   private let m_node: Int32;
   private let m_nextNode: Float;
   private let m_nodeRefused: array<Int32>;
@@ -574,7 +578,8 @@ public class TandemHostWorld {
   // word still asks of it; with a third word, switched here first as our
   // story would (pair-hostworld-nodes: two test saves stand at one point of
   // the story, so nothing differs by itself). Not on a guest: its freeze
-  // refuses it, and the overlay would put the host's back.
+  // refuses it, and the overlay would put the host's back. Only a test game
+  // (`test = on`) switches: a player's save would keep it.
   public func Variant(text: String) -> Void {
     let words = StrSplit(text, " ");
     if ArraySize(words) < 2 {
@@ -587,16 +592,43 @@ public class TandemHostWorld {
       return;
     }
     if ArraySize(words) > 2 {
-      if this.m_on {
-        TandemNative.Log("world: variant: not switched, we are a guest in the host's world");
-        return;
-      }
-      this.Switch(GameInstance.GetWorldStateSystem(), false, words[0], words[1], Equals(words[2], "show"));
-      TandemNative.Log(s"world: variant \(words[0]) \(words[1]): switched here to \(words[2])");
+      this.Stage(index, words[0], words[1], Equals(words[2], "show"));
       return;
     }
     let now = TandemWorldOverlay.StateRead() ? TandemWorldOverlay.VariantNow(index) : -2;
     TandemNative.Log(s"world: variant \(words[0]) \(words[1]): \(this.StateWord(now)) here, the host's word asks \(this.AskedWord(TandemWorldOverlay.WantVariant(index, now)))");
+  }
+
+  private func Stage(index: Int32, ref: String, name: String, show: Bool) -> Void {
+    if NotEquals(TandemNative.Setting("test"), "on") {
+      TandemNative.Log("world: variant: not switched, not a test game (test = on)");
+      return;
+    }
+    if this.m_on {
+      TandemNative.Log("world: variant: not switched, we are a guest in the host's world");
+      return;
+    }
+    let piece = s"\(ref) \(name)";
+    if !ArrayContains(this.m_staged, piece) {
+      ArrayPush(this.m_staged, piece);
+      ArrayPush(this.m_stagedShown, TandemWorldOverlay.StateRead() && TandemWorldOverlay.VariantNow(index) == 1);
+    }
+    this.Switch(GameInstance.GetWorldStateSystem(), false, ref, name, show);
+    TandemNative.Log(s"world: variant \(piece): switched here to \(show ? "show" : "hide")");
+  }
+
+  // The test reset: what `story world variant` switched, as it was (hidden
+  // where no quest had set it: the same to see).
+  public func ClearTest() -> Void {
+    let i = 0;
+    while i < ArraySize(this.m_staged) {
+      let piece = this.m_staged[i];
+      this.Switch(GameInstance.GetWorldStateSystem(), false, StrBeforeFirst(piece, " "), StrAfterFirst(piece, " "), this.m_stagedShown[i]);
+      TandemNative.Log(s"test reset: world variant \(piece) \(this.m_stagedShown[i] ? "shown" : "hidden") again");
+      i += 1;
+    }
+    ArrayClear(this.m_staged);
+    ArrayClear(this.m_stagedShown);
   }
 
   private func VariantOf(ref: String, name: String) -> Int32 {

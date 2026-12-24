@@ -13,7 +13,8 @@
 # stand at the same point of the story: before 2026-12-24 nothing differed,
 # 0 pieces were switched and nothing was proven (round-1).
 # Nothing stays: test games never save (saves = off), the partner goes home
-# by its own save, and ours is hidden again at the end.
+# by its own save, and ours is hidden again at the end (by the next test
+# reset when the run ends before).
 # To look at, all from the fixture race-finish, 21 m from the barriers:
 #   pair-hostworld-nodes-partner-before   its own world: an empty street
 #   pair-hostworld-nodes-host             ours: the barriers up
@@ -29,12 +30,12 @@ state_is() {
     if [ "$who" = ours ]; then
       mark
       cmd story world variant "$piece"
-      expect "world: variant $piece: [a-z ]+ here, the host's word asks" 10 >/dev/null
+      expect "world: variant $piece: [a-z ]+ here, the host's word asks" 10
       if since | has -E "world: variant $piece: ($words) here,"; then break; fi
     else
       pmark
       pcmd story world variant "$piece"
-      expect_partner "world: variant $piece: [a-z ]+ here, the host's word asks" 10 >/dev/null
+      expect_partner "world: variant $piece: [a-z ]+ here, the host's word asks" 10
       if psince | has -E "world: variant $piece: ($words) here,"; then break; fi
     fi
     ((SECONDS - start < secs)) || return 1
@@ -42,6 +43,10 @@ state_is() {
   done
   echo "  ok ($who): the piece is $words"
 }
+# (tools/scenario.sh's own once it has one.)
+if ! declare -F happened >/dev/null; then
+  happened() { note "HAPPENED: $1 $2"; }
+fi
 ensure host host_world=on
 # Our world's state is read as on 2.50 (the feature `world nodes` on).
 cmd story world nodes
@@ -49,10 +54,16 @@ expect 'world: world state: [0-9]+ world nodes set by quests, [0-9]+ prefabs wit
 reject 'world state: unavailable'
 state_is ours 'never set|hidden' 5 || fail "our story has the race's barriers up already: this save cannot show the difference"
 # ---- the partner's own world, before it joins ----
+# (Its own reset runs while ours does, partner_early: waited for first, as
+# partner_join does, or two resets would mix in one game. partner_join
+# resets it once more.)
+ready=''
+! early_done || ready=1
 # shellcheck disable=SC2086 # (PARTNER_KEYS: tandem.ini keys, split)
-pgame ensure off $PARTNER_KEYS >/dev/null || fail "the partner game ($partner) is not running this build"
+output=$(pgame ensure off $PARTNER_KEYS 2>&1) || fail "the partner game ($partner) is not running this build: $(tail -1 <<<"$output")"
+! grep -qE '^launched|reloaded' <<<"$output" || ready=''
 pmark
-partner_reset
+[ -n "$ready" ] || partner_reset
 state_is partner 'never set|hidden' 10 || fail "the partner's own story has the race's barriers up already"
 pat race-finish
 pause 3 # settle: the street streamed in at full detail before the picture; no line says when
@@ -63,8 +74,13 @@ at test-field
 mark
 cmd story world variant "$piece" show
 expect "world: variant $piece: switched here to show" 5
-state_is ours shown 10 || fail "the engine did not put the barriers up in our own world"
+# (Said once, within a second of the switch: awaited before state_is marks
+# the log anew.)
 expect "host world: our world's [0-9]+ world nodes and [1-9][0-9]* prefab variants set by our story, said to the guests" 10
+state_is ours shown 10 || fail "the engine did not put the barriers up in our own world"
+# What differs, not what our world says set: two equal saves say hundreds.
+# (Both read above: absent from the partner's world, up in ours.)
+happened 1 "piece of the story's world up in ours and absent from the partner's"
 at race-finish
 pause 3 # settle: the street streamed in at full detail before the picture; no line says when
 shot pair-hostworld-nodes-host

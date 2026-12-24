@@ -301,8 +301,17 @@ public class TandemVmTestHostWorld {
     world.Variant("#vm_prefab other hide");
     TandemVmEqualStr(TandemVmGetStr("switched"), "", "none of the catalogue's");
     world.Variant("#vm_prefab vm_var hide");
+    TandemVmEqualStr(TandemVmGetStr("switched"), "", "not in a player's game");
+    TandemVmSetStr("setting:test", "on");
+    world.Variant("#vm_prefab vm_var hide");
     TandemVmEqualStr(TandemVmGetStr("switched"), "#vm_prefab vm_var false pass:0; ", "switched on the host");
+    // The test reset puts it back as it was (shown), once.
     TandemVmSetStr("switched", "");
+    world.ClearTest();
+    TandemVmEqualStr(TandemVmGetStr("switched"), "#vm_prefab vm_var true pass:0; ", "put back by the reset");
+    TandemVmSetStr("switched", "");
+    world.ClearTest();
+    TandemVmEqualStr(TandemVmGetStr("switched"), "", "nothing left to put back");
     TandemVmSetInt("hwOverlay", 1);
     world.Tick(10.0, false, true, true);
     TandemVmSetStr("switched", "");
