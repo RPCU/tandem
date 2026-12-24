@@ -47,7 +47,7 @@ public abstract class VmStubsEntityKeys {
 }
 
 // What each body holds in its right hand slot ("held <hash>").
-public class VmHands extends TransactionSystem {
+public class VmHeldHands extends TransactionSystem {
   public func GetItemInSlot(obj: ref<GameObject>, slotID: TweakDBID) -> ref<ItemObject> {
     let id = obj.GetEntityID();
     return slotID == t"AttachmentSlots.WeaponRight" ? TandemVmGet(s"held \(EntityID.ToHash(id))") as ItemObject : null;
@@ -83,7 +83,7 @@ public class TandemVmTestEntityKeys {
   // holds a gun already), and two more set down: four things, each its own.
   public static func TestTwoPropsOfAScene() -> Void {
     VmScene.Reset();
-    TandemVmSet("GetTransactionSystem", new VmHands());
+    TandemVmSet("GetTransactionSystem", new VmHeldHands());
     VmScene.Player(1ul, new Vector4(50.0, 0.0, 0.0, 1.0));
     let actors: array<Uint32> = [11u, 12u];
     let bodies: array<ref<GameObject>>;
