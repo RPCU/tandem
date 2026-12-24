@@ -65,8 +65,14 @@ cmd npc hostile blast puppet
 expect "npc hostile blast: at the partner's puppet, started true" 5
 expect_partner 'combat: enemy damage x2(\.0+)?: .* on our V \(type 3\)' 10
 stop
-since | twice || fail "a grenade on the host's V was not multiplied by two, once"
-psince | twice || fail "a grenade on the guest's V was not multiplied by two, once"
+# Twice, or less where the one-shot share holds it, never less than it was.
+upto_twice() {
+  awk '/combat: enemy damage x.*\(type 3\)/ {
+    for (i = 1; i <= NF; i++) if ($i == "->") { n++; if ($(i-1) > 0 && ($(i+1) / $(i-1) < 0.99 || $(i+1) / $(i-1) > 2.01)) bad++ }
+  } END { exit !(n > 0 && bad == 0) }'
+}
+since | upto_twice || fail "a grenade on the host's V was multiplied by more than two, or lowered"
+psince | upto_twice || fail "a grenade on the guest's V was multiplied by more than two, or lowered"
 
 # ---- a fall: nobody's hit ----
 cmd god heal

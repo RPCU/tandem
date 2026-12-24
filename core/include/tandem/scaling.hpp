@@ -218,6 +218,12 @@ enum class Attacker : std::int32_t {
 // or a vehicle (its driver) `hostile` to the V it lands on; never within a
 // scripted scene (`scripted`: its damage is the story's).
 bool IsEnemyHit(Attacker by, bool hostile, bool scripted);
+// What such a hit of `damage` is multiplied by. The game holds a hit with a
+// `weapon` at the difficulty's one-shot share of the V's health (`oneShot`,
+// in points) by itself; one without (a grenade) it does not: what `times`
+// adds to it stops there, and never takes from the hit. So a blast a V in
+// full health survives at x1.0 is survived at any setting.
+float EnemyHitTimes(float times, float damage, bool weapon, float oneShot);
 
 // The rules in a line, for the log: "friendly fire off, enemy scaling on,
 // health +60 % per extra player, level gap 8, stealth scaling on (detection

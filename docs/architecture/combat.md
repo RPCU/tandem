@@ -165,23 +165,30 @@
   **Once, by the game of the V that is hit**, at its pipeline's last stage
   before the game's one-shot protection (`ProcessOneShotProtection`). That
   protection covers a hit with a weapon alone (at the difficulty's share of
-  the V's health): a grenade, a tick or a hack has none, so at x3.0 a grenade
-  can kill outright. An attacker's game sends its hit unmultiplied, with
+  the V's health); for one without (a grenade, a tick, a hack) what the
+  multiplier adds stops at the same share, and the hit is never less than
+  unmultiplied (`scaling::EnemyHitTimes`): a blast a V in full health
+  survives at x1.0 is survived at any setting. An attacker's game sends its hit unmultiplied, with
   whether an enemy of that V struck (`kHitByEnemy`: the game that runs the
   attacker knows it, `TandemEnemyDamage.Struck`); what it sent caps
   the hit here (`CapForwarded`), and that cap is multiplied as the hit was
   (`gameHitEvent.tandemDamage`).
 
-  | A hit on our V                                                                                                      | Multiplied          |
-  | ------------------------------------------------------------------------------------------------------------------- | ------------------- |
-  | the shot, blade, grenade, rocket or grab of an NPC hostile to that V, on our game or sent by its owner              | yes                 |
-  | a tick of an effect such an NPC put on our V (its fire, its quickhack), while the NPC is there                      | yes, each tick once |
-  | the same tick, the NPC already gone                                                                                 | no                  |
-  | an enemy turret's or mine's; the guns of an enemy's car (its driver's attitude, with none its own)                  | yes                 |
-  | a barrel, a car or a device blown up, even by an enemy's shot (the game names the shooter and the thing, no weapon) | no                  |
-  | a car running V over or knocking into it, an enemy's too; a fall; fire on the ground; our own blast                 | no                  |
-  | a neutral NPC's, a friend's; a partner's, under friendly fire                                                       | no                  |
-  | anything in a scripted scene (tier 3 and up)                                                                        | no                  |
+  | A hit on our V                                                                                                    | Multiplied          |
+  | ----------------------------------------------------------------------------------------------------------------- | ------------------- |
+  | a shot, a blade or a grab of an NPC hostile to that V, on our game or sent by its owner                           | yes                 |
+  | such an NPC's grenade (no weapon named; its source is no device nor vehicle)                                      | yes                 |
+  | its rocket                                                                                                        | yes                 |
+  | the mounted gun of an enemy's car (it names its weapon; its driver's attitude, with none the car's own)           | yes                 |
+  | an enemy turret's shot, an enemy's mine                                                                           | yes                 |
+  | a tick of an effect such an NPC put on our V (its fire, its quickhack), while the NPC is there                    | yes, each tick once |
+  | the same tick, the NPC already gone                                                                               | no                  |
+  | a barrel or another device blown up, even by an enemy (the source is the device, not the attacker, and no weapon) | no                  |
+  | a car blown up, even by an enemy (the same)                                                                       | no                  |
+  | a car running V over or knocking into it, an enemy's too                                                          | no                  |
+  | a fall, fire on the ground, our own blast                                                                         | no                  |
+  | a neutral NPC's, a friend's; a partner's, under friendly fire                                                     | no                  |
+  | anything in a scripted scene (tier 3 and up)                                                                      | no                  |
 
   The multiplier is one number the tick keeps (`TandemOutcomes`
   `FollowEnemyDamage`, four times a second: the host's change counts from

@@ -10,6 +10,12 @@ public abstract class VmStubsCombat {
     return hostile && !scripted && by >= 2 && by <= 4;
   }
 
+  // scaling::EnemyHitTimes as core has it.
+  public static func TandemCombatRules_EnemyHitTimes(times: Float, damage: Float, weapon: Bool, oneShot: Float) -> Float {
+    TandemVmSetStr("times", s"\(times) \(damage) \(weapon) \(oneShot)");
+    return weapon || times <= 1.0 || damage <= 0.0 ? times : MaxF(1.0, MinF(times, oneShot / damage));
+  }
+
   // combat::Allowance, CapForwarded and PickSpot as core has them.
   public static func TandemCombatRules_Allowance(prevention: Float, recordMultiplier: Float) -> Float {
     return MaxF(prevention, 1.0) * MaxF(recordMultiplier, 1.0);
@@ -299,14 +305,12 @@ public class TandemVmTestEnemyDamage {
     return npc;
   }
 
-  // An NPC's shot, and its grenade, which names no weapon: an enemy's when
-  // it is hostile to that V; a neutral's and a friend's are not; nothing
-  // within a scripted scene is.
+  // An NPC's shot: an enemy's when it is hostile to that V; a neutral's and
+  // a friend's are not; nothing within a scripted scene is.
   public static func TestNpcStrikes() -> Void {
     let gun = new WeaponObject();
     let enemy = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Hostile);
     TandemVmAssert(TandemVmTestEnemyDamage.Struck(enemy, enemy, gun, false), "an enemy's shot");
-    TandemVmAssert(TandemVmTestEnemyDamage.Struck(enemy, enemy, null, false), "its grenade, its quickhack's tick");
     TandemVmAssert(!TandemVmTestEnemyDamage.Struck(enemy, enemy, gun, true), "the story's");
     let neutral = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Neutral);
     TandemVmAssert(!TandemVmTestEnemyDamage.Struck(neutral, neutral, gun, false), "a neutral's");
@@ -314,12 +318,36 @@ public class TandemVmTestEnemyDamage {
     TandemVmAssert(!TandemVmTestEnemyDamage.Struck(friend, friend, gun, false), "a friend's");
   }
 
-  // A barrel, a car or a turret an enemy blew up: nobody's.
-  public static func TestThingsBlownUp() -> Void {
+  // An enemy's grenade names no weapon: its thrower or itself is its source.
+  public static func TestGrenade() -> Void {
+    let enemy = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Hostile);
+    TandemVmAssert(TandemVmTestEnemyDamage.Struck(enemy, enemy, null, false), "its thrower as the source");
+    TandemVmAssert(TandemVmTestEnemyDamage.Struck(enemy, new ItemObject(), null, false), "itself as the source");
+  }
+
+  public static func TestRocket() -> Void {
+    let enemy = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Hostile);
+    TandemVmAssert(TandemVmTestEnemyDamage.Struck(enemy, new ItemObject(), new WeaponObject(), false), "with its launcher");
+    TandemVmAssert(TandemVmTestEnemyDamage.Struck(enemy, new ItemObject(), null, false), "with no weapon named");
+  }
+
+  // The gun of an enemy's car names its weapon, the car its source.
+  public static func TestMountedGun() -> Void {
+    let enemy = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Hostile);
+    TandemVmAssert(TandemVmTestEnemyDamage.Struck(enemy, new VmCar(), new WeaponObject(), false), "an enemy's");
+    let neutral = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Neutral);
+    TandemVmAssert(!TandemVmTestEnemyDamage.Struck(neutral, new VmCar(), new WeaponObject(), false), "a neutral's");
+  }
+
+  // A barrel or a car an enemy blew up is nobody's.
+  public static func TestBarrel() -> Void {
     let enemy = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Hostile);
     TandemVmAssert(!TandemVmTestEnemyDamage.Struck(enemy, new VmDevice(), null, false), "a barrel an enemy shot");
+  }
+
+  public static func TestCarBlownUp() -> Void {
+    let enemy = TandemVmTestEnemyDamage.Npc(EAIAttitude.AIA_Hostile);
     TandemVmAssert(!TandemVmTestEnemyDamage.Struck(enemy, new VmCar(), null, false), "a car an enemy blew up");
-    TandemVmAssert(TandemVmTestEnemyDamage.Struck(enemy, new VmCar(), new WeaponObject(), false), "the gun of an enemy's car");
   }
 
   // Our own V's (a car that runs it over names it too), nobody's (a fall).

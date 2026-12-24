@@ -196,6 +196,9 @@ struct TandemCombatRules : Red::IScriptable {
   static bool IsEnemyHit(std::int32_t by, bool hostile, bool scripted) {
     return scaling::IsEnemyHit(static_cast<scaling::Attacker>(by), hostile, scripted);
   }
+  static float EnemyHitTimes(float times, float damage, bool weapon, float oneShot) {
+    return scaling::EnemyHitTimes(times, damage, weapon, oneShot);
+  }
 
   RTTI_IMPL_TYPEINFO(TandemCombatRules);
   RTTI_IMPL_ALLOCATOR();
@@ -204,6 +207,7 @@ struct TandemCombatRules : Red::IScriptable {
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(IsEnemyHit);
+  RTTI_METHOD(EnemyHitTimes);
   RTTI_METHOD(Allowance);
   RTTI_METHOD(CapForwarded);
   RTTI_METHOD(StartForwarded);

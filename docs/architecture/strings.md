@@ -706,7 +706,7 @@ in either: `TandemText.Said`, above.
 | `Settings-Detection` | Detection | Détection | Settings.reds |
 | `Settings-LevelGap` | Level gap | Écart de niveau | Settings.reds |
 | `Settings-About-EnemyHealth` | An enemy's health with several of you near it. x1.0: as in solo. | La santé d'un ennemi avec plusieurs d'entre vous près de lui. x1.0 : comme en solo. | Settings.reds |
-| `Settings-About-EnemyDamage` | How much enemies' shots, blades and explosives hurt you. x1.0: as in solo. High up, one grenade can kill you. | Ce que vous font les tirs, lames et explosifs des ennemis. x1.0 : comme en solo. Très haut, une grenade peut vous tuer. | Settings.reds |
+| `Settings-About-EnemyDamage` | How much enemies' shots, blades and explosives hurt you. x1.0: as in solo. | Ce que vous font les tirs, lames et explosifs des ennemis. x1.0 : comme en solo. | Settings.reds |
 | `Settings-About-Detection` | How fast enemies, cameras and turrets notice you. x1.0: as in solo. | La vitesse à laquelle ennemis, caméras et tourelles vous repèrent. x1.0 : comme en solo. | Settings.reds |
 | `Settings-About-LevelGap` | Enemies follow the group's average level, at most this many levels above the lowest player. | Les ennemis suivent le niveau moyen du groupe, au plus à ce nombre de niveaux au-dessus du joueur le plus bas. | Settings.reds |
 | `Settings-About-FriendlyFire` | Your shots, blades and grenades hurt the other players, and theirs you. | Vos tirs, lames et grenades blessent les autres joueurs, et les leurs vous. | Settings.reds |

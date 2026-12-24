@@ -385,6 +385,26 @@ TEST_CASE("enemy damage: whose hits it multiplies") {
   CHECK_FALSE(IsEnemyHit(Attacker::V, true, false));
 }
 
+TEST_CASE("enemy damage: a blast a V in full health survives at x1.0 never kills it") {
+  using scaling::EnemyHitTimes;
+  // A weapon's: the game's own protection holds it.
+  CHECK(EnemyHitTimes(3.f, 400.f, true, 300.f) == 3.f);
+  // A grenade's: multiplied up to the one-shot share.
+  CHECK(EnemyHitTimes(3.f, 50.f, false, 300.f) == 3.f);
+  CHECK(EnemyHitTimes(3.f, 200.f, false, 300.f) == doctest::Approx(1.5f));
+  // Over the share already: as it was, never less.
+  CHECK(EnemyHitTimes(3.f, 400.f, false, 300.f) == 1.f);
+  CHECK(EnemyHitTimes(3.f, 400.f, false, 0.f) == 1.f);
+  // A softer game: always the setting's.
+  CHECK(EnemyHitTimes(0.5f, 400.f, false, 300.f) == 0.5f);
+  CHECK(EnemyHitTimes(3.f, 0.f, false, 300.f) == 3.f);
+  const float health = 500.f, share = 300.f;
+  for (int percent = proto::kMinEnemyDamage; percent <= proto::kMaxEnemyDamage; percent += 10)
+    for (float blast = 5.f; blast < health; blast += 5.f)
+      CHECK(blast * EnemyHitTimes(static_cast<float>(percent) / 100.f, blast, false, share) <
+            health);
+}
+
 TEST_CASE("the session's rules in a line") {
   CHECK(scaling::RulesText(proto::Rules{}) ==
         "friendly fire off, enemy scaling off, level gap 8, stealth scaling off, enemy damage "

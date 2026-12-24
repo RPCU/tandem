@@ -866,7 +866,7 @@ public class TandemVmTestCoopSettings {
     TandemVmEqualStr(TandemSettings.Label("stealth_scaling_detection"), "Detection: x1.3", "a tenth up too");
     TandemSettings.Set("enemy_damage", TandemSettings.Step("enemy_damage", false, false));
     TandemVmEqualStr(TandemSettings.Label("enemy_damage"), "Enemy damage: x0.9", "below a solo game's");
-    TandemVmEqualStr(TandemSettings.About("enemy_damage"), "x0.9 for each of you, two players or more.\nHow much enemies' shots, blades and explosives hurt you. x1.0: as in solo. High up, one grenade can kill you.", "for each, not by their number");
+    TandemVmEqualStr(TandemSettings.About("enemy_damage"), "x0.9 for each of you, two players or more.\nHow much enemies' shots, blades and explosives hurt you. x1.0: as in solo.", "for each, not by their number");
     TandemVmEqualStr(TandemSettings.Step("level_gap", true, false), "12", "the gap up");
     TandemVmEqualStr(TandemSettings.Step("level_gap", false, false), "5", "and down");
     TandemVmSetStr("setting:level_gap", "off");

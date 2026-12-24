@@ -168,6 +168,12 @@ bool IsEnemyHit(Attacker by, bool hostile, bool scripted) {
          (by == Attacker::Npc || by == Attacker::Device || by == Attacker::Vehicle);
 }
 
+float EnemyHitTimes(float times, float damage, bool weapon, float oneShot) {
+  if (weapon || times <= 1.f || !(damage > 0.f))
+    return times;
+  return std::max(1.f, std::min(times, oneShot / damage));
+}
+
 std::string RulesText(const proto::Rules &rules) {
   const auto on = [&](std::uint8_t flag) { return (rules.flags & flag) != 0; };
   std::string text = std::string("friendly fire ") + (on(proto::kRuleFriendlyFire) ? "on" : "off");

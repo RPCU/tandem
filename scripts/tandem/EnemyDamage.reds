@@ -7,8 +7,8 @@
 // Once, and in one place: the game of the V that is hit, in its own damage
 // pipeline, on the last stage before its one-shot protection
 // (ProcessOneShotProtection, final.reds (2.51):175991). That protection is
-// for a hit with a weapon alone: a grenade, a tick or a hack has none and is
-// not capped, at any multiplier. Every hit on our V passes there: shots,
+// for a hit with a weapon alone: for one without (a grenade, a tick, a hack)
+// what the multiplier adds is held at the same share (EnemyHitTimes). Every hit on our V passes there: shots,
 // blades, blasts, turrets, ticks of an effect an enemy put on it, and a hit
 // another game's NPC made (PlayerHit), sent as that game computed it, with
 // its word on whether an enemy struck. What that game
@@ -39,10 +39,12 @@ public abstract class TandemEnemyDamage {
       return;
     }
     let had = hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health);
-    hitEvent.tandemDamage = times;
-    hitEvent.attackComputed.MultAttackValue(times);
+    let weapon = IsDefined(hitEvent.attackData.GetWeapon());
+    let by = TandemCombatRules.EnemyHitTimes(times, had, weapon, TandemCombat.OneShotCap(game, player));
+    hitEvent.tandemDamage = by;
+    hitEvent.attackComputed.MultAttackValue(by);
     let now = hitEvent.attackComputed.GetTotalAttackValue(gamedataStatPoolType.Health);
-    TandemNative.LogDebug(s"combat: enemy damage x\(FloatToStringPrec(times, 2)): \(had) -> \(now) on our V (type \(EnumInt(hitEvent.attackData.GetAttackType())))");
+    TandemNative.LogDebug(s"combat: enemy damage x\(FloatToStringPrec(times, 2)): \(had) -> \(now) on our V (type \(EnumInt(hitEvent.attackData.GetAttackType())))\(by < times ? ", held at the one-shot share" : "")");
   }
 
   // Whether it is an enemy's, asked of core's rule: here, or by the game

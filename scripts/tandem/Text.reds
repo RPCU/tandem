@@ -1110,7 +1110,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Settings-Detection", "Detection");
     this.Text("Tandem-Settings-LevelGap", "Level gap");
     this.Text("Tandem-Settings-About-EnemyHealth", "An enemy's health with several of you near it. x1.0: as in solo.");
-    this.Text("Tandem-Settings-About-EnemyDamage", "How much enemies' shots, blades and explosives hurt you. x1.0: as in solo. High up, one grenade can kill you.");
+    this.Text("Tandem-Settings-About-EnemyDamage", "How much enemies' shots, blades and explosives hurt you. x1.0: as in solo.");
     this.Text("Tandem-Settings-About-Detection", "How fast enemies, cameras and turrets notice you. x1.0: as in solo.");
     this.Text("Tandem-Settings-About-LevelGap", "Enemies follow the group's average level, at most this many levels above the lowest player.");
     this.Text("Tandem-Settings-NextSession", "A change applies from the next session.");
@@ -1918,7 +1918,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Settings-Detection", "Détection");
     this.Text("Tandem-Settings-LevelGap", "Écart de niveau");
     this.Text("Tandem-Settings-About-EnemyHealth", "La santé d'un ennemi avec plusieurs d'entre vous près de lui. x1.0 : comme en solo.");
-    this.Text("Tandem-Settings-About-EnemyDamage", "Ce que vous font les tirs, lames et explosifs des ennemis. x1.0 : comme en solo. Très haut, une grenade peut vous tuer.");
+    this.Text("Tandem-Settings-About-EnemyDamage", "Ce que vous font les tirs, lames et explosifs des ennemis. x1.0 : comme en solo.");
     this.Text("Tandem-Settings-About-Detection", "La vitesse à laquelle ennemis, caméras et tourelles vous repèrent. x1.0 : comme en solo.");
     this.Text("Tandem-Settings-About-LevelGap", "Les ennemis suivent le niveau moyen du groupe, au plus à ce nombre de niveaux au-dessus du joueur le plus bas.");
     this.Text("Tandem-Settings-NextSession", "Un changement s'applique à la prochaine session.");
