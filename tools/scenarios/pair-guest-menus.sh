@@ -14,6 +14,7 @@ metres() {
   awk -v a="$1" -v b="$2" 'BEGIN { split(a, p, " "); split(b, q, " ")
     printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }'
 }
+menus=0 # whose slow motion was asked while the other's game was measured
 # held partner|ours MENU SECONDS LEAST car|walker: under that player's MENU, its
 # car or its walker goes LEAST metres or more on the other game in 2 s, and
 # its own world keeps its speed.
@@ -26,6 +27,7 @@ held() {
   $say time menu "$menu" "$seconds"
   # (That its slow motion was unset is logged once a session a menu.)
   $says "time: test menu $menu for " 5
+  menus=$((menus + 1))
   if [ "$what" = car ]; then $read before car player "$player"; else $read before npc "$npc" position; fi
   pause 2 # settle: the two seconds the way is measured over (time-based)
   if [ "$what" = car ]; then $read after car player "$player"; else $read after npc "$npc" position; fi
@@ -139,6 +141,7 @@ expect 'pause: world paused \(1 player' 10
 pgame key 1 >/dev/null
 expect_partner 'pause: our pause menu closed' 10
 expect 'pause: world resumed' 10
+happened "$menus" 'times a menu'"'"'s slow motion was asked, the other'"'"'s game measured'
 cmd god off
 pcmd god off
 reject 'watchdog: game thread silent'

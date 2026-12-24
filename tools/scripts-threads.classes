@@ -128,10 +128,10 @@ ScriptedPuppet < gamePuppet < gamePuppetBase < TimeDilatable < GameObject < Game
 ScriptedWeakspotObject < WeakspotObject < GameObject < GameEntity < Entity < IScriptable
 SecurityAreaControllerPS < MasterControllerPS < ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable
 SecurityLocker < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
+SecuritySystemControllerPS < DeviceSystemBaseControllerPS < MasterControllerPS < ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable
 SecurityTurret < SensorDevice < ExplosiveDevice < BasicDistractionDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 SenseComponent < IPlacedComponent < IComponent < IScriptable
 SensorDevice < ExplosiveDevice < BasicDistractionDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
-SecuritySystemControllerPS < DeviceSystemBaseControllerPS < MasterControllerPS < ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable
 SensorDeviceControllerPS < ExplosiveDeviceControllerPS < BasicDistractionDeviceControllerPS < ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable
 SetFriendlyEffector < Effector < IScriptable
 SetTimeDilationEffector < Effector < IScriptable
@@ -169,6 +169,7 @@ VehicleTransition < DefaultTransition < StateFunctor < IScriptable
 Vendor < IScriptable
 VendorDataManager < IScriptable
 VendorHubMenuGameController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
+WarningMessageGameController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 Window < Door < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 WorldMapMenuGameController < MappinsContainerController < inkProjectedHUDGameController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 WorldMappinsContainerController < MappinsContainerController < inkProjectedHUDGameController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable

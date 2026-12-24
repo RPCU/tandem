@@ -1418,8 +1418,11 @@ the join; `hostworld-save` the same after the player's save.
   fact reads as before the join), `hostworld-crash` (killed mid-session:
   the save loads as before the join, the record waiting on disk given),
   `hostworld-save` (the player's save in the session: the record written
-  at once, no game save; killed, the same), `pair-hostworld-nodes` (two games: our world nodes and variants said,
-  every one the partner can switch switched, home by its own save).
+  at once, no game save; killed, the same), `pair-hostworld-nodes` (two games: one
+  variant only the story switches put up on the host, a race's road barriers
+  in Kabuki, `story world variant REF NAME [show|hide]`: absent from the
+  partner's own world, there once it has joined, absent again at home; fails
+  when nothing was switched).
   Not checked by a scenario yet: a story NPC's place (no catalogue entry
   is known to differ between two test saves).
 
