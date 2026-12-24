@@ -1,12 +1,11 @@
-# Two games: nobody's phone, wheel or map slows or stops anything the other sees (the guest's car with our V aboard and a walker its game runs, then our car with the guest's V aboard); a real storage and shop screen on each side slows neither; a pause menu, ours or the guest's, stops both games
+# Two games: nobody's phone, wheel or map slows or stops anything the other sees (the guest's car with our V aboard and a walker its game runs, then our car with the guest's V aboard); a pause menu, ours or the guest's, stops both games
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # time.md, "Menus". Each menu's slow motion is asked as the game asks it
 # (`time menu wheel`: the phone's and the wheels' profile; `map`: its stop),
 # without the screen. What we read is the other game's: where the car and the
-# walker are there, before and after. The storage and shop screens and the
-# pause menu are the real ones. SHOP_AT: where a vendor stands (a fixture;
-# default kabuki-market).
+# walker are there, before and after. The pause menu is the real one; a real
+# storage's and shop's screen: pair-menu-screens.
 ensure host
 partner_join
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
@@ -42,43 +41,6 @@ held() {
   reject 'watchdog: game thread silent'
   reject_partner 'watchdog: game thread silent'
 }
-# screened partner|ours COMMAND: that player's real screen opened by COMMAND
-# (`vendor ...`): both worlds go on at their speed under it, 4 s in (a
-# ripperdoc's screen sets its stop a second after it opens, the game's own
-# 0.05 comes two seconds after the HUD hides). `time speed` names what slows a
-# world that does not: "no reason scripts know" is the engine's own.
-screened() {
-  local who=$1 say=pcmd says=expect_partner
-  if [ "$who" = ours ]; then say=cmd says=expect; fi
-  shift
-  mark
-  pmark
-  $say "$@"
-  $says "vendor: the shop's screen is up" 15
-  pause 4 # settle: what the screen sets late, set (time-based, above)
-  shotpair "pair-guest-menus-$who-${*// /-}"
-  cmd time speed
-  pcmd time speed
-  expect "time: our world's speed measured" 5
-  expect_partner "time: our world's speed measured" 5
-  note "under $who $*: ours $(since | grep -oE 'speed measured .*' | tail -1); the partner's $(psince | grep -oE 'speed measured .*' | tail -1)"
-  expect 'time: world speed (0\.9[0-9]|1\.0)[0-9]* over the test' 5
-  expect_partner 'time: world speed (0\.9[0-9]|1\.0)[0-9]* over the test' 5
-  $say vendor close
-  $says "vendor: the shop's screen closed" 10
-  reject 'watchdog: game thread silent'
-  reject_partner 'watchdog: game thread silent'
-}
-# ---- a scan is no menu: its bubble holds while a wheel or the phone opens ----
-mark
-pmark
-pcmd time scan 0.25 15
-expect "time: player $pid abilities 8 " 5
-pcmd time menu wheel 3
-expect_partner 'time: test menu wheel for ' 5
-expect_partner 'time: test menu over' 6
-reject "time: player $pid abilities 0 "
-expect "time: player $pid abilities 0 " 20
 # ---- a walker the partner's game runs ----
 cmd god on
 pcmd god on
@@ -98,7 +60,9 @@ npc=$(since | sed -nE 's/.*npc attitude: target npc ([0-9]+) Character\.rcr_sixt
 # near enough to see it.
 at "$(awk -v x="$x" 'BEGIN { print x + 97 }') $y $z $yaw"
 expect_partner "regions: handover in: npc $npc from player [0-9]+ health" 20
-at "$(awk -v x="$x" 'BEGIN { print x + 40 }') $y $z $yaw"
+# (39 m off, where our V has stood before: 40 m along x there is no ground,
+# round-1 2026-12-24, nothing traced under it in 45 s.)
+at "$(awk -v x="$x" 'BEGIN { print x - 11 }') $(awk -v y="$y" 'BEGIN { print y - 37.5 }') $z $yaw"
 pmark
 pcmd npc walkpast "$npc"
 expect_partner 'npc walkpast: our NPC sent [0-9.]+ m through player [0-9]+.s body' 10
@@ -147,21 +111,17 @@ for menu in map wheel; do
   held ours "$menu" 4 8 car
   wait "$driver" || note "our drive: $(tail -1 "$out/pilot-ours-$menu.log")"
 done
-# ---- the storage screen, the car's trunk: the stash's own, on each side ----
-screened ours vendor trunk
-screened partner vendor trunk
-# ---- a shop's, the same vendor on each side ----
-pcmd vehicle unride
-expect_partner 'vehicle ride: out' 10
-$game pilot run "$out/partner-out.pilot" >"$out/pilot-ours-out.log" 2>&1 ||
-  fail "our V did not get out ($out/pilot-ours-out.log)"
-at "${SHOP_AT:-kabuki-market}"
-moved vendor goto
-query here position
-pat "$(awk '{ print $1 + 1, $2, $3 }' <<<"$here")"
-await_preport 30 "vendor: [1-9][0-9]* vendors' proxies" vendor
-screened ours vendor own
-screened partner vendor open
+# ---- a scan is no menu: its bubble holds while a wheel or the phone opens ----
+mark
+pmark
+pcmd time scan 0.25 15
+expect "time: player $pid abilities 8 " 5
+pcmd time menu wheel 3
+expect_partner 'time: test menu wheel for ' 5
+expect_partner 'time: test menu over' 6
+# (An ability that ends is told as its bubble's end.)
+reject "time: bubble of player $pid ended"
+expect "time: bubble of player $pid ended" 20
 # ---- the pause menu alone stops both games ----
 mark
 pmark

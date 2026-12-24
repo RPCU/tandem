@@ -123,9 +123,12 @@ on its remote view|V at X Y Z`.
     most, logged once a session each). A shop's or the stash's screen
     showed a 0.05 under no reason scripts could name (2026-11-21): if it is
     not one of these, `time: a shop's screen still slows the shared world`
-    says so once a screen, and the NPCs shared stay exempted as before. `pair-guest-menus` opens a trunk's
+    says so once a screen, and the NPCs shared stay exempted as before. `pair-menu-screens` opens a trunk's
     storage and a shop on each side and measures both worlds (`time speed`,
-    which names what slows one);
+    which names what slows one): all at full speed, no slow motion on
+    (2026-12-24). `pair-menu-texts` does the same with the phone, a shard's
+    text and the guest's map (`time screen map|shard|close` opens and closes
+    the game's own; `phone open|close`): not yet run in game;
   - a shard's popup (`ShardNotificationController.PauseGameState`, the
     handler's `PauseGame`): unpaused at once, unless a player is in their
     pause menu (the co-op pause holds then, `Pause.reds`).
