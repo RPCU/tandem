@@ -15,10 +15,12 @@
 #include <ctime>
 #include <limits>
 #include <list>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <poll.h>
 #include <pthread.h>
+#include <set>
 #include <thread>
 #include <vector>
 
@@ -68,6 +70,7 @@ public:
     const std::lock_guard lock(m_mutex);
     if (m_real == 0)
       m_now += kReadNs;
+    ++m_moves;
     return NowLocked();
   }
 
@@ -78,13 +81,24 @@ public:
         m_waiting.end(), {forNs == kNever ? kNever : m_now + forNs, std::move(fds), false});
     MoveOn();
     // (Not wait_for: it would read the clock, this one, whose lock we hold.)
-    timespec limit{};
-    clock_gettime(CLOCK_MONOTONIC, &limit);
-    limit.tv_sec += kStuckS;
+    auto moves = m_moves;
+    const auto patience = [] {
+      timespec limit{};
+      clock_gettime(CLOCK_MONOTONIC, &limit);
+      limit.tv_sec += kStuckS;
+      return limit;
+    };
+    auto limit = patience();
     while (!self->awake) {
       if (pthread_cond_clockwait(m_changed.native_handle(), m_mutex.native_handle(),
                                  CLOCK_MONOTONIC, &limit) == ETIMEDOUT &&
           !self->awake) {
+        // (A long wait among threads that work is none of it.)
+        if (moves != m_moves) {
+          moves = m_moves;
+          limit = patience();
+          continue;
+        }
         std::fputs("virtual clock: a thread neither waits nor ends for 30 s: it blocks on "
                    "something the clock does not see. Give what it does a "
                    "tandem::sim::RealTime (virtual_clock.hpp).\n",
@@ -95,12 +109,35 @@ public:
     m_waiting.erase(self);
   }
 
-  void Started() {
+  // The program's threads, each by a number of its own (the system gives an
+  // ended one's id again).
+  std::uint64_t Started() {
     const std::lock_guard lock(m_mutex);
     ++m_threads;
+    return ++m_lastThread;
   }
-  void Ended() {
+  void Named(pthread_t id, std::uint64_t thread) {
     const std::lock_guard lock(m_mutex);
+    m_ids[id] = thread;
+  }
+  // Joining is waiting for the other: the one that joins does not count until
+  // the other ends, and then takes its place, in one step. Counted again only
+  // once the system has woken it, it would find the clock moved by whatever
+  // a third thread waited meanwhile.
+  void Joining(pthread_t id) {
+    const std::lock_guard lock(m_mutex);
+    const auto thread = m_ids[id];
+    if (m_ended.erase(thread) > 0)
+      return;
+    m_joined.insert(thread);
+    --m_threads;
+    MoveOn();
+  }
+  void Ended(std::uint64_t thread) {
+    const std::lock_guard lock(m_mutex);
+    if (m_joined.erase(thread) > 0)
+      return;
+    m_ended.insert(thread);
     --m_threads;
     MoveOn();
   }
@@ -126,6 +163,7 @@ private:
       asleep += waiting.awake ? 0 : 1;
     if (asleep == 0 || asleep < m_threads)
       return;
+    ++m_moves;
     bool any = false;
     for (auto &waiting : m_waiting)
       if (!waiting.awake && !waiting.fds.empty() &&
@@ -147,16 +185,21 @@ private:
   std::mutex m_mutex;
   std::condition_variable m_changed;
   std::uint64_t m_now{};
-  int m_real{1};    // the machine's clock until SimulateTime, and for each RealTime
-  int m_threads{1}; // the program's own, and those it started
+  int m_real{1};           // the machine's clock until SimulateTime, and for each RealTime
+  int m_threads{1};        // the program's own, and those it started
+  std::uint64_t m_moves{}; // a standstill is when this one stands
   std::list<Waiting> m_waiting;
+  std::uint64_t m_lastThread{};
+  std::map<pthread_t, std::uint64_t> m_ids;
+  std::set<std::uint64_t> m_joined, m_ended; // being joined; ended, not joined yet
 };
 } // namespace
 
 // std::thread::_State, which is private: libstdc++'s two virtual functions,
 // in its order (the ABI's, unchanged since GCC 6). Not in the unnamed
 // namespace: there the compiler sees every class made of it, takes our own
-// for the only one, and calls it where libstdc++'s was meant (-O2).
+// for the only one, and calls it where libstdc++'s was meant (-O2). So would
+// a whole-program build (LTO), and -fsanitize=vptr objects to it.
 namespace tandem::sim::thread_abi {
 struct State {
   virtual ~State() = default;
@@ -233,12 +276,8 @@ int __wrap_enet_host_service(ENetHost *host, ENetEvent *event, enet_uint32 timeo
 // (Aligned: std::async calls it through a pointer to a member, whose lowest
 // bit says "virtual".)
 [[gnu::aligned(16)]] void __wrap__ZNSt6thread4joinEv(std::thread *thread) {
-  // Joining is waiting for the other: it goes on meanwhile. (The one that
-  // joins counts as gone until the other has ended.)
-  auto &clock = Clock::Get();
-  clock.Ended();
+  Clock::Get().Joining(thread->native_handle());
   __real__ZNSt6thread4joinEv(thread);
-  clock.Started();
 }
 
 // std::thread::_M_start_thread(_State_ptr, void (*)()): the new thread is
@@ -248,16 +287,19 @@ void __real__ZNSt6thread15_M_start_threadESt10unique_ptrINS_6_StateESt14default_
 void __wrap__ZNSt6thread15_M_start_threadESt10unique_ptrINS_6_StateESt14default_deleteIS1_EEPFvvE(
     std::thread *thread, std::unique_ptr<ThreadState> state, void (*depend)()) {
   struct Counted : ThreadState {
-    explicit Counted(std::unique_ptr<ThreadState> run) : inner(std::move(run)) {}
+    Counted(std::unique_ptr<ThreadState> run, std::uint64_t n) : inner(std::move(run)), number(n) {}
     void Run() override {
       inner->Run();
       inner.reset();
-      Clock::Get().Ended();
+      Clock::Get().Ended(number);
     }
     std::unique_ptr<ThreadState> inner;
+    std::uint64_t number;
   };
-  Clock::Get().Started();
+  const auto number = Clock::Get().Started();
   __real__ZNSt6thread15_M_start_threadESt10unique_ptrINS_6_StateESt14default_deleteIS1_EEPFvvE(
-      thread, std::make_unique<Counted>(std::move(state)), depend);
+      thread, std::make_unique<Counted>(std::move(state), number), depend);
+  // (Whoever joins it has this call behind it.)
+  Clock::Get().Named(thread->native_handle(), number);
 }
 }
