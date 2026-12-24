@@ -105,6 +105,8 @@ public class TandemTime {
   // Our abilities as last sent (proto::kTime* bits) and their world speed.
   private let m_sentAbilities: Int32;
   private let m_sentScale: Float;
+  // ...and when (real time): said again while it is on.
+  private let m_sentAt: Float;
   // The speed a taken-back global dilation is kept at: 1.0, or just under if
   // the time system reads a dilation of exactly 1 as none (checked once).
   private let m_neutral: Float;
@@ -389,12 +391,24 @@ public class TandemTime {
       scale = MinF(scale, other);
     }
     if abilities == this.m_sentAbilities && AbsF(scale - this.m_sentScale) < 0.01 {
+      this.SayStillOn();
       return;
     }
     this.m_sentAbilities = abilities;
     this.m_sentScale = scale;
+    this.m_sentAt = this.RealNow();
     TandemNative.SendTimeEffect(abilities, scale);
     TandemNative.Log(s"time: our abilities \(abilities) (world speed \(scale))");
+  }
+
+  // Our slow motion goes on, as our time system says now: said every 2 s, or
+  // the others let its bubble go (core's BubbleWatch: an end never told).
+  private func SayStillOn() -> Void {
+    let now = this.RealNow();
+    if this.m_sentAbilities != 0 && now - this.m_sentAt >= 2.0 {
+      this.m_sentAt = now;
+      TandemNative.SendTimeEffect(this.m_sentAbilities, this.m_sentScale);
+    }
   }
 
   // The world speed of a slow motion no reason we know of explains (a
@@ -715,8 +729,8 @@ public class TandemTime {
     for quiet in TandemNative.TimeGoneQuiet() {
       TandemNative.Log(s"time: player \(quiet)'s bubble ended here: nothing heard of its V for a second");
     }
-    for long in TandemNative.TimeTooLong() {
-      TandemNative.Log(s"time: player \(long)'s bubble ended here: on for a minute and a half, its end never said");
+    for unsaid in TandemNative.TimeUnsaid() {
+      TandemNative.Log(s"time: player \(unsaid)'s bubble ended here: no sign of it for 5 s, its end never said");
     }
     return live;
   }
@@ -1756,9 +1770,11 @@ private final func PauseGameState(enable: Bool) {
 // Sandevistan, a Kerenzikov or the scanner's slow time only while no
 // dilation is on (SandevistanDecisions, KerenzikovDecisions,
 // TimeDilationFocusModeEvents.OnUpdate, final.reds (2.51):525797, 527603,
-// 530303: the question without a reason). Ours is not one of the game's:
+// 530303: the question without a reason), and a finisher's and a melee
+// attack's short "deflect" (553270, 554085). Ours is not one of the game's:
 // that question answers as without it, the ability starts, and our world is
-// let go at the next look (Bubbles: never both).
+// let go at the next look (Bubbles: never both). What asks the time system
+// itself still hears yes (time.md, "The others").
 // job thread safe: it reads our fields.
 @wrapMethod(DefaultTransition)
 protected final const func IsTimeDilationActive(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>, timeDilationReason: CName) -> Bool {

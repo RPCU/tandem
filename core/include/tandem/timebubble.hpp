@@ -175,34 +175,38 @@ private:
 // at least, from its game's own tick): kQuietSeconds of our running world
 // with none, and it is off here until the V is heard again. Counted in our
 // ticks' real time, each step capped: a pause menu (nobody ticks, nobody is
-// heard) and a hitch of ours end nothing. And kMostSeconds at most, whatever
-// its game says (an end of its own it never told): off here until it ends.
+// heard) and a hitch of ours end nothing. The same without its sign of life
+// (TimeEffect::beat, every 2 s while it is on): kUnsaidSeconds with none, its
+// V heard all along, and its end was never told. A scan that goes on is never
+// cut short, however long it lasts (the game sets no limit to one).
 class BubbleWatch {
 public:
   static constexpr float kQuietSeconds = 1.f;
-  static constexpr float kMostSeconds = 90.f;
+  static constexpr float kUnsaidSeconds = 5.f;
   static constexpr float kMaxStep = 0.25f;
   struct Heard {
     proto::PlayerId player{};
     std::uint64_t newestUs{}; // its V's newest state (its stamp; 0: none yet)
     bool away{};              // its V is dead, downed or in another world: no bubble
+    std::uint8_t beat{};      // its newest sign of life (TimeEffect::beat)
   };
   // The players of `owners` whose bubble holds now; `step`: real seconds
   // since the last ask.
   std::vector<proto::PlayerId> Live(float step, std::span<const Heard> owners);
   // Those given up since the last call (each once until heard again): logged.
   std::vector<proto::PlayerId> TakeQuiet();
-  // The same, past kMostSeconds.
-  std::vector<proto::PlayerId> TakeTooLong();
+  // The same, with no sign of life for kUnsaidSeconds.
+  std::vector<proto::PlayerId> TakeUnsaid();
   void Clear();
 
 private:
   struct Owner {
     std::uint64_t newestUs{};
-    float quiet{}, on{};
-    bool given{}, tooLong{}; // given up, said
+    std::uint8_t beat{};
+    float quiet{}, unsaid{};
+    bool quietSaid{}, unsaidSaid{};
   };
   std::map<proto::PlayerId, Owner> m_owners;
-  std::vector<proto::PlayerId> m_quiet, m_tooLong;
+  std::vector<proto::PlayerId> m_quiet, m_unsaid;
 };
 } // namespace tandem::sync

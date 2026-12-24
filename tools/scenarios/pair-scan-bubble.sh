@@ -5,7 +5,8 @@
 # the dilation as the scanner's state sets it, at its own 0.03, for the time
 # asked (pair-seat-hacks scans with the keys).
 # To look at: pair-scan-bubble-*: the car and the street around it on both
-# screens while a V scans.
+# screens while a V scans; on the passenger's, the wheels and the
+# speedometer (the copy is told a fifth of its speed there: moves::kStepMin).
 allow_fallback "hit shown by twitch"
 scan=0.03
 metres() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }'; }
@@ -44,6 +45,11 @@ scanned() {
   } >"$out/scan-drive.pilot"
   $game pilot run "$out/scan-drive.pilot" >"$out/pilot-$who-$speed.log" 2>&1 &
   driver=$!
+  # Both games record the ride: the engine's dilation, what is sent and drawn.
+  cmd vehicle ride record 20
+  expect 'vehicle ride record: 20(\.0+)? s, started' 5
+  pcmd vehicle ride record 20
+  expect_partner 'vehicle ride record: 20(\.0+)? s, started' 5
   pause 6 # settle: up to its speed before the scan (time-based; the way below says it)
   way "before the scan at $speed m/s" 1 "$((speed / 2))" "$((speed * 4))"
   mark

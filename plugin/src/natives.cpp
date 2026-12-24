@@ -1416,9 +1416,11 @@ struct TandemNative : Red::IScriptable {
 
   // Time abilities (scripts/tandem/Time.reds): ours, when they change
   // (proto::kTime* bits; scale: the world speed they ask for, 1: none).
+  // Said again every 2 s while one is on: each a sign of life of its own.
   static void SendTimeEffect(std::int32_t abilities, float scale) {
+    static std::uint8_t beat = 0; // game thread
     Runtime::Get().SubmitLocalTime(
-        {.abilities = static_cast<std::uint8_t>(abilities), .scale = scale});
+        {.abilities = static_cast<std::uint8_t>(abilities), .scale = scale, .beat = ++beat});
   }
   // The other players' active ones, and how many times they changed (0: never).
   static std::int32_t TimeChanges() {
@@ -1475,17 +1477,23 @@ struct TandemNative : Red::IScriptable {
   static Red::DynArray<std::uint32_t> TimeLive(float step, Red::DynArray<std::uint32_t> owners,
                                                Red::DynArray<bool> away) {
     auto &runtime = Runtime::Get();
+    std::uint32_t changes = 0;
+    const auto times = runtime.RemoteTimes(changes);
     std::vector<sync::BubbleWatch::Heard> heard;
-    for (std::uint32_t i = 0; i < owners.Size() && i < away.Size(); ++i)
-      heard.push_back({owners[i], runtime.NewestStateUs(owners[i]), away[i]});
+    for (std::uint32_t i = 0; i < owners.Size() && i < away.Size(); ++i) {
+      const auto it = times.find(owners[i]);
+      heard.push_back({owners[i], runtime.NewestStateUs(owners[i]), away[i],
+                       it == times.end() ? std::uint8_t{0} : it->second.beat});
+    }
     return Players(runtime.Watch().Live(step, heard));
   }
-  // Those given up since the last call: nothing heard, or on for too long.
+  // Those given up since the last call: nothing heard of their V, or no sign
+  // of life of their slow motion (its end never said).
   static Red::DynArray<std::uint32_t> TimeGoneQuiet() {
     return Players(Runtime::Get().Watch().TakeQuiet());
   }
-  static Red::DynArray<std::uint32_t> TimeTooLong() {
-    return Players(Runtime::Get().Watch().TakeTooLong());
+  static Red::DynArray<std::uint32_t> TimeUnsaid() {
+    return Players(Runtime::Get().Watch().TakeUnsaid());
   }
   // How the others' bubbles slow us (sync::TimeBubbles::SlowFor): our own
   // ability's world speed (1: none), where we are, the Vs with a bubble
@@ -2965,7 +2973,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(TimeCoveredSlow);
   RTTI_METHOD(TimeLive);
   RTTI_METHOD(TimeGoneQuiet);
-  RTTI_METHOD(TimeTooLong);
+  RTTI_METHOD(TimeUnsaid);
   RTTI_METHOD(TimeSlowing);
   RTTI_METHOD(IsTimeHostFull);
   RTTI_METHOD(RelayCode);

@@ -218,14 +218,21 @@ others`. A real popup's close clears both (`OnPopupCloseRequest` sets
       the ratio alone (below).
     - _Its end_: the ability's end is said once, and a game that crashed,
       hung, loads or lost its link says none. A bubble holds only while new
-      states of its V keep coming (`sync::BubbleWatch`): 1 s of our running
-      world without one, or 90 s in all, and it is off on our game, said in
-      the log (`time: player N's bubble ended here: …`). The session's end,
+      states of its V keep coming and its game says every 2 s that it is
+      still on (`TimeEffect::beat`, read from that game's time system):
+      1 s of our running world without the first, or 5 s without the second
+      (`sync::BubbleWatch`), and it is off on our game, said in the log
+      (`time: player N's bubble ended here: …`). A scan has no longest time:
+      the game's scanner sets none while it is held. The session's end,
       our world's end and each tick our world does not play free it too.
     - _Limits_: the cars a slowed game runs more than 150 m from the
       scanning V slow as well (its whole world does); the partner's game
       follows the news, about 0.1 s late at each end (25 m/s: 2.5 m); a host
       with `time_host = bubble` slows its V alone, and nothing in a vehicle.
+    - _The game's own answers to slow time_, on a slowed game as on the
+      scanner's (they ask the time system itself): V's aimed shots use the
+      slow-time attack (final.reds 285497), the perk Reflexes_Right_Perk_2_3
+      counts it while V blocks (177821), NPC guns fire projectiles.
     - _On world time meanwhile_ (`WorldNow`, `GetSimTime`): what follows the
       world's own events (takedowns, ragdolls, police, loot, shots) and the
       story's systems, 33 times slower as on the scanning V's game: their

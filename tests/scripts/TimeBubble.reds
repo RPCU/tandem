@@ -47,7 +47,7 @@ public abstract class VmStubsTimeBubble {
     return live;
   }
 
-  public static func TandemNative_TimeTooLong() -> array<Uint32> {
+  public static func TandemNative_TimeUnsaid() -> array<Uint32> {
     let none: array<Uint32>;
     return none;
   }

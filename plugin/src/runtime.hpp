@@ -575,7 +575,8 @@ public:
   // changes, 0: none yet).
   void SubmitLocalTime(const proto::TimeEffect &effect);
   std::optional<proto::TimeEffect> TakeLocalTime();
-  void PushRemoteTime(const proto::TimeEffect &effect);
+  // False when it only says that it goes on (its beat).
+  bool PushRemoteTime(const proto::TimeEffect &effect);
   std::map<proto::PlayerId, proto::TimeEffect> RemoteTimes(std::uint32_t &changes);
   // The NPCs slowed around the Vs in a Sandevistan. Game thread only (the
   // scripts that apply them).

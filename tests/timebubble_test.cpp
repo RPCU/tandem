@@ -359,10 +359,10 @@ TEST_CASE("a scanner's game gone quiet slows nobody after a second") {
   CHECK(watch.TakeQuiet().empty());
   // Another V's bubble is none of its business.
   CHECK(watch.Live(0.05f, std::vector<Heard>{{1, 1000}, {3, 7}}) == Players{3});
-  // Heard again, still scanning (a hitch of 3 s): it holds again; quiet
-  // again, said again.
-  CHECK(watch.Live(0.05f, std::vector<Heard>{{1, 2000}}) == Players{1});
-  HeldFor(watch, 2.f, {1, 2000});
+  // Heard again, still scanning (its game hung a while): it holds again;
+  // quiet again, said again.
+  CHECK(watch.Live(0.05f, std::vector<Heard>{{1, 2000, false, 1}}) == Players{1});
+  HeldFor(watch, 2.f, {1, 2000, false, 1});
   CHECK(watch.TakeQuiet() == Players{1});
 }
 
@@ -370,7 +370,8 @@ TEST_CASE("a scanner standing still 5 states a second, a lost one or two: its bu
   BubbleWatch watch;
   for (int tick = 0; tick < 1200; ++tick) {
     // A new state each 0.6 s: two in three lost.
-    const Heard heard{1, 1000 + static_cast<std::uint64_t>(tick / 12)};
+    const Heard heard{1, 1000 + static_cast<std::uint64_t>(tick / 12), false,
+                      static_cast<std::uint8_t>(tick / 40)};
     CHECK(watch.Live(0.05f, {&heard, 1}) == Players{1});
   }
   CHECK(watch.TakeQuiet().empty());
@@ -394,20 +395,42 @@ TEST_CASE("a pause menu and a hitch of ours end no bubble; a V dead or away has 
   CHECK(watch.Live(0.05f, std::vector<Heard>{{1, 1002}}) == Players{1});
 }
 
-TEST_CASE("a bubble its game never ends is over after a minute and a half") {
+TEST_CASE("a scan goes on as long as its game says so, and 5 s more at most") {
+  // Four minutes of scanning, its sign of life every 2 s: held all along.
   BubbleWatch watch;
-  float held = 0.f;
   std::uint64_t at = 1000;
-  for (float t = 0.f; t < 200.f; t += 0.1f) {
-    const Heard heard{1, ++at}; // heard all along
-    if (!watch.Live(0.1f, {&heard, 1}).empty())
-      held += 0.1f;
+  std::uint8_t beat = 250; // (it goes round)
+  for (int tick = 0; tick < 4800; ++tick) {
+    if (tick % 40 == 0)
+      ++beat;
+    const Heard heard{1, ++at, false, beat};
+    CHECK(watch.Live(0.05f, {&heard, 1}) == Players{1});
   }
-  CHECK(held == doctest::Approx(BubbleWatch::kMostSeconds).epsilon(0.01));
-  CHECK(watch.TakeTooLong() == Players{1});
-  CHECK(watch.TakeTooLong().empty());
+  CHECK(watch.TakeUnsaid().empty());
+  // Its end never told, its V heard all along: 5 s, and we are free.
+  ++beat; // the last one
+  float held = 0.f;
+  for (float t = 0.f; t < 20.f; t += 0.05f) {
+    const Heard heard{1, ++at, false, beat};
+    if (!watch.Live(0.05f, {&heard, 1}).empty())
+      held += 0.05f;
+  }
+  CHECK(held > 4.9f);
+  CHECK(held < 5.1f);
+  CHECK(watch.TakeUnsaid() == Players{1});
+  CHECK(watch.TakeUnsaid().empty());
   CHECK(watch.TakeQuiet().empty());
-  // It ends at last: its next one is as good as any.
-  CHECK(watch.Live(0.1f, {}).empty());
-  CHECK(watch.Live(0.1f, std::vector<Heard>{{1, ++at}}) == Players{1});
+  // Said again after all (its game hung in between): it holds again.
+  const Heard again{1, ++at, false, ++beat};
+  CHECK(watch.Live(0.05f, {&again, 1}) == Players{1});
+}
+
+TEST_CASE("one sign of life late or two: the scan holds") {
+  BubbleWatch watch;
+  std::uint64_t at = 1000;
+  for (int tick = 0; tick < 1200; ++tick) {
+    // One each 4 s, not 2.
+    const Heard heard{1, ++at, false, static_cast<std::uint8_t>(tick / 80)};
+    CHECK(watch.Live(0.05f, {&heard, 1}) == Players{1});
+  }
 }

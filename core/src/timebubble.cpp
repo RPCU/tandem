@@ -167,25 +167,29 @@ std::vector<proto::PlayerId> BubbleWatch::Live(float step, std::span<const Heard
   });
   std::vector<proto::PlayerId> live;
   for (const auto &heard : owners) {
-    const auto [it, added] = m_owners.try_emplace(heard.player, Owner{.newestUs = heard.newestUs});
+    const auto [it, added] =
+        m_owners.try_emplace(heard.player, Owner{.newestUs = heard.newestUs, .beat = heard.beat});
     auto &owner = it->second;
-    if (!added && owner.newestUs == heard.newestUs) {
-      owner.quiet += step;
-    } else {
+    if (added || owner.newestUs != heard.newestUs) {
       owner.newestUs = heard.newestUs;
       owner.quiet = 0.f;
-      owner.given = false;
+      owner.quietSaid = false;
+    } else {
+      owner.quiet += step;
     }
-    owner.on += step;
-    if (owner.on > kMostSeconds) {
-      // (Heard or not, it stays off until it ends.)
-      if (!owner.tooLong)
-        m_tooLong.push_back(heard.player);
-      owner.tooLong = true;
-    } else if (owner.quiet > kQuietSeconds) {
-      if (!owner.given)
+    if (added || owner.beat != heard.beat) {
+      owner.beat = heard.beat;
+      owner.unsaid = 0.f;
+      owner.unsaidSaid = false;
+    } else {
+      owner.unsaid += step;
+    }
+    if (owner.quiet > kQuietSeconds) {
+      if (!std::exchange(owner.quietSaid, true))
         m_quiet.push_back(heard.player);
-      owner.given = true;
+    } else if (owner.unsaid > kUnsaidSeconds) {
+      if (!std::exchange(owner.unsaidSaid, true))
+        m_unsaid.push_back(heard.player);
     } else if (!heard.away) {
       live.push_back(heard.player);
     }
@@ -194,11 +198,11 @@ std::vector<proto::PlayerId> BubbleWatch::Live(float step, std::span<const Heard
 }
 
 std::vector<proto::PlayerId> BubbleWatch::TakeQuiet() { return std::exchange(m_quiet, {}); }
-std::vector<proto::PlayerId> BubbleWatch::TakeTooLong() { return std::exchange(m_tooLong, {}); }
+std::vector<proto::PlayerId> BubbleWatch::TakeUnsaid() { return std::exchange(m_unsaid, {}); }
 
 void BubbleWatch::Clear() {
   m_owners.clear();
   m_quiet.clear();
-  m_tooLong.clear();
+  m_unsaid.clear();
 }
 } // namespace tandem::sync

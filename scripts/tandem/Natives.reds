@@ -598,10 +598,11 @@ public native class TandemNative extends IScriptable {
   // The Vs of `owners` whose bubble still holds: their game heard within a
   // second (core's BubbleWatch; `step`: real seconds since the last ask,
   // `away`: that V dead, downed or in another world); those given up since
-  // the last call, nothing heard, or on for too long.
+  // the last call: nothing heard of their V, or no sign of life of their slow
+  // motion (its end never said).
   public static native func TimeLive(step: Float, owners: array<Uint32>, away: array<Bool>) -> array<Uint32>
   public static native func TimeGoneQuiet() -> array<Uint32>
-  public static native func TimeTooLong() -> array<Uint32>
+  public static native func TimeUnsaid() -> array<Uint32>
   // How the others' bubbles slow us (core's TimeBubbles::SlowFor).
   public static native func TimeSlowing(player: Uint32, own: Float, position: Vector4, owners: array<Uint32>, abilities: array<Int32>, scales: array<Float>, ownerPositions: array<Vector4>, inside: Bool, mounted: Bool, apart: Bool, worldKept: Bool) -> TandemSlowing
   public static native func IsTimeHostFull() -> Bool
