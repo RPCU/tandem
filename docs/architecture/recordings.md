@@ -354,11 +354,16 @@ no more than the car's own change; no put without a cause (first drawn, a
 second not drawn, a second's silence); how far in the past, and how far off
 the driver's own path.
 
-- **The library** (rides: 2026-12-23, two games on one machine; 420 kB with
+- **The library** (rides: 2026-12-23, two games on one machine; 510 kB with
   the people below): `normal`,
   `stalls` (15 of the driver's game: 190, 330 and 630 ms), `slow-motion`,
   `wall`, `stop-and-go`, `get-in`; two joined of real pieces, never seen
-  whole: `out-and-in`, `driven-elsewhere`. Drawn as before 0.4.1, `normal`
+  whole: `out-and-in`, `driven-elsewhere`. Of the ride of
+  2026-12-24 (round-1, limits set before it, all met): `process-stopped` (the
+  driver's whole game, net thread too, for 1 s), `pause-menu` (every game
+  stopped 10 s at 23 m/s), `slow-over-20` (22 to 25 m/s in the passenger's
+  slow motion at 0.2); replayed within 4 mm, 5 cm and 22 cm of what the game
+  drew. Drawn as before 0.4.1, `normal`
   changes speed by 14 m/s in a frame and `stalls` by 312; as now, 0.27 and
   0.90.
 - **As the game drew it**: a replay of a whole record of that evening is

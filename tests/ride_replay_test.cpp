@@ -124,6 +124,32 @@ TEST_CASE("a real ride: a hard stop at a wall") {
   CHECK(seen.worstOff < kOneStepM);
 }
 
+// Three moments of one ride with its limits set before it (F1 and L3, two
+// games on 2026-12-24): no frame over 1.5 m/s off the one before, never put
+// after the first, back on its car within seconds (worstCalmOff). In game:
+// 0.98 m/s at most over its five minutes, no put.
+TEST_CASE("a real ride: the driver's whole game stopped for a second") {
+  // Its net thread too, so nothing said the freeze: driven on as a loss.
+  const auto seen = Judge("process-stopped");
+  CHECK(seen.puts == 1);
+  CHECK(seen.worstCalmOff < 0.5f);
+  CHECK(seen.worstOff < 15.f);
+}
+
+TEST_CASE("a real ride: the driver's pause menu stops every game for 10 s") {
+  const auto seen = Judge("pause-menu");
+  CHECK(seen.puts == 1);
+  CHECK(seen.worstOff < 1.5f);
+}
+
+TEST_CASE("a real ride: over 20 m/s in the passenger's own slow motion") {
+  // At a fifth: past the engine's 100 m/s as that world counts it.
+  const auto seen = Judge("slow-over-20");
+  CHECK(seen.puts == 1);
+  CHECK(seen.worstCalmOff < kOneStepM);
+  CHECK(seen.worstOff < 6.5f); // the driver's game stalled 446 ms at 17 m/s
+}
+
 TEST_CASE("a real ride: stop and go") {
   const auto seen = Judge("stop-and-go");
   CHECK(seen.puts == 1);
@@ -206,8 +232,9 @@ TEST_CASE("made up: a slow car's states lost while it drives on") {
 }
 
 TEST_CASE("every ride moment kept is judged by a case above or in walk_replay_test.cpp") {
-  std::vector<std::string> judged{"driven-elsewhere", "get-in", "normal",      "out-and-in",
-                                  "slow-motion",      "stalls", "stop-and-go", "wall"};
+  std::vector<std::string> judged{
+      "driven-elsewhere", "get-in",       "normal", "out-and-in",  "pause-menu", "process-stopped",
+      "slow-motion",      "slow-over-20", "stalls", "stop-and-go", "wall"};
   for (const char *walked : {"fight-run", "put-7m", "street", "v-few-steps", "walk"})
     judged.push_back(walked);
   std::ranges::sort(judged);
