@@ -1126,6 +1126,12 @@ void Runtime::PushRemoteVehicle(const proto::VehicleState &vehicle) {
               vehicle.player, vehicle.seq);
 }
 
+std::optional<proto::Vec3> Runtime::SaidVehicleVelocity(proto::PlayerId player) {
+  std::unique_lock lock(m_tracksLock);
+  const auto car = m_vehicles.find(player);
+  return car == m_vehicles.end() ? std::nullopt : car->second.SaidVelocity();
+}
+
 sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {
   // The frame's moment, not our clock read now (FrameUs).
   const auto localUs = FrameUs();

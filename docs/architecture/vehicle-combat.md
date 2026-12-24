@@ -349,9 +349,10 @@ whether time is slowed and whether our V rides so.
   game the owner's own); a plain exit (an unmount, a step out of a car
   still rolling) is said as a `VehicleExit` of kind `Normal` before the
   `Seat`, its puppet getting out its own way. The others keep their copy
-  following (`kExitRolling`) instead of parking it, until its stream says
-  it rests (`RemoteVehicleSpeed`: the copy may stand or be put while the
-  car rolls), its driver says a seat in a car since it got out
+  following (`kExitRolling`) instead of parking it, until its newest state
+  says it rests (`RemoteVehicleSpeed`, `VehicleTrack::SaidVelocity`: not
+  the copy's speed, which stands in a silence or a freeze while the car
+  rolls; a silence ends it by the clauses after), its driver says a seat in a car since it got out
   (`RemoteSeatChanges`: its puppet still sits in the car on the tick the
   exit is read, the wheels running before the seats) or is gone, our V or
   a partner takes the wheel, or its body streams out (cases:

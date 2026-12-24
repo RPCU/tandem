@@ -23,6 +23,22 @@ proto::VehicleState At(std::uint32_t seq, std::uint64_t timeUs, float x, float v
 }
 } // namespace
 
+TEST_CASE("a car's newest state says its speed while the copy waits (a rolling car's end)") {
+  sync::VehicleTrack track;
+  CHECK_FALSE(track.SaidVelocity().has_value());
+  track.Push(At(1, 1'000'000, 0.f, 8.f));
+  track.Push(At(2, 1'100'000, 0.8f, 8.f));
+  // No state for 10 s (states lost, the driver's game frozen): the copy
+  // eases to a stand; the stream still says 8 m/s.
+  sync::VehicleView view;
+  for (std::uint64_t us = 1'100'000; us <= 11'100'000; us += 33'000)
+    view = track.At(us, 0.033f);
+  CHECK(view.valid);
+  CHECK(std::abs(view.velocity.x) < 0.5f);
+  REQUIRE(track.SaidVelocity().has_value());
+  CHECK(track.SaidVelocity()->x == doctest::Approx(8.f));
+}
+
 TEST_CASE("a car's draw says what it drew from (the ride record)") {
   using Branch = sync::VehicleTrack::Branch;
   sync::VehicleTrack track;

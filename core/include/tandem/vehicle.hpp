@@ -205,6 +205,11 @@ public:
     return view;
   }
   bool Empty() const { return m_samples.empty(); }
+  // The newest state's own velocity: its car's, not the copy's (which may
+  // wait for it, eased to a stand in a silence).
+  std::optional<proto::Vec3> SaidVelocity() const {
+    return m_samples.empty() ? std::nullopt : std::optional(m_samples.back().velocity);
+  }
   // (tests) Drawn as before 0.4.1: the orientation slerped between the two
   // states, on at full speed 500 ms past the newest, a correction faded
   // exponentially (Fade): a drive measured both ways

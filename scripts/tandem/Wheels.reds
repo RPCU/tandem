@@ -1321,7 +1321,7 @@ public class TandemWheelsSync {
 
   // A car its driver left rolling, followed on: its body here (not streamed
   // out), its time not over, not at rest once its first half second is (by
-  // its stream's word, RemoteVehicleSpeed: the copy may stand or be put
+  // its newest state, RemoteVehicleSpeed: the copy stands in a silence
   // while the car rolls), its driver still in the session and on foot (a
   // seat in a car said since it got out, this one or another: its one
   // stream is that car's; its own seat is still the car until the tick's

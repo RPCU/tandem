@@ -21,7 +21,7 @@ public abstract class VmStubsRolls {
     return vehicle;
   }
 
-  // The speed the player's stream says (tenths of m/s; negative: none).
+  // The speed the player's newest state says (tenths of m/s; negative: none).
   public static func TandemNative_RemoteVehicleSpeed(player: Uint32) -> Float {
     let tenths = TandemVmGetInt("streamSpeedDm");
     return tenths < 0 ? -1.0 : Cast<Float>(tenths) / 10.0;

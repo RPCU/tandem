@@ -1162,12 +1162,11 @@ struct TandemNative : Red::IScriptable {
     return {q.i, q.j, q.k, q.r};
   }
 
-  // The speed its stream says now (the states', not the copy's: a copy may
-  // stand or be put while its car rolls); -1 when there is none.
+  // The speed its newest state says (its car's, not the copy's: a copy may
+  // stand or wait while its car rolls); -1 when there is none.
   static float RemoteVehicleSpeed(std::uint32_t player) {
-    const auto view = Runtime::Get().VehicleOf(player);
-    const auto &v = view.velocity;
-    return view.valid ? std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z) : -1.f;
+    const auto said = Runtime::Get().SaidVehicleVelocity(player);
+    return said ? std::sqrt(said->x * said->x + said->y * said->y + said->z * said->z) : -1.f;
   }
 
   // Our V's ride (scripts/tandem/Transit.reds): proto::TransitKind (0 none,
