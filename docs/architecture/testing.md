@@ -1311,6 +1311,36 @@ trace-replay`): a change to core that alters what a recorded session
    machine (a record id is its name's CRC-32 and length): `record-names.py
 tweakdb` does for the mock's, the simulator's and the scenarios'.
 
+### Seeing a ride
+
+`tools/ride-view.sh RIDE.csv --video OUT.mp4` (`task ride:view -- …`,
+`tools/ride-view/view.cpp`) draws a replayed ride as its passenger sees it
+(`--view partner`: from behind the car, a camera of its own), at any frame
+rate (`--fps`), with the numbers under the picture: a person judges the
+smoothness without the game. `--beside A.csv B.csv`: two rides, or one ride
+drawn two ways, side by side in time. Without `--video` or `--picture
+OUT.ppm@S`: the numbers alone, for a script.
+
+- **The CSV**: a row per frame the game drew; `host_us` (when), `moment_us`
+  (the moment drawn, on the same clock), `step_s` (the engine's own step),
+  `x y z qi qj qk qr` (the car as drawn), `true_x true_y true_z` (the
+  driver's car at that moment), `put` (1: placed at once, not moved);
+  metres. Optional `cam_x cam_y cam_z cam_qi cam_qj cam_qk cam_qr`: the
+  camera, else it sits in the passenger's seat.
+- **Judder** (mm): how far a frame moved off what the median velocity of the
+  nine frames around it, times its own step, says. **Jerk** (m/s³): the
+  second difference of the frames' velocities over the step squared.
+  **Lag** (ms): `host_us - moment_us`. **Cabin against the eye** (mm):
+  `--camera-late N`, a camera that keeps its car's place of N frames ago.
+- **Each picture is the last frame drawn by then**, held as a screen holds
+  it, never one in between: 120 fps shows a 30 fps ride as it was.
+- **Test** (`tests/ride_view.sh`, ctest `ride-view`): a ride drawn for its
+  frames' moments has none; the same stamped at the draw's call (0 to 8 ms
+  off, the partner's car shaking) has 83 mm at 12 m/s.
+- **Not shown**: the engine's own smoothing, blur and physics, the bodies'
+  animation, sound. A row without a real orientation (a recording that kept
+  positions only) turns and leans as its writer guessed.
+
 ### What the game runs caught
 
 The in-game sweeps b29 to b33 and the test loop of 2026-12-05 (PRs #382 to

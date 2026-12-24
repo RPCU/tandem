@@ -15,6 +15,8 @@ add_test(NAME peer-interact COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/peer_interact.s
 add_test(NAME peer-regions COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/peer_regions.sh" $<TARGET_FILE:tandem-peer>)
 add_test(NAME peer-street COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/peer_street.sh" $<TARGET_FILE:tandem-peer>)
 add_test(NAME peer-wheels COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/peer_wheels.sh" $<TARGET_FILE:tandem-peer>)
+add_executable(ride-view "${CMAKE_SOURCE_DIR}/tools/ride-view/view.cpp")
+add_test(NAME ride-view COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/ride_view.sh" $<TARGET_FILE:ride-view>)
 
 # Sessions through a real relay process (built from relay/ with Go).
 find_program(GO_EXECUTABLE go)
