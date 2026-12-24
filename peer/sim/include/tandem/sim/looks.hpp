@@ -7,7 +7,9 @@
 
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -25,9 +27,27 @@ std::filesystem::path LookKeysFile(const std::filesystem::path &dir, proto::Body
 // Empty when the file is missing or unreadable.
 std::vector<proto::AppearanceKey> LoadLookKeys(const std::filesystem::path &file);
 
+// A part of a V's look by name: its appearance resource and the appearance
+// in it, as the character creator's options name them.
+struct LookPart {
+  std::string_view resource;
+  std::string_view appearance;
+};
+// A V of each body as the game's own character creator starts one (its corpo
+// preset, on Phantom Liberty): the parts tandem sends of a V, in the names
+// ArchiveXL, which every tandem game has, gives the eyes, lashes and brows.
+// (How they were read: research appearance.md.) The two share no part.
+std::span<const LookPart> StockLook(proto::Body body);
+proto::AppearanceKey KeyOf(const LookPart &part);
+// The body keys a mock V of `body` wears: a real V's of that body when one
+// was heard, else the stock look's. With a directory of the caller's own
+// (`option`) that has none: none (a stand-in body, asked for on purpose).
+// Never the other body's.
+std::vector<proto::AppearanceKey> LookKeysOf(const std::string &option, proto::Body body);
+
 // The body to wear when none is asked for: male when male.keys holds a real
 // V's keys, else female when female.keys does, else none (the caller's own
-// default; the game then puts a stand-in body on the puppet).
+// default).
 std::optional<proto::Body> SavedBody(const std::filesystem::path &dir);
 
 // A look of our own: a real V body of ours when its keys are known (else

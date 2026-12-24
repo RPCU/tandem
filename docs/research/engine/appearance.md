@@ -238,3 +238,34 @@ tandem puppet]
   - the wraiths' monowire is one file for both, and barghest's holstered
     gorilla arms (a man's) are named as the drawn ones: their holder's own
     arms stay on under the item's.
+
+### 13.500 The character creator's options, read offline: what a look's keys are, for each body (2026-12-24, 2.51 archives and the exe read, not run)
+
+- **Where**: `base\gameplay\gui\fullscreen\main_menu\{female,male}_cco.inkcharcustomization`,
+  with Phantom Liberty `ep1\gameplay\gui\fullscreen\main_menu\{female,male}_cco_ep1.inkcharcustomization`
+  (`gameuiCharacterCustomizationInfoResource`): groups of option names
+  (`headGroups`, `bodyGroups`, `armsGroups`), the options (resource `.app`
+  and the appearances in it), `perspectiveInfo`; the three starts in
+  `ui_character_presets\ui_preset_{female,male}_{corpo,street,nomad}.charcustpreset`
+  (option, active, index). A look key is the FNV-1a 64 of an option's `.app`
+  path and of the chosen appearance's name: all 15 keys recorded from a real
+  man's V are found so. [2.51-offline]
+- **ArchiveXL renames three of them**: its `PlayerCustomization{Eyes,Lashes,Brows}Fix.xl`
+  give eyes, lashes and brows an `archive_xl\…\{he,hel,heb}_000_{pwa,pma}__basehead….app`
+  of each body. A key of them names nothing in a game without ArchiveXL
+  (a release brings it). [2.51-offline]
+- **A woman's arms**: her options have no group `holstered_default` (a man's
+  do) but `holstered_default_tpp` and `_fpp`, which `perspectiveInfo` maps it
+  to; the arms getter (`0x1430D13B0`, its lookup `0x1430D1C40`) goes through
+  that map with the third-person flag, so the name tandem asks for gives
+  both bodies their arms. [2.51-offline]
+- **She alone** has `lifted_feet` and `flat_feet`: `l0_000_base__full.app`,
+  whose part is the whole body's entity once more, and the bare flat feet
+  (`l0_000_pwa_base__cs_flat`). tandem sends both; the game's own feet
+  controller shows one at a time. That a puppet shows no foot too many is
+  [unverified] (`partner-woman`).
+- **Not in the keys**: the face's shape (`eyes`, `nose`, `mouth`, `jaw`,
+  `ear`), `breast` and long nails are `gameuiMorphInfo`, morph targets, not
+  appearances: the getters add an appearance alone per key. A partner's face
+  has the default shape. [2.51-offline: the options' classes; not looked at
+  in game]

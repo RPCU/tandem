@@ -346,6 +346,7 @@ found through this table, each number once.
 | 13.492 | A workspot can put a status effect on who enters it (`statusEffectID`): 27 lay down the dead with `WorkspotStatus.Death`, a puppet in one lost its clothes, head and arms | `npcs.md` |
 | 13.496 | How many of V's lines have a lipsync clip (2026-12-24, 2.51's archives read with `tools/archive`: every scene, the English lipmap and sets; not run) | `story.md` |
 | 13.499 | A held arm cyberware's meshes are on the holder's own component list, told from its look's by name | `appearance.md` |
+| 13.500 | The character creator's options offline (`female_cco`, `male_cco`): which parts tandem's look keys are, a woman's and a man's, and how they differ | `appearance.md` |
 
 ## Top traps (one line each)
 
