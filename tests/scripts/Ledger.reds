@@ -214,6 +214,72 @@ public class TandemVmTestLedger {
     TandemVmAssert(IsDefined(npcs), "set up");
   }
 
+  // A quest's NPC out of the way that a scene of ours plays: seen while it
+  // lasts when no copy of a partner's stands in for it, not for a bark, nor
+  // beside such a copy, nor in a fight; out of the way again after.
+  public static func TestItsPartIsPlayed() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("a hiding", 1);
+    TandemVmSetInt("a copy stands in", 0);
+    let system = VmTandemSystem.Register();
+    let visibility = system.Visibility();
+    visibility.Start(GetGameInstance());
+    let body = TandemVmTestLedger.Ganger(9981ul, 60.0);
+    TandemVisibility.Absent(GetGameInstance(), body, true);
+    TandemVmSet("scenes", new VmScenes());
+    visibility.VmTestAgain(10.0);
+    visibility.VmTestAgain(16.0);
+    TandemVmAssert(visibility.IsAbsent(body), "no quest's: unseen in its scene");
+    TandemVmSet("scenes", null);
+    visibility.VmTestAgain(18.0);
+    body.vmQuest = true;
+    TandemVmSet("scenes", new VmScenes());
+    visibility.VmTestAgain(20.0);
+    visibility.VmTestAgain(23.0);
+    TandemVmAssert(visibility.IsAbsent(body), "a bark's length: unseen");
+    TandemVmSetInt("a copy stands in", 1);
+    visibility.VmTestAgain(26.0);
+    TandemVmAssert(visibility.IsAbsent(body), "a copy plays it there: unseen");
+    TandemVmSetInt("a copy stands in", 0);
+    TandemVmTestLedger.State(body, gamedataNPCHighLevelState.Combat);
+    visibility.VmTestAgain(28.0);
+    TandemVmAssert(visibility.IsAbsent(body), "in a fight: unseen");
+    TandemVmTestLedger.State(body, gamedataNPCHighLevelState.Relaxed);
+    visibility.VmTestAgain(30.0);
+    TandemVmAssert(!visibility.IsAbsent(body), "nobody else plays it: seen");
+    TandemVmEqualInt(TandemVmGetInt("frozen:9981"), 0, "its time runs");
+    visibility.VmTestAgain(32.0);
+    TandemVmAssert(!visibility.IsAbsent(body), "to the end of its scene");
+    TandemVmEqualInt(visibility.VmTestAbsentCount(), 1, "kept in mind");
+    TandemVmSet("scenes", null);
+    visibility.VmTestAgain(34.0);
+    TandemVmAssert(visibility.IsAbsent(body), "the scene over: out of the way again");
+    visibility.VmTestAgain(36.0);
+    TandemVmEqualInt(TandemVmGetInt("frozen:9981"), 1, "its time stopped again");
+    TandemVmSetInt("a hiding", 0);
+    TandemVmAssert(IsDefined(npcs), "set up");
+  }
+
+  // One a scene moves aside and that sinks meanwhile is put back up, there.
+  public static func TestASceneSinksOneHeldBack() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("a hiding", 1);
+    let visibility = VmTandemSystem.Register().Visibility();
+    visibility.Start(GetGameInstance());
+    let body = TandemVmTestLedger.Ganger(9991ul, 60.0);
+    TandemVmSetNative(body, "teleports", ToVariant(0));
+    TandemVisibility.Absent(GetGameInstance(), body, true);
+    TandemVmSet("scenes", new VmScenes());
+    TandemVmPlace(body, body.GetEntityID(), new Vector4(64.0, 0.0, -4.0, 1.0), 0.0);
+    visibility.VmTestAgain(1.0);
+    TandemVmEqualInt(VmLedgerTeleports.Of(body), 1, "put back up");
+    let at = body.GetWorldPosition();
+    TandemVmAssert(at.Z > -0.1 && at.X > 63.0, "where its scene has it");
+    TandemVmSet("scenes", null);
+    TandemVmSetInt("a hiding", 0);
+    TandemVmAssert(IsDefined(npcs), "set up");
+  }
+
   // Our V's car over one out of the way: no hit asked of the game (a crime,
   // a fright), as with one that is there.
   public static func TestACarOverOneOutOfTheWay() -> Void {
@@ -372,6 +438,16 @@ public func VmTestAbsentCount() -> Int32 {
 @wrapMethod(TandemProxies)
 public static func Pacify(npc: ref<ScriptedPuppet>) -> String {
   return TandemVmGetInt("a hiding") == 0 ? wrappedMethod(npc) : "";
+}
+
+@wrapMethod(TandemProxies)
+public static func Wake(npc: ref<ScriptedPuppet>) -> String {
+  return TandemVmGetInt("a hiding") == 0 ? wrappedMethod(npc) : "";
+}
+
+@wrapMethod(TandemNpcs)
+public static func StoodInFor(game: GameInstance, body: ref<ScriptedPuppet>) -> Bool {
+  return TandemVmGetInt("a copy stands in") != 0 || wrappedMethod(game, body);
 }
 
 // Every entity in a scene.
