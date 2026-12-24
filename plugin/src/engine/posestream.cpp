@@ -1475,8 +1475,10 @@ void PoseBehindRider(std::uint32_t player, bool holds, bool rider, bool mounted,
     mine->y.store(y, std::memory_order_relaxed);
     mine->z.store(z, std::memory_order_relaxed);
   }
-  if (!holds)
+  if (!holds) { // (here too: HoldOf runs for a drawn body alone)
     mine->over.store(false, std::memory_order_relaxed);
+    mine->waited.store(0.f, std::memory_order_relaxed);
+  }
   mine->rider.store(rider, std::memory_order_release);
   mine->holds.store(holds, std::memory_order_release);
   if (!mounted)
