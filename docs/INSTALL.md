@@ -372,8 +372,8 @@ What is shared, in short:
   shares again. The game closes the phone in combat and in scenes: hang up
   before or after. A partner who leaves is no longer linked.
 - **Down, not dead**: a V that would die while a partner is up goes down,
-  with no bleed-out; a partner revives it by holding the interact key on
-  it for 10 seconds. Down again within 5 minutes, it is out, and gets up
+  a partner revives it by holding the interact key on it for 10 seconds.
+  Nobody comes within 2 minutes (counted on your screen): it is out. Down again within 5 minutes, it is out, and gets up
   beside a partner once the fight is over. Only when every V is down at
   once does the host's game show the death screen.
 - **Travel**: when one player fast travels, the others are offered to
