@@ -62,6 +62,7 @@ DeathDecisions.EnterCondition b63eae75ed95 2.51
 DeathDecisionsWithResurrection.ToResurrect 2842130004db 2.51
 DefaultLoadingScreenLogicController.OnInitialize a716f24f0c3d 2.51
 DefaultLoadingScreenLogicController.SetLoadProgress 45b8d72db078 2.51
+DefaultTransition.IsTimeDilationActive f3467c876572 2.51
 DestructibleMasterDevice.OnPhysicalDestructionEvent dbd7cde28f7f 2.51
 DestructibleMasterLight.OnPhysicalDestructionEvent 1140c8cb1671 2.51
 DestructibleRoadSign.OnPhysicalDestructionEvent 9b1db5c44d4e 2.51
@@ -316,8 +317,6 @@ ThrowEvents.OnExit 413eb30a96e0 2.51
 ThrowableKnifeNPC.OnCollision 91fe454ca85a 2.51
 ThrowableKnifeNPC.OnShoot c57941a728d6 2.51
 ThrowableKnifeNPC.ReleaseKnife 511dd84b8e37 2.51
-TimeDilationFocusModeDecisions.EnterCondition 49cd2a382eb0 2.51
-TimeDilationFocusModeDecisions.ToTimeDilationReady fbc7f9cb8ecc 2.51
 TimeDilationHelper.SetTimeDilationWithProfile 13a9603baa38 2.51
 TimeskipGameController.Apply b9398005d787 2.51
 TimeskipGameController.Cancel d841f407e14a 2.51

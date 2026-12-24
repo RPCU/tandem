@@ -1346,9 +1346,9 @@ struct NetThread::Impl {
                   Story::Get().PushInbound(
                       {.kind = StoryInbound::Kind::Message, .message = e.message});
               } else if constexpr (std::is_same_v<E, events::RemoteTimeEffect>) {
-                log::Info("player {}: time abilities {:#x} (world speed {:.2f})", e.effect.player,
-                          e.effect.abilities, e.effect.scale);
-                runtime.PushRemoteTime(e.effect);
+                if (runtime.PushRemoteTime(e.effect))
+                  log::Info("player {}: time abilities {:#x} (world speed {:.2f})", e.effect.player,
+                            e.effect.abilities, e.effect.scale);
               } else if constexpr (std::is_same_v<E, events::RemoteElsewhere>) {
                 log::Info("player {}: place {} (flags {:#x}, body at {:.1f} {:.1f} {:.1f})",
                           e.state.player, static_cast<int>(e.state.place), e.state.flags,
@@ -1809,9 +1809,10 @@ struct NetThread::Impl {
         log::Info("our pause menu {}", *paused ? "opened: pausing everyone" : "closed");
       }
       if (auto time = runtime.TakeLocalTime()) {
+        if (!lastTime || lastTime->abilities != time->abilities || lastTime->scale != time->scale)
+          log::Info("our time abilities {:#x} (world speed {:.2f})", time->abilities, time->scale);
         lastTime = *time;
         endpoint->SetLocalTimeEffect(*time);
-        log::Info("our time abilities {:#x} (world speed {:.2f})", time->abilities, time->scale);
       }
       if (auto away = runtime.TakeLocalElsewhere()) {
         lastElsewhere = *away;

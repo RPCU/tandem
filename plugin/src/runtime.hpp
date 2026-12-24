@@ -575,11 +575,15 @@ public:
   // changes, 0: none yet).
   void SubmitLocalTime(const proto::TimeEffect &effect);
   std::optional<proto::TimeEffect> TakeLocalTime();
-  void PushRemoteTime(const proto::TimeEffect &effect);
+  // False when it only says that it goes on (its beat).
+  bool PushRemoteTime(const proto::TimeEffect &effect);
   std::map<proto::PlayerId, proto::TimeEffect> RemoteTimes(std::uint32_t &changes);
   // The NPCs slowed around the Vs in a Sandevistan. Game thread only (the
   // scripts that apply them).
   sync::TimeBubbles &Bubbles() { return m_bubbles; }
+  sync::BubbleWatch &Watch() { return m_bubbleWatch; }
+  // The stamp of a player's newest state here (0: none).
+  std::uint64_t NewestStateUs(proto::PlayerId player);
   // Other worlds (tandem/elsewhere.hpp): ours, game -> net (newest only);
   // the other players not in the city, net -> game (latest + a count of
   // changes, 0: none yet). The tracker of our V: game thread only.
@@ -1276,6 +1280,7 @@ private:
   std::map<proto::PlayerId, proto::TimeEffect> m_remoteTimes;          // m_lock
   std::uint32_t m_remoteTimeChanges{};                                 // m_lock
   sync::TimeBubbles m_bubbles;                                         // game thread
+  sync::BubbleWatch m_bubbleWatch;                                     // game thread
   elsewhere::Tracker m_away;                                           // game thread
   std::map<proto::Body, std::vector<proto::AppearanceKey>> m_standIns; // m_lock
   void NoteStandIn(const proto::Appearance &appearance);               // under m_lock

@@ -41,7 +41,13 @@
 //   slows time for our V (SetTimeDilationEffector, final.reds:307231: Reflex
 //   Tuner, Synaptic Accelerator, second chance; reasons learned from the
 //   wrap at the end): a bubble with their own factor, like the implants.
-// - A bubble slows the other Vs in it too, each on its own game (SlowSelf).
+// - A bubble slows the other Vs in it too, each on its own game (Slowed):
+//   that game's whole world, its V, its car and the street's cars it runs
+//   with it (SlowWorld), on foot as in a vehicle, the bubble's V beside it or
+//   not; its V alone when an ability of its own slows its world already. So
+//   who scans in a car slows the car, its driver and the traffic alike (the
+//   user, 2026-12-24: "like other"). It lasts while that V's game is heard
+//   (LiveOwners).
 // - Nothing of the game's own is changed (docs/research/coop-perks.md
 //   §5.1a): its checks see a dilation active for as long as single player.
 // - The host too keeps the game's own global dilation by default
@@ -99,6 +105,8 @@ public class TandemTime {
   // Our abilities as last sent (proto::kTime* bits) and their world speed.
   private let m_sentAbilities: Int32;
   private let m_sentScale: Float;
+  // ...and when (real time): said again while it is on.
+  private let m_sentAt: Float;
   // The speed a taken-back global dilation is kept at: 1.0, or just under if
   // the time system reads a dilation of exactly 1 as none (checked once).
   private let m_neutral: Float;
@@ -115,8 +123,11 @@ public class TandemTime {
   private let m_askedReasons: array<CName>;
   private let m_askedScales: array<Float>;
   private let m_effectors: array<CName>;
-  // Our V slowed by another V's bubble: on, by how much, and how (the
-  // player's own factor, or the per-entity dilation).
+  // Another V's bubble slows us: our whole world, by how much; or our V
+  // alone, by how much, and how (the player's own factor, or the per-entity
+  // dilation).
+  private let m_worldSet: Bool;
+  private let m_worldFactor: Float;
   private let m_selfSet: Bool;
   private let m_selfFactor: Float;
   private let m_selfEntity: Bool;
@@ -239,14 +250,35 @@ public class TandemTime {
 
   // ---- the frame ----
 
+  // Each tick; `runs`: our world plays in a session. When it does not (a
+  // loading screen, a fast travel, the session gone), nothing of another V's
+  // bubble stays on it.
+  public func Frame(runs: Bool) -> Void {
+    if runs {
+      this.Update();
+    } else {
+      this.Free("our world does not play");
+    }
+  }
+
+  // The scanner slows our world, ours or a partner's we stand by: to 3 %
+  // (2.51), which reads as a world that stands still (System.reds
+  // WatchStill), and is none.
+  public static func ScanSlows(game: GameInstance) -> Bool {
+    let times = GameInstance.GetTimeSystem(game);
+    return times.IsTimeDilationActive(n"focusMode") || times.IsTimeDilationActive(TandemTime.WorldReason());
+  }
+
   public func Update() -> Void {
     if !TandemNative.IsStarted() {
+      this.Free("no session");
       return;
     }
     let player = GetPlayer(this.m_game);
     let system = this.TandemSys();
     // Never behind the loading screen (TandemSystem.Tick checks it too).
     if !IsDefined(player) || !IsDefined(system) || system.You() == 0u || !system.IsPlaying() {
+      this.Free("our world does not play");
       return;
     }
     let times = GameInstance.GetTimeSystem(this.m_game);
@@ -270,8 +302,9 @@ public class TandemTime {
     this.PuppetEffects(system);
     let exact = TandemClock.RealSeconds(this.m_game);
     if TandemClock.Between(this.m_lastBubbles, exact) >= 0.05 {
+      let step = TandemClock.Between(this.m_lastBubbles, exact);
       this.m_lastBubbles = exact;
-      this.Bubbles(system, player);
+      this.Bubbles(system, player, step);
     }
     // Our world runs slower than the network (the host with time_host =
     // full), or faster (a ride's own skip, customFFTimeDilation at 10:
@@ -360,12 +393,24 @@ public class TandemTime {
       scale = MinF(scale, other);
     }
     if abilities == this.m_sentAbilities && AbsF(scale - this.m_sentScale) < 0.01 {
+      this.SayStillOn();
       return;
     }
     this.m_sentAbilities = abilities;
     this.m_sentScale = scale;
+    this.m_sentAt = this.RealNow();
     TandemNative.SendTimeEffect(abilities, scale);
     TandemNative.Log(s"time: our abilities \(abilities) (world speed \(scale))");
+  }
+
+  // Our slow motion goes on, as our time system says now: said every 2 s, or
+  // the others let its bubble go (core's BubbleWatch: an end never told).
+  private func SayStillOn() -> Void {
+    let now = this.RealNow();
+    if this.m_sentAbilities != 0 && now - this.m_sentAt >= 2.0 {
+      this.m_sentAt = now;
+      TandemNative.SendTimeEffect(this.m_sentAbilities, this.m_sentScale);
+    }
   }
 
   // The world speed of a slow motion no reason we know of explains (a
@@ -411,11 +456,13 @@ public class TandemTime {
   // menu's, a ride's skip, our V slowed by another V's bubble, a shop's
   // screen, the game's own while it hides its HUD): never another's to see.
   private func LocalSlow(times: ref<TimeSystem>) -> Bool {
-    let local = this.m_selfSet;
+    let local = this.IsSlowed();
     let kept = [n"meleeHit", n"meleeHitStrong", n"deflect", n"customFFTimeDilation", n"tandemBubble", n"timeDilation", n"TimeSkip", n"NetworkBreach",
       TweakDBInterface.GetCName(t"timeSystem.radialMenu.reason", n""), TweakDBInterface.GetCName(t"timeSystem.hubMenu.reason", n""),
       TweakDBInterface.GetCName(t"timeSystem.vehicleRadioMenu.reason", n""), TweakDBInterface.GetCName(t"timeSystem.nanoWireBreach.reason", n""),
       TweakDBInterface.GetCName(t"timeSystem.settings.reason", n"")];
+    // (Never shared back: two games would hold each other slowed for good.)
+    ArrayPush(kept, TandemTime.WorldReason());
     for reason in TandemTime.MenuReasons() {
       ArrayPush(kept, reason);
     }
@@ -669,41 +716,30 @@ public class TandemTime {
 
   // ---- the bubbles ----
 
-  private func Bubbles(system: ref<TandemSystem>, player: ref<GameObject>) -> Void {
-    let owners: array<Uint32>;
-    let scales: array<Float>;
-    let at: array<Vector4>;
-    // Every other bubble is a scanner's (for the partner's measure).
-    let scansOnly = true;
-    // Ours and the others' through the core's rule (TimeBubbleScale): the
-    // abilities that make a bubble, the scanner among them, the same on the
-    // host and on a guest. Ours is also our `own` below: a V scanning, or in
-    // a Sandevistan, is slowed by another V's bubble only by the ratio.
-    let own = TandemNative.TimeBubbleScale(this.m_sentAbilities, this.m_sentScale);
-    // A bubble is centred on what its V sees and acts on: its remote view
-    // while it has one (a camera's takeover, a car driven remotely:
-    // RemoteView.reds; remote-views.md), else its body.
-    let body = player.GetWorldPosition();
-    if own < 1.0 {
-      ArrayPush(owners, system.You());
-      ArrayPush(scales, own);
-      ArrayPush(at, TandemRemoteView.OurCentre(this.m_game, body));
+  // The other Vs with an ability on whose bubble still holds (core's
+  // BubbleWatch): not a dead or downed one's, nor one's in another world,
+  // nor one's whose game says nothing any more (crashed, hung, loading, its
+  // link lost), whose last word may be that it scans: nobody stays slowed
+  // for it. Those let go are said.
+  private func LiveOwners(step: Float) -> array<Uint32> {
+    let players = TandemNative.TimePlayers();
+    let away: array<Bool>;
+    for player in players {
+      ArrayPush(away, TandemNative.RemoteLife(player) != 0 || TandemElsewhere.IsElsewhere(this.m_game, player));
     }
-    for other in TandemNative.TimePlayers() {
-      let abilities = TandemNative.TimeAbilities(other);
-      let scale = TandemNative.TimeBubbleScale(abilities, TandemNative.TimeScale(other));
-      let spot = TandemRemoteView.CentreOf(other, TandemNative.RemotePosition(other));
-      if scale < 1.0 && spot.W != 0.0 {
-        if (abilities & 7) != 0 {
-          scansOnly = false;
-        }
-        ArrayPush(owners, other);
-        ArrayPush(scales, scale);
-        ArrayPush(at, spot);
-      }
+    let live = TandemNative.TimeLive(step, players, away);
+    for quiet in TandemNative.TimeGoneQuiet() {
+      TandemNative.Log(s"time: player \(quiet)'s bubble ended here: nothing heard of its V for a second");
     }
-    let ids: array<Uint32>;
-    let positions: array<Vector4>;
+    for unsaid in TandemNative.TimeUnsaid() {
+      TandemNative.Log(s"time: player \(unsaid)'s bubble ended here: no sign of it for 5 s, its end never said");
+    }
+    return live;
+  }
+
+  // Every shared NPC here, our own and the proxies of the others', and where
+  // it stands.
+  private func People(system: ref<TandemSystem>, out ids: array<Uint32>, out positions: array<Vector4>) -> Void {
     let npcs = system.NpcsSync();
     if IsDefined(npcs) {
       let shared = npcs.TimeIds();
@@ -730,6 +766,48 @@ public class TandemTime {
         i += 1;
       }
     }
+  }
+
+  private func Bubbles(system: ref<TandemSystem>, player: ref<GameObject>, step: Float) -> Void {
+    let owners: array<Uint32>;
+    let kinds: array<Int32>;
+    let scales: array<Float>;
+    let at: array<Vector4>;
+    // Every other bubble is a scanner's (for the partner's measure).
+    let scansOnly = true;
+    // Ours and the others' through the core's rule (TimeBubbleScale): the
+    // abilities that make a bubble, the scanner among them, the same on the
+    // host and on a guest. Ours is also our `own` below: a V scanning, or in
+    // a Sandevistan, is slowed by another V's bubble only by the ratio.
+    let own = TandemNative.TimeBubbleScale(this.m_sentAbilities, this.m_sentScale);
+    // A bubble is centred on what its V sees and acts on: its remote view
+    // while it has one (a camera's takeover, a car driven remotely:
+    // RemoteView.reds; remote-views.md), else its body.
+    let body = player.GetWorldPosition();
+    if own < 1.0 {
+      ArrayPush(owners, system.You());
+      ArrayPush(kinds, this.m_sentAbilities);
+      ArrayPush(scales, own);
+      ArrayPush(at, TandemRemoteView.OurCentre(this.m_game, body));
+    }
+    let live = this.LiveOwners(step);
+    for other in live {
+      let abilities = TandemNative.TimeAbilities(other);
+      let scale = TandemNative.TimeBubbleScale(abilities, TandemNative.TimeScale(other));
+      let spot = TandemRemoteView.CentreOf(other, TandemNative.RemotePosition(other));
+      if scale < 1.0 && spot.W != 0.0 {
+        if (abilities & 7) != 0 {
+          scansOnly = false;
+        }
+        ArrayPush(owners, other);
+        ArrayPush(kinds, abilities);
+        ArrayPush(scales, scale);
+        ArrayPush(at, spot);
+      }
+    }
+    let ids: array<Uint32>;
+    let positions: array<Vector4>;
+    this.People(system, ids, positions);
     let changes = TandemNative.UpdateTimeBubbles(owners, scales, at, ids, positions);
     // Said when an NPC's speed changed, and when a bubble came or went (one
     // with no NPC in it too: where it is centred is logged).
@@ -742,52 +820,148 @@ public class TandemTime {
     if ArraySize(changes) > 0 || came {
       this.ReportBubbles(owners, at, system.You());
     }
-    let by = TandemNative.TimeSlowedBy(system.You(), own, body, owners, scales, at, this.m_selfSet);
-    this.SlowSelf(player, TandemNative.TimePlayerFactor(system.You(), own, body, owners, scales, at, this.m_selfSet), scansOnly, by);
+    let slow = TandemNative.TimeSlowing(system.You(), own, body, owners, kinds, scales, at, this.IsSlowed(), VehicleComponent.IsMountedToVehicle(this.m_game, player), this.Apart(player), TandemNative.IsHost() && !TandemNative.IsTimeHostFull());
+    this.Slowed(player, slow, scansOnly);
   }
 
-  // Our V inside another V's bubble is slowed like the NPCs in it, unless
-  // its own ability keeps up (tandem/timebubble.hpp). Our game does it to
-  // our own V, with the player's own time factor (what Kerenzikov gives V,
-  // TimeSystem.SetTimeDilationOnLocalPlayerZero, final.reds:53870), eased
-  // in and out with Kerenzikov's curves. If the time system counts that as
-  // a dilation being active (it would bar our V's own Sandevistan, whose
-  // enter condition refuses under a foreign dilation, final.reds:523680),
-  // the per-entity dilation on V is used instead (checked once).
-  // Not slowed: a dead or downed V, a V in a vehicle (a car has no time of
-  // its own to slow with it), and a V in a remote view (the camera, turret or
-  // car it acts through has none either: RemoteView.reds).
-  // With an ability of its own (`own`: the scanner too), the factor is the
-  // ratio of the other's bubble to it (PlayerFactor), and it is the whole
-  // slow: the scanner and the Sandevistan exempt our V from their global
-  // dilation (SetIgnoreTimeDilationOnLocalPlayerZero(true), final.reds
-  // 522203-522207), so nothing multiplies it. Our reason, "tandemBubble",
-  // is never theirs: their state machines set and unset "focusMode" and
-  // "sandevistan" by name and never touch it, and it never bars them (the
-  // check below). A scanner profile that slows the player too
-  // (applyTimeDilationToPlayer) would put a second player factor next to
-  // ours: how the two combine is to read in game ("time report" logs what
-  // our V's speed reads).
-  private func SlowSelf(player: ref<GameObject>, factor: Float, scansOnly: Bool, by: Uint32) -> Void {
-    // Not slowed dead, in a vehicle or in a remote view (RemoteView.reds).
-    let remote = TandemRemoteView.Ours(this.m_game);
-    factor = TandemRemoteRules.SelfFactor(factor, player.IsDead() || VehicleComponent.IsMountedToVehicle(this.m_game, player), remote.on);
-    if !this.m_selfSet && factor >= 0.999 || this.m_selfSet && AbsF(factor - this.m_selfFactor) < 0.01 {
-      return;
+  // Our V is dead or downed, in a remote view (the camera, turret or car it
+  // acts through is where its time is: RemoteView.reds), in a scene (its
+  // lines and its clock are the story's, the same for all who hear it), in
+  // another world or on a fast travel: no other V's bubble slows us.
+  private func Apart(player: ref<GameObject>) -> Bool {
+    let system = this.TandemSys();
+    let revive = IsDefined(system) ? system.Revive() : null;
+    let tier = PlayerPuppet.GetSceneTier(player as PlayerPuppet);
+    return player.IsDead() || (IsDefined(revive) && revive.IsDown()) || TandemRemoteView.Ours(this.m_game).on || (tier >= 2 && tier <= 5) || TandemElsewhere.Inside(this.m_game) || TandemTravel.OnTrip(this.m_game);
+  }
+
+  public func IsSlowed() -> Bool {
+    return this.m_worldSet || this.m_selfSet;
+  }
+
+  // Our game's world is slowed by another V's bubble, by us (read from the
+  // state machine's hook below too).
+  public func SlowsWorld() -> Bool {
+    return this.m_worldSet;
+  }
+
+  // What the others' bubbles ask of our game now, done: our whole world, our
+  // V in it, or our V alone.
+  private func Slowed(player: ref<GameObject>, slow: TandemSlowing, scansOnly: Bool) -> Void {
+    let was = this.IsSlowed();
+    let on = slow.world < 0.999 || slow.ourV < 0.999;
+    if on {
+      this.NoteSlowed(was, slow.by, scansOnly);
     }
-    let times = GameInstance.GetTimeSystem(this.m_game);
-    if factor >= 0.999 {
-      this.FreeSelf();
+    this.SlowV(player, slow.ourV, scansOnly);
+    this.SlowWorld(slow.world, scansOnly);
+    if was && !on {
+      this.CountSlowed();
       TandemNative.Log(s"time: our V back to its own speed after \(this.m_lastSlowed) s");
-      return;
     }
-    if !this.m_selfSet {
+  }
+
+  private func NoteSlowed(was: Bool, by: Uint32, scansOnly: Bool) -> Void {
+    if !was {
       this.m_slowedSince = this.RealNow();
       this.m_slowedByScan = scansOnly;
       this.CueOn(by);
     } else if !scansOnly {
       this.m_slowedByScan = false;
     }
+  }
+
+  // Our game's world as slow as the bubble our V stands in, as the scanner's
+  // own state slows its game's (TimeDilationFocusModeEvents): the only way a
+  // car slows (vehicles have no time of their own: not TimeDilatable), ours
+  // with our V in it and the street's we run. The people we share follow
+  // their own bubbles (Apply); what the network moves here keeps the speed
+  // its own game gives it.
+  private func SlowWorld(factor: Float, scansOnly: Bool) -> Void {
+    if factor >= 0.999 {
+      this.FreeWorld();
+      return;
+    }
+    if this.m_worldSet && AbsF(factor - this.m_worldFactor) < 0.005 {
+      return;
+    }
+    let times = GameInstance.GetTimeSystem(this.m_game);
+    if !this.m_worldSet {
+      // Our V with it (a Sandevistan's end may leave it exempt).
+      times.SetIgnoreTimeDilationOnLocalPlayerZero(false);
+    }
+    this.m_worldSet = true;
+    this.m_worldFactor = factor;
+    times.SetTimeDilation(TandemTime.WorldReason(), factor, 999.0, scansOnly ? n"FocusModeEaseIn" : n"KereznikovDodgeEaseIn", n"None");
+    TandemNative.Log(s"time: our V slowed to \(factor), our world with it (in another V's bubble\(scansOnly ? ", a scanner's" : ""))");
+  }
+
+  private func FreeWorld() -> Void {
+    if !this.m_worldSet {
+      return;
+    }
+    this.m_worldSet = false;
+    this.m_worldFactor = 1.0;
+    // At once, as the scanner's own (its profile's easeOutCurve: None).
+    GameInstance.GetTimeSystem(this.m_game).UnsetTimeDilation(TandemTime.WorldReason(), n"None");
+  }
+
+  public static func WorldReason() -> CName {
+    return n"tandemWorld";
+  }
+
+  // Everything of another V's bubble off our game: the session or our world
+  // ends, or our world does not play (System.reds, each tick that does not
+  // Update). `why`: said when something was on.
+  public func Free(why: String) -> Void {
+    if !this.IsSlowed() {
+      return;
+    }
+    this.FreeWorld();
+    this.FreeV();
+    this.CountSlowed();
+    TandemNative.Log(s"time: our V back to its own speed (\(why))");
+  }
+
+  // How long we were slowed, and the cue off.
+  private func CountSlowed() -> Void {
+    let seconds = this.RealNow() - this.m_slowedSince;
+    this.m_lastSlowed = seconds;
+    this.m_slowedSeconds += seconds;
+    if this.m_slowedByScan {
+      this.m_slowedScanSeconds += seconds;
+    }
+    this.CueOff();
+  }
+
+  // Our V alone in another V's bubble: with an ability of its own on (`own`:
+  // the scanner too), which slows our world already, or on a host whose world
+  // is kept (time_host = bubble). Its factor is the ratio of the other's
+  // bubble to its own (PlayerFactor), and it is the whole slow: the scanner
+  // and the Sandevistan exempt our V from their global dilation
+  // (SetIgnoreTimeDilationOnLocalPlayerZero(true), final.reds
+  // 522203-522207), so nothing multiplies it. The player's own time factor
+  // (what Kerenzikov gives V, TimeSystem.SetTimeDilationOnLocalPlayerZero,
+  // final.reds:53870), eased in and out with Kerenzikov's curves. If the time
+  // system counts that as a dilation being active (it would bar our V's own
+  // Sandevistan, whose enter condition refuses under a foreign dilation,
+  // final.reds:523680), the per-entity dilation on V is used instead
+  // (checked once). Our reason, "tandemBubble", is never theirs: their state
+  // machines set and unset "focusMode" and "sandevistan" by name and never
+  // touch it. The scanner's profile slows the player too (0.1,
+  // applyTimeDilationToPlayer, 2.51): two who scan are on an equal footing,
+  // so ours is not on then.
+  // script logic: which of the engine's two ways slows our V is what the
+  // engine itself answers, asked once; the factor is core's (SlowFor).
+  private func SlowV(player: ref<GameObject>, factor: Float, scansOnly: Bool) -> Void {
+    if factor >= 0.999 {
+      this.FreeV();
+      return;
+    }
+    if this.m_selfSet && AbsF(factor - this.m_selfFactor) < 0.01 {
+      return;
+    }
+    let times = GameInstance.GetTimeSystem(this.m_game);
     if !this.m_selfEntity {
       times.SetTimeDilationOnLocalPlayerZero(n"tandemBubble", factor, 999.0, n"KereznikovDodgeEaseIn", n"KerenzikovEaseOut");
       if !this.m_selfChecked {
@@ -815,21 +989,12 @@ public class TandemTime {
     TandemNative.Log(s"time: our V slowed to \(factor) (in another V's bubble\(whose); own ability \(this.m_sentAbilities) at \(this.m_sentScale))");
   }
 
-  // Our V's own speed back: out of the bubble, and always when the session
-  // or the world ends. How long it was slowed.
-  private func FreeSelf() -> Void {
+  private func FreeV() -> Void {
     if !this.m_selfSet {
       return;
     }
-    let seconds = this.RealNow() - this.m_slowedSince;
-    this.m_lastSlowed = seconds;
-    this.m_slowedSeconds += seconds;
-    if this.m_slowedByScan {
-      this.m_slowedScanSeconds += seconds;
-    }
     this.m_selfSet = false;
     this.m_selfFactor = 1.0;
-    this.CueOff();
     if this.m_selfEntity {
       let body = GetPlayer(this.m_game);
       if IsDefined(body) && body.HasIndividualTimeDilation(n"tandemBubble") {
@@ -847,7 +1012,7 @@ public class TandemTime {
   // end, :44513-44514): its full-screen effect on our V and its enter
   // sound; the exit sound when we are free again. Subtle on purpose: being
   // slowed reads as "my partner's slow time", not as a fault. Only while the
-  // factor is under 1 (TimePlayerFactor): our own ability matching the
+  // factor is under 1 (TimeSlowing): our own ability matching the
   // bubble plays nothing. Our own Focus or Deadeye reload holding the same
   // effect keeps it: never started nor broken here then.
   public static func CueEffect() -> CName {
@@ -1166,10 +1331,7 @@ public class TandemTime {
   public func End() -> Void {
     TandemNative.ClearTimeBubbles();
     this.m_shots.End();
-    if this.m_selfSet {
-      this.FreeSelf();
-      TandemNative.Log("time: our V back to its own speed (the session ended)");
-    }
+    this.Free("the session ended");
     for applied in this.m_applied {
       this.Release(applied.id, n"None");
     }
@@ -1291,7 +1453,7 @@ public class TandemTime {
       TandemNative.Log(s"time: world speed here \(times.GetActiveTimeDilation()) (a dilation active: \(times.IsTimeDilationActive())), our abilities \(this.m_sentAbilities) (\(this.m_sentScale)), \(ArraySize(this.m_applied)) entities set, taken back \(ArraySize(this.m_taken)), neutral \(this.m_neutral), host full \(TandemNative.IsTimeHostFull())");
       let body = GetPlayer(this.m_game);
       if IsDefined(body) {
-        TandemNative.Log(s"time: our V reads \(body.GetTimeDilationValue()) (slowed by a bubble \(this.m_selfSet) to \(this.m_selfFactor), as an entity \(this.m_selfEntity); scanner \(times.IsTimeDilationActive(n"focusMode")), sandevistan \(times.IsTimeDilationActive(n"sandevistan")))");
+        TandemNative.Log(s"time: our V reads \(body.GetTimeDilationValue()) (slowed by a bubble, our world \(this.m_worldSet) to \(this.m_worldFactor), our V alone \(this.m_selfSet) to \(this.m_selfFactor), as an entity \(this.m_selfEntity); scanner \(times.IsTimeDilationActive(n"focusMode")), sandevistan \(times.IsTimeDilationActive(n"sandevistan")))");
       }
       TandemNative.Log(s"time: our scanner's bubbles: \(this.m_scans) for \(this.m_scanSeconds) s; our V slowed by the others' bubbles for \(this.m_slowedSeconds) s, \(this.m_slowedScanSeconds) s of it by a scanner's alone (this session)");
       for applied in this.m_applied {
@@ -1606,4 +1768,25 @@ private final func PauseGameState(enable: Bool) {
     this.GetSystemRequestsHandler().UnpauseGame();
     TandemNative.Log("time: a shard's popup would pause the shared world: unpaused, only the pause menu does");
   }
+}
+
+// Our game's own abilities in another V's bubble: the state machine starts a
+// Sandevistan, a Kerenzikov or the scanner's slow time only while no
+// dilation is on (SandevistanDecisions, KerenzikovDecisions,
+// TimeDilationFocusModeEvents.OnUpdate, final.reds (2.51):525797, 527603,
+// 530303: the question without a reason), and a finisher's and a melee
+// attack's short "deflect" (553270, 554085). Ours is not one of the game's:
+// that question answers as without it, the ability starts, and our world is
+// let go at the next look (Bubbles: never both). What asks the time system
+// itself still hears yes (time.md, "The others").
+// job thread safe: it reads our fields.
+@wrapMethod(DefaultTransition)
+protected final const func IsTimeDilationActive(const stateContext: ref<StateContext>, const scriptInterface: ref<StateGameScriptInterface>, timeDilationReason: CName) -> Bool {
+  if !IsNameValid(timeDilationReason) {
+    let time = TandemTime.Of(scriptInterface.GetGame());
+    if IsDefined(time) && time.SlowsWorld() {
+      return false;
+    }
+  }
+  return wrappedMethod(stateContext, scriptInterface, timeDilationReason);
 }

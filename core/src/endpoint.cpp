@@ -12,6 +12,7 @@
 #include "tandem/play.hpp"
 #include "tandem/presence.hpp"
 #include "tandem/progress.hpp"
+#include "tandem/timebubble.hpp"
 #include "tandem/traffic.hpp"
 
 #include <algorithm>
@@ -43,12 +44,12 @@ constexpr std::uint64_t kFenceUs = 2'000'000;
 constexpr std::uint64_t kShotAtPairUs = 250'000;
 
 // What a game says of its own time ability, made safe to act on: a speed in
-// 0.05..1 (a bubble never stops NPCs, nor speeds them up), 1 without a
+// kSlowest..1 (a bubble never stops NPCs, nor speeds them up), 1 without a
 // bubble ability.
 proto::TimeEffect Sanitized(proto::TimeEffect effect) {
   if (!std::isfinite(effect.scale) || (effect.abilities & proto::kTimeBubbleAbilities) == 0)
     effect.scale = 1.f;
-  effect.scale = std::clamp(effect.scale, 0.05f, 1.f);
+  effect.scale = std::clamp(effect.scale, sync::TimeBubbles::kSlowest, 1.f);
   return effect;
 }
 

@@ -242,6 +242,14 @@ public class TandemTravel {
     return IsDefined(local) && GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(local) && !VehicleComponent.IsMountedToVehicle(game, local);
   }
 
+  // A fast travel or a jump of ours is under way (its fade, its loading
+  // screen): it runs on the world's time.
+  public static func OnTrip(game: GameInstance) -> Bool {
+    let system = TandemSystem.Of(game);
+    let travel = IsDefined(system) ? system.Travel() : null;
+    return IsDefined(travel) && travel.m_trip;
+  }
+
   public static func PhoneLocked(game: GameInstance) -> Bool {
     let travel = GameInstance.GetScriptableSystemsContainer(game).Get(n"FastTravelSystem") as FastTravelSystem;
     return IsDefined(travel) && !travel.IsFastTravelEnabled() && Equals(travel.TandemLocks(), "PhoneCall_Restriction");

@@ -206,6 +206,14 @@ public native struct TandemTimeChange {
   native let factor: Float;
 }
 
+// How the others' time bubbles slow our game (Time.reds; 1: not): our whole
+// world, or our V alone; whose bubble (0: nobody's).
+public native struct TandemSlowing {
+  native let world: Float;
+  native let ourV: Float;
+  native let by: Uint32;
+}
+
 // A host NPC's animation state (NpcAnims.reds).
 public native struct TandemNpcAnim {
   native let npc: Uint32;
@@ -587,8 +595,16 @@ public native class TandemNative extends IScriptable {
   // the world speed to share as a bubble, else 1 (core's TimeBubbles::UnexplainedSlow).
   public static native func TimeUnexplainedSlow(global: Float, explained: Float, isLocal: Bool) -> Float
   public static native func TimeCoveredSlow(unexplained: Float, shared: Float) -> Float
-  public static native func TimePlayerFactor(player: Uint32, own: Float, position: Vector4, owners: array<Uint32>, scales: array<Float>, ownerPositions: array<Vector4>, inside: Bool) -> Float
-  public static native func TimeSlowedBy(player: Uint32, own: Float, position: Vector4, owners: array<Uint32>, scales: array<Float>, ownerPositions: array<Vector4>, inside: Bool) -> Uint32
+  // The Vs of `owners` whose bubble still holds: their game heard within a
+  // second (core's BubbleWatch; `step`: real seconds since the last ask,
+  // `away`: that V dead, downed or in another world); those given up since
+  // the last call: nothing heard of their V, or no sign of life of their slow
+  // motion (its end never said).
+  public static native func TimeLive(step: Float, owners: array<Uint32>, away: array<Bool>) -> array<Uint32>
+  public static native func TimeGoneQuiet() -> array<Uint32>
+  public static native func TimeUnsaid() -> array<Uint32>
+  // How the others' bubbles slow us (core's TimeBubbles::SlowFor).
+  public static native func TimeSlowing(player: Uint32, own: Float, position: Vector4, owners: array<Uint32>, abilities: array<Int32>, scales: array<Float>, ownerPositions: array<Vector4>, inside: Bool, mounted: Bool, apart: Bool, worldKept: Bool) -> TandemSlowing
   public static native func IsTimeHostFull() -> Bool
   public static native func SendSeat(vehicle: TweakDBID, seat: CName, owner: Uint32, hint: TandemRecordHint)
   public static native func SendVehicle(position: Vector4, orientation: Quaternion, velocity: Vector4)

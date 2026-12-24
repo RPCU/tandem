@@ -1436,13 +1436,19 @@ std::optional<proto::TimeEffect> Runtime::TakeLocalTime() {
   return std::exchange(m_localTime, std::nullopt);
 }
 
-void Runtime::PushRemoteTime(const proto::TimeEffect &effect) {
+bool Runtime::PushRemoteTime(const proto::TimeEffect &effect) {
   std::lock_guard _(m_lock);
-  if (effect.abilities == 0)
+  if (effect.abilities == 0) {
+    ++m_remoteTimeChanges;
     m_remoteTimes.erase(effect.player);
-  else
-    m_remoteTimes[effect.player] = effect;
-  ++m_remoteTimeChanges;
+    return true;
+  }
+  auto &had = m_remoteTimes[effect.player];
+  const bool changed = had.abilities != effect.abilities || had.scale != effect.scale;
+  had = effect;
+  if (changed)
+    ++m_remoteTimeChanges;
+  return changed;
 }
 
 std::map<proto::PlayerId, proto::TimeEffect> Runtime::RemoteTimes(std::uint32_t &changes) {
@@ -3076,6 +3082,12 @@ sync::View Runtime::ViewOf(proto::PlayerId player) {
   std::lock_guard _(m_tracksLock);
   const auto it = m_tracks.find(player);
   return it == m_tracks.end() ? sync::View{} : it->second.At(now);
+}
+
+std::uint64_t Runtime::NewestStateUs(proto::PlayerId player) {
+  std::lock_guard _(m_tracksLock);
+  const auto it = m_tracks.find(player);
+  return it == m_tracks.end() ? 0 : it->second.NewestUs();
 }
 
 std::optional<sync::TrackStats> Runtime::StatsOf(proto::PlayerId player) {
