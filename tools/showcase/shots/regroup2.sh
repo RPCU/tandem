@@ -1,4 +1,4 @@
-# Shot 11 retaken (the coordinator, 22:5x: Rook at an open view or an empty street, weapon away, the invitation readable 2 s, accepted; after the cut he lands facing Nova, she faces him, the recording holds 4 s more; evening; a still of Rook's start checked first). Before: Rook far off in the city; Nova offers everyone to join it, the game's notice on Rook's screen, Rook accepts, the travel's fade, and Rook lands beside Nova and turns to it; filmed from Rook's eyes
+# Shot 11 retaken (2026-12-24 15:5x: Nova strolls along the shops, turns to Rook within 1 s of the landing, both walk off together; before, 22:5x: Rook at an open view or an empty street, weapon away, the invitation readable 2 s, accepted; after the cut he lands facing Nova, she faces him, the recording holds 4 s more; evening; a still of Rook's start checked first). Before: Rook far off in the city; Nova offers everyone to join it, the game's notice on Rook's screen, Rook accepts, the travel's fade, and Rook lands beside Nova and turns to it; filmed from Rook's eyes
 # shellcheck shell=bash disable=SC2154,SC2034
 # needs two games
 # shellcheck source=/dev/null # (the shots' helpers, tools/showcase/shots/common.sh)
@@ -15,7 +15,14 @@ far=${FAR:-arasaka-park}
 far=${far//_/ }
 still_dir=${HP_STILLS:-}
 showcase_session
-at "$place"
+# Nova strolls along the lit shops (the call's way, call.sh: yaw + 180,
+# turned 45 degrees towards the shops) while Rook is away: the coordinator,
+# 15:5x, Nova stiff with its back turned on Rook's arrival in take 1.
+side=${REGROUP_SIDE:-1}
+yaw=$(spot "$place" | awk '{ print $4 }')
+face=$(awk -v y="$yaw" -v s="$side" 'BEGIN { print y + 180 + 45 * s }')
+way=$(awk -v y="$yaw" 'BEGIN { print y + 180 }')
+at "$(offset "$place" 0 0 "$face")"
 pat "$(offset "$far" 0 0)"
 holster=$(
   pilot_file holster <<P
@@ -53,9 +60,31 @@ $(ease right -0.45 -0.03 1.1)
 wait 0.4
 P
 )
+sx=$(awk -v s="$side" 'BEGIN { printf "%.2f", -0.2 * s }')
+half=$(awk -v x="$sx" 'BEGIN { printf "%.2f", x * 0.5 }')
+# Nova's stroll lasts until Rook lands: stopped then (SIGTERM: the pilot
+# lets go of the pad), and Nova turns to Rook at once.
+stroll=$(
+  pilot_file nova-stroll <<P
+limit 75
+stick left $half 0.12 0.5
+stick left $sx 0.22
+wait 1.5
+$(ease right "$(awk -v s="$side" 'BEGIN { print 0.2 * s }')" 0 1.2)
+wait 2.5
+$(ease right "$(awk -v s="$side" 'BEGIN { print -0.22 * s }')" 0.02 1.4)
+wait 3
+$(ease right "$(awk -v s="$side" 'BEGIN { print 0.16 * s }')" -0.02 1.2)
+wait 3
+$(ease right "$(awk -v s="$side" 'BEGIN { print -0.14 * s }')" 0 1.2)
+wait 60
+P
+)
 rec_start partner ours
 pilot_bg partner "$wander"
 wander_p=$!
+pilot_bg ours "$stroll"
+stroll_p=$!
 pause 2 # lead-in: Rook's street, alone, Rook walking and looking round
 cmd regroup offer
 expect 'travel: offered everyone to join us \(offer [0-9]+, reason 1\)' 10
@@ -64,51 +93,59 @@ pause 3 # the offer read on Rook's screen (the game's notice, with its binding):
 wait "$wander_p" || true
 pcmd regroup accept
 expect_partner 'travel: arrived next to Nova' 60
-expect_partner 'travel: screen restored' 10
-# Nova turns to Rook and Rook to Nova, as players look for each other on
-# landing; the recording holds 4 s on both facing.
+kill -TERM "$stroll_p" 2>/dev/null || true
+wait "$stroll_p" || true
 query ours position
 pquery theirs position
 read -r nx ny nz _ <<<"$ours"
 read -r tx ty tz _ <<<"$theirs"
-# Nobody a statue (the sixth cut's take: Nova stood still, its back to
-# Rook): each turns to the other by the stick (eased, proportional), Nova
-# walks in on a slight curve and glances aside, Rook steps in; two pilots,
-# two rhythms.
+# Both walk off together along the street, 30 m ahead of Nova.
+read -r wx wy <<<"$(awk -v x="$nx" -v y="$ny" -v w="$way" 'BEGIN { r = w * atan2(1, 1) / 45; printf "%.2f %.2f\n", x - 30 * sin(r), y + 30 * cos(r) }')"
 rz=$(awk -v z="$nz" 'BEGIN { print z + 1.6 }')
-face=$(
-  pilot_file nova-face <<P
-limit 12
-wait 0.3
-optional face $tx $ty $tz tolerance 8 timeout 2.5
-stick left 0.15 0.45
-wait 0.9
-stick left 0 0.22
-wait 0.5
+tz2=$(awk -v z="$tz" 'BEGIN { print z + 1.6 }')
+# Nova turns to Rook within a second of the landing (the pilot's face is
+# eased), a beat face to face, then turns up the street and walks; Rook
+# looks to Nova, steps in and follows a beat later: two rhythms.
+turn=$(
+  pilot_file nova-turn <<P
+limit 15
+optional face $tx $ty $tz2 tolerance 8 timeout 1.5
+wait 1.2
+$(ease right "$(awk -v s="$side" 'BEGIN { print 0.1 * s }')" 0.03 0.6)
+optional face $wx $wy $rz tolerance 10 timeout 1.6
+stick left 0 0.15 0.4
+stick left 0 0.3
+wait 4
+stick left 0 0.15 0.3
 stick left 0 0
-$(ease right 0.3 0.04 0.8)
-wait 0.7
-optional face $tx $ty $tz tolerance 6 timeout 2
-wait 1
 P
 )
 look=$(
   pilot_file rook-look <<P
-limit 12
-optional face $nx $ny $rz tolerance 5 timeout 2.5
-stick left -0.1 0.35 0.7
+limit 15
+optional face $nx $ny $rz tolerance 6 timeout 1.8
+stick left 0 0.2 0.5
 stick left 0 0
-wait 0.6
-$(ease right -0.22 0.03 0.8)
-wait 0.5
-optional face $nx $ny $rz tolerance 5 timeout 2
-wait 1.5
+wait 0.9
+optional face $wx $wy $rz tolerance 10 timeout 1.8
+stick left 0 0.15 0.4
+stick left 0 0.32
+wait 4
+stick left 0 0.15 0.3
+stick left 0 0
 P
 )
-pause 7 # both turned (2 s), then 4 s and more on both facing
+pilot_bg ours "$turn"
+turn_p=$!
+expect_partner 'travel: screen restored' 10
+pilot_bg partner "$look"
+look_p=$!
+wait "$turn_p" || true
+wait "$look_p" || true
+pause 1
 rec_stop
 query ours position
 pquery theirs position
 read -r ox oy _ <<<"$ours"
 read -r tx ty _ <<<"$theirs"
-note "Rook landed $(awk -v a="$ox" -v b="$oy" -v c="$tx" -v d="$ty" 'BEGIN { printf "%.1f", sqrt((a - c) ^ 2 + (b - d) ^ 2) }') m from Nova"
+note "Rook ended $(awk -v a="$ox" -v b="$oy" -v c="$tx" -v d="$ty" 'BEGIN { printf "%.1f", sqrt((a - c) ^ 2 + (b - d) ^ 2) }') m from Nova"
