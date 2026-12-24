@@ -174,9 +174,6 @@ public class TandemSystem extends ScriptableSystem {
   public let m_pillionEyesFrom: Vector4;
   public let m_pillionEyesSaid: Bool;
   public let m_pillionEyesTest: Vector4;
-  // (test) Third person alone there, and when next asked for.
-  public let m_pillionThird: Bool;
-  public let m_pillionViewAt: Float;
   // (test, PillionTest.reds) the bike beside our V.
   public let m_pillionTestBike: EntityID;
   public let m_bodies: ref<TandemBodies>;

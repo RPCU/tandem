@@ -29,8 +29,11 @@ public native class TandemBody extends IScriptable {
   public static native func PoseOwnBehindRider(entity: ref<Entity>, holds: Bool, rider: Bool, seat: Vector4) -> Void
   // (test) its arms there: 0 hold the rider, 1 the game's clip, 2 not drawn.
   public static native func PoseOwnBehindArms(mode: Int32) -> Void
-  // pillion::kEyes, SettleWeight: our V's eyes behind a rider, first person.
+  // engine::OwnHeadMoved, pillion::SettleWeight: how far our V's head is
+  // moved behind a rider now, for its first-person camera.
   public static native func PillionEyes() -> Vector4
+  // pillion::EyesFrom: `move`, in the bike's frame, in the camera's.
+  public static native func PillionEyesFrom(move: Vector4, view: Quaternion, own: Quaternion, bike: Quaternion) -> Vector4
   public static native func PillionSettle(weight: Float, seated: Bool, seconds: Float) -> Float
   // pillion::FallsWith, Throw: the rider's hard exit takes the one behind.
   public static native func PillionFalls(kind: Int32, speed: Float) -> Bool

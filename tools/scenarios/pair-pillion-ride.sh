@@ -19,27 +19,14 @@ query here position
 pat "$(awk '{ print $1 + 1.6, $2 - 0.4, $3, 90 }' <<<"$here")"
 pcmd vehicle pillion
 expect "pillion: player $pid holds the rider" 15
-pcmd vehicle camera close
 cmd vehicle camera close
 pause 2 # settle: the camera behind the bike; no line says it
-# turn_view SECONDS: the partner's camera round the bike, by its right stick.
-turn_view() {
-  printf 'limit 10\nstick right 1 0 %s\nstick right 0 0\n' "$1" >"$out/turn-view.pilot"
-  pgame pilot run "$out/turn-view.pilot" >"$out/pilot-turn-view.log" 2>&1 ||
-    note "the partner's view did not turn: $(tail -1 "$out/pilot-turn-view.log")"
-}
-# At a stand from behind, then round the bike.
 shotpair pair-pillion-ride-still
-for n in 1 2 3; do
-  turn_view 0.7
-  shotpair "pair-pillion-ride-round-$n"
-done
 pcmd vehicle camera fpp
 pause 2 # settle: first person; no line says it
 shotpair pair-pillion-ride-still-fpp
 expect_partner "pillion: our V's eyes before they move: " 5
 expect_partner "pillion: our V's eyes moved: " 5
-pcmd vehicle camera close
 cmd vehicle ride watch
 pcmd vehicle ride watch
 mark
@@ -49,20 +36,20 @@ pmark
   echo 'needs veh == 1'
   echo 'calibrate steer'
   echo 'drive ~0 ~60 speed 12'
-  echo 'drive ~40 ~90 speed 12'
-  echo 'drive ~40 ~150 speed 16'
   echo 'trigger lt 1 3'
   echo 'until speed < 0.5 timeout 10'
-  echo 'drive ~-30 ~60 speed 12'
-  echo 'drive ~0 ~120 speed 16'
+  # The game's own AutoDrive from here (its turns, its braking): a fixed
+  # route ended in a wall (2026-12-24).
+  echo 'optional act autodrive on'
+  echo 'wait 40'
+  echo 'optional act autodrive off'
   echo 'trigger lt 1 3'
   echo 'until speed < 0.5 timeout 10'
 } >"$out/pillion-ride.pilot"
 $game pilot run "$out/pillion-ride.pilot" >"$out/pilot-ride.log" 2>&1 &
 riding=$!
 for n in 1 2 3 4 5; do
-  pause 5                         # the ride goes on: a still every few seconds, in the turns and the braking
-  [ "$n" -lt 3 ] || turn_view 0.7 # the last ones from the side
+  pause 5 # the ride goes on: a still every few seconds, in the turns and the braking
   shotpair "pair-pillion-ride-$n"
 done
 wait "$riding" || fail "the rider's routine did not pass: $(tail -2 "$out/pilot-ride.log" | tr '\n' ' ')"

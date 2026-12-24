@@ -230,7 +230,7 @@ constexpr float kMostHunched = 0.31f; // rad, 18 degrees
 constexpr float kThighAlong = 0.35f, kThighUp = 0.09f;
 constexpr float kWaistSide = 0.17f, kWaistForward = -0.09f, kWaistUp = 0.12f;
 // The knees swung out about the line from hip to foot: past the rider's hips.
-constexpr float kKneesOut = 0.45f, kKneesMost = 0.6f; // rad
+constexpr float kKneesOut = 0.30f, kKneesMost = 0.40f; // rad
 // Each joint of the fingers bent a little round the waist.
 constexpr float kFingerBend = 0.35f;
 
@@ -359,6 +359,18 @@ void SitBehind(pose::Pose &pose, const Body &body, const proto::Vec3 &seat, floa
   }
   for (std::size_t bone = 0; bone < pose::kBones; ++bone)
     pose.local[bone] = pose::Slerp(pose.local[bone], out.local[bone], t);
+}
+
+proto::Vec3 HeadMoved(const pose::Pose &before, const pose::Pose &after, const Body &body) {
+  static const std::size_t head = Bone("Head");
+  return Stand(after, body).at[head] - Stand(before, body).at[head];
+}
+
+proto::Vec3 EyesFrom(const proto::Vec3 &move, const proto::Quat &view, const proto::Quat &own,
+                     const proto::Quat &bike) {
+  // view = hung * own: what the camera hangs on, in the world.
+  const Quat hung = pose::Multiply(pose::Normalized(view), pose::Conjugate(pose::Normalized(own)));
+  return Turn(pose::Conjugate(hung), Turn(pose::Normalized(bike), move));
 }
 
 bool Holds(bool sitsBehind, bool gettingOff, float left) {

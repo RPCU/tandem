@@ -80,9 +80,20 @@ struct TandemBody : Red::IScriptable {
   }
   // (test) its arms there: 0 hold the rider, 1 the game's clip, 2 not drawn.
   static void PoseOwnBehindArms(std::int32_t mode) { engine::PoseOwnBehindArms(mode); }
-  // pillion::kEyes, SettleWeight: our V's eyes behind a rider, first person.
+  // engine::OwnHeadMoved, pillion::SettleWeight: how far our V's head is
+  // moved behind a rider now, for its first-person camera.
   static Red::Vector4 PillionEyes() {
-    return Red::Vector4(pillion::kEyes.x, pillion::kEyes.y, pillion::kEyes.z, 1.f);
+    float x = 0.f, y = 0.f, z = 0.f;
+    engine::OwnHeadMoved(x, y, z);
+    return Red::Vector4(x, y, z, 1.f);
+  }
+  // pillion::EyesFrom: `move`, in the bike's frame, in the camera's.
+  static Red::Vector4 PillionEyesFrom(Red::Vector4 move, Red::Quaternion view, Red::Quaternion own,
+                                      Red::Quaternion bike) {
+    const auto at =
+        pillion::EyesFrom({move.X, move.Y, move.Z}, {view.i, view.j, view.k, view.r},
+                          {own.i, own.j, own.k, own.r}, {bike.i, bike.j, bike.k, bike.r});
+    return Red::Vector4(at.x, at.y, at.z, 0.f);
   }
   static float PillionSettle(float weight, bool seated, float seconds) {
     return pillion::SettleWeight(weight, seated, seconds);
@@ -121,6 +132,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemBody, "TandemBody", {
   RTTI_METHOD(PoseOwnBehindRider);
   RTTI_METHOD(PoseOwnBehindArms);
   RTTI_METHOD(PillionEyes);
+  RTTI_METHOD(PillionEyesFrom);
   RTTI_METHOD(PillionSettle);
   RTTI_METHOD(PillionFalls);
   RTTI_METHOD(PillionThrow);

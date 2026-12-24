@@ -77,10 +77,19 @@ struct Body {
 void SitBehind(pose::Pose &pose, const Body &body, const proto::Vec3 &seat, float weight,
                float alone = 0.f);
 
-// Our own V's eyes behind a rider, in first person: moved from where the
-// rider's clip has them by this much (right, forward, up) as SitBehind sits
-// it upright: the camera hangs on V's rig beside its spine, not on it.
-inline constexpr proto::Vec3 kEyes{0.f, -0.20f, 0.06f};
+// Our own V's eyes behind a rider, in first person: moved as SitBehind
+// moved its head (right, forward, up in the body's axes), so that they stay
+// over its neck as the game has them: the camera hangs on V's rig beside its
+// spine, not on it. 0.12 to 0.23 m back, 0.06 to 0.21 m up in V's clips.
+proto::Vec3 HeadMoved(const pose::Pose &before, const pose::Pose &after, const Body &body);
+
+// That move, given in the bike's frame, in the frame the camera's own place
+// is kept in: what it hangs on turns with V's look (given as it is, the eyes
+// slid sideways off V's neck as it looked aside, and saw its empty collar:
+// pair-pillion-ride, 2026-12-24). From where the picture looks (`view`,
+// world), the camera's own turn on what it hangs on, and the bike's.
+proto::Vec3 EyesFrom(const proto::Vec3 &move, const proto::Quat &view, const proto::Quat &own,
+                     const proto::Quat &bike);
 
 // Where each bone of a posed body is, model space (metres).
 std::array<proto::Vec3, pose::kBones> Places(const pose::Pose &pose, const Body &body);

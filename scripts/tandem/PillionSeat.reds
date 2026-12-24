@@ -133,8 +133,7 @@ public abstract class TandemPillion {
     }
     TandemBody.PoseOwnBehindRider(player, holds, rider, TandemPillion.OffsetOf(car));
     system.m_pillionPosed = true;
-    TandemPillion.Eyes(system, player, holds);
-    TandemPillion.View(system, player, car, holds);
+    TandemPillion.Eyes(system, player, car, holds);
     if Equals(holds, system.m_pillionHolds) && (!holds || Equals(rider, system.m_pillionRider)) {
       return;
     }
@@ -144,11 +143,12 @@ public abstract class TandemPillion {
   }
 
   // Our V's first-person camera, moved back with its head as it sits
-  // upright (core pillion::kEyes): where the rider's clip leaves it, it is in
+  // upright (engine::OwnHeadMoved), so that they stay over its neck: where the rider's clip leaves it, it is in
   // the rider's back (pillion-crash on the Arch, 2026-12-24).
-  private static func Eyes(system: ref<TandemSystem>, player: ref<PlayerPuppet>, seated: Bool) -> Void {
+  private static func Eyes(system: ref<TandemSystem>, player: ref<PlayerPuppet>, bike: wref<VehicleObject>, seated: Bool) -> Void {
     let camera = player.GetFPPCameraComponent();
-    if !IsDefined(camera) {
+    let view: Transform;
+    if !IsDefined(camera) || !GameInstance.GetCameraSystem(system.GetGameInstance()).GetActiveCameraWorldTransform(view) {
       return;
     }
     if system.m_pillionEyes <= 0.0 {
@@ -161,29 +161,15 @@ public abstract class TandemPillion {
     }
     system.m_pillionEyesSaid = settled;
     system.m_pillionEyes = TandemBody.PillionSettle(system.m_pillionEyes, seated, system.FrameSeconds());
-    let off = system.m_pillionEyesTest.W > 0.0 ? system.m_pillionEyesTest : TandemBody.PillionEyes();
+    let move = system.m_pillionEyesTest.W > 0.0 ? system.m_pillionEyesTest : TandemBody.PillionEyes();
+    let off = TandemBody.PillionEyesFrom(move, view.orientation, camera.GetLocalOrientation(), bike.GetWorldOrientation());
     let from = system.m_pillionEyesFrom;
-    let share = system.m_pillionEyes;
-    camera.SetLocalPosition(Vector4(from.X + off.X * share, from.Y + off.Y * share, from.Z + off.Z * share, from.W));
-  }
-
-  // (test, off until "vehicle pillion view third") The back seat in third
-  // person alone: whenever the view there is V's own, the game's close
-  // camera of the bike is asked for, twice a second at most.
-  private static func View(system: ref<TandemSystem>, player: ref<PlayerPuppet>, bike: wref<VehicleObject>, seated: Bool) -> Void {
-    if !system.m_pillionThird || !seated || system.Now() < system.m_pillionViewAt || NotEquals(bike.GetCameraManager().GetActivePerspective(), vehicleCameraPerspective.FPP) {
-      return;
-    }
-    system.m_pillionViewAt = system.Now() + 0.5;
-    let view = new vehicleRequestCameraPerspectiveEvent();
-    view.cameraPerspective = vehicleCameraPerspective.TPPClose;
-    player.QueueEvent(view);
-    TandemNative.LogDebug("pillion: third person asked for on the back seat");
+    camera.SetLocalPosition(Vector4(from.X + off.X, from.Y + off.Y, from.Z + off.Z, from.W));
   }
 
   // Where the picture is taken from, in the bike's frame, once before the
   // eyes move and once they have: against the rider's seat.
-  private static func SayEyes(system: ref<TandemSystem>, player: ref<PlayerPuppet>, when: String) -> Void {
+  public static func SayEyes(system: ref<TandemSystem>, player: ref<PlayerPuppet>, when: String) -> Void {
     let game = system.GetGameInstance();
     let bike: wref<VehicleObject>;
     let view: Transform;
@@ -192,7 +178,10 @@ public abstract class TandemPillion {
     }
     let at = TandemVehicles.InCar(bike, view.position);
     let seat = TandemVehicles.SeatInCar(bike, TandemPillion.RiderSlot());
-    TandemNative.Log(s"pillion: our V's eyes \(when): \(at.Y - seat.Y) m ahead of the rider's seat, \(at.Z - seat.Z) m over it, \(at.X - seat.X) m aside");
+    let look = TandemVehicles.InCar(bike, bike.GetWorldPosition() + Quaternion.GetForward(view.orientation));
+    let aside = Rad2Deg(AtanF(look.X, look.Y));
+    let up = Rad2Deg(AtanF(look.Z, SqrtF(look.X * look.X + look.Y * look.Y)));
+    TandemNative.Log(s"pillion: our V's eyes \(when): \(at.Y - seat.Y) m ahead of the rider's seat, \(at.Z - seat.Z) m over it, \(at.X - seat.X) m aside; looking \(aside) degrees to the right, \(up) up");
   }
 
   // Our V is behind nobody: its hands and its weapons its own again.

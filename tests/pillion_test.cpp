@@ -272,6 +272,31 @@ TEST_CASE("pillion: no bone changes its length, whatever the seat") {
   }
 }
 
+TEST_CASE("pillion: the eyes move back on the bike, wherever V looks") {
+  const auto aboutZ = [](float a) {
+    return proto::Quat{0.f, 0.f, std::sin(a / 2), std::cos(a / 2)};
+  };
+  const auto turn = [](const proto::Quat &q, const proto::Vec3 &v) {
+    const auto r = pose::Multiply(pose::Multiply(q, {v.x, v.y, v.z, 0.f}), pose::Conjugate(q));
+    return proto::Vec3{r.i, r.j, r.k};
+  };
+  const auto bike = pose::Multiply(aboutZ(1.1f), AboutX(0.2f)); // on a slope
+  const proto::Vec3 move{0.02f, -0.20f, 0.08f};
+  const auto want = turn(bike, move);
+  for (const float yaw : {0.f, 0.8f, 1.57f, 2.4f, -1.57f}) {
+    for (const float pitch : {0.f, -0.7f, 0.5f}) {
+      // whichever of the two carries the look: what it hangs on, or itself
+      const auto look = pose::Multiply(aboutZ(yaw), AboutX(pitch));
+      for (const auto &own : {proto::Quat{}, look, AboutX(pitch)}) {
+        const auto hung = pose::Multiply(pose::Multiply(bike, look), pose::Conjugate(own));
+        const auto local = pillion::EyesFrom(move, pose::Multiply(hung, own), own, bike);
+        CHECK(Apart(turn(hung, local), want) < 1e-4f);
+      }
+    }
+  }
+  CHECK(Apart(pillion::EyesFrom(move, bike, {}, bike), move) < 1e-5f);
+}
+
 TEST_CASE("pillion: getting on and off, the hands move without a jump") {
   const auto body = PlainBody();
   const auto clip = Riding();

@@ -52,11 +52,9 @@ public abstract class TandemRideCommands {
       TandemPillionTest.Solo(system, StrAfterFirst(command, "vehicle pillion solo "));
       return true;
     }
-    if StrBeginsWith(command, "vehicle pillion view ") {
-      // (test) "vehicle pillion view third|first": the back seat in third
-      // person alone, or as the player has it.
-      system.m_pillionThird = StrEndsWith(command, " third");
-      TandemNative.Log(s"vehicle pillion view: \(system.m_pillionThird ? "third person alone" : "as the player has it")");
+    if Equals(command, "vehicle pillion eyes") {
+      // (test) where the picture is taken from now, on the bike.
+      TandemPillion.SayEyes(system, GetPlayer(system.GetGameInstance()), "now");
       return true;
     }
     if StrBeginsWith(command, "vehicle pillion eyes ") {

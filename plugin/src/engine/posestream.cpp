@@ -149,7 +149,8 @@ std::atomic_int g_behindCount{0}; // 0: nobody ever was, no table is looked at
 // g_behind under an id no player has.
 constexpr std::uint32_t kOurV = 0xFFFFFFFF;
 std::atomic<std::uintptr_t> g_ownBehind{0};
-std::atomic_int g_ownArms{0}; // PoseOwnBehindArms
+std::atomic_int g_ownArms{0};                  // PoseOwnBehindArms
+std::array<std::atomic<float>, 3> g_ownHead{}; // OwnHeadMoved
 
 struct Hold {
   float weight = 0.f, alone = 0.f;
@@ -621,8 +622,17 @@ bool WritePose(const pose::Pose *streamed, std::uintptr_t instance, void *sample
     const float scale = 1.f / map.referenceHips;
     remote.hips = {at[0] * scale, at[1] * scale, at[2] * scale};
   }
-  if (hold.weight > 0.f && map.behind)
+  if (hold.weight > 0.f && map.behind) {
+    const bool own = !streamed && instance == g_ownBehind.load(std::memory_order_acquire);
+    const auto before = own ? remote : pose::Pose{};
     pillion::SitBehind(remote, map.body, hold.seat, hold.weight, hold.alone);
+    if (own) {
+      const auto moved = pillion::HeadMoved(before, remote, map.body);
+      g_ownHead[0].store(moved.x, std::memory_order_relaxed);
+      g_ownHead[1].store(moved.y, std::memory_order_relaxed);
+      g_ownHead[2].store(moved.z, std::memory_order_relaxed);
+    }
+  }
 
   for (std::size_t bone = 0; bone < pose::kBones; ++bone) {
     if (!pose::IsSent(bone))
@@ -680,6 +690,9 @@ void WritePuppet(std::uint32_t player, std::uintptr_t instance, void *sampled) {
 void WriteOwn(std::uintptr_t instance, void *sampled) {
   const auto hold = HoldOf(kOurV);
   const int arms = g_ownArms.load(std::memory_order_relaxed);
+  if (!(hold.weight > 0.f))
+    for (auto &moved : g_ownHead)
+      moved.store(0.f, std::memory_order_relaxed);
   if (!(hold.weight > 0.f) || arms == 1 ||
       !WritePose(nullptr, instance, sampled, Onto::Foot, hold) || arms != 2)
     return;
@@ -1335,7 +1348,16 @@ void PoseOwnBehindRider(const RED4ext::Handle<RED4ext::ent::Entity> &entity, boo
       ReadAt(component + kComponentInstance, instance);
   // Off the bike: its address is not kept, another body may get it.
   g_ownBehind.store(instance, std::memory_order_release);
+  if (instance == 0)
+    for (auto &moved : g_ownHead)
+      moved.store(0.f, std::memory_order_relaxed);
   PoseBehindRider(kOurV, holds && instance != 0, rider, instance != 0, x, y, z);
+}
+
+void OwnHeadMoved(float &x, float &y, float &z) {
+  x = g_ownHead[0].load(std::memory_order_relaxed);
+  y = g_ownHead[1].load(std::memory_order_relaxed);
+  z = g_ownHead[2].load(std::memory_order_relaxed);
 }
 
 void PoseOwnBehindArms(int mode) { g_ownArms.store(mode, std::memory_order_relaxed); }
