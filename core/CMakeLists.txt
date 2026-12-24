@@ -57,6 +57,7 @@ add_library(tandem_core STATIC
   src/coop_menu.cpp
   src/lobby.cpp
   src/session_rules.cpp
+  src/silent.cpp
   src/wording.cpp
   src/timebubble.cpp
   src/shaping.cpp

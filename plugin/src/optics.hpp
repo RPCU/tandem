@@ -13,6 +13,7 @@
 #include <map>
 #include <mutex>
 #include <optional>
+#include <vector>
 
 namespace tandem::plugin {
 class Optics {
@@ -26,12 +27,22 @@ public:
   void Submit(const scene::CameraView &view, std::uint64_t nowUs);
   bool ViewOf(proto::PlayerId player, std::uint64_t nowUs, scene::CameraView &out, float &age);
 
-  // Net thread: ours to send (once), theirs as it comes, a player gone, the
+  // Net thread: ours to send (once), theirs as it comes (true: the first
+  // view of a stream, after none for kQuietUs), a player gone, the
   // session's end.
   std::optional<proto::OpticsView> Take();
-  void Push(const proto::OpticsView &view, std::uint64_t nowUs);
-  void Forget(proto::PlayerId player);
-  void Clear();
+  bool Push(const proto::OpticsView &view, std::uint64_t nowUs);
+  // A stream of another player's views that ended (none for kQuietUs, the
+  // player gone, the session over): for one log line each, not one a view.
+  struct Ended {
+    proto::PlayerId player{};
+    std::uint32_t views{};
+    float seconds{};
+  };
+  static constexpr std::uint64_t kQuietUs = 1'000'000;
+  std::vector<Ended> Quiet(std::uint64_t nowUs);
+  std::optional<Ended> Forget(proto::PlayerId player);
+  std::vector<Ended> Clear();
 
 private:
   std::mutex m_lock;
@@ -42,6 +53,8 @@ private:
   struct Track {
     scene::CameraTrack track;
     std::uint64_t heardUs{};
+    std::uint32_t views{};   // this stream's, 0: none running
+    std::uint64_t sinceUs{}; // its first view's
   };
   std::map<proto::PlayerId, Track> m_tracks;
 };

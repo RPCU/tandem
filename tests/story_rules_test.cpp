@@ -288,6 +288,17 @@ TEST_CASE("story rules: the host's objectives, news to send") {
   CHECK_FALSE(story::ObjectivesNews(pinned, moved));
   moved.pins[0].position.x = 5.f;
   CHECK(story::ObjectivesNews(pinned, moved));
+  // 5 m from where it was, up a lift or across the street as along it, and
+  // not from the map's middle.
+  auto street = pinned, lift = pinned;
+  street.pins[0].position = lift.pins[0].position = {900.f, -400.f, 20.f};
+  lift.pins[0].position.z += 4.f;
+  CHECK_FALSE(story::ObjectivesNews(street, lift));
+  lift.pins[0].position.z += 2.f;
+  CHECK(story::ObjectivesNews(street, lift));
+  auto across = street;
+  across.pins[0].position.y -= 6.f;
+  CHECK(story::ObjectivesNews(street, across));
   auto onNpc = pinned;
   onNpc.pins[0].npc = 12;
   CHECK(story::ObjectivesNews(pinned, onNpc));
@@ -1063,6 +1074,18 @@ TEST_CASE("story rules: arriving in a moment") {
   CHECK(free.spot.x == doctest::Approx(0.f));
   CHECK(free.spot.y == doctest::Approx(-story::kArriveBehindMetres));
   CHECK(free.yaw == 0.f);
+  // Behind it wherever it stands and faces: 2 m, its forward (-sin, cos)
+  // pointing away from us, at its height.
+  const proto::Vec3 street{-1'240.f, 1'870.f, 34.f};
+  for (const float yaw : {0.8f, 2.4f, -1.9f}) {
+    CAPTURE(yaw);
+    const auto behind = story::Arrival(street, yaw, 0, false, false, true, none);
+    const float dx = street.x - behind.spot.x, dy = street.y - behind.spot.y;
+    CHECK(-std::sin(yaw) * dx + std::cos(yaw) * dy == doctest::Approx(story::kArriveBehindMetres));
+    CHECK(std::hypot(dx, dy) == doctest::Approx(story::kArriveBehindMetres));
+    CHECK(behind.spot.z == street.z);
+    CHECK(behind.yaw == yaw);
+  }
   CHECK_FALSE(free.watch);
   CHECK_FALSE(free.edge);
   // A moment of restrictions alone (tier 1): behind, in it.
@@ -1102,6 +1125,14 @@ TEST_CASE("story rules: arriving in a moment") {
   const auto watched = story::Arrival(host, 0.f, 5, true, true, true, staged);
   CHECK(watched.watch);
   CHECK(watched.edge);
+  // The same moment anywhere in the city: the same edge beside the host.
+  staged.anchor = {street.x, street.y + 5.f, street.z};
+  const auto there = story::Arrival(street, 0.f, 3, true, false, true, staged);
+  CHECK(there.edge);
+  // (either side of it: straight behind, the two are as near)
+  CHECK(std::fabs(there.spot.x - street.x) ==
+        doctest::Approx(std::fabs(edge.spot.x)).epsilon(0.01));
+  CHECK(there.spot.y - street.y == doctest::Approx(edge.spot.y).epsilon(0.01));
 }
 
 TEST_CASE("story: a watching guest's V rides the host's vehicle in its trunk body slot, else at a "

@@ -258,6 +258,8 @@ Endpoint::Endpoint(std::unique_ptr<net::Session> session, Identity identity, Tim
   m_skips.SetAnswerTime(Us(timing.skipAnswer));
 }
 
+Endpoint::~Endpoint() = default;
+
 std::unique_ptr<Endpoint> Endpoint::Host(Identity identity, std::uint16_t port, std::string &error,
                                          Timing timing, std::optional<net::RelayOptions> relay) {
   auto session = net::Session::Listen(port, kMaxGuests + kSpareConnections, error, timing.timeout,
@@ -3230,6 +3232,7 @@ void Endpoint::SetLocalSeat(proto::Seat seat) {
     m_tap(seat);
   seat.revision = ++m_seatRevision;
   m_localSeat = seat;
+  m_aboardSaid = false; // until a state of the car this seat is in
   SendLocalSeatNow();
 }
 
@@ -3578,6 +3581,7 @@ void Endpoint::OurWorldAnew() {
     m_tracer->Invoke("OurWorldAnew", {});
   if (!IsJoined() || m_ended)
     return;
+  m_aboardSaid = false; // the car our V was in is the old world's
   std::vector<proto::NpcId> ours;
   for (const auto &[npc, spawn] : m_npcs)
     if (OwnsNpc(npc))
@@ -4299,6 +4303,7 @@ void Endpoint::SendLocalVehicle(proto::VehicleState vehicle) {
             ? proto::Message(netcode::Compact(send, m_sentVehicle ? &*m_sentVehicle : nullptr))
             : proto::Message(send);
     m_sentVehicle = send;
+    m_aboardSaid = m_localSeat && m_localSeat->vehicle != 0;
     if (IsHost())
       Broadcast(wire);
     else
@@ -4309,7 +4314,7 @@ void Endpoint::SendLocalVehicle(proto::VehicleState vehicle) {
 void Endpoint::RepeatLocalVehicle() {
   if (m_tracer)
     m_tracer->Invoke("RepeatLocalVehicle", {});
-  if (!IsJoined() || m_ended || !m_sentVehicle)
+  if (!IsJoined() || m_ended || !m_sentVehicle || !m_aboardSaid)
     return;
   const auto wire = m_compact ? proto::Message(netcode::Compact(*m_sentVehicle, nullptr))
                               : proto::Message(*m_sentVehicle);

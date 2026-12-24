@@ -586,6 +586,7 @@ public native class TandemNative extends IScriptable {
   // A slow motion none of the reasons we follow explains (another mod's):
   // the world speed to share as a bubble, else 1 (core's TimeBubbles::UnexplainedSlow).
   public static native func TimeUnexplainedSlow(global: Float, explained: Float, isLocal: Bool) -> Float
+  public static native func TimeCoveredSlow(unexplained: Float, shared: Float) -> Float
   public static native func TimePlayerFactor(player: Uint32, own: Float, position: Vector4, owners: array<Uint32>, scales: array<Float>, ownerPositions: array<Vector4>, inside: Bool) -> Float
   public static native func TimeSlowedBy(player: Uint32, own: Float, position: Vector4, owners: array<Uint32>, scales: array<Float>, ownerPositions: array<Vector4>, inside: Bool) -> Uint32
   public static native func IsTimeHostFull() -> Bool
@@ -681,9 +682,12 @@ public native class TandemNative extends IScriptable {
   // that stop behind its world's rebuild are held, not a stall.
   public static native func SkipSign()
   public static native func PerfMark(section: Int32)
+  // Microseconds since this tick began (0: none running): a frame's budget.
+  public static native func PerfTickUs() -> Float
   // A count for this tick (perf.hpp TickNote: 0 admitted, 1 attached, 2
-  // around, 3 tried, 4 scaled, 5 sampled, 6 listed, 7 known), named on a
-  // slow tick's line (test games).
+  // around, 3 tried, 4 scaled, 5 sampled, 6 listed, 7 known, 8 sliced, 9
+  // urgent, 10 read whole, 11 the round's frame: 1 its first, 2 its NPCs',
+  // 3 and its end), named on a slow tick's line (test games).
   public static native func PerfNote(note: Int32, value: Int32)
   public static native func PerfReport()
   public static native func InReach(player: Uint32, npc: Uint32, puppetAt: Vector4, npcAt: Vector4, limit: Float) -> Bool

@@ -770,6 +770,8 @@ public:
                                         std::string &error, Timing timing = {});
   static std::unique_ptr<Endpoint> Join(Identity identity, const std::string &host,
                                         std::uint16_t port, std::string &error, Timing timing = {});
+  // (Not inline: the script bench hears of our session's end there.)
+  ~Endpoint();
 
   // Services the network; call every frame or tick. Returns what happened.
   std::vector<SessionEvent> Update(std::chrono::milliseconds wait = std::chrono::milliseconds{0});
@@ -802,7 +804,9 @@ public:
   void SetLocalSeat(proto::Seat seat);
   void SendLocalVehicle(proto::VehicleState vehicle);
   // The last one sent, again, its number and all: our game is frozen, our
-  // car with it (netcode::FrozenWatch says when). Nothing before the first.
+  // car with it (netcode::FrozenWatch says when). Nothing before the first,
+  // of a car our V is not in (left, parked, coming on its own), nor of the
+  // world before a load.
   void RepeatLocalVehicle();
   // The radio of the car we drive: sent now (each call, even unchanged: a
   // passenger getting in is sent it again), kept and handed to late joiners.
@@ -1520,8 +1524,8 @@ public:
   // 0.5 s). The net thread answers through
   // a menu, a pause and a loading screen, so none of those counts. A guest
   // hears everyone through the host: the host silent, they all are; another
-  // guest silent, the host says so (TellSilent). The caller skips a stall of its own
-  // (sessionrules::OwnStall).
+  // guest silent, the host says so (TellSilent). SilentWatch asks it
+  // each pass, and skips a stall of its own.
   std::vector<proto::PlayerId> SilentPlayers() const;
   // Host: the other guests are told that nothing comes from `player`, or that
   // it is heard again (proto::PlayerSilent).
@@ -2017,6 +2021,9 @@ private:
   // (`before`: netcode.md, Loss).
   std::optional<proto::PlayerState> m_sentState;
   std::optional<proto::VehicleState> m_sentVehicle;
+  // It is of the car our V is in (at the wheel, a scene's ride, driven from
+  // afar), said since it sat down there and since our world was loaded.
+  bool m_aboardSaid{};
   // The newest seq heard of each player's V and car: a `before` newer than
   // it was lost on the way, and is put back.
   std::map<proto::PlayerId, std::uint32_t> m_heardState, m_heardVehicle;

@@ -256,3 +256,16 @@ TEST_CASE("the partner's cue names whose bubble slows its V, and nobody when non
   CHECK(TimeBubbles::SlowedBy(2, 1.f, {160, 0, 0}, one) == kNoPlayer);
   CHECK(TimeBubbles::SlowedBy(2, 1.f, {160, 0, 0}, one, true) == 1);
 }
+
+TEST_CASE(
+    "a mod's slow motion stays shared while the game hides its HUD; the game's own does not") {
+  // Shared at 0.3 before the HUD went: still 0.3, shared on.
+  CHECK(TimeBubbles::CoveredSlow(0.3f, 0.3f) == doctest::Approx(0.3f));
+  CHECK(TimeBubbles::CoveredSlow(0.31f, 0.3f) == doctest::Approx(0.31f));
+  // The game's 0.05 as a loading screen ends, nothing shared before: local.
+  CHECK(TimeBubbles::CoveredSlow(0.05f, 1.f) == 1.f);
+  // A mod's 0.3 shared, then the game's 0.05 under the hidden HUD: local.
+  CHECK(TimeBubbles::CoveredSlow(0.05f, 0.3f) == 1.f);
+  // Nothing unexplained now: nothing shared.
+  CHECK(TimeBubbles::CoveredSlow(1.f, 0.3f) == 1.f);
+}

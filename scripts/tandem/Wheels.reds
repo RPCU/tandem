@@ -1256,7 +1256,7 @@ public class TandemWheelsSync {
     let exact = TandemClock.RealSeconds(this.m_game);
     if TandemClock.Between(this.m_lastRoll, exact) >= 0.0333 {
       this.m_lastRoll = exact;
-      TandemNative.SendVehicle(car.GetWorldPosition(), car.GetWorldOrientation(), car.GetLinearVelocity());
+      TandemNative.SendVehicle(car.GetWorldPosition(), car.GetWorldOrientation(), TandemClock.RealVelocity(this.m_game, car.GetLinearVelocity()));
     }
   }
 

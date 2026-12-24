@@ -52,6 +52,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task clocks:check`                | no script time on real time compared with one on world time  |
 | `task wraps:check`                 | each wrapped vanilla method recorded as read; none changed   |
 | `task scripts:test`                | our scripts run in redscript-vm on tests/scripts, no game    |
+| `task scripts:sessions`            | whole sessions on the plugin's own code, no game (20 min)    |
 | `task scripts:cost`                | a busy street's tick, counted in the VM; fails on +10%       |
 | `task logic:check`                 | no new script function full of decisions: rules go in core   |
 | `task refs:check`                  | script calls of ours and our TweakDB records exist           |
@@ -95,6 +96,8 @@ cheap ones: `task relay:test` for `relay/`, `task pilot:test` for
 `task scripts:check` for `scripts/` needs the game machine, or its cached base
 (`GAME_HOST=offline.invalid`), as does `task scripts:test`.
 
+`tools/ci-build.py COMMIT` fetches CI's DLL and mock player of a pushed
+commit into the worktree: use it for in-game tests instead of a build.
 `tools/build.sh TASK…` builds where there is room (Git, below), when a
 build must happen outside CI (an in-game test on the game machine).
 `tools/remote.sh TASK…` runs a task on the game machine (more cores, its own
@@ -495,7 +498,7 @@ commands, recordings): `docs/architecture/testing.md` and `recordings.md`.
   hooks passing: treefmt, shellcheck), **push the branch** to `rpcu` and
   open a pull request into `main` (`gh pr create --fill`). CI
   (`.github/workflows/`) runs on every push and pull request: core's build
-  (Linux), its tests in four shards, `tandem.dll` (Windows), Go, the
+  (Linux), its tests in two jobs, `tandem.dll` (Windows), Go, the
   manifests and the docs checks; a newer push cancels the older run of the
   same ref (`gh run watch`, `gh run view --log-failed`; the job summary
   lists the compiler cache's hits and the heaviest compiles). Merge with
