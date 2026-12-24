@@ -216,7 +216,9 @@ a correction after a guess fades out with a 0.1 s time constant
 teleport); a V put a few metres off (over 40 m/s faster from one state to
 the next, `Track::kPutSpeedUp`) is held, then put there, and its jump's
 speed is never carried on: from 1.4 m at 30 states a second, 4 m for an NPC
-at 10, 8 m for a V far off at 5 (shorter: drawn as a quick slide); an NPC's velocity is the one between its last two states; cars
+at 10, 8 m for a V far off at 5 (shorter: drawn as a quick slide); after 0.15 s without a frame
+of ours (`Track::kHitchUs`: a hitch) the body is where its states have it in
+the next one, not faded there (a runner took 1.2 s to come back 1.9 m); an NPC's velocity is the one between its last two states; cars
 follow a cubic through both states and their velocities (Hermite), the
 chord when the velocities disagree with the motion; still gaps are left out
 of the interval estimate. A view asked for twice in a frame is computed
