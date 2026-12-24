@@ -1251,6 +1251,8 @@ public class TandemTime {
       this.m_measureFrom = this.RealNow();
       this.m_measureSim = this.SimNow();
       TandemNative.Log(s"time: our world's speed measured (\(this.Active(times)))");
+    } else if StrBeginsWith(command, "time screen ") {
+      this.RealScreen(StrAfterFirst(command, "screen "));
     } else if StrBeginsWith(command, "time menu ") {
       let rest = StrAfterFirst(command, "menu ");
       this.OpenMenu(StrBeforeFirst(rest + " ", " "), StringToFloat(StrAfterFirst(rest, " "), 3.0));
@@ -1300,6 +1302,53 @@ public class TandemTime {
       times.UnsetTimeDilation(this.m_testReason, n"None");
       TandemNative.Log("time: test dilation over");
     }
+  }
+
+  // "time screen map|shard|close": the game's own screen, opened as it opens
+  // it: the hub at the world map (gameuiInGameMenuGameController
+  // OpenShortcutMenu), the text of the first shard our V holds (ReadAction);
+  // closed by its own close. "phone open|close" is the phone's.
+  private func RealScreen(name: String) -> Void {
+    let ui = GameInstance.GetUISystem(this.m_game);
+    if Equals(name, "map") {
+      let hub = new StartHubMenuEvent();
+      hub.SetStartMenu(n"world_map");
+      ui.QueueEvent(hub);
+      TandemNative.Log("time: the world map's screen asked for");
+    } else if Equals(name, "shard") {
+      let shard = this.FirstShard();
+      if !IsDefined(shard) {
+        TandemNative.Log("time: no shard in our V's journal to read");
+        return;
+      }
+      let read = new NotifyShardRead();
+      read.title = shard.GetTitle();
+      read.text = shard.GetDescription();
+      read.m_imageId = shard.GetIconID();
+      read.entry = shard;
+      ui.QueueEvent(read);
+      TandemNative.Log("time: a shard's text asked for");
+    } else if Equals(name, "close") {
+      ui.QueueEvent(new ForceCloseHubMenuEvent());
+      ui.QueueEvent(new TandemCloseShard());
+      TandemNative.Log("time: the screen's close asked for");
+    } else {
+      TandemNative.Log(s"time: no test screen \(name) (map, shard, close)");
+    }
+  }
+
+  private func FirstShard() -> ref<JournalOnscreen> {
+    let context: JournalRequestContext;
+    let groups: array<ref<JournalOnscreensStructuredGroup>>;
+    context.stateFilter.active = true;
+    GameInstance.GetJournalManager(this.m_game).GetOnscreens(context, groups, n"others");
+    for group in groups {
+      let shards = group.GetEntries();
+      if ArraySize(shards) > 0 {
+        return shards[0];
+      }
+    }
+    return null;
   }
 
   // "time menu NAME SECONDS": a menu's slow motion set as the game sets it
@@ -1602,4 +1651,15 @@ private final func PauseGameState(enable: Bool) {
     this.GetSystemRequestsHandler().UnpauseGame();
     TandemNative.Log("time: a shard's popup would pause the shared world: unpaused, only the pause menu does");
   }
+}
+
+// (test) "time screen close": a shard's popup closes itself, as its own key
+// does.
+public class TandemCloseShard extends Event {}
+
+// job thread safe: it writes nothing of ours; the popup's own close.
+@addMethod(ShardNotificationController)
+protected cb func OnTandemCloseShard(evt: ref<TandemCloseShard>) -> Bool {
+  this.Close();
+  return false;
 }
