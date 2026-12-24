@@ -963,6 +963,29 @@ public class TandemWheelsSync {
     TandemNative.Log(s"wheels: player \(event.player) hit vehicle \(event.vehicle) for \(event.amount) (flags \(event.a), tyre \(event.b), window \(event.c))");
   }
 
+  // A partner's car copy running into our V in our slow motion: the
+  // scale of its push (vehiclecombat::CopyHitScale; 0: no hit), the copy's
+  // velocity read as the engine reads it; 1 for any other car, or out of
+  // slow motion. Only reads (from OnCarHitPlayer, below).
+  public static func CopyHitScale(game: GameInstance, car: EntityID) -> Float {
+    let system = TandemSystem.Of(game);
+    if !IsDefined(system) || system.You() == 0u || system.CopyOwnerOf(car) == 0u {
+      return 1.0;
+    }
+    let time = GameInstance.GetTimeSystem(game);
+    let body = GameInstance.FindEntityByID(game, car) as VehicleObject;
+    if !IsDefined(time) || !time.IsTimeDilationActive() || !IsDefined(body) {
+      return 1.0;
+    }
+    let read = Vector4.Length(body.GetLinearVelocity());
+    let dilation = time.GetActiveTimeDilation();
+    let scale = TandemWheels.CopyHitScale(read, dilation);
+    if scale != 1.0 {
+      TandemNative.LogDebug(s"wheels: a partner's car copy hit our V in slow motion (\(FloatToStringPrec(read, 1)) m/s read, dilation \(FloatToStringPrec(dilation, 2))): \(scale > 0.0 ? s"pushed as by \(FloatToStringPrec(read * dilation, 1)) m/s" : "no hit, it crawls")");
+    }
+    return scale;
+  }
+
   // A hit whose cause is another game's: a copy of a player's car running
   // into something here, or a remote player's puppet firing from a vehicle
   // (a copy's guns). That player's game decides it (its car, its V); here
@@ -1879,4 +1902,25 @@ protected func Deactivate(context: ScriptExecutionContext) -> Void {
 public func TandemPaneBroken(name: CName) -> Bool {
   let pane = this.FindComponentByName(name);
   return IsDefined(pane) && !pane.IsEnabled();
+}
+
+// A partner's car copy running into our V in our slow motion: its push by
+// its real speed, no knock-down from a car that crawls (vehicle-combat.md,
+// "What a copy causes is not ours").
+// job thread safe: it reads the system and the car, writes only its own
+// event's push, then the vanilla handler.
+@wrapMethod(PlayerPuppet)
+protected cb func OnCarHitPlayer(evt: ref<OnCarHitPlayer>) -> Bool {
+  let scale = TandemWheelsSync.CopyHitScale(this.GetGame(), evt.carId);
+  if scale <= 0.0 {
+    return false;
+  }
+  if scale < 1.0 {
+    let push = evt.seperationImpulse;
+    push.X *= scale;
+    push.Y *= scale;
+    push.Z *= scale;
+    evt.seperationImpulse = push;
+  }
+  return wrappedMethod(evt);
 }

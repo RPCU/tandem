@@ -217,7 +217,12 @@ weapons` (ours as said), `weapons player N` (theirs as heard).
   with friendly fire on (its V's `Attacks.VehicleCollision` is not
   `TandemOutcomes.HurtsPartner`: `TandemCombat.IsVehicleCollision`). Scenario `wheels-run-over` (the mock player drives
   through our V, `--drive-through`): hit, never twice within 1 s, alive;
-  four hits of 10 % in 20 s, 2026-12-07.
+  four hits of 10 % in 20 s, 2026-12-07. In our slow motion the copy,
+  moved by the world's step, reads 1/dilation too fast and pushes our V
+  by that: our wrap of `OnCarHitPlayer` scales its push back to its real
+  speed and drops the hit of a copy slower than `kKnockdownSpeed` real
+  (`vehiclecombat::CopyHitScale`, `TandemWheelsSync.CopyHitScale`).
+  Not run in game: scenario `wheels-run-over-slowmo`.
 - Traffic: rams on world vehicles and their drivers' reactions are
   `traffic.md`'s (`TrafficHit` with the push).
 

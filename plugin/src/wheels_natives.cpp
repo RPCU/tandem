@@ -602,6 +602,9 @@ struct TandemWheels : Red::IScriptable {
     return vehiclecombat::Rolls(static_cast<proto::ExitKind>(kind), speed, driver);
   }
   static float RestSpeed() { return vehiclecombat::kRestSpeed; }
+  static float CopyHitScale(float readSpeed, float dilation) {
+    return vehiclecombat::CopyHitScale(readSpeed, dilation);
+  }
   static float RollSeconds() { return static_cast<float>(vehiclecombat::kRollUs) / 1e6f; }
   static std::int32_t RamFlags(float speed, bool crowd) {
     return vehiclecombat::RamFlags(speed, crowd);
@@ -850,6 +853,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(ExitKindOf);
   RTTI_METHOD(Rolls);
   RTTI_METHOD(RestSpeed);
+  RTTI_METHOD(CopyHitScale);
   RTTI_METHOD(RollSeconds);
   RTTI_METHOD(RamFlags);
   RTTI_METHOD(CollisionOurs);

@@ -176,6 +176,13 @@ inline constexpr float kKillSpeed = 25.f;
 inline constexpr float kCrowdKillSpeed = 20.f;
 inline constexpr float kKnockdownSpeed = 4.f;
 std::uint8_t RamFlags(float relativeSpeed, bool crowd);
+// A partner's car copy running into our V in our slow motion: the copy is
+// moved by the world's step (moves::MoveStep), so the engine reads its
+// velocity 1/dilation too fast, and pushes our V by it (OnCarHitPlayer's
+// seperationImpulse). The push's scale back to its real speed (the
+// dilation); 0, no hit, when its real speed is under kKnockdownSpeed; 1 out
+// of slow motion (a dilation not in (0, 1)).
+float CopyHitScale(float readSpeed, float dilation);
 // Whose game decides what a vehicle runs into: its driver's. Ours when our V
 // is at its wheel (our car, or a partner's copy our game drives by its
 // owner's word, garage.md); with nobody of ours at the wheel, ours only when

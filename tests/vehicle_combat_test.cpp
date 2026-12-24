@@ -14,6 +14,7 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <map>
 
 using namespace std::chrono_literals;
@@ -393,6 +394,18 @@ TEST_CASE("a car running into an NPC knocks it down, and kills it by the game's 
   CHECK(vc::RamFlags(21.f, false) == proto::kRamKnockdown);
   CHECK(vc::RamFlags(21.f, true) == (proto::kRamKnockdown | proto::kRamLethal));
   CHECK(vc::RamFlags(30.f, false) == (proto::kRamKnockdown | proto::kRamLethal));
+}
+
+TEST_CASE("a partner's car copy pushes our V in our slow motion by its real speed") {
+  CHECK(vc::CopyHitScale(12.f, 1.f) == 1.f);  // no slow motion
+  CHECK(vc::CopyHitScale(12.f, 0.f) == 1.f);  // paused: the game's own
+  CHECK(vc::CopyHitScale(12.f, 1.5f) == 1.f); // sped up: not ours to judge
+  CHECK(vc::CopyHitScale(12.f, std::numeric_limits<float>::quiet_NaN()) == 1.f);
+  // 12 m/s real read as 48 at 0.25: pushed as by 12.
+  CHECK(vc::CopyHitScale(48.f, 0.25f) == doctest::Approx(0.25f));
+  // 2 m/s real (read 8 at 0.25): no knock-down, as out of slow motion.
+  CHECK(vc::CopyHitScale(8.f, 0.25f) == 0.f);
+  CHECK(vc::CopyHitScale(16.f, 0.25f) == doctest::Approx(0.25f)); // 4 m/s real: knocked
 }
 
 TEST_CASE("a push between players' cars is applied once: not when our game felt it") {
