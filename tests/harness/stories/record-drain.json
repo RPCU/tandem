@@ -1,0 +1,81 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:npc hostile#1": [
+   [
+    "a",
+    "[script] npc hostile: Character.kab_tyger_claws_biker1_ranged1_saratoga_ma spawning (true)",
+    0.3,
+    "npc hostile: .* spawning \\(true\\)"
+   ]
+  ],
+  "a:npc hostile open#1": [
+   [
+    "a",
+    "[script] npc hostile open: 1 of 1 test NPC(s) use no cover",
+    0.3,
+    "npc hostile open: [0-9]+ of [1-9][0-9]* test NPC\\(s\\) use no cover"
+   ],
+   [
+    "a",
+    "[script] npc hostile: combat target our V, 0 threat(s) in all; player 7: attitude 2, detection 0.000000, visible false, its visible object on true; V detection 0.000000, visible false; its senses on false",
+    0.3,
+    "npc hostile: combat target our V"
+   ]
+  ],
+  "a:npc hostile weapons#1": [
+   [
+    "a",
+    "npc hostile weapons: 1 of 1 standing, holding:",
+    0.3,
+    "npc hostile weapons: [1-9] of [1-9][0-9]* standing, holding:"
+   ],
+   [
+    "a",
+    "record watch, ",
+    0.3,
+    "record\\ watch,\\ "
+   ]
+  ],
+  "a:npc hostile#35": [
+   [
+    "a",
+    "[script] npc hostile: Character.kab_tyger_claws_biker1_ranged1_saratoga_ma spawning (true)",
+    0.3,
+    "npc hostile: .* spawning \\(true\\)"
+   ]
+  ],
+  "a:npc hostile open#12": [
+   [
+    "a",
+    "[script] npc hostile open: 1 of 1 test NPC(s) use no cover",
+    0.3,
+    "npc hostile open: [0-9]+ of [1-9][0-9]* test NPC\\(s\\) use no cover"
+   ],
+   [
+    "a",
+    "[script] npc hostile: combat target our V, 0 threat(s) in all; player 7: attitude 2, detection 0.000000, visible false, its visible object on true; V detection 0.000000, visible false; its senses on false",
+    0.3,
+    "npc hostile: combat target our V"
+   ]
+  ],
+  "a:npc hostile weapons#12": [
+   [
+    "a",
+    "npc hostile weapons: 1 of 1 standing, holding:",
+    0.3,
+    "npc hostile weapons: [1-9] of [1-9][0-9]* standing, holding:"
+   ],
+   [
+    "a",
+    "record watch, ",
+    0.3,
+    "record\\ watch,\\ "
+   ]
+  ]
+ },
+ "answers": {}
+}

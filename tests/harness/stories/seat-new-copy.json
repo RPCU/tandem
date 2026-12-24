@@ -1,0 +1,481 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:(mark)#1": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#1": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:test query mounted puppet": [
+   [
+    "a",
+    "[script] player 2: leaving (seated false, car false)",
+    0.3,
+    "player [0-9]+: leaving \\(seated "
+   ],
+   [
+    "a",
+    "[script] player 2: car left parked",
+    0.3,
+    "player [0-9]+: car left parked"
+   ]
+  ],
+  "a:vehicle clear": [
+   [
+    "a",
+    "vehicle clear: done",
+    0.3,
+    "vehicle clear: done"
+   ]
+  ],
+  ":peer join#2": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ],
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ]
+  ],
+  "a:(mark)#3": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#3": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:(mark)#4": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#4": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:(mark)#5": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#5": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:(mark)#6": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#6": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:(mark)#7": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#7": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:(mark)#8": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#8": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:(mark)#9": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#9": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:(mark)#10": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#10": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:(mark)#11": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#11": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:(mark)#12": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#12": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:(mark)#13": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#13": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:(mark)#14": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#14": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:(mark)#15": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#15": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:(mark)#16": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#16": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:(mark)#17": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#17": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:(mark)#18": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#18": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:(mark)#19": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#19": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:(mark)#20": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  ":peer join#20": [
+   [
+    "a",
+    "[script] player 4: seated in seat_front_left of player 4's car",
+    0.3,
+    "player [0-9]+: seated in seat_front_left of player [0-9]+.s car"
+   ],
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ],
+  "a:(mark)#2": [
+   [
+    "a",
+    "[script] player 2: drives NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain, copy spawning",
+    0.3,
+    "player [0-9]+: drives [^ ]+, copy spawning"
+   ]
+  ]
+ },
+ "answers": {
+  "a:mounted puppet": [
+   "none",
+   "none",
+   "none",
+   "none",
+   "none",
+   "Vehicle.1 seat_front_left 1",
+   "Vehicle.1 seat_front_left 1"
+  ]
+ }
+}

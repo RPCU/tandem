@@ -1,0 +1,75 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "b:coop join 127.0.0.1:27550": [
+   [
+    "b",
+    "in the session as player 2 (host 1)",
+    0.3,
+    "in the session as player [0-9]+"
+   ],
+   [
+    "a",
+    "tandem-peer joined (player 1, body 2)",
+    0.3,
+    "joined \\(player [0-9]+"
+   ],
+   [
+    "b",
+    "[script] travel: arrived next to V (the arrival)",
+    0.3,
+    "(travel: arrived next to|arrival: beside .* already|arrival: given up)"
+   ]
+  ],
+  "a:npc spawn 1 Character.rcr_sixthstreet_hooligan_melee1_knife_wa": [
+   [
+    "a",
+    "[script] npc spawn: 1 gangers ahead",
+    0.3,
+    "npc spawn: 1 gangers ahead"
+   ]
+  ],
+  "a:npc attitude target": [
+   [
+    "a",
+    "npc attitude: target npc 1 Character.rcr_sixthstreet_hooligan_melee1_knife_wa ",
+    0.3,
+    "npc attitude: target npc [1-9][0-9]* Character\\.rcr_sixthstreet_hooligan_melee1_knife_wa "
+   ]
+  ],
+  "a:npc attitude provoke 1": [
+   [
+    "a",
+    "npc attitude: our npc 1 provoked by our V: 2 (turned true)",
+    0.3,
+    "npc attitude: our npc 1 provoked by our V: 2 \\(turned true\\)"
+   ],
+   [
+    "a",
+    "anger:  turns on player 1 too, close to the fight",
+    0.3,
+    "anger: .* turns on player [0-9]+ too, close to the fight"
+   ]
+  ],
+  "a:teleport -818 1879.50 36.19 0": [
+   [
+    "b",
+    "regions: handover in: npc 1 from player 1 health",
+    0.3,
+    "regions: handover in: npc 1 from player [0-9]+ health"
+   ]
+  ],
+  "b:teleport -995 1879.50 36.19 0": [
+   [
+    "b",
+    "anger: player 1 let go of (got away)",
+    0.3,
+    "anger: player [0-9]+ let go of \\((got away|it calmed)\\)"
+   ]
+  ]
+ },
+ "answers": {}
+}

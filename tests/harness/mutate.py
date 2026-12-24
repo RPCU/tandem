@@ -136,6 +136,16 @@ def entries(story, name):
     ]
 
 
+def answers(pattern, text, line):
+    """Would the look that `text` answers be met by this line as well?"""
+    if line == text:
+        return True
+    try:
+        return bool(re.search(pattern, text) and re.search(pattern, line))
+    except re.error:
+        return False
+
+
 def only_told(text, what):
     """The query's variables are read by note and echo alone."""
     names = set(re.findall(rf"^\s*p?query (\w+) {re.escape(what)}\s*$", text, re.M))
@@ -163,6 +173,10 @@ def cases(name, story, trace, asked, kinds):
             for moment, n in entries(story, name):
                 bent = copy.deepcopy(story)
                 who, text, _, pattern, *_ = bent["says"][moment].pop(n)
+                # (With every other line there that would answer the same look:
+                # a story of two calls of one command says its line twice, and
+                # the second hid the loss of the first, coop-menu-walk.)
+                bent["says"][moment] = [e for e in bent["says"][moment] if e[0] != who or not answers(pattern, text, e[1])]
                 if kind == "old":
                     if who.startswith("peer"):
                         continue

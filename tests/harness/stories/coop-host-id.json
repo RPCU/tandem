@@ -139,7 +139,7 @@
    ],
    [
     "a",
-    "[script] coop: main menu page join: [tandem-peer (online: join)] [tandem-peer (online, 192.0.2.7:27550)] [Victor (offline)] [tandem-peer (offline)] [tandem-peer (offline)] [tandem-peer (offline)] [Enter a join code] [Back]",
+    "[script] coop: main menu page join: [tandem-peer (online: join)] [tandem-peer (online, 192.0.2.7:27550)] [Nova (offline)] [tandem-peer (offline)] [tandem-peer (offline)] [tandem-peer (offline)] [Enter a join code] [Back]",
     0.3,
     "coop: main menu: the saves. list came: page join built again|coop: main menu page join:.*tandem-peer \\(online: join\\)"
    ]
@@ -293,7 +293,7 @@
   "a:coop menu join#4": [
    [
     "a",
-    "[script] coop: main menu page join: [tandem-peer (online: join)] [tandem-peer (online, 192.0.2.7:27550)] [Victor (offline)] [tandem-peer (offline)] [tandem-peer (offline)] [tandem-peer (offline)] [Enter a join code] [Back]",
+    "[script] coop: main menu page join: [tandem-peer (online: join)] [tandem-peer (online, 192.0.2.7:27550)] [Nova (offline)] [tandem-peer (offline)] [tandem-peer (offline)] [tandem-peer (offline)] [Enter a join code] [Back]",
     0.3,
     "coop: main menu page join:.*tandem-peer \\(offline\\)"
    ]

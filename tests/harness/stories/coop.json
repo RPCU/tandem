@@ -67,7 +67,7 @@
   ":peer join#1": [
    [
     "a",
-    "[script] coop notice: Alan joined the session [Session-PlayerJoined]",
+    "[script] coop notice: Rook joined the session [Session-PlayerJoined]",
     0.3,
     "coop notice: .*joined the session"
    ]

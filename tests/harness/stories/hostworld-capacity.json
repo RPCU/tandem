@@ -4,7 +4,7 @@
   "b"
  ],
  "says": {
-  "a:test reload#1": [
+  "a:test reload": [
    [
     "a",
     "campaign: a world loaded at 87597.8 s of playthrough time, playthrough 6af7457fbbc2a37b",
@@ -18,20 +18,56 @@
     "playing"
    ]
   ],
-  "a:(mark)#2": [
+  ":peer host#1": [
    [
     "a",
     "in the session as player 2 (host 1)",
     0.3,
     "in the session as player"
-   ]
-  ],
-  ":peer host#1": [
+   ],
    [
     "a",
     "[script] home: in the host's world; our V's record begins (written beside tandem.ini)",
     0.3,
     "home: in the host.s world; our V.s record begins"
+   ]
+  ],
+  "a:test query vitem use carry": [
+   [
+    "a",
+    "used for good: a carry shardxs effect on our V",
+    0.3,
+    "used for good: a carry shard.s effect on our V"
+   ],
+   [
+    "a",
+    "used for good: 1 carry shard, 2 since this Vxs record or load",
+    0.3,
+    "used for good: 1 carry shard, 2 since this V.s record or load"
+   ]
+  ],
+  "a:test query vitem use health": [
+   [
+    "a",
+    "used for good: 1 health food",
+    0.3,
+    "used for good: 1 health food"
+   ]
+  ],
+  "a:test query vitem use stamina": [
+   [
+    "a",
+    "used for good: 1 stamina food",
+    0.3,
+    "used for good: 1 stamina food"
+   ]
+  ],
+  "a:test query vitem use memory": [
+   [
+    "a",
+    "used for good: 1 memory food",
+    0.3,
+    "used for good: 1 memory food"
    ]
   ],
   "a:(mark)#3": [
@@ -59,19 +95,30 @@
     0.3,
     "home: our V.s co-op gains are given and saved"
    ]
-  ],
-  "a:test reload#2": [
-   [
-    "a",
-    "campaign: a world loaded at 87597.8 s of playthrough time, playthrough 6af7457fbbc2a37b",
-    0.3,
-    "campaign: a world loaded"
-   ]
   ]
  },
  "answers": {
   "a:vitem shard 6": [
    "given"
+  ],
+  "a:vitem use carry": [
+   "used"
+  ],
+  "a:vitem carry": [
+   "0",
+   "4"
+  ],
+  "a:vitem use health": [
+   "used"
+  ],
+  "a:vitem use stamina": [
+   "used"
+  ],
+  "a:vitem use memory": [
+   "used"
+  ],
+  "a:vitem use booster": [
+   "used"
   ],
   "a:vitem capacity": [
    "0",

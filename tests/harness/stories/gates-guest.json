@@ -27,7 +27,7 @@
    ],
    [
     "a",
-    "[script] gates: with Alan: the same gates open",
+    "[script] gates: with Rook: the same gates open",
     0.3,
     "gates: with .*: (the same gates open|behind the host.s story:.*)"
    ],

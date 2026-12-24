@@ -398,9 +398,9 @@ class World:
         host = next((g for g in self.games.values() if g is not guest and g.role == "host" and g.alive()), None)
         if not host or not guest.alive():
             return
-        host.players[2], guest.players[1] = "Alan", "Victor"
+        host.players[2], guest.players[1] = "Rook", "Nova"
         guest.say("in the session as player 2 (host 1)")
-        host.say("joined (player 2: Alan)")
+        host.say("joined (player 2: Rook)")
         self.later(1.0, lambda: guest.say("[script] travel: arrived next to player 1"))
 
     def left(self, game):

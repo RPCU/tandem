@@ -1,0 +1,290 @@
+{
+ "games": [
+  "a",
+  "b"
+ ],
+ "says": {
+  "a:coop set relay 192.0.2.2:27560": [
+   [
+    "a",
+    "setting: relay = 192x0x2x2:27560",
+    0.3,
+    "setting: relay = 192.0.2.2:27560"
+   ]
+  ],
+  "a:coop menu coop": [
+   [
+    "a",
+    "[script] coop: pause menu page coop: [Host this game] [Join a game] [Join by address] [Public sessions] [Public session: off] [Write a bug report] [Co-op settings] [Back]",
+    0.3,
+    "coop: pause menu page coop:.*\\[Back\\][\\s]*$"
+   ],
+   [
+    "a",
+    "[script] coop: pause menu page coop: [Host this game] [Join a game] [Join by address] [Public sessions] [Public session: off] [Write a bug report] [Co-op settings] [Back]",
+    0.3,
+    "coop: pause menu page coop"
+   ],
+   [
+    "a",
+    "coop: main menu page coop:[Back]",
+    0.3,
+    "coop: main menu page coop:.*\\[Back\\][\\s]*$"
+   ],
+   [
+    "a",
+    "coop: main menu page coop",
+    0.3,
+    "coop: main menu page coop"
+   ],
+   [
+    "a",
+    "coop: main menu page coop: [Host a game]",
+    0.3,
+    "coop: main menu page coop: \\[Host a game\\]",
+    "look"
+   ]
+  ],
+  "a:coop menu shown": [
+   [
+    "a",
+    "coop: pause menu shows page coop as built",
+    0.3,
+    "coop: pause menu shows page coop as built"
+   ],
+   [
+    "a",
+    "coop: pause menu shows page more as built",
+    0.3,
+    "coop: pause menu shows page more as built"
+   ],
+   [
+    "a",
+    "coop: pause menu code: 1",
+    0.3,
+    "coop: pause menu code: 1"
+   ],
+   [
+    "a",
+    "coop: pause menu shows page settings as built",
+    0.3,
+    "coop: pause menu shows page settings as built"
+   ],
+   [
+    "a",
+    "coop: pause menu shows page screen as built",
+    0.3,
+    "coop: pause menu shows page screen as built"
+   ],
+   [
+    "a",
+    "coop: main menu shows page coop as built",
+    0.3,
+    "coop: main menu shows page coop as built"
+   ],
+   [
+    "a",
+    "coop: main menu shows page host as built",
+    0.3,
+    "coop: main menu shows page host as built"
+   ],
+   [
+    "a",
+    "coop: main menu shows page join as built",
+    0.3,
+    "coop: main menu shows page join as built"
+   ],
+   [
+    "a",
+    "coop: main menu page join: [Join with 1 (copied)]",
+    0.3,
+    "coop: main menu page join: \\[Join with 1 \\(copied\\)\\]"
+   ],
+   [
+    "a",
+    "coop: main menu shows page more as built",
+    0.3,
+    "coop: main menu shows page more as built"
+   ],
+   [
+    "a",
+    "coop: main menu shows page settings as built",
+    0.3,
+    "coop: main menu shows page settings as built"
+   ]
+  ],
+  "a:coop menu more": [
+   [
+    "a",
+    "coop: pause menu page more:[Back]",
+    0.3,
+    "coop: pause menu page more:.*\\[Back\\][\\s]*$"
+   ],
+   [
+    "a",
+    "coop: main menu page more:[Back]",
+    0.3,
+    "coop: main menu page more:.*\\[Back\\][\\s]*$"
+   ]
+  ],
+  "a:coop host": [
+   [
+    "a",
+    "coop notice: Co-op join code: 1, copied: [Session-CodeCopied]",
+    0.3,
+    "coop notice: Co-op join code: [0-9A-Z-]+, copied: .*\\[Session-CodeCopied\\]"
+   ]
+  ],
+  "a:key key Escape#4": [
+   [
+    "a",
+    "[script] pause: our pause menu opened, pausing everyone",
+    0.3,
+    "pause: our pause menu opened, pausing everyone"
+   ]
+  ],
+  "a:coop pick copy the join code": [
+   [
+    "a",
+    "coop: pause menu: the join code copied",
+    0.3,
+    "coop: pause menu: the join code copied"
+   ]
+  ],
+  "a:coop menu settings": [
+   [
+    "a",
+    "coop: pause menu page settings:[Back]",
+    0.3,
+    "coop: pause menu page settings:.*\\[Back\\][\\s]*$"
+   ],
+   [
+    "a",
+    "coop: main menu page settings:[Back]",
+    0.3,
+    "coop: main menu page settings:.*\\[Back\\][\\s]*$"
+   ]
+  ],
+  "a:coop menu screen": [
+   [
+    "a",
+    "coop: pause menu page screen:[Back]",
+    0.3,
+    "coop: pause menu page screen:.*\\[Back\\][\\s]*$"
+   ]
+  ],
+  "a:coop menu root": [
+   [
+    "a",
+    "coop: pause menu page root",
+    0.3,
+    "coop: pause menu page root"
+   ]
+  ],
+  "a:key key Escape#5": [
+   [
+    "a",
+    "[script] pause: our pause menu closed",
+    0.3,
+    "pause: our pause menu closed"
+   ]
+  ],
+  "a:coop leave": [
+   [
+    "a",
+    "[script] coop: left the session",
+    0.3,
+    "coop: left the session"
+   ]
+  ],
+  "a:coop campaign unmark": [
+   [
+    "a",
+    "campaign: this world is no longer a co-op campaign",
+    0.3,
+    "campaign: this world is no longer a co-op campaign"
+   ]
+  ],
+  "a:exit menu anyway": [
+   [
+    "a",
+    "[script] exit: to the main menu",
+    0.3,
+    "exit: to the main menu"
+   ],
+   [
+    "a",
+    "[script] coop: main menu closed (page root)",
+    0.3,
+    "coop: main menu closed"
+   ]
+  ],
+  "a:coop menu host": [
+   [
+    "a",
+    "coop: main menu page host:[Back]",
+    0.3,
+    "coop: main menu page host:.*\\[Back\\][\\s]*$"
+   ]
+  ],
+  "a:coop menu join": [
+   [
+    "a",
+    "[script] coop: main menu page join: [tandem-peer (online: join)] [tandem-peer (online, 192.0.2.7:27550)] [Nova (offline)] [tandem-peer (offline)] [tandem-peer (offline)] [tandem-peer (offline)] [Enter a join code] [Back]",
+    0.3,
+    "coop: main menu page join:.*\\[Back\\][\\s]*$"
+   ]
+  ],
+  "a:key key 65#1": [
+   [
+    "a",
+    "coop: main menu page host",
+    0.3,
+    "coop: main menu page host"
+   ],
+   [
+    "a",
+    "coop: main menu page host: [Continue]",
+    0.3,
+    "coop: main menu page host: \\[Continue\\]"
+   ]
+  ],
+  "a:key key 65#2": [
+   [
+    "a",
+    "[script] coop: main menu: Continue",
+    0.3,
+    "coop: main menu: Continue"
+   ],
+   [
+    "a",
+    "session: starting as host on UDP 27550",
+    0.3,
+    "session: starting as host on UDP 27550"
+   ],
+   [
+    "a",
+    "coop notice: Co-op join code: 1",
+    0.3,
+    "coop notice: Co-op join code: [0-9A-Z-]+"
+   ]
+  ],
+  "a:coop status": [
+   [
+    "a",
+    "coop: Hosting on port 27550",
+    0.3,
+    "coop: Hosting on port 27550"
+   ]
+  ],
+  "a:coop set relay": [
+   [
+    "a",
+    "setting: relay = ",
+    0.3,
+    "setting: relay = "
+   ]
+  ]
+ },
+ "answers": {}
+}
