@@ -264,7 +264,10 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   `TandemStreaming` queue (`QueuePoint`, `QueueObject`) to the tick.
   `tools/scripts-threads.py` (`task threads:check`, run by `scripts:check`
   and CI) follows every call a hook makes and refuses a write to a script
-  object that is not the hook's own; `-- --list` shows each hook. A hook
+  object that is not the hook's own; `-- --list` shows each hook. In an AI
+  or `DamageSystem` wrap no comment excuses a handle, String or array
+  written on a shared object (a shot's target): two writers release its
+  old value twice (research `re.md` §13.463). A hook
   that must act in place says why in the comment above it:
   `// game thread only: <how it was proven>` or
   `// job thread safe: <why>`. `tools/scripts-threads.known` holds the

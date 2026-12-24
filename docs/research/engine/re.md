@@ -944,6 +944,41 @@ ToHash` with bit 0 of its parameter flags set (frame +0x60, a bitmask:
   look-up admitted every NPC as new on every round with it (share-even,
   2026-12-23).
 
+### 13.463 A handle field written from two threads releases its old value twice (2026-12-24: the 2.51 exe and the minidump of 2026-12-23 20:52:56 read offline, a mock of the store run on Linux)
+
+- **The store**: a native's returned handle goes straight to its
+  destination, a field too (Assign, `0x140405850`, passes the field's
+  address). `TweakDBInterface.GetWeaponItemRecord` (`0x1416223a0`): one more
+  reference to the record, read the field's old count pointer, write the new
+  count then the new instance, release the old one (`0x140288de0`). No
+  lock, no exchange: two threads that read the same old pointer both
+  release it, and the first one's new value is never released. The sum of
+  the counts stays the same. [2.51-offline]
+- **Where**: `TargetShootComponent.m_weaponRecord`, a strong ref on the
+  target. Vanilla's `HandleBeingShot` rewrites it, before it decides hit or
+  miss, when the shooter's gun differs from the last one; `AIWeapon.Fire`
+  runs for several NPCs at once. Our `TandemShouldHitAsPlayer` did the same
+  on a partner's puppet (2026-11-21 to 0.4.0): it reads the record into a
+  local since. [2.51-offline]
+- **How often** (a mock of the store, the engine's instructions in their
+  order, a laptop): two writers released the old value twice in 229 of 1000
+  pairs started at the same instant, 108 with each start spread over 200 ns,
+  23 over 1000 ns: a window of about 22 ns. In the crash's log, 12 pairs of
+  shots at the puppet by different NPCs came within about 1 ms, of 294: even
+  all within 20 us, about 0.01 reference lost. Shots at V that missed are
+  not logged; ten times as many pairs would lose about 0.1.
+- **The crash of 2026-12-23** (§13.406, "another path"): the record's
+  strong count was 0 before the condition's lookup, which is balanced, and
+  its object already freed. TweakDB keeps a record by id and by type, and
+  each attached gun holds one (`WeaponObject.m_weaponRecord`), so several
+  references went missing: at the rates above, not by this race (unless the AI's
+  jobs meet at this store far more closely than assumed). The cause is open; a weak count released too often (its block freed
+  while the record lives) would look the same in the dump. [unverified]
+- Read and found right, for that crash: every ref and wref write of the
+  scripts compiled from 6afe17098 (three `c ? w : null` left, into empty
+  slots), the handle kinds of our natives against their C++, and of 3285
+  game natives against the RTTI (2.50's).
+
 ### 13.470 The world's collision, read from the archives (2026-12-24, 2.51 files; `tools/archive/ground.py`)
 
 - **Where.** A streaming sector's own collision is in its
