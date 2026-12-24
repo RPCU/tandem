@@ -154,10 +154,11 @@ VehicleGo VehicleGoStep(bool holds, bool mounted, float waited, float sinceOut);
 
 // Our V in no vehicle while its vehicle state (gamePSMVehicle) says it sits
 // in one, for `seconds`; `done`: the last step taken (0 none). The next: 1
-// the game's own unmounting event, 2 its vehicle state machine ended, 3 said
-// as a fallback; 0: nothing yet. `gone`: the vehicle it was in is no more; a
-// vehicle that is still there, or getting in or out (4), is given longer; a
-// scene's seat (7) is the scene's.
+// the game's own unmounting event, 2 its vehicle state machine ended, 3 the
+// state itself put back to 0, and said as a fallback; 0: nothing yet. `gone`:
+// the vehicle it was in is no more; a vehicle that is still there, or getting
+// in or out (4), is given longer. A scene's seat (7) is the scene's: only
+// said (4), once its vehicle is gone.
 int LostSeatStep(int state, bool gone, float seconds, int done);
 // After an animated entry, `late` seconds after its time was up: kept
 // when the body is mounted in the seat's workspot (Took); mounted but not

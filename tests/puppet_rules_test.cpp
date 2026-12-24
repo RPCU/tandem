@@ -250,7 +250,11 @@ TEST_CASE("puppets: our V seated in no vehicle is brought back to its feet, step
     CHECK(puppets::LostSeatStep(state, false, 10.f, 0) == 1);
   }
   CHECK(puppets::LostSeatStep(0, true, 99.f, 0) == 0);
-  CHECK(puppets::LostSeatStep(7, true, 99.f, 0) == 0); // a scene's seat
-  CHECK(puppets::LostSeatStep(4, true, 9.f, 0) == 0);  // getting in or out
+  // a scene's seat is the scene's: said once its vehicle is gone, no more
+  CHECK(puppets::LostSeatStep(7, false, 99.f, 0) == 0);
+  CHECK(puppets::LostSeatStep(7, true, 9.f, 0) == 0);
+  CHECK(puppets::LostSeatStep(7, true, 10.f, 0) == 4);
+  CHECK(puppets::LostSeatStep(7, true, 99.f, 4) == 0);
+  CHECK(puppets::LostSeatStep(4, true, 9.f, 0) == 0); // getting in or out
   CHECK(puppets::LostSeatStep(4, true, 10.f, 0) == 1);
 }

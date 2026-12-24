@@ -56,6 +56,7 @@ public abstract class TandemAboard {
       TandemVehicles.PutOut(game, player);
       TandemNative.Log(s"aboard: the vehicle our V is in goes: our V is let out first (state \(TandemAboard.State(game, player)), \(now - deleting.since) s)");
     }
+    // (also V out of it and its state alone late: the line says which)
     if step == 3 && !deleting.stuckSaid {
       deleting.stuckSaid = true;
       TandemDegraded.Fallback("car left behind", s"our V does not get out of it after \(now - deleting.since) s (state \(TandemAboard.State(game, player))): it stays until it does");
@@ -63,9 +64,19 @@ public abstract class TandemAboard {
     return step == 0;
   }
 
+  // The world goes: none of its vehicles, whose ids another world may use.
+  public static func Forget(system: ref<TandemSystem>) -> Void {
+    let none = EntityID.FromHash(0ul);
+    system.m_aboardIn = none;
+    system.m_aboardGoes = none;
+    system.m_aboardLostAt = 0.0;
+    system.m_aboardLostSteps = 0;
+  }
+
   // Each tick, session or not: which vehicle our V is in; and our V seated,
   // by its state machine, in a vehicle that is no more: back on foot by the
-  // game's own unmounting event, then by its vehicle state machine removed.
+  // game's own unmounting event, then by its vehicle state machine removed,
+  // then by its state put back.
   public static func Tick(system: ref<TandemSystem>) -> Void {
     let game = system.GetGameInstance();
     let player = GetPlayer(game);
@@ -113,11 +124,19 @@ public abstract class TandemAboard {
       over.stateMachineIdentifier = machine;
       player.QueueEvent(over);
     } else {
-      TandemDegraded.Fallback("seat lost", s"our V stays in vehicle state \(state) with no vehicle");
+      // (a forced exit in the middle of a change of seats ends the machine
+      // and leaves the state: VehicleEventsTransition.OnForcedExit)
+      if step == 3 {
+        let psm = GameInstance.GetBlackboardSystem(game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+        psm.SetInt(GetAllBlackboardDefs().PlayerStateMachine.Vehicle, 0);
+      }
+      TandemDegraded.Fallback("seat lost", s"our V stayed in vehicle state \(state) with no vehicle\(step == 3 ? ": put back to 0" : ", a scene's")");
     }
   }
 
-  // The event the mounting facility sends to one it takes out of a seat.
+  // The event the mounting facility sends to one it takes out of a seat. The
+  // relationship is what the game's state machines go by: its parent is a
+  // vehicle (OnStartUnmountingEvent, final-2.51.reds 290154), and `Vehicle` ends.
   private static func Unmounted(system: ref<TandemSystem>, player: ref<GameObject>) -> Void {
     let info: MountingInfo;
     info.childId = player.GetEntityID();
@@ -129,6 +148,11 @@ public abstract class TandemAboard {
     request.mountData.isInstant = true;
     let event = new UnmountingEvent();
     event.request = request;
+    let bond: MountingRelationship;
+    bond.relationshipType = gameMountingRelationshipType.Parent;
+    bond.otherMountableType = gameMountingObjectType.Vehicle;
+    bond.slotId = system.m_aboardSlot;
+    event.relationship = bond;
     player.QueueEvent(event);
   }
 }

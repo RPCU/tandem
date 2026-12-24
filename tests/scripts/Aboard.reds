@@ -17,8 +17,11 @@ public abstract class VmStubsAboard {
   }
 
   public static func TandemPuppetRules_LostSeatStep(state: Int32, gone: Bool, seconds: Float, done: Int32) -> Int32 {
-    if state == 0 || state == 7 || done >= 3 {
+    if state == 0 || done >= 3 {
       return 0;
+    }
+    if state == 7 {
+      return gone && seconds >= 10.0 ? 4 : 0;
     }
     let first = gone && state != 4 ? 2.0 : 10.0;
     return seconds >= first + 3.0 * Cast<Float>(done) ? done + 1 : 0;
@@ -107,6 +110,34 @@ public class TandemVmTestAboard {
     TandemVmTestAboard.State(0);
     TandemAboard.Tick(system);
     TandemVmEqualInt(system.m_aboardLostSteps, 0, "on foot: over");
+  }
+
+  // Neither of the game's ways out took: the state itself, and said. A
+  // scene's seat is only said.
+  public static func TestAStateThatStaysIsPutBackAndSaid() -> Void {
+    let system = TandemVmTestAboard.Scene();
+    TandemVmTestAboard.Mounting().vmOurs = EntityID.FromHash(0ul);
+    system.m_aboardIn = EntityID.FromHash(8899ul);
+    TandemVmSetInt("fallbacks", 0);
+    TandemVmTestAboard.State(2);
+    TandemAboard.Tick(system);
+    let at = 100.0;
+    while at < 109.0 {
+      at += 1.0;
+      TandemVmSetTime(at);
+      TandemAboard.Tick(system);
+    }
+    TandemVmEqualInt(TandemAboard.State(GetGameInstance(), GetPlayer(GetGameInstance())), 0, "put back to on foot");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said once");
+    TandemVmTestAboard.State(7);
+    TandemVmSetTime(200.0);
+    TandemAboard.Tick(system);
+    TandemVmSetTime(211.0);
+    TandemAboard.Tick(system);
+    TandemVmSetTime(230.0);
+    TandemAboard.Tick(system);
+    TandemVmEqualInt(TandemAboard.State(GetGameInstance(), GetPlayer(GetGameInstance())), 7, "a scene's state is left to it");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 2, "and said once");
   }
 
   // Our V on its feet driving a car from afar has a vehicle state: the car
