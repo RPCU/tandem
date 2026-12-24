@@ -806,6 +806,10 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Revive-StayDown", "Stay down");
     this.Text("Tandem-Revive-UpIn", "You are down. Up beside {1} in {2} s");
     this.Text("Tandem-Revive-UpInAny", "You are down. Up beside a partner in {1} s");
+    this.Text("Tandem-Revive-UpInHold", "You are down. Up beside {1} in {2} s, or hold the phone key");
+    this.Text("Tandem-Revive-UpInAnyHold", "You are down. Up beside a partner in {1} s, or hold the phone key");
+    this.Text("Tandem-Revive-HoldUp", "Hold: get up beside {1}");
+    this.Text("Tandem-Revive-HoldUpAny", "Hold: get up beside a partner");
     this.Text("Tandem-Revive-Done", "Revived");
     this.Text("Tandem-Revive-CarMoving", "Wait for the car to stop");
     this.Text("Tandem-Revive-OutOfCar", "Pulled out of the wreck");
@@ -1657,6 +1661,10 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Revive-StayDown", "Restez à terre");
     this.Text("Tandem-Revive-UpIn", "Vous êtes à terre. Debout près de {1} dans {2} s");
     this.Text("Tandem-Revive-UpInAny", "Vous êtes à terre. Debout près d'un partenaire dans {1} s");
+    this.Text("Tandem-Revive-UpInHold", "Vous êtes à terre. Debout près de {1} dans {2} s, ou maintenez la touche du téléphone");
+    this.Text("Tandem-Revive-UpInAnyHold", "Vous êtes à terre. Debout près d'un partenaire dans {1} s, ou maintenez la touche du téléphone");
+    this.Text("Tandem-Revive-HoldUp", "Maintenir : se relever près de {1}");
+    this.Text("Tandem-Revive-HoldUpAny", "Maintenir : se relever près d'un partenaire");
     this.Text("Tandem-Revive-Done", "Réanimation réussie");
     this.Text("Tandem-Revive-CarMoving", "Attendez l'arrêt du véhicule");
     this.Text("Tandem-Revive-OutOfCar", "Vous voilà hors de l'épave");
