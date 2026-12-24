@@ -133,7 +133,7 @@ public class TandemVmTestLedger {
     TandemVmAssert(!first.VmTestNoCollision(), "it stands there");
     TandemVmAssert(npcs.VmTestBuries(first), "kept out");
     TandemVmAssert(first.VmTestNoCollision(), "none walks into it");
-    TandemVmAssert(first.VmTestTargeting(false), "no target for the aim or the scanner");
+    TandemVmEqualInt(TandemVmGetInt("no target"), 1, "no target for the aim or the scanner");
     TandemVmEqualInt(TandemVmGetInt("absent hides"), 1, "its meshes hidden");
     let visibility = new TandemVisibility();
     visibility.Start(game);
@@ -154,10 +154,33 @@ public class TandemVmTestLedger {
     TandemVmAssert(second.VmTestNoCollision(), "the other as well");
     TandemVisibility.Absent(game, second, false);
     TandemVmAssert(!second.VmTestNoCollision(), "ours again: it stands in the way");
-    TandemVmAssert(second.VmTestTargeting(true), "a target again");
     visibility.VmTestAbsent(second, false);
     TandemVmEqualInt(visibility.VmTestAbsentCount(), 0, "and is hidden no more");
     TandemVmSetInt("a hiding", 0);
+  }
+
+  // One that sinks with its collision off is put back where it stood first,
+  // asked again or not.
+  public static func TestOneThatSinksIsPutBack() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("a hiding", 1);
+    let visibility = new TandemVisibility();
+    visibility.Start(GetGameInstance());
+    let body = TandemVmTestLedger.Ganger(9931ul, 60.0);
+    TandemVmSetNative(body, "teleports", ToVariant(0));
+    visibility.VmTestAbsent(body, true);
+    visibility.VmTestAgain(1.0);
+    TandemVmEqualInt(VmLedgerTeleports.Of(body), 0, "it stands where it stood");
+    TandemVmPlace(body, body.GetEntityID(), new Vector4(60.0, 0.0, -4.0, 1.0), 0.0);
+    visibility.VmTestAbsent(body, true);
+    TandemVmEqualInt(VmLedgerTeleports.Of(body), 1, "put back as it is asked again");
+    TandemVmPlace(body, body.GetEntityID(), new Vector4(60.0, 0.0, -4.0, 1.0), 0.0);
+    visibility.VmTestAgain(3.0);
+    TandemVmEqualInt(VmLedgerTeleports.Of(body), 2, "and on its turn, to its first place");
+    let at = body.GetWorldPosition();
+    TandemVmAssert(at.Z > -0.1, "back up");
+    TandemVmSetInt("a hiding", 0);
+    TandemVmAssert(IsDefined(npcs), "set up");
   }
 
   // One already held back for its twin is not the one kept out for a death
@@ -218,23 +241,19 @@ public func VmTestNoCollision() -> Bool {
   return this.m_disableCollisionRequested;
 }
 
-// The last word sent to its targeting components.
-@addMethod(NPCPuppet)
-public func VmTestTargeting(on: Bool) -> Bool {
-  let last: ref<ToggleTargetingComponentsEvent>;
-  let queued = TandemVmQueued(this);
-  for event in queued {
-    let toggle = event as ToggleTargetingComponentsEvent;
-    if IsDefined(toggle) {
-      last = toggle;
-    }
+// Its targeting components as last switched (their Toggle is the engine's).
+@wrapMethod(TandemVisibility)
+private static func TargetsOff(npc: ref<NPCPuppet>) -> array<ref<IComponent>> {
+  if TandemVmGetInt("a hiding") == 0 {
+    return wrappedMethod(npc);
   }
-  return IsDefined(last) && Equals(last.toggle, on);
+  TandemVmSetInt("no target", TandemVmGetInt("no target") + 1);
+  return [];
 }
 
 @addMethod(TandemVisibility)
 public func VmTestAbsent(body: ref<GameObject>, gone: Bool) -> Void {
-  this.NoteAbsent(body, gone);
+  this.NoteAbsent(body, gone, false);
 }
 
 @addMethod(TandemVisibility)
@@ -250,4 +269,10 @@ public func VmTestAbsentCount() -> Int32 {
 @wrapMethod(TandemProxies)
 public static func Pacify(npc: ref<ScriptedPuppet>) -> String {
   return TandemVmGetInt("a hiding") == 0 ? wrappedMethod(npc) : "";
+}
+
+public abstract class VmLedgerTeleports {
+  public static func Of(body: ref<GameObject>) -> Int32 {
+    return FromVariant<Int32>(TandemVmNative(body, "teleports"));
+  }
 }

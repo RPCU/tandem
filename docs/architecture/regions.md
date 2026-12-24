@@ -529,8 +529,10 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   first is not hidden irreversibly: that call on an armed NPC crashed the
   game (engine facts §13.154). Until 2026-12-24 they were only "faded"
   (`TandemVisibility.Fade`), which draws nothing less (`story.md`, "Hiding a
-  puppet with a fade"): they stood there whole. Known limit: a line a scene
-  of the place plays on such a body is still heard.
+  puppet with a fade"): they stood there whole. Known limits: a line a scene
+  of the place plays on such a body is still heard; the talk prompt of one a
+  scene holds may show from it while its owner's V talks to that NPC (it is
+  not lent then).
 
 - **A linked player that outranks us and has said nothing of where it is**
   (we just joined, or it sends no state): for three seconds our game
