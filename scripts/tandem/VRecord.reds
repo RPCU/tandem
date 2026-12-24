@@ -77,6 +77,8 @@ public class TandemVRecord {
   private let m_namedSeeds: array<Uint32>;
   private let m_namedKeys: array<Uint64>;
   private let m_loadBaseline: Bool;
+  // Steps of the last giving that could not be made (told then: SayLeft).
+  private let m_left: Int32;
   // What our V used for good, counted since this load or its record's
   // beginning (UsedForGood.reds).
   private let m_used: ref<TandemUsedForGood>;
@@ -257,7 +259,9 @@ public class TandemVRecord {
       case 6:
         if this.m_gave {
           TandemNative.Log("home: our V's co-op gains are given and saved");
-          TandemCoop.Notice(this.m_game, "HostWorld-Home");
+          if this.m_left == 0 {
+            TandemCoop.Notice(this.m_game, "HostWorld-Home");
+          }
         }
         break;
       case 7:
@@ -944,6 +948,22 @@ public class TandemVRecord {
     }
   }
 
+  // The player is told here what is left out: the registry's own notice is
+  // drawn in a session only (System.reds' tick), and this is after it. With
+  // the capacity booster's slot left, core gave no boost (vrecord::BoostsLast).
+  private func SayLeft(left: Int32) -> Void {
+    let booster = s"\(EnumInt(gamedataEquipmentArea.SystemReplacementCW)) ";
+    let key = "HostWorld-HomePart";
+    let i = 0;
+    while i < TandemWorldOverlay.FixSlotCount() {
+      if StrBeginsWith(TandemWorldOverlay.FixSlotName(i), booster) {
+        key = "HostWorld-HomeBooster";
+      }
+      i += 1;
+    }
+    TandemText.NoticeAs(this.m_game, SimpleMessageType.Negative, 10.0, key, s"\(left)");
+  }
+
   // The items' restore is over: `left` steps not made (-1: no V).
   private func FixDone(now: Float, left: Int32) -> Void {
     let again = TandemWorldOverlay.FixAgain();
@@ -959,7 +979,9 @@ public class TandemVRecord {
       this.SayStatsLeft();
       this.SayItemsLeft();
       TandemDegraded.Fallback("v record failed", s"\(left) step(s) of the session's gains could not be made");
+      this.SayLeft(left);
     }
+    this.m_left = Max(left, 0);
     this.m_fixRound = 0;
     this.m_given = true;
     this.m_givenAt = now;
