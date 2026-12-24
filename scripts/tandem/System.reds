@@ -745,6 +745,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_world.End(true);
     }
     this.m_world = null;
+    TandemAttitudes.End(this.m_attitudes, worldStays);
     this.m_attitudes = null;
     if IsDefined(this.m_stealth) {
       this.m_stealth.End();
