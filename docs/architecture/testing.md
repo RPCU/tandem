@@ -1448,7 +1448,8 @@ the pure ones answer as core does.
   (`core/src/bosses.cpp`, `remote_views.cpp`, `coop_menu.cpp`), each recording its call
   (`TandemBossRules_Mirrors` what the script asked); the natives that
   send record what was sent. Per-test state through `TandemVmSetInt`/`GetInt`/
-  `SetStr`/`GetStr`. A null call or an index out of range fails the test.
+  `SetStr`/`GetStr`. One stub a native, in all the files together
+  (`scripts-duplicates.py`). A null call or an index out of range fails the test.
 - **The session** (`tests/scripts/Session.reds`): our most called natives
   answer from that state (`IsHost`: `"host"`, `You`: `"you"`,
   `Setting(K)`: `"setting:K"`, `PlayerName`, `SessionPlayers`:

@@ -749,11 +749,6 @@ public abstract class VmStubsMultipliers {
     return true;
   }
 
-  // TandemVmSetInt("started", 1): a session runs, or a join does.
-  public static func TandemNative_IsStarted() -> Bool {
-    return TandemVmGetInt("started") != 0;
-  }
-
   public static func TandemFight_FriendlyFire() -> Bool {
     return TandemVmGetInt("hostsFire") != 0;
   }
