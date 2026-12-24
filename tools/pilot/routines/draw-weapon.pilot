@@ -1,0 +1,8 @@
+# V on foot draws its last weapon and keeps it in hand
+# (vehicle-gone-aboard: the state a vehicle left behind shows then).
+limit 15
+needs veh == 0
+if weapon == 0
+  act equip weapon
+end
+until weapon == 1 timeout 8

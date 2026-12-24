@@ -178,6 +178,19 @@ public abstract class TandemRideCommands {
           }
         }
       }
+    } else if Equals(command, "vehicle gone") || Equals(command, "vehicle gone raw") {
+      // (test) the vehicle our V is in, a copy we spawned, deleted: as every
+      // deletion of ours (our V is let out first), or raw, by the engine's
+      // call alone, as a vehicle that goes on its own.
+      let car: wref<VehicleObject>;
+      let player = GetPlayer(system.GetGameInstance());
+      let ours = VehicleComponent.GetVehicle(system.GetGameInstance(), player, car) && IsDefined(car) && GameInstance.GetDynamicEntitySystem().IsManaged(car.GetEntityID());
+      TandemNative.Log(s"vehicle gone: raw \(Equals(command, "vehicle gone raw")), our V in a copy of ours \(ours), its state \(TandemAboard.State(system.GetGameInstance(), player))");
+      if ours && Equals(command, "vehicle gone") {
+        TandemEntities.Delete(car.GetEntityID());
+      } else if ours {
+        GameInstance.GetDynamicEntitySystem().DeleteEntity(car.GetEntityID());
+      }
     } else if Equals(command, "vehicle unride") {
       TandemVehicles.Unseat(system.GetGameInstance(), GetPlayer(system.GetGameInstance()), system.m_rideCar, system.m_rideSlot);
       TandemNative.Log("vehicle ride: out");
