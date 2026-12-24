@@ -156,7 +156,7 @@
 # (tools/game.sh): its folder and port, the mock players' logs in
 # .cache/instances/NAME/, evidence in .cache/scenarios/NAME-TIME-on-NAME/. A
 # scenario's ADDRESS:27450 for the mock player becomes this game's port; its
-# `pkill` stops only this game's mock players (with TANDEM_PARALLEL too).
+# `pkill` stops only the mock players started for this game (tools/peers.sh).
 # shellcheck disable=SC2029,SC2034 # (SC2034: $played, $peer_log are read by the scenarios it sources)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -164,11 +164,11 @@ cd "$(dirname "$0")/.."
 game=tools/game.sh
 host=${GAME_HOST:-anya}
 # Which game: instance, dir, port, cache (the local folder of its mock
-# players' logs), scoped (stop only its own mock players).
-instance='' dir='' port='' cache='' scoped='' run_log='' cmd_fn=''
+# players' logs).
+instance='' dir='' port='' cache='' run_log='' cmd_fn=''
 where=$($game where) || exit 2
 eval "$where"
-export GAME_DIR=$dir TANDEM_PEER_OF=$instance
+export GAME_DIR=$dir
 peer_log=$cache/peer.log
 suffix=''
 [ "$instance" = main ] || suffix=-on-$instance
@@ -209,30 +209,19 @@ fresh_vrecord() {
 # (In the background: exec, so that $! is ssh itself and a kill stops it.)
 remote_exec() { exec ssh "${ssh_mux[@]}" "$host" "$@"; }
 
-# This game's mock players (pgrep ARGS), as tools/game.sh's own_peers.
-own_peers() {
-  local p
-  for p in $(pgrep "$@" 2>/dev/null); do
-    tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null | has -xF "TANDEM_PEER_OF=$instance" && echo "$p"
-  done
-  return 0
-}
-# Scenarios stop their mock players with pkill -x tandem-peer (or -f a
-# pattern): scoped, only this game's, with pkill's exit status.
+# This game's mock players: tools/peers.sh. Scenarios stop them with
+# pkill -x tandem-peer (or -f a pattern): only those this harness started for
+# this game, by process id, with pkill's exit status.
+# shellcheck source=tools/peers.sh
+source tools/peers.sh
 pkill() {
-  [ -n "$scoped" ] || {
-    command pkill "$@"
-    return
-  }
   local pids
   pids=$(own_peers "$@")
   [ -n "$pids" ] || return 1
   # shellcheck disable=SC2086 # a list of pids
   kill $pids
 }
-peers_running() {
-  if [ -n "$scoped" ]; then [ -n "$(own_peers -x tandem-peer)" ]; else pgrep -x tandem-peer >/dev/null 2>&1; fi
-}
+peers_running() { [ -n "$(own_peers -x tandem-peer)" ]; }
 
 # The game's log, streamed: every check reads the log since the mark. Asked
 # of the game machine, each read was an ssh round trip carrying the whole
@@ -421,6 +410,18 @@ phase_report() { # the run's "time:" line (its trap: a failure's too)
 }
 
 out=''
+# keep_dead COMMAND WHO PREFIX: a game that takes no command keeps what it
+# left before anything stops it (tools/game.sh crash-evidence: the process,
+# its threads' CPU and stacks, a screenshot, the engine's dumps, the kernel's
+# log). Nothing for one that answers.
+keep_dead() {
+  local said at
+  said=$($1 crash-evidence </dev/null 2>/dev/null) || return 0
+  while IFS= read -r at; do echo "  $2 is silent: $at"; done <<<"$said"
+  at=$(sed -n 's/^crash-evidence: //p' <<<"$said")
+  echo "$at" >>"$out/crash-evidence.txt"
+  cp "$at/bt.txt" "$out/$3bt.txt" 2>/dev/null || true
+}
 fail() {
   local _staging=''
   ! in_staging || _staging=1
@@ -432,6 +433,8 @@ fail() {
   tail -n +$((peer_mark + 1)) "$peer_log" >"$out/peer.log" 2>/dev/null || true
   [ -z "${partnered:-}" ] || psince >"$out/partner.log" 2>/dev/null || true
   [ -z "$piloted" ] || cp "$cache/pilot.log" "$out/pilot.log" 2>/dev/null || true
+  keep_dead "$game" 'our game' ''
+  [ -z "${partnered:-}" ] || keep_dead pgame "the partner's game" partner-
   $game shot "scenario-fail" >/dev/null 2>&1 && cp "$cache/shots/scenario-fail.png" "$out/" || true
   # The stall report (plugin/src/stall.hpp): the net thread stopped too, so
   # no watchdog line came; its stacks are in it.
@@ -439,7 +442,7 @@ fail() {
   [ -s "$out/stall.log" ] || rm -f "$out/stall.log"
   if grep -q 'watchdog: game thread silent' "$out/game.log" 2>/dev/null ||
     { [ -f "$out/stall.log" ] && ! tail -1 "$out/stall.log" | has ' is back after '; }; then
-    $game bt >/dev/null 2>&1 && cp "$cache/re/bt.txt" "$out/bt.txt" || true
+    [ -s "$out/bt.txt" ] || { $game bt >/dev/null 2>&1 && cp "$cache/re/bt.txt" "$out/bt.txt"; } || true
     echo "  the game thread stopped: backtraces in $out/bt.txt"
   fi
   echo "  evidence: $out"
@@ -653,6 +656,7 @@ peer2() {
     args+=(--trace "$golden_file")
   fi
   nohup build/linux/peer/tandem-peer "${args[@]}" >"$cache/peer2.log" 2>&1 &
+  peer_started $!
   echo "  second mock player: ${args[*]} ($cache/peer2.log)"
 }
 # The scenarios name the Steam game's port (27450); on an instance the game
@@ -1898,7 +1902,7 @@ if [ -n "$partner" ]; then
   pdir=$(GAME_DIR='' TANDEM_INSTANCE=$partner TANDEM_GAME_PORT=$pport $game where | sed -n 's/^dir=//p') || exit 2
   eval "pdir=$pdir"
 fi
-pgame() { GAME_DIR=$pdir TANDEM_INSTANCE=$partner TANDEM_GAME_PORT=$pport TANDEM_PEER_OF=$partner $game "$@"; }
+pgame() { GAME_DIR=$pdir TANDEM_INSTANCE=$partner TANDEM_GAME_PORT=$pport $game "$@"; }
 pmark() {
   pmark_file=$(remote "cd '$pdir'; ls -t red4ext/logs/tandem-*.log | head -1")
   log_at "$pdir/$pmark_file"
@@ -2073,6 +2077,8 @@ partner_join() {
     # handler waits forever): pair-glass's partner crashed, and each pair
     # after it failed on "coop leave", never taken (2026-11-29).
     echo "  harness: the partner does not tick (crashed, hung or not started): stopped, started again"
+    mkdir -p "$out"
+    keep_dead pgame "the partner's game" partner-
     pgame stop >/dev/null 2>&1 || true
   elif ! pgame cmd coop status >/dev/null 2>&1; then
     # Running and "playing" in its log, yet it takes no command: frozen
@@ -2081,10 +2087,8 @@ partner_join() {
     # controller detached), healthy said yes, and the 18 pairs after it
     # failed on "coop leave", never taken. Its stacks kept, then restarted.
     echo "  harness: the partner takes no command (frozen or crashed): its stacks kept, stopped, started again"
-    local pcache=.cache/instances/$partner
-    [ "$partner" != main ] || pcache=.cache
     mkdir -p "$out"
-    pgame bt >/dev/null 2>&1 && cp "$pcache/re/bt.txt" "$out/partner-bt.txt" || true
+    keep_dead pgame "the partner's game" partner-
     remote "rm -f '$pdir/red4ext/plugins/tandem/tandem.cmd'" || true
     pgame stop >/dev/null 2>&1 || true
   fi
@@ -2522,6 +2526,34 @@ aim_at_partner() {
     sleep 0.3
   done
   fail "staging: $_aim_who V did not turn to the other V within 10 s: ${_aim_line#*comms aim: }"
+}
+# texts_apart NAME...: our texts on the HUD as they are drawn (`test query hud
+# rects`: the down line, "bar", and the party list's), before a picture of
+# them: each NAME there, each wider and higher than 0, no two of the party
+# list over each other (revive-countdown 2026-12-24: three lines on one spot,
+# passed until a person looked). The bar is the game's widget and its place is
+# in that widget's own units, not the list's: its size alone is read. A NAME is the start of a rectangle's: "time" for "time2".
+texts_apart() {
+  local _ta_rects='' _ta_said
+  query _ta_rects hud rects
+  _ta_said=$(awk -v rects="$_ta_rects" -v names="$*" 'BEGIN {
+    n = split(rects, r, "|"); if (rects == "none") n = 0
+    for (i = 1; i <= n; i++) {
+      split(r[i], p, " "); name[i] = p[1]; l[i] = p[2]; t[i] = p[3]; e[i] = p[4]; b[i] = p[5]
+      if (e[i] - l[i] < 2 || b[i] - t[i] < 2) { print name[i] " has no size"; exit }
+    }
+    k = split(names, want, " ")
+    for (j = 1; j <= k; j++) {
+      found = 0
+      for (i = 1; i <= n; i++) if (index(name[i], want[j]) == 1) found = 1
+      if (!found) { print want[j] " is not on screen"; exit }
+    }
+    for (i = 1; i < n; i++) for (j = i + 1; j <= n; j++)
+      if (name[i] != "bar" && name[j] != "bar" && l[i] < e[j] - 1 && l[j] < e[i] - 1 && t[i] < b[j] - 1 && t[j] < b[i] - 1) { print name[i] " lies over " name[j]; exit }
+    print "ok"
+  }')
+  [ "$_ta_said" = ok ] || fail "the HUD's texts: $_ta_said ($_ta_rects)"
+  echo "  ok: the HUD's texts apart: $_ta_rects"
 }
 # pwalk TO [PACE]: the partner's V walks on foot from where it stands to TO
 # (a fixture or "X Y Z [YAW]"), as a player comes in: along the game's own
@@ -3261,9 +3293,14 @@ run() {
     phase before
     # The last scenario's player leaves, its session ends in the game, what
     # it left is repaired, and the game comes to its test state.
-    local had_peer=''
+    local had_peer='' foreign
     peers_running && had_peer=1
     pkill -x tandem-peer 2>/dev/null || true
+    # One of another harness would be a second player in this one's session.
+    if foreign=$(foreign_peer); then
+      echo "  FAIL: a mock player of another harness runs for $instance: pid $foreign: not stopped from here"
+      exit 4
+    fi
     if $game healthy >/dev/null 2>&1; then
       if [ -n "$had_peer" ]; then teardown | sed 's/^/  /'; fi
       repair "$file"

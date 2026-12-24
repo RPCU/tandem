@@ -140,7 +140,7 @@ jobs:
           name: linux
 
   core-test:
-    name: core tests (${{ matrix.shard }})
+    name: core tests (${{ matrix.suite }})
     needs: core
     if: needs.core.outputs.proven != 'true' && (github.event_name != 'workflow_dispatch' || inputs.tests)
     runs-on: ubuntu-latest
@@ -148,18 +148,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # tandem-tests' cases in slices, all on this runner (real-time
-        # sessions over loopback: they wait more than they compute); and the
-        # shell suites over tandem-peer and a real relay (tests/peer_*.sh,
-        # relay-loopback), not the game scripts' tests (tests/scripts).
-        shard: [unit, peer and relay scripts]
+        # unit: every case of tandem-tests on simulated time, counted; the
+        # few that need the machine's clock take it themselves (testing.md,
+        # "Simulated time"). And the shell suites over tandem-peer and a real
+        # relay, on the machine's clock (tests/peer_*.sh, relay-loopback):
+        # not the game scripts' tests (tests/scripts).
+        suite: [unit, peer and relay scripts]
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
 
       - uses: actions/setup-go@v7
-        if: matrix.shard != 'unit'
+        if: matrix.suite != 'unit'
         with:
           go-version-file: relay/go.mod
           cache: false
@@ -174,14 +175,66 @@ jobs:
 
       - name: Test
         env:
-          SHARD: ${{ matrix.shard }}
+          SUITE: ${{ matrix.suite }}
           LD_LIBRARY_PATH: ${{ github.workspace }}/build/linux/runtime
         run: |
-          if [ "$SHARD" != unit ]; then
+          if [ "$SUITE" != unit ]; then
             ctest --preset linux -E '^tandem-tests$'
           else
-            tools/ci-unit-tests.sh build/linux/tests/tandem-tests
+            tools/ci-core-tests.sh build/linux/tests/tandem-tests "$RUNNER_TEMP/unit.log"
           fi
+
+      - uses: actions/upload-artifact@v7
+        if: failure() && matrix.suite == 'unit'
+        with:
+          name: core-tests-log
+          path: ${{ runner.temp }}/unit.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The second opinion: every case on the machine's clock too, for a release
+  # candidate and by hand. It never holds the verdict up (continue-on-error)
+  # but is read: a final candidate is green on both clocks, and a case whose
+  # verdict differs is a fault of the case, of core or of the clock.
+  core-real-clock:
+    name: real clock (core tests, second opinion)
+    needs: core
+    if: >-
+      needs.core.outputs.proven != 'true' &&
+      (startsWith(github.ref, 'refs/heads/rc-') || (github.event_name == 'workflow_dispatch' && inputs.tests))
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: core-build
+          path: ${{ runner.temp }}
+
+      - name: Unpack the binaries
+        run: tar -xf "$RUNNER_TEMP/core-build.tar"
+
+      - name: Both clocks
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/build/linux/runtime
+          LOGS: ${{ runner.temp }}/real
+        run: |
+          set -o pipefail
+          status=0
+          tools/ci-core-tests.sh build/linux/tests/tandem-tests "$RUNNER_TEMP/unit.log" || status=1
+          tools/ci-unit-tests.sh build/linux/tests/tandem-tests || status=1
+          python3 tools/ci-verdicts.py "$RUNNER_TEMP/unit.log" "$LOGS"/*.log | tee verdicts || status=1
+          # The run stays green: say it where it cannot be overlooked.
+          if [ "$status" = 0 ]; then
+            echo "## Core tests: green on both clocks" >>"$GITHUB_STEP_SUMMARY"
+          else
+            echo "# RED: the core tests on the machine's clock, though this run may say success" >>"$GITHUB_STEP_SUMMARY"
+            echo "::error title=REAL CLOCK RED::core tests: $(tr '\n' '|' <verdicts | cut -c1-900)"
+          fi
+          sed 's/^/- /' verdicts >>"$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
   plugin:
     name: plugin (Windows, clang-cl)
@@ -291,6 +344,64 @@ jobs:
         with:
           name: plugin
 
+  harness:
+    # The harness's own test (tools/scenario.sh, game.sh, sweep.sh on
+    # stand-in games: no game, no network, no build). Here for good: on a
+    # laptop beside real games it runs in a process namespace, or not at all.
+    name: harness (stand-in games)
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # an ancestor's proof (tools/ci-proven.py)
+          filter: blob:none
+
+      - id: inputs
+        name: Already proven on these inputs?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci-proven.py harness
+
+      # Its process namespace: Ubuntu's runners forbid one to a plain user.
+      # gawk: the harness's awk (devenv's), the runner's is mawk.
+      - name: What it needs
+        if: steps.inputs.outputs.proven != 'true'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get update -qq && sudo apt-get install -y -qq gawk
+
+      - name: Scenarios on stand-in games
+        if: steps.inputs.outputs.proven != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/box"
+          status=0
+          KEEP=1 TMPDIR=$RUNNER_TEMP/box tests/tools_scenario.sh >"$RUNNER_TEMP/box/output.txt" 2>&1 || status=$?
+          if [ "$status" != 0 ]; then
+            echo "::error::$(grep -m1 '^tools_scenario: ' "$RUNNER_TEMP/box/output.txt" || echo "it ended with status $status")"
+            sed -n '/^tools_scenario: /,$p' "$RUNNER_TEMP/box/output.txt"
+            echo '--- all of it:'
+          fi
+          cat "$RUNNER_TEMP/box/output.txt"
+          tail -1 "$RUNNER_TEMP/box/output.txt" >>"$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      # What the stand-in games said and the runs kept (no real game's).
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: harness-box
+          path: |
+            ${{ runner.temp }}/box/output.txt
+            ${{ runner.temp }}/box/*/*/game/red4ext/logs
+            ${{ runner.temp }}/box/*/tree/.cache
+            ${{ runner.temp }}/box/*/home/.cache/tandem
+            ${{ runner.temp }}/box/*/sweep
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
+
   checks:
     name: docs, natives, strings, go, manifests
     runs-on: ubuntu-latest
@@ -306,7 +417,7 @@ jobs:
           python-version: "3.x"
 
       - name: What each job reads
-        run: python3 tools/ci-proven.py --test
+        run: python3 tools/ci-proven.py --test && python3 tools/ci-verdicts.py --test
 
       # Each check runs whatever failed above it: one red check hid the
       # others behind it.
@@ -393,6 +504,11 @@ jobs:
       - name: Scenarios name real flags, commands and helpers
         if: ${{ !cancelled() }}
         run: python3 tools/scenarios-check.py
+
+      # task scenarios:check
+      - name: The soak's log watches
+        if: ${{ !cancelled() }}
+        run: tests/tools_soak_watch.sh
 
       # task scenarios:check
       - name: Scenarios and harness free of the traps already met

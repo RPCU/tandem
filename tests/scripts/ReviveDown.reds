@@ -123,12 +123,26 @@ public class TandemVmTestReviveDown {
     TandemVmEqualStr(revive.VmTestCountDown(240.0), "said -1", "up: nothing");
   }
 
-  // What stands before the seconds: one partner up named, of several none.
+  // A revive begun and let go within a second: the bar still folds away, so
+  // the time is not said again before it has (its end hides the bar).
+  public static func TestCountDownAfterAGlance() -> Void {
+    let revive = VmRevive.Scene(0);
+    revive.VmTestState(true, 1, -1000.0, 1u, 100.0);
+    revive.VmTestQuietSince(100.0);
+    TandemVmEqualStr(revive.VmTestCountDown(100.0), "said 120", "at once");
+    revive.VmTestRevivedBy(2u, 0);
+    TandemVmEqualStr(revive.VmTestCountDown(100.5), "said -1", "reviving: taken off");
+    revive.VmTestRevivedBy(2u, 1);
+    TandemVmEqualStr(revive.VmTestCountDown(101.0), "said -1", "let go: the bar still folds");
+    TandemVmEqualStr(revive.VmTestCountDown(102.0), "said 119", "folded: said again");
+  }
+
+  // One partner up is named, of several none.
   public static func TestDownWords() -> Void {
-    TandemVmEqualStr(TandemRevive.DownWords(1, "Judy", false), "Back up beside Judy in", "one up");
-    TandemVmEqualStr(TandemRevive.DownWords(2, "Judy or Nova", false), "Back up beside a partner in", "two up");
-    TandemVmEqualStr(TandemRevive.DownWords(1, "Judy", true), "Vous vous relevez près de Judy dans", "one up, in French");
-    TandemVmEqualStr(TandemRevive.DownWords(3, "", true), "Vous vous relevez près d'un partenaire dans", "three up, in French");
+    TandemVmEqualStr(TandemRevive.DownWords(1, "Judy", 115, false), "You are down. Up beside Judy in 115 s", "one up");
+    TandemVmEqualStr(TandemRevive.DownWords(2, "Judy or Nova", 9, false), "You are down. Up beside a partner in 9 s", "two up");
+    TandemVmEqualStr(TandemRevive.DownWords(1, "Judy", 115, true), "Vous êtes à terre. Debout près de Judy dans 115 s", "one up, in French");
+    TandemVmEqualStr(TandemRevive.DownWords(3, "", 9, true), "Vous êtes à terre. Debout près d'un partenaire dans 9 s", "three up, in French");
   }
 
   // Not down: a revive is ignored, said.

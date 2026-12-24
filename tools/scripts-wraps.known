@@ -348,6 +348,8 @@ VendorDataManager.GetStorageItems bea0fe72a916 2.51
 VendorDataManager.TransferItem 24cd502d92bc 2.51
 VendorHubMenuGameController.OnInitialize 72acccc0ddc4 2.51
 VendorHubMenuGameController.OnUninitialize 51d1110327a7 2.51
+WarningMessageGameController.OnHidden 5cae3b9751c6 ?
+WarningMessageGameController.OnWarningMessageUpdate 0bed09d52e0a ?
 Window.OnPhysicalDestructionEvent dc8f1e477edd 2.51
 WorldMapMenuGameController.RefreshInputHints 93e2bf232a1e 2.51
 WorldMapMenuGameController.TryFastTravel 22aff8cc03b8 2.51
