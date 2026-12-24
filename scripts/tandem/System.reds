@@ -54,6 +54,8 @@ public class TandemPuppet {
   public let armsMissing: Bool;
   // TandemArms.Reach as its hands were first seen.
   public let armsReach: Float;
+  // Its mantis blades' bones are held out (TandemArms.Blades).
+  public let armsBlades: Bool;
   // Asks refused in a row (the body not there yet): asked again sooner.
   public let armRefused: Int32;
   // (a puppet) how many times a taken ask was looked at again since.

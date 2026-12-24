@@ -74,6 +74,16 @@ public abstract class TandemBladeTest {
       TandemBladeTest.LauncherReady(game, player);
       return;
     }
+    if Equals(what, "launcher draw") {
+      // What the button's own script asks when the game takes it (final.reds
+      // EmptyHandsEvents, RequestGadget): with the button held it stays out.
+      let draw = new EquipmentSystemWeaponManipulationRequest();
+      draw.owner = player;
+      draw.requestType = EquipmentManipulationAction.RequestGadget;
+      equipment.QueueRequest(draw);
+      TandemNative.Log("test arms: launcher asked for as its button does");
+      return;
+    }
     if Equals(what, "holster") {
       let away = new EquipmentSystemWeaponManipulationRequest();
       away.owner = player;

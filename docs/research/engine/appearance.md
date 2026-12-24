@@ -248,7 +248,10 @@ tandem puppet]
   `equipUnequipItem` is its other input of that kind. A V's equipment
   state machine sends it (`HandleWeaponEquip`); nothing does to an item on
   a puppet, and its blades stayed folded (seen, `pair-arms` 11:28). Sent
-  by `TandemArms.Unfold` [2.5-untested]. Its component `fx_slots` has
+  by `TandemArms.Unfold` to the item: heard by nothing we could see, the
+  blade 0.13 m from the wrist before and after [2.5-verified]. The rig's
+  own reference pose has the blades out: `l_blade04_JNT` 0.40 m from
+  `l_wristSuspension04_JNT`, what the blade hangs from [2.51-offline]. Its component `fx_slots` has
   `mantis_main_L` on `l_blade04_JNT` and `L_Light6_RimHand` on
   `l_wrist01_GRP`: `TandemArms.Reach`.
 

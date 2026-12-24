@@ -68,6 +68,7 @@
 #include "guarded.hpp"
 #include "posestream.hpp"
 
+#include "tandem/blades.hpp"
 #include "tandem/pillion.hpp"
 #include "tandem/pose.hpp"
 #include "tandem/rigpose.hpp"
@@ -1121,6 +1122,103 @@ void CommitRig(std::uintptr_t address, void *sampled) {
   }
 }
 
+// ---- a partner's mantis blades (tandem/blades.hpp) ----
+
+// The graph instance of the blades on one puppet, and where its rig has
+// their bones. Written on the game thread with the instance off and under the
+// lock; a commit that finds the lock taken leaves that frame as it is.
+struct BladeSlot {
+  std::atomic<std::uintptr_t> instance{0};
+  std::atomic<std::uint32_t> player{0};
+  std::mutex lock;
+  std::uintptr_t rigAt = 0; // the anim::Rig the rest is of
+  std::uint32_t count = 0;  // its bones
+  std::array<std::uint32_t, blades::kBones.size()> at{};
+  std::array<rig::Bone, blades::kBones.size()> out{};
+  bool said = false;
+};
+std::array<BladeSlot, 8> g_blades;
+std::atomic_int g_bladeCount{0}; // 0: the commit detour looks at no table
+
+// Its rig is the mantis blades' (every bone by name): where they are and
+// their reference pose.
+bool MapBlades(std::uintptr_t address, BladeSlot &slot) {
+  if (!IsRig(address))
+    return false;
+  const auto *resource = reinterpret_cast<const RED4ext::anim::Rig *>(address);
+  const auto &names = resource->boneNames;
+  if (names.Size() == 0 || names.Size() > kMaxBones || !resource->referencePoseLS)
+    return false;
+  for (std::size_t b = 0; b < blades::kBones.size(); ++b) {
+    const RED4ext::CName wanted(blades::kBones[b].data());
+    std::uint32_t i = 0;
+    while (i < names.Size() && names[i] != wanted)
+      ++i;
+    if (i == names.Size())
+      return false;
+    const auto &t = resource->referencePoseLS[i];
+    slot.at[b] = i;
+    slot.out[b] = {{t.Translation.X, t.Translation.Y, t.Translation.Z},
+                   {t.Rotation.i, t.Rotation.j, t.Rotation.k, t.Rotation.r}};
+  }
+  slot.rigAt = address;
+  slot.count = names.Size();
+  return true;
+}
+
+void CommitBlades(std::uintptr_t instance, void *sampled) {
+  if (g_bladeCount.load(std::memory_order_acquire) <= 0)
+    return;
+  for (auto &slot : g_blades) {
+    if (slot.instance.load(std::memory_order_acquire) != instance)
+      continue;
+    const Perf::Scope timed(Work::PoseWrite);
+    const std::unique_lock guard(slot.lock, std::try_to_lock);
+    std::uintptr_t rigAddress = 0, bonesAddress = 0;
+    std::uint32_t count = 0;
+    const auto base = reinterpret_cast<std::uintptr_t>(sampled);
+    // Another rig at the same address (its item gone), or a far body sampled
+    // with fewer bones: nothing.
+    if (!guard.owns_lock() || slot.instance.load(std::memory_order_acquire) != instance ||
+        !ReadAt(instance + kInstanceRig, rigAddress) || rigAddress != slot.rigAt ||
+        !ReadAt(base + kSampledCount, count) || count != slot.count ||
+        !ReadAt(base + kSampledBones, bonesAddress) || bonesAddress < 0x10000 ||
+        (bonesAddress & 0xF) != 0)
+      return;
+    auto *bones = reinterpret_cast<Transform *>(bonesAddress);
+    std::array<rig::Bone, blades::kBones.size()> pose;
+    for (std::size_t b = 0; b < pose.size(); ++b) {
+      Transform t;
+      if (!CopyOut(&bones[slot.at[b]], &t, sizeof(t)))
+        return;
+      pose[b] = {{t.translation[0], t.translation[1], t.translation[2]},
+                 {t.rotation[0], t.rotation[1], t.rotation[2], t.rotation[3]}};
+    }
+    const float before = blades::Reach(pose[0], pose[1], pose[2]);
+    const int arms = blades::Unfold(pose, slot.out);
+    if (!slot.said) {
+      slot.said = true;
+      log::Info("pose stream: player {}'s blades {:.2f} m from the wrist in their own pose, {:.2f} "
+                "when out: {}",
+                slot.player.load(), before, blades::Reach(slot.out[0], slot.out[1], slot.out[2]),
+                arms > 0 ? "put out" : "left to it");
+    }
+    if (arms == 0)
+      return;
+    for (std::size_t b = 0; b < pose.size(); ++b) {
+      auto &bone = bones[slot.at[b]];
+      bone.translation[0] = pose[b].translation.x;
+      bone.translation[1] = pose[b].translation.y;
+      bone.translation[2] = pose[b].translation.z;
+      bone.rotation[0] = pose[b].rotation.i;
+      bone.rotation[1] = pose[b].rotation.j;
+      bone.rotation[2] = pose[b].rotation.k;
+      bone.rotation[3] = pose[b].rotation.r;
+    }
+    return;
+  }
+}
+
 // alone: nothing: it writes only on bodies bound to a player or an actor.
 void DetourCommit(void *instance, void *params, void *sampled, std::uint32_t lod) {
   const auto address = reinterpret_cast<std::uintptr_t>(instance);
@@ -1134,8 +1232,10 @@ void DetourCommit(void *instance, void *params, void *sampled, std::uint32_t lod
     // No humanoid pose for it: a body on another rig, maybe.
     if (!WriteActor(npc, address, sampled))
       CommitRig(address, sampled);
-  } else
+  } else {
     CommitRig(address, sampled);
+    CommitBlades(address, sampled);
+  }
   g_originalCommit(instance, params, sampled, lod);
 }
 
@@ -1422,6 +1522,59 @@ void BindPoseRig(std::uint32_t npc, std::uint8_t part, bool source,
                 : std::format("{} on graph instance {:#x}", source ? "read" : "written", instance));
 }
 
+bool HoldBladesOut(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::Entity> &entity) {
+  static auto *animatedClass = RED4ext::CRTTISystem::Get()->GetClass("entAnimatedComponent");
+  BladeSlot *slot = nullptr;
+  for (auto &candidate : g_blades)
+    if (candidate.player.load() == player && candidate.instance.load() != 0)
+      slot = &candidate;
+  std::uintptr_t instance = 0, rigAddress = 0;
+  // The engine puts the item's components on the body that holds it: every
+  // animated one is asked for its rig.
+  BladeSlot found;
+  if (player != 0 && entity && animatedClass && LayoutOk())
+    for (const auto &component : entity->components) {
+      std::uintptr_t candidate = 0;
+      if (component && component->GetType()->IsA(animatedClass) &&
+          ReadAt(reinterpret_cast<std::uintptr_t>(component.GetPtr()) + kComponentInstance,
+                 candidate) &&
+          candidate != 0 && ReadAt(candidate + kInstanceRig, rigAddress) &&
+          MapBlades(rigAddress, found)) {
+        instance = candidate;
+        break;
+      }
+    }
+  if (slot && slot->instance.load() == instance && slot->rigAt == found.rigAt)
+    return true;
+  if (slot) {
+    slot->instance.store(0, std::memory_order_release);
+    g_bladeCount.fetch_sub(1);
+  }
+  if (instance == 0)
+    return false;
+  if (!slot)
+    for (auto &candidate : g_blades)
+      if (candidate.instance.load() == 0) {
+        slot = &candidate;
+        break;
+      }
+  if (!slot)
+    return false;
+  {
+    std::lock_guard guard(slot->lock);
+    slot->player.store(player, std::memory_order_release);
+    slot->rigAt = found.rigAt;
+    slot->count = found.count;
+    slot->at = found.at;
+    slot->out = found.out;
+    slot->said = false;
+  }
+  slot->instance.store(instance, std::memory_order_release);
+  g_bladeCount.fetch_add(1);
+  log::Info("pose stream: player {}'s mantis blades on graph instance {:#x}", player, instance);
+  return true;
+}
+
 void ClearPoseActors() {
   for (auto &source : g_actorSources)
     if (source.object.exchange(0) != 0)
@@ -1435,6 +1588,9 @@ void ClearPoseActors() {
 
 void ForgetPoseWorld() {
   g_sourceObject.store(0, std::memory_order_release);
+  for (auto &slot : g_blades)
+    if (slot.instance.exchange(0) != 0)
+      g_bladeCount.fetch_sub(1);
   for (auto &binding : g_bindings)
     binding.instance.store(0, std::memory_order_release);
   ClearPoseActors();

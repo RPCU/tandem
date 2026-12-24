@@ -675,6 +675,10 @@ public native class TandemNative extends IScriptable {
   public static native func PoseLoop(player: Uint32)
   public static native func PoseStreamReport()
   public static native func PoseSeatedHips(mode: Int32)
+  // This player's puppet holds mantis blades (`entity`: its body, or the
+  // item): put out while their own graph has them folded. True: found on it;
+  // null: let go.
+  public static native func PoseBlades(player: Uint32, entity: ref<Entity>) -> Bool
   public static native func VehicleSmoothing(on: Bool)
   public static native func SendRegroup(to: Uint32, reason: Int32, point: TweakDBID, marker: NodeRef, position: Vector4, orientation: Quaternion, label: String) -> Uint32
   // Host: our V taken far with no travel of ours: kept, offered to the

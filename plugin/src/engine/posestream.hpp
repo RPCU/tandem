@@ -50,6 +50,10 @@ float OwnEyesBehind(pillion::Rider &rider, proto::Vec3 &meant);
 // (test) our V's arms there: 0 hold the rider, 1 as the game's clip has
 // them, 2 not drawn.
 void PoseOwnBehindArms(int mode);
+// Game thread. `player`'s puppet holds mantis blades (`entity`: its body, or
+// the item): their bones are put out while their own graph has them folded
+// (tandem/blades.hpp). True: found on it. Null entity: let go.
+bool HoldBladesOut(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::Entity> &entity);
 // Log counters and checks since the last report.
 void PoseStreamReport();
 // (test) a seated puppet's hips: 0 its player's, 1 their height only.
