@@ -247,6 +247,31 @@ std::string CopiedJoinCode(std::string_view text) {
   return code ? DisplayJoinCode(*code) : std::string();
 }
 
+std::string HideJoinCodes(std::string line) {
+  constexpr std::string_view kHidden = "\u2026";
+  const auto isDigit = [](char c) { return c >= '0' && c <= '9'; };
+  const auto isLower = [](char c) { return c >= 'a' && c <= 'z'; };
+  const auto inWord = [&](char c) {
+    return isDigit(c) || isLower(c) || (c >= 'A' && c <= 'Z') || c == '-' || c == '_';
+  };
+  for (std::size_t dash = line.find('-'); dash != std::string::npos;
+       dash = line.find('-', dash + 1)) {
+    if (dash < 3 || dash + 3 >= line.size())
+      continue;
+    const auto first = dash - 3;
+    const auto end = dash + 4;
+    if ((first > 0 && inWord(line[first - 1])) || (end < line.size() && inWord(line[end])))
+      continue;
+    const std::string_view word(line.data() + first, kJoinCodeSize + 1);
+    if (CopiedJoinCode(word).empty() || (std::any_of(word.begin(), word.end(), isLower) &&
+                                         std::none_of(word.begin(), word.end(), isDigit)))
+      continue;
+    line.replace(first + 2, word.size() - 2, kHidden);
+    dash = first + 2;
+  }
+  return line;
+}
+
 std::string DisplayJoinCode(std::string_view code) {
   if (code.size() != kJoinCodeSize)
     return std::string(code);

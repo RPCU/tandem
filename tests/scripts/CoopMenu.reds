@@ -398,6 +398,12 @@ public class VmCoopMenu {
   }
 }
 
+@addMethod(TandemSystem)
+public func VmTestPendingJoin(seconds: Float) -> Void {
+  this.m_realFrameSeconds = seconds;
+  this.TickPendingJoin();
+}
+
 public class TandemVmTestCoopMenu {
   // The root page: only our entry. The main menu's Co-op page: host, join,
   // the settings, More options, Back; the campaign played last first, Solo
@@ -613,6 +619,58 @@ public class TandemVmTestCoopMenu {
     TandemVmSetStr("setting:relay", "");
     menu.Ask("K7Q-2M9", false);
     TandemVmEqualStr(menu.asked, "", "no relay: refused where it always was");
+  }
+
+  // A code asked in the pause menu, the menu closed before the relay's word:
+  // the join waits while a menu looks at it, then goes on by itself, once.
+  public static func TestPendingJoin() -> Void {
+    let join = new TandemPendingJoin();
+    TandemVmEqualInt(join.Step(0.25), 0, "none waits");
+    TandemVmSetStr("codeState", "1");
+    TandemVmSetStr("checked", "k7q-2m9");
+    join.Start("k7q-2m9");
+    join.SeenByMenu(0.5);
+    TandemVmEqualInt(join.Step(0.5), 0, "the menu has it");
+    join.SeenByMenu(1.0);
+    TandemVmEqualInt(join.Step(0.5), 0, "still open");
+    TandemVmEqualInt(join.Step(0.5), 1, "closed: a game has it, joined");
+    TandemVmEqualStr(join.Take(), "k7q-2m9", "that code");
+    TandemVmEqualInt(join.Step(5.0), 0, "once");
+    TandemVmSetStr("codeState", "0");
+    TandemVmSetStr("checked", "K7Q-2N9");
+    join.Start("K7Q-2N9");
+    TandemVmEqualInt(join.Step(0.5), 0, "just asked");
+    TandemVmEqualInt(join.Step(0.5), 2, "no game has it");
+    join.Drop();
+    TandemVmAssert(!join.Waits(), "something else was chosen");
+    TandemVmEqualInt(join.Step(5.0), 0, "nothing more of it");
+    TandemVmSetStr("codeState", "");
+    join.Start("K7Q-2M9");
+    TandemVmEqualInt(join.Step(600.0), 0, "a long pause between two ticks is not the relay's silence");
+    let ticks = 1;
+    while join.Step(0.5) == 0 && ticks < 20 {
+      ticks += 1;
+    }
+    TandemVmAssert(ticks > 4 && ticks < 10, "a relay that says nothing holds nobody");
+  }
+
+  // The system's tick goes on with it: the join, or in words that no game
+  // has the code.
+  public static func TestPendingJoinTick() -> Void {
+    VmScene.Reset();
+    TandemVmSetStr("setting:relay", "relay.example.org:27460");
+    let system = VmTandemSystem.Register();
+    TandemVmSetStr("codeState", "0");
+    TandemVmSetStr("checked", "k7q-2n9");
+    system.PendingJoin().Start("k7q-2n9");
+    system.VmTestPendingJoin(0.5);
+    TandemVmAssert(system.PendingJoin().Waits(), "waits");
+    system.VmTestPendingJoin(0.5);
+    TandemVmAssert(!system.PendingJoin().Waits(), "ended");
+    TandemVmEqualStr(TandemVmGetStr("log"), "coop: the pause menu closed: no game has the join code K7Q-2N9", "logged, its dash in place");
+    TandemVmAssert(StrContains(TandemVmGetStr("notice"), "No game has the code K7Q-2N9"), "the player told");
+    TandemVmEqualStr(TandemCoop.InLog("k7q2n9"), "K7Q-2N9", "typed without its dash");
+    TandemVmEqualStr(TandemCoop.InLog(""), "neither a code nor an address", "what was typed is not written");
   }
 
   // The status line: each kind the rule answers in its words, the target by

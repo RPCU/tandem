@@ -418,7 +418,7 @@ public class TandemSettings {
     return done;
   }
 
-  // A multiplier with a switch: x1.0 turns it off (its value kept for later),
+  // A multiplier with a switch: x1.0 turns it off (its value left in tandem.ini),
   // any other on.
   private static func SetSwitched(key: String, value: String) -> Bool {
     let toggle = TandemSettings.SwitchOf(key);

@@ -53,6 +53,7 @@ DamageSystem.ProcessEvasion 5d03b3aaf6b9 2.51
 DamageSystem.ProcessHitReaction 93ed5d81e6bd 2.51
 DamageSystem.ProcessInstantKill 664bbf0cb97b 2.51
 DamageSystem.ProcessMitigation ce6393543c93 2.51
+DamageSystem.ProcessOneShotProtection a00389245557 2.51
 DamageSystem.ProcessPipeline e3f2e7562654 2.51
 DamageSystem.ProcessPlayerIncomingDamageMultiplier 0e86320fbcf7 2.51
 DeathDecisions.EnterCondition b63eae75ed95 2.51
@@ -185,6 +186,7 @@ PauseMenuBackgroundGameController.OnInitialize 91f5b2bed5ac 2.51
 PauseMenuBackgroundGameController.OnUninitialize feead28f8a05 2.51
 PauseMenuGameController.HandlePressToQuickSaveGame 27243b50cf26 2.51
 PauseMenuGameController.HandlePressToSaveGame f76e210eb45a 2.51
+PauseMenuGameController.OnGlobalRelease 287de1010dd2 2.51
 PauseMenuGameController.OnInitialize c7ce70bd5dce 2.51
 PauseMenuGameController.OnMenuItemActivated 7e9bb13eae73 2.51
 PauseMenuGameController.OnSetMenuEventDispatcher 979d8d680975 2.51

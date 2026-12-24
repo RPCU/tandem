@@ -245,6 +245,18 @@ bool AllJoined(std::vector<Endpoint *> endpoints, std::chrono::milliseconds limi
 }
 } // namespace
 
+TEST_CASE("a log line keeps two characters of a join code") {
+  CHECK(net::HideJoinCodes("join code K7Q-2M9 (relay 192.0.2.1:27460, replica 1)") ==
+        "join code K7\u2026 (relay 192.0.2.1:27460, replica 1)");
+  CHECK(net::HideJoinCodes("K7Q-2M9") == "K7\u2026");
+  CHECK(net::HideJoinCodes("\"k7q-2m9\", K7Q-2M9.") == "\"k7\u2026\", K7\u2026.");
+  CHECK(net::HideJoinCodes("code ABC-DEF: none") == "code AB\u2026: none");
+  for (const std::string line :
+       {"2026-12-24 01:02:03", "the all-day non-own mid-way", "a1b2-c3d-4e5", "co-op", "-", "ABC-",
+        "K7Q-2M", "xK7Q-2M9", "K7Q-2M9_1", "f8ec0ee5-1b2c-4d3e-8f90-123456789abc", ""})
+    CHECK(net::HideJoinCodes(line) == line);
+}
+
 TEST_CASE("join codes are read the way players type them") {
   CHECK(net::NormalizeJoinCode("k7q-2m9") == "K7Q2M9");
   CHECK(net::NormalizeJoinCode(" O1L I00 ") == "011100");

@@ -245,7 +245,7 @@ public class TandemText {
       "Checkpoint-Saving", "Checkpoint-Failed",
       "Interact-HostOnly", "Interact-Taken", "Interact-TooFar",
       "Interact-Missing", "Interact-Busy", "Trade-NotNow", "Phone-Unreachable", "Turrets-Busy",
-      "Saves-Offer", "Saves-OfferAlone", "Session-HostFailed", "Session-JoinGaveUp",
+      "Saves-Offer", "Saves-OfferAlone", "Session-HostFailed", "Session-JoinGaveUp", "Session-NoGameHasCode",
       "Turrets-BusyCamera", "Remote-CarBusy", "Remote-CarTheirs", "HostWorld-Held", "HostWorld-Waiting", "HostWorld-SaveNow", "HostWorld-StorageLocked",
       "Saves-GuestCharacter", "Saves-GuestFailed", "Saves-GuestJoinSaving", "Saves-GuestNoRejoin",
       "Saves-GuestBlocked"
@@ -1093,6 +1093,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Status-GameFound", "Found their game: pick your V to join it");
     this.Text("Tandem-Status-WhatYouKeep", "Your V keeps what it earns. The world and its story are the host's");
     this.Text("Tandem-Popup-NoGameHasCode", "No game has the code {1}. Ask your friend for their current one:");
+    this.Text("Tandem-Session-NoGameHasCode", "No game has the code {1}. Ask your friend for their current one, then pause menu, Co-op, to try again");
     this.Text("Tandem-Menu-More", "More options");
     this.Text("Tandem-Settings-Item", "{1}: {2}");
     this.Text("Tandem-Settings-ForEveryone", "For everyone in the games you host");
@@ -1900,6 +1901,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Status-GameFound", "Partie trouvée : choisissez votre V pour la rejoindre");
     this.Text("Tandem-Status-WhatYouKeep", "Votre V garde ce qu'il gagne. Le monde et son histoire sont ceux de l'hôte");
     this.Text("Tandem-Popup-NoGameHasCode", "Aucune partie n'a le code {1}. Demandez à votre ami son code actuel :");
+    this.Text("Tandem-Session-NoGameHasCode", "Aucune partie n'a le code {1}. Demandez à votre ami son code actuel, puis menu pause, Coop, pour réessayer");
     this.Text("Tandem-Menu-More", "Autres options");
     this.Text("Tandem-Settings-Item", "{1} : {2}");
     this.Text("Tandem-Settings-ForEveryone", "Pour tous dans les parties que vous hébergez");

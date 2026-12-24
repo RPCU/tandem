@@ -2,7 +2,8 @@
 
 // The system's clipboard, for join codes alone (docs/architecture/
 // coop-menu.md, "The join code copied"): the host's code put there, and one
-// a friend sent found there. Never logged, never sent.
+// a friend sent found there. Nothing of it is logged here; a line elsewhere that
+// names a code keeps its first two characters (log.hpp). Never sent.
 
 #include <string>
 #include <string_view>
