@@ -3041,7 +3041,7 @@ public class TandemSystem extends ScriptableSystem {
     let remote = TandemRemoteView.OurOwnCar(game);
     if IsDefined(remote) && !VehicleComponent.GetVehicle(game, player, car) {
       // Our own car driven remotely: its transform, as when we drive it.
-      TandemNative.SendVehicle(remote.GetWorldPosition(), remote.GetWorldOrientation(), remote.GetLinearVelocity());
+      TandemNative.SendVehicle(remote.GetWorldPosition(), remote.GetWorldOrientation(), TandemClock.RealVelocity(game, remote.GetLinearVelocity()));
     } else if VehicleComponent.GetVehicle(game, player, car) && IsDefined(car) {
       let id = car.GetEntityID();
       let own = this.CopyOwner(id) == 0u;
@@ -3052,7 +3052,7 @@ public class TandemSystem extends ScriptableSystem {
       if (own && (driving || IsDefined(TandemTransit.Carried(game, this))))
         || (driving && EntityID.IsDefined(this.m_wheel) && id == this.m_wheel)
         || (!driving && EntityID.IsDefined(this.m_ownCar) && id == this.m_ownCar && !this.DrivenByOther(id, 0u) && !this.RolledByWord(id)) {
-        TandemNative.SendVehicle(car.GetWorldPosition(), car.GetWorldOrientation(), car.GetLinearVelocity());
+        TandemNative.SendVehicle(car.GetWorldPosition(), car.GetWorldOrientation(), TandemClock.RealVelocity(game, car.GetLinearVelocity()));
       }
     }
   }
@@ -4438,6 +4438,20 @@ public abstract class TandemClock {
 
   public static func Between(from: Double, to: Double) -> Float {
     return Cast<Float>(to - from);
+  }
+
+  // A velocity of our physics (a car's GetLinearVelocity: metres a second of
+  // our world's time) in metres a second of real time, as every stream says
+  // it: in our slow motion (a scan's: 0.03) our car crawls while its physics
+  // still reads 25 m/s, and the others' copies ran 20 m ahead of it and were
+  // put back (tests/vehicle_test.cpp, "whose driver's world a scan slows").
+  public static func RealVelocity(game: GameInstance, velocity: Vector4) -> Vector4 {
+    let times = GameInstance.GetTimeSystem(game);
+    if !IsDefined(times) || !times.IsTimeDilationActive() {
+      return velocity;
+    }
+    let factor = times.GetActiveTimeDilation();
+    return factor >= 0.0 ? velocity * factor : velocity;
   }
 }
 

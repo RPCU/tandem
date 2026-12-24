@@ -58,6 +58,9 @@ pause 5 # settle: the hooligan cleared, the partner up and our gun's long first 
 # stand still are no reason to change target: in b32 every hostile kept the
 # partner's V, its first (injected) target, 48 reports of 48. Our V fires at
 # one: the damage term turns that one on our V, the rest keep the partner.
+# (Hit, never down: three gangers no shot kills, on it for 36 s. All four
+# passes kept from 2026-12-21 and 22 ended with our game "not playing".)
+cmd god immortal
 mark
 cmd npc hostile
 cmd npc hostile
@@ -81,6 +84,8 @@ note "over 36 s, their top threat: our V $ours times, the partner's V $theirs ti
 [ "$ours" -gt 0 ] && [ "$theirs" -gt 0 ] || fail "the hostiles did not share their targets (our V $ours, the partner's $theirs)"
 cmd npc hostile clear
 cmd revive fresh
+cmd god heal
+cmd god off
 pcmd revive fresh
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

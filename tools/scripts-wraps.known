@@ -308,6 +308,8 @@ SystemCollapseModifyRevealBarEffector.RepeatedAction e4fe31aa0e87 2.51
 TakedownGameEffectHelper.FillTakedownData 5358c1c572e9 2.51
 TakedownReleasePreyEvents.OnEnter e011103bc677 2.51
 TakedownUtils.CleanUpGrappleState 32decf9f71db 2.51
+TargetShootComponent.HandleBeingShot e4913b50ee35 2.51
+TargetShootComponent.HandleMissed 9d63be2b0942 2.51
 TargetTrackingExtension.InjectThreat a80c29d7471f 2.51
 TargetTrackingExtension.SetThreatPersistence 21979dc7d276 2.51
 ThrowEvents.OnExit 413eb30a96e0 2.51

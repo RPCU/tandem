@@ -1022,7 +1022,7 @@ command_file() {
   [ -n "$(pids)" ] || die "$name is not running"
   [ $# -gt 0 ] || die "cmd NAME TEXT..."
   local file=$inst/game/red4ext/plugins/tandem/tandem.cmd
-  # One at a time: tandem takes (removes) the file twice a second in a game.
+  # One at a time: tandem takes (removes) the file within 20 ms.
   for _ in $(seq 1 20); do
     [ -e "$file" ] || break
     sleep 0.25
@@ -1032,12 +1032,18 @@ command_file() {
   # (world-compare's `parity` on the partner, twice in a row: pair-world b32).
   printf '%s\n' "$*" | write "$file.new"
   [ "$dry" = 0 ] || return 0
+  # (Taken once its game thread says so in the log, not once the file is
+  # gone: tools/game.sh cmd_fn.)
+  local seen size text="$*"
+  seen=$(find "$inst/game/red4ext/logs" -maxdepth 1 -name 'tandem-*.log' -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)
+  size=$(stat -c %s "$seen" 2>/dev/null || echo 0)
   mv -f "$file.new" "$file"
   for _ in $(seq 1 120); do
-    [ -e "$file" ] || {
+    if [ ! -e "$file" ] && { [ "$(stat -c %s "$seen" 2>/dev/null || echo 0)" -lt "$size" ] ||
+      tail -c "+$((size + 1))" "$seen" 2>/dev/null | grep -F "] command: ${text%"${text##*[! ]}"}" >/dev/null; }; then
       echo "sent to $name: $*"
       return 0
-    }
+    fi
     sleep 0.25
   done
   die "not taken (in a game?)"

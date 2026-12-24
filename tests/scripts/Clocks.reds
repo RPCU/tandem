@@ -20,6 +20,19 @@ public func VmTestSample() -> Void {
   this.SampleLocal();
 }
 
+// Our world slowed to vmFactor (1.0: no dilation).
+public class VmClockTimes extends TimeSystem {
+  public let vmFactor: Float;
+
+  public func IsTimeDilationActive(opt reason: CName) -> Bool {
+    return this.vmFactor != 1.0;
+  }
+
+  public func GetActiveTimeDilation(opt reason: CName, opt ignoreCurves: Bool) -> Float {
+    return this.vmFactor;
+  }
+}
+
 public class TandemVmTestClocks {
   // Frames at 60 a second from `from` seconds: each step read exactly; the
   // float clock's (TandemClock.World) is off by up to its own step.
@@ -87,5 +100,21 @@ public class TandemVmTestClocks {
 
   public static func TestOurVelocityIsRightAt300000s() -> Void {
     TandemVmTestClocks.Walk(300000.0d);
+  }
+
+  // A car's velocity for the others' games: what it moves by in real time.
+  public static func TestACarsRealVelocity() -> Void {
+    let times = new VmClockTimes();
+    TandemVmSet("GetTimeSystem", times);
+    let physics = new Vector4(25.0, -4.0, 0.0, 0.0);
+    times.vmFactor = 1.0;
+    let said = TandemClock.RealVelocity(GetGameInstance(), physics);
+    TandemVmAssert(said.X == 25.0 && said.Y == -4.0, "no slow motion: as it reads");
+    times.vmFactor = 0.03;
+    said = TandemClock.RealVelocity(GetGameInstance(), physics);
+    TandemVmAssert(AbsF(said.X - 0.75) < 0.001 && AbsF(said.Y + 0.12) < 0.001, "a scan's: it crawls, and is said to");
+    times.vmFactor = 0.0;
+    said = TandemClock.RealVelocity(GetGameInstance(), physics);
+    TandemVmAssert(said.X == 0.0, "stopped");
   }
 }

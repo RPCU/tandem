@@ -580,6 +580,11 @@ public class TandemPilot {
       }
       this.m_lookAt = this.AimPoint(this.m_target);
     }
+    TandemPilot.Turn(GameInstance.GetTargetingSystem(this.m_game), player, this.m_lookAt, duration);
+  }
+
+  // The view turned to a point by the game's own look-at (also `comms aim`).
+  public static func Turn(targeting: ref<TargetingSystem>, player: ref<GameObject>, at: Vector4, duration: Float) -> Void {
     let request: AimRequest;
     request.duration = duration;
     request.adjustPitch = true;
@@ -602,8 +607,7 @@ public class TandemPilot {
     request.bptMaxSwitches = 0.0;
     request.bptMinInputMag = 0.0;
     request.bptMinResetInputMag = 0.0;
-    request.lookAtTarget = this.m_lookAt;
-    let targeting = GameInstance.GetTargetingSystem(this.m_game);
+    request.lookAtTarget = at;
     targeting.BreakAimSnap(player);
     targeting.LookAt(player, request);
   }
