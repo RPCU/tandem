@@ -1065,3 +1065,15 @@ HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
   of ours dropped the answer of one on 2026-12-24 (rc-041f, rc-041g), one test
   did, five times. redscript-vm lets it pass. `tools/scripts-droppedref.py`
   refuses it.
+- **References counted in the same VM** (strong and weak, before and after each
+  form, three calls): `c ? w : null` over a wref (§13.406) loses one strong
+  reference each time its null lands on a slot that held the object: a wref
+  local, a field, another object's field, an array's element, a wref returned,
+  a cast (`c ? (w as T) : null`), `c ? null : w`. Its answer as an argument or
+  into a ref loses none. None of these changes a count: a wref kept as a ref
+  and the reverse, casts that fail, arrays (push, insert, erase, remove, pop,
+  clear, resize, an element set), structs with references, `for` loops, `out`
+  arguments, `= null`, wraps, variants, script_refs, natives that give, take or
+  fill a handle in RedLib's order, their answers dropped. In the whole bundle
+  (the game's, eleven mods', ours) the losing form is left once, in
+  `gameuiChatBoxGameController.ShowChatBox`, a fresh local. [2.51-offline]
