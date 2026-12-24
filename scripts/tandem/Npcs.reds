@@ -2475,14 +2475,26 @@ public class TandemNpcs {
     // Before the round lists any (its count of listed ones so far: none).
     let count = 0;
     let far = 0;
+    // Who we run and the proxies, collected once: IsProxyEntity and Find
+    // walk (and copy) their lists, and per NPC that came into the world they
+    // took 692,000 of the walk's 733,000 instructions with 290 attached and
+    // 125 proxies, up to 50 ms in game (ab138 2026-12-24).
+    let knownIds: array<EntityID>;
+    for known in this.m_known {
+      ArrayPush(knownIds, known.id);
+    }
+    let proxyIds: array<EntityID>;
+    for proxy in this.m_proxies {
+      ArrayPush(proxyIds, proxy.id);
+    }
     for id in this.m_attachedIds {
       let npc = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
       if IsDefined(npc) {
         ArrayPush(kept, id);
         let at = npc.GetWorldPosition();
         let distance = Vector4.Distance(at, here);
-        let candidate = TandemNpcRules.Candidate(count, riding, npc.IsDead(), this.IsPuppet(id), this.IsProxyEntity(id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), distance);
-        let unlisted = ArrayContains(found, npc) ? 0 : TandemNpcRules.Unlisted(IsDefined(this.Find(id)), candidate, distance, TandemNpcs.NearestV(at, others), far);
+        let candidate = TandemNpcRules.Candidate(count, riding, npc.IsDead(), this.IsPuppet(id), ArrayContains(proxyIds, id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), distance);
+        let unlisted = ArrayContains(found, npc) ? 0 : TandemNpcRules.Unlisted(ArrayContains(knownIds, id), candidate, distance, TandemNpcs.NearestV(at, others), far);
         if unlisted > 0 {
           ArrayPush(this.m_unlisted, npc);
         }
