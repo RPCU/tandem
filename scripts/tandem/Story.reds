@@ -2938,6 +2938,8 @@ public class TandemStorySystem extends ScriptableSystem {
           this.m_hostWorld.ReportFact(StrAfterFirst(what, "fact "));
         } else if Equals(what, "nodes") {
           this.m_hostWorld.ReportNodes();
+        } else if StrBeginsWith(what, "variant ") {
+          this.m_hostWorld.Variant(StrAfterFirst(what, "variant "));
         } else {
           this.m_hostWorld.Report(what);
         }
