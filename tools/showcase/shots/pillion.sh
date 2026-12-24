@@ -19,6 +19,8 @@ export SHOWCASE_HOUR=${SHOWCASE_HOUR:-13}
 export SHOWCASE_WEATHER=${SHOWCASE_WEATHER:-24h_weather_sunny}
 showcase_session
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
+# showcase_session's offer moves the log mark past the join: the partner's accept names it
+[ -n "$pid" ] || pid=$(since | grep -oE 'player [0-9]+ accepted our offer' | tail -1 | grep -oE '[0-9]+' | head -1)
 place=${PLACE:-kabuki-east-road}
 at "${place//_/ }"
 # The Kusanagi unless BIKE names another kind (its passenger sits highest).
@@ -53,29 +55,24 @@ trigger lt 1 3
 until speed < 0.5 timeout 10
 P
 )
-# Rook looks around as a passenger does: to the right, slowly back across
-# to the left, ahead again; twice.
+# Rook looks around as a passenger does, never at one speed: eased to the
+# right with a little overshoot, a pause, across to the left at another
+# pace and a bit up, ahead again; then the other way round, unevenly.
 look=$(
   pilot_file rook-look <<P
 limit 40
-wait 3
-stick right 0.5 0 1.4
-stick right 0 0
-wait 1.5
-stick right -0.5 0 2.8
-stick right 0 0
-wait 1.5
-stick right 0.5 0 1.4
-stick right 0 0
-wait 3
-stick right -0.5 0 1.4
-stick right 0 0
-wait 1.5
-stick right 0.5 0 2.8
-stick right 0 0
-wait 1.5
-stick right -0.5 0 1.4
-stick right 0 0
+wait 2.6
+$(ease right 0.5 0.04 1.5)
+wait 1.3
+$(ease right -0.45 -0.03 2.6)
+wait 0.9
+$(ease right 0.25 0.06 1.1)
+wait 2.4
+$(ease right -0.38 0 1.2)
+wait 1.7
+$(ease right 0.55 -0.05 2.4)
+wait 1.1
+$(ease right -0.3 0.02 1.3)
 P
 )
 rec_start ours partner
