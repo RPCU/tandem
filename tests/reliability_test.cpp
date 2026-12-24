@@ -262,7 +262,8 @@ TEST_CASE("a join answered later than the timeout stays; a host gone as it conne
   std::string error;
   const auto host = net::Session::Listen(0, 4, error, 1'000ms);
   REQUIRE_MESSAGE(host, error);
-  const auto shaper = net::Shaper::Start(0, "127.0.0.1", host->LocalPort(), {}, error, 5);
+  const auto shaper =
+      net::Shaper::Start(0, "127.0.0.1", host->LocalPort(), {.latencyMs = 30}, error, 5);
   REQUIRE_MESSAGE(shaper, error);
   const auto guest = net::Session::Connect("127.0.0.1", shaper->Port(), error, 1'000ms, 5'000ms);
   REQUIRE_MESSAGE(guest, error);
@@ -283,7 +284,14 @@ TEST_CASE("a join answered later than the timeout stays; a host gone as it conne
   shaper->SetOutage(false);
   pump(test::Patience(2'000ms), [&] { return connected + ended > 0; });
   REQUIRE(connected == 1);
-  pump(2'500ms, [] { return false; });
+  // Its first acknowledgement gives the round trip as measured, not ENet's
+  // first guess of 500 ms wearing off.
+  guest->Send(1, proto::Hello{});
+  pump(300ms, [] { return false; });
+  const auto stats = guest->StatsOf(1);
+  REQUIRE(stats);
+  CHECK(stats->rttMs < 100);
+  pump(2'200ms, [] { return false; });
   CHECK(ended == 0);
 
   // Another join: the host goes in the moment it is connected.
