@@ -350,7 +350,8 @@ no more than the car's own change; no put without a cause (first drawn, a
 second not drawn, a second's silence); how far in the past, and how far off
 the driver's own path.
 
-- **The library** (2026-12-23, two games on one machine, 286 kB): `normal`,
+- **The library** (rides: 2026-12-23, two games on one machine; 420 kB with
+  the people below): `normal`,
   `stalls` (15 of the driver's game: 190, 330 and 630 ms), `slow-motion`,
   `wall`, `stop-and-go`, `get-in`; two joined of real pieces, never seen
   whole: `out-and-in`, `driven-elsewhere`. Drawn as before 0.4.1, `normal`
@@ -374,6 +375,16 @@ the driver's own path.
   start; their difference is the lag), the engine's step, the copy's place,
   turn and speed, the driver's own place at that moment, a put
   (`VehicleTrack::Put`, 0: none).
+
+- **People and street cars** (`tests/walk_replay_test.cpp`,
+  `tests/walk_judge.hpp`), through `sync::Track` and the street's
+  `VehicleTrack`: `walk` and `street` (two games, 2026-12-24, with the
+  guest's or the host's own frames), `fight-run` (an enemy running from
+  place to place), `v-few-steps`, `put-7m` (a V put 7 m off), these three
+  from December's wire traces, their frames made up. From a second after
+  the first frame: never over 5 % faster than told, 0.1 m off its path at
+  most, under 0.2 s in the past. No recorded V on foot for longer than a
+  few steps yet.
 
 ### Mixed machines
 
@@ -444,4 +455,5 @@ with that game's own frames; a trace with no frame file (a mock player's, an
 older one) gets even ones (`--fps`, 60). Read back by `tests/ride_replay.hpp`
 (`Replay`, `ReplayBody`, `ReplayStreet`). The file holds no name, address,
 date or place in town; its `--what` is yours. Tested on the simulated
-sessions (`tests/run_case_test.cpp`); no run recorded in game yet.
+sessions (`tests/run_case_test.cpp`), and used on the first runs recorded
+in game (`walk`, `street`, above).

@@ -42,16 +42,19 @@ inline Walked JudgeSteps(const Cut &cut, const std::vector<Step> &frames) {
   std::vector<std::uint64_t> jumps; // teleports: put, not walked
   for (std::size_t n = 0; n < path.size(); ++n) {
     const float speed = std::hypot(path[n].velocity.x, path[n].velocity.y, path[n].velocity.z);
-    if (speed < sync::Track::kTeleportSpeed)
-      walked.fastestTold = std::max(walked.fastestTold, speed);
     if (n == 0 || path[n].timeUs <= path[n - 1].timeUs)
       continue;
     const float way = apart(path[n].position, path[n - 1].position);
     const float seconds = static_cast<float>(path[n].timeUs - path[n - 1].timeUs) / 1e6f;
-    if (way > 3.f && way > 3.f * std::max(speed, 1.f) * seconds)
+    // (A put a few metres off says the way as its own speed.)
+    const auto &was = path[n - 1].velocity;
+    const float before = std::hypot(was.x, was.y, was.z);
+    if (way > 1.f && way / std::max(seconds, 0.02f) > before + sync::Track::kPutSpeedUp)
+      jumps.push_back(path[n].timeUs);
+    else if (way > 3.f && way > 3.f * std::max(speed, 1.f) * seconds)
       jumps.push_back(path[n].timeUs);
     else
-      walked.fastestTold = std::max(walked.fastestTold, way / std::max(seconds, 0.02f));
+      walked.fastestTold = std::max({walked.fastestTold, speed, way / std::max(seconds, 0.02f)});
   }
   walked.jumps = static_cast<int>(jumps.size());
   std::optional<proto::Vec3> before;

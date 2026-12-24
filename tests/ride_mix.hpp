@@ -67,7 +67,8 @@ struct Mix {
 
 inline Cut Mixed(const Cut &from, const Mix &mix) {
   Dice dice{(mix.seed * 1'000'003) ^ 0xA5A5A5A500000000ull};
-  Cut cut{.driver = from.driver, .events = {}};
+  auto cut = from;
+  cut.events.clear();
   std::vector<Event> events;
   for (std::size_t n = 0; n < cut.driver.size(); ++n) {
     // Sent at the driver's next net pass, 2 to 12 ms after its frame.
