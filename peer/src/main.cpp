@@ -225,7 +225,7 @@ struct Options {
   int driveSeconds{0};       // drive: get out after this long (0: never)
   int sceneSeconds{0};       // drive --scene: a plain ride after this long (0: a scene to the end)
   float driveRadius{12.f};   // drive: the circle's radius round your V
-  float driveSpeed{8.f};     // drive: the car's speed on it, m/s
+  float driveSpeed{8.f};     // drive: the car's speed on it, m/s (0: stands there, seated)
   float freezeSeconds{0.f};  // drive: our game frozen this long every 8 s (0: never)
   // drive: the car's radio (ERadioStationList index, -1 off); unset: none sent
   std::optional<int> radioStation;
@@ -848,7 +848,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     (its last state said again meanwhile, as the game does)\n"
          "  --drive-radius M   drive: the circle round your V, in metres (default 12; 60:\n"
          "                     a ride that leaves a guest on foot behind)\n"
-         "  --drive-speed M    drive: the car's speed round it, in m/s (default 8; 0.5 to 30)\n"
+         "  --drive-speed M    drive: the car's speed round it, in m/s (default 8, up to 60;\n"
+         "                     0: it stands there, seated)\n"
          "  --drive-through    drive: back and forth through your V (25 m each way, 12 m/s)\n"
          "                     instead of round it: our car runs into your V on every pass\n"
          "  --radio STATION    drive: the car's radio plays STATION (0-13 or its name,\n"
@@ -2207,7 +2208,7 @@ Options Parse(int argc, char **argv) {
     else if (flag == "--drive-radius")
       options.driveRadius = std::clamp(Number<float>(value), 3.f, 400.f);
     else if (flag == "--drive-speed")
-      options.driveSpeed = std::clamp(Number<float>(value), 0.5f, 30.f);
+      options.driveSpeed = std::clamp(Number<float>(value), 0.f, 60.f);
     else if (flag == "--radio") {
       if (value == "off")
         options.radioStation = -1;
