@@ -1871,6 +1871,14 @@ ccache:stats` for the game machine's.
   debugger looking for source lines may open the other worktree's file, or
   none if it is gone.
 
+## Do the tests notice?
+
+`tools/mutate.py` makes one build of a source file with a few hundred small
+changes in it, each behind a number, and runs the tests once per change: one
+they pass with is a rule nothing checks. Its header says how to run it. What
+it found first (2026-12-24): clocks that start at 0 in a test hide a turned
+sign (`now - since`), so a test's time starts elsewhere.
+
 ## Compile memory
 
 `proto::Message` has ~140 alternatives and `SessionEvent` ~110. libstdc++'s
