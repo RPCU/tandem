@@ -105,6 +105,18 @@ func TestPadThatDoesNotReachTheGame(t *testing.T) {
 	fails(t, result, 1, "did not turn the view")
 }
 
+// A V that stepped to the right and then met a road barrier was read as a pad
+// the game does not read, then as a V held in its partner (kabuki-east-road,
+// 2026-12-24).
+func TestCalibrateSaysWhatStandsInTheWay(t *testing.T) {
+	barrier := func(w *sim.Sim) {
+		w.Wall = &[4]float64{sim.Field[0] + 0.5, sim.Field[1] + 0.1, sim.Field[0] + 50, sim.Field[1] + 30}
+	}
+	result, _, _ := play(t, "calibrate move\n", barrier, routine.Options{})
+	fails(t, result, 1, "the left stick's forward did not move V")
+	fails(t, result, 1, "something stands in its way")
+}
+
 // A new pad the game reads only after its first input: a press straight
 // away is lost (stealth's crouch, 2026-11-21) unless the pilot wakes the
 // pad first.

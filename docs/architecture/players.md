@@ -266,7 +266,10 @@ moving 1 m in 10 s): passed in game four times since the blocker was
 switched (2026-12-05 23:13, 2026-12-06 09:02, 11:04, 14:30, 2.50; logs
 `its collider off (… AI collider Collider6044)`, the copy 0.00 m from its
 target for 15 s); its two failures in between (04:08, 06:51) were an
-undeclared `prop put back` fallback on the partner, the Vs still.
+undeclared `prop put back` fallback on the partner, the Vs still. Walking off:
+`pair-same-spot-walk`; seen in `pair-input-check` on the test field
+(2026-12-24 21:57, 21:59, 2.51): a V walked 3.6 m into and past a partner
+3 m to its right, then 3.6 m on.
 
 ## What a puppet's hands hold
 

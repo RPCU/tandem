@@ -6,6 +6,10 @@ test-field     -915.00  1879.50   36.19 0
 h10           -1397.31  1278.07  123.08 0
 v-door        -1389.66  1271.12  123.08 0
 kabuki-market -1158.78  2014.22   12.06 0
+# kabuki-east-road: a line of road barriers (props, 3 m each, not in the
+# collision re:ground reads) runs along its -X side at x -1082.5 from y 2034
+# to 2040: 3 m to its right V stands against one (pair-input-check,
+# 2026-12-24).
 kabuki-east-road -1082.18 2031.48 13.18 90
 jumps-street  -918.99  1907.55   62.48 -90
 h11-basement  -1390.79  1963.74  -25.02 0
