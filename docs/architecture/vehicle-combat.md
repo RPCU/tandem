@@ -42,7 +42,7 @@ message changed, no version bump.
 | --------------- | --------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `VehicleDamage` | Event (kept)    | owner → all                          | health, burning / wreck / drowned, flat tyres, broken windows, the destruction grid (16 cells), parts off, when it blew up, by whom |
 | `VehicleHit`    | Event, one-shot | a player's game → owner              | damage, where, a tyre or a window, explosion or melee                                                                               |
-| `VehicleExit`   | Event, one-shot | the V's game → all                   | bail, thrown, knocked off a bike, dead, blown out; whether the car rolls on                                                         |
+| `VehicleExit`   | Event, one-shot | the V's game → all                   | bail, thrown, knocked off a bike, dead, blown out, a plain exit from a car still rolling; whether the car rolls on                  |
 | `VehicleCombat` | Event (kept)    | the V's game → all                   | driver combat, a passenger leaning out, the vehicle's own weapons, a gunner seat; the weapon                                        |
 | `MountedFire`   | State           | the shooter's game → all             | one shot of a vehicle's own weapon, its slot, where it was aimed                                                                    |
 | `GunnerRequest` | Event, one-shot | a V's game → the vehicle's owner     | take, or leave, the gunner seat                                                                                                     |
@@ -304,10 +304,20 @@ takes, as `EnteringCombatEvents` does) and logs the restrictions the V wears; th
   blown out (`vehiclecombat::Classify`). Our game sends `VehicleExit`
   before its `Seat` says it is on foot.
 - **The car rolls on, still ours.** A driver who leaves a car faster than
-  2 m/s (`Rolls`) keeps it: its game goes on sending the car's
-  `VehicleState` until it is slower than 0.5 m/s, or 12 s are over, or it
-  gets into another vehicle. The others keep their copy following
-  (`kExitRolling`) instead of parking it where the driver got out.
+  2 m/s (`Rolls`) keeps it, by any exit but a blast: its game goes on
+  sending the car's `VehicleState` until it is slower than 0.5 m/s (a last
+  state at rest), or 12 s are over, or it gets into a vehicle again (then
+  no last state: the new seat's stream is the player's one). Its own car
+  or a partner's lent to it (the car named by its `VehicleExit`, on its
+  owner's game the owner's own); a plain exit (a script's or a quest's
+  unmount, a step out of a car still rolling) is said as a `VehicleExit`
+  of kind `Normal` before the `Seat`, its puppet getting out its own way.
+  The others keep their copy following (`kExitRolling`) instead of parking
+  it where the driver got out. Until 2026-12-24 only an own car after a
+  hard exit rolled: a lent one left by an unmount at 15.6 m/s stood still
+  on its owner's game from that frame while it rolled on 45 m on the
+  driver's (a142, 2026-12-23 17:39); 0.4.0 too. Scenarios:
+  `pair-driver-jumps-out` (`-guest`, `-lent`).
 - **The V** is drawn by its own pose stream and position: the bail roll,
   the throw, the fall off a bike are the real V's animation, played on its
   puppet. A bike is a vehicle like any other (`Seat`, `VehicleState`: the

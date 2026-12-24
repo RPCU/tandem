@@ -239,9 +239,12 @@ proto::ExitKind Classify(const ExitSeen &seen) {
 
 bool Rolls(proto::ExitKind kind, float speed, bool driver) {
   // Only a vehicle nobody drives any more rolls on: a passenger jumping out
-  // leaves the driver at the wheel. A wreck stays where it blew up.
-  return driver && kind != proto::ExitKind::Normal && kind != proto::ExitKind::Exploded &&
-         std::isfinite(speed) && speed >= kRollSpeed;
+  // leaves the driver at the wheel. A wreck stays where it blew up. A plain
+  // exit too (a script's or a quest's unmount, a step out of a car still
+  // rolling): parked where the driver got out, a car at 15.6 m/s stood
+  // still on the passenger's game while it rolled on 45 m on the driver's
+  // (a142, 2026-12-23 17:39).
+  return driver && kind != proto::ExitKind::Exploded && std::isfinite(speed) && speed >= kRollSpeed;
 }
 
 std::uint8_t RamFlags(float relativeSpeed, bool crowd) {
