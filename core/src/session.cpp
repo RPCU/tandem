@@ -127,6 +127,13 @@ struct Session::Impl {
     const auto it = messageMs.find(IdOf(peer));
     return it == messageMs.end() ? quiet : (std::min)(quiet, Since(enet_time_get(), it->second));
   }
+  // Nothing came from `peer` for `timeoutMs`. One whose messages arrive again
+  // after a cut has a link, its first acknowledgement is only waiting for our
+  // next resend (dropped then, it had to join again: sim-fuzz seed 10531).
+  // Without any for twice as long, all the same: it does not hear us.
+  bool Gone(const ENetPeer *peer) const {
+    return UnheardMs(peer) >= timeoutMs || QuietMs(peer) >= 2 * timeoutMs;
+  }
   // The relay link was holding its peers at the last Poll().
   bool relayHeld{};
 
@@ -147,7 +154,7 @@ struct Session::Impl {
     return peer->state == ENET_PEER_STATE_CONNECTED ? peer : nullptr;
   }
 
-  // Poll() drops a peer that acknowledged nothing for `timeoutMs`; ENet's own
+  // Poll() drops a peer nothing came from for `timeoutMs` (Gone); ENet's own
   // timeout stays as a backstop at twice that. It counts from the first try of
   // the oldest message lost since the last acknowledgement: at `timeoutMs` it
   // dropped a peer whose link was back in time (sim-fuzz seed 10531). A peer
@@ -177,12 +184,8 @@ struct Session::Impl {
   // was there (sim-fuzz seed 503240, a game of another release never told
   // its refusal; 2 joins in 247 over 60 ms, 6 % lost in bursts). And what a
   // closing connection still owes (DISCONNECT_LATER: a Refused, a Bye).
-  // A peer that acknowledged nothing for two pings and speaks again (its
-  // states arrive): its link is back, and what waits goes sooner, or the
-  // first acknowledgement came half a second later, past the timeout after a
-  // cut of 4 s.
   void CapResends() const {
-    const auto longest = std::clamp<enet_uint32>(timeoutMs / 10, 100, 500);
+    const auto cap = std::clamp<enet_uint32>(timeoutMs / 10, 100, 500);
     for (std::size_t i = 0; i < host->peerCount; ++i) {
       auto *peer = &host->peers[i];
       const bool capped = peer->state == ENET_PEER_STATE_CONNECTED ||
@@ -191,8 +194,6 @@ struct Session::Impl {
                           peer->state == ENET_PEER_STATE_DISCONNECT_LATER;
       if (!capped || enet_list_empty(&peer->sentReliableCommands))
         continue;
-      const auto soon = longest * 2 / 5;
-      const auto cap = QuietMs(peer) > 2 * longest && UnheardMs(peer) < soon ? soon : longest;
       for (auto it = enet_list_begin(&peer->sentReliableCommands);
            it != enet_list_end(&peer->sentReliableCommands); it = enet_list_next(it)) {
         auto *command = reinterpret_cast<ENetOutgoingCommand *>(it);
@@ -482,7 +483,7 @@ std::vector<Event> Session::Poll(std::chrono::milliseconds timeout) {
                       peer->state == ENET_PEER_STATE_DISCONNECTING;
     if (held && m_impl->Relayed(peer))
       continue;
-    if (open && m_impl->QuietMs(peer) >= m_impl->timeoutMs) {
+    if (open && m_impl->Gone(peer)) {
       events.push_back({Event::Kind::Disconnected, m_impl->IdOf(peer), std::nullopt});
       enet_peer_disconnect_now(peer, 0);
     }

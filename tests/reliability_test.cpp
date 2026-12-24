@@ -220,9 +220,10 @@ TEST_CASE("a join whose host's answers are lost for a while gets in once they pa
 }
 
 // Fuzz seed 10531 (its cut lasts 4 s): the host heard its guest again, and
-// dropped it 0.1 s later. Both timeouts count from acknowledgements, and the
-// first of them waited for the next resend, up to half a second.
-TEST_CASE("a friend whose link is back after four seconds stays, one that is gone goes in five") {
+// dropped it 0.1 s later. Both timeouts counted from the last
+// acknowledgement: up to half a second before the cut, or a lost one more,
+// and the next one waits for a resend, up to half a second after it.
+TEST_CASE("a friend whose link is back within five seconds stays, one that is gone goes") {
   Pair pair({.latencyMs = 30, .jitterMs = 10});
   REQUIRE(pair.Pump(test::Patience(10s), [&] { return pair.Joined(); }));
   const auto play = [&](std::chrono::milliseconds time) {
@@ -243,7 +244,7 @@ TEST_CASE("a friend whose link is back after four seconds stays, one that is gon
     const auto told = pair.stories.size();
     pair.shaper->SetOutage(true);
     pair.host->SendStory(Snapshot(told + 1));
-    play(4'000ms);
+    play(4'600ms);
     pair.shaper->SetOutage(false);
     play(1'500ms);
     REQUIRE_FALSE(pair.guestEnded);
@@ -255,6 +256,29 @@ TEST_CASE("a friend whose link is back after four seconds stays, one that is gon
   REQUIRE(pair.Pump(test::Patience(6s),
                     [&] { return pair.guestEnded && pair.host->Players().size() == 1; }));
   CHECK(std::chrono::steady_clock::now() - cut < test::Patience(5'200ms));
+}
+
+TEST_CASE("a peer that is heard and does not hear us goes too, on both sides") {
+  Pair pair({.latencyMs = 30, .jitterMs = 10});
+  REQUIRE(pair.Pump(test::Patience(10s), [&] { return pair.Joined(); }));
+  const auto cut = std::chrono::steady_clock::now();
+  pair.shaper->SetBackOutage(true); // what the host says is lost
+  std::chrono::duration<double> guestAfter{}, hostAfter{};
+  while (std::chrono::steady_clock::now() - cut < test::Patience(12s) && hostAfter.count() == 0.) {
+    const auto after = std::chrono::steady_clock::now() - cut;
+    if (!pair.guestEnded)
+      pair.guest->SendLocalState({});
+    else if (guestAfter.count() == 0.)
+      guestAfter = after;
+    pair.host->SendLocalState({});
+    if (pair.host->Players().size() == 1)
+      hostAfter = after;
+    pair.Pump(33ms, [] { return false; });
+  }
+  CHECK(guestAfter.count() > 4.);
+  CHECK(guestAfter.count() < test::Patience(5'300ms).count() / 1000.);
+  CHECK(hostAfter.count() > guestAfter.count());
+  CHECK(hostAfter.count() < test::Patience(10'600ms).count() / 1000.);
 }
 
 // A peer's silence counts from its connection, not from the first try of it.
