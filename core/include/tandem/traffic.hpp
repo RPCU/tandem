@@ -182,6 +182,15 @@ bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken, st
 // join (proof-dents, 2026-12-21: 16777608 and 67109536 at -916 1847).
 inline constexpr float kPairMetres = 2.5f;
 bool Paired(bool owns, float apart, bool claimed);
+// Two games that each run their own area, in sight of each other's street,
+// share each its own copy of the car of one spot (SameSpot, one record): no
+// Paired there (each `owns`), and once either was moved both were seen on
+// both screens (the block, sim.md, 2026-12-24). Ours gives way when the other
+// is the lower id, the same answer in both games, once both stood for
+// kSpotYields: by then a game that does not run the area gave way by Paired,
+// never both.
+inline constexpr float kSpotYields = 2.f;
+bool YieldsSpot(std::uint32_t ours, std::uint32_t theirs, float seconds);
 // A proxy without a body, parked, within kPairMetres (`apart`, below 0: none)
 // of a car of its record of our own world nobody is shown (never shared, or
 // out of the share): that car is the proxy's, our copy of it, taken as its

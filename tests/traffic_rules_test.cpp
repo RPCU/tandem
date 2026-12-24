@@ -334,6 +334,12 @@ TEST_CASE("traffic rules: a round's share: ours kept or dropped, new ones held, 
   CHECK_FALSE(traffic::Paired(false, -1.f, false));                        // none there
   CHECK_FALSE(traffic::Paired(true, 0.f, false)); // our area: ours is the shared one
   CHECK_FALSE(traffic::Paired(false, 0.f, true)); // our V gets into its proxy: not yet
+  // Each runs its own area: the higher id gives way, in one game only, once
+  // Paired had its time.
+  CHECK(traffic::YieldsSpot(0x2000001, 0x1000009, traffic::kSpotYields));
+  CHECK_FALSE(traffic::YieldsSpot(0x1000009, 0x2000001, 60.f));
+  CHECK_FALSE(traffic::YieldsSpot(0x2000001, 0x1000009, 1.9f));
+  CHECK_FALSE(traffic::YieldsSpot(0x2000001, 0, 60.f)); // none there
   // The end state: one body, the owner's car, on each game. A bodiless
   // parked proxy takes our unshared copy of it as its body.
   CHECK(traffic::AdoptsOwn(0.f, false, true));
