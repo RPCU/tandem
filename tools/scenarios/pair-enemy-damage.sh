@@ -11,11 +11,23 @@ cmd god on
 pcmd god on
 # (Not killed, their health still falls: god mode's floor.)
 
-# fight SIDE WHO: a ganger at the test field shoots WHO's V: its first hits.
+# The partner 4 m aside, as pair-arms has it, and the gangers beside its
+# puppet, not beyond it: there one stood behind metal and the other found it
+# after 30 s, and nobody shot (2026-12-24 07:10).
+pat "$(spot test-field | awk '{ print $1 + 4, $2, $3, $4 }')"
+# fight: gangers at the test field shoot the partner's V.
 fight() {
   mark
   pmark
-  cmd npc threats spawn "$1"
+  cmd npc threats spawn puppets side
+}
+# shot_at partner|ours PATTERN: its V was hit, and the log says PATTERN. Nobody
+# shot in 60 s is no verdict: whether they do is the engine's.
+shot_at() {
+  local waits=pawait name="the partner's V" hit='combat: npc hit applied to our V: [0-9.]+ damage'
+  [ "$1" = partner ] || waits=await name='our V' hit='hit taken: our V'
+  $waits "$hit" 60 >/dev/null || fail "not decided: no ganger hit $name in 60 s"
+  if [ "$1" = partner ]; then expect_partner "$2" 5; else expect "$2" 5; fi
 }
 stop() {
   cmd npc hostile clear
@@ -23,13 +35,14 @@ stop() {
 }
 
 # ---- x1.0: nothing multiplied, on either game ----
-fight puppets
-expect_partner 'combat: npc hit applied to our V: [0-9.]+ damage' 30
+fight
+shot_at partner 'combat: npc hit applied to our V: [0-9.]+ damage'
+staged
 reject_partner 'combat: enemy damage x'
 stop
 cmd npc hostile
 expect 'npc hostile: now hostile' 13
-expect 'hit taken: our V' 30
+shot_at ours 'hit taken: our V'
 reject 'combat: enemy damage x'
 stop
 
@@ -39,11 +52,11 @@ pmark
 cmd coop set enemy_damage 2.00
 expect "outcomes: enemies' hits on our V: x2(\.0+)? \(2 players\)" 10
 expect_partner "outcomes: enemies' hits on our V: x2(\.0+)? \(2 players\)" 10
-fight puppets
-expect_partner 'combat: enemy damage x2(\.0+)?: [0-9.]+ -> [0-9.]+ on our V' 30
+fight
+shot_at partner 'combat: enemy damage x2(\.0+)?: [0-9.]+ -> [0-9.]+ on our V'
 stop
 cmd npc hostile
-expect 'combat: enemy damage x2(\.0+)?: [0-9.]+ -> [0-9.]+ on our V' 30
+shot_at ours 'combat: enemy damage x2(\.0+)?: [0-9.]+ -> [0-9.]+ on our V'
 stop
 # Each line's second number is twice its first, and no hit is told twice.
 twice() {

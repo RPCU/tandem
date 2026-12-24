@@ -77,8 +77,10 @@ expect "time: player $pid abilities 8 " 5
 pcmd time menu wheel 3
 expect_partner 'time: test menu wheel for ' 5
 expect_partner 'time: test menu over' 6
-reject "time: player $pid abilities 0 "
-expect "time: player $pid abilities 0 " 20
+# (The plugin's line: the scripts list those with an ability only, so theirs
+# never says 0, 2026-12-24 07:09.)
+reject "player $pid: time abilities 0x0 "
+expect "player $pid: time abilities 0x0 " 20
 # ---- a walker the partner's game runs ----
 cmd god on
 pcmd god on
