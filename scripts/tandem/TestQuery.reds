@@ -228,6 +228,8 @@ public class TandemTestQuery {
       }
     } else if Equals(what, "parts") {
       value = TandemPuppetParts.Of(game, system);
+    } else if Equals(what, "lies") {
+      value = TandemPuppetParts.Lies(game, system);
     } else if Equals(what, "hour") {
       value = s"\((TandemWorld.GameSeconds(game) % 86400) / 3600)";
     } else if Equals(what, "stamina") {

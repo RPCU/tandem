@@ -665,8 +665,10 @@ generic__lie_ground_lean_*__dead__*` and
   with it for death (`coop-npcs-combat.md`, `MarkForDeath`). A partner's
   puppet that entered the last one lost its gun, clothes, head and arms, and
   did not get them back (two runs of revive-game).
-  That the effect does it is by reading, not measured: scenario
-  `puppet-whole`, with `SPOT` that workspot and without. [2.5-untested]
+  Entering is enough, the lying pose not even drawn (the mock player's poses
+  over it): 56 meshes and 8 worn items became 22 and 0; in the sibling below,
+  the same way, nothing changed (`puppet-whole`, 2026-12-24). [2.51-verified]
+  That it is the effect which does it is by reading. [2.51-offline]
 - `generic__lie_ground_lean_right__knockdown__01` (hash
   0x9621e024c14d2ddd) lies the same way (`lie_ground_90__dead__01`, sets for
   man_base, man_big and woman_base) with none, and no item action in its
