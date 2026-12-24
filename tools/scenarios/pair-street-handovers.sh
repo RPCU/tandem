@@ -37,7 +37,7 @@ swap() {
   await_settled partner "$from" "$x" "$y" "$z" 60 >/dev/null || fail "the partner's V did not settle at $2 within 60 s"
 }
 # untracked ours|partner: that game's spawned bodies nobody tracks, from a
-# `street list` asked now, into $got.
+# `street list` asked now, into $got; no count read fails (never a blind pass).
 untracked() {
   local from
   if [ "$1" = ours ]; then
@@ -45,11 +45,13 @@ untracked() {
     from=$(since | wc -l)
     await_report 10 'street list: spawned bodies: ' street list
     got=$(since | tail -n +$((from + 1)) | sed -nE 's/.*street list: spawned bodies: .* ([0-9]+) nobody tracks.*/\1/p' | tail -1)
+    [ -n "$got" ] || fail "our street list said no count of bodies nobody tracks (the line's words changed?)"
   else
     psynced
     from=$(psince | wc -l)
     await_preport 10 'street list: spawned bodies: ' street list
     got=$(psince | tail -n +$((from + 1)) | sed -nE 's/.*street list: spawned bodies: .* ([0-9]+) nobody tracks.*/\1/p' | tail -1)
+    [ -n "$got" ] || fail "the partner's street list said no count of bodies nobody tracks (the line's words changed?)"
   fi
 }
 given() { grep -cE 'street: handover out: vehicle [0-9]+ to player [0-9]+' || true; }
