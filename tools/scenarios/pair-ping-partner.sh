@@ -10,6 +10,9 @@ partner_join
 pat "$(spot test-field | awk '{ print $1, $2 + 4, $3, $4 + 180 }')"
 expect 'comms: link with [^ ]+: [0-2] -> 3' 20
 pause 3 # settle: the partner's puppet at its spot on our screen; no line shows it
+aim_at_partner ours
+aim_at_partner partner
+staged
 mark
 pmark
 cmd comms ping
