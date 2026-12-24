@@ -290,7 +290,13 @@ const char *WhyNot(const ItemFacts &item);
 // (`locked`: a fight, a scene, a vehicle), at most one every kSaveEveryS
 // (`since`: seconds since the last we asked for, negative: none yet).
 inline constexpr float kSaveEveryS = 300.f;
-bool AsksForSave(bool owed, bool locked, float since);
+enum class SaveAsk : std::uint8_t {
+  None = 0,    // nothing owed
+  Ask = 1,     // asked for now
+  Locked = 2,  // the game's lock is waited for
+  TooSoon = 3, // kSaveEveryS is waited for
+};
+SaveAsk AsksForSave(bool owed, bool locked, float since);
 // The Text.reds key of why a trade closed (its {1}: the other player).
 const char *WhyClosed(proto::TradeReason reason);
 } // namespace tandem::trade
