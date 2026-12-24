@@ -410,11 +410,86 @@ public class TandemVmTestSeats {
     TandemSeats.LatePose(system, puppet);
     TandemVmAssert(ArrayContains(system.vmVisibility.vmLog, "-2 latepose"), "dead in its seat, no pose: shown after 20 s");
   }
+
+  // Player 2 at the wheel of the copy 9300 of its car, its body built again,
+  // its seat then said in `vehicle` (1: that car, 2: a bike of its own).
+  private static func BuiltAgainIn(vehicle: Int32, out system: ref<VmTandemSystem>) -> ref<TandemPuppet> {
+    VmScene.Reset();
+    system = VmTandemSystem.Register();
+    system.Visibility();
+    VmMounting.Register();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmScene.Npc(7300ul, t"Character.Puppet", new Vector4(9.0, 5.0, 0.0, 1.0));
+    VmScene.Car(9300ul, t"Vehicle.Car", new Vector4(10.0, 5.0, 0.0, 1.0));
+    TandemVmSetInt("seatOwner", 2);
+    TandemVmSetInt("seatVehicle", 1);
+    TandemVmSetTime(100.0);
+    let old = TandemVmTestSeats.Driver(true);
+    old.carOurs = true;
+    old.carRecord = t"Vehicle.Car";
+    system.VmHold(old);
+    TandemVmSetInt("seatVehicle", vehicle);
+    system.VmSpawn(2u);
+    let puppet = system.VmFirst();
+    TandemVmAssert(puppet.car == EntityID.FromHash(9300ul), "the new body has the copy for now");
+    return puppet;
+  }
+
+  // Out of its car and into another vehicle of its own while its body was
+  // built again: the getting out was never read. That car is left where it
+  // stands, and the other gets its own copy.
+  public static func TestAnotherVehicleWhileItsBodyIsBuiltAgain() -> Void {
+    let system: ref<VmTandemSystem>;
+    let puppet = TandemVmTestSeats.BuiltAgainIn(2, system);
+    let car = GameInstance.GetDynamicEntitySystem().GetEntity(EntityID.FromHash(9300ul)) as GameObject;
+    TandemVmSetInt("placeAsked", 0);
+    TandemSeats.FollowCar(system, puppet, car);
+    TandemVmEqualInt(TandemVmGetInt("placeAsked"), 0, "the car does not go where the bike is");
+    TandemVmSetInt("creates", 1);
+    TandemSeats.Reseat(system, puppet);
+    TandemVmAssert(EntityID.IsDefined(puppet.car) && puppet.car != EntityID.FromHash(9300ul), "a copy of its bike, not the car it left");
+    TandemVmAssert(puppet.carRecord == t"Vehicle.Bike", "and known as such");
+    TandemVmAssert(system.VmLeft(EntityID.FromHash(9300ul)), "the car is parked, as when it gets out of it");
+    TandemVmAssert(puppet.wantsSeat, "seated in the bike once it is there");
+    TandemVmSetInt("seatVehicle", 0);
+    TandemVmSetInt("seatOwner", 0);
+  }
+
+  // Still in the same car: its copy is kept (another beside it made two cars
+  // in one place).
+  public static func TestTheSameCarWhileItsBodyIsBuiltAgain() -> Void {
+    let system: ref<VmTandemSystem>;
+    let puppet = TandemVmTestSeats.BuiltAgainIn(1, system);
+    TandemVmSetInt("placeAsked", 0);
+    TandemSeats.FollowCar(system, puppet, GameInstance.GetDynamicEntitySystem().GetEntity(EntityID.FromHash(9300ul)) as GameObject);
+    TandemVmEqualInt(TandemVmGetInt("placeAsked"), 1, "it goes where its player drives it");
+    TandemSeats.Reseat(system, puppet);
+    TandemVmAssert(puppet.car == EntityID.FromHash(9300ul), "the same copy");
+    TandemVmAssert(!system.VmLeft(EntityID.FromHash(9300ul)), "not parked");
+    TandemVmAssert(puppet.wantsSeat, "the new body seated in it");
+    TandemVmSetInt("seatVehicle", 0);
+    TandemVmSetInt("seatOwner", 0);
+  }
 }
 
 @addMethod(TandemSystem)
 public func VmSpawn(player: Uint32) -> Void {
   this.SpawnPuppet(player, "Rook", 2);
+}
+
+@addMethod(TandemSystem)
+public func VmFirst() -> ref<TandemPuppet> {
+  return ArraySize(this.m_puppets) > 0 ? this.m_puppets[0] : null;
+}
+
+@addMethod(TandemSystem)
+public func VmLeft(car: EntityID) -> Bool {
+  for leaving in this.m_leaving {
+    if leaving.car == car {
+      return true;
+    }
+  }
+  return false;
 }
 
 // core/src/puppet_rules.cpp SeatPoseLate (kSeatPoseUs, kSeatPoseWait).
@@ -453,4 +528,24 @@ public abstract class VmStubsSeatGap {
   public static func TandemNative_PoseBind(player: Uint32, entity: ref<Entity>) -> Void {}
 
   public static func TandemNative_SeatMoving(player: Uint32, moving: Bool) -> Void {}
+
+  public static func TandemNative_PuppetRecord(body: Int32) -> String {
+    return "Character.Puppet";
+  }
+
+  public static func TandemNative_RegisterPuppet(player: Uint32, id: EntityID) -> Void {}
+
+  public static func TandemRemoteRules_IsRemoteSlot(slot: CName) -> Bool {
+    return Equals(slot, n"tandemRemote");
+  }
+
+  // Where a partner's vehicle is: not said yet, the asking counted.
+  public static func TandemNative_RemoteVehiclePosition(player: Uint32) -> Vector4 {
+    TandemVmSetInt("placeAsked", TandemVmGetInt("placeAsked") + 1);
+    return Vector4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  public static func TandemNative_RemoteVehicleOrientation(player: Uint32) -> Quaternion {
+    return Quaternion(0.0, 0.0, 0.0, 1.0);
+  }
 }
