@@ -1813,10 +1813,10 @@ own_world_allowed() {
   args+=(--allow 'host world')
 }
 # leaves_the_game FILE: it stops the game or goes to the main menu, itself or
-# in a scenario it sources.
+# in a scenario it sources. (`cmd exit check` and `… dry` leave nothing.)
 leaves_the_game() {
   local from
-  sed '/^[[:space:]]*#/d' "$1" | has -E '[$]game stop|cmd exit|menu_up' && return 0
+  sed '/^[[:space:]]*#/d' "$1" | has -E '[$]game stop|cmd exit (menu|desktop)( anyway)?[[:space:]]*$|menu_up' && return 0
   from=$(sed -nE 's/^[[:space:]]*(source|\.) (tools\/scenarios\/[^ ]+).*/\2/p' "$1" | head -1)
   [ -n "$from" ] && [ -f "$from" ] && leaves_the_game "$from"
 }

@@ -30,8 +30,12 @@ pause $((${MINUTES:-10} * 60 - 30))
 # (late, or the record's already) against those our script put, and the
 # host's refusals line (2026-12-22: 23 of 40 rests never put).
 cmd props
-cmd god off
 reject 'watchdog: game thread silent'
 reject 'consistency: puppet of player'
 reject_peer 'sim-check: '
 expect_peer 'sim summary: .* 0 violation\(s\)' 90
+# (Off only now: off before the wait, with its fight still on, our V went
+# down at 1 % and died 29 s later, two games' logs of 2026-12-22; the passes
+# too ended "not playing".)
+cmd god heal
+cmd god off
