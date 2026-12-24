@@ -527,7 +527,9 @@ TANDEM_INSTANCE=a tools/scenario.sh three-players   # one scenario on a, by hand
 - **Mock players** are stopped by process, never by name: the harness writes
   down each one it starts for a game (`tools/peers.sh`,
   `~/.cache/tandem/peers/INSTANCE`), and it and the scenarios' `pkill` (a
-  function of `tools/scenario.sh`) stop only those. Names in `fake-` are the
+  function of `tools/scenario.sh`) stop only those. One marked for this game
+  (`TANDEM_PEER_OF`) that is not written down is another harness's (an older
+  worktree's): the run ends before it starts and names it. Names in `fake-` are the
   harness's own stand-in games', refused by `create`. Their logs, the pilot's, screenshots and `bt.txt` go to
   `.cache/instances/NAME/` (`$peer_log` in a scenario); evidence to
   `.cache/scenarios/SCENARIO-TIME-on-NAME/`.

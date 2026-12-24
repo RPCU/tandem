@@ -3265,9 +3265,14 @@ run() {
     phase before
     # The last scenario's player leaves, its session ends in the game, what
     # it left is repaired, and the game comes to its test state.
-    local had_peer=''
+    local had_peer='' foreign
     peers_running && had_peer=1
     pkill -x tandem-peer 2>/dev/null || true
+    # One of another harness would be a second player in this one's session.
+    if foreign=$(foreign_peer); then
+      echo "  FAIL: a mock player of another harness runs for $instance: pid $foreign: not stopped from here"
+      exit 4
+    fi
     if $game healthy >/dev/null 2>&1; then
       if [ -n "$had_peer" ]; then teardown | sed 's/^/  /'; fi
       repair "$file"

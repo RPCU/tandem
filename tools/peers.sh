@@ -6,6 +6,9 @@
 # only those written there are stopped. By name and instance alone, a test of
 # the harness with stand-in games called "a" ended the real a's mock player
 # in the middle of a proof (2026-12-24 06:43).
+# (TANDEM_PEER_OF, the mark in their environment, is for worktrees whose
+# harness still finds them by it; here it only tells one of those is there.)
+export TANDEM_PEER_OF=$instance
 peers_file=${XDG_CACHE_HOME:-$HOME/.cache}/tandem/peers/$instance
 # (Nothing for one that ended and that nobody has collected yet.)
 peer_start() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | awk '$1 != "Z" { print $20 }'; }
@@ -35,4 +38,17 @@ own_peers() {
     [ -n "$pid" ] && [[ $found == *" $pid "* ]] && echo "$pid"
   done < <(peers_alive)
   return 0
+}
+# foreign_peer: "PID, from FOLDER" of a mock player marked as this game's
+# that is not written down here: another harness's, never stopped from here.
+foreign_peer() {
+  local ours pid
+  ours=" $(own_peers -x tandem-peer | tr '\n' ' ')"
+  for pid in $(pgrep -x tandem-peer 2>/dev/null); do
+    [[ $ours != *" $pid "* ]] || continue
+    grep -qxF "TANDEM_PEER_OF=$instance" < <(tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null) || continue
+    echo "$pid, from $(readlink "/proc/$pid/cwd" 2>/dev/null || echo '?')"
+    return 0
+  done
+  return 1
 }

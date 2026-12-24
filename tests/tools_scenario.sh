@@ -118,6 +118,8 @@ for me in "$ours" "$theirs"; do
   games+=($!)
 done
 port_a=$("$box/tree/tools/instance.sh" port "$ours") port_c=$("$box/tree/tools/instance.sh" port "$theirs")
+# (Two names with one port: the partner's is 100 above, as scenario.sh has it.)
+[ "$port_c" != "$port_a" ] || port_c=$((port_a + 100))
 printf 'role = host\nport = %s\n' "$port_a" >"$box/$ours/game/red4ext/plugins/tandem/tandem.ini"
 printf 'role = off\nport = %s\n' "$port_c" >"$box/$theirs/game/red4ext/plugins/tandem/tandem.ini"
 echo "$stamp host" >"$box/$ours/game/red4ext/plugins/tandem/.started"
@@ -331,16 +333,27 @@ for where in "$box/foreign" "$box/tree/build/linux/peer"; do
   printf '#!%s\necho "$$" >>"%s/started"\nwhile sleep 0.2; do :; done\n' "$shell" "$where" >"$where/tandem-peer"
   chmod +x "$where/tandem-peer"
 done
-for mark in "$ours" a; do
-  TANDEM_PEER_OF=$mark TANDEM_INSTANCE=$mark "$box/foreign/tandem-peer" join 192.0.2.1:27450 &
-  foreign+=($!)
-done
+# (Marked as another game's: beside every run from here to the end.)
+TANDEM_PEER_OF=a TANDEM_INSTANCE=a "$box/foreign/tandem-peer" join 192.0.2.1:27450 &
+foreign+=($!)
 check meets-mock 'mock player: join' '^  PASS \('
 own=$(cat "$box/tree/build/linux/peer/started")
 if [ -z "$own" ] || kill -0 "$own" 2>/dev/null; then
   echo "tools_scenario: its own mock player (${own:-none}) still runs, or never did"
   exit 1
 fi
+# One marked as this very game's, of a harness that wrote it down elsewhere
+# or nowhere (an older worktree's): the run ends before it starts, says so,
+# and leaves it alone.
+(cd "$box/foreign" && TANDEM_PEER_OF=$ours exec ./tandem-peer join 192.0.2.1:27450) &
+other=$!
+for _ in $(seq 50); do
+  [ "$(cat "/proc/$other/comm")" != tandem-peer ] || break
+  sleep 0.1
+done
+check meets-mock "FAIL: a mock player of another harness runs for $ours: pid $other, from $box/foreign: not stopped" '^  STAGING FAILED \('
+kill -0 "$other" || { echo 'tools_scenario: the mock player of another harness was stopped' && exit 1; }
+kill "$other"
 # A game that takes no command keeps what it left, whatever its log says:
 # one that hangs (its process alive), one that died with the engine's dump.
 queue=$box/$ours/compatdata/pfx/drive_c/users/steamuser/AppData/Local/REDEngine/ReportQueue
@@ -377,7 +390,7 @@ check pair-car 'car_apart near: player 1.s car here 10.00 20.00 30.00, on the pa
 echo '55.00 20.00 30.00' >"$box/$theirs.car"
 check pair-car 'FAIL: car_apart near: player 1.s car stands 45.0 m apart on the two games \(limit 10 m\)' '^  FAILED \('
 rm "$box/$theirs.car"
-[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL7 PASS10 STAGING4 ' ] || {
+[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL7 PASS10 STAGING5 ' ] || {
   echo "tools_scenario: run-times.tsv:"
   cat "$HOME/.cache/tandem/run-times.tsv"
   exit 1
