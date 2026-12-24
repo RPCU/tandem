@@ -477,6 +477,8 @@ bool LegOver(const pose::Pose &pose, const Body &body) {
   return true;
 }
 
+bool SitsUp(bool legOver, float waited) { return legOver || waited >= kOverMost; }
+
 bool Holds(bool sitsBehind, bool gettingOff, float left) {
   return sitsBehind && !gettingOff && left < kHoldBefore;
 }

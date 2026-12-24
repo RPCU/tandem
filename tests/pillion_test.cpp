@@ -437,6 +437,10 @@ TEST_CASE("pillion: it sits up once its leg is over the bike, not before") {
   auto beside = pose; // both feet on the left of it
   beside.hips = {-0.5f, 0.f, 0.f};
   CHECK_FALSE(pillion::LegOver(beside, body));
+  // a clip that never shows it: once the getting on is done, all the same
+  CHECK_FALSE(pillion::SitsUp(false, pillion::kHoldBefore));
+  CHECK(pillion::SitsUp(true, 0.f));
+  CHECK(pillion::SitsUp(false, 1.5f));
 }
 
 TEST_CASE("pillion: it holds from the end of getting on until it gets off") {
