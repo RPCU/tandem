@@ -382,6 +382,8 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // point of a car radio's song (engine/radio_song.cpp, vehicles.md
     // §13.409). A pass-through that keeps the readable sounds' ids.
     const auto radioSong = engine::InstallRadioSong(sdk, handle);
+    // alone: nothing: what OnRunningUpdate does to the world waits for a
+    // session's word (no disposal, no rider, no lipsync asked for).
     sdk->gameStates->Add(handle, RED4ext::EGameStateType::Running, &g_running);
     engine::AskVehicleMove(runtime.config.vehicleMove);
     if (runtime.config.pose)
@@ -437,6 +439,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
     // What is installed, and that none of it acts without a session
     // (docs/architecture/session.md, "Solo is vanilla").
     {
+      // (Each hook's own word: `// alone:` above it, tools/check-hooks-alone.py.)
       std::string hooks = "idle-controller pass-through";
       if (runtime.config.pose)
         hooks += ", pose stream (reads only with a source)";

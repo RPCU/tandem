@@ -42,6 +42,7 @@ std::mutex g_mirrorLock;
 std::vector<RED4ext::Handle<RED4ext::ent::IComponent>> g_mirrors;
 const RED4ext::CClass *g_playerClass = nullptr;
 
+// alone: nothing: installed for tandem.ini trace or mirror alone (tests).
 void Detour(RED4ext::ent::IComponent *component, RED4ext::CName name,
             RED4ext::Handle<RED4ext::ISerializable> *feature) {
   if (!g_logging)

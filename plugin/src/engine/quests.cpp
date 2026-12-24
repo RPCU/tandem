@@ -1069,6 +1069,7 @@ void *EmbeddedNode(void *self, const RED4ext::CClass *scene) {
 }
 
 // Any thread (the scene system's): two RTTI reads, atomics, the original.
+// alone: nothing: it only looks (a point of no return).
 std::uint64_t SceneNodeDetour(void *self, void *work, std::uintptr_t a3, std::uintptr_t a4,
                               std::uintptr_t a5, std::uintptr_t a6, std::uintptr_t a7,
                               std::uintptr_t a8, std::uintptr_t a9) {
@@ -1114,6 +1115,9 @@ bool GivenBackHere(void *phase, void *node, void *context, const void *socket) {
   return false;
 }
 
+// alone: acts on one thing: a gig our V did as a guest does not start again in its
+// own world (progression.md, "The graph position"); a save without one passes
+// through, looked at for its scenes and points of no return.
 std::uint8_t Detour(void *phase, void *node, void *context, const void *socket, void *outputs) {
   if (Observer::On())
     TellObserver(reinterpret_cast<std::uintptr_t>(phase));

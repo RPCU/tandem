@@ -68,6 +68,7 @@ struct ControllerHead {
   RED4ext::move::Component *component; // 10
 };
 
+// alone: nothing: only a body registered as a puppet is asked for, and there is none.
 void DetourSetAnimation(void *controller, AnimationData &data) {
   static std::atomic_bool s_logged{false};
   if (!s_logged.exchange(true))
@@ -102,6 +103,7 @@ void DetourSetAnimation(void *controller, AnimationData &data) {
 // a priority (a synced animation's, a workspot's, if they carry one) still takes the slot, said.
 // Any thread: reads the slot, our controller and the puppet slots, takes no lock across the
 // engine's call, logs after.
+// alone: nothing: it refuses only where our own controller holds the body.
 void DetourAttach(RED4ext::move::Component *move, void *incoming) {
   if (g_movementOn.load(std::memory_order_relaxed) && move && incoming) {
     const auto *current = *reinterpret_cast<ControllerHead *const *>(

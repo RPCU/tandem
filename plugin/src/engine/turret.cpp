@@ -120,6 +120,7 @@ void PutPoint(void *vehicle) {
 
 // On the thread that updates the vehicle, for each of its weapons: our
 // point first, then the engine's turn toward it.
+// alone: nothing: a point is written only for a gunner of a session.
 void TurnDetour(void *vehicle, void *object, void *weapon) {
   PutPoint(vehicle);
   g_original(vehicle, object, weapon);

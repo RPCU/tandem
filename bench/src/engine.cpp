@@ -17,6 +17,10 @@
 #include <set>
 #include <string>
 
+// What the plugin asks the engine for (bench.cpp): the calls answered here
+// that change the world are noted too (tools/scripts-solo.py).
+extern "C" void bench_noted(const char *symbol);
+
 namespace {
 std::set<std::string, std::less<>> &Off() {
   static std::set<std::string, std::less<>> off;
@@ -46,6 +50,8 @@ bool QuestFreezeAvailable() { return FeatureIsOn("quest freeze"); }
 bool SetQuestFreeze(bool on) {
   if (!QuestFreezeAvailable())
     return false;
+  if (on)
+    bench_noted("engine::SetQuestFreeze");
   g_frozen = on;
   return true;
 }
@@ -72,10 +78,16 @@ bool DisposeAllowed(void *entity, bool) {
   return true;
 }
 bool EntityDetached(void *) { return false; }
-int MarkIfCrowdAgent(void *) { return 0; }
+int MarkIfCrowdAgent(void *) {
+  bench_noted("engine::MarkIfCrowdAgent");
+  return 0;
+}
 bool TeleportPending(std::uint64_t) { return false; }
-void NoteTeleport(std::uint64_t) {}
-int RemoveIfStubbed(void *, bool) { return 0; }
+void NoteTeleport(std::uint64_t) { bench_noted("engine::NoteTeleport"); }
+int RemoveIfStubbed(void *, bool) {
+  bench_noted("engine::RemoveIfStubbed");
+  return 0;
+}
 } // namespace tandem::plugin::engine
 
 namespace bench {

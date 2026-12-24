@@ -100,6 +100,7 @@ void *g_target = nullptr;
 std::atomic<std::uint64_t> g_skipped{0};
 
 // On a job thread: compares one argument, logs, nothing else.
+// alone: guards: an update on an expired entity, a crash, is left out.
 std::uintptr_t Detour(void *self, void *a2, void *a3, void *a4) {
   if (reinterpret_cast<std::uintptr_t>(self) == kExpiredEntity) {
     const auto n = g_skipped.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -202,6 +203,7 @@ std::atomic<const RED4ext::CClass *> g_puppetClass{nullptr};
 std::atomic<std::uint64_t> g_slideSkipped{0};
 
 // On engine job threads: two reads (the instance, its class), one count.
+// alone: guards: a slide of what is no puppet, a crash, takes the base's way.
 bool SlideDetour(void *controller, void *moves, AnyHandle *entity) {
   const auto *puppet = g_puppetClass.load(std::memory_order_relaxed);
   if (puppet && (!entity || !entity->instance || !entity->instance->GetType()->IsA(puppet))) {
@@ -336,6 +338,7 @@ bool TeleportFaultsLater(const std::uint8_t *vehicle, const std::uint8_t *physic
 // or no rigid body (+0x2D8), which the setter zeroes unchecked when it sets
 // the still bit; and, with the wide guard, what the teleport itself reads
 // after the setter (TeleportFaultsLater).
+// alone: guards: a vehicle's teleport that would read through null is left out.
 void TeleportDetour(void *vehicle, void *request) {
   if (g_teleportArmed.load(std::memory_order_relaxed) && vehicle) {
     const auto *bytes = static_cast<const std::uint8_t *>(vehicle);
@@ -481,6 +484,7 @@ KeptControl *KeptSlot(void *entity) {
 
 // On V's spawn's job thread: one read under our lock, a weak reference kept
 // (an atomic increment). No allocation, no log, no engine call under it.
+// alone: guards: V's control before the system's attach, a crash, waits for it.
 void TargetingControlDetour(void *system, void *entity) {
   if (system && entity) {
     std::lock_guard lock(g_targetingLock);
@@ -504,6 +508,7 @@ void TargetingControlDetour(void *system, void *entity) {
 // On the thread that attaches the game's systems to a world: the original,
 // then the controls kept for this system, made in order. Those of another
 // system (a world gone) are dropped.
+// alone: guards: it makes the control kept above, once.
 void TargetingAttachDetour(void *system, void *world) {
   {
     std::lock_guard lock(g_targetingLock);
@@ -626,6 +631,7 @@ std::atomic<std::uint64_t> g_notifySkipped{0};
 
 // On engine job threads, for every dismemberment component of an entity
 // whose mask changes: one read, one count. No lock, no allocation, no log.
+// alone: guards: a notification that would read through null is left out.
 void NotifyDetour(void *self, std::uint16_t mask) {
   if (g_notifyArmed.load(std::memory_order_relaxed) &&
       !*reinterpret_cast<void *const *>(reinterpret_cast<const std::uint8_t *>(self) +

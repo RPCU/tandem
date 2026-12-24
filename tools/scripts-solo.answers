@@ -1,0 +1,5 @@
+# What a function of the game really answers, for tools/scripts-solo.py: only
+# where our code (or core, behind a native) acts on some values alone and does
+# not name them itself in the function that asks.
+# Class.Method VALUE|VALUE...
+VehicleDataPackage_Record.SeatingTemplateOverride sportbike1_vehicle|sportbike2_vehicle|sportbike3_vehicle|sport1_vehicle
