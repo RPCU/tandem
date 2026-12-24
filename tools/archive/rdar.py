@@ -52,6 +52,15 @@ ARCHIVES = [
 ]
 
 
+def stamp(path: Path) -> list[int] | None:
+    """A file's size and time (None: not there)."""
+    try:
+        s = path.stat()
+    except FileNotFoundError:
+        return None
+    return [s.st_size, s.st_mtime_ns]
+
+
 def fnv1a64(text: str) -> int:
     h = 0xCBF29CE484222325
     for byte in text.lower().replace("/", "\\").encode():
@@ -248,9 +257,11 @@ class Depot:
 class CachedDepot(Depot):
     """The same, from the cache alone (no game machine): the indexes and the
     files an earlier run read. A file not in the cache raises
-    FileNotFoundError."""
+    FileNotFoundError. `asked` says what was read: {name: [size, time]}, None
+    for a file that is not there (tools/exceptions.py keeps a result with it)."""
 
     def __init__(self):
+        self.asked = {}
         self.source = None
         self.oodle = None
         self.archives = []
@@ -269,7 +280,8 @@ class CachedDepot(Depot):
     def segment(self, entry: Entry, index: int = 0) -> bytes:
         name = f"{entry.hash:016x}.{index}"
         cached = CACHE / "files" / name[:2] / name
-        if not cached.exists():
+        self.asked[name] = stamp(cached)
+        if self.asked[name] is None:
             raise FileNotFoundError(f"{name}: not in the cache (run once with --host)")
         return cached.read_bytes()
 
