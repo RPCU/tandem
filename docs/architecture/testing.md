@@ -1085,8 +1085,8 @@ decline`, `busy KIND|off`, `busy report`, `apartment report`. Scenarios
   it (a `Cue`); `--hurt N` takes a quarter of its V's health every N s (full
   again under 30%; `--hurt-hit world|npc|you`: each as the hit it was, a
   `HitTaken`: a bullet on its left leg by nobody known, by the first
-  shared NPC, or by the other V), `--menu-at N` is "in a menu" N s in, for 5 s (both as
-  `Presence`); `host --react-npcs N` has one of the NPCs it sends play a
+  shared NPC, or by the other V), `--menu-at N` is "in a menu" N s in, for 5 s,
+  `--loading-at N` "behind a loading screen" the same (`Presence`); `host --react-npcs N` has one of the NPCs it sends play a
   hit reaction every N s (twitch, impact, stagger, knockdown, ragdoll, its
   end), `host --voice-npcs N` one say a voice line every N s (`NpcVoice`:
   `start_combat`, `enemy_warning`, `vo_any_damage_hit`,

@@ -71,6 +71,9 @@ struct Stats {
   float packetLoss{}; // 0..1
   // Since the peer last acknowledged anything (ENet pings an idle peer).
   std::uint32_t quietMs{};
+  // Since anything came from it: a message, or an acknowledgement. A peer
+  // whose acknowledgements alone are lost is quiet, not unheard.
+  std::uint32_t unheardMs{};
 };
 
 class Session {

@@ -641,6 +641,7 @@ struct Options {
   // CyberwareExplosion), one every N seconds (0: never).
   int abilitiesSeconds{0};
   int menuAtSeconds{-1};
+  int loadingAtSeconds{-1}; // --loading-at: behind a loading screen, for 5 s
   int reactNpcsSeconds{0};
   int voiceNpcsSeconds{0};
   int corpseNpcsSeconds{0};
@@ -962,6 +963,7 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     explosion (Cue Slam, ChainLightning, CyberwareExplosion)\n"
          "  --menu-at N        our V is in a menu N seconds after another player is in the\n"
          "                     session, for 5 seconds\n"
+         "  --loading-at N     our V is behind a loading screen, as --menu-at\n"
          "  --hold RECORD      our V holds this item in its right hand (a weapon for --shoot\n"
          "                     and --melee to be seen and heard: Items.Preset_Lexington_Default)\n"
          "  --hold-left RECORD our V also holds this item in its left hand (dual wielding:\n"
@@ -2157,6 +2159,8 @@ Options Parse(int argc, char **argv) {
       options.abilitiesSeconds = std::max(1, Number<int>(value));
     else if (flag == "--menu-at")
       options.menuAtSeconds = Number<int>(value);
+    else if (flag == "--loading-at")
+      options.loadingAtSeconds = Number<int>(value);
     else if (flag == "--react-npcs")
       options.reactNpcsSeconds = std::max(1, Number<int>(value));
     else if (flag == "--voice-npcs")
@@ -5836,7 +5840,7 @@ int main(int argc, char **argv) {
   std::optional<std::chrono::steady_clock::time_point> chargeFrom;
   int chargeStep = -1;
   float ourHealth = 1.f;
-  bool ourMenu = false, presenceSent = false;
+  bool ourMenu = false, ourLoading = false, presenceSent = false;
   std::size_t reactionStep = 0;
   int holsterStep = 0;
   std::optional<std::chrono::steady_clock::time_point> sharedSince;
@@ -10018,7 +10022,8 @@ int main(int argc, char **argv) {
     }
     // --hurt: our V's health, a quarter down each time, then full again.
     // --menu-at: in a menu for 5 s. Both are our Presence.
-    if (endpoint->IsJoined() && (options.hurtSeconds || options.menuAtSeconds >= 0)) {
+    if (endpoint->IsJoined() &&
+        (options.hurtSeconds || options.menuAtSeconds >= 0 || options.loadingAtSeconds >= 0)) {
       bool changed = !presenceSent;
       if (options.hurtSeconds && now >= nextHurt) {
         nextHurt = now + std::chrono::seconds(options.hurtSeconds);
@@ -10059,14 +10064,19 @@ int main(int argc, char **argv) {
       }
       const bool inMenu = options.menuAtSeconds >= 0 && shared >= options.menuAtSeconds &&
                           shared < options.menuAtSeconds + 5;
-      changed |= inMenu != ourMenu;
+      const bool inLoading = options.loadingAtSeconds >= 0 && shared >= options.loadingAtSeconds &&
+                             shared < options.loadingAtSeconds + 5;
+      changed |= inMenu != ourMenu || inLoading != ourLoading;
       ourMenu = inMenu;
+      ourLoading = inLoading;
       if (changed) {
         presenceSent = true;
-        endpoint->SetLocalPresence(
-            {.health = tandem::presence::HealthCode(ourHealth),
-             .flags = static_cast<std::uint8_t>(ourMenu ? tandem::proto::kPresenceMenu : 0)});
-        Log("our V: health {:.0f} %{}", ourHealth * 100.f, ourMenu ? ", in a menu" : "");
+        endpoint->SetLocalPresence({.health = tandem::presence::HealthCode(ourHealth),
+                                    .flags = static_cast<std::uint8_t>(
+                                        (ourMenu ? tandem::proto::kPresenceMenu : 0) |
+                                        (ourLoading ? tandem::proto::kPresenceLoading : 0))});
+        Log("our V: health {:.0f} %{}{}", ourHealth * 100.f, ourMenu ? ", in a menu" : "",
+            ourLoading ? ", behind a loading screen" : "");
       }
     }
     // --holster-at: the weapon away, then drawn again.
