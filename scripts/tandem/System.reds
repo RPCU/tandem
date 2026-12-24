@@ -2986,10 +2986,17 @@ public class TandemSystem extends ScriptableSystem {
       }
       if (own && (driving || IsDefined(TandemTransit.Carried(game, this))))
         || (driving && EntityID.IsDefined(this.m_wheel) && id == this.m_wheel)
-        || (!driving && EntityID.IsDefined(this.m_ownCar) && id == this.m_ownCar && !this.DrivenByOther(id, 0u)) {
+        || (!driving && EntityID.IsDefined(this.m_ownCar) && id == this.m_ownCar && !this.DrivenByOther(id, 0u) && !this.RolledByWord(id)) {
         TandemNative.SendVehicle(car.GetWorldPosition(), car.GetWorldOrientation(), car.GetLinearVelocity());
       }
     }
+  }
+
+  // A car rolling on by a player's word (TandemWheelsSync.RollsByWord):
+  // that stream alone moves it.
+  public func RolledByWord(id: EntityID) -> Bool {
+    let wheels = this.Wheels();
+    return IsDefined(wheels) && wheels.RollsByWord(id);
   }
 
   // ---- the others ----

@@ -1,14 +1,13 @@
 # Two games: our V (the host's) drives its car at 15 m/s with the partner's V beside it and jumps out; the car's track on both games over the next seconds (it rolls on as a car without a driver, on both screens alike)
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
-# A measurement first (not a regression): a142's take of 2026-12-23 17:39
-# (frame 18159, the host riding in its car a guest drove) showed the car
-# stop dead from 15.6 m/s on the passenger's game the frame the driver was
-# out ("car left parked", the stream ended: SettleBody), while on the
-# driver's game it rolled on, 15.4 to 10.6 m/s over 3.4 s: 45 m apart.
-# The driver jumps out by its exit button (the game's own SpeedExitingEvents;
-# the pilot's `act exit` is a plain unmount, a normal exit, which never
-# rolls on: vehicle-combat.md, "The car rolls on, still ours").
+# A hard exit (the exit button at speed, the game's own SpeedExitingEvents)
+# rolled on before 2026-12-24 too: these should pass on 0.4.0's code. The
+# plain exit of a142's take of 2026-12-23 17:39 (frame 18159: the host left
+# its own car by an unmount at 15.6 m/s, the guest beside it; the car stood
+# still on the guest's game while it rolled on 45 m on the host's) is
+# pair-driver-jumps-out-plain; a lent car's, -lent (vehicle-combat.md, "The
+# car rolls on, still ours").
 # Both games record the ride (`vehicle ride record`: recordings/ride-*.csv,
 # the passenger's "seen" rows, the driver's "local" ones); the pictures at
 # 1 s and 3 s show where the car is on each screen.

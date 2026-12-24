@@ -1,10 +1,8 @@
-# Two games: the partner's V (the guest's) drives our car (the host's, lent to it) at 15 m/s with our V beside it and jumps out; our car rolls on on both games (it stood still on ours from that frame until 2026-12-24)
+# Two games: the partner's V (the guest's) drives our car (the host's, lent to it) at 15 m/s with our V beside it and jumps out; our car rolls on on both games, moved by the guest's stream alone
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
-# a142's take of 2026-12-23 17:39 (frame 18159): the host riding in its own
-# car a guest drove, the guest out by an unmount at 15.6 m/s; the car stood
-# still on the host's game ("car left parked") while it rolled on 45 m on
-# the guest's. A lent car rolls on as the driver's game's since 2026-12-24
+# A lent car rolls on as its driver's game's, the owner riding in it
+# sending nothing for it meanwhile (one stream moves it), since 2026-12-24
 # (vehicle-combat.md, "The car rolls on, still ours"). The driver jumps out
 # by its exit button (the game's SpeedExitingEvents). Both games record the
 # ride (`vehicle ride record`); pictures at 1 s, 3 s and at rest.
