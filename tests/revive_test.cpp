@@ -208,6 +208,22 @@ TEST_CASE("revive: down 120 s with nobody reviving it, our V is out") {
   CHECK_FALSE(revive::GivesUp(revive::kUp, false, 500.0f, 10.0f));
 }
 
+TEST_CASE("revive: a downed V is told how long it lies there, while nobody revives it") {
+  using revive::DownLeft;
+  CHECK(DownLeft(revive::kDown, false, 1, 10.0f, 10.0f) == 120);
+  CHECK(DownLeft(revive::kDown, false, 1, 10.5f, 10.0f) == 120);
+  CHECK(DownLeft(revive::kDown, false, 1, 100.0f, 10.0f) == 30);
+  CHECK(DownLeft(revive::kDown, false, 1, 129.9f, 10.0f) == 1);
+  // At 0 it is out (GivesUp); never under, nor over on a clock gone back.
+  CHECK(DownLeft(revive::kDown, false, 1, 500.0f, 10.0f) == 0);
+  CHECK(DownLeft(revive::kDown, false, 1, 5.0f, 10.0f) == 120);
+  // Being revived, nobody up to get up beside, out or up: nothing to count.
+  CHECK(DownLeft(revive::kDown, true, 1, 50.0f, 10.0f) == -1);
+  CHECK(DownLeft(revive::kDown, false, 0, 50.0f, 10.0f) == -1);
+  CHECK(DownLeft(revive::kOut, false, 1, 50.0f, 10.0f) == -1);
+  CHECK(DownLeft(revive::kUp, false, 1, 50.0f, 10.0f) == -1);
+}
+
 TEST_CASE("revive: alone and down, our V dies after 3 s, 120 s after a lost session") {
   CHECK(revive::AloneFor(false) == 3.0f);
   CHECK(revive::AloneFor(true) == 120.0f);
@@ -266,12 +282,13 @@ TEST_CASE("revive: out, up beside the nearest partner up, 3 s calm or 30 s out")
   CHECK(revive::CalmSince(false, 5.0f, 9.0f) == -1.0f);
   CHECK(revive::CalmSince(true, -1.0f, 9.0f) == 9.0f);
   CHECK(revive::CalmSince(true, 5.0f, 9.0f) == 5.0f);
-  CHECK(revive::RespawnWhy(true, 13.0f, 10.0f, 0.0f) == 1);
-  CHECK(revive::RespawnWhy(true, 12.9f, 10.0f, 0.0f) == 0);
-  CHECK(revive::RespawnWhy(false, 29.9f, -1.0f, 0.0f) == 0);
-  CHECK(revive::RespawnWhy(false, 30.0f, -1.0f, 0.0f) == 2);
+  // (The game's clock is never 0 when a V goes down: from 100 s here.)
+  CHECK(revive::RespawnWhy(true, 113.0f, 110.0f, 100.0f) == 1);
+  CHECK(revive::RespawnWhy(true, 112.9f, 110.0f, 100.0f) == 0);
+  CHECK(revive::RespawnWhy(false, 129.9f, -1.0f, 100.0f) == 0);
+  CHECK(revive::RespawnWhy(false, 130.0f, -1.0f, 100.0f) == 2);
   // Calm wins when both hold.
-  CHECK(revive::RespawnWhy(true, 40.0f, 10.0f, 0.0f) == 1);
+  CHECK(revive::RespawnWhy(true, 140.0f, 110.0f, 100.0f) == 1);
   const std::array<std::int32_t, 4> lives{revive::kUp, revive::kDown, revive::kUp, revive::kUp};
   const std::array<float, 4> distances{9.0f, 1.0f, -1.0f, 4.0f};
   CHECK(revive::NearestUp(lives, distances) == 3);
@@ -392,12 +409,12 @@ TEST_CASE("revive: down in a car, in deep water, the far respawn's ripperdoc and
     const float same[] = {5.0f, 5.0f};
     CHECK(revive::FarRipperdoc(two, same, false) == 0);
   }
-  CHECK(revive::FarUp(-1.0f, 29.9f, 0.0f) == 0);
-  CHECK(revive::FarUp(-1.0f, 30.0f, 0.0f) == 2);
-  CHECK(revive::FarUp(10.0f, 11.4f, 0.0f) == 0);
-  CHECK(revive::FarUp(10.0f, 11.5f, 0.0f) == 1);
+  CHECK(revive::FarUp(-1.0f, 129.9f, 100.0f) == 0);
+  CHECK(revive::FarUp(-1.0f, 130.0f, 100.0f) == 2);
+  CHECK(revive::FarUp(110.0f, 111.4f, 100.0f) == 0);
+  CHECK(revive::FarUp(110.0f, 111.5f, 100.0f) == 1);
   // Ended late, past the 30 s: still the end it saw.
-  CHECK(revive::FarUp(29.0f, 31.0f, 0.0f) == 1);
+  CHECK(revive::FarUp(129.0f, 131.0f, 100.0f) == 1);
 }
 
 TEST_CASE("revive: who our V may revive, and from how near") {
@@ -437,10 +454,10 @@ TEST_CASE("revive: who our V may revive, and from how near") {
 }
 
 TEST_CASE("revive: our hold, 10 s, let go past 2.5 m (3 m seated), when hit, paused") {
-  CHECK(revive::HoldLeft(0, 0, 5.0f, 0.0f) == -1.0f);
-  CHECK(revive::HoldLeft(3, 4, 5.0f, 0.0f) == -1.0f);
-  CHECK(revive::HoldLeft(3, 3, 4.0f, 0.0f) == 6.0f);
-  CHECK(revive::HoldLeft(3, 3, 14.0f, 0.0f) == 0.0f);
+  CHECK(revive::HoldLeft(0, 0, 105.0f, 100.0f) == -1.0f);
+  CHECK(revive::HoldLeft(3, 4, 105.0f, 100.0f) == -1.0f);
+  CHECK(revive::HoldLeft(3, 3, 104.0f, 100.0f) == 6.0f);
+  CHECK(revive::HoldLeft(3, 3, 114.0f, 100.0f) == 0.0f);
   const auto hold = [](bool able, std::int32_t life, float distance, bool seated, bool test,
                        float now, float health, float speed) {
     return revive::HoldOf(able, life, distance, seated, test, now, 10.0f, health, 50.0f, speed);

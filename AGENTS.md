@@ -52,6 +52,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task clocks:check`                | no script time on real time compared with one on world time  |
 | `task wraps:check`                 | each wrapped vanilla method recorded as read; none changed   |
 | `task scripts:test`                | our scripts run in redscript-vm on tests/scripts, no game    |
+| `task scripts:cost`                | a busy street's tick, counted in the VM; fails on +10%       |
 | `task logic:check`                 | no new script function full of decisions: rules go in core   |
 | `task refs:check`                  | script calls of ours and our TweakDB records exist           |
 | `task names:check`                 | record names table, none compared; mock/sim records 2.50's   |
@@ -494,7 +495,7 @@ commands, recordings): `docs/architecture/testing.md` and `recordings.md`.
   hooks passing: treefmt, shellcheck), **push the branch** to `rpcu` and
   open a pull request into `main` (`gh pr create --fill`). CI
   (`.github/workflows/`) runs on every push and pull request: core's build
-  (Linux), its tests in four shards, `tandem.dll` (Windows), Go, the
+  (Linux), its tests in two jobs, `tandem.dll` (Windows), Go, the
   manifests and the docs checks; a newer push cancels the older run of the
   same ref (`gh run watch`, `gh run view --log-failed`; the job summary
   lists the compiler cache's hits and the heaviest compiles). Merge with

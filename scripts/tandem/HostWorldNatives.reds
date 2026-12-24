@@ -104,6 +104,9 @@ public native class TandemWorldOverlay extends IScriptable {
   // raises for good (gamedataStatType), as it reads.
   public static native func SnapVehicle(which: Int32, vehicle: TweakDBID) -> Void
   public static native func SnapBoost(which: Int32, stat: Int32, value: Float) -> Void
+  // How many of a kind V used for good, counted (UsedForGood.reds: 0 carry
+  // shards, 1 to 3 the permanent foods, health, stamina, memory).
+  public static native func SnapUsed(which: Int32, kind: Int32, count: Int32) -> Void
   // `slot`: "AREA INDEX".
   public static native func SnapSlot(which: Int32, slot: String, record: TweakDBID, seed: Uint32) -> Void
   public static native func SnapPerk(which: Int32, name: String, level: Int32) -> Void
@@ -111,6 +114,10 @@ public native class TandemWorldOverlay extends IScriptable {
   // The save's stamps (vrecord::Stamps; TandemStorySystem's persistent
   // fields): the session this save is owed, the last one it took.
   public static native func SaveStamps(owed: Uint64, took: Uint64) -> Void
+  // The trades our V agreed to (trade::Packed), as this save says; those of
+  // the record in hand, for the save that holds its gains.
+  public static native func SaveTrades(words: array<Uint64>) -> Void
+  public static native func RecordTrades() -> array<Uint64>
   // The stamp of a join's save about to be written (the save carries it as
   // owed, the session's record takes it); dropped when it was not written.
   public static native func JoinStamp() -> Uint64
@@ -167,7 +174,10 @@ public native class TandemWorldOverlay extends IScriptable {
   // many steps. Then each list: quantities (+ give, - take), parts (none:
   // emptied), stats (the value to read), specs, slots (none: emptied),
   // vehicles to unlock, boosts (a stat of the V's own and what to add).
-  public static native func FixTake() -> Int32
+  // `first`: a giving's first round. A copy of an item given once is never
+  // given again in it (FixAgain: how many the last round left out).
+  public static native func FixTake(first: Bool) -> Int32
+  public static native func FixAgain() -> Int32
   // The development's lists (`list`: 0 XP to add, 1 perks' level to reach,
   // 2 attributes' points to reach, 3 unspent points to add), the money.
   public static native func FixCount(list: Int32) -> Int32
@@ -200,4 +210,9 @@ public native class TandemWorldOverlay extends IScriptable {
   public static native func FixBoostCount() -> Int32
   public static native func FixBoostStat(index: Int32) -> Int32
   public static native func FixBoostValue(index: Int32) -> Float
+  // How many of a kind to use for V; a food's step from the save's counter:
+  // the index of its list, and the counter after it (`steps`: the list's size).
+  public static native func FixUsed(kind: Int32) -> Int32
+  public static native func FoodIndex(counter: Int32, steps: Int32) -> Int32
+  public static native func FoodCounter(counter: Int32, steps: Int32) -> Int32
 }

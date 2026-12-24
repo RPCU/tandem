@@ -544,14 +544,17 @@ flags 0x0 | npc 5: player 3's, shown`): the roster, welcome and goodbye;
   `tandem-peer` built with AddressSanitizer in `build/asan`.
 - **In CI** (`.github/workflows/fuzz.yaml`, "Fuzz"): that build, then eight
   shards of 25 seeds of 30 s at pace 4 (three of pairs, two of three
-  players, three of four) on every pull request that touches `core/`,
-  `peer/` or `vendor/`, and every night with other seeds (the day of the
+  players, three of four), four to a runner (`tools/ci-fuzz-shard.sh`), on
+  every pull request that touches the session's own code (the paths in
+  `fuzz.yaml`: endpoint, session, relay, protocol, npcs, `peer/sim`…), on
+  every push to `rc-*` that touches `core/`, `peer/` or `vendor/`, and every
+  night with other seeds (the day of the
   year in millions); by hand with its own seeds, count and length. A
   finding, a sanitizer report or a leak fails its shard; its log and the
   job summary name the seed and the command that plays it again, and the
-  shard's artifact `fuzz-failed-SHARD` (a week) holds each failed seed's
+  runner's artifact `fuzz-failed-SHARDS` (a week; a folder per shard) holds each failed seed's
   `--keep-failed` folder and the shard's log. Each shard also keeps the
-  message types its games never sent nor heard (`fuzz-coverage-SHARD`),
+  message types its games never sent nor heard (`fuzz-coverage-SHARDS`),
   and the job `sim fuzz coverage (every message type)` fails when a type
   crossed in no shard of the run (on a pull request the fixed seeds
   `1 + 1000 * shard` on: "Coverage"). The laptop builds nothing: CI's `core-build` artifact
@@ -743,7 +746,8 @@ number, between its own (parties: `oneshot.seq-repeated`); a relayed frame
 takes the host's number when it goes to someone (a pair's host counts as
 before). The referee's own: an old owner's word crossing a move it never
 gave was tolerated only as an `NpcGone` (seed 237's `NpcHackState`
-"failed"), and a crossing "gone" still took the heir's NPC or vehicle out
+"failed"; two moves within a link's delay, seed 7021: the referee keeps
+every game that ran an NPC, as for vehicles, `Referee::NpcRanBy`), and a crossing "gone" still took the heir's NPC or vehicle out
 of the referee's record (the heir's own word was then "not its"); an
 unreliable word naming a player or an NPC (a joiner's `Cue`, its
 conversation's poses, a twitch) may overtake the roster or the spawn that

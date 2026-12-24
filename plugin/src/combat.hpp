@@ -28,11 +28,7 @@ public:
   void PushInbound(proto::Message message);
   std::vector<proto::Message> TakeOutbound();
   // Net thread: the session's rules as the endpoint knows them now.
-  void SetRules(proto::Rules rules) {
-    m_rules.store(
-        static_cast<std::uint32_t>(rules.flags | rules.enemyHealth << 8 | rules.levelGap << 16),
-        std::memory_order_relaxed);
-  }
+  void SetRules(proto::Rules rules) { m_rules.store(Packed(rules), std::memory_order_relaxed); }
 
   // Game thread. A throw that waited longer than combat::kThrowStaleUs (a
   // stall, a loading screen) is dropped here: its copy would fly late.
@@ -42,7 +38,9 @@ public:
     const auto rules = m_rules.load(std::memory_order_relaxed);
     return {.flags = static_cast<std::uint8_t>(rules & 0xFF),
             .enemyHealth = static_cast<std::uint8_t>((rules >> 8) & 0xFF),
-            .levelGap = static_cast<std::uint8_t>((rules >> 16) & 0xFF)};
+            .levelGap = static_cast<std::uint8_t>((rules >> 16) & 0xFF),
+            .detection = static_cast<std::uint8_t>((rules >> 24) & 0xFF),
+            .enemyDamage = static_cast<std::uint16_t>((rules >> 32) & 0xFFFF)};
   }
   // Throws dropped as stale since the start.
   std::uint32_t StaleThrows() const { return m_staleThrows.load(std::memory_order_relaxed); }
@@ -159,10 +157,14 @@ private:
   std::mutex m_lock;
   std::vector<Inbound> m_inbound;
   std::vector<proto::Message> m_outbound;
-  // proto::Rules: its flags, its enemyHealth above them, its levelGap above
-  // that (none said yet: every flag off).
-  std::atomic<std::uint32_t> m_rules{
-      static_cast<std::uint32_t>(proto::Rules{}.enemyHealth << 8 | proto::Rules{}.levelGap << 16)};
+  // proto::Rules in one word (none said yet: every flag off, enemy damage
+  // x1.0).
+  static constexpr std::uint64_t Packed(const proto::Rules &rules) {
+    return std::uint64_t{rules.flags} | std::uint64_t{rules.enemyHealth} << 8 |
+           std::uint64_t{rules.levelGap} << 16 | std::uint64_t{rules.detection} << 24 |
+           std::uint64_t{rules.enemyDamage} << 32;
+  }
+  std::atomic<std::uint64_t> m_rules{Packed(proto::Rules{})};
   std::atomic<std::uint32_t> m_staleThrows{};
   std::uint32_t m_overflows{};      // under m_lock
   std::uint32_t m_inboundDropped{}; // under m_lock, of m_overflows

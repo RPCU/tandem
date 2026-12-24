@@ -31,7 +31,7 @@ cmd coop campaign
 expect 'campaign: the co-op campaign to continue: save [0-9]+' 10
 campaign_save=$(since | grep -aoE 'the co-op campaign to continue: save [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 cmd coop menu coop
-expect 'coop: main menu page coop: \[Continue co-op campaign\] \[Start a new co-op game\]' 15
+expect 'coop: main menu page coop: \[Continue co-op campaign\] \[Host a game\] \[Join a game\] \[Co-op settings\] \[More options\] \[Back\]' 15
 cmd coop menu shown
 expect 'coop: main menu shows page coop as built' 10
 expect 'coop: main menu status: Co-op campaign: level [0-9]+' 10

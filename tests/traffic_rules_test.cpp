@@ -101,6 +101,27 @@ TEST_CASE(
   CHECK(traffic::YieldStep(false, true, 0.0f, 5.0f) == Yield::Clearing);
   CHECK(traffic::YieldStep(false, true, 4.0f, 5.0f) == Yield::Keep);
   CHECK(traffic::YieldStep(false, true, 4.0f, 5.1f) == Yield::DriveOn);
+  // The same anywhere in the city, heading anywhere: a V 6 m ahead in the
+  // lane stops the car, one in the next lane, behind it or on the bridge
+  // above does not.
+  const proto::Vec3 street{-1'240.f, 1'870.f, 34.f};
+  for (float turn = 0.f; turn < 6.28f; turn += 0.7f) {
+    CAPTURE(turn);
+    const proto::Vec3 way{-std::sin(turn), std::cos(turn), 0.f};
+    const proto::Vec3 across{std::cos(turn), std::sin(turn), 0.f};
+    const auto blocked = [&](float along, float aside, float up) {
+      const proto::Vec3 spot[]{{street.x + way.x * along + across.x * aside,
+                                street.y + way.y * along + across.y * aside, street.z + up}};
+      return traffic::LaneBlocked(street, way, across, 17.5f, spot);
+    };
+    CHECK(blocked(6.f, 0.5f, 0.f));
+    CHECK(blocked(17.f, 0.f, 0.f));
+    CHECK_FALSE(blocked(18.f, 0.f, 0.f));
+    CHECK_FALSE(blocked(6.f, 4.f, 0.f));
+    CHECK_FALSE(blocked(6.f, -4.f, 0.f));
+    CHECK_FALSE(blocked(-6.f, 0.f, 0.f));
+    CHECK_FALSE(blocked(6.f, 0.f, 6.f));
+  }
 }
 
 TEST_CASE("traffic rules: the checks' timers: rebuilt 20 s, missing 2 s, a body asked again 3, 6, "
@@ -199,6 +220,7 @@ TEST_CASE("traffic rules: hand-overs, retiring a proxy, what a vehicle says, our
   CHECK_FALSE(traffic::LeftOnRebuild(proto::kEpochJoin));
   CHECK_FALSE(traffic::LeftOnRebuild(proto::kEpochTimeSkip));
   CHECK_FALSE(traffic::LeftOnRebuild(proto::kEpochFrozen));
+  CHECK_FALSE(traffic::LeftOnRebuild(proto::kEpochMoved));
   // ShownLongEnough(since, now): a taker shown a vehicle this long has its
   // body; sooner, or a clock that went back, it is not offered yet.
   CHECK(traffic::ShownLongEnough(1'000'000, 1'000'000 + traffic::kShownBeforeHandoverUs));
@@ -320,6 +342,32 @@ TEST_CASE("traffic rules: a round's share: ours kept or dropped, new ones held, 
   CHECK_FALSE(traffic::AdoptsOwn(-1.f, false, true));                        // none there
   CHECK_FALSE(traffic::AdoptsOwn(0.f, true, true));                          // our V gets into it
   CHECK_FALSE(traffic::AdoptsOwn(0.f, false, false)); // driving past one parked
+  // Our own copy streamed in late: the spawned body's place, a partner's
+  // whatever its state, one we run only whole; never one someone sat in.
+  constexpr std::int32_t kParked = proto::kTrafficParked;
+  CHECK(traffic::TakesOver(false, false, false, kParked, 0.4f, 0.3f));
+  CHECK(traffic::TakesOver(true, false, false, kParked, 1.f, 0.3f));
+  CHECK_FALSE(traffic::TakesOver(true, false, false, kParked, 0.9f, 0.3f));
+  CHECK_FALSE(
+      traffic::TakesOver(true, false, false, kParked | proto::kTrafficDestroyed, 1.f, 0.3f));
+  CHECK_FALSE(traffic::TakesOver(false, false, true, kParked, 1.f, 0.3f));
+  CHECK_FALSE(traffic::TakesOver(false, true, false, kParked, 1.f, 0.3f));
+  CHECK_FALSE(traffic::TakesOver(false, false, false, 0, 1.f, 0.3f)); // it drives
+  CHECK_FALSE(traffic::TakesOver(false, false, false, kParked, 1.f, 9.f));
+  // Known by where it was parked as it was announced, once moved from there.
+  const proto::Vec3 spot{-916.23f, 1847.08f, 36.19f};
+  const auto id = traffic::SpotId(spot);
+  CHECK(traffic::AtSpot(id, spot));
+  CHECK(traffic::AtSpot(id, {spot.x + 2.f, spot.y, spot.z + 0.3f}));
+  CHECK_FALSE(traffic::AtSpot(id, {spot.x + 3.f, spot.y, spot.z}));
+  CHECK_FALSE(traffic::AtSpot(id, {spot.x, spot.y, spot.z + 6.f})); // the deck above
+  CHECK_FALSE(traffic::AtSpot(0, {}));
+  CHECK_FALSE(traffic::AtSpot(0xC4CEA62160E3371Aull, spot)); // a placed one's own id
+  CHECK(traffic::SameSpot(id, traffic::SpotId({spot.x - 1.f, spot.y, spot.z})));
+  CHECK_FALSE(traffic::SameSpot(id, traffic::SpotId({spot.x - 4.f, spot.y, spot.z})));
+  CHECK_FALSE(traffic::SameSpot(0, 0));
+  const proto::Vec3 far{7999.96f, -8000.04f, -200.f};
+  CHECK(traffic::AtSpot(traffic::SpotId(far), far));
   // A car of ours our world streamed out: to the nearest partner beside it.
   CHECK(traffic::StreamedHeir(std::vector<float>{}) == -1);
   CHECK(traffic::StreamedHeir(std::vector<float>{-1.f}) == -1); // its V not here

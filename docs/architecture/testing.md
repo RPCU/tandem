@@ -17,7 +17,7 @@
 | natives | each `*Natives.reds` matches its `*natives.cpp` (plain, story, combat, sync, elsewhere, region, street, presence, activity) | `task natives:check` |
 | engine access | the plugin's startup checks (code bytes, digests, layouts, vtable slots, hashes) hold on the exe in `.cache/re`; the 2.50 functions 2.51 inlined, emulated; CI: every constant has its reader | `task engine:check` |
 | scripts | `scripts/tandem` compiles with the game's redscript, bundle and mods; no method defined twice, no bare value local, no array intrinsic, struct field or struct `script_ref<>` on a call's result (`tools/scripts-temporaries.py`, also in CI), no conditional's `null` written into a wref (`tools/scripts-wrefnull.py`, on the compiled code) | `task scripts:check` |
-| co-op menu | the settings page's arrays aligned, one short page (no groups, at most 10 rows, the host's rules among them), each row's label and description in English and French, keys the plugin takes, no duplicate or vanilla-looking entry (`tools/menu-check.py`) | `task menu:check` |
+| co-op menu | the settings pages' arrays aligned, two short pages (no groups, at most 6 rows each, the host's rules among them), each row's label and description in English and French, keys the plugin takes, no duplicate or vanilla-looking entry (`tools/menu-check.py`) | `task menu:check` |
 | scripts outside the game | `tests/scripts/*.reds` run in redscript-vm over the game's bundle with ours: script classes, stubbed natives, faked game classes (below) | `task scripts:test` |
 | logic | no new script function full of decisions: a rule of 6 decisions or more, or one mixed with game calls of 10, fails unless it says why (`tools/scripts-logic.py`; `.known`: the older ones, only shrinking; `-- --report`: the measurement) | `task logic:check` |
 | threads | every script hook that may run on a job thread (per-entity, component and persistent-state wraps, `cb func`s (ours too, added to an entity class), lifecycle methods, `Entity/*` callbacks, AI and behaviour-task wraps, `DamageSystem` wraps, player state machine states) and all it calls: reads, the wrapped method, natives; no write to a system's state, but a function's own scalars it says are safe (`// job thread safe:`); in AI and `DamageSystem` wraps, whatever their comment says, no write of a handle, a String or an array of a shared object (`tools/scripts-threads.py`; `.known`: 66 hooks older than the check, unproven, each with the thread probe's call) | `task threads:check` |
@@ -92,7 +92,8 @@ the first (`expect_peer2` reads its log, `.cache/peer2.log`); scenario
 Two real games: a scenario that says `# needs two games` plays against a
 second instance instead of a mock player (`TANDEM_PARTNER=NAME`; the
 helpers `partner_join`, `pcmd`, `pat`, `expect_partner`, `pquery`,
-`compare`: `two-instances.md`, "Scenarios on two games").
+`compare`, `car_apart` (a player's car's place asked of both games at
+once, within a limit): `two-instances.md`, "Scenarios on two games").
 Every scenario starts from one known state, `tools/game.sh test-reset`
 (`cmd test reset`, `scripts/tandem/TestReset.reds`), run after the last
 scenario's mock player is stopped and after any fresh start: the save
@@ -345,7 +346,10 @@ of `fixtures.txt`, `placed.txt`, a scenario's or a shot's own coordinates,
 or a shot's `offset NAME AHEAD RIGHT`, that has no ground in
 `tools/spots-ground.tsv`. A new spot: `task re:ground -- spots` reads the
 missing ones from the archives (research `re.md` §13.470) and rewrites the
-table; `task re:ground -- at X Y Z` answers for one. `offset`, and `x + 40`
+table; `task re:ground -- at X Y Z` answers for one, `-- sight X Y Z X Y Z`
+for two bodies seeing each other at eye height: "blocked" is sure, "clear"
+is not (record-drain's information stand reads clear, an entity or off the
+line; which way an NPC faces is not asked). `offset`, and `x + 40`
 at a fixture's height, assume level ground: 40 m behind
 `kabuki-east-road` there is none. On purpose in the air: `# no ground:
 <why>` on the line or above it; ground our reader misses where a log shows V
@@ -361,6 +365,7 @@ late (`players.md`) are not in it.
 | `v-door` | -1389.66 1271.12 123.08 0 | journal `#q101_mp_leave_v_room` ("Leave the apartment"; the pin's z 124.59, the floor h10's) | V's door; V's computer 3.6 m (`#q101_mp_v_room_computer`); the scenarios `device goto door` | `interact-guest-pickup`, `interact-guest-hostonly`, `interact-apart-own-gig` |
 | `kabuki-market` | -1158.78 2014.22 12.06 0 | `wat_kab_dataterm_01` (tracker) | market stalls: vendors, NPCs at stalls (a workspot); shop panes a guess (no data). 46 NPCs within 200 m, none with a static id, no vendor (2026-11-21) | `ledger-guest` (then `vik-clinic`, `h11-basement`: the first with a placed NPC), `npcs-anims-host`, `glass-guest`, `glass-latecomer` |
 | `kabuki-east-road` | -1082.18 2031.48 13.18 90 | the 2.50 sectors (`task re:sectors -- nodes`): AI spot `wat_kab_ws_wk_05_street_013`, on the pavement of the avenue east of the market (its road mesh `r_roadsplinenode_018`, z 13.0 to 13.4); kabuki-market's spot 80 m east at z 12.06 was under that pavement (the partner fell to -100, 2026-12-06) | 78 m from `kabuki-market`; the avenue 6 m west, crowd traffic both ways (cars there at 8 to 15 m/s in the street lists of earlier runs), café chairs (`crowd_ws_chair`) beside it | `pair-partner-riders` (the partner) |
+| `jumps-street` | -918.99 1907.55 62.48 -90 | the game's traffic lanes (a4849, 2026-12-24): a lane of the raised road beside the test field, straight 423 m due east (+x), traffic speed 17, slope at most 7 %; 320 m clear of solids 0.8 m up across 2.2 m; ground ok (`re:ground`) | the drive and the roll of a car its driver leaves at 15 m/s; traffic, parked cars, quest barriers and the lane's way not known; a fall off the raised road is about 26 m | `pair-driver-jumps-out` (`-guest`, `-lent`, `-plain`) |
 | `vik-clinic` | -1546.73 1227.39 11.52 0 | §13.110 (Viktor's clinic, revive.md) | Viktor, a vendor (ripperdoc), and a food stall's seller 37 m off (`Character.Packed_Food`, the crowd's: a vendor by its vendor id and stall, `TandemVendors.IdOf`). Viktor is gone since a session hid him (`ledger-guest` took him for its placed NPC, `vendor-guest`'s own end; 2026-11-21): on no list of 35 to 40 NPCs within 200 m an hour later, after going away and back and after the game was started again (why: `engine/regions.md`, the hidden community NPC). `vendor-guest` takes the nearest vendor here, else at `VENDOR_AWAY` (kabuki-market), else here again | `vendor-guest`, `ledger-guest` (first) |
 | `vik-stool` | -1543.66 1229.50 11.52 -55 | 1.3 m from `ws_victor_vector_default` (research story.md §13.216) toward `vik-clinic`, facing it | Viktor at his stool, his dialogue's talk choice within reach (from `vik-clinic`, 5.03 m, none came up: pair-listen-npc 2026-12-06) | `pair-listen-npc`, `pair-listen-host`, `pair-listen-vendor`, `pair-listen-guest`, `pair-listen-far` |
 | `vik-garage` | -1548.46 1237.10 11.52 -148 | the 2.50 sectors: `q101_ws_gar_sob_start`, 9.0 m from `ws_victor_vector_default`, facing `vik-stool` | a host V beyond the 8 m within which its own game starts Viktor's dialogue (research story.md §13.243), in earshot of a conversation at his stool | `pair-listen-vendor`, `pair-listen-guest` (our V) |
@@ -446,7 +451,10 @@ regression`): every scenario marked `# regression` (passed in game,
   `psynced`, 3 s at most) before a check that a line did not come
   (`reject`, `at_most`, the end's checks), before a count a later read
   compares with (`query`'s earlier answers) and before the evidence; a
-  stream gone or behind falls back to the remote read. The game takes a
+  stream gone or behind falls back to the remote read. A place in the log is
+  its line's number over all its files (`log_look`): the log rotates at
+  10 MB, the stream goes on, and a mark counted in the new file pointed at
+  the copy's old lines, which answered the next check. The game takes a
   command every frame (`System.reds` `HandleCommand`; was twice a second)
   and `tools/game.sh cmd` sees it taken within 0.05 s (was 0.25 s).
   **Not yet run in game** (2026-11-29). A check on a log is
@@ -609,7 +617,9 @@ helps:
 - `at` and `pat` make a teleport that did not hold again, twice at most (the
   ground not streamed in yet); the same landing twice is a bad spot and
   fails at once, and one the landing guard gave up on (`landing lost`) is
-  the mod's failure: `FAILED`, never made again.
+  the mod's failure: `FAILED`, never made again. A landing over 3 m
+  lower than asked is elsewhere too (a V under the map); `at SPOT lower`,
+  `pat SPOT lower`: where the ground's height is not known.
 - The partner of a two-game scenario leaves, is reset and goes to the test
   field while our game resets (`partner_early`), so its join arrives at once;
   anything not done there is done as before in `partner_join`.
@@ -632,7 +642,7 @@ shrinks. `pnear` names the other device of the kind that stayed the
 nearest when it fails.
 
 **Log patterns** (`tools/scenarios-patterns.py`, in `task scenarios:check`
-and CI, about 80 s): a reworded log line leaves its scenarios waiting for a
+and CI): a reworded log line leaves its scenarios waiting for a
 line that never comes. Each `expect`, `reject`, `at_most` and `since | grep` (`has`)
 pattern (and each `query`'s answer) must be able to match a line of the game's log (a partner
 game's `expect_partner`, `reject_partner` and `pquery` too), each `expect_peer`,
@@ -645,18 +655,25 @@ plain (ternaries, locals and fields with their `+=`, parameters from their
 callers, our functions' returns (`Class.Func(...)`: that class's; a
 parameter: what this call gives it), a native's C++ returns, the Text.reds
 text of the key a `TandemText` call names (any key's when the key is not
-plain), a C++ struct's text field declared by one struct only, `{}`
+plain), a C++ struct's text field declared by one struct only, a script object's String field
+(what any script gives a field of that name), `{}`
 arguments (of a format passed in, each text it can be)) and typed as printed: a script Float is `60.000000`, `{:.0f}`
 digits. Any other value stands for at most three words, none ending with a
 colon (a line's last one, any number): a value never holds the `subsystem: `
-a pattern begins with. A value whose regex would pass 40000 characters
-gives up its longest alternatives first, each a value too long to follow: a
-pattern that needs that value's words is unproven, said as such, as is one
-matched only by a line whose values can be any text (words and `: ` run
-on), its own text without the words the pattern's topic begins with
+a pattern begins with. A long value is
+written once and shared by all that hold it, never cut: a value holds every
+text it can be, however many Text.reds has. A pattern matched only by a line
+whose values can be any text (words and `: ` run on), its own text without
+the words the pattern's topic begins with, is unproven, said as such
 (`nothing after …:` answered release-protocol's refusals). Pattern and format become automata and their product is searched.
 A finding names the formats nearest to the pattern; `-v` shows which format
-answers each pattern. It catches the rewordings and the Float formatting
+answers each pattern. The formats, and the scenarios that passed against them,
+are kept in `~/.cache/tandem/patterns` under a hash of the tool, Python's
+version and every source: a run looks only at the scenarios changed since,
+at all of them once a source is (`TANDEM_CHECKS=always`: whatever is kept;
+`tests/tools_scenarios_patterns.sh`). It misses a wrong pattern that some line's
+free values can spell (`devices: hacked at [0-9]+ parsecs`, a second
+alternative of plain words: both pass). It catches the rewordings and the Float formatting
 that failed scenarios in game, not a changed order of events (`0 -> 3`
 logged as `0 -> 1 -> 3`). Each alternative of a pattern (`a|b`, or one
 group of them) is checked alone. A pattern that reads as the other
@@ -1083,6 +1100,7 @@ decline`, `busy KIND|off`, `busy report`, `apartment report`. Scenarios
   ask: every request accepted), `--link-at N` (asks everyone N s in), `--link-answer-after N` (ask: accepts N s after the request, a call ringing),
   `--unlink-at N` (breaks every link N s in: the party HUD's entry goes,
   scenario `hud-linked`),
+  `--answer-pings` (pings what another player pings, once each),
   `--ping N` (every N s: a spot before the other V, the nearest shared NPC
   as an enemy and at once again as a danger, then taken back), `--tag N`
   (scan tag on and off of the nearest shared NPC), `--reveal N` (up to 4
@@ -1124,8 +1142,8 @@ decline`, `busy KIND|off`, `busy report`, `apartment report`. Scenarios
   it (a `Cue`); `--hurt N` takes a quarter of its V's health every N s (full
   again under 30%; `--hurt-hit world|npc|you`: each as the hit it was, a
   `HitTaken`: a bullet on its left leg by nobody known, by the first
-  shared NPC, or by the other V), `--menu-at N` is "in a menu" N s in, for 5 s (both as
-  `Presence`); `host --react-npcs N` has one of the NPCs it sends play a
+  shared NPC, or by the other V), `--menu-at N` is "in a menu" N s in, for 5 s,
+  `--loading-at N` "behind a loading screen" the same (`Presence`); `host --react-npcs N` has one of the NPCs it sends play a
   hit reaction every N s (twitch, impact, stagger, knockdown, ragdoll, its
   end), `host --voice-npcs N` one say a voice line every N s (`NpcVoice`:
   `start_combat`, `enemy_warning`, `vo_any_damage_hit`,
@@ -1360,7 +1378,8 @@ bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
 lines, `ok: N passed, M failed`, exit 1 on a failure. 163 tests:
 `Tests.reds` (the VM's semantics, defaults, value types, the scene, its
-systems, things, input and attitudes), `Bosses.reds` (Owner, Take/Wear,
+systems, things, input and attitudes), `Anger.reds` (whom a provoked
+gang fights), `Bosses.reds` (Owner, Take/Wear,
 Spots' fallback, Sample's bar and hits, the bar ended on a boss's death
 or once it is gone, a scripted kill's teleport),
 `RemoteView.reds` (Ours, OurCentre, IsOwnRestriction, Sample, the car
@@ -1441,7 +1460,8 @@ the pure ones answer as core does.
   (`core/src/bosses.cpp`, `remote_views.cpp`, `coop_menu.cpp`), each recording its call
   (`TandemBossRules_Mirrors` what the script asked); the natives that
   send record what was sent. Per-test state through `TandemVmSetInt`/`GetInt`/
-  `SetStr`/`GetStr`. A null call or an index out of range fails the test.
+  `SetStr`/`GetStr`. One stub a native, in all the files together
+  (`scripts-duplicates.py`). A null call or an index out of range fails the test.
 - **The session** (`tests/scripts/Session.reds`): our most called natives
   answer from that state (`IsHost`: `"host"`, `You`: `"you"`,
   `Setting(K)`: `"setting:K"`, `PlayerName`, `SessionPlayers`:
@@ -1549,11 +1569,12 @@ the pure ones answer as core does.
 - **As the game**: scc gives a declared `let id: TweakDBID;` the bundle's
   TweakDBID constant #0, `NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain`
   (a perk's record; `TestDefaults`), a String `""`, a CName `None`.
-- **Not the game**: locals are zeroed (the game's are not:
-  `scripts-uninitialized.py`), a call's temporaries read right (the
-  game's do not: `scripts-temporaries.py`), wrefs never expire, float
-  formatting is approximate, a null call fails where the game logs and
-  goes on. EulerAngles compose Yaw * Pitch * Roll and an EntityID below
+- **Not the game**: every way the tests are kinder, with its source and
+  what answers it, is in [script-bench.md](script-bench.md): what the
+  runner refuses in our code as the game would misread it, the living world
+  (`TandemVmTestLive*`), the cost of a tick. Outside a living world wrefs
+  never expire and a null call fails where the game logs and goes on; float
+  formatting is approximate. EulerAngles compose Yaw * Pitch * Roll and an EntityID below
   2^32 is dynamic: neither measured in game. Not in CI: it needs the
   game's bundle.
 
@@ -1741,15 +1762,31 @@ it before its run is trusted. Branches are merged into `main` with
 `gh pr merge --rebase` once every job is green. The laptop does not run the
 C++ builds (`AGENTS.md`, Git).
 
-- **Jobs:** `go` (relay and pilot: vet, race tests), `kubernetes` (the
-  kustomize base and overlays, kubeconform), `docs, natives, strings`
-  (`tools/docs-check.py links`, `check-natives.py`, `check-strings.py`,
+- **Few jobs, each worth its runner:** the account runs 20 jobs at once
+  for every workflow and branch, whatever their size; a queue of 20 minutes
+  is that limit (2026-12-23: one push to a branch touching `core/` started
+  21). Small steps share a job; tests that wait more than they compute run
+  side by side on one.
+- **Nothing proven twice** (`tools/ci-proven.py`): `core` (with its tests),
+  `plugin`, and the Go and Kubernetes steps end at once when the same job
+  passed in a near ancestor's run and no file it reads changed since. Each
+  lists what it does **not** read, so a path nobody thought of runs it;
+  a change under `.github/`, or any doubt, runs everything, as do `main`,
+  `rc-*`, tags, forks' pull requests and runs by hand always. A skipped
+  build hands on the ancestor's DLL as its own `tandem-<commit>` (its build
+  name says the commit it was built from). A test that opens a new folder of
+  the tree must be one `core` reads: `--test` checks it.
+- **Jobs:** `docs, natives, strings, go, manifests` (each check whatever
+  failed before it; `relay/` and `tools/pilot/`: vet, race tests, gofumpt,
+  golines; the kustomize base and overlays, kubeconform;
+  `tools/docs-check.py links`, `check-natives.py`, `check-strings.py`,
   `scripts-threads.py`, `scripts-refs.py`, `scenarios-check.py`,
   `scenarios-patterns.py`, `degraded.py lint`),
   `core build (Linux)` (`task build:linux` with GCC 16, the devenv's: the
   tests' seeded links are measured with its libstdc++), then `core tests`
-  in four jobs side by side on its binaries (`tandem-tests` in three
-  slices, `--order-by=name --first/--last`; the scripts' suites), and
+  in two jobs on its binaries (`unit`: `tandem-tests` in slices side by side,
+  `tools/ci-unit-tests.sh`; `peer and relay scripts`: `tests/peer_*.sh`,
+  `relay-loopback`), and
   `plugin (Windows,
 clang-cl)` (`task build:plugin`: Ubuntu's LLVM 20, the MSVC CRT and
   Windows SDK 10.0.22621 from xwin 0.9.0, cached; `tandem.dll`,
@@ -1769,10 +1806,12 @@ clang-cl)` (`task build:plugin`: Ubuntu's LLVM 20, the MSVC CRT and
   below).
 - **ccache:** ccache 4.14 (devenv's version), the same settings as
   `devenv.nix` (base dir the checkout, no hashed dir, depend mode), 1 GB
-  per job, saved with `actions/cache` under a new key each run and restored
-  from the newest earlier one (`ccache-linux-`, `ccache-plugin-`), even when
-  the build or the tests fail. Caches are per branch, falling back to
-  `main`'s: a branch's first run starts from `main`'s cache.
+  per job, left as the run's artifact (`ccache-linux`, `ccache-plugin`,
+  `ccache-asan`; three days, `main`'s 14), even when the build fails, with
+  what the run used and nothing older. A run starts from its nearest
+  ancestor's (`.github/actions/ccache-restore`), whatever the branch: with
+  `actions/cache` a branch of `rc-*` could read only `main`'s, and compiled
+  158 of 229 files again.
 - **Build report** (`.github/actions/build-report`, the job summary):
   ccache's hits and misses, and the 15 heaviest compiles of the run (peak
   memory, seconds; misses only: a wrapper in `CCACHE_PREFIX` times each).
@@ -1832,6 +1871,14 @@ ccache:stats` for the game machine's.
   Function names in `tandem.pdb` (`tools/game.sh bt`) are unaffected; a
   debugger looking for source lines may open the other worktree's file, or
   none if it is gone.
+
+## Do the tests notice?
+
+`tools/mutate.py` makes one build of a source file with a few hundred small
+changes in it, each behind a number, and runs the tests once per change: one
+they pass with is a rule nothing checks. Its header says how to run it. What
+it found first (2026-12-24): clocks that start at 0 in a test hide a turned
+sign (`now - since`), so a test's time starts elsewhere.
 
 ## Compile memory
 

@@ -57,9 +57,21 @@ TEST_CASE("ledger: the host stamps each death once; a guest keeps what the host 
   CHECK(order[0].entity == 0xAu);
   CHECK(order[1].entity == 0xBu);
 
+  // The count goes on from the newest word heard, also an old one that came
+  // last (a host whose ledger is another's: its next death is none of them).
+  CHECK(guest.LastOrder() == 2u);
+
+  // The next session starts anew: its first death is number 1, and taken.
+  CHECK(guest.Forget(2));
   guest.Clear();
   CHECK(guest.Empty());
   CHECK(guest.Digest() == ledger::Deaths{}.Digest());
+  CHECK(guest.LastOrder() == 0u);
+  CHECK(guest.Note(*first));
+  host.Clear();
+  const auto anew = host.Record(Report(0xD), 1, 20 * kSecond);
+  REQUIRE(anew.has_value());
+  CHECK(anew->order == 1u);
 }
 
 TEST_CASE("ledger: each member of a community entry dies once; the entry counts its dead") {
@@ -81,6 +93,9 @@ TEST_CASE("ledger: each member of a community entry dies once; the entry counts 
   REQUIRE(guests.Record(Report(entry + 2), 3, 10 * kSecond).has_value());
   REQUIRE(guests.Record(Report(entry), 2, 11 * kSecond).has_value());
   CHECK(guests.OfEntry(entry) == Entry{.count = 2, .by = 3});
+  // ...whichever of the members it is, and with a third game's after it.
+  REQUIRE(guests.Record(Report(entry + 3), 4, 12 * kSecond).has_value());
+  CHECK(guests.OfEntry(entry) == Entry{.count = 3, .by = 3});
   CHECK(guests.OfEntry(0) == Entry{});
 }
 
@@ -227,6 +242,40 @@ TEST_CASE("ledger: a body lies where a placed NPC fell, for a while, in the othe
   REQUIRE(shown.size() == ledger::kMaxBodies);
   CHECK(shown.front().entity == 0x101u);
   CHECK(shown.back().entity == 0x100u + ledger::kMaxBodies);
+}
+
+TEST_CASE("ledger: a body our V may have looted is laid empty, whatever its death is stamped") {
+  ledger::Deaths deaths;
+  auto out = Report(0xA, 5);
+  out.flags = proto::kDeathKnockedOut;
+  deaths.Record(out, 2, 100 * kSecond);
+  deaths.Record(Report(0xB, 5), 2, 100 * kSecond);
+  ledger::Looted looted;
+  CHECK_FALSE(looted.Has(0xA)); // never seen: its loot is ours to find
+  // Knocked out, looted here, then killed where it lay: stamped anew, still
+  // the same body.
+  looted.Note(0xA);
+  deaths.Record(Report(0xA, 5), 2, 200 * kSecond);
+  looted.Keep(deaths);
+  CHECK(looted.Has(0xA));
+  CHECK_FALSE(looted.Has(0xB));
+  // A save of ours loaded: everyone dead by now; one that dies since is not.
+  looted.Loaded(deaths);
+  deaths.Record(Report(0xC, 5), 2, 300 * kSecond);
+  CHECK(looted.Has(0xB));
+  CHECK_FALSE(looted.Has(0xC));
+  // The host's save load: they live again, and die another death.
+  deaths.Forget(deaths.LastOrder());
+  looted.Keep(deaths);
+  CHECK_FALSE(looted.Has(0xA));
+  CHECK_FALSE(looted.Has(0xB));
+
+  CHECK(ledger::LootTaken(4, 3, 60.f));
+  CHECK_FALSE(ledger::LootTaken(4, 4, 60.f));
+  CHECK_FALSE(ledger::LootTaken(4, 3, 1.8f));  // its weapon fell: nobody loots it yet
+  CHECK_FALSE(ledger::LootTaken(-1, 4, 1.5f)); // the first look
+  CHECK(ledger::LootTaken(-1, 4, 5.f));        // too late to know
+  CHECK(ledger::LootTaken(4, -1, 60.f));
 }
 
 TEST_CASE("ledger: its messages survive encoding, are reliable state, and are refused malformed") {

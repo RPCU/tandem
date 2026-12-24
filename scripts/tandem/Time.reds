@@ -108,6 +108,8 @@ public class TandemTime {
   private let m_unknownLogged: Float;
   // A mod's slow motion was shared as a bubble (said once a session).
   private let m_unexplainedSaid: Bool;
+  // The world speed we share as a mod's slow motion now (1: none).
+  private let m_modSlow: Float;
   // What the game asked for under each reason we follow, and the reasons
   // of the effector dilations on our V now.
   private let m_askedReasons: array<CName>;
@@ -188,6 +190,7 @@ public class TandemTime {
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
+    this.m_modSlow = 1.0;
     ArrayResize(this.m_counters, TandemTime.CounterSlots());
     let none = EntityID.FromHash(0ul);
     let i = 0;
@@ -369,6 +372,7 @@ public class TandemTime {
   // (core's TimeBubbles::UnexplainedSlow decides).
   private func Unexplained(times: ref<TimeSystem>) -> Float {
     if !TandemTime.Dilated(times) {
+      this.m_modSlow = 1.0;
       return 1.0;
     }
     let explained = 1.0;
@@ -383,6 +387,14 @@ public class TandemTime {
     }
     let local = this.LocalSlow(times);
     let factor = TandemNative.TimeUnexplainedSlow(times.GetActiveTimeDilation(), explained, local);
+    // The game's HUD hidden (a menu, a scene, our V downed, a loading
+    // screen's end): the game slows the world then for reasons we cannot
+    // name; only a mod's slow motion shared before, still at its factor,
+    // goes on being shared (core's TimeBubbles::CoveredSlow).
+    if TandemPartyHud.GameCovers(this.m_game) {
+      factor = TandemNative.TimeCoveredSlow(factor, this.m_modSlow);
+    }
+    this.m_modSlow = factor;
     if factor < 1.0 && !this.m_unexplainedSaid {
       this.m_unexplainedSaid = true;
       TandemNative.Log(s"time: a slow motion of no reason we know slows our world to \(factor): shared as a time bubble");
@@ -416,15 +428,13 @@ public class TandemTime {
     if IsDefined(vendors) && vendors.ScreenUp() {
       local = true;
     }
-    // The game slows the world to 0.05 as a loading screen or a fade to
+    // (The game slows the world to 0.05 as a loading screen or a fade to
     // black ends, for a reason scripts cannot name either: two seconds
     // after it hides its HUD, until the HUD is back (a frame after a save's
     // load or a teleport, 3 s at a fast travel's end; all 40 of a day's
     // sweep on a guest, 2026-12-22, were taken for a mod's and shared as a
-    // bubble). Ours alone: nobody plays in it, nobody else sees it.
-    if TandemPartyHud.GameCovers(this.m_game) {
-      local = true;
-    }
+    // bubble). Ours alone: Unexplained shares nothing new while the HUD is
+    // hidden, only a mod's slow motion shared before, TimeCoveredSlow.)
     return local;
   }
 

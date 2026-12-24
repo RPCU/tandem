@@ -42,6 +42,10 @@ game() { # NAME: a game's side: its commands taken, their lines said
     'test query world sim') line "[script] test query: world sim = $(date +%s.%N | cut -c6-13)" ;;
     'test query players') line "[script] test query: players = $players" ;;
     'test query position') line "[script] test query: position = $at" ;;
+    'test say '*) line "${text#test say }" ;;
+    # (As the game's logger at 10 MB.)
+    'test rotate') mv "$log" "${log%.log}.1.log" && line rotated ;;
+    'test query car player 1') line "[script] test query: car player 1 = $(cat "$box/$me.car" 2>/dev/null || echo '10.00 20.00 30.00')" ;;
     degraded) line 'degraded: registry: 0 states, 0 fallbacks' && line 'degraded: registry end' ;;
     teleport*)
       read -r x y z _ <<<"${text#teleport }"
@@ -51,6 +55,7 @@ game() { # NAME: a game's side: its commands taken, their lines said
       if [ "$falls" -gt 0 ] && [ "$text" != 'teleport home' ]; then
         echo $((falls - 1)) >"$box/$me.falls"
         at="510.00 20.00 3.00 0"
+        [ ! -e "$box/$me.under" ] || at="$x $y $(awk -v z="$z" 'BEGIN { print z - 16.8 }') 0"
         [ ! -e "$box/$me.lost" ] || line 'degraded: fallback landing lost: no ground under our V after 8.0 s'
       else
         at="$x $y $z 0"
@@ -61,7 +66,7 @@ game() { # NAME: a game's side: its commands taken, their lines said
       players=1
       line '[script] in the session as player 2'
       line '[script] arrival: beside player 1 already'
-      echo "[$(date '+%F %T.%3N')] [info    ] [   320] [tandem] joined (player 2, Alan)" >>"$box/a/game/red4ext/logs/tandem-2026-01-01-00-00-00.log"
+      echo "[$(date '+%F %T.%3N')] [info    ] [   320] [tandem] joined (player 2, Rook)" >>"$box/a/game/red4ext/logs/tandem-2026-01-01-00-00-00.log"
       ;;
     'coop leave')
       players=none
@@ -107,6 +112,14 @@ sc falls-same - <<'S'
 ensure host
 at "10 20 30"
 S
+sc under-the-map - <<'S'
+ensure host
+at "10 20 9"
+S
+sc lower-ground - <<'S'
+ensure host
+at "10 20 9" lower
+S
 sc test-fails - <<'S'
 ensure host
 at "10 20 30"
@@ -131,6 +144,52 @@ partner_join
 staged
 pause 1
 S
+# The log rotates in mid-run: old lines answer nothing after a new mark, new
+# ones are found, an earlier mark still holds; the same once the stream is
+# gone and each read goes to the game machine.
+sc rotated - <<'S'
+ensure host
+mark
+old_file=$mark_file old_line=$mark_line
+cmd test say an old word
+expect 'an old word' 5
+cmd test rotate
+mark
+not_old() { ! await 'an old word' 1 >/dev/null || fail 'an old line answered'; }
+not_old
+cmd test say a new word
+expect 'a new word' 5
+expect_from "$old_file" "$old_line" 'an old word' 5
+kill "${mirror_pid[$dir/$mark_file]}"
+sleep 0.3
+not_old
+expect 'a new word' 2
+expect_from "$old_file" "$old_line" 'an old word' 5
+mark
+! await 'a new word' 1 >/dev/null || fail 'a line before the mark answered'
+cmd test say a last word
+expect 'a last word' 5
+expect_from "$old_file" "$old_line" 'a new word' 5
+S
+sc rotated-reject - <<'S'
+ensure host
+cmd test rotate
+mark
+cmd test say a bad word
+kill "${mirror_pid[$dir/$mark_file]}"
+sleep 0.3
+reject 'a bad word'
+S
+# The car's place asked of both games at once (car_apart), with the log
+# mirrors mark and pmark start running: within the limit, then 45 m apart.
+sc pair-car - '# needs two games' <<'S'
+ensure host
+partner_join
+staged
+mark
+pmark
+car_apart near 10 1
+S
 check() { # NAME WANT-REGEX... : the run's output has each
   local name=$1 want got
   shift
@@ -149,6 +208,10 @@ echo 1 >"$box/a.falls"
 check falls-once 'ours V not at 10 20 30, settled at 510.00' '^  at 10 20 30' '^  PASS \('
 echo 9 >"$box/a.falls"
 check falls-same 'FAIL: our V did not come to 10 20 30 .*did not hold' '^  STAGING FAILED \('
+echo 9 >"$box/a.falls" && touch "$box/a.under"
+check under-the-map 'FAIL: .*settled at 10 20 -7.8.* \(16.8 m under the 9 asked\)' '^  STAGING FAILED \('
+check lower-ground '^  at 10 20 9' '^  PASS \('
+rm "$box/a.under"
 echo 0 >"$box/a.falls"
 # The landing guard gave up on the way: the mod's failure, never made again.
 echo 1 >"$box/a.falls" && touch "$box/a.lost"
@@ -158,10 +221,16 @@ echo 0 >"$box/a.falls"
 check test-fails '^  FAILED \('
 check before-staged '^  STAGING FAILED \('
 check not-there 'FAIL: staging: ours V does not stand at 10 20 30: 40.0 m off' '^  STAGING FAILED \('
+check rotated 'ok: a last word' '^  PASS \('
+check rotated-reject 'FAIL: unexpected: .*a bad word' '^  FAILED \('
 check pair 'partner \(while ours reset\): .*test reset: ready' '^  PASS \('
 # The partner not readied (it takes nothing early): all of it again, as before.
 TANDEM_PARTNER_EARLY=0 check pair '^  partner: .*test reset: ready' '^  PASS \('
-[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL2 PASS4 STAGING3 ' ] || {
+check pair-car 'car_apart near: player 1.s car here 10.00 20.00 30.00, on the partner.s game 10.00 20.00 30.00: 0.0 m apart' '^  PASS \('
+echo '55.00 20.00 30.00' >"$box/c.car"
+check pair-car 'FAIL: car_apart near: player 1.s car stands 45.0 m apart on the two games \(limit 10 m\)' '^  FAILED \('
+rm "$box/c.car"
+[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL4 PASS7 STAGING4 ' ] || {
   echo "tools_scenario: run-times.tsv:"
   cat "$HOME/.cache/tandem/run-times.tsv"
   exit 1

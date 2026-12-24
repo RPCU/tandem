@@ -6,7 +6,7 @@ peer=$1
 declare -A value=(
   ["--port"]=27451 ["--look"]=random ["--look-keys"]=looks ["--seed"]=7 ["--look-change"]=5 ["--name"]=test ["--body"]=male ["--voice"]=female ["--mode"]=idle ["--offset"]="1,2,3"
   ["--delay"]=100 ["--rate"]=30 ["--pose"]=x.tpose ["--vehicle"]=Vehicle.x
-  ["--drive-seconds"]=5 ["--drive-radius"]=60 ["--radio"]=radio_station_09_downtempo ["--paint"]="ff0000,00ff00@120" ["--paint-off-at"]=20 ["--summon"]=5 ["--summon-again"]=15 ["--summon-board"]=10 ["--summon-other"]=5 ["--other-vehicle"]=Vehicle.y ["--time"]=06:30 ["--weather"]=24h_weather_rain
+  ["--drive-seconds"]=5 ["--drive-radius"]=60 ["--freeze"]=1.5 ["--radio"]=radio_station_09_downtempo ["--paint"]="ff0000,00ff00@120" ["--paint-off-at"]=20 ["--summon"]=5 ["--summon-again"]=15 ["--summon-board"]=10 ["--summon-other"]=5 ["--other-vehicle"]=Vehicle.y ["--time"]=06:30 ["--weather"]=24h_weather_rain
   ["--record"]=x.rec ["--replay"]=x.rec ["--anims"]=x.anims ["--hit-npcs"]=2 ["--hit-you"]=2 ["--pause-at"]=10 ["--pause-for"]=3
   ["--drive-seconds"]=5 ["--time"]=06:30 ["--weather"]=24h_weather_rain ["--rain-wetness"]="0.9,0.8"
   ["--record"]=x.rec ["--replay"]=x.rec ["--hit-npcs"]=2 ["--pause-at"]=10 ["--pause-for"]=3
@@ -18,7 +18,7 @@ declare -A value=(
   ["--hack-player"]=6 ["--npc-hack"]=AIQuickHack.HackRevealPosition ["--hack-car"]=5
   ["--npc"]=Character.x ["--detect-at"]=15 ["--detect-for"]=10 ["--camo"]=10 ["--camo-record"]=BaseStatusEffect.OpticalCamoCoolPerkShort ["--shoot"]=3
   ["--strike"]=nonlethal ["--difficulty"]=veryhard ["--area-hit"]=5
-  ["--friendly-fire"]=on ["--enemy-scaling"]=on ["--enemy-scaling-health"]=0.8 ["--near-npc"]=--check ["--throw"]=5 ["--throw-item"]=Items.x ["--smart"]=5 ["--defend"]=5
+  ["--friendly-fire"]=on ["--enemy-scaling"]=on ["--enemy-damage"]=2 ["--enemy-scaling-health"]=0.8 ["--near-npc"]=--check ["--throw"]=5 ["--throw-item"]=Items.x ["--smart"]=5 ["--defend"]=5
   ["--hit-you-melee"]=on ["--hit-you-kind"]=explosion ["--hit-record"]=Character.x
   ["--throw-kind"]=knife ["--arms"]=mantis ["--strike-attack"]=Attacks.x ["--strike-you"]=4
   ["--drive-through"]=--check ["--protocol"]=26 ["--hello-layout"]=old
@@ -59,11 +59,11 @@ declare -A value=(
   ["--region-at"]="1,2,3" ["--region-defeat-at"]=10 ["--region-defeat-by"]=2 ["--region-up-at"]=20 ["--region-knockout"]=--check
   ["--traffic"]=4 ["--traffic-at"]=30 ["--traffic-vehicle"]=Vehicle.x ["--wreck-at"]=10 ["--dent-traffic"]=20 ["--ram-traffic"]=3 ["--steal-at"]=12 ["--steal-driven"]=--check
   ["--heat"]=3 ["--heat-at"]=5 ["--heat-for"]=20 ["--crime-at"]=8
-  ["--hurt"]=4 ["--hurt-hit"]=npc ["--melee"]=5 ["--menu-at"]=10 ["--react-npcs"]=3 ["--voice-npcs"]=3 ["--corpse-npcs"]=8 ["--voice-trigger"]=tandem_test ["--voice-line"]=1498223335105585152
+  ["--hurt"]=4 ["--hurt-hit"]=npc ["--melee"]=5 ["--menu-at"]=10 ["--loading-at"]=10 ["--react-npcs"]=3 ["--voice-npcs"]=3 ["--corpse-npcs"]=8 ["--voice-trigger"]=tandem_test ["--voice-line"]=1498223335105585152
   ["--hold"]=Items.x ["--hold-left"]=Items.x ["--holster-at"]=10
   ["--level"]=30 ["--npc-level"]=25 ["--lend"]=owner ["--unlock-vehicle"]=Vehicle.x ["--vendor"]="Character.x@1,2,3#1a2b3c4d5e6f7788" ["--vendor-dies"]=10 ["--trade-offer"]=--check ["--trade-accept"]=--check
   ["--trade-give"]=Items.CommonMaterial1:2 ["--trade-money"]=100 ["--trade-asks"]=50 ["--race-join"]=4
-  ["--link"]=ask ["--link-at"]=5 ["--unlink-at"]=9 ["--ping"]=4 ["--tag"]=6 ["--reveal"]=8 ["--waypoint"]="-915,1879.5,36.3" ["--waypoint-kind"]=objective ["--waypoint-clear"]=20 ["--mark-target"]=nearest ["--hack-npc"]=nearest
+  ["--link"]=ask ["--link-at"]=5 ["--unlink-at"]=9 ["--ping"]=4 ["--answer-pings"]=--check ["--tag"]=6 ["--reveal"]=8 ["--waypoint"]="-915,1879.5,36.3" ["--waypoint-kind"]=objective ["--waypoint-clear"]=20 ["--mark-target"]=nearest ["--hack-npc"]=nearest
 )
 flags=$("$peer" --help 2>&1 | grep -oE '^  --[a-z-]+' | tr -d ' ' | sort -u) || true
 [ -n "$flags" ] || {

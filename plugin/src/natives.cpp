@@ -7,6 +7,7 @@
 #include <RED4ext/RED4ext.hpp>
 
 #include "addresses.hpp"
+#include "clipboard.hpp"
 #include "combat.hpp"
 #include "degradations.hpp"
 #include "engine/access.hpp"
@@ -1161,6 +1162,13 @@ struct TandemNative : Red::IScriptable {
     return {q.i, q.j, q.k, q.r};
   }
 
+  // The speed its newest state says (its car's, not the copy's: a copy may
+  // stand or wait while its car rolls); -1 when there is none.
+  static float RemoteVehicleSpeed(std::uint32_t player) {
+    const auto said = Runtime::Get().SaidVehicleVelocity(player);
+    return said ? std::sqrt(said->x * said->x + said->y * said->y + said->z * said->z) : -1.f;
+  }
+
   // Our V's ride (scripts/tandem/Transit.reds): proto::TransitKind (0 none,
   // 1 metro, 2 ride, 3 scene), proto::kTransit* flags, the metro's station
   // and next station (ENcartStations), the vehicle, the seat.
@@ -1371,6 +1379,13 @@ struct TandemNative : Red::IScriptable {
       out.EmplaceBack(player);
     return out;
   }
+  // The other players whose connection gives no sign (Endpoint::SilentPlayers).
+  static Red::DynArray<std::uint32_t> SilentPlayers() {
+    Red::DynArray<std::uint32_t> out;
+    for (const auto player : Runtime::Get().RemoteSilent())
+      out.EmplaceBack(player);
+    return out;
+  }
   static std::int32_t PausedChanges() {
     std::uint32_t changes = 0;
     Runtime::Get().RemotePaused(changes);
@@ -1476,6 +1491,9 @@ struct TandemNative : Red::IScriptable {
   static float TimeUnexplainedSlow(float global, float explained, bool isLocal) {
     return sync::TimeBubbles::UnexplainedSlow(global, explained, isLocal);
   }
+  static float TimeCoveredSlow(float unexplained, float shared) {
+    return sync::TimeBubbles::CoveredSlow(unexplained, shared);
+  }
   static std::int32_t TimeBubbleMembers(std::uint32_t player) {
     return static_cast<std::int32_t>(Runtime::Get().Bubbles().MembersOf(player));
   }
@@ -1488,6 +1506,18 @@ struct TandemNative : Red::IScriptable {
   // "connecting", "ready", else the problem, in words), and joining the
   // session a typed code names (false: not a code, or no relay set).
   static Red::CString RelayCode() { return Red::CString(Runtime::Get().RelayCode().c_str()); }
+
+  // The clipboard, for join codes alone (clipboard.hpp): ours put there; one
+  // a friend sent when it holds that and nothing else ("" otherwise: nothing
+  // of it is kept, told or logged). Read only while the Join list is open.
+  // CopyCode asks for it, CodeCopied reads back: 1 it is there, 0 it could
+  // not be put there, -1 not known yet (the plugin's own thread).
+  static void CopyCode(Red::CString code) {
+    if (const auto shown = net::CopiedJoinCode(code.c_str()); !shown.empty())
+      clipboard::Copy(shown);
+  }
+  static std::int32_t CodeCopied() { return clipboard::Copied(); }
+  static Red::CString CopiedCode() { return Red::CString(clipboard::JoinCode().c_str()); }
 
   static Red::CString RelayStatus() { return Red::CString(Runtime::Get().RelayStatus().c_str()); }
 
@@ -1535,6 +1565,13 @@ struct TandemNative : Red::IScriptable {
 
   static void RecordStop() { Runtime::Get().RequestRecording(""); }
 
+  // A join code asked of the relay before anything loads for it (on a
+  // thread of the plugin's); CodeState reads it back: 0 no session has it, 1
+  // one does, 2 no answer, -1 not answered yet.
+  static void CheckCode(Red::CString code) { Runtime::Get().CheckCode(code.c_str()); }
+  static std::int32_t CodeState(Red::CString code) {
+    return Runtime::Get().CodeStateOf(code.c_str());
+  }
   static bool JoinByCode(Red::CString code) { return Runtime::Get().JoinByCode(code.c_str()); }
   // Join a recent host by its ID (TandemHost.hostId) through tandem.ini's
   // relay, with no code (false: no relay, or not an ID). As JoinByCode.
@@ -2871,6 +2908,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(FollowHostWeather);
   RTTI_METHOD(SendPaused);
   RTTI_METHOD(PausedPlayers);
+  RTTI_METHOD(SilentPlayers);
   RTTI_METHOD(PausedChanges);
   RTTI_METHOD(PhysicsBacklog);
   RTTI_METHOD(PhysicsBacklogLimit);
@@ -2886,6 +2924,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(TimeBubbleMembers);
   RTTI_METHOD(TimeBubbleScale);
   RTTI_METHOD(TimeUnexplainedSlow);
+  RTTI_METHOD(TimeCoveredSlow);
   RTTI_METHOD(TimePlayerFactor);
   RTTI_METHOD(TimeSlowedBy);
   RTTI_METHOD(IsTimeHostFull);
@@ -2893,8 +2932,13 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RelayStatus);
   RTTI_METHOD(RelayCodeKept);
   RTTI_METHOD(RelayNewCode);
+  RTTI_METHOD(CopyCode);
+  RTTI_METHOD(CodeCopied);
+  RTTI_METHOD(CopiedCode);
   RTTI_METHOD(RelayCheck);
   RTTI_METHOD(RelayDirect);
+  RTTI_METHOD(CheckCode);
+  RTTI_METHOD(CodeState);
   RTTI_METHOD(JoinByCode);
   RTTI_METHOD(JoinByHost);
   RTTI_METHOD(QueryPresence);
@@ -2918,6 +2962,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RemoteSeatOwner);
   RTTI_METHOD(RemoteVehiclePosition);
   RTTI_METHOD(RemoteVehicleOrientation);
+  RTTI_METHOD(RemoteVehicleSpeed);
   RTTI_METHOD(SendTransit);
   RTTI_METHOD(RemoteTransitChanges);
   RTTI_METHOD(RemoteTransitKind);

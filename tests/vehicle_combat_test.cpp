@@ -14,6 +14,7 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <map>
 
 using namespace std::chrono_literals;
@@ -358,6 +359,13 @@ TEST_CASE("a hit takes health, shoots out a tyre, breaks a window, and ends in a
   // Nonsense indices change nothing.
   const auto same = vc::Apply({}, {.flags = proto::kVehicleHitTyre, .tyre = 12}, 1000.f, 1);
   CHECK(same.tyres == 0);
+  // A hit on the body names tyre 0 and window 0 too: neither breaks. And at
+  // three quarters of its health a car does not burn.
+  const auto body = vc::Apply({.health = 1.f}, {.damage = 250.f}, 1000.f, 1);
+  CHECK(body.health == doctest::Approx(0.75f));
+  CHECK(body.tyres == 0);
+  CHECK(body.windows == 0);
+  CHECK(body.flags == 0);
 }
 
 TEST_CASE("how a V left a vehicle, and whether it rolls on") {
@@ -374,7 +382,10 @@ TEST_CASE("how a V left a vehicle, and whether it rolls on") {
   CHECK_FALSE(vc::Rolls(ExitKind::Bail, 15.f, false)); // a passenger: the driver drives on
   CHECK_FALSE(vc::Rolls(ExitKind::Bail, 1.f, true));
   CHECK_FALSE(vc::Rolls(ExitKind::Exploded, 15.f, true));
-  CHECK_FALSE(vc::Rolls(ExitKind::Normal, 15.f, true));
+  // A plain exit from a car still rolling: it rolls on too (2026-12-23).
+  CHECK(vc::Rolls(ExitKind::Normal, 15.f, true));
+  CHECK_FALSE(vc::Rolls(ExitKind::Normal, 1.f, true));
+  CHECK_FALSE(vc::Rolls(ExitKind::Normal, 15.f, false));
   CHECK(vc::Rolls(ExitKind::Knocked, 9.f, true));
 }
 
@@ -427,6 +438,36 @@ TEST_CASE("a push between players' cars is applied once: not when our game felt 
   ledger.Receive({.player = 7, .impulse = {1, 0, 0}, .atUs = t + 7'000'000}, t + 7'000'000);
   ledger.Forget(7);
   CHECK(ledger.Held() == 0);
+
+  // Too strong at a slant: as strong as the limit, the same way.
+  ledger.Receive({.player = 8, .impulse = {30, 60, 60}, .atUs = t + 8'000'000}, t + 8'000'000);
+  due = ledger.Due(t + 8'500'000);
+  REQUIRE(due.size() == 1);
+  const float most = vc::BumpLedger::kMaxImpulse;
+  CHECK(due[0].impulse.x == doctest::Approx(most / 3.f));
+  CHECK(due[0].impulse.y == doctest::Approx(most * 2.f / 3.f));
+  CHECK(due[0].impulse.z == doctest::Approx(most * 2.f / 3.f));
+  // No push at all, or none a car can take: nothing.
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  ledger.Receive({.player = 8, .impulse = {}, .atUs = t + 9'000'000}, t + 9'000'000);
+  ledger.Receive({.player = 9, .impulse = {0, nan, 0}, .atUs = t + 9'000'000}, t + 9'000'000);
+  CHECK(ledger.Due(t + 9'500'000).empty());
+  // Held, then our game stood behind a loading screen: too late to push.
+  ledger.Receive({.player = 9, .impulse = {1, 0, 0}, .atUs = t + 10'000'000}, t + 10'000'000);
+  CHECK(ledger.Due(t + 12'000'000).empty());
+  CHECK(ledger.Held() == 0);
+  // The one we touched left: another V under its id is felt afresh. And a
+  // session's end leaves nothing for the next.
+  ledger.Contact(3, t + 13'000'000);
+  ledger.Forget(3);
+  ledger.Receive({.player = 3, .impulse = {1, 0, 0}, .atUs = t + 13'000'000}, t + 13'000'000);
+  CHECK(ledger.Due(t + 13'500'000).size() == 1);
+  ledger.Contact(4, t + 14'000'000);
+  ledger.Receive({.player = 5, .impulse = {1, 0, 0}, .atUs = t + 14'000'000}, t + 14'000'000);
+  ledger.Clear();
+  CHECK(ledger.Held() == 0);
+  ledger.Receive({.player = 4, .impulse = {1, 0, 0}, .atUs = t + 14'000'000}, t + 14'000'000);
+  CHECK(ledger.Due(t + 14'500'000).size() == 1);
 }
 
 TEST_CASE("a gunner seat goes to the first who asks, one seat a V, never the driver") {
@@ -439,6 +480,13 @@ TEST_CASE("a gunner seat goes to the first who asks, one seat a V, never the dri
   CHECK(turrets.Ask({.player = 3, .vehicle = car, .seat = kTurret}).empty()); // taken
   CHECK(turrets.Ask({.player = 2, .vehicle = car, .seat = kTurret}).empty()); // twice
   CHECK(turrets.Ask({.player = 1, .vehicle = car, .seat = kTurret}).empty()); // its driver
+  // Taken is the vehicle's gun, whatever seat is named; its holder may move.
+  CHECK(turrets.Ask({.player = 3, .vehicle = car, .seat = kTurret + 1}).empty());
+  CHECK(turrets.Seats().at(car).gunner == 2);
+  changed = turrets.Ask({.player = 2, .vehicle = car, .seat = kTurret + 1});
+  REQUIRE(changed.size() == 1);
+  CHECK(changed[0].gunner == 2);
+  CHECK(changed[0].seat == kTurret + 1);
   // Player 2 moves to another vehicle's seat: the first is free.
   changed = turrets.Ask({.player = 2, .vehicle = other, .seat = kTurret});
   REQUIRE(changed.size() == 2);
@@ -448,9 +496,26 @@ TEST_CASE("a gunner seat goes to the first who asks, one seat a V, never the dri
   CHECK(turrets.Ask({.player = 3, .vehicle = car, .seat = kTurret}).size() == 1);
   CHECK(turrets.Ask({.player = 2, .vehicle = car, .leave = true}).empty()); // not its seat
   CHECK(turrets.Ask({.player = 3, .vehicle = car, .leave = true}).size() == 1);
-  CHECK(turrets.Release(2).size() == 1);
+  // One leaves the session: its seat alone is free.
+  CHECK(turrets.Ask({.player = 3, .vehicle = car, .seat = kTurret}).size() == 1);
+  changed = turrets.Release(2);
+  REQUIRE(changed.size() == 1);
+  CHECK(changed[0].vehicle == other);
+  CHECK(turrets.Seats().size() == 1);
+  CHECK(turrets.Seats().at(car).gunner == 3);
+  CHECK(turrets.Release(3).size() == 1);
   CHECK(turrets.Seats().empty());
   CHECK_FALSE(turrets.Free(car));
+
+  // Another game's word: taken, moved, freed; our next change is newer.
+  turrets.Set({.vehicle = car, .gunner = 4, .seat = kTurret, .revision = 40});
+  CHECK(turrets.Seats().at(car).gunner == 4);
+  CHECK(turrets.Ask({.player = 3, .vehicle = car, .seat = kTurret}).empty());
+  turrets.Set({.vehicle = car, .gunner = proto::kNoPlayer, .revision = 41});
+  CHECK(turrets.Seats().empty());
+  changed = turrets.Ask({.player = 3, .vehicle = car, .seat = kTurret});
+  REQUIRE(changed.size() == 1);
+  CHECK(changed[0].revision > 41);
 }
 
 // ---- in a session ----

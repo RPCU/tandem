@@ -42,7 +42,7 @@ message changed, no version bump.
 | --------------- | --------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `VehicleDamage` | Event (kept)    | owner → all                          | health, burning / wreck / drowned, flat tyres, broken windows, the destruction grid (16 cells), parts off, when it blew up, by whom |
 | `VehicleHit`    | Event, one-shot | a player's game → owner              | damage, where, a tyre or a window, explosion or melee                                                                               |
-| `VehicleExit`   | Event, one-shot | the V's game → all                   | bail, thrown, knocked off a bike, dead, blown out; whether the car rolls on                                                         |
+| `VehicleExit`   | Event, one-shot | the V's game → all                   | bail, thrown, knocked off a bike, dead, blown out, a plain exit from a car still rolling; whether the car rolls on                  |
 | `VehicleCombat` | Event (kept)    | the V's game → all                   | driver combat, a passenger leaning out, the vehicle's own weapons, a gunner seat; the weapon                                        |
 | `MountedFire`   | State           | the shooter's game → all             | one shot of a vehicle's own weapon, its slot, where it was aimed                                                                    |
 | `GunnerRequest` | Event, one-shot | a V's game → the vehicle's owner     | take, or leave, the gunner seat                                                                                                     |
@@ -340,10 +340,30 @@ whether time is slowed and whether our V rides so.
   blown out (`vehiclecombat::Classify`). Our game sends `VehicleExit`
   before its `Seat` says it is on foot.
 - **The car rolls on, still ours.** A driver who leaves a car faster than
-  2 m/s (`Rolls`) keeps it: its game goes on sending the car's
-  `VehicleState` until it is slower than 0.5 m/s, or 12 s are over, or it
-  gets into another vehicle. The others keep their copy following
-  (`kExitRolling`) instead of parking it where the driver got out.
+  2 m/s (`Rolls`) keeps it, by any exit but a blast: its game goes on
+  sending the car's `VehicleState` until it is slower than 0.5 m/s (a last
+  state at rest) or 30 s are over, and ends it with no last state when its
+  V is in a vehicle again (the player's one stream is the new seat's) or
+  another player takes the wheel (whose stream moves it). Its own car or a
+  partner's lent to it (the car its `VehicleExit` names; on the owner's
+  game the owner's own); a plain exit (an unmount, a step out of a car
+  still rolling) is said as a `VehicleExit` of kind `Normal` before the
+  `Seat`, its puppet getting out its own way. The others keep their copy
+  following (`kExitRolling`) instead of parking it, until its newest state
+  says it rests (`RemoteVehicleSpeed`, `VehicleTrack::SaidVelocity`: not
+  the copy's speed, which stands in a silence or a freeze while the car
+  rolls; a silence ends it by the clauses after) and its copy stands
+  (its last centimetres to the state's place), its driver says a seat in a car since it got out
+  (`RemoteSeatChanges`: its puppet still sits in the car on the tick the
+  exit is read, the wheels running before the seats) or is gone, our V or
+  a partner takes the wheel, or its body streams out (cases:
+  `tests/scripts/Rolls.reds`, in the tick's order). While it rolls by that word (`RollsByWord`), an owner
+  riding in it sends nothing for it and no game follows the owner's seat
+  in it: one stream moves it. Until 2026-12-24 only a hard exit rolled: the
+  host's own car left by an unmount at 15.6 m/s stood still on the guest's
+  game from that frame while it rolled on 45 m on the host's (a142,
+  2026-12-23 17:39); 0.4.0 too. Scenarios: `pair-driver-jumps-out`
+  (`-guest`, `-lent`, `-plain`).
 - **The V** is drawn by its own pose stream and position: the bail roll,
   the throw, the fall off a bike are the real V's animation, played on its
   puppet. A bike is a vehicle like any other (`Seat`, `VehicleState`: the
@@ -383,7 +403,7 @@ whether time is slowed and whether our V rides so.
 | the gunner or the owner vanishes                                                            | a seat held for ever                                       | the host frees the gunner's seats and the vehicle's on the timeout (`ForgetVehiclesOf`), the owner's arbitration follows                                                    |
 | a gunner's aim from a V without the seat                                                    | a turret turned by two players                             | the host relays only the holder's aim; the endpoint sends ours only while the seat is ours                                                                                  |
 | a chase whose target leaves, or whose vehicle goes                                          | a car chasing nobody, on the guests' screens               | ended by the session (target gone; `ForgetTraffic`); a resync says which shared vehicles chase nobody                                                                       |
-| a driver vanishes while its car rolls                                                       | a copy rolling for ever                                    | the copy follows its driver's states for 12 s at most; a vanished player's car is parked as it stood                                                                        |
+| a driver vanishes while its car rolls                                                       | a copy rolling for ever                                    | the copy follows its driver's states for 30 s at most; a vanished player's car is parked as it stood                                                                        |
 | a player leaves                                                                             | its weapons-in-a-vehicle state kept                        | forgotten with it on every game; a resync says who has none                                                                                                                 |
 | the owner's guns fire for a remote gunner                                                   | every hit counted twice (gunner's copy, owner's real guns) | the owner's game drops what its vehicle's guns hit for 3 s after a gunner's shot (`GunnerFired`, `CausedElsewhere`)                                                         |
 | a chase or a damage state from a game that does not run the vehicle (a hand-over in flight) | a car chasing two players, damaged twice                   | the host takes a shared vehicle's `Chase` and `VehicleDamage` from its owner as the session has it only; the guest's own are its game's                                     |

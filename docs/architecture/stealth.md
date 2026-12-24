@@ -141,9 +141,10 @@ with two, ×1.4 with three, ×1.6 with four (`scaling::DetectionFor`,
 `kDetectionPerPlayer`; core `tandem/scaling.hpp`, `tests/scaling_test.cpp`).
 
 - **The host's rule**: `tandem.ini` `stealth_scaling = on|off` (on by
-  default), a row of the settings page (`Settings-StealthScaling`, changed
+  default), a row of the settings page (`Settings-Detection`, changed
   at once); `Rules` carries it as a flag, `kRuleStealthScaling` (protocol
-  45; the amount is core's, not on the wire). Every game follows the last
+  45), with the amount since 57 (`Rules.detection`, percent per extra
+  player; `stealth_scaling_detection`, 0.2 by default, 0 to 1). Every game follows the last
   `Rules` it heard; a guest before the host's word, and every game out of a
   session, plays vanilla. The session's rules line says it (`outcomes: the
 session's rules: … stealth scaling on (detection +20 % per extra
