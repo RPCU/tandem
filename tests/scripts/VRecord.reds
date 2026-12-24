@@ -165,7 +165,9 @@ public abstract class VmStubsVRecord {
   }
 
   public static func TandemWorldOverlay_FixItemQuantity(index: Int32) -> Int32 {
-    return index == 0 ? 1 : -2;
+    // (The rifle: as the test says, one by default.)
+    let rifles = TandemVmGetInt("rifles");
+    return index != 0 ? -2 : rifles != 0 ? rifles : 1;
   }
 
   // The new scope installed on the gun.
@@ -422,6 +424,25 @@ public class TandemVmTestVRecord {
     TandemVmEqualInt(TandemVmGetInt("given"), 1, "the record is owing: applied at a save's word");
     TandemVmEqualStr(TandemVmGetStr("log"), "home: our V's gains and items are as the session left them (after 1 round(s))", "said");
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing lesser");
+  }
+
+  // Two rifles of one record and seed gained in a session (co-op gives each
+  // player a copy; the partner's, dropped and picked up): two items given,
+  // each with an id of its own, and both taken where the record has none.
+  public static func TestTwoOfOneSeedAreTwoItems() -> Void {
+    let player = TandemVmTestVRecord.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    TandemVmSetInt("rifles", 2);
+    record.VmTestRound(10.0);
+    let items: array<wref<gameItemData>>;
+    GameInstance.GetTransactionSystem(GetGameInstance()).GetItemList(player, items);
+    let rifles = TandemVRecord.Same(items, t"Items.VmRifle", 42u);
+    TandemVmEqualInt(ArraySize(rifles), 2, "two items, not one of two");
+    TandemVmSetInt("rifles", -2);
+    TandemVmSetInt("left", 1); // core has steps left for this round
+    record.VmTestRound(11.0);
+    TandemVmEqualInt(TandemVmTestTradeBag.Count(player, t"Items.VmRifle", 42u), 0, "both taken");
   }
 
   // Core counts what a giving gave from its first round on (GiveOnce): told

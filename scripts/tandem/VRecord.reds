@@ -468,6 +468,52 @@ public class TandemVRecord {
     return null;
   }
 
+  // All the items of one record and seed: a stack is one; of unique items V
+  // may hold two (co-op gives each player a copy, one dropped and picked up).
+  public static func Same(items: array<wref<gameItemData>>, record: TweakDBID, seed: Uint32) -> array<wref<gameItemData>> {
+    let same: array<wref<gameItemData>>;
+    for item in items {
+      if IsDefined(item) {
+        let id = item.GetID();
+        if ItemID.GetTDBID(id) == record && ItemID.GetRngSeed(id) == seed {
+          ArrayPush(same, item);
+        }
+      }
+    }
+    return same;
+  }
+
+  // A stack in one go, its id its record's (its seed the one FromTDBID
+  // gives). A unique item one by one, each under an id of its own: one id is
+  // one item, whatever the amount asked (docs/research/engine/loot.md
+  // §13.482).
+  private static func GiveSame(player: ref<GameObject>, record: TweakDBID, seed: Uint32, quantity: Int32) -> Void {
+    let transactions = GameInstance.GetTransactionSystem(player.GetGame());
+    let stack = ItemID.FromTDBID(record);
+    if ItemID.GetRngSeed(stack) == seed {
+      transactions.GiveItem(player, stack, quantity);
+      return;
+    }
+    let given = 0;
+    while given < quantity {
+      transactions.GiveItem(player, ItemID.CreateFromSeedWithOffset(record, seed, 0), 1);
+      given += 1;
+    }
+  }
+
+  private static func TakeSame(player: ref<GameObject>, items: array<wref<gameItemData>>, record: TweakDBID, seed: Uint32, quantity: Int32) -> Void {
+    let transactions = GameInstance.GetTransactionSystem(player.GetGame());
+    let same = TandemVRecord.Same(items, record, seed);
+    let left = quantity;
+    for item in same {
+      let take = Min(left, item.GetQuantity());
+      if take > 0 {
+        transactions.RemoveItem(player, item.GetID(), take);
+        left -= take;
+      }
+    }
+  }
+
   // A vehicle unlocked in our garage, for good.
   private func Unlock(vehicle: TweakDBID) -> Void {
     GameInstance.GetVehicleSystem(this.m_game).EnablePlayerVehicleID(vehicle, true, false);
@@ -515,18 +561,9 @@ public class TandemVRecord {
       let seed = TandemWorldOverlay.FixItemSeed(i);
       let quantity = TandemWorldOverlay.FixItemQuantity(i);
       if quantity > 0 {
-        // A stack's id is its record's (its seed the one FromTDBID gives);
-        // a unique item's carries its own seed.
-        let id = ItemID.FromTDBID(record);
-        if ItemID.GetRngSeed(id) != seed {
-          id = ItemID.CreateFromSeedWithOffset(record, seed, 0);
-        }
-        transactions.GiveItem(player, id, quantity);
+        TandemVRecord.GiveSame(player, record, seed, quantity);
       } else {
-        let item = TandemVRecord.Find(items, record, seed);
-        if IsDefined(item) {
-          transactions.RemoveItem(player, item.GetID(), -quantity);
-        }
+        TandemVRecord.TakeSame(player, items, record, seed, -quantity);
       }
       i += 1;
     }
@@ -562,10 +599,13 @@ public class TandemVRecord {
     i = 0;
     count = TandemWorldOverlay.FixStatCount();
     while i < count {
-      let item = TandemVRecord.Find(items, TandemWorldOverlay.FixStatItem(i), TandemWorldOverlay.FixStatItemSeed(i));
+      // (Several of one record and seed: the record keeps one state for all.)
+      let same = TandemVRecord.Same(items, TandemWorldOverlay.FixStatItem(i), TandemWorldOverlay.FixStatItemSeed(i));
       let statNumber = TandemWorldOverlay.FixStatType(i);
-      if IsDefined(item) && !ArrayContains(this.m_kept, TandemVRecord.KeptKey(item, statNumber)) {
-        this.SetStat(statsSystem, item, statNumber, TandemWorldOverlay.FixStatValue(i));
+      for item in same {
+        if !ArrayContains(this.m_kept, TandemVRecord.KeptKey(item, statNumber)) {
+          this.SetStat(statsSystem, item, statNumber, TandemWorldOverlay.FixStatValue(i));
+        }
       }
       i += 1;
     }
