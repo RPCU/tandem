@@ -81,12 +81,17 @@ leaves…", "a joiner takes an away player's slot…"
 not run): before the timeout, a player nothing comes from (no message, no
 acknowledgement for 3 s) is said so on the others' screens (`presence.md`,
 "nothing comes from its game"). The host sees it of a guest and tells the
-other guests (`Endpoint::TellSilent`); a guest sees it of the host by its own
+other guests (`Endpoint::TellSilent`), each pass by `SilentWatch`
+(`tandem/silent.hpp`: the plugin's net thread and the simulated games run the
+same; a stall of our own thread adds nobody and takes nobody back); a guest sees it of the host by its own
 link, and then of everyone. Nothing else changes: its place, body and holds
 stay until it is away. A state said on change, not kept: a joiner is not told
 and waits for nothing; away or a leave ends it. Two players need none of it.
-Test: "three players: a guest nothing comes from…"
-(`tests/endpoint_test.cpp`), referee `silent.broken`.
+Tests: "three players: a guest nothing comes from…"
+(`tests/endpoint_test.cpp`), "who gives no sign…" (`tests/session_rules_test.cpp`),
+"a guest's link cut a while…" (`tests/sim_test.cpp`; one party seed in three of
+`sim-fuzz` cuts a guest's link for 4 s), referee `silent.broken`; scenario
+`pair-partner-silent`.
 
 **Names** (`core/include/tandem/names.hpp`, [`presence.md`](presence.md),
 Names): the host sanitizes the name each `Hello` brings (controls and

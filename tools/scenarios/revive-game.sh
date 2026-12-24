@@ -17,6 +17,9 @@ expect 'revive: reviving tandem-peer \(test hold\)' 5
 # Our V kneels (the game's own crouch) while it holds the revive.
 expect 'revive: our V kneels at the revive' 5
 expect_peer 'player 1 starts reviving us' 5
+# To look at: the partner's entry, "REVIVING N S", light on dark, the
+# seconds largest (the look of a downed V's own line).
+shot revive-reviving
 expect 'revive: we revived tandem-peer' 15
 expect 'revive: our V stands up from the revive' 5
 expect_peer 'player 1 revived us' 5
