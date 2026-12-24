@@ -34,9 +34,10 @@ await_value seated '~' ' seat_(front_right|back_left|back_right) ' 15 mounted pl
 pause 2 # settle: the seat's entry animation ends (no line says it)
 await_pvalue pworld = running 15 world
 # The panel open on a target at full speed, whatever it is; then the seat
-# kept (accepting with no panel open leaves the car).
+# kept (accepting with no panel open leaves the car). The world slowed too,
+# unless SLOWED ($2) says otherwise.
 panel_open() {
-  expect_partner "test query: scan = scanner on, target $1, panel open, slowed true, rides true" 5
+  expect_partner "test query: scan = scanner on, target $1, panel open, slowed ${2:-true}, rides true" 5
   pquery pseat_now mounted player 1
   expect_value "$pseat_now" '~' ' seat_front_left '
   reject_partner '\(our ride\)'
@@ -94,8 +95,12 @@ pause 3 # settle: its copy stands there on the partner's game
 pmark
 pgame pilot run tools/pilot/routines/seat-hack-car.pilot >"$out/pilot-car.log" 2>&1 ||
   fail "the partner's pilot, a car ahead of its seat: $(grep -E 'FAIL|WARN' "$out/pilot-car.log" | tail -2 | tr '\n' ' ')"
-panel_open '[A-Za-z]+ [0-9]+ [0-9.]+ m'
+# (The game slows the world only while an enemy, a sensor or a vehicle in use
+# is in view, on foot too: not for a parked car. 22:12, 2026-12-24: the panel
+# open on it, hacked, at full speed.)
+panel_open '[A-Za-z]+ [0-9]+ [0-9.]+ m' '(true|false)'
 expect_partner 'hacks: our car hack [0-2] on shared vehicle [0-9]+ said to the others' 10
+expect "hacks: player $pid hacked vehicle [0-9]+: .*applied \\(we run it\\)" 10
 hacks=$((hacks + 1))
 # Out of our way again (a hacked one may have driven off by itself).
 cmd street park 60 "$from"
