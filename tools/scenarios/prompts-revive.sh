@@ -36,4 +36,5 @@ expect 'revive: tandem-peer is up' 5
 expect 'prompts: trade offered on tandem-peer through the game.s interaction' 10
 reject 'prompts: .*back to drawn prompts'
 reject 'threads: hook Prompts'
+happened "$(since | grep -c 'revive: we revived tandem-peer' || true)" 'partner revived through the prompt'
 reject 'watchdog: game thread silent'

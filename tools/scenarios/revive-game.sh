@@ -36,4 +36,5 @@ expect 'revive report: tandem-peer life 0,' 5
 query health health
 expect_value "$health" '>' 0
 reject 'stopped reviving tandem-peer'
+happened "$(since | grep -c 'revive: we revived tandem-peer' || true)" 'partner revived'
 reject 'watchdog: game thread silent'
