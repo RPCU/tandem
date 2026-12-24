@@ -6,6 +6,7 @@
 #include "sha256.hpp"
 #include "slowdown.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/sim/virtual_clock.hpp"
 
 #include <doctest/doctest.h>
 
@@ -275,6 +276,7 @@ TEST_CASE("SHA-256, and what an open relay's proof of work costs here") {
 
   // The relay's default difficulty (17 bits, relay.DefaultConfig), solved as
   // RelayLink does: the mean of a few, for the record.
+  const sim::RealTime real; // what this machine takes
   const auto start = std::chrono::steady_clock::now();
   constexpr int kProofs = 4;
   for (int proof = 0; proof < kProofs; ++proof) {
