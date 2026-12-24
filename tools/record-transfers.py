@@ -33,15 +33,22 @@ from one reading to the next, nothing else changed: the field rewritten,
 seen once a second): with no write of the field, none from the first
 second, a stronger sign than no transfer.
 
+Two guns fired in a minute when two records' weak counts each changed at
+least WEAK_FIRED times at readings where their strong counts held (what a
+gun's shots hold in flight; still while held and not fired): what says a
+quiet field is quiet with both guns firing, not for want of fire.
+
 Usage: record-transfers.py RUN.txt [...]: one line per file, `transfers
-N in M min watched, F min of fire, X flip(s), U unclear, L lone fall(s):
-TIME FROM>TO ...; lone: TIME RECORD`.
+N in M min watched, F min of fire, G min with two guns firing, X flip(s)
+(R a minute), U unclear, L lone fall(s): TIME FROM>TO ...; lone: TIME
+RECORD`.
 """
 
 import re
 import sys
 
 MIN_SEGMENT = 8
+WEAK_FIRED = 2  # weak changes a minute that say a gun fired
 EDGE = 10  # readings each end of a segment compared with its neighbours'
 TS = re.compile(r"^\[\d+-\d+-\d+ (\d+):(\d+):(\d+)\.(\d+)\]")
 COUNT = re.compile(r"([\w.<>:]+): strong (\d+) weak (\d+)")
@@ -153,11 +160,34 @@ def flips(readings):
     return n
 
 
+def firing(readings):
+    """Seconds of minutes in which two records' guns both fired: each with
+    WEAK_FIRED weak count changes or more at readings where its strong count
+    held (what its shots' flight holds; none while held and not fired,
+    2026-12-24, and none of the target's field, which is strong)."""
+    out, i = 0.0, 0
+    while i < len(readings):
+        j = i
+        while j < len(readings) and readings[j][0] - readings[i][0] < 60:
+            j += 1
+        part = readings[max(i - 1, 0) : j]
+        names = set.intersection(*(set(d) for _, d in part))
+        fired = 0
+        for k in names:
+            n = sum(1 for (_, a), (_, b) in zip(part, part[1:]) if a[k][1] != b[k][1] and a[k][0] == b[k][0])
+            fired += n >= WEAK_FIRED
+        if fired >= 2:
+            out += readings[j - 1][0] - readings[i][0]
+        i = j
+    return out
+
+
 def judge(lines):
-    moves, watched, unclear, lone, fire, flipped = [], 0.0, 0, [], 0.0, 0
+    moves, watched, unclear, lone, fire, flipped, fired = [], 0.0, 0, [], 0.0, 0, 0.0
     for readings in windows(lines):
         fire += readings[-1][0] - readings[0][0]
         flipped += flips(readings)
+        fired += firing(readings)
         prev, stirs = None, 0
         for part, head, tail, (lo, hi) in segments(readings):
             if len(part) < MIN_SEGMENT:
@@ -183,7 +213,7 @@ def judge(lines):
                 elif step[0] == "unclear":
                     unclear += 1
             prev = tail
-    return moves, watched / 60.0, unclear, lone, fire / 60.0, flipped
+    return moves, watched / 60.0, unclear, lone, fire / 60.0, flipped, fired / 60.0
 
 
 def clock(t):
@@ -198,11 +228,12 @@ def main():
         except OSError as e:
             print(f"{path}: {e}")
             continue
-        moves, minutes, unclear, lone, fire, flipped = judge(lines)
+        moves, minutes, unclear, lone, fire, flipped, fired = judge(lines)
         listed = " ".join(f"{clock(t)} {short(a)}>{short(b)}" for t, a, b in moves)
         alone = " ".join(f"{clock(t)} {short(a)}" for t, a in lone)
         print(
-            f"transfers {len(moves)} in {minutes:.1f} min watched, {fire:.1f} min of fire, {flipped} flip(s), {unclear} unclear, {len(lone)} lone fall(s)"
+            f"transfers {len(moves)} in {minutes:.1f} min watched, {fire:.1f} min of fire, {fired:.1f} min with two guns firing, "
+            f"{flipped} flip(s) ({flipped / fire if fire else 0:.1f} a minute), {unclear} unclear, {len(lone)} lone fall(s)"
             + (f": {listed}" if listed else "")
             + (f"; lone: {alone}" if alone else "")
         )

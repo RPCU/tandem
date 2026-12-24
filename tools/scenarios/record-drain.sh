@@ -355,15 +355,18 @@ PY
   # The baselines, information only: dropped guns going when the game
   # clears them and gangers changing guns move them (2026-12-24: FALLS for
   # a count never under its first). The part's result is its transfers.
-  # none: no transfer in watch_min minutes of the field flipping, or the
-  # field left alone in watch_min minutes of fire: under one flip a minute
-  # (a ganger changing guns reads as one; 204 in 9 min with the field
-  # written, 2026-12-24; a gun it held from before is no flip).
+  # The rule, fixed before the deciding runs (2026-12-24), not to be
+  # changed after them. races: one transfer or more. none: no transfer in
+  # watch_min minutes watched (the field flipping), or the field left alone
+  # in watch_min minutes with two guns firing (record-transfers.py's weak
+  # counts): under one flip a minute of it (a ganger changing guns reads as
+  # one; 204 in 9 min with the field written, 2026-12-24; a gun it held
+  # from before is no flip). Anything else: unmeasured, never a pass.
   local races n watched fired flipped
   races=$(cat "$out/run-$1.txt" "$out/now-$1.txt" 2>/dev/null | python3 tools/record-transfers.py /dev/stdin)
   n=$(sed -n 's/^transfers \([0-9]*\) in .*/\1/p' <<<"$races")
   watched=$(sed -n 's/.* in \([0-9.]*\) min watched.*/\1/p' <<<"$races")
-  fired=$(sed -n 's/.* \([0-9.]*\) min of fire.*/\1/p' <<<"$races")
+  fired=$(sed -n 's/.* \([0-9.]*\) min with two guns firing.*/\1/p' <<<"$races")
   flipped=$(sed -n 's/.* \([0-9]*\) flip(s).*/\1/p' <<<"$races")
   if [ "${n:-0}" -gt 0 ]; then
     status=races
@@ -371,7 +374,7 @@ PY
     status=none
   elif awk -v f="${fired:-0}" -v x="${flipped:-999}" -v m="$watch_min" 'BEGIN { exit !(f >= m && x < f) }'; then
     status=none
-    races="$races (the field left alone: under one flip a minute)"
+    races="$races (the field left alone: under one flip a minute of two guns' fire)"
   else
     status=unmeasured
   fi
@@ -581,6 +584,7 @@ guest_join() {
       fail "STAGING FAILED: $(since | grep -aoE 'could not spawn a puppet for player .*' | head -1)"
     if since | has -aE 'puppet for player [0-9]+ is entity'; then
       echo "  ok: the guest's puppet spawned"
+      echo "puppet: the mock guest $(since | grep -aoE '\(player [0-9]+\) runs tandem [^,]+' | tail -1)" >>"$out/verdict.txt"
       return 0
     fi
     sleep 0.5
