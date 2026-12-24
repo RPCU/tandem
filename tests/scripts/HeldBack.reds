@@ -214,6 +214,20 @@ public class TandemVmTestHeldBack {
   // Its stand-in is shared with us and its body is not here (late, or it
   // never comes): ours stays where it stands, never announced beside it, and
   // goes as that body is there.
+  // The game gives a known id to another body (StandIns.Index): its entry
+  // and its post are the new one's, not the old body's.
+  public static func TestAnIdOnAnotherBodyStartsAnew() -> Void {
+    let npcs = TandemVmTestHeldBack.Begin(1, 0);
+    let first = VmScene.Npc(9870ul, t"Character.Test", new Vector4(60.0, 0.0, 0.0, 1.0));
+    npcs.VmTestStandsFor(first, EntityID.FromHash(4294977097ul));
+    let second = VmScene.Npc(9870ul, t"Character.Test", new Vector4(-40.0, 30.0, 0.0, 1.0));
+    npcs.VmTestStandsFor(second, EntityID.FromHash(4294988888ul));
+    TandemVmAssert(npcs.VmTestStandsEntry(second.GetEntityID()) == EntityID.FromHash(4294988888ul), "the new body's entry");
+    TandemVmAssert(Vector4.Distance(npcs.VmTestStandsPost(second.GetEntityID()), new Vector4(-40.0, 30.0, 0.0, 1.0)) < 0.1, "and its post");
+    npcs.VmTestStandsFor(second, EntityID.FromHash(4294988888ul));
+    TandemVmAssert(npcs.VmTestStandsEntry(second.GetEntityID()) == EntityID.FromHash(4294988888ul), "the same body again: kept");
+  }
+
   public static func TestNeverAnEmptyPost() -> Void {
     let npcs = TandemVmTestHeldBack.Begin(1, 0);
     let own = VmScene.Npc(4294977097ul, t"Character.Test", new Vector4(60.0, 0.0, 0.0, 1.0));
@@ -618,4 +632,25 @@ public func VmTestFadeHeld() -> Void {
   for id in this.m_hiddenIds {
     ArrayPush(this.m_fadedIds, id);
   }
+}
+
+@addMethod(TandemNpcs)
+public func VmTestStandsFor(npc: ref<NPCPuppet>, entry: EntityID) -> Int32 {
+  return this.m_stands.For(npc, entry);
+}
+
+@addMethod(TandemNpcs)
+public func VmTestStandsEntry(id: EntityID) -> EntityID {
+  return this.m_stands.EntryOf(id);
+}
+
+@addMethod(TandemNpcs)
+public func VmTestStandsPost(id: EntityID) -> Vector4 {
+  return this.m_stands.VmPost(id);
+}
+
+@addMethod(TandemStandIns)
+public func VmPost(id: EntityID) -> Vector4 {
+  let i = ArrayFindFirst(this.m_ids, id);
+  return i >= 0 ? this.m_posts[i] : new Vector4(0.0, 0.0, 0.0, 0.0);
 }

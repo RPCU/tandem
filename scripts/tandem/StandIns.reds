@@ -84,7 +84,19 @@ public class TandemStandIns {
     let id = npc.GetEntityID();
     let i = ArrayFindFirst(this.m_ids, id);
     if i >= 0 {
-      this.m_bodies[i] = npc;
+      // The game gave this id to another body (Npcs.reds DropReborn): its
+      // row starts anew, its entry and its post the new one's.
+      let had = this.m_bodies[i];
+      if had != npc {
+        this.m_bodies[i] = npc;
+        this.m_entries[i] = entry;
+        this.m_seenAt[i] = this.m_now;
+        this.m_posts[i] = npc.GetWorldPosition();
+        this.m_answers[i] = 0;
+        this.m_answeredIn[i] = -1;
+        this.m_aloneAt[i] = 0.0;
+        this.m_emptyAt[i] = 0.0;
+      }
       return i;
     }
     ArrayPush(this.m_ids, id);
