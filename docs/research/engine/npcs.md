@@ -667,7 +667,9 @@ generic__lie_ground_lean_*__dead__*` and
   did not get them back (two runs of revive-game).
   Entering is enough, the lying pose not even drawn (the mock player's poses
   over it): 56 meshes and 8 worn items became 22 and 0; in the sibling below,
-  the same way, nothing changed (`puppet-whole`, 2026-12-24). [2.51-verified]
+  the same way, nothing changed. Drawn lying (hips 0.14 and 0.15 m over the
+  feet, 0.95 standing), the same: 52 and 7 became 22 and 0, the sibling's
+  whole there and once up (`puppet-whole`, 2026-12-24). [2.51-verified]
   That it is the effect which does it is by reading. [2.51-offline]
 - `generic__lie_ground_lean_right__knockdown__01` (hash
   0x9621e024c14d2ddd) lies the same way (`lie_ground_90__dead__01`, sets for

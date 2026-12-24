@@ -1,5 +1,6 @@
 # A partner's puppet laid down by a workspot and up again keeps all there is to see of it: its meshes and what it wears, counted before, in it and after
 # shellcheck shell=bash disable=SC2317
+# regression: passed in game 2026-12-24 (instance a)
 # SPOT: another workspot. `base\workspots\common\ground\generic__lie_ground_lean_back__knockdown__01.workspot`
 # puts the game's death status on who enters it (research 13.492): a partner's
 # puppet lost its clothes, head, arms and gun there (revive-game, 2026-12-24).
