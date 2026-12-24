@@ -40,6 +40,7 @@ for round in $(seq "$copies"); do
   expect 'vehicle clear: done' 10
 done
 note "$seated of $copies seated in a new copy: $off \"off its seat\" lines, $left left beside the car"
+happened "$seated" 'seatings in a new copy of the car'
 [ "$seated" -eq "$copies" ] && [ "$copies" -ge 20 ] || fail "not decided: $seated of $copies seatings in a new copy, 20 needed (none off its seat proves nothing over fewer)"
 [ "$left" -eq 0 ] || fail "$left driver(s) of $copies left beside the car"
 [ "$off" -eq 0 ] || fail "$off \"off its seat\" line(s) over $copies new copies: a puppet was seated before its car had its place"
