@@ -9,6 +9,7 @@
 // it: what is judged is where the copy is put.
 // docs/architecture/recordings.md, "Ride moments".
 
+#include "tandem/netcode.hpp"
 #include "tandem/vehicle.hpp"
 
 #include <algorithm>
@@ -190,6 +191,25 @@ inline Cut Frozen(Cut cut, std::size_t at, std::uint64_t us) {
     for (; state != states.end() && state->hostUs <= frame.hostUs; ++state)
       cut.events.push_back(*state);
     cut.events.push_back(frame);
+  }
+  return cut;
+}
+
+// Frozen, and said so: from FrozenWatch::kAfterUs on, the last state again
+// every kEveryUs, as the frozen game's net thread does.
+inline Cut FrozenSaid(Cut from, std::size_t at, std::uint64_t us) {
+  auto cut = Frozen(std::move(from), at, us);
+  const auto last = std::ranges::find_if(
+      cut.events, [&](const Event &event) { return !event.frame && event.submitted == at; });
+  if (last == cut.events.end())
+    return cut; // that state was lost: nothing to say again
+  const auto wayUs = last->hostUs - cut.driver[at].timeUs;
+  for (auto after = netcode::FrozenWatch::kAfterUs; after < us;
+       after += netcode::FrozenWatch::kEveryUs) {
+    const auto comesUs = cut.driver[at].timeUs + after + wayUs;
+    const auto next = std::ranges::find_if(
+        cut.events, [&](const Event &event) { return event.hostUs > comesUs; });
+    cut.events.insert(next, {.hostUs = comesUs, .submitted = at});
   }
   return cut;
 }

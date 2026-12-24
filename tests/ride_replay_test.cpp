@@ -105,8 +105,8 @@ TEST_CASE("a real ride: a normal drive") {
 TEST_CASE("a real ride: 15 stalls of the driver's game") {
   const auto seen = Judge("stalls");
   CHECK(seen.stalls == 15);
-  // 630 ms at 25 m/s while its world moved a frame: the guess runs on, then
-  // waits for it.
+  // 630 ms at 25 m/s while its world moved a frame (1.7 m of the 15.8 its
+  // speed says): the guess runs on up to the 14.1 left, then waits for it.
   CHECK(seen.worstOff < 15.f);
   CHECK(seen.worstCalmOff < kOneStepM);
 }
@@ -173,8 +173,12 @@ static void Vary(const std::string &what,
           CAPTURE(speed);
           CAPTURE(static_cast<double>(state.timeUs - ride::kStartUs) / 1e6);
           CAPTURE(us);
-          const auto seen = Judge(change(cut, n, us));
+          // Back on its car 4 s after, or ahead of a crawling one and waiting:
+          // the copy never backs up while its car moves (1 m/s, 2 m ahead
+          // after a freeze not said: 1 of the 252).
+          const auto seen = Judge(change(cut, n, us), state.timeUs + us + kOverStallUs);
           CHECK(seen.puts == 1);
+          CHECK(seen.settledOff < 2.2f);
           ++made;
           worst.worstChange = std::max(worst.worstChange, seen.worstChange);
           worst.worstOff = std::max(worst.worstOff, seen.worstOff);
@@ -192,6 +196,8 @@ TEST_CASE("made up: the driver's game freezes while its car goes slowly") {
   // Longer than the guess lasts at that speed (1.5 gaps, then 8 m/s2 to a
   // stand): the car is heard again behind where the guess stopped.
   Vary("frozen", ride::Frozen);
+  // And known frozen (a 0.4.1 driver's): braked and waited for.
+  Vary("frozen and said", ride::FrozenSaid);
 }
 
 TEST_CASE("made up: a slow car's states lost while it drives on") {

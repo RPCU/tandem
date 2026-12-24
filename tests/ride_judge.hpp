@@ -16,7 +16,10 @@
 namespace tandem::ride {
 using Put = sync::VehicleTrack::Put;
 
-inline constexpr float kMostChangeMs = 1.5f; // m/s from one frame to the next
+// The speed's change from one frame to the next, by the engine's step: at 30
+// frames a second at most this (m/s), less at more (a frame of 7 ms: 0.65).
+inline constexpr float kMostChangeMs = 1.5f;
+inline float MostChange(float stepS) { return std::min(kMostChangeMs, 0.4f + 35.f * stepS); }
 // A submission's stamp and its car's place disagree by up to one engine step
 // (66 ms at 25 m/s): the copy goes on evenly past one that does.
 inline constexpr float kOneStepM = 1.65f;
@@ -88,13 +91,16 @@ struct Seen {
   float worstChange{};    // m/s, away from a hit
   float worstHitChange{}; // m/s, at one
   float worstOff{};       // m off the driver's own path at the moment drawn
+  float settledOff{};     // the same, from Judge's `settledUs` on
   float worstCalmOff{};   // the same, no stall or hit just before
   double lagMs{};         // the mean
   double worstLagMs{};
   float worstFromGame{}; // off what the game drew (a case with --drawn)
 };
 
-inline Seen Judge(const Cut &cut) {
+// `settledUs`: from this moment on (host clock) the copy is to be back on its
+// car (Seen::settledOff).
+inline Seen Judge(const Cut &cut, std::uint64_t settledUs = UINT64_MAX) {
   const Truth truth{cut.driver};
   Seen seen;
   for (std::size_t n = 1; n < cut.driver.size(); ++n) {
@@ -137,6 +143,8 @@ inline Seen Judge(const Cut &cut) {
     const auto window = kHitUs + (event.localUs - stalledAt < kHitUs ? stalledUs : 0);
     const float hit = truth.Hit(moment + 100'000, window);
     seen.worstOff = std::max(seen.worstOff, off);
+    if (event.hostUs >= settledUs)
+      seen.settledOff = std::max(seen.settledOff, off);
     if (hit == 0.f && !truth.SilentFor(event.hostUs, kStallUs, kOverStallUs))
       seen.worstCalmOff = std::max(seen.worstCalmOff, off);
     // Its speed by the engine's own step, as the passenger's world shows it.
@@ -163,7 +171,7 @@ inline Seen Judge(const Cut &cut) {
         const float itself =
             (truth.Accel(moment + 100'000, window) + sync::VehicleTrack::kCorrectAccel) * step *
             1.25f;
-        CHECK(change < std::max(kMostChangeMs, itself));
+        CHECK(change < std::max(MostChange(step), itself));
       }
     }
     speedBefore = speed;
