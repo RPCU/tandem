@@ -357,6 +357,11 @@ public class TandemTestQuery {
       }
     } else if Equals(what, "clothes") {
       value = TandemClothesWatch.Query(system, arg);
+    } else if Equals(what, "optics") {
+      let optics = system.Optics();
+      if IsDefined(optics) && Equals(arg, "head") {
+        value = optics.QueryHead();
+      }
     } else if Equals(what, "scan") {
       value = TandemSeatHacks.Query(system);
     } else if Equals(what, "weapons") {

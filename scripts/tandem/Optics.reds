@@ -44,6 +44,8 @@ public class TandemOptics {
   private let m_held: Bool;
   private let m_listening: Bool;
   private let m_headHidden: Bool;
+  // The head parts hidden at the last check (KeepHeadHidden).
+  private let m_headParts: array<ref<IVisualComponent>>;
   // The partner's puppet, left out of what the look finds while the picture
   // is its eyes' (none: nobody left out). The hooks read it.
   private let m_body: EntityID;
@@ -298,6 +300,9 @@ public class TandemOptics {
       let psm = IsDefined(v) ? v.GetPlayerStateMachineBlackboard() : null;
       let zoom = IsDefined(psm) ? psm.GetFloat(GetAllBlackboardDefs().PlayerStateMachine.ZoomLevel) : 1.0;
       this.m_zoom = AbsF(zoom);
+      if this.m_headHidden {
+        this.KeepHeadHidden();
+      }
     }
     this.Frame();
     if this.m_cameraLive {
@@ -415,14 +420,51 @@ public class TandemOptics {
     }
     if !this.m_headHidden && IsDefined(this.m_system) {
       this.m_headHidden = true;
-      let count = TandemSpectate.HideHeadOf(this.m_game, this.m_system.PuppetOf(this.m_target), true);
-      TandemNative.Log(s"optics: the partner's puppet's head hidden (\(count) parts)");
+      this.KeepHeadHidden();
     }
+  }
+
+  // The partner's puppet's head, out of the picture: again 4 times a second
+  // while we look, for what came since (a look, clothes, a body built anew).
+  // Said when what is hidden changes, with what still shows.
+  private func KeepHeadHidden() -> Void {
+    let puppet = this.m_system.PuppetOf(this.m_target);
+    let parts = TandemSpectate.HeadParts(this.m_game, puppet);
+    let news = ArraySize(parts) != ArraySize(this.m_headParts);
+    for part in parts {
+      part.TemporaryHide(true);
+      news = news || !ArrayContains(this.m_headParts, part);
+    }
+    this.m_headParts = parts;
+    if news {
+      TandemNative.Log(s"optics: the partner's puppet's head hidden (\(ArraySize(parts)) parts), \(this.HeadShown())");
+    }
+  }
+
+  // "still shown 0", or how many head parts of the partner's puppet the view
+  // still draws and their names.
+  private func HeadShown() -> String {
+    let shown = TandemSpectate.StillShown(this.m_system.PuppetOf(this.m_target), this.m_headParts);
+    let names = "";
+    for name in shown {
+      names += s" \(name)";
+    }
+    return s"still shown \(ArraySize(shown))\(names)";
+  }
+
+  // (test) `test query optics head`: "hidden N still shown M: names" of the
+  // partner we look through ("none": we look through nobody's eyes).
+  public func QueryHead() -> String {
+    if !this.m_headHidden || !IsDefined(this.m_system) || !IsDefined(this.m_system.PuppetOf(this.m_target)) {
+      return "none";
+    }
+    return s"hidden \(ArraySize(this.m_headParts)) \(this.HeadShown())";
   }
 
   private func ShowHead(player: Uint32) -> Void {
     if this.m_headHidden {
       this.m_headHidden = false;
+      ArrayClear(this.m_headParts);
       // A puppet hidden whole for a reason of its own keeps its meshes
       // hidden (PuppetVisibility.reds): that reason shows them again.
       if IsDefined(this.m_system) && !TandemVisibility.IsHidden(this.m_game, player) {

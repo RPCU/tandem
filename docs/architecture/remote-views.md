@@ -135,7 +135,13 @@ cmd optics look NAME`. `optics::MayLook`: in a session, the partner a
   (`SetBDCameraListenerOverride`). A camera body of ours
   (`simple_free_camera.ent`, as the watch camera's) sits 0.3 m ahead of the
   partner's eyes (`optics::kEyeAhead`: its puppet's head and hit shapes
-  behind it), its puppet's head hidden (`TandemSpectate.HideHeadOf`). The
+  behind it), its puppet's head hidden (`TandemSpectate.HeadParts`, and
+  `TandemSpectate.HideHeadOf` for the watch camera: every
+  morph target mesh that is not the body's, hair and headgear by name,
+  research `appearance.md` §13.516; again 4 times a second, for clothes, a
+  look or a body that came since; on this game's picture alone).
+  `test query optics head`: `hidden N still shown M NAMES`, M the meshes
+  drawn that are neither hidden nor the body's by name. The
   camera axes turn our gaze off theirs as the takeover turns a camera (0.1
   degree a mouse unit, 3.5 a stick's, by the zoom; 70 degrees aside, 45 up
   or down, never past 85: `optics::Turned`, `EyeOf`, no roll). Choice1
@@ -233,7 +239,8 @@ their activities. Script only: the game's reads, the log and HUD words
   looks; with no state of its own, `--mode idle`, its eyes 2 m from the
   watcher's V, turned to the nearest live NPC it replays within 60 m). The simulated games look through their partner's (`Goal::Optics`).
 - Scenarios against the mock player: `optics-look` (both ways),
-  `optics-hack` (a quickhack on what the view looks at). In game: `optics
+  `optics-hack` (a quickhack on what the view looks at),
+  `optics-walk` (the partner changes clothes and walks). In game: `optics
 look [NAME]`, `optics off`, `optics report`, `optics turn YAW PITCH`,
   `optics hack [RECORD]`.
 - In game: `tools/game.sh cmd remote` (ours and the others'), `remote

@@ -1,5 +1,5 @@
 # Quickhacks through a partner's optics (remote-views.md): as a guest, our V looks through the mock host's eyes over its replayed NPCs and quickhacks the one the view looks at (the targeting look-at on the view's ray): the upload goes to its owner, our deck pays
-# shellcheck shell=bash disable=SC2317
+# shellcheck shell=bash disable=SC2317,SC2154
 # regression: passed in game 2026-12-21 (sweep, instance a)
 ensure join
 host_world recordings/npcs.rec --mode idle --body male --link auto
@@ -19,6 +19,8 @@ cmd optics hack QuickHack.OverheatLvl1Hack
 expect 'optics hack: QuickHack.OverheatLvl1Hack on [0-9]+, [0-9.]+ m from our V' 5
 expect 'hacks: our upload of QuickHack.OverheatLvl1Hack on proxy [0-9]+ sent to (the host|its owner)' 10
 expect_peer 'player [0-9]+ uploads 0x[0-9a-f]+ on npc [0-9]+' 10
+query head optics head
+expect_value "$head" '~' '^hidden [1-9][0-9]* still shown 0$'
 cmd optics off
 expect 'optics: our own eyes again' 5
 reject 'watchdog: game thread silent'
