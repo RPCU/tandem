@@ -1952,3 +1952,53 @@ held no weapon, melee 0`, every report). [2.51-offline]
 false)` answered V's own car at 0.52 m, and with line of sight and
   transparent things ignored (`true, true`) nothing. A side window, a
   moving car, a car or a camera as the target: not seen. [2.51-tested]
+
+### 13.474 A vehicle deleted with V in it: V's vehicle state stays seated, and the vehicle camera reads a vehicle that is no more (2026-12-24, a crash dump and its log, 2.51; the 2.51 exe with `tools/re/mem.py`'s `Exe`; final-2.51.reds)
+
+- **Seen.** Our copy of a partner's bike deleted by Codeware's
+  `DeleteEntity` with V mounted on it: V at (0, 0, 0), mounted on nothing,
+  a loading screen; 35 s later V's weapon drawn (its save's own at a reset),
+  another loading screen, and 0.2 s after it a read of null at
+  exe+0x26A3FE5. [2.51-tested]
+- **The function.** `0x1426A3FD0` (hash 2294617448) places V's vehicle camera
+  for its seat: `[camera+0x128]`, the vehicle (`0x1426A5DB0`, called next,
+  takes its occupant slots at +0x648 and the seat's name at camera+0x360), read
+  unchecked and called through +0x318. Three callers: two as V gets in
+  (`0x142626A8B`, `0x142628963`: the vehicle's own functions, passing
+  themselves), and `0x1426A8C10` (2629049704), the listener of an
+  integer that compares it with 2 and 6 (`PlayerStateMachine.Vehicle`'s
+  `Combat` and `DriverCombat`) and runs it when that answer changes. So
+  neither entering nor leaving seated combat is safe with no vehicle; states
+  1, 3 and 4 alone do not reach it. `0x1426A3ED0`, run as the
+  camera lets go of its vehicle, puts its mark of combat (+0x358) back: once
+  the engine has seen the vehicle go, only entering seated combat reads it
+  (a vehicle deleted by the engine alone under a seated V, and under one
+  shooting from its seat: V back on foot, no crash, the guard never asked;
+  2026-12-24). [2.51-tested]
+- **Why the state stays.** `PassengerDecisions` has no way out for an owner
+  that is gone (`GunnerDecisions.ToExiting` asks `!IsDefined(owner)`); the
+  forced exit (`VehicleEventsTransition.OnForcedExit`, 286285: state 0) runs
+  on an unmount, which a deletion does not send. The `Vehicle` state machine
+  is added and removed by the player's own handlers of the mounting events
+  (`OnStartMountingEvent`, `OnStartUnmountingEvent`, 290140), which go by the
+  event's `relationship` (type `Parent`, the other a `Vehicle`), and not at
+  all with `silentUnmount`. `OnForcedExit` returns before it writes 0 while
+  `wasSwitching` is set (a change of seats). [2.51-offline] That V's state
+  was 3 until the weapon is inferred, not logged.
+
+### 13.491 An NPC's own mind mounts it again: the `MountRequest` of its behaviour tree (2026-12-24, `final.reds` 2.51 read; the log of seat-exit-in-wait on round-2, 11 exits)
+
+- A puppet (an NPC) taken out by `IMountingFacility.Unmount` shortly
+  after its mount was in the seat again 0.267 s later, each time, mostly until its
+  player left: 8 exits of 11, up to 76 times in 20 s, no mount of ours asked. [2.51-tested]
+- Its tree keeps the last mount asked for as the argument
+  `MountRequest` (a `MountEventData`: vehicle, slot). `HasNewMountRequest` and
+  `MountRequestPassiveCondition` hold while the body is not in that vehicle
+  and slot, `MountRequestCondition` looks every 0.20 s; only
+  `InVehicleDecorator`, as the in-vehicle branch starts, or while in it once
+  the body sits there, sets it to null. [2.51-offline]
+- The game's scripts that take an NPC out set the argument to null
+  and queue an `AIEvent` named `InstantUnmount` on it; a body in a trunk gets
+  the event alone. [2.51-offline]
+- Not run: that the open request is what mounts it, and that
+  `AIComponent.SetBehaviorArgument` from outside the tree takes it off. [unverified]

@@ -4,7 +4,12 @@
 
 #include "tandem/puppet_rules.hpp"
 
+#include <algorithm>
+#include <array>
 #include <doctest/doctest.h>
+#include <random>
+#include <utility>
+#include <vector>
 
 using namespace tandem;
 using puppets::Arm;
@@ -222,4 +227,490 @@ TEST_CASE("puppets: its own arms hidden while an arm cyberware is drawn, shown a
   CHECK(puppets::ArmsStep(true, true, 5.0f, 5.0f) == Arms::Hide); // looked at again
   CHECK(puppets::ArmsStep(false, true, 9.0f, 5.0f) == Arms::Show);
   CHECK(puppets::ArmsStep(false, false, 0.0f, 5.0f) == Arms::Keep);
+}
+
+TEST_CASE("puppets: no vehicle goes under our V: out first, then the vehicle") {
+  using Go = puppets::VehicleGo;
+  CHECK(puppets::VehicleGoStep(false, false, 0.f, -1.f) == Go::Goes);
+  CHECK(puppets::VehicleGoStep(true, true, 0.f, -1.f) == Go::LetOut);
+  CHECK(puppets::VehicleGoStep(true, true, 0.5f, 0.5f) == Go::Waits);
+  CHECK(puppets::VehicleGoStep(true, true, 1.2f, 1.2f) == Go::LetOut); // it did not take
+  // out of the seat, its state machine a moment behind
+  CHECK(puppets::VehicleGoStep(true, false, 2.f, 2.f) == Go::Waits);
+  // however long: never deleted under it
+  CHECK(puppets::VehicleGoStep(true, true, 60.f, 2.f) == Go::LetAgain);
+  CHECK(puppets::VehicleGoStep(true, false, 60.f, 2.f) == Go::LetAgain);
+  CHECK(puppets::VehicleGoStep(true, true, 60.f, 0.2f) == Go::Waits);
+}
+
+TEST_CASE("puppets: our V seated in no vehicle is brought back to its feet, step by step") {
+  for (const int state : {1, 2, 3, 5, 6}) {
+    CHECK(puppets::LostSeatStep(state, true, 1.9f, 0) == 0);
+    CHECK(puppets::LostSeatStep(state, true, 2.f, 0) == 1);
+    CHECK(puppets::LostSeatStep(state, true, 4.9f, 1) == 0);
+    CHECK(puppets::LostSeatStep(state, true, 5.f, 1) == 2);
+    CHECK(puppets::LostSeatStep(state, true, 8.f, 2) == 3);
+    CHECK(puppets::LostSeatStep(state, true, 99.f, 3) == 0);  // said once
+    CHECK(puppets::LostSeatStep(state, false, 9.9f, 0) == 0); // its vehicle is there
+    CHECK(puppets::LostSeatStep(state, false, 10.f, 0) == 1);
+  }
+  CHECK(puppets::LostSeatStep(0, true, 99.f, 0) == 0);
+  // a scene's seat is the scene's: said once its vehicle is gone, no more
+  CHECK(puppets::LostSeatStep(7, false, 99.f, 0) == 0);
+  CHECK(puppets::LostSeatStep(7, true, 9.f, 0) == 0);
+  CHECK(puppets::LostSeatStep(7, true, 10.f, 0) == 4);
+  CHECK(puppets::LostSeatStep(7, true, 99.f, 4) == 0);
+  CHECK(puppets::LostSeatStep(4, true, 9.f, 0) == 0); // getting in or out
+  CHECK(puppets::LostSeatStep(4, true, 10.f, 0) == 1);
+}
+
+namespace {
+using puppets::SeatAct;
+using puppets::SeatFlight;
+using puppets::SeatSeen;
+using puppets::SeatSettle;
+using puppets::SeatWant;
+using puppets::SettleSeat;
+
+// The engine as the logs show it, and a little worse. Each request takes
+// effect 1 to 5 frames after it was asked, 1 in 50 after 1 to 3 s, 1 in 20
+// never; an unmount of a body not mounted does nothing; a mount of a body
+// still mounted waits, and lands some frames after it is out; 1 mount in 30
+// lets go again. A car that goes takes its rider's mount with it.
+// And the body's own mind (its behaviour tree; seat-exit-in-wait on round-2,
+// 2026-12-24): a mount leaves it a request for that car, which it looks at
+// every 0.2 s: in that car, it drops it; in none, it mounts it itself.
+struct LateMounts {
+  struct Request {
+    int lands{}; // the frame
+    int car{};   // mounted in (1, 2); 0: taken out
+  };
+  std::mt19937 &random;
+  bool deaf{}; // nothing it is asked ever lands
+  std::vector<Request> asked;
+  std::vector<int> waiting; // cars whose mount found it mounted
+  int in{};                 // the car it is in (0: none)
+  int letsGo{};             // the frame a loose mount lets go (0: it holds)
+  bool minds{};             // it has a mind of its own
+  bool stubborn{};          // which forgets nothing it is told to
+  int wants{};              // the car its mind wants to be in (0: none)
+  int looks{};              // the frame its mind looks next
+  int own{};                // mounts its mind did
+  std::array<bool, 3> here{true, true, true};
+
+  int Dice(int sides) { return std::uniform_int_distribution(0, sides - 1)(random); }
+  void Ask(int frame, int car) {
+    if (deaf || Dice(20) == 0)
+      return;
+    asked.push_back({frame + (Dice(50) == 0 ? 30 + Dice(60) : 1 + Dice(5)), car});
+  }
+  void Land(int frame, int car) {
+    in = here[static_cast<std::size_t>(car)] ? car : 0;
+    letsGo = in != 0 && Dice(30) == 0 ? frame + 1 + Dice(3) : 0;
+    if (minds)
+      wants = in;
+  }
+  void Forget() {
+    if (!stubborn)
+      wants = 0;
+  }
+  void Think(int frame) {
+    if (frame < looks)
+      return;
+    looks = frame + 6 + Dice(3);
+    if (wants != 0 && in == 0 && here[static_cast<std::size_t>(wants)]) {
+      in = wants;
+      ++own;
+    } else if (wants == in) {
+      wants = 0;
+    }
+  }
+  void Gone(int car) {
+    here[static_cast<std::size_t>(car)] = false;
+    if (in == car)
+      in = 0;
+    std::erase(waiting, car);
+    std::erase_if(asked, [&](const Request &request) { return request.car == car; });
+  }
+  void Step(int frame) {
+    if (letsGo != 0 && frame >= letsGo)
+      in = letsGo = 0;
+    for (std::size_t i = 0; i < asked.size();) {
+      const auto request = asked[i];
+      if (request.lands > frame) {
+        ++i;
+        continue;
+      }
+      asked.erase(asked.begin() + static_cast<std::ptrdiff_t>(i));
+      if (request.car == 0)
+        in = letsGo = 0;
+      else if (in != 0)
+        waiting.push_back(request.car);
+      else
+        Land(frame, request.car);
+    }
+    if (in == 0 && !waiting.empty() && Dice(8) == 0) {
+      const int car = waiting.front();
+      waiting.erase(waiting.begin());
+      Land(frame, car);
+    }
+    Think(frame);
+  }
+};
+
+// The puppet as Seats.reds drives it. `settled`: by SettleSeat; else asked at
+// once and believed, as until 2026-12-24.
+struct SeatScript {
+  LateMounts engine;
+  bool settled{};
+  int word{}; // the car its player sits in, by its Seat (0: on foot)
+  int held{}; // the one its body does, by our word
+  int last{}; // the one it was last mounted in
+  float seatAt{};
+  SeatFlight flight{};
+  float askedAt{};
+  int tries{};
+  bool rebuilt{};
+  int rebuilds{};
+  bool forgets{}; // its mind told to forget a mount as the body is taken out
+
+  SeatSeen Seen() const {
+    return engine.in == 0 ? SeatSeen::Out : engine.in == last ? SeatSeen::In : SeatSeen::Elsewhere;
+  }
+  void Ask(int frame, float now, int car) {
+    engine.Ask(frame, car);
+    flight = car != 0 ? SeatFlight::In : SeatFlight::Out;
+    askedAt = now;
+  }
+  // Out of its seat: on foot, for another seat, or to be seated again.
+  void Out(int frame, float now) {
+    if (held == 0)
+      return;
+    held = 0;
+    if (settled && flight == SeatFlight::In && engine.in == 0)
+      return; // its mount not landed: taken out once it has
+    Ask(frame, now, 0);
+    if (forgets)
+      engine.Forget();
+  }
+  void Settle(int frame, float now) {
+    if (last == 0)
+      return;
+    const auto want = held != 0 ? SeatWant::Seat : word != 0 ? SeatWant::Again : SeatWant::Foot;
+    const auto step = SettleSeat(want, Seen(), flight, now - askedAt, tries, rebuilt);
+    if (step.act != SeatAct::None || step.flight != flight)
+      askedAt = now;
+    flight = step.flight;
+    tries = step.tries;
+    if (step.steady)
+      rebuilt = false;
+    if (forgets && held == 0 && flight != SeatFlight::In)
+      engine.Forget();
+    if (step.act == SeatAct::Rebuild) {
+      // A new body: nothing asked for the old one reaches it.
+      engine.asked.clear();
+      engine.waiting.clear();
+      engine.in = engine.wants = held = last = 0;
+      flight = SeatFlight::None;
+      rebuilt = true;
+      ++rebuilds;
+    } else if (step.act != SeatAct::None) {
+      if (step.act == SeatAct::Dismount)
+        engine.Ask(frame, 0);
+      if (held != 0)
+        seatAt = now + 0.2f;
+      held = 0;
+    }
+  }
+  void Sit(int frame, float now) {
+    if (word == 0 || held != 0 || now < seatAt || !engine.here[static_cast<std::size_t>(word)] ||
+        (settled && (engine.in != 0 || flight != SeatFlight::None)))
+      return;
+    Ask(frame, now, word);
+    held = last = word;
+  }
+};
+
+struct Ends {
+  int wrong{};     // minutes that ended with the body where the word does not have it
+  float longest{}; // the longest it was so, in seconds
+  int rebuilds{};
+};
+
+// Minutes of words at 30 frames a second, in any order: seated in one of two
+// cars, on foot (a door, a revive or a respawn elsewhere), seated again, the
+// other car, a car gone and back; then 12 s of quiet.
+Ends Minutes(bool settled) {
+  Ends ends;
+  for (unsigned seed = 0; seed < 600; ++seed) {
+    std::mt19937 random(seed);
+    SeatScript puppet{.engine = {.random = random}, .settled = settled};
+    auto &engine = puppet.engine;
+    std::array<int, 3> back{};
+    int wrong = 0;
+    for (int frame = 0; frame < 72 * 30; ++frame) {
+      const float now = static_cast<float>(frame) / 30.f;
+      engine.Step(frame);
+      if (settled)
+        puppet.Settle(frame, now);
+      for (std::size_t car = 1; car < 3; ++car)
+        if (!engine.here[car] && frame >= back[car])
+          engine.here[car] = true;
+      if (frame < 60 * 30) {
+        const int said = engine.Dice(60);
+        if (said == 0 && puppet.word == 0) {
+          puppet.word = 1 + engine.Dice(2);
+          puppet.seatAt = now;
+        } else if (said == 1) {
+          puppet.word = puppet.tries = 0;
+          puppet.Out(frame, now);
+        } else if (said <= 4 && puppet.held != 0) {
+          puppet.Out(frame, now);
+          puppet.seatAt = now + 0.2f;
+        } else if (said == 5 && puppet.word != 0) {
+          puppet.word = 3 - puppet.word;
+          puppet.tries = 0;
+          puppet.Out(frame, now);
+          puppet.seatAt = now;
+        } else if (said == 6 && engine.Dice(4) == 0) {
+          const int car = 1 + engine.Dice(2);
+          engine.Gone(car);
+          back[static_cast<std::size_t>(car)] = frame + 1 + engine.Dice(90);
+        }
+      }
+      puppet.Sit(frame, now);
+      const bool away = puppet.word != 0 && !engine.here[static_cast<std::size_t>(puppet.word)];
+      wrong = engine.in == puppet.word || away ? 0 : wrong + 1;
+      ends.longest = std::max(ends.longest, static_cast<float>(wrong) / 30.f);
+    }
+    ends.wrong += engine.in != puppet.word;
+    ends.rebuilds += puppet.rebuilds;
+  }
+  return ends;
+}
+} // namespace
+
+TEST_CASE("puppets: a seat's request, step by step") {
+  constexpr auto kNone = SeatFlight::None;
+  constexpr auto kIn = SeatFlight::In;
+  constexpr auto kOut = SeatFlight::Out;
+  constexpr auto kNoAct = SeatAct::None;
+  using enum SeatSeen;
+  const auto settle = [](SeatWant want, SeatSeen seen, SeatFlight flight, float since,
+                         int tries = 0, bool rebuilt = false) {
+    return SettleSeat(want, seen, flight, since, tries, rebuilt);
+  };
+  // As its word has it: the tries kept until it has stayed so for a second.
+  CHECK(settle(SeatWant::Seat, In, kNone, 0.5f, 3) == SeatSettle{kNone, kNoAct, 3, false});
+  CHECK(settle(SeatWant::Seat, In, kNone, 1.f, 3) == SeatSettle{kNone, kNoAct, 0, true});
+  CHECK(settle(SeatWant::Foot, Out, kNone, 1.f, 3) == SeatSettle{kNone, kNoAct, 0, true});
+  // Out to be seated again: kept for the next mount, however long.
+  CHECK(settle(SeatWant::Again, Out, kNone, 9.f, 3) == SeatSettle{kNone, kNoAct, 3, false});
+  // A request on its way is waited for, and over once seen.
+  CHECK(settle(SeatWant::Seat, Out, kIn, 0.05f) == SeatSettle{kIn, kNoAct, 0, false});
+  CHECK(settle(SeatWant::Seat, In, kIn, 0.05f) == SeatSettle{});
+  CHECK(settle(SeatWant::Foot, In, kOut, 0.05f) == SeatSettle{kOut, kNoAct, 0, false});
+  CHECK(settle(SeatWant::Foot, Out, kOut, 0.05f) == SeatSettle{});
+  // Got out before its mount landed: waited for, then taken out.
+  CHECK(settle(SeatWant::Foot, Out, kIn, 0.05f) == SeatSettle{kIn, kNoAct, 0, false});
+  CHECK(settle(SeatWant::Foot, In, kIn, 0.1f) == SeatSettle{kOut, SeatAct::Dismount, 0, false});
+  // A mount landed long after; an unmount lost; the same while it waits for
+  // its next seat; the mount of the car before.
+  CHECK(settle(SeatWant::Foot, In, kNone, 30.f) == SeatSettle{kOut, SeatAct::Dismount, 1, false});
+  CHECK(settle(SeatWant::Foot, In, kOut, 1.f, 1) == SeatSettle{kOut, SeatAct::Dismount, 2, false});
+  CHECK(settle(SeatWant::Again, In, kNone, .3f) == SeatSettle{kOut, SeatAct::Dismount, 0, false});
+  CHECK(settle(SeatWant::Seat, Elsewhere, kNone, 9.f) ==
+        SeatSettle{kOut, SeatAct::Dismount, 1, false});
+  CHECK(settle(SeatWant::Foot, Elsewhere, kNone, 9.f) ==
+        SeatSettle{kOut, SeatAct::Dismount, 1, false});
+  // A mount that never came, and a rider the engine let go of (its car
+  // gone): watched for a request's time, then asked for anew.
+  CHECK(settle(SeatWant::Seat, Out, kIn, 1.f) == SeatSettle{kNone, SeatAct::Reseat, 1, false});
+  CHECK(settle(SeatWant::Seat, Out, kNone, 9.f) == SeatSettle{kIn, kNoAct, 0, false});
+  // The engine's own way in or out is left to end.
+  CHECK(settle(SeatWant::Moving, Out, kNone, 1.5f) == SeatSettle{});
+  CHECK(settle(SeatWant::Moving, In, kNone, 1.5f) == SeatSettle{});
+  // Enough of it: a new body, once; then asked for every five seconds.
+  constexpr int kMax = puppets::kSeatTries;
+  CHECK(settle(SeatWant::Foot, In, kOut, 1.f, kMax) ==
+        SeatSettle{kNone, SeatAct::Rebuild, 0, false});
+  CHECK(settle(SeatWant::Seat, Out, kIn, 1.f, kMax) ==
+        SeatSettle{kNone, SeatAct::Rebuild, 0, false});
+  CHECK(settle(SeatWant::Foot, In, kOut, 1.f, kMax, true) ==
+        SeatSettle{kOut, SeatAct::Dismount, kMax + 1, false});
+  CHECK(settle(SeatWant::Foot, In, kOut, 4.9f, kMax + 1, true) ==
+        SeatSettle{kOut, kNoAct, kMax + 1, false});
+  CHECK(settle(SeatWant::Foot, In, kOut, 5.f, kMax + 1, true) ==
+        SeatSettle{kOut, SeatAct::Dismount, kMax + 1, false});
+}
+
+TEST_CASE("puppets: the body where its player's word has it, whatever the order") {
+  const auto now = Minutes(true);
+  MESSAGE("longest away from its word: ", now.longest, " s; new bodies: ", now.rebuilds);
+  CHECK(now.wrong == 0);
+  CHECK(now.longest < 6.f);
+  // Late, lost and loose mounts alone hardly ever need a new body.
+  CHECK(now.rebuilds < 3);
+  // Asked at once and believed, as until 2026-12-24: some never come right.
+  const auto before = Minutes(false);
+  MESSAGE("before: ", before.wrong, " of 600 minutes ended wrong");
+  CHECK(before.wrong > 0);
+}
+
+TEST_CASE("puppets: seated again every 50 ms is no stuck body") {
+  // seat-exit-in-wait's storm, 12 s of it, then on foot.
+  int rebuilds = 0, wrong = 0;
+  for (unsigned seed = 0; seed < 200; ++seed) {
+    std::mt19937 random(seed);
+    SeatScript puppet{.engine = {.random = random}, .settled = true, .word = 1};
+    for (int frame = 0; frame < 24 * 30; ++frame) {
+      const float now = static_cast<float>(frame) / 30.f;
+      puppet.engine.Step(frame);
+      puppet.Settle(frame, now);
+      if (frame < 12 * 30 && frame % 2 == 0 && puppet.held != 0) {
+        puppet.Out(frame, now);
+        puppet.seatAt = now + 0.2f;
+      } else if (frame == 12 * 30) {
+        puppet.word = puppet.tries = 0;
+        puppet.Out(frame, now);
+      }
+      puppet.Sit(frame, now);
+    }
+    rebuilds += puppet.rebuilds;
+    wrong += puppet.engine.in != 0;
+  }
+  CHECK(wrong == 0);
+  // Six requests lost with no quiet second between: 1 storm in 200 here, where
+  // 1 request in 20 is lost.
+  CHECK(rebuilds <= 2);
+}
+
+namespace {
+struct Exits {
+  int spent{};     // of 200 exits, those whose storm had cost it a new body already
+  int again{};     // of the others, those whose body was put back in the car
+  int wrong{};     // those that ended in it
+  int rebuilds{};  // new bodies for it
+  float longest{}; // the last time it was put back, seconds after the exit
+};
+
+// seat-exit-in-wait's storm with a body that has a mind of its own, then on
+// foot for 20 s.
+Exits StormThenOut(bool forgets, bool stubborn) {
+  Exits exits;
+  for (unsigned seed = 0; seed < 200; ++seed) {
+    std::mt19937 random(seed);
+    SeatScript puppet{.engine = {.random = random, .minds = true, .stubborn = stubborn},
+                      .settled = true,
+                      .word = 1,
+                      .forgets = forgets};
+    int before = 0, last = 0;
+    bool spent = false;
+    for (int frame = 0; frame < 32 * 30; ++frame) {
+      const float now = static_cast<float>(frame) / 30.f;
+      puppet.engine.Step(frame);
+      puppet.Settle(frame, now);
+      if (frame < 12 * 30 && frame % 2 == 0 && puppet.held != 0) {
+        puppet.Out(frame, now);
+        puppet.seatAt = now + 0.2f;
+      } else if (frame == 12 * 30) {
+        puppet.word = puppet.tries = 0;
+        puppet.Out(frame, now);
+        before = puppet.engine.own;
+        puppet.rebuilds = 0;
+        spent = puppet.rebuilt;
+      }
+      puppet.Sit(frame, now);
+      if (frame > 12 * 30 && puppet.engine.own != before) {
+        before = puppet.engine.own;
+        last = frame - 12 * 30;
+      }
+    }
+    // (One new body until it stays right: no second one for these, their mind
+    // left as it is; not what is counted here.)
+    if (spent) {
+      ++exits.spent;
+      continue;
+    }
+    exits.again += last != 0;
+    exits.wrong += puppet.engine.in != 0;
+    exits.rebuilds += puppet.rebuilds;
+    exits.longest = std::max(exits.longest, static_cast<float>(last) / 30.f);
+  }
+  return exits;
+}
+} // namespace
+
+TEST_CASE("puppets: a body whose own mind wants back in the car") {
+  // The mount it was taken out of is still asked for in its mind: 8 of 11
+  // exits of seat-exit-in-wait were put back every 0.27 s until their player
+  // left (round-2, 2026-12-24). Not told to forget it, or deaf to it: put
+  // back a few times, then a new body, once.
+  const auto left = StormThenOut(false, false);
+  MESSAGE("not told: ", left.again, " of ", 200 - left.spent, " put back, ", left.rebuilds,
+          " new bodies, until ", left.longest, " s after the exit");
+  CHECK(left.again > 20);
+  CHECK(left.wrong == 0);
+  CHECK(left.rebuilds > 5);
+  CHECK(left.longest < 5.f);
+  const auto stubborn = StormThenOut(true, true);
+  CHECK(stubborn.again > 20);
+  CHECK(stubborn.wrong == 0);
+  CHECK(stubborn.longest < 5.f);
+  // Told as it is taken out, and each tick on foot.
+  const auto told = StormThenOut(true, false);
+  MESSAGE("told: ", told.again, " of 200 put back, ", told.rebuilds, " new bodies, until ",
+          told.longest, " s after the exit");
+  CHECK(told.wrong == 0);
+  CHECK(told.rebuilds <= 2);
+  CHECK(told.longest < 1.f);
+}
+
+TEST_CASE("puppets: an engine that hears no seat request ends in a new body, once") {
+  std::mt19937 random(1);
+  for (const int word : {1, 0}) {
+    SeatScript puppet{.engine = {.random = random, .deaf = true}, .settled = true, .word = word};
+    puppet.engine.in = word == 0 ? 1 : 0;
+    puppet.last = 1;
+    int first = 0;
+    for (int frame = 0; frame < 120 * 30; ++frame) {
+      const float now = static_cast<float>(frame) / 30.f;
+      puppet.engine.Step(frame);
+      puppet.Settle(frame, now);
+      puppet.Sit(frame, now);
+      if (puppet.rebuilds == 1 && first == 0)
+        first = frame;
+    }
+    CHECK(puppet.rebuilds == 1);
+    CHECK(first < 10 * 30);
+    CHECK(puppet.engine.in == 0); // on foot, or beside its seat, not stuck in one
+  }
+}
+
+TEST_CASE("puppets: a mount that never holds ends in a new body too") {
+  // Seen in its seat for one tick, gone the next, for ever.
+  SeatFlight flight = SeatFlight::None;
+  float askedAt = 0.f;
+  int tries = 0;
+  bool held = true, asked = true, in = false, rebuilt = false;
+  for (int frame = 0; frame < 60 * 30 && !rebuilt; ++frame) {
+    const float now = static_cast<float>(frame) / 30.f;
+    in = std::exchange(asked, false);
+    const auto step =
+        SettleSeat(held ? SeatWant::Seat : SeatWant::Again, in ? SeatSeen::In : SeatSeen::Out,
+                   flight, now - askedAt, tries, false);
+    if (step.act != SeatAct::None || step.flight != flight)
+      askedAt = now;
+    flight = step.flight;
+    tries = step.tries;
+    rebuilt = step.act == SeatAct::Rebuild;
+    if (step.act == SeatAct::Reseat) {
+      held = false;
+    } else if (!held) {
+      held = asked = true;
+      flight = SeatFlight::In;
+      askedAt = now;
+    }
+  }
+  CHECK(rebuilt);
 }

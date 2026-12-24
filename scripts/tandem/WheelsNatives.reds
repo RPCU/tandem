@@ -138,9 +138,11 @@ public native class TandemWheels extends IScriptable {
   public static native func RemoveLeftover(entity: ref<Entity>) -> Bool
   // Any other deletion of a vehicle of ours (TandemEntities.Delete), the
   // same way (TandemEntities.DeleteNow). False: not queued (the gate off, or
-  // 256 waiting). VehiclesWaiting: how many wait.
+  // 256 waiting). VehiclesWaiting: how many wait; VehicleWaits: this one
+  // does (not in the moment the plugin has it in hand).
   public static native func DeleteVehicle(entity: ref<Entity>) -> Bool
   public static native func VehiclesWaiting() -> Int32
+  public static native func VehicleWaits(id: EntityID) -> Bool
   // The riders of our crowd cars near another V (engine traffic-police.md
   // §13.221): the other Vs' places (three at most; none lets them go), kept
   // in our world by the population system, and a car of ours whose occupant
@@ -262,6 +264,13 @@ public native class TandemPuppetRules extends IScriptable {
   public static native func ControllerDue(mirror: Bool, controlled: Bool, wants: Bool, seatMoving: Bool) -> Bool
   public static native func KeepsBody(mirror: Bool, controlled: Bool, mounted: Bool, inWorkspot: Bool, busy: Bool) -> Bool
   public static native func ArrivalDue(arrivalAt: Float, now: Float) -> Bool
+  // A puppet's body against its player's word (`want`: 0 on foot, 1 in its
+  // seat, 2 out of it to be seated again, 3 the engine's way in or out
+  // playing; `seen`: 0 in no vehicle, 1 in its seat's, 2 in another): the
+  // request on its way (0 none, 1 in, 2 out), + 4 x what to do (0 nothing, 1
+  // take it out, 2 ask for its seat anew, 3 build its body again), + 16 where
+  // its word has it for a second, + 32 x the tries so far.
+  public static native func SettleSeat(want: Int32, seen: Int32, flight: Int32, since: Float, tries: Int32, rebuilt: Bool) -> Int32
   // Seated from afar: hidden until a pose newer than the seat comes.
   public static native func SeatPoseLate(posed: Uint64, seatPosed: Uint64, since: Float) -> Bool
   // Its collider off (players.md, "Two Vs on one spot"): our V within
@@ -275,6 +284,11 @@ public native class TandemPuppetRules extends IScriptable {
   public static native func EnterMove(fromFoot: Bool, distance: Float, vehicleSpeed: Float, guarded: Bool) -> Bool
   public static native func ExitMove(sinceHardExit: Float, vehicleSpeed: Float, guarded: Bool) -> Bool
   public static native func SeatMoveSeconds(authored: Float) -> Float
+  // VehicleGoStep: 0 deleted, 1 our V let out first, 2 waits, 3 let out
+  // again and said. LostSeatStep: 0 nothing, 1 the unmounting event, 2 the
+  // state machine ended, 3 the state put back to 0 and said, 4 only said.
+  public static native func VehicleGoStep(holds: Bool, mounted: Bool, waited: Float, sinceOut: Float) -> Int32
+  public static native func LostSeatStep(state: Int32, gone: Bool, seconds: Float, done: Int32) -> Int32
   // After an animated entry, `late` s after its time: 0 kept, 1 waited on
   // (mounted, not in the seat's workspot yet), 2 seated again, 3 kept
   // (mounted in that seat's slot, out of its workspot).

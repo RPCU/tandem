@@ -315,6 +315,14 @@ struct TandemWheels : Red::IScriptable {
     return static_cast<std::int32_t>(
         std::ranges::count_if(g_gated, [](const GatedDelete &g) { return g.vehicle; }));
   }
+  // Whether this one waits there (its mark as going, System.reds): not in the
+  // moment RunGatedDeletes has it in hand.
+  static bool VehicleWaits(Red::EntityID id) {
+    std::scoped_lock lock(g_disposeLock);
+    return std::ranges::any_of(g_gated, [id](const GatedDelete &g) {
+      return g.entity && g.entity.instance->entityID.hash == id.hash;
+    });
+  }
   static bool Gate(const Red::Handle<Red::ent::Entity> &entity, bool vehicle) {
     if (!entity || !engine::DisposeGateOn())
       return false;
@@ -777,6 +785,20 @@ struct TandemPuppetRules : Red::IScriptable {
     return puppets::KeepsBody(mirror, controlled, mounted, inWorkspot, busy);
   }
   static bool ArrivalDue(float arrivalAt, float now) { return puppets::ArrivalDue(arrivalAt, now); }
+  // puppets::SettleSeat, its answer in one number: the request on its way (0
+  // none, 1 in, 2 out), + 4 x what to do (0 nothing, 1 take it out, 2 ask for
+  // its seat anew, 3 build its body again), + 16 where its word has it for a
+  // second, + 32 x the tries so far.
+  static std::int32_t SettleSeat(std::int32_t want, std::int32_t seen, std::int32_t flight,
+                                 float since, std::int32_t tries, bool rebuilt) {
+    const auto step =
+        puppets::SettleSeat(static_cast<puppets::SeatWant>(std::clamp(want, 0, 3)),
+                            static_cast<puppets::SeatSeen>(std::clamp(seen, 0, 2)),
+                            static_cast<puppets::SeatFlight>(std::clamp(flight, 0, 2)), since,
+                            std::max(tries, 0), rebuilt);
+    return static_cast<std::int32_t>(step.flight) + 4 * static_cast<std::int32_t>(step.act) +
+           (step.steady ? 16 : 0) + 32 * step.tries;
+  }
   static bool SeatPoseLate(std::uint64_t posed, std::uint64_t seatPosed, float since) {
     return puppets::SeatPoseLate(posed, seatPosed, since);
   }
@@ -792,6 +814,15 @@ struct TandemPuppetRules : Red::IScriptable {
     return puppets::ExitMove(sinceHardExit, vehicleSpeed, guarded) == puppets::SeatMove::Animated;
   }
   static float SeatMoveSeconds(float authored) { return puppets::SeatMoveSeconds(authored); }
+  // VehicleGoStep: 0 deleted, 1 our V let out first, 2 waits, 3 let out
+  // again and said.
+  static std::int32_t VehicleGoStep(bool holds, bool mounted, float waited, float sinceOut) {
+    return static_cast<std::int32_t>(puppets::VehicleGoStep(holds, mounted, waited, sinceOut));
+  }
+  static std::int32_t LostSeatStep(std::int32_t state, bool gone, float seconds,
+                                   std::int32_t done) {
+    return puppets::LostSeatStep(state, gone, seconds, done);
+  }
   static std::int32_t SeatMoveEnd(bool mounted, bool inSeatSlot, bool inSeatWorkspot, float late) {
     return static_cast<std::int32_t>(
         puppets::SeatMoveEnd(mounted, inSeatSlot, inSeatWorkspot, late));
@@ -880,6 +911,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(RemoveLeftover);
   RTTI_METHOD(DeleteVehicle);
   RTTI_METHOD(VehiclesWaiting);
+  RTTI_METHOD(VehicleWaits);
   RTTI_METHOD(SetPartnerPlaces);
   RTTI_METHOD(SpawnRiders);
   RTTI_METHOD(CarOf);
@@ -1269,11 +1301,14 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
   RTTI_METHOD(ControllerDue);
   RTTI_METHOD(KeepsBody);
   RTTI_METHOD(ArrivalDue);
+  RTTI_METHOD(SettleSeat);
   RTTI_METHOD(SeatPoseLate);
   RTTI_METHOD(ColliderOff);
   RTTI_METHOD(EnterMove);
   RTTI_METHOD(ExitMove);
   RTTI_METHOD(SeatMoveSeconds);
+  RTTI_METHOD(VehicleGoStep);
+  RTTI_METHOD(LostSeatStep);
   RTTI_METHOD(SeatMoveEnd);
   RTTI_METHOD(ReattachDelay);
   RTTI_METHOD(ObstacleOn);
