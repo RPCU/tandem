@@ -352,22 +352,16 @@ std::int32_t Outline(std::int32_t life);
 // its seat's death animation, show it), so that nobody runs past a V in need
 // that stands. The stream off: at once. No pose for `kPoseMissing` (or three
 // of their intervals): after that long down. Poses that come but stay upright:
-// after `kFallFor`, for a V's fall comes in them. A pose with its hips at or under
+// after `kFallFor`, for a V's fall comes in them and its head is low only 2.7
+// to 2.8 s after (measured twice, 2026-12-24). A pose with its hips at or under
 // `kLyingHips` is a downed one, fresh or held: theirs again. `lying`: it lies
-// in ours already, and upright poses do not raise it while they are down; out
-// of ours, theirs is upright only over `kUprightHips`, so that hips about the
-// limit do not go in and out of ours.
-// Measured in the golden traces (our own V's poses while down, 2026-12-24):
-// hips 0.13 once it lies, 0.17 at most (in a car), at 0.5 0.46 to 0.48 s after
-// the fall began, 0.91 s at the latest; one session's stayed at 0.83 for the
-// 12.8 s it was down.
+// in ours already, and upright poses do not raise it while they are down.
 // `base\workspots\common\ground\
 // generic__lie_ground_lean_back__knockdown__01.workspot` (generic male and
 // female average sets), its path hashed as the game hashes it.
 inline constexpr float kPoseMissing = 0.5f;
-inline constexpr float kFallFor = 2.f;
+inline constexpr float kFallFor = 4.f;
 inline constexpr float kLyingHips = 0.5f;
-inline constexpr float kUprightHips = 0.65f;
 inline constexpr std::uint64_t kDownedWorkspot = 0xdf2ff8afb6a50a0eull;
 std::uint64_t DownedPose(std::int32_t life, bool seated, const PoseSeen &pose, float downFor,
                          bool lying);

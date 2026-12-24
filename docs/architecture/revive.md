@@ -333,10 +333,10 @@ travel blocked (host's quest|ours)`; `revive report` says whether
   session loses it for whoever is left down (host) or leaves the guest's
   V down until it is alone for 30 s. The puppet of a downed V shows what
   the owner's third-person body does in its death state (pose stream: the
-  hips at 0.13 of standing once it lies, under half 0.5 to 0.9 s after the
-  fall began; golden traces, 2026-12-24). When none shows it lying (the stream
-  off here; no pose for 0.5 s; upright ones for 2 s), its stream is paused
-  and it lies in
+  head low 2.7 to 2.8 s after the fall, our own V's pose echoed by the mock
+  player, 2026-12-24). When none shows it lying (the stream off here; no pose
+  for 0.5 s; upright ones for 4 s, the time a fall needs), its stream is
+  paused and it lies in
   `generic__lie_ground_lean_back__knockdown__01.workspot` (core
   `revive::DownedPose`, on foot only; `Revive.reds` `DownedPoses`). The
   reviver kneels: its V takes the game's own crouch
