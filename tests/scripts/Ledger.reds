@@ -251,11 +251,53 @@ public class TandemVmTestLedger {
     visibility.VmTestAgain(32.0);
     TandemVmAssert(!visibility.IsAbsent(body), "to the end of its scene");
     TandemVmEqualInt(visibility.VmTestAbsentCount(), 1, "kept in mind");
-    TandemVmSet("scenes", null);
+    TandemVmSetInt("a copy stands in", 1);
     visibility.VmTestAgain(34.0);
-    TandemVmAssert(visibility.IsAbsent(body), "the scene over: out of the way again");
+    TandemVmAssert(visibility.IsAbsent(body), "shown, then a copy comes: away");
+    TandemVmSetInt("a copy stands in", 0);
     visibility.VmTestAgain(36.0);
+    TandemVmAssert(!visibility.IsAbsent(body), "the copy gone: seen again");
+    TandemVmTestLedger.State(body, gamedataNPCHighLevelState.Combat);
+    TandemVmSetInt("a copy stands in", 1);
+    visibility.VmTestAgain(38.0);
+    TandemVmAssert(!visibility.IsAbsent(body), "it fights, seen: not taken out of it");
+    TandemVmSetInt("a copy stands in", 0);
+    TandemVmTestLedger.State(body, gamedataNPCHighLevelState.Relaxed);
+    TandemVmSet("scenes", null);
+    visibility.VmTestAgain(40.0);
+    TandemVmAssert(visibility.IsAbsent(body), "the scene over: out of the way again");
+    visibility.VmTestAgain(42.0);
     TandemVmEqualInt(TandemVmGetInt("frozen:9981"), 1, "its time stopped again");
+    TandemVmSetInt("a hiding", 0);
+    TandemVmAssert(IsDefined(npcs), "set up");
+  }
+
+  // Seen in a scene that holds our V too, it stays though a copy comes; dead,
+  // it lies there for good.
+  public static func TestItsPartWithOurV() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("a hiding", 1);
+    TandemVmSetInt("a copy stands in", 0);
+    let visibility = VmTandemSystem.Register().Visibility();
+    visibility.Start(GetGameInstance());
+    let body = TandemVmTestLedger.Ganger(9982ul, 60.0);
+    body.vmQuest = true;
+    TandemVisibility.Absent(GetGameInstance(), body, true);
+    TandemVmSet("scenes", new VmScenes());
+    TandemVmSetInt("our tier", 3);
+    visibility.VmTestAgain(10.0);
+    TandemVmAssert(!visibility.IsAbsent(body), "our V's own scene: seen at once");
+    TandemVmSetInt("a copy stands in", 1);
+    visibility.VmTestAgain(12.0);
+    TandemVmAssert(!visibility.IsAbsent(body), "our V held in it: it stays");
+    VmScene.Pools().Set(body.GetEntityID(), gamedataStatPoolType.Health, 0.0);
+    TandemVmAssert(body.IsDead(), "it died");
+    TandemVmSet("scenes", null);
+    visibility.VmTestAgain(14.0);
+    TandemVmAssert(!visibility.IsAbsent(body), "dead: its body stays");
+    TandemVmEqualInt(visibility.VmTestAbsentCount(), 0, "for good");
+    TandemVmSetInt("our tier", 0);
+    TandemVmSetInt("a copy stands in", 0);
     TandemVmSetInt("a hiding", 0);
     TandemVmAssert(IsDefined(npcs), "set up");
   }
@@ -443,6 +485,11 @@ public static func Pacify(npc: ref<ScriptedPuppet>) -> String {
 @wrapMethod(TandemProxies)
 public static func Wake(npc: ref<ScriptedPuppet>) -> String {
   return TandemVmGetInt("a hiding") == 0 ? wrappedMethod(npc) : "";
+}
+
+@wrapMethod(PlayerPuppet)
+public final static func GetSceneTier(playerPuppet: wref<PlayerPuppet>) -> Int32 {
+  return TandemVmGetInt("our tier") != 0 ? TandemVmGetInt("our tier") : wrappedMethod(playerPuppet);
 }
 
 @wrapMethod(TandemNpcs)
