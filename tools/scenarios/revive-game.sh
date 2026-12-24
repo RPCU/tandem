@@ -2,7 +2,6 @@
 # shellcheck shell=bash disable=SC2317,SC2154
 # regression: passed in game 2026-11-28 (#133)
 ensure host
-allow_fallback 'downed pose' # the mock player sends no downed pose
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --ahead 2 --body female --go-down 18
 expect 'joined \(player [0-9]+' 20
 # An earlier scenario's revive must not make this fall an "out" (300 s cooldown).

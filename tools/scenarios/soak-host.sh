@@ -13,8 +13,6 @@ allow_fallback 'v lipsync'
 # read, not its options, an engine limit (the game's one choice widget:
 # scene-replay.md §14).
 allow_fallback 'listen hub'
-# (The simulated player goes down at times and sends no body pose.)
-allow_fallback 'downed pose'
 # The chaos guest vanishes without a goodbye on purpose; while its region is
 # held (a boss of its world fighting) its game runs our area, and a touch on
 # a prop there in the seconds before its link times out is asked of a game

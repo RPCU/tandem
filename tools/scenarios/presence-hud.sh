@@ -2,7 +2,6 @@
 # shellcheck shell=bash disable=SC2317
 # regression: passed in game 2026-11-22 (sweep)
 ensure host
-allow_fallback 'downed pose' # the mock player sends no downed pose
 # Round V at walking speed: in view in front of it, off screen behind it.
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode ghost --body female --name Panam \
   --hurt 5 --menu-at 8 --go-down 30

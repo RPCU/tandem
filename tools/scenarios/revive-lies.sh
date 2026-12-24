@@ -1,16 +1,13 @@
-# A downed partner no pose shows lying lies in a workspot (the test choice, revive lie on), revived and up again it is whole: clothes, head, arms
+# A downed partner no pose shows lying lies in a workspot, revived and up again it is whole: clothes, head, arms
 # shellcheck shell=bash disable=SC2317,SC2154
 ensure host
 # (The mock player sends our own V's pose back, upright: its puppet lies in a
-# workspot 2 s after its fall. This run passed: the choice becomes the default.)
-allow_fallback 'downed pose'
+# workspot 2 s after its fall.)
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --ahead 5 --body female --go-down 18
 expect 'joined \(player [0-9]+' 20
 # An earlier scenario's revive must not make this fall an "out" (300 s cooldown).
 cmd revive fresh
 expect 'revive fresh: no recent revive' 5
-cmd revive lie on
-expect 'revive lie: a downed partner no pose shows lying lies in a workspot' 5
 expect 'puppet [0-9]+: controller handed to the engine' 30
 pause 3 # settle: its look and clothes on
 body_stands 'before'

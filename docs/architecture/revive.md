@@ -341,13 +341,12 @@ travel blocked (host's quest|ours)`; `revive report` says whether
   the owner's third-person body does in its death state (pose stream: the
   hips at 0.13 of standing once it lies, under 0.25 0.9 to 1.4 s after the
   fall began, a crouch's at 0.37 and more; golden traces, 2026-12-24). When none shows it lying (the stream
-  off here; no pose for 0.5 s; upright ones for 2 s), its puppet stands, a known
-  limit (fallback `downed pose`). Test choice `revive lie on`, the default
-  once scenario `revive-lies` has shown a body whole lying and after: its
+  off here; no pose for 0.5 s; upright ones for 2 s), its
   stream is paused, its hands are emptied (its gun fell there, a copy anyone
   could take) and it lies in
   `generic__lie_ground_lean_right__knockdown__01.workspot` (no death status on
-  who enters it, unlike its `lean_back` sibling: research 13.492; core
+  who enters it, unlike its `lean_back` sibling: research 13.492; whole lying
+  and after, `revive-lies`, 2026-12-24; core
   `revive::DownedPose`, on foot only; `Revive.reds` `DownedPoses`). The
   reviver kneels: its V takes the game's own crouch
   (`GameplayRestriction.ForceCrouch`, a sniper nest's) while it holds,

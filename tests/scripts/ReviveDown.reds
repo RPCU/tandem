@@ -112,11 +112,6 @@ public func VmTestCountDown(now: Float) -> String {
 }
 
 @addMethod(TandemRevive)
-public func VmTestLie() -> Void {
-  this.m_testLie = true;
-}
-
-@addMethod(TandemRevive)
 public func VmTestDownedPoses(now: Float) -> String {
   this.m_now = now;
   let others: array<Uint32>;
@@ -126,34 +121,35 @@ public func VmTestDownedPoses(now: Float) -> String {
 }
 
 public class TandemVmTestReviveDown {
-  // Judy down and none of her poses comes: for players her puppet stands, its
-  // stream and its hands untouched, said once as a fallback.
-  public static func TestADownedPuppetWithNoPoseStands() -> Void {
+  // Her puppet is to lie and never gets into the workspot: said once, 8 s
+  // later, as a fallback; without a body of hers here, nothing is.
+  public static func TestADownedPuppetThatWouldNotLie() -> Void {
     let revive = VmRevive.Scene(1);
+    TandemVmSet("GetWorkspotSystem", new VmWorkspots());
     TandemVmSetInt("poses", 0);
     TandemVmSetInt("streamOff", 0);
-    TandemVmSetStr("pause", "");
     TandemVmSetStr("fallback", "");
-    TandemVmEqualStr(revive.VmTestDownedPoses(100.0), "kept theirs", "just down");
-    revive.VmTestDownedPoses(100.8);
-    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no body of hers here: nothing stands, nothing said");
+    revive.VmTestDownedPoses(100.0);
+    revive.VmTestDownedPoses(101.0);
+    revive.VmTestDownedPoses(120.0);
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no body of hers here: nothing stands");
     let puppet = VmScene.Npc(9502ul, t"Character.Puppet", new Vector4(1.0, 0.0, 0.0, 1.0));
     (TandemVmGet("system:TandemSystem") as VmTandemSystem).Puppet(2u, puppet);
-    TandemVmEqualStr(revive.VmTestDownedPoses(101.0), "kept theirs", "none came: it stands");
-    TandemVmEqualStr(TandemVmGetStr("pause"), "", "her stream never paused");
-    TandemVmAssert(!revive.LiesInOurSpot(2u), "her hands untouched");
-    TandemVmAssert(StrContains(TandemVmGetStr("fallback"), "stands"), "said as a fallback");
+    revive.VmTestDownedPoses(121.0);
+    TandemVmAssert(!StrContains(TandemVmGetStr("fallback"), "downed pose"), "it has its time");
     TandemVmSetStr("fallback", "");
-    revive.VmTestDownedPoses(105.0);
-    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "said once");
+    revive.VmTestDownedPoses(130.0);
+    TandemVmAssert(StrContains(TandemVmGetStr("fallback"), "downed pose"), "it stands: said");
+    TandemVmSetStr("fallback", "");
+    revive.VmTestDownedPoses(140.0);
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "once");
   }
 
-  // With the test choice, none of her poses comes: her puppet lies in our workspot
+  // Judy down and none of her poses comes: her puppet lies in our workspot
   // half a second later, her stream paused, and is hers again as soon as a
   // downed pose comes.
   public static func TestADownedPuppetWithNoPoseLies() -> Void {
     let revive = VmRevive.Scene(1);
-    revive.VmTestLie();
     TandemVmSetInt("poses", 0);
     TandemVmSetInt("streamOff", 0);
     TandemVmSetStr("pause", "");
@@ -164,7 +160,7 @@ public class TandemVmTestReviveDown {
     TandemVmEqualStr(revive.VmTestDownedPoses(100.6), "kept ours", "none came: it lies");
     TandemVmEqualStr(TandemVmGetStr("pause"), "2 true", "her stream paused");
     TandemVmAssert(revive.LiesInOurSpot(2u), "her hands are asked empty (Rearm)");
-    TandemVmAssert(StrContains(TandemVmGetStr("fallback"), "downed pose"), "said as a fallback");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "the intended way: no fallback");
     TandemVmSetInt("poses", 1);
     TandemVmEqualStr(revive.VmTestDownedPoses(101.0), "kept ours", "an upright pose does not raise it");
     // Somebody else's hold of her stream ended: paused again within a second.
@@ -209,7 +205,6 @@ public class TandemVmTestReviveDown {
   // hers again at once and nothing of it is kept.
   public static func TestADownedPuppetThatStandsLies() -> Void {
     let revive = VmRevive.Scene(1);
-    revive.VmTestLie();
     TandemVmSetInt("poses", 1);
     TandemVmSetStr("pause", "");
     revive.VmTestDownedPoses(100.0);
