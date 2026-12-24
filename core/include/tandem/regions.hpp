@@ -105,21 +105,29 @@ proto::NpcId PlacedHolder(std::uint64_t entity, proto::NpcId npc,
 // entry's id plus an index below kEntryMembers. Which of another game's
 // members is which of ours is decided by place (twins::Match), as nothing
 // a script reads numbers them alike in every game. A static entity's own id
-// is an entry of one.
-inline constexpr std::uint64_t kEntryMembers = 64;
+// is an entry of one. Each game names its own under its player's share of
+// the indexes, so two games never give two people of an entry one id: a
+// death is kept by that id, and the second to die under it was forgotten
+// (three alike, each world's own copies named before they met: the block,
+// sim.md, 2026-12-24).
+inline constexpr std::uint64_t kMembersEach = 64;
+inline constexpr std::uint64_t kEntryMembers = 256 * kMembersEach; // a player id a byte (MakeNpcId)
 // `member` is one of `entry`'s ids.
 inline constexpr bool OfEntry(std::uint64_t member, std::uint64_t entry) {
   return entry != 0 && member != 0 && member - entry < kEntryMembers;
 }
-// The member id a new NPC of ours is named under: the first index free.
-// `ours`: the members our game holds (PlacedHolder's: run or announced by
-// it) and the session's dead, never free. `theirs`: the members other
-// games announced and run, free for index 0 alone: index 0 is the entry's
-// own id, which 0.4.0 named the first NPC of an entry by, a twin of the
-// other game's (section 3), so a game of 0.4.0 in the session pairs and
-// buries that one as with its own build. 0: every index taken.
-std::uint64_t PlacedMember(std::uint64_t entry, const std::vector<std::uint64_t> &ours,
-                           const std::vector<std::uint64_t> &theirs);
+// Two member ids of one entry, whichever members.
+inline constexpr bool SameEntry(std::uint64_t a, std::uint64_t b) {
+  return OfEntry(a, b) || OfEntry(b, a);
+}
+// The member id a new NPC of ours, `npc`, is named under: the first index
+// free of its announcer's share, from its own counter on. (From the first,
+// one another game took over as our world was rebuilt gave its id to the
+// next we announced, before we were told of it again.) `taken`: the members
+// our game holds (PlacedHolder's: run or announced by it) and the session's
+// dead. 0: every one taken.
+std::uint64_t PlacedMember(std::uint64_t entry, const std::vector<std::uint64_t> &taken,
+                           proto::NpcId npc);
 
 // A game's new epoch (proto::Epoch's reason) takes its NPCs out of its
 // world: the players left behind inherit those near them, the rest go

@@ -132,6 +132,10 @@ public native class TandemRegions extends IScriptable {
   public static native func TakeDeaths() -> array<TandemDeath>
   public static native func DeathsNear(x: Float, y: Float, z: Float, radius: Float) -> Int32
   public static native func Bodies(x: Float, y: Float, z: Float, shown: array<EntityID>) -> array<TandemDeath>
+  // Who stands in here for our own copy `self` of a placed entry's people, of
+  // `ourPlaces`, all of them in our world: 0 nobody, 1 its body is not here
+  // (yet), 2 it is, 3 beside ours (twins::StandsFor; StandIns.reds).
+  public static native func StandsFor(theirEntities: array<EntityID>, theirPlaces: array<Vector4>, theirHere: array<Bool>, entry: EntityID, ourPlaces: array<Vector4>, self: Int32) -> Int32
   // For each proxy that came, the index of our own NPC that is the same
   // person (-1: none), one to one (tandem/twins.hpp).
   public static native func MatchTwins(theirRecords: array<TweakDBID>, theirPlaces: array<Vector4>, theirEntities: array<EntityID>, ourRecords: array<TweakDBID>, ourPlaces: array<Vector4>, ourEntities: array<EntityID>, ourBusy: array<Bool>) -> array<Int32>

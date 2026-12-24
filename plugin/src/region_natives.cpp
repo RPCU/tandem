@@ -408,6 +408,32 @@ struct TandemRegions : Red::IScriptable {
     return out;
   }
 
+  // Who stands in here for our own copy `self` of `entry`'s people, of
+  // `ourPlaces`, all of them in our world (twins::StandsFor): 0 nobody, 1 its
+  // body is not here, 2 it is, 3 beside ours. `theirs*`: every NPC that may
+  // (another game's, or one we run on a body we spawned), the ones of other
+  // entries left out here.
+  static std::int32_t StandsFor(Red::DynArray<Red::EntityID> theirEntities,
+                                Red::DynArray<Red::Vector4> theirPlaces,
+                                Red::DynArray<bool> theirHere, Red::EntityID entry,
+                                Red::DynArray<Red::Vector4> ourPlaces, std::int32_t self) {
+    std::vector<twins::Body> theirs, ours;
+    std::vector<bool> here;
+    for (std::uint32_t i = 0; i < theirEntities.Size() && i < theirPlaces.Size(); ++i) {
+      if (!regions::OfEntry(theirEntities[i].hash, entry.hash))
+        continue;
+      theirs.push_back({.position = {theirPlaces[i].X, theirPlaces[i].Y, theirPlaces[i].Z},
+                        .entity = theirEntities[i].hash});
+      here.push_back(i < theirHere.Size() && theirHere[i]);
+    }
+    for (const auto &place : ourPlaces)
+      ours.push_back({.position = {place.X, place.Y, place.Z}, .entity = entry.hash});
+    if (self < 0 || static_cast<std::size_t>(self) >= ours.size())
+      return 0;
+    return static_cast<std::int32_t>(
+        twins::StandsFor(theirs, here, ours, static_cast<std::size_t>(self)));
+  }
+
   // One of our NPCs never changes owner (a quest or story NPC, a police unit).
   static void Pin(std::uint32_t npc) { Regions::Get().Answer(RegionPin{npc}); }
 
@@ -529,6 +555,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemRegions, "TandemRegions", {
   RTTI_METHOD(DeathsNear);
   RTTI_METHOD(Bodies);
   RTTI_METHOD(MatchTwins);
+  RTTI_METHOD(StandsFor);
   RTTI_METHOD(Pin);
   RTTI_METHOD(Give);
   RTTI_METHOD(Refuse);

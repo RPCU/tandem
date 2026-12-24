@@ -145,7 +145,7 @@ public class TandemLedger {
     let kept = 0;
     let i = 0;
     while i < ArraySize(this.m_keptIds) {
-      if this.m_keptIds[i] == id && this.m_keptOwn[i] != npc.GetEntityID() && IsDefined(GameInstance.FindEntityByID(this.m_game, this.m_keptOwn[i])) {
+      if this.m_keptIds[i] == id && this.m_keptOwn[i] != npc.GetEntityID() && this.StillOut(npcs, this.m_keptOwn[i]) {
         kept += 1;
       }
       if this.m_keptIds[i] == id && this.m_keptOwn[i] == npc.GetEntityID() && this.m_keptBody[i] == npc {
@@ -157,10 +157,28 @@ public class TandemLedger {
     // of three of a gang killed at its corner had a living one beside it
     // kept out for it, gone before our V's eyes once the fight was over (the
     // block, sim.md, 2026-12-24). Nor one held back already, for its twin.
+    // Nor one somebody stands in for: that one is this person, dead or alive.
+    if npcs.StoodIn(npc as NPCPuppet) {
+      return false;
+    }
     if kept + npcs.LyingOf(id) >= TandemRegions.EntryDeaths(id) || npcs.HoldsBack(npc.GetEntityID()) {
       return false;
     }
     return by == 1u || !TandemLedger.QuestNpc(npc);
+  }
+
+  // One we kept out counts for a death while it is in our world and nobody
+  // stands in for it (then it is that one's copy).
+  private func StillOut(npcs: ref<TandemNpcs>, own: EntityID) -> Bool {
+    let body = GameInstance.FindEntityByID(this.m_game, own) as NPCPuppet;
+    return IsDefined(body) && !npcs.StoodIn(body);
+  }
+
+  // One of ours kept out for a death of the session that stands
+  // (Npcs.reds ReleaseHeld).
+  public func KeepsOut(npc: ref<ScriptedPuppet>) -> Bool {
+    let i = ArrayFindFirst(this.m_keptOwn, npc.GetEntityID());
+    return i >= 0 && this.m_keptBody[i] == npc && TandemRegions.EntryDeaths(this.m_keptIds[i]) > 0;
   }
 
   // A quest's or the story's NPC (npcs::StoryNpc): the runtime mark

@@ -121,6 +121,29 @@ Admit AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnsha
   return Admit::Announce;
 }
 
+Admit AdmitPlaced(twins::Stands stands, bool unplaced, bool assumeTogether, bool covered,
+                  bool ridesUnshared, bool engaged, bool vendorBuried, float alone) {
+  if (unplaced && !assumeTogether)
+    return Admit::Wait;
+  if (covered && ridesUnshared)
+    return Admit::Rider;
+  if (vendorBuried)
+    return Admit::HoldBuried;
+  if (stands >= twins::Stands::Here)
+    return Admit::HoldTwin;
+  if (stands == twins::Stands::Coming || (covered && !engaged && alone < kStandInWait))
+    return Admit::Wait;
+  return Admit::Announce;
+}
+
+bool HoldsNow(float waited, bool seen, bool beside) {
+  return waited >= kHoldFresh && (!seen || beside || waited >= kHoldInSight);
+}
+
+bool Released(twins::Stands stands, float empty) {
+  return stands < twins::Stands::Here && empty >= kEmptyWait;
+}
+
 Ride RideOf(bool mounted, bool shared, bool held, bool keep, bool known, float waited) {
   if (!mounted || shared)
     return Ride::Free;

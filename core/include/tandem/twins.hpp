@@ -49,4 +49,15 @@ struct Pair {
 // The pairs, in the order of `theirs`.
 std::vector<Pair> Match(std::span<const Body> theirs, std::span<const Body> ours,
                         float reach = kReach);
+
+// Whether someone stands in here for one of our own copies of a community
+// entry's people (`ours`, every one of that entry in our world; `self`, which
+// of them): another game's NPC of it, or one we run on a body we spawned
+// (`theirs`), one for one (Match). `here`: which of theirs have their body in
+// our world. Coming: the session has it, its body is not here (yet, or it
+// failed: ours must go on standing there); Here: it is, somewhere; Beside:
+// within `reach` of ours.
+enum class Stands : std::uint8_t { No = 0, Coming = 1, Here = 2, Beside = 3 };
+Stands StandsFor(std::span<const Body> theirs, const std::vector<bool> &here,
+                 std::span<const Body> ours, std::size_t self, float reach = kReach);
 } // namespace tandem::twins

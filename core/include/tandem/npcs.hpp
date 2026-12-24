@@ -10,6 +10,8 @@
 // NpcNatives.reds). Times are the script's seconds (Float), distances
 // metres; floats are `float`, as the script's.
 
+#include "tandem/twins.hpp"
+
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -158,6 +160,30 @@ enum class Admit : std::uint8_t {
 // trailer's split shot, 2026-12-23). A placed one is held for its twin.
 Admit AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnshared, bool engaged,
                bool vendorBuried, bool hides, bool twin, bool seen, bool placed);
+
+// A candidate placed in the world where our world is the shared one, by who
+// stands in for it here (twins::Stands). Its place is never left empty: it is
+// held back once its stand-in's body is here (HoldTwin), waits where it
+// stands while that body is on its way (Wait), and where nobody stands in
+// for it, it is ours to share: uncovered at once, in a higher-ranked
+// player's region after kStandInWait (`alone`: how long nobody has), for
+// that player's game may not have it (the game streams its people within
+// some 85 to 95 m of its V, and a region covers 100: a guest 95 m from the
+// host had nobody at such a post, the block, sim.md, 2026-12-24).
+inline constexpr float kStandInWait = 1.5f;
+Admit AdmitPlaced(twins::Stands stands, bool unplaced, bool assumeTogether, bool covered,
+                  bool ridesUnshared, bool engaged, bool vendorBuried, float alone);
+// One waiting to be held back for `waited` s goes now: a second after our
+// game first saw it (SuppressSoon), and out of our V's sight, or into its
+// stand-in standing beside it (`beside`); in sight with none beside it,
+// after kHoldInSight.
+inline constexpr float kHoldFresh = 1.0f;
+inline constexpr float kHoldInSight = 20.0f;
+bool HoldsNow(float waited, bool seen, bool beside);
+// One of ours held back comes back: its stand-in's body has not been here
+// for `empty` s (it went, it never came).
+inline constexpr float kEmptyWait = 1.0f;
+bool Released(twins::Stands stands, float empty);
 
 // Seated in a vehicle (traffic.md, "Occupants"), an NPC of ours is shared
 // together with that vehicle: its seat (NpcSeat) names a vehicle the others

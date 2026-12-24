@@ -26,7 +26,7 @@ std::vector<Pair> Match(std::span<const Body> theirs, std::span<const Body> ours
     // Named: its twin is one of that entry, or none (never a neighbour).
     matched[t] = true;
     for (std::size_t o = 0; o < ours.size(); ++o)
-      if (regions::OfEntry(theirs[t].entity, ours[o].entity))
+      if (regions::SameEntry(theirs[t].entity, ours[o].entity))
         named.push_back({regions::Distance(theirs[t].position, ours[o].position), t, o});
   }
   std::ranges::sort(named, nearestFirst);
@@ -63,5 +63,19 @@ std::vector<Pair> Match(std::span<const Body> theirs, std::span<const Body> ours
   }
   std::ranges::sort(pairs, {}, &Pair::theirs);
   return pairs;
+}
+
+Stands StandsFor(std::span<const Body> theirs, const std::vector<bool> &here,
+                 std::span<const Body> ours, std::size_t self, float reach) {
+  for (const auto &pair : Match(theirs, ours, reach)) {
+    if (pair.ours != self)
+      continue;
+    if (pair.theirs >= here.size() || !here[pair.theirs])
+      return Stands::Coming;
+    return regions::Distance(theirs[pair.theirs].position, ours[self].position) < reach
+               ? Stands::Beside
+               : Stands::Here;
+  }
+  return Stands::No;
 }
 } // namespace tandem::twins

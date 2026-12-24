@@ -49,6 +49,13 @@ public native class TandemNpcRules extends IScriptable {
   public static native func ShareKind(candidate: Bool, ours: Bool, dead: Bool, keeps: Bool) -> Int32
   public static native func Shares(distances: array<Float>, kinds: array<Int32>, budget: Int32, others: array<Float>) -> array<Int32>
   public static native func CountOf(values: array<Int32>, value: Int32) -> Int32
+  // Those of one placed in the world (npcs::AdmitPlaced; `stands`:
+  // TandemRegions.StandsFor; `alone`: how long nobody has stood in for it);
+  // whether one waiting to be held back goes now; whether one held back
+  // comes back, its stand-in's body not here for `empty` s.
+  public static native func AdmitPlaced(stands: Int32, unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, alone: Float) -> Int32
+  public static native func HoldsNow(waited: Float, seen: Bool, beside: Bool) -> Bool
+  public static native func Released(stands: Int32, empty: Float) -> Bool
   public static native func AdmitNew(unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, hides: Bool, twin: Bool, seen: Bool, placed: Bool) -> Int32
   // Seated in a vehicle (npcs::RideOf): 0 as any other, 1 a rider of one
   // we hold back, 2 waits for its vehicle, 3 leaves the shared world.

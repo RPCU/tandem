@@ -27,6 +27,10 @@ struct TandemNpcQuiet {
 };
 static_assert(alignof(TandemNpcQuiet) <= 8, "the script VM aligns struct locals to 8");
 
+twins::Stands StandsOf(std::int32_t stands) {
+  return static_cast<twins::Stands>(std::clamp(stands, 0, 3));
+}
+
 // A timer (npcs::Since): since when (0: not so), and whether it ran out.
 struct TandemNpcSince {
   float since{};
@@ -109,6 +113,21 @@ struct TandemNpcRules : Red::IScriptable {
     return static_cast<std::int32_t>(npcs::AdmitNew(unplaced, assumeTogether, covered,
                                                     ridesUnshared, engaged, vendorBuried, hides,
                                                     twin, seen, placed));
+  }
+  // The same answers, for one placed in the world, by who stands in for it
+  // here (`stands`: TandemRegions.StandsFor).
+  static std::int32_t AdmitPlaced(std::int32_t stands, bool unplaced, bool assumeTogether,
+                                  bool covered, bool ridesUnshared, bool engaged, bool vendorBuried,
+                                  float alone) {
+    return static_cast<std::int32_t>(npcs::AdmitPlaced(StandsOf(stands), unplaced, assumeTogether,
+                                                       covered, ridesUnshared, engaged,
+                                                       vendorBuried, alone));
+  }
+  static bool HoldsNow(float waited, bool seen, bool beside) {
+    return npcs::HoldsNow(waited, seen, beside);
+  }
+  static bool Released(std::int32_t stands, float empty) {
+    return npcs::Released(StandsOf(stands), empty);
   }
   // 0 free, 1 rider, 2 waits for its vehicle, 3 leaves the shared world.
   static std::int32_t RideOf(bool mounted, bool shared, bool held, bool keep, bool known,
@@ -355,6 +374,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(Shares);
   RTTI_METHOD(CountOf);
   RTTI_METHOD(AdmitNew);
+  RTTI_METHOD(AdmitPlaced);
+  RTTI_METHOD(HoldsNow);
+  RTTI_METHOD(Released);
   RTTI_METHOD(RideOf);
   RTTI_METHOD(Listed);
   RTTI_METHOD(Reborn);
