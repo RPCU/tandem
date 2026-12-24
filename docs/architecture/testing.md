@@ -340,6 +340,19 @@ breakable (`glass find`), and `break_prop` (`props-break-host`) breaks what it
 finds with a body (`props breakables`) until a part physics moves falls (`props parts`): devices.md,
 "Glass and breakable scenery"; props.md.
 
+**Ground.** `tools/spots.py` (`task scenarios:check`, CI) fails on a spot
+of `fixtures.txt`, `placed.txt`, a scenario's or a shot's own coordinates,
+or a shot's `offset NAME AHEAD RIGHT`, that has no ground in
+`tools/spots-ground.tsv`. A new spot: `task re:ground -- spots` reads the
+missing ones from the archives (research `re.md` §13.470) and rewrites the
+table; `task re:ground -- at X Y Z` answers for one. `offset`, and `x + 40`
+at a fixture's height, assume level ground: 40 m behind
+`kabuki-east-road` there is none. On purpose in the air: `# no ground:
+<why>` on the line or above it; ground our reader misses where a log shows V
+standing: `# stands: <the log>`. "ok" is ground at that height, not that V
+cannot fall: an entity's collision (a lift, a door) and ground streamed in
+late (`players.md`) are not in it.
+
 <!-- prettier-ignore -->
 | Fixture | X Y Z yaw | Source | Expected there | Scenarios |
 | --- | --- | --- | --- | --- |
@@ -381,13 +394,13 @@ finds with a body (`props breakables`) until a part physics moves falls (`props 
 | `melee-out` | -1389.72 1298.91 119.09 28 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 56.8 m from `ws_wat_lch_melee_01` (-1430.22 1338.70 119.08), H10's floor | outside the melee trainer's 50 m, inside his loading entity's 100 m; `melee-in` 10.3 m on | `pair-listen-vendor` (`MELEE_OUT`) |
 | `melee-in` | -1394.59 1307.97 119.08 28 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 47.1 m from it | inside his 50 m | `pair-listen-vendor` (`MELEE_IN`) |
 | `melee-out-2` | -1402.11 1293.98 119.08 -14 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 52.8 m from it | outside; `melee-in-2` 9.8 m on | `pair-listen-vendor` |
-| `melee-in-2` | -1399.74 1303.52 119.07 -14 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 46.5 m from it | inside | `pair-listen-vendor` |
+| `melee-in-2` | -1399.00 1303.00 119.08 -14 | 0.9 m beside a 2.51 AI spot (-1399.74 1303.52, `tools/archive/sectors.py`) that has no floor under it in the collision, on any storey; 47 m from it | inside | `pair-listen-vendor` |
 | `h11-basement` | -1390.79 1963.74 -25.02 0 | journal `#lch_01_tr_main_computer_room_001` (gig "Catch a Tyger's Toe"); walkthroughs (Fandom, Fextralife, GameClubz) | Tyger Claws server room, floor -05: 2–4 cameras, a laptop with network access, the lift; hostile unless the gig is done | `breach-guest`, `breach-host`, `comms-network`, `devices-camera`, `devices-camera-friendly` |
 | `arasaka-park` | -209.26 -1454.22 7.60 0 | journal `#q112_mp_truck_drive_inside` ("Drive into Arasaka Industrial Park"); players' reports (perimeter turrets, cameras; hostile, empty after "Gimme Danger") | a turret 33 m off, the police's and off (2026-11-21): enough for the hands scenarios; `turret-host` and `turret-guest` need a sentry within 200 m, not seen yet | `turret-guest`, `turret-hands`, `turret-hands-busy`, `turret-host` |
 | `drake-ave` | -1608.11 1772.70 18.38 0 | `wat_lch_dataterm_02` (tracker) | an avenue with traffic for police pursuit points (the test field found 0); its turret, 27 m off, is the police's | `police-host-cars`, `police-spare-host`, `turret-friendly` |
 | `niwaki-plaza` | -230.49 306.01 29.55 0 | `wbr_hil_dataterm_01`, Gold Niwaki Plaza (tracker) | a plaza, not open ground: a double bench 2 to 4 m north-east of the marker (its sit spots in the sectors), a vendor stall 8 m north | `parity-reach`, `pair-vendors-apart` (our V, `HOST_AT`: 690 m or more from each shop) |
 | `dogtown` | -1811.40 -2326.70 40.50 0 | journal `#mq304_mp_wait_wake_spot` (Phantom Liberty, "Wait for the wake": the plaza by Golden Pacific, Dogtown) | inside Dogtown, at street level (untried: `strand where` says) | `strand-dogtown`, `pair-remote-nest` (`SPOT_FROM`) |
-| `clouds-locker` | -634.33 807.22 129.74 0 | journal `#mq007_mp_q105_locker` ("Machine Gun", the Clouds locker; Clouds' reception `#q105_mp_dollhouse_reception` 7.9 m off) | Clouds' weapons check, Jig-Jig Street (untried: `find_spot locker` from here, then its 16 nearest pins) | `hostworld-locker` (`SPOT_FROM`) |
+| `clouds-locker` | -634.33 807.22 128.25 0 | journal `#mq007_mp_q105_locker` ("Machine Gun", the Clouds locker; the pin's z 129.74, the floor read from the collision; Clouds' reception `#q105_mp_dollhouse_reception` 7.9 m off) | Clouds' weapons check, Jig-Jig Street (untried: `find_spot locker` from here, then its 16 nearest pins) | `hostworld-locker` (`SPOT_FROM`) |
 
 Sources: the journal's quest map pins (`journal-quest-data.json`, the RED
 modding wiki's export, as `engine/revive.md` §13.110); the fast-travel

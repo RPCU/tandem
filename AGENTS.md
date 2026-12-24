@@ -76,6 +76,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task package`                     | the release zip and its symbols zip (`build/package/`)       |
 | `task release:check`               | a built release zip: layout, files, versions, symbols        |
 | `task ccache:stats`                | this machine's compiler cache: size, hits (`:clear` empties) |
+| `task re:ground -- …`              | ground under a spot, from the game's collision (opt-in Wine) |
 | `task re:sectors -- …`             | placed nodes in the game's sectors (opt-in Wine: tools/re)   |
 | `task patch:diff -- OLD NEW`       | what a game patch changed for tandem: checks, hashes, RTTI   |
 

@@ -943,3 +943,42 @@ ToHash` with bit 0 of its parameter flags set (frame +0x60, a bitmask:
   refuses it, as redscript 1.0's INVALID_TEMP_USE does). The NPC share's
   look-up admitted every NPC as new on every round with it (share-even,
   2026-12-23).
+
+### 13.470 The world's collision, read from the archives (2026-12-24, 2.51 files; `tools/archive/ground.py`)
+
+- **Where.** A streaming sector's own collision is in its
+  `worldCookedCollisionNode`; the world's shapes are in one
+  `physicsGeometryCache`,
+  `base\worlds\03_night_city\sectors\_generated\collisions\03_night_city.geometry_cache`
+  (named by the `.streamingworld`; 495 buffers, 542 sectors, 146403 shapes:
+  128114 triangle meshes, 18289 hulls). [2.51-offline]
+- **The node.** After its properties: a packed size, then 48 bytes a group:
+  extents (Vector4), the geometry sector's hash (u64), the group's offset in
+  `compiledData` (u32), counts (u16 each) of actors, shapes, positions,
+  rotations, scales, materials, presets, shape indices, material indices,
+  then lod and version. The group, in that order: actors (48 bytes:
+  `WorldTransform`, first shape index, shape count, scale index as u16,
+  0xffff for none), shapes (32: a key of 12 bytes and its kind, or a box's
+  half extents; first material, material count, position, rotation as u16,
+  preset as u8), positions (12), rotations (16), scales (12), materials
+  and presets (the name's FNV-1a 64), shape indices (u32), material indices
+  (u8). Kinds: `physicsShapeType`. [2.51-offline]
+- **The cache.** `sectorEntries` (sector hash, first entry, count) into
+  `sectorGeometries` (keys) and `sectorCacheEntries` (offset, size) of the
+  sector's buffer (`bufferTableSectors`). A shape is PhysX's own cooked
+  form: `NXS MESH` version 15 (flags 4: 8-bit indices, 8: 16-bit),
+  `NXS CVXM` version 13. [2.51-offline]
+- **Terrain.** `worldTerrainCollisionNode`: a cooked height field (`NXS
+HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
+  along world Y, columns along world X by its `actorTransform`. [2.51-offline]
+- **Which presets hold V.** Taken by name: World Static, World Dynamic,
+  Simple Environment Collision, Player Blocker and the like; Complex
+  Environment Collision is taken as for shots. [inferred]
+- **Against the game.** The 910 `teleport: settled at` lines of our logs, 122
+  places: ground within 1 m at 109, within 3 cm at 78, 10 cm at 90. The 13
+  others: 5 in H11's lift shaft 1 on terrain at (-878, 1880, 26.4)
+  steeper than the reader then took for ground (normal z 0.63); 3 a V falling or fallen; 4 some metres from the test
+  field, 1 to 2 m over the ground. A ceiling or a wall read close is no proof of
+  one: vik-garage reads a surface 1.13 m up, V settled there 15 times.
+  [2.5-verified] for the heights
+- Not in it: entities' collision, and when the ground is streamed in.
