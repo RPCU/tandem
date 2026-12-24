@@ -486,7 +486,9 @@ again`): out and in. The driver of the car our V rides in too: its empty
   early target, a re-entry put a car that had rolled on 4.16 m back for two
   frames, take 92), and sheds that frame
   over `moves::kCatchUpS` (1 s, smoothstep: `moves::CatchUp`; 3.6 m/s² at
-  most at 18 m/s and 30 fps); a hand-back (a frame declined after one moved
+  most at 18 m/s and 30 fps); over frames in which neither moved the car (a
+  pause menu: 311, 2026-12-24) the early move goes on, no takeover
+  (`moves::LastSent::Continues`); a hand-back (a frame declined after one moved
   early: getting out, the driver leaving, a refusal) stands one frame and
   is logged (`ride early: engine frame N: WHY: the car handed back to
 MoveBody`, the first 10 at info) and counted (`taken over`, `handed

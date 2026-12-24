@@ -93,6 +93,7 @@ float CatchUp::Lag(bool continued, float step) {
 
 void LastSent::Early(std::uint64_t car, const float p[3], const float r[4]) {
   hash = car;
+  early = true;
   std::copy(p, p + 3, at);
   std::copy(r, r + 4, q);
 }
@@ -101,6 +102,7 @@ bool LastSent::Script(std::uint64_t car, std::uint64_t asked, const float p[3], 
   if (car == 0 || (car != asked && car != hash))
     return false;
   Early(car, p, r);
+  early = false;
   return true;
 }
 } // namespace tandem::moves
