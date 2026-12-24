@@ -716,7 +716,8 @@ with() {
     run mv -T -- "$inst/without-tandem/$part" "$inst/game/$part"
   done
   # Empty folders only: anything else left is a part not put back.
-  [ "$dry" = 1 ] || find "$inst/without-tandem" -depth -type d -empty -delete
+  [ "$dry" = 0 ] || return 0
+  find "$inst/without-tandem" -depth -type d -empty -delete
   ! aside || die "$name: something is left in $inst/without-tandem: look before going on"
   note "$name: tandem put back"
 }

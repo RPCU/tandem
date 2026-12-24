@@ -57,7 +57,7 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task refs:check`                  | script calls of ours and our TweakDB records exist           |
 | `task names:check`                 | record names table, none compared; mock/sim records 2.50's   |
 | `task scenarios:check`             | scenarios name real peer flags, commands, helpers, log lines |
-| `task tools:test` | the test tools on folders that answer as games do |
+| `task tools:test`                  | the test tools on folders that answer as games do            |
 | `task degraded:check`              | degradation ids: catalogue, texts EN + FR, doc rows, uses    |
 | `task exceptions:check`            | story exception file: lines, sections, entries resolve       |
 | `task coverage:check`              | coverage map: rows name real scenarios, regression marks     |

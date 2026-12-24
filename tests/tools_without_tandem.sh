@@ -26,6 +26,8 @@ tool without z >/dev/null 2>&1
 out=$(tool start z 2>&1) && bad "started without tandem unasked"
 [[ $out == *"not put back"* ]] || bad "start's refusal says: $out"
 ! tool role z host >/dev/null 2>&1 || bad "a role written with tandem out"
+tool -n with z >/dev/null 2>&1 || bad "a dry run says it failed"
+[ -d "$at/without-tandem/r6/scripts/tandem" ] || bad "a dry run moved something"
 # A deploy came meanwhile: the instance's own comes back, the other kept.
 mkdir -p "$at/game/r6/scripts/tandem" && touch "$at/game/r6/scripts/tandem/New.reds"
 tool with z >/dev/null 2>&1
