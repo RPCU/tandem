@@ -127,7 +127,12 @@ mkdir -p "$out"
 arm_look mantis Items.MantisBlades Cyb_MantisBlades holstered_mantis
 arm_look gorilla Items.StrongArms Cyb_StrongArms holstered_strong
 arm_look monowire Items.NanoWires Cyb_NanoWires holstered_nanowire
+# (Both immortal for it: let go wrongly it fires, at our V 2.5 m in front.)
+cmd god on
+pcmd god on
 arm_look launcher Items.ProjectileLauncher Cyb_Launcher holstered_launcher
+cmd god off
+pcmd god off
 if [ ${#missed[@]} -gt 0 ]; then
   fail "the arms' looks: ${#missed[@]} line(s) never said ($(printf '%s; ' "${missed[@]}")); the pictures are in $out"
 fi
