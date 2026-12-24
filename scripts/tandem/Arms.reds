@@ -197,6 +197,22 @@ public abstract class TandemArms {
     }
   }
 
+  // Its mantis blades out: their own graph keeps them folded on a partner's
+  // copy though told (Unfold; pair-arms 13:10, 2026-12-24), so the plugin
+  // puts their bones out as that graph hands its pose over (core's
+  // blades::Unfold). Looked for on the body, where the engine puts the
+  // item's components, then on the item; again at each look.
+  private static func Blades(puppet: ref<TandemPuppet>, body: ref<GameObject>, drawn: TweakDBID) -> Void {
+    if puppet.armsSeen < 1 || TandemArms.Reach(body) < 0.0 {
+      return;
+    }
+    let item = GameInstance.GetTransactionSystem(body.GetGame()).GetItemInSlot(body, t"AttachmentSlots.WeaponRight");
+    puppet.armsBlades = TandemNative.PoseBlades(puppet.player, body) || TandemNative.PoseBlades(puppet.player, item);
+    if !puppet.armsBlades && puppet.armsSeen == 3 {
+      TandemDegraded.Fallback("arms look", s"player \(puppet.player): the blades of its \(TandemNames.Of(drawn)) were not found: they stay folded");
+    }
+  }
+
   // The item in its hand is told it is out, as our V's own is by its state
   // machine (HandleWeaponEquip, final.reds): its own graph starts in "Equip"
   // and stays on that clip's first frame without a duration, the blades
@@ -243,6 +259,10 @@ public abstract class TandemArms {
       puppet.armsSeen = 0;
       puppet.armsCheckAt = 0.0;
       puppet.armsMissing = false;
+      if puppet.armsBlades {
+        puppet.armsBlades = false;
+        TandemNative.PoseBlades(puppet.player, null);
+      }
     }
     if !TDBID.IsValid(drawn) || system.Now() < puppet.armsCheckAt {
       return;
@@ -251,6 +271,7 @@ public abstract class TandemArms {
     let need = TandemArms.HandsOf(drawn);
     puppet.armsSeen = TandemArms.Looks(puppet.armsSeen, hands, need);
     TandemArms.Tell(puppet, body, drawn);
+    TandemArms.Blades(puppet, body, drawn);
     if puppet.armsSeen < 2 {
       puppet.armsCheckAt = system.Now() + 0.25;
     }

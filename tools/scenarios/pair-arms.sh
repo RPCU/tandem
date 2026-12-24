@@ -102,6 +102,11 @@ arm_look() {
     # button Alt, r6/config/inputUserMappings.xml; the pilot binds neither.)
     pgame pilot run tools/pilot/routines/launcher.pilot --keys rb=mouse2,y=alt >"$out/pilot-partner-launcher.log" 2>&1 &
     holding=$!
+    # The held button alone drew nothing with every round there (13:11,
+    # 2026-12-24; it pings too): asked for as the game's own script does, the
+    # button down by then.
+    pause 3 # settle: the pilot has nudged the view and holds the button; its log says so on the game machine
+    pcmd test arms launcher draw
   fi
   # Hidden at once, or (the body not dressed yet then) when looked at again.
   look_says ours "arms: player [0-9]+'s own arms hidden(, $record drawn in its hand| again): [0-9]+ parts" "$([ -n "$holding" ] && echo 8 || echo 30)" || true

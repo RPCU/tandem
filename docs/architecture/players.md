@@ -291,7 +291,11 @@ body's own list of components, named as its own are. The puppet's own arms
    seen or the hand holds something else (`TandemArms.Drive`,
    `puppets::ArmsStep`); no hands of the item's in 5 s: its own stay
    (fallback `arms look`). The item is told it is out
-   (`TandemArms.Unfold`), which unfolds the mantis blades (not yet run). Until 2026-12-24 the item's were switched off with
+   (`TandemArms.Unfold`), which is not enough for the mantis blades: their own
+   graph keeps them folded on a puppet (`pair-arms` 13:10), so the plugin puts
+   their bones where the rig's reference pose has them, out, as that graph
+   hands its pose over (`blades::Unfold`, `HoldBladesOut`; an arm the graph
+   plays out is left; not yet run). Until 2026-12-24 the item's were switched off with
    its own: empty sleeves (`pair-arms`, 10:27). Photo mode takes V's holstered
    arms off the same way, once the cyberware's show
    (`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`). Lines:
