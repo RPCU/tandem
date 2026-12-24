@@ -101,6 +101,8 @@ constexpr Info kCatalogue[] = {
     {"look not received", Degraded, Fallback,
      "a player sent no look: a stand-in body (the mock player's case)"},
     {"stand-in look", Degraded, Fallback, "a player's look could not be put on: a stand-in body"},
+    {"clothes late", Degraded, Fallback,
+     "a player's clothes were not on its new body in time: shown without some of them"},
     {"arms look", Degraded, Fallback,
      "our V's arm cyberware has no third-person arms here: the plain arms sent"},
     {"johnny look", Degraded, Fallback,

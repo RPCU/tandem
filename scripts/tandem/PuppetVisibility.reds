@@ -3,7 +3,9 @@
 // other worlds). Reasons: n"private" (our private scene, Story.reds),
 // n"elsewhere" (another world, ours or theirs, Elsewhere.reds), n"noseat"
 // (no free seat in a car here, System.reds), n"nolook" (no body look yet:
-// clothes alone are never shown, System.reds StandIn).
+// clothes alone are never shown, System.reds StandIn), n"undressed" (its look
+// put on, its clothes on their way: Dressing.reds; its player is there, so
+// that one alone counts as hidden for nothing but the body: IsHidden).
 //
 // The first reason hides the puppet: `fade` seconds later its meshes and
 // what it wears and holds are hidden (IVisualComponent.TemporaryHide,
@@ -123,10 +125,12 @@ public class TandemVisibility {
     }
   }
 
-  // Hidden for any reason, or for this one.
+  // Hidden for any reason but its clothes on their way: that body is there,
+  // for a second or so not drawn, its name, its marker and its sounds with it.
   public static func IsHidden(game: GameInstance, player: Uint32) -> Bool {
     let visibility = TandemVisibility.Get(game);
-    return IsDefined(visibility) && IsDefined(visibility.Find(player));
+    let hidden = IsDefined(visibility) ? visibility.Find(player) : null;
+    return IsDefined(hidden) && (ArraySize(hidden.reasons) > 1 || !ArrayContains(hidden.reasons, n"undressed"));
   }
 
   // Hidden because its body is not where its V stands: another world

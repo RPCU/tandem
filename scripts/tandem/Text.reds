@@ -520,6 +520,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-look-not-received", "a player sent no look: a stand-in body");
     this.Text("Tandem-Degraded-Id-arms-look", "your arm cyberware has no third-person arms here: plain arms shown to the others");
     this.Text("Tandem-Degraded-Id-stand-in-look", "a player's look could not be applied: a stand-in body");
+    this.Text("Tandem-Degraded-Id-clothes-late", "a player's clothes came late: seen without some of them for a moment");
     this.Text("Tandem-Degraded-Id-johnny-look", "a player playing as Johnny shows their V");
     this.Text("Tandem-Degraded-Id-partner-call", "a partner's call on the phone as an NPC's (their request is a notice only)");
     this.Text("Tandem-Degraded-Id-wanted-stars", "a wanted partner's stars in the game's own art (shown as a number)");
@@ -1385,6 +1386,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-look-not-received", "un joueur n'a envoyé aucune apparence : corps de substitution");
     this.Text("Tandem-Degraded-Id-arms-look", "votre matériel cybernétique de bras n'a pas de bras à la troisième personne ici : bras ordinaires montrés aux autres");
     this.Text("Tandem-Degraded-Id-stand-in-look", "l'apparence d'un joueur n'a pas pu être appliquée : corps de substitution");
+    this.Text("Tandem-Degraded-Id-clothes-late", "les vêtements d'un joueur ont tardé : vu un moment sans certains d'entre eux");
     this.Text("Tandem-Degraded-Id-johnny-look", "un joueur qui joue Johnny montre son V");
     this.Text("Tandem-Degraded-Id-partner-call", "l'appel d'un partenaire au téléphone comme celui d'un PNJ (sa demande n'est qu'un avis)");
     this.Text("Tandem-Degraded-Id-wanted-stars", "les étoiles d'un partenaire recherché dans le style du jeu (affichées en chiffre)");

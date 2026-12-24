@@ -64,6 +64,7 @@ public class TandemTestReset {
     this.m_tries = 0;
     system.m_clothesWatch = null;
     TandemWheels.HoldBodies(0.0);
+    system.m_dressWatch = null;
     ArrayClear(this.m_left);
     TandemNative.Log("test reset: start");
     if this.Dead() {
@@ -92,6 +93,7 @@ public class TandemTestReset {
     this.m_tries = 0;
     system.m_clothesWatch = null;
     TandemWheels.HoldBodies(0.0);
+    system.m_dressWatch = null;
     ArrayClear(this.m_left);
     if this.Dead() {
       return;

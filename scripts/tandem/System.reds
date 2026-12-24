@@ -21,6 +21,11 @@ public class TandemPuppet {
   // a copy it let fall.
   public let given: array<ItemID>;
   public let lookRetryAt: Float;
+  // Hidden while its clothes come (Dressing.reds), since that time of the
+  // world; and whether it was built in place of another body of its player.
+  public let undressed: Bool;
+  public let undressedAt: Float;
+  public let again: Bool;
   // The looks received for this player that the puppet wears (0: ours, as a
   // stand-in), and the clothes it was given.
   public let appearanceChanges: Int32;
@@ -345,6 +350,7 @@ public class TandemSystem extends ScriptableSystem {
   private let m_testReset: ref<TandemTestReset>;
   // (test) What a partner's puppet wears, watched (OutfitTest.reds).
   public let m_clothesWatch: ref<TandemClothesWatch>;
+  public let m_dressWatch: ref<TandemDressWatch>;
   // Our teleports held while the ground streams in (Landing.reds).
   private let m_landing: ref<TandemLanding>;
   // The test pilot (Pilot.reds): our V played by tools/pilot.
@@ -2141,6 +2147,9 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_clothesWatch) {
       this.m_clothesWatch.Tick(this.Now());
     }
+    if IsDefined(this.m_dressWatch) {
+      this.m_dressWatch.Tick(this);
+    }
     TandemNative.PerfMark(26);
     this.Landing().CheckFall(this.GetGameInstance(), this.Now());
     if IsDefined(this.m_probe) {
@@ -3511,8 +3520,12 @@ public class TandemSystem extends ScriptableSystem {
         old.car = none;
       }
     }
+    let before = ArraySize(this.m_puppets);
     this.RemovePuppet(player);
+    let again = ArraySize(this.m_puppets) < before;
     let game = this.GetGameInstance();
+    // So did the wait for its clothes (Dressing.reds).
+    TandemVisibility.Show(game, player, n"undressed", 0.0);
     // An arrival's hide belonged to the old body (its fade-in time with it).
     TandemVisibility.Show(game, player, n"arrival", 0.0);
     // So did its wait for a pose of the seat (TandemSeats.HideLate): the new
@@ -3568,6 +3581,7 @@ public class TandemSystem extends ScriptableSystem {
     // parked, TandemSeats.Reseat.)
     puppet.car = keptCar;
     puppet.carRecord = keptRecord;
+    puppet.again = again;
     puppet.carOurs = GameInstance.GetDynamicEntitySystem().IsManaged(keptCar);
     if EntityID.IsDefined(keptCar) {
       TandemNative.Log(s"player \(player): the new body keeps the copy of their car");
@@ -3754,6 +3768,7 @@ public class TandemSystem extends ScriptableSystem {
     if Equals(localMale, puppet.body == 2) {
       puppet.worn = TandemOutfit.Shown(GetPlayer(game));
       let on = TandemOutfit.WearPreview(entity as GameObject, puppet.worn);
+      TandemDressing.Begin(this, puppet, false);
       TandemNative.Log(s"player \(puppet.player): no look received, wearing our clothes (\(on))");
     }
   }
@@ -4204,6 +4219,7 @@ public class TandemSystem extends ScriptableSystem {
         if puppet.player == shot.player {
           let entity = entities.GetEntity(puppet.id) as GameObject;
           if IsDefined(entity) {
+            TandemDressing.Needed(this, shot.player);
             TandemWeapons.Fire(entity, shot.left, shot.effect);
             if IsDefined(this.m_presence) {
               this.m_presence.Fired(shot.player, entity, shot.left, shot.effect, EngineTime.ToFloat(GameInstance.GetEngineTime(this.GetGameInstance())));
@@ -4241,6 +4257,7 @@ public class TandemSystem extends ScriptableSystem {
       }
       return;
     }
+    let had = puppet.bodyOn;
     let keys = TandemNative.ApplyRemoteLook(entity, puppet.player);
     if keys == -2 {
       // Another look than the one this body wears (their hair after a
@@ -4265,6 +4282,7 @@ public class TandemSystem extends ScriptableSystem {
       TandemOutfit.Change(entity, puppet.worn, items);
       puppet.worn = items;
     }
+    TandemDressing.Begin(this, puppet, had);
     TandemNative.Log(s"player \(puppet.player): their look (\(keys) keys scheduled, \(ArraySize(items)) clothes)");
   }
 

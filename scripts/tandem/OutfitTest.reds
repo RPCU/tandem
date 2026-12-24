@@ -8,6 +8,12 @@
 //                              filled, the longest one stood empty between
 //                              (ms), slots empty now that were not at the
 //                              watch's start: "off 1 on 1 bare 120 missing 0"
+//   test query clothes body    what of it is there to be drawn: slots filled,
+//                              clothes' parts and all parts on its body:
+//                              "slots 6 clothes 7 parts 31"
+//   test query clothes dress   from now on (partner-dressed), a log line each
+//                              time a puppet's count changes in its first 30 s,
+//                              with the parts that came
 
 public class TandemClothesWatch {
   private let m_game: GameInstance;
@@ -119,8 +125,35 @@ public class TandemClothesWatch {
     return s"\(count) twice \(twice)";
   }
 
+  // The parts on its body (its meshes' components: a garment's are parts of
+  // the body it is worn on, appearance.md).
+  public static func Parts(body: ref<GameObject>, out names: array<String>) -> String {
+    let slots = 0;
+    let clothes = 0;
+    ArrayClear(names);
+    for slot in TandemOutfit.Slots() {
+      if ItemID.IsValid(TandemWeapons.HeldItem(body, slot)) {
+        slots += 1;
+      }
+    }
+    for component in body.GetComponents() {
+      let kind = NameToString(component.GetClassName());
+      if StrContains(kind, "Mesh") {
+        ArrayPush(names, NameToString(component.GetName()));
+        if StrContains(kind, "Garment") {
+          clothes += 1;
+        }
+      }
+    }
+    return s"slots \(slots) clothes \(clothes) parts \(ArraySize(names))";
+  }
+
   // The answer to "test query clothes WHAT".
   public static func Query(system: ref<TandemSystem>, what: String) -> String {
+    if Equals(what, "dress") {
+      system.m_dressWatch = new TandemDressWatch();
+      return "watched";
+    }
     let others = system.PuppetPlayers();
     let body: ref<GameObject> = null;
     if ArraySize(others) > 0 {
@@ -134,9 +167,58 @@ public class TandemClothesWatch {
       system.m_clothesWatch.Start(body);
       return "watched";
     }
+    if Equals(what, "body") {
+      let names: array<String>;
+      return TandemClothesWatch.Parts(body, names);
+    }
     if Equals(what, "moves") {
       return IsDefined(system.m_clothesWatch) ? system.m_clothesWatch.Moves() : "not watched";
     }
     return Equals(what, "pack") ? TandemClothesWatch.Pack(body) : TandemClothesWatch.Worn(body);
+  }
+}
+
+// (test, partner-dressed) How a new puppet comes to be dressed: a line each
+// time what is on its body changes, on the game's clock and on the world's.
+public class TandemDressWatch {
+  private let m_body: EntityID;
+  private let m_since: Float;
+  private let m_worldSince: Float;
+  private let m_names: array<String>;
+  private let m_said: String;
+
+  public func Tick(system: ref<TandemSystem>) -> Void {
+    let others = system.PuppetPlayers();
+    if ArraySize(others) == 0 {
+      return;
+    }
+    let body = system.PuppetOf(others[0]);
+    if !IsDefined(body) {
+      return;
+    }
+    if body.GetEntityID() != this.m_body {
+      this.m_body = body.GetEntityID();
+      this.m_since = system.Now();
+      this.m_worldSince = system.WorldNow();
+      this.m_said = "";
+      ArrayClear(this.m_names);
+    }
+    if system.Now() - this.m_since > 30.0 {
+      return;
+    }
+    let names: array<String>;
+    let said = TandemClothesWatch.Parts(body, names);
+    if Equals(said, this.m_said) {
+      return;
+    }
+    let came = "";
+    for name in names {
+      if !ArrayContains(this.m_names, name) {
+        came += " " + name;
+      }
+    }
+    this.m_said = said;
+    this.m_names = names;
+    TandemNative.Log(s"clothes: player \(others[0])'s body \(system.Now() - this.m_since) s here (\(system.WorldNow() - this.m_worldSince) s of the world): \(said); came:\(came)");
   }
 }

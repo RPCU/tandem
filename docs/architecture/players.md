@@ -87,7 +87,12 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   `appearance.md` §13.462), so a partner's styled arms show our V's
   colours. A
   puppet is hidden for want of a look (`PuppetVisibility.reds`, reason
-  `nolook`) only while that body is built, or if it cannot be. The mock
+  `nolook`) only while that body is built, or if it cannot be. A new body
+  is hidden the same way from its look until its clothes are on it
+  (`Dressing.reds`, reason `undressed`; its name, marker and sounds stay),
+  3 s of running world at most, 1 s for a body built again
+  (`puppets::DressStep`; then shown as it is, `clothes late`), and shown at
+  once when seated, down, hit or firing. The mock
   player's random look wears a real V body: the keys of every look it hears
   are kept per body (`~/.cache/tandem/looks/{female,male}.keys`,
   `--look-keys DIR`). Hiding hides every mesh of the body and of its item
