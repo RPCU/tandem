@@ -14,6 +14,8 @@
 //   restrictions          what blocks our V's menus and phone: "BlockAllMenu
 //                         N, NoPhone N, phone view V" (stacks; the phone's
 //                         worlduiEntryVisibility, 2 forced hidden)
+//   revive note           the line a downed V reads, how long before it gets
+//                         up by itself, as it is on screen
 //   stamina               our V's stamina, percent (2 decimals)
 //   dilation              yes: time dilation is on in our game (a
 //                         Sandevistan, a deflect's bullet time), else no
@@ -199,6 +201,12 @@ public class TandemTestQuery {
       }
     } else if Equals(what, "restrictions") {
       value = TandemRevive.Restrictions(game);
+    } else if Equals(what, "revive") && Equals(arg, "note") {
+      let presence = TandemPresenceSync.Of(game);
+      let hud = IsDefined(presence) ? presence.Hud() : null;
+      if IsDefined(hud) {
+        value = hud.DownText();
+      }
     } else if Equals(what, "stamina") {
       if IsDefined(player) {
         value = FloatToStringPrec(GameInstance.GetStatPoolsSystem(game).GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Stamina, true), 2);

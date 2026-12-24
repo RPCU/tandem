@@ -1579,9 +1579,11 @@ query() {
   fail "no answer to 'test query $_asked' within 10 s"
 }
 # expect_value VALUE OP WANT: OP = or != (text), ~ (an ERE), < <= > >=
-# (numbers).
+# (numbers). An empty value is nothing to compare: two answers that never
+# came were equal.
 expect_value() {
   local ok=0
+  case $2 in = | !=) [ -n "$1" ] || fail "nothing to compare: an empty value, expected $2 '$3'" ;; esac
   case $2 in
   =) if [ "$1" = "$3" ]; then ok=1; fi ;;
   !=) if [ "$1" != "$3" ]; then ok=1; fi ;;
@@ -1629,6 +1631,7 @@ numeric() { [[ $1 =~ ^-?[0-9]+(\.[0-9]+)?$ ]]; }
 #       1 s until a line it answers since matches REGEX
 #   await_preport SECS REGEX COMMAND…           the same on the partner (pcmd)
 value_holds() {
+  case $2 in = | !=) [ -n "$1" ] || return 1 ;; esac
   case $2 in
   =) [ "$1" = "$3" ] ;;
   !=) [ "$1" != "$3" ] ;;
@@ -2750,7 +2753,9 @@ boss_fight() {
   if [ -n "${BOSS_INVULNERABLE:-}" ]; then
     expect "outcomes: ($bid struck by player $me: 0(\.0+)? of |player $me's strike on $bid deals no damage here)" 15
   else
-    expect "outcomes: ($bid struck by player $me: |player $me's strike on $bid deals no damage here)" 15
+    # (More than 0 health: a hit that took none passed. Each real one took
+    # 9 to 17 of some 14000, too little for the health in % below to show.)
+    expect "outcomes: ($bid struck by player $me: (0\\.0*[1-9]|[1-9])[0-9.]* of |player $me's strike on $bid deals no damage here)" 15
   fi
   pause 2 # settle: the three punches landed before its health is noted; no line counts them
   query after boss health
