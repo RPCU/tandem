@@ -204,10 +204,15 @@ public class TandemLeftovers {
   // Anyone in it by any account: a remote player's puppet seated (our
   // list), our V, the vehicle's own count, or a mount in any of its seats,
   // whether its body is still there or not (a stale mount: its past
-  // occupant may still be on its way out).
+  // occupant may still be on its way out); or our V driving it from afar.
   public static func Occupied(game: GameInstance, vehicle: ref<VehicleObject>) -> Bool {
     if !IsDefined(vehicle) {
       return false;
+    }
+    // Driven from afar (take control): V is not mounted, and may stand
+    // further from it than any car is kept.
+    if vehicle.IsVehicleRemoteControlled() {
+      return true;
     }
     let id = vehicle.GetEntityID();
     let system = TandemSystem.Of(game);

@@ -799,7 +799,8 @@ remove. Each goes the way the game lets a parked car it no longer needs
 go, once (`traffic::LeftoverStep`, in this order):
 
 - nobody in it by any account: a remote player's puppet seated or on its way
-  in, our V (its state machine still seated too, `TandemAboard.Anyone`), the
+  in, our V (its state machine still seated too, `TandemAboard.Anyone`, or
+  driving it from afar), the
   vehicle's own count, a mount in any of its seats, a stale one whose body
   is gone included;
 - no leaving player's body still there;

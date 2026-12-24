@@ -1179,6 +1179,27 @@ public class TandemVmTestTraffic {
     TandemVmEqualInt(TandemVmGetInt("leftoversQueued"), 0, "V's: it stays");
   }
 
+  // Our V drives it from afar (take control), its body 200 m off: it stays,
+  // and goes 5 s after V lets go of it.
+  public static func TestADroppedCarDrivenFromAfarStays() -> Void {
+    let traffic = TandemVmTestTraffic.DroppedAfterADriver(200.0);
+    let system = TandemSystem.Of(GetGameInstance());
+    let body = GameInstance.GetDynamicEntitySystem().GetEntity(EntityID.FromHash(8751ul)) as VmCar;
+    TandemVmTestTraffic.Drop(traffic);
+    system.Leftovers().Sweep(system, 106.0);
+    TandemVmEqualInt(TandemVmGetInt("leftoversQueued"), 1, "nobody at it: handed to the plugin");
+    body.vmRemote = true;
+    TandemVmAssert(!TandemLeftovers.RemoveNow(body), "V took control since: refused at the last moment");
+    system.Leftovers().Sweep(system, 120.0);
+    TandemVmEqualStr(system.Leftovers().Query("why"), "1", "driven from afar: someone at it");
+    body.vmRemote = false;
+    system.Leftovers().Sweep(system, 124.0);
+    TandemVmEqualStr(system.Leftovers().Query("why"), "3", "just let go of: not yet");
+    TandemVmEqualInt(TandemVmGetInt("leftoversQueued"), 1, "not handed again");
+    system.Leftovers().Sweep(system, 126.0);
+    TandemVmEqualInt(TandemVmGetInt("leftoversQueued"), 2, "5 s on: it goes");
+  }
+
   // The session over: still to go, and no other session's car takes it.
   public static func TestADroppedCarOutlivesNoSessionAsASpare() -> Void {
     let traffic = TandemVmTestTraffic.DroppedAfterADriver(200.0);
