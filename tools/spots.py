@@ -35,6 +35,7 @@ NUMBER = r"(-?\d{1,5}(?:\.\d+)?)"
 TRIPLE = re.compile(r"(?<![\d.\w])" + NUMBER + r"[ ,]+" + NUMBER + r"[ ,]+" + NUMBER + r"(?![\d.])")
 OFFSET = re.compile(r'\boffset "?(\$\{?\w+\}?|[a-z][\w-]*)"? (-?[\d.]+) (-?[\d.]+)')
 DEFAULT = re.compile(r"^\s*(\w+)=\"?\$\{\w+:-([a-z][\w-]*)\}", re.M)
+GAP = re.compile(r"^\s*(\w+)=\"?\$\{\w+:-(-?[\d.]+)\}", re.M)  # gap=${CALL_GAP:-18}
 SAID = re.compile(r"#\s*(no ground|stands): *(\S.*)")
 
 
@@ -69,7 +70,7 @@ def said(lines: list[str], index: int) -> tuple[str, str]:
 def in_text(text: str, where: str, named: dict):
     """The spots of a script: (name, x, y, z, where, said)."""
     lines = text.splitlines()
-    places = dict(DEFAULT.findall(text))
+    places, gaps = dict(DEFAULT.findall(text)), dict(GAP.findall(text))
     for i, line in enumerate(lines):
         if line.lstrip().startswith("#") or re.search(r"\bfor \w+ in -?\d", line):
             continue
@@ -80,7 +81,8 @@ def in_text(text: str, where: str, named: dict):
             if re.search(r"\$\w+ $", line[: m.start()]) or abs(x) + abs(y) < 150 or abs(z) > 600 or "." not in m.group(0):
                 continue
             yield "", x, y, z, f"{where}:{i + 1}", note
-        for m in OFFSET.finditer(line):
+        filled = re.sub(r'"?\$\{?(\w+)\}?"?', lambda v: gaps.get(v.group(1), v.group(0)), line)
+        for m in OFFSET.finditer(filled):
             place = m.group(1).strip("${}") if m.group(1).startswith("$") else m.group(1)
             place = places.get(place, place)
             if place in named:
@@ -138,6 +140,8 @@ def self_check():
     assert key(*optics[1:4]) == "-1042.18 2031.48 13.18", optics
     assert problems([optics], {}) and problems([optics], {key(*optics[1:4]): (None, "no ground", "")})
     assert not problems([optics], {key(*optics[1:4]): (13.17, "ok", "")})
+    call = 'place=${PLACE:-kabuki-east-road}\ngap=${CALL_GAP:-30}\npat "$(offset "$place" "$gap" 0)"\n'
+    assert [key(*c[1:4]) for c in in_text(call, "call.sh", road)] == ["-1112.18 2031.48 13.18"]
     (dive,) = in_text("# no ground: a dive\ncmd teleport -915 1879.5 336.3\n", "x", {})
     assert dive[5][0] == "no ground" and not problems([dive], {})
     assert not list(in_text('for x in -232.99 -230.49 -227.99; do\ncmd teleport "$x 301.01 29.55 0"\n', "x", {}))
