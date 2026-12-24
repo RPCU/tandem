@@ -185,6 +185,22 @@ public abstract class TandemWeapons {
     return count;
   }
 
+  // The item of that record its inventory holds, by its own id (an invalid
+  // id: none). A unique item (a weapon, a garment, a launcher round) is never
+  // found by an id made again from its record: each has its own seed
+  // (research loot.md §13.482). `preview`: the copy a garment is worn by.
+  public static func ItemOf(owner: ref<GameObject>, record: TweakDBID, opt preview: Bool) -> ItemID {
+    let items: array<wref<gameItemData>>;
+    GameInstance.GetTransactionSystem(owner.GetGame()).GetItemList(owner, items);
+    for item in items {
+      let id = item.GetID();
+      if ItemID.GetTDBID(id) == record && Equals(ItemID.HasFlag(id, gameEItemIDFlag.Preview), preview) {
+        return id;
+      }
+    }
+    return ItemID.None();
+  }
+
   // A puppet's hands, or an NPC's proxy's (`lastStays`: Discard), about to be
   // asked for `right` and `left`: what they put away before (`away`) is
   // discarded; answers what they put away now, for the next time.
