@@ -37,8 +37,8 @@ TEST_CASE("puppets: a new body is seen dressed, and never stays unseen") {
   CHECK(DressStep(false, 0.0f, false, true) == Dressed::Show); // seated, down
   CHECK(DressStep(false, 2.9f, false, false) == Dressed::Wait);
   CHECK(DressStep(false, 3.0f, false, false) == Dressed::Late);
-  CHECK(DressStep(false, 0.9f, true, false) == Dressed::Wait); // built again
-  CHECK(DressStep(false, 1.0f, true, false) == Dressed::Late);
+  CHECK(DressStep(false, 1.4f, true, false) == Dressed::Wait); // built again
+  CHECK(DressStep(false, 1.5f, true, false) == Dressed::Late);
   CHECK(DressStep(true, 9.0f, false, false) == Dressed::Show);
 }
 

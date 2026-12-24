@@ -59,7 +59,7 @@ still listed, as `unknown id` (and fails every scenario).
 | --- | --- | --- | --- | --- |
 | Session | **none**: nothing is hosted or joined | runs | runs | runs |
 | Log | error when it starts | warning when it starts | warning | warning the first time of an id, debug after |
-| This player | the Co-op page's popup and the notice `Session-CoreOff`; in a session: `Degraded-Off`, then the session is left (`Degraded-CoreEnded`) | notice `Degraded-Off` at its start and at each session's start | notice `Degraded-Chosen` | notice `Degraded-Fallback`, the first time of an id |
+| This player | the Co-op page's popup and the notice `Session-CoreOff`; in a session: `Degraded-Off`, then the session is left (`Degraded-CoreEnded`) | notice `Degraded-Off` at its start and at each session's start | notice `Degraded-Chosen` | notice `Degraded-Fallback`, the first time of an id (a passing look: none) |
 | Kept visible | the Co-op page lists only "Write a bug report" | the status panel: "Runs without: …" | "Runs without (your setting): …" | "Fell back N time(s): …" |
 | Other players | (no session) | notice `Degraded-Other` ("NAME's game runs without: …"), a status line while it holds, `Degraded-OtherBack` when it ends | the same | not told |
 | A scenario | fails | fails unless `expect_degraded ID` / `allow_fallback ID` | the same | fails unless `allow_fallback ID` |
@@ -104,7 +104,10 @@ move (chosen); fallbacks: prompt drawn x3` (a warning unless `none`; kept
   session shows what `TandemDegraded.TakeNews` queued (a state that started
   or ended, the first fallback of an id, another player's game), one
   notice at a time: entries of one kind about one game in one sentence, the
-  next 6 s later (the HUD's line shows one message). **Notices** on a bad
+  next 6 s later (the HUD's line shows one message). A passing look, over
+  before its notice would be read or worth less than it, has no notice
+  (`degraded::Notices`; the rest as any fallback: log, status panel, tests):
+  `arms look`, `clothes late`, `seat stuck`. **Notices** on a bad
   day (`degraded::Pacer`, its doctest in `tests/degraded_rules_test.cpp`):
   at most 3 such notices within 60 s; past them, everything queued is told
   once as a count (`Degraded-Many`, the entries' `many`), then nothing new
@@ -234,7 +237,7 @@ names of `engine-access.md`.
 | `trade unheld` | degraded | fallback | `Trade.reds` (`Apply`) | a commit giving items the seat did not hold for it: never by the seat's rules (`trade::Settle`, [`trade.md`](trade.md)) |
 | `look not received` | degraded | fallback | `System.reds` `StandIn` ("no look received") | a stand-in body; the mock player's case (allowed in every scenario) |
 | `stand-in look` | degraded | fallback | `System.reds` `StandIn` (a look that has no body, still no look) | a stand-in body, or hidden |
-| `clothes late` | degraded | fallback | `Dressing.reds` `Drive` (not all on 3 s of running world after a new body's look, 1 s for a body built again: `puppets::DressStep`) | the player is shown as it is, a garment missing until it comes |
+| `clothes late` | degraded | fallback | `Dressing.reds` `Drive` (not all on 3 s of running world after a new body's look, 1.5 s for a body built again: `puppets::DressStep`) | the player is shown as it is, a garment missing until it comes |
 | `arms look` | degraded | fallback | `plugin/src/engine/look.cpp` `CollectKeys` (the arms group of our V's arm cyberware, `puppets::ArmsGroup`, gives no keys); `Arms.reds` `See` (the arm cyberware in a puppet's hand shows none of its hands for 5 s) | the others see our V's plain arms, not its cyberware's, while holstered; or we see a partner's own arms while its cyberware is drawn |
 | `johnny look` | degraded | fallback | `System.reds` `SpawnPuppet` (`Character.TandemJohnny` missing from TweakDB) | the player as Johnny shows its V |
 | `partner call` | degraded | fallback | `Holocall.reds` (`PartnerContact` null: `gameJournalContact` not as measured) | a partner's link request rings as a notice and hints, not as the phone's own call (`comms.md`, "The call on screen") |

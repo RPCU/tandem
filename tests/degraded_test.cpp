@@ -164,3 +164,26 @@ TEST_CASE("degraded: the session is told the states that hold, sorted, with thei
   registry.End("looks");
   CHECK(registry.Wire().entries.size() == 2);
 }
+
+TEST_CASE("degraded: a passing look has no notice, and is registered as any other") {
+  CHECK_FALSE(degraded::Notices("clothes late"));
+  CHECK_FALSE(degraded::Notices("arms look"));
+  CHECK_FALSE(degraded::Notices("seat stuck"));
+  // What stays lesser is told; so is an id nobody knows.
+  CHECK(degraded::Notices("stand-in look"));
+  CHECK(degraded::Notices("record substituted"));
+  CHECK(degraded::Notices("some new path"));
+  // Only ever a degraded fallback: a state, or a core one, is told.
+  for (const auto id : degraded::PassingLooks())
+    if (const auto *info = degraded::Find(id)) {
+      CAPTURE(info->id);
+      CHECK(info->klass == Class::Degraded);
+      CHECK(info->kind == Kind::Fallback);
+    }
+  Registry registry;
+  CHECK(registry.Count("clothes late", "why") == 1);
+  CHECK(registry.Count("clothes late", "why") == 2);
+  REQUIRE(registry.List().size() == 1);
+  CHECK(registry.List().front().count == 2);
+  CHECK(registry.Summary() == "degraded: fallbacks: clothes late x2");
+}

@@ -22,7 +22,7 @@ Look LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt, fl
 // after `kRedressMost`, as it is then (Late: a lesser path, said).
 enum class Dressed : std::uint8_t { Wait = 0, Show = 1, Late = 2 };
 inline constexpr float kDressMost = 3.0f;
-inline constexpr float kRedressMost = 1.0f;
+inline constexpr float kRedressMost = 1.5f; // (they came just over 1 s, 2026-12-24)
 Dressed DressStep(bool clothesOn, float waited, bool again, bool needed);
 // A look asked of a body, by the hash of its keys (engine/look.cpp). The
 // engine's appearance change adds the keys it is given and removes only the

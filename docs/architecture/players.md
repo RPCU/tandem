@@ -90,7 +90,7 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   `nolook`) only while that body is built, or if it cannot be. A new body
   is hidden the same way from its look until its clothes are on it
   (`Dressing.reds`, reason `undressed`; its name, marker and sounds stay),
-  3 s of running world at most, 1 s for a body built again
+  3 s of running world at most, 1.5 s for a body built again
   (`puppets::DressStep`; then shown as it is, `clothes late`), and shown at
   once when seated, down, hit or firing. The mock
   player's random look wears a real V body: the keys of every look it hears

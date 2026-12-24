@@ -28,7 +28,8 @@ public:
   // It holds no more.
   void End(std::string_view id);
   // A fallback was taken: counted; the first of an id is a warning and
-  // queued for the player, the next ones debug lines.
+  // queued for the player (a passing look's is not: degraded::Notices), the
+  // next ones debug lines.
   void Fallback(std::string_view id, std::string_view reason);
   // The registry itself (List, CoreOff, Wire, Summary, Report).
   const degraded::Registry &Local() const { return m_local; }
