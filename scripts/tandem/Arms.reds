@@ -186,6 +186,54 @@ public abstract class TandemArms {
     return hands >= need ? before + 1 : 0;
   }
 
+  // At the first three looks that found its hands: a graph not running yet
+  // hears none of the first.
+  private static func Tell(puppet: ref<TandemPuppet>, body: ref<GameObject>, drawn: TweakDBID) -> Void {
+    if puppet.armsSeen == 1 {
+      puppet.armsReach = TandemArms.Reach(body);
+    }
+    if puppet.armsSeen >= 1 && puppet.armsSeen <= 3 {
+      TandemArms.Unfold(puppet, body, drawn);
+    }
+  }
+
+  // The item in its hand is told it is out, as our V's own is by its state
+  // machine (HandleWeaponEquip, final.reds): its own graph starts in "Equip"
+  // and stays on that clip's first frame without a duration, the blades
+  // folded in the forearms (pair-arms 11:28, 2026-12-24; research
+  // appearance.md §13.499). "ForceReady" takes it to "Ready", out.
+  private static func Unfold(puppet: ref<TandemPuppet>, body: ref<GameObject>, drawn: TweakDBID) -> Void {
+    let transactions = GameInstance.GetTransactionSystem(body.GetGame());
+    for slot in [t"AttachmentSlots.WeaponRight", t"AttachmentSlots.WeaponLeft"] {
+      let item = transactions.GetItemInSlot(body, slot);
+      if IsDefined(item) && ItemID.GetTDBID(item.GetItemID()) == drawn {
+        let handling = new AnimFeature_EquipUnequipItem();
+        handling.itemState = 2;
+        handling.itemType = TweakDBInterface.GetItemRecord(drawn).ItemType().AnimFeatureIndex();
+        handling.stateTransitionDuration = 0.5;
+        AnimationControllerComponent.ApplyFeature(item, n"rightHandItemHandling", handling);
+        AnimationControllerComponent.ApplyFeature(item, n"equipUnequipItem", handling);
+        AnimationControllerComponent.PushEvent(item, n"ForceReady");
+      }
+    }
+    TandemNative.LogDebug(s"arms: player \(puppet.player)'s \(TandemNames.Of(drawn)) told it is out (blade \(FloatToStringPrec(TandemArms.Reach(body), 2)) m from the wrist)");
+  }
+
+  // How far the left mantis blade is from the wrist, by the item's own
+  // slots on its bones (metres; -1: no such item): it moves as they unfold.
+  public static func Reach(body: ref<GameObject>) -> Float {
+    let item = GameInstance.GetTransactionSystem(body.GetGame()).GetItemInSlot(body, t"AttachmentSlots.WeaponRight");
+    let slots = IsDefined(item) ? item.FindComponentByName(n"fx_slots") as SlotComponent : null;
+    let blade: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
+    let wrist: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
+    if !IsDefined(slots) || !slots.GetSlotTransform(n"mantis_main_L", blade) || !slots.GetSlotTransform(n"L_Light6_RimHand", wrist) {
+      return -1.0;
+    }
+    let from = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(blade));
+    let to = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(wrist));
+    return Vector4.Distance(from, to);
+  }
+
   // A look at the drawn item's hands, when due (Drive); another item in its
   // hand, or none, starts over.
   private static func See(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, body: ref<GameObject>, drawn: TweakDBID) -> Void {
@@ -202,6 +250,7 @@ public abstract class TandemArms {
     let hands = TandemArms.ItemHands(body);
     let need = TandemArms.HandsOf(drawn);
     puppet.armsSeen = TandemArms.Looks(puppet.armsSeen, hands, need);
+    TandemArms.Tell(puppet, body, drawn);
     if puppet.armsSeen < 2 {
       puppet.armsCheckAt = system.Now() + 0.25;
     }
@@ -216,7 +265,8 @@ public abstract class TandemArms {
 
   // (test) `test query arms`: the first partner's puppet, what it holds and
   // what is there to see of its arms, "none" without a body: "RECORD own N
-  // hands N other N", each the parts shown; their names go to the log.
+  // hands N other N blade A B", each the parts shown (their names go to the
+  // log), and Reach as its hands came and now.
   public static func Report(system: ref<TandemSystem>) -> String {
     for player in system.PuppetPlayers() {
       let body = system.PuppetOf(player);
@@ -235,10 +285,15 @@ public abstract class TandemArms {
         }
         TandemNative.Log(s"arms: player \(player)'s parts shown:\(names)");
         let drawn = TandemArms.Drawn(body);
-        return s"\(TDBID.IsValid(drawn) ? TandemNames.Of(drawn) : "none") own \(shown[1]) hands \(shown[2]) other \(shown[3])";
+        return s"\(TDBID.IsValid(drawn) ? TandemNames.Of(drawn) : "none") own \(shown[1]) hands \(shown[2]) other \(shown[3]) blade \(FloatToStringPrec(TandemArms.ReachBefore(system, player), 2)) \(FloatToStringPrec(TandemArms.Reach(body), 2))";
       }
     }
     return "none";
+  }
+
+  private static func ReachBefore(system: ref<TandemSystem>, player: Uint32) -> Float {
+    let puppet = system.PuppetFor(player);
+    return IsDefined(puppet) ? puppet.armsReach : -1.0;
   }
 
   // The body's own arm parts (Kind 1) that are on, switched off and kept in

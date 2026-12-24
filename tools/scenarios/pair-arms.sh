@@ -61,6 +61,23 @@ arms_show() {
   note "NOT SHOWN within $secs s: $want, seen '$on_it'"
   missed+=("$arm, its arms on our screen: '$on_it', not $want")
 }
+# blades_out: the left mantis blade moved away from where it lay as the hands
+# came (`blade A B`, metres from the wrist): its meshes are on, folded in the
+# forearm, all the same (11:28, 2026-12-24).
+blades_out() {
+  local blade start=$SECONDS
+  while :; do
+    query blade arms
+    if awk '{ b = $NF; a = $(NF - 1); d = b - a; exit !(a >= 0 && b >= 0 && d * d > 0.0025) }' <<<"$blade"; then
+      echo "  ok: the blades are out: $blade"
+      return 0
+    fi
+    ((SECONDS - start < 4)) || break
+    sleep 0.3 # settle: asked again, no line says a blade has moved
+  done
+  note "NOT SHOWN: the blades stay folded, '$blade'"
+  missed+=("$arm: its blades stay folded on our screen ('$blade')")
+}
 drawn_arms=0
 # The partner's arm cyberware ARM (RECORD, item type TYPE; its holstered
 # arms group GROUP) on its puppet: drawn, then put away, a close-up each.
@@ -78,6 +95,9 @@ arm_look() {
     # Drawn only while its button is held: the pilot holds it 12 s, then
     # puts it away unfired (launcher.pilot).
     pause 3 # settle: our copy's new body standing before the launcher comes out; no line says when it is dressed
+    pcmd test arms launcher ready
+    look_says partner 'test arms: launcher filled \([0-9]+ round\(s\) before\), on the button Items.ProjectileLauncher, 0 choice hub' 5 || true
+    pause 1 # settle: the rounds filled a tick later; no line says it
     # (On keys: the gadget button is the middle mouse button, the weapon
     # button Alt, r6/config/inputUserMappings.xml; the pilot binds neither.)
     pgame pilot run tools/pilot/routines/launcher.pilot --keys rb=mouse2,y=alt >"$out/pilot-partner-launcher.log" 2>&1 &
@@ -89,6 +109,7 @@ arm_look() {
   # Hands to see, the item's, and none of its own under them; then the
   # occasion: the arm was in its hand.
   arms_show "^$record own 0 hands [1-9]" 4
+  [ "$arm" != mantis ] || blades_out
   query in_hand arms
   # shellcheck disable=SC2154 # (set by query)
   [[ $in_hand != "$record "* ]] || drawn_arms=$((drawn_arms + 1))
@@ -99,7 +120,7 @@ arm_look() {
   pcmd test arms holster
   look_says ours "arms: player [0-9]+'s own arms shown again: " 15 || true
   pause 2 # settle: the holster's animation done before the picture; no line says when
-  arms_show '^none own [1-9][0-9]* hands 0 other 0$' 4
+  arms_show '^none own [1-9][0-9]* hands 0 other 0 ' 4
   closeup "pair-arms-$arm-holstered"
 }
 strikes=0
