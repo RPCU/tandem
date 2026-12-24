@@ -1250,8 +1250,13 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   const auto *letGo = std::get_if<p::NpcGone>(&message);
   const auto *freed = std::get_if<p::NpcHold>(&message);
   const auto heldBy = freed ? m_holds.find(freed->npc) : m_holds.end();
-  const bool leaverFreed = freed && freed->player == p::kNoPlayer && heldBy != m_holds.end() &&
-                           heldBy->second.player != m_self;
+  // (Our own word that it is over, the NPC dead, crosses the host's: sim-fuzz
+  // --mix, seed 95280.)
+  const auto heldUntil = freed ? m_heldUntilUs.find(freed->npc) : m_heldUntilUs.end();
+  const bool leaverFreed =
+      freed && freed->player == p::kNoPlayer &&
+      ((heldBy != m_holds.end() && heldBy->second.player != m_self) ||
+       (heldUntil != m_heldUntilUs.end() && m_nowUs - heldUntil->second < LagUs()));
   if (p::ChannelOf(message) != p::Channel::State && !(letGo && letGo->reason == p::kGoneAway) &&
       !leaverFreed)
     for (const auto npc : OwnedBy(message))
@@ -1923,7 +1928,12 @@ void Referee::CheckNpcStriker(p::PlayerId striker, std::uint16_t by, p::NpcId at
                               std::uint64_t source, p::NpcId npc) {
   if (striker == p::kNoPlayer)
     return;
-  if ((by & p::kStrikeByNpc) && attacker != 0 && m_npcs.contains(attacker)) {
+  // (A guest, of an NPC it is shown: one gone from its view may change hands
+  // without a word to it. sim-fuzz --mix, seed 90762: handed to the striker
+  // by a player linked with us, the striker not.)
+  const auto known = m_npcs.find(attacker);
+  if ((by & p::kStrikeByNpc) && attacker != 0 && known != m_npcs.end() &&
+      (m_host || known->second.live)) {
     if (OwnerOf(attacker) != striker && regions::Announcer(attacker) != striker &&
         !NpcRanBy(attacker, striker, LagUs()))
       Add("authority.not-yours",
@@ -3388,7 +3398,11 @@ void Referee::Note(const p::Message &message, bool sent) {
           npc.dead = npc.dead || m.reason == p::kGoneDead || m.reason == p::kGoneDisposed;
           npc.goneReason = m.reason;
           npc.goneUs = m_nowUs;
-          m_holds.erase(m.npc);
+          if (const auto held = m_holds.find(m.npc); held != m_holds.end()) {
+            if (sent && held->second.player != m_self)
+              m_heldUntilUs[m.npc] = m_nowUs;
+            m_holds.erase(held);
+          }
           m_gaveAway.erase(m.npc);
         } else if constexpr (std::is_same_v<M, p::NpcSet>) {
           // A guest's record only: the host's set is what it shares with us
@@ -3406,7 +3420,11 @@ void Referee::Note(const p::Message &message, bool sent) {
             }
         } else if constexpr (std::is_same_v<M, p::NpcHold>) {
           if (m.player == p::kNoPlayer) {
-            m_holds.erase(m.npc);
+            if (const auto held = m_holds.find(m.npc); held != m_holds.end()) {
+              if (sent && held->second.player != m_self)
+                m_heldUntilUs[m.npc] = m_nowUs;
+              m_holds.erase(held);
+            }
           } else if (const auto held = m_holds.find(m.npc); held == m_holds.end() ||
                                                             held->second.player != m.player ||
                                                             held->second.how != m.how) {

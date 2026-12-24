@@ -2248,6 +2248,24 @@ TEST_CASE("referee: a hold of a player's old game ends when a new game of it com
   CHECK(Rules(guest).empty());
 }
 
+TEST_CASE("referee: the host frees a leaver's hold as our word that the NPC died crosses it") {
+  // sim-fuzz --mix, seed 95280: player 3 held our NPC; it died; the host,
+  // which had not heard so yet, freed what player 3's old game held.
+  const auto ours = regions::MakeNpcId(2, 1);
+  const auto play = [&](std::uint64_t freedUs) {
+    auto guest = Guest();
+    guest.Sent(1, proto::NpcSpawn{.npc = ours, .record = 1}, kSecond);
+    guest.Sent(1, proto::NpcHold{.npc = ours, .player = 3, .how = proto::NpcHoldKind::Carried},
+               2 * kSecond);
+    guest.Sent(1, proto::NpcGone{.npc = ours, .reason = proto::kGoneDead}, 3 * kSecond);
+    guest.Sent(1, proto::NpcHold{.npc = ours}, 3 * kSecond);
+    guest.Received(1, proto::NpcHold{.npc = ours}, freedUs);
+    return Rules(guest);
+  };
+  CHECK(play(3 * kSecond + 60'000).empty());
+  CHECK(play(12 * kSecond) == std::vector<std::string>{"authority.not-owner"});
+}
+
 TEST_CASE("referee: states held and never released") {
   auto guest = Guest();
   guest.Received(1, proto::NpcSpawn{.npc = 1}, kSecond);
@@ -3735,6 +3753,15 @@ TEST_CASE("referee: an NPC's strike is made by an NPC its striker's game runs") 
           .player = 3, .npc = guests, .damage = 6.f, .flags = proto::kStrikeByNpc, .attacker = 1},
       kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"authority.not-yours"});
+  // Gone from our view, then handed to the striker (sim-fuzz --mix, seed
+  // 90762): the host tells the games that see its new owner.
+  guest.Received(1, proto::NpcGone{.npc = 1, .reason = proto::kGoneAway}, kSecond);
+  guest.Received(
+      1,
+      proto::NpcStrike{
+          .player = 3, .npc = guests, .damage = 7.f, .flags = proto::kStrikeByNpc, .attacker = 1},
+      2 * kSecond);
+  CHECK(Rules(guest).empty());
   // A boss's AI event its behaviour repeats is a pulse; a pulse names an event.
   guest.Received(
       1,

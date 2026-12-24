@@ -301,6 +301,7 @@ private:
   };
   std::map<proto::TrafficId, CarGiven> m_carGivenBy;
   std::map<proto::NpcId, Held> m_holds;
+  std::map<proto::NpcId, std::uint64_t> m_heldUntilUs; // a hold of another's that our word ended
   std::map<proto::PlayerId, LifeOf> m_lives;
   std::map<proto::PlayerId, Since> m_time;
   std::map<proto::PlayerId, std::pair<proto::Seat, std::uint64_t>> m_seats;
