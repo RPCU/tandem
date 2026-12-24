@@ -46,6 +46,7 @@ add_library(tandem_core STATIC
   src/radio.cpp
   src/vehicle.cpp
   src/moves.cpp
+  src/pillion.cpp
   src/puppet_rules.cpp
   src/hosts.cpp
   src/campaigns.cpp

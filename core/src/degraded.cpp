@@ -37,6 +37,8 @@ constexpr Info kCatalogue[] = {
      "vehicles other games run are teleported every frame, not moved by the engine"},
     {"body slots", Degraded, State,
      "a puppet's body gets no grapple slot: a grappled NPC is held in front of it"},
+    {"bike seat", Degraded, State,
+     "a bike has no seat behind its rider: nobody can ride on the back of a partner's bike"},
     {"crowd spawners", Degraded, State,
      "where another game runs the street, our own traffic and parked cars still spawn there "
      "and are removed out of sight"},
@@ -419,6 +421,9 @@ constexpr Info kCatalogue[] = {
      "the engine's crash on V's vehicle camera when the vehicle under V is gone is not guarded"},
     {"seat lost", Degraded, Fallback,
      "our V's vehicle is gone and V's state stays seated: neither of the game's ways out took"},
+    {"bike seat kept", Degraded, Fallback,
+     "a bike kept the seat behind its rider after the session: it is not the game's own until it "
+     "goes"},
 };
 
 std::size_t OrderOf(std::string_view id) {

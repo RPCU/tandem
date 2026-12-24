@@ -1285,6 +1285,7 @@ public class TandemWheelsSync {
         }
       }
     }
+    TandemPillion.RiderOff(this, system, event.player, event.a, Vector4(event.dx, event.dy, event.dz, 0.0));
     if (event.b & 1) == 0 {
       return;
     }

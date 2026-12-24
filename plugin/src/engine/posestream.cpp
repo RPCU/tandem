@@ -67,6 +67,7 @@
 #include "access.hpp"
 #include "posestream.hpp"
 
+#include "tandem/pillion.hpp"
 #include "tandem/pose.hpp"
 #include "tandem/rigpose.hpp"
 
@@ -85,6 +86,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace tandem::plugin::engine {
@@ -131,6 +133,78 @@ std::array<Binding, Runtime::kMaxPuppets> g_bindings;
 // Scene actors: NPCs read (host), proxies written (guest).
 constexpr std::size_t kMaxActors = 16;
 std::array<Binding, kMaxActors> g_actorBindings; // `player` holds the NPC's id
+
+// The puppets on the back of a bike (PoseBehindRider): the game thread says
+// who holds its rider, the job that writes a puppet's pose moves its weight.
+struct Behind {
+  std::atomic<std::uint32_t> player{0};
+  std::atomic_bool holds{false}, rider{true};
+  std::atomic_bool over{false};   // its leg is over the bike (pillion::LegOver)
+  std::atomic<float> waited{0.f}; // s it holds with its leg not over yet
+  std::atomic<float> x{0.f}, y{0.f}, z{0.f};
+  std::atomic<float> weight{0.f}, alone{0.f};
+  std::atomic<std::int64_t> movedNs{0};
+};
+std::array<Behind, Runtime::kMaxPuppets> g_behind;
+std::atomic_int g_behindCount{0}; // 0: nobody ever was, no table is looked at
+// Our own V behind a rider: its root graph instance, and its entry in
+// g_behind under an id no player has.
+constexpr std::uint32_t kOurV = 0xFFFFFFFF;
+std::atomic<std::uintptr_t> g_ownBehind{0};
+std::atomic_int g_ownArms{0}; // PoseOwnBehindArms
+// What it sees from there (OwnEyesBehind), written with its pose.
+struct OwnView {
+  pillion::Rider rider{};
+  proto::Vec3 meant{};
+  float weight = 0.f; // 0: not held
+};
+std::mutex g_ownViewLock;
+OwnView g_ownView;
+void ForgetOwnView() {
+  std::lock_guard _(g_ownViewLock);
+  g_ownView.weight = 0.f;
+}
+
+struct Hold {
+  float weight = 0.f, alone = 0.f;
+  // While it waits for its leg to be over: told by the pose written next.
+  std::atomic_bool *over = nullptr;
+  proto::Vec3 seat{};
+};
+Hold HoldOf(std::uint32_t player) {
+  if (g_behindCount.load(std::memory_order_acquire) == 0)
+    return {};
+  for (auto &slot : g_behind) {
+    if (slot.player.load(std::memory_order_acquire) != player)
+      continue;
+    const auto now = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                         std::chrono::steady_clock::now().time_since_epoch())
+                         .count();
+    const auto last = slot.movedNs.exchange(now, std::memory_order_acq_rel);
+    const float since = last == 0 ? 0.f : std::min(static_cast<float>(now - last) * 1e-9f, 0.1f);
+    const float was = slot.weight.load(std::memory_order_relaxed);
+    const bool holds = slot.holds.load(std::memory_order_acquire), waits = holds && !(was > 0.f);
+    // Cleaned while nobody holds: a pose written as the hold ended may have
+    // said its leg is over after it was let go.
+    if (!holds)
+      slot.over.store(false, std::memory_order_relaxed);
+    const float waited = waits ? slot.waited.load(std::memory_order_relaxed) + since : 0.f;
+    slot.waited.store(waited, std::memory_order_relaxed);
+    const bool sits =
+        holds && (!waits || pillion::SitsUp(slot.over.load(std::memory_order_relaxed), waited));
+    const float weight = pillion::SettleWeight(was, sits, since);
+    slot.weight.store(weight, std::memory_order_relaxed);
+    const float alone = pillion::SettleWeight(slot.alone.load(std::memory_order_relaxed),
+                                              !slot.rider.load(std::memory_order_acquire), since);
+    slot.alone.store(alone, std::memory_order_relaxed);
+    return {weight,
+            alone,
+            waits ? &slot.over : nullptr,
+            {slot.x.load(std::memory_order_relaxed), slot.y.load(std::memory_order_relaxed),
+             slot.z.load(std::memory_order_relaxed)}};
+  }
+  return {};
+}
 
 std::uint32_t BoundActor(std::uintptr_t instance) {
   for (const auto &binding : g_actorBindings)
@@ -433,9 +507,46 @@ struct TargetMap {
   // rotations: the gun sits in the hand the body is drawn with.
   std::array<int, 2> weapon{-1, -1};
   std::array<proto::Vec3, 2> grip{};
+  pillion::Body body{}; // its bones at rest, for a body behind a rider
+  bool behind = false;  // `body` read
+  // V's own rig: the joint its first-person camera hangs on (the slot
+  // `camera` of player_*_fpp.ent), the one above it whose place we write (the
+  // look's target hangs there too), the head, and the camera from the head
+  // in the reference pose. -1: a rig with no camera.
+  int eyes = -1, eyesFrom = -1, head = -1;
+  proto::Vec3 eyesRest{};
 };
 std::mutex g_targetLock;
 std::vector<TargetMap> g_targets;
+
+// A bone of a sampled pose in model space: up the rig's parents. False: a
+// chain that does not end.
+struct Placed {
+  proto::Vec3 at{};
+  proto::Quat turn{};
+};
+bool PlaceOf(const std::int16_t *parents, const Transform *bones, std::uint32_t count, int bone,
+             Placed &out) {
+  out = {};
+  for (std::uint32_t steps = 0; steps < count; ++steps) {
+    if (bone < 0)
+      return true;
+    if (static_cast<std::uint32_t>(bone) >= count)
+      return false;
+    const auto &t = bones[bone].translation, &r = bones[bone].rotation;
+    const auto turn = pose::Normalized({r[0], r[1], r[2], r[3]});
+    // (pose::LocalOffset takes a point into a frame; the frame's inverse
+    // brings it out)
+    const auto carried = pose::LocalOffset({}, pose::Conjugate(turn), out.at);
+    out.at = {t[0] + carried.x, t[1] + carried.y, t[2] + carried.z};
+    out.turn = pose::Normalized(pose::Multiply(turn, out.turn));
+    std::int16_t parent = -1;
+    if (!CopyOut(&parents[bone], &parent, sizeof(parent)))
+      return false;
+    bone = parent;
+  }
+  return false;
+}
 
 bool MapTarget(std::uintptr_t rigAddress, TargetMap &map) {
   if (!IsRig(rigAddress))
@@ -476,6 +587,51 @@ bool MapTarget(std::uintptr_t rigAddress, TargetMap &map) {
     map.weapon[side] = weapon;
     map.grip[side] = pose::LocalOffset({h.X, h.Y, h.Z}, {r.i, r.j, r.k, r.r}, {w.X, w.Y, w.Z});
   }
+  map.body.hips = map.referenceHips;
+  map.behind = mapped == static_cast<int>(pose::kBones) && rig->referencePoseLS;
+  for (std::size_t bone = 0; map.behind && bone < pose::kBones; ++bone) {
+    std::remove_cvref_t<decltype(rig->referencePoseLS[0])> t{};
+    if (!CopyOut(&rig->referencePoseLS[map.index[bone]], &t, sizeof(t))) {
+      map.behind = false;
+      break;
+    }
+    map.body.offset[bone] = {t.Translation.X, t.Translation.Y, t.Translation.Z};
+    map.body.rest[bone] = {t.Rotation.i, t.Rotation.j, t.Rotation.k, t.Rotation.r};
+  }
+  const auto named = [&](const char *name) {
+    const RED4ext::CName wanted(name);
+    for (std::uint32_t i = 0; i < names.Size(); ++i)
+      if (names[i] == wanted)
+        return static_cast<int>(i);
+    return -1;
+  };
+  map.eyes = named("Torso_fppCamera_Aim_JNT");
+  map.eyesFrom = named("Torso_fppCamera_Control_GRP");
+  map.head = map.index[pose::BoneIndex("Head")];
+  if (map.eyes >= 0 && map.eyesFrom >= 0 && map.head >= 0) {
+    const auto &eye = reference[map.eyes].Translation, &head = reference[map.head].Translation;
+    map.eyesRest = {eye.X - head.X, eye.Y - head.Y, eye.Z - head.Z};
+    // The rig's parents are as measured: up them, the reference's own local
+    // places come to its model ones. Else V keeps the clip's eyes.
+    static_assert(sizeof(*rig->referencePoseLS) == sizeof(Transform));
+    std::vector<Transform> rest(names.Size());
+    bool parented = rig->parentIndices && rig->referencePoseLS &&
+                    CopyOut(rig->referencePoseLS, rest.data(), rest.size() * sizeof(Transform));
+    for (const int bone : {map.head, map.eyes}) {
+      Placed at;
+      const auto &want = reference[bone].Translation;
+      parented = parented && PlaceOf(rig->parentIndices, rest.data(), names.Size(), bone, at) &&
+                 std::hypot(at.at.x - want.X, at.at.y - want.Y, at.at.z - want.Z) < 0.02f;
+    }
+    if (!parented) {
+      map.eyes = -1;
+      log::Error("pose stream: rig {:#x}: its bones' parents are not as measured: V's eyes stay "
+                 "where the clip has them behind a rider",
+                 rigAddress);
+    }
+  } else {
+    map.eyes = -1;
+  }
   const auto &a = reference[forearm].Translation, &b = reference[hand].Translation;
   map.forearm =
       std::sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
@@ -507,9 +663,11 @@ std::atomic_bool g_warnedTarget{false};
 // `remote` written into the sampled pose of a body rig's root instance.
 // False: not written (the rig does not take poses, or a lower level of detail).
 // `onto`: what it writes to (a scene actor's proxy, a puppet on foot or seated).
+// `hold`: a body behind a rider holds it; `remote` null, over the pose the
+// graph hands over (the game's own clip as it gets on or off).
 enum class Onto { Actor, Foot, Seated, SeatedOwnHips };
-bool WritePose(const pose::Pose &remote, std::uintptr_t instance, void *sampled,
-               Onto onto = Onto::Actor) {
+bool WritePose(const pose::Pose *streamed, std::uintptr_t instance, void *sampled,
+               Onto onto = Onto::Actor, const Hold &hold = {}) {
   std::uintptr_t rig = 0, bonesAddress = 0;
   std::uint32_t count = 0;
   const auto base = reinterpret_cast<std::uintptr_t>(sampled);
@@ -546,6 +704,29 @@ bool WritePose(const pose::Pose &remote, std::uintptr_t instance, void *sampled,
   if (!map.checked || count != map.count)
     return false; // a lower level of detail
 
+  pose::Pose remote;
+  if (streamed) {
+    remote = *streamed;
+  } else {
+    for (std::size_t bone = 0; bone < pose::kBones; ++bone) {
+      const auto &r = bones[map.index[bone]].rotation;
+      remote.local[bone] = pose::Normalized({r[0], r[1], r[2], r[3]});
+    }
+    const auto &at = bones[map.index[pose::kHips]].translation;
+    const float scale = 1.f / map.referenceHips;
+    remote.hips = {at[0] * scale, at[1] * scale, at[2] * scale};
+  }
+  if (hold.over && map.behind)
+    hold.over->store(pillion::LegOver(remote, map.body), std::memory_order_relaxed);
+  if (hold.weight > 0.f && map.behind) {
+    if (!streamed && instance == g_ownBehind.load(std::memory_order_acquire)) {
+      const auto rider = pillion::RiderAhead(hold.seat);
+      std::lock_guard _(g_ownViewLock);
+      g_ownView.rider = rider;
+    }
+    pillion::SitBehind(remote, map.body, hold.seat, hold.weight, hold.alone);
+  }
+
   for (std::size_t bone = 0; bone < pose::kBones; ++bone) {
     if (!pose::IsSent(bone))
       continue;
@@ -555,6 +736,29 @@ bool WritePose(const pose::Pose &remote, std::uintptr_t instance, void *sampled,
     out.rotation[1] = q.j;
     out.rotation[2] = q.k;
     out.rotation[3] = q.r;
+  }
+  // The trunk's and the limbs' own lengths behind a rider: the clip V is held
+  // on there shortens its spine by up to 0.12 m a bone, to keep its chest out
+  // of its own picture over the handlebars.
+  if (hold.weight > 0.f && map.behind) {
+    static const auto body = [] {
+      std::array<bool, pose::kBones> under{};
+      for (std::size_t bone = 0; bone < pose::kBones; ++bone) {
+        const int up = pose::kParents[bone];
+        under[bone] = up == pose::kHips || (up >= 0 && under[static_cast<std::size_t>(up)]);
+      }
+      return under;
+    }();
+    const float t = std::min(hold.weight, 1.f);
+    for (std::size_t bone = 0; bone < pose::kBones; ++bone) {
+      if (!body[bone])
+        continue;
+      auto &at = bones[map.index[bone]].translation;
+      const auto &rest = map.body.offset[bone];
+      at[0] += (rest.x - at[0]) * t;
+      at[1] += (rest.y - at[1]) * t;
+      at[2] += (rest.z - at[2]) * t;
+    }
   }
   auto &hips = bones[map.index[pose::kHips]].translation;
   if (onto != Onto::SeatedOwnHips) {
@@ -585,16 +789,79 @@ void WritePuppet(std::uint32_t player, std::uintptr_t instance, void *sampled) {
   const auto onto = !Runtime::Get().PlacementOf(player).seated          ? Onto::Foot
                     : g_seatedHips.load(std::memory_order_relaxed) == 1 ? Onto::SeatedOwnHips
                                                                         : Onto::Seated;
-  if (Runtime::Get().PoseOf(player, remote) && WritePose(remote, instance, sampled, onto))
+  const auto hold = HoldOf(player);
+  const bool streamed = Runtime::Get().PoseOf(player, remote);
+  // (no pose while the game's own clip gets it on or off the bike: its hands
+  // and knees go to the rider, or leave it, over that clip)
+  if (!streamed && (hold.weight > 0.f || hold.over))
+    WritePose(nullptr, instance, sampled, Onto::Foot, hold);
+  if (streamed && WritePose(&remote, instance, sampled, onto, hold))
     g_writes.fetch_add(1, std::memory_order_relaxed);
   else // no pose for the player yet, or a reduced level of detail
     g_writeMisses.fetch_add(1, std::memory_order_relaxed);
 }
 
+// Our own V's eyes behind a rider: the camera's joint to where its head now
+// is (pillion::EyesToHead), in the pose the graph hands over, so that the
+// game's own camera, look and shake start from there.
+void MoveEyes(const TargetMap &map, Transform *bones, float weight) {
+  const auto *rig = reinterpret_cast<const RED4ext::anim::Rig *>(map.rig);
+  const auto *parents = rig->parentIndices;
+  std::int16_t above = -1;
+  Placed head, eyes, hangs;
+  if (map.eyes < 0 || !parents || !CopyOut(&parents[map.eyesFrom], &above, sizeof(above)) ||
+      !PlaceOf(parents, bones, map.count, map.head, head) ||
+      !PlaceOf(parents, bones, map.count, map.eyes, eyes) ||
+      !PlaceOf(parents, bones, map.count, above, hangs))
+    return;
+  const auto move = pillion::EyesToHead(eyes.at, head.at, map.eyesRest, hangs.turn, weight);
+  auto &at = bones[map.eyesFrom].translation;
+  at[0] += move.x;
+  at[1] += move.y;
+  at[2] += move.z;
+  std::lock_guard _(g_ownViewLock);
+  g_ownView.meant = {head.at.x + map.eyesRest.x, head.at.y + map.eyesRest.y,
+                     head.at.z + map.eyesRest.z};
+  g_ownView.weight = weight;
+}
+
+// Our own V behind a rider: its hands and knees to the rider, over the
+// game's own pose of it, and its eyes to its head.
+void WriteOwn(std::uintptr_t instance, void *sampled) {
+  const auto hold = HoldOf(kOurV);
+  const int arms = g_ownArms.load(std::memory_order_relaxed);
+  if (!(hold.weight > 0.f))
+    ForgetOwnView();
+  if (!(hold.weight > 0.f || hold.over) || arms == 1 ||
+      !WritePose(nullptr, instance, sampled, Onto::Foot, hold) || !(hold.weight > 0.f))
+    return;
+  static const int left = pose::BoneIndex("LeftArm"), right = pose::BoneIndex("RightArm");
+  std::uintptr_t rig = 0, address = 0;
+  if (!ReadAt(instance + kInstanceRig, rig) ||
+      !ReadAt(reinterpret_cast<std::uintptr_t>(sampled) + kSampledBones, address))
+    return;
+  TargetMap map;
+  {
+    std::lock_guard _(g_targetLock);
+    for (const auto &target : g_targets)
+      if (target.rig == rig)
+        map = target;
+  }
+  if (!map.usable)
+    return;
+  auto *bones = reinterpret_cast<Transform *>(address);
+  MoveEyes(map, bones, hold.weight);
+  if (arms == 2)
+    for (const int arm : {left, right}) {
+      auto &scale = bones[map.index[arm]].scale;
+      scale[0] = scale[1] = scale[2] = 0.001f;
+    }
+}
+
 // A scene actor's proxy: the host's pose of that NPC while its stream lasts.
 bool WriteActor(std::uint32_t npc, std::uintptr_t instance, void *sampled) {
   pose::Pose remote;
-  if (Runtime::Get().ActorPoseOf(npc, remote) && WritePose(remote, instance, sampled)) {
+  if (Runtime::Get().ActorPoseOf(npc, remote) && WritePose(&remote, instance, sampled)) {
     g_actorWrites.fetch_add(1, std::memory_order_relaxed);
     return true;
   }
@@ -851,6 +1118,9 @@ void DetourCommit(void *instance, void *params, void *sampled, std::uint32_t lod
   if (const auto player = BoundPlayer(address)) {
     const Perf::Scope timed(Work::PoseWrite);
     WritePuppet(player, address, sampled);
+  } else if (address == g_ownBehind.load(std::memory_order_acquire)) {
+    const Perf::Scope timed(Work::PoseWrite);
+    WriteOwn(address, sampled);
   } else if (const auto npc = BoundActor(address)) {
     // No humanoid pose for it: a body on another rig, maybe.
     if (!WriteActor(npc, address, sampled))
@@ -1009,6 +1279,12 @@ void BindPosePuppet(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::En
   }
   if (slot->instance.load() == instance && slot->player.load() == player)
     return;
+  // Another body, or none: it holds nobody until it is said to again.
+  for (auto &behind : g_behind)
+    if (behind.player.load(std::memory_order_relaxed) == player) {
+      behind.holds.store(false, std::memory_order_release);
+      behind.weight.store(0.f, std::memory_order_relaxed);
+    }
   slot->player.store(player, std::memory_order_release);
   slot->instance.store(instance, std::memory_order_release);
   if (instance)
@@ -1176,6 +1452,67 @@ std::string PoseActorsReport() {
                                  : "not checked",
       g_trackReads.exchange(0), g_trackWrites.exchange(0));
 }
+
+void PoseBehindRider(std::uint32_t player, bool holds, bool rider, bool mounted, float x, float y,
+                     float z) {
+  if (player == 0)
+    return;
+  Behind *mine = nullptr;
+  for (auto &slot : g_behind)
+    if (slot.player.load(std::memory_order_relaxed) == player)
+      mine = &slot;
+  if (!mine && !holds)
+    return;
+  for (auto &slot : g_behind) // (only the game thread takes a slot)
+    if (!mine && (slot.player.load(std::memory_order_relaxed) == 0 ||
+                  (!slot.holds.load(std::memory_order_relaxed) &&
+                   slot.weight.load(std::memory_order_relaxed) == 0.f)))
+      mine = &slot;
+  if (!mine)
+    return;
+  if (holds) {
+    mine->x.store(x, std::memory_order_relaxed);
+    mine->y.store(y, std::memory_order_relaxed);
+    mine->z.store(z, std::memory_order_relaxed);
+  }
+  if (!holds) { // (here too: HoldOf runs for a drawn body alone)
+    mine->over.store(false, std::memory_order_relaxed);
+    mine->waited.store(0.f, std::memory_order_relaxed);
+  }
+  mine->rider.store(rider, std::memory_order_release);
+  mine->holds.store(holds, std::memory_order_release);
+  if (!mounted)
+    mine->weight.store(0.f, std::memory_order_relaxed);
+  if (mine->player.load(std::memory_order_relaxed) != player) {
+    mine->weight.store(0.f, std::memory_order_relaxed);
+    mine->alone.store(rider ? 0.f : 1.f, std::memory_order_relaxed);
+    mine->movedNs.store(0, std::memory_order_relaxed);
+    mine->player.store(player, std::memory_order_release);
+    g_behindCount.fetch_add(1, std::memory_order_acq_rel);
+  }
+}
+
+void PoseOwnBehindRider(const RED4ext::Handle<RED4ext::ent::Entity> &entity, bool holds, bool rider,
+                        bool mounted, float x, float y, float z) {
+  std::uintptr_t instance = 0;
+  if (entity && mounted && LayoutOk())
+    if (const auto component = RootComponent(entity))
+      ReadAt(component + kComponentInstance, instance);
+  // Off the bike: its address is not kept, another body may get it.
+  g_ownBehind.store(instance, std::memory_order_release);
+  if (instance == 0)
+    ForgetOwnView();
+  PoseBehindRider(kOurV, holds && instance != 0, rider, instance != 0, x, y, z);
+}
+
+float OwnEyesBehind(pillion::Rider &rider, proto::Vec3 &meant) {
+  std::lock_guard _(g_ownViewLock);
+  rider = g_ownView.rider;
+  meant = g_ownView.meant;
+  return g_ownView.weight;
+}
+
+void PoseOwnBehindArms(int mode) { g_ownArms.store(mode, std::memory_order_relaxed); }
 
 void PoseSeatedHips(int mode) {
   g_seatedHips = mode;
