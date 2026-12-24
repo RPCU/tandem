@@ -36,6 +36,8 @@ public class TandemPuppet {
   // (TandemArms.Drive), and when they are looked at again.
   public let armsHidden: Bool;
   public let armsCheckAt: Float;
+  // The parts we switched off (only those are switched on again).
+  public let armsOff: array<CName>;
   // Asks refused in a row (the body not there yet): asked again sooner.
   public let armRefused: Int32;
   // (a puppet) how many times a taken ask was looked at again since.

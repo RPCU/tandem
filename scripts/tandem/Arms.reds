@@ -65,7 +65,7 @@ public abstract class TandemArms {
       return;
     }
     let hide = step == 1;
-    let parts = TandemArms.Show(body, !hide);
+    let parts = hide ? TandemArms.Hide(body, puppet) : TandemArms.ShowAgain(body, puppet);
     let said = Equals(parts, "") ? "no part changed" : parts;
     if hide && !puppet.armsHidden {
       TandemNative.Log(s"arms: player \(puppet.player)'s own arms hidden, \(TandemNames.Of(drawn)) drawn in its hand: \(said)");
@@ -79,20 +79,41 @@ public abstract class TandemArms {
   }
 
   // The body's own arm parts (its look's components, TandemPuppetRules.
-  // ArmsPart) on or off; answers those changed, "N parts (names)", or ""
-  // when none changed.
-  public static func Show(body: ref<GameObject>, on: Bool) -> String {
+  // ArmsPart) that are on, switched off and kept in `armsOff`; answers
+  // them, "N parts (names)", or "" when none.
+  public static func Hide(body: ref<GameObject>, puppet: ref<TandemPuppet>) -> String {
     let names = "";
     let count = 0;
     let components = body.GetComponents();
     for component in components {
-      let name = NameToString(component.GetName());
-      if NotEquals(component.IsEnabled(), on) && TandemPuppetRules.ArmsPart(name) {
-        component.Toggle(on);
-        names += (count == 0 ? "" : ", ") + name;
+      let name = component.GetName();
+      if component.IsEnabled() && TandemPuppetRules.ArmsPart(NameToString(name)) {
+        component.Toggle(false);
+        if !ArrayContains(puppet.armsOff, name) {
+          ArrayPush(puppet.armsOff, name);
+        }
+        names += (count == 0 ? "" : ", ") + NameToString(name);
         count += 1;
       }
     }
+    return count == 0 ? "" : s"\(count) parts (\(names))";
+  }
+
+  // Only the parts Hide switched off, on again (one the look or its clothes
+  // had off before stays off); answers them as Hide does.
+  public static func ShowAgain(body: ref<GameObject>, puppet: ref<TandemPuppet>) -> String {
+    let names = "";
+    let count = 0;
+    let components = body.GetComponents();
+    for component in components {
+      let name = component.GetName();
+      if !component.IsEnabled() && ArrayContains(puppet.armsOff, name) {
+        component.Toggle(true);
+        names += (count == 0 ? "" : ", ") + NameToString(name);
+        count += 1;
+      }
+    }
+    ArrayClear(puppet.armsOff);
     return count == 0 ? "" : s"\(count) parts (\(names))";
   }
 }

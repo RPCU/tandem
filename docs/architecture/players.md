@@ -239,7 +239,8 @@ ripperdoc is a change of look: the puppet is built again with it
 hand brings arms and hands of its own, and once it is in the hand the
 puppet's own arms (its look's components named `a0_…`, `right_arm`,
 `left_arm` and the nails, `puppets::ArmsPart`) are switched off, looked at
-again each second (parts dressed later, a body built again), and on again
+again each second (parts dressed later, a body built again), and those
+it switched off (only those: one the look had off stays off) on again
 once the hand holds something else (`puppets::ArmsStep`, `Arms.reds`), as
 photo mode takes V's holstered arms off once the cyberware's show
 (`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`). Lines:
