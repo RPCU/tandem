@@ -849,6 +849,21 @@ public class TandemVmTestCoopSettings {
     TandemVmEqualStr(TandemSettings.Label("stealth_scaling_detection"), "Detection: x1.0", "off");
   }
 
+  // A step by the arrows is of the row the key came to, wherever the game's
+  // own navigation has put the cursor since; the page puts it back there.
+  public static func TestStepKeepsItsRow() -> Void {
+    TandemVmTestCoopSettings.Defaults();
+    let menu = VmCoopMenu.Menu(TandemCoopPage.Settings, false);
+    menu.Build(0, false);
+    menu.TakeStep(1, "level_gap");
+    TandemVmEqualInt(TandemVmGetInt("settingsWritten"), 1, "that row's setting, once");
+    TandemVmAssert(NotEquals(TandemSettings.Value("level_gap"), "8"), "stepped");
+    TandemVmAssert(Equals(menu.items[menu.nextCursor].target, "level_gap"), "the cursor back on it");
+    menu.TakeStep(0, "level_gap");
+    menu.TakeStep(1, "");
+    TandemVmEqualInt(TandemVmGetInt("settingsWritten"), 1, "no step, or no row: nothing");
+  }
+
   // Enemy health a tenth at a time; x1.0 turns enemy_scaling off, any other
   // on. The ends hold with left and right, a click goes round.
   public static func TestSteps() -> Void {
