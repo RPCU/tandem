@@ -190,7 +190,7 @@ public class TandemVmTestLedger {
   }
 
   // One held back with its time stopped that a scene of ours takes: its time
-  // runs, for good, wherever its scene walks it; it is unseen still.
+  // runs as long as the scene does, and it is unseen still, never lent.
   public static func TestASceneTakesOneHeldBack() -> Void {
     let npcs = TandemVmTestLedger.Begin();
     TandemVmSetInt("a hiding", 1);
@@ -205,9 +205,26 @@ public class TandemVmTestLedger {
     visibility.VmTestAgain(3.0);
     TandemVmEqualInt(TandemVmGetInt("frozen:9961"), 0, "the scene's: its time runs");
     visibility.VmTestAgain(5.0);
-    TandemVmEqualInt(TandemVmGetInt("frozen:9961"), 0, "and is not stopped again");
+    TandemVmEqualInt(TandemVmGetInt("frozen:9961"), 0, "and is not stopped in it");
     TandemVmAssert(visibility.IsAbsent(body), "unseen still");
     TandemVmSet("scenes", null);
+    visibility.VmTestAgain(7.0);
+    TandemVmEqualInt(TandemVmGetInt("frozen:9961"), 1, "the scene over: stopped again");
+    TandemVmSetInt("a hiding", 0);
+    TandemVmAssert(IsDefined(npcs), "set up");
+  }
+
+  // Our V's car over one out of the way: no hit asked of the game (a crime,
+  // a fright), as with one that is there.
+  public static func TestACarOverOneOutOfTheWay() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("a hiding", 1);
+    let system = VmTandemSystem.Register();
+    system.Visibility().Start(GetGameInstance());
+    let body = TandemVmTestLedger.Ganger(9971ul, 60.0);
+    TandemVmAssert(!TandemVisibility.IsAway(body), "it is there");
+    TandemVisibility.Absent(GetGameInstance(), body, true);
+    TandemVmAssert(!body.VmCarHits(new gameVehicleHitEvent()), "the car's hit ends at once");
     TandemVmSetInt("a hiding", 0);
     TandemVmAssert(IsDefined(npcs), "set up");
   }
@@ -297,6 +314,13 @@ public func VmTestCheckHeld() -> Void {
 @addMethod(TandemNpcs)
 public func VmTestActs() -> Int32 {
   return ArraySize(this.m_heldActs);
+}
+
+// (Past the wrap, the game's own reads the hit's attack: none here, it would
+// fail the test.)
+@addMethod(NPCPuppet)
+public func VmCarHits(evt: ref<gameVehicleHitEvent>) -> Bool {
+  return this.OnVehicleHit(evt);
 }
 
 @addMethod(NPCPuppet)

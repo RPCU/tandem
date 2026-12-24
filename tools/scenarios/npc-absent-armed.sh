@@ -107,24 +107,38 @@ volley() {
   local x y z aim before after
   read -r x y z <<<"$(place | sed 's/ at //')"
   aim=$(awk -v z="$z" 'BEGIN { print z + 0.9 }')
-  cat >"$out/volley.pilot" <<PILOT
+  # A whole magazine first. (One that runs out in the volley is reloaded by
+  # itself, and the count is lost; the pilot's reload does nothing here:
+  # its first two runs, 2026-12-24. So it is emptied into the sky.)
+  hits
+  for _ in 1 2 3; do
+    [ "$rounds" -lt 12 ] || break
+    cat >"$out/volley.pilot" <<PILOT
 limit 60
 needs veh == 0
 act equip weapon
 until weapon == 1 timeout 6
-act reload
+repeat $((rounds + 2))
+  act look $x $y $(awk -v z="$z" 'BEGIN { print z + 40 }') 1
+  trigger rt 1 0.08
+  wait 0.4
+end
 wait 4
+PILOT
+    pilot "$out/volley.pilot"
+    hits
+  done
+  [ "$rounds" -ge 12 ] || fail "our V's magazine does not fill: $line"
+  cat >"$out/volley.pilot" <<PILOT
+limit 20
+needs veh == 0
+act equip weapon
+until weapon == 1 timeout 6
 act look $x $y $aim 1
 wait 0.6
 PILOT
-  # (A magazine that runs out is reloaded by itself, and the count is lost:
-  # its first run, 2026-12-24.)
-  for _ in 1 2 3; do
-    pilot "$out/volley.pilot"
-    hits
-    [ "$rounds" -lt 12 ] || break
-  done
-  [ "$rounds" -ge 12 ] || fail "our V's magazine does not fill: $line"
+  pilot "$out/volley.pilot"
+  hits
   before=$rounds
   cat >"$out/volley.pilot" <<PILOT
 limit 60
@@ -159,10 +173,11 @@ twin() {
   pause 1 # settle: its time stopped
 }
 
-# passes LINE: the car went over its spot, no slower there, and it took no hit.
+# passes LINE: the car went over its spot, no slower there, and it is unhurt,
+# not hit, where it was.
 passes() {
-  awk '{ near = $4; for (i = 1; i < NF; i++) { if ($i == "m/s") into = $(i - 1); if ($i == "at" && $(i + 2) == "lowest,") low = $(i - 1); if ($i == "hit(s),") n = $(i - 1); if ($i == "health") h = $(i + 1) + 0 }
-    exit !(NF && near < 1.2 && into > 0.5 && low > into * 0.8 && n == 0 && h > 99) }' <<<"$1"
+  awk '{ near = $4; for (i = 1; i < NF; i++) { if ($i == "m/s") into = $(i - 1); if ($i == "at" && $(i + 2) == "lowest,") low = $(i - 1); if ($i == "hit(s),") n = $(i - 1); if ($i == "health") h = $(i + 1) + 0; if ($i == "from" && $(i + 1) == "its") moved = $(i - 2) }
+    exit !(NF && near < 1.2 && into > 0.5 && low > into * 0.8 && n == 0 && h > 99 && moved < 0.3) }' <<<"$1"
 }
 
 if [ -n "${absent_twin:-}" ]; then
@@ -196,29 +211,39 @@ if [ -n "${absent_twin:-}" ]; then
   cmd god off
   reject 'watchdog: game thread silent'
   happened "$fired" "round(s) fired at one standing on the spot of one out of the way"
-  # Our V's car through one out of the way on its road, slowly, then faster:
-  # neither stopped nor slowed, no hit, nobody frightened, no police (soft: it
-  # is the staging's word too).
+  # Our V's car over one out of the way, at a walk and at speed: neither
+  # stopped nor slowed, the body where it was and unhurt, no star. On the
+  # raised road of jumps-street, where nobody walks (on the test field's
+  # street real people were hit too, 2026-12-24: a star there said nothing).
+  # Soft: it is the staging's word too.
+  at jumps-street
   take_car
-  query wanted_before wanted
-  for push in 0.35 1; do
+  target=$(spot jumps-street | awk '{ a = $4 * atan2(1, 1) / 45; printf "%.1f %.1f", $1 - 300 * sin(a), $2 + 300 * cos(a) }')
+  for speed in 3 14; do
+    query wanted_before wanted
+    query here position
+    # On the line it drives, far enough to be at that speed; past it, the end.
+    read -r road past < <(awk -v h="$here" -v t="$target" -v v="$speed" 'BEGIN { split(h, p, " "); split(t, q, " "); dx = q[1] - p[1]; dy = q[2] - p[2]; d = sqrt(dx * dx + dy * dy); m = v < 5 ? 15 : 60; e = m + 6 * v; printf "%.2f,%.2f,%.2f %.1f,%.1f\n", p[1] + dx / d * m, p[2] + dy / d * m, p[3], p[1] + dx / d * e, p[2] + dy / d * e }')
     mark
-    cmd absent ahead
-    expect 'visibility: test: one ahead, out of the way' 20
-    cat >"$out/past-$push.pilot" <<PILOT
-limit 40
-stick left 0 $push 6
-stick left 0 -1 2
+    cmd absent road "${road//,/ }"
+    expect 'visibility: test: one on the road, out of the way' 20
+    cat >"$out/past-$speed.pilot" <<PILOT
+limit 90
+needs veh == 1
+calibrate steer
+drive ${past/,/ } within 6 speed $speed timeout 40
 optional until speed < 1 timeout 10
 PILOT
-    $game pilot run "$out/past-$push.pilot" >"$out/past-$push.log" 2>&1 || note "the drive: $(tail -1 "$out/past-$push.log")"
+    $game pilot run "$out/past-$speed.pilot" >"$out/past-$speed.log" 2>&1 || note "the drive: $(tail -1 "$out/past-$speed.log")"
+    pause 4 # settle: a crime told comes to a star within a second or two
     past=$(since | grep -aoE 'car past it: .*' | tail -1)
-    note "through one out of the way, stick $push: ${past:-the car did not come past it}"
-    passes "$past" || soft miss "stick $push: the car did not go through one out of the way as through nothing: ${past:-not past it}"
+    query wanted_after wanted
+    people=$(since | grep -acE 'says (trigger )?(pedestrian_hit|vo_any_damage_hit)' || true)
+    note "over one out of the way at $speed m/s: ${past:-the car did not come past it}; wanted $wanted_before, then $wanted_after; $people cry(ies) of somebody hit"
+    passes "$past" || soft miss "at $speed m/s: the car did not go over one out of the way as over nothing: ${past:-not past it}"
+    [ "$wanted_after" = "$wanted_before" ] || soft miss "at $speed m/s: a star, wanted $wanted_before, then $wanted_after ($people cry(ies) of somebody hit)"
     cmd absent clear
   done
-  query wanted_after wanted
-  note "wanted: $wanted_before before, $wanted_after after"
   [ -z "$bad" ] || fail "${bad#; }"
   return 0
 fi
@@ -273,6 +298,12 @@ if has -aE 'our V.s view finds it' <<<"$seen"; then
   expect 'visibility: test: probe done: ' 90
   while read -r line; do note "$line"; done < <(since | grep -aoE 'probe(:| of| done:) .*' | tail -40)
 fi
+# (A bark is a scene: its time runs until that is over, 20 s at most.)
+for _ in 1 2 3 4 5; do
+  has -aE ', in a scene' <<<"$seen" || break
+  pause 4 # settle: its scene over
+  looked
+done
 acts
 note "out of the way, what it does: $acts"
 case $acts in still*) ;; *) bad+="; it acts out of the way: $acts" ;; esac
