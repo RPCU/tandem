@@ -292,7 +292,8 @@ public class TandemScaling {
     entry.health = health;
     this.m_changes += 1;
     TandemNative.Log(s"scaling: npc \(entry.npc) \(TandemNames.Of(body.GetRecordID()))\(body.IsBoss() ? " (boss)" : "") rarity \(EnumInt(body.GetNPCRarity())): \(was) -> \(wanted) players, health x\(multiplier) (max \(before) -> \(pools.GetStatPoolMaxPointValue(id, gamedataStatPoolType.Health)), \(healthShare) % kept), poise x\(poise), armor x\(armor), thresholds x\(threshold)");
-    if TandemScaling.Tells(wanted, this.m_told, body.IsBoss(), TandemBosses.BarShown()) {
+    // (The bar is looked for on the HUD only while the notice is still owed.)
+    if wanted > 1 && !this.m_told && TandemScaling.Tells(wanted, this.m_told, body.IsBoss(), TandemBosses.BarShown()) {
       this.m_told = true;
       TandemCoop.Notice(this.m_game, "Scaling-On");
     }
