@@ -28,11 +28,34 @@ std::optional<proto::OpticsView> Optics::Take() {
   return out;
 }
 
-void Optics::Push(const proto::OpticsView &view, std::uint64_t nowUs) {
+bool Optics::Push(const proto::OpticsView &view, std::uint64_t nowUs) {
   std::lock_guard _(m_lock);
   auto &entry = m_tracks[view.player];
-  if (entry.track.Push(view.camera))
-    entry.heardUs = nowUs;
+  if (!entry.track.Push(view.camera))
+    return false;
+  entry.heardUs = nowUs;
+  if (entry.views++ > 0)
+    return false;
+  entry.sinceUs = nowUs;
+  return true;
+}
+
+namespace {
+Optics::Ended EndOf(proto::PlayerId player, std::uint32_t views, std::uint64_t sinceUs,
+                    std::uint64_t heardUs) {
+  return {player, views, heardUs > sinceUs ? static_cast<float>(heardUs - sinceUs) / 1e6f : 0.f};
+}
+} // namespace
+
+std::vector<Optics::Ended> Optics::Quiet(std::uint64_t nowUs) {
+  std::vector<Ended> out;
+  std::lock_guard _(m_lock);
+  for (auto &[player, entry] : m_tracks)
+    if (entry.views > 0 && nowUs >= entry.heardUs && nowUs - entry.heardUs > kQuietUs) {
+      out.push_back(EndOf(player, entry.views, entry.sinceUs, entry.heardUs));
+      entry.views = 0;
+    }
+  return out;
 }
 
 bool Optics::ViewOf(proto::PlayerId player, std::uint64_t nowUs, scene::CameraView &out,
@@ -47,16 +70,27 @@ bool Optics::ViewOf(proto::PlayerId player, std::uint64_t nowUs, scene::CameraVi
   return it->second.track.At(nowUs, out);
 }
 
-void Optics::Forget(proto::PlayerId player) {
+std::optional<Optics::Ended> Optics::Forget(proto::PlayerId player) {
   std::lock_guard _(m_lock);
-  m_tracks.erase(player);
+  std::optional<Ended> out;
+  if (const auto it = m_tracks.find(player); it != m_tracks.end()) {
+    if (it->second.views > 0)
+      out = EndOf(player, it->second.views, it->second.sinceUs, it->second.heardUs);
+    m_tracks.erase(it);
+  }
+  return out;
 }
 
-void Optics::Clear() {
+std::vector<Optics::Ended> Optics::Clear() {
   std::lock_guard _(m_lock);
+  std::vector<Ended> out;
+  for (const auto &[player, entry] : m_tracks)
+    if (entry.views > 0)
+      out.push_back(EndOf(player, entry.views, entry.sinceUs, entry.heardUs));
   m_tracks.clear();
   m_out.reset();
   m_cutOwed = false;
   m_lastUs = 0;
+  return out;
 }
 } // namespace tandem::plugin
