@@ -262,6 +262,11 @@ public func VmTestReady(npc: Uint32) -> Void {
 }
 
 @addMethod(TandemNpcs)
+public func VmTestRecord(npc: Uint32, record: TweakDBID) -> Void {
+  this.FindProxy(npc).record = record;
+}
+
+@addMethod(TandemNpcs)
 public func VmTestSeatedIn(npc: Uint32) -> Bool {
   return EntityID.IsDefined(this.FindProxy(npc).seatedIn);
 }
@@ -564,6 +569,27 @@ public class TandemVmTestRiders {
     TandemVmSet("scenes", new VmScenes());
     npcs.VmTestSeats(100.5);
     TandemVmAssert(!TandemVmTestRiders.Away(1u), "a scene holds it: seen");
+    TandemVmSet("scenes", new VmNobodyInAScene());
+    TandemVmTestRiders.Done();
+  }
+
+  // A street car's crowd driver is in its voice set's scene while it swears at
+  // a bump: still unseen (it stood in the road for the line's 1.5 s,
+  // pair-riders-seated 2026-12-24). A story character is seen in its scene,
+  // in a street car too, and a crowd one in a player's car.
+  public static func TestALineIsNoScene() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    VmScene.Character(t"Character.VmCrowdDriver").vmCrowd = true;
+    VmScene.Character(t"Character.VmFriend").vmCrowd = false;
+    npcs.VmTestRecord(1u, t"Character.VmCrowdDriver");
+    npcs.VmTestRecord(2u, t"Character.VmFriend");
+    TandemVmSet("scenes", new VmScenes());
+    npcs.VmTestSeats(100.0);
+    TandemVmAssert(TandemVmTestRiders.Away(1u), "it says a line: out of sight until it sits");
+    TandemVmAssert(!TandemVmTestRiders.Away(2u), "a story character in a scene: seen");
+    npcs.VmTestSeatEvent(1u, 3u, n"seat_front_right");
+    npcs.VmTestSeats(100.5);
+    TandemVmAssert(!TandemVmTestRiders.Away(1u), "in a player's car: seen");
     TandemVmSet("scenes", new VmNobodyInAScene());
     TandemVmTestRiders.Done();
   }

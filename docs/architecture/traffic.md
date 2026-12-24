@@ -432,7 +432,8 @@ world with it`). A guest's driver who walked to its own crowd car held
   seated in six games, rideseat 2026-12-24). It is told to sit as it is
   mounted and again once its rig has loaded (`npcs::kRigLoad`), then seen
   0.3 s later (`ShowSitting`); its car looks driverless meanwhile. Seen at
-  once all the same: one in a fight, in a scene here or in a
+  once all the same: one in a fight, in a scene here (not a crowd
+  driver's own voice set's, a scene to the engine while it says a line) or in a
   conversation we listen in on; dead, knocked out, on foot or handed to us,
   as before. Not seated 20 s after its car's body came (`SeatLate`: no seat
   free), or no body of its street car here for 60 s (`CarLate`; their bodies
