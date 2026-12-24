@@ -357,7 +357,7 @@ std::uint64_t DownedPose(std::int32_t life, bool seated, const PoseSeen &pose, f
   if (!pose.stream)
     return kDownedWorkspot;
   // (Past the newest pose the stream holds it: a downed one goes on showing.)
-  if (pose.heard && pose.hips <= kLyingHips)
+  if (pose.heard && pose.hips <= (lying ? kLyingHips : kUprightHips))
     return 0;
   const bool missing = !pose.heard || pose.age > std::max(kPoseMissing, 3.f * pose.every);
   return lying || downFor >= (missing ? kPoseMissing : kFallFor) ? kDownedWorkspot : 0;

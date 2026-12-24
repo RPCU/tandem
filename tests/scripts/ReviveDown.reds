@@ -41,6 +41,11 @@ public abstract class VmStubsReviveDown {
     return CeilF(ClampF(120.0 - (now - since), 0.0, 120.0));
   }
 
+  // The pose stream is on unless a test says otherwise ("streamOff").
+  public static func TandemNative_EngineOn(feature: String) -> Bool {
+    return TandemVmGetInt("streamOff") == 0;
+  }
+
   // Core's rule on what the test says of Judy's poses: "poses" 0 none came,
   // 1 upright ones, 2 downed ones.
   public static func TandemReviveRules_DownedPose(player: Uint32, life: Int32, seated: Bool, downFor: Float, lying: Bool) -> Uint64 {
@@ -48,7 +53,7 @@ public abstract class VmStubsReviveDown {
     if life != 1 && life != 2 || seated || poses == 2 {
       return 0ul;
     }
-    return lying || downFor >= (poses == 0 ? 0.5 : 4.0) ? 7ul : 0ul;
+    return lying || downFor >= (poses == 0 ? 0.5 : 2.0) ? 7ul : 0ul;
   }
 
   // kHold 10 s.
@@ -122,12 +127,15 @@ public class TandemVmTestReviveDown {
   public static func TestADownedPuppetWithNoPoseLies() -> Void {
     let revive = VmRevive.Scene(1);
     TandemVmSetInt("poses", 0);
+    TandemVmSetInt("streamOff", 0);
     TandemVmSetStr("pause", "");
+    TandemVmSetStr("fallback", "");
     TandemVmEqualStr(revive.VmTestDownedPoses(100.0), "kept theirs", "just down");
     TandemVmEqualStr(revive.VmTestDownedPoses(100.4), "kept theirs", "her pose may still come");
     TandemVmEqualStr(TandemVmGetStr("pause"), "", "nothing paused yet");
     TandemVmEqualStr(revive.VmTestDownedPoses(100.6), "kept ours", "none came: it lies");
     TandemVmEqualStr(TandemVmGetStr("pause"), "2 true", "her stream paused");
+    TandemVmAssert(StrContains(TandemVmGetStr("fallback"), "downed pose"), "said as a fallback");
     TandemVmSetInt("poses", 1);
     TandemVmEqualStr(revive.VmTestDownedPoses(101.0), "kept ours", "an upright pose does not raise it");
     TandemVmSetInt("poses", 2);
@@ -142,8 +150,8 @@ public class TandemVmTestReviveDown {
     TandemVmSetInt("poses", 1);
     TandemVmSetStr("pause", "");
     revive.VmTestDownedPoses(100.0);
-    TandemVmEqualStr(revive.VmTestDownedPoses(103.0), "kept theirs", "her fall plays");
-    TandemVmEqualStr(revive.VmTestDownedPoses(104.0), "kept ours", "still upright: it lies");
+    TandemVmEqualStr(revive.VmTestDownedPoses(101.0), "kept theirs", "her fall plays");
+    TandemVmEqualStr(revive.VmTestDownedPoses(102.0), "kept ours", "still upright: it lies");
     TandemVmSetInt("life:2", 0);
     TandemVmEqualStr(revive.VmTestDownedPoses(110.0), "none theirs", "up");
     TandemVmEqualStr(TandemVmGetStr("pause"), "2 false", "her stream goes on");

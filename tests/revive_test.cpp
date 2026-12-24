@@ -545,16 +545,30 @@ TEST_CASE("a downed puppet whose poses do not come lies all the same") {
   // Upright ones that come: its fall plays in them, then it lies all the same
   // (a mock player sends a standing V's).
   const revive::PoseSeen upright{
-      .stream = true, .heard = true, .age = 0.05f, .every = 0.033f, .hips = 0.95f};
-  CHECK(at(upright, 3.f) == 0);
-  CHECK(at(upright, 4.f) == kDownedWorkspot);
+      .stream = true, .heard = true, .age = 0.05f, .every = 0.033f, .hips = 0.83f};
+  CHECK(at(upright, 1.f) == 0);
+  CHECK(at(upright, 2.f) == kDownedWorkspot);
   // Lying in ours, upright poses do not raise it; a downed one takes over,
   // and goes on when it is the last to come.
   CHECK(at(upright, 1.f, true) == kDownedWorkspot);
   const revive::PoseSeen lies{
-      .stream = true, .heard = true, .age = 0.05f, .every = 0.033f, .hips = 0.15f};
+      .stream = true, .heard = true, .age = 0.05f, .every = 0.033f, .hips = 0.13f};
   CHECK(at(lies, 9.f, true) == 0);
   const revive::PoseSeen held{
-      .stream = true, .heard = true, .age = 20.f, .every = 0.033f, .hips = 0.15f};
+      .stream = true, .heard = true, .age = 20.f, .every = 0.033f, .hips = 0.13f};
   CHECK(at(held, 9.f, true) == 0);
+  // Hips about the limit, slumped or a noisy pose: once theirs, theirs.
+  bool lying = true;
+  int taken = 0;
+  for (int i = 0; i < 20; ++i) {
+    auto pose = upright;
+    pose.hips = i % 2 == 0 ? 0.48f : 0.52f;
+    const bool now = at(pose, 5.f + static_cast<float>(i) * 0.1f, lying) != 0;
+    taken += now && !lying ? 1 : 0;
+    lying = now;
+  }
+  CHECK_FALSE(lying);
+  CHECK(taken == 0);
+  // Upright again while still down: ours.
+  CHECK(at(upright, 8.f, lying) == kDownedWorkspot);
 }
