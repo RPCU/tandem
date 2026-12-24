@@ -710,6 +710,68 @@ TEST_CASE("referee: a word said while a link was cut may be later by the cut, on
   CHECK(stranger(false) == std::vector<std::string>{"ids.unknown-player"});
 }
 
+// The other rules a cut had made red (sim-fuzz seeds 20077, 20413, 50377): the
+// same word, 5.5 s late, on a link that was cut for 4 s and on one that was not.
+TEST_CASE("referee: strikes, turrets and listen-in bodies late by a cut, and late without one") {
+  // Our guest hears the host from 10 s to `untilUs`, but from 20 to 24 s when
+  // its link is cut; `at` runs at each step.
+  const auto hears = [](Referee &guest, bool cut, std::uint64_t untilUs, const auto &at) {
+    std::uint32_t seq = 0;
+    for (auto now = 10 * kSecond; now <= untilUs; now += 500'000) {
+      at(now);
+      if (!cut || now <= 20 * kSecond || now >= 24 * kSecond)
+        guest.Received(1, proto::PlayerState{.player = 1, .seq = ++seq}, now);
+    }
+  };
+  using Found = std::vector<std::string>;
+  for (const bool cut : {true, false}) {
+    CAPTURE(cut);
+    // An NPC of ours went at 20 s; a strike on it another made meanwhile.
+    auto struck = Guest();
+    const auto npc = regions::MakeNpcId(3, 1);
+    struck.Received(1, proto::NpcSpawn{.npc = npc, .record = 1}, kSecond);
+    struck.Received(1, proto::NpcHandoverState{.npc = npc, .from = 3, .to = 2}, 10 * kSecond);
+    struck.Sent(1, proto::NpcHandoverDone{.npc = npc, .accepted = true}, 10 * kSecond);
+    hears(struck, cut, 25 * kSecond + 500'000, [&](std::uint64_t now) {
+      if (now == 20 * kSecond)
+        struck.Received(1, proto::NpcOwner{.npc = npc, .owner = 3}, now);
+    });
+    struck.Received(1, proto::NpcStrike{.player = 3, .npc = npc, .damage = 1.f},
+                    25 * kSecond + 500'000);
+    CHECK(Rules(struck) == (cut ? Found{} : Found{"authority.not-owner"}));
+
+    // A turret we claim from 20 s on; the host's word that it is another's.
+    auto held = Guest();
+    hears(held, cut, 25 * kSecond + 500'000, [&](std::uint64_t now) {
+      if (now >= 20 * kSecond)
+        held.Sent(1, proto::TurretHands{.entity = 7}, now);
+    });
+    held.Received(1, proto::TurretHands{.player = 3, .entity = 7}, 25 * kSecond + 500'000);
+    CHECK(Rules(held) == (cut ? Found{} : Found{"authority.turret-two-hands"}));
+
+    // A body of a listen-in scene, its cast lost.
+    auto bodies = Guest();
+    bodies.Received(1, proto::NpcSpawn{.npc = 8, .record = 1}, kSecond);
+    bodies.Received(1,
+                    proto::ListenScene{.player = 3,
+                                       .play = 1,
+                                       .scene = 0x51,
+                                       .flags = proto::kListenStaged,
+                                       .actors = {{.npc = 8, .flags = 0}}},
+                    kSecond);
+    hears(bodies, cut, 25 * kSecond + 500'000, [&](std::uint64_t now) {
+      proto::ListenPose pose{.player = 3, .npc = 9};
+      pose.frame.seq = 9;
+      pose.frame.key = 4;
+      if (now == 20 * kSecond)
+        bodies.Received(1, pose, now);
+    });
+    bodies.Tick(25 * kSecond + 500'000);
+    const auto found = Rules(bodies);
+    CHECK(std::ranges::contains(found, std::string("listen.not-cast")) == !cut);
+  }
+}
+
 TEST_CASE("referee: a revive crosses the host's word that a V that lay down left") {
   // sim-fuzz party seed 7019 (#744): player 2 went down, vanished and was
   // timed out; player 3's revive, started while 2 still lay down on its
