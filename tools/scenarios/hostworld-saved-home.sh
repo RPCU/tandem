@@ -1,11 +1,13 @@
-# With real saves: a join from in game writes the join's save, the trip home gives our V its gains and saves them, the record is applied by that save's word, and loading again gives nothing twice
+# With real saves: a join from in game writes the join's save, the trip home gives our V its gains and saves them, the record is applied by that save's word, and loading again gives nothing twice, a carry shard and a permanent food used in the session among them
 # shellcheck shell=bash disable=SC2317,SC2154
-# regression: passed in game 2026-12-21 (sweep, instances a and c)
+# regression: passed in game 2026-12-21 (sweep, instances a and c), before the shard and the food
 # docs/architecture/progression.md, "Save progression". The one hostworld
 # scenario that saves (saves = on, on a test instance, never the player's
 # game): the join's save carries the session's stamp, the save after the
 # gains says it took it, and the record is applied only at that save's
-# word. It leaves two saves and 777 eddies more on the instance's V.
+# word. It leaves two saves, 777 eddies, a carry shard and a health food more
+# on the instance's V. After the last load the shard's effect must not come
+# again (`used for good: a carry shard's effect` says each time it does).
 # Unattended: every check is read from the log and the files.
 ensure host host_world=on saves=on
 game_ip=$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')
@@ -25,6 +27,18 @@ query stamps vitem stamps
 expect_value "$stamps" '~' '^[1-9][0-9]+ [0-9]+$'
 query money_before money
 query cash vitem cash 777
+query carry_before vitem carry
+query foods_before vitem foods
+query used vitem use carry
+expect_value "$used" = used
+expect 'used for good: 1 carry shard' 10
+query used vitem use health
+expect_value "$used" = used
+expect 'used for good: 1 health food' 10
+query carry_in vitem carry
+query foods_in vitem foods
+expect_changed "$carry_before" "$carry_in" +2
+expect_value "$foods_in" != "$foods_before"
 pause 8
 query money_in money
 expect_changed "$money_before" "$money_in" +777
@@ -40,6 +54,10 @@ expect 'home: a save holds our V.s co-op gains: the record is applied' 60
 expect 'home: our V.s co-op gains are given and saved' 10
 query money_back money
 expect_value "$money_back" = "$money_in"
+query carry_back vitem carry
+expect_value "$carry_back" = "$carry_in"
+query foods_back vitem foods
+expect_value "$foods_back" = "$foods_in"
 query stamps vitem stamps
 expect_value "$stamps" '~' '^0 [1-9][0-9]+$'
 # That save loaded again: it holds them, nothing is given twice, no record left.
@@ -50,6 +68,11 @@ expect 'playing' 60
 pause 12
 query money_again money
 expect_value "$money_again" = "$money_in"
+query carry_again vitem carry
+expect_value "$carry_again" = "$carry_in"
+query foods_again vitem foods
+expect_value "$foods_again" = "$foods_in"
+reject 'used for good: '
 reject 'home: our V.s gains given'
 reject 'home: the co-op record on disk is not this V'
 count=$(remote "ls ${files} | grep -c '^vrecord-'" || true)
