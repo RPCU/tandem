@@ -82,7 +82,10 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   (`ApplyRemoteLook` -2, `puppets::RelookStep`; the same keys again are
   skipped; a new body's entity id forgets what an earlier entity of that id
   wore, `engine::ForgetLook`); clothes alone change in place. Not yet run in
-  game (`look-mirror`). A
+  game (`look-mirror`). Limit, read in the exe and not verified in game: the
+  glamdoc's arm colours are one pair for the whole scene (research
+  `appearance.md` §13.462), so a partner's styled arms show our V's
+  colours. A
   puppet is hidden for want of a look (`PuppetVisibility.reds`, reason
   `nolook`) only while that body is built, or if it cannot be. The mock
   player's random look wears a real V body: the keys of every look it hears
@@ -161,8 +164,10 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   inside the screen by the game, by the look of the clips of 2026-12-23),
   a little farther over the name's letters. Over a V that lies, the marker hangs 0.7 m above its
   feet, not 2 m. A registration the game drops (its request queue full, a
-  save loading with many mods) is asked again a second later, five times at
-  most (`marker: player N's was dropped by the game`).
+  save loading with many mods: research `ui.md` §13.461) is asked again as
+  the quest pins are (`story::PinLost`: `marker: player N's was dropped by
+the game`), and one taken back that came all the same is taken off again
+  for 30 s (`TakeOff`).
   **One distance on every display** (`TandemMarkers.DistanceTo`,
   2026-11-28): the world label, the off-screen arrow's and the party
   entry's text all show the 3D distance from our V to where the session

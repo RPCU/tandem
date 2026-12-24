@@ -330,6 +330,8 @@ found through this table, each number once.
 | 13.452 | A frame's undilated step: `FrameInfo.details->deltaTime` in PreBuckets equals the world's step in normal time, the real time in slow motion (`timeDilation` beside it), 66 ms in a freeze as the world's | `time.md` |
 | 13.453 | A struct temporary given to a native's `script_ref` (`EntityID.ToHash(npc.GetEntityID())`) reads another value: one constant for 39 NPCs in game; a local is read right (AsRef takes the frame's last lvalue address over the temporary's buffer) | `re.md` |
 | 13.454 | A seated puppet's own graph puts its WeaponRight bone 0.42 m off its hand (the slot follows the bone, the item its slot; on foot 0.08 m); V's shadow arms rest on the door in a seat's combat while its own arms aim | `animation.md` |
+| 13.461 | A map marker asked for while the mappin system's queue (4096 requests) is full is dropped although it gets an id; an unregister too; `GetMappin` a second later tells | `ui.md` |
+| 13.462 | The glamdoc's arm style is a customization option (in V's look); its two colours are the renderer's, one pair for the scene | `appearance.md` |
 
 ## Top traps (one line each)
 

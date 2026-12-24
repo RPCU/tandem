@@ -70,6 +70,16 @@ bool ControllerDue(bool mirror, bool controlled, bool wants, bool seatMoving);
 bool KeepsBody(bool mirror, bool controlled, bool mounted, bool inWorkspot, bool busy);
 // Faded in once its arrival's jump is done.
 bool ArrivalDue(float arrivalAt, float now);
+// A puppet seated from afar (its player respawned into a partner's car, took
+// a scene ride's seat) waits hidden for a pose of the seat: that player's
+// game stands in a loading screen and says none, and the last one it said, a
+// standing V, stuck through the car's roof (gunprobe 75, 2026-12-23, 6 s).
+// `posed`, `seatPosed`: the newest pose's time now and when it was seated (0:
+// none ever: not waited for); `since`: seconds in the seat. A pose sampled
+// before the seat may land a moment after it (kSeatPoseUs).
+inline constexpr std::uint64_t kSeatPoseUs = 300'000;
+inline constexpr float kSeatPoseWait = 20.f;
+bool SeatPoseLate(std::uint64_t posed, std::uint64_t seatPosed, float since);
 // Its collider against our V (players.md, "Two Vs on one spot"). Each game
 // moves its copy of the other V to where that V was a few frames ago, so
 // two Vs that touch each see the other's copy a step behind them, walking
