@@ -1513,8 +1513,10 @@ TEST_CASE("a car heard again soon where it could have got to is the same car; el
   CHECK(rolling.Push(At(2, 1'033'000, 0.3f, 9.f)).restart == Track::Restart::None);
   rolling.SeatChanged();
   rolling.AnotherCar();
-  CHECK(rolling.Push(At(3, 1'100'000, 3.f)).restart == Track::Restart::NewStream);
-  CHECK(rolling.Push(At(4, 1'133'000, 3.f)).restart == Track::Restart::None);
+  // (A late last state of the old one first: where it would be, still its.)
+  CHECK(rolling.Push(At(3, 1'066'000, 0.6f, 9.f)).restart == Track::Restart::None);
+  CHECK(rolling.Push(At(4, 1'100'000, 3.f)).restart == Track::Restart::NewStream);
+  CHECK(rolling.Push(At(5, 1'133'000, 3.f)).restart == Track::Restart::None);
   // Said while the states still come (the seat's message late): no matter,
   // then or at the next silence.
   Track late;
