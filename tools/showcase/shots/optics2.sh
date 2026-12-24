@@ -39,6 +39,16 @@ at "${optics_far//_/ }"
 pat "$(echo "$rook" | awk -v y="$(yaw_to "$rook" "$ganger")" '{ print $1, $2, $3, y }')"
 pause 4 # settle: both landed, the ganger streamed on Rook's game
 query novapos position
+# (take 3: "the look-at follows nothing", the ganger off the view's middle)
+# Rook's eyes put on the ganger by the stick before the call.
+rook_aim=$(
+  pilot_file rook-optics-aim <<P
+limit 8
+act target proxy
+face target tolerance 2 timeout 4
+P
+)
+pgame pilot run "$rook_aim" >"$out/pilot-partner-rook-optics-aim.log" 2>&1 || note "rook's aim: $(tail -1 "$out/pilot-partner-rook-optics-aim.log")"
 still_dir=${HP_STILLS:-}
 if [ -n "$still_dir" ]; then
   shotpair optics-still
@@ -81,11 +91,11 @@ expect_partner 'optics: player 1 looks through our optics' 10
 expect 'optics: watching through the partner.s camera \(fov [0-9.]+\)' 10
 # (optics2, adcaf55) take 63: the crosshair 3 px above the ganger's hair;
 # Nova's gaze 3 degrees down, onto his upper back
+pilot_bg partner "$rook_walk"
+walk_p=$!
 cmd optics turn 0 "${OPTICS_TURN_DOWN:--3}"
 expect 'optics: gaze turned to yaw' 5
 expect 'optics: the look-at follows the optics view' 15
-pilot_bg partner "$rook_walk"
-walk_p=$!
 # The view ends with the call (take 2, OPTICS_HANGUP=1): the call kept,
 # its choices on Rook's screen (the cut uses Nova's screen for the hack).
 if [ "${OPTICS_HANGUP:-0}" = 1 ]; then
