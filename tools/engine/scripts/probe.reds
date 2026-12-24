@@ -57,3 +57,33 @@ public static func ProbeBareRecord() -> Uint64 { let x: TweakDBID; return TDBID.
 public static func ProbeBareId() -> Uint32 { let x: EntityID; return EntityID.GetHash(x); }
 public static func ProbeBareName() -> Bool { let x: CName; return Equals(x, n"None"); }
 public static func ProbeBareLoop(n: Int32) -> Int32 { let i = 0; let sum = 0; while i < n { let x: Int32; x += 1; sum = x; i += 1; } return sum; }
+
+// §13.453's own form: the temporary is a native method's answer.
+public native class ProbeNative extends IScriptable {
+  public native func Id(h: Uint32) -> EntityID;
+  public native func IdOf() -> EntityID;
+}
+public static func ProbeRefNative(h: Uint32) -> Uint64 { let o = new ProbeNative(); return ProbeRef(o.Id(h)); }
+public static func ProbeRefNativeBare() -> Uint64 { let o = new ProbeNative(); return ProbeRef(o.IdOf()); }
+public static func ProbeRefNativeLocal() -> Uint64 { let o = new ProbeNative(); let id = o.IdOf(); return ProbeRef(id); }
+public static func ProbeRefNativeAfter(h: Uint32) -> Uint64 { let o = new ProbeNative(); let id = ProbeId(h); return ProbeRef(id) * 0ul + ProbeRef(o.IdOf()); }
+public static func ProbeRefNativeIn(o: ref<ProbeNative>) -> Uint64 { return ProbeRef(o.IdOf()); }
+public static func ProbeRefNativeLoop() -> Uint64 {
+  let list: array<ref<ProbeNative>>;
+  ArrayPush(list, new ProbeNative());
+  ArrayPush(list, new ProbeNative());
+  let last = 0ul;
+  let i = 0;
+  while i < ArraySize(list) {
+    let o = list[i];
+    last = ProbeRef(o.IdOf());
+    i += 1;
+  }
+  return last;
+}
+
+// As Codeware's EntityID.ToHash: a struct's own method, its self a script_ref.
+@addMethod(EntityID)
+public static native func ProbeHash(id: script_ref<EntityID>) -> Uint64
+public static func ProbeHashLocal() -> Uint64 { let o = new ProbeNative(); let id = o.IdOf(); return EntityID.ProbeHash(id); }
+public static func ProbeHashTemporary() -> Uint64 { let o = new ProbeNative(); return EntityID.ProbeHash(o.IdOf()); }

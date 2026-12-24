@@ -175,6 +175,16 @@ HostEnter:
   ret
 )");
 
+// While a callback runs, a fault is that caller's own: jumping back over its
+// frames (Python's) would only fail later and elsewhere.
+extern "C" u64 HostAnswer(u64 *regs, u64 (*fn)(u64 *)) {
+  sigjmp_buf *before = t_back;
+  t_back = nullptr;
+  const u64 answer = fn(regs);
+  t_back = before;
+  return answer;
+}
+
 // The engine calls back: r10 holds our function, which gets the registers.
 extern "C" void HostBack();
 asm(R"(
@@ -206,7 +216,8 @@ HostBack:
   movups %xmm14, 208(%rsp)
   movups %xmm15, 224(%rsp)
   mov %rsp, %rdi
-  call *%r10
+  mov %r10, %rsi
+  call HostAnswer
   movq %rax, %xmm0
   movups 80(%rsp), %xmm6
   movups 96(%rsp), %xmm7

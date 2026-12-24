@@ -62,7 +62,7 @@ if [ -n "$scripts" ]; then
   key=$({ cat "$scripts"/*.reds && stat -L -c %Y%s "$base"; } | sha256sum | cut -c1-12)
   bundle=$cache/engine/bundle-$key.redscripts
   if [ ! -f "$bundle" ]; then
-    scc=$cache/redscript/scc-$(sha256sum "$root/nix/redscript.nix" | cut -c1-12)/bin/scc
+    scc=$cache/redscript/scc-0.5.32-$(sha256sum "$root/nix/redscript.nix" | cut -c1-12)/bin/scc
     [ -x "$scc" ] || skip "the redscript compiler is not built (task scripts:check builds it)"
     work=$(mktemp -d "$cache/engine/compile.XXXXXX")
     trap 'rm -rf "$work"' EXIT

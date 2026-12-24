@@ -33,6 +33,7 @@ def game_files() -> Path:
 # By address-library hash (2.51's own value beside each).
 HASH = {
     "RegisterModules": 2953513765,  # each module's simple types, pools, factories (wWinMain)
+    "ClassType.CreateObject": 1518341917,
     "ITypeSystem.GetInstance": 1321733838,
     "String.String": 1924270126,
     "Function.InternalCall": 3791200470,
@@ -180,7 +181,7 @@ class Game(Host):
         found = {}
         if owner is None:
             table = self.rtti + 0xA0
-            nodes, count = self.u64(table + 0x10), self.u32(table + 0x20)
+            nodes, count = self.u64(table + 0x10), self.u32(table + 0x08)
             pairs = [(self.u64(nodes + 24 * i + 8), self.u64(nodes + 24 * i + 16)) for i in range(count)]
             return {k: f for k, f in pairs if f}
         for at in (0x48, 0x58):
@@ -203,13 +204,20 @@ class Game(Host):
     def native(self, full: str, handler) -> int:
         """A global native of ours, before the bundle loads: handler(regs) is
         called as the VM calls one (rdx the frame, r8 where the answer goes)."""
-        like = next(f for f in self.functions().values() if self.u32(f + 0xA8) & 1)
+        if not hasattr(self, "_native"):  # one of the engine's, before the bundle: its arrays are empty
+            self._native = next(f for f in self.functions().values() if self.u32(f + 0xA8) & 1)
         f = self.buffer(0xF8)
-        self.write(f, self.read(like, 0xF8))  # before the bundle, every array of it is empty
+        self.write(f, self.read(self._native, 0xF8))
         self.write(f + 8, struct.pack("<QQ", self.cname(full), self.cname(full.split(";")[0])))
-        self.write(f + 0xF0, struct.pack("<I", self.handler(handler)))
+        self.write(f + 0xF0, struct.pack("<I", self.static(handler)))
         self.virtual(self.rtti, 0xA0, f)
         return f
+
+    def static(self, fn) -> int:
+        """The same for a static or global one: they stand after the opcodes."""
+        self._statics = getattr(self, "_statics", 20_000) + 1
+        self.write(self.name("Opcodes") + 8 * self._statics, struct.pack("<Q", self.callback(fn)))
+        return self._statics
 
     def handler(self, fn) -> int:
         """A place in the VM's table of natives for a function of ours."""
@@ -248,9 +256,21 @@ class Game(Host):
         self.write(frame + 0x62, b"\0")
         self.write(frame, struct.pack("<Q", self.u64(frame) + 1))
 
+    def create(self, cls: int) -> int:
+        """A new object of a class, as the engine makes one."""
+        return self.call(self.name("ClassType.CreateObject"), cls, 0, 1)
+
+    def caller(self) -> int:
+        if not hasattr(self, "_caller"):
+            self._caller = self.create(self.cls("IScriptable"))
+        return self._caller
+
     def run(self, function: int, args=(), context: int = 0, out: int = 32) -> bytes:
         """Calls a script function through the engine's own door: args are
-        (type, bytes) pairs; what it returned, as bytes."""
+        (type, bytes) pairs; what it returned, as bytes. The context: an object
+        nobody else holds, as in the game there always is a caller (a native
+        class's static called with none faults)."""
+        context = context or self.caller()
         values = self.buffer(16 * max(1, len(args)))
         for i, (kind, data) in enumerate(args):
             at = self.buffer(max(16, len(data)))

@@ -24,7 +24,6 @@ TOLERATED = re.compile(
     r"|has to be declared in scripts as|has declared base class|Validation failed for"
 )
 VALIDATE = 898639042
-MEMBER, STATIC = 1613572595, 2920426135  # the constructors of a class's native functions
 
 
 class Stubbed(Typed):
@@ -113,7 +112,7 @@ class Stubbed(Typed):
             have = {self.u64(f + 8) for at in (0x48, 0x58) for f in self.entries(owner + at)}
             for f in self.entries(c + 0x90):
                 if native(f) and self.u64(f + 8) not in have:
-                    self.method(owner, f)
+                    self.method(owner, f, self.words(self.u64(c + 8)))
         have = self.functions()
         for f in self.entries(bundle + 0xA8):
             if native(f) and self.u64(f + 8) not in have:
@@ -143,6 +142,8 @@ class Stubbed(Typed):
         self.async_id += 1
         self.virtual(self.rtti, 0x80, cls, self.async_id)  # known by name before its fields: they may name it
         for p in self.entries(definition + 0x50):
+            if not self.u16(p + 0x50) & 1:
+                continue  # a script's own field in a native class: the loader adds it
             kind = self.field_type(p)
             wide, align = self.virtual(kind, 0x10) & 0xFFFFFFFF, max(1, self.virtual(kind, 0x18) & 0xFFFFFFFF)
             size = (size + align - 1) // align * align
@@ -159,7 +160,7 @@ class Stubbed(Typed):
     def empty_class(self) -> int:
         if not hasattr(self, "_empty"):
             table = self.rtti + 0x10
-            nodes, count = self.u64(table + 0x10), self.u32(table + 0x20)
+            nodes, count = self.u64(table + 0x10), self.u32(table + 0x08)
             scriptable = self.cls("IScriptable")
             for i in range(count):
                 t = self.u64(nodes + 24 * i + 16)
@@ -214,15 +215,50 @@ class Stubbed(Typed):
         self.push(owner + 0x28, made)
         self.made["property"] += 1
 
-    def method(self, owner: int, f: int):
+    def method(self, owner: int, f: int, named: str):
         static = self.u32(f + 0xF8) & 1
         short = self.words(self.u64(f + 0x50))
-        made = {"at": self.buffer(0x100)}
-        handler = self.callback(self.stub(f"{self.words(self.u64(owner + 0x18))}.{short}", made))
-        self.call(self.at[STATIC if static else MEMBER], made["at"], owner, self.u64(f + 8), self.u64(f + 0x50),
-                  handler, 1 | static << 1)
+        at = self.buffer(0x100)
+        made = {"at": at}
+        # One of the engine's own, untouched before the bundle binds, lends its form.
+        table = 0x58 if static else 0x48
+        like = next(m for m in self.entries(self.cls("Vector4" if static else "IScriptable") + table)
+                    if self.u32(m + 0xA8) & 1 and not self.u32(m + 0x34))  # fmt: skip
+        self.write(at, self.read(like, 0x100))
+        self.write(at + 8, struct.pack("<QQ", self.u64(f + 8), self.u64(f + 0x50)))
+        name = f"{named}.{short}"  # as the scripts name the class, not the engine
+        self.write(at + 0xF0, struct.pack("<QI", owner, self.static(self.stub(name, made)) if static else self.handler(self.stub(name, made))))
         self.push(owner + (0x58 if static else 0x48), made["at"])
         self.made["method"] += 1
+
+    def of_struct(self, function: int, kind: int) -> bool:
+        """A struct's own method: a static native whose first argument is a
+        script_ref to the struct it belongs to (`EntityID.ToHash`)."""
+        return (
+            self.u32(function + 0xA8) >> 1 & 1 == 1
+            and self.virtual(kind, 0x20) & 0xFF == 15
+            and self.u64(function + 0xF0) == self.u64(kind + 0x10)
+        )
+
+    def take_self(self, frame: int, kind: int) -> bytes:
+        """RedLib's ExtractArg for such a self: a temporary's value stands in a
+        place of the engine's allocator, given back before the method's body
+        runs (its holder dies with ExtractArg); the body reads what is left."""
+        size, align = self.virtual(kind, 0x10) & 0xFFFFFFFF, max(8, self.virtual(kind, 0x18) & 0xFFFFFFFF)
+        ref = self.buffer(0x28)
+        temporary = self.u16(frame + 0x60) >> self.u8(frame + 0x62) & 1
+        allocator = self.virtual(kind, 0xB8)
+        if temporary:
+            place = self.buffer(16)
+            self.virtual(allocator, 0x08, place, size, align)
+            self.virtual(kind, 0x38, self.u64(place))
+            self.write(ref + 0x10, struct.pack("<QQ", kind, self.u64(place)))
+        self._operand(frame, ref, ref)
+        at = self.u64(ref + 0x18)
+        if temporary:
+            self.virtual(kind, 0x40, at)
+            self.virtual(allocator, 0x20, place)
+        return self.read(at, size) if at else b""
 
     def stub(self, name: str, made: dict):
         """A native's body: every argument taken, then the answer."""
@@ -231,9 +267,11 @@ class Stubbed(Typed):
             frame, out = regs[1], regs[2]
             self.asked[name] += 1
             args = []
-            for p in self.entries(made["at"] + 0x28):
+            for i, p in enumerate(self.entries(made["at"] + 0x28)):
                 kind = self.u64(p)
-                if self.virtual(kind, 0x20) & 0xFF == 15:
+                if i == 0 and self.of_struct(made["at"], kind):
+                    args.append(self.take_self(frame, self.u64(kind + 0x10)))
+                elif self.virtual(kind, 0x20) & 0xFF == 15:
                     inner = self.u64(kind + 0x10)
                     args.append(self.take_ref(frame, self.name_of(inner), self.virtual(inner, 0x10) & 0xFFFFFFFF))
                 else:

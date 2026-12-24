@@ -5,6 +5,12 @@ weapon's bone against the hand that holds it, the feet's height).
     tools/archive/with-oodle.sh tools/archive/figure.py ANIMS CLIP [SECONDS] --out POSE.png
         [--rig RIG]   another rig than the set's own
         [--ground Z]  a floor line, the feet measured against it
+        [--behind X,Y,Z]  a second body playing the same clip, that far right,
+                      forward and up of the first: a passenger one seat back
+        [--upright DEGREES]  its trunk turned up until its head is at most
+                      that far ahead of its hips
+        [--eyes X,Y,Z]  its eyes, from its head bone (right, forward, up); with
+                      its view drawn, and what of the first body stands in it
 
 Exit 1 when a measured weapon bone is further than --grip (0.15 m) from its
 hand. It draws a clip as the file holds it (anims.py): not what the animation
@@ -108,11 +114,65 @@ class Picture:
         return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
 
 
-def draw(joints: dict[str, tuple[float, float, float]], title: str, words: list[tuple[str, bool]], ground=None) -> bytes:
-    """joints by name in metres (X right, Y forward, Z up); words: (line, is it wrong)."""
+def upright(joints: dict, degrees: float) -> dict:
+    """All above the hips turned about them, back, until the head is at most
+    `degrees` ahead (the legs stay): what pillion's rule does to the trunk."""
+    hips, head = joints["Hips"], joints["Head"]
+    turn = math.atan2(head[1] - hips[1], head[2] - hips[2]) - math.radians(degrees)
+    if turn <= 0:
+        return joints
+    legs = {n for names, _, _ in CHAINS[3:] for n in names}
+    c, s = math.cos(turn), math.sin(turn)
+    out = {}
+    for name, (x, y, z) in joints.items():
+        y1, z1 = y - hips[1], z - hips[2]
+        out[name] = (x, y, z) if name in legs else (x, hips[1] + c * y1 - s * z1, hips[2] + s * y1 + c * z1)
+    return out
+
+
+def hidden(eyes, ahead: dict, half: float) -> tuple[float, float]:
+    """How much of the view (a round one, `half` radians each side, level and
+    forward) the body ahead covers, and how near its nearest part is."""
+    spheres = []
+    for names, radius, _ in CHAINS:
+        chain = [ahead[n] for n in names if n in ahead]
+        for a, b in zip(chain, chain[1:]):
+            spheres += [(tuple(p + (q - p) * i / 6 for p, q in zip(a, b)), radius) for i in range(7)]
+    x, y, z = ahead["Head"]
+    spheres.append(((x, y, z + 0.08), 0.12))
+    nearest = min(math.dist(eyes, p) - r for p, r in spheres)
+    seen = covered = 0
+    for i in range(-20, 21):
+        for j in range(-20, 21):
+            a, b = i / 20 * half, j / 20 * half
+            if math.hypot(a, b) > half:
+                continue
+            seen += 1
+            way = (math.sin(a) * math.cos(b), math.cos(a) * math.cos(b), math.sin(b))
+            for p, r in spheres:
+                d = tuple(p[k] - eyes[k] for k in range(3))
+                along = sum(d[k] * way[k] for k in range(3))
+                if along > 0 and sum(d[k] ** 2 for k in range(3)) - along**2 < r * r:
+                    covered += 1
+                    break
+    return covered / seen, nearest
+
+
+def draw(
+    joints: dict[str, tuple[float, float, float]],
+    title: str,
+    words: list[tuple[str, bool]],
+    ground=None,
+    second: dict | None = None,
+    eyes=None,
+    half: float = 0.7,
+) -> bytes:
+    """joints by name in metres (X right, Y forward, Z up); words: (line, is it
+    wrong); second: another body, eyes: its view, `half` radians each side."""
     picture = Picture(WIDTH, HEIGHT)
-    used = [joints[n] for names, _, _ in CHAINS for n in names if n in joints]
-    used += [joints[n] for pair in GRIPS for n in pair if n in joints]
+    bodies = [joints] + ([second] if second else [])
+    used = [body[n] for body in bodies for names, _, _ in CHAINS for n in names if n in body]
+    used += [joints[n] for pair in GRIPS for n in pair if n in joints and not second]
     low, high = min(p[2] for p in used), max(p[2] for p in used)
     middle = [(min(p[i] for p in used) + max(p[i] for p in used)) / 2 for i in range(3)]
     reach = max(high - low, *(max(p[i] for p in used) - min(p[i] for p in used) for i in (0, 1)), 1.0) + 0.3
@@ -136,15 +196,28 @@ def draw(joints: dict[str, tuple[float, float, float]], title: str, words: list[
             for x in range(int(cx - WIDTH / 6 + 12), int(cx + WIDTH / 6 - 12)):
                 picture.dot(x, y, FAINT)
         picture.text(int(cx - 6 * len(name)), 40, name, FAINT)
-        for names, radius, colour in CHAINS:
-            chain = [n for n in names if n in joints]
-            for a, b in zip(chain, chain[1:]):
-                (pa, da), (pb, db) = place(joints[a]), place(joints[b])
-                picture.capsule(pa, pb, radius * scale, colour, (da, db))
-        if "Head" in joints:
-            x, y, z = joints["Head"]
-            p, d = place((x, y, z + 0.08))
-            picture.capsule(p, p, 0.105 * scale, BODY, (d, d))
+        for body in bodies:
+            for names, radius, colour in CHAINS:
+                tint = tuple(c * 3 // 5 for c in colour) if second and body is joints else colour
+                chain = [n for n in names if n in body]
+                for a, b in zip(chain, chain[1:]):
+                    (pa, da), (pb, db) = place(body[a]), place(body[b])
+                    picture.capsule(pa, pb, radius * scale, tint, (da, db))
+            if "Head" in body:
+                x, y, z = body["Head"]
+                p, d = place((x, y, z + 0.08))
+                tint = tuple(c * 3 // 5 for c in BODY) if second and body is joints else BODY
+                picture.capsule(p, p, 0.105 * scale, tint, (d, d))
+        if eyes:
+            at = place(eyes)[0]
+            picture.capsule(at, at, 5, TOOL)
+            for a, b in ((-half, 0), (half, 0), (0, -half), (0, half)):
+                if (name == "side") == (b != 0) and name != "front":
+                    way = (math.sin(a) * math.cos(b), math.cos(a) * math.cos(b), math.sin(b))
+                    far = place(tuple(e + 1.2 * w for e, w in zip(eyes, way)))[0]
+                    picture.capsule(at, far, 1, TOOL)
+        if second:
+            continue
         for bone, hand in GRIPS:
             if bone in joints and hand in joints:
                 a, b = place(joints[hand])[0], place(joints[bone])[0]
@@ -182,6 +255,10 @@ def main() -> int:
     parser.add_argument("--rig")
     parser.add_argument("--ground", type=float)
     parser.add_argument("--grip", type=float, default=0.15)
+    parser.add_argument("--behind", type=lambda t: tuple(map(float, t.split(","))))
+    parser.add_argument("--upright", type=float)
+    parser.add_argument("--eyes", type=lambda t: tuple(map(float, t.split(","))), default=(0.0, 0.10, 0.08))
+    parser.add_argument("--view", type=float, default=80.0, help="the view's whole angle, degrees")
     parser.add_argument("--host", default=rdar.HOST)
     args = parser.parse_args()
     depot = rdar.Depot(args.host or None)
@@ -194,7 +271,20 @@ def main() -> int:
     joints = {name: model[i][0] for i, name in enumerate(rig.names)}
     words = measure(joints, args.grip, args.ground)
     title = f"{Path(args.anims.replace(chr(92), '/')).stem} {args.clip} {args.seconds:.2f} s"
-    args.out.write_bytes(draw(joints, title, words, args.ground))
+    if args.behind:
+        second = {n: tuple(p + d for p, d in zip(at, args.behind)) for n, at in joints.items()}
+        if args.upright is not None:
+            second = upright(second, args.upright)
+        eyes, half = tuple(h + e for h, e in zip(second["Head"], args.eyes)), math.radians(args.view / 2)
+        share, near = hidden(eyes, joints, half)
+        words = [
+            (f"eyes {eyes[1] - joints['Hips'][1]:.2f} m ahead of the first hips, {eyes[2] - joints['Hips'][2]:.2f} m over them", False),
+            (f"the body ahead hides {100 * share:.0f} of 100 parts of the view", share > 0.5),
+            (f"its nearest part {100 * near:.0f} cm from the eyes", near < 0.1),
+        ]
+        args.out.write_bytes(draw(joints, title, words, args.ground, second, eyes, half))
+    else:
+        args.out.write_bytes(draw(joints, title, words, args.ground))
     for line, wrong in words:
         print(line + ("  <- further than a grip" if wrong else ""))
     return 1 if any(wrong for _, wrong in words) else 0

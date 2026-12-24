@@ -5,32 +5,7 @@ then the open questions, printed. Exit 1 when a known one comes out otherwise.""
 import argparse
 import sys
 
-from vm import Typed
-
-
-def natives(game: Typed):
-    """The probe's own natives, taking their arguments as RedLib does."""
-
-    def reference(regs):
-        frame, out = regs[1], regs[2]
-        value = game.take_ref(frame, "EntityID")
-        game.taken(frame)
-        if out:
-            game.write(out, value.ljust(8, b"\0"))
-
-    def value(size):
-        def native(regs):
-            frame, out = regs[1], regs[2]
-            data = game.take(frame, size)
-            game.taken(frame)
-            if out:
-                game.write(out, data.ljust(8, b"\0"))
-
-        return native
-
-    game.native("ProbeRef;script_ref<EntityID>", reference)
-    game.native("ProbeValue;EntityID", value(8))
-    game.native("ProbeId;Uint32", value(4))
+from stubs import Stubbed
 
 
 def main() -> int:
@@ -38,8 +13,11 @@ def main() -> int:
     parser.add_argument("--library", required=True)
     parser.add_argument("--bundle", required=True)
     args = parser.parse_args()
-    game = Typed(args.library)
-    natives(game)
+    game = Stubbed(args.library)
+    same = lambda _, args: args[0].ljust(8, b"\0")  # what the argument read, as RedLib takes it  # noqa: E731
+    game.answers = {"ProbeRef": same, "ProbeValue": same, "ProbeId": same, "EntityID.ProbeHash": same,
+                    "ProbeNative.Id": same,
+                    "ProbeNative.IdOf": lambda *_: (10299167).to_bytes(8, "little")}  # fmt: skip
     if not game.load_scripts(args.bundle):
         print("FAIL the game's loader refused the probe")
         return 1
@@ -61,8 +39,11 @@ def main() -> int:
 
     known("a local given to a script_ref is read", ask("ProbeRefLocal", "Uint32:10299167"), "10299167")
     known("a temporary by value is read", ask("ProbeValueTemporary", "Uint32:10299167"), "10299167")
-    known("a temporary given to a script_ref is not (§13.453)", ask("ProbeRefTemporary", "Uint32:10299167"),
-          lambda got: got != "10299167")
+    known("a script method's answer given to a script_ref is read", ask("ProbeRefTemporary", "Uint32:10299167"), "10299167")
+    known("a native method's answer given to a script_ref is read", ask("ProbeRefNativeBare"), "10299167")
+    known("the same in a loop", ask("ProbeRefNativeLoop"), "10299167")
+    known("a local given to a struct's own method is read", ask("ProbeHashLocal"), "10299167")
+    known("a call's answer given to it is not (§13.453)", ask("ProbeHashTemporary"), lambda got: got not in ("10299167", "0"))
     for v, right in (("2.6", "2"), ("-2.6", "-2"), ("3000000000", "-2147483648"), ("nan", "-2147483648")):
         known(f"RoundF({v})", ask("RoundF", f"Float:{v}"), right)
     print("-- open questions")
