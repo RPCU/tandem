@@ -239,6 +239,20 @@ public final func TandemFollow(high: gamedataNPCHighLevelState, upper: gamedataN
   }
 }
 
+// Seated: the stance that sits, told to its animations even when it has it
+// already (told before its rig had loaded, or before its seat, it stood).
+@addMethod(NPCStatesComponent)
+public final func TandemSit() -> Void {
+  let previous = this.GetCurrentStanceState();
+  if Equals(previous, gamedataNPCStanceState.VehicleWindow) {
+    return;
+  }
+  if NotEquals(previous, gamedataNPCStanceState.Vehicle) && this.SetCurrentStanceState(gamedataNPCStanceState.Vehicle) {
+    this.SetPreviousStanceState(previous);
+  }
+  this.UpdateStanceState();
+}
+
 // What the owner last sent for one NPC.
 public class TandemNpcAnimSent {
   public let npc: Uint32;
@@ -1099,6 +1113,20 @@ public class TandemNpcAnims {
       }
     }
     return false;
+  }
+
+  // Its body was just seated (Npcs.reds): the stance is the seat's from now,
+  // not from our next look at its mount (Apply gave it its owner's between).
+  public func Sit(id: Uint32, body: ref<ScriptedPuppet>, now: Float) -> Void {
+    let proxy = this.FindProxy(id);
+    if IsDefined(proxy) {
+      proxy.seated = true;
+      proxy.seatCheckedAt = now;
+    }
+    let states = body.GetStatesComponent();
+    if IsDefined(states) {
+      states.TandemSit();
+    }
   }
 
   // Its owner says it fights (gamedataNPCHighLevelState.Combat).
