@@ -1174,6 +1174,11 @@ public class TandemTraffic {
     if !IsDefined(body) || car.claimed || ArrayContains(this.m_taken, car.body) {
       return false;
     }
+    // (Nor one of our traffic's passing there, our own driver at its wheel:
+    // the pair's rider would find its seat taken for good.)
+    if !owns && TandemTraffic.InLane(body) {
+      return false;
+    }
     let here = body.GetWorldPosition();
     let pair = owns ? this.SpotTwin(car) : this.PairOf(car, here);
     if !IsDefined(pair) || !owns && !TandemTrafficRules.Paired(owns, this.PairApart(car, pair, here), pair.claimed) {
@@ -1334,12 +1339,16 @@ public class TandemTraffic {
     }
   }
 
+  // One the crowd's traffic drives.
+  private static func InLane(vehicle: ref<VehicleObject>) -> Bool {
+    return vehicle.IsCrowdVehicle() && !vehicle.IsVehicleParked();
+  }
+
   // A vehicle of our world that stands parked, to stay (Leaves): nobody at its wheel, still,
   // not in a lane of the traffic's (one passing a parked car of its record
   // is no copy of it).
   private func StandsParked(vehicle: ref<VehicleObject>, id: EntityID) -> Bool {
-    let laned = vehicle.IsCrowdVehicle() && !vehicle.IsVehicleParked();
-    return !laned && !this.Leaves(id) && !vehicle.IsPlayerMounted() && !VehicleComponent.HasActiveDriverMounted(this.m_game, id) && Vector4.Length(vehicle.GetLinearVelocity()) < 0.5;
+    return !TandemTraffic.InLane(vehicle) && !this.Leaves(id) && !vehicle.IsPlayerMounted() && !VehicleComponent.HasActiveDriverMounted(this.m_game, id) && Vector4.Length(vehicle.GetLinearVelocity()) < 0.5;
   }
 
   // Its body is none of our world's: one we spawned, here or on its way (one

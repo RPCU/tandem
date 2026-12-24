@@ -324,7 +324,9 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   it is never left over: the leftovers removed such a body, a body handed
   over to us, and the pair's check spawned it again, riderec2 2026-12-23): its copy goes from the
   others' screens, and the one body here moves as the owner says (driven
-  off or rammed there). A bodiless parked proxy within 2.5 m of a car of its
+  off or rammed there). Not one of our traffic's passing there: its own driver
+  kept the seat, and the pair's rider stood by it (pair-riders-seated,
+  2026-12-24). A bodiless parked proxy within 2.5 m of a car of its
   record of ours nobody is shown takes it as its body
   (`traffic::AdoptsOwn`, `street: vehicle N … takes our unshared copy`):
   before, OwnNear put the proxy off for good and the owner's car stood still
@@ -430,7 +432,7 @@ world with it`). A guest's driver who walked to its own crowd car held
   seated in six games, rideseat 2026-12-24). It is told to sit as it is
   mounted and again once its rig has loaded (`npcs::kRigLoad`), then seen
   0.3 s later (`ShowSitting`); its car looks driverless meanwhile. Seen at
-  once all the same: one in a fight, beaten, in a scene here or in a
+  once all the same: one in a fight, in a scene here or in a
   conversation we listen in on; dead, knocked out, on foot or handed to us,
   as before. Not seated after 20 s (`SeatLate`; its car not here, no seat
   free): seen standing where its owner's sits, the fallback `workspot not
