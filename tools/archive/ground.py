@@ -559,18 +559,18 @@ def main():
 
         have = {} if args.all else spots.table()
         wanted = {spots.key(*s[1:4]): s for s in spots.spots() if s[5][0] != "no ground"}
-        rows = {}
+        # A row nobody names here stays: a shot's, on a branch of its own
+        # (--all: read again, and only what is named).
+        rows = {at: row[2] for at, row in have.items()}
         for at, spot in sorted(wanted.items()):
-            if at in have:
-                rows[at] = have[at][2]
-            else:
+            if at not in rows:
                 rows[at] = line(at, verdict(collision, *spot[1:4]))
                 print(f"{spot[4]}\t{rows[at]}", flush=True)
         spots.TABLE.write_text(
             "# The ground under each spot the scenarios name, from the game's own\n"
             "# collision: written by `task re:ground -- spots` (tools/archive/ground.py),\n"
             "# read by tools/spots.py. X Y Z as named, the ground's height, the verdict, what is close;\n"
-            f"# {UNSEEN}.\n" + "\n".join(rows.values()) + "\n"
+            f"# {UNSEEN}.\n" + "\n".join(rows[at] for at in sorted(rows)) + "\n"
         )
         print(f"ground: {len(rows)} spots written to {spots.TABLE.relative_to(spots.ROOT)}", file=sys.stderr)
     collision.save()
