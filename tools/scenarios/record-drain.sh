@@ -475,6 +475,7 @@ spawn_gangers() {
     n=$((n + 1))
     expect_count 'npc hostile: [^ ]+ spawning \(true\)' "$n" 10
   done
+  # no ground: not read from the archives yet (task re:ground); V settled there in game ("teleport: settled at -233.49 304.51 29.55 after 1.0 s", 2026-12-24 04:46:47)
   cmd teleport "-233.49 304.51 29.55 0"
   pause 2 # settle: the new gangers attached before their cover stat changes and their guns (no line says it)
   cmd npc hostile open
