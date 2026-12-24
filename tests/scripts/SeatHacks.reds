@@ -70,6 +70,12 @@ public class VmHud extends HUDManager {
 
 // The session's system, our player id the test's.
 public class VmRideSystem extends VmTandemSystem {
+  public let vmOptics: ref<TandemOptics>;
+
+  public func Optics() -> ref<TandemOptics> {
+    return this.vmOptics;
+  }
+
   public func You() -> Uint32 {
     return Cast<Uint32>(TandemVmGetInt("you"));
   }
@@ -92,6 +98,19 @@ public abstract class VmStubsSeatHacks {
     }
     return panel && there && metres <= 100.0 && lost <= 1.5 ? 1 : 2;
   }
+}
+
+// Our V looks through a player's optics, its eyes there (0: its own again).
+@addMethod(TandemOptics)
+public func TandemVmThrough(player: Uint32, eyes: Vector4) -> Void {
+  this.m_game = GetGameInstance();
+  this.m_target = player;
+  this.m_place = eyes;
+}
+
+@addMethod(TandemOptics)
+public func TandemVmSee(now: Float) -> Void {
+  this.See(now);
 }
 
 @addMethod(HUDManager)
@@ -220,5 +239,79 @@ public class TandemVmTestSeatHacks {
     TandemVmAssert(hud.TandemTarget() == far, "a new gap has its own time");
     TandemSeatHacks.Tick(system, 12.6, true);
     TandemVmAssert(!hud.HasCurrentTarget(), "1.6 s: let go by the tick");
+  }
+
+  // Our V on foot at 0, looking through player 1's optics 300 m off, an
+  // enemy (7004) 7 m ahead of those eyes, another (7005) 40 m.
+  private static func Through() -> ref<VmHud> {
+    let hud = TandemVmTestSeatHacks.Ride(n"seat_front_right");
+    let mounting = GameInstance.GetMountingFacility(GetGameInstance()) as VmHackMounting;
+    ArrayClear(mounting.mounts);
+    VmScene.Npc(7004ul, t"Character.Test", new Vector4(307.0, 0.0, 0.0, 1.0));
+    VmScene.Npc(7005ul, t"Character.Test", new Vector4(340.0, 0.0, 0.0, 1.0));
+    let system = TandemVmTestSeatHacks.System() as VmRideSystem;
+    system.vmOptics = new TandemOptics();
+    system.vmOptics.TandemVmThrough(1u, new Vector4(300.0, 0.0, 0.0, 1.0));
+    TandemSeatHacks.Tick(system, 20.0, true);
+    return hud;
+  }
+
+  // Through a partner's optics: the panel's target over a gap in the look
+  // (the partner's head moved), measured from its eyes, not from our V;
+  // another at once; our own eyes again: the game's own.
+  public static func TestOpticsKeepTarget() -> Void {
+    let hud = TandemVmTestSeatHacks.Through();
+    let system = TandemVmTestSeatHacks.System() as VmRideSystem;
+    let none = TandemVmTestSeatHacks.Id(0ul);
+    let near = TandemVmTestSeatHacks.Id(7004ul);
+    let far = TandemVmTestSeatHacks.Id(7005ul);
+    TandemVmAssert(!TandemSeatHacks.Rides(GetPlayer(GetGameInstance())), "no ride: the scanner's slow motion stays");
+    hud.TandemVmLook(near, near);
+    hud.TandemVmLook(none, none);
+    TandemVmAssert(!hud.HasCurrentTarget(), "no panel: let go at once");
+    hud.TandemVmLook(near, near);
+    hud.vmOpen = true;
+    hud.TandemVmLook(none, none);
+    TandemSeatHacks.Tick(system, 21.0, true);
+    TandemVmAssert(hud.TandemTarget() == near, "1 s: kept, 7 m from those eyes");
+    hud.TandemVmLook(far, far);
+    TandemVmAssert(hud.TandemTarget() == far, "another one looked at: taken");
+    hud.TandemVmLook(none, none);
+    TandemSeatHacks.Tick(system, 22.6, true);
+    TandemVmAssert(!hud.HasCurrentTarget(), "1.6 s: let go by the tick");
+    hud.TandemVmLook(near, near);
+    hud.TandemVmLook(none, none);
+    TandemVmAssert(hud.TandemTarget() == near, "a new gap: kept");
+    system.vmOptics.TandemVmThrough(0u, new Vector4(0.0, 0.0, 0.0, 0.0));
+    TandemSeatHacks.Tick(system, 22.7, true);
+    TandemVmAssert(!hud.HasCurrentTarget(), "our own eyes again: nothing kept");
+    TandemVmTestSeatHacks.Ride(n"seat_front_right");
+    let seat = GetPlayer(GetGameInstance()).GetHudManager() as VmHud;
+    seat.TandemVmLook(near, near);
+    seat.vmOpen = true;
+    seat.TandemVmLook(none, none);
+    TandemVmAssert(seat.TandemTarget() == near, "held from a seat");
+    TandemVmSetInt("you", 0);
+    TandemSeatHacks.End(GetGameInstance());
+    TandemVmAssert(!seat.HasCurrentTarget(), "the session over, no tick after: nothing kept");
+  }
+
+  // `optics hack` between two hits of the look: what it found last, 1.5 s.
+  public static func TestOpticsHackKeeps() -> Void {
+    let hud = TandemVmTestSeatHacks.Through();
+    let game = GetGameInstance();
+    let system = TandemVmTestSeatHacks.System() as VmRideSystem;
+    let v = GetPlayer(game);
+    let near = TandemVmTestSeatHacks.Id(7004ul);
+    TandemVmAssert(!IsDefined(system.vmOptics.Kept(v)), "nothing seen yet");
+    hud.TandemVmLook(near, near);
+    system.vmOptics.TandemVmSee(5.0);
+    hud.TandemVmLook(TandemVmTestSeatHacks.Id(0ul), TandemVmTestSeatHacks.Id(0ul));
+    system.vmOptics.TandemVmSee(5.2);
+    TandemVmSetTime(6.0);
+    let kept = system.vmOptics.Kept(v);
+    TandemVmAssert(IsDefined(kept) && kept.GetEntityID() == near, "1 s later: kept");
+    TandemVmSetTime(6.7);
+    TandemVmAssert(!IsDefined(system.vmOptics.Kept(v)), "1.7 s: gone");
   }
 }

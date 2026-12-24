@@ -841,6 +841,9 @@ public class TandemSystem extends ScriptableSystem {
       this.m_optics.Stop();
       this.m_optics = null;
     }
+    if worldStays {
+      TandemSeatHacks.End(this.GetGameInstance());
+    }
     if IsDefined(this.m_comms) {
       this.m_comms.Stop();
       this.m_comms = null;
@@ -1855,7 +1858,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     TandemNative.PerfMark(4);
     TandemHacks.Tick(this.GetGameInstance(), this.Now(), this.m_playing ? this.m_you : 0u);
-    TandemSeatHacks.Tick(this, this.Now(), this.m_playing);
+    TandemSeatHacks.Tick(this, TandemClock.Real(this.GetGameInstance()), this.m_playing);
     TandemBreach.Tick(this.GetGameInstance(), this.Now(), this.m_playing ? this.m_you : 0u);
     TandemNative.PerfMark(5);
     // Grapples, takedowns, carried bodies (Takedowns.reds); 0: not in a session.
