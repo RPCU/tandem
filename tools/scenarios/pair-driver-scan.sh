@@ -32,10 +32,10 @@ driver=$!
 expect 'test query: scan = scanner on, ' 20
 # The scanner is on: the partner's V, seated in its copy of the car, one
 # second apart by its own clock. Slowed (the scanner's 0.05) it would crawl.
-pquery from position
+pquery before position
 pause 1 # measure: the way the partner's V makes in a second
-pquery to position
-way=$(metres "$from" "$to")
+pquery after position
+way=$(metres "$before" "$after")
 note "the partner's V made $way m in about a second of its driver's scan"
 awk -v w="$way" 'BEGIN { exit !(w > 3) }' || fail "the car crawled on the partner's game while its driver scanned: $way m"
 wait "$driver" || fail "our pilot: $(grep -E 'FAIL|WARN' "$out/pilot-scan.log" | tail -2 | tr '\n' ' ')"
