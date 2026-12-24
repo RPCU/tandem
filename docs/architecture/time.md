@@ -164,7 +164,7 @@ others`. A real popup's close clears both (`OnPopupCloseRequest` sets
   which reaches no popup: `research/engine/story.md` §13.389);
   `test query popup` reads the popup's widget; scenario `time-tutorial`
   (`onscreens/tutorials_new/vehicle_buying`: on screen, the world's speed
-  and the host's clock under it, C closes it; not yet run so); scenario
+  and the host's clock under it, C closes it; passed 2026-12-24); scenario
   `time-menus` (each menu at full speed with the mock player in, and the
   host's clock as the mock player hears it at 8 game seconds a second
   while the map is held; if the clock does not follow the world's slow
