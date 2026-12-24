@@ -1129,6 +1129,26 @@ public class TandemVmTestTraffic {
     TandemVmAssert(traffic.VmTestTakesOver(stays), "asked to go, and still there: taken");
   }
 
+  // Once it has left, its id is free: a car the crowd parks under it within
+  // the second is taken as any.
+  public static func TestTheIdOfOneThatLeftIsFree() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let copy = VmScene.Car(8891ul, t"Vehicle.Test", new Vector4(20.0, 0.0, 0.0, 1.0));
+    let car = VmTraffic.Car(5u, copy, 1, 1.0);
+    car.record = t"Vehicle.Test";
+    car.x = 20.0;
+    traffic.VmTestAdd(car);
+    let leaves = VmTraffic.World(8892ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    traffic.VmTestLeaving(leaves.GetEntityID());
+    traffic.VmTestDetached(leaves.GetEntityID());
+    let next = VmTraffic.World(8892ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    TandemVmAssert(traffic.VmTestTakesOver(next), "another car under that id");
+  }
+
   // The same as that game announces its car (AdoptOwn), in 0.4.0 too.
   public static func TestOneOnItsWayOutIsNotAdopted() -> Void {
     VmScene.Reset();
@@ -1213,6 +1233,11 @@ public class VmAv extends AVObject {
   public func IsDestroyed() -> Bool {
     return false;
   }
+}
+
+@addMethod(TandemTraffic)
+public func VmTestDetached(body: EntityID) -> Void {
+  this.Detached(body);
 }
 
 @addMethod(TandemTraffic)

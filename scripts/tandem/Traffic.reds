@@ -369,6 +369,8 @@ public class TandemTraffic {
       && entity != system.m_ownCar {
       ArrayRemove(this.m_taken, entity);
     }
+    // It has left (Leaves): its id may be another car's within the second.
+    ArrayRemove(this.m_leaving, entity);
     let i = ArraySize(this.m_live) - 1;
     while i >= 0 {
       let vehicle = this.m_live[i];
