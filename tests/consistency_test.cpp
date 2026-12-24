@@ -316,6 +316,13 @@ TEST_CASE("the world and traffic digests: each word that lasts counts") {
   CHECK(count == 1);
   CHECK(two == consistency::TrafficDigest(cars, {{7, {.id = 7, .health = 0.2f}}}, given, theirs));
   CHECK(two != consistency::TrafficDigest(cars, {{8, {.id = 8, .health = 0.2f}}}, given, theirs));
+  // Two things said of one car are two: a dent, a deeper one, a wreck.
+  std::set<std::uint32_t> stood;
+  for (const auto &status :
+       {proto::TrafficStatus{.id = 8, .health = 0.5f},
+        proto::TrafficStatus{.id = 8, .health = 0.2f},
+        proto::TrafficStatus{.id = 8, .health = 0.5f, .flags = proto::kTrafficDestroyed}})
+    CHECK(stood.insert(consistency::TrafficDigest(cars, {{8, status}})).second);
   auto painted = cars;
   painted[8].appearance = 4;
   CHECK(consistency::TrafficDigest(painted, {}) != alone);
@@ -397,6 +404,29 @@ TEST_CASE("a guest asks for a domain that differs twice in a row, then waits out
   ours.world = 7;
   CHECK(checker.Compare(host, ours, 5'000'000) == 0);
   CHECK(checker.Compare(host, host, 5'000'010) == 0);
+  CHECK(checker.Requests() == 2);
+
+  // Each domain is asked for by its own difference, on a clock that has run
+  // for hours, its cooldown its own.
+  constexpr std::uint64_t kLater = 9'000'000'000;
+  consistency::Checker each(1'000'000);
+  auto world = host, npcs = host, count = host, story = host, players = host;
+  world.world = 9;
+  npcs.npcs = 9;
+  count.npcCount = 9;
+  story.story = 9;
+  players.players = 9;
+  std::uint64_t now = kLater;
+  for (const auto &[other, domain] :
+       {std::pair{&world, proto::kDomainWorld}, std::pair{&npcs, proto::kDomainNpcs},
+        std::pair{&story, proto::kDomainStory}, std::pair{&players, proto::kDomainPlayers}}) {
+    CHECK(consistency::Differences(host, *other) == domain);
+    CHECK(each.Compare(host, *other, now += 10) == 0);
+    CHECK(each.Compare(host, *other, now += 10) == domain);
+    CHECK(each.Compare(host, *other, now += 10) == 0);
+    CHECK(each.Compare(host, *other, now += 10) == 0); // within its cooldown
+  }
+  CHECK(consistency::Differences(host, count) == proto::kDomainNpcs);
 }
 
 TEST_CASE("notices: at most one per key and gap") {
@@ -405,6 +435,10 @@ TEST_CASE("notices: at most one per key and gap") {
   CHECK_FALSE(gate.Allow("resync", 1'000'000, 60'000'000));
   CHECK(gate.Allow("lost", 1'000'000, 60'000'000));
   CHECK(gate.Allow("resync", 61'000'000, 60'000'000));
+  // Hours into a session as at its start.
+  CHECK(gate.Allow("resync", 9'000'000'000, 60'000'000));
+  CHECK_FALSE(gate.Allow("resync", 9'059'999'999, 60'000'000));
+  CHECK(gate.Allow("resync", 9'060'000'000, 60'000'000));
 }
 
 TEST_CASE("stale time-sensitive events are dropped, the rest kept in order") {

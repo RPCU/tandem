@@ -7,7 +7,7 @@
 `build` writes SOURCE with all its mutants, each behind a number, and compiles
 it once (COMPILE is run with SRC and OUT in its words replaced); link
 DIR/mutant.o into the tests in SOURCE's place. `run` runs TESTS once per
-mutant (TANDEM_MUTANT=N; JOBS at once, 2; MUTANT_SECONDS each at most, 20;
+mutant (TANDEM_MUTANT=N; JOBS at once, 2; MUTANT_SECONDS each at most, 20, MUTANT_MB, 1024;
 MUTANT_EVERY=N tries one in N, MUTANT_AGAIN=1 the last run's survivors); a mutant the tests pass with is a survivor: what it
 changed is a rule nothing checks, or a change that means nothing. Mutants:
 comparisons moved by one or turned round, + and -, a condition forced true or
@@ -22,6 +22,7 @@ import json
 import os
 import pathlib
 import re
+import resource
 import subprocess
 import sys
 
@@ -188,10 +189,17 @@ def run(folder, command):
     limit = float(os.environ.get("MUTANT_SECONDS", "20"))
     lines = {int(n) for n in os.environ.get("MUTANT_LINES", "").split(",") if n}
 
+    # A mutant may fill a list for ever: it ends alone, not with the machine.
+    most = int(os.environ.get("MUTANT_MB", "1024")) << 20
+
+    def bounded():
+        resource.setrlimit(resource.RLIMIT_AS, (most, most))
+
     def one(n):
         env = dict(os.environ, TANDEM_MUTANT=str(n))
         try:
-            return subprocess.run(command, env=env, capture_output=True, timeout=limit).returncode == 0
+            done = subprocess.run(command, env=env, capture_output=True, timeout=limit, preexec_fn=bounded)
+            return done.returncode == 0
         except subprocess.TimeoutExpired:
             return False
 
