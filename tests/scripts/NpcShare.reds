@@ -140,8 +140,77 @@ public abstract class VmStubsNpcShare {
     return n;
   }
 
+  // npcs::IndexIn as a walk: the first of equal entries, -1 none.
+  public static func TandemNpcRules_IndexIn(keys: array<Uint64>, table: array<Uint64>) -> array<Int32> {
+    let out: array<Int32>;
+    for key in keys {
+      let found = -1;
+      let i = 0;
+      while i < ArraySize(table) && found < 0 {
+        if table[i] == key {
+          found = i;
+        }
+        i += 1;
+      }
+      ArrayPush(out, found);
+    }
+    return out;
+  }
+
+  // npcs::ScaleDue and SampleDue with a plain turn ((round + npc) % period;
+  // core's mixes the id): an event (new, engaged, hit, the first sample, a
+  // settling one) on any round.
+  // (Passes when `sliced`: scaled every second, sampled every one, read
+  // whole every eighth.)
+  public static func TandemNpcRules_ScaleDue(on: Bool, npc: Uint32, round: Int32, scaledAt: Float, hitAt: Float, ownHitAt: Float, detected: Int32, detectedBefore: Int32, sliced: Bool) -> Bool {
+    let hit = (hitAt > 0.0 && hitAt >= scaledAt) || (ownHitAt > 0.0 && ownHitAt >= scaledAt);
+    return on && (scaledAt <= 0.0 || (detected != 0 && detectedBefore == 0) || hit || (round + Cast<Int32>(npc)) % (sliced ? 2 : 5) == 0);
+  }
+
+  public static func TandemNpcRules_SampleDue(npc: Uint32, round: Int32, first: Bool, settling: Bool, sliced: Bool) -> Int32 {
+    if !first && (round + Cast<Int32>(npc)) % (sliced ? 8 : 18) == 0 {
+      return 2;
+    }
+    return first || settling || sliced || (round + Cast<Int32>(npc)) % 3 == 0 ? 1 : 0;
+  }
+
   public static func TandemNpcRules_WakeDue(wokeAt: Float, now: Float) -> Bool {
     return wokeAt > 0.0 && now - wokeAt >= 1.5;
+  }
+
+  // npcs::SliceTakes, SliceNewPass, SliceUrgent as core has them
+  // (kSlicePassS 0.25, kSliceBudgetUs 2500, kSliceFreshPerRound 12).
+  public static func TandemNpcRules_SliceTakes(done: Int32, total: Int32, passS: Float, spentUs: Float, roundFrame: Bool) -> Bool {
+    if done >= total {
+      return false;
+    }
+    let pace = MinF(MaxF(passS / 0.25, 0.0), 1.0);
+    if done < CeilF(Cast<Float>(total) * pace) {
+      return true;
+    }
+    return !roundFrame && spentUs < 2500.0;
+  }
+
+  // npcs::RoundTakes (kRoundPassS 0.045, kRoundBudgetUs 2500).
+  public static func TandemNpcRules_RoundTakes(done: Int32, total: Int32, sinceS: Float, spentUs: Float) -> Bool {
+    if done >= total {
+      return false;
+    }
+    let pace = MinF(MaxF(sinceS / 0.045, 0.0), 1.0);
+    if done < CeilF(Cast<Float>(total) * pace) {
+      return true;
+    }
+    return spentUs < 2500.0;
+  }
+
+  public static func TandemNpcRules_SliceNewPass(done: Int32, total: Int32, passS: Float) -> Bool {
+    return total <= 0 || passS < 0.0 || (done >= total && !(passS < 0.25));
+  }
+
+  public static func TandemNpcRules_SliceUrgent(slicedAt: Float, lastHitAt: Float, lastOwnHitAt: Float, detectionChanged: Bool, fresh: Int32) -> Bool {
+    let never = !(slicedAt > 0.0);
+    let since = never ? 0.0 : slicedAt;
+    return (lastHitAt > 0.0 && lastHitAt >= since) || (lastOwnHitAt > 0.0 && lastOwnHitAt >= since) || detectionChanged || (never && fresh < 12);
   }
 
   public static func TandemNpcRules_HealthSay(health: Float, sent: Float, protect: Int32, sentProtect: Int32) -> Bool {
@@ -225,6 +294,25 @@ public abstract class VmStubsNpcShare {
       i += 1;
     }
     TandemVmSetStr("states", said);
+  }
+
+  public static func TandemProgress_ClearScales() -> Void {}
+
+  public static func TandemStreet_SpawnersOff(off: Bool) -> Void {}
+
+  // npcs::kNearInterval.
+  public static func TandemNpcRules_NearInterval() -> Float {
+    return 0.03;
+  }
+
+  public static func TandemNative_SendNearNpcStates(ids: array<Uint32>, positions: array<Vector4>, orientations: array<Quaternion>, detected: array<Int32>) -> Void {
+    let said = "";
+    let i = 0;
+    while i < ArraySize(ids) {
+      said += s"\(ids[i]);";
+      i += 1;
+    }
+    TandemVmSetStr("near", said);
   }
 
   public static func TandemNative_SendNpcHealth(npc: Uint32, health: Float, protect: Int32) -> Void {
@@ -326,11 +414,114 @@ public abstract class VmStubsNpcShare {
   }
 }
 
+// A round, then the whole slower part as a pass of its own on that frame
+// (the slices' timing apart: VmTestRound, VmTestSlice).
+@addMethod(TandemNpcs)
+public func VmTestKnown(npc: Uint32, id: EntityID) -> Void {
+  let known = new TandemNpcKnown();
+  known.npc = npc;
+  known.id = id;
+  ArrayPush(this.m_known, known);
+}
+
+@addMethod(TandemNpcs)
+public func VmTestHideId(id: EntityID) -> Void {
+  ArrayPush(this.m_hiddenIds, id);
+}
+
+// Each NPC of `list` as the walks answer: the NPC we run (0 none), puppet,
+// proxy, held back.
+@addMethod(TandemNpcs)
+public func VmTestWalk(list: array<ref<NPCPuppet>>) -> String {
+  let out = "";
+  for npc in list {
+    let id = npc.GetEntityID();
+    let known = this.Find(id);
+    out += s"\(IsDefined(known) ? known.npc : 0u) \(this.IsPuppet(id) ? "puppet" : "-") \(this.IsProxyEntity(id) ? "proxy" : "-") \(ArrayContains(this.m_hiddenIds, id) ? "held" : "-");";
+  }
+  return out;
+}
+
+// The same from the round's lookup (LookUp).
+@addMethod(TandemNpcs)
+public func VmTestLookUp(list: array<ref<NPCPuppet>>) -> String {
+  this.LookUp(list);
+  let out = "";
+  let i = 0;
+  while i < ArraySize(list) {
+    let known = this.m_lookKnown[i];
+    out += s"\(IsDefined(known) ? known.npc : 0u) \(this.m_lookPuppet[i] ? "puppet" : "-") \(this.m_lookProxy[i] ? "proxy" : "-") \(this.m_lookHidden[i] ? "held" : "-");";
+    i += 1;
+  }
+  return out;
+}
+
+@addMethod(TandemNpcs)
+public func VmTestScaledAt(npc: Uint32) -> String {
+  let known = this.FindNpc(npc);
+  return IsDefined(known) ? s"\(known.scaledAt)" : "none";
+}
+
 @addMethod(TandemNpcs)
 public func VmTestShare(now: Float) -> Void {
   this.m_you = 1u;
   this.m_now = now;
   this.Share();
+  this.m_sliceDone = ArraySize(this.m_slice);
+  this.m_slicePassAt = now - 1.0;
+  this.Slice(false);
+}
+
+// A round alone, and a frame's slices.
+@addMethod(TandemNpcs)
+public func VmTestRound(now: Float) -> Void {
+  this.m_you = 1u;
+  this.m_now = now;
+  this.Share();
+}
+
+@addMethod(TandemNpcs)
+public func VmTestSlice(now: Float, roundFrame: Bool) -> Void {
+  this.m_you = 1u;
+  this.m_now = now;
+  this.Slice(roundFrame);
+}
+
+// One frame of Tick's round as the game runs it (RoundDue, TickRound, its
+// slices), the quiet check left out.
+@addMethod(TandemNpcs)
+public func VmTestFrame(now: Float) -> Void {
+  this.m_you = 1u;
+  this.m_now = now;
+  let begins = this.RoundDue(now);
+  if begins {
+    this.m_last = now;
+  }
+  let begun = this.TickRound(now, begins);
+  this.Slice(begun);
+}
+
+// Handed to us (TakeOwn's JoinCrowd): ours, seen this round.
+@addMethod(TandemNpcs)
+public func VmTestHandedIn(npc: Uint32, id: EntityID, record: TweakDBID) -> Void {
+  let known = new TandemNpcKnown();
+  known.npc = npc;
+  known.id = id;
+  known.record = record;
+  known.seen = true;
+  ArrayPush(this.m_known, known);
+}
+
+// The round in progress: running, how many of its NPCs are done.
+@addMethod(TandemNpcs)
+public func VmTestRoundOn() -> String {
+  return s"\(this.m_roundOn) \(this.m_roundNext) of \(ArraySize(this.m_roundAround))";
+}
+
+// Handed over (Give, TakeOwn): no longer ours.
+@addMethod(TandemNpcs)
+public func VmTestForget(npc: Uint32) -> Void {
+  this.ForgetKnown(npc);
 }
 
 // One the targeting system does not list, held between refreshes as
@@ -346,9 +537,85 @@ public func VmTestHoldRider(npc: ref<NPCPuppet>) -> Void {
   ArrayPush(this.m_seatedRiders, npc);
 }
 
+// The round's NPCs (Around) with what its look-up found for each: entity
+// hash, x, our npc number (0: not ours).
+@addMethod(TandemNpcs)
+public func VmTestAround(player: ref<PlayerPuppet>) -> String {
+  let others: array<Vector4>;
+  let around = this.Around(player, others);
+  let out = "";
+  let i = 0;
+  while i < ArraySize(around) {
+    let npc = around[i];
+    let id = npc.GetEntityID();
+    let at = npc.GetWorldPosition();
+    let known = this.m_lookKnown[i];
+    out += s"\(EntityID.ToHash(id)) at \(Cast<Int32>(at.X)): \(IsDefined(known) ? known.npc : 0u);";
+    i += 1;
+  }
+  return out;
+}
+
 public class TandemVmTestNpcShare {
   // A new NPC in our region: announced (Candidate, AdmitNew: Announce), in
   // this round's states, its health said; the next round says nothing again.
+  // Its first animation sample does not wait for its turn (npcs::SampleDue:
+  // round 0 is not npc 1's turn of 3 here), nor does its first scaling.
+  public static func TestFirstSampleOnItsFirstRound() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmScene.Npc(9101ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestShare(1.0);
+    TandemVmEqualStr(TandemVmGetStr("anim"), "1;", "sampled on its first round");
+    TandemVmEqualStr(npcs.VmTestScaledAt(1u), "1", "scaled on its first round");
+  }
+
+  // The round's lookup answers as Find, IsPuppet, IsProxyEntity and the
+  // held-back list did, on a mixed list: ours (twice: the first known of an
+  // entity, as Find), one of ours dead, one whose body is gone, a remote
+  // V's puppet, a proxy, one held back, a stranger.
+  public static func TestLookUp() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    let system = VmTandemSystem.Register();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let ours = VmScene.Npc(9101ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let dead = VmScene.Npc(9102ul, t"Character.Test", new Vector4(6.0, 0.0, 0.0, 1.0));
+    let gone = VmScene.Npc(9103ul, t"Character.Test", new Vector4(7.0, 0.0, 0.0, 1.0));
+    let puppet = VmScene.Npc(9104ul, t"Character.Test", new Vector4(8.0, 0.0, 0.0, 1.0));
+    let proxy = VmScene.Npc(9105ul, t"Character.Test", new Vector4(9.0, 0.0, 0.0, 1.0));
+    let held = VmScene.Npc(9106ul, t"Character.Test", new Vector4(10.0, 0.0, 0.0, 1.0));
+    let stranger = VmScene.Npc(9107ul, t"Character.Test", new Vector4(11.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestKnown(1u, ours.GetEntityID());
+    npcs.VmTestKnown(2u, dead.GetEntityID());
+    npcs.VmTestKnown(3u, gone.GetEntityID());
+    npcs.VmTestKnown(4u, ours.GetEntityID());
+    system.VmTestPuppet(2u, puppet);
+    npcs.VmTestProxy(77u, proxy.GetEntityID());
+    npcs.VmTestHideId(held.GetEntityID());
+    VmScene.Pools().Set(dead.GetEntityID(), gamedataStatPoolType.Health, 0.0);
+    TandemVmRemove(gone);
+    let list: array<ref<NPCPuppet>>;
+    ArrayPush(list, ours);
+    ArrayPush(list, dead);
+    ArrayPush(list, gone);
+    ArrayPush(list, puppet);
+    ArrayPush(list, proxy);
+    ArrayPush(list, held);
+    ArrayPush(list, stranger);
+    ArrayPush(list, ours);
+    let walked = npcs.VmTestWalk(list);
+    TandemVmEqualStr(walked, "1 - - -;2 - - -;3 - - -;0 puppet - -;0 - proxy -;0 - - held;0 - - -;1 - - -;", "the walks");
+    TandemVmEqualStr(npcs.VmTestLookUp(list), walked, "the lookup answers as the walks");
+  }
+
   public static func TestAnnounced() -> Void {
     VmScene.Reset();
     TandemVmSetInt("host", 1);
@@ -584,6 +851,32 @@ public class TandemVmTestNpcShare {
     TandemVmEqualStr(TandemVmGetStr("gone"), "2 0 by 0;1 1 by 1;", "its death under its number");
   }
 
+  // A held NPC the street spawned again under its id, and the round's
+  // look-up, in one round (#1109's Live with share-even's LookUpMore): the
+  // look-up keys the attached body, found ours, so it is neither admitted
+  // as new nor held twice.
+  public static func TestLookUpRespawned() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmScene.Npc(9131ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let old = VmScene.Npc(9132ul, t"Character.Test", new Vector4(6.0, 0.0, 0.0, 1.0));
+    old.vmUnlisted = true;
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestShare(1.0);
+    npcs.VmTestHoldUnlisted(old);
+    npcs.VmTestShare(1.1);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;2 Character.Test at 6 0 0;", "both announced");
+    let again = VmScene.Npc(9132ul, t"Character.Test", new Vector4(7.0, 0.0, 0.0, 1.0));
+    again.vmUnlisted = true;
+    TandemVmEqualStr(npcs.VmTestAround(player), "9131 at 5: 1;9132 at 7: 2;", "the look-up: the new body, found ours");
+    npcs.VmTestShare(1.2);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "1 Character.Test at 5 0 0;2 Character.Test at 6 0 0;", "not admitted again");
+    TandemVmEqualStr(TandemVmGetStr("states"), "1 at 5 detected 0;2 at 7 detected 0;", "each once, the respawned one at its new body");
+  }
+
   // The same for a rider of one of our shared cars (RefreshSeated holds it
   // for half a second).
   public static func TestRiderRespawned() -> Void {
@@ -630,6 +923,244 @@ public class TandemVmTestNpcShare {
     TandemVmSetInt("budget", 0);
   }
 
+  // The slower part in slices (npcs.md, "The round in slices"): each new
+  // one's in its first round; then a frame's budget (2.5 ms; each clock
+  // reading here 1 ms on), none on the round's frame while the pass keeps
+  // its pace, every one left by the pass's end whatever the budget.
+  public static func TestSlicesTakeTheBudget() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let bodies: array<ref<VmNpc>>;
+    let i = 0;
+    while i < 5 {
+      ArrayPush(bodies, VmScene.Npc(9201ul + Cast<Uint64>(i), t"Character.Test", new Vector4(5.0 + Cast<Float>(i), 0.0, 0.0, 1.0)));
+      i += 1;
+    }
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestRound(1.0);
+    TandemVmEqualStr(TandemVmGetStr("health"), "1 1 0;2 1 0;3 1 0;4 1 0;5 1 0;", "the new ones' health said in their round");
+    for body in bodies {
+      VmScene.Pools().Set(body.GetEntityID(), gamedataStatPoolType.Health, 50.0);
+    }
+    TandemVmSetStr("health", "");
+    TandemVmSetInt("tick step", 1000);
+    npcs.VmTestSlice(1.01, false);
+    TandemVmEqualStr(TandemVmGetStr("health"), "1 0.5 0;2 0.5 0;", "two in the frame's budget");
+    npcs.VmTestSlice(1.02, false);
+    TandemVmEqualStr(TandemVmGetStr("health"), "1 0.5 0;2 0.5 0;3 0.5 0;4 0.5 0;", "two more the next frame");
+    npcs.VmTestSlice(1.03, true);
+    TandemVmEqualStr(TandemVmGetStr("health"), "1 0.5 0;2 0.5 0;3 0.5 0;4 0.5 0;", "none on the round's frame");
+    TandemVmSetInt("tick step", 9000);
+    npcs.VmTestSlice(1.25, true);
+    TandemVmEqualStr(TandemVmGetStr("health"), "1 0.5 0;2 0.5 0;3 0.5 0;4 0.5 0;5 0.5 0;", "the last by the pass's end, past the budget");
+    TandemVmSetInt("tick step", 0);
+  }
+
+  // One gone since its pass began is skipped; one hit never waits for its
+  // slice (in the next round); a change without a hit waits for it.
+  public static func TestSlicesSkipTheGoneNotTheHit() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let gone = VmScene.Npc(9211ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let npc = VmScene.Npc(9212ul, t"Character.Test", new Vector4(6.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestRound(1.0);
+    npcs.VmTestSlice(1.01, false);
+    TandemVmSetStr("health", "");
+    VmScene.Pools().Set(npc.GetEntityID(), gamedataStatPoolType.Health, 40.0);
+    npcs.VmTestRound(1.1);
+    TandemVmEqualStr(TandemVmGetStr("health"), "", "no hit: it waits for its slice");
+    TandemVmRemove(gone);
+    npcs.VmTestSlice(1.26, false);
+    TandemVmEqualStr(TandemVmGetStr("health"), "2 0.4 0;", "said in its slice, the gone one skipped");
+    VmScene.Pools().Set(npc.GetEntityID(), gamedataStatPoolType.Health, 20.0);
+    npcs.VmTestFind(npc.GetEntityID()).lastHitAt = 1.3;
+    npcs.VmTestRound(1.3);
+    TandemVmEqualStr(TandemVmGetStr("health"), "2 0.4 0;2 0.2 0;", "hit: said in the round");
+  }
+
+  // Its id on another NPC's body between the round and its slice (the round's
+  // DropReborn has not seen it yet): the slice says nothing of the stranger.
+  public static func TestSlicesSkipAnotherBody() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npc = VmScene.Npc(9231ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestRound(1.0);
+    npcs.VmTestSlice(1.01, false);
+    TandemVmSetStr("health", "");
+    TandemVmSetStr("spawn", "");
+    TandemVmSetStr("level", "");
+    VmScene.Character(t"Character.Other");
+    npc.vmRecord = t"Character.Other";
+    VmScene.Pools().Set(npc.GetEntityID(), gamedataStatPoolType.Health, 30.0);
+    npcs.VmTestSlice(1.26, false);
+    TandemVmEqualStr(TandemVmGetStr("health"), "", "no health for the stranger");
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "", "nor its look under our number");
+    TandemVmEqualStr(TandemVmGetStr("level"), "", "nor its level");
+  }
+
+  // Five NPCs we run, a round over frames at 60 fps (each reading of the
+  // clock 3 ms on: past the budget at once, the pace alone): Around and
+  // Budget on its first frame, its NPCs by the pace on the next ones, one
+  // whole list at its end, every NPC in it.
+  public static func TestRoundOverFrames() -> Void {
+    let npcs = TandemVmTestNpcShare.FiveKnown(9301ul);
+    TandemVmSetStr("states", "-");
+    TandemVmSetStr("near", "-");
+    TandemVmSetInt("tick step", 3000);
+    npcs.VmTestFrame(1.1);
+    TandemVmEqualStr(npcs.VmTestRoundOn(), "true 0 of 5", "its first frame: who is around");
+    npcs.VmTestFrame(1.1167);
+    TandemVmEqualStr(npcs.VmTestRoundOn(), "true 2 of 5", "two by the pace");
+    npcs.VmTestFrame(1.1333);
+    TandemVmEqualStr(npcs.VmTestRoundOn(), "true 4 of 5", "two more");
+    TandemVmEqualStr(TandemVmGetStr("states"), "-", "nothing said before its end");
+    TandemVmSetStr("near", "-");
+    npcs.VmTestFrame(1.15);
+    TandemVmEqualStr(npcs.VmTestRoundOn(), "false 0 of 0", "all by 0.045 s: over");
+    TandemVmEqualStr(TandemVmGetStr("near"), "-", "no near list on the frame that said the whole one");
+    TandemVmEqualStr(TandemVmGetStr("states"), "1 at 5 detected 0;2 at 6 detected 0;3 at 7 detected 0;4 at 8 detected 0;5 at 9 detected 0;", "one whole list");
+    TandemVmSetInt("tick step", 0);
+  }
+
+  // At 20 fps (and below) the pace has every NPC due on the round's second
+  // frame: the next round begins on the third, 0.1 s after this one.
+  public static func TestRoundAtLowFrameRates() -> Void {
+    let npcs = TandemVmTestNpcShare.FiveKnown(9311ul);
+    TandemVmSetInt("tick step", 3000);
+    npcs.VmTestFrame(1.1);
+    npcs.VmTestFrame(1.15);
+    TandemVmEqualStr(npcs.VmTestRoundOn(), "false 0 of 0", "over on its second frame");
+    TandemVmEqualStr(TandemVmGetStr("states"), "1 at 5 detected 0;2 at 6 detected 0;3 at 7 detected 0;4 at 8 detected 0;5 at 9 detected 0;", "every NPC");
+    TandemVmSetInt("tick step", 0);
+  }
+
+  // Between its first frame and its last: one streamed out (deleted), one
+  // dead, one handed over, one whose id another NPC wears now. None is
+  // touched through the old body, none said alive; the near list between
+  // drops them at once.
+  public static func TestRoundLosesThoseGoneMidway() -> Void {
+    let npcs = TandemVmTestNpcShare.FiveKnown(9321ul);
+    TandemVmSetInt("tick step", 3000);
+    npcs.VmTestFrame(1.1);
+    npcs.VmTestFrame(1.1167);
+    TandemVmEqualStr(npcs.VmTestRoundOn(), "true 2 of 5", "two done");
+    // The first two done already, the next two not yet.
+    TandemVmRemove(TandemVmTestNpcShare.Placed(0));
+    VmScene.Pools().Set(EntityID.FromHash(9322ul), gamedataStatPoolType.Health, 0.0);
+    npcs.VmTestForget(3u);
+    VmScene.Character(t"Character.Other");
+    let reborn = TandemVmTestNpcShare.Placed(3);
+    reborn.vmRecord = t"Character.Other";
+    TandemVmSetStr("health", "");
+    TandemVmSetStr("level", "");
+    npcs.VmTestFrame(1.1333);
+    TandemVmEqualStr(TandemVmGetStr("near"), "5;", "the near list: the live one only, not the stranger under npc 4");
+    npcs.VmTestFrame(1.15);
+    TandemVmEqualStr(npcs.VmTestRoundOn(), "false 0 of 0", "over");
+    TandemVmEqualStr(TandemVmGetStr("states"), "5 at 9 detected 0;", "the live one alone said");
+    TandemVmEqualStr(TandemVmGetStr("health"), "", "no health for the stranger nor the handed");
+    TandemVmEqualStr(TandemVmGetStr("level"), "", "nor a level");
+    TandemVmSetInt("tick step", 0);
+  }
+
+  // A candidate when the round began, ours since (handed to us): not
+  // admitted again by the round's later frame.
+  public static func TestRoundAdmitsNoneTwice() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmScene.Npc(9331ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    TandemVmSetInt("tick step", 3000);
+    npcs.VmTestFrame(1.0);
+    npcs.VmTestHandedIn(77u, EntityID.FromHash(9331ul), t"Character.Test");
+    npcs.VmTestFrame(1.1);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "", "not announced as ours a second time");
+    TandemVmEqualStr(npcs.VmTestCounts(), "known 1 proxies 0", "known once");
+    TandemVmSetInt("tick step", 0);
+  }
+
+  // A round that cannot finish: the clock gone back (a load), a frame of
+  // over a second (a pause), the session's end. Dropped, nothing of it
+  // said; the next begins afresh and says a whole list.
+  public static func TestRoundDropped() -> Void {
+    let npcs = TandemVmTestNpcShare.FiveKnown(9341ul);
+    TandemVmSetInt("tick step", 3000);
+    TandemVmSetStr("states", "-");
+    npcs.VmTestFrame(1.1);
+    npcs.VmTestFrame(1.1167);
+    npcs.VmTestFrame(0.5);
+    TandemVmEqualStr(TandemVmGetStr("log"), "npcs: a share round of 1.1 s dropped at 0.5 s, 2 of 5 done", "the clock went back: dropped");
+    TandemVmEqualStr(npcs.VmTestRoundOn(), "true 0 of 5", "a new one begun");
+    TandemVmEqualStr(TandemVmGetStr("states"), "-", "nothing of the old one said");
+    npcs.VmTestFrame(2.0);
+    TandemVmEqualStr(TandemVmGetStr("log"), "npcs: a share round of 0.5 s dropped at 2 s, 0 of 5 done", "a frame of 1.5 s: dropped");
+    npcs.VmTestFrame(2.0167);
+    npcs.End();
+    TandemVmEqualStr(npcs.VmTestRoundOn(), "false 0 of 0", "the session's end: dropped");
+    TandemVmEqualStr(TandemVmGetStr("states"), "-", "still nothing said");
+    npcs.VmTestFrame(2.2);
+    npcs.VmTestFrame(2.3);
+    TandemVmEqualStr(TandemVmGetStr("states"), "6 at 5 detected 0;7 at 6 detected 0;8 at 7 detected 0;9 at 8 detected 0;10 at 9 detected 0;", "the next: a whole list (ours anew after the session's end)");
+    TandemVmSetInt("tick step", 0);
+  }
+
+  // The scene's `i`th NPC body.
+  private static func Placed(i: Int32) -> ref<VmNpc> {
+    let placed = TandemVmGet("npcs") as VmNpcList;
+    return placed.npcs[i];
+  }
+
+  // Five NPCs we run, 5 to 9 m off (npc 1 to 5), from bodies `first` on.
+  private static func FiveKnown(first: Uint64) -> ref<TandemNpcs> {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let i = 0;
+    while i < 5 {
+      VmScene.Npc(first + Cast<Uint64>(i), t"Character.Test", new Vector4(5.0 + Cast<Float>(i), 0.0, 0.0, 1.0));
+      i += 1;
+    }
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestRound(1.0);
+    return npcs;
+  }
+
+  // A partner joins: every NPC is new at once. Twelve go first in a round,
+  // the rest in their slices.
+  public static func TestSlicesTakeTwelveNewARound() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let i = 0;
+    while i < 14 {
+      VmScene.Npc(9221ul + Cast<Uint64>(i), t"Character.Test", new Vector4(5.0 + Cast<Float>(i), 0.0, 0.0, 1.0));
+      i += 1;
+    }
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestRound(1.0);
+    TandemVmEqualStr(StrAfterFirst(TandemVmGetStr("health"), "12 1 0;"), "", "twelve said in the round, no more");
+    npcs.VmTestSlice(1.01, false);
+    TandemVmEqualStr(StrAfterFirst(TandemVmGetStr("health"), "12 1 0;"), "13 1 0;14 1 0;", "the other two in their slices");
+  }
+
   // Health said again on a change of a hundredth, poise on its own steps.
   public static func TestPoolsSaid() -> Void {
     VmScene.Reset();
@@ -668,6 +1199,43 @@ public func VmTestProxy(npc: Uint32, id: EntityID) -> ref<TandemNpcProxy> {
   proxy.poise = -1.0;
   ArrayPush(this.m_proxies, proxy);
   return proxy;
+}
+
+// The session moved one of ours to `owner` (TakeRegionEvents' kind 3).
+@addMethod(TandemNpcs)
+public func VmTestLost(npc: Uint32, owner: Uint32, now: Float) -> Void {
+  this.m_now = now;
+  this.Lost(npc, owner);
+}
+
+// Its owner says where it sits (kind 6; player 0: out of its seat).
+@addMethod(TandemNpcs)
+public func VmTestSeatEvent(npc: Uint32, player: Uint32, slot: CName) -> Void {
+  let event: TandemNpcEvent;
+  event.kind = 6;
+  event.npc = npc;
+  event.player = player;
+  event.appearance = slot;
+  this.FollowEvent(event, this.m_now);
+}
+
+// A street seat's owner and car, as the plugin answers (proto::
+// TrafficSeatOwner, IsTrafficSeat, TrafficOfSeat).
+public abstract class VmStubsStreetSeats {
+  public static func TandemStreet_IsStreetSeat(owner: Uint32) -> Bool {
+    return (owner & 2147483648u) != 0u;
+  }
+
+  public static func TandemStreet_CarOfSeat(owner: Uint32) -> Uint32 {
+    return owner & 2147483647u;
+  }
+}
+
+// A proxy's seat to take: its owner, slot, and whether it is to be seated.
+@addMethod(TandemNpcs)
+public func VmTestSeatOf(npc: Uint32) -> String {
+  let proxy = this.FindProxy(npc);
+  return IsDefined(proxy) ? s"\(proxy.seatOwner) \(NameToString(proxy.seatSlot)) \(proxy.seatChanged)" : "none";
 }
 
 @addMethod(TandemNpcs)
@@ -860,6 +1428,67 @@ public class TandemVmTestNpcCheck {
     TandemVmEqualStr(npcs.VmTestCounts(), "known 0 proxies 1", "a proxy now");
     npcs.VmTestCheck(4.0);
     TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 12;", "once");
+  }
+
+  // A driver of ours handed over with its street car, both bodies gone
+  // from our world (the traffic took them): no proxy and no fallback while
+  // the car is away, the session's record a tick behind too; it comes with
+  // the car's body, to be seated at its wheel (crossings 2026-12-24:
+  // spawned beside the car's place, a fallback).
+  public static func TestDriverGoneWithItsCar() -> Void {
+    let npcs = TandemVmTestNpcCheck.Carried(578u);
+    npcs.VmTestCheck(1.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "", "not yet in the record: still waits");
+    VmShared.Add(5u, 12.0);
+    npcs.VmTestCheck(3.0);
+    npcs.VmTestCheck(10.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "", "its car away: waits");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "expected: no fallback");
+    VmScene.Car(9300ul, t"Vehicle.Test", new Vector4(12.0, 0.0, 0.0, 1.0));
+    npcs.VmTestCheck(11.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 12;", "with its car's body");
+    TandemVmEqualStr(npcs.VmTestSeatOf(5u), s"\(2147483648u | 578u) seat_front_left true", "to be seated at its wheel");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "still no fallback");
+  }
+
+  // Out of its seat on its owner's game meanwhile (or its car dropped):
+  // on foot, spawned by the next check, no fallback; never waiting for a
+  // car it left.
+  public static func TestCarriedGetsOut() -> Void {
+    let npcs = TandemVmTestNpcCheck.Carried(579u);
+    VmShared.Add(5u, 12.0);
+    npcs.VmTestCheck(1.0);
+    npcs.VmTestCheck(3.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "", "in its car, away: waits");
+    npcs.VmTestSeatEvent(5u, 0u, n"None");
+    npcs.VmTestCheck(4.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 12;", "out of it: on foot");
+    TandemVmEqualStr(npcs.VmTestSeatOf(5u), "0 None false", "no seat to take");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no fallback");
+  }
+
+  // Ours, npc 5 at the wheel of street car `car` (body 9300, gone with
+  // it), handed to player 2 at 0.5 s.
+  private static func Carried(car: Uint32) -> ref<TandemNpcs> {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    system.m_traffic = traffic;
+    let shared = new TandemCar();
+    shared.id = car;
+    shared.body = EntityID.FromHash(9300ul);
+    traffic.VmTestAdd(shared);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestHandedIn(5u, EntityID.FromHash(9500ul), t"Character.Test");
+    let known = npcs.VmTestFind(EntityID.FromHash(9500ul));
+    known.seatVehicle = EntityID.FromHash(9300ul);
+    known.seat = n"seat_front_left";
+    known.seatOwner = 2147483648u | car;
+    npcs.VmTestLost(5u, 2u, 0.5);
+    TandemVmEqualStr(npcs.VmTestCounts(), "known 0 proxies 0", "no body: no proxy yet");
+    return npcs;
   }
 
   // One beyond 250 m of our V waits, unshown and no fallback, however long

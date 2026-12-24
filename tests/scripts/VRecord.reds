@@ -20,14 +20,7 @@ public abstract class VmStubsVRecord {
     TandemVmSetStr("lockers", TandemVmGetStr("lockers") + s"\(locker) \(TDBID.ToStringDEBUG(record)) \(seed) x\(count); ");
   }
 
-  // Nothing held for a trade's table.
-  public static func TandemTrade_TradeItemCount(side: Int32) -> Int32 {
-    return 0;
-  }
-
-  public static func TandemTrade_TradeMoney(side: Int32) -> Int32 {
-    return 0;
-  }
+  // (A trade's sides: Trade.reds, nothing on them unless its test says so.)
 
   public static func TandemStory_CarryWords() -> array<Uint64> {
     let none: array<Uint64>;
@@ -62,7 +55,7 @@ public abstract class VmStubsVRecord {
   // rest are stacks.
   public static func ItemID_GetStructure(itemID: ItemID) -> gamedataItemStructure {
     let record = ItemID.GetTDBID(itemID);
-    return record == t"Items.VmGun" || record == t"Items.VmRifle" ? gamedataItemStructure.Unique : gamedataItemStructure.Stackable;
+    return record == t"Items.VmGun" || record == t"Items.VmRifle" || TandemVmTestTradeBag.IsUnique(record) ? gamedataItemStructure.Unique : gamedataItemStructure.Stackable;
   }
 
   // The gun as the game holds it: upgraded once, Rare (3), an old scope;
@@ -172,7 +165,9 @@ public abstract class VmStubsVRecord {
   }
 
   public static func TandemWorldOverlay_FixItemQuantity(index: Int32) -> Int32 {
-    return index == 0 ? 1 : -2;
+    // (The rifle: as the test says, one by default.)
+    let rifles = TandemVmGetInt("rifles");
+    return index != 0 ? -2 : rifles != 0 ? rifles : 1;
   }
 
   // The new scope installed on the gun.
@@ -284,6 +279,10 @@ public abstract class VmStubsVRecord {
   }
 
   public static func TandemWorldOverlay_FixSlotName(index: Int32) -> String {
+    // (The test says "booster": the capacity booster's slot.)
+    if TandemVmGetInt("booster") == 1 {
+      return "37 0";
+    }
     return index == 0 ? s"\(EnumInt(gamedataEquipmentArea.Face)) 0" : s"\(EnumInt(gamedataEquipmentArea.Weapon)) 1";
   }
 
@@ -393,7 +392,7 @@ public class TandemVmTestVRecord {
     record.VmTestSnapshot(3);
     TandemVmEqualStr(TandemVmGetStr("snap"), s"3 item Items.VmGun 7 x1; data Items.VmGun 7; stat \(EnumInt(gamedataStatType.WasItemUpgraded))=1; stat \(EnumInt(gamedataStatType.Quality))=3; part AttachmentSlots.Scope Items.VmOldScope 5; 3 item Items.VmJunk 2 x5; 3 item Items.VmScope 3 x1; vehicle Vehicle.VmOwned; boost \(EnumInt(gamedataStatType.Humanity)); spec Items.VmKnown; ", "the gun's stats and scope, the stacks by quantity alone, the garage, the V's own capacity, the spec");
     let order = StrSplit(TandemVmGetStr("order"), " ");
-    TandemVmEqualInt(ArraySize(order), 18, "every stat the game keeps on an item (17), once");
+    TandemVmEqualInt(ArraySize(order), 17, "every stat the game keeps on an item, once");
     TandemVmEqualStr(order[1], s"\(EnumInt(gamedataStatType.LootLevel))", "the loot's level before its roll");
     TandemVmEqualStr(order[11], s"\(EnumInt(gamedataStatType.WasItemUpgraded))", "the upgrades before the tier");
     TandemVmEqualStr(order[12], s"\(EnumInt(gamedataStatType.Quality))", "the tier");
@@ -412,7 +411,8 @@ public class TandemVmTestVRecord {
     record.VmTestStart();
     record.VmTestRound(10.0);
     let items = GameInstance.GetTransactionSystem(GetGameInstance());
-    TandemVmEqualInt(items.GetItemQuantity(player, ItemID.CreateFromSeedWithOffset(t"Items.VmRifle", 42u, 0)), 1, "the rifle given by its record and seed");
+    TandemVmEqualInt(TandemVmTestTradeBag.Count(player, t"Items.VmRifle", 42u), 1, "the rifle given by its record and seed");
+    TandemVmEqualInt(items.GetItemQuantity(player, ItemID.CreateFromSeedWithOffset(t"Items.VmRifle", 42u, 0)), 0, "an id made again is not that rifle's, as in the game");
     TandemVmEqualInt(items.GetItemQuantity(player, ItemID.FromTDBID(t"Items.VmJunk")), 3, "two junk taken");
     TandemVmEqualInt(items.GetItemQuantity(player, MarketSystem.Money()), 250, "the eddies given");
     TandemVmEqualStr(TandemVmGetStr("queued"), s"install Items.VmGun AttachmentSlots.Scope Items.VmScope 3; unequip \(EnumInt(gamedataEquipmentArea.Face)) 0; equip Items.VmRifle 42 slot 1; learn Items.VmRecipe x1; ", "the item modification, equipment and crafting systems' own requests, the rifle found once given");
@@ -428,6 +428,31 @@ public class TandemVmTestVRecord {
     TandemVmEqualInt(TandemVmGetInt("given"), 1, "the record is owing: applied at a save's word");
     TandemVmEqualStr(TandemVmGetStr("log"), "home: our V's gains and items are as the session left them (after 1 round(s))", "said");
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing lesser");
+  }
+
+  // The slot core waits for before it counts a boost: the number is the
+  // game's, and moves with its versions.
+  public static func TestTheCapacityBoostersSlotIsCores() -> Void {
+    TandemVmEqualInt(EnumInt(gamedataEquipmentArea.SystemReplacementCW), 37, "vrecord::kBoosterArea");
+    TandemVmAssert(TandemVRecord.KeptArea(gamedataEquipmentArea.SystemReplacementCW), "in the record's loadout");
+    let stats = TandemVRecord.OwnStats();
+    TandemVmAssert(ArraySize(stats) == 1 && Equals(stats[0], gamedataStatType.Humanity), "the one boosted stat its reason was read for");
+  }
+
+  // One id is one item: two asked of one seed are two items.
+  public static func TestTwoOfOneSeedAreGivenAsTwoItems() -> Void {
+    let player = TandemVmTestVRecord.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    TandemVmSetInt("rifles", 2);
+    record.VmTestRound(10.0);
+    let items: array<wref<gameItemData>>;
+    GameInstance.GetTransactionSystem(GetGameInstance()).GetItemList(player, items);
+    let rifles = 0;
+    for item in items {
+      rifles += ItemID.GetTDBID(item.GetID()) == t"Items.VmRifle" ? 1 : 0;
+    }
+    TandemVmEqualInt(rifles, 2, "two items, not one of two");
   }
 
   // Core counts what a giving gave from its first round on (GiveOnce): told
@@ -533,5 +558,202 @@ public class TandemVmTestVRecord {
     }
     TandemVmAssert(record.VmTestGiven(), "over after its last round");
     TandemVmEqualStr(TandemVmGetStr("fallback"), "v record failed: 3 step(s) of the session's gains could not be made", "the fallback, with what is left");
+    // And the player told, once, at home, where the registry draws nothing.
+    TandemVmEqualInt(TandemVmGetInt("notices"), 1, "one notice");
+    TandemVmEqualStr(TandemVmGetStr("notice"), "HostWorld-HomePart: Back in your own world. Some of what your V brought from co-op could not be given back", "that something is left out");
+  }
+
+  // The capacity booster's slot among what is left: core gave no boost, and
+  // the player reads that it is the capacity.
+  public static func TestTheBoostersSlotLeftIsSaidAsCapacity() -> Void {
+    TandemVmTestVRecord.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    TandemVmSetInt("left", 1);
+    TandemVmSetInt("booster", 1);
+    TandemVmSet("record:Items.CapacityBoosterUncommon", new VmItemRecord());
+    let i = 0;
+    while i < 8 {
+      record.VmTestRound(10.0 + Cast<Float>(i));
+      i += 1;
+    }
+    TandemVmEqualInt(TandemVmGetInt("notices"), 1, "one notice");
+    TandemVmEqualStr(TandemVmGetStr("notice"), s"HostWorld-HomeBooster: Back in your own world. The implant \(GetLocalizedTextByKey(n"VmImplant")) could not be put back as it was in co-op: any cyberware capacity earned there was not given back", "the implant by the game's name, and the capacity");
+  }
+
+  // All given: nothing left out is said.
+  public static func TestAllGivenSaysNothingLeft() -> Void {
+    TandemVmTestVRecord.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    record.VmTestRound(10.0);
+    record.VmTestRound(11.0);
+    TandemVmAssert(record.VmTestGiven(), "given");
+    TandemVmEqualInt(TandemVmGetInt("notices"), 0, "no such notice");
+  }
+}
+
+// Our V's own item and the partner's copy of it: one record and seed (co-op
+// gives every player the same seed of a shared item), two items. What our V
+// had comes home as it had it, what it gained beside it, whatever order the
+// game lists them in: each has its own state under a seed of its own.
+public class TandemVmTestVRecordTwins {
+  private static func Scene() -> ref<GameObject> {
+    VmScene.Reset();
+    let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmSet("system:EquipmentSystem", new VmEquipment());
+    return player;
+  }
+
+  private static func Own(player: ref<GameObject>, seed: Uint32, tier: Float, part: TweakDBID) -> ItemID {
+    return TandemVmTestTradeBag.Hold(player, t"Items.VmPistol", seed, tier, part);
+  }
+
+  private static func Items(player: ref<GameObject>) -> array<ref<gameItemData>> {
+    let items: array<wref<gameItemData>>;
+    let all: array<ref<gameItemData>>;
+    GameInstance.GetTransactionSystem(GetGameInstance()).GetItemList(player, items);
+    for item in items {
+      ArrayPush(all, item);
+    }
+    return all;
+  }
+
+  // The game lists them the other way round.
+  private static func Turn(player: ref<GameObject>) -> Void {
+    let items = TandemVmTestVRecordTwins.Items(player);
+    let turned: array<ref<gameItemData>>;
+    let i = ArraySize(items) - 1;
+    while i >= 0 {
+      ArrayPush(turned, items[i]);
+      i -= 1;
+    }
+    TandemVmSetNative(player, "inventory", ToVariant(turned));
+  }
+
+  private static func Gear(player: ref<GameObject>, id: ItemID) -> ref<VmTradeGear> {
+    let data: ref<gameItemData> = GameInstance.GetTransactionSystem(GetGameInstance()).GetItemData(player, id);
+    return data as VmTradeGear;
+  }
+
+  // What the record is told of the pistol named `seed`.
+  private static func Said(seed: Uint32, tier: Int32, scoped: Bool) -> String {
+    let part = scoped ? "part AttachmentSlots.Scope Items.VmOldScope 5; " : "";
+    return s"3 item Items.VmPistol \(seed) x1; data Items.VmPistol \(seed); stat \(EnumInt(gamedataStatType.Quality))=\(tier); \(part)";
+  }
+
+  private static func Snap(record: ref<TandemVRecord>) -> String {
+    TandemVmSetStr("snap", "");
+    record.VmTestSnapshot(3);
+    return TandemVmGetStr("snap");
+  }
+
+  private static func Check(record: ref<TandemVRecord>, player: ref<GameObject>, one: String, two: String, what: String) -> Void {
+    let turns = 0;
+    while turns < 2 {
+      let snap = TandemVmTestVRecordTwins.Snap(record);
+      TandemVmAssert(StrContains(snap, one), what + ": ours, in " + snap);
+      TandemVmAssert(StrContains(snap, two), what + ": the other, in " + snap);
+      TandemVmTestVRecordTwins.Turn(player);
+      turns += 1;
+    }
+  }
+
+  // Our gun, tier 4 with a scope; the partner's plain copy picked up.
+  public static func TestOursWithAScopeAndAPlainCopy() -> Void {
+    let player = TandemVmTestVRecordTwins.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    TandemVmTestVRecordTwins.Own(player, 71u, 4.0, t"Items.VmOldScope");
+    TandemVmAssert(StrContains(TandemVmTestVRecordTwins.Snap(record), TandemVmTestVRecordTwins.Said(71u, 4, true)), "ours alone");
+    TandemVmTestVRecordTwins.Own(player, 71u, 1.0, TDBID.None());
+    TandemVmTestVRecordTwins.Turn(player); // the copy listed first
+    TandemVmTestVRecordTwins.Check(record, player, TandemVmTestVRecordTwins.Said(71u, 4, true), TandemVmTestVRecordTwins.Said(72u, 1, false), "a plain copy");
+  }
+
+  public static func TestOursPlainAndACopyWithAScope() -> Void {
+    let player = TandemVmTestVRecordTwins.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    TandemVmTestVRecordTwins.Own(player, 71u, 1.0, TDBID.None());
+    TandemVmTestVRecordTwins.Snap(record);
+    TandemVmTestVRecordTwins.Own(player, 71u, 4.0, t"Items.VmOldScope");
+    TandemVmTestVRecordTwins.Check(record, player, TandemVmTestVRecordTwins.Said(71u, 1, false), TandemVmTestVRecordTwins.Said(72u, 4, true), "a better copy");
+  }
+
+  // Both gained: each its own tier and scope.
+  public static func TestTwoGainedOfDifferentTiers() -> Void {
+    let player = TandemVmTestVRecordTwins.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    TandemVmTestVRecordTwins.Snap(record);
+    TandemVmTestVRecordTwins.Own(player, 71u, 2.0, TDBID.None());
+    TandemVmTestVRecordTwins.Own(player, 71u, 4.0, t"Items.VmOldScope");
+    TandemVmTestVRecordTwins.Check(record, player, TandemVmTestVRecordTwins.Said(71u, 2, false), TandemVmTestVRecordTwins.Said(72u, 4, true), "two gained");
+  }
+
+  // Ours upgraded, then its scope taken out, with the copy beside it; then
+  // sold: the copy keeps its name, ours is no more.
+  public static func TestOursChangedAndSoldBesideACopy() -> Void {
+    let player = TandemVmTestVRecordTwins.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    let ours = TandemVmTestVRecordTwins.Own(player, 71u, 3.0, t"Items.VmOldScope");
+    TandemVmTestVRecordTwins.Snap(record);
+    TandemVmTestVRecordTwins.Own(player, 71u, 1.0, TDBID.None());
+    let copy = TandemVmTestVRecordTwins.Said(72u, 1, false);
+    TandemVmTestVRecordTwins.Gear(player, ours).vmTier = 5.0;
+    TandemVmTestVRecordTwins.Check(record, player, TandemVmTestVRecordTwins.Said(71u, 5, true), copy, "upgraded");
+    TandemVmTestVRecordTwins.Gear(player, ours).vmPart = TDBID.None();
+    TandemVmTestVRecordTwins.Check(record, player, TandemVmTestVRecordTwins.Said(71u, 5, false), copy, "its scope out");
+    GameInstance.GetTransactionSystem(GetGameInstance()).RemoveItem(player, ours, 1);
+    let snap = TandemVmTestVRecordTwins.Snap(record);
+    TandemVmAssert(StrContains(snap, copy) && !StrContains(snap, "Items.VmPistol 71"), "sold: the copy alone, in " + snap);
+  }
+
+  // At home, given as 71 and 72 (GiveItems) and loaded again and again: the
+  // same two each time, nothing new to give or take.
+  public static func TestHomeAgainAndAgain() -> Void {
+    let player = TandemVmTestVRecordTwins.Scene();
+    TandemVmTestVRecordTwins.Own(player, 71u, 4.0, t"Items.VmOldScope");
+    TandemVmTestVRecordTwins.Own(player, 72u, 1.0, TDBID.None());
+    let loads = 0;
+    while loads < 3 {
+      let record = new TandemVRecord();
+      record.VmTestStart();
+      TandemVmTestVRecordTwins.Check(record, player, TandemVmTestVRecordTwins.Said(71u, 4, true), TandemVmTestVRecordTwins.Said(72u, 1, false), "loaded again");
+      TandemVmTestVRecordTwins.Turn(player);
+      loads += 1;
+    }
+  }
+
+  // Two equal scopes in the pack (no category in the game's data, their type
+  // says it): one to the record, which counts those on guns with them.
+  public static func TestEqualModsAreCountedTogether() -> Void {
+    let player = TandemVmTestVRecordTwins.Scene();
+    let sight = new VmItemRecord();
+    sight.vmType = new VmItemType();
+    sight.vmType.vmType = gamedataItemType.Prt_ShortScope;
+    TandemVmSet("record:Items.VmSight", sight);
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    TandemVmTestTradeBag.Hold(player, t"Items.VmSight", 5u, 0.0, TDBID.None());
+    TandemVmTestTradeBag.Hold(player, t"Items.VmSight", 5u, 0.0, TDBID.None());
+    let snap = TandemVmTestVRecordTwins.Snap(record);
+    TandemVmAssert(StrContains(snap, "3 item Items.VmSight 5 x1; ") && !StrContains(snap, "Items.VmSight 6"), "both under their one seed, in " + snap);
+  }
+
+  // Our gun held for a trade's table, its twin in the pack: two items still.
+  public static func TestOneOnTheTableOneInThePack() -> Void {
+    let player = TandemVmTestVRecordTwins.Scene();
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    TandemVmTestVRecordTwins.Own(player, 71u, 1.0, TDBID.None());
+    TandemVmTestTradeBag.Say(4, t"Items.VmPistol", 71u, 1, 4.0, t"Items.VmOldScope");
+    TandemVmSetStr("snap", "");
+    record.VmTestSnapshot(1);
+    let snap = TandemVmGetStr("snap");
+    TandemVmAssert(StrContains(snap, "1 item Items.VmPistol 71 x1; "), "the pack's, in " + snap);
+    TandemVmAssert(StrContains(snap, s"1 item Items.VmPistol 72 x1; data Items.VmPistol 72; stat \(EnumInt(gamedataStatType.Quality))=4; part AttachmentSlots.Scope Items.VmOldScope 5; "), "the table's, in " + snap);
   }
 }

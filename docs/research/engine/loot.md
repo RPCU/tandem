@@ -65,3 +65,45 @@ position)` (202210), which presumably moves the items out of `player`'s
 - **Rewards**: `RPGManager.GiveReward(gi, rewardID)` (37406) pays a reward
   record's items, XP (street cred included) and currencies, scaled by the
   receiving V. [2.5-untested]
+
+### 13.482 An item's id: what the game compares, and why one made again is another (2.51, 2026-12-24)
+
+- **Compared**: `==` on two `ItemID`s and the inventory's own look-up
+  (`TransactionSystem.GetItemQuantity`, `HasItem`, `GetItemData`,
+  `RemoveItem`: each item of the owner in turn) compare record, seed, the
+  16-bit `uniqueCounter` and the flags byte. If either's seed is 1 (a
+  `CreateQuery`), the record alone. [read in the 2.51 exe: `==` and the
+  look-up of `GetItemQuantity`]
+- **Made**: `CreateFromSeedWithOffset(record, seed, offset)` gives a unique
+  item's id the next value of a counter of the whole process, at each call:
+  two made of one record and seed are not equal. A stack's id has seed 2
+  and no counter, so one made again is that stack. [`==` run outside the
+  game on ids of a record no TweakDB knew: not equal; the rest read]
+- **`FromTDBID`** of a record that is not a stack rolls a random seed at
+  each call; of a stack: seed 2. [read]
+- **Which is which**: the record's `isSingleInstance`. True for components,
+  eddies, grenades, healing items; false for clothes, the player's weapons
+  (throwing knives and axes too), scopes, launcher rounds, arms cyberware.
+  [2.51's TweakDB]
+- **Two of one record and seed**: the unmodded game rolls each unique
+  item's seed at random (32 bits), so V holds two of one seed only by
+  chance; its scripts copy a seed for cyberware stats shards alone, parts
+  the old piece goes with [read]. In co-op both players may hold a copy of
+  one seed, and one V both of them once the other drops its own: the V's
+  record names them apart (`docs/architecture/progression.md`).
+- **One id is one item**: `GiveItem` makes a single item for an id, whatever
+  the amount [read]; so a restore gives unique items one by one
+  (`VRecord.reds` `GiveItems`).
+- **A mod's category**: `ItemCategory` is `WeaponMod` or `Part` for weapon
+  mods, clothing mods, fragments and stats shards, and none for scopes,
+  muzzles, magazines and receivers (`Prt_ShortScope`, `Prt_Muzzle`…): their
+  item type says it. [2.51's TweakDB]
+- Hence: an item known by record and seed (the wire, a file) is looked for
+  in `GetItemList`, and its own id used. Until 0.5.0's `Trade.reds` a trade
+  settled at a return never found a weapon or a garment.
+- Known and left, no player's item at stake: a puppet's own inventory is
+  asked with `FromTDBID` of a unique record in `Throws.reds` (a spent knife
+  or axe is not taken out, a launcher round is given at each launch) and
+  `Scenes.reds` `Unplace` (a held weapon stays in the body's inventory);
+  `Outfit.reds` `WearPreview` asks by a preview id made from such an id
+  (not looked into).

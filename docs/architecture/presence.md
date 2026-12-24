@@ -179,7 +179,7 @@ the HUD layer (`scripts/tandem/PartyHud.reds`).
 | name | on the world marker and the map tooltip | an entry under V's own health bar: the name in the HUD's font, in the partner's colour (`TandemMarkers.ColorOf`) | place and size on screen (`cmd presence hud at X Y`) |
 | health | not shown | a bar under the name (`Presence`, a byte), in the partner's colour on a dim track of it | colours against the HUD's |
 | wanted | its marker only (nothing) | its stars beside the name, the game's wanted bar's art: red while seen, grey while searched, fading when about to drop (`police.md`, "The partner's stars") | the art, its size beside the name |
-| down / out | a notice, the outline, the revive prompt | "Down", "Reviving 7 s" while we hold the revive (its countdown, light on dark as our own downed line: `TimeLine.reds`), "Out"; the bar empties | — |
+| down / out | a notice, the outline, the revive prompt | "Down", "Reviving 7 s" while we hold the revive (its countdown, larger and in the game's light colour), "Out"; the bar empties | — |
 | distance and direction off screen | the world marker | under the bar when the camera does not see them: an arrow turned their way and "124 m" / "1.2 km", in their colour | the arrow's sense |
 | in a scene, elsewhere, in a menu, in a remote view | notices only | one line in the HUD's red: "In a scene" (their tier 3 and up), "Cyberspace" / "Braindance"…, "In a menu" (the pause menu or any full-screen menu), "In a camera" / "At a turret" / "Driving remotely" / "Remote control" (its Activity's remote view: [`remote-views.md`](remote-views.md)); most important first; keyed texts (`Party-*`, English in the log) | — |
 | behind a loading screen (a save, a fast travel, a join) | the puppet stands still, unexplained | "Loading", in the entry and over its head, once the screen has shown for 1 s (`kPresenceLoading`, said by its net thread: `presence::LoadingMark` on `Runtime::LoadingShown`, the watchdog's own sign; its scripts stand still there). A game of 0.4.0 or before says nothing and ignores it | `partner-loading`, `pair-partner-loading`, not run |
@@ -255,7 +255,9 @@ modules, so it follows the game's own signals itself
 (`TandemPartyHud.Layout`, every frame). **Nothing here is measured on
 screen yet**: the places are first picks from the vanilla scripts and the
 HUD as it is played; scenario `hud-layout` screenshots every case for a
-person to check, and `presence hud at X Y` / `call-at X Y` move the two
+person to check (a partner's call, a choice hub and a boss bar drawn by the
+game itself: `test query hud game` says which are up; passed 2026-12-24, the list
+clear of all three), and `presence hud at X Y` / `call-at X Y` move the two
 places without a rebuild.
 
 **Units.** Places and sizes are in the HUD's own units: 3840 x 2160 at
@@ -281,9 +283,9 @@ toggling their root's visibility):
 <!-- prettier-ignore -->
 | Vanilla widget | Where | Shares space with the list? | Rule |
 | --- | --- | --- | --- |
-| health bar, buffs, cyberware cooldowns (`healthbarWidgetGameController`, `inkCooldownGameController`) | top left | the list sits under them (96, 340) | fixed: the list starts below them |
+| health bar, buffs, cyberware cooldowns (`healthbarWidgetGameController`, `inkCooldownGameController`) | top left | the list sits under them (168, 340), right of the strip along the edge where the game holds marks (icons end at 120: `ListLeft`) | fixed: the list starts below them |
 | holocall / audio call portrait (`NewHudPhoneGameController`, `HoloAudioCallLogicController`) | left column, under the health bar | **yes** | while `UI_ComDevice.PhoneCallInformation` is in its `IncomingCall` or `StartCall` phase, or a call between players is drawn with the same widgets (`TandemComms.HolocallUp`, comms.md): the list moves below the portrait (96, 1080) and turns compact |
-| dialogue choice hub (`dialogWidgetGameController`), subtitles | right of centre; bottom centre | no | while `UIInteractions.DialogChoiceHubs` has a hub: compact in place (a conversation needs no arrow or distance) |
+| dialogue choice hub (`dialogWidgetGameController`), subtitles | right of centre; bottom centre | no | while `UIInteractions.DialogChoiceHubs` has a hub, or the widget holds one of ours (`TandemDialogue.HoldsHub`: a host's hub on a guest, a call's choices; the board loses those within a frame): compact in place (a conversation needs no arrow or distance) |
 | boss health bar (`BossHealthBarGameController`) | top centre | no, at any aspect from 16:10 to 32:9 | nothing to yield: logged (its root's visibility), the partners' health stays whole in a boss fight |
 | minimap, wanted level, quest tracker and objectives, district name (`MinimapContainerController`, `WantedBarGameController`, `QuestTrackerGameController`) | top right | no | none |
 | ammo and weapon (`WeaponRosterGameController`), input hints (`InputHintManagerGameController`, ours too) | bottom right | no | none |
@@ -310,7 +312,7 @@ page is the toggle.
 on|off|auto` force a case (auto: the game's word), `presence hud at X Y`,
 `presence hud call-at X Y`, `presence report` (the layout and why the list
 is hidden), `coop set party_hud on|off`. Each change of layout is logged:
-`hud: layout below the holocall (compact) at 96 1080, HUD 3840 x 2160
+`hud: layout below the holocall (compact) at 168 1080, HUD 3840 x 2160
 drawn at 0.333 (window 1280 x 720, the game's inverse UI scale N),
 holocall up`; `hud: party list hidden (party_hud off)`.
 
@@ -471,7 +473,7 @@ Scenarios (`tools/scenario.sh NAME`), each checking the game's log:
 | `presence-moves` | jump, landing, climb, the blade's swing and its impact |
 | `presence-swim` | into the water, strokes, a dive, back up, out: each heard on the puppet, its water gone with it |
 | `presence-hud` | the entry, health, menu, down, off screen with its arrow, the nameplate; logs the camera's projection |
-| `hud-layout` | screenshots of each case: the list under the health bar, below a holocall (compact), with the boss bar, with the choice hub (compact), the game's HUD hidden, `party_hud = off`; the layout line with its scale. After a call between players, `phone-holocall-ring` asks that the list is back under the health bar, full (not yet run) |
+| `hud-layout` | screenshots of each case: the list under the health bar, below a partner's call in the phone's own window (compact), with the game's choice hub (compact), with a boss's bar, each counted when its widget is on screen (`test query hud game`), the longest name on the list; the game's HUD hidden (forced), `party_hud = off`; the layout line with its scale. After a call between players, `phone-holocall-ring` asks that the list is back under the health bar, full (not yet run) |
 | `hud-linked` | a linked partner's entry with health, its plate the name alone; the link broken from its side: no entry, the plate stays; `nameplates = always`; a vanish takes plate and marker |
 | `nameplate-projection` | the engine's projection places the plate (the carrier found, the slot, the plate in the screen, less than a tenth of the screen's height from our own projection on the same tick); ours on demand, and back. Not yet run |
 | `names-prompt` | the pause menu's Host this game asks for a name while it is V; a bad one asked again; a good one saved, then hosting |

@@ -181,6 +181,8 @@ public class TandemTime {
   private let m_testReason: CName;
   private let m_measureFrom: Float;
   private let m_measureSim: Float;
+  // (test) A tutorial popup of `time tutorial` was asked for.
+  private let m_testTutorial: Bool;
   // The menus' reasons unset this session (logged once each), and a
   // shop's screen that still slowed our world after that (logged once a
   // screen).
@@ -1367,6 +1369,16 @@ public class TandemTime {
       this.CloseMenu();
       TandemNative.Log("time: test menu off (test reset)");
     }
+    // A test's tutorial popup still up: closed as the game closes one
+    // (PopupsManager.OnUpdateVisibility).
+    if this.m_testTutorial {
+      this.m_testTutorial = false;
+      let ui = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UIGameData);
+      if IsDefined(ui) && ui.GetBool(GetAllBlackboardDefs().UIGameData.Popup_IsShown) {
+        ui.SetBool(GetAllBlackboardDefs().UIGameData.Popup_IsShown, false);
+        TandemNative.Log("time: test tutorial closed (test reset)");
+      }
+    }
     // The slowed-down notice may be shown again (a scenario reads it; the
     // session keeps the flag).
     this.m_cueNoticed = false;
@@ -1417,8 +1429,7 @@ public class TandemTime {
       let rest = StrAfterFirst(command, "menu ");
       this.OpenMenu(StrBeforeFirst(rest + " ", " "), StringToFloat(StrAfterFirst(rest, " "), 3.0));
     } else if StrBeginsWith(command, "time tutorial ") {
-      let rest = StrAfterFirst(command, "tutorial ");
-      this.RaiseTutorial(StrBeforeFirst(rest + " ", " "), StrAfterFirst(rest, " "));
+      this.RaiseTutorial(StrAfterFirst(command, "tutorial "));
     } else if StrBeginsWith(command, "time fx ") {
       let system = this.TandemSys();
       for other in this.m_fxPlayers {
@@ -1517,32 +1528,24 @@ public class TandemTime {
     TandemNative.Log(s"time: test menu \(name) for \(seconds) s (its slow motion \(started ? "set" : "refused"))");
   }
 
-  // "time tutorial FACT PATH": a real tutorial popup that stops the game,
-  // up until the player's own key closes it (close_tutorial: C, Escape).
-  // Its quest raises it while FACT is 0 and tutorials are on
-  // (base\quest\tutorials.questphase waits on FACT >= 1, then shows the
-  // onscreen PATH full screen with pauseGame; research story.md §13.389).
-  // Otherwise it does what that quest node does: PATH's onscreen as
-  // UIGameData.Popup_Data, with its settings. In both cases the game's
-  // PopupsManager shows its own popup (ShowTutorial), and that popup's
-  // controller sets the stop (UI_TutorialPopup). There is no video: PopupData
-  // keeps its video path out of reach. The world speed is logged a second in.
-  // A test game only (`test = on`, which only the test roles write): it
-  // sets a quest fact, never to be set in a player's save by a stray command.
-  private func RaiseTutorial(fact: String, path: String) -> Void {
+  // "time tutorial PATH": a real tutorial popup that stops the game, up until
+  // the player's own key closes it (close_tutorial: C, Escape). It does what
+  // the quest node of one does: PATH's onscreen as UIGameData.Popup_Data,
+  // with its settings. The game's PopupsManager then shows its own popup
+  // (ShowTutorial), and that popup's controller sets the stop
+  // (UI_TutorialPopup). Not through a quest's fact: the vehicle popup's node
+  // waits behind one no link of its quest phase reaches (research story.md
+  // §13.389; round 2, 2026-12-24: the fact set, no popup), and the others
+  // show once in a save. There is no video: PopupData keeps its video path
+  // out of reach. `test query popup` says whether it is drawn. The world
+  // speed is logged a second in. A test game only (`test = on`).
+  private func RaiseTutorial(path: String) -> Void {
     if NotEquals(TandemNative.Setting("test"), "on") {
       TandemNative.Log("time: test tutorial refused: not a test game (test = on)");
       return;
     }
-    let quests = GameInstance.GetQuestsSystem(this.m_game);
-    let had = quests.GetFactStr(fact);
     this.m_measureFrom = this.RealNow();
     this.m_measureSim = this.SimNow();
-    if had == 0 && quests.GetFactStr("disable_tutorials") == 0 {
-      quests.SetFactStr(fact, 1);
-      TandemNative.Log(s"time: test tutorial by its quest (\(fact) set)");
-      return;
-    }
     let entry = GameInstance.GetJournalManager(this.m_game).GetEntryByString(path, "gameJournalOnscreen") as JournalOnscreen;
     let ui = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UIGameData);
     if !IsDefined(entry) || !IsDefined(ui) {
@@ -1564,7 +1567,8 @@ public class TandemTime {
     ui.SetVariant(GetAllBlackboardDefs().UIGameData.Popup_Settings, ToVariant(settings));
     ui.SetVariant(GetAllBlackboardDefs().UIGameData.Popup_Data, ToVariant(data));
     ui.SetBool(GetAllBlackboardDefs().UIGameData.Popup_IsShown, true);
-    TandemNative.Log(s"time: test tutorial as its quest node shows it (\(fact) was \(had))");
+    this.m_testTutorial = true;
+    TandemNative.Log("time: test tutorial asked for as its quest node does");
   }
 
   private func EndMenu(now: Float) -> Void {

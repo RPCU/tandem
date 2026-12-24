@@ -68,6 +68,19 @@ not players. So:
   if its own NPCs had seen its own V. When the culprit is the owner's V,
   or nobody we can name, vanilla runs untouched.
 
+- **A copy never raises our V's level by itself.** An NPC another game runs
+  thinks there; its copy here has a brain for the first moments after it
+  came, and officers' copies that came beside a fight took a partner's V as
+  their target and gave it a star for nothing (round-1, 2026-12-24). A copy's
+  "combat started" counts only when our V did something in the last 10 s (its
+  own hit, or a `Crime` from the owner: `PreventionSystem.TandemCopysOwn`), a
+  copy's call to the police never (`CallPolice`): its own game makes it.
+- **Known limits** (read in the code). An owner's officer that turns on a
+  partner's puppet nobody hit (a weapon drawn, trespass) tells nobody: no
+  star, where single player gives one. A witness our game runs in an area
+  another game owns: `Witnessed` answers no, and vanilla blames our own V for
+  what a partner did.
+
 `Crime` has kinds for damage and a kill as well: unused today (the
 offender's game sees its own hits), kept for the cases found in game where
 it does not (a proxy that does not count as a civilian there, research §13.34 question 8).
@@ -437,6 +450,10 @@ pair-car-gunfight-guest drew officers into it (2026-12-06).
   puppet, none on our V (`0 on our V`, our health never dips, no star of
   ours), and that they stand down with its stars.
 
+- **pair-police-copy** (two real games; not yet run): the partner beside an
+  officer our game runs: no star while nobody touches it, one after a single
+  light hit of the partner's (`EnterCombat`), the reason of the star after a
+  harder one said.
 - **pair-police-area** (two real games; not yet run): the same, until our
   officers' proxies are viewers in the partner's prevention system and its
   stars are active (its `police report`: state 1, not the grey 2); the

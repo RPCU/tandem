@@ -31,7 +31,8 @@ the scripts (`bench/`, below); "open": nothing does.
 | a method defined twice dies at its first call | the second wins; of two stubs of one native, the first found | `engine/re.md` §13.8 | static `scripts-duplicates.py`, our tests too |
 | `RandF`, `RandRange` | drew from the system's entropy until 2026-12-24: a test could differ from run to run | `vm/src/native.rs` | seeded |
 | `RoundF` truncates (2.6: 2), `RoundMath` is trunc(x + 0.5); a Float out of range or not a number becomes the lowest Int32, a Uint32 takes the low half of 64 bits | rounded, saturated | the 2.51 exe's own natives called outside the game (2026-12-24) | as the exe (`Harsh.reds`); a Double's casts taken to be alike, not measured |
-| `FloatToString` has six decimals (the same source); a Float in an `s"…"` too (`testing.md`, "What the game runs caught") | the shortest text | | `FloatToString` as the exe; `s"…"`: open, the tests' expected lines rest on it |
+| `StrSplit` leaves empty pieces out unless `includeEmpty`; `ItemID.CreateFromSeedWithOffset` numbers each id it makes, so one made again is another | the pieces kept; the two alike | the game's own VM (2026-12-24); `engine/loot.md` §13.482 | as the exe |
+| `FloatToString` has six decimals (the same source); a Float in an `s"…"` too (`testing.md`, "What the game runs caught") | the shortest text | | `FloatToString` as the exe; `s"…"`: open: 43 tests' expected lines hold the short one |
 
 ### Time and order
 
@@ -40,7 +41,7 @@ the scripts (`bench/`, below); "open": nothing does.
 | --- | --- | --- | --- |
 | a delayed callback runs, on the next frame at the soonest | counted, never run | `Tick.reds`' own stand-in | runs when due (live) |
 | a session begun inside a tick leaves that tick to finish and schedule again: two ticks a frame for a whole session | the test called `OnTick` itself | `netcode.md`, "One tick a frame" | two chains of one callback, 5 frames in a row, are named (live) |
-| `CreateEntity` answers an id at once; `GetEntity` answers a body frames later, attached later still; a horn on it before that crashed a guest | the scene's bodies are there and attached | `engine/vehicles.md` §13.417 | the body comes, then attaches (live), up to 100 frames later with `VM_HOSTILE=1`; an order to it before that is named |
+| `CreateEntity` answers an id at once; `GetEntity` answers a body frames later, attached later still; a horn on it before that crashed a guest | the scene's bodies are there and attached | `engine/vehicles.md` §13.417 | the body comes, then attaches (live), 0.23 s later as at the game's median (`engine/measurements.md`, "Delays"), up to 7 s with `VM_HOSTILE=1`; an order to it before that is named |
 | a deleted body is gone, its stub maybe not made yet | `TandemVmRemove` by hand | `engine/vehicles.md` §13.140 | gone with its weak references (live) |
 | the script tick stops behind a loading screen while the engine's frames and the session go on; world time stands still in a menu | one clock, moved by the test | `engine/time.md`, `observer.md` | `TandemVmPause` (live), `VmBench.Stall` (session) |
 | past 65 536 s a Float clock moves by 1/128 s | the same, when the test sets such a clock | `engine/time.md`, "Timers" | `Clocks.reds`; static `scripts-clocks.py` |
@@ -77,7 +78,7 @@ A test class named `TandemVmTestLive*` runs in one (redscript-vm
   the frame that asked; world time stands still under `TandemVmPause(true)`,
   engine time never.
 - `CreateEntity` answers an id; the body (a `VmCar` for a `Vehicle.` record,
-  else a `VmNpc`) comes two frames later and attaches on the next. Deleted,
+  else a `VmNpc`) comes 0.23 s later and attaches on the next frame. Deleted,
   it goes with every weak reference to it.
 - A call or a field on nothing is skipped with its type's default, a native
   with no answer gives its type's default; `VM_REPORT=1` lists both.
@@ -88,6 +89,11 @@ A test class named `TandemVmTestLive*` runs in one (redscript-vm
   not attached yet.
 - `VM_SEED=N` (default 1) and `VM_HOSTILE=1`: late bodies, late attaches.
   The same seed, the same run.
+
+- A switch of the bench (`TandemBench*`) the library does not have fails the
+  test: it would have passed on a scene it never made.
+- `VM_TEMPORARIES=wrong`: a call's result given to a native's `script_ref`
+  is not refused but read as one wrong value, to see what a player got.
 
 A `TestRefuses*` test passes when the run fails (`Harsh.reds`: each harsh
 rule, tried). Each test runs in a process of its own, 300 s at most
@@ -145,23 +151,33 @@ spawn that lands, an animation), nor how long anything takes.
 ## The cost of a tick
 
 `task scripts:cost` (`tools/scripts-cost.py`) plays a busy street's rounds
-(`tests/scripts/Cost.reds`: the host's share of 75, 150 and 300 NPCs, 100
-cars) and counts bytecode instructions, array elements copied (`for x in
+(`tests/scripts/Cost.reds`: the host's share of 75, 150 and 300 NPCs, 10
+rounds then 2 s of frames at 60 fps as `Tick` runs them, the round over
+frames and the slower part's slices, npcs.md "The round in slices", each
+frame a step; 100 cars) and counts bytecode instructions, array elements copied (`for x in
 this.m_list` copies the list) and scanned, and calls into the engine or the
 plugin, by section of the tick (`TandemNative.PerfMark`). `cost.tsv` keeps
 the counts; a section that grows by more than 10% fails. `write` keeps new
-ones, `show` names the heaviest functions, `read FILE...` compares counts
+ones, `show` names the heaviest functions, `callers` who
+makes each engine call and who asks each function, `read FILE...` compares counts
 kept with `VM_COST_OUT`.
 
 A count is not a time: it leaves out what the engine does inside a call. A
 cheaper count is a gain only once `perf:` lines in game say so. How far the
-two agree (the host's slow ticks of pair-crowd-crossings, 125 NPCs, rc-041d
-and share-even-3e, 2026-12-24): an instruction takes about 31 ns, and the
-sections made of instructions (budget, around, reborn) follow their count to
-some 40%; a call takes 0.3 µs there and 3 to 4 µs in `npc listed`, so that
-section, 5,200 calls and three quarters of its time in them, fell by 2 to 16%
-where its instructions fell by 57%. The weight of 12 instructions a call is
-right for the cheap ones alone: look at the calls (`show`) before the sum.
+two agree (pair-crowd-crossings, the host with 125 NPCs, rc-041d and
+share-even-3e, 2026-12-24):
+
+- The order of the sections is the count's, and a section made of
+  instructions (budget, around, reborn) follows its count to some 40%.
+- A call is worth 10 instructions in the cheap sections and some 100 in
+  `npc listed`, which fell by 2 to 16% where its instructions fell by 57%.
+  The weight of 12 is right for the cheap ones alone: look at the calls
+  (`callers`) before the sum.
+- A time is the moment's: the same round took 9 ms on average and 45 in the
+  host's slow ticks, 115 of 116 of which fell while the partner's game on the
+  same machine loaded or had just arrived. Compare like with like (the
+  per-minute means, or slow ticks of the same cause); 31 ns an instruction is
+  a slow tick's, an ordinary one's is 3 to 5 times less.
 
 ## What it has been shown to catch
 

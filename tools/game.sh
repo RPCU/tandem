@@ -56,6 +56,11 @@
 #                              frames named from its .pdb. A game that "freezes"
 #                              has often crashed: Proton's crash handler waits.
 #                              Known crash sites in the game are named too.
+#   tools/game.sh crash-evidence  what a game that takes no command left (process,
+#                              threads' CPU and stacks, screenshot, the engine's
+#                              dumps, kernel log) to ~/.cache/tandem/crash-evidence;
+#                              status 1 when it answers. stop does it first.
+#   tools/game.sh crash-dumps EPOCH  the engine's dumps written since, fetched there
 #   tools/game.sh peer [ARGS]  (re)start the mock player here, in the background
 #                              (default: join GAME_HOST, front mode, male body;
 #                              log in .cache/peer.log)
@@ -173,12 +178,9 @@ if [ "$instance" != main ]; then
   cache=.cache/instances/$instance
 fi
 shots=$cache/shots
-# The mock players this game's harness starts carry its name: beside another
-# game's sweep (TANDEM_PARALLEL, tools/sweep.sh --instances) or on an
-# instance, only those are stopped, never every tandem-peer.
-export TANDEM_PEER_OF=$instance
-scoped=''
-[ "$instance" = main ] && [ -z "${TANDEM_PARALLEL:-}" ] || scoped=1
+# The mock players started for this game (own_peers, peer_started).
+# shellcheck source=tools/peers.sh disable=SC1091 # (checked by itself)
+source "$(dirname "$0")/peers.sh"
 
 # One connection to the game machine for every call, this process's and
 # the next ones' (a scenario makes a hundred or so, each its own handshake
@@ -195,16 +197,6 @@ remote() { ssh "${ssh_mux[@]}" "$host" "$@"; }
 pids_fn="mark=$(printf %q "$mark"); "'game_pids() { local p; for p in $(pgrep "$@"); do [ "$(tr "\0" "\n" <"/proc/$p/environ" 2>/dev/null | sed -n "s/^TANDEM_INSTANCE_ID=//p" | head -1)" = "$mark" ] && echo "$p"; done; return 0; }; '
 
 running() { remote "$pids_fn"'[ -n "$(game_pids -f "[C]yberpunk2077.exe")" ]'; }
-
-# This game's mock players, here (pgrep ARGS: -x tandem-peer, -f PATTERN).
-own_peers() {
-  local p
-  for p in $(pgrep "$@" 2>/dev/null); do
-    # (Not `tr | grep -q` under pipefail: an early match is a SIGPIPE, 141.)
-    grep -qxF "TANDEM_PEER_OF=$instance" < <(tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null) && echo "$p"
-  done
-  return 0
-}
 
 # An instance's keys go to its own X server (gamescope's Xwayland, focused
 # or not) as X keycodes: the Linux code + 8, Esc by name (a lone 9 would be
@@ -299,10 +291,10 @@ unown() { remote "rm -f $pilot_dir/game.owner" || true; }
 # game still dying stays a test game for tools/instance.sh.
 stop() {
   [ -n "${keep_pilot:-}" ] || pilot_stop >/dev/null 2>&1 || true
-  # One that does not tick by its log and takes no command: its evidence
-  # first (freeze 2026-12-23 20:03, instance c: the next start emptied its
-  # stall.log, and no stack was taken).
-  if running && ! log_healthy && ! answers; then evidence; fi
+  # One that takes no command, or died by itself since its start: its
+  # evidence first, whatever its log says (freeze 2026-12-23 20:03, instance
+  # c: the next start emptied its stall.log, and no stack was taken).
+  evidence quiet >&2 || true
   if [ "$instance" != main ]; then
     local was=''
     running && was=1
@@ -611,18 +603,10 @@ reload() {
 
 peer() {
   # The old one must be gone, and its port free, before the new one binds.
-  if [ -n "$scoped" ]; then
-    # shellcheck disable=SC2046 # a list of pids
-    kill $(own_peers -x tandem-peer) 2>/dev/null || true
-  else
-    pkill -x tandem-peer || true
-  fi
+  # shellcheck disable=SC2046 # a list of pids
+  kill $(own_peers -x tandem-peer) 2>/dev/null || true
   for _ in $(seq 1 30); do
-    if [ -n "$scoped" ]; then
-      [ -n "$(own_peers -x tandem-peer)" ] || break
-    else
-      pgrep -x tandem-peer >/dev/null || break
-    fi
+    [ -n "$(own_peers -x tandem-peer)" ] || break
     sleep 0.1
   done
   local args
@@ -640,6 +624,7 @@ peer() {
   body_with_keys args
   mkdir -p "$cache"
   nohup build/linux/peer/tandem-peer "${args[@]}" >"$cache/peer.log" 2>&1 &
+  peer_started $!
   echo "mock player: ${args[*]} ($cache/peer.log)"
 }
 
@@ -917,6 +902,7 @@ pilot_session() {
   build/linux/peer/tandem-peer join "$address:$port" --mode watch --name watcher \
     --record-session "recordings/session/$name.tsession" >"$cache/pilot-session.log" 2>&1 &
   guest=$!
+  peer_started "$guest"
   for _ in $(seq 1 20); do
     grep -q 'recording the session' "$cache/pilot-session.log" && break
     sleep 0.5
@@ -1145,7 +1131,10 @@ ensure() {
   started=$(remote "cat '$dir/red4ext/plugins/tandem/.started' 2>/dev/null" || true)
   local current_role
   # Not installed yet: the first deploy brings tandem and its tandem.ini.
-  remote "[ -e '$dir/red4ext/plugins/tandem/tandem.ini' ]" || deploy
+  remote "[ -e '$dir/red4ext/plugins/tandem/tandem.ini' ]" || {
+    back_in
+    remote "[ -e '$dir/red4ext/plugins/tandem/tandem.ini' ]" || deploy
+  }
   current_role=$(remote "sed -n 's/^role *= *//p' '$dir/red4ext/plugins/tandem/tandem.ini'")
   # The port too: an ini set by hand (tools/instance.sh role) hosted on
   # another port than this game's, and no mock player could join.
@@ -1253,7 +1242,19 @@ skip_choices() {
 # built it on the game machine) instead of building it here.
 # Into this game's folder. Beside another game (TANDEM_PARALLEL): one deploy
 # at a time (a build, scripts:check's copy of the game's scripts).
+# An instance whose tandem a test took out and never put back
+# (tools/no-tandem-check.sh killed): stopped, and tandem put back.
+back_in() {
+  [ "$instance" != main ] || return 0
+  # (Its reader's DLL, beside tandem's, went with no deploy.)
+  remote "rm -f '$dir/red4ext/plugins/tandem/tandem_reader.dll'; [ -d '${dir%/game}/without-tandem' ]" || return 0
+  echo "tandem was taken out of $instance by a test: put back first" >&2
+  tools/instance.sh stop "$instance" >&2 || true
+  tools/instance.sh with "$instance" >&2
+}
+
 deploy() {
+  back_in
   if [ -n "${TANDEM_PARALLEL:-}" ]; then
     mkdir -p .cache
     exec 8>.cache/deploy.lock
@@ -1280,7 +1281,7 @@ deploy() {
 
 # Which game this is, for tools/scenario.sh and tools/sweep.sh (eval).
 where() {
-  printf '%s=%q\n' instance "$instance" dir "$dir" port "$port" cache "$cache" mark "$mark" scoped "$scoped" pids_fn "$pids_fn" run_log "$run_log" cmd_fn "$cmd_fn"
+  printf '%s=%q\n' instance "$instance" dir "$dir" port "$port" cache "$cache" mark "$mark" pids_fn "$pids_fn" run_log "$run_log" cmd_fn "$cmd_fn"
 }
 
 # The newest run's log, its files oldest first: a log of 10 MB rotates
@@ -1316,25 +1317,141 @@ healthy() {
   echo "game.sh: its log says it does not tick, yet it took a command: alive" >&2
 }
 
-# Before a game that takes no command is stopped: what it left, kept in
-# $cache/stopped/TIME (stall.log, the run's last log lines, and every
-# thread's stack when its log last said it played: tools/game.sh bt).
+# A game that takes no command, dead or frozen: what it left, kept before
+# anything stops it, one folder per crash in
+# ~/.cache/tandem/crash-evidence/TIME-INSTANCE (game memory: never in git).
+# record-drain's game (2026-12-24 05:34) died at once, no watchdog line said
+# so, and it was stopped as one that plays: its dump was found by hand.
+crash_home=${XDG_CACHE_HOME:-$HOME/.cache}/tandem/crash-evidence
+# The engine's own dumps, a folder each (Cyberpunk2077-DATE-TIME-PID-TID).
+if [ "$instance" != main ]; then
+  report_queue=$mark/compatdata
+else
+  report_queue=$(dirname "$(dirname "$dir")")/compatdata/1091500
+fi
+report_queue+=/pfx/drive_c/users/steamuser/AppData/Local/REDEngine/ReportQueue
+remote_for() { timeout "$1" ssh "${ssh_mux[@]}" "$host" "$2" </dev/null; }
+# dumps_since EPOCH: the names of those written since, oldest first.
+dumps_since() { remote_for 20 "find '$report_queue' -mindepth 1 -maxdepth 1 -type d -newermt '@$1' -printf '%f\n' 2>/dev/null | sort" || true; }
+dump_folder() { # NAME: where it is kept here
+  local at
+  at=$(sed -nE 's/^Cyberpunk2077-([0-9]{8})-([0-9]{6})-.*/\1-\2/p' <<<"$1")
+  echo "$crash_home/${at:-$1}-$instance"
+}
+# Nothing here removes any: a person does, told the size once it is large.
+crash_size() {
+  local mb
+  [ -d "$crash_home" ] || return 0
+  mb=$(du -sm "$crash_home" 2>/dev/null | cut -f1)
+  [ "${mb:-0}" -lt "${CRASH_WARN_MB:-500}" ] ||
+    echo "WARNING: $crash_home holds $mb MB in $(find "$crash_home" -mindepth 1 -maxdepth 1 -type d | wc -l) folders: remove those no longer needed"
+}
+# (Not the save and its picture the engine puts beside it; nothing over 20 MB.)
+dump_fetch() { # NAME: into its folder, once
+  local to
+  to=$(dump_folder "$1")
+  [ ! -s "$to/stacktrace.txt" ] || return 0
+  mkdir -p "$to"
+  remote_for 60 "cd '$report_queue/$1' && find . -type f -size -20M ! -name sav.dat ! -name screenshot.png ! -name 'metadata.*' -print0 | tar -cf - --null -T -" 2>/dev/null | tar -xf - -C "$to" 2>/dev/null || true
+}
+# crash-dumps EPOCH: each dump written since, fetched, a line each (the end
+# of a sweep: a crash the scenario's own verdict does not tell).
+crash_dumps() {
+  local name to
+  while read -r name; do
+    [ -n "$name" ] || continue
+    dump_fetch "$name"
+    to=$(dump_folder "$name")
+    echo "$instance $name: $(grep -m1 -aE '^Expression: ' "$to/stacktrace.txt" 2>/dev/null | tr -d '\r' || echo 'not fetched'): $to"
+  done < <(dumps_since "${1:?crash-dumps EPOCH}")
+  crash_size >&2
+}
+# crash-evidence [quiet]: status 1, nothing kept, when the game takes a
+# command, or none was running and it left no dump. quiet (stop): one in a
+# menu or on a loading screen neither. Once for each run of the game.
 evidence() {
-  local out
-  out=$cache/stopped/$(date +%Y%m%d-%H%M%S)
-  mkdir -p "$out"
-  remote "cat '$dir/red4ext/plugins/tandem/stall.log'" >"$out/stall.log" 2>/dev/null || true
-  [ -s "$out/stall.log" ] || rm -f "$out/stall.log"
-  remote "$run_log cd '$dir'; run_log | tail -300" >"$out/log-tail.txt" 2>/dev/null || true
-  local playing
-  playing=$(awk '/\[script\] playing/ { p = 1 } /revive: our V dies: death screen|\[script\] main menu world: not a game/ { p = 0 } END { print p + 0 }' "$out/log-tail.txt" 2>/dev/null || echo 0)
-  if [ "$playing" = 1 ] && bt >/dev/null 2>&1; then cp "$cache/re/bt.txt" "$out/bt.txt"; fi
-  echo "game.sh: a game that took no command, stopped: its evidence in $out" >&2
+  local quiet=${1:-} alive='' owner since names name='' out='' playing=0 last said='' stacks=0
+  if running; then
+    ! answers || return 1
+    alive=1
+  fi
+  # (This run: its pid and start, and when it was noted: own.)
+  read -r since owner < <(remote_for 20 "[ -s $pilot_dir/game.owner ] && echo \"\$(stat -c %Y $pilot_dir/game.owner) \$(tr ' ' - <$pilot_dir/game.owner)\"" || true) || true
+  names=$(dumps_since "${since:-$(($(date +%s) - 600))}")
+  name=$(tail -1 <<<"$names")
+  [ -n "$alive$owner$name" ] || return 1
+  # (Stopped since, and its dump kept: not this one's.)
+  [ -n "$alive$owner" ] || [ ! -s "$(dump_folder "$name")/summary.txt" ] || return 1
+  if [ -n "$owner" ] && [ "$(cut -d' ' -f1 "$cache/crash-evidence.last" 2>/dev/null)" = "$owner" ]; then
+    out=$(cut -d' ' -f2- "$cache/crash-evidence.last")
+    echo "crash-evidence: $out"
+    echo "kept already: $(sed -n 1p "$out/summary.txt" 2>/dev/null)"
+    return 0
+  fi
+  local tail
+  tail=$(remote_for 30 "$run_log cd '$dir'; run_log | tail -300" 2>/dev/null || true)
+  # (It plays by its log, or 300 lines say neither; not on a loading screen.)
+  playing=$(awk 'BEGIN { p = 2 } /\[script\] playing/ { p = 1; s = 0 } /revive: our V dies: death screen|\[script\] main menu world: not a game/ { p = 0 }
+    /watchdog: game thread paused/ { s = 1 } /watchdog: game thread (back|silent)/ { s = 0 }
+    END { if (p == 2) p = NR >= 300; print p && !s ? 1 : 0 }' <<<"$tail")
+  [ -z "$quiet" ] || [ "$playing" = 1 ] || [ -n "$name" ] || return 1
+  if [ -n "$name" ]; then out=$(dump_folder "$name"); else out=$crash_home/$(date +%Y%m%d-%H%M%S)-$instance; fi
+  mkdir -p "$out" "$cache"
+  printf '%s\n' "$tail" >"$out/log-tail.txt"
+  while read -r name; do [ -z "$name" ] || dump_fetch "$name"; done <<<"$names"
+  # The process, and what each of its threads used in 2 s.
+  {
+    echo "$pids_fn"
+    cat <<'REMOTE'
+date '+%F %T'
+p=$(game_pids -f "^[A-Z]:.*Cyberpunk2077[.]exe" | head -1)
+if [ -z "$p" ]; then
+  echo "process: gone"
+else
+  echo "process: $p, $(ps -o stat=,etime=,pcpu=,rss= -p "$p" | tr -s " ")"
+  ticks() { for t in /proc/"$p"/task/*; do printf '%s %s %s\n' "${t##*/}" "$(sed 's/.*) //' "$t/stat" 2>/dev/null | awk '{ print $12 + $13, $1 }')" "$(tr ' ' _ <"$t/comm" 2>/dev/null)"; done; }
+  a=$(ticks)
+  sleep 2
+  printf '%s\n--\n%s\n' "$a" "$(ticks)" | awk '$1 == "--" { b = 1; next } !b { was[$1] = $2; next } { d = $2 - was[$1]; all += d; print d, $1, $3, $4 }
+    END { print all + 0, "all threads" }' | sort -k1,1nr | sed 's/^/cpu ticks in 2 s, thread, state, name: /' | head -60
+fi
+[ -z "$(game_pids -f "[C]rashReporter.exe")" ] || echo "CrashReporter.exe runs"
+uptime
+free -m | sed -n 2p
+REMOTE
+  } | timeout 40 ssh "${ssh_mux[@]}" "$host" 'bash -s' >"$out/process.txt" 2>&1 || true
+  remote_for 20 "journalctl -k -n 120 --no-pager 2>/dev/null || dmesg | tail -120" >"$out/kernel.txt" 2>&1 || true
+  remote_for 20 "cat '$dir/red4ext/plugins/tandem/stall.log'" >"$out/stall.log" 2>/dev/null || true
+  remote_for 20 "cd '$dir'; grep -a '\\[crash\\]' \"\$(ls -t red4ext/logs/redgraph-*.log | head -1)\"" >"$out/redgraph.txt" 2>/dev/null || true
+  # (A nested call each: a time limit takes a program, not a function.)
+  local self=(env TANDEM_INSTANCE="$instance" GAME_DIR="$dir" TANDEM_GAME_PORT="$port" timeout -k 5)
+  if [ -n "$alive" ]; then
+    "${self[@]}" 25 tools/game.sh shot crash-evidence </dev/null >/dev/null 2>&1 && cp "$shots/crash-evidence.png" "$out/screen.png" || true
+    if [ "$playing" = 1 ] || [ -n "$names" ]; then
+      rm -f "$cache/re/bt.txt"
+      "${self[@]}" "${CRASH_BT_SECONDS:-150}" tools/game.sh bt </dev/null >/dev/null 2>&1 || said='backtrace not whole'
+      cp "$cache/re/bt.txt" "$out/bt.txt" 2>/dev/null || true
+    fi
+  fi
+  find "$out" -maxdepth 1 -type f -empty -delete
+  last=$(tail -1 <<<"$tail" | cut -c1-160)
+  [ ! -s "$out/bt.txt" ] || stacks=$(grep -c '^Backtracing' "$out/bt.txt" || true)
+  {
+    echo "$instance: $(grep -m1 '^process: ' "$out/process.txt" || echo 'process: not read')$(sed -n 's/^cpu ticks in 2 s, thread, state, name: \([0-9]*\) all threads$/, \1 ticks in 2 s/p' "$out/process.txt")${said:+, $said}"
+    echo "dumps: $(tr '\n' ' ' <<<"${names:-none}")$(grep -m1 -aE '^Expression: ' "$out/stacktrace.txt" 2>/dev/null | tr -d '\r')"
+    echo "backtrace: $stacks threads; last log line: $last"
+  } >"$out/summary.txt"
+  [ -z "$owner" ] || echo "$owner $out" >"$cache/crash-evidence.last"
+  echo "crash-evidence: $out"
+  cat "$out/summary.txt"
+  crash_size
 }
 
 case ${1:-} in
 start) start ;;
 stop) stop ;;
+crash-evidence) evidence || exit $? ;;
+crash-dumps) crash_dumps "${2:-}" ;;
 launches) launches "${2:-5}" ;;
 threads) threads ;;
 engine) engine ;;

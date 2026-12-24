@@ -537,6 +537,7 @@ struct NetThread::Impl {
             {}, endpoint.get());
     std::string endReason, refusal;
     bool wasIn = false;          // hosting, or welcomed by a host
+    bool clockUnsure = false;    // `host clock` registered (Endpoint::ClockUnsure)
     netcode::FrozenWatch frozen; // our game frozen while our car moves
     // Host: our new world is asked about the old record's devices (its log
     // line once it is over).
@@ -1697,6 +1698,14 @@ struct NetThread::Impl {
       runtime.FollowClock(endpoint->IsJoined() && !ended,
                           static_cast<std::int64_t>(endpoint->HostNowUs()) -
                               static_cast<std::int64_t>(net::NowUs()));
+      if (const bool unsure = endpoint->ClockUnsure() && !ended; unsure != clockUnsure) {
+        clockUnsure = unsure;
+        if (unsure)
+          Degradations::Get().Start("host clock",
+                                    "the host's welcome came late and no ping was answered in 3 s");
+        else
+          Degradations::Get().End("host clock");
+      }
       if (auto request = runtime.TakeRecordingRequest())
         Record(*request, *endpoint);
       // Our V's state (the script tick) and pose (the animation job) come a
@@ -2383,6 +2392,8 @@ struct NetThread::Impl {
     // After the session's own reset, so the menu still says it.
     if (!refusal.empty())
       runtime.NoteDifference(refusal);
+    if (clockUnsure)
+      Degradations::Get().End("host clock");
     endpoint->Leave(stop.stop_requested() ? "left the session" : "the game closed");
     if (golden) {
       log::Info("golden: {} entries, {} KB{}", golden->Entries(), golden->Bytes() >> 10,

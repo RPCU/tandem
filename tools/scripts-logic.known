@@ -88,7 +88,7 @@ NpcAnims.reds TandemNpcAnims.Changed
 NpcAnims.reds TandemNpcAnims.Diff
 NpcAnims.reds TandemNpcAnims.Follow
 NpcAnims.reds TandemNpcAnims.ProxyActivity
-NpcAnims.reds TandemNpcAnims.Sample
+NpcAnims.reds TandemNpcAnims.Resample
 NpcAnims.reds TandemNpcAnims.SpotDue
 NpcAnims.reds TandemSpot.Step
 NpcVoices.reds TandemNpcVoices.Tick
@@ -112,7 +112,6 @@ PartyHud.reds TandemPartyHud.Wanted
 Pause.reds TandemPause.Update
 Phone.reds PhoneSystem.OnPickupPhone
 Phone.reds TandemPhone.OnHostCall
-Police.reds PreventionSystem.TandemNotOurs
 Police.reds TandemPolice.Answer
 Police.reds TandemPolice.Crews
 Police.reds TandemPolice.Face
