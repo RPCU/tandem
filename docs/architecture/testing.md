@@ -573,15 +573,16 @@ plain (ternaries, locals and fields with their `+=`, parameters from their
 callers, our functions' returns (`Class.Func(...)`: that class's; a
 parameter: what this call gives it), a native's C++ returns, the Text.reds
 text of the key a `TandemText` call names (any key's when the key is not
-plain), a C++ struct's text field declared by one struct only, `{}`
+plain), a C++ struct's text field declared by one struct only, a script object's String field
+(what any script gives a field of that name), `{}`
 arguments (of a format passed in, each text it can be)) and typed as printed: a script Float is `60.000000`, `{:.0f}`
 digits. Any other value stands for at most three words, none ending with a
 colon (a line's last one, any number): a value never holds the `subsystem: `
-a pattern begins with. A value whose regex would pass 40000 characters
-gives up its longest alternatives first, each a value too long to follow: a
-pattern that needs that value's words is unproven, said as such, as is one
-matched only by a line whose values can be any text (words and `: ` run
-on), its own text without the words the pattern's topic begins with
+a pattern begins with. A long value is
+written once and shared by all that hold it, never cut: a value holds every
+text it can be, however many Text.reds has. A pattern matched only by a line
+whose values can be any text (words and `: ` run on), its own text without
+the words the pattern's topic begins with, is unproven, said as such
 (`nothing after …:` answered release-protocol's refusals). Pattern and format become automata and their product is searched.
 A finding names the formats nearest to the pattern; `-v` shows which format
 answers each pattern. The formats, and the scenarios that passed against them,
