@@ -157,6 +157,32 @@
   out of its area effects. A guest's save is never made at the host's
   difficulty: its save keys write its V's record, or a checkpoint once the
   leave gave its own back (progression.md, "A guest's save in a session").
+  **Enemy damage** (the host's rule, `enemy_damage`, `Rules.enemyDamage` in
+  percent, protocol 57; the co-op settings' row, x1.0 by default, x0.5 to
+  x3.0; `scripts/tandem/EnemyDamage.reds`, core `scaling::EnemyDamageFor`,
+  `IsEnemyHit`; **not yet run in game**): with two players or more an
+  enemy's hit on any V is multiplied by it, on top of the difficulty.
+  **Once, by the game of the V that is hit**, at its pipeline's last stage
+  before the game's one-shot protection (`ProcessOneShotProtection`), which
+  so still caps a hit with a weapon at the difficulty's share of the V's
+  health. An attacker's game sends its hit unmultiplied; what it sent caps
+  the hit here (`CapForwarded`), and that cap is multiplied as the hit was
+  (`gameHitEvent.tandemDamage`).
+
+  | A hit on our V                                                      | Multiplied          |
+  | ------------------------------------------------------------------- | ------------------- |
+  | an NPC's shot, blade, blast, grab, on our game or sent by its owner | yes                 |
+  | a tick of an effect an NPC put on our V (its fire, its quickhack)   | yes, each tick once |
+  | an enemy turret's, an enemy's car's (its driver's attitude)         | yes                 |
+  | a barrel, traffic, a fall, fire on the ground, our own blast        | no                  |
+  | a partner's, under friendly fire (`TandemSentDamage.byV`)           | no                  |
+  | anything in a scripted scene (tier 3 and up)                        | no                  |
+
+  The multiplier is one number the tick keeps (`TandemOutcomes`
+  `FollowEnemyDamage`, four times a second: the host's change counts from
+  the next hit, x1.0 once the others are gone) and `End` puts back. No stat
+  and no effect carries it: nothing of it reaches a save, and out of a
+  session the hook does nothing.
   **NPCs hitting guests**: on the host, a hit of one of its NPCs (or a
   device, a car) on a guest's puppet runs the attacker's side only: the
   target's stages are skipped for puppets (`ProcessDamageReduction`, dodge,
@@ -210,6 +236,7 @@ perk`, `test stamina full`, `test blade report`, `BladeTest.reds`; arm
   neither, no armour), a stand-in melee record cannot be blocked (only an
   `Attack_Melee` record can, `ProcessDefensiveState`),
   status effects on the host's puppet (they stay there, unsynced).
+
 - **Hits between NPCs** (protocol 52; `Combat.reds` `StrikerOf`,
   `ReportOf`, `NpcStrikes`; `Outcomes.reds` `TakeNpcStrike`; rules in
   `combat.hpp`): NPCs owned by different games fight each other (a

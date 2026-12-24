@@ -222,6 +222,8 @@ public class TandemTwinPending {
 public class TandemSentDamage {
   public let values: array<Float>;
   public let pierce: Float;
+  // Another V's (friendly fire), not an NPC's.
+  public let byV: Bool;
 }
 
 // Kept on the hit itself, set by the tick before the hit is queued: the
@@ -789,10 +791,11 @@ public class TandemNpcs {
   // A hit another game computed, about to be queued on our V: the host's
   // NPC's, another V's area effect (Outcomes.reds). The tick, before the
   // hit is queued (the queue publishes it to the pipeline's job).
-  public func Forward(hit: ref<gameHitEvent>, pierce: Float) -> Void {
+  public func Forward(hit: ref<gameHitEvent>, pierce: Float, opt byV: Bool) -> Void {
     let sent = new TandemSentDamage();
     sent.values = hit.attackComputed.GetAttackValues();
     sent.pierce = pierce;
+    sent.byV = byV;
     hit.tandemForwarded = sent;
   }
 

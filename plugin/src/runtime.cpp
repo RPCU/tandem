@@ -405,6 +405,11 @@ std::optional<net::HostKey> Runtime::HostKey() {
   return key;
 }
 
+namespace {
+// A join code asked of the relays (CheckCode): the whole question, at most.
+constexpr std::uint32_t kCodeCheckMs = 2500;
+} // namespace
+
 void Runtime::QueryPresence(std::vector<net::HostId> ids,
                             std::vector<std::pair<std::string, std::uint16_t>> addresses) {
   if (config.relay.empty())
@@ -479,6 +484,61 @@ void Runtime::ProbeAddress(std::string address, std::uint16_t port) {
       m_reachable[next] = answers;
     }
   });
+}
+
+void Runtime::CheckCode(std::string_view typed) {
+  const auto code = net::NormalizeJoinCode(typed);
+  if (!code)
+    return;
+  std::vector<std::string> relays;
+  if (!config.relay.empty()) {
+    relays.push_back(std::format("{}:{}", config.relay, config.relayPort));
+    relays.insert(relays.end(), config.relayMore.begin(), config.relayMore.end());
+  }
+  std::lock_guard _(m_presenceLock);
+  m_askedCode = *code;
+  m_askedRelays = std::move(relays);
+  m_askedState = -1;
+  ++m_askedNumber;
+  if (m_asking)
+    return; // (the running thread takes it, once its question is over)
+  m_asking = true;
+  // The last thread found nothing new and ended: joined at once.
+  if (m_codeThread.joinable())
+    m_codeThread.join();
+  m_codeThread = std::jthread([this] {
+    std::uint64_t answered = 0;
+    for (;;) {
+      std::string asked;
+      std::vector<std::string> from;
+      {
+        std::lock_guard _(m_presenceLock);
+        if (answered == m_askedNumber) {
+          m_asking = false;
+          return;
+        }
+        answered = m_askedNumber;
+        asked = m_askedCode;
+        from = m_askedRelays;
+      }
+      std::string why;
+      const auto state = net::CheckCode(from, asked, kCodeCheckMs, &why);
+      log::Info("join code: asked of the relay before anything loads: {}{}",
+                state == net::CodeState::Found  ? "a session has it"
+                : state == net::CodeState::None ? "no session has it"
+                                                : "not known",
+                why.empty() ? "" : " (" + why + ")");
+      std::lock_guard _(m_presenceLock);
+      if (answered == m_askedNumber)
+        m_askedState = static_cast<std::int32_t>(state);
+    }
+  });
+}
+
+std::int32_t Runtime::CodeStateOf(std::string_view typed) const {
+  const auto code = net::NormalizeJoinCode(typed);
+  std::lock_guard _(m_presenceLock);
+  return code && *code == m_askedCode ? m_askedState : -1;
 }
 
 std::int32_t Runtime::ReachableOf(const std::string &address, std::uint16_t port) const {
@@ -608,12 +668,10 @@ bool Runtime::ChangeSetting(const std::string &key, const std::string &value) {
   // tick that sends the rules does not run while the menu pauses the game,
   // instance a 2026-11-28); the tick's later send is the same, a repeat.
   if ((key == "friendly_fire" || key == "enemy_scaling" || key == "enemy_scaling_health" ||
-       key == "level_gap" || key == "stealth_scaling") &&
+       key == "level_gap" || key == "stealth_scaling" || key == "stealth_scaling_detection" ||
+       key == "enemy_damage") &&
       Started() && ChosenRole() == Config::Role::Host) {
-    proto::Rules rules{.flags = config.friendlyFire ? proto::kRuleFriendlyFire : std::uint8_t{0},
-                       .levelGap = config.levelGap};
-    rules = scaling::WithRule(rules, config.enemyScaling, config.enemyScalingHealth);
-    Combat::Get().Send(scaling::WithStealthRule(rules, config.stealthScaling));
+    Combat::Get().Send(RulesOf(config));
     log::Info("setting: the session's rules sent at once ({} changed)", key);
   }
   if (key == "code_salt")

@@ -253,6 +253,14 @@ TEST_CASE("join codes are read the way players type them") {
   CHECK_FALSE(net::NormalizeJoinCode("K7Q2MU")); // no U in Crockford's base32
   CHECK_FALSE(net::NormalizeJoinCode(""));
   CHECK(net::DisplayJoinCode("K7Q2M9") == "K7Q-2M9");
+  // One a friend sent, copied: the clipboard holds a code and nothing else.
+  CHECK(net::CopiedJoinCode("K7Q-2M9") == "K7Q-2M9");
+  CHECK(net::CopiedJoinCode(" k7q-2m9\r\n") == "K7Q-2M9");
+  CHECK(net::CopiedJoinCode("O7Q-2ML") == "07Q-2M1");
+  for (const auto *other :
+       {"", " ", "come: K7Q-2M9", "K7Q-2M9 !", "NOTHERE", "K7Q2M9", "555-010-7788", "AK7Q-2M9",
+        "K7Q-2M94", "K7Q 2M9", "K7-Q2M9", "K7Q-2U9", "-------"})
+    CHECK_MESSAGE(net::CopiedJoinCode(other) == "", other);
 }
 
 TEST_CASE("SHA-256, and what an open relay's proof of work costs here") {
@@ -438,6 +446,20 @@ TEST_SUITE("relay") {
     const auto code = CodeOf(*host);
     REQUIRE(code.size() == net::kJoinCodeSize);
     CHECK(host->Relay()->codeSecondsLeft > 0);
+
+    // Asked first, as the co-op menu does before a save loads: this one is
+    // a session's, one nobody has is not, a relay that is not there says
+    // nothing. Asking joins nothing.
+    const auto at = relay->address + ":" + std::to_string(relay->port);
+    CHECK(net::CheckCode({at}, net::DisplayJoinCode(code), 3000) == net::CodeState::Found);
+    CHECK(net::CheckCode({at}, "ZZZ-ZZ0", 3000) == net::CodeState::None);
+    CHECK(net::CheckCode({at}, "not one", 3000) == net::CodeState::None);
+    CHECK(net::CheckCode({}, code, 3000) == net::CodeState::Unknown);
+    std::string why;
+    CHECK(net::CheckCode({"127.0.0.1:9"}, code, 300, &why) == net::CodeState::Unknown);
+    CHECK(why == "no answer");
+    CHECK(net::CheckCode({"127.0.0.1:9", at}, code, 3000) == net::CodeState::Found);
+    CHECK(host->Players().size() == 1);
 
     // As a player would type it: lower case, with the dash.
     auto typed = net::DisplayJoinCode(code);

@@ -113,10 +113,11 @@ public native class TandemFight extends IScriptable {
   // Whether a thrown blade asked to go goes: a copy of another V's only at
   // its owner's word (combat::BladeGoes). Any thread.
   public static native func BladeGoes(copy: Bool, ownersWord: Bool) -> Bool
-  // ConfiguredRules' word: proto::kRule* in the low byte, the health percent
-  // per extra player (enemy scaling) in the next, the level gap in the third.
-  public static native func SendRules(rules: Int32)
-  public static native func ConfiguredRules() -> Int32
+  // Host: tandem.ini's rules sent; the same as a line (to compare with what
+  // was sent, and for the log); the session's as this game knows them.
+  public static native func SendRules()
+  public static native func ConfiguredRules() -> String
+  public static native func RulesText() -> String
   public static native func FriendlyFire() -> Bool
   // The session's level gap (the host's level_gap; 0: the plain mean).
   public static native func LevelGap() -> Int32
@@ -164,6 +165,10 @@ public native class TandemFight extends IScriptable {
 // Combat's rules (plugin/src/combat_rules_natives.cpp, tandem/combat.hpp,
 // its doctests). Pure: any thread.
 public native class TandemCombatRules extends IScriptable {
+  // Whether a hit on our V is an enemy's (scaling::IsEnemyHit), for the
+  // host's enemy damage. by: 0 nobody, 1 a V, 2 an NPC, 3 a device, 4 a
+  // vehicle (its driver's attitude).
+  public static native func IsEnemyHit(by: Int32, hostile: Bool, friendly: Bool, scripted: Bool) -> Bool
   // Guest: a hit another game computed, on our V. What our rules may raise
   // it by (the police's and the record's multipliers, each at least 1); each
   // damage type at most the sender's times that, 1 % and 1 point over (a

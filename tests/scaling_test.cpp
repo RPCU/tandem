@@ -278,3 +278,124 @@ TEST_CASE("stealth scaling: our V's visible object, the game's value as the base
   CHECK_FALSE(CheckOurSeen(0.9f, 1.f, true, false).miss);
   CHECK_FALSE(CheckOurSeen(0.9f, std::numeric_limits<float>::quiet_NaN(), false, false).miss);
 }
+
+TEST_CASE("the settings page: a multiplier as it is written") {
+  CHECK(scaling::Times(100) == "x1.0");
+  CHECK(scaling::Times(160) == "x1.6");
+  CHECK(scaling::Times(165) == "x1.65");
+  CHECK(scaling::Times(105) == "x1.05");
+  CHECK(scaling::Times(1000) == "x10.0");
+}
+
+TEST_CASE("the settings page: enemy health for two, three and four players") {
+  const scaling::Rule rule{.on = true};
+  CHECK(scaling::HealthPercent(rule, 1) == 100);
+  CHECK(scaling::HealthPercent(rule, 2) == 160);
+  CHECK(scaling::HealthPercent(rule, 3) == 220);
+  CHECK(scaling::HealthPercent(rule, 4) == 280);
+  CHECK(scaling::HealthPercent({.on = false}, 3) == 100);
+  // Every value tandem.ini may hold shows to the percent the wire carries.
+  for (int percent = 0; percent <= 250; ++percent)
+    CHECK(scaling::HealthPercent({.on = true, .health = static_cast<float>(percent) / 100.f}, 2) ==
+          100 + percent);
+}
+
+TEST_CASE("the settings page: a multiplier, a tenth at a time") {
+  using scaling::StepOf;
+  for (const auto &steps :
+       {scaling::kHealthSteps, scaling::kDetectionSteps, scaling::kDamageSteps}) {
+    // Up from the lowest to the top, every tenth once, then round to the
+    // lowest; down the same way, stopping there.
+    int now = steps.low;
+    for (int percent = steps.low + 10; percent <= steps.top; percent += 10) {
+      now = StepOf(now, steps, true, true);
+      CHECK(now == percent);
+    }
+    CHECK(StepOf(now, steps, true, false) == steps.top);
+    CHECK(StepOf(now, steps, true, true) == steps.low);
+    for (int percent = steps.top - 10; percent >= steps.low; percent -= 10) {
+      now = StepOf(now, steps, false, false);
+      CHECK(now == percent);
+    }
+    CHECK(StepOf(now, steps, false, true) == steps.low);
+  }
+  // Between two steps: the next one, either way. Above the top, written by
+  // hand: it stays, or comes down to a step.
+  CHECK(StepOf(165, scaling::kHealthSteps, true, false) == 170);
+  CHECK(StepOf(165, scaling::kHealthSteps, false, false) == 160);
+  CHECK(StepOf(315, scaling::kHealthSteps, true, false) == 315);
+  CHECK(StepOf(315, scaling::kHealthSteps, false, false) == 310);
+  // Every value the wire carries is one of tandem.ini's.
+  CHECK(scaling::kHealthSteps.top - 100 <= proto::kMaxEnemyHealth);
+}
+
+TEST_CASE("stealth scaling: how much faster, as the session's Rules carry it") {
+  // What 0.4.0's page left: off is x1.0, on x1.2.
+  CHECK(scaling::DetectionFor(2, true) == doctest::Approx(1.2f));
+  CHECK(scaling::DetectionFor(2, false) == 1.f);
+  const auto rules = scaling::WithStealthRule({}, true, 0.35f);
+  CHECK(rules.detection == 35);
+  CHECK(scaling::DetectionFor(2, scaling::StealthOn(rules), scaling::DetectionOf(rules)) ==
+        doctest::Approx(1.35f));
+  CHECK(scaling::DetectionFor(3, true, 0.35f) == doctest::Approx(1.7f));
+  CHECK(scaling::WithStealthRule({}, true, 9.f).detection == proto::kMaxDetection);
+  CHECK(scaling::WithStealthRule({}, true, -1.f).detection == 0);
+  CHECK(proto::Rules{}.detection == 20);
+  CHECK(consistency::WorldDigest(std::nullopt, std::nullopt, rules) !=
+        consistency::WorldDigest(std::nullopt, std::nullopt, scaling::WithStealthRule({}, true)));
+}
+
+TEST_CASE("enemy damage: the rule, for two players or more") {
+  using scaling::EnemyDamageFor;
+  // Nothing said, or untouched: a solo game's.
+  CHECK(proto::Rules{}.enemyDamage == 100);
+  for (int players = 0; players <= 4; ++players)
+    CHECK(EnemyDamageFor(proto::Rules{}, players) == 1.f);
+  // The same for each V whatever their number; alone, none of it.
+  const auto twice = scaling::WithEnemyDamage({}, 2.f);
+  CHECK(EnemyDamageFor(twice, 0) == 1.f);
+  CHECK(EnemyDamageFor(twice, 1) == 1.f);
+  for (int players = 2; players <= 4; ++players)
+    CHECK(EnemyDamageFor(twice, players) == 2.f);
+  CHECK(EnemyDamageFor(scaling::WithEnemyDamage({}, 0.5f), 2) == 0.5f);
+  // Clamped where it is made and where it is read.
+  CHECK(scaling::WithEnemyDamage({}, 9.f).enemyDamage == proto::kMaxEnemyDamage);
+  CHECK(scaling::WithEnemyDamage({}, 0.f).enemyDamage == proto::kMinEnemyDamage);
+  CHECK(scaling::WithEnemyDamage({}, std::numeric_limits<float>::quiet_NaN()).enemyDamage == 100);
+  CHECK(EnemyDamageFor({.enemyDamage = 60000}, 2) == 3.f);
+  CHECK(EnemyDamageFor({.enemyDamage = 0}, 2) == 0.5f);
+  CHECK(consistency::WorldDigest(std::nullopt, std::nullopt, twice) !=
+        consistency::WorldDigest(std::nullopt, std::nullopt, proto::Rules{}));
+}
+
+TEST_CASE("enemy damage: whose hits it multiplies") {
+  using scaling::Attacker;
+  using scaling::IsEnemyHit;
+  // An NPC's, hostile or not yet (its first hit), never a friend's.
+  CHECK(IsEnemyHit(Attacker::Npc, true, false, false));
+  CHECK(IsEnemyHit(Attacker::Npc, false, false, false));
+  CHECK_FALSE(IsEnemyHit(Attacker::Npc, false, true, false));
+  // An enemy turret's, an enemy's car's; not a barrel's nor traffic's.
+  for (const auto by : {Attacker::Device, Attacker::Vehicle}) {
+    CHECK(IsEnemyHit(by, true, false, false));
+    CHECK_FALSE(IsEnemyHit(by, false, false, false));
+    CHECK_FALSE(IsEnemyHit(by, false, true, false));
+  }
+  // A fall, our own blast, a partner's friendly fire: no enemy's, whatever
+  // the attitude says.
+  CHECK_FALSE(IsEnemyHit(Attacker::None, true, false, false));
+  CHECK_FALSE(IsEnemyHit(Attacker::V, true, false, false));
+  // A scripted scene's damage is the story's.
+  CHECK_FALSE(IsEnemyHit(Attacker::Npc, true, false, true));
+}
+
+TEST_CASE("the session's rules in a line") {
+  CHECK(scaling::RulesText(proto::Rules{}) ==
+        "friendly fire off, enemy scaling off, level gap 8, stealth scaling off, enemy damage "
+        "x1.0");
+  auto rules = scaling::WithRule({.flags = proto::kRuleFriendlyFire}, true, 0.6f);
+  rules = scaling::WithEnemyDamage(scaling::WithStealthRule(rules, true), 1.5f);
+  CHECK(scaling::RulesText(rules) ==
+        "friendly fire on, enemy scaling on, health +60 % per extra player, level gap 8, stealth "
+        "scaling on (detection +20 % per extra player), enemy damage x1.5");
+}

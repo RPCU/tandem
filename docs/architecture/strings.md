@@ -136,7 +136,13 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
 | `Menu-Coop` | Co-op | Coop | Coop.reds |
+| `Menu-RecentReachable` | {1} (online) | {1} (en ligne) | Coop.reds |
+| `Session-CodeCopied` | Co-op join code: {1}, copied: paste it to your friends | Code d'invitation coop : {1}, copié : collez-le à vos amis | System.reds |
 | `Menu-Host` | Host a game | Héberger une partie | Coop.reds |
+| `Status-HostingOpen` | Your game is open to friends | Votre partie est ouverte à vos amis | Coop.reds |
+| `Status-CodeUse` | Your friends type this code in Co-op, Join a game | Vos amis saisissent ce code dans Coop, Rejoindre une partie | Coop.reds |
+| `Status-CodeUseKept` | Your friends type this code in Co-op, Join a game: the same every time | Vos amis saisissent ce code dans Coop, Rejoindre une partie : le même à chaque fois | Coop.reds |
+| `Status-CodeSeen` | Seen by someone else? More options, New join code gives another | Vu par quelqu'un d'autre ? Autres options, Nouveau code d'invitation en donne un autre | Coop.reds |
 | `Menu-Join` | Join a game | Rejoindre une partie | Coop.reds |
 | `Menu-Solo` | Play solo | Jouer en solo | Coop.reds |
 | `Menu-HostNow` | Host this game | Héberger cette partie | Coop.reds |
@@ -150,15 +156,24 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Popup-Report` | Bug report | Rapport de bug | Coop.reds |
 | `Report-Failed` | The report could not be written. tandem's log in red4ext/logs says why. | Le rapport n'a pas pu être écrit. Le journal de tandem dans red4ext/logs dit pourquoi. | Coop.reds |
 | `Report-Written` | Written in the game's folder: {1} It holds tandem's log, … Attach it to your bug report. | Écrit dans le dossier du jeu : {1} Il contient le journal de tandem, … Joignez-le à votre rapport de bug. | Coop.reds |
-| `Menu-Recent` | {1} ({2}) | {1} ({2}) | Coop.reds |
 | `Menu-Settings` | Settings | Paramètres | Coop.reds |
+| `Menu-Screen` | Name and screen | Nom et affichage | Coop.reds |
+| `Menu-CopyCode` | Copy the join code | Copier le code d'invitation | Coop.reds |
+| `Menu-JoinCopied` | Join with {1} (copied) | Rejoindre avec {1} (copié) | Coop.reds |
+| `Invite-Copied` | Copied: paste it to your friends | Copié : collez-le à vos amis | Coop.reds |
+| `Status-FindingGame` | Looking for the game with code {1}… | Recherche de la partie au code {1}… | Coop.reds |
+| `Status-GameFound` | Found their game: pick your V to join it | Partie trouvée : choisissez votre V pour la rejoindre | Coop.reds |
+| `Status-WhatYouKeep` | Your V keeps the levels, items and money it earns. The world and its story are the host's | Votre V garde les niveaux, objets et argent qu'il gagne. Le monde et son histoire sont ceux de l'hôte | Coop.reds |
+| `Reason-CodeNoSession` | no game answers this join code: check it with your friend, it may have changed | aucune partie ne répond à ce code d'invitation : vérifiez-le avec votre ami, il a pu changer | Text.reds |
+| `Popup-NoGameHasCode` | No game has the code {1}. Ask your friend for the one on their pause menu, under Co-op: it may have changed. Type it here: | Aucune partie n'a le code {1}. Demandez à votre ami celui de son menu pause, sous Coop : il a pu changer. Saisissez-le ici : | Coop.reds |
+| `Menu-More` | More options | Autres options | Coop.reds |
 
 ### Its status panel
 
 <!-- prettier-ignore -->
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
-| `Status-HostAtLoad` | You host when your game loads (port {1}) | Vous hébergez dès le chargement de votre partie (port {1}) | Coop.reds |
+| `Status-HostAtLoad` | Your game opens to friends when it loads | Votre partie s'ouvre à vos amis dès son chargement | Coop.reds |
 | `Status-HostFailed` | Could not host: {1} | Hébergement impossible : {1} | Coop.reds |
 | `Status-Hosting` | Hosting on port {1} | Hébergement sur le port {1} | Coop.reds |
 | `Status-Code` | Join code: {1} | Code d'invitation : {1} | Coop.reds |
@@ -168,11 +183,12 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Status-InSessionAt` | In the session at {1} | Dans la session {1} | Coop.reds |
 | `Status-HostRules` | Host's rules: {1} | Règles de l'hôte : {1} | Settings.reds |
 | `Rule-FriendlyFire` | friendly fire {1} | tirs alliés : {1} | Settings.reds |
-| `Rule-EnemyScaling` | enemy scaling {1} | renfort ennemi : {1} | Settings.reds |
-| `Rule-LevelGap` | level gap {1} | écart de niveau : {1} | Settings.reds |
-| `Rule-StealthScaling` | stealth scaling {1} | vigilance renforcée : {1} | Settings.reds |
-| `Status-Retrying` | {1} not reached ({2}), trying again | {1} injoignable ({2}), nouvel essai | Coop.reds |
-| `Status-Connecting` | Connecting to {1}... | Connexion à {1}... | Coop.reds |
+| `Rule-EnemyHealth` | enemy health {1} | santé ennemie {1} | Settings.reds |
+| `Rule-EnemyDamage` | enemy damage {1} | dégâts ennemis {1} | Settings.reds |
+| `Rule-Detection` | detection {1} | détection {1} | Settings.reds |
+| `Rule-LevelGap` | level gap {1} | écart de niveau {1} | Settings.reds |
+| `Status-Retrying` | {1} does not answer yet: {2}. Trying again… | {1} ne répond pas encore : {2}. Nouvel essai… | Coop.reds |
+| `Status-Connecting` | Joining {1}… | Vous rejoignez {1}… | Coop.reds |
 | `Status-JoinFailed` | Could not join {1} | Impossible de rejoindre {1} | Coop.reds |
 | `Party-Metres` | {1} m | {1} m | PartyHud.reds |
 | `Party-Kilometres` | {1} km | {1} km | PartyHud.reds |
@@ -185,9 +201,9 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Status-Ping` | {1} - {2} ms | {1} - {2} ms | Coop.reds |
 | `Status-Recorder` | Recorder: {1} | Enregistreur : {1} | Coop.reds |
 | `Status-CodeTarget` | code {1} | code {1} | Coop.reds |
-| `Status-ChooseHostSave` | Choose the save to host | Choisissez la sauvegarde à héberger | Coop.reds |
+| `Status-ChooseHostSave` | Which game do you open to your friends? | Quelle partie ouvrez-vous à vos amis ? | Coop.reds |
 | `Status-ChooseJoinSave` | Choose the save your V comes from, to join {1} | Choisissez la sauvegarde de votre V pour rejoindre {1} | Coop.reds |
-| `Status-PickHost` | Pick a host, or enter their join code or address | Choisissez un hôte, ou saisissez son code d'invitation ou son adresse | Coop.reds |
+| `Status-PickHost` | Copy the code a friend sent you: it is offered here | Copiez le code que votre ami vous a envoyé : il est proposé ici | Coop.reds |
 
 ### The party HUD
 
@@ -385,14 +401,14 @@ in either: `TandemText.Said`, above.
 | `Reason-NoExpansion` | your game has no Phantom Liberty: tandem needs the expansion on every player's game | votre jeu n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur | Text.reds |
 | `Reason-HostNoExpansion` | the host's game has no Phantom Liberty: tandem needs the expansion on every player's game | le jeu de l'hôte n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur | Text.reds |
 | `Reason-HostGone` | the host is gone | l'hôte est parti | Text.reds |
-| `Reason-Unreachable` | could not reach the host | hôte injoignable | Text.reds |
+| `Reason-Unreachable` | their game did not answer | leur jeu n'a pas répondu | Text.reds |
 | `Reason-Connecting` | connecting | connexion | Text.reds |
-| `Reason-RelaySilent` | the relay did not answer | le relais n'a pas répondu | Text.reds |
+| `Reason-RelaySilent` | the server that finds games did not answer: check your internet connection | le serveur qui trouve les parties n'a pas répondu : vérifiez votre connexion à Internet | Text.reds |
 | `Reason-RelayToken` | the relay refused our host token | le relais a refusé notre jeton d'hôte | Text.reds |
 | `Reason-RelayNoSession` | the host left | l'hôte est parti | Text.reds |
 | `Reason-RelayBusy` | the relay has too many sessions open | le relais a trop de sessions ouvertes | Text.reds |
 | `Reason-RelayTaken` | another host holds this session on the relay | un autre hôte tient cette session sur le relais | Text.reds |
-| `Reason-RelayNoCode` | no session has this join code (wrong, or expired) | aucune session n'a ce code d'invitation (erroné ou expiré) | Text.reds |
+| `Reason-RelayNoCode` | no game has this join code: check it with your friend, it may have changed | aucune partie n'a ce code d'invitation : vérifiez-le avec votre ami, il a pu changer | Text.reds |
 | `Reason-RelayThrottled` | too many join attempts: try again in a minute | trop de tentatives : réessayez dans une minute | Text.reds |
 | `Reason-RelaySocket` | could not open a socket to the relay | impossible d'ouvrir une connexion vers le relais | Text.reds |
 | `Reason-RelaySourceBusy` | the relay hosts as many sessions from your address as it may | le relais héberge déjà autant de sessions de votre adresse qu'il le peut | Text.reds |
@@ -675,11 +691,35 @@ in either: `TandemText.Said`, above.
 <!-- prettier-ignore -->
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
-| `Settings-Saved` | Saved to tandem.ini as you change them | Enregistrés dans tandem.ini dès leur modification | Coop.reds |
 | `Settings-Item` | {1}: {2} | {1} : {2} | Settings.reds |
+| `Settings-ForEveryone` | What you pick here is for everyone in the games you host | Ces choix valent pour tous dans les parties que vous hébergez | Coop.reds |
+| `Settings-ForYou` | What you pick here is for you alone | Ces choix ne valent que pour vous | Coop.reds |
+| `Settings-OnTop` | With more players, these multiply your game's difficulty | À plusieurs, ces valeurs multiplient la difficulté de votre jeu | Settings.reds |
+| `Settings-OnTopOf` | With more players, these multiply your game's difficulty ({1}) | À plusieurs, ces valeurs multiplient la difficulté de votre jeu ({1}) | Settings.reds |
+| `Settings-Recommended` | Recommended | Recommandé | Settings.reds |
+| `Settings-RecommendedIs` | Recommended: {1} | Recommandé : {1} | Settings.reds |
+| `Settings-NoLimit` | no limit | sans limite | Settings.reds |
+| `Settings-Now` | {1} with two players, {2} with three. | {1} à deux joueurs, {2} à trois. | Settings.reds |
+| `Settings-NowEach` | {1} for each of you, two players or more. | {1} pour chacun de vous, dès deux joueurs. | Settings.reds |
+| `Settings-EnemyHealth` | Enemy health | Santé ennemie | Settings.reds |
+| `Settings-EnemyDamage` | Enemy damage | Dégâts ennemis | Settings.reds |
+| `Settings-Detection` | Detection | Détection | Settings.reds |
+| `Settings-LevelGap` | Level gap | Écart de niveau | Settings.reds |
+| `Settings-About-EnemyHealth` | How much health an enemy has when several of you are near it. x1.0 is a solo game. | La santé d'un ennemi quand plusieurs d'entre vous sont près de lui. x1.0 : comme en solo. | Settings.reds |
+| `Settings-About-EnemyDamage` | How much each hit from an enemy hurts. x1.0 is a solo game. Falls and your partners' shots are not enemies'. | Ce que vous coûte chaque coup d'un ennemi. x1.0 : comme en solo. Les chutes et les tirs de vos partenaires n'en sont pas. | Settings.reds |
+| `Settings-About-Detection` | How fast enemies, cameras and turrets notice each of you. x1.0 is a solo game. | La vitesse à laquelle ennemis, caméras et tourelles repèrent chacun de vous. x1.0 : comme en solo. | Settings.reds |
+| `Settings-About-LevelGap` | Enemies follow the average level of the group, but stay at most this many levels above the lowest player. | Les ennemis suivent le niveau moyen du groupe, mais restent au plus à ce nombre de niveaux au-dessus du joueur le plus bas. | Settings.reds |
+| `Settings-About-FriendlyFire` | On, your shots, blades and grenades hurt the other players, and theirs hurt you. | Oui : vos tirs, lames et grenades blessent les autres joueurs, et les leurs vous blessent. | Settings.reds |
+| `Settings-Campaign` | Friends may join | Vos amis entrent | Settings.reds |
+| `Settings-Campaign-Open` | any time | librement | Settings.reds |
+| `Settings-Campaign-Invite` | with a new code | avec un nouveau code | Settings.reds |
+| `Settings-Campaign-Closed` | when I host | si j'héberge | Settings.reds |
+| `Settings-About-Campaign` | For the games you have hosted once, each time you load one. | Pour les parties que vous avez déjà hébergées, à chaque chargement. | Settings.reds |
+| `Settings-About-CampaignOpen` | Your game opens to friends as it loads, with the same join code every time. | Votre partie s'ouvre à vos amis dès son chargement, avec le même code à chaque fois. | Settings.reds |
+| `Settings-About-CampaignInvite` | Your game opens as it loads, with a new join code each time: only those you send it to can come. | Votre partie s'ouvre dès son chargement, avec un nouveau code à chaque fois : seuls ceux à qui vous l'envoyez peuvent venir. | Settings.reds |
+| `Settings-About-CampaignClosed` | You play alone until you pick Host this game in the pause menu. | Vous jouez seul jusqu'à ce que vous choisissiez Héberger cette partie dans le menu pause. | Settings.reds |
 | `Settings-NextSession` | A change applies from the next session. | Un changement s'applique à la prochaine session. | Settings.reds |
 | `Settings-AfterRestart` | A change applies after the game restarts. | Un changement s'applique après un redémarrage du jeu. | Settings.reds |
-| `Settings-HostsRule` | The host's rule: it applies to everyone in the sessions you host; as a guest you play by your host's. | Règle de l'hôte : elle s'applique à tous dans les sessions que vous hébergez ; invité, vous suivez celles de votre hôte. | Settings.reds |
 | `Settings-Type` | Type the new value (empty: none) | Saisissez la nouvelle valeur (vide : aucune) | Coop.reds |
 | `Settings-Invalid` | Not a value for this setting: {1} | Valeur refusée pour ce paramètre : {1} | Coop.reds |
 | `Settings-NotSet` | not set | non défini | Settings.reds |
@@ -694,9 +734,3 @@ in either: `TandemText.Said`, above.
 | `Settings-Nameplates-Near` | near | de près | Settings.reds |
 | `Settings-Nameplates-Always` | always | toujours | Settings.reds |
 | `Settings-PartyHud` | Party list | Liste du groupe | Settings.reds |
-| `Settings-EnemyScaling` | Enemy scaling | Renfort ennemi | Settings.reds |
-| `Settings-LevelGap` | Level gap | Écart de niveau | Settings.reds |
-| `Settings-StealthScaling` | Stealth scaling | Vigilance renforcée | Settings.reds |
-| `Settings-LevelGap-Eight` | 8 max | 8 max | Settings.reds |
-| `Settings-LevelGap-Five` | 5 max | 5 max | Settings.reds |
-| `Settings-LevelGap-Twelve` | 12 max | 12 max | Settings.reds |

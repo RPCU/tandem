@@ -23,12 +23,12 @@ joined"). Built and tested without the game (`core/include/tandem/scaling.hpp`,
 `scripts/tandem/Scaling.reds`); **not yet run in game**. The engine facts:
 `research/engine/combat.md` §13.50.
 
-| Players near the NPC | Health | Poise, stagger and knockdown thresholds | Armour | Damage it deals |
-| -------------------- | ------ | --------------------------------------- | ------ | --------------- |
-| 1                    | ×1     | ×1                                      | ×1     | ×1              |
-| 2                    | ×1.6   | ×1.25                                   | ×1.1   | ×1              |
-| 3                    | ×2.2   | ×1.5                                    | ×1.2   | ×1              |
-| 4                    | ×2.8   | ×1.75                                   | ×1.2   | ×1              |
+| Players near the NPC | Health | Poise, stagger and knockdown thresholds | Armour |
+| -------------------- | ------ | --------------------------------------- | ------ |
+| 1                    | ×1     | ×1                                      | ×1     |
+| 2                    | ×1.6   | ×1.25                                   | ×1.1   |
+| 3                    | ×2.2   | ×1.5                                    | ×1.2   |
+| 4                    | ×2.8   | ×1.75                                   | ×1.2   |
 
 Health ×(1 + h·(n−1)) with h = 0.6 (`enemy_scaling_health`), poise and the
 hit reaction thresholds ×(1 + 0.25·(n−1)), armour +10 % per extra player
@@ -36,9 +36,9 @@ up to +20 % (`scaling::For`; the constants are in
 `core/include/tandem/scaling.hpp`). Less than ×n health on purpose:
 players share targets and revive each other, and a fight with three should
 last about as long as one alone, not three times longer. Armour is capped
-low because it divides every hit on top of the health. **The damage an NPC
-deals is never scaled**: each V takes the hits it would alone (each game
-applies them by its own rules, `combat.md`).
+low because it divides every hit on top of the health. **The damage an
+NPC deals does not follow the players' number**: it is a rule of its own,
+×1 by default (`combat.md`, "Enemy damage").
 
 **Where it applies.** On the game that runs the NPC (the host, or the
 NPC's owner under regions, `regions.md`), to hostile NPCs only: an NPC in
@@ -91,11 +91,11 @@ health bar would be right without it (`NpcHealth` and
 from its own scaled pool).
 
 **The host's rule.** `tandem.ini` `enemy_scaling = on|off` (on by default)
-and `enemy_scaling_health = 0.6` (advanced: ini only, 0 to 2.5), the host's
+and `enemy_scaling_health = 0.6` (0 to 2.5; the settings page's Enemy health, `coop-menu.md`), the host's
 for the whole session: `Rules` carries them (`kRuleEnemyScaling`,
 `enemyHealth` in whole percent; added before `Rules` was released, so no
 protocol bump), kept for late joiners and in the world digest. The settings
-page has it as a host setting (`Settings-EnemyScaling`), changed at once (the
+page has both as a host setting (Enemy health, x1.0 when off), changed at once (the
 host sends `Rules` again; every owner puts the modifiers on or off within a
 second); a guest's page shows the host's.
 
