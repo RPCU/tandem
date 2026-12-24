@@ -533,7 +533,9 @@ record write` time each side.
   effect had not come; a cyberware capacity or point shard still in the
   pack, when the session gave other capacity or points too (its own is hidden
   by that lack; the capacity shard's only where XP or perks came home as
-  well: the boosts wait for those); the components of junk V's perk takes apart, and the eddies
+  well: the boosts wait for those); every boost of the session where the
+  capacity booster's own slot cannot be settled at home (`v record failed`,
+  the slot named: given anyway, the booster's share would stay for good); the components of junk V's perk takes apart, and the eddies
   of a money shard, still in the pack. A skill shard's XP is not lost.
 - **What the player sees**: the game's own saving icon at the join and at
   home; one line each in the game's notice: `HostWorld-JoinSaving`,
