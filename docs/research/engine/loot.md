@@ -88,9 +88,10 @@ position)` (202210), which presumably moves the items out of `player`'s
 - Hence: an item known by record and seed (the wire, a file) is looked for
   in `GetItemList`, and its own id used. Until 0.5.0's `Trade.reds` a trade
   settled at a return never found a weapon or a garment.
-- Known and left, no player's item at stake: a puppet's own inventory is
-  asked with `FromTDBID` of a unique record in `Throws.reds` (a spent knife
-  or axe is not taken out, a launcher round is given at each launch) and
-  `Scenes.reds` `Unplace` (a held weapon stays in the body's inventory);
-  `Outfit.reds` `WearPreview` asks by a preview id made from such an id
-  (not looked into).
+- **A preview copy's id** (`CreatePreviewItemID`, `0x141F57CB0`; what
+  `GivePreviewItemByItemID` gives) is the item's own with the lowest bit of
+  its flags set: of a garment made again by `FromTDBID`, another copy's.
+  [read in the 2.51 exe]
+- So what we give a puppet or a proxy is kept by the id it was given
+  (`Throws.reds`, `Scenes.reds`) or found by its record
+  (`TandemWeapons.ItemOf`: `Outfit.reds`, a launcher round).

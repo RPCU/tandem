@@ -325,6 +325,8 @@ public class TandemSystem extends ScriptableSystem {
   public let m_hostileStands: Bool;
   // "test reset" (TestReset.reds): one known state before each scenario.
   private let m_testReset: ref<TandemTestReset>;
+  // (test) What a partner's puppet wears, watched (OutfitTest.reds).
+  public let m_clothesWatch: ref<TandemClothesWatch>;
   // Our teleports held while the ground streams in (Landing.reds).
   private let m_landing: ref<TandemLanding>;
   // The test pilot (Pilot.reds): our V played by tools/pilot.
@@ -2105,6 +2107,9 @@ public class TandemSystem extends ScriptableSystem {
     TandemNative.PerfMark(25);
     if IsDefined(this.m_testReset) {
       this.m_testReset.Tick(this.Now());
+    }
+    if IsDefined(this.m_clothesWatch) {
+      this.m_clothesWatch.Tick(this.Now());
     }
     TandemNative.PerfMark(26);
     this.Landing().CheckFall(this.GetGameInstance(), this.Now());

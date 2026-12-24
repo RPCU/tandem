@@ -1101,5 +1101,19 @@ TEST_CASE("sim look: the saved body keys, male by default") {
   CHECK(look.hints.size() == look.items.size());
   CHECK(look == sim::RandomLook(proto::Body::Male, 7, keys));
   CHECK_FALSE(picked.empty());
+  // Another jacket: one piece differs. Another outfit: every one does.
+  const auto differ = [&](const proto::Appearance &other) {
+    REQUIRE(other.items.size() == look.items.size());
+    std::size_t n = 0;
+    for (std::size_t i = 0; i < look.items.size(); ++i)
+      n += other.items[i] != look.items[i] ? 1 : 0;
+    return n;
+  };
+  const auto jacket = sim::OtherClothes(look, false);
+  CHECK(differ(jacket) == 1);
+  CHECK(jacket.look == look.look);
+  CHECK(differ(sim::OtherClothes(look, true)) == look.items.size());
+  CHECK(sim::ClothesNames(look) != sim::ClothesNames(jacket));
+  CHECK(sim::ClothesNames(look).find("Items.") == 0);
   std::filesystem::remove_all(dir);
 }

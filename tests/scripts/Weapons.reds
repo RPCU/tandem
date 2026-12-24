@@ -59,6 +59,29 @@ public class VmHands extends TransactionSystem {
   }
 }
 
+public class VmSlotRecord extends AttachmentSlot_Record {
+  public let vmId: TweakDBID;
+
+  public func GetID() -> TweakDBID {
+    return this.vmId;
+  }
+}
+
+public class VmGarmentRecord extends Item_Record {
+  public let vmSlot: ref<VmSlotRecord>;
+
+  public static func Make(id: TweakDBID, slot: TweakDBID) -> Void {
+    let record = new VmGarmentRecord();
+    record.vmSlot = new VmSlotRecord();
+    record.vmSlot.vmId = slot;
+    TandemVmSet("record:" + TDBID.ToStringDEBUG(id), record);
+  }
+
+  public func PlacementSlots(out outList: array<wref<AttachmentSlot_Record>>) -> Void {
+    ArrayPush(outList, this.vmSlot);
+  }
+}
+
 public class TandemVmTestWeapons {
   private static func Begin() -> ref<VmNpc> {
     VmScene.Reset();
@@ -132,6 +155,21 @@ public class TandemVmTestWeapons {
     TandemOutfit.Change(body, [t"Items.VmShirt", t"Items.VmCoat"], [t"Items.VmShirt", t"Items.VmHat"]);
     TandemVmEqualInt(hands.vmTakenOut, 1, "the coat off alone");
     TandemVmEqualInt(hands.vmPutIn, 3, "the hat on alone");
+  }
+
+  // Two garments of one slot (a clothing mod's): the slot is emptied for the
+  // one that goes, so the one that stays is put on again.
+  public static func TestOneThatSharesASlotIsPutOnAgain() -> Void {
+    let body = TandemVmTestWeapons.Begin();
+    let hands = GameInstance.GetTransactionSystem(body.GetGame()) as VmHands;
+    VmGarmentRecord.Make(t"Items.VmVest", t"AttachmentSlots.Torso");
+    VmGarmentRecord.Make(t"Items.VmCape", t"AttachmentSlots.Torso");
+    VmGarmentRecord.Make(t"Items.VmBoots", t"AttachmentSlots.Feet");
+    TandemOutfit.Change(body, [], [t"Items.VmVest", t"Items.VmCape", t"Items.VmBoots"]);
+    TandemOutfit.Change(body, [t"Items.VmVest", t"Items.VmCape", t"Items.VmBoots"], [t"Items.VmVest", t"Items.VmBoots"]);
+    TandemVmEqualInt(hands.vmTakenOut, 1, "the cape off");
+    TandemVmEqualInt(hands.vmPutIn, 4, "the vest on again, the boots left");
+    TandemVmEqualInt(TandemWeapons.CountOf(body, t"Items.VmVest"), 1, "the same vest");
   }
 
   // Its player changes clothes and back: one copy of each garment for good.

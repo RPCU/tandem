@@ -70,8 +70,6 @@ public class TandemSceneHeld {
   }
 }
 
-// Guest: something the host's scene set down that nobody holds, spawned
-// here from the same template.
 // A weapon a scene put in a hand and took out of it, to leave that body's
 // inventory a second later: at the change itself it is still leaving the
 // slot (TandemWeapons.Discard).
@@ -82,6 +80,8 @@ public class TandemScenePutDown {
   public let since: Float;
 }
 
+// Guest: something the host's scene set down that nobody holds, spawned
+// here from the same template.
 public class TandemScenePlaced {
   public let prop: Uint32;
   public let entity: Uint64;
