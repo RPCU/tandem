@@ -1688,6 +1688,11 @@ public class TandemNpcs {
     if !IsDefined(own) || own.IsDead() || this.IsProxyEntity(id) {
       return false;
     }
+    // Not out of a fight: once it is over (the ledger asks each round, a
+    // vendor's word again while it stands: Vendors.reds).
+    if NPCPuppet.IsInCombat(own) {
+      return false;
+    }
     let known = this.Find(id);
     if IsDefined(known) {
       if known.dead || known.down {
