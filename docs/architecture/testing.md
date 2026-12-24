@@ -685,6 +685,14 @@ is right; `tools/scenarios-traps.known` holds the older ones and only
 shrinks. `pnear` names the other device of the kind that stayed the
 nearest when it fails.
 
+**Was it ever said?** (`tools/scenarios-seen.py [NAME…|--all]`, warnings
+only, in `task scenarios:check` for the scenarios a branch changes): the
+awaited lines (`expect…`, `await…`) that none of the logs kept on this machine
+holds (`.cache/scenarios/*/*.log` of every worktree). New, or never said: read
+the source line that says it before a run in game rests on it. What was found
+stays found (`~/.cache/tandem/lines-seen.json`); CI keeps no logs and runs the
+tool's test alone.
+
 **Log patterns** (`tools/scenarios-patterns.py`, in `task scenarios:check`
 and CI): a reworded log line leaves its scenarios waiting for a
 line that never comes. Each `expect`, `reject`, `at_most` and `since | grep` (`has`)
