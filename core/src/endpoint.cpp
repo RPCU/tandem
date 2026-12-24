@@ -25,7 +25,7 @@ constexpr std::uint64_t kPingIntervalUs = 500'000;
 // The clock offset follows the lowest-RTT ping, but forgets it slowly so a
 // route change or a drifting clock is picked up.
 constexpr std::uint64_t kRttForgetUsPerPing = 200;
-// A guest's first clock (OnWelcome): an answer that took longer than this
+// A guest's first clock (m_lateWelcome): an answer that took longer than this
 // from our question says the host's time worse than kClockJumpUs, which no
 // later correction would slew in. Asked again this often (the referee's
 // pings a second at most), until this long after the Welcome, when the best
