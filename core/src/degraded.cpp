@@ -115,9 +115,6 @@ constexpr Info kCatalogue[] = {
      "its death not kept"},
     {"corpse pose", Degraded, Fallback,
      "a body's ragdoll was not read or laid: its copy lies as its own ragdoll left it"},
-    {"held back acts", Degraded, Fallback,
-     "one of our own NPCs held back for another game's copy walks, fights or aims on, its brain "
-     "off: kept unseen, its shots dropped"},
     {"limb cut unshared", Degraded, Fallback,
      "an NPC's cut was not of whole limbs: its copies keep the bodies it lost"},
     {"body incomplete", Degraded, Fallback,
@@ -433,6 +430,12 @@ constexpr Info kCatalogue[] = {
     {"bike seat kept", Degraded, Fallback,
      "a bike kept the seat behind its rider after the session: it is not the game's own until it "
      "goes"},
+    {"held back acts", Degraded, Fallback,
+     "one of our own NPCs held back for another game's copy walks, fights or aims on, its brain "
+     "off: kept unseen, its shots dropped"},
+    {"held back stays away", Degraded, Fallback,
+     "one of our own NPCs held back, ours again: a part of it stays switched off (it may not be "
+     "hit, or stands still)"},
 };
 
 std::size_t OrderOf(std::string_view id) {

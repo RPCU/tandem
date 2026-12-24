@@ -525,6 +525,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-wanted-stars", "a wanted partner's stars in the game's own art (shown as a number)");
     this.Text("Tandem-Degraded-Id-placed-entry-shared", "an NPC matched with its own copy in each game (it may show twice)");
     this.Text("Tandem-Degraded-Id-corpse-pose", "a body lying as its owner's lies (it lies as its own fall left it)");
+    this.Text("Tandem-Degraded-Id-held-back-stays-away", "someone of your own world who is back after another player left (they may not react, or not be hit)");
     this.Text("Tandem-Degraded-Id-held-back-acts", "our own copy of someone another player's game runs, put at rest (it is kept out of sight)");
     this.Text("Tandem-Degraded-Id-limb-cut-unshared", "an enemy's lost limb on the other players' screens (it keeps it there)");
     this.Text("Tandem-Degraded-Id-boss-state", "a boss in the same phase and with the same broken plates as for its host (it shows its own)");
@@ -1388,6 +1389,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-wanted-stars", "les étoiles d'un partenaire recherché dans le style du jeu (affichées en chiffre)");
     this.Text("Tandem-Degraded-Id-placed-entry-shared", "un PNJ apparié à sa propre copie dans chaque jeu (il peut apparaître deux fois)");
     this.Text("Tandem-Degraded-Id-corpse-pose", "un corps couché comme celui de son propriétaire (il reste comme sa chute l'a laissé)");
+    this.Text("Tandem-Degraded-Id-held-back-stays-away", "un personnage de votre monde, de retour après le départ d'un autre joueur (il peut ne pas réagir, ou ne pas être touché)");
     this.Text("Tandem-Degraded-Id-held-back-acts", "la mise au repos de notre propre copie d'un personnage géré par la partie d'un autre joueur (elle reste hors de vue)");
     this.Text("Tandem-Degraded-Id-limb-cut-unshared", "le membre perdu d'un ennemi sur l'écran des autres joueurs (il l'y garde)");
     this.Text("Tandem-Degraded-Id-boss-state", "un boss dans la même phase et avec les mêmes plaques brisées que chez son hôte (il montre les siennes)");
