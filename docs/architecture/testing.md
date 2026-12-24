@@ -1805,6 +1805,14 @@ off: …` line (`cmd engine` asked of a running game first) and fails when
   long the engine took (a body asked to there, a seat, a deletion, a loading
   screen): the numbers a stand-in of the engine must be as slow as
   (`docs/research/engine/measurements.md`, "Delays").
+- **`tools/run-queue.py FILE`** keeps two instances busy from a list of
+  `WHERE WORKTREE SCENARIO [KEY=VALUE…]` lines (`a`, `c`, `any`, `pair`;
+  `---` between blocks): the next run is made ready (files, builds that fit,
+  the deploy's checks) while the present one plays, runs of the worktree a
+  game already plays go first, `TANDEM_PARTNER` is set for a pair, a run that
+  is not ready takes no game, and a game that crashed or froze is held, with
+  nothing restarting it, until `FILE.release-GAME` exists
+  (`tests/tools_run_queue.sh`).
 - `tools/remote.sh TASK…` runs a task on the game machine instead (more
   cores): it syncs the working tree to `~/.cache/tandem/src/<worktree>`
   there, runs the task in devenv in one of that machine's three build slots at low
