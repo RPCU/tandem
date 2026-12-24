@@ -65,6 +65,9 @@ public abstract class VmStubsPillion {
   }
 
   public static func TandemBody_TakeSeat(component: ref<IComponent>, name: CName) -> String {
+    if TandemVmGetInt("stays") == 1 {
+      return "another slot was added after it";
+    }
     TandemVmSetInt("hasBack", 0);
     return "";
   }
@@ -203,9 +206,37 @@ public class TandemVmTestPillion {
     TandemVmSetInt("refuses", 1);
     TandemVmSetInt("asked", 0);
     system.VmTestSession(true, 2u, false);
-    TandemPillion.Give(system, bike);
-    TandemPillion.Give(system, bike);
+    // (with a second such bike: neither puts the other out of mind)
+    let other = new VmBike();
+    other.vmRecord = t"Vehicle.v_sportbike2_arch_player";
+    TandemVmPlace(other, EntityID.FromHash(8811ul), new Vector4(5.0, 0.0, 0.0, 1.0), 0.0);
+    let i = 0;
+    while i < 3 {
+      TandemPillion.Give(system, bike);
+      TandemPillion.Give(system, other);
+      i += 1;
+    }
     TandemVmSetInt("refuses", 0);
-    TandemVmEqualInt(TandemVmGetInt("asked"), 1, "asked once");
+    TandemVmEqualInt(TandemVmGetInt("asked"), 2, "each asked once");
+  }
+
+  public static func TestASeatThatStaysIsSaid() -> Void {
+    let bike = TandemVmTestPillion.Scene();
+    let system = TandemSystem.Of(GetGameInstance());
+    TandemVmSetInt("hasBack", 0);
+    TandemVmSetInt("fallbacks", 0);
+    system.VmTestSession(true, 2u, false);
+    TandemPillion.Give(system, bike);
+    system.VmTestSession(false, 0u, false);
+    TandemVmSetInt("stays", 1);
+    let i = 0;
+    while i < 9 {
+      TandemPillion.TakeBack(system, true);
+      i += 1;
+    }
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "asked again first");
+    TandemPillion.TakeBack(system, true);
+    TandemVmSetInt("stays", 0);
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "then a fallback, that a scenario fails on");
   }
 }

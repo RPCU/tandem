@@ -1976,7 +1976,9 @@ held no weapon, melee 0`, every report). [2.51-offline]
   component, name, an entry to fill; false and a default one when it has
   none), which copies; its seven callers get a seat's data nowhere else. An
   entry added after the attach would be counted down and never up: answer at
-  the lookup instead. The same hashes on 2.50. [2.51-static]
+  the lookup instead. A slot is found by name at `0x1417317E0` (688524786,
+  2.50's `0x140202734`): it loads the index's size, its capacity, its table,
+  then its nodes, in that order. The same hashes on 2.50. [2.51-static]
 - **V's camera beside its spine.** In `player_{wa,ma}_fpp.ent` the
   `gameFPPCameraComponent` `camera` hangs on the slot `camera`, bone
   `Torso_fppCamera_Aim_JNT`, under `Torso_fppCamera_Control_GRP`,

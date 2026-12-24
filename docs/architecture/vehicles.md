@@ -667,7 +667,8 @@ prompt, rides, and gets off. Built 2026-12-24.
   lookup of a seat's data by name is hooked and answers for it with the
   rider's own, as a passenger's (a pass-through for every other seat). At
   the session's end our V gets off the back seat and every bike given one is
-  the game's own again (`TakeBack`; one still sat on, once it is empty).
+  the game's own again (`TakeBack`; one still sat on, once it is empty; one that
+  refuses ten times is the fallback `bike seat kept`).
   With no session no bike, record or seat is touched, and in one no street
   bike is: only a bike a player rides. Memory only: its record, its
   persistent state and a save hold nothing of it (no save is made while our V
@@ -727,7 +728,8 @@ hold|clip|hide` to compare), and its first-person eyes go to its own head
   `bike-alone` (without a session, in one, without again: a bike as the game
   made it to ride, to crash and to every search for a seat, before and
   after; streamed out and in with the seat on it), `pillion-bike-gone` (the
-  bike removed under both).
+  bike removed under both), `pillion-host-lost` (the session ended by its
+  connection).
 - **Seen in game** (2026-12-24, 2.51): the engine takes the seat on the
   Arch and the Kusanagi; the ride on two games, the pose from outside; the
   fall with the rider. **Not yet**: the look aside in first person since its

@@ -472,6 +472,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-anim-trace", "the animation trace");
     this.Text("Tandem-Degraded-Id-vehicle-move", "smooth movement of other players' vehicles (they are teleported)");
     this.Text("Tandem-Degraded-Id-bike-seat", "riding on the back of a partner's bike");
+    this.Text("Tandem-Degraded-Id-bike-seat-kept", "a bike kept its co-op back seat after the session");
     this.Text("Tandem-Degraded-Id-body-slots", "grapples held by the game on other players' bodies (a grabbed NPC is placed in front of them)");
     this.Text("Tandem-Degraded-Id-crowd-spawners", "our own traffic kept from spawning where another player's game runs the street");
     this.Text("Tandem-Degraded-Id-crowd-agents", "our own crowd taken out where another player's game runs the street (it stays there)");
@@ -1321,6 +1322,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-anim-trace", "la trace des animations");
     this.Text("Tandem-Degraded-Id-vehicle-move", "le déplacement fluide des véhicules des autres joueurs (ils sont téléportés)");
     this.Text("Tandem-Degraded-Id-bike-seat", "monter à l'arrière de la moto d'un partenaire");
+    this.Text("Tandem-Degraded-Id-bike-seat-kept", "une moto a gardé sa place arrière de coop après la session");
     this.Text("Tandem-Degraded-Id-body-slots", "les prises tenues par le jeu sur le corps des autres joueurs (un PNJ saisi est placé devant eux)");
     this.Text("Tandem-Degraded-Id-crowd-spawners", "notre propre circulation empêchée d'apparaître là où le jeu d'un autre joueur gère la rue");
     this.Text("Tandem-Degraded-Id-crowd-agents", "notre propre foule retirée là où le jeu d'un autre joueur gère la rue (elle y reste)");

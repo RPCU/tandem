@@ -505,6 +505,35 @@ struct TargetMap {
 std::mutex g_targetLock;
 std::vector<TargetMap> g_targets;
 
+// A bone of a sampled pose in model space: up the rig's parents. False: a
+// chain that does not end.
+struct Placed {
+  proto::Vec3 at{};
+  proto::Quat turn{};
+};
+bool PlaceOf(const std::int16_t *parents, const Transform *bones, std::uint32_t count, int bone,
+             Placed &out) {
+  out = {};
+  for (std::uint32_t steps = 0; steps < count; ++steps) {
+    if (bone < 0)
+      return true;
+    if (static_cast<std::uint32_t>(bone) >= count)
+      return false;
+    const auto &t = bones[bone].translation, &r = bones[bone].rotation;
+    const auto turn = pose::Normalized({r[0], r[1], r[2], r[3]});
+    // (pose::LocalOffset takes a point into a frame; the frame's inverse
+    // brings it out)
+    const auto carried = pose::LocalOffset({}, pose::Conjugate(turn), out.at);
+    out.at = {t[0] + carried.x, t[1] + carried.y, t[2] + carried.z};
+    out.turn = pose::Normalized(pose::Multiply(turn, out.turn));
+    std::int16_t parent = -1;
+    if (!CopyOut(&parents[bone], &parent, sizeof(parent)))
+      return false;
+    bone = parent;
+  }
+  return false;
+}
+
 bool MapTarget(std::uintptr_t rigAddress, TargetMap &map) {
   if (!IsRig(rigAddress))
     return false;
@@ -568,6 +597,24 @@ bool MapTarget(std::uintptr_t rigAddress, TargetMap &map) {
   if (map.eyes >= 0 && map.eyesFrom >= 0 && map.head >= 0) {
     const auto &eye = reference[map.eyes].Translation, &head = reference[map.head].Translation;
     map.eyesRest = {eye.X - head.X, eye.Y - head.Y, eye.Z - head.Z};
+    // The rig's parents are as measured: up them, the reference's own local
+    // places come to its model ones. Else V keeps the clip's eyes.
+    static_assert(sizeof(*rig->referencePoseLS) == sizeof(Transform));
+    std::vector<Transform> rest(names.Size());
+    bool parented = rig->parentIndices && rig->referencePoseLS &&
+                    CopyOut(rig->referencePoseLS, rest.data(), rest.size() * sizeof(Transform));
+    for (const int bone : {map.head, map.eyes}) {
+      Placed at;
+      const auto &want = reference[bone].Translation;
+      parented = parented && PlaceOf(rig->parentIndices, rest.data(), names.Size(), bone, at) &&
+                 std::hypot(at.at.x - want.X, at.at.y - want.Y, at.at.z - want.Z) < 0.02f;
+    }
+    if (!parented) {
+      map.eyes = -1;
+      log::Error("pose stream: rig {:#x}: its bones' parents are not as measured: V's eyes stay "
+                 "where the clip has them behind a rider",
+                 rigAddress);
+    }
   } else {
     map.eyes = -1;
   }
@@ -714,35 +761,6 @@ void WritePuppet(std::uint32_t player, std::uintptr_t instance, void *sampled) {
     g_writes.fetch_add(1, std::memory_order_relaxed);
   else // no pose for the player yet, or a reduced level of detail
     g_writeMisses.fetch_add(1, std::memory_order_relaxed);
-}
-
-// A bone of a sampled pose in model space: up the rig's parents. False: a
-// chain that does not end.
-struct Placed {
-  proto::Vec3 at{};
-  proto::Quat turn{};
-};
-bool PlaceOf(const std::int16_t *parents, const Transform *bones, std::uint32_t count, int bone,
-             Placed &out) {
-  out = {};
-  for (std::uint32_t steps = 0; steps < count; ++steps) {
-    if (bone < 0)
-      return true;
-    if (static_cast<std::uint32_t>(bone) >= count)
-      return false;
-    const auto &t = bones[bone].translation, &r = bones[bone].rotation;
-    const auto turn = pose::Normalized({r[0], r[1], r[2], r[3]});
-    // (pose::LocalOffset takes a point into a frame; the frame's inverse
-    // brings it out)
-    const auto carried = pose::LocalOffset({}, pose::Conjugate(turn), out.at);
-    out.at = {t[0] + carried.x, t[1] + carried.y, t[2] + carried.z};
-    out.turn = pose::Normalized(pose::Multiply(turn, out.turn));
-    std::int16_t parent = -1;
-    if (!CopyOut(&parents[bone], &parent, sizeof(parent)))
-      return false;
-    bone = parent;
-  }
-  return false;
 }
 
 // Our own V's eyes behind a rider: the camera's joint to where its head now

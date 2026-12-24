@@ -94,6 +94,9 @@ constexpr Info kCatalogue[] = {
     {"vending can", Degraded, Fallback,
      "another V's can from a vending machine our game did not have there: it lies in a bag where "
      "it fell"},
+    {"bike seat kept", Degraded, Fallback,
+     "a bike kept the seat behind its rider after the session: it is not the game's own until it "
+     "goes"},
     {"record substituted", Degraded, Fallback,
      "another game's record is unknown here: a substitute, or nothing"},
     {"trade unheld", Degraded, Fallback,

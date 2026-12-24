@@ -61,12 +61,12 @@ public abstract class TandemPillion {
       return true;
     }
     let id = vehicle.GetEntityID();
-    if system.m_pillionRefused == id || !TandemNative.EngineOn("bike seat") || Equals(TandemNative.Setting("pillion"), "off") {
+    if ArrayContains(system.m_pillionRefused, id) || !TandemNative.EngineOn("bike seat") || Equals(TandemNative.Setting("pillion"), "off") {
       return false;
     }
     let why = TandemPillion.Fit(vehicle);
     if NotEquals(why, "") {
-      system.m_pillionRefused = id;
+      ArrayPush(system.m_pillionRefused, id);
       TandemNative.Log(s"pillion: \(TandemNames.Of(vehicle.GetRecordID())) left as the game made it: \(why)");
       return false;
     }
@@ -107,6 +107,13 @@ public abstract class TandemPillion {
         TandemPillion.Give(system, GameInstance.FindEntityByID(game, puppet.seatedIn) as VehicleObject);
       }
     }
+    let refused = ArraySize(system.m_pillionRefused) - 1;
+    while refused >= 0 {
+      if !IsDefined(GameInstance.FindEntityByID(game, system.m_pillionRefused[refused])) {
+        ArrayErase(system.m_pillionRefused, refused);
+      }
+      refused -= 1;
+    }
     let i = ArraySize(system.m_pillionBikes) - 1;
     while i >= 0 {
       let id = system.m_pillionBikes[i];
@@ -130,6 +137,24 @@ public abstract class TandemPillion {
     return info.childId;
   }
 
+  // The bike the game's own again; false: not yet, asked again (0.2 s later,
+  // ten times in all: then it keeps our seat, a fallback every scenario fails on).
+  private static func Take(system: ref<TandemSystem>, bike: ref<VehicleObject>) -> Bool {
+    let seats = TandemPillion.Seats(bike);
+    let why = IsDefined(seats) ? TandemBody.TakeSeat(seats, TandemPillion.Slot()) : "no seats component";
+    let name = TandemNames.Of(bike.GetRecordID());
+    if Equals(why, "") {
+      TandemNative.Log(s"pillion: \(name) is the game's own again");
+      return true;
+    }
+    system.m_pillionTries += 1;
+    if system.m_pillionTries < 10 {
+      return false;
+    }
+    TandemDegraded.Fallback("bike seat kept", s"\(name): \(why)");
+    return true;
+  }
+
   // The session is over. In a world that stays: our V off the back of a
   // bike, and every bike the game's own again; one whose passenger is still
   // getting out, a moment later (TandemPillionBack).
@@ -150,10 +175,9 @@ public abstract class TandemPillion {
       if !IsDefined(bike) {
         ArrayErase(system.m_pillionBikes, i);
       } else if !EntityID.IsDefined(TandemPillion.WhoSits(game, bike.GetEntityID())) {
-        let seats = TandemPillion.Seats(bike);
-        let why = IsDefined(seats) ? TandemBody.TakeSeat(seats, TandemPillion.Slot()) : "no seats component";
-        TandemNative.Log(s"pillion: \(TandemNames.Of(bike.GetRecordID())) \(Equals(why, "") ? "is the game's own again" : "keeps our seat: " + why)");
-        ArrayErase(system.m_pillionBikes, i);
+        if TandemPillion.Take(system, bike) {
+          ArrayErase(system.m_pillionBikes, i);
+        }
       }
       i -= 1;
     }
@@ -415,7 +439,8 @@ public abstract class TandemPillion {
   // our V's hold there is let go here, with the body it was on.
   public static func SessionStarts(system: ref<TandemSystem>) -> Void {
     TandemPillion.Forget(system);
-    system.m_pillionRefused = EntityID.FromHash(0ul);
+    ArrayClear(system.m_pillionRefused);
+    system.m_pillionTries = 0;
     if Equals(TandemNative.Setting("pillion"), "off") {
       TandemDegraded.Chosen("bike seat", "tandem.ini pillion = off");
     }

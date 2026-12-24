@@ -365,9 +365,13 @@ template <class T> void MakeRoom(RED4ext::DynArray<T> &array) {
   fresh = {};
 }
 
-// The name entered in the index, in the same way.
+// The name entered in the index, in the same way. In place: a node filled,
+// then linked by one store. Grown: the nodes, the table, the capacity last;
+// the game's lookup (0x1417317E0) loads the capacity, then the table, then
+// the nodes, so it never reads past an end, and at worst misses once. (A
+// node TakeSeat left unused is not on the free list: room is asked of it.)
 void EnterName(NameIndex &index, RED4ext::CName name, std::uint32_t at) {
-  if (index.size < index.capacity) {
+  if (index.size < index.capacity && index.nodeList.nextIdx != NameIndex::INVALID_INDEX) {
     index.Insert(name, at);
     return;
   }
@@ -375,8 +379,8 @@ void EnterName(NameIndex &index, RED4ext::CName name, std::uint32_t at) {
   grown.Reserve(index.capacity + 4);
   index.ForEach([&](const RED4ext::CName &key, std::uint32_t &value) { grown.Insert(key, value); });
   grown.Insert(name, at);
-  // (the table before the capacity it is read by)
   index.nodeList = grown.nodeList;
+  std::atomic_signal_fence(std::memory_order_seq_cst);
   index.indexTable = grown.indexTable;
   std::atomic_signal_fence(std::memory_order_seq_cst);
   index.capacity = grown.capacity;
@@ -537,7 +541,15 @@ std::string TakeSeat(RED4ext::ent::IComponent *component, std::uint64_t name) {
   const std::uint32_t last = slots->slots.Size() - 1;
   if (*at != last || slots->slots.Data()[last].slotName != ours)
     return "another slot was added after it";
-  index.Remove(ours);
+  // Out of its chain and no more: put on the free list (HashMap::Remove), it
+  // would lead a reader standing on it there.
+  for (auto *link = &index.indexTable[NameHash{}(ours) % index.capacity];
+       *link != NameIndex::INVALID_INDEX; link = &index.nodeList.nodes[*link].next)
+    if (auto &node = index.nodeList.nodes[*link]; node.key == ours) {
+      *link = node.next;
+      --index.size;
+      break;
+    }
   std::atomic_signal_fence(std::memory_order_seq_cst);
   RawOf(slots->slots).size = last;
   auto &bindings = RawOf(BindingArray(slots));
