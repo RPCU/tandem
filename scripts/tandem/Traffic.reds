@@ -2518,6 +2518,17 @@ public class TandemTraffic {
     return true;
   }
 
+  // The bodies of the cars we know (ours and the proxies), listed once for a
+  // round: each vehicle of our world walked every car for its own (FindBody),
+  // a third of the round's script work in a street of a hundred.
+  private func KnownBodies() -> array<EntityID> {
+    let bodies: array<EntityID>;
+    for car in this.m_cars {
+      ArrayPush(bodies, car.body);
+    }
+    return bodies;
+  }
+
   // New ones (Share), only where our game runs the area around our V (deep
   // in a higher-ranked player's region, its game announces the street).
   // How many of ours are held back.
@@ -2525,11 +2536,12 @@ public class TandemTraffic {
     let live: array<wref<VehicleObject>>;
     let heldBack = 0;
     ArrayClear(this.m_heldBodies);
+    let bodies = this.KnownBodies();
     for vehicle in this.m_live {
       if IsDefined(vehicle) {
         let body = vehicle.GetEntityID();
         let at = vehicle.GetWorldPosition();
-        let known = this.Shares(vehicle, body, away);
+        let known = this.Shares(vehicle, body, away, bodies);
         let remote = vehicle.IsVehicleRemoteControlled();
         // A car of our own crowd inside a higher-ranked linked player's
         // region: that game runs the street there. Ours is held back (it
@@ -2561,17 +2573,12 @@ public class TandemTraffic {
         // is a car our V drives remotely (remote-views.md).
         let racer = TandemTrafficRules.RacerOurs(held, away, TandemRaces.Racer(this.m_game, vehicle), remote);
         if TandemTrafficRules.MayAnnounce(this.Announces(owns, vehicle, racer), racer, held, away, known) && this.Eligible(vehicle, body, entities, true) {
-          this.Place(vehicle, body, at, racer, viewers);
+          this.Place(vehicle, body, at, racer, viewers, bodies);
         }
       }
     }
     this.m_live = live;
     return heldBack;
-  }
-
-  // One of our list's: already, or our own copy of one, from now on.
-  private func Shares(vehicle: ref<VehicleObject>, body: EntityID, away: Bool) -> Bool {
-    return IsDefined(this.FindBody(body)) || !away && this.TakesOver(vehicle, body);
   }
 
   // A new one of ours is announced where we run the area; a racer of ours
@@ -2592,6 +2599,19 @@ public class TandemTraffic {
     }
   }
 
+  // One of our list's (KnownBodies): already, or our own copy of one, from
+  // now on.
+  private func Shares(vehicle: ref<VehicleObject>, body: EntityID, away: Bool, out bodies: array<EntityID>) -> Bool {
+    if ArrayContains(bodies, body) {
+      return true;
+    }
+    if away || !this.TakesOver(vehicle, body) {
+      return false;
+    }
+    ArrayPush(bodies, body);
+    return true;
+  }
+
   // A car of our own making where another game runs our area (OneSided).
   private func OneSidedThere(owns: Bool, vehicle: ref<VehicleObject>, body: EntityID, entities: ref<DynamicEntitySystem>) -> Bool {
     return !owns && this.OneSided(vehicle, body, entities);
@@ -2600,11 +2620,13 @@ public class TandemTraffic {
   // A new one of ours within reach of a V (ShareNew): announced while the
   // share has room, else the nearest one left out waits for a place
   // (SwapFar).
-  private func Place(vehicle: ref<VehicleObject>, body: EntityID, at: Vector4, racer: Bool, viewers: array<Vector4>) -> Void {
+  // (`bodies`: ShareNew's list, the new car's added.)
+  private func Place(vehicle: ref<VehicleObject>, body: EntityID, at: Vector4, racer: Bool, viewers: array<Vector4>, out bodies: array<EntityID>) -> Void {
     let near = TandemTraffic.Nearest(at, viewers);
     let place = TandemTrafficRules.PlaceStep(near, racer, ArraySize(this.m_cars), IsDefined(this.m_waiting), this.m_waitingNear);
     if place == 1 {
       let known = this.Announce(vehicle, body, at, racer);
+      ArrayPush(bodies, body);
       this.Send(known.id, at, vehicle.GetWorldOrientation(), vehicle.GetLinearVelocity(), this.SignalsOf(known, vehicle));
     } else if place == 2 {
       this.m_waiting = vehicle;

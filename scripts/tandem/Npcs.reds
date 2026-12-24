@@ -1657,6 +1657,27 @@ public class TandemNpcs {
     return false;
   }
 
+  // How many of a placed entry's people lie here, dead or knocked out: ours,
+  // one we took over, or a proxy (Ledger.reds Buries).
+  public func LyingOf(entry: EntityID) -> Int32 {
+    let lying = 0;
+    for known in this.m_known {
+      if (known.dead || known.down) && TandemRegions.OfEntry(known.placed, entry) && IsDefined(GameInstance.FindEntityByID(this.m_game, known.id)) {
+        lying += 1;
+      }
+    }
+    for proxy in this.m_proxies {
+      if (proxy.dead || proxy.down) && !proxy.native && TandemRegions.OfEntry(TandemRegions.PlacedOf(proxy.npc), entry) && IsDefined(this.ProxyBody(proxy.id)) {
+        lying += 1;
+      }
+    }
+    return lying;
+  }
+
+  public func HoldsBack(id: EntityID) -> Bool {
+    return ArrayContains(this.m_hiddenIds, id);
+  }
+
   // Our own copy of a vendor the session says died elsewhere (Vendors.reds):
   // out of the shared world if we announced it, then out of sight for good.
   // False when there is no living copy of ours to hide.
@@ -2170,7 +2191,7 @@ public class TandemNpcs {
   // our world. Not one lying here, nor one of ours in a fight. What we know
   // of it after.
   private func Buried(npc: ref<NPCPuppet>, id: EntityID, known: ref<TandemNpcKnown>, ledger: Bool) -> ref<TandemNpcKnown> {
-    if ledger && TandemNpcRules.MayBury(npc.IsDead(), ScriptedPuppet.IsUnconscious(npc), ScriptedPuppet.IsDefeated(npc), IsDefined(known), NPCPuppet.IsInCombat(npc)) && this.m_ledger.Buries(npc) {
+    if ledger && TandemNpcRules.MayBury(npc.IsDead(), ScriptedPuppet.IsUnconscious(npc), ScriptedPuppet.IsDefeated(npc), IsDefined(known), NPCPuppet.IsInCombat(npc)) && this.m_ledger.Buries(npc, this) {
       if this.Bury(id) {
         let died = TandemPlaced.IdOf(npc);
         this.m_ledger.NoteBuried(died, npc, TandemRegions.EntryDiedBy(died));

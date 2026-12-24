@@ -421,6 +421,8 @@ public:
   // jobs read.
   void SeatMoving(proto::PlayerId player, bool moving);
   bool IsSeatMoving(proto::PlayerId player) const;
+  // Host clock of the newest pose heard of a player (0: none).
+  std::uint64_t NewestPoseUs(proto::PlayerId player);
   std::uint32_t PosesReceived(proto::PlayerId player);
 
   // Scene replay (docs/architecture/scene-replay.md): the body poses of a
