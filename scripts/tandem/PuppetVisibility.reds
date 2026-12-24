@@ -810,7 +810,9 @@ public class TandemVisibility {
     }
     let absent = this.m_absent[this.m_absentNext];
     let body = GameInstance.FindEntityByID(this.m_game, absent.id) as GameObject;
-    if IsDefined(body) && absent.body == body {
+    // (Not one waiting to be deleted: its scene may be detaching it, and
+    // TandemHiding has it from there.)
+    if IsDefined(body) && absent.body == body && !TandemWheels.BodyLeaving(absent.id) {
       TandemElsewhere.HideBody(this.m_game, body, true);
       this.PutBack(absent, body);
       // (Its slowness ends by itself, or a hit reaction's takes its place.)
@@ -951,13 +953,13 @@ public class TandemVisibility {
       this.Reveal(hidden, 0.0);
     }
     // (Ours held back were shown by Npcs.reds ShowHeldBack before: any left
-    // here would stay out of the way for good. One that died there too; a
-    // proxy, deleted at this moment, takes no harm.)
+    // here would stay out of the way for good. One that died there too. Not
+    // one waiting to be deleted: it would be seen again while it waits.)
     let left: array<ref<GameObject>>;
     let own: array<Bool>;
     for absent in this.m_absent {
       let body = GameInstance.FindEntityByID(this.m_game, absent.id) as GameObject;
-      if IsDefined(body) && absent.body == body {
+      if IsDefined(body) && absent.body == body && !TandemWheels.BodyLeaving(absent.id) {
         ArrayPush(own, !absent.moves);
         ArrayPush(left, body);
       }

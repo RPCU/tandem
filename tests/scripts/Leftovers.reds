@@ -256,6 +256,16 @@ public class TandemVmTestLeftovers {
     hiding.Tick(game, 1.4);
     TandemVmEqualInt(hiding.VmHidden(), 1, "hidden once");
     TandemVmEqualInt(TandemVmGetInt("leaving hides"), 1, "its meshes, once");
+    // Held out of our V's way before it was to go: that list lets go of it, and
+    // the session's end does not show it again.
+    let visibility = new TandemVisibility();
+    visibility.Start(game);
+    visibility.VmTestAbsent(npc, true);
+    visibility.End();
+    TandemVmEqualInt(TandemVmGetInt("leaving hides"), 1, "not touched as the session ends");
+    visibility.VmTestAgain(2.0);
+    TandemVmEqualInt(TandemVmGetInt("leaving hides"), 1, "not hidden again while it waits");
+    TandemVmEqualInt(visibility.VmTestAbsentCount(), 0, "and off that list");
     TandemVmSetInt("leaving hidden", 0);
     TandemVmSetStr("leaving", "");
     hiding.Tick(game, 1.5);
