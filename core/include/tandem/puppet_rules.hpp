@@ -15,6 +15,15 @@ namespace tandem::puppets {
 // else, hidden for want of a body, a stand-in looked for again when due.
 enum class Look : std::uint8_t { Keep = 0, Dress = 1, Redress = 2, Retry = 3 };
 Look LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt, float now);
+// A new body whose look was just put on, hidden while its clothes come:
+// shown once they are on; at once when it must be seen (seated, down); at the
+// latest `kDressMost` seconds of a world that runs after its look, one built
+// again in place of another (`again`: its player was in sight a moment ago)
+// after `kRedressMost`, as it is then (Late: a lesser path, said).
+enum class Dressed : std::uint8_t { Wait = 0, Show = 1, Late = 2 };
+inline constexpr float kDressMost = 3.0f;
+inline constexpr float kRedressMost = 1.0f;
+Dressed DressStep(bool clothesOn, float waited, bool again, bool needed);
 // A look asked of a body, by the hash of its keys (engine/look.cpp). The
 // engine's appearance change adds the keys it is given and removes only the
 // ones named to it as old, which we never name: a body that wears one look

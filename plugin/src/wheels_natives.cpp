@@ -739,6 +739,10 @@ struct TandemPuppetRules : Red::IScriptable {
         puppets::LookStep(dressed, lookChanged, bodyOn, lookRetryAt, now));
   }
   static bool StandsIn(Red::CString record) { return puppets::StandsIn(record.c_str()); }
+  // DressStep: 0 hidden still, 1 shown, 2 shown as it is, its clothes late.
+  static std::int32_t DressStep(bool clothesOn, float waited, bool again, bool needed) {
+    return static_cast<std::int32_t>(puppets::DressStep(clothesOn, waited, again, needed));
+  }
   // ArmStep: 0 keep, 1 armed again, 2 checked.
   static std::int32_t ArmStep(bool dressed, bool heldChanged, float armCheckAt, float now,
                               bool handBusy) {
@@ -1255,6 +1259,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemMoveRules, "TandemMoveRules", {
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
   RTTI_METHOD(LookStep);
+  RTTI_METHOD(DressStep);
   RTTI_METHOD(StandsIn);
   RTTI_METHOD(ArmStep);
   RTTI_METHOD(ArmsGroup);

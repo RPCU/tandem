@@ -24,6 +24,19 @@ TEST_CASE("puppets: dressed first, again on a change of look, a stand-in looked 
   CHECK_FALSE(puppets::StandsIn("Character.Judy"));
 }
 
+TEST_CASE("puppets: a new body is seen dressed, and never stays unseen") {
+  using puppets::Dressed;
+  using puppets::DressStep;
+  CHECK(DressStep(false, 0.0f, false, false) == Dressed::Wait);
+  CHECK(DressStep(true, 0.0f, false, false) == Dressed::Show);
+  CHECK(DressStep(false, 0.0f, false, true) == Dressed::Show); // seated, down
+  CHECK(DressStep(false, 2.9f, false, false) == Dressed::Wait);
+  CHECK(DressStep(false, 3.0f, false, false) == Dressed::Late);
+  CHECK(DressStep(false, 0.9f, true, false) == Dressed::Wait); // built again
+  CHECK(DressStep(false, 1.0f, true, false) == Dressed::Late);
+  CHECK(DressStep(true, 9.0f, false, false) == Dressed::Show);
+}
+
 TEST_CASE("puppets: a body that wears a look is never given another on top") {
   using puppets::Relook;
   // Nothing worn: scheduled, whatever the hash (0 is a hash like any other).
