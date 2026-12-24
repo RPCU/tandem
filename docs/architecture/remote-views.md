@@ -150,8 +150,11 @@ cmd optics look NAME`. `optics::MayLook`: in a session, the partner a
   host, which stamps it and passes it to each player whose Activity names
   the sender and whose link holds (`Endpoint::DeliverOptics`, a guest's
   rate held to 40 a second). The watcher draws it through
-  `scene::CameraTrack`, as a scene's camera. The watched player reads
-  "NAME sees through your optics" (`Optics-Watched`) and its end.
+  `scene::CameraTrack`, as a scene's camera; its log has a line as each
+  stream begins and one as it ends, with its count (`optics: player N's
+  views begin` / `end`; `Optics::Quiet`), never one a view. The watched
+  player reads "NAME sees through your optics" (`Optics-Watched`) and its
+  end.
 - **Ends**: Choice1, `optics::KeepLooking` four times a second (the same
   rules, the partner let go past 220 m, `kLeaveReach`; no view for 3 s,
   `kSilentSeconds`), the session's end, a test reset.
