@@ -56,7 +56,22 @@ fi
 
 # Each of these once per content too (a check of ours that read none of what
 # changed is not run again).
-kept() { python3 "$root/tools/check-kept.py" "$@"; }
+# Four at a time (they were 80 of a check's 120 s one after the other,
+# 2026-12-24), their words in this order, and every one's when several fail.
+said=$(mktemp -d)
+trap 'rm -rf "$said"' EXIT
+kept_n=0
+kept() {
+  kept_n=$((kept_n + 1))
+  while [ "$(jobs -pr | wc -l)" -ge 4 ]; do wait -n || true; done
+  local out
+  out=$said/$(printf %02d "$kept_n")
+  (
+    status=0
+    python3 "$root/tools/check-kept.py" "$@" >"$out" 2>&1 || status=$?
+    echo "$status" >"$out.status"
+  ) &
+}
 
 # What scc lets through and the game dies of: a method defined twice.
 kept scripts-duplicates.py "$ours"
@@ -82,6 +97,14 @@ kept scripts-clocks.py "$ours"
 [ "$ours" != "$root/scripts/tandem" ] || kept record-names.py
 # And a function or a TweakDB record of ours that exists nowhere (CI has no scc).
 [ "$ours" != "$root/scripts/tandem" ] || kept scripts-refs.py
+wait
+bad=''
+for ((i = 1; i <= kept_n; i++)); do
+  out=$said/$(printf %02d "$i")
+  cat "$out"
+  [ "$(cat "$out.status" 2>/dev/null)" = 0 ] || bad=1
+done
+[ -z "$bad" ] || exit 1
 
 # True when an ancestor process holds the build lock (flock ... task deploy):
 # taking it again from here would wait forever.
@@ -133,21 +156,36 @@ scc_for() { # VERSION -> the path of its scc, built if missing
 # game whose r6/scripts holds ours alone would send no r6/scripts, and the
 # copy kept another game's mods (the Steam game's, against an instance).
 mkdir -p "$base"
+# Refreshed at most every 10 minutes: a check that finds it fresh waits for
+# nobody (it stood 34 s behind the compiles of the others, 2026-12-24).
+fresh() {
+  [ "${TANDEM_CHECKS:-}" != always ] && [ -f "$base/r6/cache/final.redscripts" ] &&
+    [ -n "$(find "$base.fresh" -mmin -10 2>/dev/null)" ] && [ "$(cat "$base.fresh")" = "$host:$game" ]
+}
 exec 9>"$base.lock"
-flock 9
-if ! rsync --rsh='ssh -o ConnectTimeout=5' --protect-args -rtR --delete --delete-excluded \
-  --exclude=/r6/scripts/tandem/ --exclude=/red4ext/plugins/tandem/ \
-  --include=/r6/cache/final.redscripts --include=/r6/cache/final.redscripts.bk \
-  --include='*/' --include='*.reds' --exclude='*' \
-  "$host:$game/./r6/scripts" "$host:$game/./red4ext/plugins" "$host:$game/./r6/cache" \
-  "$base/"; then
-  [ -f "$base/r6/cache/final.redscripts" ] || {
-    echo "scripts:check: cannot copy the game's scripts from $host, and no cached copy" >&2
-    exit 2
-  }
-  echo "scripts:check: $host unreachable, using the cached copy in $base" >&2
+flock -s 9
+if ! fresh; then
+  flock -u 9
+  flock 9
 fi
-
+# (Again: the one before us may just have refreshed it.)
+if ! fresh; then
+  rm -f "$base.fresh" # (a copy broken off halfway is not fresh)
+  if ! rsync --rsh='ssh -o ConnectTimeout=5' --protect-args -rtR --delete --delete-excluded \
+    --exclude=/r6/scripts/tandem/ --exclude=/red4ext/plugins/tandem/ \
+    --include=/r6/cache/final.redscripts --include=/r6/cache/final.redscripts.bk \
+    --include='*/' --include='*.reds' --exclude='*' \
+    "$host:$game/./r6/scripts" "$host:$game/./red4ext/plugins" "$host:$game/./r6/cache" \
+    "$base/"; then
+    [ -f "$base/r6/cache/final.redscripts" ] || {
+      echo "scripts:check: cannot copy the game's scripts from $host, and no cached copy" >&2
+      exit 2
+    }
+    echo "scripts:check: $host unreachable, using the cached copy in $base" >&2
+  else
+    echo "$host:$game" >"$base.fresh"
+  fi
+fi
 flock -s 9
 
 # The original bundle: final.redscripts.bk when an older redscript left one
@@ -163,7 +201,7 @@ bundle=$base/r6/cache/final.redscripts
 # cache.
 mkdir -p "$cache/redscript-check"
 work=$(mktemp -d "$cache/redscript-check/run.XXXXXX")
-trap 'rm -rf "$work"' EXIT
+trap 'rm -rf "$work" "$said"' EXIT
 
 # Each version's log lines with paths as in the game (r6/scripts/...,
 # red4ext/plugins/...) and ours as in this tree.
