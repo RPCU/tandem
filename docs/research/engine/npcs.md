@@ -671,6 +671,9 @@ generic__lie_ground_lean_*__dead__*` and
   0x9621e024c14d2ddd) lies the same way (`lie_ground_90__dead__01`, sets for
   man_base, man_big and woman_base) with none, and no item action in its
   tree. `q101_07c__player_lying_on_ground` has none either. [2.51-offline]
-- Before a puppet is put in a workspot of ours: read its `statusEffectID`
-  (`tools/archive/cr2w.py`) and count the puppet's parts in game
+- All 67, and the 56 nobody has read: `data/workspot-effects-2.51.tsv`;
+  `task workspots:check` refuses one named in our code (2026-12-24: of ours,
+  the idle tablet's and the downed pose's, only the latter was one). None is a
+  player's, a vehicle's or a takedown's. Before a puppet is put in a new one,
+  count the puppet's parts in game
   (`body_whole`, `body_kept`).

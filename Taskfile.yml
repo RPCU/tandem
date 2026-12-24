@@ -154,6 +154,11 @@ tasks:
     cmds:
       - GAME_HOST="{{.GAME_HOST}}" GAME_DIR="{{.GAME_DIR}}" tools/scripts-check.sh {{.CLI_ARGS}}
 
+  workspots:check:
+    desc: "No workspot our code puts a body in carries a status effect (a corpse's stripped a partner)"
+    cmds:
+      - python3 tools/check-workspots.py
+
   bounds:check:
     desc: "Every list and text of a protocol message has its bound in proto::Decode"
     cmds:
@@ -414,6 +419,7 @@ tasks:
       - task: natives:check
       - task: engine:check
       - task: bounds:check
+      - task: workspots:check
       - task: strings:check
       - task: menu:check
       - task: threads:check

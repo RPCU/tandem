@@ -17,6 +17,9 @@ public class TandemPuppet {
   public let bodyOn: Bool;
   // The items its hands put away at their last change (TandemWeapons.Discard).
   public let putAway: array<ItemID>;
+  // The last items its hands held (NoteGiven): one of them on the ground is
+  // a copy it let fall.
+  public let given: array<ItemID>;
   public let lookRetryAt: Float;
   // The looks received for this player that the puppet wears (0: ours, as a
   // stand-in), and the clothes it was given.
@@ -3916,8 +3919,8 @@ public class TandemSystem extends ScriptableSystem {
       return;
     }
     puppet.heldChanges = TandemNative.RemoteHeldChanges(puppet.player);
-    let right = TandemNative.RemoteHeld(puppet.player, false);
-    let left = TandemNative.RemoteHeld(puppet.player, true);
+    let right = this.HandOf(puppet.player, false);
+    let left = this.HandOf(puppet.player, true);
     if !again && puppet.armCheckAt > 0.0 && right == puppet.askedRight && left == puppet.askedLeft {
       TandemNative.LogDebug(s"player \(puppet.player): holds the same again, still spawning");
       return;
@@ -3943,6 +3946,78 @@ public class TandemSystem extends ScriptableSystem {
     }
     puppet.dual = dual;
     TandemWeapons.DualWield(entity, dual);
+  }
+
+  // What a puppet's hand holds: its player's, but nothing while it lies in
+  // our workspot (Revive.reds): it let its gun fall there, a copy anyone
+  // could take (revive-game, 2026-12-24).
+  private func HandOf(player: Uint32, left: Bool) -> TweakDBID {
+    if IsDefined(this.m_revive) && this.m_revive.LiesInOurSpot(player) {
+      return TDBID.None();
+    }
+    return TandemNative.RemoteHeld(player, left);
+  }
+
+  // What the puppets' hands hold now, kept to know it on the ground (the loot
+  // watch, four times a second).
+  public func NoteGiven() -> Void {
+    for puppet in this.m_puppets {
+      let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
+      if IsDefined(body) {
+        puppet.given = TandemWeapons.AddGiven(puppet.given, TandemWeapons.HeldItem(body, t"AttachmentSlots.WeaponRight"));
+        puppet.given = TandemWeapons.AddGiven(puppet.given, TandemWeapons.HeldItem(body, t"AttachmentSlots.WeaponLeft"));
+      }
+    }
+  }
+
+  // Whose puppet was given this very item (0: nobody's).
+  public func GivenTo(item: ItemID) -> Uint32 {
+    for puppet in this.m_puppets {
+      if TandemWeapons.WasGiven(puppet.given, item) {
+        return puppet.player;
+      }
+    }
+    return 0u;
+  }
+
+  // The seeds of the guns of this record given to puppets, for the log
+  // ("": none).
+  public func GivenSeeds(record: TweakDBID) -> String {
+    let seeds = "";
+    for puppet in this.m_puppets {
+      for item in puppet.given {
+        if ItemID.GetTDBID(item) == record {
+          seeds += s" \(ItemID.GetRngSeed(item))";
+        }
+      }
+    }
+    return seeds;
+  }
+
+  // (test) The first puppet with something in its right hand drops it, as the
+  // game makes a body drop its weapon.
+  public func DropPuppetGun() -> String {
+    for puppet in this.m_puppets {
+      let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as ScriptedPuppet;
+      if IsDefined(body) {
+        let item = TandemWeapons.HeldItem(body, t"AttachmentSlots.WeaponRight");
+        if ItemID.IsValid(item) {
+          body.DropWeapons();
+          return s"player \(puppet.player)'s puppet, \(TandemNames.Of(ItemID.GetTDBID(item))) seed \(ItemID.GetRngSeed(item))";
+        }
+      }
+    }
+    return "no puppet holds anything";
+  }
+
+  // Its hands asked again now: it lies down in our workspot, or no longer
+  // (Revive.reds LiesInOurs).
+  public func RearmPlayer(player: Uint32) -> Void {
+    for puppet in this.m_puppets {
+      if puppet.player == player {
+        this.Rearm(puppet, true);
+      }
+    }
   }
 
   // A puppet's hand was used for something else (a grenade's copy thrown
