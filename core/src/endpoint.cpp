@@ -512,9 +512,25 @@ void Endpoint::DropStrangers() {
 // The clock is read only while one is owed (a trace without any reads it as
 // it was recorded).
 void Endpoint::AnswerOwedResyncs(std::vector<SessionEvent> &out) {
-  if (m_resyncOwed.empty())
+  if (m_resyncOwed.empty() && m_deviceSetOwed.empty())
     return;
   const auto now = net::NowUs();
+  // The device record, asked apart (DeviceSet): the same.
+  for (auto it = m_deviceSetOwed.begin(); it != m_deviceSetOwed.end();) {
+    const auto player = *it;
+    auto &last = m_deviceSetAtUs[player];
+    if (last != 0 && now - last < Us(m_timing.resyncCooldown) / 2) {
+      ++it;
+      continue;
+    }
+    it = m_deviceSetOwed.erase(it);
+    const auto peer = PeerOf(player);
+    if (!peer)
+      continue;
+    last = now;
+    SendDevicesTo(*peer, true);
+    out.push_back(events::Resync{player, proto::kDomainDevices});
+  }
   for (auto it = m_resyncOwed.begin(); it != m_resyncOwed.end();) {
     const auto player = it->first;
     const auto domains = it->second;
@@ -1284,12 +1300,18 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
                 out.push_back(events::TurretHeld{relayed});
             },
             [&](const proto::DeviceSet &) {
-              // At most one per cooldown and guest, as for ResyncRequest.
+              // At most one per cooldown and guest, one asked inside it owed
+              // (AnswerOwedResyncs), as for ResyncRequest: a guest's save
+              // load asks it for its new world, and its record, equal to
+              // ours, differs in no digest.
               const auto now = net::NowUs();
               auto &last = m_deviceSetAtUs[player];
-              if (last != 0 && now - last < Us(m_timing.resyncCooldown) / 2)
+              if (last != 0 && now - last < Us(m_timing.resyncCooldown) / 2) {
+                m_deviceSetOwed.insert(player);
                 return;
+              }
               last = now;
+              m_deviceSetOwed.erase(player);
               SendDevicesTo(event.peer, true);
               out.push_back(events::Resync{player, proto::kDomainDevices});
             },
@@ -1456,6 +1478,7 @@ void Endpoint::DropPlayer(proto::PlayerId player, net::PeerId peer, bool keep,
   // What it changed stays changed (a device is the world's, not a
   // player's); only its requests still waiting for our game go.
   m_deviceSetAtUs.erase(player);
+  m_deviceSetOwed.erase(player);
   std::erase_if(m_deviceUses, [&](const auto &entry) { return entry.second.player == player; });
   std::erase_if(m_deviceAsks, [&](const auto &entry) { return entry.second.player == player; });
   // The turrets that had its V have nobody there any more.
