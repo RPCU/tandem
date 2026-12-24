@@ -72,4 +72,16 @@ bool CallLapsed(std::int32_t mode, float now, float since, bool choices) {
   }
   return now - since > limit || now < since;
 }
+
+Tip TipStep(bool owed, bool shown, bool calm, bool pressed, float now, float since) {
+  if (!owed)
+    return shown ? Tip::Hide : Tip::Keep;
+  if (pressed)
+    return Tip::Seen;
+  if (!calm)
+    return shown ? Tip::Hide : Tip::Keep;
+  if (shown)
+    return now - since >= kTipFor ? Tip::Seen : Tip::Keep;
+  return now - since >= kTipCalm ? Tip::Show : Tip::Keep;
+}
 } // namespace tandem::comms

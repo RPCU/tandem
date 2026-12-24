@@ -417,6 +417,9 @@ Ce qui est partagé, en bref :
   se voient proposer de le suivre ; vous pouvez monter dans la voiture d'un
   partenaire quand une place est libre. Vos partenaires peuvent conduire
   vos voitures (`lend` dans `tandem.ini`).
+- **Montrer** : la touche de marquage du scanner (le bouton du milieu de la
+  souris par défaut), hors du scanner, signale à vos partenaires ce que vous
+  regardez ; deux fois de suite, c'est un danger.
 - **Propre à chaque joueur** : le butin (chacun tire et ramasse le sien ;
   les objets de quête et les armes iconiques arrivent chez chaque V), les
   vendeurs et leur stock, l'argent, votre appartement et votre coffre,

@@ -622,6 +622,7 @@ in either: `TandemText.Said`, above.
 | `Comms-Danger` | Danger | Danger | Comms.reds |
 | `Comms-Target` | Target | Cible | Comms.reds |
 | `Comms-Here` | Here | Ici | Comms.reds |
+| `Tip-Ping` | Mark what you look at for your partners | Signaler à vos partenaires ce que vous regardez | Tips.reds |
 | `Comms-PingOf` | {1}: {2} | {1} : {2} | Comms.reds |
 | `Comms-YourPing` | Your ping | Votre signal | Comms.reds |
 | `Comms-TheirPing` | {1}'s ping | Signal de {1} | Comms.reds |

@@ -376,6 +376,9 @@ What is shared, in short:
 - **Travel**: when one player fast travels, the others are offered to
   join; you can ride in a partner's car when a seat is free ("Ride with
   NAME"). Partners may drive your cars (`lend` in `tandem.ini`).
+- **Pointing**: the scanner's tag key (the middle mouse button by default),
+  pressed outside the scanner, marks what you look at for your partners;
+  twice, it says danger.
 - **Each player's own**: loot (each player rolls and loots their own;
   quest items and iconics reach every V), vendors and their stock, money,
   your apartment and stash, your garage.
