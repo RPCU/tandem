@@ -46,9 +46,10 @@
 //           moved by --offset: your own jumps, ladders and swims, on the
 //           puppet, over the same ground
 //   show    stands 3 m ahead of where your V stood and shows itself, one step
-//           every --show-step seconds: front, side, another jacket, walk,
-//           crouch, crouch-side, its weapon (--hold, else a pistol) from the
-//           front and the side, then down on the ground, for good
+//           every --show-step seconds: front, side, another jacket, walk, its
+//           weapon (--hold, else a pistol) from the front and the side,
+//           crouch and crouch-side (your own V's poses back: crouch it), then
+//           down on the ground, for good
 //   idle    only connects and reports
 //
 // Looks, held weapons, shots, seats and cars: mirror and front echo yours
@@ -215,6 +216,7 @@ struct Options {
   Vec3 offset{2.f, 0.f, 0.f};
   bool offsetGiven{};            // --offset on the command line (watch: its own default)
   std::optional<float> ahead;    // front: this far ahead, still (no sway, standing)
+  bool echoPose{};               // drive: your V's poses back (sit beside it)
   float showStepSeconds{6.f};    // show: each step this long
   std::string recordSessionFile; // join: what the host sends us, for --play-session
   std::string traceFile;         // a golden trace of our endpoint (tandem/trace.hpp)
@@ -842,6 +844,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     jacket and ours back three times, once more within a\n"
          "                     second, then another outfit whole and ours back\n"
          "  --offset X,Y,Z     mirror: metres added to your position (default 2,0,0)\n"
+         "  --echo-pose        drive: your V's poses back: seated beside it, it sits as\n"
+         "                     you do\n"
          "  --show-step S      show: seconds each step is shown (default 6)\n"
          "  --ahead M          front: stand M metres ahead of your V, still and upright\n"
          "                     (default 3 m, swaying 2 m each way, crouched half the time)\n"
@@ -2368,6 +2372,8 @@ Options Parse(int argc, char **argv) {
       options.seat = std::string(value);
     else if (flag == "--driver-npc")
       options.driverNpc = std::string(value);
+    else if (flag == "--echo-pose")
+      options.echoPose = true;
     else if (flag == "--show-step")
       options.showStepSeconds = std::max(1.f, Number<float>(value));
     else if (flag == "--ahead")
@@ -4363,9 +4369,12 @@ public:
     if (clip)
       return clip->At(nowUs);
     // mirror and front show your own pose back (front: in view, facing you),
-    // and so does --seat-from.
-    if (m_options.mode != Mode::Mirror && m_options.mode != Mode::Front &&
-        !(m_options.mode == Mode::Drive && m_options.seatFrom > 0.f))
+    // and so do --seat-from, --echo-pose, and show from its crouch on (a V's
+    // crouch is drawn from its poses: without any the puppet stands idle).
+    const bool shows =
+        m_showStep && (kShown[*m_showStep].starts_with("crouch") || kShown[*m_showStep] == "down");
+    if (m_options.mode != Mode::Mirror && m_options.mode != Mode::Front && !shows &&
+        !(m_options.mode == Mode::Drive && (m_options.seatFrom > 0.f || m_options.echoPose)))
       return std::nullopt;
     const auto delayUs = static_cast<std::uint64_t>(m_options.delay.count()) * 1000;
     const tandem::proto::PoseState *pick = nullptr;
@@ -4823,7 +4832,7 @@ private:
 
   // --mode show: what our V shows at each step, in turn.
   static constexpr std::string_view kShown[] = {
-      "front", "side", "jacket", "walk", "crouch", "crouch-side", "pistol", "pistol-side", "down",
+      "front", "side", "jacket", "walk", "pistol", "pistol-side", "crouch", "crouch-side", "down",
   };
   std::optional<PlayerState> Show(std::uint64_t nowUs) {
     if (m_heard.empty())
