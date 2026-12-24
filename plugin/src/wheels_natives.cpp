@@ -21,6 +21,7 @@
 #include "runtime.hpp"
 
 #include "tandem/moves.hpp"
+#include "tandem/npcs.hpp"
 #include "tandem/puppet_rules.hpp"
 #include "tandem/vehicle_combat.hpp"
 
@@ -31,7 +32,11 @@
 #include <RedLib.hpp>
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
+#include <cstdint>
+#include <format>
 #include <iterator>
 #include <mutex>
 #include <string>
@@ -95,6 +100,35 @@ constexpr std::size_t kLeftoversMost = 64;
 constexpr std::size_t kGatedMost = 256;
 // Gated deletions served a frame (RunDisposals serves four disposals).
 constexpr std::size_t kGatedPerFrame = 4;
+// The characters' bodies of ours to delete (TandemEntities.Delete: a proxy, a
+// player's puppet, the ledger's body), done on the game thread's frame
+// through the dispose gate too (RunBodyDeletes; npcs::RemovalStep). Under
+// g_disposeLock.
+struct BodyDelete {
+  Red::Handle<Red::ent::Entity> entity;
+  std::chrono::steady_clock::time_point asked;
+  // Its wait counts from here: `asked`, or the test's hold letting go of it.
+  std::chrono::steady_clock::time_point from;
+  bool hidden{};
+};
+std::vector<BodyDelete> g_bodies;
+// Their entities' ids, those a frame is just serving too: still leaving.
+std::vector<std::uint64_t> g_leaving;
+// Those to put out of sight, for the script tick (TakeBodyToHide): the frame's
+// callback only notes them.
+std::vector<std::uint64_t> g_toHide;
+// (test, `npc bodies hold S`) Every body waits this long first, as for a busy
+// scene, so that a picture can be taken of the wait; 0 in play.
+std::atomic<float> g_bodyHold{0.f};
+// Whether any is (read without the lock: most frames none).
+std::atomic_bool g_anyLeaving{false};
+constexpr std::size_t kBodiesMost = 512;
+constexpr std::size_t kBodiesPerFrame = 16;
+// What became of them since the game started, for the log.
+struct BodyCounts {
+  std::uint64_t deleted{}, waited{}, hidden{}, anyway{};
+  float longest{};
+};
 bool Finite(const Red::Vector4 &v) {
   return std::isfinite(v.X) && std::isfinite(v.Y) && std::isfinite(v.Z);
 }
@@ -282,8 +316,13 @@ struct TandemWheels : Red::IScriptable {
     std::vector<Hide> hides;
     std::vector<Watched> watched;
     std::vector<GatedDelete> gated;
+    std::vector<BodyDelete> bodies;
     {
       std::scoped_lock lock(g_disposeLock);
+      bodies.swap(g_bodies);
+      g_leaving.clear();
+      g_toHide.clear();
+      g_anyLeaving.store(false, std::memory_order_relaxed);
       gated.swap(g_gated);
       disposals.swap(g_disposals);
       systemOnly.swap(g_systemOnly);
@@ -309,7 +348,69 @@ struct TandemWheels : Red::IScriptable {
   // (the gate off: the caller deletes it as before, the gate's own entry
   // says so; 256 waiting: the caller tries again on a later tick).
   static bool DeleteVehicle(Red::Handle<Red::ent::Entity> entity) { return Gate(entity, true); }
-  // How many of those wait (test reset: ready once none does).
+  // A character's body of ours, the same way, with a longest wait instead of
+  // a body left behind (RunBodyDeletes). False: not queued (the gate off,
+  // 512 waiting): the caller deletes it as before.
+  static bool DeleteBody(Red::Handle<Red::ent::Entity> entity) {
+    if (!entity || !engine::DisposeGateOn())
+      return false;
+    std::scoped_lock lock(g_disposeLock);
+    const auto id = entity.instance->entityID.hash;
+    if (std::ranges::contains(g_leaving, id))
+      return true;
+    if (g_bodies.size() >= kBodiesMost)
+      return false;
+    const auto now = std::chrono::steady_clock::now();
+    g_bodies.push_back({entity, now, now, false});
+    g_leaving.push_back(id);
+    g_anyLeaving.store(true, std::memory_order_relaxed);
+    return true;
+  }
+  // Whether that body waits to be deleted (nobody's any more: not an NPC to
+  // share), and how many do. Any thread the scripts run on.
+  static bool BodyLeaving(Red::EntityID id) {
+    if (!g_anyLeaving.load(std::memory_order_relaxed))
+      return false;
+    std::scoped_lock lock(g_disposeLock);
+    return std::ranges::contains(g_leaving, id.hash);
+  }
+  static std::int32_t BodiesLeaving() {
+    std::scoped_lock lock(g_disposeLock);
+    return static_cast<std::int32_t>(g_leaving.size());
+  }
+  // Theirs, for a look-up of many at once.
+  static Red::DynArray<Red::EntityID> LeavingBodies() {
+    Red::DynArray<Red::EntityID> ids;
+    if (!g_anyLeaving.load(std::memory_order_relaxed))
+      return ids;
+    std::vector<std::uint64_t> leaving;
+    {
+      std::scoped_lock lock(g_disposeLock);
+      leaving = g_leaving;
+    }
+    // (The array grows by the engine's allocator: not under our lock.)
+    for (const auto id : leaving)
+      ids.PushBack(Red::EntityID(id));
+    return ids;
+  }
+  // The next body that has waited kRemovalHide, to put out of sight (an empty
+  // id: none). The script tick asks, every frame.
+  static Red::EntityID TakeBodyToHide() {
+    if (!g_anyLeaving.load(std::memory_order_relaxed))
+      return Red::EntityID(0ull);
+    std::scoped_lock lock(g_disposeLock);
+    if (g_toHide.empty())
+      return Red::EntityID(0ull);
+    const Red::EntityID id(g_toHide.back());
+    g_toHide.pop_back();
+    return id;
+  }
+  // (test) See g_bodyHold.
+  static void HoldBodies(float seconds) {
+    g_bodyHold.store(std::isfinite(seconds) ? std::clamp(seconds, 0.f, 20.f) : 0.f,
+                     std::memory_order_relaxed);
+  }
+  // How many vehicles wait (test reset: ready once none does).
   static std::int32_t VehiclesWaiting() {
     std::scoped_lock lock(g_disposeLock);
     return static_cast<std::int32_t>(
@@ -916,6 +1017,12 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(RemoveLeftover);
   RTTI_METHOD(DeleteVehicle);
   RTTI_METHOD(VehiclesWaiting);
+  RTTI_METHOD(DeleteBody);
+  RTTI_METHOD(BodyLeaving);
+  RTTI_METHOD(BodiesLeaving);
+  RTTI_METHOD(LeavingBodies);
+  RTTI_METHOD(TakeBodyToHide);
+  RTTI_METHOD(HoldBodies);
   RTTI_METHOD(VehicleWaits);
   RTTI_METHOD(SetPartnerPlaces);
   RTTI_METHOD(SpawnRiders);
@@ -1181,12 +1288,121 @@ void RunGatedDeletes() {
   g_gated.insert(g_gated.end(), std::make_move_iterator(later.begin()),
                  std::make_move_iterator(later.end()));
 }
+
+// One body's deletion now (its script's DeleteEntity).
+void DeleteBodyNow(const Red::Handle<Red::ent::Entity> &entity) {
+  bool removed = false;
+  Red::Handle<Red::ent::Entity> asked = entity;
+  if (!CallScriptStatic("TandemEntities::DeleteNow", removed, asked)) {
+    static bool s_said = false;
+    if (!std::exchange(s_said, true))
+      log::Warn("bodies: TandemEntities.DeleteNow could not be asked: nothing deleted");
+  }
+}
+
+// The counts, when they changed and at most every ten seconds.
+void SayBodies(const BodyCounts &counts, std::size_t waiting) {
+  static std::uint64_t s_deleted = 0;
+  static std::chrono::steady_clock::time_point s_next{};
+  const auto now = std::chrono::steady_clock::now();
+  if (counts.deleted + counts.anyway == s_deleted || now < s_next)
+    return;
+  s_deleted = counts.deleted + counts.anyway;
+  s_next = now + std::chrono::seconds(10);
+  log::Info("bodies: {} of ours deleted so far, {} waited for their scene ({:.2f} s at most), {} "
+            "hidden meanwhile, {} deleted without its leave; {} waiting",
+            s_deleted, counts.waited, counts.longest, counts.hidden, counts.anyway, waiting);
+}
+
+// Game thread, every frame: the characters' bodies to delete
+// (npcs::RemovalStep). Never two of our locks nor one of ours across an
+// engine or script call.
+void RunBodyDeletes() {
+  static BodyCounts s_counts;
+  std::vector<BodyDelete> now;
+  {
+    std::scoped_lock lock(g_disposeLock);
+    if (!g_bodies.empty()) {
+      const auto n = std::min(g_bodies.size(), kBodiesPerFrame);
+      const auto end = g_bodies.begin() + static_cast<std::ptrdiff_t>(n);
+      now.assign(std::make_move_iterator(g_bodies.begin()), std::make_move_iterator(end));
+      g_bodies.erase(g_bodies.begin(), end);
+    }
+  }
+  if (now.empty()) {
+    SayBodies(s_counts, 0);
+    return;
+  }
+  std::vector<BodyDelete> later;
+  std::vector<std::uint64_t> done, hide;
+  const float hold = g_bodyHold.load(std::memory_order_relaxed);
+  for (auto &body : now) {
+    auto *entity = body.entity.instance;
+    const auto id = entity->entityID.hash;
+    const auto at = std::chrono::steady_clock::now();
+    const float since = std::chrono::duration<float>(at - body.asked).count();
+    // (Held by the test: hidden as for a busy scene. Let go of, by its time or
+    // by the hold turned off, it waits anew for its scene's leave.)
+    const bool held = since < hold;
+    if (held)
+      body.from = at;
+    const float waited = held ? std::min(since, npcs::kRemovalHide)
+                              : std::chrono::duration<float>(at - body.from).count();
+    const bool quiet = !held && engine::DisposeAllowed(entity, true) && !TeleportPending(id);
+    // (Deleted another way meanwhile: nothing left to do.)
+    if (!quiet && !StillWanted(body.entity, true)) {
+      done.push_back(id);
+      continue;
+    }
+    switch (npcs::RemovalStep(quiet, engine::SceneDetaching(entity), body.hidden, waited)) {
+    case npcs::Removal::Hide:
+      ++s_counts.hidden;
+      body.hidden = true;
+      hide.push_back(id);
+      later.push_back(std::move(body));
+      continue;
+    case npcs::Removal::Wait:
+      later.push_back(std::move(body));
+      continue;
+    case npcs::Removal::Anyway:
+      ++s_counts.anyway;
+      Degradations::Get().Fallback("body deleted late",
+                                   std::format("its scene refused it for {:.1f} s", waited));
+      break;
+    case npcs::Removal::Delete:
+      ++s_counts.deleted;
+      break;
+    }
+    // (A frame's wait is every deletion's: counted from the hiding's.)
+    s_counts.waited += waited >= npcs::kRemovalHide ? 1 : 0;
+    s_counts.longest = std::max(s_counts.longest, waited);
+    DeleteBodyNow(body.entity);
+    done.push_back(id);
+  }
+  std::size_t waiting = 0;
+  {
+    std::scoped_lock lock(g_disposeLock);
+    std::erase_if(g_leaving, [&](auto id) { return std::ranges::contains(done, id); });
+    std::erase_if(g_toHide, [&](auto id) { return std::ranges::contains(done, id); });
+    for (const auto id : hide)
+      if (std::ranges::contains(g_leaving, id))
+        g_toHide.push_back(id);
+    // (Not those forgotten meanwhile, ForgetDisposals: their world is gone.)
+    for (auto &body : later)
+      if (std::ranges::contains(g_leaving, body.entity.instance->entityID.hash))
+        g_bodies.push_back(std::move(body));
+    waiting = g_bodies.size();
+    g_anyLeaving.store(!g_leaving.empty(), std::memory_order_relaxed);
+  }
+  SayBodies(s_counts, waiting);
+}
 } // namespace
 
 void RunDisposals() {
   RunHides();
   RunWatched();
   RunGatedDeletes();
+  RunBodyDeletes();
   std::vector<Red::Handle<Red::ent::Entity>> now;
   {
     std::scoped_lock lock(g_disposeLock);
