@@ -642,6 +642,7 @@ public class TandemRevive {
       this.SendOurs(player);
       this.Unprotect(player);
       this.m_dying = true;
+      this.StopCount();
       TandemNative.Log(this.UpOthers() == 0 ? "revive: our V died with nobody up: the session is lost" : "revive: our V (the host's) was killed outright: it dies the game's way (death screen, reload)");
       return false;
     }
@@ -798,6 +799,8 @@ public class TandemRevive {
     if this.m_downSaid != 0 {
       this.m_downSaid = 0;
       TandemDownBar.Clear(this.m_game);
+      // It folds away: not raised again under that (CountDown).
+      this.m_barTaken = this.m_now;
     }
   }
 

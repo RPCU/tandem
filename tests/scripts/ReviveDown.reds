@@ -123,6 +123,20 @@ public class TandemVmTestReviveDown {
     TandemVmEqualStr(revive.VmTestCountDown(240.0), "said -1", "up: nothing");
   }
 
+  // A revive begun and let go within a second: the bar still folds away, so
+  // the time is not said again before it has (its end hides the bar).
+  public static func TestCountDownAfterAGlance() -> Void {
+    let revive = VmRevive.Scene(0);
+    revive.VmTestState(true, 1, -1000.0, 1u, 100.0);
+    revive.VmTestQuietSince(100.0);
+    TandemVmEqualStr(revive.VmTestCountDown(100.0), "said 120", "at once");
+    revive.VmTestRevivedBy(2u, 0);
+    TandemVmEqualStr(revive.VmTestCountDown(100.5), "said -1", "reviving: taken off");
+    revive.VmTestRevivedBy(2u, 1);
+    TandemVmEqualStr(revive.VmTestCountDown(101.0), "said -1", "let go: the bar still folds");
+    TandemVmEqualStr(revive.VmTestCountDown(102.0), "said 119", "folded: said again");
+  }
+
   // One partner up is named, of several none.
   public static func TestDownWords() -> Void {
     TandemVmEqualStr(TandemRevive.DownWords(1, "Judy", 115, false), "You are down. Up beside Judy in 115 s", "one up");

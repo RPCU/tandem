@@ -701,6 +701,8 @@ protected cb func OnUpdate() -> Bool {
   // Held at the screen's edge while the party list says where they are: the
   // icon alone (its label sat on the list).
   if player != 0u && this.isCurrentlyClamped && TandemPartyHud.EntrySaysWhere(GetGameInstance(), player) {
+    // (Written all the same: `markers distance` reads it.)
+    this.TandemWrite(player, name, false);
     this.TandemNoLabel();
   } else {
     this.TandemWrite(player, name, withName);

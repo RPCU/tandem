@@ -100,6 +100,15 @@ protected cb func OnWarningMessageUpdate(value: Variant) -> Bool {
   return wrappedMethod(value);
 }
 
+// The end of a fold hides the bar, whatever was written on it meanwhile: not
+// ours any more, so that the next second raises it again.
+@wrapMethod(WarningMessageGameController)
+protected cb func OnHidden(anim: ref<inkAnimProxy>) -> Bool {
+  let result = wrappedMethod(anim);
+  this.m_tandemOurs = false;
+  return result;
+}
+
 @addMethod(WarningMessageGameController)
 public func TandemRead() -> String {
   return this.m_tandemOurs && this.m_root.IsVisible() ? inkTextRef.GetText(this.m_mainTextWidget) : "none";
