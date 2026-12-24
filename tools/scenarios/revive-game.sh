@@ -3,7 +3,7 @@
 # regression: passed in game 2026-11-28 (#133)
 ensure host
 # (The mock player sends our own V's pose back, upright: its puppet lies in a
-# workspot 4 s after its fall.)
+# workspot 2 s after its fall.)
 allow_fallback 'downed pose'
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --ahead 2 --body female --go-down 10
 expect 'joined \(player [0-9]+' 20

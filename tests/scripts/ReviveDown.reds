@@ -53,7 +53,7 @@ public abstract class VmStubsReviveDown {
     if life != 1 && life != 2 || seated || poses == 2 {
       return 0ul;
     }
-    return lying || downFor >= (poses == 0 ? 0.5 : 4.0) ? 7ul : 0ul;
+    return lying || downFor >= (poses == 0 ? 0.5 : 2.0) ? 7ul : 0ul;
   }
 
   // kHold 10 s.
@@ -150,8 +150,8 @@ public class TandemVmTestReviveDown {
     TandemVmSetInt("poses", 1);
     TandemVmSetStr("pause", "");
     revive.VmTestDownedPoses(100.0);
-    TandemVmEqualStr(revive.VmTestDownedPoses(103.0), "kept theirs", "her fall plays");
-    TandemVmEqualStr(revive.VmTestDownedPoses(104.0), "kept ours", "still upright: it lies");
+    TandemVmEqualStr(revive.VmTestDownedPoses(101.0), "kept theirs", "her fall plays");
+    TandemVmEqualStr(revive.VmTestDownedPoses(102.0), "kept ours", "still upright: it lies");
     TandemVmSetInt("life:2", 0);
     TandemVmEqualStr(revive.VmTestDownedPoses(110.0), "none theirs", "up");
     TandemVmEqualStr(TandemVmGetStr("pause"), "2 false", "her stream goes on");
