@@ -696,8 +696,11 @@ warning (`… no strong reference left (destroyed)`). `record-drain` reads it
 through the evening's fight in three parts of fifteen minutes: four
 gangers with four different guns (`npc hostile arm`) firing at one target,
 our V hosted, the mock guest's puppet (`npc hostile puppets`), our V with
-no session (`npc hostile` works solo for it); spawned, killed (`npc hostile
-kill`: their guns dropped) and deleted cycle after cycle. Between cycles,
+no session (`npc hostile` works solo for it); spawned, turned to their
+target and told of it (`npc hostile wake`: they spawn with V's facing,
+their backs to it; no combat target within 12 s is `STAGING FAILED`),
+killed (`npc hostile kill`: their guns dropped) and deleted cycle after
+cycle. Between cycles,
 every gun's strong and weak counts and their sum (a race: one falls as
 another rises; an over-release: the sum falls), less what the guns on the
 ground hold (measured first: one ganger killed with nobody firing), fitted

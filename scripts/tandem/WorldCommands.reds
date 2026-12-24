@@ -40,6 +40,44 @@ public abstract class TandemWorldCommands {
     TandemNative.Log(s"npc hostile weapons: \(standing) of \(ArraySize(system.m_testNpcs)) standing, holding:\(held)\(shots)");
   }
 
+  // (test, record-drain) "npc hostile wake [puppets]": each standing test
+  // NPC turned to face our V (or the first puppet) and given it as a threat
+  // (TargetTrackingExtension.InjectThreat, as Police.reds does): spawned
+  // with our V's facing, they stood with their backs to it and never looked
+  // round (record-drain 2026-12-24 02:26, no combat target in 30 s).
+  // script logic: (test) a test command's loop, no rule of play
+  private static func HostileWake(system: ref<TandemSystem>, toPuppets: Bool) -> Void {
+    let target: ref<GameObject> = GetPlayer(system.GetGameInstance());
+    let named = "our V";
+    if toPuppets {
+      target = null;
+      let puppets = system.m_puppets;
+      for puppet in puppets {
+        let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
+        if !IsDefined(target) && IsDefined(body) {
+          target = body;
+          named = s"player \(puppet.player)'s puppet";
+        }
+      }
+    }
+    if !IsDefined(target) {
+      TandemNative.Log("npc hostile wake: no target");
+      return;
+    }
+    let to = target.GetWorldPosition();
+    let woken = 0;
+    for id in system.m_testNpcs {
+      let npc = GameInstance.GetDynamicEntitySystem().GetEntity(id) as NPCPuppet;
+      if IsDefined(npc) && !npc.IsDead() && !ScriptedPuppet.IsDefeated(npc) {
+        let at = npc.GetWorldPosition();
+        GameInstance.GetTeleportationFacility(system.GetGameInstance()).Teleport(npc, at, Vector4.ToRotation(Vector4.Normalize2D(to - at)));
+        TargetTrackingExtension.InjectThreat(npc, target);
+        woken += 1;
+      }
+    }
+    TandemNative.Log(s"npc hostile wake: \(woken) of \(ArraySize(system.m_testNpcs)) turned to \(named), told of it");
+  }
+
   // (test, record-drain) "npc hostile arm [RECORD …]": each standing test
   // NPC in turn given one of the guns (without RECORDs: Pulsar Neon,
   // Lexington, Yukimura, Overture Kerry) in its right hand, each watched: gangers
@@ -298,6 +336,9 @@ public abstract class TandemWorldCommands {
     } else if StrBeginsWith(command, "npc hostile arm") {
       // (test, record-drain) "npc hostile arm [RECORD …]": different guns.
       TandemWorldCommands.HostileArm(system, StrLen(command) > 16 ? StrAfterFirst(command, "arm ") : "");
+    } else if StrBeginsWith(command, "npc hostile wake") {
+      // (test, record-drain) "npc hostile wake [puppets]": each turned to its target, which it is told of.
+      TandemWorldCommands.HostileWake(system, StrContains(command, "puppets"));
     } else if StrBeginsWith(command, "npc hostile kill") {
       // (test, record-drain) "npc hostile kill [N]": guns dropped by deaths.
       TandemWorldCommands.HostileKill(system, StrLen(command) > 17 ? StringToInt(StrAfterFirst(command, "kill "), 0) : 0);

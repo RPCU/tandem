@@ -436,10 +436,16 @@ expect_count() {
 }
 
 # The four gangers where the crash had them, each spawned 12 m ahead of
-# our V from its own spot, then V back at the plaza's middle, each given
-# its own gun. At the puppet: hostile to the puppets only.
+# our V from its own spot, then V back on the plaza, clear of its info
+# terminal (niwaki-plaza's own spot is against it: no ganger saw V,
+# 2026-12-24 02:26), each given its own gun, turned to its target and told
+# of it (they spawn with V's facing, their backs to it). At the puppet:
+# hostile to the puppets only.
 spawn_gangers() {
   local n=0 x
+  local aim='our V'
+  [ "$target" = puppet ] && aim="player [0-9]+'s puppet"
+  targeted=$(since | grep -acE "npc hostile: combat target $aim" || true)
   for x in -232.99 -230.49 -227.99 -224.49; do
     cmd teleport "$x 301.01 29.55 0"
     if [ "$target" = puppet ]; then
@@ -452,12 +458,35 @@ spawn_gangers() {
     n=$((n + 1))
     expect_count 'npc hostile: [^ ]+ spawning \(true\)' "$n" 10
   done
-  cmd teleport "$(spot niwaki-plaza)"
+  cmd teleport "-233.49 304.51 29.55 0"
   pause 2 # settle: the new gangers attached before their cover stat changes and their guns (no line says it)
   cmd npc hostile open
   expect 'npc hostile open: [0-9]+ of [1-9][0-9]* test NPC\(s\) use no cover' 5
   cmd npc hostile arm "$guns"
   expect 'npc hostile arm: [1-9] of [1-9] standing given:' 5
+  if [ "$target" = puppet ]; then
+    cmd npc hostile wake puppets
+  else
+    cmd npc hostile wake
+  fi
+  expect 'npc hostile wake: [1-9] of [1-9] turned to ' 5
+}
+
+# The fight staged: a ganger has its target within 12 s of the wake (their
+# status comes every 5 s; a line of this cycle's, past the count
+# spawn_gangers took), else the spot or the staging is wrong, not the
+# build: said at once.
+staged() {
+  local start=$SECONDS
+  while ((SECONDS - start < 12)); do
+    if (($(since | grep -acE "npc hostile: combat target $1" || true) > targeted)); then
+      echo "  ok: npc hostile: combat target $1"
+      return 0
+    fi
+    stalled && fail "game thread silent while staging the fight"
+    sleep 0.5
+  done
+  fail "STAGING FAILED: no ganger took $1 as its combat target within 12 s of the wake (the spot or the staging, not the build)"
 }
 
 # The deletion that ends a cycle, and 25 s with no ganger: the baseline.
@@ -481,7 +510,7 @@ cycle() {
   [ "$target" = puppet ] && aim="player [0-9]+'s puppet"
   note "$label: cycle $kind at minute $(((SECONDS - run_start) / 60))"
   spawn_gangers
-  expect "npc hostile: combat target $aim" 30
+  staged "$aim"
   pause 3 # settle: the guns given spawned in the hands
   weapons $reads
   line=$(since | grep -F 'npc hostile weapons: ' | tail -1)
