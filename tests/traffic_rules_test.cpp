@@ -199,6 +199,7 @@ TEST_CASE("traffic rules: hand-overs, retiring a proxy, what a vehicle says, our
   CHECK_FALSE(traffic::LeftOnRebuild(proto::kEpochJoin));
   CHECK_FALSE(traffic::LeftOnRebuild(proto::kEpochTimeSkip));
   CHECK_FALSE(traffic::LeftOnRebuild(proto::kEpochFrozen));
+  CHECK_FALSE(traffic::LeftOnRebuild(proto::kEpochMoved));
   // ShownLongEnough(since, now): a taker shown a vehicle this long has its
   // body; sooner, or a clock that went back, it is not offered yet.
   CHECK(traffic::ShownLongEnough(1'000'000, 1'000'000 + traffic::kShownBeforeHandoverUs));

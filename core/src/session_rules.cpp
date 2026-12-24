@@ -62,4 +62,11 @@ std::uint32_t StillNews(float before, float after) {
     news |= kStillRuns;
   return news;
 }
+
+bool OwnStall::Judges(std::uint64_t nowUs) {
+  if (m_lastUs == 0 || nowUs < m_lastUs || nowUs - m_lastUs > kGapUs)
+    m_fromUs = nowUs + kSettleUs;
+  m_lastUs = nowUs;
+  return nowUs >= m_fromUs;
+}
 } // namespace tandem::sessionrules

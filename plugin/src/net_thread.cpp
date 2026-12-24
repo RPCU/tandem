@@ -31,6 +31,7 @@
 #include "tandem/play.hpp"
 #include "tandem/recorder.hpp"
 #include "tandem/report.hpp"
+#include "tandem/session_rules.hpp"
 #include "tandem/trace.hpp"
 #include "tandem/traffic.hpp"
 
@@ -103,11 +104,9 @@ struct NetThread::Impl {
   std::optional<proto::Elsewhere> lastElsewhere;
   std::optional<proto::Activity> lastActivity;
   // Guest through a relay: the session's secret, to join again after the
-  // code expired.
-  std::optional<net::RelaySecret> relaySecret;
-  // ...and the relay replica holding the session ("ip:port"): the secret
-  // does not say which one of a fleet it is.
-  std::string relayAt;
+  // code expired, and the relay replica that held it; when that one stays
+  // away, where else the session may be.
+  net::Rejoin rejoin;
   // Host on a relay: this game's host key (host.key), its ID bound there.
   // Guest: the host's card heard and noted on its recent entry.
   std::optional<net::HostKey> hostKey;
@@ -188,6 +187,8 @@ struct NetThread::Impl {
       return "time skip";
     case proto::kEpochFrozen:
       return "back from a standstill";
+    case proto::kEpochMoved:
+      return "moved far by the game";
     default:
       return "join";
     }
@@ -198,15 +199,14 @@ struct NetThread::Impl {
   // stale code would only spend the relay's lookups). A secret the relay no
   // longer knows is dropped (Run): then the host's ID, tandem.ini's or its
   // card's, else the code.
-  std::optional<net::RelayOptions> RelayOf() const {
+  std::optional<net::RelayOptions> RelayOf() {
     if (config.relay.empty())
       return std::nullopt;
     net::RelayOptions options{.address = config.relay,
                               .port = config.relayPort,
                               .more = config.relayMore,
                               .token = config.relayToken,
-                              .secret = relaySecret,
-                              .code = relaySecret ? std::string() : config.joinCode,
+                              .code = config.joinCode,
                               .direct = Runtime::Get().directOn,
                               .keepCode = KeepsCode(config),
                               .codeSalt = Runtime::Get().codeSalt};
@@ -215,14 +215,15 @@ struct NetThread::Impl {
     if (config.role == Config::Role::Host) {
       options.hostKey = hostKey;
       options.hostOpen = config.campaign != Config::Campaign::Invite;
-    } else if (!relaySecret && !config.hostId.empty()) {
+    } else if (rejoin.Known()) {
+      auto host = config.hostId.empty() ? std::nullopt : net::ParseHostId(config.hostId);
+      if (!host && cardNoted)
+        host = cardNoted->id;
+      return rejoin.Next(std::move(options), host);
+    } else if (!config.hostId.empty()) {
       options.hostId = net::ParseHostId(config.hostId);
-    } else if (!relaySecret && rejoinHostId) {
+    } else if (rejoinHostId) {
       options.hostId = rejoinHostId;
-    }
-    if (relaySecret && !relayAt.empty()) {
-      net::ParseRelayAddress(relayAt, options.address, options.port);
-      options.more.clear(); // where the session is: no other to ask
     }
     return options;
   }
@@ -310,9 +311,7 @@ struct NetThread::Impl {
       // is back (asked every 5 s, as tandem.ini's ID; the code if the host
       // is not open to a join by its ID), else tandem.ini's ID or the code;
       // with none, nothing can.
-      if (relaySecret && ended.find(net::kRelayNoSession) != std::string::npos) {
-        relaySecret.reset();
-        relayAt.clear();
+      if (rejoin.Ended(ended)) {
         rejoinHostId.reset();
         if (cardNoted)
           rejoinHostId = cardNoted->id;
@@ -325,7 +324,7 @@ struct NetThread::Impl {
         }
         log::Info("the session's secret is gone from the relay: joining again by the host's {}",
                   rejoinHostId || !config.hostId.empty() ? "ID" : "join code");
-      } else if (rejoinHostId && !relaySecret && config.hostId.empty() &&
+      } else if (rejoinHostId && !rejoin.Known() && config.hostId.empty() &&
                  !config.joinCode.empty() &&
                  ended.find(net::kRelayHostNotOpen) != std::string::npos) {
         // Not open to a join by its card's ID (invite only): the code, its
@@ -333,7 +332,7 @@ struct NetThread::Impl {
         rejoinHostId.reset();
         codeTries = 0;
       }
-      if (!config.joinCode.empty() && !relaySecret && codeTries >= 3) {
+      if (!config.joinCode.empty() && !rejoin.Known() && codeTries >= 3) {
         log::Warn("not joining again: code {} led to no session",
                   net::DisplayJoinCode(config.joinCode));
         Publish(SessionStatus::State::Failed, "the join code led to no session");
@@ -530,7 +529,8 @@ struct NetThread::Impl {
                                               : SessionStatus::State::Connecting,
             {}, endpoint.get());
     std::string endReason, refusal;
-    bool wasIn = false; // hosting, or welcomed by a host
+    bool wasIn = false;          // hosting, or welcomed by a host
+    netcode::FrozenWatch frozen; // our game frozen while our car moves
     // Host: our new world is asked about the old record's devices (its log
     // line once it is over).
     bool devicesAnew = false;
@@ -590,8 +590,11 @@ struct NetThread::Impl {
       endpoint->SetLocalActivity(*lastActivity);
     if (lastVitals)
       endpoint->SetLocalVitals(*lastVitals);
-    if (lastPresence)
-      endpoint->SetLocalPresence(*lastPresence);
+    // (Through the mark below: a session that begins behind a loading screen.)
+    presence::LoadingMark loadingMark;
+    bool loadingSaid = false;
+    if (const auto presence = loadingMark.Step(lastPresence, false, net::NowUs()))
+      endpoint->SetLocalPresence(*presence);
     if (lastStatusVisuals)
       endpoint->SetLocalStatusVisuals(*lastStatusVisuals);
     // Comms: whom we share tags with, and our waypoint, from the start.
@@ -626,6 +629,8 @@ struct NetThread::Impl {
     auto lastTrafficUs = net::NowUs();
     auto nextStatus = std::chrono::steady_clock::now() + 500ms;
     bool ended = false;
+    sessionrules::OwnStall ownStall;
+    std::vector<proto::PlayerId> silentSaid;
     // Our game announced or removed NPCs of its own: the owners the scripts
     // read change with them.
     bool announced = false;
@@ -794,9 +799,8 @@ struct NetThread::Impl {
                 log::Info("in the session as player {} (host {}{})", e.you, e.host,
                           endpoint->ThroughRelay() ? ", through the relay" : "");
                 if (const auto secret = endpoint->RelaySessionSecret()) {
-                  relaySecret = secret;
-                  if (const auto relay = endpoint->Relay())
-                    relayAt = relay->at;
+                  const auto relay = endpoint->Relay();
+                  rejoin.Joined(*secret, relay ? relay->at : std::string());
                 }
                 wasIn = true;
                 // Our ids from now on: past any the session's record held
@@ -1564,6 +1568,19 @@ struct NetThread::Impl {
       if (street && !ended)
         ShareStreet(runtime, *endpoint);
       summary.peakPlayers = std::max(summary.peakPlayers, endpoint->Players().size());
+      // Who gives no sign (the party entry's "Waiting for signal...").
+      if (auto silent = !ended && ownStall.Judges(net::NowUs()) ? endpoint->SilentPlayers()
+                                                                : std::vector<proto::PlayerId>{};
+          silent != silentSaid) {
+        for (const auto player : silent)
+          if (!std::ranges::contains(silentSaid, player))
+            log::Info("player {} silent: nothing from its connection for 3 s", player);
+        for (const auto player : silentSaid)
+          if (!std::ranges::contains(silent, player))
+            log::Info("player {} no longer silent", player);
+        silentSaid = silent;
+        runtime.SetRemoteSilent(std::move(silent));
+      }
       // Events dropped because a queue was full (the game was not taking
       // them: a stall, a loading screen): a fallback of the catalogue, never
       // a log line alone; a guest whose game missed the session's word on
@@ -1736,9 +1753,14 @@ struct NetThread::Impl {
       if (auto seat = runtime.TakeLocalSeat()) {
         lastSeat = *seat;
         endpoint->SetLocalSeat(*seat);
+        frozen.Out(); // until a state of the car we drive now
       }
-      if (auto vehicle = runtime.TakeLocalVehicle())
+      if (auto vehicle = runtime.TakeLocalVehicle()) {
         endpoint->SendLocalVehicle(*vehicle);
+        frozen.Said(*vehicle);
+      } else if (frozen.Due(net::NowUs(), runtime.LastGameFrameUs())) {
+        endpoint->RepeatLocalVehicle();
+      }
       if (auto transit = runtime.TakeLocalTransit()) {
         lastTransit = *transit;
         endpoint->SetLocalTransit(*transit);
@@ -2164,8 +2186,16 @@ struct NetThread::Impl {
       }
       for (const auto &revive : runtime.TakeLocalRevives())
         endpoint->SendRevive(revive);
-      if (auto presence = PresenceState::Get().TakeLocal()) {
-        lastPresence = *presence;
+      auto ourPresence = PresenceState::Get().TakeLocal();
+      if (ourPresence)
+        lastPresence = *ourPresence;
+      const auto passUs = net::NowUs();
+      if (auto presence =
+              loadingMark.Step(std::move(ourPresence), runtime.LoadingShown(passUs), passUs)) {
+        const bool loading = (presence->flags & proto::kPresenceLoading) != 0;
+        if (loading != std::exchange(loadingSaid, loading))
+          log::Info("our V {} for the others",
+                    loading ? "behind a loading screen" : "out of its loading screen");
         endpoint->SetLocalPresence(*presence);
       }
       for (const auto &cue : PresenceState::Get().TakeLocalCues())
@@ -2305,6 +2335,8 @@ struct NetThread::Impl {
     runtime.ForgetClock();
     // Nobody in this session pauses us any more; its code is gone.
     runtime.SetRemotePaused({});
+    // (A last pass may have written it after Runtime::Stop cleared it.)
+    runtime.SetRemoteSilent({});
     runtime.ClearRemoteElsewhere();
     Activities::Get().EndSession();
     runtime.SetRelay("", "");

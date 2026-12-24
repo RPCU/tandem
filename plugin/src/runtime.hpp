@@ -349,6 +349,12 @@ public:
   // main menu): ReachableOf is -1 until it answered or timed out.
   void ProbeAddress(std::string address, std::uint16_t port);
 
+  // A join code asked of the relays (net::CheckCode) on a thread of its own,
+  // before a save loads for it; CodeStateOf: 0 no session has it, 1 one
+  // does, 2 no answer, -1 not answered yet (or not asked).
+  void CheckCode(std::string_view typed);
+  std::int32_t CodeStateOf(std::string_view typed) const;
+
   // tandem-relay, net thread -> game thread: the host's join code to show
   // ("K7Q-2M9", "" none yet or no relay) and what the link is doing (""
   // no relay, "connecting", "ready", else what went wrong).
@@ -421,6 +427,8 @@ public:
   // jobs read.
   void SeatMoving(proto::PlayerId player, bool moving);
   bool IsSeatMoving(proto::PlayerId player) const;
+  // Host clock of the newest pose heard of a player (0: none).
+  std::uint64_t NewestPoseUs(proto::PlayerId player);
   std::uint32_t PosesReceived(proto::PlayerId player);
 
   // Scene replay (docs/architecture/scene-replay.md): the body poses of a
@@ -556,6 +564,9 @@ public:
   std::optional<bool> TakeLocalPaused();
   void SetRemotePaused(std::vector<proto::PlayerId> players);
   std::vector<proto::PlayerId> RemotePaused(std::uint32_t &changes);
+  // The players nothing comes from (Endpoint::SilentPlayers), net -> game.
+  void SetRemoteSilent(std::vector<proto::PlayerId> players);
+  std::vector<proto::PlayerId> RemoteSilent();
   // Time abilities (scripts/tandem/Time.reds): ours, game -> net (newest
   // only); the other players' active ones, net -> game (latest + a count of
   // changes, 0: none yet).
@@ -1085,6 +1096,13 @@ private:
   std::vector<std::pair<std::string, std::uint16_t>> m_probeQueue;
   bool m_probing{false}; // m_presenceLock
   std::jthread m_probeThread;
+  // CheckCode's last question and its answer (m_presenceLock), its thread.
+  std::string m_askedCode;
+  std::vector<std::string> m_askedRelays;
+  std::int32_t m_askedState{-1};
+  std::uint64_t m_askedNumber{0};
+  bool m_asking{false};
+  std::jthread m_codeThread;
   mutable std::mutex m_compatLock;
   std::vector<std::string> m_differences; // m_compatLock
   proto::Body m_body{};                   // m_lock: the last Start's
@@ -1102,7 +1120,9 @@ private:
   std::optional<proto::Seat> m_localSeat;                                   // m_lock
   std::optional<proto::VehicleState> m_localVehicle;                        // m_lock
   std::map<proto::PlayerId, std::pair<std::uint32_t, proto::Seat>> m_seats; // m_lock
-  std::map<proto::PlayerId, sync::VehicleTrack> m_vehicles;                 // m_tracksLock
+  // The car each last sat in: its record and whose it is.
+  std::map<proto::PlayerId, std::pair<std::uint64_t, proto::PlayerId>> m_lastCars; // m_lock
+  std::map<proto::PlayerId, sync::VehicleTrack> m_vehicles;                        // m_tracksLock
   std::map<proto::PlayerId, sync::Track> m_vehiclePace; // m_tracksLock: its stream's delay
   // The last view drawn of each, in which engine frame and when
   // (net::NowUs): VehicleOf.
@@ -1245,6 +1265,7 @@ private:
   std::optional<bool> m_localPaused;                                   // m_lock
   std::vector<proto::PlayerId> m_remotePaused;                         // m_lock
   std::uint32_t m_remotePausedChanges{};                               // m_lock
+  std::vector<proto::PlayerId> m_remoteSilent;                         // m_lock
   std::vector<proto::NpcShotAt> m_shotsAt;                             // m_lock
   std::vector<proto::ShotHit> m_shotHits;                              // m_lock
   std::map<proto::PlayerId, std::string> m_names;                      // m_lock

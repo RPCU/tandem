@@ -92,6 +92,11 @@ func TestKeyDeviceMovesAndSprints(t *testing.T) {
 	if got := r.take(); got != "shift true, shift false" {
 		t.Fatalf("click at rest: %s", got)
 	}
+	_ = d.Button(LB, true)
+	_ = d.Button(LB, false)
+	if got := r.take(); got != "tab true, tab false" {
+		t.Fatalf("the scanner: %s", got)
+	}
 	_ = d.Button(A, true)
 	_ = d.Trigger(RT, 0.9)
 	_ = d.Trigger(RT, 0.2)
@@ -99,7 +104,7 @@ func TestKeyDeviceMovesAndSprints(t *testing.T) {
 	if got := r.take(); got != "space true, mouse1 true, mouse1 false, space false" {
 		t.Fatalf("jump and fire: %s", got)
 	}
-	if err := d.Button(LB, true); err == nil || !strings.Contains(err.Error(), "--keys lb=KEY") {
+	if err := d.Button(RB, true); err == nil || !strings.Contains(err.Error(), "--keys rb=KEY") {
 		t.Fatalf("an unbound button must say how to bind it: %v", err)
 	}
 }
