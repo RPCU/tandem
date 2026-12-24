@@ -69,7 +69,7 @@ cmd presence hud choices auto
 cmd story hub
 expect 'story: test hub shown' 5
 beside choices hud-layout-choices "choice hub of the game beside the list"
-expect 'hud: layout under the health bar \(compact\) .*choice hub up' 5
+expect 'hud: layout under the health bar \(compact\) at 168(\.0+)? 340(\.0+)?, .*choice hub up' 5
 mark
 cmd story hub close
 expect 'story: test hub closed' 5
@@ -92,14 +92,14 @@ expect 'hud: party list shown' 5
 cmd presence report
 expect 'hud: layout under the health bar' 5
 # The boss's bar, last (she fights until she is killed): the Animals' boss 15
-# m ahead, after our V. Top centre, nothing to yield.
+# m ahead, after our V. Top centre, nothing to yield: full, in its place.
 mark
 cmd god on
 cmd boss spawn Character.q110_animals_boss
 expect 'bosses: spawning [^ ]+ 15 m ahead at [-0-9.]+ [-0-9.]+ [-0-9.]+ \(true\)' 10
 await 'npc hostile: now hostile' 20 >/dev/null || true # (no boss, no bar: beside says so)
 beside boss hud-layout-boss "boss health bar of the game beside the list"
-expect 'hud: layout under the health bar \(full\) .*boss bar up' 5
+expect 'hud: layout under the health bar \(full\) at 168(\.0+)? 340(\.0+)?, .*boss bar up' 5
 cmd boss kill
 expect 'bosses: our boss [0-9]+ killed \(test\)' 5
 await_value gone '~' 'boss hidden' 20 hud game
