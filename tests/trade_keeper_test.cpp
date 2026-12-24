@@ -945,7 +945,7 @@ TEST_CASE("trade keeper: an agreement taken back is no agreement; the other line
   a.seat.Close(TradeReason::Cancelled);
   a.seat.SetYou(proto::kNoPlayer);
   a.seat.Tick(0); // (our hold is back)
-  // What we hold is given by its commit whatever our lines say.
+  // Agreed to in this run and its line still there: its commit gives it.
   CHECK(a.keeper.Judge(commit, a.seat, 2, true, false, a.lines).verdict == Verdict::Apply);
   a.keeper.TakenBack(commit.id, a.lines);
   REQUIRE(a.lines.size() == 2);

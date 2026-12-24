@@ -166,7 +166,8 @@ asker                    host (Table)                    asked
      (`kCommitGiveUpUs`), then no more: both may trade again, it is still
      kept. It keeps a commit not answered by a guest that left (its table's
      `Drop`, by the name it asked for, the newest 32, each of them a game that
-     ended in that one moment, until its session ends)
+     ended in that one moment or left its commit unanswered for the minute
+     above, until its session ends)
      and says it again once that name is back (`Table::Back`), if its
      `Hello` says it settles (`kHelloSettles`; 0.4.0's never does). Once the
      V is the one its record says (the host's world in force), the record
