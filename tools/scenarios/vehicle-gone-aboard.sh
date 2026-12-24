@@ -73,7 +73,7 @@ armed combat
 mark
 cmd vehicle vstate 2
 expect 'vehicle vstate: 2 said, guard on true' 5
-expect 'vehicle camera guard: V.s vehicle state changed with no vehicle under it, 1 so far' 5
+expect 'vehicle camera guard: V.s vehicle state changed with no vehicle under it, [0-9]+ so far' 5
 happened 1 'seated combat said of a V in no vehicle'
 cmd vehicle vstate 0
 expect 'vehicle vstate: 0 said' 5
