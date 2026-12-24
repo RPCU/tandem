@@ -9,7 +9,8 @@ CI's DLL goes to build/windows/plugin (its .pdb too: a deploy copies it and
 tools/game.sh bt reads it), CI's tandem-peer to build/linux/peer, without its
 debug information (7 MB for 1.5 GB) and with a loader NixOS has. A commit
 whose job CI found proven already takes the build of one with the same
-sources. Refused: a mock of another core or vendor than the DLL's. What was
+sources. Only artifacts of the repository's own branches are taken, never a
+fork's. Refused: a mock of another core or vendor than the DLL's. What was
 fetched is kept in ~/.cache/tandem/ci-builds, the last 4;
 the worktrees hold links to them, not copies.
 
@@ -56,6 +57,15 @@ def same(one, other, paths):
     return git("diff", "--quiet", one, other, "--", *paths, check=False).returncode == 0
 
 
+def ours(artifact):
+    """From a branch of the repository itself: a fork's pull request uploads
+    into the same list, under any name, and this runs on our machines."""
+    run = artifact["workflow_run"]
+    if not run.get("repository_id") or run.get("head_repository_id") != run["repository_id"]:
+        return False
+    return artifact["name"] in ("core-build", f"tandem-{run['head_sha']}")
+
+
 def artifacts(name="", pages=1):
     found = []
     for page in range(1, pages + 1):
@@ -63,7 +73,7 @@ def artifacts(name="", pages=1):
         if done.returncode:
             die(f"gh: {done.stderr.strip()}")
         some = json.loads(done.stdout)["artifacts"]
-        found += [a for a in some if not a["expired"]]
+        found += [a for a in some if not a["expired"] and ours(a)]
         if len(some) < 100:
             break
     return found
@@ -114,7 +124,7 @@ def get_mock(sha, dll, kept, tmp):
     found = sorted(artifacts("core-build", pages=3), key=lambda a: not a["workflow_run"]["head_sha"].startswith(dll))
     one = next((a for a in found if fits(a)), None)
     if one is None:
-        die(f"CI has no mock player built from {sha[:9]}'s core and peer (kept 1 day: run its CI again)")
+        die(f"CI has no mock player built from {sha[:9]}'s core and peer (kept 1 day: `gh run list -c {sha}`, then `gh run rerun RUN`)")
     path = fetch(one, tmp)
     wanted = {"build/linux/peer/tandem-peer": "tandem-peer", "build/linux/runtime/libstdc++.so.6": "libstdc++.so.6", "build/linux/runtime/libgcc_s.so.1": "libgcc_s.so.1"}
     # Read as it comes, 3 GB unpacked: only these three reach the disk.
