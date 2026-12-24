@@ -160,10 +160,12 @@ struct ExitSeen {
 proto::ExitKind Classify(const ExitSeen &seen);
 
 // A vehicle left this fast rolls on with nobody at the wheel: its game keeps
-// sending its state until it is slower than kRestSpeed, or kRollUs is over.
+// sending its state until it is slower than kRestSpeed, or kRollUs is over
+// (30 s: at 12 s a car still rolling downhill was said at rest, stopped dead
+// on the others' games while it rolled on, a51c22's review, 2026-12-24).
 inline constexpr float kRollSpeed = 2.f;
 inline constexpr float kRestSpeed = 0.5f;
-inline constexpr std::uint64_t kRollUs = 12'000'000;
+inline constexpr std::uint64_t kRollUs = 30'000'000;
 bool Rolls(proto::ExitKind kind, float speed, bool driver);
 
 // ---- running into NPCs ----
@@ -247,4 +249,27 @@ private:
   std::map<proto::VehicleRef, proto::Gunner> m_seats;
   std::uint32_t m_revision{};
 };
+// ---- quickhacks from a seat ----
+
+// Our V rides with a partner (vehicle-combat.md, "Quickhacks from the
+// passenger's seat"): `seated` in a vehicle, not at its wheel (`driving`),
+// that another player drives (`driver`, 0: none) or whose body here is a
+// player's copy (`owner`, 0: none; its driver may have got out). A car's
+// seat or a bike's. While it does, its scanner slows no time (the driver
+// goes on at full speed, so a bubble would only freeze the NPCs around them
+// both and our own uploads) and the vehicle it rides is no quickhack target.
+bool RidesWithPartner(bool session, bool seated, bool driving, proto::PlayerId driver,
+                      proto::PlayerId owner);
+
+// The scanner's target while our V rides with a partner, each time the game
+// asks what the look finds. `found`: it finds something that is not the
+// vehicle we ride. `panel`: the quickhack panel is open on a target, `there`:
+// that target is still here and up, `metres` from our V, `lost`: seconds
+// since the look left it. The panel's target stays chosen over a pillar of
+// our own car or a gap in the look: the view is never turned, and another
+// target found takes its place at once, as on foot.
+inline constexpr float kSeatHoldSeconds = 1.5f;
+inline constexpr float kSeatHoldMetres = 100.f; // the game's vehicle quickhacks' own range
+enum class SeatTarget : std::uint8_t { AsFound = 0, Keep = 1, None = 2 };
+SeatTarget SeatTargetOf(bool found, bool panel, bool there, float metres, float lost);
 } // namespace tandem::vehiclecombat

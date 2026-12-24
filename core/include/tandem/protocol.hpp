@@ -1335,7 +1335,11 @@ struct NpcSet {
 // stamps and relays it.
 inline constexpr std::uint8_t kEpochJoin = 0, kEpochLoading = 1, kEpochFastTravel = 2,
                               kEpochTimeSkip = 3, // the clock jumped: the crowd is new
-    kEpochFrozen = 4;                             // our game stood still (photo mode) and is back
+    kEpochFrozen = 4,                             // our game stood still (photo mode) and is back
+    // Our V was put far away by the game itself (a quest's teleport): what
+    // is in flight about the place it left is void, and no more: its NPCs
+    // and vehicles stay its own (a companion comes along), its trade open.
+    kEpochMoved = 5;
 struct Epoch {
   PlayerId player{};           // whose world: set by the host from the connection
   std::uint32_t epoch{};       // that game's world epoch (1 at the start of a session)
@@ -1951,6 +1955,10 @@ struct Crime {                                   // Event channel
 inline constexpr std::uint8_t kPresenceMenu = 1;   // in a full-screen menu (inventory, map…)
 inline constexpr std::uint8_t kPresencePhoto = 2;  // in photo mode
 inline constexpr std::uint8_t kPresenceCombat = 4; // in combat
+// Behind a loading screen (said by its net thread: its scripts stand still).
+// Appended 2026-12-24, no version bump: a game without it says nothing of a
+// loading screen and reads nothing of this bit.
+inline constexpr std::uint8_t kPresenceLoading = 8;
 struct Presence {
   PlayerId player{};
   std::uint32_t revision{};
@@ -2684,7 +2692,8 @@ struct VehicleHit {                                  // Event channel
 
 // How a V left a vehicle when it was not a plain exit: jumped out of a car
 // on the move, thrown out by a crash or off a bike, died in the seat, or the
-// vehicle blew up under it. Sent by that V's game (Event channel; the host
+// vehicle blew up under it; and a plain exit (Normal) by its driver from a
+// car still rolling, said for its kExitRolling. Sent by that V's game (Event channel; the host
 // stamps and relays; not kept: it is of the moment), before its Seat says
 // it is on foot. With kExitRolling the car went on without a driver: its
 // game (the one simulating it) keeps sending its VehicleState until it

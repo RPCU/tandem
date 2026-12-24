@@ -126,9 +126,12 @@ std::uint64_t PlacedMember(std::uint64_t entry, const std::vector<std::uint64_t>
 // (Endpoint::InheritNpcsOf). Not a join, nor a game that stood still and is
 // back (photo mode, kEpochFrozen): its world was not rebuilt, its NPCs are
 // where they were, and handed over blind (no target carried) the enemies of
-// a fight lost their brain on its game for nothing.
+// a fight lost their brain on its game for nothing. Nor a V the game itself
+// put elsewhere (kEpochMoved): some may have come along; the others unload
+// as V walks away from them, each said by its owner.
 inline constexpr bool NpcsLeftOnEpoch(std::uint8_t reason) {
-  return reason != proto::kEpochJoin && reason != proto::kEpochFrozen;
+  return reason != proto::kEpochJoin && reason != proto::kEpochFrozen &&
+         reason != proto::kEpochMoved;
 }
 
 // Where regions overlap the host ranks first, then the lowest player id.

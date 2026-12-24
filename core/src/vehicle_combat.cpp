@@ -239,9 +239,12 @@ proto::ExitKind Classify(const ExitSeen &seen) {
 
 bool Rolls(proto::ExitKind kind, float speed, bool driver) {
   // Only a vehicle nobody drives any more rolls on: a passenger jumping out
-  // leaves the driver at the wheel. A wreck stays where it blew up.
-  return driver && kind != proto::ExitKind::Normal && kind != proto::ExitKind::Exploded &&
-         std::isfinite(speed) && speed >= kRollSpeed;
+  // leaves the driver at the wheel. A wreck stays where it blew up. A plain
+  // exit too (an unmount, a step out of a car still rolling): parked where
+  // the driver got out, the host's car left at 15.6 m/s stood still on the
+  // guest's game while it rolled on 45 m on the host's (a142, 2026-12-23
+  // 17:39).
+  return driver && kind != proto::ExitKind::Exploded && std::isfinite(speed) && speed >= kRollSpeed;
 }
 
 std::uint8_t RamFlags(float relativeSpeed, bool crowd) {
@@ -384,5 +387,16 @@ void Turrets::Set(const proto::Gunner &gunner) {
     m_seats.erase(gunner.vehicle);
   else
     m_seats[gunner.vehicle] = gunner;
+}
+bool RidesWithPartner(bool session, bool seated, bool driving, proto::PlayerId driver,
+                      proto::PlayerId owner) {
+  return session && seated && !driving && (driver != 0 || owner != 0);
+}
+
+SeatTarget SeatTargetOf(bool found, bool panel, bool there, float metres, float lost) {
+  if (found)
+    return SeatTarget::AsFound;
+  const bool keep = panel && there && metres <= kSeatHoldMetres && lost <= kSeatHoldSeconds;
+  return keep ? SeatTarget::Keep : SeatTarget::None;
 }
 } // namespace tandem::vehiclecombat

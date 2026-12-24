@@ -1590,7 +1590,8 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           inRange = (m.flags & ~p::kRuleFlags) == 0 && m.enemyHealth <= p::kMaxEnemyHealth &&
                     m.levelGap <= p::kMaxLevelGap;
         } else if constexpr (std::is_same_v<M, p::Presence>) {
-          inRange = (m.flags & ~(p::kPresenceMenu | p::kPresencePhoto | p::kPresenceCombat)) == 0;
+          inRange = (m.flags & ~(p::kPresenceMenu | p::kPresencePhoto | p::kPresenceCombat |
+                                 p::kPresenceLoading)) == 0;
         } else if constexpr (std::is_same_v<M, p::StatusVisuals>) {
           // The whole set, sorted, each record once, bounded (StatusSet).
           inRange = m.records.size() <= p::kMaxStatusVisuals &&
@@ -1791,6 +1792,23 @@ void Referee::CheckSequence(p::PlayerId from, const p::Message &message) {
   // On a guest, of another guest's stream the host passes on, any number
   // back is that restart (its first ones may be lost: the stream is
   // unreliable); the same number again is a repeat.
+  // A moving car's last state said again whole, stamp and all, a while
+  // after: its driver's game is frozen (netcode::FrozenWatch). Sooner, it is
+  // a double send, which the others would take for a freeze.
+  if (const auto *vehicle = std::get_if<p::VehicleState>(&message)) {
+    constexpr auto kSoonest = netcode::FrozenWatch::kAfterUs - 50'000;
+    auto &[said, saidUs] = m_carSaid[vehicle->player];
+    if (last != m_seqs.end() && last->second == vehicle->seq && said == *vehicle) {
+      const auto &v = vehicle->velocity;
+      const auto age =
+          m_hostNowUs > vehicle->timeUs ? m_hostNowUs - vehicle->timeUs : m_nowUs - saidUs;
+      if (std::hypot(v.x, v.y, v.z) > netcode::FrozenWatch::kMovingMs && age >= kSoonest)
+        return;
+    } else {
+      said = *vehicle;
+      saidUs = m_nowUs;
+    }
+  }
   const bool again = last != m_seqs.end() && ((seq->second == 1 && last->second > 1) ||
                                               (!m_host && seq->first != m_hostPlayer &&
                                                seq->first != from && seq->second != last->second));

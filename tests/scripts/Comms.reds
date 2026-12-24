@@ -4,6 +4,15 @@
 // state is the plugin's (TandemCommsNative): here what the test sets.
 
 public abstract class VmStubsComms {
+  // The linked, and what is said to them ("tags": "kind on seconds device;").
+  public static func TandemCommsNative_AnyLinked() -> Bool {
+    return TandemVmGetInt("alone") == 0;
+  }
+
+  public static func TandemCommsNative_Tag(type: Int32, on: Bool, seconds: Int32, npc: Uint32, entity: EntityID) -> Void {
+    TandemVmSetStr("tags", TandemVmGetStr("tags") + s"\(type) \(on) \(seconds) \(npc) \(EntityID.ToHash(entity));");
+  }
+
   // As core/src/comms_rules.cpp (setting 0 auto, 1 ask, 2 off).
   public static func TandemCommsRules_PhoneCall(setting: Int32, state: Int32, offeredThem: Bool, ringing: Bool) -> Int32 {
     if setting == 2 {
@@ -40,6 +49,16 @@ public abstract class VmStubsComms {
       return 1;
     }
     return done && state == 0 && setting == 0 ? 2 : 0;
+  }
+
+  public static func TandemCommsRules_PressOnPartner(setting: Int32, state: Int32, ringing: Bool) -> Int32 {
+    if setting == 2 {
+      return 2;
+    }
+    if state == 3 {
+      return 0;
+    }
+    return state == 1 && ringing ? 3 : 1;
   }
 
   public static func TandemCommsRules_NewsOf(inSession: Bool, now: Int32, before: Int32, setting: Int32) -> Int32 {
@@ -93,7 +112,7 @@ public abstract class VmStubsComms {
   }
 
   // The partner's contact the phone shows (the plugin makes it): none here.
-  public static func TandemCommsNative_PartnerContact(player: Uint32, name: String) -> ref<JournalContact> {
+  public static func TandemCommsNative_PartnerContact(player: Uint32, name: String, avatar: TweakDBID) -> ref<JournalContact> {
     return null;
   }
 
@@ -125,8 +144,18 @@ public func VmTestLinkChanged(player: Uint32, now: Int32, before: Int32) -> Void
 }
 
 @addMethod(TandemComms)
+public func VmTestPress(player: Uint32) -> Bool {
+  return this.PressOnPartner(player);
+}
+
+@addMethod(TandemComms)
 public func VmTestRinging(player: Uint32) -> Bool {
   return this.m_holocall.IsCalling(player);
+}
+
+@addMethod(TandemComms)
+public func VmTestYou(you: Uint32) -> Void {
+  this.m_you = you;
 }
 
 @addMethod(TandemHolocall)
@@ -188,6 +217,62 @@ public class TandemVmTestComms {
     TandemVmAssert(stale.VmTestRinging(2u), "it rings again");
   }
 
+  // The ping key on a partner: linked, a ping and no consent touched (it
+  // ended the link for both until 2026-12-23); not linked, the call.
+  public static func TestPingKeyNeverUnlinks() -> Void {
+    let setting = 0;
+    while setting < 2 {
+      let comms = TandemVmTestComms.Comms();
+      TandemVmSetInt("linkSetting", setting);
+      TandemVmSetInt("link:2", 3);
+      TandemVmAssert(comms.VmTestPress(2u), "linked: the press pings");
+      TandemVmAssert(comms.VmTestPress(2u), "and again");
+      TandemVmEqualStr(TandemVmGetStr("links"), "", "no consent changed: linked on both sides");
+      TandemVmEqualInt(TandemVmGetInt("notices"), 0, "nothing said of the link");
+      setting += 1;
+    }
+    let asks = TandemVmTestComms.Comms();
+    TandemVmSetStr("links", "");
+    TandemVmSetInt("link:2", 0);
+    TandemVmSetInt("linkSetting", 1);
+    TandemVmAssert(!asks.VmTestPress(2u), "not linked: no ping");
+    TandemVmEqualStr(TandemVmGetStr("links"), "2 true", "asked");
+    TandemVmAssert(asks.VmTestRinging(2u), "it rings");
+    // Pressed again while it rings: said, not taken back.
+    TandemVmSetInt("link:2", 1);
+    TandemVmAssert(!asks.VmTestPress(2u), "still asking: no ping");
+    TandemVmEqualStr(TandemVmGetStr("links"), "2 true", "the request stands");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Comms-LinkSent: "), "said");
+    // Their request: accepted.
+    let theirs = TandemVmTestComms.Comms();
+    TandemVmSetStr("links", "");
+    TandemVmSetInt("linkSetting", 1);
+    TandemVmSetInt("link:2", 2);
+    TandemVmAssert(!theirs.VmTestPress(2u), "their request: no ping");
+    TandemVmEqualStr(TandemVmGetStr("links"), "2 true", "accepted");
+    // Links off: said, nothing changed.
+    let off = TandemVmTestComms.Comms();
+    TandemVmSetStr("links", "");
+    TandemVmSetInt("linkSetting", 2);
+    TandemVmAssert(!off.VmTestPress(2u), "links off: no ping");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Comms-LinksOff: "), "said");
+    TandemVmEqualStr(TandemVmGetStr("links"), "", "no consent changed");
+  }
+
+  // The phone hangs up whatever began the link: automatic, or asked.
+  public static func TestPhoneEndsEveryLink() -> Void {
+    let setting = 0;
+    while setting < 2 {
+      let comms = TandemVmTestComms.Comms();
+      TandemVmSetStr("links", "");
+      TandemVmSetInt("linkSetting", setting);
+      TandemVmSetInt("link:2", 3);
+      TandemVmAssert(comms.PhoneCall(2u), "hung up");
+      TandemVmEqualStr(TandemVmGetStr("links"), "2 false", "our consent taken back");
+      setting += 1;
+    }
+  }
+
   // Links off: refused in words, nothing changed.
   public static func TestLinksOff() -> Void {
     let comms = TandemVmTestComms.Comms();
@@ -219,6 +304,15 @@ public class TandemVmTestComms {
     TandemVmEqualInt(back.VmTestMode(), 0, "a clock gone back: over");
   }
 
+  // A ping answered (comms::Board): what its mark says.
+  public static func TestAnsweredLabel() -> Void {
+    let comms = TandemVmTestComms.Comms();
+    comms.VmTestYou(1u);
+    TandemVmEqualStr(comms.AnsweredLabel("Enemy", 0u), "Enemy", "nobody");
+    TandemVmEqualStr(comms.AnsweredLabel("Enemy", 2u), "Enemy (Judy is on it)", "a partner");
+    TandemVmEqualStr(comms.AnsweredLabel("Judy: Enemy", 1u), "Judy: Enemy (you are on it)", "our V");
+  }
+
   // Linked, broken, gone while we called.
   public static func TestLinkChanged() -> Void {
     let comms = TandemVmTestComms.Comms();
@@ -238,4 +332,35 @@ public class TandemVmTestComms {
     TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "comms: Judy left while we called"), "gone while we called");
     TandemVmEqualStr(TandemVmGetStr("log"), "holocall: Judy: Judy is unavailable", "the call view says why");
   }
+}
+
+public class TandemVmTestNetworkPulse {
+  private static func Session() -> ref<TandemComms> {
+    VmScene.Reset();
+    let comms = new TandemComms();
+    comms.VmTestStart();
+    comms.VmTestYou(1u);
+    return comms;
+  }
+
+  // Our scan of an NPC gone since says nothing; a pulse is a reveal of the
+  // device it comes from, for as long as the game's own. (The access point of
+  // a live one is the game's to read: in game only.)
+  public static func TestScanOfAnNpc() -> Void {
+    let comms = TandemVmTestNetworkPulse.Session();
+    comms.NetworkScanned(EntityID.FromHash(9402ul));
+    TandemVmEqualStr(TandemVmGetStr("tags"), "", "gone since: nothing");
+    comms.VmTestPulse(EntityID.FromHash(4294977098ul));
+    TandemVmEqualStr(TandemVmGetStr("tags"), "1 true 10 0 4294977098;", "the access point revealed for the linked");
+  }
+}
+
+@addMethod(TandemComms)
+public func VmTestYou(you: Uint32) -> Void {
+  this.m_you = you;
+}
+
+@addMethod(TandemComms)
+public func VmTestPulse(device: EntityID) -> Void {
+  this.SayPulse(device, "test");
 }

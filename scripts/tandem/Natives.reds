@@ -432,6 +432,8 @@ public native class TandemNative extends IScriptable {
   public static native func SceneAnimationSeen() -> Void
   public static native func SceneAnimation() -> Bool
   public static native func SeatMoving(player: Uint32, moving: Bool) -> Void
+  // Host clock of the newest pose heard of that player (0: none).
+  public static native func RemotePoseUs(player: Uint32) -> Uint64
   public static native func PuppetRecord(body: Int32) -> String
   public static native func IsProbe() -> Bool
   public static native func ClipLengths(entity: ref<Entity>) -> String
@@ -565,6 +567,9 @@ public native class TandemNative extends IScriptable {
   public static native func SendPaused(paused: Bool)
   public static native func PausedPlayers() -> array<Uint32>
   public static native func PausedChanges() -> Int32
+  // The other players nothing comes from now (Endpoint::SilentPlayers): their
+  // connection gives no sign for 3 s, not a menu, a pause or a loading screen.
+  public static native func SilentPlayers() -> array<Uint32>
   public static native func PhysicsBacklog() -> Int32
   public static native func PhysicsBacklogLimit() -> Int32
   public static native func PlayerName(player: Uint32) -> String
@@ -602,6 +607,9 @@ public native class TandemNative extends IScriptable {
   public static native func RemoteSeatOwner(player: Uint32) -> Uint32
   public static native func RemoteVehiclePosition(player: Uint32) -> Vector4
   public static native func RemoteVehicleOrientation(player: Uint32) -> Quaternion
+  // The speed its newest state says (m/s; its car's, not the copy's); -1
+  // when there is none.
+  public static native func RemoteVehicleSpeed(player: Uint32) -> Float
   // Rides (Transit.reds): kind 0 none, 1 metro, 2 ride, 3 scene, 4 along; flags 1
   // skipping, 2 seats for partners; stations are ENcartStations (0 unknown).
   public static native func SendTransit(kind: Int32, flags: Int32, at: Int32, next: Int32, vehicle: EntityID, seat: CName, carrier: Uint32)
@@ -621,8 +629,9 @@ public native class TandemNative extends IScriptable {
   public static native func RemoteHeld(player: Uint32, left: Bool) -> TweakDBID
   public static native func TakeShots() -> array<TandemShot>
   // voiceMale: the voice tone chosen at the V's creation (the state's brain
-  // gender), sent with the look.
-  public static native func SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, voiceMale: Bool, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32
+  // gender), sent with the look; arms: the arms group of the arm cyberware
+  // worn (TandemArms.Ours).
+  public static native func SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, voiceMale: Bool, arms: String, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32
   public static native func RemoteAppearanceChanges(player: Uint32) -> Int32
   public static native func RemoteItems(player: Uint32) -> array<TweakDBID>
   // The keys scheduled (0: what it wears already), -1 none or failed, -2 it
@@ -684,6 +693,14 @@ public native class TandemNative extends IScriptable {
   // code, or no relay in tandem.ini; starts now, or with the next game).
   public static native func RelayCode() -> String
   public static native func RelayStatus() -> String
+  // The system's clipboard, for join codes alone: ours put there
+  // (CodeCopied reads back: 1 it is, 0 another program holds it, -1 not known
+  // yet: the plugin does it on a thread of its own); one a friend sent, when it
+  // holds that and nothing else ("K7Q-2M9"; "" otherwise: nothing of it is
+  // told). Asked only while the Join list is open.
+  public static native func CopyCode(code: String) -> Void
+  public static native func CodeCopied() -> Int32
+  public static native func CopiedCode() -> String
   // The host's code is its kept one (the same next session); another code
   // now (false: not hosting through a relay); the connection check
   // ("direct": direct connections likely, "relay": relay only, "" not
@@ -692,6 +709,11 @@ public native class TandemNative extends IScriptable {
   public static native func RelayNewCode() -> Bool
   public static native func RelayCheck() -> String
   public static native func RelayDirect() -> Int32
+  // A join code asked of the relay before anything loads for it; CodeState
+  // reads it back: 0 no session has it, 1 one does, 2 no answer, -1 not
+  // answered yet.
+  public static native func CheckCode(code: String) -> Void
+  public static native func CodeState(code: String) -> Int32
   public static native func JoinByCode(code: String) -> Bool
   // Join a recent host by its ID (TandemHost.hostId) through tandem.ini's
   // relay, with no code (false: no relay, or not an ID).
