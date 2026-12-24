@@ -38,6 +38,8 @@ public native class TandemBench extends IScriptable {
   public static native func PartnerHeard(number: Uint32, cars: Bool) -> Int32
   public static native func PartnerSeesOwner(number: Uint32, car: Uint32) -> Uint32
   public static native func Findings() -> array<String>
+  // The engine's functions the plugin asked for and the bench has not.
+  public static native func EngineAsked() -> array<String>
   public static native func Log() -> array<String>
 }
 

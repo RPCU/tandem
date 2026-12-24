@@ -578,6 +578,12 @@ struct TandemBench : Red::IScriptable {
       out.PushBack(line.c_str());
     return out;
   }
+  static Red::DynArray<Red::CString> EngineAsked() {
+    Red::DynArray<Red::CString> out;
+    for (const auto &[name, times] : EngineCalls())
+      out.PushBack(std::format("{} ({})", name, times).c_str());
+    return out;
+  }
   static Red::DynArray<Red::CString> Log() {
     Red::DynArray<Red::CString> out;
     for (const auto &line : std::exchange(Logged(), {}))
@@ -617,5 +623,6 @@ RTTI_DEFINE_CLASS(bench::TandemBench, "TandemBench", {
   RTTI_METHOD(PartnerHeard);
   RTTI_METHOD(PartnerSeesOwner);
   RTTI_METHOD(Findings);
+  RTTI_METHOD(EngineAsked);
   RTTI_METHOD(Log);
 });

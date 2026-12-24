@@ -286,6 +286,8 @@ public class TandemVmTestRealLoad {
     }
     let you = TandemNative.You();
     let load = 0;
+    // (Its puppet stands here once its look was waited for.)
+    VmBench.Seconds(12.0);
     while load < 2 {
       VmBench.Seconds(6.0);
       TandemBench.PartnerTrade(other, you);

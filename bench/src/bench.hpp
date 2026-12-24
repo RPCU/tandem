@@ -6,6 +6,7 @@
 #include "tandem/endpoint.hpp"
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -24,6 +25,8 @@ std::unique_ptr<tandem::Endpoint> OurEndpoint(tandem::Identity identity, bool ho
 void OursGone(tandem::Endpoint *endpoint);
 // Every line the plugin logged, "warning: " and "error: " before theirs.
 std::vector<std::string> &Logged();
+// The engine's functions asked and not here, and how often.
+std::map<std::string, std::uint32_t> &EngineCalls();
 // Before each native the scripts call: the net thread's pass between two of
 // them, when a test asked for it (TandemBench.NetBetweenNatives).
 void BeforeNative();

@@ -24,7 +24,7 @@ enable_language(ASM)
 set(_stubs "${CMAKE_CURRENT_BINARY_DIR}/engine_stubs.S")
 add_custom_command(
   OUTPUT "${_stubs}"
-  COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/stubs.py" "${_stubs}"
+  COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/stubs.py" "${_stubs}" "${_plugin}"
           "$<TARGET_OBJECTS:tandem_bench_objects>" "$<TARGET_FILE:tandem_core>"
           "$<TARGET_FILE:tandem_sim>"
   DEPENDS tandem_bench_objects tandem_core tandem_sim stubs.py

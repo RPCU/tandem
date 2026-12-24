@@ -27,7 +27,6 @@
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <set>
 #include <thread>
 #include <unordered_map>
 
@@ -321,6 +320,10 @@ void Logger::Error(PluginHandle, const char *message) const { Line("error: ", me
 } // namespace RED4ext::v1
 
 namespace bench {
+std::map<std::string, std::uint32_t> &EngineCalls() {
+  static std::map<std::string, std::uint32_t> calls;
+  return calls;
+}
 std::vector<std::string> &Logged() {
   static std::vector<std::string> lines;
   return lines;
@@ -417,15 +420,15 @@ BENCH_API int bench_call(std::uint32_t i, const std::uint8_t *in, std::size_t si
   *outSize = g_answer.size();
   return code;
 }
-// What an undefined engine symbol comes to (bench/stubs.py). On the net
-// thread nobody takes it: noted, and nothing done (the stall report's beats,
-// stall.cpp, is what it calls).
+// What an undefined engine symbol comes to (bench/stubs.py): noted, the
+// native goes on with 0...
+void bench_noted(const char *symbol) { ++bench::EngineCalls()[symbol]; }
+// ...or, for one whose answer cannot be made up, the native ends there. On
+// the net thread nobody would take it: noted alone.
 std::uint64_t bench_missing(const char *symbol) {
+  bench_noted(symbol);
   if (bench::t_script)
     throw bench::EngineCall(symbol);
-  static std::set<std::string> s_noted;
-  if (s_noted.emplace(symbol).second)
-    bench::Logged().push_back(std::string("bench: the net thread called ") + symbol);
   return 0;
 }
 }
