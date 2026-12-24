@@ -1271,6 +1271,10 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   // (A spawn of ours sent back is a repeat the endpoint ignores.)
   if (const auto car = TrafficOwnedBy(message);
       car && CarOwnerOf(*car) == m_self && !std::holds_alternative<p::TrafficSpawn>(message) &&
+      // (One of our old session's, back under our id: the host may say that it
+      // chases nobody, its target gone, before it shows it to our new game,
+      // which has no such car. sim-fuzz --players 4, seed 6019.)
+      m_carsKnown.contains(*car) &&
       // (The host's record letting go of one of ours, "away": as an NPC's.)
       !(std::holds_alternative<p::TrafficGone>(message) &&
         std::get<p::TrafficGone>(message).reason == p::kTrafficAway))
@@ -3292,7 +3296,10 @@ void Referee::Note(const p::Message &message, bool sent) {
         } else if constexpr (std::is_same_v<M, p::DeviceSet>) {
           if (!sent && !m_host)
             m_breached.clear();
+        } else if constexpr (std::is_same_v<M, p::TrafficSpawn>) {
+          m_carsKnown.insert(m.id);
         } else if constexpr (std::is_same_v<M, p::TrafficOwnership>) {
+          m_carsKnown.insert(m.id);
           // A move its old owner never gave (no state of its: inherited)
           // may cross that owner's word.
           if (CarOwnerOf(m.id) != m.owner)
@@ -3302,6 +3309,7 @@ void Referee::Note(const p::Message &message, bool sent) {
             m_carsGaveAway.erase(m.id);
         } else if constexpr (std::is_same_v<M, p::TrafficHandoverState>) {
           // As for an NPC: the giver's state makes the receiver its owner.
+          m_carsKnown.insert(m.id);
           if (sent && !m_host && m.to != m_self)
             m_carsGaveAway[m.id] = m.to;
           if (m.to != p::kNoPlayer) {

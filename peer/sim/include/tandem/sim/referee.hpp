@@ -263,6 +263,7 @@ private:
   std::map<proto::NpcId, proto::PlayerId> m_owners;        // NpcOwner said so
   std::set<proto::NpcId> m_given;                          // handed to us, not yet run
   std::map<proto::TrafficId, proto::PlayerId> m_carOwners; // TrafficOwnership said so
+  std::set<proto::TrafficId> m_carsKnown; // announced, moved or given in this session
   // Handed to us, not yet run: by whom, and whether inherited (a refusal
   // gives it back to its giver, traffic.md; an inherited one goes).
   struct CarGift {

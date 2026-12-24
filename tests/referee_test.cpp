@@ -386,6 +386,19 @@ TEST_CASE("referee: an old owner's reliable word on a car crosses an inheritance
   CHECK(Rules(host).empty());
 }
 
+TEST_CASE("referee: a car of our old session is not ours until our new game has it") {
+  // sim-fuzz --players 4, seed 6019: back under our id, told that a car of our
+  // old game's range chases nobody (its target left) before the list of cars.
+  const auto car = proto::MakeTrafficId(2, 2);
+  auto guest = Guest();
+  guest.Received(1, proto::Chase{.vehicle = car}, kSecond);
+  CHECK(Rules(guest).empty());
+  // Announced by our game, it is.
+  guest.Sent(1, proto::TrafficSpawn{.id = car}, 2 * kSecond);
+  guest.Received(1, proto::Chase{.vehicle = car}, 3 * kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
+}
+
 TEST_CASE("referee: a frozen driver's car says its last state again, whole") {
   auto guest = Guest();
   proto::VehicleState car{.player = 1, .seq = 7, .timeUs = kSecond, .velocity = {20.f, 0.f, 0.f}};
@@ -766,8 +779,9 @@ TEST_CASE("referee: a cut it is told of holds words up, however short the speech
       guest.NoteCut(true, kSecond + 600'000);
     if (told)
       guest.NoteCut(false, 5 * kSecond + 900'000);
+    std::uint32_t seq = 0;
     for (auto at = 5 * kSecond + 900'000; at < castUs; at += 100'000) {
-      guest.Received(1, proto::Ping{}, at);
+      guest.Received(1, proto::PlayerState{.player = 1, .seq = ++seq}, at);
       guest.Tick(at);
     }
     return Rules(guest);
