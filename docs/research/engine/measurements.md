@@ -151,7 +151,8 @@ which spawns bodies in rows and logs their components.
   the simulated games, the fake game) should be as slow as. Read by
   `tools/engine-delays.py` from the 815 game logs of 2026-11 and 12 our runs
   kept, asked to done, frame time and our own steps included; "no end": never
-  seen done before the log ended or it was asked again. [2.5-verified]
+  seen done before the log ended or it was asked again. The deletions are
+  only those that had to wait, not all. [2.5-verified]
 
   | what | seen | least | half by | 9 of 10 by | longest | no end |
   | --- | --- | --- | --- | --- | --- | --- |
@@ -161,7 +162,7 @@ which spawns bodies in rows and logs their components.
   | out of a seat asked -> the controller off | 14 | 0.03 s | 0.15 s | 0.23 s | 0.34 s | 29 |
   | out of a seat and in again asked -> seated | 42 | 0.18 s | 0.23 s | 0.27 s | 0.57 s | 1 |
   | a puppet hidden for a jump -> shown | 310 | 0.36 s | 0.41 s | 0.56 s | 0.76 s | 5 |
-  | a deletion asked too early -> done | 96722 | 0.02 s | 0.59 s | 1.51 s | 10.04 s | 0 |
+  | a deletion asked before it could be done -> done | 96722 | 0.02 s | 0.59 s | 1.51 s | 10.04 s | 0 |
   | a workspot left by its jump -> out of it | 81 | 0.03 s | 0.97 s | 4.27 s | 5.64 s | 0 |
   | a teleport -> settled (whole seconds) | 421 | 1 s | 1 s | 2 s | 40.4 s | 0 |
   | a loading screen in a session | 5 | 2.29 s | 2.37 s | 12.50 s | 12.50 s | 3 |
