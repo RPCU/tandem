@@ -22,7 +22,7 @@ mkdir -p fuzz-coverage
 
 echo "shard $shard: seeds $first..$((first + SEEDS - 1)), $SECONDS_EACH s each, $players players"
 set +e
-"$peer" sim-fuzz --players "$players" --seeds "$SEEDS" --first "$first" \
+"$peer" sim-fuzz --real-time --players "$players" --seeds "$SEEDS" --first "$first" \
   --seconds "$SECONDS_EACH" --pace 4 --quiet --keep-failed "$kept" 2>&1 |
   tee "$log" | sed -u "s/^/$shard| /"
 status=${PIPESTATUS[0]}

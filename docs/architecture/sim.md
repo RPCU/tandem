@@ -529,7 +529,8 @@ sim:fuzz K=50`): K pairs of simulated games in one process over loopback,
   (below); removed when the seed passes, kept when it fails, with a line
   `kept in DIR/seed-N; again: tandem-peer sim-fuzz …` that plays it again.
 - `sim-fuzz` runs on simulated time (`testing.md`, "Simulated time"): a 30 s
-  seed takes the time it computes. `--real-time`: the machine's clock.
+  seed takes the time it computes. `--real-time`: the machine's clock, as the Fuzz
+  workflow runs it (`tools/ci-fuzz-shard.sh`).
 - **The wire journal** (`Referee::OnJournal`, `GameOptions::wire`; on
   with `--keep-failed`): a line per message of the ownership domains each
   game's referee sees, sent or heard (`host: wire to 3 NpcOwner owner 3
