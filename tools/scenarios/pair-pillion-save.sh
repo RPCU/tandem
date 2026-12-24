@@ -57,9 +57,15 @@ save_now() {
   newest=$(sed -n 's/^[^ ]* [^ ]* \(.*sav\.dat\)$/\1/p' <<<"$new" | head -1)
   [ -n "$newest" ] || fail "the game says $name was written, but no sav.dat is new in $saves"
   remote "cat '$saves/$newest'" >"$out/$name.sav"
+  # (Whole, under its own name, for tools/no-tandem-check.sh to load: SAVE.)
+  mkdir -p "$out/$name-save"
+  remote "tar -C '$saves' -cf - '$(dirname "$newest")'" | tar -C "$out/$name-save" -xf -
 }
+# Who sits where is in every save, the street's passengers too; the game drops
+# each whose body the save does not have as it loads it, the partner's puppet
+# among them (research vehicles.md §13.495): those are noted, not counted.
 counts() {
-  python3 tools/save-names.py "$out/$1.sav" --name seat_back_left --name TandemPillion >"$out/$1.names" ||
+  python3 tools/save-names.py "$out/$1.sav" --name seat_back_left --name TandemPillion --mounts >"$out/$1.names" ||
     fail "$1.sav was not read whole: $(tail -1 "$out/$1.names")"
   sed -n 's/^  //p' "$out/$1.names" | tr '\n' ';'
 }
@@ -114,6 +120,8 @@ note "without the seat: $without"
 note "with it: $with"
 note "the partner on it: $ridden"
 note "after the session: $after"
+note "with the partner on it, dropped at a load: $(grep '^# seat_back_left' "$out/ridden.names")"
+note "loaded with and without tandem: SAVE=$(dirname "$(find "$out/ridden-save" -name sav.dat)") EXPECT='^ride .* in seat_front_left behind nobody' tools/no-tandem-check.sh"
 expect_value "$with" = "$without"
 expect_value "$ridden" = "$without"
 expect_value "$after" = "$without"

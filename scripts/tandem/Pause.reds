@@ -2,7 +2,9 @@
 // open problems). Our pause menu opening and closing goes to the others;
 // while any other player is in theirs, our world is paused the way the pause
 // menu pauses it (PauseMenuBackgroundGameController: the system requests
-// handler's PauseGame / UnpauseGame), without opening our menu.
+// handler's PauseGame / UnpauseGame), without opening our menu. A shard's
+// popup asks for the same pause: lifted while another player is here
+// (LiftShard).
 //
 // Our own delayed tick (TandemSystem.Tick) stands still while the world is
 // paused, so the plugin calls TandemPause.Frame every frame instead
@@ -51,6 +53,13 @@ public class TandemPause {
   private let m_backlogLogged: Int32;
   private let m_lifting: Int32;
   private let m_lifts: Int32;
+  // A shard's popup is up (Time.reds, Activities.reds: its own calls), and
+  // its pause was lifted (said once a popup).
+  private let m_shard: Bool;
+  private let m_shardSaid: Bool;
+  // The pause menu's background is up, the death screen's too (it pauses the
+  // game itself): its pause is never lifted.
+  private let m_background: Bool;
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
@@ -65,6 +74,7 @@ public class TandemPause {
   // Our pause menu is up as the session begins (TandemSystem.BeginSession).
   public func MenuUpAtStart() -> Void {
     this.m_menuUpAtStart = true;
+    this.m_background = true;
   }
 
   // The world goes away (another save, the main menu): give our pause back.
@@ -263,10 +273,45 @@ public class TandemPause {
       this.Release();
       TandemNative.Log("pause: world resumed");
     }
+    this.LiftShard(handler);
     if handler.IsGamePaused() && (this.m_holding || this.m_menuOpen) {
       this.Watch(handler);
     } else if this.m_pausedFrames > 0 {
       this.WatchOver();
+    }
+  }
+
+  // A shard's popup is up, or closed.
+  public static func ShardUp(up: Bool) -> Void {
+    let pause = TandemPause.Of(GetGameInstance());
+    if IsDefined(pause) {
+      pause.m_shard = up;
+      pause.m_shardSaid = false;
+    }
+  }
+
+  // The pause menu's background, or the death screen's, comes up or goes.
+  public static func Background(up: Bool) -> Void {
+    let pause = TandemPause.Of(GetGameInstance());
+    if IsDefined(pause) {
+      pause.m_background = up;
+    }
+  }
+
+  // Our V reads a shard with another player in the session: the pause its
+  // popup asks for is lifted, on every frame while the popup is up, for the
+  // people and cars our game runs stand still for everyone in it. (Unpaused
+  // in the popup's own call, before the pause was in, the world stopped all
+  // the same: pair-menu-texts, 2026-12-24.) Here, not in our tick, which
+  // stands still with the world. Never the pause menu's nor a partner's.
+  private func LiftShard(handler: wref<inkISystemRequestsHandler>) -> Void {
+    if !this.m_shard || this.m_background || this.m_menuOpen || this.m_holding || !handler.IsGamePaused() || !TandemTime.SharedWorld() {
+      return;
+    }
+    handler.UnpauseGame();
+    if !this.m_shardSaid {
+      this.m_shardSaid = true;
+      TandemNative.Log("time: a shard's popup paused the shared world: unpaused while it is read, only the pause menu stops it");
     }
   }
 
@@ -385,6 +430,7 @@ public class TandemPause {
 @wrapMethod(PauseMenuBackgroundGameController)
 protected cb func OnInitialize() -> Bool {
   TandemNative.HookRan(n"Pause.PauseMenuBackgroundGameController.OnInitialize");
+  TandemPause.Background(true);
   let result = wrappedMethod();
   TandemPause.MenuOpened(this.GetPlayerControlledObject());
   return result;
@@ -394,6 +440,7 @@ protected cb func OnInitialize() -> Bool {
 protected cb func OnUninitialize() -> Bool {
   TandemNative.HookRan(n"Pause.PauseMenuBackgroundGameController.OnUninitialize");
   let result = wrappedMethod();
+  TandemPause.Background(false);
   TandemPause.MenuClosed(this.GetPlayerControlledObject());
   return result;
 }

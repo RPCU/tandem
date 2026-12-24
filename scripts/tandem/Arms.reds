@@ -200,14 +200,15 @@ public abstract class TandemArms {
   // Its mantis blades out: their own graph keeps them folded on a partner's
   // copy though told (Unfold; pair-arms 13:10, 2026-12-24), so the plugin
   // puts their bones out as that graph hands its pose over (core's
-  // blades::Unfold). Looked for on the body, where the engine puts the
-  // item's components, then on the item; again at each look.
+  // blades::Unfold). On the item's own component (13:34, 2026-12-24: the
+  // body asked first let them go and took them again at every look), then on
+  // the body, whose list has the item's meshes.
   private static func Blades(puppet: ref<TandemPuppet>, body: ref<GameObject>, drawn: TweakDBID) -> Void {
     if puppet.armsSeen < 1 || TandemArms.Reach(body) < 0.0 {
       return;
     }
     let item = GameInstance.GetTransactionSystem(body.GetGame()).GetItemInSlot(body, t"AttachmentSlots.WeaponRight");
-    puppet.armsBlades = TandemNative.PoseBlades(puppet.player, body) || TandemNative.PoseBlades(puppet.player, item);
+    puppet.armsBlades = TandemNative.PoseBlades(puppet.player, item) || TandemNative.PoseBlades(puppet.player, body);
     if !puppet.armsBlades && puppet.armsSeen == 3 {
       TandemDegraded.Fallback("arms look", s"player \(puppet.player): the blades of its \(TandemNames.Of(drawn)) were not found: they stay folded");
     }

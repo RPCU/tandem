@@ -133,11 +133,21 @@ public abstract class TandemBladeTest {
   private static func LauncherReady(game: GameInstance, player: ref<PlayerPuppet>) -> Void {
     let before = player.GetProjectileLauncherCharges();
     GameInstance.GetStatPoolsSystem(game).RequestSettingStatPoolMaxValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.ProjectileLauncherCharges, null);
-    let button = EquipmentSystem.GetData(player).GetItemIDFromHotkey(EHotkey.RB);
+    // The arm as it lies in V's inventory: an item given is a unique one, its
+    // id not the one it was asked by (loot.md §13.482). That one on the button
+    // is nothing the game can draw, and its slot leaves the HUD (pair-arms
+    // 13:35, 2026-12-24).
+    let data = EquipmentSystem.GetData(player);
+    let items = GameInstance.GetTransactionSystem(game);
+    let asked = data.GetItemIDFromHotkey(EHotkey.RB);
+    let worn = TandemArms.Worn(data);
+    let own = items.HasItem(player, worn) ? worn : TandemWeapons.ItemOf(player, t"Items.ProjectileLauncher");
+    data.AssignItemToHotkey(own, EHotkey.RB);
+    let button = data.GetItemIDFromHotkey(EHotkey.RB);
     let board = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIInteractions);
     let hubs = FromVariant<DialogChoiceHubs>(board.GetVariant(GetAllBlackboardDefs().UIInteractions.DialogChoiceHubs));
     let zone = player.GetPlayerStateMachineBlackboard().GetInt(GetAllBlackboardDefs().PlayerStateMachine.Zones);
-    TandemNative.Log(s"test arms: launcher filled (\(before) round(s) before), on the button \(ItemID.IsValid(button) ? TandemNames.Of(ItemID.GetTDBID(button)) : "none"), \(ArraySize(hubs.choiceHubs)) choice hub(s), zone \(zone)");
+    TandemNative.Log(s"test arms: launcher filled (\(before) round(s) before), on the button \(ItemID.IsValid(button) ? TandemNames.Of(ItemID.GetTDBID(button)) : "none"), \(ArraySize(hubs.choiceHubs)) choice hub(s), zone \(zone); in the inventory \(items.HasItem(player, button)) (before \(items.HasItem(player, asked)), the arm worn \(items.HasItem(player, worn))), the button restricted \(PlayerGameplayRestrictions.IsHotkeyRestricted(game, EHotkey.RB))");
   }
 
   // The arms' slot, what our V holds and the melee state.

@@ -413,6 +413,23 @@ public class TandemVmTestSeats {
     TandemVmEqualInt(mounting.vmMounts, 1, "no mount asked for");
   }
 
+  // Its player leaves, or the session ends, with its mantis blades drawn: the
+  // plugin holds them by their address no longer, once for its puppet.
+  public static func TestAPuppetThatGoesLetsItsBladesGo() -> Void {
+    let system: ref<VmTandemSystem>;
+    let mounting: ref<VmLateMounting>;
+    let puppet = TandemVmTestSeats.JustSeated(system, mounting);
+    puppet.armsBlades = true;
+    TandemVmSetStr("blades let go", "");
+    system.VmLeave(2u);
+    TandemVmEqualStr(TandemVmGetStr("blades let go"), "2 ", "it left");
+    puppet = TandemVmTestSeats.JustSeated(system, mounting);
+    puppet.armsBlades = true;
+    TandemVmSetStr("blades let go", "");
+    system.RemoveAllPuppets();
+    TandemVmEqualStr(TandemVmGetStr("blades let go"), "2 ", "the session ended");
+  }
+
   // Its player gets out while the puppet is out of its seat to be seated
   // again: the controller the seat had detached is put back (the partner
   // stood frozen on foot until its next seat).
@@ -917,6 +934,14 @@ public abstract class VmStubsSeatGap {
   public static func TandemNative_ClearMirrors() -> Void {}
 
   public static func TandemNative_PoseBind(player: Uint32, entity: ref<Entity>) -> Void {}
+
+  // Whose mantis blades were let go.
+  public static func TandemNative_PoseBlades(player: Uint32, entity: ref<Entity>) -> Bool {
+    if !IsDefined(entity) {
+      TandemVmSetStr("blades let go", TandemVmGetStr("blades let go") + s"\(player) ");
+    }
+    return IsDefined(entity);
+  }
 
   public static func TandemNative_SeatMoving(player: Uint32, moving: Bool) -> Void {}
 

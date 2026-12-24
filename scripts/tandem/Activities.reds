@@ -1350,6 +1350,8 @@ protected cb func OnInitialize() -> Bool {
 @wrapMethod(ShardNotificationController)
 protected cb func OnUninitialize() -> Bool {
   TandemNative.HookRan(n"Activities.ShardNotificationController.OnUninitialize");
+  // (Closed without its own close, as its menu layer goes.)
+  TandemPause.ShardUp(false);
   let result = wrappedMethod();
   TandemMenus.Entered(0, n"None", false);
   return result;

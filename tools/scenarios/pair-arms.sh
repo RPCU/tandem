@@ -96,7 +96,7 @@ arm_look() {
     # puts it away unfired (launcher.pilot).
     pause 3 # settle: our copy's new body standing before the launcher comes out; no line says when it is dressed
     pcmd test arms launcher ready
-    look_says partner 'test arms: launcher filled \([0-9]+ round\(s\) before\), on the button Items.ProjectileLauncher, 0 choice hub' 5 || true
+    look_says partner 'test arms: launcher filled \([0-9]+ round\(s\) before\), on the button Items.ProjectileLauncher, 0 choice hub\(s\), zone [0-9]+; in the inventory true .*restricted false' 5 || true
     pause 1 # settle: the rounds filled a tick later; no line says it
     # (On keys: the gadget button is the middle mouse button, the weapon
     # button Alt, r6/config/inputUserMappings.xml; the pilot binds neither.)

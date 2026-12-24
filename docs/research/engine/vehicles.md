@@ -2103,3 +2103,23 @@ false)` answered V's own car at 0.52 m, and with line of sight and
   `IScriptable` gave null in that state (seat-mind, 2 exits): read it as its
   declared `ISerializable`. That it can be set to null that way from a script
   outside the tree, and that this ends it. [unverified]
+
+### 13.495 Who sits where, in a save: the game drops a mount at the load when it does not have the body (2026-12-24, the four saves of pair-pillion-save on 9fdabb5d8; the 2.51 exe)
+
+- A save's node `MountingStorage` is every mount of the moment: a count, then
+  the children's entity ids, the vehicles', the slots' names. 18 to 32 there,
+  most of them street drivers and passengers whose bodies are in no other
+  node. A partner's puppet behind V on its bike is one more, its id nowhere
+  else in the save. [2.51-tested]
+- At a load (`0x1425220c5`) each entry's child and vehicle are asked of
+  `gameIDynamicEntityIDSystem` (slot +0x1D8, `0x14238a8b0`); one "no" and the
+  entry is taken off the list. An id of 10,000,000 or more (up to 16,777,214)
+  is a yes only when it is in that system's own list; any other id is a yes.
+  [2.51-offline]
+- That list is in the save too (node `DynamicEntityIDSystem`: the next
+  throw-away id, the next lasting one, a count, the ids): two in all four
+  saves, no puppet's. The next id is kept, so the puppet's is not given out
+  again. [2.51-offline]
+- So the save of a rider whose partner sits behind loads with that seat
+  empty, with tandem or without. Loading it is `tools/no-tandem-check.sh`
+  with `SAVE` and `EXPECT`: not run yet. [unverified]

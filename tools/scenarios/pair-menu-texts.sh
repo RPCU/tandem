@@ -9,12 +9,35 @@ partner_join
 cmd god on
 pcmd god on
 slowed='' screens=0
+# measured WHAT AT WAIT: WAIT seconds on (AT since the screen came, about: a
+# look takes one), both worlds run and at full speed. One slowed or paused is
+# noted in $slowed, not failed yet.
+measured() {
+  local what=$1 at=$2 here='' there='' hw='' tw='' said
+  pause "$3" # settle: what the screen sets late, set (time-based)
+  mark
+  pmark
+  query hw world
+  pquery tw world
+  if [ "$hw" = running ] && [ "$tw" = running ]; then
+    cmd time speed
+    pcmd time speed
+    expect 'time: world speed [0-9.]+ over the test' 8
+    expect_partner 'time: world speed [0-9.]+ over the test' 8
+    here=$(since | sed -nE 's/.*time: world speed ([0-9.]+) over the test.*/\1/p' | tail -1)
+    there=$(psince | sed -nE 's/.*time: world speed ([0-9.]+) over the test.*/\1/p' | tail -1)
+  fi
+  said="ours $hw ${here:-?}, the partner's $tw ${there:-?}"
+  note "SCREEN $what, $at s in: $said, $(since | grep -oE 'speed measured .*' | tail -1); the partner's $(psince | grep -oE 'speed measured .*' | tail -1)"
+  if ! awk -v a="${here:-0}" -v b="${there:-0}" 'BEGIN { exit !(a >= 0.9 && a <= 1.1 && b >= 0.9 && b <= 1.1) }'; then
+    slowed+="${slowed:+; }$what $at s in: $said"
+  fi
+}
 # screened partner|ours NAME UP DOWN OPEN CLOSE: that player's screen opened by
-# the command OPEN (its line UP), both worlds' speed under it, 3 s in, then
-# closed by CLOSE (its line DOWN). A slowed world is noted in $slowed, not
-# failed yet: the screens after it are measured too.
+# the command OPEN (its line UP), both worlds' speed under it three times, then
+# closed by CLOSE (its line DOWN).
 screened() {
-  local who=$1 name=$2 up=$3 down=$4 open=$5 close=$6 say=pcmd says=expect_partner here there
+  local who=$1 name=$2 up=$3 down=$4 open=$5 close=$6 say=pcmd says=expect_partner
   if [ "$who" = ours ]; then say=cmd says=expect; fi
   mark
   pmark
@@ -22,17 +45,11 @@ screened() {
   $say $open
   $says "$up" 15
   screens=$((screens + 1))
-  pause 3 # settle: what the screen sets late, set (time-based)
-  cmd time speed
-  pcmd time speed
-  expect 'time: world speed [0-9.]+ over the test' 8
-  expect_partner 'time: world speed [0-9.]+ over the test' 8
-  here=$(since | sed -nE 's/.*time: world speed ([0-9.]+) over the test.*/\1/p' | tail -1)
-  there=$(psince | sed -nE 's/.*time: world speed ([0-9.]+) over the test.*/\1/p' | tail -1)
-  note "SCREEN $who $name: our world at $here, $(since | grep -oE 'speed measured .*' | tail -1); the partner's at $there, $(psince | grep -oE 'speed measured .*' | tail -1)"
-  if ! awk -v a="$here" -v b="$there" 'BEGIN { exit !(a >= 0.9 && a <= 1.1 && b >= 0.9 && b <= 1.1) }'; then
-    slowed+="${slowed:+; }$who $name: ours $here, the partner's $there"
-  fi
+  # 1, 5 and 12 s in: a shard's pause came after we had answered it, and a
+  # world stood still 12 s in while the first look found it running.
+  measured "$who $name" 1 1
+  measured "$who $name" 5 3
+  measured "$who $name" 12 6
   shotpair "pair-menu-texts-$who-$name"
   # shellcheck disable=SC2086 # (the words, split)
   $say $close
