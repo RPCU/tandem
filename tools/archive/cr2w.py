@@ -16,18 +16,22 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
-def rtti_enums() -> set[str]:
-    """Enum and bitfield names from the live RTTI dump (tools/re/rtti_dump.py,
-    .cache/re/rtti.json in this checkout or the main one; TANDEM_RTTI names
-    another): an enum's value is a name index, a struct's a property list."""
+def rtti_dump() -> str | None:
+    """Where the live RTTI dump is (rtti_enums)."""
     candidates = [os.environ.get("TANDEM_RTTI", "")]
     here = Path(__file__).resolve()
     for parent in here.parents:
         candidates.append(str(parent / ".cache" / "re" / "rtti.json"))
-    for path in candidates:
-        if path and os.path.exists(path):
-            with open(path) as f:
-                return set(json.load(f)["enums"])
+    return next((path for path in candidates if path and os.path.exists(path)), None)
+
+
+def rtti_enums() -> set[str]:
+    """Enum and bitfield names from the live RTTI dump (tools/re/rtti_dump.py,
+    .cache/re/rtti.json in this checkout or the main one; TANDEM_RTTI names
+    another): an enum's value is a name index, a struct's a property list."""
+    if path := rtti_dump():
+        with open(path) as f:
+            return set(json.load(f)["enums"])
     # Without it every enum reads as an empty struct: on the game machine's
     # copy of the tree (no .cache), owncontent.py found no content at all
     # and wrote an empty own_catalog.inc (2026-12-14).

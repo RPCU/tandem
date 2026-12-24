@@ -267,6 +267,10 @@ model). Then:
     itself: tools/archive with `--host ''` and TANDEM_RTTI, 2.51's RTTI
     dump): 61 of 61 entries resolve, the three indexes regenerate. A TweakDB record and a
     moment's `quest:TEXT` are resolved by the running game alone.
+- What the check reads of the archive cache is kept
+  (`~/.cache/tandem/exceptions`): read again where a cached file, a tool of
+  `tools/archive`, the RTTI dump or a gig line changed, all of it with
+  `TANDEM_CHECKS=always` (`tests/tools_exceptions_kept.sh`).
 - **At run time** (`plugin/src/exceptions.cpp`, the first frame): a path
   the game's resource depot does not have, a record its TweakDB lacks, is
   not applied and registers the fallback `story exception stale` with its
