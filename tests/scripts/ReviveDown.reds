@@ -143,6 +143,10 @@ public class TandemVmTestReviveDown {
     TandemVmAssert(StrContains(TandemVmGetStr("fallback"), "downed pose"), "said as a fallback");
     TandemVmSetInt("poses", 1);
     TandemVmEqualStr(revive.VmTestDownedPoses(101.0), "kept ours", "an upright pose does not raise it");
+    // Somebody else's hold of her stream ended: paused again within a second.
+    TandemVmSetStr("pause", "2 false");
+    revive.VmTestDownedPoses(101.7);
+    TandemVmEqualStr(TandemVmGetStr("pause"), "2 true", "her stream paused again");
     TandemVmSetInt("poses", 2);
     TandemVmEqualStr(revive.VmTestDownedPoses(102.0), "kept theirs", "a downed one: hers again");
     TandemVmEqualStr(TandemVmGetStr("pause"), "2 false", "her stream goes on");
