@@ -13,6 +13,7 @@ expect 'revive: our V died with nobody up: the session is lost' 10
 expect 'session lost: no V is up' 5
 expect_peer 'session lost: no V is up' 5
 reject 'revive: our V is down'
+happened "$(since | grep -c 'session lost: no V is up' || true)" 'session lost'
 # The death screen stays until a save loads: the game is stopped, and the
 # next scenario's ensure starts it again (any order, not only last).
 $game stop >/dev/null

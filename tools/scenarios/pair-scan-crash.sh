@@ -28,4 +28,5 @@ awk -v a="$clock1" -v b="$clock2" 'BEGIN { exit !(b - a > 1.5) }' || fail "our w
 query slow dilation
 expect_value "$slow" = no
 reject 'time: our V slowed to'
+happened "$(since | grep -c "time: player $pid's bubble ended here: nothing heard" || true)" 'bubble of a killed game ended'
 reject 'watchdog: game thread silent'

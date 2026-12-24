@@ -19,6 +19,7 @@ enemy() {
 slowed() { since | sed -nE 's/.*test query: scan = scanner on, .*, slowed (true|false),.*/\1/p' | sort -u | paste -sd' '; }
 # drive NAME: on the throttle, the scanner held 5 s on the way: how far the
 # car goes in about a second of it, on our game and on the partner's.
+scans=0
 drive() {
   local name=$1 driver before='' after='' pbefore='' pafter=''
   enemy
@@ -27,6 +28,7 @@ drive() {
   $game pilot run tools/pilot/routines/car-throttle-scan.pilot >"$out/pilot-$name.log" 2>&1 &
   driver=$!
   expect 'test query: scan = scanner on, ' 20
+  scans=$((scans + 1))
   query before car player 1
   pquery pbefore car player 1
   pause 1 # measure: the way the car makes in a second of the scan
@@ -55,6 +57,7 @@ mark
 $game pilot run tools/pilot/routines/driver-scan.pilot >"$out/pilot-standing.log" 2>&1 ||
   fail "our pilot: $(grep -E 'FAIL|WARN' "$out/pilot-standing.log" | tail -2 | tr '\n' ' ')"
 expect 'test query: scan = scanner on, ' 5
+scans=$((scans + 1))
 note "ANSWER alone, standing: time slowed $(slowed)"
 cmd npc hostile clear
 # ---- alone, on the way ----
@@ -73,5 +76,6 @@ expect_partner 'vehicle ride record: 25(\.0+)? s, started' 5
 drive aboard
 cmd god off
 pcmd god off
+happened "$scans" 'scans at the wheel'
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

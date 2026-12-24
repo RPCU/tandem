@@ -43,6 +43,7 @@ panel_open() {
   reject_partner 'seat hacks: our V rides with nobody'
 }
 # ---- an enemy, the car standing ----
+hacks=0 # from the seat, that reached our game or the car
 cmd npc hostile puppets in sight
 expect 'npc hostile: in sight at ' 5
 expect 'npc hostile: .* spawning \(true\)' 10
@@ -58,6 +59,7 @@ panel_open 'npc [0-9]+ [0-9.]+ m'
 expect_partner 'hacks: our upload of .* on proxy [0-9]+ sent to the host' 10
 expect "hacks: player $pid uploads .* on npc [0-9]+" 10
 expect "hacks: player $pid's upload of .* done" 30
+hacks=$((hacks + 1))
 # ---- an enemy, the car driving off ----
 mark
 pmark
@@ -71,6 +73,7 @@ wait "$hacker" || fail "the partner's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-m
 panel_open 'npc [0-9]+ [0-9.]+ m'
 expect_partner 'hacks: our upload of .* on proxy [0-9]+ sent to the host' 10
 expect "hacks: player $pid uploads .* on npc [0-9]+" 10
+hacks=$((hacks + 1))
 wait "$driver" || note "our pilot: $(grep -E 'FAIL|WARN' "$out/pilot-throttle.log" | tail -2 | tr '\n' ' ')"
 # Its scan slows our world, the car we drive with it, and lets go of it.
 expect 'time: our V slowed to 0\.0[0-9]*, our world with it .in another V.s bubble, a scanner.s.' 5
@@ -82,6 +85,7 @@ pgame pilot run tools/pilot/routines/seat-hack-car.pilot >"$out/pilot-car.log" 2
   fail "the partner's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-car.log" | tail -2 | tr '\n' ' ')"
 panel_open '[A-Za-z]+ [0-9]+ [0-9.]+ m'
 expect_partner 'hacks: our car hack [0-2] on shared vehicle [0-9]+ said to the others' 10
+hacks=$((hacks + 1))
 # ---- the seat's gun after the scanner ----
 pcmd wheels draw
 await_pvalue pmode = 2 10 weapons
@@ -108,5 +112,6 @@ pcmd vehicle unride
 cmd npc hostile clear
 cmd god off
 pcmd god off
+happened "$hacks" 'quickhacks from the seat'
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

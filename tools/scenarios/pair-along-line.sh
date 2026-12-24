@@ -18,5 +18,6 @@ expect_partner 'travel: arrived next to ' 90
 expect_partner 'coop notice: The story took .+ elsewhere, and you with them \[Travel-Along\]' 5
 shotpair pair-along-line
 reject_partner 'coop notice: .*\[Session-JoinedOf\]'
+happened "$(psince | grep -c 'travel: arrived next to ' || true)" 'partner taken along'
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

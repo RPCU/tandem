@@ -9,15 +9,18 @@ peer host --mode drive --drive-seconds 600 --body male --vehicle "${RECORD:-Vehi
 expect 'in the session as player' 30
 expect 'player 1: seated in seat_front_left' 30
 cmd god on
+gone=0 drawn=0
 # armed WHAT: our V on its feet, a weapon drawn, then the rest of a minute.
 armed() {
   await_value vstate = 0 20 vstate
   await_value afoot = none 5 mounted
   pilot tools/pilot/routines/draw-weapon.pilot
+  drawn=$((drawn + 1))
   shot "vehicle-gone-$1"
   pause 50 # the crash came as the weapon was ready: a minute in all
   query vstate vstate
   expect_value "$vstate" = 0
+  gone=$((gone + 1))
   reject 'watchdog: game thread silent'
 }
 ride() {
@@ -63,4 +66,6 @@ expect 'vehicle camera guard: V.s vehicle state changed with no vehicle under it
 cmd teleport home
 pause 5 # settle: the ground streams in
 armed combat
+happened "$gone" 'vehicles deleted with our V in them'
+happened "$drawn" 'weapons drawn on foot after it'
 cmd god off

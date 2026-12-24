@@ -269,7 +269,6 @@ pair-remote-turret
 pair-revive
 pair-same-spot
 pair-scene-look
-pair-seat-hacks-camera
 pair-seen-in-place
 pair-shared-anger
 pair-shared-anger-car
@@ -311,7 +310,6 @@ presence-berserk
 presence-charge
 presence-consumable
 presence-hit-taken
-presence-hud
 presence-moves
 presence-npc-lines
 presence-npc-voices
@@ -324,7 +322,6 @@ presence-status
 presence-swim
 prompts-drawn
 prompts-game
-prompts-revive
 proof-cutscene-stream
 proof-french
 proof-loss-cover
@@ -372,7 +369,6 @@ respawn-ripperdoc
 revive-car
 revive-giveup
 revive-kept
-revive-lost
 revive-out
 revive-peer
 revive-water
