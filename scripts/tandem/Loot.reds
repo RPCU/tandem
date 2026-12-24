@@ -83,6 +83,8 @@ public class TandemWorldItem {
 public class TandemLootSeen {
   public let id: EntityID;
   public let at: Float;
+  // PuppetGuns has said what it is.
+  public let told: Bool;
 }
 
 public class TandemLootTick extends DelayCallback {
@@ -228,33 +230,44 @@ public class TandemLoot extends ScriptableSystem {
   }
 
   // A gun a partner's puppet let fall is a copy: nobody takes it (looked at
-  // for 2 s after it came, its item may be put in after it).
+  // for 2 s after it came, its item may be put in after it). Known by the
+  // item itself: a gun of the same record is somebody's own.
   private func PuppetGuns() -> Void {
     let system = GameInstance.GetScriptableSystemsContainer(this.GetGameInstance()).Get(n"TandemSystem") as TandemSystem;
     if !IsDefined(system) {
       return;
     }
+    system.NoteGiven();
     for seen in this.m_seen {
       let drop = GameInstance.FindEntityByID(this.GetGameInstance(), seen.id) as gameItemDropObject;
-      if IsDefined(drop) && this.Now() - seen.at < 2.0 {
-        this.EmptyPuppetGun(system, drop);
+      if IsDefined(drop) && !seen.told && this.Now() - seen.at < 2.0 {
+        seen.told = this.EmptyPuppetGun(system, drop);
       }
     }
   }
 
-  private func EmptyPuppetGun(system: ref<TandemSystem>, drop: ref<gameItemDropObject>) -> Void {
+  // Told: a copy (emptied), or a gun of a record a puppet was given, not that
+  // one (left, its seed in the log beside theirs).
+  private func EmptyPuppetGun(system: ref<TandemSystem>, drop: ref<gameItemDropObject>) -> Bool {
     let transactions = GameInstance.GetTransactionSystem(this.GetGameInstance());
     let items: array<wref<gameItemData>>;
     transactions.GetItemList(drop, items);
     for data in items {
-      let record = ItemID.GetTDBID(data.GetID());
-      let player = system.LetFallBy(record, drop.GetWorldPosition());
+      let id = data.GetID();
+      let record = ItemID.GetTDBID(id);
+      let player = system.GivenTo(id);
       if player != 0u {
         transactions.RemoveAllItems(drop);
-        TandemNative.Log(s"loot: \(TandemNames.Of(record)) that player \(player)'s puppet let fall is a copy: emptied");
-        return;
+        TandemNative.Log(s"loot: \(TandemNames.Of(record)) that player \(player)'s puppet let fall is a copy: emptied (seed \(ItemID.GetRngSeed(id)))");
+        return true;
+      }
+      let seeds = system.GivenSeeds(record);
+      if StrLen(seeds) > 0 {
+        TandemNative.Log(s"loot: \(TandemNames.Of(record)) on the ground (seed \(ItemID.GetRngSeed(id))) is no puppet's copy (given:\(seeds)): left");
+        return true;
       }
     }
+    return false;
   }
 
   // A tick of the current chain, in a game.
@@ -1303,6 +1316,10 @@ public class TandemLoot extends ScriptableSystem {
         RPGManager.DropManyItems(game, player, queue);
       }
       TandemNative.Log(s"loot drop: \(name) x\(count), shared \(shared)");
+    } else if Equals(command, "loot puppet drop") {
+      // (test) A partner's puppet lets its gun fall (PuppetGuns).
+      let system = GameInstance.GetScriptableSystemsContainer(game).Get(n"TandemSystem") as TandemSystem;
+      TandemNative.Log(s"loot puppet drop: \(system.DropPuppetGun())");
     } else if StrBeginsWith(command, "loot share ") {
       // As if our V had looted an important item: given here, then shared.
       let record = TDBID.Create(StrAfterFirst(command, "share "));

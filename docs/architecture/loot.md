@@ -111,9 +111,11 @@ shared`) stays in the guest's world. A claim's answer is waited for
   `pair-vending-can`.
   **A partner's gun is never on the ground to take**: one their puppet lets
   fall (the game drops a body's weapon by itself) is a copy, emptied within a
-  tick of the loot watch (`TandemLoot.PuppetGuns`, `TandemWeapons.LetFall`:
-  their game says they hold it, the puppet's hand does not); one they throw
-  away is shared as any drop.
+  tick of the loot watch (`TandemLoot.PuppetGuns`). Known by the item itself,
+  record and seed, among the last eight the puppet's hands held: two players
+  often own the same gun, and a real one stays. That the game's drop keeps
+  the seed is not measured: scenario `loot-puppet-gun` (a line "is no
+  puppet's copy" names both seeds if it does not).
   **Not yet verified in game** (engine-knowledge §13.19): that a proxy's
   death rolls its loot and drops its weapon (a proxy whose brain went off
   before it drew its weapon may drop none), which class the drop bag is,

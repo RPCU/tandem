@@ -130,13 +130,32 @@ public abstract class TandemWeapons {
     return IsDefined(item) ? ItemID.GetTDBID(item.GetItemID()) : TDBID.None();
   }
 
-  // An item `far` metres from a puppet is what its hand let fall, a copy of
-  // what its player still holds (`theirs`) and the hand no longer does: the
-  // game drops a body's weapon by itself (a workspot of a fall, a status, a
-  // blow), and it lay there to take. Not a gun its player threw away (they no
-  // longer hold it), nor somebody else's while the hand holds its own.
-  public static func LetFall(record: TweakDBID, theirs: TweakDBID, hand: TweakDBID, spawning: Bool, far: Float) -> Bool {
-    return TDBID.IsValid(record) && record == theirs && hand != theirs && !spawning && far < 5.0;
+  // The very same item, not one of the same record: each gun given to a
+  // puppet has a seed of its own (Hold), and two players often own one gun.
+  public static func SameItem(a: ItemID, b: ItemID) -> Bool {
+    return ItemID.IsValid(a) && ItemID.IsValid(b) && ItemID.GetTDBID(a) == ItemID.GetTDBID(b) && ItemID.GetRngSeed(a) == ItemID.GetRngSeed(b);
+  }
+
+  // `item` among the last eight a puppet's hands held.
+  public static func AddGiven(given: array<ItemID>, item: ItemID) -> array<ItemID> {
+    if !ItemID.IsValid(item) || TandemWeapons.WasGiven(given, item) {
+      return given;
+    }
+    let kept = given;
+    ArrayPush(kept, item);
+    if ArraySize(kept) > 8 {
+      ArrayErase(kept, 0);
+    }
+    return kept;
+  }
+
+  public static func WasGiven(given: array<ItemID>, item: ItemID) -> Bool {
+    for one in given {
+      if TandemWeapons.SameItem(one, item) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // The item in that hand (an invalid id: none).
