@@ -3,8 +3,8 @@
 # needs two games
 # vehicles.md, "On the back of a bike". The game's own autosave, asked by
 # `vehicle pillion save` (a test game only), read by tools/save-names.py.
-# The host instance's saves are copied aside first and put back at the end
-# (a run that fails leaves the copy beside them: saves.before-pillion).
+# The host instance's saves are copied aside first (saves.before-pillion) and
+# put back on every way out; a copy a killed run left is put back first.
 case "$instance:$dir" in
 main:*) fail "this scenario saves: on an instance only (two-instances.md)" ;;
 */tandem-instances/*) ;;
@@ -13,8 +13,22 @@ esac
 prefix="$(dirname "$dir")/compatdata/pfx/drive_c/users/steamuser/Saved Games/CD Projekt Red"
 saves="$prefix/Cyberpunk 2077"
 kept="$prefix/saves.before-pillion"
-remote "[ -d '$saves' ] && [ ! -e '$kept' ] && cp -a '$saves' '$kept'" ||
-  fail "the instance's saves could not be copied aside ($saves; a copy left by a failed run?)"
+# saves_back: the copy in its place, whole; the test's own saves go only then.
+# (The game stopped first: it writes there.) Nothing kept: nothing to do.
+saves_back() {
+  remote "[ -d '$kept' ]" || return 0
+  $game stop >/dev/null || true
+  remote "mv '$saves' '$kept.done' && mv '$kept' '$saves' && rm -rf '$kept.done'" || {
+    echo "  the instance's saves were not put back: they are in $kept"
+    return 1
+  }
+  echo "  the instance's saves are as they were"
+}
+saves_back || fail "the copy a run before left could not be put back"
+# (The harness's own trap goes with it: tools/scenario.sh.)
+trap 'saves_back || true; phase_report; early_stop; mirrors_stop; relay_stop' EXIT
+remote "[ -d '$saves' ] && cp -aT '$saves' '$kept.part' && mv '$kept.part' '$kept'" ||
+  fail "the instance's saves could not be copied aside ($saves)"
 mkdir -p "$out"
 # save_now NAME: the autosave asked for now, brought here as NAME.sav. Asked
 # again while the game refuses (our V getting on, a session just left): 40 s at
@@ -54,6 +68,10 @@ our_bike() {
   expect 'vehicle pillion solo own: Vehicle' 5
   await_value vstate = 1 20 vstate
   await_value seat '~' ' seat_front_left ' 10 mounted
+  # (A bike this V does not own is lent for the test, and no save is made
+  # while one is: these saves are put back.)
+  cmd garage lent saved
+  expect 'garage: saves may hold ' 5
 }
 # The bike as the game made it.
 ensure host saves=on pillion=off
@@ -96,6 +114,4 @@ expect_value "$ridden" = "$without"
 expect_value "$after" = "$without"
 cmd god off
 pcmd god off
-$game stop >/dev/null
-# The copy back in its place first; only then the test's own saves go.
-remote "[ -d '$kept' ] && mv '$saves' '$kept.done' && mv '$kept' '$saves' && rm -rf '$kept.done'" || fail "the instance's saves were not put back: they are in $kept"
+saves_back || fail "the instance's saves were not put back"

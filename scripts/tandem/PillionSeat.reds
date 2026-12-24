@@ -448,7 +448,7 @@ public abstract class TandemPillion {
     let locks: array<gameSaveLock>;
     let locked = GameInstance.IsSavingLocked(game, locks);
     let asked = !locked && GameInstance.GetAutoSaveSystem(game).RequestCheckpoint();
-    TandemNative.Log(s"vehicle pillion save: asked \(asked), saving refused \(locked) (\(system.SaveLockNames())), our V behind a rider \(TandemPillion.Behind(game, GetPlayer(game)))");
+    TandemNative.Log(s"vehicle pillion save: asked \(asked), saving refused \(locked) (\(system.SaveLockNames()); ours: \(TandemPillionTest.OurLocks(system))), our V behind a rider \(TandemPillion.Behind(game, GetPlayer(game)))");
   }
 
   // A session starts: the switch off is the player's own choice, said. Also
