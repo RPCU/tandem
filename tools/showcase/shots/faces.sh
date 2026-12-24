@@ -32,7 +32,9 @@ peer join "$address" --mode front --ahead "$ahead" --delay "${FACES_DELAY:-1200}
 expect "$her joined \\(player [0-9]+" 20
 expect 'player [0-9]+: their look \([1-9][0-9]* keys scheduled' 30
 expect 'look: entity [0-9a-f]+ dressed \([1-9][0-9]* keys\)' 20
-expect "clothes: player [0-9]+'s body .*came:.* ht_000_pwa__basehead" 15
+# (No clothes-watch check here: it watches the first puppet, Rook, and
+# runs only after "test query clothes dress"; her face is judged on the
+# take's frames.)
 expect_partner 'look: entity [0-9a-f]+ dressed \([1-9][0-9]* keys\)' 30
 # Rook beside the two, FACES_SIDE m off their line, facing it, turned to
 # her face.
@@ -63,7 +65,6 @@ wait "$rook_p" || note "rook's steps: $(tail -2 "$out/pilot-partner-rook-in.log"
 rec_stop
 reject 'spawning .*Character\.TandemStandIn'
 reject_partner 'spawning .*Character\.TandemStandIn'
-reject "clothes: player [0-9]+'s body .*came:.*_pma_"
 mark
 pkill -x tandem-peer || true
 expect 'marker: player [0-9]+ removed' 45
