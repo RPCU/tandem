@@ -1174,3 +1174,53 @@ public func VmTestTaken(body: EntityID) -> Void {
 public func VmTestTakesOver(vehicle: ref<VehicleObject>) -> Bool {
   return this.TakesOver(vehicle, vehicle.GetEntityID());
 }
+
+@addMethod(TandemTraffic)
+public func VmTestAnnounce(event: TandemStreetEvent) -> Void {
+  this.OnSpawn(event);
+}
+
+public class TandemVmTestTrafficArrival {
+  // Our V comes into another game's street: forty of its cars announced in
+  // one tick, a hundred vehicles of our own world there, one of them on the
+  // first car's spot. The first waits (a body of ours there, OwnNear), the
+  // next two get a body (two a tick, MaySpawn), the rest wait for later
+  // ticks; each is listed once (street-even-b: OwnNear asked only while a
+  // spawn is left, the same answers).
+  public static func TestArrivalBurstSpawns() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmTandemSystem.Register();
+    TandemVmSetStr("created", "");
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let i = 0;
+    while i < 100 {
+      let along = Cast<Float>(i % 25) * 8.0 - 96.0;
+      traffic.VmTestLive(VmTraffic.World(30000ul + Cast<Uint64>(i), new Vector4(Cast<Float>(i / 25) * 5.0, along, 0.0, 1.0)));
+      i += 1;
+    }
+    traffic.VmTestLive(VmTraffic.World(30500ul, new Vector4(31.0, -100.0, 0.0, 1.0)));
+    i = 0;
+    while i < 40 {
+      let event: TandemStreetEvent;
+      event.kind = 1;
+      event.id = 2000u + Cast<Uint32>(i);
+      event.record = t"Vehicle.Other";
+      event.x = 30.0;
+      event.y = Cast<Float>(i) * 5.0 - 100.0;
+      event.r = 1.0;
+      traffic.VmTestAnnounce(event);
+      i += 1;
+    }
+    let cars = traffic.VmTestCars();
+    TandemVmEqualInt(ArraySize(cars), 40, "each announced car listed once");
+    let bodied = "";
+    for car in cars {
+      if EntityID.IsDefined(car.body) {
+        bodied += s"\(car.id);";
+      }
+    }
+    TandemVmEqualStr(bodied, "2001;2002;", "two bodies this tick, none beside our own vehicle");
+  }
+}

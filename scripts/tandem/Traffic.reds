@@ -170,6 +170,11 @@ public class TandemTraffic {
   private let m_game: GameInstance;
   // Every vehicle attached in our world (VehicleObject.OnGameAttached).
   private let m_live: array<wref<VehicleObject>>;
+  // Each of m_live's record and place, read from the engine once a tick
+  // (LiveRead), its tick; -1: m_live changed since.
+  private let m_liveRecords: array<TweakDBID>;
+  private let m_livePlaces: array<Vector4>;
+  private let m_liveReadAt: Float;
   // The vehicles we run and the proxies we show, in one list (`mine`).
   private let m_cars: array<ref<TandemCar>>;
   private let m_last: Float;
@@ -329,6 +334,7 @@ public class TandemTraffic {
         let vehicle = GameInstance.FindEntityByID(this.m_game, event.entity) as VehicleObject;
         if IsDefined(vehicle) && !ArrayContains(this.m_live, vehicle) {
           ArrayPush(this.m_live, vehicle);
+          this.m_liveReadAt = -1.0;
         }
       } else {
         this.Detached(event.entity);
@@ -366,6 +372,7 @@ public class TandemTraffic {
       let vehicle = this.m_live[i];
       if !IsDefined(vehicle) || vehicle.GetEntityID() == entity {
         ArrayErase(this.m_live, i);
+        this.m_liveReadAt = -1.0;
       }
       i -= 1;
     }
@@ -931,7 +938,7 @@ public class TandemTraffic {
       // wreck in both worlds): ours goes first, out of sight, and the
       // check below spawns the proxy then (two bodies in one place collide
       // and burn).
-      if !EntityID.IsDefined(car.body) && !this.OwnNear(at, car.record) && this.MaySpawn() {
+      if !EntityID.IsDefined(car.body) && this.SpawnsAt(at, car.record) {
         car.body = TandemTraffic.SpawnProxy(car.record, car.appearance, at, turn);
       }
       TandemNative.Log(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) of player \(TandemStreet.RunBy(car.id)) (flags \(car.flags)) spawning at (\(event.x), \(event.y), \(event.z))");
@@ -977,6 +984,21 @@ public class TandemTraffic {
   // tick (an area of 96 shared in 3 s; four a quarter second before, 6 s:
   // traffic.md, Proxy bodies).
   private func MaySpawn() -> Bool {
+    if this.SpawnsSpent() {
+      return false;
+    }
+    this.m_spawnTick += 1;
+    this.m_spawnNow += 1;
+    return true;
+  }
+
+  // MaySpawn would say no now (its windows moved on as it moves them, no
+  // spawn taken): where a body could go is not worth asking (OwnNear) until
+  // the spawns come back. Every car announced to us at once (some forty
+  // when our V comes into another game's street) asked it each, and each
+  // asked the engine of every vehicle of our world: 26 to 87 ms in one tick
+  // (the partner's `puppets` on pair-crowd-crossings, 2026-12-23).
+  private func SpawnsSpent() -> Bool {
     if this.m_now - this.m_spawnAt >= 0.25 || this.m_now < this.m_spawnAt {
       this.m_spawnAt = this.m_now;
       this.m_spawnNow = 0;
@@ -985,12 +1007,34 @@ public class TandemTraffic {
       this.m_spawnTickAt = this.m_now;
       this.m_spawnTick = 0;
     }
-    if this.m_spawnNow >= 8 || this.m_spawnTick >= 2 {
-      return false;
+    return this.m_spawnNow >= 8 || this.m_spawnTick >= 2;
+  }
+
+  // A proxy body of `record` may be asked for at `at` now: a spawn left
+  // this moment, nothing of ours there (OwnNear, asked only then).
+  private func SpawnsAt(at: Vector4, record: TweakDBID) -> Bool {
+    return !this.SpawnsSpent() && !this.OwnNear(at, record) && this.MaySpawn();
+  }
+
+  // Each vehicle of our world's record and place, read once this tick (the
+  // same answers within it: nothing of ours moves an unshared vehicle in a
+  // tick, and a body we teleport, Reuse's, is a car's by then).
+  private func LiveRead() -> Void {
+    if this.m_liveReadAt == this.m_now && ArraySize(this.m_livePlaces) == ArraySize(this.m_live) {
+      return;
     }
-    this.m_spawnTick += 1;
-    this.m_spawnNow += 1;
-    return true;
+    this.m_liveReadAt = this.m_now;
+    ArrayClear(this.m_liveRecords);
+    ArrayClear(this.m_livePlaces);
+    for vehicle in this.m_live {
+      if IsDefined(vehicle) {
+        ArrayPush(this.m_liveRecords, vehicle.GetRecordID());
+        ArrayPush(this.m_livePlaces, vehicle.GetWorldPosition());
+      } else {
+        ArrayPush(this.m_liveRecords, TDBID.None());
+        ArrayPush(this.m_livePlaces, Vector4(0.0, 0.0, 0.0, 0.0));
+      }
+    }
   }
 
   // A vehicle of our own world we do not share stands within 5 m, or the
@@ -1009,16 +1053,22 @@ public class TandemTraffic {
   // quest's: Judy's van at the test field, both shared after a join and
   // each shown twice on both screens, proof-dents 2026-12-21); the one of
   // the game that does not run the area leaves the share (Paired).
+  // (The place first: our cars' bodies looked for only among the vehicles
+  // within 5 m, our own of another record never looked at; LiveRead.)
   private func OwnNear(at: Vector4, record: TweakDBID) -> Bool {
-    for vehicle in this.m_live {
-      if IsDefined(vehicle) && !IsDefined(this.FindBody(vehicle.GetEntityID())) && Vector4.Distance(vehicle.GetWorldPosition(), at) < 5.0 {
+    this.LiveRead();
+    let i = 0;
+    while i < ArraySize(this.m_live) {
+      let vehicle = this.m_live[i];
+      if Vector4.Distance(this.m_livePlaces[i], at) < 5.0 && IsDefined(vehicle) && !IsDefined(this.FindBody(vehicle.GetEntityID())) {
         return true;
       }
+      i += 1;
     }
     for car in this.m_cars {
-      let other = TandemTraffic.Body(this.m_game, car.body);
+      let reach = car.mine ? (car.record == record ? TandemTrafficRules.PairMetres() : -1.0) : 2.5;
+      let other = reach > 0.0 ? TandemTraffic.Body(this.m_game, car.body) : null;
       if IsDefined(other) {
-        let reach = car.mine ? (car.record == record ? TandemTrafficRules.PairMetres() : -1.0) : 2.5;
         let there = other.GetWorldPosition();
         if Vector4.Distance(there, at) < reach {
           return true;
@@ -1093,20 +1143,24 @@ public class TandemTraffic {
   // A car of our own world nobody is shown, of a bodiless parked proxy's
   // record at its spot (traffic::AdoptsOwn), taken as its body. True when
   // taken.
+  // (The record and the place first, read once a tick: LiveRead.)
   private func AdoptOwn(car: ref<TandemCar>, at: Vector4) -> Bool {
     let entities = GameInstance.GetDynamicEntitySystem();
-    for vehicle in this.m_live {
-      if IsDefined(vehicle) && vehicle.GetRecordID() == car.record {
+    this.LiveRead();
+    let i = 0;
+    while i < ArraySize(this.m_live) {
+      let vehicle = this.m_live[i];
+      if this.m_liveRecords[i] == car.record && IsDefined(vehicle) && TandemTrafficRules.AdoptsOwn(this.ApartOf(car, this.m_livePlaces[i], at), car.claimed, (car.flags & 1) != 0) {
         let id = vehicle.GetEntityID();
         let free = !IsDefined(this.FindBody(id)) && !ArrayContains(this.m_taken, id) && !entities.IsManaged(id) && this.StandsParked(vehicle, id);
-        let there = vehicle.GetWorldPosition();
         let body = TandemTraffic.Body(this.m_game, id);
-        if free && IsDefined(body) && TandemTrafficRules.AdoptsOwn(this.ApartOf(car, there, at), car.claimed, (car.flags & 1) != 0) {
+        if free && IsDefined(body) {
           this.TakeAsBody(car, body);
           TandemNative.Log(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) of player \(TandemStreet.RunBy(car.id)) takes our unshared copy of it at its spot as its body");
           return true;
         }
       }
+      i += 1;
     }
     return false;
   }
@@ -2208,7 +2262,7 @@ public class TandemTraffic {
   // put off and this moment's spawns are spent, or it is beyond our
   // streaming.
   private func PutOff(car: ref<TandemCar>) -> Bool {
-    return this.OwnNear(Vector4(car.x, car.y, car.z, 1.0), car.record) || !EntityID.IsDefined(car.body) && !this.MaySpawn() || this.FarFromUs(car);
+    return !EntityID.IsDefined(car.body) && this.SpawnsSpent() || this.OwnNear(Vector4(car.x, car.y, car.z, 1.0), car.record) || !EntityID.IsDefined(car.body) && !this.MaySpawn() || this.FarFromUs(car);
   }
 
   // A proxy's body asked for again (CheckBody), the one before deleted.
@@ -2578,6 +2632,7 @@ public class TandemTraffic {
       }
     }
     this.m_live = live;
+    this.m_liveReadAt = -1.0;
     return heldBack;
   }
 
