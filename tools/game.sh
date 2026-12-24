@@ -179,7 +179,7 @@ if [ "$instance" != main ]; then
 fi
 shots=$cache/shots
 # The mock players started for this game (own_peers, peer_started).
-# shellcheck source=tools/peers.sh
+# shellcheck source=tools/peers.sh disable=SC1091 # (checked by itself)
 source "$(dirname "$0")/peers.sh"
 
 # One connection to the game machine for every call, this process's and
