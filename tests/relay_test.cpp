@@ -6,6 +6,7 @@
 #include "sha256.hpp"
 #include "slowdown.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/hide_codes.hpp"
 
 #include <doctest/doctest.h>
 
@@ -245,6 +246,18 @@ bool AllJoined(std::vector<Endpoint *> endpoints, std::chrono::milliseconds limi
 }
 } // namespace
 
+TEST_CASE("a log line keeps two characters of a join code") {
+  CHECK(net::HideJoinCodes("join code K7Q-2M9 (relay 192.0.2.1:27460, replica 1)") ==
+        "join code K7\u2026 (relay 192.0.2.1:27460, replica 1)");
+  CHECK(net::HideJoinCodes("K7Q-2M9") == "K7\u2026");
+  CHECK(net::HideJoinCodes("\"k7q-2m9\", K7Q-2M9.") == "\"k7\u2026\", K7\u2026.");
+  CHECK(net::HideJoinCodes("code ABC-DEF: none") == "code AB\u2026: none");
+  for (const std::string line :
+       {"2026-12-24 01:02:03", "the all-day non-own mid-way", "a1b2-c3d-4e5", "co-op", "-", "ABC-",
+        "K7Q-2M", "xK7Q-2M9", "K7Q-2M9_1", "f8ec0ee5-1b2c-4d3e-8f90-123456789abc", ""})
+    CHECK(net::HideJoinCodes(line) == line);
+}
+
 TEST_CASE("join codes are read the way players type them") {
   CHECK(net::NormalizeJoinCode("k7q-2m9") == "K7Q2M9");
   CHECK(net::NormalizeJoinCode(" O1L I00 ") == "011100");
@@ -253,6 +266,14 @@ TEST_CASE("join codes are read the way players type them") {
   CHECK_FALSE(net::NormalizeJoinCode("K7Q2MU")); // no U in Crockford's base32
   CHECK_FALSE(net::NormalizeJoinCode(""));
   CHECK(net::DisplayJoinCode("K7Q2M9") == "K7Q-2M9");
+  // One a friend sent, copied: the clipboard holds a code and nothing else.
+  CHECK(net::CopiedJoinCode("K7Q-2M9") == "K7Q-2M9");
+  CHECK(net::CopiedJoinCode(" k7q-2m9\r\n") == "K7Q-2M9");
+  CHECK(net::CopiedJoinCode("O7Q-2ML") == "07Q-2M1");
+  for (const auto *other :
+       {"", " ", "come: K7Q-2M9", "K7Q-2M9 !", "NOTHERE", "K7Q2M9", "555-010-7788", "AK7Q-2M9",
+        "K7Q-2M94", "K7Q 2M9", "K7-Q2M9", "K7Q-2U9", "-------"})
+    CHECK_MESSAGE(net::CopiedJoinCode(other) == "", other);
 }
 
 TEST_CASE("SHA-256, and what an open relay's proof of work costs here") {
@@ -487,6 +508,20 @@ TEST_SUITE("relay") {
     const auto code = CodeOf(*host);
     REQUIRE(code.size() == net::kJoinCodeSize);
     CHECK(host->Relay()->codeSecondsLeft > 0);
+
+    // Asked first, as the co-op menu does before a save loads: this one is
+    // a session's, one nobody has is not, a relay that is not there says
+    // nothing. Asking joins nothing.
+    const auto at = relay->address + ":" + std::to_string(relay->port);
+    CHECK(net::CheckCode({at}, net::DisplayJoinCode(code), 3000) == net::CodeState::Found);
+    CHECK(net::CheckCode({at}, "ZZZ-ZZ0", 3000) == net::CodeState::None);
+    CHECK(net::CheckCode({at}, "not one", 3000) == net::CodeState::None);
+    CHECK(net::CheckCode({}, code, 3000) == net::CodeState::Unknown);
+    std::string why;
+    CHECK(net::CheckCode({"127.0.0.1:9"}, code, 300, &why) == net::CodeState::Unknown);
+    CHECK(why == "no answer");
+    CHECK(net::CheckCode({"127.0.0.1:9", at}, code, 3000) == net::CodeState::Found);
+    CHECK(host->Players().size() == 1);
 
     // As a player would type it: lower case, with the dash.
     auto typed = net::DisplayJoinCode(code);

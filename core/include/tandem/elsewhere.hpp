@@ -99,6 +99,8 @@ struct Body {
   // sample's clock).
   std::optional<std::uint64_t> holdPoseFrom;
   bool releasePose{}; // back in the body: the live pose again
+  // A jump no move of ours announced (Arriving): a quest's teleport.
+  bool unsaidJump{};
 };
 
 class Tracker {

@@ -136,6 +136,26 @@ TEST_CASE("a teleport with no world is a teleport in the city") {
   CHECK(walk.tracker.State() == proto::Elsewhere{});
 }
 
+TEST_CASE("a jump nobody announced is said, once; a move of ours, a walk and a vehicle are not") {
+  Walk v;
+  v.For(200'000);
+  CHECK_FALSE(v.Step().unsaidJump);
+  CHECK(v.Jump({900.f, 200.f, 10.f}).unsaidJump);
+  CHECK_FALSE(v.Step().unsaidJump);
+  // A second one while the body is still held at the first's start.
+  CHECK(v.Jump({100.f, 200.f, 10.f}).unsaidJump);
+  v.For(elsewhere::kTeleportUs + 100'000);
+  // Under kJumpMetres: a hop.
+  CHECK_FALSE(v.Jump({v.at.x + 40.f, 200.f, 10.f}).unsaidJump);
+  // Ours, said before it.
+  v.tracker.Arriving(v.nowUs, proto::Vec3{900.f, 900.f, 10.f});
+  CHECK_FALSE(v.Jump({900.f, 900.f, 10.f}).unsaidJump);
+  v.For(elsewhere::kTeleportUs + 100'000);
+  v.mounted = true;
+  v.Step();
+  CHECK_FALSE(v.Jump({100.f, 200.f, 10.f}).unsaidJump);
+}
+
 TEST_CASE("on its way from a move of ours until the body is back, with no gap before the hold") {
   Walk walk;
   walk.For(300'000);
