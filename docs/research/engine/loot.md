@@ -90,11 +90,10 @@ position)` (202210), which presumably moves the items out of `player`'s
   chance; its scripts copy a seed for cyberware stats shards alone, parts
   the old piece goes with [read]. In co-op both players may hold a copy of
   one seed, and one V both of them once the other drops its own: the V's
-  record counts them (`vrecord.hpp`, by record and seed) and keeps one
-  state for both, the one read last.
+  record names them apart (`docs/architecture/progression.md`).
 - **One id is one item**: `GiveItem` makes a single item for an id, whatever
   the amount [read]; so a restore gives unique items one by one
-  (`VRecord.reds` `GiveSame`).
+  (`VRecord.reds` `GiveItems`).
 - Hence: an item known by record and seed (the wire, a file) is looked for
   in `GetItemList`, and its own id used. Until 0.5.0's `Trade.reds` a trade
   settled at a return never found a weapon or a garment.

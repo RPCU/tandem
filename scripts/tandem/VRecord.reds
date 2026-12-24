@@ -71,6 +71,11 @@ public class TandemVRecord {
   // load): that save is our own world on disk; and the V as it loaded is
   // read as the baseline at the first settled read (`m_loadBaseline`).
   private let m_loadedInSession: Bool;
+  // The unique items our V holds, each under the seed the record knows it by
+  // (NameItems), and those seeds with their records.
+  private let m_namedIds: array<ItemID>;
+  private let m_namedSeeds: array<Uint32>;
+  private let m_namedKeys: array<Uint64>;
   private let m_loadBaseline: Bool;
   // What our V used for good, counted since this load or its record's
   // beginning (UsedForGood.reds).
@@ -92,6 +97,9 @@ public class TandemVRecord {
     this.m_giveLock = false;
     ArrayClear(this.m_dataItems);
     this.m_dataNext = 0;
+    ArrayClear(this.m_namedIds);
+    ArrayClear(this.m_namedSeeds);
+    ArrayClear(this.m_namedKeys);
     this.m_bagsSaid = false;
     this.m_loadedInSession = TandemNative.You() != 0u && !TandemNative.IsHost();
     this.m_loadBaseline = false;
@@ -308,7 +316,7 @@ public class TandemVRecord {
       while this.m_dataNext < count && read < 24 {
         let item = this.m_dataItems[this.m_dataNext];
         if IsDefined(item) {
-          TandemVRecord.ReadData(1, item);
+          this.ReadData(1, item);
         }
         this.m_dataNext += 1;
         read += 1;
@@ -374,7 +382,7 @@ public class TandemVRecord {
     while i < count {
       let item = this.m_dataItems[i];
       if IsDefined(item) {
-        TandemVRecord.ReadData(1, item);
+        this.ReadData(1, item);
       }
       i += 1;
     }
@@ -432,10 +440,10 @@ public class TandemVRecord {
   }
 
   // A unique item's own state into snapshot `which`: its stats, its parts.
-  public static func ReadData(which: Int32, item: wref<gameItemData>) -> Void {
+  private func ReadData(which: Int32, item: wref<gameItemData>) -> Void {
     let id = item.GetID();
     let record = ItemID.GetTDBID(id);
-    let seed = ItemID.GetRngSeed(id);
+    let seed = this.SeedOf(id);
     TandemWorldOverlay.SnapItemData(which, record, seed);
     let stats = TandemVRecord.ItemStats();
     for stat in stats {
@@ -456,11 +464,11 @@ public class TandemVRecord {
   }
 
   // The item our V holds by its record and seed (null: none).
-  private static func Find(items: array<wref<gameItemData>>, record: TweakDBID, seed: Uint32) -> wref<gameItemData> {
+  private func Find(items: array<wref<gameItemData>>, record: TweakDBID, seed: Uint32) -> wref<gameItemData> {
     for item in items {
       if IsDefined(item) {
         let id = item.GetID();
-        if ItemID.GetTDBID(id) == record && ItemID.GetRngSeed(id) == seed {
+        if ItemID.GetTDBID(id) == record && this.SeedOf(id) == seed {
           return item;
         }
       }
@@ -468,26 +476,82 @@ public class TandemVRecord {
     return null;
   }
 
-  // All the items of one record and seed: a stack is one; of unique items V
-  // may hold two (co-op gives each player a copy, one dropped and picked up).
-  public static func Same(items: array<wref<gameItemData>>, record: TweakDBID, seed: Uint32) -> array<wref<gameItemData>> {
-    let same: array<wref<gameItemData>>;
+  // ---- two items of one record and seed ----
+  // What our V had before the session comes home as its own save has it,
+  // whatever came beside it; what it gained stands beside it as an item of
+  // its own. The record knows an item by its record and seed, and co-op gives
+  // every player the same seed of a shared item: our V may hold the
+  // partner's copy beside its own (dropped by the one, picked up by the
+  // other). So each unique item is named once, by its own id, for as long as
+  // our V holds it: its seed, or the next one free if another has that name;
+  // the second goes home as an item of that next seed. (Until 0.5.0 the
+  // last read stood for both: a plain copy stripped our V's own gun at home.)
+  private func NameItems(items: array<wref<gameItemData>>) -> Void {
+    let ids: array<ItemID>;
+    let seeds: array<Uint32>;
+    let news: array<ItemID>;
+    ArrayClear(this.m_namedKeys);
     for item in items {
       if IsDefined(item) {
         let id = item.GetID();
-        if ItemID.GetTDBID(id) == record && ItemID.GetRngSeed(id) == seed {
-          ArrayPush(same, item);
+        let at = ArrayFindFirst(this.m_namedIds, id);
+        if at >= 0 {
+          ArrayPush(ids, id);
+          ArrayPush(seeds, this.m_namedSeeds[at]);
+          ArrayPush(this.m_namedKeys, TandemVRecord.NameKey(ItemID.GetTDBID(id), this.m_namedSeeds[at]));
+        } else if TandemVRecord.HasState(id) {
+          ArrayPush(news, id);
         }
       }
     }
-    return same;
+    this.m_namedIds = ids;
+    this.m_namedSeeds = seeds;
+    for id in news {
+      this.NameItem(id);
+    }
+  }
+
+  // An item with a state of its own to keep: unique, and no mod. Two equal
+  // mods are one to the record, which counts those in the pack and those in
+  // an item together (vrecord::Restore).
+  private static func HasState(id: ItemID) -> Bool {
+    let category = RPGManager.GetItemCategory(id);
+    return Equals(ItemID.GetStructure(id), gamedataItemStructure.Unique) && NotEquals(category, gamedataItemCategory.Part) && NotEquals(category, gamedataItemCategory.WeaponMod);
+  }
+
+  private func NameItem(id: ItemID) -> Uint32 {
+    let seed = this.FreeSeed(ItemID.GetTDBID(id), ItemID.GetRngSeed(id));
+    ArrayPush(this.m_namedIds, id);
+    ArrayPush(this.m_namedSeeds, seed);
+    return seed;
+  }
+
+  // `seed`, or the next one no unique item of that record is named by; it is
+  // taken from now on.
+  private func FreeSeed(record: TweakDBID, seed: Uint32) -> Uint32 {
+    let free = seed;
+    while ArrayContains(this.m_namedKeys, TandemVRecord.NameKey(record, free)) {
+      free += 1u;
+    }
+    ArrayPush(this.m_namedKeys, TandemVRecord.NameKey(record, free));
+    return free;
+  }
+
+  private static func NameKey(record: TweakDBID, seed: Uint32) -> Uint64 {
+    return TDBID.ToNumber(record) * 4294967296ul + Cast<Uint64>(seed);
+  }
+
+  // The seed the record knows an item by (a stack: its own).
+  private func SeedOf(id: ItemID) -> Uint32 {
+    let at = ArrayFindFirst(this.m_namedIds, id);
+    return at >= 0 ? this.m_namedSeeds[at] : ItemID.GetRngSeed(id);
   }
 
   // A stack in one go, its id its record's (its seed the one FromTDBID
   // gives). A unique item one by one, each under an id of its own: one id is
   // one item, whatever the amount asked (docs/research/engine/loot.md
   // §13.482).
-  private static func GiveSame(player: ref<GameObject>, record: TweakDBID, seed: Uint32, quantity: Int32) -> Void {
+  private static func GiveItems(player: ref<GameObject>, record: TweakDBID, seed: Uint32, quantity: Int32) -> Void {
     let transactions = GameInstance.GetTransactionSystem(player.GetGame());
     let stack = ItemID.FromTDBID(record);
     if ItemID.GetRngSeed(stack) == seed {
@@ -501,15 +565,18 @@ public class TandemVRecord {
     }
   }
 
-  private static func TakeSame(player: ref<GameObject>, items: array<wref<gameItemData>>, record: TweakDBID, seed: Uint32, quantity: Int32) -> Void {
+  // (Of equal mods, several items.)
+  private func TakeItems(player: ref<GameObject>, items: array<wref<gameItemData>>, record: TweakDBID, seed: Uint32, quantity: Int32) -> Void {
     let transactions = GameInstance.GetTransactionSystem(player.GetGame());
-    let same = TandemVRecord.Same(items, record, seed);
     let left = quantity;
-    for item in same {
-      let take = Min(left, item.GetQuantity());
-      if take > 0 {
-        transactions.RemoveItem(player, item.GetID(), take);
-        left -= take;
+    for item in items {
+      if left > 0 && IsDefined(item) {
+        let id = item.GetID();
+        if ItemID.GetTDBID(id) == record && this.SeedOf(id) == seed {
+          let take = Min(left, item.GetQuantity());
+          transactions.RemoveItem(player, id, take);
+          left -= take;
+        }
       }
     }
   }
@@ -561,25 +628,26 @@ public class TandemVRecord {
       let seed = TandemWorldOverlay.FixItemSeed(i);
       let quantity = TandemWorldOverlay.FixItemQuantity(i);
       if quantity > 0 {
-        TandemVRecord.GiveSame(player, record, seed, quantity);
+        TandemVRecord.GiveItems(player, record, seed, quantity);
       } else {
-        TandemVRecord.TakeSame(player, items, record, seed, -quantity);
+        this.TakeItems(player, items, record, seed, -quantity);
       }
       i += 1;
     }
     ArrayClear(items);
     transactions.GetItemList(player, items);
+    this.NameItems(items);
     // Parts: installed from our backpack, or the slot emptied (the item
     // modification system's own requests).
     let mods = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"ItemModificationSystem");
     i = 0;
     count = TandemWorldOverlay.FixPartCount();
     while i < count {
-      let base = TandemVRecord.Find(items, TandemWorldOverlay.FixPartItem(i), TandemWorldOverlay.FixPartItemSeed(i));
+      let base = this.Find(items, TandemWorldOverlay.FixPartItem(i), TandemWorldOverlay.FixPartItemSeed(i));
       let partRecord = TandemWorldOverlay.FixPartRecord(i);
       if IsDefined(base) {
         if TDBID.IsValid(partRecord) {
-          let part = TandemVRecord.Find(items, partRecord, TandemWorldOverlay.FixPartSeed(i));
+          let part = this.Find(items, partRecord, TandemWorldOverlay.FixPartSeed(i));
           if IsDefined(part) {
             let install = new InstallItemPart();
             install.Set(player, base.GetID(), part.GetID(), TandemWorldOverlay.FixPartSlot(i));
@@ -599,13 +667,10 @@ public class TandemVRecord {
     i = 0;
     count = TandemWorldOverlay.FixStatCount();
     while i < count {
-      // (Several of one record and seed: the record keeps one state for all.)
-      let same = TandemVRecord.Same(items, TandemWorldOverlay.FixStatItem(i), TandemWorldOverlay.FixStatItemSeed(i));
+      let item = this.Find(items, TandemWorldOverlay.FixStatItem(i), TandemWorldOverlay.FixStatItemSeed(i));
       let statNumber = TandemWorldOverlay.FixStatType(i);
-      for item in same {
-        if !ArrayContains(this.m_kept, TandemVRecord.KeptKey(item, statNumber)) {
-          this.SetStat(statsSystem, item, statNumber, TandemWorldOverlay.FixStatValue(i));
-        }
+      if IsDefined(item) && !ArrayContains(this.m_kept, this.KeptKey(item, statNumber)) {
+        this.SetStat(statsSystem, item, statNumber, TandemWorldOverlay.FixStatValue(i));
       }
       i += 1;
     }
@@ -619,7 +684,7 @@ public class TandemVRecord {
       if ArraySize(words) == 2 {
         let index = StringToInt(words[1]);
         if TDBID.IsValid(record) {
-          let item = TandemVRecord.Find(items, record, TandemWorldOverlay.FixSlotSeed(i));
+          let item = this.Find(items, record, TandemWorldOverlay.FixSlotSeed(i));
           if IsDefined(item) {
             let equip = new EquipRequest();
             equip.owner = player;
@@ -774,7 +839,7 @@ public class TandemVRecord {
     }
     let what = s"item \(TandemNames.Of(record)) seed \(ItemID.GetRngSeed(item.GetID())), type \(EnumValueToString("gamedataItemType", Cast<Int64>(EnumInt(item.GetItemType())))), stat \(EnumValueToString("gamedataStatType", Cast<Int64>(statNumber))): reads \(FloatToStringPrec(before, 4)), wants \(FloatToStringPrec(wanted, 4)), a modifier of \(FloatToStringPrec(delta, 4)) moved it \(FloatToStringPrec(moved, 4))";
     if TandemVRecord.Kept(item, statNumber) {
-      ArrayPush(this.m_kept, TandemVRecord.KeptKey(item, statNumber));
+      ArrayPush(this.m_kept, this.KeptKey(item, statNumber));
       TandemNative.Log(s"home: the game keeps this stat as it is (\(what)): set aside, never saved");
     } else {
       TandemNative.Log(s"home: a stat the game did not take (\(what)): not saved");
@@ -796,9 +861,9 @@ public class TandemVRecord {
     return Equals(item.GetItemType(), gamedataItemType.Gen_Misc) && statNumber == EnumInt(gamedataStatType.Quality);
   }
 
-  public static func KeptKey(item: wref<gameItemData>, statNumber: Int32) -> String {
+  private func KeptKey(item: wref<gameItemData>, statNumber: Int32) -> String {
     let id = item.GetID();
-    return s"\(TDBID.ToNumber(ItemID.GetTDBID(id))) \(ItemID.GetRngSeed(id)) \(statNumber)";
+    return s"\(TDBID.ToNumber(ItemID.GetTDBID(id))) \(this.SeedOf(id)) \(statNumber)";
   }
 
   // How many of FixTake's steps are stats set aside (Kept).
@@ -813,8 +878,8 @@ public class TandemVRecord {
     let i = 0;
     let count = TandemWorldOverlay.FixStatCount();
     while i < count {
-      let item = TandemVRecord.Find(items, TandemWorldOverlay.FixStatItem(i), TandemWorldOverlay.FixStatItemSeed(i));
-      if IsDefined(item) && ArrayContains(this.m_kept, TandemVRecord.KeptKey(item, TandemWorldOverlay.FixStatType(i))) {
+      let item = this.Find(items, TandemWorldOverlay.FixStatItem(i), TandemWorldOverlay.FixStatItemSeed(i));
+      if IsDefined(item) && ArrayContains(this.m_kept, this.KeptKey(item, TandemWorldOverlay.FixStatType(i))) {
         kept += 1;
       }
       i += 1;
@@ -836,10 +901,31 @@ public class TandemVRecord {
     while i < count {
       let record = TandemWorldOverlay.FixStatItem(i);
       let seed = TandemWorldOverlay.FixStatItemSeed(i);
-      let item = TandemVRecord.Find(items, record, seed);
+      let item = this.Find(items, record, seed);
       let stat = IntEnum<gamedataStatType>(TandemWorldOverlay.FixStatType(i));
       let read = IsDefined(item) ? FloatToStringPrec(item.GetStatValueByType(stat), 4) : "no item";
       TandemNative.Log(s"home: left: item \(TandemNames.Of(record)) seed \(seed), stat \(EnumValueToString("gamedataStatType", Cast<Int64>(EnumInt(stat)))) (\(EnumInt(stat))): wants \(FloatToStringPrec(TandemWorldOverlay.FixStatValue(i), 4)), reads \(read)");
+      i += 1;
+    }
+  }
+
+  // The items not as the record wants them, by name: each is on its own, the
+  // others and the boosts are given all the same.
+  // script logic: engine glue: a line per step core still has.
+  private func SayItemsLeft() -> Void {
+    let i = 0;
+    while i < TandemWorldOverlay.FixItemCount() {
+      TandemNative.Log(s"home: left: \(TandemNames.Of(TandemWorldOverlay.FixItemRecord(i))) seed \(TandemWorldOverlay.FixItemSeed(i)): \(TandemWorldOverlay.FixItemQuantity(i)) more or less");
+      i += 1;
+    }
+    i = 0;
+    while i < TandemWorldOverlay.FixPartCount() {
+      TandemNative.Log(s"home: left: \(TandemNames.Of(TandemWorldOverlay.FixPartItem(i))) seed \(TandemWorldOverlay.FixPartItemSeed(i)): its part \(TandemNames.Of(TandemWorldOverlay.FixPartRecord(i))) in \(TandemNames.Of(TandemWorldOverlay.FixPartSlot(i)))");
+      i += 1;
+    }
+    i = 0;
+    while i < TandemWorldOverlay.FixSlotCount() {
+      TandemNative.Log(s"home: left: slot \(TandemWorldOverlay.FixSlotName(i)): \(TandemNames.Of(TandemWorldOverlay.FixSlotRecord(i)))");
       i += 1;
     }
   }
@@ -857,6 +943,7 @@ public class TandemVRecord {
     } else {
       TandemNative.Log(s"home: \(left) step(s) of the session's gains could not be made");
       this.SayStatsLeft();
+      this.SayItemsLeft();
       TandemDegraded.Fallback("v record failed", s"\(left) step(s) of the session's gains could not be made");
     }
     this.m_fixRound = 0;
@@ -1002,6 +1089,7 @@ public class TandemVRecord {
     TandemWorldOverlay.SnapMoney(which, transactions.GetItemQuantity(player, MarketSystem.Money()));
     let items: array<wref<gameItemData>>;
     transactions.GetItemList(player, items);
+    this.NameItems(items);
     let money = MarketSystem.Money();
     let moneyRecord = ItemID.GetTDBID(money);
     if which == 1 {
@@ -1037,10 +1125,10 @@ public class TandemVRecord {
           quantity -= this.TakeOut(record, ItemID.GetRngSeed(id), quantity);
         }
         if record != moneyRecord && quantity > 0 {
-          TandemWorldOverlay.SnapItem(which, record, ItemID.GetRngSeed(id), quantity);
+          TandemWorldOverlay.SnapItem(which, record, this.SeedOf(id), quantity);
           if Equals(ItemID.GetStructure(id), gamedataItemStructure.Unique) {
             if which == 0 || which == 3 {
-              TandemVRecord.ReadData(which, item);
+              this.ReadData(which, item);
             } else if which == 1 {
               ArrayPush(this.m_dataItems, item);
             }
@@ -1059,11 +1147,13 @@ public class TandemVRecord {
         // that locker's at home)
         let count = this.m_heldCount[i] - this.TakeOut(this.m_heldRecord[i], this.m_heldSeed[i], this.m_heldCount[i]);
         if count > 0 {
-          TandemWorldOverlay.SnapItem(which, this.m_heldRecord[i], this.m_heldSeed[i], count);
           let data = this.m_held[i];
+          let seed = this.m_heldSeed[i];
           if IsDefined(data) && Equals(ItemID.GetStructure(data.GetID()), gamedataItemStructure.Unique) {
+            seed = TandemVRecord.HasState(data.GetID()) ? this.NameItem(data.GetID()) : seed;
             ArrayPush(this.m_dataItems, data);
           }
+          TandemWorldOverlay.SnapItem(which, this.m_heldRecord[i], seed, count);
         }
         i += 1;
       }
@@ -1100,7 +1190,7 @@ public class TandemVRecord {
             while index < size {
               let id = slots[index].itemID;
               if ItemID.IsValid(id) {
-                TandemWorldOverlay.SnapSlot(which, s"\(EnumInt(area.areaType)) \(index)", ItemID.GetTDBID(id), ItemID.GetRngSeed(id));
+                TandemWorldOverlay.SnapSlot(which, s"\(EnumInt(area.areaType)) \(index)", ItemID.GetTDBID(id), this.SeedOf(id));
               }
               index += 1;
             }
@@ -1127,21 +1217,24 @@ public class TandemVRecord {
       let seed = ItemID.GetRngSeed(TandemTradeTable.IdOf(item.record, item.seed));
       // (One taken back from a locker of before: that locker's at home.)
       let quantity = item.quantity - this.TakeOut(item.record, seed, item.quantity);
+      if item.seed != 0u && quantity > 0 {
+        seed = this.FreeSeed(item.record, item.seed);
+      }
       if quantity > 0 {
         TandemWorldOverlay.SnapItem(1, item.record, seed, quantity);
       }
       if item.seed != 0u {
-        TandemWorldOverlay.SnapItemData(1, item.record, item.seed);
+        TandemWorldOverlay.SnapItemData(1, item.record, seed);
         let s = 0;
         while s < item.stats {
           let stat = TandemTrade.TradeStatAt(4, i, s);
-          TandemWorldOverlay.SnapItemStat(1, item.record, item.seed, stat.stat, stat.value);
+          TandemWorldOverlay.SnapItemStat(1, item.record, seed, stat.stat, stat.value);
           s += 1;
         }
         let p = 0;
         while p < item.parts {
           let part = TandemTrade.TradePartAt(4, i, p);
-          TandemWorldOverlay.SnapItemPart(1, item.record, item.seed, part.slot, part.record, part.seed);
+          TandemWorldOverlay.SnapItemPart(1, item.record, seed, part.slot, part.record, part.seed);
           p += 1;
         }
       }

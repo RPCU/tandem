@@ -1138,8 +1138,17 @@ public class TandemTradeTable {
   // All that our V holds of one record and seed.
   private static func Same(player: ref<GameObject>, record: TweakDBID, seed: Uint32) -> array<wref<gameItemData>> {
     let items: array<wref<gameItemData>>;
+    let same: array<wref<gameItemData>>;
     GameInstance.GetTransactionSystem(player.GetGame()).GetItemList(player, items);
-    return TandemVRecord.Same(items, record, seed);
+    for data in items {
+      if IsDefined(data) {
+        let id = data.GetID();
+        if ItemID.GetTDBID(id) == record && ItemID.GetRngSeed(id) == seed {
+          ArrayPush(same, data);
+        }
+      }
+    }
+    return same;
   }
 
   private func Holds(player: ref<GameObject>, record: TweakDBID, seed: Uint32) -> Bool {

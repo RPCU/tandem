@@ -309,6 +309,16 @@ public class VmTradeGear extends gameItemData {
     return Equals(type, gamedataStatType.Quality) ? this.vmTier : 0.0;
   }
 
+  public func GetUsedSlotsOnItem(out usedSlots: array<TweakDBID>) -> Void {
+    if TDBID.IsValid(this.vmPart) {
+      ArrayPush(usedSlots, t"AttachmentSlots.Scope");
+    }
+  }
+
+  public func HasPartInSlot(slotID: TweakDBID) -> Bool {
+    return TDBID.IsValid(this.vmPart);
+  }
+
   public func GetItemParts(out parts: array<InnerItemData>) -> Bool {
     let none: InnerItemData;
     if TDBID.IsValid(this.vmPart) {

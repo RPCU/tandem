@@ -251,6 +251,46 @@ TEST_CASE("v record: a copy given once is never given again, whatever the pack s
   CHECK_FALSE(idle.begun);
 }
 
+TEST_CASE("v record: a boost waits for no item in the pack, and for a worn one only so long") {
+  const ItemKey gun{0x61ull, 5}, coat{0xC0ull, 6}, scope{0x5Cull, 9};
+  auto v = Base();
+  v.boosts = {{837, 10.f}};
+  auto target = v;
+  target.boosts = {{837, 14.f}};
+  target.items[gun] = 1;
+  target.data[gun] = {.stats = {}, .parts = {{4, scope}}}; // that part never fits
+  Hand hand{.record = {.now = target}, .file = "vrecord-1.txt"};
+  const std::vector<std::pair<std::int32_t, float>> lacks{{837, 4.f}};
+  Giving giving;
+  auto fix = RestoreRound(hand, v, giving);
+  CHECK(fix.items.at(gun) == 1);
+  CHECK(fix.boosts == lacks); // beside the items
+  v.boosts[837] += 4.f;
+  v.items[gun] = 1;
+  v.data[gun] = {};
+  for (int round = 0; round < 8; ++round) { // the part still wanted, the boost once
+    fix = RestoreRound(hand, v, giving);
+    CHECK(fix.parts.size() == 1);
+    CHECK(fix.boosts.empty());
+  }
+  // A worn coat has a share in what a stat reads: it comes first. One that
+  // never comes keeps the boost back until the sixth round, no longer.
+  v = Base();
+  v.boosts = {{837, 10.f}};
+  target = v;
+  target.boosts = {{837, 14.f}};
+  target.items[coat] = 1;
+  target.loadout["3 0"] = coat;
+  hand.record.now = target;
+  Giving worn;
+  for (int round = 1; round < kBoostsAnyway; ++round)
+    CHECK(RestoreRound(hand, v, worn).boosts.empty());
+  CHECK(RestoreRound(hand, v, worn).boosts == lacks);
+  // The level a stat rests on is no item: it is waited for.
+  hand.record.now.xp["Level"] = v.xp["Level"] + 100;
+  CHECK(RestoreRound(hand, v, worn).boosts.empty());
+}
+
 TEST_CASE("v record: a scope of ours fitted to the session's new gun comes home on it") {
   const ItemKey gun{0x61ull, 5}, scope{0x5Cull, 9};
   auto v = Base();

@@ -143,8 +143,12 @@ Fix Restore(const Snapshot &target, const Snapshot &actual);
 // each copy given anew was one more bonus for good, up to seven times.
 struct Giving {
   bool begun{};
+  std::int32_t rounds{}; // begun so far
   std::map<ItemKey, std::int32_t> left;
 };
+// From this round of a giving on the boosts wait for no item any more (the
+// script makes 7): one that cannot be settled never costs the V a boost.
+constexpr std::int32_t kBoostsAnyway = 6;
 // `fix` (Restore of these two) held to that: a copy given once is never
 // given again, whatever the pack says (`Fix::again` counts them): one the
 // game used as it came is used that once.

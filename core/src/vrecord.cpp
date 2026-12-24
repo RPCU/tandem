@@ -261,10 +261,23 @@ std::pair<const char *, std::int32_t> PerkCost(const std::string &perk) {
 
 namespace {
 // The boosts last: a stat reads as the target's only on the target's level,
-// perks and gear, so what it lacks is counted once nothing else is left
-// (counted before, a perk's or a garment's share would be added for good).
-void BoostsLast(Fix &fix, const Snapshot &target, const Snapshot &actual) {
-  if (!fix.Empty())
+// perks and worn gear, so what it lacks is counted once nothing of those is
+// left (counted before, a perk's or a garment's share would be added for
+// good). An item in the pack says nothing to them: one that cannot be settled
+// keeps no boost back; a worn one only until `anyway`.
+void BoostsLast(Fix &fix, const Snapshot &target, const Snapshot &actual, bool anyway) {
+  if (!fix.boosts.empty() || !fix.xp.empty() || !fix.perks.empty() || !fix.attributes.empty() ||
+      !fix.points.empty() || !fix.used.empty())
+    return;
+  const auto worn = [&](const ItemKey &key) {
+    return std::ranges::any_of(target.loadout,
+                               [&](const auto &slot) { return slot.second == key; });
+  };
+  if (!anyway && (!fix.loadout.empty() || std::ranges::any_of(fix.items, [&](const auto &item) {
+        return worn(item.first);
+      }) || std::ranges::any_of(fix.parts, [&](const auto &part) {
+        return worn(part.item);
+      }) || std::ranges::any_of(fix.stats, [&](const auto &stat) { return worn(stat.item); })))
     return;
   for (const auto &[stat, value] : target.boosts) {
     const auto it = actual.boosts.find(stat);
@@ -385,11 +398,12 @@ Fix Restore(const Snapshot &target, const Snapshot &actual) {
     if (n > had)
       fix.used[kind] = n - had;
   }
-  BoostsLast(fix, target, actual);
+  BoostsLast(fix, target, actual, false);
   return fix;
 }
 
 void GiveOnce(Giving &giving, Fix &fix, const Snapshot &target, const Snapshot &actual) {
+  ++giving.rounds;
   if (!giving.begun) {
     giving.begun = true;
     auto &left = giving.left;
@@ -425,7 +439,7 @@ void GiveOnce(Giving &giving, Fix &fix, const Snapshot &target, const Snapshot &
     it = delta == 0 ? fix.items.erase(it) : std::next(it);
   }
   // (A copy left out was the last thing missing: the boosts' turn.)
-  BoostsLast(fix, target, actual);
+  BoostsLast(fix, target, actual, giving.rounds >= kBoostsAnyway);
 }
 
 std::string Write(const Record &record) {
