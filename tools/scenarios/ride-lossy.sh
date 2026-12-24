@@ -13,10 +13,12 @@ cmd vehicle ride
 expect "vehicle ride: in player [0-9]+'s car, seat " 10
 pause 6 # settle: our V's way into the seat, the first moves of the ride
 mark
+seats_watch
 cmd vehicle camera watch on
 expect 'ride camera: [0-9]+ frames' 20
 pause 40 # the ride under losses: what is judged below
 cmd vehicle camera watch off
+seats_kept
 # (On a link that lost nothing, nothing is judged.)
 expect_peer 'bad network: [0-9]+ datagrams through, [1-9][0-9]* lost' 10
 synced

@@ -334,6 +334,7 @@ TriggerAttackOnNearbyEnemiesEffector.SendHitEvent 7bf2e645b866 2.51
 UpdateWhistlePosition.Activate 60626fda7bd5 2.51
 UploadFromNPCToPlayerListener.OnStatPoolMaxValueReached 0efb445eef76 2.51
 UploadFromNPCToPlayerListener.OnStatPoolValueChanged e891e558215c 2.51
+VehicleComponent.HandleBikeCollisionReaction 1f80076386c5 2.51
 VehicleComponent.OnGridDestruction 347da8d95bd2 2.51
 VehicleComponent.OnVehicleOnPartDetached f1304d816cae 2.51
 VehicleComponent.OnWeaponShootEvent 35b09ffbd454 2.51

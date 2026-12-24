@@ -349,6 +349,7 @@ found through this table, each number once.
 | 13.499 | A held arm cyberware's meshes are on the holder's own component list, told from its look's by name | `appearance.md` |
 | 13.500 | The character creator's options offline (`female_cco`, `male_cco`): which parts tandem's look keys are, a woman's and a man's, and how they differ | `appearance.md` |
 | 13.501 | A V's face shape and breast size: in the customization state's groups (`morphs`), put on a body by its morph target manager, which keeps them for parts that load later | `appearance.md` |
+| 13.515 | A bump throws an NPC off its bike by script (`HandleBikeCollisionReaction`): a ragdoll at 0.30 s, out of the seat at 0.40 s, from 6.5 m/s (a player's 13); a partner's puppet on a copy too | `vehicles.md` |
 
 ## Top traps (one line each)
 

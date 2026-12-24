@@ -11,11 +11,13 @@ cmd vehicle ride
 expect "vehicle ride: in player 1's car, seat seat_back_left" 10
 await_value seat '~' ' seat_back_left ' 15 mounted
 expect "pillion: our V's eyes settled: " 10
+seats_watch
 shot pillion-crash-riding
 # (the mock sends no riding pose: its body sits as the game's own graph has it)
 cmd vehicle camera close
 pause 2 # settle: the camera behind the bike; no line says it
 shot pillion-crash-riding-behind
+seats_kept
 cmd vehicle camera fpp
 expect_peer 'out of the car the hard way \(kind 3\)' 60
 expect 'wheels: our V left vehicle [0-9]+ the hard way \(kind 3' 10

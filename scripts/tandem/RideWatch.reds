@@ -15,7 +15,12 @@
 // puppet still climbed in read as 0.95 m off, 2026-12-23, on a guest whose
 // tick ran twice a frame: each second tick read speed 0).
 //
-// `vehicle ride watch` says both and starts over.
+// A puppet over 0.5 m off its seat for more than 0.1 s in a row has left it
+// (a driver knocked off its bike on the passenger's game alone, 2026-12-24):
+// the watch's last line says so, or that every one kept its seat, and
+// `seats_kept` (tools/scenario.sh) fails on the first.
+//
+// `vehicle ride watch` says it all and starts over.
 public class TandemRideWatch {
   // our ride: the last three places of the car and when
   private let m_car: EntityID;
@@ -56,6 +61,9 @@ public class TandemRideWatch {
   private let m_offRun: Float;
   private let m_offRunMax: Float;
   private let m_seatRead: Bool;
+  // ...and by over 0.5 m: the run going on, the longest
+  private let m_awayRun: Float;
+  private let m_awayRunMax: Float;
   // Its own clock: world seconds since its first tick, from the exact clock
   // (TandemClock.WorldSeconds). Read from the float world clock, a save's
   // 74 000 s made every frame's step 0.031 or 0.039 s at 30 fps, and that
@@ -152,6 +160,7 @@ public class TandemRideWatch {
     } else if !same {
       this.m_restN = 0;
       this.m_offRun = 0.0;
+      this.m_awayRun = 0.0;
     }
     this.m_seatCar = car.GetEntityID();
     this.m_seatAt = at;
@@ -185,6 +194,8 @@ public class TandemRideWatch {
     } else {
       this.m_offRun = 0.0;
     }
+    this.m_awayRun = off > 0.5 ? this.m_awayRun + (step < 0.2 ? step : 0.0) : 0.0;
+    this.m_awayRunMax = MaxF(this.m_awayRunMax, this.m_awayRun);
     if this.m_restN < 30 {
       return;
     }
@@ -233,6 +244,11 @@ public class TandemRideWatch {
     let n = Cast<Float>(Max(this.m_frames, 1));
     TandemNative.Log(s"ride watch: our car, \(this.m_frames) frames, top speed \(this.m_speedMax) m/s, acceleration rms \(SqrtF(this.m_accelSum / n)) max \(this.m_accelMax) m/s², over 10/50/200 m/s² in \(this.m_over10)/\(this.m_over50)/\(this.m_over200) frames, jerk rms \(SqrtF(this.m_jerkSum / n)) max \(this.m_jerkMax) m/s³");
     TandemNative.Log(s"ride watch: a seated puppet, \(this.m_seatFrames) frames at speed (rest from \(this.m_restN)), its origin off its seat by \(this.m_bodyOffMax) m at most (seat read \(this.m_seatRead)), over 0.1 m in \(this.m_offFrames) frames, \(this.m_offTime) s in all, \(this.m_offRunMax) s at most in a row, its hips \(this.m_hipsOffMax) m (\(this.m_hipsAlongAtMax) m along the car, at \(this.m_hipsSpeedAtMax) m/s); now hips at \(this.m_hipsNow.X) \(this.m_hipsNow.Y) \(this.m_hipsNow.Z) in the car (rest \(this.m_restHips.X) \(this.m_restHips.Y) \(this.m_restHips.Z)), \(this.m_speedNow) m/s");
+    if this.m_awayRunMax > 0.1 {
+      TandemNative.Log(s"ride watch: a puppet LEFT its seat: over 0.5 m off it for \(this.m_awayRunMax) s in a row, \(this.m_bodyOffMax) m at most, over \(this.m_seatFrames) frames at speed");
+    } else {
+      TandemNative.Log(s"ride watch: seats kept over \(this.m_seatFrames) frames at speed");
+    }
     this.m_frames = 0;
     this.m_accelSum = 0.0;
     this.m_accelMax = 0.0;
@@ -250,5 +266,7 @@ public class TandemRideWatch {
     this.m_offFrames = 0;
     this.m_offTime = 0.0;
     this.m_offRunMax = 0.0;
+    this.m_awayRun = 0.0;
+    this.m_awayRunMax = 0.0;
   }
 }
