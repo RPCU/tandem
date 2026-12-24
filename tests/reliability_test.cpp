@@ -9,6 +9,7 @@
 #include "tandem/endpoint.hpp"
 #include "tandem/session_rules.hpp"
 #include "tandem/shaping.hpp"
+#include "tandem/sim/virtual_clock.hpp"
 
 #include <doctest/doctest.h>
 
@@ -214,6 +215,44 @@ TEST_CASE("a join whose host's answers are lost for a while gets in once they pa
   CHECK(guest->IsJoined());
   CHECK(host->Players().size() == 2);
   CHECK_FALSE(ended);
+}
+
+// Fuzz seed 10531 (its cut lasts 4 s): the host heard its guest again, and
+// dropped it 0.1 s later. Both timeouts count from acknowledgements, and the
+// first of them waited for the next resend, up to half a second.
+TEST_CASE("a friend whose link is back after four seconds stays, one that is gone goes in five") {
+  Pair pair({.latencyMs = 30, .jitterMs = 10});
+  REQUIRE(pair.Pump(test::Patience(10s), [&] { return pair.Joined(); }));
+  const auto play = [&](std::chrono::milliseconds time) {
+    const auto until = std::chrono::steady_clock::now() + time;
+    while (std::chrono::steady_clock::now() < until && !pair.guestEnded &&
+           pair.host->Players().size() == 2) {
+      pair.guest->SendLocalState({});
+      pair.host->SendLocalState({});
+      pair.Pump(33ms, [] { return false; });
+    }
+  };
+  // Cut at any moment between two pings (0.5 s apart), a word of each side
+  // lost with it.
+  const auto step = tandem::sim::TimeIsReal() ? 200ms : 50ms;
+  for (auto wait = 1'000ms; wait < 1'500ms; wait += step) {
+    CAPTURE(wait.count());
+    play(wait);
+    const auto told = pair.stories.size();
+    pair.shaper->SetOutage(true);
+    pair.host->SendStory(Snapshot(told + 1));
+    play(4'000ms);
+    pair.shaper->SetOutage(false);
+    play(1'500ms);
+    REQUIRE_FALSE(pair.guestEnded);
+    REQUIRE(pair.Joined());
+    CHECK(pair.stories.size() == told + 1); // and hears what it missed
+  }
+  const auto cut = std::chrono::steady_clock::now();
+  pair.shaper->SetOutage(true);
+  REQUIRE(pair.Pump(test::Patience(6s),
+                    [&] { return pair.guestEnded && pair.host->Players().size() == 1; }));
+  CHECK(std::chrono::steady_clock::now() - cut < test::Patience(5'200ms));
 }
 
 TEST_CASE("an outage shorter than the timeout is ridden out; a longer one ends, and joining works "
