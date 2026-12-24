@@ -13,7 +13,7 @@
 # host goes through the same Join (FollowAlong), but needs the host within
 # 40 m of the seated V, inside the bar, where the host's world would lead
 # the barman's scene: not this scenario.
-# (The test roles name our host's V Victor, the partner's Alan.)
+# (The test roles name our host's V Nova, the partner's Rook.)
 ensure host
 at "${HOST_AT:-niwaki-plaza}"
 partner_join
@@ -90,12 +90,12 @@ note "the partner's V sits on the barman's stool ($why)"
 pmark
 cmd regroup offer
 expect 'travel: offered everyone to join us \(offer [0-9]+, reason 1\)' 10
-expect_partner 'travel: showing offer [0-9]+ of Victor' 15
+expect_partner 'travel: showing offer [0-9]+ of Nova' 15
 pcmd regroup accept
 expect_partner 'coop notice: .*\[Travel-GetUp\]' 10
-expect_partner 'travel: the join of Victor waits for our V to get up \(in a workspot\)' 5
+expect_partner 'travel: the join of Nova waits for our V to get up \(in a workspot\)' 5
 pause 5 # settle: the join must stay put while V sits (no line says it did not go)
-reject_partner 'travel: (joining Victor (behind|by)|arrived next to Victor)'
+reject_partner 'travel: (joining Nova (behind|by)|arrived next to Nova)'
 pbusy why
 [[ $why == *workspot* ]] || fail "the partner's V left its stool on its own while its join waited (${why:-free})"
 shotpair pair-regroup-seated-waiting
@@ -104,7 +104,7 @@ shotpair pair-regroup-seated-waiting
 partner_hub
 [ -n "$hub" ] || fail "no hub of the barman's while the partner sits"
 pick_option "$hub" "[Get up] Better get goin'."
-expect_partner 'travel: arrived next to Victor' 60
+expect_partner 'travel: arrived next to Nova' 60
 expect_partner 'travel: screen restored' 10
 pfree 15 "beside the host after its join"
 # Beside us: within 10 m, out of the bar's 690 m.

@@ -237,7 +237,7 @@ public class TandemMarkers extends ScriptableSystem {
 
   // The last number in a distance text ("124 m", "1.2 km", "124M",
   // "1.2KM", a name before it), in metres; -1 when there is none. The last:
-  // a name may hold digits ("Victor (2)  7M" read as 2 m, pair-marker-
+  // a name may hold digits ("Nova (2)  7M" read as 2 m, pair-marker-
   // distance 2026-11-29).
   public static func ParseMetres(text: String) -> Float {
     let digits = "";
