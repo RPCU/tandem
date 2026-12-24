@@ -21,8 +21,13 @@ public class TandemLedgerBody {
   // When it was laid down, and whether it lies as its owner's body did
   // (proto::DeathPose), or will not (tried 10 s once the pose was told).
   public let laidAt: Float;
+  public let fellAt: Float;
   public let posedAt: Float;
   public let posed: Bool;
+  // Laid with nothing on it (TandemLedger.Empties), and how many things it
+  // held once its loot was rolled (-1: not counted yet).
+  public let empty: Bool;
+  public let held: Int32;
 }
 
 // A placed NPC's id, the same in every game (undefined: not placed, the
@@ -107,6 +112,10 @@ public class TandemLedger {
   private let m_keptOwn: array<EntityID>;
   private let m_keptBody: array<wref<ScriptedPuppet>>;
   private let m_laid: Int32;
+  // The placed NPCs whose body of ours lost something to our V, and when (the
+  // ledger's clock): laid once more, it would be looted once more.
+  private let m_looted: array<EntityID>;
+  private let m_lootedAt: array<Float>;
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
@@ -242,8 +251,10 @@ public class TandemLedger {
   }
 
   // Our body `id` stands for `entity` from now on.
-  public func Stands(entity: EntityID, id: EntityID, knockedOut: Bool) -> Void {
+  public func Stands(entity: EntityID, id: EntityID, knockedOut: Bool, empty: Bool) -> Void {
     let body = new TandemLedgerBody();
+    body.empty = empty;
+    body.held = -1;
     body.entity = entity;
     body.knockedOut = knockedOut;
     body.id = id;
@@ -272,6 +283,7 @@ public class TandemLedger {
     }
     this.m_last = now;
     this.Pose(now);
+    this.WatchLoot(now);
     this.ForgetWitnessed(now);
     for death in TandemRegions.TakeDeaths() {
       TandemNative.Log(s"ledger: placed npc \(EntityID.ToDebugString(death.entity)) \(TandemNames.Of(death.record)) \(death.knockedOut ? "knocked out" : "died") in player \(death.by)'s game at (\(death.x), \(death.y), \(death.z))\(death.by == you ? " (ours)" : "")");
@@ -356,8 +368,50 @@ public class TandemLedger {
     spec.spawnInView = true;
     spec.active = true;
     ArrayPush(spec.tags, n"Tandem.Body");
-    this.Stands(death.entity, TandemEntities.Create(spec), death.knockedOut);
-    TandemNative.Log(s"ledger: a body for placed npc \(EntityID.ToDebugString(death.entity)) (\(death.knockedOut ? "knocked out" : "dead") \(death.age) s ago, player \(death.by)'s) at (\(death.x), \(death.y), \(death.z))");
+    let empty = this.Empties(death);
+    this.Stands(death.entity, TandemEntities.Create(spec), death.knockedOut, empty);
+    TandemNative.Log(s"ledger: a body for placed npc \(EntityID.ToDebugString(death.entity)) (\(death.knockedOut ? "knocked out" : "dead") \(death.age) s ago, player \(death.by)'s\(empty ? ", empty: our V may have looted it" : "")) at (\(death.x), \(death.y), \(death.z))");
+  }
+
+  // Its body is laid with nothing on it: our V may have looted it before our
+  // own save's load, or looted the last one laid for it (ledger::LaidEmpty,
+  // LootedBefore). One of a death we never saw keeps its loot.
+  public func Empties(death: TandemDeath) -> Bool {
+    let i = ArrayFindFirst(this.m_looted, death.entity);
+    return death.empty || TandemRegions.LootedBefore(death.age, i >= 0 ? this.m_last - this.m_lootedAt[i] : -1.0);
+  }
+
+  // Which of the bodies laid lost something since its loot was rolled: once a
+  // second, from a second after (nobody loots it before: TandemLoot.Corpse),
+  // and as it goes. One not counted before it could be looted counts as
+  // looted: only a body known whole is laid with its loot again.
+  private func WatchLoot(now: Float) -> Void {
+    for body in this.m_bodies {
+      if body.laid && !body.empty && now - body.fellAt >= 1.0 {
+        let held = TandemLoot.Held(this.m_game, body.id);
+        if TandemRegions.LootTaken(body.held, held, now - body.fellAt) {
+          this.NoteLooted(body.entity, now);
+        }
+        body.held = held;
+      }
+    }
+  }
+
+  public func NoteLooted(entity: EntityID, now: Float) -> Void {
+    let i = ArrayFindFirst(this.m_looted, entity);
+    if i < 0 {
+      TandemNative.Log(s"ledger: the body of placed npc \(EntityID.ToDebugString(entity)) was looted here: laid again, it is empty");
+    }
+    if i >= 0 {
+      this.m_lootedAt[i] = now;
+      return;
+    }
+    if ArraySize(this.m_looted) >= 256 {
+      ArrayErase(this.m_looted, 0);
+      ArrayErase(this.m_lootedAt, 0);
+    }
+    ArrayPush(this.m_looted, entity);
+    ArrayPush(this.m_lootedAt, now);
   }
 
   // A body laid down knocked out whose NPC was then killed where it lay
@@ -371,6 +425,7 @@ public class TandemLedger {
     let npc = GameInstance.GetDynamicEntitySystem().GetEntity(body.id) as ScriptedPuppet;
     if body.laid && IsDefined(npc) && !npc.IsDead() {
       npc.Kill(null, true, false);
+      this.EmptyLaid(body);
     }
     TandemNative.Log(s"ledger: placed npc \(EntityID.ToDebugString(body.entity)) knocked out, then killed: its body is dead");
   }
@@ -388,6 +443,7 @@ public class TandemLedger {
           } else if now - body.seenAt >= 0.5 {
             body.laid = true;
             body.laidAt = now;
+            body.fellAt = now;
             this.m_laid += 1;
             if body.knockedOut {
               StatusEffectHelper.ApplyStatusEffect(npc, t"BaseStatusEffect.Unconscious");
@@ -395,9 +451,17 @@ public class TandemLedger {
             } else {
               npc.Kill(null, true, false);
             }
+            this.EmptyLaid(body);
           }
         }
       }
+    }
+  }
+
+  // (Once its fall has rolled its loot, before anyone may take it.)
+  private func EmptyLaid(body: ref<TandemLedgerBody>) -> Void {
+    if body.empty {
+      TandemLoot.Emptied(this.m_game, body.id);
     }
   }
 
@@ -429,6 +493,7 @@ public class TandemLedger {
   }
 
   private func Clear() -> Void {
+    this.WatchLoot(this.m_last);
     for body in this.m_bodies {
       TandemEntities.Delete(body.id);
     }
@@ -441,6 +506,18 @@ public class TandemLedger {
     this.Clear();
     ArrayClear(this.m_witnessed);
     ArrayClear(this.m_witnessedAt);
+  }
+
+  // (test, "ledger take") every body of ours laid here loses what it holds,
+  // as to a V that loots it (scenario ledger-loot-again).
+  private func TakeAll() -> Void {
+    for body in this.m_bodies {
+      let held = body.laid ? TandemLoot.Held(this.m_game, body.id) : -1;
+      TandemNative.Log(s"ledger: take: the body of placed npc \(EntityID.ToDebugString(body.entity)) held \(held) thing(s)");
+      if held > 0 {
+        TandemLoot.Empty(this.m_game, body.id);
+      }
+    }
   }
 
   // (test, "ledger group" | "ledger group kill") the nearest people of our
@@ -506,6 +583,10 @@ public class TandemLedger {
   // ledger-guest's stand-in for "a placed NPC"); goto: our V before it,
   // facing it. `entity` is the id every game knows it by.
   public func Command(command: String, npcs: ref<TandemNpcs>) -> Void {
+    if StrContains(command, "take") {
+      this.TakeAll();
+      return;
+    }
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       TandemNative.Log("ledger: no V");

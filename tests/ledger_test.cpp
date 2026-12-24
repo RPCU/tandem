@@ -229,6 +229,26 @@ TEST_CASE("ledger: a body lies where a placed NPC fell, for a while, in the othe
   CHECK(shown.back().entity == 0x100u + ledger::kMaxBodies);
 }
 
+TEST_CASE("ledger: a body our V may have looted before is laid empty; one of a death it never saw "
+          "is not") {
+  ledger::Deaths host;
+  host.Record(Report(0xA, 5, {0.f, 0.f, 0.f}), 2, 100 * kSecond);
+  const auto death = host.InOrder().front();
+  CHECK_FALSE(ledger::LaidEmpty(death, 0)); // no save of ours loaded in the session
+  CHECK(ledger::LaidEmpty(death, 101 * kSecond));
+  CHECK_FALSE(ledger::LaidEmpty(death, 100 * kSecond)); // it fell in our new world's time
+  CHECK_FALSE(ledger::LaidEmpty(death, 40 * kSecond));
+  // Our V looted the body laid for it, walked off, and is back.
+  CHECK(ledger::LootedBefore(120.f, 30.f));
+  CHECK_FALSE(ledger::LootedBefore(120.f, -1.f)); // it took nothing
+  CHECK_FALSE(ledger::LootedBefore(10.f, 30.f));  // another death since
+  CHECK(ledger::LootTaken(4, 3, 60.f));
+  CHECK_FALSE(ledger::LootTaken(4, 4, 60.f));
+  CHECK_FALSE(ledger::LootTaken(-1, 4, 1.5f)); // the first look, nobody could have
+  CHECK(ledger::LootTaken(-1, 4, 5.f));        // too late to know
+  CHECK(ledger::LootTaken(4, -1, 60.f));
+}
+
 TEST_CASE("ledger: its messages survive encoding, are reliable state, and are refused malformed") {
   using namespace proto;
   const NpcPlaced placed{.npc = 7, .entity = 0x1234'5678'9ABC'DEF0ull};

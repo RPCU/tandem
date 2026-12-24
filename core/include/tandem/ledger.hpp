@@ -90,6 +90,25 @@ private:
 // own kill's (its world has the real one), only while it is recent.
 bool ShowsBody(const proto::NpcDeath &death, proto::PlayerId you, std::uint64_t hostUs);
 
+// Whether that body is laid with nothing on it: one of a death from before our
+// own save was loaded inside the session (`loadedUs`, host clock; 0: none
+// was). Our V may have looted it before that load, and its loot would be
+// rolled anew.
+bool LaidEmpty(const proto::NpcDeath &death, std::uint64_t loadedUs);
+
+// Whether a body of a death `age` seconds old is laid with nothing on it as
+// our V looted the last one laid for it, `lootedAgo` seconds ago (below 0:
+// it did not): it walked off, the body went, and it came back. A death since
+// then is another.
+bool LootedBefore(float age, float lootedAgo);
+
+// Whether our V took something of a body laid `laidFor` seconds ago: it held
+// `before` things at the last look (below 0: none yet) and holds `now` (below
+// 0: it is not here). Not known counts as taken: never looked at before it
+// could be looted (kLootLocked, 2 s after its fall), or gone.
+inline constexpr float kLootLocked = 2.5f;
+bool LootTaken(std::int32_t before, std::int32_t now, float laidFor);
+
 // The deaths whose body the game of `you` shows with its V at `at`: those
 // ShowsBody accepts within kBodyIn (kBodyOut for the ones in `shown`, which
 // it shows already), the nearest kMaxBodies.

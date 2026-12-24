@@ -122,6 +122,17 @@ void Regions::Reset() {
   m_placed.clear();
   m_deaths.Clear();
   m_deathNews.clear();
+  m_loadedUs = 0;
+}
+
+void Regions::Loaded(std::uint64_t hostUs) {
+  std::lock_guard _(m_lock);
+  m_loadedUs = hostUs;
+}
+
+std::uint64_t Regions::LoadedUs() {
+  std::lock_guard _(m_lock);
+  return m_loadedUs;
 }
 
 void Regions::NotePlaced(const proto::NpcPlaced &placed) {

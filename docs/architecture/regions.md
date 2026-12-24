@@ -1016,7 +1016,17 @@ map and comes by an hour later. Built and tested without the game.
   or unconscious for a knock-out), tagged `Tandem.Body`, never shared,
   deleted when our V leaves. Not for a death we saw (its proxy is the
   corpse) nor for our own kill. Its loot is our game's own roll, as for
-  every corpse (`loot.md`).
+  every corpse (`loot.md`), once: a body that may have been looted here
+  before is laid empty. That is one of a death from before a save of ours
+  loaded inside the session (`ledger::LaidEmpty`: the V of the save kept
+  what it had taken by then), and one whose last body here lost something
+  to our V before it went (`ledger::LootTaken`, looked at once a second, not
+  known counting as taken; `LootedBefore`): walk 100 m off and back, and it
+  was rolled anew, an iconic included. A death our V never looted keeps its
+  loot, and so does a later death of the same NPC. Limit: a session left, a
+  save loaded, the session joined again: nothing here remembers what that V
+  took. Script tests `tests/scripts/Bodies.reds`, scenario
+  `ledger-loot-again`.
 - **The host's own save load** (inside the session): its new world runs
   again every NPC the session saw die before, the guests' kills too (a
   quest replayed from the save, the death screen's reload since #709,

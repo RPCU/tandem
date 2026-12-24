@@ -983,12 +983,23 @@ public class TandemLoot extends ScriptableSystem {
     GameInstance.GetDelaySystem(game).DelayCallback(check, 1.0, false);
   }
 
+  // How many things a body holds (-1: it is not here).
+  public static func Held(game: GameInstance, id: EntityID) -> Int32 {
+    let body = GameInstance.FindEntityByID(game, id) as ScriptedPuppet;
+    if !IsDefined(body) {
+      return -1;
+    }
+    let items: array<wref<gameItemData>>;
+    GameInstance.GetTransactionSystem(game).GetItemList(body, items);
+    return ArraySize(items);
+  }
+
   public static func Empty(game: GameInstance, id: EntityID) -> Void {
     let body = GameInstance.FindEntityByID(game, id) as ScriptedPuppet;
     if IsDefined(body) {
       GameInstance.GetTransactionSystem(game).RemoveAllItems(body);
       ScriptedPuppet.EvaluateLootQualityByTask(body);
-      TandemNative.Log(s"loot: a body from before our load, \(TandemNames.Of(body.GetRecordID())), is shown empty");
+      TandemNative.Log(s"loot: a body our V may have looted already, \(TandemNames.Of(body.GetRecordID())), is shown empty");
     }
   }
 

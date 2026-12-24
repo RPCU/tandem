@@ -63,6 +63,7 @@ public native struct TandemDeath {
   native let by: Uint32;
   native let knockedOut: Bool;
   native let age: Float;
+  native let empty: Bool;
 }
 
 public native class TandemRegions extends IScriptable {
@@ -131,6 +132,12 @@ public native class TandemRegions extends IScriptable {
   public static native func EntryDeaths(entry: EntityID) -> Int32
   public static native func TakeDeaths() -> array<TandemDeath>
   public static native func DeathsNear(x: Float, y: Float, z: Float, radius: Float) -> Int32
+  // A body of a death `age` s old goes with nothing on it: our V looted the
+  // last one laid for it `lootedAgo` s ago (below 0: it did not).
+  public static native func LootedBefore(age: Float, lootedAgo: Float) -> Bool
+  // A body laid `laidFor` s ago held `before` things at the last look (-1:
+  // no look yet) and holds `now` (-1: it is not here): something was taken.
+  public static native func LootTaken(before: Int32, now: Int32, laidFor: Float) -> Bool
   public static native func Bodies(x: Float, y: Float, z: Float, shown: array<EntityID>) -> array<TandemDeath>
   // For each proxy that came, the index of our own NPC that is the same
   // person (-1: none), one to one (tandem/twins.hpp).
