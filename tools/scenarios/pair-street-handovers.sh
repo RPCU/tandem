@@ -90,6 +90,7 @@ psynced
 # it afterwards; on its taker, its body never gone.
 for who in ours partner; do
   if [ "$who" = ours ]; then log=$(since); else log=$(psince); fi
+  # harness: zero: these lines were counted above (HANDOVERS, 12 at least, or the run fails)
   while read -r id; do
     [ -n "$id" ] || continue
     after=$(awk -v id="$id" 'index($0, "street: handover out: vehicle " id " ") { on = 1 } on' <<<"$log")
