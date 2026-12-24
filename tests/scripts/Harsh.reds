@@ -216,6 +216,25 @@ public class TandemVmTestLive {
     TandemVmAssert(!IsDefined(body), "deleted: a weak reference to it is nothing");
   }
 
+  // `x = nobody.F()`: the call is skipped and x keeps what it held; a
+  // reference comes back null (the 2.51 exe's own VM, 2026-12-24).
+  public static func TestACallOnNothingKeepsTheLocal() -> Void {
+    VmScene.Reset();
+    let nobody: ref<TandemHarshCount>;
+    let ran = 3;
+    ran = nobody.ran;
+    TandemVmEqualInt(ran, 3, "a field");
+    let car: ref<VehicleObject>;
+    let at = new Vector4(9.0, 9.0, 9.0, 1.0);
+    at = car.GetWorldPosition();
+    TandemVmAssert(at.X == 9.0, "a call");
+    let held: wref<Entity> = VmScene.Npc(9801ul, t"Character.Test", at);
+    held = GameInstance.GetDynamicEntitySystem().GetEntity(EntityID.FromHash(1ul));
+    TandemVmAssert(!IsDefined(held), "a reference: none");
+    let sum = nobody.ran + 4;
+    TandemVmEqualInt(sum, 4, "inside an expression: its type's default");
+  }
+
   public static func TestRefusesABodyNobodyTracks() -> Void {
     VmScene.Reset();
     TandemHarshCount.SpawnAndForget();

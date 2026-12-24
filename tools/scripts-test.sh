@@ -87,8 +87,9 @@ if [ "${NOCOMPILE:-0}" != 1 ] || [ ! -f "$bundle" ]; then
   TANDEM_BUNDLE_OUT=$bundle "$root/tools/scripts-check.sh" >&2
 fi
 # The plugin on Linux (bench/, docs/architecture/script-bench.md): the
-# TandemVmTestReal* tests run on it; without it they are skipped, and said.
-if [ -z "${TANDEM_BENCH_LIB:-}" ]; then
+# TandemVmTestReal* tests (task scripts:sessions) run on it. Looked for only
+# when they are asked for: they take some 20 minutes, the others 40 seconds.
+if [ -z "${TANDEM_BENCH_LIB:-}" ] && [[ " $* " == *" TandemVmTestReal"* ]]; then
   for lib in "$root/build/linux/bench/libtandem_bench.so" "$cache/bench/$("$root/tools/bench-lib.sh" key)/libtandem_bench.so"; do
     if [ -f "$lib" ]; then
       export TANDEM_BENCH_LIB=$lib

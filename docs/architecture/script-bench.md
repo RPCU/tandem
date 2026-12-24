@@ -26,7 +26,7 @@ the scripts (`bench/`, below); "open": nothing does.
 | a local declared in a loop is made once, at the function's entry | the same: its declaration's own bytecode runs each turn | `engine/re.md` §13.406 | as the game |
 | `c ? w : null` into a wref releases a strong reference; the object is freed under its owner after a few rounds | nothing: objects are collected, not counted | `engine/re.md` §13.406 | named when it runs in our code, whatever holds the wref; static `scripts-wrefnull.py` |
 | a wref to an entity that left the world reads as nothing | it stays | the engine's handles, `engine/re.md` §13.98 | reads as nothing once deleted (live) |
-| a call or a field on nothing: logged, skipped, the type's default, and the function goes on | the test fails there | `testing.md`, "Not the game" | skipped as the game does and listed (live) |
+| a call or a field on nothing: logged, skipped, and the function goes on; `x = nobody.F()` leaves x as it was, a reference comes back null | the test fails there | `testing.md`, "Not the game"; the 2.51 exe's own VM (2026-12-24) | the same, and listed (live): a local or a parameter keeps its value, elsewhere the type's default |
 | a function over some 100 else-if branches or 850 lines dies at its first call | runs | AGENTS.md, `RunCommand` | static `scripts-size.py` |
 | a method defined twice dies at its first call | the second wins; of two stubs of one native, the first found | `engine/re.md` §13.8 | static `scripts-duplicates.py`, our tests too |
 | `RandF`, `RandRange` | drew from the system's entropy until 2026-12-24: a test could differ from run to run | `vm/src/native.rs` | seeded |
@@ -101,12 +101,13 @@ on one nobody has touched (281 tests: 97 s before, 39 s since, 2026-12-24).
 they are, the real Runtime, net thread (net_thread.cpp) and Endpoint. The
 runner loads it (`TANDEM_BENCH_LIB`) for the test classes named
 `TandemVmTestReal*`, which run the whole of `TandemSystem`'s tick in a
-living world. Without it they are skipped, and said.
+living world. `task scripts:sessions` runs them, some 20 minutes;
+`scripts:test` skips them, and says so.
 
 - **Getting it**: CI builds it on every push that touches it
   (`.github/workflows/bench.yaml`, artifact `script-bench`);
   `tools/bench-lib.sh fetch` puts the one of this tree's sources into
-  `~/.cache/tandem/bench/`, where `task scripts:test` finds it.
+  `~/.cache/tandem/bench/`, as `task scripts:sessions` does first.
 - **The shim** (`bench/shim`): the value types of RED4ext and RedLib the
   plugin names, and `RTTI_DEFINE_CLASS` made into a table of natives. A
   native's types are checked against its `.reds` in CI (`bench/check.py`)
@@ -124,14 +125,15 @@ living world. Without it they are skipped, and said.
   native waits for it. The same test and seed, the same run.
 - **The others** (`bench/src/partner.cpp`) are real endpoints without a
   socket, on a wire with a latency, a longer one for reliable words if asked
-  (`ReliableLag`); each says its V's place, its cars and NPCs, answers
+  (`ReliableLag`), the session moving on between two natives of one tick
+  (`NetBetweenNatives`) or after each list they answer (`NetAfterLists`);
+  each says its V's place, its cars and NPCs, answers
   hand-overs and trades, and has a referee.
 - **After every frame** (`VmBench.Check`), whatever the test: no finding of
   a referee, no degradation the bench's missing engine does not explain, the
   scripts and the engine's hook agree on the freeze, each vehicle the
-  session shows near our V has a body here within 10 s, and one alone: a body
-  it had before is gone, or held by someone of ours, 10 s after another took
-  its place. And the living world's own checks.
+  session shows near our V has a body here within 10 s. And the living
+  world's own checks.
 - `VM_LOG=1` prints the plugin's log. `VM_RULES=1` runs the ordinary tests
   on core's own rules in place of their copies: 20 fail for want of what
   their stub recorded or was told, none for another answer (2026-12-24, rc-041e).
@@ -151,7 +153,14 @@ ones, `show` names the heaviest functions, `read FILE...` compares counts
 kept with `VM_COST_OUT`.
 
 A count is not a time: it leaves out what the engine does inside a call. A
-cheaper count is a gain only once `perf:` lines in game say so.
+cheaper count is a gain only once `perf:` lines in game say so. How far the
+two agree (the host's slow ticks of pair-crowd-crossings, 125 NPCs, rc-041d
+and share-even-3e, 2026-12-24): an instruction takes about 31 ns, and the
+sections made of instructions (budget, around, reborn) follow their count to
+some 40%; a call takes 0.3 µs there and 3 to 4 µs in `npc listed`, so that
+section, 5,200 calls and three quarters of its time in them, fell by 3 to 16%
+where its instructions fell by 57%. The weight of 12 instructions a call is
+right for the cheap ones alone: look at the calls (`show`) before the sum.
 
 ## What it has been shown to catch
 
@@ -163,10 +172,15 @@ not that the bench finds what nobody has met yet.
 | Fault | Caught by | Knew it |
 | --- | --- | --- |
 | share-even's look-up (3584ce5d7, 2026-12-23) | 17 tests of `NpcShare.reds` and `HeldBack.reds`; all had passed before | the check (a temporary in a `script_ref`), not the tests |
-| the conditional's null in a wref (c290129f2) | no test: none runs one of those lines over a held object; `scripts-wrefnull.py` reads the bytecode and does | the check |
+| two ticks a frame for a whole session (#1079, 8e89f6fa1) | `TestJoinFromARunningGame`, twice: two chains named, and the plugin's own `tick twice` | the chains' check; not the plugin's line, which any session test fails on |
+| a horn on a body not attached yet (74c248886) | `TestTheHostsStreet` | the check |
+| a leftover handed over as another game's proxy (#1100, 8c100f0d9) | `TestTheirCarsLeftToUs`; no session test written before it: none left us a car the host then had again | the test and the check |
+| a car just given read as an orphan (#1068, d987ff9af, ea549e396) | `TestHostileCarsHandedOverSlowly`: 12 of some 100 hand-overs; not in 60 hand-overs at 30 frames a second | the test and `NetAfterLists`; not what failed: the guest runs 12 cars of 10, a vehicle has no body here for 10 s |
+| the conditional's null in a wref (c290129f2) | no test, the 19 of whole sessions included: none runs one of those lines over a held object; `scripts-wrefnull.py` reads the bytecode and does | the check |
 
 Written knowing a fault, all of them: the temporaries, the wref's null, an
 order to a body not attached yet (the horn, 74c248886), two chains of one
 callback (the double tick), a body nobody tracks (b3290dc48), a body held
 twice (#1100). Written without one: a test's own process, the numbers of the
-exe, deleted bodies' weak references.
+exe, deleted bodies' weak references, a save loaded twice inside a session,
+the referee and the degradations read after every frame.

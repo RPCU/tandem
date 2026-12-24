@@ -190,6 +190,12 @@ tasks:
     cmds:
       - tools/scripts-test.sh {{.CLI_ARGS}}
 
+  scripts:sessions:
+    desc: "Whole sessions of our scripts on the plugin's own code, no game: the TandemVmTestReal* tests, about 20 minutes (-- TandemVmTestRealStreet.TestSome to pick; the plugin's Linux build comes from CI)"
+    cmds:
+      - tools/bench-lib.sh fetch
+      - tools/scripts-test.sh {{.CLI_ARGS | default "TandemVmTestReal"}}
+
   scripts:cost:
     desc: "What a busy street's tick costs our scripts, counted in redscript-vm, against tests/scripts/cost.tsv (-- write: keep the new counts; -- show: the heaviest functions)"
     cmds:
