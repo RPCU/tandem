@@ -14,6 +14,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <functional>
 #include <optional>
@@ -238,18 +239,35 @@ TEST_CASE("a friend whose link is back within five seconds stays, one that is go
   // Cut at any moment between two pings (0.5 s apart), a word of each side
   // lost with it.
   const auto step = tandem::sim::TimeIsReal() ? 200ms : 50ms;
+  std::size_t entries = 0;
   for (auto wait = 1'000ms; wait < 1'500ms; wait += step) {
     CAPTURE(wait.count());
     play(wait);
-    const auto told = pair.stories.size();
+    pair.stories.clear();
     pair.shaper->SetOutage(true);
-    pair.host->SendStory(Snapshot(told + 1));
+    pair.host->SendStory(Snapshot(++entries));
     play(4'600ms);
     pair.shaper->SetOutage(false);
     play(1'500ms);
     REQUIRE_FALSE(pair.guestEnded);
     REQUIRE(pair.Joined());
-    CHECK(pair.stories.size() == told + 1); // and hears what it missed
+    // And hears what it missed, once. (Its digests may differ twice before
+    // the journal is there: it asks for a resync, which also says that no
+    // scene plays, no restriction is on and no prefab: SendDomainsTo.)
+    std::size_t journals = 0;
+    for (const auto &story : pair.stories) {
+      if (const auto *journal = std::get_if<proto::Journal>(&story.message)) {
+        ++journals;
+        // (The resync's, first: in the order of the host's record.)
+        CHECK(std::ranges::is_permutation(journal->entries, Snapshot(entries).entries));
+      } else {
+        INFO(proto::NameOf(story.message));
+        CHECK((story.message == proto::Message(proto::SceneState{}) ||
+               std::holds_alternative<proto::StoryRestrictions>(story.message) ||
+               std::holds_alternative<proto::WorldPrefabs>(story.message)));
+      }
+    }
+    CHECK(journals == 1);
   }
   const auto cut = std::chrono::steady_clock::now();
   pair.shaper->SetOutage(true);
