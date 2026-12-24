@@ -4462,6 +4462,10 @@ public class TandemSystem extends ScriptableSystem {
   private func Leave(puppet: ref<TandemPuppet>) -> Void {
     let game = this.GetGameInstance();
     TandemNative.PoseBind(puppet.player, null);
+    // Its blades too, drawn or not: held by their address, which another
+    // V's blades, our own, may get next (TandemArms.Blades).
+    puppet.armsBlades = false;
+    TandemNative.PoseBlades(puppet.player, null);
     TandemNative.UnregisterPuppet(puppet.player);
     TandemNative.SeatMoving(puppet.player, false);
     TandemMarkers.Hide(game, puppet.player);
