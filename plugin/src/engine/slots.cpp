@@ -325,6 +325,8 @@ std::atomic<std::uint64_t> g_backSeat{0}, g_backSeatLike{0};
 // the script tick): no lock, no log, no allocation of ours; it reads the
 // component's name index, which GiveSeat fills last and TakeSeat empties
 // first, both on the script tick.
+// alone: nothing: only the seat GiveSeat gave is answered for, and only a
+// session gives one.
 bool DetourSeatData(RED4ext::ent::SlotComponent *component, std::uint64_t name, SeatData *out) {
   if (g_originalSeatData(component, name, out))
     return true;
