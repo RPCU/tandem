@@ -92,7 +92,8 @@ the first (`expect_peer2` reads its log, `.cache/peer2.log`); scenario
 Two real games: a scenario that says `# needs two games` plays against a
 second instance instead of a mock player (`TANDEM_PARTNER=NAME`; the
 helpers `partner_join`, `pcmd`, `pat`, `expect_partner`, `pquery`,
-`compare`: `two-instances.md`, "Scenarios on two games").
+`compare`, `car_apart` (a player's car's place asked of both games at
+once, within a limit): `two-instances.md`, "Scenarios on two games").
 Every scenario starts from one known state, `tools/game.sh test-reset`
 (`cmd test reset`, `scripts/tandem/TestReset.reds`), run after the last
 scenario's mock player is stopped and after any fresh start: the save
@@ -345,7 +346,10 @@ of `fixtures.txt`, `placed.txt`, a scenario's or a shot's own coordinates,
 or a shot's `offset NAME AHEAD RIGHT`, that has no ground in
 `tools/spots-ground.tsv`. A new spot: `task re:ground -- spots` reads the
 missing ones from the archives (research `re.md` §13.470) and rewrites the
-table; `task re:ground -- at X Y Z` answers for one. `offset`, and `x + 40`
+table; `task re:ground -- at X Y Z` answers for one, `-- sight X Y Z X Y Z`
+for two bodies seeing each other at eye height: "blocked" is sure, "clear"
+is not (record-drain's information stand reads clear, an entity or off the
+line; which way an NPC faces is not asked). `offset`, and `x + 40`
 at a fixture's height, assume level ground: 40 m behind
 `kabuki-east-road` there is none. On purpose in the air: `# no ground:
 <why>` on the line or above it; ground our reader misses where a log shows V
@@ -361,6 +365,7 @@ late (`players.md`) are not in it.
 | `v-door` | -1389.66 1271.12 123.08 0 | journal `#q101_mp_leave_v_room` ("Leave the apartment"; the pin's z 124.59, the floor h10's) | V's door; V's computer 3.6 m (`#q101_mp_v_room_computer`); the scenarios `device goto door` | `interact-guest-pickup`, `interact-guest-hostonly`, `interact-apart-own-gig` |
 | `kabuki-market` | -1158.78 2014.22 12.06 0 | `wat_kab_dataterm_01` (tracker) | market stalls: vendors, NPCs at stalls (a workspot); shop panes a guess (no data). 46 NPCs within 200 m, none with a static id, no vendor (2026-11-21) | `ledger-guest` (then `vik-clinic`, `h11-basement`: the first with a placed NPC), `npcs-anims-host`, `glass-guest`, `glass-latecomer` |
 | `kabuki-east-road` | -1082.18 2031.48 13.18 90 | the 2.50 sectors (`task re:sectors -- nodes`): AI spot `wat_kab_ws_wk_05_street_013`, on the pavement of the avenue east of the market (its road mesh `r_roadsplinenode_018`, z 13.0 to 13.4); kabuki-market's spot 80 m east at z 12.06 was under that pavement (the partner fell to -100, 2026-12-06) | 78 m from `kabuki-market`; the avenue 6 m west, crowd traffic both ways (cars there at 8 to 15 m/s in the street lists of earlier runs), café chairs (`crowd_ws_chair`) beside it | `pair-partner-riders` (the partner) |
+| `jumps-street` | -918.99 1907.55 62.48 -90 | the game's traffic lanes (a4849, 2026-12-24): a lane of the raised road beside the test field, straight 423 m due east (+x), traffic speed 17, slope at most 7 %; 320 m clear of solids 0.8 m up across 2.2 m; ground ok (`re:ground`) | the drive and the roll of a car its driver leaves at 15 m/s; traffic, parked cars, quest barriers and the lane's way not known; a fall off the raised road is about 26 m | `pair-driver-jumps-out` (`-guest`, `-lent`, `-plain`) |
 | `vik-clinic` | -1546.73 1227.39 11.52 0 | §13.110 (Viktor's clinic, revive.md) | Viktor, a vendor (ripperdoc), and a food stall's seller 37 m off (`Character.Packed_Food`, the crowd's: a vendor by its vendor id and stall, `TandemVendors.IdOf`). Viktor is gone since a session hid him (`ledger-guest` took him for its placed NPC, `vendor-guest`'s own end; 2026-11-21): on no list of 35 to 40 NPCs within 200 m an hour later, after going away and back and after the game was started again (why: `engine/regions.md`, the hidden community NPC). `vendor-guest` takes the nearest vendor here, else at `VENDOR_AWAY` (kabuki-market), else here again | `vendor-guest`, `ledger-guest` (first) |
 | `vik-stool` | -1543.66 1229.50 11.52 -55 | 1.3 m from `ws_victor_vector_default` (research story.md §13.216) toward `vik-clinic`, facing it | Viktor at his stool, his dialogue's talk choice within reach (from `vik-clinic`, 5.03 m, none came up: pair-listen-npc 2026-12-06) | `pair-listen-npc`, `pair-listen-host`, `pair-listen-vendor`, `pair-listen-guest`, `pair-listen-far` |
 | `vik-garage` | -1548.46 1237.10 11.52 -148 | the 2.50 sectors: `q101_ws_gar_sob_start`, 9.0 m from `ws_victor_vector_default`, facing `vik-stool` | a host V beyond the 8 m within which its own game starts Viktor's dialogue (research story.md §13.243), in earshot of a conversation at his stool | `pair-listen-vendor`, `pair-listen-guest` (our V) |
@@ -446,7 +451,10 @@ regression`): every scenario marked `# regression` (passed in game,
   `psynced`, 3 s at most) before a check that a line did not come
   (`reject`, `at_most`, the end's checks), before a count a later read
   compares with (`query`'s earlier answers) and before the evidence; a
-  stream gone or behind falls back to the remote read. The game takes a
+  stream gone or behind falls back to the remote read. A place in the log is
+  its line's number over all its files (`log_look`): the log rotates at
+  10 MB, the stream goes on, and a mark counted in the new file pointed at
+  the copy's old lines, which answered the next check. The game takes a
   command every frame (`System.reds` `HandleCommand`; was twice a second)
   and `tools/game.sh cmd` sees it taken within 0.05 s (was 0.25 s).
   **Not yet run in game** (2026-11-29). A check on a log is
@@ -663,7 +671,9 @@ answers each pattern. The formats, and the scenarios that passed against them,
 are kept in `~/.cache/tandem/patterns` under a hash of the tool, Python's
 version and every source: a run looks only at the scenarios changed since,
 at all of them once a source is (`TANDEM_CHECKS=always`: whatever is kept;
-`tests/tools_scenarios_patterns.sh`). It catches the rewordings and the Float formatting
+`tests/tools_scenarios_patterns.sh`). It misses a wrong pattern that some line's
+free values can spell (`devices: hacked at [0-9]+ parsecs`, a second
+alternative of plain words: both pass). It catches the rewordings and the Float formatting
 that failed scenarios in game, not a changed order of events (`0 -> 3`
 logged as `0 -> 1 -> 3`). Each alternative of a pattern (`a|b`, or one
 group of them) is checked alone. A pattern that reads as the other
@@ -1367,7 +1377,8 @@ bf53798, with `nix/redscript-vm.patch`) loads it (279,877 definitions,
 class's static `Test*` functions, a fresh VM each (40 ms): `PASS`/`FAIL`
 lines, `ok: N passed, M failed`, exit 1 on a failure. 163 tests:
 `Tests.reds` (the VM's semantics, defaults, value types, the scene, its
-systems, things, input and attitudes), `Bosses.reds` (Owner, Take/Wear,
+systems, things, input and attitudes), `Anger.reds` (whom a provoked
+gang fights), `Bosses.reds` (Owner, Take/Wear,
 Spots' fallback, Sample's bar and hits, the bar ended on a boss's death
 or once it is gone, a scripted kill's teleport),
 `RemoteView.reds` (Ours, OurCentre, IsOwnRestriction, Sample, the car
@@ -1750,15 +1761,31 @@ it before its run is trusted. Branches are merged into `main` with
 `gh pr merge --rebase` once every job is green. The laptop does not run the
 C++ builds (`AGENTS.md`, Git).
 
-- **Jobs:** `go` (relay and pilot: vet, race tests), `kubernetes` (the
-  kustomize base and overlays, kubeconform), `docs, natives, strings`
-  (`tools/docs-check.py links`, `check-natives.py`, `check-strings.py`,
+- **Few jobs, each worth its runner:** the account runs 20 jobs at once
+  for every workflow and branch, whatever their size; a queue of 20 minutes
+  is that limit (2026-12-23: one push to a branch touching `core/` started
+  21). Small steps share a job; tests that wait more than they compute run
+  side by side on one.
+- **Nothing proven twice** (`tools/ci-proven.py`): `core` (with its tests),
+  `plugin`, and the Go and Kubernetes steps end at once when the same job
+  passed in a near ancestor's run and no file it reads changed since. Each
+  lists what it does **not** read, so a path nobody thought of runs it;
+  a change under `.github/`, or any doubt, runs everything, as do `main`,
+  `rc-*`, tags, forks' pull requests and runs by hand always. A skipped
+  build hands on the ancestor's DLL as its own `tandem-<commit>` (its build
+  name says the commit it was built from). A test that opens a new folder of
+  the tree must be one `core` reads: `--test` checks it.
+- **Jobs:** `docs, natives, strings, go, manifests` (each check whatever
+  failed before it; `relay/` and `tools/pilot/`: vet, race tests, gofumpt,
+  golines; the kustomize base and overlays, kubeconform;
+  `tools/docs-check.py links`, `check-natives.py`, `check-strings.py`,
   `scripts-threads.py`, `scripts-refs.py`, `scenarios-check.py`,
   `scenarios-patterns.py`, `degraded.py lint`),
   `core build (Linux)` (`task build:linux` with GCC 16, the devenv's: the
   tests' seeded links are measured with its libstdc++), then `core tests`
-  in four jobs side by side on its binaries (`tandem-tests` in three
-  slices, `--order-by=name --first/--last`; the scripts' suites), and
+  in two jobs on its binaries (`unit`: `tandem-tests` in slices side by side,
+  `tools/ci-unit-tests.sh`; `peer and relay scripts`: `tests/peer_*.sh`,
+  `relay-loopback`), and
   `plugin (Windows,
 clang-cl)` (`task build:plugin`: Ubuntu's LLVM 20, the MSVC CRT and
   Windows SDK 10.0.22621 from xwin 0.9.0, cached; `tandem.dll`,
@@ -1778,10 +1805,12 @@ clang-cl)` (`task build:plugin`: Ubuntu's LLVM 20, the MSVC CRT and
   below).
 - **ccache:** ccache 4.14 (devenv's version), the same settings as
   `devenv.nix` (base dir the checkout, no hashed dir, depend mode), 1 GB
-  per job, saved with `actions/cache` under a new key each run and restored
-  from the newest earlier one (`ccache-linux-`, `ccache-plugin-`), even when
-  the build or the tests fail. Caches are per branch, falling back to
-  `main`'s: a branch's first run starts from `main`'s cache.
+  per job, left as the run's artifact (`ccache-linux`, `ccache-plugin`,
+  `ccache-asan`; three days, `main`'s 14), even when the build fails, with
+  what the run used and nothing older. A run starts from its nearest
+  ancestor's (`.github/actions/ccache-restore`), whatever the branch: with
+  `actions/cache` a branch of `rc-*` could read only `main`'s, and compiled
+  158 of 229 files again.
 - **Build report** (`.github/actions/build-report`, the job summary):
   ccache's hits and misses, and the 15 heaviest compiles of the run (peak
   memory, seconds; misses only: a wrapper in `CCACHE_PREFIX` times each).
@@ -1841,6 +1870,14 @@ ccache:stats` for the game machine's.
   Function names in `tandem.pdb` (`tools/game.sh bt`) are unaffected; a
   debugger looking for source lines may open the other worktree's file, or
   none if it is gone.
+
+## Do the tests notice?
+
+`tools/mutate.py` makes one build of a source file with a few hundred small
+changes in it, each behind a number, and runs the tests once per change: one
+they pass with is a rule nothing checks. Its header says how to run it. What
+it found first (2026-12-24): clocks that start at 0 in a test hide a turned
+sign (`now - since`), so a test's time starts elsewhere.
 
 ## Compile memory
 

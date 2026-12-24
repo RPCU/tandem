@@ -209,6 +209,9 @@ public:
   // the bags our V dropped before it are real only if that record is given
   // at this load (progress::OwnBagsReal).
   std::string &VBagsRecord() { return m_vbagsRecord; }
+  // What the loaded save says of the trades our V agreed to in sessions
+  // before (trade::Lines): the next session's record begins with them.
+  trade::Lines &VTradesCarried() { return m_vtradesCarried; }
   // The lockers' items owed by the record given at this load (it goes on in
   // the session: the script's lockers were forgotten at the load, these are
   // kept in every write of it; vrecord::LockerKept).
@@ -224,6 +227,7 @@ public:
   // restore) and what is left to set of the record's items.
   vrecord::Snapshot &VActual() { return m_vactual; }
   vrecord::Fix &VFix() { return m_vfix; }
+  vrecord::Giving &VGiving() { return m_vgiving; }
   // The host's world applied this session: the leave is the trip home.
   bool &HostWorldUsed() { return m_hostWorldUsed; }
   // Story gates (docs/architecture/story.md, "Story gates"), game thread:
@@ -288,12 +292,14 @@ private:
   vrecord::Stamps m_vstamps;
   std::uint64_t m_vjoinStamp{};
   std::string m_vbagsRecord;
+  trade::Lines m_vtradesCarried;
   std::vector<vrecord::LockerKept> m_vlockersCarried;
   std::string m_vheldSaid;
   std::vector<vrecord::Shelved> m_vshelf;
   vrecord::Snapshot m_vloaded;
   vrecord::Snapshot m_vactual;
   vrecord::Fix m_vfix;
+  vrecord::Giving m_vgiving; // the giving under way: what it may still give
   bool m_hostWorldUsed{};
   std::int32_t m_gatesSent{-1};
   std::map<proto::PlayerId, std::uint8_t> m_gates;

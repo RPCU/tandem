@@ -160,7 +160,7 @@ two agree (the host's slow ticks of pair-crowd-crossings, 125 NPCs, rc-041d
 and share-even-3e, 2026-12-24): an instruction takes about 31 ns, and the
 sections made of instructions (budget, around, reborn) follow their count to
 some 40%; a call takes 0.3 µs there and 3 to 4 µs in `npc listed`, so that
-section, 5,200 calls and three quarters of its time in them, fell by 3 to 16%
+section, 5,200 calls and three quarters of its time in them, fell by 2 to 16%
 where its instructions fell by 57%. The weight of 12 instructions a call is
 right for the cheap ones alone: look at the calls (`show`) before the sum.
 
@@ -179,6 +179,11 @@ not that the bench finds what nobody has met yet.
 | a leftover handed over as another game's proxy (#1100, 8c100f0d9) | `TestTheirCarsLeftToUs`; no session test written before it: none left us a car the host then had again | the test and the check |
 | a car just given read as an orphan (#1068, d987ff9af, ea549e396) | `TestHostileCarsHandedOverSlowly`: 12 of some 100 hand-overs; not in 60 hand-overs at 30 frames a second | the test and `NetAfterLists`; not what failed: the guest runs 12 cars of 10, a vehicle has no body here for 10 s |
 | the conditional's null in a wref (c290129f2) | no test, the 19 of whole sessions included: none runs one of those lines over a held object; `scripts-wrefnull.py` reads the bytecode and does | the check |
+
+Not known before (2026-12-24; found by reading, after a false alarm of the
+bench, then shown and measured by it): a car of ours we take out of our world, there
+for some frames more, taken as the body of the host's car at its place, which
+then stood without one for 1.4 to 3 s (`TestOursSlowToLeave*`; #1230).
 
 Written knowing a fault, all of them: the temporaries, the wref's null, an
 order to a body not attached yet (the horn, 74c248886), two chains of one

@@ -242,8 +242,8 @@ public class TandemCoop {
 
   // The session in a few lines, then who is in it. `details`: the port, the
   // way through the relay and how the connection goes too (More options, the
-  // log).
-  public static func StatusLines(opt english: Bool, opt details: Bool) -> array<String> {
+  // log). `codeAway`: the page does not show the code, nor says what it is for.
+  public static func StatusLines(opt english: Bool, opt details: Bool, opt codeAway: Bool) -> array<String> {
     let lines: array<String>;
     let problems = TandemNative.CompatProblems();
     if ArraySize(problems) > 0 {
@@ -268,10 +268,12 @@ public class TandemCoop {
       let code = TandemNative.RelayCode();
       let relay = TandemNative.RelayStatus();
       if StrLen(code) > 0 {
-        // (Without details the code stands above in large letters.)
-        ArrayPush(lines, details ? TandemText.FE(english, TandemNative.RelayCodeKept() ? "Status-CodeKept" : "Status-Code", code) : TandemText.T(english, TandemNative.RelayCodeKept() ? "Status-CodeUseKept" : "Status-CodeUse"));
-        if !details {
-          // (A stream, a screen shared: everyone reads it.)
+        if details {
+          ArrayPush(lines, TandemText.FE(english, TandemNative.RelayCodeKept() ? "Status-CodeKept" : "Status-Code", code));
+        } else if !codeAway {
+          // (The code stands above in large letters; a stream, a screen
+          // shared: everyone reads it.)
+          ArrayPush(lines, TandemText.T(english, TandemNative.RelayCodeKept() ? "Status-CodeUseKept" : "Status-CodeUse"));
           ArrayPush(lines, TandemText.T(english, "Status-CodeSeen"));
         }
       } else if StrLen(relay) > 0 && !Equals(relay, "ready") {
@@ -1467,14 +1469,19 @@ public class TandemCoopMenu {
     this.codeText = text;
   }
 
-  // Shown while we host with a code; not where the settings or the public
-  // sessions are being read.
+  // A page with the code in large letters: not where the settings or the
+  // public sessions are being read.
+  public func ShowsCode() -> Bool {
+    return !this.OnSettings() && NotEquals(this.page, TandemCoopPage.Lobby);
+  }
+
+  // Shown while we host with a code.
   private func RefreshCode(status: TandemStatus) -> Void {
     if !IsDefined(this.codeText) {
       return;
     }
     let code = TandemNative.RelayCode();
-    let shown = status.role == 1 && StrLen(code) > 0 && !this.OnSettings() && NotEquals(this.page, TandemCoopPage.Lobby);
+    let shown = status.role == 1 && StrLen(code) > 0 && this.ShowsCode();
     if shown {
       this.codeText.SetText(code);
     }
@@ -1552,7 +1559,7 @@ public class TandemCoopMenu {
       if campaign && (status.role != 1 || Equals(this.page, TandemCoopPage.More)) {
         ArrayPush(lines, TandemCoop.CampaignLine(status));
       }
-      for line in TandemCoop.StatusLines(false, Equals(this.page, TandemCoopPage.More)) {
+      for line in TandemCoop.StatusLines(false, Equals(this.page, TandemCoopPage.More), !this.ShowsCode()) {
         ArrayPush(lines, line);
       }
       if !this.inGame && Equals(this.page, TandemCoopPage.Coop) {
@@ -3127,11 +3134,13 @@ private func TandemCopyTick() -> Void {
 // The code asked for: joined once a game has it; none does: asked again.
 @addMethod(PauseMenuGameController)
 private func TandemAskedTick() -> Void {
-  if IsDefined(this.m_tandem.inputToken) {
-    return;
-  }
   let system = this.CoopSystem();
   if StrLen(this.m_tandem.asked) == 0 || !IsDefined(system) {
+    return;
+  }
+  // A popup asks for another code: that one is not joined meanwhile.
+  if IsDefined(this.m_tandem.inputToken) {
+    system.PendingJoin().SeenByMenu(Cast<Float>(this.m_tandem.askedTicks) * 0.5);
     return;
   }
   // Gone on with already, or something else was chosen since.

@@ -2008,10 +2008,10 @@ index 7d0abb3..486231a 100644
  }
 diff --git a/shell/src/stubs.rs b/shell/src/stubs.rs
 new file mode 100644
-index 0000000..ea9319f
+index 0000000..14d993a
 --- /dev/null
 +++ b/shell/src/stubs.rs
-@@ -0,0 +1,214 @@
+@@ -0,0 +1,216 @@
 +// Natives the tests and tandem's code need, stubbed in Rust.
 +use std::cell::RefCell;
 +use std::collections::HashMap;
@@ -2135,6 +2135,8 @@ index 0000000..ea9319f
 +                .and_then(|i| i.borrow().native("id"))
 +                .map_or(0, |id| x.id_hash(&id));
 +            st.world_mut(mc).remove(hash);
++            // (In a living world its weak references are nothing now.)
++            redscript_vm::live::expire(&obj, mc);
 +            None
 +        }),
 +    );

@@ -122,6 +122,13 @@ float TimeBubbles::UnexplainedSlow(float global, float explained, bool local) {
   return std::clamp(global, 0.05f, 1.f);
 }
 
+float TimeBubbles::CoveredSlow(float unexplained, float shared) {
+  constexpr float kSlack = 0.02f; // as UnexplainedSlow's
+  if (!(unexplained < 1.f) || !(shared < 1.f) || std::abs(unexplained - shared) > kSlack)
+    return 1.f;
+  return unexplained;
+}
+
 float TimeBubbles::FactorOf(proto::NpcId npc) const {
   const auto it = m_factors.find(npc);
   return it == m_factors.end() ? 1.f : it->second;

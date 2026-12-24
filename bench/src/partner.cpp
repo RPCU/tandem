@@ -490,11 +490,14 @@ struct TandemBench : Red::IScriptable {
     if (!game || !game->endpoint->IsJoined())
       return 0;
     const auto id = proto::MakeTrafficId(game->endpoint->You(), ++game->carCounter);
-    game->endpoint->SendTrafficSpawn({.id = id,
-                                      .record = record.value,
-                                      .position = PlaceOf(position),
-                                      .orientation = YawOf(yaw),
-                                      .flags = static_cast<std::uint16_t>(flags)});
+    game->endpoint->SendTrafficSpawn(
+        {.id = id,
+         .record = record.value,
+         // (As Traffic.reds says one that stands parked.)
+         .entity = (flags & 1) != 0 ? traffic::SpotId(PlaceOf(position)) : std::uint64_t{0},
+         .position = PlaceOf(position),
+         .orientation = YawOf(yaw),
+         .flags = static_cast<std::uint16_t>(flags)});
     if (!game->endpoint->OwnsTraffic(id))
       return 0;
     game->cars[id] = {.now = {.id = id,

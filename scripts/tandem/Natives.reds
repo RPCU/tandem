@@ -586,6 +586,7 @@ public native class TandemNative extends IScriptable {
   // A slow motion none of the reasons we follow explains (another mod's):
   // the world speed to share as a bubble, else 1 (core's TimeBubbles::UnexplainedSlow).
   public static native func TimeUnexplainedSlow(global: Float, explained: Float, isLocal: Bool) -> Float
+  public static native func TimeCoveredSlow(unexplained: Float, shared: Float) -> Float
   public static native func TimePlayerFactor(player: Uint32, own: Float, position: Vector4, owners: array<Uint32>, scales: array<Float>, ownerPositions: array<Vector4>, inside: Bool) -> Float
   public static native func TimeSlowedBy(player: Uint32, own: Float, position: Vector4, owners: array<Uint32>, scales: array<Float>, ownerPositions: array<Vector4>, inside: Bool) -> Uint32
   public static native func IsTimeHostFull() -> Bool
@@ -607,6 +608,9 @@ public native class TandemNative extends IScriptable {
   public static native func RemoteSeatOwner(player: Uint32) -> Uint32
   public static native func RemoteVehiclePosition(player: Uint32) -> Vector4
   public static native func RemoteVehicleOrientation(player: Uint32) -> Quaternion
+  // The speed its newest state says (m/s; its car's, not the copy's); -1
+  // when there is none.
+  public static native func RemoteVehicleSpeed(player: Uint32) -> Float
   // Rides (Transit.reds): kind 0 none, 1 metro, 2 ride, 3 scene, 4 along; flags 1
   // skipping, 2 seats for partners; stations are ENcartStations (0 unknown).
   public static native func SendTransit(kind: Int32, flags: Int32, at: Int32, next: Int32, vehicle: EntityID, seat: CName, carrier: Uint32)

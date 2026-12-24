@@ -422,8 +422,9 @@ public class TandemPartyHud {
     return IsDefined(hud) && hud.Covered();
   }
 
+  // (`presence hud hudhidden on|off|auto` forces it too: time-mod-slowmo.)
   public func Covered() -> Bool {
-    return IsDefined(this.m_host) && !this.HostShown();
+    return this.Forced(3, IsDefined(this.m_host) && !this.HostShown());
   }
 
   // ---- widgets ----
@@ -512,6 +513,12 @@ public class TandemPartyHud {
     this.m_downNote.SetMargin(inkMargin(0.0, 330.0 * scale, 0.0, 0.0));
     this.m_downNote.SetText(text);
     this.m_downNote.SetVisible(StrLen(text) > 0);
+  }
+
+  // (test query revive note) What that line shows now, read from the screen's
+  // own text ("none": nothing).
+  public func DownText() -> String {
+    return IsDefined(this.m_downNote) && this.m_downNote.IsVisible() ? this.m_downNote.GetText() : "none";
   }
 
   // A text in the HUD's font: in a colour of the game's style (`style`), or

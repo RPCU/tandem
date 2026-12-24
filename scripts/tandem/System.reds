@@ -48,6 +48,9 @@ public class TandemPuppet {
   public let seatChanges: Int32;
   public let car: EntityID;
   public let seatedIn: EntityID;
+  // The car it is out of for a moment, to be seated in it again
+  // (TandemSeats.OutToWait).
+  public let outOf: EntityID;
   public let seatedSlot: CName;
   public let wantsSeat: Bool;
   // Out of a seat: our movement controller goes back on at this time.
@@ -763,6 +766,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_world.End(true);
     }
     this.m_world = null;
+    TandemAttitudes.End(this.m_attitudes, worldStays);
     this.m_attitudes = null;
     if IsDefined(this.m_stealth) {
       this.m_stealth.End();
@@ -838,6 +842,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_optics.Stop();
       this.m_optics = null;
     }
+    TandemSeatHacks.End(this.GetGameInstance(), worldStays);
     if IsDefined(this.m_comms) {
       this.m_comms.Stop();
       this.m_comms = null;
@@ -1852,7 +1857,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     TandemNative.PerfMark(4);
     TandemHacks.Tick(this.GetGameInstance(), this.Now(), this.m_playing ? this.m_you : 0u);
-    TandemSeatHacks.Tick(this, this.Now(), this.m_playing);
+    TandemSeatHacks.Tick(this, TandemClock.Real(this.GetGameInstance()), this.m_playing);
     TandemBreach.Tick(this.GetGameInstance(), this.Now(), this.m_playing ? this.m_you : 0u);
     TandemNative.PerfMark(5);
     // Grapples, takedowns, carried bodies (Takedowns.reds); 0: not in a session.
@@ -2693,7 +2698,7 @@ public class TandemSystem extends ScriptableSystem {
   // A remote player other than `owner` is at the wheel of this car here.
   public func DrivenByOther(id: EntityID, owner: Uint32) -> Bool {
     for puppet in this.m_puppets {
-      if puppet.player != owner && EntityID.IsDefined(puppet.seatedIn) && puppet.seatedIn == id && VehicleComponent.IsDriverSlot(puppet.seatedSlot) {
+      if puppet.player != owner && EntityID.IsDefined(id) && TandemSeats.WheelOf(puppet) == id {
         return true;
       }
     }
@@ -2787,18 +2792,19 @@ public class TandemSystem extends ScriptableSystem {
   private func FollowLentCars() -> Void {
     let game = this.GetGameInstance();
     for puppet in this.m_puppets {
-      if EntityID.IsDefined(puppet.seatedIn) && VehicleComponent.IsDriverSlot(puppet.seatedSlot) {
+      let wheel = TandemSeats.WheelOf(puppet);
+      if EntityID.IsDefined(wheel) {
         let owner = TandemNative.RemoteSeatOwner(puppet.player);
         if owner != puppet.player && owner != 0u {
-          let allowed = owner != this.m_you || this.LendsTo(puppet.player, puppet.seatedIn);
+          let allowed = owner != this.m_you || this.LendsTo(puppet.player, wheel);
           if !allowed {
             if !ArrayContains(this.m_refusedDrivers, puppet.player) {
               ArrayPush(this.m_refusedDrivers, puppet.player);
               TandemNative.Log(s"garage: \(this.NameOf(puppet.player)) at our car's wheel against our word (lend \(TandemProgress.OwnLend())): not followed");
             }
           } else {
-            let car = GameInstance.FindEntityByID(game, puppet.seatedIn) as GameObject;
-            if IsDefined(car) {
+            let car = GameInstance.FindEntityByID(game, wheel) as GameObject;
+            if IsDefined(car) && !TandemSeats.WeDrive(game, puppet, car) {
               TandemVehicles.Follow(game, car, puppet.player);
             }
           }
@@ -3045,10 +3051,17 @@ public class TandemSystem extends ScriptableSystem {
       }
       if (own && (driving || IsDefined(TandemTransit.Carried(game, this))))
         || (driving && EntityID.IsDefined(this.m_wheel) && id == this.m_wheel)
-        || (!driving && EntityID.IsDefined(this.m_ownCar) && id == this.m_ownCar && !this.DrivenByOther(id, 0u)) {
+        || (!driving && EntityID.IsDefined(this.m_ownCar) && id == this.m_ownCar && !this.DrivenByOther(id, 0u) && !this.RolledByWord(id)) {
         TandemNative.SendVehicle(car.GetWorldPosition(), car.GetWorldOrientation(), car.GetLinearVelocity());
       }
     }
+  }
+
+  // A car rolling on by a player's word (TandemWheelsSync.RollsByWord):
+  // that stream alone moves it.
+  public func RolledByWord(id: EntityID) -> Bool {
+    let wheels = this.Wheels();
+    return IsDefined(wheels) && wheels.RollsByWord(id);
   }
 
   // ---- the others ----
@@ -4349,6 +4362,9 @@ public class TandemSystem extends ScriptableSystem {
     let none = EntityID.FromHash(0ul);
     for puppet in this.m_puppets {
       let stays = owner != 0u && puppet.player != owner && TandemNative.RemoteSeatOwner(puppet.player) == owner && TDBID.IsValid(TandemNative.RemoteSeatVehicle(puppet.player));
+      if puppet.outOf == car && !stays {
+        puppet.outOf = none;
+      }
       if EntityID.IsDefined(puppet.seatedIn) && puppet.seatedIn == car && !stays {
         let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
         if IsDefined(body) {

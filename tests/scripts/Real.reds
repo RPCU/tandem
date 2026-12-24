@@ -34,6 +34,40 @@ public class TandemVmTestRealSession {
     VmBench.Seconds(10.0);
     TandemVmEqualInt(Cast<Int32>(TandemNative.You()), 2, "in the session");
   }
+
+  // One world of ours, three sessions: we join, meet the host's cars and
+  // people, leave from the menu, join again.
+  public static func TestWeLeaveAndComeBack() -> Void {
+    TandemBench.Setting("host_world", "off");
+    VmBench.Start(0, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmBench.Seconds(4.0);
+    let still = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let host = TandemBench.Partner("Pana", true);
+    TandemBench.PartnerAt(host, new Vector4(10.0, 0.0, 0.0, 1.0), 0.0, still);
+    let i = 0;
+    while i < 8 {
+      TandemBench.PartnerCar(host, t"Vehicle.v_standard2_archer_hella_player", new Vector4(8.0 * Cast<Float>(i) - 28.0, 9.0, 0.0, 1.0), 0.0, still, 1);
+      TandemBench.PartnerNpc(host, t"Character.Test", new Vector4(6.0 * Cast<Float>(i) - 20.0, 5.0, 0.0, 1.0), 0.0);
+      i += 1;
+    }
+    let session = 0;
+    while session < 3 {
+      VmCommand.Give("coop join 192.0.2.1");
+      VmBench.Seconds(12.0);
+      TandemVmAssert(TandemNative.You() > 1u, s"session \(session): in it");
+      TandemVmEqualInt(ArraySize(TandemStreet.Shared()), 8, s"session \(session): the host's cars");
+      VmCommand.Give("coop leave");
+      VmBench.Seconds(3.0 + Cast<Float>(TandemVmRoll(60)) / 10.0);
+      TandemVmEqualInt(Cast<Int32>(TandemNative.You()), 0, s"session \(session): out of it");
+      session += 1;
+    }
+  }
+
+  public static func TestHostileWeLeaveAndComeBack() -> Void {
+    TandemBench.ReliableLag(150.0);
+    TandemBench.NetBetweenNatives(3);
+    TandemVmTestRealSession.TestWeLeaveAndComeBack();
+  }
 }
 
 // A command of tools/game.sh, taken by the next tick.
@@ -218,6 +252,48 @@ public class TandemVmTestRealStreet {
     TandemBench.NetAfterLists(true);
     TandemVmSetInt("frameMs", 500);
     TandemVmTestRealStreet.HandedOver(10);
+  }
+
+  // Our eight parked cars, shared; the host comes with its own at the same
+  // places, all at once, and ours, asked to go, are there for `frames` more.
+  // No car of the host's that had a body is long without.
+  private static func OursSlowToLeave(frames: Int32) -> Void {
+    TandemBenchEngine.DisposeAfter(frames);
+    let host = TandemBench.Partner("Pana", true);
+    let system = VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let still = new Vector4(0.0, 0.0, 0.0, 0.0);
+    TandemBench.PartnerAt(host, new Vector4(900.0, 0.0, 0.0, 1.0), 0.0, still);
+    let i = 0;
+    while i < 8 {
+      system.Traffic().VmTestLive(VmTraffic.Parked(8300ul + Cast<Uint64>(i), new Vector4(8.0 * Cast<Float>(i) - 28.0, 9.0, 0.0, 1.0)));
+      i += 1;
+    }
+    VmBench.Seconds(6.0);
+    TandemBench.PartnerAt(host, new Vector4(15.0, 0.0, 0.0, 1.0), 0.0, still);
+    i = 0;
+    while i < 8 {
+      TandemBench.PartnerCar(host, t"Vehicle.Test", new Vector4(8.0 * Cast<Float>(i) - 28.0, 9.0, 0.0, 1.0), 0.0, still, 1);
+      VmBench.Frames(TandemVmRoll(4));
+      i += 1;
+    }
+    VmBench.Seconds(12.0);
+    let gap = VmBench.LongestGap();
+    TandemNative.Log(s"longest without a body: \(gap) s, ours \(frames) frames to go");
+    TandemVmAssert(gap <= 0.5, s"a car of the host's \(gap) s without a body, ours \(frames) frames to go");
+  }
+
+  public static func TestOursSlowToLeave1() -> Void {
+    TandemVmTestRealStreet.OursSlowToLeave(1);
+  }
+
+  public static func TestOursSlowToLeave15() -> Void {
+    TandemVmTestRealStreet.OursSlowToLeave(15);
+  }
+
+  public static func TestHostileOursSlowToLeave() -> Void {
+    TandemBench.ReliableLag(150.0);
+    TandemBench.NetBetweenNatives(3);
+    TandemVmTestRealStreet.OursSlowToLeave(60);
   }
 
   // The host leaves its parked cars to us, goes, and comes back three times

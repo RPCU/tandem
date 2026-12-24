@@ -58,7 +58,7 @@ host` records alone). Everything the game asks its `Endpoint` to send
   pose codec work; a `.tplay` carries the pose stream itself.
 
   **A recording session** (5–10 min, by whoever plays; the game as host
-  with `tandem.ini` `role = host`, `name = Victor`; `tools/game.sh cmd …`
+  with `tandem.ini` `role = host`, `name = Nova`; `tools/game.sh cmd …`
   from this machine, or the co-op menu's console later):
   1. `teleport home`, then `record start street`: walk 30 s through the
      streets around, sprint 20 s, walk back; climb and go down a flight of
@@ -238,7 +238,9 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   2026-12-20 for protocol 55 (the train: `TrafficEntry`, `PropEntry` and
   others grew), again 2026-12-20 for protocol 56 (the second train:
   `Activity`, `Cue`, `Throw` and others grew), again 2026-12-21 (a
-  resync says each shown vehicle's status, as announced too). Real games'
+  resync says each shown vehicle's status, as announced too), again
+  2026-12-24 for protocol 57 (`Rules`, `PlayerHit`'s enemy flag,
+  `NpcHandoverState` grew). Real games'
   join them
   (`tools/golden.py collect NAME`, testing.md). A diff there is a change of
   what a recorded session does: intended, the trace is recorded again (in
@@ -248,7 +250,9 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   hand-over an Update late (2 ms) at 16 s: the replay's `UpdateBegin` took
   a reading the recorder did not keep, so each Update's readings went one
   read late (a digest an Update late on CI now and then, 2026-12-06:
-  fixed, and `clockOff` says so). A call's readings are kept too (`Clock` entries, handed out across a call
+  fixed, and `clockOff` says so). A call's readings are kept too (`Clock` entries, right after the call and
+  before its sends: counted from the last send they came back later than they
+  were on a busy machine; handed out across a call
   inside it).
 - **The real games' passes replayed** (2026-12-13, main 2820b186, protocol
   46; `tandem-peer trace-replay` on each folder of `~/.cache/tandem/golden`):

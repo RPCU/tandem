@@ -150,8 +150,11 @@ cmd optics look NAME`. `optics::MayLook`: in a session, the partner a
   host, which stamps it and passes it to each player whose Activity names
   the sender and whose link holds (`Endpoint::DeliverOptics`, a guest's
   rate held to 40 a second). The watcher draws it through
-  `scene::CameraTrack`, as a scene's camera. The watched player reads
-  "NAME sees through your optics" (`Optics-Watched`) and its end.
+  `scene::CameraTrack`, as a scene's camera; its log has a line as each
+  stream begins and one as it ends, with its count
+  (`optics: player N's views begin` / `end`; `Optics::Quiet`), never one a
+  view. The watched player reads "NAME sees through your optics"
+  (`Optics-Watched`) and its end.
 - **Ends**: Choice1, `optics::KeepLooking` four times a second (the same
   rules, the partner let go past 220 m, `kLeaveReach`; no view for 3 s,
   `kSilentSeconds`), the session's end, a test reset.
@@ -162,7 +165,13 @@ cmd optics look NAME`. `optics::MayLook`: in a session, the partner a
   the active camera, we expect (§13.414). Measured each second while
   looking (`CheckAim`: `optics::FollowsOf`, the look-at against the view's
   ray and our V's eyes'); our V's eyes twice in a row registers `optics own
-eyes`. The quickhack's own range and line of sight are native and
+eyes`. The look is a thin ray: 2 cm over a head it finds nothing, as on
+  foot, but here the partner turns the head. So the open panel's target
+  stays chosen over a gap of 1.5 s (`SeatHacks.reds`
+  `ResolveCurrentTarget`, `vehiclecombat::SeatTargetOf`, metres from the
+  partner's eyes; not run in game yet), as in its car
+  ([`vehicle-combat.md`](vehicle-combat.md), "Quickhacks from the
+  passenger's seat"). The quickhack's own range and line of sight are native and
   unmeasured.
 - Not shared: the partner's HUD (its scanner's panels, its mappins): what
   we see tagged is what our own scanner tags in the picture, and the
@@ -227,8 +236,9 @@ off`; queries `remote [player N]`, `traffic ID position`.
 
 ## Open
 
-- Through a partner's optics, measured in no game yet: whether the
-  targeting system casts from the free camera (`optics own eyes`), the
+- Through a partner's optics, the look-at was seen on the view's ray (2.51,
+  2026-12-21 and 12-23). Measured in no game yet: the scanner and panel
+  opened with the keys while looking, the
   camera axes' signs, the quickhack's reach from a far V, the third-person
   body and listener without a takeover object; a key to look in combat
   (the phone is closed then).
