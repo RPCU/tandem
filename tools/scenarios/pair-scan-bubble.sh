@@ -93,6 +93,12 @@ pmark
 pat "$x $(awk -v y="$y" 'BEGIN { print y + 40 }') $z $yaw"
 expect_partner 'time: our V slowed to 0\.0[0-9]*, our world with it' 30
 pmark
+# A scan holds as long as it lasts: the partner in reach all along is still
+# slowed 10 s on (the scanner's sign of life every 2 s; without it 5 s).
+pause 10 # measure: longer than a bubble holds without that sign
+reject_partner 'time: our V back to its own speed|bubble ended here'
+pquery slow_still dilation
+expect_value "$slow_still" = yes
 cmd test reset
 expect_partner 'time: our V back to its own speed after [0-9]' 10
 # ---- one car, its passenger scans, then its driver ----

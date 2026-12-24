@@ -225,7 +225,9 @@ others`. A real popup's close clears both (`OnPopupCloseRequest` sets
       (`time: player N's bubble ended here: …`). A scan has no longest time:
       the game's scanner sets none while it is held. The session's end,
       our world's end and each tick our world does not play free it too.
-    - _Limits_: the cars a slowed game runs more than 150 m from the
+    - _Limits_: a game whose own time system stays slow by a fault says that
+      it goes on, and its partners stay slowed with it;
+      the cars a slowed game runs more than 150 m from the
       scanning V slow as well (its whole world does); the partner's game
       follows the news, about 0.1 s late at each end (25 m/s: 2.5 m); a host
       with `time_host = bubble` slows its V alone, and nothing in a vehicle.

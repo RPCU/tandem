@@ -14,6 +14,15 @@ public abstract class VmStubsTimeBubble {
     return slow;
   }
 
+  // No slow motion of a mod's.
+  public static func TandemNative_TimeUnexplainedSlow(global: Float, explained: Float, isLocal: Bool) -> Float {
+    return 1.0;
+  }
+
+  public static func TandemNative_TimeCoveredSlow(unexplained: Float, shared: Float) -> Float {
+    return 1.0;
+  }
+
   // Player 1 scans ("scans"), and its game is heard ("quiet": no more).
   public static func TandemNative_TimePlayers() -> array<Uint32> {
     let players: array<Uint32>;
@@ -109,6 +118,14 @@ public func VmBubble(game: GameInstance, system: ref<TandemSystem>, sent: Int32)
   this.m_sentAbilities = sent;
   this.m_sentScale = sent != 0 ? 0.03 : 1.0;
   this.Bubbles(system, GetPlayer(game), 0.05);
+}
+
+// SendOurs' end: our abilities as our time system says them now.
+@addMethod(TandemTime)
+public func VmSend(game: GameInstance, times: ref<TimeSystem>) -> Int32 {
+  this.m_game = game;
+  this.SendOurs(times, GetPlayer(game));
+  return TandemVmGetInt("said:times");
 }
 
 @addMethod(TandemTime)
@@ -251,5 +268,29 @@ public class TandemVmTestTimeBubble {
     TandemVmAssert(times.IsTimeDilationActive() && !states.VmDilated(n"None"), "slowed by a bubble: a scan may start");
     times.Put(n"sandevistan", 0.3);
     TandemVmAssert(states.VmDilated(n"sandevistan") && !states.VmDilated(n"kereznikov"), "asked by name: as it is");
+  }
+
+  // Our scan goes on: said again every 2 s, or the others let its bubble go;
+  // over: said once.
+  public static func TestOurScanSaysItGoesOn() -> Void {
+    let times = TandemVmTestTimeBubble.Begin();
+    let game = GetGameInstance();
+    let time = new TandemTime();
+    TandemVmSetInt("said:times", 0);
+    times.Put(n"focusMode", 0.03);
+    TandemVmSetTime(100.0);
+    TandemVmEqualInt(time.VmSend(game, times), 1, "it begins");
+    TandemVmSetTime(101.9);
+    TandemVmEqualInt(time.VmSend(game, times), 1, "1.9 s on: nothing new");
+    TandemVmSetTime(102.0);
+    TandemVmEqualInt(time.VmSend(game, times), 2, "2 s: it goes on");
+    TandemVmSetTime(104.1);
+    TandemVmEqualInt(time.VmSend(game, times), 3, "and again");
+    TandemVmAssert(Equals(TandemVmGetStr("said:time"), "8 3"), "the scanner's, at 0.03");
+    times.UnsetTimeDilation(n"focusMode");
+    TandemVmEqualInt(time.VmSend(game, times), 4, "over");
+    TandemVmAssert(Equals(TandemVmGetStr("said:time"), "0 100"), "said so");
+    TandemVmSetTime(120.0);
+    TandemVmEqualInt(time.VmSend(game, times), 4, "then nothing more");
   }
 }
