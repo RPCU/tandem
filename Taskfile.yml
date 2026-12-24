@@ -121,6 +121,11 @@ tasks:
     cmds:
       - python3 tools/check-natives.py
 
+  guards:check:
+    desc: "The plugin's guards against a fault: none outside engine/guarded.hpp; each has its handler in the DLL (-- DLL PDB)"
+    cmds:
+      - python3 tools/guards-check.py {{.CLI_ARGS}}
+
   engine:check:
     desc: "The plugin's startup checks (code bytes, digests, class sizes, vtable slots, hashes) against the exe in .cache/re; the 2.50 functions 2.51 inlined, emulated (sources only without the exe; -- --list)"
     cmds:

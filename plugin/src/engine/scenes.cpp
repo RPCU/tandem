@@ -29,6 +29,7 @@
 #include "../log.hpp"
 #include "../observer.hpp"
 #include "access.hpp"
+#include "guarded.hpp"
 #include "scenes.hpp"
 
 #include "tandem/listen.hpp"
@@ -197,7 +198,7 @@ const char *Category(Tag tag) {
   return "?";
 }
 
-// ---- guarded reads (no C++ objects with destructors in __try functions) ----
+// ---- guarded reads (guarded.hpp) ----
 // The observer runs in the quest system for every node of every game, and
 // the scene resource is read while the engine owns it: a bad pointer is
 // caught here and the scene counts as important (never private by mistake).
@@ -212,19 +213,17 @@ struct SceneFacts {
 
 // The node is a scene node: its scene's resource path (0: not one, or unreadable).
 std::uint64_t ScenePathOf(void *node, RED4ext::CClass *wanted, std::uint32_t offset) {
-  __try {
+  return Guarded<std::uint64_t>(0, [&]() -> std::uint64_t {
     auto *type = static_cast<RED4ext::ISerializable *>(node)->GetType();
     if (!type || !type->IsA(wanted))
       return 0;
     return *reinterpret_cast<const std::uint64_t *>(static_cast<const std::uint8_t *>(node) +
                                                     offset);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return 0;
-  }
+  });
 }
 
 bool ReadScene(const std::uint8_t *scene, SceneFacts &facts) {
-  __try {
+  return Guarded<bool>(false, [&] {
     facts.category = *reinterpret_cast<const std::int8_t *>(scene + g_category);
     // DynArray's head: entries, capacity, size (the elements are scnActorDef).
     const auto *head = scene + g_actors;
@@ -240,9 +239,7 @@ bool ReadScene(const std::uint8_t *scene, SceneFacts &facts) {
         facts.names[i][c] = name[c];
     }
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 // The rules (design §2.12). A scene of the story (main quests, a side

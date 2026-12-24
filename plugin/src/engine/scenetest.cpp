@@ -39,6 +39,7 @@
 
 #include "../log.hpp"
 #include "access.hpp"
+#include "guarded.hpp"
 #include "native_call.hpp"
 #include "scenes.hpp"
 #include "scenetest.hpp"
@@ -212,14 +213,14 @@ void *SceneSystem(std::string &why) {
   return system;
 }
 
-// ---- guarded engine calls (no C++ objects with destructors in __try) ----
+// ---- guarded engine calls (guarded.hpp) ----
 
 // The params and the extra live in the caller's buffers; error is a CString.
 bool CallCreate(void *system, InstanceId *out, std::uint64_t resource, std::uint64_t owner,
                 std::uint64_t entry, std::uint8_t *params, std::uint8_t *extra,
                 RED4ext::CString *error, std::uint32_t &faultAt) {
   faultAt = 0;
-  __try {
+  return Guarded<bool>(false, [&] {
     g_paramsCtor(params, kParamsMode);
     faultAt = 1;
     if (entry) {
@@ -237,37 +238,31 @@ bool CallCreate(void *system, InstanceId *out, std::uint64_t resource, std::uint
       g_release(extra + at);
     g_paramsDtor(params);
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 bool CallRequest(void *system, const InstanceId *id, std::uint64_t kind) {
-  __try {
+  return Guarded<bool>(false, [&] {
     const Request request{kind, kLabel, {0, 0}};
     const auto queue =
         *reinterpret_cast<const RequestFn *>(*static_cast<std::uintptr_t *>(system) + kRequestSlot);
     queue(system, id, &request, 0);
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 // The dispatcher's actor entry: its id and plan (false: unreadable).
 bool ReadActor(const void *actor, std::uint32_t &id, std::int32_t &plan) {
-  __try {
+  return Guarded<bool>(false, [&] {
     id = *static_cast<const std::uint32_t *>(actor);
     plan = *reinterpret_cast<const std::int32_t *>(static_cast<const std::uint8_t *>(actor) + 0x28);
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 bool ReadBind(const std::int32_t *performer, std::int32_t *resolved, std::uint32_t &id,
               std::int32_t &kind, std::uint64_t &entity, std::uint64_t hand, bool &handed) {
-  __try {
+  return Guarded<bool>(false, [&] {
     id = static_cast<std::uint32_t>(*performer);
     kind = resolved[0];
     entity = *reinterpret_cast<const std::uint64_t *>(resolved + 2);
@@ -277,9 +272,7 @@ bool ReadBind(const std::int32_t *performer, std::int32_t *resolved, std::uint32
       handed = true;
     }
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 // ---- the casting hooks (any thread: they log and remember, nothing else) ----
@@ -447,7 +440,7 @@ std::string IdText(const InstanceId &id) {
 
 // The resource, if loaded: its facts (no destructors here: SEH).
 bool ReadInfo(const RED4ext::scn::SceneResource *scene, char *out, std::size_t size) {
-  __try {
+  return Guarded<bool>(false, [&] {
     int n = std::snprintf(out, size,
                           "category %d, entry points:", static_cast<int>(scene->sceneCategoryTag));
     auto put = [&](const char *text) {
@@ -476,9 +469,7 @@ bool ReadInfo(const RED4ext::scn::SceneResource *scene, char *out, std::size_t s
       put(line);
     }
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 } // namespace
 

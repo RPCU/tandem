@@ -65,6 +65,7 @@
 #include "../perf.hpp"
 #include "../runtime.hpp"
 #include "access.hpp"
+#include "guarded.hpp"
 #include "posestream.hpp"
 
 #include "tandem/pose.hpp"
@@ -174,22 +175,7 @@ void Once(std::atomic_bool &flag, std::format_string<Args...> f, Args &&...a) {
     log::Warn(f, std::forward<Args>(a)...);
 }
 
-// ---- guarded copies (no C++ objects with destructors in __try functions) ----
-
-bool CopyOut(const void *from, void *to, std::size_t size) {
-  __try {
-    std::memcpy(to, from, size);
-    return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
-}
-
-template <class T> bool ReadAt(std::uintptr_t address, T &value) {
-  if (address < 0x10000 || address > 0x00007FFFFFFFFFF0)
-    return false;
-  return CopyOut(reinterpret_cast<const void *>(address), &value, sizeof(T));
-}
+// ---- guarded copies (guarded.hpp) ----
 
 // Whether the pointer a graph instance holds at +0x40 is an animRig: its
 // vtable lies in the game's image and its class says so. Job threads, once
@@ -200,12 +186,10 @@ bool IsRig(std::uintptr_t address) {
   std::uintptr_t vtable = 0;
   if (!g_rigClass || !ReadAt(address, vtable) || !InGameImage(vtable))
     return false;
-  __try {
+  return Guarded<bool>(false, [&] {
     auto *type = reinterpret_cast<RED4ext::ISerializable *>(address)->GetType();
     return type && type->IsA(g_rigClass);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 // ---- the read side: the local V's skeleton, mapped to the body rig ----
