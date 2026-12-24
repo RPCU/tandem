@@ -59,6 +59,9 @@ public class TandemPuppet {
   // Until when its car's body waits for the street car it got into to be
   // said taken (TandemSeats.OwnCar; 0: not waiting).
   public let adoptUntil: Float;
+  // Since when its car's copy, found, has no place yet or, gone, is waited
+  // for (TandemSeats.WaitedOut, CopyGone; 0: not waiting).
+  public let copyWaitAt: Float;
   // Getting into or out of a seat the engine's way (TandemSeats.StartEntry,
   // StartExit; vehicles.md, "Getting in and out"): until when (0: none), in
   // which car and seat, out or in; whether the seat it is due was asked for
@@ -178,6 +181,9 @@ public class TandemSystem extends ScriptableSystem {
   public let m_vehicleChurn: ref<TandemVehicleChurn>;
   // (test) a ride measured every frame (RideWatch.reds).
   public let m_rideWatch: ref<TandemRideWatch>;
+  // (test) Whether other Vs' puppets hold their weapons (GripWatch.reds),
+  // on a game with test = on.
+  public let m_gripWatch: ref<TandemGripWatch>;
   // Bodies asked for that are not here yet (TandemEntities.Create).
   private let m_asked: array<ref<TandemAsked>>;
   // How the vehicles other games run are moved here (VehicleMoves.reds).
@@ -402,6 +408,9 @@ public class TandemSystem extends ScriptableSystem {
     // ask for it (tools/scripts-threads.py).
     this.m_outcomes = new TandemOutcomes();
     this.m_outcomes.Start(this.GetGameInstance());
+    if Equals(TandemNative.Setting("test"), "on") {
+      this.m_gripWatch = new TandemGripWatch();
+    }
   }
 
   // The world goes: on a save loaded too, where OnPlayerDetach does not run
@@ -1732,6 +1741,11 @@ public class TandemSystem extends ScriptableSystem {
       if this.PilotOn() {
         this.m_pilot.Tick();
       }
+      // (test) "npc hostile" gangers without a session too (record-drain's
+      // run with the session off): hostile to our V as in one.
+      if ArraySize(this.m_testNpcs) > 0 {
+        this.TickHostileTests();
+      }
       if TandemNative.Recording() {
         this.RecordTick();
         this.Next(0.0);
@@ -1815,25 +1829,35 @@ public class TandemSystem extends ScriptableSystem {
     if IsDefined(this.m_rideWatch) {
       this.m_rideWatch.Tick(this.GetGameInstance(), TandemClock.WorldSeconds(this.GetGameInstance()), this.m_puppets);
     }
+    if IsDefined(this.m_gripWatch) && this.m_playing {
+      this.m_gripWatch.Tick(this.GetGameInstance(), TandemClock.WorldSeconds(this.GetGameInstance()), this.m_puppets);
+    }
+    // (the perf line's parts of the "puppets" section: plugin/src/perf.hpp)
+    TandemNative.PerfMark(42);
     if this.m_playing && this.m_you != 0u {
       this.CheckPuppets();
     }
     // The street, before the puppets' seats: a vehicle a player took is
     // that player's car copy from this frame on.
     if this.m_playing && this.m_you != 0u {
+      TandemNative.PerfMark(43);
       if IsDefined(this.m_traffic) {
         this.m_traffic.Tick(this.Now(), this.m_you, this);
       }
+      TandemNative.PerfMark(44);
       if IsDefined(this.m_lights) {
         this.m_lights.Tick(this.Now(), this.m_you);
       }
       // The police dispatch at the world's pace, as the game's own does.
+      TandemNative.PerfMark(45);
       if IsDefined(this.m_police) {
         this.m_police.Tick(this.WorldNow(), this.m_you, this);
       }
+      TandemNative.PerfMark(46);
       if IsDefined(this.m_trespass) {
         this.m_trespass.Tick(this.GetGameInstance(), this, this.Now());
       }
+      TandemNative.PerfMark(47);
       if IsDefined(this.m_wheels) {
         this.m_wheels.Tick(this.Now(), this.m_you, this);
       }
@@ -1852,6 +1876,7 @@ public class TandemSystem extends ScriptableSystem {
       this.m_summons.Tick(this.Now(), this.m_you, this);
     }
     this.Moves().TickHeld();
+    this.Moves().TickCamera();
     this.Rebuild();
     TandemNative.PerfMark(11);
     // Our ride and the others' (the NCART, rides, quest scene vehicles).
@@ -2016,7 +2041,7 @@ public class TandemSystem extends ScriptableSystem {
   // streams in (Landing.reds).
   public func ArmSettleAt(to: Vector4) -> Void {
     this.ArmSettle();
-    this.Landing().GuardSpot(to, "the teleport command", this.Now(), false, 0u);
+    this.Landing().GuardSpot(this.GetGameInstance(), to, "the teleport command", this.Now(), false, 0u);
   }
 
   public func Ticks() -> Int32 {
@@ -2157,7 +2182,8 @@ public class TandemSystem extends ScriptableSystem {
     // own-hustle-home). story own …: our own content's ledger and its test
     // reward, solo too (the reward earned in co-op is not paid again after
     // the trip home: own-hustle-home). test reload: our save loaded again.
-    return Equals(command, "where") || StrBeginsWith(command, "teleport") || StrBeginsWith(command, "god ") || StrBeginsWith(command, "story world") || Equals(command, "story activities") || StrBeginsWith(command, "story activity ") || Equals(command, "story own") || StrBeginsWith(command, "story own ") || Equals(command, "test reload") || TandemSystem.RecordCommand(command);
+    // npc hostile …, record watch …: record-drain's run without a session.
+    return Equals(command, "where") || StrBeginsWith(command, "teleport") || StrBeginsWith(command, "god ") || StrBeginsWith(command, "story world") || Equals(command, "story activities") || StrBeginsWith(command, "story activity ") || Equals(command, "story own") || StrBeginsWith(command, "story own ") || Equals(command, "test reload") || StrBeginsWith(command, "npc hostile") || StrBeginsWith(command, "record watch ") || TandemSystem.RecordCommand(command);
   }
 
   // recorder_full, solo (RecordSolo.reds): the commands that make what it

@@ -462,6 +462,17 @@ until a save of the game holds it.**
   kill between or inside any two steps of two writes in a row). A failed
   step is logged with its reason and is `v record unwritten` until a write
   is made; the first write of each file is said ("our V's record … written").
+  The writes are made off the game thread (`vrecord::Writer`,
+  `tandem/vrecord_writer.hpp`; the record was 233 KB, 2026-12-23): the
+  5 s write posts the text and goes on, a text not begun when a newer comes
+  is dropped (never the newest), each write's steps in their order; a save,
+  a leave, home and a save that applied the record wait for theirs (at most
+  3 s, `kVRecordWait`: past it `v record unwritten`, "not written within"),
+  and the unload writes what waits (`StopVRecordWriter`). A crash loses what
+  came since the last write, as before (`vrecord_writer_test.cpp`: the
+  steps' order, the newest on the disk, a failure said, the wait's limit,
+  the last write at the stop). The perf line's `v record text` and `v
+record write` time each side.
   At a load each record file says what became of it (`vrecord::LoadFile`:
   waits, its last-good copy read, not ours, given and saved already:
   removed), a `.new` left by a kill is removed and said, and none at all is

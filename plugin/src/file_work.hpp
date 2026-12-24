@@ -9,6 +9,7 @@
 // thread only queues and takes, under a lock never held across file work.
 
 #include <filesystem>
+#include <functional>
 #include <string>
 
 namespace tandem::plugin::filework {
@@ -27,4 +28,8 @@ bool WritePilotState(std::string line);
 // Any thread: pilot.state removed (the pilot went off), after any write
 // queued before it.
 void ClearPilotState();
+// Any thread: `job` run on the file thread, after the jobs posted before it
+// (a test's record written whole: ride_record.cpp). False: the thread is not
+// running (not started, or stopped): nothing posted.
+bool Post(std::function<void()> job);
 } // namespace tandem::plugin::filework

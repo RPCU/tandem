@@ -16,7 +16,7 @@
 | regions | links, owners, hand-over (also with a third lost), a vanishing owner, digests both ways; two mock players meeting | `task test` |
 | natives | each `*Natives.reds` matches its `*natives.cpp` (plain, story, combat, sync, elsewhere, region, street, presence, activity) | `task natives:check` |
 | engine access | the plugin's startup checks (code bytes, digests, layouts, vtable slots, hashes) hold on the exe in `.cache/re`; the 2.50 functions 2.51 inlined, emulated; CI: every constant has its reader | `task engine:check` |
-| scripts | `scripts/tandem` compiles with the game's redscript, bundle and mods; no method defined twice, no bare value local, no array intrinsic or struct field on a call's result (`tools/scripts-temporaries.py`, also in CI), no conditional's `null` written into a wref (`tools/scripts-wrefnull.py`, on the compiled code) | `task scripts:check` |
+| scripts | `scripts/tandem` compiles with the game's redscript, bundle and mods; no method defined twice, no bare value local, no array intrinsic, struct field or struct `script_ref<>` on a call's result (`tools/scripts-temporaries.py`, also in CI), no conditional's `null` written into a wref (`tools/scripts-wrefnull.py`, on the compiled code) | `task scripts:check` |
 | co-op menu | the settings page's arrays aligned, one short page (no groups, at most 10 rows, the host's rules among them), each row's label and description in English and French, keys the plugin takes, no duplicate or vanilla-looking entry (`tools/menu-check.py`) | `task menu:check` |
 | scripts outside the game | `tests/scripts/*.reds` run in redscript-vm over the game's bundle with ours: script classes, stubbed natives, faked game classes (below) | `task scripts:test` |
 | logic | no new script function full of decisions: a rule of 6 decisions or more, or one mixed with game calls of 10, fails unless it says why (`tools/scripts-logic.py`; `.known`: the older ones, only shrinking; `-- --report`: the measurement) | `task logic:check` |
@@ -57,7 +57,8 @@ a lock, the logger, the process; 2026-11-21, a guest's join with the quest
 freeze: game thread, net thread and log silent at once, no watchdog line)
 was not said anywhere. A thread of its own, sharing no lock with the game,
 the net thread or the logger, watches the net thread (which never rests
-5 s) and writes `stall.log` beside `tandem.ini` (emptied at each start) with
+5 s) and writes `stall.log` beside `tandem.ini` (the last run's kept as
+`stall.prev.log` at each start) with
 Win32 calls only: `stall: the net thread is silent for 5.0 s (STEP); …;
 threads: net N, frame update F, script tick T`, each of those threads'
 registers (`rip`, `rsp`), then their stacks as `#i MODULE+0xOFFSET`
@@ -75,6 +76,15 @@ game's script tick is silent for X s, …` and the frame and tick threads'
 stacks, taken then (`stall::GameSilent`: a `bt` taken once the game came
 back shows nothing of the hold). A failed scenario copies it into its
 evidence.
+**Alive or dead** (`tools/game.sh healthy`): the run's log says the game
+plays and its game thread ticks, read over the run's rotated files (a log
+rotates at 10 MB; 2026-12-23 instance c's "playing" line was in its
+oldest file, and the harness stopped a living game); else the game is
+asked a command (`test query world`, taken within 10 s) before it is
+called dead. `stop` of a game that takes no command first keeps its
+evidence in `.cache[/instances/NAME]/stopped/TIME/`: `stall.log`, the
+run's last 300 log lines and, when it last said it played, every thread's
+stack (`bt.txt`).
 More than two players: `peer2 ARGS…` starts a second mock player beside
 the first (`expect_peer2` reads its log, `.cache/peer2.log`); scenario
 `three-players`. Mock players under the same `--name` are shown as "V (2)",
@@ -123,11 +133,14 @@ the world away the garage's way (`DespawnPlayerVehicle`, as `garage
 dismiss`; `test reset: N car(s) of ours sent away (…)`; one occupied
 stays, listed in the ready line): pair-car-gunfight-guest's quadra left
 at the summon spot took the next scenario's archer (2026-12-06); locks
-again the armed car `garage armed` unlocked for a test save with none
-(gunner-turret; Codeware's `EnablePlayerVehicleID`, the garage's own
-unlock; `garage: our armed car X unlocked for the test (was locked)`,
-then `… locked again after the test`, at the ready line, the car gone;
-saves are refused while it is lent, so no save keeps it); zeroes the summoned cars' counters
+again the armed car `garage armed` (or the bike `garage bike`) unlocked
+for a test save with none (gunner-turret, pair-hand-grip; Codeware's
+`EnablePlayerVehicleID`, the garage's own unlock; `garage: our armed car
+X unlocked for the test (was locked)`, then `… locked again after the
+test` (`garage: our lent vehicle X …`), at the ready line, the car gone; saves are
+refused while it is lent, so no save keeps it) and makes the vehicles
+active before either active again (`garage: our active vehicle put back
+after the test`); zeroes the summoned cars' counters
 (`test query summons`); then teleports V to the test field
 (-915.0 1879.5 36.19) and waits until it has stood still there for 1.5 s
 (3 s at least: the world streams in); takes a seat's restrictions off a
@@ -544,6 +557,11 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   end prints the passes, game starts, `harness:` repairs, and the failures
   grouped by class. `--rerun-failed FILE` runs a results file's failures
   again (in a new folder).
+- **When time is short: `--risk`** (`tools/sweep-order.py`): the two games'
+  ones first, then by past failures per minute (every worktree's
+  `results.txt` of the last 21 days), a game start counted once per role and
+  keys; those that did not fail in their last runs (3 at least) after all the
+  others. `--risk --list` shows each one's past.
 - **Classes**, the first that fits: `abort` (the scripts do not compile:
   the sweep stops), `crash`, `hang` (also a `game thread silent` failure),
   `timeout` (the sweep's limit), `by-hand`, `dns` (a mock player or
@@ -558,6 +576,22 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   its pattern does, its text up to the first regex sign, 8 characters at
   least, is there: reworded, or other values), `missing` (no such line at
   all), `unexpected` (a `reject`), `command` (a `cmd` not taken), `other`.
+
+**Traps** (`tools/scenarios-traps.py`, in `task scenarios:check` and CI):
+what shellcheck does not see and a run on the game machine paid for.
+Refused in a scenario: a fraction given to `pause`; a two-game helper
+without `# needs two games` in the file itself; no `ensure ROLE` that
+`repair` can find (`ensure_of`); the game's log read from its first line
+(`run_lines` is the whole run's, rotated files too, for what is said once a
+run); a wait of 2 s or more that does not say why no condition is waited
+for; a loop over a log's lines that holds every check (nothing to loop
+over: it passes). In the harness's scripts too: two globs in one command
+over ssh, an unquoted `$list` there (the game machine's shell is zsh: a
+glob that matches nothing cancels the command, `$list` is one word), a loop
+with no limit. `# harness: TRAP: why` on or above the line keeps one that
+is right; `tools/scenarios-traps.known` holds the older ones and only
+shrinks. `pnear` names the other device of the kind that stayed the
+nearest when it fails.
 
 **Log patterns** (`tools/scenarios-patterns.py`, in `task scenarios:check`
 and CI, about 80 s): a reworded log line leaves its scenarios waiting for a
@@ -683,6 +717,18 @@ played. Wraps that changed script state on job threads while the save
 loaded crashed 5 launches in 6, and 0 in 7 without them (2026-11-20). It
 also fails, naming them, when a launch's log has a `threads: hook … ran
 beside the script tick` line (below).
+
+**The record watch** (`plugin/src/engine/record_watch.cpp`, a test game:
+`test = on`): once a second, session or not, `record watch, NAME: strong S
+weak W, …` for a few TweakDB records (`Items.Preset_Pulsar_Neon`,
+`Items.Preset_Unity_Default`, up to eight with `cmd record watch RECORD`;
+`npc hostile weapons` adds the test gangers' guns), read where TweakDB
+keeps their handles, never copied. TweakDB holds each record for the whole game: a strong count
+that sinks is a reference released that was never taken (the crash of
+2026-12-23, research re.md §13.406). A record left with none logs a
+warning (`… no strong reference left (destroyed)`). `record-drain` reads it
+through ten minutes of fire, hosted then with no session (`npc hostile`
+works solo for it).
 
 **The thread probe** (`plugin/src/threads.hpp`): whether the hooks of
 `tools/scripts-threads.known` run beside the script tick. Each starts with
@@ -1291,6 +1337,8 @@ refused or pinned, given with its place, pools, hostility and effects),
 poise said again on their steps, dead once then gone, a guest's kill,
 knocked out, held back under a cover; Check: an orphan removed, a missing
 one spawned; Follow: one proxy per spawn, its owner's health),
+`HeldBack.reds` (our own waiting to be held back: a proxy's twin where
+nobody covers it, one off the lists, one in a fight not),
 `Takedowns.reds` (a guest's request refused with no puppet, held by
 another V, out of reach, a drop of what it does not hold, a grab of a
 corpse), `Revive.reds` (what our V's death becomes: down, out, the session lost,

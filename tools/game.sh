@@ -46,7 +46,8 @@
 #                              role (with these extra tandem.ini keys): deploys,
 #                              hot-reloads scripts-only changes, restarts only
 #                              when the DLL, tweaks or role changed
-#   tools/game.sh healthy      the game plays and its game thread ticks
+#   tools/game.sh healthy      the game plays and its game thread ticks (its run's
+#                              logs say so, or it takes a command)
 #   tools/game.sh test-reset   one known state (cmd test reset: on foot, up, healed,
 #                              at the test field, tests' leftovers gone); prints
 #                              its result, fails unless "ready"
@@ -63,6 +64,9 @@
 #                              start NAME ... record stop) to recordings/play/NAME.tplay
 #   tools/game.sh fetch-recordings [--since YYYYMMDD]  the recorder's segments
 #                              (recorder = on) and their index to recordings/auto/
+#   tools/game.sh fetch-runs DIR SINCE  the run records (run_record: on in a
+#                              test game) written to since SINCE (epoch
+#                              seconds), to DIR: only what is new of each
 #   tools/game.sh fetch-observer  the observer's files (observer = on: story
 #                              trails, captures, summaries) to .cache/observer/,
 #                              then tools/observer-report.py reads them. Only
@@ -295,6 +299,10 @@ unown() { remote "rm -f $pilot_dir/game.owner" || true; }
 # game still dying stays a test game for tools/instance.sh.
 stop() {
   [ -n "${keep_pilot:-}" ] || pilot_stop >/dev/null 2>&1 || true
+  # One that does not tick by its log and takes no command: its evidence
+  # first (freeze 2026-12-23 20:03, instance c: the next start emptied its
+  # stall.log, and no stack was taken).
+  if running && ! log_healthy && ! answers; then evidence; fi
   if [ "$instance" != main ]; then
     local was=''
     running && was=1
@@ -713,7 +721,7 @@ fetch_recordings() {
   [ -n "$have" ] && newest=${have%%.*}
   [ -n "$since" ] && newest=$since
   local list
-  list=$(remote "cd '$from' 2>/dev/null && ls -1 *.tsession *.tplay 2>/dev/null | sort" || true)
+  list=$(remote "cd '$from' 2>/dev/null && find . -maxdepth 1 \( -name '*.tsession' -o -name '*.tplay' \) -printf '%f\n' | sort" || true)
   local copied=0
   while IFS= read -r name; do
     [ -n "$name" ] || continue
@@ -747,6 +755,21 @@ fetch_golden() {
     scp -q ${TANDEM_BWLIMIT:+-l $((TANDEM_BWLIMIT * 8))} "$host:$from/$name" "$to/game-$name" && copied=$((copied + 1))
   done <<<"$list"
   echo "golden: $copied file(s) from the game to $to"
+}
+
+# The run records (plugin/src/run_record.hpp, recordings/runs/) this game
+# wrote to since SINCE (epoch seconds, its machine's clock), to DIR. A session
+# goes on through many scenarios and its files only grow: what DIR has of one
+# is kept, the rest added.
+fetch_runs() {
+  local to=${1:?a folder} since=${2:?epoch seconds} list
+  local from="$dir/red4ext/plugins/tandem/recordings/runs"
+  list=$(remote "cd '$from' 2>/dev/null && find . -maxdepth 1 -type f \( -name '*.ttrace' -o -name '*.tframes' \) -newermt '@$since' -printf '%f\n'" || true)
+  [ -n "$list" ] || return 0
+  mkdir -p "$to"
+  # (-s: the game's folder has a space in it.)
+  rsync -tzs --append ${TANDEM_BWLIMIT:+--bwlimit="$TANDEM_BWLIMIT"} -e "ssh ${ssh_mux[*]}" \
+    --files-from=- "$host:$from/" "$to/" <<<"$list"
 }
 
 # The observer's files (plugin/src/observer.hpp): every session-*.tsv,
@@ -1236,16 +1259,59 @@ deploy() {
 
 # Which game this is, for tools/scenario.sh and tools/sweep.sh (eval).
 where() {
-  printf '%s=%q\n' instance "$instance" dir "$dir" port "$port" cache "$cache" mark "$mark" scoped "$scoped" pids_fn "$pids_fn"
+  printf '%s=%q\n' instance "$instance" dir "$dir" port "$port" cache "$cache" mark "$mark" scoped "$scoped" pids_fn "$pids_fn" run_log "$run_log"
 }
 
-# The game runs and its game thread ticks (no watchdog line since the last
-# "back", see plugin/src/runtime.hpp).
+# The newest run's log, its files oldest first: a log of 10 MB rotates
+# (tandem-STAMP.N.log older, tandem-STAMP.log the newest), and a churn
+# filled one in minutes (instance c 2026-12-23: its "playing" line in the
+# oldest file, healthy looked at the newest alone and the harness stopped a
+# living game): run_log, for the remote shell in the game's directory, writes
+# them all. (That shell is zsh: a glob that matches nothing cancels its
+# command, and $files is one word. A list of them, given to cat, was empty
+# rotated or not, and log_healthy said no of every living game.)
+run_log='run_log() { local f r; f=$(ls -t red4ext/logs/tandem-*.log 2>/dev/null | head -1); [ -n "$f" ] || return 1; r=${f##*/}; r=${r%.log}; r=${r%.[0-9]*}; find red4ext/logs -maxdepth 1 \( -name "$r.log" -o -name "$r.[0-9]*.log" \) -printf "%T@ %p\n" | sort -n | cut -d" " -f2- | tr "\n" "\0" | xargs -0 cat; }; '
+
+# What the run's log says: the game plays and its game thread ticks (no
+# watchdog line since the last "back", see plugin/src/runtime.hpp).
+log_healthy() {
+  remote "$run_log cd '$dir'; last=\$(run_log | grep 'watchdog:' | tail -1); \
+    case \"\$last\" in *silent*|*paused*) exit 1 ;; esac; run_log | grep 'script. playing' >/dev/null"
+}
+
+# The game takes a command (test query world) within 10 s: alive, whatever
+# its log says (a solo game is quiet for a minute at a time). One not taken
+# is removed, never left for a later start to take.
+answers() {
+  running || return 1
+  remote "f='$dir/red4ext/plugins/tandem/tandem.cmd'; \
+    for i in \$(seq 1 100); do [ -e \"\$f\" ] || break; sleep 0.05; done; [ -e \"\$f\" ] && exit 1; \
+    printf 'test query world\n' > \"\$f.new\" && mv -f \"\$f.new\" \"\$f\"; \
+    for i in \$(seq 1 200); do [ -e \"\$f\" ] || exit 0; sleep 0.05; done; rm -f \"\$f\"; exit 1"
+}
+
+# The game runs and plays: its log says so, or else it takes a command.
 healthy() {
   running || return 1
-  remote "cd '$dir'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1); \
-    last=\$(grep -n 'watchdog:' \"\$f\" | tail -1); \
-    case \"\$last\" in *silent*|*paused*) exit 1 ;; esac; grep -q 'script. playing' \"\$f\""
+  log_healthy && return 0
+  answers || return 1
+  echo "game.sh: its log says it does not tick, yet it took a command: alive" >&2
+}
+
+# Before a game that takes no command is stopped: what it left, kept in
+# $cache/stopped/TIME (stall.log, the run's last log lines, and every
+# thread's stack when its log last said it played: tools/game.sh bt).
+evidence() {
+  local out
+  out=$cache/stopped/$(date +%Y%m%d-%H%M%S)
+  mkdir -p "$out"
+  remote "cat '$dir/red4ext/plugins/tandem/stall.log'" >"$out/stall.log" 2>/dev/null || true
+  [ -s "$out/stall.log" ] || rm -f "$out/stall.log"
+  remote "$run_log cd '$dir'; run_log | tail -300" >"$out/log-tail.txt" 2>/dev/null || true
+  local playing
+  playing=$(awk '/\[script\] playing/ { p = 1 } /revive: our V dies: death screen|\[script\] main menu world: not a game/ { p = 0 } END { print p + 0 }' "$out/log-tail.txt" 2>/dev/null || echo 0)
+  if [ "$playing" = 1 ] && bt >/dev/null 2>&1; then cp "$cache/re/bt.txt" "$out/bt.txt"; fi
+  echo "game.sh: a game that took no command, stopped: its evidence in $out" >&2
 }
 
 case ${1:-} in
@@ -1294,6 +1360,10 @@ golden-list) golden_list ;;
 fetch-golden)
   shift
   fetch_golden "$@"
+  ;;
+fetch-runs)
+  shift
+  fetch_runs "$@"
   ;;
 peer)
   shift

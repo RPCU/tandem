@@ -347,7 +347,7 @@ public class TandemVRecord {
     // run past the world's clock (a young V: the menus, its character
     // creation, every loading screen and pause since).
     this.m_lastWrite = this.m_tickAt;
-    return TandemWorldOverlay.RecordWrite();
+    return TandemWorldOverlay.RecordWriteNow();
   }
 
   // The stats the game keeps on a unique item as saved modifiers (what its

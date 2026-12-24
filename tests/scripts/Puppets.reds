@@ -107,7 +107,7 @@ public abstract class VmStubsPuppets {
   }
 
   public static func TandemNative_RemoteSeatOwner(player: Uint32) -> Uint32 {
-    return 0u;
+    return Cast<Uint32>(TandemVmGetInt("seatOwner"));
   }
 
   // The mirror experiment on: no pose (Pose needs the whole rig).

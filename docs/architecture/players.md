@@ -140,16 +140,29 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   e.g. `visibilityRange`, are the base's), the icon and its colour (no
   mappin group knows the variant: the widgets fall back to their quest
   state), the name label in the world (the quest widget's display name or
-  distance text, rewritten after each native update: watch for flicker;
-  once our `SetText` reached a controller's distance text, the native
-  `UpdateDistanceText` only showed its raw format, "{0, number, 0}M", seen
-  2026-11-23 on a pooled controller, a hidden name and an empty one: from
-  then on that controller's distance is ours at each `OnUpdate`, whatever
-  mappin it holds, `QuestMappinController.m_tandemDistance`, metres or
-  "1.5KM" as the game writes them; seen right near, at 39 m, at 1.5 km and
-  on a marker made again, scenario `markers-distance`, 2026-11-23)
-  and on the map tooltip, and that the marker follows a seated player's car
-  copy.
+  distance text) and on the map tooltip, and that the marker follows a
+  seated player's car copy.
+  **The label's distance is ours alone.** The engine writes it every frame
+  of its own, outside `OnUpdate` (its update calls `UpdateDistanceText`
+  itself, research `presence.md` §13.35), and once our `SetText` had reached
+  a controller's text it showed its raw format there, "{0, number, 0}M":
+  at each `OnUpdate` we wrote over it (2026-11-23), but `OnUpdate` comes
+  only when the mark changed, so between two Vs standing still the raw text
+  stayed (optics, 17 s, 2026-12-23; 0.2.0 to 0.4.0). Now the controller's
+  reference to the text is taken for good (`TandemTakeText`; the engine's
+  writer returns on an empty one), we write it for whatever mark the pooled
+  controller holds, and `OnUpdate` asks for the next one
+  (`RequestForcedUpdate`, as vanilla's stealth marks do). Not yet run in
+  game.
+  **One name, one icon** (`TandemPresence.MarkerHidden`, core): the marker is
+  not drawn while the nameplate shows, which has its icon, the name and the
+  distance on one line, nor over a V on foot in the frame nearer than 5 m,
+  nameplates off too: up close the icon sat on the face or neck (pulled
+  inside the screen by the game, by the look of the clips of 2026-12-23),
+  a little farther over the name's letters. Over a V that lies, the marker hangs 0.7 m above its
+  feet, not 2 m. A registration the game drops (its request queue full, a
+  save loading with many mods) is asked again a second later, five times at
+  most (`marker: player N's was dropped by the game`).
   **One distance on every display** (`TandemMarkers.DistanceTo`,
   2026-11-28): the world label, the off-screen arrow's and the party
   entry's text all show the 3D distance from our V to where the session

@@ -1511,6 +1511,9 @@ TEST_CASE("a turret in a player's hands survives encoding, small, unreliable, kn
   CHECK(std::string(NameOf(TurretHands{})) == "TurretHands");
   CHECK(ChannelOf(TurretHands{}) == Channel::State);
   CHECK_FALSE(IsReliable(TurretHands{}));
+  // The let-go frees the turret for the others: it must arrive.
+  CHECK(ChannelOf(TurretHands{.flags = kHandsLetGo}) == Channel::Event);
+  CHECK(IsReliable(TurretHands{.flags = kHandsLetGo | kHandsFiring}));
   CHECK(Encode(TurretHands{}).size() <= 32);
   // A held device by its place (v28).
   RoundTrips(TurretHands{.entity = 1ull << 63 | 5, .at = {1.f, 2.f, 3.f}, .flags = kHandsByPlace});

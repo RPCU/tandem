@@ -651,7 +651,8 @@ public abstract class TandemCombat {
 
   public static func SourceOf(game: GameInstance, report: Int32, device: wref<Device>, vehicle: wref<VehicleObject>) -> Uint64 {
     if report == 3 && IsDefined(device) {
-      return EntityID.ToHash(device.GetEntityID());
+      let id = device.GetEntityID();
+      return EntityID.ToHash(id);
     }
     let traffic = TandemTraffic.Of(game);
     return report == 4 && IsDefined(vehicle) && IsDefined(traffic) ? Cast<Uint64>(traffic.IdOfBody(vehicle.GetEntityID())) : 0ul;

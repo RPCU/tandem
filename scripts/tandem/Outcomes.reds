@@ -1526,7 +1526,12 @@ protected final func ProcessWoundsAndDismemberment() {
 // job thread safe: reads the hit's instigator and our system's puppet list.
 @wrapMethod(HitReactionComponent)
 protected final func ProcessHitReactionZone(bodyPart: EHitReactionZone) -> EHitReactionZone {
-  let instigator = IsDefined(this.m_attackData) ? this.m_attackData.GetInstigator() : null;
+  // Not `c ? … : null`: its null branch would release the wref's old object
+  // as a strong reference (research re.md §13.406).
+  let instigator: wref<GameObject> = null;
+  if IsDefined(this.m_attackData) {
+    instigator = this.m_attackData.GetInstigator();
+  }
   let owner = this.GetOwner();
   if IsDefined(instigator) && IsDefined(owner) && TandemCombat.PuppetPlayer(owner.GetGame(), instigator) != 0u {
     return bodyPart;

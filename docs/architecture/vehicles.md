@@ -6,8 +6,9 @@
   where a V sits travels as `Seat` (vehicle record, seat, whose car;
   reliable, cached for late joiners), the car a V drives as `VehicleState`
   (30 Hz). Other games spawn a copy of the driver's car, move it every
-  frame to the interpolated state (drawn with the driver's own delay, so the
-  driver stays in the seat; 500 ms of extrapolation), and mount the
+  frame to the interpolated state (drawn as far back as the car's own
+  stream needs, its driver's body's delay its floor: below; on for a usual
+  gap, then easing down), and mount the
   driver's and passengers' puppets in its seats with the mounting facility
   (no AI). A player riding in someone else's car sits in that game's copy;
   a puppet riding in ours sits in our real car. The puppet's movement
@@ -22,7 +23,16 @@
   dispose gate (`traffic.md`, "Left over"; the freeze explained: §13.416). Puppets leave in steps over several frames (out of the seat, then
   the body). A V downed in a seat stays in it, is revived from beside the
   car, and an out V may respawn into a partner's free seat
-  ([`revive.md`](revive.md)).
+  ([`revive.md`](revive.md)). A passenger stays a passenger when the
+  driver steps out: the vehicle state machine's switch to a free driver's
+  seat (`PassangerSwitchSeatsCondition`, vanilla's unasked 0.2 s after the
+  seat frees) is refused in a session in a car a player's puppet drove
+  (`TandemSeats.PassengerSlides`, `NoteDriver`); a quest's forced switch,
+  an exit through the far door and the way in by the passenger's door to a
+  free wheel (the game's Entering state, no puppet at the wheel since it
+  began: `WayIn`, `HoldWheel`) stay (gunfight2-223349 2026-12-23: the
+  partner slid to the host's wheel and the host found its seat taken;
+  scenario `pair-driver-steps-out`).
 - **How a copy is moved** (`TandemVehicleMoves.MoveBody`, `scripts/tandem/VehicleMoves.reds`;
   `TandemWheels.Move`, `Hold`, `plugin/src/engine/vehiclemove.cpp`; engine
   facts §13.141, §13.155). Every vehicle another game runs (a player's car copy, a lent or
@@ -122,9 +132,88 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     obstacle and are pushed by it; damage and hits on it stay its owner's
     (`vehicle-combat.md`). The velocity is the motion's, from the owner's
     interpolated transforms (`sync::VehicleTrack`: drawn with the driver's
-    delay, a cubic through states and velocities, 500 ms of extrapolation,
-    corrections faded, a snap over 5 m; traffic 200 ms behind,
-    `netcode.md`). A held car in the crowd's traffic state (bit `0x1`: a
+    delay, a cubic through states and velocities, the orientation on a
+    cubic through the states with their neighbours' slopes (Catmull-Rom by
+    time, normalised; slerped over 0.3 s or 0.5 rad between states); past
+    the newest state on at its speed for 1.5 usual gaps between states, its
+    path turning as it turned, then easing down at 8 m/s² until it stands
+    (never 500 ms on at full speed and held, as before 0.4.1). The copy
+    follows that reference with its position and velocity continuous: what
+    the states' velocities show (braking, turning, a wall's stop, taken at
+    once from a guess past 30 m/s²; leaving a guess, the change counted from
+    the guess's state, over every state heard since: late states arrive
+    together) it does as shown, at the states' own pace; what that pace
+    held back in a frame, from 0.5 m/s (`kOwedMs`; less goes to the
+    correction), is owed and taken in the frames after at the pace the
+    states showed it (`m_owedAccel`; dropped, a wall's stop with states on
+    time went 3.5 m through the wall; paced by the frame's pair alone, it
+    went 3.8 m in once that pair had passed; a car scraping on or rolling
+    back is never braked past what its states show; a frozen driver's chord, which no state shows, is
+    owed back as it ends: none taken; a frame the engine moved 2 ms or
+    more less than its real time owes nothing, its rest goes to the
+    correction); the rest (leaving a
+    guess, a hitch of the driver's game that froze its car while the clock
+    ran, a hitch of ours: a frame moves the copy by the engine's own
+    undilated step, `FrameInfo.details->deltaTime` in our PreBuckets
+    update, `engine::EngineStep`: the world's step on a normal frame, with
+    none of our clock read's spread; the real time in our slow motion, the
+    driver's car not being slowed; held at the engine's 66 ms in a hitch
+    (`../research/engine/time.md` §13.452); the clock, `FrameUs`, places
+    the reference. The feature `engine time` is on from the first valid
+    frame; a frame with no details, or a step not finite, below 0 or past
+    `kResetS`, is skipped (said: the first, then every 600th); off when no
+    frame of a running world was valid in its first 600, none in 300 in a
+    row, or our update never ran in 600 engine frames. Off, or a frame
+    skipped or not run: the render step, `kMaxFrameS` at most) at
+    8 m/s² (4 rad/s²) at most over that step, never backwards while the car moves; 20 m or
+    1 rad off: put there (`VehicleTrack::kCorrectAccel`, `kSnapM`), with
+    the states' own velocity, never the chord's. A jump of the car (from
+    one state to the next faster than both their speeds by more than the
+    cubic allows, over one capped engine step at least: a stamp and its
+    world differ by up to one step, most around a driver's stall;
+    `VehicleTrack::Jumped`: a quest's placing, a teleport; at 20 m/s, from
+    2.24 m) is put there as the moment passes it, never eased: only a
+    freeze is. A
+    state later than the newest one's guess lasts (1.5 gaps on, then eased
+    down to a stand, `GuessLastsS`: the driver stopped sending) and not
+    where that guess holds the car (off by more than `kOwedMs` covers in a
+    usual gap) starts a new stream, the copy put on it at rest (a car parked and driven again
+    elsewhere: no slide, no lurch; before its first state's moment the copy
+    is on its path into it); a car heard again where it stood (its driver's
+    long frame at a wall), or on the way its guess drew short of its end
+    (within `kOnPathM`, `OnGuessedPath`: the driver's game froze while its
+    car went slowly, its world one step on), or past its end on the line
+    its speed would have taken it (its states lost while it drove on),
+    goes on settling, never put.
+    A state with a velocity of 1000 m/s or more is dropped (`Sane`). Each start over (a
+    stamp not past the newest, a new stream), put (first drawn, a frame
+    over `kResetS`, before the first state, a jump, past `kSnapM`), moment
+    taken at once (`RenderClock::kSnapUs`) and refused early move logs one
+    info line with its reason and size (`car of player N: …`,
+    `ride early: …`; `VehicleTrack::Pushed`, `Trace::put`). A jump heard after its moment is put there as
+    it comes (each state checked once, by sequence). The known price: a
+    loss and a freeze of the driver's game look alike while they last, so
+    the guess carries on through both; a freeze longer than 1.5 s or so is
+    put back further than before 0.4.1 (32 m against 11 after 2 s at
+    25 m/s, 13 m against 6 after 3 s at 14 m/s), for a gentle slow-down
+    through the common short interruptions (states lost 1 s at 25 m/s: 6.5 m
+    behind, back in 3 s, eased; 2 s: one forward jump). Street cars (`TrafficOf`) are drawn as before 0.4.1
+    (`SetAsBefore`): the follower is proven on player cars only. Before
+    0.4.1 a fade started at 6 m/s (a 389 m/s² jolt) and a driver's 486 ms
+    hitch ran the copy 6.4 m on and snapped it back (ride passes,
+    2026-12-23); traffic 200 ms behind, `netcode.md`). A driver's state is stamped when the game read
+    the car (`Runtime::SubmitLocalVehicle`), not at the net thread's pass;
+    one view per player per engine frame (`Runtime::VehicleOf`, keyed on
+    `EngineFrame`: the ride's early move and the position's and
+    orientation's natives read the same).
+    `tests/vehicle_drive_test.cpp` replays a drive (30 and 60 fps uneven
+    frames, hitches of either game as the engine has them (a long frame
+    whose world moves 33 ms), late states, bursts, 10–60 ms of delay with
+    jitter, the compact wire form) and measures the copy's own
+    accelerations against the car's physics both ways: no frame more than
+    1.25 g off on a weaving drive, under 1 g through the ride pass's hitch
+    (486 ms, its world 31 ms; and the passenger's 377 ms), a wall's stop
+    kept. A held car in the crowd's traffic state (bit `0x1`: a
     crowd car of ours handed to another game) leaves it, by the same
     setter, at its hold and at any move that finds it back: the lane drive
     would place it on its lane every frame (§13.239,
@@ -228,7 +317,9 @@ N moved by the engine, N held kinematic now, N given their physics
 back, N teleports (N first placements,
 N over 8 m, N of bodies that do not follow, N with the path off), N
 body(ies) that do not follow, N refused, N frame(s) our seat's car was
-not teleported, largest error E m in the last 10 to 20 s`. Scenarios
+not teleported, largest error E m in the last 10 to 20 s` (the body
+    against the last move's target; a car this frame's early move moved,
+    against that move's target). Scenarios
     `ride-traffic`, `ride-kinematic`.
 
 - **A puppet in its seat** (`TandemSeats.CheckSeat`, `Remount`). Measured on two games (`vehicle ride watch`,
@@ -243,9 +334,22 @@ not teleported, largest error E m in the last 10 to 20 s`. Scenarios
   farther than 0.5 m from its seat (the car's own slot, from whichever slot
   component has it; out of the car's box when no slot reads), it is seated
   again, five times at most in a row (`player N: … m off its seat …: seated
-again`): in place for a driver's seat or a seat of the car our V rides in
-  (unseated, the driver's empty seat put our riding V at the copy's wheel and
-  our game drove it away), else out and in. A seat the record lists and the
+again`): out and in, except in the car our V rides in, where it is mounted
+  again in place (unseated, the driver's empty seat put our riding V at the
+  copy's wheel and our game drove it away). In place mostly changes nothing:
+  4 drivers of 7 stayed 0.5 to 13 m off until they got out, 6 passengers of 6
+  put out and in sat right (logs of 2026-12-20 to 23; until then every
+  driver was mounted in place). The cause: a copy just spawned reads at the
+  world's origin until its place is applied, and a puppet mounted into it
+  then stays where it stood (13 of 69 first seats, none of 71 into a copy
+  already standing), so `TrySeat` waits until the copy is in its place
+  (`TandemSeats.Placed`), 2 s at most, then seats it all the same; a copy
+  deleted before its driver sat in it is spawned again after 2 s. Putting a
+  driver out and in is this game's alone: only our own V's seat is ever sent
+  (`SendSeat`), so no other game hears of it, and a V of ours beside it does
+  not slide to the wheel meanwhile (`NoteDriver`, below). **Limit:** in the
+  car our own V rides in the driver is still mounted in place, and may stay
+  beside its seat for that ride. Scenario `seat-new-copy` (not yet run). A seat the record lists and the
   body has no slot for (the back seats of a two-seater) is never given
   (`FreeSlot`): a V seated there sat at the car's origin. Two rides after
   it (2026-11-22, teleports, up to 38 m/s, a forced reseat at speed): both
@@ -254,15 +358,124 @@ again`): in place for a driver's seat or a seat of the car our V rides in
 - **The moment a copy is drawn at** (`sync::RenderClock`, `Runtime::VehicleOf`,
   `TrafficOf`; not yet run in game): it runs with our own clock and moves
   toward the host clock less the delay by at most a tenth of the time
-  passed, so a step of the clock estimate or of the body's delay is spread
+  passed, so a step of the clock estimate or of the delay is spread
   over frames (at 20 m/s a 10 ms step was a 20 cm jolt under a passenger's
   camera); a gap over 250 ms is taken at once.
+- **A car's own delay** (`Runtime::VehicleOf`, `m_vehiclePace`; not yet
+  run in game): a `sync::Track` fed with the car's states (as a street
+  car's, `TrafficOf`) measures its transit, their interval and jitter; the
+  copy is drawn that far back (twice the jitter, an interval more on loss,
+  at most `Track::kMaxDelayUs`), its driver's body's delay the floor it
+  moves toward (`Track::FloorDelay`), the delay moving by at most 3 % of
+  the time passing either way, whichever of the two leads (`kDelaySlew`; a
+  body's grows at 10 %, a car 10 % slow is seen). Car states come 33 to 85 ms
+  apart (riderec-61; a body's 33): drawn with the body's 66 ms, 2063 of
+  2230 frames were guesses past the newest state; `tests/vehicle_test.cpp`
+  draws 2 to 3 % past it at 20 to 30 fps (the lost states), 29 to 49 % at 66
+  ms. The cost: about 115 ms at 23 fps, at 14 m/s the copy 0.7 m further
+  back than at 66. Who reads the copy's place: the puppets mounted in it
+  (they ride with it); a passenger getting in (its own body, at the copy
+  it sees); shots at it (the shooter's hit on the copy it sees; no rewind
+  for player cars, `VehicleDamage` is the owner's state); a street car
+  beside it (its own delay, about 100 ms near a V).
 - **The every-other-frame hold stays** (teleport path), measured on the
   riding guest 2026-11-22: the copy's acceleration rms 565 m/s² with it
   (78 % of frames over 200), 305 without it, the host's own car 75 to 116;
   the smoothed moment changed nothing measurable (686); but without the
   hold 260 proxy bodies in 50 s never came (cars missing from the
   passenger's street). The jolts go only with the kinematic path.
+- **The ride's frame** (`plugin/src/engine/ride_frame.cpp`, `TandemVehicleMoves.AskEarly`,
+  `TickCamera`; engine facts §13.451, §13.229; the early move is a switch,
+  on or off from a game's start by one line, `kRideEarly` in
+  `ride_frame.cpp`, on: measured 2026-12-23 on two games, the passenger's
+  camera in the car 3.98 mm rms with it against a vanilla passenger's 3.49
+  and 15.74 without it, the copy's acceleration 8.2 m/s² rms against 124). A frame's update groups run one after another:
+  PreBuckets, the buckets (vehicles, then characters, then attached
+  objects), PostBuckets (our script tick), CameraUpdate … PreRenderUpdate.
+  The engine moves what it drives kinematically in PreBuckets
+  (`vehicleMoveSystem/Update`, `TransformAnimator/OnTick`), so what is
+  mounted to it (V, the driver, the camera on V's head) is placed after it
+  in the same frame. MoveBody runs in PostBuckets, after the buckets placed
+  our V against the copy's last frame: the car is drawn this frame, V and
+  the camera a frame behind it. The early move (`vehicle ride early on|off`)
+  moves the one car our V rides in that another game drives, held and moved
+  kinematic by the script's last tick (at rest too: MoveBody's rest, the
+  same transform within 2 mm, is judged per frame, and a copy crawling
+  through 0.1 m/s was handed back and taken over again, take 86), in the
+  next PreBuckets, from an
+  update of ours (`[U]/TandemRideFrame/EarlyMove`, registered by our game
+  system `TandemRideFrame` through the engine's registrar, hash
+  4259268103); MoveBody then skips its move of that car
+  (`TandemWheels.RideMovedEarly`) and keeps its bookkeeping. The
+  early move and the script's tick later in the frame draw the same moment
+  (`Runtime::FrameUs`, read as the engine's frame begins, before
+  PreBuckets; `smoothing.md`); `vehicle ride early` counts, with the camera
+  watch on, a tick in another engine frame than PreBuckets ran in, moved or
+  not. The copy it draws moves by the engine's step (`engine::EngineStep`,
+  `FrameInfo.details->deltaTime`, read first in the same update);
+  `FrameInfo.deltaTime`, the step the world moves by, is in normal time the
+  engine's `GetEngineTime` step to the microsecond on every frame
+  (riderec-61), in slow motion world time (7.5 ms per 37 ms frame at 0.2,
+  riderec-62). Its riders
+  (mounted), wheels, lamps, sound and marker are the engine's, placed after
+  it. A car not asked in the tick just before (left, deleted, released,
+  a tick skipped), not attached, whose physics are not ready, with a
+  teleport queued or no longer held is not moved early (counted:
+  `vehicle ride early`); nor a view farther than a snap (`moves::kSnap`)
+  from where the car was last sent (by the early move or MoveBody), or with
+  none known: that frame is MoveBody's, so a jump (a snap of the copy, a
+  driver's hitch, a quest moving the driver's car) is teleported under its
+  rules (`RideTeleportAllowed`), never carried as a kinematic move
+  (`jumped`). A car running an engine command (`IsExecutingAnyCommand`:
+  `vehicleMoveSystem` runs in PreBuckets beside our update, on another
+  worker) is not asked: MoveBody moves it in PostBuckets. Which frame was
+  moved early is keyed on the engine frame (`Runtime::EngineFrame`). One
+  mover a frame: PreBuckets decides first, MoveBody moves the car in any
+  frame it did not. MoveBody's move is drawn the next frame, the early
+  move's the same frame (early off, seen = the previous frame's draw on
+  every frame; on, seen = draw: riderec-61/62). So a takeover from MoveBody
+  starts a frame behind, at MoveBody's last target (kept for the car the
+  early move last sent while it is not asked too: from the exit's last
+  early target, a re-entry put a car that had rolled on 4.16 m back for two
+  frames, take 92), and sheds that frame
+  over `moves::kCatchUpS` (1 s, smoothstep: `moves::CatchUp`; 3.6 m/s² at
+  most at 18 m/s and 30 fps); a hand-back (a frame declined after one moved
+  early: getting out, the driver leaving, a refusal) stands one frame and
+  is logged (`ride early: engine frame N: WHY: the car handed back to
+MoveBody`, the first 10 at info) and counted (`taken over`, `handed
+back`). Known limit (0.4.1): that frame shows only when someone leaves a
+  car still moving fast (a142, frame 18159, the driver getting out,
+  2026-12-23). Proposed: PreBuckets makes the hand-back frame's move itself
+  (to the view, or ahead of the last one by its velocity when not asked),
+  MoveBody taking over from the frame after, its move then drawn where the
+  car was going. `vehicle ride early on` while on keeps the ask: clearing it
+  declined the next frame, drawn as both steps in one (36.7 m/s, ride 71 at
+  18 m/s, 2026-12-23). The
+  cars' weak handles are let go at the world's detach and at
+  `Runtime::Stop` (`ForgetRideCars`). The camera watch (`vehicle camera watch on|off`)
+  reads, in PreRenderUpdate (`[U]/TandemRideFrame/CameraWatch`), the active
+  camera and the car our V is mounted to (any car, ours too), and logs every
+  10 s of real time (in slow motion too; after its frames, the frame's mean
+  on our clock and the world's step, mean and max) `ride camera: N frames …; dashboard X px rms, Y max, frames over
+0.5/1/2/4 px …; camera in the car … mm rms …; car step change … mm rms …;
+fov …; early move on|off`, then per drawn frame the script ticks, our
+  PreBuckets runs and the car's moves by the script and early (each with
+  the frames that had none, two or more): the dashboard is where a point of
+  the car a metre ahead of last frame's camera lands on this frame's screen
+  (1080 rows, the FOV as vertical). The line also gives the car's speed change frame to frame (its step over
+  the frame's own dt: m/s rms, max) and the acceleration it makes (m/s²),
+  which uneven frames leave alone, unlike the step change; it splits the
+  camera's motion
+  in the car along, across and up (mm rms, max) and gives its place in the
+  car against the car's speed along it and its acceleration along, across
+  and up (Pearson's r). `vehicle camera watch dump [N]` logs the next N drawn
+  frames (60), `ride dump: …` each: the camera and our V in the car, the
+  car's speed and acceleration, where it is drawn less the last move's
+  target (and whose: script or early, its PreBuckets frame), and its rigid
+  body (`+0x2D8`, `+0x150`) and runtime data (`+0x5F0`, `+0x10`) less where
+  it is drawn (`VehicleInnerPositions`): a second writer after the move
+  shows there. Registrar missing, or our updates never run
+  once asked for: `ride frame` (`degradations.md`), MoveBody moves the car.
 - **Ride tests**: `vehicle ride watch` (said and started over: our car's
   acceleration and jerk frame by frame, rms, largest, frames over 10, 50
   and 200 m/s², and each seated puppet in its car's frame, once an engine
@@ -271,7 +484,23 @@ again`): in place for a driver's seat or a seat of the car our V rides in
   slow with the origin on its seat; scenario `seat-moves` reads it; a rest
   taken mid-entry, on a guest's doubled tick, read 0.95 m off, 2026-12-23),
   `vehicle camera
-fpp|close|medium|far`, `vehicle move teleport|kinematic|velocity` (this
+fpp|close|medium|far`, `vehicle camera watch on|off|dump [N]`, `vehicle ride record SECONDS`
+  (every remote car's drawing frame by frame with what it drew from:
+  engine frame, the frame's beginning on our clock (`frame_start_us`) and
+  its step beside the world's (`frame_step_ms`, `world_step_ms`, on every
+  row of a frame), the clock read, the step and dilation `FrameInfo.details`
+  gives in PreBuckets (`details_step_ms`, `details_dilation`: RED4ext's
+  `FrameDetailedInfo`, the undilated step the copies move by and the
+  dilation, `../research/engine/time.md` §13.452), the host clock,
+  the delay and the delay it moves toward, the drawn moment, the newest state's stamp and age, the states
+  past the moment, the branch and the correction; each remote state as it
+  came; our own car's states as stamped; with the camera watch on, each
+  drawn frame's car and camera, and the car's forward speed and share of
+  top speed in its runtime data, `+0xC8`/`+0xCC` (assumed: read in the
+  exe, not yet checked against a car the game drives):
+  `recordings/ride-HHMMSS.csv`, written by the file thread (`file_work.hpp`), each draw noted outside the tracks' lock, `plugin/src/ride_record.cpp`; off unless
+  asked, nothing read or kept then) and `vehicle ride
+early on|off` (the ride's frame, above), `vehicle move teleport|kinematic|velocity` (this
   run's path), `vehicle smooth on|off`, `vehicle ride hold on|off` (the
   every-other-frame hold of our seat's car), `vehicle reseat`, `pose hips
 seat|stream` (a seated puppet's hips: their height only, or its
@@ -384,6 +613,11 @@ song's point still unread after 10 s: …`), else the moment a song
   the default car. The player is told once per partner.
 
 ## Open problems
+
+- **A loss and a freeze told apart (after 0.4.1).** A frozen game's net
+  thread still answers while a lost link does not: the driver's game could
+  say it is frozen, and the copy hold instead of guessing on, by a known
+  cause rather than a guess (the price above).
 
 - **Radio: each V's own on foot, the driver's in a car.** On foot every
   player listens to their own pocket radio, which nobody else hears. In a
