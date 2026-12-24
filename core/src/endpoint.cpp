@@ -1387,6 +1387,7 @@ void Endpoint::DropPlayer(proto::PlayerId player, net::PeerId peer, bool keep,
   // wire (sim-fuzz: an NPC it held and ran, dropped with it in silence, was
   // still held by it in what the host had said: stuck.after-leave).
   FreeHoldsOf(player, peer, out);
+  const auto asked = TradeNameOf(player); // before it is forgotten
   // The NPCs it ran: to the players near them, or gone (regions).
   InheritTrafficOf(player, true, out);
   InheritNpcsOf(player, true, out);
@@ -1484,7 +1485,8 @@ void Endpoint::DropPlayer(proto::PlayerId player, net::PeerId peer, bool keep,
   m_levels.erase(player);
   UpdateSessionLevel(out);
   // Its trades close for the other side (one already decided stands).
-  RouteTrade(m_trades.Drop(player, proto::TradeReason::Gone), out);
+  RouteTrade(m_trades.Drop(player, proto::TradeReason::Gone, asked), out);
+  m_tradesSettledBy.erase(player);
   // Its link and waypoint go with it (the others' games drop its marks,
   // tags and waypoint on its PlayerLeft).
   ForgetComms(player);
@@ -1642,7 +1644,7 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
     m_turretHolds.Forget(player);
     m_story.Forget(player, m_you);
     m_calls.Forget(player, m_you);
-    RouteTrade(m_trades.Drop(player, proto::TradeReason::Gone), out);
+    RouteTrade(m_trades.Drop(player, proto::TradeReason::Gone, TradeNameOf(player)), out);
     CancelRevivesBy(player, out);
     // ...nor did it see any body fall.
     for (auto &[npc, witnesses] : m_corpseWitnesses)
@@ -1703,6 +1705,7 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
     Send(peer, m_identity.install);
     SendModsTo(peer);
     SendSessionTo(peer);
+    TradesBack(player, hello.flags & proto::kHelloSettles, out);
     return;
   }
 
@@ -1779,7 +1782,27 @@ void Endpoint::OnHello(net::PeerId peer, const proto::Hello &hello,
   Send(peer, m_identity.install);
   SendModsTo(peer);
   SendSessionTo(peer);
+  TradesBack(player, hello.flags & proto::kHelloSettles, out);
   CheckLost(out); // a V up again
+}
+
+// Host: the name a guest's committed trades wait for its return under (""
+// when its game would not know them again).
+std::string Endpoint::TradeNameOf(proto::PlayerId player) const {
+  const auto asked = m_askedNames.find(player);
+  return m_tradesSettledBy.contains(player) && asked != m_askedNames.end() ? asked->second
+                                                                           : std::string();
+}
+
+// Host: a guest is in (a joiner, or back): the commits its name left
+// unanswered, said again.
+void Endpoint::TradesBack(proto::PlayerId player, bool settles, std::vector<SessionEvent> &out) {
+  if (!settles) {
+    m_tradesSettledBy.erase(player);
+    return;
+  }
+  m_tradesSettledBy.insert(player);
+  RouteTrade(m_trades.Back(player, TradeNameOf(player), net::NowUs()), out);
 }
 
 std::size_t Endpoint::Slots() const {
@@ -2038,12 +2061,13 @@ void Endpoint::OnGuestEvent(const net::Event &event, std::vector<SessionEvent> &
   case Kind::Connected:
     m_hostPeer = event.peer;
     {
-      const proto::Hello hello{
-          .version = m_identity.protocol,
-          .name = m_identity.name,
-          .gameVersion = m_identity.install.build,
-          .body = m_identity.body,
-          .flags = static_cast<std::uint8_t>(m_identity.expansion ? proto::kHelloExpansion : 0)};
+      const proto::Hello hello{.version = m_identity.protocol,
+                               .name = m_identity.name,
+                               .gameVersion = m_identity.install.build,
+                               .body = m_identity.body,
+                               .flags = static_cast<std::uint8_t>(
+                                   (m_identity.expansion ? proto::kHelloExpansion : 0) |
+                                   (m_identity.settlesTrades ? proto::kHelloSettles : 0))};
       if (m_identity.oldHelloLayout) {
         // Protocol 6's layout: the last field (flags) missing.
         auto bytes = proto::Encode(hello);
@@ -6031,8 +6055,13 @@ void Endpoint::RouteTrade(const std::vector<trade::Out> &outs, std::vector<Sessi
 void Endpoint::HearTrade(const proto::Message &message, std::vector<SessionEvent> &out) {
   if (const auto *commit = std::get_if<proto::TradeCommit>(&message)) {
     const bool fresh = m_tradesApplied.insert(commit->id).second;
-    if (fresh)
+    // (A game that answers itself hears each copy until it has: a save it
+    // loaded since may have undone what it applied.)
+    if (fresh || (m_identity.settlesTrades && !m_tradesSettled.contains(commit->id)))
       out.push_back(events::Trade{message});
+    // Our game answers once it is applied and kept; from then on, each copy.
+    if (m_identity.settlesTrades && !m_tradesSettled.contains(commit->id))
+      return;
     const proto::Trade applied{.id = commit->id, .from = m_you, .verb = proto::TradeVerb::Applied};
     if (IsHost()) {
       const auto now = net::NowUs();
@@ -6053,6 +6082,8 @@ bool Endpoint::SendTrade(proto::Message message) {
   // Who says it is who we are.
   if (auto *trade = std::get_if<proto::Trade>(&message)) {
     trade->from = m_you;
+    if (trade->verb == proto::TradeVerb::Applied)
+      m_tradesSettled.insert(trade->id);
     if (IsHost()) {
       const auto now = net::NowUs();
       RouteTrade(m_trades.On(m_you, *trade, now, Present(now)), m_pending);

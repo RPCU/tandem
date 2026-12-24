@@ -101,6 +101,7 @@ std::vector<Endpoint::Stale> Endpoint::StaleRecords() const {
   check("guest epochs", m_guestEpoch, playerKnown);
   check("resync times", m_resyncAtUs, playerKnown);
   check("resyncs owed", m_resyncOwed, playerKnown);
+  check("guests that settle trades", m_tradesSettledBy, playerKnown);
   check("mods", m_theirMods, playerKnown);
   check("area owners", m_areaOwners, playerKnown);
   return out;

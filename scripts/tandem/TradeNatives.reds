@@ -9,7 +9,8 @@
 // proto::TradeReason: 1 declined, 2 cancelled, 3 lapsed, 4 away, 5 combat,
 // 6 down, 7 gone, 8 busy, 9 invalid, 10 idle, 11 over, 12 off); 8 decided:
 // what we held (side 4) is given, take side 3 and remove side 6 (normally
-// nothing) now; 9 what we held goes back into our inventory: side 5.
+// nothing) now; 9 what we held goes back into our inventory: side 5;
+// 10 our agreement could not be kept in our V's record, and was never said.
 public native struct TandemTradeEvent {
   native let kind: Int32;
   native let player: Uint32;
@@ -52,6 +53,23 @@ public native class TandemTrade extends IScriptable {
   public static native func TradeOfferPart(slot: TweakDBID, record: TweakDBID, seed: Uint32)
   public static native func TradeOfferSend() -> Bool
   public static native func TradeConfirm() -> Bool
+  // Our agreement waits for our V's record to be written: not said yet.
+  public static native func TradeAgreeing() -> Bool
+  // That record could not be posted: the agreement is taken back (9, 10).
+  public static native func TradeNotWritten() -> Void
+  // A commit for which we hold nothing waits (side 7: what it has us give):
+  // a trade we left before it was applied and answered. Settle judges it:
+  // `ready` our V is the one its record says, `covers` side 7 is all in its
+  // inventory. 0 waits on, 1 ours (event 8 comes next), 2 applied before,
+  // 3 not ours, 4 ours once, but our side is not whole any more, 5 applied,
+  // answered once our V's record is written.
+  public static native func TradeSettling() -> Bool
+  public static native func TradeSettle(ready: Bool, covers: Bool) -> Int32
+  // The items of the last event 8 have moved: our V's record is to be
+  // written now, and the host hears it once it is.
+  public static native func TradeApplied() -> Void
+  // That commit was one of those settled (nothing was held for it).
+  public static native func TradeSettled() -> Bool
   public static native func TradeWithdraw() -> Bool
   public static native func TradeClose(reason: Int32) -> Bool
   // Our world goes away: an open trade closes, what we held for it stays
@@ -74,7 +92,8 @@ public native class TandemTrade extends IScriptable {
   // A side of the table: 0 ours, 1 theirs, 2 what the last commit has us
   // give, 3 what it has us take, 4 what we hold out of our inventory for it
   // (taken as we agree), 5 what was last given back, 6 what the last commit
-  // takes out of our inventory beyond what we held (normally nothing).
+  // takes out of our inventory beyond what we held (normally nothing), 7 our
+  // side of the commit to settle.
   public static native func TradeMoney(side: Int32) -> Int32
   public static native func TradeAsks(side: Int32) -> Int32
   public static native func TradeItemCount(side: Int32) -> Int32

@@ -54,7 +54,7 @@ struct Header {
   // The endpoint's Identity (its mods' names left out).
   std::string name;
   proto::Body body{};
-  bool expansion{true}, tellsMods{}, oldHelloLayout{};
+  bool expansion{true}, tellsMods{}, oldHelloLayout{}, settlesTrades{};
   std::uint16_t speaks{proto::kProtocolVersion}; // Identity::protocol
   proto::Install install;
   std::vector<proto::ModEntry> mods;

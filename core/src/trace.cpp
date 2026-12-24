@@ -115,7 +115,8 @@ std::vector<std::byte> HeaderBytes(const Header &h) {
   Put8(out, h.host);
   PutStr(out, h.name);
   Put8(out, static_cast<std::uint8_t>(h.body));
-  Put8(out, (h.expansion ? 1 : 0) | (h.tellsMods ? 2 : 0) | (h.oldHelloLayout ? 4 : 0));
+  Put8(out, (h.expansion ? 1 : 0) | (h.tellsMods ? 2 : 0) | (h.oldHelloLayout ? 4 : 0) |
+                (h.settlesTrades ? 8 : 0));
   PutLe(out, h.speaks, 2);
   PutBytes(out, proto::Encode(proto::Message(h.install)));
   PutBytes(out, proto::Encode(
@@ -150,6 +151,7 @@ bool ReadHeader(Reader &r, Header &h, std::string &error) {
   h.expansion = flags & 1;
   h.tellsMods = flags & 2;
   h.oldHelloLayout = flags & 4;
+  h.settlesTrades = flags & 8;
   h.speaks = static_cast<std::uint16_t>(r.Le(2));
   if (const auto install = proto::Decode(r.Bytes()))
     if (const auto *i = std::get_if<proto::Install>(&*install))
@@ -376,6 +378,7 @@ Header Header::Of(const Endpoint &endpoint, std::string note) {
   h.expansion = id.expansion;
   h.tellsMods = id.tellsMods;
   h.oldHelloLayout = id.oldHelloLayout;
+  h.settlesTrades = id.settlesTrades;
   h.speaks = id.protocol;
   h.install = id.install;
   h.mods = id.mods;
@@ -402,6 +405,7 @@ Identity Header::ToIdentity() const {
   id.expansion = expansion;
   id.protocol = speaks;
   id.oldHelloLayout = oldHelloLayout;
+  id.settlesTrades = settlesTrades;
   return id;
 }
 

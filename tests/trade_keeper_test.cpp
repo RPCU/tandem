@@ -1,0 +1,688 @@
+// A trade over a crash (core/include/tandem/trade_keeper.hpp): one party's
+// game dies, its link drops or its disk fails at any step, and what both
+// Vs own is counted at the end. The model plays the same table and seats
+// twice: as the game does now, and as it did before the keeper.
+
+#include "tandem/trade.hpp"
+#include "tandem/trade_keeper.hpp"
+
+#include <doctest/doctest.h>
+
+#include <deque>
+#include <map>
+#include <optional>
+#include <random>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace tandem;
+using proto::TradeReason;
+using proto::TradeVerb;
+using trade::Keeper;
+using trade::Seat;
+using Verdict = trade::Keeper::Verdict;
+
+namespace {
+constexpr std::uint64_t kSword = 1, kCoat = 2; // P's, Q's
+constexpr proto::PlayerId kQ = 1;
+const std::string kName = "P";
+
+proto::TradeItem Item(std::uint64_t record) {
+  return {.item = {.record = record, .seed = 7, .quantity = 1}};
+}
+using Bag = std::map<std::uint64_t, int>;
+void Give(Bag &bag, const proto::TradeOffer &side) {
+  for (const auto &item : side.items)
+    bag[item.item.record] += static_cast<int>(item.item.quantity);
+}
+void Take(Bag &bag, const proto::TradeOffer &side) {
+  for (const auto &item : side.items)
+    bag[item.item.record] =
+        std::max<int>(0, bag[item.item.record] - static_cast<int>(item.item.quantity));
+}
+bool Covers(Bag bag, const proto::TradeOffer &side) {
+  for (const auto &item : side.items)
+    if ((bag[item.item.record] -= static_cast<int>(item.item.quantity)) < 0)
+      return false;
+  return true;
+}
+
+// Q at the host's own table (it never dies), P a guest whose V's record is
+// all that outlives its game.
+struct Model {
+  bool keeps;                      // the keeper, or the game before it
+  trade::Table table;              // the host's, for its whole session
+  Seat q;                          // Q's seat
+  Bag qBag{{kCoat, 1}};            // Q's inventory
+  std::set<proto::TradeId> qHeard; // Q applies a trade once
+  std::uint64_t now{1'000'000};
+
+  // P's game in memory.
+  struct Game {
+    Seat seat;
+    Keeper keeper;
+    Bag bag;
+    trade::Lines lines;
+    std::set<proto::TradeId> heard; // the endpoint's: each commit once
+    std::set<proto::TradeId> answered;
+    std::vector<proto::TradeCommit> toJudge;
+    bool ready{};
+  };
+  std::optional<Game> p;
+  proto::PlayerId pId{2};
+  bool linked{}; // the host has P in the session, and P is
+  // P's record: what is on the disk, and the write on its way there.
+  struct Record {
+    Bag bag;
+    trade::Lines lines;
+  };
+  Record disk{{{kSword, 1}}, {}};
+  struct Write {
+    std::uint64_t seq;
+    Record text;
+  };
+  std::optional<Write> writing;
+  std::uint64_t seq{};
+  std::deque<proto::Message> toHost, toP;
+  int applied{}, judgedAgain{}, refused{};
+
+  explicit Model(bool keeper) : keeps(keeper) {
+    q.SetYou(kQ);
+    Start();
+  }
+
+  // P's game starts from its record, and joins.
+  void Start() {
+    if (p || linked)
+      return;
+    p.emplace();
+    p->seat.StartCountAt(static_cast<std::uint32_t>(now));
+    p->bag = disk.bag;
+    p->lines = disk.lines;
+    Join();
+  }
+  void Join() {
+    if (!p || linked)
+      return;
+    linked = true;
+    p->seat.SetYou(pId);
+    p->heard.clear();
+    p->answered.clear();
+    if (keeps)
+      Out(table.Back(pId, kName, now));
+  }
+  // What the record says of V now: its bag and what it holds for the table.
+  void Post() {
+    if (!p)
+      return;
+    Record text{p->bag, p->lines};
+    if (p->seat.Holding())
+      Give(text.bag, p->seat.Held());
+    writing = Write{++seq, text};
+    p->keeper.Posted(seq);
+  }
+  void WriteEnds(bool ok) {
+    if (!writing)
+      return;
+    const auto done = *std::exchange(writing, std::nullopt);
+    if (ok)
+      disk = done.text;
+    if (!p)
+      return;
+    const auto step = p->keeper.Written(done.seq, ok, p->seat, p->lines);
+    Say(step.send);
+    if (step.unsaid)
+      Heard(p->seat.Unsay(), false);
+  }
+  void Dies() {
+    p.reset();
+    writing.reset();
+    toHost.clear();
+    toP.clear();
+  }
+  // A save loaded inside the session: P's V is the record's on the disk again.
+  void Reloads() {
+    if (!p)
+      return;
+    p->toJudge.clear();
+    Say(p->seat.Abandon());
+    p->keeper.WorldGone();
+    p->bag = disk.bag;
+    p->lines = disk.lines;
+    p->ready = false;
+  }
+  // The link alone: the session ends on P's side, its game goes on.
+  void LinkDrops() {
+    if (!p || !linked)
+      return;
+    toHost.clear();
+    toP.clear();
+    linked = false;
+    table.Drop(pId, TradeReason::Gone, keeps ? kName : std::string());
+    p->seat.Close(TradeReason::Cancelled);
+    p->seat.SetYou(proto::kNoPlayer);
+    Heard(p->seat.Tick(now), false);
+  }
+  // The host drops a game that died; its place is another's by then.
+  void HostNotices() {
+    if (p || !linked)
+      return;
+    Out(table.Drop(pId, TradeReason::Gone, keeps ? kName : std::string()));
+    linked = false;
+    toP.clear(); // (sent to the connection that died, never to the next one)
+    ++pId;
+  }
+
+  void Say(const std::vector<proto::Message> &messages) {
+    for (const auto &message : messages) {
+      if (const auto *t = std::get_if<proto::Trade>(&message); t && t->verb == TradeVerb::Applied)
+        p->answered.insert(t->id);
+      if (linked)
+        toHost.push_back(message);
+    }
+  }
+  void Out(const std::vector<trade::Out> &outs) {
+    for (const auto &out : outs) {
+      if (out.to != kQ) {
+        if (linked && out.to == pId)
+          toP.push_back(out.message);
+        continue;
+      }
+      if (const auto *commit = std::get_if<proto::TradeCommit>(&out.message)) {
+        if (qHeard.insert(commit->id).second) {
+          q.On(out.message, now);
+          Take(qBag, q.Remove());
+          Give(qBag, q.Take());
+        }
+        QSays({proto::Trade{.id = commit->id, .verb = TradeVerb::Applied}});
+        continue;
+      }
+      const auto heard = q.On(out.message, now);
+      for (const auto &event : heard.events)
+        if (event.kind == Seat::Event::Kind::Returned)
+          Give(qBag, q.Returned());
+      QSays(heard.send);
+    }
+  }
+  void QSays(const std::vector<proto::Message> &messages) {
+    for (const auto &message : messages)
+      HostHears(kQ, message);
+  }
+  void HostHears(proto::PlayerId from, const proto::Message &message) {
+    if (const auto *t = std::get_if<proto::Trade>(&message))
+      Out(table.On(from, *t, now,
+                   linked ? std::set<proto::PlayerId>{kQ, pId} : std::set<proto::PlayerId>{kQ}));
+    else if (const auto *o = std::get_if<proto::TradeOffer>(&message))
+      Out(table.On(from, *o, now));
+  }
+
+  void HostTakes() {
+    if (toHost.empty())
+      return;
+    const auto message = toHost.front();
+    toHost.pop_front();
+    HostHears(pId, message);
+  }
+  void PTakes() {
+    if (toP.empty() || !p)
+      return;
+    const auto message = toP.front();
+    toP.pop_front();
+    const auto *commit = std::get_if<proto::TradeCommit>(&message);
+    if (!commit) {
+      Heard(p->seat.On(message, now), true);
+      return;
+    }
+    const bool fresh = p->heard.insert(commit->id).second;
+    if (!keeps || p->answered.contains(commit->id))
+      Say(std::vector{Keeper::Answer(commit->id)});
+    if (keeps ? p->answered.contains(commit->id) : !fresh)
+      return;
+    for (const auto &waits : p->toJudge)
+      if (waits.id == commit->id)
+        return;
+    // (What we hold for it is given at once, as the plugin does.)
+    if (keeps && !(p->seat.Holding() && p->seat.Held().id == commit->id))
+      p->toJudge.push_back(*commit);
+    else
+      Apply(*commit);
+  }
+  void Judges() {
+    if (!p)
+      return;
+    // (Out of that session: said again in the next, as the plugin has it.)
+    if (!linked)
+      p->toJudge.clear();
+    for (const auto &commit : std::exchange(p->toJudge, {})) {
+      const auto &mine = commit.first.player == pId ? commit.first : commit.second;
+      const auto judged =
+          p->keeper.Judge(commit, p->seat, pId, p->ready, Covers(p->bag, mine), p->lines);
+      if (judged.wait)
+        p->toJudge.push_back(commit);
+      else if (judged.verdict == Verdict::Apply)
+        Apply(commit);
+      else if (judged.verdict == Verdict::Again) {
+        if (judged.unkept)
+          continue; // answered by the write that keeps it (Written)
+        ++judgedAgain;
+        Say(std::vector{Keeper::Answer(commit.id)});
+      } else {
+        ++refused;
+        Say(std::vector{Keeper::Refuse(commit.id)});
+      }
+    }
+  }
+  void Apply(const proto::TradeCommit &commit) {
+    const auto heard = p->seat.On(commit, now);
+    Heard(heard, true);
+    // Its items move at the seat's word alone (event 8, then TradeApplied).
+    bool ours = false;
+    for (const auto &event : heard.events)
+      ours = ours || event.kind == Seat::Event::Kind::Commit;
+    REQUIRE(ours);
+    Take(p->bag, p->seat.Remove());
+    Give(p->bag, p->seat.Take());
+    ++applied;
+    if (keeps)
+      Say(p->keeper.Applied(commit, p->seat.Give().player, true, p->lines));
+    Post();
+  }
+  void Heard(const Seat::Heard &heard, bool hosts) {
+    bool back = false;
+    for (const auto &event : heard.events)
+      if (event.kind == Seat::Event::Kind::Returned) {
+        Give(p->bag, p->seat.Returned());
+        if (hosts && keeps)
+          p->keeper.TakenBack(p->seat.Returned().id, p->lines);
+        back = true;
+      }
+    Say(heard.send);
+    if (back)
+      Post();
+  }
+
+  void PAgrees() {
+    if (!p || !linked || !Covers(p->bag, p->seat.Mine()))
+      return;
+    auto said = p->seat.Confirm();
+    if (said.empty())
+      return;
+    if (keeps) {
+      const auto sent =
+          p->keeper.Agree(std::move(said), p->seat.Held(), p->seat.Theirs(), true, p->lines);
+      CHECK(sent.empty());
+    } else {
+      Say(said);
+    }
+    Take(p->bag, p->seat.Held());
+    if (keeps)
+      Post();
+  }
+  void PWithdraws() {
+    if (p && linked)
+      Say(p->seat.Withdraw());
+  }
+  void QAgrees() {
+    if (!Covers(qBag, q.Mine()))
+      return;
+    const auto said = q.Confirm();
+    if (said.empty())
+      return;
+    Take(qBag, q.Held());
+    QSays(said);
+  }
+  void Deliver() {
+    while (!toHost.empty() || (!toP.empty() && p)) {
+      HostTakes();
+      PTakes();
+      Judges();
+    }
+  }
+  // At the table, both sides on it.
+  void Open() {
+    p->ready = true;
+    Say(p->seat.Ask(kQ, now));
+    Deliver();
+    QSays(q.Answer(true, now));
+    Deliver();
+    Say(p->seat.Offer({Item(kSword)}, 0, 0));
+    QSays(q.Offer({Item(kCoat)}, 0, 0));
+    Deliver();
+    REQUIRE(p->seat.Is() == Seat::State::Open);
+    REQUIRE(p->seat.Theirs().items.size() == 1);
+  }
+
+  int Of(std::uint64_t what) {
+    auto count = qBag[what];
+    if (q.Holding())
+      for (const auto &item : q.Held().items)
+        count += item.item.record == what ? 1 : 0;
+    return count + (p ? p->bag[what] : disk.bag[what]);
+  }
+  // Everything still on its way arrives, P back if it is `alive`.
+  void Settle(bool alive) {
+    HostNotices();
+    if (alive) {
+      Start();
+      Join();
+    }
+    for (int i = 0; i < 6; ++i) {
+      if (p)
+        p->ready = true;
+      now += 1'100'000;
+      if (p)
+        Heard(p->seat.Tick(now), false);
+      Out(table.Tick(now));
+      Judges();
+      Deliver();
+      Post();
+      WriteEnds(true);
+      Deliver();
+    }
+    // Nobody left holding for a word that will not come.
+    if (p)
+      Say(p->seat.Withdraw());
+    QSays(q.Withdraw());
+    Deliver();
+    QSays(q.Close(TradeReason::Cancelled));
+    Deliver();
+    Post();
+    WriteEnds(true);
+  }
+};
+
+struct Result {
+  int swords, coats;
+  bool swapped;
+};
+
+// One seeded order of steps. `returns`: P comes back in the end, its V
+// untouched in between (else: it may play on alone, sell the sword and be
+// back with a new record, or never come back).
+Result Play(bool keeps, std::uint32_t seed, bool returns, Model *out = nullptr) {
+  Model m(keeps);
+  m.Open();
+  std::mt19937 random(seed);
+  const auto roll = [&](int n) { return static_cast<int>(random() % static_cast<unsigned>(n)); };
+  for (int i = 0; i < 40; ++i) {
+    m.now += 50'000;
+    switch (roll(16)) {
+    case 0:
+      m.PAgrees();
+      break;
+    case 1:
+      m.QAgrees();
+      break;
+    case 2:
+    case 3:
+      m.HostTakes();
+      break;
+    case 4:
+    case 5:
+      m.PTakes();
+      break;
+    case 6:
+    case 7:
+      m.WriteEnds(true);
+      break;
+    case 8:
+      m.WriteEnds(roll(3) != 0);
+      break;
+    case 9:
+      if (!m.writing)
+        m.Post(); // the 5 s write
+      break;
+    case 10:
+      m.Judges();
+      break;
+    case 11:
+      if (roll(4) == 0)
+        m.Dies();
+      break;
+    case 12:
+      if (roll(6) == 0)
+        m.LinkDrops();
+      break;
+    case 13:
+      m.HostNotices();
+      if (roll(2) == 0) {
+        m.Start();
+        m.Join();
+      }
+      if (m.p)
+        m.p->ready = roll(2) == 0 || m.p->ready;
+      break;
+    case 15:
+      if (roll(4) == 0)
+        m.Reloads();
+      break;
+    case 14:
+      if (roll(4) == 0)
+        m.PWithdraws();
+      else if (m.linked)
+        m.Out(m.table.Tick(m.now += 1'100'000));
+      break;
+    }
+  }
+  bool alive = returns;
+  if (!returns) {
+    m.Dies();
+    m.HostNotices();
+    if (roll(2) == 0) {
+      // Home alone: the record is given and done with, the sword sold.
+      m.disk.lines.clear();
+      if (m.disk.bag[kSword] > 0 && roll(2) == 0) {
+        --m.disk.bag[kSword];
+        ++m.qBag[kSword]; // (counted still: a vendor has it)
+      }
+      alive = roll(2) == 0;
+    }
+  }
+  m.Settle(alive);
+  const Result result{m.Of(kSword), m.Of(kCoat), m.applied > 0};
+  if (out)
+    *out = std::move(m);
+  return result;
+}
+} // namespace
+
+TEST_CASE("trade keeper: any order of crashes, lost links and failed writes, P back: one of each") {
+  int before = 0, swaps = 0;
+  for (std::uint32_t seed = 1; seed <= 20'000; ++seed) {
+    const auto now = Play(true, seed, true);
+    CAPTURE(seed);
+    REQUIRE(now.swords == 1);
+    REQUIRE(now.coats == 1);
+    swaps += now.swapped ? 1 : 0;
+    const auto then = Play(false, seed, true);
+    before += then.swords != 1 || then.coats != 1 ? 1 : 0;
+  }
+  // The model reaches the hole it closes, and trades do happen.
+  CHECK(before > 20);
+  CHECK(swaps > 1000);
+  MESSAGE("before the keeper: " << before << " of 20000 orders ended with one doubled, one lost");
+}
+
+TEST_CASE("trade keeper: P never back, or home alone first: what is left is what was before") {
+  int before = 0, after = 0;
+  for (std::uint32_t seed = 1; seed <= 20'000; ++seed) {
+    const auto now = Play(true, seed, false);
+    const auto then = Play(false, seed, false);
+    CAPTURE(seed);
+    // The one way it can go wrong, then and now: P's own side twice, Q's
+    // gone. Never Q's twice, never P's gone, never more than that.
+    for (const auto &result : {now, then}) {
+      const bool whole = result.swords == 1 && result.coats == 1;
+      const bool hole = result.swords == 2 && result.coats == 0;
+      REQUIRE((whole || hole));
+    }
+    after += now.coats == 1 ? 0 : 1;
+    before += then.coats == 1 ? 0 : 1;
+  }
+  CHECK(before > 20);
+  CHECK(after <= before);
+  MESSAGE("P not back: " << before << " of 20000 before the keeper, " << after << " with it");
+}
+
+TEST_CASE("trade keeper: each moment P can die at, once both agree") {
+  // What P's V and Q's own after P is back, by the last step done before it
+  // died.
+  struct Case {
+    const char *died;
+    int steps;    // of: P's write, P's agreement heard (commit), P's apply, its write, Applied
+    bool swapped; // else each as before
+  };
+  for (const auto &c :
+       {Case{"before its agreement is on the disk", 0, false},
+        Case{"on the disk, the host has not heard it", 1, false},
+        Case{"committed, P has not heard it", 2, true},
+        Case{"applied in its game, not on the disk", 3, true},
+        Case{"applied and on the disk, not answered", 4, true}, Case{"answered", 5, true}}) {
+    CAPTURE(c.died);
+    Model m(true);
+    m.Open();
+    m.QAgrees();
+    m.PAgrees();
+    if (c.steps >= 1)
+      m.WriteEnds(true);
+    if (c.steps >= 2)
+      while (!m.toHost.empty())
+        m.HostTakes();
+    if (c.steps >= 3) {
+      while (!m.toP.empty())
+        m.PTakes();
+      m.Judges();
+      CHECK(m.applied == 1);
+    }
+    if (c.steps >= 4)
+      m.WriteEnds(true);
+    if (c.steps >= 5)
+      m.Deliver();
+    m.Dies();
+    m.Settle(true);
+    CHECK(m.Of(kSword) == 1);
+    CHECK(m.Of(kCoat) == 1);
+    CHECK(m.p->bag[kSword] == (c.swapped ? 0 : 1));
+    CHECK(m.p->bag[kCoat] == (c.swapped ? 1 : 0));
+    // Said again only where it was not applied and answered.
+    CHECK(m.judgedAgain == (c.steps == 4 ? 1 : 0));
+    CHECK(m.refused == 0);
+    CHECK_FALSE(m.table.Busy(kQ));
+    CHECK_FALSE(m.table.Busy(m.pId));
+  }
+}
+
+TEST_CASE("trade keeper: applied but not written, a commit said again is answered by the write") {
+  // Its write failed, its link dropped and came back: answered from memory,
+  // the host forgot the trade, and P's death then left its record as before
+  // it (found by the orders above, seed 5857).
+  Model m(true);
+  m.Open();
+  m.QAgrees();
+  m.PAgrees();
+  m.WriteEnds(true);
+  while (!m.toHost.empty())
+    m.HostTakes();
+  while (!m.toP.empty())
+    m.PTakes();
+  CHECK(m.applied == 1);
+  m.WriteEnds(false);
+  m.LinkDrops();
+  m.Join();
+  m.Deliver();
+  CHECK(m.judgedAgain == 0);
+  CHECK(m.table.Count() == 1); // the host has it still
+  SUBCASE("P dies") { m.Dies(); }
+  SUBCASE("P loads a save") { m.Reloads(); }
+  SUBCASE("the next write is made") {
+    m.Post();
+    m.WriteEnds(true);
+    m.Deliver();
+    CHECK(m.table.Count() == 0);
+  }
+  m.Settle(true);
+  CHECK(m.p->bag[kSword] == 0);
+  CHECK(m.p->bag[kCoat] == 1);
+  CHECK(m.Of(kSword) == 1);
+  CHECK(m.table.Count() == 0);
+}
+
+TEST_CASE("trade keeper: an agreement that cannot be written is taken back, nothing said") {
+  Model m(true);
+  m.Open();
+  m.QAgrees();
+  m.PAgrees();
+  CHECK(m.p->keeper.Agreeing());
+  CHECK(m.p->bag[kSword] == 0);
+  m.WriteEnds(false);
+  CHECK_FALSE(m.p->keeper.Agreeing());
+  CHECK(m.toHost.empty());
+  CHECK(m.p->bag[kSword] == 1);
+  CHECK(m.p->lines.empty());
+  CHECK_FALSE(m.p->seat.WeConfirmed());
+  // And may be given again.
+  m.PAgrees();
+  m.WriteEnds(false); // (the give-back's write was posted over it: this one is it)
+  m.WriteEnds(true);
+  m.Settle(true);
+  CHECK(m.Of(kSword) == 1);
+  CHECK(m.Of(kCoat) == 1);
+}
+
+TEST_CASE("trade keeper: another V, or a namesake, applies nothing; the one it waits for does") {
+  Model m(true);
+  m.Open();
+  m.QAgrees();
+  m.PAgrees();
+  m.WriteEnds(true);
+  m.HostTakes(); // committed
+  const auto mine = m.disk;
+  m.Dies();
+  m.HostNotices();
+  // Someone else of that name, with a sword of its own.
+  m.disk = {{{kSword, 1}}, {}};
+  m.Start();
+  m.p->ready = true;
+  m.Deliver();
+  CHECK(m.refused == 1);
+  CHECK(m.p->bag[kSword] == 1);
+  CHECK(m.p->bag[kCoat] == 0);
+  m.Dies();
+  m.HostNotices();
+  m.disk = mine;
+  m.Start();
+  m.p->ready = true;
+  m.Deliver();
+  CHECK(m.p->bag[kSword] == 0);
+  CHECK(m.p->bag[kCoat] == 1);
+}
+
+TEST_CASE("trade keeper: a line stands for its own table alone; the last eight are kept") {
+  const proto::TradeOffer a{.id = 5, .player = 2, .revision = 3, .items = {Item(kSword)}};
+  auto b = a;
+  b.player = 9;
+  b.id = 6;
+  CHECK(trade::SideHash(a) == trade::SideHash(b)); // whose and which: not in it
+  b.items[0].stats.push_back({.stat = 1, .value = 2.f});
+  CHECK(trade::SideHash(a) != trade::SideHash(b));
+
+  Keeper keeper;
+  trade::Lines lines;
+  for (proto::TradeId id = 1; id <= 10; ++id) {
+    auto offer = a;
+    offer.id = id;
+    keeper.Agree({proto::Trade{.id = id}}, offer, a, true, lines);
+  }
+  REQUIRE(lines.size() == trade::kLinesKept);
+  CHECK(lines.front().id == 3);
+  // The same number, another table (another game's): not ours.
+  auto other = a;
+  other.id = 10;
+  other.money = 1;
+  Keeper later;
+  Seat seat;
+  CHECK(later.Judge({.id = 10, .first = other, .second = a}, seat, 2, true, true, lines).verdict ==
+        Verdict::NotOurs);
+}

@@ -15,6 +15,7 @@
 #include "perf.hpp"
 #include "runtime.hpp"
 #include "story.hpp"
+#include "trade.hpp"
 
 #include "tandem/files.hpp"
 #include "tandem/hostworld.hpp"
@@ -913,6 +914,8 @@ void Failed(const std::string &file, const std::string &failed) {
   Degradations::Get().Start("v record unwritten", std::format("{}: {}", file, failed));
 }
 
+} // namespace
+
 // What the writer's thread did since the last call, said as the write used
 // to say it (game thread).
 void ReportVRecordWrites() {
@@ -925,6 +928,7 @@ void ReportVRecordWrites() {
     if (!result.notKept.empty())
       log::Warn("home: {}: its last-good copy not kept ({}): written on", log::Shown(result.path),
                 result.notKept);
+    TradeRecordWritten(result.seq, result.failed.empty());
     if (!result.failed.empty()) {
       Failed(file, result.failed);
       continue;
@@ -946,6 +950,7 @@ void ReportVRecordWrites() {
   }
 }
 
+namespace {
 // The record in hand posted: its number, 0 when not (none in force, no
 // folder: said).
 std::uint64_t PostVRecord() {
@@ -968,6 +973,8 @@ std::uint64_t PostVRecord() {
   const auto seq = g_writer->Post(dir / story.VRecordFile(), std::move(text));
   if (seq)
     g_posted = {.seq = seq, .file = story.VRecordFile(), .record = story.VRecord()};
+  if (seq)
+    TradeRecordPosted(seq);
   return seq;
 }
 } // namespace
