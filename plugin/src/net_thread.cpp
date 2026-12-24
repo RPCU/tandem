@@ -529,7 +529,8 @@ struct NetThread::Impl {
                                               : SessionStatus::State::Connecting,
             {}, endpoint.get());
     std::string endReason, refusal;
-    bool wasIn = false; // hosting, or welcomed by a host
+    bool wasIn = false;          // hosting, or welcomed by a host
+    netcode::FrozenWatch frozen; // our game frozen while our car moves
     // Host: our new world is asked about the old record's devices (its log
     // line once it is over).
     bool devicesAnew = false;
@@ -1750,9 +1751,14 @@ struct NetThread::Impl {
       if (auto seat = runtime.TakeLocalSeat()) {
         lastSeat = *seat;
         endpoint->SetLocalSeat(*seat);
+        frozen.Out(); // until a state of the car we drive now
       }
-      if (auto vehicle = runtime.TakeLocalVehicle())
+      if (auto vehicle = runtime.TakeLocalVehicle()) {
         endpoint->SendLocalVehicle(*vehicle);
+        frozen.Said(*vehicle);
+      } else if (frozen.Due(net::NowUs(), runtime.LastGameFrameUs())) {
+        endpoint->RepeatLocalVehicle();
+      }
       if (auto transit = runtime.TakeLocalTransit()) {
         lastTransit = *transit;
         endpoint->SetLocalTransit(*transit);

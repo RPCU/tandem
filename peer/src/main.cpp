@@ -225,6 +225,7 @@ struct Options {
   int driveSeconds{0};       // drive: get out after this long (0: never)
   int sceneSeconds{0};       // drive --scene: a plain ride after this long (0: a scene to the end)
   float driveRadius{12.f};   // drive: the circle's radius round your V
+  float freezeSeconds{0.f};  // drive: our game frozen this long every 8 s (0: never)
   // drive: the car's radio (ERadioStationList index, -1 off); unset: none sent
   std::optional<int> radioStation;
   // drive: our car's custom paint (unset: none said), and when it goes back
@@ -841,6 +842,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --vehicle RECORD   drive: the car's record (default "
          "Vehicle.v_standard2_archer_hella_player)\n"
          "  --drive-seconds N  drive: get out after N seconds and stand by the car\n"
+         "  --freeze S         drive: our game frozen S seconds every 8 s, our car with it\n"
+         "                     (its last state said again meanwhile, as the game does)\n"
          "  --drive-radius M   drive: the circle round your V, in metres (default 12; 60:\n"
          "                     a ride that leaves a guest on foot behind)\n"
          "  --drive-through    drive: back and forth through your V (25 m each way, 12 m/s)\n"
@@ -2190,6 +2193,8 @@ Options Parse(int argc, char **argv) {
       options.driveSeconds = Number<int>(value);
     else if (flag == "--scene-seconds")
       options.sceneSeconds = Number<int>(value);
+    else if (flag == "--freeze")
+      options.freezeSeconds = std::clamp(Number<float>(value), 0.f, 6.f);
     else if (flag == "--drive-radius")
       options.driveRadius = std::clamp(Number<float>(value), 3.f, 400.f);
     else if (flag == "--radio") {
@@ -4481,7 +4486,8 @@ public:
       m_center = m_heard.back().second.position;
     const float kRadius = m_options.driveRadius;
     constexpr float kSpeed = 8.f;
-    const float angle = static_cast<float>(nowUs / 1e6) * kSpeed / kRadius + m_angleFrom;
+    const float angle =
+        static_cast<float>((nowUs - m_frozenUs) / 1e6) * kSpeed / kRadius + m_angleFrom;
     const Vec3 at{m_center->x + kRadius * std::cos(angle), m_center->y + kRadius * std::sin(angle),
                   m_center->z};
     const Vec3 velocity{-kSpeed * std::sin(angle), kSpeed * std::cos(angle), 0.f};
@@ -4498,6 +4504,8 @@ public:
     return {body, car};
   }
 
+  // Our game stood still this much longer: the car waits as long.
+  void Froze(std::uint64_t us) { m_frozenUs += us; }
   void Park(const Vec3 &at) { m_parkedAt = at; }
   void Unpark() { m_parkedAt.reset(); }
   // Off again from the car parked at `car` (--summon-board): the circle goes
@@ -4512,7 +4520,7 @@ public:
     const float kRadius = m_options.driveRadius;
     constexpr float kSpeed = 8.f; // Drive's
     m_angleFrom = std::atan2(car.y - center->y, car.x - center->x) -
-                  static_cast<float>(nowUs / 1e6) * kSpeed / kRadius;
+                  static_cast<float>((nowUs - m_frozenUs) / 1e6) * kSpeed / kRadius;
   }
   // drive: the circle's centre (where your V was first heard; none yet).
   std::optional<Vec3> Center() {
@@ -4525,7 +4533,8 @@ public:
 private:
   std::optional<Vec3> m_center;
   std::optional<Vec3> m_parkedAt;
-  float m_angleFrom = 0.f; // drive: where on the circle it starts (UnparkFrom)
+  std::uint64_t m_frozenUs{}; // drive: how long our game stood still in all (--freeze)
+  float m_angleFrom = 0.f;    // drive: where on the circle it starts (UnparkFrom)
   std::optional<Vec3> m_beside;
   std::optional<Vec3> m_station;
 
@@ -6077,6 +6086,9 @@ int main(int argc, char **argv) {
   bool plainRide = false;                                          // --scene-seconds ran out
   std::optional<Vec3> outOfCarPlace;
   std::uint64_t seatedAtUs = 0;
+  // --freeze: since when our game stands still, and up to when that is counted.
+  std::optional<std::uint64_t> frozenAtUs, frozenTickUs;
+  tandem::netcode::FrozenWatch frozenWatch;
   std::optional<tandem::proto::VehicleState> lastCar;
   // The last state sent, and (world ... moved) the body we hold there.
   std::optional<PlayerState> lastState, heldBody;
@@ -8043,8 +8055,25 @@ int main(int argc, char **argv) {
             Log("npc {}: {} at the wheel", kDriverNpc, options.driverNpc);
           }
         }
-        if (car) {
+        // --freeze: our game stands still, our net thread does not.
+        const auto freezeUs = static_cast<std::uint64_t>(options.freezeSeconds * 1e6f);
+        const bool frozen =
+            freezeUs != 0 && seated && (nowUs - seatedAtUs) % 8'000'000 >= 8'000'000 - freezeUs;
+        if (frozen) {
+          if (!frozenAtUs) {
+            Log("our game freezes for {:.1f} s", options.freezeSeconds);
+            frozenAtUs = frozenTickUs = nowUs;
+          }
+          puppeteer.Froze(nowUs - *frozenTickUs);
+          frozenTickUs = nowUs;
+          if (frozenWatch.Due(nowUs, *frozenAtUs))
+            endpoint->RepeatLocalVehicle();
+        } else {
+          frozenAtUs.reset();
+        }
+        if (car && !frozen) {
           endpoint->SendLocalVehicle(*car);
+          frozenWatch.Said(*car);
           lastCar = car;
           // The NPC at the wheel goes where the car goes (10 Hz).
           if (!driving && options.host && !options.driverNpc.empty() && now >= nextDriverState) {

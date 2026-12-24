@@ -340,6 +340,30 @@ TEST_CASE("referee: an old owner's reliable word on a car crosses an inheritance
   CHECK(Rules(host).empty());
 }
 
+TEST_CASE("referee: a frozen driver's car says its last state again, whole") {
+  auto guest = Guest();
+  proto::VehicleState car{.player = 1, .seq = 7, .timeUs = kSecond, .velocity = {20.f, 0.f, 0.f}};
+  guest.Received(1, car, kSecond);
+  guest.Received(1, car, kSecond + 300'000);
+  guest.Received(1, car, kSecond + 350'000);
+  CHECK(Rules(guest).empty());
+  // At once, or of a car that stands: sent twice.
+  auto twice = Guest();
+  twice.Received(1, car, kSecond);
+  twice.Received(1, car, kSecond + 5'000);
+  CHECK(Rules(twice) == std::vector<std::string>{"oneshot.seq-repeated"});
+  auto stood = Guest();
+  auto still = car;
+  still.velocity = {};
+  stood.Received(1, still, kSecond);
+  stood.Received(1, still, kSecond + 300'000);
+  CHECK(Rules(stood) == std::vector<std::string>{"oneshot.seq-repeated"});
+  // The same number on another state is a repeat like any other.
+  car.position.x = 3.f;
+  guest.Received(1, car, kSecond + 400'000);
+  CHECK(Rules(guest) == std::vector<std::string>{"oneshot.seq-repeated"});
+}
+
 TEST_CASE("referee: a game back under its old id numbers its streams from 1") {
   // sim-fuzz --players 3, seed 603047: its last run had sent one Cue.
   auto guest = Guest();
