@@ -2137,10 +2137,12 @@ void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
           std::format("player {} reported its own V's crime: its game scores those itself", from));
     NeedPlayer(crime->player, name);
   } else if (const auto *defended = std::get_if<p::Defended>(&message)) {
-    // A block or a parry answers an attack of that NPC on that V.
+    // A block or a parry answers an attack of that NPC on that V, as late as
+    // the attack's way there and the answer's back (5.8 s over a cut of 4.3:
+    // sim-fuzz --mix, seed 20044).
     NeedNpc(defended->npc, name);
     const auto it = m_attacks.find({defended->npc, from});
-    if (it == m_attacks.end() || m_nowUs - it->second > 5'000'000)
+    if (it == m_attacks.end() || m_nowUs - it->second > LagUs())
       Add("reply.unasked", std::format("player {} defended against npc {}, which never attacked "
                                        "its V",
                                        from, defended->npc));
@@ -3314,6 +3316,12 @@ void Referee::Note(const p::Message &message, bool sent) {
         } else if constexpr (std::is_same_v<M, p::TrafficHandoverState>) {
           // As for an NPC: the giver's state makes the receiver its owner.
           m_carsKnown.insert(m.id);
+          // (Host: a give from a game that no longer runs it moves nothing, as
+          // an NPC's: a guest's answers to asks a cut held up, after the car
+          // went from its first answer to another player. sim-fuzz --mix,
+          // seed 30459: that player's own word on it then read as not its.)
+          if (m_host && !sent && CarOwnerOf(m.id) != m.from)
+            return;
           if (sent && !m_host && m.to != m_self)
             m_carsGaveAway[m.id] = m.to;
           if (m.to != p::kNoPlayer) {

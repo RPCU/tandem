@@ -358,6 +358,27 @@ TEST_CASE("referee: a car that changed hands twice in a moment: each old owner's
   CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
 }
 
+TEST_CASE("referee: a car's give said again after the car went elsewhere moves nothing") {
+  // sim-fuzz --mix, seed 30459: player 3's car asked for player 2 four times
+  // over a cut of player 3's link; player 2's world was rebuilt meanwhile, and
+  // the first answer went to player 4, whose word on the car follows.
+  auto host = Host();
+  const auto car = proto::MakeTrafficId(3, 1);
+  host.Sent(4, proto::Welcome{.you = 4, .host = 1}, kSecond);
+  host.Sent(0, proto::Roster{{{1, "us", {}}, {2, "a", {}}, {3, "b", {}}, {4, "c", {}}}}, kSecond);
+  const auto give = proto::TrafficHandoverState{.id = car, .from = 3, .to = 2};
+  host.Received(3, proto::TrafficSpawn{.id = car, .record = 5}, kSecond);
+  host.Sent(3, proto::TrafficHandover{.id = car, .to = 2}, 2 * kSecond);
+  host.Received(3, give, 6 * kSecond);
+  host.Sent(3, proto::TrafficOwnership{.id = car, .owner = 4}, 6 * kSecond);
+  host.Received(3, give, 6 * kSecond + 20'000);
+  host.Received(4, proto::TrafficStatus{.id = car, .health = 0.5f}, 6 * kSecond + 60'000);
+  CHECK(Rules(host).empty());
+  // Player 2 never had it: its word on it is not its own.
+  host.Received(2, proto::TrafficStatus{.id = car, .health = 0.4f}, 16 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
+}
+
 TEST_CASE("referee: an old owner's reliable word on a car crosses an inheritance as late as its "
           "resends") {
   // sim-fuzz --players 4, seed 1105119: player 4's world rebuilt (a fast
@@ -770,7 +791,7 @@ TEST_CASE("referee: a guest's word that it saw our epoch may be late by the cut,
   const auto play = [](bool cut, std::uint64_t untilUs) {
     auto host = Host();
     host.Sent(
-        3, proto::Epoch{.player = 1, .epoch = 2, .seenHost = 2, .reason = proto::kEpochFastTravel},
+        0, proto::Epoch{.player = 1, .epoch = 2, .seenHost = 2, .reason = proto::kEpochFastTravel},
         kSecond);
     if (cut)
       host.NoteCut(true, 3 * kSecond);
@@ -3199,6 +3220,18 @@ TEST_CASE("referee: a block, a trace's end, a vendor's death answer what the hos
   // ...nor one long after.
   host.Received(2, proto::Defended{.npc = 7, .how = proto::DefendKind::Blocked}, 9 * kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"reply.unasked"});
+  // ...but over a cut of its link, by as much.
+  auto whole = Host(), cut = Host();
+  for (auto *one : {&whole, &cut}) {
+    one->Sent(2, proto::NpcSpawn{.npc = 8, .record = 1}, 9 * kSecond);
+    one->Sent(2, proto::PlayerHit{.player = 2, .npc = 8, .physical = 5.f}, 9 * kSecond);
+  }
+  cut.NoteCut(true, 9 * kSecond);
+  cut.NoteCut(false, 13 * kSecond);
+  for (auto *one : {&whole, &cut})
+    one->Received(2, proto::Defended{.npc = 8, .how = proto::DefendKind::Blocked}, 15 * kSecond);
+  CHECK(Rules(cut).empty());
+  CHECK(Rules(whole) == std::vector<std::string>{"reply.unasked"});
   // A trace runs to its end on the V it was uploaded to.
   host.Sent(2, proto::PlayerHack{.player = 2, .npc = 7, .flags = proto::kPlayerHackReveal},
             10 * kSecond);
