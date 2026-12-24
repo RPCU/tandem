@@ -1358,7 +1358,13 @@ public class TandemNpcs {
       let transactions = GameInstance.GetTransactionSystem(this.m_game);
       let right = transactions.GetItemInSlot(npc, t"AttachmentSlots.WeaponRight");
       let left = transactions.GetItemInSlot(npc, t"AttachmentSlots.WeaponLeft");
-      if IsDefined(right) || IsDefined(left) || this.m_fadeAll || lendable {
+      // So is one of an entry somebody of died, whose copy we keep out: hidden
+      // for good, the scene detaches it (vehicles.md §13.194), and the ledger,
+      // which finds those it keeps out by their ids, took the next one of the
+      // group too, 0.14 s later, then the last (niwaki-plaza, 2026-12-24:
+      // three gone for one death, as the place was entered again).
+      let died = TandemRegions.EntryDiedBy(TandemPlaced.IdOf(npc)) != 0u;
+      if IsDefined(right) || IsDefined(left) || this.m_fadeAll || lendable || died {
         TandemVisibility.Fade(this.m_game, npc, false, 0.0);
         this.m_faded += 1;
         ArrayPush(this.m_fadedIds, id);

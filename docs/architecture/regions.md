@@ -999,7 +999,10 @@ map and comes by an hour later. Built and tested without the game.
 - **Applied** by each game's scripts (`Npcs.reds` `Share`, `Ledger.reds`):
   ten times a second, an NPC of our own world within 90 m whose placed id
   the ledger names is taken out of the shared world if we had announced it
-  and hidden (`Bury`: brain off, `HideIrreversibly`), unless it lies there
+  and hidden (`Bury`: brain off, faded, so that it stays in the world: the
+  ledger counts those it keeps out by their ids, and `HideIrreversibly`,
+  which has the scene detach them, let it take a whole group for one death,
+  one a round, as our V came back: niwaki-plaza, 2026-12-24), unless it lies there
   itself (dead, unconscious, defeated) or is one of ours in a fight. A
   quest NPC of our own world is only hidden for a death in the host's
   game: a gig of ours may still need the one a partner killed in its own

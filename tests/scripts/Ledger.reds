@@ -11,6 +11,17 @@ public abstract class VmStubsLedger {
     return !dead && !unconscious && !defeated && (!known || !inCombat);
   }
 
+  // core/src/npcs.cpp as is.
+  public static func TandemNpcRules_Lendable(inScene: Bool, crowd: Bool, vendor: Bool) -> Bool {
+    return inScene && !crowd && !vendor;
+  }
+
+  // HideIrreversibly: the scene detaches it.
+  public static func TandemWheels_HideForGood(entity: ref<Entity>) -> Bool {
+    TandemVmRemove(entity);
+    return true;
+  }
+
   public static func TandemRegions_EntryDiedBy(entry: EntityID) -> Uint32 {
     return TandemVmGetInt("deaths") > 0 ? 1u : 0u;
   }
@@ -90,6 +101,25 @@ public class TandemVmTestLedger {
     TandemVmAssert(!npcs.VmTestBuries(second), "the other lives on");
   }
 
+  // The place entered again: its three stream in one round after another, one
+  // of them dead since. The first is kept out, the others stay. (Hidden for
+  // good, the scene took it out of the world, its id was not found any more,
+  // and the next round kept the next one out, then the last.)
+  public static func TestOnlyOneAsTheyStreamInAgain() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("note held", 0);
+    TandemVmSetInt("a hiding", 1);
+    TandemVmSetInt("deaths", 1);
+    let first = TandemVmTestLedger.Ganger(9911ul, 60.0);
+    let second = TandemVmTestLedger.Ganger(9912ul, 62.0);
+    let third = TandemVmTestLedger.Ganger(9913ul, 64.0);
+    TandemVmAssert(npcs.VmTestBuries(first), "one of them for the death");
+    TandemVmAssert(IsDefined(GameInstance.FindEntityByID(GetGameInstance(), first.GetEntityID())), "faded, in the world still");
+    TandemVmAssert(!npcs.VmTestBuries(second), "the second lives");
+    TandemVmAssert(!npcs.VmTestBuries(third), "the third too");
+    TandemVmSetInt("a hiding", 0);
+  }
+
   // One already held back for its twin is not the one kept out for a death
   // elsewhere: the one that stands here is.
   public static func TestNotOneHeldBack() -> Void {
@@ -130,4 +160,17 @@ public func VmTestBuries(npc: ref<NPCPuppet>) -> Bool {
   let known = this.Find(npc.GetEntityID());
   this.Buried(npc, npc.GetEntityID(), known, true);
   return ArraySize(this.m_hiddenIds) > out;
+}
+
+// What a body does as it is faded or its brain goes off is the engine's.
+@wrapMethod(TandemVisibility)
+public static func Fade(game: GameInstance, body: ref<GameObject>, visible: Bool, time: Float) -> Void {
+  if TandemVmGetInt("a hiding") == 0 {
+    wrappedMethod(game, body, visible, time);
+  }
+}
+
+@wrapMethod(TandemProxies)
+public static func Pacify(npc: ref<ScriptedPuppet>) -> String {
+  return TandemVmGetInt("a hiding") == 0 ? wrappedMethod(npc) : "";
 }
