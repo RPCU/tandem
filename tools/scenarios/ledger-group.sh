@@ -44,12 +44,10 @@ shot ledger-group-after
 at "${LEDGER_GROUP_AWAY:-drake-ave}"
 pause 15 # settle: the place streams out (no line says when)
 at "$where"
-pause 8 # settle: its people streamed in, and the rounds of the share since
 mark
-cmd ledger group again
-expect 'ledger: (group|no group) ' 5
+# (Its people stream in for some seconds: asked again until they stand there.)
+await_report 40 "ledger: group [0-9a-f]+ .*: $((before - 1)) alive, [01] kept out, [01] dead, 1 death\\(s\\) in the ledger" ledger group again
 note "back: $(since | grep -aoE 'ledger: (group|no group) .*' | tail -1)"
-expect "ledger: group [0-9a-f]+ .*: $((before - 1)) alive, [01] kept out, [01] dead, 1 death\\(s\\) in the ledger" 2
 since | has -aE 'the one killed: ALIVE' && fail "the one killed stands there alive again"
 shot ledger-group-back
 reject 'watchdog: game thread silent'
