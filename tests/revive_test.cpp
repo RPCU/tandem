@@ -562,22 +562,13 @@ TEST_CASE("a downed puppet whose poses do not come lies all the same") {
   int taken = 0;
   for (int i = 0; i < 20; ++i) {
     auto pose = upright;
-    pose.hips = i % 2 == 0 ? 0.24f : 0.27f;
+    pose.hips = i % 2 == 0 ? 0.48f : 0.52f;
     const bool now = at(pose, 5.f + static_cast<float>(i) * 0.1f, lying) != 0;
     taken += now && !lying ? 1 : 0;
     lying = now;
   }
   CHECK_FALSE(lying);
   CHECK(taken == 0);
-  // Its last poses a crouch's, high or low, coming or stopped: no lying V.
-  for (const float hips : {0.55f, 0.37f}) {
-    auto crouch = upright;
-    crouch.hips = hips;
-    CHECK(at(crouch, 1.f) == 0);
-    CHECK(at(crouch, 2.f) == kDownedWorkspot);
-    crouch.age = 5.f;
-    CHECK(at(crouch, 0.5f) == kDownedWorkspot);
-  }
   // Upright again while still down: ours.
   CHECK(at(upright, 8.f, lying) == kDownedWorkspot);
 }

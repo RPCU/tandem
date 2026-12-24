@@ -45,8 +45,6 @@ public class TandemDownBody {
   public let since: Float;
   public let spot: ref<TandemSpot>;
   public let lies: Bool;
-  // When its stream was last paused.
-  public let pausedAt: Float;
 }
 
 public class TandemRevive {
@@ -572,16 +570,9 @@ public class TandemRevive {
   // Their poses would hold the body as they are: paused while it lies in ours.
   private func LiesInOurs(down: ref<TandemDownBody>, lies: Bool) -> Void {
     if Equals(down.lies, lies) {
-      // Paused again once a second: a private scene's or a first-person hold's
-      // end (Story.reds, Poses.reds) lets the same pause go.
-      if lies && this.m_now - down.pausedAt >= 1.0 {
-        down.pausedAt = this.m_now;
-        TandemStory.PausePose(down.player, true);
-      }
       return;
     }
     down.lies = lies;
-    down.pausedAt = this.m_now;
     TandemStory.PausePose(down.player, lies);
     if !lies {
       TandemNative.Log(s"revive: \(this.NameOf(down.player))'s puppet is given back to their poses (life \(TandemNative.RemoteLife(down.player)))");
