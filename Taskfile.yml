@@ -197,7 +197,7 @@ tasks:
       - tools/scripts-test.sh {{.CLI_ARGS | default "TandemVmTestReal"}}
 
   scripts:cost:
-    desc: "What a busy street's tick costs our scripts, counted in redscript-vm, against tests/scripts/cost.tsv (-- write: keep the new counts; -- show: the heaviest functions)"
+    desc: "What a busy street's tick costs our scripts, counted in redscript-vm, against tests/scripts/cost.tsv (-- write: keep the new counts; -- show: the heaviest functions; -- callers: who makes each call)"
     cmds:
       - python3 tools/scripts-cost.py {{.CLI_ARGS}}
 
@@ -216,6 +216,12 @@ tasks:
     cmds:
       - python3 tools/check-kept.py scripts-refs.py
 
+  tools:test:
+    desc: "The test tools' own tests, on folders that answer as games do (tools/try.sh, tools/instance.sh without)"
+    cmds:
+      - tests/tools_try.sh
+      - tests/tools_without_tandem.sh
+
   scenarios:check:
     desc: "Scenarios name mock-player flags, game commands and helpers that exist, and wait for log lines that can be written"
     cmds:
@@ -224,6 +230,9 @@ tasks:
       - python3 tools/check-kept.py scenarios-traps.py
       - python3 tools/check-kept.py record-names.py scenarios
       - python3 tools/scenarios-patterns.py
+      # (warnings only: awaited lines no kept log holds)
+      - tests/tools_scenarios_seen.sh
+      - python3 tools/scenarios-seen.py
       - python3 tools/spots.py
       # (the regression sweep's skip: each scenario's inputs, computed)
       - python3 tools/scenario-inputs.py smoke front >/dev/null
@@ -422,6 +431,7 @@ tasks:
       - task: names:check
       - task: logic:check
       - task: scenarios:check
+      - task: tools:test
       - task: degraded:check
       - task: exceptions:check
       - task: coverage:check

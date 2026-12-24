@@ -3122,6 +3122,14 @@ last point.
   `Popup_Settings`: `pauseGame`, `fullscreen`; final.reds 2.51:362456),
   written natively only. Relaying them all would show guests every
   tutorial of the host's prologue; told apart, a path: rejected.
+- **A fact set does not always show its popup** [2.51-offline]
+  (`tutorials.questphase` of the 2.51 archives, its links walked from the
+  input node, 2026-12-24): of its 11 popups that pause the game 8 are
+  reached; the other 3 (`vehicle_buying`, `police_introduction` twice) are
+  not. `vehicle_buying`'s wait node (47, `vehicles_buying_tutorial >= 1`)
+  has nothing linked to its input; the wait the input does start on that
+  fact (196) leads nowhere. Seen: the fact set in a session, no popup
+  (`time-tutorial`, 2026-12-24).
 - **Seen at run time** [2.5-untested]: a checkpoint in a phase runs
   through `QuestPhaseInstance::ExecuteNode` (§13.15), the quest node hook
   every game installs when `quest_freeze`, `scene_privacy` or

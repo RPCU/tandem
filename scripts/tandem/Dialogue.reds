@@ -505,6 +505,13 @@ public class TandemDialogue {
     }
   }
 
+  // The choice widget draws a hub of ours (a host's hub on a guest, a call's
+  // choices, the test's): the board does not say it, the game takes a hub it
+  // did not make off it a frame later.
+  public func HoldsHub() -> Bool {
+    return this.m_holds;
+  }
+
   // On the tick: again when the widget is a new one (the HUD built again),
   // lost our hub, lacks an option of it (the game spawns one per update) or
   // has another cursor than ours.

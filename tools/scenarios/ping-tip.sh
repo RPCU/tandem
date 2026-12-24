@@ -9,6 +9,7 @@ expect 'puppet [0-9]+: controller handed to the engine' 30
 mark
 cmd coop set ping_tip on
 expect "tips: the ping key's hint shown" 15
+happened "$(since | grep -c 'setting: ping_tip = on' || true)" 'hint owed again to a player beside a partner'
 # To look at: the game's hint bar, the key's own glyph, the text whole.
 shot ping-tip
 expect "tips: the ping key's hint gone" 15

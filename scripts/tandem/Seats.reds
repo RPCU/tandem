@@ -82,8 +82,9 @@ public abstract class TandemSeats {
     // Hidden for want of a seat: seen again (TrySeat hides it again if the
     // new seat is taken too).
     TandemVisibility.Show(game, puppet.player, n"noseat", 0.3);
-    if EntityID.IsDefined(puppet.car) && (owner != puppet.player || !TDBID.IsValid(record)) {
-      // Left parked where it stopped (ProcessLeaving: copies are not deleted).
+    if EntityID.IsDefined(puppet.car) && (owner != puppet.player || !TDBID.IsValid(record) || !TandemSeats.CarOfSeat(puppet, record)) {
+      // (in another of its own, the getting out in between not seen while its
+      // body was built again: SpawnPuppet) Left parked where it stopped (ProcessLeaving: copies are not deleted).
       let parked = new TandemLeaving();
       parked.player = puppet.player;
       parked.car = puppet.car;
@@ -114,6 +115,23 @@ public abstract class TandemSeats {
     }
   }
 
+  // Whether the copy it has is of the vehicle its seat says (one not said yet
+  // counts as such).
+  public static func CarOfSeat(puppet: ref<TandemPuppet>, record: TweakDBID) -> Bool {
+    return !TDBID.IsValid(record) || !TDBID.IsValid(puppet.carRecord) || record == puppet.carRecord;
+  }
+
+  // Its car's copy goes where its player's vehicle is; one of another
+  // vehicle, about to be parked (Reseat), stays where it was left.
+  public static func FollowCar(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, car: ref<GameObject>) -> Void {
+    if TandemSeats.CarOfSeat(puppet, TandemNative.RemoteSeatVehicle(puppet.player)) {
+      TandemVehicles.Follow(system.GetGameInstance(), car, puppet.player);
+      return;
+    }
+    let moves = system.Moves();
+    moves.SettleBody(moves.MoverOf(car.GetEntityID()), car);
+  }
+
   // The body of a car the player drives itself: true when it is the one it
   // took from the street. A vehicle it took from the street is its car: the
   // body we have of it (the real one when we own the area, our proxy
@@ -130,6 +148,7 @@ public abstract class TandemSeats {
   // `first`: from Reseat (the wait starts), else from TrySeat.
   public static func OwnCar(system: ref<TandemSystem>, puppet: ref<TandemPuppet>, record: TweakDBID, body: ref<GameObject>, remotely: Bool, first: Bool) -> Bool {
     let game = system.GetGameInstance();
+    puppet.carRecord = record;
     if IsDefined(system.m_traffic) {
       let taken = system.m_traffic.TakeAdopted(puppet.player);
       if EntityID.IsDefined(taken) && IsDefined(TandemTraffic.Body(game, taken)) {

@@ -38,7 +38,7 @@ expect 'street list: [0-9]+ vehicle\(s\)' 10
 synced
 parked=$(cars "$(since)" | awk -v x="$hx" -v y="$hy" '$1 != "proxy" && ($3 - x) ^ 2 + ($4 - y) ^ 2 < 3600' | grep -c . || true)
 note "$parked car(s) of our world within 60 m of $where"
-[ "$parked" -gt 0 ] || fail "no car of our world within 60 m of $where: nothing to see twice"
+happened "$parked" 'parked cars of our world where the partner comes back'
 pmark
 # (Not waited for: the lists are of its arrival too.)
 pcmd teleport "$(awk -v x="$hx" 'BEGIN { print x + 3 }') $hy $hz $hyaw"

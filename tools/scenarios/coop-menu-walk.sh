@@ -7,12 +7,14 @@ old=$(remote "sed -n 's/^relay *= *//p' '$ini'" | head -1)
 cmd coop set relay "$RELAY"
 expect "setting: relay = $RELAY" 10
 
+pages=0
 # One page of a menu (pause or main): opened, drawn as built, its picture.
 walk() {
   local menu=$1 page=$2
   mark
   cmd coop menu "$page"
   expect "coop: $menu menu page $page:.*\[Back\][[:space:]]*\$" 15
+  pages=$((pages + 1))
   pause 1 # settle: the page drawn (and its panel's next half second) before the one read and the picture
   cmd coop menu shown
   expect "coop: $menu menu shows page $page as built" 10
@@ -132,4 +134,5 @@ reject 'session: starting as join'
 cmd coop set relay "$old"
 expect 'setting: relay = ' 10
 # The popup is open and the menu's choice lasts for the game's run: a fresh one next.
+happened "$pages" 'pages of the co-op menu opened'
 $game stop >/dev/null

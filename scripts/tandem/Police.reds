@@ -1877,18 +1877,45 @@ public final func TandemNotOurs(reason: String) -> Bool {
   if !IsDefined(police) || !police.Answering() {
     return false;
   }
+  return !this.TandemActed();
+}
+
+// Our V did something in the last 10 s: an act that marks it (TandemOwnAct)
+// or damage it dealt. Reads only.
+@addMethod(PreventionSystem)
+public final func TandemActed() -> Bool {
+  let game = this.GetGameInstance();
   let now = EngineTime.ToFloat(GameInstance.GetSimTime(game));
   if this.m_tandemOwnAct && now - this.m_tandemOwnActAt < 10.0 {
-    return false;
+    return true;
   }
   let player = GetPlayer(game);
-  if IsDefined(player) {
-    let dealt = EngineTime.ToFloat(player.GetLastDamageInflictedTime());
-    if dealt > 0.0 && now - dealt < 10.0 {
-      return false;
-    }
+  if !IsDefined(player) {
+    return false;
   }
-  return true;
+  let dealt = EngineTime.ToFloat(player.GetLastDamageInflictedTime());
+  return dealt > 0.0 && now - dealt < 10.0;
+}
+
+// A first star asked by the copy of an officer another game runs, our V
+// having done nothing: that copy's own reaction, not its officer's. (A
+// `Crime` from the officer's game marks our V's act: a witness, a turret. An
+// officer there that turns on our puppet unhit says none: police.md, limits.)
+// Seen: officers of the host's just come into a partner's sight beside a
+// fight, their brains not off yet, took its V as their target for 0.2 s and
+// it got a star (round-1, 2026-12-24). Whether anybody is wanted or not. A
+// copy our V hit is not its own doing (OwnHitAt: a light hit too, as in single
+// player any hit on an officer gives the star).
+@addMethod(PreventionSystem)
+public final func TandemCopysOwn(requester: wref<GameObject>) -> Bool {
+  if NotEquals(this.m_heatStage, EPreventionHeatStage.Heat_0) || !IsDefined(requester) {
+    return false;
+  }
+  if !TandemOwn.IsProxy(this.GetGameInstance(), requester.GetEntityID()) || this.TandemActed() {
+    return false;
+  }
+  let officer = requester as NPCPuppet;
+  return !IsDefined(officer) || TandemPolice.OwnHitAt(officer) <= 0.0;
 }
 
 // The one place the level changes: nothing of another player's chase gets
@@ -1932,6 +1959,10 @@ private final func OnVehicleExplosion() -> Void {
 // star for our V 0.6 s after it was kept off it).
 @wrapMethod(PreventionSystem)
 protected final func OnCombatStartedRequest(request: ref<PreventionCombatStartedRequest>) -> Void {
+  if this.TandemCopysOwn(request.requester) {
+    TandemNative.Log("police: an officer's copy turned on our V by itself: not counted, our V did nothing here");
+    return;
+  }
   if this.TandemNotOurs("EnterCombat") {
     TandemNative.Log(s"police: \(IsDefined(request.requester as SensorDevice) ? "a turret's" : "an officer's") fight not counted against our V: it did nothing, the police here are after another player");
     return;
@@ -2020,10 +2051,14 @@ public final static func CombatStartedRequestToPreventionSystem(context: GameIns
 }
 
 // An NPC that calls the police names "the player": the local V, whoever it
-// saw. When it saw a remote V, that V's game is told instead.
+// saw. When it saw a remote V, that V's game is told instead. A copy's call
+// is its own reaction: the witness's own game makes it.
 @wrapMethod(CallPolice)
 protected func Activate(context: ScriptExecutionContext) -> Void {
   let owner = ScriptExecutionContext.GetOwner(context);
+  if IsDefined(owner) && TandemOwn.IsProxy(owner.GetGame(), owner.GetEntityID()) {
+    return;
+  }
   let police = IsDefined(owner) ? TandemPolice.Of(owner.GetGame()) : null;
   if IsDefined(police) && police.Witnessed(owner) {
     return;
