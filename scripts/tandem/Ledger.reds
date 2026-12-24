@@ -156,12 +156,14 @@ public class TandemLedger {
     // Those who lie here are bodies of deaths of it too: without them, one
     // of three of a gang killed at its corner had a living one beside it
     // kept out for it, gone before our V's eyes once the fight was over (the
-    // block, sim.md, 2026-12-24). Nor one held back already, for its twin.
+    // block, sim.md, 2026-12-24). Nor one held back already, for its twin
+    // (one we kept out that streamed in again is a new body, out again: its
+    // id is in the list of the held back until the next check).
     // Nor one somebody stands in for: that one is this person, dead or alive.
     if npcs.StoodIn(npc as NPCPuppet) {
       return false;
     }
-    if kept + npcs.LyingOf(id) >= TandemRegions.EntryDeaths(id) || npcs.HoldsBack(npc.GetEntityID()) {
+    if kept + npcs.LyingOf(id) >= TandemRegions.EntryDeaths(id) || npcs.HoldsBack(npc.GetEntityID()) && !ArrayContains(this.m_keptOwn, npc.GetEntityID()) {
       return false;
     }
     return by == 1u || !TandemLedger.QuestNpc(npc);

@@ -385,4 +385,15 @@ void Turrets::Set(const proto::Gunner &gunner) {
   else
     m_seats[gunner.vehicle] = gunner;
 }
+bool RidesWithPartner(bool session, bool seated, bool driving, proto::PlayerId driver,
+                      proto::PlayerId owner) {
+  return session && seated && !driving && (driver != 0 || owner != 0);
+}
+
+SeatTarget SeatTargetOf(bool found, bool panel, bool there, float metres, float lost) {
+  if (found)
+    return SeatTarget::AsFound;
+  const bool keep = panel && there && metres <= kSeatHoldMetres && lost <= kSeatHoldSeconds;
+  return keep ? SeatTarget::Keep : SeatTarget::None;
+}
 } // namespace tandem::vehiclecombat

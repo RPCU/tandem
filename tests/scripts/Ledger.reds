@@ -101,6 +101,21 @@ public class TandemVmTestLedger {
     TandemVmAssert(!npcs.VmTestBuries(held), "out already");
     TandemVmAssert(npcs.VmTestBuries(stands), "the one that stands here");
   }
+
+  // One kept out that streamed out and in again under its id before the
+  // checks forgot it is a new body: kept out again.
+  public static func TestKeptOutStreamedInAgain() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    let first = TandemVmTestLedger.Ganger(9901ul, 5.0);
+    TandemVmSetInt("deaths", 1);
+    TandemVmAssert(npcs.VmTestBuries(first), "kept out");
+    TandemVmAssert(!npcs.VmTestBuries(first), "the same body once");
+    TandemVmRemove(first);
+    let again = TandemVmTestLedger.Ganger(9901ul, 5.0);
+    TandemVmSetStr("log", "");
+    npcs.VmTestBuries(again);
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "our copy is kept out of our world"), "the new body kept out");
+  }
 }
 
 @addMethod(TandemNpcs)
