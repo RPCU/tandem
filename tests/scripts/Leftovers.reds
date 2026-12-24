@@ -71,6 +71,10 @@ public abstract class VmStubsLeftovers {
     return true;
   }
 
+  public static func TandemWheels_ForgetDisposals() -> Void {
+    TandemVmSetStr("leaving", "");
+  }
+
   public static func TandemWheels_BodyLeaving(id: EntityID) -> Bool {
     let leaving = TandemVmGetStr("leaving");
     return StrLen(leaving) > 0 && Equals(leaving, EntityID.ToDebugStringDecimal(id));
@@ -206,4 +210,35 @@ public class TandemVmTestLeftovers {
     TandemVmEqualInt(TandemEntities.AskFade(npc), 1, "faded while it waits");
     TandemVmEqualInt(TandemEntities.AskFade(null), 0, "gone meanwhile: nothing");
   }
+
+  // Our V's world goes: what the session's end hands over then is forgotten
+  // with it, not held past its world.
+  public static func TestNothingWaitsPastItsWorld() -> Void {
+    VmScene.Reset();
+    let npc = VmScene.Npc(8807ul, t"Character.Test", new Vector4(0.0, -20.0, 0.0, 1.0));
+    let system = new VmLeavingSystem();
+    TandemVmSet("system:TandemSystem", system);
+    system.vmBody = npc.GetEntityID();
+    TandemVmSetInt("sceneBusy", 1);
+    system.VmDetach();
+    TandemVmEqualInt(TandemVmGetInt("bodiesGated"), 1, "the session's end handed its body over");
+    TandemVmEqualInt(TandemWheels.BodiesLeaving(), 0, "forgotten with its world");
+  }
+}
+
+// A system whose session's end deletes one body.
+public class VmLeavingSystem extends TandemSystem {
+  public let vmBody: EntityID;
+
+  private func EndSession(worldStays: Bool) -> Void {
+    TandemEntities.Delete(this.vmBody);
+  }
+
+  private func EndRecording() -> Void {}
+}
+
+@addMethod(TandemSystem)
+public func VmDetach() -> Void {
+  this.m_inGame = true;
+  this.OnPlayerDetach(null);
 }

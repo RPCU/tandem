@@ -1437,6 +1437,11 @@ private final func InvulnerabilityCheck(hitEvent: ref<gameHitEvent>, cache: ref<
 @wrapMethod(DamageSystem)
 private final func ProcessPipeline(hitEvent: ref<gameHitEvent>, cache: ref<CacheData>) {
   let game = GetGameInstance();
+  // A body of ours on its way out (TandemEntities.Delete): nobody's any
+  // more, no hit on it is dealt or paid.
+  if IsDefined(hitEvent.target) && TandemWheels.BodyLeaving(hitEvent.target.GetEntityID()) {
+    return;
+  }
   if TandemCombat.DecidedElsewhere(game, hitEvent) {
     return;
   }

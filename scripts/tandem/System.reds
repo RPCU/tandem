@@ -712,6 +712,8 @@ public class TandemSystem extends ScriptableSystem {
     }
     TandemNative.Log("left the game");
     this.EndSession(false);
+    // The bodies it just handed over go with their world as well.
+    TandemWheels.ForgetDisposals();
   }
 
   // Out of the session, its puppets, proxies and borrowed state with it.
@@ -4305,7 +4307,7 @@ public class TandemSystem extends ScriptableSystem {
       if !entities.IsManaged(deleting.id) {
         TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(deleting.id)) never came (no stub)");
       } else if entities.IsSpawned(deleting.id) && TandemEntities.DeleteGated(deleting.id) {
-        TandemNative.LogDebug(s"entities: vehicle \(EntityID.ToDebugString(deleting.id)) handed to the gated deletion \(now - deleting.since) s after it was asked");
+        TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(deleting.id)) handed to the gated deletion \(now - deleting.since) s after it was asked");
       } else if (entities.IsSpawned(deleting.id) && !TandemWheels.TeleportPending(deleting.id) && !TandemEntities.GateFull(deleting.id)) || (!entities.IsSpawned(deleting.id) && now - deleting.since > TandemEntities.WaitLimit()) {
         TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(deleting.id)) deleted \(now - deleting.since) s after it was asked");
         entities.DeleteEntity(deleting.id);
