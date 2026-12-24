@@ -494,7 +494,8 @@ public class TandemPartyHud {
   // (test) One of the game's own widgets: "NAME hidden", or "NAME shown LEFT
   // TOP RIGHT BOTTOM", its corners as the widget itself places them.
   public static func GameWidget(name: String, widget: wref<inkWidget>) -> String {
-    if !IsDefined(widget) || !widget.IsVisible() {
+    // (Faded out is hidden too: the call's portrait goes by its opacity.)
+    if !IsDefined(widget) || !widget.IsVisible() || widget.GetOpacity() <= 0.0 {
       return name + " hidden";
     }
     let from = WidgetUtils.LocalToGlobal(widget, Vector2(0.0, 0.0));
