@@ -276,7 +276,11 @@ private:
   std::uint64_t CrossingUs() const;
   // ...and an NPC's: its old owner's word may cross the host's move of it
   // (an heir named as its world was rebuilt: it says its NPCs went).
-  std::map<proto::NpcId, std::pair<proto::PlayerId, std::uint64_t>> m_npcWas;
+  // (Each game that ran it, as a vehicle's: it can change hands twice within
+  // a link's delay too.)
+  std::map<proto::NpcId, std::map<proto::PlayerId, std::uint64_t>> m_npcWas;
+  // Whether `player` stopped running `npc` less than `withinUs` ago.
+  bool NpcRanBy(proto::NpcId npc, proto::PlayerId player, std::uint64_t withinUs) const;
   // A guest's: the NPCs it gave away, and to whom, until the host names the
   // new owner (a request again means our state was lost: it is asked again).
   std::map<proto::NpcId, proto::PlayerId> m_gaveAway;

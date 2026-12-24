@@ -147,10 +147,11 @@ TEST_CASE("referee: a guest may not say what is the host's") {
   // ...until the host gives it to another.
   referee.Sent(0, proto::NpcOwner{.npc = ours, .owner = 3}, kSecond);
   referee.Received(3, proto::NpcHealth{.npc = ours, .health = 0.4f}, kSecond);
-  // (Its old owner's word may cross a move it never gave, for 3 s.)
+  // (Its old owner's word may cross a move it never gave, as long as its
+  // resends take: Referee::CrossingUs, 5 s.)
   referee.Received(2, proto::NpcHealth{.npc = ours, .health = 0.3f}, kSecond + 500'000);
   CHECK(Rules(referee).empty());
-  referee.Received(2, proto::NpcHealth{.npc = ours, .health = 0.3f}, 5 * kSecond);
+  referee.Received(2, proto::NpcHealth{.npc = ours, .health = 0.3f}, 7 * kSecond);
   CHECK(Rules(referee) == std::vector<std::string>{"authority.not-owner"});
   // ...nor speak for another player.
   referee.Received(2, proto::PlayerState{.player = 3, .seq = 1}, kSecond);
@@ -250,6 +251,35 @@ TEST_CASE("referee: a request for an NPC crosses our refusal of it") {
   // Long after, the host's NPC is the host's.
   guest.Received(1, proto::NpcStrike{.npc = npc, .damage = 1.f}, 9 * kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
+}
+
+TEST_CASE("referee: an NPC that changed hands twice in a moment: each old owner's word crosses") {
+  // sim-fuzz --players 4, seed 7021: the worlds of players 2 and 3 rebuilt one
+  // after the other, player 2's NPC inherited by 3, then by 4; player 2's
+  // word on a quickhack of it, sent before it heard of either, came after.
+  auto host = Host();
+  const proto::NpcId npc = regions::MakeNpcId(2, 11);
+  const auto inherits = [&](proto::PlayerId from, proto::PlayerId to, std::uint64_t atUs) {
+    host.Sent(0, proto::NpcOwner{.npc = npc, .owner = to}, atUs);
+    host.Sent(to,
+              proto::NpcHandoverState{
+                  .npc = npc, .from = from, .to = to, .flags = proto::kHandoverInherited},
+              atUs);
+  };
+  host.Received(2, proto::NpcSpawn{.npc = npc, .record = 1}, kSecond);
+  inherits(2, 3, 2 * kSecond);
+  inherits(3, 4, 2 * kSecond + 140'000);
+  host.Received(2, proto::NpcHackState{.npc = npc}, 2 * kSecond + 145'000);
+  host.Received(3, proto::NpcGone{.npc = npc, .reason = proto::kGoneAway}, 2 * kSecond + 146'000);
+  CHECK(Rules(host).empty());
+  SUBCASE("long after, it is player 4's alone") {
+    host.Received(2, proto::NpcHackState{.npc = npc}, 60 * kSecond);
+    CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
+  }
+  SUBCASE("a game that never ran it, in that very moment") {
+    host.Received(5, proto::NpcHackState{.npc = npc}, 2 * kSecond + 147'000);
+    CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
+  }
 }
 
 TEST_CASE("referee: a give answered twice moves nothing the second time") {
