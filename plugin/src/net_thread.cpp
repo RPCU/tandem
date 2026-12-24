@@ -983,11 +983,13 @@ struct NetThread::Impl {
                 runtime.PushNpcEvent({NpcEvent::Kind::Spawn, e.spawn, 0});
               } else if constexpr (std::is_same_v<E, events::HostNpcGone>) {
                 shared = true;
-                runtime.PushNpcEvent({.kind = NpcEvent::Kind::Gone,
-                                      .spawn = {.npc = e.gone.npc},
-                                      .reason = e.gone.reason,
-                                      .player = e.gone.killer,
-                                      .flags = e.gone.flags});
+                runtime.PushNpcEvent(
+                    {.kind = NpcEvent::Kind::Gone,
+                     .spawn = {.npc = e.gone.npc},
+                     .reason = e.gone.reason,
+                     .player = e.gone.killer,
+                     // (128: a body shown again, HostNpcGone::retold)
+                     .flags = static_cast<std::uint8_t>(e.gone.flags | (e.retold ? 128 : 0))});
                 runtime.ForgetRemote(kNpcPuppetBase + e.gone.npc);
               } else if constexpr (std::is_same_v<E, events::HostNpcHealth>) {
                 runtime.PushNpcEvent({.kind = NpcEvent::Kind::Health,
