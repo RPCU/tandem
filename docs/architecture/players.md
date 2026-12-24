@@ -166,7 +166,7 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   feet, not 2 m. A registration the game drops (its request queue full, a
   save loading with many mods: research `ui.md` §13.461) is asked again as
   the quest pins are (`story::PinLost`: `marker: player N's was dropped by
-  the game`), and one taken back that came all the same is taken off again
+the game`), and one taken back that came all the same is taken off again
   for 30 s (`TakeOff`).
   **One distance on every display** (`TandemMarkers.DistanceTo`,
   2026-11-28): the world label, the off-screen arrow's and the party
