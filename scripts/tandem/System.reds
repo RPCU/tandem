@@ -3308,6 +3308,9 @@ public class TandemSystem extends ScriptableSystem {
     let game = this.GetGameInstance();
     // An arrival's hide belonged to the old body (its fade-in time with it).
     TandemVisibility.Show(game, player, n"arrival", 0.0);
+    // So did its wait for a pose of the seat (TandemSeats.HideLate): the new
+    // body has none, and nothing else would show it.
+    TandemVisibility.Show(game, player, n"latepose", 0.0);
     let local = GetPlayer(game);
     if !IsDefined(local) {
       return;

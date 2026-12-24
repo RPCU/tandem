@@ -249,6 +249,42 @@ public class TandemVmTestSeats {
     TandemSeats.LatePose(system, puppet);
     TandemVmEqualStr(system.vmVisibility.vmLog[3], "-2 latepose", "20 s: shown whatever happens");
   }
+
+  // Hidden for its pose of the seat, and in the middle of it: its body built
+  // again (a stand-in, a respawn), its player out of the car, dead there
+  // (it stays seated, its game says no pose). Never hidden for good.
+  public static func TestHiddenLateThenBuiltAgainOutOrDead() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    system.Visibility();
+    VmMounting.Register();
+    let body = VmScene.Npc(7300ul, t"Character.Puppet", new Vector4(3.0, 5.0, 0.0, 1.0));
+    let far = VmScene.Car(9300ul, t"Vehicle.Car", new Vector4(233.0, 5.0, 0.0, 1.0));
+    TandemVmSetInt("posed", 5000000);
+    TandemVmSetTime(100.0);
+    let puppet = TandemVmTestSeats.Driver(false);
+    TandemSeats.HideLate(system, puppet, body, far);
+    // (No V of ours in this scene: SpawnPuppet stops once the old body went.)
+    system.VmSpawn(2u);
+    TandemVmAssert(ArrayContains(system.vmVisibility.vmLog, "-2 latepose"), "built again: the new body is shown");
+    ArrayClear(system.vmVisibility.vmLog);
+    puppet = TandemVmTestSeats.Driver(false);
+    TandemSeats.HideLate(system, puppet, body, far);
+    TandemSeats.Reseat(system, puppet);
+    TandemVmAssert(ArrayContains(system.vmVisibility.vmLog, "-2 latepose"), "out of the car: shown");
+    TandemVmAssert(puppet.latePoseAt == 0.0, "waited for no more");
+    ArrayClear(system.vmVisibility.vmLog);
+    puppet = TandemVmTestSeats.Driver(false);
+    TandemSeats.HideLate(system, puppet, body, far);
+    TandemVmSetTime(121.0);
+    TandemSeats.LatePose(system, puppet);
+    TandemVmAssert(ArrayContains(system.vmVisibility.vmLog, "-2 latepose"), "dead in its seat, no pose: shown after 20 s");
+  }
+}
+
+@addMethod(TandemSystem)
+public func VmSpawn(player: Uint32) -> Void {
+  this.SpawnPuppet(player, "Rook", 2);
 }
 
 // core/src/puppet_rules.cpp SeatPoseLate (kSeatPoseUs, kSeatPoseWait).
