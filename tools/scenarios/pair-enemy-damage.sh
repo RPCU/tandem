@@ -51,7 +51,8 @@ twice() {
     for (i = 1; i <= NF; i++) if ($i == "->") { n++; if ($(i-1) > 0 && ($(i+1) / $(i-1) < 1.99 || $(i+1) / $(i-1) > 2.01)) bad++ }
   } END { exit !(n > 0 && bad == 0) }'
 }
-happened "$(($(since | grep -c 'hit taken: our V' || true) + $(psince | grep -c 'combat: npc hit applied to our V' || true)))" 'enemy hits on the two Vs at x2'
+happened "$(since | grep -c 'hit taken: our V' || true)" 'enemy hits on the host'"'"'s V at x2'
+happened "$(psince | grep -c 'combat: npc hit applied to our V' || true)" 'enemy hits on the guest'"'"'s V at x2'
 since | twice || fail "a hit on the host's V was not multiplied by two, once"
 psince | twice || fail "a hit on the guest's V was not multiplied by two, once"
 # ---- its grenade, which names no weapon: on the host's V, then sent to the guest's ----
