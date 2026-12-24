@@ -252,6 +252,11 @@ public func VmTestTaken(npc: Uint32) -> Void {
 }
 
 @addMethod(TandemNpcs)
+public func VmTestBeaten(npc: Uint32) -> Void {
+  this.FindProxy(npc).defeated = true;
+}
+
+@addMethod(TandemNpcs)
 public func VmTestReady(npc: Uint32) -> Void {
   this.FindProxy(npc).ready = true;
 }
@@ -463,6 +468,29 @@ public class TandemVmTestRiders {
     npcs.VmTestTaken(2u);
     TandemVmAssert(npcs.VmTestRuns(2u), "ours to run");
     TandemVmAssert(!TandemVmTestRiders.Away(2u), "and seen");
+    TandemVmTestRiders.Done();
+  }
+
+  // Its owner's lies beaten in its seat (a crash) while it waits: still said
+  // to sit, it waits unseen as any other (four stood by their cars, up to 7 s,
+  // pair-riders-seated 2026-12-24); out of its car there, it is seen.
+  public static func TestBeatenInItsSeatWaitsUnseen() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    npcs.VmTestSeats(100.0);
+    npcs.VmTestBeaten(2u);
+    npcs.VmTestSeats(101.0);
+    npcs.VmTestSeats(101.5);
+    TandemVmAssert(TandemVmTestRiders.Away(2u), "still waits unseen");
+    npcs.VmTestSeats(102.0);
+    npcs.VmTestSeats(102.4);
+    TandemVmAssert(npcs.VmTestSeatedIn(2u) && !TandemVmTestRiders.Away(2u), "seen in its seat");
+    TandemVmTestRiders.Done();
+    npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    npcs.VmTestSeats(100.0);
+    npcs.VmTestBeaten(2u);
+    npcs.VmTestSeatEvent(2u, 0u, n"None");
+    npcs.VmTestSeats(100.5);
+    TandemVmAssert(!TandemVmTestRiders.Away(2u), "thrown out there: seen on the ground");
     TandemVmTestRiders.Done();
   }
 

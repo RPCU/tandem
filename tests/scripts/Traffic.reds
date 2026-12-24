@@ -1381,6 +1381,35 @@ public class TandemVmTestTraffic {
     TandemVmAssert(theirs.body == EntityID.FromHash(8842ul), "theirs keeps its body");
   }
 
+  // Where another game runs our area, our parked car at the place of one of
+  // its cars is that car's body; one of our traffic's, passing there with our
+  // own driver at its wheel, is not (its rider never had a seat there: 20 s,
+  // then seen standing, pair-riders-seated 2026-12-24).
+  public static func TestAPassingCarIsNoPair() -> Void {
+    TandemVmAssert(TandemVmTestTraffic.PairsWithTheirs(false), "parked there: one car");
+    TandemVmAssert(!TandemVmTestTraffic.PairsWithTheirs(true), "driving by: another car");
+  }
+
+  private static func PairsWithTheirs(laned: Bool) -> Bool {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    TandemVmSetInt("notOurArea", 1);
+    let ours = VmTraffic.Ours(9u, 8861ul, new Vector4(21.0, 0.0, 0.0, 1.0));
+    let body = GameInstance.FindEntityByID(GetGameInstance(), ours.body) as VmCar;
+    body.vmCrowd = laned;
+    let theirs = VmTraffic.Car(5u, VmScene.Car(8862ul, t"Vehicle.Test", new Vector4(20.0, 0.0, 0.0, 1.0)), 32, 1.0);
+    theirs.record = t"Vehicle.Test";
+    theirs.x = 20.0;
+    traffic.VmTestAdd(ours);
+    traffic.VmTestAdd(theirs);
+    traffic.VmTestShare(system);
+    TandemVmSetInt("notOurArea", 0);
+    return theirs.body == EntityID.FromHash(8861ul);
+  }
+
   // Each game runs its own area and shares its own copy of one spot's car:
   // the higher id gives way after 2 s, its body the other's from then on; the
   // lower keeps its own, and so does one a player got into.

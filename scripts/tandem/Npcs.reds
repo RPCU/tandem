@@ -4516,11 +4516,11 @@ public class TandemNpcs {
     }
   }
 
-  // One in a fight (it may shoot from its car), beaten, knocked out, or acting in a scene
+  // One in a fight (it may shoot from its car), knocked out, or acting in a scene
   // here or in a conversation we listen in on is seen, seated or not.
   private func MustBeSeen(proxy: ref<TandemNpcProxy>) -> Bool {
     let scenes = GameInstance.GetSceneSystem(this.m_game).GetScriptInterface();
-    return proxy.down || proxy.defeated || this.m_anims.Fights(proxy.npc) || this.OwnerTalks(proxy.npc) || (IsDefined(scenes) && scenes.IsEntityInScene(proxy.id));
+    return proxy.down || this.m_anims.Fights(proxy.npc) || this.OwnerTalks(proxy.npc) || (IsDefined(scenes) && scenes.IsEntityInScene(proxy.id));
   }
 
   private func ShowOnFoot(proxy: ref<TandemNpcProxy>, npc: ref<GameObject>) -> Void {
