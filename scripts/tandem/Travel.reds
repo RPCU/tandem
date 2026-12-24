@@ -144,6 +144,8 @@ public class TandemTravel {
   // This arrival is a join's far hop in a session we are in (HiddenJoin), not
   // the session's own.
   private let m_regrouping: Bool;
+  // The trip under way: the story took the host away, and us with it.
+  private let m_tripAlong: Bool;
   // The arrival lands in the host's moment only its view shows: the curtain
   // over the loading screen's end until our watch begins (story::Arrival).
   private let m_arriveWatch: Bool;
@@ -575,6 +577,15 @@ public class TandemTravel {
     }
   }
 
+  // Where the story took the host, and us with it: a loading screen nobody
+  // asked for says why once it is over.
+  private func SayAlong(host: Uint32) -> Void {
+    if this.m_tripAlong {
+      this.m_tripAlong = false;
+      this.Notice("Travel-Along", 5.0, this.NameOf(host));
+    }
+  }
+
   // ---- taken along (a guest beside the host when a quest moves it) ----
 
   // Our V beside the host's (grouped, within the moment's 40 m): if a
@@ -798,6 +809,7 @@ public class TandemTravel {
       } else {
         this.Hop(player);
       }
+      this.SayAlong(player);
       return;
     }
     if this.m_you == 0u && !this.m_recording {
@@ -1027,6 +1039,7 @@ public class TandemTravel {
     }
     this.m_joinAt = at;
     this.m_joinYaw = yaw;
+    this.m_tripAlong = along;
     // (A join that waited for a screen answered as it began to wait.)
     if !this.m_joinAnswered {
       TandemNative.SendRegroupAnswer(player, offer, true);
