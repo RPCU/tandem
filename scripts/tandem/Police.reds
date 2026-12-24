@@ -1898,8 +1898,9 @@ public final func TandemActed() -> Bool {
 }
 
 // A first star asked by the copy of an officer another game runs, our V
-// having done nothing: that copy's own reaction, not its officer's. The game
-// that runs an NPC says whom it fights (`Crime`, which marks our V's act).
+// having done nothing: that copy's own reaction, not its officer's. (A
+// `Crime` from the officer's game marks our V's act: a witness, a turret. An
+// officer there that turns on our puppet unhit says none: police.md, limits.)
 // Seen: officers of the host's just come into a partner's sight beside a
 // fight, their brains not off yet, took its V as their target for 0.2 s and
 // it got a star (round-1, 2026-12-24). Whether anybody is wanted or not. A
@@ -1959,7 +1960,7 @@ private final func OnVehicleExplosion() -> Void {
 @wrapMethod(PreventionSystem)
 protected final func OnCombatStartedRequest(request: ref<PreventionCombatStartedRequest>) -> Void {
   if this.TandemCopysOwn(request.requester) {
-    TandemNative.Log("police: an officer's copy turned on our V by itself: not counted, the game that runs it says whom it fights");
+    TandemNative.Log("police: an officer's copy turned on our V by itself: not counted, our V did nothing here");
     return;
   }
   if this.TandemNotOurs("EnterCombat") {

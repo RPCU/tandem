@@ -482,6 +482,10 @@ public class TandemAnger {
   }
 }
 
+// A copy whose own turn was refused, said (the hook below).
+@addField(ScriptedPuppet)
+public let m_tandemOwnTurnSaid: Bool;
+
 // An NPC turned on `target` by what it saw, heard or felt of it: the game's
 // own way for every deed (a quest's commands set the attitude themselves).
 // job thread safe: reads the two attitudes, our proxies (TandemOwn.IsProxy)
@@ -494,6 +498,11 @@ public final static func TryChangingAttitudeToHostile(owner: ref<ScriptedPuppet>
   let theirs = IsDefined(target) ? target.GetAttitudeAgent() : null;
   let neutral = TandemNative.IsStarted() && IsDefined(mine) && IsDefined(theirs) && Equals(mine.GetAttitudeTowards(theirs), EAIAttitude.AIA_Neutral);
   if neutral && TandemAnger.CopysOwn(owner, target) {
+    // Said once a body (its own flag, a scalar): a behaviour asks again and again.
+    if !owner.m_tandemOwnTurnSaid {
+      owner.m_tandemOwnTurnSaid = true;
+      TandemNative.LogDebug(s"anger: a copy turned on \(target.IsPlayer() ? "our V" : "another") by itself, refused: \(TandemNames.Of(owner.GetRecordID()))");
+    }
     return false;
   }
   let result = wrappedMethod(owner, target);

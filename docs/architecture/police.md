@@ -75,6 +75,11 @@ not players. So:
   "combat started" counts only when our V did something in the last 10 s (its
   own hit, or a `Crime` from the owner: `PreventionSystem.TandemCopysOwn`), a
   copy's call to the police never (`CallPolice`): its own game makes it.
+- **Known limits** (read in the code). An owner's officer that turns on a
+  partner's puppet nobody hit (a weapon drawn, trespass) tells nobody: no
+  star, where single player gives one. A witness our game runs in an area
+  another game owns: `Witnessed` answers no, and vanilla blames our own V for
+  what a partner did.
 
 `Crime` has kinds for damage and a kill as well: unused today (the
 offender's game sees its own hits), kept for the cases found in game where
