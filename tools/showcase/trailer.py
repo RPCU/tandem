@@ -58,6 +58,10 @@ class Shot:
         self.full = False  # (reel) the whole 9:16 screen, not the panel
         self.covers = []  # (x, y, w, h, text): HUD text under a plate, clip pixels
         self.start = 0.0
+        self.zoom = None  # (x, y, factor): a part of the clip, enlarged (a sign to keep out)
+        self.over = ""  # (shot, film) the title's line laid over its first 2.3 s
+        self.noplate = False  # (shot) the quest text left bare: a player stands in front of it
+        self.dissolve = 0.0  # (shot) seconds the previous shot's clip runs on under it
 
     def pieces(self):
         """(output start in the shot, output length, factor) pieces."""
@@ -76,7 +80,8 @@ class Shot:
         return sum(length * factor for _, length, factor in self.pieces())
 
 
-OPTIONS = ("speed", "flash", "dip", "low", "gamma", "music", "game", "caption", "label", "frame", "center", "full", "cover")
+OPTIONS = ("speed", "flash", "dip", "low", "gamma", "music", "game", "caption", "label", "frame", "center", "full", "cover",
+           "dissolve", "noplate", "over", "zoom")
 
 
 def read_timeline(path):
@@ -134,6 +139,15 @@ def read_timeline(path):
                     shot.frames = [int(rest.pop(0)), int(rest.pop(0))]
                 elif option == "center":
                     shot.center = int(rest.pop(0))
+                elif option == "zoom":  # zoom X Y F: from clip pixel X, Y, F times
+                    shot.zoom = (int(rest[0]), int(rest[1]), float(rest[2]))
+                    rest = rest[3:]
+                elif option == "over":
+                    shot.over = rest.pop(0)
+                elif option == "noplate":
+                    shot.noplate = True
+                elif option == "dissolve":  # dissolve D: from the previous shot's clip, running on
+                    shot.dissolve = float(rest.pop(0))
                 elif option == "full":
                     shot.full = True
                 elif option == "cover":  # cover X Y W H "TEXT": a HUD sign under a plate
@@ -378,7 +392,7 @@ def placeholders(shots, directory):
         run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *video, *audio,
              "-filter_complex", graph, "-map", "[v]", "-map", "[a]",
              "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", str(FPS),
-             "-c:a", "flac", "-t", f"{length:.2f}", path])
+             "-threads", os.environ.get("SHOWCASE_THREADS", "4"), "-c:a", "flac", "-t", f"{length:.2f}", path])
 
 
 # -------------------------------------------------------------------- edit
@@ -448,6 +462,15 @@ def edit(shots, settings, total, clips, stand_ins, out):
                         f":fontsize={min(38, h - 20)}:fontcolor=white")
         return out
 
+    def zoom(shot):
+        """zoom X Y F: the part of the clip from (X, Y), 1/F of its size,
+        enlarged to the whole picture (after the plates, in clip pixels)."""
+        if not shot.zoom:
+            return ""
+        x, y, f = shot.zoom
+        cw, ch = round(W / f / 2) * 2, round(H / f / 2) * 2
+        return f",crop={cw}:{ch}:{min(x, W - cw)}:{min(y, H - ch)},scale={W}:{H}"
+
     def pieces(index, start, shot, tag):
         """The clip's video and sound for the shot, piece by piece."""
         v_parts, a_parts, src = [], [], start
@@ -469,7 +492,7 @@ def edit(shots, settings, total, clips, stand_ins, out):
             v = f"{tag}v{k}"
             filters.append(f"[{index}:v]trim=start={src:.4f}:duration={span:.4f},setpts=(PTS-STARTPTS)/{factor},fps={FPS},"
                            f"tpad=stop_mode=clone:stop_duration={length:.4f},trim=duration={length:.4f},"
-                           f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1{'' if shot.kind == 'split' and shot.frames[0] is not None else plate(path)}{covers(shot)}[{v}]")
+                           f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1{'' if shot.noplate or (shot.kind == 'split' and shot.frames[0] is not None) else plate(path)}{covers(shot)}{zoom(shot)}[{v}]")
             a = f"{tag}a{k}"
             if factor >= 1.0:
                 tempo = ",".join(["atempo=2.0"] * int(math.log(factor, 2)) + [f"atempo={factor / 2 ** int(math.log(factor, 2)):.4f}"])
@@ -485,6 +508,22 @@ def edit(shots, settings, total, clips, stand_ins, out):
         filters.append("".join(v_parts) + f"concat=n={len(v_parts)}:v=1:a=0[{tag}v]")
         filters.append("".join(a_parts) + f"concat=n={len(a_parts)}:v=0:a=1[{tag}a]")
         return f"[{tag}v]", f"[{tag}a]"
+
+    def single(n_shot, shot, tag):
+        """A single shot's video and sound; with dissolve D, the previous
+        shot's clip runs on from where that shot left it and fades through
+        black into this one over D s (a time jump said as one, not a glitch
+        or a faster action)."""
+        v, a = pieces(add_input(source(shot.clips[0])), shot.ins[0], shot, tag)
+        if shot.dissolve <= 0 or n_shot == 0 or shots[n_shot - 1].kind != "shot":
+            return v, a
+        prev = shots[n_shot - 1]
+        tail = Shot("shot", prev.clips, prev.ins, shot.dissolve)
+        tail.covers = prev.covers
+        tv, ta = pieces(add_input(source(prev.clips[0])), prev.ins[0] + prev.source_length(), tail, f"{tag}t")
+        filters.append(f"{ta}anullsink")
+        filters.append(f"{tv}{v}xfade=transition=fadeblack:duration={shot.dissolve:.3f}:offset=0[{tag}x]")
+        return f"[{tag}x]", a
 
     def caption(shot, chain):
         if not shot.caption:
@@ -533,6 +572,17 @@ def edit(shots, settings, total, clips, stand_ins, out):
         chain += f",drawbox=x={REEL_MID - 70}:y={band[1] - 14}:w=140:h=6:color={ACCENT}@0.95:t=fill"
         return chain
 
+    def backdrop(v, centre, tag):
+        """The phone screen around a panel: the same picture, blurred and
+        darkened (no black half screen). Returns the picture to use and
+        the backdrop's label."""
+        filters.append(f"{v}split[{tag}u][{tag}k]")
+        small = round(W * RH / H / 8) * 2  # the 9:16 fill at a quarter size, blurred there
+        left = max(0, min(small - RW // 4, round(centre * RH / H / 4) - RW // 8))
+        filters.append(f"[{tag}k]scale={small}:{RH // 4},crop={RW // 4}:{RH // 4}:{left}:0,boxblur=10:2,"
+                       f"scale={RW}:{RH},eq=brightness=-0.1:saturation=0.85,setsar=1[{tag}bg]")
+        return f"[{tag}u]", f"[{tag}bg]"
+
     for n_shot, shot in enumerate(shots):
         tag = f"s{n_shot}"
         if reel:
@@ -555,35 +605,39 @@ def edit(shots, settings, total, clips, stand_ins, out):
                 # clip's whole width, a band trimmed off its top and bottom.
                 halves, sounds = [], []
                 lift = f"eq=gamma={shot.gamma:.2f}," if shot.gamma != 1.0 else ""
+                # A framed half (a menu's rows) is taller: down to the
+                # bottom band the app covers, no empty third under it.
+                half = REEL_HALF if shot.frames[0] is None else 580
                 for side, (clip, start) in enumerate(zip(shot.clips, shot.ins)):
                     v, a = pieces(add_input(source(clip)), start, shot, f"{tag}h{side}")
+                    if side == 0:
+                        v, back = backdrop(v, W // 2 if shot.frames[0] is None else shot.frames[0] + W // 4, tag)
                     if shot.frames[side] is None:
                         fit = f"scale={RW}:-2,crop={RW}:{REEL_HALF}"
                     else:
                         # frame X: a part of the screen (a menu's table)
-                        # 1.5 times its size, from x X, a band from y 110.
+                        # 1.5 times its size, from x X, a band from y 100.
                         cw = round(RW / 1.5)
-                        ch = round(cw * REEL_HALF / RW)
+                        ch = round(cw * half / RW)
                         x = max(0, min(W - cw, shot.frames[side]))
-                        fit = f"crop={cw}:{ch}:{x}:110,scale={RW}:{REEL_HALF}"
+                        fit = f"crop={cw}:{ch}:{x}:100,scale={RW}:{half}"
                     filters.append(f"{v}{fit},{lift}{GRADE}[{tag}c{side}]")
                     halves.append(f"[{tag}c{side}]")
                     sounds.append(a)
-                chain = (f"color=c={bg}:s={RW}x{RH}:r={FPS}:d={shot.length}[{tag}bg];"
-                         f"[{tag}bg]{halves[0]}overlay=0:{REEL_PANEL_Y}[{tag}b1];"
-                         f"[{tag}b1]{halves[1]}overlay=0:{REEL_PANEL_Y + REEL_HALF + REEL_SEAM}")
+                chain = (f"{back}{halves[0]}overlay=0:{REEL_PANEL_Y}[{tag}b1];"
+                         f"[{tag}b1]{halves[1]}overlay=0:{REEL_PANEL_Y + half + REEL_SEAM}")
                 if shot.dip:
                     chain += ",fade=in:st=0:d=0.25"
                 for side, label in enumerate(shot.labels):
                     # Over the plate's place (the quest text, top right of
                     # each half), its own small text hidden; the box's right
                     # end under the app's buttons, no text there.
-                    top = REEL_PANEL_Y + side * (REEL_HALF + REEL_SEAM) + 132
+                    top = REEL_PANEL_Y + side * (half + REEL_SEAM) + 132
                     left = 800
                     if shot.frames[side] is not None:
                         # A framed half has no quest text: the name low
                         # left, on the table's empty grid.
-                        top = REEL_PANEL_Y + side * (REEL_HALF + REEL_SEAM) + REEL_HALF - 92 - 8
+                        top = REEL_PANEL_Y + side * (half + REEL_SEAM) + half - 92 - 8
                         left = 40
                     chain += "," + (f"drawbox=x={left}:y={top}:w=220:h=92:color=0x07090c@0.92:t=fill,"
                                     f"drawbox=x={left}:y={top + 88}:w=220:h=4:color={ACCENT}@0.95:t=fill,"
@@ -592,7 +646,7 @@ def edit(shots, settings, total, clips, stand_ins, out):
                 filters.append(reel_caption(shot, chain) + f",format=yuv420p,setsar=1[{tag}v]")
                 filters.append(f"{sounds[0]}{sounds[1]}amix=inputs=2:weights='1 0.5':normalize=0[{tag}a]")
             else:
-                v, a = pieces(add_input(source(shot.clips[0])), shot.ins[0], shot, tag)
+                v, a = single(n_shot, shot, tag)
                 lift = f"eq=gamma={shot.gamma:.2f}," if shot.gamma != 1.0 else ""
                 centre = W // 2 if shot.center is None else shot.center
                 if shot.full:
@@ -610,9 +664,9 @@ def edit(shots, settings, total, clips, stand_ins, out):
                     panel = 2 * REEL_HALF + REEL_SEAM
                     scaled = round(W * panel / H / 2) * 2
                     left = max(0, min(scaled - RW, round(centre * panel / H) - (RW - REEL_RIGHT) // 2))
+                    v, back = backdrop(v, centre, tag)
                     chain = (f"{v}scale={scaled}:{panel},crop={RW}:{panel}:{left}:0,{lift}{GRADE}[{tag}p];"
-                             f"color=c={bg}:s={RW}x{RH}:r={FPS}:d={shot.length}[{tag}bg];"
-                             f"[{tag}bg][{tag}p]overlay=0:{REEL_PANEL_Y}")
+                             f"{back}[{tag}p]overlay=0:{REEL_PANEL_Y}")
                     if shot.flash:
                         chain += ",fade=in:st=0:d=0.15:color=white"
                     if shot.dip:
@@ -650,30 +704,55 @@ def edit(shots, settings, total, clips, stand_ins, out):
             continue
         if shot.kind == "split":
             halves, sounds = [], []
+            # frame X X: a menu's rows, stacked (Nova above, Rook below),
+            # a band of each screen from x X, y 100, nearly twice its size.
+            stacked = shot.frames[0] is not None
+            half_h = (H - 8) // 2
             for side, (clip, start) in enumerate(zip(shot.clips, shot.ins)):
                 v, a = pieces(add_input(source(clip)), start, shot, f"{tag}h{side}")
-                x = W // 4 if shot.frames[side] is None else max(0, min(W // 2, shot.frames[side]))
-                filters.append(f"{v}crop={W // 2}:{H}:{x}:0[{tag}c{side}]")
+                if stacked:
+                    # 1020 x 302: the totals line (y 127) to the items'
+                    # names (y 412), 1.77 times, a black margin each side.
+                    cw, ch = 1020, 302
+                    x = max(0, min(W - cw, shot.frames[side]))
+                    filters.append(f"{v}crop={cw}:{ch}:{x}:100,scale=-2:{half_h},pad={W}:{half_h}:(ow-iw)/2:0:black[{tag}c{side}]")
+                else:
+                    x = W // 4 if shot.frames[side] is None else max(0, min(W // 2, shot.frames[side]))
+                    filters.append(f"{v}crop={W // 2}:{H}:{x}:0[{tag}c{side}]")
                 halves.append(f"[{tag}c{side}]")
                 sounds.append(a)
             lift = f"eq=gamma={shot.gamma:.2f}," if shot.gamma != 1.0 else ""
-            chain = f"{''.join(halves)}hstack=inputs=2,{lift}{GRADE},drawbox=x={W // 2 - 3}:y=0:w=6:h={H}:color=black:t=fill"
+            if stacked:
+                chain = f"{halves[0]}pad={W}:{half_h + 8}:0:0:black[{tag}top];[{tag}top]{halves[1]}vstack=inputs=2,{lift}{GRADE}"
+            else:
+                chain = f"{''.join(halves)}hstack=inputs=2,{lift}{GRADE},drawbox=x={W // 2 - 3}:y=0:w=6:h={H}:color=black:t=fill"
             if shot.dip:
                 chain += ",fade=in:st=0:d=0.25"
             for side, label in enumerate(shot.labels):
+                if stacked:  # low right of each band, on the empty grid right of the rows
+                    chain += (f",drawtext=fontfile='{caption_font}':text='{esc(label)}':x={W - 60}-tw:y={side * (half_h + 8) + half_h - 70}:fontsize=40"
+                              f":fontcolor=white:shadowcolor=black@0.7:shadowx=2:shadowy=2")
+                    continue
                 chain += (f",drawtext=fontfile='{caption_font}':text='{esc(label)}':x={side * W // 2}+({W // 2}-tw)/2:y={H - 110}:fontsize=34"
                           f":fontcolor=white:shadowcolor=black@0.7:shadowx=2:shadowy=2")
             filters.append(caption(shot, chain) + f",format=yuv420p,setsar=1[{tag}v]")
             # The host's sound, the partner's under it (the same moment).
             filters.append(f"{sounds[0]}{sounds[1]}amix=inputs=2:weights='1 0.5':normalize=0[{tag}a]")
         else:
-            v, a = pieces(add_input(source(shot.clips[0])), shot.ins[0], shot, tag)
+            v, a = single(n_shot, shot, tag)
             lift = f"eq=gamma={shot.gamma:.2f}," if shot.gamma != 1.0 else ""
             chain = f"{v}{lift}{GRADE}"
             if shot.flash:
                 chain += ",fade=in:st=0:d=0.15:color=white"
             if shot.dip:
                 chain += ",fade=in:st=0:d=0.25"
+            if shot.over:
+                # The name over the picture, a dark band under it; gone by 2.3 s.
+                on = "enable='lt(t,2.3)'"
+                fade = "alpha='if(gt(t,1.9),(2.3-t)/0.4,1)'"
+                chain += (f",drawbox=x=0:y=ih/2-170:w=iw:h=300:color=0x07090c@0.55:t=fill:{on}"
+                          f",drawtext=fontfile='{title_font}':text='tandem':x=(w-tw)/2:y=h/2-150:fontsize=150:fontcolor=white:{fade}:{on}"
+                          f",drawtext=fontfile='{caption_font}':text='{esc(shot.over)}':x=(w-tw)/2:y=h/2+40:fontsize=56:fontcolor=white:{fade}:{on}")
             filters.append(caption(shot, chain) + f",format=yuv420p,setsar=1[{tag}v]")
             filters.append(f"{a}anull[{tag}a]")
         vlabels.append(f"[{tag}v]")
@@ -700,12 +779,16 @@ def edit(shots, settings, total, clips, stand_ins, out):
     master = os.path.join(out, "master.mkv")
     # One pass for the picture (both versions share it), the two mixes
     # kept lossless; then each mix to -14 LUFS (two passes of loudnorm).
-    run(["ffmpeg", "-hide_banner", "-loglevel", "warning", "-y", *inputs,
+    # SHOWCASE_THREADS (4): the laptop's heavy-command slots allow 4.
+    threads = os.environ.get("SHOWCASE_THREADS", "4")
+    # One decoding thread per clip: some twenty clips at once.
+    decoded = [x for k in range(0, len(inputs), 2) for x in ("-threads", "1", inputs[k], inputs[k + 1])]
+    run(["ffmpeg", "-hide_banner", "-loglevel", "warning", "-y", "-filter_complex_threads", threads, *decoded,
          "-/filter_complex", os.path.join(out, "graph.txt"),
          "-map", "[video]", "-map", "[mixedf]", "-map", "[game2f]",
          "-c:v", "libx264", "-preset", os.environ.get("SHOWCASE_PRESET", "slow"), "-crf", "16",
          "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", str(FPS),
-         "-c:a", "flac", "-t", f"{total:.3f}", master])
+         "-threads", threads, "-c:a", "flac", "-t", f"{total:.3f}", master])
     base = os.environ.get("SHOWCASE_NAME", "tandem-0.4.0-trailer")
     for stream, name in ((1, base + ".mp4"), (2, base + "-nomusic.mp4")):
         measured = subprocess.run(
