@@ -10,7 +10,11 @@ bench::EngineCall with its name: no answer can be made up for a string or a
 struct, and the native ends there. bench/src/engine.cpp answers the ones a
 test needs.
 
-Usage: bench/stubs.py OUT.S PLUGIN_SRC OBJECT_OR_ARCHIVE...   (nm, c++filt on PATH)
+WRAPPED: the symbols the link puts the bench in front of (--wrap), by commas;
+one that no object calls is an error: its signature changed, and the wrap
+would be undone without a word.
+
+Usage: bench/stubs.py OUT.S PLUGIN_SRC WRAPPED OBJECT_OR_ARCHIVE...   (nm, c++filt on PATH)
 """
 
 import re
@@ -50,9 +54,12 @@ def plain(root: Path) -> set[str]:
 
 
 def main() -> int:
-    out, source, *files = sys.argv[1:]
+    out, source, wrapped, *files = sys.argv[1:]
     goes_on = plain(Path(source))
-    wanted = symbols("--undefined-only", files) - symbols("--defined-only", files)
+    called = symbols("--undefined-only", files)
+    if lost := [name for name in wrapped.split(",") if name not in called]:
+        sys.exit(f"bench: wrapped in bench/CMakeLists.txt, called by nobody (renamed?): {', '.join(lost)}")
+    wanted = called - symbols("--defined-only", files)
     # (Ours alone: libstdc++ and libc come with the last link.)
     ours = sorted(n for n in wanted if re.match(r"_ZNK?6tandem", n))
     demangled = subprocess.run(

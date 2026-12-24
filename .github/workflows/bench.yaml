@@ -4,8 +4,11 @@
 # tools/scripts-test.sh loads the library on a machine that has it.
 name: bench
 
+# On another branch: by hand (gh workflow run bench --ref BRANCH).
 on:
+  workflow_dispatch:
   push:
+    branches: [main, "rc-*", "bench-*"]
     paths:
       [
         bench/**,
