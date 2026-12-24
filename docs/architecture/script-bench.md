@@ -179,7 +179,8 @@ not that the bench finds what nobody has met yet.
 | a car just given read as an orphan (#1068, d987ff9af, ea549e396) | `TestHostileCarsHandedOverSlowly`: 12 of some 100 hand-overs; not in 60 hand-overs at 30 frames a second | the test and `NetAfterLists`; not what failed: the guest runs 12 cars of 10, a vehicle has no body here for 10 s |
 | the conditional's null in a wref (c290129f2) | no test, the 19 of whole sessions included: none runs one of those lines over a held object; `scripts-wrefnull.py` reads the bytecode and does | the check |
 
-Found by it first (2026-12-24): a car of ours we take out of our world, there
+Not known before (2026-12-24; found by reading, after a false alarm of the
+bench, then shown and measured by it): a car of ours we take out of our world, there
 for some frames more, taken as the body of the host's car at its place, which
 then stood without one for 1.4 to 3 s (`TestOursSlowToLeave*`; #1230).
 
