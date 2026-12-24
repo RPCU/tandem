@@ -10,9 +10,11 @@ guest cannot speak for someone else.
 connection that acknowledges nothing for **5 s** is dead, on either side.
 ENet pings an idle peer every 0.5 s, so a live one is heard from several
 times a second and a hiccup of 1–2 s passes. `Session::Poll` checks it
-itself (time since the peer's last acknowledgement) because ENet's own
-timeout only fires when a backed-off resend is due (5 to 30 s); ENet's
-stays as a backstop at 10 s. A host that never answers a connect is given
+itself (time since the peer's last acknowledgement); ENet's own timeout,
+counted from the oldest message not acknowledged, stays as a backstop at
+10 s. When a peer silent for a second speaks again, what waits for its
+acknowledgement is sent again within 0.2 s instead of 0.5: a link back after
+4 s keeps its player. A host that never answers a connect is given
 up after the same 5 s ("could not reach the host"). After a stall of our
 own (`Poll` not called for a while) peers get a moment to be heard before
 they are judged. A goodbye (`Refused`, `Bye`) is delivered before the
