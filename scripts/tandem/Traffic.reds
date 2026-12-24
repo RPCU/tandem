@@ -2068,7 +2068,7 @@ public class TandemTraffic {
     let ours = this.OursAtSpot(car);
     let own = IsDefined(ours) ? TandemTraffic.Body(this.m_game, ours.body) : null;
     let entities = GameInstance.GetDynamicEntitySystem();
-    if !IsDefined(own) || !entities.IsManaged(car.body) || this.PlayerIn(own) {
+    if !IsDefined(own) || !entities.IsManaged(car.body) || this.Occupied(own) {
       return body;
     }
     let keeps = this.KeepsBody(car, body);
@@ -2093,7 +2093,7 @@ public class TandemTraffic {
     return (car.flags & 4) != 0 || this.Occupied(body);
   }
 
-  // One of our crowd's parked, shared by nobody, whose spot is that of a car
+  // One of our crowd's parked and empty, shared by nobody, whose spot is that of a car
   // that stands here on another body and keeps it (KeepsBody; one we run and
   // that is hurt too, TakesOver): the same car twice. Ours goes, seen or not.
   private func Doubled(vehicle: ref<VehicleObject>, body: EntityID, at: Vector4, entities: ref<DynamicEntitySystem>) -> Bool {
@@ -2102,7 +2102,9 @@ public class TandemTraffic {
     if !IsDefined(there) || !(twin.mine && twin.health < 1.0 || this.KeepsBody(twin, there)) {
       return false;
     }
-    return this.OneSided(vehicle, body, entities);
+    // (Parked and empty: one that drives by has no spot, SpotOf gave the
+    // place it passes.)
+    return this.StandsParked(vehicle, body) && !this.Occupied(vehicle) && this.OneSided(vehicle, body, entities);
   }
 
   // The car of `record` on another body that was parked where `body` was.
