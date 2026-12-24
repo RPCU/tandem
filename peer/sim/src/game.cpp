@@ -2372,6 +2372,7 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
         party.cutGuest = 1 + seed % (players - 2);
         cast += std::format(", guest {}'s link cut", party.cutGuest);
         party.cutAt = about(1, -3.5, 1.);
+        party.cutSeconds = 4.3; // within what a link may be gone (4.6 s, session.md)
         if (auto &link = party.links[party.cutGuest]; !link || !link->Active())
           link = net::LinkShape{.latencyMs = 15, .jitterMs = 10};
       }

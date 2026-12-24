@@ -532,7 +532,7 @@ sim:fuzz K=50`): K pairs of simulated games in one process over loopback,
   `kept in DIR/seed-N; again: tandem-peer sim-fuzz …` that plays it again.
 - **The mix** (`--mix`, `--players 3` or `4`; shards `mix0` to `mix3` of the
   Fuzz workflow on `rc-*`, each night and by hand): in every seed the host
-  loads a save at 0.4 of the run, one guest's link passes nothing for 4 s
+  loads a save at 0.4 of the run, one guest's link passes nothing for 4.3 s
   from between 3.5 s before the load and 1 s after it, and the last guest
   starts from 1 s before it to 0.5 s after. 12 s a seed. The run says in how
   many seeds the load met the cut and the join (within 2 s); fewer than three
