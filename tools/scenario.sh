@@ -2162,14 +2162,17 @@ pquery() {
 # copy on the other), no farther apart than LIMIT metres (flat); the
 # places go in a note (vehicle-combat.md, "The car rolls on, still ours").
 car_apart() {
-  local label=$1 limit=$2 asked="car player $3" from pfrom here='' there='' line start=$SECONDS gap
+  local label=$1 limit=$2 asked="car player $3" from pfrom here='' there='' line start=$SECONDS gap mine
   synced
   psynced
   from=$(since | grep -cF "test query: $asked = " || true)
   pfrom=$(psince | grep -cF "test query: $asked = " || true)
+  # (Our command's own child only: a bare wait would wait for the log
+  # mirrors mark and pmark started, as shotpair.)
   cmd test query "$asked" &
+  mine=$!
   pcmd test query "$asked"
-  wait
+  wait "$mine" || fail "car_apart $label: our game did not take the command"
   while ((SECONDS - start < 10)) && { [ -z "$here" ] || [ -z "$there" ]; }; do
     [ -n "$here" ] || {
       line=$(since | grep -F "test query: $asked = " | sed -n "$((from + 1))p" || true)
