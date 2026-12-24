@@ -19,6 +19,13 @@ public class TandemVmTestPartyHud {
     TandemVmEqualStr(NameToString(TandemPartyHud.CarSlot()), "vehMappin", "the slot the game hangs a car's marker on");
   }
 
+  // What the entry (and the sign over its head) says of a partner nothing
+  // comes from (presence::Status::Silent).
+  public static func TestASilentPartnerIsSaid() -> Void {
+    TandemVmEqualStr(TandemPartyHud.StateText(7, 0, -1.0, true), "Waiting for signal...", "silent");
+    TandemVmEqualStr(TandemPartyHud.StateText(0, 0, -1.0, true), "", "up: nothing");
+  }
+
   // A car whose UI slots have no marker slot had all its components copied
   // and walked every frame: once per car, once a second while none is found.
   public static func TestACarsMarkerSlotIsLookedForOnce() -> Void {
