@@ -81,6 +81,8 @@ public class TandemTradeTable {
   private let m_savedSince: Bool;
   private let m_saveFrom: Float;
   private let m_saveAskedAt: Float;
+  // Why none was asked for yet is in the log, once a trade.
+  private let m_saveWhySaid: Bool;
   private let m_saveLookAt: Float;
   // Our agreement waits for our V's record to be written (as last shown).
   private let m_agreeing: Bool;
@@ -985,6 +987,18 @@ public class TandemTradeTable {
     this.Durable();
   }
 
+  // A trade was applied, of eddies alone too: hosting, a save of the game is
+  // to hold it (a guest's V has its record: Durable).
+  private func OweSave() -> Void {
+    this.m_saveOwed = TandemNative.IsHost() && TandemWorldOverlay.SavesOn();
+    this.m_saveWhySaid = false;
+    this.m_savedSince = false;
+    this.m_saveFrom = this.m_now + 10.0;
+    if TandemNative.IsHost() && !this.m_saveOwed {
+      TandemNative.Log("trade: no autosave asked for: a test game never saves (saves = off)");
+    }
+  }
+
   // Hosting: the game's own autosave, in its own slots, as its quests ask for
   // theirs (gameAutoSaveSystem.RequestCheckpoint, never the forced one), so
   // that a crash of our game does not bring a trade back (core
@@ -993,12 +1007,16 @@ public class TandemTradeTable {
     let locks: array<gameSaveLock>;
     let locked = GameInstance.IsSavingLocked(this.m_game, locks);
     let since = this.m_saveAskedAt < 0.0 ? -1.0 : now - this.m_saveAskedAt;
-    if !TandemTradeRules.AsksForSave(this.m_saveOwed, locked, since) {
-      return;
-    }
-    if GameInstance.GetAutoSaveSystem(this.m_game).RequestCheckpoint() {
+    let ask = TandemTradeRules.AsksForSave(this.m_saveOwed, locked, since);
+    if ask == 1 && GameInstance.GetAutoSaveSystem(this.m_game).RequestCheckpoint() {
       this.m_saveAskedAt = now;
       TandemNative.Log("trade: the game's own autosave asked for, so that a crash does not undo the trade");
+      return;
+    }
+    if ask != 0 && !this.m_saveWhySaid {
+      this.m_saveWhySaid = true;
+      let why = ["", "the game took no request for one", s"saving is locked (\(this.m_system.SaveLockNames()))", s"the last was asked for \(RoundF(since)) s ago, one in five minutes at most"];
+      TandemNative.Log(s"trade: no autosave yet: \(why[ask]); asked for once it may be");
     }
   }
 
@@ -1203,10 +1221,7 @@ public class TandemTradeTable {
     }
     this.m_trades += 1;
     TandemTrade.TradeApplied();
-    // (A test game never saves.)
-    this.m_saveOwed = TandemNative.IsHost() && TandemWorldOverlay.SavesOn();
-    this.m_savedSince = false;
-    this.m_saveFrom = this.m_now + 10.0;
+    this.OweSave();
     TandemNative.Log(s"trade: applied with \(this.NameOf(with)): gave \(TandemTrade.TradeItemCount(2)) stacks and \(TandemTrade.TradeMoney(2)) eddies, took \(taken) stacks and \(got) eddies");
     this.Durable();
   }

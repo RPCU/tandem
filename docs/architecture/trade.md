@@ -207,7 +207,9 @@ asker                    host (Table)                    asked
   slots, once the game's save locks allow it, at most one per 5 minutes,
   none once a save of the game was written since the trade (10 s after it
   or later: one under way as it was made holds nothing of it), none if the
-  session ends first. Nothing in
+  session ends first. Eddies alone are a trade as any. Why none is asked for yet is
+  in the log, once a trade (`trade: no autosave yet: …`: a lock and which, the
+  5 minutes, the game's refusal); a test game says that it never saves. Nothing in
   between can double more than that: `tests/trade_keeper_test.cpp` plays
   20,000 seeded orders of deaths, lost links, failed writes, repeats and
   solo play against a count of both items, and against the same orders as
