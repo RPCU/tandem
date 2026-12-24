@@ -60,6 +60,65 @@ public class TandemVmCost {
     TandemVmCost.NpcShare(300);
   }
 
+  // 64 new NPCs covered by a higher-ranked player's region, waiting to be
+  // held back: 20 rounds inside their first second, each a step (the first
+  // ten left out). Admit and HoldBackDue ask AdmitOf once a round between
+  // them (they asked twice: 64 askings, ab138 2026-12-24).
+  public static func TestCostHoldBack() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    TandemVmSetInt("covered", 2);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let i = 0;
+    while i < 64 {
+      let npc = VmScene.Npc(41000ul + Cast<Uint64>(i), t"Character.Test", new Vector4(Cast<Float>(i % 8) * 5.0 + 5.0, Cast<Float>(i / 8) * 5.0 - 20.0, 0.0, 1.0));
+      npc.vmHighLevel = gamedataNPCHighLevelState.Relaxed;
+      i += 1;
+    }
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    let round = 0;
+    while round < 20 {
+      npcs.VmTestShare(1.0 + Cast<Float>(round) * 0.04);
+      TandemVmCostStep();
+      round += 1;
+    }
+    TandemVmSetInt("covered", 0);
+  }
+
+  // A player who arrives in a crowd: 290 NPCs came into the world, 125 of
+  // them proxies of another player's, 125 our own; the once-a-second walk
+  // over them (RefreshUnlisted), each a step (the first ten left out). Each
+  // is looked up among the proxies and ours in two lists collected once (it
+  // walked both lists per NPC: 733,000 instructions, ab138 2026-12-24).
+  public static func TestCostUnlisted() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 2);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    let i = 0;
+    while i < 290 {
+      let hash = 40000ul + Cast<Uint64>(i);
+      VmScene.Npc(hash, t"Character.Test", new Vector4(Cast<Float>(i % 20) * 4.0 - 40.0, Cast<Float>(i / 20) * 5.0 - 35.0, 0.0, 1.0));
+      npcs.VmTestAttached(EntityID.FromHash(hash));
+      if i < 125 {
+        npcs.VmTestProxy(1000u + Cast<Uint32>(i), EntityID.FromHash(hash));
+      } else if i < 250 {
+        npcs.VmTestHandedIn(2000u + Cast<Uint32>(i), EntityID.FromHash(hash), t"Character.Test");
+      }
+      i += 1;
+    }
+    let step = 0;
+    while step < 20 {
+      npcs.VmTestUnlisted(10.0 + Cast<Float>(step));
+      TandemVmCostStep();
+      step += 1;
+    }
+  }
+
   // The host's street: 100 world cars within 110 m, parked or driving, a
   // partner's V on foot 20 m off; 30 rounds of the share (ten a second), the
   // checks once a second.
@@ -133,4 +192,21 @@ public func VmTestSpawn(event: TandemStreetEvent) -> Void {
 public func VmTestShareAt(system: ref<TandemSystem>, now: Float) -> Void {
   this.m_now = now;
   this.Share(system);
+}
+
+@addMethod(TandemNpcs)
+public func VmTestAttached(id: EntityID) -> Void {
+  ArrayPush(this.m_attachedIds, id);
+}
+
+// The once-a-second walk (RefreshUnlisted) at `now`, due.
+@addMethod(TandemNpcs)
+public func VmTestUnlisted(now: Float) -> Void {
+  this.m_you = 2u;
+  this.m_now = now;
+  this.m_unlistedAt = now - 2.0;
+  let player = GetPlayer(this.m_game);
+  let found: array<ref<NPCPuppet>>;
+  let others: array<Vector4>;
+  this.RefreshUnlisted(player.GetWorldPosition(), found, others);
 }

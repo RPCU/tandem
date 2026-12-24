@@ -112,7 +112,6 @@ PartyHud.reds TandemPartyHud.Wanted
 Pause.reds TandemPause.Update
 Phone.reds PhoneSystem.OnPickupPhone
 Phone.reds TandemPhone.OnHostCall
-Police.reds PreventionSystem.TandemNotOurs
 Police.reds TandemPolice.Answer
 Police.reds TandemPolice.Crews
 Police.reds TandemPolice.Face

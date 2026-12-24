@@ -429,7 +429,10 @@ paid as the game pays its own`), every other its assist (`Npcs.reds`
   under the component's own names, the `combatLocomotion`/`inCrouch`/
   `inCover` wrappers the controller unlocks, the blackboard, combat mode;
   not the brain's side effects: senses, squads, the local V's combat
-  state; its barks come as the owner's word, Voices), the weapon in the proxy's hand, a look-at of head and
+  state; its barks come as the owner's word, Voices), the weapon in the proxy's hand (what it
+  puts away leaves its inventory at a later change, as a puppet's does, but
+  never the last of its record: our game may run that NPC next, and its AI
+  draws its guns by record; `TandemWeapons.Shed`), a look-at of head and
   chest at the target, the reload sounds when the upper body enters and
   leaves `Reload`, and a shot as the weapon's own effects (flash, report,
   shells). A workspot is played from a `WorkspotResourceComponent` every
@@ -815,6 +818,13 @@ any attitude (`NpcAttitude`): no message of its own.
   all are let go of once it calms, but for one whose deed this game saw, and
   a gang that is V's enemy by its group. (That deed may be an old one,
   against others of the gang: that V stays fought.)
+- **Only the game that runs an NPC** turns it on a V: a copy's own reaction is
+  refused (`CopysOwn`: the game's call would turn its whole group, unless our V
+  hit that copy: `NoteOwnHit`, before `DealOnProxy`) and is no deed
+  (`Heard`), nor are the police's. One who got away is let go of though no
+  V is near the gang any more (`AddFar`), and our V's neutral word, copied
+  onto the puppets, never calms the gang for the one who did it (`Keeps`;
+  a quest's NPC has its own word, for every V).
 - **Known limits.** Cameras and turrets of an angered zone
   are not covered. A quest's behaviour that uses the first call on an NPC
   no quest marks counts as a deed; and a deed lasts the session, so a later

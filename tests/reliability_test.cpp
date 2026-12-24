@@ -7,13 +7,17 @@
 #include "ports.hpp"
 #include "slowdown.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/session.hpp"
 #include "tandem/session_rules.hpp"
 #include "tandem/shaping.hpp"
+#include "tandem/sim/virtual_clock.hpp"
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <functional>
+#include <optional>
 
 using namespace std::chrono_literals;
 using namespace tandem;
@@ -31,13 +35,13 @@ struct Pair {
   std::vector<events::Story> stories;
   std::uint32_t states{};
 
-  Pair(const net::LinkShape &shape, Timing timing = {}) {
+  Pair(const net::LinkShape &shape, Timing timing = {}, std::optional<Timing> guests = {}) {
     std::string error;
     host = Endpoint::Host({"host"}, 0, error, timing);
     REQUIRE_MESSAGE(host, error);
     shaper = net::Shaper::Start(0, "127.0.0.1", host->LocalPort(), shape, error, 77);
     REQUIRE_MESSAGE(shaper, error);
-    Join(timing);
+    Join(guests.value_or(timing));
   }
   void Join(Timing timing) {
     std::string error;
@@ -214,6 +218,157 @@ TEST_CASE("a join whose host's answers are lost for a while gets in once they pa
   CHECK(guest->IsJoined());
   CHECK(host->Players().size() == 2);
   CHECK_FALSE(ended);
+}
+
+// Fuzz seed 10531 (its cut lasts 4 s): the host heard its guest again, and
+// dropped it 0.1 s later. Both timeouts counted from the last
+// acknowledgement: up to half a second before the cut, or a lost one more,
+// and the next one waits for a resend, up to half a second after it.
+TEST_CASE("a friend whose link is back within five seconds stays, one that is gone goes") {
+  Pair pair({.latencyMs = 30, .jitterMs = 10});
+  REQUIRE(pair.Pump(test::Patience(10s), [&] { return pair.Joined(); }));
+  const auto play = [&](std::chrono::milliseconds time) {
+    const auto until = std::chrono::steady_clock::now() + time;
+    while (std::chrono::steady_clock::now() < until && !pair.guestEnded &&
+           pair.host->Players().size() == 2) {
+      pair.guest->SendLocalState({});
+      pair.host->SendLocalState({});
+      pair.Pump(33ms, [] { return false; });
+    }
+  };
+  // Cut at any moment between two pings (0.5 s apart), a word of each side
+  // lost with it.
+  const auto step = tandem::sim::TimeIsReal() ? 200ms : 50ms;
+  std::size_t entries = 0;
+  for (auto wait = 1'000ms; wait < 1'500ms; wait += step) {
+    CAPTURE(wait.count());
+    play(wait);
+    pair.stories.clear();
+    pair.shaper->SetOutage(true);
+    pair.host->SendStory(Snapshot(++entries));
+    play(4'600ms);
+    pair.shaper->SetOutage(false);
+    play(1'500ms);
+    REQUIRE_FALSE(pair.guestEnded);
+    REQUIRE(pair.Joined());
+    // And hears what it missed, once. (Its digests may differ twice before
+    // the journal is there: it asks for a resync, which also says that no
+    // scene plays, no restriction is on and no prefab: SendDomainsTo.)
+    std::size_t journals = 0;
+    for (const auto &story : pair.stories) {
+      if (const auto *journal = std::get_if<proto::Journal>(&story.message)) {
+        ++journals;
+        // (The resync's, first: in the order of the host's record.)
+        CHECK(std::ranges::is_permutation(journal->entries, Snapshot(entries).entries));
+      } else {
+        INFO(proto::NameOf(story.message));
+        CHECK((story.message == proto::Message(proto::SceneState{}) ||
+               std::holds_alternative<proto::StoryRestrictions>(story.message) ||
+               std::holds_alternative<proto::WorldPrefabs>(story.message)));
+      }
+    }
+    CHECK(journals == 1);
+  }
+  const auto cut = std::chrono::steady_clock::now();
+  pair.shaper->SetOutage(true);
+  REQUIRE(pair.Pump(test::Patience(6s),
+                    [&] { return pair.guestEnded && pair.host->Players().size() == 1; }));
+  CHECK(std::chrono::steady_clock::now() - cut < test::Patience(5'200ms));
+}
+
+TEST_CASE("a guest that is heard and does not hear the host goes, by itself or by the host") {
+  // After how long each side ended it, the way back cut (0: it did not).
+  struct Ends {
+    double guest{}, host{};
+  };
+  const auto play = [](Timing guests) {
+    Pair pair({.latencyMs = 30, .jitterMs = 10}, {}, guests);
+    REQUIRE(pair.Pump(test::Patience(10s), [&] { return pair.Joined(); }));
+    const auto cut = std::chrono::steady_clock::now();
+    pair.shaper->SetBackOutage(true); // what the host says is lost
+    Ends ends;
+    while (std::chrono::steady_clock::now() - cut < test::Patience(12s) && ends.host == 0.) {
+      pair.guest->SendLocalState({});
+      pair.host->SendLocalState({});
+      pair.Pump(33ms, [] { return false; });
+      const std::chrono::duration<double> after = std::chrono::steady_clock::now() - cut;
+      if (pair.guestEnded && ends.guest == 0.)
+        ends.guest = after.count();
+      if (pair.host->Players().size() == 1)
+        ends.host = after.count();
+    }
+    return ends;
+  };
+  const double slow = test::Slowdown();
+  // It hears nothing for 5 s and leaves; its goodbye gets through.
+  const auto leaves = play({});
+  CHECK(leaves.guest > 4.);
+  CHECK(leaves.guest < 5.4 * slow);
+  CHECK(leaves.host >= leaves.guest);
+  CHECK(leaves.host < 10.6 * slow);
+  // One that stays and speaks on: the host waits for an acknowledgement
+  // twice as long as for a word.
+  const auto stays = play({.timeout = 30'000ms});
+  CHECK(stays.guest == 0.);
+  CHECK(stays.host > 9.);
+  CHECK(stays.host < 10.6 * slow);
+}
+
+// A peer's silence counts from its connection, not from the first try of it.
+TEST_CASE("a join answered later than the timeout stays; a host gone as it connects is given up") {
+  std::string error;
+  const auto host = net::Session::Listen(0, 4, error, 1'000ms);
+  REQUIRE_MESSAGE(host, error);
+  const auto shaper =
+      net::Shaper::Start(0, "127.0.0.1", host->LocalPort(), {.latencyMs = 30}, error, 5);
+  REQUIRE_MESSAGE(shaper, error);
+  const auto guest = net::Session::Connect("127.0.0.1", shaper->Port(), error, 1'000ms, 5'000ms);
+  REQUIRE_MESSAGE(guest, error);
+  int connected = 0, ended = 0;
+  const auto pump = [&](std::chrono::milliseconds time, const auto &done) {
+    const auto until = std::chrono::steady_clock::now() + time;
+    while (std::chrono::steady_clock::now() < until && !done()) {
+      host->Poll(1ms);
+      for (const auto &event : guest->Poll(1ms)) {
+        connected += event.kind == net::Event::Kind::Connected ? 1 : 0;
+        ended += event.kind == net::Event::Kind::Disconnected ? 1 : 0;
+      }
+    }
+  };
+  shaper->SetOutage(true);
+  pump(1'600ms, [] { return false; });
+  CHECK(connected + ended == 0);
+  shaper->SetOutage(false);
+  pump(test::Patience(2'000ms), [&] { return connected + ended > 0; });
+  REQUIRE(connected == 1);
+  // Its first acknowledgement gives the round trip as measured, not ENet's
+  // first guess of 500 ms wearing off.
+  guest->Send(1, proto::Hello{});
+  pump(300ms, [] { return false; });
+  const auto stats = guest->StatsOf(1);
+  REQUIRE(stats);
+  CHECK(stats->rttMs < 100);
+  pump(2'200ms, [] { return false; });
+  CHECK(ended == 0);
+
+  // Another join: the host goes in the moment it is connected.
+  const auto late = net::Session::Connect("127.0.0.1", shaper->Port(), error, 1'000ms, 5'000ms);
+  REQUIRE_MESSAGE(late, error);
+  std::optional<std::chrono::steady_clock::time_point> since, over;
+  const auto until = std::chrono::steady_clock::now() + test::Patience(4s);
+  while (std::chrono::steady_clock::now() < until && !over) {
+    host->Poll(1ms);
+    for (const auto &event : late->Poll(1ms)) {
+      if (event.kind == net::Event::Kind::Connected) {
+        since = std::chrono::steady_clock::now();
+        shaper->SetOutage(true);
+      } else if (event.kind == net::Event::Kind::Disconnected) {
+        over = std::chrono::steady_clock::now();
+      }
+    }
+  }
+  REQUIRE((since && over));
+  CHECK(*over - *since < test::Patience(1'300ms));
 }
 
 TEST_CASE("an outage shorter than the timeout is ridden out; a longer one ends, and joining works "

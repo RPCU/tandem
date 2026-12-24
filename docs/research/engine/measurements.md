@@ -192,7 +192,8 @@ which spawns bodies in rows and logs their components.
   `TandemVisibility.Fade` on an NPC may stop its animation only and leave it
   drawn (`npc-absent-armed` decides). [unverified]
 - **Not measured, and worth one short run of one game**: how long a body
-  takes in a busy street (§13.141 is one of each, in a quiet place); a mount asked to felt, frame by
+  takes in a busy street (§13.141 is one of each, in a quiet place; the
+  command `bodies watch` on any run there, read by `tools/engine-delays.py`); a mount asked to felt, frame by
   frame (30 to 90 ms late in the runs of 2026-12-24), and how often one asked
   within that time is lost or lands out of order; a hidden body: drawn, solid, hit, targeted, each
   by the way it is hidden; how long a deleted NPC that fires stays.

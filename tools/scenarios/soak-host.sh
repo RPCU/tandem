@@ -67,6 +67,7 @@ while ((SECONDS - soaked < length)); do
   fi
 done
 note "soaked $(((SECONDS - soaked) / 60)) of ${MINUTES:-10} min${asked:+, asked to give way}"
+happened "$((SECONDS - soaked))" 'seconds played beside the simulated game'
 [ -z "$asked" ] || pkill -x tandem-peer || true
 # Where the guest's prop words went, for the log: the rests the plugin heard
 # (late, or the record's already) against those our script put, and the

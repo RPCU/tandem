@@ -11,10 +11,16 @@
 
 #include <doctest/doctest.h>
 
+#include <arpa/inet.h>
 #include <cmath>
 #include <functional>
 #include <map>
+#include <netinet/in.h>
 #include <numbers>
+#include <string>
+#include <sys/socket.h>
+#include <thread>
+#include <unistd.h>
 
 using namespace std::chrono_literals;
 using namespace tandem;
@@ -314,4 +320,51 @@ TEST_CASE("over a shaped UDP link, reliable events arrive whole and in order") {
   }
   MESSAGE("clock: the guest's host clock within ", best / 1000, " ms");
   CHECK(best < 35'000);
+}
+
+TEST_CASE("a shaped link passes back its target's words alone, no stranger's") {
+  struct Socket {
+    int fd = ::socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK, 0);
+    sockaddr_in at{};
+    Socket() {
+      at.sin_family = AF_INET;
+      at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+      REQUIRE(::bind(fd, reinterpret_cast<const sockaddr *>(&at), sizeof(at)) == 0);
+      socklen_t size = sizeof(at);
+      ::getsockname(fd, reinterpret_cast<sockaddr *>(&at), &size);
+    }
+    ~Socket() { ::close(fd); }
+    void Say(const std::string &word, const sockaddr_in &to) const {
+      ::sendto(fd, word.data(), word.size(), 0, reinterpret_cast<const sockaddr *>(&to),
+               sizeof(to));
+    }
+    // What came within 100 ms, and who sent the last of it.
+    std::string Hear(sockaddr_in *from = nullptr) const {
+      std::this_thread::sleep_for(100ms);
+      std::string all;
+      char buffer[64];
+      sockaddr_in sender{};
+      socklen_t size = sizeof(sender);
+      for (ssize_t n; (n = ::recvfrom(fd, buffer, sizeof(buffer), 0,
+                                      reinterpret_cast<sockaddr *>(&sender), &size)) > 0;) {
+        all.append(buffer, static_cast<std::size_t>(n));
+        if (from)
+          *from = sender;
+      }
+      return all;
+    }
+  };
+  const Socket target, client, stranger;
+  std::string error;
+  const auto shaper =
+      net::Shaper::Start(0, "127.0.0.1", ntohs(target.at.sin_port), {.latencyMs = 5}, error, 3);
+  REQUIRE_MESSAGE(shaper, error);
+  auto link = client.at;
+  link.sin_port = htons(shaper->Port());
+  client.Say("hello", link);
+  sockaddr_in upstream{};
+  REQUIRE(target.Hear(&upstream) == "hello");
+  stranger.Say("not yours", upstream);
+  target.Say("welcome", upstream);
+  CHECK(client.Hear() == "welcome");
 }

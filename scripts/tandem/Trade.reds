@@ -81,6 +81,8 @@ public class TandemTradeTable {
   private let m_savedSince: Bool;
   private let m_saveFrom: Float;
   private let m_saveAskedAt: Float;
+  // Why none was asked for yet is in the log, once a trade.
+  private let m_saveWhySaid: Bool;
   private let m_saveLookAt: Float;
   // Our agreement waits for our V's record to be written (as last shown).
   private let m_agreeing: Bool;
@@ -858,7 +860,7 @@ public class TandemTradeTable {
     let i = 0;
     while i < count {
       let item = TandemTrade.TradeItemAt(side, i);
-      if ts.GetItemQuantity(player, TandemTradeTable.IdOf(item.record, item.seed)) < item.quantity {
+      if ts.GetItemQuantity(player, this.Ours(side, i, false)) < item.quantity {
         return false;
       }
       i += 1;
@@ -985,6 +987,18 @@ public class TandemTradeTable {
     this.Durable();
   }
 
+  // A trade was applied, of eddies alone too: hosting, a save of the game is
+  // to hold it (a guest's V has its record: Durable).
+  private func OweSave() -> Void {
+    this.m_saveOwed = TandemNative.IsHost() && TandemWorldOverlay.SavesOn();
+    this.m_saveWhySaid = false;
+    this.m_savedSince = false;
+    this.m_saveFrom = this.m_now + 10.0;
+    if TandemNative.IsHost() && !this.m_saveOwed {
+      TandemNative.Log("trade: no autosave asked for: a test game never saves (saves = off)");
+    }
+  }
+
   // Hosting: the game's own autosave, in its own slots, as its quests ask for
   // theirs (gameAutoSaveSystem.RequestCheckpoint, never the forced one), so
   // that a crash of our game does not bring a trade back (core
@@ -993,12 +1007,16 @@ public class TandemTradeTable {
     let locks: array<gameSaveLock>;
     let locked = GameInstance.IsSavingLocked(this.m_game, locks);
     let since = this.m_saveAskedAt < 0.0 ? -1.0 : now - this.m_saveAskedAt;
-    if !TandemTradeRules.AsksForSave(this.m_saveOwed, locked, since) {
-      return;
-    }
-    if GameInstance.GetAutoSaveSystem(this.m_game).RequestCheckpoint() {
+    let ask = TandemTradeRules.AsksForSave(this.m_saveOwed, locked, since);
+    if ask == 1 && GameInstance.GetAutoSaveSystem(this.m_game).RequestCheckpoint() {
       this.m_saveAskedAt = now;
       TandemNative.Log("trade: the game's own autosave asked for, so that a crash does not undo the trade");
+      return;
+    }
+    if ask != 0 && !this.m_saveWhySaid {
+      this.m_saveWhySaid = true;
+      let why = ["", "the game took no request for one", s"saving is locked (\(this.m_system.SaveLockNames()))", s"the last was asked for \(RoundF(since)) s ago, one in five minutes at most"];
+      TandemNative.Log(s"trade: no autosave yet: \(why[ask]); asked for once it may be");
     }
   }
 
@@ -1037,15 +1055,10 @@ public class TandemTradeTable {
             TandemTrade.TradeOfferStat(EnumInt(stat), data.GetStatValueByType(stat));
           }
         }
-        let parts: array<InnerItemData>;
-        data.GetItemParts(parts);
+        let parts = TandemTradeTable.PartsOf(data);
         for part in parts {
           let partId = InnerItemData.GetItemID(part);
-          let record = InnerItemData.GetStaticData(part);
-          // Not the parts the item is made with: those come with its record.
-          if ItemID.IsValid(partId) && IsDefined(record) && !record.TagsContains(n"parentPart") && !record.TagsContains(n"DummyPart") {
-            TandemTrade.TradeOfferPart(InnerItemData.GetSlotID(part), ItemID.GetTDBID(partId), ItemID.GetRngSeed(partId));
-          }
+          TandemTrade.TradeOfferPart(InnerItemData.GetSlotID(part), ItemID.GetTDBID(partId), ItemID.GetRngSeed(partId));
         }
       }
     }
@@ -1059,6 +1072,21 @@ public class TandemTradeTable {
   // tier, upgrades, level (docs/research/engine/progression.md).
   public static func Stats() -> array<gamedataStatType> {
     return [gamedataStatType.WasItemUpgraded, gamedataStatType.Quality, gamedataStatType.IsItemPlus, gamedataStatType.PowerLevel, gamedataStatType.ItemLevel, gamedataStatType.LootLevel, gamedataStatType.IsItemCrafted, gamedataStatType.ItemPurchasedAtVendor];
+  }
+
+  // The parts put in an item, without those it is made with: they come with
+  // its record.
+  public static func PartsOf(data: wref<gameItemData>) -> array<InnerItemData> {
+    let all: array<InnerItemData>;
+    let put: array<InnerItemData>;
+    data.GetItemParts(all);
+    for part in all {
+      let record = InnerItemData.GetStaticData(part);
+      if ItemID.IsValid(InnerItemData.GetItemID(part)) && IsDefined(record) && !record.TagsContains(n"parentPart") && !record.TagsContains(n"DummyPart") {
+        ArrayPush(put, part);
+      }
+    }
+    return put;
   }
 
   // Why an item cannot be traded ("" if it can). The game's own "can be
@@ -1088,8 +1116,114 @@ public class TandemTradeTable {
 
   // ---- their side ----
 
+  // An id to make an item with, never to look one up: a unique item's gets a
+  // new running number every time one is made, which the game's == and its
+  // inventory compare, so it is no item we hold (docs/research/engine/loot.md
+  // §13.482; Ours finds that one).
   public static func IdOf(record: TweakDBID, seed: Uint32) -> ItemID {
     return seed != 0u ? ItemID.CreateFromSeedWithOffset(record, seed, 0) : ItemID.FromTDBID(record);
+  }
+
+  // The item of our V's that a line of `side` speaks of, by its own id (none:
+  // our V has it no more). Of several with one record and seed (co-op gives
+  // each player its copy), the one least unlike the line; of two just as like
+  // it, one our V does not wear, then the first: nothing the trade knows
+  // tells them apart.
+  private func Ours(side: Int32, index: Int32, say: Bool) -> ItemID {
+    let item = TandemTrade.TradeItemAt(side, index);
+    if item.seed == 0u {
+      return ItemID.FromTDBID(item.record);
+    }
+    let player = GetPlayer(this.m_game);
+    let same = TandemTradeTable.Same(player, item.record, item.seed);
+    let equipment = EquipmentSystem.GetInstance(player);
+    let best = ItemID.None();
+    let least = 0;
+    for data in same {
+      let id = data.GetID();
+      let unlike = 2 * this.Unlike(data, side, index, item) + (IsDefined(equipment) && equipment.IsEquipped(player, id) ? 1 : 0);
+      if !ItemID.IsValid(best) || unlike < least {
+        best = id;
+        least = unlike;
+      }
+    }
+    if say && (ArraySize(same) > 1 || least > 1) {
+      TandemNative.Log(s"trade: \(TandemNames.Of(item.record)) seed \(item.seed): \(ArraySize(same)) held, the one taken differs in \(least / 2) of its stats and parts from the table's");
+    }
+    return best;
+  }
+
+  // All that our V holds of one record and seed.
+  private static func Same(player: ref<GameObject>, record: TweakDBID, seed: Uint32) -> array<wref<gameItemData>> {
+    let items: array<wref<gameItemData>>;
+    let same: array<wref<gameItemData>>;
+    GameInstance.GetTransactionSystem(player.GetGame()).GetItemList(player, items);
+    for data in items {
+      if IsDefined(data) {
+        let id = data.GetID();
+        if ItemID.GetTDBID(id) == record && ItemID.GetRngSeed(id) == seed {
+          ArrayPush(same, data);
+        }
+      }
+    }
+    return same;
+  }
+
+  private func Holds(player: ref<GameObject>, record: TweakDBID, seed: Uint32) -> Bool {
+    let same = TandemTradeTable.Same(player, record, seed);
+    return ArraySize(same) > 0;
+  }
+
+  // In how many stats (Stats) and parts an item differs from a line of the
+  // table: a part missing, or one too many, each counts one.
+  private func Unlike(data: wref<gameItemData>, side: Int32, index: Int32, item: TandemTradeItem) -> Int32 {
+    let stats = TandemTradeTable.Stats();
+    let unlike = 0;
+    for stat in stats {
+      let has = data.HasStatData(stat) ? data.GetStatValueByType(stat) : 0.0;
+      unlike += AbsF(has - this.Said(side, index, item, stat)) > 0.01 ? 1 : 0;
+    }
+    let parts = TandemTradeTable.PartsOf(data);
+    let matched = 0;
+    let p = 0;
+    while p < item.parts {
+      let said = TandemTrade.TradePartAt(side, index, p);
+      for part in parts {
+        matched += InnerItemData.GetSlotID(part) == said.slot && ItemID.GetTDBID(InnerItemData.GetItemID(part)) == said.record ? 1 : 0;
+      }
+      p += 1;
+    }
+    return unlike + item.parts + ArraySize(parts) - 2 * matched;
+  }
+
+  // What a line of the table says of a stat (0: nothing).
+  private func Said(side: Int32, index: Int32, item: TandemTradeItem, type: gamedataStatType) -> Float {
+    let s = 0;
+    while s < item.stats {
+      let stat = TandemTrade.TradeStatAt(side, index, s);
+      if stat.stat == EnumInt(type) {
+        return stat.value;
+      }
+      s += 1;
+    }
+    return 0.0;
+  }
+
+  // The id a traded item comes in with: its own seed, or the next one free
+  // when our V holds that very item too (co-op gave every player one). Our
+  // V's record and the table know an item by its record and seed alone
+  // (vrecord.hpp, trade::Valid): two of one seed would be kept as one.
+  private func NewId(player: ref<GameObject>, item: TandemTradeItem) -> ItemID {
+    let id = TandemTradeTable.IdOf(item.record, item.seed);
+    let offset = 1;
+    while item.seed != 0u && offset < 32 && this.Holds(player, item.record, ItemID.GetRngSeed(id)) {
+      id = ItemID.CreateFromSeedWithOffset(item.record, item.seed, offset);
+      offset += 1;
+    }
+    if offset > 1 {
+      TandemNative.Log(s"trade: \(TandemNames.Of(item.record)) seed \(item.seed) is ours already: taken under seed \(ItemID.GetRngSeed(id))");
+    }
+    return id;
   }
 
   // Their side as items the screen can show: made here from what they
@@ -1175,7 +1309,7 @@ public class TandemTradeTable {
     let i = 0;
     while i < removed {
       let item = TandemTrade.TradeItemAt(6, i);
-      let id = TandemTradeTable.IdOf(item.record, item.seed);
+      let id = this.Ours(6, i, true);
       let have = ts.GetItemQuantity(player, id);
       if have < item.quantity {
         short += 1;
@@ -1203,10 +1337,7 @@ public class TandemTradeTable {
     }
     this.m_trades += 1;
     TandemTrade.TradeApplied();
-    // (A test game never saves.)
-    this.m_saveOwed = TandemNative.IsHost() && TandemWorldOverlay.SavesOn();
-    this.m_savedSince = false;
-    this.m_saveFrom = this.m_now + 10.0;
+    this.OweSave();
     TandemNative.Log(s"trade: applied with \(this.NameOf(with)): gave \(TandemTrade.TradeItemCount(2)) stacks and \(TandemTrade.TradeMoney(2)) eddies, took \(taken) stacks and \(got) eddies");
     this.Durable();
   }
@@ -1227,13 +1358,7 @@ public class TandemTradeTable {
       // (Never one our game lacks: ToggleAgree refuses such a table, and a
       // commit is only of offers both confirmed.)
       let item = TandemTrade.TradeItemAt(side, i);
-      let id = TandemTradeTable.IdOf(item.record, item.seed);
-      if item.seed != 0u && ts.HasItem(player, id) {
-        // We own that very item already (co-op gave every player one): this
-        // one gets another seed rather than vanish into it.
-        id = ItemID.CreateFromSeedWithOffset(item.record, item.seed, 1);
-        TandemNative.Log(s"trade: \(TandemNames.Of(item.record)) seed \(item.seed) is ours already: taken under another seed");
-      }
+      let id = side == 5 ? TandemTradeTable.IdOf(item.record, item.seed) : this.NewId(player, item);
       let ok = ts.GiveItem(player, id, item.quantity);
       if item.seed != 0u {
         let data = ts.GetItemData(player, id);
@@ -1396,6 +1521,11 @@ public class TandemTradeTable {
       } else {
         TandemNative.Log(s"trade: back \(arg) x\(count): \(this.TakeBack(id, count))");
       }
+    } else if Equals(verb, "own") {
+      // (test) A unique item of that record and seed into our inventory.
+      let made = TandemTradeTable.IdOf(TDBID.Create(arg), Cast<Uint32>(count));
+      let given = GameInstance.GetTransactionSystem(this.m_game).GiveItem(GetPlayer(this.m_game), made, 1);
+      TandemNative.Log(s"trade: own \(arg) seed \(count): \(given)");
     } else if Equals(verb, "money") {
       this.SetMoney(StringToInt(arg, 0));
     } else if Equals(verb, "asks") {
