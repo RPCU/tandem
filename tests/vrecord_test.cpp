@@ -8,6 +8,7 @@
 #include "tandem/compat.hpp"
 #include "tandem/progress.hpp"
 #include "tandem/vrecord.hpp"
+#include "vrecord_040.hpp"
 
 #include <doctest/doctest.h>
 
@@ -101,6 +102,115 @@ TEST_CASE("v record: its file, written and read back; a cut one is none") {
   CHECK_FALSE(Read("tandem-vrecord 2\nlocker 1 2a 0 0\nend\n").has_value());
   record.applied = true;
   CHECK(Read(Write(record))->applied);
+}
+
+TEST_CASE("v record: what came after version 4 stands after its end, whole or none") {
+  Record record{.session = 0x1234abcd, .baseline = Base(), .now = Base(), .ledger = {"7 9"}};
+  // Nothing to put in it: the file is what version 4 wrote, byte for byte.
+  const auto plain = Write(record);
+  CHECK(plain.ends_with("ledger 7 9\nend\n"));
+  record.now.used = {{0, 3}, {2, 1}};
+  const auto text = Write(record);
+  CHECK(text == plain.substr(0, plain.size() - 4) +
+                    "ledger more\nend\nmore\nused 0 3\nused 2 1\nmore-end\n");
+  CHECK(Read(text) == record);
+  // Cut anywhere, between `end` and `more` too: no record (its last-good
+  // copy is read), the last line's end aside.
+  for (std::size_t cut = 0; cut + 1 < text.size(); ++cut)
+    CHECK_FALSE(Read(std::string_view(text).substr(0, cut)).has_value());
+  // Nothing whole anywhere: what stands before `end` is still good, on this
+  // build as on an older one; the last-good copy comes first.
+  auto main = record;
+  main.now.used.clear();
+  const auto cut = std::string_view(text).substr(0, text.size() - 12);
+  CHECK(ReadMain(cut) == main);
+  CHECK(ReadBest(cut, "") == main);
+  CHECK(ReadBest(cut, text) == record);
+  CHECK_FALSE(ReadMain(std::string_view(text).substr(0, plain.size() / 2)).has_value());
+  const auto torn = LoadFile(cut, "");
+  CHECK(torn.found == Found::LastGood);
+  CHECK(torn.record == main);
+  CHECK(LoadFile(cut, text).record == record);
+  // A line of a later build is passed over; one we know and cannot read is not.
+  const std::string head = "tandem-vrecord 4\ngame 2.51\nend\n";
+  CHECK(Read(head + "more\nlater 1 2 x\nused 1 2\nmore-end\n")->now.used ==
+        std::map<std::int32_t, std::int32_t>{{1, 2}});
+  CHECK(Read(head + "more\nmore-end\n").has_value());
+  for (const char *bad :
+       {"used 0", "used x 1", "used 0 0", "used 0 -2", "used -1 1", "used 0 1001"})
+    CHECK_FALSE(Read(head + "more\n" + bad + "\nmore-end\n").has_value());
+  // No block: an older record, nothing used.
+  CHECK(Read(head)->now.used.empty());
+}
+
+TEST_CASE("v record: 0.4.0 reads a newer file as its own, all but what it never knew") {
+  Record record{.session = 0x1234abcd, .baseline = Base(), .now = Base(), .ledger = {"7 9"}};
+  record.now.boosts = {{837, 42.5f}};
+  record.now.data[{0xBBull, 0}] = {.stats = {{4, 1.5f}}, .parts = {{9, {0xCCull, 3}}}};
+  const auto without = v040::Read(Write(record));
+  REQUIRE(without.has_value());
+  record.now.used = {{0, 3}, {2, 1}};
+  const auto text = Write(record);
+  const auto same = [&](std::string_view file) {
+    const auto old = v040::Read(file);
+    REQUIRE(old.has_value());
+    CHECK(old->session == without->session);
+    CHECK(old->baseline == without->baseline);
+    CHECK(old->now == without->now);
+    CHECK(old->lockers == without->lockers);
+    CHECK_FALSE(old->applied);
+    // One ledger line more, "more": no two numbers, so the script that
+    // gives the ledger back passes over it (VRecord.reds, as in 0.4.0).
+    CHECK(old->ledger == std::vector<std::string>{"7 9", "more"});
+  };
+  same(text);
+  CHECK(without->now.money == record.now.money);
+  CHECK(without->now.items == std::map<v040::ItemKey, std::int32_t>(record.now.items));
+  // Cut anywhere after its `end`: the older part is still good.
+  for (auto cut = text.find("\nend\n") + 4; cut <= text.size(); ++cut)
+    same(std::string_view(text).substr(0, cut));
+}
+
+TEST_CASE("v record: what was used for good is given once, round by round") {
+  Snapshot home = Base();
+  Snapshot target = home;
+  target.used = {{0, 3}, {1, 1}};
+  auto fix = Restore(target, home);
+  CHECK(fix.used == target.used);
+  CHECK(fix.Size() == 2);
+  // Given this round, read back on the next; one used at home since counts
+  // for nothing more, and nothing is taken back.
+  home.used = {{0, 3}};
+  CHECK(Restore(target, home).used == std::map<std::int32_t, std::int32_t>{{1, 1}});
+  home.used = {{0, 4}, {1, 1}};
+  CHECK(Restore(target, home).Empty());
+  // No part in whose record it is.
+  CHECK(Matches(home, Base()));
+}
+
+TEST_CASE("v record: a food eaten in the session is worth the game's own next step at home") {
+  const std::int32_t health[] = {2, 3, 5, 7, 9}; // Items.PermanentHealthFood.healthIncreasePerUse
+  // `eaten` foods from a save's counter: what they add in all, and the counter.
+  const auto eat = [&](std::int32_t counter, int eaten) {
+    std::int32_t added = 0;
+    for (int i = 0; i < eaten; ++i) {
+      const auto step = EatFood(counter, 5);
+      added += health[step.index];
+      counter = step.counter;
+    }
+    return std::pair{added, counter};
+  };
+  CHECK(eat(0, 5) == std::pair{26, 4});
+  CHECK(eat(3, 1) == std::pair{7, 4});
+  CHECK(eat(3, 2) == std::pair{16, 4}); // the counter stands still: the count alone tells the fifth
+  CHECK(eat(3, 3) == std::pair{25, 4}); // a sixth: the last value again, as the game gives it
+  CHECK(eat(4, 1) == std::pair{9, 4});
+  CHECK(eat(4, 2) == std::pair{18, 4});
+  CHECK(eat(4, 3) == std::pair{27, 4});
+  // A list or a counter that is not the game's: never out of the list.
+  CHECK(EatFood(9, 5) == FoodStep{4, 4});
+  CHECK(EatFood(-1, 5) == FoodStep{0, 1});
+  CHECK(EatFood(2, 0) == FoodStep{0, 0});
 }
 
 TEST_CASE("v records: each session's own file, never a waiting one's") {
@@ -959,6 +1069,7 @@ namespace {
 struct ModelSave {
   Snapshot v;
   Stamps stamps;
+  std::int32_t raised{}; // what V used for good, as the game holds it
 };
 struct Model {
   std::vector<ModelSave> saves;
@@ -968,6 +1079,8 @@ struct Model {
   Hand hand;
   bool session{};
   Snapshot durable;
+  // What V used for good, in memory and durable: v.used only counts.
+  std::int32_t raised{}, durableRaised{};
   std::uint64_t clock{1000};
   std::uint32_t seed{};
 
@@ -985,18 +1098,38 @@ struct Model {
   void Earn() {
     v.money += 1 + static_cast<std::int64_t>(Next() % 5);
     v.xp["Level"] += 10;
+    if (Chance(3)) {
+      ++raised;
+      ++v.used[static_cast<std::int32_t>(Next() % static_cast<std::uint32_t>(kUsedKinds))];
+    }
+  }
+  // The V as durable (the counts aside: they are of the V in memory).
+  void CheckDurable() const {
+    auto a = v, b = durable;
+    a.used.clear();
+    b.used.clear();
+    CHECK(a == b);
+    CHECK(raised == durableRaised);
+  }
+  // A record begun anew counts from here (VRecord.reds, with its baseline).
+  void BeginRecord(std::uint64_t stamp) {
+    if (!Continues(hand))
+      v.used.clear();
+    Begin(hand, stamp, v, Files());
   }
   // The record's 5 s write (or the save keys', or the way out's).
   void Write() {
     hand.record.now = v;
     Put(shelf, hand.file, hand.record);
     durable = v;
+    durableRaised = raised;
   }
   // A save of the game: its word marks a record owing applied. `marked`
   // false: the game ended between the save and the mark.
   void Save(bool marked = true) {
-    saves.push_back({v, stamps});
+    saves.push_back({v, stamps, raised});
     durable = v;
+    durableRaised = raised;
     if (hand.owing && marked) {
       hand.record.applied = true;
       Put(shelf, hand.file, hand.record);
@@ -1011,19 +1144,23 @@ struct Model {
     session = false;
     hand = {};
     v = saves.back().v;
+    v.used.clear();
     stamps = saves.back().stamps;
+    raised = saves.back().raised;
     for (const auto &file : Taken(shelf, stamps))
       std::erase_if(shelf, [&](const Shelved &shelved) { return shelved.file == file; });
     if (const auto pick = Pick(shelf, v, stamps)) {
       hand = {.record = shelf[*pick].record, .file = shelf[*pick].file};
       REQUIRE(Restore(hand.record.now, v).money >= 0); // never below the save
-      v = hand.record.now;                             // the rounds of Restore, to their end
+      for (const auto &[kind, n] : Restore(hand.record.now, v).used)
+        raised += n;
+      v = hand.record.now; // the rounds of Restore, to their end
       stamps = {.owed = 0, .took = hand.record.session};
       hand.owing = true;
       if (!join && !Chance(4)) // the save after the gains (one in four fails)
         Save(!Chance(5));
     }
-    CHECK(v == durable);
+    CheckDurable();
     if (join)
       Join(false);
   }
@@ -1036,9 +1173,9 @@ struct Model {
         return;
       stamps.owed = stamp;
       Save();
-      Begin(hand, stamp, v, Files());
+      BeginRecord(stamp);
     } else {
-      Begin(hand, ++clock, v, Files());
+      BeginRecord(++clock);
     }
     session = true;
     Write();
@@ -1102,7 +1239,7 @@ TEST_CASE("v journeys: joins, crashes and failed saves lose nothing and give not
     if (model.hand.owing) // the save failed: the next one keeps them
       model.Save();
     CHECK(model.shelf.empty());
-    CHECK(model.v == model.durable);
+    model.CheckDurable();
   }
 }
 

@@ -14,6 +14,8 @@ constexpr std::string_view kVersion3 = "tandem-vrecord 3";
 constexpr std::string_view kVersion2 = "tandem-vrecord 2";
 // Before the items' own state (its lines are a subset): read the same way.
 constexpr std::string_view kVersion1 = "tandem-vrecord 1";
+// The block after `end` (Write).
+constexpr std::string_view kMore = "more", kMoreEnd = "more-end";
 
 // Two floats read the same (a stat's value read back after it was set).
 // (One that is not a number, or infinite, reads the same only as itself:
@@ -225,12 +227,18 @@ std::string Mismatch(const Snapshot &loaded, const Snapshot &baseline) {
   return out;
 }
 
+FoodStep EatFood(std::int32_t counter, std::int32_t steps) {
+  const auto last = std::max(steps - 1, 0);
+  const auto index = std::clamp(counter, 0, last);
+  return {.index = index, .counter = std::min(index + 1, last)};
+}
+
 bool Fix::Empty() const { return Size() == 0; }
 
 std::size_t Fix::Size() const {
   return xp.size() + (money != 0 ? 1 : 0) + perks.size() + attributes.size() + points.size() +
          items.size() + parts.size() + stats.size() + recipes.size() + loadout.size() +
-         vehicles.size() + boosts.size();
+         vehicles.size() + boosts.size() + used.size();
 }
 
 namespace {
@@ -352,6 +360,13 @@ Fix Restore(const Snapshot &target, const Snapshot &actual) {
   for (const auto vehicle : target.vehicles)
     if (!actual.vehicles.contains(vehicle))
       fix.vehicles.push_back(vehicle);
+  // What was used for good and not given to this V yet, never taken back.
+  for (const auto &[kind, n] : target.used) {
+    const auto it = actual.used.find(kind);
+    const auto had = it == actual.used.end() ? 0 : it->second;
+    if (n > had)
+      fix.used[kind] = n - had;
+  }
   // The boosts last: a stat reads as the target's only on the target's
   // level, perks and gear, so what it lacks is counted once nothing else
   // is left (counted before, a perk's or a garment's share would be added
@@ -378,9 +393,47 @@ std::string Write(const Record &record) {
       out += std::format("ledger {}\n", line);
   for (const auto &kept : record.lockers)
     out += std::format("locker {:x} {:x} {} {}\n", kept.locker, kept.record, kept.seed, kept.count);
+  std::string more;
+  for (const auto &[kind, n] : record.now.used)
+    more += std::format("used {} {}\n", kind, n);
+  if (!more.empty())
+    out += std::format("ledger {}\n", kMore);
   out += "end\n";
+  if (!more.empty())
+    out += std::format("{}\n{}{}\n", kMore, more, kMoreEnd);
   return out;
 }
+
+namespace {
+// The next line of `text`, taken off it (its line end aside).
+std::string_view Line(std::string_view &text) {
+  const auto newline = text.find('\n');
+  auto line = text.substr(0, newline);
+  text = newline == std::string_view::npos ? std::string_view{} : text.substr(newline + 1);
+  if (!line.empty() && line.back() == '\r')
+    line.remove_suffix(1);
+  return line;
+}
+
+// The block after `end` into `record`: false when it is cut short, or a
+// line it knows is not one.
+bool ReadMore(std::string_view text, bool announced, Record &record) {
+  if (Line(text) != kMore)
+    return !announced;
+  while (!text.empty()) {
+    auto line = Line(text);
+    if (line == kMoreEnd)
+      return true;
+    if (Word(line) == "used") {
+      std::int32_t kind{}, n{};
+      if (!Number(Word(line), kind) || !Number(line, n) || kind < 0 || n <= 0 || n > kUsedMost)
+        return false;
+      record.now.used[kind] = n;
+    }
+  }
+  return false;
+}
+} // namespace
 
 std::int32_t StatFrom250(std::int32_t stat) {
   // 2.51 added TripleTequilaStacks at 1620: the 2.50 stats from
@@ -390,10 +443,12 @@ std::int32_t StatFrom250(std::int32_t stat) {
   return stat >= kInserted ? stat + 1 : stat;
 }
 
-std::optional<Record> Read(std::string_view text) {
+namespace {
+// `block`: the block after `end` too, whole; false: left aside.
+std::optional<Record> ReadAll(std::string_view text, bool block) {
   Record record;
   record.game.clear();
-  bool first = true, ended = false, from250 = false;
+  bool first = true, ended = false, from250 = false, more = false;
   while (!text.empty()) {
     const auto newline = text.find('\n');
     auto line = text.substr(0, newline);
@@ -429,7 +484,10 @@ std::optional<Record> Read(std::string_view text) {
         return std::nullopt;
       record.game = line;
     } else if (key == "ledger") {
-      record.ledger.emplace_back(line);
+      if (line == kMore)
+        more = true;
+      else
+        record.ledger.emplace_back(line);
     } else if (key == "locker") {
       LockerKept kept;
       auto locker = Word(line), item = Word(line), seed = Word(line);
@@ -446,10 +504,14 @@ std::optional<Record> Read(std::string_view text) {
     }
   }
   // A record cut short (a crash while writing) is no record.
-  if (first || !ended)
+  if (first || !ended || (block && !ReadMore(text, more, record)))
     return std::nullopt;
   return record;
 }
+} // namespace
+
+std::optional<Record> Read(std::string_view text) { return ReadAll(text, true); }
+std::optional<Record> ReadMain(std::string_view text) { return ReadAll(text, false); }
 
 namespace {
 constexpr std::string_view kFileOld = "vrecord.txt";
@@ -562,7 +624,11 @@ bool HeldNews(std::string &said, const std::vector<Shelved> &shelf) {
 std::optional<Record> ReadBest(std::string_view text, std::string_view copy) {
   if (auto record = Read(text))
     return record;
-  return Read(copy);
+  if (auto record = Read(copy))
+    return record;
+  if (auto record = ReadMain(text))
+    return record;
+  return ReadMain(copy);
 }
 
 std::string_view NameOf(WriteStep step) {
@@ -583,6 +649,17 @@ Loaded LoadFile(std::optional<std::string_view> text, std::string_view copy) {
     loaded.record = Read(*text);
   if (!loaded.record) {
     loaded.record = Read(copy);
+    // Neither whole: what one still says before its end, not lost with
+    // the block after it.
+    if (!loaded.record) {
+      loaded.record = ReadBest(text.value_or(std::string_view{}), copy);
+      if (loaded.record && !loaded.record->applied) {
+        loaded.found = Found::LastGood;
+        loaded.why = "was cut short after its end, and no whole copy reads: what it says before "
+                     "it is read (what V used for good in the session is not)";
+        return loaded;
+      }
+    }
     if (!loaded.record) {
       loaded.found = Found::NotOurs;
       loaded.why = !text ? "could not be read, and no last-good copy reads: left as it is"
