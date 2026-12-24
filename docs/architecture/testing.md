@@ -1551,11 +1551,12 @@ the pure ones answer as core does.
 - **As the game**: scc gives a declared `let id: TweakDBID;` the bundle's
   TweakDBID constant #0, `NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain`
   (a perk's record; `TestDefaults`), a String `""`, a CName `None`.
-- **Not the game**: locals are zeroed (the game's are not:
-  `scripts-uninitialized.py`), a call's temporaries read right (the
-  game's do not: `scripts-temporaries.py`), wrefs never expire, float
-  formatting is approximate, a null call fails where the game logs and
-  goes on. EulerAngles compose Yaw * Pitch * Roll and an EntityID below
+- **Not the game**: every way the tests are kinder, with its source and
+  what answers it, is in [script-bench.md](script-bench.md): what the
+  runner refuses in our code as the game would misread it, the living world
+  (`TandemVmTestLive*`), the cost of a tick. Outside a living world wrefs
+  never expire and a null call fails where the game logs and goes on; float
+  formatting is approximate. EulerAngles compose Yaw * Pitch * Roll and an EntityID below
   2^32 is dynamic: neither measured in game. Not in CI: it needs the
   game's bundle.
 
