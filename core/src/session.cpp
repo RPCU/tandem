@@ -148,10 +148,10 @@ struct Session::Impl {
   }
 
   // Poll() drops a peer that acknowledged nothing for `timeoutMs`; ENet's own
-  // timeout stays as a backstop at twice that. It counts from the first try
-  // of the oldest message lost since the last acknowledgement: at `timeoutMs` it dropped a peer
-  // whose link was back in time (sim-fuzz seed 10531). A peer reached through
-  // the relay outlives a relay that went silent and comes back
+  // timeout stays as a backstop at twice that. It counts from the first try of
+  // the oldest message lost since the last acknowledgement: at `timeoutMs` it
+  // dropped a peer whose link was back in time (sim-fuzz seed 10531). A peer
+  // reached through the relay outlives a relay that went silent and comes back
   // (RelayLink::HoldMs): its backstop is past the hold.
   void Watch(ENetPeer *peer) const {
     enet_peer_ping_interval(peer, std::max<enet_uint32>(timeoutMs / 10, 1));

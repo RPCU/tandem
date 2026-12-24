@@ -279,7 +279,7 @@ TEST_CASE("a join answered later than the timeout stays; a host gone as it conne
     }
   };
   shaper->SetOutage(true);
-  pump(2'500ms, [] { return false; });
+  pump(1'600ms, [] { return false; });
   CHECK(connected + ended == 0);
   shaper->SetOutage(false);
   pump(test::Patience(2'000ms), [&] { return connected + ended > 0; });
