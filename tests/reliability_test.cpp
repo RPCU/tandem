@@ -7,6 +7,7 @@
 #include "ports.hpp"
 #include "slowdown.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/session.hpp"
 #include "tandem/session_rules.hpp"
 #include "tandem/shaping.hpp"
 #include "tandem/sim/virtual_clock.hpp"
@@ -15,6 +16,7 @@
 
 #include <chrono>
 #include <functional>
+#include <optional>
 
 using namespace std::chrono_literals;
 using namespace tandem;
@@ -253,6 +255,55 @@ TEST_CASE("a friend whose link is back after four seconds stays, one that is gon
   REQUIRE(pair.Pump(test::Patience(6s),
                     [&] { return pair.guestEnded && pair.host->Players().size() == 1; }));
   CHECK(std::chrono::steady_clock::now() - cut < test::Patience(5'200ms));
+}
+
+// A peer's silence counts from its connection, not from the first try of it.
+TEST_CASE("a join answered later than the timeout stays; a host gone as it connects is given up") {
+  std::string error;
+  const auto host = net::Session::Listen(0, 4, error, 1'000ms);
+  REQUIRE_MESSAGE(host, error);
+  const auto shaper = net::Shaper::Start(0, "127.0.0.1", host->LocalPort(), {}, error, 5);
+  REQUIRE_MESSAGE(shaper, error);
+  const auto guest = net::Session::Connect("127.0.0.1", shaper->Port(), error, 1'000ms, 5'000ms);
+  REQUIRE_MESSAGE(guest, error);
+  int connected = 0, ended = 0;
+  const auto pump = [&](std::chrono::milliseconds time, const auto &done) {
+    const auto until = std::chrono::steady_clock::now() + time;
+    while (std::chrono::steady_clock::now() < until && !done()) {
+      host->Poll(1ms);
+      for (const auto &event : guest->Poll(1ms)) {
+        connected += event.kind == net::Event::Kind::Connected ? 1 : 0;
+        ended += event.kind == net::Event::Kind::Disconnected ? 1 : 0;
+      }
+    }
+  };
+  shaper->SetOutage(true);
+  pump(2'500ms, [] { return false; });
+  CHECK(connected + ended == 0);
+  shaper->SetOutage(false);
+  pump(test::Patience(2'000ms), [&] { return connected + ended > 0; });
+  REQUIRE(connected == 1);
+  pump(2'500ms, [] { return false; });
+  CHECK(ended == 0);
+
+  // Another join: the host goes in the moment it is connected.
+  const auto late = net::Session::Connect("127.0.0.1", shaper->Port(), error, 1'000ms, 5'000ms);
+  REQUIRE_MESSAGE(late, error);
+  std::optional<std::chrono::steady_clock::time_point> since, over;
+  const auto until = std::chrono::steady_clock::now() + test::Patience(4s);
+  while (std::chrono::steady_clock::now() < until && !over) {
+    host->Poll(1ms);
+    for (const auto &event : late->Poll(1ms)) {
+      if (event.kind == net::Event::Kind::Connected) {
+        since = std::chrono::steady_clock::now();
+        shaper->SetOutage(true);
+      } else if (event.kind == net::Event::Kind::Disconnected) {
+        over = std::chrono::steady_clock::now();
+      }
+    }
+  }
+  REQUIRE((since && over));
+  CHECK(*over - *since < test::Patience(1'300ms));
 }
 
 TEST_CASE("an outage shorter than the timeout is ridden out; a longer one ends, and joining works "
