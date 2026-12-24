@@ -255,7 +255,7 @@ it named on 2.50, with the same arguments. [2.51-offline]
   grip; the sender's arms from V's own bones while it aims from a seat,
   `pose::AimArms`); vehicle-combat.md, "Hands".
 
-### 13.471 Rigs and clips read from the archives; the game's seat clips park the weapon bone off the hand (2026-12-24, 2.51 files; `tools/archive/anims.py`)
+### 13.471 Rigs and clips from the archives; the game's seat clips park the weapon bone off the hand (2026-12-24, 2.51 files; `tools/archive/anims.py`)
 
 - **A rig** (`animRig`) keeps after its properties its parents (int16 a bone)
   and its reference pose (local, 48 bytes a bone). The third-person body:
