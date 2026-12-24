@@ -19,6 +19,16 @@ public abstract class TandemPillionTest {
       TandemPillionTest.Spawn(system, player, StrAfterFirst(what, "streams "), true);
       return;
     }
+    if Equals(what, "own") {
+      // Our own called one, from wherever our V stands: with no pilot, which
+      // locks saving until the game ends (pair-pillion-save).
+      let ours = TandemSummons.OurCar(game);
+      if IsDefined(ours) {
+        TandemVehicles.Seat(game, player, ours, TandemPillion.RiderSlot());
+      }
+      TandemNative.Log(s"vehicle pillion solo own: \(IsDefined(ours) ? TandemNames.Of(ours.GetRecordID()) : "none called")");
+      return;
+    }
     let bike = GameInstance.FindEntityByID(game, system.m_pillionTestBike) as BikeObject;
     if !IsDefined(bike) {
       TandemNative.Log("vehicle pillion solo: no bike of the test here");
