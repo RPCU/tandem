@@ -383,6 +383,8 @@ std::atomic<std::uint64_t> g_cameraSkipped{0};
 // Any thread the game calls it on: one read, one count. (The game reads the
 // vehicle again after: one emptied in between, by an unmount on another
 // thread, faults as it does without us.)
+// alone: guards: the read of a null vehicle at exe+0x26A3FE5, when the
+// vehicle under V is gone.
 void CameraPlaceDetour(void *camera) {
   if (camera && !*reinterpret_cast<void *const *>(static_cast<const std::uint8_t *>(camera) +
                                                   kCameraVehicle)) {
