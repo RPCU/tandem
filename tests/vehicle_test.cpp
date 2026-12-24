@@ -72,6 +72,53 @@ TEST_CASE("a car's draw says what it drew from (the ride record)") {
   CHECK(track.LastTrace().branch == Branch::Chord);
 }
 
+// Every car of the street is drawn so in play (SetAsBefore: runtime.cpp),
+// and nothing looked at which way it faced (mutants, 2026-12-24).
+TEST_CASE("a street car turns and stops with its states") {
+  const auto turned = [](float yaw) {
+    return proto::Quat{0.f, 0.f, std::sin(yaw / 2.f), std::cos(yaw / 2.f)};
+  };
+  sync::VehicleTrack track;
+  track.SetAsBefore(true);
+  // Round a bend at 10 m/s, from north to 0.4 rad in 100 ms, climbing.
+  track.Push({.seq = 1,
+              .timeUs = 1'000'000,
+              .position = {5.f, 7.f, 1.f},
+              .orientation = turned(0.f),
+              .velocity = {0.f, 10.f, 1.f}});
+  track.Push({.seq = 2,
+              .timeUs = 1'100'000,
+              .position = {4.8f, 7.98f, 1.1f},
+              .orientation = turned(0.4f),
+              .velocity = {-3.9f, 9.2f, 1.f}});
+  // Before its first state: there, as it was.
+  auto view = track.At(990'000);
+  REQUIRE(view.valid);
+  CHECK(view.position == proto::Vec3{5.f, 7.f, 1.f});
+  CHECK(view.velocity == proto::Vec3{0.f, 10.f, 1.f});
+  CHECK(pose::Angle(view.orientation, turned(0.f)) < 0.001f);
+  // Halfway: turned halfway, on the way there.
+  view = track.At(1'050'000);
+  CHECK(pose::Angle(view.orientation, turned(0.2f)) < 0.001f);
+  CHECK(view.position.y == doctest::Approx(7.5f).epsilon(0.01));
+  CHECK(view.position.z == doctest::Approx(1.05f).epsilon(0.01));
+  CHECK_FALSE(view.extrapolated);
+  // Past its last: on along its last velocity, in all three directions,
+  // facing as it last did.
+  view = track.At(1'300'000);
+  CHECK(view.extrapolated);
+  CHECK(pose::Angle(view.orientation, turned(0.4f)) < 0.001f);
+  CHECK(view.position.x == doctest::Approx(4.8f - 3.9f * 0.2f));
+  CHECK(view.position.y == doctest::Approx(7.98f + 9.2f * 0.2f));
+  CHECK(view.position.z == doctest::Approx(1.1f + 0.2f));
+  CHECK(view.velocity == proto::Vec3{-3.9f, 9.2f, 1.f});
+  // Unheard for longer than kExtrapolateUs: it stands, facing the same.
+  view = track.At(1'900'000);
+  CHECK(view.velocity == proto::Vec3{});
+  CHECK(view.position.x == doctest::Approx(4.8f - 3.9f * 0.5f));
+  CHECK(pose::Angle(view.orientation, turned(0.4f)) < 0.001f);
+}
+
 TEST_CASE(
     "a car is drawn between its states, then on, then easing down; braking once known frozen") {
   using Track = sync::VehicleTrack;
@@ -651,8 +698,10 @@ TEST_CASE("the moment a car is drawn at spreads a step of the clock over frames"
   }
   // The estimate steps 20 ms ahead: never more than a tenth of a frame more
   // per frame, always forward, and caught up within 7 frames.
+  // (The step's own frame counts: a clock that took it at once passed here,
+  // 2026-12-24.)
+  std::uint64_t last = target;
   target += 20'000;
-  std::uint64_t last = clock.At(local, target);
   int frames = 0;
   while (last + 1 < target && frames < 100) {
     local += kFrame;
@@ -663,11 +712,105 @@ TEST_CASE("the moment a car is drawn at spreads a step of the clock over frames"
     last = now;
     ++frames;
   }
+  CHECK(frames >= 6);
   CHECK(frames <= 7);
-  // A jump (a loading screen, a new clock): taken at once.
+  CHECK(clock.SnappedUs() == 0);
+  // A jump (a loading screen, a new clock): taken at once, and said.
   target += 2'000'000;
   local += kFrame;
   CHECK(clock.At(local, target) == target);
+  CHECK(clock.SnappedUs() ==
+        doctest::Approx(2'000'000 - static_cast<double>(kFrame)).epsilon(0.01));
+  // Behind it as well as ahead; then it goes on as steadily.
+  target -= 1'000'000;
+  local += kFrame;
+  CHECK(clock.At(local, target) == target);
+  CHECK(clock.SnappedUs() < -900'000);
+  target += kFrame;
+  local += kFrame;
+  CHECK(clock.At(local, target) == target);
+  CHECK(clock.SnappedUs() == 0);
+  // Our own clock started again (another game): as the first time.
+  CHECK(clock.At(1'000, target + 50'000) == target + 50'000);
+}
+
+// The follower (0.4.1's drawing) as it is put somewhere, not eased there.
+TEST_CASE("a copy put where its car is faces and moves as the car does, at once") {
+  const auto turned = [](float yaw) {
+    return proto::Quat{0.f, 0.f, std::sin(yaw / 2.f), std::cos(yaw / 2.f)};
+  };
+  sync::VehicleTrack track;
+  track.Push({.seq = 1,
+              .timeUs = 1'000'000,
+              .position = {5.f, 7.f, 1.f},
+              .orientation = turned(1.f),
+              .velocity = {0.f, 10.f, 0.f}});
+  track.Push({.seq = 2,
+              .timeUs = 1'100'000,
+              .position = {5.f, 8.f, 1.f},
+              .orientation = turned(1.f),
+              .velocity = {0.f, 10.f, 0.f}});
+  auto view = track.At(1'000'000);
+  REQUIRE(view.valid);
+  CHECK(pose::Angle(view.orientation, turned(1.f)) < 0.001f);
+  CHECK(view.velocity.y == doctest::Approx(10.f).epsilon(0.05));
+  for (std::uint64_t at = 1'010'000; at <= 1'100'000; at += 10'000)
+    view = track.At(at);
+  // Its game put the car 200 m off, turned round, driving east.
+  for (std::uint32_t k = 0; k < 3; ++k)
+    track.Push({.seq = 3 + k,
+                .timeUs = 1'200'000 + k * 100'000ull,
+                .position = {205.f + 12.f * 0.1f * static_cast<float>(k), 8.f, 30.f},
+                .orientation = turned(-2.f),
+                .velocity = {12.f, 0.f, 0.f}});
+  for (std::uint64_t at = 1'110'000; at <= 1'210'000; at += 10'000)
+    view = track.At(at);
+  CHECK(view.position.x == doctest::Approx(205.1f).epsilon(0.002));
+  CHECK(view.position.z == doctest::Approx(30.f).epsilon(0.002));
+  CHECK(view.velocity.x == doctest::Approx(12.f).epsilon(0.05));
+  CHECK(std::fabs(view.velocity.y) < 0.5f);
+  CHECK(pose::Angle(view.orientation, turned(-2.f)) < 0.01f);
+}
+
+// A quest places the car, or its game takes it out of a wall: elsewhere, its
+// heading a little other. That is no turning to carry on with.
+TEST_CASE("a car put elsewhere facing a little otherwise does not spin") {
+  const auto turned = [](float yaw) {
+    return proto::Quat{0.f, 0.f, std::sin(yaw / 2.f), std::cos(yaw / 2.f)};
+  };
+  for (const float metres : {10.f, 200.f}) {
+    for (const float turn : {0.1f, 0.5f, -0.5f, 1.5f, 3.f}) {
+      CAPTURE(metres);
+      CAPTURE(turn);
+      sync::VehicleTrack track;
+      std::uint32_t seq = 0;
+      constexpr std::uint64_t kGap = 33'333, kFrom = 1'000'000, kPut = kFrom + 10 * kGap;
+      const auto say = [&](std::uint64_t at) {
+        const auto since = static_cast<float>(at - kFrom) / 1e6f;
+        if (at < kPut)
+          track.Push({.seq = ++seq,
+                      .timeUs = at,
+                      .position = {0.f, 10.f * since, 0.f},
+                      .orientation = turned(0.f),
+                      .velocity = {0.f, 10.f, 0.f}});
+        else
+          track.Push({.seq = ++seq,
+                      .timeUs = at,
+                      .position = {metres, 10.f * since, 0.f},
+                      .orientation = turned(turn),
+                      .velocity = {0.f, 10.f, 0.f}});
+      };
+      std::uint64_t said = kFrom;
+      float worst = 0.f;
+      for (std::uint64_t at = kFrom; at < kPut + 2'000'000; at += 16'667) {
+        for (; said <= at + 100'000; said += kGap) // heard 100 ms ahead of its drawing
+          say(said);
+        const auto view = track.At(at, 0.016667f);
+        worst = std::max(worst, pose::Angle(view.orientation, turned(at > kPut ? turn : 0.f)));
+      }
+      CHECK(worst < 0.02f);
+    }
+  }
 }
 
 namespace {
@@ -1432,8 +1575,8 @@ TEST_CASE("a late joiner gets the host's NPCs where they are now, not the gone o
   CHECK(spawns[0].position.x == 5.f);
 }
 
-TEST_CASE(
-    "a driver's game frozen while its car goes slowly: eased, never put (C++ review, 2026-12-23)") {
+TEST_CASE("a driver's game frozen while its car goes slowly: eased, never put (C++ review, "
+          "2026-12-23)") {
   // The driver's game at 30 fps freezes `freeze` seconds at `speed`: its
   // world moves one 66 ms step while its clock runs. The guess (on for 1.5
   // gaps, then eased to a stand) runs further than the car went: the next

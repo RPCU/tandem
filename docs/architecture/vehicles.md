@@ -486,10 +486,13 @@ again`): out and in. The driver of the car our V rides in too: its empty
 MoveBody`, the first 10 at info) and counted (`taken over`, `handed
 back`). Known limit (0.4.1): that frame shows only when someone leaves a
   car still moving fast (a142, frame 18159, the driver getting out,
-  2026-12-23). Proposed: PreBuckets makes the hand-back frame's move itself
-  (to the view, or ahead of the last one by its velocity when not asked),
-  MoveBody taking over from the frame after, its move then drawn where the
-  car was going. `vehicle ride early on` while on keeps the ask: clearing it
+  2026-12-23: `not asked the tick before`, after `car left parked`: its
+  stream ended, the car settled where it was last sent, `SettleBody`). Left
+  so: moving the car on that frame only moves the standing frame to the
+  next (V sees MoveBody's move a frame late, so a frame of travel is lost
+  somewhere), and shedding it over `kCatchUpS` needs MoveBody's targets,
+  which stop with the stream; with our V getting out, the camera is not in
+  the car. `vehicle ride early on` while on keeps the ask: clearing it
   declined the next frame, drawn as both steps in one (36.7 m/s, ride 71 at
   18 m/s, 2026-12-23). The
   cars' weak handles are let go at the world's detach and at

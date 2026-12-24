@@ -9,11 +9,11 @@ ensure host link=ask
 partner_join
 # The partner's consent at the join rang already (and rang out while it
 # joined): the partner asks again, a new request, which rings.
-pcmd comms unlink Victor
+pcmd comms unlink Nova
 pause 2 # settle: the unlink reaches both games before the new request (no line when the link was off already)
 mark
 pmark
-pcmd comms link Victor
+pcmd comms link Nova
 expect 'comms: showing the link request of ' 20
 expect 'holocall: ringing from .*: the phone.s own call' 5
 await_report 7 "holocall: mode 1 .*the phone: tandem_partner_[0-9]+ phase 1 theirs, contact .+ UIIcon.WardrobeOutfitSilhouette; the HUD's ring: [^ ]" comms holocall

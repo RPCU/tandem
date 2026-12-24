@@ -1,0 +1,51 @@
+name: Restore the compiler cache
+description: >-
+  Start from the compiler cache the nearest ancestor's run left (its artifact
+  ccache-NAME), after build-host.
+
+# Artifacts, not actions/cache: a cache is read only by its own branch and by
+# branches of main, so a branch of rc-* compiled again what rc-* had compiled
+# (158 of 229 files, 10 minutes, on every branch: 2026-12-23), and a GB per
+# run kept the repository at the 10 GB limit, its older caches thrown away.
+
+inputs:
+  name:
+    description: Which cache (linux, plugin, asan)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        NAME: ccache-${{ inputs.name }}
+      run: |
+        mkdir -p "$CCACHE_DIR"
+        date +%s >"$RUNNER_TEMP/ccache-from"
+        # Only from runs of this repository's own branches: a fork's run may
+        # upload anything under that name. No cache is a slow build, never a
+        # failed one.
+        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$NAME&per_page=100" --jq '
+          .artifacts[] | select(.expired | not)
+          | select(.workflow_run.head_repository_id == .workflow_run.repository_id)
+          | "\(.workflow_run.head_sha) \(.id) \(.workflow_run.head_branch)"' >"$RUNNER_TEMP/ccaches" || true
+        # The nearest ancestor's, else the newest of any branch.
+        git rev-list HEAD >"$RUNNER_TEMP/ancestors"
+        found=$(awk 'NR == FNR { if (!($1 in of)) of[$1] = $0; next } $1 in of { print of[$1]; exit }' "$RUNNER_TEMP/ccaches" "$RUNNER_TEMP/ancestors")
+        found=${found:-$(head -1 "$RUNNER_TEMP/ccaches")}
+        if [ -z "$found" ]; then
+          echo "::notice::$NAME: none to start from"
+          exit 0
+        fi
+        read -r commit id branch <<<"$found"
+        if curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -o "$RUNNER_TEMP/ccache.zip" \
+          "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" &&
+          unzip -q -o "$RUNNER_TEMP/ccache.zip" -d "$RUNNER_TEMP" &&
+          tar -xf "$RUNNER_TEMP/ccache.tar" -C "$CCACHE_DIR"; then
+          echo "$NAME: from ${commit::8} ($branch), $(du -sh "$CCACHE_DIR" | cut -f1)"
+        else
+          echo "::warning::$NAME: the cache of ${commit::8} could not be read"
+        fi
+        rm -f "$RUNNER_TEMP/ccache.zip" "$RUNNER_TEMP/ccache.tar"
+        ccache --zero-stats >/dev/null # (this run's own hits in the report)
