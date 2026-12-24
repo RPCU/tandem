@@ -178,12 +178,9 @@ if [ "$instance" != main ]; then
   cache=.cache/instances/$instance
 fi
 shots=$cache/shots
-# The mock players this game's harness starts carry its name: beside another
-# game's sweep (TANDEM_PARALLEL, tools/sweep.sh --instances) or on an
-# instance, only those are stopped, never every tandem-peer.
-export TANDEM_PEER_OF=$instance
-scoped=''
-[ "$instance" = main ] && [ -z "${TANDEM_PARALLEL:-}" ] || scoped=1
+# The mock players started for this game (own_peers, peer_started).
+# shellcheck source=tools/peers.sh
+source "$(dirname "$0")/peers.sh"
 
 # One connection to the game machine for every call, this process's and
 # the next ones' (a scenario makes a hundred or so, each its own handshake
@@ -200,16 +197,6 @@ remote() { ssh "${ssh_mux[@]}" "$host" "$@"; }
 pids_fn="mark=$(printf %q "$mark"); "'game_pids() { local p; for p in $(pgrep "$@"); do [ "$(tr "\0" "\n" <"/proc/$p/environ" 2>/dev/null | sed -n "s/^TANDEM_INSTANCE_ID=//p" | head -1)" = "$mark" ] && echo "$p"; done; return 0; }; '
 
 running() { remote "$pids_fn"'[ -n "$(game_pids -f "[C]yberpunk2077.exe")" ]'; }
-
-# This game's mock players, here (pgrep ARGS: -x tandem-peer, -f PATTERN).
-own_peers() {
-  local p
-  for p in $(pgrep "$@" 2>/dev/null); do
-    # (Not `tr | grep -q` under pipefail: an early match is a SIGPIPE, 141.)
-    grep -qxF "TANDEM_PEER_OF=$instance" < <(tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null) && echo "$p"
-  done
-  return 0
-}
 
 # An instance's keys go to its own X server (gamescope's Xwayland, focused
 # or not) as X keycodes: the Linux code + 8, Esc by name (a lone 9 would be
@@ -616,18 +603,10 @@ reload() {
 
 peer() {
   # The old one must be gone, and its port free, before the new one binds.
-  if [ -n "$scoped" ]; then
-    # shellcheck disable=SC2046 # a list of pids
-    kill $(own_peers -x tandem-peer) 2>/dev/null || true
-  else
-    pkill -x tandem-peer || true
-  fi
+  # shellcheck disable=SC2046 # a list of pids
+  kill $(own_peers -x tandem-peer) 2>/dev/null || true
   for _ in $(seq 1 30); do
-    if [ -n "$scoped" ]; then
-      [ -n "$(own_peers -x tandem-peer)" ] || break
-    else
-      pgrep -x tandem-peer >/dev/null || break
-    fi
+    [ -n "$(own_peers -x tandem-peer)" ] || break
     sleep 0.1
   done
   local args
@@ -645,6 +624,7 @@ peer() {
   body_with_keys args
   mkdir -p "$cache"
   nohup build/linux/peer/tandem-peer "${args[@]}" >"$cache/peer.log" 2>&1 &
+  peer_started $!
   echo "mock player: ${args[*]} ($cache/peer.log)"
 }
 
@@ -922,6 +902,7 @@ pilot_session() {
   build/linux/peer/tandem-peer join "$address:$port" --mode watch --name watcher \
     --record-session "recordings/session/$name.tsession" >"$cache/pilot-session.log" 2>&1 &
   guest=$!
+  peer_started "$guest"
   for _ in $(seq 1 20); do
     grep -q 'recording the session' "$cache/pilot-session.log" && break
     sleep 0.5
@@ -1285,7 +1266,7 @@ deploy() {
 
 # Which game this is, for tools/scenario.sh and tools/sweep.sh (eval).
 where() {
-  printf '%s=%q\n' instance "$instance" dir "$dir" port "$port" cache "$cache" mark "$mark" scoped "$scoped" pids_fn "$pids_fn" run_log "$run_log" cmd_fn "$cmd_fn"
+  printf '%s=%q\n' instance "$instance" dir "$dir" port "$port" cache "$cache" mark "$mark" pids_fn "$pids_fn" run_log "$run_log" cmd_fn "$cmd_fn"
 }
 
 # The newest run's log, its files oldest first: a log of 10 MB rotates
