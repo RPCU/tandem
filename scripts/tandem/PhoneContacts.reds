@@ -123,6 +123,9 @@ public class TandemPhoneContacts {
     row.localizedPreview = about;
     row.hasValidTitle = StrLen(about) > 0;
     row.type = MessengerContactType.Contact;
+    if action == 0 {
+      row.avatarID = TandemHolocall.Picture(); // the one their call shows
+    }
     row.isCallable = true;
     row.hash = -7700 - Cast<Int32>(player) * 16 - action;
     return row;

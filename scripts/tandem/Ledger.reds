@@ -125,7 +125,7 @@ public class TandemLedger {
   // need the one a partner killed in its own world).
   // script logic: each test reads the engine at that step (the NPC's placed
   // id, its own entity, the body object it is now) against what we hid.
-  public func Buries(npc: ref<ScriptedPuppet>) -> Bool {
+  public func Buries(npc: ref<ScriptedPuppet>, npcs: ref<TandemNpcs>) -> Bool {
     if !this.m_on {
       return false;
     }
@@ -153,7 +153,13 @@ public class TandemLedger {
       }
       i += 1;
     }
-    if kept >= TandemRegions.EntryDeaths(id) {
+    // Those who lie here are bodies of deaths of it too: without them, one
+    // of three of a gang killed at its corner had a living one beside it
+    // kept out for it, gone before our V's eyes once the fight was over (the
+    // block, sim.md, 2026-12-24). Nor one held back already, for its twin
+    // (one we kept out that streamed in again is a new body, out again: its
+    // id is in the list of the held back until the next check).
+    if kept + npcs.LyingOf(id) >= TandemRegions.EntryDeaths(id) || npcs.HoldsBack(npc.GetEntityID()) && !ArrayContains(this.m_keptOwn, npc.GetEntityID()) {
       return false;
     }
     return by == 1u || !TandemLedger.QuestNpc(npc);
@@ -209,6 +215,7 @@ public class TandemLedger {
 
   // We saw this placed NPC die here (its proxy is the corpse): no other body.
   public func Witness(entity: EntityID) -> Void {
+    this.TakeBody(entity);
     if EntityID.IsDefined(entity) && !ArrayContains(this.m_witnessed, entity) {
       if ArraySize(this.m_witnessed) >= 256 {
         ArrayErase(this.m_witnessed, 0);
@@ -217,6 +224,39 @@ public class TandemLedger {
       ArrayPush(this.m_witnessed, entity);
       ArrayPush(this.m_witnessedAt, this.m_last);
     }
+  }
+
+  // A body of ours that stands for a placed NPC whose own proxy lies here now
+  // (told again after our own save's load, when the ledger may have laid its
+  // body first): only the proxy stays.
+  private func TakeBody(entity: EntityID) -> Void {
+    let i = ArraySize(this.m_bodies) - 1;
+    while i >= 0 {
+      if this.m_bodies[i].entity == entity && EntityID.IsDefined(entity) {
+        TandemNative.Log(s"ledger: the body of placed npc \(EntityID.ToDebugString(entity)) goes: its proxy lies here");
+        TandemEntities.Delete(this.m_bodies[i].id);
+        ArrayErase(this.m_bodies, i);
+      }
+      i -= 1;
+    }
+  }
+
+  // Our body `id` stands for `entity` from now on.
+  public func Stands(entity: EntityID, id: EntityID, knockedOut: Bool) -> Void {
+    let body = new TandemLedgerBody();
+    body.entity = entity;
+    body.knockedOut = knockedOut;
+    body.id = id;
+    ArrayPush(this.m_bodies, body);
+  }
+
+  // (test) How many of our bodies lie here for `entity`.
+  public func BodiesFor(entity: EntityID) -> Int32 {
+    let count = 0;
+    for body in this.m_bodies {
+      count += body.entity == entity ? 1 : 0;
+    }
+    return count;
   }
 
   // One of our bodies (never an NPC of ours to share).
@@ -316,11 +356,7 @@ public class TandemLedger {
     spec.spawnInView = true;
     spec.active = true;
     ArrayPush(spec.tags, n"Tandem.Body");
-    let body = new TandemLedgerBody();
-    body.entity = death.entity;
-    body.knockedOut = death.knockedOut;
-    body.id = TandemEntities.Create(spec);
-    ArrayPush(this.m_bodies, body);
+    this.Stands(death.entity, TandemEntities.Create(spec), death.knockedOut);
     TandemNative.Log(s"ledger: a body for placed npc \(EntityID.ToDebugString(death.entity)) (\(death.knockedOut ? "knocked out" : "dead") \(death.age) s ago, player \(death.by)'s) at (\(death.x), \(death.y), \(death.z))");
   }
 
@@ -407,6 +443,63 @@ public class TandemLedger {
     ArrayClear(this.m_witnessedAt);
   }
 
+  // (test, "ledger group" | "ledger group kill") the nearest people of our
+  // own world within 60 m that one community entry posts together: how many
+  // of them stand here alive, are kept out of sight, and lie dead; kill: the
+  // nearest of them dies first, by nobody (scenario ledger-group).
+  // script logic: a count of what stands in the engine's world, for a test.
+  private func Group(player: ref<PlayerPuppet>, npcs: ref<TandemNpcs>, kill: Bool) -> Void {
+    let here = player.GetWorldPosition();
+    let bodies: array<ref<NPCPuppet>>;
+    for body in player.GetNPCsAroundObject(60.0) {
+      if IsDefined(body) && !npcs.IsProxyEntity(body.GetEntityID()) && EntityID.IsDefined(TandemPlaced.IdOf(body)) {
+        ArrayPush(bodies, body);
+      }
+    }
+    let best: ref<NPCPuppet>;
+    let bestAt = 61.0;
+    for body in bodies {
+      let far = Vector4.Distance(here, body.GetWorldPosition());
+      if far < bestAt && this.InGroup(bodies, body) > 1 {
+        best = body;
+        bestAt = far;
+      }
+    }
+    if !IsDefined(best) {
+      TandemNative.Log(s"ledger: no group within 60 m (\(ArraySize(bodies)) placed npcs)");
+      return;
+    }
+    if kill && !best.IsDead() {
+      best.Kill(null, false, false);
+    }
+    let entry = TandemPlaced.IdOf(best);
+    let alive = 0;
+    let out = 0;
+    let dead = 0;
+    for body in bodies {
+      if TandemPlaced.IdOf(body) == entry {
+        if body.IsDead() {
+          dead += 1;
+        } else if npcs.HoldsBack(body.GetEntityID()) {
+          out += 1;
+        } else {
+          alive += 1;
+        }
+      }
+    }
+    let at = best.GetWorldPosition();
+    TandemNative.Log(s"ledger: group \(TandemNative.EntityHex(entry)) \(TandemNames.Of(best.GetRecordID())): \(alive) alive, \(out) kept out, \(dead) dead, \(TandemRegions.EntryDeaths(entry)) death(s) in the ledger; the nearest at \(at.X) \(at.Y) \(at.Z)");
+  }
+
+  private func InGroup(bodies: array<ref<NPCPuppet>>, one: ref<NPCPuppet>) -> Int32 {
+    let count = 0;
+    let entry = TandemPlaced.IdOf(one);
+    for body in bodies {
+      count += TandemPlaced.IdOf(body) == entry ? 1 : 0;
+    }
+    return count;
+  }
+
   // (test, tools/game.sh cmd "ledger near" | "ledger goto") the nearest
   // placed NPC of our own world within 200 m that the ledger could keep out
   // (placed: TandemPlaced.IdOf; alive, not a quest's, not a proxy;
@@ -416,6 +509,10 @@ public class TandemLedger {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       TandemNative.Log("ledger: no V");
+      return;
+    }
+    if StrContains(command, "group") {
+      this.Group(player, npcs, StrContains(command, "kill"));
       return;
     }
     let here = player.GetWorldPosition();

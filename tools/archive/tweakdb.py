@@ -60,7 +60,8 @@ class TweakDB:
         return self.data[at : at + length].decode("latin-1"), at + length
 
     def flats(self, kind: str) -> dict[int, object]:
-        """{flat id: value} of one type: TweakDBID, array:TweakDBID, CName, array:CName."""
+        """{flat id: value} of one type: TweakDBID, array:TweakDBID, CName,
+        array:CName, gamedataLocKeyWrapper."""
         if kind in self._cache:
             return self._cache[kind]
         at = self.groups[fnv64(kind)]
@@ -71,6 +72,9 @@ class TweakDB:
         for _ in range(n):
             if kind == "TweakDBID":
                 values.append(struct.unpack_from("<Q", d, at)[0] & 0xFFFFFFFFFF)
+                at += 8
+            elif kind == "gamedataLocKeyWrapper":  # a text's key, 0: none
+                values.append(struct.unpack_from("<Q", d, at)[0])
                 at += 8
             elif kind == "CName":
                 value, at = self._name(at)

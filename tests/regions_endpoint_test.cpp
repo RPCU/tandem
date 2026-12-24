@@ -483,6 +483,127 @@ TEST_CASE("a save loaded inside the session: the others' NPCs are told again to 
   }
 }
 
+TEST_CASE("a save loaded inside the session: the others' bodies are shown again where they lie") {
+  // No record lists a body, no resync says it, and its owner says it once, as
+  // it falls: after our load it was missing on our screen alone.
+  for (const bool host : {true, false}) {
+    CAPTURE(host);
+    auto s = Start();
+    auto &owner = host ? s->ga : s->h;
+    auto &loader = host ? s->h : s->ga;
+    const auto you = owner.endpoint->You();
+    const auto dead = MakeNpcId(you, 1), out = MakeNpcId(you, 2), left = MakeNpcId(you, 3),
+               ours = MakeNpcId(loader.endpoint->You(), 1);
+    for (const std::uint32_t n : {1, 2, 3})
+      owner.Announce(n);
+    loader.Announce(1);
+    REQUIRE(s->Until([&] {
+      return loader.proxies.contains(dead) && loader.proxies.contains(out) &&
+             loader.proxies.contains(left) && owner.proxies.contains(ours);
+    }));
+    REQUIRE(owner.endpoint->SendCombat(proto::NpcPlaced{.npc = dead, .entity = 0xABCDE}));
+    s->For(200ms);
+    owner.endpoint->SendNpcGone(
+        {.npc = dead, .reason = proto::kGoneDead, .killer = you, .flags = proto::kGoneNoPool});
+    owner.endpoint->SendNpcGone({.npc = out, .reason = proto::kGoneKnockedOut, .killer = you});
+    owner.endpoint->SendNpcGone({.npc = left, .reason = proto::kGoneDead, .killer = you});
+    loader.endpoint->SendNpcGone(
+        {.npc = ours, .reason = proto::kGoneDead, .killer = loader.endpoint->You()});
+    const proto::CorpsePose rest{
+        .npc = dead,
+        .position = {4.f, 5.f, 6.f},
+        .yaw = 1.f,
+        .bodies = {{.rotation = {0, 0, 0, 32767}}}}; // (a unit turn: the referee checks it)
+    REQUIRE(owner.endpoint->SendCombat(rest));
+    REQUIRE(s->Until([&] {
+      return loader.gones[dead].size() == 1 && loader.gones[out].size() == 1 &&
+             loader.gones[left].size() == 1;
+    }));
+    // One of them went meanwhile.
+    owner.endpoint->SendNpcGone({.npc = left, .reason = proto::kGoneAway});
+    REQUIRE(s->Until([&] { return loader.gones[left].size() == 2; }));
+    s->For(300ms);
+
+    loader.endpoint->OurWorldAnew();
+    if (!host)
+      loader.endpoint->AskResync(proto::kDomainNpcs);
+    std::map<proto::NpcId, std::vector<std::string>> told;
+    proto::Vec3 where;
+    std::uint8_t flags = 0;
+    const auto until = std::chrono::steady_clock::now() + 700ms;
+    while (std::chrono::steady_clock::now() < until) {
+      for (const auto &event : loader.endpoint->Update(1ms)) {
+        if (const auto *said = std::get_if<events::HostNpcSpawn>(&event)) {
+          told[said->spawn.npc].push_back("spawn");
+          if (said->spawn.npc == dead)
+            where = said->spawn.position;
+        } else if (const auto *gone = std::get_if<events::HostNpcGone>(&event)) {
+          told[gone->gone.npc].push_back(gone->retold ? "again" : "gone");
+          if (gone->gone.npc == dead)
+            flags = gone->gone.flags;
+        } else if (const auto *word = std::get_if<events::Combat>(&event)) {
+          if (const auto *lies = std::get_if<proto::CorpsePose>(&word->message))
+            told[lies->npc].push_back("rest");
+          else if (const auto *placed = std::get_if<proto::NpcPlaced>(&word->message))
+            told[placed->npc].push_back("placed");
+        }
+      }
+      owner.See(owner.endpoint->Update(1ms));
+    }
+    using V = std::vector<std::string>;
+    CHECK(told[dead] == V{"spawn", "placed", "again", "rest"}); // in that order, once
+    CHECK(told[out] == V{"spawn", "again"});
+    CHECK(told[left].empty());
+    CHECK(told[ours].empty());
+    CHECK(where == rest.position);
+    CHECK(flags == proto::kGoneNoPool);
+  }
+}
+
+TEST_CASE("a save loaded inside the session lets go of the others' NPCs our V held") {
+  // An owner keeps a grapple or a carry until its let-go, or until the
+  // holder's puppet goes (Takedowns.reds HostKeep): a loader's puppet stays,
+  // and its new scripts hold nothing to let go of. A takedown or a finisher
+  // ends with its animation.
+  for (const bool host : {true, false}) {
+    CAPTURE(host);
+    auto s = Start();
+    auto &owner = host ? s->ga : s->h;
+    auto &loader = host ? s->h : s->ga;
+    const auto us = loader.endpoint->You();
+    const auto id = [&](std::uint32_t counter) {
+      return MakeNpcId(owner.endpoint->You(), counter);
+    };
+    using How = proto::NpcHoldKind;
+    const std::vector<std::pair<proto::PlayerId, How>> holds{
+        {us, How::Grappled},
+        {us, How::Carried},
+        {us, How::Takedown},
+        {us, How::Finisher},
+        {owner.endpoint->You(), How::Grappled}};
+    for (std::uint32_t i = 0; i < holds.size(); ++i)
+      owner.Announce(i + 1);
+    REQUIRE(s->Until([&] { return loader.proxies.size() == holds.size(); }));
+    for (std::uint32_t i = 0; i < holds.size(); ++i)
+      owner.endpoint->SendNpcHold(
+          {.npc = id(i + 1), .player = holds[i].first, .how = holds[i].second});
+    REQUIRE(s->Until([&] { return loader.endpoint->NpcHolds().size() == holds.size(); }));
+    owner.holdActions = true;
+    loader.proxies.clear(); // its new world
+    loader.endpoint->OurWorldAnew();
+    s->For(300ms);
+    // Asked of the owner's game in our V's name, once each; nothing else.
+    std::map<proto::NpcId, proto::NpcActionKind> asked;
+    for (const auto &action : owner.heldActions) {
+      CHECK(action.player == us);
+      asked[action.npc] = action.kind;
+    }
+    CHECK(owner.heldActions.size() == 2);
+    CHECK(asked[id(1)] == proto::NpcActionKind::Release);
+    CHECK(asked[id(2)] == proto::NpcActionKind::Drop);
+  }
+}
+
 TEST_CASE("a body dropped on parting from its owner is not spoken of to that game again") {
   // sim-fuzz --players 4, seed 7019: a guest that parted from the host let
   // the body of the host's knocked out NPC go; linked again, it heard that
