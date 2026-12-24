@@ -122,6 +122,14 @@ public class TandemVmTestAboard {
     TandemVmEqualInt(TandemVmGetInt("deleted"), 1, "the body is not");
     TandemVmSetInt("sceneBusy", 0);
     TandemVmSetStr("leaving", "");
+    // The tick asks for the car again: not before our V is out of it.
+    system.VmTestTickDeleting();
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 0, "our V in it: the tick keeps it");
+    TandemVmTestAboard.Mounting().vmOurs = EntityID.FromHash(0ul);
+    TandemVmTestAboard.State(0);
+    system.VmTestTickDeleting();
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 1, "our V on foot: it goes");
+    TandemVmEqualInt(system.VmTestStillWaiting(), 0, "nothing is left to delete");
   }
 
   // Its vehicle gone all the same (the engine's own doing): back on foot.
@@ -210,4 +218,9 @@ public class TandemVmTestAboard {
     mounting.vmOurs = EntityID.FromHash(8804ul);
     TandemVmAssert(TandemAboard.Holds(system, EntityID.FromHash(8804ul)), "a car it sits in is held");
   }
+}
+
+@addMethod(TandemSystem)
+public func VmTestTickDeleting() -> Void {
+  this.TickDeleting();
 }
