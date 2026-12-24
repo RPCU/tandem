@@ -350,7 +350,10 @@ vehicle N …: our own copy of it streamed in`), unless someone sat in it,
   own area** in sight of one street both shared their own of a spot, unseen
   until one was bumped, then there twice on both screens: the car of the
   higher id gives way after 2 s (`traffic::YieldsSpot`, `SpotTwin`), its body
-  the other's from then on. A wreck of ours
+  the other's from then on. One handed to a game that runs its own of that
+  spot (the car's game left and came back while a third had it) takes that
+  one's body where it was moved to (`JoinOurs`; not a wreck, nor one with
+  somebody in it: both stay). A wreck of ours
   goes only the population system's way (`TandemWheels.DisposeBySystem`:
   one it did not spawn stays, and no proxy comes onto it) (`entEntity.Dispose`,
   `TandemWheels.Dispose`; `TandemTraffic.Remove`; never one with a player

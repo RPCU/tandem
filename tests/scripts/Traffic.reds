@@ -109,6 +109,12 @@ public abstract class VmStubsTraffic {
     return entity == EntityID.FromHash(7000000ul + Cast<Uint64>(RoundF(x)));
   }
 
+  public static func TandemWheels_PhysicsReady(vehicle: ref<Entity>) -> Bool {
+    return true;
+  }
+
+  public static func TandemWheels_NoteTeleport(id: EntityID) -> Void {}
+
   public static func TandemTrafficRules_YieldsSpot(ours: Uint32, theirs: Uint32, seconds: Float) -> Bool {
     return theirs != 0u && theirs < ours && seconds >= 2.0;
   }
@@ -1234,6 +1240,46 @@ public class TandemVmTestTraffic {
     let taken = theirs.body == EntityID.FromHash(8845ul);
     TandemVmEqualInt(ArraySize(traffic.VmTestCars()), taken ? 1 : 2, "one car shared once given way");
     return taken ? 2 : 1;
+  }
+
+  // Handed a car whose spot is that of one of our own we run: one car from
+  // then on, ours its body, at the place it was moved to; a wreck stays apart.
+  public static func TestTakenCarIsOurs() -> Void {
+    TandemVmTestTraffic.TakesItsOwn(0, true);
+    TandemVmTestTraffic.TakesItsOwn(4, false);
+  }
+
+  private static func TakesItsOwn(flags: Int32, joins: Bool) -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let ours = VmTraffic.Ours(9u, 8847ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    ours.spot = TandemTrafficRules.SpotId(20.0, 0.0, 0.0);
+    let moved = VmScene.Car(8848ul, t"Vehicle.Test", new Vector4(26.0, 0.0, 0.0, 1.0));
+    TandemVmSetNative(moved, "managed", ToVariant(true));
+    let theirs = VmTraffic.Car(5u, moved, 1, 1.0);
+    theirs.record = t"Vehicle.Test";
+    theirs.spot = ours.spot;
+    traffic.VmTestAdd(ours);
+    traffic.VmTestAdd(theirs);
+    TandemVmSetStr("street", "");
+    let take: TandemStreetEvent;
+    take.kind = 7;
+    take.id = 5u;
+    take.player = 5u;
+    take.reason = 16;
+    take.flags = 1 + flags;
+    take.amount = 1.0;
+    traffic.VmTestTake(take);
+    TandemVmAssert(theirs.mine, "ours to run");
+    TandemVmEqualInt(ArraySize(traffic.VmTestCars()), joins ? 1 : 2, "one car, or a wreck beside ours");
+    TandemVmAssert(Equals(StrContains(TandemVmGetStr("street"), "gone 9"), joins), "ours leaves the share at once");
+    TandemVmAssert(Equals(theirs.body == EntityID.FromHash(8847ul), joins), "our own body");
+    let own = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(8847ul)) as VehicleObject;
+    let at = own.GetWorldPosition();
+    TandemVmAssert(Equals(at.X > 25.0, joins), "where it was moved to");
   }
 
   // The session over and a new one: a car moved in the first is still the car

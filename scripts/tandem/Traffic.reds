@@ -2056,6 +2056,41 @@ public class TandemTraffic {
     return "";
   }
 
+  // A car handed to us whose spot is that of one of our own world we run
+  // already (it was moved, its game's world was read anew, and we announced
+  // our copy at the old place): one car, ours its body now, where it was moved
+  // to; what we announced leaves the share. Not one with somebody
+  // in it, nor a wreck (known limit: beside ours whole, it stays).
+  private func JoinOurs(car: ref<TandemCar>, body: ref<VehicleObject>) -> ref<VehicleObject> {
+    let ours = this.OursAtSpot(car);
+    let own = IsDefined(ours) ? TandemTraffic.Body(this.m_game, ours.body) : null;
+    if !IsDefined(own) || (car.flags & 4) != 0 || !GameInstance.GetDynamicEntitySystem().IsManaged(car.body) || this.PlayerIn(own) || this.Occupied(body) {
+      return body;
+    }
+    this.Unyield(ours);
+    // (At once: bodiless in the share, it would be handed to a partner near.)
+    this.Forget(ours.id);
+    TandemStreet.SendGone(ours.id, 0);
+    this.TakeOver(car, own, body);
+    TandemNative.Log(s"street: vehicle \(car.id) handed to us is vehicle \(ours.id) of ours, moved: one car now");
+    return own;
+  }
+
+  private func Occupied(body: ref<VehicleObject>) -> Bool {
+    return body.IsVehicleRemoteControlled() || this.PlayerIn(body) || this.Seated(body, true) + this.Seated(body, false) > 0;
+  }
+
+  // Another car we run, of `car`'s spot and record.
+  private func OursAtSpot(car: ref<TandemCar>) -> ref<TandemCar> {
+    for other in this.m_cars {
+      let ours = other.mine && other.id != car.id && other.record == car.record;
+      if ours && TandemTrafficRules.SameSpot(car.spot, other.spot) && !ArrayContains(this.m_taken, other.body) {
+        return other;
+      }
+    }
+    return null;
+  }
+
   // A vehicle we showed is ours to run from now on (handed over, or
   // inherited from an owner that is gone): the giver's state goes on our
   // body, which drives on. Same body: nothing pops.
@@ -2083,6 +2118,7 @@ public class TandemTraffic {
     car.flags = event.flags;
     car.health = event.amount;
     TandemTraffic.Spare(this.m_game, body, false);
+    body = this.JoinOurs(car, body);
     let inherited = (event.reason & 16) != 0;
     // Given to us because our V drives it remotely (remote-views.md): it is
     // where we drive it already, and our V's hands drive it, not traffic.
