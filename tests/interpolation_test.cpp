@@ -289,6 +289,41 @@ TEST_CASE("a V that runs and stops, as it is sent: drawn to where it stopped, no
   CHECK(back < 0.01f);
 }
 
+TEST_CASE("after a hitch of our own game a runner is where its owner has it, not glided there") {
+  // An enemy at 6 m/s, told 7.5 times a second; our game at 30 fps guesses it
+  // on (a state late), then stands still for a while.
+  for (const std::uint64_t hitchUs : {160'000u, 250'000u, 450'000u, 600'000u, 1'500'000u}) {
+    CAPTURE(hitchUs);
+    Track track;
+    constexpr std::uint64_t kGap = 133'333;
+    std::uint32_t told = 0;
+    const auto hear = [&](std::uint64_t now) {
+      for (; kStart + told * kGap + (told == 30 ? 180'000u : 40'000u) <= now; ++told) {
+        proto::PlayerState s;
+        s.seq = told + 1;
+        s.timeUs = kStart + told * kGap;
+        s.position = {6.f * static_cast<float>(told * kGap) / 1e6f, 0.f, 0.f};
+        s.velocity = {6.f, 0.f, 0.f};
+        track.Push(s, now);
+      }
+    };
+    bool stood = false;
+    for (std::uint64_t now = kStart + 40'000; now < kStart + 7'000'000; now += 33'333) {
+      // As it is about to be heard again: guessed for as long as it lasts.
+      if (!stood && now > kStart + 30 * kGap + 130'000) {
+        now += hitchUs;
+        stood = true;
+      }
+      hear(now);
+      const auto view = track.At(now);
+      if (!stood)
+        continue;
+      const float there = 6.f * static_cast<float>(now - track.DelayUs() - kStart) / 1e6f;
+      CHECK(std::abs(view.position.x - there) < 0.15f);
+    }
+  }
+}
+
 TEST_CASE("found driving fast after a silence: put there once, then driven on") {
   Track track;
   std::uint64_t at = kStart;
