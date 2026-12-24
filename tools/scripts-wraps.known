@@ -255,6 +255,7 @@ ScriptedPuppet.OnAccessPointMiniGameStatus c6409b4bf6ea 2.51
 ScriptedPuppet.OnHackTargetEvent 105938c60574 2.51
 ScriptedPuppet.OnInteractionActivated 54c70e8d05af 2.51
 ScriptedPuppet.OnInteractionUsed 814c9da79921 2.51
+ScriptedPuppet.OnScanningLookAtEvent 75b084065441 2.51
 ScriptedPuppet.OnUploadProgressStateChanged 631e233db9a2 2.51
 ScriptedPuppet.OnWorkspotFinishedEvent a38d3a5858e2 2.51
 ScriptedPuppet.OnWorkspotStartedEvent 16ee9d6baf22 2.51
