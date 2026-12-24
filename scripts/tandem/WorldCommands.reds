@@ -336,7 +336,7 @@ public abstract class TandemWorldCommands {
         TandemNative.Log("relic mark: no proxy");
       }
     } else if StrBeginsWith(command, "npc weakspot") {
-      // (test, Combat.reds TandemWeakSpots) "npc weakspot [N | draw | shot]".
+      // (test, Combat.reds TandemWeakSpots) "npc weakspot [N | draw | behind | front | shot]".
       let spotPlayer = GetPlayer(system.GetGameInstance());
       let spotHow = StrLen(command) > 13 ? StrAfterFirst(command, "weakspot ") : "";
       let spotAmount = StringToFloat(spotHow, 40.0);
