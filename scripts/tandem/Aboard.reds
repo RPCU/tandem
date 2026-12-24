@@ -34,7 +34,8 @@ public abstract class TandemAboard {
     if EntityID.IsDefined(ride.parentId) {
       return ride.parentId == vehicle;
     }
-    return system.m_aboardIn == vehicle && TandemAboard.State(game, player) != 0;
+    // (a car driven from afar gives V a vehicle state too, on its feet)
+    return system.m_aboardIn == vehicle && TandemAboard.State(game, player) != 0 && !TandemAboard.Remote(game, player);
   }
 
   // Each tick of a deletion that waits (TandemSystem.TickDeleting): whether

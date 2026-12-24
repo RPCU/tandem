@@ -233,10 +233,6 @@ constexpr Info kCatalogue[] = {
     {"vehicle teleport guard", Degraded, State,
      "the engine's crash on a vehicle teleported while its physics are not ready (a car just "
      "spawned or being removed) is not guarded"},
-    {"vehicle camera guard", Degraded, State,
-     "the engine's crash on V's vehicle camera when the vehicle under V is gone is not guarded"},
-    {"seat lost", Degraded, Fallback,
-     "our V's vehicle is gone and V's state stays seated: neither of the game's ways out took"},
     // PhysX's check of a force on a kinematic body (engine/forceguard.cpp).
     {"kinematic force guard", Degraded, State,
      "a force on a body held kinematic (another game's car, a prop another game moves) is not "
@@ -414,6 +410,11 @@ constexpr Info kCatalogue[] = {
     // frame, frame after frame (observer::TickTwice): a second chain.
     {"tick twice", Degraded, Fallback,
      "co-op's tick ran twice in every frame: everything it does ran twice"},
+    // Our V in a vehicle that goes (engine/guards.cpp, Aboard.reds).
+    {"vehicle camera guard", Degraded, State,
+     "the engine's crash on V's vehicle camera when the vehicle under V is gone is not guarded"},
+    {"seat lost", Degraded, Fallback,
+     "our V's vehicle is gone and V's state stays seated: neither of the game's ways out took"},
 };
 
 std::size_t OrderOf(std::string_view id) {

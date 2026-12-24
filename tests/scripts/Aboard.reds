@@ -108,4 +108,23 @@ public class TandemVmTestAboard {
     TandemAboard.Tick(system);
     TandemVmEqualInt(system.m_aboardLostSteps, 0, "on foot: over");
   }
+
+  // Our V on its feet driving a car from afar has a vehicle state: the car
+  // it last sat in goes at once, and it is taken out of nothing.
+  public static func TestACarDrivenFromAfarHoldsNoOther() -> Void {
+    let system = TandemVmTestAboard.Scene();
+    let mounting = TandemVmTestAboard.Mounting();
+    mounting.vmOurs = EntityID.FromHash(0ul);
+    TandemVmTestAboard.State(1);
+    VmScene.StateMachine().SetEntityID(GetAllBlackboardDefs().PlayerStateMachine.EntityIDVehicleRemoteControlled, EntityID.FromHash(8810ul));
+    TandemVmAssert(!TandemAboard.Holds(system, EntityID.FromHash(8804ul)), "the car it last sat in is not held");
+    TandemVmAssert(TandemAboard.MayGo(system, TandemVmTestAboard.Waiting()), "and goes");
+    TandemVmEqualInt(mounting.vmUnmounts, 0, "nobody is let out");
+    TandemVmSetTime(130.0);
+    TandemAboard.Tick(system);
+    TandemVmEqualInt(system.m_aboardLostSteps, 0, "no seat is lost");
+    // In that car itself, it is held whatever it drives from there.
+    mounting.vmOurs = EntityID.FromHash(8804ul);
+    TandemVmAssert(TandemAboard.Holds(system, EntityID.FromHash(8804ul)), "a car it sits in is held");
+  }
 }
