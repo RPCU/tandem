@@ -91,23 +91,28 @@ jobs:
       CXX: g++-16
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 2
         with:
           submodules: recursive
           fetch-depth: 0 # the build is named after the commit (core/CMakeLists.txt)
 
       - uses: ./.github/actions/build-host
+        timeout-minutes: 2
 
       - name: Install the toolchain
+        timeout-minutes: 5
         uses: ./.github/actions/toolchain
         with:
           packages: g++-16 ninja-build
 
       - uses: ./.github/actions/ccache-restore
+        timeout-minutes: 3
         with:
           name: asan
 
       # task sim:fuzz:asan's build
       - name: Configure
+        id: configure
         run: >-
           cmake -S . -B build/asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
           -DTANDEM_BUILD_PLUGIN=OFF -DTANDEM_BUILD_PEER=ON
@@ -141,6 +146,10 @@ jobs:
         with:
           name: asan
 
+      - name: Prepared?
+        if: failure() && steps.configure.outcome == 'skipped'
+        run: echo "::error title=PREPARATION FAILED, no fault of the code::This job never reached the build (a step before it failed or passed its time limit). Run it again."
+
   fuzz:
     name: sim fuzz (${{ matrix.clock }} clock, shards ${{ matrix.shards }})
     needs: build
@@ -158,19 +167,23 @@ jobs:
         shards: ["0 1 3 5", "2 4 6 7"]
     steps:
       - uses: actions/download-artifact@v7
+        timeout-minutes: 2
         with:
           name: sim-asan
           path: ${{ runner.temp }}
 
       - name: Unpack the binary
+        timeout-minutes: 1
         run: tar -xf "$RUNNER_TEMP/sim-asan.tar"
 
       - uses: actions/checkout@v7
+        timeout-minutes: 2
         with:
           path: src
           sparse-checkout: tools
 
       - name: Fuzz
+        id: fuzz
         env:
           CLOCK: ${{ matrix.clock }}
           LD_LIBRARY_PATH: ${{ github.workspace }}/build/asan/runtime
@@ -214,6 +227,10 @@ jobs:
           path: fuzz-failed/
           retention-days: 7
           if-no-files-found: ignore
+
+      - name: Prepared?
+        if: failure() && steps.fuzz.outcome == 'skipped'
+        run: echo "::error title=PREPARATION FAILED, no fault of the code::This job never reached its first seed (a step before it failed or passed its time limit). Run it again."
 
   # Every message type crosses in a run (sim.md, "Coverage"): each type of
   # proto::Message sent or heard by some simulated game in some shard, on the

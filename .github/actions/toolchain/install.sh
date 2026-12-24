@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # install.sh FOLDER: PACKAGES from the .deb files in FOLDER, else downloaded
-# into it (TRY_SECONDS for the first try). See action.yml.
+# into it (TRY_SECONDS for each try). See action.yml.
 set -uo pipefail
 
 debs=$1
 read -ra packages <<<"${PACKAGES:?}"
 mirrors=/etc/apt/apt-mirrors.txt # the runner's list, its nearest first
-others=("https://archive.ubuntu.com/ubuntu/" "https://mirrors.edge.kernel.org/ubuntu/" "https://archive.ubuntu.com/ubuntu/")
+others=("https://archive.ubuntu.com/ubuntu/" "https://mirrors.edge.kernel.org/ubuntu/")
 # Ubuntu's own list alone: nothing here comes from the image's other ones.
 sources=()
 [ -f /etc/apt/sources.list.d/ubuntu.sources ] &&
@@ -18,13 +18,19 @@ from_folder() {
     sudo DEBIAN_FRONTEND=noninteractive timeout -k 10 300 dpkg -i "$debs"/*.deb
 }
 
-download() { # SECONDS
+download() { # SECONDS, for the lists and the packages together
+  local until=$((SECONDS + $1))
   mkdir -p "$debs/partial"
-  sudo timeout -k 5 "$1" apt-get "${sources[@]}" -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 \
-    -o Acquire::Retries=0 update -q &&
-    sudo timeout -k 5 "$1" apt-get "${sources[@]}" -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 \
-      -o Acquire::Retries=0 -o Dir::Cache::archives="$debs" install -y -q --no-install-recommends \
+  apt "$1" update -q &&
+    apt $((until - SECONDS)) -o Dir::Cache::archives="$debs" install -y -q --no-install-recommends \
       --download-only "${packages[@]}"
+}
+
+apt() { # SECONDS ARGS...
+  local limit=$1
+  shift
+  [ "$limit" -gt 0 ] && sudo timeout -k 5 "$limit" apt-get "${sources[@]}" -o Acquire::http::Timeout=15 \
+    -o Acquire::https::Timeout=15 -o Acquire::Retries=0 "$@"
 }
 
 if from_folder; then
@@ -32,13 +38,13 @@ if from_folder; then
   exit 0
 fi
 
-for try in 0 1 2 3; do
+for try in 0 1 2; do
   if [ "$try" != 0 ]; then
     mirror=${others[try - 1]}
     echo "::warning::toolchain: download $try did not end in time or failed; the next from $mirror"
     [ -f "$mirrors" ] && echo "$mirror" | sudo tee "$mirrors" >/dev/null
   fi
-  if download $((try ? 2 * TRY_SECONDS : TRY_SECONDS)); then
+  if download "$TRY_SECONDS"; then
     sudo rm -rf "$debs/partial" "$debs/lock"
     sudo chown -R "$(id -u)" "$debs"
     if from_folder; then

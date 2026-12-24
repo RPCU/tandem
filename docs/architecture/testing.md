@@ -1893,9 +1893,11 @@ clang-cl)` (`task build:plugin`: Ubuntu's LLVM 20, the MSVC CRT and
   `vanilla/final.reds` predates patch 2.4.)
 - **The compilers** (`.github/actions/toolchain`, every build's): Ubuntu's
   packages from the repository's cache, one per runner image and list of
-  packages; without it from Ubuntu's mirror, cut after a minute and gone on
-  with from the next one. A red one says "DOWNLOAD FAILED, no fault of the
-  code": run the job again. The binaries' runtime (libstdc++, libasan) goes
+  packages; without it from Ubuntu's mirror, cut after 70 s and gone on with
+  from the next one, three in all. A red one says "DOWNLOAD FAILED, no fault
+  of the code". Every step before a build or a first test has its limit (a
+  test job's sum to five minutes), and a job that ends before it says
+  "PREPARATION FAILED": run it again. The binaries' runtime (libstdc++, libasan) goes
   with them: no test or fuzz job installs anything.
 - **Memory** (`.github/actions/build-host`): the runner (4 cores, 16 GB)
   gets 16 GB of swap and one compile job per 3 GB of RAM, at most one per

@@ -13,8 +13,8 @@ inputs:
     description: What to install, separated by spaces
     required: true
   try-seconds:
-    description: How long the first download may take (a later one, twice that)
-    default: "60"
+    description: How long each of the three downloads may take
+    default: "70"
 
 runs:
   using: composite

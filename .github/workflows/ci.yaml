@@ -55,6 +55,7 @@ jobs:
       proven: ${{ steps.inputs.outputs.proven }}
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 2
         with:
           submodules: recursive
           fetch-depth: 0 # the build is named after the commit (core/CMakeLists.txt)
@@ -67,28 +68,33 @@ jobs:
 
       # Swap, ccache, CMAKE_BUILD_PARALLEL_LEVEL from the runner's memory.
       - uses: ./.github/actions/build-host
+        timeout-minutes: 2
         if: steps.inputs.outputs.proven != 'true'
 
       # relay-loopback builds the relay with Go and runs sessions through it.
       - uses: actions/setup-go@v7
+        timeout-minutes: 1
         if: steps.inputs.outputs.proven != 'true'
         with:
           go-version-file: relay/go.mod
           cache: false
 
       - name: Install the toolchain
+        timeout-minutes: 5
         if: steps.inputs.outputs.proven != 'true'
         uses: ./.github/actions/toolchain
         with:
           packages: g++-16 ninja-build
 
       - uses: ./.github/actions/ccache-restore
+        timeout-minutes: 3
         if: steps.inputs.outputs.proven != 'true'
         with:
           name: linux
 
       # task test
       - name: Configure
+        id: configure
         if: steps.inputs.outputs.proven != 'true'
         run: cmake --preset linux
 
@@ -129,6 +135,10 @@ jobs:
         with:
           name: linux
 
+      - name: Prepared?
+        if: failure() && steps.configure.outcome == 'skipped'
+        run: echo "::error title=PREPARATION FAILED, no fault of the code::This job never reached the build (a step before it failed or passed its time limit). Run it again."
+
   core-test:
     name: core tests (${{ matrix.suite }})
     needs: core
@@ -146,24 +156,29 @@ jobs:
         suite: [unit, peer and relay scripts]
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 1
         with:
           submodules: recursive
 
       - uses: actions/setup-go@v7
+        timeout-minutes: 1
         if: matrix.suite != 'unit'
         with:
           go-version-file: relay/go.mod
           cache: false
 
       - uses: actions/download-artifact@v7
+        timeout-minutes: 2
         with:
           name: core-build
           path: ${{ runner.temp }}
 
       - name: Unpack the binaries
+        timeout-minutes: 1
         run: tar -xf "$RUNNER_TEMP/core-build.tar"
 
       - name: Test
+        id: test
         env:
           SUITE: ${{ matrix.suite }}
           LD_LIBRARY_PATH: ${{ github.workspace }}/build/linux/runtime
@@ -182,6 +197,10 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+      - name: Prepared?
+        if: failure() && steps.test.outcome == 'skipped'
+        run: echo "::error title=PREPARATION FAILED, no fault of the code::This job never reached its first test (a step before it failed or passed its time limit). Run it again."
+
   # The second opinion: every case on the machine's clock too, for a release
   # candidate and by hand. It never holds the verdict up (continue-on-error)
   # but is read: a final candidate is green on both clocks, and a case whose
@@ -197,16 +216,20 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 2
 
       - uses: actions/download-artifact@v7
+        timeout-minutes: 2
         with:
           name: core-build
           path: ${{ runner.temp }}
 
       - name: Unpack the binaries
+        timeout-minutes: 1
         run: tar -xf "$RUNNER_TEMP/core-build.tar"
 
       - name: Both clocks
+        id: test
         env:
           LD_LIBRARY_PATH: ${{ github.workspace }}/build/linux/runtime
           LOGS: ${{ runner.temp }}/real
@@ -226,6 +249,10 @@ jobs:
           sed 's/^/- /' verdicts >>"$GITHUB_STEP_SUMMARY"
           exit "$status"
 
+      - name: Prepared?
+        if: failure() && steps.test.outcome == 'skipped'
+        run: echo "::error title=PREPARATION FAILED, no fault of the code::This job never reached its first test (a step before it failed or passed its time limit). Run it again."
+
   plugin:
     name: plugin (Windows, clang-cl)
     runs-on: ubuntu-latest
@@ -238,6 +265,7 @@ jobs:
       XWIN_VERSION: 0.9.0
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 2
         with:
           submodules: recursive
           fetch-depth: 0 # the build is named after the commit (core/CMakeLists.txt)
@@ -261,11 +289,13 @@ jobs:
           path: build/windows/plugin
 
       - uses: ./.github/actions/build-host
+        timeout-minutes: 2
         if: steps.inputs.outputs.proven != 'true'
 
       # Ubuntu's own LLVM 20 (20.1.8 on 26.04, as in devenv); apt.llvm.org
       # has no LLVM 20 for 26.04.
       - name: Install LLVM 20
+        timeout-minutes: 5
         if: steps.inputs.outputs.proven != 'true'
         uses: ./.github/actions/toolchain
         with:
@@ -286,6 +316,7 @@ jobs:
           key: xwin-${{ env.XWIN_VERSION }}-x86_64-sdk-10.0.22621
 
       - name: Fetch the sysroot
+        timeout-minutes: 5
         if: steps.inputs.outputs.proven != 'true' && steps.sysroot.outputs.cache-hit != 'true'
         run: |
           curl -fsSL -o "$RUNNER_TEMP/xwin.tar.gz" \
@@ -298,12 +329,14 @@ jobs:
           du -sh "$TANDEM_XWIN"
 
       - uses: ./.github/actions/ccache-restore
+        timeout-minutes: 3
         if: steps.inputs.outputs.proven != 'true'
         with:
           name: plugin
 
       # task build:plugin
       - name: Configure
+        id: configure
         if: steps.inputs.outputs.proven != 'true'
         run: cmake --preset windows
 
@@ -332,6 +365,10 @@ jobs:
         if: ${{ !cancelled() && steps.inputs.outputs.proven != 'true' }}
         with:
           name: plugin
+
+      - name: Prepared?
+        if: failure() && steps.configure.outcome == 'skipped'
+        run: echo "::error title=PREPARATION FAILED, no fault of the code::This job never reached the build (a step before it failed or passed its time limit). Run it again."
 
   harness:
     # The harness's own test (tools/scenario.sh, game.sh, sweep.sh on
