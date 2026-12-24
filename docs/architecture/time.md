@@ -157,13 +157,14 @@ others`. A real popup's close clears both (`OnPopupCloseRequest` sets
   `stash`, `tutorial`, `breach`: the menu's own slow motion set as the game
   sets it, without the menu; `popup`: a stopping tutorial popup up on the
   blackboard, without its stop; the world speed logged a second in);
-  `tools/game.sh cmd time tutorial FACT PATH`: a real one, the game's own
+  `tools/game.sh cmd time tutorial PATH`: a real one, the game's own
   popup and stop, up until the player's key (`close_tutorial`: C, Escape),
-  refused unless `test = on` (it sets a quest fact):
-  its quest raises it while `FACT` is 0 and tutorials are on
-  (`base\quest\tutorials.questphase`), else the command writes the onscreen
-  `PATH` to `Popup_Data` as the quest node does (no video); scenario
-  `time-tutorial` (`vehicles_buying_tutorial`, C closes it); scenario
+  refused unless `test = on`: the command writes the onscreen `PATH` to
+  `Popup_Data` as the quest node does (no video; not by the quest's fact,
+  which reaches no popup: `research/engine/story.md` §13.389);
+  `test query popup` reads the popup's widget; scenario `time-tutorial`
+  (`onscreens/tutorials_new/vehicle_buying`: on screen, the world's speed
+  and the host's clock under it, C closes it; not yet run so); scenario
   `time-menus` (each menu at full speed with the mock player in, and the
   host's clock as the mock player hears it at 8 game seconds a second
   while the map is held; if the clock does not follow the world's slow

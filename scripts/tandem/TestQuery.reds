@@ -23,6 +23,9 @@
 //                         are drawn (not what `presence hud` forces): "call
 //                         HOW|boss HOW|choices HOW", HOW hidden, or shown
 //                         LEFT TOP RIGHT BOTTOM
+//   popup                 the game's own tutorial popup, from its widget as it
+//                         is drawn (not the blackboard, which asks for one):
+//                         hidden, or "shown LEFT TOP RIGHT BOTTOM: TITLE"
 //   hour                  the game's hour of the day, 0 to 23
 //   stamina               our V's stamina, percent (2 decimals)
 //   dilation              yes: time dilation is on in our game (a
@@ -230,6 +233,8 @@ public class TandemTestQuery {
       if IsDefined(hud) {
         value = hud.Rects();
       }
+    } else if Equals(what, "popup") {
+      value = TandemTestPopup.Shown();
     } else if Equals(what, "hour") {
       value = s"\((TandemWorld.GameSeconds(game) % 86400) / 3600)";
     } else if Equals(what, "stamina") {
@@ -623,4 +628,57 @@ public class TandemTestQuery {
     let slot = info.slotId.id;
     return s"\(record) \(NameToString(slot)) \(EntityID.GetHash(car))";
   }
+}
+
+// The game's tutorial popup on screen (`test query popup`).
+public abstract class TandemTestPopup {
+  public static func Shown() -> String {
+    let panel: wref<TutorialPopupDisplayController> = null;
+    for layer in GameInstance.GetInkSystem().GetLayers() {
+      for controller in layer.GetGameControllers() {
+        let popup = controller as TutorialPopupGameController;
+        if IsDefined(popup) && !IsDefined(panel) {
+          panel = TandemTestPopup.Drawn(popup.GetRootWidget(), 8);
+        }
+      }
+      // A layer that does not list it: its widgets are looked through.
+      if !IsDefined(panel) && Equals(layer.GetLayerName(), n"inkGameNotificationsLayer") {
+        panel = TandemTestPopup.Drawn(layer.GetVirtualWindow(), 16);
+      }
+    }
+    if !IsDefined(panel) {
+      return "hidden";
+    }
+    let widget = panel.GetRootWidget();
+    let from = WidgetUtils.LocalToGlobal(widget, Vector2(0.0, 0.0));
+    let to = WidgetUtils.LocalToGlobal(widget, widget.GetDesiredSize());
+    return s"shown \(RoundF(from.X)) \(RoundF(from.Y)) \(RoundF(to.X)) \(RoundF(to.Y)): \(panel.TandemTitle())";
+  }
+
+  // The popup's panel at or under a widget, it and every widget over it
+  // visible and not faded out; nothing otherwise.
+  public static func Drawn(widget: wref<inkWidget>, depth: Int32) -> wref<TutorialPopupDisplayController> {
+    if !IsDefined(widget) || !widget.IsVisible() || widget.GetOpacity() <= 0.0 {
+      return null;
+    }
+    let panel = widget.GetController() as TutorialPopupDisplayController;
+    let parent = widget as inkCompoundWidget;
+    if IsDefined(panel) || !IsDefined(parent) || depth <= 0 {
+      return panel;
+    }
+    let i = 0;
+    while i < parent.GetNumChildren() {
+      let found = TandemTestPopup.Drawn(parent.GetWidgetByIndex(i), depth - 1);
+      if IsDefined(found) {
+        return found;
+      }
+      i += 1;
+    }
+    return null;
+  }
+}
+
+@addMethod(TutorialPopupDisplayController)
+public final func TandemTitle() -> String {
+  return inkTextRef.GetText(this.m_title);
 }
