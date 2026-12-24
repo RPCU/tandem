@@ -254,3 +254,25 @@ it named on 2.50, with the same arguments. [2.51-offline]
 - Used: `posestream.cpp` (a seated puppet's weapon bones at the rig's rest
   grip; the sender's arms from V's own bones while it aims from a seat,
   `pose::AimArms`); vehicle-combat.md, "Hands".
+
+### 13.471 Rigs and clips read from the archives; the game's seat clips park the weapon bone off the hand (2026-12-24, 2.51 files; `tools/archive/anims.py`)
+
+- **A rig** (`animRig`) keeps after its properties its parents (int16 a bone)
+  and its reference pose (local, 48 bytes a bone). The third-person body:
+  `base\characters\base_entities\man_base\man_base.rig` and `woman_base`, 71
+  bones; V's own: `base\characters\entities\player\player_man_skeleton.rig`, 152. `WeaponRight` rests 0.099 m from `RightHand` on both men's.
+  The two bodies at rest: `data/body-rest-2.51.tsv`. [2.51-offline]
+- **A clip** (`animAnimationBufferCompressed`): keys of 10 bytes (time,
+  bone and channel, three u16), of 16 (the same, floats), constants of 16,
+  track keys of 8; a rotation is `(v sqrt(2 - v.v), 1 - v.v)`, its w's sign
+  in the bone's top bit. Not read: `animAnimationBufferSimd`; additive
+  clips are named, not applied. [2.51-offline]
+- **The weapon bone in a seat.** The body rig's own clips key it: passenger
+  `idle` 0.421 m from the hand, constant ((0.13, 0.37, 0.17),
+  `ma_sport1_passenger_r`, the woman's the same), 0.236 m
+  (`ma_standard25_passenger_r`), 0.152 m (`…_passenger_l`); driver `idle`
+  0.414 m, `aim_loop` 0.86 to 1.06 m. V's own seat clips
+  (`pma_…`): 0.10 to 0.12 m in every idle. §13.454's 0.42 m is likely the
+  first; no log names the clip that puppet played. [2.51-offline]
+- Used: `pose::WriteOnto` puts a seated puppet's weapon bones back at rest;
+  `tests/pose_body_test.cpp`.
