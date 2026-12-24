@@ -125,9 +125,10 @@ inline constexpr bool SameEntry(std::uint64_t a, std::uint64_t b) {
 // one another game took over as our world was rebuilt gave its id to the
 // next we announced, before we were told of it again.) `taken`: the members
 // our game holds (PlacedHolder's: run or announced by it) and the session's
-// dead. 0: every one taken. `alone`: our world has one of that entry, or it is
-// a static entity: the entry's own id while it is free, which is all a game of
-// 0.4.0 knows such an NPC by.
+// dead. 0: every one taken. `alone`: a static entity, one person in every
+// game: its own id while it is free. Never the first of a community entry:
+// two games' firsts may be two people, and the second to die under one id was
+// forgotten.
 std::uint64_t PlacedMember(std::uint64_t entry, const std::vector<std::uint64_t> &taken,
                            proto::NpcId npc, bool alone = false);
 

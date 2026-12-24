@@ -122,7 +122,8 @@ Admit AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnsha
 }
 
 Admit AdmitPlaced(twins::Stands stands, bool unplaced, bool assumeTogether, bool covered,
-                  bool ridesUnshared, bool engaged, bool vendorBuried, float alone) {
+                  bool theirWorld, bool ridesUnshared, bool engaged, bool vendorBuried,
+                  float alone) {
   if (unplaced && !assumeTogether)
     return Admit::Wait;
   if (covered && ridesUnshared)
@@ -131,10 +132,18 @@ Admit AdmitPlaced(twins::Stands stands, bool unplaced, bool assumeTogether, bool
     return Admit::HoldBuried;
   if (stands >= twins::Stands::Here)
     return Admit::HoldTwin;
-  if (stands == twins::Stands::Coming || (covered && !engaged && alone < kStandInWait))
+  if (stands == twins::Stands::Coming)
     return Admit::Wait;
+  if (covered && !engaged) {
+    if (theirWorld)
+      return Admit::Hold;
+    if (alone < kStandInWait)
+      return Admit::Wait;
+  }
   return Admit::Announce;
 }
+
+bool TheirWorld(bool covered, bool near, bool story) { return covered && (near || story); }
 
 bool HoldsNow(float waited, bool seen, bool beside) {
   return waited >= kHoldFresh && (!seen || beside || waited >= kHoldInSight);
@@ -144,8 +153,13 @@ bool StandInWaits(float ours) { return ours >= 0.f && ours < kHoldFresh; }
 
 bool StandInHere(float since) { return since >= kLoads; }
 
-bool Released(twins::Stands stands, float empty) {
-  return stands < twins::Stands::Here && empty >= kEmptyWait;
+bool Released(twins::Stands stands, float empty, bool theirWorld) {
+  return stands < twins::Stands::Here && empty >= kEmptyWait &&
+         !(theirWorld && stands == twins::Stands::No);
+}
+
+bool TakeWaits(bool body, bool coming, float waited) {
+  return !body && coming && waited < kTakeWait;
 }
 
 Ride RideOf(bool mounted, bool shared, bool held, bool keep, bool known, float waited) {

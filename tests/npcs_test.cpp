@@ -192,7 +192,7 @@ TEST_CASE("npcs: one placed is held back when its stand-in is here, never before
   using npcs::Admit;
   using twins::Stands;
   const auto admit = [](Stands stands, bool covered, float alone) {
-    return npcs::AdmitPlaced(stands, false, false, covered, false, false, false, alone);
+    return npcs::AdmitPlaced(stands, false, false, covered, false, false, false, false, alone);
   };
   CHECK(admit(Stands::Here, false, 0.f) == Admit::HoldTwin); // the host's too
   CHECK(admit(Stands::Beside, true, 0.f) == Admit::HoldTwin);
@@ -205,13 +205,25 @@ TEST_CASE("npcs: one placed is held back when its stand-in is here, never before
   CHECK(admit(Stands::No, true, 1.5f) == Admit::Announce);
   // In a fight: said at once. A dead vendor's copy, a cover unknown, a ride
   // we hold back: as any other's.
-  CHECK(npcs::AdmitPlaced(Stands::No, false, false, true, false, true, false, 0.f) ==
+  CHECK(npcs::AdmitPlaced(Stands::No, false, false, true, true, false, true, false, 0.f) ==
         Admit::Announce);
-  CHECK(npcs::AdmitPlaced(Stands::No, false, false, false, false, false, true, 0.f) ==
+  CHECK(npcs::AdmitPlaced(Stands::No, false, false, false, false, false, false, true, 0.f) ==
         Admit::HoldBuried);
-  CHECK(npcs::AdmitPlaced(Stands::Here, true, false, false, false, false, false, 0.f) ==
+  CHECK(npcs::AdmitPlaced(Stands::Here, true, false, false, false, false, false, false, 0.f) ==
         Admit::Wait);
-  CHECK(npcs::AdmitPlaced(Stands::No, false, false, true, true, false, false, 9.f) == Admit::Rider);
+  CHECK(npcs::AdmitPlaced(Stands::No, false, false, true, false, true, false, false, 9.f) ==
+        Admit::Rider);
+  // That player's world has nobody there: ours goes; its body only on its
+  // way: not.
+  const auto there = [](Stands stands) {
+    return npcs::AdmitPlaced(stands, false, false, true, true, false, false, false, 9.f);
+  };
+  CHECK(there(Stands::No) == Admit::Hold);
+  CHECK(there(Stands::Coming) == Admit::Wait);
+  CHECK(npcs::TheirWorld(true, true, false));
+  CHECK(npcs::TheirWorld(true, false, true)); // the story's: wherever covered
+  CHECK_FALSE(npcs::TheirWorld(true, false, false));
+  CHECK_FALSE(npcs::TheirWorld(false, false, true));
 
   CHECK_FALSE(npcs::HoldsNow(0.9f, false, true)); // it has just streamed in
   CHECK(npcs::HoldsNow(1.f, false, false));       // out of sight
@@ -219,10 +231,17 @@ TEST_CASE("npcs: one placed is held back when its stand-in is here, never before
   CHECK_FALSE(npcs::HoldsNow(19.f, true, false));
   CHECK(npcs::HoldsNow(20.f, true, false));
 
-  CHECK_FALSE(npcs::Released(Stands::Here, 9.f));
-  CHECK_FALSE(npcs::Released(Stands::No, 0.9f));
-  CHECK(npcs::Released(Stands::No, 1.f));
-  CHECK(npcs::Released(Stands::Coming, 1.f));
+  CHECK_FALSE(npcs::Released(Stands::Here, 9.f, false));
+  CHECK_FALSE(npcs::Released(Stands::No, 0.9f, false));
+  CHECK(npcs::Released(Stands::No, 1.f, false));
+  CHECK(npcs::Released(Stands::Coming, 1.f, false));
+  CHECK(npcs::Released(Stands::Coming, 1.f, true));
+  CHECK_FALSE(npcs::Released(Stands::No, 9.f, true)); // nobody there by its world
+
+  CHECK(npcs::TakeWaits(false, true, 0.f));
+  CHECK_FALSE(npcs::TakeWaits(true, true, 0.f));
+  CHECK_FALSE(npcs::TakeWaits(false, false, 0.f)); // nothing of it is coming
+  CHECK_FALSE(npcs::TakeWaits(false, true, 1.5f));
 }
 
 TEST_CASE("npcs: one seated in a vehicle is shared together with it") {
@@ -609,8 +628,8 @@ TEST_CASE("npcs: a spawn is shown unless its proxy exists, we run it, or it is b
   CHECK_FALSE(npcs::StandInWaits(1.f));
   CHECK_FALSE(npcs::StandInWaits(-1.f)); // none of ours there: at once
   CHECK_FALSE(npcs::StandInHere(-1.f));
-  CHECK_FALSE(npcs::StandInHere(0.1f));
-  CHECK(npcs::StandInHere(0.3f));
+  CHECK_FALSE(npcs::StandInHere(0.5f));
+  CHECK(npcs::StandInHere(0.6f));
   // A side character in its dialogue, held back: lendable; crowd and a
   // stall's vendor are not.
   CHECK(npcs::Lendable(true, false, false));

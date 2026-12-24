@@ -389,25 +389,36 @@ TEST_CASE("twins: by place only within reach, of the same record, and never one 
 }
 
 TEST_CASE("twins: who stands in for each of three alike, one for one") {
+  using twins::StandIn;
   using twins::Stands;
   constexpr std::uint64_t entry = 0xC4CEA62160E3371Aull;
   const std::vector<twins::Body> ours{{.position = {0.f, 0.f, 0.f}, .entity = entry},
                                       {.position = {1.9f, 0.f, 0.f}, .entity = entry},
                                       {.position = {0.f, 1.9f, 0.f}, .entity = entry}};
-  const auto stands = [&](const std::vector<twins::Body> &theirs, const std::vector<bool> &here) {
-    return std::vector<Stands>{twins::StandsFor(theirs, here, ours, 0),
-                               twins::StandsFor(theirs, here, ours, 1),
-                               twins::StandsFor(theirs, here, ours, 2)};
+  const auto stands = [&](const std::vector<StandIn> &theirs) {
+    std::vector<Stands> out;
+    for (std::size_t i = 0; i < ours.size(); ++i)
+      out.push_back(twins::StandsFor(theirs, ours, i, ours[i].position));
+    return out;
   };
-  const twins::Body second{.position = {2.1f, 0.f, 0.f}, .entity = entry + 65};
-  const twins::Body walked{.position = {30.f, 0.f, 0.f}, .entity = entry + 66};
-  CHECK(stands({}, {}) == std::vector{Stands::No, Stands::No, Stands::No});
+  // One of theirs, at the second's post, standing at `at`.
+  const auto at = [&](proto::Vec3 post, proto::Vec3 now, bool here = true) {
+    return StandIn{.post = {.position = post, .entity = entry + 65}, .at = now, .here = here};
+  };
+  const proto::Vec3 first{0.1f, 0.f, 0.f}, second{2.1f, 0.f, 0.f}, third{0.f, 2.f, 0.f};
+  CHECK(stands({}) == std::vector{Stands::No, Stands::No, Stands::No});
   // One of theirs holds back one of ours, the one at its post.
-  CHECK(stands({second}, {true}) == std::vector{Stands::No, Stands::Beside, Stands::No});
-  CHECK(stands({second}, {false}) == std::vector{Stands::No, Stands::Coming, Stands::No});
-  // One that walked off is one of them still.
-  const auto both = stands({second, walked}, {true, true});
-  CHECK(both[1] == Stands::Beside);
-  CHECK(std::ranges::count(both, Stands::Here) == 1);
-  CHECK(std::ranges::count(both, Stands::No) == 1);
+  CHECK(stands({at(second, second)}) == std::vector{Stands::No, Stands::Beside, Stands::No});
+  CHECK(stands({at(second, second, false)}) == std::vector{Stands::No, Stands::Coming, Stands::No});
+  // It walked off: that one's still.
+  CHECK(stands({at(second, {30.f, 0.f, 0.f})}) ==
+        std::vector{Stands::No, Stands::Here, Stands::No});
+  // The third is ours to share (their game has nobody there), and the first's
+  // stand-in walks past it: the two held back stay held, the third ours.
+  CHECK(stands({at(first, third), at(second, second)}) ==
+        std::vector{Stands::Beside, Stands::Beside, Stands::No});
+  // Two games name one person, each at its post: the third has nobody.
+  const auto twice = stands({at(first, first), at(first, first)});
+  CHECK(twice[0] == Stands::Beside);
+  CHECK(std::ranges::count(twice, Stands::No) == 1);
 }

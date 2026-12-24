@@ -67,7 +67,7 @@ public native struct TandemDeath {
 
 public native class TandemRegions extends IScriptable {
   public static native func TakeEvents() -> array<TandemRegionEvent>
-  // The status effects that came with the last event 2 for this NPC.
+  // The status effects that came with the last event 2 for this NPC, once.
   public static native func EffectsOf(npc: Uint32) -> array<TandemRegionEffect>
   // A new id for an NPC of ours: our player id and the plugin's counter,
   // never one given in this session before (a save loaded inside it made
@@ -135,7 +135,7 @@ public native class TandemRegions extends IScriptable {
   // Who stands in here for our own copy `self` of a placed entry's people, of
   // `ourPlaces`, all of them in our world: 0 nobody, 1 its body is not here
   // (yet), 2 it is, 3 beside ours (twins::StandsFor; StandIns.reds).
-  public static native func StandsFor(theirEntities: array<EntityID>, theirPlaces: array<Vector4>, theirHere: array<Bool>, entry: EntityID, ourPlaces: array<Vector4>, self: Int32) -> Int32
+  public static native func StandsFor(theirEntities: array<EntityID>, theirPosts: array<Vector4>, theirPlaces: array<Vector4>, theirHere: array<Bool>, entry: EntityID, ourPosts: array<Vector4>, self: Int32, ourPlace: Vector4) -> Int32
   // For each proxy that came, the index of our own NPC that is the same
   // person (-1: none), one to one (tandem/twins.hpp).
   public static native func MatchTwins(theirRecords: array<TweakDBID>, theirPlaces: array<Vector4>, theirEntities: array<EntityID>, ourRecords: array<TweakDBID>, ourPlaces: array<Vector4>, ourEntities: array<EntityID>, ourBusy: array<Bool>) -> array<Int32>

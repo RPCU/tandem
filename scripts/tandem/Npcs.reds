@@ -20,6 +20,8 @@ public class TandemNpcKnown {
   public let npc: Uint32;
   // The placed id it was announced with (TandemPlaced; none: not placed).
   public let placed: EntityID;
+  // One taken over: where our game first saw it (TandemNpcProxy.post).
+  public let post: Vector4;
   public let seen: Bool;
   // Health last sent (fraction 0..1; -1 none yet), with whether our game
   // cannot kill it now (1: Protected), and whether we said it died.
@@ -124,6 +126,8 @@ public class TandemNpcProxy {
   public let deathOwed: Bool;
   public let deathKiller: Uint32;
   public let deathPool: Bool;
+  // Where its spawn put it: which of its entry it is (StandIns.reds).
+  public let post: Vector4;
   // Its cuts put on again once its ragdoll was laid with more bodies than
   // its owner's (TandemOutcomes.Recut).
   public let recut: Bool;
@@ -408,6 +412,12 @@ public class TandemNpcs {
   // what came about each since: taken in order a moment later
   // (npcs::StandInWaits).
   private let m_waiting: array<TandemNpcEvent>;
+  // Hand-overs to us whose body is not here yet (npcs::TakeWaits), and since
+  // when.
+  private let m_takes: array<TandemRegionEvent>;
+  private let m_takesAt: array<Float>;
+  // Which tenth of those held back is looked at this round (ReleaseHeld).
+  private let m_releaseTurn: Int32;
   // The bosses we run and show (Bosses.reds).
   private let m_bosses: ref<TandemBosses>;
   // Ours fighting a puppet animate as seen (AnimFocus.reds).
@@ -638,6 +648,8 @@ public class TandemNpcs {
   private func Dispose(proxy: ref<TandemNpcProxy>) -> Void {
     if proxy.native {
       let body = GameInstance.FindEntityByID(this.m_game, proxy.id) as ScriptedPuppet;
+      // Its owner's level off it: it may be back one day (ReleaseHeld).
+      this.m_levels.ReleaseProxy(proxy, proxy.id);
       if IsDefined(body) && !ArrayContains(this.m_hiddenIds, proxy.id) {
         let transactions = GameInstance.GetTransactionSystem(this.m_game);
         let right = transactions.GetItemInSlot(body, t"AttachmentSlots.WeaponRight");
@@ -856,6 +868,8 @@ public class TandemNpcs {
     this.m_stands.End();
     ArrayClear(this.m_twins);
     ArrayClear(this.m_waiting);
+    ArrayClear(this.m_takes);
+    ArrayClear(this.m_takesAt);
     ArrayClear(this.m_known);
     this.m_anims.Clear();
     ArrayClear(this.m_missingIds);
@@ -1244,17 +1258,24 @@ public class TandemNpcs {
   // went, handed it on, or its body never came) are ours again, and shared
   // from the next round: their brain and body back, as the session's end
   // gives them (ShowHeldBack). Not one lent to our V, one kept out for the
-  // session's dead, nor a vendor that died in it.
-  private func ReleaseHeld() -> Void {
+  // session's dead, nor a vendor that died in it, nor where another player's
+  // world has nobody (npcs::TheirWorld). Every `step`th of them, from
+  // `turn` on: a tenth a round, each once a second.
+  private func ReleaseHeld(turn: Int32, step: Int32) -> Void {
     let held = this.m_fadedIds;
-    for id in held {
+    let i = turn;
+    while i < ArraySize(held) {
+      let id = held[i];
+      i += step;
       let npc = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
       let entry = this.m_stands.EntryOf(id);
       if IsDefined(npc) && EntityID.IsDefined(entry) && !this.HeldForGood(npc, id) {
         let stands = this.m_stands.For(npc, entry);
-        if TandemNpcRules.Released(stands, this.m_stands.Empty(npc, entry, stands)) {
+        if TandemNpcRules.Released(stands, this.m_stands.Empty(npc, entry, stands), this.TheirWorldEmpty(npc, stands)) {
           ArrayRemove(this.m_fadedIds, id);
           ArrayRemove(this.m_hiddenIds, id);
+          ArrayRemove(this.m_lendable, id);
+          this.m_stands.Released(id);
           this.ShowOwn(npc);
           TandemNative.Log(s"npcs: our own \(EntityID.ToDebugString(id)) \(TandemNames.Of(npc.GetRecordID())) back: nobody stands in for it any more");
         }
@@ -1262,8 +1283,21 @@ public class TandemNpcs {
     }
   }
 
+  // Nobody stands in for this one of ours (`stands` 0) where another player's
+  // world decides who does (npcs::TheirWorld).
+  private func TheirWorldEmpty(npc: ref<NPCPuppet>, stands: Int32) -> Bool {
+    if stands != 0 {
+      return false;
+    }
+    let unplaced = false;
+    let at = npc.GetWorldPosition();
+    let covered = TandemRegionRules.CoveredBy(at, TandemRegionRules.Share(), unplaced) != 0u;
+    let near = covered && TandemRegionRules.CoveredBy(at, TandemNpcRules.TheirPeople(), unplaced) != 0u;
+    return TandemNpcRules.TheirWorld(covered, near, covered && !near && TandemLedger.QuestNpc(npc));
+  }
+
   private func HeldForGood(npc: ref<NPCPuppet>, id: EntityID) -> Bool {
-    return npc.IsDead() || ArrayContains(this.m_lentIds, id) || this.IsProxyEntity(id) || this.m_ledger.KeepsOut(npc) || TandemVendors.IsBuried(npc);
+    return npc.IsDead() || ArrayContains(this.m_lentIds, id) || this.IsProxyEntity(id) || this.m_ledger.KeepsOut(npc, this) || TandemVendors.IsBuried(npc);
   }
 
   private func ShowOwn(body: ref<ScriptedPuppet>) -> Void {
@@ -1454,6 +1488,7 @@ public class TandemNpcs {
       return;
     }
     this.m_twins = waiting;
+    this.m_stands.Round(now); // who stands in for whom, asked anew
     let theirRecords: array<TweakDBID>;
     let theirPlaces: array<Vector4>;
     let theirEntities: array<EntityID>;
@@ -1470,16 +1505,14 @@ public class TandemNpcs {
     let ourBusy: array<Bool>;
     let none = EntityID.FromHash(0ul);
     for known in this.m_known {
-      if this.MayGiveWay(known, due) {
-        let own = GameInstance.FindEntityByID(this.m_game, known.id) as ScriptedPuppet;
-        if IsDefined(own) {
-          ArrayPush(candidates, known);
-          ArrayPush(bodies, own);
-          ArrayPush(ourRecords, own.GetRecordID());
-          ArrayPush(ourPlaces, own.GetWorldPosition());
-          ArrayPush(ourEntities, this.EntryOf(known, own));
-          ArrayPush(ourBusy, TandemRegionRules.Engaged(this.m_game, own));
-        }
+      let own = this.GivesWayTo(known, due);
+      if IsDefined(own) {
+        ArrayPush(candidates, known);
+        ArrayPush(bodies, own);
+        ArrayPush(ourRecords, own.GetRecordID());
+        ArrayPush(ourPlaces, own.GetWorldPosition());
+        ArrayPush(ourEntities, this.EntryOf(known, own));
+        ArrayPush(ourBusy, TandemRegionRules.Engaged(this.m_game, own));
       }
     }
     if ArraySize(candidates) == 0 {
@@ -1507,6 +1540,20 @@ public class TandemNpcs {
   private func MayGiveWay(known: ref<TandemNpcKnown>, due: array<ref<TandemTwinPending>>) -> Bool {
     let stays = known.managed && !(EntityID.IsDefined(known.placed) && this.m_stands.OneTooMany(known.placed));
     return TandemNpcRules.TwinCandidate(known.dead, known.down, stays) && !this.IsDue(due, known.npc);
+  }
+
+  // Its body, when it may give way to one of those looked for.
+  private func GivesWayTo(known: ref<TandemNpcKnown>, due: array<ref<TandemTwinPending>>) -> ref<ScriptedPuppet> {
+    let own = this.MayGiveWay(known, due) ? GameInstance.FindEntityByID(this.m_game, known.id) as ScriptedPuppet : null;
+    return IsDefined(own) && this.StoodInHere(known, own) ? own : null;
+  }
+
+  // A placed one of our own world gives way only to one that stands in for
+  // it, all of its entry weighed (twins::StandsFor): the stand-in of one we
+  // hold back took one of the two we run, which blinked on every screen.
+  private func StoodInHere(known: ref<TandemNpcKnown>, own: ref<ScriptedPuppet>) -> Bool {
+    let entry = TandemPlaced.IdOf(own);
+    return known.managed || !EntityID.IsDefined(entry) || this.m_stands.For(own as NPCPuppet, entry) != 0;
   }
 
   private func EntryOf(known: ref<TandemNpcKnown>, body: ref<ScriptedPuppet>) -> EntityID {
@@ -1778,6 +1825,11 @@ public class TandemNpcs {
     return lying;
   }
 
+  // Ours to run, shared (Known).
+  public func Runs(id: EntityID) -> Bool {
+    return IsDefined(this.Find(id));
+  }
+
   public func HoldsBack(id: EntityID) -> Bool {
     return ArrayContains(this.m_hiddenIds, id);
   }
@@ -1890,6 +1942,8 @@ public class TandemNpcs {
     this.NoteRound(sampling, scaling);
     this.SharePart(36);
     this.m_stands.Round(this.m_now);
+    this.m_releaseTurn = (this.m_releaseTurn + 1) % 10;
+    this.ReleaseHeld(this.m_releaseTurn, 10);
     let around = this.Around(player, this.OtherVs(watched));
     this.SharePart(27);
     TandemNative.PerfNote(2, ArraySize(around));
@@ -2326,7 +2380,7 @@ public class TandemNpcs {
       // it goes as its stand-in is seen.
       this.NoteFresh(npc.GetEntityID());
       let stands = this.m_stands.For(npc, placed);
-      return TandemNpcRules.AdmitPlaced(stands, unplaced, this.m_assumeTogether, covered, covered && this.RidesUnshared(npc), TandemRegionRules.Engaged(this.m_game, npc), TandemVendors.IsBuried(npc), this.m_stands.Alone(npc, placed, stands));
+      return TandemNpcRules.AdmitPlaced(stands, unplaced, this.m_assumeTogether, covered, this.TheirWorldEmpty(npc, stands), covered && this.RidesUnshared(npc), TandemRegionRules.Engaged(this.m_game, npc), TandemVendors.IsBuried(npc), this.m_stands.Alone(npc, placed, stands));
     }
     let seen = covered && TandemSight.Seen(this.m_game, npc, 1.8, 0.5);
     return TandemNpcRules.AdmitNew(unplaced, this.m_assumeTogether, covered, covered && this.RidesUnshared(npc), TandemRegionRules.Engaged(this.m_game, npc), TandemVendors.IsBuried(npc), hides, false, seen, EntityID.IsDefined(placed));
@@ -2379,7 +2433,7 @@ public class TandemNpcs {
       // 2026-12-23).
       let entry = TandemPlaced.IdOf(npc);
       if EntityID.IsDefined(entry) {
-        let placed = TandemRegions.PlacedFree(known.npc, entry, this.PlacedOfEntry(entry), this.m_stands.Copies(entry) <= 1);
+        let placed = TandemRegions.PlacedFree(known.npc, entry, this.PlacedOfEntry(entry), EntityID.IsStatic(id));
         if EntityID.IsDefined(placed) {
           known.placed = placed;
           TandemRegions.Placed(known.npc, placed);
@@ -3945,6 +3999,7 @@ public class TandemNpcs {
     proxy.poise = -1.0;
     proxy.record = record;
     proxy.appearance = appearance;
+    proxy.post = position;
     proxy.id = TandemEntities.Create(spec);
     ArrayPush(this.m_proxies, proxy);
   }
@@ -3958,7 +4013,6 @@ public class TandemNpcs {
   // Each waits 2 s first, in case the event that fixes it is on its way.
   private func Check(now: Float) -> Void {
     this.ForgetGoneIds();
-    this.ReleaseHeld();
     let streamed = this.CheckJumped(now);
     let lost = this.CheckProxies(now, streamed);
     // What the players linked with us share and we do not show.
@@ -4981,12 +5035,53 @@ public class TandemNpcs {
 
   // ---- regions: hand-overs (docs/architecture/regions.md §4) ----
 
+  // Those whose body was not here as they were handed to us, once it is.
+  private func TakeLate() -> Void {
+    let takes = this.m_takes;
+    let since = this.m_takesAt;
+    ArrayClear(this.m_takes);
+    ArrayClear(this.m_takesAt);
+    let i = 0;
+    while i < ArraySize(takes) {
+      this.TakeOrWait(takes[i], since[i]);
+      i += 1;
+    }
+  }
+
+  // Taken, unless its body is still to come: its spawn waits for a copy of
+  // ours to go (m_waiting: done now), or loads.
+  private func TakeOrWait(event: TandemRegionEvent, since: Float) -> Void {
+    this.SpawnWaiting(event.npc);
+    let proxy = this.FindProxy(event.npc);
+    let body = IsDefined(proxy) ? this.ProxyBody(proxy.id) : null;
+    if TandemNpcRules.TakeWaits(IsDefined(body) && body.IsAttached(), IsDefined(proxy) && !proxy.dead, this.m_now - since) {
+      ArrayPush(this.m_takes, event);
+      ArrayPush(this.m_takesAt, since);
+    } else {
+      this.Take(event);
+    }
+  }
+
+  // What waits about this one (FollowEvents), done now.
+  private func SpawnWaiting(npc: Uint32) -> Void {
+    let events = this.m_waiting;
+    ArrayClear(this.m_waiting);
+    for event in events {
+      if event.npc == npc {
+        this.FollowEvent(event, this.m_now);
+      } else {
+        ArrayPush(this.m_waiting, event);
+      }
+    }
+  }
+
   private func TakeRegionEvents(now: Float) -> Void {
+    this.TakeLate();
     for event in TandemRegions.TakeEvents() {
       if event.kind == 1 {
         this.Give(event.npc, event.player);
       } else if event.kind == 2 {
-        this.Take(event);
+        this.TakeOrWait(event, this.m_now);
       } else if event.kind == 3 && event.was == this.m_you {
         this.Lost(event.npc, event.player);
       }
@@ -5160,6 +5255,7 @@ public class TandemNpcs {
     // Its placed id, as an NPC we announced has (PlacedFree: no other of
     // ours is announced under it, two live NPCs under one id).
     known.placed = TandemRegions.PlacedOf(npc);
+    known.post = proxy.post;
     // Its body's own record (DropReborn compares it each round).
     let taken = this.ProxyBody(proxy.id) as NPCPuppet;
     if IsDefined(taken) {

@@ -53,9 +53,15 @@ public native class TandemNpcRules extends IScriptable {
   // TandemRegions.StandsFor; `alone`: how long nobody has stood in for it);
   // whether one waiting to be held back goes now; whether one held back
   // comes back, its stand-in's body not here for `empty` s.
-  public static native func AdmitPlaced(stands: Int32, unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, alone: Float) -> Int32
+  public static native func AdmitPlaced(stands: Int32, unplaced: Bool, assumeTogether: Bool, covered: Bool, theirWorld: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, alone: Float) -> Int32
+  // Another player's world decides who stands there (its V within
+  // TheirPeople, or one of the story's).
+  public static native func TheirPeople() -> Float
+  public static native func TheirWorld(covered: Bool, near: Bool, story: Bool) -> Bool
+  // One handed to us whose body is not here yet waits for it.
+  public static native func TakeWaits(body: Bool, coming: Bool, waited: Float) -> Bool
   public static native func HoldsNow(waited: Float, seen: Bool, beside: Bool) -> Bool
-  public static native func Released(stands: Int32, empty: Float) -> Bool
+  public static native func Released(stands: Int32, empty: Float, theirWorld: Bool) -> Bool
   public static native func AdmitNew(unplaced: Bool, assumeTogether: Bool, covered: Bool, ridesUnshared: Bool, engaged: Bool, vendorBuried: Bool, hides: Bool, twin: Bool, seen: Bool, placed: Bool) -> Int32
   // Seated in a vehicle (npcs::RideOf): 0 as any other, 1 a rider of one
   // we hold back, 2 waits for its vehicle, 3 leaves the shared world.

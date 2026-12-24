@@ -165,14 +165,24 @@ Admit AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnsha
 // stands in for it here (twins::Stands). Its place is never left empty: it is
 // held back once its stand-in's body is here (HoldTwin), waits where it
 // stands while that body is on its way (Wait), and where nobody stands in
-// for it, it is ours to share: uncovered at once, in a higher-ranked
-// player's region after kStandInWait (`alone`: how long nobody has), for
-// that player's game may not have it (the game streams its people within
-// some 85 to 95 m of its V, and a region covers 100: a guest 95 m from the
-// host had nobody at such a post, the block, sim.md, 2026-12-24).
+// for it, it is ours to share where no higher-ranked player's region covers
+// it. Where one does, that player's world decides (`theirWorld`): its game
+// has its people loaded there and this one is not among them (a camp it
+// cleared, a place its quest emptied), so ours is held back. Only past
+// kTheirPeople from its V may its game not have them loaded (it streams them
+// within some 85 to 95 m, and a region covers 100: a guest 95 m from the
+// host had nobody at such a post, the block, sim.md, 2026-12-24): ours is
+// shared there after kStandInWait (`alone`: how long nobody has).
 inline constexpr float kStandInWait = 1.5f;
+inline constexpr float kTheirPeople = 80.f;
 Admit AdmitPlaced(twins::Stands stands, bool unplaced, bool assumeTogether, bool covered,
-                  bool ridesUnshared, bool engaged, bool vendorBuried, float alone);
+                  bool theirWorld, bool ridesUnshared, bool engaged, bool vendorBuried,
+                  float alone);
+// Whether another player's world decides who stands there: a region over it,
+// and its V within kTheirPeople (`near`), or one of the story's or a quest's
+// people (`story`: ours may have it where the other's story moved it on; a
+// guest's own is never shown to the others there).
+bool TheirWorld(bool covered, bool near, bool story);
 // One waiting to be held back for `waited` s goes now: a second after our
 // game first saw it (SuppressSoon), and out of our V's sight, or into its
 // stand-in standing beside it (`beside`); in sight with none beside it,
@@ -186,14 +196,21 @@ bool HoldsNow(float waited, bool seen, bool beside);
 // then, before our V where it had just travelled (the block, 2026-12-24).
 bool StandInWaits(float ours);
 // The stand-in's body counts as here once it has been attached for kLoads
-// (`since`: seconds; below 0: not attached), its look on. Ours then goes at
-// once where it stands beside it, no fade: over 0.6 s the two showed.
-inline constexpr float kLoads = 0.3f;
+// (`since`: seconds; below 0: not attached): it fades in over that (Npcs.reds
+// Ready). Ours then goes at once where it stands beside it, no fade.
+inline constexpr float kLoads = 0.6f;
 bool StandInHere(float since);
 // One of ours held back comes back: its stand-in's body has not been here
-// for `empty` s (it went, it never came).
+// for `empty` s (it went, it never came); not where another player's world
+// has nobody there (TheirWorld).
 inline constexpr float kEmptyWait = 1.0f;
-bool Released(twins::Stands stands, float empty);
+bool Released(twins::Stands stands, float empty, bool theirWorld);
+// One handed to us whose body is not here yet (its spawn waits, StandInWaits,
+// or loads) is taken once it is, for kTakeWait at most: refused at once, it
+// was gone for everyone. (Under the checks' 2 s: they take its proxy away,
+// ours by the record.)
+inline constexpr float kTakeWait = 1.5f;
+bool TakeWaits(bool body, bool coming, float waited);
 
 // Seated in a vehicle (traffic.md, "Occupants"), an NPC of ours is shared
 // together with that vehicle: its seat (NpcSeat) names a vehicle the others

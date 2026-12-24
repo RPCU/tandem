@@ -95,8 +95,8 @@ struct TandemDeath {
 };
 static_assert(alignof(TandemDeath) <= 8, "the script VM aligns struct locals to 8");
 
-// The status effects of each NPC taken over, until the next batch of events
-// (game thread only).
+// The status effects of each NPC handed to us, until they are read: its body
+// may come a moment later (npcs::TakeWaits). Game thread only.
 static std::map<proto::NpcId, std::vector<proto::NpcEffectState>> s_effects;
 
 namespace {
@@ -149,7 +149,7 @@ struct TandemRegions : Red::IScriptable {
   static Red::DynArray<TandemRegionEvent> TakeEvents() {
     Red::DynArray<TandemRegionEvent> out;
     auto events = Regions::Get().Take();
-    if (!events.empty())
+    if (s_effects.size() > 256) // refused ones, never read
       s_effects.clear();
     for (const auto &event : events) {
       const auto &s = event.state;
@@ -178,8 +178,8 @@ struct TandemRegions : Red::IScriptable {
 
   static Red::DynArray<TandemRegionEffect> EffectsOf(std::uint32_t npc) {
     Red::DynArray<TandemRegionEffect> out;
-    if (const auto it = s_effects.find(npc); it != s_effects.end())
-      for (const auto &effect : it->second)
+    if (const auto taken = s_effects.extract(npc))
+      for (const auto &effect : taken.mapped())
         out.EmplaceBack(TandemRegionEffect{
             .record = Red::TweakDBID(ModRecords::Get().Resolve(
                 mods::Kind::Effect, effect.record, {}, tandem::regions::Announcer(npc))),
@@ -410,28 +410,30 @@ struct TandemRegions : Red::IScriptable {
 
   // Who stands in here for our own copy `self` of `entry`'s people, of
   // `ourPlaces`, all of them in our world (twins::StandsFor): 0 nobody, 1 its
-  // body is not here, 2 it is, 3 beside ours. `theirs*`: every NPC that may
-  // (another game's, or one we run on a body we spawned), the ones of other
-  // entries left out here.
+  // body is not here, 2 it is, 3 beside ours. `theirs*`: every NPC of
+  // the entry that may (another game's, or one we run on a body we spawned),
+  // where each was first seen and where it is; `ourPosts`: where ours were.
   static std::int32_t StandsFor(Red::DynArray<Red::EntityID> theirEntities,
+                                Red::DynArray<Red::Vector4> theirPosts,
                                 Red::DynArray<Red::Vector4> theirPlaces,
                                 Red::DynArray<bool> theirHere, Red::EntityID entry,
-                                Red::DynArray<Red::Vector4> ourPlaces, std::int32_t self) {
-    std::vector<twins::Body> theirs, ours;
-    std::vector<bool> here;
-    for (std::uint32_t i = 0; i < theirEntities.Size() && i < theirPlaces.Size(); ++i) {
-      if (!regions::OfEntry(theirEntities[i].hash, entry.hash))
-        continue;
-      theirs.push_back({.position = {theirPlaces[i].X, theirPlaces[i].Y, theirPlaces[i].Z},
-                        .entity = theirEntities[i].hash});
-      here.push_back(i < theirHere.Size() && theirHere[i]);
-    }
-    for (const auto &place : ourPlaces)
-      ours.push_back({.position = {place.X, place.Y, place.Z}, .entity = entry.hash});
+                                Red::DynArray<Red::Vector4> ourPosts, std::int32_t self,
+                                Red::Vector4 ourPlace) {
+    const auto place = [](const Red::Vector4 &at) { return proto::Vec3{at.X, at.Y, at.Z}; };
+    std::vector<twins::StandIn> theirs;
+    std::vector<twins::Body> ours;
+    for (std::uint32_t i = 0; i < theirEntities.Size() && i < theirPosts.Size() &&
+                              i < theirPlaces.Size() && i < theirHere.Size();
+         ++i)
+      theirs.push_back({.post = {.position = place(theirPosts[i]), .entity = theirEntities[i].hash},
+                        .at = place(theirPlaces[i]),
+                        .here = theirHere[i]});
+    for (const auto &post : ourPosts)
+      ours.push_back({.position = place(post), .entity = entry.hash});
     if (self < 0 || static_cast<std::size_t>(self) >= ours.size())
       return 0;
     return static_cast<std::int32_t>(
-        twins::StandsFor(theirs, here, ours, static_cast<std::size_t>(self)));
+        twins::StandsFor(theirs, ours, static_cast<std::size_t>(self), place(ourPlace)));
   }
 
   // One of our NPCs never changes owner (a quest or story NPC, a police unit).

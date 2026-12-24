@@ -117,17 +117,24 @@ struct TandemNpcRules : Red::IScriptable {
   // The same answers, for one placed in the world, by who stands in for it
   // here (`stands`: TandemRegions.StandsFor).
   static std::int32_t AdmitPlaced(std::int32_t stands, bool unplaced, bool assumeTogether,
-                                  bool covered, bool ridesUnshared, bool engaged, bool vendorBuried,
-                                  float alone) {
+                                  bool covered, bool theirWorld, bool ridesUnshared, bool engaged,
+                                  bool vendorBuried, float alone) {
     return static_cast<std::int32_t>(npcs::AdmitPlaced(StandsOf(stands), unplaced, assumeTogether,
-                                                       covered, ridesUnshared, engaged,
+                                                       covered, theirWorld, ridesUnshared, engaged,
                                                        vendorBuried, alone));
+  }
+  static float TheirPeople() { return npcs::kTheirPeople; }
+  static bool TheirWorld(bool covered, bool near, bool story) {
+    return npcs::TheirWorld(covered, near, story);
+  }
+  static bool TakeWaits(bool body, bool coming, float waited) {
+    return npcs::TakeWaits(body, coming, waited);
   }
   static bool HoldsNow(float waited, bool seen, bool beside) {
     return npcs::HoldsNow(waited, seen, beside);
   }
-  static bool Released(std::int32_t stands, float empty) {
-    return npcs::Released(StandsOf(stands), empty);
+  static bool Released(std::int32_t stands, float empty, bool theirWorld) {
+    return npcs::Released(StandsOf(stands), empty, theirWorld);
   }
   // 0 free, 1 rider, 2 waits for its vehicle, 3 leaves the shared world.
   static std::int32_t RideOf(bool mounted, bool shared, bool held, bool keep, bool known,
@@ -380,6 +387,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(CountOf);
   RTTI_METHOD(AdmitNew);
   RTTI_METHOD(AdmitPlaced);
+  RTTI_METHOD(TheirPeople);
+  RTTI_METHOD(TheirWorld);
+  RTTI_METHOD(TakeWaits);
   RTTI_METHOD(HoldsNow);
   RTTI_METHOD(Released);
   RTTI_METHOD(RideOf);

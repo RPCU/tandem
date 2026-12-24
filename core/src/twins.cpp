@@ -65,16 +65,18 @@ std::vector<Pair> Match(std::span<const Body> theirs, std::span<const Body> ours
   return pairs;
 }
 
-Stands StandsFor(std::span<const Body> theirs, const std::vector<bool> &here,
-                 std::span<const Body> ours, std::size_t self, float reach) {
-  for (const auto &pair : Match(theirs, ours, reach)) {
+Stands StandsFor(std::span<const StandIn> theirs, std::span<const Body> ours, std::size_t self,
+                 const proto::Vec3 &at, float reach) {
+  std::vector<Body> posts;
+  for (const auto &one : theirs)
+    posts.push_back(one.post);
+  for (const auto &pair : Match(posts, ours, reach)) {
     if (pair.ours != self)
       continue;
-    if (pair.theirs >= here.size() || !here[pair.theirs])
+    const auto &by = theirs[pair.theirs];
+    if (!by.here)
       return Stands::Coming;
-    return regions::Distance(theirs[pair.theirs].position, ours[self].position) < reach
-               ? Stands::Beside
-               : Stands::Here;
+    return regions::Distance(by.at, at) < reach ? Stands::Beside : Stands::Here;
   }
   return Stands::No;
 }

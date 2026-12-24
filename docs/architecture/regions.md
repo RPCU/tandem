@@ -189,9 +189,11 @@ host ran the first and guests the second.
    **One for one, and no post empty** (`twins::StandsFor`, `StandIns.reds`):
    for each placed NPC of ours, who stands in for it here: a proxy, or one
    we took over on a body we spawned; each stand-in for one of ours, the
-   nearest first, whatever the ranks (one owner per NPC).
+   nearest first, whatever the ranks (one owner per
+   NPC), told apart by where each was
+   first seen: one walks past another's post.
    - Ours is held back only once its stand-in's **body** is here
-     (`npcs::AdmitPlaced`, attached 0.3 s: `StandInHere`); while that body
+     (`npcs::AdmitPlaced`, attached 0.6 s, its fade in: `StandInHere`); while that body
      loads, or never comes, ours stands there, not announced. In sight it
      goes at once into a stand-in beside it (2.5 m), else out of sight, 20 s
      at most.
@@ -199,15 +201,24 @@ host ran the first and guests the second.
      asked for once ours may go (`npcs::StandInWaits`; hiding one in its
      first frames crashed the game, §13.154): the two are never there
      together. What comes about it meanwhile waits behind it, in order.
-   - Nobody stands in for it: ours is announced, in a higher-ranked
-     player's region too after 1.5 s (`kStandInWait`): the region covers
-     100 m, that game has its people out to some 90 m.
+   - Nobody stands in for it: ours is announced where no higher-ranked
+     player's region covers it. Within 80 m of that player's V
+     (`npcs::kTheirPeople`) its world decides (`TheirWorld`): its game has
+     its people loaded, and a camp it cleared or a place its quest emptied
+     is empty for both, ours held back. From there to the region's 100 m it
+     may not have them loaded (it streams them to some 90 m): ours is
+     shared after 1.5 s (`kStandInWait`), but never one of the story's or a
+     quest's (`TandemLedger.QuestNpc`): a guest's own Judy is not the
+     host's.
    - One held back whose stand-in went for a second (`npcs::Released`)
-     comes back, and is shared.
+     comes back, and is shared; not where that stand-in died here (the
+     ledger keeps ours out for it).
+   - One handed to us before its body is here is taken once it is, 1.5 s at
+     most (`npcs::TakeWaits`), its spawn asked for at once.
    - One taken over is another's twin only when more stand in for its entry
      than there are of ours (`npcs::OneTooMany`).
 
-   Until 0.4.1 any proxy of an entry held back every copy of ours, a region
+   Until 0.5.0 any proxy of an entry held back every copy of ours, a region
    did alone, and none came back: found by the simulated block (sim.md),
    2026-12-24, not seen in game; scenario `pair-placed-once`.
    A vendor's twin keeps its shop: beside the proxy, our own hidden copy's
@@ -537,7 +548,7 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   unannounced on our screen only until out of sight, 20 s at most (the
   woman who walked up to the host's V on the guest's screen only in the
   first trailer's split shot, 0.4.0, 2026-12-23; `pair-crowd-same`, not run
-  in game since). A placed one is held back for its stand-in alone (§3,
+  in game since). A placed one is held back for its stand-in, or where that player's world has nobody (§3,
   Twins). Each one waiting is judged again every
   round (`HoldBackDue`, `AdmitOf`'s verdict), listed or not: a twin and a
   dead vendor are held back uncovered too (on the host always). Guests' NPCs announced take the
@@ -928,9 +939,9 @@ See the tags in [`../research/engine/regions.md`](../research/engine/regions.md)
    handed to a guest, seat-moves 2026-12-22), none of ours announced this
    round, and no death of the session names (`regions::PlacedMember`,
    `TandemRegions.PlacedFree`, which replaced `TandemRegions.PlacedTaken`); a
-   static entity's own id is an entry of one. The only one
-   of its entry our world has (every static entity) carries the entry's own
-   id while it is free, as 0.4.0 names it. Two live NPCs under one id
+   static entity's own id is an entry of one. A static
+   entity, one person in every game, carries its own id while it is free.
+   Two live NPCs under one id
    broke the protocol (the referee's `ids.reused`, coop-arrive 2026-11-29;
    the endpoint refuses an `NpcPlaced` it would break, core
    `regions::PlacedHolder`). Nothing a script reads numbers the NPCs of an
@@ -943,14 +954,7 @@ See the tags in [`../research/engine/regions.md`](../research/engine/regions.md)
    ordinary NPC (the `placed entry shared` fallback). Until 0.4.0 the
    second and later NPCs of an entry went out that way, the fallback's
    notice on every drive through Kabuki (2026-12-23), unpaired by place
-   (ours carried the entry's id) and their deaths not kept. With a game
-   of 0.4.0 in the session (protocol 56 both): one alone in its entry pairs
-   and is buried by the entry's id as between two games of 0.4.0, and those
-   of an entry of several pair with nothing there (its first did); a 0.4.0 game hears the
-   deaths of the others (it ignored none: none were said) and keeps none
-   of its copies out for them, so within 70 m of such a death for 10 min
-   it may show a body beside its own living copy of that NPC
-   (`ledger::kBodyIn`, `kBodyForUs`).
+   (ours carried the entry's id) and their deaths not kept.
 4. **Deaths across regions**: the ledger (§14), for placed NPCs, for the
    session. Not kept: the crowd, an NPC no community posted, the host's save.
 5. **Traffic and parked cars** follow the NPCs' ownership (`traffic.md`,

@@ -142,12 +142,8 @@ public class TandemLedger {
     // as many of ours are kept out as died, the others of it live on.
     // The same body, hidden already, is not buried again (each share round
     // buried it anew: ledger-guest 2026-12-01, one NPC kept out 40 times).
-    let kept = 0;
     let i = 0;
     while i < ArraySize(this.m_keptIds) {
-      if this.m_keptIds[i] == id && this.m_keptOwn[i] != npc.GetEntityID() && this.StillOut(npcs, this.m_keptOwn[i]) {
-        kept += 1;
-      }
       if this.m_keptIds[i] == id && this.m_keptOwn[i] == npc.GetEntityID() && this.m_keptBody[i] == npc {
         return false;
       }
@@ -163,7 +159,7 @@ public class TandemLedger {
     if npcs.StoodIn(npc as NPCPuppet) {
       return false;
     }
-    if kept + npcs.LyingOf(id) >= TandemRegions.EntryDeaths(id) || npcs.HoldsBack(npc.GetEntityID()) && !ArrayContains(this.m_keptOwn, npc.GetEntityID()) {
+    if !this.Owes(npc, id, npcs) || npcs.HoldsBack(npc.GetEntityID()) && !ArrayContains(this.m_keptOwn, npc.GetEntityID()) {
       return false;
     }
     return by == 1u || !TandemLedger.QuestNpc(npc);
@@ -178,9 +174,34 @@ public class TandemLedger {
 
   // One of ours kept out for a death of the session that stands
   // (Npcs.reds ReleaseHeld).
-  public func KeepsOut(npc: ref<ScriptedPuppet>) -> Bool {
+  public func KeepsOut(npc: ref<ScriptedPuppet>, npcs: ref<TandemNpcs>) -> Bool {
     let i = ArrayFindFirst(this.m_keptOwn, npc.GetEntityID());
-    return i >= 0 && this.m_keptBody[i] == npc && TandemRegions.EntryDeaths(this.m_keptIds[i]) > 0;
+    if i >= 0 && this.m_keptBody[i] == npc && TandemRegions.EntryDeaths(this.m_keptIds[i]) > 0 {
+      return true;
+    }
+    // Its stand-in died here and its body is gone: this one is that person,
+    // kept out from now on. Shown, it stood there alive until it was buried,
+    // or for good in a fight.
+    let id = TandemPlaced.IdOf(npc);
+    let by = this.m_on ? TandemRegions.EntryDiedBy(id) : 0u;
+    if by == 0u || !this.Owes(npc, id, npcs) || by != 1u && TandemLedger.QuestNpc(npc) {
+      return false;
+    }
+    this.NoteBuried(id, npc, by);
+    return true;
+  }
+
+  // More of this entry died than we keep out, this one aside, and lie here.
+  private func Owes(npc: ref<ScriptedPuppet>, id: EntityID, npcs: ref<TandemNpcs>) -> Bool {
+    let kept = 0;
+    let i = 0;
+    while i < ArraySize(this.m_keptIds) {
+      if this.m_keptIds[i] == id && this.m_keptOwn[i] != npc.GetEntityID() && this.StillOut(npcs, this.m_keptOwn[i]) {
+        kept += 1;
+      }
+      i += 1;
+    }
+    return kept + npcs.LyingOf(id) < TandemRegions.EntryDeaths(id);
   }
 
   // A quest's or the story's NPC (npcs::StoryNpc): the runtime mark

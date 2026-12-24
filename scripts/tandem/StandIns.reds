@@ -14,15 +14,23 @@ public class TandemStandIns {
   private let m_bodies: array<wref<NPCPuppet>>;
   private let m_ids: array<EntityID>;
   private let m_entries: array<EntityID>;
-  // When our game first saw each.
+  // When and where our game first saw each.
   private let m_seenAt: array<Float>;
+  private let m_posts: array<Vector4>;
   // 0: someone does.
   private let m_aloneAt: array<Float>;
   private let m_emptyAt: array<Float>;
   // Everyone who may stand in for one of ours, gathered once a round, when
   // the first of ours is asked about.
-  private let m_gatheredAt: Float;
+  private let m_gathered: Bool;
+  // Each one's answer (For) and the round it is of: one undecided is asked
+  // about twice a round.
+  private let m_round: Int32;
+  private let m_answers: array<Int32>;
+  private let m_answeredIn: array<Int32>;
   private let m_theirEntities: array<EntityID>;
+  // Where each was first seen (its post), and where it is.
+  private let m_theirPosts: array<Vector4>;
   private let m_theirPlaces: array<Vector4>;
   private let m_theirHere: array<Bool>;
   // One handed to us before we showed it and refused: its announcement may
@@ -33,7 +41,7 @@ public class TandemStandIns {
   public func Start(game: GameInstance, npcs: ref<TandemNpcs>) -> Void {
     this.m_game = game;
     this.m_npcs = npcs;
-    this.m_gatheredAt = -1.0;
+    this.m_gathered = false;
   }
 
   public func End() -> Void {
@@ -41,6 +49,9 @@ public class TandemStandIns {
     ArrayClear(this.m_ids);
     ArrayClear(this.m_entries);
     ArrayClear(this.m_seenAt);
+    ArrayClear(this.m_posts);
+    ArrayClear(this.m_answers);
+    ArrayClear(this.m_answeredIn);
     ArrayClear(this.m_aloneAt);
     ArrayClear(this.m_emptyAt);
     ArrayClear(this.m_refused);
@@ -49,8 +60,9 @@ public class TandemStandIns {
   }
 
   private func Clear() -> Void {
-    this.m_gatheredAt = -1.0;
+    this.m_gathered = false;
     ArrayClear(this.m_theirEntities);
+    ArrayClear(this.m_theirPosts);
     ArrayClear(this.m_theirPlaces);
     ArrayClear(this.m_theirHere);
   }
@@ -58,7 +70,8 @@ public class TandemStandIns {
   // A round of the share begins.
   public func Round(now: Float) -> Void {
     this.m_now = now;
-    this.m_gatheredAt = -1.0;
+    this.m_round += 1;
+    this.m_gathered = false;
   }
 
   private func Index(npc: ref<NPCPuppet>, entry: EntityID) -> Int32 {
@@ -72,6 +85,9 @@ public class TandemStandIns {
     ArrayPush(this.m_bodies, npc);
     ArrayPush(this.m_entries, entry);
     ArrayPush(this.m_seenAt, this.m_now);
+    ArrayPush(this.m_posts, npc.GetWorldPosition());
+    ArrayPush(this.m_answers, 0);
+    ArrayPush(this.m_answeredIn, -1);
     ArrayPush(this.m_aloneAt, 0.0);
     ArrayPush(this.m_emptyAt, 0.0);
     return ArraySize(this.m_ids) - 1;
@@ -86,6 +102,9 @@ public class TandemStandIns {
         ArrayErase(this.m_bodies, i);
         ArrayErase(this.m_entries, i);
         ArrayErase(this.m_seenAt, i);
+        ArrayErase(this.m_posts, i);
+        ArrayErase(this.m_answers, i);
+        ArrayErase(this.m_answeredIn, i);
         ArrayErase(this.m_aloneAt, i);
         ArrayErase(this.m_emptyAt, i);
       }
@@ -101,49 +120,57 @@ public class TandemStandIns {
     }
   }
 
-  private func Add(placed: EntityID, at: Vector4, here: Bool) -> Void {
+  private func Add(placed: EntityID, post: Vector4, at: Vector4, here: Bool) -> Void {
     ArrayPush(this.m_theirEntities, placed);
+    ArrayPush(this.m_theirPosts, post);
     ArrayPush(this.m_theirPlaces, at);
     ArrayPush(this.m_theirHere, here);
   }
 
-  // Every placed NPC another game shares with us, its proxy's body here or
-  // not; the dead among their proxies, off the record since; and those we run
-  // on bodies we spawned (taken over). A proxy on a body of our own world
-  // (one of ours we gave) is that copy itself, not a stand-in.
+  // Everyone who may stand in for one of ours: the proxies whose body is
+  // here, alive or lying dead or knocked out (off the session's record
+  // since), those the session has whose body is not, and those we run on
+  // bodies we spawned (taken over). A proxy on a body of our own world (one
+  // of ours we gave) is that copy itself, not a stand-in.
   private func Gather() -> Void {
     this.Clear();
-    this.m_gatheredAt = this.m_now;
+    this.m_gathered = true;
+    let shown = this.GatherProxies();
     let shared = TandemSync.SharedNpcs();
     for npc in shared {
       let placed = TandemRegions.PlacedOf(npc.npc);
-      if EntityID.IsDefined(placed) {
-        let proxy = this.m_npcs.ProxyOf(npc.npc);
-        if !IsDefined(proxy) || !proxy.native {
-          this.Add(placed, Vector4(npc.x, npc.y, npc.z, 1.0), IsDefined(proxy) && this.Attached(proxy.id) && TandemNpcRules.StandInHere(this.m_now - proxy.seenAt));
-        }
-      }
-    }
-    for proxy in this.m_npcs.Proxies() {
-      let body = proxy.dead && !proxy.native ? this.m_npcs.ProxyBody(proxy.id) : null;
-      if IsDefined(body) {
-        let placed = TandemRegions.PlacedOf(proxy.npc);
-        if EntityID.IsDefined(placed) {
-          this.Add(placed, body.GetWorldPosition(), true);
-        }
+      if EntityID.IsDefined(placed) && !ArrayContains(shown, npc.npc) {
+        this.Add(placed, Vector4(npc.x, npc.y, npc.z, 1.0), Vector4(npc.x, npc.y, npc.z, 1.0), false);
       }
     }
     for known in this.m_npcs.Known() {
       let body = known.managed && EntityID.IsDefined(known.placed) ? this.m_npcs.ProxyBody(known.id) : null;
       if IsDefined(body) {
-        this.Add(known.placed, body.GetWorldPosition(), this.Attached(known.id));
+        this.Add(known.placed, known.post, body.GetWorldPosition(), body.IsAttached());
       }
     }
   }
 
-  private func Attached(id: EntityID) -> Bool {
-    let body = this.m_npcs.ProxyBody(id);
-    return IsDefined(body) && body.IsAttached();
+  // The proxies' part: those whose body is here or ours.
+  private func GatherProxies() -> array<Uint32> {
+    let shown: array<Uint32>;
+    for proxy in this.m_npcs.Proxies() {
+      let placed = TandemRegions.PlacedOf(proxy.npc);
+      let body = EntityID.IsDefined(placed) && !proxy.native ? this.m_npcs.ProxyBody(proxy.id) : null;
+      if proxy.native {
+        ArrayPush(shown, proxy.npc);
+      } else if IsDefined(body) && body.IsAttached() {
+        ArrayPush(shown, proxy.npc);
+        this.Add(placed, proxy.post, body.GetWorldPosition(), this.Here(proxy));
+      }
+    }
+    return shown;
+  }
+
+  // Its body counts: it lies dead or knocked out, or has been here for a
+  // moment (npcs::StandInHere; seenAt: 0 until Ready saw it).
+  private func Here(proxy: ref<TandemNpcProxy>) -> Bool {
+    return proxy.dead || proxy.down || TandemNpcRules.StandInHere(proxy.seenAt > 0.0 ? this.m_now - proxy.seenAt : -1.0);
   }
 
   // Who stands in here for this copy of ours (twins::Stands: 0 nobody, 1 its
@@ -153,34 +180,48 @@ public class TandemStandIns {
       return 0;
     }
     let me = this.Index(npc, entry);
-    if this.m_gatheredAt != this.m_now {
+    if this.m_answeredIn[me] != this.m_round {
+      this.m_answers[me] = this.Ask(me, entry);
+      this.m_answeredIn[me] = this.m_round;
+    }
+    return this.m_answers[me];
+  }
+
+  private func Ask(me: Int32, entry: EntityID) -> Int32 {
+    if !this.m_gathered {
       this.Gather();
     }
-    let places: array<Vector4>;
+    let posts: array<Vector4>;
     let self = -1;
     let i = 0;
     while i < ArraySize(this.m_ids) {
-      let body = this.m_bodies[i];
-      if this.m_entries[i] == entry && IsDefined(body) && !this.m_npcs.IsProxyEntity(this.m_ids[i]) {
+      if this.m_entries[i] == entry && IsDefined(this.m_bodies[i]) && !this.m_npcs.IsProxyEntity(this.m_ids[i]) {
         if i == me {
-          self = ArraySize(places);
+          self = ArraySize(posts);
         }
-        ArrayPush(places, body.GetWorldPosition());
+        ArrayPush(posts, this.m_posts[i]);
       }
       i += 1;
     }
-    return TandemRegions.StandsFor(this.m_theirEntities, this.m_theirPlaces, this.m_theirHere, entry, places, self);
-  }
-
-  // How many of our own copies of an entry's people our world has.
-  public func Copies(entry: EntityID) -> Int32 {
-    let count = 0;
-    let i = 0;
-    while i < ArraySize(this.m_ids) {
-      count += this.m_entries[i] == entry && IsDefined(this.m_bodies[i]) ? 1 : 0;
+    // Only those of this entry (an array each, for each asked about).
+    let theirs: array<EntityID>;
+    let theirPosts: array<Vector4>;
+    let theirPlaces: array<Vector4>;
+    let here: array<Bool>;
+    i = 0;
+    while i < ArraySize(this.m_theirEntities) {
+      if TandemRegions.OfEntry(this.m_theirEntities[i], entry) {
+        ArrayPush(theirs, this.m_theirEntities[i]);
+        ArrayPush(theirPosts, this.m_theirPosts[i]);
+        ArrayPush(theirPlaces, this.m_theirPlaces[i]);
+        ArrayPush(here, this.m_theirHere[i]);
+      }
       i += 1;
     }
-    return count;
+    if ArraySize(theirs) == 0 {
+      return 0;
+    }
+    return TandemRegions.StandsFor(theirs, theirPosts, theirPlaces, here, entry, posts, self, this.m_bodies[me].GetWorldPosition());
   }
 
   // How long our game has had the youngest of our own copies of `record` that
@@ -190,7 +231,7 @@ public class TandemStandIns {
     let i = 0;
     while i < ArraySize(this.m_ids) {
       let body = this.m_bodies[i];
-      if IsDefined(body) && !this.m_npcs.HoldsBack(this.m_ids[i]) && body.GetRecordID() == record && Vector4.Distance(body.GetWorldPosition(), at) < 2.5 {
+      if IsDefined(body) && body.GetRecordID() == record && Vector4.Distance(body.GetWorldPosition(), at) < 2.5 && !this.m_npcs.HoldsBack(this.m_ids[i]) {
         let since = this.m_now - this.m_seenAt[i];
         age = age < 0.0 ? since : MinF(age, since);
       }
@@ -202,7 +243,7 @@ public class TandemStandIns {
   // More stand in for the people of the entry `placed` is of than we have
   // copies of them: one of them is another's twin (npcs::OneTooMany).
   public func OneTooMany(placed: EntityID) -> Bool {
-    if this.m_gatheredAt != this.m_now {
+    if !this.m_gathered {
       this.Gather();
     }
     let entry = EntityID.FromHash(0ul);
@@ -248,6 +289,14 @@ public class TandemStandIns {
       this.m_emptyAt[i] = this.m_now;
     }
     return this.m_now - this.m_emptyAt[i];
+  }
+
+  // One held back is out again: its next hold counts from anew.
+  public func Released(id: EntityID) -> Void {
+    let i = ArrayFindFirst(this.m_ids, id);
+    if i >= 0 {
+      this.m_emptyAt[i] = 0.0;
+    }
   }
 
   public func EntryOf(id: EntityID) -> EntityID {
