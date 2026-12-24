@@ -82,7 +82,10 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   (`ApplyRemoteLook` -2, `puppets::RelookStep`; the same keys again are
   skipped; a new body's entity id forgets what an earlier entity of that id
   wore, `engine::ForgetLook`); clothes alone change in place. Not yet run in
-  game (`look-mirror`). A
+  game (`look-mirror`). Limit, read in the exe and not verified in game: the
+  glamdoc's arm colours are one pair for the whole scene (research
+  `appearance.md` §13.462), so a partner's styled arms show our V's
+  colours. A
   puppet is hidden for want of a look (`PuppetVisibility.reds`, reason
   `nolook`) only while that body is built, or if it cannot be. The mock
   player's random look wears a real V body: the keys of every look it hears
@@ -161,8 +164,10 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   inside the screen by the game, by the look of the clips of 2026-12-23),
   a little farther over the name's letters. Over a V that lies, the marker hangs 0.7 m above its
   feet, not 2 m. A registration the game drops (its request queue full, a
-  save loading with many mods) is asked again a second later, five times at
-  most (`marker: player N's was dropped by the game`).
+  save loading with many mods: research `ui.md` §13.461) is asked again as
+  the quest pins are (`story::PinLost`: `marker: player N's was dropped by
+the game`), and one taken back that came all the same is taken off again
+  for 30 s (`TakeOff`).
   **One distance on every display** (`TandemMarkers.DistanceTo`,
   2026-11-28): the world label, the off-screen arrow's and the party
   entry's text all show the 3D distance from our V to where the session
@@ -236,6 +241,33 @@ switched (2026-12-05 23:13, 2026-12-06 09:02, 11:04, 14:30, 2.50; logs
 `its collider off (… AI collider Collider6044)`, the copy 0.00 m from its
 target for 15 s); its two failures in between (04:08, 06:51) were an
 undeclared `prop put back` fallback on the partner, the Vs still.
+
+## Arm cyberware
+
+A V with mantis blades, gorilla arms, a monowire or a launcher shows them on
+the others' screens as the game's own third-person V does (photo mode, the
+inventory's doll). Holstered: its look is sent with the arms group of the
+arm cyberware it wears, the appearance of that cyberware's holstered item
+(`holstered_mantis`, `holstered_strong`, `holstered_nanowire`,
+`holstered_launcher`; core `puppets::ArmsGroup`, `TandemArms.Ours`), any
+other the plain `holstered_default`; a group our V's state gives no keys
+for sends the plain arms (fallback `arms look`). A change of arms at a
+ripperdoc is a change of look: the puppet is built again with it
+(`puppets::RelookStep`). Drawn: the cyberware's weapon item in the puppet's
+hand brings arms and hands of its own, and once it is in the hand the
+puppet's own arms (its look's components named `a0_…`, `right_arm`,
+`left_arm` and the nails, `puppets::ArmsPart`) are switched off, looked at
+again each second (parts dressed later, a body built again), and those
+it switched off (only those: one the look had off stays off) on again
+once the hand holds something else (`puppets::ArmsStep`, `Arms.reds`), as
+photo mode takes V's holstered arms off once the cyberware's show
+(`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`). Lines:
+`arms: player N's own arms hidden, RECORD drawn in its hand: K parts
+(names)`, `… shown again: …`. The drawn arms keep photo mode's limits: a
+jacket's sleeves show over them, and the skin tone is the item's.
+Glamdoc's arm colours are one pair per game, the renderer's: a partner's
+styled arms are drawn in our V's colours. Scenario `pair-arms`: a close-up
+of each arm, drawn and holstered.
 
 ## Open problems
 

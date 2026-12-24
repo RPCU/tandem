@@ -21,8 +21,8 @@
 #                        the instance's tandem.ini (join: 127.0.0.1 by default)
 #   settings NAME        light settings for a test game (low textures, no
 #                        sound); create does it
-#   start NAME           launch it (Proton, outside Steam, in gamescope when
-#                        there is one, in a sandbox that cannot write the
+#   start NAME           launch it (Proton, outside Steam, in a gamescope
+#                        with no window, in a sandbox that cannot write the
 #                        player's install, prefix or Steam cloud folder)
 #   load NAME            once started, from the menu to a loaded save (a click
 #                        through its own X server; tandem's log tells when)
@@ -90,7 +90,10 @@
 #   INSTANCE_RUNTIME      the Steam Linux Runtime's folder, or none
 #   INSTANCE_FHS          auto | none: steam-run around Proton when there is
 #                         one (NixOS: Steam's programs need its FHS environment)
-#   INSTANCE_DISPLAY      auto | gamescope | headless | window
+#   INSTANCE_DISPLAY      headless (the default: no window, nothing of the
+#                         desktop's session touched) | gamescope (a window
+#                         in it, to watch: it can crash the desktop, below)
+#                         | window (no gamescope)
 #   INSTANCE_SIZE         1280x720     INSTANCE_FPS  30
 #   INSTANCE_SANDBOX      1 | 0: the bubblewrap guard around the game
 #   INSTANCE_HIDE_STEAM   1 | 0: the Steam client is out of the game's sight
@@ -552,6 +555,9 @@ role_file() {
   # KEY=VALUE below (host_world=on, the hostworld-* scenarios') comes after
   # it and wins.
   text+="host_world = off"$'\n'
+  # ping_tip = off, as tools/game.sh role writes: no hint of the ping key on
+  # a test's screen (ping-tip turns it on).
+  text+="ping_tip = off"$'\n'
   for extra in "$@"; do
     [[ $extra == *=* ]] || die "not KEY=VALUE: $extra"
     text+="${extra%%=*} = ${extra#*=}"$'\n'
@@ -858,18 +864,21 @@ start() {
 
   # A display of its own: gamescope gives the game one screen of the size we
   # want, a frame limit, and input that does not depend on Sway's focus.
-  local display=${INSTANCE_DISPLAY:-auto} screen=()
-  if [ "$display" = auto ]; then
-    if command -v gamescope >/dev/null || command -v nix >/dev/null; then display=gamescope; else display=window; fi
-  fi
+  # Headless unless a window is asked for by name: one is a client of the
+  # user's Sway, and its lock of the pointer (the game taking the mouse, 10 s
+  # after the start) crashed that session (2026-12-23 04:34,
+  # two-instances.md, "Displays").
+  local display=${INSTANCE_DISPLAY:-headless} screen=()
+  [ "$display" != auto ] || display=headless
   local gamescope=''
-  [ "$display" = window ] || gamescope=$(tool gamescope) || die "no gamescope (INSTANCE_DISPLAY=window runs without)"
+  [ "$display" = window ] || gamescope=$(tool gamescope) || die "no gamescope, which gives the game a screen without the desktop's (INSTANCE_DISPLAY=window: a window in the user's session instead)"
   case $display in
   gamescope) screen=("$gamescope" -w "$width" -h "$height" -W "$width" -H "$height" -r "$fps" --framerate-limit "$fps" --) ;;
   headless) screen=("$gamescope" --backend headless -w "$width" -h "$height" -W "$width" -H "$height" -r "$fps" --framerate-limit "$fps" --) ;;
   window) ;;
-  *) die "INSTANCE_DISPLAY: auto, gamescope, headless or window" ;;
+  *) die "INSTANCE_DISPLAY: headless, gamescope or window" ;;
   esac
+  [ "$display" = headless ] || note "INSTANCE_DISPLAY=$display: a window in the user's session, which one crashed on 2026-12-23"
 
   # A memory limit: a leaking or looping instance dies alone.
   local scope=()

@@ -192,6 +192,11 @@ public native class TandemWheels extends IScriptable {
   public static native func RollSeconds() -> Float
   public static native func RamFlags(speed: Float, crowd: Bool) -> Int32
   public static native func CollisionOurs(copy: Bool, weDrive: Bool, partnerDrives: Bool) -> Bool
+  // Our V in a seat, not the wheel, of a vehicle a partner drives (`driver`)
+  // or whose body is a player's copy (`owner`); 0: none (SeatHacks.reds).
+  public static native func RidesWithPartner(session: Bool, seated: Bool, driving: Bool, driver: Uint32, owner: Uint32) -> Bool
+  // The scanner's target then: 0 what the look finds, 1 the panel's kept, 2 none.
+  public static native func SeatTargetOf(found: Bool, panel: Bool, there: Bool, metres: Float, lost: Float) -> Int32
   // A dent (or a part lost) seen on a body: how far from its owner's grid;
   // 0 nothing, 1 our dents to say, 2 our part to say, 3 put back to its
   // owner's after DentWait seconds, 4 a part lost here only.
@@ -243,6 +248,10 @@ public native class TandemPuppetRules extends IScriptable {
   public static native func StandsIn(record: String) -> Bool
   // ArmStep: 0 keep, 1 armed again, 2 checked.
   public static native func ArmStep(dressed: Bool, heldChanged: Bool, armCheckAt: Float, now: Float, handBusy: Bool) -> Int32
+  public static native func ArmsGroup(holstered: String) -> String
+  public static native func ArmsPart(component: String) -> Bool
+  // ArmsStep: 0 keep, 1 its own arms hidden, 2 shown again.
+  public static native func ArmsStep(hide: Bool, hidden: Bool, armsCheckAt: Float, now: Float) -> Int32
   public static native func Reseats(dressed: Bool, seatChanged: Bool) -> Bool
   public static native func YieldsSeat(yielded: Bool, driverSeat: Bool, claimed: Bool) -> Bool
   // SeatStep: 0 keep, 1 tried, 2 checked.
@@ -253,6 +262,8 @@ public native class TandemPuppetRules extends IScriptable {
   public static native func ControllerDue(mirror: Bool, controlled: Bool, wants: Bool, seatMoving: Bool) -> Bool
   public static native func KeepsBody(mirror: Bool, controlled: Bool, mounted: Bool, inWorkspot: Bool, busy: Bool) -> Bool
   public static native func ArrivalDue(arrivalAt: Float, now: Float) -> Bool
+  // Seated from afar: hidden until a pose newer than the seat comes.
+  public static native func SeatPoseLate(posed: Uint64, seatPosed: Uint64, since: Float) -> Bool
   // Its collider off (players.md, "Two Vs on one spot"): our V within
   // reach of it (flat: metres on the flat, < 0 no V; rise: up or down);
   // `off`: it is off now.

@@ -269,20 +269,23 @@ free -m; nproc; df -h /data; stat -f -c %T /data                # RAM, cores, ro
 **Displays.** anya's Sway session already runs on a headless output for
 Sunshine (`tools/game.sh`). Options, simplest first:
 
-1. **A nested gamescope per instance** (a normal window in Sway). The game
-   sees one screen of its own and believes it is focused and fullscreen at
-   all times. Recommended.
-2. **`gamescope --backend headless`**: no window at all. One report of the
-   headless backend rendering only the pointer
-   ([gamescope #1984](https://github.com/ValveSoftware/gamescope/issues/1984))
-   `[reported]`: try after option 1 works.
+1. **`gamescope --backend headless`**: no window at all, and no tie to the
+   user's session. The default (`INSTANCE_DISPLAY`): every sweep runs so
+   `[anya]`.
+2. **A nested gamescope per instance** (a window in Sway,
+   `INSTANCE_DISPLAY=gamescope`): the game sees one screen of its own and
+   believes it is focused and fullscreen at all times. Only to watch it,
+   asked by name: it crashed the user's desktop (2026-12-23 04:34, swayfx
+   0.6.1, 10 s after an instance started). The core dump's stack: the
+   window's lock of the pointer (`pointer_constraints_lock_pointer`),
+   `sway_cursor_constrain`, then a null read in `check_constraint_region`
+   `[anya]`. It was the default wherever nobody had set the variable.
 3. **A second headless output** in Sway (`swaymsg create_output`), a
    workspace per instance. Without gamescope, focus is Sway's: one game has
    the keyboard, and what the unfocused game does (pause? keep rendering?)
    is `[unknown]`.
 
-The windows appear in the session Sunshine streams: put them on a workspace
-of their own.
+A window (2, 3) appears in the session Sunshine streams.
 
 ### 4. Input for two bots
 
@@ -372,7 +375,7 @@ both resets: reset one, wait for `test reset: ready`, then the other.
 - **Launch: Proton outside Steam**, the Proton the player's prefix names,
   through the Steam Linux Runtime (and `steam-run` when the machine has it,
   as NixOS needs), with no Steam identity. umu-launcher is the alternative.
-- **Display: a nested gamescope**, 1280×720, 30 fps.
+- **Display: a headless gamescope**, 1280×720, 30 fps.
 - **Guard: bubblewrap** around the game: the player's install read only;
   their prefix, cloud folder and `~/.steam` not there.
 - **Both test games are instances** (`a` hosts, `b` joins `127.0.0.1`). The

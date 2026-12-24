@@ -374,6 +374,7 @@
 {0x1fc7e61b0aull, "Items.AdvancedOpticalCamoCommon"},
 {0x1fcab27d8dull, "Condition.HackSelectorCondition"},
 {0x1fd58fdb4eull, "MinigameTraps.IncreaseAwareness"},
+{0x1fdcce73bbull, "UIIcon.WardrobeOutfitSilhouette"},
 {0x1fe10a6ca7ull, "Condition.DontShootCombatTarget"},
 {0x1ff0c8cfc6ull, "MinigameAction.NetworkLootMQ024"},
 {0x20083a8f05ull, "Condition.TandemTargetAbove15deg"},

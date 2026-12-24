@@ -17,10 +17,10 @@
 | natives | each `*Natives.reds` matches its `*natives.cpp` (plain, story, combat, sync, elsewhere, region, street, presence, activity) | `task natives:check` |
 | engine access | the plugin's startup checks (code bytes, digests, layouts, vtable slots, hashes) hold on the exe in `.cache/re`; the 2.50 functions 2.51 inlined, emulated; CI: every constant has its reader | `task engine:check` |
 | scripts | `scripts/tandem` compiles with the game's redscript, bundle and mods; no method defined twice, no bare value local, no array intrinsic, struct field or struct `script_ref<>` on a call's result (`tools/scripts-temporaries.py`, also in CI), no conditional's `null` written into a wref (`tools/scripts-wrefnull.py`, on the compiled code) | `task scripts:check` |
-| co-op menu | the settings page's arrays aligned, one short page (no groups, at most 10 rows, the host's rules among them), each row's label and description in English and French, keys the plugin takes, no duplicate or vanilla-looking entry (`tools/menu-check.py`) | `task menu:check` |
+| co-op menu | the settings pages' arrays aligned, two short pages (no groups, at most 6 rows each, the host's rules among them), each row's label and description in English and French, keys the plugin takes, no duplicate or vanilla-looking entry (`tools/menu-check.py`) | `task menu:check` |
 | scripts outside the game | `tests/scripts/*.reds` run in redscript-vm over the game's bundle with ours: script classes, stubbed natives, faked game classes (below) | `task scripts:test` |
 | logic | no new script function full of decisions: a rule of 6 decisions or more, or one mixed with game calls of 10, fails unless it says why (`tools/scripts-logic.py`; `.known`: the older ones, only shrinking; `-- --report`: the measurement) | `task logic:check` |
-| threads | every script hook that may run on a job thread (per-entity, component and persistent-state wraps, `cb func`s (ours too, added to an entity class), lifecycle methods, `Entity/*` callbacks, AI and behaviour-task wraps, `DamageSystem` wraps, player state machine states) and all it calls: reads, the wrapped method, natives; no write to a system's state, but a function's own scalars it says are safe (`// job thread safe:`) (`tools/scripts-threads.py`; `.known`: 66 hooks older than the check, unproven, each with the thread probe's call) | `task threads:check` |
+| threads | every script hook that may run on a job thread (per-entity, component and persistent-state wraps, `cb func`s (ours too, added to an entity class), lifecycle methods, `Entity/*` callbacks, AI and behaviour-task wraps, `DamageSystem` wraps, player state machine states) and all it calls: reads, the wrapped method, natives; no write to a system's state, but a function's own scalars it says are safe (`// job thread safe:`); in AI and `DamageSystem` wraps, whatever their comment says, no write of a handle, a String or an array of a shared object (`tools/scripts-threads.py`; `.known`: 66 hooks older than the check, unproven, each with the thread probe's call) | `task threads:check` |
 | clocks | no script time read on real time (`GetEngineTime`, `TandemClock.Real`) compared with, or subtracted from, one on world time (`GetSimTime`, `TandemClock.World`): each Float field, local and parameter gets the clock of what sets it, followed through calls and returns (`tools/scripts-clocks.py`, also in CI and `scripts:check`; a `// clocks: WHY` comment excuses a line); and no step from a difference of two float times (a speed or step it divides or multiplies, a timer under 0.1 s, a frame's `now - m_last` with `m_last = now`): the exact clocks' `TandemClock.Between` instead (`// steps: WHY` excuses one) | `task clocks:check` |
 | wraps | every vanilla method `scripts/tandem` wraps has its row in `tools/scripts-wraps.known`: the digest of its body (every overload) and the game version it was read at; with the game's scripts as text (`tools/scripts-decompile.sh`), a wrapped method that is gone or whose body changed fails until it is read again and the table written (`tools/scripts-wraps.py write`); in CI, without them: each wrap has its row, no row is stale | `task wraps:check` |
 | references | every `TandemX.Name(…)` call names a declared function, every record of ours the scripts name is in `tweaks/tandem`, every user setting they read is the game's (`docs/research/data/settings-2.50.tsv`: a missing group ends the game) (`tools/scripts-refs.py`: what scc and the game would say, in CI); every scenario's `--flags` exist in the mock player, its `cmd` words in the scripts, its helpers in `tools/scenario.sh`, its queries in `TestQuery.reds` (`tools/scenarios-check.py`); every log pattern a scenario waits for, can match a line the game or the mock player writes (`tools/scenarios-patterns.py`, below) | `task refs:check`, `task scenarios:check` |
@@ -340,6 +340,19 @@ breakable (`glass find`), and `break_prop` (`props-break-host`) breaks what it
 finds with a body (`props breakables`) until a part physics moves falls (`props parts`): devices.md,
 "Glass and breakable scenery"; props.md.
 
+**Ground.** `tools/spots.py` (`task scenarios:check`, CI) fails on a spot
+of `fixtures.txt`, `placed.txt`, a scenario's or a shot's own coordinates,
+or a shot's `offset NAME AHEAD RIGHT`, that has no ground in
+`tools/spots-ground.tsv`. A new spot: `task re:ground -- spots` reads the
+missing ones from the archives (research `re.md` §13.470) and rewrites the
+table; `task re:ground -- at X Y Z` answers for one. `offset`, and `x + 40`
+at a fixture's height, assume level ground: 40 m behind
+`kabuki-east-road` there is none. On purpose in the air: `# no ground:
+<why>` on the line or above it; ground our reader misses where a log shows V
+standing: `# stands: <the log>`. "ok" is ground at that height, not that V
+cannot fall: an entity's collision (a lift, a door) and ground streamed in
+late (`players.md`) are not in it.
+
 <!-- prettier-ignore -->
 | Fixture | X Y Z yaw | Source | Expected there | Scenarios |
 | --- | --- | --- | --- | --- |
@@ -381,13 +394,13 @@ finds with a body (`props breakables`) until a part physics moves falls (`props 
 | `melee-out` | -1389.72 1298.91 119.09 28 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 56.8 m from `ws_wat_lch_melee_01` (-1430.22 1338.70 119.08), H10's floor | outside the melee trainer's 50 m, inside his loading entity's 100 m; `melee-in` 10.3 m on | `pair-listen-vendor` (`MELEE_OUT`) |
 | `melee-in` | -1394.59 1307.97 119.08 28 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 47.1 m from it | inside his 50 m | `pair-listen-vendor` (`MELEE_IN`) |
 | `melee-out-2` | -1402.11 1293.98 119.08 -14 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 52.8 m from it | outside; `melee-in-2` 9.8 m on | `pair-listen-vendor` |
-| `melee-in-2` | -1399.74 1303.52 119.07 -14 | the 2.51 sectors' AI spots (`tools/archive/sectors.py` from the archive cache, `worldAISpotNode`): 46.5 m from it | inside | `pair-listen-vendor` |
+| `melee-in-2` | -1399.00 1303.00 119.08 -14 | 0.9 m beside a 2.51 AI spot (-1399.74 1303.52, `tools/archive/sectors.py`) that has no floor under it in the collision, on any storey; 47 m from it | inside | `pair-listen-vendor` |
 | `h11-basement` | -1390.79 1963.74 -25.02 0 | journal `#lch_01_tr_main_computer_room_001` (gig "Catch a Tyger's Toe"); walkthroughs (Fandom, Fextralife, GameClubz) | Tyger Claws server room, floor -05: 2–4 cameras, a laptop with network access, the lift; hostile unless the gig is done | `breach-guest`, `breach-host`, `comms-network`, `devices-camera`, `devices-camera-friendly` |
 | `arasaka-park` | -209.26 -1454.22 7.60 0 | journal `#q112_mp_truck_drive_inside` ("Drive into Arasaka Industrial Park"); players' reports (perimeter turrets, cameras; hostile, empty after "Gimme Danger") | a turret 33 m off, the police's and off (2026-11-21): enough for the hands scenarios; `turret-host` and `turret-guest` need a sentry within 200 m, not seen yet | `turret-guest`, `turret-hands`, `turret-hands-busy`, `turret-host` |
 | `drake-ave` | -1608.11 1772.70 18.38 0 | `wat_lch_dataterm_02` (tracker) | an avenue with traffic for police pursuit points (the test field found 0); its turret, 27 m off, is the police's | `police-host-cars`, `police-spare-host`, `turret-friendly` |
 | `niwaki-plaza` | -230.49 306.01 29.55 0 | `wbr_hil_dataterm_01`, Gold Niwaki Plaza (tracker) | a plaza, not open ground: a double bench 2 to 4 m north-east of the marker (its sit spots in the sectors), a vendor stall 8 m north | `parity-reach`, `pair-vendors-apart` (our V, `HOST_AT`: 690 m or more from each shop) |
 | `dogtown` | -1811.40 -2326.70 40.50 0 | journal `#mq304_mp_wait_wake_spot` (Phantom Liberty, "Wait for the wake": the plaza by Golden Pacific, Dogtown) | inside Dogtown, at street level (untried: `strand where` says) | `strand-dogtown`, `pair-remote-nest` (`SPOT_FROM`) |
-| `clouds-locker` | -634.33 807.22 129.74 0 | journal `#mq007_mp_q105_locker` ("Machine Gun", the Clouds locker; Clouds' reception `#q105_mp_dollhouse_reception` 7.9 m off) | Clouds' weapons check, Jig-Jig Street (untried: `find_spot locker` from here, then its 16 nearest pins) | `hostworld-locker` (`SPOT_FROM`) |
+| `clouds-locker` | -634.33 807.22 128.25 0 | journal `#mq007_mp_q105_locker` ("Machine Gun", the Clouds locker; the pin's z 129.74, the floor read from the collision; Clouds' reception `#q105_mp_dollhouse_reception` 7.9 m off) | Clouds' weapons check, Jig-Jig Street (untried: `find_spot locker` from here, then its 16 nearest pins) | `hostworld-locker` (`SPOT_FROM`) |
 
 Sources: the journal's quest map pins (`journal-quest-data.json`, the RED
 modding wiki's export, as `engine/revive.md` §13.110); the fast-travel
@@ -621,7 +634,7 @@ shrinks. `pnear` names the other device of the kind that stayed the
 nearest when it fails.
 
 **Log patterns** (`tools/scenarios-patterns.py`, in `task scenarios:check`
-and CI, about 80 s): a reworded log line leaves its scenarios waiting for a
+and CI): a reworded log line leaves its scenarios waiting for a
 line that never comes. Each `expect`, `reject`, `at_most` and `since | grep` (`has`)
 pattern (and each `query`'s answer) must be able to match a line of the game's log (a partner
 game's `expect_partner`, `reject_partner` and `pquery` too), each `expect_peer`,
@@ -634,18 +647,23 @@ plain (ternaries, locals and fields with their `+=`, parameters from their
 callers, our functions' returns (`Class.Func(...)`: that class's; a
 parameter: what this call gives it), a native's C++ returns, the Text.reds
 text of the key a `TandemText` call names (any key's when the key is not
-plain), a C++ struct's text field declared by one struct only, `{}`
+plain), a C++ struct's text field declared by one struct only, a script object's String field
+(what any script gives a field of that name), `{}`
 arguments (of a format passed in, each text it can be)) and typed as printed: a script Float is `60.000000`, `{:.0f}`
 digits. Any other value stands for at most three words, none ending with a
 colon (a line's last one, any number): a value never holds the `subsystem: `
-a pattern begins with. A value whose regex would pass 40000 characters
-gives up its longest alternatives first, each a value too long to follow: a
-pattern that needs that value's words is unproven, said as such, as is one
-matched only by a line whose values can be any text (words and `: ` run
-on), its own text without the words the pattern's topic begins with
+a pattern begins with. A long value is
+written once and shared by all that hold it, never cut: a value holds every
+text it can be, however many Text.reds has. A pattern matched only by a line
+whose values can be any text (words and `: ` run on), its own text without
+the words the pattern's topic begins with, is unproven, said as such
 (`nothing after …:` answered release-protocol's refusals). Pattern and format become automata and their product is searched.
 A finding names the formats nearest to the pattern; `-v` shows which format
-answers each pattern. It catches the rewordings and the Float formatting
+answers each pattern. The formats, and the scenarios that passed against them,
+are kept in `~/.cache/tandem/patterns` under a hash of the tool, Python's
+version and every source: a run looks only at the scenarios changed since,
+at all of them once a source is (`TANDEM_CHECKS=always`: whatever is kept;
+`tests/tools_scenarios_patterns.sh`). It catches the rewordings and the Float formatting
 that failed scenarios in game, not a changed order of events (`0 -> 3`
 logged as `0 -> 1 -> 3`). Each alternative of a pattern (`a|b`, or one
 group of them) is checked alone. A pattern that reads as the other
@@ -1071,6 +1089,7 @@ decline`, `busy KIND|off`, `busy report`, `apartment report`. Scenarios
   ask: every request accepted), `--link-at N` (asks everyone N s in), `--link-answer-after N` (ask: accepts N s after the request, a call ringing),
   `--unlink-at N` (breaks every link N s in: the party HUD's entry goes,
   scenario `hud-linked`),
+  `--answer-pings` (pings what another player pings, once each),
   `--ping N` (every N s: a spot before the other V, the nearest shared NPC
   as an enemy and at once again as a danger, then taken back), `--tag N`
   (scan tag on and off of the nearest shared NPC), `--reveal N` (up to 4
@@ -1112,8 +1131,8 @@ decline`, `busy KIND|off`, `busy report`, `apartment report`. Scenarios
   it (a `Cue`); `--hurt N` takes a quarter of its V's health every N s (full
   again under 30%; `--hurt-hit world|npc|you`: each as the hit it was, a
   `HitTaken`: a bullet on its left leg by nobody known, by the first
-  shared NPC, or by the other V), `--menu-at N` is "in a menu" N s in, for 5 s (both as
-  `Presence`); `host --react-npcs N` has one of the NPCs it sends play a
+  shared NPC, or by the other V), `--menu-at N` is "in a menu" N s in, for 5 s,
+  `--loading-at N` "behind a loading screen" the same (`Presence`); `host --react-npcs N` has one of the NPCs it sends play a
   hit reaction every N s (twitch, impact, stagger, knockdown, ragdoll, its
   end), `host --voice-npcs N` one say a voice line every N s (`NpcVoice`:
   `start_combat`, `enemy_warning`, `vo_any_damage_hit`,
@@ -1311,6 +1330,7 @@ see without the game, now refused (`task scenarios:check`,
 | a flag the mock's mode does not take (the harness's `--trace FILE` to `sim`) | soak-host, soak-guest | `scenarios-check.py`: every flag of `peer`, `peer2`, `host_world`, `play` and `tandem-peer MODE` (and of the variables they expand), and each flag the harness adds, against that mode's usage text (`Usage()`, `SimUsage()`, `shape`'s) |
 | a record 2.50's TweakDB lacks in the mock or the simulator (`BaseStatusEffect.OpticalCamoPlayerBuff`, a car of 2.50's mods); 6 more in the simulator fixed | soak-host, soak-guest | `record-names.py`: every record `peer/` and the scenarios name is in `tools/records-2.51.txt` (`record-names.py tweakdb [FILE]` writes it from `r6/cache/tweakdb_ep1.bin`; with the file cached, `TANDEM_TWEAKDB`, checked current) |
 | a search by name (`name:woodman`) that finds no record of our names table, or none of the kind asked (Woodman: rarity Normal) | boss-woodman, boss-catalogue | `record-names.py`: each `name:PART` finds a boss record (rarity Boss, a Chimera, a Cerberus) of the table, as `tools/records-2.51.txt` reads it |
+| a record 2.51 has but unfit for its use: a boss with no name (its bar said NC RESIDENT), a scene prop that goes in the left hand alone | boss-sasquatch, boss-oda, scene-grip, the trailer's boss | `record-names.py` (`problems_fit`): a boss has a name, an item goes in the hand `test give`, `--hold`, `--hold-left` or `story scene prop` puts it in, a hack is in a program's list; read from the TweakDB into `tools/records-2.51.txt` |
 | the game's port 27450 of a program of the scenario's own rewritten into the game's (`pcmd` moved proof-loss-cover's shaper port) | proof-loss-cover | `scenarios-check.py`: a `tandem-peer shape` port written 27450, or what is made of it, given to a helper that rewrites 27450 (the harness's, read from `tools/scenario.sh`), or to one that hands it to such a helper |
 | a value read since a mark from a line a command wrote before it | pair-phone-choices | `scenarios-check.py`: `$(since \| grep 'RE')` after `mark` whose line an `await_report` command wrote before it, the command not sent since |
 | a line said once per game run awaited after a mark (the host said the keys' line at its start) | pair-hostworld-nodes | `scenarios-patterns.py`: a line under `if !this.m_x { this.m_x = true; … }`, the field never false again; `HostWorld.reds` says that line each session now; `Npcs.reds`' held melee hit, each hit (combat-melee-guest, pair-arms) |
@@ -1352,6 +1372,7 @@ Spots' fallback, Sample's bar and hits, the bar ended on a boss's death
 or once it is gone, a scripted kill's teleport),
 `RemoteView.reds` (Ours, OurCentre, IsOwnRestriction, Sample, the car
 driven remotely, our own car, a refused takeover's notice),
+`Objectives.reds` (a guest's quest pin the game dropped, placed again),
 `OpenWorld.reds` (the host's send, a guest's lead, the steps applied, the
 credit, a track given back), `Coop.reds` (join codes, Resolve, KeyOf, the
 menu's words), `CoopMenu.reds` (each page's entries and their
@@ -1364,7 +1385,8 @@ refused or pinned, given with its place, pools, hostility and effects),
 poise said again on their steps, dead once then gone, a guest's kill,
 knocked out, held back under a cover; Check: an orphan removed, a missing
 one spawned; Follow: one proxy per spawn, its owner's health),
-`HeldBack.reds` (our own waiting to be held back: a proxy's twin where
+`Ledger.reds` (which of our own copies are kept out for a death of their
+community entry: never one beside the body of the one that died), `HeldBack.reds` (our own waiting to be held back: a proxy's twin where
 nobody covers it, one off the lists, one in a fight not),
 `Takedowns.reds` (a guest's request refused with no puppet, held by
 another V, out of reach, a drop of what it does not hold, a grab of a
@@ -1534,11 +1556,12 @@ the pure ones answer as core does.
 - **As the game**: scc gives a declared `let id: TweakDBID;` the bundle's
   TweakDBID constant #0, `NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain`
   (a perk's record; `TestDefaults`), a String `""`, a CName `None`.
-- **Not the game**: locals are zeroed (the game's are not:
-  `scripts-uninitialized.py`), a call's temporaries read right (the
-  game's do not: `scripts-temporaries.py`), wrefs never expire, float
-  formatting is approximate, a null call fails where the game logs and
-  goes on. EulerAngles compose Yaw * Pitch * Roll and an EntityID below
+- **Not the game**: every way the tests are kinder, with its source and
+  what answers it, is in [script-bench.md](script-bench.md): what the
+  runner refuses in our code as the game would misread it, the living world
+  (`TandemVmTestLive*`), the cost of a tick. Outside a living world wrefs
+  never expire and a null call fails where the game logs and goes on; float
+  formatting is approximate. EulerAngles compose Yaw * Pitch * Roll and an EntityID below
   2^32 is dynamic: neither measured in game. Not in CI: it needs the
   game's bundle.
 

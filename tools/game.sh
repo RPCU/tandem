@@ -1040,14 +1040,14 @@ role() {
   # The test Vs' names: a hosting game's V is Victor, a joining game's Alan.
   # test = on: a test game, whatever its saves (ensure ROLE saves=on keeps
   # it): test-only code runs (NewGameTest.reds); never in a player's game.
-  host) text="role = host"$'\n'"port = $port"$'\nname = Victor\nlog = debug\nsaves = off\ntest = on\nhost_world = off\n' ;;
+  host) text="role = host"$'\n'"port = $port"$'\nname = Victor\nlog = debug\nsaves = off\ntest = on\nhost_world = off\nping_tip = off\n' ;;
   # (off: the partner of two-game scenarios, which joins: Alan, as a
   # joining game; Victor, it was renamed "Victor (2)" in every session.)
-  off) text="role = off"$'\n'"port = $port"$'\nname = Alan\nlog = debug\nsaves = off\ntest = on\nhost_world = off\n' ;;
+  off) text="role = off"$'\n'"port = $port"$'\nname = Alan\nlog = debug\nsaves = off\ntest = on\nhost_world = off\nping_tip = off\n' ;;
   join)
     local address=${2:-}
     [ -n "$address" ] || address=$(here)
-    text="role = join"$'\n'"address = $address"$'\n'"port = $port"$'\nname = Alan\nlog = debug\nsaves = off\ntest = on\nhost_world = off\n'
+    text="role = join"$'\n'"address = $address"$'\n'"port = $port"$'\nname = Alan\nlog = debug\nsaves = off\ntest = on\nhost_world = off\nping_tip = off\n'
     ;;
   player)
     # Testing is over: no pilot, no pad left behind.
