@@ -197,6 +197,56 @@ TEST_CASE("a V put a few metres off is there at once: neither flown past nor dra
   }
 }
 
+TEST_CASE("a real V put 7 m off, as its game told it: there at once") {
+  // Two games, 2026-12-06 (pair-blade-deflect), places from its first: the
+  // jump told as 112 m/s, then nothing for 0.2 s, standing. Drawn before
+  // #1224: some 20 m on, then 13 m back in a frame.
+  struct Heard {
+    std::uint64_t atUs, wayUs; // stamped, and on its way
+    float x, y, z, vx, vy, vz;
+  };
+  constexpr Heard kHeard[] = {
+      {0, 193, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {267'236, 1'025, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {490'844, 176, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {700'648, 400, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {932'571, 530, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {1'191'883, 227, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {1'423'905, 242, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {1'632'566, 251, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {1'859'187, 243, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {1'933'535, 57'320, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {1'990'607, 248, 7.f, 0.0409f, -0.0028f, 112.f, 0.65f, -0.05f},
+      {2'190'909, 209, 7.f, 0.0409f, -0.0028f, 0.f, 0.f, 0.f},
+      {2'424'411, 206, 7.f, 0.0409f, -0.0028f, 0.f, 0.f, 0.f},
+      {2'632'861, 276, 7.f, 0.0409f, -0.0028f, 0.f, 0.f, 0.f},
+      {2'858'766, 167, 7.f, 0.0409f, -0.0028f, 0.f, 0.f, 0.f},
+      {3'135'730, 1'490, 7.f, 0.0409f, -0.0028f, 0.f, 0.f, 0.f},
+  };
+  Track track;
+  std::size_t next = 0;
+  std::uint32_t seq = 0;
+  int before = 0, there = 0;
+  for (std::uint64_t now = kStart + 1'000; now < kStart + 3'100'000; now += 16'667) {
+    for (; next < std::size(kHeard) && kStart + kHeard[next].atUs + kHeard[next].wayUs <= now;
+         ++next) {
+      const auto &heard = kHeard[next];
+      proto::PlayerState s;
+      s.seq = ++seq;
+      s.timeUs = kStart + heard.atUs;
+      s.position = {heard.x, heard.y, heard.z};
+      s.velocity = {heard.vx, heard.vy, heard.vz};
+      track.Push(s, now);
+    }
+    const auto x = track.At(now).position.x;
+    CAPTURE(now - kStart);
+    CHECK((std::abs(x) < 0.01f || std::abs(x - 7.f) < 0.01f));
+    ++(x < 3.5f ? before : there);
+  }
+  CHECK(before > 100);
+  CHECK(there > 50);
+}
+
 TEST_CASE("a put heard late, several states at once: there at once, no slide") {
   // 1.5 to 3 m: within what a correction would fade.
   for (const float way : {1.5f, 2.5f}) {

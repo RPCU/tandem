@@ -770,6 +770,8 @@ public:
                                         std::string &error, Timing timing = {});
   static std::unique_ptr<Endpoint> Join(Identity identity, const std::string &host,
                                         std::uint16_t port, std::string &error, Timing timing = {});
+  // (Not inline: the script bench hears of our session's end there.)
+  ~Endpoint();
 
   // Services the network; call every frame or tick. Returns what happened.
   std::vector<SessionEvent> Update(std::chrono::milliseconds wait = std::chrono::milliseconds{0});
