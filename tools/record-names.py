@@ -457,7 +457,9 @@ def problems_fit(lines, fits):
                 problems.append(f"{where}: {name} is a boss with no name in 2.51's TweakDB: its bar shows the entity's (NC RESIDENT); name the record the quest spawns")
         for pattern, wanted, why in USES:
             for name in pattern.findall(text):
-                if name in fits and wanted not in fits[name]:
+                if name in fits and len(fits[name]) < 2:
+                    problems.append(f"{where}: {name}: tools/records-2.51.txt does not say what it fits (a row of before): run python3 tools/record-names.py tweakdb")
+                elif name in fits and wanted not in fits[name]:
                     problems.append(f"{where}: {name}: {why} (2.51's TweakDB)")
     return problems
 
@@ -476,6 +478,7 @@ def self_check_fit():
             "Character.kab_ganger": ["-", "nameless"], "Items.FirstAidWhiffV0": ["-", "left"], "QuickHack.Gone": ["-", "unlisted"]}
     for text in ("${BOSS_RECORD:-Character.main_boss_sasquatch}", "cmd story scene prop Items.FirstAidWhiffV0", "cmd hack npc QuickHack.Gone"):
         assert problems_fit([("x.sh:1", text)], fits), text
+    assert "record-names.py tweakdb" in problems_fit([("x.sh:1", "cmd test give Items.Old")], {"Items.Old": []})[0]
     for text in ("${BOSS_RECORD:-Character.q110_animals_boss}", "cmd npc hostile Character.kab_ganger", "--hold-left Items.FirstAidWhiffV0"):
         assert not problems_fit([("x.sh:1", text)], fits), text
 
