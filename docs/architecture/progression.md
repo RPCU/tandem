@@ -496,6 +496,9 @@ record write` time each side.
   foods used in the session, lost as they were there before, never twice
   (`tests/vrecord_040.hpp`, its own reader). A file cut in that block is no
   whole record: its last-good copy is read, else what stands before `end`.
+- **Without tandem** the save loads as it is: what it holds of the V are the
+  game's own items, stats and counters. `tools/no-tandem-check.sh` reads
+  them on both sides (not run yet).
 - **What the player sees**: the game's own saving icon at the join and at
   home; one line each in the game's notice: `HostWorld-JoinSaving`,
   `HostWorld-In` (or `HostWorld-Carried` when it plays on with the last

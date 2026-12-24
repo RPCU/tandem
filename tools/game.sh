@@ -1124,7 +1124,10 @@ ensure() {
   started=$(remote "cat '$dir/red4ext/plugins/tandem/.started' 2>/dev/null" || true)
   local current_role
   # Not installed yet: the first deploy brings tandem and its tandem.ini.
-  remote "[ -e '$dir/red4ext/plugins/tandem/tandem.ini' ]" || deploy
+  remote "[ -e '$dir/red4ext/plugins/tandem/tandem.ini' ]" || {
+    back_in
+    remote "[ -e '$dir/red4ext/plugins/tandem/tandem.ini' ]" || deploy
+  }
   current_role=$(remote "sed -n 's/^role *= *//p' '$dir/red4ext/plugins/tandem/tandem.ini'")
   # The port too: an ini set by hand (tools/instance.sh role) hosted on
   # another port than this game's, and no mock player could join.
@@ -1232,7 +1235,17 @@ skip_choices() {
 # built it on the game machine) instead of building it here.
 # Into this game's folder. Beside another game (TANDEM_PARALLEL): one deploy
 # at a time (a build, scripts:check's copy of the game's scripts).
+# An instance whose tandem a test took out and never put back
+# (tools/no-tandem-check.sh killed): stopped, and tandem put back.
+back_in() {
+  [ "$instance" != main ] && remote "[ -d '${dir%/game}/without-tandem' ]" || return 0
+  echo "tandem was taken out of $instance by a test: put back first" >&2
+  tools/instance.sh stop "$instance" >&2 || true
+  tools/instance.sh with "$instance" >&2
+}
+
 deploy() {
+  back_in
   if [ -n "${TANDEM_PARALLEL:-}" ]; then
     mkdir -p .cache
     exec 8>.cache/deploy.lock

@@ -1,13 +1,17 @@
 // (test, never shipped) What a save holds of our V, read by the game's own
-// systems with or without tandem installed: tools/scenarios/
-// hostworld-no-tandem.sh puts this one file in r6/scripts/tandem-reader of
-// an instance, compares what it says on both sides of taking tandem away,
-// and removes it. It uses nothing of tandem's, writes nothing to V, and
-// speaks through Codeware's ModLog (channel TandemReader).
+// systems with or without tandem installed. tools/no-tandem-check.sh puts
+// this file in r6/scripts/tandem_reader of an instance and its one native in
+// red4ext/plugins/tandem_reader (plugin/reader), compares what it says on
+// both sides of taking tandem away, and removes both. It uses nothing of
+// tandem's and writes nothing to V.
 //
 // Three reads, 10 s apart from the V's attach, each between `begin N` and
 // `end N LINES`: the last one is compared (the first ones say a V still
 // settling after its load).
+
+public native class TandemReaderLog extends IScriptable {
+  public static native func Write(text: String)
+}
 
 public class TandemReaderCallback extends DelayCallback {
   public let m_player: wref<PlayerPuppet>;
@@ -18,7 +22,11 @@ public class TandemReaderCallback extends DelayCallback {
     if !IsDefined(player) {
       return; // that world is gone
     }
-    TandemReader.Read(player, this.m_read);
+    if this.m_read == 0 {
+      TandemReader.Log("playing"); // the world's clock runs: past the loading screen
+    } else {
+      TandemReader.Read(player, this.m_read);
+    }
     if this.m_read < 3 {
       TandemReader.Later(player, this.m_read + 1);
     }
@@ -27,14 +35,14 @@ public class TandemReaderCallback extends DelayCallback {
 
 public abstract class TandemReader {
   public static func Log(text: String) -> Void {
-    ModLog(n"TandemReader", s"reader: \(text)");
+    TandemReaderLog.Write(s"reader: \(text)");
   }
 
   public static func Later(player: ref<PlayerPuppet>, read: Int32) -> Void {
     let callback = new TandemReaderCallback();
     callback.m_player = player;
     callback.m_read = read;
-    GameInstance.GetDelaySystem(player.GetGame()).DelayCallback(callback, 10.0, false);
+    GameInstance.GetDelaySystem(player.GetGame()).DelayCallback(callback, read == 0 ? 2.0 : 10.0, false);
   }
 
   public static func Read(player: ref<PlayerPuppet>, read: Int32) -> Void {
@@ -88,11 +96,26 @@ public abstract class TandemReader {
   }
 }
 
+// Where the game is, for tools/instance.sh's keys (load).
+@wrapMethod(SingleplayerMenuGameController)
+protected cb func OnInitialize() -> Bool {
+  let result = wrappedMethod();
+  TandemReader.Log("menu open");
+  return result;
+}
+
+@wrapMethod(SingleplayerMenuGameController)
+protected cb func OnUninitialize() -> Bool {
+  TandemReader.Log("menu closed");
+  return wrappedMethod();
+}
+
+// (The main menu's background scene attaches a V too.)
 @wrapMethod(PlayerPuppet)
 protected cb func OnGameAttached() -> Bool {
   let result = wrappedMethod();
-  if !this.IsReplacer() {
-    TandemReader.Later(this, 1);
+  if !this.IsReplacer() && !GameInstance.GetSystemRequestsHandler().IsPreGame() {
+    TandemReader.Later(this, 0);
   }
   return result;
 }

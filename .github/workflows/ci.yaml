@@ -321,6 +321,7 @@ jobs:
             build/windows/plugin/tandem.pdb
             build/windows/plugin/tandem-report.exe
             build/windows/plugin/tandem-report.pdb
+            build/windows/plugin/tandem_reader.dll
           if-no-files-found: error
 
       - uses: ./.github/actions/build-report

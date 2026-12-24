@@ -171,3 +171,16 @@ set_target_properties(tandem PROPERTIES OUTPUT_NAME "tandem" PREFIX "")
 add_executable(tandem-report report/main.cpp src/installed.cpp)
 target_link_libraries(tandem-report PRIVATE tandem_core version)
 target_compile_definitions(tandem-report PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+
+# tandem_reader.dll: a test tool, never packaged (tools/no-tandem-check.sh):
+# one native that writes a log line, for a game without tandem.
+add_library(tandem_reader SHARED reader/main.cpp)
+target_link_libraries(tandem_reader PRIVATE RED4ext::SDK)
+target_include_directories(tandem_reader SYSTEM PRIVATE
+  "${CMAKE_BINARY_DIR}/sdk-casefix"
+  "${CMAKE_SOURCE_DIR}/vendor/RedLib/include"
+  "${CMAKE_SOURCE_DIR}/vendor/RedLib/vendor")
+target_compile_definitions(tandem_reader PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_compile_options(tandem_reader PRIVATE -Wno-microsoft-include -Wno-pragma-pack
+  -Wno-unknown-pragmas -Wno-invalid-offsetof)
+set_target_properties(tandem_reader PROPERTIES PREFIX "")

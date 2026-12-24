@@ -463,6 +463,11 @@ tools/instance.sh sync NAME`: its game files from the copy, its archives
   its Lua `mods/`): most players run it, and it is what names TweakDB
   records (`mod-compat.md`, "Record names"), so the pairs run one clean game
   beside one with CET. A `sync` of c from the copy removes it: copied again.
+- **Without tandem**: `tools/instance.sh without NAME` moves its plugin,
+  scripts and tweaks to `NAME/without-tandem/`, `with NAME` puts them back;
+  `start` refuses an instance left so, and `tools/game.sh ensure` puts it
+  back. `load` then follows the log of the reader (`tools/reader`,
+  `plugin/reader`: never shipped). `tools/no-tandem-check.sh` is its user.
 - **Other mods are still checked**: `task deploy` compiles our scripts
   against the Steam install's other mods (`MODS_GAME_DIR`, default the
   Steam install), not the instance's, and `task mods:check` reads the
