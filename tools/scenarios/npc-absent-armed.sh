@@ -107,24 +107,38 @@ volley() {
   local x y z aim before after
   read -r x y z <<<"$(place | sed 's/ at //')"
   aim=$(awk -v z="$z" 'BEGIN { print z + 0.9 }')
-  cat >"$out/volley.pilot" <<PILOT
+  # A whole magazine first. (One that runs out in the volley is reloaded by
+  # itself, and the count is lost; the pilot's reload does nothing here:
+  # its first two runs, 2026-12-24. So it is emptied into the sky.)
+  hits
+  for _ in 1 2 3; do
+    [ "$rounds" -lt 12 ] || break
+    cat >"$out/volley.pilot" <<PILOT
 limit 60
 needs veh == 0
 act equip weapon
 until weapon == 1 timeout 6
-act reload
+repeat $((rounds + 2))
+  act look $x $y $(awk -v z="$z" 'BEGIN { print z + 40 }') 1
+  trigger rt 1 0.08
+  wait 0.4
+end
 wait 4
+PILOT
+    pilot "$out/volley.pilot"
+    hits
+  done
+  [ "$rounds" -ge 12 ] || fail "our V's magazine does not fill: $line"
+  cat >"$out/volley.pilot" <<PILOT
+limit 20
+needs veh == 0
+act equip weapon
+until weapon == 1 timeout 6
 act look $x $y $aim 1
 wait 0.6
 PILOT
-  # (A magazine that runs out is reloaded by itself, and the count is lost:
-  # its first run, 2026-12-24.)
-  for _ in 1 2 3; do
-    pilot "$out/volley.pilot"
-    hits
-    [ "$rounds" -lt 12 ] || break
-  done
-  [ "$rounds" -ge 12 ] || fail "our V's magazine does not fill: $line"
+  pilot "$out/volley.pilot"
+  hits
   before=$rounds
   cat >"$out/volley.pilot" <<PILOT
 limit 60
