@@ -36,6 +36,7 @@ BaseStatusEffect.SystemCollapse
 BaseStatusEffect.Unconscious
 BaseStatusEffect.WeaponMalfunction
 Character.Cyberninja_Oda boss named
+Character.HomelessMan - nameless
 Character.Judy - named
 Character.Panam - named
 Character.Placide boss named
