@@ -86,6 +86,19 @@ public abstract class VmStubsLeftovers {
     return StrLen(TandemVmGetStr("leaving")) > 0 ? 1 : 0;
   }
 
+  // The plugin's note of a body that waited long enough ("toHide": once).
+  public static func TandemWheels_TakeBodyToHide() -> EntityID {
+    if TandemVmGetInt("toHide") == 0 {
+      return EntityID.FromHash(0ul);
+    }
+    TandemVmSetInt("toHide", 0);
+    return EntityID.FromHash(StringToUint64(TandemVmGetStr("leaving"), 0ul));
+  }
+
+  public static func TandemWheels_HoldBodies(seconds: Float) -> Void {
+    TandemVmSetInt("holdBodies", RoundF(seconds * 10.0));
+  }
+
   public static func TandemWheels_TeleportPending(id: EntityID) -> Bool {
     return false;
   }
@@ -195,7 +208,8 @@ public class TandemVmTestLeftovers {
   }
 
   // Its scene busy, an NPC's body waits: asked for once however often, no NPC
-  // of our world to share meanwhile, faded when the plugin asks.
+  // of our world to share meanwhile, hidden on the tick when the plugin says
+  // so, once, until it is gone.
   public static func TestABodyWaitingToGoIsNobodys() -> Void {
     VmScene.Reset();
     VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
@@ -209,8 +223,17 @@ public class TandemVmTestLeftovers {
     TandemVmEqualInt(TandemVmGetInt("bodiesGated"), 1, "handed over once");
     TandemVmEqualInt(TandemVmGetInt("deleted"), 0, "it waits");
     TandemVmAssert(npcs.IsProxyEntity(npc.GetEntityID()), "ours still, on its way out");
-    TandemVmEqualInt(TandemEntities.AskFade(npc), 1, "faded while it waits");
-    TandemVmEqualInt(TandemEntities.AskFade(null), 0, "gone meanwhile: nothing");
+    let hiding = new TandemHiding();
+    let game = npc.GetGame();
+    hiding.Tick(game, 1.0);
+    TandemVmEqualInt(hiding.VmHidden(), 0, "a frame or two: left as it is");
+    TandemVmSetInt("toHide", 1);
+    hiding.Tick(game, 1.3);
+    hiding.Tick(game, 1.4);
+    TandemVmEqualInt(hiding.VmHidden(), 1, "hidden once");
+    TandemVmSetStr("leaving", "");
+    hiding.Tick(game, 1.5);
+    TandemVmEqualInt(hiding.VmHidden(), 0, "gone: let go of");
   }
 
   // Our V's world goes: what the session's end hands over then is forgotten
@@ -243,4 +266,9 @@ public class VmLeavingSystem extends TandemSystem {
 public func VmDetach() -> Void {
   this.m_inGame = true;
   this.OnPlayerDetach(null);
+}
+
+@addMethod(TandemHiding)
+public func VmHidden() -> Int32 {
+  return ArraySize(this.m_hidden);
 }

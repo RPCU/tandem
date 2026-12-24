@@ -882,12 +882,15 @@ detaching, no scene request pending on it, no teleport of ours queued. Until
 2026-12-24 the script tick deleted it at once, beside the scene's detach.
 Usually a frame later (sixteen a frame). Its brain goes off as it is asked
 for (`Pacify`: one that fires stops). `npcs::RemovalStep`: still there after
-0.25 s, faded out with its gun; after 2 s deleted all the same (`body deleted
+0.25 s, put out of the way with its gun (`TandemVisibility.Absent`, on the
+script tick: `TandemHiding`, a debug line as it is hidden, one of what is
+still on, one once it is gone); after 2 s deleted all the same (`body deleted
 late`), 4 s if the scene is detaching just then: none is left standing. While
 it waits it is off our lists and no NPC to share
 (`TandemWheels.BodyLeaving`, in `IsProxyEntity`). The gate off, or 512
 waiting: at once, as before. The log counts them (`bodies: N of ours deleted
-so far, …`), at most every 10 s. It closes that hole; it is not shown to cure
+so far, …`), at most every 10 s. (test) `npc bodies hold S` makes every body
+wait S seconds, for a picture; a test reset lets go of it. It closes that hole; it is not shown to cure
 the crash of 2026-12-24 05:34 (research `re.md` §13.472). Not run in game.
 
 ## Open problems

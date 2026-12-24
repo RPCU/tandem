@@ -601,11 +601,11 @@ Since SeatLost(bool alive, bool inSeat, std::int32_t tries, float since, float n
 // scene (npcs.md, "Bodies taken away"). `quiet`: the dispose gate lets it
 // (attached, no scene request pending, the scene not detaching) and no
 // teleport of ours is queued on it: deleted. Else it waits; after
-// kRemovalFade faded out, once, so nobody sees it stand; after kRemovalMost
+// kRemovalHide hidden, once, so nobody sees it stand; after kRemovalMost
 // deleted all the same, unless the scene is detaching at that moment, twice
 // that at most: a body is never left standing.
-enum class Removal : std::uint8_t { Wait = 0, Fade = 1, Delete = 2, Anyway = 3 };
-inline constexpr float kRemovalFade = 0.25f;
+enum class Removal : std::uint8_t { Wait = 0, Hide = 1, Delete = 2, Anyway = 3 };
+inline constexpr float kRemovalHide = 0.25f;
 inline constexpr float kRemovalMost = 2.0f;
-Removal RemovalStep(bool quiet, bool detaching, bool faded, float waited);
+Removal RemovalStep(bool quiet, bool detaching, bool hidden, float waited);
 } // namespace tandem::npcs

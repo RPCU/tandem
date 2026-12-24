@@ -201,6 +201,14 @@ public abstract class TandemWorldCommands {
         system.Group(puppet);
       }
       TandemNative.Log(s"puppet group: \(IsNameValid(system.m_puppetGroup) ? NameToString(system.m_puppetGroup) : "their own")");
+    } else if StrBeginsWith(command, "npc bodies hold ") {
+      // (test, pair-armed-leave) "npc bodies hold S": each character's body of
+      // ours waits S seconds before it is deleted, hidden as for a busy scene
+      // (a wait is a frame or two in play: no time for a picture). 0: off, as
+      // after every test reset.
+      let hold = StringToFloat(StrAfterFirst(command, "hold "), 0.0);
+      TandemWheels.HoldBodies(hold);
+      TandemNative.Log(s"npc bodies hold: \(hold) s");
     } else if Equals(command, "npc spawn clear") {
       // (test) the "npc spawn" gangers gone ("npc hostile clear" leaves
       // them): a ganger of an earlier step that fights on takes the next

@@ -505,11 +505,11 @@ Since SeatLost(bool alive, bool inSeat, std::int32_t tries, float since, float n
   return {.since = since, .due = now - since >= kSeatLost};
 }
 
-Removal RemovalStep(bool quiet, bool detaching, bool faded, float waited) {
+Removal RemovalStep(bool quiet, bool detaching, bool hidden, float waited) {
   if (quiet)
     return Removal::Delete;
   if (waited >= 2.0f * kRemovalMost || (waited >= kRemovalMost && !detaching))
     return Removal::Anyway;
-  return waited >= kRemovalFade && !faded ? Removal::Fade : Removal::Wait;
+  return waited >= kRemovalHide && !hidden ? Removal::Hide : Removal::Wait;
 }
 } // namespace tandem::npcs

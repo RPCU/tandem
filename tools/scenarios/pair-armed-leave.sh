@@ -1,4 +1,4 @@
-# Two games, armed people gone while they fire: four gangers of ours fire at the partner's V from their copies on its game; five times it leaves the area mid-fight and comes back, then ours are deleted mid-fight: each copy goes by its scene's leave, none by force, none left standing
+# Two games, armed people gone while they fire: four gangers of ours fire at the partner's V from their copies on its game; five times it leaves the area mid-fight and comes back, then ours are deleted mid-fight: each copy goes by its scene's leave, none by force, none left standing; one that waits is hidden
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # npcs.md, "Bodies taken away": a copy that fires is deleted as the two Vs
@@ -40,13 +40,47 @@ done
 # Our own gangers deleted while they fire, and their copies with them.
 pmark
 expect_partner "shots: npc [0-9]+.s shot at us fired from its proxy" 45
+# Each body waits 8 s first (in play a frame or two: no time to look): hidden
+# on both games meanwhile, by its components and on the picture, then gone.
+cmd npc bodies hold 8
+pcmd npc bodies hold 8
 mark
 pmark
 cmd npc hostile clear
 expect 'npc hostile clear: [1-9][0-9]* test NPC\(s\) deleted' 5
+expect 'bodies: [0-9]+ still waits, ' 5
+expect_partner 'bodies: [0-9]+ still waits, ' 8
+shotpair pair-armed-leave-wait
 expect 'bodies: [0-9]+ of ours deleted so far, .* 0 waiting' 30
 expect_partner 'bodies: [0-9]+ of ours deleted so far, .* 0 waiting' 30
-note "ours: $(since | grep -oE 'bodies: .*' | tail -1)"
+note "ours: $(since | grep -oE 'bodies: [0-9]+ of ours deleted.*' | tail -1)"
+pause 1 # settle: the ticks after the last deletion say each body gone
+# hidden_all NAME LOG: every body hidden had nothing still on, and went.
+hidden_all() {
+  local hid gone_after on
+  hid=$(grep -cE 'bodies: [0-9]+ out of sight while it waits' <<<"$2" || true)
+  gone_after=$(grep -cE 'bodies: [0-9]+ gone, out of sight for' <<<"$2" || true)
+  on=$(grep -E 'bodies: [0-9]+ still waits, still on:' <<<"$2" | head -1 || true)
+  [ "$hid" -gt 0 ] || fail "$1: no body was hidden while it waited"
+  [ "$gone_after" = "$hid" ] || fail "$1: $hid bodies hidden, $gone_after gone"
+  [ -z "$on" ] || fail "$1: a body that waits is not wholly hidden: ${on##*bodies: }"
+  note "$1: $hid bodies hidden while they waited, nothing on, all gone"
+}
+hidden_all "our game" "$(since)"
+hidden_all "the partner's game" "$(psince)"
+cmd npc bodies hold 0
+pcmd npc bodies hold 0
+# None left standing: no body of a ganger in either game's list.
+mark
+pmark
+cmd npc list
+pcmd npc list
+expect 'npc list: [0-9]+ ours, ' 5
+expect_partner 'npc list: [0-9]+ ours, ' 5
+left=$(since | grep -aE 'npc list: .*kab_tyger_claws_biker1_ranged1_saratoga_ma at ' | head -1 || true)
+[ -z "$left" ] || fail "a ganger still stands in our game: ${left##*npc list: }"
+left=$(psince | grep -aE 'npc list: .*kab_tyger_claws_biker1_ranged1_saratoga_ma at ' | head -1 || true)
+[ -z "$left" ] || fail "a ganger still stands in the partner's game: ${left##*npc list: }"
 pause 20 # settle: a game that goes down after a deletion does so within seconds (2026-12-24: under one)
 query alive players
 pquery palive players

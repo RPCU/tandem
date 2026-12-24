@@ -21,6 +21,63 @@ public class TandemDeleting {
   public let since: Float;
 }
 
+// A body put out of sight while it waits to be deleted (TandemHiding).
+public class TandemHidden {
+  public let id: EntityID;
+  public let since: Float;
+  public let told: Bool;
+}
+
+// The bodies of ours their scene keeps for a moment (the plugin notes them,
+// TandemWheels.TakeBodyToHide): put out of the way on our tick, their guns
+// with them, never shown again. One log line as each is hidden, one of what
+// is still on 0.5 s later (the switches are queued events), one once it is
+// gone.
+public class TandemHiding {
+  private let m_hidden: array<ref<TandemHidden>>;
+
+  public func Tick(game: GameInstance, now: Float) -> Void {
+    let id = TandemWheels.TakeBodyToHide();
+    while EntityID.IsDefined(id) {
+      this.Hide(game, id, now);
+      id = TandemWheels.TakeBodyToHide();
+    }
+    let i = ArraySize(this.m_hidden) - 1;
+    while i >= 0 {
+      let hidden = this.m_hidden[i];
+      if !TandemWheels.BodyLeaving(hidden.id) {
+        TandemNative.LogDebug(s"bodies: \(EntityID.ToDebugStringDecimal(hidden.id)) gone, out of sight for \(now - hidden.since) s");
+        ArrayErase(this.m_hidden, i);
+      } else if !hidden.told && now - hidden.since >= 0.5 {
+        hidden.told = true;
+        let npc = GameInstance.FindEntityByID(game, hidden.id) as ScriptedPuppet;
+        if IsDefined(npc) {
+          TandemNative.LogDebug(s"bodies: \(EntityID.ToDebugStringDecimal(hidden.id)) still waits, \(TandemVisibility.StillOn(npc))");
+        }
+      }
+      i -= 1;
+    }
+  }
+
+  private func Hide(game: GameInstance, id: EntityID, now: Float) -> Void {
+    let body = GameInstance.FindEntityByID(game, id) as GameObject;
+    if !IsDefined(body) {
+      return;
+    }
+    TandemVisibility.Absent(game, body, true);
+    let hidden = new TandemHidden();
+    hidden.id = id;
+    hidden.since = now;
+    ArrayPush(this.m_hidden, hidden);
+    TandemNative.LogDebug(s"bodies: \(EntityID.ToDebugStringDecimal(id)) out of sight while it waits for its scene");
+  }
+
+  // Their world is gone.
+  public func Forget() -> Void {
+    ArrayClear(this.m_hidden);
+  }
+}
+
 // A body asked for, until it exists (TandemSystem.BodiesWaiting).
 public class TandemAsked {
   public let id: EntityID;
@@ -94,17 +151,6 @@ public abstract class TandemEntities {
       TandemProxies.Pacify(npc);
     }
     return true;
-  }
-
-  // The plugin, a character's body its scene keeps for a moment: out of
-  // sight, its gun with it. Never shown again.
-  public static func AskFade(entity: ref<Entity>) -> Int32 {
-    let body = entity as GameObject;
-    if !IsDefined(body) {
-      return 0;
-    }
-    TandemVisibility.Fade(GetGameInstance(), body, false, 0.0);
-    return 1;
   }
 
   // A vehicle the gated deletion could not take with the gate on (256
