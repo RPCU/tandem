@@ -257,6 +257,10 @@ struct TandemCommsRules : Red::IScriptable {
   static std::int32_t CallNotice(bool done, std::int32_t state, std::int32_t setting) {
     return comms::CallNotice(done, LinkStateOf(state), LinkSettingOf(setting));
   }
+  static std::int32_t PressOnPartner(std::int32_t setting, std::int32_t state, bool ringing) {
+    return static_cast<std::int32_t>(
+        comms::PressOnPartner(LinkSettingOf(setting), LinkStateOf(state), ringing));
+  }
   static std::int32_t NewsOf(bool inSession, std::int32_t now, std::int32_t before,
                              std::int32_t setting) {
     return static_cast<std::int32_t>(
@@ -296,6 +300,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCommsRules, "TandemCommsRules", {
   RTTI_METHOD(CallsOn);
   RTTI_METHOD(CallWhat);
   RTTI_METHOD(CallNotice);
+  RTTI_METHOD(PressOnPartner);
   RTTI_METHOD(NewsOf);
   RTTI_METHOD(CallEnds);
   RTTI_METHOD(CallLapsed);

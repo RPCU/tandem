@@ -37,6 +37,14 @@ std::int32_t CallNotice(bool done, LinkState state, LinkSetting setting) {
   return 0;
 }
 
+PartnerPress PressOnPartner(LinkSetting setting, LinkState state, bool ringing) {
+  if (setting == LinkSetting::Off)
+    return PartnerPress::LinksOff;
+  if (state == LinkState::Linked)
+    return PartnerPress::Ping;
+  return state == LinkState::Asking && ringing ? PartnerPress::Asked : PartnerPress::Call;
+}
+
 LinkNews NewsOf(bool inSession, LinkState now, LinkState before, LinkSetting setting) {
   if (!inSession)
     return LinkNews::Gone;
