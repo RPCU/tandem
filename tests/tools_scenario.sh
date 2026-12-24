@@ -45,8 +45,9 @@ game() { # NAME: a game's side: its commands taken, their lines said
     'test query players') line "[script] test query: players = $players" ;;
     'test query position') line "[script] test query: position = $at" ;;
     'test say '*) line "${text#test say }" ;;
-    # (As the game's logger at 10 MB.)
-    'test rotate') mv "$log" "${log%.log}.1.log" && line rotated ;;
+    # (As the game's logger at 10 MB. "playing" again: a second rotation here
+    # takes the .1.log that said it, a game's goes on to a .2.log.)
+    'test rotate') mv "$log" "${log%.log}.1.log" && line rotated && line '[script] playing' ;;
     'test query car player 1') line "[script] test query: car player 1 = $(cat "$box/$me.car" 2>/dev/null || echo '10.00 20.00 30.00')" ;;
     degraded) line 'degraded: registry: 0 states, 0 fallbacks' && line 'degraded: registry end' ;;
     teleport*)
