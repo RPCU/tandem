@@ -68,6 +68,13 @@ scanned() {
   wait "$driver" || note "our drive: $(tail -1 "$out/pilot-$who-$speed.log")"
   pcmd vehicle unride
   await_value gone = none 20 mounted player "$pid"
+  # Out of our car, and the car sent away: the next summon wants our V on
+  # foot, and a car still out would be taken where it stopped, at the end of
+  # the road (round-3, 2026-12-24).
+  $game pilot run tools/pilot/routines/leave-car.pilot >"$out/pilot-leave-$who-$speed.log" 2>&1 ||
+    fail "our V did not leave its car: $(tail -2 "$out/pilot-leave-$who-$speed.log" | tr '\n' ' ')"
+  cmd garage dismiss
+  await_report 20 'garage cars: ours none' garage cars
   reject 'watchdog: game thread silent'
   reject_partner 'watchdog: game thread silent'
 }
