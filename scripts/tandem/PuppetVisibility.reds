@@ -289,36 +289,70 @@ public class TandemVisibility {
   // it there (one kept out for a death has none; another lives its owner's
   // life, elsewhere by now): nobody would play that part, so it is seen, awake
   // and heard until the scene is over. Not for a bark, a scene too: one that
-  // holds our V, or that lasts. Nor in a fight. Not lent to our V for it, its
-  // talk stays as it was. True: seen now.
+  // holds our V, or that lasts. Nor one that fights; but one seen already that
+  // starts to fight stays until that is over, and one that dies for good, its
+  // loot with it. Not lent to our V for it, its talk stays as it was. Known
+  // limit: a copy counts within 3 m of ours (StandIn), whatever it does there.
+  // True: seen now.
   private func PlaysAPart(absent: ref<TandemAbsentBody>, npc: ref<NPCPuppet>, now: Float) -> Bool {
+    this.NoteScene(absent, now);
+    if absent.shown && npc.IsDead() {
+      this.LeaveLying(npc);
+      return true;
+    }
+    let fights = NPCPuppet.IsInCombat(npc);
+    let plays = fights ? absent.shown : absent.since > 0.0 && this.HasAPart(absent, npc, now);
+    if plays && !absent.shown {
+      this.ShowForScene(absent, npc);
+    } else if absent.shown && !plays {
+      this.PartOver(absent, npc);
+    }
+    return plays;
+  }
+
+  // Since when a scene holds it.
+  private func NoteScene(absent: ref<TandemAbsentBody>, now: Float) -> Void {
     if !this.InScene(absent.id) {
       absent.since = 0.0;
     } else if absent.since <= 0.0 {
       absent.since = now;
     }
-    let plays = absent.since > 0.0 && this.HasAPart(absent, npc, now);
-    if plays && !absent.shown {
-      this.ShowForScene(absent, npc);
-    } else if absent.shown && !plays {
-      TandemNative.Log(s"visibility: npc \(EntityID.ToDebugString(absent.id)): its part is over, out of the way again");
-      absent.at = npc.GetWorldPosition();
-      TandemProxies.Pacify(npc);
-      TandemVisibility.Absent(this.m_game, npc, true, absent.scene);
-    }
-    return plays;
+  }
+
+  private func PartOver(absent: ref<TandemAbsentBody>, npc: ref<NPCPuppet>) -> Void {
+    TandemNative.Log(s"visibility: npc \(EntityID.ToDebugString(absent.id)): its part is over or a copy has it, out of the way again");
+    absent.at = npc.GetWorldPosition();
+    TandemProxies.Pacify(npc);
+    TandemVisibility.Absent(this.m_game, npc, true, absent.scene);
   }
 
   private func HasAPart(absent: ref<TandemAbsentBody>, npc: ref<NPCPuppet>, now: Float) -> Bool {
-    if absent.moves || npc.IsDead() || NPCPuppet.IsInCombat(npc) || !TandemLedger.QuestNpc(npc) {
+    if absent.moves || npc.IsDead() || !TandemLedger.QuestNpc(npc) {
       return false;
-    }
-    if absent.shown {
-      return true;
     }
     let player = GetPlayer(this.m_game);
     let holdsUs = IsDefined(player) && PlayerPuppet.GetSceneTier(player) >= 2 && this.InScene(player.GetEntityID());
+    // (A copy that comes later takes the part over, unless our V is held in it.)
+    if absent.shown && holdsUs {
+      return true;
+    }
     return (holdsUs || now - absent.since >= 5.0) && !TandemNpcs.StoodInFor(this.m_game, npc);
+  }
+
+  // One seen for its part died: its body stays, to be looted.
+  private func LeaveLying(npc: ref<NPCPuppet>) -> Void {
+    let i = ArraySize(this.m_absent) - 1;
+    while i >= 0 {
+      if this.m_absent[i].body == npc {
+        ArrayErase(this.m_absent, i);
+      }
+      i -= 1;
+    }
+    let talks = npc.TandemInteractions();
+    if IsDefined(talks) {
+      talks.Toggle(true);
+    }
+    TandemNative.Log(s"visibility: npc \(EntityID.ToDebugString(npc.GetEntityID())) died while it played its part: its body stays");
   }
 
   private func ShowForScene(absent: ref<TandemAbsentBody>, npc: ref<NPCPuppet>) -> Void {
