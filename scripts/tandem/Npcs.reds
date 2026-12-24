@@ -459,6 +459,13 @@ public class TandemNpcs {
   private let m_goneIds: array<Uint32>;
   private let m_goneAt: array<Float>;
   private let m_goneWhy: array<String>;
+  // NPCs of ours handed over in a vehicle whose body had left our world
+  // (the traffic took a car and its driver as it was handed over): no
+  // proxy until that vehicle's body is here, then one in their seat
+  // (Lost, Carried). Their seat's owner and slot.
+  private let m_carriedIds: array<Uint32>;
+  private let m_carriedOwners: array<Uint32>;
+  private let m_carriedSlots: array<CName>;
   // Each V's level, the session's, and our NPCs' or proxies' (Levels.reds).
   private let m_levels: ref<TandemLevels>;
   // Enemies tougher for each extra player near them (Scaling.reds).
@@ -968,6 +975,9 @@ public class TandemNpcs {
     ArrayClear(this.m_goneIds);
     ArrayClear(this.m_goneAt);
     ArrayClear(this.m_goneWhy);
+    ArrayClear(this.m_carriedIds);
+    ArrayClear(this.m_carriedOwners);
+    ArrayClear(this.m_carriedSlots);
     this.ShowHeldBack();
     this.Stop();
   }
@@ -3661,6 +3671,11 @@ public class TandemNpcs {
         seated.seatChanged = true;
         seated.seatRetryAt = 0.0;
       }
+      let carried = ArrayFindFirst(this.m_carriedIds, event.npc);
+      if carried >= 0 {
+        this.m_carriedOwners[carried] = event.player;
+        this.m_carriedSlots[carried] = event.appearance;
+      }
     } else if event.kind == 1 {
       this.FollowSpawn(event, now);
     } else if event.kind == 2 {
@@ -4303,6 +4318,55 @@ public class TandemNpcs {
 
   // ---- guest: consistency (docs/architecture/consistency.md, Consistency) ----
 
+  // One that went with its seat's vehicle (Lost): no fallback; spawned once
+  // that vehicle's body is here, to be seated in it (SeatIn); forgotten
+  // once nobody shares it.
+  private func Carried(npc: TandemSyncNpc) -> Bool {
+    let i = ArrayFindFirst(this.m_carriedIds, npc.npc);
+    if i < 0 {
+      return false;
+    }
+    let owner = this.m_carriedOwners[i];
+    let slot = this.m_carriedSlots[i];
+    if !IsDefined(TandemTraffic.Body(this.m_game, this.SeatBody(owner))) {
+      return true;
+    }
+    this.ForgetCarried(i);
+    let half = npc.yaw * 0.5;
+    this.SpawnProxy(npc.npc, npc.record, npc.appearance, Vector4(npc.x, npc.y, npc.z, 1.0), Quaternion(0.0, 0.0, SinF(half), CosF(half)));
+    let proxy = this.FindProxy(npc.npc);
+    if IsDefined(proxy) {
+      proxy.seatOwner = owner;
+      proxy.seatSlot = slot;
+      proxy.seatChanged = true;
+      proxy.seatRetryAt = 0.0;
+    }
+    TandemNative.Log(s"npcs: proxy \(npc.npc) spawned with its seat's vehicle, for \(NameToString(slot))");
+    return true;
+  }
+
+  // Shared, neither a proxy nor ours here, nor waiting for its vehicle.
+  private func MissingHere(npc: TandemSyncNpc) -> Bool {
+    return !IsDefined(this.FindProxy(npc.npc)) && !IsDefined(this.FindNpc(npc.npc)) && !this.Carried(npc);
+  }
+
+  private func ForgetCarried(i: Int32) -> Void {
+    ArrayErase(this.m_carriedIds, i);
+    ArrayErase(this.m_carriedOwners, i);
+    ArrayErase(this.m_carriedSlots, i);
+  }
+
+  // Those nobody shares any more (gone on their owner's game).
+  private func PruneCarried() -> Void {
+    let i = ArraySize(this.m_carriedIds) - 1;
+    while i >= 0 {
+      if !TandemSync.IsNpcShared(this.m_carriedIds[i]) {
+        this.ForgetCarried(i);
+      }
+      i -= 1;
+    }
+  }
+
   // Our proxies against the session's record of what the host shares (the
   // events that build them can be lost to a full queue, a loading screen,
   // a body streamed out): a proxy whose NPC the host no longer has goes, one
@@ -4316,6 +4380,7 @@ public class TandemNpcs {
     let missing: array<Uint32>;
     let since: array<Float>;
     let sharedNow = TandemSync.SharedNpcs();
+    this.PruneCarried();
     for npc in sharedNow {
       // A proxy far from where its owner says (carried off by a car, fallen
       // through, held by a seat it left: 130 to 440 m off on a rider's game,
@@ -4328,7 +4393,7 @@ public class TandemNpcs {
       }
       // One beyond 250 m of our V waits there, unshown; within again, it
       // is spawned as its put-off spawn would have been (npcs::MissingFor).
-      if !IsDefined(this.FindProxy(npc.npc)) && !IsDefined(this.FindNpc(npc.npc)) {
+      if this.MissingHere(npc) {
         let first = this.MissingSince(npc.npc, now);
         let v = GetPlayer(this.m_game);
         let away = IsDefined(v) ? Vector4.Distance(v.GetWorldPosition(), Vector4(npc.x, npc.y, npc.z, 1.0)) : -1.0;
@@ -5707,6 +5772,16 @@ public class TandemNpcs {
       // our modifier off it first.
       this.m_levels.Release(known, known.id);
       this.LetTakenGo(known, body);
+      // Gone with its seat's vehicle: expected, its proxy comes with that
+      // vehicle's body (crossings 2026-12-24: a driver handed over with a
+      // street car the traffic had just taken was respawned beside it, a
+      // fallback, 3 s later).
+      if owner != 0u && !IsDefined(body) && EntityID.IsDefined(known.seatVehicle) {
+        ArrayPush(this.m_carriedIds, npc);
+        ArrayPush(this.m_carriedOwners, known.seatOwner);
+        ArrayPush(this.m_carriedSlots, known.seat);
+        TandemNative.Log(s"regions: npc \(npc) went with its seat's vehicle: its proxy comes with that vehicle's body");
+      }
     }
     TandemNative.Log(s"regions: npc \(npc) is no longer ours (now player \(owner)'s)");
   }

@@ -112,7 +112,9 @@ others stay on what was decided, and what happens when they do not.
   longer shares goes, a shared NPC with no proxy is spawned where its track
   is (one beyond 250 m of our V waits until within, no fallback; none
   within 60 s of the place our V left streaming out, below:
-  `npcs::MissingFor`), a proxy whose body is gone (streamed out, a fast travel) is spawned
+  `npcs::MissingFor`; one of ours handed over in a vehicle whose body had
+  left our world, the traffic's car and its driver, waits with no fallback
+  for that vehicle's body and comes in its seat: `Npcs.Carried`), a proxy whose body is gone (streamed out, a fast travel) is spawned
   again (no `proxy respawned` fallback within 60 s of a long move of our V,
   a gap in the checks, a clock skip or any rebuild of our world,
   `TandemSync.Rebuilds`; a body of the game's own handed over in place is
