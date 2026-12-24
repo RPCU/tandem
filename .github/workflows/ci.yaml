@@ -338,7 +338,9 @@ jobs:
       - name: Configure
         id: configure
         if: steps.inputs.outputs.proven != 'true'
-        run: cmake --preset windows
+        run: |
+          "$TANDEM_CLANG_CL" --version | head -1
+          cmake --preset windows
 
       - name: Build
         if: steps.inputs.outputs.proven != 'true'

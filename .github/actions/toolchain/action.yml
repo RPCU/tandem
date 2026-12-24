@@ -6,7 +6,9 @@ description: >-
 # Ubuntu's mirror stopped in the middle of the compiler's 83 MB and held
 # builds for up to 17 minutes, or failed them (2026-12-24). A cached package
 # needs no mirror; without one a download that hangs is cut after
-# TRY_SECONDS and goes on, from where it was, from the next mirror.
+# TRY_SECONDS and goes on, from where it was, from the next mirror. A cache
+# with a broken package in it stays, and every run downloads (slow, not red):
+# delete it, `gh cache delete KEY` with the key this step prints.
 
 inputs:
   packages:
