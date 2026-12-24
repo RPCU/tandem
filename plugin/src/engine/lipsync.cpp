@@ -30,6 +30,7 @@
 #include "../degradations.hpp"
 #include "../log.hpp"
 #include "access.hpp"
+#include "guarded.hpp"
 #include "lipsync.hpp"
 
 #include "tandem/lipsync.hpp"
@@ -180,11 +181,8 @@ RED4ext::CClass *ElementOf(RED4ext::CClass *type, const char *name) {
 }
 
 bool CodeIs(std::uintptr_t at, const std::uint8_t *expected, std::size_t size) {
-  __try {
-    return std::memcmp(reinterpret_cast<const void *>(at), expected, size) == 0;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  return Guarded<bool>(
+      false, [&] { return std::memcmp(reinterpret_cast<const void *>(at), expected, size) == 0; });
 }
 
 template <class T> const T &At(const void *object, std::uint32_t offset) {
