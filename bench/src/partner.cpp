@@ -366,6 +366,8 @@ struct TandemBench : Red::IScriptable {
     runtime.config.address = "192.0.2.1";
     runtime.config.addressSet = true;
     runtime.config.name = "Us";
+    // Nowhere: the files a session writes beside it (last-session.txt).
+    runtime.config.commandFile = "/dev/null/tandem/command.txt";
     runtime.installation.facts.game = compat::kGame;
     runtime.installation.install.build = compat::Build();
     runtime.SetExpansion(compat::Expansion::Enabled);
