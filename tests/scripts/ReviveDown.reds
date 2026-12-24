@@ -123,12 +123,12 @@ public class TandemVmTestReviveDown {
     TandemVmEqualStr(revive.VmTestCountDown(240.0), "said -1", "up: nothing");
   }
 
-  // What stands before the seconds: one partner up named, of several none.
+  // One partner up is named, of several none.
   public static func TestDownWords() -> Void {
-    TandemVmEqualStr(TandemRevive.DownWords(1, "Judy", false), "Back up beside Judy in", "one up");
-    TandemVmEqualStr(TandemRevive.DownWords(2, "Judy or Nova", false), "Back up beside a partner in", "two up");
-    TandemVmEqualStr(TandemRevive.DownWords(1, "Judy", true), "Vous vous relevez près de Judy dans", "one up, in French");
-    TandemVmEqualStr(TandemRevive.DownWords(3, "", true), "Vous vous relevez près d'un partenaire dans", "three up, in French");
+    TandemVmEqualStr(TandemRevive.DownWords(1, "Judy", 115, false), "You are down. Up beside Judy in 115 s", "one up");
+    TandemVmEqualStr(TandemRevive.DownWords(2, "Judy or Nova", 9, false), "You are down. Up beside a partner in 9 s", "two up");
+    TandemVmEqualStr(TandemRevive.DownWords(1, "Judy", 115, true), "Vous êtes à terre. Debout près de Judy dans 115 s", "one up, in French");
+    TandemVmEqualStr(TandemRevive.DownWords(3, "", 9, true), "Vous êtes à terre. Debout près d'un partenaire dans 9 s", "three up, in French");
   }
 
   // Not down: a revive is ignored, said.

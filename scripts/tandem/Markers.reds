@@ -666,6 +666,16 @@ public func TandemWrite(player: Uint32, name: String, withName: Bool) -> Void {
   }
 }
 
+@addMethod(QuestMappinController)
+public func TandemNoLabel() -> Void {
+  if inkWidgetRef.IsValid(this.displayName) {
+    inkWidgetRef.SetVisible(this.displayName, false);
+  }
+  if this.m_tandemTaken {
+    inkWidgetRef.SetVisible(this.m_tandemText, false);
+  }
+}
+
 // The world label: the player's name where the game writes a marker's name,
 // else before the distance.
 @wrapMethod(QuestMappinController)
@@ -688,7 +698,13 @@ protected cb func OnUpdate() -> Bool {
   // One name over a player: none with nameplates = off, the nameplate's
   // where it shows (PartyHud.reds), else the marker's. Pings keep theirs.
   let withName = NotEquals(name, "") && !(player != 0u && (TandemSettings.NameplateMode() == 2 || TandemPartyHud.PlateShown(GetGameInstance(), player)));
-  this.TandemWrite(player, name, withName);
+  // Held at the screen's edge while the party list says where they are: the
+  // icon alone (its label sat on the list).
+  if player != 0u && this.isCurrentlyClamped && TandemPartyHud.EntrySaysWhere(GetGameInstance(), player) {
+    this.TandemNoLabel();
+  } else {
+    this.TandemWrite(player, name, withName);
+  }
   if ours || this.m_tandemTaken {
     // The engine updates a mark only when it changed: ours each frame, so
     // that it follows the nameplate and the distance of two Vs standing
