@@ -79,6 +79,16 @@ std::vector<HostPresence> QueryHosts(const std::string &address, std::uint16_t p
                                      const std::vector<HostId> &ids, std::uint32_t timeoutMs,
                                      std::string *why = nullptr);
 
+// Whether a join code leads to a session, asked of each relay
+// ("name[:port]") before anything loads for it: Found once one knows it,
+// None when every one said it does not, Unknown when one did not answer or
+// takes no more questions (`why` says it). It joins nothing; a code no relay
+// knows counts as one of our source's failed lookups, as a join with it
+// would. Blocking: not for the net thread's loop.
+enum class CodeState : std::uint8_t { None = 0, Found = 1, Unknown = 2 };
+CodeState CheckCode(const std::vector<std::string> &relays, std::string_view code,
+                    std::uint32_t timeoutMs, std::string *why = nullptr);
+
 // The lobby list (relay/internal/relay/lobby.go; docs/architecture/relay.md,
 // "The lobby list"): what the host of a public session tells its relay
 // (Announce, every refresh), and what the list shows of it. Nothing else
@@ -124,6 +134,11 @@ enum class ListedState : std::uint8_t {
 std::optional<std::string> NormalizeJoinCode(std::string_view text);
 // "K7Q2M9" -> "K7Q-2M9", to show to players.
 std::string DisplayJoinCode(std::string_view code);
+// `text` when it is a join code and nothing else, written as one ("K7Q-2M9",
+// its dash in place; spaces and line ends around it aside), as shown to
+// players; "" for anything else. Stricter than NormalizeJoinCode, which
+// takes any six-letter word: this one is read from a clipboard, and offered.
+std::string CopiedJoinCode(std::string_view text);
 // A host token as tandem-relay prints it: 64 hex digits.
 std::optional<RelayToken> ParseRelayToken(std::string_view hex);
 // "name[:port]" (default port kDefaultRelayPort); false when malformed.

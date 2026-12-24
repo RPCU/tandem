@@ -143,7 +143,6 @@ Oda.Emergency
 Oda.Masked
 Oda.Phase1
 Oda.Phase2
-PhoneAvatars.Avatar_Unknown
 QuestRewards.MinigameMoney
 QuickHack.BlindHack - listed
 QuickHack.LocomotionMalfunctionHack - listed
@@ -154,6 +153,7 @@ QuickHack.SuicideHackBase - listed
 QuickHack.SystemCollapseLvl3Hack - listed
 QuickHack.WeaponMalfunctionHack - listed
 StrongArmsAttacks.OnePunchAttackTargetDamage
+UIIcon.WardrobeOutfitSilhouette
 Vehicle.av_rayfield_excalibur
 Vehicle.v_sport2_porsche_911turbo
 Vehicle.v_sportbike1_yaiba_kusanagi

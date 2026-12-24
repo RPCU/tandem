@@ -66,11 +66,12 @@ public abstract class TandemWorldCommands {
       if IsDefined(system.m_traffic) {
         system.m_traffic.LanesReport();
       }
-    } else if Equals(command, "npc parity") || Equals(command, "npc list") || StrBeginsWith(command, "npc sense ") || StrBeginsWith(command, "npc seats ") || StrBeginsWith(command, "npc hide ") {
+    } else if Equals(command, "npc parity") || Equals(command, "npc list") || Equals(command, "npc placed") || StrBeginsWith(command, "npc sense ") || StrBeginsWith(command, "npc seats ") || StrBeginsWith(command, "npc hide ") {
       // (test) "npc parity": how far each NPC we run is in detecting each V
       // (ours against the puppets'); "npc sense player|npc": the puppets'
       // visible object as a player's, or as the NPC body's (the default);
-      // "npc list": every NPC as we have it (tools/npc-compare.py).
+      // "npc list": every NPC as we have it (tools/npc-compare.py);
+      // "npc placed": the placed ones by entry and member id.
       if IsDefined(system.m_npcs) {
         system.m_npcs.SenseCommand(command, system);
       }

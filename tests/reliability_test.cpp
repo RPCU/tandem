@@ -7,6 +7,7 @@
 #include "ports.hpp"
 #include "slowdown.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/session_rules.hpp"
 #include "tandem/shaping.hpp"
 
 #include <doctest/doctest.h>
@@ -109,6 +110,42 @@ TEST_CASE("a quiet session stays up on pings alone, over a lossy link") {
   pair.Pump(6s, [] { return false; }); // three timeouts with nothing to say
   CHECK_FALSE(pair.guestEnded);
   CHECK(pair.Joined());
+}
+
+TEST_CASE("a partner that sends no state but whose connection answers is never said silent") {
+  // Still, in a menu, paused or behind a loading screen: its game says
+  // nothing for as long as that lasts, its net thread answers ENet's pings.
+  // Over a lossy link, for longer than the timeout.
+  Pair pair({.latencyMs = 80, .jitterMs = 20, .loss = 0.03f, .burst = 2});
+  REQUIRE(pair.Pump(test::Patience(15s), [&] { return pair.Joined(); }));
+  // (One pass of this test starved on a busy machine is ours, not theirs.)
+  sessionrules::OwnStall stall;
+  bool said = false;
+  pair.Pump(12s, [&] {
+    if (stall.Judges(net::NowUs()))
+      said = said || !pair.host->SilentPlayers().empty() || !pair.guest->SilentPlayers().empty();
+    return said;
+  });
+  CHECK_FALSE(said);
+  CHECK_FALSE(pair.guestEnded);
+}
+
+TEST_CASE("a cut connection is said silent on both sides before its timeout, and heard again") {
+  const Timing timing{.timeout = 4'000ms, .takeover = 800ms, .silent = 1'500ms};
+  Pair pair({.latencyMs = 30, .jitterMs = 10}, timing);
+  REQUIRE(pair.Pump(test::Patience(10s), [&] { return pair.Joined(); }));
+  CHECK(pair.host->SilentPlayers().empty());
+  pair.shaper->SetOutage(true);
+  CHECK(pair.Pump(test::Patience(3s), [&] {
+    return pair.host->SilentPlayers() == std::vector{pair.guest->You()} &&
+           pair.guest->SilentPlayers() == std::vector{pair.host->You()};
+  }));
+  CHECK_FALSE(pair.guestEnded);
+  pair.shaper->SetOutage(false);
+  CHECK(pair.Pump(test::Patience(3s), [&] {
+    return pair.host->SilentPlayers().empty() && pair.guest->SilentPlayers().empty();
+  }));
+  CHECK_FALSE(pair.guestEnded);
 }
 
 TEST_CASE("a join begun before the host listens gets in once it does, before its time is up") {

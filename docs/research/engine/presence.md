@@ -606,3 +606,16 @@ n"entRagdollComponent")`, `final.reds:106800`). [2.5-verified] (RTTI)
   gets no pool of its own; the event queued on it by hand spreads one, its
   own handler's (`regions.md`, "Corpses": once the copy is laid).
   [2.5-untested] [to-see]
+
+### 13.464 Which sounds have a place (2026-12-24, `eventsmetadata.json` of 2.51)
+
+- `base\sound\event\eventsmetadata.json` (`audio_1_general.archive`; a cooked
+  `audioAudioEventArray`) lists 23,634 events with their durations and, for
+  12,946, a `maxAttenuation` in metres. Read as: with one, the event is heard
+  from its emitter; without, flat. [2.51-static] for the list,
+  [to-hear] for the reading.
+- No `ui_*` event a mark uses has one (`ui_menu_map_pin_created`,
+  `ui_jingle_chip_malfunction`, `ui_hacking_access_granted`). The quickhacks'
+  have 50 m: `quickhack_ping` (3.5 to 3.7 s), `quickhack_reboot_optics` (1.2
+  s), `quickhack_memory_wipe` (1.3 s); `dev_surveillance_camera_detect` 30 m
+  (0.8 s). [2.51-static]
