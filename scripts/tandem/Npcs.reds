@@ -4506,11 +4506,11 @@ public class TandemNpcs {
     }
   }
 
-  // One in a fight (it may shoot from its car), beaten, or acting in a scene
+  // One in a fight (it may shoot from its car), beaten, knocked out, or acting in a scene
   // here or in a conversation we listen in on is seen, seated or not.
   private func MustBeSeen(proxy: ref<TandemNpcProxy>) -> Bool {
     let scenes = GameInstance.GetSceneSystem(this.m_game).GetScriptInterface();
-    return proxy.defeated || this.m_anims.Fights(proxy.npc) || this.OwnerTalks(proxy.npc) || (IsDefined(scenes) && scenes.IsEntityInScene(proxy.id));
+    return proxy.down || proxy.defeated || this.m_anims.Fights(proxy.npc) || this.OwnerTalks(proxy.npc) || (IsDefined(scenes) && scenes.IsEntityInScene(proxy.id));
   }
 
   private func ShowOnFoot(proxy: ref<TandemNpcProxy>, npc: ref<GameObject>) -> Void {
@@ -4602,12 +4602,13 @@ public class TandemNpcs {
 
   // Its turn for a seat, the least first: metres from our V, those in its
   // view before the others; before all, a player's own passenger, one that
-  // fights or acts, and one that has waited half of SeatLate.
+  // fights or acts, and one that has waited half of SeatLate (one shown
+  // late too).
   private func SeatTurn(proxy: ref<TandemNpcProxy>, car: ref<VehicleObject>, street: Bool, now: Float) -> Float {
     let own = GetPlayer(this.m_game);
     let metres = IsDefined(own) ? Vector4.Distance(car.GetWorldPosition(), own.GetWorldPosition()) : 0.0;
     let waited = proxy.seatWaits ? now - proxy.seatWaitAt : 0.0;
-    if !street || waited >= TandemNpcs.SeatLate() * 0.5 || this.MustBeSeen(proxy) {
+    if !street || proxy.seatLate || waited >= TandemNpcs.SeatLate() * 0.5 || this.MustBeSeen(proxy) {
       return metres * 0.001;
     }
     return TandemSight.Seen(this.m_game, car, 1.5, 2.5) ? metres : metres + 1000.0;

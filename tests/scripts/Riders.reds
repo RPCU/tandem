@@ -248,6 +248,11 @@ public func VmTestTaken(npc: Uint32) -> Void {
 }
 
 @addMethod(TandemNpcs)
+public func VmTestReady(npc: Uint32) -> Void {
+  this.FindProxy(npc).ready = true;
+}
+
+@addMethod(TandemNpcs)
 public func VmTestSeatedIn(npc: Uint32) -> Bool {
   return EntityID.IsDefined(this.FindProxy(npc).seatedIn);
 }
@@ -387,6 +392,24 @@ public class TandemVmTestRiders {
     TandemVmTestRiders.Done();
   }
 
+  // Shown late, it keeps its place before the others: its car there at last,
+  // it is seated before a nearer one that has just come.
+  public static func TestOneShownLateKeepsItsPlace() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 60.0);
+    TandemVmRemove(GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9501ul)));
+    TandemVmRemove(GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9502ul)));
+    npcs.VmTestSeats(100.0);
+    npcs.VmTestSeats(120.0);
+    TandemVmAssert(!TandemVmTestRiders.Away(2u), "waited too long: seen");
+    npcs.VmTestSeatEvent(1u, TandemVmTestRiders.Street(1u), n"seat_front_left");
+    npcs.VmTestSeats(121.0);
+    VmScene.Car(9501ul, t"Vehicle.Test", new Vector4(0.0, 20.0, 0.0, 1.0));
+    VmScene.Car(9502ul, t"Vehicle.Test", new Vector4(0.0, 60.0, 0.0, 1.0));
+    npcs.VmTestSeats(122.0);
+    TandemVmAssert(npcs.VmTestSeatedIn(2u) && !npcs.VmTestSeatedIn(1u), "the one that waited longest");
+    TandemVmTestRiders.Done();
+  }
+
   // Its seat said again counts its wait from there; its owner's out of the
   // car before it was seated here: on foot, seen at once.
   public static func TestSaidAgainOrTakenBack() -> Void {
@@ -411,6 +434,10 @@ public class TandemVmTestRiders {
     TandemVmAssert(TandemVmTestRiders.Away(2u), "waits");
     npcs.VmTestKnockOut(2u);
     TandemVmAssert(!TandemVmTestRiders.Away(2u), "seen where it falls");
+    npcs.VmTestReady(2u);
+    npcs.VmTestSeats(100.5);
+    npcs.VmTestSeats(101.5);
+    TandemVmAssert(!TandemVmTestRiders.Away(2u), "and stays seen, its seat still said");
     TandemVmTestRiders.Done();
   }
 
