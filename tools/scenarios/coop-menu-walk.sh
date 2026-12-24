@@ -95,10 +95,17 @@ expect "coop: main menu page join: \[Join with $code \(copied\)\]" 5
 walk main more
 walk main settings
 # Host a game, Continue: that save loads and the session opens.
+mark
 cmd coop menu coop
 expect 'coop: main menu page coop' 10
+first=$(since | grep -c 'coop: main menu page coop: \[Host a game\]' || true)
 mark
-press 'host a game' 'coop: main menu page host'
+if [ "$first" != 0 ]; then
+  press 'host a game' 'coop: main menu page host'
+else # a co-op campaign the menu knows of stands first
+  cmd coop pick host a game
+fi
+expect 'coop: main menu page host: \[Continue\]' 10
 pause 1 # settle: the page drawn, its cursor on the first row
 mark
 press continue 'coop: main menu: Continue'
