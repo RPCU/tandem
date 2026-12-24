@@ -258,6 +258,8 @@ Endpoint::Endpoint(std::unique_ptr<net::Session> session, Identity identity, Tim
   m_skips.SetAnswerTime(Us(timing.skipAnswer));
 }
 
+Endpoint::~Endpoint() = default;
+
 std::unique_ptr<Endpoint> Endpoint::Host(Identity identity, std::uint16_t port, std::string &error,
                                          Timing timing, std::optional<net::RelayOptions> relay) {
   auto session = net::Session::Listen(port, kMaxGuests + kSpareConnections, error, timing.timeout,

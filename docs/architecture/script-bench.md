@@ -104,8 +104,9 @@ runner loads it (`TANDEM_BENCH_LIB`) for the test classes named
 living world. `task scripts:sessions` runs them, some 20 minutes;
 `scripts:test` skips them, and says so.
 
-- **Getting it**: CI builds it on every push that touches it
-  (`.github/workflows/bench.yaml`, artifact `script-bench`);
+- **Getting it**: CI builds it on the pushes that touch it to `main`,
+  `rc-*` and `bench-*`, elsewhere by hand (`gh workflow run bench --ref
+BRANCH`; `.github/workflows/bench.yaml`, artifact `script-bench`);
   `tools/bench-lib.sh fetch` puts the one of this tree's sources into
   `~/.cache/tandem/bench/`, as `task scripts:sessions` does first.
 - **The shim** (`bench/shim`): the value types of RED4ext and RedLib the
@@ -158,7 +159,7 @@ two agree (the host's slow ticks of pair-crowd-crossings, 125 NPCs, rc-041d
 and share-even-3e, 2026-12-24): an instruction takes about 31 ns, and the
 sections made of instructions (budget, around, reborn) follow their count to
 some 40%; a call takes 0.3 µs there and 3 to 4 µs in `npc listed`, so that
-section, 5,200 calls and three quarters of its time in them, fell by 3 to 16%
+section, 5,200 calls and three quarters of its time in them, fell by 2 to 16%
 where its instructions fell by 57%. The weight of 12 instructions a call is
 right for the cheap ones alone: look at the calls (`show`) before the sum.
 

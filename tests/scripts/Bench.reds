@@ -210,7 +210,10 @@ public abstract class VmBench {
   private static func CheckStreet() -> Void {
     let system = VmBench.System();
     let traffic = system.Traffic();
-    if !IsDefined(traffic) || !system.VmPlaying() {
+    // (Out of a session the plugin keeps the last one's record until the next
+    // begins; nothing of ours reads it then.)
+    if !IsDefined(traffic) || !system.VmPlaying() || TandemNative.You() == 0u {
+      TandemVmSet("missing", new VmMissing());
       return;
     }
     let missing = TandemVmGet("missing") as VmMissing;

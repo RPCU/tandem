@@ -34,6 +34,40 @@ public class TandemVmTestRealSession {
     VmBench.Seconds(10.0);
     TandemVmEqualInt(Cast<Int32>(TandemNative.You()), 2, "in the session");
   }
+
+  // One world of ours, three sessions: we join, meet the host's cars and
+  // people, leave from the menu, join again.
+  public static func TestWeLeaveAndComeBack() -> Void {
+    TandemBench.Setting("host_world", "off");
+    VmBench.Start(0, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmBench.Seconds(4.0);
+    let still = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let host = TandemBench.Partner("Pana", true);
+    TandemBench.PartnerAt(host, new Vector4(10.0, 0.0, 0.0, 1.0), 0.0, still);
+    let i = 0;
+    while i < 8 {
+      TandemBench.PartnerCar(host, t"Vehicle.v_standard2_archer_hella_player", new Vector4(8.0 * Cast<Float>(i) - 28.0, 9.0, 0.0, 1.0), 0.0, still, 1);
+      TandemBench.PartnerNpc(host, t"Character.Test", new Vector4(6.0 * Cast<Float>(i) - 20.0, 5.0, 0.0, 1.0), 0.0);
+      i += 1;
+    }
+    let session = 0;
+    while session < 3 {
+      VmCommand.Give("coop join 192.0.2.1");
+      VmBench.Seconds(12.0);
+      TandemVmAssert(TandemNative.You() > 1u, s"session \(session): in it");
+      TandemVmEqualInt(ArraySize(TandemStreet.Shared()), 8, s"session \(session): the host's cars");
+      VmCommand.Give("coop leave");
+      VmBench.Seconds(3.0 + Cast<Float>(TandemVmRoll(60)) / 10.0);
+      TandemVmEqualInt(Cast<Int32>(TandemNative.You()), 0, s"session \(session): out of it");
+      session += 1;
+    }
+  }
+
+  public static func TestHostileWeLeaveAndComeBack() -> Void {
+    TandemBench.ReliableLag(150.0);
+    TandemBench.NetBetweenNatives(3);
+    TandemVmTestRealSession.TestWeLeaveAndComeBack();
+  }
 }
 
 // A command of tools/game.sh, taken by the next tick.

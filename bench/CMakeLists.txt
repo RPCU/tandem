@@ -19,12 +19,30 @@ target_link_libraries(tandem_bench_objects PRIVATE tandem_core tandem_sim)
 set_property(TARGET tandem_bench_objects tandem_core tandem_sim enet
              PROPERTY POSITION_INDEPENDENT_CODE ON)
 
+# What the bench puts itself in front of (bench.cpp, partner.cpp): the clocks,
+# the net thread, the Endpoint. By name: stubs.py fails the build when nobody
+# calls one any more (a changed signature would undo a wrap unseen).
+set(_wraps
+  "nanosleep"
+  "_ZNSt6chrono3_V212steady_clock3nowEv"
+  "_ZNSt6chrono3_V212system_clock3nowEv"
+  "_ZN6tandem6plugin9NetThreadC1ENS0_6ConfigENS_5proto4BodyE"
+  "_ZN6tandem6plugin9NetThreadD1Ev"
+  "_ZN6tandem8Endpoint6UpdateENSt6chrono8durationIlSt5ratioILl1ELl1000EEEE"
+  "_ZN6tandem8EndpointD1Ev"
+  "_ZN6tandem8Endpoint4HostENS_8IdentityEtRNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEENS_6TimingESt8optionalINS_3net12RelayOptionsEE"
+  "_ZN6tandem8Endpoint4JoinENS_8IdentityERKNS_10JoinTargetERNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEENS_6TimingE"
+)
+list(JOIN _wraps "," _wrapped_names)
+list(TRANSFORM _wraps PREPEND "-Wl,--wrap=" OUTPUT_VARIABLE _wrapped)
+
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 enable_language(ASM)
 set(_stubs "${CMAKE_CURRENT_BINARY_DIR}/engine_stubs.S")
 add_custom_command(
   OUTPUT "${_stubs}"
   COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/stubs.py" "${_stubs}" "${_plugin}"
+          "${_wrapped_names}"
           "$<TARGET_OBJECTS:tandem_bench_objects>" "$<TARGET_FILE:tandem_core>"
           "$<TARGET_FILE:tandem_sim>"
   DEPENDS tandem_bench_objects tandem_core tandem_sim stubs.py
@@ -38,15 +56,7 @@ target_link_libraries(tandem_bench PRIVATE tandem_bench_objects tandem_sim tande
 target_link_options(tandem_bench PRIVATE
   -Wl,--strip-debug -static-libstdc++ -static-libgcc -Wl,-Bsymbolic -Wl,--exclude-libs,ALL
   -Wl,--no-undefined
-  -Wl,--wrap=nanosleep
-  -Wl,--wrap=_ZNSt6chrono3_V212steady_clock3nowEv
-  -Wl,--wrap=_ZNSt6chrono3_V212system_clock3nowEv
-  -Wl,--wrap=_ZN6tandem6plugin9NetThreadC1ENS0_6ConfigENS_5proto4BodyE
-  -Wl,--wrap=_ZN6tandem6plugin9NetThreadD1Ev
-  -Wl,--wrap=_ZN6tandem8Endpoint6UpdateENSt6chrono8durationIlSt5ratioILl1ELl1000EEEE
-  -Wl,--wrap=_ZN6tandem8EndpointD1Ev
-  "-Wl,--wrap=_ZN6tandem8Endpoint4HostENS_8IdentityEtRNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEENS_6TimingESt8optionalINS_3net12RelayOptionsEE"
-  "-Wl,--wrap=_ZN6tandem8Endpoint4JoinENS_8IdentityERKNS_10JoinTargetERNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEENS_6TimingE")
+  ${_wrapped})
 
 add_executable(tandem_bench_check src/check.cpp)
 target_link_libraries(tandem_bench_check PRIVATE ${CMAKE_DL_LIBS})

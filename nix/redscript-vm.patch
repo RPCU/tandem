@@ -2008,10 +2008,10 @@ index 7d0abb3..486231a 100644
  }
 diff --git a/shell/src/stubs.rs b/shell/src/stubs.rs
 new file mode 100644
-index 0000000..ea9319f
+index 0000000..14d993a
 --- /dev/null
 +++ b/shell/src/stubs.rs
-@@ -0,0 +1,214 @@
+@@ -0,0 +1,216 @@
 +// Natives the tests and tandem's code need, stubbed in Rust.
 +use std::cell::RefCell;
 +use std::collections::HashMap;
@@ -2135,6 +2135,8 @@ index 0000000..ea9319f
 +                .and_then(|i| i.borrow().native("id"))
 +                .map_or(0, |id| x.id_hash(&id));
 +            st.world_mut(mc).remove(hash);
++            // (In a living world its weak references are nothing now.)
++            redscript_vm::live::expire(&obj, mc);
 +            None
 +        }),
 +    );
@@ -2784,10 +2786,10 @@ index 0000000..9c870c7
 +}
 diff --git a/vm/src/cost.rs b/vm/src/cost.rs
 new file mode 100644
-index 0000000..0b9d36f
+index 0000000..77c1a30
 --- /dev/null
 +++ b/vm/src/cost.rs
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,133 @@
 +// What a tick costs in the script VM, counted (docs/architecture/
 +// script-bench.md, "The cost of a tick"): instructions run, array elements
 +// copied (`for x in this.m_list` copies the list) and scanned (ArrayContains,
@@ -2842,6 +2844,8 @@ index 0000000..0b9d36f
 +    pub sections: BTreeMap<i32, Work>,
 +    pub functions: HashMap<u32, Work>,
 +    pub natives: HashMap<u32, u64>,
++    /// Who called whom, in which section: scripts and engine calls alike.
++    pub callers: HashMap<(i32, u32, u32), u64>,
 +    /// The script function each `now` belongs to, innermost last.
 +    pub stack: Vec<u32>,
 +    /// Each function met: its name, and whether it is a test's own.
@@ -2864,6 +2868,12 @@ index 0000000..0b9d36f
 +        self.sections.entry(self.section).or_default().add(&now);
 +        let function = self.stack.last().copied().unwrap_or(u32::MAX);
 +        self.functions.entry(function).or_default().add(&now);
++    }
++
++    /// The innermost function calls `callee`.
++    pub fn called(&mut self, callee: u32) {
++        let caller = self.stack.last().copied().unwrap_or(u32::MAX);
++        *self.callers.entry((self.section, caller, callee)).or_default() += 1;
 +    }
 +
 +    pub fn mark(&mut self, section: i32) {
@@ -2900,6 +2910,14 @@ index 0000000..0b9d36f
 +        for (name, n) in natives {
 +            out += &format!("n\t{name}\t{n}\n");
 +        }
++        let mut callers: BTreeMap<(i32, &str, &str), u64> = BTreeMap::new();
++        for ((section, from, to), n) in &self.callers {
++            *callers.entry((*section, name_of(*from), name_of(*to))).or_default() += n;
++        }
++        for ((section, from, to), n) in callers {
++            out += &format!("c\t{section}\t{from}\t{to}\t{n}\n");
++        }
++        self.callers.clear();
 +        self.functions.clear();
 +        self.natives.clear();
 +        out
@@ -3309,7 +3327,7 @@ index a0ff5dd..c91d54d 100644
  macro_rules! args {
      ( $( $exprs:expr ),* ) => {
 diff --git a/vm/src/lib.rs b/vm/src/lib.rs
-index de290ec..6c0c9cf 100644
+index de290ec..b9359c6 100644
 --- a/vm/src/lib.rs
 +++ b/vm/src/lib.rs
 @@ -1,6 +1,5 @@
@@ -4192,7 +4210,7 @@ index de290ec..6c0c9cf 100644
              }
              Instr::Deref(_) => {
                  self.exec(frame)?;
-@@ -541,35 +1019,176 @@ impl<'pool> VM<'pool> {
+@@ -541,35 +1019,178 @@ impl<'pool> VM<'pool> {
              for arg in args {
                  root.push(arg, mc);
              }
@@ -4309,6 +4327,7 @@ index de290ec..6c0c9cf 100644
 +            }
 +            let cost = self.cost.as_mut().unwrap();
 +            cost.settle();
++            cost.called(idx.into());
 +            cost.stack.push(idx.into());
 +            let res = self.run_function(idx, params);
 +            if let Some(cost) = &mut self.cost {
@@ -4340,6 +4359,7 @@ index de290ec..6c0c9cf 100644
 +            } else if !own {
 +                cost.now.calls += 1;
 +                *cost.natives.entry(idx.into()).or_default() += 1;
++                cost.called(idx.into());
 +            }
 +            cost.fakes += 1;
 +        }
@@ -4378,7 +4398,7 @@ index de290ec..6c0c9cf 100644
  
          let meta = &self.metadata;
          self.arena.mutate(|mc, root| {
-@@ -592,14 +1211,235 @@ impl<'pool> VM<'pool> {
+@@ -592,14 +1213,235 @@ impl<'pool> VM<'pool> {
          let offsets = self.metadata.get_code_offsets(idx).unwrap();
  
          let mut frame = Frame::new(function, offsets, sp);
@@ -4616,7 +4636,7 @@ index de290ec..6c0c9cf 100644
              return Err(RuntimeError::UndefinedNative(name));
          };
          let pool = self.metadata.pool();
-@@ -633,71 +1473,201 @@ impl<'pool> VM<'pool> {
+@@ -633,71 +1475,201 @@ impl<'pool> VM<'pool> {
          }
      }
  
@@ -4845,7 +4865,7 @@ index de290ec..6c0c9cf 100644
              }
              Instr::Context(_) => {
                  self.exec(frame)?;
-@@ -705,18 +1675,29 @@ impl<'pool> VM<'pool> {
+@@ -705,18 +1677,29 @@ impl<'pool> VM<'pool> {
                  match frame.next_instr().unwrap() {
                      Instr::ObjectField(idx) => {
                          self.exec(frame)?;
@@ -4879,7 +4899,7 @@ index de290ec..6c0c9cf 100644
                              Ok(())
                          })?;
                      }
-@@ -740,6 +1721,43 @@ impl<'pool> VM<'pool> {
+@@ -740,6 +1723,43 @@ impl<'pool> VM<'pool> {
      }
  }
  
@@ -4923,7 +4943,7 @@ index de290ec..6c0c9cf 100644
  #[derive(Debug)]
  pub struct Frame<'pool> {
      function: &'pool Function,
-@@ -798,20 +1816,50 @@ enum Action {
+@@ -798,20 +1818,50 @@ enum Action {
  pub struct VMRoot<'gc> {
      frames: GcRefLock<'gc, Vec<IndexMap<Value<'gc>>>>,
      stack: GcRefLock<'gc, Vec<Value<'gc>>>,
