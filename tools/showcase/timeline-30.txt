@@ -1,0 +1,17 @@
+# The 0.4.0 trailer, 30 s: the syntax is timeline.txt's.
+
+bpm 120
+fade in 0.5
+fade out 1.0
+
+# The 30 s cut of the same clips (timeline.txt says what each is).
+shot arrive-2-ours 8.7 2.5 caption "PLAY NIGHT CITY TOGETHER"
+shot ride-B-ours 2.0 3.0 caption "RIDE IN YOUR PARTNER'S CAR"
+split call-1-ours call-1-partner 11.0 11.0 3.0 caption "CALL YOUR PARTNER" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+split call-1-ours call-1-partner 24.0 24.0 3.0 caption "TRADE GEAR" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+split optics-1-ours optics-1-partner 21.5 21.5 3.5 caption "HACK FROM ANYWHERE" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+shot fight-4-ours 5.6 3.5 caption "FIGHT SIDE BY SIDE"
+shot revive-3-ours 3.3 3.0 speed 2.0 1.0 2.5 low caption "NEVER GO DOWN ALONE"
+shot revive-3-ours 20.0 0.5
+shot gunfight-B-ours 2.0 4.0 flash speed 2.0 1.5 0.5 caption "SHOOT FROM ONE CAR"
+card 3.0

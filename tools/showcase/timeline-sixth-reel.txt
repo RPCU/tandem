@@ -1,0 +1,20 @@
+# The sixth cut, reel (style hud): 1080x1920, 30 s. Its first second: the
+# two screens snapping together, Smasher in Rook's face. todo-*: marked
+# places (shots.txt "Still to film").
+format reel
+style hud
+bpm 120
+fade in 0
+fade out 0.5
+split boss-78-ours-30 boss-78-partner-30 5.0 0.2 2.5 join snap caption "CO-OP FOR CYBERPUNK 2077" label "NOVA" "ROOK"
+split todo-fire-ours todo-fire-partner 0.0 0.0 2.5 join glitch caption "FIGHT SIDE BY SIDE" label "NOVA" "ROOK"
+shot hackpair5-97-partner-30 10.4 2.5 join noise center 640 caption "HACK TOGETHER"
+shot ride-27-ours-30 12.5 2.5 join breach full center 1000 caption "RIDE IN ONE CAR"
+shot todo-pillion-partner 0.0 2.5 join glitch full caption "OR ON THE BIKE"
+shot gunfight3-95-partner-30 6.4 2.5 join whipr full center 960 caption "THEY DRIVE, YOU SHOOT"
+split todo-ring-ours todo-ring-partner 0.0 0.0 2.5 join snap caption "CALL YOUR PARTNER" label "NOVA" "ROOK"
+split call-43-ours-30 call-43-partner-30 31.0 26.2 2.5 frame 990 990 join glitch caption "TRADE GEAR" label "NOVA" "ROOK"
+split todo-faces-ours todo-faces-partner 0.0 0.0 2.5 join snap snapout caption "YOUR V, THEIR V" label "NOVA" "ROOK"
+shot revive-57-ours-30 10.0 2.5 join noise full center 1150 tint red caption "DOWN?"
+shot todo-revive-partner 0.0 2.5 join breach full caption "THEY BRING YOU BACK"
+card 2.5 join noise

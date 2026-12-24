@@ -1,0 +1,82 @@
+# The 0.4.0 trailer's timeline, 60 to 90 s (timeline-30.txt: the 30 s cut
+# of the same clips; timeline-0848.txt: the 29 s night cut of 08:48) (tools/showcase/trailer.sh edit reads it;
+# tools/showcase/shots.txt says what each shot is). A reshot clip of the
+# same name drops in: the edit is rebuilt from this file alone.
+#
+# Times are seconds. A shot's length is its time on screen; IN is where it
+# starts in its clip (.cache/showcase/clips/NAME.mkv, the recorder's
+# SHOT-TAKE-SIDE). Cuts fall on the beat of the bed (120 BPM: 0.5 s).
+#
+#   bpm N                     the bed's tempo (music)
+#   fade in|out SECONDS       from and to black, sound too
+#   shot CLIP IN LENGTH [options]
+#   split LEFT RIGHT IN_LEFT IN_RIGHT LENGTH [options]   both screens, one moment
+#   card LENGTH               the end card
+# options:
+#   speed AT LEN FACTOR       from AT s into the shot, LEN s of it at FACTOR
+#                             (0.5 slow, 1.6 fast; the game's sound is
+#                             sped up with it, or left out when slowed)
+#   flash                     a white flash on the cut into it
+#   low                       the caption low in the frame (bottom centre),
+#                             where the game puts a banner at the top
+#   gamma G                   the picture lifted (G > 1) before the grade:
+#                             a clip too dark beside the rest
+#   frame XL XR               (split) each half's left edge in its clip
+#                             (pixels, 0 to 960; 480, the middle, if not
+#                             given): what each screen shows of interest
+#   music GAIN                the bed's level under this shot (1: as is)
+#   game GAIN                 the game's sound under this shot (1: as is)
+#   caption "TEXT"            one line, shown from just after the cut, for
+#                             2.5 s at most
+#   label "LEFT" "RIGHT"      (split) whose screen each half is
+
+bpm 120
+fade in 0.5
+fade out 1.0
+
+# Part A (filmed): arrive, the call and the trade, optics and the hack,
+# the hack in the fight, the fight, the revive. Part B (after the 0.4.1
+# fixes of the passenger's ride and the nameplate seen from outside a car):
+# the ride, from outside and from the passenger's seat, and the car
+# gunfight: ride-B-* and gunfight-B-* are placeholders until then.
+# In-points of clips not yet filmed are the shots' scripts' timings,
+# corrected on the clips; each split's IN_RIGHT from IN_LEFT and the two
+# games' logs (an event each screen shows, both logs on anya's clock).
+
+# The arrival, by day: Rook jogging in, stopping beside Nova.
+shot arrive-2-ours 8.2 3.0 caption "PLAY NIGHT CITY TOGETHER"
+# The ride (B): Nova's car on AutoDrive from outside, then Rook's seat.
+shot ride-B-ours 2.0 3.5 caption "RIDE IN YOUR PARTNER'S CAR"
+shot ride-B-partner 2.0 2.5
+# The call: Nova's phone, Rook's row, Call; Rook's phone rings; the
+# choices on both screens.
+shot call-1-ours 4.5 3.0 caption "CALL YOUR PARTNER"
+split call-1-ours call-1-partner 9.5 9.5 3.5 label "NOVA'S SCREEN" "ROOK'S SCREEN"
+split call-1-ours call-1-partner 13.5 13.5 3.0 label "NOVA'S SCREEN" "ROOK'S SCREEN"
+# The trade, from the call: the request, the table on both, a katana on
+# Nova's side and eddies on Rook's, both agree, the katana Rook's.
+split call-1-ours call-1-partner 18.5 18.5 4.0 caption "TRADE GEAR" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+split call-1-ours call-1-partner 23.0 23.0 4.0 label "NOVA'S SCREEN" "ROOK'S SCREEN"
+split call-1-ours call-1-partner 28.5 28.5 3.0 label "NOVA'S SCREEN" "ROOK'S SCREEN"
+# Through Rook's optics from 40 m, then Nova's Overheat on the ganger in
+# Rook's view, its upload and burning on both screens.
+split optics-1-ours optics-1-partner 17.5 17.5 3.5 caption "SEE THROUGH THEIR EYES" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+split optics-1-ours optics-1-partner 21.5 21.5 4.0 caption "HACK FROM ANYWHERE" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+# Each other's hacks (hackpair): Nova's Overheat on a ganger, the upload
+# on both screens at one moment (Rook behind Nova, Nova in its view), then
+# Rook's view alone for the burning; then Nova's view of Rook's Short
+# Circuit on the second ganger.
+split hackpair-1-ours hackpair-1-partner 1.5 1.5 3.0 caption "SEE YOUR PARTNER'S HACKS" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+shot hackpair-1-partner 4.5 2.0
+shot hackpair-1-ours 11.0 2.5
+# The fight (take 4, 1:12 PM): Rook in the right third of Nova's view
+# firing at a ganger, hits and numbers, a car swerving in behind at 7 s.
+shot fight-4-ours 5.6 4.0 caption "FIGHT SIDE BY SIDE"
+# The revive, by day: the fall at 1x, Rook's run in at 2.5x to its knee,
+# then Rook over Nova as the bar ends, and Nova up beside it.
+shot revive-3-ours 3.3 3.5 speed 2.0 1.5 2.5 low caption "NEVER GO DOWN ALONE"
+shot revive-3-ours 17.9 0.5
+shot revive-3-ours 20.0 1.0
+# The car gunfight (B): from outside Nova's car, Rook leaning out firing.
+shot gunfight-B-ours 2.0 4.5 flash speed 2.0 1.5 0.5 caption "SHOOT FROM ONE CAR"
+card 3.5

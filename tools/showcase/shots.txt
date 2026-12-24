@@ -1,0 +1,228 @@
+The 0.4.0 trailer: 60 to 90 s, and a 30 s cut of the same clips; real
+sessions of two games (instance a hosts, instance c joins), by day, each
+shot from one V's eyes with the other V in frame, or both screens side by
+side at one moment (synced on a line both games' logs carry, not by eye).
+No mock player, no effect that shows something the mod does not do.
+Every split is checked for people and cars, frame by frame on both
+halves: whoever crosses one half and should be on the other (in its view,
+near the partner) must be there. One missing is a fault of the mod, and
+the take is not used (world-1: a woman walked up to Nova on Rook's half
+only, 2026-12-23).
+English interface throughout. The player names on screen are Nova (host)
+and Rook (guest): the test roles' own names are not used.
+
+What is driven by command, said here and to anyone who asks: the phone's
+list and the call's choices are the game's own widgets, opened and picked
+by tandem's commands (phone open / pick, comms callpick: the calls the key
+and the choice make); the table's items go on by trade give (the table's
+own data, its screen shows them); a quickhack is the game's own upload
+(ExecutePuppetActionEvent: cost, bar, effect), the scanner's menu opened by
+keys only with SHOWCASE_SCAN=1 (hackfight).
+
+SHOTS (kept seconds in brackets; each from a scenario that passes in game;
+the arc: arrive, ride, the call, trade, optics, the hack, the fight, the
+revive, the car gunfight, the card)
+
+1. Hook: arrival [3.0]                         shots/arrive.sh, from a
+   Kabuki's east road. Rook jogs in from 14 m and stops beside Nova;
+   Nova's view holds on Rook as it comes.
+   From: pair-world (the host's time and weather on both), pwalk.
+   Caption: PLAY NIGHT CITY TOGETHER
+
+2. The ride [3.5]                              shots/ride.sh, from a
+   Nova's car on AutoDrive seen from outside (the game's third-person
+   camera), Rook in the passenger seat.
+   From: proof-seated, pair-car-gunfight (seats).
+   Caption: RIDE IN YOUR PARTNER'S CAR
+
+3. The call [6, split]                         shots/call.sh, from a and c
+   Nova opens the phone: Rook first on the contacts list, its row (Call,
+   Trade, Join, Ask to join, See through its optics), Call. Rook's phone
+   rings with Nova's name; Rook answers; the call's choices on both.
+   From: pair-phone-call, pair-phone-choices.
+   Caption: CALL YOUR PARTNER
+
+4. Trade [5, split]                            shots/call.sh (the same take)
+   Nova picks Trade on the call; Rook accepts; the table (the game's
+   vendor screen) on both: a katana on Nova's side, eddies on Rook's; both
+   agree; the katana is Rook's (the game's item log on its screen).
+   From: phone-trade, trade-peer (a two-game check in this shot).
+   Caption: TRADE GEAR
+
+5. Through each other's optics [3.5, split]    shots/optics.sh, from a and c
+   On a new call Nova picks "See through Rook's optics": Nova, 40 m away,
+   sees Rook's view of a ganger.
+   From: optics-look (a two-game check in this shot).
+   Caption: SEE THROUGH THEIR EYES
+
+6. The hack [4, split]                         shots/optics.sh (the same take)
+   From Rook's view Nova quickhacks the ganger with its own deck
+   (Overheat): the upload and the burning on both screens.
+   From: optics-hack (a two-game check in this shot).
+   Caption: HACK FROM ANYWHERE
+
+7. The fight [4.5]                             shots/hackfight.sh and fight.sh
+   Gangers by day; Nova's quickhack upload on one (Short Circuit; by the
+   scanner if SHOWCASE_SCAN=1 holds), Rook shooting it down beside Nova;
+   then the fight with one ganger down to each.
+   From: hacks-upload, pair-combat-target, pair-aggro.
+   Caption: FIGHT SIDE BY SIDE
+
+8. Never alone [4.5]                           shots/revive.sh, from a
+   Nova goes down: its own view, the world on its side, "You are down.
+   Rook can revive you". Rook jogs up and kneels over it with the game's
+   Revive; Nova gets up beside it. Rook's run at 2.5x in the edit.
+   From: pair-revive (passed 2026-12-23), prompts-revive.
+   Caption: NEVER GO DOWN ALONE
+
+9. The car gunfight [4.5, strongest last]      shots/gunfight.sh, from a
+   Nova's car seen from outside, Rook its passenger leaning out of the
+   window and shooting the gangers ahead.
+   From: pair-car-gunfight.
+   Caption: SHOOT FROM ONE CAR
+
+NEW SCENES (the final film; filmed in this order after the first six;
+each from a pair scenario that passed in game; what is set up by command
+said in the shot's header, never the result)
+
+10. Boss [8-12, split]          shots/boss.sh: Sasquatch spawned by
+    command; its boss bar on both HUDs; both Vs fire and strafe (pilot),
+    god immortal (hurt, never down), no "boss kill". From boss-sasquatch,
+    boss-smasher. Caption: TAKE ON BOSSES TOGETHER
+11. Regroup [7-9]               shots/regroup.sh, from Rook: Nova's offer
+    (co-op menu's call), the notice on Rook's screen, the travel, Rook
+    lands beside Nova. Early in the film, after the arrival. From
+    pair-regroup-seated, pair-regroup-lift. Caption: JOIN YOUR PARTNER
+    ANYWHERE
+12. Arms [8-10]                 shots/arms.sh, from Nova: Rook's mantis
+    blades (test arms), two swings, away; Rook grabs a ganger and takes
+    it down non-lethally (the game's own). From pair-arms. Caption: YOUR
+    CYBERWARE ON THEIR SCREEN
+13. Barrel [5-6, split]         shots/barrel.sh: Nova shoots the barrel
+    (pilot aim and fire, no device command); the blast on both. Only the
+    command path has passed in game: a failed take keeps it out of the
+    reel. From pair-devices-barrel. Caption: ONE WORLD, ONE BLAST
+14. Police [8-10]               shots/police.sh, from Nova: Rook two stars
+    (police heat, set up), the units after Rook only. Dropped if the cars
+    crowd the frame. From pair-police-area. Caption: THE COPS COME FOR
+    WHOEVER EARNED IT
+15. Turret [5-6, split]         shots/turret.sh, only if there is time:
+    Nova's remote view of a sentry, the turret turning on Rook's screen.
+    From pair-remote-turret. Caption: TAKE CONTROL, THEY SEE IT
+16. The fight, retaken [8-12]   shots/fightreal.sh, after the drive-by:
+    fight.sh's gangers fell by "npc defeat" (a staged result, cut from
+    fight-4 at 6.3 s); here only the players' fire: Nova's Overture,
+    Rook's Carnage stepping in, both pilots firing until none stands.
+    Caption: FIGHT SIDE BY SIDE
+
+Dropped: listening in (shots/listen.sh; the guest's "listen hub" fallback
+notice up from the first frame, the host's hub listing options twice) and
+the world split (shots/world.sh; night and rain, out of the day's arc;
+world-1 shows a passer-by on Rook's half only: never reused, the split is
+retaken once that is fixed).
+
+STILL TO FILM (the sixth cut, timeline-sixth-*.txt: each a marked card,
+todo-NAME, until a take of that name drops in). On rc-041f or later (no raw
+"{0, number, 0}M" under a name), both views recorded unless said; a take is
+looked at full size (trailer.sh marks) before it goes in. The split screen
+is the trailer's signature: every shot is recorded on both games with both
+sounds, synced by their sound (trailer.sh soundsync). All seven in one go,
+unattended, the instances' saves put back after: tools/showcase/film.sh
+(film.sh plan: each shot's length and cost).
+
+  todo-fire     The fight with real fire [4.0, split, both]  fightreal.sh
+                Nova and Rook side by side firing at three gangers 12 m
+                off, each ganger falling to their shots alone. Camera:
+                Nova's eyes with Rook in its front third; Rook's eyes with
+                Nova at its left. Spoils it: a ganger falling with no hit,
+                god mode showing, a passer-by on one half only.
+  todo-ring     The call, Rook's screen ringing [3.0, split, both]  call.sh
+                Nova picks Call on Rook's row; Rook's phone rings with
+                Nova's name and Rook answers. Camera: both phones in view,
+                the ring on Rook's half from the first second. Spoils it:
+                the raw marker text under Nova's name on Rook's screen.
+  todo-optics   Hacking through the partner's eyes [3.5, split, both]
+                optics2.sh: Nova's screen is Rook's view of the ganger;
+                Nova uploads Overheat from there, the ganger burns on both.
+                Camera: Nova's view through Rook's optics beside Rook's own.
+  todo-seathack Quickhacks from the seat [3.0, both]  seathack.sh
+                Rook in Nova's passenger seat, the scanner panel open over
+                a ganger as the car rolls, the ganger burning.
+  todo-pillion  Riding pillion, looking around [4.0, both]  pillion.sh
+                (as pair-pillion-ride, pillion-look): Nova rides, Rook
+                behind it looks right, across to the left, ahead. Nova's
+                game in the camera behind the bike, then first person.
+  todo-faces    A woman's and a man's V, their own faces [3.0, split, both]
+                faces.sh: face to face in the sun, both step slowly in,
+                Rook turns its head away and back. Needs one instance's
+                save with a woman's V (refused when both are the same).
+                Spoils it: a stand-in body or face on either half.
+  todo-revive   A partner reviving the other [3.0, both]  revive.sh: Rook walks up to Nova lying down and
+                holds the game's Revive; Nova gets up in Rook's view.
+
+End card [3.5]: tandem 0.4.0 / Co-op for Cyberpunk 2077 /
+github.com/RPCU/tandem / Unofficial mod. Needs the game and Phantom Liberty.
+
+Left out: anything with a romance or nudity, Japantown's walkway (a near
+nude billboard), the mock player, debug text (the co-op notices of a join
+come before the recording starts).
+
+RUNNING A SHOT
+
+  tools/showcase/shoot.sh prep               once: both instances stopped,
+                                             the shoot's settings written
+  tools/showcase/shoot.sh SHOT [TAKE]        set up, record, fetch the clip
+                                             (.cache/showcase/clips/SHOT-TAKE.mkv)
+
+Each shot is a scenario file (tools/showcase/shots/SHOT.sh) run by
+tools/scenario.sh (TANDEM_SCENARIO_DIR): its test reset, the partner's join,
+its checks. A shot whose scenario fails keeps no clip worth using. The set
+up comes first (place, hour, weather, weapons), then the recording, then
+the movement by the pilot (a gamepad, so it moves like a person: walk,
+drive, face, fire), then a few seconds more.
+
+  Hour     cmd skip ask N / pcmd skip accept: the co-op time skip, both
+           clocks N h on (SHOWCASE_SKIP; 22 after the reset: about 13:00).
+  Weather  cmd weather mod NAME (SHOWCASE_WEATHER=24h_weather_sunny), as a
+           weather mod sets it; the guest blends to it over 10 s.
+  Outfit   the save's own clothes (both Vs clothed; no command needed).
+  Weapons  cmd test give Items.Preset_Lexington_Default (drawn).
+  Police   cmd police off on both (no NCPD in the gunfights).
+
+RECORDING (record.sh)
+
+  Instances: INSTANCE_DISPLAY=headless INSTANCE_SIZE=1920x1080
+  INSTANCE_FPS=60 INSTANCE_SOUND=null; prep writes 1920x1080, textures High,
+  English, master volume 100, the game's music, car radio and radioport at
+  0. Two games at 1080p60 may not fit anya's 16 GB of VRAM: then both
+  lower together (SHOWCASE_SIZE=1600x900, or SHOWCASE_TEXTURES=Medium at
+  prep), or the shots filmed from one game are taken with the other at
+  1280x720 by hand (tools/instance.sh settings), the split screen last.
+
+  Picture: gamescope's PipeWire node (headless: no window, nothing of the
+  desktop), read by GStreamer's pipewiresrc. Sound: the instance's null
+  sink's monitor (tandem-NAME.monitor), the game's sound alone. H.264 (VA-API,
+  QP 16) and FLAC in Matroska on the game machine, fetched afterwards.
+
+  The desktop: not needed by a headless instance. When a nested one is
+  wanted, record.sh desktop names the live Wayland display and Sway socket
+  from the sockets Sway listens on (not from an old process's environment).
+
+EDIT (edit.py, timeline.txt, music.py)
+
+  timeline.txt holds every cut, speed, caption and the end card; a reshot
+  clip of the same name drops in and edit.py rebuilds the whole trailer.
+  Cuts on the beat of a 120 BPM bed (music.py, synthesised: ours, MIT like
+  the repository, no sample), an impact on each cut, a riser into the last
+  shot; the game's sound under it (louder under Viktor's lines, the bed
+  lower). Colour: one grade on every clip. Fades in and out. Captions at
+  the top centre (the HUD keeps the corners, subtitles the bottom), 58 px
+  with an accent bar; the split's halves named at their bottom. Fonts: IBM Plex Sans SemiBold (captions) and Orbitron Bold
+  (title), both SIL Open Font Licence 1.1, from nixpkgs.
+
+  Outputs (.cache/showcase/out): tandem-0.4.0-trailer.mp4 (bed and game)
+  and tandem-0.4.0-trailer-nomusic.mp4 (game only): 1920x1080, 60 fps,
+  H.264 High, AAC 48 kHz 192 kbit/s, -14 LUFS integrated, -1 dBTP.
+
+  Try it before the shoot: tools/showcase/placeholders.sh makes stand-in
+  clips (old screenshots, labelled PLACEHOLDER, and test tones).

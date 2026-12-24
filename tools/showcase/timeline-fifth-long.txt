@@ -1,0 +1,56 @@
+# Fifth cut of the 0.4.1 film (2026-12-24): the coordinator's notes on the
+# third. Regroup 83 in place of the calm meeting, the fight's jump cut
+# under a flash, the trade 4 s with the reel's crop (the rows whole),
+# captions on a dark band. Room left for the second round (optics, the
+# hack from the moving car, the arms). Times are in the -30 files.
+
+bpm 120
+fade in 0
+fade out 1.5
+# Fight (fightreal-36, real fire only): Rook beside Nova firing, then the
+# gangers falling; 6.0-7.3 left out (a ganger's swearing subtitle) until a
+# clean retake, the jump under a flash.
+shot fightreal-36-ours-30 2.5 3.5 over "CO-OP FOR CYBERPUNK 2077"
+shot fightreal-36-ours-30 7.3 2.8 flash caption "FIGHT SIDE BY SIDE"
+# Hacks (hackpair5-97): Nova's view zoomed on the right two thirds (the
+# left holds a sign kept out), Nova's burn climbing on a ganger, Rook at
+# the right; then Rook's view after his camera turn (10.2 s): the ganger
+# burning from Nova's hack, Rook's own hack landing on the second.
+shot hackpair5-97-ours-30 14.0 3.0 dip zoom 640 200 1.5 caption "HACK TOGETHER"
+shot hackpair5-97-partner-30 10.4 2.6 caption "YOUR HACKS, THEIR SCREEN"
+# Regroup (regroup2-83, Rook's view): "NOVA ASKS YOU TO JOIN THEM"
+# (zoomed to read it), then, past the black and the loading screen, Rook
+# lands behind Nova ("JOINED NOVA'S SESSION") and Nova turns to him.
+shot regroup2-83-partner-30 5.4 2.0 dip noplate zoom 500 150 1.6
+shot regroup2-83-partner-30 23.0 5.5 caption "JOIN YOUR PARTNER, WHEREVER THEY ARE"
+# Ride: Nova's car from outside (AUTODRIVE under a plate), then Rook's
+# seat after the bright windshield, Nova driving; then Rook shooting from
+# that seat (gunfight3-95: tracers, headshots at 7.3 and 8.5 s).
+shot ride-27-ours-30 12.5 3.0 dip cover 120 792 250 72 "NOVA'S CAR"
+shot rideseat-64-partner-30 8.6 5.4 caption "RIDE IN YOUR PARTNER'S CAR"
+shot gunfight3-95-partner-30 5.7 4.0 caption "THEY DRIVE, YOU SHOOT"
+# The call (call-58, Nova's view, lit street): the contacts with Rook on
+# top, Rook's call menu, then "LINK REQUEST SENT TO ROOK" with the choices
+# (Trade, Join, See through Rook's optics). Rook's side of 58 is left out:
+# its partner marker shows a raw format string (the filming build's fault).
+shot call-58-ours-30 12.4 1.7 dip caption "CALL YOUR PARTNER" game 1.3 music 0.7
+shot call-58-ours-30 14.6 1.3 game 1.3 music 0.7
+shot call-58-ours-30 19.0 4.0 caption "TRADE OR JOIN FROM THE CALL" game 1.3 music 0.7
+# Trade (ours = partner + 4.8 s): both offers on both screens, the eddies
+# added, both agree (35-36 s); the reel's crop, the rows whole.
+split call-43-ours-30 call-43-partner-30 32.0 27.2 4.0 frame 990 990 caption "TRADE GEAR, BOTH AGREE" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+# Boss (boss-78, Nova's view): Smasher over Nova on the ground (the line
+# low, clear of his head), Rook shooting him at close range, the
+# explosion; then Nova firing, Rook behind Smasher, to 12.0 s (from 12.1 s
+# Rook's marker shows the raw "{0, number, 0}M", the filming build's
+# fault). No plate: Rook stands in front of the quest text.
+shot boss-78-ours-30 0.0 2.0 flash noplate low caption "FACE THE BOSSES TOGETHER"
+shot boss-78-ours-30 2.0 4.0 noplate caption "YOUR PARTNER HAS YOUR BACK"
+shot boss-78-ours-30 10.5 1.5 noplate
+# Help (revive-57): Nova down by command at 3-5 s (not shown); Rook walks
+# up and kneels, the bar fills (14-19 s left out, said by a fade through
+# black), Nova up (the floor view cut short), Rook in front.
+shot revive-57-ours-30 10.0 4.0 dip caption "DOWN? YOUR PARTNER CAN BRING YOU BACK" low
+shot revive-57-ours-30 19.0 2.5 dissolve 0.6
+shot revive-57-ours-30 22.0 2.5
+card 5.0

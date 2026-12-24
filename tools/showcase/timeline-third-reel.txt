@@ -1,0 +1,25 @@
+# Third reel of 0.4.1 (2026-12-24), 9:16: the coordinator's notes on the
+# second. The drive-by after Rook's seat; the trade 2.6 s, closer and
+# taller (no black third).
+
+format reel
+bpm 120
+fade in 0.3
+fade out 0.5
+# Rook shooting Smasher at close range beside Nova, the explosion (no
+# plate: Rook stands before the quest text).
+shot boss-78-ours-30 2.0 3.0 center 1250 noplate caption "FACE THE BOSSES TOGETHER"
+shot ride-27-ours-30 12.5 2.5 dip full center 1000 caption "RIDE IN ONE CAR"
+shot rideseat-64-partner-30 9.0 2.5 center 700 caption "THEY DRIVE, YOU RIDE"
+# Rook shooting from the seat, the headshot at 7.3 s.
+shot gunfight3-95-partner-30 6.4 2.0 full center 960 caption "AND SHOOT"
+# Rook's view: the ganger burning from Nova's hack, Rook's hack landing.
+shot hackpair5-97-partner-30 10.4 2.5 center 640 caption "HACK TOGETHER"
+shot call-43-ours-30 13.9 1.8 dip full center 420 low caption "CALL YOUR PARTNER"
+split call-43-ours-30 call-43-partner-30 31.0 26.2 2.6 frame 990 990 caption "TRADE GEAR" label "NOVA" "ROOK"
+# Rook walks up; the end of the revive at real speed; Nova gets up (the
+# floor view cut to its first and last 0.2 s), Rook in front.
+shot revive-57-ours-30 10.0 1.2 dip full center 1150 caption "NEVER GO DOWN ALONE"
+shot revive-57-ours-30 18.8 2.7 full center 1150 caption "NEVER GO DOWN ALONE"
+shot revive-57-ours-30 22.0 1.6 full center 1150 caption "NEVER GO DOWN ALONE"
+card 3.0

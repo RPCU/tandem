@@ -1,0 +1,74 @@
+# The 0.4.1 trailer, long (the final, with the ride and the drive-by:
+# empty places until filmed). timeline-041-v1.txt: tonight's, without them.
+# The syntax is timeline.txt's, and:
+#   title LENGTH "LINE"       the opening card: tandem, its line under it
+#   card LENGTH ["TITLE"]     the end card (title: tandem if not given)
+#   dip                       (option) the shot fades in from black: a
+#                             section's first shot
+# Clips: .cache/showcase/clips/NAME.mkv. The in-points of the clips being
+# filmed are the 0.4.0 takes' until a142's kept takes come (their in and
+# out seconds, take numbers in the clip names).
+# Cuts on the beat (120 BPM: 0.5 s). Captions: English, what co-op does,
+# shown 2.5 s at most. Sound: the game's under the bed at 1; louder and
+# the bed lower where someone speaks (the calls, Viktor).
+# Speed: only the revive's run-in is sped up (2.5x, the game's sound with
+# it); the fall and the revive itself play at real speed. Nothing else is
+# sped, slowed, stabilised or smoothed.
+
+bpm 120
+fade in 0.5
+fade out 1.0
+
+title 2.5 "CO-OP FOR CYBERPUNK 2077" game 0
+
+# Arrive: Rook jogs in and stops beside Nova (Nova's view).
+shot arrive-25-ours 8.0 4.0 caption "PLAY NIGHT CITY TOGETHER"
+
+# The ride (EMPTY PLACE: ride-B): Nova's car from outside, Rook in the
+# passenger seat; then Rook's seat.
+shot ride-B-ours 2.0 3.5 dip caption "RIDE IN YOUR PARTNER'S CAR"
+shot ride-B-partner 2.0 2.5
+
+# The first call, to trade: Nova's phone, Rook's row, Call; Rook's phone
+# rings; the choices on both screens.
+shot call-21-ours 4.5 3.0 dip caption "CALL YOUR PARTNER" game 1.3 music 0.7
+split call-21-ours call-21-partner 9.5 9.5 3.5 label "NOVA'S SCREEN" "ROOK'S SCREEN" game 1.3 music 0.7
+split call-21-ours call-21-partner 13.5 13.5 3.5 label "NOVA'S SCREEN" "ROOK'S SCREEN" game 1.3 music 0.7
+# The trade: the request, the table on both, a katana on Nova's side and
+# eddies on Rook's, both agree, the katana Rook's.
+split call-21-ours call-21-partner 18.5 18.5 4.0 caption "TRADE GEAR" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+split call-21-ours call-21-partner 23.0 23.0 4.0 label "NOVA'S SCREEN" "ROOK'S SCREEN"
+split call-21-ours call-21-partner 28.5 28.5 3.0 label "NOVA'S SCREEN" "ROOK'S SCREEN"
+
+# The second call, to hack (take 23): Nova calls Rook, picks "See through
+# Rook's optics", and from 40 m quickhacks a ganger only Rook sees; the
+# upload and the burning on both screens.
+split optics-23-ours optics-23-partner 13.0 13.0 2.5 dip caption "CALL AGAIN" label "NOVA'S SCREEN" "ROOK'S SCREEN" game 1.3 music 0.7
+split optics-23-ours optics-23-partner 17.5 17.5 3.0 caption "HACK THROUGH THEIR EYES" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+split optics-23-ours optics-23-partner 21.5 21.5 3.0 label "NOVA'S SCREEN" "ROOK'S SCREEN"
+
+# Listen: Nova talks to Viktor, Rook beside hears it, the game's subtitles
+# on Rook's screen (Rook's view).
+shot listen-26-partner 1.0 4.5 dip caption "LISTEN IN" low game 1.5 music 0.5
+
+# Our hack (take 22): Nova's Overheat on a ganger, on both screens at one
+# moment, then Rook's view of the burning.
+split hackpair-22-ours hackpair-22-partner 1.5 1.5 3.5 dip caption "YOUR HACKS ON THEIR SCREEN" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+shot hackpair-22-partner 5.0 2.0
+# The partner's hack seen from our screen: Rook's Short Circuit on the
+# second ganger, in Nova's view.
+shot hackpair-22-ours 10.5 4.0 caption "THEIRS ON YOURS"
+
+# The fight (take 4): Rook in Nova's view firing at a ganger.
+shot fight-4-ours 5.6 4.0 flash caption "FIGHT SIDE BY SIDE"
+
+# The revive (take 24): the fall at real speed, Rook's run in at 2.5x, the
+# revive itself at real speed (Rook kneels, the bar, Nova up beside it).
+shot revive-24-ours 3.3 3.0 speed 1.5 1.5 2.5 low caption "NEVER GO DOWN ALONE"
+shot revive-24-ours 17.5 3.5
+
+# The drive-by (EMPTY PLACE: gunfight-B), strongest last: from outside
+# Nova's car, Rook leaning out firing.
+shot gunfight-B-ours 2.0 4.5 flash speed 2.0 1.5 0.5 caption "SHOOT FROM ONE CAR"
+
+card 4.0

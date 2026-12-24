@@ -1,0 +1,77 @@
+# The 0.4.1 film, long version: 16:9, 2 to 4 minutes, each feature played
+# out so that a viewer new to the mod sees who does what and what the
+# other sees. Order: meet, travel, talk and trade, hack, fight, help, the
+# car, the card. A split's halves are named (Nova's screen above the
+# divide's left, Rook's right); a caption says what happens, once.
+# In-points are provisional until each take (21-35) comes in: the 0.4.0
+# takes' where known, else 1.0. Turret (35) goes after barrel if filmed.
+
+bpm 120
+fade in 0.5
+fade out 1.5
+title 2.5 "CO-OP FOR CYBERPUNK 2077" game 0
+# Meet: Rook comes up to Nova in the street (Nova's eyes).
+# arrive-25: Rook steps up to the railing from 13.0 (before 12 it crosses
+# behind passing vans, one passing close to it: left out).
+shot arrive-25-ours-30 13.0 4.9 caption "TWO PLAYERS, ONE NIGHT CITY"
+# How we meet: Rook far off, Nova's offer on Rook's screen, the travel.
+# regroup-31 (its -30 file): Rook at a Fuyutsuki stall, Nova's offer top
+# right from about 5 s; the travel's loading screens 7-24 cut (the dip
+# says time passed); Rook lands 2 m behind Nova at 25, "Joined Nova's
+# session".
+shot regroup-31-partner-30 3.0 4.0 dip caption "FAR APART? JOIN YOUR PARTNER"
+shot regroup-31-partner-30 25.0 5.5 dip caption "ACCEPT, AND TRAVEL TO THEM"
+# Travel: Nova drives, Rook rides (outside, then from Rook's seat).
+# ride-27: Nova's car up Kabuki's east road (its camera outside), 12-17;
+# the HUD's AUTODRIVE sign under a plate.
+shot ride-27-ours-30 12.5 4.0 dip caption "RIDE IN YOUR PARTNER'S CAR" cover 120 792 250 72 "NOVA'S CAR"
+shot riderec2-28-partner 2.0 5.0 caption "THEIR DRIVING, FROM YOUR SEAT"
+# The call: Nova's phone, Rook first on the list, Rook's phone rings
+# (call-41: ours = partner + 4.4 s, the trade screen at 23.6 / 19.2 s).
+# call-43 (ours = partner + 4.8 s): Nova's phone (12-16, each row 2 s);
+# the table on both 25.6 to 36.1 (katana on 28.0, Lexington 30.3, Nova
+# agrees 34.8, applied 36.1), then "Trade with Rook done" and the
+# transfer on Nova's screen alone. Its call part is not used as a split: a
+# van stops by Nova (10-24 s) and shows on Nova's half only.
+shot call-43-ours-30 12.0 4.0 dip caption "CALL YOUR PARTNER" game 1.3 music 0.7
+split call-41-ours-30 call-41-partner-30 16.0 11.6 4.0 caption "THE CALL RINGS ON THEIR GAME" label "NOVA'S SCREEN" "ROOK'S SCREEN" game 1.3 music 0.7
+# Trade: the table on both, a katana for eddies, both agree.
+split call-43-ours-30 call-43-partner-30 25.6 20.8 4.5 caption "TRADE GEAR" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+split call-43-ours-30 call-43-partner-30 30.1 25.3 6.0 caption "ONE ITEM EACH WAY, BOTH AGREE" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+shot call-43-ours-30 36.3 2.5
+# Optics: a second call, Nova sees through Rook's eyes and hacks.
+split optics-23-ours optics-23-partner 13.0 13.0 3.5 dip caption "CALL AGAIN" label "NOVA'S SCREEN" "ROOK'S SCREEN" game 1.3 music 0.7
+split optics-23-ours optics-23-partner 17.5 17.5 4.0 caption "SEE THROUGH THEIR EYES" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+split optics-23-ours optics-23-partner 21.5 21.5 4.5 caption "HACK WHAT ONLY THEY SEE" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+# Listen in: Nova talks with Viktor, Rook follows the same talk on its
+# own game (the scene started by command: the set up). If its take is good.
+# (listen-26 not usable: the partner's dialogue list doubled its rows
+# over Viktor; retaken or left out.)
+# Hacks seen across: Nova's on Rook's screen, Rook's on Nova's.
+# hackpair2-50 (ours = partner + 4.72 s): Nova's Overheat on the left
+# ganger from 9.3 (landed 10.9), Rook's Overload on the right one from
+# 11.5 (done 12.75), each on both screens. The game's "Tracing your
+# location" from 12.0 (a ganger hacks back): in the last 1.4 s.
+split hackpair2-50-ours-30 hackpair2-50-partner-30 8.8 4.08 2.7 dip caption "YOUR HACKS ON THEIR SCREEN" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+split hackpair2-50-ours-30 hackpair2-50-partner-30 11.5 6.78 1.9 caption "THEIRS ON YOURS" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+# Fight: gangers, both firing; then Rook's blades and takedown.
+# fightreal-36 (real fire only, no command decides a fall): Rook beside
+# Nova firing 4-8, the gangers falling to their shots 8-12.
+shot fightreal-36-ours-30 4.0 8.0 flash caption "FIGHT SIDE BY SIDE"
+shot arms-32-ours 1.0 9.0 dip caption "THEIR CYBERWARE, ON YOUR SCREEN"
+# A boss: one boss, its bar on both HUDs.
+split boss-30-ours boss-30-partner 1.0 1.0 6.0 flash caption "TAKE ON BOSSES TOGETHER" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+split boss-30-ours boss-30-partner 7.0 7.0 5.0 caption "ONE BOSS, ONE HEALTH BAR" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+# One world: a barrel's blast on both; the police after the one wanted.
+split barrel-33-ours barrel-33-partner 1.0 1.0 6.0 dip caption "ONE WORLD, ONE BLAST" label "NOVA'S SCREEN" "ROOK'S SCREEN"
+shot police-34-ours 1.0 9.0 dip caption "THE COPS COME FOR WHOEVER EARNED IT"
+# Help: Nova down, Rook walks up, the revive at real speed.
+# revive-57: Nova put down by command at 3-5 s (not shown); from 10.0:
+# Rook walks up, its revive bar 12-20 at real speed, Nova up 21-22, Rook
+# in front of it after.
+shot revive-57-ours-30 10.0 13.5 dip caption "DOWN? YOUR PARTNER CAN BRING YOU BACK" low
+# The car: Rook leans out of Nova's car and shoots.
+# gunfight-29: Nova's car stands, Rook leans out of its window and fires at a
+# ganger ahead-left (flashes 6-7, tracers and the hit 9-11).
+shot gunfight-29-ours-30 5.0 6.5 flash caption "SHOOT FROM ONE CAR"
+card 5.0
