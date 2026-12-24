@@ -264,8 +264,13 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
   // shapes). Turned over meanwhile (TurnedOver, not a corner taken: set upright
   // by its game), or its driver out of it (SeatChanged: another car's
   // states), it is put.
+  // A late last state of the car it left, where that one would be by then,
+  // is still that one's: the next car's comes after it.
+  const bool oldCars = m_anotherCar && !m_samples.empty() &&
+                       Length(Minus(state.position, ReferenceAt(state.timeUs).position)) < kOldCarM;
+  const bool anotherCar = m_anotherCar && !oldCars;
   if (!m_asBefore && !m_samples.empty() &&
-      (m_anotherCar || Seconds(m_samples.back().timeUs, state.timeUs) > GuessLastsS())) {
+      (anotherCar || Seconds(m_samples.back().timeUs, state.timeUs) > GuessLastsS())) {
     const auto guess = ReferenceAt(state.timeUs);
     const float apart = Length(Minus(state.position, guess.position));
     const float gapS = Seconds(m_samples.back().timeUs, state.timeUs);
@@ -283,7 +288,7 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
                       : gapS <= kHeardAgainS ? apart < kSnapM && Reached(last, state)
                                              : apart < kMaxBlendM;
     const bool same = near && !m_seatChanged && !TurnedOver(state.orientation, guess.orientation);
-    if (m_anotherCar || (apart > kOwedMs * m_gapS && !same)) {
+    if (anotherCar || (apart > kOwedMs * m_gapS && !same)) {
       pushed = {.restart = Restart::NewStream, .gapS = gapS, .apartM = apart};
       m_samples.clear();
       m_haveDrawn = false;
@@ -291,7 +296,9 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
     }
   }
   m_resumed = m_resumed || m_frozen;
-  m_seatChanged = m_frozen = m_anotherCar = false;
+  m_seatChanged = m_frozen = false;
+  // (Not for ever: the same car after all, its owner's word changed.)
+  m_anotherCar = oldCars && ++m_oldStates < kMostOldStates;
   m_heldUs = 0;
   if (!m_samples.empty()) {
     // The usual gap between states, a long one (a hitch, a loss) aside.

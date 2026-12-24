@@ -130,6 +130,10 @@ public:
   // Our own world moved this much less than the time that went by, nothing
   // heard meanwhile: every game stood (a pause menu), no time for the copy.
   static constexpr float kStoodS = 0.1f;
+  // Said to be in another car: a state this near where the car it left would
+  // be is still that one's (a late one), so many of them at most.
+  static constexpr float kOldCarM = 0.5f;
+  static constexpr std::uint8_t kMostOldStates = 8;
   // The states' change of velocity their pace held back in a frame is owed
   // (taken in the frames after) from this much (m/s); less goes to the
   // correction.
@@ -177,7 +181,10 @@ public:
   void SeatChanged();
   // Its driver took another car: the next state is that one's, whatever the
   // gap (the car it left may still roll as the same stream, vehicle-combat.md).
-  void AnotherCar() { m_anotherCar = true; }
+  void AnotherCar() {
+    m_anotherCar = true;
+    m_oldStates = 0;
+  }
   // Where the car is drawn at `renderUs` (host clock, the car's delay
   // applied). Called once a frame: the reference is the states at
   // `renderUs`; the copy moves on from the last frame by `stepS` of motion,
@@ -272,6 +279,7 @@ private:
   bool m_haveSeq{};
   bool m_seatChanged{};
   bool m_anotherCar{};
+  std::uint8_t m_oldStates{};
   bool m_frozen{};
   std::uint64_t m_heldUs{};      // of the time past the newest state, what every game stood
   bool m_resumed{};              // back from a freeze, the copy not on its car yet
