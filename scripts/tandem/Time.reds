@@ -1246,6 +1246,11 @@ public class TandemTime {
       this.m_measureSim = this.SimNow();
       times.SetTimeDilation(this.m_testReason, scale, 999.0, n"None", n"None");
       TandemNative.Log(s"time: test dilation \(scale) for \(seconds) s (as \(NameToString(this.m_testReason)))");
+    } else if Equals(command, "time speed") {
+      // How fast our world runs now, under a real screen: logged a second on.
+      this.m_measureFrom = this.RealNow();
+      this.m_measureSim = this.SimNow();
+      TandemNative.Log(s"time: our world's speed measured (\(this.Active(times)))");
     } else if StrBeginsWith(command, "time menu ") {
       let rest = StrAfterFirst(command, "menu ");
       this.OpenMenu(StrBeforeFirst(rest + " ", " "), StringToFloat(StrAfterFirst(rest, " "), 3.0));
@@ -1433,6 +1438,23 @@ public class TandemTime {
       }
     }
     this.m_menuName = "";
+  }
+
+  // Which slow motions are on, by the reasons scripts know, the world's
+  // factor beside them: one with no name here is the engine's own.
+  private func Active(times: ref<TimeSystem>) -> String {
+    let names = "";
+    let known = TandemTime.MenuReasons();
+    for reason in [n"focusMode", n"sandevistan", n"kereznikov", n"timeDilation", n"tandemBubble", n"TimeSkip", n"NetworkBreach"] {
+      ArrayPush(known, reason);
+    }
+    for reason in known {
+      if times.IsTimeDilationActive(reason) {
+        names += s" \(NameToString(reason)) \(times.GetActiveTimeDilation(reason, true))";
+      }
+    }
+    let any = times.IsTimeDilationActive();
+    return any ? s"slowed to \(times.GetActiveTimeDilation()):\(StrLen(names) > 0 ? names : " no reason scripts know")" : "no slow motion on";
   }
 
   // A second into a test: how fast the world ran (sim time over real time).
