@@ -18,6 +18,7 @@
 #include <chrono>
 #include <functional>
 #include <optional>
+#include <vector>
 
 using namespace std::chrono_literals;
 using namespace tandem;
@@ -369,6 +370,42 @@ TEST_CASE("a join answered later than the timeout stays; a host gone as it conne
   }
   REQUIRE((since && over));
   CHECK(*over - *since < test::Patience(1'300ms));
+}
+
+// From the first try to being in the session, over the chaos persona's line
+// (item 99: the host's Welcome 3 s late, sim-fuzz seeds 7019 and 30319).
+TEST_CASE("a join over a line that loses a seventh is quick nearly every time") {
+  const int joins = tandem::sim::TimeIsReal() ? 20 : 400;
+  std::vector<double> took;
+  std::string error;
+  for (int i = 0; i < joins; ++i) {
+    const auto host = Endpoint::Host({"host"}, 0, error);
+    REQUIRE_MESSAGE(host, error);
+    const auto shaper = net::Shaper::Start(
+        0, "127.0.0.1", host->LocalPort(),
+        {.latencyMs = 40, .jitterMs = 60, .loss = 0.15f, .reorder = 0.05f}, error, 1000 + i);
+    REQUIRE_MESSAGE(shaper, error);
+    const auto from = std::chrono::steady_clock::now();
+    const auto guest = Endpoint::Join({"guest"}, "127.0.0.1", shaper->Port(), error);
+    REQUIRE_MESSAGE(guest, error);
+    const auto after = [&] {
+      return std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
+    };
+    while (!guest->IsJoined() && after() < 10.) {
+      host->Update(1ms);
+      guest->Update(1ms);
+    }
+    took.push_back(after());
+  }
+  std::ranges::sort(took);
+  const auto share = [&](double part) {
+    return took[static_cast<std::size_t>(part * static_cast<double>(took.size() - 1))];
+  };
+  MESSAGE("joins at 40 ms, 15 % lost: median ", share(0.5), " s, 90 % ", share(0.9), ", 99 % ",
+          share(0.99), ", longest ", took.back());
+  CHECK(share(0.5) < 0.8 * test::Slowdown());
+  CHECK(share(0.9) < 1.5 * test::Slowdown());
+  CHECK(took.back() < 5. * test::Slowdown());
 }
 
 TEST_CASE("an outage shorter than the timeout is ridden out; a longer one ends, and joining works "
