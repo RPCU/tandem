@@ -290,8 +290,15 @@ public abstract class TandemWorldCommands {
       // hid the ganger from the seat's shots (pair-car-gunfight).
       // "npc hostile puppets late": a puppet that comes after the NPC was
       // set up is left to the reports (npcs-shoot-puppet-late).
+      // "… standing [RANGE]": RANGE m (12) ahead and 3 m to the right, or as
+      // near that as the ground allows, facing our V, told to hold its
+      // position as the game tells its road blocks' police: it fights, it
+      // does not walk (pair-seat-hacks).
+      let standing = StrContains(command, " standing");
+      let range = StrContains(command, " standing ") ? MaxF(5.0, StringToFloat(StrAfterFirst(command, " standing "), 12.0)) : 12.0;
       let inSight = StrContains(command, " in sight");
-      let asked = inSight ? StrBeforeFirst(command, " in sight") : command;
+      let asked = standing ? StrBeforeFirst(command, " standing") : inSight ? StrBeforeFirst(command, " in sight") : command;
+      system.m_hostileStands = standing;
       system.m_hostileLate = Equals(asked, "npc hostile puppets late");
       if system.m_hostileLate {
         asked = "npc hostile puppets";
@@ -303,16 +310,21 @@ public abstract class TandemWorldCommands {
       let at = player.GetWorldPosition();
       at.X += forward.X * 12.0;
       at.Y += forward.Y * 12.0;
-      if inSight {
-        let seen = TandemWorldCommands.InSight(system, player, 12.0);
+      if inSight || standing {
+        let seen = standing ? TandemWorldCommands.StandingSpot(system, player, range) : TandemWorldCommands.InSight(system, player, 12.0);
         if seen.W > 0.0 {
           at = Vector4(seen.X, seen.Y, seen.Z, 1.0);
           TandemNative.Log(s"npc hostile: in sight at (\(at.X), \(at.Y), \(at.Z)), \(Cast<Int32>(seen.W) - 1) direction(s) blocked before it");
         } else {
-          TandemNative.Log("npc hostile: nothing in sight 12 m around, straight ahead");
+          TandemNative.Log(s"npc hostile: nothing in sight \(range) m around, straight ahead 12 m");
         }
       }
-      let id = system.SpawnTestHostile(TDBID.Create(record), at, player.GetWorldOrientation(), system.m_hostileToV);
+      let facing = player.GetWorldOrientation();
+      if standing {
+        let turned = Vector4.ToRotation(player.GetWorldPosition() - at);
+        facing = EulerAngles.ToQuat(turned);
+      }
+      let id = system.SpawnTestHostile(TDBID.Create(record), at, facing, system.m_hostileToV);
       TandemNative.Log(s"npc hostile: \(record) spawning (\(EntityID.IsDefined(id)))");
     } else if Equals(command, "npc hostile clear") {
       for id in system.m_testNpcs {
@@ -323,6 +335,7 @@ public abstract class TandemWorldCommands {
       ArrayClear(system.m_testPairNpc);
       ArrayClear(system.m_testPairBody);
       system.m_hostileLate = false;
+      system.m_hostileStands = false;
       system.m_hostileReports = 0;
     } else if Equals(command, "relic mark") {
       // (test, coop-perks.md §4) the Relic's Gorilla Arms mark on the
@@ -468,11 +481,8 @@ public abstract class TandemWorldCommands {
   // ahead first then alternating sides. W: 1 + the directions tried before
   // it; 0: none.
   private static func InSight(system: ref<TandemSystem>, player: ref<PlayerPuppet>, range: Float) -> Vector4 {
-    let navigation = GameInstance.GetAINavigationSystem(system.GetGameInstance());
-    let queries = GameInstance.GetSpatialQueriesSystem(system.GetGameInstance());
     let forward = player.GetWorldForward();
     let from = player.GetWorldPosition();
-    let eyes = Vector4(from.X, from.Y, from.Z + 1.2, 1.0);
     let tried = 0;
     while tried < 16 {
       // 0, +22.5°, -22.5°, +45°… (radians).
@@ -480,17 +490,63 @@ public abstract class TandemWorldCommands {
       let s = SinF(angle);
       let c = CosF(angle);
       let there = Vector4(from.X + (forward.X * c - forward.Y * s) * range, from.Y + (forward.X * s + forward.Y * c) * range, from.Z, 1.0);
-      let ground = navigation.FindPointInSphereForCharacter(there, 2.0, player);
-      if Equals(ground.status, worldNavigationRequestStatus.OK) {
-        let hit: TraceResult;
-        let chest = Vector4(ground.point.X, ground.point.Y, ground.point.Z + 1.2, 1.0);
-        if !queries.SyncRaycastByCollisionGroup(eyes, chest, n"Static", hit, true, false) || !TraceResult.IsValid(hit) {
-          return Vector4(ground.point.X, ground.point.Y, ground.point.Z, Cast<Float>(tried + 1));
-        }
+      let seen = TandemWorldCommands.SeenAt(system, player, there);
+      if seen.W > 0.0 {
+        return Vector4(seen.X, seen.Y, seen.Z, Cast<Float>(tried + 1));
       }
       tried += 1;
     }
     return Vector4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  // (test) The ground within 2 m of `there` an NPC can stand on, with nothing
+  // static between our V's eyes and its chest. W: 1; 0: none.
+  private static func SeenAt(system: ref<TandemSystem>, player: ref<PlayerPuppet>, there: Vector4) -> Vector4 {
+    let navigation = GameInstance.GetAINavigationSystem(system.GetGameInstance());
+    let queries = GameInstance.GetSpatialQueriesSystem(system.GetGameInstance());
+    let from = player.GetWorldPosition();
+    let eyes = Vector4(from.X, from.Y, from.Z + 1.2, 1.0);
+    let ground = navigation.FindPointInSphereForCharacter(there, 2.0, player);
+    if Equals(ground.status, worldNavigationRequestStatus.OK) {
+      let hit: TraceResult;
+      let chest = Vector4(ground.point.X, ground.point.Y, ground.point.Z + 1.2, 1.0);
+      if !queries.SyncRaycastByCollisionGroup(eyes, chest, n"Static", hit, true, false) || !TraceResult.IsValid(hit) {
+        return Vector4(ground.point.X, ground.point.Y, ground.point.Z, 1.0);
+      }
+    }
+    return Vector4(0.0, 0.0, 0.0, 0.0);
+  }
+
+  // (test) "npc hostile … standing": `range` m ahead and 3 m to the right (out
+  // of the way of a car driving off), to the left, straight ahead, else as
+  // InSight. W as InSight's.
+  private static func StandingSpot(system: ref<TandemSystem>, player: ref<PlayerPuppet>, range: Float) -> Vector4 {
+    let forward = player.GetWorldForward();
+    let right = player.GetWorldRight();
+    let from = player.GetWorldPosition();
+    let tried = 0;
+    while tried < 3 {
+      let side = tried == 0 ? 3.0 : tried == 1 ? -3.0 : 0.0;
+      let there = Vector4(from.X + forward.X * range + right.X * side, from.Y + forward.Y * range + right.Y * side, from.Z, 1.0);
+      let seen = TandemWorldCommands.SeenAt(system, player, there);
+      if seen.W > 0.0 {
+        return Vector4(seen.X, seen.Y, seen.Z, Cast<Float>(tried + 1));
+      }
+      tried += 1;
+    }
+    return TandemWorldCommands.InSight(system, player, range);
+  }
+
+  // (test) "npc hostile … standing": the order to hold its position, given
+  // again if something ended it.
+  public static func HoldStill(npc: ref<ScriptedPuppet>) -> Void {
+    let ai = npc.GetAIControllerComponent();
+    if !IsDefined(ai) || npc.IsDead() || ai.IsCommandExecuting(n"AIHoldPositionCommand", true) || ai.IsCommandWaiting(n"AIHoldPositionCommand", true) {
+      return;
+    }
+    let hold = new AIHoldPositionCommand();
+    hold.duration = 600.0;
+    TandemNative.Log(s"npc hostile: told to hold its position: \(ai.SendCommand(hold))");
   }
 
   // (test, Bosses.reds) "boss catalogue | find kind:K|name:S | spawn
