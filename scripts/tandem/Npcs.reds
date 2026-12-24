@@ -1493,9 +1493,10 @@ public class TandemNpcs {
 
   // One of ours may be a twin of those looked for (`due`), not one of them:
   // of our own world, or one we took over, placed (its member id says who it
-  // is).
+  // is) while more stand in for its entry's people than there are.
   private func MayGiveWay(known: ref<TandemNpcKnown>, due: array<ref<TandemTwinPending>>) -> Bool {
-    return TandemNpcRules.TwinCandidate(known.dead, known.down, known.managed && !EntityID.IsDefined(known.placed)) && !this.IsDue(due, known.npc);
+    let stays = known.managed && !(EntityID.IsDefined(known.placed) && this.m_stands.OneTooMany(known.placed));
+    return TandemNpcRules.TwinCandidate(known.dead, known.down, stays) && !this.IsDue(due, known.npc);
   }
 
   private func EntryOf(known: ref<TandemNpcKnown>, body: ref<ScriptedPuppet>) -> EntityID {

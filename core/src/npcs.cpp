@@ -333,6 +333,8 @@ bool TwinDue(float since, float now) { return now - since >= kTwinWait; }
 
 bool TwinCandidate(bool dead, bool down, bool managed) { return !dead && !down && !managed; }
 
+bool OneTooMany(std::int32_t standIns, std::int32_t ours) { return ours > 0 && standIns > ours; }
+
 bool Lendable(bool inScene, bool crowd, bool vendor) { return inScene && !crowd && !vendor; }
 
 std::int32_t Lend(bool lent, bool inScene, float metres, bool ourVHeld, bool ownerTalks) {

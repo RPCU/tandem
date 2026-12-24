@@ -598,6 +598,11 @@ TEST_CASE("npcs: a spawn is shown unless its proxy exists, we run it, or it is b
   CHECK_FALSE(npcs::TwinCandidate(true, false, false));
   CHECK_FALSE(npcs::TwinCandidate(false, true, false));
   CHECK_FALSE(npcs::TwinCandidate(false, false, true));
+  // Two of a group taken over are two people; a third stand-in for the two
+  // is one of them again. None of ours here: nothing to count them by.
+  CHECK_FALSE(npcs::OneTooMany(2, 2));
+  CHECK(npcs::OneTooMany(3, 2));
+  CHECK_FALSE(npcs::OneTooMany(1, 0));
   // A side character in its dialogue, held back: lendable; crowd and a
   // stall's vendor are not.
   CHECK(npcs::Lendable(true, false, false));

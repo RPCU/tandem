@@ -9,6 +9,12 @@ public abstract class VmStubsHeldBack {
     return EntityID.FromHash(npc == 77u ? 4294977097ul : 0ul);
   }
 
+  public static func TandemRegions_PlacedFree(npc: Uint32, entry: EntityID, ours: array<EntityID>) -> EntityID {
+    return entry;
+  }
+
+  public static func TandemRegions_Placed(npc: Uint32, entity: EntityID) -> Void {}
+
   // twins::StandsFor, for one of ours alone in its entry: nearest first.
   public static func TandemRegions_StandsFor(theirEntities: array<EntityID>, theirPlaces: array<Vector4>, theirHere: array<Bool>, entry: EntityID, ourPlaces: array<Vector4>, self: Int32) -> Int32 {
     let i = 0;
@@ -185,6 +191,14 @@ public class TandemVmTestHeldBack {
     TandemVmEqualInt(npcs.VmTestHeldBack(), 0, "back");
     npcs.VmTestShare(5.2);
     TandemVmAssert(StrContains(TandemVmGetStr("spawn"), "Character.Test at 60 0 0"), "and shared");
+  }
+}
+
+// Its brain and body back (the engine's), as Suppress above.
+@wrapMethod(TandemNpcs)
+private func ShowOwn(body: ref<ScriptedPuppet>) -> Void {
+  if TandemVmGetInt("note held") == 0 {
+    wrappedMethod(body);
   }
 }
 

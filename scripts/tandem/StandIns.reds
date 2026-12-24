@@ -167,6 +167,31 @@ public class TandemStandIns {
     return TandemRegions.StandsFor(this.m_theirEntities, this.m_theirPlaces, this.m_theirHere, entry, places, self);
   }
 
+  // More stand in for the people of the entry `placed` is of than we have
+  // copies of them: one of them is another's twin (npcs::OneTooMany).
+  public func OneTooMany(placed: EntityID) -> Bool {
+    if this.m_gatheredAt != this.m_now {
+      this.Gather();
+    }
+    let entry = EntityID.FromHash(0ul);
+    let ours = 0;
+    let i = 0;
+    while i < ArraySize(this.m_ids) {
+      if TandemRegions.OfEntry(placed, this.m_entries[i]) && IsDefined(this.m_bodies[i]) && !this.m_npcs.IsProxyEntity(this.m_ids[i]) {
+        entry = this.m_entries[i];
+        ours += 1;
+      }
+      i += 1;
+    }
+    let theirs = 0;
+    for their in this.m_theirEntities {
+      if TandemRegions.OfEntry(their, entry) {
+        theirs += 1;
+      }
+    }
+    return TandemNpcRules.OneTooMany(theirs, ours);
+  }
+
   // How long nobody has stood in for it (`stands` as For said it now).
   public func Alone(npc: ref<NPCPuppet>, entry: EntityID, stands: Int32) -> Float {
     let i = this.Index(npc, entry);

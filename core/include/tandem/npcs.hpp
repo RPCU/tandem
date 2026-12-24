@@ -361,6 +361,10 @@ bool WatchTwin(bool outranks, std::int32_t pending);
 bool TwinDue(float since, float now);
 // One of ours may be a twin: alive, not knocked out, not a body we took over.
 bool TwinCandidate(bool dead, bool down, bool managed);
+// One placed that we took over is a twin only when those who stand in for its
+// entry's people outnumber our own copies of them (each person one of ours):
+// else it is another person of its group.
+bool OneTooMany(std::int32_t standIns, std::int32_t ours);
 // One of ours held back (behind another game's proxy, or covered by its
 // region) that a scene holds, no crowd and no stall's vendor (a side
 // character in its default dialogue: its talk choice is on our body) is
