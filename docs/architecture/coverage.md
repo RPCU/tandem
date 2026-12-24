@@ -551,6 +551,7 @@ vanilla's scripts name them). Written 2026-11-29 for listening in
 | Down, revive, respawn | Out after a second down | [revive](revive.md) | `revive-out` | mock | pass 12-16 (2.51) | `revive-out` | ok | the out state |
 | Down, revive, respawn | Down 120 s with nobody reviving it: out, up beside the partner | [revive](revive.md) | `revive-giveup` | mock | pass 12-20 (2.51) | `revive-giveup` | risk: by reading 12-14 (pass 2) | the respawn after giving up |
 | Down, revive, respawn | A downed V sees how long before it gets up by itself; a revive clears it | [revive](revive.md) | `revive-countdown` | mock | not yet run | – | risk: not run (new 12-23) | the note over the downed view |
+| Down, revive, respawn | A downed V holds a key to get up sooner beside a partner; the phone stays shut | [revive](revive.md) | `revive-hold-up` | mock | not yet run | – | risk: not run (new 12-24) | the hint, its key and "Hold" |
 | Down, revive, respawn | (probe) which keys reach our listener while down | [revive](revive.md) | `revive-keys-down` | mock | not yet run | – | risk: a question, not a feature: its log answers whether a key can end the wait | the death state's input |
 | Down, revive, respawn | Nobody up: the session lost | [revive](revive.md) | `revive-lost` | mock | pass 12-16 (2.51) | `revive-lost` | ok | the death screen |
 | Down, revive, respawn | Down in a car, or in a wreck | [revive](revive.md) | `revive-car`, `revive-wreck` | mock | pass 12-16 (2.51) | `revive-car`, `revive-wreck` | ok | the downed state in a car |

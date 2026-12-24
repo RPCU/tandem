@@ -104,7 +104,17 @@
   of 16 W (two lines), seen in game 2026-12-24; its French not yet. A revive clears it, and the
   120 s start again when it stops; with nobody up there is nothing to count.
   Not the game's HUD bar: it writes a percentage and plays its loading sound
-  (`HUDProgressBarController`), for two minutes here. **Leaving is no way out of
+  (`HUDProgressBarController`), for two minutes here. **Getting up sooner**
+  (`DownHold.reds`, 2026-12-24, not run in game: scenario `revive-hold-up`):
+  from 20 s after the fall, a partner up and nobody reviving it, our V holds
+  the phone's key 2 s and the 120 s are over at once, all else as when they
+  run out. The game's hint names the key, only while the hold would work; a
+  revive begun, the last partner down or gone, a call or a regroup offer
+  takes it off and forgets a hold under way. The phone's action because a
+  downed V's input context (`Dead`, `r6/config/inputContexts.xml`: the camera
+  and the chat box) hears no other of F, Space, R (probe `revive-keys-down`);
+  the phone hears no press begun while V is down, but for a call that rings.
+  **Leaving is no way out of
   being down** (decided 2026-11-18): leaving is never refused (a player can
   always kill the game), but a V that is down or out when it leaves (the
   menu's Leave, hosting or joining elsewhere) or when its session ends (the
@@ -297,12 +307,6 @@ travel blocked (host's quest|ours)`; `revive report` says whether
   game.**
 
 ## Open problems
-
-- **Getting up sooner by a key** (2026-12-24, asked first): a downed V's
-  120 s could be cut short by holding a key, up beside a partner by the
-  respawn's rules, if a key reaches a script listener in the death state.
-  Not known; `revive-keys-down` asks (`DownKeys.reds`, test only): the same
-  keys pressed standing, then down.
 
 - **Down and out** (decided by the user, 2026-11-18; milestone 8). (1) A V
   that would die while another V is up (not down) goes **down** instead:
