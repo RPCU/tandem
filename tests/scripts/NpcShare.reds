@@ -264,9 +264,10 @@ public abstract class VmStubsNpcShare {
     return 35.0;
   }
 
-  // TandemVmSetInt("covered", P): player P's region covers every place.
+  // TandemVmSetInt("covered", P): player P's region covers every place; its
+  // V is "cover far" metres off (0: beside it).
   public static func TandemRegions_CoveredBy(x: Float, y: Float, z: Float, radius: Float) -> Uint32 {
-    return Cast<Uint32>(TandemVmGetInt("covered"));
+    return radius <= Cast<Float>(TandemVmGetInt("cover far")) ? 0u : Cast<Uint32>(TandemVmGetInt("covered"));
   }
 
   public static func TandemRegions_DeathsNear(x: Float, y: Float, z: Float, radius: Float) -> Int32 {
@@ -1564,9 +1565,11 @@ public abstract class VmStubsNpcFollow {
     return 3;
   }
 
-  // TandemVmSetInt("npcOwner", PLAYER): who runs a proxy's NPC.
+  // TandemVmSetInt("npcOwner", PLAYER) or ("npc owner", P): who runs a
+  // proxy's NPC (0: nobody).
   public static func TandemRegions_OwnerOf(npc: Uint32) -> Uint32 {
-    return Cast<Uint32>(TandemVmGetInt("npcOwner"));
+    let owner = TandemVmGetInt("npcOwner");
+    return Cast<Uint32>(owner != 0 ? owner : TandemVmGetInt("npc owner"));
   }
 
   // regions::Announcer: the top 8 bits, plus one.

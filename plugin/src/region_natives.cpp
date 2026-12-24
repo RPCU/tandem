@@ -97,8 +97,8 @@ struct TandemDeath {
 };
 static_assert(alignof(TandemDeath) <= 8, "the script VM aligns struct locals to 8");
 
-// The status effects of each NPC taken over, until the next batch of events
-// (game thread only).
+// The status effects of each NPC handed to us, until they are read: its body
+// may come a moment later (npcs::TakeWaits). Game thread only.
 static std::map<proto::NpcId, std::vector<proto::NpcEffectState>> s_effects;
 
 namespace {
@@ -152,7 +152,7 @@ struct TandemRegions : Red::IScriptable {
   static Red::DynArray<TandemRegionEvent> TakeEvents() {
     Red::DynArray<TandemRegionEvent> out;
     auto events = Regions::Get().Take();
-    if (!events.empty())
+    if (s_effects.size() > 256) // refused ones, never read
       s_effects.clear();
     for (const auto &event : events) {
       const auto &s = event.state;
@@ -182,8 +182,8 @@ struct TandemRegions : Red::IScriptable {
 
   static Red::DynArray<TandemRegionEffect> EffectsOf(std::uint32_t npc) {
     Red::DynArray<TandemRegionEffect> out;
-    if (const auto it = s_effects.find(npc); it != s_effects.end())
-      for (const auto &effect : it->second)
+    if (const auto taken = s_effects.extract(npc))
+      for (const auto &effect : taken.mapped())
         out.EmplaceBack(TandemRegionEffect{
             .record = Red::TweakDBID(ModRecords::Get().Resolve(
                 mods::Kind::Effect, effect.record, {}, tandem::regions::Announcer(npc))),
@@ -321,13 +321,13 @@ struct TandemRegions : Red::IScriptable {
   // `ours`: the ids our own NPCs carry (the session may not list the ones
   // announced this round yet).
   static Red::EntityID PlacedFree(std::uint32_t npc, Red::EntityID entry,
-                                  Red::DynArray<Red::EntityID> ours) {
+                                  Red::DynArray<Red::EntityID> ours, bool alone) {
     if (entry.hash == 0)
       return {};
     std::vector<std::uint64_t> carried;
     for (const auto &id : ours)
       carried.push_back(id.hash);
-    return Red::EntityID(Regions::Get().PlacedFree(npc, entry.hash, carried));
+    return Red::EntityID(Regions::Get().PlacedFree(npc, entry.hash, carried, alone));
   }
   // `member` is one of `entry`'s member ids (regions::OfEntry).
   static bool OfEntry(Red::EntityID member, Red::EntityID entry) {
@@ -414,6 +414,45 @@ struct TandemRegions : Red::IScriptable {
     for (const auto &pair : twins::Match(theirs, ours))
       out[static_cast<std::uint32_t>(pair.theirs)] = static_cast<std::int32_t>(pair.ours);
     return out;
+  }
+
+  // Who stands in here for our own copy `self` of `entry`'s people, of
+  // `ourPlaces`, all of them in our world (twins::StandsFor): 0 nobody, 1 its
+  // body is not here, 2 it is, 3 beside ours. `theirs*`: every NPC
+  // that may (another game's, or one we run on a body we spawned), where each
+  // was first seen and where it is; `our*`: our own placed ones, by entry,
+  // where each was first seen, and which do not count.
+  static std::int32_t
+  StandsFor(Red::DynArray<Red::EntityID> theirEntities, Red::DynArray<Red::Vector4> theirPosts,
+            Red::DynArray<Red::Vector4> theirPlaces, Red::DynArray<bool> theirHere,
+            Red::DynArray<Red::EntityID> ourEntries, Red::DynArray<Red::Vector4> ourPosts,
+            Red::DynArray<bool> ourOut, std::int32_t self, Red::Vector4 ourPlace) {
+    const auto place = [](const Red::Vector4 &at) { return proto::Vec3{at.X, at.Y, at.Z}; };
+    if (self < 0 || static_cast<std::uint32_t>(self) >= ourEntries.Size())
+      return 0;
+    const auto entry = ourEntries[self].hash;
+    std::vector<twins::StandIn> theirs;
+    for (std::uint32_t i = 0; i < theirEntities.Size() && i < theirPosts.Size() &&
+                              i < theirPlaces.Size() && i < theirHere.Size();
+         ++i)
+      if (regions::OfEntry(theirEntities[i].hash, entry))
+        theirs.push_back(
+            {.post = {.position = place(theirPosts[i]), .entity = theirEntities[i].hash},
+             .at = place(theirPlaces[i]),
+             .here = theirHere[i]});
+    if (theirs.empty())
+      return 0;
+    std::vector<twins::Body> ours;
+    std::optional<std::size_t> me;
+    for (std::uint32_t i = 0; i < ourEntries.Size() && i < ourPosts.Size() && i < ourOut.Size();
+         ++i) {
+      if (ourEntries[i].hash != entry || ourOut[i])
+        continue;
+      if (i == static_cast<std::uint32_t>(self))
+        me = ours.size();
+      ours.push_back({.position = place(ourPosts[i]), .entity = entry});
+    }
+    return me ? static_cast<std::int32_t>(twins::StandsFor(theirs, ours, *me, place(ourPlace))) : 0;
   }
 
   // One of our NPCs never changes owner (a quest or story NPC, a police unit).
@@ -542,6 +581,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemRegions, "TandemRegions", {
   RTTI_METHOD(LootTaken);
   RTTI_METHOD(Bodies);
   RTTI_METHOD(MatchTwins);
+  RTTI_METHOD(StandsFor);
   RTTI_METHOD(Pin);
   RTTI_METHOD(Give);
   RTTI_METHOD(Refuse);

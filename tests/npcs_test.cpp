@@ -191,6 +191,64 @@ TEST_CASE("npcs: a candidate is announced unless a cover, a buried vendor or its
         Admit::Hold);
 }
 
+TEST_CASE("npcs: one placed is held back when its stand-in is here, never before") {
+  using npcs::Admit;
+  using twins::Stands;
+  const auto admit = [](Stands stands, bool covered, float alone) {
+    return npcs::AdmitPlaced(stands, false, false, covered, false, false, false, false, alone);
+  };
+  CHECK(admit(Stands::Here, false, 0.f) == Admit::HoldTwin); // the host's too
+  CHECK(admit(Stands::Beside, true, 0.f) == Admit::HoldTwin);
+  // Its body on its way, or failed: ours stands there, not said as another.
+  CHECK(admit(Stands::Coming, false, 9.f) == Admit::Wait);
+  CHECK(admit(Stands::Coming, true, 9.f) == Admit::Wait);
+  // Nobody: ours to share; under a cover after a moment for that game's own.
+  CHECK(admit(Stands::No, false, 0.f) == Admit::Announce);
+  CHECK(admit(Stands::No, true, 1.4f) == Admit::Wait);
+  CHECK(admit(Stands::No, true, 1.5f) == Admit::Announce);
+  // In a fight: said at once. A dead vendor's copy, a cover unknown, a ride
+  // we hold back: as any other's.
+  CHECK(npcs::AdmitPlaced(Stands::No, false, false, true, true, false, true, false, 0.f) ==
+        Admit::Announce);
+  CHECK(npcs::AdmitPlaced(Stands::No, false, false, false, false, false, false, true, 0.f) ==
+        Admit::HoldBuried);
+  CHECK(npcs::AdmitPlaced(Stands::Here, true, false, false, false, false, false, false, 0.f) ==
+        Admit::Wait);
+  CHECK(npcs::AdmitPlaced(Stands::No, false, false, true, false, true, false, false, 9.f) ==
+        Admit::Rider);
+  // That player's world has nobody there: ours goes; its body only on its
+  // way: not.
+  const auto there = [](Stands stands) {
+    return npcs::AdmitPlaced(stands, false, false, true, true, false, false, false, 9.f);
+  };
+  CHECK(there(Stands::No) == Admit::Hold);
+  CHECK(there(Stands::Coming) == Admit::Wait);
+  CHECK(npcs::AdmitPlaced(Stands::No, false, false, true, true, false, false, false, 1.4f) ==
+        Admit::Wait); // its people may still be coming
+  CHECK(npcs::TheirWorld(true, true, false));
+  CHECK(npcs::TheirWorld(true, false, true)); // the story's: wherever covered
+  CHECK_FALSE(npcs::TheirWorld(true, false, false));
+  CHECK_FALSE(npcs::TheirWorld(false, false, true));
+
+  CHECK_FALSE(npcs::HoldsNow(0.9f, false, true)); // it has just streamed in
+  CHECK(npcs::HoldsNow(1.f, false, false));       // out of sight
+  CHECK(npcs::HoldsNow(1.f, true, true));         // into the one beside it
+  CHECK_FALSE(npcs::HoldsNow(19.f, true, false));
+  CHECK(npcs::HoldsNow(20.f, true, false));
+
+  CHECK_FALSE(npcs::Released(Stands::Here, 9.f, false));
+  CHECK_FALSE(npcs::Released(Stands::No, 0.9f, false));
+  CHECK(npcs::Released(Stands::No, 1.f, false));
+  CHECK(npcs::Released(Stands::Coming, 1.f, false));
+  CHECK(npcs::Released(Stands::Coming, 1.f, true));
+  CHECK_FALSE(npcs::Released(Stands::No, 9.f, true)); // nobody there by its world
+
+  CHECK(npcs::TakeWaits(false, true, 0.f));
+  CHECK_FALSE(npcs::TakeWaits(true, true, 0.f));
+  CHECK_FALSE(npcs::TakeWaits(false, false, 0.f)); // nothing of it is coming
+  CHECK_FALSE(npcs::TakeWaits(false, true, 1.5f));
+}
+
 TEST_CASE("npcs: one seated in a vehicle is shared together with it") {
   using npcs::Ride;
   // ride(mounted, shared, held, keep, known, waited)
@@ -621,6 +679,19 @@ TEST_CASE("npcs: a spawn is shown unless its proxy exists, we run it, or it is b
   CHECK_FALSE(npcs::TwinCandidate(true, false, false));
   CHECK_FALSE(npcs::TwinCandidate(false, true, false));
   CHECK_FALSE(npcs::TwinCandidate(false, false, true));
+  // Two of a group taken over are two people; a third stand-in for the two
+  // is one of them again. None of ours here: nothing to count them by.
+  CHECK_FALSE(npcs::OneTooMany(2, 2));
+  CHECK(npcs::OneTooMany(3, 2));
+  CHECK_FALSE(npcs::OneTooMany(1, 0));
+  // Asked for once ours may go; ours goes once its body has loaded.
+  CHECK(npcs::StandInWaits(0.f));
+  CHECK(npcs::StandInWaits(0.9f));
+  CHECK_FALSE(npcs::StandInWaits(1.f));
+  CHECK_FALSE(npcs::StandInWaits(-1.f)); // none of ours there: at once
+  CHECK_FALSE(npcs::StandInHere(-1.f));
+  CHECK_FALSE(npcs::StandInHere(0.5f));
+  CHECK(npcs::StandInHere(0.6f));
   // A side character in its dialogue, held back: lendable; crowd and a
   // stall's vendor are not.
   CHECK(npcs::Lendable(true, false, false));

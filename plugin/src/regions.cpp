@@ -149,9 +149,8 @@ void Regions::NotePlaced(const proto::NpcPlaced &placed) {
 }
 
 std::uint64_t Regions::PlacedFree(proto::NpcId npc, std::uint64_t entry,
-                                  std::vector<std::uint64_t> ours) {
+                                  std::vector<std::uint64_t> ours, bool alone) {
   std::lock_guard _(m_lock);
-  std::vector<std::uint64_t> theirs;
   for (const auto &[other, placed] : m_placed) {
     if (other == npc || !regions::OfEntry(placed, entry))
       continue;
@@ -162,13 +161,11 @@ std::uint64_t Regions::PlacedFree(proto::NpcId npc, std::uint64_t entry,
     if (regions::PlacedHolder(
             placed, npc, {{.npc = other, .entity = placed, .owner = owner->second}}, m_you) != 0)
       ours.push_back(placed);
-    else
-      theirs.push_back(placed);
   }
   for (const auto &death : m_deaths.InOrder())
     if (regions::OfEntry(death.entity, entry))
       ours.push_back(death.entity);
-  return regions::PlacedMember(entry, ours, theirs);
+  return regions::PlacedMember(entry, ours, npc, alone);
 }
 
 std::uint64_t Regions::PlacedOf(proto::NpcId npc) {

@@ -122,6 +122,47 @@ Admit AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnsha
   return Admit::Announce;
 }
 
+Admit AdmitPlaced(twins::Stands stands, bool unplaced, bool assumeTogether, bool covered,
+                  bool theirWorld, bool ridesUnshared, bool engaged, bool vendorBuried,
+                  float alone) {
+  if (unplaced && !assumeTogether)
+    return Admit::Wait;
+  if (covered && ridesUnshared)
+    return Admit::Rider;
+  if (vendorBuried)
+    return Admit::HoldBuried;
+  if (stands >= twins::Stands::Here)
+    return Admit::HoldTwin;
+  if (stands == twins::Stands::Coming)
+    return Admit::Wait;
+  if (covered && !engaged) {
+    if (alone < kStandInWait)
+      return Admit::Wait;
+    if (theirWorld)
+      return Admit::Hold;
+  }
+  return Admit::Announce;
+}
+
+bool TheirWorld(bool covered, bool close, bool story) { return covered && (close || story); }
+
+bool HoldsNow(float waited, bool seen, bool beside) {
+  return waited >= kHoldFresh && (!seen || beside || waited >= kHoldInSight);
+}
+
+bool StandInWaits(float ours) { return ours >= 0.f && ours < kHoldFresh; }
+
+bool StandInHere(float since) { return since >= kLoads; }
+
+bool Released(twins::Stands stands, float empty, bool theirWorld) {
+  return stands < twins::Stands::Here && empty >= kEmptyWait &&
+         !(theirWorld && stands == twins::Stands::No);
+}
+
+bool TakeWaits(bool body, bool coming, float waited) {
+  return !body && coming && waited < kTakeWait;
+}
+
 Ride RideOf(bool mounted, bool shared, bool held, bool keep, bool known, float waited) {
   if (!mounted || shared)
     return Ride::Free;
@@ -421,6 +462,8 @@ bool WatchTwin(bool outranks, std::int32_t pending) { return outranks && pending
 bool TwinDue(float since, float now) { return now - since >= kTwinWait; }
 
 bool TwinCandidate(bool dead, bool down, bool managed) { return !dead && !down && !managed; }
+
+bool OneTooMany(std::int32_t standIns, std::int32_t ours) { return ours > 0 && standIns > ours; }
 
 bool Lendable(bool inScene, bool crowd, bool vendor) { return inScene && !crowd && !vendor; }
 

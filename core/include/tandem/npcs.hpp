@@ -10,6 +10,8 @@
 // NpcNatives.reds). Times are the script's seconds (Float), distances
 // metres; floats are `float`, as the script's.
 
+#include "tandem/twins.hpp"
+
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -158,6 +160,59 @@ enum class Admit : std::uint8_t {
 // trailer's split shot, 2026-12-23). A placed one is held for its twin.
 Admit AdmitNew(bool unplaced, bool assumeTogether, bool covered, bool ridesUnshared, bool engaged,
                bool vendorBuried, bool hides, bool twin, bool seen, bool placed);
+
+// A candidate placed in the world where our world is the shared one, by who
+// stands in for it here (twins::Stands). Its place is never left empty: it is
+// held back once its stand-in's body is here (HoldTwin), waits where it
+// stands while that body is on its way (Wait), and where nobody stands in
+// for it, it is ours to share where no higher-ranked player's region covers
+// it. Where one does, that player's world decides (`theirWorld`): its game
+// has its people loaded there and this one is not among them (a camp it
+// cleared, a place its quest emptied), so ours is held back, after
+// kStandInWait (`alone`: how long nobody has stood in for it): that player
+// may have just travelled there, its people still coming. Only past
+// kTheirPeople from its V may its game not have them loaded (it streams them
+// within some 85 to 95 m, and a region covers 100: a guest 95 m from the
+// host had nobody at such a post, the block, sim.md, 2026-12-24): ours is
+// shared there after that wait.
+inline constexpr float kStandInWait = 1.5f;
+inline constexpr float kTheirPeople = 80.f;
+Admit AdmitPlaced(twins::Stands stands, bool unplaced, bool assumeTogether, bool covered,
+                  bool theirWorld, bool ridesUnshared, bool engaged, bool vendorBuried,
+                  float alone);
+// Whether another player's world decides who stands there: a region over it,
+// and its V within kTheirPeople (`close`), or one of the story's or a quest's
+// people (`story`: ours may have it where the other's story moved it on; a
+// guest's own is never shown to the others there).
+bool TheirWorld(bool covered, bool close, bool story);
+// One waiting to be held back for `waited` s goes now: a second after our
+// game first saw it (SuppressSoon), and out of our V's sight, or into its
+// stand-in standing beside it (`beside`); in sight with none beside it,
+// after kHoldInSight.
+inline constexpr float kHoldFresh = 1.0f;
+inline constexpr float kHoldInSight = 20.0f;
+bool HoldsNow(float waited, bool seen, bool beside);
+// The stand-in for one of ours that stands in its place is asked for once
+// ours may go (kHoldFresh after our game first saw it, `ours` s ago; below 0:
+// none stands there): asked for at once, the two stood there together until
+// then, before our V where it had just travelled (the block, 2026-12-24).
+bool StandInWaits(float ours);
+// The stand-in's body counts as here once it has been attached for kLoads
+// (`since`: seconds; below 0: not attached): it fades in over that (Npcs.reds
+// Ready). Ours then goes at once where it stands beside it, no fade.
+inline constexpr float kLoads = 0.6f;
+bool StandInHere(float since);
+// One of ours held back comes back: its stand-in's body has not been here
+// for `empty` s (it went, it never came); not where another player's world
+// has nobody there (TheirWorld).
+inline constexpr float kEmptyWait = 1.0f;
+bool Released(twins::Stands stands, float empty, bool theirWorld);
+// One handed to us whose body is not here yet (its spawn waits, StandInWaits,
+// or loads) is taken once it is, for kTakeWait at most: refused at once, it
+// was gone for everyone. (Under the checks' 2 s: they take its proxy away,
+// ours by the record.)
+inline constexpr float kTakeWait = 1.5f;
+bool TakeWaits(bool body, bool coming, float waited);
 
 // Seated in a vehicle (traffic.md, "Occupants"), an NPC of ours is shared
 // together with that vehicle: its seat (NpcSeat) names a vehicle the others
@@ -445,6 +500,10 @@ bool WatchTwin(bool outranks, std::int32_t pending);
 bool TwinDue(float since, float now);
 // One of ours may be a twin: alive, not knocked out, not a body we took over.
 bool TwinCandidate(bool dead, bool down, bool managed);
+// One placed that we took over is a twin only when those who stand in for its
+// entry's people outnumber our own copies of them (each person one of ours):
+// else it is another person of its group.
+bool OneTooMany(std::int32_t standIns, std::int32_t ours);
 // One of ours held back (behind another game's proxy, or covered by its
 // region) that a scene holds, no crowd and no stall's vendor (a side
 // character in its default dialogue: its talk choice is on our body) is
