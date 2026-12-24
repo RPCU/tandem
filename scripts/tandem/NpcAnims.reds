@@ -269,6 +269,8 @@ public class TandemNpcAnimProxy {
   // not played yet: several in one tick each play (research §13.218).
   public let aiEvents: array<CName>;
   public let aiSeqs: array<Int32>;
+  // The guns its hand put away (TandemWeapons.Shed).
+  public let putAway: array<ItemID>;
 }
 
 // A workspot played on a body tandem moves (an NPC proxy, a player's
@@ -1470,6 +1472,10 @@ public class TandemNpcAnims {
     let want = proxy.anim.weapon;
     let have = TandemWeapons.Held(body, t"AttachmentSlots.WeaponRight");
     if NotEquals(want, have) {
+      // As a puppet's at each change (System.reds Rearm): Hold gives a new
+      // item, and an owner that draws and puts away for long left one each.
+      let left = TandemWeapons.Held(body, t"AttachmentSlots.WeaponLeft");
+      proxy.putAway = TandemWeapons.Shed(body, proxy.putAway, want, left, true);
       TandemWeapons.Hold(body, t"AttachmentSlots.WeaponRight", want);
     }
   }
