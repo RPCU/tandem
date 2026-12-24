@@ -163,7 +163,7 @@ game=tools/game.sh
 host=${GAME_HOST:-anya}
 # Which game: instance, dir, port, cache (the local folder of its mock
 # players' logs), scoped (stop only its own mock players).
-instance='' dir='' port='' cache='' scoped='' run_log=''
+instance='' dir='' port='' cache='' scoped='' run_log='' cmd_fn=''
 where=$($game where) || exit 2
 eval "$where"
 export GAME_DIR=$dir TANDEM_PEER_OF=$instance
@@ -658,21 +658,35 @@ peer2() {
 # instance's, tools/instance.sh port), which the mock player's arguments
 # already follow: the game's lines and commands too.
 game_port=$port
+# since | picked "coop pick …": the last such pick did something: the menu
+# closed, or went to another page than the one it was taken on.
+picked() {
+  awk -v want="] command: $1" '
+    index($0, want) { taken = 1; done = 0; on = page; next }
+    /coop: main menu closed/ { if (taken) done = 1 }
+    match($0, /main menu page [a-z]+:/) { page = substr($0, RSTART + 15, RLENGTH - 16); if (taken && page != on) done = 1 }
+    END { exit !(taken && done) }'
+}
 cmd() {
   local text="$*"
   text=${text//27450/$game_port}
   $game cmd "$text" >/dev/null && return 0
   # On the main menu (menu_up), 2.51 closes the menu for its title screen
   # a moment after it first shows, its page kept (Coop.reds OnUninitialize,
-  # "coop: main menu closed"; coop-arrive-load 2026-12-16): the command is
-  # taken back, the menu brought up again (its page restored), and, once it
-  # has read its saves again (a pick taken while it reads them loads
-  # nothing: coop-campaign-open), sent again.
+  # "coop: main menu closed"; coop-arrive-load 2026-12-16): the menu is
+  # brought up again (its page restored). The command waits in the plugin,
+  # first in, first out: it has run by the time menu_up's own is taken. Sent
+  # again only for a pick that did nothing (one taken while the menu reads
+  # its saves loads nothing: coop-campaign-open), once they are read: a
+  # second one would pick on the page the first one opened.
   if [ -n "$on_menu" ]; then
-    note "the title screen came back over the main menu: the command again after a Space"
-    remote "rm -f '$dir/red4ext/plugins/tandem/tandem.cmd'"
+    note "the title screen came back over the main menu: the command waits for it, after a Space"
     menu_up
+    case $text in 'coop pick '*) ;; *) return 0 ;; esac
     pause 3 # settle: the menu's saves read again
+    synced
+    if since | picked "$text"; then return 0; fi
+    note "the pick did nothing (the menu was reading its saves): once more"
     $game cmd "$text" >/dev/null && return 0
   fi
   fail "command not taken: $text"
@@ -1129,10 +1143,15 @@ answer_choices() {
 # only while a command is not taken (Space on the menu itself would pick).
 on_menu=''
 menu_up() {
-  local i f="$dir/red4ext/plugins/tandem/tandem.cmd"
+  local i
+  # 2.51 opens a first main menu under the loading screen and closes it for
+  # its title screen 3 to 4.5 s later (ten starts of ten, 2026-12-24): a
+  # command taken by that one was lost with it (coop-menu-walk). Waited for,
+  # 10 s at most (Load Begone shows no title screen).
+  [ -n "$on_menu" ] || await 'coop: main menu closed' 10 >/dev/null || true
   on_menu=1
   for i in 1 2 3 4 5 6; do
-    printf 'coop status\n' | remote "cat > '$f.new' && mv -f '$f.new' '$f'; for i in \$(seq 1 100); do [ -e '$f' ] || exit 0; sleep 0.05; done; exit 1" && return 0
+    echo 'coop status' | remote "$cmd_fn cd '$dir' && tandem_cmd 100" && return 0
     note "the title screen holds the main menu: Space ($i)"
     $game key 57 >/dev/null 2>&1 || true
     sleep 3
