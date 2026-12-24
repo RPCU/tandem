@@ -103,6 +103,8 @@ public abstract class TandemOutfit {
 
   // From the clothes `worn` to `items`: what stays is left on. Taken off and
   // put on again in one go it would be the same copy, still leaving its slot.
+  // But one that shares its slot with a garment that goes (a clothing mod's)
+  // is put on again: the slot shows one, and it was emptied.
   public static func Change(puppet: ref<GameObject>, worn: array<TweakDBID>, items: array<TweakDBID>) -> Void {
     let off: array<TweakDBID>;
     let on: array<TweakDBID>;
@@ -112,7 +114,12 @@ public abstract class TandemOutfit {
       }
     }
     for record in items {
-      if !ArrayContains(worn, record) {
+      let again = !ArrayContains(worn, record);
+      let slot = TandemOutfit.SlotOf(record);
+      for gone in off {
+        again = again || TDBID.IsValid(slot) && TandemOutfit.SlotOf(gone) == slot;
+      }
+      if again {
         ArrayPush(on, record);
       }
     }
