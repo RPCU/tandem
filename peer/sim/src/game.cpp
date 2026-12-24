@@ -117,7 +117,9 @@ bool Game::Start(std::string &error) {
 bool Game::Connect(std::string &error) {
   // What this game has installed (compat.hpp compares) and its other mods,
   // a few of a common pool by seed, said as hashes and named when asked.
-  Identity identity{m_options.name, p::Body::Female};
+  // (The body its look has: said female whatever it wore, the game put a
+  // man's head and hands on a woman's body, soak-guest, 2026-12-22.)
+  Identity identity{m_options.name, m_options.look.body};
   Random install(m_options.seed * 131 + 17);
   identity.install = {.build = "0.0.0+sim",
                       .game = "3.0.88.65183",
@@ -2409,13 +2411,14 @@ int SimMain(std::string_view command, const std::vector<std::string_view> &args)
   // The clothes by persona, not by seed: the same V at every rejoin
   // (tools/play-session.sh counts its runs in --seed).
   options.look = RandomLook(worn, static_cast<unsigned>(CName(options.persona)),
-                            LoadLookKeys(keysFile), {}, &picked);
+                            LookKeysOf(lookKeys, worn), {}, &picked);
   if (options.look.look.empty())
     Log("sim: look: {} body, no keys in {} (the game shows a stand-in body):{}",
         worn == proto::Body::Male ? "male" : "female", keysFile.string(), picked);
   else
     Log("sim: look: {} body, {} keys from {}:{}", worn == proto::Body::Male ? "male" : "female",
-        options.look.look.size(), keysFile.string(), picked);
+        options.look.look.size(),
+        LoadLookKeys(keysFile).empty() ? "the game's own creator" : keysFile.string(), picked);
   Coverage coverage;
   options.log = [](const std::string &line) { Log("{}", line); };
   if (!traceFile.empty())

@@ -94,7 +94,9 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   (`puppets::DressStep`; then shown as it is, `clothes late`), and shown at
   once when seated, down, hit or firing. The mock
   player's random look wears a real V body: the keys of every look it hears
-  are kept per body (`~/.cache/tandem/looks/{female,male}.keys`,
+  are kept per body, and one never heard is the creator's own
+  ([`testing.md`](testing.md), "A mock's body";
+  `~/.cache/tandem/looks/{female,male}.keys`,
   `--look-keys DIR`). Hiding hides every mesh of the body and of its item
   entities together, after the reason's delay; no fade is drawn (the call
   taken for one is the animation system's forced visibility: research
@@ -281,7 +283,8 @@ body's own list of components, named as its own are. The puppet's own arms
    apart, looked at again each second, and on again as soon as those are not
    seen or the hand holds something else (`TandemArms.Drive`,
    `puppets::ArmsStep`); no hands of the item's in 5 s: its own stay
-   (fallback `arms look`). Until 2026-12-24 the item's were switched off with
+   (fallback `arms look`). The item is told it is out
+   (`TandemArms.Unfold`), which unfolds the mantis blades (not yet run). Until 2026-12-24 the item's were switched off with
    its own: empty sleeves (`pair-arms`, 10:27). Photo mode takes V's holstered
    arms off the same way, once the cyberware's show
    (`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`). Lines:
@@ -293,7 +296,8 @@ body's own list of components, named as its own are. The puppet's own arms
    of each arm, drawn and put away, before any fight; a line missing is judged
    once every arm has its pictures. The launcher is drawn only while its button
    is held (`launcher.pilot`). What shows is counted, not what we switched:
-   drawn, the item's hands and none of its own; put away, its own alone.
+   drawn, the item's hands and none of its own, the blades moved out of the
+   forearms; put away, its own alone.
 
 ## Open problems
 

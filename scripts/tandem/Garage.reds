@@ -206,6 +206,11 @@ public class TandemGarage {
       }
     } else if Equals(command, "garage armed") || StrBeginsWith(command, "garage bike") {
       this.ChooseArmed(system, player, StrBeginsWith(command, "garage bike"), StringToName(StrAfterFirst(command, "garage bike ")));
+    } else if Equals(command, "garage lent saved") {
+      // (test) saving allowed with the lent vehicle: for a scenario that puts
+      // the instance's saves back itself (pair-pillion-save).
+      TandemNative.Log(s"garage: saves may hold \(TDBID.IsValid(this.m_lent) ? s"the lent \(TandemNames.Of(this.m_lent))" : "everything: nothing is lent")");
+      this.m_lent = TDBID.None();
     } else if Equals(command, "garage dismiss") {
       // (test) our summoned car sent away, as the garage does when another
       // is called: a summon after it is a real one (garage-summon-host).

@@ -1483,7 +1483,11 @@ public class TandemNpcs {
 
   private func Suppress(npc: ref<ScriptedPuppet>) -> Void {
     let id = npc.GetEntityID();
-    if ArrayContains(this.m_hiddenIds, id) {
+    // (Nor a proxy of ours on its way out, no longer in our lists: hidden for
+    // good, its scene lets it go at once, and its deletion waited 2 s for a
+    // leave nothing gives any more: `body deleted late`, pair-armed-leave,
+    // 2026-12-24.)
+    if ArrayContains(this.m_hiddenIds, id) || TandemWheels.BodyLeaving(id) {
       return;
     }
     // A vendor's shop stays its own V's (Vendors.reds): what it goes by is

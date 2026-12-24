@@ -245,6 +245,8 @@ public class TandemVmTestLeftovers {
     TandemVmAssert(npcs.IsProxyEntity(npc.GetEntityID()), "ours still, on its way out");
     TandemVmAssert(npcs.VmLooksLikeAProxy(npc), "the share round reads the same");
     TandemVmEqualInt(npcs.VmUnlistedWith(npc, 110.0), 0, "so does the walk");
+    npcs.VmSuppress(npc);
+    TandemVmEqualInt(npcs.VmHeldBack(), 0, "not held back as one of our world: it goes");
     let hiding = new TandemHiding();
     let game = npc.GetGame();
     hiding.Tick(game, 1.0);
@@ -346,6 +348,16 @@ public class VmAskedStats extends StatsSystem {
 public func VmLooksLikeAProxy(npc: ref<NPCPuppet>) -> Bool {
   this.LookUp([npc]);
   return this.m_lookProxy[0];
+}
+
+@addMethod(TandemNpcs)
+public func VmSuppress(npc: ref<NPCPuppet>) -> Void {
+  this.Suppress(npc);
+}
+
+@addMethod(TandemNpcs)
+public func VmHeldBack() -> Int32 {
+  return ArraySize(this.m_hiddenIds);
 }
 
 // How many the once-a-second walk finds with this one attached.

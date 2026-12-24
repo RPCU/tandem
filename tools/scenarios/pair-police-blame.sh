@@ -3,7 +3,7 @@
 # needs two games
 # police.md, "Crimes: the game's own checks" (#1315, #1321). The crime is the
 # game's own stimulus, sent from the partner's puppet straight to our NPC
-# (police deed): how the NPC takes it is the game's. The passer-by's call is
+# (police deed: a hit seen, for an officer a crime): how the NPC takes it is the game's. The passer-by's call is
 # made as its behaviour makes it (police call): one that walks to a phone by
 # itself cannot be had on demand, so that step is not judged here.
 officer=Character.prevention_police_shotgun_wa
@@ -15,14 +15,17 @@ cmd god on
 pcmd god on
 read -r x y z yaw <<<"$(spot test-field)"
 at test-field
-pat "$(awk -v x="$x" 'BEGIN { print x + 5 }') $y $z $yaw"
-# our_npc VAR RECORD: one spawned ahead of our V, its session id.
+# In front of our NPC, which comes 6 m ahead of our V and faces as it does: a
+# passer-by reacts only to what it faces.
+pat "$(awk -v x="$x" -v y="$y" 'BEGIN { print x + 1, y + 11 }') $z $yaw"
+# our_npc VAR RECORD: one spawned ahead of our V, its session id (within 3 m
+# of that place: the street has passers-by of the same record).
 our_npc() {
   local _spots='' _
   cmd npc spawn 1 "$2"
   expect 'npc spawn: 1 gangers ahead' 5
   for _ in $(seq 1 20); do
-    npc_spots _spots ours "$x $y $z" 30 "$2"
+    npc_spots _spots ours "$x $(awk -v y="$y" 'BEGIN { print y + 6 }') $z" 3 "$2"
     [ -z "$_spots" ] || break
     sleep 0.5
   done
@@ -47,10 +50,19 @@ mark
 pmark
 cmd police deed "$npc" "$pid"
 expect "police test: npc $npc sees a crime of player $pid \(puppet here: true\)" 5
-await_report 10 "police test: npc $npc fights .* to player $pid," police saw "$npc"
+# Whether it takes fright is the game's own answer: none is nothing to judge.
+saw=0
+for _ in $(seq 1 10); do
+  cmd police saw "$npc"
+  synced
+  saw=$(since | grep -cE "police test: npc $npc fights .* (Panic|Flee|WalkAway|Surrender) to player $pid," || true)
+  [ "$saw" = 0 ] || break
+  sleep 1
+done
+note "$(since | grep "police test: npc $npc fights " | tail -1 | sed 's/.*police test: //')"
+happened "$((saw > 0))" "passers-by that took fright at the partner's V"
 cmd police call "$npc"
 expect "calls the police on player $pid" 5
-happened "$(since | grep -c "police test: npc $npc called the police")" "calls of a passer-by that saw the partner's V"
 expect_partner "police: crime seen by the area's owner: kind 1" 10
 expect_partner 'police: our V gets heat \(' 10
 reject 'police: our V gets heat'

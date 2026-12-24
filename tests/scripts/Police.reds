@@ -167,6 +167,82 @@ public class TandemVmTestPolice {
     TandemVmEqualInt(TandemVmGetInt("crimes"), 0, "nobody told");
   }
 
+  // It calls once its fright is over: its last fright names the doer, never
+  // an older one, a bump, or one of long ago.
+  public static func TestAWitnessWhoseFrightIsOver() -> Void {
+    let player: ref<GameObject>;
+    let partner: ref<GameObject>;
+    let police = TandemVmTestPolice.WitnessGame(player, partner);
+    let stranger = VmScene.Npc(9504ul, t"Character.Test", new Vector4(4.0, 0.0, 0.0, 1.0));
+    TandemVmAssert(police.Witnessed(TandemVmTestPolice.Frightened(partner, gamedataOutput.Bump)), "a bump: not our V's");
+    let other = TandemVmTestPolice.Frightened(partner, gamedataOutput.Flee);
+    other.vmReactions.VmTestReacted(TandemVmTestPolice.Reaction(stranger, gamedataOutput.Flee));
+    TandemVmAssert(police.Witnessed(other), "its last fright was at an NPC");
+    TandemVmEqualInt(TandemVmGetInt("crimes"), 0, "neither is the partner's");
+    let saw = TandemVmTestPolice.Frightened(partner, gamedataOutput.Panic);
+    saw.vmReactions.VmTestReacted(TandemVmTestPolice.Reaction(player, gamedataOutput.CallPolice));
+    let long = TandemVmTestPolice.Frightened(partner, gamedataOutput.Panic);
+    TandemVmSetTime(120.0);
+    TandemVmAssert(police.Witnessed(saw), "not our V's");
+    TandemVmEqualInt(TandemVmGetInt("crimeOf"), 2, "the partner's game is told");
+    TandemVmAssert(!police.Witnessed(TandemVmTestPolice.Frightened(player, gamedataOutput.Panic)), "a fright at our V: ours");
+    TandemVmSetTime(131.0);
+    TandemVmAssert(police.Witnessed(long), "31 s on: nobody's");
+    TandemVmEqualInt(TandemVmGetInt("crimes"), 1, "told once in all");
+  }
+
+  // A fright at a car, its driver gone since: the game names our V where it
+  // knows nobody, and our V did something just now. Nobody's star.
+  public static func TestAFrightAtACarNamesNobody() -> Void {
+    let player: ref<GameObject>;
+    let partner: ref<GameObject>;
+    let police = TandemVmTestPolice.WitnessGame(player, partner);
+    let car = VmScene.Car(9505ul, t"Vehicle.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let reaction = TandemVmTestPolice.Reaction(car, gamedataOutput.Panic);
+    let attack: stimInvestigateData;
+    attack.attackInstigator = player;
+    reaction.stimInvestigateData = attack;
+    let witness = VmWitness.New(null, null);
+    witness.vmReactions = new ReactionManagerComponent();
+    witness.vmReactions.VmTestReacted(reaction);
+    (TandemVmGet("system:PreventionSystem") as PreventionSystem).TandemOwnAct();
+    TandemVmAssert(police.Witnessed(witness), "not our V's");
+    TandemVmEqualInt(TandemVmGetInt("crimes"), 0, "nobody told");
+  }
+
+  // Its call still running once the mark kept for it is over: the call names
+  // our V, its last fright the partner.
+  public static func TestACallerSlowOnItsWay() -> Void {
+    let player: ref<GameObject>;
+    let partner: ref<GameObject>;
+    let police = TandemVmTestPolice.WitnessGame(player, partner);
+    let caller = TandemVmTestPolice.Frightened(partner, gamedataOutput.Flee);
+    let call = TandemVmTestPolice.Reaction(player, gamedataOutput.CallPolice);
+    TandemPolice.KeepSaw(caller, TandemPolice.SeenBy(caller), call, null);
+    caller.vmReactions.VmTestRuns(call);
+    TandemVmSetTime(125.0);
+    TandemVmAssert(police.Witnessed(caller), "25 s on: not our V's");
+    TandemVmEqualInt(TandemVmGetInt("crimeOf"), 2, "the partner's game is told");
+    TandemVmSetTime(140.0);
+    TandemVmAssert(police.Witnessed(caller), "40 s on: nobody's, not our V's");
+    TandemVmEqualInt(TandemVmGetInt("crimes"), 1, "told once in all");
+  }
+
+  private static func Reaction(source: ref<GameObject>, behaviour: gamedataOutput) -> ref<AIReactionData> {
+    let reaction = new AIReactionData();
+    reaction.reactionBehaviorName = behaviour;
+    reaction.stimTarget = source;
+    return reaction;
+  }
+
+  // One that reacted so, its reaction gone.
+  private static func Frightened(source: ref<GameObject>, behaviour: gamedataOutput) -> ref<VmWitness> {
+    let witness = VmWitness.New(null, null);
+    witness.vmReactions = new ReactionManagerComponent();
+    witness.vmReactions.VmTestReacted(TandemVmTestPolice.Reaction(source, behaviour));
+    return witness;
+  }
+
   // A crowd's caller is handed the local V as the one it saw: what it
   // reacted to before is what counts.
   public static func TestACrowdsCallerNamesWhomItSaw() -> Void {
@@ -404,6 +480,11 @@ public func VmTestWitness() -> Void {
 public func VmTestIn(you: Uint32) -> Void {
   this.m_game = GetGameInstance();
   this.m_you = you;
+}
+
+@addMethod(ReactionManagerComponent)
+public func VmTestRuns(reaction: ref<AIReactionData>) -> Void {
+  this.m_activeReaction = reaction;
 }
 
 @addMethod(ReactionManagerComponent)

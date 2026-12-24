@@ -72,6 +72,13 @@ public abstract class TandemPillionTest {
     TandemNative.Log("vehicle pillion gone: no partner on a bike");
   }
 
+  // Which of our own systems refuse a save now: the game names them all
+  // "Script" (a trade's and a homecoming's named locks are not asked here).
+  public static func OurLocks(system: ref<TandemSystem>) -> String {
+    let story = TandemStorySystem.Get(system.GetGameInstance());
+    return s"pilot or a test game \(TandemPilotNative.SavesLocked()), session \(system.IsSavingLocked()), story or a lent vehicle \(IsDefined(story) && story.IsSavingLocked())";
+  }
+
   // Beside our V, as any bike of the world.
   private static func Spawn(system: ref<TandemSystem>, player: ref<PlayerPuppet>, record: String, streams: Bool) -> Void {
     let at = player.GetWorldPosition();

@@ -498,9 +498,9 @@ game:
   `task sim -- …`): one simulated game against the real one. Its V wears a
   real V's body, the keys `tandem-peer` saved from a look heard
   (`~/.cache/tandem/looks/<body>.keys`, `tandem/sim/looks.hpp`; the body:
-  `--body`, else male when `male.keys` is saved, else female), in random
-  clothes of its persona (the same at every rejoin); without keys it logs
-  `sim: look: … no keys` and the game puts a stand-in body on it. It logs its
+  `--body`, else male when `male.keys` is saved, else female; without the
+  file, the look the game's creator starts that body with), in random
+  clothes of its persona (the same at every rejoin). It logs its
   goals, the session, the referee's findings and its own checks, and at the
   end the coverage report and `sim summary: … N violation(s)`; it exits 1 on
   a violation or a failed check.

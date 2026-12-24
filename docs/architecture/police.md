@@ -82,6 +82,11 @@ not players. So:
   "combat started" counts only when our V did something in the last 10 s (its
   own hit, or a `Crime` from the owner: `PreventionSystem.TandemCopysOwn`), a
   copy's call to the police never (`CallPolice`): its own game makes it.
+- **A witness whose fright is over when it calls** (`TandemPolice.LastFear`):
+  the V its last reaction was at, if that was a fright begun in the last
+  30 s, and not at a car (its driver then is not known now); else nobody. The
+  same for a call still running once `KeepSaw`'s mark is over. A passer-by takes fright at a hit, a shot, a car taken;
+  at `CrimeWitness` it only looks (no fear tag, game data 2.51).
 - **An officer that turns on a partner's V nobody hit** gives that V the star
   single player gives. The game that runs the officer tells, when the officer
   answers a deed of that V's: at once, for a stimulus vanilla lets an officer

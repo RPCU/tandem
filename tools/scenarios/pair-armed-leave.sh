@@ -30,9 +30,15 @@ for round in $(seq 1 "$rounds"); do
   expect_partner "shots: npc [0-9]+.s shot at us fired from its proxy" 45
   pmark
   pat niwaki-plaza
-  expect_partner 'bodies: [0-9]+ of ours deleted so far, .* 0 waiting' 30
+  # (The count alone: the street's bodies come and go all the time, "0
+  # waiting" may never be said.)
+  start=$SECONDS
   now=$(deleted)
-  [ "$now" -gt "$gone" ] || fail "round $round: no copy was deleted as the partner left ($gone, then $now)"
+  while [ "${now:-0}" -le "$gone" ] && ((SECONDS - start < 30)); do
+    pause 1
+    now=$(deleted)
+  done
+  [ "${now:-0}" -gt "$gone" ] || fail "round $round: no copy was deleted as the partner left ($gone, then ${now:-none})"
   gone=$now
   note "round $round: $(psince | grep -oE 'bodies: .*' | tail -1)"
   pat "$near"
@@ -52,32 +58,41 @@ expect 'bodies: [0-9]+ out of sight while it waits' 5
 expect_partner 'bodies: [0-9]+ out of sight while it waits' 8
 pause 1 # settle: each of them hidden, the frame after drawn
 shotpair pair-armed-leave-wait
+# Those hidden by now are the ones judged: the street goes on giving others.
+hidden_of() { grep -oE 'bodies: [0-9]+ out of sight while it waits' <<<"$1" | grep -oE '[0-9]+' | sort -u; }
+ours=$(hidden_of "$(since)")
+theirs=$(hidden_of "$(psince)")
 # None fires on from where nobody is seen: the last shots at the partner's V
 # were on their way a second ago.
 fired() { psince | grep -cE "shots: npc [0-9]+.s shot at us fired from its proxy" || true; }
 fired_before=$(fired)
-expect 'bodies: [0-9]+ of ours deleted so far, .* 0 waiting' 30
-expect_partner 'bodies: [0-9]+ of ours deleted so far, .* 0 waiting' 30
-note "ours: $(since | grep -oE 'bodies: [0-9]+ of ours deleted.*' | tail -1)"
-[ "$(fired)" = "$fired_before" ] || fail "a body that waits fires on: $(($(fired) - fired_before)) shot(s) at the partner's V after it was hidden"
-note "shots of waiting bodies dropped: $(since | grep -c 'fires on its way out' || true) in our game, $(psince | grep -c 'fires on its way out' || true) in the partner's"
-pause 1 # settle: the ticks after the last deletion say each body gone
-# hidden_all NAME LOG: every body hidden went.
-hidden_all() {
-  local hid gone_after
-  hid=$(grep -cE 'bodies: [0-9]+ out of sight while it waits' <<<"$2" || true)
-  gone_after=$(grep -cE 'bodies: [0-9]+ gone, out of sight for' <<<"$2" || true)
-  [ "$hid" -gt 0 ] || fail "$1: no body was hidden while it waited"
-  [ "$gone_after" = "$hid" ] || fail "$1: $hid bodies hidden, $gone_after gone"
-  note "$1: $hid bodies hidden while they waited, all gone"
-  hidden=$((hidden + hid))
-}
+# all_gone NAME LOG-FUNCTION IDS: each of these bodies gone, within the hold
+# and what a scene may take (30 s in all).
 hidden=0
-hidden_all "our game" "$(since)"
-hidden_all "the partner's game" "$(psince)"
-happened "$hidden" 'armed bodies waiting to be deleted, on both games'
+all_gone() {
+  local id left start=$SECONDS
+  [ -n "$3" ] || fail "$1: no body was hidden while it waited"
+  while :; do
+    left=''
+    for id in $3; do
+      "$2" | has -E "bodies: $id gone, out of sight for" || left+=" $id"
+    done
+    [ -n "$left" ] || break
+    ((SECONDS - start < 30)) || fail "$1: hidden and not gone after 30 s:$left"
+    pause 1
+  done
+  hidden=$((hidden + $(wc -w <<<"$3")))
+  note "$1: $(wc -w <<<"$3") bodies hidden while they waited (the scenario's hold, 8 s), all gone"
+}
+all_gone "our game" since "$ours"
+all_gone "the partner's game" psince "$theirs"
 cmd npc bodies hold 0
 pcmd npc bodies hold 0
+note "ours: $(since | grep -oE 'bodies: [0-9]+ of ours deleted.*' | tail -1)"
+note "the partner's: $(psince | grep -oE 'bodies: [0-9]+ of ours deleted.*' | tail -1)"
+[ "$(fired)" = "$fired_before" ] || fail "a body that waits fires on: $(($(fired) - fired_before)) shot(s) at the partner's V after it was hidden"
+note "shots of waiting bodies dropped: $(since | grep -c 'fires on its way out' || true) in our game, $(psince | grep -c 'fires on its way out' || true) in the partner's"
+happened "$hidden" 'armed bodies waiting to be deleted, on both games'
 # None left standing: no body of a ganger in either game's list.
 mark
 pmark

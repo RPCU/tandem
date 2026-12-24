@@ -43,14 +43,17 @@ verified in game gets a scenario. Which feature each one guards, its last
 in-game result and the regression set: [coverage.md](coverage.md)
 (`task coverage:check`).
 
-**A mock's body** (`tools/game.sh peer`, `body_with_keys`): a V body
-whose keys are not saved (`~/.cache/tandem/looks/BODY.keys`, written by
-`tandem-peer` from a real V's look it hears) sends a look of 0 body keys,
-and the game builds the puppet again as a stand-in, losing what comes
-meanwhile (puppet-attitude, presence-charge, b29: no female V was ever
-heard). The mock then plays the other body when its keys are saved, and
-says so (`harness: no female.keys …`), as `sim`'s default. A session
-with a female V saves `female.keys` for good.
+**A mock's body** (`--body female|male`, `tandem/sim/looks.hpp`): the
+whole look of a V of that body, never the other's. Its keys are a real V's
+of that body when `tandem-peer` heard one (`~/.cache/tandem/looks/BODY.keys`,
+written then), else the ones the game's own character creator starts a V
+with (`sim::StockLook`; how they were read: research `appearance.md`
+§13.497). A `--look-keys DIR` without them asks for none: the game builds
+the puppet again as a stand-in, losing what comes meanwhile
+(puppet-attitude, presence-charge, b29). Until 2026-12-24 a `--body female`
+was played as the man's V: no female V was ever heard here. To see both
+bodies through standing, walking, crouching, a weapon, a seat and a fall:
+`partner-woman` (`--mode show`).
 
 **The stall report** (`plugin/src/stall.hpp`): the watchdog's line comes
 from the net thread, so a hang that stops it too (the whole plugin stuck:

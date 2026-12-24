@@ -5,8 +5,7 @@
 ensure host friendly_fire=on
 # The stand-in body (Character.TandemStandInWa, Panam's NPC body): it has a
 # DismembermentComponent, so the event and the explosion reach our wraps. A
-# real V body has none (the male one, the mock's when only male.keys is
-# saved, said neither, b32), so the mock's look keys come from an empty
+# real V body has none (the man's said neither, b32), so the mock's look keys come from an empty
 # folder: no body keys, a stand-in (testing.md, "A mock's body").
 nolooks=$cache/no-looks
 rm -rf "$nolooks" && mkdir -p "$nolooks"

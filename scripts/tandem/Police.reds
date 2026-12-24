@@ -249,7 +249,8 @@ public class TandemPolice {
     if Equals(words[1], "deed") {
       let player = ArraySize(words) > 3 ? StringToInt(words[3]) : 0;
       let doer = system.PuppetOf(Cast<Uint32>(player));
-      StimBroadcasterComponent.SendStimDirectly(doer, gamedataStimType.CrimeWitness, body);
+      // (A passer-by only glances at CrimeWitness, which has no fear tag.)
+      StimBroadcasterComponent.SendStimDirectly(doer, body.IsPrevention() ? gamedataStimType.CrimeWitness : gamedataStimType.CombatHit, body);
       TandemNative.Log(s"police test: npc \(npc) sees a crime of player \(player) (puppet here: \(IsDefined(doer)))");
     } else if Equals(words[1], "call") {
       let elsewhere = this.Witnessed(body);
@@ -1914,8 +1915,37 @@ public class TandemPolice {
     if !IsDefined(reactions) {
       return null;
     }
-    let doer = TandemPolice.InReaction(npc.GetGame(), reactions.GetActiveReactionData());
-    return IsDefined(doer) ? doer : TandemPolice.InReaction(npc.GetGame(), reactions.GetDesiredReactionData());
+    let active = reactions.GetActiveReactionData();
+    let desired = reactions.GetDesiredReactionData();
+    // (Its own call running names the local V, whoever it saw: the mark kept
+    // for it, KeepSaw, is over after 20 s.)
+    if (!IsDefined(active) && !IsDefined(desired)) || TandemPolice.CallBegun(active) || TandemPolice.CallBegun(desired) {
+      return TandemPolice.LastFear(npc.GetGame(), reactions.GetReactionCache());
+    }
+    let doer = TandemPolice.InReaction(npc.GetGame(), active);
+    return IsDefined(doer) ? doer : TandemPolice.InReaction(npc.GetGame(), desired);
+  }
+
+  // A passer-by calls once its fright is over, its reaction gone: the V its
+  // last one was at, if that was a fright begun in the last 30 s. The last
+  // alone: an older one is another crime's. A fright at a car names nobody:
+  // who drove it then is not known now. (Its own call is no reaction to
+  // anyone: the game hands it the local V.)
+  private static func LastFear(game: GameInstance, past: array<ref<AIReactionData>>) -> ref<GameObject> {
+    let i = ArraySize(past) - 1;
+    while i >= 0 && IsDefined(past[i]) && Equals(past[i].reactionBehaviorName, gamedataOutput.CallPolice) {
+      i -= 1;
+    }
+    if i < 0 || !IsDefined(past[i]) || !TandemPolice.IsFright(past[i].reactionBehaviorName) || IsDefined(past[i].stimTarget as VehicleObject) {
+      return null;
+    }
+    let kept = TweakDBInterface.GetFloat(t"AIGeneralSettings.recentReactionValidTimeStamp", 120.0);
+    let left = past[i].recentReactionTimeStamp - EngineTime.ToFloat(GameInstance.GetSimTime(game));
+    return left > kept - 30.0 ? TandemPolice.InReaction(game, past[i]) : null;
+  }
+
+  private static func IsFright(behaviour: gamedataOutput) -> Bool {
+    return Equals(behaviour, gamedataOutput.Panic) || Equals(behaviour, gamedataOutput.Flee) || Equals(behaviour, gamedataOutput.WalkAway) || Equals(behaviour, gamedataOutput.Surrender);
   }
 
   private static func InReaction(game: GameInstance, data: ref<AIReactionData>) -> ref<GameObject> {
