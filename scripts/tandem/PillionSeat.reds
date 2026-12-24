@@ -236,8 +236,11 @@ public abstract class TandemPillion {
     TandemNative.Log(s"vehicle pillion save: asked \(asked), saving refused \(locked) (\(ArraySize(locks)) locks), our V behind a rider \(TandemPillion.Behind(game, GetPlayer(game)))");
   }
 
-  // A session starts: the switch off is the player's own choice, said.
-  public static func SessionStarts() -> Void {
+  // A session starts: the switch off is the player's own choice, said. Also
+  // at a save loaded inside one, whose old world's end never ran (session.md):
+  // our V's hold there is let go here, with the body it was on.
+  public static func SessionStarts(system: ref<TandemSystem>) -> Void {
+    TandemPillion.Forget(system);
     if Equals(TandemNative.Setting("pillion"), "off") {
       TandemDegraded.Chosen("bike seat", "tandem.ini pillion = off");
     }

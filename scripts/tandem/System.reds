@@ -608,7 +608,7 @@ public class TandemSystem extends ScriptableSystem {
     ArrayClear(this.m_refusedDrivers);
     this.m_bodies = new TandemBodies();
     this.m_bodies.Start(this.GetGameInstance());
-    TandemPillion.SessionStarts();
+    TandemPillion.SessionStarts(this);
     this.m_world = new TandemWorld();
     this.m_world.Start(this.GetGameInstance());
     this.m_pause = new TandemPause();
