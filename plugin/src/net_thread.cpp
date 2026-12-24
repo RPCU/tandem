@@ -447,7 +447,8 @@ struct NetThread::Impl {
                             .tellsMods = true,
                             .expansion = runtime.Expansion() != compat::Expansion::Disabled &&
                                          runtime.Expansion() != compat::Expansion::Missing,
-                            .settlesTrades = true};
+                            .settlesTrades = true,
+                            .seat = runtime.SeatToken()};
     ModRecords::Get().Ended();
     runtime.ClearDifferences();
     report::SessionSummary summary{
@@ -1056,7 +1057,8 @@ struct NetThread::Impl {
                                          .name = a.name,
                                          .item = a.item,
                                          .amount = a.amount,
-                                         .direction = a.direction});
+                                         .direction = a.direction,
+                                         .atUs = runtime.DealtHereUs(a.timeUs)});
               } else if constexpr (std::is_same_v<E, events::NpcActionAnswered>) {
                 const auto &r = e.reply;
                 runtime.PushActionEvent({.kind = ActionEvent::Kind::Reply,
@@ -1082,7 +1084,8 @@ struct NetThread::Impl {
                                        .player = e.hack.player,
                                        .action = e.hack.action,
                                        .flags = e.hack.flags,
-                                       .seconds = static_cast<float>(e.hack.uploadMs) / 1000.f});
+                                       .seconds = static_cast<float>(e.hack.uploadMs) / 1000.f,
+                                       .atUs = runtime.DealtHereUs(e.hack.timeUs)});
               } else if constexpr (std::is_same_v<E, events::HostNpcHackState>) {
                 runtime.PushHackEvent({.kind = HackEvent::Kind::State,
                                        .npc = e.state.npc,
@@ -1102,7 +1105,8 @@ struct NetThread::Impl {
                                        .npc = e.hack.npc,
                                        .player = e.hack.player,
                                        .action = e.hack.action,
-                                       .flags = e.hack.flags});
+                                       .flags = e.hack.flags,
+                                       .atUs = runtime.DealtHereUs(e.hack.timeUs)});
               } else if constexpr (std::is_same_v<E, events::VehicleHackOn>) {
                 log::Info("player {} hacked the car we drive ({})", e.hack.player,
                           static_cast<int>(e.hack.hack));
@@ -1186,7 +1190,8 @@ struct NetThread::Impl {
                                          .flags = e.hit.flags,
                                          .player = e.hit.player,
                                          .amount = e.hit.damage,
-                                         .vector = e.hit.impulse});
+                                         .vector = e.hit.impulse,
+                                         .atUs = runtime.DealtHereUs(e.hit.timeUs)});
               } else if constexpr (std::is_same_v<E, events::RemoteHeat>) {
                 log::Info("player {}: wanted level {} (state {})", e.heat.player, e.heat.stage,
                           static_cast<int>(e.heat.state));
@@ -1207,7 +1212,8 @@ struct NetThread::Impl {
                                          .c = e.hit.window,
                                          .amount = e.hit.damage,
                                          .position = e.hit.position,
-                                         .vector = e.hit.direction});
+                                         .vector = e.hit.direction,
+                                         .atUs = runtime.DealtHereUs(e.hit.timeUs)});
               } else if constexpr (std::is_same_v<E, events::RemoteVehicleExit>) {
                 log::Info("wheels: player {} left vehicle {:#x} {} (kind {}, flags {})",
                           e.exit.player, e.exit.vehicle,
@@ -1219,7 +1225,8 @@ struct NetThread::Impl {
                                          .vehicle = e.exit.vehicle,
                                          .a = static_cast<std::int32_t>(e.exit.kind),
                                          .b = e.exit.flags,
-                                         .vector = e.exit.velocity});
+                                         .vector = e.exit.velocity,
+                                         .atUs = runtime.DealtHereUs(e.exit.timeUs)});
               } else if constexpr (std::is_same_v<E, events::RemoteVehicleCombat>) {
                 runtime.SetSeatCombat(e.combat);
                 runtime.PushWheelsEvent({.kind = WheelsEvent::Kind::Combat,
@@ -1251,7 +1258,8 @@ struct NetThread::Impl {
                                          .a = e.ram.flags,
                                          .npc = e.ram.npc,
                                          .position = e.ram.position,
-                                         .vector = e.ram.velocity});
+                                         .vector = e.ram.velocity,
+                                         .atUs = runtime.DealtHereUs(e.ram.timeUs)});
               } else if constexpr (std::is_same_v<E, events::ChaseChanged>) {
                 log::Info("wheels: vehicle {:#x} chases player {}", e.chase.vehicle,
                           e.chase.target);
@@ -1269,7 +1277,8 @@ struct NetThread::Impl {
                      .reason = static_cast<std::int32_t>(e.crime.kind),
                      .amount = e.crime.amount,
                      .npc = e.crime.npc,
-                     .attack = e.crime.attackType});
+                     .attack = e.crime.attackType,
+                     .atUs = runtime.DealtHereUs(e.crime.timeUs)});
               } else if constexpr (std::is_same_v<E, events::HostNpcStates>) {
                 runtime.PushNpcStates(e.states, endpoint->You());
               } else if constexpr (std::is_same_v<E, events::HostNpcAwareness>) {

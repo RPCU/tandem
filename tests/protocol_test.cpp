@@ -25,6 +25,7 @@ template <class T> void RoundTrips(const T &value) {
 TEST_CASE("every message survives encoding") {
   RoundTrips(Hello{.name = "V", .gameVersion = "2.50", .body = Body::Male});
   RoundTrips(Hello{.name = "V", .gameVersion = "0.2.0+2fa03ca", .flags = 0});
+  RoundTrips(Hello{.name = "V", .seat = 0xfeedfacecafef00dULL});
   CHECK(Hello{}.flags == kHelloExpansion);
   RoundTrips(Welcome{.you = 2, .host = 1, .hostTimeUs = 123456789});
   RoundTrips(
@@ -288,7 +289,8 @@ TEST_CASE("every message survives encoding") {
                         .damage = 120.f,
                         .flags = kTrafficHitCollision,
                         .position = {1, 2, 3},
-                        .impulse = {4, 5, 6}});
+                        .impulse = {4, 5, 6},
+                        .timeUs = 123'456'789'012ULL});
   RoundTrips(TrafficClaim{.player = 2, .id = 9, .seat = 0xb000b1d029d0cea0ULL});
   RoundTrips(TrafficSet{.ids = {1, 2, 3}});
   RoundTrips(Heat{.player = 2, .revision = 3, .stage = 4, .state = HeatState::Searching});
@@ -299,7 +301,8 @@ TEST_CASE("every message survives encoding") {
                    .amount = 0.3f,
                    .npc = 7,
                    .traffic = 9,
-                   .position = {1, 2, 3}});
+                   .position = {1, 2, 3},
+                   .timeUs = 123'456'789'012ULL});
   CHECK(std::string_view(NameOf(TrafficSpawn{})) == "TrafficSpawn");
   CHECK(std::string_view(NameOf(TrafficSet{})) == "TrafficSet");
   CHECK(std::string_view(NameOf(Heat{})) == "Heat");
@@ -321,12 +324,14 @@ TEST_CASE("every message survives encoding") {
                         .flags = kVehicleHitTyre,
                         .tyre = 3,
                         .position = {1, 2, 3},
-                        .direction = {0, 1, 0}});
+                        .direction = {0, 1, 0},
+                        .timeUs = 123'456'789'012ULL});
   RoundTrips(VehicleExit{.player = 2,
                          .vehicle = PlayerCar(2),
                          .kind = ExitKind::Knocked,
                          .flags = kExitRolling | kExitDriver,
-                         .velocity = {9, 1, 0}});
+                         .velocity = {9, 1, 0},
+                         .timeUs = 123'456'789'012ULL});
   RoundTrips(VehicleCombat{
       .player = 2, .revision = 4, .mode = SeatCombat::Gunner, .vehicle = 1, .weapon = 0x99});
   RoundTrips(MountedFire{
@@ -346,7 +351,8 @@ TEST_CASE("every message survives encoding") {
                     .npc = 7,
                     .velocity = {20, 0, 0},
                     .position = {1, 2, 3},
-                    .flags = kRamKnockdown | kRamLethal});
+                    .flags = kRamKnockdown | kRamLethal,
+                    .timeUs = 123'456'789'012ULL});
   RoundTrips(Chase{.vehicle = MakeTrafficId(1, 4), .target = 2, .flags = kChaseShooting});
   CHECK(std::string_view(NameOf(VehicleDamage{})) == "VehicleDamage");
   CHECK(std::string_view(NameOf(Chase{})) == "Chase");
@@ -368,14 +374,21 @@ TEST_CASE("every message survives encoding") {
     CHECK_FALSE(Decode(Encode(VehicleExit{.kind = static_cast<ExitKind>(9)})).has_value());
     CHECK_FALSE(Decode(Encode(VehicleCombat{.mode = static_cast<SeatCombat>(9)})).has_value());
   }
-  RoundTrips(NpcHack{
-      .player = 2, .npc = 7, .action = 0x1122334455, .uploadMs = 1500, .flags = kUploadTraceable});
+  RoundTrips(NpcHack{.player = 2,
+                     .npc = 7,
+                     .action = 0x1122334455,
+                     .uploadMs = 1500,
+                     .flags = kUploadTraceable,
+                     .timeUs = 123'456'789'012ULL});
   RoundTrips(NpcHackState{
       .npc = 7, .player = 2, .action = 0x1122334455, .step = HackStep::Done, .uploadMs = 1500});
   RoundTrips(NpcStatus{.npc = 7, .player = 1, .effect = 0xAB, .applied = true});
   RoundTrips(NpcStatus{.npc = 7, .player = 0, .effect = 0xAB, .applied = false});
-  RoundTrips(PlayerHack{
-      .player = 2, .npc = 7, .action = 0x99, .flags = kPlayerHackReveal | kPlayerHackDirectional});
+  RoundTrips(PlayerHack{.player = 2,
+                        .npc = 7,
+                        .action = 0x99,
+                        .flags = kPlayerHackReveal | kPlayerHackDirectional,
+                        .timeUs = 123'456'789'012ULL});
   RoundTrips(VehicleHack{.player = 2, .driver = 1, .hack = CarHack::Accelerate, .seconds = 4.5f});
   RoundTrips(VehicleRadio{.player = 2,
                           .revision = 5,
@@ -396,7 +409,8 @@ TEST_CASE("every message survives encoding") {
                        .position = {1, 2, 3},
                        .direction = {0, -1, 0},
                        .attack = 0x1234567890ULL,
-                       .weapon = 0x0abcdef012ULL});
+                       .weapon = 0x0abcdef012ULL,
+                       .timeUs = 123'456'789'012ULL});
   RoundTrips(Regroup{.from = 2,
                      .to = 0,
                      .offer = 4,
@@ -609,7 +623,8 @@ TEST_CASE("takedown messages survive encoding") {
                        .name = 0xfeedULL,
                        .item = 0x2a1bULL,
                        .amount = 0.2f,
-                       .direction = {0, 100, 10}});
+                       .direction = {0, 100, 10},
+                       .timeUs = 123'456'789'012ULL});
   RoundTrips(NpcAction{.npc = 8, .kind = NpcActionKind::Dispose, .item = 0x123456789ULL});
   RoundTrips(NpcActionReply{.npc = 7, .kind = NpcActionKind::Grab, .accepted = true});
   RoundTrips(NpcActionReply{

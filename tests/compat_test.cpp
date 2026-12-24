@@ -453,9 +453,9 @@ TEST_CASE("a Hello of another version is recognised even when its layout is not 
   CHECK_FALSE(proto::PeekHelloVersion(proto::Encode(proto::Welcome{})));
   CHECK_FALSE(proto::PeekHelloVersion(std::span(ours).first(4)));
 
-  // Protocol 6's Hello: the same without the last field (flags).
+  // Protocol 6's Hello: the same without flags and what came after it.
   auto old = proto::Encode(proto::Hello{.version = 6, .name = "Jackie"});
-  old.pop_back();
+  old.resize(old.size() - sizeof(proto::Hello::flags) - sizeof(proto::Hello::seat));
   REQUIRE_FALSE(proto::Decode(old));
   CHECK(proto::PeekHelloVersion(old) == 6);
 

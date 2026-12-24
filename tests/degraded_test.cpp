@@ -169,6 +169,7 @@ TEST_CASE("degraded: a passing look has no notice, and is registered as any othe
   CHECK_FALSE(degraded::Notices("clothes late"));
   CHECK_FALSE(degraded::Notices("arms look"));
   CHECK_FALSE(degraded::Notices("seat stuck"));
+  CHECK_FALSE(degraded::Notices("game key"));
   // What stays lesser is told; so is an id nobody knows.
   CHECK(degraded::Notices("stand-in look"));
   CHECK(degraded::Notices("record substituted"));

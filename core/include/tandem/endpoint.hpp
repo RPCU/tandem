@@ -702,6 +702,10 @@ struct Identity {
   // (kHelloSettles). Else the endpoint answers it as it comes (the mock
   // player and the tests).
   bool settlesTrades{};
+  // This game's seat token (Hello::seat, net::SeatTokenOf): what a return
+  // after a crash or a dropped link is known by, beside the name. 0 (the mock
+  // player's and the tests'): the name alone, among games with none.
+  std::uint64_t seat{};
   // The protocol this game speaks: always this build's, but for the mock
   // player's `--protocol N` (a game of another release: its Hello says N,
   // and as a host it takes only guests of N). With oldHelloLayout its
@@ -1990,7 +1994,8 @@ private:
   std::map<proto::PlayerId, proto::PlayerInfo> m_players;
   // Host: the name each guest asked for (sanitized), which a returning
   // player is matched by; guest: our own as the roster last showed it.
-  std::map<proto::PlayerId, std::string> m_askedNames;
+  std::map<proto::PlayerId, std::string> m_askedNames; // SeatKey
+  static std::string SeatKey(const std::string &asked, std::uint64_t token);
   std::string m_shownName;
 
   // Host: which connection is which player (only after a valid Hello).

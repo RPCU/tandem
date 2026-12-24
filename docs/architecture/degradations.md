@@ -107,7 +107,7 @@ move (chosen); fallbacks: prompt drawn x3` (a warning unless `none`; kept
   next 6 s later (the HUD's line shows one message). A passing look, over
   before its notice would be read or worth less than it, has no notice
   (`degraded::Notices`; the rest as any fallback: log, status panel, tests):
-  `arms look`, `clothes late`, `face shape`, `seat stuck`. **Notices** on a bad
+  `arms look`, `clothes late`, `face shape`, `game key`, `seat stuck`. **Notices** on a bad
   day (`degraded::Pacer`, its doctest in `tests/degraded_rules_test.cpp`):
   at most 3 such notices within 60 s; past them, everything queued is told
   once as a count (`Degraded-Many`, the entries' `many`), then nothing new
@@ -257,6 +257,7 @@ names of `engine-access.md`.
 | `v lipsync` | degraded | fallback | `engine/lipsync.cpp` (a V line voiced on a puppet, from `Scenes.reds` `OnVoice`, `Listen.reds` `Voice`) | its mouth does not follow the line's words. It moves plainly when the line's scene is not known or not loaded, its screenplay lacks it, or the voice language's lipmap or set did not load; not at all when the feature is off, the puppet has no face or no clip of V's stands in (the reason says which; a bark, or a line the game made no clip for, is no entry; `fpp-poses.md`, "V's face") |
 | `pose not playable` | degraded | fallback | `Poses.reds` `Step` (the host's tier 4 scene has a body set for the puppet's rig) | the puppet idles: nothing plays a scene's animation on a puppet outside the scene (`fpp-poses.md`) |
 | `seat move` | degraded | fallback | `Seats.reds` `EndMove` (the engine's entry over, the body not mounted in the seat's workspot: at once unmounted, 1 s after the entry's time mounted out of that seat's slot; mounted in the slot is in its seat, `puppets::SeatMoveEnd`) | the puppet seated again at once, popping into its seat (`vehicles.md`, "Getting in and out") |
+| `game key` | degraded | fallback | `runtime.cpp` `HostKey` (`host.key` there and not read, or not written), at each join and hosting; no notice (`degraded::Notices`), nothing in the session is wrong | a random seat token for that run (`session.md`): back after a crash, this game is a new player; hosting on a relay, no host ID |
 | `seat stuck` | degraded | fallback | `Seats.reds` `Settle` (core `puppets::SettleSeat`: a mount or an unmount the engine did not do in 5 tries of 1 s), `CheckSeat` (mounted, drawn beside its seat after 5 tries); `PuppetDriving.reds` `OnFoot` (core `puppets::FootStep`: out of its seat, the game's own controller on its body for 2.5 s) | the puppet's body built again, once until it sits right (`vehicles.md`, "One seat request at a time") |
 | `scene camera missing` | degraded | fallback | `Scenes.reds`, `Spectate.reds` | our own eyes stay |
 | `scene prop not held` | degraded | fallback | `Scenes.reds` `PlaceProps` (the hand's slot refused the item: not in its `placementSlots`) | the prop not shown in that hand |

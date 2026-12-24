@@ -173,7 +173,10 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // "Enemy damage"); NpcHandoverState.drawnIn (the Vs a gang's anger drew in,
 // npcs.md "Whom a provoked gang fights"); TimeEffect.beat (a slow motion's
 // sign of life); Appearance.shape (the face's shape and the breast size of
-// the V's creation). A game of 56 cannot read them.
+// the V's creation); Hello.seat (whose place a return takes); the host time a
+// one-shot with an age limit was made at (PlayerHit, PlayerHack, NpcHack,
+// NpcAction, VehicleHit, VehicleExit, NpcRam, TrafficHit, Crime: timeUs). A
+// game of 56 cannot read them.
 inline constexpr std::uint16_t kProtocolVersion = 57;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -254,6 +257,11 @@ struct Hello {
   std::string gameVersion;
   Body body{};
   std::uint8_t flags{kHelloExpansion}; // kHello*
+  // (v57) The guest's seat in a session, its game's own (net::SeatTokenOf; 0:
+  // it has none): a silent or away player's place goes back to the game that
+  // says its name and its token, never to a namesake. No secret, and never
+  // written whole (trace.cpp).
+  std::uint64_t seat{};
   friend bool operator==(const Hello &, const Hello &) = default;
 };
 
@@ -631,6 +639,9 @@ struct PlayerHit {   // Event channel
   Vec3 direction;
   std::uint64_t attack{}; // TweakDB id of the attack record (0: unknown)
   std::uint64_t weapon{}; // TweakDB id of the NPC's weapon item (0: none)
+  // Host clock when it was dealt (0: stamped as it is sent, consistency::
+  // StampDealt): its age limit counts from then, not from its arrival.
+  std::uint64_t timeUs{};
   friend bool operator==(const PlayerHit &, const PlayerHit &) = default;
 };
 // How far the host's NPCs are in noticing each guest: the level of the
@@ -700,6 +711,7 @@ struct NpcHack {                                    // Event channel
   std::uint64_t action{};
   std::uint32_t uploadMs{}; // the upload time the guest's game computed (its perks)
   std::uint8_t flags{};     // kUpload*
+  std::uint64_t timeUs{};   // when it was made, as PlayerHit's
   friend bool operator==(const NpcHack &, const NpcHack &) = default;
 };
 
@@ -739,7 +751,8 @@ struct PlayerHack {  // Event channel
   PlayerId player{}; // the V hacked
   NpcId npc{};       // the netrunner
   std::uint64_t action{};
-  std::uint8_t flags{}; // kPlayerHack*
+  std::uint8_t flags{};   // kPlayerHack*
+  std::uint64_t timeUs{}; // when it was made, as PlayerHit's
   friend bool operator==(const PlayerHack &, const PlayerHack &) = default;
 };
 
@@ -970,10 +983,11 @@ struct NpcAction {   // Event channel; guest to host, never relayed
   PlayerId player{}; // who: set by the host from the connection
   NpcId npc{};
   NpcActionKind kind{};
-  std::uint64_t name{}; // CName hash, see NpcActionKind
-  std::uint64_t item{}; // TweakDB id or entity hash, see NpcActionKind
-  float amount{};       // finisher: the NPC's health (fraction) as the actor saw it
-  Vec3 direction;       // throw
+  std::uint64_t name{};   // CName hash, see NpcActionKind
+  std::uint64_t item{};   // TweakDB id or entity hash, see NpcActionKind
+  float amount{};         // finisher: the NPC's health (fraction) as the actor saw it
+  Vec3 direction;         // throw
+  std::uint64_t timeUs{}; // when it was made, as PlayerHit's
   friend bool operator==(const NpcAction &, const NpcAction &) = default;
 };
 
@@ -1895,10 +1909,11 @@ inline constexpr std::uint8_t kTrafficHitMelee = 4;
 struct TrafficHit {  // Event channel
   PlayerId player{}; // who: set by the host from the connection
   TrafficId id{};
-  float damage{};       // health points
-  std::uint8_t flags{}; // kTrafficHit*
-  Vec3 position;        // where it landed (world)
-  Vec3 impulse;         // collision: the velocity change given, m/s; else the way it went
+  float damage{};         // health points
+  std::uint8_t flags{};   // kTrafficHit*
+  Vec3 position;          // where it landed (world)
+  Vec3 impulse;           // collision: the velocity change given, m/s; else the way it went
+  std::uint64_t timeUs{}; // when it was made, as PlayerHit's
   friend bool operator==(const TrafficHit &, const TrafficHit &) = default;
 };
 
@@ -1976,6 +1991,7 @@ struct Crime {                                   // Event channel
   NpcId npc{};               // the victim or the witness, as shared (0: not shared)
   TrafficId traffic{};       // the vehicle hit (kCrimeVehicle)
   Vec3 position;             // where the offender was
+  std::uint64_t timeUs{};    // when it was made, as PlayerHit's
   friend bool operator==(const Crime &, const Crime &) = default;
 };
 
@@ -2736,6 +2752,7 @@ struct VehicleHit {                                  // Event channel
   std::int8_t window{-1}; // vehicleQuestWindowDestruction (kVehicleHitWindow)
   Vec3 position;          // where it landed (world)
   Vec3 direction;         // the way it went
+  std::uint64_t timeUs{}; // when it was made, as PlayerHit's
   friend bool operator==(const VehicleHit &, const VehicleHit &) = default;
 };
 
@@ -2761,8 +2778,9 @@ struct VehicleExit {
   PlayerId player{};
   VehicleRef vehicle{}; // the vehicle left (a player's car, or a shared one)
   ExitKind kind{};
-  std::uint8_t flags{}; // kExit*
-  Vec3 velocity;        // the V's when it left (the throw, the roll)
+  std::uint8_t flags{};   // kExit*
+  Vec3 velocity;          // the V's when it left (the throw, the roll)
+  std::uint64_t timeUs{}; // when it was made, as PlayerHit's
   friend bool operator==(const VehicleExit &, const VehicleExit &) = default;
 };
 
@@ -2871,6 +2889,7 @@ struct NpcRam {                                  // Event channel
   Vec3 velocity; // the car's, m/s
   Vec3 position; // where it hit
   std::uint8_t flags{};
+  std::uint64_t timeUs{}; // when it was made, as PlayerHit's
   friend bool operator==(const NpcRam &, const NpcRam &) = default;
 };
 

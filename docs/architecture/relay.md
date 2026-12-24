@@ -308,8 +308,8 @@ tested in `hostid_test.go`; the C++ twin in `core/src/relay.cpp`, tested in
 `tests/relay_test.cpp`; **not yet run in game**).
 
 - **The key and the ID**: a host game keeps a permanent random 128-bit
-  **host key** (`host.key` next to tandem.ini, made at its first hosting
-  on a relay with `std::random_device`, the system's cryptographic source
+  **host key** (`host.key` next to tandem.ini, made at its first join, for
+  its seat token (`session.md`), or its first hosting on a relay, with `std::random_device`, the system's cryptographic source
   on Windows; never in the repository). Its **host ID** is the first 16
   bytes of SHA-256 of a label and the key (`HostIDOf`, `net::HostIdOf`).
   The host's game gives the ID to each guest with the world at its welcome

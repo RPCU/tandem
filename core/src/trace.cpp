@@ -701,12 +701,25 @@ void Recorder::Invoke(std::string_view method, std::vector<Endpoint::Tracer::Arg
   net::SetThreadReadings(&m_callReadings);
 }
 
+namespace {
+// As it goes into a trace: a Hello's seat token (whose place a return takes)
+// is shortened, still the same for the same game.
+std::vector<std::byte> Traced(const proto::Message &message) {
+  const auto *hello = std::get_if<proto::Hello>(&message);
+  if (!hello || hello->seat <= 0xFFFF)
+    return proto::Encode(message);
+  auto shortened = *hello;
+  shortened.seat = 1 + hello->seat % 0xFFFF;
+  return proto::Encode(shortened);
+}
+} // namespace
+
 void Recorder::Net(const net::Event &event) {
   if (!m_inUpdate)
     return;
   Entry e{.kind = Kind::Net, .atUs = net::PeekNowUs(), .net = event.kind, .peer = event.peer};
   if (event.message)
-    e.bytes = proto::Encode(*event.message);
+    e.bytes = Traced(*event.message);
   e.text = event.reason;
   e.helloVersion = event.helloVersion.value_or(0);
   Head();
@@ -767,7 +780,7 @@ void Recorder::Call(const proto::Message &message) {
 void Recorder::Out(proto::PlayerId to, const proto::Message &message) {
   if (m_failed || (m_full && !m_inUpdate))
     return;
-  Entry e{.kind = Kind::Out, .atUs = net::PeekNowUs(), .peer = to, .bytes = proto::Encode(message)};
+  Entry e{.kind = Kind::Out, .atUs = net::PeekNowUs(), .peer = to, .bytes = Traced(message)};
   if (m_inUpdate) {
     Head();
     Put(e, m_update);
@@ -1049,8 +1062,16 @@ Replayer::Replayer(const Trace &trace, Options options)
       m_clock(std::make_unique<Clock>(*this)) {
   net::SetThreadClock(m_clock.get());
   m_capture = std::make_unique<Capture>(*this);
-  m_endpoint =
-      Endpoint::Offline(trace.header.ToIdentity(), trace.header.host, trace.header.ToTiming());
+  auto identity = trace.header.ToIdentity();
+  // (The header has no seat token: a guest's own Hello says it.)
+  for (const auto &entry : trace.entries)
+    if (entry.kind == Kind::Out)
+      if (const auto message = entry.Decoded())
+        if (const auto *hello = std::get_if<proto::Hello>(&*message)) {
+          identity.seat = hello->seat;
+          break;
+        }
+  m_endpoint = Endpoint::Offline(std::move(identity), trace.header.host, trace.header.ToTiming());
   m_endpoint->SetTracer(m_capture.get());
   net::SetThreadClock(nullptr);
 }
