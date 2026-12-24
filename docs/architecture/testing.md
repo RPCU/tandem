@@ -838,8 +838,9 @@ TargetShootComponent last took. Two results: `record-drain races:` (the
 game's own, only in a session, none in any part, or not decided; a race
 fails the run so that its evidence stays) and `record-drain crash:`; a
 clean run does not show the crash gone. A crash leaves the counts so far
-(`run-LABEL.txt`) and the game's minidump (`reportqueue/`) in its
-evidence. Run it by `tools/sweep.sh --timeout 3600 record-drain`.
+(`run-LABEL.txt`) and the engine's dumps since its start
+(`crash-dumps.txt`, by `tools/game.sh crash-dumps`; none found: said so)
+in its evidence. Run it by `tools/sweep.sh --timeout 3600 record-drain`.
 `record-clear` stages the gangers round after round (`CLEAR_ROUNDS` 20)
 and deletes the four (`npc hostile clear`, where run A died on
 2026-12-24), with no session, hosted or at the mock guest's puppet

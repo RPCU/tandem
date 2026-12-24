@@ -37,12 +37,14 @@
 # Results, also in $out/verdict.txt:
 #   record-drain races: the game's own (a transfer with no session), only
 #     in a session, none in any part, not decided.
-#   record-drain crash: none, or the part it happened in and the minidump.
+#   record-drain crash: none, or the part it happened in and the engine's
+#     dump (none found: said so).
 # A clean run does not show the crash gone (seen once in an evening).
 # Evidence: $out/run-LABEL.txt (the counted lines, written every 30 s of
-# fire: they survive a crash), and on a crash the game's minidump folder
-# (REDEngine/ReportQueue, newer than the start) in $out/reportqueue/; the
-# sweep takes every thread's stack.
+# fire: they survive a crash), and on a crash the engine's dumps written
+# since the start, listed in $out/crash-dumps.txt (tools/game.sh
+# crash-dumps fetches each); the harness's fail keeps the rest
+# (crash-evidence).
 # DRAIN_RECORD: another ganger (`npc hostile RECORD`, the V parts);
 # DRAIN_MIN: the most minutes of fire a part; DRAIN_GUNS: the four gangers' guns;
 # DRAIN_PARTS: some of "solo puppet v", run in that order.
@@ -60,6 +62,11 @@ gun=${gun#!}
 watch_min=${DRAIN_WATCH_MIN:-8}
 mkdir -p "$out"
 started=$(date +%s)
+# The harness's own exit trap (tools/scenario.sh): ours runs it too, and it
+# is put back after the parts.
+harness_exit=$(trap -p EXIT)
+harness_exit=${harness_exit#"trap -- '"}
+harness_exit=${harness_exit%"' EXIT"}
 label=''
 target=v
 crashed=''
@@ -78,16 +85,14 @@ close_cycle() {
   mark
 }
 
-# The minidumps the game wrote since the start (a crash), copied here.
+# The engine's dumps written since the start (a crash), by the harness's
+# own lookup (tools/game.sh crash-dumps: each fetched, a line each).
 keep_dumps() {
-  local queue="$dir/../pfx/drive_c/users/steamuser/AppData/Local/REDEngine/ReportQueue"
-  local new
-  new=$(remote "cd '$queue' 2>/dev/null && find . -mindepth 1 -maxdepth 1 -type d -newermt @$started -printf '%f\n'" 2>/dev/null || true)
-  [ -n "$new" ] || return 0
-  mkdir -p "$out/reportqueue"
-  # shellcheck disable=SC2086
-  remote "cd '$queue' && tar -cf - $new" 2>/dev/null | tar -xf - -C "$out/reportqueue" 2>/dev/null || true
-  crashed="minidump $(tr '\n' ' ' <<<"$new")in $out/reportqueue"
+  local found
+  found=$($game crash-dumps "$started" 2>/dev/null || true)
+  [ -n "$found" ] || return 0
+  printf '%s\n' "$found" >"$out/crash-dumps.txt"
+  crashed="$(wc -l <<<"$found") engine dump(s) since the start: $(head -1 <<<"$found") (all: $out/crash-dumps.txt)"
 }
 
 # The counts of part LABEL (its target TARGET: v or puppet): its status
@@ -438,20 +443,20 @@ conclude() {
 }
 
 # On the way out (a pass, a failure, a crash): the counts judged as far as
-# they went, the minidumps kept, the gangers gone. (The harness's own trap
-# kept: mirrors_stop; relay_stop.)
+# they went, the engine's dumps listed, the gangers gone, then the
+# harness's own trap.
 leave() {
   if [ -n "$label" ]; then
     flush 2>/dev/null || true
     [ -f "$out/status-$label" ] || judge "$label" "$target" >/dev/null 2>&1 || true
   fi
   keep_dumps
-  [ -n "$crashed" ] || $game healthy >/dev/null 2>&1 || crashed="the game no longer plays (no minidump written)"
+  [ -n "$crashed" ] || $game healthy >/dev/null 2>&1 || crashed="the game no longer plays (no engine dump found since the start)"
   conclude
   # (In a subshell: a command not taken ends in fail, which exits.)
   [ -n "$crashed" ] || (cmd npc hostile clear) >/dev/null 2>&1 || true
-  mirrors_stop
-  relay_stop
+  local step # (its steps are bare helpers: phase_report; early_stop; …)
+  for step in ${harness_exit//;/ }; do "$step"; done
 }
 trap leave EXIT
 
@@ -521,8 +526,8 @@ spawn_gangers() {
 # The fight staged: a ganger has its target within 12 s of the wake (their
 # status comes every 5 s; a line of this cycle's, past the count
 # spawn_gangers took), else the spot or the staging is wrong, not the
-# build: said at once.
-staged() {
+# build: said at once. (Not the harness's `staged`.)
+fight_staged() {
   local start=$SECONDS
   while ((SECONDS - start < 12)); do
     if (($(since | grep -acE "npc hostile: combat target $1" || true) > targeted)); then
@@ -556,7 +561,7 @@ cycle() {
   [ "$target" = puppet ] && aim="player [0-9]+'s puppet"
   note "$label: cycle $kind at minute $(((SECONDS - run_start) / 60))"
   spawn_gangers
-  staged "$aim"
+  fight_staged "$aim"
   pause 3 # settle: the guns given spawned in the hands
   weapons $reads
   line=$(since | grep -F 'npc hostile weapons: ' | tail -1)
@@ -667,7 +672,7 @@ for part in $parts; do
 done
 label=''
 conclude
-trap 'mirrors_stop; relay_stop' EXIT
+if [ -n "$harness_exit" ]; then trap -- "$harness_exit" EXIT; else trap - EXIT; fi
 # A part with fewer parts asked (DRAIN_PARTS) is judged on those it ran.
 ran=''
 for part in $parts; do ran="$ran $(cat "$out/status-$part" 2>/dev/null || echo unfinished)"; done

@@ -33,8 +33,8 @@
 # taken (at any step) stops the run with the game kept as it is (it ran
 # 30 s past the fault on 12-24): `tools/game.sh bt` first, then its process
 # (state, CPU over 2 s, threads), the seconds since the last clear, the
-# minidumps so far (a later one is in the instance's ReportQueue), then the
-# failure. Run it by tools/scenario.sh record-clear (a sweep restarts a
+# engine's dumps so far (tools/game.sh crash-dumps; a later one: the
+# harness's crash-evidence), then the failure. Run it by tools/scenario.sh record-clear (a sweep restarts a
 # game).
 rounds=${CLEAR_ROUNDS:-20}
 fight=${CLEAR_FIGHT:-60}
@@ -124,16 +124,19 @@ died() {
 # A command, or died.
 take() { $game cmd "$*" >/dev/null || died "$*"; }
 
-# The minidumps written since the start, kept.
+# The engine's dumps written since the start, by the harness's own lookup
+# (tools/game.sh crash-dumps: each fetched, a line each); none found so far
+# is said as that.
 keep_dumps() {
-  local queue="$dir/../pfx/drive_c/users/steamuser/AppData/Local/REDEngine/ReportQueue"
-  local new
-  new=$(remote "cd '$queue' 2>/dev/null && find . -mindepth 1 -maxdepth 1 -type d -newermt @$started -printf '%f\n'" 2>/dev/null || true)
-  [ -n "$new" ] || return 0
-  mkdir -p "$out/reportqueue"
-  # shellcheck disable=SC2086
-  remote "cd '$queue' && tar -cf - $new" 2>/dev/null | tar -xf - -C "$out/reportqueue" 2>/dev/null || true
-  echo "record-clear: minidump $(tr '\n' ' ' <<<"$new")in $out/reportqueue" >>"$out/verdict.txt"
+  local found
+  found=$($game crash-dumps "$started" 2>/dev/null || true)
+  if [ -z "$found" ]; then
+    echo "record-clear: no engine dump found since the start (yet: the harness's crash-evidence looks again)" >>"$out/verdict.txt"
+    return 0
+  fi
+  printf '%s\n' "$found" >"$out/crash-dumps.txt"
+  local line
+  while IFS= read -r line; do echo "record-clear: engine dump: $line"; done <<<"$found" >>"$out/verdict.txt"
 }
 
 # expect_count PATTERN N [SECS]: N lines of PATTERN since the mark.
