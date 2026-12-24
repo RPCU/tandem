@@ -294,6 +294,12 @@ travel blocked (host's quest|ours)`; `revive report` says whether
 
 ## Open problems
 
+- **Getting up sooner by a key** (2026-12-24, asked first): a downed V's
+  120 s could be cut short by holding a key, up beside a partner by the
+  respawn's rules, if a key reaches a script listener in the death state.
+  Not known; `revive-keys-down` asks (`DownKeys.reds`, test only): the same
+  keys pressed standing, then down.
+
 - **Down and out** (decided by the user, 2026-11-18; milestone 8). (1) A V
   that would die while another V is up (not down) goes **down** instead:
   on the ground in the game's own downed or dying look and sound, unable
