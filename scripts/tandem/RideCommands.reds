@@ -48,6 +48,15 @@ public abstract class TandemRideCommands {
       TandemNative.Log(s"vehicle pillion arms: \(how)");
       return true;
     }
+    if StrBeginsWith(command, "vehicle pillion look ") {
+      // (test) our V's body behind a rider looks DEGREES to the right whatever
+      // the camera, for a still from outside; "free": its own look again.
+      let to = StrAfterLast(command, " ");
+      system.m_pillionLookTest = NotEquals(to, "free");
+      system.m_pillionLook = system.m_pillionLookTest ? Deg2Rad(StringToFloat(to, 0.0)) : 0.0;
+      TandemNative.Log(s"vehicle pillion look: \(to)");
+      return true;
+    }
     if StrBeginsWith(command, "vehicle pillion solo ") {
       TandemPillionTest.Solo(system, StrAfterFirst(command, "vehicle pillion solo "));
       return true;

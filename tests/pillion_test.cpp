@@ -289,6 +289,91 @@ TEST_CASE("pillion: a pose sat behind twice is the same pose") {
     CHECK(Apart(a[bone], b[bone]) < 0.01f); // (the neck's share of the trunk's turn)
 }
 
+TEST_CASE("pillion: the trunk follows the head a part of the way, softly, not for a glance") {
+  CHECK(pillion::TrunkTurn(0.f) == 0.f);
+  CHECK(pillion::TrunkTurn(0.29f) == 0.f);
+  CHECK(pillion::TrunkTurn(pillion::kLookAside) == doctest::Approx(pillion::kTrunkMost));
+  CHECK(pillion::TrunkTurn(3.f) == doctest::Approx(pillion::kTrunkMost));
+  float last = 0.f;
+  for (float aside = 0.f; aside < 1.4f; aside += 0.01f) {
+    const float turn = pillion::TrunkTurn(aside);
+    CHECK(turn >= last);
+    CHECK(turn - last < 0.007f); // slower than the head, no step
+    CHECK(turn <= aside * 0.5f); // the head leads
+    CHECK(pillion::TrunkTurn(-aside) == doctest::Approx(-turn));
+    last = turn;
+  }
+}
+
+TEST_CASE("pillion: looking aside turns the chest; hands, hips, feet and head stay") {
+  const auto body = PlainBody();
+  for (auto family : {"sportbike1_vehicle", "sportbike2_vehicle", "sportbike3_vehicle"})
+    for (const float alone : {0.f, 1.f}) {
+      const auto seat = *pillion::SeatOffset(family);
+      auto ahead = Riding();
+      pillion::SitBehind(ahead, body, seat, 1.f, alone, 0.f);
+      const auto was = pillion::Places(ahead, body);
+      for (const float look : {-3.f, -1.2f, -0.8f, 0.8f, 1.2f, 3.f}) {
+        CAPTURE(family);
+        CAPTURE(alone);
+        CAPTURE(look);
+        auto pose = Riding();
+        pillion::SitBehind(pose, body, seat, 1.f, alone, look);
+        const auto at = pillion::Places(pose, body);
+        for (const auto name : {"Hips", "Neck", "Head", "LeftHand", "RightHand", "LeftFoot",
+                                "RightFoot", "LeftLeg", "RightLeg"})
+          CHECK(Apart(at[B(name)], was[B(name)]) < 0.002f);
+        // (the shoulder on the side it looks to goes back)
+        const auto left = at[B("LeftArm")], right = at[B("RightArm")];
+        const float chest = std::atan2(left.y - right.y, right.x - left.x);
+        const float turned = pillion::TrunkTurn(look);
+        CHECK(chest * turned > 0.f);
+        CHECK(std::abs(chest) > std::abs(turned) * 0.6f);
+        CHECK(std::abs(chest) < std::abs(turned) * 1.1f);
+        for (const std::string n : {"Left", "Right"}) {
+          CHECK(Apart(at[B(n + "Arm")], at[B(n + "ForeArm")]) ==
+                doctest::Approx(0.29f).epsilon(0.001));
+          CHECK(Apart(at[B(n + "ForeArm")], at[B(n + "Hand")]) ==
+                doctest::Approx(0.27f).epsilon(0.001));
+        }
+        // sent and sat again by another game, whatever its own clip's head:
+        // the same body
+        auto sent = Riding();
+        pillion::LookAside(sent, body, look, 1.f);
+        pillion::SitBehind(sent, body, seat, 1.f, alone);
+        auto twice = pose;
+        pillion::SitBehind(twice, body, seat, 1.f, alone);
+        const auto there = pillion::Places(sent, body), again = pillion::Places(twice, body);
+        for (std::size_t bone = 0; bone < pose::kBones; ++bone) {
+          CHECK(Apart(there[bone], at[bone]) < 0.002f);
+          CHECK(Apart(again[bone], at[bone]) < 0.01f);
+        }
+      }
+    }
+}
+
+TEST_CASE("pillion: the look comes in with the hold, and moves without a jump") {
+  const auto body = PlainBody();
+  const auto clip = Riding();
+  auto pose = clip;
+  pillion::LookAside(pose, body, 1.f, 0.f);
+  CHECK(pose.local == clip.local);
+  pillion::LookAside(pose, body, std::numeric_limits<float>::quiet_NaN(), 1.f);
+  CHECK(pose.local == clip.local);
+  // a flick from one side to the other, told ten times a second, drawn at 60
+  float look = pillion::kLookAside, most = 0.f;
+  for (int frame = 0; frame < 60; ++frame) {
+    const float next = pillion::EaseLook(look, -2.f, 1.f / 60.f);
+    CHECK(next <= look);
+    most = std::max(most, look - next);
+    look = next;
+  }
+  CHECK(look == doctest::Approx(-pillion::kLookAside).epsilon(0.02));
+  CHECK(most <= pillion::kLookFastest / 60.f + 1e-4f);
+  CHECK(pillion::EaseLook(0.5f, std::numeric_limits<float>::quiet_NaN(), 0.1f) == 0.f);
+  CHECK(pillion::EaseLook(0.5f, 1.f, 0.f) == 0.5f);
+}
+
 TEST_CASE("pillion: no bone changes its length, whatever the seat") {
   const auto body = PlainBody();
   for (const auto &seat : {kSeat, proto::Vec3{0.f, -0.1f, 0.f}, proto::Vec3{0.f, -1.5f, 0.5f}}) {

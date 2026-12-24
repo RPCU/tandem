@@ -1,4 +1,4 @@
-# As a guest on the back of the host's bike: our V's eyes are at its own head and nothing of the rider is before them, ahead, at every step of the look to the right, to the left (to the game's own stop, 129 degrees) and down, with a still of each
+# As a guest on the back of the host's bike: our V's eyes are at its own head and nothing of the rider is before them, ahead, at every step of the look to the right, to the left (to the game's own stop, 129 degrees) and down, with a still of each; from outside, its head and trunk turned after the look
 # shellcheck shell=bash disable=SC2317,SC2154
 # vehicles.md, "On the back of a bike": the eyes are where our V's own head
 # has them (pillion::EyesToHead), and the rider's body is not before them
@@ -34,6 +34,19 @@ look back-ahead -1 0 1.75
 for n in 1 2 3 4 5; do look "left-$n" -1 0 0.35; done
 look ahead-again 1 0 1.75
 look down 0 -1 0.6
+# From behind the bike: the head and the trunk turned to the left, ahead, to
+# the right, the hands on the rider (pillion::TrunkTurn; the look given, as
+# this camera is not our V's eyes).
+cmd vehicle camera close
+pause 2 # settle: the camera behind the bike; no line says it
+for to in left:-75 ahead:0 right:75; do
+  cmd vehicle pillion look "${to#*:}"
+  expect "vehicle pillion look: ${to#*:}" 5
+  pause 1 # its body turns after it (pillion::EaseLook)
+  shot "pillion-look-outside-${to%%:*}"
+done
+cmd vehicle pillion look free
+cmd vehicle camera fpp
 cmd vehicle unride
 expect 'pillion: our V lets go' 10
 pause 2 # settle: our V on its feet, its camera its own again

@@ -78,8 +78,8 @@ struct TandemBody : Red::IScriptable {
 
   // The same for our own V.
   static void PoseOwnBehindRider(Red::Handle<Red::ent::Entity> entity, bool holds, bool rider,
-                                 Red::Vector4 seat) {
-    engine::PoseOwnBehindRider(entity, holds, rider, seat.W > 0.f, seat.X, seat.Y, seat.Z);
+                                 Red::Vector4 seat, float look) {
+    engine::PoseOwnBehindRider(entity, holds, rider, seat.W > 0.f, seat.X, seat.Y, seat.Z, look);
   }
   // (test) its arms there: 0 hold the rider, 1 the game's clip, 2 not drawn.
   static void PoseOwnBehindArms(std::int32_t mode) { engine::PoseOwnBehindArms(mode); }

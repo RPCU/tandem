@@ -300,7 +300,7 @@ public abstract class TandemPillion {
       system.m_pillionUnarmed = true;
       StatusEffectHelper.ApplyStatusEffect(player, t"GameplayRestriction.NoWeapons");
     }
-    TandemBody.PoseOwnBehindRider(player, holds, rider, TandemPillion.OffsetOf(car));
+    TandemBody.PoseOwnBehindRider(player, holds, rider, TandemPillion.OffsetOf(car), TandemPillion.Look(system, car));
     system.m_pillionPosed = true;
     TandemPillion.Eyes(system, player);
     if Equals(holds, system.m_pillionHolds) && (!holds || Equals(rider, system.m_pillionRider)) {
@@ -309,6 +309,25 @@ public abstract class TandemPillion {
     system.m_pillionHolds = holds;
     system.m_pillionRider = rider;
     TandemNative.Log(s"pillion: our V \(!holds ? "lets go" : rider ? "holds the rider" : "rests its hands")");
+  }
+
+  // Where our V looks in first person, radians to the right of straight ahead
+  // on its bike: its head and trunk turn after it (pillion::TrunkTurn). From
+  // the camera behind the bike, or through another's eyes: ahead.
+  private static func Look(system: ref<TandemSystem>, bike: ref<VehicleObject>) -> Float {
+    if system.m_pillionLookTest {
+      return system.m_pillionLook;
+    }
+    let camera = bike.GetCameraManager();
+    let view: Transform;
+    if !IsDefined(camera) || camera.IsTPPActive() || !GameInstance.GetCameraSystem(system.GetGameInstance()).GetActiveCameraWorldTransform(view) {
+      return 0.0;
+    }
+    if Vector4.Distance(view.position, bike.GetWorldPosition()) > 5.0 {
+      return 0.0;
+    }
+    let look = TandemVehicles.InCar(bike, bike.GetWorldPosition() + Quaternion.GetForward(view.orientation));
+    return AtanF(look.X, look.Y);
   }
 
   // Our V's first-person picture there, once it sits (engine/posestream.cpp
@@ -353,10 +372,11 @@ public abstract class TandemPillion {
     system.m_pillionEyesAt = 0.0;
     system.m_pillionOnAt = 0.0;
     system.m_pillionSat = false;
+    system.m_pillionLookTest = false;
     if system.m_pillionPosed {
       // (off the bike: at once, no fade over a fall)
       system.m_pillionPosed = false;
-      TandemBody.PoseOwnBehindRider(player, false, false, Vector4(0.0, 0.0, 0.0, 0.0));
+      TandemBody.PoseOwnBehindRider(player, false, false, Vector4(0.0, 0.0, 0.0, 0.0), 0.0);
     }
     if system.m_pillionHolds {
       system.m_pillionHolds = false;
@@ -374,7 +394,7 @@ public abstract class TandemPillion {
   // of ours is left on our V, nor on the body it had in the last world.
   public static func Forget(system: ref<TandemSystem>) -> Void {
     TandemPillion.LetGo(system, GetPlayer(system.GetGameInstance()));
-    TandemBody.PoseOwnBehindRider(null, false, false, Vector4(0.0, 0.0, 0.0, 0.0));
+    TandemBody.PoseOwnBehindRider(null, false, false, Vector4(0.0, 0.0, 0.0, 0.0), 0.0);
   }
 
   // A partner left its vehicle the hard way (Wheels.reds OnExit): our V
