@@ -67,6 +67,18 @@ public class TandemVmTestPartyHud {
     TandemVmEqualStr(TandemVmGetStr("labelNamed"), "Rook  25M at -1", "no camera yet: its place not known");
   }
 
+  // The left of the picture, where the party list stands: in front of us and
+  // behind us alike.
+  public static func TestTheLeftOfThePicture() -> Void {
+    let hud = new TandemPartyHud();
+    TandemVmAssert(!hud.OnTheLeft(new Vector4(-5.0, 9.0, 0.0, 1.0)), "no camera yet: nowhere");
+    // At (100, 50), looking north (+Y), its right east (+X).
+    hud.VmLook(new Vector4(100.0, 50.0, 2.0, 1.0), new Vector4(1.0, 0.0, 0.0, 0.0));
+    TandemVmAssert(hud.OnTheLeft(new Vector4(80.0, 60.0, 2.0, 1.0)), "ahead to the left");
+    TandemVmAssert(hud.OnTheLeft(new Vector4(90.0, 20.0, 2.0, 1.0)), "behind to the left");
+    TandemVmAssert(!hud.OnTheLeft(new Vector4(120.0, 60.0, 9.0, 1.0)), "to the right");
+  }
+
   // Markers off: a partner in a car nearby keeps its nameplate (no roof
   // marker names it); in our own car, none.
   public static func TestMarkersOffKeepsASeatedPartnersName() -> Void {
@@ -99,4 +111,11 @@ public abstract class VmStubsPartyHud {
   public static func TandemPresence_SeatedPlateHidden(seated: Bool, inOurCar: Bool, distance: Float) -> Bool {
     return seated && (inOurCar || distance < 20.0);
   }
+}
+
+@addMethod(TandemPartyHud)
+public func VmLook(eye: Vector4, right: Vector4) -> Void {
+  this.m_eye = eye;
+  this.m_eyeRight = right;
+  this.m_eyeHalf = 0.445;
 }

@@ -400,6 +400,21 @@ public class TandemPartyHud {
     return IsDefined(hud) && hud.MarkerOffNow(player);
   }
 
+  // Their marker held at an edge on the left of the picture, where the party
+  // list stands with their arrow and distance: its icon lay on their name
+  // (revive-game, 2026-12-24), so it is not drawn there.
+  public static func ListInTheWay(game: GameInstance, player: Uint32, at: Vector4) -> Bool {
+    let presence = TandemPresenceSync.Of(game);
+    let hud = IsDefined(presence) ? presence.Hud() : null;
+    return IsDefined(hud) && hud.OnTheLeft(at) && TandemPartyHud.EntrySaysWhere(game, player);
+  }
+
+  // `at` is to the left of the way the camera looks (this tick's camera).
+  public func OnTheLeft(at: Vector4) -> Bool {
+    let way = at - this.m_eye;
+    return this.m_eyeHalf > 0.0 && way.X * this.m_eyeRight.X + way.Y * this.m_eyeRight.Y + way.Z * this.m_eyeRight.Z < 0.0;
+  }
+
   // Whether the world label of a mark at `at` writes its name too (core's
   // LabelNamed): not held at an edge, and inside the frame there.
   public static func LabelNamed(game: GameInstance, at: Vector4, held: Bool, text: String, named: Bool) -> Bool {

@@ -747,7 +747,7 @@ protected cb func OnUpdate() -> Bool {
 private func UpdateVisibility() -> Void {
   wrappedMethod();
   let player = TandemMarkers.PlayerOf(this.GetMappin());
-  if player != 0u && TandemPartyHud.MarkerOff(GetGameInstance(), player) {
+  if player != 0u && (TandemPartyHud.MarkerOff(GetGameInstance(), player) || this.isCurrentlyClamped && TandemPartyHud.ListInTheWay(GetGameInstance(), player, this.GetMappin().GetWorldPosition())) {
     this.SetRootVisible(false);
   }
 }
