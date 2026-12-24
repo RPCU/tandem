@@ -105,8 +105,10 @@ enum class TickNote : std::size_t {
   Count,
 };
 
-// A tick this long or longer is logged on its own line (test games only).
-inline constexpr std::uint64_t kSlowTickUs = 50'000;
+// A tick this long or longer is logged on its own line (test games only:
+// 10 ms, so that a round spread over frames is still seen; 50 ms until
+// 2026-12-24).
+inline constexpr std::uint64_t kSlowTickUs = 10'000;
 
 class Perf {
 public:
