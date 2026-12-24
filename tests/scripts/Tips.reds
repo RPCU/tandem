@@ -31,11 +31,11 @@ public abstract class VmStubsTips {
     TandemVmSetStr("setting:" + key, value);
     return true;
   }
+}
 
-  // The hint bar: what it shows.
-  public static func TandemText_Hint(game: GameInstance, source: CName, action: CName, show: Bool, label: String, hold: inkInputHintHoldIndicationType) -> Void {
-    TandemVmSetStr("hint", show ? NameToString(action) + ": " + label : "");
-  }
+@addMethod(TandemPingTip)
+public func VmTestShown() -> Bool {
+  return this.m_shown;
 }
 
 public class TandemVmTestTips {
@@ -45,7 +45,6 @@ public class TandemVmTestTips {
     VmSession.Join(2u, "Judy");
     VmSession.At(2u, new Vector4(5.0, 0.0, 0.0, 1.0));
     TandemVmSetStr("setting:ping_tip", "on");
-    TandemVmSetStr("hint", "");
     let tip = new TandemPingTip();
     tip.Start(GetGameInstance());
     return tip;
@@ -60,32 +59,46 @@ public class TandemVmTestTips {
     }
   }
 
-  // Shown with the key's own action, gone after 12 s, seen for good.
+  // Shown after 3 s of calm, gone after 12 s, seen for good.
   public static func TestShownOnce() -> Void {
     let tip = TandemVmTestTips.Tip();
     TandemVmTestTips.Run(tip, 100.0, 102.5, false);
-    TandemVmEqualStr(TandemVmGetStr("hint"), "", "not at once");
-    TandemVmTestTips.Run(tip, 103.0, 105.0, false);
-    TandemVmEqualStr(TandemVmGetStr("hint"), "TagButton: Mark what you look at for your partners", "shown");
-    TandemVmTestTips.Run(tip, 105.5, 120.0, false);
-    TandemVmEqualStr(TandemVmGetStr("hint"), "", "gone");
+    TandemVmAssert(!tip.VmTestShown(), "not at once");
+    TandemVmTestTips.Run(tip, 103.0, 114.5, false);
+    TandemVmAssert(tip.VmTestShown(), "shown");
+    TandemVmEqualStr(TandemVmGetStr("setting:ping_tip"), "on", "not over yet");
+    TandemVmTestTips.Run(tip, 115.0, 115.0, false);
+    TandemVmAssert(!tip.VmTestShown(), "gone after its 12 s");
     TandemVmEqualStr(TandemVmGetStr("setting:ping_tip"), "off", "kept in tandem.ini");
-    TandemVmTestTips.Run(tip, 120.5, 150.0, false);
-    TandemVmEqualStr(TandemVmGetStr("hint"), "", "never again");
+    TandemVmTestTips.Run(tip, 115.5, 150.0, false);
+    TandemVmAssert(!tip.VmTestShown(), "never again");
   }
 
-  // A call takes it off, still owed; the key pressed, it is known.
-  public static func TestHiddenThenKnown() -> Void {
+  // Taken off twice by a call: its 12 s are all it gets, all together.
+  public static func TestInterruptionsDoNotRestartIt() -> Void {
+    let tip = TandemVmTestTips.Tip();
+    TandemVmTestTips.Run(tip, 100.0, 108.0, false); // on from 103: 5 s
+    TandemVmTestTips.Run(tip, 108.5, 109.0, true);  // off at 108.5: 5.5 s
+    TandemVmAssert(!tip.VmTestShown(), "a call: off");
+    TandemVmEqualStr(TandemVmGetStr("setting:ping_tip"), "on", "still owed");
+    TandemVmTestTips.Run(tip, 109.5, 114.0, false); // on from 112: 2 s more
+    TandemVmAssert(tip.VmTestShown(), "back");
+    TandemVmTestTips.Run(tip, 114.5, 115.0, true);  // off at 114.5: 8 s in all
+    TandemVmTestTips.Run(tip, 115.5, 121.5, false); // on from 118: 11.5 s
+    TandemVmAssert(tip.VmTestShown(), "back again");
+    TandemVmTestTips.Run(tip, 122.0, 122.0, false);
+    TandemVmAssert(!tip.VmTestShown(), "12 s in all: over");
+    TandemVmEqualStr(TandemVmGetStr("setting:ping_tip"), "off", "seen");
+  }
+
+  // The key pressed: known, shown or not.
+  public static func TestPressedIsKnown() -> Void {
     let tip = TandemVmTestTips.Tip();
     TandemVmTestTips.Run(tip, 100.0, 105.0, false);
-    TandemVmTestTips.Run(tip, 105.5, 106.0, true);
-    TandemVmEqualStr(TandemVmGetStr("hint"), "", "a call: off");
-    TandemVmEqualStr(TandemVmGetStr("setting:ping_tip"), "on", "still owed");
-    TandemVmTestTips.Run(tip, 106.5, 112.0, false);
-    TandemVmAssert(StrLen(TandemVmGetStr("hint")) > 0, "back");
+    TandemVmAssert(tip.VmTestShown(), "shown");
     tip.Pressed();
-    TandemVmTestTips.Run(tip, 112.5, 112.5, false);
-    TandemVmEqualStr(TandemVmGetStr("hint"), "", "pressed: gone");
+    TandemVmTestTips.Run(tip, 105.5, 105.5, false);
+    TandemVmAssert(!tip.VmTestShown(), "gone");
     TandemVmEqualStr(TandemVmGetStr("setting:ping_tip"), "off", "known");
   }
 
@@ -94,11 +107,11 @@ public class TandemVmTestTips {
     let tip = TandemVmTestTips.Tip();
     VmSession.At(2u, new Vector4(80.0, 0.0, 0.0, 1.0));
     TandemVmTestTips.Run(tip, 100.0, 110.0, false);
-    TandemVmEqualStr(TandemVmGetStr("hint"), "", "nobody near");
+    TandemVmAssert(!tip.VmTestShown(), "nobody near");
     let off = TandemVmTestTips.Tip();
     TandemVmSetInt("pingsOff", 1);
     TandemVmTestTips.Run(off, 100.0, 110.0, false);
     TandemVmSetInt("pingsOff", 0);
-    TandemVmEqualStr(TandemVmGetStr("hint"), "", "pings off");
+    TandemVmAssert(!off.VmTestShown(), "pings off");
   }
 }

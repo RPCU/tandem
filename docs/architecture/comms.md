@@ -39,8 +39,8 @@ recommendation below as built, and no text chat (6).
    quiet moment beside a partner (3 s with no fight, scene, screen or call,
    a partner up within 30 m) the game's own input hint shows it with the
    player's binding for 12 s, "Mark what you look at for your partners"
-   (`Tips.reds`, core `comms::TipStep`). A fight takes it off and it comes
-   back later; shown to its end, or the key pressed, it is seen for good:
+   (`Tips.reds`, core `comms::TipStep`). A fight, or our V down, takes it off and it
+   comes back later, its 12 s counted all together; shown to its end, or the key pressed, it is seen for good:
    `ping_tip = off` in `tandem.ini`, never the save. The test roles have it
    off (`tools/game.sh role`).
 2. **The link: automatic in a co-op pair, with a setting** (decided).

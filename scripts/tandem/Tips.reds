@@ -10,13 +10,16 @@ public class TandemPingTip {
   // When it showed, or when the calm began.
   private let m_since: Float;
   private let m_lastAsk: Float;
+  // How long it was on screen before something took it off, all together.
+  private let m_seenFor: Float;
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
     this.m_shown = false;
     this.m_pressed = false;
-    this.m_since = 0.0;
+    this.m_since = -1.0;
     this.m_lastAsk = 0.0;
+    this.m_seenFor = 0.0;
   }
 
   public func Stop() -> Void {
@@ -39,7 +42,8 @@ public class TandemPingTip {
     this.m_lastAsk = now;
     let owed = TandemCommsNative.PingsOn() && Equals(TandemNative.Setting("ping_tip"), "on");
     let calm = owed && !busy && this.Quiet() && this.Near(partners);
-    if !this.m_shown && !calm {
+    // (The first tick begins the calm, never ends it.)
+    if !this.m_shown && (!calm || this.m_since < 0.0) {
       this.m_since = now;
     }
     this.Act(TandemCommsRules.TipStep(owed, this.m_shown, calm, this.m_pressed, now, this.m_since), now);
@@ -51,7 +55,11 @@ public class TandemPingTip {
     if step == 0 {
       return;
     }
-    this.m_since = now;
+    if this.m_shown {
+      this.m_seenFor = now - this.m_since;
+    }
+    // (Shown again, its 12 s go on from there.)
+    this.m_since = step == 1 ? now - this.m_seenFor : now;
     if this.m_shown || step == 1 {
       this.Show(step == 1);
     }
@@ -67,11 +75,15 @@ public class TandemPingTip {
     TandemNative.Log(show ? "tips: the ping key's hint shown" : "tips: the ping key's hint gone");
   }
 
-  // No fight, no scene, no screen over the world.
+  // Our V up, no fight, no scene, no screen over the world.
   private func Quiet() -> Bool {
     let player = GetPlayer(this.m_game);
     let ui = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UI_System);
     if !IsDefined(player) || player.IsDead() || (IsDefined(ui) && ui.GetBool(GetAllBlackboardDefs().UI_System.IsInMenu)) {
+      return false;
+    }
+    let revive = TandemRevive.Of(this.m_game);
+    if IsDefined(revive) && revive.IsDown() {
       return false;
     }
     let psm = player.GetPlayerStateMachineBlackboard();
