@@ -259,13 +259,13 @@ private:
 bool RidesWithPartner(bool session, bool seated, bool driving, proto::PlayerId driver,
                       proto::PlayerId owner);
 
-// The scanner's target while our V rides with a partner, each time the game
-// asks what the look finds. `found`: it finds something that is not the
-// vehicle we ride. `panel`: the quickhack panel is open on a target, `there`:
-// that target is still here and up, `metres` from our V, `lost`: seconds
-// since the look left it. The panel's target stays chosen over a pillar of
-// our own car or a gap in the look: the view is never turned, and another
-// target found takes its place at once, as on foot.
+// The scanner's target while our V rides with a partner, or looks through its
+// optics (remote-views.md), each time the game asks what the look finds. `found`: it finds
+// something that is not the vehicle we ride. `panel`: the quickhack panel is open on a target,
+// `there`: that target is still here and up, `metres` from our V (from the partner's eyes), `lost`:
+// seconds since the look left it. The panel's target stays chosen over a pillar of our own car or a
+// gap in the look: the view is never turned, and another target found takes its place at once, as
+// on foot.
 inline constexpr float kSeatHoldSeconds = 1.5f;
 inline constexpr float kSeatHoldMetres = 100.f; // the game's vehicle quickhacks' own range
 enum class SeatTarget : std::uint8_t { AsFound = 0, Keep = 1, None = 2 };
