@@ -29,7 +29,7 @@ synced
 far=$(since | sed -nE 's/.*: seated from ([0-9]+) m away: hidden until.*/\1/p' | tail -1)
 hid=$(since | sed -nE 's/.*: shown again ([0-9.]+) s after \(its pose of the seat\).*/\1/p' | tail -1)
 note "seated from $far m away, hidden for $hid s of a loading screen of $load s"
-[ "${far:-0}" -gt 25 ] || fail "not decided: seated from ${far:-?} m away, more than 25 m needed"
+happened "$((${far:-0} > 25 ? 1 : 0))" "seats taken from more than 25 m away, their game loading"
 # Its seat lands up to some seconds after it was said; a pose from before it
 # taken for the seat's would have shown the body at once.
 expect_value "$hid" '>' 5

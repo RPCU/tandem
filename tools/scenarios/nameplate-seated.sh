@@ -15,6 +15,9 @@ expect 'player [0-9]+: seated in seat_front_left of player [0-9]+.s car' 40
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 expect "hud: player $pid.s nameplate anchored by the engine: seated: slot 'vehMappin' of .* of the car" 20
 await_value over '~' '^plate on, [0-9.]+ m beside and ' 15 nameplate car
+# Their car in the picture, them in it: seen from outside, from inside below.
+seen=0
+[[ $over != *' m beside and '* ]] || seen=$((seen + 1))
 # The plate at most 1 m beside the car's middle, 0.5 to 3 m over the
 # ground under it, as the picture shows them.
 read -r beside above <<<"$(sed -nE 's/^plate on, ([0-9.]+) m beside and (-?[0-9.]+) m over its car.*/\1 \2/p' <<<"$over")"
@@ -29,6 +32,7 @@ cmd vehicle camera medium
 expect "hud: player $pid.s nameplate left to its car.s marker \(in our car\)" 10
 pause 2 # settle: the camera behind the car
 await_value behind '~' '^plate off, [0-9.]+ m beside and ' 5 nameplate car
+[[ $behind != *' m beside and '* ]] || seen=$((seen + 1))
 mark
 cmd markers
 expect "markers: player $pid \(.*\) on their car at \(" 5
@@ -46,4 +50,6 @@ cmd vehicle unride
 expect 'vehicle ride: out' 10
 cmd coop set nameplates near
 expect 'setting: nameplates = near' 10
+[ "$seen" -eq 2 ] || fail "not decided: their car was in the picture in $seen of 2 views"
+happened "$seen" "views of a seated partner's car (from outside, from inside)"
 reject 'watchdog: game thread silent'
