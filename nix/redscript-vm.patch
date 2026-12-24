@@ -8085,12 +8085,12 @@ index 0000000..d2e3047
 +    def!("ItemID.GetRngSeed", 1, |l, mc, a, p| Some(Value::U32(l.item.get(&a[0], "rngSeed").map_or(0, |s| as_u64(&s) as u32))));
 +    def!("ItemID.CreateFromSeedWithOffset", 3, |l, mc, a, p| {
 +        let seed = (as_u64(&a[1]) as u32).wrapping_add(as_i32(&a[2]) as u32);
-+        Some(l.item.make(mc, vec![a[0].clone(), Value::U32(seed), Value::U16(0), Value::U8(0)]))
++        Some(l.item.make(mc, vec![a[0].clone(), Value::U32(seed), Value::U16({ static MADE: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(1); MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed).max(1) }), Value::U8(0)])) // a new number each time, compared as the game does
 +    });
 +    def!("ItemID.GetCombinedHash", 1, |l, mc, a, p| {
 +        let id = l.item.get(&a[0], "id").map_or(0, |id| tweak_number(&tdb_text(&id, p)));
 +        let seed = l.item.get(&a[0], "rngSeed").map_or(0, |s| as_u64(&s));
-+        Some(Value::U64(id ^ (seed << 40)))
++        Some(Value::U64(id ^ (seed << 40) ^ l.item.get(&a[0], "uniqueCounter").map_or(0, |c| as_u64(&c) << 24)))
 +    });
 +    def!("TDBID.ToNumber", 1, |l, mc, a, p| Some(Value::U64(tweak_number(&tdb_text(&a[0], p)))));
 +
