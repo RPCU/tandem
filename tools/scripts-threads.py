@@ -41,6 +41,14 @@ object itself. Refused: writing a field of any other script object of ours,
 changing an array or a hash map held in one, and a `Take...` native (the
 game thread's side of a queue).
 
+A hook several of which run at once on objects they share (an AI class's, a
+DamageSystem's) is held to one more rule, whatever the comment above it says:
+no write of a handle, a String or an array of an object it did not make, also
+through a method we added to a game class (its `this` is what the caller
+holds). The engine's store of a handle is not atomic: two writers release the
+old value twice (TargetShootComponent.m_weaponRecord, written for each NPC's
+shot at a partner's puppet: research engine/re.md §13.463).
+
 Fix: queue what happened (TandemStreaming.QueueStreamed, or another native
 that only enqueues) and act on the tick. Or say why not in the comment above
 the hook:
@@ -194,6 +202,8 @@ class Func:
     body_line: int
     comment: str  # the comment lines right above it
     writes: list = field(default_factory=list)  # (line, what, a field of its own object)
+    handles: list = field(default_factory=list)  # the same, of a field two writers must not share
+    added: list = field(default_factory=list)  # as `calls`, on a game object: our added methods
     calls: list = field(default_factory=list)  # (line, [Func], text, how the receiver is held)
     reason: list = None  # why it changes state: [(Func, line, what)...]
     probes: list = field(default_factory=list)  # the names its HookRan calls say
@@ -277,6 +287,17 @@ def element(kind: str) -> str:
 
 def is_handle(kind: str) -> bool:
     return (kind or "").strip().startswith(("ref<", "wref<", "script_ref<"))
+
+
+STRUCT_PART = re.compile(r"\.(X|Y|Z|W|i|j|k|r|Roll|Pitch|Yaw)$")  # of a vector, an angle
+
+
+def shared_type(kind: str) -> bool:
+    """A field two threads must not write at once: a handle, a String, an
+    array (the second writer lets the first's old value go again), or an
+    engine object's field whose type our sources do not say."""
+    kind = (kind or "").strip()
+    return kind == ENGINE or is_handle(kind) or kind == "String" or bool(element(kind))
 
 
 def parse(directory: Path):
@@ -414,6 +435,31 @@ class Analysis:
                         seen.add((id(h), mode))
                         todo.append((h, mode))
         return out
+
+    def added_field(self, name: str) -> str:
+        """The type of a field we added to a game class, by its name; of the
+        hit a pipeline runs, a value: each hit is one job's own."""
+        for c in self.classes.values():
+            if name in c.fields and self.classes.get("+" + c.name) is c:
+                return "Bool" if c.name == "gameHitEvent" else c.fields[name]
+        return ""
+
+    def shared_handles(self, f: Func) -> list:
+        """Every handle, String or array field of a shared object `f` can
+        reach a write of: (function, line, what). A comment above `f` that says
+        it is safe does not cover those; one above the writing function does."""
+        seen, out, todo = {(id(f), False)}, [], [(f, False)]
+        while todo:
+            g, owned = todo.pop()
+            if not g.own_writes_safe:
+                out += [(g, line, what) for line, what, own in g.handles if not (owned and own)]
+            for _, targets, _, held in g.calls + g.added:
+                mode = held == "owned" or (held == "own" and owned)
+                for h in targets:
+                    if (id(h), mode) not in seen:
+                        seen.add((id(h), mode))
+                        todo.append((h, mode))
+        return sorted(set((g.path.name, line, g.label, what) for g, line, what in out))
 
     def parents(self, cls: str):
         """cls and its ancestors: ours, then the game's (the classes file)."""
@@ -586,6 +632,7 @@ class Scan:
         f, a = self.f, self.a
         t = self.tok(i)
         kind, root, depth, last_field, text = "", None, 0, False, t
+        raw = ""  # the last field's type as declared ("!" an engine's, unsaid)
         j = i + 1
         if t == "(":
             c = min(self.close(i), end)
@@ -643,11 +690,13 @@ class Scan:
                     j, last_field = c + 1, False
                 else:
                     kind = self.field(kind, name)
+                    raw = self.raw
                     j, last_field = j + 2, True
                 depth += 1
             elif self.tok(j) == "[":
                 c = self.close(j)
                 self.walk(j + 1, c)
+                raw = element(raw)
                 kind = element(kind) or (ENGINE if kind == ENGINE else "")
                 text += "[]"
                 j = c + 1
@@ -657,14 +706,17 @@ class Scan:
         if root in self.locals and depth == 0 and text.endswith("[]"):
             target = None  # an element of a local array
         self.last = (root, depth, text)
+        self.raw = raw
         return j, kind, target
 
     def field(self, kind: str, name: str) -> str:
         a = self.a
+        self.raw = (a.added_field(name) or ENGINE) if kind == ENGINE else ""
         if kind == ENGINE or not kind:
             return kind
         cls = kind[1:] if kind[:1] in "+=" else base(kind)
         found = a.field_type(cls, name)
+        self.raw = found or (ENGINE if kind.startswith("+") else "")
         if found:
             return found if (a.is_ours(found) or a.is_ours(element(found)) or element(found)
                              or MAP_TYPES.search(found)) else ENGINE
@@ -679,6 +731,13 @@ class Scan:
 
     def assign(self, i: int, target) -> None:
         root, depth, text, kind = target
+        # A method we added to a game class runs on whatever object its caller
+        # holds (the target of several NPCs' shots): its `this` is not its own.
+        wrap = self.f.hook in ("wrapMethod", "replaceMethod") and self.f.owner not in JOB_CLASSES
+        own = root in self.fresh or root == "new" or (root == "this" and wrap and depth <= 1)
+        if (not own and root not in ("engine", "call", "(", "static") and shared_type(self.raw)
+                and not STRUCT_PART.search(text)):
+            self.f.handles.append((self.line(i), f"writes {text}", root == "this"))
         if self.owned(root, depth) or root in ("engine", "call", "(", "static"):
             return
         holder = self.locals.get(root, "") if root != "this" else "this"
@@ -735,6 +794,9 @@ class Scan:
                 f.writes.append((line, f"{text}(): changes a map", root == "this"))
             return ENGINE
         if kind == ENGINE:
+            # A method we added to a game class, on an object of one.
+            if targets := [g for g in a.by_name.get(name, []) if g.hook == "addMethod" and not g.static]:
+                f.added.append((line, targets, text, held))
             return ENGINE
         if kind.startswith("+"):
             # The wrapped (engine) object: a method we added, or wrap.
@@ -862,6 +924,12 @@ def main() -> int:
         except ValueError:
             return f"{f.path}:{f.line}"
 
+    def parallel(f: Func) -> bool:
+        """Several calls of one hook at once, on objects they share: the AI's
+        jobs (several NPCs at one target), the hit queue's pipelines."""
+        return bool(f.hook) and (AI_CLASS.match(f.owner) is not None or f.owner in JOB_CLASSES
+                                 or AI_ROOT in ancestry.get(f.owner, []))
+
     targets = []
     for f in funcs:
         if f.hook in ("wrapMethod", "replaceMethod"):
@@ -906,6 +974,14 @@ def main() -> int:
     for f, why in targets:
         opt = OPT_OUT.search(f.comment)
         verdict = "ok"
+        # What a comment above the hook, or a clean verdict, does not cover.
+        for name, line, label, what in (
+                analysis.shared_handles(f) if parallel(f) and not (opt and opt.group(1) == "game thread only") else []):
+            problems += 1
+            print(f"{show(f)}: {f.label} runs several times at once and reaches {label}, which {what} "
+                  f"({name}:{line}): a handle, a String or an array of an object other threads reach. Two "
+                  f"writers release its old value twice (research re.md §13.463). Use a local or queue it, "
+                  f"or say above {label} why no two threads write it.", file=sys.stderr)
         if opt:
             verdict = f"{opt.group(1)}: {opt.group(2)}"
             counts["said"] += 1

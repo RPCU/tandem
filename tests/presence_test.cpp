@@ -373,6 +373,38 @@ TEST_SUITE("presence") {
     CHECK(gate.ShouldSend(0, proto::kPresenceMenu, 260'000));    // the last of it
   }
 
+  TEST_CASE("our loading screen is said once it lasts, and unsaid when it goes") {
+    constexpr std::uint64_t kMs = 1'000;
+    presence::LoadingMark mark;
+    std::uint64_t t = 50'000 * kMs;
+    // Nothing said by our game yet: nothing to add a bit to.
+    CHECK_FALSE(mark.Step(std::nullopt, true, t));
+    CHECK_FALSE(mark.Step(std::nullopt, true, t + 2'000 * kMs));
+    CHECK_FALSE(mark.Step(std::nullopt, false, t + 2'100 * kMs));
+    t += 10'000 * kMs;
+    const proto::Presence said{.health = 200, .flags = proto::kPresenceCombat};
+    CHECK(mark.Step(said, false, t) == said); // as it is
+    CHECK_FALSE(mark.Step(std::nullopt, false, t + 10 * kMs));
+    // A short one: not a word.
+    CHECK_FALSE(mark.Step(std::nullopt, true, t + 20 * kMs));
+    CHECK_FALSE(mark.Step(std::nullopt, true, t + 900 * kMs));
+    CHECK_FALSE(mark.Step(std::nullopt, false, t + 910 * kMs));
+    // One that lasts: once, over what our game said last.
+    CHECK_FALSE(mark.Step(std::nullopt, true, t + 1'000 * kMs));
+    auto sent = mark.Step(std::nullopt, true, t + 2'000 * kMs);
+    REQUIRE(sent);
+    CHECK(sent->health == 200);
+    CHECK(sent->flags == (proto::kPresenceCombat | proto::kPresenceLoading));
+    CHECK_FALSE(mark.Step(std::nullopt, true, t + 30'000 * kMs));
+    // Our game speaks behind it (a new world's first tick): the bit stays.
+    sent = mark.Step(proto::Presence{.health = 255}, true, t + 31'000 * kMs);
+    REQUIRE(sent);
+    CHECK(sent->flags == proto::kPresenceLoading);
+    // Gone: what our game said last, without it.
+    CHECK(mark.Step(std::nullopt, false, t + 32'000 * kMs) == proto::Presence{.health = 255});
+    CHECK_FALSE(mark.Step(std::nullopt, false, t + 33'000 * kMs));
+  }
+
   TEST_CASE("the HUD says the most important thing about the partner") {
     using proto::Life;
     using proto::Place;
@@ -395,6 +427,22 @@ TEST_SUITE("presence") {
     CHECK(presence::StatusOf(Life::Up, Place::City, 1, 0, true, 0, true) == Status::Menu);
     CHECK(presence::StatusOf(Life::Down, Place::City, 1, 0, false, 0, true) == Status::Down);
     CHECK(std::string(presence::NameOf(Status::Remote)) == "remote");
+    // Nothing comes from its game: over what it last said, not over down or
+    // out (a revive goes on).
+    CHECK(presence::StatusOf(Life::Up, Place::City, 1, 0, false, 0, false, true) == Status::Silent);
+    CHECK(presence::StatusOf(Life::Up, Place::City, 3, 0, true, proto::kPresenceMenu, true, true) ==
+          Status::Silent);
+    CHECK(presence::StatusOf(Life::Down, Place::City, 1, 0, false, 0, false, true) == Status::Down);
+    CHECK(presence::StatusOf(Life::Out, Place::City, 1, 0, false, 0, false, true) == Status::Out);
+    CHECK(std::string_view(presence::NameOf(Status::Silent)) == "silent");
+    // Behind a loading screen: over what stood when it came up; silent, down
+    // and out say more. A game that knows nothing of the bit never sets it.
+    const std::uint8_t loading = proto::kPresenceLoading | proto::kPresenceMenu;
+    CHECK(presence::StatusOf(Life::Up, Place::City, 3, 0, false, loading) == Status::Loading);
+    CHECK(presence::StatusOf(Life::Up, Place::City, 1, 0, false, loading, false, true) ==
+          Status::Silent);
+    CHECK(presence::StatusOf(Life::Down, Place::City, 1, 0, false, loading) == Status::Down);
+    CHECK(std::string_view(presence::NameOf(Status::Loading)) == "loading");
     CHECK(std::string_view(presence::NameOf(Status::Scene)) == "scene");
   }
 
@@ -513,6 +561,8 @@ TEST_SUITE("presence") {
     using presence::Status;
     CHECK(presence::StandingSignOpacity(Status::Menu, 3.f) == 1.f);
     CHECK(presence::StandingSignOpacity(Status::Remote, 3.f) == 1.f);
+    CHECK(presence::StandingSignOpacity(Status::Silent, 3.f) == 1.f);
+    CHECK(presence::StandingSignOpacity(Status::Loading, 3.f) == 1.f);
     CHECK(presence::StandingSignOpacity(Status::Menu, 16.f) == doctest::Approx(0.5f));
     CHECK(presence::StandingSignOpacity(Status::Menu, 25.f) == 0.f);
     // Every other state has its own look (down, a scene) or none.
@@ -534,6 +584,34 @@ TEST_SUITE("presence") {
     // On foot: the plate as ever.
     CHECK_FALSE(presence::SeatedPlateHidden(false, false, 3.f));
     CHECK_FALSE(presence::SeatedPlateHidden(false, true, 3.f));
+  }
+
+  TEST_CASE("the marker leaves a partner's face and its nameplate alone") {
+    // Its nameplate shows: that has the icon, the name and the distance.
+    CHECK(presence::MarkerHidden(true, false, true, 12.f));
+    CHECK(presence::MarkerHidden(true, true, true, 80.f));
+    // On foot in the frame up close: nothing on the face, nameplates off too.
+    CHECK(presence::MarkerHidden(false, false, true, 1.f));
+    CHECK(presence::MarkerHidden(false, false, true, std::nanf("")));
+    // Farther, behind us, or in a car (its roof): the marker.
+    CHECK_FALSE(presence::MarkerHidden(false, false, true, presence::kMarkerFace));
+    CHECK_FALSE(presence::MarkerHidden(false, false, false, 2.f));
+    CHECK_FALSE(presence::MarkerHidden(false, true, true, 2.f));
+  }
+
+  TEST_CASE("the nameplate hangs over the head in every pose") {
+    const proto::Vec3 feet{10.f, 20.f, 5.f};
+    const auto standing = presence::PlatePoint(feet, {10.f, 20.1f, 6.7f}, true);
+    CHECK(standing.z == doctest::Approx(7.f)); // as the 2 m of before
+    // Lying: over the head on the ground, not 2 m up over the feet.
+    const auto lying = presence::PlatePoint(feet, {11.6f, 20.f, 5.2f}, true);
+    CHECK(lying.x == doctest::Approx(11.6f));
+    CHECK(lying.z == doctest::Approx(5.5f));
+    // Not read, or read at the world's origin: over the feet.
+    const proto::Vec3 over{10.f, 20.f, 7.f};
+    CHECK(presence::PlatePoint(feet, {11.6f, 20.f, 5.2f}, false) == over);
+    CHECK(presence::PlatePoint(feet, {}, true) == over);
+    CHECK(presence::PlatePoint(feet, {std::nanf(""), 0.f, 0.f}, true) == over);
   }
 
   TEST_CASE("a hit puppet flinches the way the hit went and comes back to rest") {

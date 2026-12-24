@@ -54,6 +54,8 @@ public class TandemPause {
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
+    // Said, as Activities.reds Start: a save loaded from the pause menu.
+    TandemNative.SendPaused(false);
   }
 
   public func SetReady() -> Void {

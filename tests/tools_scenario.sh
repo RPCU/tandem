@@ -1,0 +1,205 @@
+#!/usr/bin/env bash
+# tools/scenario.sh's own steps on two folders that answer as games do (no
+# game, no network): where the seconds of a run go, a staging failure told
+# from a test's, a teleport that does not hold made again, the partner
+# readied while our game resets. What scenarios find is not tested here.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+box=$(mktemp -d)
+games=()
+trap 'kill "${games[@]}" 2>/dev/null || true; [ -n "${KEEP:-}" ] || rm -rf "$box"' EXIT
+mkdir -p "$box/bin" "$box/home" "$box/tree/build/windows/plugin" "$box/scenarios"
+cp -r tools scripts tweaks dist "$box/tree/"
+echo dll >"$box/tree/build/windows/plugin/tandem.dll"
+cat >"$box/bin/ssh" <<'SSH'
+#!/usr/bin/env bash
+exec bash -c "${!#}"
+SSH
+printf '#!/usr/bin/env bash\necho "scp: none here" >&2\nexit 1\n' >"$box/bin/scp"
+chmod +x "$box/bin/"*
+export HOME=$box/home PATH=$box/bin:$PATH TANDEM_SSH_MUX=0 TANDEM_INSTANCES=$box
+export TANDEM_INSTANCE=a TANDEM_PARTNER=c TANDEM_SCENARIO_DIR=$box/scenarios
+unset GAME_DIR TANDEM_GOLDEN GAME_HOST
+stamp=$(cd "$box/tree" && cat build/windows/plugin/tandem.dll scripts/tandem/*.reds tweaks/tandem/*.tweak dist/exceptions.txt | sha256sum | cut -c1-16)
+
+game() { # NAME: a game's side: its commands taken, their lines said
+  local me=$1 dir=$box/$1/game log cmd text at='-900.00 1800.00 36.00 0' falls players=none x y z
+  log=$dir/red4ext/logs/tandem-2026-01-01-00-00-00.log cmd=$dir/red4ext/plugins/tandem/tandem.cmd
+  line() { echo "[$(date '+%F %T.%3N')] [info    ] [   320] [tandem] $*" >>"$log"; }
+  line "[script] playing"
+  while [ -d "$box" ]; do
+    [ -e "$cmd" ] || {
+      sleep 0.03
+      continue
+    }
+    text=$(<"$cmd")
+    rm -f "$cmd"
+    line "command: $text"
+    case $text in
+    'test reset') sleep 1 && line '[script] test reset: ready (on foot, at the test field)' ;;
+    'test choice') line '[script] test choice: 0 hub(s) up, no call' ;;
+    'test query world') line '[script] test query: world = running' ;;
+    'test query world sim') line "[script] test query: world sim = $(date +%s.%N | cut -c6-13)" ;;
+    'test query players') line "[script] test query: players = $players" ;;
+    'test query position') line "[script] test query: position = $at" ;;
+    degraded) line 'degraded: registry: 0 states, 0 fallbacks' && line 'degraded: registry end' ;;
+    teleport*)
+      read -r x y z _ <<<"${text#teleport }"
+      [ "$text" != 'teleport home' ] || x=-915.0 y=1879.5 z=36.19
+      line "[script] teleport: ($x, $y, $z) yaw 0"
+      falls=$(cat "$box/$me.falls" 2>/dev/null || echo 0)
+      if [ "$falls" -gt 0 ] && [ "$text" != 'teleport home' ]; then
+        echo $((falls - 1)) >"$box/$me.falls"
+        at="510.00 20.00 3.00 0"
+        [ ! -e "$box/$me.under" ] || at="$x $y $(awk -v z="$z" 'BEGIN { print z - 16.8 }') 0"
+        [ ! -e "$box/$me.lost" ] || line 'degraded: fallback landing lost: no ground under our V after 8.0 s'
+      else
+        at="$x $y $z 0"
+      fi
+      line "[script] teleport: settled at ${at% *} after 1.0 s"
+      ;;
+    'coop join'*)
+      players=1
+      line '[script] in the session as player 2'
+      line '[script] arrival: beside player 1 already'
+      echo "[$(date '+%F %T.%3N')] [info    ] [   320] [tandem] joined (player 2, Alan)" >>"$box/a/game/red4ext/logs/tandem-2026-01-01-00-00-00.log"
+      ;;
+    'coop leave')
+      players=none
+      line '[script] story: off'
+      ;;
+    esac
+  done
+}
+for me in a c; do
+  plugin=$box/$me/game/red4ext/plugins/tandem
+  mkdir -p "$plugin" "$box/$me/game/red4ext/logs"
+  : >"$box/$me/.tandem-instance"
+  mkdir -p "$box/tree/.cache/instances/$me"
+  : >"$box/tree/.cache/instances/$me/peer.log"
+  # The process the tools look for, with the instance's mark.
+  (
+    export TANDEM_INSTANCE_ID=$box/$me
+    exec -a 'Z:\game\Cyberpunk2077.exe' bash -c 'while sleep 2; do :; done'
+  ) &
+  games+=($!)
+  game "$me" &
+  games+=($!)
+done
+port_a=$("$box/tree/tools/instance.sh" port a) port_c=$("$box/tree/tools/instance.sh" port c)
+printf 'role = host\nport = %s\n' "$port_a" >"$box/a/game/red4ext/plugins/tandem/tandem.ini"
+printf 'role = off\nport = %s\n' "$port_c" >"$box/c/game/red4ext/plugins/tandem/tandem.ini"
+echo "$stamp host" >"$box/a/game/red4ext/plugins/tandem/.started"
+echo "$stamp off" >"$box/c/game/red4ext/plugins/tandem/.started"
+
+sc() { printf '# %s\n#\n%s\n' "$1" "${3:-# (one game)}" >"$box/scenarios/$1.sh" && cat >>"$box/scenarios/$1.sh" && : "$2"; }
+sc passes - <<'S'
+ensure host
+at "10 20 30"
+staged
+stands ours "10 20 30 0"
+pause 1.5
+S
+sc falls-once - <<'S'
+ensure host
+at "10 20 30"
+S
+sc falls-same - <<'S'
+ensure host
+at "10 20 30"
+S
+sc under-the-map - <<'S'
+ensure host
+at "10 20 9"
+S
+sc lower-ground - <<'S'
+ensure host
+at "10 20 9" lower
+S
+sc test-fails - <<'S'
+ensure host
+at "10 20 30"
+staged
+expect 'a line that never comes' 1
+S
+sc before-staged - <<'S'
+ensure host
+expect 'a line that never comes' 1
+staged
+S
+sc not-there - <<'S'
+ensure host
+at "10 20 30"
+cmd teleport 50 20 30
+sleep 0.5
+stands ours "10 20 30"
+S
+sc pair - '# needs two games' <<'S'
+ensure host
+partner_join
+staged
+pause 1
+S
+check() { # NAME WANT-REGEX... : the run's output has each
+  local name=$1 want got
+  shift
+  got=$(cd "$box/tree" && timeout 120 tools/scenario.sh "$name" 2>&1) || true
+  for want in "$@"; do
+    grep -qE -- "$want" <<<"$got" || {
+      echo "tools_scenario: $name: no '$want' in:"
+      echo "$got"
+      exit 1
+    }
+  done
+  echo "ok: $name"
+}
+check passes '^  PASS \(' '^  game: running this build as host' '^  time: before [0-9]+, reset [1-9][0-9]*, start [0-9]+, join 0, staging [0-9]+, test [1-4], end [0-9]+ s' '^== tested: [1-3] s of [0-9]+ s'
+echo 1 >"$box/a.falls"
+check falls-once 'ours V not at 10 20 30, settled at 510.00' '^  at 10 20 30' '^  PASS \('
+echo 9 >"$box/a.falls"
+check falls-same 'FAIL: our V did not come to 10 20 30 .*did not hold' '^  STAGING FAILED \('
+echo 9 >"$box/a.falls" && touch "$box/a.under"
+check under-the-map 'FAIL: .*settled at 10 20 -7.8.* \(16.8 m under the 9 asked\)' '^  STAGING FAILED \('
+check lower-ground '^  at 10 20 9' '^  PASS \('
+rm "$box/a.under"
+echo 0 >"$box/a.falls"
+# The landing guard gave up on the way: the mod's failure, never made again.
+echo 1 >"$box/a.falls" && touch "$box/a.lost"
+check falls-once "FAIL: ours V fell on its way .*landing lost" '^  FAILED \('
+rm "$box/a.lost"
+echo 0 >"$box/a.falls"
+check test-fails '^  FAILED \('
+check before-staged '^  STAGING FAILED \('
+check not-there 'FAIL: staging: ours V does not stand at 10 20 30: 40.0 m off' '^  STAGING FAILED \('
+check pair 'partner \(while ours reset\): .*test reset: ready' '^  PASS \('
+# The partner not readied (it takes nothing early): all of it again, as before.
+TANDEM_PARTNER_EARLY=0 check pair '^  partner: .*test reset: ready' '^  PASS \('
+[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL2 PASS5 STAGING4 ' ] || {
+  echo "tools_scenario: run-times.tsv:"
+  cat "$HOME/.cache/tandem/run-times.tsv"
+  exit 1
+}
+# A sweep: a staging that failed is tried once more, and both tries stay in
+# the results (two falls at one place fail the first run, none the second).
+cp "$box/scenarios/falls-same.sh" "$box/tree/tools/scenarios/zz-falls.sh"
+(cd "$box/tree" && git init -q . && git add -A && git -c user.name=t -c user.email=t@example.com -c core.hooksPath=/dev/null commit -qm t) >/dev/null
+echo 2 >"$box/a.falls"
+got=$(cd "$box/tree" && TANDEM_PARTNER='' TANDEM_SCENARIO_DIR=tools/scenarios TANDEM_PASSES=$box/passes timeout 300 tools/sweep.sh --out "$box/sweep" zz-falls 2>&1) || true
+for want in 'zz-falls +staging failed, once more: our V did not come' 'zz-falls +PASS' '^== 1 staged again:' '^  zz-falls, then PASS: our V did not come'; do
+  grep -qE -- "$want" <<<"$got" || {
+    echo "tools_scenario: the sweep: no '$want' in:"
+    echo "$got"
+    cat "$box"/sweep/*.log
+    exit 1
+  }
+done
+[ -s "$box/sweep/zz-falls.staging.log" ] || {
+  echo "tools_scenario: the sweep kept no output of the first try"
+  exit 1
+}
+! grep -q zz-falls "$box/passes" 2>/dev/null || {
+  echo "tools_scenario: a pass after a staging made again was noted: later sweeps would skip it"
+  exit 1
+}
+echo "ok: a sweep's second try"
+echo "tools_scenario: all passed"

@@ -433,6 +433,100 @@ TEST_CASE("a save loaded inside the session: the loader's NPCs and bodies go, no
   CHECK(s->h.proxies.contains(guests));
 }
 
+TEST_CASE("a save loaded inside the session: the others' NPCs are told again to the new world") {
+  // The loader's scripts are new: they know none of the proxies the old ones
+  // kept, and an owner says a health or a seat only when it changes. Told
+  // nothing, a partner's wounded driver came back from the record alone, at
+  // full health and out of its seat, in the road where its car drove.
+  for (const bool host : {true, false}) {
+    CAPTURE(host);
+    auto s = Start();
+    auto &owner = host ? s->ga : s->h;
+    auto &loader = host ? s->h : s->ga;
+    owner.Announce(1);
+    const auto npc = MakeNpcId(owner.endpoint->You(), 1);
+    REQUIRE(s->Until([&] { return loader.proxies.contains(npc); }));
+    owner.endpoint->SendNpcHealth({.npc = npc, .health = 0.3f});
+    owner.endpoint->SendNpcSeat({.npc = npc, .owner = owner.endpoint->You(), .seat = 42});
+    REQUIRE(s->Until([&] {
+      const auto &healths = loader.endpoint->NpcHealths();
+      const auto it = healths.find(npc);
+      return it != healths.end() && it->second.health == 0.3f;
+    }));
+    s->For(300ms);
+
+    loader.proxies.clear(); // its new world
+    loader.endpoint->OurWorldAnew();
+    if (!host) // (as net_thread.cpp does)
+      loader.endpoint->AskResync(proto::kDomainNpcs);
+    // What its new scripts hear, in order: a word on an NPC they show no
+    // proxy of is lost on them.
+    bool spawn = false, health = false, seat = false;
+    const auto until = std::chrono::steady_clock::now() + 1s;
+    while (!(spawn && health && seat) && std::chrono::steady_clock::now() < until) {
+      const auto events = loader.endpoint->Update(1ms);
+      for (const auto &event : events) {
+        if (const auto *said = std::get_if<events::HostNpcSpawn>(&event))
+          spawn = spawn || said->spawn.npc == npc;
+        else if (const auto *share = std::get_if<events::HostNpcHealth>(&event))
+          health = health || (spawn && share->health.npc == npc && share->health.health == 0.3f);
+        else if (const auto *place = std::get_if<events::HostNpcSeat>(&event))
+          seat = seat || (spawn && place->seat.npc == npc && place->seat.seat == 42);
+      }
+      loader.See(events);
+      owner.See(owner.endpoint->Update(1ms));
+    }
+    CHECK(spawn);
+    CHECK(health);
+    CHECK(seat);
+    CHECK(loader.duplicateSpawns == 0);
+  }
+}
+
+TEST_CASE("a save loaded inside the session lets go of the others' NPCs our V held") {
+  // An owner keeps a grapple or a carry until its let-go, or until the
+  // holder's puppet goes (Takedowns.reds HostKeep): a loader's puppet stays,
+  // and its new scripts hold nothing to let go of. A takedown or a finisher
+  // ends with its animation.
+  for (const bool host : {true, false}) {
+    CAPTURE(host);
+    auto s = Start();
+    auto &owner = host ? s->ga : s->h;
+    auto &loader = host ? s->h : s->ga;
+    const auto us = loader.endpoint->You();
+    const auto id = [&](std::uint32_t counter) {
+      return MakeNpcId(owner.endpoint->You(), counter);
+    };
+    using How = proto::NpcHoldKind;
+    const std::vector<std::pair<proto::PlayerId, How>> holds{
+        {us, How::Grappled},
+        {us, How::Carried},
+        {us, How::Takedown},
+        {us, How::Finisher},
+        {owner.endpoint->You(), How::Grappled}};
+    for (std::uint32_t i = 0; i < holds.size(); ++i)
+      owner.Announce(i + 1);
+    REQUIRE(s->Until([&] { return loader.proxies.size() == holds.size(); }));
+    for (std::uint32_t i = 0; i < holds.size(); ++i)
+      owner.endpoint->SendNpcHold(
+          {.npc = id(i + 1), .player = holds[i].first, .how = holds[i].second});
+    REQUIRE(s->Until([&] { return loader.endpoint->NpcHolds().size() == holds.size(); }));
+    owner.holdActions = true;
+    loader.proxies.clear(); // its new world
+    loader.endpoint->OurWorldAnew();
+    s->For(300ms);
+    // Asked of the owner's game in our V's name, once each; nothing else.
+    std::map<proto::NpcId, proto::NpcActionKind> asked;
+    for (const auto &action : owner.heldActions) {
+      CHECK(action.player == us);
+      asked[action.npc] = action.kind;
+    }
+    CHECK(owner.heldActions.size() == 2);
+    CHECK(asked[id(1)] == proto::NpcActionKind::Release);
+    CHECK(asked[id(2)] == proto::NpcActionKind::Drop);
+  }
+}
+
 TEST_CASE("a body dropped on parting from its owner is not spoken of to that game again") {
   // sim-fuzz --players 4, seed 7019: a guest that parted from the host let
   // the body of the host's knocked out NPC go; linked again, it heard that

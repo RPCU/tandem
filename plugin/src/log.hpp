@@ -13,6 +13,8 @@
 #include "observing.hpp"
 #include "perf.hpp"
 
+#include "tandem/hide_codes.hpp"
+
 #include <RED4ext/Api/v1/Logger.hpp>
 #include <RED4ext/Api/v1/PluginHandle.hpp>
 
@@ -20,6 +22,7 @@
 #include <filesystem>
 #include <format>
 #include <string>
+#include <utility>
 
 namespace tandem::plugin::log {
 inline RED4ext::v1::PluginHandle g_handle{};
@@ -30,6 +33,15 @@ inline std::atomic<int> g_level{static_cast<int>(Level::Info)};
 inline void SetLevel(Level level) { g_level.store(static_cast<int>(level)); }
 inline bool Enabled(Level level) {
   return static_cast<int>(level) <= g_level.load(std::memory_order_relaxed);
+}
+
+// Players send their logs with bug reports: every line keeps only the first
+// two characters of a join code (net::HideJoinCodes). A test game (tandem.ini
+// `test`) writes them whole, for the scenarios that read one to join by it.
+inline std::atomic<bool> g_codesWhole{false};
+inline void SetCodesWhole(bool whole) { g_codesWhole.store(whole); }
+inline std::string Written(std::string line) {
+  return g_codesWhole.load(std::memory_order_relaxed) ? line : net::HideJoinCodes(std::move(line));
 }
 
 // The observer (observer.hpp, observing.hpp) takes every line, debug ones
@@ -54,7 +66,7 @@ void ToFile(const char *level, const std::string &message);
 template <class... Args> void Always(std::format_string<Args...> format, Args &&...args) {
   if (!g_logger)
     return;
-  const auto message = std::format(format, std::forward<Args>(args)...);
+  const auto message = Written(std::format(format, std::forward<Args>(args)...));
   const Perf::Scope timed(Work::LogWrite); // (RED4ext's logger and our file)
   g_logger->Info(g_handle, message.c_str());
   ToFile("info", message);
@@ -68,7 +80,7 @@ template <class... Args> void Debug(std::format_string<Args...> format, Args &&.
   const bool logged = g_logger && Enabled(Level::Debug);
   if (!logged && !Observing())
     return;
-  const auto message = std::format(format, std::forward<Args>(args)...);
+  const auto message = Written(std::format(format, std::forward<Args>(args)...));
   if (logged) {
     const Perf::Scope timed(Work::LogWrite); // (RED4ext's logger and our file)
     g_logger->Info(g_handle, message.c_str());
@@ -82,7 +94,7 @@ template <class... Args> void Info(std::format_string<Args...> format, Args &&..
   const bool logged = g_logger && Enabled(Level::Info);
   if (!logged && !Observing())
     return;
-  const auto message = std::format(format, std::forward<Args>(args)...);
+  const auto message = Written(std::format(format, std::forward<Args>(args)...));
   if (logged) {
     const Perf::Scope timed(Work::LogWrite); // (RED4ext's logger and our file)
     g_logger->Info(g_handle, message.c_str());
@@ -96,7 +108,7 @@ template <class... Args> void Warn(std::format_string<Args...> format, Args &&..
   const bool logged = g_logger && Enabled(Level::Warn);
   if (!logged && !Observing())
     return;
-  const auto message = std::format(format, std::forward<Args>(args)...);
+  const auto message = Written(std::format(format, std::forward<Args>(args)...));
   if (logged) {
     const Perf::Scope timed(Work::LogWrite); // (RED4ext's logger and our file)
     g_logger->Warn(g_handle, message.c_str());
@@ -109,7 +121,7 @@ template <class... Args> void Warn(std::format_string<Args...> format, Args &&..
 template <class... Args> void Error(std::format_string<Args...> format, Args &&...args) {
   if (!g_logger)
     return;
-  const auto message = std::format(format, std::forward<Args>(args)...);
+  const auto message = Written(std::format(format, std::forward<Args>(args)...));
   const Perf::Scope timed(Work::LogWrite); // (RED4ext's logger and our file)
   g_logger->Error(g_handle, message.c_str());
   ToFile("error", message);
