@@ -11,6 +11,26 @@ public class TandemVmTestMarkers {
     TandemVmEqualInt(RoundF(TandemMarkers.ParseMetres("Alan")), -1, "no number");
   }
 
+  // A marker taken back whose registration comes late (the game's queue
+  // dropped our taking it off): taken off again, not left over the partner.
+  public static func TestALateMarkerIsTakenOff() -> Void {
+    VmScene.Reset();
+    TandemVmSet("GetMappinSystem", new VmPinQueue());
+    TandemVmSetInt("unregistered", 0);
+    TandemVmSetInt("mappins kept", 0);
+    TandemVmSetInt("mappin late", 0);
+    let markers = new TandemMarkers();
+    markers.VmTakenBack(7ul, 10.0);
+    markers.TakeOff(11.0);
+    TandemVmEqualInt(TandemVmGetInt("unregistered"), 0, "not there: nothing to do");
+    TandemVmSetInt("mappin late", 7);
+    markers.TakeOff(12.0);
+    TandemVmEqualInt(TandemVmGetInt("unregistered"), 1, "it came all the same: off again");
+    markers.TakeOff(41.0);
+    markers.TakeOff(42.0);
+    TandemVmEqualInt(TandemVmGetInt("unregistered"), 1, "forgotten after 30 s");
+  }
+
   // The world label's distance line is ours once it held a mark of ours: the
   // engine writes that line every frame outside OnUpdate, and showed its raw
   // format over a partner standing still (optics, 2026-12-23).
@@ -32,6 +52,14 @@ public class TandemVmTestMarkers {
     theirs.TandemWrite(0u, "", false);
     TandemVmEqualStr(TandemVmGetStr("label"), "", "not ours: not written");
   }
+}
+
+@addMethod(TandemMarkers)
+public func VmTakenBack(id: Uint64, at: Float) -> Void {
+  let mappin: NewMappinID;
+  mappin.value = id;
+  ArrayPush(this.m_offIds, mappin);
+  ArrayPush(this.m_offAt, at);
 }
 
 public class VmQuestLabel extends QuestMappinController {

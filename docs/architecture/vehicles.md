@@ -344,12 +344,22 @@ again`): out and in, except in the car our V rides in, where it is mounted
   then stays where it stood (13 of 69 first seats, none of 71 into a copy
   already standing), so `TrySeat` waits until the copy is in its place
   (`TandemSeats.Placed`), 2 s at most, then seats it all the same; a copy
-  deleted before its driver sat in it is spawned again after 2 s. Putting a
+  we spawned, deleted before its driver sat in it, is spawned again after 2 s
+  (a car taken from the street never: it streams back). A partner who gets
+  out while its puppet waits to be seated again has its movement controller
+  back as from the seat (`OutToWait`, `LeaveSeat`): it stood frozen on foot. Putting a
   driver out and in is this game's alone: only our own V's seat is ever sent
   (`SendSeat`), so no other game hears of it, and a V of ours beside it does
   not slide to the wheel meanwhile (`NoteDriver`, below). **Limit:** in the
   car our own V rides in the driver is still mounted in place, and may stay
-  beside its seat for that ride. Scenario `seat-new-copy` (not yet run). A seat the record lists and the
+  beside its seat for that ride. Scenario `seat-new-copy` (not yet run).
+  **Seated from afar** (`HideLate`): a player respawning into a partner's
+  car, or taking a scene ride's seat, from more than 25 m away gets a loading
+  screen; its game says no pose meanwhile, and the last one, standing, stuck
+  through the roof (the test command `vehicle ride` from 233 m, 6 s,
+  gunprobe 75, 2026-12-23). Its puppet is hidden until a pose newer than the
+  seat comes, shown whatever happens after 20 s (`puppets::SeatPoseLate`);
+  its marker on the car's roof and its party entry stay meanwhile. Not yet run in game. A seat the record lists and the
   body has no slot for (the back seats of a two-seater) is never given
   (`FreeSlot`): a V seated there sat at the car's origin. Two rides after
   it (2026-11-22, teleports, up to 38 m/s, a forced reseat at speed): both

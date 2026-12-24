@@ -98,6 +98,20 @@ TEST_CASE("puppets: posed, its controller back on foot or when wanted, its arriv
   CHECK_FALSE(puppets::ArrivalDue(0.0f, 5.0f));
 }
 
+TEST_CASE("puppets: seated from afar, hidden until a pose of the seat comes") {
+  constexpr std::uint64_t kSeated = 10'000'000;
+  CHECK(puppets::SeatPoseLate(kSeated, kSeated, 0.0f));
+  // Its game loads for 6 s: nothing newer.
+  CHECK(puppets::SeatPoseLate(kSeated, kSeated, 6.0f));
+  // Sampled before the seat, landed after it: still standing.
+  CHECK(puppets::SeatPoseLate(kSeated + 100'000, kSeated, 0.2f));
+  // The seat's first pose.
+  CHECK_FALSE(puppets::SeatPoseLate(kSeated + 6'000'000, kSeated, 6.1f));
+  // Never hidden for good, nor for a player who says no pose.
+  CHECK_FALSE(puppets::SeatPoseLate(kSeated, kSeated, puppets::kSeatPoseWait));
+  CHECK_FALSE(puppets::SeatPoseLate(0, 0, 0.0f));
+}
+
 TEST_CASE("puppets: its collider off while our V touches it, on again once apart") {
   // On one spot, side by side: off.
   CHECK(puppets::ColliderOff(false, 0.0f, 0.0f));
