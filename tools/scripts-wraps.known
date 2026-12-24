@@ -180,7 +180,7 @@ NewHudPhoneGameController.CallContact 81f20d2776b0 2.51
 NewHudPhoneGameController.ExecuteAction 9cb0ad4e6eff 2.51
 NewHudPhoneGameController.GetIncomingContact 8615db753882 2.51
 NewHudPhoneGameController.GotoSmsMessenger a701fc699259 2.51
-NewHudPhoneGameController.OnAction f01d8d837d71 ?
+NewHudPhoneGameController.OnAction f01d8d837d71 2.51
 NewHudPhoneGameController.RefreshSmsMessager d32077eb7002 2.51
 NewHudPhoneGameController.SelectOtherTab 509370981b84 2.51
 NewHudPhoneGameController.SetScreenType 16e14662e55b 2.51
@@ -349,8 +349,8 @@ VendorDataManager.GetStorageItems bea0fe72a916 2.51
 VendorDataManager.TransferItem 24cd502d92bc 2.51
 VendorHubMenuGameController.OnInitialize 72acccc0ddc4 2.51
 VendorHubMenuGameController.OnUninitialize 51d1110327a7 2.51
-WarningMessageGameController.OnHidden 5cae3b9751c6 ?
-WarningMessageGameController.OnWarningMessageUpdate 0bed09d52e0a ?
+WarningMessageGameController.OnHidden 5cae3b9751c6 2.51
+WarningMessageGameController.OnWarningMessageUpdate 0bed09d52e0a 2.51
 Window.OnPhysicalDestructionEvent dc8f1e477edd 2.51
 WorldMapMenuGameController.RefreshInputHints 93e2bf232a1e 2.51
 WorldMapMenuGameController.TryFastTravel 22aff8cc03b8 2.51
