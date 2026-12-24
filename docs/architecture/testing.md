@@ -629,10 +629,14 @@ helps:
   chest, within 3 degrees): a failure before it is `STAGING FAILED` (not passed, and told from
   the test's; a start, a reset or a join that fails is always `FAILED`: our
   mod does those), and its seconds are not the test's.
-- `happened N WHAT` in a scenario: what it is about did happen, N times ("4
-  nodes switched", "17 shots landed"), counted on what the test acted on. The
-  PASS line and the sweep's `results.txt` repeat it; 0, or a count never
-  reached, is no verdict (`STAGING FAILED`), never a pass. A pass without one
+- `happened N WHAT` in a scenario: the occasion it judges came, N times ("4
+  nodes that differed", "17 shots fired at it"). The PASS line and the
+  sweep's `results.txt` repeat it; 0, or a count never reached, is no verdict
+  (`STAGING FAILED`), never a pass; after a miss it is a failure all the
+  same. Count the occasion, never the effect: 0 "nodes switched" would call a
+  fault of the mod the staging's, so the effect has an `expect` of its own
+  (no occasion: no verdict; an occasion without the effect: a failure). A
+  pass without one
   says "its subject is not counted". (2026-12-24: one passed on 0 switched,
   one on a blocked view.) `task scenarios:check` warns about a scenario
   without it; `tools/scenarios-happened.known` holds the older ones and only

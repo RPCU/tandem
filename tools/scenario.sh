@@ -444,10 +444,12 @@ keep_dead() {
 # after.) Hard all the same: a miss of the staging, one without which the
 # rest means nothing (no session, no body), a game that takes no command,
 # and the ninth.
-# happened N WHAT: what the scenario is about did happen, N times ("4 nodes
-# switched", "17 shots landed"), said in its result and the sweep's. None is
-# no verdict, never a pass: a run passed on 0 switched, another on a blocked
-# view (2026-12-24). Count what the test acted on, not what it looked for.
+# happened N WHAT: the occasion the scenario judges came, N times ("4 nodes
+# that differed", "17 shots fired at it"), said in its result and the
+# sweep's. None is no verdict, never a pass: a run passed on 0 switched,
+# another on a blocked view (2026-12-24). The occasion, never the effect:
+# whether our mod switched them is an expect of its own, and a failure; 0
+# "nodes switched" here would call that fault the staging's.
 no_verdict=''
 happened() {
   [[ ${1:-} =~ ^[0-9]+$ ]] && [ -n "${2:-}" ] || fail "happened N WHAT: got '${1:-}' '${2:-}'"
@@ -503,7 +505,8 @@ misses_end() {
 fail() {
   local _staging=''
   ! in_staging || _staging=1
-  [ -z "$no_verdict" ] || _staging=1
+  # (Not when a check missed before: a miss outweighs a missing count.)
+  [ -z "$no_verdict" ] || [ "$(missed)" -gt 0 ] || _staging=1
   # (What missed before a hard stop, in its line: the sweep reads that.)
   if [ "$(missed)" -gt 0 ] && [[ $1 != *'did not hold'* ]]; then
     echo "  FAIL: $1 (and $(missed) check(s) before it did not hold: $(paste -sd'|' "$out/misses.txt" | sed 's/|/ | /g' | cut -c1-400))"

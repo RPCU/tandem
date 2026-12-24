@@ -201,18 +201,24 @@ S
 # that was never reached.
 sc counts - <<'S'
 ensure host
-happened 4 'nodes switched'
-happened 17 'shots landed'
+happened 4 'nodes that differed'
+happened 17 'shots fired at it'
 S
 sc counts-none - <<'S'
 ensure host
 staged
-happened 0 'nodes switched'
+happened 0 'nodes that differed'
+S
+sc counts-after-miss - <<'S'
+ensure host
+staged
+expect 'a line that never comes' 1
+happened 0 'nodes that differed'
 S
 sc counts-not - <<'S'
 ensure host
 if false; then
-  happened 4 'nodes switched'
+  happened 4 'nodes that differed'
 fi
 S
 sc sources-it - <<'S'
@@ -379,8 +385,9 @@ rm "$box/$ours.lost"
 echo 0 >"$box/$ours.falls"
 check test-fails '^  FAILED \('
 check before-staged '^  STAGING FAILED \('
-check counts '^  HAPPENED: 4 nodes switched' '^  PASS \([0-9]+ s\): 4 nodes switched; 17 shots landed$'
-check counts-none '^  FAIL: no verdict, nothing happened to judge: 0 nodes switched' '^  STAGING FAILED \('
+check counts '^  HAPPENED: 4 nodes that differed' '^  PASS \([0-9]+ s\): 4 nodes that differed; 17 shots fired at it$'
+check counts-none '^  FAIL: no verdict, nothing happened to judge: 0 nodes that differed' '^  STAGING FAILED \('
+TANDEM_GO_ON=1 check counts-after-miss "^  MISS 1: no 'a line that never comes'" '^  FAIL: no verdict, .* \(and 1 check\(s\) before it did not hold: ' '^  FAILED \('
 check counts-not '^  FAIL: no verdict: the scenario ended without its count' '^  STAGING FAILED \('
 check misses "FAIL: no 'a first line that never comes'" '^  FAILED \([0-9]+ s\)$'
 [ "$(grep -c 'a last word' <<<"$got" || true)" = 0 ] || { echo 'tools_scenario: misses: went on without being asked to' && exit 1; }
@@ -467,7 +474,7 @@ check pair-car 'car_apart near: player 1.s car here 10.00 20.00 30.00, on the pa
 echo '55.00 20.00 30.00' >"$box/$theirs.car"
 check pair-car 'FAIL: car_apart near: player 1.s car stands 45.0 m apart on the two games \(limit 10 m\)' '^  FAILED \('
 rm "$box/$theirs.car"
-[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL11 PASS11 STAGING9 ' ] || {
+[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL12 PASS11 STAGING9 ' ] || {
   echo "tools_scenario: run-times.tsv:"
   cat "$HOME/.cache/tandem/run-times.tsv"
   exit 1
