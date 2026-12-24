@@ -798,6 +798,14 @@ std::uint64_t Referee::CrossingUs() const {
   return m_lossy ? 3'000'000 : std::max<std::uint64_t>(3'000'000, m_options.limits.reliableLagUs);
 }
 
+// What `from` said while its link passed nothing comes after it, resent: as
+// late as a reliable word may come, and the cut on top. For as long after the
+// cut as those resends take; on a link never cut, nothing.
+std::uint64_t Referee::CutUs(p::PlayerId from) const {
+  const auto cut = m_cuts.find(from);
+  return cut == m_cuts.end() || m_nowUs - cut->second.overUs > 2'000'000 ? 0 : cut->second.lastedUs;
+}
+
 p::PlayerId Referee::CarOwnerOf(p::TrafficId car) const {
   const auto it = m_carOwners.find(car);
   return it == m_carOwners.end() ? p::TrafficOwner(car) : it->second;
@@ -943,6 +951,9 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   m_from = from;
   m_hostNowUs = hostUs;
   ++m_received[message.index()];
+  if (const auto heard = m_heardUs.find(from);
+      heard != m_heardUs.end() && nowUs > heard->second + 1'000'000)
+    m_cuts[from] = {.lastedUs = nowUs - heard->second, .overUs = nowUs};
   m_heardUs[from] = nowUs;
   if (m_left)
     return;
@@ -2151,7 +2162,8 @@ void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
       const auto target = m_lives.find(revive->target);
       const bool down = target != m_lives.end() && target->second.life == p::Life::Down;
       const auto was = m_wasDownUs.find(revive->target);
-      if (!down && (was == m_wasDownUs.end() || m_nowUs - was->second > 5'000'000) &&
+      // (Started while its link was cut: sim-fuzz seed 20077.)
+      if (!down && (was == m_wasDownUs.end() || m_nowUs - was->second > 5'000'000 + CutUs(from)) &&
           m_everPlayers.contains(revive->target))
         Add("authority.revive-not-down",
             std::format("player {} revives player {}, whose V is not down", from, revive->target));
@@ -2334,8 +2346,11 @@ void Referee::FromHost(const p::Message &message, const p::Digest *ours) {
           // Limits::reliableLagUs on a lossy link; a chaos guest's look over,
           // views still coming 2.6 s later, 2026-12-21).
           notOurs(m.player);
-          const bool settled = m_nowUs - m_looksAtUs >
-                               std::max<std::uint64_t>(2'000'000, m_options.limits.reliableLagUs);
+          // (Our own Activity, said while the link was cut, reaches it once it
+          // is back: sim-fuzz seed 10219.)
+          const bool settled =
+              m_nowUs - m_looksAtUs >
+              std::max<std::uint64_t>(2'000'000, m_options.limits.reliableLagUs) + CutUs(m_from);
           const bool unwatched = settled && m.player != m_looksAt;
           if (unwatched)
             Add("optics.unwatched",

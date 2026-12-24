@@ -602,6 +602,74 @@ TEST_CASE("referee: a revive crosses the host's word that a V back from a crash 
   CHECK(Rules(host) == std::vector<std::string>{"authority.revive-not-down"});
 }
 
+TEST_CASE("referee: a word said while a link was cut may be later by the cut, on no other link") {
+  // Player 2's V is up at 20 s; player 3, whose link is cut for 4 s, heard
+  // nothing of it and starts a revive meanwhile (sim-fuzz seed 20077).
+  const auto revive = [](proto::PlayerId by) {
+    return proto::Revive{.player = by, .target = 2, .step = proto::ReviveStep::Start};
+  };
+  const auto play = [&](bool cut) {
+    auto host = Host();
+    host.Received(2, proto::Vitals{.player = 2, .life = proto::Life::Down}, kSecond);
+    host.Received(3, proto::PlayerState{.seq = 1}, 19 * kSecond + 500'000);
+    host.Received(2, proto::Vitals{.player = 2, .revision = 2}, 20 * kSecond);
+    std::uint32_t seq = 1;
+    for (auto at = 20 * kSecond; !cut && at < 24 * kSecond; at += 500'000)
+      host.Received(3, proto::PlayerState{.seq = ++seq}, at);
+    host.Received(3, proto::PlayerState{.seq = ++seq}, 24 * kSecond);
+    host.Received(3, revive(3), 25 * kSecond + 100'000);
+    return Rules(host);
+  };
+  CHECK(play(true).empty());
+  CHECK(play(false) == std::vector<std::string>{"authority.revive-not-down"});
+  // Long after the cut its words are in time again.
+  auto host = Host();
+  host.Received(2, proto::Vitals{.player = 2, .life = proto::Life::Down}, kSecond);
+  host.Received(2, proto::Vitals{.player = 2, .revision = 2}, 2 * kSecond);
+  host.Received(3, proto::PlayerState{.seq = 1}, 2 * kSecond);
+  std::uint32_t seq = 1;
+  for (auto at = 6 * kSecond; at < 9 * kSecond; at += 500'000)
+    host.Received(3, proto::PlayerState{.seq = ++seq}, at);
+  host.Received(3, revive(3), 9 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.revive-not-down"});
+
+  // A view we no longer look through: ours to see for as long as our word
+  // on it may take, the cut on top (seed 10219).
+  const auto views = [](bool cut, std::uint64_t lastUs) {
+    auto guest = Guest();
+    guest.Sent(1, proto::Link{.player = 2, .revision = 1, .mode = proto::LinkMode::Everyone},
+               kSecond);
+    guest.Received(1, proto::Link{.player = 3, .revision = 1, .mode = proto::LinkMode::Everyone},
+                   kSecond);
+    guest.Sent(1,
+               proto::Activity{.player = 2,
+                               .kind = proto::ActivityKind::Remote,
+                               .device = 3,
+                               .entry = static_cast<std::uint32_t>(proto::RemoteSort::Optics)},
+               10 * kSecond);
+    std::uint32_t seq = 0;
+    const auto view = [&](std::uint64_t at) {
+      guest.Received(
+          1,
+          proto::OpticsView{
+              .player = 3,
+              .camera = {.play = 1, .seq = ++seq, .position = {1.f, 2.f, 3.f}, .fov = 70.f}},
+          at);
+    };
+    for (auto at = 10 * kSecond; at <= 20 * kSecond; at += 500'000)
+      view(at);
+    guest.Sent(1, proto::Activity{.player = 2}, 20 * kSecond);
+    for (auto at = 20 * kSecond + 500'000; !cut && at < 24 * kSecond; at += 500'000)
+      view(at);
+    view(24 * kSecond);
+    view(lastUs);
+    return Rules(guest);
+  };
+  CHECK(views(true, 25 * kSecond + 500'000).empty());
+  CHECK(views(false, 25 * kSecond + 500'000) == std::vector<std::string>{"optics.unwatched"});
+  CHECK(views(true, 27 * kSecond) == std::vector<std::string>{"optics.unwatched"});
+}
+
 TEST_CASE("referee: a revive crosses the host's word that a V that lay down left") {
   // sim-fuzz party seed 7019 (#744): player 2 went down, vanished and was
   // timed out; player 3's revive, started while 2 still lay down on its
