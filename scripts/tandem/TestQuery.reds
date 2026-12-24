@@ -19,6 +19,10 @@
 //   hud rects             the down line's text and the party list's, as
 //                         laid out: "NAME LEFT TOP RIGHT BOTTOM", "|"
 //                         between; the bar's in its own widget's units
+//   hud game              the game's own widgets the list yields to, as they
+//                         are drawn (not what `presence hud` forces): "call
+//                         HOW|boss HOW|choices HOW", HOW hidden, or shown
+//                         LEFT TOP RIGHT BOTTOM
 //   hour                  the game's hour of the day, 0 to 23
 //   stamina               our V's stamina, percent (2 decimals)
 //   dilation              yes: time dilation is on in our game (a
@@ -218,6 +222,8 @@ public class TandemTestQuery {
       value = TandemRevive.Restrictions(game);
     } else if Equals(what, "revive") && Equals(arg, "note") {
       value = TandemDownBar.Read();
+    } else if Equals(what, "hud") && Equals(arg, "game") {
+      value = TandemPartyHud.GameWidgets();
     } else if Equals(what, "hud") && Equals(arg, "rects") {
       let presence = TandemPresenceSync.Of(game);
       let hud = IsDefined(presence) ? presence.Hud() : null;
