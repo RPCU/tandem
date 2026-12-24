@@ -58,7 +58,7 @@ started=$(date +%s)
 label=''
 target=v
 crashed=''
-counted='record watch|npc hostile (kill|clear|arm): |npc hostile: [^ ]+ spawning |npc hostile weapons: '
+counted='record watch|npc hostile (kill|clear|arm|wake): |npc hostile: [^ ]+ spawning |npc hostile weapons: '
 
 # This cycle's counted lines so far, in $out/now-LABEL.txt.
 flush() {
@@ -356,23 +356,27 @@ PY
   # clears them and gangers changing guns move them (2026-12-24: FALLS for
   # a count never under its first). The part's result is its transfers.
   # The rule, fixed before the deciding runs (2026-12-24), not to be
-  # changed after them. races: one transfer or more. none: no transfer in
-  # watch_min minutes watched (the field flipping), or the field left alone
-  # in watch_min minutes with two guns firing (record-transfers.py's weak
-  # counts): under one flip a minute of it (a ganger changing guns reads as
+  # changed after them. races: one transfer or more. none: no transfer,
+  # watch_min minutes or more in which the armed gun and another both fired
+  # (record-transfers.py's weak counts; main, 2026-12-24), and either
+  # watch_min minutes watched (the field flipping) or the field left alone:
+  # under one flip a minute of that fire (a ganger changing guns reads as
   # one; 204 in 9 min with the field written, 2026-12-24; a gun it held
   # from before is no flip). Anything else: unmeasured, never a pass.
   local races n watched fired flipped
-  races=$(cat "$out/run-$1.txt" "$out/now-$1.txt" 2>/dev/null | python3 tools/record-transfers.py /dev/stdin)
+  races=$(cat "$out/run-$1.txt" "$out/now-$1.txt" 2>/dev/null | python3 tools/record-transfers.py --gun "${guns%% *}" /dev/stdin)
   n=$(sed -n 's/^transfers \([0-9]*\) in .*/\1/p' <<<"$races")
   watched=$(sed -n 's/.* in \([0-9.]*\) min watched.*/\1/p' <<<"$races")
   fired=$(sed -n 's/.* \([0-9.]*\) min with two guns firing.*/\1/p' <<<"$races")
   flipped=$(sed -n 's/.* \([0-9]*\) flip(s).*/\1/p' <<<"$races")
   if [ "${n:-0}" -gt 0 ]; then
     status=races
+  elif ! awk -v f="${fired:-0}" -v m="$watch_min" 'BEGIN { exit !(f >= m) }'; then
+    status=unmeasured
+    races="$races (under $watch_min min with both guns firing)"
   elif awk -v w="${watched:-0}" -v m="$watch_min" 'BEGIN { exit !(w >= m) }'; then
     status=none
-  elif awk -v f="${fired:-0}" -v x="${flipped:-999}" -v m="$watch_min" 'BEGIN { exit !(f >= m && x < f) }'; then
+  elif awk -v f="${fired:-0}" -v x="${flipped:-999}" 'BEGIN { exit !(x < f) }'; then
     status=none
     races="$races (the field left alone: under one flip a minute of two guns' fire)"
   else
@@ -381,6 +385,12 @@ PY
   echo "$1, baselines (not judged): ${line#*: }" >>"$out/verdict.txt"
   note "verdict, $1: $status: $races"
   echo "$1: $status: $races (at least $watch_min min watched for none)" >>"$out/verdict.txt"
+  # A second sign, information only: the shots at the puppet the host
+  # announced, by gun (0x18d0c3f45e Items.Preset_Pulsar_Neon, 0x1a6984430e
+  # the gangers' own Saratoga); none at our V is logged.
+  if [ "$1" = puppet ]; then
+    echo "puppet: shots at the puppet announced, by weapon: $(grep -ao 'fires at us (weapon 0x[0-9a-f]*' "$peer_log" 2>/dev/null | sort | uniq -c | awk '{ printf "%s%s %s", sep, $1, $NF; sep = ", " }')" >>"$out/verdict.txt"
+  fi
   echo "$status" >"$out/status-$1"
   echo "${races:-}" >"$out/races-$1"
   : "$worst"
@@ -485,6 +495,13 @@ spawn_gangers() {
   expect 'npc hostile open: [0-9]+ of [1-9][0-9]* test NPC\(s\) use no cover' 5
   cmd npc hostile arm "$guns"
   expect 'npc hostile arm: [1-9] of [1-9] standing given:' 5
+  # The control (2026-12-24): a minute armed with no target before the
+  # wake, their weak counts read there (record-transfers.py: still, or the
+  # firing sign proves nothing); a ganger that found a target is said.
+  local before
+  before=$(since | grep -acE 'npc hostile: combat target ' || true)
+  pause 60 # settle: the control minute, the four armed with no target (no line ends it)
+  echo "${label:-?}: control, combat target line(s) before the wake: $(($(since | grep -acE 'npc hostile: combat target ' || true) - before))" >>"$out/verdict.txt"
   if [ "$target" = puppet ]; then
     cmd npc hostile wake puppets
   else
