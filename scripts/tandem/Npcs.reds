@@ -2375,6 +2375,10 @@ public class TandemNpcs {
     for proxy in this.m_proxies {
       ArrayPush(proxyKeys, EntityID.ToHash(proxy.id));
     }
+    // (a body waiting to be deleted with them, as IsProxyEntity says)
+    for id in TandemWheels.LeavingBodies() {
+      ArrayPush(proxyKeys, EntityID.ToHash(id));
+    }
     let system = TandemSystem.Of(this.m_game);
     let puppetKeys: array<Uint64>;
     if IsDefined(system) {
@@ -2399,9 +2403,7 @@ public class TandemNpcs {
       }
       ArrayPush(this.m_lookKnown, ours);
       ArrayPush(this.m_lookPuppet, puppets[i] >= 0);
-      // (a body waiting to be deleted too, as IsProxyEntity says)
-      let body = npcs[i].GetEntityID();
-      ArrayPush(this.m_lookProxy, proxies[i] >= 0 || TandemWheels.BodyLeaving(body));
+      ArrayPush(this.m_lookProxy, proxies[i] >= 0);
       ArrayPush(this.m_lookHidden, hidden[i] >= 0);
       i += 1;
     }
@@ -2487,7 +2489,8 @@ public class TandemNpcs {
     for known in this.m_known {
       ArrayPush(knownIds, known.id);
     }
-    let proxyIds: array<EntityID>;
+    // (a body waiting to be deleted with them, as IsProxyEntity says)
+    let proxyIds = TandemWheels.LeavingBodies();
     for proxy in this.m_proxies {
       ArrayPush(proxyIds, proxy.id);
     }
@@ -2497,7 +2500,7 @@ public class TandemNpcs {
         ArrayPush(kept, id);
         let at = npc.GetWorldPosition();
         let distance = Vector4.Distance(at, here);
-        let candidate = TandemNpcRules.Candidate(count, riding, npc.IsDead(), this.IsPuppet(id), ArrayContains(proxyIds, id) || TandemWheels.BodyLeaving(id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), distance);
+        let candidate = TandemNpcRules.Candidate(count, riding, npc.IsDead(), this.IsPuppet(id), ArrayContains(proxyIds, id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), distance);
         let unlisted = ArrayContains(found, npc) ? 0 : TandemNpcRules.Unlisted(ArrayContains(knownIds, id), candidate, distance, TandemNpcs.NearestV(at, others), far);
         if unlisted > 0 {
           ArrayPush(this.m_unlisted, npc);

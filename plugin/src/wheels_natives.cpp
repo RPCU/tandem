@@ -378,6 +378,16 @@ struct TandemWheels : Red::IScriptable {
     std::scoped_lock lock(g_disposeLock);
     return static_cast<std::int32_t>(g_leaving.size());
   }
+  // Theirs, for a look-up of many at once.
+  static Red::DynArray<Red::EntityID> LeavingBodies() {
+    Red::DynArray<Red::EntityID> ids;
+    if (!g_anyLeaving.load(std::memory_order_relaxed))
+      return ids;
+    std::scoped_lock lock(g_disposeLock);
+    for (const auto id : g_leaving)
+      ids.PushBack(Red::EntityID(id));
+    return ids;
+  }
   // The next body that has waited kRemovalHide, to put out of sight (an empty
   // id: none). The script tick asks, every frame.
   static Red::EntityID TakeBodyToHide() {
@@ -969,6 +979,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWheels, "TandemWheels", {
   RTTI_METHOD(DeleteBody);
   RTTI_METHOD(BodyLeaving);
   RTTI_METHOD(BodiesLeaving);
+  RTTI_METHOD(LeavingBodies);
   RTTI_METHOD(TakeBodyToHide);
   RTTI_METHOD(HoldBodies);
   RTTI_METHOD(SetPartnerPlaces);

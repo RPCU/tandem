@@ -86,6 +86,15 @@ public abstract class VmStubsLeftovers {
     return StrLen(TandemVmGetStr("leaving")) > 0 ? 1 : 0;
   }
 
+  public static func TandemWheels_LeavingBodies() -> array<EntityID> {
+    let ids: array<EntityID>;
+    let leaving = TandemVmGetStr("leaving");
+    if StrLen(leaving) > 0 {
+      ArrayPush(ids, EntityID.FromHash(StringToUint64(leaving, 0ul)));
+    }
+    return ids;
+  }
+
   // The plugin's note of a body that waited long enough ("toHide": once).
   public static func TandemWheels_TakeBodyToHide() -> EntityID {
     if TandemVmGetInt("toHide") == 0 {

@@ -146,12 +146,13 @@ public native class TandemWheels extends IScriptable {
   // while its scene is busy, deleted all the same after 2 s
   // (npcs::RemovalStep). False: not queued (the gate off, or 512 waiting).
   // BodyLeaving: that body waits so, nobody's any more; BodiesLeaving: how
-  // many do. TakeBodyToHide: the next one to put out of sight (none: an
+  // many do; LeavingBodies: which. TakeBodyToHide: the next one to put out of sight (none: an
   // empty id), for the tick. HoldBodies (test): every body waits that long
   // first.
   public static native func DeleteBody(entity: ref<Entity>) -> Bool
   public static native func BodyLeaving(id: EntityID) -> Bool
   public static native func BodiesLeaving() -> Int32
+  public static native func LeavingBodies() -> array<EntityID>
   public static native func TakeBodyToHide() -> EntityID
   public static native func HoldBodies(seconds: Float)
   // The riders of our crowd cars near another V (engine traffic-police.md
