@@ -268,7 +268,9 @@ public class TandemVisibility {
   // (test, scenario npc-absent-armed) on the first of `gangers` (the `npc
   // hostile` ones) that holds a weapon: "absent near": its brain off,
   // left where it is (a teleport moves no NPC: research puppets.md);
-  // "absent stand": our V 5 m from it, on the side it stands, facing it.
+  // "absent stand N": our V 5 m from it, facing it, from the Nth of twelve
+  // sides on (0: the one it stands on) the first with ground and nothing
+  // static between.
   // Then, on that one: "absent old": what holding
   // back an armed one was until 2026-12-24 (its brain off, Fade); "absent
   // on": out of the way (Absent); "absent off": back, its brain too;
@@ -278,8 +280,8 @@ public class TandemVisibility {
       this.TestLook(player);
       return;
     }
-    if Equals(command, "absent stand") {
-      this.TestStand(player);
+    if StrBeginsWith(command, "absent stand ") {
+      this.TestStand(player, StringToInt(StrAfterFirst(command, "stand "), 0));
       return;
     }
     if Equals(command, "absent near") {
@@ -317,7 +319,7 @@ public class TandemVisibility {
     }
   }
 
-  private func TestStand(player: ref<GameObject>) -> Void {
+  private func TestStand(player: ref<GameObject>, first: Int32) -> Void {
     let body = ArraySize(this.m_testIds) > 0 ? GameInstance.FindEntityByID(this.m_game, this.m_testIds[0]) as GameObject : null;
     if !IsDefined(body) {
       TandemNative.Log("visibility: test: none of them here");
@@ -327,10 +329,30 @@ public class TandemVisibility {
     let away = player.GetWorldPosition() - at;
     away.Z = 0.0;
     away.W = 0.0;
-    let to = at + Vector4.Normalize(away) * 5.0;
-    to.W = 1.0;
-    GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, to, Vector4.ToRotation(at - to));
-    TandemNative.Log(s"visibility: test: absent stand: our V to \(to.X) \(to.Y) \(to.Z), 5 m from it");
+    away = Vector4.Normalize(away);
+    let navigation = GameInstance.GetAINavigationSystem(this.m_game);
+    let queries = GameInstance.GetSpatialQueriesSystem(this.m_game);
+    let chest = Vector4(at.X, at.Y, at.Z + 0.9, 1.0);
+    // Its side first, then round it: ground there, and nothing static between
+    // (a container hid it, instance a 2026-12-24).
+    let turn = first;
+    while turn < 12 {
+      let s = SinF(Cast<Float>(turn) * 0.5235988);
+      let c = CosF(Cast<Float>(turn) * 0.5235988);
+      let there = Vector4(at.X + (away.X * c - away.Y * s) * 5.0, at.Y + (away.X * s + away.Y * c) * 5.0, at.Z, 1.0);
+      let ground = navigation.FindPointInSphereForCharacter(there, 1.0, player);
+      if Equals(ground.status, worldNavigationRequestStatus.OK) {
+        let to = ground.point;
+        let hit: TraceResult;
+        if !queries.SyncRaycastByCollisionGroup(Vector4(to.X, to.Y, to.Z + 1.6, 1.0), chest, n"Static", hit, true, false) || !TraceResult.IsValid(hit) {
+          GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, to, Vector4.ToRotation(at - to));
+          TandemNative.Log(s"visibility: test: absent stand: our V to \(to.X) \(to.Y) \(to.Z), 5 m from it at \(at.X) \(at.Y) \(at.Z), try \(turn)");
+          return;
+        }
+      }
+      turn += 1;
+    }
+    TandemNative.Log("visibility: test: absent stand: no open ground 5 m round it");
   }
 
   private func TestLook(player: ref<GameObject>) -> Void {

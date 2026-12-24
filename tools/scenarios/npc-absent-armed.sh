@@ -8,32 +8,58 @@
 # Four pictures of a ganger whose brain is off, our V 5 m from it, facing it
 # (the ganger stays where it fought: a teleport moves no NPC, 5e65ceb9e's run;
 # fd43fbbdb's took a passer-by behind a stair): -before (it stands there), -old (drawn still: the
-# old way hides nothing; it judges that way and fails nothing), -gone (no
-# ganger nor a gun in the air), -back (it stands there again).
+# old way hides nothing; it judges that way and fails nothing), of a second
+# one -gone-before and -gone (no ganger nor a gun in the air), and -back (it
+# stands there again).
 ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode idle --body female
 expect 'joined \(player [0-9]+' 20
 cmd god on
 mkdir -p "$out"
-# ganger: a fresh one, armed, its brain off, our V 5 m from it.
+seen=''
+# ganger: a fresh one, armed, its brain off, our V 5 m from it where its view
+# finds it: three spawned at most, each looked at from every side with ground.
 ganger() {
-  cmd npc hostile clear
-  pause 2 # settle: the one before deleted
-  at test-field
-  mark
-  cmd npc hostile
-  expect 'npc hostile: now hostile' 20
-  pause 6 # settle: its weapon drawn (no line says so)
-  absent near
-  pause 3 # settle: its last step and shot over
-  stand
+  local _
+  for _ in 1 2 3; do
+    cmd npc hostile clear
+    pause 2 # settle: the one before deleted
+    at test-field
+    mark
+    cmd npc hostile
+    expect 'npc hostile: now hostile' 20
+    pause 6 # settle: its weapon drawn (no line says so)
+    absent near
+    pause 3 # settle: its last step and shot over
+    stand && return 0
+    note "this ganger is found from no side: another"
+  done
+  fail "no ganger of three is found by our V's view from 5 m, so nothing here would prove anything: $seen"
 }
-# stand: our V 5 m from the ganger, facing it.
+# stand: our V 5 m from the ganger, the view on it, from the first side where
+# it is found ($seen); 1: from none.
 stand() {
-  mark
-  cmd absent stand
-  expect 'visibility: test: absent stand: our V to ' 5
-  pause 3 # settle: our V there, the view on it
+  local x y z side=0 line
+  while ((side < 12)); do
+    mark
+    cmd absent stand "$side"
+    expect 'visibility: test: absent stand: (our V to |no open ground)' 5
+    line=$(since | grep -a 'absent stand: our V to ' | tail -1)
+    [ -n "$line" ] || return 1
+    read -r x y z side <<<"$(sed -E 's/.* from it at ([-0-9.]+) ([-0-9.]+) ([-0-9.]+), try ([0-9]+).*/\1 \2 \3 \4/' <<<"$line")"
+    pause 2 # settle: our V there
+    # The view on it, at a height that a crouched one has too.
+    cat >"$out/aim.pilot" <<PILOT
+limit 20
+act look $x $y $(awk -v z="$z" 'BEGIN { print z + 0.9 }') 3
+wait 2
+PILOT
+    pilot "$out/aim.pilot"
+    looked
+    has -aE 'our V.s view finds it' <<<"$seen" && return 0
+    side=$((side + 1))
+  done
+  return 1
 }
 absent() {
   mark
@@ -53,7 +79,7 @@ place() { grep -oE ' at [-0-9.]+ [-0-9.]+ [-0-9.]+' <<<"$seen"; }
 through() {
   local x y z aim
   read -r x y z <<<"$(place | sed 's/ at //')"
-  aim=$(awk -v z="$z" 'BEGIN { print z + 1.3 }')
+  aim=$(awk -v z="$z" 'BEGIN { print z + 0.9 }')
   cat >"$out/$1-through.pilot" <<PILOT
 limit 90
 needs veh == 0
@@ -72,8 +98,6 @@ cmd test give Items.Preset_Lexington_Default
 
 # The old way.
 ganger
-looked
-has -aE 'our V.s view finds it' <<<"$seen" || fail "the ganger 5 m off is not found by our V's view, so nothing here would prove anything: $seen"
 shot npc-absent-armed-before
 absent old
 pause 3 # settle: a fade would be over
@@ -90,6 +114,7 @@ note "the old way, shot at: $seen"
 
 # Out of the way.
 ganger
+shot npc-absent-armed-gone-before
 absent on
 pause 3 # settle: a crash of this kind came within a second or two
 looked
@@ -114,11 +139,9 @@ done
 absent off
 absent near
 pause 3 # settle: its last step and shot over
-stand
-looked
+stand || fail "back, yet our V's view finds it from no side: $seen"
 shot npc-absent-armed-back
 note "back: $seen"
-has -aE 'our V.s view finds it' <<<"$seen" || fail "back, yet our V's view does not find it: $seen"
 # Deleted while out of the way.
 absent on
 pause 1 # settle: the switches taken
