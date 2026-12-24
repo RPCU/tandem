@@ -404,6 +404,10 @@ public class TandemAttitudes {
     this.StepAnger(now, player, around, bodies);
   }
 
+  public func Anger() -> ref<TandemAnger> {
+    return this.m_anger;
+  }
+
   // A provoked gang and the Vs close to it (Anger.reds): ours and the
   // puppets, against the NPCs we run.
   private func StepAnger(now: Float, player: ref<GameObject>, around: array<ref<NPCPuppet>>, bodies: array<ref<GameObject>>) -> Void {

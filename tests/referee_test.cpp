@@ -252,6 +252,21 @@ TEST_CASE("referee: a request for an NPC crosses our refusal of it") {
   CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
 }
 
+TEST_CASE("referee: whom a gang's anger drew in is one it is hostile to") {
+  auto host = Host();
+  const proto::NpcId npc = regions::MakeNpcId(3, 1);
+  host.Received(3, proto::NpcSpawn{.npc = npc, .record = 1}, kSecond);
+  host.Sent(3, proto::NpcHandover{.npc = npc, .to = 1}, kSecond);
+  host.Received(
+      3, proto::NpcHandoverState{.npc = npc, .from = 3, .to = 1, .hostileTo = 3, .drawnIn = 1},
+      2 * kSecond);
+  CHECK(Rules(host).empty());
+  host.Received(
+      3, proto::NpcHandoverState{.npc = npc, .from = 3, .to = 1, .hostileTo = 2, .drawnIn = 1},
+      3 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"value.range"});
+}
+
 TEST_CASE("referee: a give answered twice moves nothing the second time") {
   // sim-fuzz --players 4, seed 507225: the host asked player 3 for its NPC
   // again (the first answer slow on a lossy link), took it on the first

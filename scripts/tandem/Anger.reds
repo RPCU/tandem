@@ -53,6 +53,11 @@ public class TandemAnger {
     TandemStreaming.TakePoints(TandemPointKind.Anger());
   }
 
+  public static func Of(game: GameInstance) -> ref<TandemAnger> {
+    let system = TandemSystem.Of(game);
+    return IsDefined(system) && IsDefined(system.m_attitudes) ? system.m_attitudes.Anger() : null;
+  }
+
   // The deeds the hooks queued since the last call. Before anything reads an
   // attitude this tick: the deed and the attitude it set come together.
   public func Take(you: Uint32) -> Void {
@@ -185,12 +190,7 @@ public class TandemAnger {
     if step == 1 && !this.Apart(npc, player, you) {
       agent.SetAttitudeTowards(theirs, EAIAttitude.AIA_Hostile);
       if !IsDefined(drawn) {
-        drawn = new TandemDrawn();
-        drawn.npc = npc.GetEntityID();
-        drawn.body = body.GetEntityID();
-        drawn.player = player;
-        drawn.since = now;
-        ArrayPush(this.m_drawn, drawn);
+        drawn = this.Draw(now, npc.GetEntityID(), body.GetEntityID(), player);
         TandemNative.Log(s"anger: \(TandemNames.Of(npc.GetRecordID())) turns on player \(player) too, close to the fight");
       }
     } else if step == 2 {
@@ -199,6 +199,20 @@ public class TandemAnger {
     if IsDefined(drawn) {
       drawn.seenAt = now;
     }
+  }
+
+  private func Draw(now: Float, npc: EntityID, body: EntityID, player: Uint32) -> ref<TandemDrawn> {
+    let drawn = this.DrawnOf(npc, player);
+    if !IsDefined(drawn) {
+      drawn = new TandemDrawn();
+      drawn.npc = npc;
+      drawn.player = player;
+      ArrayPush(this.m_drawn, drawn);
+    }
+    drawn.body = body;
+    drawn.since = now;
+    drawn.seenAt = now;
+    return drawn;
   }
 
   // (The zone's hook) that zone's group is neutral to that body in a session.
@@ -238,15 +252,25 @@ public class TandemAnger {
       }
     }
     if fights {
-      let fought = new TandemFought();
-      fought.npc = id;
-      fought.at = now;
-      if ArraySize(this.m_fought) >= 256 {
-        ArrayErase(this.m_fought, 0);
-      }
-      ArrayPush(this.m_fought, fought);
+      this.Fights(now, id);
     }
     return fights;
+  }
+
+  private func Fights(now: Float, npc: EntityID) -> Void {
+    for known in this.m_fought {
+      if known.npc == npc {
+        known.at = now;
+        return;
+      }
+    }
+    let fought = new TandemFought();
+    fought.npc = npc;
+    fought.at = now;
+    if ArraySize(this.m_fought) >= 256 {
+      ArrayErase(this.m_fought, 0);
+    }
+    ArrayPush(this.m_fought, fought);
   }
 
   // A V drawn in that hit one of the gang: the gang's enemy by its own deed
@@ -303,7 +327,51 @@ public class TandemAnger {
     TandemNative.Log(s"anger: player \(drawn.player) let go of (\(why))");
   }
 
-  // Out of every V's range for 30 s, handed over or gone: let go of too.
+  // An NPC of ours given to another game: which of the Vs it is hostile to
+  // (`hostile`, index i: player i + 1) were only drawn in, a bit each. They
+  // are the new owner's to let go of.
+  public func HandedOut(npc: EntityID, hostile: array<Bool>) -> Int32 {
+    let drawnIn: array<Bool>;
+    let p = 1u;
+    for against in hostile {
+      let drawn = this.DrawnOf(npc, p);
+      ArrayPush(drawnIn, against && IsDefined(drawn));
+      if IsDefined(drawn) {
+        ArrayRemove(this.m_drawn, drawn);
+      }
+      p += 1u;
+    }
+    return TandemNpcRules.HostileMask(drawnIn);
+  }
+
+  // An NPC ours to run from now on, hostile as it came (`vs[i]`: player
+  // i + 1's V here): who was drawn in and who did it, as its old owner said
+  // (core npcs::AngerHanded). It counts as fighting now: its brain wakes.
+  public func HandedIn(now: Float, npc: ref<NPCPuppet>, vs: array<ref<GameObject>>, event: TandemRegionEvent) -> Void {
+    let agent = npc.GetAttitudeAgent();
+    if !IsDefined(agent) || npc.IsPrevention() || TandemLedger.QuestNpc(npc) {
+      return;
+    }
+    let system = GameInstance.GetAttitudeSystem(this.m_game);
+    let group = agent.GetAttitudeGroup();
+    let p = 1u;
+    for v in vs {
+      let theirs = IsDefined(v) ? v.GetAttitudeAgent() : null;
+      if IsDefined(theirs) {
+        let hostile = Equals(agent.GetAttitudeTowards(theirs), EAIAttitude.AIA_Hostile);
+        let step = TandemNpcRules.AngerHanded(hostile, TandemNpcRules.HostileTo(event.drawnIn, p), (event.flags & 8) != 0, IsDefined(this.DeedOf(group, p)), EnumInt(system.GetAttitudeRelation(group, theirs.GetAttitudeGroup())));
+        if step == 1 {
+          this.Draw(now, npc.GetEntityID(), v.GetEntityID(), p);
+        } else if step == 2 {
+          this.Note(group, p, false);
+        }
+      }
+      p += 1u;
+    }
+    this.Fights(now, npc.GetEntityID());
+  }
+
+  // Out of every V's range for 30 s, or gone: let go of too.
   private func LetGoUnseen(now: Float) -> Void {
     let i = ArraySize(this.m_drawn) - 1;
     while i >= 0 {

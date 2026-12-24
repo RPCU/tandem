@@ -718,8 +718,13 @@ any attitude (`NpcAttitude`): no message of its own.
   (`TandemLedger.QuestNpc`), goes to every V as before (`CopyAgents`),
   wherever it is: a guest is never ignored in a quest's fight. Fist fights
   stay their two fighters', the police each V's own heat.
-- **Known limits.** An NPC handed over while a V is drawn in stays hostile to
-  it (the new owner knows no deed). Cameras and turrets of an angered zone
+- **Handed over** (players moving in a fight), the anger goes along: its old
+  owner says who was only drawn in (`NpcHandoverState.drawnIn`, protocol 57),
+  the new one lets go of them by the same rule and takes the rest for the
+  ones who did it (`npcs::AngerHanded`). When its owner left, nobody can say:
+  all are let go of once it calms, but for one whose deed this game saw, and
+  a gang that is V's enemy by its group.
+- **Known limits.** Cameras and turrets of an angered zone
   are not covered. A quest's behaviour that uses the first call on an NPC
   no quest marks counts as a deed; and a deed lasts the session, so a later
   quest that turns an unmarked NPC of that group is told to a V far off only
@@ -728,7 +733,8 @@ any attitude (`NpcAttitude`): no message of its own.
   (`TestQuestWordCopied`: a quest's fight reaches everyone); scenarios
   `pair-shared-anger`, `pair-shared-anger-guest` (far, near, away; the host
   and the guest as the culprit, each on its own game),
-  `pair-shared-anger-car` (the partner in our moving car), `pair-npc-attitude`
+  `pair-shared-anger-car` (the partner in our moving car),
+  `pair-shared-anger-handover` (its owner changes mid-fight), `pair-npc-attitude`
   (the guest as the culprit on the host's game).
 
 ## Voices

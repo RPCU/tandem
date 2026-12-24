@@ -19,6 +19,20 @@ public abstract class VmStubsAnger {
     }
     return attitude == 1 ? 1 : 0;
   }
+
+  // core/src/npcs.cpp AngerHanded.
+  public static func TandemNpcRules_AngerHanded(hostile: Bool, drawnIn: Bool, unsaid: Bool, deed: Bool, table: Int32) -> Int32 {
+    if !hostile || table == 2 {
+      return 0;
+    }
+    return drawnIn || unsaid && !deed ? 1 : 2;
+  }
+
+  // Bit player - 1.
+  public static func TandemNpcRules_HostileTo(mask: Int32, player: Uint32) -> Bool {
+    let bits = [1, 2, 4, 8, 16, 32, 64, 128];
+    return player > 0u && player <= 8u && (mask & bits[Cast<Int32>(player) - 1]) != 0;
+  }
 }
 
 // An agent with an attitude to each other one, set both ways as the engine
@@ -116,6 +130,15 @@ public class VmAnger {
     this.anger.Note(n"sixthstreet", Cast<Uint32>(who), false);
   }
 
+  // The gang handed to another game, as `event` says: its anger begins anew.
+  public func HandIn(event: TandemRegionEvent) -> Void {
+    this.anger = new TandemAnger();
+    this.anger.Start(GetGameInstance());
+    for npc in this.gang {
+      this.anger.HandedIn(12.0, npc, this.bodies, event);
+    }
+  }
+
   public func Calm() -> Void {
     for npc in this.gang {
       (npc as VmNpc).vmHighLevel = gamedataNPCHighLevelState.Relaxed;
@@ -211,6 +234,43 @@ public class TandemVmTestAnger {
     scene.Provoke(1);
     scene.Step(10.0);
     TandemVmEqualStr(scene.Seen(), "2 2 1;2 2 1;", "an old deed elsewhere: drawn in all the same");
+  }
+
+  // Handed over mid-fight: the new owner lets go of the one drawn in once it
+  // calms, not of the one who did it; and draws in who comes near.
+  public static func TestHandedOver() -> Void {
+    let scene = VmAnger.Scene();
+    scene.Provoke(1);
+    scene.Step(10.0);
+    let npc = scene.gang[0];
+    TandemVmEqualInt(scene.anger.HandedOut(npc.GetEntityID(), [true, true, false]), 2, "the partner was only drawn in");
+    let event: TandemRegionEvent;
+    event.flags = 0;
+    event.drawnIn = 2;
+    scene.HandIn(event);
+    scene.Calm();
+    scene.Step(13.0);
+    TandemVmEqualStr(scene.Seen(), "2 2 1;2 2 1;", "its brain wakes: not calm yet");
+    scene.Step(20.0);
+    TandemVmEqualStr(scene.Seen(), "2 1 1;2 1 1;", "calmed at its new owner's: over for the partner alone");
+    // Its owner left: nobody can say, so all are let go of.
+    scene = VmAnger.Scene();
+    scene.Provoke(1);
+    scene.Step(10.0);
+    event.flags = 24;
+    event.drawnIn = 0;
+    scene.HandIn(event);
+    scene.Calm();
+    scene.Step(20.0);
+    TandemVmEqualStr(scene.Seen(), "1 1 1;1 1 1;", "nobody fought for good");
+    // A gang that is everyone's enemy stays one.
+    scene = VmAnger.Scene();
+    scene.Provoke(1);
+    TandemVmSetInt("group table", 2);
+    scene.HandIn(event);
+    scene.Calm();
+    scene.Step(20.0);
+    TandemVmEqualStr(scene.Seen(), "2 1 1;2 1 1;", "an enemy by its group: never let go of");
   }
 
   // The session over: what we set is undone, a deed is not.

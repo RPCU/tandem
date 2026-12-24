@@ -887,3 +887,19 @@ TEST_CASE("a provoked gang turns on every V close to the fight, and on none far 
   CHECK_FALSE(npcs::FightGoesOn(false, 95.f, 100.f));
   CHECK_FALSE(npcs::FightGoesOn(false, 0.f, 3.f));
 }
+
+TEST_CASE("a gang's anger goes with an NPC handed over") {
+  using npcs::AngerHanded;
+  using npcs::Handed;
+  // As its old owner said.
+  CHECK(AngerHanded(true, true, false, false, 1) == Handed::Drawn);
+  CHECK(AngerHanded(true, false, false, false, 1) == Handed::Deed);
+  CHECK(AngerHanded(false, false, false, true, 1) == Handed::None);
+  // Its old owner is gone, or had no body to read: nobody innocent is fought
+  // for good; one whose deed this game saw is known.
+  CHECK(AngerHanded(true, false, true, false, 1) == Handed::Drawn);
+  CHECK(AngerHanded(true, false, true, true, 1) == Handed::Deed);
+  // A gang that is V's enemy anyway: nobody's deed, never let go of.
+  CHECK(AngerHanded(true, true, false, false, 2) == Handed::None);
+  CHECK(AngerHanded(true, false, true, false, 2) == Handed::None);
+}

@@ -98,6 +98,8 @@ public native class TandemNpcRules extends IScriptable {
   // calmed a moment ago); 0 nothing, 1 it turns on that V too, 2 lets go.
   public static native func FightGoesOn(fights: Bool, foughtAt: Float, now: Float) -> Bool
   public static native func AngerFor(drawn: Bool, culprit: Bool, fightGoesOn: Bool, attitude: Int32, toNpc: Float, toCulprit: Float) -> Int32
+  // Of one handed over: 0 nothing, 1 that V was drawn in, 2 it did it.
+  public static native func AngerHanded(hostile: Bool, drawnIn: Bool, unsaid: Bool, deed: Bool, table: Int32) -> Int32
   // Another player's status effect on our NPC: dropped; still waiting for
   // its player's puppet.
   public static native func EffectDropped(dead: Bool, relicMark: Bool, ownMarker: Bool, valid: Bool) -> Bool

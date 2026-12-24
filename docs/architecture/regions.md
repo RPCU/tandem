@@ -225,7 +225,8 @@ host                 giver O                         receiver P
 - **The snapshot** (`NpcHandoverState`): position, yaw, health and poise
   (fractions; −1: unknown, keep the proxy's), flags (in combat, defeated,
   unconscious, blind: the giver had no body to read), the V it fights
-  (`target`) and the Vs it is hostile to (`hostileTo`, a bit per player),
+  (`target`), the Vs it is hostile to (`hostileTo`, a bit per player) and
+  which of them a gang's anger only drew in (`drawnIn`, npcs.md),
   its high-level state, and up to 8 status effects with remaining time and
   stacks. What cannot be carried (the behaviour tree's inner state, cover,
   squad, the animation in progress) is in coop-regions §2.3: the receiver's
