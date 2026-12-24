@@ -1102,9 +1102,9 @@ public class TandemVmTestTraffic {
     TandemVmAssert(car.body == copy.GetEntityID(), "the parked one as it was");
   }
 
-  // One of our crowd's our game asked to go (another game runs the street
-  // there), or gone while our list still holds it, is nobody's body: taken,
-  // that car had none, over and over.
+  // One of our crowd's we took out of our world (another game runs the
+  // street there), or gone while our list still holds it, is nobody's body:
+  // taken, that car had none until the next check.
   public static func TestOneOnItsWayOutIsNotTaken() -> Void {
     VmScene.Reset();
     VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
@@ -1116,15 +1116,40 @@ public class TandemVmTestTraffic {
     car.record = t"Vehicle.Test";
     car.x = 20.0;
     traffic.VmTestAdd(car);
-    let asked = VmTraffic.World(8872ul, new Vector4(20.0, 0.0, 0.0, 1.0));
-    traffic.VmTestAsked(asked.GetEntityID());
-    TandemVmAssert(!traffic.VmTestTakesOver(asked), "asked to go");
+    let leaves = VmTraffic.World(8872ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    traffic.VmTestLeaving(leaves.GetEntityID());
+    TandemVmAssert(!traffic.VmTestTakesOver(leaves), "on its way out");
     let gone = VmTraffic.World(8873ul, new Vector4(20.0, 0.0, 0.0, 1.0));
     TandemVmRemove(gone);
     TandemVmAssert(!traffic.VmTestTakesOver(gone), "gone already");
     TandemVmAssert(car.body == copy.GetEntityID(), "it keeps its body");
+    // (overlap_despawn = ask: the engine may never take it away.)
     let stays = VmTraffic.World(8874ul, new Vector4(20.0, 0.0, 0.0, 1.0));
-    TandemVmAssert(traffic.VmTestTakesOver(stays), "one that stays is taken");
+    traffic.VmTestAsked(stays.GetEntityID());
+    TandemVmAssert(traffic.VmTestTakesOver(stays), "asked to go, and still there: taken");
+  }
+
+  // The same as that game announces its car (AdoptOwn), in 0.4.0 too.
+  public static func TestOneOnItsWayOutIsNotAdopted() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let at = new Vector4(20.0, 0.0, 0.0, 1.0);
+    let own = VmTraffic.World(8881ul, at);
+    traffic.VmTestLive(own);
+    let car = new TandemCar();
+    car.id = 6u;
+    car.record = t"Vehicle.Test";
+    car.flags = 1;
+    car.x = 20.0;
+    traffic.VmTestLeaving(own.GetEntityID());
+    TandemVmAssert(!traffic.VmTestAdopts(car, at), "on its way out");
+    let next = new TandemTraffic();
+    next.VmTestStart(10.0, 7u);
+    next.VmTestLive(own);
+    TandemVmAssert(next.VmTestAdopts(car, at), "one that stays is its body");
   }
 
   // Our V in its own copy of a car a partner drove off with: it stays our
@@ -1191,8 +1216,18 @@ public class VmAv extends AVObject {
 }
 
 @addMethod(TandemTraffic)
+public func VmTestLeaving(body: EntityID) -> Void {
+  this.NoteLeaving(body);
+}
+
+@addMethod(TandemTraffic)
 public func VmTestAsked(body: EntityID) -> Void {
   ArrayPush(this.m_despawnAsked, body);
+}
+
+@addMethod(TandemTraffic)
+public func VmTestAdopts(car: ref<TandemCar>, at: Vector4) -> Bool {
+  return this.AdoptOwn(car, at);
 }
 
 @addMethod(TandemTraffic)
