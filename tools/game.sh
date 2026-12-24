@@ -805,7 +805,8 @@ pilot_run() {
   }
   remote "mkdir -p $pilot_dir"
   rsync -t "$pilot_bin" "$routine" "$host:$pilot_dir/"
-  ssh -tt "$host" "$session_env; cd $pilot_dir && exec ./tandem-pilot run --instance '$instance' --game-dir '$dir' ${PILOT_FLAGS:-} $* '$(basename "$routine")'" </dev/null | tr -d '\r'
+  # (Line by line, -u: a scenario waits for a line of a routine that runs.)
+  ssh -tt "$host" "$session_env; cd $pilot_dir && exec ./tandem-pilot run --instance '$instance' --game-dir '$dir' ${PILOT_FLAGS:-} $* '$(basename "$routine")'" </dev/null | sed -u 's/\r$//'
 }
 
 # pilot_start [FLAGS]: a pilot that stays up between routines, holding the
@@ -916,7 +917,7 @@ pilot() {
     pilot_build
     remote "mkdir -p $pilot_dir"
     rsync -t "$pilot_bin" "$host:$pilot_dir/"
-    ssh -tt "$host" "cd $pilot_dir && exec ./tandem-pilot pad --instance '$instance' ${PILOT_FLAGS:-} ${1:-10}" </dev/null | tr -d '\r'
+    ssh -tt "$host" "cd $pilot_dir && exec ./tandem-pilot pad --instance '$instance' ${PILOT_FLAGS:-} ${1:-10}" </dev/null | sed -u 's/\r$//'
     ;;
   *)
     echo "pilot: run ROUTINE [FLAGS] | record NAME ROUTINE | session NAME ROUTINE | dry ROUTINE | check [ROUTINE...] | start [FLAGS] | stop | status | pad [SECONDS] | build" >&2

@@ -1,0 +1,9 @@
+# Our V brakes the car it drives and gets out (a scenario's way out, however it
+# ended: pair-scan-bubble).
+limit 30
+needs veh == 1
+sim car 0 0 seated
+trigger lt 1 3
+optional until speed < 0.5 timeout 8
+act exit
+until veh == 0 timeout 10
