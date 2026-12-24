@@ -43,6 +43,9 @@ inline constexpr std::size_t kJoinCodeSize = 6;
 // one). The plugin joins again by the host's ID or code, not by the secret.
 inline constexpr std::string_view kRelayNoSession =
     "the session is not on the relay (the host left)";
+// ...no relay answered it in time: the one that held the session may be gone
+// for good, and the host on another (Rejoin).
+inline constexpr std::string_view kRelaySilent = "the relay did not answer";
 // ...and a join by a host ID refused: the host takes none (HostJoinable not
 // set: invite only, or full).
 inline constexpr std::string_view kRelayHostNotOpen =
@@ -178,6 +181,33 @@ struct RelayOptions {
   // these words, as on a lookup of its own ("unknown relay NAME"), and asks
   // nothing again. A host hosts on without it, its guests directly.
   std::string failed;
+};
+
+// A guest that was in the session joins it again by its secret, at the relay
+// that held it (a secret does not say which of a fleet does). That relay may
+// stay down: after its hold the host registers the same secret on another,
+// which only its host ID or a word of that other relay's tells. So once it
+// left kSilentTries tries in a row unanswered, the tries take turns: the
+// secret asked of a configured relay (each in turn; the entrance of a fleet
+// answers for one of its replicas that are up), the host by its ID, and the
+// one that held it again. One question each, as any join.
+class Rejoin {
+public:
+  static constexpr int kSilentTries = 2;
+  // In the session: its secret, and where it is ("ip:port", "" not known).
+  void Joined(const RelaySecret &secret, std::string at);
+  bool Known() const { return m_secret.has_value(); }
+  // `configured` made this try's (unchanged when nothing is known).
+  RelayOptions Next(RelayOptions configured, const std::optional<HostId> &host);
+  // That try ended so. True: the session is dead, its secret forgotten (the
+  // relay that held it answered that it has none; another's word is not).
+  bool Ended(std::string_view why);
+
+private:
+  std::optional<RelaySecret> m_secret;
+  std::string m_at;
+  int m_silent{};     // tries in a row since the relay went silent
+  bool m_elsewhere{}; // the last try asked another than the one that held it
 };
 
 // What the relays saw of us (the connection check): how our NAT maps the
