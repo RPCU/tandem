@@ -176,30 +176,66 @@ public static func Emptied(game: GameInstance, id: EntityID) -> Void {
   wrappedMethod(game, id);
 }
 
-// V's cutscene body copies our V's hands (Body.reds KeepOurHandsOff).
-public class TandemVmTestOurHands {
-  // The game's component as its template has it, and what it leaves out of
-  // our V's slots once the body is built.
-  private static func Omits(slot: TweakDBID) -> Bool {
+// V's cutscene body copies our V's slots (Body.reds CopyNothing).
+public class VmOurSlot extends AttachmentSlot_Record {
+  public let vmId: TweakDBID;
+
+  public func GetID() -> TweakDBID {
+    return this.vmId;
+  }
+}
+
+public class VmOurRecord extends VmCharacterRecord {
+  public let vmSlots: array<TweakDBID>;
+
+  public func AttachmentSlots(out outList: array<wref<AttachmentSlot_Record>>) -> Void {
+    for id in this.vmSlots {
+      let slot = new VmOurSlot();
+      slot.vmId = id;
+      ArrayPush(outList, slot);
+    }
+  }
+}
+
+public class TandemVmTestOurSlots {
+  // Our V's record (Character.Player_Puppet_Base), some of its 23 slots and
+  // one of a mod's; the component as the game's template has it, once the
+  // body is built.
+  private static func Omitted() -> array<TweakDBID> {
+    VmScene.Reset();
+    let record = new VmOurRecord();
+    record.vmSlots = [
+      t"AttachmentSlots.WeaponRight", t"AttachmentSlots.WeaponLeft", t"AttachmentSlots.RightArm",
+      t"AttachmentSlots.Torso", t"AttachmentSlots.TppHead", t"AttachmentSlots.TandemTestSlot"
+    ];
+    TandemVmSet("record:" + TDBID.ToStringDEBUG(t"Character.Player_Puppet_Base"), record);
     let impostor = new gameImpostorComponent();
+    ArrayPush(impostor.slotIDsToOmit, t"AttachmentSlots.Torso");
     let parts: array<ref<IComponent>>;
     ArrayPush(parts, new AnimationControllerComponent());
     ArrayPush(parts, impostor);
-    TandemBodies.KeepOurHandsOff("male", parts);
-    return ArrayContains(impostor.slotIDsToOmit, slot);
+    TandemBodies.CopyNothing("male", parts, TandemBodies.OurSlots());
+    return impostor.slotIDsToOmit;
   }
 
-  public static func TestThePuppetsHandsAreItsPlayers() -> Void {
-    TandemVmAssert(TandemVmTestOurHands.Omits(t"AttachmentSlots.WeaponRight"), "the right hand is not our V's");
-    TandemVmAssert(TandemVmTestOurHands.Omits(t"AttachmentSlots.WeaponLeft"), "nor the left (a second gun, a launcher)");
-    TandemVmAssert(!TandemVmTestOurHands.Omits(t"AttachmentSlots.RightArm"), "the arms' slot as the game has it");
+  // Our V draws, puts away, has other arms put in, changes its coat: none of
+  // it on a puppet.
+  public static func TestAPuppetCopiesNothing() -> Void {
+    let omitted = TandemVmTestOurSlots.Omitted();
+    TandemVmAssert(ArrayContains(omitted, t"AttachmentSlots.WeaponRight"), "our right hand");
+    TandemVmAssert(ArrayContains(omitted, t"AttachmentSlots.WeaponLeft"), "our left (a second gun, a launcher)");
+    TandemVmAssert(ArrayContains(omitted, t"AttachmentSlots.RightArm"), "our holstered arms: going, they took the puppet's own");
+    TandemVmAssert(ArrayContains(omitted, t"AttachmentSlots.TppHead"), "our head");
+    TandemVmAssert(ArrayContains(omitted, t"AttachmentSlots.TandemTestSlot"), "a slot of a mod's");
+    TandemVmAssert(ArraySize(omitted) == 6, "our clothes, left out already: not twice");
   }
 
   // A body without the component (another template): nothing to do.
   public static func TestABodyWithoutIt() -> Void {
+    TandemVmTestOurSlots.Omitted();
     let parts: array<ref<IComponent>>;
     ArrayPush(parts, new AnimationControllerComponent());
-    TandemBodies.KeepOurHandsOff("female", parts);
+    TandemBodies.CopyNothing("female", parts, TandemBodies.OurSlots());
     TandemVmAssert(ArraySize(parts) == 1, "left as it is");
   }
 }

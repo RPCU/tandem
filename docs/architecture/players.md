@@ -274,12 +274,13 @@ Its player's `Held` alone (`System.reds` `Rearm`). V's cutscene template,
 the puppets', is the game's stand-in for our own V: its impostor component
 puts every item our V takes in the body's slots too (research appearance.md
 §13.503), so each partner showed our gun or blades, on every game, until its
-own `Held` changed. The two weapon slots are left out of it as the body is
-built (`TandemBodies.KeepOurHandsOff`). The rest of what it copies is as it
-was: clothes never spawn on a puppet, and the `RightArm` slot (our V's
-holstered arms), on which the body's own arms controller shows or hides
-arms. `pair-arms` asks both games that the V with nothing drawn shows
-nothing.
+own `Held` changed, and wore our V's holstered arms beside its own (or in
+their place: the same appearances, gone with ours). As the body is built,
+every slot of our V's is left out of it (`TandemBodies.CopyNothing`): a
+puppet is its player's look and `Held`, nothing of ours. `pair-arms` asks
+both games that the V with nothing drawn shows its own arms alone. After a
+man's monowire is put away its nails may be missing until its body is built
+again (the item's hands share them).
 
 ## Arm cyberware
 
