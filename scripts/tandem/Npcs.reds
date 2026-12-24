@@ -4799,7 +4799,7 @@ public class TandemNpcs {
       // as their proxy shows it (flag 8: blind).
       this.ForgetKnown(npc);
       this.m_anims.Forget(npc);
-      TandemRegions.Give(npc, to, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 8, 0u, 0, 0, none, noTimes, noStacks);
+      TandemRegions.Give(npc, to, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 8, 0u, 0, 0, 0, none, noTimes, noStacks);
       TandemNative.Log(s"regions: handover out: npc \(npc) to player \(to), no body here (blind)");
       return;
     }
@@ -4843,6 +4843,8 @@ public class TandemNpcs {
     }
     let target = TandemNpcRules.FightTarget(fights, to);
     let hostileTo = TandemNpcRules.HostileMask(hostile);
+    let anger = TandemAnger.Of(this.m_game);
+    let drawnIn = IsDefined(anger) ? anger.HandedOut(id, hostile, this.m_you) : 0;
     // Its status effects that run out (burning, poison, a stun): the ones
     // with time left, as many as a message carries.
     let effects: array<TweakDBID>;
@@ -4880,7 +4882,7 @@ public class TandemNpcs {
     // Its modifiers stay on the body: the count we said is the new owner's
     // until it says its own.
     this.m_scaling.Handed(npc);
-    TandemRegions.Give(npc, to, at.X, at.Y, at.Z, Deg2Rad(body.GetWorldYaw()), health, poise, flags, target, hostileTo, highLevel, effects, remaining, stacks);
+    TandemRegions.Give(npc, to, at.X, at.Y, at.Z, Deg2Rad(body.GetWorldYaw()), health, poise, flags, target, hostileTo, drawnIn, highLevel, effects, remaining, stacks);
     TandemNative.Log(s"regions: handover out: npc \(npc) to player \(to), health \(health), effects \(ArraySize(effects)), target player \(target)");
   }
 
@@ -4975,6 +4977,10 @@ public class TandemNpcs {
     // count differs, and the share of health that came with it is kept.
     this.m_scaling.Handed(npc);
     this.Restore(body, event);
+    let anger = TandemAnger.Of(this.m_game);
+    if IsDefined(anger) && IsDefined(taken) {
+      anger.HandedIn(this.m_now, taken, this.Watched(GetPlayer(this.m_game)), event);
+    }
     this.JoinCrowd(npc, body, known, event);
     TandemRegions.Adopt(npc, true);
     TandemNative.Log(s"regions: handover in: npc \(npc) from player \(event.player) health \(event.health) effects \(event.effects) target player \(event.target)\((event.flags & 16) != 0 ? " (inherited)" : "")");

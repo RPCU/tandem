@@ -5,6 +5,7 @@
 # for the first time, or add its line by hand (a class the decompiled scripts
 # do not declare: its name alone).
 ABaseQuestObjectiveWrapper < AJournalEntryWrapper < ABaseWrapper < IScriptable
+AIActionHelper < IScriptable
 AIActionTarget < IScriptable
 AIDeathReactionsTask < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
 AIHitReactionTask < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
@@ -128,6 +129,7 @@ SecurityLocker < InteractiveDevice < Device < DeviceBase < GameObject < GameEnti
 SecurityTurret < SensorDevice < ExplosiveDevice < BasicDistractionDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 SenseComponent < IPlacedComponent < IComponent < IScriptable
 SensorDevice < ExplosiveDevice < BasicDistractionDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
+SecuritySystemControllerPS < DeviceSystemBaseControllerPS < MasterControllerPS < ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable
 SensorDeviceControllerPS < ExplosiveDeviceControllerPS < BasicDistractionDeviceControllerPS < ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable
 SetFriendlyEffector < Effector < IScriptable
 SetTimeDilationEffector < Effector < IScriptable

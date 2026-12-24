@@ -49,6 +49,7 @@ struct TandemRegionEvent {
   std::int32_t flags{};     // proto::kHandover*
   std::uint32_t target{};   // the V it fights (0: none)
   std::int32_t hostileTo{}; // bit (player - 1)
+  std::int32_t drawnIn{};   // of those, the ones that did nothing
   std::int32_t highLevel{}; // gamedataNPCHighLevelState
   std::int32_t effects{};   // how many status effects came with it (EffectsOf)
 };
@@ -167,6 +168,7 @@ struct TandemRegions : Red::IScriptable {
         e.flags = s.flags;
         e.target = s.target;
         e.hostileTo = s.hostileTo;
+        e.drawnIn = s.drawnIn;
         e.highLevel = s.highLevel;
         e.effects = static_cast<std::int32_t>(s.effects.size());
         s_effects[event.npc] = s.effects;
@@ -415,7 +417,7 @@ struct TandemRegions : Red::IScriptable {
   // proxy), or no.
   static void Give(std::uint32_t npc, std::uint32_t to, float x, float y, float z, float yaw,
                    float health, float poise, std::int32_t flags, std::uint32_t target,
-                   std::int32_t hostileTo, std::int32_t highLevel,
+                   std::int32_t hostileTo, std::int32_t drawnIn, std::int32_t highLevel,
                    Red::DynArray<Red::TweakDBID> effects, Red::DynArray<float> remaining,
                    Red::DynArray<std::int32_t> stacks) {
     proto::NpcHandoverState state{.npc = npc,
@@ -427,6 +429,7 @@ struct TandemRegions : Red::IScriptable {
                                   .flags = static_cast<std::uint8_t>(flags),
                                   .target = target,
                                   .hostileTo = static_cast<std::uint8_t>(hostileTo),
+                                  .drawnIn = static_cast<std::uint8_t>(drawnIn),
                                   .highLevel = static_cast<std::uint8_t>(highLevel)};
     for (std::uint32_t i = 0; i < effects.Size() && state.effects.size() < proto::kMaxNpcEffects;
          ++i)
@@ -461,6 +464,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemRegionEvent, "TandemRegionEvent", {
   RTTI_PROPERTY(flags);
   RTTI_PROPERTY(target);
   RTTI_PROPERTY(hostileTo);
+  RTTI_PROPERTY(drawnIn);
   RTTI_PROPERTY(highLevel);
   RTTI_PROPERTY(effects);
 });

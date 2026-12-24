@@ -1667,6 +1667,7 @@ TEST_CASE("region messages survive encoding, are reliable and bounded") {
                               .flags = kHandoverCombat,
                               .target = 2,
                               .hostileTo = 3,
+                              .drawnIn = 1,
                               .highLevel = 2,
                               .effects = {{.record = 77, .remaining = 3.5f, .stacks = 2}}});
   RoundTrips(NpcHandoverDone{.npc = 9, .accepted = true});

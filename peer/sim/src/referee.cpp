@@ -1398,8 +1398,9 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
         } else if constexpr (std::is_same_v<M, p::NpcHandoverState>) {
           finite = Finite(m.position) && std::isfinite(m.yaw) && std::isfinite(m.health) &&
                    std::isfinite(m.poise);
-          inRange = !finite || (m.health <= 1.001f && m.poise <= 1.001f &&
-                                m.effects.size() <= p::kMaxNpcEffects);
+          inRange =
+              !finite || (m.health <= 1.001f && m.poise <= 1.001f &&
+                          m.effects.size() <= p::kMaxNpcEffects && (m.drawnIn & ~m.hostileTo) == 0);
         } else if constexpr (std::is_same_v<M, p::SceneCast>) {
           inRange = m.actors.size() <= p::kMaxSceneActors;
         } else if constexpr (std::is_same_v<M, p::ActorPose> ||

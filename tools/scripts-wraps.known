@@ -1,7 +1,8 @@
 # The vanilla methods scripts/tandem wraps, each with the digest of its body as
 # it was read and the game version (tools/scripts-wraps.py; task wraps:check).
 # A row that changes: read the game's method again beside our wrap first.
-ABaseQuestObjectiveWrapper.Init 9d1d8c806bf9 ?
+ABaseQuestObjectiveWrapper.Init 9d1d8c806bf9 2.51
+AIActionHelper.TryChangingAttitudeToHostile d757da171e69 2.51
 AIActionTarget.BossThreatCalculation 43f815b4501c 2.51
 AIActionTarget.RegularThreatCalculation 49efabfc5b36 2.51
 AIActionTarget.UpdateThreatsValue 7f13374b1801 2.51
@@ -69,10 +70,10 @@ Device.OnAccessPointMiniGameStatus 95c3008e7c7c 2.51
 Device.OnActionPing 9e0f01de4484 2.51
 Device.OnDetach 56c06326153b 2.51
 Device.OnGameAttached f26da251ebc5 2.51
-Device.OnPerformedAction fbf4aacf5827 ?
+Device.OnPerformedAction fbf4aacf5827 2.51
 Device.OnScanningLookedAt 6fcbb825f298 2.51
-Device.TriggerArreaEffectDistraction 8545d1928793 ?
-DialogHubLogicController.SetData 11c4d6903ce4 ?
+Device.TriggerArreaEffectDistraction 8545d1928793 2.51
+DialogHubLogicController.SetData 11c4d6903ce4 2.51
 DismembermentComponent.OnDismemberment 02026715de83 2.51
 DismembermentComponent.OnDismembermentDebris e57a923eb8d0 2.51
 DismembermentComponent.OnDismembermentExplosion a4c47a698379 2.51
@@ -81,7 +82,7 @@ DisplayGlass.OnPhysicalDestructionEvent a00c6165cb83 2.51
 DisposalDevice.OnDisposeBody 55bc52cd5967 2.51
 DisposalDevice.OnNonlethalTakedownAndDisposeBody 1ca43c489447 2.51
 DisposalDevice.OnTakedownAndDisposeBody 17cd110f5568 2.51
-DroneComponent.OnAIEvent 1062f80660a7 ?
+DroneComponent.OnAIEvent 1062f80660a7 2.51
 DropEvents.OnEnter d859a8614a02 2.51
 ElectricLight.OnPhysicalDestructionEvent ba6d095d624f 2.51
 ExplosiveDevice.ToggleVisibility 227fd03feecb 2.51
@@ -92,14 +93,14 @@ FinisherAttackEvents.PlayFinisherGameEffect aa1abc1c6e60 2.51
 FocusModeTaggingSystem.TagObject 58a72e4b7d4b 2.51
 FocusModeTaggingSystem.UntagAll a37ab9f015fd 2.51
 FocusModeTaggingSystem.UntagObject 959ba0395ba9 2.51
-ForceIdleDecisions.EnterCondition 15a775c47716 ?
-ForceIdleDecisions.ToStand 21abeea82c0a ?
+ForceIdleDecisions.EnterCondition 15a775c47716 2.51
+ForceIdleDecisions.ToStand 21abeea82c0a 2.51
 ForceMoveInCombatEffector.StartMovement d93e57a54c3c 2.51
 ForceMoveInCombatWhistleEffector.ActionOn 8e9a6d7d345c 2.51
 FullscreenVendorGameController.OnHandleGlobalRelease 86c3d19d7c56 2.51
 FullscreenVendorGameController.OnSetUserData cd9e86bab7ff 2.51
 FullscreenVendorGameController.OnUninitialize 951f3bd94bb9 2.51
-FullscreenVendorGameController.PopulatePlayerInventory b118d6633ef5 ?
+FullscreenVendorGameController.PopulatePlayerInventory b118d6633ef5 2.51
 FullscreenVendorGameController.SetTimeDilatation 3867498df985 2.51
 GameObject.OnPhysicalDestructionEvent 1ef2555cb84c 2.51
 GameObject.OnVehicleHit 91d7fdffed77 2.51
@@ -122,8 +123,8 @@ InitialLoadingScreenLogicController.OnInitialize a716f24f0c3d 2.51
 InitialLoadingScreenLogicController.SetLoadProgress 45b8d72db078 2.51
 InitiateCyberwareExplosionEffector.RepeatedAction 495dfdbf9d30 2.51
 Inventory.OnInteractionUsed 4d205274641c 2.51
-InvisibleSceneStash.OnQuestDressPlayer a7f36ea7ecb3 ?
-InvisibleSceneStash.OnQuestUndressPlayer d6b2f9823ed2 ?
+InvisibleSceneStash.OnQuestDressPlayer a7f36ea7ecb3 2.51
+InvisibleSceneStash.OnQuestUndressPlayer d6b2f9823ed2 2.51
 IsTargetObjectPlayer.Check b12437f8634c 2.51
 KurtzBossComponent.OnAIEvent cd1295b23ac0 2.51
 KurtzComponent.OnAIEvent da094cbd5a14 2.51
@@ -132,7 +133,7 @@ LoadingScreenLogicController.SetLoadProgress 45b8d72db078 2.51
 MappinUIUtils.MappinToTexturePart 9a0a417c9ca2 2.51
 MarketSystem.OnAttachVendorRequest b4ac29688fcf 2.51
 MarketSystem.OnDeattachVendorRequest b2877053661e 2.51
-MarketSystem.OnDispenseRequest 2e70d6136cd3 ?
+MarketSystem.OnDispenseRequest 2e70d6136cd3 2.51
 MeleeAttackGenericEvents.OnEnter 791aa4d17bc2 2.51
 MeleeAttackGenericEvents.SpawnAttackGameEffect ea9381241c0b 2.51
 MeleeProjectile.OnCollision 704088bd02fa 2.51
@@ -145,7 +146,7 @@ MeleeStrongAttackEvents.ApplyRelicMeleewareDamageToTarget f8bf66c0dfa2 2.51
 MenuScenario_ArcadeMinigame.OnEnterScenario 8e64e48c2b5c 2.51
 MenuScenario_BaseMenu.OnLeaveScenario 2e426cf4e918 2.51
 MenuScenario_CharacterCustomizationMirror.OnEnterScenario 448aa58e5480 2.51
-MenuScenario_FinalBoards.OnEnterScenario 2f7ccd7cfb93 ?
+MenuScenario_FinalBoards.OnEnterScenario 2f7ccd7cfb93 2.51
 MenuScenario_HubMenu.OnEnterScenario 9eb309901ef0 2.51
 MenuScenario_NetworkBreach.OnEnterScenario ec17cb4e74cf 2.51
 MenuScenario_PauseMenu.OnBack 6edb92129a73 2.51
@@ -212,7 +213,7 @@ PlayerPuppet.OnStatusEffectApplied ad85bba5a2ec 2.51
 PlayerPuppet.OnStatusEffectRemoved 959d1150bdf6 2.51
 PlayerPuppet.OnStoppedBeingTrackedAsHostile 7a9cd0c33099 2.51
 PoliceAgentRegistry.IsPoliceInCombatWithPalyer 91ee7e8a34f3 2.51
-PopupsManager.OnSpawnPonRRewardsScreen 1dcf1c8fb381 ?
+PopupsManager.OnSpawnPonRRewardsScreen 1dcf1c8fb381 2.51
 PreventionSystem.ChangeHeatStage 00bb5ed017a3 2.51
 PreventionSystem.CombatStartedRequestToPreventionSystem 9cb994bd8a92 2.51
 PreventionSystem.OnCombatStartedRequest 160914714e05 2.51
@@ -229,15 +230,15 @@ ProjectileLauncherRound.ExecuteGameEffect b33bdd16aa70 2.51
 ProjectileLauncherRound.OnShoot 633934cd4127 2.51
 ProjectileLauncherRound.OnShootTarget fbc357ccadeb 2.51
 ProjectileLauncherRound.Release c2f0f4adeea5 2.51
-QuestDetailsObjectiveController.Setup fac06bfcfc05 ?
+QuestDetailsObjectiveController.Setup fac06bfcfc05 2.51
 QuestMappinController.OnUpdate 0103e51471e9 2.51
 QuestMappinController.UpdateIcon fd1cde221ff9 2.51
 QuestMappinController.UpdateVisibility c3f5ed1baeaf 2.51
-QuestTrackerObjectiveLogicController.SetData 8d1a9afd9e03 ?
+QuestTrackerObjectiveLogicController.SetData 8d1a9afd9e03 2.51
 QuickHackMappinController.OnIntro 15ac299b44e6 2.51
 QuickHackMappinController.UpdateView 62e63dd612d6 2.51
 QuickMeleeEvents.OnEnter 3a2a66786934 2.51
-QuickSlotsManager.SendRadioEvent 356ccf16bb75 ?
+QuickSlotsManager.SendRadioEvent 356ccf16bb75 2.51
 QuickhacksListGameController.ApplyQuickHack 8424c39b4c50 2.51
 QuickhacksListGameController.ApplyQuickhackSelection 73770f281644 2.51
 QuickhacksListGameController.OnQuickhackStarted ee1cf34895c2 2.51
@@ -261,11 +262,12 @@ ScriptedPuppet.OnUploadProgressStateChanged 631e233db9a2 2.51
 ScriptedPuppet.OnWorkspotFinishedEvent a38d3a5858e2 2.51
 ScriptedPuppet.OnWorkspotStartedEvent 16ee9d6baf22 2.51
 ScriptedPuppet.TriggerNewPerkFinisherBluntHold 8bacdd84c0c6 2.51
-ScriptedWeakspotObject.DestroyWeakspot 894348e1f656 ?
-ScriptedWeakspotObject.OnWeakspotDestroy 6a9a4ed5c99f ?
+ScriptedWeakspotObject.DestroyWeakspot 894348e1f656 2.51
+ScriptedWeakspotObject.OnWeakspotDestroy 6a9a4ed5c99f 2.51
 SecurityAreaControllerPS.AreaEntered 7518e5f6ab13 2.51
 SecurityAreaControllerPS.AreaExited cd01492abe36 2.51
-SecurityLocker.OnUseSecurityLocker deb74d6b187b ?
+SecurityLocker.OnUseSecurityLocker deb74d6b187b 2.51
+SecuritySystemControllerPS.SetSecuritySystemAttitude 7ffa3fdd6458 2.51
 SecurityTurret.OnCurrentTargetAppears 665dc7eda500 2.51
 SecurityTurret.ShootStart 64f20f95508e 2.51
 SenseComponent.OnHighLevelChanged 79834e03f331 2.51
@@ -273,8 +275,8 @@ SensorDevice.CreateLookAt ab5ccd1ab2c8 2.51
 SensorDevice.DetermineLightScanRefs ee8b39121d49 2.51
 SensorDevice.OnTargetLocked f8305164b7c6 2.51
 SensorDevice.SetAsIntrestingTarget 90af5f38da71 2.51
-SensorDeviceControllerPS.OnQuestForceAttitude c0036bcedb4e ?
-SensorDeviceControllerPS.OnSetDeviceAttitude 243a2a2d0519 ?
+SensorDeviceControllerPS.OnQuestForceAttitude c0036bcedb4e 2.51
+SensorDeviceControllerPS.OnSetDeviceAttitude 243a2a2d0519 2.51
 SetFriendlyEffector.ActionOn 4d182647f8fc 2.51
 SetTimeDilationEffector.ActionOn 4eab65007d76 2.51
 SetTopThreatToCombatTarget.SetCombatTarget 9ee77a885648 2.51

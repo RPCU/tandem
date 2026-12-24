@@ -170,7 +170,8 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // 57 (the one bump of 0.5.0): Rules.detection (how much faster the NPCs
 // notice the Vs per extra player, an amount where v45 had a flag alone) and
 // Rules.enemyDamage (what enemies' hits on a V are multiplied by, combat.md
-// "Enemy damage"). A game of 56 cannot read them.
+// "Enemy damage"); NpcHandoverState.drawnIn (the Vs a gang's anger drew in,
+// npcs.md "Whom a provoked gang fights"). A game of 56 cannot read them.
 inline constexpr std::uint16_t kProtocolVersion = 57;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -1712,6 +1713,8 @@ struct NpcHandoverState {
   std::uint8_t flags{};     // kHandover*
   PlayerId target{};        // the V it fights (kNoPlayer: none)
   std::uint8_t hostileTo{}; // bit (player - 1): hostile to that V
+  std::uint8_t drawnIn{};   // of those, the ones that did nothing: let go of
+                            // once it calms (npcs::AngerFor; v57)
   std::uint8_t highLevel{}; // gamedataNPCHighLevelState
   std::vector<NpcEffectState> effects; // at most kMaxNpcEffects
   friend bool operator==(const NpcHandoverState &, const NpcHandoverState &) = default;
