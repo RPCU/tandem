@@ -119,7 +119,6 @@ TEST_CASE("a street car turns and stops with its states") {
   CHECK(pose::Angle(view.orientation, turned(0.4f)) < 0.001f);
 }
 
-TEST_CASE("a car is drawn between its states, then on for a usual gap, then easing down") {
   TEST_CASE(
       "a car is drawn between its states, then on, then easing down; braking once known frozen") {
     using Track = sync::VehicleTrack;
