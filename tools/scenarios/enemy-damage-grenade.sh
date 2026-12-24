@@ -13,6 +13,7 @@ expect 'in the session as player' 30
 expect "outcomes: enemies' hits on our V: x2(\.0+)? \(2 players\)" 20
 expect_peer 'npc [0-9]+ hit player [0-9]+ for 30 physical \(explosion\)' 25
 expect 'npcs: hit by npc [0-9]+: 30(\.0+)? physical' 10
+happened "$(since | grep -cE 'npcs: hit by npc [0-9]+: 30(\.0+)? physical' || true)" 'hits of a grenade on our V at x2'
 expect 'combat: enemy damage x2(\.0+)?: [0-9.]+ -> [0-9.]+ on our V \(type 3\)' 10
 expect 'combat: npc hit applied to our V: [0-9.]+ damage' 10
 note "$(since | grep -aoE 'enemy damage x.* on our V.*' | head -2 | tr '\n' '|')"

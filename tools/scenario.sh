@@ -444,6 +444,31 @@ keep_dead() {
 # after.) Hard all the same: a miss of the staging, one without which the
 # rest means nothing (no session, no body), a game that takes no command,
 # and the ninth.
+# happened N WHAT: the occasion the scenario judges came, N times ("4 nodes
+# that differed", "17 shots fired at it"), said in its result and the
+# sweep's. None is no verdict, never a pass: a run passed on 0 switched,
+# another on a blocked view (2026-12-24). The occasion, never the effect:
+# whether our mod switched them is an expect of its own, and a failure; 0
+# "nodes switched" here would call that fault the staging's.
+no_verdict=''
+happened() {
+  [[ ${1:-} =~ ^[0-9]+$ ]] && [ -n "${2:-}" ] || fail "happened N WHAT: got '${1:-}' '${2:-}'"
+  if [ "$1" = 0 ]; then
+    no_verdict=1
+    fail "no verdict, nothing happened to judge: 0 $2"
+  fi
+  mkdir -p "$out"
+  echo "$1 $2" >>"$out/happened.txt"
+  echo "  HAPPENED: $1 $2"
+}
+happened_said() { [ ! -s "$out/happened.txt" ] || paste -sd';' "$out/happened.txt" | sed 's/;/; /g'; }
+# (`happened` in the scenario's file or the one it sources.)
+says_happened() {
+  local from
+  grep -qE '^ *happened ' "$1" && return 0
+  from=$(sed -nE 's/^[[:space:]]*(source|\.) (tools\/scenarios\/[^ ]+).*/\2/p' "$1" | head -1)
+  [ -n "$from" ] && [ -f "$from" ] && says_happened "$from"
+}
 go_on=${TANDEM_GO_ON:-0}
 hard_miss='joined|in the session|hosting|world loaded|playing|controller (attached|handed)'
 soft() {
@@ -480,6 +505,8 @@ misses_end() {
 fail() {
   local _staging=''
   ! in_staging || _staging=1
+  # (Not when a check missed before: a miss outweighs a missing count.)
+  [ -z "$no_verdict" ] || [ "$(missed)" -gt 0 ] || _staging=1
   # (What missed before a hard stop, in its line: the sweep reads that.)
   if [ "$(missed)" -gt 0 ] && [[ $1 != *'did not hold'* ]]; then
     echo "  FAIL: $1 (and $(missed) check(s) before it did not hold: $(paste -sd'|' "$out/misses.txt" | sed 's/|/ | /g' | cut -c1-400))"
@@ -646,7 +673,58 @@ runs_keep() { # NAME pass|fail START_MS: returns at once
   ) </dev/null >>"$cache/run-record.log" 2>&1 &
   disown
 }
+# The mock player is of the deployed DLL's build, or the run says nothing: a
+# mock of an older commit lacks the messages and flags the scenario reads
+# (0.3.0 mocks beside 0.4.1's DLL in six trees, 2026-12-24). Refused, as the
+# staging's failure, when core or vendor differs between the two commits, or
+# peer does and the mock's is not the later one; a commit this repository
+# does not know is refused too. (Not on any difference: a commit of scripts
+# or docs changes the name alone.) A scenario that wants another build's mock
+# says "# mock of another build".
+build_re='[0-9]+\.[0-9]+\.[0-9]+(\+[0-9A-Za-z]+)?'
+mock_build() { # the build's name in the binary (1.4 GB: read once, then kept)
+  local bin=build/linux/peer/tandem-peer kept=$cache/mock-build now name
+  now=$(stat -Lc '%s %Y' "$bin" 2>/dev/null) || return 0
+  if [ "$(sed -n 1p "$kept" 2>/dev/null)" != "$now" ]; then
+    name=$(LC_ALL=C grep -aoE -m1 '[0-9]+\.[0-9]+\.[0-9]+\+[0-9a-f]{7}' "$bin" | sed -n 1p || true)
+    mkdir -p "$cache"
+    printf '%s\n%s\n' "$now" "$name" >"$kept"
+  fi
+  sed -n 2p "$kept"
+}
+mock_checked=''
+mock_fits() {
+  [ -z "$mock_checked" ] || return 0
+  mock_checked=1
+  ! grep -q '^# mock of another build' "${scenario_file:-/dev/null}" || return 0
+  local dll mock why='' d m
+  # (The newest log that says it: a log moved on at 10 MB starts without.)
+  dll=$(remote "cd '$dir'; for f in \$(ls -t red4ext/logs/tandem-*.log 2>/dev/null); do grep -m1 ' loaded (protocol' \"\$f\" && break; done" |
+    sed -nE "s/.*\] tandem ($build_re) loaded \(protocol.*/\1/p" | sed -n 1p || true)
+  mock=$(mock_build)
+  [ "$mock" != "$dll" ] || [ -z "$dll" ] || return 0
+  d=${dll#*+} m=${mock#*+}
+  if [ -z "$dll" ]; then
+    why="the game's log names no build"
+  elif [ -z "$mock" ]; then
+    why='the mock names no build'
+  elif ! git cat-file -e "$d^{commit}" 2>/dev/null || ! git cat-file -e "$m^{commit}" 2>/dev/null; then
+    why='a commit not known here'
+  elif ! git diff --quiet "$d" "$m" -- core vendor; then
+    why='core or vendor differs between them'
+  elif ! git diff --quiet "$d" "$m" -- peer && ! git merge-base --is-ancestor "$d" "$m"; then
+    why="peer differs and the mock's is not the later one"
+  fi
+  if [ -z "$why" ]; then
+    echo "  mock player $mock, DLL $dll: the same core"
+    return 0
+  fi
+  phase staging
+  phase_test=''
+  fail "the mock player is tandem ${mock:-of no name}, the deployed DLL ${dll:-of no name}: $why (build or copy the DLL's tandem-peer)"
+}
 peer() {
+  mock_fits
   recordings_here "$@"
   if [ "${TANDEM_GOLDEN:-0}" != 0 ] || runs_on; then
     golden_trace
@@ -704,6 +782,7 @@ relay_stop() {
 }
 peer2() {
   local args=("$@") i
+  mock_fits
   recordings_here "$@"
   mkdir -p "$cache"
   # This game's port, as tools/game.sh peer gives the first.
@@ -860,6 +939,13 @@ play() {
   local name=$1 file=recordings/play/$1.tplay address beside
   shift
   address=$(getent ahostsv4 "$host" | awk 'NR == 1 { print $1 }')
+  # (A new tree has none: the machine's shared copy, as recordings_here.)
+  local shared=${XDG_CACHE_HOME:-$HOME/.cache}/tandem/recordings/$name.tplay
+  if [ ! -f "$file" ] && [ -f "$shared" ]; then
+    mkdir -p "$(dirname "$file")"
+    ln -sf "$shared" "$file"
+    echo "  harness: $file linked from ${shared%/*}"
+  fi
   if [ ! -f "$file" ]; then
     echo "  no $file (tools/game.sh fetch-play $name): synthetic motion"
     played=0
@@ -3343,8 +3429,9 @@ run() {
     return 2
   }
   out=.cache/scenarios/$name-$(date +%H%M%S)$suffix
+  mkdir -p "$out" # there before the scenario's first line (gone again when nothing is put in it)
   echo "== $name: $(sed -n 's/^# //p;q' "$file")"
-  local start=$SECONDS
+  local start=$SECONDS said
   golden_tmp=$cache/golden/$name
   if [ "${TANDEM_GOLDEN:-0}" != 0 ]; then
     rm -rf "$golden_tmp" && mkdir -p "$golden_tmp"
@@ -3411,9 +3498,14 @@ run() {
     # The session ends here: the guest's story back as it was.
     leave_checks
     misses_end
+    if says_happened "$file" && [ -z "$(happened_said)" ]; then
+      no_verdict=1
+      fail 'no verdict: the scenario ended without its count of what happened'
+    fi
   )
   status=$?
   set -e
+  rmdir "$out" 2>/dev/null || true
   # A scenario that spends its game ("# spends the game": what it changed
   # no test reset puts back, an applied co-op record's gains on V that the
   # session record of a later run reads as another V's): the next ensure
@@ -3432,7 +3524,8 @@ run() {
       $game fetch-golden "$golden_tmp" "$golden_tmp/.before" | sed 's/^/  /' || true
       python3 tools/golden.py keep "$name" "$golden_tmp" | sed 's/^/  /' || true
     fi
-    echo "  PASS ($((SECONDS - start)) s)"
+    said=$(happened_said)
+    echo "  PASS ($((SECONDS - start)) s): ${said:-its subject is not counted (happened N WHAT)}"
     spent "$name" PASS
     [ -z "$runs_from" ] || runs_keep "$name" pass "$runs_from" || true
     return 0

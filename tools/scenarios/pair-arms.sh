@@ -46,6 +46,7 @@ arm_look() {
   pause 2 # settle: the holster's animation done before the picture; no line says when
   closeup "pair-arms-$name-holstered"
 }
+strikes=0
 arm_pair() {
   local name=$1 record=$2 type=$3 group=$4
   # The partner's V up and whole before its next arm: the ganger it fought
@@ -90,6 +91,7 @@ arm_pair() {
   # Down by the partner: a kill, or a knock-out when its last blow is
   # non-lethal (a gorilla arm's, a bleed tick's: NPCPuppet.OnPotentialDeath).
   expect 'npcs: [0-9]+ (died \(killer: player ([2-9]|[1-9][0-9]+)\)|knocked out \(by player ([2-9]|[1-9][0-9]+)\))' 30
+  strikes=$((strikes + $(psince | grep -cE "outcomes: strike on proxy [0-9]+: .* attack $RECORD" || true)))
   note "$name: $(psince | grep -cE "combat: status effect $RECORD on proxy [0-9]+ sent to its owner") status effect(s) sent, $(since | grep -cE "a guest's one-punch slow motion kept off our V") one-punch slow motion(s) kept off our V"
   # The owner's cuts on the partner's copy, and the ragdoll bodies each
   # game's body lost (research combat.md §13.431: the engine picks the joint).
@@ -170,5 +172,6 @@ pcmd revive fresh
 pcmd god heal
 pcmd god off
 pcmd test arms holster
+happened "$strikes" 'strikes of the arms on the partner'"'"'s copies of our NPCs'
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

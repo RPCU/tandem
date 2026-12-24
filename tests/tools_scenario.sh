@@ -197,6 +197,30 @@ expect 'a first line that never comes' 1
 expect 'joined \(player [0-9]+' 1
 note 'gone on'
 S
+# What a scenario is about, counted: none is no verdict, and so is a count
+# that was never reached.
+sc counts - <<'S'
+ensure host
+happened 4 'nodes that differed'
+happened 17 'shots fired at it'
+S
+sc counts-none - <<'S'
+ensure host
+staged
+happened 0 'nodes that differed'
+S
+sc counts-after-miss - <<'S'
+ensure host
+staged
+expect 'a line that never comes' 1
+happened 0 'nodes that differed'
+S
+sc counts-not - <<'S'
+ensure host
+if false; then
+  happened 4 'nodes that differed'
+fi
+S
 sc sources-it - <<'S'
 source tools/scenarios/zz-before.sh
 S
@@ -309,6 +333,7 @@ did "$closed" "$pick" "$page join: [Nova]" || fail 'another page than the one it
 did "$pick" "$page save: [Continue]" "$page join: [Nova]" || fail 'the second page after it was no pick'
 S
 sc meets-mock - <<'S'
+# mock of another build
 ensure host
 peer join 192.0.2.1:27450 --mode idle
 pgrep -x tandem-peer >/dev/null || fail 'no mock player runs'
@@ -344,7 +369,7 @@ check() { # NAME WANT-REGEX... : the run's output has each
   done
   echo "ok: $name"
 }
-check passes '^  PASS \(' '^  game: running this build as host' '^  time: before [0-9]+, reset [1-9][0-9]*, start [0-9]+, join 0, staging [0-9]+, test [1-4], end [0-9]+ s' '^== tested: [1-3] s of [0-9]+ s'
+check passes '^  PASS \([0-9]+ s\): its subject is not counted' '^  game: running this build as host' '^  time: before [0-9]+, reset [1-9][0-9]*, start [0-9]+, join 0, staging [0-9]+, test [1-4], end [0-9]+ s' '^== tested: [1-3] s of [0-9]+ s'
 echo 1 >"$box/$ours.falls"
 check falls-once 'ours V not at 10 20 30, settled at 510.00' '^  at 10 20 30' '^  PASS \('
 echo 9 >"$box/$ours.falls"
@@ -361,6 +386,10 @@ rm "$box/$ours.lost"
 echo 0 >"$box/$ours.falls"
 check test-fails '^  FAILED \('
 check before-staged '^  STAGING FAILED \('
+check counts '^  HAPPENED: 4 nodes that differed' '^  PASS \([0-9]+ s\): 4 nodes that differed; 17 shots fired at it$'
+check counts-none '^  FAIL: no verdict, nothing happened to judge: 0 nodes that differed' '^  STAGING FAILED \('
+TANDEM_GO_ON=1 check counts-after-miss "^  MISS 1: no 'a line that never comes'" '^  FAIL: no verdict, .* \(and 1 check\(s\) before it did not hold: ' '^  FAILED \('
+check counts-not '^  FAIL: no verdict: the scenario ended without its count' '^  STAGING FAILED \('
 check misses "FAIL: no 'a first line that never comes'" '^  FAILED \([0-9]+ s\)$'
 [ "$(grep -c 'a last word' <<<"$got" || true)" = 0 ] || { echo 'tools_scenario: misses: went on without being asked to' && exit 1; }
 TANDEM_GO_ON=1 check misses "^  MISS 1: no 'a first line that never comes'" "^  MISS 2: value '1', expected = '2'" 'ok: a last word' \
@@ -446,7 +475,7 @@ check pair-car 'car_apart near: player 1.s car here 10.00 20.00 30.00, on the pa
 echo '55.00 20.00 30.00' >"$box/$theirs.car"
 check pair-car 'FAIL: car_apart near: player 1.s car stands 45.0 m apart on the two games \(limit 10 m\)' '^  FAILED \('
 rm "$box/$theirs.car"
-[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL11 PASS10 STAGING7 ' ] || {
+[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL12 PASS11 STAGING9 ' ] || {
   echo "tools_scenario: run-times.tsv:"
   cat "$HOME/.cache/tandem/run-times.tsv"
   exit 1
@@ -502,6 +531,43 @@ done
   exit 1
 }
 echo "ok: a sweep's second try"
+# The mock player is of the deployed DLL's build: refused before it starts
+# when its core is not the DLL's, whatever the names say of scripts and docs.
+sc fits-mock - <<'S'
+ensure host
+peer join 192.0.2.1:27450 --mode idle
+S
+commit() { # FILE: a commit that changes it; its name
+  (cd "$box/tree" && mkdir -p "$(dirname "$1")" && echo "$RANDOM" >>"$1" && git add -A &&
+    git -c user.name=t -c user.email=t@example.com -c core.hooksPath=/dev/null commit -qm "$1" && git rev-parse --short=7 HEAD)
+}
+mock() { # SHA: a mock player of that build
+  mkdir -p "$box/tree/build/linux/peer"
+  printf '#!%s\n# 0.4.0+%s\nwhile sleep 0.2; do :; done\n' "$shell" "$1" >"$box/tree/build/linux/peer/tandem-peer"
+  chmod +x "$box/tree/build/linux/peer/tandem-peer"
+  rm -f "$box/tree/.cache/instances/$ours/mock-build"
+}
+deployed() { # SHA: said in an older log than the game's own (one moved on at 10 MB)
+  local log=$box/$ours/game/red4ext/logs/tandem-2026-01-01-00-00-00.0.log
+  echo "[2026-01-01 00:00:00.000] [info    ] [     1] [tandem] tandem 0.4.0+$1 loaded (protocol 1)" >"$log"
+  touch -d '2026-01-01' "$log"
+}
+core_old=$(commit core/a.cpp) core_new=$(commit core/a.cpp) docs=$(commit docs/ARCHITECTURE.md) peer=$(commit peer/a.cpp)
+deployed "$core_new"
+mock "$core_old"
+check fits-mock "FAIL: the mock player is tandem 0.4.0\\+$core_old, the deployed DLL 0.4.0\\+$core_new: core or vendor differs" '^  STAGING FAILED \('
+check meets-mock 'mock player: join' '^  PASS \('
+mock "$core_new"
+check fits-mock 'mock player: join' '^  PASS \('
+mock "$docs"
+check fits-mock "mock player 0.4.0\\+$docs, DLL 0.4.0\\+$core_new: the same core" '^  PASS \('
+mock "$peer"
+check fits-mock "mock player 0.4.0\\+$peer, DLL 0.4.0\\+$core_new: the same core" '^  PASS \('
+deployed "$peer"
+mock "$docs"
+check fits-mock "peer differs and the mock's is not the later one" '^  STAGING FAILED \('
+mock 0123456
+check fits-mock 'a commit not known here' '^  STAGING FAILED \('
 # (Last: each ends our game's process.)
 check dies-at-the-end "FAIL: the game no longer plays at the scenario's end" '^  FAILED \('
 exe "$ours"

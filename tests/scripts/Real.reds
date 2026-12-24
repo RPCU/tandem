@@ -367,6 +367,68 @@ public class TandemVmTestRealNpcs {
     TandemVmEqualInt(TandemBench.PartnerHeard(guest, false), 40, "each announced to the guest once");
   }
 
+  // As many as a game can show, the crossings' number (125), and 25 more: we
+  // host; the guest stands with them, goes 900 m off and comes back, twice.
+  public static func TestOurCrowd() -> Void {
+    let system = VmBench.Start(1, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let still = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let guest = TandemBench.Partner("Pana", false);
+    TandemBench.PartnerAt(guest, new Vector4(8.0, 0.0, 0.0, 1.0), 0.0, still);
+    let i = 0;
+    while i < 150 {
+      VmScene.Npc(20000ul + Cast<Uint64>(i), t"Character.Test", new Vector4(3.0 * Cast<Float>(i % 25) - 36.0, 6.0 * Cast<Float>(i / 25) - 15.0, 0.0, 1.0));
+      i += 1;
+    }
+    VmBench.Seconds(15.0);
+    TandemVmEqualInt(TandemBench.PartnerHeard(guest, false), TandemNpcRules.MaxShared(), "as many as its game can show, each once");
+    let trip = 0;
+    while trip < 2 {
+      TandemBench.PartnerAt(guest, new Vector4(900.0, 0.0, 0.0, 1.0), 0.0, still);
+      VmBench.Seconds(8.0 + Cast<Float>(TandemVmRoll(60)) / 30.0);
+      TandemBench.PartnerAt(guest, new Vector4(8.0, 0.0, 0.0, 1.0), 0.0, still);
+      VmBench.Seconds(8.0);
+      TandemVmEqualStr(system.Npcs().VmTestCounts(), s"known \(TandemNpcRules.MaxShared()) proxies 0", s"trip \(trip): ours still ours");
+      trip += 1;
+    }
+  }
+
+  // The host's 125, shown here; it goes and comes back with others, twice.
+  public static func TestTheirCrowd() -> Void {
+    let host = TandemBench.Partner("Pana", true);
+    let system = VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let still = new Vector4(0.0, 0.0, 0.0, 0.0);
+    let visit = 0;
+    while visit < 3 {
+      TandemBench.PartnerAt(host, new Vector4(10.0, 0.0, 0.0, 1.0), 0.0, still);
+      VmBench.Seconds(3.0);
+      let i = 0;
+      while i < 125 {
+        TandemBench.PartnerNpc(host, t"Character.Test", new Vector4(3.0 * Cast<Float>(i % 25) - 36.0, 6.0 * Cast<Float>(i / 25) - 12.0, 0.0, 1.0), 0.0);
+        if i % 8 == 7 {
+          VmBench.Frames(1);
+        }
+        i += 1;
+      }
+      VmBench.Seconds(12.0);
+      TandemVmEqualStr(system.Npcs().VmTestCounts(), "known 0 proxies 125", s"visit \(visit): all of them here");
+      let left = TandemBench.PartnerNpcs(host);
+      TandemBench.PartnerAt(host, new Vector4(900.0, 0.0, 0.0, 1.0), 0.0, still);
+      VmBench.Seconds(4.0);
+      for id in left {
+        TandemBench.PartnerNpcGone(host, id, 0);
+      }
+      VmBench.Seconds(8.0 + Cast<Float>(TandemVmRoll(60)) / 30.0);
+      TandemVmEqualStr(system.Npcs().VmTestCounts(), "known 0 proxies 0", s"visit \(visit): none left behind");
+      visit += 1;
+    }
+  }
+
+  public static func TestHostileTheirCrowd() -> Void {
+    TandemBench.ReliableLag(150.0);
+    TandemBench.NetBetweenNatives(3);
+    TandemVmTestRealNpcs.TestTheirCrowd();
+  }
+
   // The guest joins the host's crowd of thirty; the host leaves and comes
   // back three times: one game of ours, one world, four sessions.
   public static func TestTheHostComesAndGoes() -> Void {
