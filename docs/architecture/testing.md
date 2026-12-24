@@ -613,7 +613,7 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   `no turret within 60 m`, `interact look: nothing there`), `wording` (an expect timed out, and a line beginning as
   its pattern does, its text up to the first regex sign, 8 characters at
   least, is there: reworded, or other values), `missing` (no such line at
-  all), `unexpected` (a `reject`), `command` (a `cmd` not taken), `other`.
+  all), `unexpected` (a `reject`), `command` (a `cmd` not taken), `misses` (`TANDEM_GO_ON`), `other`.
 
 **Where the minutes go.** Every run ends with `time: before, reset, start,
 join, staging, test, end` in seconds (`tools/scenario.sh`, `in_phase`;
@@ -629,6 +629,18 @@ helps:
   chest, within 3 degrees): a failure before it is `STAGING FAILED` (not passed, and told from
   the test's; a start, a reset or a join that fails is always `FAILED`: our
   mod does those), and its seconds are not the test's.
+- `TANDEM_GO_ON=1` for a run in game: a check that does not hold is a `MISS`,
+  written down with both games' logs and pictures (`miss-N*` in the
+  evidence), and the scenario goes on; it fails at its end with the list
+  (`misses.txt`, its `FAIL:` line, the last line, the sweep's class
+  `misses`). `soft CHECK…` in a scenario does so for one check in every run.
+  Still a stop: the staging's checks, one without which the rest means
+  nothing (`hard_miss` in `tools/scenario.sh`: no session, no body), a game
+  that takes no command, a scenario's own `fail`, the ninth miss. (Round 1,
+  2026-12-24: five of eight stops were a wrong expectation.) Read the list
+  from its first miss: one takes some seconds (the pictures, the question
+  whether the game lives), which can cost the next short wait. Not for a
+  check inside `$( … )`: its `MISS` line would go into the variable.
 - `at` and `pat` make a teleport that did not hold again, twice at most (the
   ground not streamed in yet); the same landing twice is a bad spot and
   fails at once, and one the landing guard gave up on (`landing lost`) is
