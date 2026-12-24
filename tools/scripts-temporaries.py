@@ -48,26 +48,31 @@ REFS = {("ToHash", 1): {0}}
 PLAIN = {"Bool", "Int8", "Int16", "Int32", "Int64", "Uint8", "Uint16", "Uint32", "Uint64",
          "Float", "Double", "String", "CName", "TweakDBID", "ResRef", "redResourceReferenceScriptToken",
          "LocalizationString"}
-DECLARATION = re.compile(r"\bfunc\s+(\w+)\s*\(([^()]*)\)")
-ENUM = re.compile(r"^\s*(?:(?:public|private|protected|importonly|native)\s+)*enum\s+(\w+)", re.M)
 REF = re.compile(r"script_ref\s*<\s*(.+)>\s*$")
 CALLED = re.compile(r"(?<![\w.]func )(?<!func )\b(\w+)\s*\(")
 INTRINSICS = ("ArraySize", "ArrayContains", "ArrayCount", "ArrayFindFirst",
               "ArrayFindLast", "ArrayLast", "ArrayPop")
 MATH = {"Vector2", "Vector3", "Vector4", "Quaternion", "EulerAngles", "WorldPosition",
         "WorldTransform", "Transform", "EntityID", "ItemID", "Color", "HDRColor"}
-STRUCT = re.compile(r"^\s*(?:(?:public|private|protected|final|importonly|native|abstract)\s+)*struct\s+(\w+)", re.M)
-FUNC = re.compile(r"\bfunc\s+(\w+)\s*\([^()]*\)\s*->\s*([\w<>]+)")
 CALL = re.compile(r"\b(" + "|".join(INTRINSICS) + r")\s*\(")
 FIELD = re.compile(r"\b(\w+)\s*(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))\s*\.\s*(\w+)\b(?!\s*\()")
 VARIABLE = re.compile(r"^(?:this|\w+)(?:\s*\.\s*\w+|\s*\[[^\[\]]*\])*$")
+
+
+# What needs no look: code up to a comment or a string, a string's text up to
+# its end, an escape or a line's end.
+CODE_RUN = re.compile(r'[^/"]+')
+TEXT_RUN = re.compile(r'[^"\\\n]+')
 
 
 def strip(text: str) -> str:
     """The code without comments and string literals, same offsets and lines."""
     out, i, n = [], 0, len(text)
     while i < n:
-        if text.startswith("//", i):
+        if m := CODE_RUN.match(text, i):
+            out.append(m.group())
+            i = m.end()
+        elif text.startswith("//", i):
             j = text.find("\n", i)
             j = n if j < 0 else j
             out.append(" " * (j - i))
@@ -82,7 +87,10 @@ def strip(text: str) -> str:
             out.append(" ")
             j = i + 1
             while j < n and text[j] != '"':
-                if text.startswith("\\(", j):
+                if m := TEXT_RUN.match(text, j):
+                    out.append(" " * len(m.group()))
+                    j = m.end()
+                elif text.startswith("\\(", j):
                     depth, k = 1, j + 2
                     while k < n and depth:
                         depth += {"(": 1, ")": -1}.get(text[k], 0)
@@ -139,15 +147,40 @@ def arguments(code: str, start: int) -> list:
     return [a for a in found if a.strip()]
 
 
+# The declarations looked for by their own word first (`\bfunc`, `^\s*…enum`
+# try every place of the 20 MB of vanilla scripts): (the word, the rest).
+MODIFIERS = {
+    "enum": re.compile(r"\s*(?:(?:public|private|protected|importonly|native)\s+)*"),
+    "struct": re.compile(r"\s*(?:(?:public|private|protected|final|importonly|native|abstract)\s+)*"),
+}
+NAMED = {"enum": re.compile(r"enum\s+(\w+)"), "struct": re.compile(r"struct\s+(\w+)")}
+FUNCS = {
+    "params": re.compile(r"func\s+(\w+)\s*\(([^()]*)\)"),
+    "returns": re.compile(r"func\s+(\w+)\s*\([^()]*\)\s*->\s*([\w<>]+)"),
+}
+
+
+def types(text: str, word: str) -> list:
+    """The enums or structs a text declares ."""
+    return [m.group(1) for m in NAMED[word].finditer(text)
+            if MODIFIERS[word].fullmatch(text, text.rfind("\n", 0, m.start()) + 1, m.start())]
+
+
+def functions(text: str, what: str) -> list:
+    """(name, parameters or type returned) of the functions a text declares."""
+    return [m.groups() for m in FUNCS[what].finditer(text)
+            if not (m.start() and (text[m.start() - 1].isalnum() or text[m.start() - 1] == "_"))]
+
+
 def struct_refs(texts: list) -> dict:
     """(name, arity) -> positions where every declaration takes a script_ref
     of a type a temporary cannot pass (not PLAIN, not an enum)."""
     enums = set()
     for text in texts:
-        enums.update(ENUM.findall(text))
+        enums.update(types(text, "enum"))
     refs = {}
     for text in texts:
-        for name, params in DECLARATION.findall(text):
+        for name, params in functions(text, "params"):
             kinds = [p.split(":", 1)[-1].strip() for p in re.split(r",(?![^<]*>)", params)
                      if p.strip()]
             positions = set()
@@ -176,9 +209,10 @@ def main() -> int:
         declared += [path.read_text(errors="replace") for path in CODEWARE.rglob("*.reds")]
     refs = struct_refs(declared)
     for text in texts:
-        structs.update(STRUCT.findall(text))
-        for name, kind in FUNC.findall(text):
+        structs.update(types(text, "struct"))
+        for name, kind in functions(text, "returns"):
             returns.setdefault(name, set()).add(kind)
+    asked = {name for (name, _), positions in refs.items() if positions}
     found = 0
     for path, code in sources.items():
         def line_of(offset: int) -> int:
@@ -200,6 +234,8 @@ def main() -> int:
                       f"returned struct: put it in a local first", file=sys.stderr)
                 found += 1
         for m in CALLED.finditer(code):
+            if m.group(1) not in asked:
+                continue
             given = arguments(code, m.end() - 1)
             for i in sorted(refs.get((m.group(1), len(given)), ())):
                 argument = given[i].strip()

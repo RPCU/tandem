@@ -49,8 +49,20 @@ def is_doc(path):
 
 
 def docs_at(rev):
-    names = git("ls-tree", "-r", "--name-only", rev).splitlines()
-    return {p: git("show", f"{rev}:{p}") for p in names if is_doc(p)}
+    """{path: text} of the docs at rev, in one git call."""
+    names = [p for p in git("ls-tree", "-r", "--name-only", rev).splitlines() if is_doc(p)]
+    data = subprocess.run(
+        ["git", "-C", ROOT, "cat-file", "--batch"], check=True, capture_output=True,
+        input="".join(f"{rev}:{p}\n" for p in names).encode()
+    ).stdout
+    out, at = {}, 0
+    for p in names:
+        end = data.index(b"\n", at)
+        size = int(data[at:end].split()[-1])
+        # (as text mode reads it: universal newlines)
+        out[p] = data[end + 1:end + 1 + size].decode().replace("\r\n", "\n").replace("\r", "\n")
+        at = end + 1 + size + 1
+    return out
 
 
 def docs_now():
@@ -174,8 +186,10 @@ def check_facts(base, files):
                 if not corpus.has(token, kind):
                     missing.append((f, where(old[f], token), kind, token))
     else:
-        corpus = Corpus(list(new.values()))
-        for f, text in old.items():
+        # A doc as it was holds its own facts: only the others are looked for.
+        changed = {f: text for f, text in old.items() if new.get(f) != text}
+        corpus = Corpus(list(new.values())) if changed else None
+        for f, text in changed.items():
             for token, kind in facts(text).items():
                 if not corpus.has(token, kind):
                     missing.append((f, where(text, token), kind, token))
