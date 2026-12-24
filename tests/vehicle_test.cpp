@@ -1,5 +1,6 @@
 #include "tandem/endpoint.hpp"
 #include "tandem/interpolation.hpp"
+#include "tandem/pose.hpp"
 #include "tandem/vehicle.hpp"
 
 #include <doctest/doctest.h>
@@ -8,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <numbers>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -1226,9 +1228,12 @@ TEST_CASE("a car heard again soon where it could have got to is the same car; el
   CHECK(after(beside) == Track::Restart::None);
   CHECK(after(At(0, 0, -0.55f)) == Track::Restart::None);
   CHECK(after(At(0, 0, 5.9f, 8.f)) == Track::Restart::None); // it sped up
-  // Farther than it could go (4 m/s, 10 m/s2 for 0.8 s: 6.9 m), or after
-  // more than 2 s: elsewhere.
+  // Farther than it could go (4 m/s, 10 m/s2 for 0.8 s: 6.9 m): elsewhere.
   CHECK(after(At(0, 0, 8.f)) == Track::Restart::NewStream);
+  // After more than 2 s (a game frozen for seconds): near its guess only
+  // (standing 1.2 m on).
+  CHECK(after(At(0, 0, 0.6f), 3'000'000) == Track::Restart::None);
+  CHECK(after(At(0, 0, 8.f), 3'000'000) == Track::Restart::NewStream);
   // Standing, 2 m away in 0.3 s: set there.
   Track stood;
   stood.Push(At(1, 1'000'000, 0.f));
@@ -1239,11 +1244,13 @@ TEST_CASE("a car heard again soon where it could have got to is the same car; el
   off.Push(At(1, 1'000'000, 0.f));
   off.Push(At(2, 1'200'000, 0.f));
   CHECK(off.Push(At(3, 1'400'000, 0.4f, 3.f)).restart == Track::Restart::None);
-  CHECK(after(At(0, 0, 0.6f), 2'100'000) == Track::Restart::NewStream);
   // Set upright by its game: as near, turned over.
   auto over = At(0, 0, 0.6f);
   over.orientation = {0.f, 1.f, 0.f, 0.f};
   CHECK(after(over) == Track::Restart::NewStream);
+  auto corner = At(0, 0, 0.6f);
+  corner.orientation = sync::FromYaw(std::numbers::pi_v<float> / 2.f);
+  CHECK(after(corner) == Track::Restart::None);
   // Its driver out of it meanwhile: another car's states, as near.
   CHECK(after(At(0, 0, 0.6f), 800'000, true) == Track::Restart::NewStream);
   // Said while the states still come (the seat's message late): no matter,
@@ -1253,6 +1260,55 @@ TEST_CASE("a car heard again soon where it could have got to is the same car; el
   late.SeatChanged();
   CHECK(late.Push(At(2, 1'033'000, 0.13f, 4.f)).restart == Track::Restart::None);
   CHECK(late.Push(At(3, 1'833'000, 0.6f, 4.f)).restart == Track::Restart::None);
+}
+
+TEST_CASE("a corner taken unheard is turned into, never snapped; a car set upright is put") {
+  using Track = sync::VehicleTrack;
+  for (const float lost : {0.8f, 1.2f, 1.6f})
+    for (const float way : {-1.f, 1.f}) {
+      CAPTURE(lost);
+      CAPTURE(way);
+      // 6 m/s along x, then a quarter turn at 4 s, on along y.
+      Track track;
+      std::uint32_t seq = 0;
+      float x = 0.f, y = 0.f, worstTurn = 0.f, offAtEnd = 9.f, lastStep = 0.f, worstStep = 0.f;
+      std::optional<sync::VehicleView> last;
+      int puts = 0;
+      const float along = -std::numbers::pi_v<float> / 2.f; // heads +x
+      for (double now = 1e6, next = 1e6; now < 10e6; now += 16'667) {
+        while (next <= now) {
+          const bool turned = next > 4e6;
+          auto state = At(++seq, static_cast<std::uint64_t>(next), x, turned ? 0.f : 6.f);
+          state.position.y = y;
+          state.velocity.y = turned ? way * 6.f : 0.f;
+          state.orientation =
+              sync::FromYaw(turned ? along + way * std::numbers::pi_v<float> / 2.f : along);
+          if (!(turned && next < 4e6 + lost * 1e6))
+            CHECK(track.Push(state).restart == Track::Restart::None);
+          x += state.velocity.x * 0.033333f;
+          y += state.velocity.y * 0.033333f;
+          next += 33'333;
+        }
+        const auto view = track.Draw(static_cast<std::uint64_t>(now),
+                                     static_cast<std::uint64_t>(now - 100'000), 1.f / 60.f);
+        if (last && now > 3e6) {
+          worstTurn = std::max(worstTurn, pose::Angle(view.orientation, last->orientation));
+          const float step =
+              std::hypot(view.position.x - last->position.x, view.position.y - last->position.y);
+          worstStep = std::max(worstStep, std::abs(step - lastStep));
+          lastStep = step;
+          puts += track.LastTrace().put != Track::Put::None;
+        } else if (last) {
+          lastStep = std::abs(view.position.x - last->position.x);
+        }
+        offAtEnd = pose::Angle(view.orientation, sync::FromYaw(along + way * 1.5707963f));
+        last = view;
+      }
+      CHECK(puts == 0);
+      CHECK(worstTurn < 0.05f); // 3 rad/s at most, never the quarter turn at once
+      CHECK(worstStep < 0.05f);
+      CHECK(offAtEnd < 0.02f);
+    }
 }
 
 TEST_CASE("a slow car that brakes, turns or reverses unheard: eased as a car, never put") {

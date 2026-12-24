@@ -209,6 +209,13 @@ proto::Vec3 TurningOf(const std::deque<proto::VehicleState> &samples) {
   return Spin(before.orientation, last.orientation, gap);
 }
 
+// One lies on its side or its roof against the other (the angle between
+// their up axes), whatever way each heads.
+bool TurnedOver(const proto::Quat &a, const proto::Quat &b) {
+  const proto::Vec3 up{0.f, 0.f, 1.f};
+  return DotV(Rotate(a, up), Rotate(b, up)) < std::cos(VehicleTrack::kTurnSnapRad);
+}
+
 constexpr std::uint64_t kSpinProbeUs = 1'000; // the reference's turning, read over this
 constexpr float kTurningSpeed = 0.5f;         // m/s: slower, a car's path no longer turns with it
 } // namespace
@@ -244,7 +251,7 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
   // unheard. It is eased, never put: a new stream put it 2.7 m off in a
   // frame where 0.4.0 faded it over, 6 m off where both did (84 losses and
   // 84 freezes on recorded drives; tests/vehicle_test.cpp has their
-  // shapes). Turned over meanwhile (kTurnSnapRad off its guess: set upright
+  // shapes). Turned over meanwhile (TurnedOver, not a corner taken: set upright
   // by its game), or its driver out of it (SeatChanged: another car's
   // states), it is put.
   if (!m_asBefore && !m_samples.empty() &&
@@ -252,9 +259,11 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
     const auto guess = ReferenceAt(state.timeUs);
     const float apart = Length(Minus(state.position, guess.position));
     const float gapS = Seconds(m_samples.back().timeUs, state.timeUs);
-    const bool same = !m_seatChanged && gapS <= kHeardAgainS && apart < kSnapM &&
-                      Reached(m_samples.back(), state) &&
-                      pose::Angle(state.orientation, guess.orientation) <= kTurnSnapRad;
+    // Later than kHeardAgainS (a game frozen for seconds), only near its
+    // guess, as 0.4.0 faded it whatever the silence.
+    const bool near = gapS <= kHeardAgainS ? apart < kSnapM && Reached(m_samples.back(), state)
+                                           : apart < kMaxBlendM;
+    const bool same = near && !m_seatChanged && !TurnedOver(state.orientation, guess.orientation);
     if (apart > kOwedMs * m_gapS && !same) {
       pushed = {.restart = Restart::NewStream, .gapS = gapS, .apartM = apart};
       m_samples.clear();
@@ -529,13 +538,16 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
       const auto at = Capped(Minus(spin, m_referenceSpin), kTurnPerAccel * shown);
       const auto turnOff = RotationVector(
           pose::Multiply(m_drawnOrientation, pose::Conjugate(m_reference.orientation)));
-      const auto wanted = Wanted(turnOff, kTurnSettleRate, kTurnSettleAccel);
+      // (A corner taken unheard, a quarter turn off: faster at first.)
+      const auto wanted =
+          Wanted(turnOff, std::max(kTurnSettleRate, Length(turnOff)), kTurnSettleAccel);
       const auto from = Plus(m_drawnSpin, at);
       const auto rate =
           Plus(from, Capped(Minus(Plus(spin, wanted), from), kTurnSettleAccel * moved));
       auto orientation = Spun(m_drawnOrientation, Scaled(Plus(m_drawnSpin, rate), 0.5f), moved);
       const float off = pose::Angle(orientation, ref.orientation);
-      if (off > kTurnSnapRad || (off < 0.0002f && Length(Minus(rate, spin)) < 0.002f)) {
+      if (TurnedOver(orientation, ref.orientation) || off > kTurnMostRad ||
+          (off < 0.0002f && Length(Minus(rate, spin)) < 0.002f)) {
         orientation = ref.orientation;
         m_drawnSpin = spin;
       } else {

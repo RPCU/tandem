@@ -157,7 +157,7 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     row, or our update never ran in 600 engine frames. Off, or a frame
     skipped or not run: the render step, `kMaxFrameS` at most) at
     8 m/s² (4 rad/s²) at most over that step, never backwards while the car moves; 20 m or
-    1 rad off: put there (`VehicleTrack::kCorrectAccel`, `kSnapM`), with
+    turned over (its up axis 1 rad off, or 2.4 rad round): put there (`VehicleTrack::kCorrectAccel`, `kSnapM`), with
     the states' own velocity, never the chord's. A jump of the car (from
     one state to the next faster than both their speeds by more than the
     cubic allows, over one capped engine step at least: a stamp and its
@@ -176,7 +176,8 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     10 m/s²; its driver's game froze, or its states were lost while it
     braked, turned or drove on), upright as it was
     (`kTurnSnapRad`) and its driver still in it (`SeatChanged`, from the
-    `Seat` on the wire),
+    `Seat` on the wire), or later but less than 5 m off its guess
+    (`kMaxBlendM`: a game frozen for seconds),
     goes on settling, never put.
     It eases straight back: through a wall or a parked car between, as
     before 0.4.1 (a limit). Scenario `ride-lossy`.
