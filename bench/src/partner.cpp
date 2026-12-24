@@ -228,6 +228,8 @@ void Step(Game &game) {
   const float dt = 1.f / 60.f;
   for (const auto &event : endpoint.Update())
     Answer(game, event);
+  // What it gave away, or the session took from it, is not its to say.
+  std::erase_if(game.cars, [&](const auto &car) { return !endpoint.OwnsTraffic(car.first); });
   if (game.referee) {
     game.referee->Tick();
     for (const auto &finding : game.referee->Take())

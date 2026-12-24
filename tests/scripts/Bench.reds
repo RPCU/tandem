@@ -149,6 +149,13 @@ public abstract class VmBench {
     for finding in TandemBench.Findings() {
       VmBench.Found("referee: " + finding);
     }
+    // Anything of ours on a lesser path says so (degradations.md): one the
+    // bench's missing engine does not explain is a finding.
+    for line in TandemBench.Log() {
+      if StrFindFirst(line, "degraded: ") >= 0 && !VmBench.Expected(line) {
+        VmBench.Found("said: " + line);
+      }
+    }
     // The scripts say the story is frozen, and the engine's hook too.
     let story = TandemStorySystem.Get(GetGameInstance());
     if IsDefined(story) && NotEquals(story.VmFrozen(), TandemBenchEngine.Frozen()) {
@@ -161,6 +168,17 @@ public abstract class VmBench {
       TandemVmSetInt("freeze apart", 0);
     }
     VmBench.CheckStreet();
+  }
+
+  // What the bench has no engine, no tweaks and no save for.
+  private static func Expected(line: String) -> Bool {
+    let known = ["drawn prompts", "host world", "vehicle move", "look not received", "stealth scaling"];
+    for word in known {
+      if StrFindFirst(line, "degraded: " + word) >= 0 || StrFindFirst(line, "degraded: fallback " + word) >= 0 {
+        return true;
+      }
+    }
+    return false;
   }
 
   // Each vehicle the session shows us near our V has its body here within
