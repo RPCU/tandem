@@ -144,6 +144,7 @@ Fix Restore(const Snapshot &target, const Snapshot &actual);
 struct Giving {
   bool begun{};
   std::map<ItemKey, std::int32_t> left;
+  std::set<ItemKey> held; // the items the V had as it began
 };
 // The one slot whose item has a share in a boosted stat (VRecord.reds
 // OwnStats: Humanity, the cyberware capacity): gamedataEquipmentArea's
