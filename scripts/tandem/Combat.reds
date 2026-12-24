@@ -1347,6 +1347,10 @@ private final func DealDamages(hitEvent: ref<gameHitEvent>) {
     }
     return;
   }
+  // Its body keeps when our V hit it: only such a copy turns its gang here
+  // (TandemAnger.CopysOwn). Vanilla's own stamp comes with the damage event,
+  // which DealOnProxy never queues.
+  TandemCombat.NoteOwnHit(game, hitEvent);
   TandemCombat.DealOnProxy(game, npc, hitEvent);
 }
 

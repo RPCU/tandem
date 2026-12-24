@@ -599,6 +599,34 @@ TEST_SUITE("presence") {
     CHECK_FALSE(presence::MarkerHidden(false, true, true, 2.f));
   }
 
+  TEST_CASE("a world label writes its name only where it fits") {
+    constexpr float kWide = 16.f / 9.f;
+    // Held at an edge by the game, wherever along it: the distance alone.
+    for (const float x : {0.02f, 0.5f, 0.98f})
+      CHECK_FALSE(presence::LabelNamed(true, x, "Al  4M", kWide, true));
+    // In the open: the name.
+    CHECK(presence::LabelNamed(false, 0.5f, "tandem-peer 2  25M", kWide, false));
+    // Close to either side a short one still fits, a longer one does not.
+    CHECK(presence::LabelNamed(false, 0.94f, "Al  4M", kWide, false));
+    CHECK_FALSE(presence::LabelNamed(false, 0.94f, "tandem-peer 2  25M", kWide, false));
+    CHECK_FALSE(presence::LabelNamed(false, 0.06f, "tandem-peer 2  25M", kWide, false));
+    // The longest name shown: in the middle, not near the sides.
+    const std::string longest(proto::kMaxShownNameBytes, 'W');
+    CHECK(presence::LabelNamed(false, 0.5f, longest + "  999M", kWide, false));
+    CHECK_FALSE(presence::LabelNamed(false, 0.8f, longest + "  999M", kWide, false));
+    // Japanese letters: three bytes, twice as wide, not three times.
+    CHECK(presence::LabelNamed(false, 0.96f, "\xE3\x83\xAC", kWide, false));
+    // A wider frame: the same letters are a smaller share of it.
+    CHECK(presence::LabelNamed(false, 0.94f, "tandem-peer 2  25M", 32.f / 9.f, false));
+    // At the limit the name stays once written, and does not come back at once.
+    const float limit = 0.98f - 18.f * presence::kLabelLetter * 0.5f + 0.005f;
+    CHECK(presence::LabelNamed(false, limit, "tandem-peer 2  25M", kWide, true));
+    CHECK_FALSE(presence::LabelNamed(false, limit, "tandem-peer 2  25M", kWide, false));
+    // Its place not known, not held: in the frame, the name.
+    CHECK(presence::LabelNamed(false, -1.f, "Rook  25M", kWide, false));
+    CHECK(presence::LabelNamed(false, std::nanf(""), "Rook  25M", kWide, false));
+  }
+
   TEST_CASE("the nameplate hangs over the head in every pose") {
     const proto::Vec3 feet{10.f, 20.f, 5.f};
     const auto standing = presence::PlatePoint(feet, {10.f, 20.1f, 6.7f}, true);

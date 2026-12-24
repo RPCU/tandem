@@ -7,6 +7,7 @@
 #include "referee_expect.hpp"
 #include "slowdown.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/sim/virtual_clock.hpp"
 
 #include <doctest/doctest.h>
 
@@ -1328,6 +1329,45 @@ TEST_CASE("a receiver that cannot run the NPC: it goes for everyone, never left 
   REQUIRE(s->Until([&] { return s->a->NpcOwner(1) == proto::kNoPlayer; }));
   CHECK(s->host->SharedNpcs().empty());
   CHECK(s->a->SharedNpcs().empty());
+}
+
+// peer-regions, CI run 51522221230: a guest beside the host under a loss of a
+// quarter heard the host's pairs before the roster that names the host, and
+// never the roster's players' group: nothing differed any more, so no resync
+// came, and its game went on alone.
+TEST_CASE("a guest is told whom it is linked with, whatever of the join is lost") {
+  test::ExpectReferee({"oneshot.seq-repeated", "digest.resync-loop"});
+  const auto seeds = tandem::sim::TimeIsReal() ? 2u : 200u;
+  std::string alone;
+  for (std::uint32_t seed = 1; seed <= seeds; ++seed) {
+    const auto port = NextPort();
+    std::string error;
+    Session s;
+    s.host = Endpoint::Host({"host"}, port, error, kPatient);
+    s.a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kPatient);
+    REQUIRE((s.host && s.a));
+    s.h.endpoint = s.host.get();
+    s.ga.endpoint = s.a.get();
+    s.host->SetFaults({.drop = 0.25, .seed = seed});
+    s.a->SetFaults({.drop = 0.25, .seed = seed + 1000});
+    const auto stand = [&](float guestX, std::chrono::milliseconds time) {
+      const auto until = std::chrono::steady_clock::now() + time;
+      while (std::chrono::steady_clock::now() < until) {
+        Place(*s.host, 0);
+        Place(*s.a, guestX);
+        s.For(30ms);
+      }
+    };
+    stand(6, 3s);
+    s.host->SetFaults({});
+    s.a->SetFaults({});
+    stand(6, 1500ms);
+    CAPTURE(seed);
+    CHECK(s.a->Linked() == std::vector{s.host->You()});
+    if (s.ga.linked != s.a->Linked())
+      alone += std::to_string(seed) + " ";
+  }
+  CHECK(alone == "");
 }
 
 TEST_CASE("hand-overs go through although a third of everything is lost") {
