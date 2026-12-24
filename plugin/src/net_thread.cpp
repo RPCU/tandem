@@ -1768,7 +1768,9 @@ struct NetThread::Impl {
       if (auto vehicle = runtime.TakeLocalVehicle()) {
         endpoint->SendLocalVehicle(*vehicle);
         frozen.Said(*vehicle);
-      } else if (frozen.Due(net::NowUs(), runtime.LastGameFrameUs())) {
+      } else if (const auto nowUs = net::NowUs(); runtime.LoadingShown(nowUs)) {
+        frozen.Out(); // no freeze: another world comes, its own states after it
+      } else if (frozen.Due(nowUs, runtime.LastGameFrameUs())) {
         endpoint->RepeatLocalVehicle();
       }
       if (auto transit = runtime.TakeLocalTransit()) {
