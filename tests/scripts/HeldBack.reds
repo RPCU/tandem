@@ -391,12 +391,12 @@ public class TandemVmTestHeldBack {
     let taken = VmScene.Npc(9844ul, t"Character.Test", new Vector4(60.0, 0.0, 0.0, 1.0));
     npcs.VmTestTakenOver(taken, 41u);
     npcs.VmTestPost(41u, 62.0);
-    npcs.VmTestRound(1.2);
+    npcs.VmTestStandsRound(1.2);
     TandemVmAssert(!npcs.VmTestStoodIn(first), "the first stays");
     TandemVmAssert(!npcs.VmTestStoodIn(second), "the second too");
     let other = VmScene.Npc(9845ul, t"Character.Test", new Vector4(61.0, 0.0, 0.0, 1.0));
     npcs.VmTestTakenOver(other, 42u);
-    npcs.VmTestRound(1.3);
+    npcs.VmTestStandsRound(1.3);
     TandemVmAssert(npcs.VmTestStoodIn(first) || npcs.VmTestStoodIn(second), "a second stand-in: one of the two is it");
   }
 
@@ -586,7 +586,7 @@ public func VmTestHandLate(now: Float) -> Void {
 }
 
 @addMethod(TandemNpcs)
-public func VmTestRound(now: Float) -> Void {
+public func VmTestStandsRound(now: Float) -> Void {
   this.m_now = now;
   this.m_stands.Round(now);
 }

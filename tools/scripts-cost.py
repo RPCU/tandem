@@ -13,6 +13,8 @@ here and says where.
 Usage: tools/scripts-cost.py                 run, compare with cost.tsv
        tools/scripts-cost.py write           run, write cost.tsv again
        tools/scripts-cost.py show [N]        run, the N heaviest functions and calls
+       tools/scripts-cost.py callers [FILE]  run (or read FILE), who makes each engine call, and
+                                             which script function is asked by whom, by section
        tools/scripts-cost.py read FILE...    counts kept by VM_COST_OUT, side by side
 """
 
@@ -51,11 +53,13 @@ def load(path: str) -> dict[str, list[dict]]:
         if kind == "t":
             steps = tests.setdefault(f[0].split(".")[-1], [])
         elif kind == "-":
-            steps.append({"s": {}, "f": {}, "n": {}})
+            steps.append({"s": {}, "f": {}, "n": {}, "c": {}})
         elif kind in "sf":
             steps[-1][kind][f[0]] = [int(x) for x in f[1:]]
         elif kind == "n":
             steps[-1]["n"][f[0]] = int(f[1])
+        elif kind == "c":
+            steps[-1]["c"][(int(f[0]), f[1], f[2])] = int(f[3])
     return tests
 
 
@@ -95,13 +99,37 @@ def show(steps: list[dict], top: int) -> None:
             functions[name] = [a + b for a, b in zip(functions[name], w)]
         for name, n in s["n"].items():
             calls[name] += n
-    print("  weight  instr copied scanned  calls  function (a round)")
+    # (The calls a function makes, not how often it is called: `callers`.)
+    print("  weight  instr copied scanned  makes  function (a round)")
     for name, w in sorted(functions.items(), key=lambda x: -weight(x[1]))[:top]:
         a = [x // len(judged) for x in w]
         print(f"{weight(a):8} {a[0]:6} {a[1]:6} {a[2]:7} {a[3]:6}  {name}")
     print("   calls  engine or plugin (a round)")
     for name, n in sorted(calls.items(), key=lambda x: -x[1])[:top]:
         print(f"{n // len(judged):8}  {name}")
+
+
+def callers(steps: list[dict]) -> None:
+    judged = steps[SETTLE:] or steps
+    names = sections()
+    edges: dict[tuple[str, str, str], float] = defaultdict(float)
+    for s in judged:
+        for (section, caller, callee), n in s["c"].items():
+            edges[(names.get(section, str(section)), caller, callee)] += n / len(judged)
+    engine = {name for s in judged for name in s["n"]}
+    made: dict[tuple[str, str], dict[str, float]] = defaultdict(dict)
+    for (section, caller, callee), n in edges.items():
+        if callee in engine:
+            made[(section, caller)][callee] = n
+    print("engine or plugin calls a round: section, caller, how many, which")
+    for (section, caller), which in sorted(made.items(), key=lambda x: -sum(x[1].values())):
+        if (total := sum(which.values())) >= 20:
+            parts = ", ".join(f"{k} {n:.0f}" for k, n in sorted(which.items(), key=lambda x: -x[1]))
+            print(f"  {section:14} {caller:40} {total:6.0f}  {parts}")
+    print("script functions asked, a round: function, section, by whom, how often")
+    for (section, caller, callee), n in sorted(edges.items(), key=lambda x: (x[0][2], -x[1])):
+        if callee not in engine and n >= 20:
+            print(f"  {callee:40} {section:14} {caller:40} {n:6.0f}")
 
 
 def main() -> int:
@@ -116,7 +144,12 @@ def main() -> int:
                 first = values[0] or 1
                 print(f"  {key:16}" + "".join(f"{v:10} {100 * v // first:4}%" for v in values))
         return 0
-    tests = run()
+    tests = load(sys.argv[2]) if mode == "callers" and len(sys.argv) > 2 else run()
+    if mode == "callers":
+        for name, steps in tests.items():
+            print(name)
+            callers(steps)
+        return 0
     if mode == "show":
         for name, steps in tests.items():
             print(name, summary(steps))

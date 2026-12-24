@@ -292,6 +292,10 @@ public class TandemNpcs {
   private let m_roundWithdrawn: Int32;
   private let m_roundTried: Int32;
   private let m_roundListed: array<ref<TandemNpcKnown>>;
+  // What AdmitOf answered for each candidate this round (Admit), which
+  // HoldBackDue reads at its end rather than asking again.
+  private let m_roundAdmitIds: array<EntityID>;
+  private let m_roundAdmits: array<Int32>;
   private let m_roundBodies: array<ref<NPCPuppet>>;
   // This round's states (Share): ids, places, orientations, detected masks.
   private let m_shareIds: array<Uint32>;
@@ -1451,7 +1455,11 @@ public class TandemNpcs {
     for id in fresh {
       let npc = GameInstance.FindEntityByID(this.m_game, id) as NPCPuppet;
       if IsDefined(npc) && !IsDefined(this.Find(id)) {
-        let admit = this.AdmitOf(npc, hides, carrier);
+        // Asked once a round: the answer Admit had this round, if it asked
+        // (both asked it of the same waiting NPCs: 64 askings, 7.8 + 3.4 ms
+        // mean at an arrival, ab138 2026-12-24).
+        let asked = ArrayFindFirst(this.m_roundAdmitIds, id);
+        let admit = asked >= 0 ? this.m_roundAdmits[asked] : this.AdmitOf(npc, hides, carrier);
         if admit >= 2 && admit <= 4 {
           this.SuppressSoon(npc);
         } else if admit == 5 {
@@ -2090,6 +2098,8 @@ public class TandemNpcs {
     this.m_roundUrgent = 0;
     ArrayClear(this.m_roundListed);
     ArrayClear(this.m_roundBodies);
+    ArrayClear(this.m_roundAdmitIds);
+    ArrayClear(this.m_roundAdmits);
     ArrayClear(this.m_nextNearBodies);
     ArrayClear(this.m_nextNearIds);
     ArrayClear(this.m_nextNearDetected);
@@ -2288,6 +2298,8 @@ public class TandemNpcs {
     ArrayClear(this.m_roundVerdicts);
     ArrayClear(this.m_roundListed);
     ArrayClear(this.m_roundBodies);
+    ArrayClear(this.m_roundAdmitIds);
+    ArrayClear(this.m_roundAdmits);
     ArrayClear(this.m_nextNearBodies);
     ArrayClear(this.m_nextNearIds);
     ArrayClear(this.m_nextNearDetected);
@@ -2407,6 +2419,8 @@ public class TandemNpcs {
   // wheel, not announced while in there, counted among the round's riders.
   private func Admit(npc: ref<NPCPuppet>, id: EntityID, hides: Bool, carrier: ref<VehicleObject>) -> ref<TandemNpcKnown> {
     let admit = this.AdmitOf(npc, hides, carrier);
+    ArrayPush(this.m_roundAdmitIds, id);
+    ArrayPush(this.m_roundAdmits, admit);
     if admit == 1 {
       this.m_roundRiders += 1;
     }
@@ -4610,10 +4624,7 @@ public class TandemNpcs {
         let away = IsDefined(v) ? Vector4.Distance(v.GetWorldPosition(), Vector4(npc.x, npc.y, npc.z, 1.0)) : -1.0;
         let action = this.MissingAction(npc, TandemNpcRules.MissingFor(ArrayContains(lost, npc.npc), streamed, IsDefined(v), away, first, now));
         if action >= 2 {
-          let owner = TandemNpcRules.OwnerOr(TandemRegions.OwnerOf(npc.npc), npc.npc);
-          if TandemNpcRules.WatchTwin(TandemRegionRules.Outranks(owner, this.m_you), ArraySize(this.m_twins)) {
-            this.WatchTwin(npc.npc, owner, npc.record, Vector4(npc.x, npc.y, npc.z, 1.0));
-          }
+          this.WatchMissing(npc);
           let half = npc.yaw * 0.5;
           this.SpawnProxy(npc.npc, npc.record, npc.appearance, Vector4(npc.x, npc.y, npc.z, 1.0), Quaternion(0.0, 0.0, SinF(half), CosF(half)));
           if action == 3 {
@@ -4633,6 +4644,15 @@ public class TandemNpcs {
     }
     this.m_missingIds = missing;
     this.m_missingSince = since;
+  }
+
+  // One spawned from the session's record may have a twin of ours, as one just
+  // told has.
+  private func WatchMissing(npc: TandemSyncNpc) -> Void {
+    let owner = TandemNpcRules.OwnerOr(TandemRegions.OwnerOf(npc.npc), npc.npc);
+    if TandemNpcRules.WatchTwin(TandemRegionRules.Outranks(owner, this.m_you), ArraySize(this.m_twins)) {
+      this.WatchTwin(npc.npc, owner, npc.record, Vector4(npc.x, npc.y, npc.z, 1.0));
+    }
   }
 
   // A long move of our V (fast travel, a respawn, a regroup) streams the
