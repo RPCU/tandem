@@ -263,7 +263,8 @@ stand_end() {
 round_judge() {
   local verdict
   since >"$out/round.log"
-  verdict=$(python3 - "$out/round.log" "$out/after-clear.txt" "$at_" "$case_" <<'PY'
+  verdict=$(
+    python3 - "$out/round.log" "$out/after-clear.txt" "$at_" "$case_" <<'PY'
 import re, sys
 COUNT = re.compile(r"([\w.<>:]+): strong (\d+) weak (\d+)")
 lines = open(sys.argv[1], errors="replace").read().splitlines()
@@ -300,6 +301,20 @@ with open(sys.argv[2], "w") as f:
 print(("FAIL: " if fail else "ok: ") + ("; ".join(out) or "counts whole, as after the round before, both guns fired"))
 PY
   )
+  # At the puppet: the shots the host announced at it this round (the mock
+  # guest's log); under 20 in a round of fire, too few to say anything:
+  # unmeasured (main, 2026-12-24).
+  if [ "$target" = puppet ] && { [ "$case_" = fire ] || [ "$case_" = stand ]; }; then
+    local shots before_shots
+    shots=$(grep -ac 'fires at us (weapon ' "$peer_log" 2>/dev/null || true)
+    before_shots=$(cat "$out/shots-so-far" 2>/dev/null || echo 0)
+    echo "${shots:-0}" >"$out/shots-so-far"
+    shots=$((${shots:-0} - before_shots))
+    case $verdict in
+    ok:*) ((shots >= 20)) || verdict="unmeasured: $shots shot(s) announced at the puppet this round (20 or more to judge); ${verdict#ok: }" ;;
+    esac
+    verdict="$verdict; $shots shot(s) at the puppet this round"
+  fi
   echo "round $round, judged: $verdict" >>"$out/verdict.txt"
   note "round $round, judged: $verdict"
   case $verdict in
@@ -313,7 +328,10 @@ one_round() {
   mark
   base=$(counts_now)
   [ "$case_" = stand ] && ((round > 1)) && fresh=no
-  [ "$fresh" = yes ] || { stand_round; return 0; }
+  [ "$fresh" = yes ] || {
+    stand_round
+    return 0
+  }
   for x in -232.99 -230.49 -227.99 -224.49; do
     take teleport "$x 301.01 29.55 0"
     if [ "$target" = puppet ]; then
@@ -386,6 +404,7 @@ take npc hostile clear
 for round in $(seq 1 "$rounds"); do
   one_round
 done
+echo "record-clear: rounds judged ok $(grep -c ', judged: ok' "$out/verdict.txt" || true), unmeasured $(grep -c ', judged: unmeasured' "$out/verdict.txt" || true) of $rounds" >>"$out/verdict.txt"
 echo "record-clear, all rounds: $(python3 tools/record-transfers.py --gun Items.Preset_Pulsar_Neon "$out/run.log")" >>"$out/verdict.txt"
 if [ "$case_" = stand ]; then
   take npc hostile clear
