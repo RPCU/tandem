@@ -1,4 +1,4 @@
-# Two games: our V (the host) drives, the partner's V beside it scans and quickhacks from its seat with the game's own keys and panel: an enemy with the car standing, one with the car driving off, a car; its slow motion ours too, our ride never the target, the hacks ours to run; then its seat's gun still works, out of the car it scans and hacks as on foot, and back in with the scanner on
+# Two games: our V (the host) drives, the partner's V beside it scans and quickhacks from its seat with the game's own keys and panel: an enemy and a car with ours standing, an enemy with it driving off; its slow motion ours too, our ride never the target, the hacks ours to run; then its seat's gun still works, out of the car it scans and hacks as on foot, and back in with the scanner on
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # vehicle-combat.md, "Quickhacks from the passenger's seat". The partner's V
@@ -77,6 +77,28 @@ expect_partner 'hacks: our upload of .* on proxy [0-9]+ sent to the host' 10
 hacks=$((hacks + 1))
 expect "hacks: player $pid uploads .* on npc [0-9]+" 10
 expect "hacks: player $pid's upload of .* done" 30
+# ---- a car, ours standing ----
+# Before the drive: after it our car stands wherever the road took it, the
+# nearest vehicle beside or behind it (a car 12.6 m off under the dashboard's
+# edge, a bike 37 m off with our car thrown: 21:03 and 21:25, 2026-12-24). A
+# parked car of our street, put in sight 20 m ahead.
+ganger 20
+where=$(since | grep -oE 'npc hostile: in sight at \([^)]*\)' | tail -1 | grep -oE '[-0-9.]+, [-0-9.]+, [-0-9.]+' | tr -d ',')
+[ -n "$where" ] || fail "no point in sight ahead of our car to put a parked one"
+cmd npc hostile clear
+mark
+cmd street park 150 "$where"
+expect 'street park: car [0-9]+ .*: put there' 5
+from=$(since | grep -oE 'street park: car .* from [-0-9.]+ [-0-9.]+ [-0-9.]+ to' | tail -1 | grep -oE '[-0-9.]+ [-0-9.]+ [-0-9.]+ to$' | sed 's/ to$//')
+pause 3 # settle: its copy stands there on the partner's game
+pmark
+pgame pilot run tools/pilot/routines/seat-hack-car.pilot >"$out/pilot-car.log" 2>&1 ||
+  fail "the partner's pilot, a car ahead of its seat: $(grep -E 'FAIL|WARN' "$out/pilot-car.log" | tail -2 | tr '\n' ' ')"
+panel_open '[A-Za-z]+ [0-9]+ [0-9.]+ m'
+expect_partner 'hacks: our car hack [0-2] on shared vehicle [0-9]+ said to the others' 10
+hacks=$((hacks + 1))
+# Out of our way again (a hacked one may have driven off by itself).
+cmd street park 60 "$from"
 # ---- an enemy, the car driving off ----
 # Farther off, and the car off as the scanner is held: at full throttle it
 # passes 40 m in 4 to 5 s, after the program is accepted.
@@ -104,13 +126,6 @@ wait "$driver" || note "our pilot: $(grep -E 'FAIL|WARN' "$out/pilot-throttle.lo
 expect 'time: our V slowed to 0\.0[0-9]*, our world with it .in another V.s bubble, a scanner.s.' 5
 expect 'time: our V back to its own speed after [0-9]' 10
 cmd npc hostile clear
-# ---- a car ----
-pmark
-pgame pilot run tools/pilot/routines/seat-hack-car.pilot >"$out/pilot-car.log" 2>&1 ||
-  fail "the partner's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-car.log" | tail -2 | tr '\n' ' ')"
-panel_open '[A-Za-z]+ [0-9]+ [0-9.]+ m'
-expect_partner 'hacks: our car hack [0-2] on shared vehicle [0-9]+ said to the others' 10
-hacks=$((hacks + 1))
 # ---- the seat's gun after the scanner ----
 pcmd wheels draw
 await_pvalue pmode = 2 10 weapons

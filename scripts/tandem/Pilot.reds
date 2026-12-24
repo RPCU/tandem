@@ -351,7 +351,9 @@ public class TandemPilot {
   // Where to aim at something: an NPC's chest (lower once it lies down).
   // target vehicle|camera [RANGE]: the nearest vehicle beside the one our V
   // sits in, the nearest surveillance camera (pair-seat-hacks).
-  private func NearestThing(player: ref<PlayerPuppet>, kind: String, range: Float) -> wref<GameObject> {
+  // (`ahead`: only a vehicle in front of our V, through the windscreen of
+  // the one it sits in.)
+  private func NearestThing(player: ref<PlayerPuppet>, kind: String, range: Float, ahead: Bool) -> wref<GameObject> {
     if Equals(kind, "camera") {
       let devices = TandemDevices.Get(this.m_game);
       return IsDefined(devices) ? devices.NearestOf("camera", range) : null;
@@ -366,13 +368,23 @@ public class TandemPilot {
       let car = entity as VehicleObject;
       if IsDefined(car) && car != ride && !car.IsDestroyed() {
         let metres = Vector4.Distance(here, car.GetWorldPosition());
-        if metres < best {
+        if metres < best && (!ahead || TandemPilot.Ahead(here, player.GetWorldForward(), car.GetWorldPosition())) {
           best = metres;
           found = car;
         }
       }
     }
     return found;
+  }
+
+  // Within 15 degrees of straight ahead, and far enough that the dashboard
+  // does not hide it (8 m).
+  public static func Ahead(from: Vector4, forward: Vector4, at: Vector4) -> Bool {
+    let x = at.X - from.X;
+    let y = at.Y - from.Y;
+    let metres = SqrtF(x * x + y * y);
+    let length = SqrtF(forward.X * forward.X + forward.Y * forward.Y);
+    return metres >= 8.0 && length > 0.0 && (x * forward.X + y * forward.Y) / (metres * length) >= 0.966;
   }
 
   private func AimPoint(target: wref<GameObject>) -> Vector4 {
@@ -468,7 +480,7 @@ public class TandemPilot {
       return nearest;
     }
     if Equals(kind, "vehicle") || Equals(kind, "camera") {
-      this.m_target = this.NearestThing(player, kind, StringToFloat(rangeText, 40.0));
+      this.m_target = this.NearestThing(player, kind, StringToFloat(rangeText, 40.0), Equals(recordText, "ahead"));
     } else if Equals(kind, "view") {
       this.m_target = GameInstance.GetTargetingSystem(this.m_game).GetLookAtObject(player, false, false);
     } else if Equals(kind, "proxy") {
