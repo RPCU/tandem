@@ -395,6 +395,32 @@ rm "$box/$theirs.car"
   cat "$HOME/.cache/tandem/run-times.tsv"
   exit 1
 }
+# texts_apart on what the game drew at 1280 x 720 (2026-12-24).
+apart() { # RED|ok RECTS NAME...: what it says of them
+  local want=$1 rects=$2 said
+  shift 2
+  # shellcheck disable=SC2317,SC2329 # (called by texts_apart)
+  said=$(
+    eval "$(sed -n '/^texts_apart() {/,/^}/p' tools/scenario.sh)"
+    query() { printf -v "$1" '%s' "$rects"; }
+    fail() { echo "FAIL: $*" && exit 1; }
+    texts_apart "$@"
+  ) || true
+  grep -qF -- "$want" <<<"$said" || {
+    echo "tools_scenario: texts_apart said '$said' of '$rects', not '$want'"
+    exit 1
+  }
+}
+# The first downed line, its places read off its picture, and as the game
+# measured it (width 0); the first "REVIVING" under its seconds.
+apart 'words lies over seconds' 'words 655 204 886 218|seconds 635 212 700 235|more 652 198 845 209' words
+apart 'words has no size' 'words 655 204 655 204|seconds 635 212 635 212' words
+apart 'words2 lies over time2' 'words2 37 123 73 133|time2 27 125 59 141' time
+# As they are now: the entry's lines, and a line of 16 W on the game's bar.
+apart '  ok:' 'name2 32 113 104 129|time2 32 136 98 152|distance2 47 152 60 164' name time
+apart '  ok:' 'bar 136 34 703 117|name2 32 113 104 129' bar name
+apart 'bar is not on screen' 'name2 32 113 104 129' bar name
+echo "ok: texts over each other"
 # A sweep: a staging that failed is tried once more, and both tries stay in
 # the results (two falls at one place fail the first run, none the second).
 cp "$box/scenarios/falls-same.sh" "$box/tree/tools/scenarios/zz-falls.sh"

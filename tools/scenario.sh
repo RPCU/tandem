@@ -2529,9 +2529,10 @@ aim_at_partner() {
 }
 # texts_apart NAME...: our texts on the HUD as they are drawn (`test query hud
 # rects`: the down line, "bar", and the party list's), before a picture of
-# them: each NAME there, each wider and higher than 0, no two over each other
-# (revive-countdown 2026-12-24: three lines on one spot, passed until a person
-# looked). A NAME is the start of a rectangle's: "time" for "time2".
+# them: each NAME there, each wider and higher than 0, no two of the party
+# list over each other (revive-countdown 2026-12-24: three lines on one spot,
+# passed until a person looked). The bar is the game's widget and its place is
+# in that widget's own units, not the list's: its size alone is read. A NAME is the start of a rectangle's: "time" for "time2".
 texts_apart() {
   local _ta_rects='' _ta_said
   query _ta_rects hud rects
@@ -2548,7 +2549,7 @@ texts_apart() {
       if (!found) { print want[j] " is not on screen"; exit }
     }
     for (i = 1; i < n; i++) for (j = i + 1; j <= n; j++)
-      if (l[i] < e[j] - 1 && l[j] < e[i] - 1 && t[i] < b[j] - 1 && t[j] < b[i] - 1) { print name[i] " lies over " name[j]; exit }
+      if (name[i] != "bar" && name[j] != "bar" && l[i] < e[j] - 1 && l[j] < e[i] - 1 && t[i] < b[j] - 1 && t[j] < b[i] - 1) { print name[i] " lies over " name[j]; exit }
     print "ok"
   }')
   [ "$_ta_said" = ok ] || fail "the HUD's texts: $_ta_said ($_ta_rects)"

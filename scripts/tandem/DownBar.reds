@@ -116,5 +116,5 @@ public func TandemRead() -> String {
 
 @addMethod(WarningMessageGameController)
 public func TandemRect() -> String {
-  return this.m_root.IsVisible() ? TandemPartyHud.RectOf("bar", inkWidgetRef.Get(this.m_mainTextWidget)) : "";
+  return this.m_root.IsVisible() ? TandemPartyHud.RectOf("bar", inkWidgetRef.Get(this.m_mainTextWidget), 1.0) : "";
 }
