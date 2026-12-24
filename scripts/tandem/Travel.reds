@@ -110,6 +110,11 @@ public class TandemTravel {
   // A guest: when our V was last beside the host (TakenAlong), and the
   // host's offer we follow without a question, on the next tick.
   private let m_besideHostAt: Float;
+  // The host taken from beside us, a gate perhaps between: until its loading
+  // screen is over (HeldAlong), since when, and when it last showed.
+  private let m_alongHeld: ref<TandemTravelOffer>;
+  private let m_alongHeldAt: Float;
+  private let m_alongFreeAt: Float;
   private let m_along: ref<TandemTravelOffer>;
   // A join waiting for the screen over our world to close (Screens.reds),
   // its answer sent; taken along or not.
@@ -176,6 +181,7 @@ public class TandemTravel {
     this.Hide();
     this.m_trip = false;
     this.m_joining = 0u;
+    this.m_alongHeld = null;
     this.m_arrival = 0u;
     this.m_arriving = false;
     ArrayClear(this.m_arrivals);
@@ -334,6 +340,7 @@ public class TandemTravel {
       this.TryArrival();
     }
     this.NoteBeside();
+    this.HeldAlong();
     this.FollowAlong();
     this.JoinWhenFree();
     this.FollowTrip();
@@ -616,27 +623,68 @@ public class TandemTravel {
   // shared play resumes there, so we go along at once, with no question
   // (the user's rule, 2026-11-21), the game's own way: a fast travel's
   // loading screen (Join, every hop hidden). Not when the game's fast travel locks hold us (the
-  // offer then, as before), nor across a gate our own story keeps closed.
+  // offer then, as before), nor across a gate our own story keeps closed:
+  // with one that may lie between, behind its loading screen the host's game
+  // does not know its side yet, and we wait for it (HeldAlong). The rule:
+  // core's travel::GoesAlong.
   private func TakenAlong(e: TandemRegroup, offer: ref<TandemTravelOffer>) -> Bool {
-    if e.reason != 3 || this.m_now - this.m_besideHostAt > 8.0 {
-      return false;
-    }
     let story = TandemStorySystem.Get(this.m_game);
-    if !IsDefined(story) || !story.Grouped() || e.player != story.HostPlayer() {
-      return false;
-    }
-    let world = story.World();
-    if IsDefined(world) && world.GateBetween() {
-      TandemNative.Log("travel: the host was taken across a gate our story keeps closed: offered, not followed");
-      return false;
-    }
+    let world = IsDefined(story) ? story.World() : null;
     let travel = this.FastTravel();
-    if !IsDefined(travel) || IsNameValid(travel.TandemJoinLock()) {
+    let grouped = IsDefined(story) && story.Grouped() && e.player == story.HostPlayer();
+    let locked = !IsDefined(travel) || IsNameValid(travel.TandemJoinLock());
+    let goes = TandemNative.GoesAlong(e.reason == 3, grouped, this.m_now - this.m_besideHostAt, IsDefined(world) && world.GateBetween(), IsDefined(world) && world.GateMayLie(), TandemTravel.Loads(e.player), locked);
+    if goes == 3 {
+      TandemNative.Log("travel: the host was taken across a gate our story keeps closed: offered, not followed");
+    }
+    if goes == 2 {
+      this.m_alongHeld = offer;
+      this.m_alongHeldAt = this.m_now;
+      this.m_alongFreeAt = this.m_now;
+      TandemNative.Log("travel: the host was taken from beside us, and a gate our story keeps closed may lie between: its loading screen first");
+      return true;
+    }
+    if goes != 1 {
       return false;
     }
     this.m_along = offer;
     TandemNative.Log(s"travel: the host was taken from beside us: going along (offer \(e.offer))");
     return true;
+  }
+
+  // Behind a loading screen, as its game says (kPresenceLoading).
+  private static func Loads(player: Uint32) -> Bool {
+    return (TandemPresence.Flags(player) & 8) != 0;
+  }
+
+  // The host's loading screen over (its gates said within a moment of it, or
+  // a minute gone): along, or offered when a gate does lie between.
+  private func HeldAlong() -> Void {
+    if !IsDefined(this.m_alongHeld) {
+      return;
+    }
+    let offer = this.m_alongHeld;
+    if TandemTravel.Loads(offer.player) && this.m_now - this.m_alongHeldAt < 60.0 {
+      this.m_alongFreeAt = this.m_now;
+      return;
+    }
+    if this.m_now - this.m_alongFreeAt < 1.5 {
+      return;
+    }
+    this.m_alongHeld = null;
+    let story = TandemStorySystem.Get(this.m_game);
+    let world = IsDefined(story) ? story.World() : null;
+    if this.m_you == 0u || !IsDefined(world) || this.m_trip {
+      return;
+    }
+    if world.GateBetween() {
+      TandemNative.Log("travel: the host was taken across a gate our story keeps closed: offered, not followed");
+      offer.shownAt = this.m_now;
+      this.Show(offer);
+      return;
+    }
+    TandemNative.Log(s"travel: the host was taken from beside us: going along (offer \(offer.offer), no gate between)");
+    this.m_along = offer;
   }
 
   private func FollowAlong() -> Void {
@@ -682,7 +730,10 @@ public class TandemTravel {
   // fade outside a shared moment. Once it has stood a second of the world's
   // time there (a quest may move it twice), the others are offered to join
   // it (reason 3, "NAME was taken somewhere else"; shown only to the far
-  // ones). Explained: a fast travel or a regroup of ours, a move we expect,
+  // ones). A far move's loading screen comes before that second, our tick
+  // stands still behind it (16 s, 2026-12-24) and the one beside us waited
+  // all that time: the plugin offers it as that screen shows (TakenFar), and
+  // here only when our V stands elsewhere than was said. Explained: a fast travel or a regroup of ours, a move we expect,
   // a vehicle or a ride, the host's moment (the guests beside it watch it,
   // Spectate.reds), an offer of ours still on their screens.
   private func WatchJump() -> Void {
@@ -697,21 +748,33 @@ public class TandemTravel {
     this.m_lastAt = at;
     this.m_lastAtWorld = this.m_world;
     if this.m_you == 0u || !TandemNative.IsHost() || this.JumpExplained(local) {
+      if this.m_jumpedAt > 0.0 {
+        TandemNative.TakenFarClear();
+      }
       this.m_jumpedAt = 0.0;
       return;
     }
     // steps: as above
     if moved > TandemTravel.JumpMetres() + 100.0 * elapsed {
       this.m_jumpedAt = MaxF(this.m_world, 0.001);
+      TandemNative.TakenFar(at, local.GetWorldOrientation());
       TandemNative.Log(s"travel: our V was taken \(RoundF(moved)) m with no travel of ours");
       return;
     }
     if this.m_jumpedAt > 0.0 && this.m_world - this.m_jumpedAt >= 1.0 {
       this.m_jumpedAt = 0.0;
-      let others = TandemNative.OtherPlayers();
-      if ArraySize(others) > 0 {
-        this.Offer(0u, 3, "");
-      }
+      this.JumpStood(at);
+    }
+  }
+
+  // Our V stands where it was taken: offered now, unless the plugin did
+  // behind our loading screen, and here it is.
+  private func JumpStood(at: Vector4) -> Void {
+    let others = TandemNative.OtherPlayers();
+    if !TandemNative.TakenFarStands(at) {
+      this.m_offeredAt = this.m_now;
+    } else if ArraySize(others) > 0 {
+      this.Offer(0u, 3, "");
     }
   }
 
@@ -852,7 +915,7 @@ public class TandemTravel {
       return;
     }
     if this.m_trip {
-      TandemNative.Log(s"travel: offer \(e.offer) of \(name) not shown: on our way somewhere");
+      this.OfferedOnTheWay(e, at);
       return;
     }
     if Vector4.Distance(local.GetWorldPosition(), at) < TandemTravel.TogetherMetres() {
@@ -873,6 +936,20 @@ public class TandemTravel {
       return;
     }
     this.Show(offer);
+  }
+
+  // An offer while we travel: not shown. The story moved the host on while
+  // we go along with it: there, then (Arrived's last metres, behind another
+  // loading screen).
+  private func OfferedOnTheWay(e: TandemRegroup, at: Vector4) -> Void {
+    let name = this.NameOf(e.player);
+    if this.m_tripAlong && e.reason == 3 && e.player == this.m_joining {
+      this.m_joinAt = at;
+      this.m_joinYaw = e.yaw;
+      TandemNative.Log(s"travel: \(name) was taken on to (\(at.X), \(at.Y), \(at.Z)) while we go along: there, then");
+      return;
+    }
+    TandemNative.Log(s"travel: offer \(e.offer) of \(name) not shown: on our way somewhere");
   }
 
   private func Answered(e: TandemRegroup) -> Void {

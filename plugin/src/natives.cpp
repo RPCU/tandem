@@ -2421,6 +2421,30 @@ struct TandemNative : Red::IScriptable {
          .yaw = YawOfQuaternion(orientation),
          .label = label.c_str()});
   }
+  // Host: our V taken far with no travel of ours (travel::TakenFar): kept,
+  // and offered to the others as our loading screen shows. TakenFarStands:
+  // it has stood a second there, offer it now? (false: it was, and there it
+  // is). TakenFarClear: explained after all.
+  static void TakenFar(Red::Vector4 position, Red::Quaternion orientation) {
+    Runtime::Get().TakenFar({{position.X, position.Y, position.Z}, YawOfQuaternion(orientation)});
+  }
+  static bool TakenFarStands(Red::Vector4 position) {
+    return Runtime::Get().TakenFarStands({position.X, position.Y, position.Z});
+  }
+  static void TakenFarClear() { Runtime::Get().TakenFarClear(); }
+  // A guest: the host was taken: along with it (travel::GoesAlong)? 0
+  // offered as any, 1 at once, 2 once its loading screen is over, 3 a gate
+  // between: offered.
+  static std::int32_t GoesAlong(bool taken, bool grouped, float beside, bool gateBetween,
+                                bool gateMayLie, bool hostLoads, bool locked) {
+    return static_cast<std::int32_t>(travel::GoesAlong({.taken = taken,
+                                                        .grouped = grouped,
+                                                        .beside = beside,
+                                                        .gateBetween = gateBetween,
+                                                        .gateMayLie = gateMayLie,
+                                                        .hostLoads = hostLoads,
+                                                        .locked = locked}));
+  }
   // Our answer to player `to`'s offer (offer 0: we come on our own).
   static void SendRegroupAnswer(std::uint32_t to, std::uint32_t offer, bool accepted) {
     Runtime::Get().SubmitRegroupAnswer({.to = to, .offer = offer, .accepted = accepted});
@@ -3042,6 +3066,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(PoseSeatedHips);
   RTTI_METHOD(VehicleSmoothing);
   RTTI_METHOD(SendRegroup);
+  RTTI_METHOD(TakenFar);
+  RTTI_METHOD(TakenFarStands);
+  RTTI_METHOD(TakenFarClear);
+  RTTI_METHOD(GoesAlong);
   RTTI_METHOD(SendRegroupAnswer);
   RTTI_METHOD(TakeRegroups);
   RTTI_METHOD(NodeRefHash);

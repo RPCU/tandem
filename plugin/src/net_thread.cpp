@@ -2220,6 +2220,11 @@ struct NetThread::Impl {
                     loading ? "behind a loading screen" : "out of its loading screen");
         endpoint->SetLocalPresence(*presence);
       }
+      // Taken far by its story: said as the loading screen shows, not after it.
+      if (const auto offer = runtime.TakenFarLoading(loadingSaid))
+        log::Info("travel: our V taken far, behind its loading screen: offered to everyone (offer "
+                  "{}, reason 3)",
+                  offer);
       for (const auto &cue : PresenceState::Get().TakeLocalCues())
         endpoint->SendLocalCue(cue);
       for (const auto &hit : PresenceState::Get().TakeLocalHitsTaken())

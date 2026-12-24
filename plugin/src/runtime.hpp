@@ -13,6 +13,7 @@
 #include "tandem/hosts.hpp"
 #include "tandem/interact.hpp"
 #include "tandem/interpolation.hpp"
+#include "tandem/jump.hpp"
 #include "tandem/lagcomp.hpp"
 #include "tandem/npcs.hpp"
 #include "tandem/pose.hpp"
@@ -604,6 +605,14 @@ public:
   std::uint32_t SubmitRegroup(proto::Regroup offer);
   void SubmitRegroupAnswer(const proto::RegroupAnswer &answer);
   std::vector<proto::Message> TakeRegroupOutbox();
+  // Host: our V taken far by its story (travel::TakenFar): kept as it
+  // happens (script), offered to the others as our loading screen shows (net
+  // thread; the offer's number, 0: nothing to say), or once our V stands
+  // (script: does it still say it?).
+  void TakenFar(const travel::TakenFar::Place &at);
+  std::uint32_t TakenFarLoading(bool loading);
+  bool TakenFarStands(const proto::Vec3 &at);
+  void TakenFarClear();
   void PushRegroupEvent(RegroupEvent event);
   std::vector<RegroupEvent> TakeRegroupEvents();
 
@@ -1296,6 +1305,7 @@ private:
   std::vector<proto::Message> m_regroupOutbox;                         // m_lock
   std::vector<RegroupEvent> m_regroupEvents;                           // m_lock
   std::uint32_t m_regroupOffers{};                                     // m_lock
+  travel::TakenFar m_takenFar;                                         // m_lock
   std::optional<proto::Vitals> m_localVitals;                          // m_lock
   std::vector<proto::Vitals> m_othersLives;                            // m_lock
   std::uint32_t m_othersLivesChanges{};                                // m_lock
