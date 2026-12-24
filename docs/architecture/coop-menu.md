@@ -444,8 +444,12 @@ mark|unmark` (in game), `coop continue` (main menu: the game's own
   `HealthPercent`, `StepOf`; `tests/scaling_test.cpp`): a value of
   tandem.ini's between two steps, or above the last, shows as it is and
   stays until it is stepped. A click steps up and goes round; left and right
-  step down and up and stop at the ends (`TandemCoopMenu.StepOf`, `TakeStep`,
-  `navigate_left`, `navigate_right`). **A guest in a session has none of the
+  step down and up and stop at the ends (`TandemCoopMenu.StepOf`, `TakeStep`;
+  the arrows and a pad's cross, `navigate_left` and `navigate_right`, and the
+  keys of the game's own settings, `option_switch_prev_settings` and
+  `option_switch_next_settings`: A and D, a pad's triggers). **Not seen
+  working in game**: the arrows stepped nothing on 2026-12-24, no key or pad
+  has been seen to. **A guest in a session has none of the
   host's rows**: its settings page is its own rows, and its status lines say
   the host's in one line, "Host's rules: enemy health x1.6, enemy damage
   x1.0, detection x1.2, level gap 8, friendly fire off" (`Status-HostRules`, `Rule-*`,

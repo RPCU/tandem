@@ -33,8 +33,9 @@ reject 'coop: pause menu (row [0-9]+ draws|draws [0-9]+ rows)'
 reject "coop: pause menu status: Host's rules"
 shot settings-host
 # Enemy health a tenth up by a click, the guest plays by it at once; then
-# the right and left arrows (their simulated keys, 106 and 105), a tenth up
-# and down; back as the harness had it.
+# the right and left arrows (their simulated keys, 106 and 105) and the game's
+# own settings keys (D and A, 32 and 30), a step each; back as the harness
+# had it. (`menu key:` says what the page heard: no line, the key never came.)
 mark
 cmd coop pick enemy health
 expect 'coop: setting enemy_scaling_health changed' 10
@@ -42,12 +43,17 @@ expect 'coop: pause menu page settings: \[Enemy health: x1\.7\]' 10
 expect_peer "the session's rules: .*health [+]70 %" 15
 pause 1 # settle: the page drawn with its new number before the picture
 shot settings-health
-mark
-$game key 106 >/dev/null
-expect 'coop: pause menu page settings: \[Enemy health: x1\.8\]' 10
-mark
-$game key 105 >/dev/null
-expect 'coop: pause menu page settings: \[Enemy health: x1\.7\]' 10
+for code in 106 105 32 30; do
+  mark
+  $game key "$code" >/dev/null
+  if await 'coop: pause menu page settings: \[Enemy health: x1\.[0-9]\]' 6 >/dev/null; then
+    note "key $code: $(since | grep -aoE 'Enemy health: x1\.[0-9]' | tail -1)"
+  else
+    note "key $code steps nothing: $(since | grep -aoE 'menu key: .*' | tail -1 | tr -d '\r')"
+    dead_keys="${dead_keys:-} $code"
+  fi
+done
+[ -z "${dead_keys:-}" ] || miss "keys that step no setting:$dead_keys"
 cmd coop set enemy_scaling_health 0.60
 expect 'coop: setting enemy_scaling_health changed' 10
 # A host's rule: the row says its new value, the guest plays by it at once.
