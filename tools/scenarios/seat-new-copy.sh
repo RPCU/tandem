@@ -10,12 +10,13 @@ ensure host
 address="$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450
 off=0
 left=0
-seated=0
+seated=0 made=0
 copies=${SEAT_COPIES:-20}
 for round in $(seq "$copies"); do
   mark
   peer join "$address" --mode drive --body female --drive-seconds 60
   expect 'player [0-9]+: drives [^ ]+, copy spawning' 40
+  made=$((made + 1))
   expect 'player [0-9]+: seated in seat_front_left of player [0-9]+.s car' 15
   pause 3 # settle: the seat's check runs 0.3 s after the seat and at each retry: five of them fit
   await_value seat '~' "^$VEHICLE seat_front_left [0-9]+\$" 5 mounted puppet
@@ -40,6 +41,7 @@ for round in $(seq "$copies"); do
   expect 'vehicle clear: done' 10
 done
 note "$seated of $copies seated in a new copy: $off \"off its seat\" lines, $left left beside the car"
+happened "$made" 'new copies of the car for a driver to be seated in'
 [ "$seated" -eq "$copies" ] && [ "$copies" -ge 20 ] || fail "not decided: $seated of $copies seatings in a new copy, 20 needed (none off its seat proves nothing over fewer)"
 [ "$left" -eq 0 ] || fail "$left driver(s) of $copies left beside the car"
 [ "$off" -eq 0 ] || fail "$off \"off its seat\" line(s) over $copies new copies: a puppet was seated before its car had its place"
