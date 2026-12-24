@@ -102,9 +102,14 @@ public class TandemLootTick extends DelayCallback {
 public class TandemCorpseCheck extends DelayCallback {
   public let game: GameInstance;
   public let id: EntityID;
+  // A body shown again after our load (TandemLoot.Emptied).
+  public let emptied: Bool;
 
   public func Call() -> Void {
     TandemLoot.CheckCorpse(this.game, this.id);
+    if this.emptied {
+      TandemLoot.Empty(this.game, this.id);
+    }
   }
 }
 
@@ -963,6 +968,37 @@ public class TandemLoot extends ScriptableSystem {
     check.game = game;
     check.id = id;
     GameInstance.GetDelaySystem(game).DelayCallback(check, 1.0, false);
+  }
+
+  // A body of before our own save's load, shown again in our new world: our V
+  // may have what it carried already (its save, or its record), so its rolled
+  // loot goes. What every V gets whoever loots it (Important) stays: looted
+  // before, it is ours already, and once more changes nothing.
+  public static func Emptied(game: GameInstance, id: EntityID) -> Void {
+    let check = new TandemCorpseCheck();
+    check.game = game;
+    check.id = id;
+    check.emptied = true;
+    GameInstance.GetDelaySystem(game).DelayCallback(check, 1.0, false);
+  }
+
+  public static func Empty(game: GameInstance, id: EntityID) -> Void {
+    let body = GameInstance.GetDynamicEntitySystem().GetEntity(id) as ScriptedPuppet;
+    if !IsDefined(body) {
+      return;
+    }
+    let ts = GameInstance.GetTransactionSystem(game);
+    let items: array<wref<gameItemData>>;
+    ts.GetItemList(body, items);
+    let gone = 0;
+    for data in items {
+      if !TandemLoot.Important(data) {
+        ts.RemoveItem(body, data.GetID(), data.GetQuantity());
+        gone += 1;
+      }
+    }
+    ScriptedPuppet.EvaluateLootQualityByTask(body);
+    TandemNative.Log(s"loot: a body from before our load, \(TandemNames.Of(body.GetRecordID())): \(gone) item(s) taken off it");
   }
 
   public static func CheckCorpse(game: GameInstance, id: EntityID) -> Void {

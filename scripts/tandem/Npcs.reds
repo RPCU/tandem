@@ -124,6 +124,9 @@ public class TandemNpcProxy {
   public let deathOwed: Bool;
   public let deathKiller: Uint32;
   public let deathPool: Bool;
+  // A body of before our own load (NoteRetold): what it carried is not given
+  // twice (TandemLoot.Emptied).
+  public let retold: Bool;
   // Its cuts put on again once its ragdoll was laid with more bodies than
   // its owner's (TandemOutcomes.Recut).
   public let recut: Bool;
@@ -3135,12 +3138,24 @@ public class TandemNpcs {
     }
   }
 
+  // A body of before our own save's load, shown again to our new world
+  // (flags 128, events::HostNpcGone::retold): it lies there emptied.
+  private func NoteRetold(event: TandemNpcEvent) -> Void {
+    let proxy = this.FindProxy(event.npc);
+    if (event.flags & 128) != 0 && IsDefined(proxy) {
+      proxy.retold = true;
+      TandemNative.Log(s"npcs: proxy \(event.npc) lay \(event.reason == 1 ? "dead" : "knocked out") before our load: shown again");
+    }
+  }
+
   // Gone: died (reason 1), knocked out (3), or no longer shared.
   private func FollowGone(event: TandemNpcEvent) -> Void {
     if event.reason == 1 {
+      this.NoteRetold(event);
       // flags bit 0, kGoneNoPool: its owner's spreads no blood pool.
       this.Die(event.npc, event.player, (event.flags & 1) == 0);
     } else if event.reason == 3 {
+      this.NoteRetold(event);
       this.KnockOut(event.npc, event.player);
     } else {
       this.Remove(event.npc);
@@ -3257,6 +3272,10 @@ public class TandemNpcs {
       return false;
     }
     if !proxy.dead {
+      if proxy.retold && proxy.layTries == 1 {
+        proxy.retold = false; // (once: what its knock-out rolls)
+        TandemLoot.Emptied(this.m_game, proxy.id);
+      }
       this.LayDown(proxy, npc, now);
       return true;
     }
@@ -4219,6 +4238,10 @@ public class TandemNpcs {
     if proxy.rewarded && IsDefined(paid) {
       paid.SetBountyAwarded(true);
     }
+    if proxy.retold {
+      // (Nothing in its hands to drop beside it: it fell before our load.)
+      GameInstance.GetTransactionSystem(this.m_game).RemoveAllItems(body);
+    }
     body.Kill(ours ? GetPlayer(this.m_game) : null, false, false);
     // Its owner's cut waiting for this death, in the frame of its Kill as
     // on its owner's game (TandemOutcomes.ShowWounds).
@@ -4233,7 +4256,11 @@ public class TandemNpcs {
       reactions.Died(npc);
     }
     // Its loot is ours to roll, as any corpse's (Loot.reds).
-    TandemLoot.Corpse(this.m_game, proxy.id);
+    if proxy.retold {
+      TandemLoot.Emptied(this.m_game, proxy.id);
+    } else {
+      TandemLoot.Corpse(this.m_game, proxy.id);
+    }
   }
 
   // (test) The nearest live proxy to a point that V may hit (the game

@@ -166,6 +166,9 @@ struct HostActorPose {
 };
 struct HostNpcGone {
   proto::NpcGone gone;
+  // A body of before our own save's load, told to our new world (not its
+  // death: no credit, and what it carried may be in our pack already).
+  bool retold{};
 };
 struct HostNpcHealth {
   proto::NpcHealth health;
@@ -2541,6 +2544,18 @@ private:
   // goes (its later word moves them on, never back: npcs::BodyTakes).
   consistency::Checker m_checker;
   std::map<proto::NpcId, std::uint8_t> m_corpses;
+  // ...and what shows one again to our new world after a save of ours loaded
+  // in the session (OurWorldAnew): its spawn where it fell, its last word,
+  // its rest. The others' bodies only, while m_corpseOwner has them.
+  struct Body {
+    proto::NpcSpawn spawn;
+    std::uint8_t flags{}; // NpcGone's
+    std::optional<proto::CorpsePose> rest;
+  };
+  std::map<proto::NpcId, Body> m_bodies;
+  void KeepBody(const proto::NpcGone &gone);
+  void KeepRest(const proto::CorpsePose &rest);
+  void ShowBodiesHere(std::vector<SessionEvent> &out);
   std::vector<proto::Message> m_early;
   // Devices: the record (host: the authority; guest: its copy). Host: the
   // requests granted and not answered by a report yet, and each guest's

@@ -12,7 +12,10 @@
 
 #include <algorithm>
 #include <functional>
+#include <map>
 #include <sstream>
+#include <string>
+#include <vector>
 
 using namespace std::chrono_literals;
 using namespace tandem;
@@ -480,6 +483,76 @@ TEST_CASE("a save loaded inside the session: the others' NPCs are told again to 
     CHECK(health);
     CHECK(seat);
     CHECK(loader.duplicateSpawns == 0);
+  }
+}
+
+TEST_CASE("a save loaded inside the session: the others' bodies are shown again where they lie") {
+  // No record lists a body, no resync says it, and its owner says it once, as
+  // it falls: after our load it was missing on our screen alone.
+  for (const bool host : {true, false}) {
+    CAPTURE(host);
+    auto s = Start();
+    auto &owner = host ? s->ga : s->h;
+    auto &loader = host ? s->h : s->ga;
+    const auto you = owner.endpoint->You();
+    const auto dead = MakeNpcId(you, 1), out = MakeNpcId(you, 2), left = MakeNpcId(you, 3),
+               ours = MakeNpcId(loader.endpoint->You(), 1);
+    for (const std::uint32_t n : {1, 2, 3})
+      owner.Announce(n);
+    loader.Announce(1);
+    REQUIRE(s->Until([&] {
+      return loader.proxies.contains(dead) && loader.proxies.contains(out) &&
+             loader.proxies.contains(left) && owner.proxies.contains(ours);
+    }));
+    owner.endpoint->SendNpcGone(
+        {.npc = dead, .reason = proto::kGoneDead, .killer = you, .flags = proto::kGoneNoPool});
+    owner.endpoint->SendNpcGone({.npc = out, .reason = proto::kGoneKnockedOut, .killer = you});
+    owner.endpoint->SendNpcGone({.npc = left, .reason = proto::kGoneDead, .killer = you});
+    loader.endpoint->SendNpcGone(
+        {.npc = ours, .reason = proto::kGoneDead, .killer = loader.endpoint->You()});
+    const proto::CorpsePose rest{
+        .npc = dead, .position = {4.f, 5.f, 6.f}, .yaw = 1.f, .bodies = {{}}};
+    REQUIRE(owner.endpoint->SendCombat(rest));
+    REQUIRE(s->Until([&] {
+      return loader.gones[dead].size() == 1 && loader.gones[out].size() == 1 &&
+             loader.gones[left].size() == 1;
+    }));
+    // One of them went meanwhile.
+    owner.endpoint->SendNpcGone({.npc = left, .reason = proto::kGoneAway});
+    REQUIRE(s->Until([&] { return loader.gones[left].size() == 2; }));
+    s->For(300ms);
+
+    loader.endpoint->OurWorldAnew();
+    if (!host)
+      loader.endpoint->AskResync(proto::kDomainNpcs);
+    std::map<proto::NpcId, std::vector<std::string>> told;
+    proto::Vec3 where;
+    std::uint8_t flags = 0;
+    const auto until = std::chrono::steady_clock::now() + 700ms;
+    while (std::chrono::steady_clock::now() < until) {
+      for (const auto &event : loader.endpoint->Update(1ms)) {
+        if (const auto *said = std::get_if<events::HostNpcSpawn>(&event)) {
+          told[said->spawn.npc].push_back("spawn");
+          if (said->spawn.npc == dead)
+            where = said->spawn.position;
+        } else if (const auto *gone = std::get_if<events::HostNpcGone>(&event)) {
+          told[gone->gone.npc].push_back(gone->retold ? "again" : "gone");
+          if (gone->gone.npc == dead)
+            flags = gone->gone.flags;
+        } else if (const auto *word = std::get_if<events::Combat>(&event)) {
+          if (const auto *lies = std::get_if<proto::CorpsePose>(&word->message))
+            told[lies->npc].push_back("rest");
+        }
+      }
+      owner.See(owner.endpoint->Update(1ms));
+    }
+    using V = std::vector<std::string>;
+    CHECK(told[dead] == V{"spawn", "again", "rest"}); // in that order, once
+    CHECK(told[out] == V{"spawn", "again"});
+    CHECK(told[left].empty());
+    CHECK(told[ours].empty());
+    CHECK(where == rest.position);
+    CHECK(flags == proto::kGoneNoPool);
   }
 }
 

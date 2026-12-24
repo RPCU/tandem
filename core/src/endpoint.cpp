@@ -2240,8 +2240,10 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
     }
     // A body's rest: another owner's, never our own back.
     if (const auto *corpse = std::get_if<proto::CorpsePose>(&message)) {
-      if (!SpeaksFor(corpse->npc))
+      if (!SpeaksFor(corpse->npc)) {
+        KeepRest(*corpse);
         out.push_back(events::Combat{message});
+      }
       return;
     }
     if (const auto *car = std::get_if<proto::OwnCar>(&message)) {
@@ -2621,6 +2623,7 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
             }
             // (Whose it was, before its record goes: its body is that game's.)
             const auto owner = NpcOwnerOrAnnouncer(gone.npc);
+            KeepBody(gone);
             m_npcHolds.erase(gone.npc);
             m_npcOwner.erase(gone.npc);
             m_given.erase(gone.npc);
@@ -3532,6 +3535,9 @@ void Endpoint::OurWorldAnew() {
   // resync, asked after this, says what its record does not keep.)
   for (const auto &[npc, spawn] : ProxiedNpcs())
     ShowNpcHere(npc, m_pending);
+  // Their bodies too: no record lists one (a resync does not), and its owner
+  // says it once, as it falls.
+  ShowBodiesHere(m_pending);
   if (IsHost()) {
     OurRecordsAnew();
     return;
@@ -5791,8 +5797,10 @@ void Endpoint::OnGuestCombat(proto::PlayerId player, const proto::Message &messa
       else
         ShareCorpse(*std::get_if<proto::CorpsePose>(&message), player, *peer);
     }
-    if (!wound)
+    if (!wound) {
+      KeepRest(*std::get_if<proto::CorpsePose>(&message));
       NoteDeathPose(*std::get_if<proto::CorpsePose>(&message), out);
+    }
     if (Sees(m_you, player))
       out.push_back(events::Combat{message});
   } else if (const auto *poise = std::get_if<proto::NpcPoise>(&message)) {
