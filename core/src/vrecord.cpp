@@ -4,6 +4,7 @@
 #include <charconv>
 #include <cmath>
 #include <format>
+#include <iterator>
 
 namespace tandem::vrecord {
 namespace {
@@ -380,6 +381,41 @@ Fix Restore(const Snapshot &target, const Snapshot &actual) {
   return fix;
 }
 
+void GiveOnce(Giving &giving, Fix &fix, const Snapshot &target, const Snapshot &actual) {
+  if (!giving.begun) {
+    giving.begun = true;
+    auto &left = giving.left;
+    for (const auto &[key, n] : target.items)
+      left[key] += n;
+    for (const auto &[key, n] : actual.items)
+      left[key] -= n;
+    // The parts to install, on items held now or given later.
+    for (const auto &[item, want] : target.data) {
+      const auto count = target.items.find(item);
+      if (count == target.items.end() || count->second <= 0)
+        continue;
+      const auto have = actual.data.find(item);
+      for (const auto &[slot, part] : want.parts) {
+        const bool fitted = have != actual.data.end() && have->second.parts.contains(slot) &&
+                            have->second.parts.at(slot) == part;
+        if (part != ItemKey{} && !fitted)
+          ++left[part];
+      }
+    }
+  }
+  for (auto it = fix.items.begin(); it != fix.items.end();) {
+    auto &[key, delta] = *it;
+    if (delta > 0) {
+      auto &left = giving.left[key];
+      const auto give = std::clamp(left, 0, delta);
+      fix.again += delta - give;
+      left -= give;
+      delta = give;
+    }
+    it = delta == 0 ? fix.items.erase(it) : std::next(it);
+  }
+}
+
 std::string Write(const Record &record) {
   std::string out{kVersion};
   out += '\n';
@@ -595,6 +631,13 @@ bool KeepsHand(const Hand &hand, bool giving) {
 
 Fix RestoreFor(const Hand &hand, const Snapshot &actual) {
   return hand.file.empty() ? Fix{} : Restore(hand.record.now, actual);
+}
+
+Fix RestoreRound(const Hand &hand, const Snapshot &actual, Giving &giving) {
+  auto fix = RestoreFor(hand, actual);
+  if (!hand.file.empty())
+    GiveOnce(giving, fix, hand.record.now, actual);
+  return fix;
 }
 
 bool Begin(Hand &hand, std::uint64_t stamp, const Snapshot &baseline,

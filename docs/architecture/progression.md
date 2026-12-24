@@ -499,6 +499,14 @@ record write` time each side.
 - **Without tandem** the save loads as it is: what it holds of the V are the
   game's own items, stats and counters. `tools/no-tandem-check.sh` reads
   them on both sides (not run yet).
+- **A copy is given once a giving** (`vrecord::GiveOnce`): what the first
+  round lacked, less what each round gave. The game uses some items the
+  moment they come (`OnItemAddedToInventory`: a skill or capacity shard, a
+  permanent food, a readable, a money shard); one in the pack at the
+  record's last write was given at home, used at once, seen missing and
+  given again, up to seven times (read 2026-12-24, in 0.4.0 too; not seen in
+  game). Those are no items of the record's either
+  (`TandemUsedForGood.UsedAsItComes`): one caught in that moment is lost.
 - **What the player sees**: the game's own saving icon at the join and at
   home; one line each in the game's notice: `HostWorld-JoinSaving`,
   `HostWorld-In` (or `HostWorld-Carried` when it plays on with the last

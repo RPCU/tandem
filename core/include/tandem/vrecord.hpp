@@ -125,10 +125,26 @@ struct Fix {
   // stat → what to add (a saved modifier), > 0 only.
   std::vector<std::pair<std::int32_t, float>> boosts;
   std::map<std::int32_t, std::int32_t> used; // kind (Used) → how many to use for V, > 0 only
+  // Copies asked for that this giving gave already (GiveOnce), not a step.
+  std::int32_t again{};
   bool Empty() const;
   std::size_t Size() const;
 };
 Fix Restore(const Snapshot &target, const Snapshot &actual);
+
+// A giving's own count of the item copies it may still give: what the V of
+// its first round lacked, in the backpack and as parts, less what each round
+// gave. The pack alone cannot say it: the game uses some items the moment
+// they come (a skill or capacity shard, a permanent food, PlayerPuppet
+// .OnItemAddedToInventory), the pack lacks them again on the next round, and
+// each copy given anew was one more bonus for good, up to seven times.
+struct Giving {
+  bool begun{};
+  std::map<ItemKey, std::int32_t> left;
+};
+// `fix` (Restore of these two) held to that: a copy given once is never
+// given again, whatever the pack says (`Fix::again` counts them).
+void GiveOnce(Giving &giving, Fix &fix, const Snapshot &target, const Snapshot &actual);
 
 // The loaded V is the record's baseline: the same XP, money, perks,
 // attributes and items. A V that differs is another save, or the same one
@@ -312,6 +328,8 @@ bool KeepsHand(const Hand &hand, bool giving);
 // A round's steps: the record in hand's V against `actual`; none without
 // a record in hand (never an empty record's V for a target).
 Fix RestoreFor(const Hand &hand, const Snapshot &actual);
+// The same as one round of a giving (GiveOnce).
+Fix RestoreRound(const Hand &hand, const Snapshot &actual, Giving &giving);
 // A session's record begins, its file named by `stamp` (the join's save's
 // when one was written, else the wall clock now) moved past the names in
 // `taken`. One that Continues goes on instead, its baseline, session and

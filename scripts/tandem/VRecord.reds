@@ -470,7 +470,7 @@ public class TandemVRecord {
       return;
     }
     this.Snapshot(3);
-    let left = TandemWorldOverlay.FixTake() - this.KeptLeft();
+    let left = TandemWorldOverlay.FixTake(this.m_fixRound == 1) - this.KeptLeft();
     if left == 0 || this.m_fixRound > 7 {
       this.FixDone(now, left);
       return;
@@ -784,6 +784,10 @@ public class TandemVRecord {
 
   // The items' restore is over: `left` steps not made (-1: no V).
   private func FixDone(now: Float, left: Int32) -> Void {
+    let again = TandemWorldOverlay.FixAgain();
+    if again > 0 {
+      TandemNative.Log(s"home: \(again) item(s) of the record given once and gone from the pack since: not given again");
+    }
     if left == 0 {
       TandemNative.Log(s"home: our V's gains and items are as the session left them (after \(this.m_fixRound - 1) round(s))");
     } else if left < 0 {
@@ -969,7 +973,7 @@ public class TandemVRecord {
         if which == 1 {
           quantity -= this.TakeOut(record, ItemID.GetRngSeed(id), quantity);
         }
-        if record != moneyRecord && quantity > 0 {
+        if record != moneyRecord && quantity > 0 && !TandemUsedForGood.UsedAsItComes(item) {
           TandemWorldOverlay.SnapItem(which, record, ItemID.GetRngSeed(id), quantity);
           if Equals(ItemID.GetStructure(id), gamedataItemStructure.Unique) {
             if which == 0 || which == 3 {
