@@ -440,7 +440,8 @@ struct NetThread::Impl {
                             .mods = ModRecords::Get().OursForIdentity(),
                             .tellsMods = true,
                             .expansion = runtime.Expansion() != compat::Expansion::Disabled &&
-                                         runtime.Expansion() != compat::Expansion::Missing};
+                                         runtime.Expansion() != compat::Expansion::Missing,
+                            .settlesTrades = true};
     ModRecords::Get().Ended();
     runtime.ClearDifferences();
     report::SessionSummary summary{

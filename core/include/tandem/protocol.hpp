@@ -208,6 +208,10 @@ struct Quat {
 // enabled: tandem needs it on every game (tandem/compat.hpp), so a host
 // refuses a guest without it.
 inline constexpr std::uint8_t kHelloExpansion = 1 << 0;
+// Its V's record says which trades it agreed to and applied (trade_keeper.hpp),
+// so the commit of one it left before applying may be said again when it is
+// back. (0.4.0's Hello never says it, and reads it as nothing.)
+inline constexpr std::uint8_t kHelloSettles = 1 << 1;
 
 // The texts' bounds, in bytes of UTF-8 (Decode refuses a message past one:
 // no game sends it). A name a guest asks for is names::kMaxLength code
