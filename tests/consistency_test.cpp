@@ -504,6 +504,50 @@ TEST_CASE("after the host's world is rebuilt, hits aimed at the old one are drop
   }));
 }
 
+TEST_CASE(
+    "the host's V moved far by a quest: hits in flight are void, its NPCs and cars stay its") {
+  const auto port = NextPort();
+  std::string error;
+  auto host = Endpoint::Host({"host"}, port, error, kQuick);
+  auto a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kQuick);
+  REQUIRE((host && a));
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t, const auto &) { return a->IsJoined(); }));
+  host->SendNpcSpawn({.npc = 1, .record = 1});
+  REQUIRE(Pump({host.get(), a.get()},
+               [&](std::size_t, const auto &) { return a->SharedNpcs().contains(1); }));
+
+  host->BumpEpoch(proto::kEpochMoved);
+  a->SendNpcHit({.npc = 1, .damage = 10.f});
+  int hits = 0, gone = 0;
+  const auto see = [&](std::size_t i, const std::vector<SessionEvent> &events) {
+    for (const auto &event : events) {
+      hits += i == 0 && std::holds_alternative<events::NpcHitBy>(event);
+      gone += std::holds_alternative<events::HostNpcGone>(event) ||
+              std::holds_alternative<events::NpcTake>(event);
+    }
+  };
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
+    see(i, events);
+    return a->HostEpoch() == host->WorldEpoch() && host->Fenced() == 1;
+  }));
+  CHECK(hits == 0);
+  // The one that came along is still the host's, and is hit again.
+  Pump(
+      {host.get(), a.get()},
+      [&](std::size_t i, const auto &events) {
+        see(i, events);
+        return false;
+      },
+      200ms);
+  CHECK(gone == 0);
+  CHECK(a->SharedNpcs().contains(1));
+  a->SendNpcHit({.npc = 1, .damage = 10.f});
+  REQUIRE(Pump({host.get(), a.get()}, [&](std::size_t i, const auto &events) {
+    see(i, events);
+    return hits == 1;
+  }));
+}
+
 TEST_CASE("NPC states never bring back an NPC the guest does not know") {
   const auto port = NextPort();
   std::string error;

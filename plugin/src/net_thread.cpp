@@ -186,6 +186,8 @@ struct NetThread::Impl {
       return "time skip";
     case proto::kEpochFrozen:
       return "back from a standstill";
+    case proto::kEpochMoved:
+      return "moved far by the game";
     default:
       return "join";
     }

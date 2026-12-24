@@ -839,7 +839,7 @@ void Endpoint::BumpEpoch(std::uint8_t reason) {
     if (regions::NpcsLeftOnEpoch(reason))
       InheritNpcsOf(m_you, false, m_pending);
     // Our V is no longer beside whoever it traded with.
-    if (reason != proto::kEpochJoin)
+    if (reason != proto::kEpochJoin && reason != proto::kEpochMoved)
       RouteTrade(m_trades.Drop(m_you, proto::TradeReason::Away), m_pending);
   } else {
     Send(

@@ -1335,7 +1335,11 @@ struct NpcSet {
 // stamps and relays it.
 inline constexpr std::uint8_t kEpochJoin = 0, kEpochLoading = 1, kEpochFastTravel = 2,
                               kEpochTimeSkip = 3, // the clock jumped: the crowd is new
-    kEpochFrozen = 4;                             // our game stood still (photo mode) and is back
+    kEpochFrozen = 4,                             // our game stood still (photo mode) and is back
+    // Our V was put far away by the game itself (a quest's teleport): what
+    // is in flight about the place it left is void, and no more: its NPCs
+    // and vehicles stay its own (a companion comes along), its trade open.
+    kEpochMoved = 5;
 struct Epoch {
   PlayerId player{};           // whose world: set by the host from the connection
   std::uint32_t epoch{};       // that game's world epoch (1 at the start of a session)
