@@ -16,21 +16,42 @@ ensure host
 partner_join
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 note "the partner is player $pid"
+query here position
+read -r hx hy hz hyaw <<<"$here"
+# The partner 2.5 m in front of our V, facing it (pair-arms.sh).
+front=$(awk -v x="$hx" -v y="$hy" -v z="$hz" -v w="$hyaw" 'BEGIN { r = w * 3.14159265 / 180
+  printf "%.2f %.2f %.2f %.1f\n", x - 2.5 * sin(r), y + 2.5 * cos(r), z, w + 180 }')
 cmd god on
 pcmd god on
+# grip_read STAGE: what the watch found off a hand since the mark, kept for
+# the end: every stage has its pictures before any is judged (the first
+# weapon off its limit ended the run without one, 2026-12-24).
+grips_off=''
+grip_read() {
+  local off
+  synced
+  off=$(since | grep -oE "grip watch: player $pid's (item|muzzle) off its (right|left) hand: .*\)\);" || true)
+  [ -z "$off" ] || grips_off+="$1: $off"$'\n'
+  note "$1: ${off:-every weapon at its hand}"
+}
 # ---- on foot: each kind of weapon, standing, aiming, crouched, crouched and aiming ----
 mkdir -p "$out" # the pilots' logs (2026-12-24: the first redirect found no folder, the pilot never ran)
 for item in Items.Preset_Lexington_Default Items.Preset_Overture_Default Items.Preset_Saratoga_Default \
   Items.Preset_Ajax_Default Items.Preset_Carnage_Default Items.Preset_Grad_Default \
   Items.Preset_Katana_Default Items.Preset_Hammer_Default; do
+  pat "$front"
   pcmd test give "$item"
   expect_partner "test give: $item given \(.*\), drawn" 10
   expect "grip watch: player $pid, right hand: on foot, holds $item " 15
+  pause 2 # settle: the weapon drawn and its meshes streamed in before the picture; no line says when
+  shotpair "pair-hand-grip-${item#Items.}"
+  magick "$out/pair-hand-grip-${item#Items.}.png" -gravity center -crop 40%x70%+0+0 +repage -resize 200% \
+    "$out/pair-hand-grip-${item#Items.}-close.png" || note "no close-up of $item"
   pgame pilot run tools/pilot/routines/grip-poses.pilot >"$out/pilot-partner-${item#Items.}.log" 2>&1 ||
     note "the partner's poses with $item: $(grep -E 'FAIL|WARN' "$out/pilot-partner-${item#Items.}.log" | tail -2 | tr '\n' ' ')"
   expect "grip watch: player $pid, right hand: crouched, holds $item " 5
 done
-reject "grip watch: player $pid's (item|muzzle) off its (right|left) hand"
+grip_read on-foot
 # ---- seated: our car's passenger, leaning out (mode 2) ----
 pcmd test give Items.Preset_Lexington_Default
 expect_partner 'test give: Items.Preset_Lexington_Default given \(.*\), drawn' 10
@@ -49,7 +70,7 @@ await_value hmode = 2 10 weapons player "$pid"
 expect "grip watch: player $pid, right hand: in a car, seat_[a-z_]+, mode 2, holds Items.Preset_Lexington_Default " 10
 pause 5 # the watch reads the leaning puppet for 5 s; a weapon off its hand is said after 0.5 s
 shotpair pair-hand-grip-passenger
-reject "grip watch: player $pid's (item|muzzle) off its (right|left) hand"
+grip_read passenger
 pcmd vehicle unride
 expect_partner 'vehicle ride: out' 10
 # ---- seated: at the wheel of its own car, driver combat (mode 1) ----
@@ -64,7 +85,7 @@ await_value hmode = 1 10 weapons player "$pid"
 expect "grip watch: player $pid, right hand: in a car, seat_front_left, mode 1, holds Items.Preset_Lexington_Default " 10
 pause 5 # the watch reads the driver's puppet for 5 s
 shotpair pair-hand-grip-driver
-reject "grip watch: player $pid's (item|muzzle) off its (right|left) hand"
+grip_read driver
 # ---- on its own bike, its pistol drawn ----
 # `garage bike` makes a bike of its garage the active vehicle and calls it
 # (a test save with none: one unlocked for this game run); the test reset
@@ -85,8 +106,9 @@ expect_partner 'wheels: draw in seat_front_left of vehicle [0-9]+ ' 5
 expect "grip watch: player $pid, right hand: on a bike, seat_front_left, mode [0-9]+, holds Items.Preset_Lexington_Default " 15
 pause 5 # the watch reads the rider's puppet for 5 s
 shotpair pair-hand-grip-bike
-reject "grip watch: player $pid's (item|muzzle) off its (right|left) hand"
+grip_read bike
 cmd god off
 pcmd god off
+[ -z "$grips_off" ] || fail "a weapon off its hand: $grips_off"
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

@@ -38,6 +38,14 @@ public class TandemPuppet {
   public let armsCheckAt: Float;
   // The parts we switched off (only those are switched on again).
   public let armsOff: array<CName>;
+  // The arm cyberware in its hand, since when none of its hands was seen,
+  // the looks in a row that found them, and that they are missing, said.
+  public let armsDrawn: TweakDBID;
+  public let armsDrawnAt: Float;
+  public let armsSeen: Int32;
+  public let armsMissing: Bool;
+  // TandemArms.Reach as its hands were first seen.
+  public let armsReach: Float;
   // Asks refused in a row (the body not there yet): asked again sooner.
   public let armRefused: Int32;
   // (a puppet) how many times a taken ask was looked at again since.
@@ -2338,6 +2346,16 @@ public class TandemSystem extends ScriptableSystem {
       }
     }
     return out;
+  }
+
+  // What we keep of player N's puppet (none: no such puppet).
+  public func PuppetFor(player: Uint32) -> ref<TandemPuppet> {
+    for puppet in this.m_puppets {
+      if puppet.player == player {
+        return puppet;
+      }
+    }
+    return null;
   }
 
   // A remote player's puppet in our world (null if none).

@@ -1,0 +1,13 @@
+# The projectile launcher drawn and held out (the gadget button held: let go
+# it would fire), then put away unfired: the weapon button while it is held
+# (vanilla LeftHandCyberwareChargeDecisions: SwitchItem after a second). For
+# pair-arms' picture of it on the other game; "test arms
+# Items.ProjectileLauncher" put it on the button first. On a keyboard:
+# --keys rb=mouse2,y=alt (the pilot binds no key to rb).
+limit 40
+needs veh == 0
+hold rb
+wait 12
+press y 0.2
+wait 1
+release rb

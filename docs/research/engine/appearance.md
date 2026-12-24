@@ -216,3 +216,38 @@ tandem puppet]
   the renderer for the whole scene (its vtable +0x168), no entity named:
   one pair of colours a game. A partner's styled arms would show ours.
   [2.5-untested]
+
+### 13.499 A held arm cyberware's meshes are on the holder's own component list (2026-12-24, two games on 2.51's `pair-arms`; the arms entities of the 2.51 archives read)
+
+- **Seen** [2.5-verified]: with `Items.MantisBlades` in a puppet's
+  `WeaponRight` slot, the puppet's `GetComponents()` holds the item's
+  skinned meshes (`a0_003_ma__mantisblade_left`,
+  `a0_003_wa__mantisblade_right_blade`…) beside its look's
+  (`a0_003_ma__mantisblade_holstered_right`…); so with
+  `Items.StrongArms` and `Items.NanoWires`. `Toggle(false)` on them takes
+  the drawn arms off the screen.
+- **Told apart by name** [2.51-offline] (the part entities of the 207 arms
+  `.app` files under `player_base_bodies\appearances\arms`): the holstered
+  ones say `holstered`, `photo_mode`, `photomode` or `cableless`, the plain
+  arms `a0_000_…`; the drawn ones none of those, but
+  - `a0_003_ma__mantisblade_holstered_left4371`, `…_right4021` (styled
+    blades) and `a0_006_wa__launcher_holstered_right` are in both;
+  - a woman's drawn monowire, and a styled one, has
+    `a0_002_wa__monowire_whip_l`/`_r` and the `_cableless` two, which the
+    holstered ones have too;
+  - the wraiths' monowire is one file for both, and barghest's holstered
+    gorilla arms (a man's) are named as the drawn ones: their holder's own
+    arms stay on under the item's.
+- **What unfolds the blades** [2.51-offline] (`a0_003__mantisblades.ent`,
+  its graph `anim_graphs\melee_cyberware.animgraph`, read with
+  `tools/archive/cr2w.py`): the item runs a graph of its own on a rig of
+  its own (`…_mantisblade_skeleton.rig`, `l_blade01_JNT`…). It enters
+  "Equip" while the feature `rightHandItemHandling`'s `itemState` is 1 or
+  less, goes on to "Ready" at that clip's `equip_end`, and from any state
+  at the event `ForceReady` or the wrapper `PhotoModePauseAnim`;
+  `equipUnequipItem` is its other input of that kind. A V's equipment
+  state machine sends it (`HandleWeaponEquip`); nothing does to an item on
+  a puppet, and its blades stayed folded (seen, `pair-arms` 11:28). Sent
+  by `TandemArms.Unfold` [2.5-untested]. Its component `fx_slots` has
+  `mantis_main_L` on `l_blade04_JNT` and `L_Light6_RimHand` on
+  `l_wrist01_GRP`: `TandemArms.Reach`.

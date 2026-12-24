@@ -39,6 +39,10 @@
 //   mounted [player N | puppet]  the vehicle and seat our V (or player N's
 //                         puppet, or the first remote player's) is mounted
 //                         in: RECORD SLOT ENTITYHASH
+//   arms                  the first remote player's puppet, its arms as they
+//                         show: "RECORD own N hands N other N", the arm
+//                         cyberware in its hand (none), its own arm parts on,
+//                         the item's hands on, its other parts (Arms.reds)
 //   held [player N | puppet]  what our V (or player N's puppet, or the
 //                         first remote player's) holds: RIGHT LEFT HOW, the
 //                         records in its right and left hand slots (none:
@@ -314,6 +318,8 @@ public class TandemTestQuery {
       if IsDefined(who) {
         value = TandemTestQuery.Mounted(game, who);
       }
+    } else if Equals(what, "arms") {
+      value = TandemArms.Report(system);
     } else if Equals(what, "held") {
       let holder: ref<GameObject> = player;
       if Equals(arg, "puppet") {
