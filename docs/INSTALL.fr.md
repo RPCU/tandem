@@ -57,7 +57,7 @@ aussi les scripts de tandem, mais pas ceux de Codeware 1.22 : gardez
 
 **Phantom Liberty est obligatoire, pour l'hôte et pour chaque invité.** Un V
 apporte dans les jeux des autres ce qu'il possède : ses armes, ses
-vêtements, ses implants, ses véhicules, ses atouts. Avec l'extension, un V
+vêtements, ses implants, ses véhicules, ses avantages. Avec l'extension, un V
 a des objets et des véhicules qui n'existent que dans un jeu qui l'a, et
 l'arbre de compétences du Relic. Un jeu sans elle ne pourrait ni montrer ni
 appliquer ce que l'autre envoie, et les deux se désynchroniseraient. tandem
@@ -350,7 +350,7 @@ Le monde et l'histoire sont la sauvegarde de l'hôte. En tant qu'invité :
 - **Vous ne pouvez pas sauvegarder pendant une session** (le jeu dit que la
   sauvegarde est désactivée).
 - **Votre V garde tout ce qu'il a gagné** : XP, niveau, réputation,
-  progression des compétences, points d'atout, argent, butin, composants
+  progression des compétences, points d'avantage, argent, butin, composants
   d'artisanat, munitions, récompenses de quêtes (armes iconiques
   comprises), objets échangés avec les autres joueurs, succès.
 - **Votre propre histoire n'est pas touchée.** Pendant que vous jouez dans
@@ -416,7 +416,7 @@ Ce qui est partagé, en bref :
   barils, vitres et écrans suivent le jeu de l'hôte. L'heure et la météo
   sont celles de l'hôte.
 - **Les autres** : leur nom au-dessus de leur V, une liste d'équipe sous
-  votre barre de santé, des marqueurs sur l'ATH, la mini-carte et la
+  votre jauge de santé, des marqueurs sur l'ATH, la mini-carte et la
   carte. Les pings et les marques du scanner arrivent chez vos partenaires.
   Vos partenaires sont dans les contacts de votre téléphone : appelez-les.
   Pour ne plus partager vos analyses avec l'un d'eux, choisissez son nom
@@ -493,7 +493,7 @@ derrière, est propre à chaque joueur (la seule page d'un invité) :
 | **Alertes** | toutes ; importantes (pas les nouvelles : trajets, appels, pauses…) ; minimales (seulement ce qui demande une réponse ou a mal tourné) |
 | **Marqueurs** | les marqueurs des autres joueurs sur l'ATH, la mini-carte et la carte |
 | **Noms** | le nom au-dessus des autres joueurs : de près (jusqu'à 12 m), toujours, non |
-| **Liste du groupe** | la liste sous votre barre de santé |
+| **Liste du groupe** | la liste sous votre jauge de santé |
 
 Chaque changement est enregistré tout de suite. Le reste est dans
 `red4ext/plugins/tandem/tandem.ini`, lu au lancement du jeu, avec un

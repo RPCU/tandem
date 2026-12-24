@@ -23,6 +23,7 @@ expect 'anger: .* turns on player [0-9]+ too, close to the fight' 8
 pmark
 at "$(awk -v x="$x" 'BEGIN { print x + 97 }') $y $z $yaw"
 expect_partner "regions: handover in: npc $npc from player [0-9]+ health" 20
+happened "$(psince | grep -cE "regions: handover in: npc $npc from player [0-9]+ health" || true)" 'angry NPC handed over to the partner'
 # ---- the partner gets away: let go of ----
 pat "$(awk -v x="$x" 'BEGIN { print x - 80 }') $y $z $yaw"
 expect_partner 'anger: player [0-9]+ let go of \((got away|it calmed)\)' 12
