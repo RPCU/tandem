@@ -159,6 +159,14 @@ public class TandemAnger {
     return !hit;
   }
 
+  // Said once a body, for our V alone: a behaviour asks again and again.
+  public static func SayRefused(npc: ref<ScriptedPuppet>, target: ref<GameObject>) -> Void {
+    if target.IsPlayer() && !npc.m_tandemOwnTurnSaid {
+      npc.m_tandemOwnTurnSaid = true;
+      TandemNative.LogDebug(s"anger: a copy turned on our V by itself, refused: \(TandemNames.Of(npc.GetRecordID()))");
+    }
+  }
+
   // The attitude our V has to copy onto `player`'s puppet (ToCopy) is not
   // to undo what this rule keeps there: that V did it, or was drawn in. An NPC
   // handed to us mid-fight is new to our copying, and lost its culprit so
@@ -499,11 +507,7 @@ public final static func TryChangingAttitudeToHostile(owner: ref<ScriptedPuppet>
   let theirs = IsDefined(target) ? target.GetAttitudeAgent() : null;
   let neutral = TandemNative.IsStarted() && IsDefined(mine) && IsDefined(theirs) && Equals(mine.GetAttitudeTowards(theirs), EAIAttitude.AIA_Neutral);
   if neutral && TandemAnger.CopysOwn(owner, target) {
-    // Said once a body, for our V alone: a behaviour asks again and again.
-    if target.IsPlayer() && !owner.m_tandemOwnTurnSaid {
-      owner.m_tandemOwnTurnSaid = true;
-      TandemNative.LogDebug(s"anger: a copy turned on our V by itself, refused: \(TandemNames.Of(owner.GetRecordID()))");
-    }
+    TandemAnger.SayRefused(owner, target);
     return false;
   }
   let result = wrappedMethod(owner, target);
