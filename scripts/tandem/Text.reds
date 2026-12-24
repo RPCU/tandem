@@ -418,11 +418,6 @@ public class TandemTextEnglish extends ModLocalizationPackage {
   private func DefineDegraded() -> Void {
     // What the game runs without (Degraded.reds; one text per id of
     // core/src/degraded.cpp's catalogue: task degraded:check).
-  }
-
-  // The session and its reasons, then play: names, story, objects, loot,
-  // revive, rides, travel, the phone, campaigns.
-  private func DefinePlay() -> Void {
     this.Text("Tandem-Session-CoreOff", "Co-op did not start: this game version cannot run it without {1}. See the co-op menu");
     this.Text("Tandem-Degraded-CoreOff", "This game cannot run co-op without {1}. tandem does not match this game version ({2}): update tandem, or the game.");
     this.Text("Tandem-Degraded-CoreEnded", "Co-op stopped: this game can no longer run it right. See the co-op menu");
@@ -583,6 +578,11 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-conversation-not-judged", "a side character's conversation where you landed after a fast travel (it did not start)");
     this.Text("Tandem-Degraded-Id-tick-twice", "co-op's work every frame, which ran twice (it may have run fast or jerky)");
     this.Text("Tandem-Degraded-Id-vendor-pins", "a vendor whose shop icon comes just before his greeting (the Japantown junk shops) does not talk to you");
+  }
+
+  // The session and its reasons, then play: names, story, objects, loot,
+  // revive, rides, travel, the phone, campaigns.
+  private func DefinePlay() -> Void {
     this.Text("Tandem-Session-JoinedOf", "Joined {1}'s session");
     this.Text("Tandem-Session-OpeningFirst", "Your V's opening plays first: you join {1} as soon as it lets you go");
     this.Text("Tandem-Session-OpeningGoesOn", "Your V's opening goes on: once it lets you go, Join {1} brings you there");
