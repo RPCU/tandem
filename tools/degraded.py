@@ -107,7 +107,7 @@ def told(args):
         m = TOLD.search(raw.rstrip("\n"))
         if not m or m.group(2).strip() == "nothing":
             continue
-        for item in m.group(2).split(", "):
+        for item in re.split(r", (?![^()]*\))", m.group(2)):
             name = re.sub(r" \((core|chosen|core, chosen)\)$", "", item.strip())
             if name and name not in expect and name not in allow and (m.group(1), name) not in bad:
                 bad.append((m.group(1), name))

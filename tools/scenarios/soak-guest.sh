@@ -10,8 +10,6 @@ allow_fallback 'v lipsync'
 # read, not its options, an engine limit (the game's one choice widget:
 # scene-replay.md §14).
 allow_fallback 'listen hub'
-# (The simulated player goes down at times and sends no body pose.)
-allow_fallback 'downed pose'
 # A hit on a puppet whose pipeline picks an AI reaction (a stagger) a
 # puppet does not run: its body twitches here, the V's own game plays the
 # real reaction and its pose follows (degradations.md, as pair-arms,

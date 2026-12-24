@@ -2666,13 +2666,17 @@ stands() {
 # scenario fails. Eyes alone saw a puppet without clothes, head and arms
 # (revive-game, 2026-12-24).
 _body_parts=''
+# (The game lists what a body wears in any order: compared as a set.)
+_parts_sorted() { echo "${1%%: *}: $(tr ' ' '\n' <<<"${1#*: }" | LC_ALL=C sort | paste -sd' ')"; }
 body_whole() {
   query _body_parts parts
+  _body_parts=$(_parts_sorted "$_body_parts")
   [[ $_body_parts =~ ^meshes\ [1-9][0-9]*\ worn\ [1-9] ]] || fail "staging: the partner's puppet is not dressed yet: $_body_parts"
 }
 body_kept() {
   local _bk_now=''
   query _bk_now parts
+  _bk_now=$(_parts_sorted "$_bk_now")
   [ "$_bk_now" = "$_body_parts" ] || fail "the partner's puppet is not whole $1: $_bk_now, before: $_body_parts"
   echo "  ok: the partner's puppet is whole $1"
 }
