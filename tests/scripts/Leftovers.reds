@@ -218,6 +218,7 @@ public class TandemVmTestLeftovers {
     let npcs = new TandemNpcs();
     TandemVmAssert(!npcs.IsProxyEntity(npc.GetEntityID()), "an NPC like any other");
     TandemVmAssert(!npcs.VmLooksLikeAProxy(npc), "to the share round too");
+    TandemVmEqualInt(npcs.VmUnlistedWith(npc, 100.0), 1, "and to the walk of those no query lists");
     TandemVmSetInt("sceneBusy", 1);
     TandemEntities.Delete(npc.GetEntityID());
     TandemEntities.Delete(npc.GetEntityID());
@@ -225,6 +226,7 @@ public class TandemVmTestLeftovers {
     TandemVmEqualInt(TandemVmGetInt("deleted"), 0, "it waits");
     TandemVmAssert(npcs.IsProxyEntity(npc.GetEntityID()), "ours still, on its way out");
     TandemVmAssert(npcs.VmLooksLikeAProxy(npc), "the share round reads the same");
+    TandemVmEqualInt(npcs.VmUnlistedWith(npc, 110.0), 0, "so does the walk");
     let hiding = new TandemHiding();
     let game = npc.GetGame();
     hiding.Tick(game, 1.0);
@@ -315,4 +317,14 @@ public class VmAskedStats extends StatsSystem {
 public func VmLooksLikeAProxy(npc: ref<NPCPuppet>) -> Bool {
   this.LookUp([npc]);
   return this.m_lookProxy[0];
+}
+
+// How many the once-a-second walk finds with this one attached.
+@addMethod(TandemNpcs)
+public func VmUnlistedWith(npc: ref<NPCPuppet>, now: Float) -> Int32 {
+  this.m_game = npc.GetGame();
+  ArrayClear(this.m_attachedIds);
+  ArrayPush(this.m_attachedIds, npc.GetEntityID());
+  this.VmTestUnlisted(now);
+  return ArraySize(this.m_unlisted);
 }

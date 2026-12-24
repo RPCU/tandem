@@ -2497,7 +2497,7 @@ public class TandemNpcs {
         ArrayPush(kept, id);
         let at = npc.GetWorldPosition();
         let distance = Vector4.Distance(at, here);
-        let candidate = TandemNpcRules.Candidate(count, riding, npc.IsDead(), this.IsPuppet(id), ArrayContains(proxyIds, id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), distance);
+        let candidate = TandemNpcRules.Candidate(count, riding, npc.IsDead(), this.IsPuppet(id), ArrayContains(proxyIds, id) || TandemWheels.BodyLeaving(id), TandemLedger.IsBody(id), ArrayContains(this.m_hiddenIds, id), distance);
         let unlisted = ArrayContains(found, npc) ? 0 : TandemNpcRules.Unlisted(ArrayContains(knownIds, id), candidate, distance, TandemNpcs.NearestV(at, others), far);
         if unlisted > 0 {
           ArrayPush(this.m_unlisted, npc);
