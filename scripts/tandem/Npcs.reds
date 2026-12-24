@@ -4561,8 +4561,19 @@ public class TandemNpcs {
   // One in a fight (it may shoot from its car), knocked out, or acting in a scene
   // here or in a conversation we listen in on is seen, seated or not.
   private func MustBeSeen(proxy: ref<TandemNpcProxy>) -> Bool {
+    return proxy.down || this.m_anims.Fights(proxy.npc) || this.OwnerTalks(proxy.npc) || this.InAScene(proxy);
+  }
+
+  // Not a crowd driver of the street: the scene that holds one is its own
+  // voice set's, for as long as it says a line (a bumped driver stood in the
+  // road for its 1.5 s of swearing, pair-riders-seated 2026-12-24).
+  private func InAScene(proxy: ref<TandemNpcProxy>) -> Bool {
     let scenes = GameInstance.GetSceneSystem(this.m_game).GetScriptInterface();
-    return proxy.down || this.m_anims.Fights(proxy.npc) || this.OwnerTalks(proxy.npc) || (IsDefined(scenes) && scenes.IsEntityInScene(proxy.id));
+    if !IsDefined(scenes) || !scenes.IsEntityInScene(proxy.id) {
+      return false;
+    }
+    let record = TweakDBInterface.GetCharacterRecord(proxy.record);
+    return !TandemStreet.IsStreetSeat(proxy.seatOwner) || !IsDefined(record) || !record.IsCrowd();
   }
 
   private func ShowOnFoot(proxy: ref<TandemNpcProxy>, npc: ref<GameObject>) -> Void {
