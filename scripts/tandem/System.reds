@@ -255,6 +255,8 @@ public class TandemSystem extends ScriptableSystem {
   // Bodies to delete once they exist (Entities.reds).
   private let m_deleting: array<ref<TandemDeleting>>;
   private let m_deletingSaid: Bool;
+  // Those hidden while they wait for their scene (Entities.reds).
+  private let m_hiding: ref<TandemHiding>;
   // Our own V's vehicle (Aboard.reds): the last it was in and its seat, one
   // whose deletion was put off for it; since when it sits in none, and the
   // steps taken.
@@ -762,6 +764,7 @@ public class TandemSystem extends ScriptableSystem {
     this.m_attached = false;
     // The world goes, and Codeware's bodies with it.
     ArrayClear(this.m_deleting);
+    this.Hiding().Forget();
     ArrayClear(this.m_going);
     TandemAboard.Forget(this);
     TandemWheels.ForgetDisposals();
@@ -776,6 +779,12 @@ public class TandemSystem extends ScriptableSystem {
     }
     TandemNative.Log("left the game");
     this.EndSession(false);
+    // The bodies it just handed over go with their world as well, and the
+    // vehicles it put off for whoever sat in them.
+    ArrayClear(this.m_deleting);
+    ArrayClear(this.m_going);
+    TandemAboard.Forget(this);
+    TandemWheels.ForgetDisposals();
   }
 
   // Out of the session, its puppets, proxies and borrowed state with it.
@@ -1820,6 +1829,7 @@ public class TandemSystem extends ScriptableSystem {
     this.DrainStreamed();
     TandemAboard.Tick(this);
     this.TickDeleting();
+    this.Hiding().Tick(this.GetGameInstance(), this.Now());
     if this.m_askedWatched {
       this.BodiesWaiting();
     }
@@ -4421,6 +4431,13 @@ public class TandemSystem extends ScriptableSystem {
   // (docs/architecture/vehicles.md, "How a copy is moved"; the moves
   // themselves: VehicleMoves.reds)
 
+  private func Hiding() -> ref<TandemHiding> {
+    if !IsDefined(this.m_hiding) {
+      this.m_hiding = new TandemHiding();
+    }
+    return this.m_hiding;
+  }
+
   // The plugin's frame: a vehicle's deletion refused at its last moment
   // (TandemEntities.DeleteNow), for the tick. No array is resized: the plugin
   // serves four a frame at most (wheels_natives.cpp kGatedPerFrame), and each
@@ -4514,7 +4531,7 @@ public class TandemSystem extends ScriptableSystem {
       } else if !entities.IsManaged(deleting.id) {
         TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(deleting.id)) never came (no stub)");
       } else if entities.IsSpawned(deleting.id) && TandemEntities.DeleteGated(deleting.id) {
-        TandemNative.LogDebug(s"entities: vehicle \(EntityID.ToDebugString(deleting.id)) handed to the gated deletion \(now - deleting.since) s after it was asked");
+        TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(deleting.id)) handed to the gated deletion \(now - deleting.since) s after it was asked");
       } else if (entities.IsSpawned(deleting.id) && !TandemWheels.TeleportPending(deleting.id) && !TandemEntities.GateFull(deleting.id)) || (!entities.IsSpawned(deleting.id) && now - deleting.since > TandemEntities.WaitLimit()) {
         TandemNative.LogDebug(s"entities: body \(EntityID.ToDebugString(deleting.id)) deleted \(now - deleting.since) s after it was asked");
         entities.DeleteEntity(deleting.id);

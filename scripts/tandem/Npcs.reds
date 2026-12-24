@@ -2396,6 +2396,10 @@ public class TandemNpcs {
     for proxy in this.m_proxies {
       ArrayPush(proxyKeys, EntityID.ToHash(proxy.id));
     }
+    // (a body waiting to be deleted with them, as IsProxyEntity says)
+    for id in TandemWheels.LeavingBodies() {
+      ArrayPush(proxyKeys, EntityID.ToHash(id));
+    }
     let system = TandemSystem.Of(this.m_game);
     let puppetKeys: array<Uint64>;
     if IsDefined(system) {
@@ -2506,7 +2510,8 @@ public class TandemNpcs {
     for known in this.m_known {
       ArrayPush(knownIds, known.id);
     }
-    let proxyIds: array<EntityID>;
+    // (a body waiting to be deleted with them, as IsProxyEntity says)
+    let proxyIds = TandemWheels.LeavingBodies();
     for proxy in this.m_proxies {
       ArrayPush(proxyIds, proxy.id);
     }
@@ -4809,14 +4814,16 @@ public class TandemNpcs {
   }
 
   // Guest: any proxy, alive, down or dead (Outcomes.reds: their wounds and
-  // hits are the host's).
+  // hits are the host's). A body of ours on its way out too (TandemEntities
+  // .Delete, waiting for its scene): off our lists already, it is no NPC of
+  // our world to share.
   public func IsProxyEntity(id: EntityID) -> Bool {
     for proxy in this.m_proxies {
       if proxy.id == id {
         return true;
       }
     }
-    return false;
+    return TandemWheels.BodyLeaving(id);
   }
 
   public func AnyProxy(npc: Uint32) -> EntityID {

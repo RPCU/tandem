@@ -63,6 +63,7 @@ public class TandemTestReset {
     this.m_since = now;
     this.m_tries = 0;
     system.m_clothesWatch = null;
+    TandemWheels.HoldBodies(0.0);
     ArrayClear(this.m_left);
     TandemNative.Log("test reset: start");
     if this.Dead() {
@@ -90,6 +91,7 @@ public class TandemTestReset {
     this.m_since = now;
     this.m_tries = 0;
     system.m_clothesWatch = null;
+    TandemWheels.HoldBodies(0.0);
     ArrayClear(this.m_left);
     if this.Dead() {
       return;
@@ -617,7 +619,7 @@ public class TandemTestReset {
       return;
     }
     if this.m_step == 3 {
-      let waiting = TandemWheels.VehiclesWaiting();
+      let waiting = TandemWheels.VehiclesWaiting() + TandemWheels.BodiesLeaving();
       let unwell = TandemTestReset.Unwell(this.m_game, GetPlayer(this.m_game));
       let settled = Equals(unwell, "") || now - this.m_since > TandemTestReset.SoloSettle();
       // Out of the conversation it left (LeaveTalk): its scene ends a few
@@ -628,7 +630,7 @@ public class TandemTestReset {
       }
       if settled && (waiting == 0 || now - this.m_since > 10.0) {
         this.m_step = 0;
-        let still = waiting > 0 ? s" (\(waiting) car(s) of ours still being deleted)" : "";
+        let still = waiting > 0 ? s" (\(waiting) car(s) or bodies of ours still being deleted)" : "";
         if Equals(unwell, "") && NotEquals(talk, "") {
           unwell = s"still in a conversation after leaving it: \(talk)";
         }
@@ -720,7 +722,7 @@ public class TandemTestReset {
     let near = Vector4.Distance(at, TandemTestReset.Field()) < 3.0;
     let least = this.m_wasNear ? 0.5 : 3.0;
     // (and our vehicles' gated deletions done: Entities.reds)
-    let settled = now - this.m_since >= least && now - this.m_stillSince >= 1.5 && near && TandemWheels.VehiclesWaiting() == 0;
+    let settled = now - this.m_since >= least && now - this.m_stillSince >= 1.5 && near && TandemWheels.VehiclesWaiting() + TandemWheels.BodiesLeaving() == 0;
     if !settled && now - this.m_since < 20.0 {
       return;
     }
@@ -799,9 +801,9 @@ public class TandemTestReset {
     if pools.GetStatPoolMaxPointValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Health) <= 0.0 {
       ArrayPush(this.m_left, "a maximum health of 0");
     }
-    let deleting = TandemWheels.VehiclesWaiting();
+    let deleting = TandemWheels.VehiclesWaiting() + TandemWheels.BodiesLeaving();
     if deleting > 0 {
-      ArrayPush(this.m_left, s"\(deleting) car(s) of ours still being deleted");
+      ArrayPush(this.m_left, s"\(deleting) car(s) or bodies of ours still being deleted");
     }
     // A car `garage armed` lent, locked again: sent away when V left its
     // seat, gone since (Garage.reds ReturnLent).

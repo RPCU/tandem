@@ -589,6 +589,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-body-not-removed", "a car of your own game where a partner's game fills the street (only you see it)");
     this.Text("Tandem-Degraded-Id-body-not-hidden", "a passer-by of your own game that another game replaces here (it may show again)");
     this.Text("Tandem-Degraded-Id-car-left-behind", "a car of co-op's that could not be removed safely (it stays where it stood until you load a save)");
+    this.Text("Tandem-Degraded-Id-body-deleted-late", "a character of co-op's that took too long to go (hidden by then)");
     this.Text("Tandem-Degraded-Id-saves-unread", "reading every save for the co-op menu (your co-op campaign or your V from last time may be missing)");
     this.Text("Tandem-Degraded-Id-stealth-scaling", "the host's stealth scaling on your V (your own NPCs notice it at single-player speed)");
     this.Text("Tandem-Degraded-Id-story-exception-stale", "an entry of exceptions.txt names nothing this game has (it is not applied)");
@@ -1447,6 +1448,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-body-not-removed", "une voiture de votre propre partie là où la partie d'un partenaire remplit la rue (vous seul la voyez)");
     this.Text("Tandem-Degraded-Id-body-not-hidden", "un passant de votre propre partie qu'une autre partie remplace ici (il peut réapparaître)");
     this.Text("Tandem-Degraded-Id-car-left-behind", "une voiture de la coop qui n'a pas pu être retirée sans risque (elle reste où elle était jusqu'au chargement d'une sauvegarde)");
+    this.Text("Tandem-Degraded-Id-body-deleted-late", "un personnage de la coop trop long à partir (déjà effacé de l'écran)");
     this.Text("Tandem-Degraded-Id-saves-unread", "la lecture de chaque sauvegarde pour le menu coop (votre campagne coop ou votre V de la dernière fois peuvent manquer)");
     this.Text("Tandem-Degraded-Id-stealth-scaling", "la vigilance renforcée de l'hôte sur votre V (vos propres PNJ la repèrent à la vitesse du jeu en solo)");
     this.Text("Tandem-Degraded-Id-story-exception-stale", "une entrée d'exceptions.txt ne désigne rien que ce jeu possède (elle n'est pas appliquée)");

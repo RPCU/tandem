@@ -977,6 +977,36 @@ and frame. Same message and wire form; the receiving side is unchanged.
   thread the three wraps run on, and whether native code sets a state past
   them (the missed line says).
 
+## Bodies taken away
+
+A character's body of ours (a proxy, a player's puppet, the death ledger's,
+one we took over; `TandemEntities.Delete`) is deleted on the game thread's
+frame once the dispose gate lets it, as our vehicles are (`traffic.md`,
+"Left over"; research `vehicles.md` §13.157, §13.416): its scene not
+detaching, no scene request pending on it, no teleport of ours queued. Until
+2026-12-24 the script tick deleted it at once, beside the scene's detach.
+Usually a frame later (sixteen a frame).
+
+- **While it waits** it is off our lists and no NPC to share
+  (`TandemWheels.BodyLeaving`, in `IsProxyEntity`; `LeavingBodies`, in the
+  look-ups that collect the proxies once). Its brain goes off as it is asked
+  for (`Pacify`); one in a fight fires on all the same, so its shots are
+  dropped from then on, in a session or not (the `AIWeapon.Fire` wrap), and a
+  hit on it does nothing.
+- **Never left standing** (`npcs::RemovalStep`): still there after 0.25 s, it
+  is hidden with its gun, once (meshes and collision, no more: its scene is
+  busy with it; on the script tick, `TandemHiding`; never while the scene
+  detaches it); after 2 s it is deleted all the same (`body deleted late`), 4 s
+  if the scene is detaching just then.
+- **The gate off, or 512 waiting:** at once, as before.
+- **The log** counts them (`bodies: N of ours deleted so far, …`), at most
+  every 10 s; in debug, a line as one is hidden and one once it is gone.
+  (test) `npc bodies hold S` makes every body wait S seconds, for a picture; a
+  test reset lets go of it.
+
+It closes that hole; it is not shown to cure the crash of 2026-12-24 05:34
+(research `re.md` §13.472). Not run in game.
+
 ## Open problems
 
 - **Suppressing guests' own world simulation** (crowds, traffic, encounters,
