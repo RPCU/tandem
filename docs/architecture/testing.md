@@ -1115,6 +1115,10 @@ on` its camera's views go out, scene or not, for a guest to spectate
   leaves, reliable messages too (as a bug would lose them), and a share of
   its state goes twice: the game must converge anyway (Consistency;
   scenarios `desync-npcs`, `desync-rejoin`). Resyncs and epochs are logged.
+  It tests the digests and the resync, not a player's line: ENet says a
+  lost reliable message again, in its order, and delays what follows it
+  (for that: "A bad network", below). A red run under `--drop` is a fault of
+  the repair; ask apart whether a player can meet it.
 - `--vanish-at N` (any mode): N s after another player is in the session
   the peer ends with no goodbye, as a killed game does (scenarios
   `vanish-down`, `vanish-drive`, `vanish-story`, `story-session-items`).
@@ -1995,6 +1999,14 @@ clang-cl)` (`task build:plugin`: Ubuntu's LLVM 20, the MSVC CRT and
   redscript's own decompiler, `nix-build -A redscriptCli`, into
   `~/.cache/tandem/ref/gamescripts/game/final.reds`; the public dump
   `vanilla/final.reds` predates patch 2.4.)
+- **The compilers** (`.github/actions/toolchain`, every build's): Ubuntu's
+  packages from the repository's cache, one per runner image and list of
+  packages; without it from Ubuntu's mirror, cut after 70 s and gone on with
+  from the next one, three in all. A red one says "DOWNLOAD FAILED, no fault
+  of the code". Every step before a build or a first test has its limit (a
+  test job's sum to five minutes), and a job that ends before it says
+  "PREPARATION FAILED": run it again. The binaries' runtime (libstdc++, libasan) goes
+  with them: no test or fuzz job installs anything.
 - **Memory** (`.github/actions/build-host`): the runner (4 cores, 16 GB)
   gets 16 GB of swap and one compile job per 3 GB of RAM, at most one per
   core (4). Swap only

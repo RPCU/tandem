@@ -197,6 +197,11 @@ public class VmItemRecord extends Item_Record {
     return this.vmType;
   }
 
+  public func ItemCategory() -> wref<ItemCategory_Record> {
+    let none: wref<ItemCategory_Record>;
+    return none;
+  }
+
   public func TagsContains(item: CName) -> Bool {
     return false;
   }
@@ -352,7 +357,7 @@ public func VmTestReceive(side: Int32) -> Int32 {
 
 public abstract class TandemVmTestTradeBag {
   public static func IsUnique(record: TweakDBID) -> Bool {
-    return record == t"Items.VmPistol" || record == t"Items.VmJacket";
+    return record == t"Items.VmPistol" || record == t"Items.VmJacket" || record == t"Items.VmSight";
   }
 
   public static func Line(side: Int32, index: Int32) -> ref<VmTradeLine> {

@@ -520,16 +520,20 @@ record write` time each side.
   (0.4.0's) are told apart by the order the game lists them in, and a record
   0.4.0 began on such a save waits (`v record held`); a twin counted out for
   a locker filled before the session (`TakeOut`) is the first listed.
-- **A boost waits for no item in the pack** (`vrecord::BoostsLast`): only for
-  the level, perks and points, and for worn gear, whose share is in what a
-  stat reads, until the sixth of the seven rounds. A step that cannot be made
-  keeps no other back; what is left is said by name (`home: left: …`).
+- **A boost waits for one item only** (`vrecord::BoostsLast`): for the level,
+  perks and points, and for the cyberware capacity booster
+  (`Items.CapacityBooster…`, the slot `kBoosterArea`), the only item of 2.51
+  with a share in a boosted stat (`OwnStats`: capacity): counted before it is
+  on, its share would stay in the boost for good. No other item, worn or in
+  the pack, keeps a boost back; what cannot be settled is said by name
+  (`home: left: …`).
 - **What is lost, never given twice** (known: the journeys' model): of what
   the game uses as it comes, only one V picked up in the frames around the
   record's last write, a leave or a crash right there: a carry shard whose
   effect had not come; a cyberware capacity or point shard still in the
   pack, when the session gave other capacity or points too (its own is hidden
-  by that lack); the components of junk V's perk takes apart, and the eddies
+  by that lack; the capacity shard's only where XP or perks came home as
+  well: the boosts wait for those); the components of junk V's perk takes apart, and the eddies
   of a money shard, still in the pack. A skill shard's XP is not lost.
 - **What the player sees**: the game's own saving icon at the join and at
   home; one line each in the game's notice: `HostWorld-JoinSaving`,

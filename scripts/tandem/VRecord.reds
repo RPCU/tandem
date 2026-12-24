@@ -514,9 +514,23 @@ public class TandemVRecord {
   // An item with a state of its own to keep: unique, and no mod. Two equal
   // mods are one to the record, which counts those in the pack and those in
   // an item together (vrecord::Restore).
+  // (By the type too: a scope's, a muzzle's or a magazine's record has no
+  // category, loot.md §13.482. An item whose record is gone, a removed mod's,
+  // has a state: RPGManager.GetItemType would fail on it.)
   private static func HasState(id: ItemID) -> Bool {
-    let category = RPGManager.GetItemCategory(id);
-    return Equals(ItemID.GetStructure(id), gamedataItemStructure.Unique) && NotEquals(category, gamedataItemCategory.Part) && NotEquals(category, gamedataItemCategory.WeaponMod);
+    if NotEquals(ItemID.GetStructure(id), gamedataItemStructure.Unique) {
+      return false;
+    }
+    let record = TweakDBInterface.GetItemRecord(ItemID.GetTDBID(id));
+    if !IsDefined(record) {
+      return true;
+    }
+    let category = record.ItemCategory();
+    if IsDefined(category) && (Equals(category.Type(), gamedataItemCategory.Part) || Equals(category.Type(), gamedataItemCategory.WeaponMod)) {
+      return false;
+    }
+    let type = record.ItemType();
+    return !IsDefined(type) || !StrBeginsWith(EnumValueToString("gamedataItemType", Cast<Int64>(EnumInt(type.Type()))), "Prt_");
   }
 
   private func NameItem(id: ItemID) -> Uint32 {

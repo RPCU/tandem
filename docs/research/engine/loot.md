@@ -94,6 +94,10 @@ position)` (202210), which presumably moves the items out of `player`'s
 - **One id is one item**: `GiveItem` makes a single item for an id, whatever
   the amount [read]; so a restore gives unique items one by one
   (`VRecord.reds` `GiveItems`).
+- **A mod's category**: `ItemCategory` is `WeaponMod` or `Part` for weapon
+  mods, clothing mods, fragments and stats shards, and none for scopes,
+  muzzles, magazines and receivers (`Prt_ShortScope`, `Prt_Muzzle`…): their
+  item type says it. [2.51's TweakDB]
 - Hence: an item known by record and seed (the wire, a file) is looked for
   in `GetItemList`, and its own id used. Until 0.5.0's `Trade.reds` a trade
   settled at a return never found a weapon or a garment.

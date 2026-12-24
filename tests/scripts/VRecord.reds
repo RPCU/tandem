@@ -426,6 +426,15 @@ public class TandemVmTestVRecord {
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing lesser");
   }
 
+  // The slot core waits for before it counts a boost: the number is the
+  // game's, and moves with its versions.
+  public static func TestTheCapacityBoostersSlotIsCores() -> Void {
+    TandemVmEqualInt(EnumInt(gamedataEquipmentArea.SystemReplacementCW), 37, "vrecord::kBoosterArea");
+    TandemVmAssert(TandemVRecord.KeptArea(gamedataEquipmentArea.SystemReplacementCW), "in the record's loadout");
+    let stats = TandemVRecord.OwnStats();
+    TandemVmAssert(ArraySize(stats) == 1 && Equals(stats[0], gamedataStatType.Humanity), "the one boosted stat its reason was read for");
+  }
+
   // One id is one item: two asked of one seed are two items.
   public static func TestTwoOfOneSeedAreGivenAsTwoItems() -> Void {
     let player = TandemVmTestVRecord.Scene();
@@ -680,6 +689,22 @@ public class TandemVmTestVRecordTwins {
       TandemVmTestVRecordTwins.Turn(player);
       loads += 1;
     }
+  }
+
+  // Two equal scopes in the pack (no category in the game's data, their type
+  // says it): one to the record, which counts those on guns with them.
+  public static func TestEqualModsAreCountedTogether() -> Void {
+    let player = TandemVmTestVRecordTwins.Scene();
+    let sight = new VmItemRecord();
+    sight.vmType = new VmItemType();
+    sight.vmType.vmType = gamedataItemType.Prt_ShortScope;
+    TandemVmSet("record:Items.VmSight", sight);
+    let record = new TandemVRecord();
+    record.VmTestStart();
+    TandemVmTestTradeBag.Hold(player, t"Items.VmSight", 5u, 0.0, TDBID.None());
+    TandemVmTestTradeBag.Hold(player, t"Items.VmSight", 5u, 0.0, TDBID.None());
+    let snap = TandemVmTestVRecordTwins.Snap(record);
+    TandemVmAssert(StrContains(snap, "3 item Items.VmSight 5 x1; ") && !StrContains(snap, "Items.VmSight 6"), "both under their one seed, in " + snap);
   }
 
   // Our gun held for a trade's table, its twin in the pack: two items still.
