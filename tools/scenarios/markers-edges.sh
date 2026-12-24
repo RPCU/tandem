@@ -43,9 +43,12 @@ mark
 shot markers-edges-right-list
 cmd markers distance
 expect "markers distance: player [0-9]+'s world label .* m hidden, " 5
-# Off to the left, where the list stands: no mark on their name (the still).
-look left 30 4 1
-shot markers-edges-left-list
+# Off to the upper left, beside the list, and to the lower left: the icon in
+# its strip along the edge, the list right of it (the stills).
+look left-up 30 4 -12
+shot markers-edges-left-list-up
+look left-down 30 4 14
+shot markers-edges-left-list-down
 # The list off: the distance under the icon, on each side.
 cmd coop set party_hud off
 expect 'setting: party_hud = off' 10

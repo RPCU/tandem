@@ -269,6 +269,13 @@ public class TandemPartyHud {
   private let m_eyeRight: Vector4;
   private let m_eyeHalf: Float;
 
+  // Where the list starts from the left, in the HUD's 3840: clear of the strip
+  // along the edge where the game holds marks, whose icon lay on a name
+  // (revive-game, 2026-12-24: it ends at 40 of 1280 pixels, 120 here).
+  public static func ListLeft() -> Float {
+    return 168.0;
+  }
+
   public static func BarWidth() -> Float {
     return 420.0;
   }
@@ -277,11 +284,11 @@ public class TandemPartyHud {
     this.m_game = game;
     // Under the player's own health bar and buffs (the HUD's space is
     // 3840 x 2160 whatever the screen).
-    this.m_left = 96.0;
+    this.m_left = TandemPartyHud.ListLeft();
     this.m_top = 340.0;
     // Below the holo portrait, which takes the left column under the
     // health bar (a first pick: presence.md, Layout, to check on screen).
-    this.m_callLeft = 96.0;
+    this.m_callLeft = TandemPartyHud.ListLeft();
     this.m_callTop = 1080.0;
     this.m_why = "no session";
     this.m_listOn = true;
@@ -398,21 +405,6 @@ public class TandemPartyHud {
     let presence = TandemPresenceSync.Of(game);
     let hud = IsDefined(presence) ? presence.Hud() : null;
     return IsDefined(hud) && hud.MarkerOffNow(player);
-  }
-
-  // Their marker held at an edge on the left of the picture, where the party
-  // list stands with their arrow and distance: its icon lay on their name
-  // (revive-game, 2026-12-24), so it is not drawn there.
-  public static func ListInTheWay(game: GameInstance, player: Uint32, at: Vector4) -> Bool {
-    let presence = TandemPresenceSync.Of(game);
-    let hud = IsDefined(presence) ? presence.Hud() : null;
-    return IsDefined(hud) && hud.OnTheLeft(at) && TandemPartyHud.EntrySaysWhere(game, player);
-  }
-
-  // `at` is to the left of the way the camera looks (this tick's camera).
-  public func OnTheLeft(at: Vector4) -> Bool {
-    let way = at - this.m_eye;
-    return this.m_eyeHalf > 0.0 && way.X * this.m_eyeRight.X + way.Y * this.m_eyeRight.Y + way.Z * this.m_eyeRight.Z < 0.0;
   }
 
   // Whether the world label of a mark at `at` writes its name too (core's

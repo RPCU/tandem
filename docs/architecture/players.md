@@ -162,8 +162,9 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   game's quest marks do: the game leaves no more room, and a name ran out of
   the frame (markers-film, 2026-12-24). A partner's shows its icon alone
   there while the party list gives their arrow and distance
-  (`EntrySaysWhere`), and on the left, where the list stands, not even that:
-  it lay on their name (`ListInTheWay`). A ping always keeps its distance. In the open the name goes before the
+  (`EntrySaysWhere`); the list starts right of the strip where the game
+  holds marks, so an icon at the left edge never lies on a name
+  (`TandemPartyHud.ListLeft`). A ping always keeps its distance. In the open the name goes before the
   distance only where the whole line fits (`presence::LabelNamed`, core: the
   mark's place projected, a letter's share of the frame, wide letters twice);
   a ping's label the same. The nameplate's line near a side is moved inwards
