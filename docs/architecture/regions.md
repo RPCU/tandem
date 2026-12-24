@@ -461,7 +461,8 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   do, unique), those laid and measured; one not matched, with more
   bodies than told, another rig's or none keeps its own fall's
   (`corpse pose`); one with more bodies than told after its cuts is cut
-  again once first (combat.md, wounds). A copy tried and never laid
+  again once first (combat.md, wounds). A copy tried twice and never
+  laid (the first try alone finds a body just come, not a ragdoll yet)
   says it when it is given up: its copy gone (its owner's body deleted or
   disposed of), the session over, or more bodies told than kept
   (`corpse pose`, `GiveUp`); a body told again keeps its first try's

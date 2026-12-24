@@ -24,6 +24,14 @@ cmd npc hostile open
 expect 'npc hostile open: [1-9][0-9]* of [1-9][0-9]* test NPC\(s\) use no cover' 5
 # deleted: how many bodies the partner's game deleted, by its last count.
 deleted() { psince | grep -oE 'bodies: [0-9]+ of ours deleted so far' | tail -1 | grep -oE '[0-9]+' || true; }
+# gangers_near: the gangers within 50 m of the V whose `npc list` is on stdin,
+# one line each.
+# shellcheck disable=SC2016 # awk's own fields
+gangers_near() {
+  awk '{ for (i = 1; i <= NF; i++) if ($i == "at") { x = $(i + 1); y = $(i + 2) } }
+    /npc list: our V at / { vx = x; vy = y; v = 1; next }
+    /npc list: .*kab_tyger_claws_biker1_ranged1_saratoga_ma at / && v && (x - vx) ^ 2 + (y - vy) ^ 2 < 2500 { print }'
+}
 gone=0
 for round in $(seq 1 "$rounds"); do
   pmark
@@ -44,10 +52,29 @@ for round in $(seq 1 "$rounds"); do
   pat "$near"
 done
 # Our own gangers deleted while they fire, and their copies with them.
+# The bodies judged on the partner's game are their copies' alone: its street
+# gives others all the time, and one of those stood for them here until
+# 2026-12-24 (5 and 6 bodies judged, 4 of ours and the street's). Told by
+# their numbers: the list's, then the body last made for it (the partner is
+# just back: until all four are there).
+copies=''
+start=$SECONDS
+while [ "$(wc -w <<<"$copies")" -lt 4 ] && ((SECONDS - start < 45)); do
+  pcmd npc list
+  pause 2 # settle: the list said, a copy more made
+  copies=''
+  for npc in $(psince | gangers_near | sed -nE 's/.*npc list: ([0-9]+) proxy .*/\1/p' | sort -u); do
+    body=$(psince | sed -nE "s/.*puppet for player $((npc + 65536)) is entity ([0-9a-f]+).*/\1/p" | tail -1)
+    [ -n "$body" ] && copies+=" $((16#$body))"
+  done
+done
+[ "$(wc -w <<<"$copies")" = 4 ] || fail "the partner's game shows $(wc -w <<<"$copies") of our 4 gangers:$copies"
 pmark
 expect_partner "shots: npc [0-9]+.s shot at us fired from its proxy" 45
 # Each body waits 8 s first (in play a frame or two: no time to look): hidden
-# on both games meanwhile (look at the picture: no ganger, no gun), then gone.
+# meanwhile, then gone. The partner's game is told once ours is gone: its
+# copies are hidden 8.0 to 8.1 s after ours (11:37, 19:43: a wait of 8 s here
+# passed on a street body alone), then wait their own 8 s.
 cmd npc bodies hold 8
 pcmd npc bodies hold 8
 mark
@@ -55,13 +82,16 @@ pmark
 cmd npc hostile clear
 expect 'npc hostile clear: [1-9][0-9]* test NPC\(s\) deleted' 5
 expect 'bodies: [0-9]+ out of sight while it waits' 5
-expect_partner 'bodies: [0-9]+ out of sight while it waits' 8
-pause 1 # settle: each of them hidden, the frame after drawn
-shotpair pair-armed-leave-wait
-# Those hidden by now are the ones judged: the street goes on giving others.
+pause 1                    # settle: each of them hidden, the frame after drawn
+shot pair-armed-leave-wait # no ganger, no gun, though the four still wait
 hidden_of() { grep -oE 'bodies: [0-9]+ out of sight while it waits' <<<"$1" | grep -oE '[0-9]+' | sort -u; }
 ours=$(hidden_of "$(since)")
-theirs=$(hidden_of "$(psince)")
+theirs=${copies# }
+for body in $theirs; do
+  expect_partner "bodies: $body out of sight while it waits" 15
+done
+pause 1 # settle: each of them hidden, the frame after drawn
+pshot pair-armed-leave-wait-partner
 # None fires on from where nobody is seen: the last shots at the partner's V
 # were on their way a second ago.
 fired() { psince | grep -cE "shots: npc [0-9]+.s shot at us fired from its proxy" || true; }
@@ -96,22 +126,15 @@ happened "$hidden" 'armed bodies waiting to be deleted, on both games'
 # None left standing: no body of a ganger in either game's list within 50 m of
 # its V, where ours fought. (Six of the world's own people stand 78 m off, at
 # -843 1922, two of them of the same record: 2026-12-24.)
-# ganger_near: the first such line of `npc list` on stdin.
-# shellcheck disable=SC2016 # awk's own fields
-ganger_near() {
-  awk '{ for (i = 1; i <= NF; i++) if ($i == "at") { x = $(i + 1); y = $(i + 2) } }
-    /npc list: our V at / { vx = x; vy = y; v = 1; next }
-    /npc list: .*kab_tyger_claws_biker1_ranged1_saratoga_ma at / && v && (x - vx) ^ 2 + (y - vy) ^ 2 < 2500 { print; exit }'
-}
 mark
 pmark
 cmd npc list
 pcmd npc list
 expect 'npc list: [0-9]+ ours, ' 5
 expect_partner 'npc list: [0-9]+ ours, ' 5
-left=$(since | ganger_near)
+left=$(since | gangers_near | head -1)
 [ -z "$left" ] || fail "a ganger still stands in our game: ${left##*npc list: }"
-left=$(psince | ganger_near)
+left=$(psince | gangers_near | head -1)
 [ -z "$left" ] || fail "a ganger still stands in the partner's game: ${left##*npc list: }"
 pause 20 # settle: a game that goes down after a deletion does so within seconds (2026-12-24: under one)
 query alive players
