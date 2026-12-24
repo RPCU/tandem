@@ -256,7 +256,9 @@ struct Morph {
   std::uint64_t region;
   std::uint64_t target;
 };
-static_assert(sizeof(Morph) == 0x20);
+constexpr std::uint32_t kMorphSize = 0x20, kMorphRegion = 0x10, kMorphTarget = 0x18;
+static_assert(sizeof(Morph) == kMorphSize && __builtin_offsetof(Morph, region) == kMorphRegion &&
+              __builtin_offsetof(Morph, target) == kMorphTarget);
 struct MorphArray {
   const Morph *entries;
   std::uint32_t capacity;
@@ -267,7 +269,8 @@ struct Group {
   std::uint8_t appearances[0x10];
   MorphArray morphs;
 };
-static_assert(sizeof(Group) == 0x28);
+constexpr std::uint32_t kGroupSize = 0x28, kGroupMorphs = 0x18;
+static_assert(sizeof(Group) == kGroupSize && __builtin_offsetof(Group, morphs) == kGroupMorphs);
 constexpr std::size_t kStateLock = 0x40, kHeadGroups = 0x70, kBodyGroups = 0x80, kArmsGroups = 0x90;
 // (state, its array of groups, a name, third person): the group of that name
 // there, or of the name its perspectives give it (a woman's
@@ -377,14 +380,12 @@ void ForgetLook(std::uint64_t entity) {
 
 bool CheckLookShape() {
   const auto f = feature::kLookShape;
-  bool ok = ClassSizeIs(f, "gameuiCustomizationGroup", sizeof(Group));
+  bool ok = ClassSizeIs(f, "gameuiCustomizationGroup", kGroupSize);
   ok = PropertyAt(f, "gameuiCustomizationGroup", "name", 0) && ok;
-  ok = PropertyAt(f, "gameuiCustomizationGroup", "morphs", __builtin_offsetof(Group, morphs)) && ok;
-  ok = ClassSizeIs(f, "gameuiCustomizationMorph", sizeof(Morph)) && ok;
-  ok = PropertyAt(f, "gameuiCustomizationMorph", "regionName", __builtin_offsetof(Morph, region)) &&
-       ok;
-  ok = PropertyAt(f, "gameuiCustomizationMorph", "targetName", __builtin_offsetof(Morph, target)) &&
-       ok;
+  ok = PropertyAt(f, "gameuiCustomizationGroup", "morphs", kGroupMorphs) && ok;
+  ok = ClassSizeIs(f, "gameuiCustomizationMorph", kMorphSize) && ok;
+  ok = PropertyAt(f, "gameuiCustomizationMorph", "regionName", kMorphRegion) && ok;
+  ok = PropertyAt(f, "gameuiCustomizationMorph", "targetName", kMorphTarget) && ok;
   const auto lookup = FindAddress(f, "the state's lookup of a group", kGroupLookup);
   ok = lookup && ok;
   for (const auto &code : kShapeCode) {
