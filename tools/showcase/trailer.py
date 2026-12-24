@@ -559,7 +559,8 @@ def edit(shots, settings, total, clips, stand_ins, out):
             return chain
         words = shot.caption.split()
         lines = [shot.caption]
-        if len(shot.caption) > 16 and len(words) > 1:
+        tagged = shot.start < REEL_TAG_TIME  # under the name: one line, smaller
+        if len(shot.caption) > 16 and len(words) > 1 and not tagged:
             best = min(range(1, len(words)), key=lambda k: abs(len(" ".join(words[:k])) - len(" ".join(words[k:]))))
             lines = [" ".join(words[:best]), " ".join(words[best:])]
         longest = max(len(line) for line in lines)
@@ -567,10 +568,10 @@ def edit(shots, settings, total, clips, stand_ins, out):
         # low (a full-screen shot whose top matters, a menu's header): the
         # same band, just over the bottom the app covers.
         band = (REEL_CAPTION_Y, REEL_PANEL_Y)
-        if shot.start < REEL_TAG_TIME:
+        if tagged:
             # Under the name shown at the start (REEL_TAG_TIME).
-            band = (REEL_CAPTION_Y + 58, REEL_PANEL_Y)
-            size = min(size, 50)
+            band = (REEL_CAPTION_Y + 72, REEL_PANEL_Y)
+            size = min(size, 60)
         if shot.low and shot.full:
             band = (RH - 340 - (REEL_PANEL_Y - REEL_CAPTION_Y) - 20, RH - 340 - 20)
         top = band[0] + (band[1] - band[0] - len(lines) * size * 1.15) / 2
@@ -711,18 +712,25 @@ def edit(shots, settings, total, clips, stand_ins, out):
             continue
         if shot.kind == "split":
             halves, sounds = [], []
-            # frame X X: a menu's rows, stacked (Nova above, Rook below),
-            # a band of each screen from x X, y 100, nearly twice its size.
+            # frame X X: a menu's totals line and item rows, stacked (Nova
+            # above, Rook below), 85 % of the width, on the picture blurred.
             stacked = shot.frames[0] is not None
-            half_h = (H - 8) // 2
+            band_w = round(W * 0.85 / 2) * 2
+            band_h = round(165 * band_w / 700 / 2) * 2
+            tops = (200, 200 + band_h + 24)
             for side, (clip, start) in enumerate(zip(shot.clips, shot.ins)):
                 v, a = pieces(add_input(source(clip)), start, shot, f"{tag}h{side}")
                 if stacked:
-                    # 720 x 387, the reel's crop: the totals line to below
-                    # the items' names, whole; 1.39 times, a margin each side.
-                    cw, ch = 720, 387
-                    x = max(0, min(W - cw, shot.frames[side]))
-                    filters.append(f"{v}crop={cw}:{ch}:{x}:100,scale=-2:{half_h},pad={W}:{half_h}:(ow-iw)/2:0:black[{tag}c{side}]")
+                    # 700 px from x X: the totals line (y 118, 40 tall) over
+                    # the item rows (y 300, 125 tall), names whole.
+                    x = max(0, min(W - 700, shot.frames[side]))
+                    if side == 0:
+                        filters.append(f"{v}split[{tag}r0][{tag}k]")
+                        filters.append(f"[{tag}k]scale=480:270,boxblur=10:2,scale={W}:{H},eq=brightness=-0.1:saturation=0.85,setsar=1[{tag}bg]")
+                        v = f"[{tag}r0]"
+                    filters.append(f"{v}split[{tag}s{side}a][{tag}s{side}b];[{tag}s{side}a]crop=700:40:{x}:118[{tag}t{side}];"
+                                   f"[{tag}s{side}b]crop=700:125:{x}:300[{tag}w{side}];"
+                                   f"[{tag}t{side}][{tag}w{side}]vstack=inputs=2,scale={band_w}:{band_h},setsar=1[{tag}c{side}]")
                 else:
                     x = W // 4 if shot.frames[side] is None else max(0, min(W // 2, shot.frames[side]))
                     filters.append(f"{v}crop={W // 2}:{H}:{x}:0[{tag}c{side}]")
@@ -730,14 +738,16 @@ def edit(shots, settings, total, clips, stand_ins, out):
                 sounds.append(a)
             lift = f"eq=gamma={shot.gamma:.2f}," if shot.gamma != 1.0 else ""
             if stacked:
-                chain = f"{halves[0]}pad={W}:{half_h + 8}:0:0:black[{tag}top];[{tag}top]{halves[1]}vstack=inputs=2,{lift}{GRADE}"
+                left = (W - band_w) // 2
+                chain = (f"[{tag}bg]{halves[0]}overlay={left}:{tops[0]}[{tag}o1];"
+                         f"[{tag}o1]{halves[1]}overlay={left}:{tops[1]},{lift}{GRADE}")
             else:
                 chain = f"{''.join(halves)}hstack=inputs=2,{lift}{GRADE},drawbox=x={W // 2 - 3}:y=0:w=6:h={H}:color=black:t=fill"
             if shot.dip:
                 chain += ",fade=in:st=0:d=0.25"
             for side, label in enumerate(shot.labels):
-                if stacked:  # low right of each band, on the empty grid right of the rows
-                    chain += (f",drawtext=fontfile='{caption_font}':text='{esc(label)}':x={W - 60}-tw:y={side * (half_h + 8) + half_h - 70}:fontsize=40"
+                if stacked:  # right of each band's totals line (its empty end)
+                    chain += (f",drawtext=fontfile='{caption_font}':text='{esc(label)}':x={(W + band_w) // 2 - 24}-tw:y={tops[side] + 30}:fontsize=36"
                               f":fontcolor=white:shadowcolor=black@0.7:shadowx=2:shadowy=2")
                     continue
                 chain += (f",drawtext=fontfile='{caption_font}':text='{esc(label)}':x={side * W // 2}+({W // 2}-tw)/2:y={H - 110}:fontsize=34"
@@ -770,7 +780,7 @@ def edit(shots, settings, total, clips, stand_ins, out):
     # the top of the safe area (the title card only comes at the end).
     tag = ""
     if reel:
-        tag = (f"drawtext=fontfile='{title_font}':text='tandem':x={REEL_MID}-tw/2:y={REEL_CAPTION_Y}:fontsize=52"
+        tag = (f"drawtext=fontfile='{title_font}':text='tandem':x={REEL_MID}-tw/2:y={REEL_CAPTION_Y + 6}:fontsize=52"
                f":fontcolor=white:shadowcolor=black@0.8:shadowx=2:shadowy=2:box=1:boxcolor=black@0.45:boxborderw=10"
                f":alpha='if(gt(t,{REEL_TAG_TIME - 0.3}),({REEL_TAG_TIME}-t)/0.3,1)':enable='lt(t,{REEL_TAG_TIME})',")
     filters.append("".join(vlabels) + f"concat=n={len(vlabels)}:v=1:a=0,format=yuv420p,{tag}"

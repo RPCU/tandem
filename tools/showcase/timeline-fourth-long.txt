@@ -33,8 +33,8 @@ shot gunfight3-95-partner-30 5.7 4.0 caption "THEY DRIVE, YOU SHOOT"
 # top, Rook's call menu, then "LINK REQUEST SENT TO ROOK" with the choices
 # (Trade, Join, See through Rook's optics). Rook's side of 58 is left out:
 # its partner marker shows a raw format string (the filming build's fault).
-shot call-58-ours-30 12.0 1.5 dip caption "CALL YOUR PARTNER" game 1.3 music 0.7
-shot call-58-ours-30 14.0 1.0 game 1.3 music 0.7
+shot call-58-ours-30 12.4 1.7 dip caption "CALL YOUR PARTNER" game 1.3 music 0.7
+shot call-58-ours-30 14.6 1.3 game 1.3 music 0.7
 shot call-58-ours-30 19.0 4.0 caption "TRADE OR JOIN FROM THE CALL" game 1.3 music 0.7
 # Trade (ours = partner + 4.8 s): both offers on both screens, the eddies
 # added, both agree (35-36 s); the reel's crop, the rows whole.
