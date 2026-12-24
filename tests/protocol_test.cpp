@@ -1694,8 +1694,10 @@ TEST_CASE("region messages survive encoding, are reliable and bounded") {
 }
 
 TEST_CASE("presence, cues and NPC reactions round-trip, on the right channels, and stay small") {
-  RoundTrips(Presence{
-      .player = 2, .revision = 9, .health = 128, .flags = kPresenceMenu | kPresenceCombat});
+  RoundTrips(Presence{.player = 2,
+                      .revision = 9,
+                      .health = 128,
+                      .flags = kPresenceMenu | kPresenceCombat | kPresenceLoading});
   RoundTrips(Cue{.player = 3,
                  .seq = 77,
                  .kind = CueKind::Trace,

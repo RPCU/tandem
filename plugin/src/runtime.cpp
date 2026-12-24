@@ -2179,11 +2179,14 @@ std::vector<proto::PlayerInfo> Runtime::RosterPlayers() {
 
 void Runtime::RequestEpoch(std::uint8_t reason) {
   if (Observer::On()) {
-    constexpr const char *kReasons[] = {"join", "loading screen", "fast travel", "time skip",
-                                        "frozen and back"};
+    constexpr const char *kReasons[] = {"join",      "loading screen",  "fast travel",
+                                        "time skip", "frozen and back", "moved"};
     Observer::Get().Note("epoch", reason < std::size(kReasons) ? kReasons[reason] : "?");
   }
   std::lock_guard _(m_lock);
+  // (A move says less than a rebuild not taken yet.)
+  if (reason == proto::kEpochMoved && m_epochRequest)
+    return;
   m_epochRequest = reason;
 }
 
@@ -2779,6 +2782,12 @@ bool Runtime::IsSeatMoving(proto::PlayerId player) const {
     if (slot.load(std::memory_order_relaxed) == player)
       return true;
   return false;
+}
+
+std::uint64_t Runtime::NewestPoseUs(proto::PlayerId player) {
+  std::lock_guard _(m_posesLock);
+  const auto it = m_poses.find(player);
+  return it == m_poses.end() ? 0 : it->second.NewestUs();
 }
 
 bool Runtime::PoseOf(proto::PlayerId player, pose::Pose &out) {

@@ -419,10 +419,14 @@ Ce qui est partagé, en bref :
   votre barre de santé, des marqueurs sur l'ATH, la mini-carte et la
   carte. Les pings et les marques du scanner arrivent chez vos partenaires.
   Vos partenaires sont dans les contacts de votre téléphone : appelez-les.
+  Pour ne plus partager vos analyses avec l'un d'eux, choisissez son nom
+  puis **Raccrocher** ; **Appeler** les partage de nouveau. Le jeu ferme le
+  téléphone en combat et pendant les scènes : raccrochez avant ou après. Le
+  lien avec un partenaire qui part s'arrête de lui-même.
 - **À terre, pas mort** : un V qui mourrait pendant qu'un partenaire est
-  debout tombe à terre, sans se vider de son sang ; un partenaire le
-  réanime en maintenant la touche d'interaction sur lui pendant 10
-  secondes. À terre de nouveau dans les 5 minutes, il est hors combat, et
+  debout tombe à terre ; un partenaire le réanime en maintenant la touche
+  d'interaction sur lui pendant 10 secondes. Si personne ne vient en 2
+  minutes (décomptées à l'écran), il est hors combat. À terre de nouveau dans les 5 minutes, il est hors combat, et
   se relève à côté d'un partenaire une fois le combat fini. C'est seulement
   quand tous les V sont à terre en même temps que le jeu de l'hôte affiche
   l'écran de mort.
@@ -430,6 +434,9 @@ Ce qui est partagé, en bref :
   se voient proposer de le suivre ; vous pouvez monter dans la voiture d'un
   partenaire quand une place est libre. Vos partenaires peuvent conduire
   vos voitures (`lend` dans `tandem.ini`).
+- **Montrer** : la touche de marquage du scanner (le bouton du milieu de la
+  souris par défaut), hors du scanner, signale à vos partenaires ce que vous
+  regardez ; deux fois de suite, c'est un danger.
 - **Propre à chaque joueur** : le butin (chacun tire et ramasse le sien ;
   les objets de quête et les armes iconiques arrivent chez chaque V), les
   vendeurs et leur stock, l'argent, votre appartement et votre coffre,

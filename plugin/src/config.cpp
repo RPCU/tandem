@@ -395,6 +395,13 @@ bool ApplySetting(Config &config, const std::string &key, const std::string &val
       config.pings = false;
     else
       return Bad("pings is on or off");
+  } else if (key == "ping_tip") {
+    if (value == "on" || value == "true")
+      config.pingTip = true;
+    else if (value == "off" || value == "false")
+      config.pingTip = false;
+    else
+      return Bad("ping_tip is on or off");
   } else if (key == "last_address") {
     if (value.empty())
       config.lastAddress.clear();
@@ -595,6 +602,8 @@ std::string SettingOf(const Config &config, std::string_view key) {
                                               : "auto";
   if (key == "pings")
     return OnOff(config.pings);
+  if (key == "ping_tip")
+    return OnOff(config.pingTip);
   if (key == "last_address")
     return config.lastAddress;
   if (key == "lobby")

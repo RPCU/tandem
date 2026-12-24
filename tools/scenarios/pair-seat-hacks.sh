@@ -1,0 +1,110 @@
+# Two games: our V (the host) drives, the partner's V beside it scans and quickhacks from its seat with the game's own keys and panel: an enemy with the car standing, one with the car driving off, a car; no slow motion, our ride never the target, the hacks ours to run; then its seat's gun still works, out of the car it scans and hacks as on foot, and back in with the scanner on the slow motion ends
+# shellcheck shell=bash disable=SC2317,SC2154
+# needs two games
+# vehicle-combat.md, "Quickhacks from the passenger's seat". The partner's V
+# needs a cyberdeck with a program its RAM can pay (`test query scan` says
+# the panel, `hacks: our upload` the upload).
+# To look at: pair-seat-hacks-npc and -moving (both screens): the panel over
+# the enemy on the partner's, the enemy hacked and our street at its own
+# speed on ours.
+allow_fallback "hit shown by twitch"
+ensure host
+partner_join
+pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
+note "the partner is player $pid"
+cmd god on
+pcmd god on
+cmd police off
+expect 'police: off for the test' 5
+pcmd police off
+expect_partner 'police: off for the test' 5
+pcmd test give Items.Preset_Lexington_Default
+expect_partner 'test give: Items.Preset_Lexington_Default given \(.*\), drawn' 10
+# A passenger's car hacks need the perk the driver's do.
+pcmd test perk Intelligence_Right_Milestone_1
+expect_partner 'test perk: Intelligence_Right_Milestone_1 at level [1-9]' 10
+take_car
+await_pvalue pdriver '~' ' seat_front_left ' 30 mounted player 1
+mark
+pmark
+pcmd vehicle ride
+expect_partner "vehicle ride: in player 1's car, seat seat_(front_right|back_left|back_right)" 10
+expect_partner 'seat hacks: our V rides with player 1: the scanner slows no time' 10
+await_value seated '~' ' seat_(front_right|back_left|back_right) ' 15 mounted player "$pid"
+pause 2 # settle: the seat's entry animation ends (no line says it)
+await_pvalue pworld = running 15 world
+# The panel open on a target at full speed, whatever it is; then the seat
+# kept (accepting with no panel open leaves the car).
+panel_open() {
+  expect_partner "test query: scan = scanner on, target $1, panel open, slowed false, rides true" 5
+  pquery pseat_now mounted player 1
+  expect_value "$pseat_now" '~' ' seat_front_left '
+  reject_partner '\(our ride\)'
+  reject_partner 'seat hacks: our V rides with nobody'
+}
+# ---- an enemy, the car standing ----
+cmd npc hostile puppets in sight
+expect 'npc hostile: in sight at ' 5
+expect 'npc hostile: .* spawning \(true\)' 10
+pause 2 # settle: the ganger's proxy stands on the partner's game
+mark
+pmark
+pgame pilot run tools/pilot/routines/seat-hack-npc.pilot >"$out/pilot-npc.log" 2>&1 &
+hacker=$!
+pause 3 # settle: the panel is up before the screenshots
+shotpair pair-seat-hacks-npc
+wait "$hacker" || fail "the partner's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-npc.log" | tail -2 | tr '\n' ' ')"
+panel_open 'npc [0-9]+ [0-9.]+ m'
+expect_partner 'hacks: our upload of .* on proxy [0-9]+ sent to the host' 10
+expect "hacks: player $pid uploads .* on npc [0-9]+" 10
+expect "hacks: player $pid's upload of .* done" 30
+# ---- an enemy, the car driving off ----
+mark
+pmark
+$game pilot run tools/pilot/routines/car-throttle.pilot >"$out/pilot-throttle.log" 2>&1 &
+driver=$!
+pgame pilot run tools/pilot/routines/seat-hack-npc.pilot >"$out/pilot-moving.log" 2>&1 &
+hacker=$!
+pause 3 # settle: the car rolls, the panel is up
+shotpair pair-seat-hacks-moving
+wait "$hacker" || fail "the partner's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-moving.log" | tail -2 | tr '\n' ' ')"
+panel_open 'npc [0-9]+ [0-9.]+ m'
+expect_partner 'hacks: our upload of .* on proxy [0-9]+ sent to the host' 10
+expect "hacks: player $pid uploads .* on npc [0-9]+" 10
+wait "$driver" || note "our pilot: $(grep -E 'FAIL|WARN' "$out/pilot-throttle.log" | tail -2 | tr '\n' ' ')"
+reject 'time: bubble of player [0-9]+: [1-9]'
+cmd npc hostile clear
+# ---- a car ----
+pmark
+pgame pilot run tools/pilot/routines/seat-hack-car.pilot >"$out/pilot-car.log" 2>&1 ||
+  fail "the partner's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-car.log" | tail -2 | tr '\n' ' ')"
+panel_open '[A-Za-z]+ [0-9]+ [0-9.]+ m'
+expect_partner 'hacks: our car hack [0-2] on shared vehicle [0-9]+ said to the others' 10
+# ---- the seat's gun after the scanner ----
+pcmd wheels draw
+await_pvalue pmode = 2 10 weapons
+await_value hmode = 2 10 weapons player "$pid"
+# ---- on foot again: the scanner is the game's own ----
+pmark
+pcmd vehicle unride
+expect_partner 'seat hacks: our V rides with nobody: the scanner is the game.s own' 30
+cmd npc hostile puppets in sight
+expect 'npc hostile: .* spawning \(true\)' 10
+pause 2 # settle: the ganger's proxy stands on the partner's game
+pmark
+pgame pilot run tools/pilot/routines/seat-hack-npc.pilot >"$out/pilot-foot.log" 2>&1 ||
+  fail "the partner's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-foot.log" | tail -2 | tr '\n' ' ')"
+expect_partner 'test query: scan = scanner on, target npc [0-9]+ [0-9.]+ m, panel open, slowed true, rides false' 5
+expect_partner 'hacks: our upload of .* on proxy [0-9]+ sent to the host' 10
+# ---- into the seat with the scanner on: its slow motion ends there ----
+pmark
+pgame pilot run tools/pilot/routines/seat-hack-board.pilot >"$out/pilot-board.log" 2>&1 ||
+  fail "the partner's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-board.log" | tail -2 | tr '\n' ' ')"
+expect_partner 'test query: scan = scanner on, .*, slowed true, rides false' 5
+expect_partner 'test query: scan = scanner (on|off), .*, slowed false, rides true' 5
+pcmd vehicle unride
+cmd npc hostile clear
+cmd god off
+pcmd god off
+reject 'watchdog: game thread silent'
+reject_partner 'watchdog: game thread silent'

@@ -19,8 +19,9 @@ bool IsEditable(std::string_view key) {
   // pause menu's "new code" action; last_address: by the co-op menu's Join
   // by address.)
   // (lobby: the co-op menu's Public session switch; enemy_scaling_health,
-  // stealth_scaling_detection, enemy_damage: the page's multipliers.)
-  static constexpr std::array<std::string_view, 29> kKeys{"name",
+  // stealth_scaling_detection, enemy_damage: the page's multipliers;
+  // ping_tip: the hint of the ping key, off once seen, Tips.reds.)
+  static constexpr std::array<std::string_view, 30> kKeys{"name",
                                                           "recorder",
                                                           "friendly_fire",
                                                           "enemy_scaling",
@@ -48,7 +49,8 @@ bool IsEditable(std::string_view key) {
                                                           "lobby",
                                                           "enemy_scaling_health",
                                                           "stealth_scaling_detection",
-                                                          "enemy_damage"};
+                                                          "enemy_damage",
+                                                          "ping_tip"};
   for (const auto k : kKeys)
     if (k == key)
       return true;

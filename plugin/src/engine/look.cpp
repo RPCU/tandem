@@ -1,6 +1,7 @@
 // The SDK's headers need its main header first (own group: keep it first).
 #include <RED4ext/RED4ext.hpp>
 
+#include "../degradations.hpp"
 #include "../log.hpp"
 #include "access.hpp"
 #include "look.hpp"
@@ -16,6 +17,8 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <string>
+#include <string_view>
 
 namespace tandem::plugin::engine {
 namespace {
@@ -80,19 +83,30 @@ template <class Fn> Fn Slot(const void *object, std::size_t offset) {
   return reinterpret_cast<Fn>(vtable[offset / sizeof(void *)]);
 }
 
-// The groups that make a whole third-person V: head, body, arms.
-void CollectKeys(const void *state, bool male, RED4ext::DynArray<AppearanceKey> &keys) {
+// The groups that make a whole third-person V: head, body, arms. `arms`: the
+// arms group (puppets::ArmsGroup: the arm cyberware worn, holstered); one
+// the state gives no keys for is the plain arms (fallback "arms look").
+void CollectKeys(const void *state, bool male, std::string_view arms,
+                 RED4ext::DynArray<AppearanceKey> &keys) {
   const auto head = Slot<GetKeysFn>(state, kGetHeadKeys);
   const auto body = Slot<GetKeysFn>(state, kGetBodyKeys);
-  const auto arms = Slot<GetKeysFn>(state, kGetArmsKeys);
+  const auto armsKeys = Slot<GetKeysFn>(state, kGetArmsKeys);
   for (const char *group : {"TPP", "face", "hairs"})
     head(state, group, true, keys);
   if (male)
     head(state, "beards", true, keys);
   for (const char *group : {"TPP_Body", "breast", "lifted_feet", "flat_feet"})
     body(state, group, true, keys);
-  for (const char *group : {"holstered_default", "nails"})
-    arms(state, group, true, keys);
+  const auto before = keys.Size();
+  const std::string group(arms.empty() ? "holstered_default" : arms);
+  armsKeys(state, RED4ext::CName(group.c_str()), true, keys);
+  if (keys.Size() == before && group != "holstered_default") {
+    Degradations::Get().Fallback(
+        "arms look",
+        std::format("no third-person keys for the arms group {}: the plain arms", group));
+    armsKeys(state, "holstered_default", true, keys);
+  }
+  armsKeys(state, "nails", true, keys);
 }
 
 // What the asynchronous change reads until it is done.
@@ -243,11 +257,11 @@ bool CheckLooks() {
 
 std::vector<proto::AppearanceKey>
 CollectLook(const RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationState> &state,
-            bool male) {
+            bool male, std::string_view arms) {
   if (!UsableState(state, male))
     return {};
   RED4ext::DynArray<AppearanceKey> keys;
-  CollectKeys(state.GetPtr(), male, keys);
+  CollectKeys(state.GetPtr(), male, arms, keys);
   std::vector<proto::AppearanceKey> out;
   for (const auto &key : keys)
     out.push_back({key.resource.hash, key.definition.hash});
@@ -278,7 +292,7 @@ ApplyLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
     return -1;
   auto pending = std::make_shared<PendingChange>();
   pending->state = state;
-  CollectKeys(state.GetPtr(), male, pending->keys);
+  CollectKeys(state.GetPtr(), male, "holstered_default", pending->keys);
   if (pending->keys.Size() == 0) {
     log::Warn("look: the state resolved no appearance keys");
     return 0;
