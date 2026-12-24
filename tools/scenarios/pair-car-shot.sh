@@ -70,6 +70,21 @@ note "the host's car, told: $(psince | grep -aoE 'of player 1: health [0-9.]+' |
 note "the host's V in its seat: $(since | grep -ac "hit taken: our V's, by") hit(s)"
 shotpair pair-car-shot-host
 over
+
+# ---- the guest rides with the host, the enemy after the guest ----
+# The host's own shot, fired at the guest's seated puppet for its looks,
+# strikes the host's car: dealt there by the game itself, told by nobody.
+pcmd vehicle ride
+expect_partner "vehicle ride: in player 1's car, seat seat_(front_right|back_left|back_right)" 10
+enemy puppets
+expect_partner "'s shot at us fired from its proxy" 60
+pause 15 # settle: time-based: enough shots to count
+reject "wheels: player $pid hit vehicle [0-9]+ for [1-9]"
+reject_partner "$hit"
+note "the host's car with the guest aboard, told: $(psince | grep -aoE 'of player 1: health [0-9.]+' | sed -n '1p;$p' | tr '\n' '|') of $(psince | grep -aoE '[0-9]+ so far, [0-9]+ guided, [0-9]+ let land' | tail -1)"
+over
+pcmd vehicle unride
+expect_partner 'vehicle ride: out' 10
 cmd god off
 pcmd god off
 cmd police on

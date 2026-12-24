@@ -273,6 +273,10 @@ its own shot strikes its own car. The damage is the game's own for a car a
 player is in (15 points, then 1 a hit until its cooldown is over), as alone.
 Until then every such hit was dropped as a proxy's own: a guest's car could
 not be shot to pieces (107 hits dropped in one fight, 2026-12-21).
+Known: a shot is told as handed away by its shooter and the last 3 s
+(`TandemShots.HandedAway`), so an NPC that turns from a guest to its own
+game's V in a partner's car hurts that car only after 3 s: one hit too few,
+never two.
 
 ## Passenger combat in a partner's car copy
 
