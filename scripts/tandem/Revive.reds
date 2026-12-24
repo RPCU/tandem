@@ -47,8 +47,6 @@ public class TandemDownBody {
   public let lies: Bool;
   // When its stream was last paused.
   public let pausedAt: Float;
-  // Since when it lies in ours.
-  public let liesAt: Float;
 }
 
 public class TandemRevive {
@@ -536,10 +534,6 @@ public class TandemRevive {
         this.LiesInOurs(down, want != 0ul);
         let body = this.PuppetOf(downedPlayer) as ScriptedPuppet;
         if IsDefined(body) {
-          // Its hands first (Rearm), half a second at most.
-          if want != 0ul && down.spot.state == 0 && this.m_now - down.liesAt < 0.5 && TandemRevive.HandsFull(body) {
-            want = 0ul;
-          }
           down.spot.Step(this.m_game, body, downedPlayer, want, -1, this.m_now, s"revive: downed puppet \(downedPlayer)");
         }
       }
@@ -575,19 +569,6 @@ public class TandemRevive {
     return down;
   }
 
-  private static func HandsFull(body: ref<GameObject>) -> Bool {
-    return TDBID.IsValid(TandemWeapons.Held(body, t"AttachmentSlots.WeaponRight")) || TDBID.IsValid(TandemWeapons.Held(body, t"AttachmentSlots.WeaponLeft"));
-  }
-
-  public func LiesInOurSpot(player: Uint32) -> Bool {
-    for down in this.m_downBodies {
-      if down.player == player {
-        return down.lies;
-      }
-    }
-    return false;
-  }
-
   // Their poses would hold the body as they are: paused while it lies in ours.
   private func LiesInOurs(down: ref<TandemDownBody>, lies: Bool) -> Void {
     if Equals(down.lies, lies) {
@@ -601,11 +582,7 @@ public class TandemRevive {
     }
     down.lies = lies;
     down.pausedAt = this.m_now;
-    down.liesAt = this.m_now;
     TandemStory.PausePose(down.player, lies);
-    if IsDefined(this.m_system) {
-      this.m_system.RearmPlayer(down.player);
-    }
     if !lies {
       TandemNative.Log(s"revive: \(this.NameOf(down.player))'s puppet is given back to their poses (life \(TandemNative.RemoteLife(down.player)))");
       return;
