@@ -39,5 +39,17 @@ expect_partner 'home: our V.s record written; loading our own save' 20
 expect_partner 'home: our V.s co-op gains are given and saved' 120
 pcmd story world before
 expect_partner 'world: enabled true' 10
+# Its own save's gates again: the ones that were ours already say nothing of
+# the overlay above (both instances often play one save).
+told=0
+world_fact own_lock watson_prolog_lock partner
+world_fact own_dogtown ep1_side_content partner
+world_fact own_gate q304_block_dogtown_gate partner
+world_fact own_act2 q101_done partner
+[ "$own_lock" = "$lock" ] || told=$((told + 1))
+[ "$own_dogtown" = "$dogtown" ] || told=$((told + 1))
+[ "$own_gate" = "$gate" ] || told=$((told + 1))
+[ "$own_act2" = "$act2" ] || told=$((told + 1))
+note "$told of the 4 gates differ between the two saves: only those show the host's world applied (0: a partner save earlier in the story is needed)"
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

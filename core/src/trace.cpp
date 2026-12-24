@@ -115,7 +115,8 @@ std::vector<std::byte> HeaderBytes(const Header &h) {
   Put8(out, h.host);
   PutStr(out, h.name);
   Put8(out, static_cast<std::uint8_t>(h.body));
-  Put8(out, (h.expansion ? 1 : 0) | (h.tellsMods ? 2 : 0) | (h.oldHelloLayout ? 4 : 0));
+  Put8(out, (h.expansion ? 1 : 0) | (h.tellsMods ? 2 : 0) | (h.oldHelloLayout ? 4 : 0) |
+                (h.settlesTrades ? 8 : 0));
   PutLe(out, h.speaks, 2);
   PutBytes(out, proto::Encode(proto::Message(h.install)));
   PutBytes(out, proto::Encode(
@@ -150,6 +151,7 @@ bool ReadHeader(Reader &r, Header &h, std::string &error) {
   h.expansion = flags & 1;
   h.tellsMods = flags & 2;
   h.oldHelloLayout = flags & 4;
+  h.settlesTrades = flags & 8;
   h.speaks = static_cast<std::uint16_t>(r.Le(2));
   if (const auto install = proto::Decode(r.Bytes()))
     if (const auto *i = std::get_if<proto::Install>(&*install))
@@ -376,6 +378,7 @@ Header Header::Of(const Endpoint &endpoint, std::string note) {
   h.expansion = id.expansion;
   h.tellsMods = id.tellsMods;
   h.oldHelloLayout = id.oldHelloLayout;
+  h.settlesTrades = id.settlesTrades;
   h.speaks = id.protocol;
   h.install = id.install;
   h.mods = id.mods;
@@ -402,6 +405,7 @@ Identity Header::ToIdentity() const {
   id.expansion = expansion;
   id.protocol = speaks;
   id.oldHelloLayout = oldHelloLayout;
+  id.settlesTrades = settlesTrades;
   return id;
 }
 
@@ -622,21 +626,29 @@ void Recorder::Flush() {
   m_pending.clear();
 }
 
-// The readings since the last call of the game's, as a Clock entry before
-// the next step (a call inside another is the outer one's: the replay
-// hands them out in order across both).
+// The readings since the last call of the game's, as a Clock entry right
+// after it, then what it sent (a call inside another is the outer one's: the
+// replay hands them out in order across both). The entry comes before the
+// sends: written after them it started from the last send's time, later than
+// the readings that led to it, and a call the machine held for over 2 ms
+// replayed with other stamps than it had.
 void Recorder::FlushCallReadings() {
   if (!m_callSink)
     return;
   m_callSink = false;
   net::SetThreadReadings(nullptr);
-  if (m_callReadings.empty() || m_failed || m_full)
+  auto outs = std::exchange(m_callOuts, {});
+  if (m_failed || m_full)
     return;
-  const auto at = std::max(m_lastUs, m_callReadings.front());
   std::vector<std::byte> bytes;
-  Put({.kind = Kind::Clock, .atUs = at, .readings = m_callReadings, .readingsFromUs = at}, bytes);
+  if (!m_callReadings.empty()) {
+    const auto at = std::max(m_lastUs, m_callReadings.front());
+    Put({.kind = Kind::Clock, .atUs = at, .readings = m_callReadings, .readingsFromUs = at}, bytes);
+    m_callReadings.clear();
+  }
+  for (const auto &out : outs)
+    Put(out, bytes);
   Commit(bytes);
-  m_callReadings.clear();
 }
 
 void Recorder::UpdateBegin(std::uint64_t nowUs) {
@@ -762,6 +774,10 @@ void Recorder::Out(proto::PlayerId to, const proto::Message &message) {
     m_updateBusy = true;
     return;
   }
+  if (m_callSink) {
+    m_callOuts.push_back(std::move(e)); // after the call's readings
+    return;
+  }
   std::vector<std::byte> bytes;
   Put(e, bytes);
   Commit(bytes);
@@ -770,6 +786,7 @@ void Recorder::Out(proto::PlayerId to, const proto::Message &message) {
 void Recorder::Left(const std::string &reason) {
   if (m_failed || m_full)
     return;
+  FlushCallReadings();
   std::vector<std::byte> bytes;
   Put({.kind = Kind::Leave, .atUs = net::PeekNowUs(), .text = reason}, bytes);
   Commit(bytes);
@@ -778,6 +795,12 @@ void Recorder::Left(const std::string &reason) {
 
 Trace Recorder::Snapshot() const {
   std::string error;
+  if (auto *self = const_cast<Recorder *>(this); self->m_callSink) {
+    // (a snapshot between a call and the next: what the call sent is in it)
+    self->FlushCallReadings();
+    self->m_callSink = true;
+    net::SetThreadReadings(&self->m_callReadings);
+  }
   if (m_options.path.empty()) {
     auto bytes = m_memory;
     bytes.insert(bytes.end(), m_pending.begin(), m_pending.end());
@@ -1196,17 +1219,23 @@ bool Replayer::Step() {
     Compare("update", outs, events);
   } else {
     m_capture->Begin({}, 0);
+    // Its readings (before its sends; after them in an older trace) and what
+    // it sent.
     std::vector<const Entry *> outs;
     const auto take = [&] {
-      for (; m_next < entries.size() && entries[m_next].kind == Kind::Out; ++m_next)
-        outs.push_back(&entries[m_next]);
+      for (; m_next < entries.size() &&
+             (entries[m_next].kind == Kind::Out || entries[m_next].kind == Kind::Clock);
+           ++m_next)
+        if (entries[m_next].kind == Kind::Out)
+          outs.push_back(&entries[m_next]);
     };
+    const auto after = m_next;
     take();
     m_stepRecorded = outs;
     m_stepOutAt = 0;
     // Its readings, and on (a call inside it): up to the next Update.
     m_callClock.clear();
-    for (std::size_t j = m_next;
+    for (std::size_t j = after;
          j < entries.size() && entries[j].kind != Kind::Update && entries[j].kind != Kind::Idle;
          ++j)
       if (entries[j].kind == Kind::Clock)
@@ -1278,6 +1307,8 @@ bool ApplyInvoke(Endpoint &endpoint, std::string_view method,
     endpoint.RefuseNpc(static_cast<proto::NpcId>(n(0)));
   else if (method == "AdoptNpc")
     endpoint.AdoptNpc(static_cast<proto::NpcId>(n(0)), n(1) != 0);
+  else if (method == "RepeatLocalVehicle")
+    endpoint.RepeatLocalVehicle();
   else if (method == "BumpEpoch")
     endpoint.BumpEpoch(static_cast<std::uint8_t>(n(0)));
   else if (method == "AskResync")
@@ -1311,6 +1342,8 @@ bool ApplyInvoke(Endpoint &endpoint, std::string_view method,
     endpoint.AskTimeSkip(static_cast<proto::SkipReason>(n(0)),
                          static_cast<std::int32_t>(static_cast<std::uint32_t>(n(1))),
                          static_cast<std::int32_t>(static_cast<std::uint32_t>(n(2))));
+  else if (method == "TellSilent")
+    endpoint.TellSilent(static_cast<proto::PlayerId>(n(0)), n(1) != 0);
   else if (method == "SetLocalStatusVisuals")
     endpoint.SetLocalStatusVisuals(args.empty() ? std::vector<std::uint64_t>{} : args[0].list);
   else if (method == "AskGunner")

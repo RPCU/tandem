@@ -147,10 +147,11 @@ TEST_CASE("referee: a guest may not say what is the host's") {
   // ...until the host gives it to another.
   referee.Sent(0, proto::NpcOwner{.npc = ours, .owner = 3}, kSecond);
   referee.Received(3, proto::NpcHealth{.npc = ours, .health = 0.4f}, kSecond);
-  // (Its old owner's word may cross a move it never gave, for 3 s.)
+  // (Its old owner's word may cross a move it never gave, as long as its
+  // resends take: Referee::CrossingUs, 5 s.)
   referee.Received(2, proto::NpcHealth{.npc = ours, .health = 0.3f}, kSecond + 500'000);
   CHECK(Rules(referee).empty());
-  referee.Received(2, proto::NpcHealth{.npc = ours, .health = 0.3f}, 5 * kSecond);
+  referee.Received(2, proto::NpcHealth{.npc = ours, .health = 0.3f}, 7 * kSecond);
   CHECK(Rules(referee) == std::vector<std::string>{"authority.not-owner"});
   // ...nor speak for another player.
   referee.Received(2, proto::PlayerState{.player = 3, .seq = 1}, kSecond);
@@ -252,6 +253,50 @@ TEST_CASE("referee: a request for an NPC crosses our refusal of it") {
   CHECK(Rules(guest) == std::vector<std::string>{"authority.not-owner"});
 }
 
+TEST_CASE("referee: an NPC that changed hands twice in a moment: each old owner's word crosses") {
+  // sim-fuzz --players 4, seed 7021: the worlds of players 2 and 3 rebuilt one
+  // after the other, player 2's NPC inherited by 3, then by 4; player 2's
+  // word on a quickhack of it, sent before it heard of either, came after.
+  auto host = Host();
+  const proto::NpcId npc = regions::MakeNpcId(2, 11);
+  const auto inherits = [&](proto::PlayerId from, proto::PlayerId to, std::uint64_t atUs) {
+    host.Sent(0, proto::NpcOwner{.npc = npc, .owner = to}, atUs);
+    host.Sent(to,
+              proto::NpcHandoverState{
+                  .npc = npc, .from = from, .to = to, .flags = proto::kHandoverInherited},
+              atUs);
+  };
+  host.Received(2, proto::NpcSpawn{.npc = npc, .record = 1}, kSecond);
+  inherits(2, 3, 2 * kSecond);
+  inherits(3, 4, 2 * kSecond + 140'000);
+  host.Received(2, proto::NpcHackState{.npc = npc}, 2 * kSecond + 145'000);
+  host.Received(3, proto::NpcGone{.npc = npc, .reason = proto::kGoneAway}, 2 * kSecond + 146'000);
+  CHECK(Rules(host).empty());
+  SUBCASE("long after, it is player 4's alone") {
+    host.Received(2, proto::NpcHackState{.npc = npc}, 60 * kSecond);
+    CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
+  }
+  SUBCASE("a game that never ran it, in that very moment") {
+    host.Received(5, proto::NpcHackState{.npc = npc}, 2 * kSecond + 147'000);
+    CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
+  }
+}
+
+TEST_CASE("referee: whom a gang's anger drew in is one it is hostile to") {
+  auto host = Host();
+  const proto::NpcId npc = regions::MakeNpcId(3, 1);
+  host.Received(3, proto::NpcSpawn{.npc = npc, .record = 1}, kSecond);
+  host.Sent(3, proto::NpcHandover{.npc = npc, .to = 1}, kSecond);
+  host.Received(
+      3, proto::NpcHandoverState{.npc = npc, .from = 3, .to = 1, .hostileTo = 3, .drawnIn = 1},
+      2 * kSecond);
+  CHECK(Rules(host).empty());
+  host.Received(
+      3, proto::NpcHandoverState{.npc = npc, .from = 3, .to = 1, .hostileTo = 2, .drawnIn = 1},
+      3 * kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"value.range"});
+}
+
 TEST_CASE("referee: a give answered twice moves nothing the second time") {
   // sim-fuzz --players 4, seed 507225: the host asked player 3 for its NPC
   // again (the first answer slow on a lossy link), took it on the first
@@ -338,6 +383,30 @@ TEST_CASE("referee: an old owner's reliable word on a car crosses an inheritance
   CHECK(Rules(host) == std::vector<std::string>{"authority.not-owner"});
   host.Received(2, proto::TrafficStatus{.id = car, .health = 0.4f}, 9 * kSecond);
   CHECK(Rules(host).empty());
+}
+
+TEST_CASE("referee: a frozen driver's car says its last state again, whole") {
+  auto guest = Guest();
+  proto::VehicleState car{.player = 1, .seq = 7, .timeUs = kSecond, .velocity = {20.f, 0.f, 0.f}};
+  guest.Received(1, car, kSecond);
+  guest.Received(1, car, kSecond + 300'000);
+  guest.Received(1, car, kSecond + 350'000);
+  CHECK(Rules(guest).empty());
+  // At once, or of a car that stands: sent twice.
+  auto twice = Guest();
+  twice.Received(1, car, kSecond);
+  twice.Received(1, car, kSecond + 5'000);
+  CHECK(Rules(twice) == std::vector<std::string>{"oneshot.seq-repeated"});
+  auto stood = Guest();
+  auto still = car;
+  still.velocity = {};
+  stood.Received(1, still, kSecond);
+  stood.Received(1, still, kSecond + 300'000);
+  CHECK(Rules(stood) == std::vector<std::string>{"oneshot.seq-repeated"});
+  // The same number on another state is a repeat like any other.
+  car.position.x = 3.f;
+  guest.Received(1, car, kSecond + 400'000);
+  CHECK(Rules(guest) == std::vector<std::string>{"oneshot.seq-repeated"});
 }
 
 TEST_CASE("referee: a game back under its old id numbers its streams from 1") {
@@ -626,10 +695,30 @@ TEST_CASE("referee: the session's rules are the host's, each flag one of the pro
   // Every rule on, stealth scaling among them (v45).
   guest.Received(1, proto::Rules{.flags = proto::kRuleFlags}, kSecond);
   guest.Received(1, proto::Rules{.flags = proto::kRuleStealthScaling}, kSecond);
+  guest.Received(1, proto::Rules{.enemyDamage = proto::kMaxEnemyDamage}, kSecond);
   CHECK(Rules(guest).empty());
+  // Enemies that hit nobody, or for more than the menu goes to (v57).
+  auto soft = Guest();
+  soft.Received(1, proto::Rules{.enemyDamage = 0}, kSecond);
+  CHECK(Rules(soft) == std::vector<std::string>{"value.range"});
+  auto hard = Guest();
+  hard.Received(1, proto::Rules{.enemyDamage = proto::kMaxEnemyDamage + 1}, kSecond);
+  CHECK(Rules(hard) == std::vector<std::string>{"value.range"});
   // A flag of no version.
   guest.Received(1, proto::Rules{.flags = 8}, kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"value.range"});
+}
+
+TEST_CASE("referee: an NPC's hit says it is an enemy's, a V's area hit never") {
+  auto guest = Guest();
+  guest.Received(1, proto::PlayerHit{.player = 2, .physical = 1.f, .flags = proto::kHitByEnemy},
+                 kSecond);
+  guest.Received(1, proto::AreaHit{.from = 1, .player = 2, .flags = proto::kHitCannotKill},
+                 kSecond);
+  CHECK(Rules(guest).empty());
+  guest.Received(1, proto::PlayerHit{.player = 2, .physical = 1.f, .flags = 128}, kSecond);
+  guest.Received(1, proto::AreaHit{.from = 1, .player = 2, .flags = proto::kHitByEnemy}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"value.range", "value.range"});
 }
 
 TEST_CASE("referee: a car's paint is its owner's word, passed on, never back") {
@@ -3369,6 +3458,22 @@ TEST_CASE("referee: a device's and a vehicle's strike, an NPC's effect, as their
   CHECK(Rules(host) == std::vector<std::string>{"value.range"});
   host.Received(2, proto::NpcEffect{.npc = 1, .effects = {0x11}, .attacker = guests}, kSecond);
   CHECK(Rules(host) == std::vector<std::string>{"value.range"});
+}
+
+TEST_CASE("referee: a silent guest is the host's word, of another guest of the roster") {
+  auto guest = Guest();
+  guest.Received(1, proto::PlayerSilent{.player = 3}, 2 * kSecond);
+  guest.Received(1, proto::PlayerSilent{.player = 3}, 2 * kSecond); // a repeat
+  guest.Received(1, proto::PlayerSilent{.player = 3, .silent = 0}, 3 * kSecond);
+  CHECK(Rules(guest).empty());
+  // The host, ourselves, nobody of the roster.
+  for (const proto::PlayerId player : {1u, 2u, 5u})
+    guest.Received(1, proto::PlayerSilent{.player = player}, 3 * kSecond);
+  CHECK(Rules(guest) ==
+        std::vector<std::string>{"silent.broken", "silent.broken", "silent.broken"});
+  auto host = Host();
+  host.Received(2, proto::PlayerSilent{.player = 3}, kSecond);
+  CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
 }
 
 TEST_CASE("referee: a player away keeps its place, its words over until it is back") {

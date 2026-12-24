@@ -60,6 +60,10 @@ public class TandemOptics {
   private let m_follows: Int32;
   private let m_ownTwice: Int32;
   private let m_ownEyes: Bool;
+  // (test) What the look last found through the view, and when (real time):
+  // `optics hack` asks for it.
+  private let m_seen: EntityID;
+  private let m_seenAt: Float;
   // Watched: who looked through ours at the last tick; views sent.
   private let m_watchers: array<Uint32>;
   private let m_sent: Int32;
@@ -171,6 +175,8 @@ public class TandemOptics {
     this.m_aimedAt = this.m_since;
     this.m_follows = -1;
     this.m_ownTwice = 0;
+    this.m_seen = EntityID.FromHash(0ul);
+    this.m_seenAt = 0.0;
     this.m_leaveAsked = false;
     this.m_leaveArmed = false;
     this.m_place = TandemMarkers.PlaceOf(this.m_game, player);
@@ -281,9 +287,25 @@ public class TandemOptics {
       this.m_zoom = AbsF(zoom);
     }
     this.Frame();
+    if this.m_cameraLive {
+      this.See(now);
+    }
     if this.m_cameraLive && now - this.m_aimedAt >= 1.0 {
       this.m_aimedAt = now;
       this.CheckAim();
+    }
+  }
+
+  // What the look finds through the view, for `optics hack`.
+  private func See(now: Float) -> Void {
+    let v = GetPlayer(this.m_game);
+    let hud = IsDefined(v) ? v.GetHudManager() : null;
+    if IsDefined(hud) {
+      let seen = hud.TandemLookedAt();
+      if EntityID.IsDefined(seen) {
+        this.m_seen = seen;
+        this.m_seenAt = now;
+      }
     }
   }
 
@@ -398,7 +420,8 @@ public class TandemOptics {
     this.m_ownTwice = follows == 2 ? this.m_ownTwice + 1 : 0;
     if follows != this.m_follows {
       this.m_follows = follows;
-      TandemNative.Log(s"optics: the look-at follows \(TandemOptics.FollowsName(follows))");
+      let what = IsDefined(target) ? s" (\(NameToString(target.GetClassName())), \(Vector4.Distance(target.GetWorldPosition(), body.GetWorldPosition())) m from it)" : "";
+      TandemNative.Log(s"optics: the look-at follows \(TandemOptics.FollowsName(follows))\(what)");
     }
     if this.m_ownTwice >= 2 && !this.m_ownEyes {
       this.m_ownEyes = true;
@@ -500,10 +523,14 @@ public class TandemOptics {
 
   // (test) What the targeting look-at finds, quickhacked as the quickhack
   // menu runs one from our V (Hacks.reds TandemHacksTest: cost, upload,
-  // effect; a proxy's goes to its owner).
+  // effect; a proxy's goes to its owner). Between two hits of the look, what
+  // it found last, as long as the open panel would keep it (SeatHacks.reds).
   private func HackLookAt(record: String) -> Void {
     let v = GetPlayer(this.m_game);
     let target = IsDefined(v) ? GameInstance.GetTargetingSystem(this.m_game).GetLookAtObject(v, true, true) as ScriptedPuppet : null;
+    if !IsDefined(target) && IsDefined(v) {
+      target = this.Kept(v);
+    }
     if !IsDefined(target) {
       TandemNative.Log("optics hack: nothing looked at");
       return;
@@ -512,6 +539,17 @@ public class TandemOptics {
     run.actionID = TDBID.Create(record);
     target.QueueEvent(run);
     TandemNative.Log(s"optics hack: \(record) on \(EntityID.ToDebugStringDecimal(target.GetEntityID())), \(Vector4.Distance(target.GetWorldPosition(), v.GetWorldPosition())) m from our V");
+  }
+
+  // What the look found last, while the panel would keep it (else null).
+  public func Kept(v: ref<PlayerPuppet>) -> ref<ScriptedPuppet> {
+    let metres = TandemSeatHacks.MetresTo(v, this.m_seen, EntityID.FromHash(0ul));
+    let lost = TandemClock.Real(this.m_game) - this.m_seenAt;
+    if TandemWheels.SeatTargetOf(false, true, metres >= 0.0, metres, lost) != 1 {
+      return null;
+    }
+    TandemNative.Log(s"optics hack: the look lost it \(lost) s ago, kept");
+    return GameInstance.FindEntityByID(this.m_game, this.m_seen) as ScriptedPuppet;
   }
 
   private func PlayerNamed(name: String) -> Uint32 {

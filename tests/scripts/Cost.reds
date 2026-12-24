@@ -5,11 +5,6 @@
 
 native func TandemVmCostStep() -> Void
 
-public abstract class VmStubsCost {
-  public static func TandemNative_PerfMark(section: Int32) -> Void {}
-  public static func TandemNative_PerfNote(note: Int32, value: Int32) -> Void {}
-}
-
 // (Not a TandemVmTest*: tools/scripts-cost.py alone runs these.)
 public class TandemVmCost {
   // The host's NPC share, `count` NPCs within 100 m, spread over the street,

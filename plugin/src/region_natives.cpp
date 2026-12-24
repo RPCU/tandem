@@ -49,6 +49,7 @@ struct TandemRegionEvent {
   std::int32_t flags{};     // proto::kHandover*
   std::uint32_t target{};   // the V it fights (0: none)
   std::int32_t hostileTo{}; // bit (player - 1)
+  std::int32_t drawnIn{};   // of those, the ones that did nothing
   std::int32_t highLevel{}; // gamedataNPCHighLevelState
   std::int32_t effects{};   // how many status effects came with it (EffectsOf)
 };
@@ -92,6 +93,7 @@ struct TandemDeath {
   std::uint32_t by{}; // whose game ran it
   bool knockedOut{};  // not dead: out for good
   float age{};        // seconds since, on the host clock
+  bool empty{};       // its body is laid with nothing on it (ledger::Looted)
 };
 static_assert(alignof(TandemDeath) <= 8, "the script VM aligns struct locals to 8");
 
@@ -129,7 +131,8 @@ TandemDeath DeathOf(const proto::NpcDeath &death, std::uint64_t hostUs) {
           .yaw = death.yaw,
           .by = death.by,
           .knockedOut = (death.flags & proto::kDeathKnockedOut) != 0,
-          .age = hostUs > death.timeUs ? static_cast<float>(hostUs - death.timeUs) / 1e6f : 0.f};
+          .age = hostUs > death.timeUs ? static_cast<float>(hostUs - death.timeUs) / 1e6f : 0.f,
+          .empty = Regions::Get().WasLooted(death.entity)};
 }
 
 // The counter of the last id we gave an NPC of ours (NewNpcId): the
@@ -167,6 +170,7 @@ struct TandemRegions : Red::IScriptable {
         e.flags = s.flags;
         e.target = s.target;
         e.hostileTo = s.hostileTo;
+        e.drawnIn = s.drawnIn;
         e.highLevel = s.highLevel;
         e.effects = static_cast<std::int32_t>(s.effects.size());
         s_effects[event.npc] = s.effects;
@@ -363,6 +367,10 @@ struct TandemRegions : Red::IScriptable {
       count += regions::Distance({x, y, z}, death.position) < radius ? 1 : 0;
     return count;
   }
+  static bool LootTaken(std::int32_t before, std::int32_t now, float laidFor) {
+    return ledger::LootTaken(before, now, laidFor);
+  }
+  static void NoteLooted(Red::EntityID entity) { Regions::Get().NoteLooted(entity.hash); }
   // The deaths whose body our game shows with our V at this point: another
   // game's, recent, near (ledger::Bodies; `shown`: the ones it shows now).
   static Red::DynArray<TandemDeath> Bodies(float x, float y, float z,
@@ -454,7 +462,7 @@ struct TandemRegions : Red::IScriptable {
   // proxy), or no.
   static void Give(std::uint32_t npc, std::uint32_t to, float x, float y, float z, float yaw,
                    float health, float poise, std::int32_t flags, std::uint32_t target,
-                   std::int32_t hostileTo, std::int32_t highLevel,
+                   std::int32_t hostileTo, std::int32_t drawnIn, std::int32_t highLevel,
                    Red::DynArray<Red::TweakDBID> effects, Red::DynArray<float> remaining,
                    Red::DynArray<std::int32_t> stacks) {
     proto::NpcHandoverState state{.npc = npc,
@@ -466,6 +474,7 @@ struct TandemRegions : Red::IScriptable {
                                   .flags = static_cast<std::uint8_t>(flags),
                                   .target = target,
                                   .hostileTo = static_cast<std::uint8_t>(hostileTo),
+                                  .drawnIn = static_cast<std::uint8_t>(drawnIn),
                                   .highLevel = static_cast<std::uint8_t>(highLevel)};
     for (std::uint32_t i = 0; i < effects.Size() && state.effects.size() < proto::kMaxNpcEffects;
          ++i)
@@ -500,6 +509,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemRegionEvent, "TandemRegionEvent", {
   RTTI_PROPERTY(flags);
   RTTI_PROPERTY(target);
   RTTI_PROPERTY(hostileTo);
+  RTTI_PROPERTY(drawnIn);
   RTTI_PROPERTY(highLevel);
   RTTI_PROPERTY(effects);
 });
@@ -536,6 +546,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemDeath, "TandemDeath", {
   RTTI_PROPERTY(by);
   RTTI_PROPERTY(knockedOut);
   RTTI_PROPERTY(age);
+  RTTI_PROPERTY(empty);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemRegions, "TandemRegions", {
@@ -566,6 +577,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemRegions, "TandemRegions", {
   RTTI_METHOD(EntryDeaths);
   RTTI_METHOD(TakeDeaths);
   RTTI_METHOD(DeathsNear);
+  RTTI_METHOD(NoteLooted);
+  RTTI_METHOD(LootTaken);
   RTTI_METHOD(Bodies);
   RTTI_METHOD(MatchTwins);
   RTTI_METHOD(StandsFor);
