@@ -26,7 +26,7 @@ std::vector<Pair> Match(std::span<const Body> theirs, std::span<const Body> ours
     // Named: its twin is one of that entry, or none (never a neighbour).
     matched[t] = true;
     for (std::size_t o = 0; o < ours.size(); ++o)
-      if (regions::SameEntry(theirs[t].entity, ours[o].entity))
+      if (regions::OfEntry(theirs[t].entity, ours[o].entity))
         named.push_back({regions::Distance(theirs[t].position, ours[o].position), t, o});
   }
   std::ranges::sort(named, nearestFirst);

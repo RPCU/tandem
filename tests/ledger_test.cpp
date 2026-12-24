@@ -65,9 +65,9 @@ TEST_CASE("ledger: the host stamps each death once; a guest keeps what the host 
 }
 
 TEST_CASE("ledger: each member of a community entry dies once; the entry counts its dead") {
-  // Three of one entry (0xE00, its members 0xE00 to 0xE02): two die, by a
+  // Three of one entry (0xE0000, its members 0xE0000 to 0xE0002): two die, by a
   // guest's game then by the host's; another entry's death is not theirs.
-  constexpr std::uint64_t entry = 0xE00;
+  constexpr std::uint64_t entry = 0xE0000;
   ledger::Deaths host;
   using Entry = ledger::Deaths::EntryDeaths;
   CHECK(host.OfEntry(entry) == Entry{});
@@ -327,13 +327,12 @@ Body At(float x, float y = 0.f, std::uint64_t record = kGuardRecord, std::uint64
 TEST_CASE("twins: a placed NPC's twin is ours of the same id, wherever each stands") {
   // Theirs walked 12 m from its post; ours stands at it, next to another of
   // the same record.
-  const std::vector<Body> theirs{At(12.f, 0.f, kGuardRecord, 0xA0000)};
-  const std::vector<Body> ours{At(11.5f, 0.f, kGuardRecord, 0xB0000),
-                               At(0.f, 0.f, kGuardRecord, 0xA0000)};
+  const std::vector<Body> theirs{At(12.f, 0.f, kGuardRecord, 0xA)};
+  const std::vector<Body> ours{At(11.5f, 0.f, kGuardRecord, 0xB), At(0.f, 0.f, kGuardRecord, 0xA)};
   CHECK(Match(theirs, ours) == std::vector<Pair>{{.theirs = 0, .ours = 1, .identity = true}});
   // Named, and we have no such NPC (our story has not put it there): none,
   // never the neighbour of its record.
-  CHECK(Match(theirs, std::vector<Body>{At(12.f, 0.f, kGuardRecord, 0xB0000), At(12.f)}).empty());
+  CHECK(Match(theirs, std::vector<Body>{At(12.f, 0.f, kGuardRecord, 0xB), At(12.f)}).empty());
   // Ours is in a fight: never given up.
   auto busy = ours;
   busy[1].busy = true;
@@ -342,9 +341,9 @@ TEST_CASE("twins: a placed NPC's twin is ours of the same id, wherever each stan
 
 TEST_CASE("twins: the members of one community entry pair by place, one to one, named or not") {
   // A Kabuki corner's entry posts three alike (10:16:49 on 2026-12-23: npcs
-  // 126 to 128, one entry): the owner names them 0xE00, 0xE01 and 0xE02 in
-  // the order it announced them; ours all go by the entry's id, 0xE00.
-  constexpr std::uint64_t entry = 0xE00;
+  // 126 to 128, one entry): the owner names them 0xE0000, 0xE0001 and 0xE0002 in
+  // the order it announced them; ours all go by the entry's id, 0xE0000.
+  constexpr std::uint64_t entry = 0xE0000;
   const std::vector<Body> theirs{At(0.f, 0.f, kGuardRecord, entry + 2),
                                  At(40.f, 0.f, kGuardRecord, entry),
                                  At(20.f, 0.f, kGuardRecord, entry + 1)};
@@ -376,7 +375,7 @@ TEST_CASE("twins: a 0.4.0 owner's entry: its first pairs by the entry's id, the 
   // others as ordinary NPCs. Ours all go by the entry's id: its first
   // pairs with the nearest of them, its others with none (by place, ours
   // carrying an id are never taken), as on 0.4.0 with itself.
-  constexpr std::uint64_t entry = 0xE00;
+  constexpr std::uint64_t entry = 0xE0000;
   const std::vector<Body> theirs{At(0.f, 0.f, kGuardRecord, entry), At(5.f), At(10.f)};
   const std::vector<Body> ours{At(10.f, 0.f, kGuardRecord, entry),
                                At(0.5f, 0.f, kGuardRecord, entry),
@@ -426,7 +425,7 @@ TEST_CASE("twins: by place only within reach, of the same record, and never one 
 TEST_CASE("twins: who stands in for each of three alike, one for one") {
   using twins::StandIn;
   using twins::Stands;
-  constexpr std::uint64_t entry = 0xC4CEA62160E3371Aull;
+  constexpr std::uint64_t entry = 0xC4CEA62160E34000ull;
   const std::vector<twins::Body> ours{{.position = {0.f, 0.f, 0.f}, .entity = entry},
                                       {.position = {1.9f, 0.f, 0.f}, .entity = entry},
                                       {.position = {0.f, 1.9f, 0.f}, .entity = entry}};

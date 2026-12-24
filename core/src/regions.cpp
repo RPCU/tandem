@@ -283,8 +283,8 @@ std::uint64_t PlacedMember(std::uint64_t entry, const std::vector<std::uint64_t>
                            proto::NpcId npc, bool alone) {
   if (entry == 0 || npc == 0)
     return 0;
-  if (alone && std::ranges::find(taken, entry) == taken.end())
-    return entry;
+  if (alone)
+    return std::ranges::find(taken, entry) == taken.end() ? entry : 0;
   const std::uint64_t share = std::uint64_t{npc >> kNpcCounterBits} * kMembersEach;
   for (std::uint64_t i = 0; i < kMembersEach; ++i) {
     const std::uint64_t member = entry + share + (CounterOf(npc) + i) % kMembersEach;

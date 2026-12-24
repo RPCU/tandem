@@ -228,6 +228,17 @@ public class TandemStandIns {
     return age;
   }
 
+  // The entry of a member id, by our own copies of its people (none here: the
+  // id itself, a static entity's).
+  public func EntryFor(placed: EntityID) -> EntityID {
+    for entry in this.m_entries {
+      if TandemRegions.OfEntry(placed, entry) {
+        return entry;
+      }
+    }
+    return placed;
+  }
+
   // More stand in for the people of the entry `placed` is of than we have
   // copies of them: one of them is another's twin (npcs::OneTooMany).
   public func OneTooMany(placed: EntityID) -> Bool {

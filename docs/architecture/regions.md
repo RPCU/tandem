@@ -940,9 +940,12 @@ See the tags in [`../research/engine/regions.md`](../research/engine/regions.md)
    handed to a guest, seat-moves 2026-12-22), none of ours announced this
    round, and no death of the session names (`regions::PlacedMember`,
    `TandemRegions.PlacedFree`, which replaced `TandemRegions.PlacedTaken`); a
-   static entity's own id is an entry of one. A static
-   entity, one person in every game, carries its own id while it is free.
-   Two live NPCs under one id
+   static entity's own id is an entry of one, carried while it is free. An
+   entry's id is a multiple of 16384 (`TandemPlaced.IdOf` spreads and cuts
+   it), so the members of two entries never meet, whatever their names; a
+   static entity's id, which the game made, is that person's alone however
+   near another's lies (`regions::OfEntry`): no count of the game's ids is
+   needed. Two live NPCs under one id
    broke the protocol (the referee's `ids.reused`, coop-arrive 2026-11-29;
    the endpoint refuses an `NpcPlaced` it would break, core
    `regions::PlacedHolder`). Nothing a script reads numbers the NPCs of an

@@ -473,7 +473,7 @@ TEST_CASE(
 }
 
 TEST_CASE("the NPCs of one community entry are each announced under a member id of their own") {
-  constexpr std::uint64_t entry = 0xC4CEA62160E3371Aull;
+  constexpr std::uint64_t entry = 0xC4CEA62160E34000ull; // (a multiple of kEntryMembers)
   using regions::kEntryMembers;
   using regions::OfEntry;
   using regions::PlacedMember;
@@ -491,10 +491,6 @@ TEST_CASE("the NPCs of one community entry are each announced under a member id 
   // A player that came back many times has a high id: still of the entry.
   const auto late = PlacedMember(entry, {}, regions::MakeNpcId(200, 5));
   CHECK(OfEntry(late, entry));
-  CHECK(regions::SameEntry(late, entry + 1));
-  CHECK(regions::SameEntry(entry + 1, late));
-  CHECK_FALSE(regions::SameEntry(entry, entry + kEntryMembers));
-  CHECK_FALSE(regions::SameEntry(0, entry));
   // Every member of our share taken: none (the "placed entry shared"
   // fallback).
   std::vector<std::uint64_t> all;
@@ -505,7 +501,7 @@ TEST_CASE("the NPCs of one community entry are each announced under a member id 
   CHECK(PlacedMember(0, {}, host(1)) == 0);
   // A static entity: its own id, unless one of ours before it had it.
   CHECK(PlacedMember(entry, {}, guest(1), true) == entry);
-  CHECK(PlacedMember(entry, {entry}, guest(1), true) == entry + 2 * kMembersEach + 1);
+  CHECK(PlacedMember(entry, {entry}, guest(1), true) == 0);
   // Members of the entry, and only of it.
   CHECK(OfEntry(entry, entry));
   CHECK(OfEntry(entry + kEntryMembers - 1, entry));
@@ -513,8 +509,9 @@ TEST_CASE("the NPCs of one community entry are each announced under a member id 
   CHECK_FALSE(OfEntry(entry - 1, entry));
   CHECK_FALSE(OfEntry(0, entry));
   CHECK_FALSE(OfEntry(entry, 0));
-  // An id at the top of the range wraps past 0, never to it.
-  constexpr std::uint64_t top = ~std::uint64_t{0};
-  CHECK(PlacedMember(top, {}, host(2)) == 1);
-  CHECK(OfEntry(1, top));
+  // A static entity's id, as the game made it: nobody else's, however near.
+  constexpr std::uint64_t placed = 0x19c952207186546dull;
+  CHECK(OfEntry(placed, placed));
+  CHECK_FALSE(OfEntry(placed + 1, placed));
+  CHECK_FALSE(OfEntry(placed + 63, placed));
 }

@@ -58,9 +58,14 @@ public abstract class TandemPlaced {
       return none;
     }
     let hash = EntityID.ToHash(spawner) * 31ul + TDBID.ToNumber(TDBID.Create(NameToString(entry)));
+    // Spread, then a multiple of regions::kEntryMembers: the entry's members
+    // are the ids up to the next one, and two entries of one community (whose
+    // names' numbers may lie close) never share any.
+    hash = hash * 11400714819323198485ul;
+    hash -= hash % 16384ul;
     // Never in the range of the ids the game hands out as it spawns.
     if hash < 4294967296ul {
-      hash += 330712481792ul;
+      hash += 330712481792ul; // (a multiple of it too)
     }
     return EntityID.FromHash(hash);
   }

@@ -1561,7 +1561,7 @@ public class TandemNpcs {
   }
 
   private func EntryOf(known: ref<TandemNpcKnown>, body: ref<ScriptedPuppet>) -> EntityID {
-    return known.managed ? known.placed : TandemPlaced.IdOf(body);
+    return known.managed ? this.m_stands.EntryFor(known.placed) : TandemPlaced.IdOf(body);
   }
 
   // One we have just taken over: our own copy of it, shared already (its game
