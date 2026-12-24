@@ -53,6 +53,12 @@ def catalogue():
     return found
 
 
+def passing():
+    """The passing looks (degraded::Notices): fallbacks told in no notice."""
+    m = re.search(r"kPassingLooks\[\] = \{([^}]*)\}", CATALOGUE.read_text())
+    return set(re.findall(r'"([^"]+)"', m.group(1))) if m else set()
+
+
 def options(args):
     expect, allow, i = [], [], 0
     while i < len(args):
@@ -186,6 +192,13 @@ def lint():
             errors.append(f"{DOC.name}: no row for `{name}`")
         elif rows[name] != (klass, kind):
             errors.append(f"{DOC.name}: `{name}` is {rows[name][0]} {rows[name][1]}, the catalogue says {klass} {kind}")
+    m = re.search(r"has no notice\s+\(`degraded::Notices`[^)]*\):([^.]*)\.", DOC.read_text() if DOC.exists() else "")
+    said = set(re.findall(r"`([^`]+)`", m.group(1))) if m else set()
+    for name in sorted(said ^ passing()):
+        errors.append(f"{DOC.name}: passing looks: `{name}` is in one of kPassingLooks ({CATALOGUE.name}) and the page alone")
+    for name in sorted(passing() & set(known)):
+        if known[name][:2] != ("degraded", "fallback"):
+            errors.append(f"{CATALOGUE.name}: passing look '{name}' is {known[name][0]} {known[name][1]}: only a degraded fallback has no notice")
     for name in rows:
         if name not in known:
             errors.append(f"{DOC.name}: row `{name}` is no id of the catalogue")

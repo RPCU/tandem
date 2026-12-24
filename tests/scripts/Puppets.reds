@@ -26,7 +26,7 @@ public abstract class VmStubsPuppets {
     if clothesOn || needed {
       return 1;
     }
-    return waited >= (again ? 1.0 : 3.0) ? 2 : 0;
+    return waited >= (again ? 1.5 : 3.0) ? 2 : 0;
   }
 
   public static func TandemPuppetRules_StandsIn(record: String) -> Bool {
@@ -322,8 +322,10 @@ public class TandemVmTestPuppets {
     TandemVmAssert(!puppet.undressed, "three seconds: as it is");
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said");
     puppet = TandemVmTestPuppets.Undressed(true);
-    TandemVmTestPuppets.DriveAt(11.1);
-    TandemVmAssert(!puppet.undressed, "built again: one second");
+    TandemVmTestPuppets.DriveAt(11.4);
+    TandemVmAssert(puppet.undressed, "built again: under a second and a half");
+    TandemVmTestPuppets.DriveAt(11.6);
+    TandemVmAssert(!puppet.undressed, "a second and a half");
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "said");
   }
 

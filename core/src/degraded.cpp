@@ -423,6 +423,8 @@ constexpr Info kCatalogue[] = {
      "our V's vehicle is gone and V's state stays seated: neither of the game's ways out took"},
 };
 
+constexpr std::string_view kPassingLooks[] = {"arms look", "clothes late", "seat stuck"};
+
 std::size_t OrderOf(std::string_view id) {
   for (std::size_t i = 0; i < std::size(kCatalogue); ++i)
     if (kCatalogue[i].id == id)
@@ -473,6 +475,10 @@ const Info *Find(std::string_view id) {
       return &info;
   return nullptr;
 }
+
+std::span<const std::string_view> PassingLooks() { return kPassingLooks; }
+
+bool Notices(std::string_view id) { return !std::ranges::contains(kPassingLooks, id); }
 
 bool Registry::Start(std::string_view id, std::string_view reason, bool chosen) {
   std::lock_guard _(m_lock);
