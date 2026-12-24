@@ -425,7 +425,10 @@ paid as the game pays its own`), every other its assist (`Npcs.reds`
   under the component's own names, the `combatLocomotion`/`inCrouch`/
   `inCover` wrappers the controller unlocks, the blackboard, combat mode;
   not the brain's side effects: senses, squads, the local V's combat
-  state; its barks come as the owner's word, Voices), the weapon in the proxy's hand, a look-at of head and
+  state; its barks come as the owner's word, Voices), the weapon in the proxy's hand (what it
+  puts away leaves its inventory at a later change, as a puppet's does, but
+  never the last of its record: our game may run that NPC next, and its AI
+  draws its guns by record; `TandemWeapons.Shed`), a look-at of head and
   chest at the target, the reload sounds when the upper body enters and
   leaves `Reload`, and a shot as the weapon's own effects (flash, report,
   shells). A workspot is played from a `WorkspotResourceComponent` every
