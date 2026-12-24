@@ -134,6 +134,7 @@ public abstract class TandemPillion {
     TandemBody.PoseOwnBehindRider(player, holds, rider, TandemPillion.OffsetOf(car));
     system.m_pillionPosed = true;
     TandemPillion.Eyes(system, player, holds);
+    TandemPillion.View(system, player, car, holds);
     if Equals(holds, system.m_pillionHolds) && (!holds || Equals(rider, system.m_pillionRider)) {
       return;
     }
@@ -164,6 +165,20 @@ public abstract class TandemPillion {
     let from = system.m_pillionEyesFrom;
     let share = system.m_pillionEyes;
     camera.SetLocalPosition(Vector4(from.X + off.X * share, from.Y + off.Y * share, from.Z + off.Z * share, from.W));
+  }
+
+  // (test, off until "vehicle pillion view third") The back seat in third
+  // person alone: whenever the view there is V's own, the game's close
+  // camera of the bike is asked for, twice a second at most.
+  private static func View(system: ref<TandemSystem>, player: ref<PlayerPuppet>, bike: wref<VehicleObject>, seated: Bool) -> Void {
+    if !system.m_pillionThird || !seated || system.Now() < system.m_pillionViewAt || NotEquals(bike.GetCameraManager().GetActivePerspective(), vehicleCameraPerspective.FPP) {
+      return;
+    }
+    system.m_pillionViewAt = system.Now() + 0.5;
+    let view = new vehicleRequestCameraPerspectiveEvent();
+    view.cameraPerspective = vehicleCameraPerspective.TPPClose;
+    player.QueueEvent(view);
+    TandemNative.LogDebug("pillion: third person asked for on the back seat");
   }
 
   // Where the picture is taken from, in the bike's frame, once before the
