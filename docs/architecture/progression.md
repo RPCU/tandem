@@ -505,12 +505,37 @@ record write` time each side.
   not seen in game). Now it is given, and used, once. They stay items of the
   record: left out, one our save's pack held unused before the session would
   stay there with its gain come home as well.
+- **Two items of one record and seed** (0.5.0). What a guest had before the
+  session comes home as its own save has it, with what the session did to
+  that very item, whatever came beside it; what it gained stands beside it as
+  an item of its own. The record knows an item by record and seed, and a
+  shared item has one seed in every game: a V may hold its own and the
+  partner's copy. So a weapon, a garment or a piece of cyberware is named
+  once, by the game's own id, for as long as V holds it (`VRecord.reds`
+  `NameItems`): its seed, or the next one free, under which it is given at
+  home (its state is given; what the game rolls from the seed alone may
+  differ). Mods are not named: equal ones are counted together. Read from
+  the code, 0.4.0 keeps one state for both, the last read: a plain copy
+  strips V's own at home. Open: two that a save itself holds under one seed
+  (0.4.0's) are told apart by the order the game lists them in, and a record
+  0.4.0 began on such a save waits (`v record held`); a twin counted out for
+  a locker filled before the session (`TakeOut`) is the first listed.
+- **A boost waits for one item only** (`vrecord::BoostsLast`): for the level,
+  perks and points, and for the cyberware capacity booster
+  (`Items.CapacityBooster…`, the slot `kBoosterArea`), the only item of 2.51
+  with a share in a boosted stat (`OwnStats`: capacity): counted before it is
+  on, its share would stay in the boost for good. No other item, worn or in
+  the pack, keeps a boost back; what cannot be settled is said by name
+  (`home: left: …`).
 - **What is lost, never given twice** (known: the journeys' model): of what
   the game uses as it comes, only one V picked up in the frames around the
   record's last write, a leave or a crash right there: a carry shard whose
   effect had not come; a cyberware capacity or point shard still in the
   pack, when the session gave other capacity or points too (its own is hidden
-  by that lack); the components of junk V's perk takes apart, and the eddies
+  by that lack; the capacity shard's only where XP or perks came home as
+  well: the boosts wait for those); every boost of the session where the
+  capacity booster's own slot cannot be settled at home (`v record failed`,
+  the slot named: given anyway, the booster's share would stay for good); the components of junk V's perk takes apart, and the eddies
   of a money shard, still in the pack. A skill shard's XP is not lost.
 - **What the player sees**: the game's own saving icon at the join and at
   home; one line each in the game's notice: `HostWorld-JoinSaving`,
