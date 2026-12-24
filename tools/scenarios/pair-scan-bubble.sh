@@ -1,4 +1,4 @@
-# Two games: whoever scans slows everybody in the bubble alike. The passenger scans at 10 and at 25 m/s and the shared car crawls on both games, then goes on at its speed; so when its driver scans; a partner in a car of its own is slowed too; on foot the partner is slowed within 150 m and free beyond
+# Two games: whoever scans slows everybody in the bubble alike. On foot the partner is slowed within 150 m and free beyond; the passenger scans at 10 m/s and the shared car crawls on both games, then goes on at its speed; a partner in a car of its own is slowed too
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # time.md, "The scanner's slow time is a bubble too". The scan is `time scan`:
@@ -27,6 +27,16 @@ way() {
 }
 # road AHEAD: that many metres along jumps-street from its spot (its yaw).
 road() { spot jumps-street | awk -v d="$1" '{ a = $4 * atan2(1, 1) / 45; printf "%.1f %.1f", $1 - d * sin(a), $2 + d * cos(a) }'; }
+# driving LOG: the pilot's steering is tried out, the car goes (4 s from the
+# start; a scan before it slowed a car that stood).
+driving() {
+  for _ in $(seq 1 80); do
+    grep -q 'ok: calibrate steer' "$1" && return 0
+    kill -0 "$driver" 2>/dev/null || break
+    sleep 0.25
+  done
+  fail "the car did not start: $(tail -2 "$1" | tr '\n' ' ')"
+}
 # scanned WHO SPEED: our car, driven by us at SPEED with the partner's V in
 # it, and WHO (ours or partner) scans for 5 s.
 scanned() {
@@ -44,14 +54,15 @@ scanned() {
     echo 'calibrate steer'
     echo "drive $(road 290) speed $speed"
   } >"$out/scan-drive.pilot"
-  $game pilot run "$out/scan-drive.pilot" >"$out/pilot-$who-$speed.log" 2>&1 &
-  driver=$!
   # Both games record the ride: the engine's dilation, what is sent and drawn.
   cmd vehicle ride record 20
   expect 'vehicle ride record: 20(\.0+)? s, started' 5
   pcmd vehicle ride record 20
   expect_partner 'vehicle ride record: 20(\.0+)? s, started' 5
-  pause 6 # settle: up to its speed before the scan (time-based; the way below says it)
+  $game pilot run "$out/scan-drive.pilot" >"$out/pilot-$who-$speed.log" 2>&1 &
+  driver=$!
+  driving "$out/pilot-$who-$speed.log"
+  pause 4 # settle: up to its speed before the scan (time-based; the way below says it)
   way "before the scan at $speed m/s" 1 "$((speed / 2))" "$((speed * 4))"
   mark
   pmark
@@ -68,13 +79,10 @@ scanned() {
   wait "$driver" || note "our drive: $(tail -1 "$out/pilot-$who-$speed.log")"
   pcmd vehicle unride
   await_value gone = none 20 mounted player "$pid"
-  # Out of our car, and the car sent away: the next summon wants our V on
-  # foot, and a car still out would be taken where it stopped, at the end of
-  # the road (round-3, 2026-12-24).
+  # (One drive a scenario: a car called while it is out stays where it
+  # stopped, at the end of the road, `garage dismiss` or not, 2026-12-24.)
   $game pilot run tools/pilot/routines/leave-car.pilot >"$out/pilot-leave-$who-$speed.log" 2>&1 ||
     fail "our V did not leave its car: $(tail -2 "$out/pilot-leave-$who-$speed.log" | tr '\n' ' ')"
-  cmd garage dismiss
-  await_report 20 'garage cars: ours none' garage cars
   reject 'watchdog: game thread silent'
   reject_partner 'watchdog: game thread silent'
 }
@@ -86,6 +94,15 @@ cmd god on
 pcmd god on
 cmd police off
 expect 'police: off for the test' 5
+# pair-scan-bubble-fast, pair-scan-bubble-driver: one drive alone.
+if [ -n "${SCANNED:-}" ]; then
+  # shellcheck disable=SC2086 # (WHO SPEED, two words)
+  scanned $SCANNED
+  cmd god off
+  pcmd god off
+  happened "$scans" 'scans with the other V near or aboard'
+  return 0
+fi
 # ---- on foot: within 150 m and beyond ----
 read -r x y z yaw <<<"$(spot test-field)"
 at test-field
@@ -111,10 +128,8 @@ pquery slow_still dilation
 expect_value "$slow_still" = yes
 cmd test reset
 expect_partner 'time: our V back to its own speed after [0-9]' 10
-# ---- one car, its passenger scans, then its driver ----
+# ---- one car, its passenger scans ----
 scanned partner 10
-scanned partner 25
-scanned ours 25
 # ---- a car of its own inside the bubble ----
 at jumps-street
 pat jumps-street
@@ -128,7 +143,9 @@ await_value pdriver '~' ' seat_front_left ' 30 mounted player "$pid"
 } >"$out/scan-drive.pilot"
 pgame pilot run "$out/scan-drive.pilot" >"$out/pilot-second.log" 2>&1 &
 driver=$!
-pause 4 # settle: the partner's car on its way (time-based)
+driving "$out/pilot-second.log"
+pause 3 # settle: the partner's car on its way (time-based)
+way "a second car before the scan" "$pid" 5 48
 mark
 pmark
 cmd time scan "$scan" 4
