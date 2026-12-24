@@ -1688,6 +1688,8 @@ Its threads run one at a time, in turn, and it begins at the same moment in
 every run, a fuzz's for each seed: a seed plays the same again, alone or
 among others (`sim_test.cpp`, "a seed plays the same every time"; tried on
 two seeds in three programs, 2026-12-24: the same to the last figure).
+So no two threads ever run at once there, and a race between them shows on
+the machine's clock only: the real-clock jobs stay.
 
 - **On the machine's clock**: `TANDEM_TEST_REAL_TIME=1`, a run against a
   real relay (`tests/relay_loopback.sh`), every other mode of `tandem-peer`,

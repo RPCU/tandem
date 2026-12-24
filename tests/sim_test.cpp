@@ -1054,9 +1054,6 @@ TEST_CASE("sim: a guest's link cut a while is said to the other guest, and taken
   CHECK_FALSE(std::ranges::contains(coverage.NeverSeen(), std::string("PlayerSilent")));
 }
 
-// A guest that knocks in the frame the host quits: the same connection is
-// welcomed by the host that hosts again, in the new session (sim-fuzz
-// --players 3, seeds 604119 and 604146: counted as never back).
 TEST_CASE("sim: a seed plays the same every time on simulated time") {
   if (sim::TimeIsReal())
     return;
@@ -1090,6 +1087,9 @@ TEST_CASE("sim: a seed plays the same every time on simulated time") {
   CHECK((once == again)); // (hundreds of lines: only the first apart is shown)
 }
 
+// A guest that knocks in the frame the host quits: the same connection is
+// welcomed by the host that hosts again, in the new session (sim-fuzz
+// --players 3, seeds 604119 and 604146: counted as never back).
 TEST_CASE("sim: a guest knocking as the host quits is of the host's next session") {
   const Timing fast{.digest = 1000ms, .resyncCooldown = 2000ms};
   sim::Coverage coverage;
