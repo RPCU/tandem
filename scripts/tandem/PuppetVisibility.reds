@@ -266,8 +266,10 @@ public class TandemVisibility {
   }
 
   // (test, scenario npc-absent-armed) on the first of `gangers` (the `npc
-  // hostile` ones) that holds a weapon: "absent near": its brain off, put 5 m
-  // ahead of our V, facing it. Then, on that one: "absent old": what holding
+  // hostile` ones) that holds a weapon: "absent near": its brain off,
+  // left where it is (a teleport moves no NPC: research puppets.md);
+  // "absent stand": our V 5 m from it, on the side it stands, facing it.
+  // Then, on that one: "absent old": what holding
   // back an armed one was until 2026-12-24 (its brain off, Fade); "absent
   // on": out of the way (Absent); "absent off": back, its brain too;
   // "absent look": where it is, its health, whether our V's view finds it.
@@ -276,8 +278,12 @@ public class TandemVisibility {
       this.TestLook(player);
       return;
     }
+    if Equals(command, "absent stand") {
+      this.TestStand(player);
+      return;
+    }
     if Equals(command, "absent near") {
-      this.TestNear(player, gangers);
+      this.TestNear(gangers);
     }
     let count = 0;
     for id in this.m_testIds {
@@ -300,20 +306,31 @@ public class TandemVisibility {
     TandemNative.Log(s"visibility: test: \(command): \(count) armed npc(s)");
   }
 
-  private func TestNear(player: ref<GameObject>, gangers: array<EntityID>) -> Void {
+  private func TestNear(gangers: array<EntityID>) -> Void {
     let transactions = GameInstance.GetTransactionSystem(this.m_game);
     ArrayClear(this.m_testIds);
     for id in gangers {
       let body = GameInstance.FindEntityByID(this.m_game, id) as ScriptedPuppet;
       if ArraySize(this.m_testIds) == 0 && IsDefined(body) && !body.IsDead() && IsDefined(transactions.GetItemInSlot(body, t"AttachmentSlots.WeaponRight")) {
-        let at = player.GetWorldPosition();
-        let ahead = player.GetWorldForward();
-        at.X += ahead.X * 5.0;
-        at.Y += ahead.Y * 5.0;
-        GameInstance.GetTeleportationFacility(this.m_game).Teleport(body, at, TandemYawAngles(player.GetWorldYaw() + 180.0));
         ArrayPush(this.m_testIds, id);
       }
     }
+  }
+
+  private func TestStand(player: ref<GameObject>) -> Void {
+    let body = ArraySize(this.m_testIds) > 0 ? GameInstance.FindEntityByID(this.m_game, this.m_testIds[0]) as GameObject : null;
+    if !IsDefined(body) {
+      TandemNative.Log("visibility: test: none of them here");
+      return;
+    }
+    let at = body.GetWorldPosition();
+    let away = player.GetWorldPosition() - at;
+    away.Z = 0.0;
+    away.W = 0.0;
+    let to = at + Vector4.Normalize(away) * 5.0;
+    to.W = 1.0;
+    GameInstance.GetTeleportationFacility(this.m_game).Teleport(player, to, Vector4.ToRotation(at - to));
+    TandemNative.Log(s"visibility: test: absent stand: our V to \(to.X) \(to.Y) \(to.Z), 5 m from it");
   }
 
   private func TestLook(player: ref<GameObject>) -> Void {

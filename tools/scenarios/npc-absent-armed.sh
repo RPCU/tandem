@@ -1,13 +1,13 @@
-# As a host: an armed NPC 5 m ahead of our V held back the old way (is it still drawn, solid, a target?), then put out of our V's way (unseen, no collision, no target), five times on and off, a minute, and deleted that way: no crash
+# As a host: an armed NPC 5 m from our V held back the old way (is it still drawn, solid, a target?), then put out of our V's way (unseen, no collision, no target), five times on and off, a minute, and deleted that way: no crash
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs the pilot
 # TandemVisibility.Absent on an NPC that holds a weapon: HideIrreversibly on
 # one took the game down a moment later (research npcs.md §13.154), and Absent
 # had only ever run on the other players' puppets. Run it first, on its own,
 # before what relies on it (ledger-group).
-# Four pictures from one spot, the ganger put 5 m ahead of our V, its brain
-# off (fd43fbbdb's first run took whoever stood nearest: a passer-by on a
-# landing, behind a stair): -before (it stands there), -old (drawn still: the
+# Four pictures of a ganger whose brain is off, our V 5 m from it, facing it
+# (the ganger stays where it fought: a teleport moves no NPC, 5e65ceb9e's run;
+# fd43fbbdb's took a passer-by behind a stair): -before (it stands there), -old (drawn still: the
 # old way hides nothing; it judges that way and fails nothing), -gone (no
 # ganger nor a gun in the air), -back (it stands there again).
 ensure host
@@ -15,7 +15,7 @@ peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')"
 expect 'joined \(player [0-9]+' 20
 cmd god on
 mkdir -p "$out"
-# ganger: a fresh one, armed, 5 m ahead of our V on the test field.
+# ganger: a fresh one, armed, its brain off, our V 5 m from it.
 ganger() {
   cmd npc hostile clear
   pause 2 # settle: the one before deleted
@@ -24,9 +24,16 @@ ganger() {
   cmd npc hostile
   expect 'npc hostile: now hostile' 20
   pause 6 # settle: its weapon drawn (no line says so)
-  at test-field
   absent near
-  pause 2 # settle: put there, its pose come to rest
+  pause 3 # settle: its last step and shot over
+  stand
+}
+# stand: our V 5 m from the ganger, facing it.
+stand() {
+  mark
+  cmd absent stand
+  expect 'visibility: test: absent stand: our V to ' 5
+  pause 3 # settle: our V there, the view on it
 }
 absent() {
   mark
@@ -66,7 +73,7 @@ cmd test give Items.Preset_Lexington_Default
 # The old way.
 ganger
 looked
-has -aE 'our V.s view finds it' <<<"$seen" || fail "the ganger 5 m ahead is not found by our V's view, so nothing here would prove anything: $seen"
+has -aE 'our V.s view finds it' <<<"$seen" || fail "the ganger 5 m off is not found by our V's view, so nothing here would prove anything: $seen"
 shot npc-absent-armed-before
 absent old
 pause 3 # settle: a fade would be over
@@ -104,10 +111,10 @@ for _ in 1 2 3 4 5; do
   absent on
   pause 2 # settle: the switches taken
 done
-at test-field
 absent off
 absent near
-pause 2 # settle: put there
+pause 3 # settle: its last step and shot over
+stand
 looked
 shot npc-absent-armed-back
 note "back: $seen"

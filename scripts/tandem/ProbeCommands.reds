@@ -87,7 +87,7 @@ public abstract class TandemProbeCommands {
         TandemNative.Log(system.m_traffic.OverlapReport());
       }
     } else if StrBeginsWith(command, "absent ") {
-      // (test, PuppetVisibility.reds) "absent near | old | on | off | look".
+      // (test, PuppetVisibility.reds) "absent near | stand | old | on | off | look".
       let v = GetPlayer(system.GetGameInstance());
       if IsDefined(v) && IsDefined(system.Visibility()) {
         system.Visibility().Command(command, v, system.m_testNpcs);
