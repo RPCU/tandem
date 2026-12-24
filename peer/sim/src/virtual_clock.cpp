@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <condition_variable>
@@ -166,7 +167,14 @@ using ThreadState = tandem::sim::thread_abi::State;
 
 namespace tandem::sim {
 void SimulateTime() { Clock::Get().SetReal(false); }
-RealTime::RealTime() { Clock::Get().SetReal(true); }
+namespace {
+std::atomic<std::uint64_t> g_taken{};
+}
+std::uint64_t RealTimesTaken() { return g_taken; }
+RealTime::RealTime() {
+  ++g_taken;
+  Clock::Get().SetReal(true);
+}
 RealTime::~RealTime() { Clock::Get().SetReal(false); }
 bool TimeIsReal() { return Clock::Get().Real(); }
 } // namespace tandem::sim

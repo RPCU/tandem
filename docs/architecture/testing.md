@@ -1664,6 +1664,16 @@ not wait costs 0.2 ms, a reading 0.2 us. The sockets stay real.
   on something else than time or a socket (a condition variable, a disk),
   holds a `sim::RealTime`; without it the clock stands still, and after
   30 s the program ends saying so.
+- **In CI** the suite runs so on every push; the end of its log names the
+  cases that took the machine's clock. On `rc-*` and by hand the job
+  `real clock` runs every case on both clocks (`tools/ci-unit-tests.sh`,
+  slices side by side) and compares them case by case
+  (`tools/ci-verdicts.py`). It does not hold the run's verdict up, but it
+  is read: a final candidate is green on both, and a case that differs is
+  a fault of the case, of core or of the clock.
+- **Never in the game**: the clock is part of `tandem-peer` and
+  `tandem-tests` (`tandem_simulated_time`), not of core, nor of any
+  Windows build (`TANDEM_BUILD_PEER` is off there).
 - **What it does not show**: a machine too slow for its frames. A test that
   is about uneven frames or a hitch makes them itself.
 
@@ -1809,9 +1819,10 @@ C++ builds (`AGENTS.md`, Git).
   `scenarios-patterns.py`, `degraded.py lint`),
   `core build (Linux)` (`task build:linux` with GCC 16, the devenv's: the
   tests' seeded links are measured with its libstdc++), then `core tests`
-  in two jobs on its binaries (`unit`: `tandem-tests` in slices side by side,
-  `tools/ci-unit-tests.sh`; `peer and relay scripts`: `tests/peer_*.sh`,
-  `relay-loopback`), and
+  in two jobs on its binaries (`unit`: every case of `tandem-tests` on
+  simulated time, `tools/ci-core-tests.sh`, which fails when a case of
+  `tests/*.cpp` did not run; `peer and relay scripts`: `tests/peer_*.sh`,
+  `relay-loopback`, on the machine's clock), `real clock` (below), and
   `plugin (Windows,
 clang-cl)` (`task build:plugin`: Ubuntu's LLVM 20, the MSVC CRT and
   Windows SDK 10.0.22621 from xwin 0.9.0, cached; `tandem.dll`,

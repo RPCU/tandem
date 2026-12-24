@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 // Simulated time, for tandem-tests and `tandem-peer sim-fuzz`: a wait costs
 // nothing, thirty seconds of a session take the time its endpoints compute,
 // and a busy machine no longer changes what a game sees. Every thread that
@@ -15,6 +17,8 @@ namespace tandem::sim {
 // which goes on from the same moment.
 void SimulateTime();
 bool TimeIsReal();
+// How often a RealTime (below) was taken so far.
+std::uint64_t RealTimesTaken();
 
 // The machine's clock for as long as it lives: for what measures the
 // machine, or waits for a thread that blocks on something else than time or
