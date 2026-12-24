@@ -48,7 +48,7 @@
   (`BaseStatusEffect.PlayerInvulnerable`), invisible to NPC senses (its
   visible object off, a dead body to their senses) and dropped from their
   trackers. The game's interaction prompts ("[F] Talk"), whose keys it does
-  not hear, are not drawn meanwhile (`DownPrompts.reds`; scenario
+  not hear, are not drawn until it has stood up (`DownPrompts.reds`; scenario
   `revive-prompts`, not yet run). Getting up is the game's Second Heart stand-up
   (`ResurrectEvents`), then `PlayerPuppet.OnResurrected` (wrapped) sets 40 %
   health, with 3 s of invulnerability. On the others' screens a downed

@@ -260,6 +260,11 @@ public class TandemRevive {
     return this.m_life != 0 || this.m_dying;
   }
 
+  // Down, or not yet stood up from it.
+  public func HearsNoKeys() -> Bool {
+    return TandemReviveRules.Held(this.m_life, this.m_release) || this.m_dying;
+  }
+
   // The revive prompt is up, or a revive is under way: the interaction key
   // is ours (Trade.reds keeps its own prompt off meanwhile).
   public func Prompting() -> Bool {
@@ -498,7 +503,7 @@ public class TandemRevive {
     if !IsDefined(this.m_downPrompts) {
       this.m_downPrompts = new TandemDownPrompts();
     }
-    this.m_downPrompts.Tick(this.m_game, this.IsDown());
+    this.m_downPrompts.Tick(this.m_game, this.HearsNoKeys());
   }
 
   // Our V kneels at a revive it holds, as the game crouches V (its
@@ -2531,6 +2536,10 @@ public class TandemRevive {
       this.m_testNote = Equals(words[2], "off") ? "" : words[2];
       this.m_testNoteFrench = ArraySize(words) > 3 && Equals(words[3], "french");
       TandemNative.Log(s"revive note: names \(StrLen(this.m_testNote) > 0 ? this.m_testNote : "who is up")\(this.m_testNoteFrench ? ", in French" : "")");
+    } else if Equals(command, "revive prompt on") || Equals(command, "revive prompt off") {
+      TandemDownPrompts.Test(this.m_game, Equals(command, "revive prompt on"));
+    } else if Equals(command, "revive prompt") {
+      TandemDownPrompts.Say(this.m_game);
     } else if StrBeginsWith(command, "revive nospot") {
       // (test) no spot beside a partner fits, as with no navmesh there
       // (a respawn goes to a ripperdoc); "revive nospot off": the real spots.
