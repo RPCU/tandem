@@ -33,11 +33,11 @@ print a Float as 60.000000, an Int as digits, a Bool as true or false
 hexadecimal.
 Any other value is a wildcard of at most three words, none ending with a
 colon (a name, a number, a record, not a sentence of the pattern); a line's
-last one any number of words (a reason, a text). A value whose regex would
-pass LONGEST gives up its longest alternatives, each a value too long to
-follow: a match that needs its words is unproven, reported as such; so is a
-match only by a line whose values can make any text, its own text without
-the words the pattern's topic begins with.
+last one any number of words (a reason, a text). A long value is written
+once and named where it is held (SHARED), so none is ever cut, however many
+texts there are. A match only by a line whose values can make any text, its
+own text without the words the pattern's topic begins with, is unproven,
+reported as such.
 
 A pattern passes when some format can produce a line in which it finds a
 match: both become automata (the pattern through Python's regex parser, read
@@ -119,12 +119,71 @@ NONZERO = r"-?[1-9][0-9]*"
 # hostworld-leave waited for "upgraded 2.00", 2026-11-30).
 PREC = r"-?[0-9]+(?:\.[0-9]*[1-9])?"
 NUMBERS = {INT: "an Int", FLOAT: "a Float (six decimals)", NONZERO: "an Int, not 0", PREC: "FloatToStringPrec's (no trailing zeros)"}
-LONGEST = 56000  # a value's regex beyond this gives up its longest alternatives (LOST; at 48000 Text.reds' English texts were lost whole, "text probe" unproven, 2026-12-19; 52000 too after train 2's texts, 2026-12-20; at 58000 story-host's hub marks were lost)
-# A value too long to follow (LONGEST): a wildcard spelt apart, so that a
-# match that needs its words is told from one that does not (unproven).
-LWORD = r"[^\n ]*[^\n :]"
-LOSSY = r"((?:" + LWORD + r"(?: " + LWORD + r"){0,2})?)"
-LOSSY_TAIL = r"((?:" + LWORD + r"(?: " + LWORD + r")*)?)"
+# A value whose regex passes LONG is written here once: a character of its own
+# stands for it in the regex of whatever holds it, itself shared or not. So a
+# value holds every text it can be, whatever their number (a limit on its
+# length dropped the longest ones: raised four times as Text.reds grew, each
+# time after scenarios had failed on texts that were there).
+LONG = 1500
+SHARED = []  # the regexes
+NAMES = {}  # a regex -> its character
+FIRST_NAME = 0xF0000  # (private use: in no source)
+
+
+def share(regex):
+    """A regex, or the character that stands for it."""
+    if len(regex) <= LONG:
+        return regex
+    if regex not in NAMES:
+        NAMES[regex] = chr(FIRST_NAME + len(SHARED))
+        SHARED.append(regex)
+    return NAMES[regex]
+
+
+def shared(c):
+    """The regex a character stands for."""
+    return SHARED[ord(c) - FIRST_NAME]
+
+
+NAME = re.compile("[\U000F0000-\U0010FFFD]")
+
+
+def spelt(regex):
+    """A regex with nothing shared (for Python's re)."""
+    while NAME.search(regex):
+        regex = NAME.sub(lambda m: shared(m.group()), regex)
+    return regex
+
+
+def rewritten(regex, change, done=None):
+    """change(regex), and of all that it shares."""
+    done = {} if done is None else done
+
+    def of(m):
+        c = m.group()
+        if c not in done:
+            done[c] = share(rewritten(shared(c), change, done))
+        return done[c]
+
+    return NAME.sub(of, change(regex))
+
+
+_holds = {}  # a text -> {a shared regex's character: does it hold it?}
+
+
+def holds(regex, what):
+    """Is the text in a regex, or in one it shares?"""
+    done = _holds.setdefault(what, {})
+    if what in regex:
+        return True
+    for c in set(NAME.findall(regex)):
+        if c not in done:
+            done[c] = holds(shared(c), what)
+        if done[c]:
+            return True
+    return False
+
+
 # Words no line holds, for a format whose values can be any text (Checker).
 UNIVERSAL = ("qzxjv", "kqwzx", "zvqjk", "wqzkx", "jvqzx", "xkzqw")
 INT_TYPES = {"Int8", "Int16", "Int32", "Int64", "Uint8", "Uint16", "Uint32", "Uint64"}
@@ -163,7 +222,6 @@ class Val:
 
 
 WILD = Val(GENERIC, "…")
-LOST = Val(LOSSY, "…")  # a value too long to follow
 
 
 def typed(regex):
@@ -183,7 +241,7 @@ def within_wild(v):
     """Does a plain wildcard give all v can be, v holding no text of its
     own? (A number, a Bool, another wildcard; a text stays, its words are
     the format's, 2026-12-06.)"""
-    if v.regex in (GENERIC, LOSSY, INT, FLOAT, BOOL, NONZERO, PREC, HEX):
+    if v.regex in (GENERIC, INT, FLOAT, BOOL, NONZERO, PREC, HEX):
         return True
     return bool(v.options) and all(within_wild(o) for o in v.options)
 
@@ -202,17 +260,9 @@ def either(vals):
     if len(out) <= 1:
         return out[0] if out else WILD
     regex = "(?:" + "|".join(v.regex for v in out) + ")"
-    # Too long: the longest values give way, one by one, each to a value too
-    # long to follow; the others are kept (a name beside a long list of
-    # labels stays a name: "comms: showing ping … of tandem-peer").
-    if len(regex) > LONGEST:
-        longest = max(out, key=lambda v: len(v.regex))
-        if longest is LOST:
-            return LOST
-        return either([LOST if v is longest else v for v in out])
     short = all(v.plain and len(v.text) <= 30 for v in out) and len(out) <= 4
     alts = tuple(a for v in out for a in v.alts) if all(v.alts for v in out) else None
-    return Val(regex, "(" + "|".join(v.text for v in out) + ")" if short else "…", False, min(v.letters for v in out), alts,
+    return Val(share(regex), "(" + "|".join(v.text for v in out) + ")" if short else "…", False, min(v.letters for v in out), alts,
                tuple(out))
 
 
@@ -761,7 +811,7 @@ class Source:
             kinds = declared if declared in ({INT}, {FLOAT}, {BOOL}) else set()
         else:
             kinds = {v.regex for v in vals if v.regex in (INT, FLOAT, BOOL)}
-            if len(kinds) != 1 or not all(v.regex in kinds or v is WILD or v is LOST for v in vals):
+            if len(kinds) != 1 or not all(v.regex in kinds or v is WILD for v in vals):
                 return None
             if declared and declared != kinds:
                 return None
@@ -910,13 +960,9 @@ class Source:
         if name in self.params or not first or not self.reds:
             first.append(WILD)
         pieces = [either(first)] + [either(repeated) for repeated in (texts, values) if repeated]
-        # (too long: the longest piece gives way first)
-        while sum(len(p.regex) for p in pieces) > LONGEST and any(p is not LOST for p in pieces):
-            longest = max(pieces, key=lambda p: len(p.regex))
-            pieces = [LOST if p is longest else p for p in pieces]
         val = pieces[0]
         for repeated in pieces[1:]:
-            val = Val(val.regex + "(?:" + repeated.regex + ")*", val.text + "…")
+            val = Val(share(val.regex + "(?:" + repeated.regex + ")*"), val.text + "…")
         self.memo[name] = val
         return val
 
@@ -1021,7 +1067,7 @@ class Source:
 
 def placeholder(spec, arg):
     """A std::format {:spec} given arg."""
-    if arg is not WILD and arg is not LOST:
+    if arg is not WILD:
         return arg
     if f := re.search(r"\.([0-9]+)[fFeg]?$", spec):
         digits = int(f.group(1))
@@ -1039,7 +1085,7 @@ def worth(val):
 
 
 class Format:
-    __slots__ = ("regex", "text", "where", "tree", "once", "texts", "lossy", "bare", "universal")
+    __slots__ = ("regex", "text", "where", "tree", "once", "texts", "universal")
 
     @staticmethod
     def kept(fields):
@@ -1047,25 +1093,21 @@ class Format:
         f = Format.__new__(Format)
         for name, value in zip(KEPT, fields):
             setattr(f, name, value)
-        f.bare = f.universal = f.tree = None
+        f.universal = f.tree = None
         return f
 
     def __init__(self, val, where, once=None):
         self.regex, self.text, self.where = val.regex, val.text, where
         self.once = once  # said once per game run: the field that latches it
-        self.texts = bool(TEXTS) and TEXTS in val.regex  # holds TandemText's texts
+        self.texts = bool(TEXTS) and holds(val.regex, TEXTS)  # holds TandemText's texts
         last = val.last or val
         if self.regex.endswith(GENERIC):
             self.regex = self.regex[: -len(GENERIC)] + TAIL
-        elif self.regex.endswith(LOSSY):
-            self.regex = self.regex[: -len(LOSSY)] + LOSSY_TAIL
         elif last.options and last.options[0] is WILD and self.regex.endswith(last.regex):
             # (one of texts or a value: that value, the line's last, too)
-            self.regex = self.regex[: -len(last.regex)] + last.regex.replace("(?:" + GENERIC + "|", "(?:" + TAIL + "|", 1)
-        # A value too long to follow, which a match must not need: the
-        # format with each such value empty (checked when a match is found).
-        self.lossy = LOSSY in self.regex or LOSSY_TAIL in self.regex
-        self.bare = self.universal = None
+            own = shared(last.regex) if NAME.fullmatch(last.regex) else last.regex
+            self.regex = self.regex[: -len(last.regex)] + share(own.replace("(?:" + GENERIC + "|", "(?:" + TAIL + "|", 1))
+        self.universal = None
         self.tree = None
 
     @property
@@ -1093,11 +1135,24 @@ NOT_LITERAL = re.compile(r"(?<!\\)\[(?:\\.|[^\]])*\]|(?<!\\)\{[0-9]*,?[0-9]*\}|\
 LITERALS = re.compile(r"(?:\\.|[^\\()|*+?.^$\x01])+")
 
 
-KEPT = ("regex", "text", "where", "once", "texts", "lossy")
+KEPT = ("regex", "text", "where", "once", "texts")
+
+
+_pieces = {}  # a shared regex's character -> its runs
 
 
 def literal_pieces(regex):
-    """The runs of literal text in one of our regexes (alternatives too)."""
+    """The runs of literal text in one of our regexes (alternatives too),
+    those of what it shares with them."""
+    out = own_pieces(NAME.sub("\x01", regex))
+    for c in dict.fromkeys(NAME.findall(regex)):
+        if c not in _pieces:
+            _pieces[c] = tuple(dict.fromkeys(literal_pieces(shared(c))))
+        out += _pieces[c]
+    return out
+
+
+def own_pieces(regex):
     s = NOT_LITERAL.sub("\x01", regex)
     return [UNESCAPE.sub(r"\1", piece) if "\\" in piece else piece for piece in LITERALS.findall(s)]
 
@@ -1191,12 +1246,15 @@ def by_count(counts, among):
         todo.append((i - 1, bits & counts[i], count + (1 << i)))
 
 
+_one_line = {}  # a shared regex's character -> the same with no newline
+
+
 def lines_of(val):
     """A value split into log lines (a usage text, a report of several)."""
-    if "\\\n" not in val.regex:
+    if not holds(val.regex, "\\\n"):
         return [val]
-    if "(?:" in val.regex:  # a newline inside alternatives: read as a space
-        return [Val(val.regex.replace("\\\n", " "), val.text.replace("\n", " "))]
+    if "(?:" in val.regex or NAME.search(val.regex):  # a newline inside alternatives: read as a space
+        return [Val(rewritten(val.regex, lambda r: r.replace("\\\n", " "), _one_line), val.text.replace("\n", " "))]
     texts, regexes = val.text.split("\n"), val.regex.split("\\\n")
     if len(texts) != len(regexes):
         return [Val(r, "…") for r in regexes]
@@ -1235,17 +1293,20 @@ def collect(kept=None):
     file = name.with_suffix(".formats")
     if not ALWAYS:
         try:
-            sides = marshal.loads(file.read_bytes())
+            sides, held = marshal.loads(file.read_bytes())
             file.touch()
+            forget_shared()
+            SHARED.extend(held)
             return tuple([Format.kept(fields) for fields in side] for side in sides)
         except (OSError, ValueError, EOFError, TypeError):
             pass
+    forget_shared()
     sides = collected(reds, cpp)
     gc.collect()  # (the sources' tokens, which name each other)
     try:
         CACHE.mkdir(parents=True, exist_ok=True)
         part = name.with_suffix(f".{os.getpid()}")
-        part.write_bytes(marshal.dumps(tuple([tuple(getattr(f, k) for k in KEPT) for f in side] for side in sides)))
+        part.write_bytes(marshal.dumps((tuple([tuple(getattr(f, k) for k in KEPT) for f in side] for side in sides), SHARED)))
         part.replace(file)
         # (some 6 MB each: a dozen trees' worth, the last used)
         for old in sorted(CACHE.glob("*.formats"), key=lambda p: -p.stat().st_mtime)[12:]:
@@ -1254,6 +1315,12 @@ def collect(kept=None):
     except OSError:
         pass  # (no cache: read again the next time)
     return sides
+
+
+def forget_shared():
+    """(The self-check's: a name stands for one regex per collection.)"""
+    for kept in (SHARED, NAMES, _pieces, _holds, _one_line, _own_grams):
+        kept.clear()
 
 
 def collected(reds, cpp_files):
@@ -1269,7 +1336,7 @@ def collected(reds, cpp_files):
         key, body = m.group(1), m.group(2).replace('\\"', '"')
         pieces = [WILD if piece in ("{1}", "{2}") else Val.lit(piece) for piece in re.split(r"(\{[12]\})", body) if piece]
         texts.append((key, concat(pieces)))
-    world.texts = Val("(?:" + "|".join(v.regex for _, v in texts) + ")", "…")
+    world.texts = Val(share("(?:" + "|".join(v.regex for _, v in texts) + ")"), "…")
     world.keyed = dict(texts)
     global TEXTS
     TEXTS = world.texts.regex
@@ -1517,7 +1584,7 @@ class Pattern:
 TEXT, CHAR, ANYOF, LOOP, MAYBE, WILDCARD = range(6)
 # The regexes the collector writes: text with what re.escape escapes, classes,
 # groups, repeats.
-PIECES = re.compile(r"((?:\\[^A-Za-z0-9]|[^\\()|*+?{}\[\].^$])+)|(\[\^?\]?(?:\\.|[^\]\\])*\])|(\(\?:|[()|.])|([*+?]|\{[0-9]+(?:,[0-9]*)?\})", re.S)
+PIECES = re.compile(r"((?:\\[^A-Za-z0-9]|[^\\()|*+?{}\[\].^$\U000F0000-\U0010FFFD])+)|(\[\^?\]?(?:\\.|[^\]\\])*\])|(\(\?:|[()|.])|([*+?]|\{[0-9]+(?:,[0-9]*)?\})|([\U000F0000-\U0010FFFD])", re.S)
 UNESCAPE = re.compile(r"\\(.)", re.S)
 
 
@@ -1545,6 +1612,11 @@ def tree(regex, alphabet):
                 op, av = P.parse(key)[0]
                 kept[key] = (CHAR, parser.charset(av) if op is C.IN else parser.a.all & ~parser.char(av) if op is C.NOT_LITERAL else parser.char(av))
             seq.append(kept[key])
+        elif kind == 5:  # shared: its tree too, one node for all that hold it
+            c = m.group(5)
+            if c not in kept:
+                kept[c] = (ANYOF, [tree(shared(c), alphabet)])
+            seq.append(kept[c])
         elif kind == 3:
             c = m.group(3)
             if c == ".":
@@ -2021,6 +2093,7 @@ class Checker(Finder):
     def __init__(self, formats, alphabet):
         super().__init__(formats, alphabet)
         self.done, self.loosened, self.near, self.texts = {}, {}, {}, {}
+        self.loose_shared = {}  # a shared regex's character -> the same, loose
         self.lost = {}  # pattern -> (the format it matches only unproven, how)
         self.canary = None
         self.read = None  # (the last pattern compiled, its Pattern)
@@ -2088,6 +2161,7 @@ class Checker(Finder):
         first_word = 0 if any(": " in run for run in runs) else alphabet.all & ~alphabet.bit(" ")
         head = lead(regex)
         topic = head[:head.index(": ") + 2] if ": " in head else None
+        begins = topic[:-2] if topic else head.strip()  # the pattern's first words
         lost = None
         for n in self.ordered(trigrams, topic):
             f = formats[n]
@@ -2100,18 +2174,10 @@ class Checker(Finder):
                 # ("stays shut: dead" in "vendor: … stays shut: …"; mods.cpp's
                 # "mods: unknown … from …" gave "npcs: npc N's melee hit on
                 # our V held N ms", 2026-12-06).
-                if (topic is None or topic[:-2] not in f.text) and self.universal(f):
+                if (len(begins) < 4 or begins not in f.text and other_topic(f, topic, regex)) and self.universal(f):
                     lost = lost or (f, "a line without the pattern's first words, through values that can be any text")
                     continue
-                if not f.lossy:
-                    return f, []
-                # Through a value too long to follow: only when the match
-                # does not need its words (else unproven, said as such).
-                if f.bare is None:
-                    f.bare = tree(f.regex.replace(LOSSY_TAIL, "()").replace(LOSSY, "()"), alphabet)
-                if intersect(f.bare, pat, first_word):
-                    return f, []
-                lost = lost or (f, f"through the words of a value too long to follow (over {LONGEST} characters)")
+                return f, []
         if lost and not skip:
             self.lost[regex] = lost
         return None, nearest(regex, formats, self.index.counts(trigrams))
@@ -2128,9 +2194,7 @@ class Checker(Finder):
     def loose(self, f):
         """f with each untyped value any words (colons too)."""
         if f.regex not in self.loosened:
-            regex = f.regex
-            for wild in (GENERIC, TAIL, LOSSY, LOSSY_TAIL):
-                regex = regex.replace(wild, "(.*)")
+            regex = rewritten(f.regex, lambda r: r.replace(GENERIC, "(.*)").replace(TAIL, "(.*)"), self.loose_shared)
             self.loosened[f.regex] = Format(Val(regex, f.text), f.where)
         return self.loosened[f.regex]
 
@@ -2198,6 +2262,16 @@ def topic_of(text):
     return text[:text.index(": ") + 2] if ": " in text else None
 
 
+def other_topic(f, topic, branch):
+    """Is the format a line of another topic than the pattern's? Not when it
+    begins as the pattern does and a value says the rest (`street \\(m_traffic
+    .Report())` for "street count: 5 (0 run by us": traffic-guest)."""
+    if topic_of(f.text) == topic:
+        return False
+    start = f.text.removeprefix("[script] ").split("…", 1)[0]
+    return len(start) < 3 or not lead(branch).startswith(start)
+
+
 def own_line(branch, hit, topic, call, checker):
     """Why a pattern's match is not one: a line said once per game run
     awaited (it may be behind the mark: pair-hostworld-nodes, b32), or a
@@ -2206,11 +2280,11 @@ def own_line(branch, hit, topic, call, checker):
     and a guarded Int print otherwise, pair-device-steam and
     pair-remote-own-car, b29)."""
     if hit.once and call in AWAITED:
-        other, _ = checker.search(branch, skip=lambda f: f.once or f.texts and topic_of(f.text) != topic)
+        other, _ = checker.search(branch, skip=lambda f: f.once or f.texts and other_topic(f, topic, branch))
         if other is None:
             return f"awaits a line said once per game run ({hit.where}: this.{hit.once} is never false again): it may be behind the mark; await what the run itself writes"
-    if hit.texts and topic and topic_of(hit.text) != topic and any(NUMBER.search(r) for r in required_runs(branch)):
-        other, near = checker.search(branch, skip=lambda f: f.texts and topic_of(f.text) != topic)
+    if hit.texts and topic and other_topic(hit, topic, branch) and any(NUMBER.search(r) for r in required_runs(branch)):
+        other, near = checker.search(branch, skip=lambda f: f.texts and other_topic(f, topic, branch))
         if other is None:
             nearest_line = f": {near[0].where}: {near[0].text[:120]}" if near else ""
             return f"matches only inside {hit.where}'s notice texts; no line of its own prints its number so{nearest_line}"
@@ -2274,22 +2348,21 @@ def lines_of_source(text, cpp="", keyed=None):
     found = []
     Source(Path("t.cpp"), cpp, False, world).formats([])
     script.formats(found)
-    return {v.text: (v.regex, once) for v, _, once in found}
+    return {v.text: (spelt(v.regex), once) for v, _, once in found}
 
 
 def self_check_values():
-    """The values of 2026-12-06 are followed, and a match through a value
-    the collector gave up on is unproven: a long value keeps its short
-    alternatives (a name beside every Name's texts); a TandemText key's own
+    """The values of 2026-12-06 are followed, and a match through a line
+    whose values make any text is unproven: a long value keeps every
+    alternative (a name beside every Name's texts); a TandemText key's own
     text (pair-phone-choices' "Ask … to join you"); a native's C++ report
     (pair-hostworld-nodes' "world state: "); a struct's text field
-    (release-protocol-host's refusal in `e.notice`); a pattern that needs
-    the words of a value too long to follow, or a line whose values make
+    (release-protocol-host's refusal in `e.notice`); a line whose values make
     any text, without the pattern's first words (mods.cpp's gave "npcs: npc
     N's melee hit"); a format a lambda is given (config.cpp's Bad)."""
     long = Val("(?:" + "|".join(re.escape(f"text{n} ") * 20 for n in range(400)) + ")", "…")
     kept = either([long, Val.lit("tandem-peer")])
-    assert LOSSY in kept.regex and re.escape("tandem-peer") in kept.regex
+    assert NAME.fullmatch(kept.regex) and holds(kept.regex, re.escape("tandem-peer")) and holds(kept.regex, re.escape("text399 "))
     phone = lines_of_source('func F() { TandemNative.Log(s"holocall: \\(TandemText.F("Phone-Invite", name)) chosen"); }',
                             keyed={"Phone-Invite": "Ask {1} to join you"})
     assert re.fullmatch(next(r for t, (r, _) in phone.items() if "holocall" in t), "holocall: Ask {1} to join you chosen")
@@ -2307,19 +2380,23 @@ def self_check_values():
     found = []
     cpp.formats(found)
     notice = next(v for v, _, _ in found if v.text.startswith("notice: "))
-    assert re.fullmatch(notice.regex, "notice: tandem-peer could not join: x")
+    assert re.fullmatch(spelt(notice.regex), "notice: tandem-peer could not join: x")
     found = []
     Source(Path("t.cpp"), 'bool A(int number) {\n  const auto Bad = [number]<typename... Args>(std::format_string<Args...> what, '
            'Args &&...args) {\n    const auto text = std::format(what, std::forward<Args>(args)...);\n'
            '    log::Warn("setting: {}", text);\n    return false;\n  };\n'
            '  return Bad("last_address is host or host:port, not {}", value);\n}\n', False, World()).formats(found)
     setting = next(v for v, _, _ in found if v.text.startswith("setting: "))
-    assert re.fullmatch(setting.regex, "setting: last_address is host or host:port, not x")
-    lost = Format(concat([Val.lit("comms: declined the request of "), LOST]), "lost")
+    assert re.fullmatch(spelt(setting.regex), "setting: last_address is host or host:port, not x")
+    # However many texts a value can be, each is found and no other: a table
+    # of 4000 held by a value held by a value.
+    table = either([Val.lit(f"Text {n} of the table") for n in range(4000)])
+    menu = Format(concat([Val.lit("menu: row "), either([concat([Val.lit("shows "), table]), Val.lit("is hidden")])]), "menu")
     anything = Format(concat([Val.lit("mods: unknown "), WILD, Val("(?:" + GENERIC + "|: )*", "…")]), "anything")
-    checker = Checker([lost, anything], Alphabet(set(lost.text + anything.text) | set("tandem-peer npcs: 5 held")))
-    assert checker.search("comms: declined the request of tandem-peer")[0] is None and checker.lost
-    assert checker.search("comms: declined the request of")[0] is lost
+    checker = Checker([menu, anything], Alphabet(set(menu.text + anything.text) | set("Text 0123456789 of the table npcs: 5 held")))
+    for n in (0, 1789, 3999):
+        assert checker.search(f"menu: row shows Text {n} of the table")[0] is menu
+    assert checker.search("menu: row shows Text 4000 of the table")[0] is None
     assert checker.search("npcs: npc 5 held")[0] is None and checker.universal(anything)
 
 
