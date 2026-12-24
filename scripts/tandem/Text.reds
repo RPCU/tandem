@@ -1355,7 +1355,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-street-body-respawned", "un véhicule de rue disparu a été recréé");
     this.Text("Tandem-Degraded-Id-taken-car-copied", "une voiture de rue où un partenaire est monté, montrée deux fois : une copie de sa voiture se tient à sa place");
     this.Text("Tandem-Degraded-Id-choice-widget", "les choix de dialogue de l'hôte ou les marques des joueurs sur eux ne se sont pas affichés");
-    this.Text("Tandem-Degraded-Id-optics-own-eyes", "à travers les optiques d'un partenaire, scans et piratages visent depuis les yeux de votre V, pas depuis la vue");
+    this.Text("Tandem-Degraded-Id-optics-own-eyes", "à travers les optiques d'un partenaire, scans et piratages rapides visent depuis les yeux de votre V, pas depuis la vue");
     this.Text("Tandem-Degraded-Id-proxy-respawned", "un PNJ partagé disparu a été recréé");
     this.Text("Tandem-Degraded-Id-npc-state-polled", "un changement d'état d'un PNJ a été détecté en retard");
     this.Text("Tandem-Degraded-Id-loot-not-shared", "des objets lâchés n'ont pas été partagés");
@@ -1363,7 +1363,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-record-substituted", "un élément des mods d'un autre joueur est affiché autrement ici");
     this.Text("Tandem-Degraded-Id-trade-unheld", "un échange a pris des objets qui n'étaient pas retenus pour lui");
     this.Text("Tandem-Degraded-Id-look-not-received", "un joueur n'a envoyé aucune apparence : corps de substitution");
-    this.Text("Tandem-Degraded-Id-arms-look", "votre cyberware de bras n'a pas de bras à la troisième personne ici : bras ordinaires montrés aux autres");
+    this.Text("Tandem-Degraded-Id-arms-look", "votre matériel cybernétique de bras n'a pas de bras à la troisième personne ici : bras ordinaires montrés aux autres");
     this.Text("Tandem-Degraded-Id-stand-in-look", "l'apparence d'un joueur n'a pas pu être appliquée : corps de substitution");
     this.Text("Tandem-Degraded-Id-johnny-look", "un joueur qui joue Johnny montre son V");
     this.Text("Tandem-Degraded-Id-partner-call", "l'appel d'un partenaire au téléphone comme celui d'un PNJ (sa demande n'est qu'un avis)");
@@ -1484,8 +1484,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Said-ModOld", "{1} est trop ancien : tandem a besoin de la version {2} ou plus récente. Le coop est désactivé.");
     this.Text("Tandem-Said-ScriptsMissing", "Les scripts de tandem sont absents (r6/scripts/tandem) : réinstallez la version complète. Le coop est désactivé.");
     this.Text("Tandem-Said-TweaksMissing", "Les tweaks de tandem sont absents (r6/tweaks/tandem) : réinstallez la version complète. Le coop est désactivé.");
-    this.Text("Tandem-Said-ExpansionDisabled", "Phantom Liberty est possédé mais pas installé ou pas activé dans ce jeu. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et atouts de la Relique qu'un V apporte n'existent qu'avec). Installez-le et activez-le. Le coop est désactivé.");
-    this.Text("Tandem-Said-ExpansionMissing", "Ce jeu n'a pas l'extension Phantom Liberty. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et atouts de la Relique qu'un V apporte n'existent qu'avec). Le coop est désactivé.");
+    this.Text("Tandem-Said-ExpansionDisabled", "Phantom Liberty est possédé mais pas installé ou pas activé dans ce jeu. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et avantages de la Relic qu'un V apporte n'existent qu'avec). Installez-le et activez-le. Le coop est désactivé.");
+    this.Text("Tandem-Said-ExpansionMissing", "Ce jeu n'a pas l'extension Phantom Liberty. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et avantages de la Relic qu'un V apporte n'existent qu'avec). Le coop est désactivé.");
     this.Text("Tandem-Reason-ListenPort", "impossible d'écouter sur le port UDP {1} (un autre programme, ou un autre jeu, l'utilise)");
     this.Text("Tandem-Reason-UnknownHost", "hôte inconnu : {1}");
     this.Text("Tandem-Reason-UnknownRelay", "relais inconnu : {1}");
@@ -1943,7 +1943,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Saves-Offer", "De retour dans votre monde. Votre V garde tout ce qu'il a gagné dans la partie de {1} : sauvegardez pour le garder pour de bon");
     this.Text("Tandem-Saves-OfferAlone", "De retour dans votre monde. Votre V garde tout ce qu'il a gagné en coop : sauvegardez pour le garder pour de bon");
     this.Text("Tandem-Saves-OfferHint", "Sauvegarder votre V");
-    this.Text("Tandem-Saves-GuestCharacter", "Votre V est sauvegardé : niveau, compétences, atouts, objets et argent. Le monde de l'hôte ne l'est pas : votre propre monde revient tel que vous l'avez laissé, avec ce V");
+    this.Text("Tandem-Saves-GuestCharacter", "Votre V est sauvegardé : niveau, compétences, avantages, objets et argent. Le monde de l'hôte ne l'est pas : votre propre monde revient tel que vous l'avez laissé, avec ce V");
     this.Text("Tandem-Saves-GuestFailed", "Coop : votre V n'a pas pu être sauvegardé (son relevé à côté de tandem.ini n'a pas pu être écrit)");
     this.Text("Tandem-Saves-GuestJoinSaving", "Coop : votre propre monde est encore en cours de sauvegarde avant la session : sauvegardez à nouveau dans un instant");
     this.Text("Tandem-Saves-GuestNoRejoin", "Coop : dans votre propre monde, votre V est sauvegardé quand vous quittez cette session (elle ne peut pas être rejointe d'elle-même)");
@@ -2003,7 +2003,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Settings-About-Notices", "Les notifications coop affichées : toutes, sans les nouvelles, ou seulement questions et problèmes");
     this.Text("Tandem-Settings-About-Markers", "Un marqueur pour chaque autre joueur sur l'ATH, la mini-carte et la carte");
     this.Text("Tandem-Settings-About-Nameplates", "Le nom au-dessus des autres joueurs : de près, à toute distance, ou aucun");
-    this.Text("Tandem-Settings-About-PartyHud", "La liste sous votre barre de santé : nom, santé et état de chaque partenaire lié");
+    this.Text("Tandem-Settings-About-PartyHud", "La liste sous votre jauge de santé : nom, santé et état de chaque partenaire lié");
     this.Text("Tandem-Settings-Campaign", "Vos amis entrent");
     this.Text("Tandem-Settings-Campaign-Open", "librement");
     this.Text("Tandem-Settings-Campaign-Invite", "avec un nouveau code");

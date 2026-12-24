@@ -120,6 +120,14 @@ or a choice's `LocKey`), message by message.
 - **French for a player**: worded so that nothing agrees with them ("{1} est
   de nouveau debout", "{1} a quitté le NCART"), never "(e)": a V's body is
   known (`Body`), the person playing it is not.
+- **The game's own French for its own things** (2.51's localisation, base
+  and Phantom Liberty, read 2026-12-24): cyberware "matériel
+  cybernétique", its capacity "cyber-capacité", perks "avantages", the
+  Relic "la Relic", quickhack "piratage rapide", health bar "jauge de
+  santé", weak spot "point faible", street cred "réputation", ripperdoc
+  "charcudoc", braindance "danse sensorielle", gig "contrat"; optics
+  "optiques", eddies, netrunner and scanner as in English. "Revive" is
+  "Ranimer" once in the game: ours says "réanimer" everywhere.
 - More languages: one package each, the lint keeps them complete.
 - Not yet checked in game: that Codeware's merge reaches the main menu
   (else the English fallback shows there in every language), and the French
@@ -376,8 +384,8 @@ mods by category), a startup warning, the core feature sentences that
 | `Said-ModOld` | {1} is too old: tandem needs {2} or newer. Co-op is off. | {1} est trop ancien : tandem a besoin de la version {2} ou plus récente. Le coop est désactivé. | Text.reds |
 | `Said-ScriptsMissing` | tandem's scripts are missing (r6/scripts/tandem): install the whole release again. Co-op is off. | Les scripts de tandem sont absents (r6/scripts/tandem) : réinstallez la version complète. Le coop est désactivé. | Text.reds |
 | `Said-TweaksMissing` | tandem's tweaks are missing (r6/tweaks/tandem): install the whole release again. Co-op is off. | Les tweaks de tandem sont absents (r6/tweaks/tandem) : réinstallez la version complète. Le coop est désactivé. | Text.reds |
-| `Said-ExpansionDisabled` | Phantom Liberty is owned but not installed or not enabled in this game. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Install and enable it. Co-op is off. | Phantom Liberty est possédé mais pas installé ou pas activé dans ce jeu. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et atouts de la Relique qu'un V apporte n'existent qu'avec). Installez-le et activez-le. Le coop est désactivé. | Text.reds |
-| `Said-ExpansionMissing` | This game does not have the Phantom Liberty expansion. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Co-op is off. | Ce jeu n'a pas l'extension Phantom Liberty. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et atouts de la Relique qu'un V apporte n'existent qu'avec). Le coop est désactivé. | Text.reds |
+| `Said-ExpansionDisabled` | Phantom Liberty is owned but not installed or not enabled in this game. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Install and enable it. Co-op is off. | Phantom Liberty est possédé mais pas installé ou pas activé dans ce jeu. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et avantages de la Relic qu'un V apporte n'existent qu'avec). Installez-le et activez-le. Le coop est désactivé. | Text.reds |
+| `Said-ExpansionMissing` | This game does not have the Phantom Liberty expansion. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Co-op is off. | Ce jeu n'a pas l'extension Phantom Liberty. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et avantages de la Relic qu'un V apporte n'existent qu'avec). Le coop est désactivé. | Text.reds |
 | `Reason-ListenPort` | could not listen on UDP port {1} (another program, or another game, has it) | impossible d'écouter sur le port UDP {1} (un autre programme, ou un autre jeu, l'utilise) | Text.reds |
 | `Reason-UnknownHost` | unknown host {1} | hôte inconnu : {1} | Text.reds |
 | `Reason-UnknownRelay` | unknown relay {1} | relais inconnu : {1} | Text.reds |
