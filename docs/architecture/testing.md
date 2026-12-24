@@ -613,7 +613,7 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   `no turret within 60 m`, `interact look: nothing there`), `wording` (an expect timed out, and a line beginning as
   its pattern does, its text up to the first regex sign, 8 characters at
   least, is there: reworded, or other values), `missing` (no such line at
-  all), `unexpected` (a `reject`), `command` (a `cmd` not taken), `other`.
+  all), `unexpected` (a `reject`), `command` (a `cmd` not taken), `misses` (`TANDEM_GO_ON`), `other`.
 
 **Where the minutes go.** Every run ends with `time: before, reset, start,
 join, staging, test, end` in seconds (`tools/scenario.sh`, `in_phase`;
@@ -629,6 +629,30 @@ helps:
   chest, within 3 degrees): a failure before it is `STAGING FAILED` (not passed, and told from
   the test's; a start, a reset or a join that fails is always `FAILED`: our
   mod does those), and its seconds are not the test's.
+- `happened N WHAT` in a scenario: the occasion it judges came, N times ("4
+  nodes that differed", "17 shots fired at it"). The PASS line and the
+  sweep's `results.txt` repeat it; 0, or a count never reached, is no verdict
+  (`STAGING FAILED`), never a pass; after a miss it is a failure all the
+  same. Count the occasion, never the effect: 0 "nodes switched" would call a
+  fault of the mod the staging's, so the effect has an `expect` of its own
+  (no occasion: no verdict; an occasion without the effect: a failure). A
+  pass without one
+  says "its subject is not counted". (2026-12-24: one passed on 0 switched,
+  one on a blocked view.) `task scenarios:check` warns about a scenario
+  without it; `tools/scenarios-happened.known` holds the older ones and only
+  shrinks.
+- `TANDEM_GO_ON=1` for a run in game: a check that does not hold is a `MISS`,
+  written down with both games' logs and pictures (`miss-N*` in the
+  evidence), and the scenario goes on; it fails at its end with the list
+  (`misses.txt`, its `FAIL:` line, the last line, the sweep's class
+  `misses`). `soft CHECK…` in a scenario does so for one check in every run.
+  Still a stop: the staging's checks, one without which the rest means
+  nothing (`hard_miss` in `tools/scenario.sh`: no session, no body), a game
+  that takes no command, a scenario's own `fail`, the ninth miss. (Round 1,
+  2026-12-24: five of eight stops were a wrong expectation.) Read the list
+  from its first miss: one takes some seconds (the pictures, the question
+  whether the game lives), which can cost the next short wait. Not for a
+  check inside `$( … )`: its `MISS` line would go into the variable.
 - `at` and `pat` make a teleport that did not hold again, twice at most (the
   ground not streamed in yet); the same landing twice is a bad spot and
   fails at once, and one the landing guard gave up on (`landing lost`) is
@@ -640,8 +664,9 @@ helps:
   anything not done there is done as before in `partner_join`.
 - `tests/tools_scenario.sh` runs these steps on folders that answer as
   games do: CI's job "harness (stand-in games)", when `tools/` or it
-  changed. On a machine with real games beside it, it runs in a process
-  namespace of its own (`unshare`) or refuses to.
+  changed. Only there: elsewhere it refuses before it starts anything (exit
+  78), unless `TANDEM_HARNESS_TEST_BESIDE_GAMES=1` is set on purpose, on a
+  machine none of our games is played from.
 
 **Traps** (`tools/scenarios-traps.py`, in `task scenarios:check` and CI):
 what shellcheck does not see and a run on the game machine paid for.

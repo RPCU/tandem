@@ -152,6 +152,12 @@
 # A run that failed before its test says "  STAGING FAILED (N s)" instead of
 # "  FAILED (N s)" (`run` status 4): not passed all the same.
 #
+# TANDEM_GO_ON=1: a check of the test that does not hold (expect, reject,
+# expect_value…) is written down as "MISS n", with both games' logs and
+# pictures (miss-n*), and the scenario goes on; it fails at its end with all
+# of them ("FAIL: n check(s) did not hold, the rest ran: …"). `soft CHECK…` in
+# a scenario does so for one check in every run. What stays a stop: miss.
+#
 # TANDEM_INSTANCE=NAME runs them on instance NAME of tools/instance.sh
 # (tools/game.sh): its folder and port, the mock players' logs in
 # .cache/instances/NAME/, evidence in .cache/scenarios/NAME-TIME-on-NAME/. A
@@ -212,7 +218,7 @@ remote_exec() { exec ssh "${ssh_mux[@]}" "$host" "$@"; }
 # This game's mock players: tools/peers.sh. Scenarios stop them with
 # pkill -x tandem-peer (or -f a pattern): only those this harness started for
 # this game, by process id, with pkill's exit status.
-# shellcheck source=tools/peers.sh
+# shellcheck source=tools/peers.sh disable=SC1091 # (checked by itself)
 source tools/peers.sh
 pkill() {
   local pids
@@ -389,11 +395,19 @@ staged() {
 # in a scenario that says it. Never a start's, a reset's or a join's: our mod
 # does those too, and one that fails now and then must be seen (a sweep runs
 # a staging failure once more).
+# (Said in the file it sources too: seat-exit-one-reseat's "not decided" was
+# a failure, 2026-12-24.)
+says_staged() {
+  local from
+  grep -qE '^ *staged *(#.*)?$' "$1" && return 0
+  from=$(sed -nE 's/^[[:space:]]*(source|\.) (tools\/scenarios\/[^ ]+).*/\2/p' "$1" | head -1)
+  [ -n "$from" ] && [ -f "$from" ] && says_staged "$from"
+}
 in_staging() {
   [ -z "$phase_test" ] || return 1
   case $phase_now in
   staging) true ;;
-  test) grep -q '^ *staged$' "${scenario_file:-/dev/null}" ;;
+  test) says_staged "${scenario_file:-/dev/null}" ;;
   *) false ;;
   esac
 }
@@ -422,10 +436,83 @@ keep_dead() {
   echo "$at" >>"$out/crash-evidence.txt"
   cp "$at/bt.txt" "$out/$3bt.txt" 2>/dev/null || true
 }
+# miss MESSAGE [PATTERN]: a check that did not hold. It ends the scenario, as
+# fail does, unless the run goes on (TANDEM_GO_ON=1, or `soft CHECK…` for one
+# check): then the miss is written down, both games' logs and pictures kept,
+# and the scenario fails at its end with the list of all of them. (Round 1,
+# 2026-12-24: five of eight stops were a wrong expectation, and hid what came
+# after.) Hard all the same: a miss of the staging, one without which the
+# rest means nothing (no session, no body), a game that takes no command,
+# and the ninth.
+# happened N WHAT: the occasion the scenario judges came, N times ("4 nodes
+# that differed", "17 shots fired at it"), said in its result and the
+# sweep's. None is no verdict, never a pass: a run passed on 0 switched,
+# another on a blocked view (2026-12-24). The occasion, never the effect:
+# whether our mod switched them is an expect of its own, and a failure; 0
+# "nodes switched" here would call that fault the staging's.
+no_verdict=''
+happened() {
+  [[ ${1:-} =~ ^[0-9]+$ ]] && [ -n "${2:-}" ] || fail "happened N WHAT: got '${1:-}' '${2:-}'"
+  if [ "$1" = 0 ]; then
+    no_verdict=1
+    fail "no verdict, nothing happened to judge: 0 $2"
+  fi
+  mkdir -p "$out"
+  echo "$1 $2" >>"$out/happened.txt"
+  echo "  HAPPENED: $1 $2"
+}
+happened_said() { [ ! -s "$out/happened.txt" ] || paste -sd';' "$out/happened.txt" | sed 's/;/; /g'; }
+# (`happened` in the scenario's file or the one it sources.)
+says_happened() {
+  local from
+  grep -qE '^ *happened ' "$1" && return 0
+  from=$(sed -nE 's/^[[:space:]]*(source|\.) (tools\/scenarios\/[^ ]+).*/\2/p' "$1" | head -1)
+  [ -n "$from" ] && [ -f "$from" ] && says_happened "$from"
+}
+go_on=${TANDEM_GO_ON:-0}
+hard_miss='joined|in the session|hosting|world loaded|playing|controller (attached|handed)'
+soft() {
+  local go_on=1
+  "$@"
+}
+missed() { if [ -s "$out/misses.txt" ]; then wc -l <"$out/misses.txt"; else echo 0; fi; }
+miss() {
+  local n
+  if [ "$go_on" != 1 ] || in_staging || [ "$phase_now" != test ] || has -E "$hard_miss" <<<"${2:-}"; then
+    fail "$1"
+  fi
+  if $game crash-evidence </dev/null >/dev/null 2>&1; then fail "$1"; fi
+  if [ -n "${partnered:-}" ] && pgame crash-evidence </dev/null >/dev/null 2>&1; then fail "$1"; fi
+  mkdir -p "$out"
+  n=$(($(missed) + 1))
+  tr '\n\t' '  ' <<<"$1" | cut -c1-240 >>"$out/misses.txt"
+  echo "  MISS $n: $1"
+  since >"$out/miss-$n.log" 2>/dev/null || true
+  $game shot "miss-$n" >/dev/null 2>&1 && cp "$cache/shots/miss-$n.png" "$out/" || true
+  if [ -n "${partnered:-}" ]; then
+    psince >"$out/miss-$n-partner.log" 2>/dev/null || true
+    n=$(pgame shot "miss-$n-partner" 2>/dev/null) && cp "$n" "$out/" || true
+  fi
+  [ "$(missed)" -lt 9 ] || fail 'the ninth check that did not hold: stopped here'
+}
+# misses_end: the scenario ran to its end; it passes only without a miss.
+misses_end() {
+  local n
+  n=$(missed)
+  [ "$n" -gt 0 ] || return 0
+  fail "$n check(s) did not hold, the rest ran: $(paste -sd'|' "$out/misses.txt" | sed 's/|/ | /g')"
+}
 fail() {
   local _staging=''
   ! in_staging || _staging=1
-  echo "  FAIL: $1"
+  # (Not when a check missed before: a miss outweighs a missing count.)
+  [ -z "$no_verdict" ] || [ "$(missed)" -gt 0 ] || _staging=1
+  # (What missed before a hard stop, in its line: the sweep reads that.)
+  if [ "$(missed)" -gt 0 ] && [[ $1 != *'did not hold'* ]]; then
+    echo "  FAIL: $1 (and $(missed) check(s) before it did not hold: $(paste -sd'|' "$out/misses.txt" | sed 's/|/ | /g' | cut -c1-400))"
+  else
+    echo "  FAIL: $1"
+  fi
   mkdir -p "$out"
   synced >/dev/null 2>&1 || true
   [ -z "${partnered:-}" ] || psynced >/dev/null 2>&1 || true
@@ -792,7 +879,7 @@ at_most() {
   if [ "$count" -le "$1" ]; then
     echo "  ok, $count (at most $1): $2"
   else
-    fail "$count lines (more than $1): $2"
+    miss "$count lines (more than $1): $2"
   fi
 }
 played=0
@@ -1561,7 +1648,7 @@ expect() {
     fi
     nap "$dir/$mark_file"
   done
-  fail "no '$pattern' in the game log within $timeout s"
+  miss "no '$pattern' in the game log within $timeout s" "$pattern"
 }
 # expect_from FILE LINE REGEX [SECS]: as expect, in the game log since an
 # earlier mark (its mark_file and mark_line then): a line said as our V
@@ -1579,7 +1666,7 @@ expect_peer() {
     fi
     sleep 0.5
   done
-  fail "no '$pattern' in $log within $timeout s"
+  miss "no '$pattern' in $log within $timeout s" "$pattern"
 }
 expect_peer2() { expect_peer "$1" "${2:-30}" "$cache/peer2.log" 0; }
 # await_puppet [SECS]: the mock player's puppet in its last body. Its look
@@ -1615,7 +1702,7 @@ reject() {
     lines=$(awk '/elsewhere: a teleport/ { t = NR } /watchdog: game thread silent/ && t && NR - t <= 40 { next } { print }' <<<"$lines")
   fi
   if grep -qE "$pattern" <<<"$lines"; then
-    fail "unexpected: $(grep -E "$pattern" <<<"$lines" | head -1 | cut -c1-160)"
+    miss "unexpected: $(grep -E "$pattern" <<<"$lines" | head -1 | cut -c1-160)"
   else
     echo "  ok, none: $1"
   fi
@@ -1623,7 +1710,7 @@ reject() {
 reject_peer() {
   local from=${2:-$peer_mark}
   if tail -n +$((from + 1)) "$peer_log" 2>/dev/null | has -E "$1"; then
-    fail "unexpected (peer): $(tail -n +$((from + 1)) "$peer_log" | grep -E "$1" | head -1 | cut -c1-160)"
+    miss "unexpected (peer): $(tail -n +$((from + 1)) "$peer_log" | grep -E "$1" | head -1 | cut -c1-160)"
   else
     echo "  ok, none (peer): $1"
   fi
@@ -1656,24 +1743,36 @@ query() {
 # came were equal.
 expect_value() {
   local ok=0
-  case $2 in = | !=) [ -n "$1" ] || fail "nothing to compare: an empty value, expected $2 '$3'" ;; esac
+  case $2 in = | !=) [ -n "$1" ] || {
+    miss "nothing to compare: an empty value, expected $2 '$3'"
+    return 0
+  } ;; esac
   case $2 in
   =) if [ "$1" = "$3" ]; then ok=1; fi ;;
   !=) if [ "$1" != "$3" ]; then ok=1; fi ;;
   '~') if grep -qE -- "$3" <<<"$1"; then ok=1; fi ;;
   '<' | '<=' | '>' | '>=')
-    if ! numeric "$1" || ! numeric "$3"; then fail "not numbers: '$1' $2 '$3'"; fi
+    if ! numeric "$1" || ! numeric "$3"; then
+      miss "not numbers: '$1' $2 '$3'"
+      return 0
+    fi
     if awk -v a="$1" -v b="$3" "BEGIN { exit !(a + 0 $2 b + 0) }"; then ok=1; fi
     ;;
   *) fail "expect_value: no operator '$2'" ;;
   esac
-  [ "$ok" = 1 ] || fail "value '$1', expected $2 '$3'"
+  [ "$ok" = 1 ] || {
+    miss "value '$1', expected $2 '$3'"
+    return 0
+  }
   echo "  ok: '$1' $2 '$3'"
 }
 # expect_changed BEFORE AFTER HOW: two answers of one query, as numbers;
 # HOW: down, up, same, changed, or N / +N / -N (AFTER - BEFORE, exactly).
 expect_changed() {
-  if ! numeric "$1" || ! numeric "$2"; then fail "not numbers: '$1' -> '$2'"; fi
+  if ! numeric "$1" || ! numeric "$2"; then
+    miss "not numbers: '$1' -> '$2'"
+    return 0
+  fi
   case $3 in
   down | up | same | changed | [+-][0-9]* | [0-9]*) ;;
   *) fail "expect_changed: no such change '$3'" ;;
@@ -1685,7 +1784,10 @@ expect_changed() {
     if (how == "same") exit !(d == 0)
     if (how == "changed") exit !(d != 0)
     exit !(d - how < 0.005 && how - d < 0.005)
-  }' || fail "'$1' -> '$2' is not $3"
+  }' || {
+    miss "'$1' -> '$2' is not $3"
+    return 0
+  }
   echo "  ok: '$1' -> '$2' ($3)"
 }
 numeric() { [[ $1 =~ ^-?[0-9]+(\.[0-9]+)?$ ]]; }
@@ -1792,7 +1894,7 @@ report_until() {
     done
     ((SECONDS - start < secs)) || break
   done
-  fail "no '$pattern' in $where within $secs s (asked again: $*)"
+  miss "no '$pattern' in $where within $secs s (asked again: $*)" "$pattern"
 }
 await_report() { report_until ours "$@"; }
 await_preport() { report_until partner "$@"; }
@@ -2168,7 +2270,7 @@ expect_partner() {
     fi
     nap "$pdir/$pmark_file"
   done
-  fail "no '$pattern' in the partner's log within $timeout s"
+  miss "no '$pattern' in the partner's log within $timeout s" "$pattern"
 }
 # expect_partner_from FILE LINE REGEX [SECS]: as expect_partner, in the
 # partner's log since an earlier mark (its pmark_file and pmark_line then).
@@ -2223,7 +2325,8 @@ reject_partner() {
   psynced
   lines=$(psince)
   if grep -qE "$1" <<<"$lines"; then
-    fail "unexpected (partner): $(grep -E "$1" <<<"$lines" | head -1 | cut -c1-160)"
+    miss "unexpected (partner): $(grep -E "$1" <<<"$lines" | head -1 | cut -c1-160)"
+    return 0
   fi
   echo "  ok, none (partner): $1"
 }
@@ -2280,7 +2383,7 @@ car_apart() {
   note "car_apart $label: player $3's car here $here, on the partner's game $there: $gap m apart (limit $limit)"
   [ "$gap" != none ] || fail "car_apart $label: player $3's car is not on both games ($here / $there)"
   awk -v g="$gap" -v l="$limit" 'BEGIN { exit !(g <= l) }' ||
-    fail "car_apart $label: player $3's car stands $gap m apart on the two games (limit $limit m)"
+    miss "car_apart $label: player $3's car stands $gap m apart on the two games (limit $limit m)"
 }
 # world_fact VAR NAME [partner]: one fact of the host's world's catalogue as
 # that game has it now (story.md, "The host's world": `story world fact`).
@@ -3268,7 +3371,7 @@ run() {
   }
   out=.cache/scenarios/$name-$(date +%H%M%S)$suffix
   echo "== $name: $(sed -n 's/^# //p;q' "$file")"
-  local start=$SECONDS
+  local start=$SECONDS said
   golden_tmp=$cache/golden/$name
   if [ "${TANDEM_GOLDEN:-0}" != 0 ]; then
     rm -rf "$golden_tmp" && mkdir -p "$golden_tmp"
@@ -3334,6 +3437,11 @@ run() {
     partner_checks
     # The session ends here: the guest's story back as it was.
     leave_checks
+    misses_end
+    if says_happened "$file" && [ -z "$(happened_said)" ]; then
+      no_verdict=1
+      fail 'no verdict: the scenario ended without its count of what happened'
+    fi
   )
   status=$?
   set -e
@@ -3355,7 +3463,8 @@ run() {
       $game fetch-golden "$golden_tmp" "$golden_tmp/.before" | sed 's/^/  /' || true
       python3 tools/golden.py keep "$name" "$golden_tmp" | sed 's/^/  /' || true
     fi
-    echo "  PASS ($((SECONDS - start)) s)"
+    said=$(happened_said)
+    echo "  PASS ($((SECONDS - start)) s): ${said:-its subject is not counted (happened N WHAT)}"
     spent "$name" PASS
     [ -z "$runs_from" ] || runs_keep "$name" pass "$runs_from" || true
     return 0
@@ -3366,7 +3475,7 @@ run() {
     [ -z "$runs_from" ] || runs_keep "$name" fail "$runs_from" || true
     return 4
   fi
-  echo "  FAILED ($((SECONDS - start)) s)"
+  echo "  FAILED ($((SECONDS - start)) s)$([ "$(missed)" = 0 ] || echo ", $(missed) check(s) did not hold: $out/misses.txt")"
   spent "$name" FAIL
   [ -z "$runs_from" ] || runs_keep "$name" fail "$runs_from" || true
   [ "$status" = 3 ] && return 3
