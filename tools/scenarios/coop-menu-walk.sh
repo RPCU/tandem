@@ -70,7 +70,14 @@ mark
 cmd exit menu anyway
 expect 'exit: to the main menu' 15
 expect 'campaign: reading the metadata of [0-9]+ save' 30
+# The first menu is under the loading screen, and 2.51 closes it for its title
+# screen 3 to 5 s after: nothing of it is a player's to see. The one a Space
+# opens after the title screen is.
+expect 'coop: main menu closed' 20
+mark
 menu_up
+expect 'campaign: reading the metadata of [0-9]+ save' 30
+pause 3 # settle: the menu drawn after the title screen, its saves read
 walk main coop
 walk main host
 walk main join
