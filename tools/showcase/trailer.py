@@ -414,6 +414,7 @@ REEL_CAPTION_Y = 255
 REEL_PANEL_Y = 420
 REEL_HALF = 552
 REEL_SEAM = 8
+REEL_TAG_TIME = 2.0  # the name, small, at the top of the safe area for the first seconds
 
 
 def edit(shots, settings, total, clips, stand_ins, out):
@@ -535,8 +536,10 @@ def edit(shots, settings, total, clips, stand_ins, out):
         # Top centre, inside the title safe area: the game's HUD keeps the
         # corners, its subtitles the bottom centre. 58 px: readable on a phone.
         y = H - 230 if shot.low else 110
+        # On a dark band (readable over a lit sign), as in the reel.
         return (chain + f",drawtext=fontfile='{caption_font}':text='{esc(shot.caption)}':x=(w-tw)/2:y={y}:fontsize=58:fontcolor=white"
-                f":alpha='{alpha}':shadowcolor=black@0.7:shadowx=3:shadowy=3:enable='between(t,{a},{b})'"
+                f":alpha='{alpha}':shadowcolor=black@0.7:shadowx=3:shadowy=3:box=1:boxcolor=black@0.45:boxborderw=16"
+                f":enable='between(t,{a},{b})'"
                 f",drawbox=x=(iw-120)/2:y={y + 80}:w=120:h=6:color={ACCENT}@0.95:t=fill:enable='between(t,{a + 0.1},{b})'")
 
     reel = settings["format"] == "reel"
@@ -564,6 +567,10 @@ def edit(shots, settings, total, clips, stand_ins, out):
         # low (a full-screen shot whose top matters, a menu's header): the
         # same band, just over the bottom the app covers.
         band = (REEL_CAPTION_Y, REEL_PANEL_Y)
+        if shot.start < REEL_TAG_TIME:
+            # Under the name shown at the start (REEL_TAG_TIME).
+            band = (REEL_CAPTION_Y + 58, REEL_PANEL_Y)
+            size = min(size, 50)
         if shot.low and shot.full:
             band = (RH - 340 - (REEL_PANEL_Y - REEL_CAPTION_Y) - 20, RH - 340 - 20)
         top = band[0] + (band[1] - band[0] - len(lines) * size * 1.15) / 2
@@ -711,9 +718,9 @@ def edit(shots, settings, total, clips, stand_ins, out):
             for side, (clip, start) in enumerate(zip(shot.clips, shot.ins)):
                 v, a = pieces(add_input(source(clip)), start, shot, f"{tag}h{side}")
                 if stacked:
-                    # 1020 x 302: the totals line (y 127) to the items'
-                    # names (y 412), 1.77 times, a black margin each side.
-                    cw, ch = 1020, 302
+                    # 720 x 387, the reel's crop: the totals line to below
+                    # the items' names, whole; 1.39 times, a margin each side.
+                    cw, ch = 720, 387
                     x = max(0, min(W - cw, shot.frames[side]))
                     filters.append(f"{v}crop={cw}:{ch}:{x}:100,scale=-2:{half_h},pad={W}:{half_h}:(ow-iw)/2:0:black[{tag}c{side}]")
                 else:
@@ -759,7 +766,14 @@ def edit(shots, settings, total, clips, stand_ins, out):
         alabels.append(f"[{tag}a]")
 
     fade_in, fade_out = settings["fade_in"], settings["fade_out"]
-    filters.append("".join(vlabels) + f"concat=n={len(vlabels)}:v=1:a=0,format=yuv420p,"
+    # The reel says what it is from its first frame: the name, small, at
+    # the top of the safe area (the title card only comes at the end).
+    tag = ""
+    if reel:
+        tag = (f"drawtext=fontfile='{title_font}':text='tandem':x={REEL_MID}-tw/2:y={REEL_CAPTION_Y}:fontsize=52"
+               f":fontcolor=white:shadowcolor=black@0.8:shadowx=2:shadowy=2:box=1:boxcolor=black@0.45:boxborderw=10"
+               f":alpha='if(gt(t,{REEL_TAG_TIME - 0.3}),({REEL_TAG_TIME}-t)/0.3,1)':enable='lt(t,{REEL_TAG_TIME})',")
+    filters.append("".join(vlabels) + f"concat=n={len(vlabels)}:v=1:a=0,format=yuv420p,{tag}"
                    f"fade=in:st=0:d={fade_in},fade=out:st={total - fade_out:.3f}:d={fade_out}[video]")
     # The game's sound, shot by shot at its gain.
     gains = "+".join(f"{s.game}*between(t,{s.start:.3f},{s.start + s.length:.3f})" for s in shots)
