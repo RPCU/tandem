@@ -151,6 +151,12 @@ twin() {
   pause 1 # settle: its time stopped
 }
 
+# passes LINE: the car went over its spot, no slower there, and it took no hit.
+passes() {
+  awk '{ near = $4; for (i = 1; i < NF; i++) { if ($i == "m/s") into = $(i - 1); if ($i == "at" && $(i + 2) == "lowest,") low = $(i - 1); if ($i == "hit(s),") n = $(i - 1); if ($i == "health") h = $(i + 1) + 0 }
+    exit !(NF && near < 1.2 && into > 0.5 && low > into * 0.8 && n == 0 && h > 99) }' <<<"$1"
+}
+
 if [ -n "${absent_twin:-}" ]; then
   # Nobody else there: what ten rounds do.
   ganger
@@ -174,6 +180,30 @@ if [ -n "${absent_twin:-}" ]; then
   cmd absent clear
   cmd god off
   reject 'watchdog: game thread silent'
+  happened "$fired" "round(s) fired at one standing on the spot of one out of the way"
+  # Our V's car through one out of the way on its road, slowly, then faster:
+  # neither stopped nor slowed, no hit, nobody frightened, no police (soft: it
+  # is the staging's word too).
+  take_car
+  query wanted_before wanted
+  for push in 0.35 1; do
+    mark
+    cmd absent ahead
+    expect 'visibility: test: one ahead, out of the way' 20
+    cat >"$out/past-$push.pilot" <<PILOT
+limit 40
+stick left 0 $push 6
+stick left 0 -1 2
+optional until speed < 1 timeout 10
+PILOT
+    $game pilot run "$out/past-$push.pilot" >"$out/past-$push.log" 2>&1 || note "the drive: $(tail -1 "$out/past-$push.log")"
+    past=$(since | grep -aoE 'car past it: .*' | tail -1)
+    note "through one out of the way, stick $push: ${past:-the car did not come past it}"
+    passes "$past" || soft miss "stick $push: the car did not go through one out of the way as through nothing: ${past:-not past it}"
+    cmd absent clear
+  done
+  query wanted_after wanted
+  note "wanted: $wanted_before before, $wanted_after after"
   [ -z "$bad" ] || fail "${bad#; }"
   return 0
 fi
@@ -274,6 +304,7 @@ note "deleted out of the way: world $alive"
 ganger
 absent on
 pause 2 # settle: the switches taken
+happened 1 "armed NPC out of the way looked at, shot at, walked through, shown again, deleted"
 mark
 cmd coop leave
 expect 'visibility: the session is over, 1 npc\(s\) out of the way are back' 20

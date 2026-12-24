@@ -1641,6 +1641,12 @@ public class TandemNpcs {
     return lendable;
   }
 
+  // One held back that a scene of ours has taken since (PuppetVisibility.reds
+  // TakenByScene): lendable from now on, when it may be.
+  public func HeldInScene(npc: ref<ScriptedPuppet>) -> Bool {
+    return this.NoteLendable(npc);
+  }
+
   // One our scene holds near our V: lent (LendNear), or lent at once
   // without being held back first (Suppress: `held` false, its brain, its
   // reactions and its body as they were).

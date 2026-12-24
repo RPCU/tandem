@@ -189,6 +189,29 @@ public class TandemVmTestLedger {
     TandemVmSetInt("a hiding", 0);
   }
 
+  // One held back with its time stopped that a scene of ours takes: its time
+  // runs, for good, wherever its scene walks it; it is unseen still.
+  public static func TestASceneTakesOneHeldBack() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("a hiding", 1);
+    let system = VmTandemSystem.Register();
+    let visibility = system.Visibility();
+    visibility.Start(GetGameInstance());
+    let body = TandemVmTestLedger.Ganger(9961ul, 60.0);
+    TandemVisibility.Absent(GetGameInstance(), body, true);
+    visibility.VmTestAgain(1.0);
+    TandemVmEqualInt(TandemVmGetInt("frozen:9961"), 1, "its time stopped");
+    TandemVmSet("scenes", new VmScenes());
+    visibility.VmTestAgain(3.0);
+    TandemVmEqualInt(TandemVmGetInt("frozen:9961"), 0, "the scene's: its time runs");
+    visibility.VmTestAgain(5.0);
+    TandemVmEqualInt(TandemVmGetInt("frozen:9961"), 0, "and is not stopped again");
+    TandemVmAssert(visibility.IsAbsent(body), "unseen still");
+    TandemVmSet("scenes", null);
+    TandemVmSetInt("a hiding", 0);
+    TandemVmAssert(IsDefined(npcs), "set up");
+  }
+
   // One that sinks with its collision off is put back where it stood first,
   // asked again or not.
   public static func TestOneThatSinksIsPutBack() -> Void {
@@ -288,6 +311,11 @@ private static func Freeze(npc: ref<NPCPuppet>) -> Void {
 }
 
 @wrapMethod(TandemVisibility)
+private static func IsFrozen(npc: ref<NPCPuppet>) -> Bool {
+  return TandemVmGetInt(s"frozen:\(EntityID.GetHash(npc.GetEntityID()))") == 1;
+}
+
+@wrapMethod(TandemVisibility)
 private static func Thaw(npc: ref<NPCPuppet>) -> Void {
   TandemVmSetInt(s"frozen:\(EntityID.GetHash(npc.GetEntityID()))", 0);
 }
@@ -320,6 +348,13 @@ public func VmTestAbsentCount() -> Int32 {
 @wrapMethod(TandemProxies)
 public static func Pacify(npc: ref<ScriptedPuppet>) -> String {
   return TandemVmGetInt("a hiding") == 0 ? wrappedMethod(npc) : "";
+}
+
+// Every entity in a scene.
+public class VmScenes extends SceneSystemInterface {
+  public func IsEntityInScene(entityId: EntityID) -> Bool {
+    return true;
+  }
 }
 
 public abstract class VmLedgerTeleports {
