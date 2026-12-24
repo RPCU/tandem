@@ -15,7 +15,7 @@ await_pvalue pdriver '~' ' seat_front_left ' 30 mounted player 1
 pmark
 mark
 pcmd vehicle ride
-expect_partner 'seat hacks: our V rides with player 1: the scanner slows no time' 10
+expect_partner 'seat hacks: our V rides with player 1: the ride is no target' 10
 pause 2 # settle: the seat's entry animation ends (no line says it)
 await_pvalue pworld = running 15 world
 pgame pilot run tools/pilot/routines/seat-hack-camera.pilot >"$out/pilot-camera.log" 2>&1 &
@@ -23,7 +23,7 @@ hacker=$!
 pause 3 # settle: the panel is up before the screenshots
 shotpair pair-seat-hacks-camera
 wait "$hacker" || fail "the partner's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-camera.log" | tail -2 | tr '\n' ' ')"
-expect_partner 'test query: scan = scanner on, target SurveillanceCamera [0-9]+ [0-9.]+ m, panel open, slowed false, rides true' 5
+expect_partner 'test query: scan = scanner on, target SurveillanceCamera [0-9]+ [0-9.]+ m, panel open, slowed true, rides true' 5
 expect_partner 'devices: [0-9a-f]+ [A-Za-z]+ changed here .*: asked of the host' 30
 expect 'devices: player [0-9]+ operated [0-9a-f]+' 10
 pquery pseat_now mounted player 1

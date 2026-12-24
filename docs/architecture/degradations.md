@@ -251,7 +251,7 @@ names of `engine-access.md`.
 | `carried by placement` | degraded | fallback | `Spectate.reds` (the copy has no free trunk body slot: an AV, a bike, the Basilisk, most cars; or our mount did not hold) | our V placed at the car's seat slot four times a second |
 | `revive ended by hand` | degraded | fallback | `Revive.reds` `CheckUp` | the death effects ended by hand |
 | `race watched` | degraded | fallback | `Races.reds` `Place` | not in the race car in time: we watch |
-| `v slowed as entity` | degraded | fallback | `Time.reds` `SlowSelf` | our V slowed as an entity |
+| `v slowed as entity` | degraded | fallback | `Time.reds` `SlowV` | our V slowed as an entity |
 | `radio not matched` | degraded | fallback | `Radio.reds` | a car's radio stays on another station |
 | `radio song unmatched` | degraded | fallback | `Radio.reds` `FollowPoint`, `Drive` (with a passenger: our song's point unread after 40 looks, 10 s, `RadioSongWhy` says why: the radio's songs not known yet, a song none of them, Wwise holding no point), `FollowSong` (the driver's song key names no song here, or more than one: `RadioSongName` says which) | a car's song plays from another point than its driver's |
 | `device not matched` | degraded | fallback | `Devices.reds` `Look` | a device stays as ours has it |

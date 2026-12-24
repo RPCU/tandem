@@ -6222,6 +6222,9 @@ int main(int argc, char **argv) {
   constexpr std::uint64_t kTrain = 0x4E43415254ULL; // "NCART"
   enum class PauseStep { Waiting, Paused, Done } pauseStep = PauseStep::Waiting;
   PauseStep sandevistanStep = PauseStep::Waiting;
+  std::chrono::steady_clock::time_point timeBeatAt{};
+  std::uint8_t timeBeat{};
+  std::map<tandem::proto::PlayerId, tandem::proto::TimeEffect> timeSaid; // the others', logged
   // Fast travel together: done yet, our offers so far, where we last stood.
   bool travelled = false, offeredRegroup = false;
   std::uint32_t offers = 0;
@@ -7254,8 +7257,12 @@ int main(int argc, char **argv) {
                                : std::string("got out"),
                   e.seat.seat);
             } else if constexpr (std::is_same_v<E, tandem::events::RemoteTimeEffect>) {
-              Log("player {}: time abilities {:#x} (world speed {:.2f})", e.effect.player,
-                  e.effect.abilities, e.effect.scale);
+              // (Not each time it says that it goes on.)
+              auto &had = timeSaid[e.effect.player];
+              if (had.abilities != e.effect.abilities || had.scale != e.effect.scale)
+                Log("player {}: time abilities {:#x} (world speed {:.2f})", e.effect.player,
+                    e.effect.abilities, e.effect.scale);
+              had = e.effect;
             } else if constexpr (std::is_same_v<E, tandem::events::RemoteElsewhere>) {
               const auto &away = e.state;
               if (away.place == tandem::proto::Place::City)
@@ -8805,6 +8812,14 @@ int main(int argc, char **argv) {
         sandevistanStep = PauseStep::Paused;
         Log("{} on: world speed {:.2f} around us for {} s", ability, options.sandevistanScale,
             options.sandevistanForSeconds);
+        timeBeatAt = now + 2s;
+      } else if (sandevistanStep == PauseStep::Paused && now >= timeBeatAt &&
+                 now < at + std::chrono::seconds(options.sandevistanForSeconds)) {
+        // It goes on, said every 2 s as a game does (TimeEffect::beat).
+        endpoint->SetLocalTimeEffect({.abilities = options.timeAbility,
+                                      .scale = options.sandevistanScale,
+                                      .beat = ++timeBeat});
+        timeBeatAt = now + 2s;
       } else if (sandevistanStep == PauseStep::Paused &&
                  now >= at + std::chrono::seconds(options.sandevistanForSeconds)) {
         endpoint->SetLocalTimeEffect({});

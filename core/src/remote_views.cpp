@@ -92,12 +92,4 @@ Say SayView(std::int32_t lastKind, std::int32_t lastEntry, std::int32_t entry,
     return Say::Hold;
   return lastKind != kRemoteKind || device != lastDevice ? Say::New : Say::Again;
 }
-
-float SelfFactor(float factor, bool still, bool remote) {
-  if (still)
-    factor = 1.0f;
-  if (factor < 0.999f && remote)
-    factor = 1.0f;
-  return factor;
-}
 } // namespace tandem::remote_views
