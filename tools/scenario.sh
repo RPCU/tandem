@@ -3370,6 +3370,7 @@ run() {
     return 2
   }
   out=.cache/scenarios/$name-$(date +%H%M%S)$suffix
+  mkdir -p "$out" # there before the scenario's first line (gone again when nothing is put in it)
   echo "== $name: $(sed -n 's/^# //p;q' "$file")"
   local start=$SECONDS said
   golden_tmp=$cache/golden/$name
@@ -3445,6 +3446,7 @@ run() {
   )
   status=$?
   set -e
+  rmdir "$out" 2>/dev/null || true
   # A scenario that spends its game ("# spends the game": what it changed
   # no test reset puts back, an applied co-op record's gains on V that the
   # session record of a later run reads as another V's): the next ensure
