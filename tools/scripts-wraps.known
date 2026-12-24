@@ -180,6 +180,7 @@ NewHudPhoneGameController.CallContact 81f20d2776b0 2.51
 NewHudPhoneGameController.ExecuteAction 9cb0ad4e6eff 2.51
 NewHudPhoneGameController.GetIncomingContact 8615db753882 2.51
 NewHudPhoneGameController.GotoSmsMessenger a701fc699259 2.51
+NewHudPhoneGameController.OnAction f01d8d837d71 ?
 NewHudPhoneGameController.RefreshSmsMessager d32077eb7002 2.51
 NewHudPhoneGameController.SelectOtherTab 509370981b84 2.51
 NewHudPhoneGameController.SetScreenType 16e14662e55b 2.51

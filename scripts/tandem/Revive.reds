@@ -75,6 +75,8 @@ public class TandemRevive {
   private let m_revivedAt: Float;
   // Down: what our V sees was logged (WhileDown, 1 s in).
   private let m_viewSaid: Bool;
+  // Getting up sooner by a held key (DownHold.reds).
+  private let m_downHold: ref<TandemDownHold>;
   // The state machine may resurrect V (a revive or a respawn), and the next
   // resurrection is ours (its health is ours to set).
   private let m_release: Bool;
@@ -251,6 +253,7 @@ public class TandemRevive {
     this.m_revivedAt = -1000.0;
     this.m_lossesSeen = TandemNative.SessionLosses();
     this.m_livesSeen = -1;
+    this.m_downHold = new TandemDownHold();
   }
 
   // Another V is up: ours goes down instead of dying.
@@ -267,6 +270,12 @@ public class TandemRevive {
 
   public func IsDown() -> Bool {
     return this.m_life != 0 || this.m_dying;
+  }
+
+  // Our V is down: the phone's key is not the phone's (DownHold.reds).
+  public static func HoldsPhone(game: GameInstance) -> Bool {
+    let revive = TandemRevive.Of(game);
+    return IsDefined(revive) && revive.IsDown();
   }
 
   // The revive prompt is up, or a revive is under way: the interaction key
@@ -842,6 +851,7 @@ public class TandemRevive {
       this.StopCount();
       return;
     }
+    this.HoldUp(left);
     // Another message is being read there ("You are down. NAME can revive
     // you" first): after it, and 1 s for it to fold away (the end of that
     // hides the bar, ours too).
@@ -860,6 +870,19 @@ public class TandemRevive {
     TandemDownBar.Say(this.m_game, TandemRevive.DownWords(named ? 1 : this.UpOthers(), named ? this.m_testNote : this.UpNames(), left, this.m_testNoteFrench));
   }
 
+  // The key held to get up sooner: the 120 s are over now (MaybeGiveUp has
+  // the rest, as when they run out).
+  private func HoldUp(left: Int32) -> Void {
+    let travel = TandemTravel.Of(this.m_game);
+    let taken = IsDefined(travel) && travel.KeyTaken();
+    let offered = TandemDownHoldRules.Offered(this.m_now - this.m_downAt, left, taken);
+    let label = this.UpOthers() == 1 ? TandemText.F("Revive-HoldUp", this.UpNames()) : TandemText.Get("Revive-HoldUpAny");
+    if this.m_downHold.Tick(GetPlayer(this.m_game), offered, label, this.m_now) {
+      TandemNative.Log(s"revive: the key held: up beside \(this.UpNames()) now, \(left) s sooner");
+      this.m_quietSince -= Cast<Float>(left);
+    }
+  }
+
   // One partner up is named; of several, nobody knows which: "a partner".
   public static func DownWords(up: Int32, name: String, left: Int32, french: Bool) -> String {
     return up == 1 ? TandemText.FF(french, "Revive-UpIn", name, s"\(left)") : TandemText.FF(french, "Revive-UpInAny", s"\(left)", "");
@@ -867,6 +890,9 @@ public class TandemRevive {
 
   // Up, dying, a revive begun or the session over: nothing left on screen.
   private func StopCount() -> Void {
+    if IsDefined(this.m_downHold) {
+      this.m_downHold.End();
+    }
     if this.m_downSaid != 0 {
       this.m_downSaid = 0;
       TandemDownBar.Clear(this.m_game);
