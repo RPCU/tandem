@@ -198,7 +198,10 @@ two are linked: the bits a guest's request (host) or the host's live word
 matched`). Its networks' breaches are forgotten with it
   (`Breaches::ForgetNetworks`; an NPC's stay: ids are never used again,
   and a guest's NPC still runs). A guest's load asks the whole record again
-  (`AskResync` with `kDomainDevices`: `DeviceSet`). Read offline, not
+  (`AskResync` with `kDomainDevices`: `DeviceSet`; asked within half a
+  cooldown of a digest's ask, it is owed and answered when that ends, as
+  the other domains: dropped until 0.4.1, and its record, equal to the
+  host's, asked for nothing again). Read offline, not
   run (`session-load-host`).
 - **Turned.** A camera or turret is friendly to every V (`BitFriendly`,
   `TandemDevices.Turned`, rule `devices::Turned`) when a player holds it,
@@ -931,8 +934,9 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
 
 ## Open
 
-- **Not run in game.** Every engine call in `Devices.reds` is read from the
-  2.50 scripts and compiles; the list to verify is §13.30, "To verify in game", of the research file.
+- **What has run in game**: `coverage.md`, the devices' rows. Every engine
+  call in `Devices.reds` is read from the 2.50 scripts; what no scenario
+  shows is listed in §13.30, "To verify in game", of the research file.
 - **Glass and breakable scenery, not run in game**: the list is §13.90,
   "To verify in game". Unknown until then: whether every pane notifies
   (`systemsToNotifyFlags` is per node), whether the impulse alone
@@ -942,15 +946,16 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
   save's breaks and the host's from before the session are not shared.
 - **A device's fire, not run in game**: the list is §13.90, "To verify in
   game". A turret of a guest apart from the host: its area's owner speaks
-  for it (`devices::TurretSpeaker`, scenario `turret-speaker`, not run).
+  for it (`devices::TurretSpeaker`, scenario `turret-speaker`, passed
+  2026-12-22).
 - **A camera or turret turned, a partner's hack marked: not run in game.**
   To verify: that `SetDeviceAttitude` on a copy turns its cone green and
   stops "intruder detected" for that game's V; that the per-agent attitude
   and `SetDetectionOverwrite` keep a puppet out of its senses; that the
   undo leaves it hostile again (its group, lights, preset); that the
   `Use` icon reads well in the hacker's colour on the minimap.
-- **A camera's watch** (built 2026-12-20, not run in game; scenario
-  `pair-devices-camera-watch`): a guest's copy of a camera that locks its V
+- **A camera's watch** (built 2026-12-20; scenario
+  `pair-devices-camera-watch`, passed 2026-12-22): a guest's copy of a camera that locks its V
   (`SensorDevice.OnTargetLocked`, queued) says `DeviceFire` `Seen` of it
   (`Lost` once it follows that V no more), as a turret's copy does; while
   it holds, the host's camera tells the host's security system where that

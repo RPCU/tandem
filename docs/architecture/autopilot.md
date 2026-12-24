@@ -96,7 +96,7 @@ driver's game for 116 to 280 ms on every ride (riderec-61 to 64).
 | `pad`                                               | the game's last input came from a pad (`PlayerLastUsedPad`)                                      |
 
 **The actions** (`pilot N ACTION ARGS`, answered by `ack=N`):
-`target nearest|hostile [RANGE] | proxy | view | none` (RANGE then a
+`target nearest|hostile [RANGE] | proxy | vehicle|camera [RANGE] | view | none` (RANGE then a
 character RECORD: that record only, a test's ganger), `target attacker
 [RANGE]` (the NPC whose melee hit last landed on V, in 10 s, else the
 nearest hostile, followed while `look target` holds the view: a block is
@@ -312,8 +312,8 @@ too), and `tandem-pilot` knows an instance by its folder
   standard library only) and plays the pad on a keyboard and a mouse
   (`pad.KeyDevice`): the left stick is W A S D, the right stick moves the
   pointer for as long as it is held, the triggers are the mouse buttons,
-  the buttons are keys (`--keys` changes any; LB and RB have none by
-  default). Keys are found by letter in that display's own keymap, so the
+  the buttons are keys (`--keys` changes any; LB is Tab, the scanner; RB
+  has none by default). Keys are found by letter in that display's own keymap, so the
   AZERTY layout does not matter. Nothing sent there reaches the desktop,
   Steam's Big Picture or another instance, whatever has the focus; the
   pilot refuses a game drawn on the desktop's own display

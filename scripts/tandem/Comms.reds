@@ -842,10 +842,31 @@ public class TandemComms {
     if !IsDefined(device) {
       return;
     }
+    this.SayPulse(entity, scan ? "our scan" : "ping quickhack");
+  }
+
+  // Our scanner's look at an NPC of a network our V did not know pulsed it
+  // from that NPC (ScriptedPuppet.OnScanningLookAtEvent). A proxy has no
+  // network, so the linked draw the pulse from its access point, a placed
+  // device each game has (loaded here or not).
+  public func NetworkScanned(entity: EntityID) -> Void {
+    let npc = GameInstance.FindEntityByID(this.m_game, entity) as ScriptedPuppet;
+    let ps = IsDefined(npc) ? npc.GetPuppetPS() : null;
+    let point = IsDefined(ps) ? ps.GetAccessPoint() : null;
+    if this.m_you == 0u || !TandemCommsNative.AnyLinked() || !IsDefined(point) {
+      return;
+    }
+    let device = PersistentID.ExtractEntityID(point.GetID());
+    if EntityID.IsStatic(device) {
+      this.SayPulse(device, "our scan of an NPC");
+    }
+  }
+
+  private func SayPulse(device: EntityID, how: String) -> Void {
     let network = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"NetworkSystem") as NetworkSystem;
     let seconds = IsDefined(network) ? Cast<Int32>(network.GetSpacePingDuration()) + 1 : 10;
-    TandemCommsNative.Tag(1, true, Clamp(seconds, 3, 60), 0u, entity);
-    TandemNative.Log(s"comms: \(scan ? "our scan" : "ping quickhack") pulsed the network from device \(TandemNative.EntityHex(entity)) for the linked (\(seconds) s)");
+    TandemCommsNative.Tag(1, true, Clamp(seconds, 3, 60), 0u, device);
+    TandemNative.Log(s"comms: \(how) pulsed the network from device \(TandemNative.EntityHex(device)) for the linked (\(seconds) s)");
   }
 
   private func PingSeconds(root: ref<GameObject>) -> Int32 {
@@ -1674,6 +1695,19 @@ protected cb func OnScanningLookedAt(evt: ref<ScanningLookAtEvent>) -> Bool {
   let result = wrappedMethod(evt);
   if TandemNative.IsStarted() && evt.state && unknown {
     TandemStreaming.QueueStreamed(TandemStreamKind.NetworkPing(), this.GetEntityID(), n"scan", true);
+  }
+  return result;
+}
+
+// The scanner on an NPC of a network our V does not know yet pulses it too
+// (TandemComms.NetworkScanned): the wrapped method's own tests, read before
+// it runs. An entity's event handler: queued only.
+@wrapMethod(ScriptedPuppet)
+protected cb func OnScanningLookAtEvent(evt: ref<ScanningLookAtEvent>) -> Bool {
+  let pulses = TandemNative.IsStarted() && evt.state && !this.IsDead() && this.ShouldPulseNetwork() && !this.IsNetworkKnownToPlayer();
+  let result = wrappedMethod(evt);
+  if pulses {
+    TandemStreaming.QueueStreamed(TandemStreamKind.NetworkPing(), this.GetEntityID(), n"npc", true);
   }
   return result;
 }
