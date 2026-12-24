@@ -21,6 +21,13 @@ showcase_session
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 # showcase_session's offer moves the log mark past the join: the partner's accept names it
 [ -n "$pid" ] || pid=$(since | grep -oE 'player [0-9]+ accepted our offer' | tail -1 | grep -oE '[0-9]+' | head -1)
+# the accept may come a moment after showcase_session returns: wait for it
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  [ -z "$pid" ] || break
+  pause 1 # time-based: the partner's accept line is awaited
+  pid=$(since | grep -oE 'player [0-9]+ accepted our offer' | tail -1 | grep -oE '[0-9]+' | head -1)
+done
+note "the partner is player ${pid:-unknown}"
 place=${PLACE:-kabuki-east-road}
 at "${place//_/ }"
 # The Kusanagi unless BIKE names another kind (its passenger sits highest).
