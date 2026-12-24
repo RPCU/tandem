@@ -651,7 +651,7 @@ prompt, rides, and gets off. Built 2026-12-24, not run in game yet.
   (`PoseOwnBehindRider`: its rig has the body's bones; `vehicle pillion arms
 hold|clip|hide` to compare); set right twice, a pose is the same. From
   0.6 s before the entry's end until it gets off (`Holds`), blended over
-  0.35 s. Nothing of it travels.
+  0.35 s; off the bike (a fall, put out), let go at once. Nothing of it travels.
 - **A fall** (`TandemPillion.RiderOff`, `pillion::FallsWith`): the rider
   thrown, knocked off or blown up takes our V with it; one that jumped off
   or died does when the bike goes 3 m/s or more. Our V then leaves as the

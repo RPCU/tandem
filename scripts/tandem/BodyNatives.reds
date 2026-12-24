@@ -23,7 +23,7 @@ public native class TandemBody extends IScriptable {
   // pillion::Holds: whether the body behind a rider holds it.
   public static native func PillionHolds(sitsBehind: Bool, gettingOff: Bool, left: Float) -> Bool
   // Game thread: a player's puppet behind a rider holds it (or, `rider`
-  // false, rests its hands), or lets go (engine/posestream.hpp).
+  // false, rests its hands), or lets go (engine/posestream.hpp); `seat` W 0: off the bike, at once.
   public static native func PoseBehindRider(player: Uint32, holds: Bool, rider: Bool, seat: Vector4) -> Void
   // The same for our own V.
   public static native func PoseOwnBehindRider(entity: ref<Entity>, holds: Bool, rider: Bool, seat: Vector4) -> Void

@@ -1292,7 +1292,8 @@ std::string PoseActorsReport() {
       g_trackReads.exchange(0), g_trackWrites.exchange(0));
 }
 
-void PoseBehindRider(std::uint32_t player, bool holds, bool rider, float x, float y, float z) {
+void PoseBehindRider(std::uint32_t player, bool holds, bool rider, bool mounted, float x, float y,
+                     float z) {
   if (player == 0)
     return;
   Behind *mine = nullptr;
@@ -1315,6 +1316,8 @@ void PoseBehindRider(std::uint32_t player, bool holds, bool rider, float x, floa
   }
   mine->rider.store(rider, std::memory_order_release);
   mine->holds.store(holds, std::memory_order_release);
+  if (!mounted)
+    mine->weight.store(0.f, std::memory_order_relaxed);
   if (mine->player.load(std::memory_order_relaxed) != player) {
     mine->weight.store(0.f, std::memory_order_relaxed);
     mine->alone.store(rider ? 0.f : 1.f, std::memory_order_relaxed);
@@ -1325,19 +1328,14 @@ void PoseBehindRider(std::uint32_t player, bool holds, bool rider, float x, floa
 }
 
 void PoseOwnBehindRider(const RED4ext::Handle<RED4ext::ent::Entity> &entity, bool holds, bool rider,
-                        float x, float y, float z) {
+                        bool mounted, float x, float y, float z) {
   std::uintptr_t instance = 0;
-  if (entity && LayoutOk())
+  if (entity && mounted && LayoutOk())
     if (const auto component = RootComponent(entity))
       ReadAt(component + kComponentInstance, instance);
-  // (kept while it lets go: the weight runs out over its last frames)
-  if (holds || instance == 0)
-    g_ownBehind.store(instance, std::memory_order_release);
-  PoseBehindRider(kOurV, holds && instance != 0, rider, x, y, z);
-  if (instance == 0) // no body of ours: nothing runs out on the next one
-    for (auto &slot : g_behind)
-      if (slot.player.load(std::memory_order_relaxed) == kOurV)
-        slot.weight.store(0.f, std::memory_order_relaxed);
+  // Off the bike: its address is not kept, another body may get it.
+  g_ownBehind.store(instance, std::memory_order_release);
+  PoseBehindRider(kOurV, holds && instance != 0, rider, instance != 0, x, y, z);
 }
 
 void PoseOwnBehindArms(int mode) { g_ownArms.store(mode, std::memory_order_relaxed); }

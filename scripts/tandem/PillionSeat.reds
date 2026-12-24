@@ -132,6 +132,7 @@ public abstract class TandemPillion {
       StatusEffectHelper.ApplyStatusEffect(player, t"GameplayRestriction.NoWeapons");
     }
     TandemBody.PoseOwnBehindRider(player, holds, rider, TandemPillion.OffsetOf(car));
+    system.m_pillionPosed = true;
     if Equals(holds, system.m_pillionHolds) && (!holds || Equals(rider, system.m_pillionRider)) {
       return;
     }
@@ -142,9 +143,13 @@ public abstract class TandemPillion {
 
   // Our V is behind nobody: its hands and its weapons its own again.
   private static func LetGo(system: ref<TandemSystem>, player: ref<PlayerPuppet>) -> Void {
+    if system.m_pillionPosed {
+      // (off the bike: at once, no fade over a fall)
+      system.m_pillionPosed = false;
+      TandemBody.PoseOwnBehindRider(player, false, false, Vector4(0.0, 0.0, 0.0, 0.0));
+    }
     if system.m_pillionHolds {
       system.m_pillionHolds = false;
-      TandemBody.PoseOwnBehindRider(player, false, false, Vector4(0.0, 0.0, 0.0, 0.0));
       TandemNative.Log("pillion: our V lets go");
     }
     if system.m_pillionUnarmed {

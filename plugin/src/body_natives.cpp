@@ -68,15 +68,15 @@ struct TandemBody : Red::IScriptable {
     return pillion::Holds(sitsBehind, gettingOff, left);
   }
   // Game thread: a player's puppet behind a rider holds it (or, `rider`
-  // false, rests its hands), or lets go (engine/posestream.hpp).
+  // false, rests its hands), or lets go (engine/posestream.hpp); `seat` W 0: off the bike, at once.
   static void PoseBehindRider(std::uint32_t player, bool holds, bool rider, Red::Vector4 seat) {
-    engine::PoseBehindRider(player, holds, rider, seat.X, seat.Y, seat.Z);
+    engine::PoseBehindRider(player, holds, rider, seat.W > 0.f, seat.X, seat.Y, seat.Z);
   }
 
   // The same for our own V.
   static void PoseOwnBehindRider(Red::Handle<Red::ent::Entity> entity, bool holds, bool rider,
                                  Red::Vector4 seat) {
-    engine::PoseOwnBehindRider(entity, holds, rider, seat.X, seat.Y, seat.Z);
+    engine::PoseOwnBehindRider(entity, holds, rider, seat.W > 0.f, seat.X, seat.Y, seat.Z);
   }
   // (test) its arms there: 0 hold the rider, 1 the game's clip, 2 not drawn.
   static void PoseOwnBehindArms(std::int32_t mode) { engine::PoseOwnBehindArms(mode); }

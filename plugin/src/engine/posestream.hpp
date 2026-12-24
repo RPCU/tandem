@@ -32,11 +32,14 @@ void BindPosePuppet(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::En
 // metres from its rider's seat (pillion::SeatOffset): it holds the rider
 // (`holds`), or lets go; `rider` false: nobody is ahead of it. Drawn over its pose, and over the
 // game's own clips as it gets on and off (pillion::SitBehind).
-void PoseBehindRider(std::uint32_t player, bool holds, bool rider, float x, float y, float z);
+// `mounted` false: it is off the bike (a fall, put out): let go at once, not
+// faded over whatever its body does next.
+void PoseBehindRider(std::uint32_t player, bool holds, bool rider, bool mounted, float x, float y,
+                     float z);
 // Game thread. The same for our own V (`entity`), in first and third
 // person: its rig has the body's bones.
 void PoseOwnBehindRider(const RED4ext::Handle<RED4ext::ent::Entity> &entity, bool holds, bool rider,
-                        float x, float y, float z);
+                        bool mounted, float x, float y, float z);
 // (test) our V's arms there: 0 hold the rider, 1 as the game's clip has
 // them, 2 not drawn.
 void PoseOwnBehindArms(int mode);
