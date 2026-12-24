@@ -191,9 +191,14 @@ public class TandemSettings {
   // The row's value: tandem.ini's, or the host's in its session. Enemy
   // health: "off" when enemy_scaling is, whatever health it would have.
   public static func Value(key: String) -> String {
-    if Equals(key, "enemy_scaling_health") && Equals(TandemSettings.Value("enemy_scaling"), "off") {
+    if Equals(key, "enemy_scaling_health") && Equals(TandemSettings.Raw("enemy_scaling"), "off") {
       return "off";
     }
+    return TandemSettings.Raw(key);
+  }
+
+  // One key's value as it stands: the host's in its session, else ours.
+  private static func Raw(key: String) -> String {
     return TandemSettings.IsHostsRule(key) ? TandemSettings.HostsValue(key) : TandemNative.Setting(key);
   }
 
