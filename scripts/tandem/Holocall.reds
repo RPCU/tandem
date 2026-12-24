@@ -5,7 +5,7 @@
 // information, the HUD phone's incoming-call widget, ringtone, call view,
 // timeout and hang-up), its contact a journal contact of the partner's own
 // that the call UI finds by name (TandemCommsNative.PartnerContact: their
-// name, the unknown avatar; research engine/comms.md §13.163). The link
+// name, the wardrobe's outline of a person for a picture; research engine/comms.md §13.163). The link
 // itself is Comms.reds' and unchanged: this only places the call.
 //
 // The partner's contact is no journal entry: the call UI's own look-up
@@ -430,6 +430,15 @@ public class TandemHolocall {
     TandemNative.Log(s"holocall: \(phase == 0 ? (ourCall ? "calling" : "ringing from") : "on the call with") \(name): the phone's own call");
   }
 
+  // What a partner's call shows for a face: the game ships no portrait of a
+  // player's V (its phone's are the story's people), so the wardrobe's own
+  // person's outline, nobody in particular; the question mark of an unknown
+  // caller without it.
+  public static func Picture() -> TweakDBID {
+    let outline = t"UIIcon.WardrobeOutfitSilhouette";
+    return IsDefined(TweakDBInterface.GetUIIconRecord(outline)) ? outline : t"PhoneAvatars.Avatar_Unknown";
+  }
+
   // The partner's contact, made once per player (and renamed as they are).
   private func Make(player: Uint32, name: String) -> ref<JournalContact> {
     let id = s"tandem_partner_\(player)";
@@ -439,7 +448,7 @@ public class TandemHolocall {
         return c;
       }
     }
-    let made = TandemCommsNative.PartnerContact(player, name);
+    let made = TandemCommsNative.PartnerContact(player, name, TandemHolocall.Picture());
     if IsDefined(made) {
       ArrayPush(this.m_contacts, made);
     }

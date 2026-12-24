@@ -721,7 +721,7 @@ fetch_recordings() {
   [ -n "$have" ] && newest=${have%%.*}
   [ -n "$since" ] && newest=$since
   local list
-  list=$(remote "cd '$from' 2>/dev/null && ls -1 *.tsession *.tplay 2>/dev/null | sort" || true)
+  list=$(remote "cd '$from' 2>/dev/null && find . -maxdepth 1 \( -name '*.tsession' -o -name '*.tplay' \) -printf '%f\n' | sort" || true)
   local copied=0
   while IFS= read -r name; do
     [ -n "$name" ] || continue
@@ -1040,14 +1040,14 @@ role() {
   # The test Vs' names: a hosting game's V is Victor, a joining game's Alan.
   # test = on: a test game, whatever its saves (ensure ROLE saves=on keeps
   # it): test-only code runs (NewGameTest.reds); never in a player's game.
-  host) text="role = host"$'\n'"port = $port"$'\nname = Victor\nlog = debug\nsaves = off\ntest = on\nhost_world = off\n' ;;
+  host) text="role = host"$'\n'"port = $port"$'\nname = Victor\nlog = debug\nsaves = off\ntest = on\nhost_world = off\nping_tip = off\n' ;;
   # (off: the partner of two-game scenarios, which joins: Alan, as a
   # joining game; Victor, it was renamed "Victor (2)" in every session.)
-  off) text="role = off"$'\n'"port = $port"$'\nname = Alan\nlog = debug\nsaves = off\ntest = on\nhost_world = off\n' ;;
+  off) text="role = off"$'\n'"port = $port"$'\nname = Alan\nlog = debug\nsaves = off\ntest = on\nhost_world = off\nping_tip = off\n' ;;
   join)
     local address=${2:-}
     [ -n "$address" ] || address=$(here)
-    text="role = join"$'\n'"address = $address"$'\n'"port = $port"$'\nname = Alan\nlog = debug\nsaves = off\ntest = on\nhost_world = off\n'
+    text="role = join"$'\n'"address = $address"$'\n'"port = $port"$'\nname = Alan\nlog = debug\nsaves = off\ntest = on\nhost_world = off\nping_tip = off\n'
     ;;
   player)
     # Testing is over: no pilot, no pad left behind.
@@ -1259,22 +1259,24 @@ deploy() {
 
 # Which game this is, for tools/scenario.sh and tools/sweep.sh (eval).
 where() {
-  printf '%s=%q\n' instance "$instance" dir "$dir" port "$port" cache "$cache" mark "$mark" scoped "$scoped" pids_fn "$pids_fn"
+  printf '%s=%q\n' instance "$instance" dir "$dir" port "$port" cache "$cache" mark "$mark" scoped "$scoped" pids_fn "$pids_fn" run_log "$run_log"
 }
 
-# The newest run's log files, oldest first: a log of 10 MB rotates
+# The newest run's log, its files oldest first: a log of 10 MB rotates
 # (tandem-STAMP.N.log older, tandem-STAMP.log the newest), and a churn
 # filled one in minutes (instance c 2026-12-23: its "playing" line in the
 # oldest file, healthy looked at the newest alone and the harness stopped a
-# living game). Remote shell, in the game's directory.
-run_logs='f=$(ls -t red4ext/logs/tandem-*.log 2>/dev/null | head -1); [ -n "$f" ] || exit 1; r=${f%.log}; r=${r%.[0-9]*}; ls -tr "$r".log "$r".[0-9]*.log 2>/dev/null'
+# living game): run_log, for the remote shell in the game's directory, writes
+# them all. (That shell is zsh: a glob that matches nothing cancels its
+# command, and $files is one word. A list of them, given to cat, was empty
+# rotated or not, and log_healthy said no of every living game.)
+run_log='run_log() { local f r; f=$(ls -t red4ext/logs/tandem-*.log 2>/dev/null | head -1); [ -n "$f" ] || return 1; r=${f##*/}; r=${r%.log}; r=${r%.[0-9]*}; find red4ext/logs -maxdepth 1 \( -name "$r.log" -o -name "$r.[0-9]*.log" \) -printf "%T@ %p\n" | sort -n | cut -d" " -f2- | tr "\n" "\0" | xargs -0 cat; }; '
 
 # What the run's log says: the game plays and its game thread ticks (no
 # watchdog line since the last "back", see plugin/src/runtime.hpp).
 log_healthy() {
-  remote "cd '$dir'; files=\$($run_logs) || exit 1; \
-    last=\$(cat \$files | grep 'watchdog:' | tail -1); \
-    case \"\$last\" in *silent*|*paused*) exit 1 ;; esac; cat \$files | grep -q 'script. playing'"
+  remote "$run_log cd '$dir'; last=\$(run_log | grep 'watchdog:' | tail -1); \
+    case \"\$last\" in *silent*|*paused*) exit 1 ;; esac; run_log | grep 'script. playing' >/dev/null"
 }
 
 # The game takes a command (test query world) within 10 s: alive, whatever
@@ -1305,7 +1307,7 @@ evidence() {
   mkdir -p "$out"
   remote "cat '$dir/red4ext/plugins/tandem/stall.log'" >"$out/stall.log" 2>/dev/null || true
   [ -s "$out/stall.log" ] || rm -f "$out/stall.log"
-  remote "cd '$dir'; files=\$($run_logs) && cat \$files | tail -300" >"$out/log-tail.txt" 2>/dev/null || true
+  remote "$run_log cd '$dir'; run_log | tail -300" >"$out/log-tail.txt" 2>/dev/null || true
   local playing
   playing=$(awk '/\[script\] playing/ { p = 1 } /revive: our V dies: death screen|\[script\] main menu world: not a game/ { p = 0 } END { print p + 0 }' "$out/log-tail.txt" 2>/dev/null || echo 0)
   if [ "$playing" = 1 ] && bt >/dev/null 2>&1; then cp "$cache/re/bt.txt" "$out/bt.txt"; fi

@@ -13,7 +13,8 @@
 // (TandemMarkers.ColorOf). Only partners we are linked with have one
 // (comms.md, the link: TandemCommsNative.LinkState): a link broken or a
 // partner gone takes it away at the next frame. Health is the entry's
-// alone: the nameplate over a puppet's head is its name, for every
+// alone: the nameplate over a puppet's head is the marker's icon, its name
+// and the distance (the world marker is not drawn then), for every
 // partner, linked or not; everyone else keeps their marker (Markers.reds).
 // What it says is decided in core (tandem/presence.hpp: StatusOf, BearingOf,
 // ProjectOf, NameplateLookOf), tested there.
@@ -118,7 +119,23 @@ public class TandemPartyEntry {
   public let distance: ref<inkText>;
   // The nameplate over the puppet.
   public let plate: ref<inkVerticalPanel>;
+  // One line: the marker's icon, the name, the distance.
+  public let plateIcon: ref<inkImage>;
   public let plateName: ref<inkText>;
+  public let plateFar: ref<inkText>;
+  public let plateMetres: Int32;
+  // The world marker is not drawn this frame (Markers.reds,
+  // UpdateVisibility; core's MarkerHidden).
+  public let markerOff: Bool;
+  // The body's head slot, asked once per body (HeadOf); lying, as last said.
+  public let headSlot: ref<IPositionProvider>;
+  public let headBody: wref<GameObject>;
+  public let low: Bool;
+  // The marker slot's component of the car it sits in, found once per car
+  // (CarSlots): none found, looked for again a second later.
+  public let carSlots: wref<SlotComponent>;
+  public let carSlotsOf: wref<GameObject>;
+  public let carSlotsAt: Float;
   // Under the name: why a V that stands there does not play (in a menu, a
   // remote view), up close whatever the nameplates mode (time.md, menus).
   public let plateSign: ref<inkText>;
@@ -232,6 +249,8 @@ public class TandemPartyHud {
   // game's notification queue both wait for the world (time.md, menus).
   private let m_pauseNote: ref<inkText>;
   private let m_pauseText: String;
+  // Our V down: how long before it gets up by itself (DownNote).
+  private let m_downNote: ref<inkText>;
 
   public static func BarWidth() -> Float {
     return 420.0;
@@ -280,6 +299,10 @@ public class TandemPartyHud {
       this.m_pauseNote.Reparent(null);
     }
     this.m_pauseNote = null;
+    if IsDefined(this.m_downNote) {
+      this.m_downNote.Reparent(null);
+    }
+    this.m_downNote = null;
     this.m_pauseText = "";
     this.m_root = null;
     this.m_plates = null;
@@ -354,6 +377,40 @@ public class TandemPartyHud {
     let presence = TandemPresenceSync.Of(game);
     let hud = IsDefined(presence) ? presence.Hud() : null;
     return IsDefined(hud) && hud.PlateOn(player);
+  }
+
+  // The partner's world marker is not drawn now: its nameplate says it all,
+  // or it stands near, in the frame.
+  public static func MarkerOff(game: GameInstance, player: Uint32) -> Bool {
+    let presence = TandemPresenceSync.Of(game);
+    let hud = IsDefined(presence) ? presence.Hud() : null;
+    return IsDefined(hud) && hud.MarkerOffNow(player);
+  }
+
+  public func MarkerOffNow(player: Uint32) -> Bool {
+    if !this.m_visible {
+      return false;
+    }
+    for entry in this.m_entries {
+      if entry.player == player {
+        return entry.markerOff;
+      }
+    }
+    return false;
+  }
+
+  // The partner's head is down near its feet (HeadOf).
+  public static func LyingNow(game: GameInstance, player: Uint32) -> Bool {
+    let presence = TandemPresenceSync.Of(game);
+    let hud = IsDefined(presence) ? presence.Hud() : null;
+    if IsDefined(hud) {
+      for entry in hud.m_entries {
+        if entry.player == player {
+          return entry.low;
+        }
+      }
+    }
+    return false;
   }
 
   // The game hides its HUD's damage numbers (a loading screen's or a fade's
@@ -433,6 +490,28 @@ public class TandemPartyHud {
     this.m_pauseNote.SetText(text);
     this.m_pauseNote.SetVisible(StrLen(text) > 0);
     TandemNative.Log(StrLen(text) > 0 ? s"hud: paused note shown [\(text)]" : "hud: paused note gone");
+  }
+
+  // Our V down with nobody reviving it: how long before it gets up by itself
+  // ("": nothing to say). Under the pause note's line (Revive.reds CountDown).
+  public func DownNote(text: String) -> Void {
+    if !IsDefined(this.m_downNote) {
+      let window = this.Window();
+      if !IsDefined(window) || StrLen(text) == 0 {
+        return;
+      }
+      let note = TandemPartyHud.Text(n"tandem_down_left", 40, n"Medium", n"MainColors.Red", 0u);
+      note.SetAnchor(inkEAnchor.TopCenter);
+      note.SetAnchorPoint(Vector2(0.5, 0.0));
+      note.SetHAlign(inkEHorizontalAlign.Center);
+      note.Reparent(window);
+      this.m_downNote = note;
+    }
+    let scale = this.m_scale > 0.0 ? this.m_scale : 1.0;
+    this.m_downNote.SetScale(Vector2(scale, scale));
+    this.m_downNote.SetMargin(inkMargin(0.0, 330.0 * scale, 0.0, 0.0));
+    this.m_downNote.SetText(text);
+    this.m_downNote.SetVisible(StrLen(text) > 0);
   }
 
   // A text in the HUD's font: in a colour of the game's style (`style`), or
@@ -578,8 +657,8 @@ public class TandemPartyHud {
     entry.distance = TandemPartyHud.Text(n"distance", 30, n"Regular", n"", player);
     entry.distance.Reparent(where);
 
-    // The nameplate: the name alone, centred over the head; scaled about
-    // its foot.
+    // The nameplate: the marker's icon, the name and the distance on one
+    // line, centred over the head; scaled about its foot.
     let plate = new inkVerticalPanel();
     plate.SetName(n"tandem_nameplate");
     plate.SetFitToContent(true);
@@ -590,9 +669,29 @@ public class TandemPartyHud {
     plate.SetVisible(false);
     plate.Reparent(this.m_plates);
     entry.plate = plate;
+    let line = new inkHorizontalPanel();
+    line.SetName(n"line");
+    line.SetFitToContent(true);
+    line.SetHAlign(inkEHorizontalAlign.Center);
+    line.SetInteractive(false);
+    line.Reparent(plate);
+    entry.plateIcon = new inkImage();
+    entry.plateIcon.SetName(n"icon");
+    entry.plateIcon.SetAtlasResource(r"base\\gameplay\\gui\\common\\icons\\mappin_icons.inkatlas");
+    entry.plateIcon.SetTexturePart(TandemMarkers.Icon());
+    entry.plateIcon.SetSize(Vector2(40.0, 40.0));
+    entry.plateIcon.SetVAlign(inkEVerticalAlign.Center);
+    entry.plateIcon.SetMargin(inkMargin(0.0, 0.0, 10.0, 0.0));
+    entry.plateIcon.SetInteractive(false);
+    entry.plateIcon.Reparent(line);
     entry.plateName = TandemPartyHud.Text(n"name", 32, n"Medium", n"", player);
-    entry.plateName.SetHAlign(inkEHorizontalAlign.Center);
-    entry.plateName.Reparent(plate);
+    entry.plateName.SetVAlign(inkEVerticalAlign.Center);
+    entry.plateName.Reparent(line);
+    entry.plateFar = TandemPartyHud.Text(n"distance", 26, n"Regular", n"", player);
+    entry.plateFar.SetVAlign(inkEVerticalAlign.Center);
+    entry.plateFar.SetMargin(inkMargin(12.0, 0.0, 0.0, 0.0));
+    entry.plateFar.Reparent(line);
+    entry.plateMetres = -1;
     entry.plateSign = TandemPartyHud.Text(n"sign", 26, n"Regular", n"", player);
     entry.plateSign.SetHAlign(inkEHorizontalAlign.Center);
     entry.plateSign.SetVisible(false);
@@ -681,6 +780,10 @@ public class TandemPartyHud {
         return TandemText.T(english, "Party-Menu");
       case 6:
         return TandemText.T(english, TandemRemoteView.PartyKey(place));
+      case 7:
+        return TandemText.T(english, "Party-Silent");
+      case 8:
+        return TandemText.T(english, "Party-Loading");
       default:
         return "";
     }
@@ -917,7 +1020,7 @@ public class TandemPartyHud {
   }
 
   // The engine follows `body` for this entry: its head (the slot the
-  // marker sits in, else 2 m above its feet) and its chest, 1 m lower. A
+  // marker sits in, else a point over its head) and its chest, 1 m lower. A
   // body seated in `car`: the car's marker slot (PlateHead), no chest (the
   // body's own, ours, says whether it is in the frame).
   private func Anchor(entry: ref<TandemPartyEntry>, body: ref<GameObject>, feet: Vector4, car: ref<VehicleObject>, head: Vector4) -> Void {
@@ -975,7 +1078,7 @@ public class TandemPartyHud {
     entry.apart = -1.0;
     entry.apartSince = -1.0;
     entry.woken = false;
-    let how = entry.fixed ? s"no slot '\(NameToString(this.m_slot))' on the body: a world point 2 m above its feet, moved each tick" : s"slot '\(NameToString(slot))' of '\(NameToString(component))', \(FloatToStringPrec(height, 2)) m above the feet";
+    let how = entry.fixed ? s"no slot '\(NameToString(this.m_slot))' on the body: a world point over its head, moved each tick" : s"slot '\(NameToString(slot))' of '\(NameToString(component))', \(FloatToStringPrec(height, 2)) m above the feet";
     TandemNative.Log(s"hud: player \(entry.player)'s nameplate anchored by the engine: \(how)");
   }
 
@@ -1047,28 +1150,70 @@ public class TandemPartyHud {
     return StrLen(names) > 0 ? names : "none";
   }
 
-  // Where the nameplate hangs: 2 m above a standing body's feet; over a
-  // seated one, the car's marker slot (`roof`, read: `onRoof`), where our
+  // Where the nameplate hangs: over the head of a body on foot (`above`,
+  // TandemPresence.PlatePoint); over a seated one, the car's marker slot (`roof`, read: `onRoof`), where our
   // marker hangs too. 2 m above a seated body's origin stood about a metre
   // over the roof: behind a chase camera, at the road's vanishing point
   // ahead of the car (ride-4, gunfight, 2026-12-23).
-  public static func PlateHead(feet: Vector4, onRoof: Bool, roof: Vector4) -> Vector4 {
+  public static func PlateHead(above: Vector4, onRoof: Bool, roof: Vector4) -> Vector4 {
     if onRoof {
       return Vector4(roof.X, roof.Y, roof.Z, 1.0);
     }
-    return Vector4(feet.X, feet.Y, feet.Z + 2.0, 1.0);
+    return above;
+  }
+
+  // Over the head of `body`, wherever its pose puts it (the Head slot, as
+  // the senses read it), else 2 m above `feet`.
+  private func HeadOf(entry: ref<TandemPartyEntry>, body: ref<GameObject>, feet: Vector4) -> Vector4 {
+    let head = Vector4(0.0, 0.0, 0.0, 0.0);
+    let known = false;
+    if IsDefined(body) {
+      if entry.headBody != body {
+        entry.headBody = body;
+        entry.headSlot = IPositionProvider.CreateSlotPositionProvider(body, n"Head");
+      }
+      known = IsDefined(entry.headSlot) && entry.headSlot.CalculatePosition(head);
+    }
+    let above = TandemPresence.PlatePoint(feet, head, known);
+    let low = above.Z - feet.Z < 1.2;
+    if NotEquals(low, entry.low) {
+      entry.low = low;
+      TandemNative.Log(s"hud: player \(entry.player)'s nameplate \(low ? "down with its head" : "over its head again"), \(FloatToStringPrec(above.Z - feet.Z, 2)) m above the feet");
+    }
+    return above;
+  }
+
+  // The slot component that holds `car`'s marker slot (MarkerSlots), kept
+  // while the partner sits in that car: a car whose UI slots have none had
+  // all its components copied and walked every frame.
+  public static func CarSlots(entry: ref<TandemPartyEntry>, car: ref<GameObject>, now: Float) -> ref<SlotComponent> {
+    if entry.carSlotsOf != car || !IsDefined(entry.carSlots) && AbsF(now - entry.carSlotsAt) >= 1.0 {
+      entry.carSlotsOf = car;
+      entry.carSlotsAt = now;
+      entry.carSlots = TandemPartyHud.MarkerSlots(car);
+    }
+    return entry.carSlots;
+  }
+
+  // A seated partner shows no nameplate (core's SeatedPlateHidden) as the
+  // marker on its car's roof names it: with markers off (`markers`), only in
+  // our own car.
+  public static func CarHides(seated: Bool, inOurCar: Bool, markers: Bool, far: Float) -> Bool {
+    return (markers || inOurCar) && TandemPresence.SeatedPlateHidden(seated, inOurCar, far);
   }
 
   // (Tick) the car `body` is seated in (none on foot), and its marker
   // slot's place in `roof` when it has one.
-  private func SeatedCar(body: ref<GameObject>, out roof: Vector4, out onRoof: Bool) -> ref<VehicleObject> {
+  private func SeatedCar(entry: ref<TandemPartyEntry>, body: ref<GameObject>, out roof: Vector4, out onRoof: Bool) -> ref<VehicleObject> {
     onRoof = false;
     let car: wref<VehicleObject>;
     if !IsDefined(body) || !VehicleComponent.GetVehicle(this.m_game, body.GetEntityID(), car) || !IsDefined(car) {
+      entry.carSlotsOf = null;
+      entry.carSlots = null;
       return null;
     }
     let transform: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
-    let slots = TandemPartyHud.MarkerSlots(car);
+    let slots = TandemPartyHud.CarSlots(entry, car, this.m_now);
     if IsDefined(slots) && slots.GetSlotTransform(TandemPartyHud.CarSlot(), transform) {
       roof = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(transform));
       onRoof = true;
@@ -1384,6 +1529,7 @@ public class TandemPartyHud {
     let away = TandemElsewhere.Get(this.m_game);
     let revive = TandemRevive.Of(this.m_game);
     let paused = TandemNative.PausedPlayers();
+    let silent = TandemNative.SilentPlayers();
     // The settings page's choice, read as it changes.
     let plates = TandemSettings.NameplateMode();
     let engine = this.Engine();
@@ -1399,7 +1545,7 @@ public class TandemPartyHud {
       // camera, a turret or a car; the entry says which (status 6, `place`
       // its sort then).
       let sort = TandemRemoteView.SortOf(player);
-      let status = TandemPresence.Status(TandemNative.RemoteLife(player), place, IsDefined(story) ? story.TierOf(player) : 0, IsDefined(story) ? story.StoryFlagsOf(player) : 0, ArrayContains(paused, player), flags, sort >= 0);
+      let status = TandemPresence.Status(TandemNative.RemoteLife(player), place, IsDefined(story) ? story.TierOf(player) : 0, IsDefined(story) ? story.StoryFlagsOf(player) : 0, ArrayContains(paused, player), flags, sort >= 0, ArrayContains(silent, player));
       if status == 6 {
         place = sort;
       }
@@ -1441,8 +1587,8 @@ public class TandemPartyHud {
       chest.Z += 1.0;
       let roof = Vector4(0.0, 0.0, 0.0, 1.0);
       let onRoof = false;
-      let car = this.SeatedCar(body, roof, onRoof);
-      let head = TandemPartyHud.PlateHead(where, onRoof, roof);
+      let car = this.SeatedCar(entry, body, roof, onRoof);
+      let head = TandemPartyHud.PlateHead(this.HeadOf(entry, body, where), onRoof, roof);
       let point = TandemPresence.Project(camera, forward, right, half, this.m_fovVertical, this.m_aspect, head);
       let atChest = TandemPresence.Project(camera, forward, right, half, this.m_fovVertical, this.m_aspect, chest);
       let headSeen = point.visible;
@@ -1502,7 +1648,7 @@ public class TandemPartyHud {
       }
       let seated = IsDefined(holder);
       let inOurCar = seated && IsDefined(ourCar) && holder.GetEntityID() == ourCar.GetEntityID();
-      let carHides = TandemPresence.SeatedPlateHidden(seated, inOurCar, far);
+      let carHides = TandemPartyHud.CarHides(seated, inOurCar, TandemSettings.Markers(), far);
       let plateOn = IsDefined(body) && !hiddenBody && headSeen && (opacity > 0.0 || sign > 0.0) && status != 3 && !carHides;
       if NotEquals(carHides, entry.carHides) {
         entry.carHides = carHides;
@@ -1511,7 +1657,10 @@ public class TandemPartyHud {
       let signOn = plateOn && sign > 0.0;
       entry.plate.SetVisible(plateOn);
       entry.plateNow = plateOn && opacity > 0.0;
+      entry.markerOff = TandemPresence.MarkerHidden(plateOn, seated, seen && !hiddenBody && IsDefined(body), far);
+      entry.plateIcon.SetVisible(TandemSettings.Markers());
       entry.plateName.SetVisible(opacity > 0.0);
+      entry.plateFar.SetVisible(opacity > 0.0);
       entry.plateSign.SetVisible(signOn);
       if signOn {
         entry.plateSign.SetText(TandemPartyHud.StateText(status, place, left));
@@ -1535,6 +1684,11 @@ public class TandemPartyHud {
         }
         entry.plate.SetOpacity(opacity);
         entry.plateName.SetText(TandemPartyHud.NameOf(player));
+        entry.plateIcon.SetTintColor(TandemMarkers.TintOf(player));
+        if metres != entry.plateMetres {
+          entry.plateMetres = metres;
+          entry.plateFar.SetText(TandemMarkers.LabelText(Cast<Float>(metres)));
+        }
       }
 
       // The log proves the state (scenarios read it): on a change of what
@@ -1607,6 +1761,10 @@ public class TandemPartyHud {
         return "menu";
       case 6:
         return "remote";
+      case 7:
+        return "silent";
+      case 8:
+        return "loading";
       default:
         return "?";
     }

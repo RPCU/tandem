@@ -1,0 +1,18 @@
+# Our V on foot with the scanner on a hostile NPC (time slowed) takes its
+# seat in the partner's car, the scanner still held: the slow motion ends
+# there (pair-seat-hacks).
+limit 60
+sim npc hostile 0 12
+act target hostile 60
+check tid != 0
+act look target 12
+wait 0.8
+hold lb
+wait 1.5
+cmd test query scan
+wait 0.3
+cmd vehicle ride
+wait 3
+cmd test query scan
+release lb
+wait 1

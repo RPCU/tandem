@@ -127,6 +127,10 @@ public:
   // Ahead of a frozen car by less than this, the copy waits for it (at 40
   // m/s it takes 44 m to stop); kSnapM is for a car that may be elsewhere.
   static constexpr float kFrozenSnapM = 80.f;
+  static constexpr float kFrozenNearM = 3.f;
+  // Our own world moved this much less than the time that went by, nothing
+  // heard meanwhile: every game stood (a pause menu), no time for the copy.
+  static constexpr float kStoodS = 0.1f;
   // The states' change of velocity their pace held back in a frame is owed
   // (taken in the frames after) from this much (m/s); less goes to the
   // correction.
@@ -172,6 +176,9 @@ public:
   // the silence are a new stream, however soon and near. One said while the
   // states still come changes nothing.
   void SeatChanged();
+  // Its driver took another car: the next state is that one's, whatever the
+  // gap (the car it left may still roll as the same stream, vehicle-combat.md).
+  void AnotherCar() { m_anotherCar = true; }
   // Where the car is drawn at `renderUs` (host clock, the car's delay
   // applied). Called once a frame: the reference is the states at
   // `renderUs`; the copy moves on from the last frame by `stepS` of motion,
@@ -257,6 +264,7 @@ private:
   // once its driver's game is known frozen or its driver out of it, up to
   // where the copy had got by then.
   float CarryS() const;
+  static float StepOf(float sinceS, float stepS); // a frame's motion
   float EaseAccel() const { return m_frozen ? kFrozenAccel : kEaseAccel; }
 
   Trace m_trace;
@@ -264,7 +272,9 @@ private:
   std::uint32_t m_lastSeq{};
   bool m_haveSeq{};
   bool m_seatChanged{};
+  bool m_anotherCar{};
   bool m_frozen{};
+  std::uint64_t m_heldUs{};      // of the time past the newest state, what every game stood
   bool m_resumed{};              // back from a freeze, the copy not on its car yet
   std::uint64_t m_knownFromUs{}; // the moment drawn when either was learnt
   float m_gapS{kFirstGapS};      // the usual gap between states
@@ -311,6 +321,8 @@ public:
   // RenderClock (off: a test's).
   Drawn Draw(std::uint64_t localUs, std::uint64_t hostNowUs, std::uint64_t bodyDelayUs,
              float stepS = -1.f, bool smooth = true);
+  void SeatChanged() { m_car.SeatChanged(); }
+  void AnotherCar() { m_car.AnotherCar(); }
   const VehicleTrack &Car() const { return m_car; }
 
 private:

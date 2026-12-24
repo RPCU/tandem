@@ -190,7 +190,7 @@ public native class TandemPresence extends IScriptable {
   // ragdoll has now (-1: none to read): a copy's cut against its owner's.
   public static native func CorpseBodies(npc: Uint32) -> Int32;
   public static native func RagdollBodies(entity: ref<Entity>) -> Int32;
-  public static native func Status(life: Int32, place: Int32, tier: Int32, storyFlags: Int32, paused: Bool, flags: Int32, remote: Bool) -> Int32;
+  public static native func Status(life: Int32, place: Int32, tier: Int32, storyFlags: Int32, paused: Bool, flags: Int32, remote: Bool, silent: Bool) -> Int32;
   public static native func Bearing(camera: Vector4, forward: Vector4, halfFov: Float, target: Vector4) -> TandemBearing;
   public static native func Project(camera: Vector4, forward: Vector4, right: Vector4, halfFov: Float, vertical: Bool, aspect: Float, target: Vector4) -> TandemScreenPoint;
   public static native func RoundedMetres(distance: Float) -> Int32;
@@ -204,6 +204,11 @@ public native class TandemPresence extends IScriptable {
   // A V seated in a car, in our V's own car or `distance` from the camera:
   // no nameplate nor sign (its roof marker names it).
   public static native func SeatedPlateHidden(seated: Bool, inOurCar: Bool, distance: Float) -> Bool;
+  // The world marker over a partner is not drawn: its nameplate shows, or it
+  // is on foot, in the frame and near (nothing on a face).
+  public static native func MarkerHidden(plate: Bool, seated: Bool, inFrame: Bool, distance: Float) -> Bool;
+  // Where a V's nameplate hangs: over its head, else over its feet.
+  public static native func PlatePoint(feet: Vector4, head: Vector4, headKnown: Bool) -> Vector4;
   // A proxy dead in a seat with no death reaction from its owner: the seat's
   // death animation (1 slumped, 2 the driver fighting, 3 thrown: a ragdoll).
   // A material on a puppet's weapons, its hands' weapons then and now

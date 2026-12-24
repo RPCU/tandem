@@ -3,7 +3,7 @@
 # needs two games
 # regression: passed in game 2026-11-28 (#159)
 # To look at (the shots): pair-phone-ring, the game's incoming-call widget
-# with the partner's name and the unknown avatar, as an NPC's call rings;
+# with the partner's name and the outline of a person, as an NPC's call rings;
 # pair-phone-on, the game's audio call view with their name.
 ensure host link=ask
 partner_join
@@ -16,7 +16,7 @@ pmark
 pcmd comms link Victor
 expect 'comms: showing the link request of ' 20
 expect 'holocall: ringing from .*: the phone.s own call' 5
-await_report 7 "holocall: mode 1 .*the phone: tandem_partner_[0-9]+ phase 1 theirs, contact .+ PhoneAvatars.Avatar_Unknown; the HUD's ring: [^ ]" comms holocall
+await_report 7 "holocall: mode 1 .*the phone: tandem_partner_[0-9]+ phase 1 theirs, contact .+ UIIcon.WardrobeOutfitSilhouette; the HUD's ring: [^ ]" comms holocall
 shot pair-phone-ring
 # Answered: the phone's own call view, then it closes, the link stays.
 cmd comms accept

@@ -135,7 +135,7 @@ TEST_CASE("a real ride: getting in, and out and in again") {
   // when it sets off.
   CHECK(Judge("get-in", 200.0).worstOff < 0.3f);
   const auto again = Judge("out-and-in");
-  CHECK(again.puts == 2); // not drawn meanwhile
+  CHECK(again.puts == 1); // on from where it stood
   CHECK(again.worstOff < kOneStepM);
 }
 
