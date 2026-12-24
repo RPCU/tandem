@@ -257,6 +257,21 @@ std::pair<const char *, std::int32_t> PerkCost(const std::string &perk) {
 }
 } // namespace
 
+namespace {
+// The boosts last: a stat reads as the target's only on the target's level,
+// perks and gear, so what it lacks is counted once nothing else is left
+// (counted before, a perk's or a garment's share would be added for good).
+void BoostsLast(Fix &fix, const Snapshot &target, const Snapshot &actual) {
+  if (!fix.Empty())
+    return;
+  for (const auto &[stat, value] : target.boosts) {
+    const auto it = actual.boosts.find(stat);
+    if (it != actual.boosts.end() && value > it->second && !Near(it->second, value))
+      fix.boosts.emplace_back(stat, value - it->second);
+  }
+}
+} // namespace
+
 Fix Restore(const Snapshot &target, const Snapshot &actual) {
   Fix fix;
   // The development: what the target has more of (never less).
@@ -368,16 +383,7 @@ Fix Restore(const Snapshot &target, const Snapshot &actual) {
     if (n > had)
       fix.used[kind] = n - had;
   }
-  // The boosts last: a stat reads as the target's only on the target's
-  // level, perks and gear, so what it lacks is counted once nothing else
-  // is left (counted before, a perk's or a garment's share would be added
-  // for good).
-  if (fix.Empty())
-    for (const auto &[stat, value] : target.boosts) {
-      const auto it = actual.boosts.find(stat);
-      if (it != actual.boosts.end() && value > it->second && !Near(it->second, value))
-        fix.boosts.emplace_back(stat, value - it->second);
-    }
+  BoostsLast(fix, target, actual);
   return fix;
 }
 
@@ -411,9 +417,13 @@ void GiveOnce(Giving &giving, Fix &fix, const Snapshot &target, const Snapshot &
       fix.again += delta - give;
       left -= give;
       delta = give;
+    } else {
+      giving.left[key] -= delta; // taken: it may be given back
     }
     it = delta == 0 ? fix.items.erase(it) : std::next(it);
   }
+  // (A copy left out was the last thing missing: the boosts' turn.)
+  BoostsLast(fix, target, actual);
 }
 
 std::string Write(const Record &record) {

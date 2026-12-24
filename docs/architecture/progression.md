@@ -497,13 +497,14 @@ record write` time each side.
   (`tests/vrecord_040.hpp`, its own reader). A file cut in that block is no
   whole record: its last-good copy is read, else what stands before `end`.
 - **A copy is given once a giving** (`vrecord::GiveOnce`): what the first
-  round lacked, less what each round gave. The game uses some items the
-  moment they come (`OnItemAddedToInventory`: a skill or capacity shard, a
-  permanent food, a readable, a money shard); one in the pack at the
-  record's last write was given at home, used at once, seen missing and
-  given again, up to seven times (read 2026-12-24, in 0.4.0 too; not seen in
-  game). Those are no items of the record's either
-  (`TandemUsedForGood.UsedAsItComes`): one caught in that moment is lost.
+  round lacked, less what each round gave, plus what one took. The game uses
+  some items the moment they come (`OnItemAddedToInventory`: a skill or
+  capacity shard, a permanent food, a readable, a money shard); one in the
+  pack at the record's last write was given at home, used at once, seen
+  missing and given again, up to seven times (read 2026-12-24, in 0.4.0 too;
+  not seen in game). Now it is given, and used, once. They stay items of the
+  record: left out, one our save's pack held unused before the session would
+  stay there with its gain come home as well.
 - **What the player sees**: the game's own saving icon at the join and at
   home; one line each in the game's notice: `HostWorld-JoinSaving`,
   `HostWorld-In` (or `HostWorld-Carried` when it plays on with the last

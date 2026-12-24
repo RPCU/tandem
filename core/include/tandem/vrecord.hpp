@@ -134,8 +134,9 @@ Fix Restore(const Snapshot &target, const Snapshot &actual);
 
 // A giving's own count of the item copies it may still give: what the V of
 // its first round lacked, in the backpack and as parts, less what each round
-// gave. The pack alone cannot say it: the game uses some items the moment
-// they come (a skill or capacity shard, a permanent food, PlayerPuppet
+// gave, plus what one took (a scope of ours taken out of the pack before the
+// new gun it is for is held, then given for it). The pack alone cannot say it: the game uses some
+// items the moment they come (a skill or capacity shard, a permanent food, PlayerPuppet
 // .OnItemAddedToInventory), the pack lacks them again on the next round, and
 // each copy given anew was one more bonus for good, up to seven times.
 struct Giving {
@@ -143,7 +144,8 @@ struct Giving {
   std::map<ItemKey, std::int32_t> left;
 };
 // `fix` (Restore of these two) held to that: a copy given once is never
-// given again, whatever the pack says (`Fix::again` counts them).
+// given again, whatever the pack says (`Fix::again` counts them): one the
+// game used as it came is used that once.
 void GiveOnce(Giving &giving, Fix &fix, const Snapshot &target, const Snapshot &actual);
 
 // The loaded V is the record's baseline: the same XP, money, perks,

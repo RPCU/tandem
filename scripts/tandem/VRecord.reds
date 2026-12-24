@@ -973,7 +973,7 @@ public class TandemVRecord {
         if which == 1 {
           quantity -= this.TakeOut(record, ItemID.GetRngSeed(id), quantity);
         }
-        if record != moneyRecord && quantity > 0 && !TandemUsedForGood.UsedAsItComes(item) {
+        if record != moneyRecord && quantity > 0 {
           TandemWorldOverlay.SnapItem(which, record, ItemID.GetRngSeed(id), quantity);
           if Equals(ItemID.GetStructure(id), gamedataItemStructure.Unique) {
             if which == 0 || which == 3 {
