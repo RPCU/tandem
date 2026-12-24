@@ -297,6 +297,84 @@ public class TandemVmTestAnger {
     TandemVmEqualInt(scene.anger.HandedOut(scene.gang[0].GetEntityID(), [true, true, false], 1u), 0, "the partner hit it just now");
   }
 
+  // Got away from a gang no V is near any more (Attitudes.reds' scan lists it
+  // no longer): let go of all the same, at the next look.
+  public static func TestAwayFromAGangNobodyIsNear() -> Void {
+    let scene = VmAnger.Scene();
+    scene.Provoke(1);
+    scene.Step(10.0);
+    TandemVmEqualStr(scene.Seen(), "2 2 1;2 2 1;", "drawn in");
+    scene.Move(1, -80.0);
+    scene.Move(2, 95.0);
+    let none: array<ref<NPCPuppet>>;
+    scene.anger.Step(12.0, none, scene.bodies, scene.players, 1u);
+    TandemVmEqualStr(scene.Seen(), "2 1 1;2 1 1;", "let go of, the one who did it not");
+  }
+
+  // A copy's own reaction is no deed (its owner's NPC may be neutral), nor
+  // are the police's; one of ours that turns is.
+  public static func TestACopysReactionIsNoDeed() -> Void {
+    let scene = VmAnger.Scene();
+    TandemVmSetInt("started", 1);
+    let system = TandemSystem.Of(GetGameInstance());
+    system.m_you = 1u;
+    system.m_npcs = new TandemNpcs();
+    system.m_npcs.VmTestProxy(30u, scene.gang[0].GetEntityID());
+    let point: TandemStreamedPoint;
+    point.entity = scene.gang[0].GetEntityID();
+    point.other = scene.bodies[0].GetEntityID();
+    point.name = n"sixthstreet";
+    point.value = 0;
+    scene.anger.Heard(point, 1u);
+    TandemVmAssert(!scene.anger.VmTestDeed(n"sixthstreet", 1u), "a copy turned on our V: nothing");
+    point.other = scene.bodies[1].GetEntityID();
+    scene.anger.Heard(point, 1u);
+    TandemVmAssert(!scene.anger.VmTestDeed(n"sixthstreet", 2u), "nor on the partner's");
+    // The call itself: a copy turns nobody, unless our V hit it.
+    TandemVmAssert(!AIActionHelper.TryChangingAttitudeToHostile(scene.gang[0], scene.bodies[0]), "refused");
+    TandemVmEqualStr(scene.Seen(), "1 1 1;1 1 1;", "nobody turned");
+    TandemVmAssert(TandemAnger.CopysOwn(scene.gang[0], scene.bodies[0]), "its own doing");
+    scene.gang[0].m_tandemOwnHitAt = 12.0;
+    TandemVmAssert(!TandemAnger.CopysOwn(scene.gang[0], scene.bodies[0]), "our V hit it: a deed");
+    TandemVmAssert(TandemAnger.CopysOwn(scene.gang[0], scene.bodies[1]), "not the partner's");
+    TandemVmAssert(!TandemAnger.CopysOwn(scene.gang[1], scene.bodies[0]), "one we run: as the game has it");
+    point.entity = scene.gang[1].GetEntityID();
+    point.name = n"police";
+    scene.anger.Heard(point, 1u);
+    TandemVmAssert(!scene.anger.VmTestDeed(n"police", 2u), "the police: each V's own heat");
+    point.name = n"sixthstreet";
+    scene.anger.Heard(point, 1u);
+    TandemVmAssert(scene.anger.VmTestDeed(n"sixthstreet", 2u), "one we run: a deed");
+    TandemVmSetInt("started", 0);
+  }
+
+  // Our V only drawn in: its neutral word, copied onto the puppets
+  // (CopyAgents), does not take the culprit's enemy from it, nor undoes a
+  // partner drawn in.
+  public static func TestTheCopyKeepsTheCulprit() -> Void {
+    let scene = VmAnger.Scene();
+    let npc = scene.gang[0];
+    TandemVmAssert(!scene.anger.Keeps(npc, scene.bodies[1], 1), "neutral: our V's word goes");
+    scene.Provoke(2);
+    scene.Step(10.0);
+    TandemVmEqualInt(scene.anger.ToCopy(npc, scene.bodies[0], 1u, 2), 1, "our V drawn in: neutral to copy");
+    TandemVmAssert(scene.anger.Keeps(npc, scene.bodies[1], 1), "the partner did it: stays its enemy");
+    TandemVmAssert(!scene.anger.Keeps(npc, scene.bodies[1], 2), "a hostile word goes");
+    scene = VmAnger.Scene();
+    scene.Provoke(1);
+    scene.Step(10.0);
+    TandemVmAssert(scene.anger.Keeps(scene.gang[0], scene.bodies[1], 1), "the partner drawn in: this rule lets go of it");
+    // As an NPC handed over mid-fight comes to our copying: the partner did
+    // it, our V was drawn in.
+    scene = VmAnger.Scene();
+    scene.Provoke(2);
+    scene.Step(10.0);
+    let attitudes = new TandemAttitudes();
+    let puppets = [scene.bodies[1], scene.bodies[2]];
+    attitudes.VmTestCopy(11.0, scene.anger, scene.bodies[0], scene.gang, puppets);
+    TandemVmEqualStr(scene.Seen(), "2 2 1;2 2 1;", "copied: still the partner's enemy");
+  }
+
   // The session over: what we set is undone, a deed is not.
   public static func TestSessionOver() -> Void {
     let scene = VmAnger.Scene();
@@ -330,4 +408,17 @@ public class TandemVmTestAnger {
     scene.anger.Note(n"zone", 1u, true);
     TandemVmEqualInt(scene.anger.Relation(n"zone", 1u, 2), 1, "a zone our V turned for good: not copied");
   }
+}
+
+@addMethod(TandemAnger)
+public func VmTestDeed(group: CName, player: Uint32) -> Bool {
+  return IsDefined(this.DeedOf(group, player));
+}
+
+@addMethod(TandemAttitudes)
+public func VmTestCopy(now: Float, anger: ref<TandemAnger>, player: ref<GameObject>, gang: array<ref<NPCPuppet>>, puppets: array<ref<GameObject>>) -> Void {
+  this.m_game = GetGameInstance();
+  this.m_anger = anger;
+  this.m_you = 1u;
+  this.CopyAgents(now, player, gang, puppets);
 }

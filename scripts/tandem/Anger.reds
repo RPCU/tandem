@@ -17,6 +17,10 @@
 // that V itself. Let go of once the NPC has calmed, or that V got away from
 // it; one who hits the gang meanwhile has a deed of its own, and stays its
 // enemy as in single player. The police are each V's own heat (Police.reds).
+// A copy's own reaction is no deed, and turns nobody: the game that runs that
+// NPC says whom it fights (copies just come, their brains not off yet, turned
+// on both Vs beside a fight, their NPCs neutral all along; the first call
+// turns the whole group on that V, those we run too: round-1, 2026-12-24).
 
 // An attitude group turned by one player's deed. `table`: the group table
 // itself changed (a zone set to change it for good), which every NPC of the
@@ -63,11 +67,25 @@ public class TandemAnger {
   public func Take(you: Uint32) -> Void {
     let points = TandemStreaming.TakePoints(TandemPointKind.Anger());
     for point in points {
-      let player = this.PlayerOf(point.other, you);
-      if player != 0u && IsNameValid(point.name) {
-        this.Note(point.name, player, point.value == 1);
+      this.Heard(point, you);
+    }
+  }
+
+  // One deed queued: `entity` an NPC that turned on `other` (a zone: both the
+  // V that set it off).
+  public func Heard(point: TandemStreamedPoint, you: Uint32) -> Void {
+    let player = this.PlayerOf(point.other, you);
+    if player == 0u || !IsNameValid(point.name) || Equals(point.name, n"police") {
+      return;
+    }
+    if point.entity != point.other {
+      let npc = GameInstance.FindEntityByID(this.m_game, point.entity) as ScriptedPuppet;
+      let who = GameInstance.FindEntityByID(this.m_game, point.other) as GameObject;
+      if IsDefined(npc) && (npc.IsPrevention() || TandemAnger.CopysOwn(npc, who)) {
+        return;
       }
     }
+    this.Note(point.name, player, point.value == 1);
   }
 
   private func PlayerOf(body: EntityID, you: Uint32) -> Uint32 {
@@ -129,6 +147,31 @@ public class TandemAnger {
     return table == 2 && !deed.table ? attitude : 1;
   }
 
+  // An NPC another game runs, turning here on a V by itself: not when our V hit
+  // that copy (then the gang around it, those we run too, turns as in single
+  // player). Reads only: called from the hook below.
+  public static func CopysOwn(npc: ref<ScriptedPuppet>, target: ref<GameObject>) -> Bool {
+    if !TandemNative.IsStarted() || !IsDefined(npc) || !TandemOwn.IsProxy(npc.GetGame(), npc.GetEntityID()) {
+      return false;
+    }
+    let body = npc as NPCPuppet;
+    let hit = IsDefined(target) && IsDefined(body) && target.IsPlayer() && TandemPolice.OwnHitAt(body) > 0.0;
+    return !hit;
+  }
+
+  // The attitude our V has to copy onto `player`'s puppet (ToCopy) is not
+  // to undo what this rule keeps there: that V did it, or was drawn in. An NPC
+  // handed to us mid-fight is new to our copying, and lost its culprit so
+  // (round-1, 2026-12-24: hostile to player 1 for half a second).
+  public func Keeps(npc: ref<NPCPuppet>, body: ref<GameObject>, attitude: Int32) -> Bool {
+    let agent = npc.GetAttitudeAgent();
+    if attitude == 2 || !Equals(agent.GetAttitudeTowards(body.GetAttitudeAgent()), EAIAttitude.AIA_Hostile) {
+      return false;
+    }
+    let player = this.PlayerOf(body.GetEntityID(), 0u);
+    return player != 0u && (IsDefined(this.DrawnOf(npc.GetEntityID(), player)) || IsDefined(this.DeedOf(agent.GetAttitudeGroup(), player)));
+  }
+
   private func DrawnOf(npc: EntityID, player: Uint32) -> ref<TandemDrawn> {
     for drawn in this.m_drawn {
       if drawn.player == player && drawn.npc == npc {
@@ -145,13 +188,27 @@ public class TandemAnger {
       return;
     }
     this.OwnDeeds(you);
-    for npc in npcs {
+    let looked = npcs;
+    this.AddFar(looked);
+    for npc in looked {
       let agent = npc.GetAttitudeAgent();
       if IsDefined(agent) && !npc.IsPrevention() && !npc.IsDead() && !TandemLedger.QuestNpc(npc) {
         this.StepOne(now, npc, agent, bodies, players, you);
       }
     }
     this.LetGoUnseen(now);
+  }
+
+  // Those that drew a V in and are in no V's range any more: the scan reaches
+  // 60 m, as far as the rule holds on, so one who got away was let go of only
+  // once out of range for 30 s (round-1, 2026-12-24).
+  private func AddFar(out npcs: array<ref<NPCPuppet>>) -> Void {
+    for drawn in this.m_drawn {
+      let npc = GameInstance.FindEntityByID(this.m_game, drawn.npc) as NPCPuppet;
+      if IsDefined(npc) && !ArrayContains(npcs, npc) && !TandemOwn.IsProxy(this.m_game, drawn.npc) {
+        ArrayPush(npcs, npc);
+      }
+    }
   }
 
   private func StepOne(now: Float, npc: ref<NPCPuppet>, agent: ref<AttitudeAgent>, bodies: array<ref<GameObject>>, players: array<Uint32>, you: Uint32) -> Void {
@@ -434,6 +491,9 @@ public final static func TryChangingAttitudeToHostile(owner: ref<ScriptedPuppet>
   let mine = IsDefined(owner) ? owner.GetAttitudeAgent() : null;
   let theirs = IsDefined(target) ? target.GetAttitudeAgent() : null;
   let neutral = TandemNative.IsStarted() && IsDefined(mine) && IsDefined(theirs) && Equals(mine.GetAttitudeTowards(theirs), EAIAttitude.AIA_Neutral);
+  if neutral && TandemAnger.CopysOwn(owner, target) {
+    return false;
+  }
   let result = wrappedMethod(owner, target);
   if neutral && result {
     TandemStreaming.QueuePoint(TandemPointKind.Anger(), owner.GetEntityID(), target.GetEntityID(), mine.GetAttitudeGroup(), owner.GetWorldPosition(), 0);
