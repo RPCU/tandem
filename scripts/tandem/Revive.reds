@@ -141,7 +141,7 @@ public class TandemRevive {
   private let m_testNote: String;
   private let m_testNoteFrench: Bool;
   // When the bar last held another message (CountDown).
-  private let m_barTaken: Float = -1000.0;
+  private let m_barTaken: Float;
   // (test) "revive out": the next fall is out.
   private let m_testOut: Bool;
   // (test) "god immortal" or "god on": our V stays up, never down (a
