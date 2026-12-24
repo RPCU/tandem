@@ -10,6 +10,7 @@ cmd coop set friendly_fire off
 expect 'setting: friendly_fire = off' 10
 $game key 1 >/dev/null
 expect 'pause: our pause menu opened, pausing everyone' 12
+happened "$(since | grep -c 'pause: our pause menu opened, pausing everyone' || true)" 'pause menu opened by its key in a session'
 mark
 cmd coop menu settings
 # The rows built, in order: what more players change, friendly fire, when
