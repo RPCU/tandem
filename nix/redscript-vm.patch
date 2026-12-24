@@ -2018,10 +2018,10 @@ index 7d0abb3..215bf2e 100644
  }
 diff --git a/shell/src/solo.rs b/shell/src/solo.rs
 new file mode 100644
-index 0000000..573d4d8
+index 0000000..6c90108
 --- /dev/null
 +++ b/shell/src/solo.rs
-@@ -0,0 +1,177 @@
+@@ -0,0 +1,197 @@
 +// redscript-sh BUNDLE TESTS_DIR --solo PLACES: our scripts while nobody plays
 +// with us (vm/src/solo.rs). PLACES (tools/scripts-solo.py), a line each:
 +//   wrap Class.Method   a method of the game's we wrap
@@ -2080,6 +2080,7 @@ index 0000000..573d4d8
 +    let mut added = HashSet::new();
 +    let mut known: HashMap<String, Vec<String>> = HashMap::new();
 +    let mut entries = vec![];
++    let mut mixed: Vec<(bool, String)> = vec![];
 +    for line in text.lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
 +        let mut words = line.splitn(3, ' ');
 +        let (kind, name) = (words.next().unwrap_or(""), words.next().unwrap_or(""));
@@ -2095,6 +2096,8 @@ index 0000000..573d4d8
 +                let givers: Vec<String> = words.next().unwrap_or("").split(',').filter(|g| !g.is_empty()).map(str::to_owned).collect();
 +                entries.push((kind == "wrap", name.to_owned(), givers));
 +            }
++            // (mix wrap|own Class.Method: run before a tick, for what it takes up.)
++            "mix" => mixed.push((name == "wrap", words.next().unwrap_or("").to_owned())),
 +            other => anyhow::bail!("{places}: {other}?"),
 +        }
 +    }
@@ -2151,7 +2154,8 @@ index 0000000..573d4d8
 +                }
 +            }
 +            if !givers.is_empty() && !vm.solo_holds(&class) {
-+                println!("left\t{name}\tthe game never got one\t1\t");
++                println!("unseen\t{name}\tthe game never got one\t1\t");
++                println!("ran\t{name}\t\t0\t");
 +                return true;
 +            }
 +            if let Some(solo) = vm.solo_mut() {
@@ -2160,7 +2164,23 @@ index 0000000..573d4d8
 +            let before = asked(plugin);
 +            let mut whole = 0;
 +            let mut session = 0;
-+            for _ in 0..runs {
++            // The tick takes up what the other places left for it.
++            let tick = name.ends_with("Tick.Call") && !mixed.is_empty();
++            for run in 0..runs {
++                if tick {
++                    let did = vm.solo_mut().map(|s| std::mem::take(&mut s.did)).unwrap_or_default();
++                    for k in 0..4 {
++                        let (wrap, other) = &mixed[(run as usize * 4 + k) % mixed.len()];
++                        for idx in vm.solo_entries(other, *wrap) {
++                            if !matches!(panic::catch_unwind(AssertUnwindSafe(|| vm.solo_run(idx, *wrap))), Ok(Ok(()))) {
++                                vm.settle();
++                            }
++                        }
++                    }
++                    if let Some(solo) = vm.solo_mut() {
++                        solo.did = did;
++                    }
++                }
 +                for idx in &found {
 +                    match panic::catch_unwind(AssertUnwindSafe(|| vm.solo_run(*idx, *wrap))) {
 +                        Ok(Ok(())) => whole += 1,
@@ -3520,7 +3540,7 @@ index a0ff5dd..c91d54d 100644
  macro_rules! args {
      ( $( $exprs:expr ),* ) => {
 diff --git a/vm/src/lib.rs b/vm/src/lib.rs
-index de290ec..df22269 100644
+index de290ec..934e5e9 100644
 --- a/vm/src/lib.rs
 +++ b/vm/src/lib.rs
 @@ -1,6 +1,5 @@
@@ -4892,17 +4912,26 @@ index de290ec..df22269 100644
              return Err(RuntimeError::UndefinedNative(name));
          };
          let pool = self.metadata.pool();
-@@ -616,7 +1507,8 @@ impl<'pool> VM<'pool> {
+@@ -613,10 +1504,17 @@ impl<'pool> VM<'pool> {
+     }
+ 
+     fn exit(&mut self, frame: &Frame<'_>, returns: bool) {
++        let alone = self.solo.is_some();
          self.arena.mutate(|mc, root| {
              let mut stack = root.stack.borrow_mut(mc);
              if returns {
 -                let val = stack.pop().unwrap();
-+                // (A callback may end without the Bool it promises: nothing there.)
-+                let val = stack.pop().unwrap_or(Value::Obj(Obj::Null));
++                let val = match stack.pop() {
++                    Some(val) => val,
++                    // (Alone, whole callbacks run, some of other mods': one
++                    // may end without the Bool it promises.)
++                    None if alone => Value::Obj(Obj::Null),
++                    None => panic!("a function that promises a value gives none"),
++                };
                  stack.resize(frame.sp, Value::Obj(Obj::Null));
                  stack.push(val);
              } else {
-@@ -633,71 +1525,202 @@ impl<'pool> VM<'pool> {
+@@ -633,71 +1531,202 @@ impl<'pool> VM<'pool> {
          }
      }
  
@@ -5132,7 +5161,7 @@ index de290ec..df22269 100644
              }
              Instr::Context(_) => {
                  self.exec(frame)?;
-@@ -705,18 +1728,30 @@ impl<'pool> VM<'pool> {
+@@ -705,18 +1734,30 @@ impl<'pool> VM<'pool> {
                  match frame.next_instr().unwrap() {
                      Instr::ObjectField(idx) => {
                          self.exec(frame)?;
@@ -5167,7 +5196,7 @@ index de290ec..df22269 100644
                              Ok(())
                          })?;
                      }
-@@ -740,6 +1775,43 @@ impl<'pool> VM<'pool> {
+@@ -740,6 +1781,43 @@ impl<'pool> VM<'pool> {
      }
  }
  
@@ -5211,7 +5240,7 @@ index de290ec..df22269 100644
  #[derive(Debug)]
  pub struct Frame<'pool> {
      function: &'pool Function,
-@@ -798,20 +1870,50 @@ enum Action {
+@@ -798,20 +1876,50 @@ enum Action {
  pub struct VMRoot<'gc> {
      frames: GcRefLock<'gc, Vec<IndexMap<Value<'gc>>>>,
      stack: GcRefLock<'gc, Vec<Value<'gc>>>,
@@ -7120,10 +7149,10 @@ index 0000000..4ff634a
 +}
 diff --git a/vm/src/solo.rs b/vm/src/solo.rs
 new file mode 100644
-index 0000000..8490c22
+index 0000000..0d82c1f
 --- /dev/null
 +++ b/vm/src/solo.rs
-@@ -0,0 +1,708 @@
+@@ -0,0 +1,755 @@
 +// What our scripts do to the world while nobody plays with us
 +// (docs/architecture/script-bench.md, "Alone"): the player's own game must be
 +// the game's own. Each place where the game runs a script of ours (a wrapped
@@ -7150,7 +7179,7 @@ index 0000000..8490c22
 +use crate::{golden, VMRoot, VM};
 +
 +/// Calls a run may make before it is left: a loop on made-up answers.
-+const ENOUGH: u32 = 20_000;
++const ENOUGH: u32 = 5_000;
 +
 +/// What a function is to our code.
 +#[derive(Clone, Copy, PartialEq, Debug)]
@@ -7212,20 +7241,34 @@ index 0000000..8490c22
 +        slot.0 += 1;
 +    }
 +
-+    fn about(&mut self, idx: PoolIndex<Function>, pool: &ConstantPool) -> About {
++    fn about(&mut self, idx: PoolIndex<Function>, meta: &Metadata<'_>) -> About {
 +        if let Some(about) = self.about.get(&idx.into()) {
 +            return *about;
 +        }
-+        let about = self.tell(idx, pool);
++        let about = self.tell(idx, meta);
 +        self.about.insert(idx.into(), about);
 +        about
 +    }
 +
-+    fn tell(&self, idx: PoolIndex<Function>, pool: &ConstantPool) -> About {
++    fn tell(&self, idx: PoolIndex<Function>, meta: &Metadata<'_>) -> About {
++        let pool = meta.pool();
 +        let name = golden::qualified(pool, idx);
 +        let native = pool.function(idx).map(|f| f.flags.is_native()).unwrap_or(false);
 +        let Some(class) = golden::class_of(pool, idx) else {
-+            return if golden::world_global(&name) { About::Reads } else { About::Computed };
++            if golden::ours(&name) {
++                return if native { About::Own } else { About::Ours };
++            }
++            // One the machine itself computes (operators, casts, maths, texts);
++            // any other global function is judged like a method.
++            return if golden::world_global(&name) {
++                About::Reads
++            } else if meta.has_native(idx) || computes(&name) {
++                About::Computed
++            } else if reads(&name) {
++                About::Reads
++            } else {
++                About::Game
++            };
 +        };
 +        let method = name.rsplit('.').next().unwrap_or("");
 +        if golden::ours(&class) {
@@ -7291,6 +7334,13 @@ index 0000000..8490c22
 +/// A name we give: our tags, our records.
 +fn ours_text(text: &str) -> bool {
 +    text.contains("Tandem") || text.contains("tandem")
++}
++
++/// A global function that only computes, by its name.
++fn computes(name: &str) -> bool {
++    ["Operator", "Cast", "Str", "Array", "Enum", "IntEnum", "Equals", "NotEquals", "IsDefined", "ToString", "ToVariant", "FromVariant"]
++        .iter()
++        .any(|p| name.starts_with(p))
 +}
 +
 +fn text_value<'gc>(kind: StringType, text: &str, mc: &Mutation<'gc>) -> Value<'gc> {
@@ -7400,9 +7450,11 @@ index 0000000..8490c22
 +    fn object<'gc>(&mut self, class: PoolIndex<Class>, deep: u32, mc: &Mutation<'gc>, root: &VMRoot<'gc>) -> Obj<'gc> {
 +        // One the run has met already, half of the time: V is V.
 +        let pool_name = "solo:met";
-+        if self.solo.dice.roll(100) < 55 {
-+            if let Value::Array(met) = root.world().get(pool_name) {
-+                let met = met.borrow();
++        let again = self.solo.dice.roll(100) < 55;
++        if let Value::Array(met) = root.world().get(pool_name) {
++            let met = met.borrow();
++            // (And always once there are many: a loop asks without end.)
++            if again || met.len() >= 200 {
 +                let fits: Vec<_> = met
 +                    .iter()
 +                    .filter_map(|v| v.as_obj().cloned())
@@ -7534,25 +7586,48 @@ index 0000000..8490c22
 +        if solo.calls > ENOUGH {
 +            return Some(Err(RuntimeError::Other("solo: enough".into())));
 +        }
-+        if solo.about(caller, pool) != About::Ours {
++        if solo.about(caller, &self.metadata) != About::Ours {
 +            return None;
 +        }
-+        let about = solo.about(idx, pool);
++        let about = solo.about(idx, &self.metadata);
 +        match about {
 +            About::Ours | About::Computed => return None,
 +            About::Own => {
-+                solo.note("own", golden::qualified(pool, idx), within);
++                let name = golden::qualified(pool, idx);
++                solo.note("own", name.clone(), within.clone());
++                // Handed something of the game's, by the object or its id: what
++                // the plugin does with it may wait for its next frame.
++                let asks = reads(name.rsplit('.').next().unwrap_or(""));
++                let ids = params.iter().any(|p| {
++                    let typ = pool.parameter(*p).ok().and_then(|p| self.metadata.get_type(p.type_));
++                    matches!(typ, Some(TypeId::Struct(c)) if pool.def_name(*c).is_ok_and(|n| &*n == "EntityID"))
++                });
++                let given = ids || self.arena.mutate(|_, root| {
++                    let stack = root.stack.borrow();
++                    stack[stack.len().saturating_sub(params.len())..].iter().any(|a| {
++                        a.unpinned().as_obj().and_then(Obj::as_instance).is_some_and(|i| is_fake(&i.borrow()))
++                    })
++                });
++                if given && !asks {
++                    self.solo.as_mut()?.note("hands", name, within);
++                }
 +                return None;
 +            }
 +            About::Wrapped => solo.wrapped += 1,
 +            About::Reads => {}
 +            About::Game => {
-+                // An object our own code made is no part of the world yet.
++                // An object our own code made is no part of the world, until
++                // the call hands it one that is (a widget put into a page).
 +                let made = self.arena.mutate(|_, root| {
-+                    root.this().as_instance().is_some_and(|i| {
++                    let own = root.this().as_instance().is_some_and(|i| {
 +                        let i = i.borrow();
 +                        !is_fake(&i)
 +                            && pool.def_name(i.tag.to_pool::<Class>()).is_ok_and(|n| !golden::ours(&n))
++                    });
++                    let stack = root.stack.borrow();
++                    let args = &stack[stack.len().saturating_sub(params.len())..];
++                    own && !args.iter().any(|a| {
++                        a.unpinned().as_obj().and_then(Obj::as_instance).is_some_and(|i| is_fake(&i.borrow()))
 +                    })
 +                });
 +                if !made {
@@ -7561,6 +7636,7 @@ index 0000000..8490c22
 +            }
 +        }
 +        self.answer(idx, params, caller, about == About::Wrapped);
++        self.check_gc();
 +        Some(Ok(()))
 +    }
 +
@@ -7685,7 +7761,7 @@ index 0000000..8490c22
 +            fake
 +        });
 +        let solo = self.solo.as_mut().unwrap();
-+        if theirs && caller.is_some_and(|c| solo.about(c, pool) == About::Ours) {
++        if theirs && caller.is_some_and(|c| solo.about(c, &self.metadata) == About::Ours) {
 +            let def = pool.definition(field).unwrap();
 +            let class = pool.def_name(def.parent).map(|n| n.to_string()).unwrap_or_default();
 +            let name = pool.def_name(field).map(|n| n.to_string()).unwrap_or_default();

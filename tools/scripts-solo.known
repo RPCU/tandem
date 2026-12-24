@@ -18,3 +18,8 @@ game	PauseMenuGameController.OnSetMenuEventDispatcher	inkMenuEventDispatcher.Reg
 wrap	MarketSystem.OnDeattachVendorRequest	the game's own not run	only for a spawned entity that never had a vendor, for which the game's would make one just to mark it gone, in the save (Vendors.reds)
 engine	TandemSystem.OnAttach	engine::PoseSeatCombat	set to 0, off, as the world begins
 engine	TandemStorySystem.OnPlayerAttach	engine::SetApartGigs	the gigs our V did as a guest do not start again in its own world (progression.md, "The graph position"); none, an empty list
+game	*MenuGameController.OnInitialize	inkWidget.Reparent	the co-op page's own panel put into the menu's page, hidden until its entry is chosen (Coop.reds, CreatePanel)
+game	SingleplayerMenuGameController.OnSavesForLoadReady	inkWidget.Reparent	an unseen canvas of ours for the saves' pictures (TandemReadSaves)
+hands	*	TandemStreaming.QueueStreamed	an id noted in a list of ours for the next tick, which acts only in a session; the tick is run after these places
+hands	Traffic*.OnTrafficLightChangeEvent	TandemStreet.LightSaid	the colour noted, for a session to send
+hands	Traffic*.OnTrafficLightChangeEvent	TandemStreet.FollowsLight	it only reads: does this light show another game's colours
