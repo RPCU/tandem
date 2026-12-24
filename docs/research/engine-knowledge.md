@@ -344,6 +344,7 @@ found through this table, each number once.
 | 13.482 | An item's id: what the game compares, and why one made again is another (2.51, 2026-12-24) | `loot.md` |
 | 13.491 | An NPC's own mind mounts it again: its behaviour tree's `MountRequest` stays open when the body is taken out before the in-vehicle branch started, and puts it back every 0.27 s; the game's scripts null it and queue `InstantUnmount` | `vehicles.md` |
 | 13.492 | A workspot can put a status effect on who enters it (`statusEffectID`): 27 lay down the dead with `WorkspotStatus.Death`, a puppet in one lost its clothes, head and arms | `npcs.md` |
+| 13.496 | How many of V's lines have a lipsync clip (2026-12-24, 2.51's archives read with `tools/archive`: every scene, the English lipmap and sets; not run) | `story.md` |
 
 ## Top traps (one line each)
 
