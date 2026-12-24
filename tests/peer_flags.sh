@@ -4,7 +4,7 @@
 set -euo pipefail
 peer=$1
 declare -A value=(
-  ["--port"]=27451 ["--look"]=random ["--look-keys"]=looks ["--seed"]=7 ["--name"]=test ["--body"]=male ["--voice"]=female ["--mode"]=idle ["--offset"]="1,2,3"
+  ["--port"]=27451 ["--look"]=random ["--look-keys"]=looks ["--seed"]=7 ["--look-change"]=5 ["--name"]=test ["--body"]=male ["--voice"]=female ["--mode"]=idle ["--offset"]="1,2,3"
   ["--delay"]=100 ["--rate"]=30 ["--pose"]=x.tpose ["--vehicle"]=Vehicle.x
   ["--drive-seconds"]=5 ["--drive-radius"]=60 ["--radio"]=radio_station_09_downtempo ["--paint"]="ff0000,00ff00@120" ["--paint-off-at"]=20 ["--summon"]=5 ["--summon-again"]=15 ["--summon-board"]=10 ["--summon-other"]=5 ["--other-vehicle"]=Vehicle.y ["--time"]=06:30 ["--weather"]=24h_weather_rain
   ["--record"]=x.rec ["--replay"]=x.rec ["--anims"]=x.anims ["--hit-npcs"]=2 ["--hit-you"]=2 ["--pause-at"]=10 ["--pause-for"]=3

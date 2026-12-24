@@ -2442,11 +2442,18 @@ public class TandemTraffic {
     let live: array<wref<VehicleObject>>;
     let heldBack = 0;
     ArrayClear(this.m_heldBodies);
+    // The bodies of the cars we know, listed once for the round: each
+    // vehicle of our world walked every car for its own (FindBody), a third
+    // of the round's script work in a street of a hundred.
+    let bodies: array<EntityID>;
+    for car in this.m_cars {
+      ArrayPush(bodies, car.body);
+    }
     for vehicle in this.m_live {
       if IsDefined(vehicle) {
         let body = vehicle.GetEntityID();
         let at = vehicle.GetWorldPosition();
-        let known = IsDefined(this.FindBody(body));
+        let known = ArrayContains(bodies, body);
         let remote = vehicle.IsVehicleRemoteControlled();
         // A car of our own crowd inside a higher-ranked linked player's
         // region: that game runs the street there. Ours is held back (it
@@ -2478,7 +2485,11 @@ public class TandemTraffic {
         // is a car our V drives remotely (remote-views.md).
         let racer = TandemTrafficRules.RacerOurs(held, away, TandemRaces.Racer(this.m_game, vehicle), remote);
         if TandemTrafficRules.MayAnnounce(this.Announces(owns, vehicle, racer), racer, held, away, known) && this.Eligible(vehicle, body, entities, true) {
+          let cars = ArraySize(this.m_cars);
           this.Place(vehicle, body, at, racer, viewers);
+          if ArraySize(this.m_cars) > cars {
+            ArrayPush(bodies, body);
+          }
         }
       }
     }

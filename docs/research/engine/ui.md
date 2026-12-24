@@ -494,3 +494,24 @@ entityID, isActive}` (`:203110`). The only script caller is the drop
   `atlasResourcePath` are in 2.51's TweakDB): what the wardrobe puts in an
   outfit's slot (`UpdateIcon`, an item's empty image). Its look at a
   caller's size: [to-see].
+
+### 13.461 A map marker asked for while the mappin queue is full is lost, with an id (2026-12-24, the 2.50 and 2.51 exes read with capstone, not run)
+
+- **One queue for every request**: `MappinSystem.RegisterMappin`,
+  `RegisterMappinWithObject` and `UnregisterMappin` (natives `0x140DD07C8`,
+  `0x140DD0984`, `0x141311938` on 2.50) make a request object and push it
+  on a bounded queue of 4096 slots in the system (+0x2C0 on 2.50; the push
+  `0x1409B7438`, inlined on 2.51, the pop there `0x141FAB3D0`). [2.51-offline]
+- **Full: dropped, unsaid.** The push answers false, no caller looks, and
+  the register returns the id it made all the same: an id of non-zero value
+  proves nothing, and a marker taken off may stay. The queue is emptied
+  later: `GetMappin(id)` has nothing in the same tick. [2.51-offline]
+- **When**: a save loading with many map mods; fast travel points, asked
+  for last, go missing (the page of Map Waypoint Bug Fixes, Nexus 32175
+  v1.2.1, read 2026-12-23). [unverified]
+- Its other finding: marker controllers are pooled and update on job
+  threads; a `wref` to a destroyed mappin reads as defined in
+  `UpdateTrackedState`, and a call on it crashes; in `UpdateIcon` the
+  mappin is bound. [unverified]
+- Used: `Objectives.reds` (`story::PinLost`: asked again after 1, 2, 4,
+  8 and 16 s; one taken off is looked for 30 s more, `TakeOff`).

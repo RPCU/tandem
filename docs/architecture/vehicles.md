@@ -634,7 +634,7 @@ song's point still unread after 10 s: …`), else the moment a song
   volume stays a per-player setting.
 - **Getting in and out of a car, every way.** (The hard exits and the car
   rolling on with nobody at the wheel: `vehicle-combat.md`.) Built
-  (2026-12-20, not run in game: scenario `seat-moves`): a puppet that
+  (2026-12-20; scenario `seat-moves`, passed 2026-12-22): a puppet that
   walked to a car standing still (within 6 m, slower than 1 m/s) is
   mounted in its seat as before, then plays the car's own entry, the
   vehicle's `OccupantSlots` workspot as V's vehicle state machine plays it

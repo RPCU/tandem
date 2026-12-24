@@ -239,6 +239,13 @@ void Endpoint::OnHostNpcStates(proto::NpcStates states, std::vector<SessionEvent
   // channel must not bring a track back.
   std::erase_if(states.npcs,
                 [&](const proto::NpcEntry &entry) { return !m_npcs.contains(entry.npc); });
+  // (Its place kept, as its owner's record keeps it: where it is told again
+  // to a new world of ours, OurWorldAnew.)
+  for (const auto &entry : states.npcs) {
+    auto &spawn = m_npcs[entry.npc];
+    spawn.position = entry.position;
+    spawn.yaw = entry.yaw;
+  }
   out.push_back(events::HostNpcStates{std::move(states)});
 }
 
@@ -3518,6 +3525,13 @@ void Endpoint::OurWorldAnew() {
       ours.push_back(npc);
   for (const auto npc : ours)
     SayGone({.npc = npc, .reason = proto::kGoneAway});
+  // The others' NPCs we show, whole: their proxies went with our old world,
+  // and their owners say a health, a seat, a hold or a scale only when it
+  // changes. Left to the scripts' check, each came back from the record
+  // alone: at full health, its driver standing in the road. (A guest's
+  // resync, asked after this, says what its record does not keep.)
+  for (const auto &[npc, spawn] : ProxiedNpcs())
+    ShowNpcHere(npc, m_pending);
   if (IsHost()) {
     OurRecordsAnew();
     return;

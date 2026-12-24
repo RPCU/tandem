@@ -30,6 +30,25 @@ Arm ArmStep(bool dressed, bool heldChanged, float armCheckAt, float now, bool ha
   return armCheckAt > 0.0f && now >= armCheckAt ? Arm::Check : Arm::Keep;
 }
 
+std::string_view ArmsGroup(std::string_view holstered) {
+  for (std::string_view group :
+       {"holstered_mantis", "holstered_strong", "holstered_nanowire", "holstered_launcher"})
+    if (holstered == group)
+      return group;
+  return "holstered_default";
+}
+
+bool ArmsPart(std::string_view component) {
+  return component.starts_with("a0_") || component.find("nail") != std::string_view::npos ||
+         component == "right_arm" || component == "left_arm";
+}
+
+Arms ArmsStep(bool hide, bool hidden, float armsCheckAt, float now) {
+  if (!hide)
+    return hidden ? Arms::Show : Arms::Keep;
+  return !hidden || now >= armsCheckAt ? Arms::Hide : Arms::Keep;
+}
+
 bool Reseats(bool dressed, bool seatChanged) { return dressed && seatChanged; }
 
 bool YieldsSeat(bool yielded, bool driverSeat, bool claimed) {

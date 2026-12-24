@@ -921,16 +921,17 @@ struct TandemNative : Red::IScriptable {
   static void VehicleSmoothing(bool on) { Runtime::Get().SetVehicleSmoothing(on); }
 
   // Our V's look (customization keys + the clothes shown, its voice tone),
-  // sent when it changes. Answers the number of look keys (0: the state was
+  // sent when it changes; `arms` the arms group of the arm cyberware worn
+  // (puppets::ArmsGroup). Answers the number of look keys (0: the state was
   // not usable).
   static std::int32_t
   SubmitAppearance(Red::Handle<Red::game::ui::ICharacterCustomizationState> state, bool male,
-                   bool voiceMale, Red::DynArray<Red::TweakDBID> items,
+                   bool voiceMale, Red::CString arms, Red::DynArray<Red::TweakDBID> items,
                    Red::DynArray<TandemRecordHint> hints) {
     proto::Appearance appearance;
     appearance.body = male ? proto::Body::Male : proto::Body::Female;
     appearance.voice = voiceMale ? proto::Body::Male : proto::Body::Female;
-    appearance.look = engine::CollectLook(state, male);
+    appearance.look = engine::CollectLook(state, male, arms.c_str());
     for (std::uint32_t i = 0; i < items.size(); ++i)
       if (appearance.items.size() < proto::kMaxAppearanceItems) {
         appearance.items.push_back(items[i].value);
