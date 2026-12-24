@@ -992,6 +992,8 @@ ToHash` with bit 0 of its parameter flags set (frame +0x60, a bitmask:
   puppet (2026-11-21 to 0.4.0); a local since. In a session both vanilla
   methods are ours (`Shots.reds`, wraps that run the game's own with no
   session): each shot reads its records into locals.
+  Accepted limit: a shot fired as a session starts or ends may take one
+  method of each, its miss then raised by another gun's record or none.
 - **The same pattern elsewhere** (read, 2.51 scripts): of the functions
   `AIWeapon.Fire` reaches (77, by name, 8 calls deep) only these two store a
   counted reference in an object the shooters share; of the damage
