@@ -112,6 +112,29 @@ public class TandemVmTestAboard {
     TandemVmEqualInt(system.m_aboardLostSteps, 0, "on foot: over");
   }
 
+  // A save loading in a car, a scene's seat: a vehicle state before our V was
+  // ever seen mounted in this world is no lost seat.
+  public static func TestASeatNeverSeenIsNotLost() -> Void {
+    let system = TandemVmTestAboard.Scene();
+    TandemVmTestAboard.Mounting().vmOurs = EntityID.FromHash(0ul);
+    TandemVmSetInt("fallbacks", 0);
+    TandemAboard.Forget(system);
+    let states: array<Int32> = [7, 3];
+    let at = 100.0;
+    for state in states {
+      TandemVmTestAboard.State(state);
+      at += 1.0;
+      TandemVmSetTime(at);
+      TandemAboard.Tick(system);
+      at += 60.0;
+      TandemVmSetTime(at);
+      TandemAboard.Tick(system);
+      TandemVmEqualInt(system.m_aboardLostSteps, 0, "nothing is done");
+      TandemVmEqualInt(TandemAboard.State(GetGameInstance(), GetPlayer(GetGameInstance())), state, "its state is left");
+    }
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing is said");
+  }
+
   // Neither of the game's ways out took: the state itself, and said. A
   // scene's seat is only said.
   public static func TestAStateThatStaysIsPutBackAndSaid() -> Void {
