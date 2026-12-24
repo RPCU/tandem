@@ -31,7 +31,7 @@ from pathlib import Path
 ROOT = str(Path(__file__).resolve().parent.parent)
 KEPT = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "tandem/checks-kept"
 VARIANTS = 24  # passes kept of one check: some work trees' worth
-real_stat, real_scandir = os.stat, os.scandir
+real_stat, real_lstat, real_access, real_scandir = os.stat, os.lstat, os.access, os.scandir
 _seen = {}
 
 
@@ -128,6 +128,16 @@ class Watch:
             self.note(path, "there")
         return real_stat(path, *args, **kwargs)
 
+    def lstat(self, path, *args, **kwargs):
+        if not kwargs.get("dir_fd"):
+            self.note(path, "there")
+        return real_lstat(path, *args, **kwargs)
+
+    def access(self, path, *args, **kwargs):
+        if not isinstance(path, int) and not kwargs.get("dir_fd"):
+            self.note(path, "there")
+        return real_access(path, *args, **kwargs)
+
 
 def named(path):
     """A path as it is kept: the tree's from its root."""
@@ -162,7 +172,7 @@ def main(argv):
 
     watch = Watch()
     sys.addaudithook(watch.hook)
-    os.stat = watch.stat
+    os.stat, os.lstat, os.access = watch.stat, watch.lstat, watch.access
     out, err = Tee(sys.stdout), Tee(sys.stderr)
     sys.argv = [str(check), *argv[1:]]
     sys.path[0] = str(check.parent)
@@ -181,7 +191,7 @@ def main(argv):
             code = code or 0
         finally:
             watch.on = False
-    os.stat = real_stat
+    os.stat, os.lstat, os.access = real_stat, real_lstat, real_access
     for name in set(sys.modules) - before:
         source = getattr(sys.modules[name], "__file__", None)
         if source and source.startswith(ROOT + os.sep):

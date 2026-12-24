@@ -5,14 +5,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 box=$(mktemp -d)
 trap 'rm -rf "$box"' EXIT
-mkdir -p "$box/tree/tools" "$box/tree/scripts/tandem/sub" "$box/tree/docs"
+mkdir -p "$box/tree/tools" "$box/tree/scripts/tandem/sub" "$box/tree/notes"
 cp tools/check-kept.py "$box/tree/tools/"
 export HOME=$box/home XDG_CACHE_HOME=$box/cache COUNT=$box/count TANDEM_VANILLA=$box/vanilla.reds
 unset TANDEM_CHECKS
 cd "$box/tree"
 echo a >scripts/tandem/A.reds
 echo b >scripts/tandem/sub/B.reds
-echo other >docs/other.md
+echo other >notes/other.txt
 echo 'WORD = "one"' >tools/helper.py
 cat >tools/check.py <<'EOF'
 import os, sys, tempfile
@@ -24,12 +24,12 @@ os.utime(os.environ["COUNT"] + "/" + str(len(os.listdir(os.environ["COUNT"]))), 
 texts = [p.read_text() for p in sorted((Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "scripts/tandem").rglob("*.reds"))]
 with tempfile.TemporaryDirectory() as d:
     (Path(d) / "own.txt").write_text("scratch")
-extra = ROOT / "docs/extra.md"
+extra = ROOT / "notes/extra.txt"
 vanilla = Path(os.environ["TANDEM_VANILLA"])
-print(helper.WORD, len(texts), extra.exists(), vanilla.read_text().strip() if vanilla.exists() else "no vanilla", ROOT / "x")
+print(helper.WORD, len(texts), extra.exists(), os.access(ROOT / "notes/access.txt", os.R_OK), os.path.lexists(ROOT / "notes/link.txt"), vanilla.read_text().strip() if vanilla.exists() else "no vanilla", ROOT / "x")
 print("a warning", file=sys.stderr)
 if "write" in sys.argv:
-    (ROOT / "docs/written.md").write_text("x")
+    (ROOT / "notes/written.txt").write_text("x")
 if "program" in sys.argv:
     import subprocess
     subprocess.run(["true"], check=True)
@@ -67,7 +67,7 @@ run() { # RUNS-MORE CODE WHAT [ARGS...]: does it run the check, how does it end
 run 1 0 "the first time"
 run 0 0 "nothing changed"
 run 0 0 "our own folder named" "$PWD/scripts/tandem"
-echo more >>docs/other.md
+echo more >>notes/other.txt
 run 0 0 "a file it does not read"
 echo a2 >scripts/tandem/A.reds
 run 1 0 "a file it read"
@@ -77,8 +77,12 @@ echo c >scripts/tandem/sub/C.reds
 run 1 0 "a new file in a folder it lists"
 rm scripts/tandem/sub/C.reds
 run 0 0 "gone again"
-echo there >docs/extra.md
+echo there >notes/extra.txt
 run 1 0 "a file it looked for is there"
+echo there >notes/access.txt
+run 1 0 "the same by os.access"
+echo there >notes/link.txt
+run 1 0 "the same by os.lstat"
 echo vanilla >"$TANDEM_VANILLA"
 run 1 0 "one outside the tree too"
 sleep 0.01
