@@ -17,6 +17,7 @@ expect 'joined \(player [0-9]+' 20
 cmd god on
 mkdir -p "$out"
 seen=''
+bad=''
 # ganger: a fresh one, armed, its brain off, our V 5 m from it where its view
 # finds it: three spawned at most, each looked at from every side with ground.
 ganger() {
@@ -96,6 +97,86 @@ PILOT
   $game pilot run "$out/$1-through.pilot" >"$out/$1-through.log" 2>&1
 }
 cmd test give Items.Preset_Lexington_Default
+# (npc-absent-twin: a partner's copy of an NPC mostly stands on the spot of our
+# own, held back, 3 mm apart in pair-crowd-night's lists, 2026-12-23. Hidden
+# the old way ours kept its hit shapes there: whether it took our V's rounds
+# from the visible one is measured; it fails on the new way alone.)
+# volley NAME: ten rounds at the spot of $seen; $took "HIDDEN TWIN ROUNDS".
+volley() {
+  local x y z aim before after
+  read -r x y z <<<"$(place | sed 's/ at //')"
+  aim=$(awk -v z="$z" 'BEGIN { print z + 0.9 }')
+  cat >"$out/volley.pilot" <<PILOT
+limit 60
+needs veh == 0
+act equip weapon
+until weapon == 1 timeout 6
+act reload
+wait 3
+act look $x $y $aim 1
+wait 0.6
+PILOT
+  pilot "$out/volley.pilot"
+  hits
+  before=$rounds
+  cat >"$out/volley.pilot" <<PILOT
+limit 60
+needs veh == 0
+repeat 10
+  act look $x $y $aim 1
+  trigger rt 1 0.08
+  wait 0.5
+end
+PILOT
+  pilot "$out/volley.pilot"
+  pause 1 # settle: the last hit through its pipeline
+  hits
+  after=$rounds
+  took="$on_it $on_twin $((before - after))"
+  note "$1: $on_it hit(s) on the hidden one, $on_twin on the visible one, of $((before - after)) round(s) ($line)"
+}
+# hits: what each took since the last time, and the rounds left.
+hits() {
+  mark
+  cmd absent hits
+  expect 'visibility: test: hits: ' 5
+  line=$(since | grep -aoE 'hits: .*' | tail -1)
+  read -r on_it on_twin rounds <<<"$(sed -E 's/hits: ([0-9]+) on it, ([0-9]+) on its twin .*, ([0-9]+) round.*/\1 \2 \3/' <<<"$line")"
+}
+twin() {
+  mark
+  cmd absent twin
+  expect 'visibility: test: twin at .* m from it' 20
+  note "$(since | grep -aoE 'twin at .* m from it' | tail -1)"
+  pause 1 # settle: its time stopped
+}
+
+if [ -n "${absent_twin:-}" ]; then
+  # Nobody else there: what ten rounds do.
+  ganger
+  absent near
+  volley "one alone"
+  # The old way.
+  ganger
+  absent old
+  twin
+  volley "the old way"
+  # Out of the way.
+  ganger
+  absent on
+  twin
+  shot npc-absent-twin
+  volley "out of the way"
+  read -r on_it on_twin fired <<<"$took"
+  [ "$fired" -gt 0 ] || fail "no round fired: $line"
+  [ "$on_it" = 0 ] || bad+="; $on_it of $fired round(s) hit the one out of the way"
+  [ "$on_twin" -ge "$((fired - 1))" ] || bad+="; only $on_twin of $fired round(s) reached the visible one"
+  cmd absent clear
+  cmd god off
+  reject 'watchdog: game thread silent'
+  [ -z "$bad" ] || fail "${bad#; }"
+  return 0
+fi
 
 # The old way.
 ganger
@@ -129,7 +210,6 @@ acts() {
 
 # Out of the way. (What is wrong is gathered, and fails at the end: each step
 # tells something.)
-bad=''
 ganger
 acts
 note "its brain off alone, no orders: $acts"
@@ -150,16 +230,7 @@ if has -aE 'our V.s view finds it' <<<"$seen"; then
 fi
 acts
 note "out of the way, what it does: $acts"
-case $acts in
-still*) ;;
-*)
-  absent freeze
-  pause 2 # settle: its last step
-  acts
-  note "its own time stopped, what it does: $acts"
-  case $acts in still*) bad+="; it acts out of the way until its own time is stopped" ;; *) bad+="; it acts out of the way, its own time stopped or not: $acts" ;; esac
-  ;;
-esac
+case $acts in still*) ;; *) bad+="; it acts out of the way: $acts" ;; esac
 looked
 stood=$(place)
 through gone || bad+="; our V did not shoot at its spot and walk onto it: $(grep -a 'FAIL' "$out/gone-through.log" | tail -1)"
@@ -182,6 +253,13 @@ pause 3 # settle: its last step and shot over
 if stand; then
   shot npc-absent-armed-back
   note "back: $seen"
+  has -aE 'its time stopped' <<<"$seen" && bad+="; back, its time still stopped: $seen"
+  # Our V can hit it again: its shapes their own size.
+  was=$(sed -E 's/.*health ([0-9.]+).*/\1/' <<<"$seen")
+  through back || note "back, our V walks into it ($(grep -a 'FAIL' "$out/back-through.log" | tail -1))"
+  looked
+  awk -v a="$was" -v b="$(sed -E 's/.*health ([0-9.]+).*/\1/' <<<"$seen")" 'BEGIN { exit !(b < a) }' || bad+="; back, our V's shots do not hurt it (health $was before): $seen"
+  note "back, shot at: $seen"
 else
   bad+="; back, yet our V's view finds it from no side: $seen"
 fi
@@ -192,6 +270,13 @@ cmd absent clear
 pause 5 # settle: a crash of this kind came within a second or two
 query alive world
 note "deleted out of the way: world $alive"
+# The session ends while one is out of the way: it is back by itself.
+ganger
+absent on
+pause 2 # settle: the switches taken
+mark
+cmd coop leave
+expect 'visibility: the session is over, 1 npc\(s\) out of the way are back' 20
 cmd god off
 reject 'watchdog: game thread silent'
 [ -z "$bad" ] || fail "${bad#; }"
