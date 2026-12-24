@@ -103,6 +103,20 @@ public abstract class VmStubsTrade {
     return said;
   }
 
+  // A part of an item (its id: VRecord.reds, the old scope).
+  public static func InnerItemData_GetSlotID(itemData: InnerItemData) -> TweakDBID {
+    return t"AttachmentSlots.Scope";
+  }
+
+  public static func InnerItemData_GetStaticData(itemData: InnerItemData) -> wref<Item_Record> {
+    let record = TandemVmGet("part") as VmItemRecord;
+    if !IsDefined(record) {
+      record = new VmItemRecord();
+      TandemVmSet("part", record);
+    }
+    return record;
+  }
+
   public static func TandemTrade_TradeSettled() -> Bool {
     return true;
   }
@@ -180,6 +194,10 @@ public class VmItemRecord extends Item_Record {
 
   public func ItemType() -> wref<ItemType_Record> {
     return this.vmType;
+  }
+
+  public func TagsContains(item: CName) -> Bool {
+    return false;
   }
 }
 
@@ -413,8 +431,21 @@ public class TandemVmTestTradeUnique {
     TandemVmAssert(!table.VmTestCovers(7), "and no more once given");
   }
 
+  // The pistol sold since: our V does not hold its side, and a commit takes
+  // nothing for it (another pistol stays) and says so.
+  public static func TestNoneLeftIsShort() -> Void {
+    let table = TandemVmTestTradeUnique.Table();
+    let player = GetPlayer(GetGameInstance());
+    TandemVmTestTradeBag.Hold(player, t"Items.VmPistol", 99u, 3.0, TDBID.None());
+    TandemVmTestTradeBag.Say(6, t"Items.VmPistol", 71u, 1, 3.0, TDBID.None());
+    TandemVmAssert(!table.VmTestCovers(6), "not our side whole");
+    table.VmTestApply();
+    TandemVmEqualInt(TandemVmTestTradeBag.Count(player, t"Items.VmPistol", 99u), 1, "the other pistol stays");
+    TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "given now (1 short)"), "one short, said");
+  }
+
   // Two pistols of one record and seed: the one as the table says, whatever
-  // their order; as like each other, the one our V does not wear.
+  // their order.
   public static func TestOfTwoAlikeTheTablesOne() -> Void {
     let table = TandemVmTestTradeUnique.Table();
     let player = GetPlayer(GetGameInstance());
@@ -424,9 +455,25 @@ public class TandemVmTestTradeUnique {
     TandemVmTestTradeBag.Say(6, t"Items.VmPistol", 71u, 1, 4.0, TDBID.None());
     table.VmTestApply();
     TandemVmAssert(items.HasItem(player, plain) && !items.HasItem(player, better), "the upgraded one, second in the bag");
+  }
 
-    table = TandemVmTestTradeUnique.Table();
-    player = GetPlayer(GetGameInstance());
+  // As one of them has the scope the table's had, and the other none.
+  public static func TestOfTwoAlikeTheOneWithItsParts() -> Void {
+    let table = TandemVmTestTradeUnique.Table();
+    let player = GetPlayer(GetGameInstance());
+    let items = GameInstance.GetTransactionSystem(GetGameInstance());
+    let bare = TandemVmTestTradeBag.Hold(player, t"Items.VmPistol", 71u, 4.0, TDBID.None());
+    let scoped = TandemVmTestTradeBag.Hold(player, t"Items.VmPistol", 71u, 4.0, t"Items.VmOldScope");
+    TandemVmTestTradeBag.Say(6, t"Items.VmPistol", 71u, 1, 4.0, t"Items.VmOldScope");
+    table.VmTestApply();
+    TandemVmAssert(items.HasItem(player, bare) && !items.HasItem(player, scoped), "the one with the scope");
+  }
+
+  // As like each other: the one our V does not wear.
+  public static func TestOfTwoTheSameTheOneNotWorn() -> Void {
+    let table = TandemVmTestTradeUnique.Table();
+    let player = GetPlayer(GetGameInstance());
+    let items = GameInstance.GetTransactionSystem(GetGameInstance());
     let worn = TandemVmTestTradeBag.Hold(player, t"Items.VmPistol", 71u, 4.0, TDBID.None());
     let spare = TandemVmTestTradeBag.Hold(player, t"Items.VmPistol", 71u, 4.0, TDBID.None());
     let equipment = new VmEquipment();
