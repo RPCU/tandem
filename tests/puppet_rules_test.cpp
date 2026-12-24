@@ -516,18 +516,24 @@ TEST_CASE("puppets: a seat's request, step by step") {
 TEST_CASE("puppets: out of its seat, our controller is on its body or it gets a new one") {
   using puppets::FootAct;
   using puppets::FootStep;
-  CHECK(FootStep(true, 0.6f, false, true) == FootAct::None);
-  CHECK(FootStep(true, puppets::kFootMost, false, true) == FootAct::Done);
+  constexpr float kNot = -1.f;
+  CHECK(FootStep(true, 0.6f, kNot, true) == FootAct::None);
+  CHECK(FootStep(true, puppets::kFootMost, kNot, true) == FootAct::Done);
   // Not yet handed over: nothing for a second. Then once more.
-  CHECK(FootStep(false, 0.9f, false, false) == FootAct::None);
-  CHECK(FootStep(false, 1.f, false, true) == FootAct::HandOver);
-  CHECK(FootStep(false, 1.1f, true, false) == FootAct::None);
+  CHECK(FootStep(false, 0.9f, kNot, false) == FootAct::None);
+  CHECK(FootStep(false, 1.f, kNot, true) == FootAct::HandOver);
+  CHECK(FootStep(false, 1.1f, 0.1f, false) == FootAct::None);
   // Out of our V's view at once, in it a second later at most.
-  CHECK(FootStep(false, puppets::kFootSoon, true, false) == FootAct::Rebuild);
-  CHECK(FootStep(false, puppets::kFootSoon, true, true) == FootAct::None);
-  CHECK(FootStep(false, puppets::kFootMost, true, true) == FootAct::Rebuild);
-  // Lost again at any moment: the same, never "done".
-  CHECK(FootStep(false, 9.f, true, true) == FootAct::Rebuild);
+  CHECK(FootStep(false, puppets::kFootSoon, 0.5f, false) == FootAct::Rebuild);
+  CHECK(FootStep(false, puppets::kFootSoon, 0.5f, true) == FootAct::None);
+  CHECK(FootStep(false, puppets::kFootMost, 1.5f, true) == FootAct::Rebuild);
+  // Lost late (a hit's reaction): the second hand-over gets its time, seen or
+  // not, and is not taken for done the moment it is made.
+  CHECK(FootStep(false, 2.4f, kNot, true) == FootAct::HandOver);
+  CHECK(FootStep(false, 2.6f, 0.2f, false) == FootAct::None);
+  CHECK(FootStep(true, 2.6f, 0.2f, false) == FootAct::None);
+  CHECK(FootStep(true, 2.9f, 0.5f, false) == FootAct::Done);
+  CHECK(FootStep(false, 2.9f, 0.5f, true) == FootAct::Rebuild);
   static_assert(puppets::kFootMost - puppets::kFootSoon <= 1.f);
 }
 

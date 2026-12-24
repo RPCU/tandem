@@ -156,9 +156,9 @@ public abstract class TandemPuppetDriving {
       puppet.stance = gamedataNPCStanceState.Invalid;
     }
     let driver = TandemNative.BodyDriver(body);
-    let act = TandemPuppetRules.FootStep(driver == 1, now - puppet.footAt, puppet.footAgain, TandemSummons.InView(game, body));
+    let act = TandemPuppetRules.FootStep(driver == 1, now - puppet.footAt, puppet.footAgain > 0.0 ? now - puppet.footAgain : -1.0, TandemSummons.InView(game, body));
     if act == 1 {
-      puppet.footAgain = true;
+      puppet.footAgain = now;
       TandemNative.Log(s"player \(puppet.player): on foot, not moved by our controller\(TandemPuppetDriving.DriverText(driver)): handed over again");
       puppet.reattachAt = now;
       TandemPuppetDriving.Attach(puppet, entities);

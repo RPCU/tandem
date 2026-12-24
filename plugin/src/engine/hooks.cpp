@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <windows.h>
 
 namespace tandem::plugin::engine {
 namespace {
@@ -206,6 +207,14 @@ RED4ext::move::Component *MoveComponentOf(const RED4ext::Handle<RED4ext::ent::En
       return reinterpret_cast<RED4ext::move::Component *>(component.instance);
   return nullptr;
 }
+
+// A copy that says no where the memory is gone, instead of a fault. (Asked of
+// the system, not a __try: clang documents plain loads inside one as not
+// surely covered without /EHa, which we do not build with; not measured.)
+template <class T> bool ReadOwn(const void *from, T &to) {
+  SIZE_T done = 0;
+  return ReadProcessMemory(GetCurrentProcess(), from, &to, sizeof to, &done) && done == sizeof to;
+}
 } // namespace
 
 std::int32_t BodyDriver(const RED4ext::Handle<RED4ext::ent::Entity> &entity) {
@@ -214,13 +223,19 @@ std::int32_t BodyDriver(const RED4ext::Handle<RED4ext::ent::Entity> &entity) {
   const auto *move = MoveComponentOf(entity);
   if (!move)
     return 1;
-  const auto *head = *reinterpret_cast<ControllerHead *const *>(
-      reinterpret_cast<const std::uint8_t *>(move) + kMoveControllerSlot);
+  // (The workspot manager's update may run beside the script tick, re.md
+  // §13.229: whether it swaps a controller there is not known.)
+  const std::uint8_t *head = nullptr;
+  std::uint32_t type = 0;
+  if (!ReadOwn(reinterpret_cast<const std::uint8_t *>(move) + kMoveControllerSlot, head))
+    return 1;
   if (!head)
     return 0;
-  return head->type == PuppetController::kType
+  if (!ReadOwn(head + __builtin_offsetof(ControllerHead, type), type))
+    return 1;
+  return type == PuppetController::kType
              ? 1
-             : 2 + static_cast<std::int32_t>(std::min<std::uint32_t>(head->type, 1000));
+             : 2 + static_cast<std::int32_t>(std::min<std::uint32_t>(type, 1000));
 }
 
 bool AttachController(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::Entity> &entity) {

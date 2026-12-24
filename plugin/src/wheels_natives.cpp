@@ -793,7 +793,7 @@ struct TandemPuppetRules : Red::IScriptable {
   }
   // puppets::FootStep: 0 nothing, 1 hand our controller over again, 2 build
   // its body again, 3 it stands, moved by us.
-  static std::int32_t FootStep(bool ours, float since, bool again, bool inView) {
+  static std::int32_t FootStep(bool ours, float since, float again, bool inView) {
     return static_cast<std::int32_t>(puppets::FootStep(ours, since, again, inView));
   }
   static bool SeatPoseLate(std::uint64_t posed, std::uint64_t seatPosed, float since) {
