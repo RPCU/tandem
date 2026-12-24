@@ -99,6 +99,12 @@ struct BlockRules {
   // A car handed to a game that runs its own of that spot takes that one's
   // body, and that one leaves the share; off: it runs both.
   bool takenJoins{true};
+  // A car shown takes back the body of it a session left there (e1e07790e);
+  // off: another body is spawned beside it.
+  bool takesBackLeft{true};
+  // Our own copy, moved as one shared car's body, is known by the spot it was
+  // parked at for the next one of it; off: by where it stands.
+  bool movedKnown{true};
 };
 
 // What a game's V, or its game, does at a moment of the run.

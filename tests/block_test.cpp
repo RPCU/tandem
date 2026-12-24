@@ -215,3 +215,23 @@ TEST_CASE("block: a moved car handed to a game that runs its own of that spot (F
   CHECK_FALSE(results[0].Clean());
   CHECK(results[1].Clean());
 }
+
+TEST_CASE("block: a car a session left there, and one moved as another's body (seeds 17, 38)") {
+  sim::BlockOptions left{.games = 4, .seed = 17}, moved{.games = 4, .seed = 38};
+  const std::vector<sim::BlockOptions> after{left, moved};
+  left.rules.takesBackLeft = false;
+  moved.rules.movedKnown = false;
+  // (Seed 38 needs its timing: several runs.)
+  const std::vector<sim::BlockOptions> before{left, moved, moved, moved};
+  const auto twice = [](const sim::BlockResult &result) {
+    for (const auto &finding : result.findings)
+      if (finding.find("car twice") != std::string::npos)
+        return true;
+    return false;
+  };
+  const auto off = sim::RunBlocks(before), on = sim::RunBlocks(after);
+  CHECK(twice(off[0]));
+  CHECK((twice(off[1]) || twice(off[2]) || twice(off[3])));
+  CHECK_FALSE(twice(on[0]));
+  CHECK_FALSE(twice(on[1]));
+}

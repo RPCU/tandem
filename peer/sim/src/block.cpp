@@ -1654,15 +1654,21 @@ private:
     if (!Managed(car.body))
       car.own = true;
   }
-  float ApartOf(const Car &car, const p::Vec3 &there, const p::Vec3 &at) const {
-    return m_options.rules.lateCar && traffic::AtSpot(car.spot, there) ? 0.f : Distance(there, at);
+  float ApartOf(const Car &car, std::uint64_t id, const p::Vec3 &there, const p::Vec3 &at) const {
+    const auto known = m_spots.find(id);
+    const bool same = m_options.rules.movedKnown && known != m_spots.end() &&
+                      traffic::SameSpot(car.spot, known->second);
+    return m_options.rules.lateCar && (same || traffic::AtSpot(car.spot, there))
+               ? 0.f
+               : Distance(there, at);
   }
   bool AdoptOwn(Car &car, const p::Vec3 &at) {
     if (!m_options.rules.pairsCars)
       return false;
     for (const auto &[id, body] : m_bodies)
       if (body.car >= 0 && !body.managed && body.record == car.record && !Holds(id) &&
-          m_now >= body.attachedAt && traffic::AdoptsOwn(ApartOf(car, body.at, at), false, true)) {
+          m_now >= body.attachedAt &&
+          traffic::AdoptsOwn(ApartOf(car, id, body.at, at), false, true)) {
         TakeAsBody(car, id);
         ++m_counts["cars adopted"];
         return true;
@@ -1680,7 +1686,7 @@ private:
       const auto *old = BodyOf(car.body);
       if ((car.mine && !old) ||
           !traffic::TakesOver(car.mine, false, false, p::kTrafficParked, 1.f,
-                              ApartOf(car, body.at, car.mine ? old->at : Spot(car))))
+                              ApartOf(car, id, body.at, car.mine ? old->at : Spot(car))))
         continue;
       if (car.mine) {
         m_bodies.at(id).at = old->at;
@@ -1694,12 +1700,27 @@ private:
     }
     return false;
   }
+  bool Reclaim(Car &car, const p::Vec3 &at) {
+    if (!m_options.rules.takesBackLeft)
+      return false;
+    for (auto it = m_left.begin(); it != m_left.end(); ++it) {
+      auto *body = BodyOf(it->first);
+      if (!body || body->record != car.record || Distance(body->at, at) >= 5.f)
+        continue;
+      car.body = it->first;
+      body->at = at;
+      m_left.erase(it);
+      ++m_counts["cars taken back"];
+      return true;
+    }
+    return false;
+  }
   void OnSpawn(p::TrafficId id, std::uint64_t record, const p::Vec3 &at, std::uint64_t spot) {
     if (FindCar(id))
       return;
     Car car{.id = id, .record = record, .spot = spot, .at = at};
     Log(std::format("{:.1f} vehicle {} shown at {:.0f} {:.0f}", m_now, id, at.x, at.y));
-    if (!AdoptOwn(car, at) && !OwnNear(at, record))
+    if (!Reclaim(car, at) && !AdoptOwn(car, at) && !OwnNear(at, record))
       car.body = Spawn(record, at, CarOf(record));
     m_cars.push_back(car);
   }
