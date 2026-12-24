@@ -8,11 +8,11 @@ expect 'puppet [0-9]+: controller handed to the engine' 30
 await_puppet
 cmd revive fresh
 expect 'revive fresh: no recent revive' 5
-# (A test's "[F] Talk": our own prompts are withdrawn from a V that is down.)
+# (A test's "[F] Revive": our own prompts are withdrawn from a V that is down.)
 cmd revive prompt on
 expect 'revive prompt: \(test\) a prompt on screen' 5
 pause 1 # settle: the prompt drawn before the picture
-# To look at: "[F] Talk".
+# To look at: "[F] Revive".
 shot revive-prompts-up
 reject 'kept off the screen'
 cmd revive down
@@ -24,14 +24,14 @@ expect "revive: the game.s prompts not drawn while our V is down" 5
 # The widget holds an active prompt and hides it (said only then).
 expect "revive: a prompt of the game.s kept off the screen, our V is down" 5
 pause 2 # settle: V on the ground before the picture
-# To look at: no "[F] Talk".
+# To look at: no "[F] Revive".
 shot revive-prompts-down
 cmd revive fresh
 expect "revive: the game.s prompts drawn again" 15
 pause 3 # settle: V has stood up
 cmd revive prompt
 expect 'revive prompt: offered true, our V down false' 5
-# To look at: "[F] Talk" again.
+# To look at: "[F] Revive" again.
 shot revive-prompts-after
 cmd revive prompt off
 query health health

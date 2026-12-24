@@ -34,7 +34,7 @@ public class TandemDownPrompts {
     let board = GameInstance.GetBlackboardSystem(game).Get(defs);
     let choice: InteractionChoiceData;
     choice.inputAction = n"Choice1";
-    choice.localizedName = "Talk";
+    choice.localizedName = TandemText.Get("Revive-Prompt");
     let hub: InteractionChoiceHubData;
     hub.id = 731499;
     hub.active = on;
