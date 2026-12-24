@@ -2523,12 +2523,7 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
                 out.push_back(events::PlayerLeft{id});
               }
             m_players = std::move(next);
-            // Whom we are linked with counts the roster's players only: the
-            // host's pairs, here already, are not said again. (One they do
-            // not name yet counts as linked: its own are on their way.)
-            if (std::ranges::all_of(
-                    m_players, [&](const auto &player) { return m_links.Named(player.first); }))
-              NoteGroup(out);
+            NoteGroupHeard(out);
           },
           [&](const proto::PlayerAway &away) {
             // A repeat (a joiner's, a resync's word) changes nothing.
@@ -2543,7 +2538,7 @@ void Endpoint::OnGuestMessage(const proto::Message &message, std::vector<Session
               m_away.erase(away.player);
             }
             out.push_back(events::PlayerAway{known->second, away.away != 0});
-            NoteGroup(out); // (as the roster's)
+            NoteGroupHeard(out);
           },
           [&](const proto::PlayerSilent &silent) {
             // (SilentPlayers says it; the timeout's PlayerAway, or a word of
