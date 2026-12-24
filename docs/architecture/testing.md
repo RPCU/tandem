@@ -1647,8 +1647,46 @@ in game again for a change its recording can stand in for
   with the game), wrefs expiring, timing and frame cost, a protocol bump
   (a message that no longer decodes counts as undecodable: record again).
 
+## Simulated time
+
+`tandem-tests` and `tandem-peer sim-fuzz` run on a clock of their own
+(`peer/sim/include/tandem/sim/virtual_clock.hpp`): a
+wait costs nothing, and thirty seconds of a session take the time its
+endpoints compute. The linker sends the clock readings and waits of the
+program, of core and of ENet to it (`--wrap`, `peer/CMakeLists.txt`); none
+of them is changed. The clock moves only when every thread waits and no
+socket has anything to read, then to the first deadline; a poll that does
+not wait costs 0.2 ms, a reading 0.2 us. The sockets stay real.
+
+- **On the machine's clock**: `TANDEM_TEST_REAL_TIME=1`, a run against a
+  real relay (`tests/relay_loopback.sh`), every other mode of `tandem-peer`,
+  `sim-fuzz --real-time`. A test that measures the machine, or waits for a thread that blocks
+  on something else than time or a socket (a condition variable, a disk),
+  holds a `sim::RealTime`; without it the clock stands still, and after
+  30 s the program ends saying so.
+- **In CI** the suite runs so on every push; the end of its log names the
+  cases that took the machine's clock. On `rc-*` and by hand the job
+  `real clock` runs every case on both clocks (`tools/ci-unit-tests.sh`,
+  slices side by side) and compares them case by case
+  (`tools/ci-verdicts.py`). It does not hold the run's verdict up, but it
+  is read: a final candidate is green on both, and a case that differs is
+  a fault of the case, of core or of the clock.
+- **Never in the game**: the clock is part of `tandem-peer` and
+  `tandem-tests` (`tandem_simulated_time`), not of core, nor of any
+  Windows build (`TANDEM_BUILD_PEER` is off there).
+- **What it does not show**: a machine too slow for its frames, threads
+  that run late or into each other, the system's own delays between a send
+  and its reading: on it nobody is ever late, and a seed draws other losses
+  than on the machine's clock. A test that is about uneven frames or a hitch
+  makes them itself. So a final candidate runs on both clocks, the cases and
+  the fuzz's seeds. The example: party seed 7019 is green on simulated time
+  and red on the machine's (run 51514849075: a guest on a bad link had the
+  host's Welcome 3.2 s late and set its clock by it until the first Pong),
+  one of 200 seeds; the 199 others and every case were alike.
+
 ## Busy machines
 
+(On the machine's clock only; simulated time waits for the machine.)
 The loopback and session tests run real endpoints against the wall clock,
 and they used to fail now and then on a loaded machine (a build beside
 them, three test runs at once, anya at load ~24: a join that took longer
@@ -1796,9 +1834,10 @@ C++ builds (`AGENTS.md`, Git).
   `scenarios-patterns.py`, `degraded.py lint`),
   `core build (Linux)` (`task build:linux` with GCC 16, the devenv's: the
   tests' seeded links are measured with its libstdc++), then `core tests`
-  in two jobs on its binaries (`unit`: `tandem-tests` in slices side by side,
-  `tools/ci-unit-tests.sh`; `peer and relay scripts`: `tests/peer_*.sh`,
-  `relay-loopback`), and
+  in two jobs on its binaries (`unit`: every case of `tandem-tests` on
+  simulated time, `tools/ci-core-tests.sh`, which fails when a case of
+  `tests/*.cpp` did not run; `peer and relay scripts`: `tests/peer_*.sh`,
+  `relay-loopback`, on the machine's clock), `real clock` (below), and
   `plugin (Windows,
 clang-cl)` (`task build:plugin`: Ubuntu's LLVM 20, the MSVC CRT and
   Windows SDK 10.0.22621 from xwin 0.9.0, cached; `tandem.dll`,

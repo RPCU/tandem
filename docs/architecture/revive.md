@@ -100,8 +100,8 @@
   once, then only its text changed, for the bar plays its sound and unfolds
   at every message; another message there keeps its time, ours comes back; the
   game holds back its item and XP toasts while the bar is up). Scenario
-  `revive-countdown`: its rule passed 2026-12-24; two looks of our own did
-  not (thin red text; three texts on one spot), this one is not run. A revive clears it, and the
+  `revive-countdown`: the rule, and the line by day, at night and with a name
+  of 16 W (two lines), seen in game 2026-12-24; its French not yet. A revive clears it, and the
   120 s start again when it stops; with nobody up there is nothing to count.
   Not the game's HUD bar: it writes a percentage and plays its loading sound
   (`HUDProgressBarController`), for two minutes here. **Leaving is no way out of

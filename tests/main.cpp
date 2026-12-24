@@ -3,6 +3,7 @@
 
 #include "referee_expect.hpp"
 #include "tandem/sim/referee.hpp"
+#include "tandem/sim/virtual_clock.hpp"
 
 #include <cstdlib>
 #include <iostream>
@@ -27,6 +28,12 @@ struct RefereeListener : doctest::IReporter {
   explicit RefereeListener(const doctest::ContextOptions &) { g_listener = this; }
 
   void test_run_start() override {
+    // Simulated time, but for a run against a real relay: another process,
+    // on the machine's clock (tests/relay_loopback.sh).
+    const char *real = std::getenv("TANDEM_TEST_REAL_TIME");
+    if (!(real && std::string(real) == "1") && !std::getenv("TANDEM_RELAY"))
+      tandem::sim::SimulateTime();
+    m_simulated = !tandem::sim::TimeIsReal();
     const char *off = std::getenv("TANDEM_REFEREE_SUITE");
     if (off && std::string(off) == "0")
       return;
@@ -41,11 +48,14 @@ struct RefereeListener : doctest::IReporter {
   void test_case_start(const doctest::TestCaseData &test) override {
     const std::lock_guard lock(m_mutex);
     m_test = test.m_name;
+    m_realTimes = tandem::sim::RealTimesTaken();
     m_expected.clear();
     m_failed.clear();
   }
   void test_case_end(const doctest::CurrentTestCaseStats &) override {
     const std::lock_guard lock(m_mutex);
+    if (m_simulated && tandem::sim::RealTimesTaken() != m_realTimes)
+      m_onMachine.push_back(m_test);
     auto &found = m_found[m_test];
     for (const auto &referee : m_referees) {
       ++m_watched;
@@ -63,6 +73,12 @@ struct RefereeListener : doctest::IReporter {
   }
   void test_run_end(const doctest::TestRunStats &) override {
     tandem::Endpoint::SetCreationHook({});
+    std::cout << "clock: "
+              << (m_simulated ? "simulated time, " + std::to_string(m_onMachine.size()) +
+                                    " case(s) on the machine's clock, which they need\n"
+                              : "the machine's clock\n");
+    for (const auto &test : m_onMachine)
+      std::cout << "clock:   " << test << '\n';
     if (m_watched == 0)
       return;
     std::cout << "referee-suite: " << m_watched << " endpoints watched, " << m_violations
@@ -112,6 +128,9 @@ struct RefereeListener : doctest::IReporter {
   std::mutex m_mutex;
   std::vector<std::shared_ptr<tandem::sim::Referee>> m_referees;
   std::string m_test;
+  bool m_simulated{};
+  std::uint64_t m_realTimes{};
+  std::vector<std::string> m_onMachine;
   std::set<std::string, std::less<>> m_expected, m_failed;
   std::map<std::string, std::map<std::string, std::uint32_t>> m_found;
   std::vector<std::string> m_examples;

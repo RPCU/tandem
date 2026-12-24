@@ -462,14 +462,15 @@ public class TandemPartyHud {
   }
 
   // (test query hud rects) "NAME LEFT TOP RIGHT BOTTOM" of a widget as it is
-  // laid out, "" when it is not shown.
-  public static func RectOf(name: String, widget: wref<inkWidget>) -> String {
+  // laid out, "" when it is not shown. `scale`: its tree's (the place told has
+  // it, the size does not).
+  public static func RectOf(name: String, widget: wref<inkWidget>, scale: Float) -> String {
     if !IsDefined(widget) || !widget.IsVisible() {
       return "";
     }
     let from = WidgetUtils.LocalToGlobal(widget, Vector2(0.0, 0.0));
-    let to = WidgetUtils.LocalToGlobal(widget, widget.GetDesiredSize());
-    return s"\(name) \(RoundF(from.X)) \(RoundF(from.Y)) \(RoundF(to.X)) \(RoundF(to.Y))";
+    let size = widget.GetDesiredSize();
+    return s"\(name) \(RoundF(from.X)) \(RoundF(from.Y)) \(RoundF(from.X + size.X * scale)) \(RoundF(from.Y + size.Y * scale))";
   }
 
   // The texts of the party list as they are drawn, and the down line's
@@ -480,11 +481,11 @@ public class TandemPartyHud {
     if this.m_visible && this.m_listOn {
       for entry in this.m_entries {
         if entry.root.IsVisible() {
-          ArrayPush(all, TandemPartyHud.RectOf(s"name\(entry.player)", entry.name));
-          ArrayPush(all, TandemPartyHud.RectOf(s"state\(entry.player)", entry.state));
-          ArrayPush(all, TandemPartyHud.RectOf(s"time\(entry.player)", entry.time));
+          ArrayPush(all, TandemPartyHud.RectOf(s"name\(entry.player)", entry.name, this.m_scale));
+          ArrayPush(all, TandemPartyHud.RectOf(s"state\(entry.player)", entry.state, this.m_scale));
+          ArrayPush(all, TandemPartyHud.RectOf(s"time\(entry.player)", entry.time, this.m_scale));
           if entry.where.IsVisible() {
-            ArrayPush(all, TandemPartyHud.RectOf(s"distance\(entry.player)", entry.distance));
+            ArrayPush(all, TandemPartyHud.RectOf(s"distance\(entry.player)", entry.distance, this.m_scale));
           }
         }
       }
