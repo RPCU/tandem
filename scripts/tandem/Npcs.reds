@@ -948,10 +948,7 @@ public class TandemNpcs {
         if IsDefined(own) && !proxy.dead {
           TandemProxies.Wake(own);
         }
-        // Faded out while it waited for its seat (SeatHeld): seen again.
-        if IsDefined(own) && proxy.seatWaits {
-          TandemVisibility.Fade(this.m_game, own, true, 0.3);
-        }
+        this.ShowSeatless(proxy, own);
       } else {
         TandemEntities.Delete(proxy.id);
       }
@@ -4116,8 +4113,7 @@ public class TandemNpcs {
       proxy.seatChanged = false;
       if proxy.seatWaits {
         // Out of its vehicle before it ever sat here: on foot, in sight.
-        proxy.seatWaits = false;
-        TandemVisibility.Fade(game, npc, true, 0.3);
+        this.ShowSeatless(proxy, npc);
         TandemNative.HoldPuppet(TandemNative.NpcPuppetId(proxy.npc), false);
       }
       return;
@@ -4215,18 +4211,24 @@ public class TandemNpcs {
       if !proxy.seatWaits {
         proxy.seatWaits = true;
         this.m_seatWaits += 1;
-        TandemVisibility.Fade(game, npc, false, 0.0);
+        TandemVisibility.Absent(game, npc, true, false, true);
         TandemNative.HoldPuppet(TandemNative.NpcPuppetId(proxy.npc), true);
         TandemNative.LogDebug(s"npcs: proxy \(proxy.npc) waits for its seat out of sight (our V rides: \(riding), held: \(hold))");
       }
       proxy.seatRetryAt = now + 0.5;
       return true;
     }
-    if proxy.seatWaits {
-      proxy.seatWaits = false;
-      TandemVisibility.Fade(game, npc, true, 0.3);
-    }
+    this.ShowSeatless(proxy, npc);
     return false;
+  }
+
+  // It waits for its seat no more (seated now, on foot, dead, knocked out,
+  // or ours): seen again.
+  private func ShowSeatless(proxy: ref<TandemNpcProxy>, body: ref<GameObject>) -> Void {
+    if proxy.seatWaits && IsDefined(body) {
+      proxy.seatWaits = false;
+      TandemVisibility.Absent(this.m_game, body, false);
+    }
   }
 
   // The slide guard's state, asked again every 5 s (npcs::GuardDue, GuardOff).
@@ -4738,6 +4740,7 @@ public class TandemNpcs {
     TandemNative.UnregisterPuppet(TandemNative.NpcPuppetId(npc));
     let body = this.ProxyBody(proxy.id) as ScriptedPuppet;
     if IsDefined(body) {
+      this.ShowSeatless(proxy, body);
       StatusEffectHelper.ApplyStatusEffect(body, t"BaseStatusEffect.Unconscious");
       // A takedown still playing on it (Takedowns.reds) lays it down itself.
       let takedowns = TandemTakedowns.Get(this.m_game);
@@ -4869,6 +4872,7 @@ public class TandemNpcs {
     this.m_anims.Drop(npc);
     TandemNative.UnregisterPuppet(TandemNative.NpcPuppetId(npc));
     let body = this.ProxyBody(proxy.id) as ScriptedPuppet;
+    this.ShowSeatless(proxy, body);
     // Our kill: the game credits our V (on-kill perks, its own feedback) and
     // pays the skill XP our hits on it queued (Combat.reds): RewardKiller
     // sends our V TargetNeutraliziedEvent, which processes the queue for this
@@ -5626,7 +5630,7 @@ public class TandemNpcs {
     if !rides {
       this.Unseat(proxy);
     }
-    this.ShowTaken(proxy, body);
+    this.ShowSeatless(proxy, body);
     this.m_anims.Drop(npc);
     let known = new TandemNpcKnown();
     if rides {
@@ -5702,15 +5706,6 @@ public class TandemNpcs {
     if lent >= 0 {
       let own = this.m_lentIds[lent];
       this.TakeBack(own, GameInstance.FindEntityByID(this.m_game, own) as ScriptedPuppet);
-    }
-  }
-
-  // A proxy taken over that waited out of sight for its seat (SeatHeld):
-  // ours on foot now, seen.
-  private func ShowTaken(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>) -> Void {
-    if proxy.seatWaits {
-      proxy.seatWaits = false;
-      TandemVisibility.Fade(this.m_game, body, true, 0.3);
     }
   }
 

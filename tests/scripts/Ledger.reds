@@ -319,6 +319,17 @@ public class TandemVmTestLedger {
     TandemVmAssert(IsDefined(npcs), "set up");
   }
 
+  // A copy out of the way until it has its seat is there again whatever ends
+  // the wait.
+  public static func TestSeatlessCopy() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("a hiding", 1);
+    let waits = TandemVmTestLedger.Ganger(9941ul, 60.0);
+    npcs.VmTestSeatless(waits);
+    TandemVmAssert(!waits.VmTestNoCollision(), "shown once its wait is over");
+    TandemVmSetInt("a hiding", 0);
+  }
+
   // One already held back for its twin is not the one kept out for a death
   // elsewhere: the one that stands here is.
   public static func TestNotOneHeldBack() -> Void {
@@ -370,6 +381,16 @@ public static func HideBody(game: GameInstance, body: ref<GameObject>, hide: Boo
   } else if hide {
     TandemVmSetInt("absent hides", TandemVmGetInt("absent hides") + 1);
   }
+}
+
+@addMethod(TandemNpcs)
+public func VmTestSeatless(body: ref<NPCPuppet>) -> Void {
+  let proxy = new TandemNpcProxy();
+  proxy.seatWaits = true;
+  TandemVisibility.Absent(GetGameInstance(), body, true, false, true);
+  TandemVmAssert(body.VmTestNoCollision(), "out of the way while it waits");
+  this.ShowSeatless(proxy, body);
+  TandemVmAssert(!proxy.seatWaits, "it waits no more");
 }
 
 @addMethod(TandemNpcs)
