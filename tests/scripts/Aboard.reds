@@ -69,7 +69,7 @@ public class TandemVmTestAboard {
     let body = GameInstance.GetDynamicEntitySystem().GetEntity(car);
     TandemVmAssert(!TandemEntities.DeleteNow(body), "nor at the last moment, our V in it since");
     TandemVmEqualInt(TandemVmGetInt("deleted"), 0, "not deleted");
-    TandemVmAssert(system.m_aboardGoes == car, "asked again by the tick");
+    TandemVmAssert(system.m_aboardGoes[0] == car, "asked again by the tick");
     TandemEntities.Delete(EntityID.FromHash(8804ul));
   }
 
@@ -93,6 +93,30 @@ public class TandemVmTestAboard {
     TandemVmAssert(TandemAboard.MayGo(system, TandemVmTestAboard.Waiting()), "our V in another vehicle");
     TandemEntities.Delete(EntityID.FromHash(8804ul));
     TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 1, "handed to the plugin as before");
+  }
+
+  // A mount of a partner's puppet on its way into it: the vehicle waits, our
+  // V left where it is.
+  public static func TestNoVehicleIsDeletedUnderAPuppet() -> Void {
+    let system = TandemVmTestAboard.Scene();
+    let mounting = TandemVmTestAboard.Mounting();
+    mounting.vmOurs = EntityID.FromHash(0ul);
+    TandemVmTestAboard.State(0);
+    let car = EntityID.FromHash(8804ul);
+    let puppet = new TandemPuppet();
+    puppet.player = 2u;
+    puppet.id = EntityID.FromHash(7302ul);
+    puppet.mountedCar = car;
+    puppet.seatFlight = 1;
+    ArrayPush(system.m_puppets, puppet);
+    TandemEntities.Delete(car);
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated") + TandemVmGetInt("deleted"), 0, "a mount on its way: not deleted");
+    TandemVmAssert(!TandemEntities.DeleteNow(GameInstance.GetDynamicEntitySystem().GetEntity(car)), "nor at the last moment");
+    let waiting = TandemVmTestAboard.Waiting();
+    TandemVmAssert(!TandemAboard.MayGo(system, waiting), "it waits");
+    puppet.seatFlight = 0;
+    TandemVmAssert(TandemAboard.MayGo(system, waiting), "the puppet out: it goes");
+    TandemVmEqualInt(mounting.vmUnmounts, 0, "our V was asked nothing");
   }
 
   // Its vehicle gone all the same (the engine's own doing): back on foot.

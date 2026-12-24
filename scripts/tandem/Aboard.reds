@@ -38,8 +38,46 @@ public abstract class TandemAboard {
     return system.m_aboardIn == vehicle && TandemAboard.State(game, player) != 0 && !TandemAboard.Remote(game, player);
   }
 
+  // Our V or a partner's puppet is in it (TandemSeats.PuppetIn: a mount on
+  // its way too). A car deleted with a body seated in it froze the game
+  // (research vehicles.md §13.101).
+  public static func Anyone(system: ref<TandemSystem>, vehicle: EntityID) -> Bool {
+    return TandemAboard.Holds(system, vehicle) || TandemSeats.PuppetIn(system, vehicle);
+  }
+
+  // The plugin's frame: a deletion refused at its last moment, for the tick.
+  // No array is resized: the plugin serves four a frame at most
+  // (wheels_natives.cpp kGatedPerFrame), and each tick empties the slots.
+  public static func AskAgain(system: ref<TandemSystem>, vehicle: EntityID) -> Void {
+    let i = 0;
+    while i < 4 {
+      if !EntityID.IsDefined(system.m_aboardGoes[i]) || system.m_aboardGoes[i] == vehicle {
+        system.m_aboardGoes[i] = vehicle;
+        return;
+      }
+      i += 1;
+    }
+  }
+
+  // The partners' puppets out of it (Settle seats one again where its player
+  // still sits).
+  private static func PuppetsOut(system: ref<TandemSystem>, vehicle: EntityID) -> Void {
+    let game = system.GetGameInstance();
+    let slot: CName; // assigned on every path: VehicleOf writes it
+    for puppet in system.m_puppets {
+      if TandemSeats.VehicleOf(game, puppet.id, slot) == vehicle {
+        TandemSeats.OutOfAny(game, puppet.id);
+      }
+    }
+    for leaving in system.m_leaving {
+      if !leaving.bodyGone && TandemSeats.VehicleOf(game, leaving.id, slot) == vehicle {
+        TandemSeats.OutOfAny(game, leaving.id);
+      }
+    }
+  }
+
   // Each tick of a deletion that waits (TandemSystem.TickDeleting): whether
-  // the body may go now. Our V in it is let out the game's own way first.
+  // the body may go now. Whoever of ours is in it is let out first.
   public static func MayGo(system: ref<TandemSystem>, deleting: ref<TandemDeleting>) -> Bool {
     let game = system.GetGameInstance();
     let player = GetPlayer(game);
@@ -50,25 +88,42 @@ public abstract class TandemAboard {
       ride = GameInstance.GetMountingFacility(game).GetMountingInfoSingleWithObjects(player);
     }
     let mounted = holds && EntityID.IsDefined(ride.parentId);
-    let step = TandemPuppetRules.VehicleGoStep(holds, mounted, now - deleting.since, deleting.outAt > 0.0 ? now - deleting.outAt : -1.0);
+    let puppet = TandemSeats.PuppetIn(system, deleting.id);
+    let step = TandemPuppetRules.VehicleGoStep(holds || puppet, mounted || puppet, now - deleting.since, deleting.outAt > 0.0 ? now - deleting.outAt : -1.0);
     if step == 1 || step == 3 {
       deleting.outAt = now;
-      TandemVehicles.PutOut(game, player);
-      TandemNative.Log(s"aboard: the vehicle our V is in goes: our V is let out first (state \(TandemAboard.State(game, player)), \(now - deleting.since) s)");
+      TandemAboard.LetOut(system, deleting.id, holds, puppet, now - deleting.since);
     }
     // (also V out of it and its state alone late: the line says which)
     if step == 3 && !deleting.stuckSaid {
       deleting.stuckSaid = true;
-      TandemDegraded.Fallback("car left behind", s"our V does not get out of it after \(now - deleting.since) s (state \(TandemAboard.State(game, player))): it stays until it does");
+      TandemDegraded.Fallback("car left behind", s"\(holds ? "our V" : "a partner's puppet") does not get out of it after \(now - deleting.since) s (our V's state \(TandemAboard.State(game, player))): it stays until it does");
     }
     return step == 0;
+  }
+
+  private static func LetOut(system: ref<TandemSystem>, vehicle: EntityID, ourV: Bool, puppet: Bool, waited: Float) -> Void {
+    let game = system.GetGameInstance();
+    if puppet {
+      TandemAboard.PuppetsOut(system, vehicle);
+      TandemNative.LogDebug(s"aboard: the vehicle a partner's puppet is in goes: it is let out first (\(waited) s)");
+    }
+    if ourV {
+      let player = GetPlayer(game);
+      TandemVehicles.PutOut(game, player);
+      TandemNative.Log(s"aboard: the vehicle our V is in goes: our V is let out first (state \(TandemAboard.State(game, player)), \(waited) s)");
+    }
   }
 
   // The world goes: none of its vehicles, whose ids another world may use.
   public static func Forget(system: ref<TandemSystem>) -> Void {
     let none = EntityID.FromHash(0ul);
     system.m_aboardIn = none;
-    system.m_aboardGoes = none;
+    let i = 0;
+    while i < 4 {
+      system.m_aboardGoes[i] = none;
+      i += 1;
+    }
     system.m_aboardLostAt = 0.0;
     system.m_aboardLostSteps = 0;
   }
@@ -84,9 +139,13 @@ public abstract class TandemAboard {
       return;
     }
     // A deletion refused at its last moment (TandemEntities.DeleteNow).
-    if EntityID.IsDefined(system.m_aboardGoes) {
-      system.DeleteLater(system.m_aboardGoes);
-      system.m_aboardGoes = EntityID.FromHash(0ul);
+    let i = 0;
+    while i < 4 {
+      if EntityID.IsDefined(system.m_aboardGoes[i]) {
+        system.DeleteLater(system.m_aboardGoes[i]);
+        system.m_aboardGoes[i] = EntityID.FromHash(0ul);
+      }
+      i += 1;
     }
     let ride = GameInstance.GetMountingFacility(game).GetMountingInfoSingleWithObjects(player);
     let mounted = EntityID.IsDefined(ride.parentId);
