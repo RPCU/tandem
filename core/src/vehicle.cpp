@@ -33,6 +33,17 @@ float Seconds(std::uint64_t fromUs, std::uint64_t toUs) {
   return toUs > fromUs ? static_cast<float>(toUs - fromUs) / 1e6f : 0.f;
 }
 
+// The car turned from `a` to `b`: near enough in time, turned little enough,
+// and driven there. Put there by its game (Jumped), the way it then faces is
+// no turning: read as one (0.5 rad in a gap: 15 rad/s) it spun the copy 136
+// degrees past its car, back after 0.4 s.
+bool TurnsInto(const proto::VehicleState &a, const proto::VehicleState &b) {
+  const float gap = Seconds(a.timeUs, b.timeUs);
+  return gap > 0.f && gap < VehicleTrack::kCubicSpanS &&
+         pose::Angle(a.orientation, b.orientation) <= VehicleTrack::kCubicTurnRad &&
+         !VehicleTrack::Jumped(a, b);
+}
+
 // The orientation between states i - 1 and i at `t` (0..1): a cubic through
 // both (Hermite on the quaternion's components, normalised), each end's
 // slope from the state before it to the state after it (Catmull-Rom, by
@@ -52,16 +63,11 @@ proto::Quat Turning(const std::deque<proto::VehicleState> &samples, std::size_t 
   const auto qa = a.orientation;
   const auto qb = Near(b.orientation, qa);
   const auto chord = Slope(qa, qb, span);
-  const auto usable = [](const proto::VehicleState &x, const proto::VehicleState &y) {
-    const float gap = Seconds(x.timeUs, y.timeUs);
-    return gap > 0.f && gap < VehicleTrack::kCubicSpanS &&
-           pose::Angle(x.orientation, y.orientation) <= VehicleTrack::kCubicTurnRad;
-  };
   auto slopeA = chord, slopeB = chord;
-  if (i >= 2 && usable(samples[i - 2], a))
+  if (i >= 2 && TurnsInto(samples[i - 2], a))
     slopeA =
         Slope(Near(samples[i - 2].orientation, qa), qb, Seconds(samples[i - 2].timeUs, b.timeUs));
-  if (i + 1 < samples.size() && usable(b, samples[i + 1]))
+  if (i + 1 < samples.size() && TurnsInto(b, samples[i + 1]))
     slopeB =
         Slope(qa, Near(samples[i + 1].orientation, qb), Seconds(a.timeUs, samples[i + 1].timeUs));
   const float t2 = t * t, t3 = t2 * t;
@@ -202,11 +208,9 @@ proto::Vec3 TurningOf(const std::deque<proto::VehicleState> &samples) {
     return {};
   const auto &before = samples[samples.size() - 2];
   const auto &last = samples.back();
-  const float gap = Seconds(before.timeUs, last.timeUs);
-  if (gap <= 0.f || gap >= VehicleTrack::kCubicSpanS ||
-      pose::Angle(before.orientation, last.orientation) > VehicleTrack::kCubicTurnRad)
+  if (!TurnsInto(before, last))
     return {};
-  return Spin(before.orientation, last.orientation, gap);
+  return Spin(before.orientation, last.orientation, Seconds(before.timeUs, last.timeUs));
 }
 
 // One lies on its side or its roof against the other (the angle between
@@ -479,7 +483,8 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
   // Each state checked once, as the moment reaches it or as it comes if it
   // comes late (a jump heard after its moment is put there too).
   bool jumped = false;
-  for (std::size_t i = 1; i < m_samples.size() && m_samples[i].timeUs <= renderUs; ++i) {
+  // (Past it: at its very moment the reference is still the one before it.)
+  for (std::size_t i = 1; i < m_samples.size() && m_samples[i].timeUs < renderUs; ++i) {
     const auto &b = m_samples[i];
     if (m_haveChecked && static_cast<std::int32_t>(b.seq - m_checkedSeq) <= 0)
       continue;
