@@ -35,6 +35,6 @@ TestCostNpcs75	npc sweep	3258
 TestCostNpcs75	npc send	197
 TestCostNpcs75	npc holdback	30
 TestCostNpcs75	npc unlisted	22
-TestCostStreet	mean	300773
-TestCostStreet	worst	305358
-TestCostStreet	sample	300773
+TestCostStreet	mean	206320
+TestCostStreet	worst	210905
+TestCostStreet	sample	206320
