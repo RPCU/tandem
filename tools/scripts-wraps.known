@@ -367,3 +367,4 @@ gameuiMenuItemListGameController.AddMenuItem c2b0ff911403 2.51
 gameuiVehicleShopGameController.OnVehicleShopPurchaseEventEvent db737b882345 2.51
 gamevehicleVehicleMountableComponent.MountEntityToSlot b8a92451e79f ?
 hudCarRaceController.OnForwardVehicleRaceUIEvent 120df5c05aee 2.51
+interactionWidgetGameController.ResolveRootVisibility 7573edd98d08 2.51

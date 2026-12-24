@@ -183,3 +183,4 @@ gameuiMenuItemListGameController < gameuiSaveHandlingController < gameuiMenuGame
 gameuiVehicleShopGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 gamevehicleVehicleMountableComponent < MountableComponent < IComponent < IScriptable
 hudCarRaceController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
+interactionWidgetGameController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
