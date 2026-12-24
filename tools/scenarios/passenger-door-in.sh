@@ -51,7 +51,8 @@ peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')"
 expect 'joined \(player [0-9]+' 20
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 expect "player $pid: seated in seat_front_left of player $pid.s car" 40
-expect "player $pid: out of its seat \(the engine.s exit over\)" 40
+# (It steps out of a rolling car: on foot at once, no exit of the engine's.)
+expect "player $pid: car left parked" 40
 pause 3 # settle: the wheel free before our V begins: a partner at it then, or on its way out, keeps our V a passenger on purpose
 query car car player "$pid"
 [ "$car" != none ] || fail "player $pid's car is not in our world"
