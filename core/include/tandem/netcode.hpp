@@ -50,6 +50,8 @@ private:
   std::uint64_t m_heldCount{};
 };
 
+// Standing where the last one sent said it stands. One that came to a stop is
+// not: until told, the others carry the last speed said on (0.2 s of it).
 bool IsStill(const proto::PlayerState &state, const proto::PlayerState &last);
 bool IsStill(const proto::VehicleState &state, const proto::VehicleState &last);
 

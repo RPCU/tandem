@@ -69,6 +69,7 @@ bool Gate::Due(std::uint64_t nowUs, std::uint64_t intervalUs) {
 
 bool IsStill(const proto::PlayerState &state, const proto::PlayerState &last) {
   return Distance(state.position, last.position) < 0.01f && Length(state.velocity) < 0.05f &&
+         Length(last.velocity) < 0.05f &&
          AngleBetween(sync::YawOf(state.orientation), sync::YawOf(last.orientation)) < 0.005f &&
          state.stance == last.stance && state.flags == last.flags;
 }
@@ -77,7 +78,7 @@ bool IsStill(const proto::VehicleState &state, const proto::VehicleState &last) 
   const auto &a = state.orientation, &b = last.orientation;
   const float dot = std::abs(a.i * b.i + a.j * b.j + a.k * b.k + a.r * b.r);
   return Distance(state.position, last.position) < 0.01f && Length(state.velocity) < 0.05f &&
-         dot > 0.99999f;
+         Length(last.velocity) < 0.05f && dot > 0.99999f;
 }
 
 template <class State>
