@@ -1,0 +1,535 @@
+// scripts/tandem/Npcs.reds' riders outside the game: a proxy whose owner says
+// it sits in a vehicle is out of sight until it sits there (WaitUnseen,
+// ShowSitting), one seat a second (npcs::kSeatEvery), and never stays so.
+// The seat itself is the engine's: "riders" has a mount taken at once.
+
+// The rules as core/src/npcs.cpp answers them.
+public abstract class VmStubsRiders {
+  public static func TandemNpcRules_FollowsSeat(ready: Bool, dead: Bool, down: Bool, seen: Bool) -> Bool {
+    return !dead && (ready || (seen && !down));
+  }
+
+  public static func TandemNpcRules_ReattachDue(reattachAt: Float, now: Float) -> Bool {
+    return reattachAt > 0.0 && now >= reattachAt;
+  }
+
+  public static func TandemNpcRules_SeatIdle(changed: Bool, retryAt: Float, now: Float) -> Bool {
+    return !changed || now < retryAt;
+  }
+
+  public static func TandemNpcRules_Riding(mounted: Bool, rodeAt: Float, now: Float) -> Bool {
+    return mounted;
+  }
+
+  public static func TandemNpcRules_GuardDue(guardAt: Float, now: Float) -> Bool {
+    return false;
+  }
+
+  public static func TandemNpcRules_SeatWaits(hold: Bool, riding: Bool, guardOff: Bool, noStreetSeats: Bool, street: Bool) -> Bool {
+    return hold || (riding && guardOff) || (noStreetSeats && street);
+  }
+
+  public static func TandemNpcRules_BodySettle(bodyAt: Float, now: Float) -> Float {
+    return now - bodyAt < 1.0 ? now + 0.25 : -1.0;
+  }
+
+  public static func TandemNpcRules_SeatGate(streetCar: Bool, shownFor: Float, gateAt: Float, now: Float) -> Float {
+    if streetCar && shownFor < 2.0 {
+      return now + 0.5;
+    }
+    return now < gateAt && now >= gateAt - 1.0 ? gateAt : -1.0;
+  }
+
+  public static func TandemNpcRules_SeatsFirst(metres: Float, best: Float) -> Bool {
+    return best < 0.0 || metres < best;
+  }
+
+  public static func TandemNpcRules_SeatEvery() -> Float {
+    return 1.0;
+  }
+
+  public static func TandemNpcRules_SeatCheck() -> Float {
+    return 0.5;
+  }
+
+  public static func TandemNpcRules_ControllerDue(seenAt: Float, now: Float) -> Bool {
+    return seenAt > 0.0 && now - seenAt >= 2.0;
+  }
+
+  public static func TandemRegions_EffectsOf(npc: Uint32) -> array<TandemRegionEffect> {
+    let none: array<TandemRegionEffect>;
+    return none;
+  }
+
+  public static func TandemNpcRules_JoinsCrowd(placed: Bool, story: Bool, fighting: Bool, seated: Bool, down: Bool) -> Bool {
+    return false;
+  }
+
+  public static func TandemRegions_Adopt(npc: Uint32, accepted: Bool) -> Void {}
+
+  public static func TandemNpcRules_AdoptRefused(dead: Bool, bodyDead: Bool, away: Bool) -> Bool {
+    return dead || bodyDead || away;
+  }
+
+  public static func TandemNpcRules_KeepsSeat(seated: Bool, street: Bool, mine: Bool) -> Bool {
+    return seated && street && mine;
+  }
+
+  public static func TandemNpcRules_SeatLost(alive: Bool, inSeat: Bool, tries: Int32, since: Float, now: Float) -> TandemNpcSince {
+    let answer: TandemNpcSince;
+    answer.since = 0.0;
+    answer.due = false;
+    if alive && !inSeat && tries < 5 {
+      answer.since = since <= 0.0 ? now : since;
+      answer.due = since > 0.0 && now - since >= 1.0;
+    }
+    return answer;
+  }
+}
+
+// Each body's vehicle and seat.
+public class VmRides extends VmMounting {
+  public let vmRiders: array<EntityID>;
+  public let vmCars: array<EntityID>;
+
+  public final func IsMountedToAnything(child: EntityID) -> Bool {
+    return ArrayContains(this.vmRiders, child);
+  }
+
+  public static func Get() -> ref<VmRides> {
+    return TandemVmGet("GetMountingFacility") as VmRides;
+  }
+
+  public static func In(child: EntityID, car: EntityID) -> Bool {
+    let rides = VmRides.Get();
+    let i = ArrayFindFirst(rides.vmRiders, child);
+    return i >= 0 && rides.vmCars[i] == car;
+  }
+}
+
+@wrapMethod(TandemVehicles)
+public static func FreeSlot(game: GameInstance, vehicle: ref<VehicleObject>, wanted: CName, child: EntityID) -> CName {
+  if TandemVmGetInt("riders") == 0 {
+    return wrappedMethod(game, vehicle, wanted, child);
+  }
+  let taken = IsDefined(vehicle) && ArrayContains(VmRides.Get().vmCars, vehicle.GetEntityID()) && !VmRides.In(child, vehicle.GetEntityID());
+  return IsDefined(vehicle) && !taken ? wanted : n"None";
+}
+
+@wrapMethod(TandemVehicles)
+public static func Seat(game: GameInstance, child: ref<GameObject>, parent: ref<GameObject>, slot: CName) -> Void {
+  if TandemVmGetInt("riders") == 0 {
+    wrappedMethod(game, child, parent, slot);
+    return;
+  }
+  ArrayPush(VmRides.Get().vmRiders, child.GetEntityID());
+  ArrayPush(VmRides.Get().vmCars, parent.GetEntityID());
+}
+
+@wrapMethod(TandemVehicles)
+public static func Unseat(game: GameInstance, child: ref<GameObject>, parentID: EntityID, slot: CName) -> Void {
+  if TandemVmGetInt("riders") == 0 {
+    wrappedMethod(game, child, parentID, slot);
+    return;
+  }
+  let rides = VmRides.Get();
+  let i = ArrayFindFirst(rides.vmRiders, child.GetEntityID());
+  if i >= 0 {
+    ArrayErase(rides.vmRiders, i);
+    ArrayErase(rides.vmCars, i);
+  }
+}
+
+@wrapMethod(VehicleComponent)
+public final static func IsMountedToProvidedVehicle(gi: GameInstance, ownerID: EntityID, vehicle: wref<VehicleObject>) -> Bool {
+  if TandemVmGetInt("riders") == 0 {
+    return wrappedMethod(gi, ownerID, vehicle);
+  }
+  return IsDefined(vehicle) && VmRides.In(ownerID, vehicle.GetEntityID());
+}
+
+@wrapMethod(VehicleComponent)
+public final static func SetAnimsetOverrideForPassenger(passenger: wref<GameObject>, vehicleID: EntityID, slotName: CName, value: Float) -> array<CName> {
+  let none: array<CName>;
+  return TandemVmGetInt("riders") == 0 ? wrappedMethod(passenger, vehicleID, slotName, value) : none;
+}
+
+public class VmPaysNothing extends PlayerDevelopmentSystem {
+  public final func QueueRequest(request: ref<ScriptableSystemRequest>) -> Void {}
+}
+
+// Its death itself is the engine's.
+@wrapMethod(TandemNpcs)
+private func DieHere(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, killer: Uint32, pool: Bool) -> Void {
+  if TandemVmGetInt("riders") == 0 {
+    wrappedMethod(proxy, body, killer, pool);
+  }
+}
+
+// The stance as the animations were last told it.
+public class VmStates extends NPCStatesComponent {
+  public let vmStance: Int32;
+
+  protected final func GetReplicatedStanceState() -> Int32 {
+    return this.vmStance;
+  }
+
+  protected final func SetReplicatedStanceState(stance: Int32) -> Bool {
+    this.vmStance = stance;
+    return true;
+  }
+}
+
+@wrapMethod(NPCStatesComponent)
+private final func UpdateStanceState() -> Void {
+  if TandemVmGetInt("riders") == 0 {
+    wrappedMethod();
+    return;
+  }
+  TandemVmSetInt("stance told", TandemVmGetInt("stance told") + 1);
+}
+
+@addMethod(ScriptedPuppet)
+public func VmStands() -> Void {
+  let states = new VmStates();
+  states.vmStance = EnumInt(gamedataNPCStanceState.Stand);
+  this.m_statesComponent = states;
+}
+
+@addMethod(TandemNpcAnims)
+public func VmFights(npc: Uint32, on: Bool) -> Void {
+  let proxy = this.FindProxy(npc);
+  if !IsDefined(proxy) {
+    proxy = new TandemNpcAnimProxy();
+    proxy.npc = npc;
+    ArrayPush(this.m_proxies, proxy);
+  }
+  proxy.anim.highLevel = on ? 2 : 5;
+}
+
+@addMethod(TandemSystem)
+public func VmTraffic(traffic: ref<TandemTraffic>) -> Void {
+  this.m_traffic = traffic;
+}
+
+// A tick of the seats, as Follow asks them.
+@addMethod(TandemNpcs)
+public func VmTestSeats(now: Float) -> Void {
+  this.m_now = now;
+  this.m_seatBid = null;
+  this.m_seatBidMetres = -1.0;
+  for proxy in this.m_proxies {
+    if TandemNpcRules.FollowsSeat(proxy.ready, proxy.dead, proxy.down, proxy.seenAt > 0.0) {
+      this.FollowSeat(proxy, now);
+    }
+  }
+  if IsDefined(this.m_seatBid) {
+    this.SeatNow(this.m_seatBid, now);
+  }
+}
+
+@addMethod(TandemNpcs)
+public func VmTestFights(npc: Uint32, on: Bool) -> Void {
+  this.m_anims.VmFights(npc, on);
+}
+
+@addMethod(TandemNpcs)
+public func VmTestKnockOut(npc: Uint32) -> Void {
+  this.KnockOut(npc, 0u);
+}
+
+@addMethod(TandemNpcs)
+public func VmTestTaken(npc: Uint32) -> Void {
+  let event: TandemRegionEvent;
+  event.kind = 2;
+  event.npc = npc;
+  event.player = 1u;
+  this.Take(event);
+}
+
+@addMethod(TandemNpcs)
+public func VmTestReady(npc: Uint32) -> Void {
+  this.FindProxy(npc).ready = true;
+}
+
+@addMethod(TandemNpcs)
+public func VmTestSeatedIn(npc: Uint32) -> Bool {
+  return EntityID.IsDefined(this.FindProxy(npc).seatedIn);
+}
+
+public class TandemVmTestRiders {
+  // Our V at the origin, looking along y; riders 1 and 2 of cars 501 and
+  // 502, each car's body there for long, both their own said at 100.0, their
+  // bodies come then.
+  private static func Begin(first: Float, second: Float) -> ref<TandemNpcs> {
+    VmScene.Reset();
+    TandemVmSetInt("riders", 1);
+    TandemVmSetInt("a hiding", 1);
+    TandemVmSetInt("stance told", 0);
+    TandemVmSetStr("fallback", "");
+    TandemVmSet("GetMountingFacility", new VmRides());
+    TandemVmSet("scenes", new VmNobodyInAScene());
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    system.Visibility().Start(GetGameInstance());
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(200.0, 2u);
+    system.VmTraffic(traffic);
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestLedger();
+    TandemVmSet("system:TandemTakedowns", new TandemTakedowns());
+    TandemVmSet("system:PlayerDevelopmentSystem", new VmPaysNothing());
+    TandemVmTestRiders.Rider(npcs, traffic, 1u, first);
+    TandemVmTestRiders.Rider(npcs, traffic, 2u, second);
+    return npcs;
+  }
+
+  private static func Rider(npcs: ref<TandemNpcs>, traffic: ref<TandemTraffic>, n: Uint32, y: Float) -> Void {
+    let at = new Vector4(0.0, y, 0.0, 1.0);
+    let car = VmTraffic.Car(500u + n, VmScene.Car(9500ul + Cast<Uint64>(n), t"Vehicle.Test", at), 32, 1.0);
+    car.ready = true;
+    car.readyAt = 1.0;
+    traffic.VmTestAdd(car);
+    let body = VmScene.Npc(9600ul + Cast<Uint64>(n), t"Character.Test", at);
+    body.VmStands();
+    npcs.VmTestProxy(n, body.GetEntityID()).seenAt = 100.0;
+    npcs.VmTestSeatEvent(n, TandemVmTestRiders.Street(n), n"seat_front_left");
+  }
+
+  private static func Street(n: Uint32) -> Uint32 {
+    return 2147483648u | (500u + n);
+  }
+
+  private static func Body(n: Uint32) -> ref<VmNpc> {
+    return GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9600ul + Cast<Uint64>(n))) as VmNpc;
+  }
+
+  private static func Away(n: Uint32) -> Bool {
+    return TandemVisibility.IsAway(TandemVmTestRiders.Body(n));
+  }
+
+  private static func Stance(n: Uint32) -> gamedataNPCStanceState {
+    return TandemVmTestRiders.Body(n).GetStatesComponent().GetCurrentStanceState();
+  }
+
+  private static func Done() -> Void {
+    TandemVmSetInt("riders", 0);
+    TandemVmSetInt("a hiding", 0);
+  }
+
+  // Two riders, one seat a second: the second is out of sight until its turn.
+  public static func TestTheSecondWaitsUnseen() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    npcs.VmTestSeats(100.0);
+    TandemVmAssert(TandemVmTestRiders.Away(1u) && TandemVmTestRiders.Away(2u), "out of sight from the tick their bodies came");
+    npcs.VmTestSeats(101.0);
+    TandemVmAssert(npcs.VmTestSeatedIn(1u) && !npcs.VmTestSeatedIn(2u), "the nearer one seated");
+    npcs.VmTestSeats(101.5);
+    TandemVmAssert(TandemVmTestRiders.Away(2u), "the other waits unseen");
+    npcs.VmTestSeats(102.0);
+    TandemVmAssert(npcs.VmTestSeatedIn(2u), "its turn");
+    npcs.VmTestSeats(102.4);
+    TandemVmAssert(!TandemVmTestRiders.Away(2u), "seen, seated");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no fallback");
+    TandemVmTestRiders.Done();
+  }
+
+  // Seated before its rig has loaded (its controller not on yet: not
+  // `ready`): it is told to sit at once, and again once loaded, and seen only
+  // then.
+  public static func TestSitsBeforeItIsSeen() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    npcs.VmTestSeats(100.0);
+    npcs.VmTestSeats(101.0);
+    TandemVmAssert(Equals(TandemVmTestRiders.Stance(1u), gamedataNPCStanceState.Vehicle), "the stance that sits, before it is ready");
+    TandemVmAssert(TandemVmTestRiders.Away(1u), "its rig loading: not seen yet");
+    TandemVmEqualInt(TandemVmGetInt("stance told"), 1, "told once");
+    npcs.VmTestSeats(101.9);
+    TandemVmAssert(TandemVmTestRiders.Away(1u), "nor yet");
+    TandemVmSetInt("stance told", 0);
+    npcs.VmTestFights(2u, true); // (its rival out of the count)
+    npcs.VmTestSeats(102.0);
+    TandemVmAssert(TandemVmGetInt("stance told") >= 1, "loaded: told again, the same stance or not");
+    TandemVmAssert(TandemVmTestRiders.Away(1u), "the pose takes a moment");
+    npcs.VmTestSeats(102.3);
+    TandemVmAssert(!TandemVmTestRiders.Away(1u), "seen, sitting");
+    TandemVmTestRiders.Done();
+  }
+
+  // One our V looks at before one nearer behind its back.
+  public static func TestInViewFirst() -> Void {
+    let npcs = TandemVmTestRiders.Begin(-15.0, 30.0);
+    npcs.VmTestSeats(100.0);
+    npcs.VmTestSeats(101.0);
+    TandemVmAssert(npcs.VmTestSeatedIn(2u) && !npcs.VmTestSeatedIn(1u), "the one in view");
+    npcs.VmTestSeats(102.0);
+    TandemVmAssert(npcs.VmTestSeatedIn(1u), "then the other");
+    TandemVmTestRiders.Done();
+  }
+
+  // Its car never comes (or its seat is refused): 20 s, then it is seen
+  // standing where its owner's sits, said, once; its car there after all, it
+  // is seated.
+  public static func TestACarThatNeverComes() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    let car = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9502ul));
+    TandemVmRemove(car);
+    npcs.VmTestSeats(100.0);
+    npcs.VmTestSeats(110.0);
+    TandemVmAssert(TandemVmTestRiders.Away(2u), "10 s: still waits");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "nothing said yet");
+    npcs.VmTestSeats(120.0);
+    TandemVmAssert(!TandemVmTestRiders.Away(2u), "20 s: seen");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("fallback"), "workspot not entered: proxy 2 was not seated in seat_front_left"), s"said: \(TandemVmGetStr("fallback"))");
+    TandemVmSetStr("fallback", "");
+    npcs.VmTestSeats(141.0);
+    TandemVmAssert(!TandemVmTestRiders.Away(2u), "and stays seen");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "said once");
+    VmScene.Car(9502ul, t"Vehicle.Test", new Vector4(0.0, 30.0, 0.0, 1.0));
+    npcs.VmTestSeats(142.0);
+    TandemVmAssert(npcs.VmTestSeatedIn(2u) && !TandemVmTestRiders.Away(2u), "its car came: seated");
+    TandemVmTestRiders.Done();
+  }
+
+  // Shown late, it keeps its place before the others: its car there at last,
+  // it is seated before a nearer one that has just come.
+  public static func TestOneShownLateKeepsItsPlace() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 60.0);
+    TandemVmRemove(GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9501ul)));
+    TandemVmRemove(GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9502ul)));
+    npcs.VmTestSeats(100.0);
+    npcs.VmTestSeats(120.0);
+    TandemVmAssert(!TandemVmTestRiders.Away(2u), "waited too long: seen");
+    npcs.VmTestSeatEvent(1u, TandemVmTestRiders.Street(1u), n"seat_front_left");
+    npcs.VmTestSeats(121.0);
+    VmScene.Car(9501ul, t"Vehicle.Test", new Vector4(0.0, 20.0, 0.0, 1.0));
+    VmScene.Car(9502ul, t"Vehicle.Test", new Vector4(0.0, 60.0, 0.0, 1.0));
+    npcs.VmTestSeats(122.0);
+    TandemVmAssert(npcs.VmTestSeatedIn(2u) && !npcs.VmTestSeatedIn(1u), "the one that waited longest");
+    TandemVmTestRiders.Done();
+  }
+
+  // Its seat said again counts its wait from there; its owner's out of the
+  // car before it was seated here: on foot, seen at once.
+  public static func TestSaidAgainOrTakenBack() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    TandemVmRemove(GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9502ul)));
+    npcs.VmTestSeats(100.0);
+    npcs.VmTestSeats(120.0);
+    TandemVmAssert(!TandemVmTestRiders.Away(2u), "waited too long: seen");
+    npcs.VmTestSeatEvent(2u, TandemVmTestRiders.Street(2u), n"seat_front_right");
+    npcs.VmTestSeats(121.0);
+    TandemVmAssert(TandemVmTestRiders.Away(2u), "another seat said: a new wait");
+    npcs.VmTestSeatEvent(2u, 0u, n"None");
+    npcs.VmTestSeats(122.0);
+    TandemVmAssert(!TandemVmTestRiders.Away(2u), "its owner's got out: on foot, seen");
+    TandemVmTestRiders.Done();
+  }
+
+  // Knocked out while it waits: its body is seen.
+  public static func TestKnockedOutWhileItWaits() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    npcs.VmTestSeats(100.0);
+    TandemVmAssert(TandemVmTestRiders.Away(2u), "waits");
+    npcs.VmTestKnockOut(2u);
+    TandemVmAssert(!TandemVmTestRiders.Away(2u), "seen where it falls");
+    npcs.VmTestReady(2u);
+    npcs.VmTestSeats(100.5);
+    npcs.VmTestSeats(101.5);
+    TandemVmAssert(!TandemVmTestRiders.Away(2u), "and stays seen, its seat still said");
+    TandemVmTestRiders.Done();
+  }
+
+  // Dead while it waits: its body is seen.
+  public static func TestDeadWhileItWaits() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    npcs.VmTestSeats(100.0);
+    TandemVmAssert(TandemVmTestRiders.Away(2u), "waits");
+    npcs.Die(2u, 0u, true);
+    TandemVmAssert(!TandemVmTestRiders.Away(2u), "seen where it dies");
+    TandemVmTestRiders.Done();
+  }
+
+  // Handed to us while it waits: ours, seen.
+  public static func TestHandedToUsWhileItWaits() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    npcs.VmTestSeats(100.0);
+    TandemVmAssert(TandemVmTestRiders.Away(2u), "waits");
+    npcs.VmTestTaken(2u);
+    TandemVmAssert(npcs.VmTestRuns(2u), "ours to run");
+    TandemVmAssert(!TandemVmTestRiders.Away(2u), "and seen");
+    TandemVmTestRiders.Done();
+  }
+
+  // One that fights is seen, seated or not, and is seated first.
+  public static func TestAFighterIsSeen() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 60.0);
+    npcs.VmTestSeats(100.0);
+    TandemVmAssert(TandemVmTestRiders.Away(2u), "calm: waits unseen");
+    npcs.VmTestFights(2u, true);
+    npcs.VmTestSeats(100.5);
+    TandemVmAssert(!TandemVmTestRiders.Away(2u), "it fights: seen");
+    npcs.VmTestSeats(101.0);
+    TandemVmAssert(npcs.VmTestSeatedIn(2u) && !npcs.VmTestSeatedIn(1u), "and seated before a nearer one");
+    TandemVmTestRiders.Done();
+  }
+
+  // One a scene holds (a quest's, a conversation's rider) is seen.
+  public static func TestOneInASceneIsSeen() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    npcs.VmTestSeats(100.0);
+    TandemVmAssert(TandemVmTestRiders.Away(1u), "waits unseen");
+    TandemVmSet("scenes", new VmScenes());
+    npcs.VmTestSeats(100.5);
+    TandemVmAssert(!TandemVmTestRiders.Away(1u), "a scene holds it: seen");
+    TandemVmSet("scenes", new VmNobodyInAScene());
+    TandemVmTestRiders.Done();
+  }
+
+  // A rider of a player's own car is seated before any of the street's.
+  public static func TestAPlayersPassengerFirst() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 60.0);
+    TandemVmSetInt("player's car", 9502);
+    npcs.VmTestSeatEvent(2u, 3u, n"seat_front_right");
+    npcs.VmTestSeats(100.0);
+    npcs.VmTestSeats(101.0);
+    TandemVmAssert(npcs.VmTestSeatedIn(2u) && !npcs.VmTestSeatedIn(1u), "the player's passenger");
+    TandemVmSetInt("player's car", 0);
+    TandemVmTestRiders.Done();
+  }
+
+  // Shown by another rule while it waits (one lent given back): out of sight
+  // again; its wait over while ours stands in for it: not shown.
+  public static func TestNoOtherRuleUndoesIt() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    npcs.VmTestSeats(100.0);
+    TandemVisibility.Absent(GetGameInstance(), TandemVmTestRiders.Body(2u), false);
+    npcs.VmTestSeats(100.5);
+    TandemVmAssert(TandemVmTestRiders.Away(2u), "out of sight again");
+    npcs.VmTestLentProxy(2u);
+    npcs.VmTestSeatEvent(2u, 0u, n"None");
+    npcs.VmTestSeats(101.0);
+    TandemVmAssert(TandemVmTestRiders.Away(2u), "ours is lent in its place: it stays away");
+    TandemVmTestRiders.Done();
+  }
+}
+
+@addMethod(TandemNpcs)
+public func VmTestLentProxy(npc: Uint32) -> Void {
+  ArrayPush(this.m_lentIds, EntityID.FromHash(1234ul));
+  ArrayPush(this.m_lentProxies, npc);
+}
+
+@wrapMethod(TandemSystem)
+public func CarOf(player: Uint32) -> EntityID {
+  let car = TandemVmGetInt("player's car");
+  return car != 0 ? EntityID.FromHash(Cast<Uint64>(car)) : wrappedMethod(player);
+}
+
+// Nobody in a scene, or everybody (VmScenes).
+public class VmNobodyInAScene extends SceneSystemInterface {
+  public func IsEntityInScene(entityId: EntityID) -> Bool {
+    return false;
+  }
+}

@@ -488,7 +488,7 @@ unread`, 2026-11-26). One whose vehicle is not shared is not shared
   still unsent 3 s after it sat down, says `workspot unread` (a police
   car with its crew aboard is shared anywhere: `traffic::UnitAboard`).
   `npc list` gives each NPC's activity (`spot P|unread|none`, and `spot seat`; a proxy's
-  `said` and `replays`); `npc-compare` counts those not the same on both
+  `said` and `replays`; `waits`: a rider out of sight until its seat); `npc-compare` counts those not the same on both
   games and, over several lists, those that flickered.
   Scenarios `npcs-anims` (guest of a replay with `--anims`),
   `npcs-anims-host` and `npcs-anims-events`. **Not yet verified in game**; open: tracers (the

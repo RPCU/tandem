@@ -415,14 +415,28 @@ world with it`). A guest's driver who walked to its own crowd car held
   police unit in a police car of its game, which is announced wherever it
   is (Who announces). Seated
   with `NpcSeat`: one proxy a second at most, the one whose vehicle is
-  nearest our V first (`npcs::SeatsFirst`; in arrival order, the riders of
+  nearest our V first (`npcs::SeatsFirst`), those in our V's view before
+  the others, before all a player's own passenger, one that fights or is in a
+  scene and one that has waited 10 s (`Npcs.reds` `SeatTurn`; in arrival order, the riders of
   a car passing 10 m from the partner waited 3 s behind six others' and
   were seated after it had gone by, pair-partner-riders 2026-12-06),
   into a street car's body shown for 2 s or more, our V riding or not.
   Seating one took the game down (`engine/npcs.md` §13.154, on foot too,
   2026-11-23) until the **slide guard** (`engine/guards.cpp`): with it, 20
-  seated in 12 min on foot, 3 slides answered by the guard, no crash. With
-  the guard off (degraded `slide guard`) or `npc seats hold`, a seated proxy
+  seated in 12 min on foot, 3 slides answered by the guard, no crash.
+  **Until it sits, a rider is out of sight** (`WaitUnseen`,
+  `TandemVisibility.Absent`): its body stood through its car's roof, or in the
+  road behind it, until its turn, 2 to 3 s for most and 17 s at worst (405
+  seated in six games, rideseat 2026-12-24). It is told to sit as it is
+  mounted and again once its rig has loaded (`npcs::kRigLoad`), then seen
+  0.3 s later (`ShowSitting`); its car looks driverless meanwhile. Seen at
+  once all the same: one in a fight, beaten, in a scene here or in a
+  conversation we listen in on; dead, knocked out, on foot or handed to us,
+  as before. Not seated after 20 s (`SeatLate`; its car not here, no seat
+  free): seen standing where its owner's sits, the fallback `workspot not
+entered`, and still seated when it can be. `npc riders` counts them;
+  pair-riders-seated.
+  With the guard off (degraded `slide guard`) or `npc seats hold`, a seated proxy
   waits out of sight and the car has nobody at the wheel (`npc-compare`:
   "its proxy is held"). Seated, a proxy sits the game's way (the seat's
   animset override its AI would set, the stance `Vehicle`), never its
