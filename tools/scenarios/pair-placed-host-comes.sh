@@ -63,7 +63,7 @@ here=$got
 # Those of them our own world has a copy of too: only these can stand twice.
 twins=$(awk 'NR == FNR { if ($1 == "own") own[$4] = 1; next } ($4 in own)' <(printf '%s\n' "$here") <(printf '%s\n' "$theirs"))
 note "$(grep -c . <<<"$twins") of them have a copy of our own world's here"
-[ -n "$twins" ] || fail "not decided: our world has no copy of any NPC the partner runs at $where"
+happened "$(grep -c . <<<"$twins" || true)" 'NPCs of the partner with a copy in our own world'
 # "ENTRY N": how many people an entry places: as many as the larger of the
 # two worlds has (one of ours alone may have a member the other lacks).
 most=$(awk 'NR == FNR { if ($1 == "ours" && $9 == "alive") a[$4]++; next } $1 == "own" && $9 != "dead" { b[$4]++ }

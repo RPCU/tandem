@@ -26,11 +26,12 @@ pcmd god on
 # grip_read STAGE: what the watch found off a hand since the mark, kept for
 # the end: every stage has its pictures before any is judged (the first
 # weapon off its limit ended the run without one, 2026-12-24).
-grips_off=''
+grips_off='' grips=0
 grip_read() {
   local off
   synced
   off=$(since | grep -oE "grip watch: player $pid's (item|muzzle) off its (right|left) hand: .*\)\);" || true)
+  grips=$((grips + $(since | grep -cE "grip watch: player $pid, right hand: .*holds Items\." || true)))
   [ -z "$off" ] || grips_off+="$1: $off"$'\n'
   note "$1: ${off:-every weapon at its hand}"
 }
@@ -109,6 +110,7 @@ shotpair pair-hand-grip-bike
 grip_read bike
 cmd god off
 pcmd god off
+happened "$grips" 'states of a weapon in the hand read'
 [ -z "$grips_off" ] || fail "a weapon off its hand: $grips_off"
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

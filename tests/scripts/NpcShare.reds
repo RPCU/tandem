@@ -462,6 +462,20 @@ public func VmTestScaledAt(npc: Uint32) -> String {
   return IsDefined(known) ? s"\(known.scaledAt)" : "none";
 }
 
+// Held back faded (TandemVisibility.Absent, as an armed one is), by HoldBack.
+@addMethod(TandemNpcs)
+public func VmTestHoldBackFaded(npc: ref<ScriptedPuppet>) -> Void {
+  this.m_fadeAll = true;
+  this.HoldBack(npc, false);
+  this.m_fadeAll = false;
+}
+
+// In the faded list, in the held-back list.
+@addMethod(TandemNpcs)
+public func VmTestHeldAs(id: EntityID) -> String {
+  return s"\(ArrayContains(this.m_fadedIds, id) ? "faded" : "-") \(ArrayContains(this.m_hiddenIds, id) ? "held" : "-")";
+}
+
 @addMethod(TandemNpcs)
 public func VmTestShare(now: Float) -> Void {
   this.m_you = 1u;
@@ -614,6 +628,28 @@ public class TandemVmTestNpcShare {
     let walked = npcs.VmTestWalk(list);
     TandemVmEqualStr(walked, "1 - - -;2 - - -;3 - - -;0 puppet - -;0 - proxy -;0 - - held;0 - - -;1 - - -;", "the walks");
     TandemVmEqualStr(npcs.VmTestLookUp(list), walked, "the lookup answers as the walks");
+  }
+
+  // One of ours held back faded (Absent: armed, or in our V's sight) is
+  // held back by id as one hidden for good is: every path that fades one of
+  // ours puts it in m_hiddenIds too (HoldBack, Dispose, Suppress; TakeBack
+  // for one already there), which the share round's look-up, Candidate and
+  // RefreshUnlisted read. Absent also takes it out of the targeting query,
+  // so only its id says it is held (a8f633, 2026-12-24).
+  public static func TestFadedIsHeld() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let held = VmScene.Npc(9108ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestHoldBackFaded(held);
+    TandemVmEqualStr(npcs.VmTestHeldAs(held.GetEntityID()), "faded held", "faded and held back");
+    npcs.VmTestShare(1.0);
+    npcs.VmTestShare(1.1);
+    TandemVmEqualStr(TandemVmGetStr("spawn"), "", "never announced as a newcomer");
+    TandemVmEqualStr(npcs.VmTestCounts(), "known 0 proxies 0", "nor known");
   }
 
   public static func TestAnnounced() -> Void {

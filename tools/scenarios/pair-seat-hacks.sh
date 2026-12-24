@@ -42,34 +42,62 @@ panel_open() {
   reject_partner '\(our ride\)'
   reject_partner 'seat hacks: our V rides with nobody'
 }
+# ganger RANGE: one enemy that many metres ahead, a little to the side,
+# standing there: one that walked was beside the view, not under it
+# (2026-12-24), and out of the picture.
+ganger() {
+  cmd npc hostile clear
+  mark
+  cmd npc hostile puppets standing "$1"
+  expect 'npc hostile: in sight at ' 5
+  expect 'npc hostile: .* spawning \(true\)' 10
+  expect 'npc hostile: told to hold its position: true' 10
+  pause 2 # settle: the ganger's proxy stands on the partner's game
+}
+# scanning LOG: the pilot's scanner has its target, the panel is up.
+scanning() {
+  for _ in $(seq 1 80); do
+    grep -q 'SCANNING' "$1" && return 0
+    kill -0 "$hacker" 2>/dev/null || return 0
+    sleep 0.25
+  done
+}
 # ---- an enemy, the car standing ----
-cmd npc hostile puppets in sight
-expect 'npc hostile: in sight at ' 5
-expect 'npc hostile: .* spawning \(true\)' 10
-pause 2 # settle: the ganger's proxy stands on the partner's game
+hacks=0 # begun from the seat on the partner's game
+ganger 12
 mark
 pmark
 pgame pilot run tools/pilot/routines/seat-hack-npc.pilot >"$out/pilot-npc.log" 2>&1 &
 hacker=$!
-pause 3 # settle: the panel is up before the screenshots
+scanning "$out/pilot-npc.log"
 shotpair pair-seat-hacks-npc
 wait "$hacker" || fail "the partner's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-npc.log" | tail -2 | tr '\n' ' ')"
 panel_open 'npc [0-9]+ [0-9.]+ m'
 expect_partner 'hacks: our upload of .* on proxy [0-9]+ sent to the host' 10
+hacks=$((hacks + 1))
 expect "hacks: player $pid uploads .* on npc [0-9]+" 10
 expect "hacks: player $pid's upload of .* done" 30
 # ---- an enemy, the car driving off ----
+# Farther off, and the car off as the scanner is held: at full throttle it
+# passes 40 m in 4 to 5 s, after the program is accepted.
+ganger 40
 mark
 pmark
-$game pilot run tools/pilot/routines/car-throttle.pilot >"$out/pilot-throttle.log" 2>&1 &
-driver=$!
 pgame pilot run tools/pilot/routines/seat-hack-npc.pilot >"$out/pilot-moving.log" 2>&1 &
 hacker=$!
-pause 3 # settle: the car rolls, the panel is up
+for _ in $(seq 1 60); do
+  grep -q 'ok: hold lb' "$out/pilot-moving.log" && break
+  kill -0 "$hacker" 2>/dev/null || break
+  sleep 0.25
+done
+$game pilot run tools/pilot/routines/car-throttle.pilot >"$out/pilot-throttle.log" 2>&1 &
+driver=$!
+scanning "$out/pilot-moving.log"
 shotpair pair-seat-hacks-moving
 wait "$hacker" || fail "the partner's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-moving.log" | tail -2 | tr '\n' ' ')"
 panel_open 'npc [0-9]+ [0-9.]+ m'
 expect_partner 'hacks: our upload of .* on proxy [0-9]+ sent to the host' 10
+hacks=$((hacks + 1))
 expect "hacks: player $pid uploads .* on npc [0-9]+" 10
 wait "$driver" || note "our pilot: $(grep -E 'FAIL|WARN' "$out/pilot-throttle.log" | tail -2 | tr '\n' ' ')"
 # Its scan slows our world, the car we drive with it, and lets go of it.
@@ -82,6 +110,7 @@ pgame pilot run tools/pilot/routines/seat-hack-car.pilot >"$out/pilot-car.log" 2
   fail "the partner's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-car.log" | tail -2 | tr '\n' ' ')"
 panel_open '[A-Za-z]+ [0-9]+ [0-9.]+ m'
 expect_partner 'hacks: our car hack [0-2] on shared vehicle [0-9]+ said to the others' 10
+hacks=$((hacks + 1))
 # ---- the seat's gun after the scanner ----
 pcmd wheels draw
 await_pvalue pmode = 2 10 weapons
@@ -90,9 +119,7 @@ await_value hmode = 2 10 weapons player "$pid"
 pmark
 pcmd vehicle unride
 expect_partner 'seat hacks: our V rides with nobody' 30
-cmd npc hostile puppets in sight
-expect 'npc hostile: .* spawning \(true\)' 10
-pause 2 # settle: the ganger's proxy stands on the partner's game
+ganger 12
 pmark
 pgame pilot run tools/pilot/routines/seat-hack-npc.pilot >"$out/pilot-foot.log" 2>&1 ||
   fail "the partner's pilot: $(grep -E 'FAIL|WARN' "$out/pilot-foot.log" | tail -2 | tr '\n' ' ')"
@@ -108,5 +135,6 @@ pcmd vehicle unride
 cmd npc hostile clear
 cmd god off
 pcmd god off
+happened "$hacks" 'quickhacks begun from the seat'
 reject 'watchdog: game thread silent'
 reject_partner 'watchdog: game thread silent'

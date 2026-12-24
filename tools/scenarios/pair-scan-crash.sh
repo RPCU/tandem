@@ -17,6 +17,7 @@ pgame stop >/dev/null 2>&1 || true
 # Its game is gone: nothing of it to check at the end.
 # shellcheck disable=SC2034 # (tools/scenario.sh partner_checks reads it)
 partnered=''
+happened "$(if pgame healthy >/dev/null 2>&1; then echo 0; else echo 1; fi)" 'game killed while its scan slowed ours'
 expect "time: player $pid's bubble ended here: nothing heard of its V for a second" 10
 expect 'time: our V back to its own speed after [0-9]' 2
 note "our world ran again $((SECONDS - from)) s after its game was told to stop"

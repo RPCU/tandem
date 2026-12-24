@@ -40,6 +40,7 @@ expect 'ledger: (group|no group) ' 5
 note "calm again: $(since | grep -aoE 'ledger: (group|no group) .*' | tail -1)"
 expect "ledger: group [0-9a-f]+ .*: $((before - 1)) alive, 0 kept out, 1 dead, 1 death\\(s\\) in the ledger.*; the one killed: lies dead" 2
 shot ledger-group-after
+happened "$before" 'people in the group one was killed of'
 # Left and entered again: the others stand there, the one killed does not
 # come back alive (the game may post it anew: then its copy is kept out).
 at "${LEDGER_GROUP_AWAY:-drake-ave}"

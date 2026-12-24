@@ -17,6 +17,7 @@ echo "  vehicles_buying_tutorial $had, disable_tutorials $off (0 and 0: its ques
 mark
 cmd time tutorial vehicles_buying_tutorial onscreens/tutorials_new/vehicle_buying
 expect 'time: test tutorial (by its quest|as its quest node shows it)' 5
+happened "$(since | grep -cE 'time: test tutorial (by its quest|as its quest node shows it)' || true)" 'tutorial shown'
 expect "presence: our V in a menu for the others, by the popup's (stop \(UI_TutorialPopup\)|blackboard)" 10
 expect_peer 'player 1 presence: health [0-9]+ %, flags 0x[0-9a-f]*[13579bdf]$' 5
 expect 'time: world speed (0\.9[0-9]|1\.0)[0-9]* over the test' 5

@@ -63,7 +63,8 @@
 # game process lives): every thread's backtrace first (tools/game.sh bt, into
 # the evidence folder), then tools/game.sh stop (the next ensure starts it).
 # results.txt: one line per scenario, tab-separated: name, PASS|FAIL,
-# seconds, class, the first FAIL line, the evidence folder. The end prints
+# seconds, class, the first FAIL line (a pass: what happened in it), the
+# evidence folder. The end prints
 # the failures grouped by class (docs/architecture/testing.md, "Sweeps").
 # Never run this while someone plays (AGENTS.md). Several games at once:
 # docs/architecture/two-instances.md, "Sweeps on two games" (instances a
@@ -542,13 +543,15 @@ sweep_slice() {
     fi
     seconds=$((SECONDS - start))
     if [ "$rc" = 0 ]; then
-      printf '%s\tPASS\t%s\tpass\t%s\t%s\n' "$name" "$seconds" "$first" "$extra" >>"$results"
+      # (What happened in it: its PASS line.)
+      line=$(sed -nE 's/^  PASS \([0-9]+ s\): //p' "$log" | tail -1 | tr '\t' ' ' | cut -c1-300)
+      printf '%s\tPASS\t%s\tpass\t%s\t%s\n' "$name" "$seconds" "${line}${first:+ ($first)}" "$extra" >>"$results"
       # (After a staging made again: a pass, but none a later sweep may skip on.)
       if [ -z "$first" ]; then
         mkdir -p "$(dirname "$passes")"
         printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$(fingerprint "$name")" "$(date +%F)" "$instance" "$core_print" >>"$passes"
       fi
-      printf '[%s%d/%d] %-28s PASS %4d s\n' "$tag" "$i" "$total" "$name" "$seconds"
+      printf '[%s%d/%d] %-28s PASS %4d s  %s\n' "$tag" "$i" "$total" "$name" "$seconds" "${line:0:120}"
       continue
     fi
     ev=$(sed -n 's/^  evidence: //p' "$log" | tail -1)

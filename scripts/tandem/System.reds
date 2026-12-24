@@ -299,6 +299,8 @@ public class TandemSystem extends ScriptableSystem {
   // (test) "npc hostile puppets late": a puppet that comes after the NPC
   // was set up is left to the reports, as in npcs-shoot-puppet 2026-12-21.
   public let m_hostileLate: Bool;
+  // (test) "npc hostile … standing": they hold their position.
+  public let m_hostileStands: Bool;
   // "test reset" (TestReset.reds): one known state before each scenario.
   private let m_testReset: ref<TandemTestReset>;
   // Our teleports held while the ground streams in (Landing.reds).
@@ -2560,6 +2562,7 @@ public class TandemSystem extends ScriptableSystem {
     ArrayClear(this.m_testPairNpc);
     ArrayClear(this.m_testPairBody);
     this.m_hostileLate = false;
+    this.m_hostileStands = false;
     this.m_hostileReports = 0;
     for test in this.m_proxyTests {
       TandemEntities.Delete(test.id);
@@ -3879,6 +3882,9 @@ public class TandemSystem extends ScriptableSystem {
           GameObject.ChangeAttitudeToNeutral(player, npc);
           TandemNative.Log(s"npc hostile: attitude to our V \(toV), neutral again (to the puppets only)");
         }
+      }
+      if IsDefined(npc) && this.m_hostileStands && (report || !ArrayContains(this.m_testHostile, id)) {
+        TandemWorldCommands.HoldStill(npc);
       }
       if IsDefined(npc) && !ArrayContains(this.m_testHostile, id) {
         ArrayPush(this.m_testHostile, id);

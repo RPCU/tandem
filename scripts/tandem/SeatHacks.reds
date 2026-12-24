@@ -116,7 +116,8 @@ public abstract class TandemSeatHacks {
   }
 
   // (test) `test query scan`: the scanner, its target, the quickhack panel,
-  // the world's speed, whether our V rides with a partner.
+  // the world's speed, whether our V rides with a partner, what its look
+  // finds (the target may be none because the look rests beside it).
   public static func Query(system: ref<TandemSystem>) -> String {
     let game = system.GetGameInstance();
     let v = GetPlayer(game);
@@ -136,8 +137,11 @@ public abstract class TandemSeatHacks {
         target += " (our ride)";
       }
     }
+    let lookedAt = hud.TandemLookedAt();
+    let found = GameInstance.FindEntityByID(game, lookedAt) as GameObject;
+    let look = !IsDefined(found) ? "nothing" : lookedAt == v.m_tandemRide ? "our ride" : NameToString(found.GetClassName());
     let slowed = GameInstance.GetTimeSystem(game).IsTimeDilationActive(n"focusMode");
-    return s"scanner \(scanning ? "on" : "off"), target \(target), panel \(hud.IsQuickHackPanelOpened() ? "open" : "closed"), slowed \(slowed), rides \(TandemSeatHacks.Rides(v))";
+    return s"scanner \(scanning ? "on" : "off"), target \(target), panel \(hud.IsQuickHackPanelOpened() ? "open" : "closed"), slowed \(slowed), rides \(TandemSeatHacks.Rides(v)), look on \(look)";
   }
 }
 

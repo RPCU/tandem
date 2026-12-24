@@ -24,6 +24,7 @@ reject 'revive: tandem-peer is down beside us: revive prompt shown'
 reject 'trade: tandem-peer is beside us: trade prompt shown'
 cmd prompts press
 expect 'prompts press: \(test\) a revive choice event queued on tandem-peer' 5
+happened "$(since | grep -c 'prompts press: (test) a revive choice event queued' || true)" 'choice of Revive on a partner down'
 expect 'prompts: revive pressed on tandem-peer: the game.s choice event' 5
 expect 'revive: reviving tandem-peer \(test hold\)' 5
 expect_peer 'player 1 starts reviving us' 5

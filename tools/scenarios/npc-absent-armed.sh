@@ -28,8 +28,10 @@ ganger() {
   absent near
   pause 2 # settle: put there, its pose come to rest
 }
+away=0
 absent() {
   mark
+  [ "$1" != on ] || away=$((away + 1))
   cmd absent "$1"
   expect "visibility: test: absent $1: 1 armed npc" 5
 }
@@ -119,5 +121,15 @@ cmd npc hostile clear
 pause 5 # settle: a crash of this kind came within a second or two
 query alive world
 note "deleted out of the way: world $alive"
+# The same shots at one that stands there: they must hurt it, or "not hurt"
+# above says nothing (shots that miss hurt nobody).
+ganger
+through seen || true # (its body stops our V short of its spot)
+looked
+note "shot at in sight: $seen"
+hurt=$(awk -v h="$(grep -oE 'health [0-9.]+' <<<"$seen" | cut -d' ' -f2)" 'BEGIN { print (h != "" && h + 0 < 100) ? 1 : 0 }')
+happened "$away" 'times an armed NPC was put out of the way'
+happened "$hurt" 'armed NPC in sight hurt by the same shots'
+cmd npc hostile clear
 cmd god off
 reject 'watchdog: game thread silent'
