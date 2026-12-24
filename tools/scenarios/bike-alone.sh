@@ -54,11 +54,38 @@ await_value rider '~' ' seat_front_left ' 15 mounted
 expect 'pillion: Vehicle.v_sportbike1_yaiba_kusanagi_player has a seat behind its rider' 5
 cmd vehicle pillion solo riding
 expect "vehicle pillion solo riding: our V in seat_front_left; our seat true, its record's seats 1, .* ours found free by the game false, someone in it false, our prompt's answer 0" 5
+# Streamed out with the seat on it, and in again: a new body, given the seat
+# once our V rides it.
+pilot tools/pilot/routines/leave-car.pilot
+await_value offit = none 12 mounted
+cmd vehicle pillion solo gone
+cmd vehicle pillion solo streams Vehicle.v_sportbike1_yaiba_kusanagi_player
+pause 4 # settle: the bike built and on its wheels; no line says it
+cmd vehicle pillion solo on
+await_value rider '~' ' seat_front_left ' 15 mounted
+expect_value "$(since | grep -c 'has a seat behind its rider')" = 2
+pilot tools/pilot/routines/leave-car.pilot
+await_value offit = none 12 mounted
+cmd where
+expect 'where: [-0-9.]+ ' 5
+read -r x y z < <(since | grep -oE 'where: [-0-9.]+ [-0-9.]+ [-0-9.]+' | tail -1 | awk '{ print $2, $3, $4 }')
+far=$(awk -v x="$x" 'BEGIN { print x + 1000 }')
+cmd teleport "$far $y $z"
+pause 15 # the place left behind streams out; no line says it
+cmd vehicle pillion solo beside
+expect 'vehicle pillion solo: no bike of the test here' 5
+cmd teleport "$x $y $z"
+pause 15 # and in again
+cmd vehicle pillion solo beside
+expect 'vehicle pillion solo beside: our V in None; our seat false' 5
+cmd vehicle pillion solo on
+await_value rider '~' ' seat_front_left ' 15 mounted
+expect_value "$(since | grep -c 'has a seat behind its rider')" = 3
 # Left while our V rides it: the game's own again under it.
 cmd coop leave
 expect 'pillion: Vehicle.v_sportbike1_yaiba_kusanagi_player is the game.s own again' 10
 expect 'coop: left the session' 10
-expect_value "$(since | grep -c 'has a seat behind its rider')" = 1
+expect_value "$(since | grep -c 'has a seat behind its rider')" = 3
 cmd vehicle pillion solo riding
 expect "vehicle pillion solo riding: our V in seat_front_left; $untouched" 5
 mark

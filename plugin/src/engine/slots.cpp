@@ -279,12 +279,52 @@ BindSlot g_bindSlot = nullptr;
 GetSeatData g_originalSeatData = nullptr;
 void *g_seatDataTarget = nullptr;
 std::int32_t g_passengerRole = 0;
+// The code both are (measured on 2.51), compared before anything is hooked.
+struct Code {
+  std::uint32_t hash;
+  std::uint32_t offset;
+  const char *bytes; // hex
+  const char *what;
+};
+constexpr Code kCode[] = {
+    // Its walk of `slotData` (+0x1A0, the count +0x1AC, 0x50 an entry), the
+    // name in rdx, what it fills in r8; found, the entry copied out whole.
+    {kSeatData, 0x00, "40534881eca00000008b81ac0100004c8bca488b91a0010000498bd8488d048048c1e004",
+     "a seat's data by its name"},
+    {kSeatData, 0x30, "4c3b0a0f84900000004883c250", "a seat's data by its name"},
+    {kSeatData, 0xC9, "488bcbe80f000000b001", "a seat's data by its name"},
+    // The binding in rcx, the slot in rdx, the component in r8; the binding
+    // let go first, then a slot with no names left alone; the bone written.
+    {kBindSlot, 0x00, "48895c241855564156488d6c24b94881ecb0000000498bd84c8bf2488bf1e8",
+     "a slot's binding"},
+    {kBindSlot, 0x23, "49833e00740749837e0800", "a slot's binding"},
+    {kBindSlot, 0x167, "0f114610", "a slot's binding"},
+};
+int Nibble(char c) { return c >= 'a' ? c - 'a' + 10 : c - '0'; }
+bool CodeMatches(const Code &code) {
+  const auto base = CodeOf(FindAddress(feature::kBikeSeat, code.what, code.hash));
+  if (!base)
+    return false;
+  const auto *at = reinterpret_cast<const std::uint8_t *>(base + code.offset);
+  for (std::size_t i = 0; code.bytes[2 * i]; ++i)
+    if (at[i] !=
+        static_cast<std::uint8_t>(Nibble(code.bytes[2 * i]) << 4 | Nibble(code.bytes[2 * i + 1]))) {
+      FeatureOff(feature::kBikeSeat,
+                 std::format("{} differs from 2.51 at +0x{:X}", code.what, code.offset + i));
+      return false;
+    }
+  return true;
+}
 // The seat given, and the one it is like (0: none ever was).
 std::atomic<std::uint64_t> g_backSeat{0}, g_backSeatLike{0};
 
-// A seat's data asked for by name (any thread): for the back seat of a bike
-// that has it, the rider's own, with the passenger's role. The game's answer
-// for everything else, a car's real back seat included.
+// A seat's data asked for by name: for the back seat of a bike that has it,
+// the rider's own, with the passenger's role. The game's answer for
+// everything else, a car's real back seat included. Any thread (the engine's
+// seven callers: the mounts and the workspots, whose updates may run beside
+// the script tick): no lock, no log, no allocation of ours; it reads the
+// component's name index, which GiveSeat fills last and TakeSeat empties
+// first, both on the script tick.
 bool DetourSeatData(RED4ext::ent::SlotComponent *component, std::uint64_t name, SeatData *out) {
   if (g_originalSeatData(component, name, out))
     return true;
@@ -396,6 +436,11 @@ bool CheckBikeSeat() {
 }
 
 bool InstallBikeSeat(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
+  bool ok = true;
+  for (const auto &code : kCode)
+    ok = CodeMatches(code) && ok; // every mismatch named
+  if (!ok)
+    return false;
   g_bindSlot = Find<BindSlot>(feature::kBikeSeat, "a slot's binding", kBindSlot);
   g_seatDataTarget = Find<void *>(feature::kBikeSeat, "a seat's data by its name", kSeatData);
   if (!g_bindSlot || !g_seatDataTarget)

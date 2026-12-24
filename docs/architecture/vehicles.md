@@ -685,7 +685,8 @@ hold|clip|hide` to compare), and its first-person eyes go to its own head
   made after the session either),
   `bike-alone` (without a session, in one, without again: a bike as the game
   made it to ride, to crash and to every search for a seat, before and
-  after).
+  after; streamed out and in with the seat on it), `pillion-bike-gone` (the
+  bike removed under both).
 - **Seen in game** (2026-12-24, 2.51): the engine takes the seat on the
   Arch and the Kusanagi; the ride on two games, the pose from outside; the
   fall with the rider. **Not yet**: the look aside in first person since its

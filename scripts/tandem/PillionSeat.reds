@@ -75,7 +75,9 @@ public abstract class TandemPillion {
       TandemNative.Log(s"pillion: \(TandemNames.Of(vehicle.GetRecordID())) left as the game made it: \(why)");
       return false;
     }
-    ArrayPush(system.m_pillionBikes, id);
+    if !ArrayContains(system.m_pillionBikes, id) {
+      ArrayPush(system.m_pillionBikes, id);
+    }
     TandemNative.Log(s"pillion: \(TandemNames.Of(vehicle.GetRecordID())) has a seat behind its rider");
     return true;
   }

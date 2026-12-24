@@ -11,7 +11,12 @@ public abstract class TandemPillionTest {
       return;
     }
     if StrBeginsWith(what, "Vehicle.") {
-      TandemPillionTest.Spawn(system, player, what);
+      TandemPillionTest.Spawn(system, player, what, false);
+      return;
+    }
+    if StrBeginsWith(what, "streams Vehicle.") {
+      // One that goes with its place, as the world's own do.
+      TandemPillionTest.Spawn(system, player, StrAfterFirst(what, "streams "), true);
       return;
     }
     let bike = GameInstance.FindEntityByID(game, system.m_pillionTestBike) as BikeObject;
@@ -41,14 +46,29 @@ public abstract class TandemPillionTest {
     TandemPillionTest.Say(system, player, bike, what);
   }
 
+  // (test) "vehicle pillion gone": the copy of the bike a partner sits on
+  // removed under everyone on it.
+  public static func Gone(system: ref<TandemSystem>) -> Void {
+    let puppets = system.m_puppets;
+    for puppet in puppets {
+      let bike = GameInstance.FindEntityByID(system.GetGameInstance(), puppet.seatedIn) as BikeObject;
+      if IsDefined(bike) {
+        TandemNative.Log(s"vehicle pillion gone: player \(puppet.player)'s bike, with our seat \(TandemPillion.Has(bike)), our V behind it \(TandemPillion.Behind(system.GetGameInstance(), GetPlayer(system.GetGameInstance())))");
+        TandemEntities.Delete(puppet.seatedIn);
+        return;
+      }
+    }
+    TandemNative.Log("vehicle pillion gone: no partner on a bike");
+  }
+
   // Beside our V, as any bike of the world.
-  private static func Spawn(system: ref<TandemSystem>, player: ref<PlayerPuppet>, record: String) -> Void {
+  private static func Spawn(system: ref<TandemSystem>, player: ref<PlayerPuppet>, record: String, streams: Bool) -> Void {
     let at = player.GetWorldPosition();
     let ahead = player.GetWorldForward();
     let spec = new DynamicEntitySpec();
     spec.recordID = TDBID.Create(record);
     spec.position = Vector4(at.X + ahead.X * 2.5, at.Y + ahead.Y * 2.5, at.Z + 0.3, 1.0);
-    spec.alwaysSpawned = true;
+    spec.alwaysSpawned = !streams;
     spec.persistState = false;
     spec.persistSpawn = false;
     spec.spawnInView = true;

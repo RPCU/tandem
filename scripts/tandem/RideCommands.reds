@@ -57,6 +57,10 @@ public abstract class TandemRideCommands {
       TandemPillion.SayEyes(system, GetPlayer(system.GetGameInstance()), "now");
       return true;
     }
+    if Equals(command, "vehicle pillion gone") {
+      TandemPillionTest.Gone(system);
+      return true;
+    }
     if Equals(command, "vehicle pillion save") {
       TandemPillion.Save(system);
       return true;
