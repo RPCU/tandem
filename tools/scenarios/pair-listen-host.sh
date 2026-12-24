@@ -90,6 +90,25 @@ expect_partner_from "$heard_file" "$heard_line" 'listen: npc [0-9]+ follows .+.s
 # is not lent beside our talk with him (lent, its own talk choices stood
 # beside our hub: nine options, four twice, the listen showcase 2026-12-23).
 expect_partner_from "$heard_file" "$heard_line" 'listen: .+ chooses: their options are shown here \(the host.s hub\)' 20
+# The options on each screen, as the choice boards hold them (F49, doubled
+# options while listening in: its pass of 2026-12-23 counted none, its
+# stills showed none): ours the game's hub with Viktor, the partner's our
+# hub drawn there (Dialogue.reds ShowHub), the same count, none twice.
+pause 1 # settle: the partner's board takes our hub on its tick
+cmd test query choices
+expect 'test query: choices = ' 5
+pcmd test query choices
+expect_partner 'test query: choices = ' 5
+board=$(since | grep -F 'test query: choices = ' | tail -1 | sed 's/.*choices = //')
+pboard=$(psince | grep -F 'test query: choices = ' | tail -1 | sed 's/.*choices = //')
+ours=$(echo "$board" | sed -E 's/^([0-9]+) option.*/\1/')
+theirs=$(echo "$pboard" | sed -E 's/^([0-9]+) option.*/\1/')
+repeated=$(($(echo "$board" | sed -E 's/.*, ([0-9]+) repeated.*/\1/') + $(echo "$pboard" | sed -E 's/.*, ([0-9]+) repeated.*/\1/')))
+note "options: ours $ours, the partner's $theirs, repeated $repeated (ours: $board; the partner's: $pboard)"
+shotpair pair-listen-host-options
+[ "$theirs" -gt 0 ] || fail "no option on the partner's screen (its board: $pboard)"
+[ "$theirs" = "$ours" ] || fail "options: ours $ours, the partner's $theirs (ours: $board; the partner's: $pboard)"
+[ "$repeated" = 0 ] || fail "an option stands twice on a screen (ours: $board; the partner's: $pboard)"
 pmark
 # The partner, 1.8 m from Viktor, has none of its own with him: near the
 # host the character is the host's (story::RunsFrozen, pair-listen-vendor).

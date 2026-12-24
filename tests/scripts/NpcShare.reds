@@ -1202,6 +1202,43 @@ public func VmTestProxy(npc: Uint32, id: EntityID) -> ref<TandemNpcProxy> {
   return proxy;
 }
 
+// The session moved one of ours to `owner` (TakeRegionEvents' kind 3).
+@addMethod(TandemNpcs)
+public func VmTestLost(npc: Uint32, owner: Uint32, now: Float) -> Void {
+  this.m_now = now;
+  this.Lost(npc, owner);
+}
+
+// Its owner says where it sits (kind 6; player 0: out of its seat).
+@addMethod(TandemNpcs)
+public func VmTestSeatEvent(npc: Uint32, player: Uint32, slot: CName) -> Void {
+  let event: TandemNpcEvent;
+  event.kind = 6;
+  event.npc = npc;
+  event.player = player;
+  event.appearance = slot;
+  this.FollowEvent(event, this.m_now);
+}
+
+// A street seat's owner and car, as the plugin answers (proto::
+// TrafficSeatOwner, IsTrafficSeat, TrafficOfSeat).
+public abstract class VmStubsStreetSeats {
+  public static func TandemStreet_IsStreetSeat(owner: Uint32) -> Bool {
+    return (owner & 2147483648u) != 0u;
+  }
+
+  public static func TandemStreet_CarOfSeat(owner: Uint32) -> Uint32 {
+    return owner & 2147483647u;
+  }
+}
+
+// A proxy's seat to take: its owner, slot, and whether it is to be seated.
+@addMethod(TandemNpcs)
+public func VmTestSeatOf(npc: Uint32) -> String {
+  let proxy = this.FindProxy(npc);
+  return IsDefined(proxy) ? s"\(proxy.seatOwner) \(NameToString(proxy.seatSlot)) \(proxy.seatChanged)" : "none";
+}
+
 @addMethod(TandemNpcs)
 public func VmTestCheck(now: Float) -> Void {
   this.m_you = 2u;
@@ -1392,6 +1429,67 @@ public class TandemVmTestNpcCheck {
     TandemVmEqualStr(npcs.VmTestCounts(), "known 0 proxies 1", "a proxy now");
     npcs.VmTestCheck(4.0);
     TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 12;", "once");
+  }
+
+  // A driver of ours handed over with its street car, both bodies gone
+  // from our world (the traffic took them): no proxy and no fallback while
+  // the car is away, the session's record a tick behind too; it comes with
+  // the car's body, to be seated at its wheel (crossings 2026-12-24:
+  // spawned beside the car's place, a fallback).
+  public static func TestDriverGoneWithItsCar() -> Void {
+    let npcs = TandemVmTestNpcCheck.Carried(578u);
+    npcs.VmTestCheck(1.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "", "not yet in the record: still waits");
+    VmShared.Add(5u, 12.0);
+    npcs.VmTestCheck(3.0);
+    npcs.VmTestCheck(10.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "", "its car away: waits");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "expected: no fallback");
+    VmScene.Car(9300ul, t"Vehicle.Test", new Vector4(12.0, 0.0, 0.0, 1.0));
+    npcs.VmTestCheck(11.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 12;", "with its car's body");
+    TandemVmEqualStr(npcs.VmTestSeatOf(5u), s"\(2147483648u | 578u) seat_front_left true", "to be seated at its wheel");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "still no fallback");
+  }
+
+  // Out of its seat on its owner's game meanwhile (or its car dropped):
+  // on foot, spawned by the next check, no fallback; never waiting for a
+  // car it left.
+  public static func TestCarriedGetsOut() -> Void {
+    let npcs = TandemVmTestNpcCheck.Carried(579u);
+    VmShared.Add(5u, 12.0);
+    npcs.VmTestCheck(1.0);
+    npcs.VmTestCheck(3.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "", "in its car, away: waits");
+    npcs.VmTestSeatEvent(5u, 0u, n"None");
+    npcs.VmTestCheck(4.0);
+    TandemVmEqualStr(TandemVmGetStr("created"), "Character.Test at 12;", "out of it: on foot");
+    TandemVmEqualStr(npcs.VmTestSeatOf(5u), "0 None false", "no seat to take");
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no fallback");
+  }
+
+  // Ours, npc 5 at the wheel of street car `car` (body 9300, gone with
+  // it), handed to player 2 at 0.5 s.
+  private static func Carried(car: Uint32) -> ref<TandemNpcs> {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    system.m_traffic = traffic;
+    let shared = new TandemCar();
+    shared.id = car;
+    shared.body = EntityID.FromHash(9300ul);
+    traffic.VmTestAdd(shared);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestHandedIn(5u, EntityID.FromHash(9500ul), t"Character.Test");
+    let known = npcs.VmTestFind(EntityID.FromHash(9500ul));
+    known.seatVehicle = EntityID.FromHash(9300ul);
+    known.seat = n"seat_front_left";
+    known.seatOwner = 2147483648u | car;
+    npcs.VmTestLost(5u, 2u, 0.5);
+    TandemVmEqualStr(npcs.VmTestCounts(), "known 0 proxies 0", "no body: no proxy yet");
+    return npcs;
   }
 
   // One beyond 250 m of our V waits, unshown and no fallback, however long

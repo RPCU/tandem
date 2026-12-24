@@ -1043,6 +1043,9 @@ HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
   one: vik-garage reads a surface 1.13 m up, V settled there 15 times.
   [2.5-verified] for the heights
 - Not in it: entities' collision, and when the ground is streamed in.
+- In it though not in the world: the collision of prefab variants a quest
+  has not switched on (story.md §13.193). `ground.py` takes every node of a
+  sector as there, likely why vik-garage reads a surface 1.13 m up.
 - **Traffic lanes.** `sectors\_generated\traffic\all.traffic_persistent`
   (`worldTrafficPersistentResource`, 33953 lanes: `maxSpeed`, `width`,
   `length`, `accumulatedLengths`) has no points; they are in

@@ -1810,6 +1810,10 @@ private:
   void SendRegionHoldNow();
   // Our links or our group's leader changed: said once.
   void NoteGroup(std::vector<SessionEvent> &out);
+  // A guest, its players changed (a roster, one away or back): Linked() counts
+  // those only, and the host's pairs, here already, are not said again. Not
+  // while they leave one out (it counts as linked: its own are on their way).
+  void NoteGroupHeard(std::vector<SessionEvent> &out);
   // We run this NPC, or its body is the corpse of one we ran.
   bool SpeaksFor(proto::NpcId npc) const;
   // A strike's or an effect's striker (kStrikeBy* bits, attacker, source)
