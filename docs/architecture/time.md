@@ -86,7 +86,10 @@ on its remote view|V at X Y Z`.
   after the HUD hides until it is back, a frame after a save's load or a
   teleport, 3 s at a fast travel's end, no reason scripts can name; all 40
   of a guest's on 2026-12-22 were told as a mod's and shared as a bubble;
-  `pair-world` refuses it), a ride's skip (`customFFTimeDilation`, a
+  `pair-world` refuses it; a mod's slow motion shared before the HUD hid,
+  still at that factor, stays shared through it, core
+  `TimeBubbles::CoveredSlow`, `time-mod-slowmo`; a local one over it
+  meanwhile ends the share until the HUD is back), a ride's skip (`customFFTimeDilation`, a
   speed-up) and our V slowed by another V's bubble (`tandemBubble`) are
   never taken for one. A host cannot take it back (no reason to hold): its
   world stays slowed and the NPCs it shares are exempted, as with
@@ -318,7 +321,7 @@ slow-motion cue on (…)`, `time: the slow-motion cue off`. Tested in
   slowed under 5% of real time counts as standing. pair-listen-host and
   pair-listen-npc, 2026-12-22: a guest joined while its world's time stood,
   "playing" (two seconds of world time) never came, and its arrival said
-  `to Victor once our V is free to go`, then nothing for 90 s. Each step
+  `to Nova once our V is free to go`, then nothing for 90 s. Each step
   is compared only with its own clock (real with real, world with world).
   - After 5 s it is logged: `world: our world's time stands still for 5 s
 while we tick, no loading screen or menu over it (WHY; time paused …,

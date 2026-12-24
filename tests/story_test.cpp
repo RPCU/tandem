@@ -135,6 +135,66 @@ TEST_CASE("the first answer to a call wins") {
   CHECK_FALSE(calls.TryAnswer(4, proto::kPhoneAnswer, 7));
 }
 
+TEST_CASE("a call as the host's game last said it, with who answered it") {
+  story::CallArbiter calls;
+  calls.Update({.contact = 9, .phase = 1, .flags = proto::kCallRejectable});
+  CHECK_FALSE(calls.TryAnswer(2, proto::kPhoneDial, 9)); // no answer to a call
+  CHECK(calls.Call()->answeredBy == proto::kNoPlayer);
+  CHECK(calls.TryAnswer(2, proto::kPhoneAnswer, 9));
+  CHECK((calls.Call()->flags & proto::kCallRejected) == 0); // answered, not rejected
+  // It starts, as a video call with a picture: all of it is kept, and who
+  // answered.
+  calls.Update({.contact = 9, .phase = 2, .mode = 3, .visuals = 2, .flags = 4});
+  CHECK(*calls.Call() ==
+        proto::PhoneCall{
+            .contact = 9, .phase = 2, .mode = 3, .visuals = 2, .flags = 4, .answeredBy = 2});
+  // The host's word on who answered is the last one.
+  calls.Update({.contact = 9, .phase = 2, .answeredBy = 3});
+  CHECK(calls.Call()->answeredBy == 3);
+  // Another contact's call is another call, whoever answered the last.
+  calls.Update({.contact = 7, .phase = 2});
+  CHECK(calls.Call()->answeredBy == proto::kNoPlayer);
+}
+
+TEST_CASE("the story record: the scene's cast for a joiner, and what a lost word changes") {
+  const proto::SceneCast cast{.play = 4, .actors = {{.npc = 11}, {.npc = 12, .flags = 2}}};
+  const auto playing = [&] {
+    story::Record record;
+    record.Note(proto::Journal{.snapshot = true, .entries = {{1, 2, 0}}});
+    record.Note(proto::SceneState{.scene = 9, .play = 4});
+    record.Note(cast);
+    return record;
+  };
+  const auto host = playing();
+  // No scene: no cast to say. One that plays: its cast.
+  CHECK(story::Record{}.SceneCastNow().empty());
+  const auto now = host.SceneCastNow();
+  REQUIRE(now.size() == 1);
+  CHECK(std::get<proto::SceneCast>(now.at(0)) == cast);
+  // Its end takes it back, and a cast of the play that is over is none.
+  auto over = playing();
+  over.Note(proto::SceneState{});
+  CHECK(over.SceneCastNow().empty());
+  CHECK_FALSE(over.Note(cast));
+
+  // Each word a guest may lose is a difference; the same words are none.
+  CHECK(playing().Digest() == host.Digest());
+  auto journal = playing(), tracked = playing(), recast = playing(), fewer = playing();
+  journal.Note(proto::Journal{.entries = {{1, 3, 0}}});
+  tracked.Note(proto::Tracked{.hash = 5});
+  recast.Note(proto::SceneCast{.play = 4, .actors = {{.npc = 11, .flags = 1}, cast.actors[1]}});
+  fewer.Note(proto::SceneCast{.play = 4, .actors = {cast.actors[0]}});
+  for (const auto *lost : {&journal, &tracked, &recast, &fewer, &over})
+    CHECK(lost->Digest() != host.Digest());
+  auto another = playing();
+  another.Note(proto::Tracked{.hash = 6});
+  CHECK(another.Digest() != tracked.Digest());
+  // For a guest that is not shown an actor, that actor is no difference.
+  const auto first = [](proto::NpcId npc) { return npc == 11; };
+  CHECK(fewer.Digest(first) == host.Digest(first));
+  CHECK(recast.Digest(first) != host.Digest(first));
+}
+
 TEST_CASE("a joiner hears a call answered by one who left as the host's") {
   story::Record record;
   record.Note(proto::PhoneCall{.contact = 9, .phase = 2, .answeredBy = 2});

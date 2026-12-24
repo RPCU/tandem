@@ -66,7 +66,7 @@ game() { # NAME: a game's side: its commands taken, their lines said
       players=1
       line '[script] in the session as player 2'
       line '[script] arrival: beside player 1 already'
-      echo "[$(date '+%F %T.%3N')] [info    ] [   320] [tandem] joined (player 2, Alan)" >>"$box/a/game/red4ext/logs/tandem-2026-01-01-00-00-00.log"
+      echo "[$(date '+%F %T.%3N')] [info    ] [   320] [tandem] joined (player 2, Rook)" >>"$box/a/game/red4ext/logs/tandem-2026-01-01-00-00-00.log"
       ;;
     'coop leave')
       players=none
