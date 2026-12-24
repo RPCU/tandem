@@ -627,8 +627,8 @@ public class TandemVmTestCoopMenu {
     TandemVmSetStr("relayCode", "K7Q-2M9");
     let plain = TandemCoop.StatusLines(true);
     TandemVmEqualStr(plain[0], "Your game is open to friends", "hosting: no port");
-    TandemVmEqualStr(plain[2], "Seen by someone else? More options, New join code gives another", "how to change it");
-    TandemVmEqualStr(plain[1], "Your friends type this code in Co-op, Join a game", "what the code is for");
+    TandemVmEqualStr(plain[2], "Seen by others? More options, New join code changes it", "how to change it");
+    TandemVmEqualStr(plain[1], "Friends type it in Co-op, Join a game", "what the code is for");
     let details = TandemCoop.StatusLines(true, true);
     TandemVmEqualStr(details[0], "Hosting on port 7777", "More options: the port");
     TandemVmEqualStr(details[1], "Join code: K7Q-2M9", "and the code");
@@ -808,7 +808,7 @@ public class TandemVmTestCoopSettings {
     TandemVmEqualStr(TandemSettings.Label("stealth_scaling_detection"), "Detection: x1.3", "a tenth up too");
     TandemSettings.Set("enemy_damage", TandemSettings.Step("enemy_damage", false, false));
     TandemVmEqualStr(TandemSettings.Label("enemy_damage"), "Enemy damage: x0.9", "below a solo game's");
-    TandemVmEqualStr(TandemSettings.About("enemy_damage"), "x0.9 for each of you, two players or more.\nHow much each hit from an enemy hurts. x1.0 is a solo game. Falls and your partners' shots are not enemies'.", "for each, not by their number");
+    TandemVmEqualStr(TandemSettings.About("enemy_damage"), "x0.9 for each of you, two players or more.\nHow much an enemy's hit hurts, not a fall or a partner's shot. x1.0: as in solo.", "for each, not by their number");
     TandemVmEqualStr(TandemSettings.Step("level_gap", true, false), "12", "the gap up");
     TandemVmEqualStr(TandemSettings.Step("level_gap", false, false), "5", "and down");
     TandemVmSetStr("setting:level_gap", "off");

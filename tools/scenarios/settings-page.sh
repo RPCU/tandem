@@ -28,7 +28,7 @@ pause 1 # settle: the page drawn before its one read (the rejects read that read
 cmd coop menu shown
 expect 'coop: pause menu shows page settings as built: 8 rows' 10
 expect "coop: pause menu status: With more players, these multiply your game's difficulty \(" 5
-expect 'coop: pause menu status: What you pick here is for everyone in the games you host' 5
+expect 'coop: pause menu status: For everyone in the games you host' 5
 reject 'coop: pause menu (row [0-9]+ draws|draws [0-9]+ rows)'
 reject "coop: pause menu status: Host's rules"
 shot settings-host
