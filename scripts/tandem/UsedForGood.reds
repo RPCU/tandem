@@ -171,8 +171,9 @@ protected cb func OnStatusEffectApplied(evt: ref<ApplyStatusEffectEvent>) -> Boo
   return result;
 }
 
-// job thread safe: our V's own counter, one item used at a time; the tick
-// takes it.
+// job thread safe: our V's own counter. The tick, which reads it and puts it
+// back to 0, never runs beside a hook (research engine/re.md §13.229); two
+// foods eaten at one instant would be needed to lose one.
 @wrapMethod(ConsumeAction)
 private final func ProcessPermanentFood(gameInstance: GameInstance) -> Void {
   wrappedMethod(gameInstance);
