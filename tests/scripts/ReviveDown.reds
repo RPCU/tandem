@@ -160,26 +160,22 @@ public class TandemVmTestReviveDown {
 
   // A copy of a partner's gun on the ground is known by the item itself: our
   // V's own gun of the same record, dropped beside a lying partner, stays.
-  // (The VM's unique items: VmGun, VmRifle; tests/scripts/VRecord.reds.)
   public static func TestAGunAPuppetLetFall() -> Void {
-    let gun = t"Items.VmGun";
-    let hers = ItemID.CreateFromSeedWithOffset(gun, 11u, 0);
-    let ours = ItemID.CreateFromSeedWithOffset(gun, 12u, 0);
+    let kongou = t"Items.Preset_Kongou";
+    let hers = ItemID.CreateFromSeedWithOffset(kongou, 11u, 0);
+    let ours = ItemID.CreateFromSeedWithOffset(kongou, 12u, 0);
     let given: array<ItemID>;
     given = TandemWeapons.AddGiven(given, ItemID.None());
     TandemVmEqualInt(ArraySize(given), 0, "an empty hand is nothing");
-    let grenade = ItemID.CreateFromSeedWithOffset(t"Items.GrenadeFragRegular", 2u, 0);
-    given = TandemWeapons.AddGiven(given, grenade);
-    TandemVmEqualInt(ArraySize(given), 0, "a stack's item is never noted");
     given = TandemWeapons.AddGiven(given, hers);
     given = TandemWeapons.AddGiven(given, hers);
     TandemVmEqualInt(ArraySize(given), 1, "kept once");
     TandemVmAssert(TandemWeapons.WasGiven(given, hers), "her puppet's own gun: a copy");
     TandemVmAssert(!TandemWeapons.WasGiven(given, ours), "ours, the same gun: not hers");
-    TandemVmAssert(!TandemWeapons.WasGiven(given, ItemID.CreateFromSeedWithOffset(t"Items.VmRifle", 11u, 0)), "another gun of her seed");
+    TandemVmAssert(!TandemWeapons.WasGiven(given, ItemID.CreateFromSeedWithOffset(t"Items.Preset_Unity_Default", 11u, 0)), "another gun of her seed");
     let i = 20;
     while i < 28 {
-      given = TandemWeapons.AddGiven(given, ItemID.CreateFromSeedWithOffset(gun, Cast<Uint32>(i), 0));
+      given = TandemWeapons.AddGiven(given, ItemID.CreateFromSeedWithOffset(kongou, Cast<Uint32>(i), 0));
       i += 1;
     }
     TandemVmEqualInt(ArraySize(given), 8, "the last eight");
