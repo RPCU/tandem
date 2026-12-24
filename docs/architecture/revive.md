@@ -93,11 +93,15 @@
   it for 120 s** (since it went down or the last revive stopped: a partner
   who cannot reach it, a scene, away from the keyboard) our V is out and
   gets up beside a partner by the respawn's rules, "You are out" (scenario
-  `revive-giveup`). Until then a note near the top of the screen counts
-  them: "Up beside NAME in N s if nobody revives you"
-  (`TandemRevive.CountDown`, core `revive::DownLeft`,
-  `TandemPartyHud.DownNote`; 2026-12-23,
-  not run in game: scenario `revive-countdown`). A revive clears it, and the
+  `revive-giveup`). Until then the game's own warning bar counts
+  them, "You are down. Up beside NAME in 112 s" ("a partner" when several
+  are up), after "You are down. NAME can revive you" had its 5 s
+  (`TandemRevive.CountDown`, core `revive::DownLeft`, `DownBar.reds`: raised
+  once, then only its text changed, for the bar plays its sound and unfolds
+  at every message; another message there keeps its time, ours comes back; the
+  game holds back its item and XP toasts while the bar is up). Scenario
+  `revive-countdown`: the rule, and the line by day, at night and with a name
+  of 16 W (two lines), seen in game 2026-12-24; its French not yet. A revive clears it, and the
   120 s start again when it stops; with nobody up there is nothing to count.
   Not the game's HUD bar: it writes a percentage and plays its loading sound
   (`HUDProgressBarController`), for two minutes here. **Leaving is no way out of
@@ -328,8 +332,11 @@ travel blocked (host's quest|ours)`; `revive report` says whether
   partner leaves combat, or after 30 s out; the last V up leaving the
   session loses it for whoever is left down (host) or leaves the guest's
   V down until it is alone for 30 s. The puppet of a downed V shows what
-  the owner's third-person body does in its death state (pose stream: to
-  check); with no pose stream here it lies in
+  the owner's third-person body does in its death state (pose stream: the
+  hips at 0.13 of standing once it lies, under half 0.5 to 0.9 s after the
+  fall began; golden traces, 2026-12-24). When none shows it lying (the stream
+  off here; no pose for 0.5 s; upright ones for 2 s), its stream is paused
+  and it lies in
   `generic__lie_ground_lean_back__knockdown__01.workspot` (core
   `revive::DownedPose`, on foot only; `Revive.reds` `DownedPoses`). The
   reviver kneels: its V takes the game's own crouch

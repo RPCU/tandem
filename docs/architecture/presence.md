@@ -179,7 +179,7 @@ the HUD layer (`scripts/tandem/PartyHud.reds`).
 | name | on the world marker and the map tooltip | an entry under V's own health bar: the name in the HUD's font, in the partner's colour (`TandemMarkers.ColorOf`) | place and size on screen (`cmd presence hud at X Y`) |
 | health | not shown | a bar under the name (`Presence`, a byte), in the partner's colour on a dim track of it | colours against the HUD's |
 | wanted | its marker only (nothing) | its stars beside the name, the game's wanted bar's art: red while seen, grey while searched, fading when about to drop (`police.md`, "The partner's stars") | the art, its size beside the name |
-| down / out | a notice, the outline, the revive prompt | "Down", "Reviving 7" while we hold the revive (its countdown), "Out"; the bar empties | — |
+| down / out | a notice, the outline, the revive prompt | "Down", "Reviving 7 s" while we hold the revive (its countdown, larger and in the game's light colour), "Out"; the bar empties | — |
 | distance and direction off screen | the world marker | under the bar when the camera does not see them: an arrow turned their way and "124 m" / "1.2 km", in their colour | the arrow's sense |
 | in a scene, elsewhere, in a menu, in a remote view | notices only | one line in the HUD's red: "In a scene" (their tier 3 and up), "Cyberspace" / "Braindance"…, "In a menu" (the pause menu or any full-screen menu), "In a camera" / "At a turret" / "Driving remotely" / "Remote control" (its Activity's remote view: [`remote-views.md`](remote-views.md)); most important first; keyed texts (`Party-*`, English in the log) | — |
 | behind a loading screen (a save, a fast travel, a join) | the puppet stands still, unexplained | "Loading", in the entry and over its head, once the screen has shown for 1 s (`kPresenceLoading`, said by its net thread: `presence::LoadingMark` on `Runtime::LoadingShown`, the watchdog's own sign; its scripts stand still there). A game of 0.4.0 or before says nothing and ignores it | `partner-loading`, `pair-partner-loading`, not run |
@@ -281,7 +281,7 @@ toggling their root's visibility):
 <!-- prettier-ignore -->
 | Vanilla widget | Where | Shares space with the list? | Rule |
 | --- | --- | --- | --- |
-| health bar, buffs, cyberware cooldowns (`healthbarWidgetGameController`, `inkCooldownGameController`) | top left | the list sits under them (96, 340) | fixed: the list starts below them |
+| health bar, buffs, cyberware cooldowns (`healthbarWidgetGameController`, `inkCooldownGameController`) | top left | the list sits under them (168, 340), right of the strip along the edge where the game holds marks (icons end at 120: `ListLeft`) | fixed: the list starts below them |
 | holocall / audio call portrait (`NewHudPhoneGameController`, `HoloAudioCallLogicController`) | left column, under the health bar | **yes** | while `UI_ComDevice.PhoneCallInformation` is in its `IncomingCall` or `StartCall` phase, or a call between players is drawn with the same widgets (`TandemComms.HolocallUp`, comms.md): the list moves below the portrait (96, 1080) and turns compact |
 | dialogue choice hub (`dialogWidgetGameController`), subtitles | right of centre; bottom centre | no | while `UIInteractions.DialogChoiceHubs` has a hub: compact in place (a conversation needs no arrow or distance) |
 | boss health bar (`BossHealthBarGameController`) | top centre | no, at any aspect from 16:10 to 32:9 | nothing to yield: logged (its root's visibility), the partners' health stays whole in a boss fight |
@@ -310,7 +310,7 @@ page is the toggle.
 on|off|auto` force a case (auto: the game's word), `presence hud at X Y`,
 `presence hud call-at X Y`, `presence report` (the layout and why the list
 is hidden), `coop set party_hud on|off`. Each change of layout is logged:
-`hud: layout below the holocall (compact) at 96 1080, HUD 3840 x 2160
+`hud: layout below the holocall (compact) at 168 1080, HUD 3840 x 2160
 drawn at 0.333 (window 1280 x 720, the game's inverse UI scale N),
 holocall up`; `hud: party list hidden (party_hud off)`.
 

@@ -4,6 +4,7 @@
 # Not asked here: that the game shows the prompt on a body lying on the
 # ground (our V must look down at it: the pilot's or a hand's, prompts.md).
 ensure host
+allow_fallback 'downed pose' # the mock player sends no downed pose
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode mirror --offset 1.2,0,0 --body female --go-down 10
 expect 'joined \(player [0-9]+' 20
 # An earlier scenario's revive must not make this fall an "out" (300 s cooldown).
@@ -23,6 +24,7 @@ reject 'revive: tandem-peer is down beside us: revive prompt shown'
 reject 'trade: tandem-peer is beside us: trade prompt shown'
 cmd prompts press
 expect 'prompts press: \(test\) a revive choice event queued on tandem-peer' 5
+happened "$(since | grep -c 'prompts press: (test) a revive choice event queued' || true)" 'choice of Revive on a partner down'
 expect 'prompts: revive pressed on tandem-peer: the game.s choice event' 5
 expect 'revive: reviving tandem-peer \(test hold\)' 5
 expect_peer 'player 1 starts reviving us' 5

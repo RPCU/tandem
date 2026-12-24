@@ -13,7 +13,22 @@ public abstract class TandemArms {
     if !IsDefined(data) {
       return TandemPuppetRules.ArmsGroup("");
     }
-    return TandemArms.GroupOf(ItemID.GetTDBID(data.GetActiveMeleeWare()));
+    return TandemArms.GroupOf(ItemID.GetTDBID(TandemArms.Worn(data)));
+  }
+
+  // The arm cyberware worn: what is in its equipment area. Never the game's
+  // GetActiveMeleeWare, which answers weapons only: the launcher's category
+  // is Cyberware, and its arm was never sent (pair-arms, 2026-12-24).
+  public static func Worn(data: ref<EquipmentSystemPlayerData>) -> ItemID {
+    let i = 0;
+    while i < data.GetNumberOfSlots(gamedataEquipmentArea.ArmsCW, true) {
+      let item = data.GetItemInEquipSlot(gamedataEquipmentArea.ArmsCW, i);
+      if ItemID.IsValid(item) {
+        return item;
+      }
+      i += 1;
+    }
+    return ItemID.None();
   }
 
   // The arms group of an arm cyberware record (TDBID.None: none worn).

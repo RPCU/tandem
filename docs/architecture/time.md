@@ -60,7 +60,7 @@ note shown [...]`, to verify in game: `pause`) and in the notifications,
   everyone, and none around its standing body; a partner near its body
   and far from the camera keeps its speed. A V in a remote view is not
   slowed by another V's bubble (what it acts through has no time of its
-  own), as a V in a vehicle. `time: bubble of player P: N NPC(s), centred
+  own). `time: bubble of player P: N NPC(s), centred
 on its remote view|V at X Y Z`.
 - **A mod's slow motion is a bubble too** (`Time.reds` `Unexplained`,
   core `TimeBubbles::UnexplainedSlow`, 2026-11-19, not yet run in game;
@@ -94,21 +94,25 @@ on its remote view|V at X Y Z`.
   never taken for one. A host cannot take it back (no reason to hold): its
   world stays slowed and the NPCs it shares are exempted, as with
   `time_host = full`. Tests: `tests/timebubble_test.cpp`.
-- **Menus** (`Time.reds`, 2026-11-21, not yet run in game; scenario
-  `time-menus`). A guest's menus, popups and screens slow or stop its own
-  world, as in single player: nobody else's. The host's world is the
-  shared one (every NPC and turret it runs crawled on the guests' screens
-  while its weapon wheel was open, free kills), so while another player is
-  in the session (`TandemTime.HostKeepsWorld`: hosting, `OtherPlayers`
-  not empty) none of the host's slows it, and alone the host's menus are
-  single player's:
+- **Menus** (`Time.reds`; the host's since 2026-11-21, scenario
+  `time-menus`; a guest's since 2026-12-24, scenario `pair-guest-menus`, not
+  yet run in game). While another player is in the session
+  (`TandemTime.SharedWorld`: `OtherPlayers` not empty), no menu, popup or
+  screen slows or stops our world, host or guest; alone, they are single
+  player's. Every game runs part of the shared world: the people, cars and
+  turrets around its V, and its car with whoever rides in it. (A guest's
+  menus were left to it while the host ran everyone. Since regions, its map
+  stopped the people and cars it ran for everyone, and the partner in its
+  car stood on the road; the phone slowed its cars and its own.) What it
+  costs: the weapon wheel and the phone give no slow time in a fight, and V
+  can be hurt while it reads its map.
   - through a `TimeDilationHelper` profile (the weapon and vehicle wheels,
     the phone and its message popup, the hub menu: inventory, perks,
     crafting, journal; the radio, list popups): the wrap of
     `SetTimeDilationWithProfile` refuses to start it, and its close, as
     vanilla's own `IsMultiplayer()` branch does (the close would restore
     our V's exemption from the global factor to what the refused start
-    never saved: the host's V slowed by its own Sandevistan after the
+    never saved: our V slowed by its own Sandevistan after the
     weapon wheel); other mods' wraps of it are skipped with it;
   - set by name (`TandemTime.MenuReasons`: the map's `WorldMap`, a shop's,
     the stash's, the ripperdoc's and the wardrobe's `VendorStash`, the
@@ -119,22 +123,31 @@ on its remote view|V at X Y Z`.
     most, logged once a session each). A shop's or the stash's screen
     showed a 0.05 under no reason scripts could name (2026-11-21): if it is
     not one of these, `time: a shop's screen still slows the shared world`
-    says so once a screen, and the NPCs shared stay exempted as before;
+    says so once a screen, and the NPCs shared stay exempted as before. `pair-menu-screens` opens a trunk's
+    storage and a shop on each side and measures both worlds (`time speed`,
+    which names what slows one): all at full speed, no slow motion on
+    (2026-12-24). `pair-menu-texts` does the same with the phone, a shard's
+    text and the guest's map (`time screen map|shard|close` opens and closes
+    the game's own; `phone open|close`): not yet run in game;
   - a shard's popup (`ShardNotificationController.PauseGameState`, the
     handler's `PauseGame`): unpaused at once, unless a player is in their
     pause menu (the co-op pause holds then, `Pause.reds`).
 
-  Kept on the host: the time-skip wheel (`TimeSkip`: a skip is asked of
+  A scan is no menu: the scanner sets `focusMode` by itself, not through a
+  profile, and the wheels' and the hub's reasons are others (`radial`,
+  `hubMenu`, `vehicleRadioMenu` in 2.51's TweakDB), so its bubble holds while
+  one of them opens.
+
+  Kept: the time-skip wheel (`TimeSkip`: a skip is asked of
   everyone, `activities.md`) and the breach's dive (`NetworkBreach`: a
-  listener waits for its end, `research/coop-time.md` §8 question 6). The
-  host in a menu stays in the world and can be hurt; the others see it
+  listener waits for its end, `research/coop-time.md` §8 question 6). A
+  player in a menu stays in the world and can be hurt; the others see it
   "In a menu" in the party HUD (`Tandem-Party-Menu`) and busy, idling. A
   tutorial popup that stops the game (its settings' `pauseGame`, on the
   game's `UIGameData` blackboard with `Popup_IsShown`, or its stop
   `UI_TutorialPopup` on: `TandemSystem.PopupPauses`) counts as a menu for
-  that sign (presence bit `kPresenceMenu`, `Presence.reds`), on a guest
-  (its world stopped) and on the host (its world running on, the stop
-  unset as the other menus'); 0.4.0 said none (scenario `time-popup`,
+  that sign (presence bit `kPresenceMenu`, `Presence.reds`), its stop
+  unset as the other menus'; 0.4.0 said none (scenario `time-popup`,
   passed 2026-12-23, the popup faked). Each change says which: `presence: our V in a menu for the
 others, by a menu|the popup's stop (UI_TutorialPopup)|the popup's
 blackboard (Popup_IsShown, pauseGame)`, `… out of any menu for the
@@ -177,9 +190,8 @@ others`. A real popup's close clears both (`OnPopupCloseRequest` sets
   - _When_: whenever the game's scanner state slows time, which is only
     while an enemy or a sensor (camera, turret) is in view (its TweakDB
     flag), never while getting in or out of a vehicle nor in a takedown,
-    never for a V riding with a partner (`vehicle-combat.md`, "Quickhacks
-    from the passenger's seat"), and only while no other
-    dilation is on. The quickhack panel adds no slow motion of its own:
+    and only while no other dilation is on (another V's bubble on our world
+    counts as none: the wrap of `IsTimeDilationActive`). The quickhack panel adds no slow motion of its own:
     picking a quickhack is the same one.
   - _The scanning V_ keeps the scanner's slow motion on its own screen, as
     in single player: a guest always; the host with `time_host = full`
@@ -187,11 +199,52 @@ others`. A real popup's close clears both (`OnPopupCloseRequest` sets
     own factor; with `time_host = bubble` the host holds it at normal
     speed under its own reason, as the other abilities, and the bubble
     alone slows the NPCs around it.
-  - _The others_: the NPCs around the scanning V slow, for everyone; a V
-    within the reach with no ability of its own is slowed with them (its
-    own game, `SlowSelf`), and sees the scanning V move at its own speed;
-    a V scanning too stands in it on an equal footing; a V in a vehicle,
-    dead or downed is not slowed.
+  - _The others_ (the user, 2026-12-24: "like other"): everybody in the
+    bubble is slowed alike, on foot or in a vehicle, the driver or the
+    passenger beside the scanning V too. The NPCs slow, for everyone; the
+    other V's own game slows its whole world (`Slowed`, `SlowWorld`: a
+    global dilation under our reason `tandemWorld`, as the scanner's own):
+    a vehicle has no time of its own (`VehicleObject` is not
+    `TimeDilatable`), so its car, its V and the street's cars it runs slow
+    together, and the scanning V's game shows them by their own stream. It
+    sees the scanning V at that V's own speed. How slow: the scanner's
+    world is at 0.03 and its V at 0.1 (`timeSystem.focusModeTimeDilation`,
+    2.51), and so are the others' worlds (0.03): a car at 25 m/s goes on at
+    0.75 m/s while a V in reach scans. Another speed for them is one
+    constant, `TimeBubbles::kOthersInScan`.
+    - Never slowed by another's bubble (`Apart`): a V dead or downed, in a
+      remote view, in a scene (its lines are the same for all who hear it),
+      in another world, on a fast travel or a jump, behind a loading screen
+      (`Frame`). A pause menu stops every game and ends no bubble.
+    - An ability of our own on: our world has its own slow time, never both;
+      two who scan are on an equal footing, a Sandevistan's V is slowed by
+      the ratio alone (below).
+    - _Its end_: the ability's end is said once, and a game that crashed,
+      hung, loads or lost its link says none. A bubble holds only while new
+      states of its V keep coming and its game says every 2 s that it is
+      still on (`TimeEffect::beat`, read from that game's time system):
+      1 s of our running world without the first, or 5 s without the second
+      (`sync::BubbleWatch`), and it is off on our game, said in the log
+      (`time: player N's bubble ended here: …`). A scan has no longest time:
+      the game's scanner sets none while it is held. The session's end,
+      our world's end and each tick our world does not play free it too.
+    - _Limits_: a game whose own time system stays slow by a fault says that
+      it goes on, and its partners stay slowed with it;
+      the cars a slowed game runs more than 150 m from the
+      scanning V slow as well (its whole world does); the partner's game
+      follows the news, about 0.1 s late at each end (25 m/s: 2.5 m); a host
+      with `time_host = bubble` slows its V alone, and nothing in a vehicle.
+    - _The game's own answers to slow time_, on a slowed game as on the
+      scanner's (they ask the time system itself): V's aimed shots use the
+      slow-time attack (final.reds 285497), the perk Reflexes_Right_Perk_2_3
+      counts it while V blocks (177821), NPC guns fire projectiles.
+    - _On world time meanwhile_ (`WorldNow`, `GetSimTime`): what follows the
+      world's own events (takedowns, ragdolls, police, loot, shots) and the
+      story's systems, 33 times slower as on the scanning V's game: their
+      waits end later, never early. On real time, unslowed: the link's
+      watches and timeouts, revive's countdown, comms, trade, travel's
+      offers. A world at 3 % is not a world that stands still
+      (`TandemTime.ScanSlows` in `WorldHeld`).
   - _Slow time cancels slow time, by strength_ (the user, 2026-11-19: "the
     slow time bubble still should be cancelled out by other slow time
     (depending on slowtime power), for example sandevistan or if the other
@@ -243,12 +296,11 @@ others`. A real popup's close clears both (`OnPopupCloseRequest` sets
     (`time_dilation_focused_exit`) when we are free again, as the perk
     plays them when it slows time a little (final.reds 542843-542849,
     44513-44514; engine facts `engine/combat.md` §13.75). It starts and
-    ends with the factor `TimePlayerFactor` gives going under 1 and back
-    (`SlowSelf`, `FreeSelf`), so nothing plays when our own ability
-    matches or beats the bubble (both scanning), nor in a vehicle, dead or
-    downed. Our own Focus or Deadeye reload holding the same effect keeps
+    ends with the factors `TimeSlowing` gives going under 1 and back
+    (`Slowed`), so nothing plays when our own ability matches or beats the
+    bubble (both scanning), nor dead or downed. Our own Focus or Deadeye reload holding the same effect keeps
     it (never started nor broken by us then). Once a session, a notice
-    names whose it is (`TimeBubbles::SlowedBy`, native `TimeSlowedBy`: the
+    names whose it is (`TimeBubbles::SlowedBy`: the
     strongest other bubble around us, the nearest of equals): "NAME's
     scanner slows you." (`Time-SlowedScanner`), "NAME's Sandevistan slows
     you." (`Time-SlowedSandevistan`), "NAME's slow motion reaches you."
@@ -374,7 +426,7 @@ standing still`, the registry's entry over ("Back to normal"), and what
   A partner in the same fight spends that share at the scanner's factor
   (not read yet: the first scan logs it). At a factor of 0.1 and 30 %
   that is about 27 % of the partner's real time lost to slow motion; a
-  partner out of the 150 m, in a vehicle, or scanning too loses none.
+  partner out of the 150 m or scanning too loses none.
   **Decided by the user 2026-11-19: the bubble as built, plus the cue
   (6, built)**; if a partner finds it intrusive, 1 comes before any
   mitigation that hands out free slow motion (2, 3, 4). The mitigations
@@ -415,8 +467,8 @@ N's sign shown [In a menu]`).
   menu, see Inside the plugin. (`World.timePaused` still carries only the
   host's own time-system state.) Done (2026-11-21, not yet run in game,
   scenario `time-menus`): the host's menus slow nothing while another
-  player is in the session (Inside the plugin, Menus). A guest's menus
-  still slow its own game, which only it sees.
+  player is in the session; since 2026-12-24 a guest's neither (Inside the
+  plugin, Menus).
 - **Slowed and stopped time.** The single-player game bends time for one V,
   who in a shared world is not alone. Everything that does it needs a
   deliberate co-op rule:
@@ -469,9 +521,8 @@ N's sign shown [In a menu]`).
     other dilation left on the host is logged to find it.
   - Breach timers and network dive (2026-12-20, read in the 2.51 scripts):
     the breach screen's `minigame` dilation (0) is a menu's (below,
-    "Menus"): dropped on the host while another player is in the session,
-    so its timer runs on real time and the world on; a guest's stops its
-    own world, as in single player. The dive's `NetworkBreach` (set
+    "Menus"): dropped while another player is in the session,
+    so its timer runs on real time and the world on. The dive's `NetworkBreach` (set
     natively when V jacks in, unset with its ease-out at the minigame's end,
     `ScriptedPuppet.OnAccessPointMiniGameStatus`; a `BreachViewTimeListener`
     waits for it to end, `coop-time.md` §8 question 6) is kept, never held
@@ -497,7 +548,7 @@ N's sign shown [In a menu]`).
     footing. A weaker one: slowed by the ratio. Eased in and out with
     Kerenzikov's curves. Nothing new on the wire: every game has the
     `TimeEffect`s and where each V is. Decided: a slowed V's shots and
-    hits need nothing more (its game slows them); a V in a vehicle, dead
+    hits need nothing more (its game slows them); a V dead
     or downed is not slowed; three bubbles: the strongest; host in a
     guest's bubble and the reverse are the same rule; the factor is
     always given back when the session or the world ends. Vanilla never

@@ -46,5 +46,6 @@ expect 'hud: party list shown' 5
 cmd presence report
 expect 'hud: layout under the health bar' 5
 reject 'watchdog: game thread silent'
+happened "$(since | grep -cE 'hud: (holocall|boss|choices|hudhidden) forced on' || true)" 'states of the game'"'"'s HUD put on'
 cmd presence hud holocall auto
 cmd presence hud choices auto

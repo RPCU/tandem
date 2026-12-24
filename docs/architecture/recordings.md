@@ -383,3 +383,6 @@ scenario that measures the game itself switches it off on both games
   free nothing is copied. `TANDEM_RUNS=0`: not
   copied. `tools/run-record.py list` says what there is. They hold players'
   names and mods: not for git as they are.
+- **Stops**: `tools/run-stops.py FILE.tframes PLAYER` says of each time a
+  partner's V stopped on foot how far past the place its stream and its body
+  went: right for a V that goes straight from stop to stop (`movement-stops`).

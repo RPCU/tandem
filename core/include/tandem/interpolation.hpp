@@ -53,6 +53,12 @@ public:
   // that fast is not extrapolated.
   static constexpr float kTeleportSpeed = 150.f;   // m/s
   static constexpr float kTeleportDistance = 20.f; // m
+  // A short one (a scene's mark, a ledge): from one state to the next, this
+  // much faster than the body went. Nothing with legs, wheels or a dash gains
+  // that in a step. Its velocity is the jump's, never carried on: a V put
+  // 7 m off was flown 20 m and drawn back (December's two-game recordings).
+  static constexpr float kPutSpeedUp = 40.f; // m/s
+  static constexpr float kPutDistance = 1.f; // m
   // The drawn timeline runs at most 10 % slower while the delay grows, 3 %
   // faster while it shrinks.
   static constexpr double kDelayGrow = 0.10;
@@ -64,6 +70,10 @@ public:
   static constexpr float kBlendSeconds = 0.1f;
   static constexpr float kMaxBlendM = 3.f;
   static constexpr float kBlendSpeed = 1.5f; // m/s at most: no faster than a walk
+  // Our own game stood still this long (a hitch) or did not ask (the body not
+  // drawn): what the guess was off by is put right in the frame after, which
+  // jumps anyway, not faded: a runner 2 m behind took over a second.
+  static constexpr std::uint64_t kHitchUs = 150'000;
   // Asked again this soon (the scripts and the controller each ask once a
   // frame): the view already computed.
   static constexpr std::uint64_t kSameFrameUs = 1'000;
@@ -94,14 +104,21 @@ public:
   void FloorDelay(std::uint64_t us) { m_floorUs = us; }
   TrackStats Stats() const;
   bool Empty() const { return m_samples.empty(); }
+  // Its newest state's stamp (0: none).
+  std::uint64_t NewestUs() const { return m_samples.empty() ? 0 : m_samples.back().timeUs; }
 
 private:
   struct Sample {
     std::uint64_t timeUs;
     proto::PlayerState state;
+    bool put{}; // teleported there, a short way (kPutSpeedUp): its velocity is taken off
   };
+  // The next sample, told whether its body was put there.
+  void Keep(proto::PlayerState state);
 
   std::deque<Sample> m_samples;
+  std::uint64_t m_putUs{}; // the newest put no longer kept
+  float m_toldSpeed{};     // the newest state's speed as told, a jump's too
   std::uint32_t m_lastSeq{};
   bool m_haveSeq{};
 

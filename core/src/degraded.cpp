@@ -113,6 +113,8 @@ constexpr Info kCatalogue[] = {
      "its death not kept"},
     {"corpse pose", Degraded, Fallback,
      "a body's ragdoll was not read or laid: its copy lies as its own ragdoll left it"},
+    {"downed pose", Degraded, Fallback,
+     "no pose of a downed partner shows it lying: it lies in a workspot of the game's"},
     {"limb cut unshared", Degraded, Fallback,
      "an NPC's cut was not of whole limbs: its copies keep the bodies it lost"},
     {"body incomplete", Degraded, Fallback,
@@ -410,6 +412,18 @@ constexpr Info kCatalogue[] = {
     // frame, frame after frame (observer::TickTwice): a second chain.
     {"tick twice", Degraded, Fallback,
      "co-op's tick ran twice in every frame: everything it does ran twice"},
+    {"seat stuck", Degraded, Fallback,
+     "the engine would not put a player's puppet in its seat, or not take it out: its body was "
+     "built again"},
+    // A guest's clock (net_thread.cpp, Endpoint::ClockUnsure).
+    {"host clock", Degraded, State,
+     "the host's time is a late welcome's, no ping answered yet: what each game shows of the "
+     "other can be seconds old"},
+    // Our V in a vehicle that goes (engine/guards.cpp, Aboard.reds).
+    {"vehicle camera guard", Degraded, State,
+     "the engine's crash on V's vehicle camera when the vehicle under V is gone is not guarded"},
+    {"seat lost", Degraded, Fallback,
+     "our V's vehicle is gone and V's state stays seated: neither of the game's ways out took"},
 };
 
 std::size_t OrderOf(std::string_view id) {

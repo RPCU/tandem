@@ -6,6 +6,7 @@
 #include "tandem/combat.hpp"
 #include "tandem/endpoint.hpp"
 #include "tandem/scaling.hpp"
+#include "tandem/silent.hpp"
 #include "tandem/timebubble.hpp"
 
 #include <doctest/doctest.h>
@@ -2040,8 +2041,9 @@ TEST_CASE("time abilities: stamped, made safe, kept for late joiners, ended when
       CollectTimes(events, atHost);
     return !atHost.empty();
   }));
-  const proto::TimeEffect sandevistan{
-      .player = a->You(), .abilities = proto::kTimeSandevistan, .scale = 0.05f};
+  const proto::TimeEffect sandevistan{.player = a->You(),
+                                      .abilities = proto::kTimeSandevistan,
+                                      .scale = sync::TimeBubbles::kSlowest};
   CHECK(atHost.front() == sandevistan);
   CHECK(host->TimeEffects().at(a->You()) == sandevistan);
 
@@ -2074,7 +2076,7 @@ TEST_CASE("time abilities: stamped, made safe, kept for late joiners, ended when
   // The host scans too: the guest hears it with its scale. Each game then
   // weighs the others' bubbles against its own ability, the scanner
   // counting as one on both sides: the guest scanning at 0.1 is slowed by
-  // a's Sandevistan (0.05) by the ratio, and the host scanning at 0.2 too.
+  // a's Sandevistan (0.02) by the ratio, and the host scanning at 0.2 too.
   host->SetLocalTimeEffect({.abilities = proto::kTimeScanning, .scale = 0.2f});
   atLate.clear();
   REQUIRE(Pump({host.get(), a.get(), late.get()}, [&](std::size_t i, const auto &events) {
@@ -2092,9 +2094,29 @@ TEST_CASE("time abilities: stamped, made safe, kept for late joiners, ended when
         game.You(), sync::TimeBubbles::BubbleScale(ours.abilities, ours.scale), {}, owners);
   };
   CHECK(factorOn(*late, {.abilities = proto::kTimeScanning, .scale = 0.1f}) ==
-        doctest::Approx(0.5f));
+        doctest::Approx(0.2f));
   CHECK(factorOn(*host, {.abilities = proto::kTimeScanning, .scale = 0.2f}) ==
-        doctest::Approx(0.25f));
+        doctest::Approx(0.1f));
+
+  // It goes on: said again by its game (its beat alone), the host hears it
+  // and passes it to the other guest; the same said twice goes nowhere.
+  const proto::TimeEffect goesOn{.abilities = proto::kTimeScanning, .scale = 0.1f, .beat = 1};
+  const auto digest = host->LocalDigest().players;
+  late->SetLocalTimeEffect(goesOn);
+  late->SetLocalTimeEffect(goesOn);
+  atHost.clear(), atA.clear();
+  REQUIRE(Pump({host.get(), a.get(), late.get()}, [&](std::size_t i, const auto &events) {
+    if (i < 2)
+      CollectTimes(events, i == 0 ? atHost : atA);
+    return !atHost.empty() && std::ranges::any_of(atA, [&](const auto &effect) {
+      return effect.player == late->You() && effect.beat == 1;
+    });
+  }));
+  CHECK(atHost ==
+        std::vector<proto::TimeEffect>{{late->You(), proto::kTimeScanning, 0.1f, std::uint8_t{1}}});
+  CHECK(a->TimeEffects().at(late->You()).beat == 1);
+  // A beat on its way is no mismatch between two games.
+  CHECK(host->LocalDigest().players == digest);
 
   // An ability that makes no bubble (a bit nobody knows yet): its scale is 1
   // whatever is sent.
@@ -3701,18 +3723,9 @@ TEST_CASE("three players: a guest nothing comes from is silent on every screen, 
            b->Players().size() == 3;
   }));
   const auto id = a->You();
-  // As the net thread: what changed among the silent, told (net_thread.cpp).
-  std::vector<proto::PlayerId> said;
-  const auto tell = [&] {
-    const auto now = host->SilentPlayers();
-    for (const auto player : now)
-      if (!std::ranges::contains(said, player))
-        host->TellSilent(player, true);
-    for (const auto player : said)
-      if (!std::ranges::contains(now, player))
-        host->TellSilent(player, false);
-    said = now;
-  };
+  // As the net thread and the simulated games: what changed, told.
+  SilentWatch watch;
+  const auto tell = [&] { watch.Pass(*host, net::NowUs()); };
   CHECK(b->SilentPlayers().empty());
   // A guest cannot tell it: nothing happens.
   b->TellSilent(id, true);

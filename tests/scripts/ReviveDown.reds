@@ -41,6 +41,26 @@ public abstract class VmStubsReviveDown {
     return CeilF(ClampF(120.0 - (now - since), 0.0, 120.0));
   }
 
+  // The pose stream is on unless a test says otherwise ("streamOff"); any
+  // other engine feature is off here (Seats.reds: the engine's own way out of
+  // a seat, "slide guard", is not played: out at once).
+  public static func TandemNative_EngineOn(feature: String) -> Bool {
+    if Equals(feature, "pose stream") {
+      return TandemVmGetInt("streamOff") == 0;
+    }
+    return false;
+  }
+
+  // Core's rule on what the test says of Judy's poses: "poses" 0 none came,
+  // 1 upright ones, 2 downed ones.
+  public static func TandemReviveRules_DownedPose(player: Uint32, life: Int32, seated: Bool, downFor: Float, lying: Bool) -> Uint64 {
+    let poses = TandemVmGetInt("poses");
+    if life != 1 && life != 2 || seated || poses == 2 {
+      return 0ul;
+    }
+    return lying || downFor >= (poses == 0 ? 0.5 : 2.0) ? 7ul : 0ul;
+  }
+
   // kHold 10 s.
   public static func TandemReviveRules_Progress(now: Float, since: Float) -> Float {
     return (now - since) / 10.0;
@@ -96,7 +116,52 @@ public func VmTestCountDown(now: Float) -> String {
   return s"said \(this.m_downSaid - 1)";
 }
 
+@addMethod(TandemRevive)
+public func VmTestDownedPoses(now: Float) -> String {
+  this.m_now = now;
+  let others: array<Uint32>;
+  ArrayPush(others, 2u);
+  this.DownedPoses(others);
+  return s"\(ArraySize(this.m_downBodies) > 0 ? "kept" : "none") \(ArraySize(this.m_downBodies) > 0 && this.m_downBodies[0].lies ? "ours" : "theirs")";
+}
+
 public class TandemVmTestReviveDown {
+  // Judy down and none of her poses comes: her puppet lies in our workspot
+  // half a second later, her stream paused, and is hers again as soon as a
+  // downed pose comes.
+  public static func TestADownedPuppetWithNoPoseLies() -> Void {
+    let revive = VmRevive.Scene(1);
+    TandemVmSetInt("poses", 0);
+    TandemVmSetInt("streamOff", 0);
+    TandemVmSetStr("pause", "");
+    TandemVmSetStr("fallback", "");
+    TandemVmEqualStr(revive.VmTestDownedPoses(100.0), "kept theirs", "just down");
+    TandemVmEqualStr(revive.VmTestDownedPoses(100.4), "kept theirs", "her pose may still come");
+    TandemVmEqualStr(TandemVmGetStr("pause"), "", "nothing paused yet");
+    TandemVmEqualStr(revive.VmTestDownedPoses(100.6), "kept ours", "none came: it lies");
+    TandemVmEqualStr(TandemVmGetStr("pause"), "2 true", "her stream paused");
+    TandemVmAssert(StrContains(TandemVmGetStr("fallback"), "downed pose"), "said as a fallback");
+    TandemVmSetInt("poses", 1);
+    TandemVmEqualStr(revive.VmTestDownedPoses(101.0), "kept ours", "an upright pose does not raise it");
+    TandemVmSetInt("poses", 2);
+    TandemVmEqualStr(revive.VmTestDownedPoses(102.0), "kept theirs", "a downed one: hers again");
+    TandemVmEqualStr(TandemVmGetStr("pause"), "2 false", "her stream goes on");
+  }
+
+  // Upright poses that go on: her fall has its time, then it lies; up, it is
+  // hers again at once and nothing of it is kept.
+  public static func TestADownedPuppetThatStandsLies() -> Void {
+    let revive = VmRevive.Scene(1);
+    TandemVmSetInt("poses", 1);
+    TandemVmSetStr("pause", "");
+    revive.VmTestDownedPoses(100.0);
+    TandemVmEqualStr(revive.VmTestDownedPoses(101.0), "kept theirs", "her fall plays");
+    TandemVmEqualStr(revive.VmTestDownedPoses(102.0), "kept ours", "still upright: it lies");
+    TandemVmSetInt("life:2", 0);
+    TandemVmEqualStr(revive.VmTestDownedPoses(110.0), "none theirs", "up");
+    TandemVmEqualStr(TandemVmGetStr("pause"), "2 false", "her stream goes on");
+  }
+
   // Down with Judy up: the screen counts our 120 s, a revive clears it, and
   // it counts again from 120 once the revive stops.
   public static func TestCountDown() -> Void {
@@ -121,6 +186,28 @@ public class TandemVmTestReviveDown {
     revive.VmTestWait(0u, 0.0);
     revive.VmTestState(true, 0, -1000.0, 1u, 240.0);
     TandemVmEqualStr(revive.VmTestCountDown(240.0), "said -1", "up: nothing");
+  }
+
+  // A revive begun and let go within a second: the bar still folds away, so
+  // the time is not said again before it has (its end hides the bar).
+  public static func TestCountDownAfterAGlance() -> Void {
+    let revive = VmRevive.Scene(0);
+    revive.VmTestState(true, 1, -1000.0, 1u, 100.0);
+    revive.VmTestQuietSince(100.0);
+    TandemVmEqualStr(revive.VmTestCountDown(100.0), "said 120", "at once");
+    revive.VmTestRevivedBy(2u, 0);
+    TandemVmEqualStr(revive.VmTestCountDown(100.5), "said -1", "reviving: taken off");
+    revive.VmTestRevivedBy(2u, 1);
+    TandemVmEqualStr(revive.VmTestCountDown(101.0), "said -1", "let go: the bar still folds");
+    TandemVmEqualStr(revive.VmTestCountDown(102.0), "said 119", "folded: said again");
+  }
+
+  // One partner up is named, of several none.
+  public static func TestDownWords() -> Void {
+    TandemVmEqualStr(TandemRevive.DownWords(1, "Judy", 115, false), "You are down. Up beside Judy in 115 s", "one up");
+    TandemVmEqualStr(TandemRevive.DownWords(2, "Judy or Nova", 9, false), "You are down. Up beside a partner in 9 s", "two up");
+    TandemVmEqualStr(TandemRevive.DownWords(1, "Judy", 115, true), "Vous êtes à terre. Debout près de Judy dans 115 s", "one up, in French");
+    TandemVmEqualStr(TandemRevive.DownWords(3, "", 9, true), "Vous êtes à terre. Debout près d'un partenaire dans 9 s", "three up, in French");
   }
 
   // Not down: a revive is ignored, said.

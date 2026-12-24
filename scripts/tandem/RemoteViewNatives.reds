@@ -39,7 +39,4 @@ public native class TandemRemoteRules extends IScriptable {
   public static native func SayUnshared(on: Bool, sort: Int32, sensor: Bool, said: Bool) -> Bool
   // Our remote view as an Activity: 0 as said, 1 said again, 2 a new one.
   public static native func SayView(lastKind: Int32, lastEntry: Int32, entry: Int32, lastDevice: Uint64, device: Uint64, lastTraffic: Uint32, traffic: Uint32, moved: Float) -> Int32
-  // The factor our V is slowed by in another's bubble (`still`: dead or
-  // mounted; `remote`: in a remote view).
-  public static native func SelfFactor(factor: Float, still: Bool, remote: Bool) -> Float
 }

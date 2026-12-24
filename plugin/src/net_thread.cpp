@@ -31,7 +31,7 @@
 #include "tandem/play.hpp"
 #include "tandem/recorder.hpp"
 #include "tandem/report.hpp"
-#include "tandem/session_rules.hpp"
+#include "tandem/silent.hpp"
 #include "tandem/trace.hpp"
 #include "tandem/traffic.hpp"
 
@@ -537,6 +537,7 @@ struct NetThread::Impl {
             {}, endpoint.get());
     std::string endReason, refusal;
     bool wasIn = false;          // hosting, or welcomed by a host
+    bool clockUnsure = false;    // `host clock` registered (Endpoint::ClockUnsure)
     netcode::FrozenWatch frozen; // our game frozen while our car moves
     // Host: our new world is asked about the old record's devices (its log
     // line once it is over).
@@ -636,8 +637,7 @@ struct NetThread::Impl {
     auto lastTrafficUs = net::NowUs();
     auto nextStatus = std::chrono::steady_clock::now() + 500ms;
     bool ended = false;
-    sessionrules::OwnStall ownStall;
-    std::vector<proto::PlayerId> silentSaid;
+    SilentWatch silentWatch;
     // Our game announced or removed NPCs of its own: the owners the scripts
     // read change with them.
     bool announced = false;
@@ -1346,9 +1346,9 @@ struct NetThread::Impl {
                   Story::Get().PushInbound(
                       {.kind = StoryInbound::Kind::Message, .message = e.message});
               } else if constexpr (std::is_same_v<E, events::RemoteTimeEffect>) {
-                log::Info("player {}: time abilities {:#x} (world speed {:.2f})", e.effect.player,
-                          e.effect.abilities, e.effect.scale);
-                runtime.PushRemoteTime(e.effect);
+                if (runtime.PushRemoteTime(e.effect))
+                  log::Info("player {}: time abilities {:#x} (world speed {:.2f})", e.effect.player,
+                            e.effect.abilities, e.effect.scale);
               } else if constexpr (std::is_same_v<E, events::RemoteElsewhere>) {
                 log::Info("player {}: place {} (flags {:#x}, body at {:.1f} {:.1f} {:.1f})",
                           e.state.player, static_cast<int>(e.state.place), e.state.flags,
@@ -1581,22 +1581,14 @@ struct NetThread::Impl {
         ShareStreet(runtime, *endpoint);
       summary.peakPlayers = std::max(summary.peakPlayers, endpoint->Players().size());
       // Who gives no sign (the party entry's "Waiting for signal...").
-      if (auto silent = !ended && ownStall.Judges(net::NowUs()) ? endpoint->SilentPlayers()
-                                                                : std::vector<proto::PlayerId>{};
-          silent != silentSaid) {
-        // (Host: the other guests hear it from us; TellSilent, a guest: nothing.)
-        for (const auto player : silent)
-          if (!std::ranges::contains(silentSaid, player)) {
-            log::Info("player {} silent: nothing from its connection for 3 s", player);
-            endpoint->TellSilent(player, true);
-          }
-        for (const auto player : silentSaid)
-          if (!std::ranges::contains(silent, player)) {
-            log::Info("player {} no longer silent", player);
-            endpoint->TellSilent(player, false);
-          }
-        silentSaid = silent;
-        runtime.SetRemoteSilent(std::move(silent));
+      // (Host: the other guests hear it from us, SilentWatch::Pass.)
+      if (const auto news = ended ? silentWatch.End() : silentWatch.Pass(*endpoint, net::NowUs());
+          news.Any()) {
+        for (const auto player : news.silent)
+          log::Info("player {} silent: nothing from its connection for 3 s", player);
+        for (const auto player : news.heard)
+          log::Info("player {} no longer silent", player);
+        runtime.SetRemoteSilent(silentWatch.Said());
       }
       // Events dropped because a queue was full (the game was not taking
       // them: a stall, a loading screen): a fallback of the catalogue, never
@@ -1706,6 +1698,14 @@ struct NetThread::Impl {
       runtime.FollowClock(endpoint->IsJoined() && !ended,
                           static_cast<std::int64_t>(endpoint->HostNowUs()) -
                               static_cast<std::int64_t>(net::NowUs()));
+      if (const bool unsure = endpoint->ClockUnsure() && !ended; unsure != clockUnsure) {
+        clockUnsure = unsure;
+        if (unsure)
+          Degradations::Get().Start("host clock",
+                                    "the host's welcome came late and no ping was answered in 3 s");
+        else
+          Degradations::Get().End("host clock");
+      }
       if (auto request = runtime.TakeRecordingRequest())
         Record(*request, *endpoint);
       // Our V's state (the script tick) and pose (the animation job) come a
@@ -1777,7 +1777,9 @@ struct NetThread::Impl {
       if (auto vehicle = runtime.TakeLocalVehicle()) {
         endpoint->SendLocalVehicle(*vehicle);
         frozen.Said(*vehicle);
-      } else if (frozen.Due(net::NowUs(), runtime.LastGameFrameUs())) {
+      } else if (const auto nowUs = net::NowUs(); runtime.LoadingShown(nowUs)) {
+        frozen.Out(); // no freeze: another world comes, its own states after it
+      } else if (frozen.Due(nowUs, runtime.LastGameFrameUs())) {
         endpoint->RepeatLocalVehicle();
       }
       if (auto transit = runtime.TakeLocalTransit()) {
@@ -1807,9 +1809,10 @@ struct NetThread::Impl {
         log::Info("our pause menu {}", *paused ? "opened: pausing everyone" : "closed");
       }
       if (auto time = runtime.TakeLocalTime()) {
+        if (!lastTime || lastTime->abilities != time->abilities || lastTime->scale != time->scale)
+          log::Info("our time abilities {:#x} (world speed {:.2f})", time->abilities, time->scale);
         lastTime = *time;
         endpoint->SetLocalTimeEffect(*time);
-        log::Info("our time abilities {:#x} (world speed {:.2f})", time->abilities, time->scale);
       }
       if (auto away = runtime.TakeLocalElsewhere()) {
         lastElsewhere = *away;
@@ -2217,6 +2220,11 @@ struct NetThread::Impl {
                     loading ? "behind a loading screen" : "out of its loading screen");
         endpoint->SetLocalPresence(*presence);
       }
+      // Taken far by its story: said as the loading screen shows, not after it.
+      if (const auto offer = runtime.TakenFarLoading(loadingSaid))
+        log::Info("travel: our V taken far, behind its loading screen: offered to everyone (offer "
+                  "{}, reason 3)",
+                  offer);
       for (const auto &cue : PresenceState::Get().TakeLocalCues())
         endpoint->SendLocalCue(cue);
       for (const auto &hit : PresenceState::Get().TakeLocalHitsTaken())
@@ -2389,6 +2397,8 @@ struct NetThread::Impl {
     // After the session's own reset, so the menu still says it.
     if (!refusal.empty())
       runtime.NoteDifference(refusal);
+    if (clockUnsure)
+      Degradations::Get().End("host clock");
     endpoint->Leave(stop.stop_requested() ? "left the session" : "the game closed");
     if (golden) {
       log::Info("golden: {} entries, {} KB{}", golden->Entries(), golden->Bytes() >> 10,

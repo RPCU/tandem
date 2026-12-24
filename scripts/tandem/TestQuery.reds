@@ -16,6 +16,10 @@
 //                         worlduiEntryVisibility, 2 forced hidden)
 //   revive note           the line a downed V reads, how long before it gets
 //                         up by itself, as it is on screen
+//   hud rects             the down line's text and the party list's, as
+//                         laid out: "NAME LEFT TOP RIGHT BOTTOM", "|"
+//                         between; the bar's in its own widget's units
+//   hour                  the game's hour of the day, 0 to 23
 //   stamina               our V's stamina, percent (2 decimals)
 //   dilation              yes: time dilation is on in our game (a
 //                         Sandevistan, a deflect's bullet time), else no
@@ -39,6 +43,8 @@
 //                         gunner), or player N's as we last heard them
 //   npc ID health         a shared NPC's health, percent: our own NPC or
 //                         our proxy of it
+//   npc ID position       where it stands here, our own or our proxy of it:
+//                         X Y Z (2 decimals)
 //   threat puppet         the largest threat value an NPC we run near our V
 //                         holds on the first remote player's puppet
 //   device KIND WHAT      the nearest device of KIND (camera, turret...)
@@ -97,6 +103,11 @@
 //                         TYPE NAME: TEXT" each (" | " between); own: the
 //                         game's line under its real id (its voice played
 //                         here), stand-in: tandem's copy of another game's
+//   choices               what the game's choice board shows
+//                         (UIInteractions.DialogChoiceHubs): "N option(s)
+//                         in H hub(s), R repeated: ID K[*] | …", R the
+//                         options standing there a second time, * the
+//                         active hub
 //   prop HEX              a placed prop (its entity's id in hex) in our
 //                         world: "X Y Z HOW kinematic B entity X Y Z", its
 //                         first physical mesh's body (2 decimals), HOW held
@@ -169,9 +180,13 @@ public class TandemTestQuery {
       TandemNative.Log(s"test query: \(StrAfterFirst(command, "test query ")) = \(TandemTestQuery.Walk(game, command))");
       return;
     }
-    // "test query subtitles": Listen.reds.
+    // "test query subtitles", "test query choices": Listen.reds.
     if StrBeginsWith(command, "test query subtitles") {
       TandemListen.Subtitles(game);
+      return;
+    }
+    if StrBeginsWith(command, "test query choices") {
+      TandemListen.Choices(game);
       return;
     }
     let words = StrSplit(command, " ");
@@ -202,11 +217,15 @@ public class TandemTestQuery {
     } else if Equals(what, "restrictions") {
       value = TandemRevive.Restrictions(game);
     } else if Equals(what, "revive") && Equals(arg, "note") {
+      value = TandemDownBar.Read();
+    } else if Equals(what, "hud") && Equals(arg, "rects") {
       let presence = TandemPresenceSync.Of(game);
       let hud = IsDefined(presence) ? presence.Hud() : null;
       if IsDefined(hud) {
-        value = hud.DownText();
+        value = hud.Rects();
       }
+    } else if Equals(what, "hour") {
+      value = s"\((TandemWorld.GameSeconds(game) % 86400) / 3600)";
     } else if Equals(what, "stamina") {
       if IsDefined(player) {
         value = FloatToStringPrec(GameInstance.GetStatPoolsSystem(game).GetStatPoolValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.Stamina, true), 2);
@@ -259,6 +278,10 @@ public class TandemTestQuery {
       if IsDefined(board) {
         value = IntToString(board.GetInt(GetAllBlackboardDefs().UIInteractions.SelectedIndex));
       }
+    } else if Equals(what, "vstate") {
+      // V's vehicle state (gamePSMVehicle: 0 on foot, 3 a passenger, 2 and
+      // 6 seated combat).
+      value = IntToString(TandemAboard.State(game, player));
     } else if Equals(what, "mounted") {
       let who: ref<GameObject> = player;
       if Equals(arg, "puppet") {
@@ -310,6 +333,13 @@ public class TandemTestQuery {
         if EntityID.IsDefined(id) && IsDefined(npc) {
           value = TandemTestQuery.Health(game, npc);
         }
+      }
+    } else if Equals(what, "npc") && count > 4 && Equals(words[4], "position") {
+      let walkers = system.Npcs();
+      let walker = IsDefined(walkers) ? GameInstance.FindEntityByID(game, walkers.EntityOfNpc(Cast<Uint32>(StringToInt(arg, 0)))) as GameObject : null;
+      if IsDefined(walker) {
+        let at = walker.GetWorldPosition();
+        value = s"\(FloatToStringPrec(at.X, 2)) \(FloatToStringPrec(at.Y, 2)) \(FloatToStringPrec(at.Z, 2))";
       }
     } else if Equals(what, "combat") {
       // Our V's combat state, the one a quest's character combat condition
@@ -424,7 +454,7 @@ public class TandemTestQuery {
       value = "unknown";
     }
     if Equals(value, "unknown") {
-      TandemNative.Log(s"test query: unknown: \(asked) (health [points], health low, restrictions, item RECORD, money, fact NAME, journal PATH, position, mounted [player N | puppet], held [player N | puppet], weapons [player N], npc ID health, threat puppet, device KIND attitude|puppet|target|alarm|mark, car marks, paint [puppet], attitude group NAME | npc ID|fresh|nearest | fresh, wanted, players, upload, prompt [player N | npc N], nameplate [path|apart] [player N], prop HEX, boss bar|effects|spots|target|targets|phase|hits|health|state)");
+      TandemNative.Log(s"test query: unknown: \(asked) (health [points], health low, restrictions, item RECORD, money, fact NAME, journal PATH, position, mounted [player N | puppet], held [player N | puppet], weapons [player N], npc ID health|position, threat puppet, device KIND attitude|puppet|target|alarm|mark, car marks, paint [puppet], attitude group NAME | npc ID|fresh|nearest | fresh, wanted, players, upload, prompt [player N | npc N], nameplate [path|apart] [player N], prop HEX, boss bar|effects|spots|target|targets|phase|hits|health|state)");
       return;
     }
     TandemNative.Log(s"test query: \(asked) = \(value)");
