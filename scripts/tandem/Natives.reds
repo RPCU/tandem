@@ -678,9 +678,11 @@ public native class TandemNative extends IScriptable {
   // that stop behind its world's rebuild are held, not a stall.
   public static native func SkipSign()
   public static native func PerfMark(section: Int32)
+  // Microseconds since this tick began (0: none running): a frame's budget.
+  public static native func PerfTickUs() -> Float
   // A count for this tick (perf.hpp TickNote: 0 admitted, 1 attached, 2
-  // around, 3 tried, 4 scaled, 5 sampled, 6 listed, 7 known), named on a
-  // slow tick's line (test games).
+  // around, 3 tried, 4 scaled, 5 sampled, 6 listed, 7 known, 8 sliced, 9
+  // urgent), named on a slow tick's line (test games).
   public static native func PerfNote(note: Int32, value: Int32)
   public static native func PerfReport()
   public static native func InReach(player: Uint32, npc: Uint32, puppetAt: Vector4, npcAt: Vector4, limit: Float) -> Bool

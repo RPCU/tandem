@@ -45,6 +45,10 @@ public class TandemNpcKnown {
   // When our own V last hit it (KillerOf: a guest's later hit or takedown
   // wins over the game naming our V).
   public let lastOwnHitAt: Float;
+  // In the last round's states (its slice runs only then), and when its
+  // slower part last ran (0: never; ShareSlow, npcs::SliceUrgent).
+  public let listed: Bool;
+  public let slicedAt: Float;
   // The vehicle carrying our V it was seen seated in, and the seat, as
   // sent (NpcSeat): Panam at the wheel of the quest car we ride in.
   public let seatVehicle: EntityID;
@@ -322,6 +326,14 @@ public class TandemNpcs {
   // NPCs admitted to the shared world in this share round (the perf line's
   // slow tick names them).
   private let m_roundAdmitted: Int32;
+  // The share's slower part in slices (Slice): the pass's NPCs as it began,
+  // how many of them are done, when it began; the new ones this round sent
+  // ahead of their slice (npcs::SliceUrgent).
+  private let m_slice: array<ref<TandemNpcKnown>>;
+  private let m_sliceDone: Int32;
+  private let m_slicePassAt: Float;
+  private let m_roundFresh: Int32;
+  private let m_roundUrgent: Int32;
   // (test: npc seats off) proxies are not seated in shared vehicles.
   private let m_noStreetSeats: Bool;
   // When our V was last seen mounted (FollowSeat waits 5 s after it).
@@ -578,9 +590,15 @@ public class TandemNpcs {
       this.UpdateQuiet();
       this.SharePart(27);
       this.Share();
-    } else if now - this.m_lastNear >= TandemNpcs.NearInterval() {
-      this.m_lastNear = now;
-      this.ShareNear();
+      this.SharePart(48);
+      this.Slice(true);
+    } else {
+      if now - this.m_lastNear >= TandemNpcs.NearInterval() {
+        this.m_lastNear = now;
+        this.ShareNear();
+      }
+      this.SharePart(48);
+      this.Slice(false);
     }
     // The proxies' side: the NPCs the players linked with us run.
     TandemNative.PerfMark(28);
@@ -1766,7 +1784,10 @@ public class TandemNpcs {
     this.SharePart(27);
     for known in this.m_known {
       known.seen = false;
+      known.listed = false;
     }
+    this.m_roundFresh = 0;
+    this.m_roundUrgent = 0;
     ArrayClear(this.m_shareIds);
     ArrayClear(this.m_sharePositions);
     ArrayClear(this.m_shareOrientations);
@@ -1841,6 +1862,7 @@ public class TandemNpcs {
         known.seen = true;
       }
       if (listed & 2) != 0 {
+        known.listed = true;
         this.SharePart(38);
         this.ShareListed(npc, known, player, watched, vs, pools, sampling, scaling, carrier);
         this.SharePart(27);
@@ -1861,6 +1883,7 @@ public class TandemNpcs {
     this.SharePart(41);
     this.m_riders = riders + this.m_roundRiders;
     TandemNative.PerfNote(6, ArraySize(this.m_shareIds));
+    TandemNative.PerfNote(9, this.m_roundUrgent);
     TandemNative.SendNpcStates(this.m_shareIds, this.m_sharePositions, this.m_shareOrientations, this.m_shareDetected);
     this.m_rounds += 1;
     if this.m_rounds % 2 == 0 {
@@ -2301,7 +2324,14 @@ public class TandemNpcs {
   }
 
   // One we run, in this round's states (room left): its place, what it has
-  // detected, its animations, pools, level, scaling, seat and knock-out.
+  // detected (its awareness, the near list, its sight for its shots), its
+  // animations and scaling;
+  // the rest (ShareSlow) in its slice, or now when it cannot wait
+  // (npcs::SliceUrgent; every round in the recorder's share, outside a
+  // session). The perf marks (perf.hpp): 49 senses, 54 anims.
+  // script logic: what the game says gathered and handed on (states, the
+  // near list, a change logged); the rules are core's (WakeDue, NearAny,
+  // SliceUrgent).
   private func ShareListed(npc: ref<NPCPuppet>, known: ref<TandemNpcKnown>, player: ref<PlayerPuppet>, watched: array<ref<GameObject>>, vs: array<Vector4>, pools: ref<StatPoolsSystem>, sampling: Bool, scaling: Bool, carrier: ref<VehicleObject>) -> Void {
     // Taken over a moment ago: did its brain come back?
     if TandemNpcRules.WakeDue(known.wokeAt, this.m_now) {
@@ -2314,7 +2344,9 @@ public class TandemNpcs {
     ArrayPush(this.m_shareIds, known.npc);
     ArrayPush(this.m_sharePositions, sharedAt);
     ArrayPush(this.m_shareOrientations, npc.GetWorldOrientation());
+    this.SharePart(49);
     let mask = this.Detected(npc, watched);
+    this.SharePart(38);
     ArrayPush(this.m_shareDetected, mask);
     // One in a workspot (a bench, a stall) is placed by it on both games
     // (NpcAnims.reds): it stays in the 10 Hz list only.
@@ -2323,33 +2355,113 @@ public class TandemNpcs {
       ArrayPush(this.m_nearIds, known.npc);
       ArrayPush(this.m_nearDetected, mask);
     }
-    if mask != known.detects {
+    let changed = mask != known.detects;
+    if changed {
       // Said when it changes: which NPC puts a guest in combat (a riding
       // guest went in and out of combat twice with the host out of it,
       // and nothing named the NPC: 2026-11-21).
       TandemNative.Log(s"stealth: our npc \(known.npc) \(TandemNames.Of(npc.GetRecordID())) has detected players \(mask) (bit: player - 1; was \(known.detects)), \(this.SenseLine(npc, watched))");
       known.detects = mask;
     }
+    this.SharePart(49);
     this.Notice(known.npc, npc, watched, mask);
-    this.KeepSight(npc, known, watched, player);
     // Whether it sees each puppet, for its shots at them (the engine keeps
-    // no line of sight to a puppet out of cover: research §13.440).
+    // no line of sight to a puppet out of cover: research §13.440), each
+    // round: a look older than combat::kPuppetLookGap (0.5 s) is no sight,
+    // and two slices may be that far apart.
     TandemShots.Look(npc, watched, this.m_you);
-    TandemAttitudes.Say(this.m_now, npc, known, watched);
+    this.SharePart(38);
     if sampling {
+      this.SharePart(54);
       this.m_anims.Sample(npc, known.npc, this.m_you, EntityID.IsDefined(known.seatVehicle));
+      this.SharePart(38);
     }
-    this.SayHealth(npc, known, pools);
-    // Scaled to the session's level, and its level told (Levels.reds).
-    this.m_levels.Host(known, npc, this.m_scaling.HealthFactor(known.npc, npc.GetEntityID()), this.m_now);
     // Tougher for each extra player near it, said to all (Scaling.reds).
     if scaling {
       this.m_scaling.Own(npc, known.npc, watched, this.m_you, known.lastHitBy, known.lastHitAt, known.lastOwnHitAt, this.m_now);
     }
+    let fresh = !(known.slicedAt > 0.0);
+    if this.m_you == 0u || TandemNpcRules.SliceUrgent(known.slicedAt, known.lastHitAt, known.lastOwnHitAt, changed, this.m_roundFresh) {
+      if fresh {
+        this.m_roundFresh += 1;
+      }
+      this.m_roundUrgent += 1;
+      this.ShareSlow(npc, known, player, watched, pools, carrier, 38);
+    }
+  }
+
+  // Its slower part (npcs.md, "The round in slices"): how far its senses
+  // trace the puppets, its attitudes, health, level, seat,
+  // poise, knock-out and look. `back`: the perf section it returns to (38
+  // in the round, 48 in a slice); its own marks: 49 senses, 50 health, 51
+  // levels, 52 attitudes, 53 look.
+  private func ShareSlow(npc: ref<NPCPuppet>, known: ref<TandemNpcKnown>, player: ref<PlayerPuppet>, watched: array<ref<GameObject>>, pools: ref<StatPoolsSystem>, carrier: ref<VehicleObject>, back: Int32) -> Void {
+    known.slicedAt = this.m_now;
+    this.SharePart(49);
+    this.KeepSight(npc, known, watched, player);
+    this.SharePart(52);
+    TandemAttitudes.Say(this.m_now, npc, known, watched);
+    this.SharePart(50);
+    this.SayHealth(npc, known, pools);
+    // Scaled to the session's level, and its level told (Levels.reds).
+    this.SharePart(51);
+    this.m_levels.Host(known, npc, this.m_scaling.HealthFactor(known.npc, npc.GetEntityID()), this.m_now);
+    this.SharePart(back);
     this.ShareSeat(known, npc, carrier);
+    this.SharePart(50);
     this.SayPoise(npc, known, pools);
     this.KnockedOut(npc, known, player);
+    this.SharePart(53);
     this.SayLook(npc, known);
+    this.SharePart(back);
+  }
+
+  // The slower part of the NPCs the last round listed, a slice a frame
+  // (npcs::SliceTakes: kSliceBudgetUs, the whole pass in kSlicePassS, none
+  // on the round's frame unless behind). One gone, handed over, unlisted,
+  // dead or no longer attached since the pass began is skipped; one done
+  // this pass already (urgent, in the round) is not done again. In a
+  // session only: the recorder's share does it every round.
+  // script logic: the pass's bookkeeping and guards over what the game says
+  // (gone, detached, dead); its rules are core's (npcs::SliceNewPass,
+  // SliceTakes).
+  private func Slice(roundFrame: Bool) -> Void {
+    if this.m_you == 0u {
+      return;
+    }
+    let passS = this.m_now - this.m_slicePassAt;
+    let total = ArraySize(this.m_slice);
+    if TandemNpcRules.SliceNewPass(this.m_sliceDone, total, passS) {
+      this.m_slice = this.m_known;
+      this.m_sliceDone = 0;
+      this.m_slicePassAt = this.m_now;
+      passS = 0.0;
+      total = ArraySize(this.m_slice);
+    }
+    let start = TandemNative.PerfTickUs();
+    if !TandemNpcRules.SliceTakes(this.m_sliceDone, total, passS, 0.0, roundFrame) {
+      return;
+    }
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return;
+    }
+    let pools = GameInstance.GetStatPoolsSystem(this.m_game);
+    let watched = this.Watched(player);
+    let carrier = this.Carrier(player);
+    let done = 0;
+    while TandemNpcRules.SliceTakes(this.m_sliceDone, total, passS, TandemNative.PerfTickUs() - start, roundFrame) {
+      let known = this.m_slice[this.m_sliceDone];
+      this.m_sliceDone += 1;
+      if known.listed && known.slicedAt < this.m_slicePassAt && ArrayContains(this.m_known, known) {
+        let npc = GameInstance.FindEntityByID(this.m_game, known.id) as NPCPuppet;
+        if IsDefined(npc) && npc.IsAttached() && !npc.IsDead() {
+          this.ShareSlow(npc, known, player, watched, pools, carrier, 48);
+          done += 1;
+        }
+      }
+    }
+    TandemNative.PerfNote(8, done);
   }
 
   // Its look, said again when our game changes it (Adam Smasher's stage

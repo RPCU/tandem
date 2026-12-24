@@ -201,6 +201,27 @@ bool Reborn(bool sameRecord, float jumped, bool fixed);
 inline constexpr float kWakeCheck = 1.5f;
 bool WakeDue(float wokeAt, float now);
 
+// The share's slower part (its health, look, sight, attitudes, level, seat;
+// npcs.md, "The round in slices"), spread over frames: a pass over the NPCs
+// we run every kSlicePassS, kSliceBudgetUs of a frame at most. A frame takes
+// one more while the pass is behind its pace (done of total by passS of
+// kSlicePassS: at 30 fps the budget stretches, nobody waits past the pass),
+// else while the frame's slices took less than the budget, never on the
+// frame of the share round itself (`roundFrame`) unless behind.
+inline constexpr float kSlicePassS = 0.25f;
+inline constexpr float kSliceBudgetUs = 2500.0f;
+bool SliceTakes(std::int32_t done, std::int32_t total, float passS, float spentUs, bool roundFrame);
+// A new pass begins: the last one done and its kSlicePassS over (or none).
+bool SliceNewPass(std::int32_t done, std::int32_t total, float passS);
+// Never waits for its slice: hit since its last slice (a guest's or our
+// V's; a hit in the frame of its slice too), whose detection changed this
+// round, or new to us (never sliced) while fewer than kSliceFreshPerRound
+// new ones went first this round (`fresh`): a partner who joins makes
+// every NPC new at once, the rest wait for their slice.
+inline constexpr std::int32_t kSliceFreshPerRound = 12;
+bool SliceUrgent(float slicedAt, float lastHitAt, float lastOwnHitAt, bool detectionChanged,
+                 std::int32_t fresh);
+
 // Said again: health on a change of a hundredth or when whether our game
 // can kill it changes; poise on a change of kPoiseStep or when it breaks.
 inline constexpr float kHealthStep = 0.01f;

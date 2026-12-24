@@ -167,6 +167,29 @@ bool Reborn(bool sameRecord, float jumped, bool fixed) {
 
 bool WakeDue(float wokeAt, float now) { return wokeAt > 0.0f && now - wokeAt >= kWakeCheck; }
 
+bool SliceTakes(std::int32_t done, std::int32_t total, float passS, float spentUs,
+                bool roundFrame) {
+  if (done >= total)
+    return false;
+  const float pace = std::isfinite(passS) ? std::clamp(passS / kSlicePassS, 0.0f, 1.0f) : 1.0f;
+  if (static_cast<float>(done) < std::ceil(static_cast<float>(total) * pace))
+    return true;
+  return !roundFrame && std::isfinite(spentUs) && spentUs < kSliceBudgetUs;
+}
+
+bool SliceNewPass(std::int32_t done, std::int32_t total, float passS) {
+  return total <= 0 || (done >= total && !(passS < kSlicePassS));
+}
+
+bool SliceUrgent(float slicedAt, float lastHitAt, float lastOwnHitAt, bool detectionChanged,
+                 std::int32_t fresh) {
+  const bool never = !(slicedAt > 0.0f);
+  const float since = never ? 0.0f : slicedAt;
+  return (lastHitAt > 0.0f && lastHitAt >= since) ||
+         (lastOwnHitAt > 0.0f && lastOwnHitAt >= since) || detectionChanged ||
+         (never && fresh < kSliceFreshPerRound);
+}
+
 bool HealthSay(float health, float sent, std::int32_t protect, std::int32_t sentProtect) {
   return std::fabs(health - sent) >= kHealthStep || protect != sentProtect;
 }

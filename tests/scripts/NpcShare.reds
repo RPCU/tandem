@@ -144,6 +144,29 @@ public abstract class VmStubsNpcShare {
     return wokeAt > 0.0 && now - wokeAt >= 1.5;
   }
 
+  // npcs::SliceTakes, SliceNewPass, SliceUrgent as core has them
+  // (kSlicePassS 0.25, kSliceBudgetUs 2500, kSliceFreshPerRound 12).
+  public static func TandemNpcRules_SliceTakes(done: Int32, total: Int32, passS: Float, spentUs: Float, roundFrame: Bool) -> Bool {
+    if done >= total {
+      return false;
+    }
+    let pace = MinF(MaxF(passS / 0.25, 0.0), 1.0);
+    if done < CeilF(Cast<Float>(total) * pace) {
+      return true;
+    }
+    return !roundFrame && spentUs < 2500.0;
+  }
+
+  public static func TandemNpcRules_SliceNewPass(done: Int32, total: Int32, passS: Float) -> Bool {
+    return total <= 0 || (done >= total && !(passS < 0.25));
+  }
+
+  public static func TandemNpcRules_SliceUrgent(slicedAt: Float, lastHitAt: Float, lastOwnHitAt: Float, detectionChanged: Bool, fresh: Int32) -> Bool {
+    let never = !(slicedAt > 0.0);
+    let since = never ? 0.0 : slicedAt;
+    return (lastHitAt > 0.0 && lastHitAt >= since) || (lastOwnHitAt > 0.0 && lastOwnHitAt >= since) || detectionChanged || (never && fresh < 12);
+  }
+
   public static func TandemNpcRules_HealthSay(health: Float, sent: Float, protect: Int32, sentProtect: Int32) -> Bool {
     return AbsF(health - sent) >= 0.01 || protect != sentProtect;
   }
@@ -326,11 +349,31 @@ public abstract class VmStubsNpcShare {
   }
 }
 
+// A round, then the whole slower part as a pass of its own on that frame
+// (the slices' timing apart: VmTestRound, VmTestSlice).
 @addMethod(TandemNpcs)
 public func VmTestShare(now: Float) -> Void {
   this.m_you = 1u;
   this.m_now = now;
   this.Share();
+  this.m_sliceDone = ArraySize(this.m_slice);
+  this.m_slicePassAt = now - 1.0;
+  this.Slice(false);
+}
+
+// A round alone, and a frame's slices.
+@addMethod(TandemNpcs)
+public func VmTestRound(now: Float) -> Void {
+  this.m_you = 1u;
+  this.m_now = now;
+  this.Share();
+}
+
+@addMethod(TandemNpcs)
+public func VmTestSlice(now: Float, roundFrame: Bool) -> Void {
+  this.m_you = 1u;
+  this.m_now = now;
+  this.Slice(roundFrame);
 }
 
 // One the targeting system does not list, held between refreshes as
@@ -628,6 +671,88 @@ public class TandemVmTestNpcShare {
     TandemVmEqualStr(TandemVmGetStr("gone"), "1 0 by 0;", "the one 50 m away out");
     TandemVmEqualStr(npcs.VmTestCounts(), "known 1 proxies 0", "one shared");
     TandemVmSetInt("budget", 0);
+  }
+
+  // The slower part in slices (npcs.md, "The round in slices"): each new
+  // one's in its first round; then a frame's budget (2.5 ms; each clock
+  // reading here 1 ms on), none on the round's frame while the pass keeps
+  // its pace, every one left by the pass's end whatever the budget.
+  public static func TestSlicesTakeTheBudget() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let bodies: array<ref<VmNpc>>;
+    let i = 0;
+    while i < 5 {
+      ArrayPush(bodies, VmScene.Npc(9201ul + Cast<Uint64>(i), t"Character.Test", new Vector4(5.0 + Cast<Float>(i), 0.0, 0.0, 1.0)));
+      i += 1;
+    }
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestRound(1.0);
+    TandemVmEqualStr(TandemVmGetStr("health"), "1 1 0;2 1 0;3 1 0;4 1 0;5 1 0;", "the new ones' health said in their round");
+    for body in bodies {
+      VmScene.Pools().Set(body.GetEntityID(), gamedataStatPoolType.Health, 50.0);
+    }
+    TandemVmSetStr("health", "");
+    TandemVmSetInt("tick step", 1000);
+    npcs.VmTestSlice(1.01, false);
+    TandemVmEqualStr(TandemVmGetStr("health"), "1 0.5 0;2 0.5 0;", "two in the frame's budget");
+    npcs.VmTestSlice(1.02, false);
+    TandemVmEqualStr(TandemVmGetStr("health"), "1 0.5 0;2 0.5 0;3 0.5 0;4 0.5 0;", "two more the next frame");
+    npcs.VmTestSlice(1.03, true);
+    TandemVmEqualStr(TandemVmGetStr("health"), "1 0.5 0;2 0.5 0;3 0.5 0;4 0.5 0;", "none on the round's frame");
+    TandemVmSetInt("tick step", 9000);
+    npcs.VmTestSlice(1.25, true);
+    TandemVmEqualStr(TandemVmGetStr("health"), "1 0.5 0;2 0.5 0;3 0.5 0;4 0.5 0;5 0.5 0;", "the last by the pass's end, past the budget");
+    TandemVmSetInt("tick step", 0);
+  }
+
+  // One gone since its pass began is skipped; one hit never waits for its
+  // slice (in the next round); a change without a hit waits for it.
+  public static func TestSlicesSkipTheGoneNotTheHit() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let gone = VmScene.Npc(9211ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    let npc = VmScene.Npc(9212ul, t"Character.Test", new Vector4(6.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestRound(1.0);
+    npcs.VmTestSlice(1.01, false);
+    TandemVmSetStr("health", "");
+    VmScene.Pools().Set(npc.GetEntityID(), gamedataStatPoolType.Health, 40.0);
+    npcs.VmTestRound(1.1);
+    TandemVmEqualStr(TandemVmGetStr("health"), "", "no hit: it waits for its slice");
+    TandemVmRemove(gone);
+    npcs.VmTestSlice(1.26, false);
+    TandemVmEqualStr(TandemVmGetStr("health"), "2 0.4 0;", "said in its slice, the gone one skipped");
+    VmScene.Pools().Set(npc.GetEntityID(), gamedataStatPoolType.Health, 20.0);
+    npcs.VmTestFind(npc.GetEntityID()).lastHitAt = 1.3;
+    npcs.VmTestRound(1.3);
+    TandemVmEqualStr(TandemVmGetStr("health"), "2 0.4 0;2 0.2 0;", "hit: said in the round");
+  }
+
+  // A partner joins: every NPC is new at once. Twelve go first in a round,
+  // the rest in their slices.
+  public static func TestSlicesTakeTwelveNewARound() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmSetInt("you", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let i = 0;
+    while i < 14 {
+      VmScene.Npc(9221ul + Cast<Uint64>(i), t"Character.Test", new Vector4(5.0 + Cast<Float>(i), 0.0, 0.0, 1.0));
+      i += 1;
+    }
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    npcs.VmTestRound(1.0);
+    TandemVmEqualStr(StrAfterFirst(TandemVmGetStr("health"), "12 1 0;"), "", "twelve said in the round, no more");
+    npcs.VmTestSlice(1.01, false);
+    TandemVmEqualStr(StrAfterFirst(TandemVmGetStr("health"), "12 1 0;"), "13 1 0;14 1 0;", "the other two in their slices");
   }
 
   // Health said again on a change of a hundredth, poise on its own steps.

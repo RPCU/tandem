@@ -574,7 +574,7 @@ public class TandemAttitudes {
 
   // ---- Attitudes across games (npcs.md, "Attitudes") ----
 
-  // Owner (Npcs.reds, ShareListed): one of ours, its attitude to each V (our
+  // Owner (Npcs.reds, ShareSlow): one of ours, its attitude to each V (our
   // own, a remote V's puppet: index i, player i + 1), told when it changes,
   // read four times a second at most. The owner's AI turned it (a provoked
   // civilian, a gang on whoever hit its member, police, a fight's end): its

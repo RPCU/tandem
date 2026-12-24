@@ -58,6 +58,11 @@ public native class TandemNpcRules extends IScriptable {
   // One we run whose entity is another NPC now (npcs::Reborn): gone.
   public static native func Reborn(sameRecord: Bool, jumped: Float, fixed: Bool) -> Bool
   public static native func WakeDue(wokeAt: Float, now: Float) -> Bool
+  // The share's slower part in slices (npcs::SliceTakes, SliceNewPass,
+  // SliceUrgent).
+  public static native func SliceTakes(done: Int32, total: Int32, passS: Float, spentUs: Float, roundFrame: Bool) -> Bool
+  public static native func SliceNewPass(done: Int32, total: Int32, passS: Float) -> Bool
+  public static native func SliceUrgent(slicedAt: Float, lastHitAt: Float, lastOwnHitAt: Float, detectionChanged: Bool, fresh: Int32) -> Bool
   public static native func HealthSay(health: Float, sent: Float, protect: Int32, sentProtect: Int32) -> Bool
   public static native func PoiseSay(poise: Float, sent: Float) -> Bool
   // Not listed: kept, or a corpse near our V (else gone).
