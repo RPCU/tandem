@@ -16,7 +16,40 @@ pcmd teleport "$away $hy $hz $hyaw"
 pause 6 # settle: its world there, the two unlinked
 near=$(awk -v x="$hx" 'BEGIN { printf "%.1f", x + 3 }')
 pcmd teleport "$near $hy $hz $hyaw"
-pause 12 # settle: its own cars in, and the checks once a second since
+# How long each parked car has no body on its screen meanwhile (a car of its
+# own on its way out, taken as that car's body, left it with none until the
+# next check: parked-leaves, 2026-12-24): a list every second or so.
+for _ in $(seq 14); do
+  pcmd street list
+  pause 1
+done
+psynced
+bare=$(
+  python3 - <(psince) <<'PY'
+import datetime, re, sys
+stamp = re.compile(r"\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+)\]")
+since, longest = {}, {}
+listed, at = {}, None
+for line in open(sys.argv[1], errors="replace"):
+    if m := stamp.search(line):
+        now = datetime.datetime.strptime(m[1], "%Y-%m-%d %H:%M:%S.%f").timestamp()
+    if "street list: our V at" in line:
+        listed, at = {}, now
+    elif at and (m := re.search(r"street list: (\d+) (?:ours|proxy) (\S+) (no body)?", line)):
+        listed[m[1]] = (m[2], bool(m[3]))
+    elif at and re.search(r"street list: \d+ vehicle\(s\)", line):
+        for car, (record, none) in listed.items():
+            if none:
+                first = since.setdefault(car, at)
+                longest[car] = max(longest.get(car, (0, record))[0], at - first), record
+            else:
+                since.pop(car, None)
+        at = None
+for car, (seconds, record) in sorted(longest.items(), key=lambda e: -e[1][0]):
+    print(f"{seconds:.1f} s {car} {record}")
+PY
+)
+note "cars without a body on the partner's screen, the longest first: $(head -5 <<<"$bare" | tr '\n' ';') ($(grep -c . <<<"$bare" || true) in all)"
 pmark
 pcmd street list
 expect_partner 'street list: [0-9]+ vehicle\(s\)' 10
