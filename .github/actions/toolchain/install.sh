@@ -12,9 +12,10 @@ sources=()
 [ -f /etc/apt/sources.list.d/ubuntu.sources ] &&
   sources=(-o Dir::Etc::sourcelist=sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
 
+# (dpkg: apt asks a mirror even for a file at hand.)
 from_folder() {
   compgen -G "$debs/*.deb" >/dev/null &&
-    sudo timeout -k 10 300 apt-get install -y -q --no-install-recommends --no-download "$debs"/*.deb
+    sudo DEBIAN_FRONTEND=noninteractive timeout -k 10 300 dpkg -i "$debs"/*.deb
 }
 
 download() { # SECONDS
