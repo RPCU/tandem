@@ -356,6 +356,39 @@ void TeleportDetour(void *vehicle, void *request) {
   g_teleportOriginal(vehicle, request);
 }
 
+// V's vehicle camera placed for the seat its V is in (vehicles.md §13.474;
+// 0x1426A3FD0 on 2.51): it reads its vehicle (+0x128) unchecked, and so
+// faults when that vehicle is gone. Its callers: getting in (two), and the
+// listener of V's vehicle state (0x1426A8C10), run as that state enters or
+// leaves seated combat (2, 6). With no vehicle there is no seat to place it
+// for: skipped.
+constexpr std::uint32_t kCameraPlace = 2294617448;
+constexpr std::size_t kCameraVehicle = 0x128;
+constexpr std::array<std::uint8_t, 32> kCameraPlaceStart{
+    0x40, 0x53, 0x48, 0x83, 0xEC, 0x50,       // push rbx; sub rsp, 0x50
+    0x48, 0x8B, 0xD9,                         // mov rbx, rcx
+    0x48, 0x8D, 0x54, 0x24, 0x40,             // lea rdx, [rsp+0x40]
+    0x48, 0x8B, 0x89, 0x28, 0x01, 0x00, 0x00, // mov rcx, [rcx+0x128]
+    0x48, 0x8B, 0x01,                         // mov rax, [rcx]
+    0xFF, 0x90, 0x18, 0x03, 0x00, 0x00,       // call [rax+0x318]
+    0x4C, 0x8B,                               // mov r8, rax
+};
+using CameraPlace = void (*)(void *);
+CameraPlace g_cameraOriginal = nullptr;
+void *g_cameraTarget = nullptr;
+std::atomic<std::uint64_t> g_cameraSkipped{0};
+// Any thread the game calls it on: one read, one count. (The game reads the
+// vehicle again after: one emptied in between, by an unmount on another
+// thread, faults as it does without us.)
+void CameraPlaceDetour(void *camera) {
+  if (camera && !*reinterpret_cast<void *const *>(static_cast<const std::uint8_t *>(camera) +
+                                                  kCameraVehicle)) {
+    g_cameraSkipped.fetch_add(1, std::memory_order_relaxed);
+    return;
+  }
+  g_cameraOriginal(camera);
+}
+
 // gametargetingTargetingSystem (re.md §13.244): its slot +0x1C0 (0x141FEB130
 // on 2.51, 0x14091527C on 2.50), "the player took control of this entity",
 // called by the player system's set control (§13.121) from V's spawn on a job
@@ -831,6 +864,27 @@ void CheckVehicleTeleportGuard() {
                 : "");
 }
 
+std::string InstallVehicleCameraGuard(const RED4ext::v1::Sdk *sdk,
+                                      RED4ext::v1::PluginHandle handle) {
+  const auto f = feature::kVehicleCameraGuard;
+  const auto place = Follow(FindAddress(f, "V's vehicle camera's placing", kCameraPlace));
+  if (!place)
+    return "off (not found)";
+  if (!Matches("vehicle camera guard", "its start", place, kCameraPlaceStart)) {
+    FeatureOff(f, "V's vehicle camera's placing differs from 2.51");
+    return "off (code differs from 2.51)";
+  }
+  g_cameraTarget = reinterpret_cast<void *>(place);
+  if (!sdk->hooking->Attach(handle, g_cameraTarget, reinterpret_cast<void *>(&CameraPlaceDetour),
+                            reinterpret_cast<void **>(&g_cameraOriginal))) {
+    FeatureOff(f, "could not hook V's vehicle camera's placing");
+    g_cameraTarget = nullptr;
+    return "off (hook refused)";
+  }
+  FeatureOn(f);
+  return "on";
+}
+
 std::string InstallTargetingGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
   const auto f = feature::kTargetingGuard;
   const auto control =
@@ -1046,6 +1100,15 @@ void ReportCrashGuards() {
               "{} made after it, {} lost (no slot left)",
               kept, made, lost);
   }
+  static std::uint64_t s_cameraSaid = 0;
+  if (const auto cameras = g_cameraSkipped.load(std::memory_order_relaxed);
+      cameras != s_cameraSaid) {
+    s_cameraSaid = cameras;
+    log::Warn(
+        "vehicle camera guard: V's vehicle state changed with no vehicle under it, {} so far: "
+        "its camera left as it is",
+        cameras);
+  }
   static std::uint64_t s_teleportSaid = 0;
   const auto n = g_notifySkipped.load(std::memory_order_relaxed);
   const auto slides = g_slideSkipped.load(std::memory_order_relaxed);
@@ -1072,6 +1135,10 @@ void RemoveCrashGuards(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle ha
     sdk->hooking->Detach(handle, g_attachTarget);
     g_controlTarget = nullptr;
     g_attachTarget = nullptr;
+  }
+  if (g_cameraTarget) {
+    sdk->hooking->Detach(handle, g_cameraTarget);
+    g_cameraTarget = nullptr;
   }
   if (g_teleportTarget) {
     g_teleportArmed.store(false, std::memory_order_relaxed);
