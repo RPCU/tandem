@@ -63,4 +63,5 @@ expect 'vehicle camera guard: V.s vehicle state changed with no vehicle under it
 cmd teleport home
 pause 5 # settle: the ground streams in
 armed combat
+note '3 vehicles deleted under our seated V, and the crash said once on purpose'
 cmd god off

@@ -410,6 +410,10 @@ constexpr Info kCatalogue[] = {
     // frame, frame after frame (observer::TickTwice): a second chain.
     {"tick twice", Degraded, Fallback,
      "co-op's tick ran twice in every frame: everything it does ran twice"},
+    // A guest's clock (net_thread.cpp, Endpoint::ClockUnsure).
+    {"host clock", Degraded, State,
+     "the host's time is a late welcome's, no ping answered yet: what each game shows of the "
+     "other can be seconds old"},
     // Our V in a vehicle that goes (engine/guards.cpp, Aboard.reds).
     {"vehicle camera guard", Degraded, State,
      "the engine's crash on V's vehicle camera when the vehicle under V is gone is not guarded"},

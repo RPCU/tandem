@@ -36,6 +36,7 @@ in a comment starting `// names:` on it or the line above.
 Usage: tools/record-names.py [write|check|scenarios|tweakdb [FILE]]   (exit 1 on a finding)
 """
 
+import functools
 import os
 import re
 import sys
@@ -144,6 +145,7 @@ def scenario_names(spaces):
     return out
 
 
+@functools.lru_cache(maxsize=1)
 def collect():
     spaces = set(VANILLA_NS)
     names = set()
@@ -358,7 +360,7 @@ def used_250(spaces):
                     out.setdefault(name, f"{path.relative_to(ROOT)}:{number}")
     for path in files("tools/scenarios/*.sh", "tools/showcase/shots/*.sh"):
         for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
-            if line.lstrip().startswith("#"):
+            if "." not in line or line.lstrip().startswith("#"):
                 continue
             for name in tokens(line + " " + " ".join(expand_groups(line)), spaces):
                 if re.search(r"[#%]" + re.escape(name).replace(r"\.", r"\\?\."), line):

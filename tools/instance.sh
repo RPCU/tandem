@@ -452,6 +452,8 @@ mirror_game() {
 create() {
   local save=${1:-}
   refuse_if_foreign
+  # (The harness's own tests play stand-ins under such names: tools/peers.sh.)
+  [[ $name != fake-* ]] || die "$name: names in fake- are the harness's stand-in games'"
   [ ! -e "$inst" ] || die "$inst exists already (sync it, or destroy it first)"
   [ -f "$game/bin/x64/Cyberpunk2077.exe" ] || die "no game in $game"
   local saves=$user_prefix/$saves_in_prefix

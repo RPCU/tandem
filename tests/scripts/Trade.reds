@@ -66,6 +66,67 @@ public abstract class VmStubsTrade {
     }
   }
 
+  // The sides of a trade as the test wrote them (TandemVmTestTradeBag.Say).
+  public static func TandemTrade_TradeItemCount(side: Int32) -> Int32 {
+    return TandemVmGetInt(s"trade\(side)");
+  }
+
+  public static func TandemTrade_TradeMoney(side: Int32) -> Int32 {
+    return 0;
+  }
+
+  public static func TandemTrade_TradeItemAt(side: Int32, index: Int32) -> TandemTradeItem {
+    let line = TandemVmTestTradeBag.Line(side, index);
+    let item: TandemTradeItem;
+    item.record = line.record;
+    item.seed = line.seed;
+    item.quantity = line.count;
+    item.stats = line.tier > 0.0 ? 1 : 0;
+    item.parts = TDBID.IsValid(line.part) ? 1 : 0;
+    return item;
+  }
+
+  public static func TandemTrade_TradeStatAt(side: Int32, index: Int32, stat: Int32) -> TandemTradeStat {
+    let line = TandemVmTestTradeBag.Line(side, index);
+    let said: TandemTradeStat;
+    said.stat = EnumInt(gamedataStatType.Quality);
+    said.value = line.tier;
+    return said;
+  }
+
+  public static func TandemTrade_TradePartAt(side: Int32, index: Int32, part: Int32) -> TandemTradePart {
+    let line = TandemVmTestTradeBag.Line(side, index);
+    let said: TandemTradePart;
+    said.slot = t"AttachmentSlots.Scope";
+    said.record = line.part;
+    said.seed = 5u;
+    return said;
+  }
+
+  // A part of an item (its id: VRecord.reds, the old scope).
+  public static func InnerItemData_GetSlotID(itemData: InnerItemData) -> TweakDBID {
+    return t"AttachmentSlots.Scope";
+  }
+
+  public static func InnerItemData_GetStaticData(itemData: InnerItemData) -> wref<Item_Record> {
+    let record = TandemVmGet("part") as VmItemRecord;
+    if !IsDefined(record) {
+      record = new VmItemRecord();
+      TandemVmSet("part", record);
+    }
+    return record;
+  }
+
+  public static func TandemTrade_TradeSettled() -> Bool {
+    return true;
+  }
+
+  public static func TandemTrade_TradeHolding() -> Bool {
+    return false;
+  }
+
+  public static func TandemTrade_TradeApplied() -> Void {}
+
   // No preview items here (a screen's stand-ins).
   public static func ItemID_HasFlag(itemID: ItemID, flag: gameEItemIDFlag) -> Bool {
     return false;
@@ -133,6 +194,10 @@ public class VmItemRecord extends Item_Record {
 
   public func ItemType() -> wref<ItemType_Record> {
     return this.vmType;
+  }
+
+  public func TagsContains(item: CName) -> Bool {
+    return false;
   }
 }
 
@@ -219,5 +284,221 @@ public class TandemVmTestTrade {
     TandemVmAssert(items.HasItem(player, gun), "the gun still on our V");
     TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "a storage move refused"), "the refusal logged");
     TandemVmSetInt("storageLocked", 0);
+  }
+}
+
+// One line of a trade's side, or one item V holds.
+public class VmTradeLine {
+  public let record: TweakDBID;
+  public let seed: Uint32;
+  public let count: Int32;
+  public let tier: Float;
+  public let part: TweakDBID;
+}
+
+// An item in V's inventory with a tier, and a part or none.
+public class VmTradeGear extends gameItemData {
+  public let vmTier: Float;
+  public let vmPart: TweakDBID;
+
+  public func HasStatData(type: gamedataStatType) -> Bool {
+    return Equals(type, gamedataStatType.Quality);
+  }
+
+  public func GetStatValueByType(type: gamedataStatType) -> Float {
+    return Equals(type, gamedataStatType.Quality) ? this.vmTier : 0.0;
+  }
+
+  public func GetItemParts(out parts: array<InnerItemData>) -> Bool {
+    let none: InnerItemData;
+    if TDBID.IsValid(this.vmPart) {
+      ArrayPush(parts, none);
+    }
+    return true;
+  }
+}
+
+@addMethod(TandemTradeTable)
+public func VmTestStart() -> Void {
+  this.m_game = GetGameInstance();
+  this.m_saveAskedAt = -1.0;
+}
+
+@addMethod(TandemTradeTable)
+public func VmTestApply() -> Void {
+  this.Apply(2u);
+}
+
+@addMethod(TandemTradeTable)
+public func VmTestCovers(side: Int32) -> Bool {
+  return this.Covers(side);
+}
+
+@addMethod(TandemTradeTable)
+public func VmTestReceive(side: Int32) -> Int32 {
+  return this.Receive(side);
+}
+
+public abstract class TandemVmTestTradeBag {
+  public static func IsUnique(record: TweakDBID) -> Bool {
+    return record == t"Items.VmPistol" || record == t"Items.VmJacket";
+  }
+
+  public static func Line(side: Int32, index: Int32) -> ref<VmTradeLine> {
+    return TandemVmGet(s"trade\(side) \(index)") as VmTradeLine;
+  }
+
+  public static func Say(side: Int32, record: TweakDBID, seed: Uint32, count: Int32, tier: Float, part: TweakDBID) -> Void {
+    let line = new VmTradeLine();
+    line.record = record;
+    line.seed = seed;
+    line.count = count;
+    line.tier = tier;
+    line.part = part;
+    let index = TandemVmGetInt(s"trade\(side)");
+    TandemVmSet(s"trade\(side) \(index)", line);
+    TandemVmSetInt(s"trade\(side)", index + 1);
+  }
+
+  // An item into V's inventory, its id the game's own way.
+  public static func Hold(player: ref<GameObject>, record: TweakDBID, seed: Uint32, tier: Float, part: TweakDBID) -> ItemID {
+    let id = ItemID.CreateFromSeedWithOffset(record, seed, 0);
+    let gear = new VmTradeGear();
+    gear.vmTier = tier;
+    gear.vmPart = part;
+    TandemVmSetNative(gear, "id", ToVariant(id));
+    TandemVmSetNative(gear, "quantity", ToVariant(1));
+    let items: array<wref<gameItemData>>;
+    let all: array<ref<gameItemData>>;
+    GameInstance.GetTransactionSystem(GetGameInstance()).GetItemList(player, items);
+    for item in items {
+      ArrayPush(all, item);
+    }
+    ArrayPush(all, gear);
+    TandemVmSetNative(player, "inventory", ToVariant(all));
+    return id;
+  }
+
+  // How many of one record and seed V holds.
+  public static func Count(player: ref<GameObject>, record: TweakDBID, seed: Uint32) -> Int32 {
+    let items: array<wref<gameItemData>>;
+    GameInstance.GetTransactionSystem(GetGameInstance()).GetItemList(player, items);
+    let count = 0;
+    for item in items {
+      let id = item.GetID();
+      if ItemID.GetTDBID(id) == record && ItemID.GetRngSeed(id) == seed {
+        count += item.GetQuantity();
+      }
+    }
+    return count;
+  }
+}
+
+// A trade settled at our return, and what a commit brings in, with unique
+// items: their ids carry a running number, so none made again from record
+// and seed is the one V holds (docs/research/engine/loot.md §13.482).
+public class TandemVmTestTradeUnique {
+  private static func Table() -> ref<TandemTradeTable> {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmSet("system:EquipmentSystem", new VmEquipment());
+    TandemVmSetInt("host", 1);
+    let table = new TandemTradeTable();
+    table.VmTestStart();
+    return table;
+  }
+
+  // Our game died with our side agreed: back, our V holds it all, and the
+  // commit takes it out. A weapon, a garment, and a stack beside them.
+  public static func TestASideOfWeaponAndGarmentIsFoundAndGiven() -> Void {
+    let table = TandemVmTestTradeUnique.Table();
+    let player = GetPlayer(GetGameInstance());
+    let items = GameInstance.GetTransactionSystem(GetGameInstance());
+    TandemVmTestTradeBag.Hold(player, t"Items.VmPistol", 71u, 3.0, TDBID.None());
+    TandemVmTestTradeBag.Hold(player, t"Items.VmJacket", 72u, 2.0, TDBID.None());
+    items.GiveItem(player, ItemID.FromTDBID(t"Items.VmJunk"), 5);
+    for side in [6, 7] {
+      TandemVmTestTradeBag.Say(side, t"Items.VmPistol", 71u, 1, 3.0, TDBID.None());
+      TandemVmTestTradeBag.Say(side, t"Items.VmJacket", 72u, 1, 2.0, TDBID.None());
+      TandemVmTestTradeBag.Say(side, t"Items.VmJunk", 0u, 2, 0.0, TDBID.None());
+    }
+    TandemVmAssert(table.VmTestCovers(7), "our V holds its side");
+    table.VmTestApply();
+    TandemVmEqualInt(TandemVmTestTradeBag.Count(player, t"Items.VmPistol", 71u), 0, "the pistol given");
+    TandemVmEqualInt(TandemVmTestTradeBag.Count(player, t"Items.VmJacket", 72u), 0, "the jacket given");
+    TandemVmEqualInt(items.GetItemQuantity(player, ItemID.FromTDBID(t"Items.VmJunk")), 3, "two of the five");
+    TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "given now (0 short)"), "nothing short");
+    TandemVmAssert(!table.VmTestCovers(7), "and no more once given");
+  }
+
+  // The pistol sold since: our V does not hold its side, and a commit takes
+  // nothing for it (another pistol stays) and says so.
+  public static func TestNoneLeftIsShort() -> Void {
+    let table = TandemVmTestTradeUnique.Table();
+    let player = GetPlayer(GetGameInstance());
+    TandemVmTestTradeBag.Hold(player, t"Items.VmPistol", 99u, 3.0, TDBID.None());
+    TandemVmTestTradeBag.Say(6, t"Items.VmPistol", 71u, 1, 3.0, TDBID.None());
+    TandemVmAssert(!table.VmTestCovers(6), "not our side whole");
+    table.VmTestApply();
+    TandemVmEqualInt(TandemVmTestTradeBag.Count(player, t"Items.VmPistol", 99u), 1, "the other pistol stays");
+    TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "given now (1 short)"), "one short, said");
+  }
+
+  // Two pistols of one record and seed: the one as the table says, whatever
+  // their order.
+  public static func TestOfTwoAlikeTheTablesOne() -> Void {
+    let table = TandemVmTestTradeUnique.Table();
+    let player = GetPlayer(GetGameInstance());
+    let items = GameInstance.GetTransactionSystem(GetGameInstance());
+    let plain = TandemVmTestTradeBag.Hold(player, t"Items.VmPistol", 71u, 1.0, TDBID.None());
+    let better = TandemVmTestTradeBag.Hold(player, t"Items.VmPistol", 71u, 4.0, TDBID.None());
+    TandemVmTestTradeBag.Say(6, t"Items.VmPistol", 71u, 1, 4.0, TDBID.None());
+    table.VmTestApply();
+    TandemVmAssert(items.HasItem(player, plain) && !items.HasItem(player, better), "the upgraded one, second in the bag");
+  }
+
+  // As one of them has the scope the table's had, and the other none.
+  public static func TestOfTwoAlikeTheOneWithItsParts() -> Void {
+    let table = TandemVmTestTradeUnique.Table();
+    let player = GetPlayer(GetGameInstance());
+    let items = GameInstance.GetTransactionSystem(GetGameInstance());
+    let bare = TandemVmTestTradeBag.Hold(player, t"Items.VmPistol", 71u, 4.0, TDBID.None());
+    let scoped = TandemVmTestTradeBag.Hold(player, t"Items.VmPistol", 71u, 4.0, t"Items.VmOldScope");
+    TandemVmTestTradeBag.Say(6, t"Items.VmPistol", 71u, 1, 4.0, t"Items.VmOldScope");
+    table.VmTestApply();
+    TandemVmAssert(items.HasItem(player, bare) && !items.HasItem(player, scoped), "the one with the scope");
+  }
+
+  // As like each other: the one our V does not wear.
+  public static func TestOfTwoTheSameTheOneNotWorn() -> Void {
+    let table = TandemVmTestTradeUnique.Table();
+    let player = GetPlayer(GetGameInstance());
+    let items = GameInstance.GetTransactionSystem(GetGameInstance());
+    let worn = TandemVmTestTradeBag.Hold(player, t"Items.VmPistol", 71u, 4.0, TDBID.None());
+    let spare = TandemVmTestTradeBag.Hold(player, t"Items.VmPistol", 71u, 4.0, TDBID.None());
+    let equipment = new VmEquipment();
+    ArrayPush(equipment.vmEquipped, worn);
+    TandemVmSet("system:EquipmentSystem", equipment);
+    TandemVmTestTradeBag.Say(6, t"Items.VmPistol", 71u, 1, 4.0, TDBID.None());
+    table.VmTestApply();
+    TandemVmAssert(items.HasItem(player, worn) && !items.HasItem(player, spare), "the one not worn");
+  }
+
+  // A pistol of a seed our V holds already (co-op gave both a copy) comes in
+  // under the next free one: two items to our V's record. Our own coming back
+  // keeps its seed.
+  public static func TestASecondOfOneSeedIsAnItemOfItsOwn() -> Void {
+    let table = TandemVmTestTradeUnique.Table();
+    let player = GetPlayer(GetGameInstance());
+    TandemVmTestTradeBag.Hold(player, t"Items.VmPistol", 71u, 1.0, TDBID.None());
+    TandemVmTestTradeBag.Hold(player, t"Items.VmPistol", 72u, 1.0, TDBID.None());
+    TandemVmTestTradeBag.Say(3, t"Items.VmPistol", 71u, 1, 0.0, TDBID.None());
+    TandemVmTestTradeBag.Say(5, t"Items.VmPistol", 71u, 1, 0.0, TDBID.None());
+    table.VmTestReceive(3);
+    TandemVmEqualInt(TandemVmTestTradeBag.Count(player, t"Items.VmPistol", 71u), 1, "ours as it was");
+    TandemVmEqualInt(TandemVmTestTradeBag.Count(player, t"Items.VmPistol", 72u), 1, "the other too");
+    TandemVmEqualInt(TandemVmTestTradeBag.Count(player, t"Items.VmPistol", 73u), 1, "theirs, under a seed of its own");
+    table.VmTestReceive(5);
+    TandemVmEqualInt(TandemVmTestTradeBag.Count(player, t"Items.VmPistol", 71u), 2, "what we held comes back as it was");
   }
 }

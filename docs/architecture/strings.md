@@ -212,8 +212,7 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
 | `Party-Down` | Down | À terre | PartyHud.reds |
-| `Party-Reviving` | Reviving {1} | Réanimation {1} | PartyHud.reds (the log) |
-| `Party-ReviveIn` | Reviving | Réanimation | PartyHud.reds (the seconds follow, larger) |
+| `Party-Reviving` | Reviving {1} s | Réanimation {1} s | PartyHud.reds |
 | `Party-Out` | Out | Hors combat | PartyHud.reds |
 | `Party-Scene` | In a scene | Dans une scène | PartyHud.reds |
 | `Party-Menu` | In a menu | Dans un menu | PartyHud.reds |
@@ -525,10 +524,8 @@ in either: `TandemText.Said`, above.
 | `Revive-KeepHolding` | Hold to revive | Maintenez pour réanimer | Revive.reds |
 | `Revive-RevivingYou` | {1} is reviving you | {1} vous réanime | Revive.reds |
 | `Revive-StayDown` | Stay down | Restez à terre | Revive.reds |
-| `Revive-UpIn` | Back up beside {1} in | Vous vous relevez près de {1} dans | Revive.reds (the seconds follow, larger) |
-| `Revive-UpInAny` | Back up beside a partner in | Vous vous relevez près d'un partenaire dans | Revive.reds |
-| `Revive-Seconds` | {1} s | {1} s | Revive.reds, PartyHud.reds |
-| `Revive-UpSooner` | A partner can revive you sooner | Un partenaire peut vous réanimer plus tôt | Revive.reds |
+| `Revive-UpIn` | You are down. Up beside {1} in {2} s | Vous êtes à terre. Debout près de {1} dans {2} s | Revive.reds |
+| `Revive-UpInAny` | You are down. Up beside a partner in {1} s | Vous êtes à terre. Debout près d'un partenaire dans {1} s | Revive.reds |
 | `Revive-Done` | Revived | Réanimation réussie | Revive.reds |
 
 ### Rides and the NCART
