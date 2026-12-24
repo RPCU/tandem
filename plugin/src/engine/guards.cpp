@@ -995,6 +995,15 @@ bool DisposeAllowed(void *entity, bool attachedOnly) {
   return !busy;
 }
 
+bool SceneDetaching(void *entity) {
+  if (!entity || !g_gateOn.load(std::memory_order_relaxed))
+    return false;
+  const auto *bytes = static_cast<const std::uint8_t *>(entity);
+  const auto *ref = *reinterpret_cast<const std::uint8_t *const *>(bytes + kEntitySceneRef);
+  const auto *scene = ref ? *reinterpret_cast<const std::uint8_t *const *>(ref) : nullptr;
+  return scene && *reinterpret_cast<const std::uint32_t *>(scene + kScenePhaseFlag) != 0;
+}
+
 bool DisposeGateOn() { return g_gateOn.load(std::memory_order_relaxed); }
 
 bool EntityDetached(void *entity) {

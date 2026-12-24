@@ -56,6 +56,30 @@ public abstract class VmStubsLeftovers {
     return true;
   }
 
+  // A character's body: deleted at once, as by a quiet scene, unless its
+  // scene is busy ("sceneBusy": it waits, "leaving" its id).
+  public static func TandemWheels_DeleteBody(entity: ref<Entity>) -> Bool {
+    if TandemVmGetInt("noGate") == 1 {
+      return false;
+    }
+    TandemVmSetInt("bodiesGated", TandemVmGetInt("bodiesGated") + 1);
+    if TandemVmGetInt("sceneBusy") == 1 {
+      TandemVmSetStr("leaving", EntityID.ToDebugStringDecimal(entity.GetEntityID()));
+      return true;
+    }
+    TandemVmSetInt("deleted", TandemVmGetInt("deleted") + 1);
+    return true;
+  }
+
+  public static func TandemWheels_BodyLeaving(id: EntityID) -> Bool {
+    let leaving = TandemVmGetStr("leaving");
+    return StrLen(leaving) > 0 && Equals(leaving, EntityID.ToDebugStringDecimal(id));
+  }
+
+  public static func TandemWheels_BodiesLeaving() -> Int32 {
+    return StrLen(TandemVmGetStr("leaving")) > 0 ? 1 : 0;
+  }
+
   public static func TandemWheels_TeleportPending(id: EntityID) -> Bool {
     return false;
   }
@@ -140,8 +164,8 @@ public class TandemVmTestLeftovers {
     TandemVmAssert(StrBeginsWith(TandemVmGetStr("fallback"), "car left behind: "), "as car left behind");
   }
 
-  // Every deletion of a vehicle of ours goes the gated way; anything else,
-  // or a vehicle with the gate off, is deleted at once as before.
+  // Every deletion of a vehicle or a character of ours goes the gated way;
+  // with the gate off, at once as before.
   public static func TestAVehicleIsDeletedTheGatedWay() -> Void {
     VmScene.Reset();
     VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
@@ -153,11 +177,33 @@ public class TandemVmTestLeftovers {
     TandemVmEqualInt(TandemVmGetInt("deleted"), 0, "not deleted from the tick");
     TandemEntities.Delete(npc.GetEntityID());
     TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 1, "an NPC is no vehicle");
-    TandemVmEqualInt(TandemVmGetInt("deleted"), 1, "deleted at once");
+    TandemVmEqualInt(TandemVmGetInt("bodiesGated"), 1, "the NPC handed over too");
+    TandemVmEqualInt(TandemVmGetInt("deleted"), 1, "its scene quiet: deleted");
     TandemVmAssert(TandemEntities.DeleteNow(car), "the plugin's call deletes it");
     TandemVmEqualInt(TandemVmGetInt("deleted"), 2, "through the dynamic entity system");
     TandemVmSetInt("noGate", 1);
     TandemEntities.Delete(car.GetEntityID());
     TandemVmEqualInt(TandemVmGetInt("deleted"), 3, "the gate off: at once, as before");
+    TandemEntities.Delete(npc.GetEntityID());
+    TandemVmEqualInt(TandemVmGetInt("deleted"), 4, "an NPC as well");
+  }
+
+  // Its scene busy, an NPC's body waits: asked for once however often, no NPC
+  // of our world to share meanwhile, faded when the plugin asks.
+  public static func TestABodyWaitingToGoIsNobodys() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmTandemSystem.Register();
+    let npc = VmScene.Npc(8806ul, t"Character.Test", new Vector4(0.0, -20.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    TandemVmAssert(!npcs.IsProxyEntity(npc.GetEntityID()), "an NPC like any other");
+    TandemVmSetInt("sceneBusy", 1);
+    TandemEntities.Delete(npc.GetEntityID());
+    TandemEntities.Delete(npc.GetEntityID());
+    TandemVmEqualInt(TandemVmGetInt("bodiesGated"), 1, "handed over once");
+    TandemVmEqualInt(TandemVmGetInt("deleted"), 0, "it waits");
+    TandemVmAssert(npcs.IsProxyEntity(npc.GetEntityID()), "ours still, on its way out");
+    TandemVmEqualInt(TandemEntities.AskFade(npc), 1, "faded while it waits");
+    TandemVmEqualInt(TandemEntities.AskFade(null), 0, "gone meanwhile: nothing");
   }
 }

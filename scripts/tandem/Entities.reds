@@ -13,7 +13,8 @@
 // Codeware's DeleteEntity disposes of the entity at once on its caller's
 // thread, and from a script tick beside the scene's detach phase the scene
 // detached it twice (the freeze of a car someone had just left, research
-// vehicles.md §13.6, §13.416).
+// vehicles.md §13.6, §13.416). A character's body goes the same way since
+// 2026-12-24 (DeleteBody): the same scene detaches it.
 
 public class TandemDeleting {
   public let id: EntityID;
@@ -53,7 +54,8 @@ public abstract class TandemEntities {
     if !entities.IsManaged(id) {
       return;
     }
-    // A vehicle: the gated way (it waits for a queued teleport of ours too).
+    // A vehicle or a character: the gated way (it waits for a queued teleport
+    // of ours too).
     if entities.IsSpawned(id) && TandemEntities.DeleteGated(id) {
       return;
     }
@@ -69,11 +71,40 @@ public abstract class TandemEntities {
     }
   }
 
-  // A spawned vehicle of ours handed to the plugin's gated deletion (false:
-  // not a vehicle, or not queued).
+  // A spawned vehicle or character of ours handed to the plugin's gated
+  // deletion (false: neither, or not queued). A character's brain is switched
+  // off as it is handed over: one that fires stops before it goes.
   public static func DeleteGated(id: EntityID) -> Bool {
-    let vehicle = GameInstance.GetDynamicEntitySystem().GetEntity(id) as VehicleObject;
-    return IsDefined(vehicle) && TandemWheels.DeleteVehicle(vehicle);
+    let body = GameInstance.GetDynamicEntitySystem().GetEntity(id);
+    let vehicle = body as VehicleObject;
+    if IsDefined(vehicle) {
+      return TandemWheels.DeleteVehicle(vehicle);
+    }
+    let npc = body as ScriptedPuppet;
+    if !IsDefined(npc) {
+      return false;
+    }
+    if TandemWheels.BodyLeaving(id) {
+      return true; // (asked twice: it goes once)
+    }
+    if !TandemWheels.DeleteBody(npc) {
+      return false;
+    }
+    if !npc.IsDead() {
+      TandemProxies.Pacify(npc);
+    }
+    return true;
+  }
+
+  // The plugin, a character's body its scene keeps for a moment: out of
+  // sight, its gun with it. Never shown again.
+  public static func AskFade(entity: ref<Entity>) -> Int32 {
+    let body = entity as GameObject;
+    if !IsDefined(body) {
+      return 0;
+    }
+    TandemVisibility.Fade(GetGameInstance(), body, false, 0.0);
+    return 1;
   }
 
   // A vehicle the gated deletion could not take with the gate on (256

@@ -872,6 +872,24 @@ and frame. Same message and wire form; the receiving side is unchanged.
   thread the three wraps run on, and whether native code sets a state past
   them (the missed line says).
 
+## Bodies taken away
+
+A character's body of ours (a proxy, a player's puppet, the death ledger's,
+one we took over; `TandemEntities.Delete`) is deleted on the game thread's
+frame once the dispose gate lets it, as our vehicles are (`traffic.md`,
+"Left over"; research `vehicles.md` §13.157, §13.416): its scene not
+detaching, no scene request pending on it, no teleport of ours queued. Until
+2026-12-24 the script tick deleted it at once, beside the scene's detach.
+Usually a frame later (sixteen a frame). Its brain goes off as it is asked
+for (`Pacify`: one that fires stops). `npcs::RemovalStep`: still there after
+0.25 s, faded out with its gun; after 2 s deleted all the same (`body deleted
+late`), 4 s if the scene is detaching just then: none is left standing. While
+it waits it is off our lists and no NPC to share
+(`TandemWheels.BodyLeaving`, in `IsProxyEntity`). The gate off, or 512
+waiting: at once, as before. The log counts them (`bodies: N of ours deleted
+so far, …`), at most every 10 s. It closes that hole; it is not shown to cure
+the crash of 2026-12-24 05:34 (research `re.md` §13.472). Not run in game.
+
 ## Open problems
 
 - **Suppressing guests' own world simulation** (crowds, traffic, encounters,
