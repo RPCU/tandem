@@ -90,7 +90,7 @@ public abstract class TandemProbeCommands {
       // (test) the session's dead as our game has them (Ledger.reds).
       TandemNative.Log(IsDefined(system.m_npcs) ? system.m_npcs.LedgerReport() : "ledger: no session");
     } else if StrBeginsWith(command, "ledger ") {
-      // (test, Ledger.reds) "ledger near" | "ledger goto".
+      // (test, Ledger.reds) "ledger near" | "ledger goto" | "ledger group [kill]".
       if IsDefined(system.m_npcs) {
         system.m_npcs.Ledger().Command(command, system.m_npcs);
       } else {

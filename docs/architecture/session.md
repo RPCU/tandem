@@ -122,7 +122,11 @@ away), and the ids of new ones come from the plugin's counter
 new car with the id of one still shared (traffic.md). Our NPCs and bodies
 still in the record go the same way (`Endpoint::OurWorldAnew`: those a
 partner inherited at our loading screen stay theirs; the others stood
-frozen on the other screens for good), and the new scripts' NPC ids come
+frozen on the other screens for good), the others' NPCs we show are told
+again whole, spawn first (left to the scripts' check they came back at full
+health, unseated: their owners say a health or a seat only when it
+changes), the others' NPCs our V held (grappled, carried) are let go of
+on their owners' games, and the new scripts' NPC ids come
 from the plugin's counter (`TandemRegions.NewNpcId`,
 `regions::NextNpcCounter`; counting from 1 again, a new NPC met an id the
 session still held: its spawn dropped as another game's, or shown on an
@@ -139,7 +143,9 @@ the partners' waypoints are shown again (`Comms::WorldAnew`), the bodies
 read and written by address are forgotten (`engine::ForgetPoseWorld`) and
 our crowd's hold is lifted (pass 3, 2026-12-14, read offline, not run).
 The bodies at rest the others told (`PushCorpsePose`) are forgotten
-there too. A loaded V of the other body (`Runtime::Start`'s `body`) starts
+there too. What our V was busy with, its slow motion, its weapons in a
+vehicle and its pause menu: the new scripts say none of it is on as they
+start (`tests/scripts/LoadedAnew.reds`), for they say only a change after. A loaded V of the other body (`Runtime::Start`'s `body`) starts
 the session again instead: no message says a body inside a session (our
 `Hello`, the host's roster), so the others would build our puppet on the
 old one; the net thread stops (a guest's `Bye`, then a join with the new

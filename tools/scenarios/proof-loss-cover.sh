@@ -47,7 +47,7 @@ note "the partner's puppet: ${teleports:-?} teleport(s), poses ${p1:-?} -> ${p2:
 [ "$teleports" -le 2 ] || fail "the partner's puppet jumped $teleports times (smoothing lost)"
 # A reliable word, sent while the link drops datagrams: it arrives (the
 # partner unlinks from us and asks again: pair-phone-call's request).
-host_name=$(remote "cd '$pdir'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1); grep -a 'Session-JoinedOf' \"\$f\" | tail -1" | sed -E "s/.*Joined (.*)'s session.*/\1/")
+host_name=$(run_lines partner | grep -a 'Session-JoinedOf' | tail -1 | sed -E "s/.*Joined (.*)'s session.*/\1/")
 [ -n "$host_name" ] || fail "the partner never said whose session it joined"
 mark
 pcmd comms unlink "$host_name"

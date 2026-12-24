@@ -92,6 +92,7 @@ Body Tracker::Feed(const Sample &sample) {
   const bool jump = m_last && !sample.mounted && !m_last->mounted &&
                     Distance(sample.position, m_last->position) > kJumpMetres;
   const Kept here{sample.timeUs, sample.position, sample.orientation, sample.settled};
+  out.unsaidJump = jump && !m_arrivingAtUs;
 
   if (!m_moved) {
     const bool begins = elsewhere && m_place == proto::Place::City;

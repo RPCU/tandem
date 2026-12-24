@@ -1,6 +1,7 @@
 #include "tandem/revive.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 
 namespace tandem::revive {
@@ -99,6 +100,13 @@ bool AloneDies(bool lost, float now, float since) { return now - since >= AloneF
 
 bool GivesUp(std::int32_t life, bool reviving, float now, float since) {
   return life == kDown && !reviving && now - since >= kDownFor;
+}
+
+std::int32_t DownLeft(std::int32_t life, bool reviving, std::int32_t upOthers, float now,
+                      float since) {
+  if (life != kDown || reviving || upOthers <= 0)
+    return -1;
+  return static_cast<std::int32_t>(std::ceil(std::clamp(kDownFor - (now - since), 0.f, kDownFor)));
 }
 
 bool BackAfterLoss(bool back, std::int32_t hostLife, float hostW) {

@@ -42,12 +42,16 @@ struct CommsEvent {
     HideEffect = 10,
     // `player` did not take our link request (type: proto::kLinkDecline*).
     LinkDeclined = 11,
+    // A mark of `player` (`id`) answered by another's ping of the same thing
+    // (before: that player, 0 nobody any more; comms::Board).
+    Answer = 12,
   };
   Kind kind{};
   proto::PlayerId player{};
-  std::uint32_t id{};    // marks: the sender's id
-  std::int32_t type{};   // MarkKind, TagReason, LinkState, WaypointKind
-  std::int32_t before{}; // Link: the state before
+  std::uint32_t id{};  // marks: the sender's id
+  std::int32_t type{}; // MarkKind, TagReason, LinkState, WaypointKind
+  // Link: the state before; Answer: who; ShowMark: 1 with no sound
+  std::int32_t before{};
   proto::TargetRef target;
   proto::Vec3 position;
   float seconds{}; // marks: how long; tags: a reveal's length (0: until off); hacks: left

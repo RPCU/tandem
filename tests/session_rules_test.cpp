@@ -115,3 +115,22 @@ TEST_CASE(
   // Never said: its end is no news.
   CHECK(StillNews(3.f, 0.f) == 0);
 }
+
+TEST_CASE("our own net thread's stall: nobody is said silent until it has run again a while") {
+  sessionrules::OwnStall stall;
+  std::uint64_t now = 1'000'000;
+  CHECK_FALSE(stall.Judges(now)); // the session's first moments
+  const auto run = [&](std::uint64_t us) {
+    bool judges = false;
+    for (std::uint64_t t = 0; t < us; t += 20'000)
+      judges = stall.Judges(now += 20'000);
+    return judges;
+  };
+  CHECK_FALSE(run(1'400'000));
+  CHECK(run(200'000));
+  // 3 s with no pass (asleep, starved), then the moment again.
+  CHECK_FALSE(stall.Judges(now += 3'000'000));
+  CHECK_FALSE(run(1'400'000));
+  CHECK(run(200'000));
+  CHECK_FALSE(stall.Judges(now - 500'000)); // a clock gone back
+}

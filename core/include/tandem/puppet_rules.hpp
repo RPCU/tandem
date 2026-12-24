@@ -37,6 +37,23 @@ bool StandsIn(std::string_view record);
 // never flew).
 enum class Arm : std::uint8_t { Keep = 0, Rearm = 1, Check = 2 };
 Arm ArmStep(bool dressed, bool heldChanged, float armCheckAt, float now, bool handBusy);
+// Its arms (players.md, "Arm cyberware"). Holstered: the arms group of its
+// player's look is the one of the arm cyberware it wears, the appearance
+// name of that cyberware's holstered item (Items.MantisBlades' is
+// "holstered_mantis"), as the game's own third-person V shows it; any other
+// name (none worn, a mod's) is the plain arms, "holstered_default".
+std::string_view ArmsGroup(std::string_view holstered);
+// Drawn: the cyberware's weapon item in its hand brings arms and hands of its
+// own, so the body's own arms (its look's components named "a0_…",
+// "right_arm", "left_arm" and the nails) are hidden while it is there, as photo mode takes V's
+// holstered arms off once the cyberware's arms show (PhotoModePlayerEntityComponent
+// ReevaluateArmsVisibility). Hidden when `hide` (an arm cyberware drawn and
+// in its hand) and not yet, and looked at again when due (each second,
+// TandemArms.Drive) while hidden (parts its look puts on later, a body built again); shown again
+// once `hide` is over.
+bool ArmsPart(std::string_view component);
+enum class Arms : std::uint8_t { Keep = 0, Hide = 1, Show = 2 };
+Arms ArmsStep(bool hide, bool hidden, float armsCheckAt, float now);
 // Its seat: changed (once dressed), then tried until it sits, checked while
 // seated when due.
 bool Reseats(bool dressed, bool seatChanged);
@@ -70,6 +87,16 @@ bool ControllerDue(bool mirror, bool controlled, bool wants, bool seatMoving);
 bool KeepsBody(bool mirror, bool controlled, bool mounted, bool inWorkspot, bool busy);
 // Faded in once its arrival's jump is done.
 bool ArrivalDue(float arrivalAt, float now);
+// A puppet seated from afar (its player respawned into a partner's car, took
+// a scene ride's seat) waits hidden for a pose of the seat: that player's
+// game stands in a loading screen and says none, and the last one it said, a
+// standing V, stuck through the car's roof (gunprobe 75, 2026-12-23, 6 s).
+// `posed`, `seatPosed`: the newest pose's time now and when it was seated (0:
+// none ever: not waited for); `since`: seconds in the seat. A pose sampled
+// before the seat may land a moment after it (kSeatPoseUs).
+inline constexpr std::uint64_t kSeatPoseUs = 300'000;
+inline constexpr float kSeatPoseWait = 20.f;
+bool SeatPoseLate(std::uint64_t posed, std::uint64_t seatPosed, float since);
 // Its collider against our V (players.md, "Two Vs on one spot"). Each game
 // moves its copy of the other V to where that V was a few frames ago, so
 // two Vs that touch each see the other's copy a step behind them, walking

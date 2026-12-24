@@ -4,6 +4,8 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+
 using namespace tandem;
 using landing::Act;
 
@@ -446,4 +448,128 @@ TEST_CASE("a cabin that leaves as our V lands beside a partner in it: the spot r
   CHECK(Ride(guard, riding, -2.6f, now, 10.f, kInLift, &with, -2.6f) == Act::Stood);
   CHECK_FALSE(guard.Active());
   CHECK(guard.Holds() == 1);
+}
+
+namespace {
+// One teleport onto a spot whose floor (at the spot's level) streams in
+// `arrival` ticks after it, at `fps`: our V falls (9.81 m/s²) and is put
+// back by the guard, each put-back landing a few ticks later (read where it
+// was until then); a floor that comes lands a V above it, and lifts one
+// under it by up to `lift` metres (the engine's push out of an overlap).
+// Whether our V ended under the floor, falling, with the guard over and no
+// landing lost said: nobody watching it.
+bool LostUnderFloor(int fps, int arrival, float lift) {
+  landing::Guard guard;
+  const float dt = 1.f / static_cast<float>(fps);
+  const int lag = std::max(1, fps / 15);
+  float now = 100.f, z = 0.f, vz = 0.f;
+  int putBackAt = -1;
+  bool standing = false, saidLost = false;
+  guard.Start({0.f, 0.f, 0.f}, true, nullptr, now);
+  for (int tick = 0; tick < arrival + 10 * fps; ++tick) {
+    now += dt;
+    const bool floor = tick >= arrival;
+    if (tick == arrival && z < 0.f && z >= -lift) {
+      z = vz = 0.f;
+      standing = true;
+    }
+    if (putBackAt >= 0 && tick >= putBackAt) {
+      z = vz = 0.f;
+      putBackAt = -1;
+      standing = floor;
+    }
+    if (!standing) {
+      const float was = z;
+      vz -= 9.81f * dt;
+      z += vz * dt;
+      if (floor && was >= 0.f && z < 0.f) {
+        z = vz = 0.f;
+        standing = true;
+      }
+    }
+    const float below = !guard.WantsGround() ? landing::kNotTraced
+                        : floor              ? 0.f
+                                             : landing::kNoGround;
+    const auto act =
+        guard.Step({0.f, 0.f, z}, nullptr, true, now, standing ? kStanding : kFalling, below);
+    if ((act == Act::Hold || act == Act::Back) && putBackAt < 0)
+      putBackAt = tick + lag;
+    saidLost = saidLost || act == Act::Lost;
+  }
+  return !standing && z < -1.f && !saidLost;
+}
+} // namespace
+
+// The C++ review of 2026-12-23: the floor found while our V had fallen 0.1
+// to 2.5 m under the spot ended the guard (`drop > kDropMetres` alone put
+// back), and our V fell on under the floor, nobody watching: at 30 fps, 14
+// to 155 of 201 arrival moments, by how far the engine lifts a V that
+// overlaps a floor. Under the ground found, falling: put back.
+TEST_CASE("a floor that streams in at any moment of a fall and put-back loses no V") {
+  for (const int fps : {20, 30, 60, 120}) {
+    for (const float lift : {0.f, 0.02f, 0.05f, 0.5f, 1.f}) {
+      int lost = 0;
+      for (int arrival = 0; arrival <= 200; ++arrival)
+        lost += LostUnderFloor(fps, arrival, lift) ? 1 : 0;
+      INFO("fps ", fps, ", lift ", lift);
+      CHECK(lost == 0);
+    }
+  }
+}
+
+// CI 2026-12-24: a floor found with our V falling less than kUnderMetres
+// under it ended the guard as if landed; one the engine does not lift fell
+// on through it, nobody watching (15 to 44 of 201 at 20 to 120 fps).
+TEST_CASE("found with our V falling just under the floor: traced again, then put back") {
+  landing::Guard guard;
+  const proto::Vec3 spot{0.f, 0.f, 50.f};
+  float now = 0.f;
+  guard.Start(spot, true, nullptr, now);
+  CHECK(guard.Step({0.f, 0.f, 49.97f}, nullptr, true, now += 0.03f, kFalling, 0.f) == Act::None);
+  CHECK(guard.Active());
+  CHECK(guard.WantsGround());
+  CHECK(guard.Step({0.f, 0.f, 49.94f}, nullptr, true, now += 0.03f, kFalling, 0.f) == Act::None);
+  CHECK(guard.Step({0.f, 0.f, 49.89f}, nullptr, true, now += 0.03f, kFalling, 0.f) == Act::Back);
+  CHECK(guard.Backs() == 1);
+  // Caught by the floor instead: standing on it, over.
+  landing::Guard caught;
+  caught.Start(spot, true, nullptr, now);
+  CHECK(caught.Step({0.f, 0.f, 49.97f}, nullptr, true, now += 0.03f, kFalling, 0.f) == Act::None);
+  CHECK(caught.Step({0.f, 0.f, 49.97f}, nullptr, true, now += 0.03f, kStanding, 0.f) == Act::None);
+  CHECK_FALSE(caught.Active());
+  // Held in the air just under ground found 2 m down, for ever: the wait
+  // still ends it, no put-back.
+  landing::Guard hover;
+  hover.Start(spot, true, nullptr, now);
+  int ticks = 0;
+  while (hover.Active() && ticks < 10000) {
+    CHECK(hover.Step({0.f, 0.f, 47.95f}, nullptr, true, now += 0.1f, kFalling, 2.f) == Act::None);
+    ++ticks;
+  }
+  CHECK_FALSE(hover.Active());
+  CHECK(ticks <= static_cast<int>((landing::kWaitSeconds + landing::kSpareSeconds) / 0.1f) + 2);
+}
+
+TEST_CASE(
+    "found under the spot's floor while falling in the last 2.5 m: put back, over once above it") {
+  landing::Guard guard;
+  const proto::Vec3 spot{0.f, 0.f, 50.f};
+  float now = 0.f;
+  guard.Start(spot, true, nullptr, now);
+  CHECK(guard.Step({0.f, 0.f, 49.5f}, nullptr, true, now += 0.03f, kFalling, landing::kNoGround) ==
+        Act::None);
+  // The floor came at the spot's level, our V 1.5 m under it.
+  CHECK(guard.Step({0.f, 0.f, 48.5f}, nullptr, true, now += 0.03f, kFalling, 0.f) == Act::Back);
+  // Still read under it (the put-back lands later): not over.
+  CHECK(guard.Step({0.f, 0.f, 48.f}, nullptr, true, now += 0.03f, kFalling) == Act::None);
+  CHECK(guard.Active());
+  // On it: over.
+  CHECK(guard.Step(spot, nullptr, true, now += 0.03f, kStanding) == Act::Stood);
+  CHECK_FALSE(guard.Active());
+  // A floor found 2 m under the spot, our V 1.5 m under the spot: above it,
+  // its own fall to it, never put back.
+  landing::Guard above;
+  above.Start(spot, true, nullptr, now);
+  CHECK(above.Step({0.f, 0.f, 48.5f}, nullptr, true, now += 0.03f, kFalling, 2.f) == Act::None);
+  CHECK_FALSE(above.Active());
 }

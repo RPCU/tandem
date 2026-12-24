@@ -175,6 +175,19 @@ loss costs its own sessions a short hold (below), nobody else's.
     a relay mid-session for 2.5 times the session's timeout, with the
     session's and the link's waits shortened (`kFast`, `kFastRelay`:
     timeout 1 s, hold 8 s; the game's are 5 s and 20 s).
+- **A replica that stays down**: after its hold (20 s) the host registers
+  its same secret on another (the entrance, or `relay`'s next) and binds its
+  host ID there. A guest that left asks the replica that held the session,
+  by the secret; once two tries in a row there went unanswered, its tries
+  (one per 5 s) take turns: the secret at a configured relay (each in turn;
+  the entrance answers for the replica behind it), the host by its ID, the
+  first replica again (`net::Rejoin`; until 0.4.1 it asked that replica
+  alone, for ever). A "no session" is final only from the replica that held
+  it. Nothing changes in the relay: each try is one registration or one ID
+  lookup, under their limits. Left: with three replicas or more, the ID's
+  owner the one down and the entrance's guess wrong, a guest waits a few
+  rounds more. Test: "the replica that held the session stays down"; not
+  run in game.
 - **Before** (until 2026-11-19): one replica, a Deployment with
   `Recreate` (two would have split a session), every answer at most 21
   bytes, and a restart ended every session (the games registered again and

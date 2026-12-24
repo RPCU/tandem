@@ -48,10 +48,16 @@ public abstract class TandemPuppetDriving {
     } else if arm == 2 {
       system.CheckArmed(puppet);
     }
+    // Its own arms against an arm cyberware drawn in its hand (Arms.reds).
+    if puppet.dressed {
+      TandemArms.Drive(system, puppet, entities.GetEntity(puppet.id) as GameObject);
+    }
   }
 
   // Its seat (changed, tried, checked) and its car's copy (DrivePuppets).
   public static func DriveSeat(system: ref<TandemSystem>, puppet: ref<TandemPuppet>) -> Void {
+    // First: the tick its exit ends still counts as at the wheel.
+    TandemSeats.HoldWheel(system, puppet);
     // A move of the engine's (into or out of its seat) whose time is up.
     if puppet.seatMoveUntil > 0.0 && system.Now() >= puppet.seatMoveUntil {
       TandemSeats.EndMove(system, puppet, false);
@@ -97,6 +103,7 @@ public abstract class TandemPuppetDriving {
       TandemVisibility.Show(system.GetGameInstance(), puppet.player, n"arrival", TandemPuppetDriving.ArrivalFade());
       TandemNative.Log(s"player \(puppet.player): arrived, faded in");
     }
+    TandemSeats.LatePose(system, puppet);
   }
 
   // Our movement controller on its body, the engine's offer taken

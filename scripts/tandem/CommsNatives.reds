@@ -3,7 +3,8 @@
 
 // One change to make on screen (kind 1 show a ping, 2 hide it, 3 outline a
 // linked player's tag or reveal, 4 stop, 5 our link with `player` changed,
-// 6 `player`'s waypoint).
+// 6 `player`'s waypoint, 12 `player`'s ping `id` answered by player
+// `before`: they pinged the same thing; 0 nobody any more).
 public native struct TandemCommsEvent {
   native let kind: Int32;
   native let player: Uint32;
@@ -12,7 +13,7 @@ public native struct TandemCommsEvent {
   // pings: 1 spot, 2 enemy, 3 device, 4 loot, 5 vehicle, 6 danger, 7 team
   // target; tags: 0
   // scan, 1 reveal; links: 0 none, 1 we asked, 2 they ask, 3 linked (before:
-  // the state it was); waypoints: 0 none, 1 a map pin, 2 a tracked point
+  // the state it was; a ping shown, 1: with no sound); waypoints: 0 none, 1 a map pin, 2 a tracked point
   native let type: Int32;
   native let before: Int32;
   // 0 none, 1 a shared NPC, 2 a placed entity, 3 a player, 4 a shared
@@ -71,9 +72,9 @@ public native class TandemCommsNative extends IScriptable {
   public static native func SetWaypoint(kind: Int32, position: Vector4)
   public static native func Report() -> String
   // A partner's own journal contact for the phone's call UI (Holocall.reds):
-  // id tandem_partner_PLAYER, their name, the unknown avatar; null when the
+  // id tandem_partner_PLAYER, their name, the picture `avatar`; null when the
   // game's contact class is not as measured. Renamed when their name changes.
-  public static native func PartnerContact(player: Uint32, name: String) -> ref<JournalContact>
+  public static native func PartnerContact(player: Uint32, name: String, avatar: TweakDBID) -> ref<JournalContact>
   public static native func RenameContact(contact: ref<JournalContact>, name: String)
 }
 
@@ -88,9 +89,16 @@ public native class TandemCommsRules extends IScriptable {
   public static native func CallWhat(state: Int32) -> String
   // 1 Phone-Cancelled, 2 Comms-LinkSent, 0 nothing.
   public static native func CallNotice(done: Bool, state: Int32, setting: Int32) -> Int32
+  // The ping key on a partner's V or car: 0 ping there (linked), 1 call
+  // them (ask, or accept), 2 links are off, 3 our call still rings.
+  public static native func PressOnPartner(setting: Int32, state: Int32, ringing: Bool) -> Int32
   // 0 nothing, 1 gone, 2 linked, 3 broken, 4 their new request, 5 ours sent.
   public static native func NewsOf(inSession: Bool, now: Int32, before: Int32, setting: Int32) -> Int32
   public static native func CallEnds(now: Int32, before: Int32, justCalled: Bool) -> Bool
+  // The ping key's hint, once: 0 as it is, 1 show it, 2 take it off, 3 off
+  // and seen for good.
+  public static native func TipStep(owed: Bool, shown: Bool, calm: Bool, pressed: Bool, now: Float, since: Float) -> Int32
+  public static native func TipReach() -> Float
   // The call view's time is up (Holocall.reds modes 2 calling, 3 on the
   // call, `choices` its choices up, 4 not taken).
   public static native func CallLapsed(mode: Int32, now: Float, since: Float, choices: Bool) -> Bool

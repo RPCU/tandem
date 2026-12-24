@@ -78,8 +78,15 @@ public abstract class VmStubsCombat {
   }
 
   // A float constant of TweakDB: its default (the scene's stats are 0, so
-  // the one-shot cap, a share of the max health, is none).
+  // the one-shot cap, a share of the max health, is none). Of the package
+  // "Vm" (Shots.reds' target): its two cover multipliers.
   public static func TweakDBInterface_GetFloat(path: TweakDBID, defaultValue: Float) -> Float {
+    if path == TDBID.Create("Vm.coverVsSmartWeaponsMultiplier") {
+      return 0.5;
+    }
+    if path == TDBID.Create("Vm.coverVsNormalWeaponsMultiplier") {
+      return 0.25;
+    }
     return defaultValue;
   }
 

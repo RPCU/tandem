@@ -32,6 +32,10 @@
 #                  sweep's order, with a 7th column, the game. Those that
 #                  need the Steam game (needs_main, below) stay on it.
 #                  regression: 2 (ours and the partner) unless 1 is given
+#   --risk         the order that finds failures soonest instead of the one
+#                  below: two games first, then by past failures per minute,
+#                  still grouped by role; those that never fail come last
+#                  (tools/sweep-order.py, from every worktree's results)
 #   --weights FILE a results.txt whose seconds balance the slices (default:
 #                  one per scenario)
 #
@@ -81,7 +85,7 @@ remote() { ssh "${ssh_mux[@]}" "$host" "$@"; }
 instance='' dir='' cache='' pids_fn=''
 
 out='' limit=${SWEEP_TIMEOUT:-900} by_hand='' list='' rerun='' names=() instances='' weights=''
-regression='' no_skip='' full=''
+regression='' no_skip='' full='' risk=''
 passes=${TANDEM_PASSES:-$HOME/.cache/tandem/passes.txt}
 while [ $# -gt 0 ]; do
   case $1 in
@@ -91,11 +95,12 @@ while [ $# -gt 0 ]; do
   --timeout) limit=${2:?--timeout SECONDS} && shift ;;
   --by-hand) by_hand=1 ;;
   --list) list=1 ;;
+  --risk) risk=1 ;;
   --rerun-failed) rerun=${2:?--rerun-failed FILE} && shift ;;
   --instances) instances=${2:?--instances N} && shift ;;
   --weights) weights=${2:?--weights FILE} && shift ;;
   -h | --help)
-    sed -n '2,59p' "$0"
+    sed -n '2,63p' "$0"
     exit 0
     ;;
   -*)
@@ -284,7 +289,11 @@ for name in "${names[@]}"; do
 done
 [ -n "$regression" ] || [ -n "$list" ] || load_prints "${names[@]}"
 instances=${instances:-1}
-mapfile -t ordered < <(order "${names[@]}")
+mapfile -t ordered < <(order "${names[@]}" | if [ -n "$risk" ]; then python3 tools/sweep-order.py ${list:+--why}; else cat; fi)
+[ ${#ordered[@]} = "${#names[@]}" ] || {
+  echo "sweep: ${#ordered[@]} of ${#names[@]} scenarios in the order" >&2
+  exit 2
+}
 # Regression on two games: the mock ones in slices side by side, the pairs
 # after them, on both.
 pairs=()
@@ -461,6 +470,12 @@ classify() {
   *'is not running this build'*) echo launch && return ;;
   *"pilot's routine"*) echo pilot && return ;;
   esac
+  # Before its test (tools/scenario.sh: a staging helper, or `staged` not
+  # reached): nothing is known of what it tests.
+  if grep -q '^  STAGING FAILED ' "$log"; then
+    echo staging
+    return
+  fi
   if [ -n "$ev" ] && grep -qE ': no [^:]* within [0-9]+ m$|: nothing there$|: no ground near|nobody in a workspot within' "$ev/game.log" 2>/dev/null; then
     echo location
     return
@@ -489,7 +504,7 @@ classify() {
 # RESULTS. TAG: empty alone; beside other games, the game's name and a space
 # (in its progress lines), and results get a 7th column, the game.
 sweep_slice() {
-  local results=$1 tag=$2 entry name i=0 total log start rc seconds ev state class line where extra=''
+  local results=$1 tag=$2 first='' entry name i=0 total log start rc seconds ev state class line where extra=''
   shift 2
   total=$#
   : >"$results"
@@ -511,11 +526,27 @@ sweep_slice() {
     # mock players too.
     # (No terminal: a background process group reading it would stop.)
     timeout -k 15 "$limit" "$scenario" "$name" </dev/null >"$log" 2>&1 || rc=$?
+    first=''
+    # A staging that failed says nothing of the test: once more, from a new
+    # reset, the first try's output kept (NAME.staging.log) and named in the
+    # result. A second one is the result (SWEEP_STAGING_TRIES=1: no second).
+    if [ "$rc" != 0 ] && [ "${SWEEP_STAGING_TRIES:-2}" -gt 1 ] && [ "$rc" != 124 ] &&
+      grep -q '^  STAGING FAILED ' "$log" && [[ $(health) == ok* ]]; then
+      cp "$log" "$out/$name.staging.log"
+      printf '[%s%d/%d] %-28s staging failed, once more: %s\n' "$tag" "$i" "$total" "$name" \
+        "$(grep -m1 '^  FAIL: ' "$log" | cut -c9-128)"
+      first="staging failed first: $(grep -m1 '^  FAIL: ' "$log" | cut -c9- | tr '\t' ' ' | cut -c1-200)"
+      rc=0
+      timeout -k 15 "$limit" "$scenario" "$name" </dev/null >"$log" 2>&1 || rc=$?
+    fi
     seconds=$((SECONDS - start))
     if [ "$rc" = 0 ]; then
-      printf '%s\tPASS\t%s\tpass\t\t%s\n' "$name" "$seconds" "$extra" >>"$results"
-      mkdir -p "$(dirname "$passes")"
-      printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$(fingerprint "$name")" "$(date +%F)" "$instance" "$core_print" >>"$passes"
+      printf '%s\tPASS\t%s\tpass\t%s\t%s\n' "$name" "$seconds" "$first" "$extra" >>"$results"
+      # (After a staging made again: a pass, but none a later sweep may skip on.)
+      if [ -z "$first" ]; then
+        mkdir -p "$(dirname "$passes")"
+        printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$(fingerprint "$name")" "$(date +%F)" "$instance" "$core_print" >>"$passes"
+      fi
       printf '[%s%d/%d] %-28s PASS %4d s\n' "$tag" "$i" "$total" "$name" "$seconds"
       continue
     fi
@@ -553,6 +584,7 @@ sweep_slice() {
     fi
     line=$(grep -m1 -E '^  (FAIL|ABORT): ' "$log" | sed 's/^  //' | tr '\t' ' ' | cut -c1-300 || true)
     [ -n "$line" ] || line="exit $rc$([ "$rc" = 124 ] && echo ", stopped after $limit s")"
+    [ -z "$first" ] || line="$line ($first)"
     printf '%s\tFAIL\t%s\t%s\t%s\t%s%s\n' "$name" "$seconds" "$class" "$line" "${ev:--}" "$extra" >>"$results"
     printf '[%s%d/%d] %-28s FAIL %4d s  %-10s %s\n' "$tag" "$i" "$total" "$name" "$seconds" "$class" "${line:0:120}"
     [ "$class" != abort ] || {
@@ -713,7 +745,13 @@ ran=$(wc -l <"$results")
 starts=$(cat "$out"/*.log 2>/dev/null | grep -c '^  launched' || true)
 repairs=$(cat "$out"/*.log 2>/dev/null | grep -c '^  harness: ' || true)
 echo "== $passed/$ran passed in $(((SECONDS - began) / 60)) min, $starts game starts, $repairs harness repairs: $results"
+# The one number (testing.md, "Where the minutes go"): the tests' own seconds
+# over the machine's (two games at once count both, so over 100 % can be).
+cat "$out"/*.log 2>/dev/null | awk -v wall="$((SECONDS - began))" '/^  time: / { for (i = 2; i < NF; i++) { v = $(i + 1); sub(/,/, "", v); if ($i ~ /^(before|reset|start|join|staging|test|end)$/) t[$i] += v } }
+  END { if (wall > 0 && length(t)) printf "== tested: %d min of %d (%d %%); before %d, reset %d, start %d, join %d, staging %d, end %d min\n", t["test"] / 60, wall / 60, t["test"] * 100 / wall, t["before"] / 60, t["reset"] / 60, t["start"] / 60, t["join"] / 60, t["staging"] / 60, t["end"] / 60 }'
 awk -F'\t' '$2 == "FAIL" { n[$4]++; s[$4] = s[$4] " " $1 } END { for (c in n) printf "%-11s %3d %s\n", c, n[c], s[c] }' "$results" | sort -k2,2nr
+# Stagings that failed once, whatever came of the second try.
+awk -F'\t' '$5 ~ /staging failed first: / { n++; s = s "\n  " $1 ", then " $2 ": " substr($5, index($5, "staging failed first: ") + 22, 120) } END { if (n) print "== " n " staged again:" s }' "$results"
 # A regression run that skipped nothing and ran every one: the weekly full run.
 if [ -n "$regression" ] && [ -n "$full" ] && [ "$ran" = "${#names[@]}" ]; then
   printf '@full\t-\t%s\t%s\n' "$(date +%F)" "$passed/$ran" >>"$passes"

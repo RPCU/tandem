@@ -91,11 +91,11 @@ health bar would be right without it (`NpcHealth` and
 from its own scaled pool).
 
 **The host's rule.** `tandem.ini` `enemy_scaling = on|off` (on by default)
-and `enemy_scaling_health = 0.6` (advanced: ini only, 0 to 2.5), the host's
+and `enemy_scaling_health = 0.6` (0 to 2.5; the settings page's Enemy health, `coop-menu.md`), the host's
 for the whole session: `Rules` carries them (`kRuleEnemyScaling`,
 `enemyHealth` in whole percent; added before `Rules` was released, so no
 protocol bump), kept for late joiners and in the world digest. The settings
-page has it as a host setting (`Settings-EnemyScaling`), changed at once (the
+page has both as a host setting (Enemy health, x1.0 when off), changed at once (the
 host sends `Rules` again; every owner puts the modifiers on or off within a
 second); a guest's page shows the host's.
 
@@ -432,7 +432,11 @@ paid as the game pays its own`), every other its assist (`Npcs.reds`
   proxy gets while it is assembled (its record watched at `Entity/Extract`
   before each body of ours is spawned: `SpawnProxy`, and `Rebody`, whose
   new body starts out of any workspot; a hand-over's body of the game's own
-  has none, and stands until it is rebodied, pair-world 2026-12-05): the host's resource is written into
+  has none, and stands until it is rebodied, pair-world 2026-12-05; one
+  already seated in the game's own workspot stays in it as the game plays
+  it, never jumped to its owner's entry, which took it out within a tick,
+  ride 27 2026-12-23; one the game lets go follows its owner, no fallback,
+  `TandemSpot.own`, `pair-seated-handover`): the host's resource is written into
   it (by RTTI name), it is placed where the proxy stands, the proxy is put
   in it (`PlayNpcInWorkspot`) and jumped to the host's entry; meanwhile
   the controller keeps still (`HoldPuppet`). It goes in only once the

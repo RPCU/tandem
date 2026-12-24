@@ -103,6 +103,61 @@ TEST_CASE("the hips are read in Root's frame") {
   CHECK(pose::Angle(p.local[pose::kHips], {}) < 1e-4f);
 }
 
+TEST_CASE("a V aiming from a seat: its own arms, the gun pointing where V's points") {
+  std::mt19937 rng(23);
+  for (int round = 0; round < 20; ++round) {
+    const auto shadow = RandomModel(rng); // the arms resting on the door
+    const auto view = RandomModel(rng);   // V's own arms, holding and aiming the gun
+    auto model = shadow;
+    pose::AimArms(model, view, 1.f);
+    const auto back =
+        pose::ToModel(*pose::Unpack(pose::Pack(pose::FromModel(model, {0, 0, 0.35f}, 0.95f))));
+    for (std::size_t bone = 0; bone < kBones; ++bone) {
+      if (!pose::IsSent(bone))
+        continue;
+      // An aiming arm keeps V's own direction in model space (the gun's
+      // bone too); every other bone, the shadow's.
+      CHECK(pose::Angle(back[bone], pose::IsAimingArm(bone) ? view[bone] : shadow[bone]) < 0.003f);
+    }
+    auto none = shadow;
+    pose::AimArms(none, view, 0.f);
+    CHECK(none == shadow);
+    auto half = shadow;
+    pose::AimArms(half, view, 0.5f);
+    const auto gun = static_cast<std::size_t>(pose::BoneIndex("WeaponRight"));
+    CHECK(pose::Angle(half[gun], view[gun]) ==
+          doctest::Approx(pose::Angle(shadow[gun], view[gun]) / 2.f).epsilon(0.01));
+  }
+  for (const auto *name :
+       {"LeftShoulder", "RightArm", "LeftForeArm", "RightHand", "WeaponRight", "WeaponLeft"})
+    CHECK(pose::IsAimingArm(static_cast<std::size_t>(pose::BoneIndex(name))));
+  for (const auto *name : {"Hips", "Spine3", "Neck", "Head", "LeftUpLeg"})
+    CHECK_FALSE(pose::IsAimingArm(static_cast<std::size_t>(pose::BoneIndex(name))));
+  CHECK(pose::AimsByHand(proto::SeatCombat::Passenger));
+  CHECK(pose::AimsByHand(proto::SeatCombat::Driver));
+  CHECK_FALSE(pose::AimsByHand(proto::SeatCombat::None));
+  CHECK_FALSE(pose::AimsByHand(proto::SeatCombat::Mounted));
+  CHECK_FALSE(pose::AimsByHand(proto::SeatCombat::Gunner));
+}
+
+TEST_CASE("the aiming arms blend in and out across 0.2 s") {
+  CHECK(pose::AimWeight(0.f, true, 0.1f) == doctest::Approx(0.5f));
+  CHECK(pose::AimWeight(0.5f, true, 0.2f) == 1.f);
+  CHECK(pose::AimWeight(1.f, false, 0.05f) == doctest::Approx(0.75f));
+  CHECK(pose::AimWeight(0.1f, false, 1.f) == 0.f);
+  CHECK(pose::AimWeight(0.3f, true, 0.f) == doctest::Approx(0.3f));
+}
+
+TEST_CASE("a weapon bone's rest grip is its offset in its hand's frame") {
+  // The hand turned a quarter around Z (X to Y): a bone 0.1 m along world Y
+  // from it sits 0.1 m along the hand's own X.
+  const auto off =
+      pose::LocalOffset({1.f, 0.f, 1.f}, AxisAngle(0, 0, 1, 3.14159265f / 2.f), {1.f, 0.1f, 1.f});
+  CHECK(off.x == doctest::Approx(0.1f));
+  CHECK(std::abs(off.y) < 1e-5f);
+  CHECK(std::abs(off.z) < 1e-5f);
+}
+
 TEST_CASE("a pose track slerps between the poses around the render time, then holds") {
   pose::PoseTrack track;
   pose::Pose a, b;

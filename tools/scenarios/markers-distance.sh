@@ -36,6 +36,8 @@ expect 'marker: player [0-9]+ \(.*\) on the puppet, slot .*, registered true' 30
 pause 3 # settle: the screenshot shows the new marker and nameplate
 shot markers-far
 probe
+# Two Vs standing still: the label is ours each frame all the same.
+expect "markers distance: player [0-9]+'s world label \".* [0-9]+M\" = [0-9]+ m shown" 5
 # Always: the nameplate at any distance, so the marker's distance alone.
 cmd coop set nameplates always
 expect 'setting: nameplates = always' 10

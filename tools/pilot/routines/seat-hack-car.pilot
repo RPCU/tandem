@@ -1,0 +1,18 @@
+# As seat-hack-npc, on the nearest vehicle beside the one V sits in.
+limit 60
+sim npc hostile 0 12
+act equip holster
+wait 1
+act target vehicle 60
+check tid != 0
+act look target 9
+wait 0.8
+hold lb
+wait 1.5
+cmd test query scan
+wait 0.3
+press x 0.1
+wait 1
+cmd test query scan
+release lb
+wait 1

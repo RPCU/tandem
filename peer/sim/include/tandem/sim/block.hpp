@@ -84,6 +84,10 @@ struct BlockRules {
   // may go, and ours goes as it is there; off: both stand there for a
   // second, then while ours fades.
   bool swaps{true};
+  // A car of ours that was moved is announced again under the spot it was
+  // parked at (a partner's game that loaded a save has its own there); off:
+  // under the place it stands.
+  bool keepsSpot{true};
   // Near another player's V its world decides who stands there, and the
   // story's people are never shared in its region; off: a guest shares
   // whoever the host's game does not show.

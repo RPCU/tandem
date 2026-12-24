@@ -7,6 +7,7 @@
 #include <charconv>
 #include <cstring>
 #include <random>
+#include <utility>
 
 namespace tandem::net {
 namespace {
@@ -234,6 +235,44 @@ std::optional<std::string> NormalizeJoinCode(std::string_view text) {
   return code;
 }
 
+std::string CopiedJoinCode(std::string_view text) {
+  constexpr std::string_view kSpace = " \t\r\n";
+  const auto first = text.find_first_not_of(kSpace);
+  if (first == std::string_view::npos)
+    return {};
+  text = text.substr(first, text.find_last_not_of(kSpace) - first + 1);
+  if (text.size() != kJoinCodeSize + 1 || text[3] != '-' ||
+      std::count(text.begin(), text.end(), '-') != 1 || text.find(' ') != std::string_view::npos)
+    return {};
+  const auto code = NormalizeJoinCode(text);
+  return code ? DisplayJoinCode(*code) : std::string();
+}
+
+std::string HideJoinCodes(std::string line) {
+  constexpr std::string_view kHidden = "\u2026";
+  const auto isDigit = [](char c) { return c >= '0' && c <= '9'; };
+  const auto isLower = [](char c) { return c >= 'a' && c <= 'z'; };
+  const auto inWord = [&](char c) {
+    return isDigit(c) || isLower(c) || (c >= 'A' && c <= 'Z') || c == '-' || c == '_';
+  };
+  for (std::size_t dash = line.find('-'); dash != std::string::npos;
+       dash = line.find('-', dash + 1)) {
+    if (dash < 3 || dash + 3 >= line.size())
+      continue;
+    const auto first = dash - 3;
+    const auto end = dash + 4;
+    if ((first > 0 && inWord(line[first - 1])) || (end < line.size() && inWord(line[end])))
+      continue;
+    const std::string_view word(line.data() + first, kJoinCodeSize + 1);
+    if (CopiedJoinCode(word).empty() || (std::any_of(word.begin(), word.end(), isLower) &&
+                                         std::none_of(word.begin(), word.end(), isDigit)))
+      continue;
+    line.replace(first + 2, word.size() - 2, kHidden);
+    dash = first + 2;
+  }
+  return line;
+}
+
 std::string DisplayJoinCode(std::string_view code) {
   if (code.size() != kJoinCodeSize)
     return std::string(code);
@@ -383,6 +422,88 @@ std::vector<HostPresence> QueryHosts(const std::string &address, std::uint16_t p
   if (std::find(out.begin(), out.end(), HostPresence::Unknown) != out.end())
     say("no answer");
   return out;
+}
+
+CodeState CheckCode(const std::vector<std::string> &relays, std::string_view typed,
+                    std::uint32_t timeoutMs, std::string *why) {
+  const auto say = [why](std::string text) {
+    if (why)
+      *why = std::move(text);
+  };
+  const auto code = NormalizeJoinCode(typed);
+  if (!code)
+    return CodeState::None;
+  if (relays.empty() || !AcquireEnet()) {
+    say(relays.empty() ? "no relay" : "the sockets did not start");
+    return CodeState::Unknown;
+  }
+  struct Held {
+    ~Held() { ReleaseEnet(); }
+  } held;
+  ENetSocket socket = OpenSocket(nullptr);
+  if (socket == ENET_SOCKET_NULL) {
+    say("no socket");
+    return CodeState::Unknown;
+  }
+  auto bytes = Header(kResolveCode);
+  bytes.insert(bytes.end(), code->begin(), code->end());
+  const auto request = Padded(std::move(bytes));
+  constexpr std::uint8_t kErrNoCode = 6; // relay.ErrNoCode
+  const auto start = enet_time_get();
+  // One relay's word.
+  const auto ask = [&](const std::string &text) {
+    std::string name;
+    std::uint16_t port{};
+    ENetAddress to{};
+    if (!ParseRelayAddress(text, name, port) || !ResolveIpv4(name, to)) {
+      say("unknown relay " + text);
+      return CodeState::Unknown;
+    }
+    to.port = port;
+    int redirects = 0;
+    for (int tries = 0; tries < 2 && Since(enet_time_get(), start) < timeoutMs; ++tries) {
+      SendTo(socket, to, request.data(), request.size());
+      const auto sent = enet_time_get();
+      while (Since(enet_time_get(), sent) < kHostQueryMs) {
+        enet_uint32 condition = ENET_SOCKET_WAIT_RECEIVE;
+        if (enet_socket_wait(socket, &condition, 50) < 0 || !(condition & ENET_SOCKET_WAIT_RECEIVE))
+          continue;
+        std::uint8_t buffer[64];
+        ENetAddress from{};
+        const auto size = ReceiveFrom(socket, from, buffer, sizeof buffer);
+        if (size < kHeader + 1 || !Same(from, to) || std::memcmp(buffer, kMagic, 4) != 0)
+          continue;
+        if (buffer[4] == kSecret && size == kHeader + sizeof(RelaySecret))
+          return CodeState::Found;
+        if (buffer[4] == kRedirect && size == kHeader + 1 + 4 + 2 && buffer[kHeader] == 4 &&
+            redirects < kMaxRedirects) {
+          std::memcpy(&to.host, buffer + kHeader + 1, 4); // network order already
+          to.port = Be16(buffer + kHeader + 5);
+          ++redirects;
+          tries = -1; // asked again there
+          break;
+        }
+        if (buffer[4] == kError) {
+          if (buffer[kHeader] == kErrNoCode)
+            return CodeState::None;
+          say("the relay refused (error " + std::to_string(buffer[kHeader]) + ")");
+          return CodeState::Unknown;
+        }
+      }
+    }
+    say("no answer");
+    return CodeState::Unknown;
+  };
+  auto state = CodeState::None;
+  for (const auto &relay : relays) {
+    const auto said = ask(relay);
+    if (said != CodeState::None)
+      state = said;
+    if (said == CodeState::Found)
+      break;
+  }
+  enet_socket_destroy(socket);
+  return state;
 }
 
 namespace {
@@ -537,7 +658,7 @@ std::vector<ListedSession> ListSessions(const std::vector<std::string> &relays,
         }
       }
       if (!done && walking) {
-        say("the relay did not answer");
+        say(std::string(kRelaySilent));
         walking = false;
       }
     }
@@ -568,6 +689,51 @@ bool ParseRelayAddress(std::string_view text, std::string &name, std::uint16_t &
   }
   name = std::string(text);
   return !name.empty();
+}
+
+void Rejoin::Joined(const RelaySecret &secret, std::string at) {
+  m_secret = secret;
+  m_at = std::move(at);
+  m_silent = 0;
+  m_elsewhere = false;
+}
+
+RelayOptions Rejoin::Next(RelayOptions configured, const std::optional<HostId> &host) {
+  m_elsewhere = false;
+  if (!m_secret)
+    return configured;
+  auto options = std::move(configured);
+  const auto relays = std::exchange(options.more, {});
+  options.secret = m_secret;
+  options.code.clear();
+  options.hostId.reset();
+  const int turn = m_silent - kSilentTries;
+  if (m_at.empty() || (turn >= 0 && turn % 3 != 2)) {
+    m_elsewhere = !m_at.empty();
+    // The relays as tandem.ini names them, one more each round.
+    const auto round = static_cast<std::size_t>(std::max<int>(turn, 0) / 3) % (relays.size() + 1);
+    if (turn >= 0 && turn % 3 == 1 && host) {
+      options.secret.reset();
+      options.hostId = host;
+    }
+    if (round > 0)
+      ParseRelayAddress(relays[round - 1], options.address, options.port);
+    return options;
+  }
+  ParseRelayAddress(m_at, options.address, options.port);
+  return options;
+}
+
+bool Rejoin::Ended(std::string_view why) {
+  if (!m_secret)
+    return false;
+  if (!m_elsewhere && why.find(kRelayNoSession) != std::string_view::npos) {
+    *this = {};
+    return true;
+  }
+  if (m_silent > 0 || why.find(kRelaySilent) != std::string_view::npos)
+    ++m_silent;
+  return false;
 }
 
 RelayLink::RelayLink(Role role, RelayOptions options, std::uint16_t enetPort,
@@ -1584,7 +1750,7 @@ void RelayLink::Timers(enet_uint32 now) {
   if (m_role == Role::Guest) {
     if (m_phase == Phase::Resolving || m_phase == Phase::Registering) {
       if (Since(now, m_startMs) >= m_timeoutMs)
-        Fail("the relay did not answer");
+        Fail(std::string(kRelaySilent));
       else if (Since(now, m_requestMs) >= kResendMs)
         SendRequest(now);
     } else if (m_phase == Phase::Ready && Since(now, m_sentMs) >= kKeepaliveMs) {
@@ -1596,7 +1762,7 @@ void RelayLink::Timers(enet_uint32 now) {
   // Host: direct guests do not need the relay, so it never gives up on it.
   if (m_phase == Phase::Registering) {
     if (Since(now, m_startMs) >= m_timeoutMs) {
-      Fail("the relay did not answer");
+      Fail(std::string(kRelaySilent));
       m_requestMs = now;
     } else if (Since(now, m_requestMs) >= kResendMs) {
       SendRequest(now);

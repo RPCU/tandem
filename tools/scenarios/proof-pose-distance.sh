@@ -15,7 +15,9 @@ rate() {
            match($0, /([0-9]+) poses/, p); n[NR] = p[1]; at[NR] = s }
          END { if (NR < 2 || at[2] <= at[1]) print 0; else printf "%.1f", (n[2] - n[1]) / (at[2] - at[1]) }'
 }
-pat "$(spot test-field | awk '{ print $1 + 40, $2, $3, $4 }')"
+# 40.6 m south of it, where V settled 31 times (40 m east, V came down 9.6 m
+# lower; the distance held all the same, 41 m).
+pat "-924.03 1839.92 36.39 0"
 pause 3 # settle: the new distance's pose rate in force before it is counted
 rate_40=$(rate)
 shotpair proof-pose-40

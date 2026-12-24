@@ -229,3 +229,28 @@ it named on 2.50, with the same arguments. [2.51-offline]
   clothes was not found on either version (the item factory's
   `itemsFactoryAppearanceSuffix.Camera` resolver is the likely one).
   `MarkThirdPerson` asks GetTpp after its first write. [2.51-offline]
+
+### 13.454 A seated puppet's own graph puts its WeaponRight bone 0.42 m off its hand; V's shadow arms rest on the door in a seat's combat (2026-12-23, game 2.50, `puppet hands 2` on rc-041b 6afe17098 + gun-probe ddff735df, gunprobe 70 on instances a and c)
+
+- **The bone, not the slot.** Rook's puppet as a passenger in mode 2,
+  four readings while it leaned out and fired: the `WeaponRight` slot
+  0.42 m from the `RightHand` slot each time, the offset turning with
+  the streamed hand ((-0.20, -0.12, +0.35) to (-0.14, -0.18, +0.35)
+  right, forward, up), the item's root on its slot (0 m), its muzzle
+  0.18 m from the root. A fixed length turning with the hand is the
+  child bone's local translation, which the pose stream leaves to the
+  puppet's own graph (it writes rotations and the hips only). On foot,
+  pistol: 0.08 m. [2.5-verified]
+- **V's shadow arms do not aim from a seat.** The streamed hands, from
+  V's `shadow_*` bones, sat at 0.88 m up, 0.5 m right, 0.28 m forward of
+  the puppet's feet (resting on the door's edge) while V aimed and fired
+  through its first-person arms; on foot at 1.43 m (aim height). The
+  first-person arms (V's own `RightArm` … `WeaponRight`) hold and aim
+  the gun. [2.5-verified]
+- **The weapon's graph is told of the seat** (`WeaponObject.SendWeaponOwnerVehicleData`
+  at attach and detach: `isOwnerMountedToVehicle`, `isOwnerDriver`); the
+  muzzle 0.18 m from the root says it does not move the mesh off the root
+  in that state. [2.5-verified]
+- Used: `posestream.cpp` (a seated puppet's weapon bones at the rig's rest
+  grip; the sender's arms from V's own bones while it aims from a seat,
+  `pose::AimArms`); vehicle-combat.md, "Hands".

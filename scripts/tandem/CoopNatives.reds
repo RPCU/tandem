@@ -17,6 +17,18 @@ public native class TandemCoopRules extends IScriptable {
   // A recent host's Join row: 0 plain, 1 joinable, 2 online not open, 3
   // offline, 4 online by its address's probe.
   public static native func RecentRow(presence: Int32, reach: Int32) -> Int32
+  // A join by code, by what the relay said of it (TandemNative.CodeState) and
+  // the seconds since it was asked: 0 wait, 1 go on, 2 no game has it.
+  public static native func JoinStep(state: Int32, waited: Float) -> Int32
+  // A setting's next choice, up or down; round: past the last, the first.
+  public static native func ChoiceStep(index: Int32, count: Int32, up: Bool, round: Bool) -> Int32
+  // The settings page's multipliers, "x1.6": an enemy's health with this
+  // many players near it, how fast it notices a V in a session of this many;
+  // the health one step up or down as tandem.ini writes it ("off": x1.0),
+  // round: past the top, x1.0 again.
+  public static native func HealthTimes(on: Bool, health: Float, players: Int32) -> String
+  public static native func DetectionTimes(on: Bool, players: Int32) -> String
+  public static native func HealthStep(on: Bool, health: Float, up: Bool, round: Bool) -> String
 }
 
 // The session as our game lives it (core/session_rules.hpp, its doctests in

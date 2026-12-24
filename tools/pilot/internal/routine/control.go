@@ -167,10 +167,13 @@ func (r *runner) drive(step *Step) (string, error) {
 	began := r.clock.Now()
 	var limit time.Time
 	best, bestAt := math.Inf(1), began
+	// A keyboard's pedals are W and S, its wheel A and D (pad.Driver).
+	_ = r.pad.Driving(true)
 	rest := func() {
 		_ = r.pad.Stick(pad.LeftStick, 0, 0)
 		_ = r.pad.Trigger(pad.RT, 0)
 		_ = r.pad.Trigger(pad.LT, 0)
+		_ = r.pad.Driving(false)
 	}
 	defer rest()
 	for {
@@ -419,6 +422,7 @@ func (r *runner) calibrate(step *Step) (string, error) {
 			return "", errors.New("the state has no heading (hx hy)")
 		}
 		from, _ := r.last.Vec("x", "y", "z")
+		_ = r.pad.Driving(true)
 		_ = r.pad.Stick(pad.LeftStick, 0.6, 0)
 		_ = r.pad.Trigger(pad.RT, 0.6)
 		err := r.sleep(2.0)
@@ -429,6 +433,7 @@ func (r *runner) calibrate(step *Step) (string, error) {
 			err = r.sleep(1.5)
 		}
 		_ = r.pad.Trigger(pad.LT, 0)
+		_ = r.pad.Driving(false)
 		if err != nil {
 			return "", err
 		}

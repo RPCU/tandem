@@ -405,7 +405,9 @@ now (`quest` is a redscript keyword).
 
 ## A guest's own content at home
 
-**Built 2026-12-06, not run in game** (the user's decision of 2026-12-06:
+**Built 2026-12-06**. In game: an NCPD activity (`own-hustle-home`, passed
+2026-12-22); of a gig, only that its phase stays refused at home
+(`own-gig-home`, passed 2026-12-21). (The user's decision of 2026-12-06:
 a guest may do gigs, NCPD hustles and open-world activities on its own,
 apart from the host, and its save keeps what it did itself; only the
 story stays the host's). With the host's world on, the trip home loads the

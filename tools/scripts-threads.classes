@@ -29,6 +29,7 @@ CerberusComponent < ScriptableComponent < GameComponent < IComponent < IScriptab
 CerberusDetectionCombat < AIbehaviorconditionScript < AIBehaviorScriptBase < IScriptable
 CerberusDetectionOpticalCamo < AIbehaviorconditionScript < AIBehaviorScriptBase < IScriptable
 CerberusRangedKillTask < AIbehaviortaskScript < AIBehaviorScriptBase < IScriptable
+ConsumeAction < BaseItemAction < BaseScriptableAction < DeviceAction < Event < IScriptable
 DamageSystem < IDamageSystem < IReplicatedGameSystem < IGameSystem < IScriptable
 DeathDecisions < HighLevelTransition < DefaultTransition < StateFunctor < IScriptable
 DeathDecisionsWithResurrection < HighLevelTransition < DefaultTransition < StateFunctor < IScriptable
@@ -59,6 +60,7 @@ GrappleBreakFreeDecisions < GrappleStandEvents < LocomotionTakedownEvents < Loco
 GrappleBreakFreeEvents < GrappleStandEvents < LocomotionTakedownEvents < LocomotionEventsTransition < LocomotionTransition < DefaultTransition < StateFunctor < IScriptable
 GrappleForceShovePreyEvents < LocomotionTakedownEvents < LocomotionEventsTransition < LocomotionTransition < DefaultTransition < StateFunctor < IScriptable
 GunnerEvents < VehicleEventsTransition < VehicleTransition < DefaultTransition < StateFunctor < IScriptable
+HUDManager < NativeHudManager < ScriptableSystem < IScriptableSystem < IScriptable
 HighLevelTransition < DefaultTransition < StateFunctor < IScriptable
 HitReactionComponent < AIMandatoryComponents < AIRelatedComponents < ScriptableComponent < GameComponent < IComponent < IScriptable
 ImmediateExitWithForceEvents < ExitingEventsBase < VehicleEventsTransition < VehicleTransition < DefaultTransition < StateFunctor < IScriptable
@@ -149,6 +151,7 @@ TakedownUtils < IScriptable
 TargetTrackingExtension < TargetTrackerComponent < GameComponent < IComponent < IScriptable
 ThrowEvents < CarriedObjectEvents < CarriedObjectTransition < DefaultTransition < StateFunctor < IScriptable
 ThrowableKnifeNPC < BaseProjectile < ItemObject < TimeDilatable < GameObject < GameEntity < Entity < IScriptable
+TimeDilationFocusModeDecisions < TimeDilationTransitions < DefaultTransition < StateFunctor < IScriptable
 TimeDilationHelper < IScriptable
 TimeskipGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 TrafficLight < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
@@ -159,6 +162,7 @@ UploadFromNPCToPlayerListener < QuickHackUploadListener < ActionUploadListener <
 VehicleComponent < ScriptableDeviceComponent < DeviceComponent < GameComponent < IComponent < IScriptable
 VehicleComponentPS < ScriptableDeviceComponentPS < SharedGameplayPS < DeviceComponentPS < GameComponentPS < PersistentState < IScriptable
 VehicleObject < GameObject < GameEntity < Entity < IScriptable
+VehicleTransition < DefaultTransition < StateFunctor < IScriptable
 Vendor < IScriptable
 VendorDataManager < IScriptable
 VendorHubMenuGameController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable

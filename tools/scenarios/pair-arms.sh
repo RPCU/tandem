@@ -1,19 +1,53 @@
-# Two games, arm cyberware: the partner's mantis blades, gorilla arms and monowire on its puppet (held, holstered and drawn, a screenshot pair each), its real swings and charged attacks on our NPCs landing with that arm, a takedown with the arms out; then a MaxTac mantis-blade trooper of ours against the partner: its hits reach the partner's V timed to the proxy's swing, blocked with the partner's own blades
+# Two games, arm cyberware: the partner's mantis blades, gorilla arms, monowire and launcher on its puppet (the arms it wears holstered, its own arms hidden while drawn: a screenshot pair and an enlarged close-up each), its real swings and charged attacks on our NPCs landing with that arm, a takedown with the arms out; then a MaxTac mantis-blade trooper of ours against the partner: its hits reach the partner's V timed to the proxy's swing, blocked with the partner's own blades
 # shellcheck shell=bash disable=SC2317,SC2154,SC2153 # (SC2153: $RECORD is tools/scenario.sh's)
 # regression: passed in game 2026-12-21 (sweep, instances a and c)
 # needs two games
 # combat-coverage.md, "Arm cyberware" (its U cells). To look at, in
 # $out: pair-arms-ARM-holstered and -drawn (our view of the partner's
-# puppet beside its own view): the arm's look on the puppet, holstered (the
-# arms' appearance) and drawn (the weapon item), against the partner's own
-# V. The status effects of the hits (bleeding, a gorilla's elemental mod)
+# puppet beside its own view), and pair-arms-ARM-holstered-close and
+# -drawn-close (our view's middle, twice as large; the partner 2.5 m in
+# front of our V, facing it): the arms on the puppet, holstered (the
+# cyberware's arms, players.md "Arm cyberware") and drawn (the weapon item's
+# arms, the puppet's own hidden: two hands, never four), against the
+# partner's own V. A jacket over the drawn arms is what photo mode shows
+# too. The status effects of the hits (bleeding, a gorilla's elemental mod)
 # are counted, not asserted: their chance is the arm's and the perks'.
 allow_fallback "hit shown by twitch"
 ensure host
 partner_join
-pat "$(spot test-field | awk '{ print $1 + 4, $2, $3, $4 }')"
+query here position
+read -r hx hy hz hyaw <<<"$here"
+# The partner 2.5 m in front of our V, facing it (pair-fpp-pose.sh).
+front=$(awk -v x="$hx" -v y="$hy" -v z="$hz" -v w="$hyaw" 'BEGIN { r = w * 3.14159265 / 180
+  printf "%.2f %.2f %.2f %.1f\n", x - 2.5 * sin(r), y + 2.5 * cos(r), z, w + 180 }')
+# A screenshot pair, and our view's middle enlarged twice (the puppet's arms).
+closeup() {
+  shotpair "$1"
+  magick "$out/$1.png" -gravity center -crop 40%x70%+0+0 +repage -resize 200% "$out/$1-close.png" || note "no close-up of $1"
+}
+# The partner's arm cyberware ARM (RECORD, item type TYPE; its holstered
+# arms group GROUP) on its puppet: drawn, then holstered, a close-up each.
+arm_look() {
+  local name=$1 record=$2 type=$3 group=$4
+  pat "$front"
+  mark
+  pmark
+  pcmd test arms "$record"
+  expect_partner "test arms: $record \($type\) installed and drawn" 10
+  # Its look sent with the cyberware's arms; our copy built again with them.
+  expect_partner "our look sent: [0-9]+ keys, [0-9]+ clothes, arms $group," 10
+  expect "player [0-9]+: their look changed: its body built again for it" 15
+  # Hidden at once, or (the body not dressed yet then) when looked at again.
+  expect "arms: player [0-9]+'s own arms hidden(, $record drawn in its hand| again): [0-9]+ parts" 30
+  pause 2 # settle: the rebuilt body dressed and the weapon item's meshes streamed in before the picture; no line says when
+  closeup "pair-arms-$name-drawn"
+  pcmd test arms holster
+  expect "arms: player [0-9]+'s own arms shown again: " 15
+  pause 2 # settle: the holster's animation done before the picture; no line says when
+  closeup "pair-arms-$name-holstered"
+}
 arm_pair() {
-  local name=$1 record=$2 type=$3
+  local name=$1 record=$2 type=$3 group=$4
   # The partner's V up and whole before its next arm: the ganger it fought
   # shoots back, and in a session the pilot's "god on" does not hold (the
   # revive's Immortal override replaces it, Revive.reds Protect): after the
@@ -28,6 +62,8 @@ arm_pair() {
     expect_partner 'revive: our V is up, nothing of being down left' 20
     pause 2 # settle: the state machine past its death state (Revive.reds CheckUp's 2 s) before the arm is drawn; no line shows it
   fi
+  arm_look "$name" "$record" "$type" "$group"
+  pat "$(spot test-field | awk '{ print $1 + 4, $2, $3, $4 }')"
   mark
   pmark
   pcmd test arms "$record"
@@ -35,10 +71,8 @@ arm_pair() {
   await_preport 14 "test arms: installed $record, held $record \($type\)" test arms report
   # (d) Our copy of its puppet holds the same arm.
   await_value held '~' "^$record " 10 held puppet
-  shotpair "pair-arms-$name-drawn"
   pcmd test arms holster
   await_value holstered '~' '^none ' 13 held puppet
-  shotpair "pair-arms-$name-holstered"
   pmark
   pcmd test arms "$record"
   expect_partner "test arms: $record \($type\) installed and drawn" 14
@@ -62,11 +96,17 @@ arm_pair() {
   note "$name: cuts $(since | grep -oE "outcomes: [0-9]+ loses part [0-9]+" | tr '\n' ' ')/ on the copy $(psince | grep -oE "outcomes: proxy [0-9]+'s body cut as its owner's: .*" | tr '\n' ' ')"
 }
 mkdir -p "$out"
-arm_pair mantis Items.MantisBlades Cyb_MantisBlades
-arm_pair gorilla Items.StrongArms Cyb_StrongArms
-arm_pair monowire Items.NanoWires Cyb_NanoWires
+# The launcher: its look only (drawn in the left hand).
+arm_look launcher Items.ProjectileLauncher Cyb_Launcher holstered_launcher
+arm_pair mantis Items.MantisBlades Cyb_MantisBlades holstered_mantis
+arm_pair gorilla Items.StrongArms Cyb_StrongArms holstered_strong
+arm_pair monowire Items.NanoWires Cyb_NanoWires holstered_nanowire
 # (e) A takedown with the arms out: asked of us, accepted, our NPC down.
+# The blades' arms in its look again: our copy built again with them first.
+mark
 pcmd test arms Items.MantisBlades
+expect "player [0-9]+: their look changed: its body built again for it" 15
+expect "arms: player [0-9]+'s own arms hidden, Items.MantisBlades drawn in its hand: " 30
 cmd npc spawn 1
 pause 4 # settle: the ganger spawned here and its proxy on the partner's game before the grab; no line shows the proxy
 mark

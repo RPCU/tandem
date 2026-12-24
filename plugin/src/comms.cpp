@@ -72,15 +72,19 @@ std::optional<proto::Waypoint> Comms::OwnWaypoint() {
 
 void Comms::Queue(const std::vector<comms::Change> &changes) {
   for (const auto &change : changes)
-    m_events.push_back({.kind = change.kind == comms::Change::Kind::Show
-                                    ? CommsEvent::Kind::ShowMark
-                                    : CommsEvent::Kind::HideMark,
-                        .player = change.mark.from,
-                        .id = change.mark.id,
-                        .type = static_cast<std::int32_t>(change.mark.kind),
-                        .target = change.mark.target,
-                        .position = change.mark.position,
-                        .seconds = static_cast<float>(change.mark.seconds)});
+    m_events.push_back(
+        {.kind = change.kind == comms::Change::Kind::Show     ? CommsEvent::Kind::ShowMark
+                 : change.kind == comms::Change::Kind::Answer ? CommsEvent::Kind::Answer
+                                                              : CommsEvent::Kind::HideMark,
+         .player = change.mark.from,
+         .id = change.mark.id,
+         .type = static_cast<std::int32_t>(change.mark.kind),
+         .before = change.kind == comms::Change::Kind::Answer
+                       ? static_cast<std::int32_t>(change.by)
+                       : static_cast<std::int32_t>(change.quiet),
+         .target = change.mark.target,
+         .position = change.mark.position,
+         .seconds = static_cast<float>(change.mark.seconds)});
 }
 
 void Comms::Queue(const std::vector<comms::TagChange> &changes) {
@@ -203,7 +207,7 @@ std::vector<CommsEvent> Comms::Update(std::uint64_t nowUs) {
       break;
     case CommsInbound::Kind::Left:
       // A player can vanish at any moment: nothing of theirs stays.
-      Queue(m_board.Forget(inbound.player));
+      Queue(m_board.Forget(inbound.player, nowUs));
       Queue(m_links.Forget(inbound.player));
       Queue(m_tags.Forget(inbound.player));
       Queue(m_hacks.Forget(inbound.player));

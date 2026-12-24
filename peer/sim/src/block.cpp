@@ -1810,9 +1810,14 @@ private:
     }
     // ShareNew.
     std::vector<std::uint64_t> fresh;
-    for (const auto &[id, body] : m_bodies)
-      if (body.car >= 0 && !body.managed && m_now >= body.attachedAt && !Holds(id))
+    for (const auto &[id, body] : m_bodies) {
+      if (body.car < 0 || body.managed || m_now < body.attachedAt)
+        continue;
+      m_spots.try_emplace(id, traffic::SpotId(body.at));
+      if (!Holds(id))
         fresh.push_back(id);
+    }
+    std::erase_if(m_spots, [&](const auto &spot) { return !m_bodies.contains(spot.first); });
     for (const auto id : fresh) {
       const auto body = m_bodies.at(id);
       if (m_options.rules.lateCar && TakesOver(id, body))
@@ -1831,7 +1836,7 @@ private:
       Car car{.id = p::MakeTrafficId(m_you, m_carCounter),
               .record = body.record,
               .body = id,
-              .spot = traffic::SpotId(body.at),
+              .spot = m_options.rules.keepsSpot ? m_spots.at(id) : traffic::SpotId(body.at),
               .at = body.at,
               .mine = true,
               .seen = true};
@@ -2041,6 +2046,7 @@ private:
   std::vector<std::pair<p::NpcHandoverState, double>> m_takes;
   std::map<std::uint64_t, std::pair<p::NpcId, double>> m_renumbered;
   std::vector<Car> m_cars;
+  std::map<std::uint64_t, std::uint64_t> m_spots; // our own cars', as first seen
   std::map<p::TrafficId, float> m_missingCars;
   std::vector<std::pair<std::uint64_t, double>> m_left;
   std::set<std::uint64_t> m_removed;

@@ -2,7 +2,7 @@
 # by hand: a person shoots the weak spot (a scripted shot at one 23 m off never registered, four tries 2026-11-21); tools/sweep.sh leaves it out
 # shellcheck shell=bash disable=SC2317
 # WEAKSPOT_RECORD: a character with weak spots (default
-# Character.main_boss_adam_smasher; its proxy, brain off, stands 20 m off).
+# Character.q113_boss_smasher; its proxy, brain off, stands 20 m off).
 # The hits are real bullets of the gun V draws (`npc weakspot shot`, one at
 # each open weak spot: a built hit has no hit shapes and took nothing of
 # one). The gun: V's last or first ranged weapon, else the game's stand-in
@@ -11,7 +11,7 @@
 # their damage.
 ensure join
 peer host --mode region --region-far 20 --region-walk-at -1 --region-npcs 1 \
-  --region-record "${WEAKSPOT_RECORD:-Character.main_boss_adam_smasher}" --region-immortal said
+  --region-record "${WEAKSPOT_RECORD:-Character.q113_boss_smasher}" --region-immortal said
 expect 'in the session as player' 30
 expect 'regions: linked with player 1' 30
 expect 'puppet [0-9]+: controller handed to the engine' 30

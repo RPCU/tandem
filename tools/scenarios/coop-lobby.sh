@@ -46,7 +46,7 @@ pkill -x tandem-peer || true
 mark
 cmd coop host
 expect 'session: starting as host on UDP 27450' 10
-expect 'coop notice: Co-op join code: [0-9A-Z-]+ \[Session-Code\]' 30
+expect 'coop notice: Co-op join code: [0-9A-Z-]+, copied: .*\[Session-CodeCopied\]' 30
 reject 'relay: our session goes on the lobby list'
 cmd coop set lobby public
 expect 'setting: lobby = public' 10

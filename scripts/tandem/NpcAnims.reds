@@ -304,6 +304,13 @@ public class TandemSpot {
   // How often it is jumped to its entry again (0: the default, 6 s);
   // shorter once its tree ran to its exit sooner (Step, state 2).
   public let period: Float;
+  // In the game's own workspot, not one played from our component: a body
+  // of the game's own handed over in place (a region's hand-over, a time
+  // skip's rebuild) that sat there already. Never jumped: the owner's entry
+  // jumped in that instance took it out within a tick (ride 27, host
+  // 2026-12-23: proxy 92 out 0.03 s after its jump to entry 8, then left
+  // standing beside its bench). It sits as the game seats it.
+  public let own: Bool;
 
   public func Playing() -> Bool {
     return this.state == 1 || this.state == 2;
@@ -326,7 +333,7 @@ public class TandemSpot {
           this.state = 2;
           // An entry under 0: none to follow (an idle of ours, Activities.
           // reds), the tree plays from its start.
-          if entry >= 0 {
+          if entry >= 0 && !this.own {
             workspots.SendJumpCommandEnt(body, entry, true);
           }
           this.entry = entry;
@@ -356,7 +363,7 @@ public class TandemSpot {
         if entry != this.entry {
           this.entry = entry;
           this.jumpedAt = now;
-          if entry >= 0 {
+          if entry >= 0 && !this.own {
             workspots.SendJumpCommandEnt(body, this.entry, false);
           }
           break;
@@ -366,7 +373,7 @@ public class TandemSpot {
         // (22 copies stood up by themselves in 70 s, 2026-11-23). Jumped to
         // the same entry again before it can (the game's own blend), as the
         // owner's spot keeps the owner there.
-        if this.entry >= 0 && (now - this.jumpedAt >= this.Period() || now < this.jumpedAt) {
+        if this.entry >= 0 && !this.own && (now - this.jumpedAt >= this.Period() || now < this.jumpedAt) {
           this.jumpedAt = now;
           workspots.SendJumpCommandEnt(body, this.entry, false);
         }
@@ -375,6 +382,22 @@ public class TandemSpot {
           break;
         }
         this.checkedAt = now;
+        if this.own && !workspots.IsActorInWorkspot(body) {
+          // The game's own spot let it go (its AI, its community, a fright)
+          // while its owner still has it there: no spot of ours to put it
+          // back in. It follows its owner from where it stands, as a proxy
+          // out of a workspot does; the owner's next workspot is entered as
+          // any (Enter), this one not again.
+          this.own = false;
+          this.state = 0;
+          this.leftAt = now;
+          if hold != 0u {
+            TandemNative.HoldPuppet(hold, false);
+            TandemNative.AttachController(hold, body);
+          }
+          TandemNative.Log(s"\(label) left the game's own workspot \(this.path) by itself: follows its owner");
+          break;
+        }
         if !workspots.IsActorInWorkspot(body) && now - this.since < 3.0 && this.quickOuts < 3 && now - this.jumpedAt > 0.0 {
           // Out within 3 s of going in, after its jump: the owner's entry's
           // sequence is shorter than that (an entry of 1.7 s ran to its exit
@@ -486,6 +509,7 @@ public class TandemSpot {
     }
     this.state = 0;
     this.path = 0ul;
+    this.own = false;
   }
 
   // script logic: each decision reads the engine at that step (the owner's
@@ -539,8 +563,8 @@ public class TandemSpot {
       }
       // An NPC that was ours before (a region's hand-over: pair-world
       // 2026-11-29) was built without our component, by its own community,
-      // and may sit in the game's own spot already: kept in it, jumped to
-      // the owner's entries as ours would be.
+      // and may sit in the game's own spot already: kept in it as the game
+      // plays it, never jumped (`own`).
       if GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(body) {
         if hold != 0u {
           TandemNative.HoldPuppet(hold, true);
@@ -548,7 +572,8 @@ public class TandemSpot {
         this.state = 1;
         this.path = path;
         this.since = now;
-        TandemNative.Log(s"\(label) has no workspot component, already in the game's own: kept in it");
+        this.own = true;
+        TandemNative.Log(s"\(label) has no workspot component, already in the game's own: kept in it, not jumped");
         return;
       }
       TandemNative.Log(s"\(label) has no workspot component (\(others) of another name)");
@@ -570,6 +595,7 @@ public class TandemSpot {
       TandemNative.HoldPuppet(hold, true);
     }
     GameInstance.GetWorkspotSystem(game).PlayNpcInWorkspot(body, body, body, TandemNpcAnims.SpotName(), n"None", 0.3);
+    this.own = false;
     this.state = 1;
     this.path = path;
     this.since = now;

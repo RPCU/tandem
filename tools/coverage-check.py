@@ -35,6 +35,9 @@ DESK = re.compile(r"^(ok(: .+)?|–|fixed \(#[0-9]+(, #[0-9]+)*\)(: .+)?|risk: .
 def kind(text: str) -> str:
     if re.search(r"^# needs two games", text, re.M):
         return "pair"
+    # (A scenario it sources plays its mock for it.)
+    for name in re.findall(r"^source (tools/scenarios/[\w-]+\.sh)", text, re.M):
+        text += (ROOT / name).read_text()
     if re.search(r"^\s*(peer|peer2|play|host_world)\b", text, re.M):
         return "mock"
     return "solo"

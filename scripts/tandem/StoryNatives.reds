@@ -607,6 +607,8 @@ public native class TandemStory extends IScriptable {
   public static native func HostCounter(objective: Uint32) -> Int32;
   public static native func HostPins() -> array<TandemQuestPin>;
   public static native func PinFor(proxyHere: Bool, ownDistance: Float) -> Int32;
+  // A pin of ours the game dropped, to ask for again (story::PinLost).
+  public static native func PinLost(found: Bool, since: Float, again: Int32) -> Bool;
   // The join notes (quest-carryover.md stage A2). Host: past our point of
   // no return this session; our story mark said (when it changed). Guest:
   // our own mark at our welcome; the note once both are known (0 none, 1 the

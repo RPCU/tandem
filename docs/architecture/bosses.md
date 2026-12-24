@@ -2,8 +2,8 @@
 
 Every boss and mini-boss fight of the base game and Phantom Liberty in
 co-op: what each is made of, the co-op design for each part, what is
-built, the scenarios and the known limits. Built 2026-11-28, **nothing
-run in game**: every row is read from the 2.50 scripts (engine facts
+built, the scenarios and the known limits. Built 2026-11-28; what has
+run in game is in `coverage.md`, Bosses (`boss-*`). Every row is read from the 2.50 scripts (engine facts
 §13.181, `research/engine/npcs.md`) and the quests' known structure; its
 in-game half is the scenarios below and the checklist. Records the scripts
 do not name are found in game with `boss catalogue` and `boss find`
@@ -251,7 +251,13 @@ both HUDs, the boss targeting the partner and its hits reaching the
 partner's V, the partner's hits struck on the host's boss, a weak spot the
 host breaks broken on the partner's proxy, the death on both, each game
 ending the bar it asked (`let go (died)`) and both bars gone, with screenshot pairs (`NAME-bar`, `NAME-fight`, `NAME-dead`, ours
-and `-partner`). `BOSS_RECORD` overrides each scenario's record;
+and `-partner`). Each scenario spawns the record its quest's fight uses
+(`q110_animals_boss`, `q003_royce_boss`, `q113_boss_smasher`,
+`Cyberninja_Oda`): the `main_boss_*` bases have no name in TweakDB, and
+the boss bar, which shows the record's `fullDisplayName`, fell back to the
+entity's own name ("NC RESIDENT"; boss-sasquatch 2026-12-22). A record
+that misbehaves out of its quest goes back to its base, saying so.
+`BOSS_RECORD` overrides each scenario's record;
 `BOSS_AI_EVENT` (Oda, Kurt, Cerberus) checks an AI event heard by the
 partner's proxy, `BOSS_CAMO` (Cerberus) a cloaked partner seen cloaked,
 `BOSS_SCRIPTED_KILL` (Cerberus) its scripted kill done to the partner's V
@@ -298,9 +304,9 @@ duration)`, `final.reds (2.50):208539`, `:64190`, and
    the victim's game says its V is in a pair (`kActivityPaired`,
    `activity::Paired`) and every other game shows that V's body in the
    pair, posed by its stream (`fpp-poses.md`, "A pair with an NPC";
-   scenario `fpp-pose-grab`, not run). **The boss's half plays on the
+   scenario `fpp-pose-grab`). **The boss's half plays on the
    owner too** (protocol 56; `owner_grab = on`, the default; research
-   §13.413, scenario `boss-grab-owner`, not run): each puppet carries a
+   §13.413, scenario `boss-grab-owner`, passed 2026-12-22): each puppet carries a
    copy of V's own hit capsule (V's `HitPhysicalQueryMesh`, preset
    `Player Hitbox`: `Body.reds` `GiveCapsule`), off but while a boss of
    the owner's grabs at it (`Grabs.reds`). The owner's sweep decides

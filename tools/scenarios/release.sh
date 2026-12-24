@@ -3,14 +3,14 @@
 # regression: passed in game 2026-11-22 (sweep)
 ensure host
 # The startup check read the game and the mods it needs, and found no problem.
-grep_log() { remote "cd '$dir'; grep -E -m1 '$1' '$mark_file'" >/dev/null || fail "not in the log: $1"; }
+grep_log() { run_lines | has -aE "$1" || fail "not in the log: $1"; }
 # (The game's version, then the one tandem was built for: the same.)
 grep_log 'game ([0-9.]+) \(built for patch [0-9.]+, \1\)'
 grep_log 'Codeware: [0-9]+\.[0-9]+'
 grep_log 'TweakXL: [0-9]+\.[0-9]+'
 grep_log 'tandem scripts [0-9a-f]{16}, tweaks [0-9a-f]{16}; [0-9]+ other mod'
-if remote "cd '$dir'; grep -q 'startup check: ' '$mark_file'"; then
-  remote "cd '$dir'; grep 'startup check: ' '$mark_file'" >&2
+if found=$(run_lines | grep -a 'startup check: '); then
+  echo "$found"
   fail "the startup check found something on the test game"
 fi
 # The game said it has Phantom Liberty (the test game does), so it hosts.

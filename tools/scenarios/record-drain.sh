@@ -107,9 +107,9 @@ PY
   cmd god off
 }
 
-ensure host
+ensure host run_record=off
 drain_run session
-ensure off
+ensure off run_record=off
 drain_run "no session"
 trap 'mirrors_stop; relay_stop' EXIT
 case $(cat "$out/verdict.txt") in *SINKING* | *[1-9]\ warning*)

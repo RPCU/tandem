@@ -53,6 +53,21 @@ holstered_strong…, character_customization, personal_link_*, *_launcher, *_man
   refuses it and the puppet is built again (`puppets::RelookStep`). Naming
   the first look's keys as old would change it in place; whether a key is
   safely taken off while its add still loads is [unverified].
+- **V's third-person arms by arm cyberware** ([2.51-offline], TweakDB and
+  archives read 2026-12-23): the holstered item of `Items.MantisBlades`,
+  `Items.StrongArms`, `Items.NanoWires` and `Items.ProjectileLauncher`
+  (equip area `EquipmentArea.ArmsCW`, all four tagged
+  `UnequipHolsteredArms`) has the appearance `holstered_mantis`,
+  `holstered_strong`, `holstered_nanowire`, `holstered_launcher`;
+  `Items.HolsteredFists`' is `holstered_default`: the arms groups' names.
+  The third-person app of the holstered blades
+  (`arms\mantisblade\tpp\a0_000_holstered_mantisblade__base_tpp.app`) is
+  only holstered meshes, one appearance per skin tone; the unholstered
+  apps are first person only. Drawn, photo mode gives its fake V the
+  weapon item and takes the holstered arms item off once the cyberware's
+  arms show (`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`).
+  That the state's arms getter gives keys for those groups in third person
+  is [unverified] (`look.cpp`'s fallback `arms look` says when not).
 - Remote equipment must travel as **numeric TweakDBIDs**; `TDBID.ToStringDEBUG` returns empty strings
   in release builds (no debug name table) (`AppearanceSystem.cpp:81-87`).
 - `AddItemToSlot failed` on remotes (~106/evening) — cosmetic, uninvestigated (`MAP:1517-1518`).
@@ -187,3 +202,17 @@ tandem puppet]
   a hidden slot `AddItemToSlot(owner, slot, item, n"empty_appearance_default")`;
   and `OnItemAddedToEquipmentSlot(owner, item, opt garmentAppearance, opt appearanceItem)` /
   `OnItemRemovedFromEquipmentSlot` tell the engine about equipment changes.
+
+### 13.462 The glamdoc's arm style is in V's look, its colours are the scene's (2026-12-24, `final-2.51.reds` and the 2.50 and 2.51 exes read, not run)
+
+- `CyberwareCustomizationSystem` keeps the style (a switcher's name and
+  index) and two colours. `SetIndexForCustomizationSwitcher`
+  (`0x142196910` on 2.50) makes an option change of the character
+  customization system, as a mirror does: the style is in the
+  customization state, whose arms keys a look sends. A jacket with long
+  sleeves changes the index (`PlayerPuppet.OnItemAddedToSlot`). [2.5-untested]
+- `SetCustomizationParameters(enabled, primary, secondary)`
+  (`0x1421967D0`; the call at `0x1423A3D98` on 2.51) hands the colours to
+  the renderer for the whole scene (its vtable +0x168), no entity named:
+  one pair of colours a game. A partner's styled arms would show ours.
+  [2.5-untested]

@@ -152,6 +152,30 @@ float Angle(const proto::Quat &a, const proto::Quat &b);
 // The hips and legs stay where they are.
 void LeanSpine(Pose &pose, float pitch, float roll);
 
+// ---- a V aiming from a seat (docs/architecture/vehicle-combat.md, "Hands") ----
+
+// In a seat's combat V's shadow skeleton leans out with its arms resting on
+// the door while its first-person arms hold and aim the gun (gunfight-29,
+// 2026-12-23: the hands 0.88 m up, the gun 1.23 m). These bones, the
+// shoulders down to the weapon bones, are then read from V's own bones.
+bool IsAimingArm(std::size_t bone);
+// A seat combat mode in which V aims its own gun (a driver's or a
+// passenger's; not a vehicle's weapons nor a turret).
+bool AimsByHand(proto::SeatCombat mode);
+// `model`'s aiming arms turned toward `view`'s by `weight` (0: as they are,
+// 1: view's), model space: each bone keeps its model-space direction, so
+// the gun points where V's own gun points whatever the chest under it.
+void AimArms(std::span<proto::Quat, kBones> model, std::span<const proto::Quat, kBones> view,
+             float weight);
+// The weight `seconds` later: toward 1 while aiming, toward 0 otherwise,
+// across kAimBlendSeconds.
+inline constexpr float kAimBlendSeconds = 0.2f;
+float AimWeight(float weight, bool aiming, float seconds);
+// A child bone's position in its parent's frame, from both in model space
+// (a rig's reference pose): a weapon bone's rest grip off its hand.
+proto::Vec3 LocalOffset(proto::Vec3 parentPosition, const proto::Quat &parentRotation,
+                        proto::Vec3 childPosition);
+
 // A remote player's recent poses, drawn at a moment in the past (the same
 // delay as their position, see interpolation.hpp) between the two around it.
 // Past the newest pose it is held.

@@ -31,6 +31,34 @@ Multipliers For(std::uint8_t players, const Rule &rule) {
           .armor = std::min(1.f + kArmorPerPlayer * extra, kArmorCap)};
 }
 
+std::string Times(int percent) {
+  std::string text = "x" + std::to_string(percent / 100) + ".";
+  const int cents = percent % 100;
+  text += static_cast<char>('0' + cents / 10);
+  if (cents % 10 != 0)
+    text += static_cast<char>('0' + cents % 10);
+  return text;
+}
+
+int HealthPercent(const Rule &rule, int players) {
+  const auto count = static_cast<std::uint8_t>(std::clamp<int>(players, 1, kMaxPlayers));
+  return static_cast<int>(std::lround(For(count, rule).health * 100.f));
+}
+
+Rule HealthStep(const Rule &rule, bool up, bool round) {
+  const int now = HealthPercent(rule, 2);
+  int next = up ? now / 10 * 10 + 10 : (now + 9) / 10 * 10 - 10;
+  if (next > kTopStep && up)
+    next = round ? 100 : now;
+  next = std::max(next, 100);
+  if (next == now)
+    return rule;
+  // x1.0: off, the health it had kept in tandem.ini (a step up starts from x1.1).
+  if (next == 100)
+    return {.on = false, .health = rule.health};
+  return {.on = true, .health = static_cast<float>(next - 100) / 100.f};
+}
+
 float KeepFraction(float value, float oldMax, float newMax) {
   if (newMax <= 0.f)
     return 0.f;

@@ -201,6 +201,9 @@ public class TandemTime {
     this.m_shots = shots;
     this.m_neutral = 1.0;
     this.m_sentScale = 1.0;
+    // Said, as Activities.reds Start: loaded out of a slow motion, its
+    // bubble stayed on the others' games.
+    TandemNative.SendTimeEffect(0, 1.0);
     this.m_fx = TandemTime.PuppetFx();
   }
 

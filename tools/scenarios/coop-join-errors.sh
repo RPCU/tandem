@@ -1,4 +1,4 @@
-# A join that cannot work says why in words and leaves the player in their own world: an address where no game hosts is retried, then given up after a minute ("no answer"); a join code with no relay set is refused in the menu before any load; through the harness's relay a code nobody has is refused at once
+# A join that cannot work says why in words and leaves the player in their own world: an address where no game hosts is retried, then given up after a minute ("no answer"); a join code with no relay set is refused in the menu before any load; through the harness's relay a code nobody has is said to be no game's in the menu, before any load
 # shellcheck shell=bash disable=SC2317,SC2154
 # regression: passed in game 2026-11-28 (#165)
 ensure off campaign=closed
@@ -44,17 +44,20 @@ cmd coop pick continue
 expect 'coop: main menu: K7Q-2M9 not joined: a join code needs a relay \(popup\)' 10
 pause 3 # settle: a code refused in the menu must start no join
 reject 'session: starting as join'
-# With a relay (the harness's own, relay_here): a code no session has,
-# refused at once, in words.
+# With a relay (the harness's own, relay_here): a code no session has, said
+# in the menu before anything loads, and asked again.
 relay_here
 cmd coop set relay "$RELAY"
 expect 'setting: relay = .* \(saved to tandem.ini\)' 10
+mark
 cmd coop join AAA-AAA
-expect 'coop: main menu page save:' 15
+expect 'join code: asked of the relay before anything loads: no session has it' 15
+expect 'coop: no game has the join code AAA-AAA: asking again' 10
+pause 1 # settle: the popup drawn before the picture
+shot coop-join-no-game
 cmd coop pick continue
-loaded 'session: starting as join of code AAA-AAA' 120
-expect 'join: given up on code AAA-AAA: (no session has this join code|the join code led to no session)' 120
-expect 'coop notice: Couldn.t join code AAA-AAA: .*\[Session-JoinGaveUp\]' 10
+pause 3 # settle: a code no game has must start no join
+reject 'session: starting as join'
 cmd coop set relay "$old"
 # The co-op menu's choice lasts for the game's run: a fresh one next.
 $game stop >/dev/null

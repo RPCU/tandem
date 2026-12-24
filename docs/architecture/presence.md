@@ -37,7 +37,7 @@ person must still see or hear.
   <!-- prettier-ignore -->
   | Message | Channel | Size | Carries |
   | --- | --- | --- | --- |
-  | `Presence` | Event, kept for late joiners | < 16 | a V's health (a byte) and flags (in a menu, photo mode, in combat); at once on a loss or a flag, else 5 Hz at most |
+  | `Presence` | Event, kept for late joiners | < 16 | a V's health (a byte) and flags (in a menu, photo mode, in combat, behind a loading screen); at once on a loss or a flag, else 5 Hz at most |
   | `Cue` | State (a late one is worthless) | < 32 | where a shot's bullet ended (`Trace`), and where a ricochet of it hit (`Ricochet`); that a melee swing landed, and where; a tech weapon's charge (`Charge`: its step, how charged; on each change and every 0.25 s while it lasts, so a lost end ends by itself 1.2 s later); a V's area ability (`Slam`, `ChainLightning`, `CyberwareExplosion`: below, "Bullet visuals"). `Ricochet` and `Charge` came with protocol 13, the abilities with 55 |
   | `NpcReaction` | State for a twitch, else Event | < 40 | host only: the hit reaction one of its NPCs starts, as the animation feature the game filled |
   | `NpcVoice` | Event (protocol 23) | < 24 | an NPC's owner: a voice line its NPC's script started, said by every proxy's own voice (`npcs.md`, Voices) |
@@ -182,8 +182,10 @@ the HUD layer (`scripts/tandem/PartyHud.reds`).
 | down / out | a notice, the outline, the revive prompt | "Down", "Reviving 7" while we hold the revive (its countdown), "Out"; the bar empties | — |
 | distance and direction off screen | the world marker | under the bar when the camera does not see them: an arrow turned their way and "124 m" / "1.2 km", in their colour | the arrow's sense |
 | in a scene, elsewhere, in a menu, in a remote view | notices only | one line in the HUD's red: "In a scene" (their tier 3 and up), "Cyberspace" / "Braindance"…, "In a menu" (the pause menu or any full-screen menu), "In a camera" / "At a turret" / "Driving remotely" / "Remote control" (its Activity's remote view: [`remote-views.md`](remote-views.md)); most important first; keyed texts (`Party-*`, English in the log) | — |
-| nameplate | only the game's own, when aimed at | the name alone over the puppet's head, in their colour, for every partner, linked or not (health is the party entry's only: the user's call, 2026-11-19); hidden with the body. `nameplates = near` (default): full to 12 m, gone at 20 m; `always`: at any distance in view, full to 12 m then smaller and fainter to a floor at 150 m (55 % size, 50 % opacity, `NameplateLookOf`), only the near ones while our V talks (scene tier 2); `off`: none. None over a V seated in our car, or in a car nearer than 20 m (`SeatedPlateHidden`): the marker on its car's roof names it, as the game shows no plate over its companions in a car. Placed by the engine's own screen projection (below) | its place over the head, no lag when the camera turns; `always` in a crowded street |
-| the marker's name | its world label | one name over a player: the marker's label hides while the nameplate shows (`TandemPartyHud.PlateShown`), and with `nameplates = off` | no flicker at 20 m |
+| behind a loading screen (a save, a fast travel, a join) | the puppet stands still, unexplained | "Loading", in the entry and over its head, once the screen has shown for 1 s (`kPresenceLoading`, said by its net thread: `presence::LoadingMark` on `Runtime::LoadingShown`, the watchdog's own sign; its scripts stand still there). A game of 0.4.0 or before says nothing and ignores it | `partner-loading`, `pair-partner-loading`, not run |
+| nothing comes from its game | the puppet stands frozen until the 5 s timeout, unexplained | "Waiting for signal...", in the entry and as the sign over its head, over all but down and out: no message and no acknowledgement came from it for 3 s (`Endpoint::SilentPlayers`, `Timing::silent`; ENet asks every 0.5 s). Never from missing states: a V still, in a menu, paused or loading sends few or none, its net thread answers all the same. Not said for 1.5 s after a stall of our own net thread (`sessionrules::OwnStall`). A guest hears the others through the host: the host silent, all are; another guest silent, only the host's screen says so; a game frozen with its net thread alive is not told from a loading screen, so nothing is said | `partner-silent`, not run |
+| nameplate | only the game's own, when aimed at | the marker's icon, the name and the distance on one line over the puppet's head wherever its pose puts it (`PlatePoint`: the `Head` slot, 0.3 m above; 2 m above the feet when not read), in their colour, for every partner, linked or not (health is the party entry's only: the user's call, 2026-11-19); hidden with the body. `nameplates = near` (default): full to 12 m, gone at 20 m; `always`: at any distance in view, full to 12 m then smaller and fainter to a floor at 150 m (55 % size, 50 % opacity, `NameplateLookOf`), only the near ones while our V talks (scene tier 2); `off`: none. None over a V seated in our car, or in a car nearer than 20 m (`SeatedPlateHidden`; with `markers = off` only in ours): the marker on its car's roof names it, as the game shows no plate over its companions in a car. Placed by the engine's own screen projection (below) | its place over the head, no lag when the camera turns; `always` in a crowded street |
+| the marker's name | its world label | one name over a player: the marker is not drawn while the nameplate shows, nor over one on foot in the frame within 5 m (`MarkerHidden`); its label has no name with `nameplates = off` | no flicker at 20 m |
 | photo mode, cinematics | — | all of it hidden in photo mode, when our own scene tier is 3 or more, in a braindance, with no session | hidden in both |
 
 **The engine's projection.** A nameplate is placed by the engine's
@@ -212,12 +214,12 @@ ours computes it. Not yet run in game (research §13.35).
   by a `TandemPlateAnchor`; the plate is a child of a canvas under the
   carrier's root, its margin set in the listener (`OnProjected`: the
   anchor's own fields and its own widget only), its size in the root's
-  units with no window scale. A body without the slot: a world point 2 m
-  above its feet, moved each tick (`SetStaticWorldPosition`). A body
+  units with no window scale. A body without the slot (every puppet
+  so far): a world point over its head (`HeadOf`), moved each tick (`SetStaticWorldPosition`). A body
   seated in a car, only farther than 20 m (`always`; none nearer, row
   above): the car's `vehMappin` slot, where its marker hangs
   (`PlateHead`), in the first of the car's slot components that has it
-  (`MarkerSlots`: a Lexington copy's UI slots had none, `platecheck2`,
+  (`MarkerSlots`, kept per car by `CarSlots`: a Lexington copy's UI slots had none, `platecheck2`,
   2026-12-23; none: the log names them), followed by the engine, no chest
   projection (ours of the body says in view); 2 m above a seated body's
   origin stood a metre over the roof, at the road's vanishing point behind

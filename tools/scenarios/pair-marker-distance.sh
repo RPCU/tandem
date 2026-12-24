@@ -54,7 +54,7 @@ sleep 0.5 # settle: half a second into the fall, the sample taken while it falls
 sample "the partner 40 m up"
 pause 5 # settle: the partner lands from its 40 m fall before its next teleport (no line says it landed)
 # Beyond the puppet's range: the partner 600 m off.
-pat "$(awk -v x="$x" 'BEGIN { print x + 600 }') $y $z $yaw"
+pat "$(awk -v x="$x" 'BEGIN { print x + 600 }') $y $z $yaw" lower
 pause 3 # settle: our game takes in the partner 600 m off (its puppet gone, the mappin only) before the samples (no line says so)
 for _ in 1 2; do sample "600 m apart"; done
 pat "$(awk -v x="$x" 'BEGIN { print x + 7 }') $y $z $yaw"

@@ -96,7 +96,7 @@ driver's game for 116 to 280 ms on every ride (riderec-61 to 64).
 | `pad`                                               | the game's last input came from a pad (`PlayerLastUsedPad`)                                      |
 
 **The actions** (`pilot N ACTION ARGS`, answered by `ack=N`):
-`target nearest|hostile [RANGE] | proxy | view | none` (RANGE then a
+`target nearest|hostile [RANGE] | proxy | vehicle|camera [RANGE] | view | none` (RANGE then a
 character RECORD: that record only, a test's ganger), `target attacker
 [RANGE]` (the NPC whose melee hit last landed on V, in 10 s, else the
 nearest hostile, followed while `look target` holds the view: a block is
@@ -312,13 +312,19 @@ too), and `tandem-pilot` knows an instance by its folder
   standard library only) and plays the pad on a keyboard and a mouse
   (`pad.KeyDevice`): the left stick is W A S D, the right stick moves the
   pointer for as long as it is held, the triggers are the mouse buttons,
-  the buttons are keys (`--keys` changes any; LB and RB have none by
-  default). Keys are found by letter in that display's own keymap, so the
+  the buttons are keys (`--keys` changes any; LB is Tab, the scanner; RB
+  has none by default). Keys are found by letter in that display's own keymap, so the
   AZERTY layout does not matter. Nothing sent there reaches the desktop,
   Steam's Big Picture or another instance, whatever has the focus; the
   pilot refuses a game drawn on the desktop's own display
-  (`INSTANCE_DISPLAY=window`). It cannot steer by the triggers' travel:
-  drive with `act autodrive`. Every end of a run (and a closed device:
+  (`INSTANCE_DISPLAY=window`). While a `drive` step (or `calibrate
+steer`) runs, the pedals and the wheel are keys, the game's defaults
+  (`vehicleAccelerate` W): RT the gas (W), LT the brake (S), the left
+  stick's x the wheel (A, D), each held for its share of every 200 ms
+  (`pad.Pulse`) where a half pedal or a part turn is asked, so that the
+  step holds its speed; before, RT was the left mouse button, which fired
+  the gun and never moved the car (2026-12-23). A `trigger` step stays the
+  mouse buttons. Every end of a run (and a closed device:
   `serve`'s end, a second signal) asks the display which of its keys are
   still down (`QueryKeymap`) and lets go of them, whatever its own map
   says: `WARN still down at the run's end, let go: w (display)`.

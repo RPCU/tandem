@@ -125,7 +125,8 @@ public:
   std::uint64_t PlacedOf(proto::NpcId npc);
   // The member id of `entry` our new `npc` is named under (`ours`: the ids
   // our own NPCs carry; regions::PlacedMember; 0: every one is taken).
-  std::uint64_t PlacedFree(proto::NpcId npc, std::uint64_t entry, std::vector<std::uint64_t> ours);
+  std::uint64_t PlacedFree(proto::NpcId npc, std::uint64_t entry, std::vector<std::uint64_t> ours,
+                           bool alone);
   void NoteDeath(const proto::NpcDeath &death);
   // Whose game ran the placed NPC of that entity when it died (0: it lives).
   proto::PlayerId DiedBy(std::uint64_t entity);

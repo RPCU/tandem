@@ -118,6 +118,14 @@ struct Session::Impl {
     traffic.wire[kReceived].bytes += std::exchange(host->totalReceivedData, 0);
     traffic.wire[kReceived].messages += std::exchange(host->totalReceivedPackets, 0);
   }
+  // When each peer's last message came (Stats::unheardMs).
+  std::map<PeerId, enet_uint32> messageMs;
+  // Since anything came from `peer`: a message or an acknowledgement.
+  std::uint32_t UnheardMs(const ENetPeer *peer) const {
+    const auto quiet = QuietMs(peer);
+    const auto it = messageMs.find(IdOf(peer));
+    return it == messageMs.end() ? quiet : (std::min)(quiet, Since(enet_time_get(), it->second));
+  }
   // The relay link was holding its peers at the last Poll().
   bool relayHeld{};
 
@@ -211,6 +219,7 @@ struct Session::Impl {
       if (event.peer == connecting)
         connecting = nullptr;
       Watch(event.peer);
+      messageMs.erase(IdOf(event.peer)); // the slot's last peer's
       events.push_back({Event::Kind::Connected, IdOf(event.peer), std::nullopt});
       break;
     case ENET_EVENT_TYPE_DISCONNECT:
@@ -219,6 +228,7 @@ struct Session::Impl {
       events.push_back({Event::Kind::Disconnected, IdOf(event.peer), std::nullopt});
       break;
     case ENET_EVENT_TYPE_RECEIVE: {
+      messageMs[IdOf(event.peer)] = enet_time_get();
       const std::span bytes(reinterpret_cast<const std::byte *>(event.packet->data),
                             event.packet->dataLength);
       auto message = proto::Decode(bytes);
@@ -559,7 +569,8 @@ std::optional<Stats> Session::StatsOf(PeerId id) const {
     const auto it = m_impl->offline->connected.find(id);
     if (it == m_impl->offline->connected.end())
       return std::nullopt;
-    return Stats{.quietMs = static_cast<std::uint32_t>((PeekNowUs() - it->second) / 1000)};
+    const auto quiet = static_cast<std::uint32_t>((PeekNowUs() - it->second) / 1000);
+    return Stats{.quietMs = quiet, .unheardMs = quiet};
   }
   auto *peer = m_impl->PeerOf(id);
   if (!peer)
@@ -570,6 +581,7 @@ std::optional<Stats> Session::StatsOf(PeerId id) const {
       .packetLoss =
           static_cast<float>(peer->packetLoss) / static_cast<float>(ENET_PEER_PACKET_LOSS_SCALE),
       .quietMs = Impl::QuietMs(peer),
+      .unheardMs = m_impl->UnheardMs(peer),
   };
 }
 

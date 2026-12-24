@@ -49,7 +49,7 @@ query point strand dogtown $dogtown_at
 await_settled ours "$from" '' '' '' 90 >/dev/null || fail "our V did not settle in Dogtown within 90 s"
 past_loading "$silent" "$back"
 # The freeze names each router and start node once a game run: the whole log.
-whole() { remote "cd '$dir'; cat '$mark_file'"; }
+whole() { run_lines; }
 waitfor() { # PATTERN SECONDS
   local _
   for _ in $(seq $(($2 / 5))); do

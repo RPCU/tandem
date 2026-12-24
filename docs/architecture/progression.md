@@ -433,6 +433,7 @@ not run.
 | Loot | rolled per player; in the V's inventory, in the record | the same | — |
 | A vehicle bought or kept in the session | **lost** at home | in the record, unlocked at home | "the garage's vehicles and the boosts…" |
 | A cyberware capacity shard used in the session | **lost** (the shard gone, its capacity too) | `Humanity` in the record, set last by what it lacks | the same; `hostworld-capacity` |
+| A carry capacity shard, or a permanent food of the black market, used in the session | **lost** (the item gone, what it gave too) | counted where the game adds it (`UsedForGood.reds`: the effect's tag `CarryShard`; `ConsumeAction.ProcessPermanentFood`), the count in the record (`Snapshot::used`), at home each used once more the game's way: +2 `CarryCapacity`, a food's own next step from the save's counter (`vrecord::EatFood`). The count and what it counts are both the V in memory's until a save holds them, so a crash anywhere gives each once; one used in the frames around the record's last write before a crash may be lost, never given twice | "v journeys", "v record: what was used for good…", "…a food eaten…"; VM `UsedForGood.reds`; `hostworld-capacity` (these not run) |
 | Weapons handed to a security locker (a club's door) in the host's world, the session over before they came back | **lost** at home (the locker is the guest's own world's; `DisarmComponent` moves every weapon and quick slot item into it) | counted as the V's while its record is in force (`TandemVRecord.ReadLockers`): given back at home; a deposit made before the session and taken back in it is counted out of the V now (`CountOut`: our save's locker keeps it; until pass 3 it was there twice), and if the V no longer has it at the end (sold, dropped, traded) it is taken out of that locker at home (`vrecord::LockerKept`, `TakeFromLockers`); the lockers followed go on with a checkpoint's join again | VM `TestALockerFilledBeforeIsCountedOut` (not run); "v record: its file…" (the locker lines) |
 | The stash or a car's trunk used in the host's world | deposits lost, withdrawals doubled at home (the stash is the guest's own world's, never saved) | the storage screen moves nothing from the join's save to the gains given at home (`Home::StorageLocked`), a notice says why; a trade's table still moves | "home: our world's stash moves nothing…"; VM `TestStorageLocked`; `hostworld-stash` |
 
@@ -489,6 +490,28 @@ record write` time each side.
   "v journeys": the saves with their stamps, the records, joins from in
   game and the menu, crashes at any step, saves that fail) holds after
   every load that the V is exactly what was last made durable.
+- **What came after version 4** stands after the file's `end`, where 0.4.0
+  stops reading (`vrecord::Write`: `more` … `more-end`, an unknown key
+  passed over): 0.4.0 gives all it knows and leaves out the shards and
+  foods used in the session, lost as they were there before, never twice
+  (`tests/vrecord_040.hpp`, its own reader). A file cut in that block is no
+  whole record: its last-good copy is read, else what stands before `end`.
+- **A copy is given once a giving** (`vrecord::GiveOnce`): what the first
+  round lacked, less what each round gave, plus what one took. The game uses
+  some items the moment they come (`OnItemAddedToInventory`: a skill or
+  capacity shard, a permanent food, a readable, a money shard); one in the
+  pack at the record's last write was given at home, used at once, seen
+  missing and given again, up to seven times (read 2026-12-24, in 0.4.0 too;
+  not seen in game). Now it is given, and used, once. They stay items of the
+  record: left out, one our save's pack held unused before the session would
+  stay there with its gain come home as well.
+- **What is lost, never given twice** (known: the journeys' model): of what
+  the game uses as it comes, only one V picked up in the frames around the
+  record's last write, a leave or a crash right there: a carry shard whose
+  effect had not come; a cyberware capacity or point shard still in the
+  pack, when the session gave other capacity or points too (its own is hidden
+  by that lack); the components of junk V's perk takes apart, and the eddies
+  of a money shard, still in the pack. A skill shard's XP is not lost.
 - **What the player sees**: the game's own saving icon at the join and at
   home; one line each in the game's notice: `HostWorld-JoinSaving`,
   `HostWorld-In` (or `HostWorld-Carried` when it plays on with the last
@@ -508,10 +531,6 @@ failed`. No menu, no question.
   whose graph did not produce it corrupts it (Should a guest be offered…,
   below). Nothing fell out for free. What a guest did itself apart is set
   done at home (`quest-carryover.md`).
-- **Carry capacity shards**: the game saves them on V as it does capacity
-  (`CarryCapacity`), but a booster raises the same stat for a time, and the
-  value read cannot tell them apart; given for good it would be a gift.
-  To measure: the stat around `PlayerPuppet.OnStatusEffectApplied`.
 - **The stash**, and a car's trunk (the same storage): the guest's own
   world's, in memory in the host's world; moved, an item put in would be
   gone at home, one taken out there twice. So the storage screen opens
@@ -571,7 +590,8 @@ ToSetAside`, `AsideName`; `RecordsSetAside`), never deleted: no V takes
 2. **The stash.** Refused in the host's world (taken 2026-12-14: its
    screen moves nothing while the record is in force). Or: the stash in
    the record, set back at home (needs the game).
-3. **Carry capacity.** Not carried (taken). Or carried once measured.
+3. **Carry capacity.** Its shards are counted where the game adds them and
+   carried (the user, 2026-12-24).
 4. **The join's save for a join of the co-op menu.** None is written (the
    save it loaded is that world; taken): its record goes by the content
    match. Or one more quick save at each such join, stamped.
@@ -1088,8 +1108,10 @@ overturn there):
 14. **A held record never expires** and is never given to another V; its
     notice once a game run.
 15. **A record of another game patch waits** until a build has its table.
-16. **Cyberware capacity is carried; carry capacity is not** (a booster
-    cannot be told from a shard by reading the stat).
+16. **Cyberware capacity is carried by its stat; carry shards and the
+    permanent foods by their count** (a booster cannot be told from a shard
+    by reading the stat, and the save's counter of a food stops at the
+    fourth of its five steps).
 17. **The stash moves nothing in the host's world** (2026-12-14; until
     then its gap was documented): the storage screen is looked at, never
     moved from, while the V's record is in force (Not carried, below).

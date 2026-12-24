@@ -82,7 +82,10 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   (`ApplyRemoteLook` -2, `puppets::RelookStep`; the same keys again are
   skipped; a new body's entity id forgets what an earlier entity of that id
   wore, `engine::ForgetLook`); clothes alone change in place. Not yet run in
-  game (`look-mirror`). A
+  game (`look-mirror`). Limit, read in the exe and not verified in game: the
+  glamdoc's arm colours are one pair for the whole scene (research
+  `appearance.md` §13.462), so a partner's styled arms show our V's
+  colours. A
   puppet is hidden for want of a look (`PuppetVisibility.reds`, reason
   `nolook`) only while that body is built, or if it cannot be. The mock
   player's random look wears a real V body: the keys of every look it hears
@@ -140,16 +143,31 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   e.g. `visibilityRange`, are the base's), the icon and its colour (no
   mappin group knows the variant: the widgets fall back to their quest
   state), the name label in the world (the quest widget's display name or
-  distance text, rewritten after each native update: watch for flicker;
-  once our `SetText` reached a controller's distance text, the native
-  `UpdateDistanceText` only showed its raw format, "{0, number, 0}M", seen
-  2026-11-23 on a pooled controller, a hidden name and an empty one: from
-  then on that controller's distance is ours at each `OnUpdate`, whatever
-  mappin it holds, `QuestMappinController.m_tandemDistance`, metres or
-  "1.5KM" as the game writes them; seen right near, at 39 m, at 1.5 km and
-  on a marker made again, scenario `markers-distance`, 2026-11-23)
-  and on the map tooltip, and that the marker follows a seated player's car
-  copy.
+  distance text) and on the map tooltip, and that the marker follows a
+  seated player's car copy.
+  **The label's distance is ours alone.** The engine writes it every frame
+  of its own, outside `OnUpdate` (its update calls `UpdateDistanceText`
+  itself, research `presence.md` §13.35), and once our `SetText` had reached
+  a controller's text it showed its raw format there, "{0, number, 0}M":
+  at each `OnUpdate` we wrote over it (2026-11-23), but `OnUpdate` comes
+  only when the mark changed, so between two Vs standing still the raw text
+  stayed (optics, 17 s, 2026-12-23; 0.2.0 to 0.4.0). Now the controller's
+  reference to the text is taken for good (`TandemTakeText`; the engine's
+  writer returns on an empty one), we write it for whatever mark the pooled
+  controller holds, and `OnUpdate` asks for the next one
+  (`RequestForcedUpdate`, as vanilla's stealth marks do). Not yet run in
+  game.
+  **One name, one icon** (`TandemPresence.MarkerHidden`, core): the marker is
+  not drawn while the nameplate shows, which has its icon, the name and the
+  distance on one line, nor over a V on foot in the frame nearer than 5 m,
+  nameplates off too: up close the icon sat on the face or neck (pulled
+  inside the screen by the game, by the look of the clips of 2026-12-23),
+  a little farther over the name's letters. Over a V that lies, the marker hangs 0.7 m above its
+  feet, not 2 m. A registration the game drops (its request queue full, a
+  save loading with many mods: research `ui.md` §13.461) is asked again as
+  the quest pins are (`story::PinLost`: `marker: player N's was dropped by
+the game`), and one taken back that came all the same is taken off again
+  for 30 s (`TakeOff`).
   **One distance on every display** (`TandemMarkers.DistanceTo`,
   2026-11-28): the world label, the off-screen arrow's and the party
   entry's text all show the 3D distance from our V to where the session
@@ -223,6 +241,33 @@ switched (2026-12-05 23:13, 2026-12-06 09:02, 11:04, 14:30, 2.50; logs
 `its collider off (… AI collider Collider6044)`, the copy 0.00 m from its
 target for 15 s); its two failures in between (04:08, 06:51) were an
 undeclared `prop put back` fallback on the partner, the Vs still.
+
+## Arm cyberware
+
+A V with mantis blades, gorilla arms, a monowire or a launcher shows them on
+the others' screens as the game's own third-person V does (photo mode, the
+inventory's doll). Holstered: its look is sent with the arms group of the
+arm cyberware it wears, the appearance of that cyberware's holstered item
+(`holstered_mantis`, `holstered_strong`, `holstered_nanowire`,
+`holstered_launcher`; core `puppets::ArmsGroup`, `TandemArms.Ours`), any
+other the plain `holstered_default`; a group our V's state gives no keys
+for sends the plain arms (fallback `arms look`). A change of arms at a
+ripperdoc is a change of look: the puppet is built again with it
+(`puppets::RelookStep`). Drawn: the cyberware's weapon item in the puppet's
+hand brings arms and hands of its own, and once it is in the hand the
+puppet's own arms (its look's components named `a0_…`, `right_arm`,
+`left_arm` and the nails, `puppets::ArmsPart`) are switched off, looked at
+again each second (parts dressed later, a body built again), and those
+it switched off (only those: one the look had off stays off) on again
+once the hand holds something else (`puppets::ArmsStep`, `Arms.reds`), as
+photo mode takes V's holstered arms off once the cyberware's show
+(`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`). Lines:
+`arms: player N's own arms hidden, RECORD drawn in its hand: K parts
+(names)`, `… shown again: …`. The drawn arms keep photo mode's limits: a
+jacket's sleeves show over them, and the skin tone is the item's.
+Glamdoc's arm colours are one pair per game, the renderer's: a partner's
+styled arms are drawn in our V's colours. Scenario `pair-arms`: a close-up
+of each arm, drawn and holstered.
 
 ## Open problems
 

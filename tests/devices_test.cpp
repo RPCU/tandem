@@ -690,6 +690,27 @@ TEST_CASE("a guest's load asks the host's device record again") {
   CHECK(s.a->Devices().Digest() == s.host->Devices().Digest());
 }
 
+TEST_CASE("the device record asked inside the host's cooldown is answered when it ends") {
+  // A guest's save load a moment after a digest's ask: the host dropped the
+  // second one, and nothing healed it (the guest's record, equal to the
+  // host's, was right; its new world's devices were not).
+  auto s = Start(false, {.digest = 100ms, .resyncCooldown = 1s});
+  s.host->ReportDevice(Door(proto::kDeviceOpen, s.host->You()));
+  REQUIRE(s.Run([&] { return s.aGame.words == 1; }));
+  s.a->AskResync(proto::kDomainDevices);
+  REQUIRE(s.Run([&] { return s.aGame.resets == 1 && s.aGame.words == 2; }));
+  // Twice at once: owed, one answer once its half cooldown (500 ms) is over.
+  s.a->AskResync(proto::kDomainDevices);
+  s.a->AskResync(proto::kDomainDevices);
+  s.RunFor(150ms);
+  CHECK(s.aGame.resets == 1);
+  CHECK(s.Run([&] { return s.aGame.resets == 2 && s.aGame.words == 3; }));
+  CHECK(s.a->Devices().Digest() == s.host->Devices().Digest());
+  // Nothing more owed: no third answer.
+  s.RunFor(700ms);
+  CHECK(s.aGame.resets == 2);
+}
+
 // ---- Glass and breakable scenery (devices.md) ----
 
 TEST_CASE("fractures: a pane is told once, and what our replay breaks never") {

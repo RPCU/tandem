@@ -580,3 +580,22 @@ public abstract class VmStubsWorld {
 // A journal entry (JournalEntry is abstract): JournalManager.GetEntry finds
 // one named "journal:<hash>".
 public class VmJournalEntry extends JournalEntry {}
+
+// A body that came (live.rs): what the scene's own makers give theirs.
+public abstract class VmLive {
+  public static func Came(body: ref<Entity>, spec: ref<DynamicEntitySpec>) -> Void {
+    let car = body as VmCar;
+    if IsDefined(car) {
+      car.vmRecord = spec.recordID;
+    }
+    let npc = body as VmNpc;
+    if IsDefined(npc) {
+      npc.vmRecord = spec.recordID;
+      npc.vmAttitude = new VmAttitude();
+      VmScene.Character(spec.recordID);
+      npc.VmKeepBoard(npc.GetPuppetStateBlackboard());
+      npc.VmBloodPool(true);
+    }
+    VmScene.Pools().Set(body.GetEntityID(), gamedataStatPoolType.Health, 100.0);
+  }
+}

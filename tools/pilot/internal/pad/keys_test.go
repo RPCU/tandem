@@ -92,6 +92,11 @@ func TestKeyDeviceMovesAndSprints(t *testing.T) {
 	if got := r.take(); got != "shift true, shift false" {
 		t.Fatalf("click at rest: %s", got)
 	}
+	_ = d.Button(LB, true)
+	_ = d.Button(LB, false)
+	if got := r.take(); got != "tab true, tab false" {
+		t.Fatalf("the scanner: %s", got)
+	}
 	_ = d.Button(A, true)
 	_ = d.Trigger(RT, 0.9)
 	_ = d.Trigger(RT, 0.2)
@@ -99,7 +104,7 @@ func TestKeyDeviceMovesAndSprints(t *testing.T) {
 	if got := r.take(); got != "space true, mouse1 true, mouse1 false, space false" {
 		t.Fatalf("jump and fire: %s", got)
 	}
-	if err := d.Button(LB, true); err == nil || !strings.Contains(err.Error(), "--keys lb=KEY") {
+	if err := d.Button(RB, true); err == nil || !strings.Contains(err.Error(), "--keys rb=KEY") {
 		t.Fatalf("an unbound button must say how to bind it: %v", err)
 	}
 }
@@ -228,5 +233,51 @@ func TestCloseLetsGoOfWhatTheDisplayHolds(t *testing.T) {
 	_ = d.Close()
 	if out.holds('w') || !out.closed {
 		t.Fatalf("w held %v, closed %v", out.holds('w'), out.closed)
+	}
+}
+
+// Driving on a keyboard: RT is W, LT is S, the stick's x A or D, each held
+// for its share of every Pulse (the left mouse button fired the gun and
+// the car never moved, 2026-12-23).
+func TestKeyDeviceDrivesWithKeys(t *testing.T) {
+	r := &recorder{}
+	d := NewKeyDevice(r, DefaultKeymap(), 1000, time.Hour)
+	defer d.Close()
+	at := time.Unix(1000, 0)
+	d.now = func() time.Time { return at }
+	_ = d.Driving(true)
+	_ = d.Trigger(RT, 1)
+	if got := r.take(); got != "w true" {
+		t.Fatalf("full gas: %q", got)
+	}
+	// A half pedal: held for the first half of each pulse.
+	_ = d.Trigger(RT, 0.5)
+	if got := r.take(); got != "" {
+		t.Fatalf("half gas, early in the pulse: %q", got)
+	}
+	at = at.Add(Pulse * 6 / 10)
+	_ = d.Stick(LeftStick, -0.7, 0)
+	if got := r.take(); got != "w false, a true" {
+		t.Fatalf("half gas late in the pulse, steering left: %q", got)
+	}
+	at = at.Add(Pulse * 5 / 10)
+	_ = d.Trigger(LT, 0)
+	if got := r.take(); got != "w true" {
+		t.Fatalf("the next pulse: %q", got)
+	}
+	_ = d.Trigger(RT, 0)
+	_ = d.Trigger(LT, 1)
+	_ = d.Stick(LeftStick, 0, 0)
+	if got := r.take(); got != "w false, s true, a false" {
+		t.Fatalf("brake: %q", got)
+	}
+	_ = d.Driving(false)
+	if got := r.take(); got != "s false" {
+		t.Fatalf("out of the car: %q", got)
+	}
+	// On foot again, RT is the left mouse button.
+	_ = d.Trigger(RT, 1)
+	if got := r.take(); got != "mouse1 true" {
+		t.Fatalf("on foot: %q", got)
 	}
 }

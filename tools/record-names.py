@@ -27,7 +27,8 @@ scenarios name is one of 2.51's TweakDB (the simulated guest's camo,
 BaseStatusEffect.OpticalCamoPlayerBuff, and a car of 2.50's mods' were
 none: soak-host, soak-guest, b32), and a scenario's `name:PART` finds a
 boss record of our table (`boss spawn`'s search: Woodman's record is
-rarity Normal, b32). With the TweakDB cached, the list is checked current.
+rarity Normal, b32). A record is fit for its use too (problems_fit): a boss
+has a name, an item goes in the hand it is given to, a hack is a program's. With the TweakDB cached, the list is checked current.
 
 A line that must compare a name (a test command's search by name) says why
 in a comment starting `// names:` on it or the line above.
@@ -37,12 +38,15 @@ Usage: tools/record-names.py [write|check|scenarios|tweakdb [FILE]]   (exit 1 on
 
 import os
 import re
-import struct
 import sys
 import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools/archive"))
+
+import tweakdb  # noqa: E402
+
 TABLE = ROOT / "core/src/record_names.inc"
 RECORDS = ROOT / "tools/records-2.51.txt"
 TWEAKDB = Path(os.environ.get("TANDEM_TWEAKDB", Path.home() / ".cache/tandem/tweakdb/tweakdb_ep1.bin"))
@@ -302,49 +306,37 @@ def check_scenarios(have):
 
 
 # ---------------------------------------------------------------- 2.51's TweakDB
-def fnv64(text):
-    h = 0xCBF29CE484222325
-    for c in text.encode():
-        h = ((h ^ c) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
-    return h
-
-
-class TweakDB:
-    """The game's r6/cache/tweakdb_ep1.bin: its records' ids, and its
-    TweakDBID flats (a record's field that names another)."""
-
-    def __init__(self, path):
-        data = path.read_bytes()
-        _, _, _, _, flats, records = struct.unpack_from("<6I", data, 0)
-        count = struct.unpack_from("<I", data, records)[0]
-        self.records = {struct.unpack_from("<Q", data, records + 4 + 12 * i)[0] & 0xFFFFFFFFFF for i in range(count)}
-        self.ids = {}
-        groups = struct.unpack_from("<I", data, flats)[0]
-        for g in range(groups):
-            kind, _, _, at = struct.unpack_from("<QIII", data, flats + 4 + 20 * g)
-            if kind != fnv64("TweakDBID"):
-                continue
-            n = struct.unpack_from("<I", data, at)[0]
-            values = struct.unpack_from(f"<{n}Q", data, at + 4)
-            at += 4 + 8 * n
-            keys = struct.unpack_from("<I", data, at)[0]
-            for k in range(keys):
-                key, index = struct.unpack_from("<QI", data, at + 4 + 12 * k)
-                self.ids[key & 0xFFFFFFFFFF] = values[index] & 0xFFFFFFFFFF
+class TweakDB(tweakdb.TweakDB):
+    """2.51's records, and what the scenarios need of one (its kind and fit)."""
 
     def has(self, name):
         return record_id(name) in self.records
 
     def kind(self, name):
         """A Character record's kind as boss spawn's search reads it."""
-        rarity = self.ids.get(record_id(name + ".rarity"))
-        npc = self.ids.get(record_id(name + ".characterType"))
+        rarity = self.field(record_id(name), "rarity", "TweakDBID")
+        npc = self.field(record_id(name), "characterType", "TweakDBID")
         for kind, wanted in (("chimera", npc == record_id("NPCType.Chimera")),
                              ("cerberus", npc == record_id("NPCType.Cerberus")),
                              ("boss", rarity == record_id("NPCRarity.Boss"))):
             if wanted:
                 return kind
         return "-"
+
+    def fit(self, name):
+        """What the record can be used for, in words (problems_fit)."""
+        record, space = record_id(name), name.split(".")[0]
+        if space == "Character":
+            keys = [self.field(record, f, "gamedataLocKeyWrapper") for f in ("displayName", "fullDisplayName")]
+            return ["named" if any(keys) else "nameless"]
+        if space == "Items":
+            slots = self.field(record, "placementSlots", "array:TweakDBID") or []
+            hands = (("right", "AttachmentSlots.WeaponRight"), ("left", "AttachmentSlots.WeaponLeft"))
+            return [word for word, slot in hands if record_id(slot) in slots] or ["nohand"]
+        if space == "QuickHack":
+            lists = self.flats("array:TweakDBID").values()
+            return ["listed" if any(record in values for values in lists) else "unlisted"]
+        return []
 
 
 # A record literal of C++ ("Ns.name", TweakDBID("Ns.name")).
@@ -364,7 +356,7 @@ def used_250(spaces):
             for name in CPP_RECORD.findall(line.split("//", 1)[0]):
                 if name.split(".")[0] in spaces and name.split(".")[-1] not in EXTENSIONS:
                     out.setdefault(name, f"{path.relative_to(ROOT)}:{number}")
-    for path in files("tools/scenarios/*.sh"):
+    for path in files("tools/scenarios/*.sh", "tools/showcase/shots/*.sh"):
         for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
             if line.lstrip().startswith("#"):
                 continue
@@ -393,12 +385,17 @@ def found_by(part, have):
 
 def read_250():
     """{name: kind} of tools/records-2.51.txt."""
+    return {name: words[0] if words else "" for name, words in read_fit().items()}
+
+
+def read_fit():
+    """{name: [kind, fit…]} of tools/records-2.51.txt."""
     out = {}
     if RECORDS.exists():
         for line in RECORDS.read_text().splitlines():
             if line and not line.startswith("#"):
-                name, _, kind = line.partition(" ")
-                out[name] = kind or ""
+                name, *words = line.split()
+                out[name] = words
     return out
 
 
@@ -411,11 +408,14 @@ def render_250(used, have, db):
         "# Generated by tools/record-names.py tweakdb (task names:check): the records",
         "# the mock player, the simulator and the scenarios name that 2.51's TweakDB",
         "# holds (r6/cache/tweakdb_ep1.bin), and each Character record a scenario's",
-        "# name:PART finds, with its kind (boss, chimera, cerberus; - for none).",
+        "# name:PART finds, with its kind (boss, chimera, cerberus; - for none) and",
+        "# what it fits: a character named or nameless, the hands an item goes in,",
+        "# a hack listed by a program or a character or not.",
         "# Do not edit: run `python3 tools/record-names.py tweakdb [FILE]`.",
     ]
     for name in sorted(names):
-        lines.append(f"{name} {db.kind(name)}" if name.startswith("Character.") else name)
+        kind = [db.kind(name)] if name.startswith("Character.") else ["-"] if name.startswith(("Items.", "QuickHack.")) else []
+        lines.append(" ".join([name, *kind, *db.fit(name)]))
     return "\n".join(lines) + "\n", sorted(n for n in used if not db.has(n))
 
 
@@ -437,6 +437,52 @@ def problems_250(used, listed, parts, have):
     return problems
 
 
+# What a scenario or a shot does with a record: (its words, the record must
+# be, what goes wrong otherwise).
+RECORD = r"[\"']?((?:Items|QuickHack)\.[A-Za-z0-9_]+)"
+USES = (
+    (re.compile(r"(?:\btest give|\bstory scene prop|--hold) " + RECORD), "right", "it does not go in the right hand"),
+    (re.compile(r"--hold-left " + RECORD), "left", "it does not go in the left hand"),
+    (re.compile(r"\b(?:hack npc|optics hack) " + RECORD), "listed", "no program holds it: no deck can run it"),
+)
+
+
+def problems_fit(lines, fits):
+    """Each record named is fit for its use: `lines` are (where, text)."""
+    problems = []
+    for where, text in lines:
+        for name in sorted(set(re.findall(r"\bCharacter\.[A-Za-z0-9_]+", text))):
+            words = fits.get(name, [])
+            if "nameless" in words and words[0] != "-":
+                problems.append(f"{where}: {name} is a boss with no name in 2.51's TweakDB: its bar shows the entity's (NC RESIDENT); name the record the quest spawns")
+        for pattern, wanted, why in USES:
+            for name in pattern.findall(text):
+                if name in fits and len(fits[name]) < 2:
+                    problems.append(f"{where}: {name}: tools/records-2.51.txt does not say what it fits (a row of before): run python3 tools/record-names.py tweakdb")
+                elif name in fits and wanted not in fits[name]:
+                    problems.append(f"{where}: {name}: {why} (2.51's TweakDB)")
+    return problems
+
+
+def used_lines():
+    for path in files("tools/scenarios/*.sh", "tools/showcase/shots/*.sh"):
+        for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+            if not line.lstrip().startswith("#"):
+                yield f"{path.relative_to(ROOT)}:{number}", line
+
+
+def self_check_fit():
+    """The unfit records of 12-20 and 12-23 are found: a boss the bar called
+    NC RESIDENT, a scene prop for the left hand alone, a hack of no deck."""
+    fits = {"Character.main_boss_sasquatch": ["boss", "nameless"], "Character.q110_animals_boss": ["boss", "named"],
+            "Character.kab_ganger": ["-", "nameless"], "Items.FirstAidWhiffV0": ["-", "left"], "QuickHack.Gone": ["-", "unlisted"]}
+    for text in ("${BOSS_RECORD:-Character.main_boss_sasquatch}", "cmd story scene prop Items.FirstAidWhiffV0", "cmd hack npc QuickHack.Gone"):
+        assert problems_fit([("x.sh:1", text)], fits), text
+    assert "record-names.py tweakdb" in problems_fit([("x.sh:1", "cmd test give Items.Old")], {"Items.Old": []})[0]
+    for text in ("${BOSS_RECORD:-Character.q110_animals_boss}", "cmd npc hostile Character.kab_ganger", "--hold-left Items.FirstAidWhiffV0"):
+        assert not problems_fit([("x.sh:1", text)], fits), text
+
+
 def self_check_250():
     """The 2.50 mistakes of b32 are still found: the simulated camo, a
     street car 2.51 lacks, and name:woodman (rarity Normal)."""
@@ -454,8 +500,9 @@ def self_check_250():
 
 def check_250(have, spaces):
     self_check_250()
+    self_check_fit()
     used, listed = used_250(spaces), read_250()
-    problems = problems_250(used, listed, lookups(), have)
+    problems = problems_250(used, listed, lookups(), have) + problems_fit(used_lines(), read_fit())
     if TWEAKDB.exists():
         text, lacking = render_250(used, have, TweakDB(TWEAKDB))
         if text != (RECORDS.read_text() if RECORDS.exists() else "") and not lacking:
@@ -479,7 +526,7 @@ def main(argv):
             print(f"record-names: {len(lacking)} record(s) 2.51 lacks: tools/records-2.51.txt not written")
             return 1
         RECORDS.write_text(text)
-        print(f"record-names: {len(text.splitlines()) - 5} records written to {RECORDS.relative_to(ROOT)}")
+        print(f"record-names: {sum(not line.startswith('#') for line in text.splitlines())} records written to {RECORDS.relative_to(ROOT)}")
         return 0
     if mode == "write":
         names, _ = collect()

@@ -12,8 +12,8 @@ expect "setting: relay = $RELAY" 10
 mark
 cmd coop host
 expect 'session: starting as host on UDP 27450' 10
-expect 'coop notice: Co-op join code: [0-9A-Z-]+ \[Session-Code\]' 30
-code=$(since | sed -n 's/.*coop notice: Co-op join code: \([0-9A-Z-]*\) \[Session-Code\].*/\1/p' | tail -1)
+expect 'coop notice: Co-op join code: [0-9A-Z-]+, copied: .*\[Session-CodeCopied\]' 30
+code=$(since | sed -n 's/.*coop notice: Co-op join code: \([0-9A-Z-]*\), copied: .*\[Session-CodeCopied\].*/\1/p' | tail -1)
 [[ -n $code ]] || fail "no join code in the notice"
 reject 'coop notice: Hosting co-op'
 cmd coop status

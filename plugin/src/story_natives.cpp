@@ -2762,6 +2762,10 @@ struct TandemStory : Red::IScriptable {
   static std::int32_t PinFor(bool proxyHere, float ownDistance) {
     return story::PinFor(proxyHere, ownDistance);
   }
+  // Whether the game lost a pin of ours (story::PinLost).
+  static bool PinLost(bool found, float since, std::int32_t again) {
+    return story::PinLost(found, since, again);
+  }
 
   // Game thread, each tick: the credits began since the last call and we
   // are in a session: it ends now (story::CreditsEndSession).
@@ -3274,6 +3278,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(HostCounter);
   RTTI_METHOD(HostPins);
   RTTI_METHOD(PinFor);
+  RTTI_METHOD(PinLost);
   RTTI_METHOD(PastNoReturn);
   RTTI_METHOD(SendProgress);
   RTTI_METHOD(OwnProgress);

@@ -267,6 +267,8 @@ public class TandemWheelsSync {
     // (two vehicles' at once may; AGENTS.md, hooks on job threads).
     ArrayResize(this.m_bumpPlayers, 8);
     ArrayResize(this.m_bumpAt, 8);
+    // Said, as Activities.reds Start: loaded out of a gunfight in a car.
+    TandemWheels.SendCombat(0, 0u, TDBID.None());
   }
 
   public func InSession() -> Bool {

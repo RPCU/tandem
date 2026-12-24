@@ -16,6 +16,7 @@ public abstract class TandemCampaigns {
     system.SetCampaign(TandemCampaignNative.WorldLoaded(seconds, system.Campaign()));
     system.m_campaignNotice = "";
     if hosting {
+      system.m_copyCode = true;
       if !system.Campaign() {
         TandemCampaigns.MarkCampaign(system);
       }

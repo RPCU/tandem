@@ -45,6 +45,36 @@ TEST_CASE("comms rules: the phone's call by the link as it stands") {
   CHECK(comms::CallNotice(true, LinkState::Linked, LinkSetting::Auto) == 0);
 }
 
+TEST_CASE("comms rules: the ping key on a partner never ends a link") {
+  using comms::PartnerPress;
+  using comms::PressOnPartner;
+  // Linked, however it began (automatic, asked, theirs accepted), a call on
+  // or not: the press is a ping.
+  for (const auto setting : {LinkSetting::Auto, LinkSetting::Ask})
+    for (const bool ringing : {false, true})
+      CHECK(PressOnPartner(setting, LinkState::Linked, ringing) == PartnerPress::Ping);
+  for (const auto setting : {LinkSetting::Auto, LinkSetting::Ask}) {
+    // Nothing between us, or their request: the phone's call, which asks or
+    // accepts, never cancels or hangs up.
+    for (const auto state : {LinkState::None, LinkState::Offered}) {
+      CHECK(PressOnPartner(setting, state, false) == PartnerPress::Call);
+      CHECK(comms::CallsOn(state));
+    }
+    // Ours: ringing, left alone; not taken, asked again.
+    CHECK(PressOnPartner(setting, LinkState::Asking, true) == PartnerPress::Asked);
+    CHECK(PressOnPartner(setting, LinkState::Asking, false) == PartnerPress::Call);
+    CHECK(comms::PhoneCall(setting, LinkState::Asking, false, false) ==
+          comms::kCallWithdrawn + static_cast<int>(LinkState::None));
+  }
+  for (const auto state :
+       {LinkState::None, LinkState::Asking, LinkState::Offered, LinkState::Linked})
+    CHECK(PressOnPartner(LinkSetting::Off, state, false) == PartnerPress::LinksOff);
+  // The phone ends every link, an automatic one too.
+  CHECK(comms::PhoneCall(LinkSetting::Auto, LinkState::Linked, false, false) ==
+        static_cast<int>(LinkState::Linked));
+  CHECK_FALSE(comms::CallsOn(LinkState::Linked));
+}
+
 TEST_CASE("comms rules: what a link's change says, and when a call ends") {
   CHECK(comms::NewsOf(false, LinkState::Linked, LinkState::None, LinkSetting::Ask) ==
         LinkNews::Gone);
@@ -87,4 +117,23 @@ TEST_CASE("comms rules: the call view's time, by its mode") {
   CHECK(comms::CallLapsed(3, 5.f, 10.f, true));
   // Ringing (theirs) has no time of its own.
   CHECK_FALSE(comms::CallLapsed(1, 100.f, 10.f, false));
+}
+
+TEST_CASE("comms rules: the ping key's hint shows once, in a quiet moment") {
+  using comms::Tip;
+  using comms::TipStep;
+  // 3 s of calm, then 12 s on screen, then never again.
+  CHECK(TipStep(true, false, true, false, 12.9f, 10.f) == Tip::Keep);
+  CHECK(TipStep(true, false, true, false, 13.f, 10.f) == Tip::Show);
+  CHECK(TipStep(true, true, true, false, 24.9f, 13.f) == Tip::Keep);
+  CHECK(TipStep(true, true, true, false, 25.f, 13.f) == Tip::Seen);
+  // A fight: off, still owed.
+  CHECK(TipStep(true, true, false, false, 15.f, 13.f) == Tip::Hide);
+  CHECK(TipStep(true, false, false, false, 99.f, 10.f) == Tip::Keep);
+  // The key pressed, the hint up or not: known.
+  CHECK(TipStep(true, true, true, true, 14.f, 13.f) == Tip::Seen);
+  CHECK(TipStep(true, false, false, true, 14.f, 13.f) == Tip::Seen);
+  // Seen, or pings off: nothing, and nothing left on screen.
+  CHECK(TipStep(false, false, true, true, 99.f, 0.f) == Tip::Keep);
+  CHECK(TipStep(false, true, true, false, 99.f, 0.f) == Tip::Hide);
 }

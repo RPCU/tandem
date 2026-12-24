@@ -32,6 +32,10 @@ void BindPosePuppet(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::En
 void PoseStreamReport();
 // (test) a seated puppet's hips: 0 its player's, 1 their height only.
 void PoseSeatedHips(int mode);
+// Our V's seat combat (proto::SeatCombat, as sent): while it aims its own
+// gun from a seat, its arms are read from its own bones, not its shadow's
+// (pose::AimsByHand; vehicle-combat.md, "Hands"). Any thread.
+void PoseSeatCombat(int mode);
 
 // Scene replay (docs/architecture/scene-replay.md), game thread. Host: the
 // NPC whose body is read as actor `npc` (null entity: no longer). Guest: the

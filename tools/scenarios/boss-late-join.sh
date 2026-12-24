@@ -3,8 +3,8 @@
 # regression: passed in game 2026-12-06 (passes.txt, instance a)
 # needs two games
 # BOSS_RECORD: another Character record (kind:K, name:S); default
-# Character.main_boss_adam_smasher.
+# Character.q113_boss_smasher.
 # To look at: the partner's Smasher already without his front plate and arm
 # (phase 2) the moment it sees him.
 BOSS_LATE=1
-boss_fight "${BOSS_RECORD:-Character.main_boss_adam_smasher}" boss-late-join
+boss_fight "${BOSS_RECORD:-Character.q113_boss_smasher}" boss-late-join

@@ -155,6 +155,9 @@ public abstract class TandemPartyCommands {
         i -= 1;
       }
       TandemOutcomes.TestLimbs(system.GetGameInstance(), target);
+    } else if StrBeginsWith(command, "puppet hands") {
+      // (test, GunProbe.reds) puppet hands [N]: the puppet's hands, its gun.
+      TandemGunProbe.Run(system, command);
     } else if StrBeginsWith(command, "comms") {
       // Comms.reds: comms report | ping | link [NAME] | unlink [NAME] | accept | tag.
       if IsDefined(system.m_comms) {

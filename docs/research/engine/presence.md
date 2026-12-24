@@ -299,6 +299,17 @@ IsPhotoModeActive()` (`:53351`) and the blackboard
 gamedataStatPoolType.Health, true)` is a percentage 0..100 (`:83547`,
   as the boss bar divides it by 100, `:190946`).
 
+#### A world label's distance is written by the engine each frame
+
+`QuestMappinController`'s native frame update (it ends at `0x1430A09EB`)
+calls the bodies of `UpdateDistanceText` (`0x1430A09F0`) and
+`UpdateDisplayName` (`0x1430A0FC0`) itself, outside the script's
+`OnUpdate`, while the root is shown and its opacity is over a floor. The
+first returns at once on an empty `distanceText` reference (`+0x2E0`), and
+rewrites the text only when the rounded distance (`+0x2C0`) changed.
+`RequestForcedUpdate` sets a byte (`+0xE2`) and nothing else; who reads it
+was not found. [2.51-offline]
+
 ### 13.93 Swimming's effects and sounds, a projectile put on a path (2026-11-20, read in final.reds, not run)
 
 **Swimming.** V's swimming is a state machine of its own
@@ -595,3 +606,16 @@ n"entRagdollComponent")`, `final.reds:106800`). [2.5-verified] (RTTI)
   gets no pool of its own; the event queued on it by hand spreads one, its
   own handler's (`regions.md`, "Corpses": once the copy is laid).
   [2.5-untested] [to-see]
+
+### 13.464 Which sounds have a place (2026-12-24, `eventsmetadata.json` of 2.51)
+
+- `base\sound\event\eventsmetadata.json` (`audio_1_general.archive`; a cooked
+  `audioAudioEventArray`) lists 23,634 events with their durations and, for
+  12,946, a `maxAttenuation` in metres. Read as: with one, the event is heard
+  from its emitter; without, flat. [2.51-static] for the list,
+  [to-hear] for the reading.
+- No `ui_*` event a mark uses has one (`ui_menu_map_pin_created`,
+  `ui_jingle_chip_malfunction`, `ui_hacking_access_granted`). The quickhacks'
+  have 50 m: `quickhack_ping` (3.5 to 3.7 s), `quickhack_reboot_optics` (1.2
+  s), `quickhack_memory_wipe` (1.3 s); `dev_surveillance_camera_detect` 30 m
+  (0.8 s). [2.51-static]

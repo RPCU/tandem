@@ -42,7 +42,7 @@ expect_value "$in_where" '~' 'dogtown true'
 # Dogtown's open world met by the freeze: kept running (its own roots), its
 # activities classed as the leader's; never one of them frozen as story.
 # The freeze names a root once a game run: the whole log is read.
-whole() { remote "cd '$dir'; cat '$mark_file'"; }
+whole() { run_lines; }
 met=''
 for _ in $(seq 12); do
   if whole | has -aE "quest: open-world phase keeps running: phase 0x[0-9a-f]+ \\(resource 0x($world)\\)"; then

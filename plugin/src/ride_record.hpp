@@ -31,6 +31,7 @@ struct Draw {
   std::uint64_t frameStepUs{}; // it less the last frame's (Runtime::FrameStepUs)
   std::uint64_t hostNowUs{};   // the host clock at the frame's moment
   std::uint64_t delayUs{};
+  std::uint64_t bodyDelayUs{};   // the driver's body's: the delay's floor
   std::uint64_t targetDelayUs{}; // the delay the body's track moves toward
   std::uint64_t targetUs{};      // hostNow less the delay
   sync::VehicleTrack::Trace trace;

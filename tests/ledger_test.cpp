@@ -11,6 +11,8 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+
 #include <string>
 
 using namespace tandem;
@@ -384,4 +386,39 @@ TEST_CASE("twins: by place only within reach, of the same record, and never one 
         std::vector<Pair>{{.theirs = 0, .ours = 1, .identity = true}, {.theirs = 1, .ours = 0}});
   CHECK(Match({}, mine).empty());
   CHECK(Match(mixed, {}).empty());
+}
+
+TEST_CASE("twins: who stands in for each of three alike, one for one") {
+  using twins::StandIn;
+  using twins::Stands;
+  constexpr std::uint64_t entry = 0xC4CEA62160E3371Aull;
+  const std::vector<twins::Body> ours{{.position = {0.f, 0.f, 0.f}, .entity = entry},
+                                      {.position = {1.9f, 0.f, 0.f}, .entity = entry},
+                                      {.position = {0.f, 1.9f, 0.f}, .entity = entry}};
+  const auto stands = [&](const std::vector<StandIn> &theirs) {
+    std::vector<Stands> out;
+    for (std::size_t i = 0; i < ours.size(); ++i)
+      out.push_back(twins::StandsFor(theirs, ours, i, ours[i].position));
+    return out;
+  };
+  // One of theirs, at the second's post, standing at `at`.
+  const auto at = [&](proto::Vec3 post, proto::Vec3 now, bool here = true) {
+    return StandIn{.post = {.position = post, .entity = entry + 65}, .at = now, .here = here};
+  };
+  const proto::Vec3 first{0.1f, 0.f, 0.f}, second{2.1f, 0.f, 0.f}, third{0.f, 2.f, 0.f};
+  CHECK(stands({}) == std::vector{Stands::No, Stands::No, Stands::No});
+  // One of theirs holds back one of ours, the one at its post.
+  CHECK(stands({at(second, second)}) == std::vector{Stands::No, Stands::Beside, Stands::No});
+  CHECK(stands({at(second, second, false)}) == std::vector{Stands::No, Stands::Coming, Stands::No});
+  // It walked off: that one's still.
+  CHECK(stands({at(second, {30.f, 0.f, 0.f})}) ==
+        std::vector{Stands::No, Stands::Here, Stands::No});
+  // The third is ours to share (their game has nobody there), and the first's
+  // stand-in walks past it: the two held back stay held, the third ours.
+  CHECK(stands({at(first, third), at(second, second)}) ==
+        std::vector{Stands::Beside, Stands::Beside, Stands::No});
+  // Two games name one person, each at its post: the third has nobody.
+  const auto twice = stands({at(first, first), at(first, first)});
+  CHECK(twice[0] == Stands::Beside);
+  CHECK(std::ranges::count(twice, Stands::No) == 1);
 }

@@ -712,6 +712,15 @@ bool ObjectivesNews(const proto::QuestObjectives &sent, const proto::QuestObject
 inline constexpr float kPinSameMetres = 10.f;
 inline constexpr std::int32_t kPinOwn = 0, kPinOnProxy = 1, kPinAtPlace = 2;
 std::int32_t PinFor(bool proxyHere, float ownDistance);
+// A pin of ours the game lost: MappinSystem's requests wait in a queue of
+// 4096, and one made while it is full (a save loading with many map markers)
+// is dropped although it has an id (research ui.md §13.461). Lost when the
+// game has no such mappin (`found`) kPinLostSeconds after we asked; asked
+// again kPinAgain times in all for one pin (`again`: those made so far), each
+// wait twice the one before (1, 2, 4, 8, 16 s: a queue full for long).
+inline constexpr float kPinLostSeconds = 1.f;
+inline constexpr std::int32_t kPinAgain = 5;
+bool PinLost(bool found, float since, std::int32_t again);
 // Our game passed a point of no return: its quest system ran a checkpoint
 // flagged pointOfNoReturn (`checkpoint`: questCheckpointNodeDefinition, the
 // save the game loads after an ending; research story.md §13.389), or it

@@ -34,6 +34,15 @@ recommendation below as built, and no text chat (6).
    native replicated system. To check in game: that `TagButton` reaches a
    listener outside focus mode on keyboard and pad, and what else the pad's
    binding does there (§13.39).
+   **Its hint, once** (2026-12-24, not run in game; scenario `ping-tip`): the
+   key does nothing in single player, so nobody finds it alone. The first
+   quiet moment beside a partner (3 s with no fight, scene, screen or call,
+   a partner up within 30 m) the game's own input hint shows it with the
+   player's binding for 12 s, "Mark what you look at for your partners"
+   (`Tips.reds`, core `comms::TipStep`). A fight, or our V down, takes it off and it
+   comes back later, its 12 s counted all together; shown to its end, or the key pressed, it is seen for good:
+   `ping_tip = off` in `tandem.ini`, never the save. The test roles have it
+   off (`tools/game.sh role`).
 2. **The link: automatic in a co-op pair, with a setting** (decided).
    `tandem.ini` `link = auto` (default): every partner is linked from the
    start, until either side breaks it; `ask`: a link starts on a request
@@ -42,8 +51,8 @@ recommendation below as built, and no text chat (6).
    once (`Comms::Configure`: in a session a new link default replaces the
    consents given so far and is sent at once; pings off stops new pings, a
    team target still shows). The request itself is the game's way:
-   aim at the partner's V and press the tag key (asks, accepts their
-   request, or breaks the link), or call them from the game's phone (The
+   aim at the partner's V and press the tag key (asks, or accepts their
+   request), or call them from the game's phone (The
    phone, below); the partner's game rings as for a call (the game's
    ringtone, unless one of its own calls is up), with the HUD's on-screen
    message "NAME is calling: link to share scans and pings" and two input
@@ -62,9 +71,35 @@ recommendation below as built, and no text chat (6).
    two to four friends who join each other want shared
    scans without a ceremony; `ask` is for sessions with strangers (join
    codes passed around) and costs nothing to keep.
+   **The key never ends a link** (the user, 2026-12-23; it did since
+   2026-11-19: a partner crossing the crosshair of an enemy's ping cost both
+   the shared scans and the party bar). On a linked partner's V or car the
+   press is a ping there, as anywhere else: the player pressed "mark this"
+   and sees a mark (a place, "Here", never an enemy's; a car's, a vehicle's).
+   While our request rings there it says so and leaves it. Ending a link,
+   automatic or asked, is the phone's Hang up. The rule is core's
+   (`comms::PressOnPartner`); scenarios `comms-ping-partner`,
+   `pair-ping-partner`, not run.
 3. **Pings reach everyone in the session**, linked or not: a ping is said
    on purpose, a tag is information that flows on its own (the link gates
    only the latter). `pings = off` neither sends nor shows them.
+   **Heard from where it is** (2026-12-24, not run, needs ears): a partner's
+   mark on an entity plays, over the flat UI sound, the Ping quickhack's own
+   from that entity (`quickhack_ping`, authored to 50 m; `comms sound NAME`
+   tries another). A mark at a place stays flat: no script plays a sound at a
+   point. Scenario `comms-ping-sound`.
+   **A ping of what another player's ping shows is an answer** (2026-12-23):
+   no second mark, the first one's label gains "(NAME is on it)" on every
+   game that knows it, the asker's too, with the ping's soft sound. Taken
+   back as any ping; pressed twice within 1.5 s it is a danger, a mark of
+   its own; the first mark over, the answer's shows, quietly, for what is
+   left of it. A team target is answered the same way. It is a receiver's
+   rule on the marks as they are sent (`comms::Board`, `SameThing`: the same
+   target, or places within 2 m): no message changed, a game without it
+   shows two marks. Two pings of one thing
+   within 0.4 s crossed on the way: in every game the lower player's is the
+   mark, the other's the answer (`Board::kCrossingUs`). Scenarios `comms-ping-answer`, `pair-ping-answer`,
+   not run.
 4. **The shared waypoint is the map pin, or the map point a player
    tracks; with neither, its tracked objective.** Polled once a second
    (`MappinSystem.GetManuallyTrackedMappinID`: the world map's custom pin
@@ -351,7 +386,7 @@ yet**. `scripts/tandem/PhoneContacts.reds`.
   caller among journal contacts by name (`GetIncomingContact`): a partner
   is a `gameJournalContact` of our own, never in the journal
   (`TandemCommsNative.PartnerContact`: id, their name as the entry's text,
-  `PhoneAvatars.Avatar_Unknown`; research `engine/ui.md` §13.163), which
+  `TandemHolocall.Picture`; research `engine/ui.md` §13.163), which
   that look-up (both controllers') is wrapped to return. A partner's call
   writes no `phonecall_*` fact and is no story call (`Phone.reds` skips
   `tandem_partner_*`).
@@ -416,13 +451,14 @@ busy | ignore`), `pair-phone-call` and `pair-phone-choices` (two games).
     first: the call's give way. Test commands `comms callhub` (the
     options in English, drawn or not), `comms callpick TEXT`; scenario
     `pair-phone-choices`.
-  - The partner's portrait: a known limit, the unknown avatar shows. A
-    contact's picture is a `PhoneAvatars` record (an image in an atlas):
-    the game ships none of a player's V, and the scripts name only
-    `Avatar_Unknown` as a fallback (`InkImageUtils.RequestAvatarOrUnknown`,
-    final.reds (2.50):344579); a holocall's live picture
-    (`HudPhoneAvatarController.m_HolocallRenderTexture`) is the engine's
-    render of the caller's scene, which a puppet is not in.
+  - The partner's picture (2026-12-24, not run): the wardrobe's outline of a
+    person (`UIIcon.WardrobeOutfitSilhouette`, a record of the game's; its
+    question mark, `PhoneAvatars.Avatar_Unknown`, without it). Not V's face:
+    the phone's three atlases hold the story's people, a few signs and the
+    unknown caller, no V of either body (research `ui.md` §13.460); a
+    holocall's live picture (`m_HolocallRenderTexture`) is the engine's render of the caller's scene,
+    which a puppet is not in; and a picture of ours would need a game
+    archive, which tandem does not ship.
 - **How, in the game's scripts** (`final.reds:408140`, wrapped, each a
   `public final func` of the HUD controller, reached from its own input
   listener on the game thread; none is a cb func or a per-entity class,
@@ -604,9 +640,11 @@ The audit's rows ([`consistency.md`](consistency.md)), in short:
   network"), not run in game; so is the scanner's own pulse on a device
   whose network was unknown (a wrap of `Device.OnScanningLookedAt`, sent
   as a Ping's pulse: the linked also see the device outlined for the
-  pulse's length). Not shared: an NPC's network pulse when scanned (its
-  receiver would outline the NPC without beams), a breach's own network
-  reveal (each game's breach state is shared, `devices.md`).
+  pulse's length), and its pulse on an NPC whose network was unknown (a
+  wrap of `ScriptedPuppet.OnScanningLookAtEvent`, `NetworkScanned`: said as
+  a pulse of the NPC's access point, since a proxy has no network; not run
+  in game). A breach has no pulse of its own: what it reveals is the
+  breached state, which is shared (`devices.md`).
 - Our recon grenade's reveal (`Throws.reds` at its explosion,
   `TandemComms.ReconRevealed`): the shared NPCs within its attack's radius
   revealed for the linked for its length, up to 16; not run in game.

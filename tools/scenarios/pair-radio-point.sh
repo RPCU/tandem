@@ -19,7 +19,7 @@ cmd vehicle radio wheel 4
 expect 'vehicle radio wheel: station [0-9]+ asked' 10
 # The radio's songs known since the game's first frames (the audio
 # metadata read once: its line anywhere in this game's log).
-remote "cd '$dir'; grep -qE 'engine: radio song position: [0-9]+ radio songs ask the sound engine for their point' '$mark_file'" ||
+run_lines | has -aE 'engine: radio song position: [0-9]+ radio songs ask the sound engine for their point' ||
   fail "the radio's songs never read from the audio metadata (no 'radio song position: N radio songs' line in this game's log)"
 # Unread, the send says why (RadioSongWhy: the songs not known, its sound
 # not seen posted, or posted and Wwise reads no point). INSTANCE_SOUND=null

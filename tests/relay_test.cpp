@@ -6,6 +6,7 @@
 #include "sha256.hpp"
 #include "slowdown.hpp"
 #include "tandem/endpoint.hpp"
+#include "tandem/hide_codes.hpp"
 
 #include <doctest/doctest.h>
 
@@ -245,6 +246,18 @@ bool AllJoined(std::vector<Endpoint *> endpoints, std::chrono::milliseconds limi
 }
 } // namespace
 
+TEST_CASE("a log line keeps two characters of a join code") {
+  CHECK(net::HideJoinCodes("join code K7Q-2M9 (relay 192.0.2.1:27460, replica 1)") ==
+        "join code K7\u2026 (relay 192.0.2.1:27460, replica 1)");
+  CHECK(net::HideJoinCodes("K7Q-2M9") == "K7\u2026");
+  CHECK(net::HideJoinCodes("\"k7q-2m9\", K7Q-2M9.") == "\"k7\u2026\", K7\u2026.");
+  CHECK(net::HideJoinCodes("code ABC-DEF: none") == "code AB\u2026: none");
+  for (const std::string line :
+       {"2026-12-24 01:02:03", "the all-day non-own mid-way", "a1b2-c3d-4e5", "co-op", "-", "ABC-",
+        "K7Q-2M", "xK7Q-2M9", "K7Q-2M9_1", "f8ec0ee5-1b2c-4d3e-8f90-123456789abc", ""})
+    CHECK(net::HideJoinCodes(line) == line);
+}
+
 TEST_CASE("join codes are read the way players type them") {
   CHECK(net::NormalizeJoinCode("k7q-2m9") == "K7Q2M9");
   CHECK(net::NormalizeJoinCode(" O1L I00 ") == "011100");
@@ -253,6 +266,14 @@ TEST_CASE("join codes are read the way players type them") {
   CHECK_FALSE(net::NormalizeJoinCode("K7Q2MU")); // no U in Crockford's base32
   CHECK_FALSE(net::NormalizeJoinCode(""));
   CHECK(net::DisplayJoinCode("K7Q2M9") == "K7Q-2M9");
+  // One a friend sent, copied: the clipboard holds a code and nothing else.
+  CHECK(net::CopiedJoinCode("K7Q-2M9") == "K7Q-2M9");
+  CHECK(net::CopiedJoinCode(" k7q-2m9\r\n") == "K7Q-2M9");
+  CHECK(net::CopiedJoinCode("O7Q-2ML") == "07Q-2M1");
+  for (const auto *other :
+       {"", " ", "come: K7Q-2M9", "K7Q-2M9 !", "NOTHERE", "K7Q2M9", "555-010-7788", "AK7Q-2M9",
+        "K7Q-2M94", "K7Q 2M9", "K7-Q2M9", "K7Q-2U9", "-------"})
+    CHECK_MESSAGE(net::CopiedJoinCode(other) == "", other);
 }
 
 TEST_CASE("SHA-256, and what an open relay's proof of work costs here") {
@@ -312,6 +333,55 @@ TEST_CASE("relay addresses and host tokens") {
   CHECK_FALSE(net::ParseRelayToken("0011"));
   CHECK_FALSE(
       net::ParseRelayToken("zz112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"));
+}
+
+TEST_CASE("joining again: where the session was, then elsewhere, in turn") {
+  net::RelayOptions configured{.address = "relay.example", .port = 1000, .code = "K7Q2M9"};
+  configured.more = {"other.example:2000"};
+  const net::HostId host{7};
+  const net::RelaySecret secret{3};
+  net::Rejoin rejoin;
+  // Never in the session: as configured.
+  CHECK(rejoin.Next(configured, host).code == "K7Q2M9");
+  CHECK_FALSE(rejoin.Ended(net::kRelayNoSession));
+
+  rejoin.Joined(secret, "192.0.2.1:3000");
+  const auto asks = [&](const std::string &address, bool byId) {
+    const auto next = rejoin.Next(configured, host);
+    CHECK(next.address == address);
+    CHECK(next.more.empty());
+    CHECK(next.code.empty());
+    CHECK(next.secret.has_value() == !byId);
+    CHECK(next.hostId.has_value() == byId);
+  };
+  // Unanswered for another reason (the host not there yet): stays there.
+  for (int i = 0; i < 5; ++i) {
+    asks("192.0.2.1", false);
+    CHECK_FALSE(rejoin.Ended("lost the relay"));
+  }
+  for (int i = 0; i < net::Rejoin::kSilentTries; ++i) {
+    asks("192.0.2.1", false);
+    CHECK_FALSE(rejoin.Ended(net::kRelaySilent));
+  }
+  for (const auto *relay : {"relay.example", "other.example", "relay.example"}) {
+    asks(relay, false);
+    CHECK_FALSE(rejoin.Ended(net::kRelayNoSession)); // it does not hold it: another may
+    asks(relay, true);
+    CHECK_FALSE(rejoin.Ended(net::kRelayNoSession));
+    asks("192.0.2.1", false);
+    CHECK_FALSE(rejoin.Ended(net::kRelaySilent));
+  }
+  // The one that held it is back and has it no more: dead.
+  asks("other.example", false);
+  CHECK_FALSE(rejoin.Ended(net::kRelaySilent));
+  asks("other.example", true);
+  CHECK_FALSE(rejoin.Ended(net::kRelaySilent));
+  asks("192.0.2.1", false);
+  CHECK(rejoin.Ended(net::kRelayNoSession));
+  CHECK_FALSE(rejoin.Known());
+  // In the session again: at its new place.
+  rejoin.Joined(secret, "192.0.2.2:3000");
+  asks("192.0.2.2", false);
 }
 
 TEST_CASE("a relay that does not answer leaves direct guests be") {
@@ -438,6 +508,20 @@ TEST_SUITE("relay") {
     const auto code = CodeOf(*host);
     REQUIRE(code.size() == net::kJoinCodeSize);
     CHECK(host->Relay()->codeSecondsLeft > 0);
+
+    // Asked first, as the co-op menu does before a save loads: this one is
+    // a session's, one nobody has is not, a relay that is not there says
+    // nothing. Asking joins nothing.
+    const auto at = relay->address + ":" + std::to_string(relay->port);
+    CHECK(net::CheckCode({at}, net::DisplayJoinCode(code), 3000) == net::CodeState::Found);
+    CHECK(net::CheckCode({at}, "ZZZ-ZZ0", 3000) == net::CodeState::None);
+    CHECK(net::CheckCode({at}, "not one", 3000) == net::CodeState::None);
+    CHECK(net::CheckCode({}, code, 3000) == net::CodeState::Unknown);
+    std::string why;
+    CHECK(net::CheckCode({"127.0.0.1:9"}, code, 300, &why) == net::CodeState::Unknown);
+    CHECK(why == "no answer");
+    CHECK(net::CheckCode({"127.0.0.1:9", at}, code, 3000) == net::CodeState::Found);
+    CHECK(host->Players().size() == 1);
 
     // As a player would type it: lower case, with the dash.
     auto typed = net::DisplayJoinCode(code);
@@ -746,6 +830,81 @@ TEST_SUITE("relay") {
     REQUIRE_MESSAGE(third, error);
     REQUIRE(AllJoined({host.get(), guest.get(), third.get()}));
     CHECK(host->Relay()->code == byCode.code);
+  }
+
+  TEST_CASE("the replica that held the session stays down: a guest finds the host on another") {
+    const char *binary = std::getenv("TANDEM_RELAY_BIN");
+    if (!binary) {
+      MESSAGE("TANDEM_RELAY_BIN unset: skipped (tests/relay_loopback.sh runs it)");
+      return;
+    }
+    RelayProcess first(binary, NextPort()), second(binary, NextPort());
+    REQUIRE(first.Start());
+    std::this_thread::sleep_for(300ms);
+    std::string error;
+    auto configured = first.Options();
+    configured.more = {AddressOf(second.Options())};
+    configured.direct = false;
+    configured.times = kFastRelay;
+    configured.times.holdMs = 1000;
+    auto host = Endpoint::Host({"host"}, NextPort(), error, kFast, configured);
+    REQUIRE_MESSAGE(host, error);
+    auto byCode = configured;
+    byCode.code = CodeOf(*host, 10s);
+    REQUIRE_FALSE(byCode.code.empty());
+    auto guest = Endpoint::Join({"guest"}, JoinTarget{.relay = byCode}, error, kFast);
+    REQUIRE_MESSAGE(guest, error);
+    REQUIRE(AllJoined({host.get(), guest.get()}));
+    net::Rejoin rejoin;
+    REQUIRE(guest->RelaySessionSecret());
+    rejoin.Joined(*guest->RelaySessionSecret(), guest->Relay()->at);
+    CHECK(guest->Relay()->at == AddressOf(first.Options()));
+
+    // The first goes for good; the other is up. The host moves there with
+    // the same session once its hold is over.
+    first.Kill();
+    REQUIRE(second.Start());
+    std::string ended;
+    REQUIRE(Pump(
+        {host.get(), guest.get()},
+        [&](std::size_t i, const std::vector<SessionEvent> &events) {
+          for (const auto &event : events)
+            if (const auto *e = std::get_if<events::Ended>(&event); e && i == 1)
+              ended = e->reason;
+          return !ended.empty();
+        },
+        10s));
+    CHECK_FALSE(rejoin.Ended(ended));
+    REQUIRE(Pump(
+        {host.get()},
+        [&](std::size_t, const auto &) {
+          return host->Relay()->state == net::RelayStatus::State::Ready &&
+                 host->Relay()->at == AddressOf(second.Options());
+        },
+        10s));
+
+    // The guest's tries, as the plugin's net thread makes them.
+    bool back = false;
+    for (int i = 0; i < 9 && !back; ++i) {
+      guest = Endpoint::Join({"guest"}, JoinTarget{.relay = rejoin.Next(byCode, std::nullopt)},
+                             error, kFast);
+      REQUIRE_MESSAGE(guest, error);
+      ended.clear();
+      Pump(
+          {host.get(), guest.get()},
+          [&](std::size_t at, const std::vector<SessionEvent> &events) {
+            for (const auto &event : events)
+              if (const auto *e = std::get_if<events::Ended>(&event); e && at == 1)
+                ended = e->reason;
+            back = guest->IsJoined();
+            return back || !ended.empty();
+          },
+          5s);
+      if (!back)
+        CHECK_FALSE(rejoin.Ended(ended));
+    }
+    CHECK(back);
+    CHECK(guest->Relay()->at == AddressOf(second.Options()));
   }
 
   TEST_CASE("through the relay, host and guest find a direct path, and fall back to the relay") {

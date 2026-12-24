@@ -1486,10 +1486,10 @@ index 0000000..6aac5f3
 +    Ok(())
 +}
 diff --git a/shell/src/main.rs b/shell/src/main.rs
-index 7d0abb3..c9ab3a7 100644
+index 7d0abb3..6106f4d 100644
 --- a/shell/src/main.rs
 +++ b/shell/src/main.rs
-@@ -1,156 +1,273 @@
+@@ -1,156 +1,390 @@
 +// tandem spike: a headless test runner over a compiled final.redscripts bundle.
 +//
 +// Usage: redscript-sh BUNDLE TESTS_DIR [PREFIX...]
@@ -1604,15 +1604,15 @@ index 7d0abb3..c9ab3a7 100644
 +    // static calls exactly, virtual calls by name to every candidate).
 +    if let Some(prefix) = std::env::var_os("VM_COVERAGE") {
 +        return coverage::report(&pool, &prefix.to_string_lossy());
-+    }
-+
-+    if let Some(at) = golden_at {
-+        return golden_replay(&pool, &argv[at + 1..]);
      }
 -}
  
 -fn repl(pool: ConstantPool, config: &ShellConfig) -> anyhow::Result<()> {
 -    println!("Welcome to the redscript shell! Type 'help' for more information.");
++    if let Some(at) = golden_at {
++        return golden_replay(&pool, &argv[at + 1..]);
++    }
++
 +    let tests = find_tests(&pool, &prefixes)?;
 +    if tests.is_empty() {
 +        anyhow::bail!("no Test* functions in classes starting with {prefixes:?}");
@@ -1640,40 +1640,195 @@ index 7d0abb3..c9ab3a7 100644
 -                    },
 -                    Err(err) => println!("{}", err),
 +
++    // The plugin's own natives (bench/): TANDEM_BENCH_LIB, a test class named
++    // TandemVmTestReal* runs on them, in a living world (vm/src/live.rs), each
++    // in a process of its own (the library keeps one game's state).
++    let library = std::env::var("TANDEM_BENCH_LIB").ok().filter(|p| !p.is_empty());
++    let plugin = match &library {
++        Some(path) => Some(Rc::new(redscript_vm::plugin::Plugin::open(path).map_err(anyhow::Error::msg)?)),
++        None => None,
++    };
++    let mut skipped = 0;
 +    let mut failed = 0;
-+    for (class, name, idx) in &tests {
-+        let errors = Rc::new(RefCell::new(Vec::<String>::new()));
-+        let t = Instant::now();
-+        let result = panic::catch_unwind(AssertUnwindSafe(|| {
-+            let mut vm = VM::new(&pool);
-+            native::register_natives(&mut vm, |str| println!("    log: {str}"));
-+            stubs::register(&mut vm, errors.clone());
-+            vm.call_void(*idx, args!())
-+        }));
-+        let outcome = match result {
-+            Ok(Ok(())) if errors.borrow().is_empty() => None,
-+            Ok(Ok(())) => Some(errors.borrow().join("; ")),
-+            Ok(Err(err)) => Some(format!("vm error: {err:?}")),
-+            Err(payload) => Some(format!("vm panic: {}", panic_text(&payload))),
-+        };
-+        let label = format!("{class}.{}", name.split(';').next().unwrap_or(name));
-+        match outcome {
-+            None => println!("{} {label} ({:?})", "PASS".green(), t.elapsed()),
-+            Some(why) => {
-+                failed += 1;
-+                println!("{} {label}: {why}", "FAIL".red());
-+            }
-+        }
++    let costs = std::env::var_os("VM_COST_OUT");
++    if let Some(path) = &costs {
++        std::fs::write(path, "")?;
 +    }
++    let seed = std::env::var("VM_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(1u64);
++    let hostile = std::env::var_os("VM_HOSTILE").is_some();
++    // Every other test on core's own rules too, in place of the tests' copies
++    // of them: VM_RULES=1 (one that fails then: its stub has drifted).
++    let rules = std::env::var_os("VM_RULES").is_some();
++    let report = std::env::var_os("VM_REPORT").is_some();
++    let limit = std::env::var("VM_TEST_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(300u32);
++    for (class, name, idx) in &tests {
++        let short = name.split(';').next().unwrap_or(name);
++        let label = format!("{class}.{short}");
++        let real = class.starts_with("TandemVmTestReal");
++        if real && plugin.is_none() {
++            skipped += 1;
++            println!("{} {label}: no bench library (TANDEM_BENCH_LIB)", "SKIP".yellow());
++            continue;
++        }
++        let run = || -> bool {
++            let errors = Rc::new(RefCell::new(Vec::<String>::new()));
++            let t = Instant::now();
++            let told = Rc::new(RefCell::new(String::new()));
++            let result = panic::catch_unwind(AssertUnwindSafe(|| {
++                let mut vm = VM::new(&pool);
++                native::register_natives(&mut vm, |str| println!("    log: {str}"));
++                stubs::register(&mut vm, errors.clone());
++                if real || rules {
++                    vm.set_plugin(plugin.clone());
+                 }
++                if real || class.starts_with("TandemVmTestLive") {
++                    let mut live = redscript_vm::live::Live::new(seed);
++                    live.hostile = hostile || short.contains("Hostile");
++                    vm.set_live(Some(live));
++                }
++                if short.starts_with("TestCost") {
++                    vm.set_cost(true);
++                }
++                let res = vm.call_void(*idx, args!());
++                if let (Some(cost), Some(path)) = (vm.cost_mut(), &costs) {
++                    use std::io::Write;
++                    let text: String = cost.steps.iter().map(|s| format!("-\n{s}")).collect();
++                    let file = std::fs::OpenOptions::new().append(true).open(path);
++                    file.and_then(|mut f| write!(f, "t\t{label}\n{text}")).ok();
++                }
++                if let Some(live) = vm.live_mut() {
++                    errors.borrow_mut().extend(live.found.iter().map(|f| format!("found: {f}")));
++                    let mut out = format!(
++                        "    seed {seed}{}: {} frames, {} bodies spawned, {} deleted\n",
++                        if live.hostile { ", hostile" } else { "" },
++                        live.frame,
++                        live.created,
++                        live.deleted
++                    );
++                    for (what, n) in &live.nulls {
++                        out += &format!("    null: {what} ({n})\n");
++                    }
++                    for (what, n) in &live.neutral {
++                        out += &format!("    neutral: {what} ({n})\n");
++                    }
++                    *told.borrow_mut() = out;
++                }
++                res
++            }));
++            let outcome = match result {
++                Ok(Ok(())) if errors.borrow().is_empty() => None,
++                Ok(Ok(())) => Some(errors.borrow().join("; ")),
++                Ok(Err(err)) => Some(format!("vm error: {err}; {}", errors.borrow().join("; "))),
++                Err(payload) => Some(format!("vm panic: {}; {}", panic_text(&payload), errors.borrow().join("; "))),
++            };
++            // TestRefuses*: what it does must fail (Harsh.reds).
++            if short.starts_with("TestRefuses") {
++                match &outcome {
++                    Some(why) => println!("{} {label}: refused: {why}", "PASS".green()),
++                    None => println!("{} {label}: not refused", "FAIL".red()),
++                }
++                return outcome.is_some();
+             }
+-            Err(ReadlineError::Interrupted) => {
+-                break;
+-            }
+-            Err(ReadlineError::Eof) => {
+-                break;
++            match &outcome {
++                None => println!("{} {label} ({:?})", "PASS".green(), t.elapsed()),
++                Some(why) => println!("{} {label}: {why}", "FAIL".red()),
+             }
+-            Err(err) => {
+-                println!("Error: {}", err);
+-                break;
++            if report {
++                print!("{}", told.borrow());
+             }
+-        }
++            outcome.is_none()
++        };
++        failed += usize::from(!apart(&label, limit, run));
+     }
+-    rl.save_history(HISTORY_FILE)?;
+-    Ok(())
 +    println!(
-+        "{}: {} passed, {} failed",
++        "{}: {} passed, {} failed{}",
 +        if failed == 0 { "ok".green() } else { "FAILED".red() },
-+        tests.len() - failed,
-+        failed
++        tests.len() - failed - skipped,
++        failed,
++        if skipped > 0 { format!(", {skipped} skipped (no bench library)") } else { String::new() }
 +    );
 +    std::process::exit(i32::from(failed > 0));
+ }
+ 
+-fn execute(command: Command<'_>, pool: ConstantPool, config: &ShellConfig) -> anyhow::Result<bool> {
+-    match command {
+-        Command::RunMain => {
+-            run_function(pool, "main;", config)?;
+-            Ok(false)
+-        }
+-        Command::Run(func) => {
+-            run_function(pool, func, config)?;
+-            Ok(false)
+-        }
+-        Command::Test(suite) => {
+-            test::run_suite(pool, suite, config)?;
+-            Ok(false)
+-        }
+-        Command::Help => {
+-            println!("Available commands: runMain, run [function], test [suite], help, exit");
+-            Ok(false)
++extern "C" {
++    fn fork() -> i32;
++    fn waitpid(pid: i32, status: *mut i32, options: i32) -> i32;
++    fn alarm(seconds: u32) -> u32;
++    fn _exit(code: i32) -> !;
 +}
 +
++// One test in a process of its own: the plugin's library keeps one game's
++// state, and a crash or an endless loop is that test's failure alone.
++fn apart(label: &str, seconds: u32, run: impl FnOnce() -> bool) -> bool {
++    use std::io::Write;
++    io::stdout().flush().ok();
++    // SAFETY: one thread here; the child runs the test and ends.
++    unsafe {
++        match fork() {
++            0 => {
++                alarm(seconds);
++                let ok = run();
++                io::stdout().flush().ok();
++                _exit(i32::from(!ok));
++            }
++            -1 => run(),
++            pid => {
++                let mut status = 0;
++                waitpid(pid, &mut status, 0);
++                let signal = status & 0x7f;
++                if signal != 0 {
++                    let why = if signal == 14 { format!("not done after {seconds} s") } else { format!("died of signal {signal}") };
++                    println!("{} {label}: {why}", "FAIL".red());
++                }
++                status == 0
++            }
+         }
+-        Command::Exit => Ok(true),
+     }
+ }
+ 
+-fn run_function(mut pool: ConstantPool, func_name: &str, config: &ShellConfig) -> anyhow::Result<()> {
+-    let sources = Files::from_dir(&config.source_dir, &SourceFilter::None)?;
+-    CompilationUnit::new_with_defaults(&mut pool)?.compile_files(&sources)?;
+-
+-    let mut vm = VM::new(&pool);
+-    native::register_natives(&mut vm, |str| println!("{}", str));
+-
+-    let main = vm
+-        .metadata()
+-        .get_function(func_name)
+-        .ok_or_else(|| anyhow::anyhow!("no main function"))?;
+-    let out = vm.call_with_callback(main, args!(), |res| res.map(|val| val.to_string(&pool)))?;
+-    if let Some(res) = out {
+-        println!("result: {}", res);
 +// One trace's entries, in order, in one VM (our systems keep their state
 +// from entry to entry, as in the game).
 +fn golden_replay(pool: &ConstantPool, traces: &[String]) -> anyhow::Result<()> {
@@ -1700,7 +1855,7 @@ index 7d0abb3..c9ab3a7 100644
 +            while let Some(next) = lines.peek() {
 +                if next.starts_with("E\t") {
 +                    break;
-                 }
++                }
 +                let next = lines.next().unwrap();
 +                if next == "X" {
 +                    break;
@@ -1715,26 +1870,19 @@ index 7d0abb3..c9ab3a7 100644
 +            entries += 1;
 +            if let Some(golden) = vm.golden_mut() {
 +                golden.answers = answers;
-             }
--            Err(ReadlineError::Interrupted) => {
--                break;
++            }
 +            println!("E {name}({})", args.join(", "));
 +            let result = panic::catch_unwind(AssertUnwindSafe(|| vm.call_entry(name, &args)));
 +            let golden = vm.golden_mut().unwrap();
 +            for call in golden.log.drain(..) {
 +                println!("  {call}");
-             }
--            Err(ReadlineError::Eof) => {
--                break;
++            }
 +            let left: usize = golden.answers.values().map(VecDeque::len).sum();
 +            if left > 0 {
 +                let mut names: Vec<&String> = golden.answers.iter().filter(|(_, q)| !q.is_empty()).map(|(n, _)| n).collect();
 +                names.sort();
 +                println!("  ({left} recorded call(s) not made: {})", names.iter().map(|n| n.as_str()).collect::<Vec<_>>().join(", "));
-             }
--            Err(err) => {
--                println!("Error: {}", err);
--                break;
++            }
 +            match result {
 +                Ok(Ok(true)) => {}
 +                Ok(Ok(false)) => {
@@ -1749,74 +1897,18 @@ index 7d0abb3..c9ab3a7 100644
 +                    errors += 1;
 +                    println!("  ! vm panic: {}", panic_text(&payload));
 +                }
-             }
-         }
++            }
++        }
 +        let golden = vm.golden_mut().unwrap();
 +        answered += golden.answered;
 +        unanswered += golden.unanswered;
      }
--    rl.save_history(HISTORY_FILE)?;
 +    println!(
 +        "golden: {entries} entries, {missing} not found, {errors} failed, {answered} calls answered, {unanswered} unanswered"
 +    );
      Ok(())
  }
  
--fn execute(command: Command<'_>, pool: ConstantPool, config: &ShellConfig) -> anyhow::Result<bool> {
--    match command {
--        Command::RunMain => {
--            run_function(pool, "main;", config)?;
--            Ok(false)
-+fn find_tests(pool: &ConstantPool, prefixes: &[String]) -> anyhow::Result<Vec<(String, String, PoolIndex<Function>)>> {
-+    let mut out = vec![];
-+    for (_, def) in pool.roots() {
-+        let AnyDefinition::Class(class) = &def.value else { continue };
-+        let class_name = pool.names.get(def.name)?.to_string();
-+        if !prefixes.iter().any(|p| class_name.starts_with(p.as_str())) {
-+            continue;
-         }
--        Command::Run(func) => {
--            run_function(pool, func, config)?;
--            Ok(false)
--        }
--        Command::Test(suite) => {
--            test::run_suite(pool, suite, config)?;
--            Ok(false)
--        }
--        Command::Help => {
--            println!("Available commands: runMain, run [function], test [suite], help, exit");
--            Ok(false)
-+        for fun_idx in &class.functions {
-+            let fun = pool.function(*fun_idx)?;
-+            let name = pool.def_name(*fun_idx)?.to_string();
-+            if name.starts_with("Test") && fun.flags.is_static() && fun.parameters.is_empty() {
-+                out.push((class_name.clone(), name, *fun_idx));
-+            }
-         }
--        Command::Exit => Ok(true),
-     }
-+    out.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
-+    Ok(out)
- }
- 
--fn run_function(mut pool: ConstantPool, func_name: &str, config: &ShellConfig) -> anyhow::Result<()> {
--    let sources = Files::from_dir(&config.source_dir, &SourceFilter::None)?;
--    CompilationUnit::new_with_defaults(&mut pool)?.compile_files(&sources)?;
--
--    let mut vm = VM::new(&pool);
--    native::register_natives(&mut vm, |str| println!("{}", str));
--
--    let main = vm
--        .metadata()
--        .get_function(func_name)
--        .ok_or_else(|| anyhow::anyhow!("no main function"))?;
--    let out = vm.call_with_callback(main, args!(), |res| res.map(|val| val.to_string(&pool)))?;
--    if let Some(res) = out {
--        println!("result: {}", res);
--    }
--    Ok(())
--}
--
 -enum Command<'inp> {
 -    RunMain,
 -    Run(&'inp str),
@@ -1835,15 +1927,29 @@ index 7d0abb3..c9ab3a7 100644
 -            ["help"] => Ok(Command::Help),
 -            ["exit"] => Ok(Command::Exit),
 -            _ => Err("Invalid command, enter 'help' for more information"),
--        }
-+fn panic_text(payload: &Box<dyn std::any::Any + Send>) -> String {
-+    if let Some(s) = payload.downcast_ref::<&str>() {
-+        (*s).to_owned()
-+    } else if let Some(s) = payload.downcast_ref::<String>() {
-+        s.clone()
-+    } else {
-+        "unknown panic".to_owned()
++fn find_tests(pool: &ConstantPool, prefixes: &[String]) -> anyhow::Result<Vec<(String, String, PoolIndex<Function>)>> {
++    let mut out = vec![];
++    for (_, def) in pool.roots() {
++        let AnyDefinition::Class(class) = &def.value else { continue };
++        let class_name = pool.names.get(def.name)?.to_string();
++        // (PREFIX: a class's, or "Class.TestSome".)
++        if !prefixes.iter().any(|p| class_name.starts_with(p.split('.').next().unwrap_or(p))) {
++            continue;
++        }
++        for fun_idx in &class.functions {
++            let fun = pool.function(*fun_idx)?;
++            let name = pool.def_name(*fun_idx)?.to_string();
++            let full = format!("{class_name}.{name}");
++            if !prefixes.iter().any(|p| full.starts_with(p.as_str())) {
++                continue;
++            }
++            if name.starts_with("Test") && fun.flags.is_static() && fun.parameters.is_empty() {
++                out.push((class_name.clone(), name, *fun_idx));
++            }
+         }
      }
++    out.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
++    Ok(out)
  }
  
 -#[derive(Debug, Deserialize)]
@@ -1853,9 +1959,15 @@ index 7d0abb3..c9ab3a7 100644
 -    source_dir: PathBuf,
 -    #[serde(default = "ShellConfig::default_test_dir")]
 -    test_dir: PathBuf,
--}
-+struct StderrLogger;
-+static LOGGER: StderrLogger = StderrLogger;
++fn panic_text(payload: &Box<dyn std::any::Any + Send>) -> String {
++    if let Some(s) = payload.downcast_ref::<&str>() {
++        (*s).to_owned()
++    } else if let Some(s) = payload.downcast_ref::<String>() {
++        s.clone()
++    } else {
++        "unknown panic".to_owned()
++    }
+ }
  
 -impl ShellConfig {
 -    pub fn load(path: &Path) -> Result<Self, Error> {
@@ -1863,30 +1975,33 @@ index 7d0abb3..c9ab3a7 100644
 -        let res =
 -            toml::from_str(&contents).map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err.to_string()))?;
 -        Ok(res)
+-    }
++struct StderrLogger;
++static LOGGER: StderrLogger = StderrLogger;
+ 
+-    fn default_source_dir() -> PathBuf {
+-        "src".into()
 +impl log::Log for StderrLogger {
 +    fn enabled(&self, metadata: &log::Metadata<'_>) -> bool {
 +        metadata.level() <= log::Level::Warn
      }
  
--    fn default_source_dir() -> PathBuf {
--        "src".into()
+-    fn default_test_dir() -> PathBuf {
+-        "test".into()
 +    fn log(&self, record: &log::Record<'_>) {
 +        if self.enabled(record.metadata()) {
 +            eprintln!("[{}] {}", record.level(), record.args());
 +        }
      }
- 
--    fn default_test_dir() -> PathBuf {
--        "test".into()
--    }
++
 +    fn flush(&self) {}
  }
 diff --git a/shell/src/stubs.rs b/shell/src/stubs.rs
 new file mode 100644
-index 0000000..d7932f9
+index 0000000..ea9319f
 --- /dev/null
 +++ b/shell/src/stubs.rs
-@@ -0,0 +1,209 @@
+@@ -0,0 +1,214 @@
 +// Natives the tests and tandem's code need, stubbed in Rust.
 +use std::cell::RefCell;
 +use std::collections::HashMap;
@@ -1942,6 +2057,11 @@ index 0000000..d7932f9
 +    meta.register_native("TandemVmGetStr", move |key: String| {
 +        Ret(strs.borrow().get(&key).cloned().unwrap_or_default())
 +    });
++
++    // A counted step of a TestCost* test ends (redscript_vm::cost).
++    meta.register_native("TandemVmCostStep", || {});
++    // Chance and hostility are a living world's (live.rs); elsewhere none.
++    meta.register_native("TandemVmRoll", |_below: i32| Ret(0i32));
 +
 +    register_scene(meta);
 +}
@@ -2107,10 +2227,10 @@ index 8517985..0955eca 100644
 -[lints]
 -workspace = true
 diff --git a/vm/src/array.rs b/vm/src/array.rs
-index fabcc40..e094352 100644
+index fabcc40..4f9568c 100644
 --- a/vm/src/array.rs
 +++ b/vm/src/array.rs
-@@ -1,6 +1,21 @@
+@@ -1,6 +1,36 @@
  use crate::error::RuntimeResult;
  use crate::*;
  
@@ -2125,6 +2245,21 @@ index fabcc40..e094352 100644
 +    }
 +}
 +
++// An array looked through (cost.rs): its length, under the needle on the stack.
++fn scanned(vm: &mut VM<'_>) {
++    if vm.cost.as_ref().is_some_and(|c| c.fakes == 0) {
++        let len = vm.arena.mutate(|_, root| {
++            let stack = root.stack.borrow();
++            let at = stack.len().checked_sub(2)?;
++            let len = stack[at].unpinned().as_array().map(|a| a.borrow().len());
++            len
++        });
++        if let Some(cost) = &mut vm.cost {
++            cost.now.scanned += len.unwrap_or(0) as u64;
++        }
++    }
++}
++
 +fn bounds(what: &str, idx: Option<usize>, len: usize) -> RuntimeError {
 +    RuntimeError::Other(format!("{what}: index {idx:?} out of bounds ({len})"))
 +}
@@ -2132,7 +2267,7 @@ index fabcc40..e094352 100644
  pub fn clear(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
      vm.exec(frame)?;
      vm.pop(|val, mc| val.unpinned().as_array().unwrap().borrow_mut(mc).clear());
-@@ -13,37 +28,61 @@ pub fn size(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
+@@ -13,37 +43,62 @@ pub fn size(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
      Ok(())
  }
  
@@ -2196,6 +2331,7 @@ index fabcc40..e094352 100644
  pub fn find_first(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
      vm.exec(frame)?;
      vm.exec(frame)?;
++    scanned(vm);
 +    let pool = vm.metadata.pool();
      vm.binop(|array, needle, _| {
          let array = array.unpinned();
@@ -2210,10 +2346,11 @@ index fabcc40..e094352 100644
      });
      Ok(())
  }
-@@ -51,14 +90,12 @@ pub fn find_first(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
+@@ -51,14 +106,13 @@ pub fn find_first(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
  pub fn find_last(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
      vm.exec(frame)?;
      vm.exec(frame)?;
++    scanned(vm);
 +    let pool = vm.metadata.pool();
      vm.binop(|array, needle, _| {
          let array = array.unpinned();
@@ -2228,10 +2365,11 @@ index fabcc40..e094352 100644
      });
      Ok(())
  }
-@@ -66,10 +103,11 @@ pub fn find_last(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
+@@ -66,10 +120,12 @@ pub fn find_last(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
  pub fn contains(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
      vm.exec(frame)?;
      vm.exec(frame)?;
++    scanned(vm);
 +    let pool = vm.metadata.pool();
      vm.binop(|array, needle, _| {
          let array = array.unpinned();
@@ -2241,10 +2379,11 @@ index fabcc40..e094352 100644
          Value::Bool(exists)
      });
      Ok(())
-@@ -78,10 +116,11 @@ pub fn contains(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
+@@ -78,10 +134,12 @@ pub fn contains(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
  pub fn count(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
      vm.exec(frame)?;
      vm.exec(frame)?;
++    scanned(vm);
 +    let pool = vm.metadata.pool();
      vm.binop(|array, needle, _| {
          let array = array.unpinned();
@@ -2254,7 +2393,7 @@ index fabcc40..e094352 100644
          Value::I32(count as i32)
      });
      Ok(())
-@@ -91,7 +130,7 @@ pub fn push(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
+@@ -91,7 +149,7 @@ pub fn push(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
      vm.exec(frame)?;
      vm.exec(frame)?;
      vm.arena.mutate(|mc, root| {
@@ -2263,7 +2402,7 @@ index fabcc40..e094352 100644
          let array = root.pop(mc).unwrap();
          let array = array.unpinned();
          let array = array.as_array().unwrap();
-@@ -102,12 +141,14 @@ pub fn push(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
+@@ -102,12 +160,14 @@ pub fn push(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
  
  pub fn pop(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
      vm.exec(frame)?;
@@ -2282,7 +2421,7 @@ index fabcc40..e094352 100644
  }
  
  pub fn insert(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
-@@ -115,26 +156,32 @@ pub fn insert(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
+@@ -115,26 +175,33 @@ pub fn insert(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
      vm.exec(frame)?;
      vm.exec(frame)?;
      vm.arena.mutate(|mc, root| {
@@ -2312,6 +2451,7 @@ index fabcc40..e094352 100644
  pub fn remove(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
      vm.exec(frame)?;
      vm.exec(frame)?;
++    scanned(vm);
 +    let pool = vm.metadata.pool();
      vm.binop(|array, needle, mc| {
          let array = array.unpinned();
@@ -2322,7 +2462,7 @@ index fabcc40..e094352 100644
              array.remove(idx);
              Value::Bool(true)
          } else {
-@@ -151,13 +198,12 @@ pub fn erase(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
+@@ -151,13 +218,12 @@ pub fn erase(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
          let array = array.unpinned();
          let array = array.as_array().unwrap();
          let mut array = array.borrow_mut(mc);
@@ -2342,7 +2482,7 @@ index fabcc40..e094352 100644
          }
      });
      Ok(())
-@@ -165,23 +211,67 @@ pub fn erase(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
+@@ -165,23 +231,67 @@ pub fn erase(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
  
  pub fn last(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
      vm.exec(frame)?;
@@ -2362,8 +2502,9 @@ index fabcc40..e094352 100644
  
 -pub fn element(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
 +pub fn element(vm: &mut VM<'_>, frame: &mut Frame<'_>, pin: bool) -> RuntimeResult<()> {
-+    vm.exec(frame)?;
      vm.exec(frame)?;
+     vm.exec(frame)?;
+-    vm.binop(|array, index, _| {
 +    vm.arena.mutate(|mc, root| {
 +        let index = root.pop(mc).unwrap();
 +        let array = root.pop(mc).unwrap();
@@ -2387,8 +2528,7 @@ index fabcc40..e094352 100644
 +}
 +
 +pub fn sort(vm: &mut VM<'_>, frame: &mut Frame<'_>) -> RuntimeResult<()> {
-     vm.exec(frame)?;
--    vm.binop(|array, index, _| {
++    vm.exec(frame)?;
 +    vm.arena.mutate(|mc, root| {
 +        let array = root.pop(mc).unwrap();
          let array = array.unpinned();
@@ -2631,6 +2771,129 @@ index 0000000..9c870c7
 +    let board = Value::Obj(new_object(meta, mc, class));
 +    st.world_mut(mc).set(&key, board.clone());
 +    board
++}
+diff --git a/vm/src/cost.rs b/vm/src/cost.rs
+new file mode 100644
+index 0000000..0b9d36f
+--- /dev/null
++++ b/vm/src/cost.rs
+@@ -0,0 +1,117 @@
++// What a tick costs in the script VM, counted (docs/architecture/
++// script-bench.md, "The cost of a tick"): instructions run, array elements
++// copied (`for x in this.m_list` copies the list) and scanned (ArrayContains,
++// ArrayFindFirst...), and each call into the engine or our plugin, by section
++// of the tick (TandemNative.PerfMark, plugin/src/perf.hpp) and by script
++// function. What a test's own fakes and stubs do is not counted: the call to
++// one is an engine call. A count, never a time: the same on every machine.
++use std::cell::Cell;
++use std::collections::{BTreeMap, HashMap};
++use std::rc::Rc;
++
++thread_local! {
++    static COPIED: Cell<u64> = const { Cell::new(0) };
++}
++
++/// Array elements a deep copy went through.
++pub fn copied(elements: usize) {
++    COPIED.with(|c| c.set(c.get() + elements as u64));
++}
++
++pub fn copied_so_far() -> u64 {
++    COPIED.with(Cell::get)
++}
++
++pub fn set_copied(value: u64) {
++    COPIED.with(|c| c.set(value));
++}
++
++#[derive(Default, Clone)]
++pub struct Work {
++    pub instructions: u64,
++    pub copied: u64,
++    pub scanned: u64,
++    pub calls: u64,
++}
++
++impl Work {
++    fn add(&mut self, other: &Work) {
++        self.instructions += other.instructions;
++        self.copied += other.copied;
++        self.scanned += other.scanned;
++        self.calls += other.calls;
++    }
++}
++
++#[derive(Default)]
++pub struct Cost {
++    pub section: i32,
++    /// How deep in a test's own functions the VM is (nothing is counted).
++    pub fakes: usize,
++    pub now: Work,
++    pub sections: BTreeMap<i32, Work>,
++    pub functions: HashMap<u32, Work>,
++    pub natives: HashMap<u32, u64>,
++    /// The script function each `now` belongs to, innermost last.
++    pub stack: Vec<u32>,
++    /// Each function met: its name, and whether it is a test's own.
++    pub known: HashMap<u32, (Rc<str>, bool)>,
++    /// The steps ended so far (TandemVmCostStep: a tick, a round), each `take`n.
++    pub steps: Vec<String>,
++}
++
++impl Cost {
++    /// What was counted since the last call goes to this section and function.
++    pub fn settle(&mut self) {
++        self.now.copied = copied_so_far();
++        set_copied(0);
++        let now = std::mem::take(&mut self.now);
++        // (The test's own lines are no part of the tick.)
++        let test = self.stack.last().and_then(|f| self.known.get(f)).is_none_or(|(n, _)| n.starts_with("TandemVm"));
++        if test {
++            return;
++        }
++        self.sections.entry(self.section).or_default().add(&now);
++        let function = self.stack.last().copied().unwrap_or(u32::MAX);
++        self.functions.entry(function).or_default().add(&now);
++    }
++
++    pub fn mark(&mut self, section: i32) {
++        self.settle();
++        self.section = section;
++    }
++
++    /// A step ends: its count apart.
++    pub fn step(&mut self) {
++        let step = self.take();
++        self.steps.push(step);
++    }
++
++    /// One line per section ("s<TAB>number<TAB>..."), function ("f") and
++    /// engine call ("n"), and all of it from zero again.
++    pub fn take(&mut self) -> String {
++        self.settle();
++        let mut out = String::new();
++        for (section, w) in std::mem::take(&mut self.sections) {
++            out += &format!("s\t{section}\t{}\t{}\t{}\t{}\n", w.instructions, w.copied, w.scanned, w.calls);
++        }
++        let name_of = |idx: u32| self.known.get(&idx).map_or("(the test)", |(n, _)| n);
++        let mut functions: BTreeMap<&str, Work> = BTreeMap::new();
++        for (idx, w) in &self.functions {
++            functions.entry(name_of(*idx)).or_default().add(w);
++        }
++        for (name, w) in functions {
++            out += &format!("f\t{name}\t{}\t{}\t{}\t{}\n", w.instructions, w.copied, w.scanned, w.calls);
++        }
++        let mut natives: BTreeMap<&str, u64> = BTreeMap::new();
++        for (idx, n) in &self.natives {
++            *natives.entry(name_of(*idx)).or_default() += n;
++        }
++        for (name, n) in natives {
++            out += &format!("n\t{name}\t{n}\n");
++        }
++        self.functions.clear();
++        self.natives.clear();
++        out
++    }
 +}
 diff --git a/vm/src/error.rs b/vm/src/error.rs
 index 90f4576..730ed8d 100644
@@ -3036,7 +3299,7 @@ index a0ff5dd..c91d54d 100644
  macro_rules! args {
      ( $( $exprs:expr ),* ) => {
 diff --git a/vm/src/lib.rs b/vm/src/lib.rs
-index de290ec..cbbf8cf 100644
+index de290ec..171a074 100644
 --- a/vm/src/lib.rs
 +++ b/vm/src/lib.rs
 @@ -1,6 +1,5 @@
@@ -3046,9 +3309,13 @@ index de290ec..cbbf8cf 100644
  
  use error::{RuntimeError, RuntimeResult};
  use gc_arena::lock::{GcRefLock, RefLock};
-@@ -17,15 +16,29 @@ use crate::value::{Instance, Obj, StringType};
+@@ -16,16 +15,54 @@ use value::Value;
+ use crate::value::{Instance, Obj, StringType};
  
  mod array;
++pub mod cost;
++pub mod live;
++pub mod plugin;
  pub mod error;
 -mod index_map;
 +pub mod golden;
@@ -3068,33 +3335,85 @@ index de290ec..cbbf8cf 100644
 +    // Set by Context for the one instruction it applies to (a field read, a
 +    // call): that instruction's receiver is the context object, not `this`.
 +    pending_ctx: bool,
++    // The argument being evaluated is a native's (AsRef reads it).
++    to_native: bool,
++    // The last value was a plain Null's: written into a wref's slot it frees
++    // the slot's old object as a strong reference (research re.md §13.406).
++    strong_null: bool,
 +    trace: bool,
 +    depth: usize,
 +    // The script functions running, innermost last.
 +    calls: Vec<PoolIndex<Function>>,
 +    // Golden replay (golden.rs): boundary calls answered from a trace.
 +    golden: Option<golden::Golden>,
++    // What the scripts cost, counted (cost.rs).
++    cost: Option<cost::Cost>,
++    // The world goes on by itself (live.rs).
++    live: Option<live::Live>,
++    // The plugin's own natives (plugin.rs), asked before the tests' stubs.
++    plugin: Option<Rc<plugin::Plugin>>,
++    kinds: std::collections::HashMap<u32, Kind>,
++}
++
++// What a native is to this VM, told once from its name.
++#[derive(Clone)]
++struct Kind {
++    special: live::Special,
++    plugin: Option<u32>,
++    params: Rc<[metadata::TypeId]>,
++    returns: Option<metadata::TypeId>,
  }
  
  impl<'pool> VM<'pool> {
-@@ -35,8 +48,148 @@ impl<'pool> VM<'pool> {
+@@ -35,8 +72,180 @@ impl<'pool> VM<'pool> {
              frames: GcRefLock::new(mc, RefLock::default()),
              stack: GcRefLock::new(mc, RefLock::default()),
              contexts: GcRefLock::new(mc, RefLock::default()),
 +            this: GcRefLock::new(mc, RefLock::default()),
 +            receivers: GcRefLock::new(mc, RefLock::default()),
 +            world: GcRefLock::new(mc, RefLock::default()),
-         });
--        Self { arena, metadata }
++            waiting: GcRefLock::new(mc, RefLock::default()),
++        });
 +        Self {
 +            arena,
 +            metadata,
 +            pending_ctx: false,
++            to_native: false,
++            strong_null: false,
 +            trace: std::env::var_os("VM_TRACE").is_some(),
 +            depth: 0,
 +            calls: vec![],
 +            golden: None,
++            cost: None,
++            live: None,
++            plugin: None,
++            kinds: std::collections::HashMap::new(),
 +        }
++    }
++
++    /// Counting begins, or ends (cost.rs).
++    pub fn set_cost(&mut self, on: bool) {
++        cost::set_copied(0);
++        self.cost = on.then(cost::Cost::default);
++    }
++
++    pub fn cost_mut(&mut self) -> Option<&mut cost::Cost> {
++        self.cost.as_mut()
++    }
++
++    // A counted function's name, and whether it is a test's own class's: a
++    // fake of the game's, a stub of our plugin's.
++    fn counted(&mut self, idx: PoolIndex<Function>) -> (Rc<str>, bool) {
++        let pool = self.metadata.pool();
++        let known = &mut self.cost.as_mut().unwrap().known;
++        known
++            .entry(idx.into())
++            .or_insert_with(|| {
++                let fake = golden::class_of(pool, idx)
++                    .is_some_and(|c| c.starts_with("Vm"));
++                (golden::qualified(pool, idx).into(), fake)
++            })
++            .clone()
 +    }
 +
 +    /// Golden replay on (golden.rs): the boundary calls our functions make
@@ -3221,16 +3540,53 @@ index de290ec..cbbf8cf 100644
 +                root.push(v, mc);
 +            }
 +            line
-+        });
+         });
+-        Self { arena, metadata }
 +        self.golden.as_mut().unwrap().log.push(line);
 +        Ok(())
      }
  
      pub fn metadata(&self) -> &Metadata<'pool> {
-@@ -104,12 +257,29 @@ impl<'pool> VM<'pool> {
+@@ -104,12 +313,90 @@ impl<'pool> VM<'pool> {
          self.exec_with(frame, false)
      }
  
++    // Where the next expression's value is: a variable, a field or an element
++    // of one, which the game reads by its address. Any other (a call's
++    // result, a cast) has none: the game reads some other variable (research
++    // re.md §13.8, §13.453).
++    fn has_place(&self, frame: &Frame<'_>, skip: usize) -> bool {
++        let at = frame.ip + skip;
++        match frame.function.code.as_ref().get(at) {
++            Some(Instr::Local(_) | Instr::Param(_) | Instr::ObjectField(_) | Instr::ExternalVar) => true,
++            Some(Instr::StructField(_) | Instr::ArrayElement(_) | Instr::StaticArrayElement(_) | Instr::Deref(_)) => {
++                self.has_place(frame, skip + 1)
++            }
++            Some(Instr::Context(past)) => {
++                let Some(from) = frame.offsets.get(at).copied().map(Location::new) else { return false };
++                let end = frame.offsets.binary_search(&past.absolute(from).value).unwrap_or(0);
++                end > 0 && matches!(frame.function.code.as_ref().get(end - 1), Some(Instr::ObjectField(_)))
++            }
++            _ => false,
++        }
++    }
++
++    // Our own script reads a call's result by its address: refused by name.
++    fn needs_place(&self, frame: &Frame<'_>, what: &str) -> RuntimeResult<()> {
++        let pool = self.metadata.pool();
++        let ours = self
++            .calls
++            .last()
++            .and_then(|f| golden::class_of(pool, *f))
++            .is_some_and(|c| golden::ours(&c));
++        if ours && !self.has_place(frame, 0) {
++            let next = format!("{:?}", frame.current_instr());
++            let next = next.split('(').next().unwrap_or("");
++            return Err(RuntimeError::Other(format!("{what} on a temporary ({next}): the game reads another value")));
++        }
++        Ok(())
++    }
++
 +    /// Pushes the receiver of the instruction being executed: the context
 +    /// object right after a Context, else the frame's `this`.
 +    fn push_receiver(&mut self, from_ctx: bool) {
@@ -3254,10 +3610,35 @@ index de290ec..cbbf8cf 100644
 +        if self.trace {
 +            eprintln!("{:width$}{:?}", "", instr, width = self.depth * 2);
 +        }
++        if let Some(cost) = &mut self.cost {
++            if cost.fakes == 0 && !matches!(instr, Instr::Nop | Instr::ParamEnd | Instr::Breakpoint(_)) {
++                cost.now.instructions += 1;
++            }
++        }
++        match &instr {
++            Instr::ArraySize(_)
++            | Instr::ArrayContains(_)
++            | Instr::ArrayContainsFast(_)
++            | Instr::ArrayCount(_)
++            | Instr::ArrayCountFast(_)
++            | Instr::ArrayFindFirst(_)
++            | Instr::ArrayFindFirstFast(_)
++            | Instr::ArrayFindLast(_)
++            | Instr::ArrayFindLastFast(_)
++            | Instr::ArrayLast(_)
++            | Instr::ArrayPop(_)
++            | Instr::ArrayElement(_)
++            | Instr::StructField(_) => {
++                let what = format!("{instr:?}");
++                self.needs_place(frame, what.split('(').next().unwrap_or(""))?;
++            }
++            _ => {}
++        }
++        self.strong_null = matches!(instr, Instr::Null);
          match instr {
              Instr::Nop => {}
              Instr::Null => {
-@@ -173,69 +343,86 @@ impl<'pool> VM<'pool> {
+@@ -173,69 +460,86 @@ impl<'pool> VM<'pool> {
              Instr::FalseConst => {
                  self.push(|_| Value::Bool(false));
              }
@@ -3368,7 +3749,7 @@ index de290ec..cbbf8cf 100644
  
                      let equal = self.pop(|val, _| *val.unpinned().as_bool().unwrap());
                      if equal {
-@@ -259,7 +446,11 @@ impl<'pool> VM<'pool> {
+@@ -259,7 +563,11 @@ impl<'pool> VM<'pool> {
                      frame.seek(offset.absolute(location.unwrap()));
                  }
              }
@@ -3381,7 +3762,7 @@ index de290ec..cbbf8cf 100644
              Instr::Conditional(when_false, exit) => {
                  self.exec(frame)?;
                  let cond: bool = self.pop(|val, _| *val.unpinned().as_bool().unwrap());
-@@ -274,28 +465,67 @@ impl<'pool> VM<'pool> {
+@@ -274,28 +582,67 @@ impl<'pool> VM<'pool> {
                      self.exec(frame)?;
                  }
                  let class = self.metadata.pool().class(class_idx).unwrap();
@@ -3460,9 +3841,12 @@ index de290ec..cbbf8cf 100644
              }
              Instr::ParamEnd => {}
              Instr::Return => {
-@@ -307,29 +537,53 @@ impl<'pool> VM<'pool> {
+@@ -305,31 +652,73 @@ impl<'pool> VM<'pool> {
+                 };
+                 return Ok(Action::Exit);
              }
-             Instr::Context(_) => {
+-            Instr::Context(_) => {
++            Instr::Context(past) => {
                  self.exec(frame)?;
 -                self.arena.mutate(|mc, root| {
 +                let null = self.arena.mutate(|mc, root| {
@@ -3476,6 +3860,24 @@ index de290ec..cbbf8cf 100644
 +                    null
                  });
 -                self.exec(frame)?;
++                if null && self.live.is_some() {
++                    // The game logs it and goes on past the expression.
++                    let next = frame.current_instr();
++                    if let Some(typ) = next.as_ref().and_then(|i| self.skipped_type(i)) {
++                        let what = self.null_text(next.as_ref().unwrap());
++                        self.note_null(what);
++                        frame.seek(past.absolute(location.unwrap()));
++                        let meta = &self.metadata;
++                        self.arena.mutate(|mc, root| {
++                            root.contexts.borrow_mut(mc).pop();
++                            if let Some(typ) = &typ {
++                                let value = typ.default_value(mc, meta);
++                                root.push(value, mc);
++                            }
++                        });
++                        return Ok(Action::Continue);
++                    }
++                }
 +                if null {
 +                    let next = format!("{:?}", frame.current_instr());
 +                    self.arena.mutate(|mc, root| {
@@ -3522,7 +3924,7 @@ index de290ec..cbbf8cf 100644
              Instr::New(class) => {
                  let meta = &mut self.metadata;
                  self.arena.mutate(|mc, root| {
-@@ -338,20 +592,22 @@ impl<'pool> VM<'pool> {
+@@ -338,20 +727,22 @@ impl<'pool> VM<'pool> {
                  });
                  self.check_gc();
              }
@@ -3551,7 +3953,7 @@ index de290ec..cbbf8cf 100644
              }
              Instr::ArrayFindFirst(_) => {
                  array::find_first(self, frame)?;
-@@ -392,8 +648,8 @@ impl<'pool> VM<'pool> {
+@@ -392,8 +783,8 @@ impl<'pool> VM<'pool> {
              Instr::ArrayRemoveFast(_) => {
                  array::remove(self, frame)?;
              }
@@ -3562,7 +3964,7 @@ index de290ec..cbbf8cf 100644
              }
              Instr::ArrayErase(_) => {
                  array::erase(self, frame)?;
-@@ -405,41 +661,75 @@ impl<'pool> VM<'pool> {
+@@ -405,41 +796,77 @@ impl<'pool> VM<'pool> {
                  array::last(self, frame)?;
              }
              Instr::ArrayElement(_) => {
@@ -3618,8 +4020,10 @@ index de290ec..cbbf8cf 100644
              Instr::WeakRefToBool => {
                  self.exec(frame)?;
 -                self.unop(|val, _| match val {
++                let live = self.live.is_some();
 +                self.unop(|val, _| match &*val.unpinned() {
                      Value::Obj(Obj::Null) => Value::Bool(false),
++                    gone if live && live::expired(gone) => Value::Bool(false),
                      _ => Value::Bool(true),
                  });
              }
@@ -3657,7 +4061,7 @@ index de290ec..cbbf8cf 100644
              }
              Instr::DynamicCast(expected, _) => {
                  self.exec(frame)?;
-@@ -449,23 +739,36 @@ impl<'pool> VM<'pool> {
+@@ -449,23 +876,36 @@ impl<'pool> VM<'pool> {
                      let mut stack = root.stack.borrow_mut(mc);
                      let val = stack.pop().unwrap();
                      let val = val.unpinned();
@@ -3708,7 +4112,7 @@ index de290ec..cbbf8cf 100644
                  self.exec(frame)?;
                  let pool = self.metadata.pool();
                  self.unop(|val, mc| Value::Str(Gc::new(mc, val.to_string(pool).into_boxed_str())));
-@@ -479,9 +782,8 @@ impl<'pool> VM<'pool> {
+@@ -479,9 +919,8 @@ impl<'pool> VM<'pool> {
                  self.unop(|val, _| if val.has_type(&typ) { val } else { Value::Obj(Obj::Null) });
              }
              Instr::VariantIsDefined => {
@@ -3719,7 +4123,7 @@ index de290ec..cbbf8cf 100644
              }
              Instr::VariantIsRef => {
                  self.exec(frame)?;
-@@ -491,14 +793,23 @@ impl<'pool> VM<'pool> {
+@@ -491,14 +930,48 @@ impl<'pool> VM<'pool> {
                  self.exec(frame)?;
                  self.unop(|val, _| Value::Bool(matches!(val, Value::Array(_))));
              }
@@ -3728,17 +4132,43 @@ index de290ec..cbbf8cf 100644
 +            Instr::VariantTypeName => return Err(RuntimeError::Other("VariantTypeName".into())),
 +            // Conversions with an operand: the operand's value, unchanged (a
 +            // wref here never expires: the GC keeps what is reachable).
-+            Instr::WeakRefToRef | Instr::RefToWeakRef => {
-+                return self.exec_with(frame, pin);
++            Instr::WeakRefToRef => {
++                if self.live.is_none() {
++                    return self.exec_with(frame, pin);
++                }
++                self.exec(frame)?;
++                // (Gone from the world: nothing; live.rs expire.)
++                self.unop(|val, _| if live::expired(&val) { Value::Obj(Obj::Null) } else { val });
++            }
++            Instr::RefToWeakRef => {
++                let res = self.exec_with(frame, pin);
++                self.strong_null = false;
++                return res;
 +            }
              Instr::WeakRefNull => {
                  self.push(|_| Value::Obj(Obj::Null));
              }
-+            // A script_ref: the operand where it is (a local or a field pinned
-+            // in place), so that a native writing through it reaches it.
-             Instr::AsRef(_) => {
+-            Instr::AsRef(_) => {
 -                self.exec(frame)?;
 -                self.unop(|val, mc| Value::Pinned(Gc::new(mc, RefLock::new(val))));
++            // A script_ref: the operand where it is (a local or a field pinned
++            // in place), so that a native writing through it reaches it.
++            Instr::AsRef(typ) => {
++                // To a native: a struct, an array or a handle needs a place
++                // (a String or a number is copied and passes: §13.453).
++                if std::mem::take(&mut self.to_native)
++                    && matches!(
++                        self.metadata.get_type(typ),
++                        Some(
++                            metadata::TypeId::Struct(_)
++                                | metadata::TypeId::Array(_)
++                                | metadata::TypeId::Ref(_)
++                                | metadata::TypeId::WRef(_)
++                        )
++                    )
++                {
++                    self.needs_place(frame, "a native's script_ref")?;
++                }
 +                self.exec_with(frame, true)?;
 +                self.unop(|val, mc| match val {
 +                    pinned @ Value::Pinned(_) => pinned,
@@ -3747,7 +4177,7 @@ index de290ec..cbbf8cf 100644
              }
              Instr::Deref(_) => {
                  self.exec(frame)?;
-@@ -541,35 +852,112 @@ impl<'pool> VM<'pool> {
+@@ -541,35 +1014,176 @@ impl<'pool> VM<'pool> {
              for arg in args {
                  root.push(arg, mc);
              }
@@ -3781,11 +4211,13 @@ index de290ec..cbbf8cf 100644
 +        let and = name.starts_with("OperatorLogicAnd");
 +        let or = name.starts_with("OperatorLogicOr");
  
++        let native = function.flags.is_native();
          for param_idx in &function.parameters {
 -            let param = self.metadata.pool().parameter(*param_idx).unwrap();
 -            if !matches!(frame.current_instr(), Some(Instr::Nop)) {
 -                indexes.push(*param_idx);
 +            let param = pool.parameter(*param_idx).unwrap();
++            self.to_native = native && matches!(frame.current_instr(), Some(Instr::AsRef(_)));
 +            match frame.current_instr() {
 +                // An optional parameter left out: its type's default.
 +                Some(Instr::Nop) => {
@@ -3834,6 +4266,9 @@ index de290ec..cbbf8cf 100644
              frame.skip(1);
          }
 -        self.call_with_params(idx, &indexes)
++        if self.live.is_some() {
++            self.order_unattached(declared);
++        }
 +        self.arena.mutate(|mc, root| {
 +            let recv = root.receivers.borrow_mut(mc).pop().unwrap_or(Obj::Null);
 +            root.this.borrow_mut(mc).push(recv);
@@ -3851,12 +4286,71 @@ index de290ec..cbbf8cf 100644
 +        if self.golden.is_some() && self.golden_boundary(idx) {
 +            return self.golden_answer(idx, params);
 +        }
++
++        if self.cost.is_some() && self.cost.as_ref().is_some_and(|c| c.fakes == 0) {
++            let (_, fake) = self.counted(idx);
++            if function.flags.is_native() || fake {
++                return self.count_call(idx, params);
++            }
++            let cost = self.cost.as_mut().unwrap();
++            cost.settle();
++            cost.stack.push(idx.into());
++            let res = self.run_function(idx, params);
++            if let Some(cost) = &mut self.cost {
++                cost.settle();
++                cost.stack.pop();
++            }
++            return res;
++        }
++        self.run_function(idx, params)
++    }
  
++    // A call out of our scripts and the game's: one engine call, and nothing
++    // of what its stand-in does.
++    fn count_call(&mut self, idx: PoolIndex<Function>, params: &[PoolIndex<Parameter>]) -> RuntimeResult<()> {
++        let (name, _) = self.counted(idx);
++        let mark = if &*name == "TandemNative.PerfMark" {
++            self.arena.mutate(|_, root| root.stack.borrow().last().map(values::as_i32))
++        } else {
++            None
++        };
++        // (Operators and casts are the VM's own work.)
++        let own = name.starts_with("Operator") || name.starts_with("Cast") || name.starts_with("TandemVm");
++        let copied = cost::copied_so_far();
++        if let Some(cost) = &mut self.cost {
++            if let Some(section) = mark {
++                cost.mark(section);
++            } else if name.starts_with("TandemVmCostStep") {
++                cost.step();
++            } else if !own {
++                cost.now.calls += 1;
++                *cost.natives.entry(idx.into()).or_default() += 1;
++            }
++            cost.fakes += 1;
++        }
++        let kept = if mark.is_some() { 0 } else { copied };
++        let res = self.run_function(idx, params);
++        cost::set_copied(kept);
++        if let Some(cost) = &mut self.cost {
++            cost.fakes = cost.fakes.saturating_sub(1);
++        }
++        res
++    }
++
++    fn run_function(&mut self, idx: PoolIndex<Function>, params: &[PoolIndex<Parameter>]) -> RuntimeResult<()> {
++        let function = self.metadata.pool().function(idx).unwrap();
          if function.flags.is_native() {
++            if (self.live.is_some() || self.plugin.is_some()) && self.bench_native(idx)? {
++                return Ok(());
++            }
 +            if !self.metadata.has_native(idx) {
 +                if let Some(stub) = self.metadata.find_stub(idx) {
 +                    let stub_params = &self.metadata.pool().function(stub).unwrap().parameters;
 +                    return self.call_with_params(stub, stub_params);
++                }
++                if self.live.is_some() {
++                    self.neutral(idx, params.len());
++                    return Ok(());
 +                }
 +            }
              self.call_native(idx)?;
@@ -3869,7 +4363,7 @@ index de290ec..cbbf8cf 100644
  
          let meta = &self.metadata;
          self.arena.mutate(|mc, root| {
-@@ -592,14 +980,48 @@ impl<'pool> VM<'pool> {
+@@ -592,14 +1206,235 @@ impl<'pool> VM<'pool> {
          let offsets = self.metadata.get_code_offsets(idx).unwrap();
  
          let mut frame = Frame::new(function, offsets, sp);
@@ -3895,6 +4389,193 @@ index de290ec..cbbf8cf 100644
          Ok(())
      }
  
++    fn null_text(&self, instr: &Instr<Offset>) -> String {
++        let pool = self.metadata.pool();
++        let what = match instr {
++            Instr::ObjectField(f) => pool.def_name(*f).map(|n| n.to_string()).unwrap_or_default(),
++            Instr::InvokeStatic(_, _, f, _) => golden::qualified(pool, *f),
++            Instr::InvokeVirtual(_, _, name, _) => {
++                pool.names.get(*name).map(|n| n.split(';').next().unwrap_or("").to_owned()).unwrap_or_default()
++            }
++            other => format!("{other:?}"),
++        };
++        let within = self.calls.last().map(|f| golden::qualified(pool, *f)).unwrap_or_default();
++        format!("{what} on nothing in {within}")
++    }
++
++    pub fn set_plugin(&mut self, plugin: Option<Rc<plugin::Plugin>>) {
++        if let Some(plugin) = &plugin {
++            let pool = self.metadata.pool();
++            let mut names = String::new();
++            for (_, def) in pool.roots() {
++                let redscript::definition::AnyDefinition::Class(class) = &def.value else { continue };
++                let Ok(name) = pool.names.get(def.name) else { continue };
++                if !golden::ours(&name) {
++                    continue;
++                }
++                for idx in &class.functions {
++                    if let (Ok(f), Ok(n)) = (pool.function(*idx), pool.def_name(*idx)) {
++                        if f.flags.is_static() && !f.flags.is_native() {
++                            names.push_str(&format!("{name}::{n}\n"));
++                        }
++                    }
++                }
++            }
++            plugin.give_scripts(script_call, &names);
++        }
++        self.plugin = plugin;
++        self.kinds.clear();
++    }
++
++    // The plugin calls a script's static function ("Class::Func;Params", or
++    // "Class::Func"). None: not there, or it failed.
++    fn run_script(&mut self, name: &str, bytes: &[u8], values: usize) -> Option<Vec<u8>> {
++        let (class, function) = name.split_once("::")?;
++        let idx = *self
++            .metadata
++            .resolve_functions(&format!("{class}.{}", function.split(';').next()?))
++            .first()?;
++        let pool = self.metadata.pool();
++        let params = &pool.function(idx).ok()?.parameters;
++        let kind = self.kind(idx);
++        let meta = &self.metadata;
++        self.arena.mutate(|mc, root| {
++            let mut reader = plugin::Reader::new(bytes);
++            // (One value more: where the answer goes, first.)
++            if let (true, Some(typ)) = (values > params.len(), &kind.returns) {
++                reader.get(typ, meta, mc);
++            }
++            for typ in kind.params.iter() {
++                let value = reader.get(typ, meta, mc);
++                let value = match typ {
++                    metadata::TypeId::Ref(_) | metadata::TypeId::WRef(_) => {
++                        Value::Obj(root.world().find(reader.entity))
++                    }
++                    _ => value,
++                };
++                root.push(value, mc);
++            }
++            root.this.borrow_mut(mc).push(Obj::Null);
++        });
++        let res = self.call_with_params(idx, params);
++        let meta = &self.metadata;
++        let answer = self.arena.mutate(|mc, root| {
++            root.this.borrow_mut(mc).pop();
++            let mut out = vec![];
++            if let (true, Some(typ)) = (res.is_ok(), &kind.returns) {
++                let value = root.pop(mc).unwrap();
++                plugin::put(&mut out, &value, typ, meta);
++            }
++            out
++        });
++        match res {
++            Ok(()) => Some(answer),
++            Err(err) => {
++                if let Some(live) = &mut self.live {
++                    live.found.insert(format!("{name}, called by the plugin: {err}"));
++                }
++                None
++            }
++        }
++    }
++
++    fn kind(&mut self, idx: PoolIndex<Function>) -> Kind {
++        if let Some(kind) = self.kinds.get(&idx.into()) {
++            return kind.clone();
++        }
++        let pool = self.metadata.pool();
++        let function = pool.function(idx).unwrap();
++        let name = golden::qualified(pool, idx);
++        let kind = Kind {
++            special: live::special_of(&name),
++            // (Outside a living world the plugin has no session: core's rules
++            // alone, the classes named *Rules.)
++            plugin: self
++                .plugin
++                .as_ref()
++                .filter(|_| self.live.is_some() || name.split('.').next().is_some_and(|c| c.ends_with("Rules")))
++                .and_then(|p| p.find(&name)),
++            params: function
++                .parameters
++                .iter()
++                .map(|p| self.metadata.get_type(pool.parameter(*p).unwrap().type_).unwrap().clone())
++                .collect(),
++            returns: function.return_type.and_then(|t| self.metadata.get_type(t).cloned()),
++        };
++        self.kinds.insert(idx.into(), kind.clone());
++        kind
++    }
++
++    // A native the living world or the plugin itself answers. False: neither.
++    fn bench_native(&mut self, idx: PoolIndex<Function>) -> RuntimeResult<bool> {
++        let kind = self.kind(idx);
++        if self.special(kind.special, kind.params.len())? {
++            return Ok(true);
++        }
++        let (Some(native), Some(plugin)) = (kind.plugin, self.plugin.clone()) else { return Ok(false) };
++        let meta = &self.metadata;
++        let bytes = self.arena.mutate(|_, root| {
++            let stack = root.stack.borrow();
++            let args = &stack[stack.len() - kind.params.len()..];
++            let mut out = vec![];
++            for (arg, typ) in args.iter().zip(kind.params.iter()) {
++                plugin::put(&mut out, arg, typ, meta);
++            }
++            out
++        });
++        // (The native may call a script back: script_call.)
++        let before = RUNNING.replace((self as *mut Self).cast());
++        let answer = plugin.call(native, &bytes);
++        RUNNING.set(before);
++        let meta = &self.metadata;
++        match answer {
++            plugin::Answer::Bytes(answer) => {
++                self.arena.mutate(|mc, root| {
++                    for _ in kind.params.iter() {
++                        root.pop(mc);
++                    }
++                    if let Some(typ) = &kind.returns {
++                        let value = plugin::Reader::new(&answer).get(typ, meta, mc);
++                        root.push(value, mc);
++                    }
++                });
++                Ok(true)
++            }
++            // It asked the engine: in a living world its type's default (a
++            // test's stub is written for another test: one said every car's
++            // deletion was taken), else the test's stub.
++            plugin::Answer::Engine(what) => {
++                let Some(live) = &mut self.live else { return Ok(false) };
++                *live.neutral.entry(format!("engine: {what}")).or_default() += 1;
++                self.neutral(idx, kind.params.len());
++                Ok(true)
++            }
++            plugin::Answer::Failed(why) => {
++                Err(RuntimeError::Other(format!("{}: {why}", golden::qualified(self.metadata.pool(), idx))))
++            }
++        }
++    }
++
++    // A native nothing here answers, in a living world: its type's default,
++    // and its name in the report.
++    fn neutral(&mut self, idx: PoolIndex<Function>, params: usize) {
++        let name = golden::qualified(self.metadata.pool(), idx);
++        let returns = self.kind(idx).returns;
++        let meta = &self.metadata;
++        self.arena.mutate(|mc, root| {
++            for _ in 0..params {
++                root.pop(mc);
++            }
++            if let Some(typ) = &returns {
++                let value = typ.default_value(mc, meta);
++                root.push(value, mc);
++            }
++        });
++        if let Some(live) = &mut self.live {
++            *live.neutral.entry(name).or_default() += 1;
++        }
++    }
++
      fn call_native(&mut self, idx: PoolIndex<Function>) -> RuntimeResult<()> {
 +        // A native that makes objects (it needs the metadata).
 +        if let Some(call) = self.metadata.get_meta_native(idx) {
@@ -3920,10 +4601,59 @@ index de290ec..cbbf8cf 100644
              return Err(RuntimeError::UndefinedNative(name));
          };
          let pool = self.metadata.pool();
-@@ -633,35 +1055,46 @@ impl<'pool> VM<'pool> {
+@@ -633,35 +1468,105 @@ impl<'pool> VM<'pool> {
          }
      }
  
++    // An order of ours to a body the engine has not attached yet: what the
++    // attach sets up is not there (research vehicles.md §13.417, a horn). A
++    // question (Get, Is, Has...) and what waits in a queue pass.
++    fn order_unattached(&mut self, declared: PoolIndex<Function>) {
++        let waits = self.arena.mutate(|_, root| {
++            root.receivers.borrow().last().and_then(Obj::as_instance).is_some_and(|i| {
++                matches!(i.borrow().native("attached"), Some(Value::Bool(false)))
++            })
++        });
++        if !waits {
++            return;
++        }
++        let pool = self.metadata.pool();
++        let ours = |f: PoolIndex<Function>| golden::class_of(pool, f).is_some_and(|c| golden::ours(&c));
++        let Some(caller) = self.calls.last().copied().filter(|c| ours(*c)) else { return };
++        let name = golden::qualified(pool, declared);
++        let short = name.rsplit('.').next().unwrap_or("");
++        let asks = ["Get", "Is", "Has", "Queue", "Matches", "Find", "Can", "Vm", "Tandem"];
++        // (A script method of the game's keeps a value on the object: the
++        // engine's own are what the attach prepares.)
++        if ours(declared) || !pool.function(declared).unwrap().flags.is_native() || asks.iter().any(|a| short.starts_with(a)) {
++            return;
++        }
++        let within = golden::qualified(pool, caller);
++        self.live.as_mut().unwrap().found.insert(format!("{name} on a body not attached yet, in {within}"));
++    }
++
++    // A value about to be written where `typ` is declared: a plain Null into
++    // a wref that holds an object is one strong reference too few to it.
++    fn weak_write<F>(&mut self, typ: PoolIndex<redscript::definition::Type>, old: F) -> RuntimeResult<()>
++    where
++        F: for<'gc> FnOnce(&VMRoot<'gc>) -> Option<Value<'gc>>,
++    {
++        if !std::mem::take(&mut self.strong_null)
++            || !matches!(self.metadata.get_type(typ), Some(metadata::TypeId::WRef(_)))
++        {
++            return Ok(());
++        }
++        let holds = self.arena.mutate(|_, root| old(root).is_some_and(|v| matches!(v, Value::Obj(Obj::Instance(_)))));
++        let pool = self.metadata.pool();
++        let ours = self.calls.last().and_then(|f| golden::class_of(pool, *f)).is_some_and(|c| golden::ours(&c));
++        if holds && ours {
++            return Err(RuntimeError::Other(
++                "a conditional's null written over an object in a wref: the game frees it under its owner".into(),
++            ));
++        }
++        Ok(())
++    }
++
 +    // An assignment stores a copy (arrays and structs are value types); its
 +    // target is reached in place (a struct or an array aliases its storage).
      fn assignment(&mut self, frame: &mut Frame<'_>) -> RuntimeResult<()> {
@@ -3933,6 +4663,10 @@ index de290ec..cbbf8cf 100644
 -                self.with_local(idx, |local, mc, root| match local {
 -                    Value::Pinned(inner) => *inner.borrow_mut(mc) = root.pop(mc).unwrap(),
 -                    val => *val = root.pop(mc).unwrap(),
++                let typ = self.metadata.pool().local(idx).unwrap().type_;
++                self.weak_write(typ, |root| {
++                    root.frames.borrow().last().and_then(|f| f.get(idx).map(|v| v.unpinned().clone()))
++                })?;
 +                self.with_local(idx, |local, mc, root| {
 +                    let value = root.pop(mc).unwrap().deep_copy(mc);
 +                    match local {
@@ -3956,6 +4690,12 @@ index de290ec..cbbf8cf 100644
              }
              Instr::ObjectField(idx) => {
                  self.exec(frame)?;
++                let typ = self.metadata.pool().field(idx).unwrap().type_;
++                self.weak_write(typ, |root| {
++                    let this = root.this.borrow();
++                    let this = this.last().and_then(Obj::as_instance)?.borrow();
++                    this.fields.get(idx).map(|v| v.unpinned().clone())
++                })?;
  
                  self.arena.mutate(|mc, root| {
 -                    let instance = root.contexts.borrow_mut(mc);
@@ -3977,7 +4717,7 @@ index de290ec..cbbf8cf 100644
                      Ok(())
                  })?;
              }
-@@ -670,34 +1103,44 @@ impl<'pool> VM<'pool> {
+@@ -670,34 +1575,44 @@ impl<'pool> VM<'pool> {
                  self.exec(frame)?;
  
                  self.arena.mutate(|mc, root| {
@@ -4037,7 +4777,7 @@ index de290ec..cbbf8cf 100644
              }
              Instr::Context(_) => {
                  self.exec(frame)?;
-@@ -707,16 +1150,19 @@ impl<'pool> VM<'pool> {
+@@ -707,16 +1622,19 @@ impl<'pool> VM<'pool> {
                          self.exec(frame)?;
  
                          self.arena.mutate(|mc, root| {
@@ -4061,7 +4801,51 @@ index de290ec..cbbf8cf 100644
                              Ok(())
                          })?;
                      }
-@@ -798,20 +1244,40 @@ enum Action {
+@@ -740,6 +1658,43 @@ impl<'pool> VM<'pool> {
+     }
+ }
+ 
++thread_local! {
++    // The VM whose native runs now: what the plugin calls back into.
++    static RUNNING: std::cell::Cell<*mut std::ffi::c_void> = const { std::cell::Cell::new(std::ptr::null_mut()) };
++    static ANSWER: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(vec![]) };
++}
++
++// A script's static function called from C++, inside one of its natives.
++unsafe extern "C" fn script_call(
++    name: *const std::ffi::c_char,
++    bytes: *const u8,
++    size: usize,
++    values: u32,
++    out: *mut *const u8,
++    out_size: *mut usize,
++) -> std::ffi::c_int {
++    let vm = RUNNING.get().cast::<VM<'static>>();
++    if vm.is_null() {
++        return 1;
++    }
++    // SAFETY: bench_native waits in the library's call and touches nothing of
++    // the VM until it returns; the bytes are the library's for this call.
++    let (vm, name, bytes) = unsafe {
++        let bytes = if size == 0 { &[] } else { std::slice::from_raw_parts(bytes, size) };
++        (&mut *vm, std::ffi::CStr::from_ptr(name).to_string_lossy().into_owned(), bytes)
++    };
++    let Some(answer) = vm.run_script(&name, bytes, values as usize) else { return 1 };
++    ANSWER.with(|kept| {
++        let mut kept = kept.borrow_mut();
++        *kept = answer;
++        unsafe {
++            *out = kept.as_ptr();
++            *out_size = kept.len();
++        }
++    });
++    0
++}
++
+ #[derive(Debug)]
+ pub struct Frame<'pool> {
+     function: &'pool Function,
+@@ -798,20 +1753,50 @@ enum Action {
  pub struct VMRoot<'gc> {
      frames: GcRefLock<'gc, Vec<IndexMap<Value<'gc>>>>,
      stack: GcRefLock<'gc, Vec<Value<'gc>>>,
@@ -4073,6 +4857,8 @@ index de290ec..cbbf8cf 100644
 +    receivers: GcRefLock<'gc, Vec<Obj<'gc>>>,
 +    // The tests' scene: entities by id, objects by name (world.rs).
 +    world: GcRefLock<'gc, world::World<'gc>>,
++    // What waits in a living world (live.rs).
++    waiting: GcRefLock<'gc, live::Waiting<'gc>>,
  }
  
  impl<'gc> VMRoot<'gc> {
@@ -4101,23 +4887,767 @@ index de290ec..cbbf8cf 100644
 +        self.world.borrow_mut(mc)
 +    }
 +
++    pub fn waiting(&self) -> std::cell::Ref<'_, live::Waiting<'gc>> {
++        self.waiting.borrow()
++    }
++
++    pub fn waiting_mut(&self, mc: &Mutation<'gc>) -> std::cell::RefMut<'_, live::Waiting<'gc>> {
++        self.waiting.borrow_mut(mc)
++    }
++
      #[inline]
      fn copy(&self, idx: usize, mc: &Mutation<'gc>) {
          let mut stack = self.stack.borrow_mut(mc);
+diff --git a/vm/src/live.rs b/vm/src/live.rs
+new file mode 100644
+index 0000000..50742d9
+--- /dev/null
++++ b/vm/src/live.rs
+@@ -0,0 +1,720 @@
++// A world that goes on (docs/architecture/script-bench.md), on once a test
++// calls TandemVmLive(seed): delayed callbacks and queued requests run in the
++// frame they are due, a spawned body comes some frames later and attaches
++// some more after that, a deleted one goes with every weak reference to it,
++// a call on nothing is skipped as the game does (and kept for the report),
++// and every frame ends with checks no test asked for. TandemVmHostile makes
++// it as unkind as the game was seen to be. The same seed, the same run.
++use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
++use std::rc::Rc;
++
++use gc_arena::lock::RefLock;
++use gc_arena::{Collect, Gc, Mutation};
++use redscript::bundle::PoolIndex;
++use redscript::definition::{Class, Field, Function};
++
++use crate::error::{RuntimeError, RuntimeResult};
++use crate::metadata::{Metadata, TypeId};
++use crate::value::{Instance, Obj, Value};
++use crate::values::{args, as_f32, as_u64, Layout};
++use crate::{golden, VMRoot, VM};
++
++/// What waits in the world: garbage-collected with it.
++#[derive(Default, Collect)]
++#[collect(no_drop)]
++pub struct Waiting<'gc> {
++    pub delays: Vec<Delay<'gc>>,
++    pub requests: Vec<(Obj<'gc>, Value<'gc>)>,
++    pub spawns: Vec<Spawn<'gc>>,
++}
++
++#[derive(Clone, Collect)]
++#[collect(no_drop)]
++pub struct Delay<'gc> {
++    pub id: u32,
++    pub due: f64,
++    /// Frame it was made in: it never runs in the same one.
++    pub made: u64,
++    /// On world time (it stands still while the game is paused).
++    pub world: bool,
++    pub target: Obj<'gc>,
++    pub event: Option<Value<'gc>>,
++}
++
++#[derive(Clone, Collect)]
++#[collect(no_drop)]
++pub struct Spawn<'gc> {
++    pub hash: u64,
++    pub spec: Obj<'gc>,
++    pub body: Obj<'gc>,
++    pub comes: u64,
++    pub attaches: u64,
++    pub made: u64,
++    pub attached: bool,
++    /// Frames it was found in nobody's hands.
++    pub untracked: u32,
++    /// Who held its id last, and in which frame.
++    pub holder: String,
++    pub held: u64,
++}
++
++/// A small generator of our own: a run is its seed's.
++#[derive(Clone, Copy)]
++pub struct Dice(u64);
++
++impl Dice {
++    pub fn new(seed: u64) -> Self {
++        Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
++    }
++    pub fn roll(&mut self, below: u64) -> u64 {
++        self.0 ^= self.0 << 13;
++        self.0 ^= self.0 >> 7;
++        self.0 ^= self.0 << 17;
++        if below == 0 { 0 } else { (self.0 >> 11) % below }
++    }
++}
++
++pub struct Live {
++    pub dice: Dice,
++    pub hostile: bool,
++    pub frame: u64,
++    pub engine: f64,
++    pub world: f64,
++    pub paused: bool,
++    next_id: u32,
++    next_body: u64,
++    /// Calls on nothing, skipped: what, in which function, how often.
++    pub nulls: BTreeMap<String, u32>,
++    /// Natives with no answer here: their type's default given.
++    pub neutral: BTreeMap<String, u32>,
++    /// What the checks found, each once.
++    pub found: BTreeSet<String>,
++    /// Frames in a row a chain of delayed callbacks ran twice.
++    twice: HashMap<String, u32>,
++    pub created: u32,
++    pub deleted: u32,
++}
++
++impl Live {
++    pub fn new(seed: u64) -> Self {
++        Self {
++            dice: Dice::new(seed),
++            hostile: false,
++            frame: 1,
++            engine: 100.0,
++            world: 100.0,
++            paused: false,
++            next_id: 0,
++            next_body: 0x7000_0000,
++            nulls: BTreeMap::new(),
++            neutral: BTreeMap::new(),
++            found: BTreeSet::new(),
++            twice: HashMap::new(),
++            created: 0,
++            deleted: 0,
++        }
++    }
++}
++
++/// The natives the VM itself answers in a living world.
++#[derive(Clone, Copy, PartialEq)]
++pub enum Special {
++    None,
++    Frame,
++    Delay,
++    DelayNextFrame,
++    DelayEvent,
++    DelayEventNextFrame,
++    Cancel,
++    Request,
++    Create,
++    Delete,
++    Spawning,
++    Managed,
++    Attached,
++    Pause,
++    Hostile,
++    Roll,
++    System,
++}
++
++pub fn special_of(name: &str) -> Special {
++    match name {
++        "TandemVmFrame" => Special::Frame,
++        "DelaySystem.DelayCallback" => Special::Delay,
++        "DelaySystem.DelayCallbackNextFrame" => Special::DelayNextFrame,
++        "DelaySystem.DelayEvent" => Special::DelayEvent,
++        "DelaySystem.DelayEventNextFrame" => Special::DelayEventNextFrame,
++        "DelaySystem.CancelDelay" | "DelaySystem.CancelCallback" => Special::Cancel,
++        "ScriptableSystem.QueueRequest" => Special::Request,
++        "DynamicEntitySystem.CreateEntity" => Special::Create,
++        "DynamicEntitySystem.DeleteEntity" => Special::Delete,
++        "DynamicEntitySystem.IsSpawning" => Special::Spawning,
++        "DynamicEntitySystem.IsManaged" => Special::Managed,
++        "Entity.IsAttached" => Special::Attached,
++        "TandemVmPause" => Special::Pause,
++        "TandemVmHostile" => Special::Hostile,
++        "TandemVmRoll" => Special::Roll,
++        "ScriptableSystemsContainer.Get" => Special::System,
++        _ => Special::None,
++    }
++}
++
++fn field_by_name<'gc>(meta: &Metadata<'_>, obj: &Obj<'gc>, name: &str) -> Option<Value<'gc>> {
++    let inst = obj.as_instance()?.borrow();
++    let pool = meta.pool();
++    let found = inst
++        .fields
++        .iter::<Field>()
++        .find(|(idx, _)| pool.def_name(*idx).is_ok_and(|n| &*n == name))
++        .map(|(_, v)| v.unpinned().clone());
++    found
++}
++
++fn hash_of(val: &Value<'_>) -> u64 {
++    match &*val.unpinned() {
++        Value::BoxedStruct(s) => s.borrow().iter::<Field>().next().map_or(0, |(_, v)| as_u64(v)),
++        _ => 0,
++    }
++}
++
++impl<'pool> VM<'pool> {
++    pub fn set_live(&mut self, live: Option<Live>) {
++        self.live = live;
++        if self.live.is_some() {
++            self.tell_time();
++        }
++    }
++
++    pub fn live_mut(&mut self) -> Option<&mut Live> {
++        self.live.as_mut()
++    }
++
++    fn tell_time(&mut self) {
++        let Some(live) = &self.live else { return };
++        let (engine, world) = (live.engine, live.world);
++        self.arena.mutate(|mc, root| {
++            let mut w = root.world_mut(mc);
++            w.set("time", Value::F64(engine));
++            w.set("simtime", Value::F64(world));
++        });
++    }
++
++    /// A special native, its arguments on the stack. False: not one here.
++    pub(crate) fn special(&mut self, what: Special, params: usize) -> RuntimeResult<bool> {
++        if self.live.is_none() {
++            return Ok(false);
++        }
++        let delay_id = Layout::of(&self.metadata, "DelayID");
++        let entity_id = Layout::of(&self.metadata, "EntityID");
++        match what {
++            Special::None => return Ok(false),
++            // TandemVmPause(on): the world's clock stands still, frames go on.
++            Special::Pause | Special::Hostile => {
++                let on = self.pop(|v, _| matches!(&*v.unpinned(), Value::Bool(true)));
++                let live = self.live.as_mut().unwrap();
++                match what {
++                    Special::Pause => live.paused = on,
++                    _ => live.hostile = on,
++                }
++            }
++            // A system of ours, made and attached at its first ask as the game
++            // makes them with the world; any other as the scene has it.
++            Special::System => {
++                let name = self.arena.mutate(|mc, root| root.pop(mc).unwrap().text(self.metadata.pool()).unwrap_or_default());
++                let key = format!("system:{name}");
++                let there = self.arena.mutate(|_, root| !matches!(root.world().get(&key), Value::Obj(Obj::Null)));
++                if let (false, true, Some(class)) = (there, golden::ours(&name), self.metadata.get_class(&name)) {
++                    let meta = &mut self.metadata;
++                    self.arena.mutate(|mc, root| {
++                        let system = Obj::Instance(Gc::new(mc, RefLock::new(Instance::new(class, meta, mc))));
++                        root.world_mut(mc).set(&key, Value::Obj(system.clone()));
++                        root.world_mut(mc).set("live-target", Value::Obj(system));
++                    });
++                    if let Some(attach) = self.method(class, |name, f| name == "OnAttach" && f.parameters.is_empty()) {
++                        self.invoke(attach, Obj2::Target)?;
++                    }
++                }
++                self.arena.mutate(|mc, root| {
++                    let system = root.world().get(&key);
++                    root.push(system, mc);
++                });
++            }
++            // TandemVmRoll(below) -> Int32: the run's own chance; 0 in a kind world.
++            Special::Roll => {
++                let below = self.pop(|v, _| crate::values::as_i32(&v));
++                let live = self.live.as_mut().unwrap();
++                let rolled = if live.hostile { live.dice.roll(below.max(1) as u64) as i32 } else { 0 };
++                self.push(|_| Value::I32(rolled));
++            }
++            Special::Frame => {
++                let dt = self.pop(|v, _| as_f32(&v));
++                self.frame(f64::from(dt))?;
++            }
++            Special::Delay | Special::DelayNextFrame | Special::DelayEvent | Special::DelayEventNextFrame => {
++                let live = self.live.as_mut().unwrap();
++                live.next_id += 1;
++                let (id, frame, engine, world) = (live.next_id, live.frame, live.engine, live.world);
++                self.arena.mutate(|mc, root| {
++                    let a = args(root, mc, params);
++                    let of = |i: usize| a.get(i).and_then(|v| v.unpinned().as_obj().cloned()).unwrap_or(Obj::Null);
++                    let event = matches!(what, Special::DelayEvent | Special::DelayEventNextFrame);
++                    let at = if event { 2 } else { 1 };
++                    let timed = matches!(what, Special::Delay | Special::DelayEvent);
++                    let wait = if timed { a.get(at).map_or(0.0, as_f32) } else { 0.0 };
++                    // (isAffectedByTimeDilation, true by default: world time.)
++                    let on_world = timed && matches!(a.get(at + 1).map(|v| v.unpinned().clone()), Some(Value::Bool(true)));
++                    let now = if on_world { world } else { engine };
++                    root.waiting_mut(mc).delays.push(Delay {
++                        id,
++                        due: now + f64::from(wait.max(0.0)),
++                        made: frame,
++                        world: on_world,
++                        target: of(0),
++                        event: event.then(|| a[1].unpinned().clone()),
++                    });
++                    let _ = &delay_id;
++                    root.push(delay_id.make(mc, vec![Value::U32(id)]), mc);
++                });
++            }
++            Special::Cancel => {
++                self.arena.mutate(|mc, root| {
++                    let id = hash_of(&root.pop(mc).unwrap()) as u32;
++                    root.waiting_mut(mc).delays.retain(|d| d.id != id || id == 0);
++                });
++            }
++            Special::Request => {
++                self.arena.mutate(|mc, root| {
++                    let request = root.pop(mc).unwrap().unpinned().clone();
++                    root.waiting_mut(mc).requests.push((root.this(), request));
++                });
++            }
++            Special::Create => {
++                let live = self.live.as_mut().unwrap();
++                live.next_body += 1;
++                live.created += 1;
++                let (hash, frame) = (live.next_body, live.frame);
++                // Codeware answers the id at once; the body comes on a later
++                // frame, attached later still (research vehicles.md §13.417).
++                let comes = frame + if live.hostile { 2 + live.dice.roll(40) } else { 2 };
++                let attaches = comes + if live.hostile { live.dice.roll(60) } else { 1 };
++                self.arena.mutate(|mc, root| {
++                    let spec = root.pop(mc).unwrap().unpinned().as_obj().cloned().unwrap_or(Obj::Null);
++                    root.waiting_mut(mc).spawns.push(Spawn {
++                        hash,
++                        spec,
++                        body: Obj::Null,
++                        comes,
++                        attaches,
++                        made: frame,
++                        attached: false,
++                        untracked: 0,
++                        holder: String::new(),
++                        held: 0,
++                    });
++                    root.push(entity_id.make(mc, vec![Value::U64(hash)]), mc);
++                });
++            }
++            Special::Delete => {
++                let live = self.live.as_mut().unwrap();
++                live.deleted += 1;
++                self.arena.mutate(|mc, root| {
++                    let hash = hash_of(&root.pop(mc).unwrap());
++                    root.waiting_mut(mc).spawns.retain(|s| s.hash != hash);
++                    let body = root.world().find(hash);
++                    expire(&body, mc);
++                    root.world_mut(mc).remove(hash);
++                    root.push(Value::Bool(!body.is_null()), mc);
++                });
++            }
++            Special::Spawning | Special::Managed => {
++                self.arena.mutate(|mc, root| {
++                    let hash = hash_of(&root.pop(mc).unwrap());
++                    let spawn = root.waiting().spawns.iter().any(|s| s.hash == hash && (what == Special::Managed || s.body.is_null()));
++                    root.push(Value::Bool(spawn), mc);
++                });
++            }
++            Special::Attached => {
++                self.arena.mutate(|mc, root| {
++                    let this = root.this();
++                    let native = this.as_instance().and_then(|i| i.borrow().native("attached"));
++                    let here = this.as_instance().is_some_and(|i| {
++                        root.world().entities.iter().any(|(_, o)| o.as_instance().is_some_and(|o| Gc::ptr_eq(*o, *i)))
++                    });
++                    root.push(Value::Bool(here && !matches!(native, Some(Value::Bool(false)))), mc);
++                });
++            }
++        }
++        Ok(true)
++    }
++
++    /// One frame: time, the bodies that come, what is due, the checks.
++    fn frame(&mut self, dt: f64) -> RuntimeResult<()> {
++        let live = self.live.as_mut().unwrap();
++        live.frame += 1;
++        live.engine += dt;
++        if !live.paused {
++            live.world += dt;
++        }
++        self.tell_time();
++        self.bodies()?;
++        self.requests()?;
++        self.due()?;
++        self.check();
++        Ok(())
++    }
++
++    fn bodies(&mut self) -> RuntimeResult<()> {
++        let frame = self.live.as_ref().unwrap().frame;
++        let coming: Vec<(usize, String)> = self.arena.mutate(|_, root| {
++            let waiting = root.waiting();
++            waiting
++                .spawns
++                .iter()
++                .enumerate()
++                .filter(|(_, s)| s.body.is_null() && s.comes <= frame)
++                .map(|(i, s)| {
++                    let record = field_by_name(&self.metadata, &s.spec, "recordID");
++                    (i, record.and_then(|r| r.text(self.metadata.pool())).unwrap_or_default())
++                })
++                .collect()
++        });
++        for (at, record) in coming {
++            // (The scene's fakes: tests/scripts/World.reds.)
++            let class = if record.starts_with("Vehicle.") { "VmCar" } else { "VmNpc" };
++            let Some(class) = self.metadata.get_class(class) else { continue };
++            let made: Option<PoolIndex<Function>> = self.metadata.resolve_functions("VmLive.Came").first().copied();
++            let meta = &mut self.metadata;
++            self.arena.mutate(|mc, root| {
++                let (hash, spec) = {
++                    let waiting = root.waiting();
++                    (waiting.spawns[at].hash, waiting.spawns[at].spec.clone())
++                };
++                let id = Layout::of(meta, "EntityID").make(mc, vec![Value::U64(hash)]);
++                let mut inst = Instance::new(class, meta, mc);
++                inst.set_native("id", id);
++                inst.set_native("attached", Value::Bool(false));
++                for (native, field) in [("position", "position"), ("orientation", "orientation"), ("tags", "tags")] {
++                    if let Some(v) = field_by_name(meta, &spec, field) {
++                        inst.set_native(native, v.deep_copy(mc));
++                    }
++                }
++                let body = Obj::Instance(Gc::new(mc, RefLock::new(inst)));
++                root.world_mut(mc).place(hash, body.clone());
++                root.waiting_mut(mc).spawns[at].body = body.clone();
++                root.push(Value::Obj(body), mc);
++                root.push(Value::Obj(spec), mc);
++            });
++            // The test's own part of it: its record, its look, its attitude.
++            match made {
++                Some(made) => self.invoke(made, Obj2::Null)?,
++                None => self.adjust_by(2),
++            }
++        }
++        self.arena.mutate(|mc, root| {
++            let mut waiting = root.waiting_mut(mc);
++            for spawn in waiting.spawns.iter_mut() {
++                if !spawn.attached && !spawn.body.is_null() && spawn.attaches <= frame {
++                    spawn.attached = true;
++                    if let Some(i) = spawn.body.as_instance() {
++                        i.borrow_mut(mc).set_native("attached", Value::Bool(true));
++                    }
++                }
++            }
++        });
++        Ok(())
++    }
++
++    fn adjust_by(&mut self, n: usize) {
++        self.arena.mutate(|mc, root| {
++            for _ in 0..n {
++                root.pop(mc);
++            }
++        });
++    }
++
++    /// Calls `idx`, its arguments on the stack, on nothing or on the object
++    /// put in `world`'s "live-target"; a value it returns is dropped.
++    fn invoke(&mut self, idx: PoolIndex<Function>, on: Obj2) -> RuntimeResult<()> {
++        self.arena.mutate(|mc, root| {
++            let this = match on {
++                Obj2::Null => Obj::Null,
++                Obj2::Target => root.world().get("live-target").as_obj().cloned().unwrap_or(Obj::Null),
++            };
++            root.this.borrow_mut(mc).push(this);
++        });
++        let function = self.metadata.pool().function(idx).unwrap();
++        let res = self.call_with_params(idx, &function.parameters);
++        self.arena.mutate(|mc, root| {
++            root.this.borrow_mut(mc).pop();
++            if res.is_ok() && function.return_type.is_some() {
++                root.pop(mc);
++            }
++        });
++        res
++    }
++
++    fn method(&self, class: PoolIndex<Class>, wanted: impl Fn(&str, &Function) -> bool) -> Option<PoolIndex<Function>> {
++        let pool = self.metadata.pool();
++        let mut current = class;
++        while !current.is_undefined() {
++            let c = pool.class(current).ok()?;
++            for idx in &c.functions {
++                let f = pool.function(*idx).ok()?;
++                let name = pool.def_name(*idx).ok()?;
++                if !f.flags.is_native() && !f.flags.is_static() && wanted(name.split(';').next().unwrap_or(""), f) {
++                    return Some(*idx);
++                }
++            }
++            current = c.base;
++        }
++        None
++    }
++
++    fn requests(&mut self) -> RuntimeResult<()> {
++        let count = self.arena.mutate(|_, root| root.waiting().requests.len());
++        for _ in 0..count {
++            let classes = self.arena.mutate(|mc, root| {
++                let (system, request) = root.waiting_mut(mc).requests.remove(0);
++                let tag = |o: &Obj<'_>| o.as_instance().map(|i| i.borrow().tag.to_pool::<Class>());
++                let classes = tag(&system).zip(request.as_obj().and_then(tag));
++                root.world_mut(mc).set("live-target", Value::Obj(system));
++                root.push(request, mc);
++                classes
++            });
++            let handler = classes.and_then(|(system, request)| {
++                self.method(system, |name, f| {
++                    name.starts_with("On")
++                        && f.parameters.len() == 1
++                        && matches!(
++                            self.metadata.get_type(self.metadata.pool().parameter(f.parameters[0]).unwrap().type_),
++                            Some(TypeId::Ref(c)) if *c == request
++                        )
++                })
++            });
++            match handler {
++                Some(handler) => self.invoke(handler, Obj2::Target)?,
++                None => self.adjust_by(1),
++            }
++        }
++        Ok(())
++    }
++
++    fn due(&mut self) -> RuntimeResult<()> {
++        let live = self.live.as_ref().unwrap();
++        let (frame, engine, world) = (live.frame, live.engine, live.world);
++        let mut due: Vec<(f64, u32)> = self.arena.mutate(|_, root| {
++            root.waiting()
++                .delays
++                .iter()
++                .filter(|d| d.made < frame && d.due <= if d.world { world } else { engine })
++                .map(|d| (d.due, d.id))
++                .collect()
++        });
++        due.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
++        let mut ran: HashMap<String, u32> = HashMap::new();
++        for (_, id) in due {
++            // (One may have cancelled another.)
++            let found = self.arena.mutate(|mc, root| {
++                let at = root.waiting().delays.iter().position(|d| d.id == id)?;
++                let delay = root.waiting_mut(mc).delays.remove(at);
++                let tag = delay.target.as_instance().map(|i| i.borrow().tag.to_pool::<Class>())?;
++                // A chain is known by its class and what it carries.
++                let pool = self.metadata.pool();
++                let carries = delay.target.as_instance().map(|i| {
++                    let i = i.borrow();
++                    let mut parts: Vec<String> = i
++                        .fields
++                        .iter::<Field>()
++                        .map(|(f, v)| match &*v.unpinned() {
++                            Value::Obj(Obj::Instance(o)) => format!("{:p}", Gc::as_ptr(*o)),
++                            other => format!("{}={}", pool.def_name(f).map(|n| n.to_string()).unwrap_or_default(), other.to_string(pool)),
++                        })
++                        .collect();
++                    parts.sort();
++                    parts.join(",")
++                });
++                let event = delay.event.clone();
++                root.world_mut(mc).set("live-target", Value::Obj(delay.target));
++                let is_event = event.is_some();
++                if let Some(event) = event {
++                    root.push(event, mc);
++                }
++                Some((tag, carries.unwrap_or_default(), is_event))
++            });
++            let Some((class, carries, is_event)) = found else { continue };
++            if is_event {
++                // An entity's own event: kept for the test, as QueueEvent.
++                self.arena.mutate(|mc, root| {
++                    let event = root.pop(mc).unwrap();
++                    if let Some(i) = root.world().get("live-target").as_obj().and_then(Obj::as_instance) {
++                        let mut i = i.borrow_mut(mc);
++                        match i.native("queued") {
++                            Some(Value::Array(a)) => a.borrow_mut(mc).push(event),
++                            _ => i.set_native("queued", Value::Array(Gc::new(mc, RefLock::new(vec![event])))),
++                        }
++                    }
++                });
++                continue;
++            }
++            let name = self.metadata.pool().def_name(class).map(|n| n.to_string()).unwrap_or_default();
++            *ran.entry(format!("{name}\u{1}{carries}")).or_default() += 1;
++            if let Some(call) = self.method(class, |name, f| name == "Call" && f.parameters.is_empty()) {
++                self.invoke(call, Obj2::Target)?;
++            }
++        }
++        let live = self.live.as_mut().unwrap();
++        live.twice.retain(|k, _| ran.get(k).is_some_and(|n| *n > 1));
++        for (chain, n) in ran {
++            if n > 1 && golden::ours(&chain) {
++                let frames = live.twice.entry(chain.clone()).or_default();
++                *frames += 1;
++                if *frames == 5 {
++                    let class = chain.split('\u{1}').next().unwrap_or_default();
++                    live.found.insert(format!("two chains of {class}: it ran {n} times a frame, 5 frames in a row"));
++                }
++            }
++        }
++        Ok(())
++    }
++
++    /// What must hold after every frame, whatever the test is about.
++    fn check(&mut self) {
++        let meta = &self.metadata;
++        let pool = meta.pool();
++        let frame = self.live.as_ref().unwrap().frame;
++        // Every fourth frame is enough: a body is judged over seconds.
++        if frame % 4 != 0 {
++            return;
++        }
++        let found: Vec<String> = self.arena.mutate(|mc, root| {
++            let mut out = vec![];
++            if root.waiting().spawns.is_empty() {
++                return out;
++            }
++            // Everything our scripts hold, from the systems and what waits.
++            let mut ids: HashMap<u64, String> = HashMap::new();
++            let mut owners: BTreeMap<u64, Vec<String>> = BTreeMap::new();
++            let mut seen: HashSet<*const ()> = HashSet::new();
++            let mut left: Vec<(Value<'_>, Rc<str>)> = vec![];
++            {
++                let world = root.world();
++                left.extend(
++                    world.named.iter().filter(|(k, _)| k.starts_with("system:")).map(|(k, v)| (v.clone(), Rc::from(k.as_str()))),
++                );
++                let waiting = root.waiting();
++                left.extend(waiting.delays.iter().filter(|d| d.event.is_none()).map(|d| (Value::Obj(d.target.clone()), Rc::from("a callback"))));
++            }
++            while let Some((val, from)) = left.pop() {
++                match &*val.unpinned() {
++                    Value::Array(a) => left.extend(a.borrow().iter().map(|v| (v.clone(), from.clone()))),
++                    Value::BoxedStruct(s) => {
++                        for (_, v) in s.borrow().iter::<Field>() {
++                            if let Value::U64(id) = &*v.unpinned() {
++                                ids.entry(*id).or_insert_with(|| from.to_string());
++                            } else {
++                                left.push((v.clone(), from.clone()));
++                            }
++                        }
++                    }
++                    Value::Obj(Obj::Instance(i)) => {
++                        if !seen.insert(Gc::as_ptr(*i).cast()) {
++                            continue;
++                        }
++                        let inst = i.borrow();
++                        let class = pool
++                            .def_name(inst.tag.to_pool::<Class>())
++                            .map(|n| n.to_string())
++                            .unwrap_or_default();
++                        // A game object held is no hold on its id.
++                        if !golden::ours(&class) && !class.starts_with("VmTandem") {
++                            continue;
++                        }
++                        for (f, v) in inst.fields.iter::<Field>() {
++                            let field = pool.def_name(f).map(|n| n.to_string()).unwrap_or_default();
++                            // (A body moved or read by another's leave is not a second owner.)
++                            let owner = !matches!(class.as_str(), "TandemMoved");
++                            if owner && field == "body" && matches!(&*v.unpinned(), Value::BoxedStruct(_)) {
++                                let hash = hash_of(v);
++                                if hash != 0 {
++                                    owners.entry(hash).or_default().push(class.clone());
++                                }
++                            }
++                            left.push((v.clone(), Rc::from(format!("{class}.{field}"))));
++                        }
++                        // (An ink map's entries.)
++                        left.extend(inst.native.iter().filter(|(k, _)| k.starts_with("h:")).map(|(_, v)| (v.clone(), from.clone())));
++                    }
++                    _ => {}
++                }
++            }
++            for spawn in root.waiting_mut(mc).spawns.iter_mut() {
++                let record = field_by_name(meta, &spawn.spec, "recordID").and_then(|r| r.text(pool)).unwrap_or_default();
++                if let Some(holder) = ids.get(&spawn.hash) {
++                    spawn.untracked = 0;
++                    spawn.holder.clone_from(holder);
++                    spawn.held = frame;
++                } else {
++                    spawn.untracked += 1;
++                    // A second in nobody's hands (the checks are every 4 frames).
++                    if spawn.untracked == 15 {
++                        out.push(format!("a body of ours nobody tracks: {record}, spawned in frame {}, last held by {} in frame {}", spawn.made, spawn.holder, spawn.held));
++                    }
++                }
++                if let Some(classes) = owners.get(&spawn.hash).filter(|c| c.len() > 1) {
++                    let mut classes = classes.clone();
++                    classes.sort();
++                    out.push(format!("one body held twice: {record} by {}", classes.join(" and ")));
++                }
++            }
++            out
++        });
++        self.live.as_mut().unwrap().found.extend(found);
++    }
++
++    /// A call or a field read on nothing: the game skips it and goes on with
++    /// its type's default. The type, when it can be told.
++    pub(crate) fn skipped_type(&self, instr: &redscript::bytecode::Instr<redscript::bytecode::Offset>) -> Option<Option<TypeId>> {
++        use redscript::bytecode::Instr;
++        let pool = self.metadata.pool();
++        let returned = |f: PoolIndex<Function>| {
++            pool.function(f).ok().map(|f| f.return_type.and_then(|t| self.metadata.get_type(t).cloned()))
++        };
++        match instr {
++            Instr::ObjectField(f) => Some(self.metadata.get_type(pool.field(*f).ok()?.type_).cloned()),
++            Instr::InvokeStatic(_, _, f, _) => returned(*f),
++            Instr::InvokeVirtual(_, _, name, _) => self.metadata.by_mangled_name(*name).and_then(returned),
++            _ => None,
++        }
++    }
++
++    pub(crate) fn note_null(&mut self, what: String) {
++        if let Some(live) = &mut self.live {
++            *live.nulls.entry(what).or_default() += 1;
++        }
++    }
++}
++
++/// Whose method is called: the collector's own cannot be named outside it.
++#[derive(Clone, Copy)]
++pub enum Obj2 {
++    Null,
++    Target,
++}
++
++/// Gone from the world: a weak reference to it reads as nothing.
++pub fn expire<'gc>(obj: &Obj<'gc>, mc: &Mutation<'gc>) {
++    if let Some(i) = obj.as_instance() {
++        i.borrow_mut(mc).set_native("expired", Value::Bool(true));
++    }
++}
++
++pub fn expired(val: &Value<'_>) -> bool {
++    val.unpinned()
++        .as_obj()
++        .and_then(Obj::as_instance)
++        .is_some_and(|i| matches!(i.borrow().native("expired"), Some(Value::Bool(true))))
++}
++
++#[allow(unused)]
++fn unused(_: &VMRoot<'_>, _: RuntimeError) {}
 diff --git a/vm/src/metadata.rs b/vm/src/metadata.rs
-index d5a6709..f18b2b8 100644
+index d5a6709..26a1afd 100644
 --- a/vm/src/metadata.rs
 +++ b/vm/src/metadata.rs
-@@ -17,6 +17,8 @@ pub struct Metadata<'pool> {
+@@ -1,4 +1,5 @@
+ use std::collections::HashMap;
++use std::cell::RefCell;
+ use std::rc::Rc;
+ 
+ use gc_arena::lock::RefLock;
+@@ -17,6 +18,12 @@ pub struct Metadata<'pool> {
      types: IndexMap<TypeId>,
      function_meta: IndexMap<FunctionMetadata>,
      class_meta: IndexMap<ClassMetadata>,
 +    // Classes named VmStubs*: script stubs of natives (find_stub).
 +    stub_classes: Vec<PoolIndex<Class>>,
++    // The answers of find_stub and find_override, each found once.
++    stubs: RefCell<HashMap<u32, Option<PoolIndex<Function>>>>,
++    by_name: RefCell<HashMap<u32, PoolIndex<Function>>>,
++    overrides: RefCell<HashMap<(u32, u32), Option<PoolIndex<Function>>>>,
  }
  
  impl<'pool> Metadata<'pool> {
-@@ -44,12 +46,20 @@ impl<'pool> Metadata<'pool> {
+@@ -44,12 +51,23 @@ impl<'pool> Metadata<'pool> {
              }
          }
  
@@ -4135,10 +5665,13 @@ index d5a6709..f18b2b8 100644
              function_meta,
              class_meta,
 +            stub_classes,
++            stubs: RefCell::default(),
++            by_name: RefCell::default(),
++            overrides: RefCell::default(),
          }
      }
  
-@@ -74,8 +84,31 @@ impl<'pool> Metadata<'pool> {
+@@ -74,8 +92,31 @@ impl<'pool> Metadata<'pool> {
      }
  
      #[inline]
@@ -4172,7 +5705,7 @@ index d5a6709..f18b2b8 100644
      }
  
      #[inline]
-@@ -91,27 +124,127 @@ impl<'pool> Metadata<'pool> {
+@@ -91,27 +132,151 @@ impl<'pool> Metadata<'pool> {
          meta.get_vtable(idx, self.pool)
      }
  
@@ -4212,8 +5745,8 @@ index d5a6709..f18b2b8 100644
 +            .filter(|(_, idx)| self.pool.function(**idx).is_ok_and(|f| f.flags.is_native()))
 +            .map(|(name, _)| name.to_string())
 +            .collect()
-+    }
-+
+     }
+ 
 +    /// The functions a name designates (see register_native).
 +    pub fn resolve_functions(&self, name: &str) -> Vec<PoolIndex<Function>> {
 +        match name.split_once('.') {
@@ -4242,9 +5775,25 @@ index d5a6709..f18b2b8 100644
 +    /// static `<Class>_<Method>` for a class's native, `<Function>` for a
 +    /// global one (same parameters), in any class named VmStubs*.
 +    pub fn find_stub(&self, native: PoolIndex<Function>) -> Option<PoolIndex<Function>> {
-+        self.stub_classes
-+            .iter()
-+            .find_map(|class| self.find_stub_in(*class, native))
++        *self.stubs.borrow_mut().entry(native.into()).or_insert_with(|| {
++            self.stub_classes
++                .iter()
++                .find_map(|class| self.find_stub_in(*class, native))
++        })
++    }
++
++    /// A function of this full name, of any class (what an InvokeVirtual
++    /// names: its overrides return the same type).
++    pub fn by_mangled_name<A>(&self, name: PoolIndex<A>) -> Option<PoolIndex<Function>> {
++        let mut found = self.by_name.borrow_mut();
++        if found.is_empty() {
++            for (idx, def) in self.pool.definitions() {
++                if let AnyDefinition::Function(_) = def.value {
++                    found.entry(def.name.into()).or_insert_with(|| idx.cast());
++                }
++            }
++        }
++        found.get(&name.into()).copied()
 +    }
 +
 +    fn find_stub_in(&self, class: PoolIndex<Class>, native: PoolIndex<Function>) -> Option<PoolIndex<Function>> {
@@ -4263,11 +5812,19 @@ index d5a6709..f18b2b8 100644
 +                .def_name(*idx)
 +                .is_ok_and(|name| name.split(';').next() == Some(wanted.as_str()))
 +        })
-     }
- 
++    }
++
 +    /// A script method of the receiver's class (or a base below the native's
 +    /// own class) with the native method's name: a fake's override.
 +    pub fn find_override(&self, receiver: PoolIndex<Class>, native: PoolIndex<Function>) -> Option<PoolIndex<Function>> {
++        *self
++            .overrides
++            .borrow_mut()
++            .entry((receiver.into(), native.into()))
++            .or_insert_with(|| self.look_for_override(receiver, native))
++    }
++
++    fn look_for_override(&self, receiver: PoolIndex<Class>, native: PoolIndex<Function>) -> Option<PoolIndex<Function>> {
 +        // A native's name is bare ("GetID"), a script method's mangled
 +        // ("GetID;"): match the bare names and the parameter counts.
 +        let def = self.pool.definition(native).ok()?;
@@ -4312,7 +5869,7 @@ index d5a6709..f18b2b8 100644
          }
      }
  }
-@@ -168,8 +301,9 @@ impl ClassMetadata {
+@@ -168,8 +333,9 @@ impl ClassMetadata {
                      current = pool.class(current).ok()?.base;
                  }
  
@@ -4323,7 +5880,7 @@ index d5a6709..f18b2b8 100644
                      let class = pool.class(class_idx).ok()?;
                      for fun_idx in &class.functions {
                          let def = pool.definition(*fun_idx).ok()?;
-@@ -190,9 +324,15 @@ impl ClassMetadata {
+@@ -190,9 +356,15 @@ impl ClassMetadata {
  #[derive(Default)]
  struct FunctionMetadata {
      offsets: Option<Rc<[u16]>>,
@@ -4340,7 +5897,7 @@ index d5a6709..f18b2b8 100644
  impl FunctionMetadata {
      fn get_offsets(&mut self, function: &Function) -> Rc<[u16]> {
          match &self.offsets {
-@@ -250,16 +390,17 @@ impl TypeId {
+@@ -250,16 +422,17 @@ impl TypeId {
              TypeId::F64 => Value::F64(0.),
              TypeId::F32 => Value::F32(0.),
              TypeId::Bool => Value::Bool(false),
@@ -4365,7 +5922,7 @@ index d5a6709..f18b2b8 100644
              TypeId::Enum(_) => Value::EnumVal(0),
              TypeId::Struct(class_idx) => {
                  let class = meta.pool().class(*class_idx).expect("should resolve classes");
-@@ -272,7 +413,10 @@ impl TypeId {
+@@ -272,7 +445,10 @@ impl TypeId {
                  Value::BoxedStruct(Gc::new(mc, RefLock::new(fields.zip(values).collect())))
              }
              TypeId::Array(_) => Value::Array(Gc::new(mc, RefLock::default())),
@@ -4378,22 +5935,29 @@ index d5a6709..f18b2b8 100644
      }
  
 diff --git a/vm/src/native.rs b/vm/src/native.rs
-index 28913f4..1c1702e 100644
+index 28913f4..41567d6 100644
 --- a/vm/src/native.rs
 +++ b/vm/src/native.rs
-@@ -1,9 +1,16 @@
+@@ -1,9 +1,22 @@
+-use rand::Rng;
 +use std::collections::HashMap;
 +use std::rc::Rc;
 +
 +use gc_arena::lock::RefLock;
 +use gc_arena::{Gc, Mutation};
- use rand::Rng;
++use rand::{Rng, SeedableRng};
  use redscript::bundle::ConstantPool;
 -use redscript::definition::{Definition, Type};
 +use redscript::definition::{AnyDefinition, Definition, Type};
++
++thread_local! {
++    // The scripts' own RandF, RandRange: the same run every time.
++    static DICE: std::cell::RefCell<rand::rngs::StdRng> = std::cell::RefCell::new(rand::rngs::StdRng::seed_from_u64(2077));
++}
  
 -use crate::interop::{Ret, RetOut};
 -use crate::VM;
++
 +use crate::interop::{IntoVM, Name, Ret, RetOut, TweakId, VMFunction};
 +use crate::metadata::Metadata;
 +use crate::value::Value;
@@ -4401,7 +5965,20 @@ index 28913f4..1c1702e 100644
  
  pub fn default_pool() -> ConstantPool {
      let mut pool = ConstantPool::default();
-@@ -88,6 +95,18 @@ macro_rules! impl_arithmetic {
+@@ -77,17 +90,29 @@ macro_rules! impl_arithmetic {
+         );
+         $meta.register_native(
+             concat!("OperatorDivide;", stringify!($ty), stringify!($ty), ';', stringify!($ty)),
+-            |x: to_native!($ty), y: to_native!($ty)| Ret(x / y)
++            |x: to_native!($ty), y: to_native!($ty)| Ret(x.div_compat(y))
+         );
+         $meta.register_native(
+             concat!("OperatorAssignDivide;Out", stringify!($ty), stringify!($ty), ';', stringify!($ty)),
+-            |x: to_native!($ty), y: to_native!($ty)| RetOut(x / y, x / y)
++            |x: to_native!($ty), y: to_native!($ty)| RetOut(x.div_compat(y), x.div_compat(y))
+         );
+     
+         $meta.register_native(
              concat!("OperatorEqual;", stringify!($ty), stringify!($ty), ';', "Bool"),
              |x: to_native!($ty), y: to_native!($ty)| Ret(x == y)
          );
@@ -4420,26 +5997,35 @@ index 28913f4..1c1702e 100644
          $meta.register_native(
              concat!("OperatorLess;", stringify!($ty), stringify!($ty), ';', "Bool"),
              |x: to_native!($ty), y: to_native!($ty)| Ret(x < y)
-@@ -108,6 +127,55 @@ macro_rules! impl_arithmetic {
+@@ -108,6 +133,64 @@ macro_rules! impl_arithmetic {
      };
  }
  
 +trait NegCompat {
 +    fn wrapping_neg_compat(self) -> Self;
++    /// By 0: 0, no fault (the 2.51 exe's own native).
++    fn div_compat(self, by: Self) -> Self;
 +}
 +
 +macro_rules! impl_neg_int {
-+    ($($t:ty),*) => { $(impl NegCompat for $t { fn wrapping_neg_compat(self) -> Self { self.wrapping_neg() } })* };
++    ($($t:ty),*) => { $(impl NegCompat for $t { fn wrapping_neg_compat(self) -> Self { self.wrapping_neg() }
++        fn div_compat(self, by: Self) -> Self { if by == 0 { 0 } else { self.wrapping_div(by) } } })* };
 +}
 +impl_neg_int!(i8, i16, i32, i64, u8, u16, u32, u64);
 +impl NegCompat for f32 {
 +    fn wrapping_neg_compat(self) -> Self {
 +        -self
 +    }
++    fn div_compat(self, by: Self) -> Self {
++        self / by
++    }
 +}
 +impl NegCompat for f64 {
 +    fn wrapping_neg_compat(self) -> Self {
 +        -self
++    }
++    fn div_compat(self, by: Self) -> Self {
++        self / by
 +    }
 +}
 +
@@ -4476,9 +6062,113 @@ index 28913f4..1c1702e 100644
  macro_rules! impl_cast {
      ($meta:expr, $from:ident, $to:ident) => {
          $meta.register_native(
-@@ -287,4 +355,255 @@ pub fn register_natives(vm: &mut VM<'_>, on_log: impl Fn(String) + 'static) {
-     impl_cast!(meta, Double, Uint32);
-     impl_cast!(meta, Double, Uint64);
+@@ -117,6 +200,45 @@ macro_rules! impl_cast {
+     };
+ }
+ 
++// A number to an integer as the game's exe does it (its own natives called
++// outside the game, 2.51, 2026-12-24): the processor's truncation, never
++// Rust's saturation. Out of range and NaN: the lowest value.
++fn trunc32(x: f64) -> i32 {
++    let t = x.trunc();
++    if t >= -2147483648.0 && t <= 2147483647.0 { t as i32 } else { i32::MIN }
++}
++
++fn trunc64(x: f64) -> i64 {
++    let t = x.trunc();
++    if t >= -9223372036854775808.0 && t < 9223372036854775808.0 { t as i64 } else { i64::MIN }
++}
++
++trait FromFloat {
++    fn from_float(x: f64) -> Self;
++}
++macro_rules! from_float {
++    ($($ty:ty => $by:expr),*) => { $(impl FromFloat for $ty {
++        fn from_float(x: f64) -> Self { $by(x) as $ty }
++    })* };
++}
++// The low bits of a 32-bit one (8 and 16 bits), of a 64-bit one (Uint32).
++from_float!(i8 => trunc32, u8 => trunc32, i16 => trunc32, u16 => trunc32, i32 => trunc32,
++    u32 => trunc64, i64 => trunc64);
++impl FromFloat for u64 {
++    fn from_float(x: f64) -> Self {
++        if x >= 9223372036854775808.0 && x < 18446744073709551616.0 { x as u64 } else { trunc64(x) as u64 }
++    }
++}
++
++macro_rules! impl_float_cast {
++    ($meta:expr, $from:ident, $to:ident) => {
++        $meta.register_native(
++            concat!("Cast;", stringify!($from), ';', stringify!($to)),
++            |x: to_native!($from)| Ret(<to_native!($to) as FromFloat>::from_float(f64::from(x))),
++        );
++    };
++}
++
+ #[rustfmt::skip]
+ pub fn register_natives(vm: &mut VM<'_>, on_log: impl Fn(String) + 'static) {
+     let meta = vm.metadata_mut();
+@@ -129,19 +251,19 @@ pub fn register_natives(vm: &mut VM<'_>, on_log: impl Fn(String) + 'static) {
+     meta.register_native(
+         "RandRange",
+         |min: i32, max: i32| {
+-            let res: i32 = rand::thread_rng().gen_range(min..max);
++            let res: i32 = DICE.with(|d| d.borrow_mut().gen_range(min..max));
+             Ret(res)
+         }
+     );
+ 
+     meta.register_native(
+         "RandF",
+-        || Ret(rand::random::<f32>())
++        || Ret(DICE.with(|d| d.borrow_mut().gen::<f32>()))
+     );
+     meta.register_native(
+         "RandRangeF",
+         |min: f32, max: f32| {
+-            let res: f32 = rand::thread_rng().gen_range(min..max);
++            let res: f32 = DICE.with(|d| d.borrow_mut().gen_range(min..max));
+             Ret(res)
+         }
+     );
+@@ -268,23 +390,275 @@ pub fn register_natives(vm: &mut VM<'_>, on_log: impl Fn(String) + 'static) {
+     impl_cast!(meta, Uint64, Float);
+     impl_cast!(meta, Uint64, Double);
+ 
+-    impl_cast!(meta, Float, Int8);
+-    impl_cast!(meta, Float, Int16);
+-    impl_cast!(meta, Float, Int32);
+-    impl_cast!(meta, Float, Int64);
+-    impl_cast!(meta, Float, Uint8);
+-    impl_cast!(meta, Float, Uint16);
+-    impl_cast!(meta, Float, Uint32);
+-    impl_cast!(meta, Float, Uint64);
++    impl_float_cast!(meta, Float, Int8);
++    impl_float_cast!(meta, Float, Int16);
++    impl_float_cast!(meta, Float, Int32);
++    impl_float_cast!(meta, Float, Int64);
++    impl_float_cast!(meta, Float, Uint8);
++    impl_float_cast!(meta, Float, Uint16);
++    impl_float_cast!(meta, Float, Uint32);
++    impl_float_cast!(meta, Float, Uint64);
+     impl_cast!(meta, Float, Double);
+ 
+-    impl_cast!(meta, Double, Int8);
+-    impl_cast!(meta, Double, Int16);
+-    impl_cast!(meta, Double, Int32);
+-    impl_cast!(meta, Double, Int64);
+-    impl_cast!(meta, Double, Uint8);
+-    impl_cast!(meta, Double, Uint16);
+-    impl_cast!(meta, Double, Uint32);
+-    impl_cast!(meta, Double, Uint64);
++    impl_float_cast!(meta, Double, Int8);
++    impl_float_cast!(meta, Double, Int16);
++    impl_float_cast!(meta, Double, Int32);
++    impl_float_cast!(meta, Double, Int64);
++    impl_float_cast!(meta, Double, Uint8);
++    impl_float_cast!(meta, Double, Uint16);
++    impl_float_cast!(meta, Double, Uint32);
++    impl_float_cast!(meta, Double, Uint64);
      impl_cast!(meta, Double, Float);
 +
 +    impl_bitwise!(meta, Int8);
@@ -4662,7 +6352,7 @@ index 28913f4..1c1702e 100644
 +    meta.register_native("StrUpper", |s: String| Ret(s.to_uppercase()));
 +    meta.register_native("IntToString", |i: i32| Ret(i.to_string()));
 +    // The game prints a float with 6 decimals? Unverified: Rust's shortest form.
-+    meta.register_native("FloatToString", |f: f32| Ret(f.to_string()));
++    meta.register_native("FloatToString", |f: f32| Ret(if f.is_nan() { "nan".to_owned() } else { format!("{f:.6}") }));
 +    meta.register_native("FloatToStringPrec", |f: f32, prec: i32| Ret(format!("{f:.prec$}", prec = prec.max(0) as usize)));
 +    meta.register_native("NameToString", |s: String| Ret(s));
 +    meta.register_native("StringToName", |s: String| Ret(Name(s)));
@@ -4711,9 +6401,10 @@ index 28913f4..1c1702e 100644
 +    meta.register_native("MaxF", |x: f32, y: f32| Ret(x.max(y)));
 +    meta.register_native("Clamp", |x: i32, lo: i32, hi: i32| Ret(x.max(lo).min(hi)));
 +    meta.register_native("ClampF", |x: f32, lo: f32, hi: f32| Ret(x.max(lo).min(hi)));
-+    meta.register_native("RoundF", |x: f32| Ret(x.round() as i32));
-+    meta.register_native("FloorF", |x: f32| Ret(x.floor() as i32));
-+    meta.register_native("CeilF", |x: f32| Ret(x.ceil() as i32));
++    meta.register_native("RoundF", |x: f32| Ret(trunc32(f64::from(x)))); // (it truncates: measured)
++    meta.register_native("RoundMath", |x: f32| Ret(trunc32(f64::from(x + 0.5))));
++    meta.register_native("FloorF", |x: f32| Ret(trunc32(f64::from(x.floor()))));
++    meta.register_native("CeilF", |x: f32| Ret(trunc32(f64::from(x.ceil()))));
 +    meta.register_native("PowF", |x: f32, y: f32| Ret(x.powf(y)));
 +    meta.register_native("SinF", |x: f32| Ret(x.sin()));
 +    meta.register_native("AcosF", |x: f32| Ret(x.acos()));
@@ -4732,6 +6423,279 @@ index 28913f4..1c1702e 100644
 +    meta.register_native("TDBID.IsValid", |id: String| Ret(!id.is_empty()));
 +    meta.register_raw_native("TDBID.None", raw(|mc, _, _| Some(TweakId(String::new()).into_vm(mc))));
  }
+diff --git a/vm/src/plugin.rs b/vm/src/plugin.rs
+new file mode 100644
+index 0000000..4ff634a
+--- /dev/null
++++ b/vm/src/plugin.rs
+@@ -0,0 +1,267 @@
++// The plugin's own natives (bench/, docs/architecture/script-bench.md):
++// libtandem_bench.so holds plugin/src's natives with the real Runtime, net
++// thread and Endpoint behind them. A native of ours is looked up there by
++// name; its arguments and its answer cross as bytes (bench/shim/RedLib.hpp,
++// Codec), laid out by the script's declared types.
++use std::collections::HashMap;
++use std::ffi::{c_char, c_int, c_void, CStr, CString};
++
++use gc_arena::lock::RefLock;
++use gc_arena::{Gc, Mutation};
++use redscript::bundle::ConstantPool;
++
++use crate::index_map::IndexMap;
++use crate::interop::{IntoVM, Name, TweakId};
++use crate::metadata::{Metadata, TypeId};
++use crate::value::{Obj, Value};
++use crate::values::{as_i32, as_u64};
++
++extern "C" {
++    fn dlopen(path: *const c_char, flags: c_int) -> *mut c_void;
++    fn dlsym(library: *mut c_void, name: *const c_char) -> *mut c_void;
++    fn dlerror() -> *const c_char;
++}
++
++/// The VM's side of a call from C++ into the scripts: the function, its
++/// arguments' bytes and how many values, where the answer's bytes go.
++pub type ScriptCall =
++    unsafe extern "C" fn(*const c_char, *const u8, usize, u32, *mut *const u8, *mut usize) -> c_int;
++
++type Call = unsafe extern "C" fn(u32, *const u8, usize, *mut *const u8, *mut usize) -> c_int;
++
++pub struct Plugin {
++    call: Call,
++    scripts: unsafe extern "C" fn(ScriptCall, *const c_char),
++    natives: HashMap<String, u32>,
++    signatures: Vec<String>,
++}
++
++/// What a native answered: its bytes, the engine it reached (not here), or
++/// why it failed.
++pub enum Answer {
++    Bytes(Vec<u8>),
++    Engine(String),
++    Failed(String),
++}
++
++impl Plugin {
++    pub fn open(path: &str) -> Result<Self, String> {
++        // SAFETY: the library's C interface (bench/src/bench.cpp), loaded once.
++        unsafe {
++            let file = CString::new(path).map_err(|e| e.to_string())?;
++            let library = dlopen(file.as_ptr(), 1 /* RTLD_LAZY */);
++            if library.is_null() {
++                return Err(CStr::from_ptr(dlerror()).to_string_lossy().into_owned());
++            }
++            let find = |name: &CStr| {
++                let at = dlsym(library, name.as_ptr());
++                if at.is_null() { Err(format!("{path}: no {name:?}")) } else { Ok(at) }
++            };
++            let open: unsafe extern "C" fn() -> u32 = std::mem::transmute(find(c"bench_open")?);
++            let name: unsafe extern "C" fn(u32) -> *const c_char = std::mem::transmute(find(c"bench_name")?);
++            let signature: unsafe extern "C" fn(u32) -> *const c_char = std::mem::transmute(find(c"bench_signature")?);
++            let call: Call = std::mem::transmute(find(c"bench_call")?);
++            let scripts = std::mem::transmute(find(c"bench_scripts")?);
++            let text = |p: *const c_char| CStr::from_ptr(p).to_string_lossy().into_owned();
++            let count = open();
++            Ok(Plugin {
++                call,
++                scripts,
++                natives: (0..count).map(|i| (text(name(i)), i)).collect(),
++                signatures: (0..count).map(|i| text(signature(i))).collect(),
++            })
++        }
++    }
++
++    /// The scripts' static functions by name, a line each, and who runs them.
++    pub fn give_scripts(&self, call: ScriptCall, names: &str) {
++        let names = CString::new(names).unwrap_or_default();
++        // SAFETY: the library copies the names.
++        unsafe { (self.scripts)(call, names.as_ptr()) }
++    }
++
++    pub fn find(&self, name: &str) -> Option<u32> {
++        self.natives.get(name).copied()
++    }
++
++    pub fn signature(&self, native: u32) -> &str {
++        &self.signatures[native as usize]
++    }
++
++    pub fn call(&self, native: u32, args: &[u8]) -> Answer {
++        let mut out: *const u8 = std::ptr::null();
++        let mut size = 0usize;
++        // SAFETY: the answer is the library's until its next call; copied here.
++        let (code, bytes) = unsafe {
++            let code = (self.call)(native, args.as_ptr(), args.len(), &mut out, &mut size);
++            let bytes = if size == 0 { vec![] } else { std::slice::from_raw_parts(out, size).to_vec() };
++            (code, bytes)
++        };
++        match code {
++            0 => Answer::Bytes(bytes),
++            2 => Answer::Engine(String::from_utf8_lossy(&bytes).into_owned()),
++            _ => Answer::Failed(String::from_utf8_lossy(&bytes).into_owned()),
++        }
++    }
++}
++
++fn text(out: &mut Vec<u8>, s: &str) {
++    out.extend((s.len() as u32).to_le_bytes());
++    out.extend(s.as_bytes());
++}
++
++/// `val`, a `typ`, as the library reads it.
++pub fn put(out: &mut Vec<u8>, val: &Value<'_>, typ: &TypeId, meta: &Metadata<'_>) {
++    let pool: &ConstantPool = meta.pool();
++    let val = val.unpinned();
++    match typ {
++        TypeId::ScriptRef(inner) => put(out, &val, inner, meta),
++        TypeId::Bool => out.push(u8::from(matches!(&*val, Value::Bool(true)))),
++        TypeId::I8 | TypeId::U8 => out.push(match &*val {
++            Value::I8(i) => *i as u8,
++            other => as_i32(other) as u8,
++        }),
++        TypeId::I16 | TypeId::U16 => out.extend(
++            match &*val {
++                Value::I16(i) => *i as u16,
++                Value::U16(i) => *i,
++                other => as_i32(other) as u16,
++            }
++            .to_le_bytes(),
++        ),
++        TypeId::I32 | TypeId::Enum(_) => out.extend(
++            match &*val {
++                Value::EnumVal(i) => *i as i32,
++                other => as_i32(other),
++            }
++            .to_le_bytes(),
++        ),
++        TypeId::U32 => out.extend((as_u64(&val) as u32).to_le_bytes()),
++        TypeId::I64 | TypeId::U64 | TypeId::NodeRef | TypeId::CRUID => out.extend(as_u64(&val).to_le_bytes()),
++        TypeId::F32 => out.extend(
++            match &*val {
++                Value::F32(f) => *f,
++                _ => 0.0,
++            }
++            .to_le_bytes(),
++        ),
++        TypeId::F64 => out.extend(
++            match &*val {
++                Value::F64(f) => *f,
++                _ => 0.0,
++            }
++            .to_le_bytes(),
++        ),
++        TypeId::String | TypeId::CName | TypeId::TweakDbId | TypeId::ResRef => {
++            text(out, &val.text(pool).unwrap_or_default());
++        }
++        TypeId::Array(inner) | TypeId::StaticArray(inner, _) => {
++            let empty = vec![];
++            let items = val.as_array().map(|a| a.borrow());
++            let items = items.as_ref().map_or(&empty, |a| &**a);
++            out.extend((items.len() as u32).to_le_bytes());
++            for item in items {
++                put(out, item, inner, meta);
++            }
++        }
++        TypeId::Struct(class) => {
++            let fields = &pool.class(*class).unwrap().fields;
++            for field in fields {
++                let typ = meta.get_type(pool.field(*field).unwrap().type_).unwrap();
++                match &*val {
++                    Value::BoxedStruct(s) => match s.borrow().get(*field) {
++                        Some(v) => put(out, v, typ, meta),
++                        None => put(out, &Value::I32(0), typ, meta),
++                    },
++                    _ => put(out, &Value::I32(0), typ, meta),
++                }
++            }
++        }
++        TypeId::Ref(_) | TypeId::WRef(_) | TypeId::Variant => {
++            let object = val.as_obj().and_then(Obj::as_instance);
++            out.extend(object.map_or(0, |i| Gc::as_ptr(*i) as u64).to_le_bytes());
++            let id = object.and_then(|i| i.borrow().native("id")).and_then(|id| match &id {
++                Value::BoxedStruct(s) => {
++                    s.borrow().iter::<redscript::definition::Field>().next().map(|(_, v)| as_u64(v))
++                }
++                _ => None,
++            });
++            out.extend(id.unwrap_or(0).to_le_bytes());
++            let class = object
++                .and_then(|i| pool.def_name(i.borrow().tag.to_pool::<redscript::definition::Class>()).ok())
++                .map(|n| n.to_string());
++            text(out, &class.unwrap_or_default());
++        }
++    }
++}
++
++pub struct Reader<'a> {
++    bytes: &'a [u8],
++    /// The last object read: its entity's id (0: none, or no entity).
++    pub entity: u64,
++}
++
++impl<'a> Reader<'a> {
++    pub fn new(bytes: &'a [u8]) -> Self {
++        Self { bytes, entity: 0 }
++    }
++    fn take<const N: usize>(&mut self) -> [u8; N] {
++        let mut out = [0; N];
++        if self.bytes.len() >= N {
++            out.copy_from_slice(&self.bytes[..N]);
++            self.bytes = &self.bytes[N..];
++        }
++        out
++    }
++    fn text(&mut self) -> String {
++        let len = (u32::from_le_bytes(self.take()) as usize).min(self.bytes.len());
++        let (s, rest) = self.bytes.split_at(len);
++        self.bytes = rest;
++        String::from_utf8_lossy(s).into_owned()
++    }
++
++    pub fn get<'gc>(&mut self, typ: &TypeId, meta: &Metadata<'_>, mc: &Mutation<'gc>) -> Value<'gc> {
++        match typ {
++            TypeId::ScriptRef(inner) => self.get(inner, meta, mc),
++            TypeId::Bool => Value::Bool(self.take::<1>()[0] != 0),
++            TypeId::I8 => Value::I8(self.take::<1>()[0] as i8),
++            TypeId::U8 => Value::U8(self.take::<1>()[0]),
++            TypeId::I16 => Value::I16(i16::from_le_bytes(self.take())),
++            TypeId::U16 => Value::U16(u16::from_le_bytes(self.take())),
++            TypeId::I32 => Value::I32(i32::from_le_bytes(self.take())),
++            TypeId::U32 => Value::U32(u32::from_le_bytes(self.take())),
++            TypeId::I64 => Value::I64(i64::from_le_bytes(self.take())),
++            TypeId::U64 | TypeId::NodeRef | TypeId::CRUID => Value::U64(u64::from_le_bytes(self.take())),
++            TypeId::F32 => Value::F32(f32::from_le_bytes(self.take())),
++            TypeId::F64 => Value::F64(f64::from_le_bytes(self.take())),
++            TypeId::Enum(_) => Value::EnumVal(i64::from(i32::from_le_bytes(self.take()))),
++            TypeId::String => self.text().into_vm(mc),
++            TypeId::CName => Name(self.text()).into_vm(mc),
++            TypeId::TweakDbId => TweakId(self.text()).into_vm(mc),
++            TypeId::ResRef => {
++                self.text();
++                typ.default_value(mc, meta)
++            }
++            TypeId::Array(inner) | TypeId::StaticArray(inner, _) => {
++                let n = u32::from_le_bytes(self.take());
++                let items = (0..n).map(|_| self.get(inner, meta, mc)).collect();
++                Value::Array(Gc::new(mc, RefLock::new(items)))
++            }
++            TypeId::Struct(class) => {
++                let pool = meta.pool();
++                let mut map = IndexMap::new();
++                for field in &pool.class(*class).unwrap().fields {
++                    let typ = meta.get_type(pool.field(*field).unwrap().type_).unwrap();
++                    map.put(*field, self.get(typ, meta, mc));
++                }
++                Value::BoxedStruct(Gc::new(mc, RefLock::new(map)))
++            }
++            TypeId::Ref(_) | TypeId::WRef(_) | TypeId::Variant => {
++                self.take::<8>();
++                self.entity = u64::from_le_bytes(self.take());
++                self.text();
++                Value::Obj(Obj::Null)
++            }
++        }
++    }
++}
 diff --git a/vm/src/things.rs b/vm/src/things.rs
 new file mode 100644
 index 0000000..6af0466
@@ -5293,7 +7257,7 @@ index 0000000..6af0466
 +    }
 +}
 diff --git a/vm/src/value.rs b/vm/src/value.rs
-index 8285bcc..fe7fcc9 100644
+index 8285bcc..f4eca8e 100644
 --- a/vm/src/value.rs
 +++ b/vm/src/value.rs
 @@ -33,6 +33,8 @@ pub enum Value<'gc> {
@@ -5305,7 +7269,7 @@ index 8285bcc..fe7fcc9 100644
      Array(GcRefLock<'gc, Vec<Value<'gc>>>),
      Pinned(GcRefLock<'gc, Value<'gc>>),
  }
-@@ -63,14 +65,63 @@ impl<'gc> Value<'gc> {
+@@ -63,14 +65,64 @@ impl<'gc> Value<'gc> {
          }
      }
  
@@ -5334,6 +7298,7 @@ index 8285bcc..fe7fcc9 100644
 +                Value::BoxedStruct(Gc::new(mc, RefLock::new(copy)))
 +            }
 +            Value::Array(arr) => {
++                crate::cost::copied(arr.borrow().len());
 +                let copy: Vec<Value<'gc>> = arr.borrow().iter().map(|val| val.deep_copy(mc)).collect();
 +                Value::Array(Gc::new(mc, RefLock::new(copy)))
 +            }
@@ -5371,7 +7336,7 @@ index 8285bcc..fe7fcc9 100644
      pub fn to_string(&self, pool: &ConstantPool) -> String {
          fn aggregate_to_string(fields: &IndexMap<Value<'_>>, pool: &ConstantPool) -> String {
              let formatted = fields
-@@ -106,6 +157,7 @@ impl<'gc> Value<'gc> {
+@@ -106,6 +158,7 @@ impl<'gc> Value<'gc> {
              Value::InternStr(StringType::Resource, idx) => {
                  pool.resources.get(idx.to_pool()).unwrap().as_ref().to_owned()
              }
@@ -5379,7 +7344,7 @@ index 8285bcc..fe7fcc9 100644
              Value::Array(arr) => {
                  let arr = arr.borrow();
                  let formatted = arr.iter().map(|val| val.to_string(pool)).format(", ");
-@@ -115,8 +167,24 @@ impl<'gc> Value<'gc> {
+@@ -115,8 +168,24 @@ impl<'gc> Value<'gc> {
          }
      }
  
@@ -5405,7 +7370,7 @@ index 8285bcc..fe7fcc9 100644
              (Value::I8(lhs), Value::I8(rhs)) => lhs == rhs,
              (Value::I16(lhs), Value::I16(rhs)) => lhs == rhs,
              (Value::I32(lhs), Value::I32(rhs)) => lhs == rhs,
-@@ -129,8 +197,6 @@ impl<'gc> Value<'gc> {
+@@ -129,8 +198,6 @@ impl<'gc> Value<'gc> {
              (Value::F64(lhs), Value::F64(rhs)) => lhs == rhs,
              (Value::Bool(lhs), Value::Bool(rhs)) => lhs == rhs,
              (Value::EnumVal(lhs), Value::EnumVal(rhs)) => lhs == rhs,
@@ -5414,7 +7379,7 @@ index 8285bcc..fe7fcc9 100644
              _ => false,
          }
      }
-@@ -152,9 +218,12 @@ impl<'gc> Value<'gc> {
+@@ -152,9 +219,12 @@ impl<'gc> Value<'gc> {
              | (Value::BoxedStruct(_) | Value::PackedStruct(_), TypeId::Struct(_))
              | (Value::Obj(Obj::Null), TypeId::Ref(_) | TypeId::WRef(_))
              | (Value::Str(_) | Value::InternStr(StringType::String, _), TypeId::String)
@@ -5430,7 +7395,7 @@ index 8285bcc..fe7fcc9 100644
              | (Value::Array(_), TypeId::Array(_)) => true,
              (Value::Obj(Obj::Instance(cell)), TypeId::Ref(class) | TypeId::WRef(class)) => {
                  cell.borrow().tag.to_pool() == *class
-@@ -198,6 +267,22 @@ pub struct Instance<'gc> {
+@@ -198,6 +268,22 @@ pub struct Instance<'gc> {
      pub tag: VMIndex,
      pub fields: IndexMap<Value<'gc>>,
      pub vtable: Rc<IndexMap<VMIndex>>,
@@ -5453,7 +7418,7 @@ index 8285bcc..fe7fcc9 100644
  }
  
  impl<'gc> Instance<'gc> {
-@@ -219,6 +304,7 @@ impl<'gc> Instance<'gc> {
+@@ -219,6 +305,7 @@ impl<'gc> Instance<'gc> {
              tag: idx.into(),
              fields,
              vtable,
@@ -5461,7 +7426,7 @@ index 8285bcc..fe7fcc9 100644
          }
      }
  }
-@@ -265,15 +351,8 @@ impl_prim_conversions!(bool, Bool);
+@@ -265,15 +352,8 @@ impl_prim_conversions!(bool, Bool);
  
  impl<'gc> FromVM<'gc> for String {
      fn from_vm(val: Value<'gc>, pool: &ConstantPool) -> Result<Self, &'static str> {
@@ -6065,10 +8030,10 @@ index 0000000..d2e3047
 +}
 diff --git a/vm/src/world.rs b/vm/src/world.rs
 new file mode 100644
-index 0000000..be6932a
+index 0000000..6e5f0aa
 --- /dev/null
 +++ b/vm/src/world.rs
-@@ -0,0 +1,600 @@
+@@ -0,0 +1,621 @@
 +// A small fake world for tests: entities by EntityID (what FindEntityByID
 +// finds), objects by name (the player, systems, TweakDB records), and the
 +// game's natives that read them. The scene is built from script (the tests'
@@ -6100,37 +8065,55 @@ index 0000000..be6932a
 +pub struct World<'gc> {
 +    pub entities: Vec<(u64, Obj<'gc>)>,
 +    pub named: Vec<(String, Value<'gc>)>,
++    // Where each stands in the two above (a street has hundreds).
++    entity_at: Index<u64>,
++    named_at: Index<String>,
++}
++
++#[derive(Collect)]
++#[collect(require_static)]
++struct Index<K: 'static>(std::collections::HashMap<K, usize>);
++
++impl<K> Default for Index<K> {
++    fn default() -> Self {
++        Index(std::collections::HashMap::new())
++    }
 +}
 +
 +impl<'gc> World<'gc> {
 +    pub fn get(&self, key: &str) -> Value<'gc> {
-+        self.named
-+            .iter()
-+            .find(|(k, _)| k == key)
-+            .map_or(Value::Obj(Obj::Null), |(_, v)| v.clone())
++        self.named_at.0.get(key).map_or(Value::Obj(Obj::Null), |at| self.named[*at].1.clone())
 +    }
 +
 +    pub fn set(&mut self, key: &str, val: Value<'gc>) {
-+        match self.named.iter_mut().find(|(k, _)| k == key) {
-+            Some(slot) => slot.1 = val,
-+            None => self.named.push((key.to_owned(), val)),
++        match self.named_at.0.get(key) {
++            Some(at) => self.named[*at].1 = val,
++            None => {
++                self.named_at.0.insert(key.to_owned(), self.named.len());
++                self.named.push((key.to_owned(), val));
++            }
 +        }
 +    }
 +
 +    pub fn find(&self, hash: u64) -> Obj<'gc> {
-+        self.entities
-+            .iter()
-+            .find(|(h, _)| *h == hash)
-+            .map_or(Obj::Null, |(_, o)| o.clone())
++        self.entity_at.0.get(&hash).map_or(Obj::Null, |at| self.entities[*at].1.clone())
 +    }
 +
 +    pub fn place(&mut self, hash: u64, obj: Obj<'gc>) {
-+        self.entities.retain(|(h, _)| *h != hash);
++        self.remove(hash);
++        self.entity_at.0.insert(hash, self.entities.len());
 +        self.entities.push((hash, obj));
 +    }
 +
 +    pub fn remove(&mut self, hash: u64) {
-+        self.entities.retain(|(h, _)| *h != hash);
++        if let Some(at) = self.entity_at.0.remove(&hash) {
++            self.entities.remove(at);
++            for other in self.entity_at.0.values_mut() {
++                if *other > at {
++                    *other -= 1;
++                }
++            }
++        }
 +    }
 +}
 +
@@ -6416,9 +8399,12 @@ index 0000000..be6932a
 +
 +    // The clocks: TandemVmSetTime's seconds ("time"), 0 until set.
 +    for name in ["GameInstance.GetEngineTime", "GameInstance.GetSimTime", "GameInstance.GetPlaythroughTime"] {
-+        meta.register_raw_native(name, raw(|mc, st, _| {
++        let sim = name.ends_with("GetSimTime");
++        meta.register_raw_native(name, raw(move |mc, st, _| {
 +            st.pop(mc);
-+            let time = st.world().get("time");
++            // (A living world's own clock stands still in a pause: live.rs.)
++            let world = if sim { st.world().get("simtime") } else { Value::Obj(Obj::Null) };
++            let time = if matches!(world, Value::F64(_)) { world } else { st.world().get("time") };
 +            Some(match time {
 +                Value::F64(_) => time,
 +                _ => Value::F64(0.0),

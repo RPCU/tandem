@@ -221,9 +221,10 @@ struct Options {
   bool echoLook{};
   std::string lookKeys; // --look-keys DIR ("": the default)
   std::optional<unsigned> lookSeed;
-  int driveSeconds{0};     // drive: get out after this long (0: never)
-  int sceneSeconds{0};     // drive --scene: a plain ride after this long (0: a scene to the end)
-  float driveRadius{12.f}; // drive: the circle's radius round your V
+  int lookChangeSeconds{-1}; // --look-change: another look this long after we joined
+  int driveSeconds{0};       // drive: get out after this long (0: never)
+  int sceneSeconds{0};       // drive --scene: a plain ride after this long (0: a scene to the end)
+  float driveRadius{12.f};   // drive: the circle's radius round your V
   // drive: the car's radio (ERadioStationList index, -1 off); unset: none sent
   std::optional<int> radioStation;
   // drive: our car's custom paint (unset: none said), and when it goes back
@@ -413,6 +414,7 @@ struct Options {
   // answer it, decline it (after --link-answer-after), be busy (declined at
   // once), or let it ring out (declined as missed 15 s after, as a game does).
   enum class CallOutcome { Answer, Decline, Busy, Ignore } callOutcome{CallOutcome::Answer};
+  bool answerPings{}; // --answer-pings: another player's ping pinged back at once
   int pingSeconds{0};
   int tagSeconds{0};
   int revealSeconds{0};
@@ -641,6 +643,7 @@ struct Options {
   // CyberwareExplosion), one every N seconds (0: never).
   int abilitiesSeconds{0};
   int menuAtSeconds{-1};
+  int loadingAtSeconds{-1}; // --loading-at: behind a loading screen, for 5 s
   int reactNpcsSeconds{0};
   int voiceNpcsSeconds{0};
   int corpseNpcsSeconds{0};
@@ -807,6 +810,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     ~/.cache/tandem/looks): the body keys of a real V,\n"
          "                     saved from every look heard with keys\n"
          "  --seed N           --look random: the same outfit every time for N\n"
+         "  --look-change S    --look random: S seconds after we joined another look, its\n"
+         "                     last body key left out (as after a mirror), once\n"
          "  --offset X,Y,Z     mirror: metres added to your position (default 2,0,0)\n"
          "  --ahead M          front: stand M metres ahead of your V, still and upright\n"
          "                     (default 3 m, swaying 2 m each way, crouched half the time)\n"
@@ -962,6 +967,7 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     explosion (Cue Slam, ChainLightning, CyberwareExplosion)\n"
          "  --menu-at N        our V is in a menu N seconds after another player is in the\n"
          "                     session, for 5 seconds\n"
+         "  --loading-at N     our V is behind a loading screen, as --menu-at\n"
          "  --hold RECORD      our V holds this item in its right hand (a weapon for --shoot\n"
          "                     and --melee to be seen and heard: Items.Preset_Lexington_Default)\n"
          "  --hold-left RECORD our V also holds this item in its left hand (dual wielding:\n"
@@ -1060,6 +1066,7 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     decline (after --link-answer-after), busy (declined at\n"
          "                     once), ignore (missed: declined 15 s after) (LinkDecline)\n"
          "  --unlink-at N      N seconds after another player is in, break every link\n"
+         "  --answer-pings     ping what another player pings, once each (the answer)\n"
          "  --ping N           every N seconds a ping: in front of the other V, then the\n"
          "                     nearest shared NPC (enemy), the same again (danger), a\n"
          "                     withdrawal, round again\n"
@@ -1735,6 +1742,10 @@ Options Parse(int argc, char **argv) {
       options.legacyWire = true;
       continue;
     }
+    if (flag == "--answer-pings") {
+      options.answerPings = true;
+      continue;
+    }
     if (flag == "--ride-along") {
       options.rideAlong = true;
       continue;
@@ -2157,6 +2168,8 @@ Options Parse(int argc, char **argv) {
       options.abilitiesSeconds = std::max(1, Number<int>(value));
     else if (flag == "--menu-at")
       options.menuAtSeconds = Number<int>(value);
+    else if (flag == "--loading-at")
+      options.loadingAtSeconds = Number<int>(value);
     else if (flag == "--react-npcs")
       options.reactNpcsSeconds = std::max(1, Number<int>(value));
     else if (flag == "--voice-npcs")
@@ -2231,6 +2244,8 @@ Options Parse(int argc, char **argv) {
       options.otherVehicle = value;
     } else if (flag == "--look-keys") {
       options.lookKeys = value;
+    } else if (flag == "--look-change") {
+      options.lookChangeSeconds = Number<int>(value);
     } else if (flag == "--look") {
       if (value == "echo")
         options.echoLook = true;
@@ -5836,7 +5851,7 @@ int main(int argc, char **argv) {
   std::optional<std::chrono::steady_clock::time_point> chargeFrom;
   int chargeStep = -1;
   float ourHealth = 1.f;
-  bool ourMenu = false, presenceSent = false;
+  bool ourMenu = false, ourLoading = false, presenceSent = false;
   std::size_t reactionStep = 0;
   int holsterStep = 0;
   std::optional<std::chrono::steady_clock::time_point> sharedSince;
@@ -6048,6 +6063,9 @@ int main(int argc, char **argv) {
     std::uint64_t sentUs{};
     std::optional<std::chrono::steady_clock::time_point> parkedAt;
   } summon;
+  // --look-change: since when we are in, and whether it was sent.
+  std::optional<std::chrono::steady_clock::time_point> lookChangeFrom;
+  bool lookChanged = false;
   // --summon-other: another car of ours, summoned once we stand by the first.
   struct {
     bool done{};
@@ -6936,6 +6954,15 @@ int main(int argc, char **argv) {
                   "for {} s",
                   m.from, m.id, static_cast<int>(m.kind), static_cast<int>(m.target.kind),
                   m.target.id, m.position.x, m.position.y, m.position.z, m.seconds);
+              if (options.answerPings && m.kind != tandem::proto::MarkKind::None &&
+                  m.kind != tandem::proto::MarkKind::Danger)
+                if (const auto answer = pinger.Ping(m.kind == tandem::proto::MarkKind::Target
+                                                        ? tandem::proto::MarkKind::Spot
+                                                        : m.kind,
+                                                    m.target, m.position, tandem::net::NowUs())) {
+                  endpoint->SendMark(*answer);
+                  Log("ping: answered mark {} of player {} with {}", m.id, m.from, answer->id);
+                }
             } else if constexpr (std::is_same_v<E, tandem::events::RemoteOptics>) {
               if (++opticsHeard == 1 || opticsHeard % 300 == 0)
                 Log("optics: player {}'s view heard ({} so far, fov {:.0f})", e.view.player,
@@ -7903,6 +7930,25 @@ int main(int argc, char **argv) {
           summon.boarded = true;
           puppeteer.UnparkFrom(summon.stop, nowUs);
           Log("summon: we get in our car");
+        }
+      }
+      // --look-change: another body look, once (a mirror's, a ripperdoc's).
+      // Without a real V's keys there is none to change: said, not silent.
+      if (options.lookChangeSeconds >= 0 && !lookChanged && endpoint->IsJoined()) {
+        if (!lookChangeFrom)
+          lookChangeFrom = now;
+        if (now >= *lookChangeFrom + std::chrono::seconds(options.lookChangeSeconds)) {
+          lookChanged = true;
+          if (options.echoLook || ownKeys.size() < 2) {
+            Log("look change: no body keys of a real V to change (--look random, --look-keys)");
+          } else {
+            auto keys = ownKeys;
+            keys.pop_back();
+            Log("look change: our look sent again, {} body keys instead of {}", keys.size(),
+                ownKeys.size());
+            endpoint->SetLocalAppearance(
+                RandomLook(options.body, options.voice, lookSeed, keys, options.lookPieces));
+          }
         }
       }
       // --summon-other: another car of our garage, summoned once we stand by
@@ -10018,7 +10064,8 @@ int main(int argc, char **argv) {
     }
     // --hurt: our V's health, a quarter down each time, then full again.
     // --menu-at: in a menu for 5 s. Both are our Presence.
-    if (endpoint->IsJoined() && (options.hurtSeconds || options.menuAtSeconds >= 0)) {
+    if (endpoint->IsJoined() &&
+        (options.hurtSeconds || options.menuAtSeconds >= 0 || options.loadingAtSeconds >= 0)) {
       bool changed = !presenceSent;
       if (options.hurtSeconds && now >= nextHurt) {
         nextHurt = now + std::chrono::seconds(options.hurtSeconds);
@@ -10059,14 +10106,19 @@ int main(int argc, char **argv) {
       }
       const bool inMenu = options.menuAtSeconds >= 0 && shared >= options.menuAtSeconds &&
                           shared < options.menuAtSeconds + 5;
-      changed |= inMenu != ourMenu;
+      const bool inLoading = options.loadingAtSeconds >= 0 && shared >= options.loadingAtSeconds &&
+                             shared < options.loadingAtSeconds + 5;
+      changed |= inMenu != ourMenu || inLoading != ourLoading;
       ourMenu = inMenu;
+      ourLoading = inLoading;
       if (changed) {
         presenceSent = true;
-        endpoint->SetLocalPresence(
-            {.health = tandem::presence::HealthCode(ourHealth),
-             .flags = static_cast<std::uint8_t>(ourMenu ? tandem::proto::kPresenceMenu : 0)});
-        Log("our V: health {:.0f} %{}", ourHealth * 100.f, ourMenu ? ", in a menu" : "");
+        endpoint->SetLocalPresence({.health = tandem::presence::HealthCode(ourHealth),
+                                    .flags = static_cast<std::uint8_t>(
+                                        (ourMenu ? tandem::proto::kPresenceMenu : 0) |
+                                        (ourLoading ? tandem::proto::kPresenceLoading : 0))});
+        Log("our V: health {:.0f} %{}{}", ourHealth * 100.f, ourMenu ? ", in a menu" : "",
+            ourLoading ? ", behind a loading screen" : "");
       }
     }
     // --holster-at: the weapon away, then drawn again.

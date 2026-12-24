@@ -222,6 +222,23 @@ func (g *Guarded) Held() string {
 	return strings.Join(out, " ")
 }
 
+// Driver is a device whose pedals and wheel are not a pad's triggers and
+// stick (KeyDevice): it is told when V drives.
+type Driver interface {
+	Driving(on bool) error
+}
+
+// Driving tells the device V drives now, or no longer (drive, calibrate
+// steer); a pad needs nothing.
+func (g *Guarded) Driving(on bool) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if d, ok := g.dev.(Driver); ok {
+		return d.Driving(on)
+	}
+	return nil
+}
+
 // Sweeper is a device that can let go of what it still holds by its own
 // account and its display's (KeyDevice), naming it.
 type Sweeper interface {

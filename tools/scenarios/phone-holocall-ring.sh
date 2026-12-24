@@ -7,7 +7,7 @@ peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')"
 expect 'joined \(player [0-9]+' 20
 expect 'comms: link with tandem-peer: 0 -> 2' 30
 expect 'holocall: ringing from tandem-peer: the phone.s own call' 5
-await_report 7 "holocall: mode 1 .*the phone: tandem_partner_[0-9]+ phase 1 theirs, contact tandem-peer PhoneAvatars.Avatar_Unknown; the HUD's ring: [^ ]" comms holocall
+await_report 7 "holocall: mode 1 .*the phone: tandem_partner_[0-9]+ phase 1 theirs, contact tandem-peer UIIcon.WardrobeOutfitSilhouette; the HUD's ring: [^ ]" comms holocall
 shot holocall-ringing
 # Answered (from the phone, as the phone key's press does).
 cmd phone call tandem-peer

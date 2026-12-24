@@ -8,6 +8,7 @@
 
 using namespace tandem;
 using puppets::Arm;
+using puppets::Arms;
 using puppets::Look;
 using puppets::Seat;
 
@@ -97,6 +98,20 @@ TEST_CASE("puppets: posed, its controller back on foot or when wanted, its arriv
   CHECK_FALSE(puppets::ArrivalDue(0.0f, 5.0f));
 }
 
+TEST_CASE("puppets: seated from afar, hidden until a pose of the seat comes") {
+  constexpr std::uint64_t kSeated = 10'000'000;
+  CHECK(puppets::SeatPoseLate(kSeated, kSeated, 0.0f));
+  // Its game loads for 6 s: nothing newer.
+  CHECK(puppets::SeatPoseLate(kSeated, kSeated, 6.0f));
+  // Sampled before the seat, landed after it: still standing.
+  CHECK(puppets::SeatPoseLate(kSeated + 100'000, kSeated, 0.2f));
+  // The seat's first pose.
+  CHECK_FALSE(puppets::SeatPoseLate(kSeated + 6'000'000, kSeated, 6.1f));
+  // Never hidden for good, nor for a player who says no pose.
+  CHECK_FALSE(puppets::SeatPoseLate(kSeated, kSeated, puppets::kSeatPoseWait));
+  CHECK_FALSE(puppets::SeatPoseLate(0, 0, 0.0f));
+}
+
 TEST_CASE("puppets: its collider off while our V touches it, on again once apart") {
   // On one spot, side by side: off.
   CHECK(puppets::ColliderOff(false, 0.0f, 0.0f));
@@ -179,4 +194,32 @@ TEST_CASE("the copy of another V is an obstacle to our NPCs where its V stands")
   CHECK_FALSE(puppets::ObstacleOn(true, false));
   CHECK_FALSE(puppets::ObstacleOn(false, true));
   CHECK_FALSE(puppets::ObstacleOn(true, true));
+}
+
+TEST_CASE("puppets: the arms group of the arm cyberware worn, the plain arms otherwise") {
+  CHECK(puppets::ArmsGroup("holstered_mantis") == "holstered_mantis");
+  CHECK(puppets::ArmsGroup("holstered_strong") == "holstered_strong");
+  CHECK(puppets::ArmsGroup("holstered_nanowire") == "holstered_nanowire");
+  CHECK(puppets::ArmsGroup("holstered_launcher") == "holstered_launcher");
+  CHECK(puppets::ArmsGroup("holstered_default") == "holstered_default");
+  CHECK(puppets::ArmsGroup("None") == "holstered_default"); // none worn
+  CHECK(puppets::ArmsGroup("") == "holstered_default");
+  CHECK(puppets::ArmsGroup("holstered_mod_claws") == "holstered_default"); // a mod's
+}
+
+TEST_CASE("puppets: its own arms hidden while an arm cyberware is drawn, shown after") {
+  CHECK(puppets::ArmsPart("a0_000_pwa_base__full"));
+  CHECK(puppets::ArmsPart("a0_003_ma__mantisblade_holstered_left6562"));
+  CHECK(puppets::ArmsPart("n0_000_pwa_base__nails"));
+  CHECK(puppets::ArmsPart("right_arm"));
+  CHECK(puppets::ArmsPart("left_arm"));
+  CHECK_FALSE(puppets::ArmsPart("right_arm_cover"));
+  CHECK_FALSE(puppets::ArmsPart("t0_000_pwa_base__full"));
+  CHECK_FALSE(puppets::ArmsPart("h0_000_pwa_c__basehead"));
+  CHECK_FALSE(puppets::ArmsPart(""));
+  CHECK(puppets::ArmsStep(true, false, 0.0f, 5.0f) == Arms::Hide);
+  CHECK(puppets::ArmsStep(true, true, 6.0f, 5.0f) == Arms::Keep);
+  CHECK(puppets::ArmsStep(true, true, 5.0f, 5.0f) == Arms::Hide); // looked at again
+  CHECK(puppets::ArmsStep(false, true, 9.0f, 5.0f) == Arms::Show);
+  CHECK(puppets::ArmsStep(false, false, 0.0f, 5.0f) == Arms::Keep);
 }

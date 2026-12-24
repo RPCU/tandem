@@ -18,10 +18,13 @@ enum class Page : std::int32_t {
   Join = 3,
   Save = 4,
   Settings = 5,
-  Lobby = 6, // Public sessions (the lobby list)
+  Lobby = 6,  // Public sessions (the lobby list)
+  Screen = 7, // the settings that only change one's own name and screen
+  More = 8,   // what is rarely needed: addresses, public sessions, reports
 };
 // Where Back (and Esc) leads: the Co-op page from Host, Join, Settings and
-// Public sessions, Join from Save, the root from the rest.
+// More options, Join from Save, Settings from Screen, More options from
+// Public sessions, the root from the rest.
 Page Up(Page page);
 
 // TandemCoopAction's numbers.
@@ -55,6 +58,9 @@ enum class Action : std::int32_t {
   LobbyRefresh = 26, // its Refresh
   LobbyJoin = 27,    // one of its sessions (the script's rows)
   Public = 28,       // our sessions listed or not (tandem.ini's lobby)
+  ScreenPage = 29,   // the settings page's Name and screen
+  MorePage = 30,     // More options
+  JoinCopied = 31,   // the Join list's first: a code found in the clipboard (the script's row)
 };
 
 struct MenuState {
@@ -74,8 +80,11 @@ struct MenuState {
 };
 // The page's fixed entries in order. The Join list's recent hosts come
 // before them, the Settings page's rows and the Public sessions too: the
-// script's. Public sessions out of a session (a guest joins one), the
-// Public session switch wherever we host or may (not as a guest).
+// script's. The Co-op page holds what a player comes for, at most 7 entries
+// with Back (11 rows went past the pause menu's screen); the rest is behind
+// More options, the bug report too while co-op works. Public sessions out
+// of a session (a guest joins one), the Public session switch wherever we
+// host or may (not as a guest).
 std::vector<Action> Entries(const MenuState &state);
 
 // The session's status line (Status-* keys): 0 HostAtLoad, 1 HostFailed, 2
@@ -90,4 +99,17 @@ std::int32_t StatusLine(std::int32_t role, std::int32_t state);
 // when it has no ID and no code (-1 none, 0 unanswered, 1 answered). An
 // unanswered probe is offline: picking it loads nothing.
 std::int32_t RecentRow(std::int32_t presence, std::int32_t reach);
+// What the menu does with a join by code once a V, or the join, is picked
+// (JoinStep), by what the relay said of the code (`state`: net::CodeState, -1
+// not answered yet; `waited`: seconds since it was asked): 0 wait for it, 1
+// go on, 2 say that no game has it and ask again. A relay that says nothing
+// holds nobody: the join itself then says what is wrong, in words.
+inline constexpr float kCodeWait = 4.f;
+std::int32_t JoinStep(std::int32_t state, float waited);
+// A setting's next choice of `count` from `index`, up or down: past the last
+// or before the first, round again (`round`, a click) or where it is.
+std::int32_t ChoiceStep(std::int32_t index, std::int32_t count, bool up, bool round);
+// Recent hosts shown at most, the latest: with a copied code before them, a
+// code to type and Back after, the list stays on the screen.
+inline constexpr std::int32_t kRecentShown = 6;
 } // namespace tandem::coopmenu

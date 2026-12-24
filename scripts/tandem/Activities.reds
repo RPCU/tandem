@@ -168,6 +168,11 @@ public class TandemActivities {
     this.m_contests.Start(game);
     this.m_remote = new TandemRemoteView();
     this.m_remote.Start(game);
+    // Busy with nothing, said: a save loaded inside the session makes this
+    // anew, and what the old world's V was busy with is what the session
+    // has (SampleOurs says only a change): loaded out of a seat, its puppet
+    // was held there on the others' screens.
+    TandemActivity.SetOurs(0, 0, 0ul, 0ul, 0, n"None", Vector4(0.0, 0.0, 0.0, 0.0), Quaternion(0.0, 0.0, 0.0, 1.0));
   }
 
   public func Contests() -> ref<TandemContests> {

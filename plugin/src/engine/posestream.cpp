@@ -75,6 +75,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -214,9 +215,16 @@ struct SourceMap {
   std::uint64_t signature = 0;
   bool usable = false;
   std::array<std::uint32_t, pose::kBones> index{}; // body bone -> skeleton entry
+  // body bone -> V's own entry (not its shadow_ copy): the arms it aims with
+  // from a seat (pose::IsAimingArm).
+  std::array<std::uint32_t, pose::kBones> own{};
   float referenceHips = 1.f;
 };
 SourceMap g_source; // job threads, under g_sourceLock
+// Our V aims its own gun from a seat (PoseSeatCombat), and how far its arms
+// are its own bones' (pose::AimWeight; under g_sourceLock).
+std::atomic_bool g_aimByHand{false};
+float g_aimWeight = 0.f;
 std::mutex g_sourceLock;
 std::chrono::steady_clock::time_point g_lastSend{};
 std::atomic_bool g_warnedSource{false};
@@ -245,6 +253,7 @@ bool MapSource(std::uintptr_t skeleton, SourceMap &map) {
     }
     if (found < 0)
       found = foundPlain;
+    map.own[bone] = static_cast<std::uint32_t>(foundPlain >= 0 ? foundPlain : found);
     if (found < 0) {
       Once(g_warnedSource, "pose stream: V's skeleton has no {} ({} entries): not sent", name,
            count);
@@ -268,12 +277,15 @@ void ReadSource(std::uintptr_t object) {
       !ReadAt(poseObject, transforms) || !ReadAt(skeleton + kSkeletonSignature, signature))
     return;
 
-  std::array<std::uint32_t, pose::kBones> index{};
-  float referenceHips = 1.f;
+  std::array<std::uint32_t, pose::kBones> index{}, own{};
+  float referenceHips = 1.f, aimWeight = 0.f;
   {
     std::lock_guard _(g_sourceLock);
     if (now - g_lastSend < kSendInterval)
       return;
+    const float since = std::min(std::chrono::duration<float>(now - g_lastSend).count(), 1.f);
+    g_aimWeight = pose::AimWeight(g_aimWeight, g_aimByHand.load(std::memory_order_relaxed), since);
+    aimWeight = g_aimWeight;
     if (g_source.skeleton != skeleton || g_source.signature != signature) {
       g_source = {};
       g_source.skeleton = skeleton;
@@ -288,6 +300,7 @@ void ReadSource(std::uintptr_t object) {
     }
     g_lastSend = now;
     index = g_source.index;
+    own = g_source.own;
     referenceHips = g_source.referenceHips;
   }
 
@@ -302,6 +315,22 @@ void ReadSource(std::uintptr_t object) {
     model[bone] = {t.rotation[0], t.rotation[1], t.rotation[2], t.rotation[3]};
     if (bone == pose::kHips)
       hips = {t.translation[0], t.translation[1], t.translation[2]};
+  }
+  if (aimWeight > 0.f) {
+    // Aiming from a seat: the arms that hold and aim the gun are V's own
+    // (its shadow's rest on the door), each in its own model direction.
+    auto view = model;
+    for (std::size_t bone = 0; bone < pose::kBones; ++bone) {
+      if (!pose::IsAimingArm(bone))
+        continue;
+      Transform t{};
+      if (!ReadAt(transforms + own[bone] * sizeof(Transform), t)) {
+        g_readSkips.fetch_add(1, std::memory_order_relaxed);
+        return;
+      }
+      view[bone] = {t.rotation[0], t.rotation[1], t.rotation[2], t.rotation[3]};
+    }
+    pose::AimArms(model, view, aimWeight);
   }
   Runtime::Get().SubmitLocalPose(pose::Pack(pose::FromModel(model, hips, referenceHips)));
   g_reads.fetch_add(1, std::memory_order_relaxed);
@@ -399,6 +428,11 @@ struct TargetMap {
   std::array<int, pose::kBones> index{}; // body bone -> rig bone, -1 none
   float referenceHips = 1.f;
   float forearm = 0.f; // LeftHand's distance from LeftForeArm in the reference
+  // WeaponLeft's and WeaponRight's rest grip off their hands (the rig's
+  // reference, in the hand's frame), written on a puppet with the
+  // rotations: the gun sits in the hand the body is drawn with.
+  std::array<int, 2> weapon{-1, -1};
+  std::array<proto::Vec3, 2> grip{};
 };
 std::mutex g_targetLock;
 std::vector<TargetMap> g_targets;
@@ -430,11 +464,26 @@ bool MapTarget(std::uintptr_t rigAddress, TargetMap &map) {
   if (hips < 0 || forearm < 0 || hand < 0)
     return false;
   map.referenceHips = reference[hips].Translation.Z;
+  for (std::size_t side = 0; side < 2; ++side) {
+    const auto bone =
+        static_cast<std::size_t>(pose::BoneIndex(side == 0 ? "WeaponLeft" : "WeaponRight"));
+    const int weapon = map.index[bone];
+    const int parent = map.index[static_cast<std::size_t>(pose::kParents[bone])];
+    if (weapon < 0 || parent < 0)
+      return false;
+    const auto &w = reference[weapon].Translation, &h = reference[parent].Translation;
+    const auto &r = reference[parent].Rotation;
+    map.weapon[side] = weapon;
+    map.grip[side] = pose::LocalOffset({h.X, h.Y, h.Z}, {r.i, r.j, r.k, r.r}, {w.X, w.Y, w.Z});
+  }
   const auto &a = reference[forearm].Translation, &b = reference[hand].Translation;
   map.forearm =
       std::sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
-  log::Debug("pose stream: puppet rig {:#x}: {} bones, {} of {} body bones, hips {:.3f} m",
-             rigAddress, names.Size(), mapped, pose::kBones, map.referenceHips);
+  log::Info("pose stream: puppet rig {:#x}: {} bones, {} of {} body bones, hips {:.3f} m, "
+            "seated weapon grips {:.3f} / {:.3f} m off the hands",
+            rigAddress, names.Size(), mapped, pose::kBones, map.referenceHips,
+            std::hypot(map.grip[0].x, map.grip[0].y, map.grip[0].z),
+            std::hypot(map.grip[1].x, map.grip[1].y, map.grip[1].z));
   return mapped == static_cast<int>(pose::kBones) && map.referenceHips > 0.3f;
 }
 
@@ -513,6 +562,17 @@ bool WritePose(const pose::Pose &remote, std::uintptr_t instance, void *sampled,
     hips[1] = remote.hips.y * map.referenceHips;
   }
   hips[2] = remote.hips.z * map.referenceHips;
+  if (onto == Onto::Seated || onto == Onto::SeatedOwnHips) {
+    // A seated V's weapon bones at their rest grip: the puppet's own graph
+    // moves them off the hand in a seat (0.42 m, gunfight-29, 2026-12-23).
+    // On foot its graph holds them in the hand (0.08 m) and is kept.
+    for (std::size_t side = 0; side < 2; ++side) {
+      auto &grip = bones[map.weapon[side]].translation;
+      grip[0] = map.grip[side].x;
+      grip[1] = map.grip[side].y;
+      grip[2] = map.grip[side].z;
+    }
+  }
   if (onto != Onto::Actor) {
     std::lock_guard _(g_hipsLock);
     (onto == Onto::Foot ? g_hipsWritten : g_hipsSeated).Note(hips[0], hips[1], hips[2]);
@@ -906,7 +966,8 @@ void RemovePoseStream(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle han
 
 void SetPoseSource(const RED4ext::Handle<RED4ext::ent::Entity> &entity) {
   if (!entity) {
-    g_sourceObject = 0;
+    if (g_sourceObject.exchange(0) != 0)
+      PoseSeatCombat(0);
     return;
   }
   if (!LayoutOk())
@@ -915,8 +976,12 @@ void SetPoseSource(const RED4ext::Handle<RED4ext::ent::Entity> &entity) {
   std::uintptr_t object = 0;
   if (component)
     ReadAt(component + kComponentObject, object);
-  if (g_sourceObject.exchange(object) != object)
+  if (g_sourceObject.exchange(object) != object) {
     log::Info("pose stream: reading V (animated object {:#x})", object);
+    // Another V (a save loaded): its scripts start from no seat combat and
+    // say nothing until it changes, so the aim of the V before ends here.
+    PoseSeatCombat(0);
+  }
 }
 
 void BindPosePuppet(std::uint32_t player, const RED4ext::Handle<RED4ext::ent::Entity> &entity) {
@@ -1117,6 +1182,15 @@ void PoseSeatedHips(int mode) {
   log::Info("pose stream: a seated puppet's hips {}",
             mode == 1 ? "keep their own place across and along (the height is its player's)"
                       : "are where its player's are");
+}
+
+void PoseSeatCombat(int mode) {
+  const bool aims = pose::AimsByHand(static_cast<proto::SeatCombat>(mode));
+  if (g_aimByHand.exchange(aims) != aims)
+    log::Info("pose stream: our V {} (seat combat mode {})",
+              aims ? "aims from its seat: its arms are read from its own bones, blended in"
+                   : "no longer aims from a seat: its arms are its shadow's again",
+              mode);
 }
 
 void PoseStreamReport() {
