@@ -416,8 +416,9 @@ public class TandemPartyHud {
     return IsDefined(hud) && hud.Covered();
   }
 
+  // (`presence hud hudhidden on|off|auto` forces it too: time-mod-slowmo.)
   public func Covered() -> Bool {
-    return IsDefined(this.m_host) && !this.HostShown();
+    return this.Forced(3, IsDefined(this.m_host) && !this.HostShown());
   }
 
   // ---- widgets ----

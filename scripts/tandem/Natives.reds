@@ -581,6 +581,7 @@ public native class TandemNative extends IScriptable {
   // A slow motion none of the reasons we follow explains (another mod's):
   // the world speed to share as a bubble, else 1 (core's TimeBubbles::UnexplainedSlow).
   public static native func TimeUnexplainedSlow(global: Float, explained: Float, isLocal: Bool) -> Float
+  public static native func TimeCoveredSlow(unexplained: Float, shared: Float) -> Float
   public static native func TimePlayerFactor(player: Uint32, own: Float, position: Vector4, owners: array<Uint32>, scales: array<Float>, ownerPositions: array<Vector4>, inside: Bool) -> Float
   public static native func TimeSlowedBy(player: Uint32, own: Float, position: Vector4, owners: array<Uint32>, scales: array<Float>, ownerPositions: array<Vector4>, inside: Bool) -> Uint32
   public static native func IsTimeHostFull() -> Bool
