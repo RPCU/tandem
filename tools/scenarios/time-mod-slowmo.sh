@@ -8,8 +8,8 @@ peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')"
 expect 'joined \(player [0-9]+' 20
 expect 'controller handed to the engine' 20
 mark
-cmd time other 0.5 6
-expect 'time: test dilation 0\.50* for 6(\.0+)? s \(as tandemTestOther\)' 5
+cmd time other 0.5 12
+expect 'time: test dilation 0\.50* for 12(\.0+)? s \(as tandemTestOther\)' 5
 # The game's own time system: dilated, by no reason of ours.
 query slowed dilation
 expect_value "$slowed" = yes
@@ -24,7 +24,7 @@ expect 'hud: hudhidden forced on' 5
 pause 2 # settle: two of the time system's checks under the hidden HUD; no line says one passed
 reject 'time: our abilities 0 '
 cmd presence hud hudhidden auto
-expect 'time: test dilation over' 10
+expect 'time: test dilation over' 15
 query after dilation
 expect_value "$after" = no
 expect 'time: our abilities 0 ' 5

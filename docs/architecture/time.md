@@ -88,7 +88,8 @@ on its remote view|V at X Y Z`.
   of a guest's on 2026-12-22 were told as a mod's and shared as a bubble;
   `pair-world` refuses it; a mod's slow motion shared before the HUD hid,
   still at that factor, stays shared through it, core
-  `TimeBubbles::CoveredSlow`, `time-mod-slowmo`), a ride's skip (`customFFTimeDilation`, a
+  `TimeBubbles::CoveredSlow`, `time-mod-slowmo`; a local one over it
+  meanwhile ends the share until the HUD is back), a ride's skip (`customFFTimeDilation`, a
   speed-up) and our V slowed by another V's bubble (`tandemBubble`) are
   never taken for one. A host cannot take it back (no reason to hold): its
   world stays slowed and the NPCs it shares are exempted, as with
