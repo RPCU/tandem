@@ -9,8 +9,8 @@ CI's DLL goes to build/windows/plugin (its .pdb too: a deploy copies it and
 tools/game.sh bt reads it), CI's tandem-peer to build/linux/peer, without its
 debug information (7 MB for 1.5 GB) and with a loader NixOS has. A commit
 whose job CI found proven already takes the build of one with the same
-sources. Only artifacts of the repository's own branches are taken, never a
-fork's. Refused: a mock of another core or vendor than the DLL's. What was
+sources. Only artifacts of the repository's own CI runs on a push are taken,
+never a fork's. Refused: a mock of another core or vendor than the DLL's. What was
 fetched is kept in ~/.cache/tandem/ci-builds, the last 4;
 the worktrees hold links to them, not copies.
 
@@ -32,6 +32,7 @@ from pathlib import Path
 REPO = os.environ.get("TANDEM_REPO", "RPCU/tandem")
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "tandem" / "ci-builds"
 KEEP = 4
+WORKFLOW = ".github/workflows/ci.yaml"
 NAME = re.compile(rb"(?<![\w.])\d+\.\d+\.\d+\+([0-9a-f]{7,12})(?![\w.])")
 # What each binary is built from: the same in two commits, the same binary.
 SOURCES = {
@@ -57,13 +58,31 @@ def same(one, other, paths):
     return git("diff", "--quiet", one, other, "--", *paths, check=False).returncode == 0
 
 
-def ours(artifact):
-    """From a branch of the repository itself: a fork's pull request uploads
-    into the same list, under any name, and this runs on our machines."""
-    run = artifact["workflow_run"]
-    if not run.get("repository_id") or run.get("head_repository_id") != run["repository_id"]:
-        return False
-    return artifact["name"] in ("core-build", f"tandem-{run['head_sha']}")
+def foreign(artifact):
+    """Why an artifact is not CI's build of the commit it names ('' if it is).
+    A fork's pull request uploads into the same list, under any name it
+    likes, and what is fetched here runs on our machines."""
+    said = artifact["workflow_run"]
+    if not said.get("repository_id") or said.get("head_repository_id") != said["repository_id"]:
+        return "a fork's"
+    if artifact["name"] not in ("core-build", f"tandem-{said['head_sha']}"):
+        return f"built at another commit, {said['head_sha'][:9]}"
+    done = subprocess.run(["gh", "api", f"repos/{REPO}/actions/runs/{said['id']}"], capture_output=True, text=True)
+    if done.returncode:
+        return f"its run {said['id']} is not known: {done.stderr.strip()}"
+    run = json.loads(done.stdout)
+    if run["path"] != WORKFLOW or run["event"] != "push" or run["head_sha"] != said["head_sha"]:
+        return f"of a run by {run['path']} on {run['event']} at {run['head_sha'][:9]}"
+    return ""
+
+
+def first_ours(found):
+    for artifact in found:
+        why = foreign(artifact)
+        if not why:
+            return artifact
+        print(f"  not taken: {artifact['name']} (artifact {artifact['id']}): {why}", flush=True)
+    return None
 
 
 def artifacts(name="", pages=1):
@@ -73,7 +92,7 @@ def artifacts(name="", pages=1):
         if done.returncode:
             die(f"gh: {done.stderr.strip()}")
         some = json.loads(done.stdout)["artifacts"]
-        found += [a for a in some if not a["expired"] and ours(a)]
+        found += [a for a in some if not a["expired"]]
         if len(some) < 100:
             break
     return found
@@ -98,13 +117,13 @@ def build_name(path):
 
 
 def get_dll(sha, kept, tmp):
-    found = artifacts(f"tandem-{sha}")
-    if not found:
+    one = first_ours(artifacts(f"tandem-{sha}"))
+    if one is None:
         others = (a for a in artifacts(pages=5) if re.fullmatch(r"tandem-[0-9a-f]{40}", a["name"]))
-        found = [a for a in others if same(a["name"][7:], sha, SOURCES["dll"])][:1]
-    if not found:
+        one = first_ours(a for a in others if same(a["name"][7:], sha, SOURCES["dll"]))
+    if one is None:
         die(f"CI has no DLL of {sha[:9]} (not pushed, still building, or red: gh run list -c {sha})")
-    with zipfile.ZipFile(fetch(found[0], tmp)) as z:
+    with zipfile.ZipFile(fetch(one, tmp)) as z:
         for name in DLL_FILES:
             z.extract(name, kept)
 
@@ -122,7 +141,7 @@ def get_mock(sha, dll, kept, tmp):
 
     # The DLL's own commit first: both then carry one name.
     found = sorted(artifacts("core-build", pages=3), key=lambda a: not a["workflow_run"]["head_sha"].startswith(dll))
-    one = next((a for a in found if fits(a)), None)
+    one = first_ours(a for a in found if fits(a))
     if one is None:
         die(f"CI has no mock player built from {sha[:9]}'s core and peer (kept 1 day: `gh run list -c {sha}`, then `gh run rerun RUN`)")
     path = fetch(one, tmp)
