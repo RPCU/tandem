@@ -417,6 +417,7 @@ late (`players.md`) are not in it.
 | `niwaki-plaza` | -230.49 306.01 29.55 0 | `wbr_hil_dataterm_01`, Gold Niwaki Plaza (tracker) | a plaza, not open ground: a double bench 2 to 4 m north-east of the marker (its sit spots in the sectors), a vendor stall 8 m north | `parity-reach`, `pair-vendors-apart` (our V, `HOST_AT`: 690 m or more from each shop) |
 | `dogtown` | -1811.40 -2326.70 40.50 0 | journal `#mq304_mp_wait_wake_spot` (Phantom Liberty, "Wait for the wake": the plaza by Golden Pacific, Dogtown) | inside Dogtown, at street level (untried: `strand where` says) | `strand-dogtown`, `pair-remote-nest` (`SPOT_FROM`) |
 | `clouds-locker` | -634.33 807.22 128.25 0 | journal `#mq007_mp_q105_locker` ("Machine Gun", the Clouds locker; the pin's z 129.74, the floor read from the collision; Clouds' reception `#q105_mp_dollhouse_reception` 7.9 m off) | Clouds' weapons check, Jig-Jig Street (untried: `find_spot locker` from here, then its 16 nearest pins) | `hostworld-locker` (`SPOT_FROM`) |
+| `race-finish` | -1057.50 1480.81 26.16 -30 | the 2.51 files: the variant `finish_barriers` of `#loc_sq024_watson_racetrack_gameplay` (22 road barriers and their collision about -1047 1499 25.9, off in the world data); ground and sight from `task re:ground` | a Kabuki street, empty until a quest puts the race's barriers up, 21 m ahead (not yet run in game) | `pair-hostworld-nodes` |
 
 Sources: the journal's quest map pins (`journal-quest-data.json`, the RED
 modding wiki's export, as `engine/revive.md` §13.110); the fast-travel
