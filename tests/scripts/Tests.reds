@@ -142,7 +142,8 @@ public class TandemVmTestLanguage {
     let facing: EulerAngles;
     facing.Yaw = 90.0;
     GameInstance.GetTeleportationFacility(GetGameInstance()).Teleport(npc, new Vector4(5.0, 6.0, 7.0, 1.0), facing);
-    TandemVmAssert(npc.GetWorldPosition().X == 5.0 && AbsF(npc.GetWorldYaw() - 90.0) < 0.001, "teleported, facing its yaw");
+    let read18 = npc.GetWorldPosition();
+    TandemVmAssert(read18.X == 5.0 && AbsF(npc.GetWorldYaw() - 90.0) < 0.001, "teleported, facing its yaw");
     let car = VmScene.Car(602ul, t"Vehicle.Test", new Vector4(0.0, 0.0, 0.0, 1.0));
     let plain = new VehicleObject();
     TandemVmSetNative(plain, "record", ToVariant(t"Vehicle.Plain"));
@@ -217,7 +218,8 @@ public class TandemVmTestLanguage {
     let found = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(501ul)) as NPCPuppet;
     TandemVmAssert(found == npc, "FindEntityByID finds what was placed");
     TandemVmAssert(!IsDefined(GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(502ul))), "and nothing else");
-    TandemVmAssert(npc.GetWorldPosition().Z == 3.0, "GetWorldPosition");
+    let read17 = npc.GetWorldPosition();
+    TandemVmAssert(read17.Z == 3.0, "GetWorldPosition");
     TandemVmAssert(npc.GetRecordID() == t"Character.Test", "a fake's GetRecordID");
     let player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     TandemVmAssert(GetPlayer(GetGameInstance()) == player, "GetPlayer");

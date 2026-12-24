@@ -629,7 +629,8 @@ public class TandemVmTestTraffic {
     traffic.VmTestAdd(car);
     traffic.End();
     TandemVmAssert(!VmTraffic.Immortal(body), "the session over: mortal again");
-    TandemVmEqualInt(ArraySize(traffic.VmTestCars()), 0, "and forgotten");
+    let read11 = traffic.VmTestCars();
+    TandemVmEqualInt(ArraySize(read11), 0, "and forgotten");
   }
 
   // Our own instance of a placed car, joining: it takes its owner's look.
@@ -661,7 +662,8 @@ public class TandemVmTestTraffic {
     traffic.VmTestAdd(VmTraffic.Ours(3u, 8103ul, new Vector4(0.0, 160.0, 0.0, 1.0)));
     traffic.VmTestShare(system);
     TandemVmEqualStr(TandemVmGetStr("street"), "status 1 flags 1 | status 2 flags 1 | gone 3 | states 1 2", "two kept (their flags said: nobody at the wheel), the third gone");
-    TandemVmEqualInt(ArraySize(traffic.VmTestCars()), 2, "the one out of range forgotten");
+    let read10 = traffic.VmTestCars();
+    TandemVmEqualInt(ArraySize(read10), 2, "the one out of range forgotten");
     TandemVmEqualInt(traffic.VmTestNear(), 1, "the one within 50 m sent between rounds");
     TandemVmSetStr("street", "");
     traffic.VmTestShare(system);
@@ -830,7 +832,8 @@ public class TandemVmTestTraffic {
     VmStreet.Share(41u, new Vector4(0.0, 30.0, 0.0, 1.0));
     traffic.VmTestCheck(10.0);
     traffic.VmTestCheck(11.0);
-    TandemVmEqualInt(ArraySize(traffic.VmTestCars()), 0, "not yet: within 2 s");
+    let read9 = traffic.VmTestCars();
+    TandemVmEqualInt(ArraySize(read9), 0, "not yet: within 2 s");
     traffic.VmTestCheck(12.5);
     let cars = traffic.VmTestCars();
     TandemVmEqualInt(ArraySize(cars), 1, "spawned after 2 s");
@@ -839,7 +842,8 @@ public class TandemVmTestTraffic {
     TandemVmSet("shared", new VmStreet());
     VmStreet.RunBy(41u, 9u);
     traffic.VmTestCheck(13.5);
-    TandemVmEqualInt(ArraySize(traffic.VmTestCars()), 0, "gone from the record: removed");
+    let read8 = traffic.VmTestCars();
+    TandemVmEqualInt(ArraySize(read8), 0, "gone from the record: removed");
     TandemVmEqualStr(TandemVmGetStr("log"), "street: check: vehicle 41 is no longer shared: proxy removed", "said");
   }
 
@@ -958,7 +962,8 @@ public class TandemVmTestTraffic {
     VmStreet.RunBy(51u, 5u);
     VmStreet.RunBy(52u, 5u);
     traffic.VmTestCheck(10.0);
-    TandemVmEqualInt(ArraySize(traffic.VmTestCars()), 2, "the old list, its new owner: kept in its tick");
+    let read7 = traffic.VmTestCars();
+    TandemVmEqualInt(ArraySize(read7), 2, "the old list, its new owner: kept in its tick");
     TandemVmAssert(car.body == EntityID.FromHash(8701ul), "the same body");
     TandemVmAssert(!StrContains(TandemVmGetStr("log"), "proxy removed"), "not judged an orphan");
     // Given back within the second (refused by the taker): ours again.
@@ -975,7 +980,8 @@ public class TandemVmTestTraffic {
     // The record caught up: shared, it stays as it is (nothing spawned).
     VmStreet.Share(51u, new Vector4(0.0, 40.0, 0.0, 1.0));
     traffic.VmTestCheck(10.5);
-    TandemVmEqualInt(ArraySize(traffic.VmTestCars()), 2, "both still listed");
+    let read6 = traffic.VmTestCars();
+    TandemVmEqualInt(ArraySize(read6), 2, "both still listed");
     TandemVmAssert(car.body == EntityID.FromHash(8701ul), "no new body");
     TandemVmAssert(!StrContains(TandemVmGetStr("log"), "had no proxy"), "nothing spawned again");
     // After the second, an orphan still goes.
@@ -1005,7 +1011,8 @@ public class TandemVmTestTraffic {
     let own = VmTraffic.Ours(2u, 8702ul, new Vector4(0.0, 170.0, 0.0, 1.0));
     traffic.VmTestAdd(own);
     traffic.VmTestShare(system);
-    TandemVmEqualInt(ArraySize(traffic.VmTestCars()), 0, "both out of reach: off our list");
+    let read5 = traffic.VmTestCars();
+    TandemVmEqualInt(ArraySize(read5), 0, "both out of reach: off our list");
     TandemVmAssert(IsDefined(system.Leftovers().Find(spawned.body)), "the spawned one left over");
     TandemVmAssert(!IsDefined(system.Leftovers().Find(own.body)), "our world's own left to the game");
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "a car of ours on a body we spawned goes once settled and out of sight"), "said");

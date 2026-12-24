@@ -932,14 +932,20 @@ ToHash` with bit 0 of its parameter flags set (frame +0x60, a bitmask:
   vanilla scripts pass struct and array temporaries so only to script
   functions; to a native, only a `String` one (`StringToName(record.LibraryID())`).
   [2.51-offline]
-- In the engine: AsRef (opcode 0x66, `0x1404080e0`) evaluates its operand
-  into the buffer the caller's `ScriptRef` holds (RedLib allocates it for
-  a flagged parameter), then takes the frame's last lvalue address
-  (`CStackFrame` +0x30) instead when that is non-zero. Param and Local set
-  it, Context does not clear it, ParamEnd is a bare `ret`. Which address a
-  native's call leaves there was not followed. [2.51-offline]
+- **The cause is RedLib's, not the VM's** (2026-12-24, §13.480's way:
+  reproduced outside the game). AsRef (opcode 0x66, `0x1404080e0`), given a
+  buffer, evaluates its operand into it and returns; only without one does it
+  take the frame's last lvalue address (`CStackFrame` +0x30, cleared at its
+  start; Param and Local set it, Context does not clear it, ParamEnd is a
+  bare `ret`). So a flagged temporary of an ordinary `script_ref` parameter reads
+  right, a script's or a native's answer. A struct's own native method
+  (`RTTI_EXPAND_CLASS`, `EntityID.ToHash`) takes its self through a
+  `ScriptRef` local to `ExtractArg`: it frees the temporary's buffer as it
+  returns, before the method's body runs, and the body reads the freed block
+  (the constant: `0x1abc94060`, a heap address). [2.51-offline]
 - So: a call's or a cast's struct, array or handle result goes into a
-  local before a native's script_ref (`tools/scripts-temporaries.py`
+  local before a native's script_ref (a declaration does not say which kind
+  of native it is) (`tools/scripts-temporaries.py`
   refuses it, as redscript 1.0's INVALID_TEMP_USE does). The NPC share's
   look-up admitted every NPC as new on every round with it (share-even,
   2026-12-23).
@@ -1026,3 +1032,48 @@ HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
   every lane. Straight for 330 m or more within 1 m, lanes joined: 940; two
   read clear of the world's collision for 320 m: (-918.99, 1907.55, 62.48)
   yaw -90, (-247.64, 267.90, 28.60) yaw -125. [2.51-offline]
+
+### 13.480 What the script VM does, asked of the exe itself outside the game (2026-12-24: the 2.51 exe, link time `0x6b0dcf48`, mapped into a Linux process; `tools/engine.sh vm test`, scripts compiled by redscript 0.5.32)
+
+- **How**: the exe has no packing: its sections, imports and relocations are
+  plain. Its C runtime's initializers (26,446 constructors, 0.3 s), then
+  hash 2953513765 (each module's simple types, wWinMain's first call), then
+  the type system's slot +0xD0 register every native type; hash 4032175385
+  loads a bundle, the game's whole one with no complaint. A script function
+  runs through hash 3791200470 (`rtti::Function::InternalCall`), a native
+  through 3778157291. A class's member natives have their handlers at hash
+  1518151849 by index; static and global ones stand in the opcode table
+  (961751128) after the opcodes. [2.51-offline]
+- **A read through a call's result**: `ArraySize(F())` gave 28,000 to 32,000
+  for three elements, another each run; `G().Y` 4e-41 for 2.0; `F()[1]` 1 for
+  8, what a local list held; `ArrayContains(F(), 9)` the right answer, once.
+  `StrLen`, `StrMid`, `NameToString` on a call's String or CName: right.
+  [2.51-offline]
+- **A bare local** (`let x: T;`), also after functions that filled as many
+  slots: Int32, Float, Vector4 and EntityID 0, Bool false, CName None; a
+  TweakDBID the bundle's record 0 (`0x3a1d23baae`). In a loop it starts anew
+  each turn. [2.51-offline]
+- **A call or a field on nothing**: the caller goes on, and a local assigned
+  from it keeps what it held (an Int32 3, a Vector4 of 9); one declared with
+  the call as its value is null (a ref). [2.51-offline]
+- **Numbers**: `RoundF` truncates (2.6: 2, -2.6: -2); `RoundMath` is
+  trunc(x + 0.5) (-2.6: -2); a Float out of range, NaN or infinite becomes
+  -2147483648 as an Int32, through 64 bits the low half as a Uint32 (-1:
+  4294967295; 1e20: 0), the low byte as an Int8 (300: 44). `7 / -2` is -3,
+  `-7 % 2` -1, `7 / 0` and `7 % 0` 0. [2.51-offline]
+- **Texts**: a Float and a Double have six decimals, in `s"..."` too; a Bool
+  `true`, an enum its member. `StringToInt("12x", 7)` 12, `("x12", 7)` 7;
+  `StrBeforeFirst` and `StrAfterFirst` without the mark: empty; `StrSplit("",
+  ",")` no part. [2.51-offline]
+- **Arrays**: a read past the end leaves the local as it was; `ArrayErase`
+  and `ArrayInsert` past the end change nothing. [2.51-offline]
+- `new EulerAngles(a, b, c)`: pitch, yaw, roll. [2.51-offline]
+- **An `out` argument of a function called from native code** comes back by
+  RedLib's way (`Red::CallVirtual`, `CallFunction`…: a frame of Param opcodes,
+  each with the variable's address, into `InternalExecute`, hash 404169501):
+  a script's Int32, String, array, struct and Vector4, a native's Strings, all
+  read right after the call. By RED4ext's (`ExecuteFunction`: a `CStack` into
+  `InternalCall`) it does not: the caller's values are copied in, and the call
+  object's slot +0x18 (its table hash 882511585), called as it ends, is a bare
+  return. The plugin calls by
+  RedLib's only. [2.51-offline]

@@ -199,10 +199,12 @@ public class TandemVmTestRemoteView {
     let game = GetGameInstance();
     VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     let body = new Vector4(5.0, 5.0, 0.0, 1.0);
-    TandemVmAssert(TandemRemoteView.OurCentre(game, body).X == 5.0, "no view: our body");
+    let read16 = TandemRemoteView.OurCentre(game, body);
+    TandemVmAssert(read16.X == 5.0, "no view: our body");
     let control = VmRemote.TakeOver();
     VmRemote.Hold(control, new VmCamera(), 4096ul, new Vector4(10.0, 20.0, 5.0, 1.0));
-    TandemVmAssert(TandemRemoteView.OurCentre(game, body).X == 10.0, "a camera view: the camera");
+    let read15 = TandemRemoteView.OurCentre(game, body);
+    TandemVmAssert(read15.X == 10.0, "a camera view: the camera");
 
     let restriction = VmScene.Record(t"GameplayRestriction.NoCameraControl", gamedataStatusEffectType.Misc, []);
     TandemVmAssert(TandemRemoteView.IsOwnRestriction(game, restriction), "the takeover's own NoCameraControl is our remote view's");
