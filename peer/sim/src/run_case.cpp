@@ -154,6 +154,19 @@ Heard HeardIn(const trace::Trace &trace) {
   return heard;
 }
 
+std::optional<std::uint64_t> HostAtWall(const std::vector<runs::Entry> &entries,
+                                        std::uint64_t wallMs) {
+  // A frame before the clocks met says 0 for the host's.
+  const auto clock = std::ranges::find_if(entries, [](const runs::Entry &entry) {
+    return entry.kind == runs::Entry::Kind::Frame && entry.frame.hostUs != 0;
+  });
+  if (clock == entries.end())
+    return std::nullopt;
+  const auto &begin = entries.front();
+  return begin.frame.momentUs + (wallMs - begin.wallMs) * 1'000 +
+         (clock->frame.hostUs - clock->frame.momentUs);
+}
+
 std::string CaseOf(const Moved &thing, const std::vector<runs::Entry> &entries,
                    const CaseOptions &options, std::string &error) {
   std::vector<const Told *> states;
@@ -214,6 +227,7 @@ std::string CaseOf(const Moved &thing, const std::vector<runs::Entry> &entries,
   // A state that came by a frame's moment was there for it.
   std::uint64_t came = base;
   std::optional<std::uint64_t> local;
+  std::int64_t firstOffset = 0;
   auto next = states.begin();
   const auto arrive = [&](std::uint64_t byUs) {
     for (; next != states.end() && (*next)->hostUs <= byUs; ++next)
@@ -221,11 +235,15 @@ std::string CaseOf(const Moved &thing, const std::vector<runs::Entry> &entries,
   };
   for (const auto &frame : frames) {
     arrive(frame.hostUs);
+    // Its own clock on the case's: apart from the host's only by what the
+    // offset between them changed since the first frame.
     const auto offset = static_cast<std::int64_t>(frame.hostUs - frame.localUs);
-    if (!local)
+    if (!local) {
+      firstOffset = offset;
       local = base - static_cast<std::uint64_t>(offset);
-    text += std::format("F {} {} {} {}\n", since(frame.localUs, *local), offset, frame.stepUs,
-                        frame.bodyDelayUs);
+    }
+    text += std::format("F {} {} {} {}\n", since(frame.localUs, *local), offset - firstOffset,
+                        frame.stepUs, frame.bodyDelayUs);
   }
   arrive(UINT64_MAX);
   return text;
@@ -304,18 +322,13 @@ int RunCaseMain(const std::vector<std::string> &args) {
   // (the frame file's first line), our moments against the host's clock.
   auto zero = heard.startUs;
   if (wallFromMs != 0 && !frames.empty()) {
-    const auto &begin = frames.front();
-    const auto clock = std::ranges::find(frames, runs::Entry::Kind::Frame, &runs::Entry::kind);
-    if (clock == frames.end()) {
-      std::cerr << "tandem-peer: " << framesFile << ": no frame in it\n";
+    const auto begun = HostAtWall(frames, wallFromMs);
+    if (!begun) {
+      std::cerr << "tandem-peer: " << framesFile << ": no frame in it knew the host's clock\n";
       return 1;
     }
-    const auto hostOf = [&](std::uint64_t wallMs) {
-      return begin.frame.momentUs + (wallMs - begin.wallMs) * 1'000 +
-             (clock->frame.hostUs - clock->frame.momentUs);
-    };
-    zero = std::max(zero, hostOf(wallFromMs));
-    options.toUs = wallToMs != 0 ? hostOf(wallToMs) : UINT64_MAX;
+    zero = std::max(zero, *begun);
+    options.toUs = wallToMs != 0 ? HostAtWall(frames, wallToMs).value_or(UINT64_MAX) : UINT64_MAX;
   }
   options.fromUs = zero;
   if (from >= 0)

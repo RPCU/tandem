@@ -125,10 +125,17 @@ TEST_CASE("a recorded run as cases: its own frames, and only those it was drawn 
   const auto moment = ReadBack(text);
   const auto drawn = ride::Replay(moment.cuts.front());
   CHECK(drawn.size() == 40);
+  // Each state came 5 ms before the frame of its number.
+  std::uint64_t came = 0;
+  for (const auto &event : moment.cuts.front().events) {
+    if (event.frame)
+      CHECK(event.hostUs == came + 5'000);
+    came = event.hostUs;
+  }
   for (const auto &frame : drawn) {
     CHECK(frame.event->bodyUs == 66'000);
     CHECK(frame.event->stepS == doctest::Approx(0.033f));
-    CHECK(frame.event->hostUs - frame.event->localUs == kHost - kLocal);
+    CHECK(frame.event->hostUs == frame.event->localUs); // one clock, as nothing moved it
   }
   // Drawn where it was, less than a tenth of a second ago.
   const auto &last = drawn.back();
@@ -137,4 +144,19 @@ TEST_CASE("a recorded run as cases: its own frames, and only those it was drawn 
   // Nothing of it in another minute.
   CHECK(sim::CaseOf(car, entries, {.what = "", .fromUs = kHost * 2}, error).empty());
   CHECK(!error.empty());
+}
+
+TEST_CASE(
+    "a recorded run as cases: its time by the wall clock, from frames before the clocks met") {
+  runs::Writer writer(1'000);
+  writer.Begin(50'000, 5'000'000, "guest");
+  std::string error;
+  CHECK(!sim::HostAtWall(runs::Read(runs::Writer(writer).Take(), error), 50'000));
+  // As a game that joins records it: 0 for a host not heard yet.
+  writer.Add(runs::Frame{.number = 1, .momentUs = 5'010'000, .hostUs = 0});
+  writer.Add(runs::Frame{.number = 2, .momentUs = 5'043'000, .hostUs = 900'000'043'000});
+  const auto entries = runs::Read(writer.Take(), error);
+  CHECK(sim::HostAtWall(entries, 50'000) == 900'000'000'000);
+  CHECK(sim::HostAtWall(entries, 52'000) == 900'002'000'000);
+  CHECK(sim::HostAtWall(entries, 49'000) == 899'999'000'000);
 }

@@ -11,6 +11,7 @@
 #include "tandem/trace.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -46,6 +47,10 @@ struct CaseOptions {
   // many a second, even.
   double fps{60.0};
 };
+// The host's clock at a time of the wall clock, by a run's frame file (its
+// first line); none when no frame of it knew the host's.
+std::optional<std::uint64_t> HostAtWall(const std::vector<runs::Entry> &entries,
+                                        std::uint64_t wallMs);
 // "" and `error` when there is nothing of it then.
 std::string CaseOf(const Moved &thing, const std::vector<runs::Entry> &frames,
                    const CaseOptions &options, std::string &error);

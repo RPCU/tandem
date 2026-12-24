@@ -1,8 +1,9 @@
 #pragma once
 
-// A replayed walker or NPC (ride_replay.hpp, ReplayBody) judged as another
-// player sees it: how its drawn speed changes from frame to frame, never
-// faster than it goes, how far in the past and off its own path it is.
+// A replayed walker, NPC or street car (ride_replay.hpp, ReplayBody,
+// ReplayStreet) judged as another player sees it, from a second after its
+// first frame (its stream's timing is learnt meanwhile): how its drawn speed changes from frame to
+// frame, never faster than it goes, how far in the past and off its own path it is.
 
 #include "ride_replay.hpp"
 
@@ -24,7 +25,15 @@ struct Walked {
   double worstLagMs{};
 };
 
-inline Walked JudgeWalk(const Cut &cut) {
+struct Step { // one frame of it
+  const Event *event{};
+  proto::Vec3 position;
+  std::uint64_t delayUs{};
+  bool valid{}, extrapolated{};
+};
+
+inline Walked JudgeSteps(const Cut &cut, const std::vector<Step> &frames) {
+  constexpr std::uint64_t kSettledUs = 1'000'000;
   const auto apart = [](const proto::Vec3 &a, const proto::Vec3 &b) {
     return std::hypot(a.x - b.x, a.y - b.y, a.z - b.z);
   };
@@ -45,15 +54,16 @@ inline Walked JudgeWalk(const Cut &cut) {
       walked.fastestTold = std::max(walked.fastestTold, way / std::max(seconds, 0.02f));
   }
   walked.jumps = static_cast<int>(jumps.size());
-  const auto frames = ReplayBody(cut);
   std::optional<proto::Vec3> before;
   double sum = 0;
   int changes = 0;
   for (std::size_t n = 0; n < frames.size(); ++n) {
     const auto &frame = frames[n];
     CAPTURE(static_cast<double>(frame.event->hostUs - kStartUs) / 1e6);
-    REQUIRE(frame.view.valid);
+    REQUIRE(frame.valid);
     ++walked.frames;
+    if (frame.event->hostUs < frames.front().event->hostUs + kSettledUs)
+      continue;
     walked.worstLagMs = std::max(walked.worstLagMs, static_cast<double>(frame.delayUs) / 1e3);
     const auto moment = frame.event->hostUs - frame.delayUs;
     const bool jumped = std::ranges::any_of(
@@ -66,28 +76,43 @@ inline Walked JudgeWalk(const Cut &cut) {
       const proto::Vec3 at{a.position.x + (b.position.x - a.position.x) * t,
                            a.position.y + (b.position.y - a.position.y) * t,
                            a.position.z + (b.position.z - a.position.z) * t};
-      walked.worstOff = std::max(walked.worstOff, apart(at, frame.view.position));
+      walked.worstOff = std::max(walked.worstOff, apart(at, frame.position));
     }
     if (n == 0 || jumped || frame.event->hostUs <= frames[n - 1].event->hostUs) {
       before.reset();
       continue;
     }
     const float dt = static_cast<float>(frame.event->hostUs - frames[n - 1].event->hostUs) / 1e6f;
-    const auto &from = frames[n - 1].view.position;
-    const proto::Vec3 speed{(frame.view.position.x - from.x) / dt,
-                            (frame.view.position.y - from.y) / dt,
-                            (frame.view.position.z - from.z) / dt};
+    const auto &from = frames[n - 1].position;
+    const proto::Vec3 speed{(frame.position.x - from.x) / dt, (frame.position.y - from.y) / dt,
+                            (frame.position.z - from.z) / dt};
     walked.fastest = std::max(walked.fastest, std::hypot(speed.x, speed.y, speed.z));
     if (before) {
       const float change = apart(speed, *before);
       sum += change * change;
       ++changes;
-      if (!frame.view.extrapolated && !frames[n - 1].view.extrapolated)
+      if (!frame.extrapolated && !frames[n - 1].extrapolated)
         walked.worstChange = std::max(walked.worstChange, change);
     }
     before = speed;
   }
   walked.changeRms = changes ? std::sqrt(sum / changes) : 0.0;
   return walked;
+}
+
+inline Walked JudgeWalk(const Cut &cut) {
+  std::vector<Step> steps;
+  for (const auto &frame : ReplayBody(cut))
+    steps.push_back({frame.event, frame.view.position, frame.delayUs, frame.view.valid,
+                     frame.view.extrapolated});
+  return JudgeSteps(cut, steps);
+}
+
+inline Walked JudgeStreet(const Cut &cut) {
+  std::vector<Step> steps;
+  for (const auto &frame : ReplayStreet(cut))
+    steps.push_back({frame.event, frame.drawn.view.position, frame.drawn.delayUs,
+                     frame.drawn.view.valid, frame.drawn.view.extrapolated});
+  return JudgeSteps(cut, steps);
 }
 } // namespace tandem::ride
