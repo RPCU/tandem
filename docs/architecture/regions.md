@@ -564,7 +564,8 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   its hit shapes a point's size, its own time stopped, its shots and the hits
   on it dropped: with its brain off alone it took steps, and shot at it
   fought (`npc-absent-armed`, 2026-12-24). None is taken out of a fight
-  (`Bury`). While a scene of ours holds it, its time runs
+  (`Bury`). While a scene of ours holds it (until it fights in it:
+  `TandemVisibility.BackToRest`), its time runs
   (`KeepStill`); a story NPC that a quest's scene of ours holds (one that
   holds our V too, or 5 s long: barks are scenes) and that no partner's copy
   stands in for within 3 m (known limit: whatever that copy does there) is

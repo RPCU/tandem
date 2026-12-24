@@ -218,6 +218,39 @@ public class TandemVmTestLedger {
     TandemVmSetInt("a hiding", 0);
   }
 
+  // Its time let run for a scene (a bark is one), it fights: stopped again,
+  // no fallback, and no scene lets it run any more. In combat after that,
+  // though its time is stopped: the fallback.
+  public static func TestOneThatFightsInItsSceneIsStopped() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("a hiding", 1);
+    TandemVmSetInt("fallbacks", 0);
+    let visibility = VmTandemSystem.Register().Visibility();
+    visibility.Start(GetGameInstance());
+    let body = TandemVmTestLedger.Ganger(4294977097ul, 60.0);
+    body.VmStands();
+    TandemVmSet("follows", body);
+    npcs.VmTestDispose(65u, body.GetEntityID());
+    let time = s"frozen:\(EntityID.GetHash(body.GetEntityID()))";
+    TandemVmEqualInt(TandemVmGetInt(time), 1, "put away: its time stopped");
+    TandemVmSet("scenes", new VmScenes());
+    visibility.VmTestAgain(1.0);
+    TandemVmEqualInt(TandemVmGetInt(time), 0, "the scene's: its time runs");
+    TandemVmTestLedger.State(body, gamedataNPCHighLevelState.Combat);
+    npcs.VmTestCheckHeld();
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "it fights in its scene: no fallback");
+    TandemVmAssert(!NPCPuppet.IsInCombat(body), "out of its fight");
+    TandemVmEqualInt(TandemVmGetInt(time), 1, "its time stopped");
+    visibility.VmTestAgain(3.0);
+    TandemVmEqualInt(TandemVmGetInt(time), 1, "and let run for no scene");
+    TandemVmTestLedger.State(body, gamedataNPCHighLevelState.Combat);
+    npcs.VmTestCheckHeld();
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "in combat all the same: said");
+    TandemVmSet("scenes", null);
+    TandemVmSet("follows", null);
+    TandemVmSetInt("a hiding", 0);
+  }
+
   // One held back with its time stopped that a scene of ours takes: its time
   // runs as long as the scene does, and it is unseen still, never lent.
   public static func TestASceneTakesOneHeldBack() -> Void {

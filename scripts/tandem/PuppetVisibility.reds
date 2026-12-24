@@ -46,6 +46,11 @@ public class TandemAbsentBody {
   public let shown: Bool;
   // Since when a scene holds it (0: none does).
   public let since: Float;
+  // Its time let run for a scene: since when and from where; it fought then,
+  // and its time runs for no scene any more (BackToRest).
+  public let ranAt: Float;
+  public let ranFrom: Vector4;
+  public let fought: Bool;
   // Its targeting, sound and ragdoll components we switched off.
   public let parts: array<wref<IComponent>>;
   // Shown again: those, looked at a second later, and tried once more.
@@ -394,9 +399,11 @@ public class TandemVisibility {
   }
 
   private func KeepStill(absent: ref<TandemAbsentBody>, npc: ref<NPCPuppet>) -> Void {
-    if this.InScene(absent.id) {
+    if !absent.fought && this.InScene(absent.id) {
       if TandemVisibility.IsFrozen(npc) {
         TandemVisibility.Thaw(npc);
+        absent.ranAt = this.m_now;
+        absent.ranFrom = npc.GetWorldPosition();
         TandemNative.LogDebug(s"visibility: npc \(EntityID.ToDebugString(absent.id)) out of the way is in a scene of ours: its time runs");
       }
       // (Sideways alone: one that sinks meanwhile is put back up all the same.)
@@ -407,6 +414,46 @@ public class TandemVisibility {
       // (Its slowness ended by itself too, or a hit reaction's took its place.)
       TandemVisibility.Freeze(npc);
     }
+  }
+
+  // One in combat while its time runs for a scene (Npcs.reds CheckCalm): its
+  // behaviour runs on with its brain off, and a ganger's bark is a scene
+  // (calm with its time stopped at 22.88, let run then, in combat at 23.88:
+  // pair-shared-anger-handover, 2026-12-24). Out of its fight again, its
+  // time stopped whatever scene holds it: a fight breaks one off anyway.
+  // False: its time was stopped, or ran for no scene, or it did so before.
+  public static func BackToRest(npc: ref<NPCPuppet>) -> Bool {
+    let visibility = IsDefined(npc) ? TandemVisibility.Get(npc.GetGame()) : null;
+    let absent = IsDefined(visibility) ? visibility.AbsentOf(npc) : null;
+    if !IsDefined(absent) || !absent.frozen || absent.fought || TandemVisibility.IsFrozen(npc) || !visibility.InScene(absent.id) {
+      return false;
+    }
+    absent.fought = true;
+    TandemNative.Log(s"visibility: npc \(EntityID.ToDebugString(absent.id)) out of the way fights while its time runs for a scene (\(TandemVisibility.Doing(npc)), \(Vector4.Distance(npc.GetWorldPosition(), absent.ranFrom)) m from where it stood \(visibility.m_now - absent.ranAt) s before): its time stopped for good");
+    TandemProxies.Pacify(npc);
+    TandemProxies.OutOfFight(npc);
+    TandemVisibility.Freeze(npc);
+    return true;
+  }
+
+  private func AbsentOf(body: ref<GameObject>) -> ref<TandemAbsentBody> {
+    for absent in this.m_absent {
+      if absent.body == body {
+        return absent;
+      }
+    }
+    return null;
+  }
+
+  // Whether one in combat by its state acts too: its time, its arms' state
+  // (gamedataNPCUpperBodyState), its brain and its threats.
+  public static func Doing(npc: ref<ScriptedPuppet>) -> String {
+    let own = npc as NPCPuppet;
+    let states = npc.GetStatesComponent();
+    let ai = npc.GetAIControllerComponent();
+    let tracker = npc.GetTargetTrackerComponent();
+    let upper = IsDefined(states) ? EnumInt(states.GetCurrentUpperBodyState()) : -1;
+    return s"its time \(IsDefined(own) && TandemVisibility.IsFrozen(own) ? "stopped" : "running"), upper body \(upper), brain \(IsDefined(ai) && ai.IsEnabled()), tracker \(IsDefined(tracker) && tracker.IsEnabled())";
   }
 
   // One shown again a second ago: what of it is still switched off, once more;
