@@ -40,6 +40,10 @@ public class TandemAbsentBody {
   public let frozen: Bool;
   // A scene holds it: its time runs, and its scene moves it.
   public let scene: Bool;
+  // A quest's scene of ours plays it now: it is seen until that is over.
+  public let shown: Bool;
+  // Since when a scene holds it (0: none does).
+  public let since: Float;
   // Its targeting, sound and ragdoll components we switched off.
   public let parts: array<wref<IComponent>>;
   // Shown again: those, looked at a second later, and tried once more.
@@ -266,20 +270,89 @@ public class TandemVisibility {
   public func IsAbsent(body: ref<GameObject>) -> Bool {
     for absent in this.m_absent {
       if absent.body == body {
-        return true;
+        return !absent.shown;
       }
     }
     return false;
   }
 
-  // A scene of ours holds it now: its time runs while it does (a quest that
-  // waits for its walk or its line would stand still for good), unseen as
-  // before, and is stopped again after. Never lent for it: any bark is a
-  // scene, and a ganger out of the way was back beside our V within 3 s
+  // A scene of ours holds it now: its time runs while it does, unseen as
+  // before, and is stopped again after (a quest's: PlaysAPart). Never lent
+  // for it: any bark is a scene, and a ganger out of the way was back beside our V within 3 s
   // (npc-absent-armed on round-4, 2026-12-24).
   private func InScene(id: EntityID) -> Bool {
     let scenes = GameInstance.GetSceneSystem(this.m_game).GetScriptInterface();
     return IsDefined(scenes) && scenes.IsEntityInScene(id);
+  }
+
+  // A quest's scene of ours plays it and no copy of a partner's stands in for
+  // it there (one kept out for a death has none; another lives its owner's
+  // life, elsewhere by now): nobody would play that part, so it is seen, awake
+  // and heard until the scene is over. Not for a bark, a scene too: one that
+  // holds our V, or that lasts. Nor in a fight. Not lent to our V for it, its
+  // talk stays as it was. True: seen now.
+  private func PlaysAPart(absent: ref<TandemAbsentBody>, npc: ref<NPCPuppet>, now: Float) -> Bool {
+    if !this.InScene(absent.id) {
+      absent.since = 0.0;
+    } else if absent.since <= 0.0 {
+      absent.since = now;
+    }
+    let plays = absent.since > 0.0 && this.HasAPart(absent, npc, now);
+    if plays && !absent.shown {
+      this.ShowForScene(absent, npc);
+    } else if absent.shown && !plays {
+      TandemNative.Log(s"visibility: npc \(EntityID.ToDebugString(absent.id)): its part is over, out of the way again");
+      absent.at = npc.GetWorldPosition();
+      TandemProxies.Pacify(npc);
+      TandemVisibility.Absent(this.m_game, npc, true, absent.scene);
+    }
+    return plays;
+  }
+
+  private func HasAPart(absent: ref<TandemAbsentBody>, npc: ref<NPCPuppet>, now: Float) -> Bool {
+    if absent.moves || npc.IsDead() || NPCPuppet.IsInCombat(npc) || !TandemLedger.QuestNpc(npc) {
+      return false;
+    }
+    if absent.shown {
+      return true;
+    }
+    let player = GetPlayer(this.m_game);
+    let holdsUs = IsDefined(player) && PlayerPuppet.GetSceneTier(player) >= 2 && this.InScene(player.GetEntityID());
+    return (holdsUs || now - absent.since >= 5.0) && !TandemNpcs.StoodInFor(this.m_game, npc);
+  }
+
+  private func ShowForScene(absent: ref<TandemAbsentBody>, npc: ref<NPCPuppet>) -> Void {
+    TandemNative.Log(s"visibility: npc \(EntityID.ToDebugString(absent.id)) out of the way plays a part in a quest's scene of ours, no copy stands in for it: seen until that is over");
+    TandemVisibility.Absent(this.m_game, npc, false);
+    TandemProxies.Wake(npc);
+    let talks = npc.TandemInteractions();
+    if IsDefined(talks) {
+      talks.Toggle(absent.scene);
+    }
+    let part = new TandemAbsentBody();
+    part.id = absent.id;
+    part.body = npc;
+    part.at = npc.GetWorldPosition();
+    part.scene = absent.scene;
+    part.frozen = absent.frozen;
+    part.since = absent.since;
+    part.shown = true;
+    ArrayPush(this.m_absent, part);
+  }
+
+  public static func PlaysNow(body: ref<GameObject>) -> Bool {
+    let visibility = TandemVisibility.Get(body.GetGame());
+    return IsDefined(visibility) && visibility.IsPlaying(body);
+  }
+
+  // It is seen for its part only (ShowForScene).
+  private func IsPlaying(body: ref<GameObject>) -> Bool {
+    for absent in this.m_absent {
+      if absent.body == body {
+        return absent.shown;
+      }
+    }
+    return false;
   }
 
   private func KeepStill(absent: ref<TandemAbsentBody>, npc: ref<NPCPuppet>) -> Void {
@@ -288,7 +361,10 @@ public class TandemVisibility {
         TandemVisibility.Thaw(npc);
         TandemNative.LogDebug(s"visibility: npc \(EntityID.ToDebugString(absent.id)) out of the way is in a scene of ours: its time runs");
       }
-      absent.at = npc.GetWorldPosition();
+      // (Sideways alone: one that sinks meanwhile is put back up all the same.)
+      let here = npc.GetWorldPosition();
+      absent.at.X = here.X;
+      absent.at.Y = here.Y;
     } else if !TandemVisibility.IsFrozen(npc) {
       // (Its slowness ended by itself too, or a hit reaction's took its place.)
       TandemVisibility.Freeze(npc);
@@ -307,7 +383,7 @@ public class TandemVisibility {
     ArrayErase(this.m_back, 0);
     ArrayErase(this.m_backAt, 0);
     let npc = GameInstance.FindEntityByID(this.m_game, back.id) as NPCPuppet;
-    if !IsDefined(npc) || back.body != npc || npc.IsDead() || this.IsAbsent(npc) {
+    if !IsDefined(npc) || back.body != npc || npc.IsDead() || this.IsAbsent(npc) || this.IsPlaying(npc) {
       return;
     }
     let off = "";
@@ -471,6 +547,7 @@ public class TandemVisibility {
         was.at = body.GetWorldPosition();
       }
       was.moves = moves;
+      was.shown = false;
       ArrayPush(this.m_absent, was);
     }
   }
@@ -835,9 +912,13 @@ public class TandemVisibility {
     }
     let absent = this.m_absent[this.m_absentNext];
     let body = GameInstance.FindEntityByID(this.m_game, absent.id) as GameObject;
+    let npc = body as NPCPuppet;
+    if IsDefined(npc) && absent.body == body && this.PlaysAPart(absent, npc, now) {
+      this.m_absentNext += 1;
+      return;
+    }
     if IsDefined(body) && absent.body == body {
       TandemElsewhere.HideBody(this.m_game, body, true);
-      let npc = body as NPCPuppet;
       if absent.frozen && IsDefined(npc) {
         this.KeepStill(absent, npc);
       }

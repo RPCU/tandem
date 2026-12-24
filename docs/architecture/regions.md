@@ -530,7 +530,10 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   on it dropped: with its brain off alone it took steps, and shot at it
   fought (`npc-absent-armed`, 2026-12-24). None is taken out of a fight
   (`Bury`). While a scene of ours holds it, its time runs
-  (`KeepStill`). When the copy it made room for goes, ours stays away until
+  (`KeepStill`); a story NPC that a quest's scene of ours holds (one that
+  holds our V too, or 5 s long: barks are scenes) and that no partner's copy
+  stands in for within 3 m is seen for the scene's length, out of a fight
+  (`PlaysAPart`: one kept out for a death has no copy). When the copy it made room for goes, ours stays away until
   it streams out or the session ends: an empty place meanwhile (#1213 shows
   it again). The
   first is not hidden irreversibly: that call on an armed NPC crashed the
