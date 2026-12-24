@@ -42,6 +42,7 @@ expect_value "$foods_in" != "$foods_before"
 pause 8
 query money_in money
 expect_changed "$money_before" "$money_in" +777
+happened "$(since | grep -cE 'used for good: 1 (carry shard|health food)' || true)" 'things used in the host'"'"'s world'
 # The host goes: home by the join's save, the gains given, then saved.
 mark
 pkill -x tandem-peer

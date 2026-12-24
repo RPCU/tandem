@@ -7,11 +7,13 @@ ini="$dir/red4ext/plugins/tandem/tandem.ini"
 old=$(remote "sed -n 's/^relay *= *//p' '$ini'" | head -1)
 cmd coop leave
 expect 'coop: left the session' 10
+mark
 cmd coop set relay "$RELAY"
 expect "setting: relay = $RELAY" 10
 mark
 cmd coop host
 expect 'session: starting as host on UDP 27450' 10
+happened "$(since | grep -c 'session: starting as host on UDP 27450' || true)" 'session hosted through a relay'
 expect 'coop notice: Co-op join code: [0-9A-Z-]+, copied: .*\[Session-CodeCopied\]' 30
 code=$(since | sed -n 's/.*coop notice: Co-op join code: \([0-9A-Z-]*\), copied: .*\[Session-CodeCopied\].*/\1/p' | tail -1)
 [[ -n $code ]] || fail "no join code in the notice"
