@@ -236,6 +236,11 @@ build slots) and copies the DLL, `.pdb` and `tandem-peer` back; then
   a journal entry the journal still held, every host crashed 40 s in
   (2026-12-20; research `re.md` §13.406; `tools/scripts-wrefnull.py`, run
   by `scripts:check` on the compiled code).
+- **Keep the answer of a function that returns a `ref` from a `wref`**
+  (`let slots = TandemPartyHud.CarSlots(…);`): called as a plain statement,
+  the VM writes the dropped answer to address 8 and the game is gone
+  (research `re.md` §13.481; `tools/scripts-droppedref.py`, run by
+  `scripts:check`).
 - **Keep `TandemSystem.RunCommand` from growing**: a test command goes in
   its domain's command file (`RideCommands.reds`, `WorldCommands.reds`,
   `PartyCommands.reds`…, out of `System.reds`, which every scenario

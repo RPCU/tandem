@@ -1052,3 +1052,16 @@ HFHF`, 4 bytes a sample, i16 height first, at the buffer's end), rows
   every lane. Straight for 330 m or more within 1 m, lanes joined: 940; two
   read clear of the world's collision for 320 m: (-918.99, 1907.55, 62.48)
   yaw -90, (-247.64, 267.90, 28.60) yaw -125. [2.51-offline]
+
+### 13.481 A dropped answer made from a wref is written to address 8 (2026-12-24: the 2.51 exe's script VM run outside the game, scripts compiled by redscript 0.5.32)
+
+- A function declared to return a `ref` that gives a `wref` (a field, an empty
+  one too, or a cast of one) compiles to WeakRefToRef (opcode 99,
+  `0x1404084d0`) under its Return. Called as a plain statement, its answer has
+  no destination, and the opcode reads and writes the old value at
+  `0x14040854f` through a null pointer (+8). Kept in a local, or a real `ref`
+  dropped: fine. [2.51-offline, not seen in the game]
+- 185 functions of the bundle do this (the game's, the mods', ours); no script
+  of ours dropped the answer of one on 2026-12-24 (rc-041f, rc-041g), one test
+  did, five times. redscript-vm lets it pass. `tools/scripts-droppedref.py`
+  refuses it.

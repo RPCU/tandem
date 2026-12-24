@@ -35,15 +35,15 @@ public class TandemVmTestPartyHud {
     let entry = new TandemPartyEntry();
     let car = new VmSlottedCar();
     TandemVmPlace(car, EntityID.FromHash(9400ul), new Vector4(5.0, 5.0, 0.0, 1.0), 0.0);
-    TandemPartyHud.CarSlots(entry, car, 10.0);
-    TandemPartyHud.CarSlots(entry, car, 10.02);
-    TandemPartyHud.CarSlots(entry, car, 10.5);
+    let slots1 = TandemPartyHud.CarSlots(entry, car, 10.0);
+    let slots2 = TandemPartyHud.CarSlots(entry, car, 10.02);
+    let slots3 = TandemPartyHud.CarSlots(entry, car, 10.5);
     TandemVmEqualInt(TandemVmGetInt("carWalks"), 1, "one walk while it sits there");
-    TandemPartyHud.CarSlots(entry, car, 11.1);
+    let slots4 = TandemPartyHud.CarSlots(entry, car, 11.1);
     TandemVmEqualInt(TandemVmGetInt("carWalks"), 2, "none found: again a second later");
     let other = new VmSlottedCar();
     TandemVmPlace(other, EntityID.FromHash(9401ul), new Vector4(9.0, 5.0, 0.0, 1.0), 0.0);
-    TandemPartyHud.CarSlots(entry, other, 11.2);
+    let slots5 = TandemPartyHud.CarSlots(entry, other, 11.2);
     TandemVmEqualInt(TandemVmGetInt("carWalks"), 3, "another car: at once");
   }
 
