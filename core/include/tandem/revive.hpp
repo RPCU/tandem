@@ -337,14 +337,32 @@ bool SendVitals(bool sent, std::int32_t life, std::int32_t flags, std::int32_t s
                 std::int32_t sentFlags);
 // A partner's life changed: 0 no notice, 1 down, 2 out, 3 up.
 std::int32_t LifeNotice(std::int32_t was, std::int32_t life);
+// The newest pose heard of a partner, for its downed puppet.
+struct PoseSeen {
+  bool stream{}; // the pose stream is on here
+  bool heard{};  // a pose of theirs came
+  float age{};   // how long ago the newest, seconds
+  float every{}; // how far apart they come, seconds (a far partner's: less often)
+  float hips{};  // the newest one's hips, 1 standing (pose::PoseTrack::NewestHips)
+};
 // A downed (4) or out (1) puppet's outline.
 std::int32_t Outline(std::int32_t life);
 // A downed or out partner's puppet on foot, when no pose shows its owner's
-// death state here (`posesShown` false: the pose stream off): the workspot
-// it lies in instead (0: none; its poses, or its seat's death animation,
-// show it). `base\workspots\common\ground\
+// death state here: the workspot it lies in instead (0: none; its poses, or
+// its seat's death animation, show it), so that nobody runs past a V in need
+// that stands. The stream off: at once. No pose for `kPoseMissing` (or three
+// of their intervals): after that long down. Poses that come but stay upright:
+// after `kFallFor`, for a V's fall comes in them and its head is low only 2.7
+// to 2.8 s after (measured twice, 2026-12-24). A pose with its hips at or under
+// `kLyingHips` is a downed one, fresh or held: theirs again. `lying`: it lies
+// in ours already, and upright poses do not raise it while they are down.
+// `base\workspots\common\ground\
 // generic__lie_ground_lean_back__knockdown__01.workspot` (generic male and
 // female average sets), its path hashed as the game hashes it.
+inline constexpr float kPoseMissing = 0.5f;
+inline constexpr float kFallFor = 4.f;
+inline constexpr float kLyingHips = 0.5f;
 inline constexpr std::uint64_t kDownedWorkspot = 0xdf2ff8afb6a50a0eull;
-std::uint64_t DownedPose(std::int32_t life, bool posesShown, bool seated);
+std::uint64_t DownedPose(std::int32_t life, bool seated, const PoseSeen &pose, float downFor,
+                         bool lying);
 } // namespace tandem::revive

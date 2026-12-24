@@ -13,7 +13,8 @@ public abstract class TandemPingCommands {
       return;
     }
     let chest = body.GetWorldPosition();
-    chest.Z += 1.3;
+    // (Down: it lies.)
+    chest.Z += TandemNative.RemoteLife(player) == 0 ? 1.3 : 0.4;
     chest.W = 1.0;
     let cameras = GameInstance.GetCameraSystem(game);
     let eye: Transform; // assigned on every path
