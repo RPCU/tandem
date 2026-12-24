@@ -738,6 +738,14 @@ struct TandemPuppetRules : Red::IScriptable {
   static bool Reseats(bool dressed, bool seatChanged) {
     return puppets::Reseats(dressed, seatChanged);
   }
+  static Red::CString ArmsGroup(Red::CString holstered) {
+    return Red::CString(std::string(puppets::ArmsGroup(holstered.c_str())).c_str());
+  }
+  static bool ArmsPart(Red::CString component) { return puppets::ArmsPart(component.c_str()); }
+  // ArmsStep: 0 keep, 1 its own arms hidden, 2 shown again.
+  static std::int32_t ArmsStep(bool hide, bool hidden, float armsCheckAt, float now) {
+    return static_cast<std::int32_t>(puppets::ArmsStep(hide, hidden, armsCheckAt, now));
+  }
   static bool YieldsSeat(bool yielded, bool driverSeat, bool claimed) {
     return puppets::YieldsSeat(yielded, driverSeat, claimed);
   }
@@ -1234,6 +1242,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
   RTTI_METHOD(LookStep);
   RTTI_METHOD(StandsIn);
   RTTI_METHOD(ArmStep);
+  RTTI_METHOD(ArmsGroup);
+  RTTI_METHOD(ArmsPart);
+  RTTI_METHOD(ArmsStep);
   RTTI_METHOD(Reseats);
   RTTI_METHOD(YieldsSeat);
   RTTI_METHOD(SeatStep);
