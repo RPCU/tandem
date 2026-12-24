@@ -139,6 +139,7 @@ theirs=$got
 note "before the meeting: ours $(members "$ours" "$entry" | tr '\n' ';') the partner's $(members "$theirs" "$entry" | tr '\n' ';')"
 [ -n "$(members "$ours" "$entry")" ] || fail "our game runs no NPC of entry $entry from ${apart% / *}: both copies were not shared before the meeting"
 [ -n "$(members "$theirs" "$entry")" ] || fail "the partner runs no NPC of entry $entry from ${apart#* / }: both copies were not shared before the meeting"
+happened "$(members "$theirs" "$entry" | grep -c . || true)" 'people of one entry run by both games as they met'
 # The meeting: the partner beside the entry, 60 to 92 m from our V (linked
 # under 150 m, not inside our region).
 mark

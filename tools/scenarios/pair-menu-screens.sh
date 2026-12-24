@@ -12,20 +12,22 @@ partner_join
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 cmd god on
 pcmd god on
-slowed=''
+slowed='' screens=0
 # screened partner|ours COMMAND: that player's real screen opened by COMMAND
 # (`vendor ...`), and both worlds' speed under it, 4 s in (a ripperdoc's screen
 # sets its stop a second after it opens, the game's own 0.05 comes two seconds
 # after the HUD hides). A slowed world is noted in $slowed, not failed yet: the
 # screens after it are measured too.
 screened() {
-  local who=$1 say=pcmd says=expect_partner here there
-  if [ "$who" = ours ]; then say=cmd says=expect; fi
+  local who=$1 say=pcmd says=expect_partner waits=pawait here there
+  if [ "$who" = ours ]; then say=cmd says=expect waits=await; fi
   shift
   mark
   pmark
   $say "$@"
-  $says "vendor: the shop's screen is up" 15
+  # (Up as the game's own screen says it, not as we ask: none, no verdict.)
+  $waits "vendor: the shop's screen is up" 15 >/dev/null || happened 0 "of $who's $*: no screen came"
+  screens=$((screens + 1))
   pause 4 # settle: what the screen sets late, set (time-based, above)
   cmd time speed
   pcmd time speed
@@ -85,4 +87,5 @@ screened ours vendor own
 screened partner vendor open
 cmd god off
 pcmd god off
+happened "$screens" 'real screens opened while both worlds were measured'
 [ -z "$slowed" ] || fail "a screen slows a world: $slowed"
