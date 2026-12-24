@@ -13,8 +13,9 @@ times a second and a hiccup of 1–2 s passes. `Session::Poll` checks it
 itself (time since the peer's last message or acknowledgement); one that
 speaks and acknowledges nothing for 10 s does not hear us and is dropped
 too. ENet's own timeout, counted from the oldest message lost since the
-last acknowledgement, stays as a backstop at 10 s. So a link back after 4 s
-keeps its player, whatever was lost just before it went. A host that never
+last acknowledgement, stays as a backstop at 10 s. So a link back
+within 4.6 s keeps its player, whatever was lost just before it went (a V
+that stands still says so five times a second). A host that never
 answers a connect is given up after the same 5 s ("could not reach the
 host"). After a stall of our own (`Poll` not called for a while) peers get a moment to be heard before
 they are judged. A goodbye (`Refused`, `Bye`) is delivered before the

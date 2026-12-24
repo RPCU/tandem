@@ -34,13 +34,13 @@ struct Pair {
   std::vector<events::Story> stories;
   std::uint32_t states{};
 
-  Pair(const net::LinkShape &shape, Timing timing = {}) {
+  Pair(const net::LinkShape &shape, Timing timing = {}, std::optional<Timing> guests = {}) {
     std::string error;
     host = Endpoint::Host({"host"}, 0, error, timing);
     REQUIRE_MESSAGE(host, error);
     shaper = net::Shaper::Start(0, "127.0.0.1", host->LocalPort(), shape, error, 77);
     REQUIRE_MESSAGE(shaper, error);
-    Join(timing);
+    Join(guests.value_or(timing));
   }
   void Join(Timing timing) {
     std::string error;
@@ -258,27 +258,42 @@ TEST_CASE("a friend whose link is back within five seconds stays, one that is go
   CHECK(std::chrono::steady_clock::now() - cut < test::Patience(5'200ms));
 }
 
-TEST_CASE("a peer that is heard and does not hear us goes too, on both sides") {
-  Pair pair({.latencyMs = 30, .jitterMs = 10});
-  REQUIRE(pair.Pump(test::Patience(10s), [&] { return pair.Joined(); }));
-  const auto cut = std::chrono::steady_clock::now();
-  pair.shaper->SetBackOutage(true); // what the host says is lost
-  std::chrono::duration<double> guestAfter{}, hostAfter{};
-  while (std::chrono::steady_clock::now() - cut < test::Patience(12s) && hostAfter.count() == 0.) {
-    const auto after = std::chrono::steady_clock::now() - cut;
-    if (!pair.guestEnded)
+TEST_CASE("a guest that is heard and does not hear the host goes, by itself or by the host") {
+  // After how long each side ended it, the way back cut (0: it did not).
+  struct Ends {
+    double guest{}, host{};
+  };
+  const auto play = [](Timing guests) {
+    Pair pair({.latencyMs = 30, .jitterMs = 10}, {}, guests);
+    REQUIRE(pair.Pump(test::Patience(10s), [&] { return pair.Joined(); }));
+    const auto cut = std::chrono::steady_clock::now();
+    pair.shaper->SetBackOutage(true); // what the host says is lost
+    Ends ends;
+    while (std::chrono::steady_clock::now() - cut < test::Patience(12s) && ends.host == 0.) {
       pair.guest->SendLocalState({});
-    else if (guestAfter.count() == 0.)
-      guestAfter = after;
-    pair.host->SendLocalState({});
-    if (pair.host->Players().size() == 1)
-      hostAfter = after;
-    pair.Pump(33ms, [] { return false; });
-  }
-  CHECK(guestAfter.count() > 4.);
-  CHECK(guestAfter.count() < test::Patience(5'300ms).count() / 1000.);
-  CHECK(hostAfter.count() > guestAfter.count());
-  CHECK(hostAfter.count() < test::Patience(10'600ms).count() / 1000.);
+      pair.host->SendLocalState({});
+      pair.Pump(33ms, [] { return false; });
+      const std::chrono::duration<double> after = std::chrono::steady_clock::now() - cut;
+      if (pair.guestEnded && ends.guest == 0.)
+        ends.guest = after.count();
+      if (pair.host->Players().size() == 1)
+        ends.host = after.count();
+    }
+    return ends;
+  };
+  const double slow = test::Slowdown();
+  // It hears nothing for 5 s and leaves; its goodbye gets through.
+  const auto leaves = play({});
+  CHECK(leaves.guest > 4.);
+  CHECK(leaves.guest < 5.4 * slow);
+  CHECK(leaves.host >= leaves.guest);
+  CHECK(leaves.host < 10.6 * slow);
+  // One that stays and speaks on: the host waits for an acknowledgement
+  // twice as long as for a word.
+  const auto stays = play({.timeout = 30'000ms});
+  CHECK(stays.guest == 0.);
+  CHECK(stays.host > 9.);
+  CHECK(stays.host < 10.6 * slow);
 }
 
 // A peer's silence counts from its connection, not from the first try of it.
