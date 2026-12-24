@@ -10,6 +10,7 @@
 #include "observer.hpp"
 #include "perf.hpp"
 #include "recording.hpp"
+#include "regions.hpp"
 #include "ride_record.hpp"
 #include "run_record.hpp"
 #include "runtime.hpp"
@@ -82,6 +83,7 @@ void Runtime::Start(proto::Body body) {
     // on again. Theirs to hold off again where it still is so.
     engine::WantCrowdSpawnersOff(false);
     if (!otherBody) {
+      Regions::Get().Loaded();
       m_worldAnew.store(true);
       log::Info("session: a world loaded inside the session: our scripts are new, told the "
                 "session again");
@@ -668,12 +670,10 @@ bool Runtime::ChangeSetting(const std::string &key, const std::string &value) {
   // tick that sends the rules does not run while the menu pauses the game,
   // instance a 2026-11-28); the tick's later send is the same, a repeat.
   if ((key == "friendly_fire" || key == "enemy_scaling" || key == "enemy_scaling_health" ||
-       key == "level_gap" || key == "stealth_scaling") &&
+       key == "level_gap" || key == "stealth_scaling" || key == "stealth_scaling_detection" ||
+       key == "enemy_damage") &&
       Started() && ChosenRole() == Config::Role::Host) {
-    proto::Rules rules{.flags = config.friendlyFire ? proto::kRuleFriendlyFire : std::uint8_t{0},
-                       .levelGap = config.levelGap};
-    rules = scaling::WithRule(rules, config.enemyScaling, config.enemyScalingHealth);
-    Combat::Get().Send(scaling::WithStealthRule(rules, config.stealthScaling));
+    Combat::Get().Send(RulesOf(config));
     log::Info("setting: the session's rules sent at once ({} changed)", key);
   }
   if (key == "code_salt")
@@ -1119,6 +1119,12 @@ void Runtime::PushRemoteVehicle(const proto::VehicleState &vehicle) {
   if (pushed.frozen)
     log::Info("car of player {}: its driver's game is frozen (state {} said again): it brakes",
               vehicle.player, vehicle.seq);
+}
+
+std::optional<proto::Vec3> Runtime::SaidVehicleVelocity(proto::PlayerId player) {
+  std::unique_lock lock(m_tracksLock);
+  const auto car = m_vehicles.find(player);
+  return car == m_vehicles.end() ? std::nullopt : car->second.SaidVelocity();
 }
 
 sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {

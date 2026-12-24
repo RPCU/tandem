@@ -15,6 +15,7 @@
 #include "perf.hpp"
 #include "runtime.hpp"
 #include "story.hpp"
+#include "trade.hpp"
 
 #include "tandem/files.hpp"
 #include "tandem/hostworld.hpp"
@@ -442,6 +443,11 @@ struct TandemWorldOverlay : Red::IScriptable {
     if (auto *s = SnapshotOf(which))
       s->boosts[stat] = value;
   }
+  // How many of a kind (vrecord::Used) V used for good, counted.
+  static void SnapUsed(std::int32_t which, std::int32_t kind, std::int32_t count) {
+    if (auto *s = SnapshotOf(which); s && count > 0)
+      s->used[kind] = count;
+  }
   static void SnapRecipe(std::int32_t which, Red::TweakDBID recipe) {
     if (auto *s = SnapshotOf(which))
       s->recipes.insert(IdOf(recipe));
@@ -479,6 +485,18 @@ struct TandemWorldOverlay : Red::IScriptable {
   static void SaveStamps(std::uint64_t owed, std::uint64_t took) {
     auto &story = Story::Get();
     story.VStamps() = {.owed = owed, .took = took};
+  }
+  // The trades it says our V agreed to (trade::Packed), told with them; and
+  // those of the record just given, for the next save.
+  static void SaveTrades(Red::DynArray<std::uint64_t> words) {
+    Story::Get().VTradesCarried() =
+        trade::Unpacked(std::vector<std::uint64_t>(words.begin(), words.end()));
+  }
+  static Red::DynArray<std::uint64_t> RecordTrades() {
+    Red::DynArray<std::uint64_t> words;
+    for (const auto word : trade::Packed(Story::Get().VRecord().trades))
+      words.PushBack(word);
+    return words;
   }
   // The stamp of a join's save about to be written (wall-clock
   // milliseconds, past every record's file): the save carries it as owed,
@@ -520,6 +538,8 @@ struct TandemWorldOverlay : Red::IScriptable {
       // A record of its own: nothing carried from one given before.
       story.VLockersCarried().clear();
       hand.record.lockers.clear();
+      // (But the trades of our V a host may still say again: trade::Keeper.)
+      hand.record.trades = story.VTradesCarried();
       log::Info("home: this session's record is {} ({} earlier one(s) wait for their V)", hand.file,
                 vrecord::Waiting(story.VShelf(), hand.file));
     }
@@ -727,9 +747,12 @@ struct TandemWorldOverlay : Red::IScriptable {
   // ---- the items' restore, round by round (vrecord::Restore) ----
   // What is left to set: the record's V now against the V as it stands
   // (snapshot 3, read just before); answers how many steps.
-  static std::int32_t FixTake() {
+  // `first`: a giving's first round (its count of what it may give anew).
+  static std::int32_t FixTake(bool first) {
     auto &story = Story::Get();
-    story.VFix() = vrecord::RestoreFor(story.VHand(), story.VActual());
+    if (first)
+      story.VGiving() = {};
+    story.VFix() = vrecord::RestoreRound(story.VHand(), story.VActual(), story.VGiving());
     return static_cast<std::int32_t>(story.VFix().Size());
   }
   // The development's steps: a name and a number each (XP to add, the
@@ -839,6 +862,22 @@ struct TandemWorldOverlay : Red::IScriptable {
     const auto *e = At(Story::Get().VFix().boosts, index);
     return e ? e->second : 0.0f;
   }
+  // How many of a kind to use for V (0: none).
+  static std::int32_t FixUsed(std::int32_t kind) {
+    const auto &used = Story::Get().VFix().used;
+    const auto it = used.find(kind);
+    return it == used.end() ? 0 : it->second;
+  }
+  // Copies the last round did not give again (vrecord::GiveOnce).
+  static std::int32_t FixAgain() { return Story::Get().VFix().again; }
+  // A food's step from the save's counter: the index of its list, and the
+  // counter after it.
+  static std::int32_t FoodIndex(std::int32_t counter, std::int32_t steps) {
+    return vrecord::EatFood(counter, steps).index;
+  }
+  static std::int32_t FoodCounter(std::int32_t counter, std::int32_t steps) {
+    return vrecord::EatFood(counter, steps).counter;
+  }
   static std::int32_t FixSlotCount() {
     return static_cast<std::int32_t>(Story::Get().VFix().loadout.size());
   }
@@ -889,6 +928,8 @@ void Failed(const std::string &file, const std::string &failed) {
   Degradations::Get().Start("v record unwritten", std::format("{}: {}", file, failed));
 }
 
+} // namespace
+
 // What the writer's thread did since the last call, said as the write used
 // to say it (game thread).
 void ReportVRecordWrites() {
@@ -901,6 +942,7 @@ void ReportVRecordWrites() {
     if (!result.notKept.empty())
       log::Warn("home: {}: its last-good copy not kept ({}): written on", log::Shown(result.path),
                 result.notKept);
+    TradeRecordWritten(result.seq, result.failed.empty());
     if (!result.failed.empty()) {
       Failed(file, result.failed);
       continue;
@@ -922,6 +964,7 @@ void ReportVRecordWrites() {
   }
 }
 
+namespace {
 // The record in hand posted: its number, 0 when not (none in force, no
 // folder: said).
 std::uint64_t PostVRecord() {
@@ -944,6 +987,8 @@ std::uint64_t PostVRecord() {
   const auto seq = g_writer->Post(dir / story.VRecordFile(), std::move(text));
   if (seq)
     g_posted = {.seq = seq, .file = story.VRecordFile(), .record = story.VRecord()};
+  if (seq)
+    TradeRecordPosted(seq);
   return seq;
 }
 } // namespace
@@ -1040,11 +1085,14 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(SnapPoints);
   RTTI_METHOD(SnapVehicle);
   RTTI_METHOD(SnapBoost);
+  RTTI_METHOD(SnapUsed);
   RTTI_METHOD(SnapRecipe);
   RTTI_METHOD(SnapSlot);
   RTTI_METHOD(SnapPerk);
   RTTI_METHOD(SnapAttribute);
   RTTI_METHOD(SaveStamps);
+  RTTI_METHOD(SaveTrades);
+  RTTI_METHOD(RecordTrades);
   RTTI_METHOD(JoinStamp);
   RTTI_METHOD(JoinStampDrop);
   RTTI_METHOD(RecordContinues);
@@ -1100,6 +1148,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemWorldOverlay, "TandemWorldOverlay", {
   RTTI_METHOD(FixBoostCount);
   RTTI_METHOD(FixBoostStat);
   RTTI_METHOD(FixBoostValue);
+  RTTI_METHOD(FixUsed);
+  RTTI_METHOD(FixAgain);
+  RTTI_METHOD(FoodIndex);
+  RTTI_METHOD(FoodCounter);
   RTTI_METHOD(FixSlotCount);
   RTTI_METHOD(FixSlotName);
   RTTI_METHOD(FixSlotRecord);

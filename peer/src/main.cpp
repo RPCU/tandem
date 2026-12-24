@@ -261,6 +261,7 @@ struct Options {
   // per extra player; join: stand beside one of the host's NPCs.
   std::optional<bool> enemyScaling;
   float enemyScalingHealth{tandem::scaling::kHealthPerPlayer};
+  std::optional<float> enemyDamage;
   bool nearNpc{};
   int throwSeconds{0};                               // our V throws a grenade this often (0: never)
   std::string throwItem{"Items.GrenadeFragRegular"}; // --throw: what
@@ -911,6 +912,7 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --enemy-scaling X  host: the session's rule, on | off (hostile NPCs tougher for\n"
          "                     each extra player near them)\n"
          "  --enemy-scaling-health F  host: --enemy-scaling's health per extra player (0.6)\n"
+         "  --enemy-damage F   host: what enemies' hits on a V are multiplied by (0.5 to 3)\n"
          "  --near-npc         join: stand 4 m from one of the host's NPCs (the one heard\n"
          "                     first that is still there): it counts us near it\n"
          "  --throw N          every N seconds our V throws a grenade (--throw-item) 10 m\n"
@@ -2036,6 +2038,11 @@ Options Parse(int argc, char **argv) {
       if (!(options.enemyScalingHealth >= 0.f) ||
           options.enemyScalingHealth > tandem::scaling::kMaxHealthPerPlayer)
         Usage("--enemy-scaling-health is 0 to 2.5");
+    } else if (flag == "--enemy-damage") {
+      options.enemyDamage = Number<float>(value);
+      if (!(*options.enemyDamage >= tandem::scaling::kMinDamage) ||
+          *options.enemyDamage > tandem::scaling::kMaxDamage)
+        Usage("--enemy-damage is 0.5 to 3");
     } else if (flag == "--throw")
       options.throwSeconds = Number<int>(value);
     else if (flag == "--throw-item") {
@@ -4889,11 +4896,7 @@ std::string DescribeCombat(const tandem::proto::Message &message) {
     return std::format("player {}'s throw {} ends ({})", e->player, e->id,
                        static_cast<int>(e->how));
   if (const auto *r = std::get_if<proto::Rules>(&message))
-    return std::format("the session's rules: friendly fire {}, enemy scaling {} (health +{} % "
-                       "per extra player), level gap {}, stealth scaling {}",
-                       (r->flags & proto::kRuleFriendlyFire) ? "on" : "off",
-                       (r->flags & proto::kRuleEnemyScaling) ? "on" : "off", r->enemyHealth,
-                       r->levelGap, (r->flags & proto::kRuleStealthScaling) ? "on" : "off");
+    return "the session's rules: " + tandem::scaling::RulesText(*r);
   if (const auto *s = std::get_if<proto::NpcScale>(&message))
     return std::format("npc {} is scaled for {} players", s->npc, s->players);
   if (const auto *d = std::get_if<proto::Defended>(&message))
@@ -9261,21 +9264,21 @@ int main(int argc, char **argv) {
           tandem::proto::Difficulty{.level = static_cast<std::uint8_t>(*options.difficulty)});
       Log("the session plays at difficulty {}", *options.difficulty);
     }
-    // --friendly-fire, --enemy-scaling: the session's rules, kept by the
+    // --friendly-fire, --enemy-scaling, --enemy-damage: the session's rules, kept by the
     // endpoint for whoever joins.
-    if ((options.friendlyFire || options.enemyScaling) && options.host && !rulesSent &&
-        endpoint->IsJoined()) {
+    if ((options.friendlyFire || options.enemyScaling || options.enemyDamage) && options.host &&
+        !rulesSent && endpoint->IsJoined()) {
       const bool friendly = options.friendlyFire.value_or(false);
       // (The level gap the mock host's endpoint has always used: the plain
       // mean.)
-      const auto rules = tandem::scaling::WithRule(
-          {.flags = friendly ? tandem::proto::kRuleFriendlyFire : std::uint8_t{0}, .levelGap = 0},
-          options.enemyScaling.value_or(false), options.enemyScalingHealth);
+      const auto rules = tandem::scaling::WithEnemyDamage(
+          tandem::scaling::WithRule(
+              {.flags = friendly ? tandem::proto::kRuleFriendlyFire : std::uint8_t{0},
+               .levelGap = 0},
+              options.enemyScaling.value_or(false), options.enemyScalingHealth),
+          options.enemyDamage.value_or(1.f));
       rulesSent = endpoint->SendCombat(rules);
-      Log("the session's rules: friendly fire {}, enemy scaling {} (health +{} % per extra "
-          "player), level gap {}, stealth scaling off",
-          friendly ? "on" : "off", options.enemyScaling.value_or(false) ? "on" : "off",
-          rules.enemyHealth, rules.levelGap);
+      Log("the session's rules: {}", tandem::scaling::RulesText(rules));
     }
     // --throw: a grenade 10 m ahead of our V (+Y), exploding 2 s later.
     // --throw-kind knife, axe: thrown straight, stuck 10 m ahead half a
@@ -9426,13 +9429,17 @@ int main(int argc, char **argv) {
     // --area-hit: our "grenade" on every other V, for their game to apply.
     if (options.areaHitSeconds && endpoint->IsJoined() && now >= nextAreaHit) {
       nextAreaHit = now + std::chrono::seconds(options.areaHitSeconds);
-      for (const auto &[id, info] : endpoint->Players())
-        if (id != endpoint->You() &&
-            endpoint->SendCombat(tandem::proto::AreaHit{.player = id,
+      for (const auto &[id, info] : endpoint->Players()) {
+        if (id == endpoint->You())
+          continue;
+        if (endpoint->SendCombat(tandem::proto::AreaHit{.player = id,
                                                         .physical = 20.f,
                                                         .attackType = 3, // Explosion
                                                         .direction = {0.f, 0.f, -1.f}}))
           Log("our grenade hit player {} for 20 physical", id);
+        else // (combat-friendly-fire-off: thrown, and kept here.)
+          Log("our grenade at player {} not sent: the session's rules keep it", id);
+      }
     }
     // --strike-you: our V's melee strike (--strike's kind: an arm's) on every
     // other V, for their game to run on its V (friendly fire on).
@@ -9654,7 +9661,9 @@ int main(int argc, char **argv) {
                  .npc = shooter,
                  .physical = physical,
                  .attackType = attackType,
-                 .flags = options.hitYouMelee && !area ? tandem::proto::kHitMelee : std::uint8_t{0},
+                 .flags = static_cast<std::uint8_t>(
+                     tandem::proto::kHitByEnemy |
+                     (options.hitYouMelee && !area ? tandem::proto::kHitMelee : 0)),
                  .position = them.value_or(Vec3{}),
                  .direction = {0.f, area ? 0.f : 1.f, area ? -1.f : 0.f},
                  .attack =

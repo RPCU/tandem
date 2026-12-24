@@ -54,7 +54,7 @@ struct Header {
   // The endpoint's Identity (its mods' names left out).
   std::string name;
   proto::Body body{};
-  bool expansion{true}, tellsMods{}, oldHelloLayout{};
+  bool expansion{true}, tellsMods{}, oldHelloLayout{}, settlesTrades{};
   std::uint16_t speaks{proto::kProtocolVersion}; // Identity::protocol
   proto::Install install;
   std::vector<proto::ModEntry> mods;
@@ -157,6 +157,7 @@ private:
   std::vector<std::byte> m_memory, m_update, m_pending;
   std::vector<std::uint64_t> m_readings;     // the endpoint's clock readings this Update
   std::vector<std::uint64_t> m_callReadings; // since the last call (Clock entries)
+  std::vector<Entry> m_callOuts;             // sent since it, written after them
   bool m_callSink{};
   bool m_inUpdate{}, m_updateBusy{}, m_updateHead{}, m_failed{}, m_full{};
   std::uint64_t m_updateBeginUs{}, m_updatePolledUs{}, m_updateTimersUs{};

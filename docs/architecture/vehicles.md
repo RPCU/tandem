@@ -296,7 +296,17 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     a parked car are at rest.
   - **A pause** (no world time passed): nothing is moved; over 8 m off
     afterwards, a teleport. **Slow motion** of our own: the step is the
-    world's time, as the physics' own.
+    world's time, as the physics' own; a partner's car moves by real time,
+    so the engine reads it 1/dilation times as fast, and a move it would
+    read at 100 m/s or more puts the body at rest there (research
+    §13.155): past 20 m/s at 0.2, every frame. The step is lengthened to
+    keep the move at 95 m/s (`moves::MoveSeconds`, in `MoveVehicle`, from
+    where the rigid body is) when only the world's slow step reads it over
+    (over the engine's undilated step, `engine::EngineStep`, it is under);
+    unchanged otherwise: below (the slow-motion ride of 2026-12-23 17:10
+    peaked at 92.9 m/s), and a jump in normal time, put at rest as before.
+    The body is put at its target whatever the step (the transform is
+    written in both branches, research §13.155): only its velocity changes.
   - **A body that does not follow** (asked 5 cm or more and not a fifth of
     the way there a frame later, while more than 0.3 m from its place:
     `moves::kStallGap`; nearer, it follows, a body 0.06 m off was given up
@@ -353,9 +363,12 @@ not teleported, largest error E m in the last 10 to 20 s` (the body
   farther than 0.5 m from its seat (the car's own slot, from whichever slot
   component has it; out of the car's box when no slot reads), it is seated
   again, five times at most in a row (`player N: … m off its seat …: seated
-again`): out and in, except in the car our V rides in, where it is mounted
-  again in place (unseated, the driver's empty seat put our riding V at the
-  copy's wheel and our game drove it away). In place mostly changes nothing:
+again`): out and in. The driver of the car our V rides in too: its empty
+  seat put our riding V at the copy's wheel once (2026-11-22), the game's
+  own switch, which `PassengerSlides` refuses in a car a player drove; only
+  a driver not noted there (`NoteDriver`) is mounted again in place. While it
+  is out, the car stays its driver's (`WheelOf`): followed by their word, its
+  wheel given to no other puppet. In place mostly changes nothing:
   4 drivers of 7 stayed 0.5 to 13 m off until they got out, 6 passengers of 6
   put out and in sat right (logs of 2026-12-20 to 23; until then every
   driver was mounted in place). The cause: a copy just spawned reads at the
@@ -369,9 +382,8 @@ again`): out and in, except in the car our V rides in, where it is mounted
   back as from the seat (`OutToWait`, `LeaveSeat`): it stood frozen on foot. Putting a
   driver out and in is this game's alone: only our own V's seat is ever sent
   (`SendSeat`), so no other game hears of it, and a V of ours beside it does
-  not slide to the wheel meanwhile (`NoteDriver`, below). **Limit:** in the
-  car our own V rides in the driver is still mounted in place, and may stay
-  beside its seat for that ride. Scenario `seat-new-copy` (not yet run).
+  not slide to the wheel meanwhile (`NoteDriver`, below). Scenarios (not yet run):
+  `seat-new-copy`, and `ride-reseat`, the driver of our ride put out and in.
   **Seated from afar** (`HideLate`): a player respawning into a partner's
   car, or taking a scene ride's seat, from more than 25 m away gets a loading
   screen; its game says no pose meanwhile, and the last one, standing, stuck

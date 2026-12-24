@@ -124,6 +124,10 @@ public class TandemNpcProxy {
   public let deathOwed: Bool;
   public let deathKiller: Uint32;
   public let deathPool: Bool;
+  // A body of before our own load (NoteRetold): what it carried is not given
+  // twice (TandemLoot.Emptied); its knock-out's was taken off it already.
+  public let retold: Bool;
+  public let emptied: Bool;
   // Its cuts put on again once its ragdoll was laid with more bodies than
   // its owner's (TandemOutcomes.Recut).
   public let recut: Bool;
@@ -3213,12 +3217,24 @@ public class TandemNpcs {
     }
   }
 
+  // A body of before our own save's load, shown again to our new world
+  // (flags 128, events::HostNpcGone::retold): it lies there emptied.
+  private func NoteRetold(event: TandemNpcEvent) -> Void {
+    let proxy = this.FindProxy(event.npc);
+    if (event.flags & 128) != 0 && IsDefined(proxy) {
+      proxy.retold = true;
+      TandemNative.Log(s"npcs: proxy \(event.npc) lay \(event.reason == 1 ? "dead" : "knocked out") before our load: shown again");
+    }
+  }
+
   // Gone: died (reason 1), knocked out (3), or no longer shared.
   private func FollowGone(event: TandemNpcEvent) -> Void {
     if event.reason == 1 {
+      this.NoteRetold(event);
       // flags bit 0, kGoneNoPool: its owner's spreads no blood pool.
       this.Die(event.npc, event.player, (event.flags & 1) == 0);
     } else if event.reason == 3 {
+      this.NoteRetold(event);
       this.KnockOut(event.npc, event.player);
     } else {
       this.Remove(event.npc);
@@ -3335,6 +3351,11 @@ public class TandemNpcs {
       return false;
     }
     if !proxy.dead {
+      // (Once: what its knock-out rolls. Killed where it lies, DieHere's.)
+      if proxy.retold && !proxy.emptied && (proxy.layTries > 0 || ScriptedPuppet.IsUnconscious(npc)) {
+        proxy.emptied = true;
+        TandemLoot.Emptied(this.m_game, proxy.id);
+      }
       this.LayDown(proxy, npc, now);
       return true;
     }
@@ -4297,7 +4318,12 @@ public class TandemNpcs {
     if proxy.rewarded && IsDefined(paid) {
       paid.SetBountyAwarded(true);
     }
-    body.Kill(ours ? GetPlayer(this.m_game) : null, false, false);
+    if proxy.retold {
+      // (Nothing in its hands to drop beside it, and no death played below: it
+      // fell before our load.)
+      GameInstance.GetTransactionSystem(this.m_game).RemoveAllItems(body);
+    }
+    body.Kill(ours ? GetPlayer(this.m_game) : null, proxy.retold, false);
     // Its owner's cut waiting for this death, in the frame of its Kill as
     // on its owner's game (TandemOutcomes.ShowWounds).
     let outcomes = TandemOutcomes.Of(this.m_game);
@@ -4311,7 +4337,11 @@ public class TandemNpcs {
       reactions.Died(npc);
     }
     // Its loot is ours to roll, as any corpse's (Loot.reds).
-    TandemLoot.Corpse(this.m_game, proxy.id);
+    if proxy.retold {
+      TandemLoot.Emptied(this.m_game, proxy.id);
+    } else {
+      TandemLoot.Corpse(this.m_game, proxy.id);
+    }
   }
 
   // (test) The nearest live proxy to a point that V may hit (the game
@@ -4866,7 +4896,7 @@ public class TandemNpcs {
       // as their proxy shows it (flag 8: blind).
       this.ForgetKnown(npc);
       this.m_anims.Forget(npc);
-      TandemRegions.Give(npc, to, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 8, 0u, 0, 0, none, noTimes, noStacks);
+      TandemRegions.Give(npc, to, 0.0, 0.0, 0.0, 0.0, -1.0, -1.0, 8, 0u, 0, 0, 0, none, noTimes, noStacks);
       TandemNative.Log(s"regions: handover out: npc \(npc) to player \(to), no body here (blind)");
       return;
     }
@@ -4910,6 +4940,8 @@ public class TandemNpcs {
     }
     let target = TandemNpcRules.FightTarget(fights, to);
     let hostileTo = TandemNpcRules.HostileMask(hostile);
+    let anger = TandemAnger.Of(this.m_game);
+    let drawnIn = IsDefined(anger) ? anger.HandedOut(id, hostile, this.m_you) : 0;
     // Its status effects that run out (burning, poison, a stun): the ones
     // with time left, as many as a message carries.
     let effects: array<TweakDBID>;
@@ -4947,7 +4979,7 @@ public class TandemNpcs {
     // Its modifiers stay on the body: the count we said is the new owner's
     // until it says its own.
     this.m_scaling.Handed(npc);
-    TandemRegions.Give(npc, to, at.X, at.Y, at.Z, Deg2Rad(body.GetWorldYaw()), health, poise, flags, target, hostileTo, highLevel, effects, remaining, stacks);
+    TandemRegions.Give(npc, to, at.X, at.Y, at.Z, Deg2Rad(body.GetWorldYaw()), health, poise, flags, target, hostileTo, drawnIn, highLevel, effects, remaining, stacks);
     TandemNative.Log(s"regions: handover out: npc \(npc) to player \(to), health \(health), effects \(ArraySize(effects)), target player \(target)");
   }
 
@@ -5042,6 +5074,10 @@ public class TandemNpcs {
     // count differs, and the share of health that came with it is kept.
     this.m_scaling.Handed(npc);
     this.Restore(body, event);
+    let anger = TandemAnger.Of(this.m_game);
+    if IsDefined(anger) && IsDefined(taken) {
+      anger.HandedIn(this.m_now, taken, this.Watched(GetPlayer(this.m_game)), event);
+    }
     this.JoinCrowd(npc, body, known, event);
     TandemRegions.Adopt(npc, true);
     TandemNative.Log(s"regions: handover in: npc \(npc) from player \(event.player) health \(event.health) effects \(event.effects) target player \(event.target)\((event.flags & 16) != 0 ? " (inherited)" : "")");
