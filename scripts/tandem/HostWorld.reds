@@ -569,6 +569,67 @@ public class TandemHostWorld {
     TandemNative.Log(s"world: \(TandemWorldOverlay.StateReport()); keys \(this.m_key) asked, \(TandemWorldOverlay.KeysResolved()) resolved; the host's word usable \(TandemWorldOverlay.NodesUsable()); \(this.m_nodesSwitched) switched, \(differ) differ from the host's now (\(near) near us, \(missing) not in our world: switchable left \(differ - near - missing)), \(TandemWorldOverlay.OursOnly()) our own story's alone, \(TandemWorldOverlay.TogglesPassed()) let through the freeze");
   }
 
+  // tools/game.sh cmd story world variant REF NAME [show|hide]: one prefab
+  // variant of the catalogue, its state in our world and what the host's
+  // word still asks of it; with a third word, switched here first as our
+  // story would (pair-hostworld-nodes: two test saves stand at one point of
+  // the story, so nothing differs by itself). Not on a guest: its freeze
+  // refuses it, and the overlay would put the host's back.
+  public func Variant(text: String) -> Void {
+    let words = StrSplit(text, " ");
+    if ArraySize(words) < 2 {
+      TandemNative.Log("world: variant: REF NAME [show|hide]");
+      return;
+    }
+    let index = this.VariantOf(words[0], words[1]);
+    if index < 0 {
+      TandemNative.Log(s"world: variant \(words[0]) \(words[1]): none of the catalogue's");
+      return;
+    }
+    if ArraySize(words) > 2 {
+      if this.m_on {
+        TandemNative.Log("world: variant: not switched, we are a guest in the host's world");
+        return;
+      }
+      this.Switch(GameInstance.GetWorldStateSystem(), false, words[0], words[1], Equals(words[2], "show"));
+      TandemNative.Log(s"world: variant \(words[0]) \(words[1]): switched here to \(words[2])");
+      return;
+    }
+    let now = TandemWorldOverlay.StateRead() ? TandemWorldOverlay.VariantNow(index) : -2;
+    TandemNative.Log(s"world: variant \(words[0]) \(words[1]): \(this.StateWord(now)) here, the host's word asks \(this.AskedWord(TandemWorldOverlay.WantVariant(index, now)))");
+  }
+
+  private func VariantOf(ref: String, name: String) -> Int32 {
+    let i = 0;
+    while i < TandemWorldOverlay.VariantCount() {
+      if Equals(TandemWorldOverlay.VariantName(i), name) && Equals(TandemWorldOverlay.PrefabRef(TandemWorldOverlay.VariantPrefab(i)), ref) {
+        return i;
+      }
+      i += 1;
+    }
+    return -1;
+  }
+
+  // As VariantNow says it (-2: our world's state not readable).
+  private func StateWord(now: Int32) -> String {
+    switch now {
+      case 1:
+        return "shown";
+      case 0:
+        return "hidden";
+      case -1:
+        return "never set";
+    }
+    return "not readable";
+  }
+
+  private func AskedWord(want: Int32) -> String {
+    if want < 0 {
+      return "nothing";
+    }
+    return want == 1 ? "it shown" : "it hidden";
+  }
+
   // tools/game.sh cmd world fact NAME: one fact's value now.
   public func ReportFact(name: String) -> Void {
     TandemNative.Log(s"world: fact \(name) = \(GameInstance.GetQuestsSystem(this.m_game).GetFact(StringToName(name)))");

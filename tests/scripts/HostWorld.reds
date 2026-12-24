@@ -289,6 +289,27 @@ public func VmTestStart() -> Void {
 }
 
 public class TandemVmTestHostWorld {
+  // `story world variant`: one variant's state said, switched as our story
+  // would on the host, never on a guest under the overlay nor by a name the
+  // catalogue does not have.
+  public static func TestOneVariantStaged() -> Void {
+    let world = new TandemHostWorld();
+    world.VmTestStart();
+    world.Variant("#vm_prefab vm_var");
+    TandemVmEqualStr(TandemVmGetStr("switched"), "", "asked, not switched");
+    TandemVmAssert(StrContains(TandemVmGetStr("log"), "#vm_prefab vm_var: shown here"), "its state said: " + TandemVmGetStr("log"));
+    world.Variant("#vm_prefab other hide");
+    TandemVmEqualStr(TandemVmGetStr("switched"), "", "none of the catalogue's");
+    world.Variant("#vm_prefab vm_var hide");
+    TandemVmEqualStr(TandemVmGetStr("switched"), "#vm_prefab vm_var false pass:0; ", "switched on the host");
+    TandemVmSetStr("switched", "");
+    TandemVmSetInt("hwOverlay", 1);
+    world.Tick(10.0, false, true, true);
+    TandemVmSetStr("switched", "");
+    world.Variant("#vm_prefab vm_var show");
+    TandemVmEqualStr(TandemVmGetStr("switched"), "", "not on a guest");
+  }
+
   // The host reads the catalogue's facts from its world and says them.
   public static func TestHostReadsAndSays() -> Void {
     let quests = GameInstance.GetQuestsSystem(GetGameInstance());
