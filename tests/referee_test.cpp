@@ -3174,7 +3174,7 @@ TEST_CASE("referee: two members of one community entry at one post are one perso
     guest.Received(1, proto::NpcSpawn{.npc = npc, .record = 1, .position = {x, 0.f, 0.f}}, atUs);
     guest.Received(1, proto::NpcPlaced{.npc = npc, .entity = entity}, atUs);
   };
-  constexpr std::uint64_t kEntry = 0xE000;
+  constexpr std::uint64_t kEntry = 0xE0000;
   placed(5, kEntry, 0.f, kSecond);
   placed(6, kEntry + 1, 1.9f, kSecond);
   guest.Tick(9 * kSecond);

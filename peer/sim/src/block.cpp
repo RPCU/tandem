@@ -389,6 +389,16 @@ public:
           return Visible(body->second);
     return false;
   }
+  // Its body is asked for and not there: the engine's to bring (Spawn: some
+  // come late, or never).
+  bool Awaits(p::NpcId npc) const {
+    for (const auto &proxy : m_proxies)
+      if (proxy.npc == npc) {
+        const auto body = m_bodies.find(proxy.body);
+        return body == m_bodies.end() || m_now < body->second.attachedAt;
+      }
+    return false;
+  }
   std::size_t DeathsOf(std::uint64_t entry) const {
     return Joined() ? m_endpoint->Deaths().OfEntry(entry).count : 0;
   }
@@ -1142,9 +1152,10 @@ private:
           StoodInFor(*body) == Stands::No)
         continue;
       candidates.push_back(i);
-      ours.push_back({.record = body->record,
-                      .position = body->at,
-                      .entity = taken ? m_known[i].placed : body->entry});
+      ours.push_back(
+          {.record = body->record,
+           .position = body->at,
+           .entity = taken ? m_known[i].placed & ~(regions::kEntryMembers - 1) : body->entry});
     }
     for (std::size_t i = 0; i < due.size(); ++i)
       Log(std::format("{:.1f} twin of npc {} (placed {:x}) looked for among {} of ours", m_now,
@@ -2314,7 +2325,7 @@ private:
           Judge(*game, std::format("alone {:x} {}", passer.body, other->You()),
                 Distance(passer.at, game->At()) < kNear &&
                     Distance(passer.at, other->At()) < kNear &&
-                    (passer.npc == 0 || !other->Shows(passer.npc)),
+                    (passer.npc == 0 || !other->Shows(passer.npc) && !other->Awaits(passer.npc)),
                 std::format("a passer-by (npc {}) on this screen, not on player {}'s", passer.npc,
                             other->You()));
       }

@@ -3398,10 +3398,9 @@ void Referee::Note(const p::Message &message, bool sent) {
           // One person, one place: another member of its entry, alive, at
           // its very post (Tick: samePost).
           const auto named = m_npcs.find(m.npc);
-          constexpr auto kMembers = regions::kEntryMembers;
-          for (auto near = m_placed.lower_bound(m.entity - std::min(m.entity, kMembers - 1));
-               near != m_placed.end() && near->first - std::min(near->first, m.entity) < kMembers;
-               ++near) {
+          const auto first = m.entity / regions::kEntryMembers * regions::kEntryMembers;
+          for (auto near = m_placed.lower_bound(first);
+               near != m_placed.end() && regions::OfEntry(near->first, first); ++near) {
             const auto other = m_npcs.find(near->second);
             if (near->first != m.entity && near->second != m.npc && named != m_npcs.end() &&
                 Shared(near->second) && named->second.live &&

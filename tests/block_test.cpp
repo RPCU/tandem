@@ -65,19 +65,81 @@ TEST_CASE("block: what each fix mended is seen before it, and gone after it") {
                    {.pairsCars = false},
                    "block: car twice"});
 
+  // 2026-12-24, found by the block itself. A post 92 m from the host's V,
+  // inside its region and past its people: a guest beside it held its own back.
+  cases.push_back(
+      {"past the host's people",
+       {.seconds = 16., .plan = {}, .starts = {{-92.f, -7.f, 0.f}, kAtCorner}, .drops = false},
+       {.standIns = false},
+       "block: missing"});
+  // One of the corner's three killed there: the ledger kept a living one out.
+  cases.push_back({"one of three killed",
+                   {.seconds = 22.,
+                    .plan = {{6., 0, What::Kill, {}}},
+                    .starts = {kAtCorner, kBeside},
+                    .drops = false},
+                   {.corpseCounts = false},
+                   "block: too few"});
+  // A parked car nobody may remove streams in where the partner's copy stands.
+  cases.push_back({"a parked car streamed in late",
+                   {.seconds = 22.,
+                    .plan = {{4., 1, What::Walk, kAtCorner}},
+                    .starts = {kBeside, {140.f, -7.f, 0.f}},
+                    .drops = false},
+                   {.lateCar = false},
+                   "block: car twice"});
+  // Two saves: the host has cleared the corner; one of the story's people is
+  // the guest's alone. Neither is shared where the host's world decides.
+  cases.push_back({"a camp the host has cleared",
+                   {.seconds = 30., .starts = {kAtCorner, kBeside}, .differ = 1, .drops = false},
+                   {.theirWorld = false},
+                   "block: cleared"});
+  cases.push_back(
+      {"one of the story's people",
+       {.seconds = 16., .starts = {{-92.f, -7.f, 0.f}, kAtCorner}, .differ = 2, .drops = false},
+       {.theirWorld = false},
+       "block: story"});
+
   std::vector<sim::BlockOptions> runs;
-  for (const auto &one : cases) {
+  for (auto &one : cases) {
+    if (one.options.plan.empty()) // (none: the seed's own)
+      one.options.plan = {{0.5, 1, What::Walk, one.options.starts[1]}};
     runs.push_back(one.options);
     runs.push_back(one.options);
     runs.back().rules = one.before;
   }
   const auto results = sim::RunBlocks(runs);
   for (std::size_t i = 0; i < cases.size(); ++i) {
-    INFO(cases[i].name);
+    INFO(std::string(cases[i].name));
     Say(results[2 * i]);
     CHECK(results[2 * i].Clean());
     CHECK(results[2 * i + 1].Found(cases[i].finds));
   }
+}
+
+TEST_CASE("block: a V that travels to a corner sees each person there once") {
+  // The guest lands beside the host three times: its own copies stream in as
+  // the host's people are shown.
+  const auto run = [](bool swaps) {
+    sim::BlockOptions options{.seconds = 34.,
+                              .plan = {{4., 1, What::Jump, kAway},
+                                       {9., 1, What::Jump, kAtCorner},
+                                       {15., 1, What::Jump, kAway},
+                                       {20., 1, What::Jump, kBeside}},
+                              .starts = {kAtCorner, kBeside},
+                              .drops = false};
+    options.rules.swaps = swaps;
+    return options;
+  };
+  const std::vector<sim::BlockOptions> runs{run(true), run(false)};
+  const auto results = sim::RunBlocks(runs);
+  for (const auto &result : results)
+    Say(result);
+  CHECK(results[0].Clean());
+  MESSAGE("before its eyes, twice: " << results[0].doubledSeen << " s, asked for at once "
+                                     << results[1].doubledSeen << " s");
+  CHECK(results[0].doubledSeen < results[1].doubledSeen);
+  CHECK(results[0].longestDoubledSeen < 1.5);
 }
 
 TEST_CASE("block: the awkward moments leave one body of each on every screen") {
@@ -112,7 +174,11 @@ TEST_CASE("block: the awkward moments leave one body of each on every screen") {
 TEST_CASE("block: a few seeds, two to four games") {
   std::vector<sim::BlockOptions> runs;
   for (std::uint64_t seed = 1; seed <= 6; ++seed)
-    runs.push_back({.games = 2 + seed % 3, .seed = seed, .seconds = 30.});
+    runs.push_back({.games = 2 + seed % 3,
+                    .seed = seed,
+                    .seconds = 30.,
+                    .grace = 6.,
+                    .differ = static_cast<int>(seed % 3)});
   const auto results = sim::RunBlocks(runs);
   for (std::size_t i = 0; i < runs.size(); ++i) {
     INFO("seed " << runs[i].seed << ", " << runs[i].games << " games");

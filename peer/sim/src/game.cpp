@@ -2090,7 +2090,13 @@ int FuzzBlocks(std::size_t players, std::uint64_t first, std::uint64_t seeds, do
                bool quiet) {
   std::vector<BlockOptions> blocks;
   for (std::uint64_t seed = first; seed < first + seeds; ++seed) {
-    BlockOptions block{.games = players, .seed = seed, .seconds = seconds};
+    // (Three games and more settle who names whom between each two of them in
+    // turn: six seconds. One seed in five each: the worlds differ, block.hpp.)
+    BlockOptions block{.games = players,
+                       .seed = seed,
+                       .seconds = seconds,
+                       .grace = 6.,
+                       .differ = seed % 5 < 3 ? static_cast<int>(seed % 5) : 0};
     // One seed in three on a link of the parties'.
     if (seed % 3 == 0)
       block.link = kPartyLinks[seed / 3 % std::size(kPartyLinks)].second;
