@@ -213,7 +213,7 @@ public class TandemComms {
   // A partner's mark on something of our world is heard from there too, over
   // the flat UI sound: the Ping quickhack's own, authored with a distance (50
   // m; every `ui_*` sound has none, wherever it is queued: research
-  // presence.md §13.461). A mark at a place has no entity to sound from.
+  // presence.md §13.464). A mark at a place has no entity to sound from.
   public static func SoundFrom() -> CName {
     return n"quickhack_ping";
   }

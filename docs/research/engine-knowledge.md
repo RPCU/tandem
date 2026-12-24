@@ -330,7 +330,7 @@ found through this table, each number once.
 | 13.452 | A frame's undilated step: `FrameInfo.details->deltaTime` in PreBuckets equals the world's step in normal time, the real time in slow motion (`timeDilation` beside it), 66 ms in a freeze as the world's | `time.md` |
 | 13.453 | A struct temporary given to a native's `script_ref` (`EntityID.ToHash(npc.GetEntityID())`) reads another value: one constant for 39 NPCs in game; a local is read right (AsRef takes the frame's last lvalue address over the temporary's buffer) | `re.md` |
 | 13.454 | A seated puppet's own graph puts its WeaponRight bone 0.42 m off its hand (the slot follows the bone, the item its slot; on foot 0.08 m); V's shadow arms rest on the door in a seat's combat while its own arms aim | `animation.md` |
-| 13.461 | Which sounds have a place (`eventsmetadata.json`, `maxAttenuation`): no `ui_*` a mark uses, the quickhacks' own 50 m | `presence.md` |
+| 13.464 | Which sounds have a place (`eventsmetadata.json`, `maxAttenuation`): no `ui_*` a mark uses, the quickhacks' own 50 m | `presence.md` |
 
 ## Top traps (one line each)
 
