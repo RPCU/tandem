@@ -170,6 +170,7 @@ if ! fresh; then
 fi
 # (Again: the one before us may just have refreshed it.)
 if ! fresh; then
+  rm -f "$base.fresh" # (a copy broken off halfway is not fresh)
   if ! rsync --rsh='ssh -o ConnectTimeout=5' --protect-args -rtR --delete --delete-excluded \
     --exclude=/r6/scripts/tandem/ --exclude=/red4ext/plugins/tandem/ \
     --include=/r6/cache/final.redscripts --include=/r6/cache/final.redscripts.bk \
