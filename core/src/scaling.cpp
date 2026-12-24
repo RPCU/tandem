@@ -53,7 +53,7 @@ Rule HealthStep(const Rule &rule, bool up, bool round) {
   next = std::max(next, 100);
   if (next == now)
     return rule;
-  // x1.0: off, the health it had kept for when it is on again.
+  // x1.0: off, the health it had kept in tandem.ini (a step up starts from x1.1).
   if (next == 100)
     return {.on = false, .health = rule.health};
   return {.on = true, .health = static_cast<float>(next - 100) / 100.f};

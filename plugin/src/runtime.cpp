@@ -589,7 +589,7 @@ Runtime::RelayView Runtime::RelayDetails() const {
 bool Runtime::JoinByCode(std::string_view text) {
   const auto code = net::NormalizeJoinCode(text);
   if (!code) {
-    log::Warn("join by code: {} is not a join code", text);
+    log::Warn("join by code: what was given is not a join code");
     return false;
   }
   if (config.relay.empty()) {

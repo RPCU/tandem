@@ -94,7 +94,7 @@
 //                        ; each other (proto::Rules, every game follows the host's)
 //   enemy_scaling = on   ; host: hostile NPCs are tougher for each extra player near
 //                        ; them (health, poise, armour; tandem/scaling.hpp, Rules)
-//   enemy_scaling_health = 0.6 ; host, advanced (ini only): the health added per
+//   enemy_scaling_health = 0.6 ; host (the menu's Enemy health): the health added per
 //                        ; extra player, 0..2.5 (0.6: x1.6 for two, x2.2 for three)
 //   stealth_scaling = on ; host: the NPCs notice the Vs 20 % faster for each extra
 //                        ; player in the session (tandem/scaling.hpp, Rules)

@@ -185,6 +185,7 @@ PauseMenuBackgroundGameController.OnInitialize 91f5b2bed5ac 2.51
 PauseMenuBackgroundGameController.OnUninitialize feead28f8a05 2.51
 PauseMenuGameController.HandlePressToQuickSaveGame 27243b50cf26 2.51
 PauseMenuGameController.HandlePressToSaveGame f76e210eb45a 2.51
+PauseMenuGameController.OnGlobalRelease 287de1010dd2 2.51
 PauseMenuGameController.OnInitialize c7ce70bd5dce 2.51
 PauseMenuGameController.OnMenuItemActivated 7e9bb13eae73 2.51
 PauseMenuGameController.OnSetMenuEventDispatcher 979d8d680975 2.51

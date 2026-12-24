@@ -247,6 +247,12 @@ convert.
   another program holding it): no such row, the plain notice, and Copy the
   join code shows the code in a popup. Everyone who sees the screen reads
   the code: the panel says where to change it (`Status-CodeSeen`).
+- **Join codes in the log**: a player sends their log with a bug report, so
+  each line keeps only a code's first two characters ("K7…",
+  `net::HideJoinCodes`, applied to every line in `plugin/src/log.hpp`). A
+  script line writes a code as `TandemCoop.InLog` gives it (its dash in
+  place: that is how it is found), and what was typed that is no code not at
+  all. With `test = on` codes stay whole: scenarios join by them.
 - **The Join list's rows**: a host's name and state, its address only when
   it has no name; the latest six (`coopmenu::kRecentShown`), so that the
   copied code, Enter a join code and Back stay on the screen; one that is
@@ -347,7 +353,9 @@ convert.
   (`Status-WhatYouKeep`); a V picked before the answer loads nothing yet.
   No game has it: back on the Join list, the code's popup opens again and
   says so (`Popup-NoGameHasCode`). The pause menu joins, and leaves its own
-  session, only once a game has the code. No answer in 4 s, or a relay that
+  session, only once a game has the code; closed before that word came,
+  `TandemSystem`'s tick goes on with the join (`JoinCode.reds`) and says when
+  no game has the code (`Session-NoGameHasCode`). No answer in 4 s, or a relay that
   takes no more questions: the join goes on as before and says its own
   problem (core's `coopmenu::JoinStep`). Not known before the load: a full
   session, another version.

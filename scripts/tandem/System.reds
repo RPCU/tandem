@@ -937,6 +937,7 @@ public class TandemSystem extends ScriptableSystem {
 
   // Host this game now (port 0: tandem.ini's), out of any session it was in.
   public func CoopHost(port: Int32) -> Bool {
+    this.PendingJoin().Drop();
     this.EndSession(true);
     TandemNative.StartHost(port);
     this.m_copyCode = true;
@@ -949,6 +950,7 @@ public class TandemSystem extends ScriptableSystem {
   // of the session it was in).
   // Once in, our V goes beside the host, no prompt (Travel.reds Arrive).
   public func CoopJoin(address: String) -> Bool {
+    this.PendingJoin().Drop();
     if this.SaveBeforeJoin(1, address) {
       return true;
     }
@@ -975,6 +977,7 @@ public class TandemSystem extends ScriptableSystem {
   // A recent host joined by its host ID through the relay, now, no code
   // (Coop.reds: its Join list says it is joinable). False: no relay.
   public func CoopJoinHost(id: String) -> Bool {
+    this.PendingJoin().Drop();
     if this.SaveBeforeJoin(2, id) {
       return true;
     }
@@ -985,6 +988,31 @@ public class TandemSystem extends ScriptableSystem {
     TandemNative.ChooseArrival();
     this.BeginSession();
     return this.m_inGame;
+  }
+
+  // A join by code the pause menu asked, waiting for the relay's word: gone
+  // on with here once that menu is closed (JoinCode.reds).
+  private let m_pendingJoin: ref<TandemPendingJoin>;
+  public func PendingJoin() -> ref<TandemPendingJoin> {
+    if !IsDefined(this.m_pendingJoin) {
+      this.m_pendingJoin = new TandemPendingJoin();
+    }
+    return this.m_pendingJoin;
+  }
+
+  private func TickPendingJoin() -> Void {
+    let step = this.PendingJoin().Step(this.RealFrameSeconds());
+    if step == 0 {
+      return;
+    }
+    let code = this.PendingJoin().Take();
+    if step == 1 {
+      TandemNative.Log(s"coop: the pause menu closed: joining \(TandemCoop.InLog(code))");
+      this.CoopJoin(code);
+      return;
+    }
+    TandemNative.Log(s"coop: the pause menu closed: no game has the join code \(TandemCoop.InLog(code))");
+    TandemCoop.Notice(this.GetGameInstance(), "Session-NoGameHasCode", StrUpper(code));
   }
 
   // A join from in game with the host's world on: our own world is saved
@@ -1050,6 +1078,7 @@ public class TandemSystem extends ScriptableSystem {
   // The same, with the notice of the way out (the pause menu's Exit, a
   // checkpoint: Saves.reds).
   public func CoopLeaveSaying(notice: String) -> Void {
+    this.PendingJoin().Drop();
     if IsDefined(this.m_saves) {
       this.m_saves.Chosen();
     }
@@ -1724,6 +1753,7 @@ public class TandemSystem extends ScriptableSystem {
       this.HandleCommand();
       // A join waiting for the save of our own world (HostWorld.reds).
       this.JoinSave().Tick(this, this.Now());
+      this.TickPendingJoin();
       // (test) The settle watch solo too (TestReset.reds): a teleport after
       // a coop leave, or the partner's, waited for its line in vain
       // (devices-barrel-record, 2026-11-29); and the solo reset's way out
@@ -1982,6 +2012,7 @@ public class TandemSystem extends ScriptableSystem {
     this.HandleCommand();
     TandemNative.PerfMark(23);
     this.JoinSave().Tick(this, this.Now());
+    this.TickPendingJoin();
     TandemNative.PerfMark(24);
     if this.PilotOn() {
       this.m_pilot.Tick();

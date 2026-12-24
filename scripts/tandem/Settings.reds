@@ -397,7 +397,7 @@ public class TandemSettings {
     return done;
   }
 
-  // Enemy health: x1.0 is enemy_scaling off (its health kept for later), any
+  // Enemy health: x1.0 is enemy_scaling off (its health left as it is in tandem.ini), any
   // other turns it on.
   private static func SetHealth(value: String) -> Bool {
     if Equals(value, "off") {

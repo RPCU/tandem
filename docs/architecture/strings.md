@@ -137,6 +137,7 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | --- | --- | --- | --- |
 | `Menu-Coop` | Co-op | Coop | Coop.reds |
 | `Menu-RecentReachable` | {1} (online) | {1} (en ligne) | Coop.reds |
+| `Session-NoGameHasCode` | No game has the code {1}. Ask your friend for their current one, then pause menu, Co-op, to try again | Aucune partie n'a le code {1}. Demandez à votre ami son code actuel, puis menu pause, Coop, pour réessayer | System.reds |
 | `Session-CodeCopied` | Co-op join code: {1}, copied: paste it to your friends | Code d'invitation coop : {1}, copié : collez-le à vos amis | System.reds |
 | `Menu-Host` | Host a game | Héberger une partie | Coop.reds |
 | `Status-HostingOpen` | Your game is open to friends | Votre partie est ouverte à vos amis | Coop.reds |

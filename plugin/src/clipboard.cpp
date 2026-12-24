@@ -102,6 +102,7 @@ struct Worker {
   void Run() {
     for (;;) {
       std::optional<std::string> text;
+      bool looked{};
       {
         std::lock_guard _(lock);
         if (!put && !look) {
@@ -109,7 +110,7 @@ struct Worker {
           return;
         }
         text = std::exchange(put, std::nullopt);
-        look = false;
+        looked = std::exchange(look, false);
       }
       if (text) {
         const bool done = Put(*text);
@@ -117,6 +118,9 @@ struct Worker {
         if (!put) // (none asked for since)
           copied = done;
       }
+      // Read only when the Join list asked, never because we copied.
+      if (!looked)
+        continue;
       // 0: no right to it, or none to tell: read each time.
       const DWORD now = GetClipboardSequenceNumber();
       if (now != 0 && now == read)
