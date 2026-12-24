@@ -7,7 +7,8 @@ ensure host
 address="$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450
 # A long name, 25 m ahead (the test field faces +Y), out of the nameplate's
 # range: the marker's own label.
-name=Wilhelmina-Wintermute
+# (As long as a session lets a name be: 16 letters.)
+name=Wilhelmina-Winte
 peer join "$address" --mode mirror --offset 0,25,0 --body female --name "$name"
 expect 'joined \(player [0-9]+' 20
 expect 'marker: player [0-9]+ \(.*\) on the puppet, slot .*, registered true' 30
@@ -52,7 +53,7 @@ shot markers-edges-left-list-down
 # The list off: the distance under the icon, on each side.
 cmd coop set party_hud off
 expect 'setting: party_hud = off' 10
-pause 1 # settle: the label with the list gone
+look right-bare -30 4 1
 held right
 look left 30 4 1
 held left
