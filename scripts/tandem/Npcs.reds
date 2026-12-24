@@ -177,6 +177,9 @@ public class TandemNpcProxy {
   // sit, its rig loaded (0: not yet).
   public let seatWaits: Bool;
   public let seatWaitAt: Float;
+  // (...since when its street car has no body here: seatWaitAt starts once
+  // it has one)
+  public let seatNoCarAt: Float;
   public let seatLate: Bool;
   public let seatSatAt: Float;
   // Out of a seat: our controller goes back on at this time.
@@ -4012,6 +4015,7 @@ public class TandemNpcs {
     if proxy.seatLate {
       proxy.seatLate = false;
       proxy.seatWaitAt = now;
+      proxy.seatNoCarAt = now;
     }
   }
 
@@ -4487,6 +4491,7 @@ public class TandemNpcs {
       }
       // (Held on purpose: its wait for its turn starts once it is not.)
       proxy.seatWaitAt = now;
+      proxy.seatNoCarAt = now;
       proxy.seatRetryAt = now + 0.5;
       return true;
     }
@@ -4497,6 +4502,25 @@ public class TandemNpcs {
   // at worst in six games of traffic (405 seated, 2026-12-24).
   public static func SeatLate() -> Float {
     return 20.0;
+  }
+
+  // The same with no body of its car here: nobody sees one without a driver.
+  // The bodies of an area's cars come two a second (traffic.md, Proxy
+  // bodies; 96 at most: 48 s): a car later than that never comes.
+  public static func CarLate() -> Float {
+    return 60.0;
+  }
+
+  // Whether it waited too long for its seat: counted from when its car's body
+  // is here, or, with none, for that (said late 0.8 s after its car came,
+  // pair-crowd-crossings 2026-12-24).
+  private func SeatOverdue(proxy: ref<TandemNpcProxy>, street: Bool, now: Float) -> Bool {
+    if street && !IsDefined(TandemTraffic.Body(this.m_game, this.SeatBody(proxy.seatOwner))) {
+      proxy.seatWaitAt = now;
+      return now - proxy.seatNoCarAt >= TandemNpcs.CarLate();
+    }
+    proxy.seatNoCarAt = now;
+    return now - proxy.seatWaitAt >= TandemNpcs.SeatLate();
   }
 
   // Its seat is said and not taken yet: out of sight meanwhile, where it is.
@@ -4516,10 +4540,14 @@ public class TandemNpcs {
     if !proxy.seatWaits {
       proxy.seatWaits = true;
       proxy.seatWaitAt = now;
+      proxy.seatNoCarAt = now;
       TandemNative.HoldPuppet(TandemNative.NpcPuppetId(proxy.npc), true);
-    } else if !proxy.seatLate && now - proxy.seatWaitAt >= TandemNpcs.SeatLate() {
+    }
+    let overdue = this.SeatOverdue(proxy, street, now);
+    if overdue && !proxy.seatLate {
       proxy.seatLate = true;
-      TandemDegraded.Fallback("workspot not entered", s"proxy \(proxy.npc) was not seated in \(NameToString(proxy.seatSlot)) of player \(proxy.seatOwner)'s vehicle in \(FloatToStringPrec(now - proxy.seatWaitAt, 0)) s: \(street ? "out of sight until it is" : "seen standing where its owner's sits")");
+      let late = proxy.seatWaitAt < now ? FloatToStringPrec(now - proxy.seatWaitAt, 0) + " s" : FloatToStringPrec(now - proxy.seatNoCarAt, 0) + " s, no body of it here";
+      TandemDegraded.Fallback("workspot not entered", s"proxy \(proxy.npc) was not seated in \(NameToString(proxy.seatSlot)) of player \(proxy.seatOwner)'s vehicle in \(late): \(street ? "out of sight until it is" : "seen standing where its owner's sits")");
       if !street {
         this.ShowOnFoot(proxy, npc);
         return;
