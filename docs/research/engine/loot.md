@@ -65,3 +65,33 @@ position)` (202210), which presumably moves the items out of `player`'s
 - **Rewards**: `RPGManager.GiveReward(gi, rewardID)` (37406) pays a reward
   record's items, XP (street cred included) and currencies, scaled by the
   receiving V. [2.5-untested]
+
+### 13.482 An item's id: what the game compares, and why one made again is another (2.51, 2026-12-24)
+
+- **Compared**: `==` on two `ItemID`s and the inventory's own look-up
+  (`TransactionSystem.GetItemQuantity`, `HasItem`, `GetItemData`,
+  `RemoveItem`: each item of the owner in turn) compare record, seed, the
+  16-bit `uniqueCounter` and the flags byte. If either's seed is 1 (a
+  `CreateQuery`), the record alone. [read in the 2.51 exe: `==` and the
+  look-up of `GetItemQuantity`]
+- **Made**: `CreateFromSeedWithOffset(record, seed, offset)` gives a unique
+  item's id the next value of a counter of the whole process, at each call:
+  two made of one record and seed are not equal. A stack's id has seed 2
+  and no counter, so one made again is that stack. [`==` run outside the
+  game on ids of a record no TweakDB knew: not equal; the rest read]
+- **`FromTDBID`** of a record that is not a stack rolls a random seed at
+  each call; of a stack: seed 2. [read]
+- **Which is which**: the record's `isSingleInstance`. True for components,
+  eddies, grenades, healing items; false for clothes, the player's weapons
+  (throwing knives and axes too), scopes, launcher rounds, arms cyberware.
+  [2.51's TweakDB]
+- Hence: an item known by record and seed (the wire, a file) is looked for
+  in `GetItemList`, and its own id used. Until 0.5.0's `Trade.reds` a trade
+  settled at a return never found a weapon or a garment.
+- **A preview copy's id** (`CreatePreviewItemID`, `0x141F57CB0`; what
+  `GivePreviewItemByItemID` gives) is the item's own with the lowest bit of
+  its flags set: of a garment made again by `FromTDBID`, another copy's.
+  [read in the 2.51 exe]
+- So what we give a puppet or a proxy is kept by the id it was given
+  (`Throws.reds`, `Scenes.reds`) or found by its record
+  (`TandemWeapons.ItemOf`: `Outfit.reds`, a launcher round).

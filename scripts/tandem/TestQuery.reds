@@ -16,7 +16,9 @@
 //                         worlduiEntryVisibility, 2 forced hidden)
 //   revive note           the line a downed V reads, how long before it gets
 //                         up by itself, as it is on screen
-//   revive wide           how wide that line is, in the HUD's 3840
+//   hud rects             the down line's text and the party list's, as
+//                         laid out: "NAME LEFT TOP RIGHT BOTTOM", "|"
+//                         between; the bar's in its own widget's units
 //   hour                  the game's hour of the day, 0 to 23
 //   stamina               our V's stamina, percent (2 decimals)
 //   dilation              yes: time dilation is on in our game (a
@@ -206,15 +208,13 @@ public class TandemTestQuery {
     } else if Equals(what, "restrictions") {
       value = TandemRevive.Restrictions(game);
     } else if Equals(what, "revive") && Equals(arg, "note") {
+      value = TandemDownBar.Read();
+    } else if Equals(what, "hud") && Equals(arg, "rects") {
       let presence = TandemPresenceSync.Of(game);
       let hud = IsDefined(presence) ? presence.Hud() : null;
       if IsDefined(hud) {
-        value = hud.DownText();
+        value = hud.Rects();
       }
-    } else if Equals(what, "revive") && Equals(arg, "wide") {
-      let presence = TandemPresenceSync.Of(game);
-      let hud = IsDefined(presence) ? presence.Hud() : null;
-      value = IsDefined(hud) ? s"\(RoundF(hud.DownWide()))" : "none";
     } else if Equals(what, "hour") {
       value = s"\((TandemWorld.GameSeconds(game) % 86400) / 3600)";
     } else if Equals(what, "stamina") {

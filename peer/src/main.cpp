@@ -1212,7 +1212,9 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --race-join S      join every street race another game starts on its grid\n"
          "                     (activities.md, \"Races\"), pass a checkpoint every S s once\n"
          "                     it runs, finish at its last\n"
-         "  --trade-give LIST  what we put on the table: RECORD[:N],... (Items.CommonMaterial1:2)\n"
+         "  --trade-give LIST  what we put on the table: RECORD[:N][#SEED],... "
+         "(Items.CommonMaterial1:2;\n"
+         "                     #SEED: a unique item, a weapon or a garment)\n"
          "  --trade-money N    the eddies we give\n"
          "  --trade-asks N     the eddies we ask for in return (a sale)\n"
          "  --drop-item RECORD drop one RECORD (Items.FirstAidWhiffV0...) as a shared world\n"
@@ -5845,12 +5847,18 @@ int main(int argc, char **argv) {
       auto one = rest.substr(0, comma);
       rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
       std::uint32_t quantity = 1;
+      std::uint32_t seed = 0;
+      if (const auto hash = one.rfind('#'); hash != std::string_view::npos) {
+        seed = Number<std::uint32_t>(one.substr(hash + 1));
+        one = one.substr(0, hash);
+      }
       if (const auto colon = one.rfind(':'); colon != std::string_view::npos) {
         quantity = Number<std::uint32_t>(one.substr(colon + 1));
         one = one.substr(0, colon);
       }
       if (!one.empty() && quantity > 0)
-        items.push_back({.item = {.record = TweakDBID(std::string(one)), .quantity = quantity}});
+        items.push_back(
+            {.item = {.record = TweakDBID(std::string(one)), .seed = seed, .quantity = quantity}});
     }
     if (items.empty() && options.tradeMoney == 0 && options.tradeAsks == 0)
       return;
