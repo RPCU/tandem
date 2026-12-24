@@ -17,7 +17,7 @@
 | natives | each `*Natives.reds` matches its `*natives.cpp` (plain, story, combat, sync, elsewhere, region, street, presence, activity) | `task natives:check` |
 | engine access | the plugin's startup checks (code bytes, digests, layouts, vtable slots, hashes) hold on the exe in `.cache/re`; the 2.50 functions 2.51 inlined, emulated; CI: every constant has its reader | `task engine:check` |
 | scripts | `scripts/tandem` compiles with the game's redscript, bundle and mods; no method defined twice, no bare value local, no array intrinsic, struct field or struct `script_ref<>` on a call's result (`tools/scripts-temporaries.py`, also in CI), no conditional's `null` written into a wref (`tools/scripts-wrefnull.py`, on the compiled code) | `task scripts:check` |
-| co-op menu | the settings page's arrays aligned, one short page (no groups, at most 10 rows, the host's rules among them), each row's label and description in English and French, keys the plugin takes, no duplicate or vanilla-looking entry (`tools/menu-check.py`) | `task menu:check` |
+| co-op menu | the settings pages' arrays aligned, two short pages (no groups, at most 6 rows each, the host's rules among them), each row's label and description in English and French, keys the plugin takes, no duplicate or vanilla-looking entry (`tools/menu-check.py`) | `task menu:check` |
 | scripts outside the game | `tests/scripts/*.reds` run in redscript-vm over the game's bundle with ours: script classes, stubbed natives, faked game classes (below) | `task scripts:test` |
 | logic | no new script function full of decisions: a rule of 6 decisions or more, or one mixed with game calls of 10, fails unless it says why (`tools/scripts-logic.py`; `.known`: the older ones, only shrinking; `-- --report`: the measurement) | `task logic:check` |
 | threads | every script hook that may run on a job thread (per-entity, component and persistent-state wraps, `cb func`s (ours too, added to an entity class), lifecycle methods, `Entity/*` callbacks, AI and behaviour-task wraps, `DamageSystem` wraps, player state machine states) and all it calls: reads, the wrapped method, natives; no write to a system's state, but a function's own scalars it says are safe (`// job thread safe:`); in AI and `DamageSystem` wraps, whatever their comment says, no write of a handle, a String or an array of a shared object (`tools/scripts-threads.py`; `.known`: 66 hooks older than the check, unproven, each with the thread probe's call) | `task threads:check` |
@@ -609,7 +609,9 @@ helps:
 - `at` and `pat` make a teleport that did not hold again, twice at most (the
   ground not streamed in yet); the same landing twice is a bad spot and
   fails at once, and one the landing guard gave up on (`landing lost`) is
-  the mod's failure: `FAILED`, never made again.
+  the mod's failure: `FAILED`, never made again. A landing over 3 m
+  lower than asked is elsewhere too (a V under the map); `at SPOT lower`,
+  `pat SPOT lower`: where the ground's height is not known.
 - The partner of a two-game scenario leaves, is reset and goes to the test
   field while our game resets (`partner_early`), so its join arrives at once;
   anything not done there is done as before in `partner_join`.
@@ -632,7 +634,7 @@ shrinks. `pnear` names the other device of the kind that stayed the
 nearest when it fails.
 
 **Log patterns** (`tools/scenarios-patterns.py`, in `task scenarios:check`
-and CI, about 80 s): a reworded log line leaves its scenarios waiting for a
+and CI): a reworded log line leaves its scenarios waiting for a
 line that never comes. Each `expect`, `reject`, `at_most` and `since | grep` (`has`)
 pattern (and each `query`'s answer) must be able to match a line of the game's log (a partner
 game's `expect_partner`, `reject_partner` and `pquery` too), each `expect_peer`,
@@ -645,18 +647,23 @@ plain (ternaries, locals and fields with their `+=`, parameters from their
 callers, our functions' returns (`Class.Func(...)`: that class's; a
 parameter: what this call gives it), a native's C++ returns, the Text.reds
 text of the key a `TandemText` call names (any key's when the key is not
-plain), a C++ struct's text field declared by one struct only, `{}`
+plain), a C++ struct's text field declared by one struct only, a script object's String field
+(what any script gives a field of that name), `{}`
 arguments (of a format passed in, each text it can be)) and typed as printed: a script Float is `60.000000`, `{:.0f}`
 digits. Any other value stands for at most three words, none ending with a
 colon (a line's last one, any number): a value never holds the `subsystem: `
-a pattern begins with. A value whose regex would pass 40000 characters
-gives up its longest alternatives first, each a value too long to follow: a
-pattern that needs that value's words is unproven, said as such, as is one
-matched only by a line whose values can be any text (words and `: ` run
-on), its own text without the words the pattern's topic begins with
+a pattern begins with. A long value is
+written once and shared by all that hold it, never cut: a value holds every
+text it can be, however many Text.reds has. A pattern matched only by a line
+whose values can be any text (words and `: ` run on), its own text without
+the words the pattern's topic begins with, is unproven, said as such
 (`nothing after …:` answered release-protocol's refusals). Pattern and format become automata and their product is searched.
 A finding names the formats nearest to the pattern; `-v` shows which format
-answers each pattern. It catches the rewordings and the Float formatting
+answers each pattern. The formats, and the scenarios that passed against them,
+are kept in `~/.cache/tandem/patterns` under a hash of the tool, Python's
+version and every source: a run looks only at the scenarios changed since,
+at all of them once a source is (`TANDEM_CHECKS=always`: whatever is kept;
+`tests/tools_scenarios_patterns.sh`). It catches the rewordings and the Float formatting
 that failed scenarios in game, not a changed order of events (`0 -> 3`
 logged as `0 -> 1 -> 3`). Each alternative of a pattern (`a|b`, or one
 group of them) is checked alone. A pattern that reads as the other
@@ -1082,6 +1089,7 @@ decline`, `busy KIND|off`, `busy report`, `apartment report`. Scenarios
   ask: every request accepted), `--link-at N` (asks everyone N s in), `--link-answer-after N` (ask: accepts N s after the request, a call ringing),
   `--unlink-at N` (breaks every link N s in: the party HUD's entry goes,
   scenario `hud-linked`),
+  `--answer-pings` (pings what another player pings, once each),
   `--ping N` (every N s: a spot before the other V, the nearest shared NPC
   as an enemy and at once again as a danger, then taken back), `--tag N`
   (scan tag on and off of the nearest shared NPC), `--reveal N` (up to 4
@@ -1123,8 +1131,8 @@ decline`, `busy KIND|off`, `busy report`, `apartment report`. Scenarios
   it (a `Cue`); `--hurt N` takes a quarter of its V's health every N s (full
   again under 30%; `--hurt-hit world|npc|you`: each as the hit it was, a
   `HitTaken`: a bullet on its left leg by nobody known, by the first
-  shared NPC, or by the other V), `--menu-at N` is "in a menu" N s in, for 5 s (both as
-  `Presence`); `host --react-npcs N` has one of the NPCs it sends play a
+  shared NPC, or by the other V), `--menu-at N` is "in a menu" N s in, for 5 s,
+  `--loading-at N` "behind a loading screen" the same (`Presence`); `host --react-npcs N` has one of the NPCs it sends play a
   hit reaction every N s (twitch, impact, stagger, knockdown, ragdoll, its
   end), `host --voice-npcs N` one say a voice line every N s (`NpcVoice`:
   `start_combat`, `enemy_warning`, `vo_any_damage_hit`,
@@ -1548,11 +1556,12 @@ the pure ones answer as core does.
 - **As the game**: scc gives a declared `let id: TweakDBID;` the bundle's
   TweakDBID constant #0, `NewPerks.Intelligence_Left_Milestone_2.preventInQueueAgain`
   (a perk's record; `TestDefaults`), a String `""`, a CName `None`.
-- **Not the game**: locals are zeroed (the game's are not:
-  `scripts-uninitialized.py`), a call's temporaries read right (the
-  game's do not: `scripts-temporaries.py`), wrefs never expire, float
-  formatting is approximate, a null call fails where the game logs and
-  goes on. EulerAngles compose Yaw * Pitch * Roll and an EntityID below
+- **Not the game**: every way the tests are kinder, with its source and
+  what answers it, is in [script-bench.md](script-bench.md): what the
+  runner refuses in our code as the game would misread it, the living world
+  (`TandemVmTestLive*`), the cost of a tick. Outside a living world wrefs
+  never expire and a null call fails where the game logs and goes on; float
+  formatting is approximate. EulerAngles compose Yaw * Pitch * Roll and an EntityID below
   2^32 is dynamic: neither measured in game. Not in CI: it needs the
   game's bundle.
 

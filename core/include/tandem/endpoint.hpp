@@ -68,6 +68,9 @@ struct Timing {
   // id, puppet and seat (a game back from a crash or a dropped link). A live
   // player is heard from several times a second, so nobody takes its place.
   std::chrono::milliseconds takeover{2'000};
+  // A player nothing came from for this long is said silent
+  // (Endpoint::SilentPlayers), before the timeout ends it.
+  std::chrono::milliseconds silent{3'000};
   // Host: a connection that has said no Hello we welcomed for this long is
   // closed. A guest says Hello the moment it is connected; a connection
   // that never does would hold one of the session's few places for as long
@@ -1504,6 +1507,14 @@ public:
   // session (a guest's record holds what it heard; no StoryState of ours).
   std::vector<proto::Message> StoryNow() const { return m_story.ForJoiner(PeekHostNowUs()); }
   std::optional<net::Stats> HostLinkStats() const;
+  // The other players nothing comes from now: no message and no
+  // acknowledgement for Timing::silent (3 s; ENet asks an idle one every
+  // 0.5 s). The net thread answers through
+  // a menu, a pause and a loading screen, so none of those counts. A guest
+  // hears everyone through the host: the host silent, they all are; another
+  // guest silent, only the host knows. The caller skips a stall of its own
+  // (sessionrules::OwnStall).
+  std::vector<proto::PlayerId> SilentPlayers() const;
   // The UDP port we listen on (host) or send from (guest).
   std::uint16_t LocalPort() const { return m_session->LocalPort(); }
   // The link to a player: host, to each guest; guest, to the host only

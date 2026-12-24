@@ -8,12 +8,15 @@
 #include <RED4ext/RED4ext.hpp>
 
 #include "tandem/coop_menu.hpp"
+#include "tandem/scaling.hpp"
 #include "tandem/session_rules.hpp"
 #include "tandem/wording.hpp"
 
 #include <RedLib.hpp>
 
+#include <cmath>
 #include <cstdint>
+#include <format>
 
 namespace tandem::plugin {
 struct TandemCoopRules : Red::IScriptable {
@@ -50,6 +53,31 @@ struct TandemCoopRules : Red::IScriptable {
 
   static std::int32_t RecentRow(std::int32_t presence, std::int32_t reach) {
     return coopmenu::RecentRow(presence, reach);
+  }
+
+  static std::int32_t JoinStep(std::int32_t state, float waited) {
+    return coopmenu::JoinStep(state, waited);
+  }
+
+  static std::int32_t ChoiceStep(std::int32_t index, std::int32_t count, bool up, bool round) {
+    return coopmenu::ChoiceStep(index, count, up, round);
+  }
+
+  // The settings page's multipliers (tandem/scaling.hpp), as it writes them.
+  static Red::CString HealthTimes(bool on, float health, std::int32_t players) {
+    return Red::CString(
+        scaling::Times(scaling::HealthPercent({.on = on, .health = health}, players)).c_str());
+  }
+  static Red::CString DetectionTimes(bool on, std::int32_t players) {
+    return Red::CString(
+        scaling::Times(static_cast<int>(std::lround(scaling::DetectionFor(players, on) * 100.f)))
+            .c_str());
+  }
+  // Enemy health one step up or down: what enemy_scaling_health becomes, as
+  // tandem.ini writes it; "off": x1.0, enemy_scaling off.
+  static Red::CString HealthStep(bool on, float health, bool up, bool round) {
+    const auto next = scaling::HealthStep({.on = on, .health = health}, up, round);
+    return Red::CString(next.on ? std::format("{:.2f}", next.health).c_str() : "off");
   }
 
   RTTI_IMPL_TYPEINFO(TandemCoopRules);
@@ -106,6 +134,11 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCoopRules, "TandemCoopRules", {
   RTTI_METHOD(Entries);
   RTTI_METHOD(StatusLine);
   RTTI_METHOD(RecentRow);
+  RTTI_METHOD(JoinStep);
+  RTTI_METHOD(ChoiceStep);
+  RTTI_METHOD(HealthTimes);
+  RTTI_METHOD(DetectionTimes);
+  RTTI_METHOD(HealthStep);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemSessionRules, "TandemSessionRules", {
