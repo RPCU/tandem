@@ -4209,6 +4209,19 @@ void Endpoint::SendLocalVehicle(proto::VehicleState vehicle) {
   }
 }
 
+void Endpoint::RepeatLocalVehicle() {
+  if (m_tracer)
+    m_tracer->Invoke("RepeatLocalVehicle", {});
+  if (!IsJoined() || m_ended || !m_sentVehicle)
+    return;
+  const auto wire = m_compact ? proto::Message(netcode::Compact(*m_sentVehicle, nullptr))
+                              : proto::Message(*m_sentVehicle);
+  if (IsHost())
+    Broadcast(wire);
+  else
+    Send(m_hostPeer, wire);
+}
+
 void Endpoint::SendLocalShot(proto::Shot shot) {
   Record(shot);
   if (m_tap)

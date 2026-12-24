@@ -209,6 +209,13 @@ proto::Vec3 TurningOf(const std::deque<proto::VehicleState> &samples) {
   return Spin(before.orientation, last.orientation, gap);
 }
 
+// One lies on its side or its roof against the other (the angle between
+// their up axes), whatever way each heads.
+bool TurnedOver(const proto::Quat &a, const proto::Quat &b) {
+  const proto::Vec3 up{0.f, 0.f, 1.f};
+  return DotV(Rotate(a, up), Rotate(b, up)) < std::cos(VehicleTrack::kTurnSnapRad);
+}
+
 constexpr std::uint64_t kSpinProbeUs = 1'000; // the reference's turning, read over this
 constexpr float kTurningSpeed = 0.5f;         // m/s: slower, a car's path no longer turns with it
 } // namespace
@@ -219,6 +226,15 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
   // move of a physics body): a state no car can be in never gets there.
   if (!Sane(state))
     return pushed;
+  if (m_haveSeq && state.seq == m_lastSeq && !m_samples.empty() &&
+      state.timeUs == m_samples.back().timeUs) {
+    // Said again: its driver's game is frozen (kFrozenAccel).
+    if (!m_frozen && !m_seatChanged) {
+      m_frozen = pushed.frozen = true;
+      m_knownFromUs = std::max(m_lastRenderUs, m_samples.back().timeUs);
+    }
+    return pushed;
+  }
   if (m_haveSeq && static_cast<std::int32_t>(state.seq - m_lastSeq) <= 0)
     return pushed; // late or repeated
   m_lastSeq = state.seq;
@@ -238,22 +254,35 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
   // driver's at a wall) goes on: the copy keeps settling, never put. "Where":
   // off by less than a speed too small to owe (kOwedMs) covers in a usual
   // gap, whatever the gap (a car parked 20 s and moved 8 m is elsewhere).
-  // Nor is a car heard again on the way its guess drew, short of the
-  // guess's end (OnGuessedPath): the guess ran on, the car did not (the
-  // driver's game froze: its world moved a step while its clock ran; at
-  // 2 m/s a 0.3 s freeze was put 0.36 m back, at 5 m/s 0.8 s 1.98 m): it is
-  // where we thought it could be, eased back, not put.
+  // Nor is one heard again soon (kHeardAgainS) no farther than a car gets to
+  // in that time (Reached): a frozen game's car stands behind where the
+  // guess ran on, one whose states were lost braked, turned or drove on
+  // unheard. It is eased, never put: a new stream put it 2.7 m off in a
+  // frame where 0.4.0 faded it over, 6 m off where both did (84 losses and
+  // 84 freezes on recorded drives; tests/vehicle_test.cpp has their
+  // shapes). Turned over meanwhile (TurnedOver, not a corner taken: set upright
+  // by its game), or its driver out of it (SeatChanged: another car's
+  // states), it is put.
   if (!m_asBefore && !m_samples.empty() &&
       Seconds(m_samples.back().timeUs, state.timeUs) > GuessLastsS()) {
-    const float apart = Length(Minus(state.position, ReferenceAt(state.timeUs).position));
-    if (apart > kOwedMs * m_gapS && !OnGuessedPath(state, apart)) {
-      pushed = {.restart = Restart::NewStream,
-                .gapS = Seconds(m_samples.back().timeUs, state.timeUs),
-                .apartM = apart};
+    const auto guess = ReferenceAt(state.timeUs);
+    const float apart = Length(Minus(state.position, guess.position));
+    const float gapS = Seconds(m_samples.back().timeUs, state.timeUs);
+    // Later than kHeardAgainS (a game frozen for seconds), only near its
+    // guess, as 0.4.0 faded it whatever the silence.
+    // Known frozen, it never was silent.
+    const bool near = m_frozen               ? apart < kFrozenSnapM
+                      : gapS <= kHeardAgainS ? apart < kSnapM && Reached(m_samples.back(), state)
+                                             : apart < kMaxBlendM;
+    const bool same = near && !m_seatChanged && !TurnedOver(state.orientation, guess.orientation);
+    if (apart > kOwedMs * m_gapS && !same) {
+      pushed = {.restart = Restart::NewStream, .gapS = gapS, .apartM = apart};
       m_samples.clear();
       m_haveDrawn = false;
     }
   }
+  m_resumed = m_resumed || m_frozen;
+  m_seatChanged = m_frozen = false;
   if (!m_samples.empty()) {
     // The usual gap between states, a long one (a hitch, a loss) aside.
     const float gap = Seconds(m_samples.back().timeUs, state.timeUs);
@@ -266,36 +295,24 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
   return pushed;
 }
 
-bool VehicleTrack::OnGuessedPath(const proto::VehicleState &state, float apart) const {
-  if (m_samples.empty() || apart >= kMaxBlendM)
-    return false;
-  // The guess's way from the newest state to the new one's moment, in
-  // pieces (it turns as the car turned): the new state within kOnPathM of it.
-  constexpr int kPieces = 16;
-  const auto from = m_samples.back().timeUs;
-  const auto span = state.timeUs - from;
-  auto a = m_samples.back().position;
-  for (int k = 1; k <= kPieces; ++k) {
-    const auto b = ReferenceAt(from + span * static_cast<std::uint64_t>(k) / kPieces).position;
-    const auto ab = Minus(b, a);
-    const float length2 = DotV(ab, ab);
-    const float t =
-        length2 > 0.f ? std::clamp(DotV(Minus(state.position, a), ab) / length2, 0.f, 1.f) : 0.f;
-    if (Length(Minus(state.position, Plus(a, Scaled(ab, t)))) <= kOnPathM)
-      return true;
-    a = b;
-  }
-  // Past the guess's end, short of where its speed would have taken it:
-  // its states were lost while the car drove on (the guess eases down to a
-  // stand, the car did not; at 4 m/s 0.8 s lost was put 1.73 m on, 0.4.0
-  // 0.17 m; the C++ review).
-  const auto &last = m_samples.back();
-  const auto on = Plus(last.position, Scaled(last.velocity, static_cast<float>(span) / 1e6f));
-  const auto ab = Minus(on, a);
-  const float length2 = DotV(ab, ab);
-  const float t =
-      length2 > 0.f ? std::clamp(DotV(Minus(state.position, a), ab) / length2, 0.f, 1.f) : 0.f;
-  return Length(Minus(state.position, Plus(a, Scaled(ab, t)))) <= kOnPathM;
+bool VehicleTrack::Reached(const proto::VehicleState &from, const proto::VehicleState &to) {
+  const float gapS = Seconds(from.timeUs, to.timeUs);
+  const float speed = std::max(Length(from.velocity), Length(to.velocity));
+  return Length(Minus(to.position, from.position)) <=
+         (speed + kReachAccel * gapS / 2.f) * gapS + kReachM;
+}
+
+void VehicleTrack::SeatChanged() {
+  m_seatChanged = true;
+  m_frozen = false;
+  m_knownFromUs = std::max(m_lastRenderUs, m_samples.empty() ? 0 : m_samples.back().timeUs);
+}
+
+float VehicleTrack::CarryS() const {
+  const float usual = kCarryGaps * m_gapS;
+  if (m_frozen || m_seatChanged)
+    return std::max(usual, Seconds(m_samples.back().timeUs, m_knownFromUs));
+  return std::max(usual, kLostCarryS);
 }
 
 float VehicleTrack::GuessLastsS() const {
@@ -366,7 +383,7 @@ VehicleTrack::Reference VehicleTrack::ReferenceAt(std::uint64_t renderUs) const 
   ref.extrapolated = true;
   ref.fromSeq = last.seq;
   const float ahead = Seconds(last.timeUs, renderUs);
-  const float carry = kCarryGaps * m_gapS;
+  const float carry = CarryS(), ease = EaseAccel();
   const float s0 = Length(last.velocity);
   if (m_samples.size() >= 2) {
     // What its velocity did since the state before (a wall: a stop).
@@ -376,10 +393,12 @@ VehicleTrack::Reference VehicleTrack::ReferenceAt(std::uint64_t renderUs) const 
   }
   float travelled = s0 * ahead, speed = s0;
   if (ahead > carry) {
-    const float easing = ahead - carry, stop = s0 / kEaseAccel;
-    travelled = easing < stop ? s0 * carry + s0 * easing - 0.5f * kEaseAccel * easing * easing
+    const float easing = ahead - carry, stop = s0 / ease;
+    travelled = easing < stop ? s0 * carry + s0 * easing - 0.5f * ease * easing * easing
                               : s0 * carry + s0 * stop / 2.f;
-    speed = easing < stop ? s0 - kEaseAccel * easing : 0.f;
+    speed = easing < stop ? s0 - ease * easing : 0.f;
+    if (m_frozen && easing < stop)
+      ref.accel = std::max(ref.accel, ease); // the copy brakes as hard
   }
   const auto spin = TurningOf(m_samples);
   const bool turnsAlong = s0 > kTurningSpeed;
@@ -510,8 +529,8 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
       const auto rest = Minus(owed, at);
       m_owed = dt - moved > 0.002f || Length(rest) < kOwedMs ? proto::Vec3{} : rest;
       m_owedAccel = Length(m_owed) > 0.f ? (impact ? accel : pace) : 0.f;
-      auto wanted =
-          Wanted(Minus(m_drawnPosition, m_reference.position), kCorrectSpeed, kCorrectAccel);
+      const float correct = m_resumed ? kFrozenAccel : kCorrectAccel;
+      auto wanted = Wanted(Minus(m_drawnPosition, m_reference.position), kCorrectSpeed, correct);
       // Never backwards while the car moves (a stopped one: slowly).
       const float speed = Length(ref.velocity);
       if (speed > 1e-6f) {
@@ -522,10 +541,12 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
       }
       const auto from = Plus(m_drawnVelocity, at);
       const auto velocity =
-          Plus(from, Capped(Minus(Plus(ref.velocity, wanted), from), kCorrectAccel * moved));
+          Plus(from, Capped(Minus(Plus(ref.velocity, wanted), from), correct * moved));
       auto position = Plus(m_drawnPosition, Scaled(Plus(m_drawnVelocity, velocity), moved / 2.f));
       const float off = Length(Minus(position, ref.position));
-      if (off > kSnapM) {
+      if (off < 0.3f && !ref.extrapolated)
+        m_resumed = false; // back on its car
+      if (off > (m_frozen || m_resumed ? kFrozenSnapM : kSnapM)) {
         m_trace.put = Put::Snap;
         m_trace.putM = off;
         position = ref.position;
@@ -546,13 +567,16 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
       const auto at = Capped(Minus(spin, m_referenceSpin), kTurnPerAccel * shown);
       const auto turnOff = RotationVector(
           pose::Multiply(m_drawnOrientation, pose::Conjugate(m_reference.orientation)));
-      const auto wanted = Wanted(turnOff, kTurnSettleRate, kTurnSettleAccel);
+      // (A corner taken unheard, a quarter turn off: faster at first.)
+      const auto wanted =
+          Wanted(turnOff, std::max(kTurnSettleRate, Length(turnOff)), kTurnSettleAccel);
       const auto from = Plus(m_drawnSpin, at);
       const auto rate =
           Plus(from, Capped(Minus(Plus(spin, wanted), from), kTurnSettleAccel * moved));
       auto orientation = Spun(m_drawnOrientation, Scaled(Plus(m_drawnSpin, rate), 0.5f), moved);
       const float off = pose::Angle(orientation, ref.orientation);
-      if (off > kTurnSnapRad || (off < 0.0002f && Length(Minus(rate, spin)) < 0.002f)) {
+      if (TurnedOver(orientation, ref.orientation) || off > kTurnMostRad ||
+          (off < 0.0002f && Length(Minus(rate, spin)) < 0.002f)) {
         orientation = ref.orientation;
         m_drawnSpin = spin;
       } else {

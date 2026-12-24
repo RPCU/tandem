@@ -964,10 +964,19 @@ std::optional<proto::VehicleState> Runtime::TakeLocalVehicle() {
 }
 
 void Runtime::PushRemoteSeat(const proto::Seat &seat) {
-  std::lock_guard _(m_lock);
-  auto &[changes, latest] = m_seats[seat.player];
-  ++changes;
-  latest = seat;
+  bool other = false;
+  {
+    std::lock_guard _(m_lock);
+    auto &[changes, latest] = m_seats[seat.player];
+    other = latest.vehicle != seat.vehicle || latest.owner != seat.owner;
+    ++changes;
+    latest = seat;
+  }
+  if (!other)
+    return;
+  std::lock_guard _(m_tracksLock);
+  if (const auto car = m_vehicles.find(seat.player); car != m_vehicles.end())
+    car->second.SeatChanged();
 }
 
 std::optional<proto::Seat> Runtime::RemoteSeat(proto::PlayerId player, std::uint32_t &changes) {
@@ -1031,6 +1040,9 @@ void Runtime::PushRemoteVehicle(const proto::VehicleState &vehicle) {
     log::Info("car of player {}: a new stream from state {}: {:.1f} ms after the newest (past "
               "its guess), {:.2f} m from where the guess held the car",
               vehicle.player, vehicle.seq, pushed.gapS * 1e3f, pushed.apartM);
+  if (pushed.frozen)
+    log::Info("car of player {}: its driver's game is frozen (state {} said again): it brakes",
+              vehicle.player, vehicle.seq);
 }
 
 sync::VehicleView Runtime::VehicleOf(proto::PlayerId player, float stepS) {

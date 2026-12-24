@@ -88,7 +88,7 @@ public:
   static constexpr float kMaxBlendM = 5.f;
   static constexpr float kBlendSpeed = 6.f; // m/s at most
   static constexpr std::size_t kMaxSamples = 32;
-  // Past the newest state: on at its speed for kCarryGaps times the usual
+  // Past the newest state: on at its speed (CarryS) for kCarryGaps times the usual
   // gap between states (kFirstGapS until one is measured), then slowing at
   // kEaseAccel (m/s2) until it stands.
   static constexpr float kCarryGaps = 1.5f;
@@ -99,7 +99,8 @@ public:
   // toward the reference kCorrectSpeed fast at most and over about
   // kSettleSeconds; its orientation's the same (rad/s2, rad/s), plus
   // kTurnPerAccel rad/s2 a m/s2 the states' velocities change by (a crash
-  // spins). A copy kSnapM or kTurnSnapRad off is put on the reference.
+  // spins). A copy kSnapM off, or turned over from it
+  // (kTurnSnapRad), is put on the reference.
   // The fade it replaces moved at 6 m/s from its first frame, and a hitch
   // of the driver's game ran the copy 6.4 m on and snapped it back in one
   // frame (ride passes, 2026-12-23; tests/vehicle_drive_test.cpp).
@@ -112,17 +113,36 @@ public:
   // A change the states show faster than this (m/s2: a wall, a crash) is
   // taken at once even from a guess the copy was on.
   static constexpr float kImpactAccel = 30.f;
+  // Nothing heard, and not that its driver's game is frozen (below): its
+  // states are lost while it drives on, so does the copy, this long, then
+  // eased down (kEaseAccel).
+  static constexpr float kLostCarryS = 1.f;
+  // The newest state said again (its number and all): the driver's game is
+  // frozen, its car with it (netcode::FrozenWatch). The copy brakes this
+  // hard (m/s2) and gets going again as hard once the states are back:
+  // stopped at 8 it ran 32 m past a car at 25 m/s frozen 2 s and was put
+  // back; stopped at 18 and off again at 8 it fell 20 m behind (528 cases
+  // on recorded drives: 0 jumps, 0.4.0's 139).
+  static constexpr float kFrozenAccel = 18.f;
+  // Ahead of a frozen car by less than this, the copy waits for it (at 40
+  // m/s it takes 44 m to stop); kSnapM is for a car that may be elsewhere.
+  static constexpr float kFrozenSnapM = 80.f;
   // The states' change of velocity their pace held back in a frame is owed
   // (taken in the frames after) from this much (m/s); less goes to the
   // correction.
   static constexpr float kOwedMs = 0.5f;
-  // A state heard after its guess ran out, this near the way the guess drew
-  // (short of its end: a frozen driver's car), or past its end on the line
-  // the car's speed would have taken it (its states lost), goes on the
-  // stream (Push, OnGuessedPath): not a car elsewhere.
-  static constexpr float kOnPathM = 0.25f;
+  // A car heard again within this long of its newest state, no farther from
+  // it than a car gets to meanwhile (Reached: at the faster of the two
+  // states' speeds, sped up by kReachAccel, and kReachM), is the same car
+  // (Push): eased, never put. Later, when less than kMaxBlendM off its guess.
+  static constexpr float kHeardAgainS = 2.f;
+  static constexpr float kReachAccel = 10.f; // m/s2
+  static constexpr float kReachM = 0.5f;
   static constexpr float kSnapM = 20.f;
+  // Turned over (the up axes this far apart) or this far round, put; a
+  // corner taken while unheard is eased.
   static constexpr float kTurnSnapRad = 1.f;
+  static constexpr float kTurnMostRad = 2.4f;
   // Given no step (tests; a game whose engine time we cannot read), a
   // frame moves the copy by its render step, kMaxFrameS at most (the
   // engine's own longest: riderec-61's world steps never passed 66.0 ms),
@@ -145,8 +165,13 @@ public:
     Restart restart{Restart::None};
     float gapS{};
     float apartM{};
+    bool frozen{}; // said again for the first time: its driver's game is frozen
   };
   Pushed Push(const proto::VehicleState &state);
+  // Its driver left the car or took another (proto::Seat): the states after
+  // the silence are a new stream, however soon and near. One said while the
+  // states still come changes nothing.
+  void SeatChanged();
   // Where the car is drawn at `renderUs` (host clock, the car's delay
   // applied). Called once a frame: the reference is the states at
   // `renderUs`; the copy moves on from the last frame by `stepS` of motion,
@@ -189,12 +214,13 @@ public:
     proto::Vec3 statesVelocity;
   };
   Reference ReferenceAt(std::uint64_t renderUs) const;
-  // How long past its newest state the stream's guess lasts: carried on
-  // for kCarryGaps usual gaps, then eased down to a stand at kEaseAccel. A
-  // state later than that, and not where the guess holds the car, starts a
-  // new stream (Push).
+  // A state later than this past the newest one (a usual gap's while, then
+  // the time a car takes to stop at kEaseAccel) ends a silence: not where
+  // the guess holds the car, nor where it could have got to (kHeardAgainS),
+  // it starts a new stream (Push).
   float GuessLastsS() const;
-  bool OnGuessedPath(const proto::VehicleState &state, float apart) const;
+  // Could the car have gone from the one to the other in that time?
+  static bool Reached(const proto::VehicleState &from, const proto::VehicleState &to);
   // From `a` to `b` faster than both their speeds by more than the cubic
   // allows (Between), over kMaxFrameS at least (a stamp and its world
   // differ by up to one engine step): a jump of the car, put there, never
@@ -226,12 +252,22 @@ public:
 
 private:
   VehicleView AtBefore(std::uint64_t renderUs);
+  // How long the guess goes on at the newest state's speed: a usual gap's
+  // while (kCarryGaps); longer when its states are lost (kLostCarryS), or,
+  // once its driver's game is known frozen or its driver out of it, up to
+  // where the copy had got by then.
+  float CarryS() const;
+  float EaseAccel() const { return m_frozen ? kFrozenAccel : kEaseAccel; }
 
   Trace m_trace;
   std::deque<proto::VehicleState> m_samples;
   std::uint32_t m_lastSeq{};
   bool m_haveSeq{};
-  float m_gapS{kFirstGapS}; // the usual gap between states
+  bool m_seatChanged{};
+  bool m_frozen{};
+  bool m_resumed{};              // back from a freeze, the copy not on its car yet
+  std::uint64_t m_knownFromUs{}; // the moment drawn when either was learnt
+  float m_gapS{kFirstGapS};      // the usual gap between states
   std::uint64_t m_lastRenderUs{};
   // The copy as drawn last, and the reference it followed.
   bool m_haveDrawn{};

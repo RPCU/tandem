@@ -157,7 +157,7 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     row, or our update never ran in 600 engine frames. Off, or a frame
     skipped or not run: the render step, `kMaxFrameS` at most) at
     8 m/s² (4 rad/s²) at most over that step, never backwards while the car moves; 20 m or
-    1 rad off: put there (`VehicleTrack::kCorrectAccel`, `kSnapM`), with
+    turned over (its up axis 1 rad off, or 2.4 rad round): put there (`VehicleTrack::kCorrectAccel`, `kSnapM`), with
     the states' own velocity, never the chord's. A jump of the car (from
     one state to the next faster than both their speeds by more than the
     cubic allows, over one capped engine step at least: a stamp and its
@@ -171,24 +171,38 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     usual gap) starts a new stream, the copy put on it at rest (a car parked and driven again
     elsewhere: no slide, no lurch; before its first state's moment the copy
     is on its path into it); a car heard again where it stood (its driver's
-    long frame at a wall), or on the way its guess drew short of its end
-    (within `kOnPathM`, `OnGuessedPath`: the driver's game froze while its
-    car went slowly, its world one step on), or past its end on the line
-    its speed would have taken it (its states lost while it drove on),
+    long frame at a wall), or within 2 s (`kHeardAgainS`) no farther than a
+    car gets to meanwhile (`Reached`: at the states' speed, sped up at
+    10 m/s²; its driver's game froze, or its states were lost while it
+    braked, turned or drove on), upright as it was
+    (`kTurnSnapRad`) and its driver still in it (`SeatChanged`, from the
+    `Seat` on the wire), or later but less than 5 m off its guess
+    (`kMaxBlendM`: a game frozen for seconds),
     goes on settling, never put.
+    It eases straight back: through a wall or a parked car between, as
+    before 0.4.1 (a limit). Scenario `ride-lossy`.
     A state with a velocity of 1000 m/s or more is dropped (`Sane`). Each start over (a
     stamp not past the newest, a new stream), put (first drawn, a frame
     over `kResetS`, before the first state, a jump, past `kSnapM`), moment
     taken at once (`RenderClock::kSnapUs`) and refused early move logs one
     info line with its reason and size (`car of player N: …`,
     `ride early: …`; `VehicleTrack::Pushed`, `Trace::put`). A jump heard after its moment is put there as
-    it comes (each state checked once, by sequence). The known price: a
-    loss and a freeze of the driver's game look alike while they last, so
-    the guess carries on through both; a freeze longer than 1.5 s or so is
-    put back further than before 0.4.1 (32 m against 11 after 2 s at
-    25 m/s, 13 m against 6 after 3 s at 14 m/s), for a gentle slow-down
-    through the common short interruptions (states lost 1 s at 25 m/s: 6.5 m
-    behind, back in 3 s, eased; 2 s: one forward jump). Street cars (`TrafficOf`) are drawn as before 0.4.1
+    it comes (each state checked once, by sequence). **A freeze and a
+    loss are told apart** with no message of their own: while the driver's
+    script ticks stop for 0.3 s or more (`FrozenWatch::kAfterUs`) and its car was
+    moving, its net thread says the car's last state again, its number and
+    all, 20 times a second (`Endpoint::RepeatLocalVehicle`; a game that does
+    not know drops a repeat). Heard so, the copy brakes at 18 m/s²
+    (`kFrozenAccel`), waits for its car up to 80 m ahead of it
+    (`kFrozenSnapM`) and gets going as hard once the states are back; nothing
+    heard, the states are lost and the copy drives on for up to 1 s
+    (`kLostCarryS`), then eases down at 8 m/s². A driver that leaves the car
+    at speed is neither (`SeatChanged`): eased down at 8 m/s² from there.
+    Over 528 freezes and losses of 0.3 to 3 s on recorded drives, those with
+    a jump over 0.25 m: 0.4.0 253 (up to 60 m), untold 110 (38 m), told 34
+    (32 m), every one a loss, 31 of them of 1.5 s or more at 10 m/s and over;
+    hitches of up to 0.3 s ride as untold (0.3 m/s a frame at 30 fps).
+    A 0.4.0 driver's freeze is taken for a loss. Scenario `ride-frozen`. Street cars (`TrafficOf`) are drawn as before 0.4.1
     (`SetAsBefore`): the follower is proven on player cars only. Before
     0.4.1 a fade started at 6 m/s (a 389 m/s² jolt) and a driver's 486 ms
     hitch ran the copy 6.4 m on and snapped it back (ride passes,
@@ -202,7 +216,7 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     whose world moves 33 ms), late states, bursts, 10–60 ms of delay with
     jitter, the compact wire form) and measures the copy's own
     accelerations against the car's physics both ways: no frame more than
-    1.25 g off on a weaving drive, under 1 g through the ride pass's hitch
+    1.6 g off on a weaving drive, under 1 g through the ride pass's hitch
     (486 ms, its world 31 ms; and the passenger's 377 ms), a wall's stop
     kept. A held car in the crowd's traffic state (bit `0x1`: a
     crowd car of ours handed to another game) leaves it, by the same
@@ -591,11 +605,6 @@ song's point still unread after 10 s: …`), else the moment a song
   the default car. The player is told once per partner.
 
 ## Open problems
-
-- **A loss and a freeze told apart (after 0.4.1).** A frozen game's net
-  thread still answers while a lost link does not: the driver's game could
-  say it is frozen, and the copy hold instead of guessing on, by a known
-  cause rather than a guess (the price above).
 
 - **Radio: each V's own on foot, the driver's in a car.** On foot every
   player listens to their own pocket radio, which nobody else hears. In a
