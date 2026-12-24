@@ -149,7 +149,8 @@ cars) and counts bytecode instructions, array elements copied (`for x in
 this.m_list` copies the list) and scanned, and calls into the engine or the
 plugin, by section of the tick (`TandemNative.PerfMark`). `cost.tsv` keeps
 the counts; a section that grows by more than 10% fails. `write` keeps new
-ones, `show` names the heaviest functions, `read FILE...` compares counts
+ones, `show` names the heaviest functions, `callers` who
+makes each engine call and who asks each function, `read FILE...` compares counts
 kept with `VM_COST_OUT`.
 
 A count is not a time: it leaves out what the engine does inside a call. A

@@ -197,7 +197,7 @@ tasks:
       - tools/scripts-test.sh {{.CLI_ARGS | default "TandemVmTestReal"}}
 
   scripts:cost:
-    desc: "What a busy street's tick costs our scripts, counted in redscript-vm, against tests/scripts/cost.tsv (-- write: keep the new counts; -- show: the heaviest functions)"
+    desc: "What a busy street's tick costs our scripts, counted in redscript-vm, against tests/scripts/cost.tsv (-- write: keep the new counts; -- show: the heaviest functions; -- callers: who makes each call)"
     cmds:
       - python3 tools/scripts-cost.py {{.CLI_ARGS}}
 
