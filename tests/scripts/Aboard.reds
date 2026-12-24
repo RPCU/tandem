@@ -271,13 +271,24 @@ public class TandemVmTestAboard {
     TandemVmEqualInt(TandemVmGetInt("deleted"), 1, "the body is not");
     TandemVmSetInt("sceneBusy", 0);
     TandemVmSetStr("leaving", "");
-    // The tick asks for the car again: not before our V is out of it.
+    // The tick asks for the car again (the refused one first, as
+    // TandemAboard.Tick does): not before our V is out of it.
+    system.AskRefusedAgain();
     system.VmTestTickDeleting();
     TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 0, "our V in it: the tick keeps it");
     TandemVmTestAboard.Mounting().vmOurs = EntityID.FromHash(0ul);
     TandemVmTestAboard.State(0);
     system.VmTestTickDeleting();
     TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 1, "our V on foot: it goes");
+    // Handed over, it stays marked as going until it is gone (here, nobody's
+    // for 30 ticks: AskRefusedAgain); then nothing of it is left.
+    TandemVmAssert(IsDefined(system.Going(car)), "handed over: going still");
+    TandemVmEqualInt(system.VmTestStillWaiting(), 1, "its mark alone, off the tick's list");
+    let ticks = 0;
+    while ticks <= 30 {
+      system.AskRefusedAgain();
+      ticks += 1;
+    }
     TandemVmEqualInt(system.VmTestStillWaiting(), 0, "nothing is left to delete");
   }
 
