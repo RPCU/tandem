@@ -1633,8 +1633,29 @@ in game again for a change its recording can stand in for
   with the game), wrefs expiring, timing and frame cost, a protocol bump
   (a message that no longer decodes counts as undecodable: record again).
 
+## Simulated time
+
+`tandem-tests` and `tandem-peer sim-fuzz` run on a clock of their own
+(`peer/sim/include/tandem/sim/virtual_clock.hpp`): a
+wait costs nothing, and thirty seconds of a session take the time its
+endpoints compute. The linker sends the clock readings and waits of the
+program, of core and of ENet to it (`--wrap`, `peer/CMakeLists.txt`); none
+of them is changed. The clock moves only when every thread waits and no
+socket has anything to read, then to the first deadline; a poll that does
+not wait costs 0.2 ms, a reading 0.2 us. The sockets stay real.
+
+- **On the machine's clock**: `TANDEM_TEST_REAL_TIME=1`, a run against a
+  real relay (`tests/relay_loopback.sh`), every other mode of `tandem-peer`,
+  `sim-fuzz --real-time`. A test that measures the machine, or waits for a thread that blocks
+  on something else than time or a socket (a condition variable, a disk),
+  holds a `sim::RealTime`; without it the clock stands still, and after
+  30 s the program ends saying so.
+- **What it does not show**: a machine too slow for its frames. A test that
+  is about uneven frames or a hitch makes them itself.
+
 ## Busy machines
 
+(On the machine's clock only; simulated time waits for the machine.)
 The loopback and session tests run real endpoints against the wall clock,
 and they used to fail now and then on a loaded machine (a build beside
 them, three test runs at once, anya at load ~24: a join that took longer

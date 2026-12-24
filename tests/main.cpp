@@ -3,6 +3,7 @@
 
 #include "referee_expect.hpp"
 #include "tandem/sim/referee.hpp"
+#include "tandem/sim/virtual_clock.hpp"
 
 #include <cstdlib>
 #include <iostream>
@@ -27,6 +28,11 @@ struct RefereeListener : doctest::IReporter {
   explicit RefereeListener(const doctest::ContextOptions &) { g_listener = this; }
 
   void test_run_start() override {
+    // Simulated time, but for a run against a real relay: another process,
+    // on the machine's clock (tests/relay_loopback.sh).
+    const char *real = std::getenv("TANDEM_TEST_REAL_TIME");
+    if (!(real && std::string(real) == "1") && !std::getenv("TANDEM_RELAY"))
+      tandem::sim::SimulateTime();
     const char *off = std::getenv("TANDEM_REFEREE_SUITE");
     if (off && std::string(off) == "0")
       return;
