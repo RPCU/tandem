@@ -176,6 +176,27 @@ ensure host
 expect 'a line that never comes' 1
 staged
 S
+# Checks that do not hold, in a run that goes on (TANDEM_GO_ON=1): the rest
+# runs, and it fails at its end with all of them.
+sc misses - <<'S'
+ensure host
+expect 'a first line that never comes' 1
+expect_value 1 = 2
+cmd test say a last word
+expect 'a last word' 5
+S
+sc misses-one - <<'S'
+ensure host
+soft expect 'a line that never comes' 1
+cmd test say a last word
+expect 'a last word' 5
+S
+sc misses-hard - <<'S'
+ensure host
+expect 'a first line that never comes' 1
+expect 'joined \(player [0-9]+' 1
+note 'gone on'
+S
 sc sources-it - <<'S'
 source tools/scenarios/zz-before.sh
 S
@@ -309,8 +330,9 @@ for p in \$(pgrep -f 'Cyberpunk2077.exe'); do
 done
 cmd god on
 S
+got=''
 check() { # NAME WANT-REGEX... : the run's output has each
-  local name=$1 want got
+  local name=$1 want
   shift
   got=$(cd "$box/tree" && timeout 120 tools/scenario.sh "$name" 2>&1) || true
   for want in "$@"; do
@@ -339,6 +361,15 @@ rm "$box/$ours.lost"
 echo 0 >"$box/$ours.falls"
 check test-fails '^  FAILED \('
 check before-staged '^  STAGING FAILED \('
+check misses "FAIL: no 'a first line that never comes'" '^  FAILED \([0-9]+ s\)$'
+[ "$(grep -c 'a last word' <<<"$got" || true)" = 0 ] || { echo 'tools_scenario: misses: went on without being asked to' && exit 1; }
+TANDEM_GO_ON=1 check misses "^  MISS 1: no 'a first line that never comes'" "^  MISS 2: value '1', expected = '2'" 'ok: a last word' \
+  "^  FAIL: 2 check\(s\) did not hold, the rest ran: no 'a first line that never comes' .* \| value '1', expected = '2'" '^  FAILED \([0-9]+ s\), 2 check\(s\) did not hold: '
+check misses-one "^  MISS 1: no 'a line that never comes'" 'ok: a last word' '^  FAIL: 1 check\(s\) did not hold' '^  FAILED \('
+TANDEM_GO_ON=1 check misses-hard '^  MISS 1: ' "^  FAIL: no 'joined .* \(and 1 check\(s\) before it did not hold: no 'a first line" '^  FAILED \('
+! grep -q 'gone on' <<<"$got" || { echo 'tools_scenario: misses-hard: went on without a session' && exit 1; }
+# A staging that fails ends it all the same.
+TANDEM_GO_ON=1 check before-staged '^  STAGING FAILED \('
 cp "$box/scenarios/before-staged.sh" "$box/tree/tools/scenarios/zz-before.sh"
 check sources-it '^  STAGING FAILED \('
 check not-there 'FAIL: staging: ours V does not stand at 10 20 30: 40.0 m off' '^  STAGING FAILED \('
@@ -413,7 +444,7 @@ check pair-car 'car_apart near: player 1.s car here 10.00 20.00 30.00, on the pa
 echo '55.00 20.00 30.00' >"$box/$theirs.car"
 check pair-car 'FAIL: car_apart near: player 1.s car stands 45.0 m apart on the two games \(limit 10 m\)' '^  FAILED \('
 rm "$box/$theirs.car"
-[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL7 PASS10 STAGING6 ' ] || {
+[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL11 PASS10 STAGING7 ' ] || {
   echo "tools_scenario: run-times.tsv:"
   cat "$HOME/.cache/tandem/run-times.tsv"
   exit 1
