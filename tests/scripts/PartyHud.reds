@@ -2,20 +2,68 @@
 // nameplate hangs.
 
 public class TandemVmTestPartyHud {
-  // Standing: 2 m above the feet. Seated with the car's marker slot read:
+  // On foot: over the head (core's PlatePoint). Seated with the car's marker slot read:
   // on that slot, the car's roof, where our marker hangs; 2 m above a
   // seated body's origin stood a metre over the roof, at the road's
   // vanishing point behind a chase camera (ride-4, gunfight, 2026-12-23).
   // A car without the slot: as standing.
   public static func TestASeatedPartnersPlateHangsOnItsCar() -> Void {
-    let feet = new Vector4(10.0, 20.0, 1.5, 1.0);
+    let above = new Vector4(10.0, 20.0, 3.5, 1.0);
     let roof = new Vector4(10.3, 19.8, 1.9, 0.0);
-    let standing = TandemPartyHud.PlateHead(feet, false, roof);
-    TandemVmAssert(standing.X == 10.0 && standing.Y == 20.0 && standing.Z == 3.5 && standing.W == 1.0, "standing: 2 m above the feet");
-    let seated = TandemPartyHud.PlateHead(feet, true, roof);
+    let standing = TandemPartyHud.PlateHead(above, false, roof);
+    TandemVmAssert(standing.X == 10.0 && standing.Y == 20.0 && standing.Z == 3.5 && standing.W == 1.0, "on foot: over the head");
+    let seated = TandemPartyHud.PlateHead(above, true, roof);
     TandemVmAssert(seated.X == 10.3 && seated.Y == 19.8 && seated.Z == 1.9, "seated: on the car's marker slot");
     TandemVmAssert(seated.W == 1.0, "a point, not a direction");
     TandemVmAssert(seated.Z < standing.Z - 1.0, "no longer a metre over the roof");
     TandemVmEqualStr(NameToString(TandemPartyHud.CarSlot()), "vehMappin", "the slot the game hangs a car's marker on");
+  }
+
+  // A car whose UI slots have no marker slot had all its components copied
+  // and walked every frame: once per car, once a second while none is found.
+  public static func TestACarsMarkerSlotIsLookedForOnce() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("carWalks", 0);
+    let entry = new TandemPartyEntry();
+    let car = new VmSlottedCar();
+    TandemVmPlace(car, EntityID.FromHash(9400ul), new Vector4(5.0, 5.0, 0.0, 1.0), 0.0);
+    TandemPartyHud.CarSlots(entry, car, 10.0);
+    TandemPartyHud.CarSlots(entry, car, 10.02);
+    TandemPartyHud.CarSlots(entry, car, 10.5);
+    TandemVmEqualInt(TandemVmGetInt("carWalks"), 1, "one walk while it sits there");
+    TandemPartyHud.CarSlots(entry, car, 11.1);
+    TandemVmEqualInt(TandemVmGetInt("carWalks"), 2, "none found: again a second later");
+    let other = new VmSlottedCar();
+    TandemVmPlace(other, EntityID.FromHash(9401ul), new Vector4(9.0, 5.0, 0.0, 1.0), 0.0);
+    TandemPartyHud.CarSlots(entry, other, 11.2);
+    TandemVmEqualInt(TandemVmGetInt("carWalks"), 3, "another car: at once");
+  }
+
+  // Markers off: a partner in a car nearby keeps its nameplate (no roof
+  // marker names it); in our own car, none.
+  public static func TestMarkersOffKeepsASeatedPartnersName() -> Void {
+    TandemVmAssert(TandemPartyHud.CarHides(true, false, true, 8.0), "the roof marker names it");
+    TandemVmAssert(!TandemPartyHud.CarHides(true, false, false, 8.0), "no marker: its nameplate");
+    TandemVmAssert(TandemPartyHud.CarHides(true, true, false, 3.0), "beside us in our car");
+    TandemVmAssert(!TandemPartyHud.CarHides(false, false, true, 3.0), "on foot");
+  }
+}
+
+// A car that counts how often its components are read (it has none).
+public class VmSlottedCar extends VmCar {
+  public func GetUISlotComponent() -> ref<SlotComponent> {
+    return null;
+  }
+
+  public func GetComponents() -> array<ref<IComponent>> {
+    TandemVmSetInt("carWalks", TandemVmGetInt("carWalks") + 1);
+    return [];
+  }
+}
+
+// core/src/presence.cpp SeatedPlateHidden (kNameplateGone 20).
+public abstract class VmStubsPartyHud {
+  public static func TandemPresence_SeatedPlateHidden(seated: Bool, inOurCar: Bool, distance: Float) -> Bool {
+    return seated && (inOurCar || distance < 20.0);
   }
 }

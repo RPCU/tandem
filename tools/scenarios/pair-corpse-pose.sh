@@ -35,10 +35,13 @@ now=$(psince | grep -E 'corpse: proxy [0-9]+ (now|last read|not readable|has no 
 note "partner copies: $(sed -En 's/.*corpse: proxy ([0-9]*) (now|last read) ([-0-9.]*) m.*/\1 \3 m/p' <<<"$now" | tr '\n' ',')"
 ! grep -q 'has no copy' <<<"$now" || fail "a body we told of has no copy on the partner"
 ! grep -q 'not readable' <<<"$now" || fail "a copy's ragdoll was never read back on the partner"
+copies=0
 while read -r m; do
+  copies=$((copies + 1))
   awk -v m="$m" 'BEGIN { exit !(m >= 0 && m <= 0.3) }' ||
     fail "a copy lies $m m from our body (more than 0.3 m)"
 done < <(sed -En 's/.*corpse: proxy [0-9]* (now|last read) ([-0-9.]*) m from.*/\2/p' <<<"$now")
+[ "$copies" -gt 0 ] || fail "no copy's distance from our body was read"
 reject 'degraded: fallback corpse pose'
 reject_partner 'degraded: fallback corpse pose'
 reject 'watchdog: game thread silent'
