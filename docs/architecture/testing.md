@@ -637,7 +637,10 @@ helps:
   Still a stop: the staging's checks, one without which the rest means
   nothing (`hard_miss` in `tools/scenario.sh`: no session, no body), a game
   that takes no command, a scenario's own `fail`, the ninth miss. (Round 1,
-  2026-12-24: five of eight stops were a wrong expectation.)
+  2026-12-24: five of eight stops were a wrong expectation.) Read the list
+  from its first miss: one takes some seconds (the pictures, the question
+  whether the game lives), which can cost the next short wait. Not for a
+  check inside `$( … )`: its `MISS` line would go into the variable.
 - `at` and `pat` make a teleport that did not hold again, twice at most (the
   ground not streamed in yet); the same landing twice is a bad spot and
   fails at once, and one the landing guard gave up on (`landing lost`) is
