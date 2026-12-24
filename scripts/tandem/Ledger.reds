@@ -553,6 +553,9 @@ public class TandemLedger {
         }
       }
     }
+    // One kept out is no target (TandemVisibility.Absent): the query above
+    // may not list it.
+    out = Max(out, this.KeptOf(entry));
     // The one killed, by its id: the query above leaves a body out as it dies
     // (niwaki-plaza, 2026-12-24: "0 dead" 0.2 s after the kill and for 15 s,
     // its body at rest there meanwhile).
@@ -564,6 +567,34 @@ public class TandemLedger {
     }
     let at = best.GetWorldPosition();
     TandemNative.Log(s"ledger: group \(TandemNative.EntityHex(entry)) \(TandemNames.Of(best.GetRecordID())): \(alive) alive, \(out) kept out, \(dead) dead, \(TandemRegions.EntryDeaths(entry)) death(s) in the ledger; the nearest at \(at.X) \(at.Y) \(at.Z)\(fate)");
+  }
+
+  // (test, "ledger group kept") the nearest of the last group we keep out:
+  // where it stands unseen, its health, and whether our V's view finds it
+  // (scenario ledger-group walks through it and shoots at it).
+  private func Kept(player: ref<PlayerPuppet>) -> Void {
+    let best: ref<ScriptedPuppet>;
+    let bestAt = 1000.0;
+    let i = 0;
+    while i < ArraySize(this.m_keptIds) {
+      let body = GameInstance.FindEntityByID(this.m_game, this.m_keptOwn[i]) as ScriptedPuppet;
+      if this.m_keptIds[i] == this.m_group && IsDefined(body) {
+        let far = Vector4.Distance(player.GetWorldPosition(), body.GetWorldPosition());
+        if far < bestAt {
+          best = body;
+          bestAt = far;
+        }
+      }
+      i += 1;
+    }
+    if !IsDefined(best) {
+      TandemNative.Log("ledger: none of the last group is kept out here");
+      return;
+    }
+    let at = best.GetWorldPosition();
+    let health = GameInstance.GetStatPoolsSystem(this.m_game).GetStatPoolValue(Cast<StatsObjectID>(best.GetEntityID()), gamedataStatPoolType.Health, true);
+    let viewed = GameInstance.GetTargetingSystem(this.m_game).GetLookAtObject(player, false, false);
+    TandemNative.Log(s"ledger: kept out at \(at.X) \(at.Y) \(at.Z), \(bestAt) m off, health \(health), our V's view \(viewed == best ? "finds it" : "does not find it"), \(TandemVisibility.StillOn(best))");
   }
 
   // (test) How many of our copies of this entry's people we keep out now.
@@ -599,6 +630,10 @@ public class TandemLedger {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
       TandemNative.Log("ledger: no V");
+      return;
+    }
+    if StrContains(command, "group kept") {
+      this.Kept(player);
       return;
     }
     if StrContains(command, "group") {

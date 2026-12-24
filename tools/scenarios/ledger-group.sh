@@ -1,5 +1,6 @@
 # As a host: one of several people a community posts together is killed; the others stay, alive and in sight, once it is calm again
 # shellcheck shell=bash disable=SC2317,SC2154
+# needs the pilot
 # Before the fix one of the living was kept out for the death (Ledger.reds
 # Buries), 40 ms after it at niwaki-plaza on rc-041d (2026-12-24): "N-2
 # alive, 1 kept out".
@@ -50,4 +51,47 @@ await_report 40 "ledger: group [0-9a-f]+ .*: $((before - 1)) alive, [01] kept ou
 note "back: $(since | grep -aoE 'ledger: (group|no group) .*' | tail -1)"
 since | has -aE 'the one killed: ALIVE' && fail "the one killed stands there alive again"
 shot ledger-group-back
+# The copy kept out for the death is nowhere for our V: it stands unseen at a
+# spot our V shoots at, hurting nobody, and walks through (Absent).
+mark
+cmd ledger group kept
+expect 'ledger: (kept out at|none of the last group)' 5
+kept=$(since | grep -aoE 'ledger: kept out at .*' | tail -1)
+if [ -n "$kept" ]; then
+  read -r kx ky kz <<<"$(sed -E 's/.*kept out at ([-0-9.]+) ([-0-9.]+) ([-0-9.]+),.*/\1 \2 \3/' <<<"$kept")"
+  kz=$(awk -v z="$kz" 'BEGIN { print z + 1.3 }')
+  mkdir -p "$out"
+  cat >"$out/kept-aim.pilot" <<PILOT
+limit 90
+needs veh == 0
+act equip weapon
+until weapon == 1 timeout 6
+walk $kx $ky within 3 pace walk timeout 40
+act look $kx $ky $kz 4
+wait 1
+PILOT
+  cat >"$out/kept-through.pilot" <<PILOT
+limit 60
+needs veh == 0
+repeat 5
+  act look $kx $ky $kz 1
+  trigger rt 1 0.25
+  wait 0.6
+end
+walk $kx $ky within 0.3 pace walk timeout 15
+PILOT
+  pilot "$out/kept-aim.pilot"
+  mark
+  cmd ledger group kept
+  expect 'ledger: kept out at .*, health 100[.0]*, our V.s view does not find it' 5
+  shot ledger-group-kept
+  # Its walk ends on the very spot: a body with its collision stops it 0.7 m off.
+  pilot "$out/kept-through.pilot"
+  mark
+  cmd ledger group kept
+  expect 'ledger: kept out at .*, health 100[.0]*,' 5
+  note "shot at and walked through: $(since | grep -aoE 'ledger: kept out .*' | tail -1)"
+else
+  note "none kept out here (the game did not post the one killed anew): not walked through"
+fi
 reject 'watchdog: game thread silent'
