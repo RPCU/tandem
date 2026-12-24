@@ -63,6 +63,9 @@ public class TandemWheelsRoller {
   public let player: Uint32;
   public let body: EntityID;
   public let since: Float;
+  // Its driver's seat changes when it got out (RemoteSeatChanges): a seat
+  // said after it, in a car, ends the roll.
+  public let seatChanges: Int32;
 }
 
 public class TandemWheelsSync {
@@ -1258,7 +1261,7 @@ public class TandemWheelsSync {
   // How our car's roll goes on (0), ends with no last state (1: our V in a
   // vehicle again, whose seat starts the player's one stream; another
   // player at its wheel, whose stream moves it now), or ends with a last
-  // state at rest (2: slow, its 12 s over, our V gone).
+  // state at rest (2: slow, its 30 s over, our V gone).
   public static func RollEnds(inVehicle: Bool, taken: Bool, gone: Bool, elapsed: Float, speed: Float) -> Int32 {
     if inVehicle || taken {
       return 1;
@@ -1294,6 +1297,7 @@ public class TandemWheelsSync {
     roller.player = event.player;
     roller.body = body;
     roller.since = this.m_now;
+    roller.seatChanges = TandemNative.RemoteSeatChanges(event.player);
     ArrayPush(this.m_rollers, roller);
     TandemNative.Log(s"wheels: player \(event.player)'s car rolls on with nobody at the wheel");
   }
@@ -1314,25 +1318,28 @@ public class TandemWheelsSync {
   }
 
   // A car its driver left rolling, followed on: its body here (not streamed
-  // out), its time not over, not at rest once its first half second is
-  // (its copy goes as its stream says), its driver still in the session
-  // and on foot (in a car again, its one stream is that car's: back in this
-  // one, its seat follows it), and nobody else at its wheel, our V or a
-  // partner (whose own stream moves it).
+  // out), its time not over, not at rest once its first half second is (by
+  // its stream's word, RemoteVehicleSpeed: the copy may stand or be put
+  // while the car rolls), its driver still in the session and on foot (a
+  // seat in a car said since it got out, this one or another: its one
+  // stream is that car's; its own seat is still the car until the tick's
+  // seats are read, after the wheels), and nobody else at its wheel, our V
+  // or a partner (whose own stream moves it).
   // script logic: each clause is a read of the scene this tick (the body,
-  // its speed, the seats, the session) with no rule of its own to share;
+  // the stream, the seats, the session) with no rule of its own to share;
   // its cases are tested in tests/scripts/Rolls.reds
   public func RollerGoesOn(roller: ref<TandemWheelsRoller>, body: ref<GameObject>, system: ref<TandemSystem>) -> Bool {
     if !IsDefined(body) || this.m_now - roller.since >= TandemWheels.RollSeconds() {
       return false;
     }
-    let vehicle = body as VehicleObject;
-    if IsDefined(vehicle) && this.m_now - roller.since > 0.5 && Vector4.Length(vehicle.GetLinearVelocity()) < TandemWheels.RestSpeed() {
+    if this.m_now - roller.since > 0.5 && TandemNative.RemoteVehicleSpeed(roller.player) < TandemWheels.RestSpeed() {
       return false;
     }
+    let seated = TDBID.IsValid(TandemNative.RemoteSeatVehicle(roller.player)) && TandemNative.RemoteSeatChanges(roller.player) != roller.seatChanges;
     let me = GetPlayer(this.m_game);
+    let vehicle = body as VehicleObject;
     let ours = IsDefined(me) && IsDefined(vehicle) && VehicleComponent.IsMountedToProvidedVehicle(this.m_game, me.GetEntityID(), vehicle) && VehicleComponent.IsDriver(this.m_game, me);
-    return !ours && !EntityID.IsDefined(system.CarOf(roller.player)) && IsDefined(system.PuppetOf(roller.player)) && !system.DrivenByOther(roller.body, roller.player);
+    return !ours && !seated && IsDefined(system.PuppetOf(roller.player)) && !system.DrivenByOther(roller.body, roller.player);
   }
 
   // ---- weapons in a vehicle ----

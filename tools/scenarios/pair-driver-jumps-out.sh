@@ -41,8 +41,12 @@ pmark
 pilot "$out/driver-jumps.pilot"
 expect 'wheels: our V left vehicle [0-9]+ the hard way \(kind [0-9]+, [0-9.]+ m/s, it rolls on\)' 5
 expect_partner 'wheels: player [0-9]+.s car rolls on with nobody at the wheel' 5
+pquery rolled0 car player 1
 pause 1 # settle: the measurement: the car 1 s after the exit on both screens
 shotpair pair-driver-jumps-out-1s
+pquery rolled1 car player 1
+awk -v a="${rolled0}" -v b="${rolled1}" 'BEGIN { if (split(a, p, " ") < 3 || split(b, q, " ") < 3) exit 1; exit !(sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) > 3) }' ||
+  fail "the car stood on the other game after the exit (the partner's copy: ${rolled0} -> ${rolled1})"
 pause 2 # settle: the measurement: 3 s after the exit
 shotpair pair-driver-jumps-out-3s
 pquery pown mounted

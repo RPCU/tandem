@@ -1156,6 +1156,14 @@ struct TandemNative : Red::IScriptable {
     return {q.i, q.j, q.k, q.r};
   }
 
+  // The speed its stream says now (the states', not the copy's: a copy may
+  // stand or be put while its car rolls); -1 when there is none.
+  static float RemoteVehicleSpeed(std::uint32_t player) {
+    const auto view = Runtime::Get().VehicleOf(player);
+    const auto &v = view.velocity;
+    return view.valid ? std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z) : -1.f;
+  }
+
   // Our V's ride (scripts/tandem/Transit.reds): proto::TransitKind (0 none,
   // 1 metro, 2 ride, 3 scene), proto::kTransit* flags, the metro's station
   // and next station (ENcartStations), the vehicle, the seat.
@@ -2912,6 +2920,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RemoteSeatOwner);
   RTTI_METHOD(RemoteVehiclePosition);
   RTTI_METHOD(RemoteVehicleOrientation);
+  RTTI_METHOD(RemoteVehicleSpeed);
   RTTI_METHOD(SendTransit);
   RTTI_METHOD(RemoteTransitChanges);
   RTTI_METHOD(RemoteTransitKind);

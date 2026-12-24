@@ -313,9 +313,13 @@ takes, as `EnteringCombatEvents` does) and logs the restrictions the V wears; th
   game the owner's own); a plain exit (an unmount, a step out of a car
   still rolling) is said as a `VehicleExit` of kind `Normal` before the
   `Seat`, its puppet getting out its own way. The others keep their copy
-  following (`kExitRolling`) instead of parking it, until it rests, its
-  driver is in a car or gone, our V or a partner takes the wheel, or its
-  body streams out. While it rolls by that word (`RollsByWord`), an owner
+  following (`kExitRolling`) instead of parking it, until its stream says
+  it rests (`RemoteVehicleSpeed`: the copy may stand or be put while the
+  car rolls), its driver says a seat in a car since it got out
+  (`RemoteSeatChanges`: its puppet still sits in the car on the tick the
+  exit is read, the wheels running before the seats) or is gone, our V or
+  a partner takes the wheel, or its body streams out (cases:
+  `tests/scripts/Rolls.reds`, in the tick's order). While it rolls by that word (`RollsByWord`), an owner
   riding in it sends nothing for it and no game follows the owner's seat
   in it: one stream moves it. Until 2026-12-24 only a hard exit rolled: the
   host's own car left by an unmount at 15.6 m/s stood still on the guest's

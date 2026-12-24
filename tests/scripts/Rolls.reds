@@ -1,6 +1,6 @@
 // A car its driver left rolling (scripts/tandem/Wheels.reds; vehicle-combat.md,
 // "The car rolls on, still ours"): how our roll ends (RollEnds), how long
-// the others follow a partner's (RollerGoesOn), the one stream that moves it
+// the others follow a partner's (RollerGoesOn, in the tick's order), the one stream that moves it
 // (RollsByWord), and the car a VehicleExit names (OnExit).
 public abstract class VmStubsRolls {
   // core's vehiclecombat::kRollUs and kRestSpeed.
@@ -19,6 +19,12 @@ public abstract class VmStubsRolls {
 
   public static func TandemWheels_OwnerOf(vehicle: Uint32) -> Uint32 {
     return vehicle;
+  }
+
+  // The speed the player's stream says (tenths of m/s; negative: none).
+  public static func TandemNative_RemoteVehicleSpeed(player: Uint32) -> Float {
+    let tenths = TandemVmGetInt("streamSpeedDm");
+    return tenths < 0 ? -1.0 : Cast<Float>(tenths) / 10.0;
   }
 }
 
@@ -45,6 +51,11 @@ public func VmRoller(player: Uint32, body: EntityID, since: Float) -> ref<Tandem
 }
 
 @addMethod(TandemWheelsSync)
+public func VmRollers() -> array<ref<TandemWheelsRoller>> {
+  return this.m_rollers;
+}
+
+@addMethod(TandemWheelsSync)
 public func VmOnExit(event: TandemWheelsEvent, system: ref<TandemSystem>) -> Void {
   this.OnExit(event, system);
 }
@@ -59,6 +70,9 @@ public class TandemVmTestRolls {
     system.Puppet(2u, body);
     let car = VmScene.Car(9300ul, t"Vehicle.Car", new Vector4(10.0, 5.0, 0.0, 1.0));
     TandemVmSetNative(car, "velocity", ToVariant(new Vector4(0.0, 12.0, 0.0, 0.0)));
+    TandemVmSetInt("streamSpeedDm", 120);
+    TandemVmSetInt("seatChanges", 4);
+    TandemVmSetInt("seatVehicle", 0);
     let puppet = new TandemPuppet();
     puppet.player = 2u;
     puppet.id = EntityID.FromHash(7300ul);
@@ -115,15 +129,55 @@ public class TandemVmTestRolls {
     TandemVmAssert(!wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "a partner at its wheel: not followed");
   }
 
-  // The driver back in a car (this one, or another): its one stream is
+  // The driver back in a car (this one, or another, its own or a
+  // partner's): a seat in a car said since it got out; its one stream is
   // that car's.
   public static func TestTheDriverBackInEndsTheRoller() -> Void {
     let wheels = TandemVmTestRolls.Scene(102.0);
     let roller = wheels.VmRoller(2u, EntityID.FromHash(9300ul), 100.0);
-    TandemVmTestRolls.System().m_puppets[0].car = EntityID.FromHash(9300ul);
-    TandemVmAssert(!wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "back in this car: its seat follows it");
-    TandemVmTestRolls.System().m_puppets[0].car = EntityID.FromHash(9400ul);
-    TandemVmAssert(!wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "in another car: its stream is that car's");
+    roller.seatChanges = 5;
+    TandemVmSetInt("seatChanges", 5);
+    TandemVmSetInt("seatVehicle", 1);
+    TandemVmAssert(wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "its seat as it got out (not yet read): followed");
+    TandemVmSetInt("seatChanges", 6);
+    TandemVmSetInt("seatVehicle", 0);
+    TandemVmAssert(wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "its leave said: followed");
+    TandemVmSetInt("seatChanges", 7);
+    TandemVmSetInt("seatVehicle", 1);
+    TandemVmAssert(!wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "a seat in a car since: not followed");
+  }
+
+  // One tick as the system runs it: the wheels first (the exit read, its
+  // roller made, the rollers followed) while its puppet still sits in the
+  // car (its Seat is read after, in DriveSeat); then the seat's leave; then
+  // a new seat, in another car: the roller lives until that one.
+  public static func TestTheRollerOutlivesItsTick() -> Void {
+    let wheels = TandemVmTestRolls.Scene(102.0);
+    let system = TandemVmTestRolls.System();
+    system.m_puppets[0].car = EntityID.FromHash(9300ul);
+    TandemVmSetInt("seatVehicle", 1);
+    let event: TandemWheelsEvent;
+    event.kind = 3;
+    event.player = 2u;
+    event.vehicle = 2u;
+    event.a = 0;
+    event.b = 1;
+    wheels.VmOnExit(event, system);
+    let rollers = wheels.VmRollers();
+    TandemVmEqualInt(ArraySize(rollers), 1, "a roller made");
+    let roller = rollers[0];
+    TandemVmAssert(roller.body == EntityID.FromHash(9300ul), "its car, as its puppet still sits in it");
+    TandemVmAssert(wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), system), "its tick: followed (its seat not read yet)");
+    system.m_puppets[0].car = EntityID.FromHash(0ul);
+    TandemVmSetInt("seatChanges", 5);
+    TandemVmSetInt("seatVehicle", 0);
+    wheels.VmSet(GetGameInstance(), 1u, 102.1);
+    TandemVmAssert(wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), system), "its seat left: followed");
+    system.m_puppets[0].car = EntityID.FromHash(9400ul);
+    TandemVmSetInt("seatChanges", 6);
+    TandemVmSetInt("seatVehicle", 1);
+    wheels.VmSet(GetGameInstance(), 1u, 104.0);
+    TandemVmAssert(!wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), system), "in another car: not followed");
   }
 
   // Its body streamed out, its driver gone from the session, at rest, or
@@ -135,8 +189,13 @@ public class TandemVmTestRolls {
     wheels.VmSet(GetGameInstance(), 1u, 131.0);
     TandemVmAssert(!wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "its 30 s over");
     wheels.VmSet(GetGameInstance(), 1u, 102.0);
-    TandemVmSetNative(TandemVmTestRolls.Car(), "velocity", ToVariant(new Vector4(0.0, 0.2, 0.0, 0.0)));
-    TandemVmAssert(!wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "at rest");
+    TandemVmSetNative(TandemVmTestRolls.Car(), "velocity", ToVariant(new Vector4(0.0, 0.0, 0.0, 0.0)));
+    TandemVmSetInt("streamSpeedDm", 80);
+    TandemVmAssert(wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "its copy standing, its stream at 8 m/s: followed");
+    TandemVmSetInt("streamSpeedDm", 2);
+    TandemVmAssert(!wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "its stream at rest");
+    TandemVmSetInt("streamSpeedDm", -1);
+    TandemVmAssert(!wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "no stream");
     wheels.VmSet(GetGameInstance(), 1u, 100.2);
     TandemVmAssert(wheels.RollerGoesOn(roller, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "slow in its first half second: still followed");
     let empty = TandemVmTestRolls.Scene(102.0);

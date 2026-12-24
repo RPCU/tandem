@@ -1195,9 +1195,11 @@ struct NetThread::Impl {
                                          .position = e.hit.position,
                                          .vector = e.hit.direction});
               } else if constexpr (std::is_same_v<E, events::RemoteVehicleExit>) {
-                log::Info("wheels: player {} left vehicle {:#x} the hard way (kind {}, flags {})",
-                          e.exit.player, e.exit.vehicle, static_cast<int>(e.exit.kind),
-                          e.exit.flags);
+                log::Info("wheels: player {} left vehicle {:#x} {} (kind {}, flags {})",
+                          e.exit.player, e.exit.vehicle,
+                          e.exit.kind == proto::ExitKind::Normal ? "by a plain exit"
+                                                                 : "the hard way",
+                          static_cast<int>(e.exit.kind), e.exit.flags);
                 runtime.PushWheelsEvent({.kind = WheelsEvent::Kind::Exit,
                                          .player = e.exit.player,
                                          .vehicle = e.exit.vehicle,

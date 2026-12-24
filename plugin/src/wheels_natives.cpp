@@ -457,7 +457,8 @@ struct TandemWheels : Red::IScriptable {
                                                   .position = Of(position),
                                                   .direction = Of(direction)});
   }
-  // Our V left `vehicle` the hard way (proto::ExitKind, kExit* flags).
+  // Our V left `vehicle` the hard way, or by a plain exit from a car still
+  // rolling (proto::ExitKind, kExit* flags).
   static void SendExit(std::uint32_t vehicle, std::int32_t kind, std::int32_t flags,
                        Red::Vector4 velocity) {
     if (kind < 0 || kind > static_cast<std::int32_t>(proto::ExitKind::Exploded))
