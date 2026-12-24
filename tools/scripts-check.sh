@@ -32,12 +32,13 @@ ours=$(cd "${1:-$root/scripts/tandem}" && pwd)
 
 # (Our own tree and both versions only: nothing else is a whole pass.) Beside
 # checks-once.sh's own list: the scenarios and the pilot's routines, which
-# record-names.py reads; the reference scripts scripts-temporaries.py reads;
-# whose mods; Python.
+# record-names.py reads, and its TweakDB; the reference scripts
+# scripts-temporaries.py reads; whose mods; Python.
 key() {
   "$root/tools/checks-once.sh" --key scripts-check.sh "$game" "$(python3 --version)" "$({
     (cd "$root" && find tools/scenarios tools/pilot -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum)
-    find "$cache/ref/gamescripts/vanilla" "$cache/ref/codeware/scripts" -type f -printf '%p %s %T@\n' 2>/dev/null | LC_ALL=C sort
+    find "$cache/ref/gamescripts/vanilla" "$cache/ref/codeware/scripts" \
+      "${TANDEM_TWEAKDB:-$cache/tweakdb/tweakdb_ep1.bin}" -type f -printf '%p %s %T@\n' 2>/dev/null | LC_ALL=C sort
   } | sha256sum)"
 }
 passes=$cache/scripts-passed
@@ -47,6 +48,7 @@ if [ "$ours" = "$root/scripts/tandem" ] && [ -z "${TANDEM_REDSCRIPT_VERSIONS:-}"
   pass=$passes/$before.redscripts
   if [ "${TANDEM_CHECKS:-}" != always ] && [ -n "$(find "$pass" -mmin -720 2>/dev/null)" ]; then
     [ -z "${TANDEM_BUNDLE_OUT:-}" ] || cp "$pass" "$TANDEM_BUNDLE_OUT"
+    cat "${pass%.redscripts}.summary"
     echo "scripts:check: these files passed at $(date -r "$pass" +%H:%M): not checked again (TANDEM_CHECKS=always does)"
     exit 0
   fi
@@ -273,6 +275,7 @@ done
 if [ -n "$before" ] && now=$(key) && [ "${now%-*}" = "${before%-*}" ]; then
   mkdir -p "$passes"
   find "$passes" -type f -mmin +720 -delete
+  printf 'scripts:check: %s\n' "${summary[@]}" >"$passes/$now.summary" # (before the bundle: it says the pass is whole)
   cp "$built" "$work/passed" && mv "$work/passed" "$passes/$now.redscripts"
 fi
 for line in "${summary[@]}"; do echo "scripts:check: $line"; done
