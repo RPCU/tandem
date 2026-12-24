@@ -140,6 +140,79 @@ TEST_CASE("a V aiming from a seat: its own arms, the gun pointing where V's poin
   CHECK_FALSE(pose::AimsByHand(proto::SeatCombat::Gunner));
 }
 
+namespace {
+// V with its launcher out (the game's rig, 2.51): its chest as the rig's
+// reference, its right arm in its reference pose, out to the side.
+pose::Pose LauncherOut() {
+  std::array<proto::Quat, kBones> model{};
+  const auto at = [&model](const char *name) -> proto::Quat & {
+    return model[static_cast<std::size_t>(pose::BoneIndex(name))];
+  };
+  at("RightShoulder") = pose::Normalized({-0.1973f, -0.9797f, 0.0249f, -0.0268f});
+  auto p = pose::FromModel(model, {0, 0, 0.95f}, 0.95f);
+  const auto local = [&p](const char *name) -> proto::Quat & {
+    return p.local[static_cast<std::size_t>(pose::BoneIndex(name))];
+  };
+  local("RightArm") = {0.00452f, 0.02068f, -0.19811f, 0.97995f};
+  local("RightForeArm") = {};
+  local("RightHand") = {-0.03003f, 0.f, 0.f, 0.99955f};
+  local("RightHandMiddle1") = AxisAngle(0, 0, 1, 0.3f);
+  local("LeftArm") = AxisAngle(0, 1, 0, 1.1f);
+  return p;
+}
+// Where a right arm's bone points in model space (it lies along its -X).
+proto::Vec3 Points(const pose::Pose &p, const char *name) {
+  const auto q = pose::ToModel(p)[static_cast<std::size_t>(pose::BoneIndex(name))];
+  return {-(1.f - 2.f * (q.j * q.j + q.k * q.k)), -2.f * (q.i * q.j + q.r * q.k),
+          -2.f * (q.i * q.k - q.r * q.j)};
+}
+} // namespace
+
+TEST_CASE("a launcher out: the right arm the game leaves out to the side hangs") {
+  const auto out = LauncherOut();
+  REQUIRE(Points(out, "RightArm").x > 0.99f); // straight out to its right
+  auto p = out;
+  pose::RestRightArm(p);
+  for (const auto *name : {"RightArm", "RightForeArm", "RightHand"}) {
+    CHECK(Points(p, name).z < -0.9f); // down
+    CHECK(Points(p, name).x > 0.f);   // clear of the body
+  }
+  CHECK(Points(p, "RightForeArm").y > 0.2f); // the elbow bent forward
+  // Nothing else: the aiming arm, the fingers.
+  for (std::size_t bone = 0; bone < kBones; ++bone) {
+    const auto name = pose::kBoneNames[bone];
+    if (name != "RightArm" && name != "RightForeArm" && name != "RightHand")
+      CHECK(p.local[bone] == out.local[bone]);
+  }
+  // Hanging already: left as it is, so twice is once.
+  auto twice = p;
+  pose::RestRightArm(twice);
+  CHECK(twice.local == p.local);
+  // Whatever the chest does, it hangs.
+  auto bent = out;
+  bent.local[static_cast<std::size_t>(pose::BoneIndex("Spine1"))] = AxisAngle(1, 0, 0, -0.7f);
+  pose::RestRightArm(bent);
+  CHECK(Points(bent, "RightArm").z < -0.9f);
+}
+
+TEST_CASE("the right arm on its way out to the side, and back, never gets far") {
+  const auto out = LauncherOut();
+  auto down = out;
+  pose::RestRightArm(down);
+  for (int step = 0; step <= 20; ++step) {
+    auto p = out;
+    for (std::size_t bone = 0; bone < kBones; ++bone)
+      p.local[bone] =
+          pose::Slerp(down.local[bone], out.local[bone], static_cast<float>(step) / 20.f);
+    pose::RestRightArm(p);
+    CHECK(Points(p, "RightArm").z < -0.75f);
+  }
+  // Put away: a little longer, while it still comes back.
+  CHECK(pose::RestLeft(0.f, true, 0.03f) == pose::kRestAfterSeconds);
+  CHECK(pose::RestLeft(0.3f, false, 0.1f) == doctest::Approx(0.2f));
+  CHECK(pose::RestLeft(0.1f, false, 1.f) == 0.f);
+}
+
 TEST_CASE("the aiming arms blend in and out across 0.2 s") {
   CHECK(pose::AimWeight(0.f, true, 0.1f) == doctest::Approx(0.5f));
   CHECK(pose::AimWeight(0.5f, true, 0.2f) == 1.f);

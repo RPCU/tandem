@@ -175,3 +175,31 @@ public static func Emptied(game: GameInstance, id: EntityID) -> Void {
   }
   wrappedMethod(game, id);
 }
+
+// V's cutscene body copies our V's hands (Body.reds KeepOurHandsOff).
+public class TandemVmTestOurHands {
+  // The game's component as its template has it, and what it leaves out of
+  // our V's slots once the body is built.
+  private static func Omits(slot: TweakDBID) -> Bool {
+    let impostor = new gameImpostorComponent();
+    let parts: array<ref<IComponent>>;
+    ArrayPush(parts, new AnimationControllerComponent());
+    ArrayPush(parts, impostor);
+    TandemBodies.KeepOurHandsOff("male", parts);
+    return ArrayContains(impostor.slotIDsToOmit, slot);
+  }
+
+  public static func TestThePuppetsHandsAreItsPlayers() -> Void {
+    TandemVmAssert(TandemVmTestOurHands.Omits(t"AttachmentSlots.WeaponRight"), "the right hand is not our V's");
+    TandemVmAssert(TandemVmTestOurHands.Omits(t"AttachmentSlots.WeaponLeft"), "nor the left (a second gun, a launcher)");
+    TandemVmAssert(!TandemVmTestOurHands.Omits(t"AttachmentSlots.RightArm"), "the arms' slot as the game has it");
+  }
+
+  // A body without the component (another template): nothing to do.
+  public static func TestABodyWithoutIt() -> Void {
+    let parts: array<ref<IComponent>>;
+    ArrayPush(parts, new AnimationControllerComponent());
+    TandemBodies.KeepOurHandsOff("female", parts);
+    TandemVmAssert(ArraySize(parts) == 1, "left as it is");
+  }
+}

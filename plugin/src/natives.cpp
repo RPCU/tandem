@@ -955,6 +955,7 @@ struct TandemNative : Red::IScriptable {
   static bool PoseBlades(std::uint32_t player, Red::Handle<Red::ent::Entity> entity) {
     return engine::HoldBladesOut(player, entity);
   }
+  static void PoseLauncher(bool drawn) { engine::PoseLauncher(drawn); }
   static void VehicleSmoothing(bool on) { Runtime::Get().SetVehicleSmoothing(on); }
 
   // Our V's look (customization keys + the clothes shown, its voice tone),
@@ -3104,6 +3105,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(PoseStreamReport);
   RTTI_METHOD(PoseSeatedHips);
   RTTI_METHOD(PoseBlades);
+  RTTI_METHOD(PoseLauncher);
   RTTI_METHOD(VehicleSmoothing);
   RTTI_METHOD(SendRegroup);
   RTTI_METHOD(TakenFar);

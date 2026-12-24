@@ -313,3 +313,54 @@ tandem puppet]
   (`player_{wa,ma}_tpp_cutscene.ent`) have the component.
 - [2.51-offline] for all of it; on a puppet: [unverified] (`partner-face`,
   `pair-face`).
+
+### 13.502 The arm launcher drawn: V's clips move the left arm alone, and the launcher's own graph holds it open when told nothing (2026-12-24, the 2.51 archives read: anims decoded, not run; two games' stills)
+
+- **The clips** (`base\animations\cyberware\launcher\pma_launcher.anims`, on
+  `player_man_skeleton.rig`): `cw_charge`, `cw_charge_loop`, `cw_safe`,
+  `cw_action_normal`, `cw_unequip`, `melee_first_equip` have no key for
+  `RightArm`: it stays in the rig's reference pose, straight out to the side
+  (the hand 0.74 m aside at 1.49 m), out of first person's sight.
+  `cw_charge_loop` holds the left hand 0.48 m ahead of the shoulder's line, a
+  little under the eyes, the wrist bent down under the launcher.
+  [2.51-offline] Our pose stream showed just that on a puppet (`pair-arms`
+  17:34): the right arm out, the left one aimed. [2.51-tested]
+- **Decoding** (`animAnimationBufferCompressed`, a chunk at `dataAddress`):
+  `numAnimKeys` keys of 10 bytes (time, bone word, three u16 for -1 to 1),
+  `numAnimKeysRaw` of 16 (three floats), `numConstAnimKeys` of 16, then the
+  tracks; the bone word: 13 bits of bone, 2 of kind (0 place, 1 turn), the
+  sign of w. A turn v is (v·sqrt(2 - v²), 1 - v²). [2.51-offline]
+- **The launcher** (`a0_006__launcher.ent`: `a0_006_ma__launcher.rig`,
+  `cw_launcher_ma.anims`, `left_hand_cyberware.animgraph`): its graph's
+  "READY" plays a clip by the feature `LeftHandCyberware`'s `is…Action` and,
+  with none set, the rig's reference pose, where the launcher is open as in
+  `cw_charge_loop` (its base 2.5 cm over the forearm's bone; folded: 2 cm
+  under), only its round further back. So a puppet's, told nothing, is open,
+  unlike the mantis blades' (§13.499). [2.51-offline] Not seen: the partner
+  wore a coat, whose sleeve covers the forearm to the wrist. [unverified]
+
+### 13.503 The impostor component: V's cutscene body copies what our V has in its slots (2026-12-24, the exe and the templates read; two games' logs)
+
+- **Where**: `gameImpostorComponent`, in `player_ma_tpp_cutscene.ent` and
+  `player_wa_tpp_cutscene.ent`, the puppets' templates. The game has the same
+  bodies without it: `player_{ma,wa}_tpp_cutscene_no_impostor.ent` (a man's
+  differs by that component alone; a woman's also has no
+  `gameuiCharacterCustomizationHairstyleController`, and one animated
+  component more). [2.51-offline]
+- **What it does**: attached (`ImpostorComponent_OnAttach`, 4002093843), it
+  takes the local player, puts each item of its slots in the body's own by
+  the transaction system, and listens to those slots
+  (`gameImpostorComponentSlotListener`): an item added is given to the body
+  and put in the same slot, one removed is taken out. A slot in
+  `slotIDsToOmit` (+0xB8) is passed over in all three. `isCharacterReplica`
+  (+0xB2) limits the attach to one kind of entity, not read. [2.51-offline]
+- **Seen**: on the game whose V drew mantis blades, gorilla arms, monowire
+  or launcher, the other V's puppet held the same item 60 to 170 ms later
+  and until it was put away, while that V's game said `none / none` (twelve
+  draws of twelve, `pair-arms` 17:33); a gun and fists too, until the next
+  `Held` put the hands right (`pair-hand-grip` 2026-12-21), though not every
+  time (fists, `pair-arms` 17:33:03: not seen). [2.51-tested]
+- **The arms**: the puppet's own arms controller
+  (`gameuiCharacterCustomizationArmCyberwareController`) listens to the
+  puppet's own slots, not to our V's, and changes nothing while none of its
+  weapon and arm slots has an item. [2.51-offline]

@@ -3093,6 +3093,7 @@ public class TandemSystem extends ScriptableSystem {
       return;
     }
     TandemNative.SendHeld(right, left, TandemMods.ItemHint(right), TandemMods.ItemHint(left));
+    TandemNative.PoseLauncher(!TDBID.IsValid(right) && TandemArms.IsLauncher(left));
     this.m_sentRight = right;
     this.m_sentLeft = left;
     this.m_sentHeld = true;

@@ -293,6 +293,10 @@ SourceMap g_source; // job threads, under g_sourceLock
 // are its own bones' (pose::AimWeight; under g_sourceLock).
 std::atomic_bool g_aimByHand{false};
 float g_aimWeight = 0.f;
+// Our V has its launcher out (PoseLauncher), and how long its right arm may
+// be out to the side yet (pose::RestLeft; under g_sourceLock).
+std::atomic_bool g_launcher{false};
+float g_restLeft = 0.f;
 std::mutex g_sourceLock;
 std::chrono::steady_clock::time_point g_lastSend{};
 std::atomic_bool g_warnedSource{false};
@@ -347,6 +351,7 @@ void ReadSource(std::uintptr_t object) {
 
   std::array<std::uint32_t, pose::kBones> index{}, own{};
   float referenceHips = 1.f, aimWeight = 0.f;
+  bool restArm = false;
   {
     std::lock_guard _(g_sourceLock);
     if (now - g_lastSend < kSendInterval)
@@ -354,6 +359,8 @@ void ReadSource(std::uintptr_t object) {
     const float since = std::min(std::chrono::duration<float>(now - g_lastSend).count(), 1.f);
     g_aimWeight = pose::AimWeight(g_aimWeight, g_aimByHand.load(std::memory_order_relaxed), since);
     aimWeight = g_aimWeight;
+    g_restLeft = pose::RestLeft(g_restLeft, g_launcher.load(std::memory_order_relaxed), since);
+    restArm = g_restLeft > 0.f;
     if (g_source.skeleton != skeleton || g_source.signature != signature) {
       g_source = {};
       g_source.skeleton = skeleton;
@@ -401,6 +408,8 @@ void ReadSource(std::uintptr_t object) {
     pose::AimArms(model, view, aimWeight);
   }
   auto sent = pose::FromModel(model, hips, referenceHips);
+  if (restArm)
+    pose::RestRightArm(sent);
   if (g_ownBehind.load(std::memory_order_acquire) != 0) {
     // Behind a rider: the look its body has no part in (pillion::LookAside).
     std::lock_guard _(g_ownViewLock);
@@ -1694,6 +1703,14 @@ void PoseSeatCombat(int mode) {
               aims ? "aims from its seat: its arms are read from its own bones, blended in"
                    : "no longer aims from a seat: its arms are its shadow's again",
               mode);
+}
+
+void PoseLauncher(bool drawn) {
+  if (g_launcher.exchange(drawn) != drawn)
+    log::Info("pose stream: our V's launcher {}",
+              drawn ? "is out: its right arm, which the game leaves out to the side, is sent "
+                      "hanging"
+                    : "is put away");
 }
 
 void PoseStreamReport() {
