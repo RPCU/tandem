@@ -1680,6 +1680,22 @@ same), then pass on a rerun. Since 2026-11-19:
   evidence is kept under `.cache/scenarios/`.
   After a fresh start the reset runs as `ensure`; it also clears test
   abilities and the revive cooldown.
+- A deploy checks each content once (`tools/checks-once.sh`: natives:check and
+  scripts:check, 81 s on a loaded laptop, for each game started before): a
+  pass is kept 12 h in `~/.cache/tandem/checks-passed`, by a hash of every
+  file those checks read; `TANDEM_CHECKS=always` checks again.
+- Each script and scenario check (`strings:check`, `threads:check`,
+  `clocks:check`, `logic:check`, `names:check`…, alone or in
+  `scripts:check`) goes through `tools/check-kept.py`: one that passed is not
+  run again, in any work tree, until something it read changes. What it read
+  is watched as it runs (files, folders, paths looked for, our modules), not
+  listed by hand. A failure is never kept.
+- `scripts:check` itself keeps a pass 12 h with its bundle
+  (`~/.cache/tandem/scripts-passed`), under a hash of all it read (that same
+  list, the scenarios, the pilot, the reference scripts, whose mods): the
+  same files again, from `scripts:test`, a deploy or another work tree, take
+  a second. `TANDEM_CHECKS=always` after installing a mod on the game
+  machine.
 - `task deploy` installs the DLL, scripts and tweaks on the game machine. A
   test `tandem.ini` with `role = host` and `autoload = true` loads the last
   save on its own; run `task peer -- join anya --mode mirror` here.
