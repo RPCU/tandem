@@ -798,10 +798,17 @@ std::uint64_t Referee::CrossingUs() const {
   return m_lossy ? 3'000'000 : std::max<std::uint64_t>(3'000'000, LagUs());
 }
 
-// A cut link (Referee::Cut): this many states with no gap longer than this
-// before it, then a gap longer than this.
+// A cut link (Referee::Cut): this many states over this long at least, no gap
+// among them longer than this, then a gap longer than this.
 constexpr std::uint32_t kSteady = 5;
 constexpr std::uint64_t kCutUs = 1'000'000;
+
+bool Referee::SpokeSteadily(p::PlayerId from) const {
+  const auto steady = m_steady.find(from);
+  const auto heard = m_heardUs.find(from);
+  return steady != m_steady.end() && heard != m_heardUs.end() && steady->second.states >= kSteady &&
+         heard->second >= steady->second.sinceUs + kCutUs;
+}
 
 // What a player said while its link passed nothing comes after it, resent, and
 // the host passes it on: as late as a reliable word may come, and the cut on
@@ -814,8 +821,7 @@ std::uint64_t Referee::CutUs(std::uint64_t agoUs) const {
       cut = std::max(cut, last.lastedUs);
   // One that goes on now: what is owed since is not late yet.
   for (const auto &[player, heardUs] : m_heardUs)
-    if (const auto steady = m_steady.find(player);
-        steady != m_steady.end() && steady->second >= kSteady && heardUs <= m_nowUs)
+    if (heardUs <= m_nowUs && SpokeSteadily(player))
       if (const auto quiet = m_nowUs - heardUs;
           quiet > kCutUs && quiet <= m_options.limits.reliableLagUs + kCutUs)
         cut = std::max(cut, quiet);
@@ -971,14 +977,14 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
   ++m_received[message.index()];
   // Its link was cut: it spoke steadily, then nothing came for over a second.
   // (Longer than the timeout is no cut: it had left.)
-  auto &steady = m_steady[from];
   if (const auto heard = m_heardUs.find(from);
       heard != m_heardUs.end() && nowUs > heard->second + kCutUs) {
-    if (steady >= kSteady && nowUs - heard->second <= m_options.limits.reliableLagUs + kCutUs)
+    if (SpokeSteadily(from) && nowUs - heard->second <= m_options.limits.reliableLagUs + kCutUs)
       m_cuts[from] = {.lastedUs = nowUs - heard->second, .overUs = nowUs};
-    steady = 0;
+    m_steady.erase(from);
   }
-  steady += m_lossy ? 1 : 0;
+  if (m_lossy && ++m_steady[from].states == 1)
+    m_steady[from].sinceUs = nowUs;
   // Another guest's, as the host says it: silent for 3 s by then (Timing).
   if (const auto *silent = std::get_if<p::PlayerSilent>(&message); silent && !m_host) {
     if (silent->silent)
@@ -1278,6 +1284,7 @@ void Referee::Received(p::PlayerId from, const p::Message &message, std::uint64_
       handover && OwnerOf(handover->npc) != m_self &&
       // (Asked while we ran it, before the host heard that it went or that we
       // refused it: sim-fuzz --mix, seed 21108.)
+      !(gave != m_gaveAwayUs.end() && m_nowUs - gave->second < LagUs()) &&
       !NpcRanBy(handover->npc, m_self, LagUs()) &&
       !(m_gaveAway.contains(handover->npc) && m_gaveAway.at(handover->npc) == handover->to))
     Add("authority.not-owner", std::format("the host asks us to hand over npc {}, which player {} "

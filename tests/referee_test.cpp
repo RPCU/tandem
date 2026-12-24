@@ -633,7 +633,8 @@ TEST_CASE("referee: a word said while a link was cut may be later by the cut, on
     host.Received(2, proto::Vitals{.player = 2, .revision = 2}, 20 * kSecond);
     for (auto at = 20 * kSecond; !cut && at < 24 * kSecond; at += 500'000)
       host.Received(3, proto::PlayerState{.seq = ++seq}, at);
-    host.Received(3, proto::PlayerState{.seq = ++seq}, 24 * kSecond);
+    for (const auto at : {24 * kSecond, 25 * kSecond})
+      host.Received(3, proto::PlayerState{.seq = ++seq}, at);
     host.Received(3, revive(3), 25 * kSecond + 100'000);
     return Rules(host);
   };
@@ -700,7 +701,8 @@ TEST_CASE("referee: a word said while a link was cut may be later by the cut, on
     std::uint32_t seq = 0;
     for (auto at = 10 * kSecond; at <= 12 * kSecond; at += 250'000)
       guest.Received(1, proto::PlayerState{.player = 1, .seq = ++seq}, at);
-    guest.Received(1, proto::PlayerState{.player = 4, .seq = 1}, 12 * kSecond);
+    guest.Received(1, proto::HitTaken{.player = 3, .by = proto::HitBy::Player, .attacker = 4},
+                   12 * kSecond);
     for (auto at = 12 * kSecond; !cut && at <= 15 * kSecond; at += 250'000)
       guest.Received(1, proto::PlayerState{.player = 1, .seq = ++seq}, at);
     guest.Tick(15 * kSecond);
