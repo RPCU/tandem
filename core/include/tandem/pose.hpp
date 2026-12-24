@@ -189,9 +189,6 @@ public:
   std::uint32_t Received() const { return m_received; }
   // Host clock of the newest pose (0: none).
   std::uint64_t NewestUs() const { return m_samples.empty() ? 0 : m_samples.back().timeUs; }
-  // The newest pose's hips over the ground, as a share of the rig's reference
-  // hips height (1 standing; 0: no pose).
-  float NewestHips() const { return m_samples.empty() ? 0.f : m_samples.back().pose.hips.z; }
   // How far apart the poses come (sender time), smoothed: a far player's
   // come less often (netcode.md, relevance), and are drawn that much later.
   std::uint64_t IntervalUs() const { return static_cast<std::uint64_t>(m_intervalUs); }

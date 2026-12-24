@@ -8,7 +8,6 @@
 #include <RED4ext/RED4ext.hpp>
 
 #include "engine/access.hpp"
-#include "runtime.hpp"
 
 #include "tandem/revive.hpp"
 
@@ -227,13 +226,9 @@ struct TandemReviveRules : Red::IScriptable {
     return revive::LifeNotice(was, life);
   }
   static std::int32_t Outline(std::int32_t life) { return revive::Outline(life); }
-  // With the pose stream's state here and that player's newest pose
-  // (core revive::DownedPose). Not pure, but any thread may call it.
-  static std::uint64_t DownedPose(std::uint32_t player, std::int32_t life, bool seated,
-                                  float downFor, bool lying) {
-    auto pose = Runtime::Get().PoseSeenOf(player);
-    pose.stream = engine::FeatureIsOn(engine::feature::kPoseStream);
-    return revive::DownedPose(life, seated, pose, downFor, lying);
+  // With the pose stream's state here (core revive::DownedPose).
+  static std::uint64_t DownedPose(std::int32_t life, bool seated) {
+    return revive::DownedPose(life, engine::FeatureIsOn(engine::feature::kPoseStream), seated);
   }
 
   RTTI_IMPL_TYPEINFO(TandemReviveRules);

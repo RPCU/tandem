@@ -4,7 +4,6 @@
 # Not asked here: that the game shows the prompt on a body lying on the
 # ground (our V must look down at it: the pilot's or a hand's, prompts.md).
 ensure host
-allow_fallback 'downed pose' # the mock player sends no downed pose
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode mirror --offset 1.2,0,0 --body female --go-down 10
 expect 'joined \(player [0-9]+' 20
 # An earlier scenario's revive must not make this fall an "out" (300 s cooldown).

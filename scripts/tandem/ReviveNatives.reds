@@ -139,8 +139,7 @@ public native class TandemReviveRules extends IScriptable {
   // A partner's life changed: 0 no notice, 1 down, 2 out, 3 up.
   public static native func LifeNotice(was: Int32, life: Int32) -> Int32
   public static native func Outline(life: Int32) -> Int32
-  // A downed or out partner's puppet on foot, the workspot it lies in when no
-  // pose shows it lying: down for `downFor` seconds, `lying` in it already
-  // (0: none).
-  public static native func DownedPose(player: Uint32, life: Int32, seated: Bool, downFor: Float, lying: Bool) -> Uint64
+  // A downed or out partner's puppet on foot, the workspot it lies in when
+  // the pose stream is off here (0: none).
+  public static native func DownedPose(life: Int32, seated: Bool) -> Uint64
 }

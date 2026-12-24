@@ -532,7 +532,6 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-boss-grab-missed", "a boss's grab its host decided, played on your V (it missed you here)");
     this.Text("Tandem-Degraded-Id-body-incomplete", "a player's body is missing a part");
     this.Text("Tandem-Degraded-Id-workspot-not-entered", "an NPC could not take its work spot");
-    this.Text("Tandem-Degraded-Id-downed-pose", "how a downed partner lies");
     this.Text("Tandem-Degraded-Id-workspot-unread", "what an NPC sits or leans on, read for the others");
     this.Text("Tandem-Degraded-Id-pose-data", "which of a player's poses have a third-person animation");
     this.Text("Tandem-Degraded-Id-pose-data-unread", "a player's pose read from the game's data");
@@ -1389,7 +1388,6 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-boss-grab-missed", "une saisie de boss décidée par son hôte, jouée sur votre V (elle vous a manqué ici)");
     this.Text("Tandem-Degraded-Id-body-incomplete", "il manque un élément au corps d'un joueur");
     this.Text("Tandem-Degraded-Id-workspot-not-entered", "un PNJ n'a pas pu prendre son poste d'activité");
-    this.Text("Tandem-Degraded-Id-downed-pose", "la position d'un partenaire à terre");
     this.Text("Tandem-Degraded-Id-workspot-unread", "ce sur quoi un PNJ est assis ou appuyé, lu pour les autres");
     this.Text("Tandem-Degraded-Id-pose-data", "quelles poses d'un joueur ont une animation à la troisième personne");
     this.Text("Tandem-Degraded-Id-pose-data-unread", "la pose d'un joueur lue dans les données du jeu");
