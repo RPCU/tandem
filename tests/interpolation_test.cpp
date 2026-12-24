@@ -197,6 +197,56 @@ TEST_CASE("a V put a few metres off is there at once: neither flown past nor dra
   }
 }
 
+TEST_CASE("a real V put 7 m off, as its game told it: there at once") {
+  // Two games, 2026-12-06 (pair-blade-deflect), places from its first: the
+  // jump told as 112 m/s, then nothing for 0.2 s, standing. Drawn before
+  // #1224: some 20 m on, then 13 m back in a frame.
+  struct Heard {
+    std::uint64_t atUs, wayUs; // stamped, and on its way
+    float x, y, z, vx, vy, vz;
+  };
+  constexpr Heard kHeard[] = {
+      {0, 193, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {267'236, 1'025, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {490'844, 176, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {700'648, 400, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {932'571, 530, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {1'191'883, 227, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {1'423'905, 242, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {1'632'566, 251, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {1'859'187, 243, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {1'933'535, 57'320, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+      {1'990'607, 248, 7.f, 0.0409f, -0.0028f, 112.f, 0.65f, -0.05f},
+      {2'190'909, 209, 7.f, 0.0409f, -0.0028f, 0.f, 0.f, 0.f},
+      {2'424'411, 206, 7.f, 0.0409f, -0.0028f, 0.f, 0.f, 0.f},
+      {2'632'861, 276, 7.f, 0.0409f, -0.0028f, 0.f, 0.f, 0.f},
+      {2'858'766, 167, 7.f, 0.0409f, -0.0028f, 0.f, 0.f, 0.f},
+      {3'135'730, 1'490, 7.f, 0.0409f, -0.0028f, 0.f, 0.f, 0.f},
+  };
+  Track track;
+  std::size_t next = 0;
+  std::uint32_t seq = 0;
+  int before = 0, there = 0;
+  for (std::uint64_t now = kStart + 1'000; now < kStart + 3'100'000; now += 16'667) {
+    for (; next < std::size(kHeard) && kStart + kHeard[next].atUs + kHeard[next].wayUs <= now;
+         ++next) {
+      const auto &heard = kHeard[next];
+      proto::PlayerState s;
+      s.seq = ++seq;
+      s.timeUs = kStart + heard.atUs;
+      s.position = {heard.x, heard.y, heard.z};
+      s.velocity = {heard.vx, heard.vy, heard.vz};
+      track.Push(s, now);
+    }
+    const auto x = track.At(now).position.x;
+    CAPTURE(now - kStart);
+    CHECK((std::abs(x) < 0.01f || std::abs(x - 7.f) < 0.01f));
+    ++(x < 3.5f ? before : there);
+  }
+  CHECK(before > 100);
+  CHECK(there > 50);
+}
+
 TEST_CASE("a put heard late, several states at once: there at once, no slide") {
   // 1.5 to 3 m: within what a correction would fade.
   for (const float way : {1.5f, 2.5f}) {
@@ -287,6 +337,41 @@ TEST_CASE("a V that runs and stops, as it is sent: drawn to where it stopped, no
   }
   CHECK(most == doctest::Approx(x).epsilon(0.001));
   CHECK(back < 0.01f);
+}
+
+TEST_CASE("after a hitch of our own game a runner is where its owner has it, not glided there") {
+  // An enemy at 6 m/s, told 7.5 times a second; our game at 30 fps guesses it
+  // on (a state late), then stands still for a while.
+  for (const std::uint64_t hitchUs : {160'000u, 250'000u, 450'000u, 600'000u, 1'500'000u}) {
+    CAPTURE(hitchUs);
+    Track track;
+    constexpr std::uint64_t kGap = 133'333;
+    std::uint32_t told = 0;
+    const auto hear = [&](std::uint64_t now) {
+      for (; kStart + told * kGap + (told == 30 ? 180'000u : 40'000u) <= now; ++told) {
+        proto::PlayerState s;
+        s.seq = told + 1;
+        s.timeUs = kStart + told * kGap;
+        s.position = {6.f * static_cast<float>(told * kGap) / 1e6f, 0.f, 0.f};
+        s.velocity = {6.f, 0.f, 0.f};
+        track.Push(s, now);
+      }
+    };
+    bool stood = false;
+    for (std::uint64_t now = kStart + 40'000; now < kStart + 7'000'000; now += 33'333) {
+      // As it is about to be heard again: guessed for as long as it lasts.
+      if (!stood && now > kStart + 30 * kGap + 130'000) {
+        now += hitchUs;
+        stood = true;
+      }
+      hear(now);
+      const auto view = track.At(now);
+      if (!stood)
+        continue;
+      const float there = 6.f * static_cast<float>(now - track.DelayUs() - kStart) / 1e6f;
+      CHECK(std::abs(view.position.x - there) < 0.15f);
+    }
+  }
 }
 
 TEST_CASE("found driving fast after a silence: put there once, then driven on") {

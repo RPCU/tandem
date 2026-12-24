@@ -307,6 +307,8 @@ SystemCollapseModifyRevealBarEffector.RepeatedAction e4fe31aa0e87 2.51
 TakedownGameEffectHelper.FillTakedownData 5358c1c572e9 2.51
 TakedownReleasePreyEvents.OnEnter e011103bc677 2.51
 TakedownUtils.CleanUpGrappleState 32decf9f71db 2.51
+TargetShootComponent.HandleBeingShot e4913b50ee35 2.51
+TargetShootComponent.HandleMissed 9d63be2b0942 2.51
 TargetTrackingExtension.InjectThreat a80c29d7471f 2.51
 TargetTrackingExtension.SetThreatPersistence 21979dc7d276 2.51
 ThrowEvents.OnExit 413eb30a96e0 2.51
@@ -346,6 +348,8 @@ VendorDataManager.GetStorageItems bea0fe72a916 2.51
 VendorDataManager.TransferItem 24cd502d92bc 2.51
 VendorHubMenuGameController.OnInitialize 72acccc0ddc4 2.51
 VendorHubMenuGameController.OnUninitialize 51d1110327a7 2.51
+WarningMessageGameController.OnHidden 5cae3b9751c6 ?
+WarningMessageGameController.OnWarningMessageUpdate 0bed09d52e0a ?
 Window.OnPhysicalDestructionEvent dc8f1e477edd 2.51
 WorldMapMenuGameController.RefreshInputHints 93e2bf232a1e 2.51
 WorldMapMenuGameController.TryFastTravel 22aff8cc03b8 2.51

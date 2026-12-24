@@ -6,7 +6,7 @@ ini="$dir/red4ext/plugins/tandem/tandem.ini"
 # Out of the session, the name still the harness's V, the prompt armed again.
 cmd coop leave
 expect 'coop: left the session' 10
-# The test role names our V Victor: the default name first, as a new
+# The test role names our V Nova: the default name first, as a new
 # player has it, so that the reset arms the prompt.
 cmd coop set name V
 expect 'setting: name = V\b' 10
@@ -45,8 +45,8 @@ expect 'coop: left the session' 10
 # Host this game made this world a co-op campaign: not the tests' world's.
 cmd coop campaign unmark
 expect 'campaign: this world is no longer a co-op campaign' 10
-cmd coop set name Victor
-expect 'setting: name = Victor' 10
+cmd coop set name Nova
+expect 'setting: name = Nova' 10
 cmd coop host
 expect 'session: starting as host' 15
 # To look at: the popup in the game's style (title, the rules, the text

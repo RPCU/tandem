@@ -22,6 +22,7 @@ if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
 endif()
 
 option(TANDEM_BUILD_PLUGIN "Build the game plugin (Windows only)" OFF)
+option(TANDEM_BUILD_BENCH "Build the plugin on Linux for the script tests (bench/)" OFF)
 option(TANDEM_BUILD_PEER "Build the mock player and the tests (Linux)" ON)
 
 # ccache in front of every compiler, Windows and Linux alike, unless
@@ -56,6 +57,10 @@ endif()
 add_library(zpp_bits INTERFACE)
 target_include_directories(zpp_bits SYSTEM INTERFACE "${CMAKE_SOURCE_DIR}/vendor/zpp_bits")
 
+if(TANDEM_BUILD_BENCH)
+  set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+endif()
+
 add_subdirectory(core)
 
 if(TANDEM_BUILD_PLUGIN)
@@ -63,6 +68,15 @@ if(TANDEM_BUILD_PLUGIN)
     message(FATAL_ERROR "The plugin is a Windows DLL: use the 'windows' preset")
   endif()
   add_subdirectory(plugin)
+endif()
+
+# Whoever loads it is another process's: every object of it position
+# independent, core's too.
+if(TANDEM_BUILD_BENCH)
+  if(NOT TANDEM_BUILD_PEER)
+    add_subdirectory(peer) # (its simulator's referee)
+  endif()
+  add_subdirectory(bench)
 endif()
 
 if(TANDEM_BUILD_PEER)

@@ -341,7 +341,11 @@ vehicle N …: our own copy of it streamed in`), unless someone sat in it,
   `TrafficSpawn::entity`, 0 before; a game of 0.4.0 finds no such entity
   and does as before): once it was driven off or rammed away, another
   game's own copy at that spot is still known for it (`AtSpot`,
-  `SameSpot`). A wreck of ours
+  `SameSpot`; a placed one by its own id, the same in every game). One of
+  ours moved while it was shared, then announced anew (its partner loaded a
+  save, whose world has its own at the old spot), keeps the spot it was
+  first known by (`TandemTraffic.SpotOf`): announced by where it stood, it
+  was there twice (the block, sim.md, 2026-12-24). A wreck of ours
   goes only the population system's way (`TandemWheels.DisposeBySystem`:
   one it did not spawn stays, and no proxy comes onto it) (`entEntity.Dispose`,
   `TandemWheels.Dispose`; `TandemTraffic.Remove`; never one with a player

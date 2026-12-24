@@ -15,6 +15,9 @@
 #include <functional>
 #include <map>
 #include <set>
+#include <string>
+#include <utility>
+#include <vector>
 
 using namespace std::chrono_literals;
 using namespace tandem;
@@ -118,6 +121,213 @@ TEST_CASE("the players digest leaves out what is the viewer's own") {
   CHECK(consistency::PlayersDigest(linked, 2) == consistency::PlayersDigest(linked, 2));
 }
 
+// A word the digest leaves out is never healed when it is lost: each thing
+// kept of a player, an NPC, a car or the world changes its domain's digest,
+// and no two of them the same way.
+namespace {
+struct PlayersKept {
+  std::map<proto::PlayerId, proto::PlayerInfo> roster{{1, {1, "host"}}, {2, {2, "guest"}}};
+  std::map<proto::PlayerId, proto::Appearance> looks;
+  std::map<proto::PlayerId, proto::Held> held;
+  std::map<proto::PlayerId, proto::Seat> seats;
+  std::map<proto::PlayerId, proto::VehicleRadio> radios;
+  std::map<proto::PlayerId, proto::Stealth> stealth;
+  std::set<proto::PlayerId> paused;
+  std::map<proto::PlayerId, proto::TimeEffect> time;
+  std::map<proto::PlayerId, proto::Vitals> lives;
+  std::map<proto::PlayerId, proto::Elsewhere> elsewhere;
+  std::map<proto::PlayerId, proto::Heat> heat;
+  std::map<proto::PlayerId, proto::Activity> activities;
+  std::map<proto::PlayerId, proto::Link> links;
+  std::map<proto::PlayerId, proto::Waypoint> waypoints;
+  std::vector<proto::PlayerId> pairs;
+  std::uint32_t Digest(proto::PlayerId self) const {
+    return consistency::PlayersDigest({roster, looks, held, seats, radios, stealth, paused, time,
+                                       lives, elsewhere, heat, activities, &links, &waypoints,
+                                       &pairs},
+                                      self);
+  }
+};
+} // namespace
+
+TEST_CASE("the players digest: every word kept of another player counts, none of our own") {
+  using Kept = PlayersKept;
+  using Id = proto::PlayerId;
+  const std::vector<std::pair<const char *, std::function<void(Kept &, Id)>>> words{
+      {"look", [](Kept &k, Id p) { k.looks[p] = {.player = p, .revision = 1, .look = {{5, 6}}}; }},
+      {"another look",
+       [](Kept &k, Id p) { k.looks[p] = {.player = p, .revision = 1, .look = {{5, 7}}}; }},
+      {"clothes", [](Kept &k, Id p) { k.looks[p] = {.player = p, .revision = 1, .items = {9}}; }},
+      {"right hand", [](Kept &k, Id p) { k.held[p] = {.player = p, .right = 9}; }},
+      {"left hand", [](Kept &k, Id p) { k.held[p] = {.player = p, .left = 9}; }},
+      {"hands' revision", [](Kept &k, Id p) { k.held[p] = {.player = p, .revision = 9}; }},
+      {"vehicle", [](Kept &k, Id p) { k.seats[p] = {.player = p, .vehicle = 9}; }},
+      {"seat", [](Kept &k, Id p) { k.seats[p] = {.player = p, .seat = 9}; }},
+      {"whose vehicle", [](Kept &k, Id p) { k.seats[p] = {.player = p, .owner = 9}; }},
+      {"radio on", [](Kept &k, Id p) { k.radios[p] = {.player = p, .on = true}; }},
+      {"station", [](Kept &k, Id p) { k.radios[p] = {.player = p, .on = true, .station = 4}; }},
+      {"track", [](Kept &k, Id p) { k.radios[p] = {.player = p, .on = true, .track = 4}; }},
+      {"stealth", [](Kept &k, Id p) { k.stealth[p] = {.player = p, .flags = 1}; }},
+      {"visibility", [](Kept &k, Id p) { k.stealth[p] = {.player = p, .visibility = 0.5f}; }},
+      {"camouflage", [](Kept &k, Id p) { k.stealth[p] = {.player = p, .camo = 9}; }},
+      {"paused", [](Kept &k, Id p) { k.paused.insert(p); }},
+      {"time ability", [](Kept &k, Id p) { k.time[p] = {.player = p, .abilities = 1}; }},
+      {"time scale", [](Kept &k, Id p) { k.time[p] = {.player = p, .scale = 0.5f}; }},
+      {"down", [](Kept &k, Id p) { k.lives[p] = {.player = p, .life = proto::Life::Down}; }},
+      {"out", [](Kept &k, Id p) { k.lives[p] = {.player = p, .life = proto::Life::Out}; }},
+      {"another world",
+       [](Kept &k, Id p) { k.elsewhere[p] = {.player = p, .place = proto::Place::Braindance}; }},
+      {"wanted", [](Kept &k, Id p) { k.heat[p] = {.player = p, .stage = 2}; }},
+      {"more wanted", [](Kept &k, Id p) { k.heat[p] = {.player = p, .stage = 3}; }},
+      {"searched for",
+       [](Kept &k, Id p) {
+         k.heat[p] = {.player = p, .stage = 2, .state = proto::HeatState::Searching};
+       }},
+      {"busy",
+       [](Kept &k, Id p) {
+         k.activities[p] = {.player = p, .kind = proto::ActivityKind::Workspot, .workspot = 7};
+       }},
+      {"linked with everyone",
+       [](Kept &k, Id p) { k.links[p] = {.player = p, .mode = proto::LinkMode::Everyone}; }},
+      {"linked with one", [](Kept &k, Id p) { k.links[p] = {.player = p, .players = {3}}; }},
+      {"waypoint",
+       [](Kept &k, Id p) {
+         k.waypoints[p] = {.player = p, .kind = proto::WaypointKind::Pin, .position = {1, 2, 3}};
+       }},
+      {"waypoint's height",
+       [](Kept &k, Id p) {
+         k.waypoints[p] = {.player = p, .kind = proto::WaypointKind::Pin, .position = {1, 2, 9}};
+       }},
+  };
+  const auto nothing = PlayersKept{}.Digest(2);
+  std::map<std::uint32_t, std::string> seen{{nothing, "nothing"}};
+  for (const auto &[what, say] : words) {
+    CAPTURE(what);
+    PlayersKept theirs, ours;
+    say(theirs, 1);
+    say(ours, 2);
+    const auto [same, fresh] = seen.try_emplace(theirs.Digest(2), what);
+    CAPTURE(same->second);
+    CHECK(fresh);
+    CHECK(ours.Digest(2) == nothing); // our own game knows better
+    CHECK(ours.Digest(1) != PlayersKept{}.Digest(1));
+  }
+  // The roster and the links' pairs count for everyone.
+  PlayersKept named, swapped, paired;
+  named.roster[2].name = "V";
+  swapped.roster[2].body = proto::Body::Male;
+  swapped.roster[1].body = proto::Body::Female;
+  paired.pairs = {1, 2};
+  for (const auto *kept : {&named, &swapped, &paired})
+    CHECK(kept->Digest(2) != nothing);
+}
+
+TEST_CASE("the NPC digest: what its owner said of one that lasts counts, by whoever runs it") {
+  const std::map<proto::NpcId, proto::NpcSpawn> npcs{{7, {.npc = 7, .record = 1}},
+                                                     {8, {.npc = 8, .record = 1}}};
+  struct Kept {
+    std::map<proto::NpcId, proto::NpcHealth> health{{7, {.npc = 7, .health = 1.f}}};
+    std::map<proto::NpcId, proto::NpcHold> holds;
+    std::map<proto::NpcId, proto::PlayerId> owners;
+    std::map<proto::NpcId, proto::NpcScale> scales;
+    std::map<proto::NpcId, proto::BossState> bosses;
+    std::map<proto::NpcId, proto::NpcAttitude> attitudes;
+    std::map<proto::NpcId, proto::NpcRarity> rarities;
+  };
+  std::uint16_t count = 0;
+  const auto of = [&](const Kept &k, const consistency::NpcFilter &only = {}) {
+    return consistency::NpcDigest(npcs, k.health, k.holds, k.owners, only, &count, &k.scales,
+                                  &k.bosses, &k.attitudes, &k.rarities);
+  };
+  const std::vector<std::pair<const char *, std::function<void(Kept &)>>> words{
+      {"protected", [](Kept &k) { k.health[7].flags = 1; }},
+      {"held", [](Kept &k) { k.holds[7] = {.npc = 7, .player = 2}; }},
+      {"held by another", [](Kept &k) { k.holds[7] = {.npc = 7, .player = 3}; }},
+      {"handed over", [](Kept &k) { k.owners[7] = 2; }},
+      {"handed to another", [](Kept &k) { k.owners[7] = 3; }},
+      {"scaled for two", [](Kept &k) { k.scales[7] = {.npc = 7, .players = 2}; }},
+      {"scaled for three", [](Kept &k) { k.scales[7] = {.npc = 7, .players = 3}; }},
+      {"a boss's phase", [](Kept &k) { k.bosses[7] = {.npc = 7, .effects = {9}}; }},
+      {"a boss's weak spot", [](Kept &k) { k.bosses[7] = {.npc = 7, .spots = {9}}; }},
+      {"attitude", [](Kept &k) { k.attitudes[7] = {.npc = 7, .towards = 2}; }},
+      {"rarity", [](Kept &k) { k.rarities[7] = {.npc = 7, .rarity = 2}; }},
+      {"armour", [](Kept &k) { k.rarities[7] = {.npc = 7, .hitShapeArmor = 2.f}; }},
+      {"blast armour", [](Kept &k) { k.rarities[7] = {.npc = 7, .blastReduction = 2.f}; }},
+  };
+  const auto nothing = of({});
+  CHECK(count == 2);
+  std::map<std::uint32_t, std::string> seen{{nothing, "nothing"}};
+  for (const auto &[what, say] : words) {
+    CAPTURE(what);
+    Kept kept;
+    say(kept);
+    const auto [same, fresh] = seen.try_emplace(of(kept), what);
+    CAPTURE(same->second);
+    CHECK(fresh);
+  }
+  // Said to be as it is anyway, or of an NPC nobody shares: nothing.
+  Kept plain;
+  plain.owners[7] = 1;
+  plain.scales[7] = {.npc = 7, .players = 1};
+  plain.health[99] = {.npc = 99, .health = 0.1f};
+  plain.holds[99] = {.npc = 99, .player = 2};
+  CHECK(of(plain) == nothing);
+  // One game's NPCs alone: those it runs now, whoever announced them.
+  Kept given;
+  given.owners[8] = 2;
+  const auto theirs = [](proto::NpcId, proto::PlayerId owner) { return owner == 2; };
+  const auto before = of(given, theirs);
+  CHECK(count == 1);
+  given.health[7].health = 0.5f; // the host's own
+  CHECK(of(given, theirs) == before);
+  given.health[8] = {.npc = 8, .health = 0.5f};
+  CHECK(of(given, theirs) != before);
+}
+
+TEST_CASE("the world and traffic digests: each word that lasts counts") {
+  using consistency::WorldDigest;
+  const proto::World world{.revision = 3, .gameTimeSeconds = 40'000, .weather = 5};
+  std::set<std::uint32_t> seen;
+  auto later = world, paused = world, wet = world, other = world;
+  later.gameTimeSeconds += 60;
+  paused.timePaused = true;
+  wet.rainMoisture = 0.5f;
+  other.revision = 4;
+  for (const auto &w : {world, later, paused, wet, other})
+    CHECK(seen.insert(WorldDigest(w)).second);
+  CHECK(seen.insert(WorldDigest(world, proto::Difficulty{.level = 1})).second);
+  CHECK(seen.insert(WorldDigest(world, proto::Difficulty{.level = 2})).second);
+  CHECK(seen.insert(WorldDigest(world, std::nullopt, proto::Rules{})).second);
+  CHECK(seen.insert(WorldDigest(world, std::nullopt, proto::Rules{.flags = 1})).second);
+  CHECK(seen.insert(WorldDigest(world, std::nullopt, proto::Rules{.enemyHealth = 61})).second);
+  CHECK(seen.insert(WorldDigest(world, std::nullopt, proto::Rules{.levelGap = 9})).second);
+
+  const std::map<proto::TrafficId, proto::TrafficSpawn> cars{{7, {.id = 7, .record = 1}},
+                                                             {8, {.id = 8, .record = 1}}};
+  std::uint16_t count = 0;
+  const auto alone = consistency::TrafficDigest(cars, {}, {}, {}, &count);
+  CHECK(count == 2);
+  const std::map<proto::TrafficId, proto::PlayerId> given{{8, 2}}, elsewhere{{8, 3}};
+  const auto handed = consistency::TrafficDigest(cars, {}, given);
+  CHECK(handed != alone);
+  CHECK(handed != consistency::TrafficDigest(cars, {}, elsewhere));
+  const auto theirs = [](proto::TrafficId, proto::PlayerId owner) { return owner == 2; };
+  const auto two = consistency::TrafficDigest(cars, {}, given, theirs, &count);
+  CHECK(count == 1);
+  CHECK(two == consistency::TrafficDigest(cars, {{7, {.id = 7, .health = 0.2f}}}, given, theirs));
+  CHECK(two != consistency::TrafficDigest(cars, {{8, {.id = 8, .health = 0.2f}}}, given, theirs));
+  // Two things said of one car are two: a dent, a deeper one, a wreck.
+  std::set<std::uint32_t> stood;
+  for (const auto &status :
+       {proto::TrafficStatus{.id = 8, .health = 0.5f},
+        proto::TrafficStatus{.id = 8, .health = 0.2f},
+        proto::TrafficStatus{.id = 8, .health = 0.5f, .flags = proto::kTrafficDestroyed}})
+    CHECK(stood.insert(consistency::TrafficDigest(cars, {{8, status}})).second);
+  auto painted = cars;
+  painted[8].appearance = 4;
+  CHECK(consistency::TrafficDigest(painted, {}) != alone);
+}
+
 TEST_CASE("the traffic digest follows the set, the records and how each vehicle stands") {
   std::map<proto::TrafficId, proto::TrafficSpawn> cars{{7, {.id = 7, .record = 0x11}}};
   std::map<proto::TrafficId, proto::TrafficStatus> status;
@@ -194,6 +404,29 @@ TEST_CASE("a guest asks for a domain that differs twice in a row, then waits out
   ours.world = 7;
   CHECK(checker.Compare(host, ours, 5'000'000) == 0);
   CHECK(checker.Compare(host, host, 5'000'010) == 0);
+  CHECK(checker.Requests() == 2);
+
+  // Each domain is asked for by its own difference, on a clock that has run
+  // for hours, its cooldown its own.
+  constexpr std::uint64_t kLater = 9'000'000'000;
+  consistency::Checker each(1'000'000);
+  auto world = host, npcs = host, count = host, story = host, players = host;
+  world.world = 9;
+  npcs.npcs = 9;
+  count.npcCount = 9;
+  story.story = 9;
+  players.players = 9;
+  std::uint64_t now = kLater;
+  for (const auto &[other, domain] :
+       {std::pair{&world, proto::kDomainWorld}, std::pair{&npcs, proto::kDomainNpcs},
+        std::pair{&story, proto::kDomainStory}, std::pair{&players, proto::kDomainPlayers}}) {
+    CHECK(consistency::Differences(host, *other) == domain);
+    CHECK(each.Compare(host, *other, now += 10) == 0);
+    CHECK(each.Compare(host, *other, now += 10) == domain);
+    CHECK(each.Compare(host, *other, now += 10) == 0);
+    CHECK(each.Compare(host, *other, now += 10) == 0); // within its cooldown
+  }
+  CHECK(consistency::Differences(host, count) == proto::kDomainNpcs);
 }
 
 TEST_CASE("notices: at most one per key and gap") {
@@ -202,6 +435,10 @@ TEST_CASE("notices: at most one per key and gap") {
   CHECK_FALSE(gate.Allow("resync", 1'000'000, 60'000'000));
   CHECK(gate.Allow("lost", 1'000'000, 60'000'000));
   CHECK(gate.Allow("resync", 61'000'000, 60'000'000));
+  // Hours into a session as at its start.
+  CHECK(gate.Allow("resync", 9'000'000'000, 60'000'000));
+  CHECK_FALSE(gate.Allow("resync", 9'059'999'999, 60'000'000));
+  CHECK(gate.Allow("resync", 9'060'000'000, 60'000'000));
 }
 
 TEST_CASE("stale time-sensitive events are dropped, the rest kept in order") {

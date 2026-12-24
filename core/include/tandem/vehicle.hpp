@@ -274,8 +274,17 @@ private:
   // How long the guess goes on at the newest state's speed: a usual gap's
   // while (kCarryGaps); longer when its states are lost (kLostCarryS), or,
   // once its driver's game is known frozen or its driver out of it, up to
-  // where the copy had got by then.
+  // where the copy had got by then (ToldS).
   float CarryS() const;
+  float ToldS() const; // past the newest state, the moment that was known
+  std::uint64_t DrawnUpTo() const;
+  // The way and the speed `aheadS` past the newest state, at `speed` in it.
+  struct Glide {
+    float way{}, speed{};
+    bool braking{}; // for a frozen game
+  };
+  static Glide On(float speed, float carryS, float ease, float aheadS);
+  Glide GlideOn(float speed, float aheadS) const;
   static float StepOf(float sinceS, float stepS); // a frame's motion
   float EaseAccel() const { return m_frozen ? kFrozenAccel : kEaseAccel; }
 

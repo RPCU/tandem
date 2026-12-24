@@ -22,3 +22,20 @@ target_link_libraries(tandem_sim PUBLIC tandem_core)
 
 add_executable(tandem-peer src/main.cpp)
 target_link_libraries(tandem-peer PRIVATE tandem_core tandem_sim)
+
+# Simulated time (sim/virtual_clock.hpp): the target's, core's and ENet's
+# clock readings and waits go through it; on the machine's clock until the
+# program calls sim::SimulateTime().
+add_library(tandem_clock OBJECT sim/src/virtual_clock.cpp)
+target_include_directories(tandem_clock PRIVATE sim/include)
+target_link_libraries(tandem_clock PRIVATE enet)
+function(tandem_simulated_time target)
+  target_sources(${target} PRIVATE $<TARGET_OBJECTS:tandem_clock>)
+  foreach(symbol
+      _ZNSt6chrono3_V212steady_clock3nowEv nanosleep enet_time_get enet_socket_wait
+      enet_socketset_select enet_host_service _ZNSt6thread4joinEv
+      _ZNSt6thread15_M_start_threadESt10unique_ptrINS_6_StateESt14default_deleteIS1_EEPFvvE)
+    target_link_options(${target} PRIVATE "LINKER:--wrap=${symbol}")
+  endforeach()
+endfunction()
+tandem_simulated_time(tandem-peer)

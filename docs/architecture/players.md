@@ -307,7 +307,8 @@ of each arm, drawn and holstered.
   character controller with gravity and collisions) is not known: the
   health line (`puppet N: … m from target, …, <placement>, K teleports`)
   and the `teleport #` lines tell. To check in game:
-  `tandem-peer join <game> --mode course` (scenario `movement-course`),
+  `tandem-peer join <game> --mode course` (scenario `movement-course`; dead
+  stops: `--stops`, `movement-stops`),
   then `--save-path` a real jump/ladder/swim session and replay it with
   `--mode path`. Since built elsewhere: elevators (each V carried by its
   own game's cabin, the cabins leaving together: `devices.md`,

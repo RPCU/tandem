@@ -34,6 +34,10 @@ void Perf::Slot::Add(std::uint64_t value) {
   }
 }
 
+float Perf::TickUs() const {
+  return m_tickStartUs ? static_cast<float>(net::NowUs() - m_tickStartUs) : 0.f;
+}
+
 void Perf::Mark(int section) {
   const auto now = net::NowUs();
   if (m_section >= 0 && static_cast<std::size_t>(m_section) < kTickSectionCount) {
@@ -86,12 +90,14 @@ void Perf::EndTick(std::uint64_t now, bool ended) {
         const auto note = [this](TickNote n) { return m_notes[static_cast<std::size_t>(n)]; };
         log::Always("perf: slow tick {:.2f} ms, slowest section {} {:.2f} ms; npc parts: {}; "
                     "admitted {} of {} tried, around {}, attached {}, known {}, listed {}, "
-                    "scaled {}, sampled {}; {} slow tick(s) not logged before",
+                    "scaled {}, sampled {} ({} whole), sliced {}, urgent {}, round {}; {} slow "
+                    "tick(s) not logged before",
                     ms(tickUs), kTickSections[worst], ms(m_tickUs[worst]),
                     parts.empty() ? "none" : parts, note(TickNote::Admitted), note(TickNote::Tried),
                     note(TickNote::Around), note(TickNote::Attached), note(TickNote::Known),
                     note(TickNote::Listed), note(TickNote::Scaled), note(TickNote::Sampled),
-                    m_slowSkipped);
+                    note(TickNote::FullReads), note(TickNote::Sliced), note(TickNote::Urgent),
+                    note(TickNote::RoundPhase), m_slowSkipped);
         m_slowLoggedUs = now;
         m_slowSkipped = 0;
       }

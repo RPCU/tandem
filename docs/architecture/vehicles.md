@@ -201,7 +201,13 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     script ticks stop for 0.3 s or more (`FrozenWatch::kAfterUs`) and its car was
     moving, its net thread says the car's last state again, its number and
     all, 20 times a second (`Endpoint::RepeatLocalVehicle`; a game that does
-    not know drops a repeat). Heard so, the copy brakes at 18 m/s²
+    not know drops a repeat), until 2 s after its last tick (`kForUs`): heard
+    once is enough, however long the freeze, the rest are for links that lose
+    some. Only of a car our V is in, said since it sat down there, and not
+    once the loading screen shows: a driver that loads a save is seen braking
+    and standing in its car until the loaded world says its seat. (Said for
+    the whole of a load, the last came 13 s behind the clock:
+    `session-load-busy`, 2026-12-24.) Heard so, the copy brakes at 18 m/s²
     (`kFrozenAccel`), waits for its car up to 80 m ahead of it
     (`kFrozenSnapM`) and gets going as hard once the states are back; nothing
     heard, the states are lost and the copy drives on for up to 1 s
@@ -486,10 +492,13 @@ again`): out and in. The driver of the car our V rides in too: its empty
 MoveBody`, the first 10 at info) and counted (`taken over`, `handed
 back`). Known limit (0.4.1): that frame shows only when someone leaves a
   car still moving fast (a142, frame 18159, the driver getting out,
-  2026-12-23). Proposed: PreBuckets makes the hand-back frame's move itself
-  (to the view, or ahead of the last one by its velocity when not asked),
-  MoveBody taking over from the frame after, its move then drawn where the
-  car was going. `vehicle ride early on` while on keeps the ask: clearing it
+  2026-12-23: `not asked the tick before`, after `car left parked`: its
+  stream ended, the car settled where it was last sent, `SettleBody`). Left
+  so: moving the car on that frame only moves the standing frame to the
+  next (V sees MoveBody's move a frame late, so a frame of travel is lost
+  somewhere), and shedding it over `kCatchUpS` needs MoveBody's targets,
+  which stop with the stream; with our V getting out, the camera is not in
+  the car. `vehicle ride early on` while on keeps the ask: clearing it
   declined the next frame, drawn as both steps in one (36.7 m/s, ride 71 at
   18 m/s, 2026-12-23). The
   cars' weak handles are let go at the world's detach and at

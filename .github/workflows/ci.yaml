@@ -30,65 +30,18 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+permissions:
+  contents: read
+  actions: read # earlier runs and their compiler caches
+
+# The account runs 20 jobs at once, whatever their size: a job here is worth
+# its runner (small steps share one), and one that passed on the same inputs
+# in an ancestor's run ends at once (tools/ci-proven.py: what each job reads;
+# never on main or rc-*).
 jobs:
-  go:
-    name: go (${{ matrix.module }})
-    runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    strategy:
-      fail-fast: false
-      matrix:
-        module: [relay, tools/pilot]
-    defaults:
-      run:
-        working-directory: ${{ matrix.module }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: ${{ matrix.module }}/go.mod
-          cache: false # standard library only: no go.sum
-
-      - name: Vet
-        run: go vet ./...
-
-      - name: Test
-        run: go test -race -count=1 ./...
-
-      - name: Build
-        if: matrix.module == 'relay'
-        run: CGO_ENABLED=0 go build -trimpath -o tandem-relay ./cmd/tandem-relay
-
-  kubernetes:
-    runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version: stable
-          cache: false
-
-      - name: Install kustomize and kubeconform
-        run: |
-          go install sigs.k8s.io/kustomize/kustomize/v5@v5.8.3
-          go install github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0
-
-      # task k8s:check. Gateway and HTTPRoute (Gateway API CRDs) have no
-      # schema kubeconform ships: rendered, not validated.
-      - name: Render and validate the base and the overlays
-        run: |
-          set -o pipefail
-          kustomize build deploy/kubernetes/base | kubeconform -strict -summary -
-          kustomize build deploy/kubernetes/kgateway | kubeconform -strict -summary -skip Gateway,HTTPRoute -
-          kustomize build deploy/kubernetes/playit | kubeconform -strict -summary -
-
   core:
     # task test, split: this job builds (some 4 minutes cold) and hands the
-    # binaries to core-test, whose shards run the tests side by side (some 9
-    # minutes of real-time sessions in a row).
+    # binaries to core-test.
     name: core build (Linux)
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
@@ -98,17 +51,27 @@ jobs:
     env:
       CC: gcc-16
       CXX: g++-16
+    outputs:
+      proven: ${{ steps.inputs.outputs.proven }}
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
           fetch-depth: 0 # the build is named after the commit (core/CMakeLists.txt)
 
+      - id: inputs
+        name: Already proven on these inputs?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci-proven.py core
+
       # Swap, ccache, CMAKE_BUILD_PARALLEL_LEVEL from the runner's memory.
       - uses: ./.github/actions/build-host
+        if: steps.inputs.outputs.proven != 'true'
 
       # relay-loopback builds the relay with Go and runs sessions through it.
       - uses: actions/setup-go@v7
+        if: steps.inputs.outputs.proven != 'true'
         with:
           go-version-file: relay/go.mod
           cache: false
@@ -116,6 +79,7 @@ jobs:
       # Each apt try has its limit, as the test shards' (a mirror that
       # stops answering held this step 29 minutes, 2026-12-23).
       - name: Install the toolchain
+        if: steps.inputs.outputs.proven != 'true'
         run: |
           for try in 1 2 3 4; do
             if sudo timeout -k 10 150 apt-get -o Acquire::http::Timeout=20 update &&
@@ -128,26 +92,25 @@ jobs:
           done
           exit 1
 
-      # A new key each run, the newest earlier one restored: the cache
-      # follows the tree. Saved even when the build fails, so a rerun
-      # starts from what did compile.
-      - uses: actions/cache/restore@v6
+      - uses: ./.github/actions/ccache-restore
+        if: steps.inputs.outputs.proven != 'true'
         with:
-          path: ${{ runner.temp }}/ccache
-          key: ccache-linux-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ccache-linux-
+          name: linux
 
       # task test
       - name: Configure
+        if: steps.inputs.outputs.proven != 'true'
         run: cmake --preset linux
 
       - name: Build
+        if: steps.inputs.outputs.proven != 'true'
         run: cmake --build --preset linux
 
       # GCC 16's runtime goes with the binaries: the test shards then need no
       # apt, which held one for up to 102 minutes, 28 times in four days
       # (taken for a hanging test, 2026-12-23).
       - name: The binaries' runtime
+        if: steps.inputs.outputs.proven != 'true'
         run: |
           mkdir -p build/linux/runtime
           for lib in libstdc++.so.6 libgcc_s.so.1; do
@@ -157,42 +120,47 @@ jobs:
       # A tarball: artifacts drop the executable bit. No objects: the
       # binaries, the scripts' ctest files and the build's configuration.
       - name: Pack the binaries
+        if: steps.inputs.outputs.proven != 'true'
         run: tar -cf "$RUNNER_TEMP/core-build.tar" --exclude='*.o' --exclude='*.a' --exclude=CMakeFiles build/linux
 
       - uses: actions/upload-artifact@v7
+        if: steps.inputs.outputs.proven != 'true'
         with:
           name: core-build
           path: ${{ runner.temp }}/core-build.tar
           retention-days: 1
 
       - uses: ./.github/actions/build-report
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.inputs.outputs.proven != 'true' }}
 
-      - uses: actions/cache/save@v6
-        if: ${{ !cancelled() }}
+      # Even when the build fails: a rerun starts from what did compile.
+      - uses: ./.github/actions/ccache-save
+        if: ${{ !cancelled() && steps.inputs.outputs.proven != 'true' }}
         with:
-          path: ${{ runner.temp }}/ccache
-          key: ccache-linux-${{ github.run_id }}-${{ github.run_attempt }}
+          name: linux
 
   core-test:
-    name: core tests (${{ matrix.shard }})
+    name: core tests (${{ matrix.suite }})
     needs: core
-    if: github.event_name != 'workflow_dispatch' || inputs.tests
+    if: needs.core.outputs.proven != 'true' && (github.event_name != 'workflow_dispatch' || inputs.tests)
     runs-on: ubuntu-latest
-    timeout-minutes: 30 # a shard takes 11; a hung one held its runner for 6 hours
+    timeout-minutes: 30 # a hung one held its runner for 6 hours
     strategy:
       fail-fast: false
       matrix:
-        # tandem-tests' cases in three slices (doctest's own --first/--last
-        # over the cases ordered by name), and the scripts' suites.
-        shard: [unit 1/3, unit 2/3, unit 3/3, scripts]
+        # unit: every case of tandem-tests on simulated time, counted; the
+        # few that need the machine's clock take it themselves (testing.md,
+        # "Simulated time"). And the shell suites over tandem-peer and a real
+        # relay, on the machine's clock (tests/peer_*.sh, relay-loopback):
+        # not the game scripts' tests (tests/scripts).
+        suite: [unit, peer and relay scripts]
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
 
       - uses: actions/setup-go@v7
-        if: matrix.shard == 'scripts'
+        if: matrix.suite != 'unit'
         with:
           go-version-file: relay/go.mod
           cache: false
@@ -207,39 +175,65 @@ jobs:
 
       - name: Test
         env:
-          SHARD: ${{ matrix.shard }}
+          SUITE: ${{ matrix.suite }}
           LD_LIBRARY_PATH: ${{ github.workspace }}/build/linux/runtime
         run: |
-          if [ "$SHARD" = scripts ]; then
+          if [ "$SUITE" != unit ]; then
             ctest --preset linux -E '^tandem-tests$'
-            exit
+          else
+            tools/ci-core-tests.sh build/linux/tests/tandem-tests "$RUNNER_TEMP/unit.log"
           fi
-          bin=build/linux/tests/tandem-tests
-          total=$("$bin" --count | grep 'test cases' | grep -o '[0-9]\+$')
-          part=${SHARD#unit }; part=${part%/*}
-          size=$(( (total + 2) / 3 ))
-          first=$(( (part - 1) * size + 1 )); last=$(( part * size ))
-          echo "cases $first..$last of $total"
-          cd build/linux/tests
-          # A shard takes 11 minutes. One that hangs (unit 3/3, 2026-12-23)
-          # is ended here, not by the job's limit, whose log GitHub drops:
-          # the last case printed is the one before it, the stacks name it.
-          sudo sysctl -qw kernel.yama.ptrace_scope=0 || true
-          stdbuf -oL ./tandem-tests --order-by=name --duration=true \
-            --first="$first" --last="$last" &
-          tests=$!
-          (
-            sleep 1500
-            echo "::error::hung: every thread's stack"
-            command -v gdb >/dev/null || sudo timeout -k 10 240 apt-get install -y --no-install-recommends gdb >/dev/null 2>&1
-            sudo gdb -p "$tests" -batch -ex 'thread apply all bt' 2>/dev/null
-            kill -9 "$tests"
-          ) &
-          watch=$!
+
+      - uses: actions/upload-artifact@v7
+        if: failure() && matrix.suite == 'unit'
+        with:
+          name: core-tests-log
+          path: ${{ runner.temp }}/unit.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The second opinion: every case on the machine's clock too, for a release
+  # candidate and by hand. It never holds the verdict up (continue-on-error)
+  # but is read: a final candidate is green on both clocks, and a case whose
+  # verdict differs is a fault of the case, of core or of the clock.
+  core-real-clock:
+    name: real clock (core tests, second opinion)
+    needs: core
+    if: >-
+      needs.core.outputs.proven != 'true' &&
+      (startsWith(github.ref, 'refs/heads/rc-') || (github.event_name == 'workflow_dispatch' && inputs.tests))
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: core-build
+          path: ${{ runner.temp }}
+
+      - name: Unpack the binaries
+        run: tar -xf "$RUNNER_TEMP/core-build.tar"
+
+      - name: Both clocks
+        env:
+          LD_LIBRARY_PATH: ${{ github.workspace }}/build/linux/runtime
+          LOGS: ${{ runner.temp }}/real
+        run: |
+          set -o pipefail
           status=0
-          wait "$tests" || status=$?
-          pkill -P "$watch" || true
-          kill "$watch" 2>/dev/null || true
+          tools/ci-core-tests.sh build/linux/tests/tandem-tests "$RUNNER_TEMP/unit.log" || status=1
+          tools/ci-unit-tests.sh build/linux/tests/tandem-tests || status=1
+          python3 tools/ci-verdicts.py "$RUNNER_TEMP/unit.log" "$LOGS"/*.log | tee verdicts || status=1
+          # The run stays green: say it where it cannot be overlooked.
+          if [ "$status" = 0 ]; then
+            echo "## Core tests: green on both clocks" >>"$GITHUB_STEP_SUMMARY"
+          else
+            echo "# RED: the core tests on the machine's clock, though this run may say success" >>"$GITHUB_STEP_SUMMARY"
+            echo "::error title=REAL CLOCK RED::core tests: $(tr '\n' '|' <verdicts | cut -c1-900)"
+          fi
+          sed 's/^/- /' verdicts >>"$GITHUB_STEP_SUMMARY"
           exit "$status"
 
   plugin:
@@ -258,11 +252,31 @@ jobs:
           submodules: recursive
           fetch-depth: 0 # the build is named after the commit (core/CMakeLists.txt)
 
+      - id: inputs
+        name: Already proven on these inputs?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci-proven.py plugin
+
+      # Every commit has its artifact all the same (whoever tests a commit in
+      # game fetches it by name): the ancestor's DLL, whose build name is the
+      # commit it was built from.
+      - name: The ancestor's DLL
+        if: steps.inputs.outputs.proven == 'true'
+        uses: actions/download-artifact@v7
+        with:
+          name: tandem-${{ steps.inputs.outputs.commit }}
+          run-id: ${{ steps.inputs.outputs.run }}
+          github-token: ${{ github.token }}
+          path: build/windows/plugin
+
       - uses: ./.github/actions/build-host
+        if: steps.inputs.outputs.proven != 'true'
 
       # Ubuntu's own LLVM 20 (20.1.8 on 26.04, as in devenv); apt.llvm.org
       # has no LLVM 20 for 26.04.
       - name: Install LLVM 20
+        if: steps.inputs.outputs.proven != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang-20 lld-20 llvm-20 ninja-build
@@ -272,16 +286,18 @@ jobs:
       # is accepted for this repository's CI. SDK 10.0.26100 has no x86_64
       # headers in xwin's manifest: 10.0.22621, as on the laptop.
       - name: Sysroot location
+        if: steps.inputs.outputs.proven != 'true'
         run: echo "TANDEM_XWIN=$RUNNER_TEMP/xwin" >>"$GITHUB_ENV"
 
       - id: sysroot
+        if: steps.inputs.outputs.proven != 'true'
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/xwin
           key: xwin-${{ env.XWIN_VERSION }}-x86_64-sdk-10.0.22621
 
       - name: Fetch the sysroot
-        if: steps.sysroot.outputs.cache-hit != 'true'
+        if: steps.inputs.outputs.proven != 'true' && steps.sysroot.outputs.cache-hit != 'true'
         run: |
           curl -fsSL -o "$RUNNER_TEMP/xwin.tar.gz" \
             "https://github.com/Jake-Shadle/xwin/releases/download/$XWIN_VERSION/xwin-$XWIN_VERSION-x86_64-unknown-linux-musl.tar.gz"
@@ -292,17 +308,18 @@ jobs:
             splat --output "$TANDEM_XWIN"
           du -sh "$TANDEM_XWIN"
 
-      - uses: actions/cache/restore@v6
+      - uses: ./.github/actions/ccache-restore
+        if: steps.inputs.outputs.proven != 'true'
         with:
-          path: ${{ runner.temp }}/ccache
-          key: ccache-plugin-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ccache-plugin-
+          name: plugin
 
       # task build:plugin
       - name: Configure
+        if: steps.inputs.outputs.proven != 'true'
         run: cmake --preset windows
 
       - name: Build
+        if: steps.inputs.outputs.proven != 'true'
         run: cmake --build --preset windows
 
       # Everything tools/package.py takes from build/windows/plugin: a
@@ -319,119 +336,270 @@ jobs:
           if-no-files-found: error
 
       - uses: ./.github/actions/build-report
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.inputs.outputs.proven != 'true' }}
 
-      - uses: actions/cache/save@v6
-        if: ${{ !cancelled() }}
+      # Even when the build fails: a rerun starts from what did compile.
+      - uses: ./.github/actions/ccache-save
+        if: ${{ !cancelled() && steps.inputs.outputs.proven != 'true' }}
         with:
-          path: ${{ runner.temp }}/ccache
-          key: ccache-plugin-${{ github.run_id }}-${{ github.run_attempt }}
+          name: plugin
+
+  harness:
+    # The harness's own test (tools/scenario.sh, game.sh, sweep.sh on
+    # stand-in games: no game, no network, no build). Here for good: on a
+    # laptop beside real games it runs in a process namespace, or not at all.
+    name: harness (stand-in games)
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # an ancestor's proof (tools/ci-proven.py)
+          filter: blob:none
+
+      - id: inputs
+        name: Already proven on these inputs?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci-proven.py harness
+
+      # Its process namespace: Ubuntu's runners forbid one to a plain user.
+      # gawk: the harness's awk (devenv's), the runner's is mawk.
+      - name: What it needs
+        if: steps.inputs.outputs.proven != 'true'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get update -qq && sudo apt-get install -y -qq gawk
+
+      - name: Scenarios on stand-in games
+        if: steps.inputs.outputs.proven != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/box"
+          status=0
+          KEEP=1 TMPDIR=$RUNNER_TEMP/box tests/tools_scenario.sh >"$RUNNER_TEMP/box/output.txt" 2>&1 || status=$?
+          if [ "$status" != 0 ]; then
+            echo "::error::$(grep -m1 '^tools_scenario: ' "$RUNNER_TEMP/box/output.txt" || echo "it ended with status $status")"
+            sed -n '/^tools_scenario: /,$p' "$RUNNER_TEMP/box/output.txt"
+            echo '--- all of it:'
+          fi
+          cat "$RUNNER_TEMP/box/output.txt"
+          tail -1 "$RUNNER_TEMP/box/output.txt" >>"$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      # What the stand-in games said and the runs kept (no real game's).
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: harness-box
+          path: |
+            ${{ runner.temp }}/box/output.txt
+            ${{ runner.temp }}/box/*/*/game/red4ext/logs
+            ${{ runner.temp }}/box/*/tree/.cache
+            ${{ runner.temp }}/box/*/home/.cache/tandem
+            ${{ runner.temp }}/box/*/sweep
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
 
   checks:
-    name: docs, natives, strings
+    name: docs, natives, strings, go, manifests
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # an ancestor's proof (tools/ci-proven.py)
+          filter: blob:none
 
       - uses: actions/setup-python@v7
         with:
           python-version: "3.x"
 
+      - name: What each job reads
+        run: python3 tools/ci-proven.py --test && python3 tools/ci-verdicts.py --test
+
+      # Each check runs whatever failed above it: one red check hid the
+      # others behind it.
+
       # task docs:check (links only: the facts check compares with HEAD)
       - name: Docs links
+        if: ${{ !cancelled() }}
         run: python3 tools/docs-check.py links
 
       # task natives:check
       - name: Natives.reds matches natives.cpp
+        if: ${{ !cancelled() }}
         run: python3 tools/check-natives.py
 
       # task engine:check (the sources only: the exe is not here; every
       # code constant of plugin/src/engine has its reader)
       - name: Engine checks are readable offline
+        if: ${{ !cancelled() }}
         run: python3 tools/re/engine_check.py
 
       # task bounds:check
       - name: Every protocol list and text is bounded in Decode
+        if: ${{ !cancelled() }}
         run: python3 tools/check-decode-bounds.py
 
       # task strings:check
       - name: Player-facing strings
+        if: ${{ !cancelled() }}
         run: python3 tools/check-strings.py && python3 tools/check-reasons.py
 
       # task menu:check
       - name: Co-op menu texts and settings
+        if: ${{ !cancelled() }}
         run: python3 tools/menu-check.py
 
       # task threads:check
       - name: Script hooks that may run on job threads
+        if: ${{ !cancelled() }}
         run: python3 tools/scripts-threads.py
 
       # task clocks:check
       - name: Script times on one clock, not compared with the other
+        if: ${{ !cancelled() }}
         run: python3 tools/scripts-clocks.py
 
       # task wraps:check (without the game's scripts here: every wrap has
       # its row, no row is stale)
       - name: Wrapped vanilla methods, each recorded as it was read
+        if: ${{ !cancelled() }}
         run: python3 tools/scripts-wraps.py
 
       # task logic:check
       - name: Decision logic in core, not in new script functions
+        if: ${{ !cancelled() }}
         run: python3 tools/scripts-logic.py
 
       # part of task scripts:check (without the vanilla dump here: our own
       # structs and the math ones)
       - name: No array intrinsic, struct field or struct script_ref on a call's result
+        if: ${{ !cancelled() }}
         run: python3 tools/scripts-temporaries.py
 
       # part of task scripts:check, and of scripts:test (the tests' stubs)
       - name: No script method, type or test stub defined twice
+        if: ${{ !cancelled() }}
         run: python3 tools/scripts-duplicates.py scripts/tandem tests/scripts
 
       # part of task scripts:check
       - name: No script function too big for the VM
+        if: ${{ !cancelled() }}
         run: python3 tools/scripts-size.py
 
       # task names:check (part of scripts:check and scenarios:check)
       - name: Record names from our table, never a debug name compared
+        if: ${{ !cancelled() }}
         run: python3 tools/record-names.py
 
       # task refs:check (scc, task scripts:check, cannot run here)
       - name: Script calls and TweakDB records of ours exist
+        if: ${{ !cancelled() }}
         run: python3 tools/scripts-refs.py
 
       # task scenarios:check
       - name: Scenarios name real flags, commands and helpers
+        if: ${{ !cancelled() }}
         run: python3 tools/scenarios-check.py
 
       # task scenarios:check
+      - name: The soak's log watches
+        if: ${{ !cancelled() }}
+        run: tests/tools_soak_watch.sh
+
+      # task scenarios:check
       - name: Scenarios and harness free of the traps already met
+        if: ${{ !cancelled() }}
         run: python3 tools/scenarios-traps.py
 
       # task scenarios:check
       - name: Scenarios wait for log lines the game and the mock player write
+        if: ${{ !cancelled() }}
         run: python3 tools/scenarios-patterns.py
 
       # task scenarios:check
       - name: Every spot a scenario names has ground to stand on
+        if: ${{ !cancelled() }}
         run: python3 tools/spots.py
 
       # task degraded:check
       - name: No silent fallback (degradation ids, texts, doc rows)
+        if: ${{ !cancelled() }}
         run: python3 tools/degraded.py lint
 
       # task exceptions:check (no game archives here: the file's form, its
       # research sections and the mirrors; the entries are resolved and the
       # generated indexes regenerated where the archive cache is)
       - name: The story's exception file (form, sections, mirrors)
+        if: ${{ !cancelled() }}
         run: python3 -I tools/exceptions.py check
 
       # task coverage:check
       - name: Coverage map names real scenarios, the regression set matches
+        if: ${{ !cancelled() }}
         run: python3 tools/coverage-check.py
 
       # task story:audit (the quests are walked where the game's archives
       # are cached; here: every rule it mirrors is still where it reads it)
       - name: Story audit reads each rule from the sources
+        if: ${{ !cancelled() }}
         run: python3 -I tools/archive/storyaudit.py rules
+
+      # The Go modules and the Kubernetes manifests, unless an ancestor's
+      # passed run had the same ones. Each runs whatever failed above.
+      - id: go
+        name: Go modules already proven?
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci-proven.py go
+
+      - id: kubernetes
+        name: Manifests already proven?
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci-proven.py kubernetes
+
+      - uses: actions/setup-go@v7
+        if: ${{ !cancelled() && (steps.go.outputs.proven != 'true' || steps.kubernetes.outputs.proven != 'true') }}
+        with:
+          go-version: stable
+          cache: false # standard library only: no go.sum
+
+      # task relay:test
+      - name: Relay (vet, tests with the race detector, build)
+        if: ${{ !cancelled() && steps.go.outputs.proven != 'true' }}
+        working-directory: relay
+        run: go vet ./... && go test -race -count=1 ./... && CGO_ENABLED=0 go build -trimpath -o tandem-relay ./cmd/tandem-relay
+
+      # task pilot:test
+      - name: Test pilot (vet, tests)
+        if: ${{ !cancelled() && steps.go.outputs.proven != 'true' }}
+        working-directory: tools/pilot
+        run: go vet ./... && go test -race -count=1 ./...
+
+      # The formatting, as the devenv hooks (gofumpt) do locally. golines on
+      # the relay only: tools/pilot has long string literals.
+      - name: Go formatting
+        if: ${{ !cancelled() && steps.go.outputs.proven != 'true' }}
+        run: |
+          go install mvdan.cc/gofumpt@v0.9.1
+          go install github.com/segmentio/golines@v0.13.0
+          bad=$(gofumpt -d relay tools/pilot; cd relay && golines --max-len=160 . --dry-run)
+          [ -z "$bad" ] || { echo "$bad"; exit 1; }
+
+      # task k8s:check. Gateway and HTTPRoute (Gateway API CRDs) have no
+      # schema kubeconform ships: rendered, not validated.
+      - name: Render and validate the manifests
+        if: ${{ !cancelled() && steps.kubernetes.outputs.proven != 'true' }}
+        run: |
+          set -o pipefail
+          go install sigs.k8s.io/kustomize/kustomize/v5@v5.8.3
+          go install github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0
+          kustomize build deploy/kubernetes/base | kubeconform -strict -summary -
+          kustomize build deploy/kubernetes/kgateway | kubeconform -strict -summary -skip Gateway,HTTPRoute -
+          kustomize build deploy/kubernetes/playit | kubeconform -strict -summary -

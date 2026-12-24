@@ -6,6 +6,7 @@
 #include "tandem/combat.hpp"
 #include "tandem/endpoint.hpp"
 #include "tandem/scaling.hpp"
+#include "tandem/silent.hpp"
 #include "tandem/timebubble.hpp"
 
 #include <doctest/doctest.h>
@@ -3701,18 +3702,9 @@ TEST_CASE("three players: a guest nothing comes from is silent on every screen, 
            b->Players().size() == 3;
   }));
   const auto id = a->You();
-  // As the net thread: what changed among the silent, told (net_thread.cpp).
-  std::vector<proto::PlayerId> said;
-  const auto tell = [&] {
-    const auto now = host->SilentPlayers();
-    for (const auto player : now)
-      if (!std::ranges::contains(said, player))
-        host->TellSilent(player, true);
-    for (const auto player : said)
-      if (!std::ranges::contains(now, player))
-        host->TellSilent(player, false);
-    said = now;
-  };
+  // As the net thread and the simulated games: what changed, told.
+  SilentWatch watch;
+  const auto tell = [&] { watch.Pass(*host, net::NowUs()); };
   CHECK(b->SilentPlayers().empty());
   // A guest cannot tell it: nothing happens.
   b->TellSilent(id, true);

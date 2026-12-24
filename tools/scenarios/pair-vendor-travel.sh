@@ -8,7 +8,7 @@
 # §13.442). Where: as pair-listen-vendor (our V at HOST_AT, vik-garage, the
 # partner's at SCENE_AT, Viktor's stool: it trades through our Viktor's
 # proxy); the host taken to FAR_AT (kabuki-market, 880 m).
-# (The test roles name our host's V Victor, the partner's Alan.)
+# (The test roles name our host's V Nova, the partner's Rook.)
 ensure host
 at "${HOST_AT:-vik-garage}"
 partner_join
@@ -23,15 +23,15 @@ read -r fx fy fz _ <<<"$(spot "${FAR_AT:-kabuki-market}")"
 cmd regroup jump "$fx" "$fy" "$fz"
 expect 'travel: offered everyone to join us \(offer [0-9]+, reason 3\)' 10
 expect_partner 'travel: the host was taken from beside us: going along' 10
-expect_partner "screens: the join of Victor waits for the screen over our world to close" 5
+expect_partner "screens: the join of Nova waits for the screen over our world to close" 5
 pause 5 # settle: the join must stay put while the shop's screen is up (no line says it did not go)
-reject_partner 'travel: joining Victor'
-reject_partner 'travel: arrived next to Victor'
+reject_partner 'travel: joining Nova'
+reject_partner 'travel: arrived next to Nova'
 shotpair pair-vendor-travel-shop
 pcmd vendor close
 expect_partner 'vendor: shop closed' 10
-expect_partner 'screens: the screen over our world is gone: the join of Victor goes' 10
-expect_partner 'travel: arrived next to Victor' 60
+expect_partner 'screens: the screen over our world is gone: the join of Nova goes' 10
+expect_partner 'travel: arrived next to Nova' 60
 expect_partner 'travel: screen restored' 5
 # Its world runs: no stop left behind the loading screen.
 await_pvalue world = running 15 world
