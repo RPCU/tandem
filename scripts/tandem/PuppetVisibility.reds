@@ -40,11 +40,32 @@ public class TandemAbsentBody {
   public let frozen: Bool;
   // A scene holds it: its time runs, and its scene moves it.
   public let scene: Bool;
-  // Its targeting and sound components we switched off.
+  // Its targeting, sound and ragdoll components we switched off.
   public let parts: array<wref<IComponent>>;
   // Shown again: those, looked at a second later, and tried once more.
   public let wasOn: array<wref<IComponent>>;
   public let again: Bool;
+}
+
+// A hit on one out of the way ends here: it takes nothing, and nothing after
+// the damage comes either (a threat learnt, a voice line). Those queued on
+// the damage system itself end in Combat.reds DecidedElsewhere.
+@wrapMethod(GameObject)
+protected func ProcessDamagePipeline(evt: ref<gameHitEvent>) -> Void {
+  if TandemVisibility.IsAway(this) {
+    TandemVisibility.TakesNoHit(evt);
+    return;
+  }
+  wrappedMethod(evt);
+}
+
+// Our V's car over one out of the way is no crime, and frightens nobody.
+@wrapMethod(ReactionManagerComponent)
+protected cb func OnVehicleHit(evt: ref<gameVehicleHitEvent>) -> Bool {
+  if IsDefined(this.GetOwner()) && TandemVisibility.IsAway(this.GetOwner()) {
+    return false;
+  }
+  return wrappedMethod(evt);
 }
 
 @addMethod(ScriptedPuppet)
@@ -69,12 +90,13 @@ public class TandemVisibility {
   private let m_twin: EntityID;
   private let m_twinHeld: Bool;
   private let m_twinHits: Int32;
-  // (test) "absent ahead": 1 asked for, 2 there, 3 our V's car within 6 m; the
+  // (test) "absent road": 1 asked for, 2 there, 3 our V's car within 6 m; the
   // car's speeds, how near it came.
   private let m_pass: Int32;
   private let m_passIn: Float;
   private let m_passLow: Float;
   private let m_passNear: Float;
+  private let m_passAt: Vector4;
   // Those just shown again: looked at once more a second later (CheckBack).
   private let m_back: array<ref<TandemAbsentBody>>;
   private let m_backAt: array<Float>;
@@ -153,7 +175,8 @@ public class TandemVisibility {
     // components. Each of them: vanilla's ToggleTargetingComponentsEvent has
     // four of a ganger's eight or more (the head, the melee's and the limbs'
     // stayed on: npc-absent-armed, 2026-12-24). And by its sound components
-    // it is heard: its voice, its steps, its gun.
+    // it is heard: its voice, its steps, its gun. Its ragdoll: our V's car
+    // threw one out of the way down (npc-absent-twin, 2026-12-24).
     if !gone && IsDefined(npc) {
       // First: the event that gives its hit shapes back may wait for its time.
       TandemVisibility.Thaw(npc);
@@ -346,7 +369,7 @@ public class TandemVisibility {
   private static func PartsOff(npc: ref<NPCPuppet>) -> array<ref<IComponent>> {
     let off: array<ref<IComponent>>;
     for component in npc.GetComponents() {
-      let part = IsDefined(component as TargetingComponent) || IsDefined(component as SoundComponentBase) || IsDefined(component as VoicesetComponent);
+      let part = IsDefined(component as TargetingComponent) || IsDefined(component as SoundComponentBase) || IsDefined(component as VoicesetComponent) || IsDefined(component as RagdollComponent);
       if part && component.IsEnabled() {
         component.Toggle(false);
         ArrayPush(off, component);
@@ -407,7 +430,7 @@ public class TandemVisibility {
   public static func StillOn(npc: ref<ScriptedPuppet>) -> String {
     let on = "";
     for component in npc.GetComponents() {
-      let known = IsDefined(component as TargetingComponent) || IsDefined(component as SoundComponentBase) || IsDefined(component as VoicesetComponent) || IsDefined(component as InteractionComponent) || IsDefined(component as VisibleObjectComponent) || component == npc.GetHitRepresantationSlotComponent();
+      let known = IsDefined(component as TargetingComponent) || IsDefined(component as SoundComponentBase) || IsDefined(component as VoicesetComponent) || IsDefined(component as RagdollComponent) || IsDefined(component as InteractionComponent) || IsDefined(component as VisibleObjectComponent) || component == npc.GetHitRepresantationSlotComponent();
       if known && component.IsEnabled() {
         on += " " + NameToString(component.GetName());
       }
@@ -477,8 +500,8 @@ public class TandemVisibility {
   // last look, whether our V's view finds it; "absent probe": what of it our V's view finds, by switching its
   // parts off one by one until it is found no more; "absent clear": deleted;
   // "absent twin": another ganger put on its very spot, standing still;
-  // "absent hits": the hits each took since, our V's rounds; "absent ahead":
-  // one 14 m ahead of our V's car, out of the way, and how the car went past.
+  // "absent hits": the hits each took since, our V's rounds; "absent road X
+  // Y Z": one there, out of the way, and how our V's car went over it.
   public func Command(command: String, player: ref<GameObject>, system: ref<TandemSystem>) -> Void {
     if Equals(command, "absent look") {
       this.TestLook(player);
@@ -495,8 +518,8 @@ public class TandemVisibility {
       this.TestTwin(system);
       return;
     }
-    if Equals(command, "absent ahead") {
-      this.TestAhead(player, system);
+    if StrBeginsWith(command, "absent road ") {
+      this.TestRoad(StrAfterFirst(command, "road "), player, system);
       return;
     }
     if Equals(command, "absent hits") {
@@ -593,17 +616,14 @@ public class TandemVisibility {
     this.m_twinHeld = false;
   }
 
-  // (test) A passer-by put 14 m ahead of our V (its car's nose), held and out
-  // of the way as it comes; then our V's car past it (TickPass).
-  private func TestAhead(player: ref<GameObject>, system: ref<TandemSystem>) -> Void {
-    let ahead = player.GetWorldForward();
-    ahead.Z = 0.0;
-    let at = player.GetWorldPosition() + Vector4.Normalize(ahead) * 14.0;
-    at.W = 1.0;
-    let ground = GameInstance.GetAINavigationSystem(this.m_game).FindPointInSphereForCharacter(at, 2.0, player);
-    if Equals(ground.status, worldNavigationRequestStatus.OK) {
-      at.Z = ground.point.Z;
+  // (test) One put at X Y Z on the road before our V's car, held and out of the
+  // way as it comes; then our V's car over it (TickPass).
+  private func TestRoad(place: String, player: ref<GameObject>, system: ref<TandemSystem>) -> Void {
+    let words = StrSplit(place, " ");
+    if ArraySize(words) < 3 {
+      return;
     }
+    let at = Vector4(StringToFloat(words[0], 0.0), StringToFloat(words[1], 0.0), StringToFloat(words[2], 0.0), 1.0);
     let id = system.SpawnTestHostile(t"Character.kab_tyger_claws_biker1_ranged1_saratoga_ma", at, player.GetWorldOrientation(), true);
     ArrayRemove(system.m_testNpcs, id);
     ArrayClear(this.m_testIds);
@@ -629,7 +649,8 @@ public class TandemVisibility {
       this.m_pass = 2;
       TandemProxies.Pacify(body);
       TandemVisibility.Absent(this.m_game, body, true);
-      TandemNative.Log("visibility: test: one ahead, out of the way");
+      this.m_passAt = body.GetWorldPosition();
+      TandemNative.Log("visibility: test: one on the road, out of the way");
       return;
     }
     let car: wref<VehicleObject>;
@@ -651,7 +672,7 @@ public class TandemVisibility {
       if far > 6.0 {
         this.m_pass = 0;
         let health = GameInstance.GetStatPoolsSystem(this.m_game).GetStatPoolValue(Cast<StatsObjectID>(body.GetEntityID()), gamedataStatPoolType.Health, true);
-        TandemNative.Log(s"visibility: test: car past it: \(this.m_passNear) m at the nearest, \(this.m_passIn) m/s in, \(this.m_passLow) at the lowest, \(speed) out, \(this.m_testHits) hit(s), health \(health), state \(EnumInt(body.GetHighLevelStateFromBlackboard()))");
+        TandemNative.Log(s"visibility: test: car past it: \(this.m_passNear) m at the nearest, \(this.m_passIn) m/s in, \(this.m_passLow) at the lowest, \(speed) out, \(this.m_testHits) hit(s), health \(health), state \(EnumInt(body.GetHighLevelStateFromBlackboard())), \(Vector4.Distance(body.GetWorldPosition(), this.m_passAt)) m from its place");
       }
     }
   }
