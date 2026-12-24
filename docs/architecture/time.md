@@ -60,7 +60,7 @@ note shown [...]`, to verify in game: `pause`) and in the notifications,
   everyone, and none around its standing body; a partner near its body
   and far from the camera keeps its speed. A V in a remote view is not
   slowed by another V's bubble (what it acts through has no time of its
-  own), as a V in a vehicle. `time: bubble of player P: N NPC(s), centred
+  own). `time: bubble of player P: N NPC(s), centred
 on its remote view|V at X Y Z`.
 - **A mod's slow motion is a bubble too** (`Time.reds` `Unexplained`,
   core `TimeBubbles::UnexplainedSlow`, 2026-11-19, not yet run in game;
@@ -185,9 +185,8 @@ others`. A real popup's close clears both (`OnPopupCloseRequest` sets
   - _When_: whenever the game's scanner state slows time, which is only
     while an enemy or a sensor (camera, turret) is in view (its TweakDB
     flag), never while getting in or out of a vehicle nor in a takedown,
-    never for a V riding with a partner (`vehicle-combat.md`, "Quickhacks
-    from the passenger's seat"), and only while no other
-    dilation is on. The quickhack panel adds no slow motion of its own:
+    and only while no other dilation is on (another V's bubble on our world
+    counts as none: the wrap of `IsTimeDilationActive`). The quickhack panel adds no slow motion of its own:
     picking a quickhack is the same one.
   - _The scanning V_ keeps the scanner's slow motion on its own screen, as
     in single player: a guest always; the host with `time_host = full`
@@ -195,11 +194,43 @@ others`. A real popup's close clears both (`OnPopupCloseRequest` sets
     own factor; with `time_host = bubble` the host holds it at normal
     speed under its own reason, as the other abilities, and the bubble
     alone slows the NPCs around it.
-  - _The others_: the NPCs around the scanning V slow, for everyone; a V
-    within the reach with no ability of its own is slowed with them (its
-    own game, `SlowSelf`), and sees the scanning V move at its own speed;
-    a V scanning too stands in it on an equal footing; a V in a vehicle,
-    dead or downed is not slowed.
+  - _The others_ (the user, 2026-12-24: "like other"): everybody in the
+    bubble is slowed alike, on foot or in a vehicle, the driver or the
+    passenger beside the scanning V too. The NPCs slow, for everyone; the
+    other V's own game slows its whole world (`Slowed`, `SlowWorld`: a
+    global dilation under our reason `tandemWorld`, as the scanner's own):
+    a vehicle has no time of its own (`VehicleObject` is not
+    `TimeDilatable`), so its car, its V and the street's cars it runs slow
+    together, and the scanning V's game shows them by their own stream. It
+    sees the scanning V at that V's own speed. How slow: the scanner's
+    world is at 0.03 and its V at 0.1 (`timeSystem.focusModeTimeDilation`,
+    2.51), and so are the others' worlds (0.03): a car at 25 m/s goes on at
+    0.75 m/s while a V in reach scans. Another speed for them is one
+    constant, `TimeBubbles::kOthersInScan`.
+    - Never slowed by another's bubble (`Apart`): a V dead or downed, in a
+      remote view, in a scene (its lines are the same for all who hear it),
+      in another world, on a fast travel or a jump, behind a loading screen
+      (`Frame`). A pause menu stops every game and ends no bubble.
+    - An ability of our own on: our world has its own slow time, never both;
+      two who scan are on an equal footing, a Sandevistan's V is slowed by
+      the ratio alone (below).
+    - _Its end_: the ability's end is said once, and a game that crashed,
+      hung, loads or lost its link says none. A bubble holds only while new
+      states of its V keep coming (`sync::BubbleWatch`): 1 s of our running
+      world without one, or 90 s in all, and it is off on our game, said in
+      the log (`time: player N's bubble ended here: …`). The session's end,
+      our world's end and each tick our world does not play free it too.
+    - _Limits_: the cars a slowed game runs more than 150 m from the
+      scanning V slow as well (its whole world does); the partner's game
+      follows the news, about 0.1 s late at each end (25 m/s: 2.5 m); a host
+      with `time_host = bubble` slows its V alone, and nothing in a vehicle.
+    - _On world time meanwhile_ (`WorldNow`, `GetSimTime`): what follows the
+      world's own events (takedowns, ragdolls, police, loot, shots) and the
+      story's systems, 33 times slower as on the scanning V's game: their
+      waits end later, never early. On real time, unslowed: the link's
+      watches and timeouts, revive's countdown, comms, trade, travel's
+      offers. A world at 3 % is not a world that stands still
+      (`TandemTime.ScanSlows` in `WorldHeld`).
   - _Slow time cancels slow time, by strength_ (the user, 2026-11-19: "the
     slow time bubble still should be cancelled out by other slow time
     (depending on slowtime power), for example sandevistan or if the other
@@ -251,12 +282,11 @@ others`. A real popup's close clears both (`OnPopupCloseRequest` sets
     (`time_dilation_focused_exit`) when we are free again, as the perk
     plays them when it slows time a little (final.reds 542843-542849,
     44513-44514; engine facts `engine/combat.md` §13.75). It starts and
-    ends with the factor `TimePlayerFactor` gives going under 1 and back
-    (`SlowSelf`, `FreeSelf`), so nothing plays when our own ability
-    matches or beats the bubble (both scanning), nor in a vehicle, dead or
-    downed. Our own Focus or Deadeye reload holding the same effect keeps
+    ends with the factors `TimeSlowing` gives going under 1 and back
+    (`Slowed`), so nothing plays when our own ability matches or beats the
+    bubble (both scanning), nor dead or downed. Our own Focus or Deadeye reload holding the same effect keeps
     it (never started nor broken by us then). Once a session, a notice
-    names whose it is (`TimeBubbles::SlowedBy`, native `TimeSlowedBy`: the
+    names whose it is (`TimeBubbles::SlowedBy`: the
     strongest other bubble around us, the nearest of equals): "NAME's
     scanner slows you." (`Time-SlowedScanner`), "NAME's Sandevistan slows
     you." (`Time-SlowedSandevistan`), "NAME's slow motion reaches you."
@@ -382,7 +412,7 @@ standing still`, the registry's entry over ("Back to normal"), and what
   A partner in the same fight spends that share at the scanner's factor
   (not read yet: the first scan logs it). At a factor of 0.1 and 30 %
   that is about 27 % of the partner's real time lost to slow motion; a
-  partner out of the 150 m, in a vehicle, or scanning too loses none.
+  partner out of the 150 m or scanning too loses none.
   **Decided by the user 2026-11-19: the bubble as built, plus the cue
   (6, built)**; if a partner finds it intrusive, 1 comes before any
   mitigation that hands out free slow motion (2, 3, 4). The mitigations
@@ -504,7 +534,7 @@ N's sign shown [In a menu]`).
     footing. A weaker one: slowed by the ratio. Eased in and out with
     Kerenzikov's curves. Nothing new on the wire: every game has the
     `TimeEffect`s and where each V is. Decided: a slowed V's shots and
-    hits need nothing more (its game slows them); a V in a vehicle, dead
+    hits need nothing more (its game slows them); a V dead
     or downed is not slowed; three bubbles: the strongest; host in a
     guest's bubble and the reverse are the same rule; the factor is
     always given back when the session or the world ends. Vanilla never

@@ -35,6 +35,7 @@ DamageSystem < IDamageSystem < IReplicatedGameSystem < IGameSystem < IScriptable
 DeathDecisions < HighLevelTransition < DefaultTransition < StateFunctor < IScriptable
 DeathDecisionsWithResurrection < HighLevelTransition < DefaultTransition < StateFunctor < IScriptable
 DefaultLoadingScreenLogicController < ILoadingLogicController < inkLogicController < inkILogicController < IScriptable
+DefaultTransition < StateFunctor < IScriptable
 DestructibleMasterDevice < InteractiveMasterDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 DestructibleMasterLight < DestructibleMasterDevice < InteractiveMasterDevice < InteractiveDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable
 DestructibleRoadSign < BaseDestructibleDevice < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable

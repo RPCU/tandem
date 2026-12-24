@@ -1532,7 +1532,7 @@ public class TandemSystem extends ScriptableSystem {
   private func WorldHeld() -> Bool {
     let game = this.GetGameInstance();
     let handler = GameInstance.GetSystemRequestsHandler();
-    return (IsDefined(handler) && handler.IsGamePaused()) || TandemDialogue.MenuOpen(game) || TandemSystem.PopupShown(game);
+    return (IsDefined(handler) && handler.IsGamePaused()) || TandemDialogue.MenuOpen(game) || TandemSystem.PopupShown(game) || TandemTime.ScanSlows(game);
   }
 
   // A tutorial popup up (UIGameData.Popup_IsShown, the game's own), or its
@@ -1982,8 +1982,8 @@ public class TandemSystem extends ScriptableSystem {
     // world runs and we are in a session. (It ran from the plugin's
     // per-frame call before: the game crashed there loading a save and froze
     // right after "playing", 2026-11-18.)
-    if IsDefined(this.m_time) && this.m_playing && this.m_you != 0u {
-      this.m_time.Update();
+    if IsDefined(this.m_time) {
+      this.m_time.Frame(this.m_playing && this.m_you != 0u);
     }
     // Other mods (Mods.reds): what our game shows otherwise, said.
     if this.m_playing {

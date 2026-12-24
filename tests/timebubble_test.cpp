@@ -393,3 +393,21 @@ TEST_CASE("a pause menu and a hitch of ours end no bubble; a V dead or away has 
   CHECK(watch.Live(0.05f, {}).empty());
   CHECK(watch.Live(0.05f, std::vector<Heard>{{1, 1002}}) == Players{1});
 }
+
+TEST_CASE("a bubble its game never ends is over after a minute and a half") {
+  BubbleWatch watch;
+  float held = 0.f;
+  std::uint64_t at = 1000;
+  for (float t = 0.f; t < 200.f; t += 0.1f) {
+    const Heard heard{1, ++at}; // heard all along
+    if (!watch.Live(0.1f, {&heard, 1}).empty())
+      held += 0.1f;
+  }
+  CHECK(held == doctest::Approx(BubbleWatch::kMostSeconds).epsilon(0.01));
+  CHECK(watch.TakeTooLong() == Players{1});
+  CHECK(watch.TakeTooLong().empty());
+  CHECK(watch.TakeQuiet().empty());
+  // It ends at last: its next one is as good as any.
+  CHECK(watch.Live(0.1f, {}).empty());
+  CHECK(watch.Live(0.1f, std::vector<Heard>{{1, ++at}}) == Players{1});
+}

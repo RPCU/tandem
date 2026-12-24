@@ -172,9 +172,17 @@ std::vector<proto::PlayerId> BubbleWatch::Live(float step, std::span<const Heard
     if (!added && owner.newestUs == heard.newestUs) {
       owner.quiet += step;
     } else {
-      owner = {.newestUs = heard.newestUs};
+      owner.newestUs = heard.newestUs;
+      owner.quiet = 0.f;
+      owner.given = false;
     }
-    if (owner.quiet > kQuietSeconds) {
+    owner.on += step;
+    if (owner.on > kMostSeconds) {
+      // (Heard or not, it stays off until it ends.)
+      if (!owner.tooLong)
+        m_tooLong.push_back(heard.player);
+      owner.tooLong = true;
+    } else if (owner.quiet > kQuietSeconds) {
       if (!owner.given)
         m_quiet.push_back(heard.player);
       owner.given = true;
@@ -186,9 +194,11 @@ std::vector<proto::PlayerId> BubbleWatch::Live(float step, std::span<const Heard
 }
 
 std::vector<proto::PlayerId> BubbleWatch::TakeQuiet() { return std::exchange(m_quiet, {}); }
+std::vector<proto::PlayerId> BubbleWatch::TakeTooLong() { return std::exchange(m_tooLong, {}); }
 
 void BubbleWatch::Clear() {
   m_owners.clear();
   m_quiet.clear();
+  m_tooLong.clear();
 }
 } // namespace tandem::sync

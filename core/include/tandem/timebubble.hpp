@@ -175,10 +175,12 @@ private:
 // at least, from its game's own tick): kQuietSeconds of our running world
 // with none, and it is off here until the V is heard again. Counted in our
 // ticks' real time, each step capped: a pause menu (nobody ticks, nobody is
-// heard) and a hitch of ours end nothing.
+// heard) and a hitch of ours end nothing. And kMostSeconds at most, whatever
+// its game says (an end of its own it never told): off here until it ends.
 class BubbleWatch {
 public:
   static constexpr float kQuietSeconds = 1.f;
+  static constexpr float kMostSeconds = 90.f;
   static constexpr float kMaxStep = 0.25f;
   struct Heard {
     proto::PlayerId player{};
@@ -190,15 +192,17 @@ public:
   std::vector<proto::PlayerId> Live(float step, std::span<const Heard> owners);
   // Those given up since the last call (each once until heard again): logged.
   std::vector<proto::PlayerId> TakeQuiet();
+  // The same, past kMostSeconds.
+  std::vector<proto::PlayerId> TakeTooLong();
   void Clear();
 
 private:
   struct Owner {
     std::uint64_t newestUs{};
-    float quiet{};
-    bool given{}; // given up, said
+    float quiet{}, on{};
+    bool given{}, tooLong{}; // given up, said
   };
   std::map<proto::PlayerId, Owner> m_owners;
-  std::vector<proto::PlayerId> m_quiet;
+  std::vector<proto::PlayerId> m_quiet, m_tooLong;
 };
 } // namespace tandem::sync

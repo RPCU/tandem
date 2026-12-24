@@ -307,14 +307,13 @@ ours below (2026-12-24, a standing car, three uploads on an enemy through
 the windscreen); **what is ours has not run yet** (scenarios
 `pair-seat-hacks`, `pair-seat-hacks-camera`).
 
+Its scanner's slow time is a bubble, as on foot: the car, its driver and
+the street slow with it, and so when the driver scans ([`time.md`](time.md)).
+
 Ours, only while our V rides so (`vehiclecombat::RidesWithPartner`: in a
 session, seated, not at the wheel, a partner at it or the body a player's
 copy; `scripts/tandem/SeatHacks.reds`):
 
-- **No slow motion.** The scanner's would be a bubble
-  ([`time.md`](time.md)) around a car that goes on at its driver's speed:
-  the driver's enemies frozen, our own uploads (on the world's time)
-  crawling, and no help to aim, the car moving on.
 - **Our ride is no target**: no panel on it, and the look passes over it to
   what is beyond. A hack on a partner's car is for a V outside it.
 - **The panel's target stays chosen** over a gap in the look (a pillar of

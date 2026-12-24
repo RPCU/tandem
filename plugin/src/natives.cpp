@@ -245,6 +245,20 @@ struct TandemTimeChange {
   float factor{};
 };
 
+// How the others' bubbles slow our game (sync::TimeBubbles::Slowing).
+struct TandemSlowing {
+  float world{1.f};
+  float ourV{1.f};
+  std::uint32_t by{};
+};
+
+Red::DynArray<std::uint32_t> Players(const std::vector<proto::PlayerId> &players) {
+  Red::DynArray<std::uint32_t> out;
+  for (const auto player : players)
+    out.EmplaceBack(player);
+  return out;
+}
+
 Red::DynArray<TandemTimeChange> ToScript(const std::vector<sync::TimeBubbles::Change> &changes) {
   Red::DynArray<TandemTimeChange> out;
   for (const auto &change : changes)
@@ -1451,37 +1465,55 @@ struct TandemNative : Red::IScriptable {
   }
   // Every bubble ends (the session is over): the NPCs to give back.
   static Red::DynArray<TandemTimeChange> ClearTimeBubbles() {
+    Runtime::Get().Watch().Clear();
     return ToScript(Runtime::Get().Bubbles().Clear());
   }
   static float TimeFactorOf(std::uint32_t npc) { return Runtime::Get().Bubbles().FactorOf(npc); }
-  // How much our V is slowed by the other Vs' bubbles (1: not at all): our
-  // own ability's world speed (1: none), where we are, and the Vs with a
-  // bubble as for UpdateTimeBubbles.
-  static float TimePlayerFactor(std::uint32_t player, float own, Red::Vector4 position,
-                                Red::DynArray<std::uint32_t> owners, Red::DynArray<float> scales,
-                                Red::DynArray<Red::Vector4> ownerPositions, bool inside) {
-    std::vector<sync::TimeBubbles::Owner> who;
-    for (std::uint32_t i = 0; i < owners.Size() && i < scales.Size() && i < ownerPositions.Size();
-         ++i)
-      who.push_back({.player = owners[i],
-                     .scale = scales[i],
-                     .position = {ownerPositions[i].X, ownerPositions[i].Y, ownerPositions[i].Z}});
-    return sync::TimeBubbles::PlayerFactor(player, own, {position.X, position.Y, position.Z}, who,
-                                           inside);
+  // The players of `owners` (a bubble ability on) whose bubble still holds
+  // (sync::BubbleWatch: their game heard within a second); `step`: real
+  // seconds since the last ask, `away`: that V dead, downed or elsewhere.
+  static Red::DynArray<std::uint32_t> TimeLive(float step, Red::DynArray<std::uint32_t> owners,
+                                               Red::DynArray<bool> away) {
+    auto &runtime = Runtime::Get();
+    std::vector<sync::BubbleWatch::Heard> heard;
+    for (std::uint32_t i = 0; i < owners.Size() && i < away.Size(); ++i)
+      heard.push_back({owners[i], runtime.NewestStateUs(owners[i]), away[i]});
+    return Players(runtime.Watch().Live(step, heard));
   }
-  // Whose bubble slows our V (the same arguments; 0: nobody's).
-  static std::uint32_t TimeSlowedBy(std::uint32_t player, float own, Red::Vector4 position,
-                                    Red::DynArray<std::uint32_t> owners,
-                                    Red::DynArray<float> scales,
-                                    Red::DynArray<Red::Vector4> ownerPositions, bool inside) {
+  // Those given up since the last call: nothing heard, or on for too long.
+  static Red::DynArray<std::uint32_t> TimeGoneQuiet() {
+    return Players(Runtime::Get().Watch().TakeQuiet());
+  }
+  static Red::DynArray<std::uint32_t> TimeTooLong() {
+    return Players(Runtime::Get().Watch().TakeTooLong());
+  }
+  // How the others' bubbles slow us (sync::TimeBubbles::SlowFor): our own
+  // ability's world speed (1: none), where we are, the Vs with a bubble
+  // (`abilities`: proto::kTime* bits).
+  static TandemSlowing TimeSlowing(std::uint32_t player, float own, Red::Vector4 position,
+                                   Red::DynArray<std::uint32_t> owners,
+                                   Red::DynArray<std::int32_t> abilities,
+                                   Red::DynArray<float> scales,
+                                   Red::DynArray<Red::Vector4> ownerPositions, bool inside,
+                                   bool mounted, bool apart, bool worldKept) {
     std::vector<sync::TimeBubbles::Owner> who;
-    for (std::uint32_t i = 0; i < owners.Size() && i < scales.Size() && i < ownerPositions.Size();
+    for (std::uint32_t i = 0; i < owners.Size() && i < abilities.Size() && i < scales.Size() &&
+                              i < ownerPositions.Size();
          ++i)
       who.push_back({.player = owners[i],
                      .scale = scales[i],
-                     .position = {ownerPositions[i].X, ownerPositions[i].Y, ownerPositions[i].Z}});
-    return sync::TimeBubbles::SlowedBy(player, own, {position.X, position.Y, position.Z}, who,
-                                       inside);
+                     .position = {ownerPositions[i].X, ownerPositions[i].Y, ownerPositions[i].Z},
+                     .scan = (abilities[i] & proto::kTimeBubbleAbilities) == proto::kTimeScanning});
+    const auto slowing =
+        sync::TimeBubbles::SlowFor({.player = player,
+                                    .own = own,
+                                    .position = {position.X, position.Y, position.Z},
+                                    .inside = inside,
+                                    .mounted = mounted,
+                                    .apart = apart,
+                                    .worldKept = worldKept},
+                                   who);
+    return {.world = slowing.world, .ourV = slowing.self, .by = slowing.by};
   }
   // The world speed a V's abilities ask for as a bubble (1: none): ours
   // as our `own`, and the others' (the scanner counts, tandem/timebubble.hpp).
@@ -2736,6 +2768,12 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTimeChange, "TandemTimeChange", {
   RTTI_PROPERTY(factor);
 });
 
+RTTI_DEFINE_CLASS(tandem::plugin::TandemSlowing, "TandemSlowing", {
+  RTTI_PROPERTY(world);
+  RTTI_PROPERTY(ourV);
+  RTTI_PROPERTY(by);
+});
+
 RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(IsConfigured);
   RTTI_METHOD(IsStarted);
@@ -2925,8 +2963,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(TimeBubbleScale);
   RTTI_METHOD(TimeUnexplainedSlow);
   RTTI_METHOD(TimeCoveredSlow);
-  RTTI_METHOD(TimePlayerFactor);
-  RTTI_METHOD(TimeSlowedBy);
+  RTTI_METHOD(TimeLive);
+  RTTI_METHOD(TimeGoneQuiet);
+  RTTI_METHOD(TimeTooLong);
+  RTTI_METHOD(TimeSlowing);
   RTTI_METHOD(IsTimeHostFull);
   RTTI_METHOD(RelayCode);
   RTTI_METHOD(RelayStatus);

@@ -3078,6 +3078,12 @@ sync::View Runtime::ViewOf(proto::PlayerId player) {
   return it == m_tracks.end() ? sync::View{} : it->second.At(now);
 }
 
+std::uint64_t Runtime::NewestStateUs(proto::PlayerId player) {
+  std::lock_guard _(m_tracksLock);
+  const auto it = m_tracks.find(player);
+  return it == m_tracks.end() ? 0 : it->second.NewestUs();
+}
+
 std::optional<sync::TrackStats> Runtime::StatsOf(proto::PlayerId player) {
   std::lock_guard _(m_tracksLock);
   const auto it = m_tracks.find(player);
