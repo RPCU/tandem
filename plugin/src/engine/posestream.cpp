@@ -474,15 +474,10 @@ struct TargetMap {
   bool checked = false, usable = false;
   std::uint32_t count = 0;
   std::array<int, pose::kBones> index{}; // body bone -> rig bone, -1 none
-  float referenceHips = 1.f;
-  float forearm = 0.f; // LeftHand's distance from LeftForeArm in the reference
-  // WeaponLeft's and WeaponRight's rest grip off their hands (the rig's
-  // reference, in the hand's frame), written on a puppet with the
-  // rotations: the gun sits in the hand the body is drawn with.
-  std::array<int, 2> weapon{-1, -1};
-  std::array<proto::Vec3, 2> grip{};
-  pillion::Body body{}; // its bones at rest, for a body behind a rider
-  bool behind = false;  // `body` read
+  pose::BodyRest rest;                   // its reference hips height, its weapon bones' grips
+  float forearm = 0.f;                   // LeftHand's distance from LeftForeArm in the reference
+  pillion::Body body{};                  // its bones at rest, for a body behind a rider
+  bool behind = false;                   // `body` read
 };
 std::mutex g_targetLock;
 std::vector<TargetMap> g_targets;
@@ -513,20 +508,18 @@ bool MapTarget(std::uintptr_t rigAddress, TargetMap &map) {
   const int hand = map.index[pose::BoneIndex("LeftHand")];
   if (hips < 0 || forearm < 0 || hand < 0)
     return false;
-  map.referenceHips = reference[hips].Translation.Z;
+  map.rest.hips = reference[hips].Translation.Z;
   for (std::size_t side = 0; side < 2; ++side) {
-    const auto bone =
-        static_cast<std::size_t>(pose::BoneIndex(side == 0 ? "WeaponLeft" : "WeaponRight"));
+    const auto bone = pose::kWeapons[side];
     const int weapon = map.index[bone];
     const int parent = map.index[static_cast<std::size_t>(pose::kParents[bone])];
     if (weapon < 0 || parent < 0)
       return false;
     const auto &w = reference[weapon].Translation, &h = reference[parent].Translation;
     const auto &r = reference[parent].Rotation;
-    map.weapon[side] = weapon;
-    map.grip[side] = pose::LocalOffset({h.X, h.Y, h.Z}, {r.i, r.j, r.k, r.r}, {w.X, w.Y, w.Z});
+    map.rest.grip[side] = pose::LocalOffset({h.X, h.Y, h.Z}, {r.i, r.j, r.k, r.r}, {w.X, w.Y, w.Z});
   }
-  map.body.hips = map.referenceHips;
+  map.body.hips = map.rest.hips;
   map.behind = mapped == static_cast<int>(pose::kBones) && rig->referencePoseLS;
   for (std::size_t bone = 0; map.behind && bone < pose::kBones; ++bone) {
     std::remove_cvref_t<decltype(rig->referencePoseLS[0])> t{};
@@ -542,10 +535,10 @@ bool MapTarget(std::uintptr_t rigAddress, TargetMap &map) {
       std::sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
   log::Info("pose stream: puppet rig {:#x}: {} bones, {} of {} body bones, hips {:.3f} m, "
             "seated weapon grips {:.3f} / {:.3f} m off the hands",
-            rigAddress, names.Size(), mapped, pose::kBones, map.referenceHips,
-            std::hypot(map.grip[0].x, map.grip[0].y, map.grip[0].z),
-            std::hypot(map.grip[1].x, map.grip[1].y, map.grip[1].z));
-  return mapped == static_cast<int>(pose::kBones) && map.referenceHips > 0.3f;
+            rigAddress, names.Size(), mapped, pose::kBones, map.rest.hips,
+            std::hypot(map.rest.grip[0].x, map.rest.grip[0].y, map.rest.grip[0].z),
+            std::hypot(map.rest.grip[1].x, map.rest.grip[1].y, map.rest.grip[1].z));
+  return mapped == static_cast<int>(pose::kBones) && map.rest.hips > 0.3f;
 }
 
 // The sampled pose must be the rig's, in local space: its bone count is the
@@ -570,7 +563,7 @@ std::atomic_bool g_warnedTarget{false};
 // `onto`: what it writes to (a scene actor's proxy, a puppet on foot or seated).
 // `hold`: a body behind a rider holds it; `remote` null, over the pose the
 // graph hands over (the game's own clip as it gets on or off).
-enum class Onto { Actor, Foot, Seated, SeatedOwnHips };
+using pose::Onto;
 bool WritePose(const pose::Pose *streamed, std::uintptr_t instance, void *sampled,
                Onto onto = Onto::Actor, const Hold &hold = {}) {
   std::uintptr_t rig = 0, bonesAddress = 0;
@@ -618,39 +611,15 @@ bool WritePose(const pose::Pose *streamed, std::uintptr_t instance, void *sample
       remote.local[bone] = pose::Normalized({r[0], r[1], r[2], r[3]});
     }
     const auto &at = bones[map.index[pose::kHips]].translation;
-    const float scale = 1.f / map.referenceHips;
+    const float scale = 1.f / map.rest.hips;
     remote.hips = {at[0] * scale, at[1] * scale, at[2] * scale};
   }
   if (hold.weight > 0.f && map.behind)
     pillion::SitBehind(remote, map.body, hold.seat, hold.weight, hold.alone);
 
-  for (std::size_t bone = 0; bone < pose::kBones; ++bone) {
-    if (!pose::IsSent(bone))
-      continue;
-    const auto &q = remote.local[bone];
-    auto &out = bones[map.index[bone]];
-    out.rotation[0] = q.i;
-    out.rotation[1] = q.j;
-    out.rotation[2] = q.k;
-    out.rotation[3] = q.r;
-  }
-  auto &hips = bones[map.index[pose::kHips]].translation;
-  if (onto != Onto::SeatedOwnHips) {
-    hips[0] = remote.hips.x * map.referenceHips;
-    hips[1] = remote.hips.y * map.referenceHips;
-  }
-  hips[2] = remote.hips.z * map.referenceHips;
-  if (onto == Onto::Seated || onto == Onto::SeatedOwnHips) {
-    // A seated V's weapon bones at their rest grip: the puppet's own graph
-    // moves them off the hand in a seat (0.42 m, gunfight-29, 2026-12-23).
-    // On foot its graph holds them in the hand (0.08 m) and is kept.
-    for (std::size_t side = 0; side < 2; ++side) {
-      auto &grip = bones[map.weapon[side]].translation;
-      grip[0] = map.grip[side].x;
-      grip[1] = map.grip[side].y;
-      grip[2] = map.grip[side].z;
-    }
-  }
+  pose::WriteOnto(remote, map.rest, onto,
+                  [&](std::size_t bone) -> Transform & { return bones[map.index[bone]]; });
+  const auto &hips = bones[map.index[pose::kHips]].translation;
   if (onto != Onto::Actor) {
     std::lock_guard _(g_hipsLock);
     (onto == Onto::Foot ? g_hipsWritten : g_hipsSeated).Note(hips[0], hips[1], hips[2]);

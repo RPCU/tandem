@@ -31,6 +31,9 @@ extern const std::array<std::int8_t, kBones> kParents; // -1: none
 
 inline constexpr int kRoot = 0, kTrajectory = 1, kHips = 2, kReferenceJoint = 3;
 
+// WeaponLeft and WeaponRight.
+inline constexpr std::array<std::size_t, 2> kWeapons{25, 26};
+
 // A bone is sent unless it is one of the three above.
 constexpr bool IsSent(std::size_t bone) {
   return bone != kRoot && bone != kTrajectory && bone != kReferenceJoint;
@@ -145,6 +148,49 @@ proto::Quat Conjugate(const proto::Quat &q);
 proto::Quat Slerp(const proto::Quat &a, const proto::Quat &b, float t);
 // Angle between two rotations, radians.
 float Angle(const proto::Quat &a, const proto::Quat &b);
+
+// ---- a pose on a body ----
+
+// What a pose is written to: a scene actor's proxy, a puppet on foot, one in
+// a seat (its hips where its player's are, or at its own seat's place).
+enum class Onto : std::uint8_t { Actor, Foot, Seated, SeatedOwnHips };
+// What a body rig brings of its own: its reference hips height, and where
+// WeaponLeft and WeaponRight rest on their hands (LocalOffset).
+struct BodyRest {
+  float hips{1.f};
+  std::array<proto::Vec3, 2> grip{};
+};
+// `pose` written over the local transforms a body's own graph sampled:
+// `bone(i)` is body bone i's, with .rotation (i j k r) and .translation,
+// floats. Every bone sent turns as the pose says; bones keep their own
+// lengths but for the hips and, in a seat, the weapon bones, which the
+// body's own seat clips park off the hand (animation.md §13.454, §13.471).
+// On foot its graph holds them in the hand and is kept.
+template <class Bones>
+void WriteOnto(const Pose &pose, const BodyRest &rest, Onto onto, Bones &&bone) {
+  for (std::size_t i = 0; i < kBones; ++i) {
+    if (!IsSent(i))
+      continue;
+    auto &out = bone(i).rotation;
+    out[0] = pose.local[i].i;
+    out[1] = pose.local[i].j;
+    out[2] = pose.local[i].k;
+    out[3] = pose.local[i].r;
+  }
+  auto &hips = bone(static_cast<std::size_t>(kHips)).translation;
+  if (onto != Onto::SeatedOwnHips) {
+    hips[0] = pose.hips.x * rest.hips;
+    hips[1] = pose.hips.y * rest.hips;
+  }
+  hips[2] = pose.hips.z * rest.hips;
+  if (onto == Onto::Seated || onto == Onto::SeatedOwnHips)
+    for (std::size_t side = 0; side < 2; ++side) {
+      auto &grip = bone(kWeapons[side]).translation;
+      grip[0] = rest.grip[side].x;
+      grip[1] = rest.grip[side].y;
+      grip[2] = rest.grip[side].z;
+    }
+}
 
 // Leans the upper body (from Spine1 up) by `pitch` forward and `roll` to
 // its right, radians, about the body's own axes (model space: X right, Y
