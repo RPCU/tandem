@@ -9,6 +9,7 @@ expect 'player [0-9]+: ride 2 ' 10
 # Mounted in the copy, in that seat, as the game holds it.
 # (Re-seated once on the way as its car's copy spawns: read until it holds.)
 await_value theirs '~' '^Vehicle\.v_standard25_mahir_supron_player seat_front_right [0-9]+$' 5 mounted puppet
+seats_watch
 shot ride
 # Our V gets in too: a free seat of the copy, never the puppet's.
 cmd vehicle ride
@@ -20,6 +21,7 @@ expect_value "${ours##* }" = "${theirs##* }"
 cmd ride
 expect 'ride: its seats:.*seat_front_right\(taken\)' 5
 pause 3 # settle: our V's way into the seat over before it gets out (the mount is said at once; no line says the entering ended)
+seats_kept
 cmd vehicle unride
 expect 'player [0-9]+: on foot' 30
 expect 'player [0-9]+: ride 0 ' 10
