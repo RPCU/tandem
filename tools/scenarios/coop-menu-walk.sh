@@ -78,13 +78,30 @@ main_menu() {
   menu_up
   pause 3 # settle: the menu drawn after the title screen, its saves read
 }
-# press WHAT LINE: Space on the row the cursor is on, as a player presses it;
-# not taken, the same row by command, and it says so.
+# press LABEL LINE: as a player with no mouse: the down arrow (108) until that
+# row is the one lit, then Enter (28; the game's menu_click is the left mouse
+# button, a pad's A, Enter and F, never Space). Not taken: a miss, and the
+# same row by command so that the rest runs.
 press() {
-  $game key 57 >/dev/null
-  await "$2" 6 >/dev/null && return 0
-  note "Space did not press '$1': by command"
-  cmd coop pick "$1"
+  local try lit=
+  for try in 1 2 3 4 5 6 7 8; do
+    mark
+    cmd coop menu shown
+    lit=$(await 'coop: main menu cursor: ' 6 | sed 's/.*menu cursor: //' || true)
+    [[ $lit != "$1"* ]] || break
+    $game key 108 >/dev/null
+    pause 1 # settle: the cursor moved before it is read
+  done
+  note "main menu: '$1': cursor on ${lit:-nothing said}, after $((try - 1)) arrow(s)"
+  mark
+  if [[ $lit == "$1"* ]]; then
+    $game key 28 >/dev/null
+    await "$2" 6 >/dev/null && return 0
+    miss "Enter did not press '$1' in the main menu"
+  else
+    miss "the down arrow does not reach '$1' in the main menu"
+  fi
+  cmd coop pick "${1,,}"
   expect "$2" 10
 }
 
@@ -96,6 +113,21 @@ walk main join
 expect "coop: main menu page join: \[Join with $code \(copied\)\]" 5
 walk main more
 walk main settings
+# The arrows step a row here too (another controller than the pause menu's):
+# right then left on the first row, its value as it was after both.
+health() { since | grep -aoE 'coop: main menu page settings: \[Enemy health: x[0-9.]+' | tail -1 | grep -oE '[0-9.]+$'; }
+first=$(health)
+mark
+$game key 106 >/dev/null
+expect 'coop: main menu page settings: \[Enemy health: x' 6
+up=$(health)
+mark
+$game key 105 >/dev/null
+expect 'coop: main menu page settings: \[Enemy health: x' 6
+back=$(health)
+note "main menu, right then left: x$first -> x$up -> x$back"
+expect_value "$up" '>' "$first"
+expect_value "$back" = "$first"
 # Host a game, Continue: that save loads and the session opens.
 mark
 cmd coop menu coop
@@ -103,14 +135,14 @@ expect 'coop: main menu page coop' 10
 first=$(since | grep -c 'coop: main menu page coop: \[Host a game\]' || true)
 mark
 if [ "$first" != 0 ]; then
-  press 'host a game' 'coop: main menu page host'
+  press 'Host a game' 'coop: main menu page host'
 else # a co-op campaign the menu knows of stands first
   cmd coop pick host a game
 fi
 expect 'coop: main menu page host: \[Continue\]' 10
 pause 1 # settle: the page drawn, its cursor on the first row
 mark
-press continue 'coop: main menu: Continue'
+press Continue 'coop: main menu: Continue'
 loaded 'session: starting as host on UDP 27450' 120
 expect 'coop notice: Co-op join code: [0-9A-Z-]+' 60
 cmd coop status

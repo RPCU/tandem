@@ -268,6 +268,17 @@ bool RunsProxyHitStage(ProxyHitStage stage, bool onOurV, bool ourVGrabbed, bool 
   return false;
 }
 
+CarShot NpcShotOnCar(std::uint32_t npcOwner, std::uint32_t carOwner, std::uint32_t you,
+                     bool handedToUs, bool handedAway) {
+  if (you == 0 || carOwner == 0 || npcOwner == 0)
+    return CarShot::None;
+  if (!handedToUs && (npcOwner != you || handedAway))
+    return CarShot::None;
+  if (carOwner == you)
+    return CarShot::Deal;
+  return carOwner == npcOwner ? CarShot::None : CarShot::Tell;
+}
+
 bool WornForReal(bool known, std::int32_t stats, std::int32_t statPools, std::int32_t items,
                  std::int32_t otherEffectors, bool aiData) {
   return known && stats == 0 && statPools == 0 && items == 0 && otherEffectors == 0 && !aiData;

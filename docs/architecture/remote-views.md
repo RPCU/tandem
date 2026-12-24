@@ -187,8 +187,8 @@ acts. `SortOf` (what our V controls; another player's sort), `ViewOf`,
 `Centre` / `CentreOf` (a bubble's centre), `IsOwnRestriction`, `Seated` and
 `kRemoteSlot`, `RemoteDriverOf`, `TakenBy`, `RefusedTheirs` (CarTheirs or
 CarBusy), `OurOwnCar`, `Changed` (Sample's log lines), `SayUnshared`,
-`SayView` (said again each 8 m, `kResendMetres`), `SelfFactor` (our V not
-slowed in a view). A partner's optics: `tandem/optics.hpp` (`MayLook`,
+`SayView` (said again each 8 m, `kResendMetres`). Our V is not slowed in a
+view (`TimeBubbles::SlowFor`, `apart`). A partner's optics: `tandem/optics.hpp` (`MayLook`,
 `KeepLooking`, `KeyOf`, `WatchersOf`, `TargetOf`, `Shares`, `Turned`,
 `EyeOf`, `FollowsOf`) through `TandemOpticsRules`
 (`plugin/src/optics_natives.cpp`, `OpticsNatives.reds`). The others' views are read from the plugin's copy of

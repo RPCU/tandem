@@ -14,6 +14,7 @@
 | referee | every message each test's endpoints hear, checked against the protocol and authority rules; a violation fails the test unless it calls `test::ExpectReferee` (`referee-suite:`) | `task test` |
 | sim | simulated games against each other, pairs and parties of 3 and 4, refereed, soaked (`sim.md`) | `task test`, `task sim:fuzz`; CI's Fuzz workflow under AddressSanitizer |
 | regions | links, owners, hand-over (also with a third lost), a vanishing owner, digests both ways; two mock players meeting | `task test` |
+| guards | no `__try` in the plugin outside `engine/guarded.hpp`; in the built DLL each has its handler (CI, the plugin job) | `task guards:check` |
 | natives | each `*Natives.reds` matches its `*natives.cpp` (plain, story, combat, sync, elsewhere, region, street, presence, activity) | `task natives:check` |
 | engine access | the plugin's startup checks (code bytes, digests, layouts, vtable slots, hashes) hold on the exe in `.cache/re`; the 2.50 functions 2.51 inlined, emulated; CI: every constant has its reader | `task engine:check` |
 | scripts | `scripts/tandem` compiles with the game's redscript, bundle and mods; no method defined twice, no bare value local, no array intrinsic, struct field or struct `script_ref<>` on a call's result (`tools/scripts-temporaries.py`, also in CI), no conditional's `null` written into a wref (`tools/scripts-wrefnull.py`, on the compiled code) | `task scripts:check` |
@@ -42,14 +43,17 @@ verified in game gets a scenario. Which feature each one guards, its last
 in-game result and the regression set: [coverage.md](coverage.md)
 (`task coverage:check`).
 
-**A mock's body** (`tools/game.sh peer`, `body_with_keys`): a V body
-whose keys are not saved (`~/.cache/tandem/looks/BODY.keys`, written by
-`tandem-peer` from a real V's look it hears) sends a look of 0 body keys,
-and the game builds the puppet again as a stand-in, losing what comes
-meanwhile (puppet-attitude, presence-charge, b29: no female V was ever
-heard). The mock then plays the other body when its keys are saved, and
-says so (`harness: no female.keys …`), as `sim`'s default. A session
-with a female V saves `female.keys` for good.
+**A mock's body** (`--body female|male`, `tandem/sim/looks.hpp`): the
+whole look of a V of that body, never the other's. Its keys are a real V's
+of that body when `tandem-peer` heard one (`~/.cache/tandem/looks/BODY.keys`,
+written then), else the ones the game's own character creator starts a V
+with (`sim::StockLook`; how they were read: research `appearance.md`
+§13.497). A `--look-keys DIR` without them asks for none: the game builds
+the puppet again as a stand-in, losing what comes meanwhile
+(puppet-attitude, presence-charge, b29). Until 2026-12-24 a `--body female`
+was played as the man's V: no female V was ever heard here. To see both
+bodies through standing, walking, crouching, a weapon, a seat and a fall:
+`partner-woman` (`--mode show`).
 
 **The stall report** (`plugin/src/stall.hpp`): the watchdog's line comes
 from the net thread, so a hang that stops it too (the whole plugin stuck:
@@ -776,6 +780,7 @@ read):
 | `journal PATH [CLASS]` | the entry's state (`JournalManager`: `Inactive`, `Active`, `Succeeded`…) |
 | `position` | our V's X Y Z |
 | `vstate` | our V's vehicle state (`gamePSMVehicle`: 0 on foot, 1 driving, 3 a passenger, 2 and 6 seated combat) |
+| `drawn` | the first remote player's puppet: `shown`, or `hidden` for any reason (`TandemVisibility`) |
 | `mounted [player N \| puppet]` | `RECORD SLOT ENTITYHASH` of the vehicle our V (player N's puppet, the first remote player's) is mounted in (`MountingFacility`) |
 | `held [player N \| puppet]` | `RIGHT LEFT HOW`: the records in the right and left hand slots of our V (player N's puppet, the first remote player's; `none`: empty; `TransactionSystem`) and `dual` when the game dual wields them (our V: its state machine's `IsDualWielding`; a puppet: two weapons in hand, both tagged `DualWield`), else `single` |
 | `npc ID health` | a shared NPC's health, percent: our own NPC or our proxy |
@@ -789,6 +794,7 @@ read):
 | `car marks` | the shared vehicles another player's quickhack is marked on now (their traffic ids; `Hacks.reds`), or `none` |
 | `device KIND WHAT` | the nearest device of KIND within 40 m: `attitude` (to our V: `friendly`, `neutral`, `hostile`), `puppet` (to the first puppet), `target` (what it follows: `none`, `V`, `puppet`, `other`), `alarm` (its security system: `SAFE`, `ALERTED`, `COMBAT`), `mark` (the player whose hack is marked on it; 0: none) |
 | `nameplate [path\|apart] [player N]` | the first remote player's nameplate (player N's) on the HUD's last tick (`PartyHud.reds`): `engine X Y of W x H, within B, in screen B, uv U V, distance D (ours M m), slot 'S', told N times; ours X Y, in view B; apart A units (P px, Q % of the height), plate on\|off` (the engine's screen projection in the HUD's units beside our own projection of the same tick), or `script X Y of W x H px, in view B, plate on\|off`; `path`: `engine` or `script`; `apart`: Q alone |
+| `nameplate car [player N]` | a seated partner's plate against the car it is in, `plate on\|off, B m beside and O m over its car, P px a metre`, measured in the picture from the car's place on the ground |
 | `players` | the session's other players, `ID NAME` each (`, ` between); `none` alone or out of a session |
 | `upload` | the upload on our V (an NPC's hack or trace), percent of its `QuickHackUpload` pool (`none`: no upload) |
 

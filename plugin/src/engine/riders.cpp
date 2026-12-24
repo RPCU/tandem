@@ -266,6 +266,7 @@ std::uintptr_t SiteMeasured(std::size_t i) {
 
 // Any thread (the population's update runs on a job): ours appended as the
 // engine appends a place (at most six), the place written before the count.
+// alone: nothing: it adds other Vs' places, and there is none.
 void Detour(void *population) {
   g_original(population);
   if (!g_armed.load(std::memory_order_relaxed) || !population)
@@ -375,6 +376,8 @@ std::string InstallPartnerRiders(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plugi
     sdk->hooking->Detach(handle, g_target);
     g_target = nullptr;
   };
+  // alone: nothing: a thunk tells our places from the engine's by their number,
+  // and there is none of ours.
   for (std::size_t i = 0; i < riders::kSites; ++i) {
     auto *target = reinterpret_cast<void *>(sites[i]);
     if (!sdk->hooking->Attach(handle, target, reinterpret_cast<void *>(kThunks[i]), nullptr)) {

@@ -42,7 +42,65 @@ public class VmHolsteredRecord extends Item_Record {
   }
 }
 
+// Our V's equipment with `item` in its arms area (the game's own data).
+@addMethod(EquipmentSystemPlayerData)
+public func VmWearArms(item: ItemID) -> Void {
+  let slot: SEquipSlot;
+  slot.itemID = item;
+  let area: SEquipArea;
+  area.areaType = gamedataEquipmentArea.ArmsCW;
+  ArrayPush(area.equipSlots, slot);
+  ArrayClear(this.m_equipment.equipAreas);
+  ArrayPush(this.m_equipment.equipAreas, area);
+  ArrayResize(this.m_equipAreaIndexCache, 60);
+  this.m_equipAreaIndexCache[EnumInt(gamedataEquipmentArea.ArmsCW)] = 0;
+}
+
 public class TandemVmTestArms {
+  // The meshes the engine puts on a partner's body for the cyberware in its
+  // hand are not its own: switched off with them, its sleeves were empty
+  // (pair-arms' log, 2026-12-24: these are its names).
+  public static func TestTheDrawnArmsAreNotItsOwn() -> Void {
+    for name in ["a0_003_ma__mantisblade_left", "a0_003_wa__mantisblade_right", "a0_005_ma__strongarms_l", "a0_005_wa__strongarms_r", "a0_002_ma__monowire_whip_l", "a0_002_wa__monowire_whip_r", "a0_006_ma__launcher_shells1525", "a0_006_wa__launcher_shells8722"] {
+      TandemVmEqualInt(TandemArms.Kind(name, false), 2, name + ": a hand of the item's");
+    }
+    for name in ["a0_003_wa__mantisblade_left_blade", "a0_003_wa__mantisblade_right_mechanisms2035", "a0_003_wa__mantisblade_nails_l", "a0_003_ma__mantisblade_upperarm_left", "a0_005_ma__strongarms_int_l", "a0_005_ma__strongarms_cyberware_r", "a0_002_wa__monowire_whip_whip1_l", "a0_006_ma__launcher_upperarm_right", "a0_006_ma__launcher_nails_l"] {
+      TandemVmEqualInt(TandemArms.Kind(name, false), 3, name + ": another part of it");
+    }
+    for name in ["a0_000_ma_base__full_ag_hq1491", "a0_000_pma_base__nails_l", "a0_000_pwa_fpp__nails_r", "a0_001__personal_link_default_holstered", "a0_001__personal_link_tpp4537", "a0_003_ma__mantisblade_holstered_left6562", "a0_003_ma__mantisblade_holstered_upperarm_right", "a0_003_wa__mantisblade_photomode_right", "a0_005_ma__strongarms_holstered_cyberware_l", "a0_005_wa__strongarms_photo_mode_l", "a0_002_wa__monowire_whip_l_cableless4788", "a0_002_wa__monowire_whip_r_cableless", "a0_006_ma__launcher_holstered1283", "right_arm", "left_arm", "n0_000_pwa_base__nails"] {
+      TandemVmEqualInt(TandemArms.Kind(name, false), 1, name + ": its own");
+    }
+    for name in ["a0_003_ma__mantisblade_holstered_left4371", "a0_006_wa__launcher_holstered_right", "t0_000_pwa_base__full", ""] {
+      TandemVmEqualInt(TandemArms.Kind(name, false), 0, name + ": left as it is");
+    }
+    TandemVmEqualInt(TandemArms.Kind("a0_002_wa__monowire_whip_l_cableless", true), 2, "a drawn monowire's hand without its cable");
+    TandemVmEqualInt(TandemArms.Kind("a0_002_wa__monowire_whip_l_cableless3142", true), 1, "the holstered one beside it");
+  }
+
+  // Its own arms stay until the item's hands were seen twice, and come back
+  // at the first look that misses one.
+  public static func TestItsOwnArmsStayUntilTheOthersAreSeen() -> Void {
+    TandemVmEqualInt(TandemArms.Looks(0, 0, 2), 0, "none on the body yet");
+    TandemVmEqualInt(TandemArms.Looks(0, 1, 2), 0, "one of two");
+    TandemVmEqualInt(TandemArms.Looks(0, 2, 2), 1, "seen once");
+    TandemVmEqualInt(TandemArms.Looks(1, 2, 2), 2, "seen twice: its own go");
+    TandemVmEqualInt(TandemArms.Looks(7, 1, 2), 0, "one gone: its own back");
+    TandemVmEqualInt(TandemArms.Looks(1, 1, 1), 2, "the launcher's one");
+  }
+
+  // Whatever its item category: the launcher's is Cyberware, not Weapon, and
+  // the game's GetActiveMeleeWare does not know it (its arm never sent,
+  // pair-arms 2026-12-24).
+  public static func TestTheLauncherIsWornToo() -> Void {
+    let data = new EquipmentSystemPlayerData();
+    for record in [t"Items.ProjectileLauncher", t"Items.MantisBlades"] {
+      data.VmWearArms(ItemID.FromTDBID(record));
+      TandemVmEqualStr(TDBID.ToStringDEBUG(ItemID.GetTDBID(TandemArms.Worn(data))), TDBID.ToStringDEBUG(record), "the arms worn");
+    }
+    data.VmWearArms(ItemID.None());
+    TandemVmAssert(!ItemID.IsValid(TandemArms.Worn(data)), "none worn");
+  }
+
   // Installed under `record`, its holstered item showing `appearance`
   // (n"None": a record with no holstered item).
   private static func Install(record: TweakDBID, appearance: CName) -> Void {

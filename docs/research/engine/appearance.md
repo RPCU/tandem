@@ -216,3 +216,69 @@ tandem puppet]
   the renderer for the whole scene (its vtable +0x168), no entity named:
   one pair of colours a game. A partner's styled arms would show ours.
   [2.5-untested]
+
+### 13.499 A held arm cyberware's meshes are on the holder's own component list (2026-12-24, two games on 2.51's `pair-arms`; the arms entities of the 2.51 archives read)
+
+- **Seen** [2.5-verified]: with `Items.MantisBlades` in a puppet's
+  `WeaponRight` slot, the puppet's `GetComponents()` holds the item's
+  skinned meshes (`a0_003_ma__mantisblade_left`,
+  `a0_003_wa__mantisblade_right_blade`…) beside its look's
+  (`a0_003_ma__mantisblade_holstered_right`…); so with
+  `Items.StrongArms` and `Items.NanoWires`. `Toggle(false)` on them takes
+  the drawn arms off the screen.
+- **Told apart by name** [2.51-offline] (the part entities of the 207 arms
+  `.app` files under `player_base_bodies\appearances\arms`): the holstered
+  ones say `holstered`, `photo_mode`, `photomode` or `cableless`, the plain
+  arms `a0_000_…`; the drawn ones none of those, but
+  - `a0_003_ma__mantisblade_holstered_left4371`, `…_right4021` (styled
+    blades) and `a0_006_wa__launcher_holstered_right` are in both;
+  - a woman's drawn monowire, and a styled one, has
+    `a0_002_wa__monowire_whip_l`/`_r` and the `_cableless` two, which the
+    holstered ones have too;
+  - the wraiths' monowire is one file for both, and barghest's holstered
+    gorilla arms (a man's) are named as the drawn ones: their holder's own
+    arms stay on under the item's.
+- **What unfolds the blades** [2.51-offline] (`a0_003__mantisblades.ent`,
+  its graph `anim_graphs\melee_cyberware.animgraph`, read with
+  `tools/archive/cr2w.py`): the item runs a graph of its own on a rig of
+  its own (`…_mantisblade_skeleton.rig`, `l_blade01_JNT`…). It enters
+  "Equip" while the feature `rightHandItemHandling`'s `itemState` is 1 or
+  less, goes on to "Ready" at that clip's `equip_end`, and from any state
+  at the event `ForceReady` or the wrapper `PhotoModePauseAnim`;
+  `equipUnequipItem` is its other input of that kind. A V's equipment
+  state machine sends it (`HandleWeaponEquip`); nothing does to an item on
+  a puppet, and its blades stayed folded (seen, `pair-arms` 11:28). Sent
+  by `TandemArms.Unfold` [2.5-untested]. Its component `fx_slots` has
+  `mantis_main_L` on `l_blade04_JNT` and `L_Light6_RimHand` on
+  `l_wrist01_GRP`: `TandemArms.Reach`.
+
+### 13.500 The character creator's options, read offline: what a look's keys are, for each body (2026-12-24, 2.51 archives and the exe read, not run)
+
+- **Where**: `base\gameplay\gui\fullscreen\main_menu\{female,male}_cco.inkcharcustomization`,
+  with Phantom Liberty `ep1\gameplay\gui\fullscreen\main_menu\{female,male}_cco_ep1.inkcharcustomization`
+  (`gameuiCharacterCustomizationInfoResource`): groups of option names
+  (`headGroups`, `bodyGroups`, `armsGroups`), the options (resource `.app`
+  and the appearances in it), `perspectiveInfo`; the three starts in
+  `ui_character_presets\ui_preset_{female,male}_{corpo,street,nomad}.charcustpreset`
+  (option, active, index). A look key is the FNV-1a 64 of an option's `.app`
+  path and of the chosen appearance's name: all 15 keys recorded from a real
+  man's V are found so. [2.51-offline]
+- **ArchiveXL renames three of them**: its `PlayerCustomization{Eyes,Lashes,Brows}Fix.xl`
+  give eyes, lashes and brows an `archive_xl\…\{he,hel,heb}_000_{pwa,pma}__basehead….app`
+  of each body. A key of them names nothing in a game without ArchiveXL
+  (a release brings it). [2.51-offline]
+- **A woman's arms**: her options have no group `holstered_default` (a man's
+  do) but `holstered_default_tpp` and `_fpp`, which `perspectiveInfo` maps it
+  to; the arms getter (`0x1430D13B0`, its lookup `0x1430D1C40`) goes through
+  that map with the third-person flag, so the name tandem asks for gives
+  both bodies their arms. [2.51-offline]
+- **She alone** has `lifted_feet` and `flat_feet`: `l0_000_base__full.app`,
+  whose part is the whole body's entity once more, and the bare flat feet
+  (`l0_000_pwa_base__cs_flat`). tandem sends both; the game's own feet
+  controller shows one at a time. That a puppet shows no foot too many is
+  [unverified] (`partner-woman`).
+- **Not in the keys**: the face's shape (`eyes`, `nose`, `mouth`, `jaw`,
+  `ear`), `breast` and long nails are `gameuiMorphInfo`, morph targets, not
+  appearances: the getters add an appearance alone per key. A partner's face
+  has the default shape. [2.51-offline: the options' classes; not looked at
+  in game]

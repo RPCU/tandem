@@ -15,6 +15,15 @@ namespace tandem::puppets {
 // else, hidden for want of a body, a stand-in looked for again when due.
 enum class Look : std::uint8_t { Keep = 0, Dress = 1, Redress = 2, Retry = 3 };
 Look LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt, float now);
+// A new body whose look was just put on, hidden while its clothes come:
+// shown once they are on; at once when it must be seen (seated, down); at the
+// latest `kDressMost` seconds of a world that runs after its look, one built
+// again in place of another (`again`: its player was in sight a moment ago)
+// after `kRedressMost`, as it is then (Late: a lesser path, said).
+enum class Dressed : std::uint8_t { Wait = 0, Show = 1, Late = 2 };
+inline constexpr float kDressMost = 3.0f;
+inline constexpr float kRedressMost = 1.5f; // (they came just over 1 s, 2026-12-24)
+Dressed DressStep(bool clothesOn, float waited, bool again, bool needed);
 // A look asked of a body, by the hash of its keys (engine/look.cpp). The
 // engine's appearance change adds the keys it is given and removes only the
 // ones named to it as old, which we never name: a body that wears one look
@@ -87,6 +96,59 @@ bool ControllerDue(bool mirror, bool controlled, bool wants, bool seatMoving);
 bool KeepsBody(bool mirror, bool controlled, bool mounted, bool inWorkspot, bool busy);
 // Faded in once its arrival's jump is done.
 bool ArrivalDue(float arrivalAt, float now);
+// Who holds a puppet's body: the seat its player's word gives it, or its own
+// feet. The engine mounts and unmounts it a few frames after it is asked, an
+// unmount asked before its mount landed does nothing, and a mount asked while
+// it still sat may land after it was taken out (seat-exit-in-wait,
+// 2026-12-24: on foot by our word, in the car by the engine's, our controller
+// driving a mounted body 16 km off). So one request at a time, and each tick
+// what the engine shows is set right against the word.
+// `want`: what its player's word says of it now: on its feet; in the seat it
+// was given; out of it for a moment, to be seated again; the engine's own way
+// in or out of a seat playing (left to end). `seen`: where the engine has it:
+// in no vehicle, in its seat's, in another. `flight`: our last request, not
+// seen done; `since`: seconds since it was asked, or since `flight` was
+// answered. `tries`: how many requests were lost, or mounts came that nobody
+// asked for, since it last stayed right, given back each time; `rebuilt`: its body was built again
+// for that already.
+enum class SeatWant : std::uint8_t { Foot = 0, Seat = 1, Again = 2, Moving = 3 };
+enum class SeatSeen : std::uint8_t { Out = 0, In = 1, Elsewhere = 2 };
+enum class SeatFlight : std::uint8_t { None = 0, In = 1, Out = 2 };
+// Dismount: take it out of the vehicle it is in. Reseat: its mount never came,
+// its seat is asked for anew. Rebuild: neither helped, a new body for it (a
+// fallback, said).
+enum class SeatAct : std::uint8_t { None = 0, Dismount = 1, Reseat = 2, Rebuild = 3 };
+inline constexpr float kSeatRequest = 1.f; // seconds a request may take: then lost
+inline constexpr std::int32_t kSeatTries = 5;
+// What a mount nobody asked for counts on foot: the second before it stood a
+// quiet second is one too many. Taken out again and again, the body was back
+// every 0.27 s for as long as its player stayed (seat-exit-in-wait on
+// round-2, 2026-12-24).
+inline constexpr std::int32_t kSeatBack = 3;
+// Its new body stuck too: still asked for, this far apart.
+inline constexpr float kSeatStuck = 5.f;
+struct SeatSettle {
+  SeatFlight flight{};
+  SeatAct act{};
+  std::int32_t tries{};
+  bool steady{}; // where its player's word has it, for kSeatRequest
+  friend bool operator==(const SeatSettle &, const SeatSettle &) = default;
+};
+SeatSettle SettleSeat(SeatWant want, SeatSeen seen, SeatFlight flight, float since,
+                      std::int32_t tries, bool rebuilt);
+// Out of its seat onto its feet: whether our movement controller really is on
+// its body. The game's own may stay on it after a seat (5 partners of 15 stood
+// frozen on foot until they left, seat-exit-ways, 2026-12-24), and one handed
+// over then is dropped without a word. `ours`: the body's one slot holds ours;
+// `since`: seconds it has stood out of any vehicle; `again`: seconds since it
+// was handed over again (< 0: it was not); `inView`: our V has it in view. Handed over once more
+// after kFootSeen; a new body (a fallback, said) from kFootSoon on, out of our V's view, at
+// kFootMost whatever our V sees.
+enum class FootAct : std::uint8_t { None = 0, HandOver = 1, Rebuild = 2, Done = 3 };
+inline constexpr float kFootSeen = 1.f, kFootSoon = 1.5f, kFootMost = 2.5f; // s
+// What the second hand-over is given, however late it came.
+inline constexpr float kFootAgain = 0.5f; // s
+FootAct FootStep(bool ours, float since, float again, bool inView);
 // A puppet seated from afar (its player respawned into a partner's car, took
 // a scene ride's seat) waits hidden for a pose of the seat: that player's
 // game stands in a loading screen and says none, and the last one it said, a

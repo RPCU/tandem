@@ -14,6 +14,7 @@ expect 'joined \(player [0-9]+' 20
 expect 'marker: player [0-9]+ \(.*\) on the puppet, slot .*, registered true' 30
 query here position
 read -r hx hy hz _ <<<"$here"
+mkdir -p "$out"
 # look NAME DX DY DZ: our V looks at that point from where it stands.
 look() {
   local at

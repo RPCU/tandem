@@ -58,9 +58,14 @@ public abstract class TandemPlaced {
       return none;
     }
     let hash = EntityID.ToHash(spawner) * 31ul + TDBID.ToNumber(TDBID.Create(NameToString(entry)));
+    // Spread, then a multiple of regions::kEntryMembers: the entry's members
+    // are the ids up to the next one, and two entries of one community (whose
+    // names' numbers may lie close) never share any.
+    hash = hash * 11400714819323198485ul;
+    hash -= hash % 16384ul;
     // Never in the range of the ids the game hands out as it spawns.
     if hash < 4294967296ul {
-      hash += 330712481792ul;
+      hash += 330712481792ul; // (a multiple of it too)
     }
     return EntityID.FromHash(hash);
   }
@@ -112,6 +117,9 @@ public class TandemLedger {
   private let m_keptOwn: array<EntityID>;
   private let m_keptBody: array<wref<ScriptedPuppet>>;
   private let m_laid: Int32;
+  // (test) The people `ledger group` counted last, and the one it killed.
+  private let m_group: EntityID;
+  private let m_groupKilled: EntityID;
 
   public func Start(game: GameInstance) -> Void {
     this.m_game = game;
@@ -147,12 +155,8 @@ public class TandemLedger {
     // as many of ours are kept out as died, the others of it live on.
     // The same body, hidden already, is not buried again (each share round
     // buried it anew: ledger-guest 2026-12-01, one NPC kept out 40 times).
-    let kept = 0;
     let i = 0;
     while i < ArraySize(this.m_keptIds) {
-      if this.m_keptIds[i] == id && this.m_keptOwn[i] != npc.GetEntityID() && IsDefined(GameInstance.FindEntityByID(this.m_game, this.m_keptOwn[i])) {
-        kept += 1;
-      }
       if this.m_keptIds[i] == id && this.m_keptOwn[i] == npc.GetEntityID() && this.m_keptBody[i] == npc {
         return false;
       }
@@ -164,10 +168,53 @@ public class TandemLedger {
     // block, sim.md, 2026-12-24). Nor one held back already, for its twin
     // (one we kept out that streamed in again is a new body, out again: its
     // id is in the list of the held back until the next check).
-    if kept + npcs.LyingOf(id) >= TandemRegions.EntryDeaths(id) || npcs.HoldsBack(npc.GetEntityID()) && !ArrayContains(this.m_keptOwn, npc.GetEntityID()) {
+    // Nor one somebody stands in for: that one is this person, dead or alive.
+    if npcs.StoodIn(npc as NPCPuppet) {
+      return false;
+    }
+    if !this.Owes(npc, id, npcs) || npcs.HoldsBack(npc.GetEntityID()) && !ArrayContains(this.m_keptOwn, npc.GetEntityID()) {
       return false;
     }
     return by == 1u || !TandemLedger.QuestNpc(npc);
+  }
+
+  // One we kept out counts for a death while it is in our world and nobody
+  // stands in for it (then it is that one's copy).
+  private func StillOut(npcs: ref<TandemNpcs>, own: EntityID) -> Bool {
+    let body = GameInstance.FindEntityByID(this.m_game, own) as NPCPuppet;
+    return IsDefined(body) && !npcs.StoodIn(body);
+  }
+
+  // One of ours kept out for a death of the session that stands
+  // (Npcs.reds ReleaseHeld).
+  public func KeepsOut(npc: ref<ScriptedPuppet>, npcs: ref<TandemNpcs>) -> Bool {
+    let i = ArrayFindFirst(this.m_keptOwn, npc.GetEntityID());
+    if i >= 0 && this.m_keptBody[i] == npc && TandemRegions.EntryDeaths(this.m_keptIds[i]) > 0 {
+      return true;
+    }
+    // Its stand-in died here and its body is gone: this one is that person,
+    // kept out from now on. Shown, it stood there alive until it was buried,
+    // or for good in a fight.
+    let id = TandemPlaced.IdOf(npc);
+    let by = this.m_on ? TandemRegions.EntryDiedBy(id) : 0u;
+    if by == 0u || npcs.StoodIn(npc as NPCPuppet) || !this.Owes(npc, id, npcs) || by != 1u && TandemLedger.QuestNpc(npc) {
+      return false;
+    }
+    this.NoteBuried(id, npc, by);
+    return true;
+  }
+
+  // More of this entry died than we keep out, this one aside, and lie here.
+  private func Owes(npc: ref<ScriptedPuppet>, id: EntityID, npcs: ref<TandemNpcs>) -> Bool {
+    let kept = 0;
+    let i = 0;
+    while i < ArraySize(this.m_keptIds) {
+      if this.m_keptIds[i] == id && this.m_keptOwn[i] != npc.GetEntityID() && this.StillOut(npcs, this.m_keptOwn[i]) {
+        kept += 1;
+      }
+      i += 1;
+    }
+    return kept + npcs.LyingOf(id) < TandemRegions.EntryDeaths(id);
   }
 
   // A quest's or the story's NPC (npcs::StoryNpc): the runtime mark
@@ -215,7 +262,7 @@ public class TandemLedger {
       ArrayPush(this.m_keptOwn, own);
       ArrayPush(this.m_keptBody, body);
     }
-    TandemNative.Log(s"ledger: placed npc \(EntityID.ToDebugString(id)) died in player \(by)'s game: our copy is kept out of our world");
+    TandemNative.Log(s"ledger: placed npc \(EntityID.ToDebugString(id)) died in player \(by)'s game: our copy is kept out of our world (\(EntityID.ToDebugStringDecimal(own)), \(TandemRegions.EntryDeaths(id)) death(s))");
   }
 
   // We saw this placed NPC die here (its proxy is the corpse): no other body.
@@ -503,33 +550,39 @@ public class TandemLedger {
   // (test, "ledger group" | "ledger group kill") the nearest people of our
   // own world within 60 m that one community entry posts together: how many
   // of them stand here alive, are kept out of sight, and lie dead; kill: the
-  // nearest of them dies first, by nobody (scenario ledger-group).
+  // nearest of them dies first, by nobody (scenario ledger-group). "ledger
+  // group again": the same ones as last time, whoever is nearest now (another
+  // group was, once those ran from the kill: niwaki-plaza, 2026-12-24).
   // script logic: a count of what stands in the engine's world, for a test.
-  private func Group(player: ref<PlayerPuppet>, npcs: ref<TandemNpcs>, kill: Bool) -> Void {
+  private func Group(player: ref<PlayerPuppet>, npcs: ref<TandemNpcs>, kill: Bool, again: Bool) -> Void {
     let here = player.GetWorldPosition();
     let bodies: array<ref<NPCPuppet>>;
-    for body in player.GetNPCsAroundObject(60.0) {
+    // (Again: they may have come back a little further off.)
+    let reach = again ? 120.0 : 60.0;
+    for body in player.GetNPCsAroundObject(reach) {
       if IsDefined(body) && !npcs.IsProxyEntity(body.GetEntityID()) && EntityID.IsDefined(TandemPlaced.IdOf(body)) {
         ArrayPush(bodies, body);
       }
     }
     let best: ref<NPCPuppet>;
-    let bestAt = 61.0;
+    let bestAt = reach + 1.0;
     for body in bodies {
       let far = Vector4.Distance(here, body.GetWorldPosition());
-      if far < bestAt && this.InGroup(bodies, body) > 1 {
+      if far < bestAt && (again ? TandemPlaced.IdOf(body) == this.m_group : this.InGroup(bodies, body) > 1) {
         best = body;
         bestAt = far;
       }
     }
     if !IsDefined(best) {
-      TandemNative.Log(s"ledger: no group within 60 m (\(ArraySize(bodies)) placed npcs)");
+      TandemNative.Log(s"ledger: no group within \(reach) m (\(ArraySize(bodies)) placed npcs), our V at \(here.X) \(here.Y) \(here.Z), \(TandemRegions.EntryDeaths(this.m_group)) death(s) of the last one in the ledger, \(this.KeptOf(this.m_group)) of it kept out");
       return;
     }
     if kill && !best.IsDead() {
+      this.m_groupKilled = best.GetEntityID();
       best.Kill(null, false, false);
     }
     let entry = TandemPlaced.IdOf(best);
+    this.m_group = entry;
     let alive = 0;
     let out = 0;
     let dead = 0;
@@ -544,8 +597,59 @@ public class TandemLedger {
         }
       }
     }
+    // One kept out is no target (TandemVisibility.Absent): the query above
+    // may not list it.
+    out = Max(out, this.KeptOf(entry));
+    // The one killed, by its id: the query above leaves a body out as it dies
+    // (niwaki-plaza, 2026-12-24: "0 dead" 0.2 s after the kill and for 15 s,
+    // its body at rest there meanwhile).
+    let killed = GameInstance.FindEntityByID(this.m_game, this.m_groupKilled) as NPCPuppet;
+    let ofIt = EntityID.IsDefined(this.m_groupKilled) && (!IsDefined(killed) || TandemPlaced.IdOf(killed) == entry);
+    let fate = !ofIt ? "" : !IsDefined(killed) ? "; the one killed: gone" : killed.IsDead() ? "; the one killed: lies dead" : "; the one killed: ALIVE";
+    if ofIt && IsDefined(killed) && killed.IsDead() && !ArrayContains(bodies, killed) {
+      dead += 1;
+    }
     let at = best.GetWorldPosition();
-    TandemNative.Log(s"ledger: group \(TandemNative.EntityHex(entry)) \(TandemNames.Of(best.GetRecordID())): \(alive) alive, \(out) kept out, \(dead) dead, \(TandemRegions.EntryDeaths(entry)) death(s) in the ledger; the nearest at \(at.X) \(at.Y) \(at.Z)");
+    TandemNative.Log(s"ledger: group \(TandemNative.EntityHex(entry)) \(TandemNames.Of(best.GetRecordID())): \(alive) alive, \(out) kept out, \(dead) dead, \(TandemRegions.EntryDeaths(entry)) death(s) in the ledger; the nearest at \(at.X) \(at.Y) \(at.Z)\(fate)");
+  }
+
+  // (test, "ledger group kept") the nearest of the last group we keep out:
+  // where it stands unseen, its health, and whether our V's view finds it
+  // (scenario ledger-group walks through it and shoots at it).
+  private func Kept(player: ref<PlayerPuppet>) -> Void {
+    let best: ref<ScriptedPuppet>;
+    let bestAt = 1000.0;
+    let i = 0;
+    while i < ArraySize(this.m_keptIds) {
+      let body = GameInstance.FindEntityByID(this.m_game, this.m_keptOwn[i]) as ScriptedPuppet;
+      if this.m_keptIds[i] == this.m_group && IsDefined(body) {
+        let far = Vector4.Distance(player.GetWorldPosition(), body.GetWorldPosition());
+        if far < bestAt {
+          best = body;
+          bestAt = far;
+        }
+      }
+      i += 1;
+    }
+    if !IsDefined(best) {
+      TandemNative.Log("ledger: none of the last group is kept out here");
+      return;
+    }
+    let at = best.GetWorldPosition();
+    let health = GameInstance.GetStatPoolsSystem(this.m_game).GetStatPoolValue(Cast<StatsObjectID>(best.GetEntityID()), gamedataStatPoolType.Health, true);
+    let viewed = GameInstance.GetTargetingSystem(this.m_game).GetLookAtObject(player, false, false);
+    TandemNative.Log(s"ledger: kept out at \(at.X) \(at.Y) \(at.Z), \(bestAt) m off, health \(health), our V's view \(viewed == best ? "finds it" : "does not find it"), \(TandemVisibility.StillOn(best))");
+  }
+
+  // (test) How many of our copies of this entry's people we keep out now.
+  private func KeptOf(entry: EntityID) -> Int32 {
+    let count = 0;
+    let i = 0;
+    while i < ArraySize(this.m_keptIds) {
+      count += this.m_keptIds[i] == entry && IsDefined(GameInstance.FindEntityByID(this.m_game, this.m_keptOwn[i])) ? 1 : 0;
+      i += 1;
+    }
+    return count;
   }
 
   private func InGroup(bodies: array<ref<NPCPuppet>>, one: ref<NPCPuppet>) -> Int32 {
@@ -572,8 +676,12 @@ public class TandemLedger {
       TandemNative.Log("ledger: no V");
       return;
     }
+    if StrContains(command, "group kept") {
+      this.Kept(player);
+      return;
+    }
     if StrContains(command, "group") {
-      this.Group(player, npcs, StrContains(command, "kill"));
+      this.Group(player, npcs, StrContains(command, "kill"), StrContains(command, "again"));
       return;
     }
     let here = player.GetWorldPosition();

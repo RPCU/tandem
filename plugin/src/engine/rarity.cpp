@@ -27,6 +27,7 @@
 
 #include "../log.hpp"
 #include "access.hpp"
+#include "guarded.hpp"
 #include "rarity.hpp"
 #include "tandem/codescan.hpp"
 
@@ -179,14 +180,11 @@ ApplyFn Get() {
   return s_apply;
 }
 
-// No C++ objects with destructors in a __try function.
 bool Apply(ApplyFn apply, void *puppet) {
-  __try {
+  return Guarded<bool>(false, [&] {
     apply(puppet);
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 } // namespace
 

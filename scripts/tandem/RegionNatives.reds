@@ -69,7 +69,7 @@ public native struct TandemDeath {
 
 public native class TandemRegions extends IScriptable {
   public static native func TakeEvents() -> array<TandemRegionEvent>
-  // The status effects that came with the last event 2 for this NPC.
+  // The status effects that came with the last event 2 for this NPC, once.
   public static native func EffectsOf(npc: Uint32) -> array<TandemRegionEffect>
   // A new id for an NPC of ours: our player id and the plugin's counter,
   // never one given in this session before (a save loaded inside it made
@@ -123,7 +123,7 @@ public native class TandemRegions extends IScriptable {
   // id of the entry (TandemPlaced.IdOf) our new NPC is named under, none
   // other shared carries nor `ours` (the ids our own NPCs carry), none dead
   // (undefined: every one taken); OfEntry, a member id is the entry's.
-  public static native func PlacedFree(npc: Uint32, entry: EntityID, ours: array<EntityID>) -> EntityID
+  public static native func PlacedFree(npc: Uint32, entry: EntityID, ours: array<EntityID>, alone: Bool) -> EntityID
   public static native func OfEntry(member: EntityID, entry: EntityID) -> Bool
   public static native func PlacedOf(npc: Uint32) -> EntityID
   public static native func DiedBy(entity: EntityID) -> Uint32
@@ -140,6 +140,10 @@ public native class TandemRegions extends IScriptable {
   // no look yet) and holds `now` (-1: it is not here): something was taken.
   public static native func LootTaken(before: Int32, now: Int32, laidFor: Float) -> Bool
   public static native func Bodies(x: Float, y: Float, z: Float, shown: array<EntityID>) -> array<TandemDeath>
+  // Who stands in here for our own copy `self` of a placed entry's people, of
+  // `ourPlaces`, all of them in our world: 0 nobody, 1 its body is not here
+  // (yet), 2 it is, 3 beside ours (twins::StandsFor; StandIns.reds).
+  public static native func StandsFor(theirEntities: array<EntityID>, theirPosts: array<Vector4>, theirPlaces: array<Vector4>, theirHere: array<Bool>, ourEntries: array<EntityID>, ourPosts: array<Vector4>, ourOut: array<Bool>, self: Int32, ourPlace: Vector4) -> Int32
   // For each proxy that came, the index of our own NPC that is the same
   // person (-1: none), one to one (tandem/twins.hpp).
   public static native func MatchTwins(theirRecords: array<TweakDBID>, theirPlaces: array<Vector4>, theirEntities: array<EntityID>, ourRecords: array<TweakDBID>, ourPlaces: array<Vector4>, ourEntities: array<EntityID>, ourBusy: array<Bool>) -> array<Int32>

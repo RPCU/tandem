@@ -24,6 +24,7 @@
 
 #include "../log.hpp"
 #include "access.hpp"
+#include "guarded.hpp"
 #include "ragdoll.hpp"
 
 #include <RED4ext/RTTISystem.hpp>
@@ -214,23 +215,18 @@ std::uint32_t RagdollOf(RED4ext::ent::Entity *entity, const Functions &f, std::s
   return 0;
 }
 
-// No C++ objects with destructors in a __try function.
 bool IsRagdoll(const Functions &f, std::uint32_t id) {
-  __try {
+  return Guarded<bool>(false, [&] {
     const auto object = f.lookup(id);
     return object && *reinterpret_cast<const std::uint8_t *>(object + kObjectType) == kRagdollType;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 bool ReadInto(const Functions &f, std::uint32_t id, RED4ext::DynArray<RED4ext::Transform> *out) {
-  __try {
+  return Guarded<bool>(false, [&] {
     f.read(out, id);
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 // Slot 53 on a stand-in of the component: its state at +0x58, the
@@ -241,12 +237,10 @@ struct alignas(16) StandIn {
 };
 
 bool SetFrom(const Functions &f, StandIn *standIn) {
-  __try {
+  return Guarded<bool>(false, [&] {
     f.apply(standIn->component);
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 // The number of bodies the ragdoll has now (0 when it cannot be read).

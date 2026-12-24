@@ -498,9 +498,9 @@ game:
   `task sim -- …`): one simulated game against the real one. Its V wears a
   real V's body, the keys `tandem-peer` saved from a look heard
   (`~/.cache/tandem/looks/<body>.keys`, `tandem/sim/looks.hpp`; the body:
-  `--body`, else male when `male.keys` is saved, else female), in random
-  clothes of its persona (the same at every rejoin); without keys it logs
-  `sim: look: … no keys` and the game puts a stand-in body on it. It logs its
+  `--body`, else male when `male.keys` is saved, else female; without the
+  file, the look the game's creator starts that body with), in random
+  clothes of its persona (the same at every rejoin). It logs its
   goals, the session, the referee's findings and its own checks, and at the
   end the coverage report and `sim summary: … N violation(s)`; it exits 1 on
   a violation or a failed check.
@@ -910,8 +910,9 @@ sender's leave forgets it.
   the sim's NPCs keep the game's enums and rules, not its pacing.
 - A V coming near a conversation mid-scene (`listen.came-mid`) is never
   reached: the partner is near at its start or never comes.
-- A guest's world reports no crime to another game (`SendCrime` is the
-  host's), its civilians' witnesses of the host's V go unreported; its
+- A sim guest's world reports no crime to another game (the endpoint takes a
+  guest's `SendCrime` now, through the host; the world model does not say it
+  yet); its
   placed NPCs are never the host's twins (`twins::Match`, `NpcPlaced`
   across games), and a regroup's travel is its only meeting at speed.
 - Message types the fuzz crossed rarely or never until 2026-12-20 (240

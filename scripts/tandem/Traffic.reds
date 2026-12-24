@@ -48,6 +48,10 @@ public class TandemCar {
   // Where it was parked as its game announced it (traffic::SpotId; a placed
   // one's own id; none: it drove).
   public let spot: EntityID;
+  // Ours, in an area we run: another game shares its own of that spot since
+  // then, and when that is looked for next (SpotTwin).
+  public let twinSince: Float;
+  public let twinAt: Float;
   // proto::kTraffic*: 1 parked, 2 police, 4 destroyed, 8 burning, 16 siren,
   // 32 lights, 64 panic, 128 abandoned.
   public let flags: Int32;
@@ -549,8 +553,9 @@ public class TandemTraffic {
     TandemNative.Log(s"street: session over: \(kept) vehicle(s) of ours on bodies we spawned left over to go, \(ArraySize(spawned)) spawned vehicle bodies in all");
     ArrayClear(this.m_cars);
     ArrayClear(this.m_taken);
-    ArrayClear(this.m_spotBodies);
-    ArrayClear(this.m_spots);
+    // (m_spots stays: a car moved in this session is announced in the next as
+    // the car of its first spot; one that leaves our world is forgotten by
+    // Drain, session or not.)
     // (the next session notes the vehicle our V sits in again: Tick)
     this.m_mountNoted = false;
     ArrayClear(this.m_adopted);
@@ -1126,6 +1131,36 @@ public class TandemTraffic {
     return TandemTrafficRules.SameSpot(car.spot, other.spot) ? 0.0 : Vector4.Distance(here, this.Spot(other));
   }
 
+  // In an area we run: the car of `car`'s spot and record another game runs
+  // in its own, ours to give way to (traffic::YieldsSpot; null: none, or not
+  // yet, or it gives way there). Looked for once a second.
+  private func SpotTwin(car: ref<TandemCar>) -> ref<TandemCar> {
+    if this.m_now < car.twinAt || !EntityID.IsDefined(car.spot) {
+      return null;
+    }
+    car.twinAt = this.m_now + 1.0;
+    let twin = this.LowestAtSpot(car);
+    if !IsDefined(twin) {
+      car.twinSince = 0.0;
+      return null;
+    }
+    car.twinSince = car.twinSince <= 0.0 ? this.m_now : car.twinSince;
+    return TandemTrafficRules.YieldsSpot(car.id, twin.id, this.m_now - car.twinSince) ? twin : null;
+  }
+
+  // Of the other games' cars of `car`'s spot and record, the lowest id (not
+  // one our V gets into: its body is our V's way in).
+  private func LowestAtSpot(car: ref<TandemCar>) -> ref<TandemCar> {
+    let twin: ref<TandemCar>;
+    for other in this.m_cars {
+      let same = !other.mine && !other.claimed && other.record == car.record && TandemTrafficRules.SameSpot(car.spot, other.spot);
+      if same && (!IsDefined(twin) || other.id < twin.id) {
+        twin = other;
+      }
+    }
+    return twin;
+  }
+
   // One car of ours with another game's of its record at its spot, where
   // that game runs our area (traffic::Paired): theirs is the shared one, and
   // our body becomes its proxy body, the one body there moving as its owner
@@ -1134,12 +1169,12 @@ public class TandemTraffic {
   private func TakesPair(car: ref<TandemCar>, body: ref<VehicleObject>, owns: Bool) -> Bool {
     // (Never one a player got into: it is that player's car, wherever the
     // other's of its spot was driven.)
-    if !IsDefined(body) || owns || car.claimed || ArrayContains(this.m_taken, car.body) {
+    if !IsDefined(body) || car.claimed || ArrayContains(this.m_taken, car.body) {
       return false;
     }
     let here = body.GetWorldPosition();
-    let pair = this.PairOf(car, here);
-    if !IsDefined(pair) || !TandemTrafficRules.Paired(owns, this.PairApart(car, pair, here), pair.claimed) {
+    let pair = owns ? this.SpotTwin(car) : this.PairOf(car, here);
+    if !IsDefined(pair) || !owns && !TandemTrafficRules.Paired(owns, this.PairApart(car, pair, here), pair.claimed) {
       return false;
     }
     this.Unyield(car);
@@ -2021,6 +2056,41 @@ public class TandemTraffic {
     return "";
   }
 
+  // A car handed to us whose spot is that of one of our own world we run
+  // already (it was moved, its game's world was read anew, and we announced
+  // our copy at the old place): one car, ours its body now, where it was moved
+  // to; what we announced leaves the share. Not one with somebody
+  // in it, nor a wreck (known limit: beside ours whole, it stays).
+  private func JoinOurs(car: ref<TandemCar>, body: ref<VehicleObject>) -> ref<VehicleObject> {
+    let ours = this.OursAtSpot(car);
+    let own = IsDefined(ours) ? TandemTraffic.Body(this.m_game, ours.body) : null;
+    if !IsDefined(own) || (car.flags & 4) != 0 || !GameInstance.GetDynamicEntitySystem().IsManaged(car.body) || this.PlayerIn(own) || this.Occupied(body) {
+      return body;
+    }
+    this.Unyield(ours);
+    // (At once: bodiless in the share, it would be handed to a partner near.)
+    this.Forget(ours.id);
+    TandemStreet.SendGone(ours.id, 0);
+    this.TakeOver(car, own, body);
+    TandemNative.Log(s"street: vehicle \(car.id) handed to us is vehicle \(ours.id) of ours, moved: one car now");
+    return own;
+  }
+
+  private func Occupied(body: ref<VehicleObject>) -> Bool {
+    return body.IsVehicleRemoteControlled() || this.PlayerIn(body) || this.Seated(body, true) + this.Seated(body, false) > 0;
+  }
+
+  // Another car we run, of `car`'s spot and record.
+  private func OursAtSpot(car: ref<TandemCar>) -> ref<TandemCar> {
+    for other in this.m_cars {
+      let ours = other.mine && other.id != car.id && other.record == car.record;
+      if ours && TandemTrafficRules.SameSpot(car.spot, other.spot) && !ArrayContains(this.m_taken, other.body) {
+        return other;
+      }
+    }
+    return null;
+  }
+
   // A vehicle we showed is ours to run from now on (handed over, or
   // inherited from an owner that is gone): the giver's state goes on our
   // body, which drives on. Same body: nothing pops.
@@ -2048,6 +2118,7 @@ public class TandemTraffic {
     car.flags = event.flags;
     car.health = event.amount;
     TandemTraffic.Spare(this.m_game, body, false);
+    body = this.JoinOurs(car, body);
     let inherited = (event.reason & 16) != 0;
     // Given to us because our V drives it remotely (remote-views.md): it is
     // where we drive it already, and our V's hands drive it, not traffic.

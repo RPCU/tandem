@@ -335,11 +335,18 @@ found through this table, each number once.
 | 13.464 | Which sounds have a place (`eventsmetadata.json`, `maxAttenuation`): no `ui_*` a mark uses, the quickhacks' own 50 m | `presence.md` |
 | 13.461 | A map marker asked for while the mappin system's queue (4096 requests) is full is dropped although it gets an id; an unregister too; `GetMappin` a second later tells | `ui.md` |
 | 13.462 | The glamdoc's arm style is a customization option (in V's look); its two colours are the renderer's, one pair for the scene | `appearance.md` |
+| 13.469 | A bike has one seat and no passenger's animation (records, templates, sets of 2.51); a seat's data is found by a walk of `slotData`, counted at the attach and the detach; which readers of a vehicle's seats go by the record, the mounts or the slots; the mount prompt hidden by an NPC in the seat | `vehicles.md` |
 | 13.470 | The world's collision offline: `worldCookedCollisionNode` groups, shapes in one PhysX geometry cache, terrain height fields; ground heights within 3 cm of where V settled at 78 of 122 places | `re.md` |
 | 13.471 | A passenger may scan and quickhack: the input contexts, restrictions and hack lists of 2.51 refuse a seat nothing (Take Control of a car aside); the scanner slows time from a passenger's seat as on foot; in game the scanner and the panel worked on an NPC through the windscreen, though a look without line of sight answers V's own car | `vehicles.md` |
+| 13.472 | A crash inside the engine's allocator: a handle's counter written after it was freed (`0x1406d407d`, a write to `0xFFFFFFFE`); what to read on a live game to name it | `re.md` |
 | 13.474 | A vehicle deleted with V in it: V at the world's origin, its vehicle state still seated; the vehicle camera's placing (`0x1426A3FD0`) reads its vehicle unchecked as that state enters or leaves seated combat (2, 6) | `vehicles.md` |
 | 13.481 | A dropped answer made from a wref is written to address 8: a function that returns a `wref` as a `ref`, called as a plain statement, faults in the VM's WeakRefToRef | `re.md` |
 | 13.482 | An item's id: what the game compares, and why one made again is another (2.51, 2026-12-24) | `loot.md` |
+| 13.491 | An NPC's own mind mounts it again: its behaviour tree's `MountRequest` stays open when the body is taken out before the in-vehicle branch started, and puts it back every 0.27 s; the game's scripts null it and queue `InstantUnmount` | `vehicles.md` |
+| 13.492 | A workspot can put a status effect on who enters it (`statusEffectID`): 27 lay down the dead with `WorkspotStatus.Death`, a puppet in one lost its clothes, head and arms | `npcs.md` |
+| 13.496 | How many of V's lines have a lipsync clip (2026-12-24, 2.51's archives read with `tools/archive`: every scene, the English lipmap and sets; not run) | `story.md` |
+| 13.499 | A held arm cyberware's meshes are on the holder's own component list, told from its look's by name | `appearance.md` |
+| 13.500 | The character creator's options offline (`female_cco`, `male_cco`): which parts tandem's look keys are, a woman's and a man's, and how they differ | `appearance.md` |
 
 ## Top traps (one line each)
 

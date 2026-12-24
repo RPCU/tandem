@@ -20,6 +20,7 @@
 #include <RED4ext/RED4ext.hpp>
 
 #include "../log.hpp"
+#include "guarded.hpp"
 #include "pose.hpp"
 
 #include <RED4ext/RTTISystem.hpp>
@@ -62,20 +63,13 @@ std::uintptr_t g_imageEnd = 0;
 // ---- guarded reads (job threads, pointers of unknown layouts) ----
 
 bool SafeRead(std::uintptr_t address, std::uintptr_t &value) {
-  if (address < 0x10000 || address > 0x00007FFFFFFFFFF0 || (address & 7) != 0)
-    return false;
-  __try {
-    value = *reinterpret_cast<const std::uintptr_t *>(address);
-    return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  return (address & 7) == 0 && ReadAt(address, value);
 }
 
 // The pose behind a sample call's last argument; false when it does not look
 // like one.
 bool ReadPose(void *out, std::uint32_t &count, Transform *&bones) {
-  __try {
+  return Guarded<bool>(false, [&] {
     const auto pose = *reinterpret_cast<const std::uintptr_t *>(out);
     if (pose < 0x10000 || (pose & 7) != 0)
       return false;
@@ -90,9 +84,7 @@ bool ReadPose(void *out, std::uint32_t &count, Transform *&bones) {
     (void)first;
     (void)last;
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 // ---- what the hook saw ----
@@ -213,6 +205,7 @@ void Observe(void *node, void *a2, void *a3, void *out) {
   }
 }
 
+// alone: nothing: installed by a test command alone, and it only looks.
 void Detour(void *node, void *a2, void *a3, void *out) {
   g_original(node, a2, a3, out);
   if (g_stats.load(std::memory_order_relaxed) || g_watching.load(std::memory_order_relaxed) ||

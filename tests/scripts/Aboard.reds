@@ -40,6 +40,7 @@ public class TandemVmTestAboard {
     VmScene.Car(8804ul, t"Vehicle.Test", new Vector4(0.0, 0.0, 0.0, 1.0));
     TandemVmTestAboard.State(3);
     TandemVmSetInt("vehiclesGated", 0);
+    TandemVmSetInt("vehicleHeld", 0);
     TandemVmSetInt("deleted", 0);
     TandemVmSetTime(100.0);
     TandemAboard.Tick(system);
@@ -69,7 +70,11 @@ public class TandemVmTestAboard {
     let body = GameInstance.GetDynamicEntitySystem().GetEntity(car);
     TandemVmAssert(!TandemEntities.DeleteNow(body), "nor at the last moment, our V in it since");
     TandemVmEqualInt(TandemVmGetInt("deleted"), 0, "not deleted");
-    TandemVmAssert(system.m_aboardGoes == car, "asked again by the tick");
+    TandemVmEqualInt(system.VmTestRefused(), 1, "kept for the tick");
+    TandemVmAssert(!TandemEntities.DeleteNow(body), "refused again");
+    TandemVmEqualInt(system.VmTestRefused(), 1, "kept once");
+    TandemAboard.Tick(system);
+    TandemVmEqualInt(system.VmTestRefused(), 0, "asked again by the tick");
     TandemEntities.Delete(EntityID.FromHash(8804ul));
   }
 
@@ -93,6 +98,198 @@ public class TandemVmTestAboard {
     TandemVmAssert(TandemAboard.MayGo(system, TandemVmTestAboard.Waiting()), "our V in another vehicle");
     TandemEntities.Delete(EntityID.FromHash(8804ul));
     TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 1, "handed to the plugin as before");
+  }
+
+  // A mount of a partner's puppet on its way into it: the vehicle waits, our
+  // V left where it is.
+  public static func TestNoVehicleIsDeletedUnderAPuppet() -> Void {
+    let system = TandemVmTestAboard.Scene();
+    let mounting = TandemVmTestAboard.Mounting();
+    mounting.vmOurs = EntityID.FromHash(0ul);
+    TandemVmTestAboard.State(0);
+    let car = EntityID.FromHash(8804ul);
+    let puppet = new TandemPuppet();
+    puppet.player = 2u;
+    puppet.id = EntityID.FromHash(7302ul);
+    puppet.mountedCar = car;
+    puppet.seatFlight = 1;
+    ArrayPush(system.m_puppets, puppet);
+    TandemEntities.Delete(car);
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated") + TandemVmGetInt("deleted"), 0, "a mount on its way: not deleted");
+    TandemVmAssert(!TandemEntities.DeleteNow(GameInstance.GetDynamicEntitySystem().GetEntity(car)), "nor at the last moment");
+    let waiting = TandemVmTestAboard.Waiting();
+    TandemVmAssert(!TandemAboard.MayGo(system, waiting), "it waits");
+    puppet.seatFlight = 0;
+    TandemVmAssert(TandemAboard.MayGo(system, waiting), "the puppet out: it goes");
+    TandemVmEqualInt(mounting.vmUnmounts, 0, "our V was asked nothing");
+  }
+
+  // Its player still sits there by its word: everything a tick does, turn
+  // after turn, the engine a turn behind. Seated again after each time it was
+  // taken out, it kept the car for good, its wait begun anew each time.
+  public static func TestAVehicleGoesFromUnderASeatedPuppet() -> Void {
+    TandemVmTestAboard.FromUnderAPuppet(0);
+  }
+
+  // The same, the plugin 65 s about it (a long queue, a busy scene): nobody
+  // is seated in it meanwhile, a minute after it was asked neither.
+  public static func TestAVehicleThePluginHoldsLongIsStillGoing() -> Void {
+    TandemVmTestAboard.FromUnderAPuppet(650);
+  }
+
+  // `held`: the turns the plugin takes over it.
+  private static func FromUnderAPuppet(held: Int32) -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    system.Visibility();
+    let mounting = VmLateMounting.Late();
+    TandemVmSetInt("seatOwner", 2);
+    TandemVmSetInt("anySeat", 1);
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmTestAboard.State(0);
+    VmScene.Npc(7300ul, t"Character.Puppet", new Vector4(10.0, 5.0, 0.0, 1.0));
+    VmScene.Car(9300ul, t"Vehicle.Car", new Vector4(10.0, 5.0, 0.0, 1.0));
+    let car = EntityID.FromHash(9300ul);
+    TandemVmSetInt("vehiclesGated", 0);
+    TandemVmSetInt("vehicleHeld", 0);
+    TandemVmSetInt("deleted", 0);
+    TandemVmSetInt("fallbacks", 0);
+    let puppet = new TandemPuppet();
+    puppet.player = 2u;
+    puppet.id = EntityID.FromHash(7300ul);
+    puppet.car = car;
+    puppet.seatedSlot = n"seat_front_left";
+    puppet.seatedIn = car;
+    puppet.mountedCar = car;
+    mounting.vmIn = car;
+    ArrayPush(system.m_puppets, puppet);
+    let at = 100.0;
+    TandemVmSetTime(at);
+    TandemEntities.Delete(car);
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 0, "somebody in it: not yet");
+    let turns = 0;
+    let gated = 0;
+    let left = held;
+    while turns < 60 + held && TandemVmGetInt("deleted") == 0 {
+      at += 0.1;
+      TandemVmSetTime(at);
+      mounting.Land();
+      TandemAboard.Tick(system);
+      system.VmTestTickDeleting();
+      TandemSeats.Settle(system, puppet);
+      if puppet.wantsSeat && at >= puppet.seatRetryAt {
+        TandemSeats.TrySeat(system, puppet);
+      }
+      // The plugin's frame after, for what the tick handed it.
+      if TandemVmGetInt("vehiclesGated") > gated && left > 0 {
+        TandemVmSetInt("vehicleHeld", 1);
+        left -= 1;
+      } else if TandemVmGetInt("vehiclesGated") > gated {
+        TandemVmSetInt("vehicleHeld", 0);
+        gated = TandemVmGetInt("vehiclesGated");
+        TandemEntities.DeleteNow(GameInstance.GetDynamicEntitySystem().GetEntity(car));
+      }
+      turns += 1;
+    }
+    TandemVmEqualInt(TandemVmGetInt("deleted"), 1, "the car goes");
+    TandemVmAssert(turns < 30 + held, "within three seconds of the plugin's own");
+    TandemVmEqualInt(mounting.vmMounts, 0, "nobody was seated in it again");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing to say");
+    TandemVmAssert(puppet.wantsSeat, "its player waits for the next copy");
+    // (Not for want of a seat to find: the mark off, it is seated at once.)
+    TandemVmTestAboard.Ticks(system, 31);
+    puppet.seatRetryAt = 0.0;
+    TandemSeats.TrySeat(system, puppet);
+    TandemVmEqualInt(mounting.vmMounts, 1, "a car like another is sat in");
+    TandemVmSetInt("anySeat", 0);
+    TandemVmSetInt("seatOwner", 0);
+  }
+
+  private static func Ticks(system: ref<TandemSystem>, count: Int32) -> Void {
+    let i = 0;
+    while i < count {
+      TandemAboard.Tick(system);
+      i += 1;
+    }
+  }
+
+  // Handed to the plugin, which gives it up at last: it is there still, and
+  // no longer marked as going, however short or long that took.
+  public static func TestAVehicleGivenUpMayBeSatInAgain() -> Void {
+    let system = TandemVmTestAboard.Scene();
+    let car = EntityID.FromHash(8804ul);
+    TandemVmTestAboard.Mounting().vmOurs = EntityID.FromHash(0ul);
+    TandemVmTestAboard.State(0);
+    TandemEntities.Delete(car);
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 1, "handed over");
+    TandemVmSetInt("vehicleHeld", 1);
+    TandemVmSetTime(400.0);
+    TandemVmTestAboard.Ticks(system, 100);
+    TandemVmAssert(IsDefined(system.Going(car)), "the plugin has it: going, however long");
+    TandemVmSetInt("vehicleHeld", 0);
+    TandemVmTestAboard.Ticks(system, 30);
+    TandemVmAssert(IsDefined(system.Going(car)), "between two hands for a moment");
+    TandemVmTestAboard.Ticks(system, 1);
+    TandemVmAssert(!IsDefined(system.Going(car)), "given up: a car like another");
+  }
+
+  // Refused at its last moment with no mark left: it has one again, and
+  // keeps it while it waits.
+  public static func TestAVehicleRefusedIsGoingAgain() -> Void {
+    let system = TandemVmTestAboard.Scene();
+    let car = EntityID.FromHash(8804ul);
+    TandemVmAssert(!IsDefined(system.Going(car)), "never asked");
+    TandemVmAssert(!TandemEntities.DeleteNow(GameInstance.GetDynamicEntitySystem().GetEntity(car)), "our V in it: refused");
+    TandemVmTestAboard.Ticks(system, 100);
+    TandemVmAssert(IsDefined(system.Going(car)), "it waits, and is going");
+  }
+
+  // A car with our V in it and an armed body are both asked to go: the car
+  // waits for our V, the body for its scene, neither the other's way; and the
+  // body, still there, fires nothing (Leftovers.reds has it alone).
+  public static func TestACarAndABodyEachWaitTheirOwnWay() -> Void {
+    let system = TandemVmTestAboard.Scene();
+    let car = EntityID.FromHash(8804ul);
+    TandemVmSet("GetStatsSystem", new VmAskedStats());
+    let npc = VmScene.Npc(8811ul, t"Character.Test", new Vector4(0.0, -20.0, 0.0, 1.0));
+    let gun = new WeaponObject();
+    TandemVmPlace(gun, EntityID.FromHash(8812ul), new Vector4(0.0, -20.0, 1.0, 1.0), 0.0);
+    TandemVmSetInt("bodiesGated", 0);
+    TandemVmSetInt("sceneBusy", 1);
+    TandemEntities.Delete(car);
+    TandemEntities.Delete(npc.GetEntityID());
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 0, "the car waits: our V is in it");
+    TandemVmAssert(IsDefined(system.Going(car)), "and is going");
+    TandemVmEqualInt(TandemVmGetInt("bodiesGated"), 1, "the body is handed over");
+    TandemVmAssert(TandemWheels.BodyLeaving(npc.GetEntityID()) && !TandemWheels.BodyLeaving(car), "it alone waits for its scene");
+    TandemVmSetInt("statsAsked", 0);
+    AIWeapon.Fire(npc, gun, 0.0, 0.0, gamedataTriggerMode.SemiAuto);
+    TandemVmEqualInt(TandemVmGetInt("statsAsked"), 0, "it fires nothing");
+    TandemVmAssert(!TandemEntities.DeleteNow(GameInstance.GetDynamicEntitySystem().GetEntity(car)), "the car is refused at its last moment");
+    TandemVmSetInt("deleted", 0);
+    TandemEntities.DeleteNow(npc);
+    TandemVmEqualInt(TandemVmGetInt("deleted"), 1, "the body is not");
+    TandemVmSetInt("sceneBusy", 0);
+    TandemVmSetStr("leaving", "");
+    // The tick asks for the car again (the refused one first, as
+    // TandemAboard.Tick does): not before our V is out of it.
+    system.AskRefusedAgain();
+    system.VmTestTickDeleting();
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 0, "our V in it: the tick keeps it");
+    TandemVmTestAboard.Mounting().vmOurs = EntityID.FromHash(0ul);
+    TandemVmTestAboard.State(0);
+    system.VmTestTickDeleting();
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 1, "our V on foot: it goes");
+    // Handed over, it stays marked as going until it is gone (here, nobody's
+    // for 30 ticks: AskRefusedAgain); then nothing of it is left.
+    TandemVmAssert(IsDefined(system.Going(car)), "handed over: going still");
+    TandemVmEqualInt(system.VmTestStillWaiting(), 1, "its mark alone, off the tick's list");
+    let ticks = 0;
+    while ticks <= 30 {
+      system.AskRefusedAgain();
+      ticks += 1;
+    }
+    TandemVmEqualInt(system.VmTestStillWaiting(), 0, "nothing is left to delete");
   }
 
   // Its vehicle gone all the same (the engine's own doing): back on foot.
@@ -181,4 +378,31 @@ public class TandemVmTestAboard {
     mounting.vmOurs = EntityID.FromHash(8804ul);
     TandemVmAssert(TandemAboard.Holds(system, EntityID.FromHash(8804ul)), "a car it sits in is held");
   }
+}
+
+@addMethod(TandemSystem)
+public func VmTestRefused() -> Int32 {
+  let count = 0;
+  let i = 0;
+  while i < 4 {
+    if EntityID.IsDefined(this.m_aboardGoes[i]) {
+      count += 1;
+    }
+    i += 1;
+  }
+  return count;
+}
+
+@addMethod(TandemSystem)
+public func VmTestTickDeleting() -> Void {
+  this.TickDeleting();
+}
+
+// The scene's cars have no seats: with `anySeat`, the one asked for, free.
+@wrapMethod(TandemVehicles)
+public static func FreeSlot(game: GameInstance, vehicle: ref<VehicleObject>, wanted: CName, child: EntityID) -> CName {
+  if TandemVmGetInt("anySeat") == 1 {
+    return wanted;
+  }
+  return wrappedMethod(game, vehicle, wanted, child);
 }

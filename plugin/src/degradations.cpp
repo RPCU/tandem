@@ -75,7 +75,8 @@ void Degradations::Fallback(std::string_view id, std::string_view reason) {
   if (!entry.known)
     log::Error("degraded: {} is not a fallback of the catalogue (core/src/degraded.cpp)", id);
   log::Warn("degraded: fallback {}: {}", id, reason);
-  Queue({.entry = entry});
+  if (degraded::Notices(id))
+    Queue({.entry = entry});
 }
 
 void Degradations::ResetFallbacks() { m_local.ResetFallbacks(); }

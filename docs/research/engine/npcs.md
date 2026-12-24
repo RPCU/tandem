@@ -654,3 +654,30 @@ id's low 32 bits, u64 key, instance +0x10}`; true when the instance's
   the Chimera failed (attached and not placed, or not attached) is not
   measured: both are checked. Owners that are our V, or an NPC running its
   behaviour tree (a task's `Activate`), are set up by then. [2.51-offline]
+
+### 13.492 A workspot can put a status effect on who enters it: 27 of the game's lay down the dead (2026-12-24, the cached 2.51 workspots)
+
+- `workWorkspotTree.statusEffectID` (a TweakDBID). Of the 2427 cached
+  `.workspot` files, 67 have one; the commonest, on 27, is
+  `WorkspotStatus.Death`: `base\workspots\common\ground\
+generic__lie_ground_lean_*__dead__*` and
+  `generic__lie_ground_lean_back__knockdown__01`. The game marks an NPC
+  with it for death (`coop-npcs-combat.md`, `MarkForDeath`). A partner's
+  puppet that entered the last one lost its gun, clothes, head and arms, and
+  did not get them back (two runs of revive-game).
+  Entering is enough, the lying pose not even drawn (the mock player's poses
+  over it): 56 meshes and 8 worn items became 22 and 0; in the sibling below,
+  the same way, nothing changed. Drawn lying (hips 0.14 and 0.15 m over the
+  feet, 0.95 standing), the same: 52 and 7 became 22 and 0, the sibling's
+  whole there and once up (`puppet-whole`, 2026-12-24). [2.51-verified]
+  That it is the effect which does it is by reading. [2.51-offline]
+- `generic__lie_ground_lean_right__knockdown__01` (hash
+  0x9621e024c14d2ddd) lies the same way (`lie_ground_90__dead__01`, sets for
+  man_base, man_big and woman_base) with none, and no item action in its
+  tree. `q101_07c__player_lying_on_ground` has none either. [2.51-offline]
+- All 67, and the 56 nobody has read: `data/workspot-effects-2.51.tsv`;
+  `task workspots:check` refuses one named in our code (2026-12-24: of ours,
+  the idle tablet's and the downed pose's, only the latter was one). None is a
+  player's, a vehicle's or a takedown's. Before a puppet is put in a new one,
+  count the puppet's parts in game
+  (`body_whole`, `body_kept`).

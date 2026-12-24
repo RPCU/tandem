@@ -393,7 +393,7 @@ tirs alliés : non ») :
 Santé ennemie et détection multiplient la difficulté du jeu, que la page
 nomme. Un coup ne prend jamais plus de votre santé que ce que permet la
 difficulté. Seul, rien de tout cela ne s'applique. Choisissez une ligne
-pour l'augmenter, ou utilisez gauche et droite. La difficulté du jeu de l'hôte s'applique aussi à tout le monde. Les
+pour l'augmenter, ou utilisez les flèches gauche et droite (sur un clavier QWERTY, A et D aussi). La difficulté du jeu de l'hôte s'applique aussi à tout le monde. Les
 règles d'un invité comptent de nouveau quand c'est lui qui héberge.
 
 ## Jouer ensemble

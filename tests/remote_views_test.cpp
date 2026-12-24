@@ -177,14 +177,3 @@ TEST_CASE("remote views: said again each 8 m, or when anything else changed") {
   CHECK(SayView(kWorkspot, kCamera, kCamera, 0xA, 0xA, 0, 0, 0.f) == Say::New);
   CHECK(SayView(0, 0, kCamera, 0, 0xA, 0, 0, 0.f) == Say::New);
 }
-
-TEST_CASE("remote views: our V is not slowed in a view, dead or mounted") {
-  CHECK(SelfFactor(0.5f, false, false) == 0.5f);
-  CHECK(SelfFactor(0.5f, false, true) == 1.0f);
-  CHECK(SelfFactor(0.5f, true, false) == 1.0f);
-  CHECK(SelfFactor(0.9989f, false, true) == 1.0f);
-  // At 0.999 or more it is its own speed already: kept as given.
-  CHECK(SelfFactor(0.999f, false, true) == 0.999f);
-  CHECK(SelfFactor(1.0f, false, true) == 1.0f);
-  CHECK(SelfFactor(1.0f, false, false) == 1.0f);
-}

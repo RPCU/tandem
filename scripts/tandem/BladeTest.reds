@@ -70,11 +70,21 @@ public abstract class TandemBladeTest {
       TandemNative.Log(s"test arms: \(TandemBladeTest.ArmsReport(game, player))");
       return;
     }
+    if Equals(what, "launcher ready") {
+      TandemBladeTest.LauncherReady(game, player);
+      return;
+    }
     if Equals(what, "holster") {
       let away = new EquipmentSystemWeaponManipulationRequest();
       away.owner = player;
       away.requestType = EquipmentManipulationAction.UnequipWeapon;
       equipment.QueueRequest(away);
+      // A launcher is the left hand's: put away by its own action (the game
+      // drops it when that hand holds none).
+      let left = new EquipmentSystemWeaponManipulationRequest();
+      left.owner = player;
+      left.requestType = EquipmentManipulationAction.UnequipLeftHandCyberware;
+      equipment.QueueRequest(left);
       TandemNative.Log("test arms: holstered");
       return;
     }
@@ -90,14 +100,34 @@ public abstract class TandemBladeTest {
     install.itemID = id;
     install.addToInventory = !GameInstance.GetTransactionSystem(game).HasItem(player, id);
     equipment.QueueRequest(install);
+    let kind = IsDefined(item.ItemType()) ? ToString(item.ItemType().Type()) : "?";
+    // A launcher is drawn only while its button is held (let go, it fires):
+    // put on the gadget button here, held by the pilot (launcher.pilot).
+    if Equals(RPGManager.GetItemType(id), gamedataItemType.Cyb_Launcher) {
+      equipment.QueueRequest(HotkeyAssignmentRequest.Construct(id, EHotkey.RB, player, EHotkeyRequestType.Assign));
+      TandemNative.Log(s"test arms: \(what) (\(kind)) installed, on the gadget button");
+      return;
+    }
     // Drawn as the game draws installed arms (EquipmentManipulationAction
     // RequestActiveMeleeware), after the install in the same queue.
     let draw = new EquipmentSystemWeaponManipulationRequest();
     draw.owner = player;
     draw.requestType = EquipmentManipulationAction.RequestActiveMeleeware;
     equipment.QueueRequest(draw);
-    let kind = IsDefined(item.ItemType()) ? ToString(item.ItemType().Type()) : "?";
     TandemNative.Log(s"test arms: \(what) (\(kind)) installed and drawn");
+  }
+
+  // A launcher just installed has no round yet (its pool fills slowly), and
+  // its button does nothing (final.reds ProjectileLauncherHasCharge): filled.
+  // Its rounds before, and what else holds the button back, said.
+  private static func LauncherReady(game: GameInstance, player: ref<PlayerPuppet>) -> Void {
+    let before = player.GetProjectileLauncherCharges();
+    GameInstance.GetStatPoolsSystem(game).RequestSettingStatPoolMaxValue(Cast<StatsObjectID>(player.GetEntityID()), gamedataStatPoolType.ProjectileLauncherCharges, null);
+    let button = EquipmentSystem.GetData(player).GetItemIDFromHotkey(EHotkey.RB);
+    let board = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIInteractions);
+    let hubs = FromVariant<DialogChoiceHubs>(board.GetVariant(GetAllBlackboardDefs().UIInteractions.DialogChoiceHubs));
+    let zone = player.GetPlayerStateMachineBlackboard().GetInt(GetAllBlackboardDefs().PlayerStateMachine.Zones);
+    TandemNative.Log(s"test arms: launcher filled (\(before) round(s) before), on the button \(ItemID.IsValid(button) ? TandemNames.Of(ItemID.GetTDBID(button)) : "none"), \(ArraySize(hubs.choiceHubs)) choice hub(s), zone \(zone)");
   }
 
   // The arms' slot, what our V holds and the melee state.

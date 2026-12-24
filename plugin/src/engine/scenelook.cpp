@@ -34,6 +34,7 @@
 
 #include "../log.hpp"
 #include "access.hpp"
+#include "guarded.hpp"
 #include "scenelook.hpp"
 
 #include "tandem/session.hpp"
@@ -154,7 +155,7 @@ constexpr int kBatch = 16;
 
 // The instance's events of a section of `path`. -1: not laid out as measured.
 int ReadSections(const void *instance, std::uint64_t path, Raw *out) {
-  __try {
+  return Guarded<int>(-1, [&]() -> int {
     const auto *head = static_cast<const std::uint8_t *>(instance);
     const auto entries = *reinterpret_cast<const std::uintptr_t *>(head);
     const auto size = *reinterpret_cast<const std::uint32_t *>(head + 0xC);
@@ -173,9 +174,7 @@ int ReadSections(const void *instance, std::uint64_t path, Raw *out) {
       ++n;
     }
     return n;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return -1;
-  }
+  });
 }
 
 std::atomic<std::uint32_t> g_unreadable{0};
@@ -225,25 +224,21 @@ Listener g_listener{kListenerVtable}; // for the plugin's whole life: never free
 // ---- guarded engine reads and calls ----
 
 bool IsSceneSystem(void *system) {
-  __try {
+  return Guarded<bool>(false, [&] {
     return static_cast<RED4ext::ISerializable *>(system)->GetType() == g_systemType;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 std::uintptr_t SlotOf(void *system, std::uintptr_t slot) {
-  __try {
+  return Guarded<std::uintptr_t>(0, [&]() -> std::uintptr_t {
     const auto vtable = *static_cast<const std::uintptr_t *>(system);
     return *reinterpret_cast<const std::uintptr_t *>(vtable + slot);
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return 0;
-  }
+  });
 }
 
 // Our pair is in the registry. -1: the registry is not laid out as measured.
 int Registered(void *system, std::uint64_t path) {
-  __try {
+  return Guarded<int>(-1, [&]() -> int {
     const auto *head = static_cast<const std::uint8_t *>(system) + kPairs;
     const auto entries = *reinterpret_cast<const std::uintptr_t *>(head);
     const auto size = *reinterpret_cast<const std::uint32_t *>(head + 0xC);
@@ -257,19 +252,15 @@ int Registered(void *system, std::uint64_t path) {
         return 1;
     }
     return 0;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return -1;
-  }
+  });
 }
 
 using RegisterFn = void (*)(void *system, std::uint64_t path, void *listener);
 bool Call(std::uintptr_t fn, void *system, std::uint64_t path) {
-  __try {
+  return Guarded<bool>(false, [&] {
     reinterpret_cast<RegisterFn>(fn)(system, path, &g_listener);
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 
 void *SceneSystem() {
@@ -290,7 +281,7 @@ void Off(std::string_view why) {
 
 // Fades: the node's fade, if it is one. False: not a fade node, or unreadable.
 bool ReadFade(void *node, FadeHeard &out) {
-  __try {
+  return Guarded<bool>(false, [&] {
     auto *type = static_cast<RED4ext::ISerializable *>(node)->GetType();
     if (type != g_fxNode)
       return false;
@@ -303,9 +294,7 @@ bool ReadFade(void *node, FadeHeard &out) {
     std::memcpy(&out.seconds, at + g_durationAt, sizeof out.seconds);
     out.in = *(at + g_fadeInAt) != 0;
     return true;
-  } __except (EXCEPTION_EXECUTE_HANDLER) {
-    return false;
-  }
+  });
 }
 } // namespace
 

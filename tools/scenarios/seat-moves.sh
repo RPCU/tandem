@@ -37,7 +37,7 @@ expect 'ride watch: a seated puppet, [1-9][0-9]* frames at speed \(rest from [0-
 pause 1 # settle: the screenshot catches the car's exit
 shot seat-moves-exit
 expect 'player [0-9]+: out of its seat \(the engine.s exit over\)' 10
-expect 'movement controller back' 10
+expect 'player [0-9]+: stands on foot, our controller on its body' 15
 query afoot mounted puppet
 expect_value "$afoot" = none
 reject 'watchdog: game thread silent'

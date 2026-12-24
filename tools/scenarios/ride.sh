@@ -23,7 +23,7 @@ pause 3 # settle: our V's way into the seat over before it gets out (the mount i
 cmd vehicle unride
 expect 'player [0-9]+: on foot' 30
 expect 'player [0-9]+: ride 0 ' 10
-expect 'movement controller back' 10
+expect 'player [0-9]+: stands on foot, our controller on its body' 15
 # Both out of the car, as the game holds it.
 query afoot mounted
 expect_value "$afoot" = none

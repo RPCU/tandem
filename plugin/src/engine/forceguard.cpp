@@ -127,18 +127,23 @@ bool Refused(void *body, std::int32_t mode) {
   return true;
 }
 
+// alone: guards: a force on a kinematic body, the solver's crash, is dropped; so
+// the three below.
 void AddForceDetour(void *body, const void *force, std::int32_t mode, bool wake) {
   if (!Refused(body, mode))
     g_addForce(body, force, mode, wake);
 }
+// alone: guards, as AddForceDetour.
 void AddTorqueDetour(void *body, const void *torque, std::int32_t mode, bool wake) {
   if (!Refused(body, mode))
     g_addTorque(body, torque, mode, wake);
 }
+// alone: guards, as AddForceDetour.
 void ClearForceDetour(void *body, std::int32_t mode) {
   if (!Refused(body, mode))
     g_clearForce(body, mode);
 }
+// alone: guards, as AddForceDetour.
 void ClearTorqueDetour(void *body, std::int32_t mode) {
   if (!Refused(body, mode))
     g_clearTorque(body, mode);
@@ -213,6 +218,7 @@ std::string InstallForceGuard(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHa
   const std::array<void **, 4> originals{
       reinterpret_cast<void **>(&g_addForce), reinterpret_cast<void **>(&g_addTorque),
       reinterpret_cast<void **>(&g_clearForce), reinterpret_cast<void **>(&g_clearTorque)};
+  // alone: guards, as AddForceDetour says.
   for (std::size_t i = 0; i < kMethods.size(); ++i) {
     auto *target = reinterpret_cast<void *>(base + kMethods[i].rva);
     if (!sdk->hooking->Attach(handle, target, detours[i], originals[i])) {

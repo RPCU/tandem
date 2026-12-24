@@ -230,6 +230,7 @@ std::uintptr_t Measured(std::string_view feature, const Code &code) {
 
 // On the crowd's job thread, for each manager's update that would spawn: one
 // read, one count. No lock, no allocation, no log.
+// alone: nothing: spawns are held only while another game runs our street.
 void SpawnDetour(void *manager, void *area, char unbounded) {
   if (g_spawnHeld.load(std::memory_order_relaxed)) {
     g_spawnsHeld.fetch_add(1, std::memory_order_relaxed);

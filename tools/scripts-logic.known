@@ -190,7 +190,6 @@ Throws.reds TandemThrows.Tick
 Time.reds AIWeapon.SetAttackBasedOnTimeDilation
 Time.reds TandemTime.DropMenus
 Time.reds TandemTime.SendOurs
-Time.reds TandemTime.SlowSelf
 Time.reds TandemTime.Update
 Time.reds TandemTime.Want
 Tracers.reds TandemTracers.ShowCharge

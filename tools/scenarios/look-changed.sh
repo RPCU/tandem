@@ -9,8 +9,7 @@ ensure host
 peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode front --body male --look random --seed 7 --look-change 12
 expect 'joined \(player [0-9]+' 20
 expect 'player [0-9]+: their look \([1-9][0-9]* keys scheduled' 30
-# (Without a real V's body keys on this machine the mock wears a stand-in and
-# has nothing to change: looks/male.keys, saved from any V it once heard.)
+# (A look with no body keys has nothing to change: testing.md, "A mock's body".)
 reject_peer 'look change: no body keys'
 shot look-changed-before
 # The body it wears its first look on.

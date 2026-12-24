@@ -171,7 +171,8 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // notice the Vs per extra player, an amount where v45 had a flag alone) and
 // Rules.enemyDamage (what enemies' hits on a V are multiplied by, combat.md
 // "Enemy damage"); NpcHandoverState.drawnIn (the Vs a gang's anger drew in,
-// npcs.md "Whom a provoked gang fights"). A game of 56 cannot read them.
+// npcs.md "Whom a provoked gang fights"); TimeEffect.beat (a slow motion's
+// sign of life). A game of 56 cannot read them.
 inline constexpr std::uint16_t kProtocolVersion = 57;
 inline constexpr std::uint16_t kDefaultPort = 27450;
 
@@ -904,6 +905,10 @@ struct TimeEffect {
   PlayerId player{};
   std::uint8_t abilities{}; // kTime* bits (0: none)
   float scale{1.f};         // world speed it asks for, 0..1 (1: no bubble)
+  // One more each time that game says again that it is on (every 2 s, read
+  // from its own time system: Time.reds SendOurs): one that stays the same
+  // is a slow motion whose end was never said (sync::BubbleWatch).
+  std::uint8_t beat{};
   friend bool operator==(const TimeEffect &, const TimeEffect &) = default;
 };
 
@@ -1938,8 +1943,9 @@ struct Heat {
 // A crime of a remote V that only the game running the witnesses can see:
 // one of its NPCs called the police on the V's puppet, or its police saw
 // the puppet attack. That game never blames its own V for it: it tells the
-// offender's game, whose prevention system scores it as its own. Area owner
-// to the offender only, through the host; never relayed to anyone else.
+// offender's game, whose prevention system scores it as its own. The game
+// that runs the witness to the offender only, through the host; never relayed
+// to anyone else.
 enum class CrimeKind : std::uint8_t {
   Witness = 1, // an NPC saw it and called it in (PreventionCrimeWitnessRequest)
   Combat = 2,  // the police were attacked or drawn on (PreventionCombatStartedRequest)

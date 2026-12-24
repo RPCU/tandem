@@ -62,7 +62,9 @@ npc=$(since | sed -nE 's/.*npc attitude: target npc ([0-9]+) Character\.rcr_sixt
 # near enough to see it.
 at "$(awk -v x="$x" 'BEGIN { print x + 97 }') $y $z $yaw"
 expect_partner "regions: handover in: npc $npc from player [0-9]+ health" 20
-at "$(awk -v x="$x" 'BEGIN { print x + 40 }') $y $z $yaw"
+# (39 m off, where our V has stood before: 40 m along x there is no ground,
+# round-1 2026-12-24, nothing traced under it in 45 s.)
+at "$(awk -v x="$x" 'BEGIN { print x - 11 }') $(awk -v y="$y" 'BEGIN { print y - 37.5 }') $z $yaw"
 pmark
 pcmd npc walkpast "$npc"
 expect_partner 'npc walkpast: our NPC sent [0-9.]+ m through player [0-9]+.s body' 10

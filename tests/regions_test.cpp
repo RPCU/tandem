@@ -535,29 +535,35 @@ TEST_CASE(
 }
 
 TEST_CASE("the NPCs of one community entry are each announced under a member id of their own") {
-  constexpr std::uint64_t entry = 0xC4CEA62160E3371Aull;
+  constexpr std::uint64_t entry = 0xC4CEA62160E34000ull; // (a multiple of kEntryMembers)
   using regions::kEntryMembers;
   using regions::OfEntry;
   using regions::PlacedMember;
-  // The first is the entry's own id; the next ones the first free after it.
-  CHECK(PlacedMember(entry, {}, {}) == entry);
-  CHECK(PlacedMember(entry, {entry}, {}) == entry + 1);
-  CHECK(PlacedMember(entry, {entry, entry + 1}, {}) == entry + 2);
-  // One that went (its NPC no longer shared) is free again; a death of the
-  // session is not (its copies stay out of every world): both in `ours`.
-  CHECK(PlacedMember(entry, {entry + 1}, {}) == entry);
-  // Another game's copy of the entry's first, run there: index 0 is still
-  // ours to name, as 0.4.0 names it (a twin: a game of 0.4.0 pairs and
-  // buries by that id alone); its other members are not.
-  CHECK(PlacedMember(entry, {}, {entry}) == entry);
-  CHECK(PlacedMember(entry, {entry}, {entry + 1, entry + 2}) == entry + 3);
-  // Every member taken: none (the "placed entry shared" fallback).
+  // Each game's share of the indexes, from its new NPC's own counter on: two
+  // games never give two people one id.
+  const auto host = [](std::uint32_t counter) { return regions::MakeNpcId(1, counter); };
+  const auto guest = [](std::uint32_t counter) { return regions::MakeNpcId(3, counter); };
+  using regions::kMembersEach;
+  CHECK(PlacedMember(entry, {}, host(1)) == entry + 1);
+  CHECK(PlacedMember(entry, {}, guest(1)) == entry + 2 * kMembersEach + 1);
+  // One held (run or announced by us, or dead in the session) is not given
+  // again; the share goes round.
+  CHECK(PlacedMember(entry, {entry + 1, entry + 2}, host(1)) == entry + 3);
+  CHECK(PlacedMember(entry, {entry + 63}, host(63)) == entry);
+  // A player that came back many times has a high id: still of the entry.
+  const auto late = PlacedMember(entry, {}, regions::MakeNpcId(200, 5));
+  CHECK(OfEntry(late, entry));
+  // Every member of our share taken: none (the "placed entry shared"
+  // fallback).
   std::vector<std::uint64_t> all;
-  for (std::uint64_t index = 0; index < kEntryMembers; ++index)
+  for (std::uint64_t index = 0; index < kMembersEach; ++index)
     all.push_back(entry + index);
-  CHECK(PlacedMember(entry, all, {}) == 0);
-  CHECK(PlacedMember(entry, {entry}, all) == 0);
-  CHECK(PlacedMember(0, {}, {}) == 0);
+  CHECK(PlacedMember(entry, all, host(7)) == 0);
+  CHECK(PlacedMember(entry, all, guest(7)) != 0);
+  CHECK(PlacedMember(0, {}, host(1)) == 0);
+  // A static entity: its own id, unless one of ours before it had it.
+  CHECK(PlacedMember(entry, {}, guest(1), true) == entry);
+  CHECK(PlacedMember(entry, {entry}, guest(1), true) == 0);
   // Members of the entry, and only of it.
   CHECK(OfEntry(entry, entry));
   CHECK(OfEntry(entry + kEntryMembers - 1, entry));
@@ -565,8 +571,9 @@ TEST_CASE("the NPCs of one community entry are each announced under a member id 
   CHECK_FALSE(OfEntry(entry - 1, entry));
   CHECK_FALSE(OfEntry(0, entry));
   CHECK_FALSE(OfEntry(entry, 0));
-  // An id at the top of the range wraps past 0, never to it.
-  constexpr std::uint64_t top = ~std::uint64_t{0};
-  CHECK(PlacedMember(top, {top}, {}) == 1);
-  CHECK(OfEntry(1, top));
+  // A static entity's id, as the game made it: nobody else's, however near.
+  constexpr std::uint64_t placed = 0x19c952207186546dull;
+  CHECK(OfEntry(placed, placed));
+  CHECK_FALSE(OfEntry(placed + 1, placed));
+  CHECK_FALSE(OfEntry(placed + 63, placed));
 }

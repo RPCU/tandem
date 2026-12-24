@@ -1572,10 +1572,44 @@ public class TandemComms {
     return 0u;
   }
 
+  // (test) "comms scan": the scanner's look at the nearest NPC on a network
+  // within 40 m, as the engine tells that NPC of it (ScanningLookAtEvent). One
+  // whose network our V knows is said and left: its look pulses nothing.
+  private func TestScan() -> Void {
+    let player = GetPlayer(this.m_game);
+    let best: ref<NPCPuppet>;
+    let bestAt = 40.0;
+    if IsDefined(player) {
+      for body in player.GetNPCsAroundObject(40.0) {
+        let far = IsDefined(body) ? Vector4.Distance(body.GetWorldPosition(), player.GetWorldPosition()) : 40.0;
+        if far < bestAt && !body.IsDead() && body.TandemScanFinds() > 0 {
+          best = body;
+          bestAt = far;
+        }
+      }
+    }
+    if !IsDefined(best) {
+      TandemNative.Log("comms: scan: no NPC on a network within 40 m");
+      return;
+    }
+    let point = best.GetPuppetPS().GetAccessPoint();
+    let network = IsDefined(point) ? TandemNative.EntityHex(PersistentID.ExtractEntityID(point.GetID())) : "none";
+    if best.TandemScanFinds() == 2 {
+      TandemNative.Log(s"comms: scan: an NPC \(FloatToStringPrec(bestAt, 1)) m off, network \(network): known already");
+      return;
+    }
+    TandemNative.Log(s"comms: scan: an NPC \(FloatToStringPrec(bestAt, 1)) m off, network \(network): not known yet, looked at");
+    let look = new ScanningLookAtEvent();
+    look.ownerID = player.GetEntityID();
+    look.state = true;
+    best.QueueEvent(look);
+  }
+
   // tools/game.sh cmd: comms report | comms ping | comms link [NAME] |
   // comms unlink [NAME] | comms accept | comms decline | comms tag |
   // comms callhub | comms callpick TEXT (a call's choices) |
-  // comms target | comms objective | comms aim [NAME] (PingCommands.reds)
+  // comms scan | comms target | comms objective |
+  // comms aim [NAME] (PingCommands.reds)
   public func Command(command: String) -> Void {
     if Equals(command, "comms hacks") {
       TandemNative.Log(s"comms: \(ArraySize(this.m_hacks)) partner quickhack indicator(s)");
@@ -1666,6 +1700,8 @@ public class TandemComms {
       } else {
         TandemNative.Log("comms: nothing to tag");
       }
+    } else if Equals(command, "comms scan") {
+      this.TestScan();
     } else if StrBeginsWith(command, "comms link") || StrBeginsWith(command, "comms unlink") {
       let on = StrBeginsWith(command, "comms link");
       let rest = StrLen(command) > (on ? 11 : 13) ? StrAfterFirst(StrAfterFirst(command, " "), " ") : "";
@@ -1785,6 +1821,16 @@ protected cb func OnScanningLookAtEvent(evt: ref<ScanningLookAtEvent>) -> Bool {
     TandemStreaming.QueueStreamed(TandemStreamKind.NetworkPing(), this.GetEntityID(), n"npc", true);
   }
   return result;
+}
+
+// (test, "comms scan") What the scanner's look at this NPC would find: 0 no
+// network it pulses, 1 one our V does not know, 2 one it knows.
+@addMethod(ScriptedPuppet)
+public func TandemScanFinds() -> Int32 {
+  if this.IsBackdoor() || !this.IsConnectedToBackdoorDevice() {
+    return 0;
+  }
+  return this.IsNetworkKnownToPlayer() ? 2 : (this.ShouldPulseNetwork() ? 1 : 0);
 }
 
 // A linked player's ping reached this device in their game: the same pulse
