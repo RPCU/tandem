@@ -110,6 +110,12 @@ public:
   // deflect, a menu's, a ride's skip, our V slowed by another V's bubble):
   // then nothing is added. A speed-up is never a bubble.
   static float UnexplainedSlow(float global, float explained, bool local);
+  // The same while the game hides its HUD (a menu, a scene, our V downed,
+  // a loading screen's end), when the game slows the world for reasons
+  // scripts cannot name (0.05 as a loading screen ends): only a mod's slow
+  // motion already shared before (`shared`, the factor we were sending; 1:
+  // none) and still at that factor is shared on; any other is local.
+  static float CoveredSlow(float unexplained, float shared);
   std::size_t MembersOf(proto::PlayerId owner) const;
   std::size_t Bubbles() const { return m_bubbles.size(); }
 
