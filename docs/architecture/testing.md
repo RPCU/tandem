@@ -1377,7 +1377,8 @@ refused or pinned, given with its place, pools, hostility and effects),
 poise said again on their steps, dead once then gone, a guest's kill,
 knocked out, held back under a cover; Check: an orphan removed, a missing
 one spawned; Follow: one proxy per spawn, its owner's health),
-`HeldBack.reds` (our own waiting to be held back: a proxy's twin where
+`Ledger.reds` (which of our own copies are kept out for a death of their
+community entry: never one beside the body of the one that died), `HeldBack.reds` (our own waiting to be held back: a proxy's twin where
 nobody covers it, one off the lists, one in a fight not),
 `Takedowns.reds` (a guest's request refused with no puppet, held by
 another V, out of reach, a drop of what it does not hold, a grab of a
