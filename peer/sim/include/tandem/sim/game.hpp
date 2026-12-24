@@ -8,6 +8,7 @@
 
 #include "tandem/endpoint.hpp"
 #include "tandem/shaping.hpp"
+#include "tandem/silent.hpp"
 #include "tandem/sim/coverage.hpp"
 #include "tandem/sim/motion.hpp"
 #include "tandem/sim/player.hpp"
@@ -83,6 +84,9 @@ public:
   // new world has none of the old one's NPCs, cars, doors or V's state.
   // Not joined: nothing.
   void LoadSave();
+  // Our link passes nothing, either way, until it is back (a game with a
+  // shaped link only: GameOptions::link).
+  void CutLink(bool cut);
 
   bool Joined() const { return m_endpoint && m_endpoint->IsJoined(); }
   std::uint16_t Port() const;
@@ -136,6 +140,7 @@ private:
   std::unique_ptr<HostWorld> m_world;
   std::unique_ptr<StoryDirector> m_story;
   std::unique_ptr<net::Shaper> m_shaper;
+  SilentWatch m_silent; // who gives no sign, as the plugin's net thread
   std::unique_ptr<Endpoint> m_endpoint;
   std::unique_ptr<trace::Recorder> m_trace; // (before the endpoint goes)
   std::unique_ptr<Referee> m_referee;
@@ -292,6 +297,11 @@ struct PartyOptions {
   // When each game ([0] the host, [k] guest k) loads a save of its own
   // inside the session (Game::LoadSave), as a share of the run (0: never).
   std::vector<double> loadsAt;
+  // Guest `cutGuest`'s link (one of its own: `links`) passes nothing for
+  // `cutSeconds` from this share of the run (0: never): said silent, heard
+  // again before the timeout.
+  double cutAt{0.}, cutSeconds{4.};
+  std::size_t cutGuest{1};
   // Golden traces of every game (tandem/trace.hpp), "": none: host.ttrace,
   // guest-K.ttrace (guest-K-2.ttrace its next session), host-again.ttrace
   // the host that hosts again.
