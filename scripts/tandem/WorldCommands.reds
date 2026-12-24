@@ -226,7 +226,7 @@ public abstract class TandemWorldCommands {
       if IsDefined(system.m_traffic) {
         system.m_traffic.LanesReport();
       }
-    } else if Equals(command, "npc parity") || Equals(command, "npc list") || Equals(command, "npc placed") || StrBeginsWith(command, "npc sense ") || StrBeginsWith(command, "npc seats ") || StrBeginsWith(command, "npc hide ") {
+    } else if Equals(command, "npc parity") || Equals(command, "npc list") || Equals(command, "npc placed") || StrBeginsWith(command, "npc sense ") || StrBeginsWith(command, "npc seats ") || StrBeginsWith(command, "npc hide ") || Equals(command, "npc riders") {
       // (test) "npc parity": how far each NPC we run is in detecting each V
       // (ours against the puppets'); "npc sense player|npc": the puppets'
       // visible object as a player's, or as the NPC body's (the default);
