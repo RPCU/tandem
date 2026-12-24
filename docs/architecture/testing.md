@@ -345,7 +345,10 @@ of `fixtures.txt`, `placed.txt`, a scenario's or a shot's own coordinates,
 or a shot's `offset NAME AHEAD RIGHT`, that has no ground in
 `tools/spots-ground.tsv`. A new spot: `task re:ground -- spots` reads the
 missing ones from the archives (research `re.md` §13.470) and rewrites the
-table; `task re:ground -- at X Y Z` answers for one. `offset`, and `x + 40`
+table; `task re:ground -- at X Y Z` answers for one, `-- sight X Y Z X Y Z`
+for two bodies seeing each other at eye height: "blocked" is sure, "clear"
+is not (record-drain's information stand reads clear, an entity or off the
+line; which way an NPC faces is not asked). `offset`, and `x + 40`
 at a fixture's height, assume level ground: 40 m behind
 `kabuki-east-road` there is none. On purpose in the air: `# no ground:
 <why>` on the line or above it; ground our reader misses where a log shows V
