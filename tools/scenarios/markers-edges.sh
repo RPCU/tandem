@@ -45,6 +45,14 @@ look top 0 10 -14
 held top
 look bottom 0 10 18
 held bottom
+# Our own ping (20 s) held at the right edge: its distance under its icon, not
+# nothing (looked at in the still: no line says what a ping's label holds).
+look ping 6 20 -1
+mark
+cmd comms ping
+expect 'comms: showing ping [0-9]+ of ' 5
+look ping-right -30 4 1
+shot markers-edges-ping
 look open-again 0 25 1
 mark
 cmd markers distance
