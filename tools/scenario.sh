@@ -244,19 +244,57 @@ peers_running() {
 # evidence, the copy catches up with the game machine's line count
 # (mirror_sync). Its stream gone or behind: read on the game machine, as
 # before.
-declare -A mirror_pid=() mirror_base=() mirror_out=()
+# The game's log rotates at 10 MB: PATH is a new, short file then, what it
+# held PATH's .1.log. A place in the log is its line's number over all these
+# files, from the one PATH was when first looked at (log_origin, its inode):
+# the stream, the reads without it and every mark count so. Counted in the
+# new file alone, a mark set after a rotation pointed at old lines of the
+# stream's copy, and one of those answered the next check.
+declare -A mirror_pid=() mirror_base=() mirror_out=() log_origin=()
 mirror_dir=$cache/mirror
-# mirror PATH FROM: PATH (on the game machine) streamed from its line FROM+1.
+# For the remote shell: log_files PATH INODE names those files, oldest first;
+# log_span: INODE, their lines, the lines before the newest one.
+# shellcheck disable=SC2016 # (expanded there)
+log_fn='log_files() { find "$(dirname "$1")" -maxdepth 1 \( -name "$(basename "$1")" -o -name "$(basename "$1" .log).[0-9]*.log" \) -printf "%T@ %i %p\n" | sort -n | sed "s/^[^ ]* //" | sed -n "/^$2 /,\$p" | sed "s/^[^ ]* //"; }; log_span() { local o t=0 b=0 n f; o=${2:-$(stat -c %i "$1")}; log_files "$1" "$o" | { while IFS= read -r f; do n=$(wc -l <"$f"); b=$t; t=$((t + n)); done; echo "$o $t $b"; }; }; '
+# log_look PATH: $log_lines and $log_before as they are now.
+log_lines=0 log_before=0
+log_look() {
+  local origin
+  read -r origin log_lines log_before < <(remote "$log_fn log_span '$1' '${log_origin[$1]:-}'") || return 1
+  [ -n "${log_before:-}" ] || return 1
+  log_origin[$1]=$origin
+}
+# log_rest PATH FROM: its lines after line FROM, read on the game machine.
+log_rest() {
+  if [ -n "${log_origin[$1]:-}" ]; then
+    remote "$log_fn log_files '$1' '${log_origin[$1]}' | tr '\n' '\0' | xargs -0 cat | tail -n +$(($2 + 1))"
+  else
+    remote "tail -n +$(($2 + 1)) '$1'"
+  fi
+}
+# mirror PATH FROM: PATH (on the game machine) streamed from its line FROM+1
+# (from the newest file's first, when FROM is in an older one).
 mirror() {
   local path=$1 from=$2 pid=${mirror_pid[$1]:-}
   if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && [ "${mirror_base[$path]}" -le "$from" ]; then return 0; fi
   [ -z "$pid" ] || kill "$pid" 2>/dev/null || true
   [ -z "${mirror_out[$path]:-}" ] || rm -f "${mirror_out[$path]}"
+  log_look "$path" || return 0
+  ((from >= log_before)) || from=$log_before
   mkdir -p "$mirror_dir"
   mirror_out[$path]=$mirror_dir/$(printf '%s' "$path" | md5sum | cut -c1-12)-$from-$$.log
   # (A scenario is stopped at 900 s: the stream ends by then on its own too.)
-  remote_exec "exec timeout ${MIRROR_MAX:-1200} tail -s 0.1 -n +$((from + 1)) -F '$path' 2>/dev/null" </dev/null >"${mirror_out[$path]}" 2>/dev/null &
+  remote_exec "exec timeout ${MIRROR_MAX:-1200} tail -s 0.1 -n +$((from - log_before + 1)) -F '$path' 2>/dev/null" </dev/null >"${mirror_out[$path]}" 2>/dev/null &
   mirror_pid[$path]=$! mirror_base[$path]=$from
+}
+# log_at PATH: $log_lines, all there are so far.
+log_at() {
+  if mirror_alive "$1"; then mirror_sync "$1"; fi
+  if mirror_alive "$1"; then
+    log_lines=$((mirror_base[$1] + $(wc -l <"${mirror_out[$1]}")))
+  else
+    log_look "$1" || fail "the game's log cannot be read: $1"
+  fi
 }
 mirror_alive() { [ -n "${mirror_pid[$1]:-}" ] && kill -0 "${mirror_pid[$1]}" 2>/dev/null; }
 # mirrored PATH FROM: its complete lines after line FROM; status 1 (nothing
@@ -272,11 +310,11 @@ mirrored() {
 # mirror_sync PATH: the copy holds every line the game machine has (3 s at
 # most; else its stream is dropped and reads go to the game machine).
 mirror_sync() {
-  local path=$1 want i
+  local path=$1 i
   mirror_alive "$path" || return 0
-  want=$(remote "wc -l < '$path'") || return 0
+  log_look "$path" || return 0
   for i in $(seq 1 30); do
-    (($(wc -l <"${mirror_out[$path]}") + mirror_base[$path] >= want)) && return 0
+    (($(wc -l <"${mirror_out[$path]}") + mirror_base[$path] >= log_lines)) && return 0
     sleep 0.1
   done
   echo "  harness: the log's stream of $path is behind: read on the game machine"
@@ -296,14 +334,16 @@ nap() { if mirror_alive "$1"; then sleep 0.1; else sleep 0.5; fi; }
 # The game log's lines since the mark (its file and line count at the start).
 mark_file='' mark_line=0 referee_from=0 peer_mark=0
 mark() {
-  read -r mark_file mark_line < <(remote "cd '$dir'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1); echo \"\$f \$(wc -l < \"\$f\")\"")
+  mark_file=$(remote "cd '$dir'; ls -t red4ext/logs/tandem-*.log | head -1")
+  log_at "$dir/$mark_file"
+  mark_line=$log_lines
   peer_mark=$(wc -l <"$peer_log" 2>/dev/null || echo 0)
   mirror "$dir/$mark_file" "$mark_line"
 }
 # (Not the test reset's own lines: "test reset: ready (on foot, …)" would
 # answer a scenario's 'on foot'.)
 since() {
-  { mirrored "$dir/$mark_file" "$mark_line" || remote "cd '$dir'; tail -n +$((mark_line + 1)) '$mark_file'"; } |
+  { mirrored "$dir/$mark_file" "$mark_line" || log_rest "$dir/$mark_file" "$mark_line"; } |
     { grep -av '] \[script\] test reset: ' || true; }
 }
 # run_lines [partner]: the game's whole log since it started, its rotated
@@ -457,7 +497,8 @@ ensure() {
       fi
       sleep 1
     done
-    boot_line=$(remote "cd '$dir'; wc -l < '$mark_file'")
+    log_at "$dir/$mark_file"
+    boot_line=$log_lines
   fi
   # At the scenario's first ensure, the game running its build: alone.
   [ -n "$alone_checked" ] || {
@@ -801,7 +842,7 @@ past_loading() {
   # marked away and levels-host failed, 2026-12-06).
   local back_at
   back_at=$({ mirrored "$dir/$mark_file" "$mark_line" ||
-    remote "cd '$dir'; tail -n +$((mark_line + 1)) '$mark_file'"; } |
+    log_rest "$dir/$mark_file" "$mark_line"; } |
     grep -anE 'watchdog: game thread back' | tail -1 | cut -d: -f1 || true)
   if [ -n "$back_at" ]; then
     mark_line=$((mark_line + back_at))
@@ -1730,7 +1771,7 @@ probe_since() {
     since
     return
   fi
-  { mirrored "$dir/$probe_file" "$probe_line" || remote "cd '$dir'; tail -n +$((probe_line + 1)) '$probe_file'"; } 2>/dev/null || true
+  { mirrored "$dir/$probe_file" "$probe_line" || log_rest "$dir/$probe_file" "$probe_line"; } 2>/dev/null || true
   # A new log since (the game started again): all of the current one too.
   [ "$mark_file" = "$probe_file" ] || since
 }
@@ -1817,11 +1858,13 @@ if [ -n "$partner" ]; then
 fi
 pgame() { GAME_DIR=$pdir TANDEM_INSTANCE=$partner TANDEM_GAME_PORT=$pport TANDEM_PEER_OF=$partner $game "$@"; }
 pmark() {
-  read -r pmark_file pmark_line < <(remote "cd '$pdir'; f=\$(ls -t red4ext/logs/tandem-*.log | head -1); echo \"\$f \$(wc -l < \"\$f\")\"")
+  pmark_file=$(remote "cd '$pdir'; ls -t red4ext/logs/tandem-*.log | head -1")
+  log_at "$pdir/$pmark_file"
+  pmark_line=$log_lines
   mirror "$pdir/$pmark_file" "$pmark_line"
 }
 psince() {
-  { mirrored "$pdir/$pmark_file" "$pmark_line" || remote "cd '$pdir'; tail -n +$((pmark_line + 1)) '$pmark_file'"; } |
+  { mirrored "$pdir/$pmark_file" "$pmark_line" || log_rest "$pdir/$pmark_file" "$pmark_line"; } |
     { grep -av '] \[script\] test reset: ' || true; }
 }
 psynced() { mirror_sync "$pdir/$pmark_file"; }
@@ -1880,7 +1923,7 @@ partner_early() {
   (
     trap - EXIT
     # (Streams of its own: ours are the scenario's to stop.)
-    mirror_pid=() mirror_base=() mirror_out=() mirror_dir=$cache/mirror-early
+    mirror_pid=() mirror_base=() mirror_out=() log_origin=() mirror_dir=$cache/mirror-early
     trap mirrors_stop EXIT
     fail() {
       echo "not done: $1"

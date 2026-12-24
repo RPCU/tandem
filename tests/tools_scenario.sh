@@ -42,6 +42,9 @@ game() { # NAME: a game's side: its commands taken, their lines said
     'test query world sim') line "[script] test query: world sim = $(date +%s.%N | cut -c6-13)" ;;
     'test query players') line "[script] test query: players = $players" ;;
     'test query position') line "[script] test query: position = $at" ;;
+    'test say '*) line "${text#test say }" ;;
+    # (As the game's logger at 10 MB.)
+    'test rotate') mv "$log" "${log%.log}.1.log" && line rotated ;;
     degraded) line 'degraded: registry: 0 states, 0 fallbacks' && line 'degraded: registry end' ;;
     teleport*)
       read -r x y z _ <<<"${text#teleport }"
@@ -140,6 +143,42 @@ partner_join
 staged
 pause 1
 S
+# The log rotates in mid-run: old lines answer nothing after a new mark, new
+# ones are found, an earlier mark still holds; the same once the stream is
+# gone and each read goes to the game machine.
+sc rotated - <<'S'
+ensure host
+mark
+old_file=$mark_file old_line=$mark_line
+cmd test say an old word
+expect 'an old word' 5
+cmd test rotate
+mark
+not_old() { ! await 'an old word' 1 >/dev/null || fail 'an old line answered'; }
+not_old
+cmd test say a new word
+expect 'a new word' 5
+expect_from "$old_file" "$old_line" 'an old word' 5
+kill "${mirror_pid[$dir/$mark_file]}"
+sleep 0.3
+not_old
+expect 'a new word' 2
+expect_from "$old_file" "$old_line" 'an old word' 5
+mark
+! await 'a new word' 1 >/dev/null || fail 'a line before the mark answered'
+cmd test say a last word
+expect 'a last word' 5
+expect_from "$old_file" "$old_line" 'a new word' 5
+S
+sc rotated-reject - <<'S'
+ensure host
+cmd test rotate
+mark
+cmd test say a bad word
+kill "${mirror_pid[$dir/$mark_file]}"
+sleep 0.3
+reject 'a bad word'
+S
 check() { # NAME WANT-REGEX... : the run's output has each
   local name=$1 want got
   shift
@@ -171,10 +210,12 @@ echo 0 >"$box/a.falls"
 check test-fails '^  FAILED \('
 check before-staged '^  STAGING FAILED \('
 check not-there 'FAIL: staging: ours V does not stand at 10 20 30: 40.0 m off' '^  STAGING FAILED \('
+check rotated 'ok: a last word' '^  PASS \('
+check rotated-reject 'FAIL: unexpected: .*a bad word' '^  FAILED \('
 check pair 'partner \(while ours reset\): .*test reset: ready' '^  PASS \('
 # The partner not readied (it takes nothing early): all of it again, as before.
 TANDEM_PARTNER_EARLY=0 check pair '^  partner: .*test reset: ready' '^  PASS \('
-[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL2 PASS5 STAGING4 ' ] || {
+[ "$(cut -f4 "$HOME/.cache/tandem/run-times.tsv" | sort | uniq -c | awk '{ print $2 $1 }' | tr '\n' ' ')" = 'FAIL3 PASS6 STAGING4 ' ] || {
   echo "tools_scenario: run-times.tsv:"
   cat "$HOME/.cache/tandem/run-times.tsv"
   exit 1

@@ -446,7 +446,10 @@ regression`): every scenario marked `# regression` (passed in game,
   `psynced`, 3 s at most) before a check that a line did not come
   (`reject`, `at_most`, the end's checks), before a count a later read
   compares with (`query`'s earlier answers) and before the evidence; a
-  stream gone or behind falls back to the remote read. The game takes a
+  stream gone or behind falls back to the remote read. A place in the log is
+  its line's number over all its files (`log_look`): the log rotates at
+  10 MB, the stream goes on, and a mark counted in the new file pointed at
+  the copy's old lines, which answered the next check. The game takes a
   command every frame (`System.reds` `HandleCommand`; was twice a second)
   and `tools/game.sh cmd` sees it taken within 0.05 s (was 0.25 s).
   **Not yet run in game** (2026-11-29). A check on a log is
