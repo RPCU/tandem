@@ -732,6 +732,10 @@ public class TandemCoopMenu {
   // changed), and the next page's.
   public let cursor: Int32;
   public let nextCursor: Int32;
+  // A step by a key: the cursor is put on its row whatever moves it (Snaps),
+  // and once more on the next frame, the new rows laid out (Settle).
+  public let snap: Bool;
+  public let settling: Bool;
   // In a session when the page was built (when a setting takes effect).
   public let sessionNow: Bool;
   // The description of the row under the cursor (the Settings page): its
@@ -1275,10 +1279,11 @@ public class TandemCoopMenu {
       TandemSettings.Set(key, next);
     }
     this.nextCursor = this.RowOf(key);
+    this.snap = true;
   }
 
-  // The setting key of the row under the mouse, else of the selected one.
-  private func Pointed(list: wref<ListController>) -> String {
+  // The row drawn lit, the one the cursor is over (-1: none).
+  private func Hovered(list: wref<ListController>) -> Int32 {
     let i = 0;
     while i < list.Size() {
       let widget = list.GetItemAt(i);
@@ -1287,10 +1292,18 @@ public class TandemCoopMenu {
         row = widget.GetController() as ListItemController;
       }
       if IsDefined(row) && Equals(row.GetState(), inkEButtonState.Hover) {
-        let data = row.GetData() as TandemMenuItem;
-        return IsDefined(data) ? data.target : "";
+        return i;
       }
       i += 1;
+    }
+    return -1;
+  }
+
+  // The setting key of the row under the cursor, else of the selected one.
+  private func Pointed(list: wref<ListController>) -> String {
+    let hovered = this.Hovered(list);
+    if hovered >= 0 {
+      return hovered < ArraySize(this.items) ? this.items[hovered].target : "";
     }
     let selected = list.HasValidSelection() ? list.GetSelectedIndex() : -1;
     return selected >= 0 && selected < ArraySize(this.items) ? this.items[selected].target : "";
@@ -1308,7 +1321,7 @@ public class TandemCoopMenu {
   // tests read the screen, not only our items): each row as its list item
   // draws it against the row we built ("as built", or each one that
   // differs), then each status line drawn, against the text we set.
-  public func LogShown(list: wref<ListController>) -> Void {
+  public func LogShown(list: wref<ListController>, byKeys: Bool) -> Void {
     let which = this.inGame ? "pause" : "main";
     let page = TandemCoopMenu.PageName(this.page);
     let size = IsDefined(list) ? list.Size() : 0;
@@ -1336,6 +1349,8 @@ public class TandemCoopMenu {
     if differ == 0 {
       TandemNative.Log(s"coop: \(which) menu shows page \(page) as built: \(size) rows");
     }
+    let lit = IsDefined(list) ? this.Hovered(list) : -1;
+    TandemNative.Log(s"coop: \(which) menu cursor: \(lit >= 0 && lit < built ? this.items[lit].label : "on no row")\(byKeys ? " (keys)" : "")");
     if IsDefined(this.codeText) && this.codeText.IsVisible() {
       TandemNative.Log(s"coop: \(which) menu code: \(this.codeText.GetText())");
     }
@@ -1520,6 +1535,24 @@ public class TandemCoopMenu {
     this.nextPage = page;
     this.nextCursor = cursor;
     this.switching = true;
+    return this.Later(owner);
+  }
+
+  // The page is shown: whether the cursor moved by keys is put on its row
+  // again next frame (OnTandemDeferred, with nothing to switch).
+  public func Settle(owner: ref<IScriptable>, byKeys: Bool) -> Void {
+    this.settling = (this.snap || byKeys) && NotEquals(this.page, TandemCoopPage.Root) && this.Later(owner);
+    this.snap = this.snap && this.settling;
+  }
+
+  // The second time: false, nothing to put again.
+  public func TakeSettle() -> Bool {
+    let settle = this.settling;
+    this.settling = false;
+    return settle;
+  }
+
+  private func Later(owner: ref<IScriptable>) -> Bool {
     if !IsDefined(this.later) {
       return false;
     }
@@ -1774,11 +1807,13 @@ private func PopulateMenuItemList() -> Void {
 }
 
 // The cursor on the page's row (the first, or the one just changed).
+// Moved by keys or a pad, it is snapped there, as the game's own menus do on
+// an arrow: unforced, it stays where it was (settings-page, 2026-12-24: Back).
 @addMethod(SingleplayerMenuGameController)
 private func TandemCursor() -> Void {
   let row = this.m_tandem.Cursor();
   this.m_menuListController.SetSelectedIndex(row);
-  this.SetCursorOverWidget(inkCompoundRef.GetWidgetByIndex(this.m_menuList, row));
+  this.SetCursorOverWidget(inkCompoundRef.GetWidgetByIndex(this.m_menuList, row), 0.0, this.m_tandem.snap || this.IsUsingDPadCursor());
 }
 
 @wrapMethod(SingleplayerMenuGameController)
@@ -1961,6 +1996,10 @@ protected cb func OnTandemDeferred(proxy: ref<inkAnimProxy>) -> Bool {
   this.m_tandemStep = 0;
   if this.m_tandem.TakeSwitch() {
     this.TandemShowPage();
+    this.m_tandem.Settle(this, this.IsUsingDPadCursor());
+  } else if this.m_tandem.TakeSettle() {
+    this.TandemCursor();
+    this.m_tandem.snap = false;
   }
   // No game had the code: its popup again, over the Join list just shown.
   if this.m_tandem.askAgain {
@@ -2421,7 +2460,7 @@ private func TandemCommand(command: String) -> Void {
     arg = StrAfterFirst(command, s"\(verb) ");
   }
   if Equals(verb, "menu") && Equals(arg, "shown") {
-    this.m_tandem.LogShown(this.m_menuListController);
+    this.m_tandem.LogShown(this.m_menuListController, this.IsUsingDPadCursor());
   } else if Equals(verb, "menu") {
     this.TandemGo(TandemCoopMenu.PageOf(arg));
   } else if Equals(verb, "pick") {
@@ -2564,7 +2603,7 @@ protected cb func OnGlobalRelease(e: ref<inkPointerEvent>) -> Bool {
 private func TandemCursor() -> Void {
   let row = this.m_tandem.Cursor();
   this.m_menuListController.SetSelectedIndex(row);
-  this.SetCursorOverWidget(inkCompoundRef.GetWidgetByIndex(this.m_menuList, row));
+  this.SetCursorOverWidget(inkCompoundRef.GetWidgetByIndex(this.m_menuList, row), 0.0, this.m_tandem.snap || this.IsUsingDPadCursor());
 }
 
 // The co-op menu's "set aside" popup's token (TandemActivate).
@@ -2830,6 +2869,10 @@ protected cb func OnTandemDeferred(proxy: ref<inkAnimProxy>) -> Bool {
   this.m_tandemStep = 0;
   if this.m_tandem.TakeSwitch() {
     this.TandemShowPage();
+    this.m_tandem.Settle(this, this.IsUsingDPadCursor());
+  } else if this.m_tandem.TakeSettle() {
+    this.TandemCursor();
+    this.m_tandem.snap = false;
   }
   return true;
 }
@@ -3227,7 +3270,7 @@ private func TandemCommand(command: String) -> Void {
     arg = StrAfterFirst(command, s"\(verb) ");
   }
   if Equals(verb, "menu") && Equals(arg, "shown") {
-    this.m_tandem.LogShown(this.m_menuListController);
+    this.m_tandem.LogShown(this.m_menuListController, this.IsUsingDPadCursor());
   } else if Equals(verb, "menu") {
     this.TandemGo(TandemCoopMenu.PageOf(arg));
   } else {

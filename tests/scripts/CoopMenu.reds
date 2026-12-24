@@ -859,6 +859,7 @@ public class TandemVmTestCoopSettings {
     TandemVmEqualInt(TandemVmGetInt("settingsWritten"), 1, "that row's setting, once");
     TandemVmAssert(NotEquals(TandemSettings.Value("level_gap"), "8"), "stepped");
     TandemVmAssert(Equals(menu.items[menu.nextCursor].target, "level_gap"), "the cursor back on it");
+    TandemVmAssert(menu.snap, "wherever the arrow took it");
     menu.TakeStep(0, "level_gap");
     menu.TakeStep(1, "");
     TandemVmEqualInt(TandemVmGetInt("settingsWritten"), 1, "no step, or no row: nothing");
