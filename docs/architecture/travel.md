@@ -89,9 +89,13 @@ workspot`). Teleported from the seat, V landed still in its workspot
   travel locks, or a story gate between the two (`StoryWorld.reds`), keep
   the offer as before. The rule: `travel::GoesAlong`. While the host loads, its
   game does not know its side of a gate yet: with one our story keeps closed
-  and the host's does not, the guest waits for its screen's end (`HeldAlong`).
-  Taken on while the guest is on its way: the guest's last metres go to the
-  second place. Not yet run in game (by hand: the mock player sends
+  and the host's does not, the guest waits for its screen's end (`HeldAlong`;
+  still loading after 60 s: offered, not followed). Taken on meanwhile: the
+  guest goes to the second place, asked nothing; with such a gate perhaps
+  between while it is already on its way, it ends the first way and is offered
+  the second there. Our line (`Travel-Along`) comes 1.5 s after the last
+  loading screen. The host gone meanwhile: all of it forgotten, our V home by
+  the leave's own rules (`StoryWorld.reds` `Leave`). Not yet run in game (by hand: the mock player sends
   no reason 3).
 
 - **The arrival** (`Travel.reds` `ArriveBeside`, 2026-11-21, not yet run
