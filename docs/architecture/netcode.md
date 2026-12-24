@@ -392,6 +392,12 @@ write` follows `net pass` when a line was written.
   6 % lost in bursts, 2 joins in 247 were told "could not reach the host"
   (sim-fuzz seed 503240, a game of another release never refused in
   words). And what a closing connection still owes (a `Refused`, a `Bye`).
+- **The first three tries go by the round trip** (`CapResends`): each
+  waits for ENet's measured round trip and four times its spread (at least
+  100 ms), then the wait doubles up to that cap, so a host that stands still
+  or a line that got slow at once is not flooded
+  (`reliability_test.cpp`). A word lost on a 40 ms line used to go again
+  after half a second, and everything reliable behind it waited.
 
 ## In game (not run here)
 

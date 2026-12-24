@@ -184,11 +184,13 @@ struct Session::Impl {
   // was there (sim-fuzz seed 503240, a game of another release never told
   // its refusal; 2 joins in 247 over 60 ms, 6 % lost in bursts). And what a
   // closing connection still owes (DISCONNECT_LATER: a Refused, a Bye).
-  // Within it a try waits for as long as an answer takes by ENet's own
-  // measure (the round trip and four times its spread), each time, never
-  // doubled: a word lost on a 40 ms line went again after half a second, and
-  // everything reliable behind it waited (a join at 15 % loss took over a
-  // second one time in five).
+  // Within it the first tries wait for as long as an answer takes by ENet's
+  // own measure (the round trip and four times its spread): a word lost on a
+  // 40 ms line went again after half a second, and everything reliable behind
+  // it waited (half the joins at 15 % loss took over a second). From
+  // kQuickTries on the wait doubles, up to the cap: a peer that stands still,
+  // or a line that got slow at once, is not flooded.
+  static constexpr enet_uint16 kQuickTries = 3;
   void CapResends() const {
     const auto cap = std::clamp<enet_uint32>(timeoutMs / 10, 100, 500);
     for (std::size_t i = 0; i < host->peerCount; ++i) {
@@ -204,7 +206,10 @@ struct Session::Impl {
       for (auto it = enet_list_begin(&peer->sentReliableCommands);
            it != enet_list_end(&peer->sentReliableCommands); it = enet_list_next(it)) {
         auto *command = reinterpret_cast<ENetOutgoingCommand *>(it);
-        command->roundTripTimeout = (std::min)(command->roundTripTimeout, wait);
+        const auto doubled = command->sendAttempts > kQuickTries
+                                 ? (std::min)(command->sendAttempts - kQuickTries, 5)
+                                 : 0;
+        command->roundTripTimeout = (std::min)({command->roundTripTimeout, wait << doubled, cap});
       }
       const auto *first =
           reinterpret_cast<ENetOutgoingCommand *>(enet_list_begin(&peer->sentReliableCommands));
