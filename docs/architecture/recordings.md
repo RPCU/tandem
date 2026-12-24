@@ -383,4 +383,4 @@ scenario that measures the game itself switches it off on both games
   names and mods: not for git as they are.
 - **Stops**: `tools/run-stops.py FILE.tframes PLAYER` says of each time a
   partner's V stopped on foot how far past the place its stream and its body
-  went (`movement-stops`; any run with a V that stops).
+  went: right for a V that goes straight from stop to stop (`movement-stops`).
