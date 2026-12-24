@@ -14,13 +14,14 @@ slowed='' screens=0
 # closed by CLOSE (its line DOWN). A slowed world is noted in $slowed, not
 # failed yet: the screens after it are measured too.
 screened() {
-  local who=$1 name=$2 up=$3 down=$4 open=$5 close=$6 say=pcmd says=expect_partner here there
-  if [ "$who" = ours ]; then say=cmd says=expect; fi
+  local who=$1 name=$2 up=$3 down=$4 open=$5 close=$6 say=pcmd says=expect_partner waits=pawait here there
+  if [ "$who" = ours ]; then say=cmd says=expect waits=await; fi
   mark
   pmark
   # shellcheck disable=SC2086 # (the words, split)
   $say $open
-  $says "$up" 15
+  # (Up as the game's own screen says it, not as we ask: none, no verdict.)
+  $waits "$up" 15 >/dev/null || happened 0 "of $who's $name: no screen came"
   screens=$((screens + 1))
   pause 3 # settle: what the screen sets late, set (time-based)
   cmd time speed
@@ -43,8 +44,8 @@ screened() {
 screened partner map 'activities: in hub_menu' 'activities: out of ' 'time screen map' 'time screen close'
 screened partner shard 'activities: in shard' 'activities: out of shard' 'time screen shard' 'time screen close'
 screened ours shard 'activities: in shard' 'activities: out of shard' 'time screen shard' 'time screen close'
-screened partner phone 'phone: opening the contacts list \(phone enabled true' 'phone: closing the contacts list' 'phone open' 'phone close'
-screened ours phone 'phone: opening the contacts list \(phone enabled true' 'phone: closing the contacts list' 'phone open' 'phone close'
+screened partner phone 'phone: the contacts list shows [0-9]+ player\(s\) first' 'phone: closing the contacts list' 'phone open' 'phone close'
+screened ours phone 'phone: the contacts list shows [0-9]+ player\(s\) first' 'phone: closing the contacts list' 'phone open' 'phone close'
 cmd god off
 pcmd god off
 happened "$screens" 'real screens opened while both worlds were measured'
