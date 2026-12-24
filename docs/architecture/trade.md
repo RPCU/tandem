@@ -162,7 +162,9 @@ asker                    host (Table)                    asked
      failed one, a lost link, then a death, `trade_keeper_test.cpp`) is
      `Applied` said (`Identity::settlesTrades`:
      the game answers, not the endpoint).
-  3. The host keeps a commit not answered by a guest that left (its table's
+  3. The host says a commit each second until it is answered, for a minute
+     (`kCommitGiveUpUs`), then no more: both may trade again, it is still
+     kept. It keeps a commit not answered by a guest that left (its table's
      `Drop`, by the name it asked for, 32 at most, until its session ends)
      and says it again once that name is back (`Table::Back`), if its
      `Hello` says it settles (`kHelloSettles`; 0.4.0's never does). Once the

@@ -604,15 +604,35 @@ TEST_CASE("a player gone at each step: closed for the other, or applied if it wa
     CHECK(room.ClosedWith(2) == TradeReason::Down);
     CHECK(room.table.Count() == 0);
   }
-  SUBCASE("a commit nobody ever answers is given up") {
+  SUBCASE("a commit nobody ever answers is told no more, kept while they are here") {
     room.Open();
     room.Offer(1, {Item(0xA)});
     room.lose = [](auto, auto to, const auto &) { return to != 0; };
     room.Confirm(1);
     room.Confirm(2);
     CHECK(room.table.Count() == 1);
+    CHECK(room.table.Busy(1));
     room.Pass(trade::kCommitGiveUpUs);
-    CHECK(room.table.Count() == 0);
+    // Not forgotten: a game that settles is told once more if it leaves and
+    // comes back (trade_keeper_test.cpp). Both may trade again meanwhile.
+    CHECK(room.table.Count() == 1);
+    CHECK_FALSE(room.table.Busy(1));
+    CHECK_FALSE(room.table.Busy(2));
+    room.lose = nullptr;
+    room.Pass(trade::kResendUs);
+    CHECK(room.applied[1] == 0); // told no more
+    SUBCASE("its answer still counts") {
+      const auto id = room.S(1).Id();
+      room.ToHost(1, {proto::Trade{.id = id, .verb = TradeVerb::Applied}});
+      room.ToHost(2, {proto::Trade{.id = id, .verb = TradeVerb::Applied}});
+      CHECK(room.table.Count() == 0);
+    }
+    SUBCASE("gone, neither to be known again: forgotten") {
+      room.Gone(1);
+      CHECK(room.table.Count() == 1);
+      room.Gone(2);
+      CHECK(room.table.Count() == 0);
+    }
   }
 }
 
