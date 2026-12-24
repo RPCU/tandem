@@ -1486,10 +1486,10 @@ index 0000000..6aac5f3
 +    Ok(())
 +}
 diff --git a/shell/src/main.rs b/shell/src/main.rs
-index 7d0abb3..6106f4d 100644
+index 7d0abb3..486231a 100644
 --- a/shell/src/main.rs
 +++ b/shell/src/main.rs
-@@ -1,156 +1,390 @@
+@@ -1,156 +1,400 @@
 +// tandem spike: a headless test runner over a compiled final.redscripts bundle.
 +//
 +// Usage: redscript-sh BUNDLE TESTS_DIR [PREFIX...]
@@ -1661,6 +1661,17 @@ index 7d0abb3..6106f4d 100644
 +    let rules = std::env::var_os("VM_RULES").is_some();
 +    let report = std::env::var_os("VM_REPORT").is_some();
 +    let limit = std::env::var("VM_TEST_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(300u32);
++    // One machine for all, made once: each test's process (apart) starts with
++    // a copy of it nobody has touched. (Where no process could be made, the
++    // first takes it and the next makes its own.)
++    let errors = Rc::new(RefCell::new(Vec::<String>::new()));
++    let make = || {
++        let mut vm = VM::new(&pool);
++        native::register_natives(&mut vm, |str| println!("    log: {str}"));
++        stubs::register(&mut vm, errors.clone());
++        vm
++    };
++    let ready = RefCell::new(Some(make()));
 +    for (class, name, idx) in &tests {
 +        let short = name.split(';').next().unwrap_or(name);
 +        let label = format!("{class}.{short}");
@@ -1671,13 +1682,12 @@ index 7d0abb3..6106f4d 100644
 +            continue;
 +        }
 +        let run = || -> bool {
-+            let errors = Rc::new(RefCell::new(Vec::<String>::new()));
++            errors.borrow_mut().clear();
 +            let t = Instant::now();
 +            let told = Rc::new(RefCell::new(String::new()));
 +            let result = panic::catch_unwind(AssertUnwindSafe(|| {
-+                let mut vm = VM::new(&pool);
-+                native::register_natives(&mut vm, |str| println!("    log: {str}"));
-+                stubs::register(&mut vm, errors.clone());
++                let taken = ready.borrow_mut().take();
++                let mut vm = taken.unwrap_or_else(&make);
 +                if real || rules {
 +                    vm.set_plugin(plugin.clone());
                  }
@@ -1998,10 +2008,10 @@ index 7d0abb3..6106f4d 100644
  }
 diff --git a/shell/src/stubs.rs b/shell/src/stubs.rs
 new file mode 100644
-index 0000000..ea9319f
+index 0000000..14d993a
 --- /dev/null
 +++ b/shell/src/stubs.rs
-@@ -0,0 +1,214 @@
+@@ -0,0 +1,216 @@
 +// Natives the tests and tandem's code need, stubbed in Rust.
 +use std::cell::RefCell;
 +use std::collections::HashMap;
@@ -2125,6 +2135,8 @@ index 0000000..ea9319f
 +                .and_then(|i| i.borrow().native("id"))
 +                .map_or(0, |id| x.id_hash(&id));
 +            st.world_mut(mc).remove(hash);
++            // (In a living world its weak references are nothing now.)
++            redscript_vm::live::expire(&obj, mc);
 +            None
 +        }),
 +    );
@@ -2774,10 +2786,10 @@ index 0000000..9c870c7
 +}
 diff --git a/vm/src/cost.rs b/vm/src/cost.rs
 new file mode 100644
-index 0000000..0b9d36f
+index 0000000..77c1a30
 --- /dev/null
 +++ b/vm/src/cost.rs
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,133 @@
 +// What a tick costs in the script VM, counted (docs/architecture/
 +// script-bench.md, "The cost of a tick"): instructions run, array elements
 +// copied (`for x in this.m_list` copies the list) and scanned (ArrayContains,
@@ -2832,6 +2844,8 @@ index 0000000..0b9d36f
 +    pub sections: BTreeMap<i32, Work>,
 +    pub functions: HashMap<u32, Work>,
 +    pub natives: HashMap<u32, u64>,
++    /// Who called whom, in which section: scripts and engine calls alike.
++    pub callers: HashMap<(i32, u32, u32), u64>,
 +    /// The script function each `now` belongs to, innermost last.
 +    pub stack: Vec<u32>,
 +    /// Each function met: its name, and whether it is a test's own.
@@ -2854,6 +2868,12 @@ index 0000000..0b9d36f
 +        self.sections.entry(self.section).or_default().add(&now);
 +        let function = self.stack.last().copied().unwrap_or(u32::MAX);
 +        self.functions.entry(function).or_default().add(&now);
++    }
++
++    /// The innermost function calls `callee`.
++    pub fn called(&mut self, callee: u32) {
++        let caller = self.stack.last().copied().unwrap_or(u32::MAX);
++        *self.callers.entry((self.section, caller, callee)).or_default() += 1;
 +    }
 +
 +    pub fn mark(&mut self, section: i32) {
@@ -2890,6 +2910,14 @@ index 0000000..0b9d36f
 +        for (name, n) in natives {
 +            out += &format!("n\t{name}\t{n}\n");
 +        }
++        let mut callers: BTreeMap<(i32, &str, &str), u64> = BTreeMap::new();
++        for ((section, from, to), n) in &self.callers {
++            *callers.entry((*section, name_of(*from), name_of(*to))).or_default() += n;
++        }
++        for ((section, from, to), n) in callers {
++            out += &format!("c\t{section}\t{from}\t{to}\t{n}\n");
++        }
++        self.callers.clear();
 +        self.functions.clear();
 +        self.natives.clear();
 +        out
@@ -3299,7 +3327,7 @@ index a0ff5dd..c91d54d 100644
  macro_rules! args {
      ( $( $exprs:expr ),* ) => {
 diff --git a/vm/src/lib.rs b/vm/src/lib.rs
-index de290ec..171a074 100644
+index de290ec..b9359c6 100644
 --- a/vm/src/lib.rs
 +++ b/vm/src/lib.rs
 @@ -1,6 +1,5 @@
@@ -3309,7 +3337,7 @@ index de290ec..171a074 100644
  
  use error::{RuntimeError, RuntimeResult};
  use gc_arena::lock::{GcRefLock, RefLock};
-@@ -16,16 +15,54 @@ use value::Value;
+@@ -16,16 +15,56 @@ use value::Value;
  use crate::value::{Instance, Obj, StringType};
  
  mod array;
@@ -3340,6 +3368,8 @@ index de290ec..171a074 100644
 +    // The last value was a plain Null's: written into a wref's slot it frees
 +    // the slot's old object as a strong reference (research re.md §13.406).
 +    strong_null: bool,
++    // The last call or field read was on nothing (a value, no reference).
++    skipped: bool,
 +    trace: bool,
 +    depth: usize,
 +    // The script functions running, innermost last.
@@ -3365,7 +3395,7 @@ index de290ec..171a074 100644
  }
  
  impl<'pool> VM<'pool> {
-@@ -35,8 +72,180 @@ impl<'pool> VM<'pool> {
+@@ -35,8 +74,181 @@ impl<'pool> VM<'pool> {
              frames: GcRefLock::new(mc, RefLock::default()),
              stack: GcRefLock::new(mc, RefLock::default()),
              contexts: GcRefLock::new(mc, RefLock::default()),
@@ -3373,13 +3403,15 @@ index de290ec..171a074 100644
 +            receivers: GcRefLock::new(mc, RefLock::default()),
 +            world: GcRefLock::new(mc, RefLock::default()),
 +            waiting: GcRefLock::new(mc, RefLock::default()),
-+        });
+         });
+-        Self { arena, metadata }
 +        Self {
 +            arena,
 +            metadata,
 +            pending_ctx: false,
 +            to_native: false,
 +            strong_null: false,
++            skipped: false,
 +            trace: std::env::var_os("VM_TRACE").is_some(),
 +            depth: 0,
 +            calls: vec![],
@@ -3540,14 +3572,13 @@ index de290ec..171a074 100644
 +                root.push(v, mc);
 +            }
 +            line
-         });
--        Self { arena, metadata }
++        });
 +        self.golden.as_mut().unwrap().log.push(line);
 +        Ok(())
      }
  
      pub fn metadata(&self) -> &Metadata<'pool> {
-@@ -104,12 +313,90 @@ impl<'pool> VM<'pool> {
+@@ -104,12 +316,90 @@ impl<'pool> VM<'pool> {
          self.exec_with(frame, false)
      }
  
@@ -3638,7 +3669,7 @@ index de290ec..171a074 100644
          match instr {
              Instr::Nop => {}
              Instr::Null => {
-@@ -173,69 +460,86 @@ impl<'pool> VM<'pool> {
+@@ -173,69 +463,86 @@ impl<'pool> VM<'pool> {
              Instr::FalseConst => {
                  self.push(|_| Value::Bool(false));
              }
@@ -3749,7 +3780,7 @@ index de290ec..171a074 100644
  
                      let equal = self.pop(|val, _| *val.unpinned().as_bool().unwrap());
                      if equal {
-@@ -259,7 +563,11 @@ impl<'pool> VM<'pool> {
+@@ -259,7 +566,11 @@ impl<'pool> VM<'pool> {
                      frame.seek(offset.absolute(location.unwrap()));
                  }
              }
@@ -3762,7 +3793,7 @@ index de290ec..171a074 100644
              Instr::Conditional(when_false, exit) => {
                  self.exec(frame)?;
                  let cond: bool = self.pop(|val, _| *val.unpinned().as_bool().unwrap());
-@@ -274,28 +582,67 @@ impl<'pool> VM<'pool> {
+@@ -274,28 +585,67 @@ impl<'pool> VM<'pool> {
                      self.exec(frame)?;
                  }
                  let class = self.metadata.pool().class(class_idx).unwrap();
@@ -3841,7 +3872,7 @@ index de290ec..171a074 100644
              }
              Instr::ParamEnd => {}
              Instr::Return => {
-@@ -305,31 +652,73 @@ impl<'pool> VM<'pool> {
+@@ -305,31 +655,75 @@ impl<'pool> VM<'pool> {
                  };
                  return Ok(Action::Exit);
              }
@@ -3866,6 +3897,7 @@ index de290ec..171a074 100644
 +                    if let Some(typ) = next.as_ref().and_then(|i| self.skipped_type(i)) {
 +                        let what = self.null_text(next.as_ref().unwrap());
 +                        self.note_null(what);
++                        self.skipped = !matches!(typ, None | Some(metadata::TypeId::Ref(_) | metadata::TypeId::WRef(_)));
 +                        frame.seek(past.absolute(location.unwrap()));
 +                        let meta = &self.metadata;
 +                        self.arena.mutate(|mc, root| {
@@ -3891,6 +3923,7 @@ index de290ec..171a074 100644
                  self.arena.mutate(|mc, root| {
                      root.contexts.borrow_mut(mc).pop();
                  });
++                self.skipped = false;
 +                res?;
              }
              Instr::Equals(_) => {
@@ -3924,7 +3957,7 @@ index de290ec..171a074 100644
              Instr::New(class) => {
                  let meta = &mut self.metadata;
                  self.arena.mutate(|mc, root| {
-@@ -338,20 +727,22 @@ impl<'pool> VM<'pool> {
+@@ -338,20 +732,22 @@ impl<'pool> VM<'pool> {
                  });
                  self.check_gc();
              }
@@ -3953,7 +3986,7 @@ index de290ec..171a074 100644
              }
              Instr::ArrayFindFirst(_) => {
                  array::find_first(self, frame)?;
-@@ -392,8 +783,8 @@ impl<'pool> VM<'pool> {
+@@ -392,8 +788,8 @@ impl<'pool> VM<'pool> {
              Instr::ArrayRemoveFast(_) => {
                  array::remove(self, frame)?;
              }
@@ -3964,7 +3997,7 @@ index de290ec..171a074 100644
              }
              Instr::ArrayErase(_) => {
                  array::erase(self, frame)?;
-@@ -405,41 +796,77 @@ impl<'pool> VM<'pool> {
+@@ -405,41 +801,77 @@ impl<'pool> VM<'pool> {
                  array::last(self, frame)?;
              }
              Instr::ArrayElement(_) => {
@@ -4061,7 +4094,7 @@ index de290ec..171a074 100644
              }
              Instr::DynamicCast(expected, _) => {
                  self.exec(frame)?;
-@@ -449,23 +876,36 @@ impl<'pool> VM<'pool> {
+@@ -449,23 +881,36 @@ impl<'pool> VM<'pool> {
                      let mut stack = root.stack.borrow_mut(mc);
                      let val = stack.pop().unwrap();
                      let val = val.unpinned();
@@ -4112,7 +4145,7 @@ index de290ec..171a074 100644
                  self.exec(frame)?;
                  let pool = self.metadata.pool();
                  self.unop(|val, mc| Value::Str(Gc::new(mc, val.to_string(pool).into_boxed_str())));
-@@ -479,9 +919,8 @@ impl<'pool> VM<'pool> {
+@@ -479,9 +924,8 @@ impl<'pool> VM<'pool> {
                  self.unop(|val, _| if val.has_type(&typ) { val } else { Value::Obj(Obj::Null) });
              }
              Instr::VariantIsDefined => {
@@ -4123,7 +4156,7 @@ index de290ec..171a074 100644
              }
              Instr::VariantIsRef => {
                  self.exec(frame)?;
-@@ -491,14 +930,48 @@ impl<'pool> VM<'pool> {
+@@ -491,14 +935,48 @@ impl<'pool> VM<'pool> {
                  self.exec(frame)?;
                  self.unop(|val, _| Value::Bool(matches!(val, Value::Array(_))));
              }
@@ -4177,7 +4210,7 @@ index de290ec..171a074 100644
              }
              Instr::Deref(_) => {
                  self.exec(frame)?;
-@@ -541,35 +1014,176 @@ impl<'pool> VM<'pool> {
+@@ -541,35 +1019,178 @@ impl<'pool> VM<'pool> {
              for arg in args {
                  root.push(arg, mc);
              }
@@ -4294,6 +4327,7 @@ index de290ec..171a074 100644
 +            }
 +            let cost = self.cost.as_mut().unwrap();
 +            cost.settle();
++            cost.called(idx.into());
 +            cost.stack.push(idx.into());
 +            let res = self.run_function(idx, params);
 +            if let Some(cost) = &mut self.cost {
@@ -4304,7 +4338,7 @@ index de290ec..171a074 100644
 +        }
 +        self.run_function(idx, params)
 +    }
- 
++
 +    // A call out of our scripts and the game's: one engine call, and nothing
 +    // of what its stand-in does.
 +    fn count_call(&mut self, idx: PoolIndex<Function>, params: &[PoolIndex<Parameter>]) -> RuntimeResult<()> {
@@ -4325,6 +4359,7 @@ index de290ec..171a074 100644
 +            } else if !own {
 +                cost.now.calls += 1;
 +                *cost.natives.entry(idx.into()).or_default() += 1;
++                cost.called(idx.into());
 +            }
 +            cost.fakes += 1;
 +        }
@@ -4336,7 +4371,7 @@ index de290ec..171a074 100644
 +        }
 +        res
 +    }
-+
+ 
 +    fn run_function(&mut self, idx: PoolIndex<Function>, params: &[PoolIndex<Parameter>]) -> RuntimeResult<()> {
 +        let function = self.metadata.pool().function(idx).unwrap();
          if function.flags.is_native() {
@@ -4363,7 +4398,7 @@ index de290ec..171a074 100644
  
          let meta = &self.metadata;
          self.arena.mutate(|mc, root| {
-@@ -592,14 +1206,235 @@ impl<'pool> VM<'pool> {
+@@ -592,14 +1213,235 @@ impl<'pool> VM<'pool> {
          let offsets = self.metadata.get_code_offsets(idx).unwrap();
  
          let mut frame = Frame::new(function, offsets, sp);
@@ -4601,7 +4636,7 @@ index de290ec..171a074 100644
              return Err(RuntimeError::UndefinedNative(name));
          };
          let pool = self.metadata.pool();
-@@ -633,35 +1468,105 @@ impl<'pool> VM<'pool> {
+@@ -633,71 +1475,201 @@ impl<'pool> VM<'pool> {
          }
      }
  
@@ -4638,9 +4673,15 @@ index de290ec..171a074 100644
 +    where
 +        F: for<'gc> FnOnce(&VMRoot<'gc>) -> Option<Value<'gc>>,
 +    {
-+        if !std::mem::take(&mut self.strong_null)
-+            || !matches!(self.metadata.get_type(typ), Some(metadata::TypeId::WRef(_)))
-+        {
++        let weak = matches!(self.metadata.get_type(typ), Some(metadata::TypeId::WRef(_)));
++        self.weak_write_if(weak, old)
++    }
++
++    fn weak_write_if<F>(&mut self, weak: bool, old: F) -> RuntimeResult<()>
++    where
++        F: for<'gc> FnOnce(&VMRoot<'gc>) -> Option<Value<'gc>>,
++    {
++        if !std::mem::take(&mut self.strong_null) || !weak {
 +            return Ok(());
 +        }
 +        let holds = self.arena.mutate(|_, root| old(root).is_some_and(|v| matches!(v, Value::Obj(Obj::Instance(_)))));
@@ -4656,13 +4697,32 @@ index de290ec..171a074 100644
 +
 +    // An assignment stores a copy (arrays and structs are value types); its
 +    // target is reached in place (a struct or an array aliases its storage).
++    /// The value to assign to a local. A call or a field read on nothing
++    /// writes none (the 2.51 exe: `x = nobody.F()` leaves x as it was; a
++    /// reference comes back null): true, nothing is left to assign.
++    fn exec_kept(&mut self, frame: &mut Frame<'_>) -> RuntimeResult<bool> {
++        let direct = matches!(frame.current_instr(), Some(Instr::Context(_)));
++        self.skipped = false;
++        self.exec(frame)?;
++        if !(direct && std::mem::take(&mut self.skipped)) {
++            return Ok(false);
++        }
++        self.arena.mutate(|mc, root| {
++            root.pop(mc);
++        });
++        Ok(true)
++    }
++
      fn assignment(&mut self, frame: &mut Frame<'_>) -> RuntimeResult<()> {
          match frame.next_instr().unwrap() {
              Instr::Local(idx) => {
-                 self.exec(frame)?;
+-                self.exec(frame)?;
 -                self.with_local(idx, |local, mc, root| match local {
 -                    Value::Pinned(inner) => *inner.borrow_mut(mc) = root.pop(mc).unwrap(),
 -                    val => *val = root.pop(mc).unwrap(),
++                if self.exec_kept(frame)? {
++                    return Ok(());
++                }
 +                let typ = self.metadata.pool().local(idx).unwrap().type_;
 +                self.weak_write(typ, |root| {
 +                    root.frames.borrow().last().and_then(|f| f.get(idx).map(|v| v.unpinned().clone()))
@@ -4676,10 +4736,13 @@ index de290ec..171a074 100644
                  });
              }
              Instr::Param(idx) => {
-                 self.exec(frame)?;
+-                self.exec(frame)?;
 -                self.with_local(idx, |local, mc, root| match local {
 -                    Value::Pinned(inner) => *inner.borrow_mut(mc) = root.pop(mc).unwrap(),
 -                    val => *val = root.pop(mc).unwrap(),
++                if self.exec_kept(frame)? {
++                    return Ok(());
++                }
 +                self.with_local(idx, |local, mc, root| {
 +                    let value = root.pop(mc).unwrap().deep_copy(mc);
 +                    match local {
@@ -4717,8 +4780,18 @@ index de290ec..171a074 100644
                      Ok(())
                  })?;
              }
-@@ -670,34 +1575,44 @@ impl<'pool> VM<'pool> {
+             Instr::StructField(idx) => {
                  self.exec(frame)?;
+                 self.exec(frame)?;
++                let typ = self.metadata.pool().field(idx).unwrap().type_;
++                self.weak_write(typ, |root| {
++                    let stack = root.stack.borrow();
++                    let old = match &*stack.get(stack.len().checked_sub(2)?)?.unpinned() {
++                        Value::BoxedStruct(s) => s.borrow().get(idx).map(|v| v.unpinned().clone()),
++                        _ => None,
++                    };
++                    old
++                })?;
  
                  self.arena.mutate(|mc, root| {
 -                    let val = root.pop(mc).unwrap();
@@ -4742,10 +4815,25 @@ index de290ec..171a074 100644
 +                })?;
              }
 -            Instr::ArrayElement(_) => {
-+            Instr::ArrayElement(_) | Instr::StaticArrayElement(_) => {
++            Instr::ArrayElement(typ) | Instr::StaticArrayElement(typ) => {
                  self.exec(frame)?;
                  self.exec(frame)?;
                  self.exec(frame)?;
++                let weak = match self.metadata.get_type(typ) {
++                    Some(metadata::TypeId::Array(e) | metadata::TypeId::StaticArray(e, _)) => {
++                        matches!(**e, metadata::TypeId::WRef(_))
++                    }
++                    _ => false,
++                };
++                self.weak_write_if(weak, |root| {
++                    let stack = root.stack.borrow();
++                    let index = array::index_of(stack.get(stack.len().checked_sub(2)?)?)?;
++                    let old = match &*stack.get(stack.len().checked_sub(3)?)?.unpinned() {
++                        Value::Array(a) => a.borrow().get(index).map(|v| v.unpinned().clone()),
++                        _ => None,
++                    };
++                    old
++                })?;
  
                  self.arena.mutate(|mc, root| {
 -                    let val = root.pop(mc).unwrap();
@@ -4777,8 +4865,18 @@ index de290ec..171a074 100644
              }
              Instr::Context(_) => {
                  self.exec(frame)?;
-@@ -707,16 +1622,19 @@ impl<'pool> VM<'pool> {
+@@ -705,18 +1677,29 @@ impl<'pool> VM<'pool> {
+                 match frame.next_instr().unwrap() {
+                     Instr::ObjectField(idx) => {
                          self.exec(frame)?;
++                        // (The object lies under the value.)
++                        let typ = self.metadata.pool().field(idx).unwrap().type_;
++                        self.weak_write(typ, |root| {
++                            let stack = root.stack.borrow();
++                            let obj = stack.get(stack.len().checked_sub(2)?)?.unpinned().as_obj().cloned()?;
++                            let inst = obj.as_instance()?.borrow();
++                            inst.fields.get(idx).map(|v| v.unpinned().clone())
++                        })?;
  
                          self.arena.mutate(|mc, root| {
 -                            let val = root.pop(mc).unwrap();
@@ -4801,7 +4899,7 @@ index de290ec..171a074 100644
                              Ok(())
                          })?;
                      }
-@@ -740,6 +1658,43 @@ impl<'pool> VM<'pool> {
+@@ -740,6 +1723,43 @@ impl<'pool> VM<'pool> {
      }
  }
  
@@ -4845,7 +4943,7 @@ index de290ec..171a074 100644
  #[derive(Debug)]
  pub struct Frame<'pool> {
      function: &'pool Function,
-@@ -798,20 +1753,50 @@ enum Action {
+@@ -798,20 +1818,50 @@ enum Action {
  pub struct VMRoot<'gc> {
      frames: GcRefLock<'gc, Vec<IndexMap<Value<'gc>>>>,
      stack: GcRefLock<'gc, Vec<Value<'gc>>>,
@@ -4900,10 +4998,10 @@ index de290ec..171a074 100644
          let mut stack = self.stack.borrow_mut(mc);
 diff --git a/vm/src/live.rs b/vm/src/live.rs
 new file mode 100644
-index 0000000..50742d9
+index 0000000..2d0a00d
 --- /dev/null
 +++ b/vm/src/live.rs
-@@ -0,0 +1,720 @@
+@@ -0,0 +1,751 @@
 +// A world that goes on (docs/architecture/script-bench.md), on once a test
 +// calls TandemVmLive(seed): delayed callbacks and queued requests run in the
 +// frame they are due, a spawned body comes some frames later and attaches
@@ -5042,6 +5140,7 @@ index 0000000..50742d9
 +    Hostile,
 +    Roll,
 +    System,
++    Load,
 +}
 +
 +pub fn special_of(name: &str) -> Special {
@@ -5059,6 +5158,7 @@ index 0000000..50742d9
 +        "DynamicEntitySystem.IsManaged" => Special::Managed,
 +        "Entity.IsAttached" => Special::Attached,
 +        "TandemVmPause" => Special::Pause,
++        "TandemVmLoad" => Special::Load,
 +        "TandemVmHostile" => Special::Hostile,
 +        "TandemVmRoll" => Special::Roll,
 +        "ScriptableSystemsContainer.Get" => Special::System,
@@ -5123,6 +5223,34 @@ index 0000000..50742d9
 +                    Special::Pause => live.paused = on,
 +                    _ => live.hostile = on,
 +                }
++            }
++            // TandemVmLoad(): a save loads. The world goes with all that stood
++            // and waited in it, our systems too (the engine makes them anew at
++            // the next world's attach, no detach told: research re.md
++            // §13.349); its clock is the save's, the engine's runs on.
++            Special::Load => {
++                self.live.as_mut().unwrap().world = 100.0;
++                self.arena.mutate(|mc, root| {
++                    *root.waiting_mut(mc) = Waiting::default();
++                    let mut world = root.world_mut(mc);
++                    for (_, body) in &world.entities {
++                        expire(body, mc);
++                    }
++                    let entities: Vec<u64> = world.entities.iter().map(|(h, _)| *h).collect();
++                    for hash in entities {
++                        world.remove(hash);
++                    }
++                    let gone: Vec<String> = world
++                        .named
++                        .iter()
++                        .map(|(k, _)| k.clone())
++                        .filter(|k| k.starts_with("system:") || k.starts_with("pool:") || k.starts_with("stat:") || ["npcs", "player", "missing"].contains(&k.as_str()))
++                        .collect();
++                    for key in gone {
++                        world.set(&key, Value::Obj(Obj::Null));
++                    }
++                });
++                self.tell_time();
 +            }
 +            // A system of ours, made and attached at its first ask as the game
 +            // makes them with the world; any other as the scene has it.
@@ -5538,8 +5666,9 @@ index 0000000..50742d9
 +                        }
 +                        for (f, v) in inst.fields.iter::<Field>() {
 +                            let field = pool.def_name(f).map(|n| n.to_string()).unwrap_or_default();
-+                            // (A body moved or read by another's leave is not a second owner.)
-+                            let owner = !matches!(class.as_str(), "TandemMoved");
++                            // (Those that decide a body's end; many others note one:
++                            // a move, an attitude, an effect shown.)
++                            let owner = matches!(class.as_str(), "TandemCar" | "TandemLeftover" | "TandemRetired" | "TandemAdopted");
 +                            if owner && field == "body" && matches!(&*v.unpinned(), Value::BoxedStruct(_)) {
 +                                let hash = hash_of(v);
 +                                if hash != 0 {
@@ -7956,12 +8085,12 @@ index 0000000..d2e3047
 +    def!("ItemID.GetRngSeed", 1, |l, mc, a, p| Some(Value::U32(l.item.get(&a[0], "rngSeed").map_or(0, |s| as_u64(&s) as u32))));
 +    def!("ItemID.CreateFromSeedWithOffset", 3, |l, mc, a, p| {
 +        let seed = (as_u64(&a[1]) as u32).wrapping_add(as_i32(&a[2]) as u32);
-+        Some(l.item.make(mc, vec![a[0].clone(), Value::U32(seed), Value::U16(0), Value::U8(0)]))
++        Some(l.item.make(mc, vec![a[0].clone(), Value::U32(seed), Value::U16({ static MADE: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(1); MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed).max(1) }), Value::U8(0)])) // a new number each time, compared as the game does
 +    });
 +    def!("ItemID.GetCombinedHash", 1, |l, mc, a, p| {
 +        let id = l.item.get(&a[0], "id").map_or(0, |id| tweak_number(&tdb_text(&id, p)));
 +        let seed = l.item.get(&a[0], "rngSeed").map_or(0, |s| as_u64(&s));
-+        Some(Value::U64(id ^ (seed << 40)))
++        Some(Value::U64(id ^ (seed << 40) ^ l.item.get(&a[0], "uniqueCounter").map_or(0, |c| as_u64(&c) << 24)))
 +    });
 +    def!("TDBID.ToNumber", 1, |l, mc, a, p| Some(Value::U64(tweak_number(&tdb_text(&a[0], p)))));
 +

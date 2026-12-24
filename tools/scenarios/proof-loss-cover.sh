@@ -16,7 +16,9 @@ mkdir -p "$out"
 # shellcheck disable=SC2086 # (the flags, split)
 nohup build/linux/peer/tandem-peer shape "$shape_port" "$anya_ip:$game_port" $shape_flags >"$out/shape.log" 2>&1 &
 shaper=$!
-trap 'kill $shaper 2>/dev/null || true' EXIT
+peer_started "$shaper"
+# (The harness's own trap goes with it: tools/scenario.sh.)
+trap 'kill $shaper 2>/dev/null || true; phase_report; early_stop; mirrors_stop; relay_stop' EXIT
 expect_peer '^shape: ' 11 "$out/shape.log" 0
 PARTNER_JOIN_ADDRESS="$here_ip:$shape_port"
 partner_join

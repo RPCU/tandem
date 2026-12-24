@@ -469,6 +469,7 @@ classify() {
   *'not in its test state'*) echo reset && return ;;
   *'is not running this build'*) echo launch && return ;;
   *"pilot's routine"*) echo pilot && return ;;
+  *'did not hold, the rest ran'*) echo misses && return ;;
   esac
   # Before its test (tools/scenario.sh: a staging helper, or `staged` not
   # reached): nothing is known of what it tests.
@@ -504,7 +505,7 @@ classify() {
 # RESULTS. TAG: empty alone; beside other games, the game's name and a space
 # (in its progress lines), and results get a 7th column, the game.
 sweep_slice() {
-  local results=$1 tag=$2 first='' entry name i=0 total log start rc seconds ev state class line where extra=''
+  local results=$1 tag=$2 first='' entry name i=0 total log start rc seconds ev state class line where at extra=''
   shift 2
   total=$#
   : >"$results"
@@ -553,14 +554,19 @@ sweep_slice() {
     ev=$(sed -n 's/^  evidence: //p' "$log" | tail -1)
     state=$(health)
     case $state in
-    crash* | hang)
+    crash* | hang | down)
       if [ -z "$ev" ]; then
         ev=.cache/scenarios/$name-$(date +%H%M%S)$suffix
       fi
       mkdir -p "$ev"
       cp "$log" "$ev/scenario.log"
       # The stacks first: a stopped game's are gone.
-      if [ ! -s "$ev/bt.txt" ]; then
+      # (Kept already when the scenario itself failed on it: once a run.)
+      if at=$(timeout 360 "$game" crash-evidence </dev/null 2>/dev/null); then
+        awk '{ print "  " $0 }' <<<"$at" >>"$log"
+        cp "$(sed -n 's/^crash-evidence: //p' <<<"$at")/bt.txt" "$ev/bt.txt" 2>/dev/null || true
+      fi
+      if [ ! -s "$ev/bt.txt" ] && [ "$state" != down ]; then
         timeout 240 "$game" bt </dev/null >/dev/null 2>&1 && cp "$cache/re/bt.txt" "$ev/bt.txt" || echo "  (no backtrace)" >>"$log"
       fi
       [ "${state%% *}" != crash ] || crash_lines >"$ev/crash.txt"
@@ -618,7 +624,7 @@ partner_prep() {
   [ "$pport" != "$1" ] || [ -n "${TANDEM_PARTNER_PORT:-}" ] || pport=$(($1 + 100))
   (
     unset GAME_DIR PILOT_INSTANCE
-    export TANDEM_PARALLEL=1 TANDEM_INSTANCE=$TANDEM_PARTNER TANDEM_GAME_PORT=$pport TANDEM_PEER_OF=$TANDEM_PARTNER
+    export TANDEM_PARALLEL=1 TANDEM_INSTANCE=$TANDEM_PARTNER TANDEM_GAME_PORT=$pport
     echo "== partner $TANDEM_PARTNER: brought up for the pairs (co-op off, port $pport)"
     # shellcheck disable=SC2086 # (PARTNER_KEYS: tandem.ini keys, split)
     if timeout 1200 "$game" ensure off ${PARTNER_KEYS:-} </dev/null >>"$out/partner-prep.log" 2>&1; then
@@ -639,6 +645,8 @@ partner_ready() {
 prep_pid=''
 
 began=$SECONDS
+# (The game machine's clock: the dumps are its files.)
+began_there=$(remote 'date +%s' 2>/dev/null || date +%s)
 if [ "$instances" = 1 ]; then
   echo "== sweep: ${#ordered[@]} scenarios, at most $limit s each: $results"
   if [ -n "$needs_partner" ]; then
@@ -752,8 +760,21 @@ cat "$out"/*.log 2>/dev/null | awk -v wall="$((SECONDS - began))" '/^  time: / {
 awk -F'\t' '$2 == "FAIL" { n[$4]++; s[$4] = s[$4] " " $1 } END { for (c in n) printf "%-11s %3d %s\n", c, n[c], s[c] }' "$results" | sort -k2,2nr
 # Stagings that failed once, whatever came of the second try.
 awk -F'\t' '$5 ~ /staging failed first: / { n++; s = s "\n  " $1 ", then " $2 ": " substr($5, index($5, "staging failed first: ") + 22, 120) } END { if (n) print "== " n " staged again:" s }' "$results"
+# Every dump the games wrote meanwhile: a crash no scenario's verdict told
+# (it ended for another reason, or passed) fails the sweep.
+swept=("${games[@]}")
+[ "$instances" != 1 ] || swept=("${TANDEM_INSTANCE:-a}")
+dumps=$(for g in $(printf '%s\n' "${swept[@]}" "${TANDEM_PARTNER:-}" | sed '/^$/d' | sort -u); do
+  (unset GAME_DIR && TANDEM_INSTANCE=$g timeout 300 "$game" crash-dumps "$began_there" </dev/null) || echo "$g: its dumps could not be read"
+done)
+if [ -n "$dumps" ]; then
+  echo "== the games crashed: $(grep -c . <<<"$dumps") dump(s)"
+  awk '{ print "  " $0 }' <<<"$dumps"
+else
+  echo "== no crash dump from any game"
+fi
 # A regression run that skipped nothing and ran every one: the weekly full run.
 if [ -n "$regression" ] && [ -n "$full" ] && [ "$ran" = "${#names[@]}" ]; then
   printf '@full\t-\t%s\t%s\n' "$(date +%F)" "$passed/$ran" >>"$passes"
 fi
-[ "$passed" = "$ran" ]
+[ "$passed" = "$ran" ] && [ -z "$dumps" ]

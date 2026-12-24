@@ -1,0 +1,30 @@
+name: Save the compiler cache
+description: >-
+  Leave this run's compiler cache as the artifact ccache-NAME, for the runs of
+  its descendants (ccache-restore).
+
+inputs:
+  name:
+    description: Which cache (linux, plugin, asan)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # What this run did not use is dropped (a hit renews an entry's time), so
+    # the artifact holds one commit's objects, not every branch's of a week.
+    - shell: bash
+      run: |
+        age=$(($(date +%s) - $(cat "$RUNNER_TEMP/ccache-from")))
+        ccache --evict-older-than "${age}s" >/dev/null
+        du -sh "$CCACHE_DIR"
+        tar -cf "$RUNNER_TEMP/ccache.tar" -C "$CCACHE_DIR" .
+
+    - uses: actions/upload-artifact@v7
+      with:
+        name: ccache-${{ inputs.name }}
+        path: ${{ runner.temp }}/ccache.tar
+        compression-level: 0 # (ccache compressed it)
+        overwrite: true
+        # Main's outlives a quiet week: every first build starts from it.
+        retention-days: ${{ github.ref == 'refs/heads/main' && 14 || 3 }}

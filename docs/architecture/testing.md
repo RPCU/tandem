@@ -81,10 +81,21 @@ plays and its game thread ticks, read over the run's rotated files (a log
 rotates at 10 MB; 2026-12-23 instance c's "playing" line was in its
 oldest file, and the harness stopped a living game); else the game is
 asked a command (`test query world`, taken within 10 s) before it is
-called dead. `stop` of a game that takes no command first keeps its
-evidence in `.cache[/instances/NAME]/stopped/TIME/`: `stall.log`, the
-run's last 300 log lines and, when it last said it played, every thread's
-stack (`bt.txt`).
+called dead.
+**A silent game keeps what it left** (`tools/game.sh crash-evidence`):
+before `stop` stops a game that takes no command or died by itself,
+whatever its log says, and at every failure of a scenario, for each of its
+games. One folder per crash on this machine,
+`~/.cache/tandem/crash-evidence/TIME-INSTANCE/` (game memory: never in
+git; nothing removes them: past 500 MB a warning says the size): `summary.txt`; `process.txt` (alive or gone, each thread's CPU over
+2 s); `bt.txt` (150 s at most, not on a menu or a loading screen);
+`screen.png`; the engine's dump (`Cyberpunk2077.dmp`, `stacktrace.txt`,
+`report.txt`, from the prefix's `REDEngine/ReportQueue`, without the save);
+`kernel.txt`; `log-tail.txt`, `stall.log`, `redgraph.txt`. Once for each
+run of the game. A game that dies outright writes no watchdog line: its
+log still says it plays (2026-12-24, 05:34). `tools/game.sh crash-dumps
+EPOCH` lists and fetches the dumps written since; every sweep ends with it,
+for all its games, and fails when there is one.
 More than two players: `peer2 ARGS…` starts a second mock player beside
 the first (`expect_peer2` reads its log, `.cache/peer2.log`); scenario
 `three-players`. Mock players under the same `--name` are shown as "V (2)",
@@ -456,7 +467,10 @@ regression`): every scenario marked `# regression` (passed in game,
   10 MB, the stream goes on, and a mark counted in the new file pointed at
   the copy's old lines, which answered the next check. The game takes a
   command every frame (`System.reds` `HandleCommand`; was twice a second)
-  and `tools/game.sh cmd` sees it taken within 0.05 s (was 0.25 s).
+  and `tools/game.sh cmd` sees it taken within 0.05 s (was 0.25 s): by the
+  log's `command: …` line, said as the game thread takes it (`cmd_fn`). The
+  file gone says nothing: a thread of the plugin's takes it, frozen game or
+  not.
   **Not yet run in game** (2026-11-29). A check on a log is
   `since | has ARGS` (`grep -q ARGS` that reads to the end), never
   `| grep -q`: under `pipefail`, a first match more than 64 KiB before the
@@ -549,9 +563,9 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
 - **After a failure**, a game that crashed (`[crash] thread` in the newest
   `red4ext/logs/redgraph-*.log`, or `CrashReporter.exe`) or hangs (the
   newest tandem log does not grow within 20 s of a `coop status` command
-  while the game process lives; a game that runs answers it at once): every
-  thread's backtrace first (`tools/game.sh bt` into the evidence folder,
-  `bt.txt`; REDGraph's lines in `crash.txt`, the output in
+  while the game process lives; a game that runs answers it at once), or is
+  gone: `tools/game.sh crash-evidence` first (above; `bt.txt` copied into
+  the scenario's evidence, REDGraph's lines in `crash.txt`, the output in
   `scenario.log`), then `tools/game.sh stop`; the next `ensure` starts it.
 - **A failed scenario that made a co-op menu choice** (`cmd coop join|pick|host|new`):
   the game is stopped (a `harness:` repair). The choice lasts for the
@@ -599,7 +613,7 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   `no turret within 60 m`, `interact look: nothing there`), `wording` (an expect timed out, and a line beginning as
   its pattern does, its text up to the first regex sign, 8 characters at
   least, is there: reworded, or other values), `missing` (no such line at
-  all), `unexpected` (a `reject`), `command` (a `cmd` not taken), `other`.
+  all), `unexpected` (a `reject`), `command` (a `cmd` not taken), `misses` (`TANDEM_GO_ON`), `other`.
 
 **Where the minutes go.** Every run ends with `time: before, reset, start,
 join, staging, test, end` in seconds (`tools/scenario.sh`, `in_phase`;
@@ -611,9 +625,22 @@ helps:
 
 - `staged` in a scenario, once each V stands where it should and the target
   is there (`stands ours|partner SPOT [METRES] [DEGREES]` reads a V's place
-  back): a failure before it is `STAGING FAILED` (not passed, and told from
+  back; `aim_at_partner ours|partner [NAME]` turns a V's view to the other's
+  chest, within 3 degrees): a failure before it is `STAGING FAILED` (not passed, and told from
   the test's; a start, a reset or a join that fails is always `FAILED`: our
   mod does those), and its seconds are not the test's.
+- `TANDEM_GO_ON=1` for a run in game: a check that does not hold is a `MISS`,
+  written down with both games' logs and pictures (`miss-N*` in the
+  evidence), and the scenario goes on; it fails at its end with the list
+  (`misses.txt`, its `FAIL:` line, the last line, the sweep's class
+  `misses`). `soft CHECK…` in a scenario does so for one check in every run.
+  Still a stop: the staging's checks, one without which the rest means
+  nothing (`hard_miss` in `tools/scenario.sh`: no session, no body), a game
+  that takes no command, a scenario's own `fail`, the ninth miss. (Round 1,
+  2026-12-24: five of eight stops were a wrong expectation.) Read the list
+  from its first miss: one takes some seconds (the pictures, the question
+  whether the game lives), which can cost the next short wait. Not for a
+  check inside `$( … )`: its `MISS` line would go into the variable.
 - `at` and `pat` make a teleport that did not hold again, twice at most (the
   ground not streamed in yet); the same landing twice is a bad spot and
   fails at once, and one the landing guard gave up on (`landing lost`) is
@@ -623,7 +650,11 @@ helps:
 - The partner of a two-game scenario leaves, is reset and goes to the test
   field while our game resets (`partner_early`), so its join arrives at once;
   anything not done there is done as before in `partner_join`.
-- `task tools:test` runs these steps on folders that answer as games do.
+- `tests/tools_scenario.sh` runs these steps on folders that answer as
+  games do: CI's job "harness (stand-in games)", when `tools/` or it
+  changed. Only there: elsewhere it refuses before it starts anything (exit
+  78), unless `TANDEM_HARNESS_TEST_BESIDE_GAMES=1` is set on purpose, on a
+  machine none of our games is played from.
 
 **Traps** (`tools/scenarios-traps.py`, in `task scenarios:check` and CI):
 what shellcheck does not see and a run on the game machine paid for.
@@ -716,6 +747,7 @@ read):
 | `mounted [player N \| puppet]` | `RECORD SLOT ENTITYHASH` of the vehicle our V (player N's puppet, the first remote player's) is mounted in (`MountingFacility`) |
 | `held [player N \| puppet]` | `RIGHT LEFT HOW`: the records in the right and left hand slots of our V (player N's puppet, the first remote player's; `none`: empty; `TransactionSystem`) and `dual` when the game dual wields them (our V: its state machine's `IsDualWielding`; a puppet: two weapons in hand, both tagged `DualWield`), else `single` |
 | `npc ID health` | a shared NPC's health, percent: our own NPC or our proxy |
+| `npc ID position` | where it stands here, our own or our proxy: X Y Z (2 decimals) |
 | `wanted` | our V's wanted level, 0..5 (`PreventionSystem.GetHeatStageAsInt`) |
 | `attitude group NAME` | `V a/b puppet c/d`: the group's relation to V's group / V's to it, then to the first puppet's group / its to it (`AttitudeSystem.GetAttitudeRelation`, the group table; 0 friendly, 1 neutral, 2 hostile) |
 | `attitude npc ID\|fresh\|nearest` | the same between agents (`GameObject.GetAttitudeBetween`), then the NPC's group: a shared NPC's id, the last NPC that came into the world beside a puppet, or the nearest to our V within 60 m |
@@ -1642,8 +1674,46 @@ in game again for a change its recording can stand in for
   with the game), wrefs expiring, timing and frame cost, a protocol bump
   (a message that no longer decodes counts as undecodable: record again).
 
+## Simulated time
+
+`tandem-tests` and `tandem-peer sim-fuzz` run on a clock of their own
+(`peer/sim/include/tandem/sim/virtual_clock.hpp`): a
+wait costs nothing, and thirty seconds of a session take the time its
+endpoints compute. The linker sends the clock readings and waits of the
+program, of core and of ENet to it (`--wrap`, `peer/CMakeLists.txt`); none
+of them is changed. The clock moves only when every thread waits and no
+socket has anything to read, then to the first deadline; a poll that does
+not wait costs 0.2 ms, a reading 0.2 us. The sockets stay real.
+
+- **On the machine's clock**: `TANDEM_TEST_REAL_TIME=1`, a run against a
+  real relay (`tests/relay_loopback.sh`), every other mode of `tandem-peer`,
+  `sim-fuzz --real-time`. A test that measures the machine, or waits for a thread that blocks
+  on something else than time or a socket (a condition variable, a disk),
+  holds a `sim::RealTime`; without it the clock stands still, and after
+  30 s the program ends saying so.
+- **In CI** the suite runs so on every push; the end of its log names the
+  cases that took the machine's clock. On `rc-*` and by hand the job
+  `real clock` runs every case on both clocks (`tools/ci-unit-tests.sh`,
+  slices side by side) and compares them case by case
+  (`tools/ci-verdicts.py`). It does not hold the run's verdict up, but it
+  is read: a final candidate is green on both, and a case that differs is
+  a fault of the case, of core or of the clock.
+- **Never in the game**: the clock is part of `tandem-peer` and
+  `tandem-tests` (`tandem_simulated_time`), not of core, nor of any
+  Windows build (`TANDEM_BUILD_PEER` is off there).
+- **What it does not show**: a machine too slow for its frames, threads
+  that run late or into each other, the system's own delays between a send
+  and its reading: on it nobody is ever late, and a seed draws other losses
+  than on the machine's clock. A test that is about uneven frames or a hitch
+  makes them itself. So a final candidate runs on both clocks, the cases and
+  the fuzz's seeds. The example: party seed 7019 is green on simulated time
+  and red on the machine's (run 51514849075: a guest on a bad link had the
+  host's Welcome 3.2 s late and set its clock by it until the first Pong),
+  one of 200 seeds; the 199 others and every case were alike.
+
 ## Busy machines
 
+(On the machine's clock only; simulated time waits for the machine.)
 The loopback and session tests run real endpoints against the wall clock,
 and they used to fail now and then on a loaded machine (a build beside
 them, three test runs at once, anya at load ~24: a join that took longer
@@ -1692,6 +1762,22 @@ same), then pass on a rerun. Since 2026-11-19:
   evidence is kept under `.cache/scenarios/`.
   After a fresh start the reset runs as `ensure`; it also clears test
   abilities and the revive cooldown.
+- A deploy checks each content once (`tools/checks-once.sh`: natives:check and
+  scripts:check, 81 s on a loaded laptop, for each game started before): a
+  pass is kept 12 h in `~/.cache/tandem/checks-passed`, by a hash of every
+  file those checks read; `TANDEM_CHECKS=always` checks again.
+- Each script and scenario check (`strings:check`, `threads:check`,
+  `clocks:check`, `logic:check`, `names:check`…, alone or in
+  `scripts:check`) goes through `tools/check-kept.py`: one that passed is not
+  run again, in any work tree, until something it read changes. What it read
+  is watched as it runs (files, folders, paths looked for, our modules), not
+  listed by hand. A failure is never kept.
+- `scripts:check` itself keeps a pass 12 h with its bundle
+  (`~/.cache/tandem/scripts-passed`), under a hash of all it read (that same
+  list, the scenarios, the pilot, the reference scripts, whose mods): the
+  same files again, from `scripts:test`, a deploy or another work tree, take
+  a second. `TANDEM_CHECKS=always` after installing a mod on the game
+  machine.
 - `task deploy` installs the DLL, scripts and tweaks on the game machine. A
   test `tandem.ini` with `role = host` and `autoload = true` loads the last
   save on its own; run `task peer -- join anya --mode mirror` here.
@@ -1720,6 +1806,26 @@ off: …` line (`cmd engine` asked of a running game first) and fails when
 - The game is launched through the Steam already running in anya's Sway
   session (`steam steam://rungameid/1091500` with that session's
   environment). Read `red4ext/logs/tandem-*.log` for the outcome.
+- **`tools/ci-build.py [COMMIT] [--into WORKTREE]…`** puts CI's DLL (`.pdb`
+  too) and CI's `tandem-peer` of a pushed commit in a worktree, in about 70 s
+  (seconds when kept in `~/.cache/tandem/ci-builds`, the last 4): the mock
+  without debug information (7 MB for 1.5 GB) and with a loader NixOS has.
+  It refuses a mock of another `core` or `vendor` than the DLL's
+  (`tests/tools_ci_build.sh`). Prefer it to a build on the game machine
+  beside a game. CI keeps `core-build` one day. Then `TANDEM_PREBUILT=1`,
+  below.
+- `tools/engine-delays.py [LOG|FOLDER…]` reads from the kept game logs how
+  long the engine took (a body asked to there, a seat, a deletion, a loading
+  screen): the numbers a stand-in of the engine must be as slow as
+  (`docs/research/engine/measurements.md`, "Delays").
+- **`tools/run-queue.py FILE`** keeps two instances busy from a list of
+  `WHERE WORKTREE SCENARIO [KEY=VALUE…]` lines (`a`, `c`, `any`, `pair`;
+  `---` between blocks): the next run is made ready (files, builds that fit,
+  the deploy's checks) while the present one plays, runs of the worktree a
+  game already plays go first, `TANDEM_PARTNER` is set for a pair, a run that
+  is not ready takes no game, and a game that crashed or froze is held, with
+  nothing restarting it, until `FILE.release-GAME` exists
+  (`tests/tools_run_queue.sh`).
 - `tools/remote.sh TASK…` runs a task on the game machine instead (more
   cores): it syncs the working tree to `~/.cache/tandem/src/<worktree>`
   there, runs the task in devenv in one of that machine's three build slots at low
@@ -1761,15 +1867,32 @@ it before its run is trusted. Branches are merged into `main` with
 `gh pr merge --rebase` once every job is green. The laptop does not run the
 C++ builds (`AGENTS.md`, Git).
 
-- **Jobs:** `go` (relay and pilot: vet, race tests), `kubernetes` (the
-  kustomize base and overlays, kubeconform), `docs, natives, strings`
-  (`tools/docs-check.py links`, `check-natives.py`, `check-strings.py`,
+- **Few jobs, each worth its runner:** the account runs 20 jobs at once
+  for every workflow and branch, whatever their size; a queue of 20 minutes
+  is that limit (2026-12-23: one push to a branch touching `core/` started
+  21). Small steps share a job; tests that wait more than they compute run
+  side by side on one.
+- **Nothing proven twice** (`tools/ci-proven.py`): `core` (with its tests),
+  `plugin`, and the Go and Kubernetes steps end at once when the same job
+  passed in a near ancestor's run and no file it reads changed since. Each
+  lists what it does **not** read, so a path nobody thought of runs it;
+  a change under `.github/`, or any doubt, runs everything, as do `main`,
+  `rc-*`, tags, forks' pull requests and runs by hand always. A skipped
+  build hands on the ancestor's DLL as its own `tandem-<commit>` (its build
+  name says the commit it was built from). A test that opens a new folder of
+  the tree must be one `core` reads: `--test` checks it.
+- **Jobs:** `docs, natives, strings, go, manifests` (each check whatever
+  failed before it; `relay/` and `tools/pilot/`: vet, race tests, gofumpt,
+  golines; the kustomize base and overlays, kubeconform;
+  `tools/docs-check.py links`, `check-natives.py`, `check-strings.py`,
   `scripts-threads.py`, `scripts-refs.py`, `scenarios-check.py`,
   `scenarios-patterns.py`, `degraded.py lint`),
   `core build (Linux)` (`task build:linux` with GCC 16, the devenv's: the
   tests' seeded links are measured with its libstdc++), then `core tests`
-  in four jobs side by side on its binaries (`tandem-tests` in three
-  slices, `--order-by=name --first/--last`; the scripts' suites), and
+  in two jobs on its binaries (`unit`: every case of `tandem-tests` on
+  simulated time, `tools/ci-core-tests.sh`, which fails when a case of
+  `tests/*.cpp` did not run; `peer and relay scripts`: `tests/peer_*.sh`,
+  `relay-loopback`, on the machine's clock), `real clock` (below), and
   `plugin (Windows,
 clang-cl)` (`task build:plugin`: Ubuntu's LLVM 20, the MSVC CRT and
   Windows SDK 10.0.22621 from xwin 0.9.0, cached; `tandem.dll`,
@@ -1789,10 +1912,12 @@ clang-cl)` (`task build:plugin`: Ubuntu's LLVM 20, the MSVC CRT and
   below).
 - **ccache:** ccache 4.14 (devenv's version), the same settings as
   `devenv.nix` (base dir the checkout, no hashed dir, depend mode), 1 GB
-  per job, saved with `actions/cache` under a new key each run and restored
-  from the newest earlier one (`ccache-linux-`, `ccache-plugin-`), even when
-  the build or the tests fail. Caches are per branch, falling back to
-  `main`'s: a branch's first run starts from `main`'s cache.
+  per job, left as the run's artifact (`ccache-linux`, `ccache-plugin`,
+  `ccache-asan`; three days, `main`'s 14), even when the build fails, with
+  what the run used and nothing older. A run starts from its nearest
+  ancestor's (`.github/actions/ccache-restore`), whatever the branch: with
+  `actions/cache` a branch of `rc-*` could read only `main`'s, and compiled
+  158 of 229 files again.
 - **Build report** (`.github/actions/build-report`, the job summary):
   ccache's hits and misses, and the 15 heaviest compiles of the run (peak
   memory, seconds; misses only: a wrapper in `CCACHE_PREFIX` times each).
@@ -1852,6 +1977,14 @@ ccache:stats` for the game machine's.
   Function names in `tandem.pdb` (`tools/game.sh bt`) are unaffected; a
   debugger looking for source lines may open the other worktree's file, or
   none if it is gone.
+
+## Do the tests notice?
+
+`tools/mutate.py` makes one build of a source file with a few hundred small
+changes in it, each behind a number, and runs the tests once per change: one
+they pass with is a rule nothing checks. Its header says how to run it. What
+it found first (2026-12-24): clocks that start at 0 in a test hide a turned
+sign (`now - since`), so a test's time starts elsewhere.
 
 ## Compile memory
 

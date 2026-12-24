@@ -113,6 +113,8 @@ public class TandemPartyEntry {
   public let root: ref<inkVerticalPanel>;
   public let name: ref<inkText>;
   public let state: ref<inkText>;
+  // Down and we revive them: "Reviving 7 s", in the state's place.
+  public let time: ref<inkText>;
   public let bar: ref<inkRectangle>;
   public let where: ref<inkHorizontalPanel>;
   public let arrow: ref<inkCanvas>;
@@ -249,8 +251,6 @@ public class TandemPartyHud {
   // game's notification queue both wait for the world (time.md, menus).
   private let m_pauseNote: ref<inkText>;
   private let m_pauseText: String;
-  // Our V down: how long before it gets up by itself (DownNote).
-  private let m_downNote: ref<inkText>;
 
   public static func BarWidth() -> Float {
     return 420.0;
@@ -299,10 +299,6 @@ public class TandemPartyHud {
       this.m_pauseNote.Reparent(null);
     }
     this.m_pauseNote = null;
-    if IsDefined(this.m_downNote) {
-      this.m_downNote.Reparent(null);
-    }
-    this.m_downNote = null;
     this.m_pauseText = "";
     this.m_root = null;
     this.m_plates = null;
@@ -399,6 +395,61 @@ public class TandemPartyHud {
     return false;
   }
 
+  // The partner's entry says where they are (its arrow and distance) now:
+  // their marker, held at the screen's edge, needs no label of its own, which
+  // sat on the list (revive-game, 2026-12-24).
+  public static func EntrySaysWhere(game: GameInstance, player: Uint32) -> Bool {
+    let presence = TandemPresenceSync.Of(game);
+    let hud = IsDefined(presence) ? presence.Hud() : null;
+    if !IsDefined(hud) || !hud.m_visible || !hud.m_listOn {
+      return false;
+    }
+    for entry in hud.m_entries {
+      if entry.player == player {
+        return entry.root.IsVisible() && entry.where.IsVisible();
+      }
+    }
+    return false;
+  }
+
+  // (test query hud rects) "NAME LEFT TOP RIGHT BOTTOM" of a widget as it is
+  // laid out, "" when it is not shown. `scale`: its tree's (the place told has
+  // it, the size does not).
+  public static func RectOf(name: String, widget: wref<inkWidget>, scale: Float) -> String {
+    if !IsDefined(widget) || !widget.IsVisible() {
+      return "";
+    }
+    let from = WidgetUtils.LocalToGlobal(widget, Vector2(0.0, 0.0));
+    let size = widget.GetDesiredSize();
+    return s"\(name) \(RoundF(from.X)) \(RoundF(from.Y)) \(RoundF(from.X + size.X * scale)) \(RoundF(from.Y + size.Y * scale))";
+  }
+
+  // The texts of the party list as they are drawn, and the down line's
+  // ("|" between; "none").
+  public func Rects() -> String {
+    let all: array<String>;
+    ArrayPush(all, TandemDownBar.Rect());
+    if this.m_visible && this.m_listOn {
+      for entry in this.m_entries {
+        if entry.root.IsVisible() {
+          ArrayPush(all, TandemPartyHud.RectOf(s"name\(entry.player)", entry.name, this.m_scale));
+          ArrayPush(all, TandemPartyHud.RectOf(s"state\(entry.player)", entry.state, this.m_scale));
+          ArrayPush(all, TandemPartyHud.RectOf(s"time\(entry.player)", entry.time, this.m_scale));
+          if entry.where.IsVisible() {
+            ArrayPush(all, TandemPartyHud.RectOf(s"distance\(entry.player)", entry.distance, this.m_scale));
+          }
+        }
+      }
+    }
+    let value = "";
+    for one in all {
+      if StrLen(one) > 0 {
+        value += (StrLen(value) > 0 ? "|" : "") + one;
+      }
+    }
+    return StrLen(value) > 0 ? value : "none";
+  }
+
   // The partner's head is down near its feet (HeadOf).
   public static func LyingNow(game: GameInstance, player: Uint32) -> Bool {
     let presence = TandemPresenceSync.Of(game);
@@ -422,8 +473,9 @@ public class TandemPartyHud {
     return IsDefined(hud) && hud.Covered();
   }
 
+  // (`presence hud hudhidden on|off|auto` forces it too: time-mod-slowmo.)
   public func Covered() -> Bool {
-    return IsDefined(this.m_host) && !this.HostShown();
+    return this.Forced(3, IsDefined(this.m_host) && !this.HostShown());
   }
 
   // ---- widgets ----
@@ -490,34 +542,6 @@ public class TandemPartyHud {
     this.m_pauseNote.SetText(text);
     this.m_pauseNote.SetVisible(StrLen(text) > 0);
     TandemNative.Log(StrLen(text) > 0 ? s"hud: paused note shown [\(text)]" : "hud: paused note gone");
-  }
-
-  // Our V down with nobody reviving it: how long before it gets up by itself
-  // ("": nothing to say). Under the pause note's line (Revive.reds CountDown).
-  public func DownNote(text: String) -> Void {
-    if !IsDefined(this.m_downNote) {
-      let window = this.Window();
-      if !IsDefined(window) || StrLen(text) == 0 {
-        return;
-      }
-      let note = TandemPartyHud.Text(n"tandem_down_left", 40, n"Medium", n"MainColors.Red", 0u);
-      note.SetAnchor(inkEAnchor.TopCenter);
-      note.SetAnchorPoint(Vector2(0.5, 0.0));
-      note.SetHAlign(inkEHorizontalAlign.Center);
-      note.Reparent(window);
-      this.m_downNote = note;
-    }
-    let scale = this.m_scale > 0.0 ? this.m_scale : 1.0;
-    this.m_downNote.SetScale(Vector2(scale, scale));
-    this.m_downNote.SetMargin(inkMargin(0.0, 330.0 * scale, 0.0, 0.0));
-    this.m_downNote.SetText(text);
-    this.m_downNote.SetVisible(StrLen(text) > 0);
-  }
-
-  // (test query revive note) What that line shows now, read from the screen's
-  // own text ("none": nothing).
-  public func DownText() -> String {
-    return IsDefined(this.m_downNote) && this.m_downNote.IsVisible() ? this.m_downNote.GetText() : "none";
   }
 
   // A text in the HUD's font: in a colour of the game's style (`style`), or
@@ -628,6 +652,10 @@ public class TandemPartyHud {
     entry.state = TandemPartyHud.Text(n"state", 30, n"Regular", n"MainColors.Red", 0u);
     entry.state.SetVisible(false);
     entry.state.Reparent(root);
+    // What is left of our revive of them: larger, in the game's light colour.
+    entry.time = TandemPartyHud.Text(n"time", 38, n"Medium", n"MainColors.White", 0u);
+    entry.time.SetVisible(false);
+    entry.time.Reparent(root);
 
     // Off screen: an arrow turned their way, and how far.
     let where = new inkHorizontalPanel();
@@ -1576,7 +1604,10 @@ public class TandemPartyHud {
         text = TandemText.F("Party-Wanted", s"\(stage)");
       }
       entry.state.SetText(text);
-      entry.state.SetVisible(StrLen(text) > 0);
+      let timed = status == 1 && left >= 0.0;
+      entry.state.SetVisible(!timed && StrLen(text) > 0);
+      entry.time.SetText(timed ? text : "");
+      entry.time.SetVisible(timed);
 
       // Where they are: the body here, hidden or not (a V elsewhere has
       // its body where it was left). A body just spawned stands at the
