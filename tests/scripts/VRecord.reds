@@ -386,7 +386,7 @@ public class TandemVmTestVRecord {
     record.VmTestSnapshot(3);
     TandemVmEqualStr(TandemVmGetStr("snap"), s"3 item Items.VmGun 7 x1; data Items.VmGun 7; stat \(EnumInt(gamedataStatType.WasItemUpgraded))=1; stat \(EnumInt(gamedataStatType.Quality))=3; part AttachmentSlots.Scope Items.VmOldScope 5; 3 item Items.VmJunk 2 x5; 3 item Items.VmScope 3 x1; vehicle Vehicle.VmOwned; boost \(EnumInt(gamedataStatType.Humanity)); spec Items.VmKnown; ", "the gun's stats and scope, the stacks by quantity alone, the garage, the V's own capacity, the spec");
     let order = StrSplit(TandemVmGetStr("order"), " ");
-    TandemVmEqualInt(ArraySize(order), 18, "every stat the game keeps on an item (17), once");
+    TandemVmEqualInt(ArraySize(order), 17, "every stat the game keeps on an item, once");
     TandemVmEqualStr(order[1], s"\(EnumInt(gamedataStatType.LootLevel))", "the loot's level before its roll");
     TandemVmEqualStr(order[11], s"\(EnumInt(gamedataStatType.WasItemUpgraded))", "the upgrades before the tier");
     TandemVmEqualStr(order[12], s"\(EnumInt(gamedataStatType.Quality))", "the tier");
