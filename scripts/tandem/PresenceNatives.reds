@@ -190,7 +190,7 @@ public native class TandemPresence extends IScriptable {
   // ragdoll has now (-1: none to read): a copy's cut against its owner's.
   public static native func CorpseBodies(npc: Uint32) -> Int32;
   public static native func RagdollBodies(entity: ref<Entity>) -> Int32;
-  public static native func Status(life: Int32, place: Int32, tier: Int32, storyFlags: Int32, paused: Bool, flags: Int32, remote: Bool) -> Int32;
+  public static native func Status(life: Int32, place: Int32, tier: Int32, storyFlags: Int32, paused: Bool, flags: Int32, remote: Bool, silent: Bool) -> Int32;
   public static native func Bearing(camera: Vector4, forward: Vector4, halfFov: Float, target: Vector4) -> TandemBearing;
   public static native func Project(camera: Vector4, forward: Vector4, right: Vector4, halfFov: Float, vertical: Bool, aspect: Float, target: Vector4) -> TandemScreenPoint;
   public static native func RoundedMetres(distance: Float) -> Int32;

@@ -839,7 +839,7 @@ void Endpoint::BumpEpoch(std::uint8_t reason) {
     if (regions::NpcsLeftOnEpoch(reason))
       InheritNpcsOf(m_you, false, m_pending);
     // Our V is no longer beside whoever it traded with.
-    if (reason != proto::kEpochJoin)
+    if (reason != proto::kEpochJoin && reason != proto::kEpochMoved)
       RouteTrade(m_trades.Drop(m_you, proto::TradeReason::Away), m_pending);
   } else {
     Send(
@@ -6756,6 +6756,20 @@ std::optional<net::Stats> Endpoint::LinkStatsOf(proto::PlayerId player) const {
     if (id == player)
       return m_session->StatsOf(peer);
   return std::nullopt;
+}
+
+std::vector<proto::PlayerId> Endpoint::SilentPlayers() const {
+  std::vector<proto::PlayerId> out;
+  if (!IsJoined() || m_ended)
+    return out;
+  for (const auto &[id, info] : m_players) {
+    if (id == m_you)
+      continue;
+    const auto link = LinkStatsOf(IsHost() ? id : m_host);
+    if (link && std::chrono::milliseconds{link->unheardMs} >= m_timing.silent)
+      out.push_back(id);
+  }
+  return out;
 }
 
 void Endpoint::Leave(const std::string &reason) {

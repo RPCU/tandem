@@ -133,6 +133,11 @@ bool AloneDies(bool lost, float now, float since);
 // from the keyboard) never leaves it on the ground for good.
 inline constexpr float kDownFor = 120.0f;
 bool GivesUp(std::int32_t life, bool reviving, float now, float since);
+// ...and what our downed V is told of it: the whole seconds left before it
+// gets up beside a partner by itself; -1: nothing to count (not down, being
+// revived, a revive waiting for our car, or nobody up to get up beside).
+std::int32_t DownLeft(std::int32_t life, bool reviving, std::int32_t upOthers, float now,
+                      float since);
 // After a lost session (guest): back in the host's session, the host's V up
 // and seen (its position's W > 0).
 bool BackAfterLoss(bool back, std::int32_t hostLife, float hostW);

@@ -895,7 +895,7 @@ hostile [KIND]`, `device floor N|other`, `device pause|resume` (the nearest
   lift held on its way and let go, as a quest does), `device station N` — the nearest
   device of a kind (door autodoor lift camera turret sentry barrel mine ap
   radio vending billboard any; a barrel or a mine still whole, an automatic
-  door neither locked nor sealed; `vending` a vending machine of any kind,
+  door neither locked nor sealed; `disposal` a body container with room left; `vending` a vending machine of any kind,
   `billboard` an ad screen; ATMs have no controller class of their own in
   2.50's scripts) around V; `test query device
 KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
