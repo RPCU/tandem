@@ -250,8 +250,9 @@ scaling` (`degradations.md`), over once it is back. A base vanilla or a
   puppet, for the NPCs each runs ("Movement noise" below). Grenade and other
   projectile explosions are broadcast by the projectile, not the V: a
   grenade's copy explodes on each game and gives out its own
-  (`combat-coverage.md`, "Throws"). Gunshots heard from the puppet: `stealth-host`, passed
-  2026-12-22. Each puppet
+  (`combat-coverage.md`, "Throws"). A gunshot given out as a noise from the puppet:
+  `stealth-host`, passed 2026-12-22; whether an NPC turns to it is not
+  checked. Each puppet
   has an attitude group of its own (`tandem_player_N`, Attitudes.reds),
   because in `player` hostility to one V becomes hostility to all: so
   hostility to one guest's V reaches neither the host's V nor another

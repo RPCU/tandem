@@ -931,8 +931,9 @@ KIND|ENTITY look` (an explosive's entity: whole or wreck), `state` (its
 
 ## Open
 
-- **Not run in game.** Every engine call in `Devices.reds` is read from the
-  2.50 scripts and compiles; the list to verify is §13.30, "To verify in game", of the research file.
+- **What has run in game**: `coverage.md`, the devices' rows. Every engine
+  call in `Devices.reds` is read from the 2.50 scripts; what no scenario
+  shows is listed in §13.30, "To verify in game", of the research file.
 - **Glass and breakable scenery, not run in game**: the list is §13.90,
   "To verify in game". Unknown until then: whether every pane notifies
   (`systemsToNotifyFlags` is per node), whether the impulse alone
