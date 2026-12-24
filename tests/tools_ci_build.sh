@@ -24,6 +24,7 @@ cat >"$box/bin/gh" <<'P'
 #!/usr/bin/env bash
 case $2 in
 */zip) cat "$GITHUB_BOX/$(basename "$(dirname "$2")").zip" ;;
+*/runs/*) jq --arg i "${2##*/}" '.artifacts[] | select(.id == ($i | tonumber)) | {path: (.path // ".github/workflows/ci.yaml"), event: (.event // "push"), head_sha: .workflow_run.head_sha}' "$GITHUB_BOX/list.json" ;;
 *name=*) jq --arg n "${2##*name=}" '{artifacts: [.artifacts[] | select(.name == $n)]}' "$GITHUB_BOX/list.json" ;;
 *) cat "$GITHUB_BOX/list.json" ;;
 esac
@@ -46,8 +47,8 @@ scripts=$(commit tools/only) # nothing the binaries read
 second=$(commit core/a)
 
 entries=()
-artifact() { # ID NAME COMMIT
-  entries+=("$(jq -nc --argjson i "$1" --arg n "$2" --arg c "$3" '{id: $i, name: $n, expired: false, size_in_bytes: 1048576, workflow_run: {head_sha: $c}}')")
+artifact() { # ID NAME COMMIT: from the repository named in $from (7: ours)
+  entries+=("$(jq -nc --argjson i "$1" --arg n "$2" --arg c "$3" --argjson f "${from:-7}" '{id: $i, name: $n, expired: false, size_in_bytes: 1048576, workflow_run: {id: $i, head_sha: $c, repository_id: 7, head_repository_id: $f}}')")
   printf '%s\n' "${entries[@]}" | jq -s '{artifacts: .}' >"$GITHUB_BOX/list.json"
 }
 dll() { # ID COMMIT
@@ -94,7 +95,25 @@ refused() { # COMMIT WORDS
   grep -q "$2" <<<"$said" || fail "refused for another reason than '$2': $said"
 }
 refused "$second" 'CI has no DLL'
+# A fork's pull request, with the names and the commit of ours.
+from=8 dll 6 "$second"
+refused "$second" "not taken: .*: a fork's"
+refused "$second" 'CI has no DLL'
+# One of ours that carries another commit's name.
+last() { # JQ: the newest artifact changed so
+  jq ".artifacts[-1] |= ($1)" "$GITHUB_BOX/list.json" >"$box/list.new"
+  mv "$box/list.new" "$GITHUB_BOX/list.json"
+}
+last ".workflow_run.head_repository_id = 7 | .workflow_run.head_sha = \"$first\""
+refused "$second" 'not taken: .*: built at another commit'
+# Another workflow's, or a pull request's run.
+last ".workflow_run.head_sha = \"$second\" | .event = \"pull_request\""
+refused "$second" 'not taken: .* on pull_request'
+last '.event = "push" | .path = ".github/workflows/other.yaml"'
+refused "$second" 'not taken: .* by .github/workflows/other.yaml'
 dll 3 "$second"
+refused "$second" 'CI has no mock player'
+from=8 mock 7 "$second" "$second"
 refused "$second" 'CI has no mock player'
 # A mock that carries another core's name, as a stale file would.
 mock 4 "$second" "$first"
