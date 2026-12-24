@@ -33,15 +33,18 @@ from one reading to the next, nothing else changed: the field rewritten,
 seen once a second): with no write of the field, none from the first
 second, a stronger sign than no transfer.
 
-Two guns fired in a minute when two records' weak counts each changed at
-least WEAK_FIRED times at readings where their strong counts held (what a
+Two guns fired in a minute when two records' weak counts (with --gun,
+that gun's record and another's) each changed at least WEAK_FIRED times at readings where their strong counts held (what a
 gun's shots hold in flight; still while held and not fired): what says a
-quiet field is quiet with both guns firing, not for want of fire.
+quiet field is quiet with both guns firing, not for want of fire. The
+control: the weak changes between an arming and the wake after it (the
+gangers armed, no target yet; none, or that sign proves nothing).
 
-Usage: record-transfers.py RUN.txt [...]: one line per file, `transfers
-N in M min watched, F min of fire, G min with two guns firing, X flip(s)
-(R a minute), U unclear, L lone fall(s): TIME FROM>TO ...; lone: TIME
-RECORD`.
+Usage: record-transfers.py [--gun RECORD] RUN.txt [...]: one line per
+file, `transfers N in M min watched, F min of fire, G min with two guns
+firing (GUN A, another B), X flip(s) (R a minute), U unclear, L lone
+fall(s): TIME FROM>TO ...; lone: TIME RECORD; control: C weak change(s)
+in S s armed with no target`.
 """
 
 import re
@@ -53,6 +56,7 @@ EDGE = 10  # readings each end of a segment compared with its neighbours'
 TS = re.compile(r"^\[\d+-\d+-\d+ (\d+):(\d+):(\d+)\.(\d+)\]")
 COUNT = re.compile(r"([\w.<>:]+): strong (\d+) weak (\d+)")
 ARMED = re.compile(r"npc hostile weapons: ")
+WAKE = re.compile(r"npc hostile wake: ")
 STOP = re.compile(r"npc hostile (kill|clear|arm): |npc hostile: \S+ spawning ")
 
 
@@ -91,6 +95,32 @@ def windows(lines):
         if cur[start:]:
             trimmed.append(cur[start:])
     return trimmed
+
+
+def controls(lines):
+    """The controls: readings from an arming to the wake after it (the
+    four armed, no target yet), when a half minute or more. The weak count
+    changes there at readings where the strong count held, and the seconds:
+    none, or the firing sign proves no firing."""
+    changes, span, cur = 0, 0.0, None
+    for line in lines:
+        t = seconds(line)
+        if t is None:
+            continue
+        if "record watch, " in line:
+            if cur is not None:
+                cur.append((t, {n: (int(s), int(w)) for n, s, w in COUNT.findall(line)}))
+        elif WAKE.search(line):
+            if cur and cur[-1][0] - cur[0][0] >= 30:
+                span += cur[-1][0] - cur[0][0]
+                for (_, a), (_, b) in zip(cur, cur[1:]):
+                    changes += sum(1 for k in set(a) & set(b) if a[k][1] != b[k][1] and a[k][0] == b[k][0])
+            cur = None
+        elif re.search(r"npc hostile arm: ", line):
+            cur = []
+        elif STOP.search(line) or ARMED.search(line):
+            cur = None
+    return changes, span
 
 
 def levels(part, names):
@@ -160,34 +190,44 @@ def flips(readings):
     return n
 
 
-def firing(readings):
-    """Seconds of minutes in which two records' guns both fired: each with
-    WEAK_FIRED weak count changes or more at readings where its strong count
-    held (what its shots' flight holds; none while held and not fired,
-    2026-12-24, and none of the target's field, which is strong)."""
-    out, i = 0.0, 0
+def firing(readings, gun):
+    """Seconds of minutes in which GUN's record and another record both
+    fired (any two records when GUN is None), and the seconds in which each
+    side did: each with WEAK_FIRED weak count changes or more at readings
+    where its strong count held (what its shots' flight holds; none while
+    held and not fired, 2026-12-24, and none of the target's field, which
+    is strong)."""
+    both, mine, other, i = 0.0, 0.0, 0.0, 0
     while i < len(readings):
         j = i
         while j < len(readings) and readings[j][0] - readings[i][0] < 60:
             j += 1
         part = readings[max(i - 1, 0) : j]
         names = set.intersection(*(set(d) for _, d in part))
-        fired = 0
+        fired = set()
         for k in names:
             n = sum(1 for (_, a), (_, b) in zip(part, part[1:]) if a[k][1] != b[k][1] and a[k][0] == b[k][0])
-            fired += n >= WEAK_FIRED
-        if fired >= 2:
-            out += readings[j - 1][0] - readings[i][0]
+            if n >= WEAK_FIRED:
+                fired.add(k)
+        span = readings[j - 1][0] - readings[i][0]
+        if gun is None:
+            ok_mine, ok_other = len(fired) >= 1, len(fired) >= 2
+        else:
+            ok_mine, ok_other = gun in fired, bool(fired - {gun})
+        mine += span if ok_mine else 0.0
+        other += span if ok_other else 0.0
+        both += span if ok_mine and ok_other else 0.0
         i = j
-    return out
+    return both, mine, other
 
 
-def judge(lines):
-    moves, watched, unclear, lone, fire, flipped, fired = [], 0.0, 0, [], 0.0, 0, 0.0
+def judge(lines, gun=None):
+    moves, watched, unclear, lone, fire, flipped = [], 0.0, 0, [], 0.0, 0
+    fired = [0.0, 0.0, 0.0]
     for readings in windows(lines):
         fire += readings[-1][0] - readings[0][0]
         flipped += flips(readings)
-        fired += firing(readings)
+        fired = [a + b for a, b in zip(fired, firing(readings, gun))]
         prev, stirs = None, 0
         for part, head, tail, (lo, hi) in segments(readings):
             if len(part) < MIN_SEGMENT:
@@ -213,7 +253,7 @@ def judge(lines):
                 elif step[0] == "unclear":
                     unclear += 1
             prev = tail
-    return moves, watched / 60.0, unclear, lone, fire / 60.0, flipped, fired / 60.0
+    return moves, watched / 60.0, unclear, lone, fire / 60.0, flipped, [f / 60.0 for f in fired]
 
 
 def clock(t):
@@ -222,20 +262,26 @@ def clock(t):
 
 
 def main():
-    for path in sys.argv[1:]:
+    args, gun = sys.argv[1:], None
+    if args[:1] == ["--gun"]:
+        gun, args = args[1], args[2:]
+    for path in args:
         try:
             lines = open(path, errors="replace").read().splitlines()
         except OSError as e:
             print(f"{path}: {e}")
             continue
-        moves, minutes, unclear, lone, fire, flipped, fired = judge(lines)
+        moves, minutes, unclear, lone, fire, flipped, (fired, mine, other) = judge(lines, gun)
+        still, held = controls(lines)
         listed = " ".join(f"{clock(t)} {short(a)}>{short(b)}" for t, a, b in moves)
         alone = " ".join(f"{clock(t)} {short(a)}" for t, a in lone)
         print(
-            f"transfers {len(moves)} in {minutes:.1f} min watched, {fire:.1f} min of fire, {fired:.1f} min with two guns firing, "
+            f"transfers {len(moves)} in {minutes:.1f} min watched, {fire:.1f} min of fire, {fired:.1f} min with two guns firing "
+            f"({short(gun) if gun else 'one'} {mine:.1f}, {'another' if gun else 'two'} {other:.1f}), "
             f"{flipped} flip(s) ({flipped / fire if fire else 0:.1f} a minute), {unclear} unclear, {len(lone)} lone fall(s)"
             + (f": {listed}" if listed else "")
             + (f"; lone: {alone}" if alone else "")
+            + (f"; control: {still} weak change(s) in {held:.0f} s armed with no target" if held else "; control: none")
         )
 
 

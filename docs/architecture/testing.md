@@ -793,16 +793,21 @@ it; no combat target within 12 s is `STAGING FAILED`, as is a mock guest of
 another release, a puppet never spawned or a guest gone; the verdict names the
 guest's version). The target's
 last-shot field makes two records' strong counts flip between two states
-at a flat sum; `tools/record-transfers.py RUN.txt` counts the lasting
+at a flat sum; `tools/record-transfers.py --gun RECORD RUN.txt` counts the lasting
 transfers (the pair of states shifted by one for good, the sum flat, the
 losing record's weak count not lower: a ganger changing guns drops both)
 and the minutes watched (two records flipping, nothing else moving), the
-flips a minute and the minutes with two guns firing (two records' weak
-counts changing while their strong counts hold: their shots in flight). A
-part races (one transfer or more), has none (none in 8 minutes watched: at
-the 4 in 7.7 minutes seen at V hosted on 2026-12-24, a 2 % chance; or
-under one flip a minute in 8 minutes with two guns firing: the field left
-alone), or is unmeasured, never a pass; the rule is fixed before the
+flips a minute and the minutes with two guns firing (the armed gun's
+record and another's weak counts changing while their strong counts hold:
+their shots in flight; still in the control, a minute armed with no
+target before the wake, or that sign proves nothing; it shows a gun in use,
+not whom it hit: with the shooter-record fix nothing traces that at our V,
+and at the puppet the shots the host announced, by gun, are a second sign,
+in the verdict). A part races (one transfer or more), has none (8
+minutes with both guns firing, and none in 8 minutes watched: at the 4 in
+7.7 minutes seen at V hosted on 2026-12-24, a 2 % chance; or under one
+flip a minute of that fire: the field left alone), or is unmeasured, never
+a pass; the rule is fixed before the
 deciding runs; the baselines between cycles are logged, not judged (dropped
 guns going when the game clears them and gangers changing guns move
 them; `npc hostile kill`, their guns dropped, is no longer in the run).
