@@ -82,12 +82,20 @@ not players. So:
   "combat started" counts only when our V did something in the last 10 s (its
   own hit, or a `Crime` from the owner: `PreventionSystem.TandemCopysOwn`), a
   copy's call to the police never (`CallPolice`): its own game makes it.
-- **Known limits** (read in the code). An owner's officer that turns on a
-  partner's puppet nobody hit (a weapon drawn, trespass) tells nobody: no
-  star, where single player gives one. Our own V can
-  lose a witness's star when only the attack's instigator names it and it did
-  nothing for 10 s: a grenade that hurts nobody, a caller slow to its phone, a
-  body found later (vanilla names the local V there whoever it was).
+- **An officer that turns on a partner's V nobody hit** gives that V the star
+  single player gives. The game that runs the officer tells: only when the
+  officer answered a hostile stimulus that V made and it saw (the ones
+  vanilla lets an officer fight for, `CanTriggerPreventionCombatDirectly`: a
+  car rammed or taken, a crime, a hit in a fight; a weapon drawn is none of
+  them alone either): `TandemPolice.SawCause`, then `Crime` kind 2 to that
+  player's game, once in 10 s and only at no star. A copy's answer tells
+  nothing, nor does an officer that took a threat or an ally's fight: no deed
+  to name. A stimulus the game broadcasts for its own player only reaches no
+  officer from a puppet, and gives no star.
+- **Known limit** (read in the code). Our own V can lose a witness's star when
+  only the attack's instigator names it and it did nothing for 10 s: a grenade
+  that hurts nobody, a caller slow to its phone, a body found later (vanilla
+  names the local V there whoever it was).
 
 `Crime` has kinds for damage and a kill as well: unused today (the
 offender's game sees its own hits), kept for the cases found in game where

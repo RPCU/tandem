@@ -2055,7 +2055,8 @@ void Referee::FromGuest(p::PlayerId from, const p::Message &message) {
           std::format("player {} said how player {}'s car is damaged: its owner's game says that",
                       from, damage->vehicle));
   } else if (const auto *crime = std::get_if<p::Crime>(&message)) {
-    // An area owner's word on another's V: a game never blames its own.
+    // The word of the game that runs the witness or the officer on another's
+    // V: a game never blames its own.
     if (crime->player == from)
       Add("authority.own-state-back",
           std::format("player {} reported its own V's crime: its game scores those itself", from));

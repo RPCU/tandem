@@ -7,6 +7,42 @@ public abstract class VmStubsPolice {
     TandemVmSetInt("crimeKind", kind);
     TandemVmSetInt("crimes", TandemVmGetInt("crimes") + 1);
   }
+
+  public static func TandemStreet_HeatStage(player: Uint32) -> Int32 {
+    return TandemVmGetInt(s"heat:\(player)");
+  }
+
+  // Queued from a job, taken by the tick (VmSession).
+  public static func TandemStreaming_QueuePoint(kind: Int32, entity: EntityID, other: EntityID, name: CName, position: Vector4, value: Int32) -> Void {
+    let session = TandemVmGet("session") as VmSession;
+    if !IsDefined(session) {
+      return;
+    }
+    let point: TandemStreamedPoint;
+    point.entity = entity;
+    point.other = other;
+    point.name = name;
+    point.x = position.X;
+    point.y = position.Y;
+    point.z = position.Z;
+    point.value = value;
+    ArrayPush(session.points, point);
+    ArrayPush(session.kinds, kind);
+  }
+}
+
+// An officer.
+public class VmOfficer extends VmNpc {
+  public func IsPrevention() -> Bool {
+    return true;
+  }
+
+  public static func New(hash: Uint64) -> ref<VmOfficer> {
+    let npc = new VmOfficer();
+    npc.vmRecord = t"Character.Test";
+    TandemVmPlace(npc, EntityID.FromHash(hash), new Vector4(6.0, 0.0, 0.0, 1.0), 0.0);
+    return npc;
+  }
 }
 
 // A witness, with what it reacts to.
@@ -28,6 +64,10 @@ public class VmWitness extends VmNpc {
 }
 
 public class VmPoliceSystem extends VmTandemSystem {
+  public func NpcsSync() -> ref<TandemNpcs> {
+    return this.m_npcs;
+  }
+
   public func PlayerOfPuppet(id: EntityID) -> Uint32 {
     let i = 0;
     while i < ArraySize(this.vmPuppets) {
@@ -146,6 +186,61 @@ public class TandemVmTestPolice {
     TandemVmAssert(police.Engaged(null, partner), "ours: not our V's");
     TandemVmEqualInt(TandemVmGetInt("crimeOf"), 2, "the partner's game is told");
     TandemVmEqualInt(TandemVmGetInt("crimeKind"), 2, "a fight");
+  }
+
+  // An officer we run answers something it saw the partner do, whom nobody
+  // hit: that V's game is told once, and gives it the star; ours gets none.
+  public static func TestAnOfficersCauseGivesTheDoerAStar() -> Void {
+    let player: ref<GameObject>;
+    let partner: ref<GameObject>;
+    let police = TandemVmTestPolice.WitnessGame(player, partner);
+    let npcs = new TandemNpcs();
+    (TandemSystem.Of(GetGameInstance())).m_npcs = npcs;
+    TandemVmSet("session", new VmSession());
+    let ours = VmOfficer.New(9601ul);
+    TandemPolice.SawCause(ours, partner);
+    TandemPolice.SawCause(VmOfficer.New(9602ul), partner);
+    TandemVmEqualInt(TandemVmTestPolice.TakeCauses(police), 1, "told once, though two saw it");
+    TandemVmEqualInt(TandemVmGetInt("crimeOf"), 2, "the one who did it");
+    TandemVmEqualInt(TandemVmGetInt("crimeKind"), 2, "an officer's fight");
+    // On the partner's game: its V's act, so its own copy of that officer
+    // counts, once; a second word at a star asks for no other.
+    let theirs = new PreventionSystem();
+    theirs.TandemOwnAct();
+    theirs.VmTestStarted(TandemVmTestPolice.Request(ours));
+    TandemVmEqualStr(theirs.VmTestSeen(), "EnterCombat, place known", "the partner's star");
+    // Wanted already, as we hear it: nothing to tell.
+    TandemVmSetInt("heat:2", 1);
+    TandemVmSetTime(130.0);
+    TandemPolice.SawCause(ours, partner);
+    TandemVmEqualInt(TandemVmTestPolice.TakeCauses(police), 1, "no second word");
+  }
+
+  // What names no deed of the partner's tells nobody: a copy's own answer,
+  // our V's deed (vanilla's), a bystander's, a ganger that turns.
+  public static func TestNoCauseNoWord() -> Void {
+    let player: ref<GameObject>;
+    let partner: ref<GameObject>;
+    let police = TandemVmTestPolice.WitnessGame(player, partner);
+    let npcs = new TandemNpcs();
+    (TandemSystem.Of(GetGameInstance())).m_npcs = npcs;
+    TandemVmSet("session", new VmSession());
+    let copy = VmOfficer.New(9603ul);
+    npcs.VmTestProxy(43u, copy.GetEntityID());
+    TandemPolice.SawCause(copy, partner);
+    TandemPolice.SawCause(VmOfficer.New(9604ul), player);
+    TandemPolice.SawCause(VmOfficer.New(9605ul), VmScene.Npc(9606ul, t"Character.Test", new Vector4(1.0, 0.0, 0.0, 1.0)));
+    TandemPolice.SawCause(VmScene.Npc(9607ul, t"Character.Test", new Vector4(1.0, 0.0, 0.0, 1.0)), partner);
+    TandemVmEqualInt(TandemVmTestPolice.TakeCauses(police), 0, "nobody told");
+  }
+
+  // The tick's side: every cause queued, taken; the crimes sent so far.
+  private static func TakeCauses(police: ref<TandemPolice>) -> Int32 {
+    let causes = TandemStreaming.TakePoints(TandemPointKind.PoliceCause());
+    for cause in causes {
+      police.Caused(cause);
+    }
+    return TandemVmGetInt("crimes");
   }
 
   // Nobody else here: vanilla's rules, whatever the witness saw.

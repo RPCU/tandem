@@ -250,6 +250,7 @@ ReactionManagerComponent.OnSecurityAreaCrossingPerimeter 6b8a64eb6747 2.51
 ReactionManagerComponent.ReactOnPlayerStealthStim d4a867f23db7 2.51
 ReactionManagerComponent.ShouldEventBeProcessed 512b2865d8e6 2.51
 ReactionManagerComponent.ShouldStimBeProcessed a8b93b931b0d 2.51
+ReactionManagerComponent.TryTriggerCombatOrAlertedFromHostileStim 0633bf0e30f0 2.51
 ReloadEvents.OnEnter 442916b6774a 2.51
 ReloadEvents.OnExit b6ba9c4ec0c2 2.51
 RetractableAd.OnPhysicalDestructionEvent 7dfc24de91ef 2.51
