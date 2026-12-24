@@ -156,13 +156,20 @@ kept with `VM_COST_OUT`.
 
 A count is not a time: it leaves out what the engine does inside a call. A
 cheaper count is a gain only once `perf:` lines in game say so. How far the
-two agree (the host's slow ticks of pair-crowd-crossings, 125 NPCs, rc-041d
-and share-even-3e, 2026-12-24): an instruction takes about 31 ns, and the
-sections made of instructions (budget, around, reborn) follow their count to
-some 40%; a call takes 0.3 µs there and 3 to 4 µs in `npc listed`, so that
-section, 5,200 calls and three quarters of its time in them, fell by 2 to 16%
-where its instructions fell by 57%. The weight of 12 instructions a call is
-right for the cheap ones alone: look at the calls (`show`) before the sum.
+two agree (pair-crowd-crossings, the host with 125 NPCs, rc-041d and
+share-even-3e, 2026-12-24):
+
+- The order of the sections is the count's, and a section made of
+  instructions (budget, around, reborn) follows its count to some 40%.
+- A call is worth 10 instructions in the cheap sections and some 100 in
+  `npc listed`, which fell by 2 to 16% where its instructions fell by 57%.
+  The weight of 12 is right for the cheap ones alone: look at the calls
+  (`callers`) before the sum.
+- A time is the moment's: the same round took 9 ms on average and 45 in the
+  host's slow ticks, 115 of 116 of which fell while the partner's game on the
+  same machine loaded or had just arrived. Compare like with like (the
+  per-minute means, or slow ticks of the same cause); 31 ns an instruction is
+  a slow tick's, an ordinary one's is 3 to 5 times less.
 
 ## What it has been shown to catch
 
