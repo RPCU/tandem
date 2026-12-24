@@ -355,7 +355,7 @@ friendly fire off"):
 Enemy health and detection multiply the game's own difficulty, which the
 page names. One hit still takes no more of your health than the difficulty
 allows. Alone, nothing of this applies. Pick a row to step it up, or
-use left and right. The host's game difficulty applies to everyone too. A guest's own rules
+use the left and right arrows (on a QWERTY keyboard, A and D too). The host's game difficulty applies to everyone too. A guest's own rules
 count again when that guest hosts.
 
 ## Playing together
