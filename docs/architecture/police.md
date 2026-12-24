@@ -68,6 +68,14 @@ not players. So:
   if its own NPCs had seen its own V. When the culprit is the owner's V,
   or nobody we can name, vanilla runs untouched.
 
+- **A copy never raises our V's level by itself.** An NPC another game runs
+  thinks there; its copy here has a brain for the first moments after it
+  came, and officers' copies that came beside a fight took a partner's V as
+  their target and gave it a star for nothing (round-1, 2026-12-24). A copy's
+  "combat started" counts only when our V did something in the last 10 s (its
+  own hit, or a `Crime` from the owner: `PreventionSystem.TandemCopysOwn`), a
+  copy's call to the police never (`CallPolice`): its own game makes it.
+
 `Crime` has kinds for damage and a kill as well: unused today (the
 offender's game sees its own hits), kept for the cases found in game where
 it does not (a proxy that does not count as a civilian there, research §13.34 question 8).
