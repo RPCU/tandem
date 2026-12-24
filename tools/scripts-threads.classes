@@ -180,3 +180,4 @@ gameuiInventoryGameController < gameuiMenuGameController < inkGameController < w
 gameuiMenuItemListGameController < gameuiSaveHandlingController < gameuiMenuGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 gameuiVehicleShopGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 hudCarRaceController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
+interactionWidgetGameController < inkHUDGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable

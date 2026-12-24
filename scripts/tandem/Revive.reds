@@ -97,6 +97,8 @@ public class TandemRevive {
   private let m_quietSince: Float;
   // (test, revive keys) which actions reach us while down (DownKeys.reds).
   private let m_downKeys: ref<TandemDownKeys>;
+  // The game's prompts, not drawn while our V is down (DownPrompts.reds).
+  private let m_downPrompts: ref<TandemDownPrompts>;
   // The seconds of it the screen says, and one (CountDown; 0: nothing).
   private let m_downSaid: Int32;
   private let m_reviverStarts: array<Float>;
@@ -305,6 +307,7 @@ public class TandemRevive {
       this.Vulnerable(player);
       this.KeepFromCar(player, false);
       this.Kneel(player, false);
+      this.HoldPrompts();
     }
     ArrayClear(this.m_downPlayers);
     ArrayClear(this.m_downSpots);
@@ -487,7 +490,15 @@ public class TandemRevive {
       this.Revivals(player, others);
     }
     this.Kneel(player, this.m_holding != 0u);
+    this.HoldPrompts();
     this.DownedPoses(others);
+  }
+
+  private func HoldPrompts() -> Void {
+    if !IsDefined(this.m_downPrompts) {
+      this.m_downPrompts = new TandemDownPrompts();
+    }
+    this.m_downPrompts.Tick(this.m_game, this.IsDown());
   }
 
   // Our V kneels at a revive it holds, as the game crouches V (its
