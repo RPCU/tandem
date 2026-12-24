@@ -19,6 +19,12 @@ public class TandemVmTestPartyHud {
     TandemVmEqualStr(NameToString(TandemPartyHud.CarSlot()), "vehMappin", "the slot the game hangs a car's marker on");
   }
 
+  // `test query hud game`: a widget that is not there is hidden, by name
+  // (hud-layout counts what is shown).
+  public static func TestAWidgetNotThereIsHidden() -> Void {
+    TandemVmEqualStr(TandemPartyHud.GameWidget("boss", null), "boss hidden", "no widget");
+  }
+
   // What the entry (and the sign over its head) says of a partner nothing
   // comes from (presence::Status::Silent).
   public static func TestASilentPartnerIsSaid() -> Void {
