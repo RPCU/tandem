@@ -32,6 +32,7 @@ public class TandemDrawn {
   public let npc: EntityID;
   public let body: EntityID;
   public let player: Uint32;
+  public let since: Float;
   public let seenAt: Float;
 }
 
@@ -188,6 +189,7 @@ public class TandemAnger {
         drawn.npc = npc.GetEntityID();
         drawn.body = body.GetEntityID();
         drawn.player = player;
+        drawn.since = now;
         ArrayPush(this.m_drawn, drawn);
         TandemNative.Log(s"anger: \(TandemNames.Of(npc.GetRecordID())) turns on player \(player) too, close to the fight");
       }
@@ -260,24 +262,23 @@ public class TandemAnger {
     }
     let known = npcs.Known();
     for one in known {
-      if one.lastHitBy != 0u || one.lastOwnHitAt > 0.0 {
-        this.OwnDeed(one.id, one.lastHitBy, one.lastOwnHitAt > 0.0 ? you : 0u);
-      }
+      this.OwnDeed(one.id, one.lastHitBy, one.lastHitAt);
+      this.OwnDeed(one.id, you, one.lastOwnHitAt);
     }
   }
 
-  // `guest` or our own V (0: did not) hit that NPC.
-  public func OwnDeed(npc: EntityID, guest: Uint32, own: Uint32) -> Void {
-    let body = GameInstance.FindEntityByID(this.m_game, npc) as NPCPuppet;
-    if !IsDefined(body) || !IsDefined(body.GetAttitudeAgent()) {
+  // `player`'s V last hit that NPC at `at` (none: 0): a deed when it was
+  // drawn in by then, not one of an earlier fight.
+  public func OwnDeed(npc: EntityID, player: Uint32, at: Float) -> Void {
+    let drawn = player != 0u ? this.DrawnOf(npc, player) : null;
+    if !IsDefined(drawn) || at <= drawn.since {
       return;
     }
-    let group = body.GetAttitudeAgent().GetAttitudeGroup();
-    for player in [guest, own] {
-      if player != 0u && IsDefined(this.DrawnOf(npc, player)) {
-        this.Note(group, player, false);
-        this.Keep(group, player);
-      }
+    let body = GameInstance.FindEntityByID(this.m_game, npc) as NPCPuppet;
+    if IsDefined(body) && IsDefined(body.GetAttitudeAgent()) {
+      let group = body.GetAttitudeAgent().GetAttitudeGroup();
+      this.Note(group, player, false);
+      this.Keep(group, player);
     }
   }
 

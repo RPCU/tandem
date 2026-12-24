@@ -721,7 +721,9 @@ any attitude (`NpcAttitude`): no message of its own.
 - **Known limits.** An NPC handed over while a V is drawn in stays hostile to
   it (the new owner knows no deed). Cameras and turrets of an angered zone
   are not covered. A quest's behaviour that uses the first call on an NPC
-  no quest marks counts as a deed.
+  no quest marks counts as a deed; and a deed lasts the session, so a later
+  quest that turns an unmarked NPC of that group is told to a V far off only
+  once it comes near.
 - Tests: `tests/npcs_test.cpp`, VM `TandemVmTestAnger`
   (`TestQuestWordCopied`: a quest's fight reaches everyone); scenarios
   `pair-shared-anger`, `pair-shared-anger-guest` (far, near, away; the host

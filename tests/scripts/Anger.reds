@@ -14,10 +14,10 @@ public abstract class VmStubsAnger {
     if !drawn {
       return culprit && fightGoesOn && attitude == 1 && near ? 1 : 0;
     }
-    if !fightGoesOn || !near {
+    if !fightGoesOn || !near || attitude == 0 {
       return 2;
     }
-    return attitude != 2 ? 1 : 0;
+    return attitude == 1 ? 1 : 0;
   }
 }
 
@@ -195,10 +195,17 @@ public class TandemVmTestAnger {
     let scene = VmAnger.Scene();
     scene.Provoke(1);
     scene.Step(10.0);
-    scene.anger.OwnDeed(EntityID.FromHash(9511ul), 2u, 0u);
+    scene.anger.OwnDeed(EntityID.FromHash(9511ul), 2u, 12.0);
     scene.Calm();
     scene.Step(20.0);
     TandemVmEqualStr(scene.Seen(), "2 2 1;2 2 1;", "hit back: stays hostile");
+    scene = VmAnger.Scene();
+    scene.Provoke(1);
+    scene.Step(10.0);
+    scene.anger.OwnDeed(EntityID.FromHash(9511ul), 2u, 4.0);
+    scene.Calm();
+    scene.Step(20.0);
+    TandemVmEqualStr(scene.Seen(), "2 1 1;2 1 1;", "a hit of an earlier fight: let go of all the same");
     scene = VmAnger.Scene();
     scene.anger.Note(n"sixthstreet", 2u, false);
     scene.Provoke(1);

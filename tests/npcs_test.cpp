@@ -873,6 +873,8 @@ TEST_CASE("a provoked gang turns on every V close to the fight, and on none far 
   for (const float metres : {39.f, 41.f, 59.f})
     CHECK(AngerFor(true, false, true, 2, metres, -1.f) == Anger::None);
   CHECK(AngerFor(true, true, true, 1, 50.f, 50.f) == Anger::DrawIn);
+  // Made a friend of that V meanwhile (a quest, a scene): left one.
+  CHECK(AngerFor(true, true, true, 0, 10.f, 10.f) == Anger::LetGo);
   // Away from both, or the fight over: let go.
   CHECK(AngerFor(true, true, true, 2, 61.f, 61.f) == Anger::LetGo);
   CHECK(AngerFor(true, true, true, 2, 61.f, 30.f) == Anger::None);

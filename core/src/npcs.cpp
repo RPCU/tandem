@@ -294,9 +294,9 @@ Anger AngerFor(bool drawn, bool culprit, bool fightGoesOn, std::int32_t attitude
   if (!drawn)
     return culprit && fightGoesOn && attitude == 1 && within(kAngerIn) ? Anger::DrawIn
                                                                        : Anger::None;
-  if (!fightGoesOn || !within(kAngerOut))
+  if (!fightGoesOn || !within(kAngerOut) || attitude == 0)
     return Anger::LetGo;
-  return attitude != 2 ? Anger::DrawIn : Anger::None;
+  return attitude == 1 ? Anger::DrawIn : Anger::None;
 }
 
 bool EffectDropped(bool dead, bool relicMark, bool ownMarker, bool valid) {

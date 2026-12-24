@@ -312,7 +312,8 @@ std::int32_t MirrorApplied(std::int32_t said, std::int32_t applied, std::int32_t
 // the fight goes on; it is over for them kAngerCalm after the NPC calmed.
 // Hostile is not seen: the NPC still has to find them. Only a neutral NPC
 // is turned (`attitude`: EAIAttitude, 0 friendly, 1 neutral, 2 hostile): an
-// ally of that V stays one.
+// ally of that V stays one, and one a quest makes its friend meanwhile is
+// let go of.
 inline constexpr float kAngerIn = 40.0f, kAngerOut = 60.0f, kAngerCalm = 5.0f;
 enum class Anger : std::uint8_t { None = 0, DrawIn = 1, LetGo = 2 };
 bool FightGoesOn(bool fights, float foughtAt, float now);
