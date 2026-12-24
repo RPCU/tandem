@@ -14,6 +14,7 @@
 #include <limits>
 #include <numbers>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -1093,6 +1094,101 @@ Freezes DriverFreezes(Copy copy) {
   return result;
 }
 } // namespace
+
+namespace {
+struct Scanned {
+  double off{};       // metres off the car's own place (as drawn, so late), at most
+  double inScan{};    // the same from 1 s into the scan to its end
+  double after{};     // the same from 2 s after it on
+  double backward{};  // metres it ever went back
+  int put{};          // frames it was put there, not moved
+  double crawl{99.0}; // its drawn speed, mean from 1 s into the scan to its end
+};
+
+// The driver's world slowed to 0.03 from 8 to 13 s (a V scans in its car or
+// beside it: its game's own dilation, eased in over 0.2 s, out at once), its
+// car at `speed`, its frames at 30 a second (+-30 %) all along. The states
+// say the car's speed in real time (`real`), or as the slowed physics reads
+// it, undilated.
+Scanned ThroughAScan(double speed, bool real) {
+  Lcg rng{41};
+  const auto world = [](double t) {
+    return t < 8.0 || t >= 13.0 ? 1.0 : std::max(0.03, 1.0 - (t - 8.0) / 0.2 * 0.97);
+  };
+  std::vector<double> places; // each ms
+  double x = 0.0;
+  for (int ms = 0; ms < 20'000; ++ms) {
+    places.push_back(x);
+    x += speed * world(ms / 1e3) / 1e3;
+  }
+  const auto place = [&](double t) { return places[static_cast<std::size_t>(t * 1e3)]; };
+  std::vector<std::pair<std::uint64_t, proto::VehicleState>> sent;
+  std::uint32_t seq = 0;
+  for (double begun = 1.0; begun < 19.0; begun += rng.In(0.7, 1.3) / 30.0) {
+    const auto stamp = static_cast<std::uint64_t>(begun * 1e6);
+    sent.emplace_back(
+        stamp + static_cast<std::uint64_t>(rng.In(20'000, 60'000)),
+        proto::VehicleState{
+            .seq = ++seq,
+            .timeUs = stamp,
+            .position = {static_cast<float>(place(begun)), 0.f, 0.f},
+            .velocity = {static_cast<float>(real ? speed * world(begun) : speed), 0.f, 0.f}});
+  }
+  std::ranges::stable_sort(sent, {}, [](const auto &one) { return one.first; });
+  sync::VehicleTrack track;
+  std::size_t heard = 0;
+  double lastX = 0.0, crawled = 0.0, crawledS = 0.0;
+  int frames = 0;
+  Scanned result;
+  for (double begun = 3.0, step = 1.0 / 30; begun < 18.0;) {
+    const auto local = static_cast<std::uint64_t>(begun * 1e6);
+    while (heard < sent.size() && sent[heard].first <= local)
+      track.Push(sent[heard++].second);
+    const auto view = track.Draw(local, local - 100'000, static_cast<float>(step));
+    const double off = std::abs(view.position.x - place(begun - 0.1));
+    if (frames >= 2) {
+      const double moved = view.position.x - lastX;
+      result.off = std::max(result.off, off);
+      result.backward = std::max(result.backward, -moved);
+      result.put += std::abs(moved) > 3.0 * speed * step + 0.5 ? 1 : 0;
+      if (begun > 9.0 && begun < 13.0) {
+        result.inScan = std::max(result.inScan, off);
+        crawled += moved;
+        crawledS += step;
+      }
+      if (begun > 15.0)
+        result.after = std::max(result.after, off);
+    }
+    lastX = view.position.x;
+    ++frames;
+    step = rng.In(0.7, 1.3) / 30.0;
+    begun += step;
+  }
+  result.crawl = crawled / crawledS;
+  return result;
+}
+} // namespace
+
+TEST_CASE("a car whose driver's world a scan slows crawls on the others' games, and goes on") {
+  for (const double speed : {10.0, 25.0, 40.0}) {
+    CAPTURE(speed);
+    const auto real = ThroughAScan(speed, true);
+    const auto raw = ThroughAScan(speed, false);
+    for (const auto &[how, copy] :
+         {std::pair{std::string("in real time"), real}, std::pair{std::string("undilated"), raw}})
+      MESSAGE(speed << " m/s through a scan, its speed said " << how << ": off by " << copy.off
+                    << " m at most, " << copy.inScan << " in it, " << copy.after
+                    << " after; back by " << copy.backward << " m a frame, put " << copy.put
+                    << " times, at " << copy.crawl << " m/s in it");
+    CHECK(real.put == 0);
+    CHECK(real.backward < 0.01);
+    CHECK(real.inScan < 0.3);
+    CHECK(real.after < 0.1);
+    CHECK(real.crawl == doctest::Approx(0.03 * speed).epsilon(0.1));
+    // As it was said until 2026-12-24: put back by its car's length and more.
+    CHECK(raw.off > 4.0);
+  }
+}
 
 TEST_CASE("a copy rides through the driver's freezes as a car, not stopping and leaping") {
   // car041's ride: 0.4.0's drawing copied each freeze, the car stopping and

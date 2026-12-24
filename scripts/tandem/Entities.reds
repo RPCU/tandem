@@ -45,6 +45,14 @@ public abstract class TandemEntities {
     return id;
   }
 
+  // (test: "bodies watch") What became of a body asked for: read by
+  // tools/engine-delays.py. Seen on our tick: up to a frame late.
+  public static func ArrivalLine(asked: ref<TandemAsked>, entities: ref<DynamicEntitySystem>, now: Float) -> String {
+    let what = IsDefined(entities.GetEntity(asked.id) as VehicleObject) ? "vehicle" : "body";
+    let end = entities.IsSpawned(asked.id) ? "came" : (entities.IsManaged(asked.id) ? "not here yet" : "gone unseen");
+    return s"bodies watch: \(what) \(EntityID.ToDebugString(asked.id)) \(end) \(now - asked.at) s after it was asked";
+  }
+
   public static func Delete(id: EntityID) -> Void {
     if !EntityID.IsDefined(id) {
       return;

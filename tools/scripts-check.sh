@@ -14,7 +14,12 @@
 # Env:   GAME_HOST (anya), GAME_DIR, TANDEM_REDSCRIPT_BASE (the cache),
 #        TANDEM_BUNDLE_OUT (a path: the compiled bundle copied there, for
 #        tools/scripts-test.sh; the game's data: never committed; 0.5.32's),
-#        TANDEM_REDSCRIPT_VERSIONS (default "0.5.32 1.0.5").
+#        TANDEM_REDSCRIPT_VERSIONS (default "0.5.32 1.0.5"),
+#        TANDEM_CHECKS=always (check files that passed before).
+#
+# A pass is kept 12 h with its bundle, under a hash of every file it read
+# (tools/checks-once.sh): the same files again, from here, scripts:test, a
+# deploy or another work tree, are not checked again.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -25,30 +30,84 @@ base=${TANDEM_REDSCRIPT_BASE:-$cache/redscript-base}
 lock=/tmp/tandem-build.lock
 ours=$(cd "${1:-$root/scripts/tandem}" && pwd)
 
+# (Our own tree and both versions only: nothing else is a whole pass.) Beside
+# checks-once.sh's own list: the scenarios and the pilot's routines, which
+# record-names.py reads, and its TweakDB; the reference scripts
+# scripts-temporaries.py reads; whose mods; Python.
+key() {
+  "$root/tools/checks-once.sh" --key scripts-check.sh "$game" "$(python3 --version)" "$({
+    (cd "$root" && find tools/scenarios tools/pilot -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum)
+    find "$cache/ref/gamescripts/vanilla" "$cache/ref/codeware/scripts" \
+      "${TANDEM_TWEAKDB:-$cache/tweakdb/tweakdb_ep1.bin}" -type f -printf '%p %s %T@\n' 2>/dev/null | LC_ALL=C sort
+  } | sha256sum)"
+}
+passes=$cache/scripts-passed
+before=
+if [ "$ours" = "$root/scripts/tandem" ] && [ -z "${TANDEM_REDSCRIPT_VERSIONS:-}" ]; then
+  before=$(key)
+  pass=$passes/$before.redscripts
+  if [ "${TANDEM_CHECKS:-}" != always ] && [ -n "$(find "$pass" -mmin -720 2>/dev/null)" ]; then
+    [ -z "${TANDEM_BUNDLE_OUT:-}" ] || cp "$pass" "$TANDEM_BUNDLE_OUT"
+    cat "${pass%.redscripts}.summary"
+    echo "scripts:check: these files passed at $(date -r "$pass" +%H:%M): not checked again (TANDEM_CHECKS=always does)"
+    exit 0
+  fi
+fi
+
+# Each of these once per content too (a check of ours that read none of what
+# changed is not run again).
+# Four at a time (they were 80 of a check's 120 s one after the other,
+# 2026-12-24), their words in this order, and every one's when several fail.
+said=$(mktemp -d)
+trap 'rm -rf "$said"' EXIT
+kept_n=0
+kept() {
+  kept_n=$((kept_n + 1))
+  while [ "$(jobs -pr | wc -l)" -ge 4 ]; do wait -n || true; done
+  local out
+  out=$said/$(printf %02d "$kept_n")
+  (
+    status=0
+    python3 "$root/tools/check-kept.py" "$@" >"$out" 2>&1 || status=$?
+    echo "$status" >"$out.status"
+  ) &
+}
+
 # What scc lets through and the game dies of: a method defined twice.
-python3 "$root/tools/scripts-duplicates.py" "$ours"
+kept scripts-duplicates.py "$ours"
 # And what it lets through and the game misreads: a value-type local read
 # before it was ever set (the VM does not clear it).
-python3 "$root/tools/scripts-uninitialized.py" "$ours"
+kept scripts-uninitialized.py "$ours"
 # And an array intrinsic or a struct field on a call's result: the VM reads
 # some other variable.
-python3 "$root/tools/scripts-temporaries.py" "$ours"
+kept scripts-temporaries.py "$ours"
+# And an item looked up by an id made again from its record and seed: the
+# game never finds it.
+kept scripts-madeid.py "$ours"
 # And a function too big for the VM (RunCommand's crash at the next command).
-python3 "$root/tools/scripts-size.py" "$ours"
+kept scripts-size.py "$ours"
 # And a player-facing text that is not in Text.reds (docs/architecture/strings.md).
-python3 "$root/tools/check-strings.py" "$ours"
+kept check-strings.py "$ours"
 # And a co-op menu row that shows the wrong text, or a duplicate entry.
-python3 "$root/tools/menu-check.py" "$ours"
+kept menu-check.py "$ours"
 # And a hook that may run on a job thread and changes script state (heap
 # corruption while a save loads).
-python3 "$root/tools/scripts-threads.py" "$ours"
+kept scripts-threads.py "$ours"
 # And a time read on one clock compared with the other (strand-dogtown's
 # stranded check, armed on engine time, ticked on sim time).
-python3 "$root/tools/scripts-clocks.py" "$ours"
+kept scripts-clocks.py "$ours"
 # And a record's debug name read (empty without CET), or our name table stale.
-[ "$ours" != "$root/scripts/tandem" ] || python3 "$root/tools/record-names.py"
+[ "$ours" != "$root/scripts/tandem" ] || kept record-names.py
 # And a function or a TweakDB record of ours that exists nowhere (CI has no scc).
-[ "$ours" != "$root/scripts/tandem" ] || python3 "$root/tools/scripts-refs.py"
+[ "$ours" != "$root/scripts/tandem" ] || kept scripts-refs.py
+wait
+bad=''
+for ((i = 1; i <= kept_n; i++)); do
+  out=$said/$(printf %02d "$i")
+  cat "$out"
+  [ "$(cat "$out.status" 2>/dev/null)" = 0 ] || bad=1
+done
+[ -z "$bad" ] || exit 1
 
 # True when an ancestor process holds the build lock (flock ... task deploy):
 # taking it again from here would wait forever.
@@ -100,21 +159,36 @@ scc_for() { # VERSION -> the path of its scc, built if missing
 # game whose r6/scripts holds ours alone would send no r6/scripts, and the
 # copy kept another game's mods (the Steam game's, against an instance).
 mkdir -p "$base"
+# Refreshed at most every 10 minutes: a check that finds it fresh waits for
+# nobody (it stood 34 s behind the compiles of the others, 2026-12-24).
+fresh() {
+  [ "${TANDEM_CHECKS:-}" != always ] && [ -f "$base/r6/cache/final.redscripts" ] &&
+    [ -n "$(find "$base.fresh" -mmin -10 2>/dev/null)" ] && [ "$(cat "$base.fresh")" = "$host:$game" ]
+}
 exec 9>"$base.lock"
-flock 9
-if ! rsync --rsh='ssh -o ConnectTimeout=5' --protect-args -rtR --delete --delete-excluded \
-  --exclude=/r6/scripts/tandem/ --exclude=/red4ext/plugins/tandem/ \
-  --include=/r6/cache/final.redscripts --include=/r6/cache/final.redscripts.bk \
-  --include='*/' --include='*.reds' --exclude='*' \
-  "$host:$game/./r6/scripts" "$host:$game/./red4ext/plugins" "$host:$game/./r6/cache" \
-  "$base/"; then
-  [ -f "$base/r6/cache/final.redscripts" ] || {
-    echo "scripts:check: cannot copy the game's scripts from $host, and no cached copy" >&2
-    exit 2
-  }
-  echo "scripts:check: $host unreachable, using the cached copy in $base" >&2
+flock -s 9
+if ! fresh; then
+  flock -u 9
+  flock 9
 fi
-
+# (Again: the one before us may just have refreshed it.)
+if ! fresh; then
+  rm -f "$base.fresh" # (a copy broken off halfway is not fresh)
+  if ! rsync --rsh='ssh -o ConnectTimeout=5' --protect-args -rtR --delete --delete-excluded \
+    --exclude=/r6/scripts/tandem/ --exclude=/red4ext/plugins/tandem/ \
+    --include=/r6/cache/final.redscripts --include=/r6/cache/final.redscripts.bk \
+    --include='*/' --include='*.reds' --exclude='*' \
+    "$host:$game/./r6/scripts" "$host:$game/./red4ext/plugins" "$host:$game/./r6/cache" \
+    "$base/"; then
+    [ -f "$base/r6/cache/final.redscripts" ] || {
+      echo "scripts:check: cannot copy the game's scripts from $host, and no cached copy" >&2
+      exit 2
+    }
+    echo "scripts:check: $host unreachable, using the cached copy in $base" >&2
+  else
+    echo "$host:$game" >"$base.fresh"
+  fi
+fi
 flock -s 9
 
 # The original bundle: final.redscripts.bk when an older redscript left one
@@ -130,7 +204,7 @@ bundle=$base/r6/cache/final.redscripts
 # cache.
 mkdir -p "$cache/redscript-check"
 work=$(mktemp -d "$cache/redscript-check/run.XXXXXX")
-trap 'rm -rf "$work"' EXIT
+trap 'rm -rf "$work" "$said"' EXIT
 
 # Each version's log lines with paths as in the game (r6/scripts/...,
 # red4ext/plugins/...) and ours as in this tree.
@@ -223,6 +297,7 @@ for version in $versions; do
       continue
     fi
     [ -z "${TANDEM_BUNDLE_OUT:-}" ] || cp "$dir/r6/cache/final.redscripts.modded" "$TANDEM_BUNDLE_OUT"
+    built=$dir/r6/cache/final.redscripts.modded
     summary+=("redscript $version: ok, $(grep -c '^\[WARN' "$dir/report" || true) warning(s)")
   else
     # 1.0: ours must say no error, even one the game tolerates (1.0's
@@ -240,4 +315,12 @@ for version in $versions; do
   fi
 done
 [ "$failed" -eq 0 ] || exit 1
+# Kept, unless one of our files changed meanwhile (which was compiled?). The
+# other mods' half of the hash is their copy as refreshed above.
+if [ -n "$before" ] && now=$(key) && [ "${now%-*}" = "${before%-*}" ]; then
+  mkdir -p "$passes"
+  find "$passes" -type f -mmin +720 -delete
+  printf 'scripts:check: %s\n' "${summary[@]}" >"$passes/$now.summary" # (before the bundle: it says the pass is whole)
+  cp "$built" "$work/passed" && mv "$work/passed" "$passes/$now.redscripts"
+fi
 for line in "${summary[@]}"; do echo "scripts:check: $line"; done
