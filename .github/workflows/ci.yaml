@@ -76,21 +76,11 @@ jobs:
           go-version-file: relay/go.mod
           cache: false
 
-      # Each apt try has its limit, as the test shards' (a mirror that
-      # stops answering held this step 29 minutes, 2026-12-23).
       - name: Install the toolchain
         if: steps.inputs.outputs.proven != 'true'
-        run: |
-          for try in 1 2 3 4; do
-            if sudo timeout -k 10 150 apt-get -o Acquire::http::Timeout=20 update &&
-              sudo timeout -k 10 240 apt-get -o Acquire::http::Timeout=20 install -y \
-                --no-install-recommends g++-16 ninja-build; then
-              exit 0
-            fi
-            echo "::warning::apt: try $try failed"
-            sudo dpkg --configure -a
-          done
-          exit 1
+        uses: ./.github/actions/toolchain
+        with:
+          packages: g++-16 ninja-build
 
       - uses: ./.github/actions/ccache-restore
         if: steps.inputs.outputs.proven != 'true'
@@ -277,10 +267,9 @@ jobs:
       # has no LLVM 20 for 26.04.
       - name: Install LLVM 20
         if: steps.inputs.outputs.proven != 'true'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-20 lld-20 llvm-20 ninja-build
-          "$TANDEM_CLANG_CL" --version | head -1
+        uses: ./.github/actions/toolchain
+        with:
+          packages: clang-20 lld-20 llvm-20 ninja-build
 
       # task sysroot. The MSVC CRT and the Windows SDK: Microsoft's licence
       # is accepted for this repository's CI. SDK 10.0.26100 has no x86_64

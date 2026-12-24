@@ -44,17 +44,9 @@ jobs:
       - uses: ./.github/actions/build-host
 
       - name: Install the toolchain
-        run: |
-          for try in 1 2 3 4; do
-            if sudo timeout -k 10 150 apt-get -o Acquire::http::Timeout=20 update &&
-              sudo timeout -k 10 240 apt-get -o Acquire::http::Timeout=20 install -y \
-                --no-install-recommends g++-16 ninja-build; then
-              exit 0
-            fi
-            echo "::warning::apt: try $try failed"
-            sudo dpkg --configure -a
-          done
-          exit 1
+        uses: ./.github/actions/toolchain
+        with:
+          packages: g++-16 ninja-build
 
       - uses: actions/cache/restore@v6
         with:

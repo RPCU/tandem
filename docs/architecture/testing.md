@@ -1849,6 +1849,12 @@ clang-cl)` (`task build:plugin`: Ubuntu's LLVM 20, the MSVC CRT and
   redscript's own decompiler, `nix-build -A redscriptCli`, into
   `~/.cache/tandem/ref/gamescripts/game/final.reds`; the public dump
   `vanilla/final.reds` predates patch 2.4.)
+- **The compilers** (`.github/actions/toolchain`, every build's): Ubuntu's
+  packages from the repository's cache, one per runner image and list of
+  packages; without it from Ubuntu's mirror, cut after a minute and gone on
+  with from the next one. A red one says "DOWNLOAD FAILED, no fault of the
+  code": run the job again. The binaries' runtime (libstdc++, libasan) goes
+  with them: no test or fuzz job installs anything.
 - **Memory** (`.github/actions/build-host`): the runner (4 cores, 16 GB)
   gets 16 GB of swap and one compile job per 3 GB of RAM, at most one per
   core (4). Swap only
