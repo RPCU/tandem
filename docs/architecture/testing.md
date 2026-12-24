@@ -826,16 +826,26 @@ fails the run so that its evidence stays) and `record-drain crash:`; a
 clean run does not show the crash gone. A crash leaves the counts so far
 (`run-LABEL.txt`) and the game's minidump (`reportqueue/`) in its
 evidence. Run it by `tools/sweep.sh --timeout 3600 record-drain`.
-`record-clear` stages its part with no session round after round
-(`CLEAR_ROUNDS` 20) and deletes the four (`npc hostile clear`, where run A
-died on 2026-12-24), one case a run (`CLEAR_CASE`): `fire` (`CLEAR_FIGHT`
-60 s of fire, deleted while they fire), `still` (armed, no target,
-`CLEAR_STILL` 5 s), `bare` (spawned and deleted); `CLEAR_ARM=no` gives no
-gun. Each round's line says how many had V as combat target, which guns
-fired, the clear's time and thread. At the first command not taken it
-keeps the game, takes `tools/game.sh bt`, then its process state (state,
-CPU over 2 s, threads); run it by `tools/scenario.sh record-clear` (a
-sweep restarts the game).
+`record-clear` stages the gangers round after round (`CLEAR_ROUNDS` 20)
+and deletes the four (`npc hostile clear`, where run A died on
+2026-12-24), with no session, hosted or at the mock guest's puppet
+(`CLEAR_AT`: solo, host, puppet), one case a run (`CLEAR_CASE`): `fire`
+(`CLEAR_FIGHT` 60 s of fire, deleted while they fire), `still` (armed, no
+target, `CLEAR_STILL` 5 s), `bare` (spawned and deleted), `stand` (as
+`fire`, spawned once and never deleted between rounds); `CLEAR_ARM=no`
+gives no gun. The gangers' own record is watched too (`CLEAR_CHARACTER`).
+Each round's lines: how many had V as combat target, which guns fired,
+the clear's time and thread, its transfers (`tools/record-transfers.py`
+on its readings), and the watched records' strong counts (their sum and
+each) before the spawn, after it, after arming (and around each re-arm),
+before the clear and 10 s after; the run's transfers at its end. A round
+fails on a watched strong count under 2 or over 1000 (a record destroyed:
+freed memory reads anything), on a gun's count after the clear not as after
+the round before (hosted; solo, our V's last-shot field moves one, said
+only), and, with fire, when the Pulsar or no other gun fired. At the
+first command not taken it keeps the game, takes `tools/game.sh bt`, then
+its process state (state, CPU over 2 s, threads); run it by
+`tools/scenario.sh record-clear` (a sweep restarts the game).
 
 **The thread probe** (`plugin/src/threads.hpp`): whether the hooks of
 `tools/scripts-threads.known` run beside the script tick. Each starts with
