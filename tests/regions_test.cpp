@@ -75,6 +75,7 @@ TEST_CASE("a new epoch takes a game's NPCs out of its world, but a join or a fro
   CHECK_FALSE(regions::NpcsLeftOnEpoch(proto::kEpochJoin));
   // Out of photo mode: nothing was rebuilt, its NPCs stay its own.
   CHECK_FALSE(regions::NpcsLeftOnEpoch(proto::kEpochFrozen));
+  CHECK_FALSE(regions::NpcsLeftOnEpoch(proto::kEpochMoved));
 }
 
 TEST_CASE("the host ranks first, then the lowest player id") {

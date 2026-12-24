@@ -31,6 +31,11 @@ public class TandemMarker {
   public let mappin: NewMappinID;
   // Not shown for now: the player is in another world (Elsewhere.reds).
   public let suppressed: Bool;
+  // When its mappin was registered, and how often again (dropped).
+  public let registeredAt: Float;
+  public let dropped: Int32;
+  // Hung low, over a body that lies (its mappin made again on a change).
+  public let low: Bool;
   // Their wanted level and star state as last logged (police.md).
   public let wanted: Int32;
   public let wantedState: Int32;
@@ -53,6 +58,9 @@ public class TandemMarkers extends ScriptableSystem {
   private let m_lastTick: Float;
   private let m_chain: Int32;
   private let m_reported: Bool;
+  // The mappins taken back in the last 30 s, and when (TakeOff).
+  private let m_offIds: array<NewMappinID>;
+  private let m_offAt: array<Float>;
   // (test, markers distance) until when the world labels log what they hold.
   private let m_probeUntil: Float;
 
@@ -404,7 +412,8 @@ public class TandemMarkers extends ScriptableSystem {
     if chain != this.m_chain {
       return;
     }
-    if ArraySize(this.m_markers) == 0 {
+    this.TakeOff(this.Now());
+    if ArraySize(this.m_markers) == 0 && ArraySize(this.m_offIds) == 0 {
       this.m_lastTick = 0.0;
       return;
     }
@@ -441,7 +450,14 @@ public class TandemMarkers extends ScriptableSystem {
             inCar = true;
           }
         }
-        if !EntityID.IsDefined(marker.attachedTo) || marker.attachedTo != target.GetEntityID() {
+        // The game drops a registration when its queue is full (a save
+        // loading with many mods): asked again (core's PinLost, 1 to 16 s).
+        if marker.mappin.value != 0ul && TandemStory.PinLost(IsDefined(GameInstance.GetMappinSystem(game).GetMappin(marker.mappin)), this.m_lastTick - marker.registeredAt, marker.dropped) {
+          marker.dropped += 1;
+          TandemNative.Log(s"marker: player \(marker.player)'s was dropped by the game: registered again (\(marker.dropped))");
+          this.Unregister(marker);
+        }
+        if !EntityID.IsDefined(marker.attachedTo) || marker.attachedTo != target.GetEntityID() || !inCar && NotEquals(marker.low, TandemPartyHud.LyingNow(game, marker.player)) {
           this.Unregister(marker);
           this.Register(marker, target, inCar);
         }
@@ -451,6 +467,23 @@ public class TandemMarkers extends ScriptableSystem {
     tick.markers = this;
     tick.chain = chain;
     GameInstance.GetDelaySystem(game).DelayCallback(tick, 0.25, false);
+  }
+
+  // A marker taken back that the game has all the same (the request to take
+  // it off dropped too, or its registration late): taken off again, else it
+  // would stay with nobody to move it. As Objectives.reds does its pins.
+  public func TakeOff(now: Float) -> Void {
+    let mappins = GameInstance.GetMappinSystem(this.GetGameInstance());
+    let i = ArraySize(this.m_offIds) - 1;
+    while i >= 0 {
+      if now - this.m_offAt[i] > 30.0 || now < this.m_offAt[i] {
+        ArrayErase(this.m_offIds, i);
+        ArrayErase(this.m_offAt, i);
+      } else if now > this.m_offAt[i] && IsDefined(mappins.GetMappin(this.m_offIds[i])) {
+        mappins.UnregisterMappin(this.m_offIds[i]);
+      }
+      i -= 1;
+    }
   }
 
   private func Register(marker: ref<TandemMarker>, target: wref<GameObject>, inCar: Bool) -> Void {
@@ -463,18 +496,21 @@ public class TandemMarkers extends ScriptableSystem {
     let offset = Vector3(0.0, 0.0, 0.0);
     if !inCar {
       // Above the head: the slot NPC markers use, when the body has it (V's
-      // cutscene body may not), else 2 m above its feet.
+      // cutscene body may not), else 2 m above its feet (0.7 m lying).
       let transform: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
       let slots = target.GetUISlotComponent();
       if IsDefined(slots) && slots.GetSlotTransform(n"roleMappin", transform) {
         slot = n"roleMappin";
+        marker.low = TandemPartyHud.LyingNow(this.GetGameInstance(), marker.player);
       } else {
         slot = n"";
-        offset = Vector3(0.0, 0.0, 2.0);
+        marker.low = TandemPartyHud.LyingNow(this.GetGameInstance(), marker.player);
+        offset = Vector3(0.0, 0.0, marker.low ? 0.7 : 2.0);
       }
     }
     marker.mappin = GameInstance.GetMappinSystem(this.GetGameInstance()).RegisterMappinWithObject(data, target, slot, offset);
     marker.attachedTo = target.GetEntityID();
+    marker.registeredAt = this.Now();
     marker.inCar = inCar;
     let place = inCar ? "their car" : "the puppet";
     let at = NameToString(slot);
@@ -485,6 +521,8 @@ public class TandemMarkers extends ScriptableSystem {
   private func Unregister(marker: ref<TandemMarker>) -> Void {
     if marker.mappin.value != 0ul {
       GameInstance.GetMappinSystem(this.GetGameInstance()).UnregisterMappin(marker.mappin);
+      ArrayPush(this.m_offIds, marker.mappin);
+      ArrayPush(this.m_offAt, this.Now());
     }
     let none: NewMappinID;
     let nobody = EntityID.FromHash(0ul);
@@ -577,25 +615,71 @@ public final static func MappinToTexturePart(mappinVariant: gamedataMappinVarian
   return wrappedMethod(mappinVariant);
 }
 
-// A controller whose distance text we wrote: the game's own writing of it
-// is gone for good (it showed its raw format, "{0, number, 0}M"), so from
-// then on we write it at each update, whatever mappin the pooled controller
-// holds now (another player's, a quest's), whether a name goes before it
-// or not.
+// The distance line of a world label that held a mark of ours, taken from the
+// game for good. The engine writes it on every frame of its own, outside
+// OnUpdate, and once we had written it the game showed its raw format there
+// ("{0, number, 0}M", for as long as nobody moved: optics, 2026-12-23), so
+// the game's reference to it is emptied (its writer then does nothing) and
+// we write it for whatever mark the pooled controller holds next.
 @addField(QuestMappinController)
-private let m_tandemDistance: Bool;
+private let m_tandemText: inkTextRef;
+@addField(QuestMappinController)
+private let m_tandemNoText: inkTextRef;
+@addField(QuestMappinController)
+private let m_tandemTaken: Bool;
 
 // (test, markers distance) when this label last logged what it holds.
 @addField(QuestMappinController)
 private let m_tandemProbedAt: Float;
 
+@addMethod(QuestMappinController)
+public func TandemTakeText() -> Void {
+  if !this.m_tandemTaken && inkWidgetRef.IsValid(this.distanceText) {
+    this.m_tandemText = this.distanceText;
+    this.distanceText = this.m_tandemNoText;
+    this.m_tandemTaken = true;
+  }
+}
+
+// What the world label holds now: a player's (`player`), a ping's (a name
+// alone), or another mark's on a controller of ours.
+@addMethod(QuestMappinController)
+public func TandemWrite(player: Uint32, name: String, withName: Bool) -> Void {
+  let ownLine = inkWidgetRef.IsValid(this.displayName);
+  if ownLine {
+    // The game's own name line: ours, or none, on a player's marker.
+    if withName {
+      inkTextRef.SetText(this.displayName, name);
+      inkWidgetRef.SetVisible(this.displayName, true);
+    } else if player != 0u {
+      inkWidgetRef.SetVisible(this.displayName, false);
+    }
+  }
+  if this.m_tandemTaken {
+    // As the game writes it: metres, kilometres with one decimal from 1 km.
+    // A player's: the one distance (TandemMarkers.DistanceTo), not the
+    // mappin's to the body or car copy it hangs on.
+    let distance = TandemMarkers.LabelText(TandemMarkers.LabelDistance(player, this.GetDistanceToPlayer()));
+    let ours = player != 0u || withName;
+    inkTextRef.SetText(this.m_tandemText, withName && !ownLine ? TandemText.F("Marker-Distance", name, distance) : distance);
+    inkWidgetRef.SetVisible(this.m_tandemText, ours || this.ShouldShowDistance());
+  }
+}
+
 // The world label: the player's name where the game writes a marker's name,
 // else before the distance.
 @wrapMethod(QuestMappinController)
 protected cb func OnUpdate() -> Bool {
+  // By its variant: on its first update the marker's id is not kept yet
+  // (Register), and no player is found for it.
+  let mappin = this.GetMappin();
+  let ours = IsDefined(mappin) && TandemMarkers.IsTandem(mappin.GetVariant());
+  if ours {
+    this.TandemTakeText();
+  }
   let result = wrappedMethod();
-  let name = TandemMarkers.NameOf(this.GetMappin());
-  let player = TandemMarkers.PlayerOf(this.GetMappin());
+  let name = TandemMarkers.NameOf(mappin);
+  let player = TandemMarkers.PlayerOf(mappin);
   if player != 0u {
     // A player's marker in their colour (a ping's is its sender's: Comms.reds,
     // UpdateIcon; tinting it here made it white).
@@ -604,46 +688,36 @@ protected cb func OnUpdate() -> Bool {
   // One name over a player: none with nameplates = off, the nameplate's
   // where it shows (PartyHud.reds), else the marker's. Pings keep theirs.
   let withName = NotEquals(name, "") && !(player != 0u && (TandemSettings.NameplateMode() == 2 || TandemPartyHud.PlateShown(GetGameInstance(), player)));
-  if inkWidgetRef.IsValid(this.displayName) {
-    // The game's own name line: ours, or none, on a player's marker.
-    if withName {
-      inkTextRef.SetText(this.displayName, name);
-      inkWidgetRef.SetVisible(this.displayName, true);
-    } else if player != 0u {
-      inkWidgetRef.SetVisible(this.displayName, false);
-    }
-  } else if inkWidgetRef.IsValid(this.distanceText) && (withName || this.m_tandemDistance || player != 0u) {
-    // As the game writes it: metres, kilometres with one decimal from 1 km
-    // (a quest's "5.5KM" on a controller the pool hands back). A player's:
-    // the one distance (TandemMarkers.DistanceTo), not the mappin's to the
-    // body or car copy it hangs on.
-    let distance = TandemMarkers.LabelText(TandemMarkers.LabelDistance(player, this.GetDistanceToPlayer()));
-    this.m_tandemDistance = true;
-    if withName {
-      inkTextRef.SetText(this.distanceText, TandemText.F("Marker-Distance", name, distance));
-      inkWidgetRef.SetVisible(this.distanceText, true);
-    } else {
-      inkTextRef.SetText(this.distanceText, distance);
-    }
-  }
-  // A player's label with a name line of its own: its distance line is ours
-  // too, the same distance.
-  if player != 0u && inkWidgetRef.IsValid(this.displayName) && inkWidgetRef.IsValid(this.distanceText) {
-    inkTextRef.SetText(this.distanceText, TandemMarkers.LabelText(TandemMarkers.LabelDistance(player, this.GetDistanceToPlayer())));
-    this.m_tandemDistance = true;
+  this.TandemWrite(player, name, withName);
+  if ours || this.m_tandemTaken {
+    // The engine updates a mark only when it changed: ours each frame, so
+    // that it follows the nameplate and the distance of two Vs standing
+    // still (vanilla asks the same from its own OnUpdate).
+    this.RequestForcedUpdate();
   }
   // (test, markers distance) what the label holds, once a second while asked.
-  if player != 0u && inkWidgetRef.IsValid(this.distanceText) && TandemMarkers.Probing(GetGameInstance()) {
+  if player != 0u && this.m_tandemTaken && TandemMarkers.Probing(GetGameInstance()) {
     let now = EngineTime.ToFloat(GameInstance.GetSimTime(GetGameInstance()));
     if now - this.m_tandemProbedAt >= 1.0 || now < this.m_tandemProbedAt {
       this.m_tandemProbedAt = now;
-      let held = inkTextRef.GetText(this.distanceText);
+      let held = inkTextRef.GetText(this.m_tandemText);
       let parsed = TandemMarkers.ParseMetres(held);
       let truth = TandemMarkers.DistanceTo(GetGameInstance(), player);
-      TandemNative.Log(s"markers distance: player \(player)'s world label \"\(held)\" = \(FloatToStringPrec(parsed, 0)) m \(inkWidgetRef.IsVisible(this.distanceText) ? "shown" : "hidden"), true \(FloatToStringPrec(truth, 1)) m, the mappin's own \(FloatToStringPrec(this.GetDistanceToPlayer(), 1)) m: \(TandemMarkers.Verdict(parsed, truth))");
+      TandemNative.Log(s"markers distance: player \(player)'s world label \"\(held)\" = \(FloatToStringPrec(parsed, 0)) m \(inkWidgetRef.IsVisible(this.m_tandemText) ? "shown" : "hidden"), true \(FloatToStringPrec(truth, 1)) m, the mappin's own \(FloatToStringPrec(this.GetDistanceToPlayer(), 1)) m: \(TandemMarkers.Verdict(parsed, truth))");
     }
   }
   return result;
+}
+
+// A partner's marker is not drawn while its nameplate has its icon, name and
+// distance, nor on the face of one near (TandemPartyHud, core's MarkerHidden).
+@wrapMethod(QuestMappinController)
+private func UpdateVisibility() -> Void {
+  wrappedMethod();
+  let player = TandemMarkers.PlayerOf(this.GetMappin());
+  if player != 0u && TandemPartyHud.MarkerOff(GetGameInstance(), player) {
+    this.SetRootVisible(false);
+  }
 }
 
 // On the world map: shown whatever the zoom and filters (no map filter

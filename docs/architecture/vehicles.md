@@ -23,7 +23,16 @@
   dispose gate (`traffic.md`, "Left over"; the freeze explained: §13.416). Puppets leave in steps over several frames (out of the seat, then
   the body). A V downed in a seat stays in it, is revived from beside the
   car, and an out V may respawn into a partner's free seat
-  ([`revive.md`](revive.md)).
+  ([`revive.md`](revive.md)). A passenger stays a passenger when the
+  driver steps out: the vehicle state machine's switch to a free driver's
+  seat (`PassangerSwitchSeatsCondition`, vanilla's unasked 0.2 s after the
+  seat frees) is refused in a session in a car a player's puppet drove
+  (`TandemSeats.PassengerSlides`, `NoteDriver`); a quest's forced switch,
+  an exit through the far door and the way in by the passenger's door to a
+  free wheel (the game's Entering state, no puppet at the wheel since it
+  began: `WayIn`, `HoldWheel`) stay (gunfight2-223349 2026-12-23: the
+  partner slid to the host's wheel and the host found its seat taken;
+  scenario `pair-driver-steps-out`).
 - **How a copy is moved** (`TandemVehicleMoves.MoveBody`, `scripts/tandem/VehicleMoves.reds`;
   `TandemWheels.Move`, `Hold`, `plugin/src/engine/vehiclemove.cpp`; engine
   facts §13.141, §13.155). Every vehicle another game runs (a player's car copy, a lent or
@@ -344,9 +353,32 @@ not teleported, largest error E m in the last 10 to 20 s` (the body
   farther than 0.5 m from its seat (the car's own slot, from whichever slot
   component has it; out of the car's box when no slot reads), it is seated
   again, five times at most in a row (`player N: … m off its seat …: seated
-again`): in place for a driver's seat or a seat of the car our V rides in
-  (unseated, the driver's empty seat put our riding V at the copy's wheel and
-  our game drove it away), else out and in. A seat the record lists and the
+again`): out and in, except in the car our V rides in, where it is mounted
+  again in place (unseated, the driver's empty seat put our riding V at the
+  copy's wheel and our game drove it away). In place mostly changes nothing:
+  4 drivers of 7 stayed 0.5 to 13 m off until they got out, 6 passengers of 6
+  put out and in sat right (logs of 2026-12-20 to 23; until then every
+  driver was mounted in place). The cause: a copy just spawned reads at the
+  world's origin until its place is applied, and a puppet mounted into it
+  then stays where it stood (13 of 69 first seats, none of 71 into a copy
+  already standing), so `TrySeat` waits until the copy is in its place
+  (`TandemSeats.Placed`), 2 s at most, then seats it all the same; a copy
+  we spawned, deleted before its driver sat in it, is spawned again after 2 s
+  (a car taken from the street never: it streams back). A partner who gets
+  out while its puppet waits to be seated again has its movement controller
+  back as from the seat (`OutToWait`, `LeaveSeat`): it stood frozen on foot. Putting a
+  driver out and in is this game's alone: only our own V's seat is ever sent
+  (`SendSeat`), so no other game hears of it, and a V of ours beside it does
+  not slide to the wheel meanwhile (`NoteDriver`, below). **Limit:** in the
+  car our own V rides in the driver is still mounted in place, and may stay
+  beside its seat for that ride. Scenario `seat-new-copy` (not yet run).
+  **Seated from afar** (`HideLate`): a player respawning into a partner's
+  car, or taking a scene ride's seat, from more than 25 m away gets a loading
+  screen; its game says no pose meanwhile, and the last one, standing, stuck
+  through the roof (the test command `vehicle ride` from 233 m, 6 s,
+  gunprobe 75, 2026-12-23). Its puppet is hidden until a pose newer than the
+  seat comes, shown whatever happens after 20 s (`puppets::SeatPoseLate`);
+  its marker on the car's roof and its party entry stay meanwhile. Not yet run in game. A seat the record lists and the
   body has no slot for (the back seats of a two-seater) is never given
   (`FreeSlot`): a V seated there sat at the car's origin. Two rides after
   it (2026-11-22, teleports, up to 38 m/s, a forced reseat at speed): both
@@ -626,7 +658,7 @@ song's point still unread after 10 s: …`), else the moment a song
   volume stays a per-player setting.
 - **Getting in and out of a car, every way.** (The hard exits and the car
   rolling on with nobody at the wheel: `vehicle-combat.md`.) Built
-  (2026-12-20, not run in game: scenario `seat-moves`): a puppet that
+  (2026-12-20; scenario `seat-moves`, passed 2026-12-22): a puppet that
   walked to a car standing still (within 6 m, slower than 1 m/s) is
   mounted in its seat as before, then plays the car's own entry, the
   vehicle's `OccupantSlots` workspot as V's vehicle state machine plays it

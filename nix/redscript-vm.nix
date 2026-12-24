@@ -8,7 +8,10 @@
 # systems and records), script stubs of natives (VmStubs*.<Class>_<Method>),
 # and a test runner (redscript-sh BUNDLE
 # TESTS_DIR [CLASS-PREFIX...]) that compiles TESTS_DIR over the bundle and
-# runs each TandemVmTest* class's static Test* functions.
+# runs each TandemVmTest* class's static Test* functions, each in a process
+# of its own; what the game misreads in our code is refused, a living world
+# (live.rs) runs what waits, cost.rs counts, plugin.rs asks the plugin's own
+# natives when a library of them is given (docs/architecture/script-bench.md).
 {
   lib,
   rustPlatform,

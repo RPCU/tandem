@@ -1327,11 +1327,6 @@ public final func TandemShouldHitAsPlayer(weaponOwner: ref<GameObject>, weapon: 
   if !IsDefined(source) {
     return true;
   }
-  let weaponId = ItemID.GetTDBID(weapon.GetItemID());
-  if this.m_weaponTDBID != weaponId {
-    this.m_weaponRecord = TweakDBInterface.GetWeaponItemRecord(weaponId);
-    this.m_weaponTDBID = weaponId;
-  }
   let puppet = weaponOwner as ScriptedPuppet;
   if IsDefined(puppet) && RPGManager.IsTechPierceEnabled(game, weaponOwner, weapon.GetItemID()) {
     let blocked = puppet.GetSenses().GetVisibilityTraceEndToAgentDist(target);
@@ -1365,7 +1360,11 @@ public final func TandemShouldHitAsPlayer(weaponOwner: ref<GameObject>, weapon: 
     group = LerpF(TweakDBInterface.GetFloat(TDBID.Create(pack + ".HMGGroupMultiplier"), 1.0), 1.0, group);
   }
   if !source.CanSeeSecondaryPointOfTarget(target) {
-    let smart = IsDefined(this.m_weaponRecord) && IsDefined(this.m_weaponRecord.Evolution()) && Equals(this.m_weaponRecord.Evolution().Type(), gamedataWeaponEvolution.Smart);
+    // Read into a local: vanilla keeps it in this component's m_weaponRecord,
+    // which several NPCs' shots at one target may write at once (research
+    // re.md §13.463).
+    let gun = TweakDBInterface.GetWeaponItemRecord(ItemID.GetTDBID(weapon.GetItemID()));
+    let smart = IsDefined(gun) && IsDefined(gun.Evolution()) && Equals(gun.Evolution().Type(), gamedataWeaponEvolution.Smart);
     cover = TweakDBInterface.GetFloat(TDBID.Create(pack + (smart ? ".coverVsSmartWeaponsMultiplier" : ".coverVsNormalWeaponsMultiplier")), 1.0);
   }
   let field = ".normalModeMultiplier";

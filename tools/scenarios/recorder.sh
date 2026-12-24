@@ -2,8 +2,7 @@
 # shellcheck shell=bash disable=SC2317,SC2154
 # regression: passed in game 2026-11-22 (sweep)
 ensure off recorder=on recorder_segment_minutes=1 campaign=closed
-log_file=$(remote "cd '$dir'; ls -t red4ext/logs/tandem-*.log | head -1")
-remote "cd '$dir'; grep -q 'tandem: solo, passive .*recorder on' '$log_file'" || fail "no 'solo, passive ... recorder on' startup line"
+run_lines | has -aE 'tandem: solo, passive .*recorder on' || fail "no 'solo, passive ... recorder on' startup line"
 expect 'recorder: recording solo play' 30
 cmd where
 expect 'where: '
