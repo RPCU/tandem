@@ -1658,15 +1658,31 @@ it before its run is trusted. Branches are merged into `main` with
 `gh pr merge --rebase` once every job is green. The laptop does not run the
 C++ builds (`AGENTS.md`, Git).
 
-- **Jobs:** `go` (relay and pilot: vet, race tests), `kubernetes` (the
-  kustomize base and overlays, kubeconform), `docs, natives, strings`
-  (`tools/docs-check.py links`, `check-natives.py`, `check-strings.py`,
+- **Few jobs, each worth its runner:** the account runs 20 jobs at once
+  for every workflow and branch, whatever their size; a queue of 20 minutes
+  is that limit (2026-12-23: one push to a branch touching `core/` started
+  21). Small steps share a job; tests that wait more than they compute run
+  side by side on one.
+- **Nothing proven twice** (`tools/ci-proven.py`): `core` (with its tests),
+  `plugin`, and the Go and Kubernetes steps end at once when the same job
+  passed in a near ancestor's run and no file it reads changed since. Each
+  lists what it does **not** read, so a path nobody thought of runs it;
+  a change under `.github/`, or any doubt, runs everything, as do `main`,
+  `rc-*`, tags, forks' pull requests and runs by hand always. A skipped
+  build hands on the ancestor's DLL as its own `tandem-<commit>` (its build
+  name says the commit it was built from). A test that opens a new folder of
+  the tree must be one `core` reads: `--test` checks it.
+- **Jobs:** `docs, natives, strings, go, manifests` (each check whatever
+  failed before it; `relay/` and `tools/pilot/`: vet, race tests, gofumpt,
+  golines; the kustomize base and overlays, kubeconform;
+  `tools/docs-check.py links`, `check-natives.py`, `check-strings.py`,
   `scripts-threads.py`, `scripts-refs.py`, `scenarios-check.py`,
   `scenarios-patterns.py`, `degraded.py lint`),
   `core build (Linux)` (`task build:linux` with GCC 16, the devenv's: the
   tests' seeded links are measured with its libstdc++), then `core tests`
-  in four jobs side by side on its binaries (`tandem-tests` in three
-  slices, `--order-by=name --first/--last`; the scripts' suites), and
+  in two jobs on its binaries (`unit`: `tandem-tests` in slices side by side,
+  `tools/ci-unit-tests.sh`; `peer and relay scripts`: `tests/peer_*.sh`,
+  `relay-loopback`), and
   `plugin (Windows,
 clang-cl)` (`task build:plugin`: Ubuntu's LLVM 20, the MSVC CRT and
   Windows SDK 10.0.22621 from xwin 0.9.0, cached; `tandem.dll`,
@@ -1686,10 +1702,12 @@ clang-cl)` (`task build:plugin`: Ubuntu's LLVM 20, the MSVC CRT and
   below).
 - **ccache:** ccache 4.14 (devenv's version), the same settings as
   `devenv.nix` (base dir the checkout, no hashed dir, depend mode), 1 GB
-  per job, saved with `actions/cache` under a new key each run and restored
-  from the newest earlier one (`ccache-linux-`, `ccache-plugin-`), even when
-  the build or the tests fail. Caches are per branch, falling back to
-  `main`'s: a branch's first run starts from `main`'s cache.
+  per job, left as the run's artifact (`ccache-linux`, `ccache-plugin`,
+  `ccache-asan`; three days, `main`'s 14), even when the build fails, with
+  what the run used and nothing older. A run starts from its nearest
+  ancestor's (`.github/actions/ccache-restore`), whatever the branch: with
+  `actions/cache` a branch of `rc-*` could read only `main`'s, and compiled
+  158 of 229 files again.
 - **Build report** (`.github/actions/build-report`, the job summary):
   ccache's hits and misses, and the 15 heaviest compiles of the run (peak
   memory, seconds; misses only: a wrapper in `CCACHE_PREFIX` times each).
