@@ -28,6 +28,9 @@ public abstract class TandemVehicles {
   }
 
   public static func Unseat(game: GameInstance, child: ref<GameObject>, parentID: EntityID, slot: CName) -> Void {
+    if TandemVehicles.ForgetMount(child) == 1 {
+      TandemNative.LogDebug(s"vehicles: \(EntityID.ToDebugString(child.GetEntityID())) let out of its seat with its mount's request still open: taken off");
+    }
     let combat = TandemVehicles.InPassengerCombat(game, child);
     let info: MountingInfo;
     info.parentId = parentID;
@@ -41,6 +44,33 @@ public abstract class TandemVehicles {
     if combat {
       TandemVehicles.LeavePassengerCombat(child);
     }
+  }
+
+  // An NPC's own mind lets go of the mount it was last asked for. Each mount,
+  // ours or its own, sends it a `Mount` event that sets its behaviour tree's
+  // `MountRequest`; the tree goes into its vehicle branch while one is set,
+  // and mounts the body there. A body taken out before that branch ran is
+  // mounted again, which asks again: back in the car every 0.27 s for good
+  // (seat-exit-in-wait on round-2, 2026-12-24, research §13.491). 0: none
+  // open; 1: cleared; 2: still there.
+  public static func ForgetMount(child: ref<GameObject>) -> Int32 {
+    let npc = child as NPCPuppet;
+    let mind = IsDefined(npc) ? npc.GetAIControllerComponent() : null;
+    if !IsDefined(mind) || !TandemVehicles.MindHolds(mind, n"MountRequest") {
+      return 0;
+    }
+    // (Its declared type, an ISerializable: a value of another type is not
+    // taken, and one read as another is null.)
+    let none: ref<ISerializable>;
+    mind.SetBehaviorArgument(n"MountRequest", ToVariant(none));
+    // Its conditions are asked again now (they read it on this call only).
+    mind.InvokeBehaviorCallback(n"OnMountRequest");
+    return TandemVehicles.MindHolds(mind, n"MountRequest") ? 2 : 1;
+  }
+
+  // Whether this argument of its behaviour tree (an ISerializable) is set.
+  public static func MindHolds(mind: ref<AIHumanComponent>, argument: CName) -> Bool {
+    return IsDefined(FromVariant<ref<ISerializable>>(mind.GetBehaviorArgument(argument)));
   }
 
   // Our V shooting from a passenger seat (its vehicle state 2, set by
