@@ -64,7 +64,7 @@ wait 8
 P
 }
 if [ -n "${HP4_TEST:-}" ]; then
-  for h in ${HP4_HACKS:-QuickHack.OverheatLvl1Hack QuickHack.OverloadLvl1Hack QuickHack.BrainMeltLvl2Hack QuickHack.CommsNoiseLvl1Hack}; do
+  for h in ${HP4_HACKS:-QuickHack.OverheatLvl1Hack QuickHack.OverloadLvl1Hack}; do
     cmd npc spawn clear
     spawn_at 0
     at "$nova_at"
