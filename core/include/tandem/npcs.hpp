@@ -254,6 +254,18 @@ bool WakeDue(float wokeAt, float now);
 inline constexpr float kSlicePassS = 0.25f;
 inline constexpr float kSliceBudgetUs = 2500.0f;
 bool SliceTakes(std::int32_t done, std::int32_t total, float passS, float spentUs, bool roundFrame);
+// The share round itself over frames (npcs.md, "The round in slices"):
+// Around and Budget on its first frame, then its NPCs, a frame taking them
+// while it spent under kRoundBudgetUs, all of them by kRoundPassS after
+// the round began whatever the budget (a frame behind its pace takes the
+// due ones), the rest of the round (Sweep, the states) once all are done.
+inline constexpr float kRoundPassS = 0.06f;
+inline constexpr float kRoundBudgetUs = 2500.0f;
+bool RoundTakes(std::int32_t done, std::int32_t total, float sinceS, float spentUs);
+// Both: `done` of `total` by the pace of `periodS` (`sinceS` into it),
+// else while under `budgetUs`, never while `held`.
+bool PaceTakes(std::int32_t done, std::int32_t total, float sinceS, float periodS, float spentUs,
+               float budgetUs, bool held);
 // A new pass begins: the last one done and its kSlicePassS over (or none;
 // or the clock went back: new scripts, a session again).
 bool SliceNewPass(std::int32_t done, std::int32_t total, float passS);

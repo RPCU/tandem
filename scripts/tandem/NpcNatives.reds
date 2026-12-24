@@ -62,6 +62,8 @@ public native class TandemNpcRules extends IScriptable {
   // SliceUrgent).
   public static native func SliceTakes(done: Int32, total: Int32, passS: Float, spentUs: Float, roundFrame: Bool) -> Bool
   public static native func SliceNewPass(done: Int32, total: Int32, passS: Float) -> Bool
+  // The round's NPCs over frames (npcs::RoundTakes).
+  public static native func RoundTakes(done: Int32, total: Int32, sinceS: Float, spentUs: Float) -> Bool
   public static native func SliceUrgent(slicedAt: Float, lastHitAt: Float, lastOwnHitAt: Float, detectionChanged: Bool, fresh: Int32) -> Bool
   // The share's work on each NPC's own turn, of the rounds or (`sliced`)
   // of the slices' passes (npcs::kScaleRounds, kSampleRounds,

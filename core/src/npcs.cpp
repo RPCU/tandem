@@ -221,14 +221,24 @@ SampleKind SampleDue(std::uint32_t npc, std::uint32_t turn, bool first, bool set
 
 bool WakeDue(float wokeAt, float now) { return wokeAt > 0.0f && now - wokeAt >= kWakeCheck; }
 
-bool SliceTakes(std::int32_t done, std::int32_t total, float passS, float spentUs,
-                bool roundFrame) {
+bool PaceTakes(std::int32_t done, std::int32_t total, float sinceS, float periodS, float spentUs,
+               float budgetUs, bool held) {
   if (done >= total)
     return false;
-  const float pace = std::isfinite(passS) ? std::clamp(passS / kSlicePassS, 0.0f, 1.0f) : 1.0f;
+  const float pace =
+      std::isfinite(sinceS) && periodS > 0.0f ? std::clamp(sinceS / periodS, 0.0f, 1.0f) : 1.0f;
   if (static_cast<float>(done) < std::ceil(static_cast<float>(total) * pace))
     return true;
-  return !roundFrame && std::isfinite(spentUs) && spentUs < kSliceBudgetUs;
+  return !held && std::isfinite(spentUs) && spentUs < budgetUs;
+}
+
+bool SliceTakes(std::int32_t done, std::int32_t total, float passS, float spentUs,
+                bool roundFrame) {
+  return PaceTakes(done, total, passS, kSlicePassS, spentUs, kSliceBudgetUs, roundFrame);
+}
+
+bool RoundTakes(std::int32_t done, std::int32_t total, float sinceS, float spentUs) {
+  return PaceTakes(done, total, sinceS, kRoundPassS, spentUs, kRoundBudgetUs, false);
 }
 
 bool SliceNewPass(std::int32_t done, std::int32_t total, float passS) {

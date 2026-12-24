@@ -137,6 +137,9 @@ struct TandemNpcRules : Red::IScriptable {
                          bool roundFrame) {
     return npcs::SliceTakes(done, total, passS, spentUs, roundFrame);
   }
+  static bool RoundTakes(std::int32_t done, std::int32_t total, float sinceS, float spentUs) {
+    return npcs::RoundTakes(done, total, sinceS, spentUs);
+  }
   static bool SliceNewPass(std::int32_t done, std::int32_t total, float passS) {
     return npcs::SliceNewPass(done, total, passS);
   }
@@ -394,6 +397,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(WakeDue);
   RTTI_METHOD(SliceTakes);
   RTTI_METHOD(SliceNewPass);
+  RTTI_METHOD(RoundTakes);
   RTTI_METHOD(SliceUrgent);
   RTTI_METHOD(IndexIn);
   RTTI_METHOD(ScaleDue);

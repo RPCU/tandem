@@ -119,6 +119,7 @@ enum class TickNote : std::size_t {
   Sliced,       // NPCs whose slower part this tick's slices ran (Npcs.reds Slice)
   Urgent,       // NPCs whose slower part the share round ran at once (npcs::SliceUrgent)
   FullReads,    // NPCs whose animation it read whole (the share round's or a slice's)
+  RoundPhase,   // the share round's frame: 1 its first, 2 one of its NPCs', 3 that and its end
   Count,
 };
 
@@ -170,7 +171,7 @@ private:
   std::array<std::uint64_t, kTickSectionCount> m_tickUs{};
   std::array<bool, kTickSectionCount> m_tickMarked{};
   std::array<std::int32_t, static_cast<std::size_t>(TickNote::Count)> m_notes{
-      -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+      -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
   void EndTick(std::uint64_t now, bool ended);
   bool m_slowTicks{false};
   std::uint64_t m_slowLoggedUs{};

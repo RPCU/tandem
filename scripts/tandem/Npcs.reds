@@ -45,9 +45,11 @@ public class TandemNpcKnown {
   // When our own V last hit it (KillerOf: a guest's later hit or takedown
   // wins over the game naming our V).
   public let lastOwnHitAt: Float;
-  // In the last round's states (its slice runs only then), and when its
-  // slower part last ran (0: never; ShareSlow, npcs::SliceUrgent).
+  // In the last whole round's states (its slice runs only then; `listing`:
+  // in the states of the round in progress), and when its slower part last
+  // ran (0: never; ShareSlow, npcs::SliceUrgent).
   public let listed: Bool;
+  public let listing: Bool;
   public let slicedAt: Float;
   // When it was last scaled (Scaling.Own; 0: not yet, or a new body), and
   // whether its animation was sampled once (npcs::ScaleDue, SampleDue).
@@ -263,6 +265,28 @@ public class TandemNpcs {
   private let m_nearBodies: array<wref<NPCPuppet>>;
   private let m_nearIds: array<Uint32>;
   private let m_nearDetected: array<Int32>;
+  // The near list the round in progress fills (RoundEnd makes it the one
+  // ShareNear sends: the last whole round's until then).
+  private let m_nextNearBodies: array<wref<NPCPuppet>>;
+  private let m_nextNearIds: array<Uint32>;
+  private let m_nextNearDetected: array<Int32>;
+  // The round over frames (npcs.md, "The round in slices"): running since
+  // m_roundAt; its NPCs (Around), their verdicts and known records
+  // (Budget), the next one to take; what its first frame worked out; the
+  // listed ones and their bodies (their states, read fresh at its end).
+  private let m_roundOn: Bool;
+  private let m_roundAt: Float;
+  private let m_roundAround: array<ref<NPCPuppet>>;
+  private let m_roundVerdicts: array<Int32>;
+  private let m_roundKnowns: array<ref<TandemNpcKnown>>;
+  private let m_roundNext: Int32;
+  private let m_roundHides: Bool;
+  private let m_roundRiding: Bool;
+  private let m_roundLedger: Bool;
+  private let m_roundWithdrawn: Int32;
+  private let m_roundTried: Int32;
+  private let m_roundListed: array<ref<TandemNpcKnown>>;
+  private let m_roundBodies: array<ref<NPCPuppet>>;
   // This round's states (Share): ids, places, orientations, detected masks.
   private let m_shareIds: array<Uint32>;
   private let m_sharePositions: array<Vector4>;
@@ -609,23 +633,38 @@ public class TandemNpcs {
     this.m_anims.Events(now, you);
     // (the perf line's parts of the "npcs" section: plugin/src/perf.hpp)
     TandemNative.PerfMark(27);
-    if now - this.m_last >= 0.1 {
+    // The round: Around and Budget on its first frame, its NPCs over the
+    // next ones, a budget a frame (RoundStep), its end once all are done.
+    // The near list between, from the last whole round.
+    let begun = false;
+    if this.m_roundOn && (now < this.m_roundAt || now - this.m_roundAt > 1.0) {
+      // The clock went back (a load), or a round left a second (it cannot:
+      // the pace takes every NPC by kRoundPassS): dropped, begun again.
+      TandemNative.Log(s"npcs: a share round of \(this.m_roundAt) s dropped at \(now) s, \(this.m_roundNext) of \(ArraySize(this.m_roundAround)) done");
+      this.RoundDrop();
+    }
+    if !this.m_roundOn && now - this.m_last >= 0.1 {
       this.m_last = now;
       this.m_lastNear = now;
       this.SharePart(34);
       this.UpdateQuiet();
       this.SharePart(27);
-      this.Share();
-      this.SharePart(48);
-      this.Slice(true);
-    } else {
-      if now - this.m_lastNear >= TandemNpcs.NearInterval() {
-        this.m_lastNear = now;
-        this.ShareNear();
+      begun = this.RoundBegin();
+      TandemNative.PerfNote(11, 1);
+    } else if this.m_roundOn {
+      TandemNative.PerfNote(11, 2);
+      if this.RoundStep(false) {
+        TandemNative.PerfNote(11, 3);
+        this.RoundEnd();
       }
-      this.SharePart(48);
-      this.Slice(false);
+      this.SharePart(27);
     }
+    if !begun && now - this.m_lastNear >= TandemNpcs.NearInterval() {
+      this.m_lastNear = now;
+      this.ShareNear();
+    }
+    this.SharePart(48);
+    this.Slice(begun);
     // Scaled, sampled and read whole in this tick (perf.hpp TickNote).
     TandemNative.PerfNote(4, this.m_tickScaled);
     TandemNative.PerfNote(5, this.m_tickSampled);
@@ -858,7 +897,9 @@ public class TandemNpcs {
   // The session is over: the host's NPCs go, our crowd comes back. (Our own
   // NPCs hidden meanwhile stay hidden until they stream out.)
   public func End() -> Void {
-    // The slices' pass: none of this session's NPCs kept for the next.
+    // The slices' pass and a round in progress: none of this session's NPCs
+    // kept for the next.
+    this.RoundDrop();
     ArrayClear(this.m_slice);
     this.m_sliceDone = 0;
     for proxy in this.m_proxies {
@@ -1802,29 +1843,87 @@ public class TandemNpcs {
     return false;
   }
 
+  // A whole round in one call (the recorder's share, outside a session;
+  // the tests).
   private func Share() -> Void {
-    ArrayClear(this.m_nearBodies);
-    ArrayClear(this.m_nearIds);
-    ArrayClear(this.m_nearDetected);
+    if this.m_roundOn {
+      this.RoundDrop();
+    }
+    if this.RoundBegin() {
+      this.RoundStep(true);
+      this.RoundEnd();
+    }
+  }
+
+  // The round's first frame: who is around (Around) and who is shared
+  // (Budget), kept for its next frames. False: no player, no round.
+  private func RoundBegin() -> Bool {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
-      return;
+      return false;
     }
-    let pools = GameInstance.GetStatPoolsSystem(this.m_game);
     TandemNative.PerfNote(7, ArraySize(this.m_known));
     this.SharePart(35);
     this.DropReborn();
     this.SharePart(27);
     for known in this.m_known {
       known.seen = false;
-      known.listed = false;
+      known.listing = false;
     }
     this.m_roundFresh = 0;
     this.m_roundUrgent = 0;
-    ArrayClear(this.m_shareIds);
-    ArrayClear(this.m_sharePositions);
-    ArrayClear(this.m_shareOrientations);
-    ArrayClear(this.m_shareDetected);
+    ArrayClear(this.m_roundListed);
+    ArrayClear(this.m_roundBodies);
+    ArrayClear(this.m_nextNearBodies);
+    ArrayClear(this.m_nextNearIds);
+    ArrayClear(this.m_nextNearDetected);
+    ArrayClear(this.m_awareNpcs);
+    ArrayClear(this.m_awarePlayers);
+    ArrayClear(this.m_awareLevels);
+    let watched = this.Watched(player);
+    // On the NCART none are listed: the ones known go (NpcGone, out of range).
+    this.m_roundRiding = this.OnMetro();
+    this.SharePart(36);
+    this.m_roundAround = this.Around(player, this.OtherVs(watched));
+    this.SharePart(27);
+    TandemNative.PerfNote(2, ArraySize(this.m_roundAround));
+    let here = player.GetWorldPosition();
+    // Inside another world (cyberspace, a braindance) the NPCs are that
+    // world's: none is hidden, as before.
+    this.m_roundHides = !this.m_roundRiding && !TandemElsewhere.Inside(this.m_game);
+    this.m_roundWithdrawn = 0;
+    this.m_roundRiders = 0;
+    this.m_roundAdmitted = 0;
+    this.m_roundTried = 0;
+    // The session's dead near us, if any (Ledger.reds).
+    this.m_roundLedger = TandemNpcRules.LedgerOn(this.m_roundHides, this.m_you, this.m_ledger.On(), TandemRegions.DeathsNear(here.X, here.Y, here.Z, 2000.0));
+    // No more than a receiver's puppet slots hold, the nearest first.
+    this.SharePart(37);
+    this.m_roundVerdicts = this.Budget(this.m_roundAround, here, this.m_roundRiding, watched);
+    this.SharePart(27);
+    this.m_roundKnowns = this.m_budgetKnown;
+    this.m_roundNext = 0;
+    this.m_roundAt = this.m_now;
+    this.m_roundOn = true;
+    return true;
+  }
+
+  // The round's NPCs, from where the last frame left off: as many as this
+  // frame's budget takes, every one by kRoundPassS (npcs::RoundTakes; all
+  // at once: `all`). True once all are done. One whose body went since the
+  // first frame (deleted, detached, another NPC's now), or that is no
+  // longer ours (handed over, forgotten), is left out: not seen, as if not
+  // around (Sweep decides); one that became ours meanwhile (a hand-over)
+  // is never admitted again, nor one held back since.
+  // script logic: the round's walk, each NPC's checks on what the game
+  // says; the rules are core's (RoundTakes, Listed, the verdicts).
+  private func RoundStep(all: Bool) -> Bool {
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      this.m_roundNext = ArraySize(this.m_roundAround);
+      return true;
+    }
+    let pools = GameInstance.GetStatPoolsSystem(this.m_game);
     let watched = this.Watched(player);
     let vs: array<Vector4>;
     for v in watched {
@@ -1833,51 +1932,40 @@ public class TandemNpcs {
       }
     }
     let carrier = this.Carrier(player);
-    ArrayClear(this.m_awareNpcs);
-    ArrayClear(this.m_awarePlayers);
-    ArrayClear(this.m_awareLevels);
-    // On the NCART none are listed: the ones known go (NpcGone, out of range).
-    let riding = this.OnMetro();
-    this.SharePart(36);
-    let around = this.Around(player, this.OtherVs(watched));
-    this.SharePart(27);
-    TandemNative.PerfNote(2, ArraySize(around));
-    let here = player.GetWorldPosition();
-    // Inside another world (cyberspace, a braindance) the NPCs are that
-    // world's: none is hidden, as before.
-    let hides = !riding && !TandemElsewhere.Inside(this.m_game);
-    // The session's dead near us, if any (Ledger.reds).
-    let riders = 0;
-    this.m_roundRiders = 0;
-    let ledger = TandemNpcRules.LedgerOn(hides, this.m_you, this.m_ledger.On(), TandemRegions.DeathsNear(here.X, here.Y, here.Z, 2000.0));
-    // No more than a receiver's puppet slots hold, the nearest first.
-    this.SharePart(37);
-    let verdicts = this.Budget(around, here, riding, watched);
-    this.SharePart(27);
-    let knowns = this.m_budgetKnown;
-    let i = 0;
-    this.m_roundAdmitted = 0;
-    let tried = 0;
-    for npc in around {
+    let total = ArraySize(this.m_roundAround);
+    let start = TandemNative.PerfTickUs();
+    while this.m_roundNext < total && (all || TandemNpcRules.RoundTakes(this.m_roundNext, total, this.m_now - this.m_roundAt, TandemNative.PerfTickUs() - start)) {
+      let i = this.m_roundNext;
+      this.m_roundNext += 1;
+      let npc = this.m_roundAround[i];
+      if !IsDefined(npc) || !npc.IsAttached() {
+        continue;
+      }
       let id = npc.GetEntityID();
-      let known = this.Buried(npc, id, knowns[i], ledger);
+      let known = this.m_roundKnowns[i];
+      if IsDefined(known) && (!ArrayContains(this.m_known, known) || NotEquals(npc.GetRecordID(), known.record)) {
+        continue;
+      }
+      known = this.Buried(npc, id, known, this.m_roundLedger);
       // New to us: ours to add to the shared world when it is in our region
       // (the radius), is not a remote player's puppet, a proxy or one we
       // hold back, no higher-ranked linked player's region covers it
       // (npcs::Candidate, AdmitNew), and the budget has room (Budget: 1).
       let ours = IsDefined(known);
-      let verdict = verdicts[i];
-      i += 1;
+      let verdict = this.m_roundVerdicts[i];
       if verdict == 1 && !IsDefined(known) {
+        if IsDefined(this.Find(id)) || ArrayContains(this.m_hiddenIds, id) {
+          continue;
+        }
         this.SharePart(32);
-        tried += 1;
-        known = this.Admit(npc, id, hides, carrier);
+        this.m_roundTried += 1;
+        known = this.Admit(npc, id, this.m_roundHides, carrier);
         this.SharePart(27);
         ours = IsDefined(known);
       } else if this.Withdrawn(npc, known, carrier) {
         // Not listed: gone from the shared world (Sweep), a candidate again.
         ours = false;
-        riders += 1;
+        this.m_roundWithdrawn += 1;
       } else if verdict == 3 {
         // Past the budget, the farthest: gone from the shared world (Sweep),
         // a candidate again.
@@ -1886,31 +1974,67 @@ public class TandemNpcs {
       // One we run stays ours past what one round carries (npcs::kMaxListed): it is
       // left out of this round's states, not dropped. The dead are handled
       // below (npcs::Listed).
-      let listed = TandemNpcRules.Listed(ours, ArraySize(this.m_shareIds), riding, npc.IsDead());
+      let listed = TandemNpcRules.Listed(ours, ArraySize(this.m_roundListed), this.m_roundRiding, npc.IsDead());
       if (listed & 1) != 0 {
         known.seen = true;
       }
       if (listed & 2) != 0 {
-        known.listed = true;
+        known.listing = true;
         this.SharePart(38);
         this.ShareListed(npc, known, player, watched, vs, pools, carrier);
         this.SharePart(27);
       }
       this.m_focus.Note(npc, ours, this.m_you);
     }
+    return this.m_roundNext >= total;
+  }
+
+  // The round's end: held back, the budget said, Sweep, and its states,
+  // every listed NPC's place read now (one whole list, one time: a list
+  // half of another frame would teach the receivers a wrong pace).
+  private func RoundEnd() -> Void {
+    this.m_roundOn = false;
+    let player = GetPlayer(this.m_game);
+    if !IsDefined(player) {
+      return;
+    }
+    let carrier = this.Carrier(player);
     TandemNative.PerfNote(0, this.m_roundAdmitted);
-    TandemNative.PerfNote(3, tried);
+    TandemNative.PerfNote(3, this.m_roundTried);
     this.m_focus.Round();
     this.SharePart(39);
-    this.HoldBackDue(hides, carrier);
+    this.HoldBackDue(this.m_roundHides, carrier);
     this.SharePart(27);
-    this.SayBudget(verdicts);
+    this.SayBudget(this.m_roundVerdicts);
     // Not listed: dead (a corpse stays known, reported dead once, until it
     // goes), or gone.
     this.SharePart(40);
-    this.Sweep(player, around);
+    this.Sweep(player, this.m_roundAround);
     this.SharePart(41);
-    this.m_riders = riders + this.m_roundRiders;
+    this.m_riders = this.m_roundWithdrawn + this.m_roundRiders;
+    for known in this.m_known {
+      known.listed = known.listing;
+    }
+    ArrayClear(this.m_shareIds);
+    ArrayClear(this.m_sharePositions);
+    ArrayClear(this.m_shareOrientations);
+    ArrayClear(this.m_shareDetected);
+    let n = ArraySize(this.m_roundListed);
+    let i = 0;
+    while i < n {
+      let known = this.m_roundListed[i];
+      let body = this.m_roundBodies[i];
+      if known.listed && IsDefined(body) && body.IsAttached() && ArrayContains(this.m_known, known) {
+        ArrayPush(this.m_shareIds, known.npc);
+        ArrayPush(this.m_sharePositions, body.GetWorldPosition());
+        ArrayPush(this.m_shareOrientations, body.GetWorldOrientation());
+        ArrayPush(this.m_shareDetected, known.detects);
+      }
+      i += 1;
+    }
+    this.m_nearBodies = this.m_nextNearBodies;
+    this.m_nearIds = this.m_nextNearIds;
+    this.m_nearDetected = this.m_nextNearDetected;
     TandemNative.PerfNote(6, ArraySize(this.m_shareIds));
     TandemNative.PerfNote(9, this.m_roundUrgent);
     TandemNative.SendNpcStates(this.m_shareIds, this.m_sharePositions, this.m_shareOrientations, this.m_shareDetected);
@@ -1918,6 +2042,23 @@ public class TandemNpcs {
     if this.m_rounds % 2 == 0 {
       TandemNative.SendNpcAwareness(this.m_awareNpcs, this.m_awarePlayers, this.m_awareLevels);
     }
+    ArrayClear(this.m_roundAround);
+    ArrayClear(this.m_roundKnowns);
+    ArrayClear(this.m_roundBodies);
+  }
+
+  // A round that cannot go on (a load, the session's end): nothing of it
+  // said; the next begins afresh.
+  private func RoundDrop() -> Void {
+    this.m_roundOn = false;
+    ArrayClear(this.m_roundAround);
+    ArrayClear(this.m_roundKnowns);
+    ArrayClear(this.m_roundVerdicts);
+    ArrayClear(this.m_roundListed);
+    ArrayClear(this.m_roundBodies);
+    ArrayClear(this.m_nextNearBodies);
+    ArrayClear(this.m_nextNearIds);
+    ArrayClear(this.m_nextNearDetected);
   }
 
   // One we run whose entity is another NPC now (npcs::Reborn): the engine
@@ -2460,20 +2601,18 @@ public class TandemNpcs {
       }
     }
     let sharedAt = npc.GetWorldPosition();
-    ArrayPush(this.m_shareIds, known.npc);
-    ArrayPush(this.m_sharePositions, sharedAt);
-    ArrayPush(this.m_shareOrientations, npc.GetWorldOrientation());
+    ArrayPush(this.m_roundListed, known);
+    ArrayPush(this.m_roundBodies, npc);
     this.SharePart(49);
     let mask = this.Detected(npc, watched);
     this.SharePart(38);
     let detectedBefore = known.detects;
-    ArrayPush(this.m_shareDetected, mask);
     // One in a workspot (a bench, a stall) is placed by it on both games
     // (NpcAnims.reds): it stays in the 10 Hz list only.
     if TandemNpcs.NearAny(sharedAt, vs) && !GameInstance.GetWorkspotSystem(this.m_game).IsActorInWorkspot(npc) {
-      ArrayPush(this.m_nearBodies, npc);
-      ArrayPush(this.m_nearIds, known.npc);
-      ArrayPush(this.m_nearDetected, mask);
+      ArrayPush(this.m_nextNearBodies, npc);
+      ArrayPush(this.m_nextNearIds, known.npc);
+      ArrayPush(this.m_nextNearDetected, mask);
     }
     let changed = mask != known.detects;
     if changed {
@@ -5118,6 +5257,7 @@ public class TandemNpcs {
   }
 
   public func Clear() -> Void {
+    this.RoundDrop();
     for proxy in this.m_proxies {
       TandemNative.UnregisterPuppet(TandemNative.NpcPuppetId(proxy.npc));
       this.Unseat(proxy);

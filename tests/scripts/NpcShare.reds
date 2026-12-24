@@ -191,6 +191,18 @@ public abstract class VmStubsNpcShare {
     return !roundFrame && spentUs < 2500.0;
   }
 
+  // npcs::RoundTakes (kRoundPassS 0.06, kRoundBudgetUs 2500).
+  public static func TandemNpcRules_RoundTakes(done: Int32, total: Int32, sinceS: Float, spentUs: Float) -> Bool {
+    if done >= total {
+      return false;
+    }
+    let pace = MinF(MaxF(sinceS / 0.06, 0.0), 1.0);
+    if done < CeilF(Cast<Float>(total) * pace) {
+      return true;
+    }
+    return spentUs < 2500.0;
+  }
+
   public static func TandemNpcRules_SliceNewPass(done: Int32, total: Int32, passS: Float) -> Bool {
     return total <= 0 || passS < 0.0 || (done >= total && !(passS < 0.25));
   }
@@ -394,7 +406,7 @@ public func VmTestKnown(npc: Uint32, id: EntityID) -> Void {
 }
 
 @addMethod(TandemNpcs)
-public func VmTestHide(id: EntityID) -> Void {
+public func VmTestHideId(id: EntityID) -> Void {
   ArrayPush(this.m_hiddenIds, id);
 }
 
@@ -531,7 +543,7 @@ public class TandemVmTestNpcShare {
     npcs.VmTestKnown(4u, ours.GetEntityID());
     system.VmTestPuppet(2u, puppet);
     npcs.VmTestProxy(77u, proxy.GetEntityID());
-    npcs.VmTestHide(held.GetEntityID());
+    npcs.VmTestHideId(held.GetEntityID());
     VmScene.Pools().Set(dead.GetEntityID(), gamedataStatPoolType.Health, 0.0);
     TandemVmRemove(gone);
     let list: array<ref<NPCPuppet>>;
