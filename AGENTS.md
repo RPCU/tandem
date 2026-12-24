@@ -53,6 +53,8 @@ addresses, 192.0.2.x / 198.51.100.x / 203.0.113.x, and fake names).
 | `task wraps:check`                 | each wrapped vanilla method recorded as read; none changed   |
 | `task scripts:test`                | our scripts run in redscript-vm on tests/scripts, no game    |
 | `task scripts:sessions`            | whole sessions on the plugin's own code, no game (20 min)    |
+| `task scripts:solo`                | without a session nothing of ours touches the world (3 min)  |
+| `task hooks:check`                 | each engine hook says what it does without a session         |
 | `task scripts:cost`                | a busy street's tick, counted in the VM; fails on +10%       |
 | `task logic:check`                 | no new script function full of decisions: rules go in core   |
 | `task refs:check`                  | script calls of ours and our TweakDB records exist           |
@@ -418,6 +420,12 @@ commands, recordings): `docs/architecture/testing.md` and `recordings.md`.
   address-library hash (`tools/re/addr.py`). Record findings as a §13.x
   section of the fitting `docs/research/engine/<topic>.md`, tagged, with its
   row in the index (`engine-knowledge.md`).
+- **Without a session the game is the game's own** (`session.md`, "Solo is
+  vanilla"). A wrap runs the game's own once and hands its answer on; a
+  callback, a tick or a record waits for a session before it changes
+  anything. A hook says so above it: `// alone: nothing|guards|acts: why`.
+  What must act all the same is a line with its reason in
+  `tools/scripts-solo.known`.
 
 ### Authority
 

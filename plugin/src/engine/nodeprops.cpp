@@ -593,6 +593,7 @@ const char *CountedBodyFilter(std::uint32_t proxy, std::uint32_t actor, Filters 
 // On whatever thread streams the world: the class's own attach (inside the
 // engine's attach, which sets kAttaching around it and kAttached after),
 // then the instance noted. No engine call under our lock; no log.
+// alone: nothing: after the engine's own attach the node is noted in our list.
 template <std::size_t K> std::uintptr_t AttachDetour(void *instance, void *context) {
   const auto result = g_attachOriginals[K](instance, context);
   const int kind = g_on.load(std::memory_order_relaxed) ? KindOf(instance) : -1;
@@ -618,6 +619,7 @@ template <std::size_t K> std::uintptr_t AttachDetour(void *instance, void *conte
 }
 
 // The class's own detach (the engine's calls it while kAttached is set).
+// alone: nothing: the node leaves our list.
 template <std::size_t K> std::uintptr_t DetachDetour(void *instance, void *context) {
   RED4ext::WeakHandle<RED4ext::ISerializable> dropped;
   {
@@ -646,6 +648,7 @@ constexpr auto kDetours = Detours(std::make_index_sequence<kClassCount>{});
 // a shielded instance's hit is handed on as a wake alone (no impulse, none
 // applied: no damage, research §13.215), any other untouched. No engine
 // call under our lock; no log.
+// alone: nothing: only a prop another game holds is shielded.
 void HitDetour(void *listener, const Hit *hit, std::uint32_t index, std::uint32_t shape) {
   if (hit && listener && g_shieldCount.load(std::memory_order_relaxed) > 0) {
     void *instance = static_cast<std::uint8_t *>(listener) - kListener;
@@ -974,6 +977,7 @@ std::string InstallNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plugi
   // Each class's own attach and detach (the engine's attach and detach that
   // call them are inlined in 2.51), then the hit listener: a shielded
   // instance takes no damage (NodeShield).
+  // alone: nothing, as AttachDetour says.
   for (std::size_t k = 0; k < kClassCount; ++k) {
     auto *attach = reinterpret_cast<void *>(g_onAttach[k]);
     auto *detach = reinterpret_cast<void *>(Measured(kDetaches[k]));
@@ -984,6 +988,7 @@ std::string InstallNodePropHooks(const RED4ext::v1::Sdk *sdk, RED4ext::v1::Plugi
       return "off (hook refused)";
     }
     g_attachTargets[k] = attach;
+    // alone: nothing, as DetachDetour says.
     if (!sdk->hooking->Attach(handle, detach, reinterpret_cast<void *>(kDetours.second[k]),
                               reinterpret_cast<void **>(&g_detachOriginals[k]))) {
       Unhook(sdk, handle);

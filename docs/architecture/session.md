@@ -245,7 +245,12 @@ idle: …); recorder on|off; transform guard on|off (why); dismemberment guard h
   only reads `tandem.cmd` (developer commands: `where`, `teleport`,
   `god`, `coop …`, `recorder …`). Starting a session (the co-op menu, `coop-menu.md`, or
   `role = host|join`) turns co-op on; leaving gives everything back.
-  Scenario `solo`.
+  Scenario `solo`. Held to it outside the game: `task scripts:solo` runs
+  every wrap, callback and tick of our scripts with no session and names what
+  it does to the world (`script-bench.md`, "Alone"), and `task hooks:check`
+  (CI) wants each engine hook's own word, `// alone: nothing|guards|acts`,
+  above it (`-- --list`). Two hooks act: a radio's song is posted readable,
+  and a gig our V did as a guest does not start again in its own world.
 - Configuration: `tandem.ini` next to the DLL, read at startup; the
   default is solo (`role = off`). Every key with its default is in
   `dist/tandem.ini` (shipped as `tandem.default.ini`) and

@@ -376,6 +376,10 @@ jobs:
 
       # task engine:check (the sources only: the exe is not here; every
       # code constant of plugin/src/engine has its reader)
+      - name: Every engine hook says what it does without a session
+        if: ${{ !cancelled() }}
+        run: python3 tools/check-hooks-alone.py
+
       - name: Engine checks are readable offline
         if: ${{ !cancelled() }}
         run: python3 tools/re/engine_check.py

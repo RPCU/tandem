@@ -239,6 +239,7 @@ void Note(std::uint64_t path, std::uint32_t id, std::uint32_t closed, std::uint3
     g_met.push_back({path, id, closed, left, false, onItsWay});
 }
 
+// alone: nothing: it changes a node's choices only while the story is frozen (g_frozen).
 void *Pass(std::uint8_t *node, void *out, void *update, void *context) {
   if (!g_frozen.load(std::memory_order_acquire) || !node)
     return g_original(node, out, update, context);

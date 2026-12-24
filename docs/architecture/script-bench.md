@@ -147,6 +147,38 @@ BRANCH`; `.github/workflows/bench.yaml`, artifact `script-bench`);
 What it cannot say: what the engine does with an order (a teleport, a
 spawn that lands, an animation), nor how long anything takes.
 
+## Alone
+
+While nobody plays with us the game must be the game's own. `task
+scripts:solo` (`tools/scripts-solo.py`, some 2 minutes, needs the game's
+bundle) runs every place where the game runs a script of ours: each method we
+wrap, each callback and method of our systems the game calls, and each of the
+objects our code gave the game while alone (the tick, a menu entry). On the
+plugin's own natives, with no session, 200 times each in a process of its own;
+every function of the game answers something made up (`vm/src/solo.rs`): an
+object, null, true, false, a name or a class the asking function itself names.
+Nothing of the game's bears a mark of ours then (a name with "Tandem").
+
+Kept, and judged against `tools/scripts-solo.known` (a line each, with its
+reason; one nobody needs any more fails):
+
+- `game`: a function of the game called whose name does not say it reads
+  (Get, Is, Has, Find…), but for calls on an object our own code just made;
+- `field`: a field of an object of the game's written;
+- `engine`: an engine function the plugin asked for;
+- `wrap`: a wrap that does not run the game's own exactly once, with the
+  arguments it was given, and hand its answer on;
+- `session`: a session begun.
+
+`tools/scripts-solo.answers`: what a function of the game really answers,
+where a core rule behind a native acts on some values alone (a bike's seating
+template). Without it such a place looks quiet.
+
+It cannot see: what the plugin's own hooks in the engine do (`plugin/src/engine`
+is not here), a change made by a function named like a question, a write into
+a struct or a list inside an object of the game's, a condition no made-up
+answer met in 200 runs.
+
 ## The cost of a tick
 
 `task scripts:cost` (`tools/scripts-cost.py`) plays a busy street's rounds

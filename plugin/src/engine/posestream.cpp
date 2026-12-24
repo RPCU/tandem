@@ -404,6 +404,7 @@ void ReadActor(ActorSource &source, std::uintptr_t object) {
   g_actorReads.fetch_add(1, std::memory_order_relaxed);
 }
 
+// alone: nothing: it only reads, and only a source or an actor a session named.
 void DetourJob(void *object, void *params) {
   g_originalJob(object, params);
   const auto address = reinterpret_cast<std::uintptr_t>(object);
@@ -846,6 +847,7 @@ void CommitRig(std::uintptr_t address, void *sampled) {
   }
 }
 
+// alone: nothing: it writes only on bodies bound to a player or an actor.
 void DetourCommit(void *instance, void *params, void *sampled, std::uint32_t lod) {
   const auto address = reinterpret_cast<std::uintptr_t>(instance);
   if (const auto player = BoundPlayer(address)) {

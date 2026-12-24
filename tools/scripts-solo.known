@@ -1,0 +1,23 @@
+# What our code does while nobody plays with us, and why that is right
+# (tools/scripts-solo.py): KIND, PLACE, WHAT, why; tab-separated, * any text.
+# A line here is a promise to the solo player: first ask whether the code can
+# wait for a session instead.
+game	TandemSystem.OnPlayerAttach	DelaySystem.DelayCallback	our idle tick, 0.25 s, session or not: it waits for a command or the menu's word
+game	TandemTick.Call	DelaySystem.DelayCallback	the same tick, its next one
+game	TandemSystem.OnPlayerAttach	inkISystemRequestsHandler.RegisterToCallback	we ask to hear when a save was written (the co-op saves' list), nothing more
+game	TandemAttitudeTweak.OnApply	TweakDBManager.SetFlat	counts under our own names (Tandem.*); the relations added are of our own attitude groups, which nobody bears alone
+game	HighLevelTransition.SetIsResurrectionAllowedBasedOnState	StatusEffectSystem.ObjectHasStatusEffect	it only reads
+game	*	PersistentID.ExtractEntityID	it only reads
+game	*LoadingScreenLogicController.OnInitialize	inkWidget.PlayAnimationWithOptions	an animation that changes nothing: a clock, for the watchdog (Loading.reds)
+game	*LoadingScreenLogicController.OnInitialize	inkAnimProxy.RegisterToCallback	the same clock's tick
+game	*MenuGameController.OnInitialize	inkAnimProxy.RegisterToCallback	the co-op page's own panel, hidden until its entry is chosen (Coop.reds)
+game	SingleplayerMenuGameController.OnInitialize	Codeware.UI.ButtonHintsManager.InitializeFromController	Codeware's own wrap of the same method, not ours
+game	SingleplayerMenuGameController.OnSavesForLoadReady	inkISystemRequestsHandler.RequestSavedGameScreenshot	the saves' pictures for the co-op page, into images nobody sees until then
+game	MenuScenario_PauseMenu.OnBack	inkMenusState.DispatchEvent	it asks our own page whether Esc was for it; nobody else hears that event
+game	PauseMenuGameController.OnSetMenuEventDispatcher	inkMenuEventDispatcher.RegisterToEvent	the same event of ours
+game	*.CreateMappinUIProfile	MappinUIProfile.Create	for the marker kinds we took from the cut multiplayer only: the game places none
+wrap	*.CreateMappinUIProfile	the game's own not run	the same kinds only
+wrap	MappinUIUtils.MappinToTexturePart	the game's own not run	the same kinds only
+wrap	MarketSystem.OnDeattachVendorRequest	the game's own not run	only for a spawned entity that never had a vendor, for which the game's would make one just to mark it gone, in the save (Vendors.reds)
+engine	TandemSystem.OnAttach	engine::PoseSeatCombat	set to 0, off, as the world begins
+engine	TandemStorySystem.OnPlayerAttach	engine::SetApartGigs	the gigs our V did as a guest do not start again in its own world (progression.md, "The graph position"); none, an empty list
