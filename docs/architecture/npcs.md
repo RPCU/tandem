@@ -635,7 +635,8 @@ protocol 37).
   own V and to each puppet (index i: player i + 1), packed two bits per
   player, 3 for a V not there (`npcs::AttitudeMask`), told when the word
   changes. Whatever turned it (a provoked civilian, a gang on whoever hit
-  its member, police, a fight's end, a quest) is the owner's AI's.
+  its member, police, a fight's end, a quest) is the owner's AI's; that a
+  gang turns on every V close by is ours (below).
 - **The endpoint** keeps it like `BossState`: once per change, through the
   host to the games that show the NPC, kept for late joiners, in the NPC
   digest and records, gone with the NPC; one said before its spawn left
@@ -683,9 +684,52 @@ protocol 37).
 - Test: `npc attitude hostile|neutral [N]` (ours, towards the first
   puppet, the game's own provoke; no N: the test NPC we run nearest the
   puppet, within 30 m, read from the NPCs we run: the targeting system
-  asked around a puppet lists none), `npc attitude target` (the one it
+  asked around a puppet lists none), `npc attitude provoke N` (ours, by our
+  own V, which it then fights), `npc attitude target` (the one it
   would pick), `npc attitude report` (each proxy within 30 m); scenario
   `pair-npc-attitude`.
+
+## Whom a provoked gang fights
+
+When one V angers a neutral gang, it turns on every V close to that fight,
+whoever did it and whichever game runs the gang; a V far away is never
+drawn in (the user, 2026-12-24). Until then the host's anger went to every
+puppet wherever it was, a guest's to nobody else. `scripts/tandem/Anger.reds`
+on the game that runs the NPC; the rule `npcs::AngerFor`; its word travels as
+any attitude (`NpcAttitude`): no message of its own.
+
+- **A deed** is what the game takes for one:
+  `AIActionHelper.TryChangingAttitudeToHostile` (a hit, a shot heard, a body
+  found, a squad mate's fight) and a security zone turned on who crossed it
+  (`SecuritySystemControllerPS.SetSecuritySystemAttitude`), noted by hooks as
+  "this group, by this player".
+- **Close**: a V within 40 m (`kAngerIn`) of the NPC or of the V that did
+  it is drawn in, while the NPC fights; let go of once it is over 60 m
+  (`kAngerOut`) from both, or the NPC has not fought for 5 s (`kAngerCalm`).
+  An NPC sees a puppet up to 50 m (`combat::kPuppetSightRange`): 40 keeps to
+  those it could fight, 60 keeps one at the edge from flickering. Read every
+  2 s, so one who comes near later joins a fight that still goes on.
+- **Hostile, not seen**: no threat is given. The NPC has to find that V
+  itself, so a partner sneaking nearby stays hidden.
+- **Each V gets away alone**, and the fight's end lets go of all we drew in;
+  the one who did it stays as the game leaves it. One drawn in who hits the
+  gang has a deed of its own from then on.
+- **Quests are left out.** What a quest set, and all that a quest's NPC does
+  (`TandemLedger.QuestNpc`), goes to every V as before (`CopyAgents`),
+  wherever it is: a guest is never ignored in a quest's fight. Fist fights
+  stay their two fighters', the police each V's own heat.
+- **Known limits.** An NPC handed over while a V is drawn in stays hostile to
+  it (the new owner knows no deed). Cameras and turrets of an angered zone
+  are not covered. A quest's behaviour that uses the first call on an NPC
+  no quest marks counts as a deed; and a deed lasts the session, so a later
+  quest that turns an unmarked NPC of that group is told to a V far off only
+  once it comes near.
+- Tests: `tests/npcs_test.cpp`, VM `TandemVmTestAnger`
+  (`TestQuestWordCopied`: a quest's fight reaches everyone); scenarios
+  `pair-shared-anger`, `pair-shared-anger-guest` (far, near, away; the host
+  and the guest as the culprit, each on its own game),
+  `pair-shared-anger-car` (the partner in our moving car), `pair-npc-attitude`
+  (the guest as the culprit on the host's game).
 
 ## Voices
 
@@ -837,15 +881,15 @@ and frame. Same message and wire form; the receiving side is unchanged.
   stranger. Puppets get an attitude group of their own that copies the
   `player` group's relations (a TweakXL record), not `player` itself: in
   `player`, hostility to one V spreads to every V (§13.11). What a single
-  V does (provoking a gang, crimes) changes that NPC's attitude to that V
-  only, per NPC and per player, by the game's own rules. Done (2026-11-18,
+  V does (provoking a gang) reaches the Vs close to it only
+  ([Whom a provoked gang fights](#whom-a-provoked-gang-fights)); its crimes
+  are its own. Done (2026-11-18,
   to verify in game with scenario `puppet-attitude`): see Inside the
   plugin. A group seen only on devices (a turret's security system with no NPC
   of its faction near) is followed too: every 2 s the groups of the
   cameras and turrets within 60 m of V or a puppet, and of their security
   systems, join those seen on NPCs (`TandemDevices.SensorGroupsNear`);
   per-NPC attitudes a quest sets towards V are copied onto each puppet
-  (`CopyAgents`) and from there to the proxies (`NpcAttitude`). Known
-  limit: a group relation V's own deeds change (if a provocation or a
-  security breach by V changes a group relation, not a per-NPC attitude)
-  reaches the puppets too.
+  (`CopyAgents`) and from there to the proxies (`NpcAttitude`). A
+  group relation a security zone changed for good by V's own deed is not
+  copied (`TandemAnger.Relation`).
