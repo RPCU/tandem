@@ -1504,8 +1504,8 @@ public class TandemSystem extends ScriptableSystem {
 
   // A tutorial popup that stops the game while it is read (its settings'
   // pauseGame: TutorialPopupGameController.PauseGame, dilation
-  // UI_TutorialPopup at 0), up now, or that stop on. On the host with
-  // another player in the session the stop is unset at once (Time.reds
+  // UI_TutorialPopup at 0), up now, or that stop on. With another player in
+  // the session the stop is unset at once (Time.reds
   // DropMenus): the settings still say it. The player reads it as in a menu
   // (Presence.reds: the others see "In a menu"). A popup that leaves the game
   // running (a hint in a corner) is not one.

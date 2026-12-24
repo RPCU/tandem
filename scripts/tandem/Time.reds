@@ -68,11 +68,11 @@
 //   train: Transit.reds), and the clock moves on by what the ride takes
 //   either way (World.reds brings the guests along). What the network
 //   drives here is exempted from it, as from a slow motion.
-// - Menus, popups and screens (docs/architecture/time.md, "Menus"): a
-//   guest's slow or stop its own world, as in single player. The host's
-//   world is the shared one: while another player is in the session
-//   (HostKeepsWorld) none of ours slows it. Those that go through a
-//   TimeDilationHelper profile (the weapon and vehicle wheels, the phone,
+// - Menus, popups and screens (docs/architecture/time.md, "Menus"): while
+//   another player is in the session (SharedWorld) none of ours slows or
+//   stops our world, host or guest: a guest runs the people and cars around
+//   it too, and its own car with whoever rides in it. Those that go through
+//   a TimeDilationHelper profile (the weapon and vehicle wheels, the phone,
 //   the hub menu, the radio, list popups) never start theirs, as vanilla's
 //   own multiplayer branch has it (the wrap at the end); those set by name
 //   (the map, a shop's, the stash's or the ripperdoc's screen, a tutorial
@@ -168,7 +168,7 @@ public class TandemTime {
   private let m_testReason: CName;
   private let m_measureFrom: Float;
   private let m_measureSim: Float;
-  // Host: the menus' reasons unset this session (logged once each), and a
+  // The menus' reasons unset this session (logged once each), and a
   // shop's screen that still slowed our world after that (logged once a
   // screen).
   private let m_menusDropped: array<CName>;
@@ -248,9 +248,9 @@ public class TandemTime {
     let now = this.RealNow();
     this.EndTest(times, now);
     this.EndMenu(now);
-    // The host's menus slow nothing while another player is in the session:
-    // before anything reads the world's factor.
-    if TandemTime.HostKeepsWorld() {
+    // Our menus slow nothing while another player is in the session: before
+    // anything reads the world's factor.
+    if TandemTime.SharedWorld() {
       this.DropMenus(times);
     }
     this.SendOurs(times, player);
@@ -428,19 +428,27 @@ public class TandemTime {
     return local;
   }
 
-  // ---- the host's menus ----
+  // ---- our menus ----
 
-  // We host and another player is in the session: our world is the shared
-  // one, and no menu, popup or screen of ours may slow or stop it (every NPC
-  // and turret we run would crawl on the others' screens). Alone, or a
-  // guest: single player's menus. Reads natives only (the wraps at the end
-  // call it from wherever the game opens a menu).
-  public static func HostKeepsWorld() -> Bool {
-    if !TandemNative.IsStarted() || !TandemNative.IsHost() {
+  // Another player is in the session: our world is shared, host or guest
+  // (each runs people, cars and turrets the others see), and no menu, popup
+  // or screen of ours may stop it: they would stand still on the others'
+  // screens, and a partner sit in our stopped car. Alone: single player's
+  // menus. Reads natives only (the wraps at the end call it from wherever
+  // the game opens a menu).
+  public static func SharedWorld() -> Bool {
+    if !TandemNative.IsStarted() {
       return false;
     }
     let others = TandemNative.OtherPlayers();
     return ArraySize(others) > 0;
+  }
+
+  // ...nor slow it: the menus that go through a profile (the wheels, the
+  // phone, the hub menu, the radio), the same rule. Apart, so that those
+  // alone can be let slow a guest's world again.
+  public static func WheelsKeepWorld() -> Bool {
+    return TandemTime.SharedWorld();
   }
 
   // The slow motion or stop the menus and screens set by name, without a
@@ -451,10 +459,14 @@ public class TandemTime {
   // 1e-5). Not here: the time-skip wheel (TimeSkip: Activities.reds asks
   // everyone) and the breach's dive (NetworkBreach: a listener waits for it
   // to end, coop-time.md §8 question 6).
+  public static func StopReasons() -> array<CName> {
+    return [n"WorldMap", n"VendorStash", n"UI_TutorialPopup", n"minigame"];
+  }
+
   // With them, the profiles' reasons (the wrap at the end refuses those
-  // menus; one opened before the session began is unset here).
+  // menus; one opened before the session began is unset by DropMenus).
   public static func MenuReasons() -> array<CName> {
-    let reasons = [n"WorldMap", n"VendorStash", n"UI_TutorialPopup", n"minigame"];
+    let reasons = TandemTime.StopReasons();
     for profile in [t"timeSystem.radialMenu.reason", t"timeSystem.hubMenu.reason", t"timeSystem.vehicleRadioMenu.reason"] {
       let reason = TweakDBInterface.GetCName(profile, n"");
       if IsNameValid(reason) && !ArrayContains(reasons, reason) {
@@ -464,11 +476,12 @@ public class TandemTime {
     return reasons;
   }
 
-  // Host, another player in the session: each menu's reason unset as soon
+  // Another player in the session: each menu's reason unset as soon
   // as it is set (the script tick runs on real time: a frame of it at most).
   // The menu's own close unsets it again, which changes nothing.
   private func DropMenus(times: ref<TimeSystem>) -> Void {
-    for reason in TandemTime.MenuReasons() {
+    let reasons = TandemTime.WheelsKeepWorld() ? TandemTime.MenuReasons() : TandemTime.StopReasons();
+    for reason in reasons {
       if times.IsTimeDilationActive(reason) {
         times.UnsetTimeDilation(reason, n"None");
         // Those set our V's own factor too (VendorStash, the profiles).
@@ -477,7 +490,7 @@ public class TandemTime {
         }
         if !ArrayContains(this.m_menusDropped, reason) {
           ArrayPush(this.m_menusDropped, reason);
-          TandemNative.Log(s"time: a menu (\(NameToString(reason))) would slow the shared world: unset, the host's menus slow nothing");
+          TandemNative.Log(s"time: a menu (\(NameToString(reason))) would slow the shared world: unset, no menu slows it");
         }
       }
     }
@@ -1523,20 +1536,20 @@ protected cb func OnProjectileInitialize(eventData: ref<gameprojectileSetUpEvent
 // The menus' and popups' slow motion through a profile (every vanilla
 // caller is one: the weapon and vehicle wheels, the phone and its message
 // popup, the hub menu, the radio, list popups, docs/research/coop-time.md
-// §2.8-2.9): refused on the host while another player is in the session,
+// §2.8-2.9): refused, host or guest, while another player is in the session,
 // exactly as vanilla's own multiplayer branch refuses it (IsMultiplayer(),
 // false in tandem's sessions), the close too: in multiplayer the close does
 // nothing either, and ours would restore our V's exemption from the global
 // factor (RestorePreviousIgnoreTimeDilationOnLocalPlayerZero) to what an
 // enable we refused never saved: our V slowed by its own Sandevistan after
-// the weapon wheel. A guest's, and the host's alone: unchanged.
-// job thread safe: it reads natives (HostKeepsWorld) and logs; it changes no
+// the weapon wheel. Alone: unchanged.
+// job thread safe: it reads natives (WheelsKeepWorld) and logs; it changes no
 // script state.
 @wrapMethod(TimeDilationHelper)
 public final static func SetTimeDilationWithProfile(requester: wref<GameObject>, const profileName: script_ref<String>, enable: Bool, allowMultipleTimeDilationSimultaneously: Bool) -> Bool {
-  if TandemTime.HostKeepsWorld() {
+  if TandemTime.WheelsKeepWorld() {
     if enable {
-      TandemNative.Log(s"time: the \(Deref(profileName)) menu would slow the shared world: refused, the host's menus slow nothing");
+      TandemNative.Log(s"time: the \(Deref(profileName)) menu would slow the shared world: refused, no menu slows it");
     }
     return false;
   }
@@ -1544,7 +1557,7 @@ public final static func SetTimeDilationWithProfile(requester: wref<GameObject>,
 }
 
 // A shard's popup pauses the game (the system requests handler's
-// PauseGame). On the host while another player is in the session it pauses
+// PauseGame). While another player is in the session it pauses
 // nothing: the popup stays up over a running world (only the pause menu
 // stops everyone: Pause.reds, which holds its pause again at once).
 // job thread safe: it changes no script state; the handler's unpause is the
@@ -1553,8 +1566,8 @@ public final static func SetTimeDilationWithProfile(requester: wref<GameObject>,
 private final func PauseGameState(enable: Bool) {
   wrappedMethod(enable);
   let paused = TandemNative.PausedPlayers();
-  if enable && TandemTime.HostKeepsWorld() && ArraySize(paused) == 0 {
+  if enable && TandemTime.SharedWorld() && ArraySize(paused) == 0 {
     this.GetSystemRequestsHandler().UnpauseGame();
-    TandemNative.Log("time: a shard's popup would pause the shared world: unpaused, the host's menus pause nothing");
+    TandemNative.Log("time: a shard's popup would pause the shared world: unpaused, only the pause menu does");
   }
 }
