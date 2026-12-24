@@ -4871,7 +4871,7 @@ std::string DescribeCombat(const tandem::proto::Message &message) {
     return std::format("player {}'s throw {} ends ({})", e->player, e->id,
                        static_cast<int>(e->how));
   if (const auto *r = std::get_if<proto::Rules>(&message))
-    return "the session's rules: " + scaling::RulesText(*r);
+    return "the session's rules: " + tandem::scaling::RulesText(*r);
   if (const auto *s = std::get_if<proto::NpcScale>(&message))
     return std::format("npc {} is scaled for {} players", s->npc, s->players);
   if (const auto *d = std::get_if<proto::Defended>(&message))
