@@ -214,6 +214,8 @@ public class TandemSystem extends ScriptableSystem {
   public let m_gripWatch: ref<TandemGripWatch>;
   // Bodies asked for that are not here yet (TandemEntities.Create).
   private let m_asked: array<ref<TandemAsked>>;
+  // (test) each one's arrival said (command "bodies watch").
+  private let m_askedWatched: Bool;
   // How the vehicles other games run are moved here (VehicleMoves.reds).
   private let m_moves: ref<TandemVehicleMoves>;
   // Bodies someone sat in that a session left over (Leftovers.reds).
@@ -228,7 +230,11 @@ public class TandemSystem extends ScriptableSystem {
   // steps taken.
   public let m_aboardIn: EntityID;
   public let m_aboardSlot: MountingSlotId;
-  public let m_aboardGoes: EntityID;
+  // (one slot for each gated deletion the plugin serves a frame)
+  private let m_aboardGoes: [EntityID; 4];
+  // The vehicles asked to be deleted, until they are gone (Going): nobody is
+  // seated in one any more, and its wait counts from the first ask.
+  private let m_going: array<ref<TandemDeleting>>;
   public let m_aboardLostAt: Float;
   public let m_aboardLostSteps: Int32;
   public let m_rideCar: EntityID;
@@ -723,6 +729,7 @@ public class TandemSystem extends ScriptableSystem {
     this.m_attached = false;
     // The world goes, and Codeware's bodies with it.
     ArrayClear(this.m_deleting);
+    ArrayClear(this.m_going);
     TandemAboard.Forget(this);
     TandemWheels.ForgetDisposals();
     this.m_tickGen += 1;
@@ -1777,6 +1784,9 @@ public class TandemSystem extends ScriptableSystem {
     this.DrainStreamed();
     TandemAboard.Tick(this);
     this.TickDeleting();
+    if this.m_askedWatched {
+      this.BodiesWaiting();
+    }
     // Bodies someone sat in that a session left over, session or not.
     this.Leftovers().Sweep(this, this.Now());
     // The warning line's waiting notices, each in its turn, session or not
@@ -2540,6 +2550,9 @@ public class TandemSystem extends ScriptableSystem {
     }
     if IsDefined(this.m_vehicleChurn) {
       this.RunCommand("vehicle churn stop");
+    }
+    if this.m_askedWatched {
+      this.WatchBodies(false);
     }
     for id in this.m_testNpcs {
       TandemEntities.Delete(id);
@@ -4297,9 +4310,13 @@ public class TandemSystem extends ScriptableSystem {
         return;
       }
     }
-    let deleting = new TandemDeleting();
-    deleting.id = id;
-    deleting.since = this.Now();
+    // (a vehicle refused at its last moment waits on from its first ask)
+    let deleting = this.Going(id);
+    if !IsDefined(deleting) {
+      deleting = new TandemDeleting();
+      deleting.id = id;
+      deleting.since = this.Now();
+    }
     ArrayPush(this.m_deleting, deleting);
     if !this.m_deletingSaid {
       this.m_deletingSaid = true;
@@ -4320,6 +4337,15 @@ public class TandemSystem extends ScriptableSystem {
     ArrayPush(this.m_asked, asked);
   }
 
+  // (test) Each body's arrival said, or no more; test reset ends it.
+  public func WatchBodies(on: Bool) -> Void {
+    this.m_askedWatched = on;
+    if on {
+      ArrayClear(this.m_asked);
+    }
+    TandemNative.Log(s"bodies watch: \(on ? "on" : "off")");
+  }
+
   // How many bodies of ours were asked for in the last seconds and do not
   // exist yet (one whose record never spawns stops counting after
   // TandemEntities.WaitLimit).
@@ -4333,6 +4359,8 @@ public class TandemSystem extends ScriptableSystem {
     for asked in this.m_asked {
       if entities.IsManaged(asked.id) && !entities.IsSpawned(asked.id) && now - asked.at < TandemEntities.WaitLimit() {
         ArrayPush(kept, asked);
+      } else if this.m_askedWatched {
+        TandemNative.Log(TandemEntities.ArrivalLine(asked, entities, now));
       }
     }
     this.m_asked = kept;
@@ -4342,6 +4370,82 @@ public class TandemSystem extends ScriptableSystem {
   // ---- vehicles other games run: how their bodies are moved here ----
   // (docs/architecture/vehicles.md, "How a copy is moved"; the moves
   // themselves: VehicleMoves.reds)
+
+  // The plugin's frame: a vehicle's deletion refused at its last moment
+  // (TandemEntities.DeleteNow), for the tick. No array is resized: the plugin
+  // serves four a frame at most (wheels_natives.cpp kGatedPerFrame), and each
+  // tick empties the slots. (Here, not in Aboard.reds: the game's scripts
+  // write a fixed array's element in their own object alone.)
+  public func Refused(vehicle: EntityID) -> Void {
+    let i = 0;
+    while i < 4 {
+      if !EntityID.IsDefined(this.m_aboardGoes[i]) || this.m_aboardGoes[i] == vehicle {
+        this.m_aboardGoes[i] = vehicle;
+        return;
+      }
+      i += 1;
+    }
+    TandemDegraded.Fallback("car left behind", "more than four vehicles refused at their last moment between two ticks: one stays");
+  }
+
+  // This vehicle was asked to be deleted, and is not gone yet (none: it was
+  // not).
+  public func Going(id: EntityID) -> ref<TandemDeleting> {
+    for going in this.m_going {
+      if going.id == id {
+        return going;
+      }
+    }
+    return null;
+  }
+
+  private func WaitsToGo(id: EntityID) -> Bool {
+    for deleting in this.m_deleting {
+      if deleting.id == id {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public func NoteGoing(id: EntityID) -> Void {
+    if IsDefined(this.Going(id)) {
+      return;
+    }
+    let going = new TandemDeleting();
+    going.id = id;
+    going.since = this.Now();
+    ArrayPush(this.m_going, going);
+  }
+
+  public func AskRefusedAgain() -> Void {
+    let gone = ArraySize(this.m_going) - 1;
+    while gone >= 0 {
+      // Gone; or given up by the plugin (its scene refused it 600 frames
+      // long, said there): it stays, and may be sat in again.
+      let given = this.Now() - this.m_going[gone].since > 60.0 && !this.WaitsToGo(this.m_going[gone].id);
+      if given || !GameInstance.GetDynamicEntitySystem().IsManaged(this.m_going[gone].id) {
+        ArrayErase(this.m_going, gone);
+      }
+      gone -= 1;
+    }
+    let i = 0;
+    while i < 4 {
+      if EntityID.IsDefined(this.m_aboardGoes[i]) {
+        this.DeleteLater(this.m_aboardGoes[i]);
+        this.m_aboardGoes[i] = EntityID.FromHash(0ul);
+      }
+      i += 1;
+    }
+  }
+
+  public func ForgetRefused() -> Void {
+    let i = 0;
+    while i < 4 {
+      this.m_aboardGoes[i] = EntityID.FromHash(0ul);
+      i += 1;
+    }
+  }
 
   private func TickDeleting() -> Void {
     if ArraySize(this.m_deleting) == 0 {

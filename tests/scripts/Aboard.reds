@@ -69,7 +69,11 @@ public class TandemVmTestAboard {
     let body = GameInstance.GetDynamicEntitySystem().GetEntity(car);
     TandemVmAssert(!TandemEntities.DeleteNow(body), "nor at the last moment, our V in it since");
     TandemVmEqualInt(TandemVmGetInt("deleted"), 0, "not deleted");
-    TandemVmAssert(system.m_aboardGoes == car, "asked again by the tick");
+    TandemVmEqualInt(system.VmTestRefused(), 1, "kept for the tick");
+    TandemVmAssert(!TandemEntities.DeleteNow(body), "refused again");
+    TandemVmEqualInt(system.VmTestRefused(), 1, "kept once");
+    TandemAboard.Tick(system);
+    TandemVmEqualInt(system.VmTestRefused(), 0, "asked again by the tick");
     TandemEntities.Delete(EntityID.FromHash(8804ul));
   }
 
@@ -93,6 +97,106 @@ public class TandemVmTestAboard {
     TandemVmAssert(TandemAboard.MayGo(system, TandemVmTestAboard.Waiting()), "our V in another vehicle");
     TandemEntities.Delete(EntityID.FromHash(8804ul));
     TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 1, "handed to the plugin as before");
+  }
+
+  // A mount of a partner's puppet on its way into it: the vehicle waits, our
+  // V left where it is.
+  public static func TestNoVehicleIsDeletedUnderAPuppet() -> Void {
+    let system = TandemVmTestAboard.Scene();
+    let mounting = TandemVmTestAboard.Mounting();
+    mounting.vmOurs = EntityID.FromHash(0ul);
+    TandemVmTestAboard.State(0);
+    let car = EntityID.FromHash(8804ul);
+    let puppet = new TandemPuppet();
+    puppet.player = 2u;
+    puppet.id = EntityID.FromHash(7302ul);
+    puppet.mountedCar = car;
+    puppet.seatFlight = 1;
+    ArrayPush(system.m_puppets, puppet);
+    TandemEntities.Delete(car);
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated") + TandemVmGetInt("deleted"), 0, "a mount on its way: not deleted");
+    TandemVmAssert(!TandemEntities.DeleteNow(GameInstance.GetDynamicEntitySystem().GetEntity(car)), "nor at the last moment");
+    let waiting = TandemVmTestAboard.Waiting();
+    TandemVmAssert(!TandemAboard.MayGo(system, waiting), "it waits");
+    puppet.seatFlight = 0;
+    TandemVmAssert(TandemAboard.MayGo(system, waiting), "the puppet out: it goes");
+    TandemVmEqualInt(mounting.vmUnmounts, 0, "our V was asked nothing");
+  }
+
+  // Its player still sits there by its word: everything a tick does, turn
+  // after turn, the engine a turn behind. Seated again after each time it was
+  // taken out, it kept the car for good, its wait begun anew each time.
+  public static func TestAVehicleGoesFromUnderASeatedPuppet() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    let mounting = VmLateMounting.Late();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmTestAboard.State(0);
+    VmScene.Npc(7300ul, t"Character.Puppet", new Vector4(10.0, 5.0, 0.0, 1.0));
+    VmScene.Car(9300ul, t"Vehicle.Car", new Vector4(10.0, 5.0, 0.0, 1.0));
+    let car = EntityID.FromHash(9300ul);
+    TandemVmSetInt("vehiclesGated", 0);
+    TandemVmSetInt("deleted", 0);
+    TandemVmSetInt("fallbacks", 0);
+    let puppet = new TandemPuppet();
+    puppet.player = 2u;
+    puppet.id = EntityID.FromHash(7300ul);
+    puppet.car = car;
+    puppet.seatedSlot = n"seat_front_left";
+    puppet.seatedIn = car;
+    puppet.mountedCar = car;
+    mounting.vmIn = car;
+    ArrayPush(system.m_puppets, puppet);
+    let at = 100.0;
+    TandemVmSetTime(at);
+    TandemEntities.Delete(car);
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 0, "somebody in it: not yet");
+    let turns = 0;
+    let gated = 0;
+    while turns < 60 && TandemVmGetInt("deleted") == 0 {
+      at += 0.1;
+      TandemVmSetTime(at);
+      mounting.Land();
+      TandemAboard.Tick(system);
+      system.VmTestTickDeleting();
+      TandemSeats.Settle(system, puppet);
+      if puppet.wantsSeat && at >= puppet.seatRetryAt {
+        TandemSeats.TrySeat(system, puppet);
+      }
+      // The plugin's frame after, for what the tick handed it.
+      if TandemVmGetInt("vehiclesGated") > gated {
+        gated = TandemVmGetInt("vehiclesGated");
+        TandemEntities.DeleteNow(GameInstance.GetDynamicEntitySystem().GetEntity(car));
+      }
+      turns += 1;
+    }
+    TandemVmEqualInt(TandemVmGetInt("deleted"), 1, "the car goes");
+    TandemVmAssert(turns < 30, "within three seconds");
+    TandemVmEqualInt(mounting.vmMounts, 0, "nobody was seated in it again");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing to say");
+    TandemVmAssert(puppet.wantsSeat, "its player waits for the next copy");
+  }
+
+  // Handed to the plugin, which gave it up: it is there still, and no longer
+  // marked as going; one that still waits is, however long.
+  public static func TestAVehicleGivenUpMayBeSatInAgain() -> Void {
+    let system = TandemVmTestAboard.Scene();
+    let car = EntityID.FromHash(8804ul);
+    TandemVmTestAboard.Mounting().vmOurs = EntityID.FromHash(0ul);
+    TandemVmTestAboard.State(0);
+    TandemEntities.Delete(car);
+    TandemVmEqualInt(TandemVmGetInt("vehiclesGated"), 1, "handed over");
+    TandemVmSetTime(140.0);
+    TandemAboard.Tick(system);
+    TandemVmAssert(IsDefined(system.Going(car)), "the plugin may still try");
+    TandemVmSetTime(161.0);
+    TandemAboard.Tick(system);
+    TandemVmAssert(!IsDefined(system.Going(car)), "given up: a car like another");
+    TandemVmTestAboard.Mounting().vmOurs = car;
+    TandemEntities.Delete(car);
+    TandemVmSetTime(300.0);
+    TandemAboard.Tick(system);
+    TandemVmAssert(IsDefined(system.Going(car)), "our V in it: it waits, and is going");
   }
 
   // Its vehicle gone all the same (the engine's own doing): back on foot.
@@ -181,4 +285,22 @@ public class TandemVmTestAboard {
     mounting.vmOurs = EntityID.FromHash(8804ul);
     TandemVmAssert(TandemAboard.Holds(system, EntityID.FromHash(8804ul)), "a car it sits in is held");
   }
+}
+
+@addMethod(TandemSystem)
+public func VmTestRefused() -> Int32 {
+  let count = 0;
+  let i = 0;
+  while i < 4 {
+    if EntityID.IsDefined(this.m_aboardGoes[i]) {
+      count += 1;
+    }
+    i += 1;
+  }
+  return count;
+}
+
+@addMethod(TandemSystem)
+public func VmTestTickDeleting() -> Void {
+  this.TickDeleting();
 }

@@ -298,6 +298,11 @@ public abstract class TandemSeats {
       puppet.seatRetryAt = system.Now() + 0.05;
       return null;
     }
+    if IsDefined(vehicle) && IsDefined(system.Going(vehicle.GetEntityID())) {
+      // Asked to be deleted: another copy, once it is gone.
+      puppet.seatRetryAt = system.Now() + 0.2;
+      return null;
+    }
     if IsDefined(vehicle) {
       if !TandemSeats.Placed(vehicle) && !TandemSeats.WaitedOut(system, puppet) {
         puppet.seatRetryAt = system.Now() + 0.1;
@@ -601,12 +606,14 @@ public abstract class TandemSeats {
   }
 
   // Whether a partner's puppet is in this vehicle by the engine, or a mount in
-  // it may still land (a leaving one's too): nothing may be deleted under it.
+  // it may still land (a leaving one's too), or the engine's own way in or
+  // out plays: nothing may be deleted under it.
   public static func PuppetIn(system: ref<TandemSystem>, vehicle: EntityID) -> Bool {
     let game = system.GetGameInstance();
     let slot: CName; // assigned on every path: VehicleOf writes it
     for puppet in system.m_puppets {
-      if (puppet.seatFlight == 1 && puppet.mountedCar == vehicle) || TandemSeats.VehicleOf(game, puppet.id, slot) == vehicle {
+      let moves = puppet.seatMoveUntil > 0.0 && puppet.seatMoveCar == vehicle;
+      if moves || (puppet.seatFlight == 1 && puppet.mountedCar == vehicle) || TandemSeats.VehicleOf(game, puppet.id, slot) == vehicle {
         return EntityID.IsDefined(vehicle);
       }
     }

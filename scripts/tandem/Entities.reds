@@ -48,6 +48,14 @@ public abstract class TandemEntities {
     return id;
   }
 
+  // (test: "bodies watch") What became of a body asked for: read by
+  // tools/engine-delays.py. Seen on our tick: up to a frame late.
+  public static func ArrivalLine(asked: ref<TandemAsked>, entities: ref<DynamicEntitySystem>, now: Float) -> String {
+    let what = IsDefined(entities.GetEntity(asked.id) as VehicleObject) ? "vehicle" : "body";
+    let end = entities.IsSpawned(asked.id) ? "came" : (entities.IsManaged(asked.id) ? "not here yet" : "gone unseen");
+    return s"bodies watch: \(what) \(EntityID.ToDebugString(asked.id)) \(end) \(now - asked.at) s after it was asked";
+  }
+
   public static func Delete(id: EntityID) -> Void {
     if !EntityID.IsDefined(id) {
       return;
@@ -56,9 +64,12 @@ public abstract class TandemEntities {
     if !entities.IsManaged(id) {
       return;
     }
-    // Not under our own V: it is let out first (Aboard.reds).
+    // Not under our own V nor a partner's puppet: out first (Aboard.reds).
     let ours = TandemSystem.Of(GetGameInstance());
-    if IsDefined(ours) && TandemAboard.Holds(ours, id) {
+    if IsDefined(ours) && IsDefined(entities.GetEntity(id) as VehicleObject) {
+      ours.NoteGoing(id);
+    }
+    if IsDefined(ours) && TandemAboard.Anyone(ours, id) {
       ours.DeleteLater(id);
       return;
     }
@@ -95,12 +106,12 @@ public abstract class TandemEntities {
 
   // The plugin, on the game thread's frame, the dispose gate passed
   // (wheels_natives.cpp RunGatedDeletes): the deletion itself; put off when
-  // our V got into it since it was asked (a field alone is written here: the
-  // tick asks again).
+  // our V or a partner's puppet got into it since it was asked (a fixed slot
+  // alone is written here: the tick asks again).
   public static func DeleteNow(entity: ref<Entity>) -> Bool {
     let system = TandemSystem.Of(GetGameInstance());
-    if IsDefined(system) && IsDefined(entity) && TandemAboard.Holds(system, entity.GetEntityID()) {
-      system.m_aboardGoes = entity.GetEntityID();
+    if IsDefined(system) && IsDefined(entity) && TandemAboard.Anyone(system, entity.GetEntityID()) {
+      system.Refused(entity.GetEntityID());
       return false;
     }
     return IsDefined(entity) && GameInstance.GetDynamicEntitySystem().DeleteEntity(entity.GetEntityID());
