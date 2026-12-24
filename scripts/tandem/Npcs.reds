@@ -1297,7 +1297,7 @@ public class TandemNpcs {
   }
 
   private func HeldForGood(npc: ref<NPCPuppet>, id: EntityID) -> Bool {
-    return npc.IsDead() || ArrayContains(this.m_lentIds, id) || this.IsProxyEntity(id) || this.m_ledger.KeepsOut(npc, this) || TandemVendors.IsBuried(npc);
+    return npc.IsDead() || ArrayContains(this.m_lentIds, id) || this.m_stands.Given(id) || this.m_ledger.KeepsOut(npc, this) || TandemVendors.IsBuried(npc);
   }
 
   private func ShowOwn(body: ref<ScriptedPuppet>) -> Void {

@@ -33,6 +33,10 @@ public class TandemStandIns {
   private let m_theirPosts: array<Vector4>;
   private let m_theirPlaces: array<Vector4>;
   private let m_theirHere: array<Bool>;
+  // Ours handed to another game (a native proxy): that copy itself; and which
+  // of ours do not count (gone from our world, or handed).
+  private let m_given: array<EntityID>;
+  private let m_out: array<Bool>;
   // One handed to us before we showed it and refused: its announcement may
   // still be in our queue, of an NPC nobody runs any more.
   private let m_refused: array<Uint32>;
@@ -65,6 +69,8 @@ public class TandemStandIns {
     ArrayClear(this.m_theirPosts);
     ArrayClear(this.m_theirPlaces);
     ArrayClear(this.m_theirHere);
+    ArrayClear(this.m_given);
+    ArrayClear(this.m_out);
   }
 
   // A round of the share begins.
@@ -136,6 +142,11 @@ public class TandemStandIns {
     this.Clear();
     this.m_gathered = true;
     let shown = this.GatherProxies();
+    let i = 0;
+    while i < ArraySize(this.m_ids) {
+      ArrayPush(this.m_out, !IsDefined(this.m_bodies[i]) || ArrayContains(this.m_given, this.m_ids[i]));
+      i += 1;
+    }
     let shared = TandemSync.SharedNpcs();
     for npc in shared {
       let placed = TandemRegions.PlacedOf(npc.npc);
@@ -159,6 +170,7 @@ public class TandemStandIns {
       let body = EntityID.IsDefined(placed) && !proxy.native ? this.m_npcs.ProxyBody(proxy.id) : null;
       if proxy.native {
         ArrayPush(shown, proxy.npc);
+        ArrayPush(this.m_given, proxy.id);
       } else if IsDefined(body) && body.IsAttached() {
         ArrayPush(shown, proxy.npc);
         this.Add(placed, proxy.post, body.GetWorldPosition(), this.Here(proxy));
@@ -181,47 +193,21 @@ public class TandemStandIns {
     }
     let me = this.Index(npc, entry);
     if this.m_answeredIn[me] != this.m_round {
-      this.m_answers[me] = this.Ask(me, entry);
+      this.m_answers[me] = this.Ask(me);
       this.m_answeredIn[me] = this.m_round;
     }
     return this.m_answers[me];
   }
 
-  private func Ask(me: Int32, entry: EntityID) -> Int32 {
+  private func Ask(me: Int32) -> Int32 {
     if !this.m_gathered {
       this.Gather();
     }
-    let posts: array<Vector4>;
-    let self = -1;
-    let i = 0;
-    while i < ArraySize(this.m_ids) {
-      if this.m_entries[i] == entry && IsDefined(this.m_bodies[i]) && !this.m_npcs.IsProxyEntity(this.m_ids[i]) {
-        if i == me {
-          self = ArraySize(posts);
-        }
-        ArrayPush(posts, this.m_posts[i]);
-      }
-      i += 1;
+    // (One first looked at since the others were gathered.)
+    while ArraySize(this.m_out) < ArraySize(this.m_ids) {
+      ArrayPush(this.m_out, false);
     }
-    // Only those of this entry (an array each, for each asked about).
-    let theirs: array<EntityID>;
-    let theirPosts: array<Vector4>;
-    let theirPlaces: array<Vector4>;
-    let here: array<Bool>;
-    i = 0;
-    while i < ArraySize(this.m_theirEntities) {
-      if TandemRegions.OfEntry(this.m_theirEntities[i], entry) {
-        ArrayPush(theirs, this.m_theirEntities[i]);
-        ArrayPush(theirPosts, this.m_theirPosts[i]);
-        ArrayPush(theirPlaces, this.m_theirPlaces[i]);
-        ArrayPush(here, this.m_theirHere[i]);
-      }
-      i += 1;
-    }
-    if ArraySize(theirs) == 0 {
-      return 0;
-    }
-    return TandemRegions.StandsFor(theirs, theirPosts, theirPlaces, here, entry, posts, self, this.m_bodies[me].GetWorldPosition());
+    return TandemRegions.StandsFor(this.m_theirEntities, this.m_theirPosts, this.m_theirPlaces, this.m_theirHere, this.m_entries, this.m_posts, this.m_out, me, this.m_bodies[me].GetWorldPosition());
   }
 
   // How long our game has had the youngest of our own copies of `record` that
@@ -297,6 +283,14 @@ public class TandemStandIns {
     if i >= 0 {
       this.m_emptyAt[i] = 0.0;
     }
+  }
+
+  // Ours, handed to another game.
+  public func Given(id: EntityID) -> Bool {
+    if !this.m_gathered {
+      this.Gather();
+    }
+    return ArrayContains(this.m_given, id);
   }
 
   public func EntryOf(id: EntityID) -> EntityID {

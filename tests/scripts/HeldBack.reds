@@ -6,6 +6,9 @@ public abstract class VmStubsHeldBack {
 
   // NPC 77 is another game's of the placed entity below.
   public static func TandemRegions_PlacedOf(npc: Uint32) -> EntityID {
+    if npc >= 5000u && TandemVmGetInt("cost stand-ins") == 1 {
+      return EntityID.FromHash(4294980000ul + Cast<Uint64>(npc));
+    }
     return EntityID.FromHash(npc == 77u ? 4294977097ul : 0ul);
   }
 
@@ -15,20 +18,25 @@ public abstract class VmStubsHeldBack {
 
   public static func TandemRegions_Placed(npc: Uint32, entity: EntityID) -> Void {}
 
-  // twins::StandsFor: the nearest posts first, one for one.
-  public static func TandemRegions_StandsFor(theirEntities: array<EntityID>, theirPosts: array<Vector4>, theirPlaces: array<Vector4>, theirHere: array<Bool>, entry: EntityID, ourPosts: array<Vector4>, self: Int32, ourPlace: Vector4) -> Int32 {
+  // twins::StandsFor, those of `self`'s entry: the nearest posts first, one
+  // for one.
+  public static func TandemRegions_StandsFor(theirEntities: array<EntityID>, theirPosts: array<Vector4>, theirPlaces: array<Vector4>, theirHere: array<Bool>, ourEntries: array<EntityID>, ourPosts: array<Vector4>, ourOut: array<Bool>, self: Int32, ourPlace: Vector4) -> Int32 {
+    if TandemVmGetInt("cost stand-ins") == 1 {
+      return VmStubsHeldBack.OneStandsFor(theirEntities, theirHere, ourEntries[self]);
+    }
     let theirs: array<Int32>;
     let ours: array<Int32>;
-    while ArraySize(theirs) < ArraySize(theirPosts) && ArraySize(ours) < ArraySize(ourPosts) {
+    let found = true;
+    while found {
       let best = 1000000.0;
       let by = -1;
       let one = -1;
       let t = 0;
       while t < ArraySize(theirPosts) {
         let o = 0;
-        while o < ArraySize(ourPosts) && !ArrayContains(theirs, t) {
+        while o < ArraySize(ourPosts) && theirEntities[t] == ourEntries[self] && !ArrayContains(theirs, t) {
           let far = Vector4.Distance(theirPosts[t], ourPosts[o]);
-          if !ArrayContains(ours, o) && far < best {
+          if ourEntries[o] == ourEntries[self] && !ourOut[o] && !ArrayContains(ours, o) && far < best {
             best = far;
             by = t;
             one = o;
@@ -37,16 +45,24 @@ public abstract class VmStubsHeldBack {
         }
         t += 1;
       }
-      if one == self {
+      if by >= 0 && one == self {
         if !theirHere[by] {
           return 1;
         }
         return Vector4.Distance(theirPlaces[by], ourPlace) < 2.5 ? 3 : 2;
       }
+      found = by >= 0;
       ArrayPush(theirs, by);
       ArrayPush(ours, one);
     }
     return 0;
+  }
+
+  // Each alone in its entry, its stand-in beside it: the plugin's work is no
+  // script's (Cost.reds counts scripts).
+  private static func OneStandsFor(theirEntities: array<EntityID>, theirHere: array<Bool>, entry: EntityID) -> Int32 {
+    let i = ArrayFindFirst(theirEntities, entry);
+    return i < 0 ? 0 : theirHere[i] ? 3 : 1;
   }
 
   // core/src/npcs.cpp as is (kStandInWait 1.5, kHoldFresh 1, kHoldInSight 20,

@@ -410,30 +410,41 @@ struct TandemRegions : Red::IScriptable {
 
   // Who stands in here for our own copy `self` of `entry`'s people, of
   // `ourPlaces`, all of them in our world (twins::StandsFor): 0 nobody, 1 its
-  // body is not here, 2 it is, 3 beside ours. `theirs*`: every NPC of
-  // the entry that may (another game's, or one we run on a body we spawned),
-  // where each was first seen and where it is; `ourPosts`: where ours were.
-  static std::int32_t StandsFor(Red::DynArray<Red::EntityID> theirEntities,
-                                Red::DynArray<Red::Vector4> theirPosts,
-                                Red::DynArray<Red::Vector4> theirPlaces,
-                                Red::DynArray<bool> theirHere, Red::EntityID entry,
-                                Red::DynArray<Red::Vector4> ourPosts, std::int32_t self,
-                                Red::Vector4 ourPlace) {
+  // body is not here, 2 it is, 3 beside ours. `theirs*`: every NPC
+  // that may (another game's, or one we run on a body we spawned), where each
+  // was first seen and where it is; `our*`: our own placed ones, by entry,
+  // where each was first seen, and which do not count.
+  static std::int32_t
+  StandsFor(Red::DynArray<Red::EntityID> theirEntities, Red::DynArray<Red::Vector4> theirPosts,
+            Red::DynArray<Red::Vector4> theirPlaces, Red::DynArray<bool> theirHere,
+            Red::DynArray<Red::EntityID> ourEntries, Red::DynArray<Red::Vector4> ourPosts,
+            Red::DynArray<bool> ourOut, std::int32_t self, Red::Vector4 ourPlace) {
     const auto place = [](const Red::Vector4 &at) { return proto::Vec3{at.X, at.Y, at.Z}; };
+    if (self < 0 || static_cast<std::uint32_t>(self) >= ourEntries.Size())
+      return 0;
+    const auto entry = ourEntries[self].hash;
     std::vector<twins::StandIn> theirs;
-    std::vector<twins::Body> ours;
     for (std::uint32_t i = 0; i < theirEntities.Size() && i < theirPosts.Size() &&
                               i < theirPlaces.Size() && i < theirHere.Size();
          ++i)
-      theirs.push_back({.post = {.position = place(theirPosts[i]), .entity = theirEntities[i].hash},
-                        .at = place(theirPlaces[i]),
-                        .here = theirHere[i]});
-    for (const auto &post : ourPosts)
-      ours.push_back({.position = place(post), .entity = entry.hash});
-    if (self < 0 || static_cast<std::size_t>(self) >= ours.size())
+      if (regions::OfEntry(theirEntities[i].hash, entry))
+        theirs.push_back(
+            {.post = {.position = place(theirPosts[i]), .entity = theirEntities[i].hash},
+             .at = place(theirPlaces[i]),
+             .here = theirHere[i]});
+    if (theirs.empty())
       return 0;
-    return static_cast<std::int32_t>(
-        twins::StandsFor(theirs, ours, static_cast<std::size_t>(self), place(ourPlace)));
+    std::vector<twins::Body> ours;
+    std::optional<std::size_t> me;
+    for (std::uint32_t i = 0; i < ourEntries.Size() && i < ourPosts.Size() && i < ourOut.Size();
+         ++i) {
+      if (ourEntries[i].hash != entry || ourOut[i])
+        continue;
+      if (i == static_cast<std::uint32_t>(self))
+        me = ours.size();
+      ours.push_back({.position = place(ourPosts[i]), .entity = entry});
+    }
+    return me ? static_cast<std::int32_t>(twins::StandsFor(theirs, ours, *me, place(ourPlace))) : 0;
   }
 
   // One of our NPCs never changes owner (a quest or story NPC, a police unit).
