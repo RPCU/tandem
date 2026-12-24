@@ -206,7 +206,9 @@ signals dropped`: more than 4096 held, or a give-back that could not
     that objective is not within 10 m of it gets one of ours
     (`Mappins.QuestDynamicMappinDefinition`, the host's variant) on the
     NPC's proxy, else at the place, which takes the game's own pin's
-    tracking (`story::PinFor`, `SetMappinTrackingAlternative`). Host
+    tracking (`story::PinFor`, `SetMappinTrackingAlternative`); one the game
+    dropped (a full queue while a save loads, research `ui.md` §13.461) is
+    placed again (`story::PinLost`). Host
     state: in the story digest and the joiner's resync.
   - _Calls and texts_ (`Phone.reds`): the host's `PhoneSystem` phases go to
     every phone; a guest presents them through its own `PhoneSystem`
@@ -1381,13 +1383,9 @@ the join; `hostworld-save` the same after the player's save.
 - **Fired open-world phases** do their own things in the guest's game: a
   fixer's call, a street story's start. They are the guest's world
   reacting to the host's state; the load at the leave drops them.
-- **What the record does not carry yet** (known limits): an item is
-  given back by its record and seed, so the game rolls it again (its
-  quality may differ, its mods are not on it); an item the V had before
-  and upgraded or modded in the session comes home as it was; the loadout
-  is not equipped again (what was worn before is, from the save; a new item
-  comes home in the backpack); crafting specs learnt in the session are not
-  carried (the craft book's list is not readable from scripts).
+- **What the record does not carry**: `progression.md`, "Not carried, and
+  why". An item's stats and parts, the loadout and the crafting specs come
+  home with it (`hostworld-leave`, passed 2026-12-22).
 
 ### Safety
 

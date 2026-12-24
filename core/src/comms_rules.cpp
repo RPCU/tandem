@@ -37,6 +37,14 @@ std::int32_t CallNotice(bool done, LinkState state, LinkSetting setting) {
   return 0;
 }
 
+PartnerPress PressOnPartner(LinkSetting setting, LinkState state, bool ringing) {
+  if (setting == LinkSetting::Off)
+    return PartnerPress::LinksOff;
+  if (state == LinkState::Linked)
+    return PartnerPress::Ping;
+  return state == LinkState::Asking && ringing ? PartnerPress::Asked : PartnerPress::Call;
+}
+
 LinkNews NewsOf(bool inSession, LinkState now, LinkState before, LinkSetting setting) {
   if (!inSession)
     return LinkNews::Gone;
@@ -71,5 +79,17 @@ bool CallLapsed(std::int32_t mode, float now, float since, bool choices) {
     return false; // ringing (theirs): no time of its own
   }
   return now - since > limit || now < since;
+}
+
+Tip TipStep(bool owed, bool shown, bool calm, bool pressed, float now, float since) {
+  if (!owed)
+    return shown ? Tip::Hide : Tip::Keep;
+  if (pressed)
+    return Tip::Seen;
+  if (!calm)
+    return shown ? Tip::Hide : Tip::Keep;
+  if (shown)
+    return now - since >= kTipFor ? Tip::Seen : Tip::Keep;
+  return now - since >= kTipCalm ? Tip::Show : Tip::Keep;
 }
 } // namespace tandem::comms

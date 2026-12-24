@@ -208,6 +208,10 @@ struct Quat {
 // enabled: tandem needs it on every game (tandem/compat.hpp), so a host
 // refuses a guest without it.
 inline constexpr std::uint8_t kHelloExpansion = 1 << 0;
+// Its V's record says which trades it agreed to and applied (trade_keeper.hpp),
+// so the commit of one it left before applying may be said again when it is
+// back. (0.4.0's Hello never says it, and reads it as nothing.)
+inline constexpr std::uint8_t kHelloSettles = 1 << 1;
 
 // The texts' bounds, in bytes of UTF-8 (Decode refuses a message past one:
 // no game sends it). A name a guest asks for is names::kMaxLength code
@@ -1335,7 +1339,11 @@ struct NpcSet {
 // stamps and relays it.
 inline constexpr std::uint8_t kEpochJoin = 0, kEpochLoading = 1, kEpochFastTravel = 2,
                               kEpochTimeSkip = 3, // the clock jumped: the crowd is new
-    kEpochFrozen = 4;                             // our game stood still (photo mode) and is back
+    kEpochFrozen = 4,                             // our game stood still (photo mode) and is back
+    // Our V was put far away by the game itself (a quest's teleport): what
+    // is in flight about the place it left is void, and no more: its NPCs
+    // and vehicles stay its own (a companion comes along), its trade open.
+    kEpochMoved = 5;
 struct Epoch {
   PlayerId player{};           // whose world: set by the host from the connection
   std::uint32_t epoch{};       // that game's world epoch (1 at the start of a session)
@@ -1951,6 +1959,10 @@ struct Crime {                                   // Event channel
 inline constexpr std::uint8_t kPresenceMenu = 1;   // in a full-screen menu (inventory, map…)
 inline constexpr std::uint8_t kPresencePhoto = 2;  // in photo mode
 inline constexpr std::uint8_t kPresenceCombat = 4; // in combat
+// Behind a loading screen (said by its net thread: its scripts stand still).
+// Appended 2026-12-24, no version bump: a game without it says nothing of a
+// loading screen and reads nothing of this bit.
+inline constexpr std::uint8_t kPresenceLoading = 8;
 struct Presence {
   PlayerId player{};
   std::uint32_t revision{};

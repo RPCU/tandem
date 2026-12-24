@@ -249,6 +249,8 @@ public class TandemPartyHud {
   // game's notification queue both wait for the world (time.md, menus).
   private let m_pauseNote: ref<inkText>;
   private let m_pauseText: String;
+  // Our V down: how long before it gets up by itself (DownNote).
+  private let m_downNote: ref<inkText>;
 
   public static func BarWidth() -> Float {
     return 420.0;
@@ -297,6 +299,10 @@ public class TandemPartyHud {
       this.m_pauseNote.Reparent(null);
     }
     this.m_pauseNote = null;
+    if IsDefined(this.m_downNote) {
+      this.m_downNote.Reparent(null);
+    }
+    this.m_downNote = null;
     this.m_pauseText = "";
     this.m_root = null;
     this.m_plates = null;
@@ -484,6 +490,28 @@ public class TandemPartyHud {
     this.m_pauseNote.SetText(text);
     this.m_pauseNote.SetVisible(StrLen(text) > 0);
     TandemNative.Log(StrLen(text) > 0 ? s"hud: paused note shown [\(text)]" : "hud: paused note gone");
+  }
+
+  // Our V down with nobody reviving it: how long before it gets up by itself
+  // ("": nothing to say). Under the pause note's line (Revive.reds CountDown).
+  public func DownNote(text: String) -> Void {
+    if !IsDefined(this.m_downNote) {
+      let window = this.Window();
+      if !IsDefined(window) || StrLen(text) == 0 {
+        return;
+      }
+      let note = TandemPartyHud.Text(n"tandem_down_left", 40, n"Medium", n"MainColors.Red", 0u);
+      note.SetAnchor(inkEAnchor.TopCenter);
+      note.SetAnchorPoint(Vector2(0.5, 0.0));
+      note.SetHAlign(inkEHorizontalAlign.Center);
+      note.Reparent(window);
+      this.m_downNote = note;
+    }
+    let scale = this.m_scale > 0.0 ? this.m_scale : 1.0;
+    this.m_downNote.SetScale(Vector2(scale, scale));
+    this.m_downNote.SetMargin(inkMargin(0.0, 330.0 * scale, 0.0, 0.0));
+    this.m_downNote.SetText(text);
+    this.m_downNote.SetVisible(StrLen(text) > 0);
   }
 
   // A text in the HUD's font: in a colour of the game's style (`style`), or
@@ -752,6 +780,10 @@ public class TandemPartyHud {
         return TandemText.T(english, "Party-Menu");
       case 6:
         return TandemText.T(english, TandemRemoteView.PartyKey(place));
+      case 7:
+        return TandemText.T(english, "Party-Silent");
+      case 8:
+        return TandemText.T(english, "Party-Loading");
       default:
         return "";
     }
@@ -1497,6 +1529,7 @@ public class TandemPartyHud {
     let away = TandemElsewhere.Get(this.m_game);
     let revive = TandemRevive.Of(this.m_game);
     let paused = TandemNative.PausedPlayers();
+    let silent = TandemNative.SilentPlayers();
     // The settings page's choice, read as it changes.
     let plates = TandemSettings.NameplateMode();
     let engine = this.Engine();
@@ -1512,7 +1545,7 @@ public class TandemPartyHud {
       // camera, a turret or a car; the entry says which (status 6, `place`
       // its sort then).
       let sort = TandemRemoteView.SortOf(player);
-      let status = TandemPresence.Status(TandemNative.RemoteLife(player), place, IsDefined(story) ? story.TierOf(player) : 0, IsDefined(story) ? story.StoryFlagsOf(player) : 0, ArrayContains(paused, player), flags, sort >= 0);
+      let status = TandemPresence.Status(TandemNative.RemoteLife(player), place, IsDefined(story) ? story.TierOf(player) : 0, IsDefined(story) ? story.StoryFlagsOf(player) : 0, ArrayContains(paused, player), flags, sort >= 0, ArrayContains(silent, player));
       if status == 6 {
         place = sort;
       }
@@ -1728,6 +1761,10 @@ public class TandemPartyHud {
         return "menu";
       case 6:
         return "remote";
+      case 7:
+        return "silent";
+      case 8:
+        return "loading";
       default:
         return "?";
     }

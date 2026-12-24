@@ -14,6 +14,7 @@
 #include "tandem/protocol.hpp"
 
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
 namespace tandem::plugin::engine {
@@ -25,10 +26,11 @@ namespace tandem::plugin::engine {
 bool CheckLooks();
 
 // The appearance keys of `state` for a whole third-person V (head, body,
-// arms), to send to the others. Empty when the state is unusable (logged).
+// arms), to send to the others; `arms` the arms group (puppets::ArmsGroup).
+// Empty when the state is unusable (logged).
 std::vector<proto::AppearanceKey>
 CollectLook(const RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationState> &state,
-            bool male);
+            bool male, std::string_view arms);
 
 // Schedules keys received from another player on `entity`. An entity that
 // already wears exactly these keys is left alone (re-applying an identical

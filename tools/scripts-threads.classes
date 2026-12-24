@@ -60,6 +60,7 @@ GrappleBreakFreeDecisions < GrappleStandEvents < LocomotionTakedownEvents < Loco
 GrappleBreakFreeEvents < GrappleStandEvents < LocomotionTakedownEvents < LocomotionEventsTransition < LocomotionTransition < DefaultTransition < StateFunctor < IScriptable
 GrappleForceShovePreyEvents < LocomotionTakedownEvents < LocomotionEventsTransition < LocomotionTransition < DefaultTransition < StateFunctor < IScriptable
 GunnerEvents < VehicleEventsTransition < VehicleTransition < DefaultTransition < StateFunctor < IScriptable
+HUDManager < NativeHudManager < ScriptableSystem < IScriptableSystem < IScriptable
 HighLevelTransition < DefaultTransition < StateFunctor < IScriptable
 HitReactionComponent < AIMandatoryComponents < AIRelatedComponents < ScriptableComponent < GameComponent < IComponent < IScriptable
 ImmediateExitWithForceEvents < ExitingEventsBase < VehicleEventsTransition < VehicleTransition < DefaultTransition < StateFunctor < IScriptable
@@ -150,6 +151,7 @@ TakedownUtils < IScriptable
 TargetTrackingExtension < TargetTrackerComponent < GameComponent < IComponent < IScriptable
 ThrowEvents < CarriedObjectEvents < CarriedObjectTransition < DefaultTransition < StateFunctor < IScriptable
 ThrowableKnifeNPC < BaseProjectile < ItemObject < TimeDilatable < GameObject < GameEntity < Entity < IScriptable
+TimeDilationFocusModeDecisions < TimeDilationTransitions < DefaultTransition < StateFunctor < IScriptable
 TimeDilationHelper < IScriptable
 TimeskipGameController < inkGameController < worlduiIGameController < inkIGameController < IScriptable
 TrafficLight < Device < DeviceBase < GameObject < GameEntity < Entity < IScriptable

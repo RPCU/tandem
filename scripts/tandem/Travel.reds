@@ -141,6 +141,11 @@ public class TandemTravel {
   // ("": it runs).
   private let m_stillWhy: String;
   private let m_arriving: Bool;
+  // This arrival is a join's far hop in a session we are in (HiddenJoin), not
+  // the session's own.
+  private let m_regrouping: Bool;
+  // The trip under way: the story took the host away, and us with it.
+  private let m_tripAlong: Bool;
   // The arrival lands in the host's moment only its view shows: the curtain
   // over the loading screen's end until our watch begins (story::Arrival).
   private let m_arriveWatch: Bool;
@@ -512,6 +517,7 @@ public class TandemTravel {
     this.m_joinAt = at;
     this.m_joinYaw = yaw;
     this.m_arriving = true;
+    this.m_regrouping = false;
     // Where we land and how we live the host's moment, decided now, under
     // the loading screen (story::Arrival): at its staged scene's edge, or
     // behind the host; watching from the first frame a cinematic.
@@ -565,7 +571,19 @@ public class TandemTravel {
     } else {
       TandemNative.Log(s"travel: arrived next to \(this.NameOf(host)) (the arrival)");
     }
-    TandemText.Notice(this.m_game, "Session-JoinedOf", this.NameOf(host));
+    // (A regroup's far hop said so too, in a session joined long before.)
+    if !this.m_regrouping {
+      TandemText.Notice(this.m_game, "Session-JoinedOf", this.NameOf(host));
+    }
+  }
+
+  // Where the story took the host, and us with it: a loading screen nobody
+  // asked for says why once it is over.
+  private func SayAlong(host: Uint32) -> Void {
+    if this.m_tripAlong {
+      this.m_tripAlong = false;
+      this.Notice("Travel-Along", 5.0, this.NameOf(host));
+    }
   }
 
   // ---- taken along (a guest beside the host when a quest moves it) ----
@@ -720,6 +738,7 @@ public class TandemTravel {
   }
 
   private func BeginTrip(point: TweakDBID, marker: Uint64, joining: Uint32) -> Void {
+    this.m_tripAlong = false; // (Join says so after, when it is)
     let local = GetPlayer(this.m_game);
     if !IsDefined(local) {
       return;
@@ -756,6 +775,7 @@ public class TandemTravel {
         TandemNative.Log("travel: no arrival seen in 60 s, given up");
         this.m_trip = false;
         this.m_joining = 0u;
+        this.m_tripAlong = false;
         this.m_arriving = false;
       }
       return;
@@ -791,6 +811,7 @@ public class TandemTravel {
       } else {
         this.Hop(player);
       }
+      this.SayAlong(player);
       return;
     }
     if this.m_you == 0u && !this.m_recording {
@@ -1029,12 +1050,14 @@ public class TandemTravel {
     let ours = this.OwnPoint(point);
     if IsDefined(ours) && distance > TandemTravel.HopMetres() {
       this.BeginTrip(point, marker, player);
+      this.m_tripAlong = along;
       this.RequestFastTravel(local, ours);
       TandemNative.Log(s"travel: joining \(name) by our fast travel to \(this.PointName(point))");
       return true;
     }
     if marker != 0ul && distance > TandemTravel.HopMetres() {
       this.BeginTrip(point, marker, player);
+      this.m_tripAlong = along;
       this.TravelToMarker(local, point, marker);
       TandemNative.Log(s"travel: joining \(name) by \(this.PointName(point))'s marker (not on our map)");
       return true;
@@ -1044,6 +1067,7 @@ public class TandemTravel {
     // fast travel to our nearest point, then a visible hop of up to 150 m).
     if distance > TandemTravel.PlainHopMetres() || (along && distance > 4.0) {
       this.HiddenJoin(local, player, at, yaw);
+      this.m_tripAlong = along;
       return true;
     }
     this.Hop(player);
@@ -1101,6 +1125,7 @@ public class TandemTravel {
     this.m_joinAt = at;
     this.m_joinYaw = yaw;
     this.m_arriving = true;
+    this.m_regrouping = true;
     this.BeginTrip(TDBID.None(), 0ul, player);
     let spot = TandemLanding.Beside(this.m_game, local.GetWorldPosition(), this.Behind(at, yaw), at, player, "a hidden travel");
     this.TeleportHidden(local, spot, yaw, player);

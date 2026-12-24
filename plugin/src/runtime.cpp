@@ -405,6 +405,11 @@ std::optional<net::HostKey> Runtime::HostKey() {
   return key;
 }
 
+namespace {
+// A join code asked of the relays (CheckCode): the whole question, at most.
+constexpr std::uint32_t kCodeCheckMs = 2500;
+} // namespace
+
 void Runtime::QueryPresence(std::vector<net::HostId> ids,
                             std::vector<std::pair<std::string, std::uint16_t>> addresses) {
   if (config.relay.empty())
@@ -481,6 +486,61 @@ void Runtime::ProbeAddress(std::string address, std::uint16_t port) {
   });
 }
 
+void Runtime::CheckCode(std::string_view typed) {
+  const auto code = net::NormalizeJoinCode(typed);
+  if (!code)
+    return;
+  std::vector<std::string> relays;
+  if (!config.relay.empty()) {
+    relays.push_back(std::format("{}:{}", config.relay, config.relayPort));
+    relays.insert(relays.end(), config.relayMore.begin(), config.relayMore.end());
+  }
+  std::lock_guard _(m_presenceLock);
+  m_askedCode = *code;
+  m_askedRelays = std::move(relays);
+  m_askedState = -1;
+  ++m_askedNumber;
+  if (m_asking)
+    return; // (the running thread takes it, once its question is over)
+  m_asking = true;
+  // The last thread found nothing new and ended: joined at once.
+  if (m_codeThread.joinable())
+    m_codeThread.join();
+  m_codeThread = std::jthread([this] {
+    std::uint64_t answered = 0;
+    for (;;) {
+      std::string asked;
+      std::vector<std::string> from;
+      {
+        std::lock_guard _(m_presenceLock);
+        if (answered == m_askedNumber) {
+          m_asking = false;
+          return;
+        }
+        answered = m_askedNumber;
+        asked = m_askedCode;
+        from = m_askedRelays;
+      }
+      std::string why;
+      const auto state = net::CheckCode(from, asked, kCodeCheckMs, &why);
+      log::Info("join code: asked of the relay before anything loads: {}{}",
+                state == net::CodeState::Found  ? "a session has it"
+                : state == net::CodeState::None ? "no session has it"
+                                                : "not known",
+                why.empty() ? "" : " (" + why + ")");
+      std::lock_guard _(m_presenceLock);
+      if (answered == m_askedNumber)
+        m_askedState = static_cast<std::int32_t>(state);
+    }
+  });
+}
+
+std::int32_t Runtime::CodeStateOf(std::string_view typed) const {
+  const auto code = net::NormalizeJoinCode(typed);
+  std::lock_guard _(m_presenceLock);
+  return code && *code == m_askedCode ? m_askedState : -1;
+}
+
 std::int32_t Runtime::ReachableOf(const std::string &address, std::uint16_t port) const {
   std::lock_guard _(m_presenceLock);
   const auto it = m_reachable.find({address, port});
@@ -529,7 +589,7 @@ Runtime::RelayView Runtime::RelayDetails() const {
 bool Runtime::JoinByCode(std::string_view text) {
   const auto code = net::NormalizeJoinCode(text);
   if (!code) {
-    log::Warn("join by code: {} is not a join code", text);
+    log::Warn("join by code: what was given is not a join code");
     return false;
   }
   if (config.relay.empty()) {
@@ -709,6 +769,7 @@ void Runtime::Stop() {
     m_npcShotsIn.clear();
     m_localPaused.reset();
     // Nobody pauses us any more: the change count moves so scripts let go.
+    m_remoteSilent.clear();
     if (!m_remotePaused.empty()) {
       m_remotePaused.clear();
       ++m_remotePausedChanges;
@@ -1318,6 +1379,16 @@ void Runtime::SetRemotePaused(std::vector<proto::PlayerId> players) {
     return;
   m_remotePaused = std::move(players);
   ++m_remotePausedChanges;
+}
+
+void Runtime::SetRemoteSilent(std::vector<proto::PlayerId> players) {
+  std::lock_guard _(m_lock);
+  m_remoteSilent = std::move(players);
+}
+
+std::vector<proto::PlayerId> Runtime::RemoteSilent() {
+  std::lock_guard _(m_lock);
+  return m_remoteSilent;
 }
 
 std::vector<proto::PlayerId> Runtime::RemotePaused(std::uint32_t &changes) {
@@ -2110,11 +2181,14 @@ std::vector<proto::PlayerInfo> Runtime::RosterPlayers() {
 
 void Runtime::RequestEpoch(std::uint8_t reason) {
   if (Observer::On()) {
-    constexpr const char *kReasons[] = {"join", "loading screen", "fast travel", "time skip",
-                                        "frozen and back"};
+    constexpr const char *kReasons[] = {"join",      "loading screen",  "fast travel",
+                                        "time skip", "frozen and back", "moved"};
     Observer::Get().Note("epoch", reason < std::size(kReasons) ? kReasons[reason] : "?");
   }
   std::lock_guard _(m_lock);
+  // (A move says less than a rebuild not taken yet.)
+  if (reason == proto::kEpochMoved && m_epochRequest)
+    return;
   m_epochRequest = reason;
 }
 
@@ -2710,6 +2784,12 @@ bool Runtime::IsSeatMoving(proto::PlayerId player) const {
     if (slot.load(std::memory_order_relaxed) == player)
       return true;
   return false;
+}
+
+std::uint64_t Runtime::NewestPoseUs(proto::PlayerId player) {
+  std::lock_guard _(m_posesLock);
+  const auto it = m_poses.find(player);
+  return it == m_poses.end() ? 0 : it->second.NewestUs();
 }
 
 bool Runtime::PoseOf(proto::PlayerId player, pose::Pose &out) {

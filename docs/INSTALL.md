@@ -161,36 +161,35 @@ next session).
 
 The main menu's Co-op page:
 
-| Entry                       | What                                                                          |
-| --------------------------- | ----------------------------------------------------------------------------- |
-| **Continue co-op campaign** | the newest save of a world you hosted in co-op, hosted as it loads            |
-| **Start a new co-op game**  | the game's own New Game (lifepath, character creation), hosted from the start |
-| **Host a saved game**       | the game's own Continue or Load game, hosted                                  |
-| **Join a game**             | the hosts you joined before, or **Enter a join code**                         |
-| **Join by address**         | a host on your network or VPN, without the relay                              |
-| **Play solo**               | drops a choice made above                                                     |
-| **Write a bug report**      | [Reporting a bug](#reporting-a-bug)                                           |
-| **Co-op settings**          | [Settings](#settings)                                                         |
+| Entry                       | What                                                                                                                                                      |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Continue co-op campaign** | the newest save of a world you hosted in co-op, hosted as it loads                                                                                        |
+| **Host a game**             | the game's own **Continue** or **Load game**, or **Start a new co-op game** (lifepath, character creation), hosted                                        |
+| **Join a game**             | the hosts you joined before, or **Enter a join code**                                                                                                     |
+| **Play solo**               | drops a choice made above                                                                                                                                 |
+| **Co-op settings**          | [Settings](#settings)                                                                                                                                     |
+| **More options**            | **Join by address** (a host on your network or VPN, without the relay), **Public sessions**, **Write a bug report** ([Reporting a bug](#reporting-a-bug)) |
 
-The pause menu's Co-op page has **Host this game**, **Join a game** and
-**Join by address** out of a session; in one, **Invite** and **New join
-code** (host), **Partners' mods** and **Leave session**; then **Write a bug
-report** and **Co-op settings**.
+The pause menu's Co-op page has **Host this game** and **Join a game** out
+of a session; in one, **Invite** (host) and **Leave session**; then **Co-op
+settings** and **More options**: what the main menu's has, and in a session
+**New join code** (host) and **Partners' mods**.
 
-Both pages show a **status panel**: who is in the session and their ping,
-the join code, the campaign's state, the host's rules, what differs between
-your game and the others', and what your game runs without (see
-[Troubleshooting](#the-status-panel)).
+Both pages show a **status panel**: the host's join code in large letters,
+who is in the session and their ping, the campaign's state, the host's
+rules, what differs between your game and the others', and what your game
+runs without (see [Troubleshooting](#the-status-panel)). How the connection
+goes (the port, direct or through the relay) is on **More options**.
 
 ## Hosting
 
 A session has one host and up to three guests. The host's game runs the
 world: the story, enemies, time, weather. Ways to host:
 
-- **Start a new co-op game** (main menu, Co-op): two friends starting a
-  campaign together. The game's own New Game follows; the session starts
+- **Start a new co-op game** (main menu, Co-op, Host a game): two friends
+  starting a campaign together. The game's own New Game follows; the session starts
   as the new V's world loads.
-- **Host a saved game** (main menu, Co-op): your Continue or any save.
+- **Host a game** (main menu, Co-op): your Continue or any save.
 - **Continue co-op campaign** (main menu, Co-op): the newest save of a
   world you hosted before.
 - **Host this game** (pause menu, Co-op): the world you are playing, at
@@ -198,20 +197,21 @@ world: the story, enemies, time, weather. Ways to host:
 
 A world you hosted from the Co-op menu becomes a **co-op campaign**: every
 later save of it remembers it. When you load it again, any way (the game's
-own Continue, a quick load, after a death), tandem does what its **Co-op
-campaign** setting says (Co-op settings, the host's own):
+own Continue, a quick load, after a death), tandem does what its **Friends
+may join** setting says (Co-op settings, the host's own):
 
-- **open to friends** (the default): it is hosted as it loads; friends who
+- **any time** (the default): it is hosted as it loads; friends who
   joined you before can drop in with one click (below), others with your
   join code. "Co-op campaign open: friends can drop in."
-- **invite only**: it is hosted with a new join code each session, for the
+- **with a new code**: it is hosted with a new join code each session, for the
   friends you send it to; one-click rejoin is refused.
-- **closed**: you play alone; pause menu → Co-op → Host this game opens it.
+- **when I host**: you play alone; pause menu → Co-op → Host this game opens it.
 
 **The join code.** Through a relay (the default), as soon as the relay
 gives your session a code your HUD shows it for a few seconds, "Co-op join
-code: K7Q-2M9". It stays on the pause menu's status panel and in
-**Invite**. Send it to your friends. A code without a host token changes
+code: K7Q-2M9, copied: paste it to your friends": it is in your clipboard.
+It stays on the pause menu's status panel in large letters, and **Copy the
+join code** copies it again. Send it to your friends. A code without a host token changes
 every session (and while you host, as it expires: the panel always shows
 the current one); **New join code** gives a new one at once, which shuts
 out whoever only knew the old one. Once a guest is in, their game finds
@@ -248,8 +248,8 @@ relay_token = 64 hex digits
 ```
 
 A **host token** lifts an open relay's limits on your sessions, and with it
-your campaign's join code stays the **same every session** (Co-op campaign
-open to friends). A relay that takes only token holders needs one. Keep it
+your campaign's join code stays the **same every session** (Friends may
+join: any time). A relay that takes only token holders needs one. Keep it
 to yourself. An empty `relay =` turns relays off.
 
 ### Without a relay: same network, VPN, or a port forward
@@ -275,8 +275,9 @@ to yourself. An empty `relay =` turns relays off.
 Main menu → Co-op → **Join a game** (or the pause menu's, which joins from
 the world you are in):
 
-1. **Pick the host.** The first time, **Enter a join code** and type the
-   code your friend's game shows (`K7Q-2M9`; the dash is optional). After
+1. **Pick the host.** The first time, copy the code your friend sent you:
+   **Join with K7Q-2M9 (copied)** is the first row. Or **Enter a join code**
+   and type the one their game shows (the dash is optional). After
    that, the hosts you joined are listed. A host that hosts on a relay has
    a badge: **NAME (online: join)** joins in one pick, no code needed;
    **NAME (online, not open to you)** is invite only or full: ask them for
@@ -293,8 +294,10 @@ the world you are in):
 **Join by address** is the same without a code, for a host on your network
 or VPN.
 
-While you join, problems are said in words: "Can't reach NAME yet (could
-not reach the host): retrying". A refusal no retry changes (another
+A code no game has is said at once, in the menu, before anything loads: ask
+your friend for the one on their pause menu, it may have changed. While you
+join, problems are said in words: "Can't reach NAME yet (their game did not
+answer): retrying". A refusal no retry changes (another
 version, the session full, no Phantom Liberty, a code no session has)
 stops at once; anything else stops after a minute: "Couldn't join NAME:
 REASON. You play on in your own world". You are never stuck: you keep
@@ -338,15 +341,18 @@ the main menu, or Close game) saves your V first; when no save can be made
 
 The host decides, for everyone in their session (Co-op settings, on the
 host's game; a guest's page shows the host's in one line, "Host's rules:
-friendly fire off, enemy scaling on, level gap 8"):
+enemy health x1.6, detection x1.2, level gap 8, friendly fire off"):
 
-| Rule              | Default | What                                                                                                                |
-| ----------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
-| **Friendly fire** | off     | the Vs' shots, blades and explosions hurt each other                                                                |
-| **Enemy scaling** | on      | a hostile NPC is tougher for each extra player near it (health ×1.6 for two players, ×2.2 for three, ×2.8 for four) |
-| **Level gap**     | 8 max   | enemies follow the players' mean level, never more than this many levels above the lowest player (5, 8, 12 or off)  |
+| Row               | Recommended | What                                                                                                            |
+| ----------------- | ----------- | --------------------------------------------------------------------------------------------------------------- |
+| **Enemy health**  | x1.6        | an enemy's health with two of you near it, x1.0 (as in solo) to x2.5; the page says it for three too (x2.2)     |
+| **Detection**     | x1.2        | how fast enemies, cameras and turrets notice you, for two of you: x1.2 (x1.4 for three), or x1.0 as in solo     |
+| **Level gap**     | 8           | enemies follow the players' average level, at most this many levels above the lowest player: 5, 8, 12, no limit |
+| **Friendly fire** | off         | your shots, blades and grenades hurt the other players                                                          |
 
-The host's game difficulty applies to everyone too. A guest's own rules
+Enemy health and detection multiply the game's own difficulty, which the
+page names. The damage you take never changes. Pick a row to step it up, or
+use left and right. The host's game difficulty applies to everyone too. A guest's own rules
 count again when that guest hosts.
 
 ## Playing together
@@ -367,15 +373,21 @@ What is shared, in short:
   and weather are the host's.
 - **Each other**: names over the other Vs, a party list under your health
   bar, markers on the HUD, minimap and map. Pings and scanner tags reach
-  your partners. Partners are in your phone's contacts: call them.
+  your partners. Partners are in your phone's contacts: call them. To stop
+  sharing scans with one, pick their name there, then **Hang up**; **Call**
+  shares again. The game closes the phone in combat and in scenes: hang up
+  before or after. A partner who leaves is no longer linked.
 - **Down, not dead**: a V that would die while a partner is up goes down,
-  with no bleed-out; a partner revives it by holding the interact key on
-  it for 10 seconds. Down again within 5 minutes, it is out, and gets up
+  a partner revives it by holding the interact key on it for 10 seconds.
+  Nobody comes within 2 minutes (counted on your screen): it is out. Down again within 5 minutes, it is out, and gets up
   beside a partner once the fight is over. Only when every V is down at
   once does the host's game show the death screen.
 - **Travel**: when one player fast travels, the others are offered to
   join; you can ride in a partner's car when a seat is free ("Ride with
   NAME"). Partners may drive your cars (`lend` in `tandem.ini`).
+- **Pointing**: the scanner's tag key (the middle mouse button by default),
+  pressed outside the scanner, marks what you look at for your partners;
+  twice, it says danger.
 - **Each player's own**: loot (each player rolls and loots their own;
   quest items and iconics reach every V), vendors and their stock, money,
   your apartment and stash, your garage.
@@ -412,17 +424,19 @@ Honest and short; what tandem does about each is on the status panel.
 
 ## Settings
 
-**Co-op settings** (both menus' Co-op page) is one short page:
+**Co-op settings** (both menus' Co-op page) starts with
+[the host's rules](#the-hosts-rules), yours when you host (a guest in a
+session has no row for them), and **Friends may join**: any time, with a new
+code, when I host ([Hosting](#hosting)). **Name and screen**, behind it, is
+each player's own (a guest's only page):
 
-| Row                                                 | What                                                                                                  |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| **Name**                                            | your co-op name                                                                                       |
-| **Friendly fire**, **Enemy scaling**, **Level gap** | [the host's rules](#the-hosts-rules): yours when you host (a guest in a session has no row for them)  |
-| **Co-op campaign**                                  | open to friends, invite only, closed ([Hosting](#hosting)); the host's own                            |
-| **Notices**                                         | all; important (no news: rides, calls, pauses…); minimal (only what asks for an answer or went wrong) |
-| **Markers**                                         | the other players' markers on the HUD, minimap and map                                                |
-| **Names**                                           | the name over the other players: near (to 12 m), always, off                                          |
-| **Party list**                                      | the list under your health bar                                                                        |
+| Row            | What                                                                                                  |
+| -------------- | ----------------------------------------------------------------------------------------------------- |
+| **Name**       | your co-op name                                                                                       |
+| **Notices**    | all; important (no news: rides, calls, pauses…); minimal (only what asks for an answer or went wrong) |
+| **Markers**    | the other players' markers on the HUD, minimap and map                                                |
+| **Names**      | the name over the other players: near (to 12 m), always, off                                          |
+| **Party list** | the list under your health bar                                                                        |
 
 Each change is saved at once. Everything else is in
 `red4ext/plugins/tandem/tandem.ini`, read when the game starts, with a
@@ -453,7 +467,7 @@ tandem's log and ignored. The keys most players may want: `relay` and
 | `lobby`                    | `private`                       | `public`: a session you host on the relay is listed in the Co-op menu's **Public sessions** for anyone to join (your name, players and versions; never your address); the Co-op page's **Public session** switch sets it. `private`: only those you give the code to.                                             |
 | `direct`                   | `auto`                          | Through a relay, also try to reach the other player directly (lower latency, the relay as fallback). `off`: always the relay.                                                                                                                                                                                     |
 | `last_address`             | none                            | The address **Join by address** last joined (`host:port`); an empty answer there joins it again.                                                                                                                                                                                                                  |
-| `link`                     | `auto`                          | Who sees your scanner tags and Ping reveals: `auto` every partner (until you break the link), `ask` the partners you link with, `off` nobody.                                                                                                                                                                     |
+| `link`                     | `auto`                          | Who sees your scanner tags and Ping reveals: `auto` every partner (until you hang up on them in your phone), `ask` the partners you link with, `off` nobody.                                                                                                                                                      |
 | `pings`                    | `on`                            | `off`: you neither send nor see pings (a team target still shows).                                                                                                                                                                                                                                                |
 | `pose`                     | `on`                            | Exact body poses of the other players. `off`: stock animations only.                                                                                                                                                                                                                                              |
 | `story`                    | `on`                            | Share the host's story (journal, calls, texts, subtitles, choices, rewards). `off`: each game keeps its own.                                                                                                                                                                                                      |
@@ -469,15 +483,15 @@ tandem's log and ignored. The keys most players may want: `relay` and
 | `scene_kbps`               | `80`                            | With `scene_replay`, host: what a scene (its actors' bodies, its camera) may send each guest, in kbit/s (8 to 2000).                                                                                                                                                                                              |
 | `time_host`                | `full`                          | Host's own Sandevistan: `full` slows the host's game as in single player; `bubble` slows only the NPCs around the host.                                                                                                                                                                                           |
 | `enemy_scaling`            | `on`                            | Host: a hostile NPC is tougher for each extra player near it (health x1.6 for two players, x2.2 for three, x2.8 for four; guard, stagger and armour a little). Its damage, XP and loot are not scaled. Every game plays by the host's.                                                                            |
-| `enemy_scaling_health`     | `0.6`                           | Host, advanced: the health `enemy_scaling` adds per extra player (0 to 2.5).                                                                                                                                                                                                                                      |
-| `level_gap`                | `8`                             | Host: enemies follow the players' mean level, never more than this many levels above the lowest player (a new V beside a veteran can fight them). `off`: the plain mean. From the next session.                                                                                                                   |
+| `enemy_scaling_health`     | `0.6`                           | Host: the health `enemy_scaling` adds per extra player (0 to 2.5).                                                                                                                                                                                                                                                |
+| `level_gap`                | `8`                             | Host: enemies follow the players' mean level, never more than this many levels above the lowest player (a new V beside a veteran can fight them). `off`: the plain mean.                                                                                                                                          |
 | `stealth_scaling`          | `on`                            | Host: enemies, cameras and turrets notice every V 20 % faster for each extra player in the session (x1.2 for two players, x1.4 for three, x1.6 for four). Every game plays by the host's.                                                                                                                         |
 | `friendly_fire`            | `off`                           | Host: the Vs' shots, blades and explosions hurt each other. Every game plays by the host's.                                                                                                                                                                                                                       |
 | `leave`                    | `stay`                          | Guest, on leaving a session: `stay` goes on in place; `save` makes one quick save at once; `reload` loads that save (your world rebuilt from it).                                                                                                                                                                 |
 | `checkpoint`               | `0`                             | Guest: every N minutes in a session, at a safe moment, leave, save your V and join again (0: off, untested in game). The pause menu's Exit always saves your V first.                                                                                                                                             |
 | `vehicle_rewards`          | `credit`                        | Guest: a vehicle a host's quest gives while you took part is noted as earned; `keep` also unlocks it in your garage.                                                                                                                                                                                              |
 | `lend`                     | `crew`                          | Who may drive your cars: `crew` any partner in the session; `owner` only a partner riding with you; `never` nobody but you. Your garage stays yours.                                                                                                                                                              |
-| `trade`                    | `on`                            | `on`: trade items and eddies with the player beside you (their interaction prompt, out of combat, or their row in your phone). `off`: every request is refused.                                                                                                                                                   |
+| `trade`                    | `on`                            | `on`: trade items and eddies with the player beside you (their interaction prompt, out of combat, or their row in your phone). Hosting, your game then makes an autosave of its own, at most every 5 minutes, so a crash does not undo it. `off`: every request is refused.                                       |
 | `native_prompts`           | `on`                            | The prompts on another player (Trade, Revive) and on a partner's vendor are the game's own interactions: shown when you look at the body, in reach, on the key you bound. `off`: tandem draws them itself (within 2 m, facing).                                                                                   |
 | `owner_grab`               | `on`                            | A boss that grabs another player holds their body on your screen too: your game decides the grab, its boss plays its half against them, theirs plays their own. `off`: the grab plays on their game only (`bosses.md`, "A boss's grab").                                                                          |
 | `race_car`                 | `own`                           | Joining a partner's street race: `own`, you line up in your own car (the one you summon); `copy`, in a copy of the starter's (also when you have no car).                                                                                                                                                         |
@@ -600,22 +614,22 @@ unaffected.
 
 ### A guest cannot connect
 
-- "could not reach the host": the code or address is wrong, the host has
+- "their game did not answer": the code or address is wrong, the host has
   not loaded a save as host yet, the host's game is closed or not open to
   you, the host's firewall blocks the game (allow `Cyberpunk2077.exe` for
   UDP on private networks), or (without a relay) the router does not
   forward UDP 27450. Test on the same network first.
 - "the session is full": a session holds four players.
-- "no session has this join code (wrong, or expired)", "the join code led
-  to no session": ask the host for the code their panel shows now.
+- "No game has the code …", "no game answers this code": ask the host
+  for the code their panel shows now.
 - "their game is not open to you now (invite only, or full): ask them for
   a code": the host's campaign is invite only.
 - "too many join attempts: try again in a minute": the relay limits wrong
   codes; wait.
 - "Joining by code needs a relay": your `tandem.ini` has an empty
   `relay =`. Write the same `relay = …` as the host and restart the game.
-- "the relay did not answer": the relay is down or your network blocks
-  UDP; try again later, or play by address.
+- "no answer from the server that finds games": you are offline, the relay
+  is down or your network blocks UDP; try again later, or play by address.
 
 ### Version mismatches between players
 

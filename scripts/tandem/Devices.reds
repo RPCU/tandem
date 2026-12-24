@@ -2643,6 +2643,11 @@ public class TandemDevices extends ScriptableSystem {
     if Equals(kind, "ap") {
       return IsDefined(ps as AccessPointControllerPS);
     }
+    // A container for bodies that still takes one.
+    if Equals(kind, "disposal") {
+      let container = ps as DisposalDeviceControllerPS;
+      return IsDefined(container) && container.GetNumberOfUses() > 0;
+    }
     if Equals(kind, "radio") {
       return IsDefined(ps as MediaDeviceControllerPS);
     }
