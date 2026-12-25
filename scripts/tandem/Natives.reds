@@ -654,6 +654,16 @@ public native class TandemNative extends IScriptable {
   public static native func PoseSeatedHips(mode: Int32)
   public static native func VehicleSmoothing(on: Bool)
   public static native func SendRegroup(to: Uint32, reason: Int32, point: TweakDBID, marker: NodeRef, position: Vector4, orientation: Quaternion, label: String) -> Uint32
+  // Host: our V taken far with no travel of ours: kept, offered to the
+  // others as our loading screen shows (core's travel::TakenFar); it has
+  // stood a second there: offer it now?; explained after all.
+  public static native func TakenFar(position: Vector4, orientation: Quaternion) -> Void
+  public static native func TakenFarStands(position: Vector4) -> Bool
+  public static native func TakenFarClear() -> Void
+  // A guest: the host was taken (core's travel::GoesAlong): 0 offered as
+  // any, 1 along at once, 2 once its loading screen is over, 3 a gate our
+  // story keeps closed between: offered.
+  public static native func GoesAlong(taken: Bool, grouped: Bool, beside: Float, gateBetween: Bool, gateMayLie: Bool, hostLoads: Bool, locked: Bool) -> Int32
   public static native func SendRegroupAnswer(to: Uint32, offer: Uint32, accepted: Bool)
   public static native func TakeRegroups() -> array<TandemRegroup>
   public static native func NodeRefHash(node: NodeRef) -> Uint64
