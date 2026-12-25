@@ -224,3 +224,108 @@ public class TandemVmTestRolls {
     TandemVmAssert(TandemVmTestRolls.System().m_puppets[0].hardExitAt == 0.0, "a plain exit: no hard exit marked");
   }
 }
+
+// An NPC's shot on a car (TandemWheelsSync.NpcShotOn): what core's rule
+// (combat::NpcShotOnCar) is asked.
+public abstract class VmStubsCarShots {
+  // As core has it.
+  public static func TandemCombatRules_NpcShotOnCar(npcOwner: Uint32, carOwner: Uint32, you: Uint32, handedToUs: Bool, handedAway: Bool) -> Int32 {
+    TandemVmSetStr("carShot", s"npc of \(npcOwner) car of \(carOwner) us \(you) to us \(handedToUs) away \(handedAway)");
+    if you == 0u || carOwner == 0u || npcOwner == 0u || !handedToUs && (npcOwner != you || handedAway) {
+      return 0;
+    }
+    return carOwner == you ? 1 : (carOwner == npcOwner ? 0 : 2);
+  }
+
+  public static func TandemWheels_CarOf(player: Uint32) -> Uint32 {
+    return player;
+  }
+}
+
+public class VmShotsLately extends TandemShots {
+  public let vmHanded: Bool;
+  public let vmAway: Bool;
+
+  public func IsSimulatedHit(hitEvent: ref<gameHitEvent>) -> Bool {
+    return this.vmHanded;
+  }
+
+  public func HandedAway(id: EntityID) -> Bool {
+    return this.vmAway;
+  }
+}
+
+public class VmCarShotSystem extends VmTandemSystem {
+  public let vmDriver: Uint32;
+
+  public func LastCarOwnerOf(id: EntityID) -> Uint32 {
+    return this.vmDriver;
+  }
+}
+
+public class TandemVmTestCarShots {
+  // Us, whose car, the shooter (0 an NPC of ours, 1 a live proxy of player
+  // 1's, 2 the same just died, 3 player 3's puppet, 4 ours, not shared yet), the
+  // shot left to us, or by us to another.
+  private static func On(you: Uint32, driver: Uint32, who: Int32, handed: Bool, away: Bool, type: gamedataAttackType) -> Int32 {
+    VmScene.Reset();
+    TandemVmSetStr("carShot", "");
+    TandemVmSetInt("npcOwner", 1);
+    let shooter = VmScene.Npc(8800ul, t"Character.Ganger", new Vector4(9.0, 0.0, 0.0, 1.0));
+    let id = shooter.GetEntityID();
+    let wheels = new TandemWheelsSync();
+    wheels.VmSet(GetGameInstance(), you, 10.0);
+    let system = new VmCarShotSystem();
+    system.vmDriver = driver;
+    system.m_you = you;
+    system.m_npcs = new TandemNpcs();
+    if who == 0 {
+      system.m_npcs.VmTestKnown(7u, id);
+    } else if who == 1 || who == 2 {
+      let proxy = system.m_npcs.VmTestProxy(7u, id);
+      proxy.dead = who == 2;
+    } else if who == 3 {
+      let puppet = new TandemPuppet();
+      puppet.player = 3u;
+      puppet.id = id;
+      ArrayPush(system.m_puppets, puppet);
+    }
+    let shots = new VmShotsLately();
+    shots.vmHanded = handed;
+    shots.vmAway = away;
+    let car = new VmCar();
+    let hit = new gameHitEvent();
+    hit.target = car;
+    hit.attackData = new AttackData();
+    hit.attackData.SetInstigator(shooter);
+    hit.attackData.SetAttackType(type);
+    return wheels.NpcShotOn(car, hit, system, shots);
+  }
+
+  public static func TestCarShots() -> Void {
+    let shot = gamedataAttackType.Ranged;
+    // Player 2 at its own wheel, the host's ganger shooting at it.
+    TandemVmEqualInt(TandemVmTestCarShots.On(2u, 2u, 1, true, false, shot), 1, "our car: dealt here");
+    TandemVmEqualStr(TandemVmGetStr("carShot"), "npc of 1 car of 2 us 2 to us true away false", "what the rule is asked");
+    // The same shot on the host's game: for its looks.
+    TandemVmEqualInt(TandemVmTestCarShots.On(1u, 2u, 0, false, true, shot), 0, "its copy at the owner's: nothing");
+    // Player 2 rides in the host's car, then the host in player 2's.
+    TandemVmEqualInt(TandemVmTestCarShots.On(2u, 1u, 1, true, false, shot), 0, "the host's car: its own shot hits it");
+    TandemVmEqualInt(TandemVmTestCarShots.On(1u, 2u, 0, false, false, shot), 2, "a shot at the host in player 2's car: told");
+    // A punch, a blast: another way.
+    TandemVmEqualInt(TandemVmTestCarShots.On(2u, 2u, 1, true, false, gamedataAttackType.Melee), 0, "no shot");
+    TandemVmEqualStr(TandemVmGetStr("carShot"), "", "the rule not asked");
+  }
+
+  // A shooter that is no NPC of ours is never taken for one: its own game
+  // tells the hit, and here it would count twice.
+  public static func TestNotOurShooter() -> Void {
+    let shot = gamedataAttackType.Ranged;
+    TandemVmEqualInt(TandemVmTestCarShots.On(1u, 2u, 3, false, false, shot), 0, "a partner's puppet, its bullet drawn here");
+    TandemVmEqualStr(TandemVmGetStr("carShot"), "npc of 0 car of 2 us 1 to us false away false", "run by nobody the rule knows");
+    TandemVmEqualInt(TandemVmTestCarShots.On(2u, 3u, 2, true, false, shot), 0, "a proxy just died, its bullet still flying");
+    TandemVmEqualInt(TandemVmTestCarShots.On(2u, 2u, 2, true, false, shot), 0, "at our own car too");
+    // One of our world with no session id yet is ours all the same.
+    TandemVmEqualInt(TandemVmTestCarShots.On(1u, 2u, 4, false, false, shot), 2, "an NPC of ours not shared yet: told");
+  }
+}
