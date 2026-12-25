@@ -224,6 +224,9 @@ tasks:
       - python3 tools/check-kept.py scenarios-traps.py
       - python3 tools/check-kept.py record-names.py scenarios
       - python3 tools/scenarios-patterns.py
+      # (warnings only: awaited lines no kept log holds)
+      - tests/tools_scenarios_seen.sh
+      - python3 tools/scenarios-seen.py
       - python3 tools/spots.py
       # (the regression sweep's skip: each scenario's inputs, computed)
       - python3 tools/scenario-inputs.py smoke front >/dev/null
