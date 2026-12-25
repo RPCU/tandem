@@ -255,6 +255,13 @@ std::uint8_t RamFlags(float relativeSpeed, bool crowd) {
   return flags;
 }
 
+float CopyHitScale(float readSpeed, float dilation) {
+  if (!std::isfinite(dilation) || !(dilation > 0.f) || !(dilation < 1.f) ||
+      !std::isfinite(readSpeed))
+    return 1.f;
+  return readSpeed * dilation < kKnockdownSpeed ? 0.f : dilation;
+}
+
 bool CollisionOurs(bool copy, bool weDrive, bool partnerDrives) {
   return weDrive || (!copy && !partnerDrives);
 }

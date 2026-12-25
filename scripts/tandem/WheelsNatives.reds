@@ -170,6 +170,7 @@ public native class TandemWheels extends IScriptable {
   public static native func ExitKindOf(speed: Bool, collision: Bool, death: Bool, forced: Bool, bike: Bool, destroyed: Bool) -> Int32
   public static native func Rolls(kind: Int32, speed: Float, driver: Bool) -> Bool
   public static native func RestSpeed() -> Float
+  public static native func CopyHitScale(readSpeed: Float, dilation: Float) -> Float
   public static native func RollSeconds() -> Float
   public static native func RamFlags(speed: Float, crowd: Bool) -> Int32
   public static native func CollisionOurs(copy: Bool, weDrive: Bool, partnerDrives: Bool) -> Bool
