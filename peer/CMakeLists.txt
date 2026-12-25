@@ -15,7 +15,8 @@ add_library(tandem_sim STATIC
   sim/src/talk.cpp
   sim/src/game.cpp
   sim/src/looks.cpp
-  sim/src/golden.cpp)
+  sim/src/golden.cpp
+  sim/src/run_case.cpp)
 target_include_directories(tandem_sim PUBLIC sim/include)
 target_link_libraries(tandem_sim PUBLIC tandem_core)
 

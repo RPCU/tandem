@@ -20,6 +20,7 @@
 // And whose wheel it is (docs/architecture/garage.md): who may drive a
 // partner's car.
 
+#include "tandem/interpolation.hpp"
 #include "tandem/protocol.hpp"
 
 #include <cstdint>
@@ -316,5 +317,38 @@ private:
   std::optional<proto::VehicleState> m_guess;
   RenderClock m_clock;
   bool m_asBefore{};
+};
+
+// A partner's car as our game draws it: its states (VehicleTrack), its own
+// stream's pace (a sync::Track fed with them, VehicleTrack::kDelaySlew) and
+// the moment drawn. The plugin's Runtime and the ride replays
+// (tests/ride_replay_test.cpp) run this same code.
+class RemoteCar {
+public:
+  // `arrivalHostUs`: when it came, on the host clock.
+  VehicleTrack::Pushed Push(const proto::VehicleState &state, std::uint64_t arrivalHostUs);
+  struct Drawn {
+    VehicleView view;
+    std::uint64_t delayUs{};
+    std::uint64_t targetDelayUs{}; // the delay it moves toward
+    std::uint64_t targetUs{};      // the host's now less the delay
+  };
+  // Once a frame: `localUs` the frame's moment on our clock, `hostNowUs` the
+  // same on the host's. As far back as its own stream needs (its states come
+  // 33 to 85 ms apart, a body's 33: drawn with the body's 66 ms, most frames
+  // were guesses past the newest state, riderec-61), no less than its
+  // driver's body, `bodyDelayUs` (0: none known): the pace's floor, so the
+  // delay moves by kDelaySlew at most either way, whichever of the two
+  // leads. `stepS`: VehicleTrack::At. `smooth`: the moment through a
+  // RenderClock (off: a test's).
+  Drawn Draw(std::uint64_t localUs, std::uint64_t hostNowUs, std::uint64_t bodyDelayUs,
+             float stepS = -1.f, bool smooth = true);
+  void SeatChanged() { m_car.SeatChanged(); }
+  void AnotherCar() { m_car.AnotherCar(); }
+  const VehicleTrack &Car() const { return m_car; }
+
+private:
+  VehicleTrack m_car;
+  Track m_pace{30, VehicleTrack::kDelaySlew};
 };
 } // namespace tandem::sync

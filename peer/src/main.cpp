@@ -158,6 +158,7 @@
 #include "tandem/sim/golden.hpp"
 #include "tandem/sim/looks.hpp"
 #include "tandem/sim/referee.hpp"
+#include "tandem/sim/run_case.hpp"
 #include "tandem/trace.hpp"
 #include "tandem/traffic.hpp"
 #include "tandem/vehicle_combat.hpp"
@@ -5479,6 +5480,8 @@ int main(int argc, char **argv) {
        std::string_view(argv[1]) == "trace-scrub" || std::string_view(argv[1]) == "trace-dump" ||
        std::string_view(argv[1]) == "trace-digests"))
     return TraceMain(argv[1], std::vector<std::string>(argv + 2, argv + argc));
+  if (argc >= 3 && std::string_view(argv[1]) == "run-case")
+    return tandem::sim::RunCaseMain(std::vector<std::string>(argv + 2, argv + argc));
   // The simulated second game (docs/architecture/sim.md).
   if (argc >= 2 && (std::string_view(argv[1]) == "sim" || std::string_view(argv[1]) == "sim-fuzz"))
     return tandem::sim::SimMain(argv[1], std::vector<std::string_view>(argv + 2, argv + argc));

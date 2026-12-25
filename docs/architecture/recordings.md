@@ -342,6 +342,75 @@ teleport (offered to other players only), and the effectors' own time
 reasons (their slow motion is recorded as an unexplained one's, ability
 4). Scenario `recorder-full` (not run in game).
 
+## Ride moments
+
+Real rides replayed through today's drawing of a partner's car, on Linux
+(`tests/ride_replay_test.cpp`; `tests/data/rides/*.ride`): the driver's
+submissions with their stamps, which came and when, the passenger's frames
+(their moment, the host clock then, the engine's own step, the driver's
+body's delay), fed to `sync::RemoteCar`, the class the plugin draws with
+(`Runtime::PushRemoteVehicle`, `VehicleOf`). Judged as the passenger's
+world shows it, the camera aside: the speed never changes by over 1.5 m/s
+from one frame to the next by the engine's step, but at a hit, and there by
+no more than the car's own change; no put without a cause (first drawn, a
+second not drawn, a second's silence); how far in the past, and how far off
+the driver's own path.
+
+- **The library** (rides: 2026-12-23, two games on one machine; 510 kB with
+  the people below): `normal`,
+  `stalls` (15 of the driver's game: 190, 330 and 630 ms), `slow-motion`,
+  `wall`, `stop-and-go`, `get-in`; two joined of real pieces, never seen
+  whole: `out-and-in`, `driven-elsewhere`. Of the ride of
+  2026-12-24 (round-1, limits set before it, all met): `process-stopped` (the
+  driver's whole game, net thread too, for 1 s), `pause-menu` (every game
+  stopped 10 s at 23 m/s), `slow-over-20` (22 to 25 m/s in the passenger's
+  slow motion at 0.2); replayed within 4 mm, 5 cm and 22 cm of what the game
+  drew. Drawn as before 0.4.1, `normal`
+  changes speed by 14 m/s in a frame and `stalls` by 312; as now, 0.27 and
+  0.90.
+- **As the game drew it**: a replay of a whole record of that evening is
+  within 1 to 6 mm of what the game drew on straight roads (`normal`:
+  4 mm), and its worst speed change within 0.1 m/s; 0.97 m off at most
+  while a 630 ms stall is guessed through in a turn: those records have no
+  orientation (`ride::HeadAlong` heads the car where it goes).
+- **A new one**: `vehicle ride record SECONDS` on both games
+  (`vehicles.md`, "The ride's frame"), then `tools/ride-case.py --driver
+  A.csv --passenger C.csv --list`, and with `--out NAME.ride --what TEXT
+  --cut FROM:TO`; `--drawn` keeps what the game drew, for the comparison
+  above (the test says it; not for git). Times start at 0 and places at
+  each cut's first submission: no date, address, name or place in town.
+  Its test case names it.
+- **To look at**: `TANDEM_RIDE_DUMP=DIR tandem-tests -tc="a real ride*"`
+  writes each cut's frames to `DIR/NAME-CUT.csv`, one row a frame of the
+  passenger's: the host clock and the moment drawn (us from the cut's
+  start; their difference is the lag), the engine's step, the copy's place,
+  turn and speed, the driver's own place at that moment, a put
+  (`VehicleTrack::Put`, 0: none).
+
+- **People and street cars** (`tests/walk_replay_test.cpp`,
+  `tests/walk_judge.hpp`), through `sync::Track` and the street's
+  `VehicleTrack`: `walk` and `street` (two games, 2026-12-24, with the
+  guest's or the host's own frames), `fight-run` (an enemy running from
+  place to place), `v-few-steps`, `put-7m` (a V put 7 m off), these three
+  from December's wire traces, their frames made up. From a second after
+  the first frame: never over 5 % faster than told, 0.1 m off its path at
+  most, under 0.2 s in the past. No recorded V on foot for longer than a
+  few steps yet.
+
+### Mixed machines
+
+`tests/ride_mix_test.cpp` replays the same rides on machines and links drawn
+from a seed (`tests/ride_mix.hpp`): the driver's own submissions, but the
+passenger's frames at 20 to 144 a second and up to 40 % uneven, 5 to 120 ms
+of transit and up to 40 of jitter, none or up to 5 % of the states lost, each
+frame's moment read up to 0.5 ms late, and in half of them the passenger's
+own stalls of 100 to 600 ms. Judged as the recorded rides are
+(`tests/ride_judge.hpp`). CI runs the same 40 seeds of each ride every time;
+a failure prints its seed and what it drew: `TANDEM_RIDE_SEED=N` runs that
+one alone, `TANDEM_RIDE_SEEDS=2000` more of them (a minute). And two made-up
+faults on the recorded drives, 0.3 to 1.2 s at 2 to 8 m/s: the driver's game
+frozen (`ride::Frozen`), its states lost while it drives on (`ride::Lost`).
+
 ## The run record
 
 What each test game said, heard and drew, kept from every scenario run, so
@@ -386,3 +455,19 @@ scenario that measures the game itself switches it off on both games
 - **Stops**: `tools/run-stops.py FILE.tframes PLAYER` says of each time a
   partner's V stopped on foot how far past the place its stream and its body
   went: right for a V that goes straight from stop to stop (`movement-stops`).
+
+### A run as a case
+
+`tools/run-record.py case NAME` says what moved in each game of a scenario's
+last pass (`NAME/fail`: its last failure), over the scenario's own seconds;
+`tools/run-record.py case NAME car:1 tests/data/rides/X.ride --from 12 --to 30
+--what TEXT` writes one of them as a ride moment. Kinds: `player`, `npc`,
+`car` (a partner's), `street`. `tandem-peer run-case` does it
+(`peer/sim/src/run_case.cpp`): the wire trace replayed through this build's
+core, what its endpoint reports taken as the plugin hands it to its tracks,
+with that game's own frames; a trace with no frame file (a mock player's, an
+older one) gets even ones (`--fps`, 60). Read back by `tests/ride_replay.hpp`
+(`Replay`, `ReplayBody`, `ReplayStreet`). The file holds no name, address,
+date or place in town; its `--what` is yours. Tested on the simulated
+sessions (`tests/run_case_test.cpp`), and used on the first runs recorded
+in game (`walk`, `street`, above).

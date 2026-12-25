@@ -752,6 +752,29 @@ std::uint64_t RenderClock::At(std::uint64_t localUs, std::uint64_t targetUs) {
   return m_renderUs > 0.0 ? static_cast<std::uint64_t>(m_renderUs) : 0;
 }
 
+VehicleTrack::Pushed RemoteCar::Push(const proto::VehicleState &state,
+                                     std::uint64_t arrivalHostUs) {
+  const auto pushed = m_car.Push(state);
+  m_pace.Push({.seq = state.seq, .timeUs = state.timeUs, .position = state.position},
+              arrivalHostUs);
+  return pushed;
+}
+
+RemoteCar::Drawn RemoteCar::Draw(std::uint64_t localUs, std::uint64_t hostNowUs,
+                                 std::uint64_t bodyDelayUs, float stepS, bool smooth) {
+  Drawn drawn;
+  m_pace.FloorDelay(bodyDelayUs);
+  m_pace.At(hostNowUs);
+  drawn.delayUs = m_pace.DelayUs();
+  drawn.targetDelayUs = m_pace.TargetDelayUs();
+  drawn.targetUs = hostNowUs > drawn.delayUs ? hostNowUs - drawn.delayUs : 0;
+  // The moment smoothed: a step of the clock estimate or of the delay is
+  // spread over frames, not a jolt of the car (and of a passenger's camera).
+  drawn.view =
+      smooth ? m_car.Draw(localUs, drawn.targetUs, stepS) : m_car.At(drawn.targetUs, stepS);
+  return drawn;
+}
+
 bool MayDrive(const DriveAsk &ask) {
   if (!ask.ownerInSession)
     return false;

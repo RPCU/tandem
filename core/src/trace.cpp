@@ -984,6 +984,8 @@ public:
   }
   void UpdateEnd(const std::vector<SessionEvent> &events) override {
     m_events = EventsText(events);
+    if (m_replayer.m_onEvents)
+      m_replayer.m_onEvents(events);
   }
   void Call(const proto::Message &message) override {
     m_calls.push_back(CallKey(proto::Encode(message)));
