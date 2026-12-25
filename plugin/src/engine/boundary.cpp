@@ -422,6 +422,8 @@ void Around(RED4ext::CStackFrame *frame, RED4ext::CBaseFunction *callee, void *o
     Note(callee, out);
 }
 
+// alone: nothing: installed for tandem.ini golden = on alone (tests), and it only
+// writes down.
 void DetourInvokeStatic(RED4ext::IScriptable *context, RED4ext::CStackFrame *frame, void *out,
                         void *type) {
   if (!g_on.load(std::memory_order_relaxed) || !frame || !frame->code) {
@@ -433,6 +435,7 @@ void DetourInvokeStatic(RED4ext::IScriptable *context, RED4ext::CStackFrame *fra
   Around(frame, callee, out, [&] { g_invokeStatic(context, frame, out, type); });
 }
 
+// alone: as DetourInvokeStatic.
 void DetourInvokeVirtual(RED4ext::IScriptable *context, RED4ext::CStackFrame *frame, void *out,
                          void *type) {
   if (!g_on.load(std::memory_order_relaxed) || !frame || !frame->code || !context) {
@@ -450,6 +453,7 @@ void DetourInvokeVirtual(RED4ext::IScriptable *context, RED4ext::CStackFrame *fr
   Around(frame, callee, out, [&] { g_invokeVirtual(context, frame, out, type); });
 }
 
+// alone: as DetourInvokeStatic.
 bool DetourExecuteScripted(RED4ext::CBaseFunction *fn, RED4ext::CStack *stack, void *a3) {
   if (!g_on.load(std::memory_order_relaxed) || !Ours(fn))
     return g_executeScripted(fn, stack, a3);

@@ -284,6 +284,7 @@ bool ReadBind(const std::int32_t *performer, std::int32_t *resolved, std::uint32
 
 // ---- the casting hooks (any thread: they log and remember, nothing else) ----
 
+// alone: nothing: it reads for a test's command alone.
 std::uint8_t DispatchDetour(void *casting, void *actor, void *more) {
   if (!g_castLog.load(std::memory_order_relaxed) && !g_hand.load(std::memory_order_relaxed))
     return g_dispatchOriginal(casting, actor, more);
@@ -301,6 +302,7 @@ std::uint8_t DispatchDetour(void *casting, void *actor, void *more) {
   return found;
 }
 
+// alone: nothing: it hands a body over for a test's command alone.
 void BindDetour(void *casting, std::int32_t *performer, std::int32_t *resolved, std::uint8_t found,
                 void *spec, void *more) {
   const bool logging = g_castLog.load(std::memory_order_relaxed);

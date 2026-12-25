@@ -213,6 +213,7 @@ void Observe(void *node, void *a2, void *a3, void *out) {
   }
 }
 
+// alone: nothing: installed by a test command alone, and it only looks.
 void Detour(void *node, void *a2, void *a3, void *out) {
   g_original(node, a2, a3, out);
   if (g_stats.load(std::memory_order_relaxed) || g_watching.load(std::memory_order_relaxed) ||
