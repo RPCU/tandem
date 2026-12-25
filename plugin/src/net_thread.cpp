@@ -1986,7 +1986,7 @@ struct NetThread::Impl {
           streetSaid = true;
         } else if (const auto *crime = std::get_if<proto::Crime>(&message);
                    crime && !endpoint->SendCrime(*crime)) {
-          log::Info("crime of player {} dropped: not a guest in the session", crime->player);
+          log::Info("crime of player {} dropped: not in the session", crime->player);
         }
       }
       if (streetSaid)

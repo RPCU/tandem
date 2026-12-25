@@ -1,6 +1,163 @@
 // The police's level for our V (scripts/tandem/Police.reds): what gives it a
 // first star.
+public abstract class VmStubsPolice {
+  // The crime sent to a player's game (0: none sent).
+  public static func TandemStreet_SendCrime(player: Uint32, kind: Int32, flags: Int32, attack: Int32, amount: Float, npc: Uint32, car: Uint32, position: Vector4) -> Void {
+    TandemVmSetInt("crimeOf", Cast<Int32>(player));
+    TandemVmSetInt("crimeKind", kind);
+    TandemVmSetInt("crimes", TandemVmGetInt("crimes") + 1);
+  }
+}
+
+// A witness, with what it reacts to.
+public class VmWitness extends VmNpc {
+  public let vmReactions: ref<ReactionManagerComponent>;
+
+  public func GetStimReactionComponent() -> ref<ReactionManagerComponent> {
+    return this.vmReactions;
+  }
+
+  public static func New(source: ref<GameObject>, instigator: ref<GameObject>) -> ref<VmWitness> {
+    let npc = new VmWitness();
+    npc.vmRecord = t"Character.Test";
+    TandemVmPlace(npc, EntityID.FromHash(9501ul), new Vector4(8.0, 0.0, 0.0, 1.0), 0.0);
+    npc.vmReactions = new ReactionManagerComponent();
+    npc.vmReactions.VmTestReacts(source, instigator);
+    return npc;
+  }
+}
+
+public class VmPoliceSystem extends VmTandemSystem {
+  public func PlayerOfPuppet(id: EntityID) -> Uint32 {
+    let i = 0;
+    while i < ArraySize(this.vmPuppets) {
+      if this.vmPuppets[i].GetEntityID() == id {
+        return this.vmPlayers[i];
+      }
+      i += 1;
+    }
+    return 0u;
+  }
+}
+
 public class TandemVmTestPolice {
+  // The game that runs the witness (we are player 1), a partner 2 here.
+  private static func WitnessGame(out player: ref<GameObject>, out partner: ref<GameObject>) -> ref<TandemPolice> {
+    VmScene.Reset();
+    player = VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    partner = VmScene.Npc(9502ul, t"Character.Test", new Vector4(3.0, 0.0, 0.0, 1.0));
+    TandemVmSetInt("started", 1);
+    TandemVmSetInt("crimes", 0);
+    TandemVmSetInt("notOurArea", 1);
+    TandemVmSetTime(100.0);
+    let system = new VmPoliceSystem();
+    system.Puppet(2u, partner);
+    TandemVmSet("system:TandemSystem", system);
+    TandemVmSet("system:PreventionSystem", new PreventionSystem());
+    let police = new TandemPolice();
+    police.VmTestIn(1u);
+    return police;
+  }
+
+  // Our NPC saw the partner, in an area another game owns: the partner's game is told, our V gets nothing. There the
+  // same request gives that V its star, once.
+  public static func TestAWitnessNamesWhoDidIt() -> Void {
+    let player: ref<GameObject>;
+    let partner: ref<GameObject>;
+    let police = TandemVmTestPolice.WitnessGame(player, partner);
+    TandemVmAssert(police.Witnessed(VmWitness.New(partner, null)), "not our V's");
+    TandemVmEqualInt(TandemVmGetInt("crimeOf"), 2, "the partner's game is told");
+    TandemVmEqualInt(TandemVmGetInt("crimeKind"), 1, "a witness's call");
+    // A shot or a blast: its instigator, whatever its source is.
+    TandemVmAssert(police.Witnessed(VmWitness.New(null, partner)), "not our V's either");
+    TandemVmEqualInt(TandemVmGetInt("crimes"), 2, "told once each");
+    // Our V did it: vanilla's own request, nobody told.
+    TandemVmAssert(!police.Witnessed(VmWitness.New(player, null)), "our V's: as alone");
+    TandemVmEqualInt(TandemVmGetInt("crimes"), 2, "nobody told");
+    // The partner's game: the crime marks its V's act, its request counts.
+    let theirs = new PreventionSystem();
+    theirs.TandemOwnAct();
+    theirs.VmTestWitness();
+    TandemVmEqualStr(theirs.VmTestSeen(), "CrimeWitness, place unknown", "the partner's star");
+    // Each game's own crowd saw the same deed and calls: still one star, as
+    // several callers give alone (a call raises a V at no star only).
+    theirs.TandemOwnAct();
+    theirs.VmTestWitness();
+    theirs.VmTestWitness();
+    TandemVmEqualInt(theirs.VmTestStars(), 1, "three calls: one star");
+  }
+
+  // Nobody we can name: nobody's star, never our V's by default.
+  public static func TestNobodyNamedIsNobodysStar() -> Void {
+    let player: ref<GameObject>;
+    let partner: ref<GameObject>;
+    let police = TandemVmTestPolice.WitnessGame(player, partner);
+    let stranger = VmScene.Npc(9503ul, t"Character.Test", new Vector4(4.0, 0.0, 0.0, 1.0));
+    TandemVmAssert(police.Witnessed(VmWitness.New(null, null)), "nobody known: not our V's");
+    TandemVmAssert(police.Witnessed(VmWitness.New(stranger, null)), "an NPC did it: not our V's");
+    // Vanilla names the local V where it knows nobody: only when our V did
+    // something just now.
+    TandemVmAssert(police.Witnessed(VmWitness.New(null, player)), "named by default: not our V's");
+    (TandemVmGet("system:PreventionSystem") as PreventionSystem).TandemOwnAct();
+    TandemVmAssert(!police.Witnessed(VmWitness.New(null, player)), "our V did something just now: ours");
+    TandemVmEqualInt(TandemVmGetInt("crimes"), 0, "nobody told");
+  }
+
+  // A crowd's caller is handed the local V as the one it saw: what it
+  // reacted to before is what counts.
+  public static func TestACrowdsCallerNamesWhomItSaw() -> Void {
+    let player: ref<GameObject>;
+    let partner: ref<GameObject>;
+    let police = TandemVmTestPolice.WitnessGame(player, partner);
+    let caller = VmWitness.New(partner, null);
+    // The event to one that is no registered caller: no call begun, no mark;
+    // its own call later, for our V's deed, is our V's.
+    let panic = new AIReactionData();
+    panic.reactionBehaviorName = gamedataOutput.Panic;
+    panic.stimTarget = player;
+    TandemPolice.KeepSaw(caller, TandemPolice.SeenBy(caller), panic, null);
+    TandemVmAssert(caller.m_tandemSawAt == 0.0, "no call begun: nothing kept");
+    caller.vmReactions.VmTestReacts(player, null);
+    TandemVmAssert(!police.Witnessed(caller), "its own call: our V's");
+    // The registered one: its call begun, handed the local V.
+    caller.vmReactions.VmTestReacts(partner, null);
+    let call = new AIReactionData();
+    call.reactionBehaviorName = gamedataOutput.CallPolice;
+    call.stimTarget = player;
+    TandemPolice.KeepSaw(caller, TandemPolice.SeenBy(caller), call, null);
+    caller.vmReactions.VmTestReacts(player, null);
+    TandemVmAssert(police.Witnessed(caller), "it saw the partner");
+    TandemVmEqualInt(TandemVmGetInt("crimeOf"), 2, "the partner's game is told");
+    // That call broken off: 20 s on, its next one is for what it sees then.
+    TandemVmSetTime(121.0);
+    TandemVmAssert(!police.Witnessed(caller), "a later call: our V's");
+  }
+
+  // A police turret that opens on the partner: its area's game tells it; the
+  // copy of one says nothing. Never our V's either way.
+  public static func TestATurretOnAPartner() -> Void {
+    let player: ref<GameObject>;
+    let partner: ref<GameObject>;
+    let police = TandemVmTestPolice.WitnessGame(player, partner);
+    TandemVmAssert(police.Engaged(null, partner), "a copy's: not our V's");
+    TandemVmEqualInt(TandemVmGetInt("crimes"), 0, "and not ours to tell");
+    TandemVmAssert(!police.Engaged(null, player), "on our V: as alone");
+    TandemVmSetInt("notOurArea", 0);
+    TandemVmAssert(police.Engaged(null, partner), "ours: not our V's");
+    TandemVmEqualInt(TandemVmGetInt("crimeOf"), 2, "the partner's game is told");
+    TandemVmEqualInt(TandemVmGetInt("crimeKind"), 2, "a fight");
+  }
+
+  // Nobody else here: vanilla's rules, whatever the witness saw.
+  public static func TestAloneInASession() -> Void {
+    let player: ref<GameObject>;
+    let partner: ref<GameObject>;
+    let police = TandemVmTestPolice.WitnessGame(player, partner);
+    let alone = new VmPoliceSystem();
+    TandemVmSet("system:TandemSystem", alone);
+    TandemVmAssert(!police.Witnessed(VmWitness.New(null, null)), "as alone");
+  }
+
   private static func Officer(id: Uint64) -> ref<NPCPuppet> {
     return VmScene.Npc(id, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
   }
@@ -67,6 +224,7 @@ public func VmTestSeen() -> String {
 @replaceMethod(PreventionSystem)
 private final func HeatPipeline(heatChangeReason: String) -> Void {
   this.m_heatChangeReason = heatChangeReason;
+  this.m_heatStage = IntToEPreventionHeatStage(EnumInt(this.m_heatStage) + 1);
 }
 
 @replaceMethod(PreventionSystem)
@@ -78,6 +236,31 @@ public final const func CanPreventionReactToInput() -> Bool {
 }
 
 @addMethod(PreventionSystem)
+public func VmTestStars() -> Int32 {
+  return EnumInt(this.m_heatStage);
+}
+
+@addMethod(PreventionSystem)
 public func VmTestStage(stage: EPreventionHeatStage) -> Void {
   this.m_heatStage = stage;
+}
+
+@addMethod(PreventionSystem)
+public func VmTestWitness() -> Void {
+  this.OnCrimeWitnessRequest(new PreventionCrimeWitnessRequest());
+}
+
+@addMethod(TandemPolice)
+public func VmTestIn(you: Uint32) -> Void {
+  this.m_game = GetGameInstance();
+  this.m_you = you;
+}
+
+@addMethod(ReactionManagerComponent)
+public func VmTestReacts(source: ref<GameObject>, instigator: ref<GameObject>) -> Void {
+  this.m_activeReaction = new AIReactionData();
+  this.m_activeReaction.stimTarget = source;
+  let attack: stimInvestigateData;
+  attack.attackInstigator = instigator;
+  this.m_activeReaction.stimInvestigateData = attack;
 }
