@@ -154,11 +154,9 @@ TEST_CASE("a crime seen by the area's owner is told to the offender alone") {
   const proto::Crime witnessed{
       .player = a, .kind = proto::CrimeKind::Witness, .npc = 7, .position = {1, 2, 3}};
   CHECK(s.host->SendCrime(witnessed));
-  // The host's own V's crimes are its game's; a player not here gets none;
-  // a guest owns no area today and reports nothing.
+  // The host's own V's crimes are its game's; a player not here gets none.
   CHECK_FALSE(s.host->SendCrime({.player = 1, .kind = proto::CrimeKind::Witness}));
   CHECK_FALSE(s.host->SendCrime({.player = 9, .kind = proto::CrimeKind::Witness}));
-  CHECK_FALSE(s.b->SendCrime({.player = a, .kind = proto::CrimeKind::Kill}));
   REQUIRE(s.Until([&] { return !s.stars[1].crimes.empty(); }));
   s.Until([] { return false; }, 150ms);
   REQUIRE(s.stars[1].crimes.size() == 1);
@@ -168,6 +166,30 @@ TEST_CASE("a crime seen by the area's owner is told to the offender alone") {
   // A crime counts once however bad the link: it is never sent twice.
   CHECK(consistency::IsOneShot(proto::Crime{}));
   CHECK_FALSE(consistency::IsOneShot(proto::Heat{}));
+}
+
+// The game that runs the witness says who did it, whoever owns the area: a
+// guest's word goes through the host to the offender alone.
+TEST_CASE("a crime a guest's own witness saw is told to the offender alone, through the host") {
+  auto s = Session(kQuick);
+  const auto a = s.a->You(), b = s.b->You();
+  const proto::Crime ofA{.player = a, .kind = proto::CrimeKind::Witness, .position = {1, 2, 3}};
+  const proto::Crime ofHost{.player = 1, .kind = proto::CrimeKind::Witness, .position = {4, 5, 6}};
+  CHECK(s.b->SendCrime(ofA));
+  CHECK(s.b->SendCrime(ofHost));
+  // Its own V's are its game's; a player not here gets none.
+  CHECK_FALSE(s.b->SendCrime({.player = b, .kind = proto::CrimeKind::Witness}));
+  CHECK_FALSE(s.b->SendCrime({.player = 9, .kind = proto::CrimeKind::Witness}));
+  // About a witness it does not run (one of the host's range): the host
+  // passes nothing on.
+  CHECK(s.b->SendCrime({.player = a, .kind = proto::CrimeKind::Witness, .npc = 7}));
+  REQUIRE(s.Until([&] { return !s.stars[1].crimes.empty() && !s.stars[0].crimes.empty(); }));
+  s.Until([] { return false; }, 150ms);
+  REQUIRE(s.stars[1].crimes.size() == 1);
+  CHECK(s.stars[1].crimes.front() == ofA);
+  REQUIRE(s.stars[0].crimes.size() == 1);
+  CHECK(s.stars[0].crimes.front() == ofHost);
+  CHECK(s.stars[2].crimes.empty());
 }
 
 TEST_CASE("a wanted player that vanishes is no longer wanted; one that comes back starts clean") {
