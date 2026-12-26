@@ -349,10 +349,10 @@ tandem puppet]
   safe zone, and ends in `Unequip` after 2.00 s, the button held or not. Out
   and charging it stays, whatever it points at: let go at a friendly, it is
   put away unfired. The flag is read again only as the look-at object changes.
-  A partner's puppet is a friendly, as a companion is. [2.51-offline] Put away
-  after 2.2 s in three `pair-arms` with our V at the crosshair, 12.5 s out in
-  one before; the state itself not logged then (the `hands:` line's `left arm`
-  since: 1 Safe, 5 charging). [unverified]
+  A partner's puppet is a friendly, as a companion is. Seen in
+  two `pair-arms` (2026-12-26, the `hands:` line's `left arm`): our V under
+  the crosshair, 4 then 1 (Safe), away 2.1 s after; turned 30 degrees aside,
+  4 then 5 (charging) for the 12 s its button was held. [2.51-tested]
 
 ### 13.503 The impostor component: V's cutscene body copies what our V has in its slots (2026-12-24, the exe and the templates read; two games' logs)
 
