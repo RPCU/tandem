@@ -422,7 +422,7 @@ in either: `TandemText.Said`, above.
 | `Reason-Version` | your tandem and the host's are different releases: both players need the same one | votre tandem et celui de l'hôte sont deux versions différentes : les deux joueurs doivent installer la même | Text.reds |
 | `Reason-NoExpansion` | your game has no Phantom Liberty: tandem needs the expansion on every player's game | votre jeu n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur | Text.reds |
 | `Reason-HostNoExpansion` | the host's game has no Phantom Liberty: tandem needs the expansion on every player's game | le jeu de l'hôte n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur | Text.reds |
-| `Reason-HostGone` | the host is gone | l'hôte est parti | Text.reds |
+| `Reason-HostGone` | the connection to the host was lost | la connexion avec l'hôte est perdue | Text.reds |
 | `Reason-Unreachable` | their game did not answer | leur jeu n'a pas répondu | Text.reds |
 | `Reason-Connecting` | connecting | connexion | Text.reds |
 | `Reason-RelaySilent` | no answer from the server that finds games: check your connection | le serveur qui trouve les parties ne répond pas : vérifiez votre connexion | Text.reds |

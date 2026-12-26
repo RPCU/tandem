@@ -376,7 +376,9 @@ where you stood when you joined. A few seconds later your V has what it
 earned, the game saves, and tandem says "Back in your own world. Your V
 keeps what it earned in co-op: saved". When it says "save to keep it for
 good" instead (your own world could not be saved before the join), save
-your game yourself. The pause menu's Exit (to
+your game yourself. To go back: pause menu → Co-op → **Join a game**; when
+your own connection dropped, your place is kept for 3 minutes. The pause menu's
+Exit (to
 the main menu, or Close game) saves your V first; when no save can be made
 (in combat, in a scene), it asks whether to exit without saving.
 
