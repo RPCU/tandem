@@ -188,4 +188,30 @@ public class TandemVmTestJoinHeld {
     travel.VmNoAnswer(320.0);
     TandemVmEqualStr(TandemVmGetStr("notice"), "", "gone");
   }
+
+  // Put back where we joined from (a gate our story keeps shut), V faces the way
+  // it faced: its yaw, in degrees, was turned into degrees again.
+  public static func TestBackTheWayWeFaced() -> Void {
+    TandemVmTestJoinHeld.Scene();
+    let player = GetPlayer(GetGameInstance());
+    TandemVmPlace(player, player.GetEntityID(), new Vector4(0.0, 0.0, 0.0, 1.0), 90.0);
+    let travel = new VmGoingBack();
+    travel.VmBack(new Vector4(50.0, 0.0, 0.0, 1.0));
+    TandemVmEqualInt(RoundF(Rad2Deg(travel.vmYaw)), RoundF(player.GetWorldYaw()), "facing as before");
+  }
+}
+
+// (The hidden teleport's facing, in radians as every caller gives it.)
+public class VmGoingBack extends TandemTravel {
+  public let vmYaw: Float;
+
+  private func TeleportHidden(local: ref<PlayerPuppet>, spot: Vector4, yaw: Float, partner: Uint32) -> Void {
+    this.vmYaw = yaw;
+  }
+}
+
+@addMethod(TandemTravel)
+public func VmBack(to: Vector4) -> Void {
+  this.m_game = GetGameInstance();
+  this.GoBack(to, -1);
 }
