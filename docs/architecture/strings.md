@@ -348,6 +348,7 @@ into the others as `{1}` or `{2}`.
 | --- | --- | --- | --- |
 | `Session-Hosting` | Hosting co-op. {1} | Partie coop hébergée. {1} | Coop.reds |
 | `Session-JoinedOf` | Joined {1}'s session | Vous avez rejoint la session de {1} | Coop.reds |
+| `Session-JoinedApart` | Joined {1}'s session. To go to them: your phone, {1}, Join | Session de {1} rejointe. Pour aller à ses côtés : votre téléphone, {1}, Rejoindre | Travel.reds |
 | `Session-Joined` | Joined the co-op session | Vous avez rejoint la session coop | Coop.reds |
 | `Session-YouLeft` | You left the co-op session | Vous avez quitté la session coop | System.reds |
 | `Session-PlayerJoined` | {1} joined the session | {1} a rejoint la session | System.reds |
@@ -711,6 +712,11 @@ in either: `TandemText.Said`, above.
 | `Story-RestrictHolstered` | {1}'s scene: weapons away. | Scène de {1} : armes rangées. | Restrictions.reds |
 | `Story-RestrictSlow` | {1}'s scene: take it slow. | Scène de {1} : doucement. | Restrictions.reds |
 | `Travel-Blocked` | You can't fast travel right now | Voyage rapide impossible pour l'instant | Text.reds, Travel.reds |
+| `Travel-InFight` | You're in a fight: once it's over, join {1} from your phone | Combat en cours : une fois terminé, rejoignez {1} depuis votre téléphone | Text.reds, Travel.reds |
+| `Travel-InVehicle` | Get out of the vehicle first, then join {1} | Descendez d'abord du véhicule, puis rejoignez {1} | Text.reds, Travel.reds |
+| `Travel-Hunted` | The police are after you: lose them, then join {1} from your phone | La police vous recherche : semez-la, puis rejoignez {1} depuis votre téléphone | Text.reds, Travel.reds |
+| `Travel-WaitVehicle` | In {1}'s session: get out of the vehicle to go to them | Dans la session de {1} : descendez du véhicule pour aller à ses côtés | Text.reds, Travel.reds |
+| `Travel-WaitScene` | In {1}'s session: you go to them once this scene lets you go | Dans la session de {1} : vous irez à ses côtés dès la fin de cette scène | Text.reds, Travel.reds |
 
 ### The settings page
 

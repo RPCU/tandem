@@ -13,8 +13,10 @@
   to whom it is for). An offer shows the game's way: the HUD's on-screen
   message ("NAME fast travelled to POINT") and an input hint on the phone
   key, the one that answers a holocall ("Join NAME"); a press joins, it
-  lapses after 15 s, and the sender is told either way (`RegroupAnswer`:
-  "NAME is on the way" / "NAME stays where they are"). Not shown to a
+  lapses after 15 s, and the sender is told of an answer (`RegroupAnswer`:
+  "NAME is on the way" / "NAME stays where they are"); one who asked a player
+  from the phone and heard nothing 2 s past that is told so (`TellNoAnswer`,
+  "NAME didn't answer"). Not shown to a
   player already within 60 m. Joining goes the game's way: our own fast
   travel to the same point when we know it (`PerformFastTravelRequest`: its
   loading screen and streaming); else vanilla's steps to that point's
@@ -31,7 +33,10 @@
   phone's `PhoneCall_Restriction`) always, a quest's unless it is a frozen
   guest's own, which no quest of its runs to lift in the session
   (`story::JoinHeldBy`, `FastTravelSystem.TandemJoinLock`; 2026-12-14, not
-  run in game; scenario `regroup-own-lock`). A V held by a workspot (a
+  run in game; scenario `regroup-own-lock`). A press under such a lock says
+  which ("Get out of the vehicle first, then join NAME", a fight, the police:
+  `HeldKey`), answers nothing and leaves the offer up for the rest of its 15 s
+  (2026-12-26, not run in game). A V held by a workspot (a
   stool, a bench, a bed; not a vehicle's seat) waits to get up: the join
   is answered, `Travel-GetUp` said, and it goes once V is up
   (`TandemTravel.Seated`, `JoinWhenFree`; the arrival waits too, `in a
@@ -102,8 +107,9 @@ workspot`). Teleported from the seat, V landed still in its workspot
   in game; scenarios `coop-arrive`, `coop-arrive-load`): a join the co-op
   menu chose (`coop-menu.md`, New co-op game) was the player's yes. At its
   first welcome our V waits until it is free to go (not in a scene of tier
-  3 and up, a vehicle, or down; 90 s at most, then "Joined NAME's session"
-  and the usual ways), then goes 2 m behind the host **behind the fast
+  3 and up, a vehicle, or down; after 3 s the player is told what for,
+  `TellArrivalWait`; 90 s at most, then "Joined NAME's session. To go to
+  them: your phone, NAME, Join"), then goes 2 m behind the host **behind the fast
   travel's loading screen** (`TeleportHidden`: what `PerformFastTravel`
   does, gameplay restrictions off and `NotifyFastTravelStart`, around a
   plain teleport to the spot: no fast travel point needed), whatever the
