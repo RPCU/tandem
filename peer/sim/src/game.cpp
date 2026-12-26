@@ -1838,6 +1838,17 @@ private:
 };
 } // namespace
 
+namespace {
+// A port for a host that quits and hosts again on it: below the ones the
+// system gives to sockets that ask for any (32768 up on Linux), or a guest's
+// new socket, or another shard's, may have it by then (--storm, seed 33012).
+std::uint16_t HostPort(std::uint64_t seed, int attempt) {
+  constexpr std::uint64_t kFirst = 12'000, kCount = 20'000;
+  return static_cast<std::uint16_t>(
+      kFirst + (seed * 7919 + static_cast<std::uint64_t>(attempt) * 131) % kCount);
+}
+} // namespace
+
 PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
   PartyResult result;
   auto personas = options.personas;
@@ -1896,8 +1907,15 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
   };
 
   std::string error;
-  auto host = std::make_unique<Game>(optionsOf(0, options.seed, 0), coverage);
-  if (!host->Start(error)) {
+  std::unique_ptr<Game> host;
+  for (int attempt = 0; attempt < 32; ++attempt) {
+    host = std::make_unique<Game>(optionsOf(0, options.seed, HostPort(options.seed, attempt)),
+                                  coverage);
+    if (host->Start(error))
+      break;
+    host.reset(); // someone has that port: the next
+  }
+  if (!host) {
     fail("the host did not start: " + error);
     return result;
   }
