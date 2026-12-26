@@ -66,8 +66,10 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   and body travel as the appearance keys the game's appearance changer takes
   (a resource path hash and a name hash each: the same in every copy of the
   game), its clothes as the TweakDB ids of what the wardrobe shows. Sent as
-  `Appearance` (reliable) when the clothes change; the host keeps everyone's
-  latest for late joiners. A puppet wears the clothes as preview items, the
+  `Appearance` (reliable) when the clothes, the arm cyberware or its glamdoc
+  style change (`TandemArms.Style`: the game swaps the style only once a
+  long-sleeved garment is on or off, after the clothes); the host keeps
+  everyone's latest for late joiners. A puppet wears the clothes as preview items, the
   way the inventory paper doll dresses V. The shape chosen at the V's
   creation goes with the look (`Appearance.shape`: the face's regions, breast
   size, long nails, each not the default's: a region's name and its
