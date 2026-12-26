@@ -414,6 +414,19 @@ within 20 s of every ride, five rides in five, at one of two places.
   upright through their seat or put out of it on one game. tandem sets the
   override on seating (`TandemNpcs.FollowSeat`), the stance `Vehicle` and
   no workspot while seated (`TandemNpcAnims`). [2.5-static]
+  **That was not enough: a rider's pose is its seat's workspot**
+  (2026-12-26, two games through Watson, hips' height over the body's root).
+  Mounted with the override and the stance, 28 of 31 riders in view stood;
+  no woman of 60 sat, one men's record (`<TDBID:A6737424:1B>`) in half its
+  cases. The game's own riders, on the host, are each in a workspot
+  (`IsActorInWorkspot`; `IsInVehicleWorkspot` false), hips at 0.04 to 0.16 m.
+  Told to sit again each second, mounted a second time or animated out of
+  view (`ToggleForcedVisibilityInAnimSystemEvent`): no change. Put in the
+  seat's workspot once mounted (`WorkspotGameSystem.MountToVehicle(car, npc,
+  0, 0, n"OccupantSlots", slot)`), 3 of 3 in view sat (0.07 to 0.09 m, a woman
+  too), of the others 0 of 3 in the same run; no crash in 47. A body no camera
+  has seen is not animated, and its hips read upright. [2.5-verified], few in
+  view
 
 ### 13.159 Where an NPC's voice line starts: one event on the entity, whoever asks (2026-11-27, 2.50 exe read and scripts)
 

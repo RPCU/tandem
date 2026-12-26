@@ -113,6 +113,25 @@ public static func Bones(body: ref<ScriptedPuppet>) -> Vector4 {
   return new Vector4(hips, hips + 0.3, 0.0, 1.0);
 }
 
+// The seat's workspot itself is the engine's: "spots" counts who is in one.
+@wrapMethod(TandemVehicles)
+public static func SeatSpot(game: GameInstance, child: ref<GameObject>, car: ref<VehicleObject>, slot: CName) -> Bool {
+  if TandemVmGetInt("riders") == 0 {
+    return wrappedMethod(game, child, car, slot);
+  }
+  TandemVmSetInt("spots", TandemVmGetInt("spots") + 1);
+  return true;
+}
+
+@wrapMethod(TandemVehicles)
+public static func LeaveSeatSpot(game: GameInstance, child: ref<GameObject>, parentID: EntityID) -> Void {
+  if TandemVmGetInt("riders") == 0 {
+    wrappedMethod(game, child, parentID);
+    return;
+  }
+  TandemVmSetInt("spots", TandemVmGetInt("spots") - 1);
+}
+
 // Each body's vehicle and seat.
 public class VmRides extends VmMounting {
   public let vmRiders: array<EntityID>;
@@ -328,6 +347,7 @@ public class TandemVmTestRiders {
     TandemVmSetInt("riders", 1);
     TandemVmSetInt("a hiding", 1);
     TandemVmSetInt("stance told", 0);
+    TandemVmSetInt("spots", 0);
     TandemVmSetStr("fallback", "");
     TandemVmSet("GetMountingFacility", new VmRides());
     TandemVmSet("scenes", new VmNobodyInAScene());
@@ -393,6 +413,7 @@ public class TandemVmTestRiders {
     TandemVmAssert(npcs.VmTestSeatedIn(2u), "its turn");
     npcs.VmTestSeats(102.0);
     npcs.VmTestSeats(102.4);
+    npcs.VmTestSeats(102.8);
     TandemVmAssert(!TandemVmTestRiders.Away(2u), "seen, seated");
     TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no fallback");
     TandemVmTestRiders.Done();
@@ -415,7 +436,11 @@ public class TandemVmTestRiders {
     npcs.VmTestSeats(102.0);
     TandemVmAssert(TandemVmGetInt("stance told") >= 1, "loaded: told again, the same stance or not");
     TandemVmAssert(TandemVmTestRiders.Away(1u), "the pose takes a moment");
-    npcs.VmTestSeats(102.3);
+    TandemVmEqualInt(TandemVmGetInt("spots"), 0, "its mount may not have landed");
+    npcs.VmTestSeats(102.4);
+    TandemVmEqualInt(TandemVmGetInt("spots"), 2, "then its seat's workspot, each its own");
+    TandemVmAssert(TandemVmTestRiders.Away(1u), "whose pose takes a moment too");
+    npcs.VmTestSeats(102.8);
     TandemVmAssert(!TandemVmTestRiders.Away(1u), "seen, sitting");
     TandemVmTestRiders.Done();
   }
@@ -468,10 +493,12 @@ public class TandemVmTestRiders {
       t += 0.25;
     }
     TandemVmAssert(TandemVmTestRiders.Away(1u), "upright: out of sight");
+    let spots = TandemVmGetInt("spots");
     npcs.VmTestSeatEvent(1u, 0u, n"None");
     npcs.VmTestSeats(106.5);
     npcs.VmTestSeats(107.0);
     TandemVmAssert(!TandemVmTestRiders.Away(1u), "out of its car: seen");
+    TandemVmEqualInt(TandemVmGetInt("spots"), spots - 1, "out of its seat's workspot too");
     TandemVmTestRiders.Hips(1u, 0);
     TandemVmTestRiders.Done();
   }
@@ -648,6 +675,7 @@ public class TandemVmTestRiders {
     npcs.VmTestSeats(101.0);
     npcs.VmTestSeats(102.0);
     npcs.VmTestSeats(102.4);
+    npcs.VmTestSeats(102.8);
     TandemVmAssert(npcs.VmTestSeatedIn(1u) && !TandemVmTestRiders.Away(1u), "seen in its seat");
     let next = VmScene.Npc(9611ul, t"Character.Test", new Vector4(0.0, 20.0, 0.0, 1.0));
     next.VmStands();
@@ -658,6 +686,7 @@ public class TandemVmTestRiders {
     TandemVmAssert(npcs.VmTestSeatedIn(1u), "seated");
     npcs.VmTestSeats(112.0);
     npcs.VmTestSeats(112.4);
+    npcs.VmTestSeats(112.8);
     TandemVmAssert(!TandemVisibility.IsAway(next), "seen, sitting");
     TandemVmTestRiders.Done();
   }
@@ -721,6 +750,7 @@ public class TandemVmTestRiders {
     TandemVmAssert(TandemVmTestRiders.Away(2u), "still waits unseen");
     npcs.VmTestSeats(102.0);
     npcs.VmTestSeats(102.4);
+    npcs.VmTestSeats(102.8);
     TandemVmAssert(npcs.VmTestSeatedIn(2u) && !TandemVmTestRiders.Away(2u), "seen in its seat");
     TandemVmTestRiders.Done();
     npcs = TandemVmTestRiders.Begin(20.0, 30.0);

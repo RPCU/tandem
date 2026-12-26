@@ -1517,6 +1517,7 @@ public class TandemTraffic {
       let info = mounting.GetMountingInfoSingleWithIds(EntityID.FromHash(0ul), body.GetEntityID(), slotId);
       let npc = EntityID.IsDefined(info.childId) ? GameInstance.FindEntityByID(this.m_game, info.childId) as ScriptedPuppet : null;
       if IsDefined(npc) && system.NpcOfProxy(npc.GetEntityID()) != 0u {
+        TandemVehicles.LeaveSeatSpot(this.m_game, npc, body.GetEntityID());
         TandemVehicles.Unseat(this.m_game, npc, body.GetEntityID(), slotId.id);
         TandemNative.Log(s"street: npc \(system.NpcOfProxy(npc.GetEntityID())) was still seated in a retired body taken again: out of its seat");
       }
