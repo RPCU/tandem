@@ -22,6 +22,7 @@
 #include "tandem/revive.hpp"
 #include "tandem/rigpose.hpp"
 #include "tandem/session.hpp"
+#include "tandem/session_rules.hpp"
 #include "tandem/timebubble.hpp"
 #include "tandem/traffic.hpp"
 #include "tandem/vehicle.hpp"
@@ -313,6 +314,14 @@ public:
   // Back to tandem.ini's choice (the main menu shows: a menu choice was for
   // the game the player left).
   void ResetChoice();
+  // A guest whose line is lost waits for its session (sessionrules::ComeBack):
+  // the net thread's tries and the host's welcome move it, a stop ends it.
+  bool WaitForHost(std::string_view why, std::string host);
+  void ComeBackTried(std::string_view why);
+  void ComeBackOver();
+  bool WaitingForHost() const;
+  float WaitingLeft() const;
+  std::string WaitingFor() const;
   SessionChoice Choice() const;
   Config::Role ChosenRole() const;
   // Game thread (co-op menu): the chosen join arrives beside the host
@@ -1108,6 +1117,8 @@ private:
   std::vector<std::pair<std::string, std::string>> m_pendingSettings;
   bool m_nameAsked{false};
   std::unique_ptr<NetThread> m_net;
+  mutable std::mutex m_waitLock; // of its own: the net thread's tries take it too
+  sessionrules::ComeBack m_comeBack;
   SessionChoice m_choice; // m_lock
   SessionStatus m_status; // m_lock
   mutable std::mutex m_recentLock;

@@ -8,6 +8,8 @@
 // CoopNatives.reds) and does what they answer.
 
 #include <cstdint>
+#include <optional>
+#include <string>
 #include <string_view>
 
 namespace tandem::sessionrules {
@@ -41,6 +43,32 @@ inline constexpr float kJoinGiveUpAfter = 60.f; // seconds of the world's time s
 // reason said last; `sinceLoad`: the world's seconds since the load.
 std::uint32_t WatchJoin(std::int32_t role, std::int32_t state, bool arriving, bool hostFailSaid,
                         std::string_view detail, std::string_view said, float sinceLoad);
+
+// A guest whose line is lost waits where it stands (session.md, "Coming back
+// by itself"): in the host's world still, its own story frozen, its V's record
+// written on, no load, while the net thread tries again. It ends by the
+// welcome (Back), the player's leave or a host that refuses us (Over), or
+// after kComeBackWithinUs. The host keeps our place longer (kPlayerGrace).
+class ComeBack {
+public:
+  static constexpr std::uint64_t kWithinUs = 120'000'000;
+  static constexpr std::uint64_t kTryEveryUs = 1'000'000; // from one try's end to the next
+  // A session we were in ended so, now: true when we wait for it (a line lost
+  // or a host's game gone without a word; a goodbye is the host's choice).
+  bool Lost(std::string_view why, std::string host, std::uint64_t nowUs);
+  // A try ended so: a host that says no in words ends the wait.
+  void Tried(std::string_view why);
+  void Back() { *this = {}; }
+  void Over() { *this = {}; }
+  bool Waits(std::uint64_t nowUs) const { return m_untilUs && nowUs < *m_untilUs; }
+  // Seconds left (0: not waiting), and whom for.
+  float Left(std::uint64_t nowUs) const;
+  const std::string &Host() const { return m_host; }
+
+private:
+  std::optional<std::uint64_t> m_untilUs;
+  std::string m_host;
+};
 
 // The host's join code on screen (ShowCode): 0 nothing, 1 the code (new
 // or changed), 2 the relay's problem (no code: said once per problem).

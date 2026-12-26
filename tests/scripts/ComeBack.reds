@@ -1,0 +1,89 @@
+// A guest whose line is lost waits for it where it stands (session.md, "Coming
+// back by itself"), on the plugin's own code (Bench.reds): no load, its V's
+// record in force, its own story frozen, nothing saved; back by itself, or
+// home once the wait is over.
+
+public class TandemVmTestRealComeBack {
+  private static func Host(still: Bool) -> Uint32 {
+    let host = TandemBench.Partner("Pana", true);
+    TandemBench.PartnerAt(host, new Vector4(10.0, 0.0, 0.0, 1.0), 0.0, new Vector4(0.0, 0.0, 0.0, 0.0));
+    return host;
+  }
+
+  // In the host's world, its record in force.
+  private static func In(why: String) -> Void {
+    TandemVmAssert(TandemNative.You() != 0u, why + ": in the session");
+    TandemVmAssert(!TandemNative.Waiting(), why + ": not waiting");
+    TandemVmAssert(TandemWorldOverlay.Overlay(), why + ": in the host's world");
+    TandemVmAssert(TandemStory.Frozen(), why + ": our own story frozen");
+    TandemVmEqualInt(TandemProgress.LeaveStep(), 1, why + ": the leave steps in a session");
+  }
+
+  private static func Waits(system: ref<TandemSystem>, why: String) -> Void {
+    TandemVmAssert(TandemNative.You() == 0u, why + ": out of the session");
+    TandemVmAssert(TandemNative.Waiting(), why + ": waiting");
+    TandemVmAssert(TandemWorldOverlay.Overlay(), why + ": the host's world still, our record in force");
+    TandemVmAssert(TandemStory.Frozen(), why + ": our own story frozen still");
+    TandemVmAssert(system.IsSavingLocked(), why + ": nothing saved");
+    TandemVmEqualInt(TandemProgress.LeaveStep(), 1, why + ": no way home taken");
+    let player = GetPlayer(system.GetGameInstance());
+    TandemVmAssert(StatusEffectSystem.ObjectHasStatusEffect(player, t"BaseStatusEffect.Invulnerable"), why + ": our V safe");
+    TandemVmAssert(StatusEffectSystem.ObjectHasStatusEffect(player, t"GameplayRestriction.NoWorldInteractions"), why + ": nothing taken or started alone");
+  }
+
+  // Lost twice, for 6 s and for 40 s: in the session again each time.
+  public static func TestALostLineComesBack() -> Void {
+    let host = TandemVmTestRealComeBack.Host(true);
+    let system = VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmBench.Seconds(12.0);
+    TandemVmTestRealComeBack.In("joined");
+    let round = 0;
+    while round < 2 {
+      TandemBench.PartnerLeaves(host, false);
+      VmBench.Seconds(round == 0 ? 6.0 : 40.0);
+      TandemVmTestRealComeBack.Waits(system, s"round \(round)");
+      host = TandemVmTestRealComeBack.Host(true);
+      VmBench.Seconds(12.0);
+      TandemVmTestRealComeBack.In(s"round \(round), back");
+      round += 1;
+    }
+  }
+
+  // Nobody comes: home after two minutes, not before.
+  public static func TestTheWaitEnds() -> Void {
+    let host = TandemVmTestRealComeBack.Host(true);
+    let system = VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmBench.Seconds(12.0);
+    TandemBench.PartnerLeaves(host, false);
+    VmBench.Seconds(110.0);
+    TandemVmTestRealComeBack.Waits(system, "110 s");
+    VmBench.Seconds(15.0);
+    TandemVmAssert(!TandemNative.Waiting(), "the wait over");
+    TandemVmEqualInt(TandemProgress.LeaveStep(), 5, "our own save loading");
+  }
+
+  // The host says goodbye: home at once, as ever.
+  public static func TestAGoodbyeIsNotWaitedFor() -> Void {
+    let host = TandemVmTestRealComeBack.Host(true);
+    let system = VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmBench.Seconds(12.0);
+    TandemBench.PartnerLeaves(host, true);
+    VmBench.Seconds(3.0);
+    TandemVmAssert(!TandemNative.Waiting(), "not waited for");
+    TandemVmEqualInt(TandemProgress.LeaveStep(), 5, "our own save loading");
+  }
+
+  // The player leaves during the wait: home at once.
+  public static func TestLeftWhileWaiting() -> Void {
+    let host = TandemVmTestRealComeBack.Host(true);
+    let system = VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmBench.Seconds(12.0);
+    TandemBench.PartnerLeaves(host, false);
+    VmBench.Seconds(5.0);
+    TandemVmTestRealComeBack.Waits(system, "5 s");
+    VmCommand.Give("coop leave");
+    VmBench.Seconds(3.0);
+    TandemVmAssert(!TandemNative.Waiting(), "the wait over");
+    TandemVmEqualInt(TandemProgress.LeaveStep(), 5, "our own save loading");
+  }
+}

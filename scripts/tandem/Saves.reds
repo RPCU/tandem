@@ -85,6 +85,13 @@ public class TandemSaves {
     }
   }
 
+  // A guest in a session, or waiting in the host's world for a lost line to
+  // come back: the session goes on for its saves, none of the game's is made
+  // and none is loaded.
+  private func Guest() -> Bool {
+    return (this.m_system.You() != 0u && !TandemNative.IsHost()) || TandemNative.Waiting();
+  }
+
   public func Locked() -> Bool {
     return this.m_locked;
   }
@@ -102,7 +109,7 @@ public class TandemSaves {
       return false;
     }
     let step = TandemProgress.LeaveStep();
-    let guest = this.m_system.You() != 0u && !TandemNative.IsHost();
+    let guest = this.Guest();
     return TandemSaveRules.ExitOwes(guest, step, TandemProgress.LeaveOwed());
   }
 
@@ -132,7 +139,7 @@ public class TandemSaves {
     this.m_dry = dry;
     this.m_checkpoint = false;
     TandemNative.Log(s"exit: \(name) held: our V is saved first\(dry ? " (dry)" : "")");
-    if this.m_system.You() != 0u && !TandemNative.IsHost() {
+    if this.Guest() {
       this.m_system.CoopLeaveSaying("Exit-Saving");
     } else {
       TandemCoop.Notice(this.m_game, "Exit-Saving");
@@ -185,7 +192,7 @@ public class TandemSaves {
       this.GuestSave(false);
     }
     this.CheckpointTick(now);
-    let guest = this.m_system.You() != 0u && !TandemNative.IsHost();
+    let guest = this.Guest();
     if TandemSaveRules.OfferEnds(this.m_offering, guest, now, this.m_offerUntil) {
       this.EndOffer();
     }
@@ -298,7 +305,7 @@ public class TandemSaves {
     if !IsDefined(this.m_system) {
       return;
     }
-    let guest = this.m_system.You() != 0u && !TandemNative.IsHost();
+    let guest = this.Guest();
     let overlay = TandemWorldOverlay.Overlay();
     let why = guest && !overlay ? this.GuestBlocker() : "";
     let underway = this.m_exit != 0 || this.m_checkpoint;

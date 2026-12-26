@@ -418,6 +418,21 @@ TEST_CASE("joining again: where the session was, then elsewhere, in turn") {
     asks("192.0.2.1", false);
     CHECK_FALSE(rejoin.Ended("lost the relay"));
   }
+  // The relay has the session, the host does not answer in it: every other
+  // try asks for its new one by its ID, and "not online" is not the end.
+  {
+    auto moved = rejoin;
+    for (int i = 0; i < 4; ++i) {
+      const auto next = moved.Next(configured, host);
+      CHECK(next.hostId.has_value() == (i % 2 == 1));
+      CHECK(next.address == (i % 2 == 1 ? "relay.example" : "192.0.2.1"));
+      CHECK_FALSE(moved.Ended(i % 2 == 1 ? "the host is not online" : "could not reach the host"));
+    }
+    // (With no ID known, where it was.)
+    CHECK(moved.Next(configured, std::nullopt).address == "192.0.2.1");
+    moved.Next(configured, std::nullopt);
+    CHECK(moved.Ended(net::kRelayNoSession));
+  }
   for (int i = 0; i < net::Rejoin::kSilentTries; ++i) {
     asks("192.0.2.1", false);
     CHECK_FALSE(rejoin.Ended(net::kRelaySilent));

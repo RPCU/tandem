@@ -484,6 +484,9 @@ public class TandemRevive {
       player.RegisterInputListener(this, n"Choice1_Hold");
       this.m_listening = true;
     }
+    if this.LiesWaiting(player) {
+      return;
+    }
     let others = this.Others();
     // Kept while V is down or out, and while it is being stood up (a partner
     // leaving then must not take V's floor away under it).
@@ -522,6 +525,16 @@ public class TandemRevive {
     this.Kneel(player, this.m_holding != 0u);
     this.HoldPrompts();
     this.DownedPoses(others);
+  }
+
+  // A lost line waited for with our V down or out: it lies there, safe, no
+  // count and no respawn; the welcome says its life again (InSession).
+  private func LiesWaiting(player: ref<PlayerPuppet>) -> Bool {
+    if !TandemNative.Waiting() || !TandemReviveRules.Held(this.m_life, this.m_release) {
+      return false;
+    }
+    this.Invulnerable(player);
+    return true;
   }
 
   private func HoldPrompts() -> Void {
@@ -676,7 +689,9 @@ public class TandemRevive {
     this.HidePrompt();
     this.HideBar(false);
     this.ClearRevivers();
-    if !this.m_lost {
+    // A lost line waited for (Tick): it stays down as it is; partners who can
+    // stand it up are back in a moment, or our own save loads.
+    if !this.m_lost && !TandemNative.Waiting() {
       this.DieIfDown("the session ended");
     }
   }

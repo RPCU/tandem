@@ -31,6 +31,7 @@
 #include "perf.hpp"
 #include "recording.hpp"
 #include "runtime.hpp"
+#include "story.hpp"
 #include "threads.hpp"
 
 #include "tandem/campaigns.hpp"
@@ -470,6 +471,15 @@ struct TandemNative : Red::IScriptable {
   static void ChooseArrival() { Runtime::Get().ChooseArrival(); }
   static bool Arriving() { return Runtime::Get().Arriving(); }
   static bool TakeArrival() { return Runtime::Get().TakeArrival(); }
+
+  // A guest in the host's world whose line is lost, waiting for it in place:
+  // seconds left (0: not waiting) and the host's name (session.md, "Coming
+  // back by itself"). Game thread.
+  static float WaitingLeft() {
+    return Story::Get().HostWorldUsed() ? Runtime::Get().WaitingLeft() : 0.f;
+  }
+  static bool Waiting() { return WaitingLeft() > 0.f; }
+  static Red::CString WaitingFor() { return Red::CString(Runtime::Get().WaitingFor().c_str()); }
 
   // tandem.ini's choice again (the main menu: a menu choice was for the game left).
   static void ResetChoice() {
@@ -2881,6 +2891,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(Arriving);
   RTTI_METHOD(TakeArrival);
   RTTI_METHOD(ResetChoice);
+  RTTI_METHOD(WaitingLeft);
+  RTTI_METHOD(Waiting);
+  RTTI_METHOD(WaitingFor);
   RTTI_METHOD(SessionStatus);
   RTTI_METHOD(SessionPlayers);
   RTTI_METHOD(RecentHosts);

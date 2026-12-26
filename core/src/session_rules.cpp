@@ -1,6 +1,7 @@
 #include "tandem/session_rules.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace tandem::sessionrules {
 bool JoinRefused(std::string_view detail) {
@@ -33,6 +34,23 @@ std::uint32_t WatchJoin(std::int32_t role, std::int32_t state, bool arriving, bo
   if (sinceLoad > kJoinGiveUpAfter)
     out |= kNoAnswer;
   return out;
+}
+
+bool ComeBack::Lost(std::string_view why, std::string host, std::uint64_t nowUs) {
+  if (why != "the host is gone")
+    return false;
+  m_untilUs = nowUs + kWithinUs;
+  m_host = std::move(host);
+  return true;
+}
+
+void ComeBack::Tried(std::string_view why) {
+  if (why.starts_with("refused"))
+    Over();
+}
+
+float ComeBack::Left(std::uint64_t nowUs) const {
+  return Waits(nowUs) ? static_cast<float>(*m_untilUs - nowUs) / 1e6f : 0.f;
 }
 
 std::int32_t CodeNotice(std::uint32_t you, bool host, std::string_view code,
