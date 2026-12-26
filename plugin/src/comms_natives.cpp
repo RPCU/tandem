@@ -274,6 +274,9 @@ struct TandemCommsRules : Red::IScriptable {
     return static_cast<std::int32_t>(comms::TipStep(owed, shown, calm, pressed, now, since));
   }
   static float TipReach() { return comms::kTipReach; }
+  static std::int32_t FollowStep(bool taken, bool stands, bool busy, float now, float since) {
+    return static_cast<std::int32_t>(comms::FollowStep(taken, stands, busy, now, since));
+  }
   static bool CallLapsed(std::int32_t mode, float now, float since, bool choices) {
     return comms::CallLapsed(mode, now, since, choices);
   }
@@ -311,6 +314,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCommsRules, "TandemCommsRules", {
   RTTI_METHOD(CallLapsed);
   RTTI_METHOD(TipStep);
   RTTI_METHOD(TipReach);
+  RTTI_METHOD(FollowStep);
 });
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemCommsNative, "TandemCommsNative", {
