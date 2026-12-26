@@ -70,6 +70,10 @@ public abstract class VmStubsReviveDown {
     return (now - since) / 10.0;
   }
 
+  public static func TandemReviveRules_Held(life: Int32, release: Bool) -> Bool {
+    return life != 0 && !release;
+  }
+
   // kReviverStale 40 s.
   public static func TandemReviveRules_ReviverStale(now: Float, since: Float) -> Bool {
     return now - since > 40.0;
@@ -129,7 +133,26 @@ public func VmTestDownedPoses(now: Float) -> String {
   return s"\(ArraySize(this.m_downBodies) > 0 ? "kept" : "none") \(ArraySize(this.m_downBodies) > 0 && this.m_downBodies[0].lies ? "ours" : "theirs")";
 }
 
+// (The game's own death: its state machine and stat pools.)
+@addMethod(TandemRevive)
+public func VmTestEnded(why: String) -> String {
+  this.m_life = 2;
+  this.m_lost = true;
+  this.m_dying = false;
+  this.SessionEnded(why);
+  return this.m_dying ? "dies" : (this.m_lost ? "waits" : "neither");
+}
+
 public class TandemVmTestReviveDown {
+  // Everyone down, our V waits two minutes for the host's reload. A host that
+  // said goodbye reloads nothing: no reason to lie there.
+  public static func TestTheHostQuitsWithEveryoneDown() -> Void {
+    let revive = VmRevive.Scene(2);
+    TandemVmEqualStr(revive.VmTestEnded("the host is gone"), "waits", "a line lost, a crash: it may be back");
+    TandemVmEqualStr(revive.VmTestEnded("left the session"), "dies", "the host left");
+    TandemVmEqualStr(revive.VmTestEnded("the game closed"), "dies", "the host quit its game");
+  }
+
   // Her puppet is to lie and never gets into the workspot: said once, 8 s
   // later, as a fallback; without a body of hers here, nothing is.
   public static func TestADownedPuppetThatWouldNotLie() -> Void {

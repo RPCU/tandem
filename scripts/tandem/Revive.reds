@@ -669,16 +669,27 @@ public class TandemRevive {
   // were cut off). Whoever we were reviving is gone with it. Down or out
   // ourselves: nobody is left to stand our V up, it dies (as when the last
   // V up leaves), unless everyone was down and we wait for the host's
-  // reload (Lost).
-  public func SessionEnded() -> Void {
+  // reload (Lost); a host that said goodbye reloads nothing.
+  // `reason`: the session's last word (its log line).
+  public func SessionEnded(opt reason: String) -> Void {
     this.StopCount();
     this.CancelHold("the session ended");
     this.HidePrompt();
     this.HideBar(false);
     this.ClearRevivers();
+    if this.m_lost && TandemRevive.SaidGoodbye(reason) {
+      TandemNative.Log(s"revive: the host said goodbye (\(reason)): no reload of its to wait for");
+      this.m_lost = false;
+    }
     if !this.m_lost {
       this.DieIfDown("the session ended");
     }
+  }
+
+  // The host left on purpose (net_thread.cpp's two words as it does), not a
+  // line lost or a crash ("the host is gone"), from which it may be back.
+  public static func SaidGoodbye(reason: String) -> Bool {
+    return Equals(reason, "left the session") || Equals(reason, "the game closed");
   }
 
   // ---- our V's protection ----
