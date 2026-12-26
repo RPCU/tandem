@@ -10,6 +10,10 @@ bool JoinRefused(std::string_view detail) {
          detail.starts_with("the host is not");
 }
 
+std::string_view GivenUpByCode(std::string_view last) {
+  return last.empty() ? "the join code led to no session" : last;
+}
+
 std::uint32_t WatchJoin(std::int32_t role, std::int32_t state, bool arriving, bool hostFailSaid,
                         std::string_view detail, std::string_view said, float sinceLoad) {
   if (role == kHost)
@@ -17,7 +21,7 @@ std::uint32_t WatchJoin(std::int32_t role, std::int32_t state, bool arriving, bo
   if (role != kGuest || state == kInSession || !arriving)
     return 0;
   // The plugin stopped trying (another version, no Phantom Liberty, a code
-  // that led to no session three times).
+  // three times: GivenUpByCode).
   if (state == kFailed)
     return kGiveUp;
   std::uint32_t out = 0;
