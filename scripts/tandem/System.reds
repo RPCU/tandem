@@ -417,6 +417,7 @@ public class TandemSystem extends ScriptableSystem {
   // Our look as last sent.
   private let m_sentItems: array<TweakDBID>;
   private let m_sentArms: String;
+  private let m_sentStyle: String;
   private let m_sentAppearance: Bool;
   private let m_lastAppearanceCheck: Float;
   // What our V holds, as last sent.
@@ -993,12 +994,13 @@ public class TandemSystem extends ScriptableSystem {
   // The test pilot played in this game (Pilot.reds): nothing of a test
   // reaches the player's saves, until the game ends. Out of a session, until
   // our own world is back (Saves.reds). The rule: progress::SavingLocked.
+  // Nor, a host too, while a restriction of ours is on our V (HoldsOurV).
   public func IsSavingLocked() -> Bool {
     let cleaning = false;
     if IsDefined(this.m_saves) {
       cleaning = this.m_saves.Locked();
     }
-    return TandemSaveRules.SavingLocked(TandemPilotNative.SavesLocked(), this.m_leftDown, this.ReviveDown(), this.m_inGame, this.m_you, TandemNative.IsHost(), cleaning, this.FollowsHost());
+    return TandemSaveRules.SavingLocked(TandemPilotNative.SavesLocked(), this.m_leftDown, this.ReviveDown() || this.HoldsOurV(), this.m_inGame, this.m_you, TandemNative.IsHost(), cleaning, this.FollowsHost());
   }
 
   // Our V is down or out now, or kneels at a revive (Revive.reds: its
@@ -1009,6 +1011,15 @@ public class TandemSystem extends ScriptableSystem {
       down = this.m_revive.IsDown() || this.m_revive.Kneeling();
     }
     return down;
+  }
+
+  // A restriction of ours without an end of its own is on our V: held at a
+  // partner's optics (Optics.reds: NoMovement, NoCameraControl), kept from the
+  // car a downed partner sits in (Revive.reds). A save keeps a V's status
+  // effects, and nothing takes ours off at a load: V could not move, or not get
+  // in a car, ever again. (Vanilla's camera takeover locks saving as well.)
+  private func HoldsOurV() -> Bool {
+    return (IsDefined(this.m_optics) && this.m_optics.Holds()) || (IsDefined(this.m_revive) && this.m_revive.KeepsOffCar());
   }
 
   // The host's difficulty is still on (Outcomes.reds).
@@ -3122,7 +3133,8 @@ public class TandemSystem extends ScriptableSystem {
     // The arms of the arm cyberware it wears (a ripperdoc's change): its
     // puppet built again with them on the others' games (RelookStep).
     let arms = TandemArms.Ours(player);
-    if this.m_sentAppearance && TandemOutfit.Same(shown, this.m_sentItems) && Equals(arms, this.m_sentArms) {
+    let style = TandemArms.Style(game);
+    if this.m_sentAppearance && TandemOutfit.Same(shown, this.m_sentItems) && Equals(arms, this.m_sentArms) && Equals(style, this.m_sentStyle) {
       return;
     }
     let male = Equals(player.GetResolvedGenderName(), n"Male");
@@ -3133,6 +3145,7 @@ public class TandemSystem extends ScriptableSystem {
     let keys = TandemNative.SubmitAppearance(state, male, voiceMale, arms, shown, TandemMods.ItemHints(shown));
     this.m_sentItems = shown;
     this.m_sentArms = arms;
+    this.m_sentStyle = style;
     this.m_sentAppearance = true;
     TandemNative.Log(s"our look sent: \(keys) keys, \(ArraySize(shown)) clothes, arms \(arms), voice \(voiceMale ? "male" : "female")");
   }

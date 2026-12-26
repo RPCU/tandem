@@ -357,6 +357,20 @@ write` follows `net pass` when a line was written.
   puppet's view (`Track::At`) every frame, now once; NPC states took the
   track lock once per NPC, now once per message; a broadcast encoded its
   message once per guest, now once.
+- **Counted, then to be timed** (`script-bench.md`; the times before: two
+  instances at crowded crossings, `log = info`, 2026-12-26, a script tick of
+  5 to 7 ms): a guest with 110 proxies paid some 15 ms in one tick of every
+  second, `npc proxies` 9 to 13 and `npc check` 5 to 7, list look-ups nearly
+  all. Each proxy keeps its row in the levels and its scaling entry
+  (`TandemLevels.RowOf`, `TandemNpcProxy.scaled`), one walk does both, the
+  check takes the next frame, and `Follow` asks nothing for a proxy on foot
+  that no seat concerns (`TestCostProxies`: worst frame 1,399,929 to
+  178,881, mean 94,200 to 46,450). With no time bubble, no NPC's place nor
+  factor is asked (`TestCostTime`: 37,125 to 876 a frame, on every game).
+  The street: another game's twin sought among its cars alone
+  (`TestCostStreet`: 334,392 to 262,708 a round, worst 542,951 to 269,680).
+  An NPC's visibility stat is read only while it sees a puppet; the devices
+  get 960 looks a second, not 32 a frame, whatever the frame rate.
 - **Log levels** (`tandem.ini` `log = warn | info | debug`, default info):
   per-puppet, per-proxy, per-hit and per-shot lines (thousands a minute in
   a fight with streaming crowds: six lines per proxy spawned, a health line

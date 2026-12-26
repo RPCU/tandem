@@ -909,6 +909,13 @@ TEST_CASE("npcs: a stray proxy is put back: far at once, near after 2 s, out of 
   // Within 20 m of a copy in a pair with our V (a boss's finisher): not a stray.
   CHECK(npcs::Stray(13.0f, false, true, 5.0f, 10.0f).since == 0.0f);
   CHECK(npcs::Stray(25.0f, false, true, 0.0f, 10.0f).due);
+  // One that strays for nobody (no workspot, no pair) strays for no answer to
+  // those two: the script asks them only of the others (CheckStray).
+  for (const float off : {0.5f, 2.9f, 3.1f, 13.0f, 19.0f, 21.0f, 80.0f})
+    for (const bool spot : {false, true})
+      for (const bool pair : {false, true})
+        if (npcs::Stray(off, false, false, 5.0f, 10.0f).since == 0.0f)
+          CHECK(npcs::Stray(off, spot, pair, 5.0f, 10.0f).since == 0.0f);
   // Vanilla's pair test: both in a workspot, the copy synced.
   CHECK(npcs::PairedWithOurV(true, true, true));
   CHECK_FALSE(npcs::PairedWithOurV(false, true, true));

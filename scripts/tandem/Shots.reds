@@ -368,6 +368,20 @@ public class TandemShots {
     TandemNative.LogDebug(s"shots: npc \(npc)'s shot at player \(guest) aimed to miss by \(gate): continuous line of sight \(sight) s (read \(read), times \(tbh)), the gate's \(gated) s, secondary point seen \(secondary), its senses see it \(visible); its attitude to the puppet \(EnumInt(GameObject.GetAttitudeTowards(owner, target))), the puppet's to it \(EnumInt(GameObject.GetAttitudeTowards(target, owner))); last hit \(now - component.m_tandemLastHit) s ago");
   }
 
+  // Which of the others' puppets its senses see now, into `sees`; true when
+  // one of them, or one it still follows from an earlier look.
+  private static func Sees(npc: ref<ScriptedPuppet>, senses: ref<SenseComponent>, watched: array<ref<GameObject>>, you: Uint32, out sees: array<Bool>) -> Bool {
+    let any = false;
+    let i = 0;
+    for v in watched {
+      let visible = Cast<Uint32>(i + 1) != you && IsDefined(v) && senses.IsAgentVisible(v);
+      ArrayPush(sees, visible);
+      any = any || visible || npc.tandemSeenSince[i] >= 0.0;
+      i += 1;
+    }
+    return any;
+  }
+
   // Each round we share an NPC (Npcs.reds ShareListed, the game thread):
   // whether it sees each remote V's puppet now, kept for its shots
   // (combat::PuppetSeenSince, SightOf; research §13.440).
@@ -387,12 +401,19 @@ public class TandemShots {
         k += 1;
       }
     }
+    // It sees none of them and saw none lately (since: -1): nothing to
+    // follow, nor its stat to read. Nearly every NPC of a street, ten times
+    // a second.
+    let sees: array<Bool>;
+    let any = TandemShots.Sees(npc, senses, watched, you, sees);
+    if !any {
+      return;
+    }
     let game = npc.GetGame();
     let now = EngineTime.ToFloat(GameInstance.GetSimTime(game));
     let cooldown = GameInstance.GetStatsSystem(game).GetStatValue(Cast<StatsObjectID>(npc.GetEntityID()), gamedataStatType.TBHsVisibilityCooldown);
     let i = 0;
-    for v in watched {
-      let seen = Cast<Uint32>(i + 1) != you && IsDefined(v) && senses.IsAgentVisible(v);
+    for seen in sees {
       npc.tandemSeenSince[i] = TandemCombatRules.PuppetSeenSince(seen, npc.tandemSeenSince[i], npc.tandemSeenLast[i], now, cooldown);
       if seen {
         npc.tandemSeenLast[i] = now;

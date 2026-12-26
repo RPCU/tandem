@@ -48,6 +48,9 @@ public class TandemLanding {
   // The last trace under the spot (TandemLanding.Ground: X, Y), for the log.
   private let m_below: Float;
   private let m_water: Bool;
+  // A put-back core said once (2, 5 or 6) that a screen over our world kept
+  // waiting: made at the first tick it may be (0: none).
+  private let m_owed: Int32;
 
   // Our V just sent to `to` by a teleport of ours (`why` names it in the
   // log). `hold`: the spot stands on something (a floor; beside a partner,
@@ -122,6 +125,7 @@ public class TandemLanding {
     this.m_active = true;
     this.m_notOurs = false;
     this.m_guess = false;
+    this.m_owed = 0;
     this.m_health = -1.0;
     this.m_below = -2.0;
     this.m_water = false;
@@ -158,8 +162,12 @@ public class TandemLanding {
     }
     let act = TandemStory.LandingStep(at.X, at.Y, at.Z, heard, partner.X, partner.Y, partner.Z, placement, now, TandemMovement.Flags(psm), ground.X, ground.Y > 0.0);
     if act == 0 {
+      if this.m_owed != 0 {
+        this.PutBack(game, player, this.m_owed, at);
+      }
       return;
     }
+    this.m_owed = 0;
     if act == 4 {
       this.m_active = false;
       TandemNative.Log(s"landing: our V stands under the spot of \(this.m_why) after \(TandemStory.LandingHolds()) hold(s) and \(TandemStory.LandingBacks()) put-back(s): its ground came (health \(FloatToStringPrec(this.m_health, 1)) % then, \(FloatToStringPrec(TandemLanding.Health(game), 1)) % now)");
@@ -223,11 +231,14 @@ public class TandemLanding {
 
   // Our V on LandingTarget (act: LandingStep's 1, 2, 5 or 6), from `at`. A
   // screen over our world is closed first (Screens.reds): the put-back at
-  // a later tick.
+  // a later tick, a hold's asked again by core, any other kept here (core
+  // says it once: our V fell on, never put back).
   private func PutBack(game: GameInstance, player: ref<PlayerPuppet>, act: Int32, at: Vector4) -> Void {
     if !TandemScreens.FreeToMove(game, true, s"the landing's put-back (\(this.m_why))") {
+      this.m_owed = act == 1 ? 0 : act;
       return;
     }
+    this.m_owed = 0;
     let to = TandemStory.LandingTarget();
     if !this.m_notOurs {
       TandemTravel.ExpectMove(game, to);

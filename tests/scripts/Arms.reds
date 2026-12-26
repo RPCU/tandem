@@ -62,6 +62,14 @@ private static func Shows(component: ref<IComponent>) -> Bool {
   return true;
 }
 
+// Our look, counted as it goes to the plugin.
+public abstract class VmStubsArmsSent {
+  public static func TandemNative_SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, voiceMale: Bool, arms: String, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32 {
+    TandemVmSetInt("looks sent", TandemVmGetInt("looks sent") + 1);
+    return 15;
+  }
+}
+
 // What the plugin is asked to put on a body (VmStubsArmsDrawn answers
 // "drawAnswer").
 public abstract class VmStubsArmsDrawn {
@@ -224,4 +232,57 @@ public class TandemVmTestArms {
     TandemVmEqualStr(TandemArms.GroupOf(t"Items.VmBareArms"), "holstered_default", "no holstered item");
     TandemVmEqualStr(TandemArms.GroupOf(t"Items.VmModClaws"), "holstered_default", "a mod's arms");
   }
+
+  // A long-sleeved jacket put on: the clothes change first, the game swaps
+  // the style once the jacket is on, after our look went. Our look goes again
+  // then, once.
+  public static func TestAStyleThatChangesAfterTheClothesIsSent() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let styles = new CyberwareCustomizationSystem();
+    TandemVmSet("system:CyberwareCustomizationSystem", styles);
+    TandemVmSet("system:EquipmentSystem", new EquipmentSystem());
+    TandemVmSet("GetCharacterCustomizationSystem", new VmCustomization());
+    TandemVmSetInt("looks sent", 0);
+    let system = new VmTandemSystem();
+    styles.VmStyle(true, n"mantis", 2u);
+    TandemVmTestArms.LookAt(system, 10.0);
+    TandemVmEqualInt(TandemVmGetInt("looks sent"), 1, "our look");
+    TandemVmTestArms.LookAt(system, 12.5);
+    TandemVmEqualInt(TandemVmGetInt("looks sent"), 1, "nothing changed");
+    styles.VmStyle(true, n"mantis", 14u);
+    TandemVmTestArms.LookAt(system, 13.0);
+    TandemVmEqualInt(TandemVmGetInt("looks sent"), 1, "looked at every two seconds");
+    TandemVmTestArms.LookAt(system, 15.0);
+    TandemVmTestArms.LookAt(system, 17.5);
+    TandemVmEqualInt(TandemVmGetInt("looks sent"), 2, "the style for long sleeves, once");
+    styles.VmStyle(false, n"mantis", 0u);
+    TandemVmTestArms.LookAt(system, 20.0);
+    TandemVmEqualInt(TandemVmGetInt("looks sent"), 3, "the style taken off");
+  }
+
+  private static func LookAt(system: ref<TandemSystem>, now: Float) -> Void {
+    TandemVmSetTime(now);
+    system.VmSendAppearance();
+  }
+}
+
+// The mirror's system, no look in it (SubmitAppearance is stubbed).
+public class VmCustomization extends gameuiICharacterCustomizationSystem {
+  public func GetState() -> ref<gameuiICharacterCustomizationState> {
+    return null;
+  }
+}
+
+// The game's own record of the style worn.
+@addMethod(CyberwareCustomizationSystem)
+public func VmStyle(enabled: Bool, name: CName, index: Uint32) -> Void {
+  this.savedData.enabled = enabled;
+  this.savedData.switcherName = name;
+  this.savedData.switcherIndex = index;
+}
+
+@addMethod(TandemSystem)
+public func VmSendAppearance() -> Void {
+  this.SendAppearance();
 }

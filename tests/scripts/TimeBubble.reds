@@ -63,6 +63,7 @@ public abstract class VmStubsTimeBubble {
 
   // No NPC around: core's bubbles have nobody.
   public static func TandemNative_UpdateTimeBubbles(owners: array<Uint32>, scales: array<Float>, ownerPositions: array<Vector4>, npcs: array<Uint32>, npcPositions: array<Vector4>) -> array<TandemTimeChange> {
+    TandemVmSetInt("bubble people", ArraySize(npcs));
     let none: array<TandemTimeChange>;
     return none;
   }
@@ -153,7 +154,7 @@ public func VmDilated(reason: CName) -> Bool {
 
 public class TandemVmTestTimeBubble {
   // Our V (2) beside player 1, who scans.
-  private static func Begin() -> ref<VmBubbleTimes> {
+  public static func Begin() -> ref<VmBubbleTimes> {
     VmScene.Reset();
     VmScene.Player(7001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     TandemVmSetInt("started", 1);

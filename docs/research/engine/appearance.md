@@ -217,6 +217,12 @@ tandem puppet]
   one pair of colours a game. A partner's styled arms would show ours.
   [2.5-untested]
 
+- Twelve of the styles have an index of their own for long sleeves
+  (`…_longsleeved` options: mantis 14 to 19, monowire 11 to 13, `strongarms`
+  11 and 12, launcher 8, on both bodies), with other third-person parts than
+  the short one's. `SetIndexForCustomizationSwitcher` changes the option at
+  once, in the call. [2.51-offline]
+
 ### 13.499 A held arm cyberware's meshes are on the holder's own component list (2026-12-24, two games on 2.51's `pair-arms`; the arms entities of the 2.51 archives read)
 
 - **Seen** [2.5-verified]: with `Items.MantisBlades` in a puppet's
