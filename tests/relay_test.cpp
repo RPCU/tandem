@@ -646,6 +646,31 @@ TEST_SUITE("relay") {
     CHECK(*reason == "no session has this join code (wrong, or expired)");
   }
 
+  TEST_CASE("wrong codes keep the relay busy: a right one still leads to its session") {
+    const char *pressed = std::getenv("TANDEM_RELAY_PRESSED");
+    net::RelayOptions relay;
+    if (!pressed || !net::ParseRelayAddress(pressed, relay.address, relay.port)) {
+      MESSAGE("TANDEM_RELAY_PRESSED unset: skipped (tests/relay_loopback.sh runs it)");
+      return;
+    }
+    std::string error;
+    auto host = Endpoint::Host({"host"}, NextPort(), error, {}, relay);
+    REQUIRE_MESSAGE(host, error);
+    const auto code = CodeOf(*host);
+    REQUIRE(code.size() == net::kJoinCodeSize);
+
+    // The minute's one free wrong code; from then on the relay wants a proof
+    // of work with each: the co-op menu's question brings it, and the join.
+    CHECK(net::CheckCode({pressed}, "ZZZ-ZZ0", 3000) == net::CodeState::None);
+    CHECK(net::CheckCode({pressed}, code, 10000) == net::CodeState::Found);
+    auto byCode = relay;
+    byCode.code = code;
+    auto guest = Endpoint::Join({"guest"}, JoinTarget{.relay = byCode}, error);
+    REQUIRE_MESSAGE(guest, error);
+    REQUIRE(AllJoined({host.get(), guest.get()}));
+    CHECK(guest->ThroughRelay());
+  }
+
   TEST_CASE("a guest that cannot reach the host directly goes through the relay") {
     NEEDS_RELAY(relay);
     std::string error;

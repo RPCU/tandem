@@ -2347,7 +2347,7 @@ struct NetThread::Impl {
                                       runtime.QueueReport());
         if (c.notFinite != std::exchange(notFinite, c.notFinite))
           log::Warn("net: {} message(s) of this session dropped: a place, a damage or a speed in "
-                    "them is no number",
+                    "them is no number, or a kind no game has",
                     c.notFinite);
         if (asked) {
           log::Always("{}", line);

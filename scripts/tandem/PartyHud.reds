@@ -164,6 +164,8 @@ public class TandemPartyEntry {
   public let starsArt: Bool;
   public let wanted: Int32;
   public let wantedState: Int32;
+  // What it does (DoingText), as last logged.
+  public let doing: String;
   // What it shows, as last logged.
   public let status: Int32;
   public let health: Int32;
@@ -594,16 +596,17 @@ public class TandemPartyHud {
 
   // The world held paused by another player's pause menu: who, centred near
   // the top of the screen until it runs again ("": nobody). Called every
-  // frame (TandemPause.Frame); the widget changes only with the text.
-  public func PausedBy(text: String) -> Void {
+  // frame (TandemPause.Frame); the widget changes only with the text. True:
+  // the note is on screen.
+  public func PausedBy(text: String) -> Bool {
     if Equals(text, this.m_pauseText) {
-      return;
+      return IsDefined(this.m_pauseNote) && StrLen(text) > 0;
     }
     this.m_pauseText = text;
     if !IsDefined(this.m_pauseNote) {
       let window = this.Window();
       if !IsDefined(window) || StrLen(text) == 0 {
-        return;
+        return false;
       }
       let note = TandemPartyHud.Text(n"tandem_paused_by", 44, n"Medium", n"MainColors.Blue", 0u);
       note.SetAnchor(inkEAnchor.TopCenter);
@@ -618,6 +621,7 @@ public class TandemPartyHud {
     this.m_pauseNote.SetText(text);
     this.m_pauseNote.SetVisible(StrLen(text) > 0);
     TandemNative.Log(StrLen(text) > 0 ? s"hud: paused note shown [\(text)]" : "hud: paused note gone");
+    return StrLen(text) > 0;
   }
 
   // A text in the HUD's font: in a colour of the game's style (`style`), or
@@ -896,6 +900,32 @@ public class TandemPartyHud {
         return TandemText.T(english, "Party-Loading");
       default:
         return "";
+    }
+  }
+
+  // What a partner who is up and about does, that a body out of sight does
+  // not say: its scanner slows time (proto::kTimeScanning, 8; everyone near
+  // is slowed with it, and is told whose it was once a session only), it is
+  // in combat (proto::kPresenceCombat, 4: someone hostile has seen it), or an
+  // enemy is noticing it (proto::kPresenceNoticed, 16).
+  public static func DoingText(status: Int32, flags: Int32, abilities: Int32, opt english: Bool) -> String {
+    if status != 0 {
+      return "";
+    }
+    if (abilities & 8) != 0 {
+      return TandemText.T(english, "Party-Scanning");
+    }
+    if (flags & 4) != 0 {
+      return TandemText.T(english, "Party-Combat");
+    }
+    return (flags & 16) != 0 ? TandemText.T(english, "Party-Noticed") : "";
+  }
+
+  // On a change (scenarios read it).
+  private func SayDoing(entry: ref<TandemPartyEntry>, doing: String) -> Void {
+    if NotEquals(doing, entry.doing) {
+      entry.doing = doing;
+      TandemNative.LogDebug(s"hud: player \(entry.player) doing: \(StrLen(doing) > 0 ? doing : "nothing to say")");
     }
   }
 
@@ -1730,6 +1760,11 @@ public class TandemPartyHud {
       if StrLen(text) == 0 && stage > 0 && !this.m_starArt {
         text = TandemText.F("Party-Wanted", s"\(stage)");
       }
+      let abilities = TandemNative.TimeAbilities(player);
+      if StrLen(text) == 0 {
+        text = TandemPartyHud.DoingText(status, flags, abilities);
+      }
+      this.SayDoing(entry, TandemPartyHud.DoingText(status, flags, abilities, true));
       entry.state.SetText(text);
       let timed = status == 1 && left >= 0.0;
       entry.state.SetVisible(!timed && StrLen(text) > 0);

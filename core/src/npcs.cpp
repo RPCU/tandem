@@ -370,6 +370,12 @@ bool KeepsSeat(bool seated, bool street, bool mine) { return seated && street &&
 
 bool RestoreEffect(bool valid, bool worn) { return valid && !worn; }
 
+RestoreFrom RestoreFromWhom(bool damageOverTime, bool giverHere) {
+  if (!damageOverTime)
+    return RestoreFrom::Nobody;
+  return giverHere ? RestoreFrom::Giver : RestoreFrom::NotPut;
+}
+
 bool RestoreTime(bool valid, float remaining) { return valid && remaining > 0.0f; }
 
 bool HostileTo(std::int32_t mask, std::uint32_t player) {

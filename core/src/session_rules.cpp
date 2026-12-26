@@ -4,6 +4,13 @@
 #include <utility>
 
 namespace tandem::sessionrules {
+End EndOf(std::string_view reason) {
+  if (reason.empty())
+    return End::WeLeft;
+  const bool lost = reason == "the host is gone" || reason.find("relay") != std::string_view::npos;
+  return lost ? End::Lost : End::HostEnded;
+}
+
 bool JoinRefused(std::string_view detail) {
   return detail.starts_with("refused") || detail.starts_with("protocol version") ||
          detail.starts_with("the session is full") ||

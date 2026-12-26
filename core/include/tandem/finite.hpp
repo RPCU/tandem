@@ -12,4 +12,27 @@ namespace tandem::proto {
 // numbers is left to it.
 bool KeepFinite(Message &message);
 bool Finite(const NpcEntry &entry);
+
+// The game's own enums as messages carry them, by their last value (Invalid
+// where they have one): held against the SDK's in plugin/src/enums_check.cpp,
+// so a game update that adds one says so as the plugin is built.
+inline constexpr std::uint8_t kLastAttackType = 16;  // gamedataAttackType
+inline constexpr std::uint8_t kLastStim = 66;        // gamedataStimType
+inline constexpr std::uint8_t kLastHighLevel = 10;   // gamedataNPCHighLevelState
+inline constexpr std::uint8_t kLastUpperBody = 12;   // gamedataNPCUpperBodyState
+inline constexpr std::uint8_t kLastStance = 8;       // gamedataNPCStanceState
+inline constexpr std::uint8_t kLastFxAction = 19;    // gamedataFxAction
+inline constexpr std::uint8_t kFirstOwnEffect = 200; // Shot::effect: tandem's own from there on
+inline constexpr std::uint8_t kLastMappin = 150;     // gamedataMappinVariant
+inline constexpr std::uint8_t kLastJournalState = 4; // gameJournalEntryState
+inline constexpr std::uint8_t kLastCallPhase = 3;    // questPhoneCallPhase
+inline constexpr std::uint8_t kLastCallVisuals = 1;  // questPhoneCallVisuals
+inline constexpr std::uint8_t kLastLineType = 12;    // scnDialogLineType
+// (EHitReactionZone, EHitShapeType, EAIDismembermentBodyPart: the scripts' own)
+inline constexpr std::uint8_t kLastZone = 10;
+inline constexpr std::int8_t kLastShape = 3, kLastPart = 5;
+// The same for those: one no game has goes to the engine as it is, which
+// looks tables up by it. False: dropped whole. In a list the bad entry alone
+// goes; a hand-over loses its state of mind, never its NPC.
+bool KeepKnown(Message &message);
 } // namespace tandem::proto

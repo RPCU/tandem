@@ -54,9 +54,12 @@ type Config struct {
 	// Failed lookups per minute from all sources together, for the whole
 	// fleet: each of its len(Peers) replicas takes its share. Past it, every
 	// lookup is refused until the minute ends, so many sources together
-	// cannot try codes faster either.
+	// cannot try codes faster either. Half of it is kept for lookups that
+	// prove their address and its work (ResolveCodeProved), from sources
+	// with few wrong codes before (CodeStrikes): a dozen addresses cannot
+	// use it up for everybody (codes.go).
 	MaxCodeFailuresPerMinute int
-	// Sources tracked at once; a new one beyond it is ignored.
+	// Sources tracked at once; a new one beyond it is asked for its proof.
 	MaxLookupSources int
 
 	// Host IDs (hostid.go): a binding lives this long after its host's last
@@ -401,8 +404,9 @@ type Server struct {
 	epoch    time.Time
 	started  time.Time
 	draining atomic.Bool
-	// Our share of the fleet's failed-lookup budget.
-	failCap int
+	// Our share of the fleet's failed-lookup budget, and how much of it is
+	// anyone's (the rest is for proved lookups: codes.go).
+	failCap, openFails int
 
 	clients clientTable
 
@@ -414,6 +418,10 @@ type Server struct {
 	// Failed code lookups in the minute that started at failWindow.
 	failWindow time.Time
 	failures   int
+	// Those of them taken from the proved lookups' half, and the sources
+	// that failed there (codes.go).
+	provedFails int
+	strikes     map[netip.Prefix]*codeStrikes
 	// Host IDs (hostid.go): the bindings we own, new ones per source, and
 	// the host lookups per source.
 	hosts         map[[HostIDSize]byte]*hostBinding
@@ -455,6 +463,7 @@ func NewServer(cfg Config, log *slog.Logger) *Server {
 		sessions: map[[SecretSize]byte]*session{},
 		codes:    map[string]*session{},
 		lookups:  map[netip.Prefix]*lookupBucket{},
+		strikes:  map[netip.Prefix]*codeStrikes{},
 		flows:    map[netip.AddrPort]flow{},
 
 		hosts:         map[[HostIDSize]byte]*hostBinding{},
@@ -466,6 +475,7 @@ func NewServer(cfg Config, log *slog.Logger) *Server {
 		usedChallenges: map[[ChallengeMACSize]byte]time.Time{},
 		openBySource:   map[netip.Prefix]int{},
 	}
+	s.openFails = s.failCap - s.failCap/2
 	s.clients.init()
 	s.watch.seen = make(map[netip.AddrPort]struct{}, sourceWatchCap)
 	s.watch.windowStart = now
@@ -631,7 +641,7 @@ func (s *Server) control(out []byte, from, who netip.AddrPort, d datagram, size 
 		return s.registerGuest(out, from, who, d, now)
 	case typeRequestCode, typeReclaimCode:
 		return s.requestCode(out, from, d, size, now)
-	case typeResolveCode:
+	case typeResolveCode, typeResolveCodeProved:
 		return s.resolveCode(out, from, who, d, false, now)
 	case typeHostID:
 		return s.bindHost(out, from, who, d, now)
@@ -675,7 +685,7 @@ func (s *Server) front(out []byte, from, who netip.AddrPort, d datagram, now tim
 		}
 		s.Metrics.refused(refusedNoSession)
 		return appendError(out, ErrNoSession), true
-	case typeResolveCode:
+	case typeResolveCode, typeResolveCodeProved:
 		return s.resolveCode(out, from, who, d, true, now)
 	case typeHostID, typeQueryHost, typeJoinHost:
 		// To the ID's owner: its bindings are there.
@@ -841,86 +851,6 @@ func sourceOf(addr netip.AddrPort) netip.Prefix {
 	}
 	p, _ := a.Prefix(bits)
 	return p
-}
-
-// allowLookup spends one of the source's lookups. answer: tell it it is
-// over its limit (once per refill; after that it is ignored).
-func (s *Server) allowLookup(from netip.AddrPort, now time.Time) (allowed, answer bool) {
-	key := sourceOf(from)
-	b := s.lookups[key]
-	if b == nil {
-		if len(s.lookups) >= s.cfg.MaxLookupSources {
-			return false, false
-		}
-		b = &lookupBucket{tokens: s.cfg.CodeLookupBurst, last: now}
-		s.lookups[key] = b
-	}
-	if n := int(now.Sub(b.last) / s.cfg.CodeLookupInterval); n > 0 {
-		b.tokens = min(s.cfg.CodeLookupBurst, b.tokens+n)
-		b.last = b.last.Add(time.Duration(n) * s.cfg.CodeLookupInterval)
-		b.warned = false
-	}
-	if now.Sub(s.failWindow) >= time.Minute {
-		s.failWindow, s.failures = now, 0
-	}
-	if b.tokens == 0 || s.failures >= s.failCap {
-		answer = !b.warned
-		b.warned = true
-		return false, answer
-	}
-	b.tokens--
-	return true, true
-}
-
-// resolveCode trades a live join code for its session's secret, or sends
-// the guest to the replica owning the code. Like the registrations it may
-// answer an unregistered address: its request is padded to 64 bytes, every
-// answer is at most 24. A redirect spends the source's lookup here (and the
-// owner spends another): a flood across replicas is no cheaper than one at
-// the owner. It is not a failure: the owner counts those, and the
-// redirect says nothing about whether the code is live.
-func (s *Server) resolveCode(out []byte, from, who netip.AddrPort, d datagram, front bool, now time.Time) ([]byte, bool) {
-	// Limited by who asks: behind a proxy, its client (one we do not know
-	// of yet shares the proxy's budget).
-	source := who
-	if !source.IsValid() {
-		source = from
-	}
-	allowed, answer := s.allowLookup(source, now)
-	if !allowed {
-		s.Metrics.lookup(lookupLimited)
-		if answer {
-			return appendError(out, ErrSlowDown), true
-		}
-		return out, false
-	}
-	var sess *session
-	code, ok := NormalizeCode(string(bytes.TrimRight(d.code[:], "\x00")))
-	if ok {
-		// Another region's code: to its entrance (which sends it to the
-		// owner); another replica's: to it.
-		switch region, shard := s.ownerOf(code); {
-		case region != s.cfg.Region:
-			s.Metrics.lookup(lookupRedirected)
-			return appendRedirect(out, s.cfg.Regions[region]), true
-		case shard != s.cfg.Shard:
-			s.Metrics.lookup(lookupRedirected)
-			return appendRedirect(out, s.cfg.Peers[shard]), true
-		}
-		sess = s.codes[code]
-	}
-	if sess == nil || !now.Before(sess.codeExpires) {
-		s.failures++
-		s.Metrics.lookup(lookupUnknown)
-		return appendError(out, ErrNoCode), true
-	}
-	if front {
-		// Ours: the guest registers here, so it asks here.
-		s.Metrics.lookup(lookupRedirected)
-		return appendRedirect(out, s.self()), true
-	}
-	s.Metrics.lookup(lookupFound)
-	return appendSecret(out, sess.secret), true
 }
 
 func (s *Server) registerHost(out []byte, from, who netip.AddrPort, d datagram, now time.Time) []byte {
@@ -1271,6 +1201,7 @@ func (s *Server) sweep(now time.Time) {
 			delete(s.lookups, key)
 		}
 	}
+	s.sweepStrikes(now)
 	s.sweepHosts(now)
 	s.sweepLists(now)
 }

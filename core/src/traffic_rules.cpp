@@ -333,6 +333,15 @@ bool GoesBackToGiver(bool inherited, bool giverHere) { return !inherited && give
 
 bool DrivesOn(std::int32_t flags, bool remote) { return (flags & 5) == 0 && !remote; }
 
+bool JoinsNow(float speed, const proto::Vec3 &at, const proto::Vec3 &forward,
+              const proto::Vec3 &right, std::span<const proto::Vec3> others) {
+  return speed > kJoinStands || !LaneBlocked(at, forward, right, kJoinReach, others);
+}
+
+bool JoinOff(std::int32_t flags) {
+  return (flags & (proto::kTrafficDestroyed | proto::kTrafficAbandoned)) != 0;
+}
+
 Retire RetireStep(bool own, bool defined, bool managed, bool seated, bool claimed, bool mounted) {
   if (own || !defined || !managed)
     return Retire::Leave;
