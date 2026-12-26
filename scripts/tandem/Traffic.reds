@@ -1163,15 +1163,22 @@ public class TandemTraffic {
     return twin;
   }
 
+  // No other game's body (TakesPair): one a player got into, that player's car
+  // wherever the other's of its spot was driven, or one our V drives remotely.
+  // Driven past one of its record, that one became its car, it left the share,
+  // was announced anew by the game it came from and taken again, 28 times in
+  // 9 s, standing on that game's screen (pair-remote-car, 2026-12-25).
+  private func InAPlayersHands(car: ref<TandemCar>, body: ref<VehicleObject>) -> Bool {
+    return car.claimed || body.IsVehicleRemoteControlled() || ArrayContains(this.m_taken, car.body);
+  }
+
   // One car of ours with another game's of its record at its spot, where
   // that game runs our area (traffic::Paired): theirs is the shared one, and
   // our body becomes its proxy body, the one body there moving as its owner
   // says. Its proxy's body before (put off by OwnNear, or come before ours)
   // retired. True when ours leaves the share.
   private func TakesPair(car: ref<TandemCar>, body: ref<VehicleObject>, owns: Bool) -> Bool {
-    // (Never one a player got into: it is that player's car, wherever the
-    // other's of its spot was driven.)
-    if !IsDefined(body) || car.claimed || ArrayContains(this.m_taken, car.body) {
+    if !IsDefined(body) || this.InAPlayersHands(car, body) {
       return false;
     }
     // (Nor one of our traffic's passing there, our own driver at its wheel:
