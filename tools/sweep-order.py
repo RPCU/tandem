@@ -10,6 +10,11 @@
   scenario that stops or spends its game) or in the sweep ("last, ") stays so.
 
   tools/sweep-order.py [--since YYYY-MM-DD] [--why] [RESULTS...]
+  tools/sweep-order.py --running ROLE[,KEY=VALUE...]
+
+--running: the order kept, but the group the game already runs as (its
+.started) comes first of its part (one game, two games, last): a sweep begun
+after another needs no start for it.
 
 The past: every results.txt of every worktree's .cache/sweeps since --since
 (21 days), or the files named. A scenario never run counts as one that fails
@@ -50,12 +55,25 @@ def past(paths):
     return runs
 
 
+def running_first(lines, running):
+    parts = collections.OrderedDict()
+    for line in lines:
+        group = line.rstrip("\n").partition("\t")[2].split("\t")[0]
+        part, role = re.match(r"((?:last, )?(?:two games, )?)(.*)", group).groups()
+        parts.setdefault(part, []).append((",".join(role.split()) != running, line))
+    return [line for entries in parts.values() for _, line in sorted(entries, key=lambda entry: entry[0])]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--since", type=datetime.date.fromisoformat, default=datetime.date.today() - datetime.timedelta(days=21))
     parser.add_argument("--why", action="store_true")
+    parser.add_argument("--running")
     parser.add_argument("results", nargs="*")
     args = parser.parse_args()
+    if args.running is not None:
+        sys.stdout.writelines(running_first(sys.stdin, args.running))
+        return
     since = datetime.datetime.combine(args.since, datetime.time()).timestamp()
     runs = past(args.results or results_files(since))
 

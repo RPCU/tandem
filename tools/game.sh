@@ -1083,6 +1083,43 @@ dll_loaded() {
   return 1
 }
 
+# why_start STARTED WANT PORT-CHANGED DLL: why ensure starts the game (a third
+# of the game time of 2026-12-24 to 26 was starts, and nothing said why); the
+# first reason that holds. A sweep counts them ("== starts").
+why_start() {
+  local was=${1#* } tweaks
+  running || {
+    echo "no game runs"
+    return
+  }
+  healthy 2>/dev/null || {
+    echo "the game does not play"
+    return
+  }
+  [ -n "$1" ] || {
+    echo "the game is spent, or not ours"
+    return
+  }
+  if [ "${was%%,*}" != "${2%%,*}" ]; then
+    echo "the role: ${was%%,*} -> ${2%%,*}"
+  elif [ "$was" != "$2" ]; then
+    echo "the tandem.ini keys: $was -> $2"
+  elif [ -n "$3" ]; then
+    echo "the port"
+  elif [ "$(remote "cat '$dir/red4ext/plugins/tandem/.started-dll' 2>/dev/null" || true)" != "$4" ]; then
+    echo "another DLL"
+  else
+    tweaks=$(cat tweaks/tandem/*.tweak | sha256sum | cut -c1-16)
+    if [ "$(remote "cat '$dir/red4ext/plugins/tandem/.started-tweaks' 2>/dev/null" || true)" != "$tweaks" ]; then
+      echo "other tweaks"
+    elif [ "${1%% *}" != "$(stamp)" ]; then
+      echo "other scripts, not reloaded in the running game"
+    else
+      echo "it runs an older DLL than the deployed one"
+    fi
+  fi
+}
+
 # A running game with this build and this role, restarting only when needed:
 #   ensure host|join  deploy if the build changed; reload scripts when only
 #                     scripts did (RedHotTools); restart when the DLL, the
@@ -1101,6 +1138,7 @@ ensure() {
   want="$role_name${ini_extra:+,${ini_extra//$'\n'/,}}"
   now=$(stamp)
   started=$(remote "cat '$dir/red4ext/plugins/tandem/.started' 2>/dev/null" || true)
+  local before=$started
   local current_role
   # Not installed yet: the first deploy brings tandem and its tandem.ini.
   remote "[ -e '$dir/red4ext/plugins/tandem/tandem.ini' ]" || {
@@ -1133,6 +1171,7 @@ ensure() {
       return
     fi
   fi
+  echo "game: starting: $(why_start "$before" "$want" "$restart_for_port" "$dll")"
   deploy
   start
   remote "cd '$dir/red4ext/plugins/tandem'; echo '$now $want' > .started; echo '$dll' > .started-dll; \
