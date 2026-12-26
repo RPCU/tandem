@@ -37,7 +37,7 @@ person must still see or hear.
   <!-- prettier-ignore -->
   | Message | Channel | Size | Carries |
   | --- | --- | --- | --- |
-  | `Presence` | Event, kept for late joiners | < 16 | a V's health (a byte) and flags (in a menu, photo mode, in combat, behind a loading screen); at once on a loss or a flag, else 5 Hz at most |
+  | `Presence` | Event, kept for late joiners | < 16 | a V's health (a byte) and flags (in a menu, photo mode, in combat, behind a loading screen, noticed by an enemy, in a restricted or hostile area); at once on a loss or a flag, else 5 Hz at most |
   | `Cue` | State (a late one is worthless) | < 32 | where a shot's bullet ended (`Trace`), and where a ricochet of it hit (`Ricochet`); that a melee swing landed, and where; a tech weapon's charge (`Charge`: its step, how charged; on each change and every 0.25 s while it lasts, so a lost end ends by itself 1.2 s later); a V's area ability (`Slam`, `ChainLightning`, `CyberwareExplosion`: below, "Bullet visuals"). `Ricochet` and `Charge` came with protocol 13, the abilities with 55 |
   | `NpcReaction` | State for a twitch, else Event | < 40 | host only: the hit reaction one of its NPCs starts, as the animation feature the game filled |
   | `NpcVoice` | Event (protocol 23) | < 24 | an NPC's owner: a voice line its NPC's script started, said by every proxy's own voice (`npcs.md`, Voices) |
@@ -259,7 +259,8 @@ HUD as it is played; scenario `hud-layout` screenshots every case for a
 person to check (a partner's call, a choice hub and a boss bar drawn by the
 game itself: `test query hud game` says which are up; passed 2026-12-24, the list
 clear of all three), and `presence hud at X Y` / `call-at X Y` move the two
-places without a rebuild.
+places without a rebuild. What a world before left on the HUD layer (a save
+loaded in a session) is taken off at the start (`TandemPartyHud.Sweep`).
 
 **Units.** Places and sizes are in the HUD's own units: 3840 x 2160 at
 16:9, wider at 21:9 (5160 x 2160 at 3440 x 1440), taller at 16:10. The HUD

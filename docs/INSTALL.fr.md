@@ -493,7 +493,11 @@ Ce qui est partagé, en bref :
   quand tous les V sont à terre en même temps que le jeu de l'hôte affiche
   l'écran de mort.
 - **Les déplacements** : quand un joueur fait un voyage rapide, les autres
-  se voient proposer de le suivre ; vous pouvez monter dans la voiture d'un
+  se voient proposer de le suivre. **Rejoindre NOM** (son nom dans votre
+  téléphone, son repère sur la carte) vous mène à ses côtés, une fois toutes les
+  3 minutes, sauf si l'un de vous est en plein combat ou recherché ; dans un
+  lieu gardé, vous arrivez dehors, à votre point de voyage rapide le plus
+  proche ; vous pouvez monter dans la voiture d'un
   partenaire quand une place est libre. Vos partenaires peuvent conduire
   vos voitures (`lend` dans `tandem.ini`).
 - **Montrer** : la touche de marquage du scanner (le bouton du milieu de la

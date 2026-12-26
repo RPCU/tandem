@@ -596,10 +596,12 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
     return std::nullopt;
   // (A hint is one of the items': never more of them.)
   if (const auto *appearance = std::get_if<Appearance>(&message);
-      appearance && (appearance->look.size() > kMaxAppearanceKeys ||
-                     appearance->items.size() > kMaxAppearanceItems ||
-                     appearance->shape.size() > kMaxShapeParts ||
-                     appearance->hints.size() > appearance->items.size()))
+      appearance &&
+      (appearance->look.size() > kMaxAppearanceKeys ||
+       appearance->items.size() > kMaxAppearanceItems ||
+       appearance->shape.size() > kMaxShapeParts || appearance->drawnArms > kMaxDrawnArms ||
+       appearance->drawn.size() > kMaxDrawnKeys ||
+       appearance->hints.size() > appearance->items.size()))
     return std::nullopt;
   if (const auto *npcs = std::get_if<NpcStates>(&message);
       npcs && npcs->npcs.size() > kMaxNpcsPerState)
@@ -1088,6 +1090,8 @@ bool KeepKnown(Message &message) {
     return noise->stim <= kLastStim;
   if (const auto *subtitle = std::get_if<Subtitle>(&message))
     return subtitle->type <= kLastLineType;
+  if (const auto *line = std::get_if<ListenLine>(&message))
+    return line->type <= kLastLineType;
   if (const auto *call = std::get_if<PhoneCall>(&message))
     return call->phase <= kLastCallPhase && call->visuals <= kLastCallVisuals;
   return true;
