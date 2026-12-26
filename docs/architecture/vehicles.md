@@ -442,8 +442,12 @@ again`): out and in. The driver of the car our V rides in too: its empty
   hit's reaction can take the slot from ours too, by its priority; the script
   went on taking the body for ours and refused the engine's offer: a partner
   back from death stood frozen 115 s, then 39 s, of its time on foot (soak-guest
-  2026-12-26). Looked at twice a second; the offer is taken again, and after 3 s
-  the watch above starts.
+  2026-12-26). Looked at twice a second. While the reaction's controller is on
+  the body the engine refuses ours: waited for, 8 s at most (a summoned car's
+  touch: under 4.9 s, garage-summon 2026-12-26). Then the idle one is left there,
+  of no priority: ours is handed over at once, the engine's offer or not. Lost
+  for good (3 s with none or the idle one, or those 8), the watch above starts.
+  Not yet run in game.
   **Seated from afar** (`HideLate`): a player respawning into a partner's
   car, or taking a scene ride's seat, from more than 25 m away gets a loading
   screen; its game says no pose meanwhile, and the last one, standing, stuck
