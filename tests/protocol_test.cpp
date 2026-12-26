@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <limits>
+#include <regex>
 #include <string>
 #include <string_view>
 
@@ -54,7 +56,9 @@ TEST_CASE("every message survives encoding") {
                         .look = {{0x1111, 0x2222}, {0x3333, 0x4444}},
                         .items = {0x15e213846eULL},
                         .voice = Body::Male,
-                        .shape = {{0x5555, 0x6666}, {0x7777, 0x8888}}});
+                        .shape = {{0x5555, 0x6666}, {0x7777, 0x8888}},
+                        .drawnArms = 4,
+                        .drawn = {{0x9999, 0xAAAA}}});
   RoundTrips(Held{.player = 2, .revision = 4, .right = 0x1234567890ULL, .left = 0});
   RoundTrips(Shot{.player = 2, .seq = 9, .hand = Hand::Left, .effect = 17});
   RoundTrips(
@@ -672,6 +676,13 @@ TEST_CASE("an appearance past its limits is refused") {
   big.shape.resize(kMaxShapeParts + 1);
   CHECK_FALSE(Decode(Encode(big)).has_value());
   big.shape.resize(kMaxShapeParts);
+  CHECK(Decode(Encode(big)).has_value());
+  big.drawn.resize(kMaxDrawnKeys + 1);
+  CHECK_FALSE(Decode(Encode(big)).has_value());
+  big.drawn.resize(kMaxDrawnKeys);
+  big.drawnArms = kMaxDrawnArms + 1;
+  CHECK_FALSE(Decode(Encode(big)).has_value());
+  big.drawnArms = kMaxDrawnArms;
   CHECK(Decode(Encode(big)).has_value());
   // A whole V's shape is sent with its look, never streamed: some bytes.
   CHECK(Encode(Appearance{.shape = std::vector<ShapePart>(8, {1, 2})}).size() <= 160);
@@ -1717,12 +1728,38 @@ TEST_CASE("region messages survive encoding, are reliable and bounded") {
   CHECK(Message(Regions{}).index() == Message(DeviceDigest{}).index() + 1);
 }
 
+// Read from the header itself, so that a flag added to it is judged with no
+// list to keep: two branches each took 16 for theirs (2026-12-26), and the
+// referee's mask, which held both names, could not tell.
+TEST_CASE("no two presence flags share a bit") {
+  std::ifstream header(TANDEM_SOURCE_DIR "/core/include/tandem/protocol.hpp");
+  REQUIRE(header);
+  const std::regex flag(R"(constexpr std::uint8_t (kPresence\w+) = (\d+);)");
+  unsigned taken = 0;
+  int found = 0;
+  for (std::string line; std::getline(header, line);) {
+    std::smatch match;
+    if (!std::regex_search(line, match, flag))
+      continue;
+    const std::string name = match[1];
+    const auto bit = static_cast<unsigned>(std::stoul(match[2]));
+    CAPTURE(name);
+    CHECK((bit != 0 && bit <= 128 && (bit & (bit - 1)) == 0)); // one bit
+    CHECK((taken & bit) == 0);                                 // nobody else's
+    taken |= bit;
+    ++found;
+  }
+  CHECK(found >= 6);
+  CHECK((taken & kPresenceNoticed) != 0);
+  CHECK((taken & kPresenceGuarded) != 0);
+}
+
 TEST_CASE("presence, cues and NPC reactions round-trip, on the right channels, and stay small") {
-  RoundTrips(
-      Presence{.player = 2,
-               .revision = 9,
-               .health = 128,
-               .flags = kPresenceMenu | kPresenceCombat | kPresenceLoading | kPresenceNoticed});
+  RoundTrips(Presence{.player = 2,
+                      .revision = 9,
+                      .health = 128,
+                      .flags = kPresenceMenu | kPresenceCombat | kPresenceLoading |
+                               kPresenceNoticed | kPresenceGuarded});
   RoundTrips(Cue{.player = 3,
                  .seq = 77,
                  .kind = CueKind::Trace,
