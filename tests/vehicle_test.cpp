@@ -1088,7 +1088,7 @@ Freezes DriverFreezes(Copy copy) {
     lastX = view.position.x;
     lastSpeed = drawnSpeed;
     ++frames;
-    step = rng.In(0.7, 1.3) / fps;
+    step = rng.In(0.7, 1.3) / 30.0;
     begun += step;
   }
   return result;
