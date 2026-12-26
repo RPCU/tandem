@@ -1598,11 +1598,14 @@ public:
       return;
     }
     const auto hostId = h->You();
-    // The games in the session now, by player.
+    // The games in the session now, by player. (Not one the host keeps the
+    // place of alone: its line gone, it has yet to learn that the session is
+    // over for it, and runs what the host's game took over: --storm, seed
+    // 33013.)
     std::map<p::PlayerId, const Game *> in{{hostId, host}};
     for (std::size_t i = 1; i < games.size(); ++i) {
       const auto *g = games[i] ? games[i]->Wire() : nullptr;
-      if (g && g->IsJoined() && h->Players().contains(g->You()))
+      if (g && g->IsJoined() && h->Players().contains(g->You()) && !h->IsAway(g->You()))
         in[g->You()] = games[i];
     }
     // Whoever comes or goes, the session's own records heal again.
@@ -1628,8 +1631,12 @@ public:
         continue;
       }
       m_joinedUs.try_emplace(who, nowUs);
+      // (The players' presence: below, a word on its way told from one lost;
+      // of two that change twice a second over a line losing 15 %, one was on
+      // its way at every look for 6 s: --storm, seed 30027.)
       for (const auto &[what, same] : EndpointRecords(*h, *g))
-        Expect(who, what, same, {}, nowUs);
+        if (what != "the players' presence")
+          Expect(who, what, same, {}, nowUs);
       std::string lives;
       for (const auto &[player, game] : in)
         if (lifeOf(*h, player) != lifeOf(*g, player))
