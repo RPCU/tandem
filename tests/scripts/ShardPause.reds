@@ -51,6 +51,13 @@ public class VmPauseHandler extends inkISystemRequestsHandler {
 
 public class VmPauseSystem extends TandemSystem {
   public let vmPause: ref<TandemPause>;
+  public let vmLeft: Int32;
+
+  public func EndForCredits() -> Void {}
+
+  public func CoopLeaveSaying(notice: String) -> Void {
+    this.vmLeft += 1;
+  }
 
   public func PauseSync() -> ref<TandemPause> {
     return this.vmPause;
@@ -152,5 +159,29 @@ public class TandemVmTestShardPause {
     TandemVmSetInt("partnerPaused", 0);
     TandemVmSetInt("pausedChanges", 2);
     TandemVmAssert(!TandemVmTestShardPause.Frame(handler), "they are back: our world runs");
+  }
+
+  // Our pause menu's Exit while a partner is in theirs: its close leaves our
+  // world paused, and our tick, which made the exit, with it. A player could not
+  // quit until the partner came back.
+  public static func TestOurExitWhileAPartnerIsPaused() -> Void {
+    let handler = TandemVmTestShardPause.Begin(1);
+    let system = TandemVmGet("system:TandemSystem") as VmPauseSystem;
+    system.m_you = 2u;
+    system.m_pause = system.vmPause;
+    system.m_saves = new TandemSaves();
+    system.m_saves.VmTestStart(system);
+    TandemVmSetInt("leaveStep", 1);
+    TandemVmSetInt("partnerPaused", 5);
+    TandemVmSetInt("pausedChanges", 1);
+    TandemVmTestShardPause.Frame(handler);
+    TandemVmAssert(TandemVmTestShardPause.Frame(handler), "paused with them");
+    TandemPause.Frame(GetGameInstance());
+    TandemVmEqualInt(system.vmLeft, 0, "no exit asked: nothing");
+    TandemVmSetInt("exitAsked", 1);
+    TandemPause.Frame(GetGameInstance());
+    TandemVmEqualInt(system.vmLeft, 1, "the exit begins: out of the session, our V saved first");
+    TandemPause.Frame(GetGameInstance());
+    TandemVmEqualInt(system.vmLeft, 1, "once");
   }
 }

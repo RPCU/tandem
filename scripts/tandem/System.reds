@@ -1274,6 +1274,13 @@ public class TandemSystem extends ScriptableSystem {
     return IsDefined(this.m_saves) && this.m_saves.ExitOwes();
   }
 
+  // The pause menu's Exit, asked while our tick stands still (Pause.reds).
+  public func TakeExit() -> Void {
+    if IsDefined(this.m_saves) {
+      this.m_saves.TakeExit();
+    }
+  }
+
   // Why our V cannot be saved now, once out of the session: a key of
   // Text.reds ("Exit-Why-*"), "" when it can. Reads only (the pause menu's
   // wrap asks it). Our own locks (a session's, scripts': reason Script) are
@@ -3677,7 +3684,13 @@ public class TandemSystem extends ScriptableSystem {
     // The NPCs that came since the last tick (taken off their queue with or
     // without puppets), then the 2 s scan.
     this.m_attitudes.Spawned(this.Now(), bodies);
-    if ArraySize(this.m_puppets) > 0 {
+    // (Our V drawn into a partner's fight is let go of as it calms, that partner
+    // gone since; at once when the session is lost.)
+    let anger = this.m_attitudes.Anger();
+    if this.m_you == 0u {
+      anger.End();
+    }
+    if ArraySize(this.m_puppets) > 0 || anger.DrewIn() {
       this.m_attitudes.Tick(this.Now(), bodies);
     }
     // The proxies, as their owners' NPCs see each V.

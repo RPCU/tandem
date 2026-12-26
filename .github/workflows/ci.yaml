@@ -575,6 +575,11 @@ jobs:
         run: tests/tools_soak_watch.sh
 
       # task scenarios:check
+      - name: The judge of a run's logs
+        if: ${{ !cancelled() }}
+        run: tests/tools_run_judge.sh
+
+      # task scenarios:check
       - name: record-clear's judge
         if: ${{ !cancelled() }}
         run: tests/tools_record_clear.sh

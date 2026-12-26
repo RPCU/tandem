@@ -771,6 +771,10 @@ echo "== $passed/$ran passed in $(((SECONDS - began) / 60)) min, $starts game st
 cat "$out"/*.log 2>/dev/null | awk -v wall="$((SECONDS - began))" '/^  time: / { for (i = 2; i < NF; i++) { v = $(i + 1); sub(/,/, "", v); if ($i ~ /^(before|reset|start|join|staging|test|end)$/) t[$i] += v } }
   END { if (wall > 0 && length(t)) printf "== tested: %d min of %d (%d %%); before %d, reset %d, start %d, join %d, staging %d, end %d min\n", t["test"] / 60, wall / 60, t["test"] * 100 / wall, t["before"] / 60, t["reset"] / 60, t["start"] / 60, t["join"] / 60, t["staging"] / 60, t["end"] / 60 }'
 awk -F'\t' '$2 == "FAIL" { n[$4]++; s[$4] = s[$4] " " $1 } END { for (c in n) printf "%-11s %3d %s\n", c, n[c], s[c] }' "$results" | sort -k2,2nr
+# What the judge of the runs' logs saw, in passes too (tools/run-judge.py).
+grep -hE '^  JUDGE: (ours|partner): ' "$out"/*.log 2>/dev/null | cut -d: -f3 | sort | uniq -c | sort -rn |
+  awk '{ n = $1; $1 = ""; print "== the judge:" $0 ": " n " time(s)" }' || true
+grep -lE '^  JUDGE: ' "$out"/*.log 2>/dev/null | sed 's|.*/|  |; s|\.log$||' || true
 # Stagings that failed once, whatever came of the second try.
 awk -F'\t' '$5 ~ /staging failed first: / { n++; s = s "\n  " $1 ", then " $2 ": " substr($5, index($5, "staging failed first: ") + 22, 120) } END { if (n) print "== " n " staged again:" s }' "$results"
 # Every dump the games wrote meanwhile: a crash no scenario's verdict told

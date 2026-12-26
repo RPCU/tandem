@@ -1939,6 +1939,22 @@ off: …` line (`cmd engine` asked of a running game first) and fails when
   long the engine took (a body asked to there, a seat, a deletion, a loading
   screen): the numbers a stand-in of the engine must be as slow as
   (`docs/research/engine/measurements.md`, "Delays").
+- **The judge of a run** (`task run:judge -- GAME.log [PARTNER.log]`,
+  `tools/run-judge.py`; its header lists the watches): what a player saw go
+  wrong, whatever the scenario was about. `tools/scenario.sh` runs it on every
+  run, passes too (`  JUDGE: …` lines, the logs kept then; the verdict stays
+  the scenario's), and a sweep ends with a count by watch. `-- --kept` judges
+  every log this machine keeps (a minute). On the 989 kept runs of 2026-12-26
+  (396 with both logs; most of them failures, as a pass kept no log): 53 with a
+  finding. Red on the real faults: the street's empty cars and late riders
+  (`pair-traffic-drivers`, three passes), the partner frozen on foot
+  (`soak-guest` 14:19, and five older boss runs), the loading screen that never
+  ended (16:06). Quiet on the 339 other partners' bodies, 71 other rider
+  counts and 49 other loading screens. Not shown: green in game with the riders'
+  mend (#1409), and `standing` on a real log (its line is not in the mod yet).
+  Not every finding was looked at, and of the older boss runs the cause is
+  not proven. It reads what the mod says: a fault no line tells (a body drawn
+  wrong, a sound) it does not see, and "--" means nothing to judge by.
 - **`tools/run-queue.py FILE`** keeps two instances busy from a list of
   `WHERE WORKTREE SCENARIO [KEY=VALUE…]` lines (`a`, `c`, `any`, `pair`;
   `---` between blocks): the next run is made ready (files, builds that fit,
