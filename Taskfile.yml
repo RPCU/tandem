@@ -249,6 +249,7 @@ tasks:
     cmds:
       - python3 tools/check-kept.py scenarios-check.py
       - tests/tools_soak_watch.sh
+      - tests/tools_run_judge.sh
       - tests/tools_record_clear.sh
       - python3 tools/check-kept.py scenarios-traps.py
       - python3 tools/check-kept.py record-names.py scenarios
@@ -285,6 +286,11 @@ tasks:
     deps: [build]
     cmds:
       - tools/scenario.sh {{.CLI_ARGS}}
+
+  run:judge:
+    desc: "What a player saw go wrong in a run's logs, whatever it tested (task run:judge -- GAME.log [PARTNER.log] | --kept)"
+    cmds:
+      - python3 tools/run-judge.py {{.CLI_ARGS}}
 
   sweep:
     desc: "In-game scenarios as a sweep: grouped by role, failures classed (task sweep -- [--rerun-failed FILE] [NAME...] | regression)"

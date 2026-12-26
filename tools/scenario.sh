@@ -502,6 +502,27 @@ misses_end() {
   [ "$n" -gt 0 ] || return 0
   fail "$n check(s) did not hold, the rest ran: $(paste -sd'|' "$out/misses.txt" | sed 's/|/ | /g')"
 }
+# judge_logs OURS [PARTNER]: what a player saw go wrong in them, whatever the
+# scenario was about (tools/run-judge.py). It says so ("  JUDGE: …", counted
+# in a sweep's summary); the scenario's verdict stays its own.
+judge_logs() {
+  local logs=("$1")
+  [ ! -s "${2:-}" ] || logs+=("$2")
+  timeout 60 python3 tools/run-judge.py --brief "${logs[@]}" 2>/dev/null | sed -n 's/^FAIL /  JUDGE: /p' || true
+}
+# judge_pass: a scenario that held its checks; the logs are kept only when the
+# judge has something to say.
+judge_pass() {
+  local said slices=$cache/judge
+  mkdir -p "$slices" && rm -f "$slices"/*.log
+  since >"$slices/game.log" 2>/dev/null || true
+  [ -z "${partnered:-}" ] || psince >"$slices/partner.log" 2>/dev/null || true
+  said=$(judge_logs "$slices/game.log" "$slices/partner.log")
+  [ -n "$said" ] || return 0
+  mkdir -p "$out" && cp "$slices"/*.log "$out/"
+  echo "$said"
+  echo "  JUDGE: the logs: $out"
+}
 fail() {
   local _staging=''
   ! in_staging || _staging=1
@@ -532,6 +553,7 @@ fail() {
     [ -s "$out/bt.txt" ] || { $game bt >/dev/null 2>&1 && cp "$cache/re/bt.txt" "$out/bt.txt"; } || true
     echo "  the game thread stopped: backtraces in $out/bt.txt"
   fi
+  judge_logs "$out/game.log" "$out/partner.log"
   echo "  evidence: $out"
   # Ends the scenario (it runs in a subshell of its own); 4: before its test.
   [ -z "$_staging" ] || exit 4
@@ -3587,6 +3609,8 @@ run() {
     # And the game ran on no lesser path the scenario did not declare.
     no_silent_fallback
     partner_checks
+    # (Before the leave: it moves the partner's mark.)
+    judge_pass
     # The session ends here: the guest's story back as it was.
     leave_checks
     misses_end
