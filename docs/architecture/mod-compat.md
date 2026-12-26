@@ -82,6 +82,11 @@ Each stand-in is checked to exist in this game before it is used.
 | effect              | a status effect on an NPC (`NpcEffect`, a handed-over NPC's)                                                                          | none                                             | none: not applied                                                                                                                                                                                                                  |
 | radio               | `VehicleRadio`'s station                                                                                                              | none                                             | the radio off: a station past the game's own (`RadioStationDataProvider.GetStationsCount`) is a mod's (radioExt numbers its own after them); the driver sends one as off too                                                       |
 
+- **A record of another kind is as one our game lacks** (`mods::ClassesOf`,
+  the TweakDB record's own class): a character named as a car is never handed
+  to the engine as one. A look's piece is a resource, whose kind is known only
+  once it is loaded: there its presence alone is checked. Test: "a record of
+  another kind…" (`tests/mods_test.cpp`).
 - **Items are refused, never lost.** A dropped bag's stack our game lacks is
   left out of our copy (`Loot.reds`: taken here, so it stays in the host's
   bag for a player who has it, the dropper included); a shared quest item
