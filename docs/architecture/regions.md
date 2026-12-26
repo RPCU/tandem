@@ -262,7 +262,9 @@ host                 giver O                         receiver P
   (`target`), the Vs it is hostile to (`hostileTo`, a bit per player) and
   which of them a gang's anger only drew in (`drawnIn`, npcs.md),
   its high-level state, and up to 8 status effects with remaining time and
-  stacks. What cannot be carried (the behaviour tree's inner state, cover,
+  stacks. A damage over time is put on it from its giver's puppet, and not
+  at all when the giver is gone: its ticks are its putter's game's, sent as
+  strikes (`npcs::RestoreFromWhom`). What cannot be carried (the behaviour tree's inner state, cover,
   squad, the animation in progress) is in coop-regions §2.3: the receiver's
   NPC decides again from its target.
 - **Refusal.** The giver may answer `NpcHandoverDone{accepted = false}`:

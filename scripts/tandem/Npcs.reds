@@ -6607,6 +6607,23 @@ public class TandemNpcs {
     }
   }
 
+  // One effect that came with an NPC taken over, from whom
+  // npcs::RestoreFromWhom says; its giver's loud hack is no new one to notice
+  // (TandemHacks.Victim, once in 2 s).
+  private func RestoreOne(body: ref<ScriptedPuppet>, effect: TweakDBID, giver: ref<GameObject>) -> Void {
+    let record = TweakDBInterface.GetStatusEffectRecord(effect);
+    let from = TandemNpcRules.RestoreFromWhom(IsDefined(record) && record.GameplayTagsContains(n"DoT"), IsDefined(giver));
+    if from == 1 {
+      StatusEffectHelper.ApplyStatusEffect(body, effect);
+    } else if from == 2 {
+      let npc = body as NPCPuppet;
+      if IsDefined(npc) {
+        npc.m_tandemHackAlertAt = this.m_now;
+      }
+      StatusEffectHelper.ApplyStatusEffect(body, effect, giver.GetEntityID());
+    }
+  }
+
   // What came with an NPC taken over, put on its body here: health, guard,
   // the status effects with the time they had left, whom it is hostile to
   // and whom it fights (as tandem's test ganger is set on a puppet,
@@ -6625,7 +6642,7 @@ public class TandemNpcs {
     for effect in TandemRegions.EffectsOf(event.npc) {
       // One our game lacks (a mod's) comes as none: skipped.
       if TandemNpcRules.RestoreEffect(TDBID.IsValid(effect.record), StatusEffectSystem.ObjectHasStatusEffect(body, effect.record)) {
-        StatusEffectHelper.ApplyStatusEffect(body, effect.record);
+        this.RestoreOne(body, effect.record, TandemNpcs.PuppetOf(this.m_game, event.player));
       }
       if TandemNpcRules.RestoreTime(TDBID.IsValid(effect.record), effect.remaining) {
         effects.SetStatusEffectRemainingDuration(id, effect.record, effect.remaining);
