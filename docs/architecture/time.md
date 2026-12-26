@@ -90,7 +90,15 @@ on its remote view|V at X Y Z`.
   `pair-world` refuses it; a mod's slow motion shared before the HUD hid,
   still at that factor, stays shared through it, core
   `TimeBubbles::CoveredSlow`, `time-mod-slowmo`; a local one over it
-  meanwhile ends the share until the HUD is back), a ride's skip (`customFFTimeDilation`, a
+  meanwhile ends the share until the HUD is back), the same with a menu
+  open (`UI_System.IsInMenu`: character, inventory), in a braindance, on a
+  fast travel's trip, and from a skip that moved our clock until that slow
+  motion ends (`GamesOwn`: 1 to 8 s with the HUD shown, told as a mod's on
+  both games of `pair-seated-handover`, 2026-12-26), photo mode (`PhotoMode`:
+  its stop is no bubble, and ends a mod's one while it is on; seen as a
+  mod's 2026-12-26: its 0.05 begins a tick before the game says photo mode
+  is on, so a slow motion is shared only once it has lasted 0.25 s,
+  `Lasting`; script tests, not yet run in game), a ride's skip (`customFFTimeDilation`, a
   speed-up) and our V slowed by another V's bubble (`tandemBubble`) are
   never taken for one. A host cannot take it back (no reason to hold): its
   world stays slowed and the NPCs it shares are exempted, as with
