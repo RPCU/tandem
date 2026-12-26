@@ -24,6 +24,10 @@ public class VmTimes extends TimeSystem {
     return IsNameValid(reason) ? ArrayContains(this.vmReasons, reason) : ArraySize(this.vmReasons) > 0;
   }
 
+  public func IsPausedState() -> Bool {
+    return false;
+  }
+
   public func GetActiveTimeDilation(opt reason: CName, opt ignoreCurves: Bool) -> Float {
     let factor = 1.0;
     let i = 0;
@@ -129,5 +133,25 @@ public class TandemVmTestTimeMenus {
     TandemVmAssert(StrContains(time.VmTestActive(times), "no reason scripts know"), "the engine's own");
     times.Put(n"VendorStash", 0.0);
     TandemVmAssert(StrContains(time.VmTestActive(times), "VendorStash 0"), "a shop's");
+  }
+
+  // The game's tutorial popup an earlier scenario left open (gunner-turret,
+  // 2026-12-25): the test reset closes it, its stop with it, and a stop left
+  // on by anything else fails the reset.
+  public static func TestResetClosesATutorial() -> Void {
+    let times = TandemVmTestTimeMenus.Begin(true, 0);
+    let game = GetGameInstance();
+    let ui = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIGameData);
+    ui.SetBool(GetAllBlackboardDefs().UIGameData.Popup_IsShown, true);
+    times.Put(n"UI_TutorialPopup", 0.0);
+    TandemVmEqualStr(TandemTestReset.WorldStill(game), "the world's time stopped", "it stands still");
+    TandemTestReset.CloseTutorial(game);
+    TandemVmAssert(!ui.GetBool(GetAllBlackboardDefs().UIGameData.Popup_IsShown), "closed as the game closes it");
+    TandemVmEqualStr(TandemTestReset.WorldStill(game), "", "the world runs");
+    times.Put(n"minigame", 0.00001);
+    TandemVmEqualStr(TandemTestReset.WorldStill(game), "the world's time stopped", "another's stop fails it");
+    times.UnsetTimeDilation(n"minigame");
+    times.Put(n"slow", 0.05);
+    TandemVmEqualStr(TandemTestReset.WorldStill(game), "", "slow is not still");
   }
 }

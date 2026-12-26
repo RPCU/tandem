@@ -172,7 +172,11 @@ foot, at the test field, …)` listing what it could not clear (a scene
 of tier 2 and up, a background scene the scene system counts V in at
 tier 1, combat, a grapple, a body carried, police heat, the phone open,
 time dilated, health), or `test reset: failed (…)`, which fails the
-scenario. The world paused or a menu open over it fails either reset
+scenario. The game's own tutorial popup is closed as the game closes one,
+its stop (`UI_TutorialPopup`) with it (`CloseTutorial`, either reset:
+gunner-turret's "Weaponized vehicles", left open, stopped the world of the
+143 scenarios after it, 2026-12-25). The world paused, its time stopped
+(a dilation under 0.001) or a menu open over it fails either reset
 (`TandemTestReset.WorldStill`): a scenario's first command would run
 from the frame with the world standing still. The harness then asks
 `world` and `world sim` (`world_runs`, 15 s at most): a sim time that
@@ -582,7 +586,9 @@ COMMAND…` (`await_preport`) for `pause; cmd REPORT; expect` when the
   address for every later scenario (rerun 10, 2026-11-21).
 - **A failed test reset** (class `reset`) in a game that runs: stopped too
   (a `harness:` repair). What the last one left (an open phone stops the
-  tick) would fail every later one; `test reset` closes the phone.
+  tick) would fail every later one; `test reset` closes the phone. So is one
+  whose world stands still after its reset (`world_runs`); the partner alone
+  when it is the partner's.
 - **On several games at once** (`--instances N`, run on instances `a`
   and `b` 2026-11-29): the Steam game and the first N-1 instances of
   `SWEEP_INSTANCES` (default `a b c`, `tools/instance.sh`), each a slice of

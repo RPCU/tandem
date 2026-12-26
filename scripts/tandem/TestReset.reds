@@ -182,6 +182,7 @@ public class TandemTestReset {
     TandemNoticeLine.Clear();
     TandemTestReset.RecordAgain();
     TandemTestReset.WorldAgain(system.GetGameInstance());
+    TandemTestReset.CloseTutorial(system.GetGameInstance());
     // Our V's god mode off and its health full, as a session's reset has
     // them: a partner game kept an earlier scenario's 0 health points (its
     // "god on" kept it standing), so pair-combat-target's and
@@ -277,7 +278,35 @@ public class TandemTestReset {
     if TandemDialogue.MenuOpen(game) {
       return "a menu open over the world";
     }
+    // (A menu's, a popup's or a shop's screen's stop left on: 0, or the
+    // breach's 0.00001. The tick runs on real time: the reset goes on.)
+    let times = GameInstance.GetTimeSystem(game);
+    if times.IsTimeDilationActive() && times.GetActiveTimeDilation() < 0.001 {
+      return "the world's time stopped";
+    }
     return "";
+  }
+
+  // The game's own tutorial popup left open (gunner-turret, 2026-12-25: the
+  // first armed car's "Weaponized vehicles"): alone, it stops the world until
+  // the player's key closes it, and 143 scenarios after it began in a world
+  // that stood still. Closed as the game closes one (Popup_IsShown off:
+  // PopupsManager.OnUpdateVisibility), its stop unset by its controller; one
+  // left with no popup up is unset here.
+  public static func CloseTutorial(game: GameInstance) -> Void {
+    let ui = GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UIGameData);
+    let shown = IsDefined(ui) && ui.GetBool(GetAllBlackboardDefs().UIGameData.Popup_IsShown);
+    let times = GameInstance.GetTimeSystem(game);
+    let stopped = times.IsTimeDilationActive(n"UI_TutorialPopup");
+    if shown {
+      ui.SetBool(GetAllBlackboardDefs().UIGameData.Popup_IsShown, false);
+    }
+    if stopped {
+      times.UnsetTimeDilation(n"UI_TutorialPopup", n"None");
+    }
+    if shown || stopped {
+      TandemNative.Log(s"test reset: the game's tutorial popup closed (shown \(shown), its stop on \(stopped))");
+    }
   }
 
   // What holds our V in a conversation ("": nothing): a dialogue hub on our
@@ -513,6 +542,7 @@ public class TandemTestReset {
         traffic.ClearTest();
       }
     }
+    TandemTestReset.CloseTutorial(this.m_game);
     let corpses = TandemCorpses.Of(this.m_game);
     if IsDefined(corpses) {
       corpses.ClearTest();
