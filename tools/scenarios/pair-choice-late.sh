@@ -18,6 +18,6 @@ expect_partner "choice: we left the host's choice" 10
 cmd story hub close
 pmark
 pat "$(spot test-field | awk '{ print $1 + 5, $2, $3, $4 }')"
-pause 3
+pause 3 # nothing is to come: ten looks a second in that time
 reject_partner 'choice: hub shown'
 reject 'watchdog: game thread silent'
