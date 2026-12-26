@@ -119,6 +119,7 @@ public class TandemRevive {
   private let m_downKeys: ref<TandemDownKeys>;
   // The game's prompts, not drawn while our V is down (DownPrompts.reds).
   private let m_downPrompts: ref<TandemDownPrompts>;
+  private let m_downPing: ref<TandemDownPing>;
   // The seconds of it the screen says, and one (CountDown; 0: nothing).
   private let m_downSaid: Int32;
   private let m_reviverStarts: array<Float>;
@@ -263,6 +264,7 @@ public class TandemRevive {
     this.m_lossesSeen = TandemNative.SessionLosses();
     this.m_livesSeen = -1;
     this.m_downHold = new TandemDownHold();
+    this.m_downPing = new TandemDownPing();
   }
 
   // Another V is up: ours goes down instead of dying.
@@ -322,6 +324,7 @@ public class TandemRevive {
   // leaves the session.
   public func Stop() -> Void {
     this.StopCount();
+    this.EndDownPing();
     this.HidePrompt();
     this.HideBar(false);
     let player = GetPlayer(this.m_game);
@@ -525,6 +528,7 @@ public class TandemRevive {
     }
     this.Kneel(player, this.m_holding != 0u);
     this.HoldPrompts();
+    this.DownPing();
     this.DownedPoses(others);
   }
 
@@ -550,6 +554,19 @@ public class TandemRevive {
       this.m_downPrompts = new TandemDownPrompts();
     }
     this.m_downPrompts.Tick(this.m_game, this.HearsNoKeys());
+  }
+
+  // Down or out, a partner up to tell: a tap of the phone's key pings.
+  private func DownPing() -> Void {
+    let travel = TandemTravel.Of(this.m_game);
+    let taken = IsDefined(travel) && travel.KeyTaken();
+    this.m_downPing.Tick(this.m_game, this.HearsNoKeys() && !taken && this.UpOthers() > 0 && TandemCommsNative.PingsOn());
+  }
+
+  private func EndDownPing() -> Void {
+    if IsDefined(this.m_downPing) {
+      this.m_downPing.End();
+    }
   }
 
   // Our V kneels at a revive it holds, as the game crouches V (its
@@ -774,6 +791,7 @@ public class TandemRevive {
       this.SendOurs(player);
       this.Unprotect(player);
       this.m_dying = true;
+      this.EndDownPing();
       this.StopCount();
       TandemNative.Log(this.UpOthers() == 0 ? "revive: our V died with nobody up: the session is lost" : "revive: our V (the host's) was killed outright: it dies the game's way (death screen, reload)");
       return false;
@@ -2200,6 +2218,7 @@ public class TandemRevive {
       GameObjectEffectHelper.StartEffectEvent(player, n"dying", false, null);
     }
     this.m_dying = true;
+    this.EndDownPing();
     this.m_life = 2;
     this.SendOurs(player);
     this.Vulnerable(player);
