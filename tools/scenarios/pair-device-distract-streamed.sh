@@ -14,6 +14,13 @@ cmd device near vending
 expect 'devices: nearest vending [0-9a-f]+ [A-Za-z]+ at ' 10
 device=$(since | grep -oE 'nearest vending [0-9a-f]+' | tail -1 | cut -d' ' -f3)
 note "the machine: $device"
+# A machine with no power takes no quickhack (this one had none in the save,
+# 2026-12-26): powered, whole and on first.
+cmd device mend vending
+cmd device on vending
+expect 'devices: on [0-9a-f]+ [A-Za-z]+ at ' 10
+device=$(since | grep -oE 'devices: on [0-9a-f]+' | tail -1 | cut -d' ' -f3)
+await_value lit '~' '^on, ' 12 device "$device" state
 query place device "$device" where
 expect_value "$place" '~' '^-?[0-9.]+ -?[0-9.]+ -?[0-9.]+$'
 read -r x y z <<<"$place"
