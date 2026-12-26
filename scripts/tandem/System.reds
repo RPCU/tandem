@@ -3007,8 +3007,8 @@ public class TandemSystem extends ScriptableSystem {
     TandemNative.Log(s"\(line)\(wheel), \(ArraySize(this.m_parked)) parked copies");
   }
 
-  // For Radio.reds: whose copy a car is (0: ours or the world's), the remote
-  // players sitting in our car, and every car copy we made (driven or parked).
+  // For Radio.reds: whose copy a car is (0: ours or the world's), and every car
+  // copy we made (driven or parked).
   public func CarOwnerOf(id: EntityID) -> Uint32 {
     return this.CarOwner(id);
   }
@@ -3016,18 +3016,6 @@ public class TandemSystem extends ScriptableSystem {
   // Whose car a copy is, driven or parked (0: ours, the world's, no one's).
   public func CopyOwnerOf(id: EntityID) -> Uint32 {
     return this.CopyOwner(id);
-  }
-
-  public func Riders() -> Int32 {
-    let riders = 0;
-    if this.m_you != 0u {
-      for puppet in this.m_puppets {
-        if TDBID.IsValid(TandemNative.RemoteSeatVehicle(puppet.player)) && TandemNative.RemoteSeatOwner(puppet.player) == this.m_you {
-          riders += 1;
-        }
-      }
-    }
-    return riders;
   }
 
   // The copy of the vehicle a remote player is in (none: no copy here).
