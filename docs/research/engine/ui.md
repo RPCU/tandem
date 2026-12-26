@@ -525,3 +525,27 @@ entityID, isActive}` (`:203110`). The only script caller is the drop
   mappin is bound. [unverified]
 - Used: `Objectives.reds` (`story::PinLost`: asked again after 1, 2, 4,
   8 and 16 s; one taken off is looked for 30 s more, `TakeOff`).
+
+### 13.525 The routes on the minimap and the world map: a line widget each, two of them one yellow (2026-12-26, 2.51's widget files and scripts read)
+
+- **Who draws them**: the engine, no script. `gameuiMappinsContainerController`
+  (the minimap's `MinimapContainerController` and the map's
+  `WorldMapMenuGameController` are ones) holds an `inkLinePatternWidget`
+  reference per route: `gpsQuestPathWidget` (+0x198),
+  `gpsPlayerTrackedPathWidget` (+0x1B0, what is tracked by hand),
+  `gpsDelamainPathWidget` (+0x1C8), `autodrivePathWidget` (+0x1E0, the
+  minimap's alone). Codeware declares them for scripts. [2.5-verified offline:
+  the SDK's RTTI, the widget files]
+- **Their colour** is a style binding of the widget (`tintColor`), in
+  `base\gameplay\gui\widgets\minimap\minimap.inkwidget` and
+  `base\gameplay\gui\fullscreen\world_map\world_map.inkwidget`: the
+  quest's and the tracked-by-hand one both `Mappin.IconColor` (so the
+  player's own map pin beside a tracked quest is the quest's yellow too: seen
+  with a partner's, `pair-follow-waypoint` 2026-12-26), Delamain's
+  `MainColors.Purple`, autodrive's `Mappin.IconColor` in the state
+  `Autodrive`. All sit under the same styled parent, so any of them can be
+  bound to any of these (`inkWidget.BindProperty`). [2.5-verified offline]
+  [unverified in game: that nothing binds them again]
+- The line on the road in the world is another thing: an effect
+  (`gamegpsSettings` `lineEffectVehicle`), untouched.
+- Used: `Route.reds`.
