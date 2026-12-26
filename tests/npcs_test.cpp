@@ -764,7 +764,7 @@ TEST_CASE("npcs: a proxy shows its owner's outcome; one put down further here ge
   CHECK_FALSE(npcs::DownHere(false, false, false, false, 2, false, at, due).due);
 }
 
-TEST_CASE("npcs: a proxy's seat waits for our V on foot, the guard, its body, one a second") {
+TEST_CASE("npcs: a proxy's seat waits for our V on foot, the guard, its body, one at a time") {
   CHECK(npcs::ReattachDue(1.0f, 1.0f));
   CHECK_FALSE(npcs::ReattachDue(1.0f, 0.9f));
   CHECK_FALSE(npcs::ReattachDue(0.0f, 5.0f));
@@ -806,10 +806,25 @@ TEST_CASE("npcs: a proxy's seat waits for our V on foot, the guard, its body, on
   CHECK(npcs::SeatGate(true, 1.0f, 0.0f, 5.0f) == 5.5f);
   CHECK(npcs::SeatGate(false, 1.0f, 0.0f, 5.0f) == -1.0f);
   CHECK(npcs::SeatGate(true, 2.0f, 0.0f, 5.0f) == -1.0f);
-  CHECK(npcs::SeatGate(false, 0.0f, 5.5f, 5.0f) == 5.5f);
+  CHECK(npcs::SeatGate(false, 0.0f, 5.2f, 5.0f) == 5.2f);
   CHECK(npcs::SeatGate(false, 0.0f, 5.0f, 5.0f) == -1.0f);
-  // A gate more than a second ahead (a clock that went back) holds nothing.
+  // A gate further ahead than one seat (a clock that went back) holds nothing.
   CHECK(npcs::SeatGate(false, 0.0f, 7.0f, 5.0f) == -1.0f);
+}
+
+TEST_CASE("npcs: the seats keep up with a street our V rides through") {
+  // 188 riders in 134 s (two games through Watson by day, 2026-12-26), one
+  // every 0.71 s, eight at once each 20 s: the last of them waits its turn no
+  // longer than a car is empty anyway (kFreshCar).
+  float gate = 0.f, worst = 0.f;
+  for (int i = 0; i < 188; ++i) {
+    const float ready = 10.f + 0.71f * static_cast<float>(i - i % 8);
+    float now = std::max(ready, gate);
+    CHECK(npcs::SeatGate(false, 0.f, gate, now) < 0.f);
+    gate = now + npcs::kSeatEvery;
+    worst = std::max(worst, now - ready);
+  }
+  CHECK(worst < npcs::kFreshCar);
 }
 
 TEST_CASE("npcs: the checks see the world streamed again after a gap, a rebuild, a jump, a skip") {
