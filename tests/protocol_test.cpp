@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <limits>
+#include <regex>
 #include <string>
 #include <string_view>
 
@@ -1726,12 +1728,38 @@ TEST_CASE("region messages survive encoding, are reliable and bounded") {
   CHECK(Message(Regions{}).index() == Message(DeviceDigest{}).index() + 1);
 }
 
+// Read from the header itself, so that a flag added to it is judged with no
+// list to keep: two branches each took 16 for theirs (2026-12-26), and the
+// referee's mask, which held both names, could not tell.
+TEST_CASE("no two presence flags share a bit") {
+  std::ifstream header(TANDEM_SOURCE_DIR "/core/include/tandem/protocol.hpp");
+  REQUIRE(header);
+  const std::regex flag(R"(constexpr std::uint8_t (kPresence\w+) = (\d+);)");
+  unsigned taken = 0;
+  int found = 0;
+  for (std::string line; std::getline(header, line);) {
+    std::smatch match;
+    if (!std::regex_search(line, match, flag))
+      continue;
+    const std::string name = match[1];
+    const auto bit = static_cast<unsigned>(std::stoul(match[2]));
+    CAPTURE(name);
+    CHECK((bit != 0 && bit <= 128 && (bit & (bit - 1)) == 0)); // one bit
+    CHECK((taken & bit) == 0);                                 // nobody else's
+    taken |= bit;
+    ++found;
+  }
+  CHECK(found >= 6);
+  CHECK((taken & kPresenceNoticed) != 0);
+  CHECK((taken & kPresenceGuarded) != 0);
+}
+
 TEST_CASE("presence, cues and NPC reactions round-trip, on the right channels, and stay small") {
-  RoundTrips(
-      Presence{.player = 2,
-               .revision = 9,
-               .health = 128,
-               .flags = kPresenceMenu | kPresenceCombat | kPresenceLoading | kPresenceNoticed});
+  RoundTrips(Presence{.player = 2,
+                      .revision = 9,
+                      .health = 128,
+                      .flags = kPresenceMenu | kPresenceCombat | kPresenceLoading |
+                               kPresenceNoticed | kPresenceGuarded});
   RoundTrips(Cue{.player = 3,
                  .seq = 77,
                  .kind = CueKind::Trace,

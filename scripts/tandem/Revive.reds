@@ -1385,6 +1385,10 @@ public class TandemRevive {
   // The respawn's notice (and the lost session forgotten).
   private func Back(player: ref<PlayerPuppet>, partner: Uint32, key: String) -> Void {
     this.m_lost = false;
+    let travel = TandemTravel.Of(this.m_game);
+    if IsDefined(travel) {
+      travel.ForgetChosen(); // up again: no wait for the next chosen join
+    }
     this.Notice(SimpleMessageType.Neutral, key, this.NameOf(partner));
   }
 
