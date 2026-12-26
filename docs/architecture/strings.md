@@ -52,6 +52,13 @@ never shown` in the log). With no tick for 1 s (a menu, a loading screen)
   (stamped with our player id; one said out of a session keeps its turn),
   is dropped, counted in the log (`notices: N waiting notice(s) dropped as
 past`). The side notification has the game's own queue.
+- **A guest's notes** (`GuestNotes.reds`, `tests/scripts/GuestNotes.reds`;
+  not run in game): how the host's world works, on the warning line for 8 s,
+  each once a session, at the moment it is true. `HostWorld-In` (or
+  `-Carried`) 1 s after the arrival beside the host is over; `Story-OnYourOwn`
+  after 20 s in a row apart; `Story-OwnGigWaits` as the host's world leads
+  again with a gig of our own under way; `Dialogue-HostPicks` at the host's
+  first choice on our screen.
 - **Input hints** (`TandemText.Hint`): the game's hint bar
   (`UpdateInputHintEvent` to `GameplayInputHelper`) with an input action;
   the game draws the key or button the player bound to it, for the device
@@ -474,7 +481,8 @@ in either: `TandemText.Said`, above.
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
 | `Dialogue-Suggests` | {1} suggests: {2} | {1} suggère : {2} | Dialogue.reds |
-| `Dialogue-Suggested` | Suggested: {1} | Suggéré : {1} | Dialogue.reds |
+| `Dialogue-Suggested` | You suggest: {1}. {2} chooses | Vous suggérez : {1}. {2} choisit | Dialogue.reds |
+| `Dialogue-HostPicks` | {1} chooses the answers here. Pick one to suggest it | {1} choisit les réponses ici. Choisissez-en une pour la suggérer | GuestNotes.reds |
 
 ### Story
 
@@ -483,6 +491,10 @@ in either: `TandemText.Said`, above.
 | --- | --- | --- | --- |
 | `Story-NotRestored` | Co-op: your story could not be restored exactly. Load your last save | Coop : votre histoire n'a pas pu être restaurée à l'identique. Chargez votre dernière sauvegarde | Story.reds, Text.reds |
 | `Story-SceneStarted` | {1} started a scene | {1} a lancé une scène | Story.reds, Text.reds |
+| `Story-OnYourOwn` | Away from {1}, gigs and NCPD work are your own and count in your game. Near {1}, yours wait | Loin de {1}, contrats et missions NCPD sont à vous et comptent dans votre partie. Près de {1}, les vôtres attendent | GuestNotes.reds |
+| `Story-OwnGigWaits` | {1} is near: your own gig waits, and goes on once you are far apart again | {1} est tout près : votre propre contrat attend, et reprendra quand vous vous serez éloignés | GuestNotes.reds |
+| `Reward-DoneAtHome` | No reward: you have already done this quest in your own world | Pas de récompense : vous avez déjà fait cette quête dans votre monde | Story.reds |
+| `Reward-PaidInCoop` | This reward was already yours in co-op: it is not paid twice | Vous avez déjà eu cette récompense en coop : elle n'est pas versée deux fois | Story.reds |
 | `Story-Busy` | {1} is busy | {1} n'est pas disponible | Story.reds |
 | `Story-Join` | Join {1} | Rejoindre {1} | Story.reds |
 
