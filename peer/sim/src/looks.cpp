@@ -316,6 +316,19 @@ proto::Appearance OtherClothes(proto::Appearance look, bool whole) {
   return look;
 }
 
+proto::Appearance Barefoot(proto::Appearance look) {
+  constexpr std::size_t kShoes = 3;
+  for (std::size_t i = look.items.size(); i-- > 0;)
+    if (std::ranges::any_of(Pieces()[kShoes], [&](auto name) {
+          return !name.empty() && TweakDBID(name) == look.items[i];
+        })) {
+      look.items.erase(look.items.begin() + static_cast<long>(i));
+      if (i < look.hints.size())
+        look.hints.erase(look.hints.begin() + static_cast<long>(i));
+    }
+  return look;
+}
+
 std::string ClothesNames(const proto::Appearance &look) {
   std::vector<std::string> names;
   for (const auto item : look.items) {

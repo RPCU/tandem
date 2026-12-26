@@ -297,6 +297,8 @@ struct Options {
   // every strike and --strike-you hit names (0: none); --strike-you: our V
   // strikes every other V this often (AreaHit, melee: friendly fire).
   std::string arms;
+  // --barefoot: seconds after we joined our V takes its shoes off (-1: never).
+  int barefootSeconds{-1};
   // --skin: our V's body keys in this skin of the creator's.
   std::string skin;
   // --arms-style: what our look says those arms are made of.
@@ -840,6 +842,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --seed N           --look random: the same outfit every time for N\n"
          "  --look-change S    --look random: S seconds after we joined another look, its\n"
          "                     last body key left out (as after a mirror), once\n"
+         "  --barefoot S       --look random: S seconds after we joined our V takes its\n"
+         "                     shoes off\n"
          "  --skin NAME        --look random: our V in that skin of the creator's\n"
          "                     (05_bl_espresso): head, torso and arms\n"
          "  --shape SPEC       --look random: our V's shape by the creator's sliders,\n"
@@ -2116,6 +2120,8 @@ Options Parse(int argc, char **argv) {
       if (std::ranges::find(kinds, value) == std::end(kinds))
         Usage("--arms is mantis, gorilla, monowire or launcher");
       options.arms = std::string(value);
+    } else if (flag == "--barefoot") {
+      options.barefootSeconds = std::max(0, Number<int>(value));
     } else if (flag == "--skin") {
       options.skin = std::string(value);
     } else if (flag == "--arms-style") {
@@ -6357,6 +6363,8 @@ int main(int argc, char **argv) {
   bool lookChanged = false;
   // --shape-then: since when we are in, and whether it was sent.
   std::optional<std::chrono::steady_clock::time_point> shapeFrom;
+  std::optional<std::chrono::steady_clock::time_point> barefootFrom;
+  bool barefoot = false;
   bool shapeChanged = false;
   // --dress: our clothes as we joined, the next change and when.
   std::optional<tandem::proto::Appearance> dressed;
@@ -8299,6 +8307,20 @@ int main(int argc, char **argv) {
             endpoint->SetLocalAppearance(RandomLook(options.body, options.voice, lookSeed, keys,
                                                     options.lookPieces, ourShape));
           }
+        }
+      }
+      // --barefoot: the shoes off, once, everything else as it was.
+      if (options.barefootSeconds >= 0 && !barefoot && endpoint->IsJoined()) {
+        if (!barefootFrom)
+          barefootFrom = now;
+        if (now >= *barefootFrom + std::chrono::seconds(options.barefootSeconds)) {
+          barefoot = true;
+          auto look = tandem::sim::RandomLook(options.body, lookSeed, ownKeys, options.lookPieces);
+          look.voice = options.voice;
+          look.shape = ourShape;
+          look = tandem::sim::Barefoot(std::move(look));
+          Log("barefoot: our shoes off: {}", tandem::sim::ClothesNames(look));
+          endpoint->SetLocalAppearance(std::move(look));
         }
       }
       // --shape-then: a mirror's change of the face alone.
