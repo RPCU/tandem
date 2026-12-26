@@ -320,7 +320,7 @@ share`, `npc follow`, `npc proxies`, `npc ledger`, `npc check`: a 101 ms
 levels`, `npc attitudes`, `npc look` and `npc anims` (the 4 Hz sample);
   inside `puppets` (the ride watch), `puppets check`,
   `puppets street`, `puppets lights`, `puppets police`, `puppets trespass`
-  and `puppets wheels` (the second probe: 28 of 32 slow ticks in
+  and `puppets wheels`, `drive presence` inside `drive` (the second probe: 28 of 32 slow ticks in
   `npc share` with no admission, pair-crowd-crossings 2026-12-23). A
   section's time is summed per tick, its max a tick's. A test game
   (`test = on`) logs each tick of 10 ms or more (`kSlowTickUs`, 50 ms
