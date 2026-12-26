@@ -182,6 +182,8 @@ public class TandemNpcProxy {
   public let seatNoCarAt: Float;
   public let seatLate: Bool;
   public let seatSatAt: Float;
+  public let seatToldAt: Float;
+  public let seatTold: Int32;
   // Out of a seat: our controller goes back on at this time.
   public let reattachAt: Float;
   // What it was spawned from (to bring it back, see Rebody).
@@ -3571,7 +3573,7 @@ public class TandemNpcs {
         }
         let info = mounting.GetMountingInfoSingleWithObjects(body);
         let ours = IsDefined(proxy) ? s"proxy \(proxy.npc) seat of \(proxy.seatOwner) waits \(proxy.seatWaits) changed \(proxy.seatChanged) here \(this.m_now - proxy.seenAt) s ready \(proxy.ready)" : s"no proxy, npc \(this.NpcOf(id)), managed \(GameInstance.GetDynamicEntitySystem().IsManaged(id))";
-        TandemNative.Log(s"npc roof: \(EntityID.ToDebugString(id)) \(TandemNames.Of(body.GetRecordID())) at \(at.X) \(at.Y) \(at.Z), \(car): \(ours); away \(TandemVisibility.IsAway(body)) mounted \(mounting.IsMountedToAnything(id)) (parent \(EntityID.ToDebugString(info.parentId)) slot \(NameToString(info.slotId.id))) spot \(spots.IsActorInWorkspot(body)) parts \(parts) attached \(body.IsAttached()) look \(NameToString(body.GetCurrentAppearanceName()))");
+        TandemNative.Log(s"npc roof: \(EntityID.ToDebugString(id)) \(TandemNames.Of(body.GetRecordID())) at \(at.X) \(at.Y) \(at.Z), \(car): \(ours); away \(TandemVisibility.IsAway(body)) mounted \(mounting.IsMountedToAnything(id)) (parent \(EntityID.ToDebugString(info.parentId)) slot \(NameToString(info.slotId.id))) spot \(spots.IsActorInWorkspot(body)) \(TandemNpcs.Heights(body, TandemTraffic.Body(this.m_game, IsDefined(proxy) ? proxy.seatedIn : id))) parts \(parts) attached \(body.IsAttached()) look \(NameToString(body.GetCurrentAppearanceName()))");
       }
     }
   }
@@ -4455,6 +4457,7 @@ public class TandemNpcs {
     }
     this.CheckSeated(proxy, now);
     this.ShowSitting(proxy, now);
+    this.TellAgain(proxy, now);
     if TandemNpcRules.SeatIdle(proxy.seatChanged, proxy.seatRetryAt, now) {
       return;
     }
@@ -4696,6 +4699,42 @@ public class TandemNpcs {
   // Seated: seen once it sits. The stance is told at its seat, and again
   // once its rig has loaded (npcs::kRigLoad: seated 1 s after its body came,
   // it stood in its seat until then); the pose has 0.3 s to take.
+  // (diagnosis) Told to sit again, its seat's animations with it, 0.7 s after it
+  // was seen and each second for eight, its height over its car said before.
+  private func TellAgain(proxy: ref<TandemNpcProxy>, now: Float) -> Void {
+    if proxy.seatWaits || proxy.seatChanged || !EntityID.IsDefined(proxy.seatedIn) || proxy.seatTold >= 8 || now - proxy.seatToldAt < 1.0 || !TandemNpcRules.ControllerDue(proxy.seenAt, now) {
+      return;
+    }
+    let body = this.ProxyBody(proxy.id) as ScriptedPuppet;
+    if !IsDefined(body) || now - proxy.seatSatAt < 1.0 {
+      return;
+    }
+    proxy.seatToldAt = now;
+    proxy.seatTold += 1;
+    TandemNative.Log(s"npc told: proxy \(proxy.npc) time \(proxy.seatTold), \(now - proxy.seatSatAt) s after its seat, body here \(now - proxy.seenAt) s: \(TandemNpcs.Heights(body, TandemTraffic.Body(this.m_game, proxy.seatedIn)))");
+    this.m_anims.Sit(proxy.npc, body, now);
+    VehicleComponent.SetAnimsetOverrideForPassenger(body, proxy.seatedIn, proxy.seatedSlot, 1.0);
+  }
+
+  // (diagnosis) Its hips and the mark over its head, over its car's middle.
+  public static func Heights(body: ref<ScriptedPuppet>, car: ref<VehicleObject>) -> String {
+    let slots = body.GetSlotComponent();
+    if !IsDefined(slots) || !IsDefined(car) {
+      return "heights unknown";
+    }
+    let base = car.GetWorldPosition();
+    let own = body.GetWorldPosition();
+    let line = s"root \(own.Z - base.Z)";
+    for name in [n"Hips", n"Head", n"roleMappin", n"Chest", n"UI_Slot"] {
+      let at: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
+      if slots.GetSlotTransform(name, at) {
+        let place = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(at));
+        line += s" \(NameToString(name)) \(place.Z - base.Z)";
+      }
+    }
+    return line;
+  }
+
   private func ShowSitting(proxy: ref<TandemNpcProxy>, now: Float) -> Void {
     if !proxy.seatWaits || proxy.seatChanged || !EntityID.IsDefined(proxy.seatedIn) || !TandemNpcRules.ControllerDue(proxy.seenAt, now) {
       return;
@@ -4800,6 +4839,7 @@ public class TandemNpcs {
       this.m_anims.Sit(proxy.npc, npc, now);
     }
     proxy.seatSatAt = TandemNpcRules.ControllerDue(proxy.seenAt, now) ? now : 0.0;
+    proxy.seatTold = 0;
   }
 
   // Its seat is said and not taken, and it can sit: neither dead nor knocked out.
