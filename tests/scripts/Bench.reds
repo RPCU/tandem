@@ -18,6 +18,7 @@ public native class TandemBench extends IScriptable {
   public static native func ReliableLag(ms: Float) -> Void
   public static native func NetBetweenNatives(every: Int32) -> Void
   public static native func NetAfterLists(on: Bool) -> Void
+  public static native func Env(key: String) -> String
   public static native func Seconds() -> Double
   public static native func Partner(name: String, hosts: Bool) -> Uint32
   public static native func PartnerLeaves(number: Uint32, goodbye: Bool) -> Void
@@ -28,6 +29,10 @@ public native class TandemBench extends IScriptable {
   public static native func PartnerCarLamps(number: Uint32, id: Uint32, lamps: Int32) -> Void
   public static native func PartnerCarGone(number: Uint32, id: Uint32, reason: Int32) -> Void
   public static native func PartnerNpc(number: Uint32, record: TweakDBID, position: Vector4, yaw: Float) -> Uint32
+  // (tests/scripts/Street.reds.)
+  public static native func PartnerStreet(number: Uint32, path: String) -> Float
+  public static native func StreetPlace(number: Uint32) -> Vector4
+  public static native func StreetRefused(number: Uint32) -> Int32
   public static native func PartnerNpcGone(number: Uint32, id: Uint32, reason: Int32) -> Void
   public static native func PartnerCars(number: Uint32, own: Bool) -> array<Uint32>
   public static native func PartnerNpcs(number: Uint32) -> array<Uint32>

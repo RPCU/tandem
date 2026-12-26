@@ -23,6 +23,7 @@
 #include <cstring>
 #include <ctime>
 #include <format>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -310,6 +311,13 @@ namespace {
 void Line(const char *level, const char *message) {
   static const bool s_shown = std::getenv("VM_LOG") != nullptr;
   bench::Logged().push_back(std::string(level) + message);
+  // Our game's log as a file, for the tools that read a real one.
+  static std::ofstream s_file = [] {
+    const char *folder = std::getenv("TANDEM_BENCH_LOGS");
+    return folder ? std::ofstream(std::string(folder) + "/partner.log") : std::ofstream();
+  }();
+  if (s_file.is_open())
+    s_file << bench::LogStamp() << message << '\n' << std::flush;
   if (s_shown)
     std::fprintf(stderr, "    [plugin] %s%s\n", level, message);
 }
@@ -323,6 +331,11 @@ namespace bench {
 std::map<std::string, std::uint32_t> &EngineCalls() {
   static std::map<std::string, std::uint32_t> calls;
   return calls;
+}
+std::string LogStamp() {
+  const auto ms = NowNs() / 1'000'000;
+  return std::format("[2077-01-01 {:02}:{:02}:{:02}.{:03}] [info    ] [     1] [tandem] ",
+                     ms / 3'600'000 % 24, ms / 60'000 % 60, ms / 1000 % 60, ms % 1000);
 }
 std::vector<std::string> &Logged() {
   static std::vector<std::string> lines;

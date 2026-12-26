@@ -172,14 +172,14 @@ def loading(log):
     return ("ok" if times else "--"), f"{times} loading screen(s), the longest {worst[0]:.0f} s"
 
 
-def riders(runs, shows):
-    """Of those `runs` says sit in its cars, who sat late on `shows`."""
+def waits(runs, shows):
+    """Those `runs` says sit in its cars with a body on `shows`: each one's
+    seconds from that body to its seat (or its end) and whether it sat, by
+    length; how many never sat."""
     told, here, sat, gone = {}, {}, {}, {}
     for now, said in runs.lines:
         if match := re.match(r"npcs: (\d+) sits in \S+ of shared vehicle (\d+)", said):
             told.setdefault(match[1], now)
-    if not told:
-        return "--", "nobody said to sit in a car of theirs"
     for now, said in shows.lines:
         if match := re.match(r"levels: proxy (\d+) ", said):
             here.setdefault(match[1], now)
@@ -187,20 +187,24 @@ def riders(runs, shows):
             sat.setdefault(match[1], now)
         elif match := re.match(r"npcs: proxy (\d+)\b.*(?:gone|leaves its seat|no longer shared|removed|died)", said):
             gone.setdefault(match[1], now)
-    waits = []
+    out = []
     for npc, at in told.items():
         if npc in here:
-            start = max(at, here[npc])
             end = sat.get(npc, gone.get(npc, shows.end))
-            waits.append((max(0.0, end - start), npc in sat))
-    late = [wait for wait, _ in waits if wait > RIDER]
-    never = sum(not done for _, done in waits)
-    waits.sort()
-    middle = waits[len(waits) // 2][0] if waits else 0.0
-    what = f"{len(late)} of {len(waits)} with a body here over {RIDER:.0f} s without their seat ({never} never had it), {middle:.1f} s in the middle, {waits[-1][0] if waits else 0:.0f} s at worst"
-    if len(late) >= RIDERS_LEAST and len(late) >= RIDERS_SHARE * len(waits):
+            out.append((max(0.0, end - max(at, here[npc])), npc in sat))
+    return sorted(out), sum(not done for _, done in out)
+
+
+def riders(runs, shows):
+    """Who sat late on `shows`."""
+    those, never = waits(runs, shows)
+    if not those:
+        return "--", "nobody with a body here said to sit in a car of theirs"
+    late = [wait for wait, _ in those if wait > RIDER]
+    what = f"{len(late)} of {len(those)} with a body here over {RIDER:.0f} s without their seat ({never} never had it), {those[len(those) // 2][0]:.1f} s in the middle, {those[-1][0]:.0f} s at worst"
+    if len(late) >= RIDERS_LEAST and len(late) >= RIDERS_SHARE * len(those):
         return "FAIL", what
-    return ("ok" if len(waits) >= RIDERS_LEAST else "--"), what
+    return ("ok" if len(those) >= RIDERS_LEAST else "--"), what
 
 
 def lists(log):
@@ -232,11 +236,11 @@ def lists(log):
     return out
 
 
-def empties(all_lists):
+def empties(all_lists, near=NEAR):
     seen = empty = 0
     for _, here, cars in all_lists:
         for one in cars.values():
-            if one["body"] and not one["wreck"] and one["v"] >= MOVING and math.dist(one["at"], here) <= NEAR:
+            if one["body"] and not one["wreck"] and one["v"] >= MOVING and math.dist(one["at"], here) <= near:
                 seen += 1
                 empty += one["seats"] == "0"
     return seen, empty
