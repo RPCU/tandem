@@ -784,7 +784,7 @@ TEST_CASE("a car and its riders are given only to a player that was told of them
     Place(*s->host, 0); // the guest has said no place yet: no link
     const auto car = WithRiders(s->h, {30.f, 0.f, 0.f});
     s->For(100ms);
-    REQUIRE(s->a->Linked().empty());
+    REQUIRE(s->host->Linked().empty()); // (the guest supposes one until it is told)
     REQUIRE(s->ga.proxies.empty());
     // Traffic.reds HandsLost: its body is gone here, a partner's V near it.
     s->h.fail = bodyLeft;
