@@ -49,11 +49,29 @@ public class VmPauseHandler extends inkISystemRequestsHandler {
   }
 }
 
+public class VmPauseHud extends TandemPartyHud {
+  public func PausedBy(text: String) -> Bool {
+    TandemVmSetStr("pausedNote", text);
+    return StrLen(text) > 0;
+  }
+}
+
+public class VmPausePresence extends TandemPresenceSync {
+  public func Hud() -> ref<TandemPartyHud> {
+    return new VmPauseHud();
+  }
+}
+
 public class VmPauseSystem extends TandemSystem {
+  public let vmPresence: ref<TandemPresenceSync>;
   public let vmPause: ref<TandemPause>;
   public let vmLeft: Int32;
 
   public func EndForCredits() -> Void {}
+
+  public func Presence() -> ref<TandemPresenceSync> {
+    return this.vmPresence;
+  }
 
   public func CoopLeaveSaying(notice: String) -> Void {
     this.vmLeft += 1;
@@ -159,6 +177,33 @@ public class TandemVmTestShardPause {
     TandemVmSetInt("partnerPaused", 0);
     TandemVmSetInt("pausedChanges", 2);
     TandemVmAssert(!TandemVmTestShardPause.Frame(handler), "they are back: our world runs");
+  }
+
+  // Who paused is said by the note, while it lasts; the notification queue
+  // waits for the world, so its notice came up once they were back. It is left
+  // for a HUD that cannot draw the note.
+  public static func TestWhoPausedIsSaidOnce() -> Void {
+    let handler = TandemVmTestShardPause.Begin(1);
+    TandemVmSetStr("notice", "");
+    TandemVmSetInt("partnerPaused", 5);
+    TandemVmSetInt("pausedChanges", 1);
+    TandemVmTestShardPause.Frame(handler);
+    TandemVmEqualStr(TandemVmGetStr("notice"), "Pause-By: Rook paused the game", "no HUD: the notice");
+
+    handler = TandemVmTestShardPause.Begin(1);
+    let system = TandemVmGet("system:TandemSystem") as VmPauseSystem;
+    system.vmPresence = new VmPausePresence();
+    TandemVmSetStr("notice", "");
+    TandemVmSetInt("partnerPaused", 5);
+    TandemVmSetInt("pausedChanges", 1);
+    TandemVmTestShardPause.Frame(handler);
+    TandemVmEqualStr(TandemVmGetStr("pausedNote"), "Rook paused the game", "the note");
+    TandemVmEqualStr(TandemVmGetStr("notice"), "", "and no notice after it");
+    TandemVmSetInt("partnerPaused", 0);
+    TandemVmSetInt("pausedChanges", 2);
+    TandemVmTestShardPause.Frame(handler);
+    TandemVmEqualStr(TandemVmGetStr("pausedNote"), "", "gone with the pause");
+    TandemVmEqualStr(TandemVmGetStr("notice"), "", "nothing said once they are back");
   }
 
   // Our pause menu's Exit while a partner is in theirs: its close leaves our

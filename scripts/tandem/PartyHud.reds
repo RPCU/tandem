@@ -594,16 +594,17 @@ public class TandemPartyHud {
 
   // The world held paused by another player's pause menu: who, centred near
   // the top of the screen until it runs again ("": nobody). Called every
-  // frame (TandemPause.Frame); the widget changes only with the text.
-  public func PausedBy(text: String) -> Void {
+  // frame (TandemPause.Frame); the widget changes only with the text. True:
+  // the note is on screen.
+  public func PausedBy(text: String) -> Bool {
     if Equals(text, this.m_pauseText) {
-      return;
+      return IsDefined(this.m_pauseNote) && StrLen(text) > 0;
     }
     this.m_pauseText = text;
     if !IsDefined(this.m_pauseNote) {
       let window = this.Window();
       if !IsDefined(window) || StrLen(text) == 0 {
-        return;
+        return false;
       }
       let note = TandemPartyHud.Text(n"tandem_paused_by", 44, n"Medium", n"MainColors.Blue", 0u);
       note.SetAnchor(inkEAnchor.TopCenter);
@@ -618,6 +619,7 @@ public class TandemPartyHud {
     this.m_pauseNote.SetText(text);
     this.m_pauseNote.SetVisible(StrLen(text) > 0);
     TandemNative.Log(StrLen(text) > 0 ? s"hud: paused note shown [\(text)]" : "hud: paused note gone");
+    return StrLen(text) > 0;
   }
 
   // A text in the HUD's font: in a colour of the game's style (`style`), or
