@@ -423,7 +423,7 @@ within 20 s of every ride, five rides in five, at one of two places.
   Told to sit again each second, mounted a second time or animated out of
   view (`ToggleForcedVisibilityInAnimSystemEvent`): no change. Put in the
   seat's workspot once mounted (`WorkspotGameSystem.MountToVehicle(car, npc,
-  0, 0, n"OccupantSlots", slot)`), 3 of 3 in view sat (0.07 to 0.09 m, a woman
+0, 0, n"OccupantSlots", slot)`), 3 of 3 in view sat (0.07 to 0.09 m, a woman
   too), of the others 0 of 3 in the same run; no crash in 47. A body no camera
   has seen is not animated, and its hips read upright. [2.5-verified], few in
   view

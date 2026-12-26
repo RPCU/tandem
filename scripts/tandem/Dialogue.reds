@@ -68,6 +68,7 @@ public class TandemDialogue {
   // share run when it came; shown, its seconds and when it runs out here.
   private let m_pendingTimed: Float;
   private let m_pendingProgress: Float;
+  private let m_pendingAt: Float;
   private let m_timedSeconds: Float;
   private let m_timedEndsAt: Float;
   private let m_shown: Bool;
@@ -383,6 +384,7 @@ public class TandemDialogue {
     }
     if event.player == this.m_story.HostPlayer() && event.state == 2 {
       TandemNative.Log(s"choice: the host picked \(event.index)");
+      this.m_pendingCount = 0;
       this.CloseHub();
       return;
     }
@@ -447,6 +449,7 @@ public class TandemDialogue {
   // widgets (a hub redrawn spawns new option widgets, without ours).
   public func Tick(now: Float) -> Void {
     this.m_now = now;
+    this.FollowHub();
     this.ApplyHold();
     if ArraySize(this.m_markPlayers) > 0 || StrLen(this.m_marksKey) > 0 {
       this.DrawMarks();
@@ -855,6 +858,7 @@ public class TandemDialogue {
     this.m_pendingTitle = event.name;
     this.m_pendingTimed = event.duration;
     this.m_pendingProgress = event.x;
+    this.m_pendingAt = this.m_now;
     ArrayClear(this.m_pendingTexts);
     ArrayClear(this.m_pendingTypes);
     if event.index == 0 {
@@ -878,14 +882,59 @@ public class TandemDialogue {
     return 7700000 + (hub % 100000);
   }
 
+  // A call's hub (the game's phone lock, or a hub while we present the
+  // host's call) is everyone's on the call; the rest, within earshot.
+  private func HubOfACall() -> Bool {
+    return (this.m_pendingFlags & 1) != 0 || this.m_story.InHostCall() || TandemStory.SpectateWatching();
+  }
+
+  // The host's open hub is ours to see where our V stands now: within 25 m of
+  // the host (30 to leave; its body gone for a moment changes nothing), and
+  // no private scene of its.
+  private func HubHere() -> Bool {
+    if this.HubOfACall() {
+      return true;
+    }
+    if this.m_story.HostBusy() {
+      return false;
+    }
+    let distance = this.m_story.DistanceToHost();
+    if distance < 0.0 {
+      return this.m_shown;
+    }
+    return distance <= (this.m_shown ? 30.0 : 25.0);
+  }
+
+  // What the host's open hub waits for as our V moves (ten times a second):
+  // 1 shown, we came to it (the host waits at a choice for whoever is on the
+  // way, or our join found it open); 2 closed, we walked off; 0 nothing.
+  // Until 2026-12-26 it was asked once, as the hub opened.
+  public func HubStep() -> Int32 {
+    if !this.m_story.IsGuest() || this.m_pendingCount == 0 || ArraySize(this.m_pendingTexts) != this.m_pendingCount {
+      return 0;
+    }
+    let here = this.HubHere();
+    if Equals(here, this.m_shown) {
+      return 0;
+    }
+    return here ? 1 : 2;
+  }
+
+  private func FollowHub() -> Void {
+    let step = this.HubStep();
+    if step == 1 {
+      this.PresentHub();
+    } else if step == 2 {
+      TandemNative.Log("choice: we left the host's choice");
+      this.CloseHub();
+    }
+  }
+
   // script logic: builds the game's hub data from the host's (option types
   // bit by bit) and writes it where the game reads it; no rule of its own.
   private func PresentHub() -> Void {
-    // A call's hub (the game's phone lock, or a hub while we present the
-    // host's call) is everyone's on the call; the rest, within earshot.
-    let phoneLock = (this.m_pendingFlags & 1) != 0 || this.m_story.InHostCall() || TandemStory.SpectateWatching();
-    let distance = this.m_story.DistanceToHost();
-    if !phoneLock && (distance < 0.0 || distance > 25.0 || this.m_story.HostBusy()) {
+    let phoneLock = this.HubOfACall();
+    if !this.HubHere() {
       TandemNative.Log(s"choice: hub not shown (\(this.m_story.HostBusy() ? "the host's private scene" : "too far from the host"))");
       // The host's hub before this one, still held, is not the host's any
       // more: its options stayed up until the host picked or closed.
@@ -918,7 +967,7 @@ public class TandemDialogue {
     // The host's timer, run here from the share it had run (the game's own
     // timer bar, drawn on the tick once the hub is: TandemTimer).
     this.m_timedSeconds = this.m_pendingTimed > 0.0 && this.m_pendingProgress < 1.0 ? this.m_pendingTimed : 0.0;
-    this.m_timedEndsAt = this.m_now + (1.0 - this.m_pendingProgress) * this.m_timedSeconds;
+    this.m_timedEndsAt = this.m_pendingAt + (1.0 - this.m_pendingProgress) * this.m_timedSeconds;
     // The board is the game's own while one of its hubs is active (our V's
     // own conversation, a vendor's talk): ours written over it took the
     // game's options off and made ours the active one, for a frame at least.
@@ -1147,6 +1196,7 @@ public class TandemDialogue {
 
   // Leaving: no hub or line of the host's stays on screen.
   public func Close() -> Void {
+    this.m_pendingCount = 0;
     this.CloseCallHub();
     this.CloseHub();
     this.Unhold();
