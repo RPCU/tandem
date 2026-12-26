@@ -11,17 +11,21 @@ allow_fallback "hit shown by twitch"
 scan=0.03
 scans=0 # begun with the other V near or aboard
 metres() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, p, " "); split(b, q, " "); printf "%.2f", sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) }'; }
-# way NAME PLAYER LEAST MOST: how far that player's car goes in about a
-# second, on both games: between LEAST and MOST metres.
+# way NAME PLAYER LEAST MOST: how far that player's car goes in a second, on
+# both games: between LEAST and MOST metres (over the time that went by
+# between the queries: some two seconds, taken for one until 2026-12-26).
 way() {
-  local name=$1 who=$2 least=$3 most=$4 from1='' to1='' from2='' to2='' here there
+  local name=$1 who=$2 least=$3 most=$4 from1='' to1='' from2='' to2='' here there t0 t1
+  t0=${EPOCHREALTIME/,/.}
   query from1 car player "$who"
   pquery from2 car player "$who"
   pause 1 # settle: the second the way is measured over (time-based)
+  t1=${EPOCHREALTIME/,/.}
   query to1 car player "$who"
   pquery to2 car player "$who"
-  here=$(metres "$from1" "$to1") there=$(metres "$from2" "$to2")
-  note "$name: player $who's car went $here m on our game, $there m on the partner's (between $least and $most)"
+  here=$(metres "$from1" "$to1" | awk -v a="$t0" -v b="$t1" '{ printf "%.2f", $1 / (b - a) }')
+  there=$(metres "$from2" "$to2" | awk -v a="$t0" -v b="$t1" '{ printf "%.2f", $1 / (b - a) }')
+  note "$name: player $who's car went $here m a second on our game, $there on the partner's (between $least and $most)"
   way1=$here
   awk -v h="$here" -v t="$there" -v l="$least" -v m="$most" 'BEGIN { exit !(h >= l && t >= l && h <= m && t <= m) }' ||
     case $name in
@@ -81,6 +85,12 @@ driving() {
   done
   fail "not staged: the car did not get up to its speed: $(grep -E 'FAIL|ok:' "$1" | tail -1)"
 }
+# ride_file NAME DIR TO: a game's ride record, here.
+ride_file() {
+  [ -n "$1" ] || fail "no ride record named in the log"
+  # shellcheck disable=SC2154 # (tools/scenario.sh)
+  remote "cat '$2/red4ext/plugins/tandem/recordings/$1'" >"$3" || fail "no $1 to read"
+}
 # scanned WHO SPEED: our car, driven by us at SPEED with the partner's V in
 # it, and WHO (ours or partner) scans for 5 s.
 scanned() {
@@ -113,7 +123,7 @@ scanned() {
   way "before the scan (asked $speed m/s)" 1 "$least" 100
   v=$way1
   slow=$(awk -v v="$v" 'BEGIN { s = v * 0.15; printf "%.2f", s < 1 ? 1 : s }')
-  note "the car at $v m/s when the scan begins: in the bubble 0 to $slow m"
+  note "the car at $v m/s when the scan begins: in the bubble 0 to $slow m, then its speed again"
   mark
   pmark
   $say time scan "$scan" 5
@@ -123,10 +133,22 @@ scanned() {
   way "$who scans at $v m/s" 1 0 "$slow"
   shotpair "pair-scan-bubble-$who-$speed"
   $slows 'time: our V back to its own speed after [0-9]' 8
-  pause 1 # settle: the car at its speed again on both games
-  # (Out of the crawl by far: how fast again is AutoDrive's and the street's
-  # matter, 12 to 24 m after 47 to 53, 2026-12-26. Alike on both: car_apart.)
-  way "after the scan at $v m/s" 1 "$(awk -v s="$slow" 'BEGIN { print s * 1.2 < 5 ? 5 : s * 1.2 }')" "$(awk -v v="$v" 'BEGIN { print v * 4 }')"
+  # By the two games' own records, frame by frame (tools/ride-scan.py): the
+  # car comes out at the speed it went in its slowed world, and its copy goes
+  # on with it (6.75 m behind until 2026-12-26). The metres between two
+  # queries said neither: they are two seconds apart, and the drive's road
+  # turns back on itself there.
+  expect 'ride record: [0-9]+ rows to ' 25
+  expect_partner 'ride record: [0-9]+ rows to ' 5
+  ride_file "$(since | grep -oE 'ride-[0-9]+\.csv' | tail -1)" "$dir" "$out/ride-ours.csv"
+  ride_file "$(psince | grep -oE 'ride-[0-9]+\.csv' | tail -1)" "$pdir" "$out/ride-partner.csv"
+  local judged code=0
+  judged=$(python3 tools/ride-scan.py "$out/ride-ours.csv" --keeps 0.8) || code=$?
+  [ "$code" != 2 ] || fail "not staged: after the scan: $judged"
+  [ "$code" = 0 ] || fail "after the scan: $judged"
+  note "after the scan: $judged"
+  judged=$(python3 tools/ride-scan.py "$out/ride-partner.csv" --off 1.5) || fail "after the scan, the partner's: $judged"
+  note "after the scan, the partner's: $judged"
   car_apart "after-$who-$speed" 8 1
   wait "$driver" || note "our drive: $(tail -1 "$out/pilot-$who-$speed.log")"
   # (One drive a scenario: a car called while it is out stays where it
