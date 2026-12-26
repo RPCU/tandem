@@ -701,6 +701,8 @@ in either: `TandemText.Said`, above.
 | `Comms-PinPlaced` | The map pin {1} placed | Le repère placé par {1} | Comms.reds |
 | `Comms-PlaceTracked` | The place {1} tracks | Le lieu que suit {1} | Comms.reds |
 | `Comms-WaypointSet` | {1} set a waypoint | {1} a placé un point de passage | Comms.reds |
+| `Follow-Waypoint` | Follow {1}'s waypoint | Suivre le point de passage de {1} | Follow.reds |
+| `Follow-Failed` | No route to {1}'s waypoint could be set: track it on your map | Itinéraire vers le point de passage de {1} impossible : suivez-le depuis votre carte | Follow.reds |
 | `Comms-ObjectiveOf` | {1}'s objective | Objectif de {1} | Comms.reds |
 | `Comms-ObjectiveTracked` | The objective {1} tracks | L'objectif que suit {1} | Comms.reds |
 | `Comms-Decline` | Decline | Refuser | Comms.reds |

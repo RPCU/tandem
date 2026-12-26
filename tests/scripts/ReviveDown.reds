@@ -49,6 +49,9 @@ public abstract class VmStubsReviveDown {
     if Equals(feature, "pose stream") {
       return TandemVmGetInt("streamOff") == 0;
     }
+    if Equals(feature, "activity marks") {
+      return TandemVmGetInt("marksOff") == 0;
+    }
     if Equals(feature, "slide guard") {
       return false;
     }

@@ -1017,6 +1017,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Comms-PinPlaced", "The map pin {1} placed");
     this.Text("Tandem-Comms-PlaceTracked", "The place {1} tracks");
     this.Text("Tandem-Comms-WaypointSet", "{1} set a waypoint");
+    this.Text("Tandem-Follow-Waypoint", "Follow {1}'s waypoint");
+    this.Text("Tandem-Follow-Failed", "No route to {1}'s waypoint could be set: track it on your map");
     this.Text("Tandem-Comms-ObjectiveOf", "{1}'s objective");
     this.Text("Tandem-Comms-ObjectiveTracked", "The objective {1} tracks");
     this.Text("Tandem-Comms-Decline", "Decline");
@@ -1887,6 +1889,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Comms-PinPlaced", "Le repère placé par {1}");
     this.Text("Tandem-Comms-PlaceTracked", "Le lieu que suit {1}");
     this.Text("Tandem-Comms-WaypointSet", "{1} a placé un point de passage");
+    this.Text("Tandem-Follow-Waypoint", "Suivre le point de passage de {1}");
+    this.Text("Tandem-Follow-Failed", "Itinéraire vers le point de passage de {1} impossible : suivez-le depuis votre carte");
     this.Text("Tandem-Comms-ObjectiveOf", "Objectif de {1}");
     this.Text("Tandem-Comms-ObjectiveTracked", "L'objectif que suit {1}");
     this.Text("Tandem-Comms-Decline", "Refuser");

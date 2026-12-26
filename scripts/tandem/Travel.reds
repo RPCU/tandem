@@ -225,9 +225,10 @@ public class TandemTravel {
   }
 
   // The phone key is not a story offer's to take now (TandemOfferKey): our
-  // regroup offer is on it, or a call rings.
+  // regroup offer is on it, a call rings, or a passenger's waypoint is offered.
   public func KeyTaken() -> Bool {
-    return IsDefined(this.m_offer) || this.CallRinging();
+    let comms = TandemComms.Of(this.m_game);
+    return IsDefined(this.m_offer) || this.CallRinging() || IsDefined(comms) && comms.FollowOffered();
   }
 
   public static func Of(game: GameInstance) -> ref<TandemTravel> {

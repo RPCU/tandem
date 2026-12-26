@@ -87,6 +87,8 @@ public class TandemComms {
   // (test, comms sound NAME) another sound from a mark's entity.
   private let m_soundFrom: CName;
   private let m_lastWaypointPoll: Float;
+  // (test, comms waypoint METRES) a map pin of ours said there (W 0: none).
+  private let m_testWaypoint: Vector4;
   // A partner's link request on screen (0: none), since when, the phone key.
   private let m_offerFrom: Uint32;
   private let m_offerAt: Float;
@@ -100,6 +102,8 @@ public class TandemComms {
   private let m_hangUp: Bool;
   // The ping key's hint, once (Tips.reds).
   private let m_tip: ref<TandemPingTip>;
+  // A passenger's waypoint offered to our V at the wheel (Follow.reds).
+  private let m_follow: ref<TandemFollow>;
   // Our team target (none: no hash), and when we last looked at it.
   public let m_ownTarget: EntityID;
   private let m_ownTargetSeen: Float;
@@ -336,6 +340,8 @@ public class TandemComms {
     this.m_holocall.Start(game);
     this.m_tip = new TandemPingTip();
     this.m_tip.Start(game);
+    this.m_follow = new TandemFollow();
+    this.m_follow.Start(game);
     let player = GetPlayer(game);
     if IsDefined(player) && !this.m_listening {
       player.RegisterInputListener(this, n"TagButton");
@@ -352,6 +358,9 @@ public class TandemComms {
     this.m_listening = false;
     if IsDefined(this.m_tip) {
       this.m_tip.Stop();
+    }
+    if IsDefined(this.m_follow) {
+      this.m_follow.Stop();
     }
     this.HideOffer();
     if IsDefined(this.m_holocall) {
@@ -408,6 +417,40 @@ public class TandemComms {
     if IsDefined(this.m_tip) && IsDefined(this.m_system) {
       this.m_tip.Tick(now, this.m_system.PuppetPlayers(), this.m_offerFrom != 0u || TandemComms.HolocallUp(this.m_game));
     }
+    this.DriveFollow(now);
+  }
+
+  private func DriveFollow(now: Float) -> Void {
+    if IsDefined(this.m_follow) && IsDefined(this.m_system) {
+      let travel = TandemTravel.Of(this.m_game);
+      let keyBusy = this.m_offerFrom != 0u || this.CallUp() || TandemComms.HolocallUp(this.m_game) || IsDefined(travel) && travel.ShowingOffer();
+      this.m_follow.Tick(now, this.m_system, this.m_waypoints, keyBusy);
+    }
+  }
+
+  // Our route goes to the waypoint of `player` (however it came to).
+  private func Followed(player: Uint32) -> Bool {
+    for waypoint in this.m_waypoints {
+      if waypoint.player == player && TandemFollow.IsTracked(this.m_game, waypoint.mappin) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // A waypoint our route went to, moved: the route with it. Not from a pin on
+  // to the objective shown in its place, nor back.
+  private func FollowMoved(waypoint: ref<TandemCommsWaypoint>, hadKind: Int32) -> Void {
+    if NotEquals(waypoint.kind == 3, hadKind == 3) {
+      return;
+    }
+    let took = TandemFollow.Track(this.m_game, waypoint.mappin);
+    TandemNative.Log(s"follow: \(this.NameOf(waypoint.player))'s waypoint moved, the route \(took ? "with it" : "not (the game would not track it)")");
+  }
+
+  // A waypoint's offer has the phone key (Travel.reds, KeyTaken).
+  public func FollowOffered() -> Bool {
+    return IsDefined(this.m_follow) && this.m_follow.Offering();
   }
 
   // The call's own button: our call taken back, or the link broken.
@@ -821,6 +864,10 @@ public class TandemComms {
 
   private func Unregister(id: NewMappinID) -> Void {
     if id.value != 0ul {
+      // Never left as the tracked one once it is gone.
+      if TandemFollow.IsTracked(this.m_game, id) {
+        GameInstance.GetMappinSystem(this.m_game).UntrackMappin();
+      }
       GameInstance.GetMappinSystem(this.m_game).UnregisterMappin(id);
     }
   }
@@ -1322,6 +1369,10 @@ public class TandemComms {
         at = Vector4(objective.X, objective.Y, objective.Z, 1.0);
       }
     }
+    if this.m_testWaypoint.W > 0.5 {
+      kind = 1;
+      at = this.m_testWaypoint;
+    }
     TandemCommsNative.SetWaypoint(kind, at);
     this.HideMirroredObjectives();
   }
@@ -1385,11 +1436,12 @@ public class TandemComms {
     this.m_waypoints = kept;
   }
 
-  private func WaypointOf(e: TandemCommsEvent) -> Void {
+  // The waypoint shown of `player`, taken off; its kind (0: none).
+  private func DropWaypoint(player: Uint32) -> Int32 {
     let kept: array<ref<TandemCommsWaypoint>>;
     let hadKind = 0;
     for waypoint in this.m_waypoints {
-      if waypoint.player == e.player {
+      if waypoint.player == player {
         this.Unregister(waypoint.mappin);
         hadKind = waypoint.kind;
       } else {
@@ -1397,6 +1449,12 @@ public class TandemComms {
       }
     }
     this.m_waypoints = kept;
+    return hadKind;
+  }
+
+  private func WaypointOf(e: TandemCommsEvent) -> Void {
+    let followed = this.Followed(e.player);
+    let hadKind = this.DropWaypoint(e.player);
     let name = this.NameOf(e.player);
     if e.type == 0 {
       TandemNative.Log(s"comms: waypoint of \(name) gone");
@@ -1422,6 +1480,9 @@ public class TandemComms {
     }
     waypoint.mappin = this.RegisterAt(waypoint.position, data);
     ArrayPush(this.m_waypoints, waypoint);
+    if followed {
+      this.FollowMoved(waypoint, hadKind);
+    }
     // Said for a waypoint placed by hand; an objective is there on its own
     // (each join, each step of a quest): shown without a word.
     if e.type != 3 && (hadKind == 0 || hadKind == 3) {
@@ -1657,6 +1718,15 @@ public class TandemComms {
       // (test) the sound a partner's mark makes from its entity ("": ours).
       this.m_soundFrom = StringToName(StrLen(command) > 12 ? StrAfterFirst(StrAfterFirst(command, " "), " ") : "");
       TandemNative.Log(s"comms: a partner's mark sounds from its entity as \(NameToString(NotEquals(this.m_soundFrom, n"") ? this.m_soundFrom : TandemComms.SoundFrom()))");
+    } else if StrBeginsWith(command, "comms waypoint ") {
+      // (test) `comms waypoint METRES|off`: a map pin said that far north of
+      // our V, as one placed on the map is.
+      let metres = StringToFloat(StrAfterFirst(command, "comms waypoint "), 0.0);
+      this.m_testWaypoint = metres > 0.0 ? GetPlayer(this.m_game).GetWorldPosition() + Vector4(0.0, metres, 0.0, 0.0) : Vector4(0.0, 0.0, 0.0, 0.0);
+      TandemNative.Log(s"comms: a test's waypoint \(metres > 0.0 ? s"\(metres) m north" : "off")");
+    } else if Equals(command, "comms follow") {
+      // (test) As the phone's key on a waypoint offered at the wheel.
+      this.m_follow.Take();
     } else if Equals(command, "comms ping") {
       this.PingLookAt();
     } else if Equals(command, "comms aim") || StrBeginsWith(command, "comms aim ") {
