@@ -40,7 +40,8 @@
   `HeldKey`), answers nothing and leaves the offer up for the rest of its 15 s
   (2026-12-26, not run in game). A V held by a workspot (a
   stool, a bench, a bed; not a vehicle's seat) waits to get up: the join
-  is answered, `Travel-GetUp` said, and it goes once V is up
+  is answered, `Travel-GetUp` said, and it goes once V is up, within two
+  minutes (`WaitedOut`; its player still in the session)
   (`TandemTravel.Seated`, `JoinWhenFree`; the arrival waits too, `in a
 workspot`). Teleported from the seat, V landed still in its workspot
   and could not walk (a test teleport off the barman's stool,

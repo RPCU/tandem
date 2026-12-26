@@ -1267,6 +1267,11 @@ public class TandemTravel {
       return false;
     }
     let offer = this.m_offer;
+    if TandemTravel.Gone(offer.player) {
+      TandemNative.Log(s"travel: offer \(offer.offer) not taken: \(this.NameOf(offer.player)) left the session");
+      this.Hide();
+      return false;
+    }
     // Held by a fight, a vehicle, the police: said why, and the offer stays
     // for the rest of its time (out of the car, the key joins). Answered no
     // here, their screen said that we stay where we are.
@@ -1480,9 +1485,31 @@ public class TandemTravel {
     waiting.yaw = yaw;
     waiting.point = point;
     waiting.marker = marker;
+    waiting.shownAt = this.m_now;
     this.m_waitingJoin = waiting;
     this.m_waitingAlong = along;
     TandemNative.SendRegroupAnswer(player, offer, true);
+  }
+
+  // A yes is not one for ever: its player left the session (V went where they
+  // had stood), or two minutes went by (V was taken across the city off a stool
+  // long after). Taken along by the story, the wait has no end.
+  private func WaitedOut(waiting: ref<TandemTravelOffer>) -> Bool {
+    if TandemTravel.Gone(waiting.player) {
+      TandemNative.Log(s"travel: the waiting join of \(this.NameOf(waiting.player)) dropped: they left the session");
+      return true;
+    }
+    if this.m_waitingAlong || this.m_now - waiting.shownAt <= TandemTravel.OfferKeptSeconds() {
+      return false;
+    }
+    TandemNative.Log(s"travel: the waiting join of \(this.NameOf(waiting.player)) dropped after \(RoundF(TandemTravel.OfferKeptSeconds())) s");
+    this.Notice("Travel-WaitedOut", 6.0, this.NameOf(waiting.player));
+    return true;
+  }
+
+  // Not in the session any more (a name is known as long as they are).
+  private static func Gone(player: Uint32) -> Bool {
+    return StrLen(TandemNative.PlayerName(player)) == 0;
   }
 
   private func JoinWhenFree() -> Void {
@@ -1493,6 +1520,10 @@ public class TandemTravel {
     if this.m_you == 0u {
       this.m_waitingJoin = null;
       TandemNative.Log(s"travel: the join of \(this.NameOf(waiting.player)) waiting for a screen dropped, out of the session");
+      return;
+    }
+    if this.WaitedOut(waiting) {
+      this.m_waitingJoin = null;
       return;
     }
     if TandemTravel.Seated(this.m_game, GetPlayer(this.m_game)) {
