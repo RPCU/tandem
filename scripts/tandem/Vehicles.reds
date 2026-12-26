@@ -27,6 +27,23 @@ public abstract class TandemVehicles {
     GameInstance.GetMountingFacility(game).Mount(request);
   }
 
+  // A mounted NPC in its seat's own workspot, as the engine seats its riders
+  // (each one of our own game's is in one) and as a V is put back in its seat
+  // (final.reds 552455: no slide, no entry). Mounted alone, told the stance
+  // and the seat's animations, it stood in its seat (research npcs.md
+  // §13.154). False: the car has none for it.
+  public static func SeatSpot(game: GameInstance, child: ref<GameObject>, car: ref<VehicleObject>, slot: CName) -> Bool {
+    return IsDefined(child) && IsDefined(car) && GameInstance.GetWorkspotSystem(game).MountToVehicle(car, child, 0.0, 0.0, n"OccupantSlots", slot);
+  }
+
+  // Out of it at once, before its mount is let go (OnForcedExit, 286285).
+  public static func LeaveSeatSpot(game: GameInstance, child: ref<GameObject>, parentID: EntityID) -> Void {
+    let car = GameInstance.FindEntityByID(game, parentID) as VehicleObject;
+    if IsDefined(child) && IsDefined(car) && GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(child) {
+      GameInstance.GetWorkspotSystem(game).UnmountFromVehicle(car, child, true);
+    }
+  }
+
   public static func Unseat(game: GameInstance, child: ref<GameObject>, parentID: EntityID, slot: CName) -> Void {
     if TandemVehicles.ForgetMount(child) == 1 {
       TandemNative.LogDebug(s"vehicles: \(EntityID.ToDebugString(child.GetEntityID())) let out of its seat with its mount's request still open: taken off");

@@ -455,9 +455,13 @@ entered`, and still seated when it can be; a street car's rider out of sight
   pair-riders-seated.
   With the guard off (degraded `slide guard`) or `npc seats hold`, a seated proxy
   waits out of sight and the car has nobody at the wheel (`npc-compare`:
-  "its proxy is held"). Seated, a proxy sits the game's way (the seat's
-  animset override its AI would set, the stance `Vehicle`), never its
-  owner's stance or workspot (engine facts §13.154: drivers stood upright
+  "its proxy is held"). Seated, a proxy sits the game's way: 0.3 s after its
+  mount, its rig loaded, it is put in the seat's own workspot (the car's
+  `OccupantSlots`, `TandemVehicles.SeatSpot`), as the engine has each of its
+  riders, and out of it before its mount is let go (`LeaveSeatSpot`). With
+  the mount, the seat's animset override and the stance `Vehicle` alone it
+  stood in its seat, but for a few men's records (engine facts §13.154). Never
+  its owner's stance or workspot (engine facts §13.154: drivers stood upright
   through their seat, or were put out of it). A seat is a mount request
   nothing answers: a seated proxy is looked at every 0.5 s, and one out of
   its seat of the body its car has here for a second (the mount undone or
