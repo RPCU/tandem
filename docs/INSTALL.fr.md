@@ -424,7 +424,9 @@ Quelques secondes plus tard votre V a ce qu'il a gagné, le jeu sauvegarde,
 et tandem dit « De retour dans votre monde. Votre V garde ce qu'il a gagné
 en coop : sauvegardé ». S'il dit plutôt « sauvegardez pour le garder pour
 de bon » (votre monde n'a pas pu être sauvegardé avant de rejoindre),
-sauvegardez vous-même. Le Quitter du menu pause (vers
+sauvegardez vous-même. Pour y retourner : menu pause → Coop → **Rejoindre
+une partie** ; si votre propre connexion a lâché, votre place est gardée 3
+minutes. Le Quitter du menu pause (vers
 le menu principal, ou fermer le jeu) sauvegarde d'abord votre V ; quand
 aucune sauvegarde n'est possible (en combat, dans une scène), il demande
 s'il faut quitter sans sauvegarder.
