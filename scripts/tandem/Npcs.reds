@@ -3533,7 +3533,47 @@ public class TandemNpcs {
         }
       }
     }
+    this.RoofReport();
     TandemNative.Log(s"npc riders: \(said) said to sit: \(sits) seen seated, \(away) out of sight, \(fights) fighting unseated, \(count) seen standing\(standing)");
+  }
+
+  // (test, diagnosis) every body within 1.8 m of a street car's copy, on the
+  // flat: whose, moved or mounted by what, out of sight or not, its drawn parts.
+  // script logic: a test's reading of the engine
+  private func RoofReport() -> Void {
+    let player = GetPlayer(this.m_game);
+    let traffic = TandemTraffic.Of(this.m_game);
+    if !IsDefined(player) || !IsDefined(traffic) {
+      return;
+    }
+    let here = player.GetWorldPosition();
+    let mounting = GameInstance.GetMountingFacility(this.m_game);
+    let spots = GameInstance.GetWorkspotSystem(this.m_game);
+    let all = GameInstance.GetEntityList(this.m_game);
+    for entity in all {
+      let body = entity as ScriptedPuppet;
+      let at = IsDefined(body) ? body.GetWorldPosition() : Vector4(0.0, 0.0, 0.0, 0.0);
+      let car = IsDefined(body) && !body.IsPlayer() && Vector4.Distance(at, here) < 70.0 ? traffic.CopyAt(at) : "";
+      if NotEquals(car, "") {
+        let id = body.GetEntityID();
+        let proxy: ref<TandemNpcProxy> = null;
+        for known in this.m_proxies {
+          if known.id == id {
+            proxy = known;
+          }
+        }
+        let parts = 0;
+        let components = body.GetComponents();
+        for component in components {
+          if IsDefined(component as IVisualComponent) {
+            parts += 1;
+          }
+        }
+        let info = mounting.GetMountingInfoSingleWithObjects(body);
+        let ours = IsDefined(proxy) ? s"proxy \(proxy.npc) seat of \(proxy.seatOwner) waits \(proxy.seatWaits) changed \(proxy.seatChanged) here \(this.m_now - proxy.seenAt) s ready \(proxy.ready)" : s"no proxy, npc \(this.NpcOf(id)), managed \(GameInstance.GetDynamicEntitySystem().IsManaged(id))";
+        TandemNative.Log(s"npc roof: \(EntityID.ToDebugString(id)) \(TandemNames.Of(body.GetRecordID())) at \(at.X) \(at.Y) \(at.Z), \(car): \(ours); away \(TandemVisibility.IsAway(body)) mounted \(mounting.IsMountedToAnything(id)) (parent \(EntityID.ToDebugString(info.parentId)) slot \(NameToString(info.slotId.id))) spot \(spots.IsActorInWorkspot(body)) parts \(parts) attached \(body.IsAttached()) look \(NameToString(body.GetCurrentAppearanceName()))");
+      }
+    }
   }
 
   // (test: `npc list`, tools/npc-compare.py) every NPC our game has within

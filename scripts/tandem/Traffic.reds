@@ -751,6 +751,20 @@ public class TandemTraffic {
     return IsDefined(car) && car.mine;
   }
 
+  // (test, diagnosis) the copy of another game's car a body stands in or over.
+  public func CopyAt(at: Vector4) -> String {
+    for car in this.m_cars {
+      let body = car.mine ? null : TandemTraffic.Body(this.m_game, car.body);
+      if IsDefined(body) {
+        let there = body.GetWorldPosition();
+        if Vector4.Distance2D(there, at) < 1.8 && AbsF(there.Z - at.Z) < 3.0 {
+          return s"over \(car.id) \(TandemNames.Of(car.record)) \(Vector4.Distance2D(there, at)) m off, \(at.Z - there.Z) m up, body \(EntityID.ToDebugString(car.body)) reused \(car.reclaimed) \(car.seated)";
+        }
+      }
+    }
+    return "";
+  }
+
   public func BodyOf(id: Uint32) -> EntityID {
     for car in this.m_cars {
       if car.id == id {
