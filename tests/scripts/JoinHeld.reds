@@ -8,6 +8,10 @@ public abstract class VmStubsJoinHeld {
     return Equals(reason, "InCombat") || Equals(reason, "InVehicle") || Equals(reason, "PreventionSystem") || Equals(reason, "PhoneCall_Restriction");
   }
 
+  public static func TandemNative_RemoteYaw(player: Uint32) -> Float {
+    return 0.0;
+  }
+
   public static func TandemNative_SendRegroupAnswer(player: Uint32, offer: Uint32, accepted: Bool) -> Void {
     TandemVmSetInt("answered", TandemVmGetInt("answered") + 1);
   }
