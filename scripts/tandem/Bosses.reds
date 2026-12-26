@@ -653,6 +653,14 @@ public class TandemBosses {
     if !keep || TandemBosses.BarShown() {
       return;
     }
+    // Held and hidden: vanilla's AddBoss returns at once for the boss it
+    // already shows, so asking again never brings it back (its fold ended
+    // after the bar was put up again: a partner fought Smasher and the
+    // Animals' boss with no bar, asked every 0.5 s, 2026-12-25).
+    if TandemBosses.BarHolds(npc) && TandemBosses.Reshow(npc) {
+      TandemNative.LogDebug(s"bosses: boss bar for \(body.own ? "our boss" : "proxy") \(body.npc) held but hidden by the game: unfolded again");
+      return;
+    }
     let notice = new BossCombatNotifier();
     notice.bossEntity = npc;
     notice.combatEnded = false;
@@ -1006,6 +1014,24 @@ public class TandemBosses {
       let bar = controller as BossHealthBarGameController;
       if IsDefined(bar) {
         return bar.TandemHolds(npc);
+      }
+    }
+    return false;
+  }
+
+  // The bar that holds this boss, hidden, put up again (KeepBar). False: no
+  // bar on our HUD.
+  public static func Reshow(npc: ref<NPCPuppet>) -> Bool {
+    let layer = GameInstance.GetInkSystem().GetLayer(n"inkHUDLayer");
+    if !IsDefined(layer) {
+      return false;
+    }
+    let controllers = layer.GetGameControllers();
+    for controller in controllers {
+      let bar = controller as BossHealthBarGameController;
+      if IsDefined(bar) {
+        bar.TandemReshow(npc);
+        return true;
       }
     }
     return false;
@@ -1370,4 +1396,12 @@ protected func Check(context: ScriptExecutionContext) -> AIbehaviorConditionOutc
 @addMethod(BossHealthBarGameController)
 public func TandemHolds(npc: ref<NPCPuppet>) -> Bool {
   return IsDefined(npc) && (this.m_boss == npc || ArrayContains(this.m_bossPuppets, npc));
+}
+
+// Its bar put up as for a boss just met: with no boss shown, vanilla's own
+// ShowBossHealthBar stops the fold, shows the root and unfolds it.
+@addMethod(BossHealthBarGameController)
+public func TandemReshow(npc: ref<NPCPuppet>) -> Void {
+  this.UnregisterPreviousBoss();
+  this.ShowBossHealthBar(npc, true);
 }
