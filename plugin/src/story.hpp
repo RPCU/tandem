@@ -202,6 +202,8 @@ public:
   // What the loaded save says of the records (the script's persistent
   // fields, told at each load and as they change).
   vrecord::Stamps &VStamps() { return m_vstamps; }
+  // The save this world was loaded from (campaign_natives.cpp WorldLoaded).
+  vrecord::SaveSeen &VSave() { return m_vsave; }
   // The stamp the join's save was written with (0: none): the session's
   // record takes it (vrecord::Begin).
   std::uint64_t &VJoinStamp() { return m_vjoinStamp; }
@@ -290,6 +292,7 @@ private:
   progress::Home m_home;
   vrecord::Hand m_vhand;
   vrecord::Stamps m_vstamps;
+  vrecord::SaveSeen m_vsave;
   std::uint64_t m_vjoinStamp{};
   std::string m_vbagsRecord;
   trade::Lines m_vtradesCarried;
