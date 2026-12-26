@@ -686,6 +686,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Name-Invalid", "Not a name: {1}. 1 to 16 characters, without ; or #");
     this.Text("Tandem-Session-Renamed", "{1} is taken in this session: the others see you as {2}");
     this.Text("Tandem-List-Or", " or ");
+    this.Text("Tandem-List-And", " and ");
     // Players elsewhere, pausing, on the phone.
     this.Text("Tandem-Elsewhere-Back", "{1} is back");
     this.Text("Tandem-Elsewhere-Cyberspace", "{1} is in cyberspace");
@@ -977,6 +978,8 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Exit-Saving", "Co-op: saving your V before exiting...");
     this.Text("Tandem-Exit-NotSaved", "Co-op: your V could not be saved, so the game did not exit. You are out of the session: save when you can, or exit again to quit without saving.");
     this.Text("Tandem-Exit-Title", "Exit without saving your V?");
+    this.Text("Tandem-Exit-HostTitle", "End the session?");
+    this.Text("Tandem-Exit-HostAsk", "You are hosting: the session ends for {1} too. They keep what they earned. Exit?");
     this.Text("Tandem-Exit-CannotSave", "Your V cannot be saved right now ({1}). Exiting now loses what it earned in this co-op session: XP, loot, rewards. Exit anyway, or stay and exit once it can be saved?");
     this.Text("Tandem-Exit-Why-Combat", "you are in combat");
     this.Text("Tandem-Exit-Why-Scene", "a scene or a quest holds the save");
@@ -1564,6 +1567,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Name-Invalid", "Nom refusé : {1}. 1 à 16 caractères, sans ; ni #");
     this.Text("Tandem-Session-Renamed", "{1} est déjà pris dans cette session : les autres vous voient comme {2}");
     this.Text("Tandem-List-Or", " ou ");
+    this.Text("Tandem-List-And", " et ");
     this.Text("Tandem-Elsewhere-Back", "{1} est de retour");
     this.Text("Tandem-Elsewhere-Cyberspace", "{1} est dans le cyberespace");
     this.Text("Tandem-Elsewhere-Braindance", "{1} est dans une danse sensorielle");
@@ -1847,6 +1851,8 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Exit-Saving", "Coop : sauvegarde de votre V avant de quitter...");
     this.Text("Tandem-Exit-NotSaved", "Coop : votre V n'a pas pu être sauvegardé, le jeu n'a donc pas quitté. Vous êtes hors de la session : sauvegardez dès que possible, ou quittez à nouveau pour partir sans sauvegarder.");
     this.Text("Tandem-Exit-Title", "Quitter sans sauvegarder votre V ?");
+    this.Text("Tandem-Exit-HostTitle", "Terminer la session ?");
+    this.Text("Tandem-Exit-HostAsk", "Vous hébergez la partie : la session se termine aussi pour {1}, sans rien perdre de ce qui a été gagné. Quitter ?");
     this.Text("Tandem-Exit-CannotSave", "Votre V ne peut pas être sauvegardé pour l'instant ({1}). Quitter maintenant perd ce qu'il a gagné dans cette session coop : XP, butin, récompenses. Quitter quand même, ou rester et quitter dès qu'il pourra être sauvegardé ?");
     this.Text("Tandem-Exit-Why-Combat", "vous êtes en combat");
     this.Text("Tandem-Exit-Why-Scene", "une scène ou une quête bloque la sauvegarde");

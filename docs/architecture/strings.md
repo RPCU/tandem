@@ -357,6 +357,8 @@ into the others as `{1}` or `{2}`.
 | --- | --- | --- | --- |
 | `Session-Hosting` | Hosting co-op. {1} | Partie coop hébergée. {1} | Coop.reds |
 | `Session-JoinedOf` | Joined {1}'s session | Vous avez rejoint la session de {1} | Coop.reds |
+| `Exit-HostTitle` | End the session? | Terminer la session ? | Coop.reds |
+| `Exit-HostAsk` | You are hosting: the session ends for {1} too. They keep what they earned. Exit? | Vous hébergez la partie : la session se termine aussi pour {1}, sans rien perdre de ce qui a été gagné. Quitter ? | Coop.reds |
 | `Session-Joined` | Joined the co-op session | Vous avez rejoint la session coop | Coop.reds |
 | `Session-YouLeft` | You left the co-op session | Vous avez quitté la session coop | System.reds |
 | `Session-PlayerJoined` | {1} joined the session | {1} a rejoint la session | System.reds |
@@ -448,6 +450,7 @@ in either: `TandemText.Said`, above.
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
 | `List-Or` |  or  |  ou  | Text.reds |
+| `List-And` |  and  |  et  | Coop.reds |
 
 ### Players elsewhere
 
