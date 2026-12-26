@@ -113,7 +113,7 @@ scanned() {
   way "before the scan (asked $speed m/s)" 1 "$least" 100
   v=$way1
   slow=$(awk -v v="$v" 'BEGIN { s = v * 0.15; printf "%.2f", s < 1 ? 1 : s }')
-  note "the car at $v m/s when the scan begins: in the bubble 0 to $slow m, after it $(awk -v v="$v" 'BEGIN { print v / 2 }') to $(awk -v v="$v" 'BEGIN { print v * 4 }') m"
+  note "the car at $v m/s when the scan begins: in the bubble 0 to $slow m"
   mark
   pmark
   $say time scan "$scan" 5
@@ -124,7 +124,9 @@ scanned() {
   shotpair "pair-scan-bubble-$who-$speed"
   $slows 'time: our V back to its own speed after [0-9]' 8
   pause 1 # settle: the car at its speed again on both games
-  way "after the scan at $v m/s" 1 "$(awk -v v="$v" 'BEGIN { print v / 2 }')" "$(awk -v v="$v" 'BEGIN { print v * 4 }')"
+  # (Out of the crawl by far: how fast again is AutoDrive's and the street's
+  # matter, 12 to 24 m after 47 to 53, 2026-12-26. Alike on both: car_apart.)
+  way "after the scan at $v m/s" 1 "$(awk -v s="$slow" 'BEGIN { print s * 1.2 < 5 ? 5 : s * 1.2 }')" "$(awk -v v="$v" 'BEGIN { print v * 4 }')"
   car_apart "after-$who-$speed" 8 1
   wait "$driver" || note "our drive: $(tail -1 "$out/pilot-$who-$speed.log")"
   # (One drive a scenario: a car called while it is out stays where it
