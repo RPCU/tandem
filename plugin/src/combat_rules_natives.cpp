@@ -198,6 +198,30 @@ struct TandemCombatRules : Red::IScriptable {
     return combat::WornForReal(known, stats, statPools, items, otherEffectors, aiData);
   }
 
+  // Our V's part in an enemy a player brought down (combat::TookPartIn: 0
+  // none, 1 damage, 2 an effect, 3 the same car, 4 beside; seconds ago, < 0
+  // never).
+  static std::int32_t TookPart(bool byPlayer, bool paid, bool elsewhere, float metres, bool boss,
+                               bool fighter, float share, float hurtAgo, float effectAgo,
+                               bool sameCar, float foughtAgo, float deedAgo, float deedMetres,
+                               float helpAgo) {
+    return static_cast<std::int32_t>(combat::TookPartIn({.byPlayer = byPlayer,
+                                                         .paid = paid,
+                                                         .elsewhere = elsewhere,
+                                                         .metres = metres,
+                                                         .boss = boss,
+                                                         .fighter = fighter,
+                                                         .share = share,
+                                                         .hurtAgo = hurtAgo,
+                                                         .effectAgo = effectAgo,
+                                                         .sameCar = sameCar,
+                                                         .foughtAgo = foughtAgo,
+                                                         .deedAgo = deedAgo,
+                                                         .deedMetres = deedMetres,
+                                                         .helpAgo = helpAgo}));
+  }
+  static float PartShare(bool boss) { return combat::PartShare(boss); }
+
   // Whether a hit on our V is an enemy's (scaling::IsEnemyHit).
   static bool IsEnemyHit(std::int32_t by, bool hostile, bool scripted) {
     return scaling::IsEnemyHit(static_cast<scaling::Attacker>(by), hostile, scripted);
@@ -244,4 +268,6 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCombatRules, "TandemCombatRules", {
   RTTI_METHOD(StrikerBy);
   RTTI_METHOD(PutsStrikersEffect);
   RTTI_METHOD(WornForReal);
+  RTTI_METHOD(TookPart);
+  RTTI_METHOD(PartShare);
 });
