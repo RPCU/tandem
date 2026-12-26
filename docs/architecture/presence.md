@@ -486,7 +486,7 @@ Scenarios (`tools/scenario.sh NAME`), each checking the game's log:
 | `presence-akimbo` | a dual wielding partner: both pistols in the puppet's hands (the game's own slots, `test query held puppet`), the left hand's shot, bullet and ricochet from the left weapon, both away when holstered and back when drawn |
 | `npcs-shoot-guest-smart` | as a guest: a host NPC's smart gun fires guided rounds from its proxy that home on our V; hits still ours, reported |
 | `presence-reactions-host` | as host: a guest's hits make our NPCs react, and each reaction goes out |
-| `presence-seat-death` | as a guest: a proxy killed in its seat plays the seat's death, not a ragdoll, in its seat's workspot (`ReadySeatDeath`, as `VehicleDeathTask`) |
+| `presence-seat-death` | as a guest: a proxy killed in its seat plays the seat's death, not a ragdoll, in its seat's workspot (`SeatedDeath`, as `VehicleDeathTask`) |
 | `presence-status` | a partner burns, goes camo and heals: each record's visuals on its puppet, Stealth's camo worn for real, an unknown record skipped with its notice; our own V's effect sent; a vanish clears its puppet |
 
 By hand: `tools/game.sh cmd presence report | steps auto|on|off | vo NAME |
