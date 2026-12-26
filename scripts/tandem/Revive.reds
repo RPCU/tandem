@@ -763,11 +763,13 @@ public class TandemRevive {
     // A guest's V with nobody up (2) never dies on its own: it waits for
     // the host's reload.
     let whys = ["nobody up", "a test", "killed outright", s"down again \(RoundF(this.m_now - this.m_revivedAt)) s after a revive", "revivable"];
-    this.GoDown(player, TandemReviveRules.LifeAfter(fall), whys[fall - 2]);
+    this.GoDown(player, TandemReviveRules.LifeAfter(fall), whys[fall - 2], fall == 5);
     return true;
   }
 
-  private func GoDown(player: ref<PlayerPuppet>, life: Int32, why: String) -> Void {
+  // `again`: out for having been revived less than 5 minutes ago, a rule
+  // nothing else on screen tells.
+  private func GoDown(player: ref<PlayerPuppet>, life: Int32, why: String, opt again: Bool) -> Void {
     this.m_life = life;
     this.m_downAt = this.m_now;
     this.m_quietSince = this.m_now;
@@ -802,7 +804,7 @@ public class TandemRevive {
     this.m_nearTo = Vector4(0.0, 0.0, 0.0, 0.0);
     this.NoteCar(player);
     let notice = TandemReviveRules.DownNotice(life, this.UpOthers());
-    let keys = ["Revive-Down", "Revive-DownAlone", "Revive-Out", "Revive-AllDown"];
+    let keys = ["Revive-Down", "Revive-DownAlone", again ? "Revive-OutAgain" : "Revive-Out", "Revive-AllDown"];
     this.Notice(SimpleMessageType.Negative, keys[notice], notice == 3 ? "" : this.UpNames());
   }
 
@@ -2502,7 +2504,9 @@ public class TandemRevive {
     let name = this.NameOf(p);
     TandemNative.Log(s"revive: \(name) is \(life == 0 ? "up" : life == 1 ? "down" : "out")");
     let notice = TandemReviveRules.LifeNotice(was, life);
-    let keys = ["", "Revive-PlayerDown", "Revive-PlayerOut", "Revive-PlayerUp"];
+    // Out: we who are up need not run there (its body has no prompt).
+    let out = this.m_life == 0 ? "Revive-PlayerOutUp" : "Revive-PlayerOut";
+    let keys = ["", "Revive-PlayerDown", out, "Revive-PlayerUp"];
     if notice != 0 {
       this.Notice(notice == 3 ? SimpleMessageType.Neutral : SimpleMessageType.Negative, keys[notice], name);
     }
