@@ -470,8 +470,9 @@ tandem puppet]
   other sex nothing. [2.50 code read]
 - `gameuiCharacterCustomizationFeetController` (`0x14075bc20`) shows one of
   `lifted_feet` and `flat_feet`: lifted while a thing is in the slot it asks
-  (`Feet`, or by a tag), flat with none. A puppet's look has both keys, so a
-  barefoot woman may show both. [unverified]
+  (`Feet`) or has the visual tag `hide_S1`, flat with none. A puppet's look
+  has both keys, so a barefoot woman showed both until 2026-12-26
+  (`puppets::SplitFeet`). [2.50 code read]
 
 ### 13.520 V's cutscene body puts our own V's look on as it starts (2026-12-26, the 2.51 exe read; logs of 2026-12-24)
 

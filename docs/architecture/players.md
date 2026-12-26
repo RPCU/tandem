@@ -288,7 +288,9 @@ it; every body: a first one, a respawn's, a changed look's) is given no
 customization, as one of the other sex. Our own V, its doubles (photo mode, a
 mirror, the menus' dolls) and a scene's V are never registered. Code or
 classes not the ones measured, or a hook refused: `own look` off, said. A
-partner then dresses by its look's keys, clothes and `Held` alone. Scenario
+partner then dresses by its look's keys, clothes and `Held` alone. A woman's
+look has both pairs of her feet; her body wears the one her shoes ask for
+(`puppets::SplitFeet`, `TandemOutfit.Feet`). Scenario
 `partner-same-sex`: a dark man of the creator's on our man's game, each part
 of his head once, and once more after a new body. Every partner's body is
 counted so a second after it is shown: `player N: one look on its body`, or the

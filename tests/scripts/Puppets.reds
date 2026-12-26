@@ -42,6 +42,16 @@ public abstract class VmStubsPuppets {
     return steps;
   }
 
+  // Each pair of feet asked for ("feet busy" times refused first).
+  public static func TandemNative_WearFeet(entity: ref<Entity>, player: Uint32, shod: Bool) -> Int32 {
+    if TandemVmGetInt("feet busy") > 0 {
+      TandemVmSetInt("feet busy", TandemVmGetInt("feet busy") - 1);
+      return -2;
+    }
+    TandemVmSetStr("feet", TandemVmGetStr("feet") + (shod ? "shoes " : "bare "));
+    return 0;
+  }
+
   public static func Entity_ApplyMorphTarget(target: CName, region: CName, value: Float) -> Bool {
     TandemVmSetStr("morph", s"\(NameToString(region))=\(NameToString(target))@\(value)");
     return TandemVmGetInt("no morphs") == 0;
@@ -118,6 +128,9 @@ public abstract class VmStubsPuppets {
     let items: array<TweakDBID>;
     if TandemVmGetInt("tee") > 0 {
       ArrayPush(items, t"Items.VmTee");
+    }
+    if TandemVmGetInt("shoes") > 0 {
+      ArrayPush(items, t"Items.VmShoes");
     }
     return items;
   }
@@ -499,6 +512,33 @@ public class TandemVmTestPuppets {
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "the default face, said");
     TandemVmSetInt("no morphs", 0);
     TandemVmSetInt("shape", 0);
+  }
+
+  // Her feet: flat bare, raised in shoes, never both; asked again while the
+  // last change is not done, and once.
+  public static func TestAPartnersFeetFollowItsShoes() -> Void {
+    VmGarmentRecord.Make(t"Items.VmShoes", t"AttachmentSlots.Feet");
+    TandemVmSetStr("feet", "");
+    TandemVmSetInt("feet busy", 0);
+    TandemVmTestPuppets.Undressed(false);
+    TandemVmSet("GetTransactionSystem", new VmHands());
+    TandemVmSetInt("clothesLate", 0);
+    let system = TandemVmTestPuppets.DriveAt(10.6);
+    system.VmTestDrive();
+    TandemVmEqualStr(TandemVmGetStr("feet"), "bare ", "barefoot, asked once");
+    TandemVmSetInt("shoes", 1);
+    TandemVmSetInt("lookKeys", 0);
+    TandemVmSetInt("lookChanges", 2);
+    TandemVmSetInt("feet busy", 1);
+    system.VmTestDrive();
+    TandemVmEqualStr(TandemVmGetStr("feet"), "bare ", "the last change not done");
+    system.VmTestDrive();
+    system.VmTestDrive();
+    TandemVmEqualStr(TandemVmGetStr("feet"), "bare shoes ", "in shoes, asked once");
+    TandemVmSetInt("shoes", 0);
+    TandemVmSetInt("lookChanges", 3);
+    system.VmTestDrive();
+    TandemVmEqualStr(TandemVmGetStr("feet"), "bare shoes bare ", "her shoes off");
   }
 
   // Seated, or in a fight: seen at once.

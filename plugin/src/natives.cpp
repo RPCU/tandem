@@ -1025,7 +1025,8 @@ struct TandemNative : Red::IScriptable {
     if (!appearance || appearance->look.empty())
       return -1;
     std::vector<proto::AppearanceKey> keys;
-    for (const auto &key : appearance->look)
+    // (Her feet apart: WearFeet.)
+    for (const auto &key : puppets::SplitFeet(appearance->look, true).look)
       if (ModRecords::Get().Resolve(mods::Kind::LookPiece, key.resource, {}, player))
         keys.push_back(key);
     if (keys.empty())
@@ -1042,7 +1043,7 @@ struct TandemNative : Red::IScriptable {
   // The arm cyberware drawn in this puppet's hand (`arms`:
   // puppets::DrawnArms, 0 none), put on its body in its player's own skin and
   // style: the keys put on, 0 nothing to change, -1 none for this look or
-  // failed, -2 (engine::kArmsBusy) ask again.
+  // failed, -2 (engine::kPartsBusy) ask again.
   static std::int32_t DrawArms(Red::Handle<Red::ent::Entity> entity, std::uint32_t player,
                                std::int32_t arms, bool male) {
     std::vector<proto::AppearanceKey> keys;
@@ -1058,7 +1059,20 @@ struct TandemNative : Red::IScriptable {
       if (keys.empty())
         return -1;
     }
-    return engine::ScheduleArms(entity, keys);
+    return engine::ScheduleParts(entity, engine::Parts::Arms, keys);
+  }
+
+  // A woman's feet on her puppet, raised in a shoe or flat (`shod`), never
+  // both: the keys put on, 0 nothing to change (a man's), -1 failed, -2 ask
+  // again.
+  static std::int32_t WearFeet(Red::Handle<Red::ent::Entity> entity, std::uint32_t player,
+                               bool shod) {
+    std::uint32_t changes = 0;
+    const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
+    if (!appearance)
+      return 0;
+    return engine::ScheduleParts(entity, engine::Parts::Feet,
+                                 puppets::SplitFeet(appearance->look, shod).feet);
   }
 
   // What this puppet's morph target manager is still to be asked for its
@@ -3133,6 +3147,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(DrawArms);
   RTTI_METHOD(TakeShape);
   RTTI_METHOD(HasOwnLook);
+  RTTI_METHOD(WearFeet);
   RTTI_METHOD(ApplyStandInLook);
   RTTI_METHOD(RemoteLookKeys);
   RTTI_METHOD(RemoteVoice);

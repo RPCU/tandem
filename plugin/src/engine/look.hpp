@@ -63,14 +63,16 @@ std::vector<proto::ShapePart> TakeShapeSteps(std::uint64_t entity,
 std::int32_t ScheduleLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
                           const std::vector<proto::AppearanceKey> &keys);
 
-// The arms of the cyberware drawn in the hand of a puppet
-// (puppets::DrawnArmsToWear; empty: put away): the ones there before taken off
-// and these put on in one change, as the engine's own arms controller does.
-// The number of keys put on; 0 when it wears just these; -1 on failure
-// (logged); kArmsBusy while its last change is not done: ask again.
-inline constexpr std::int32_t kArmsBusy = -2;
-std::int32_t ScheduleArms(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
-                          const std::vector<proto::AppearanceKey> &keys);
+// A puppet's parts beside its look, which change while the body lives: the
+// arms of the cyberware drawn in its hand (puppets::DrawnArmsToWear; empty:
+// put away), and a woman's feet (puppets::SplitFeet). The ones there before
+// are taken off and these put on in one change, as the engine's own
+// controllers do. The number of keys put on; 0 when it wears just these; -1 on
+// failure (logged); kPartsBusy while its last change is not done: ask again.
+enum class Parts : std::uint8_t { Arms, Feet };
+inline constexpr std::int32_t kPartsBusy = -2;
+std::int32_t ScheduleParts(const RED4ext::Handle<RED4ext::ent::Entity> &entity, Parts which,
+                           const std::vector<proto::AppearanceKey> &keys);
 
 // Schedules `state`'s look on `entity` (asynchronous). Answers the number of
 // appearance keys scheduled, 0 or puppets::kLookWearsAnother as ScheduleLook

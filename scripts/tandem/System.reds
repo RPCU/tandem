@@ -56,6 +56,10 @@ public class TandemPuppet {
   public let armsMissing: Bool;
   // The drawn arms we put on its body ourselves (TandemArms.Other; 0 none).
   public let armsPut: Int32;
+  // Its feet as its look goes on: 0 not asked yet, 1 flat, 2 in shoes; and as
+  // they are on its body (TandemOutfit.Feet).
+  public let feet: Int32;
+  public let feetPut: Int32;
   // TandemArms.Reach as its hands were first seen.
   public let armsReach: Float;
   // Its mantis blades' bones are held out (TandemArms.Blades).
@@ -4346,6 +4350,7 @@ public class TandemSystem extends ScriptableSystem {
       puppet.bodyOn = true;
       TandemVisibility.Show(this.GetGameInstance(), puppet.player, n"nolook", 0.3);
       TandemOutfit.Shape(entity, puppet.player, items);
+      puppet.feet = TandemOutfit.Shod(entity, items) ? 2 : 1;
     } else {
       // No keys, or they failed: never their clothes on no body.
       this.StandIn(puppet, entity, "their look has no body");

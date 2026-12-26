@@ -109,6 +109,17 @@ std::vector<proto::AppearanceKey> DrawnArmsKeys(const std::vector<proto::Appeara
                                                 bool male, DrawnArms arms);
 // Its seat: changed (once dressed), then tried until it sits, checked while
 // seated when due.
+// A woman's look has both pairs of her feet, those of a foot in a shoe
+// (raised) and a bare one's (flat): the game shows one, by whether shoes are
+// on (its feet controller, research appearance.md §13.519). The look without
+// either, and the pair to wear. A look with one pair or none (a man's, a mod's
+// body) is left as it is.
+struct FeetSplit {
+  std::vector<proto::AppearanceKey> look;
+  std::vector<proto::AppearanceKey> feet;
+};
+FeetSplit SplitFeet(const std::vector<proto::AppearanceKey> &look, bool shod);
+
 bool Reseats(bool dressed, bool seatChanged);
 // Its seat given up to someone of the world it sits in (claimed: an NPC
 // reserved it or is mounted there too, the host's scene seating its

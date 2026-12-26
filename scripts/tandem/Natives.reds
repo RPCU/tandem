@@ -675,6 +675,9 @@ public native class TandemNative extends IScriptable {
   public static native func PoseLoop(player: Uint32)
   public static native func PoseStreamReport()
   public static native func PoseSeatedHips(mode: Int32)
+  // A woman's feet on her puppet, raised in a shoe or flat (`shod`), never
+  // both. The keys put on, 0 nothing to change, -1 failed, -2 busy: ask again.
+  public static native func WearFeet(entity: ref<Entity>, player: Uint32, shod: Bool) -> Int32
   // Whether this puppet took nothing of our V's look as its body started: all
   // it wears is ours to put on, its drawn arms too (DrawArms).
   public static native func HasOwnLook(entity: ref<Entity>) -> Bool
