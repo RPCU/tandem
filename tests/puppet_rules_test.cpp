@@ -643,6 +643,15 @@ TEST_CASE("puppets: out of its seat, our controller is on its body or it gets a 
   static_assert(puppets::kFootMost - puppets::kFootSoon <= 1.f);
 }
 
+TEST_CASE("puppets: our controller lost on foot, no seat in it, is seen") {
+  CHECK(puppets::LostController(true, false, false));
+  CHECK_FALSE(puppets::LostController(true, true, false));
+  CHECK_FALSE(puppets::LostController(true, false, true));   // something else places it
+  CHECK_FALSE(puppets::LostController(false, false, false)); // not on it yet
+  CHECK_FALSE(puppets::LostForGood(puppets::kLostFor - 0.1f));
+  CHECK(puppets::LostForGood(puppets::kLostFor));
+}
+
 TEST_CASE("puppets: the body where its player's word has it, whatever the order") {
   const auto now = Minutes(true);
   MESSAGE("longest away from its word: ", now.longest, " s; new bodies: ", now.rebuilds);

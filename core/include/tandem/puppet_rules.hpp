@@ -176,6 +176,18 @@ inline constexpr float kFootSeen = 1.f, kFootSoon = 1.5f, kFootMost = 2.5f; // s
 // What the second hand-over is given, however late it came.
 inline constexpr float kFootAgain = 0.5f; // s
 FootAct FootStep(bool ours, float since, float again, bool inView);
+// The same for a body that lost our controller with no seat in it: a hit's
+// reaction with a priority takes the slot (engine puppets.md §13.211), and
+// what leaves it never says so. The script took it for ours still, so the
+// engine's own offer was not taken: a partner back from death stood frozen
+// for 115 s and 39 s of its time on foot (soak-guest 2026-12-26). `controlled`:
+// what the script believes; `ours`: whose the body's slot holds; `held`:
+// mounted, in a workspot or an activity, which place it. Looked at every
+// kLostCheck; lost for kLostFor (a reaction's end awaited), it is watched as
+// one out of a seat is (FootStep).
+inline constexpr float kLostCheck = 0.5f, kLostFor = 3.f; // s
+bool LostController(bool controlled, bool ours, bool held);
+bool LostForGood(float lostFor);
 // A puppet seated from afar (its player respawned into a partner's car, took
 // a scene ride's seat) waits hidden for a pose of the seat: that player's
 // game stands in a loading screen and says none, and the last one it said, a

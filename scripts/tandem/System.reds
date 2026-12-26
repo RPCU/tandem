@@ -82,6 +82,11 @@ public class TandemPuppet {
   // again (0: not).
   public let footAt: Float;
   public let footAgain: Float;
+  // On its feet without our controller, no seat in it, since then
+  // (TandemPuppetDriving.WatchLost; 0: ours is on it); when it is looked at
+  // next.
+  public let lostAt: Float;
+  public let lostCheckAt: Float;
   public let seatFlight: Int32;
   public let seatFlightAt: Float;
   public let settleTries: Int32;

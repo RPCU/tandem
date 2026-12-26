@@ -428,6 +428,12 @@ again`): out and in. The driver of the car our V rides in too: its empty
   from 1.5 s on out of our V's view, by 2.5 s in it. "stands on foot, our
   controller on its body" is the line to wait for. Its stance, left a
   vehicle's by its mind, is set right meanwhile. Not yet run in game.
+  **Lost with no seat in it** (`WatchLost`, core `puppets::LostController`): a
+  hit's reaction can take the slot from ours too, by its priority; the script
+  went on taking the body for ours and refused the engine's offer: a partner
+  back from death stood frozen 115 s, then 39 s, of its time on foot (soak-guest
+  2026-12-26). Looked at twice a second; the offer is taken again, and after 3 s
+  the watch above starts.
   **Seated from afar** (`HideLate`): a player respawning into a partner's
   car, or taking a scene ride's seat, from more than 25 m away gets a loading
   screen; its game says no pose meanwhile, and the last one, standing, stuck
