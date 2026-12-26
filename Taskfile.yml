@@ -196,7 +196,7 @@ tasks:
       - python3 tools/check-kept.py scripts-threads.py {{.CLI_ARGS}}
 
   engine:
-    desc: "The game's own script VM outside the game (-- vm call NAME TYPE:VALUE; -- vm test; -- scripts PREFIX); needs the local copy of the 2.51 exe"
+    desc: "The game's own script VM outside the game and PhysX (-- vm call NAME TYPE:VALUE; -- vm test; -- fall --test; -- street X Y Z); needs the local copies of 2.51"
     cmds:
       - tools/engine.sh {{.CLI_ARGS}}
 
