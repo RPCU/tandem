@@ -530,6 +530,24 @@ sim:fuzz K=50`): K pairs of simulated games in one process over loopback,
   `--quiet` too) under `DIR/seed-N`, each game's wire journal in the log
   (below); removed when the seed passes, kept when it fails, with a line
   `kept in DIR/seed-N; again: tandem-peer sim-fuzz …` that plays it again.
+- **The mix** (`--mix`, `--players 3` or `4`; shards `mix0` to `mix3` of the
+  Fuzz workflow on `rc-*`, each night and by hand): in every seed the host
+  loads a save at 0.4 of the run, one guest's link passes nothing for 4.3 s
+  from between 3.5 s before the load and 1 s after it, and the last guest
+  starts from 1 s before it to 0.5 s after. 12 s a seed. The run says in how
+  many seeds the load met the cut and the join (within 2 s); fewer than three
+  in four fail the shard. Red seeds of before the mix are played with it, as
+  they were (`tools/ci-fuzz-shard.sh`). In every party a guest the host drops
+  within 3 s of its link's return is a failed check. Found by it (2026-12-24): a guest
+  dropped although its link was back after 4 s (`session.md`, "Liveness").
+- **The storm** (`--storm`, `--players 3` or `4`; shards `storm0` to
+  `storm3`, as the mix's): in every seed the host's line is gone for 7 s, at
+  0.3 of the run: every guest's link passes nothing, one joining then
+  included (it starts from 1.5 s before to 3 s after). Past the 5 s timeout,
+  so each guest loses the session; the host loads a save meanwhile, or
+  quits as they come back and hosts again. 36 s a seed. Every guest must be
+  in the session again, under its own id where the host keeps places
+  (`Timing::grace`); a shard in which too few lost it fails.
 - `sim-fuzz` runs on simulated time (`testing.md`, "Simulated time"): a 30 s
   seed takes the time it computes. `--real-time`: the machine's clock.
 - **The wire journal** (`Referee::OnJournal`, `GameOptions::wire`; on
