@@ -174,6 +174,9 @@ public class TandemTraffic {
   private let m_liveReadAt: Float;
   // The vehicles we run and the proxies we show, in one list (`mine`).
   private let m_cars: array<ref<TandemCar>>;
+  // Those of them other games run, for the walk over ours (ShareOurs): each
+  // of ours looks for its spot's twin among them (LowestAtSpot).
+  private let m_theirs: array<ref<TandemCar>>;
   private let m_last: Float;
   // The moving vehicles of ours near a V (Share): where they are goes 30
   // times a second between two rounds (ShareNear; traffic.md, Near either V).
@@ -1154,7 +1157,7 @@ public class TandemTraffic {
   // one our V gets into: its body is our V's way in).
   private func LowestAtSpot(car: ref<TandemCar>) -> ref<TandemCar> {
     let twin: ref<TandemCar>;
-    for other in this.m_cars {
+    for other in this.m_theirs {
       let same = !other.mine && !other.claimed && other.record == car.record && TandemTrafficRules.SameSpot(car.spot, other.spot);
       if same && (!IsDefined(twin) || other.id < twin.id) {
         twin = other;
@@ -2128,9 +2131,17 @@ public class TandemTraffic {
 
   // The car of `record` on another body that was parked where `body` was.
   private func OtherAtSpot(record: TweakDBID, body: EntityID, at: Vector4) -> ref<TandemCar> {
+    let spot = EntityID.FromHash(0ul);
+    let read = false;
     for car in this.m_cars {
-      if car.record == record && car.body != body && TandemTrafficRules.SameSpot(car.spot, this.SpotOf(body, true, at)) {
-        return car;
+      if car.record == record && car.body != body {
+        if !read {
+          spot = this.SpotOf(body, true, at);
+          read = true;
+        }
+        if TandemTrafficRules.SameSpot(car.spot, spot) {
+          return car;
+        }
       }
     }
     return null;
@@ -2682,11 +2693,21 @@ public class TandemTraffic {
   // The ones we run (Share), wherever their body is (a proxy we woke up
   // included): kept while near enough a V.
   private func ShareOurs(owns: Bool, away: Bool, entities: ref<DynamicEntitySystem>, pools: ref<StatPoolsSystem>, viewers: array<Vector4>, afoot: array<Vector4>) -> Void {
+    let racing = TandemRaces.AnyRacers(this.m_game);
+    ArrayClear(this.m_theirs);
     for car in this.m_cars {
-      if car.mine && !this.HandsLost(car) {
+      if !car.mine {
+        ArrayPush(this.m_theirs, car);
+      }
+    }
+    for car in this.m_cars {
+      let body: ref<VehicleObject>;
+      if car.mine {
+        body = TandemTraffic.Body(this.m_game, car.body);
+      }
+      if car.mine && !this.HandsLost(car, body) {
         car.seen = false;
-        let body = TandemTraffic.Body(this.m_game, car.body);
-        let range = TandemTrafficRules.KeepReach(TandemRaces.Racer(this.m_game, body));
+        let range = TandemTrafficRules.KeepReach(racing && TandemRaces.Racer(this.m_game, body));
         // The crowd reuses a vehicle entity for another car (its record
         // changes under the same id): the one we shared is gone, the new one
         // is announced as any other (a Quartz shared, a Hella on the screen
@@ -2777,10 +2798,12 @@ public class TandemTraffic {
   // nor an AV (`path`): the heir's body would stand still in the sky; it
   // goes from every world instead, as it would leave their reach anyway.
   // True when given.
-  private func HandsLost(car: ref<TandemCar>) -> Bool {
-    let body = TandemTraffic.Body(this.m_game, car.body);
+  private func HandsLost(car: ref<TandemCar>, body: ref<VehicleObject>) -> Bool {
+    if IsDefined(body) && body.GetRecordID() == car.record {
+      return false;
+    }
     let system = TandemSystem.Of(this.m_game);
-    if IsDefined(body) && body.GetRecordID() == car.record || !IsDefined(system) || ArrayContains(this.m_taken, car.body) || car.path {
+    if !IsDefined(system) || ArrayContains(this.m_taken, car.body) || car.path {
       return false;
     }
     let at = Vector4(car.x, car.y, car.z, 1.0);
@@ -2805,6 +2828,7 @@ public class TandemTraffic {
     car.body = EntityID.FromHash(0ul);
     car.goneSince = 0.0;
     car.goneTries = 0;
+    ArrayPush(this.m_theirs, car);
     this.m_given += 1;
     TandemNative.Log(s"street: vehicle \(car.id) \(TandemNames.Of(car.record)) of ours left our world by itself (\(this.LastSeen(car))): handed to player \(to), its V \(distances[heir]) m off");
     return true;
@@ -2842,6 +2866,7 @@ public class TandemTraffic {
     let heldBack = 0;
     ArrayClear(this.m_heldBodies);
     let bodies = this.KnownBodies();
+    let racing = TandemRaces.AnyRacers(this.m_game);
     for vehicle in this.m_live {
       if IsDefined(vehicle) {
         let body = vehicle.GetEntityID();
@@ -2871,7 +2896,7 @@ public class TandemTraffic {
         this.NoteHeld(body, held, removed);
         // A racer of our street race is ours to share wherever it drives; so
         // is a car our V drives remotely (remote-views.md).
-        let racer = TandemTrafficRules.RacerOurs(held, away, TandemRaces.Racer(this.m_game, vehicle), remote);
+        let racer = TandemTrafficRules.RacerOurs(held, away, racing && TandemRaces.Racer(this.m_game, vehicle), remote);
         if TandemTrafficRules.MayAnnounce(this.Announces(owns, vehicle, racer), racer, held, away, known) && this.Eligible(vehicle, body, entities, true) {
           this.Place(vehicle, body, at, racer, viewers, bodies);
         }
@@ -2953,12 +2978,13 @@ public class TandemTraffic {
     }
     let far: ref<TandemCar>;
     let farNear = 0.0;
+    let racing = TandemRaces.AnyRacers(this.m_game);
     for car in this.m_cars {
       if TandemTrafficRules.Swappable(car.mine, car.seen) {
         let farBody = TandemTraffic.Body(this.m_game, car.body);
         if IsDefined(farBody) {
           let d = TandemTraffic.Nearest(farBody.GetWorldPosition(), viewers);
-          if TandemTrafficRules.Farther(TandemRaces.Racer(this.m_game, farBody), d, farNear) {
+          if TandemTrafficRules.Farther(racing && TandemRaces.Racer(this.m_game, farBody), d, farNear) {
             far = car;
             farNear = d;
           }

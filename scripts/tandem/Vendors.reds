@@ -349,13 +349,15 @@ public class TandemVendors {
     let here = player.GetWorldPosition();
     let ahead = player.GetWorldForward();
     for proxy in npcs.Proxies() {
-      let body = npcs.ProxyBody(proxy.id) as ScriptedPuppet;
-      if !proxy.dead && IsDefined(body) && EntityID.IsDefined(TandemProgress.VendorOf(proxy.npc)) {
-        let far = Vector4.Distance(here, body.GetWorldPosition());
-        if far <= bestAt && TandemVendors.InFront(here, ahead, body.GetWorldPosition(), far) {
-          best = body;
-          bestAt = far;
-          npc = proxy.npc;
+      if !proxy.dead && EntityID.IsDefined(TandemProgress.VendorOf(proxy.npc)) {
+        let body = npcs.ProxyBody(proxy.id) as ScriptedPuppet;
+        if IsDefined(body) {
+          let far = Vector4.Distance(here, body.GetWorldPosition());
+          if far <= bestAt && TandemVendors.InFront(here, ahead, body.GetWorldPosition(), far) {
+            best = body;
+            bestAt = far;
+            npc = proxy.npc;
+          }
         }
       }
     }

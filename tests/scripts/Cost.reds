@@ -198,6 +198,43 @@ public class TandemVmCost {
     TandemVmSetInt("wants none", 0);
   }
 
+  // A crowded corner with no slow motion anywhere: 125 people of ours, 110
+  // proxies, the time bubbles' part of 4 s of frames at 30 fps.
+  public static func TestCostTime() -> Void {
+    TandemVmTestTimeBubble.Begin();
+    TandemVmSetInt("scans", 0);
+    TandemVmSetStr("slowWorld", "1.0");
+    let system = TandemVmGet("system:TandemSystem") as TandemSystem;
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    let i = 0;
+    while i < 235 {
+      let id = EntityID.FromHash(70000ul + Cast<Uint64>(i));
+      VmScene.Npc(70000ul + Cast<Uint64>(i), t"Character.Test", new Vector4(Cast<Float>(i), 0.0, 0.0, 1.0));
+      if i < 125 {
+        npcs.VmTestHandedIn(8000u + Cast<Uint32>(i), id, t"Character.Test");
+      } else {
+        npcs.VmTestProxy(8000u + Cast<Uint32>(i), id);
+      }
+      i += 1;
+    }
+    system.m_npcs = npcs;
+    system.m_you = 2u;
+    let time = new TandemTime();
+    let frame = 0;
+    while frame < 120 {
+      TandemNative.PerfMark(16);
+      // (20 a second, as Update runs them.)
+      if frame % 3 != 2 {
+        time.VmBubble(GetGameInstance(), system, 0);
+      }
+      time.VmTestApply(system);
+      TandemNative.PerfMark(0);
+      TandemVmCostStep();
+      frame += 1;
+    }
+  }
+
   // `count` out of our V's way, a third of them riders waiting for a seat, 30
   // meshes each, hidden for 40 s: 4 s of frames at 60 fps, each a step.
   private static func Hidden(count: Int32) -> Void {
@@ -369,6 +406,10 @@ public func VmTestProxyFrame(now: Float) -> Void {
 
 // npcs::KeepsController, ControllerBack.
 public abstract class VmStubsCost {
+  public static func TandemNative_TimeFactorOf(npc: Uint32) -> Float {
+    return 1.0;
+  }
+
   public static func TandemNpcRules_KeepsController(movable: Bool, mounted: Bool, inWorkspot: Bool) -> Bool {
     return movable && !mounted && !inWorkspot;
   }
@@ -409,4 +450,10 @@ public abstract class VmStubsCost {
     let none: TandemNpcSince;
     return none;
   }
+}
+
+@addMethod(TandemTime)
+public func VmTestApply(system: ref<TandemSystem>) -> Void {
+  this.m_game = GetGameInstance();
+  this.Apply(system, false);
 }

@@ -361,12 +361,26 @@ public class TandemShots {
         k += 1;
       }
     }
+    // It sees none of them and saw none lately (since: -1): nothing to
+    // follow, nor its stat to read. Nearly every NPC of a street, ten times
+    // a second.
+    let sees: array<Bool>;
+    let any = false;
+    let i = 0;
+    for v in watched {
+      let visible = Cast<Uint32>(i + 1) != you && IsDefined(v) && senses.IsAgentVisible(v);
+      ArrayPush(sees, visible);
+      any = any || visible || npc.tandemSeenSince[i] >= 0.0;
+      i += 1;
+    }
+    if !any {
+      return;
+    }
     let game = npc.GetGame();
     let now = EngineTime.ToFloat(GameInstance.GetSimTime(game));
     let cooldown = GameInstance.GetStatsSystem(game).GetStatValue(Cast<StatsObjectID>(npc.GetEntityID()), gamedataStatType.TBHsVisibilityCooldown);
-    let i = 0;
-    for v in watched {
-      let seen = Cast<Uint32>(i + 1) != you && IsDefined(v) && senses.IsAgentVisible(v);
+    i = 0;
+    for seen in sees {
       npc.tandemSeenSince[i] = TandemCombatRules.PuppetSeenSince(seen, npc.tandemSeenSince[i], npc.tandemSeenLast[i], now, cooldown);
       if seen {
         npc.tandemSeenLast[i] = now;
