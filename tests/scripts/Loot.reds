@@ -59,10 +59,24 @@ public func VmTestPartnerLooted(record: TweakDBID, seed: Uint32) -> Void {
   this.SharedLooted(event);
 }
 
+public class VmOneItem extends VmItemData {
+  public func GetQuantity() -> Int32 {
+    return 1;
+  }
+}
+
+@addMethod(TandemStorySystem)
+public func VmTestGuest(apart: Bool) -> Void {
+  this.m_you = 2u;
+  this.m_isHost = false;
+  this.m_apart = apart;
+}
+
 public class TandemVmTestLoot {
   private static func Begin() -> ref<TandemLoot> {
     VmScene.Reset();
     TandemVmSet("loot queue", null);
+    TandemVmSet("system:TandemStorySystem", null);
     TandemVmSetInt("you", 2);
     TandemVmSetInt("items shared", 0);
     VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
@@ -170,5 +184,63 @@ public class TandemVmTestLoot {
     loot.VmTestAdded();
     TandemVmAssert(StrContains(TandemVmGetStr("logAll"), "the second copy taken out"), "the corpse's own copy");
     TandemVmEqualInt(TandemVmGetInt("items shared"), 0, "nothing told");
+  }
+
+  // A quest's prop, of the one id its record has.
+  private static func Prop() -> ref<VmItemData> {
+    let data = new VmOneItem();
+    data.vmId = ItemID.FromTDBID(t"Items.VmChip");
+    data.vmType = gamedataItemType.Gen_Misc;
+    ArrayPush(data.vmTags, n"Quest");
+    let typed = new VmItemType();
+    typed.vmType = data.vmType;
+    let item = new VmItemRecord();
+    item.vmType = typed;
+    TandemVmSet("record:Items.VmChip", item);
+    return data;
+  }
+
+  private static func Story(apart: Bool) -> ref<TandemStorySystem> {
+    let story = new TandemStorySystem();
+    story.VmTestGuest(apart);
+    TandemVmSet("system:TandemStorySystem", story);
+    return story;
+  }
+
+  // The host's quest item given to a guest far away, its own world leading
+  // there: the session's all the same, out again at the leave. Kept, it was
+  // the guest's for good, and its own story's quests test the pack for it.
+  public static func TestTheHostsPropGivenApart() -> Void {
+    let loot = TandemVmTestLoot.Begin();
+    let story = TandemVmTestLoot.Story(true);
+    let chip = TandemVmTestLoot.Prop();
+    loot.VmTestAdded();
+    loot.VmTestPartnerLooted(t"Items.VmChip", 0u);
+    TandemLoot.Added(GetPlayer(GetGameInstance()), chip.vmId, chip);
+    loot.VmTestAdded();
+    TandemVmEqualInt(story.SessionItemsLeft(), 1, "noted: taken back out at the leave");
+    TandemVmEqualInt(TandemVmGetInt("items shared"), 0, "and no news");
+  }
+
+  // Our own gig's prop, apart: our quest's alone, nobody else's.
+  public static func TestOurOwnGigsProp() -> Void {
+    let loot = TandemVmTestLoot.Begin();
+    let story = TandemVmTestLoot.Story(true);
+    loot.VmTestAdded();
+    TandemVmTestLoot.Comes(TandemVmTestLoot.Prop());
+    loot.VmTestAdded();
+    TandemVmEqualInt(TandemVmGetInt("items shared"), 0, "not the host's quest's");
+    TandemVmEqualInt(story.SessionItemsLeft(), 0, "ours to keep");
+  }
+
+  // Beside the host: its quest's, for every player, ours until we leave.
+  public static func TestAPropLootedTogether() -> Void {
+    let loot = TandemVmTestLoot.Begin();
+    let story = TandemVmTestLoot.Story(false);
+    loot.VmTestAdded();
+    TandemVmTestLoot.Comes(TandemVmTestLoot.Prop());
+    loot.VmTestAdded();
+    TandemVmEqualInt(TandemVmGetInt("items shared"), 1, "every player gets it");
+    TandemVmEqualInt(story.SessionItemsLeft(), 1, "the session's");
   }
 }

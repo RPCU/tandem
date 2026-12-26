@@ -1264,8 +1264,15 @@ public class TandemLoot extends ScriptableSystem {
     if !forced && ArrayContains(this.m_giving, record) {
       ArrayRemove(this.m_giving, record);
       if prop && IsDefined(story) {
-        story.NoteSessionItem(record, quantity);
+        story.NoteSessionItem(record, quantity, true);
       }
+      return;
+    }
+    // Apart, our own world's gigs run: their props are our quest's alone (sent
+    // to the host, its V had a gig's item it could never drop), and never the
+    // second copy of the host's.
+    if !forced && prop && IsDefined(story) && story.IsGuest() && story.Apart() {
+      TandemNative.Log(s"loot: we got \(TandemNames.Of(record)) x\(quantity) apart: our own quest's");
       return;
     }
     // A second copy of what co-op gave us (the corpse's own, looted later).
@@ -1277,12 +1284,12 @@ public class TandemLoot extends ScriptableSystem {
         TandemNative.Log(s"loot: \(TandemNames.Of(record)) is ours already (co-op): the second copy taken out");
       } else if prop && IsDefined(story) {
         // Co-op's copy is gone meanwhile: this one is the session's.
-        story.NoteSessionItem(record, quantity);
+        story.NoteSessionItem(record, quantity, false);
       }
       return;
     }
     if prop && IsDefined(story) {
-      story.NoteSessionItem(record, quantity);
+      story.NoteSessionItem(record, quantity, false);
     }
     let stack = TandemLoot.StackOf(id, quantity);
     TandemNative.SendSharedItem(0, 0u, stack.record, stack.seed, stack.quantity);
