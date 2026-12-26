@@ -64,6 +64,42 @@ private:
 // journal mirror leaves a gig's entries alone then).
 bool GigDone(std::int32_t kind, std::int32_t state, bool apart);
 
+// A gig of our own under way where our V stands: our game holds the region
+// (regions.md §9), so that a host who comes near joins that gig instead of
+// stopping it. It is under way from an objective of it done here, apart (its
+// place reached, a target down; the call that offers it is none: the V may be
+// anywhere), until its quest ends and its last nodes ran, our V has gone, or
+// nothing of it moved for long; the host's story near us comes first.
+inline constexpr float kGigReach = 150.f; // from where it last moved
+inline constexpr double kGigQuiet = 900.0;
+inline constexpr double kGigTail = 20.0;
+class GigHold {
+public:
+  // An objective of our own gig `quest` done, our V at `at`.
+  void Moved(std::uint32_t quest, const proto::Vec3 &at, double now);
+  std::uint32_t Quest() const { return m_quest; }
+  // Each tick: whether the region is held. `active`: Quest() still is;
+  // `hostScene`: the host plays a scene we share.
+  bool Update(const proto::Vec3 &at, bool active, bool hostScene, double now);
+  void Clear() { *this = GigHold{}; }
+
+private:
+  std::uint32_t m_quest{}; // 0: none under way
+  proto::Vec3 m_at{};
+  double m_movedAt{};
+  double m_overAt{-1.0}; // its quest seen over
+};
+// The two Vs come near each other with such a gig under way: both players are
+// told what becomes of it, before their games link (regions::kLinkIn, 150 m)
+// and the host's world leads; once an approach.
+inline constexpr float kGigNearIn = 250.f, kGigNearOut = 300.f;
+enum class GigNear : std::uint8_t { Nothing = 0, Say = 1, Forget = 2 };
+// `said`: told in this approach; `metres` below 0: not known.
+GigNear GigNearOf(bool said, float metres);
+// The objective entry itself Succeeded (3), of a gig's quest, while our
+// world's gigs are ours.
+bool GigMoved(std::int32_t kind, std::int32_t objectiveState, bool apart);
+
 // Rewards our own world paid in a session (RewardEvent), matched to the own
 // completion they belong to: a hustle's reward runs just before its pin is
 // seen done (the next 3 s check), a fixer's loop pays a gig's threshold

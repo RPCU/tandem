@@ -356,7 +356,9 @@ The world and the story are the host's save. As a guest:
 - **Gigs and NCPD work done away from the host are your own.** Your own
   world's are played there (some 200 m from the host), and they are
   marked done in your game when you are home. Near the host, the host's
-  are played: one you had begun waits until you are far apart again.
+  are played: one you are in the middle of stops, and goes on where you left
+  it once you are 200 m apart. A gig the host has already done goes on with
+  the host beside you. Both of you are told as you come near each other.
 - **Your own story is untouched.** While you play in the host's story,
   yours waits, and your journal shows the host's; on leaving, your journal
   and quests are back as they were. Quests done with the host are noted in
@@ -463,8 +465,9 @@ Honest and short; what tandem does about each is on the status panel.
   (the station is the driver's); ads on screens.
 - **By design, each player's own**: an emptied container still glows for a
   partner who has not looted it; vendors' stock; apartment decorations.
-- **A guest's own gig is not played together**: as the host comes near, it
-  stops and waits. The host's gigs are.
+- **A guest's own gig is played with the host only when the host has done
+  it**, and rewards the guest alone; any other waits while the host is near.
+  The host's gigs are played together and reward everyone.
 - **Other mods**: an item, vehicle or character from a mod the other game
   lacks shows there as a similar vanilla one, and both of you are told;
   mods that add quests need to be the same on every game.

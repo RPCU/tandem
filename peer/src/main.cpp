@@ -628,6 +628,14 @@ struct Options {
     bool done{};
   };
   std::vector<InteractOrder> interacts;
+  // A guest's own gig under way (--own-gig), said at its time.
+  struct GigOrder {
+    std::uint32_t quest{};
+    bool goesOn{};
+    int atSeconds{5};
+    bool done{};
+  };
+  std::vector<GigOrder> gigs;
   int interactAnswer{tandem::proto::kInteractLocal};
   // Faults on what we send (docs/architecture/consistency.md, Consistency).
   float drop{}, dup{};
@@ -1222,6 +1230,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     its name or the item's record hash; SECONDS into the session\n"
          "                     (5). Twice the same SPEC: the second is answered at once when\n"
          "                     the first was host-only or local\n"
+         "  --own-gig Q[+][@S] a guest's own gig is under way: its journal quest's hash (0:\n"
+         "                     none), + when it goes on beside the host; S into the session (5)\n"
          "  --interact-answer V a host's verdict on every guest's use: local (default: no world\n"
          "                     of ours, the guest's copy is all), performed, host-only,\n"
          "                     missing, busy, too-far, or none (silent)\n"
@@ -1644,6 +1654,21 @@ Options::InteractOrder InteractOrderOf(std::string_view spec) {
   return order;
 }
 
+// --own-gig QUEST[+][@SECONDS]
+Options::GigOrder GigOrderOf(std::string_view spec) {
+  Options::GigOrder order;
+  if (const auto at = spec.find('@'); at != std::string_view::npos) {
+    order.atSeconds = Number<int>(spec.substr(at + 1));
+    spec = spec.substr(0, at);
+  }
+  if (spec.ends_with('+')) {
+    order.goesOn = true;
+    spec.remove_suffix(1);
+  }
+  order.quest = Number<std::uint32_t>(spec);
+  return order;
+}
+
 int InteractVerdictOf(std::string_view word) {
   namespace proto = tandem::proto;
   if (word == "performed")
@@ -1987,6 +2012,8 @@ Options Parse(int argc, char **argv) {
       options.breachPrograms = ProgramsOf(value);
     else if (flag == "--interact")
       options.interacts.push_back(InteractOrderOf(value));
+    else if (flag == "--own-gig")
+      options.gigs.push_back(GigOrderOf(value));
     else if (flag == "--interact-answer")
       options.interactAnswer = InteractVerdictOf(value);
     else if (flag == "--scan-at") {
@@ -3695,6 +3722,9 @@ std::string Describe(const tandem::proto::Message &message) {
   }
   if (const auto *gates = std::get_if<proto::StoryGates>(&message))
     return std::format("story gates: player {} flags {}", gates->player, gates->flags);
+  if (const auto *gig = std::get_if<proto::OwnGig>(&message))
+    return std::format("own gig: player {} quest {}{}", gig->player, gig->quest,
+                       gig->goesOn ? " goes on" : "");
   if (const auto *passed = std::get_if<proto::NoReturn>(&message))
     return std::format("story: the host passed a point of no return (by {})",
                        passed->how == proto::kNoReturnCheckpoint ? "its checkpoint"
@@ -9314,6 +9344,15 @@ int main(int argc, char **argv) {
                                                        .timeUs = endpoint->HostNowUs()});
       Log("interact: our V uses {:x} ({:#x}), question {}", order.entity, order.choice,
           interactSeq);
+    }
+    // --own-gig: each at its time into the session (a guest's word).
+    for (auto &gig : options.gigs) {
+      if (gig.done || !devicesFrom || now < *devicesFrom + std::chrono::seconds(gig.atSeconds))
+        continue;
+      gig.done = true;
+      endpoint->SendStory(tandem::proto::OwnGig{
+          .quest = gig.quest, .goesOn = static_cast<std::uint8_t>(gig.goesOn ? 1 : 0)});
+      Log("own gig: quest {}{}", gig.quest, gig.goesOn ? ", it goes on" : "");
     }
     for (auto it = deviceAnswers.begin(); it != deviceAnswers.end();) {
       if (now < it->second.first) {

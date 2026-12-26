@@ -75,6 +75,20 @@ public abstract class VmStubsOwnContent {
     return ArraySize(ids);
   }
 
+  // own::GigHold (tests/owncontent_test.cpp): the gig the test has under way
+  // ("own gig"), held while the test says so ("own gig holds").
+  public static func TandemStory_OwnGigUnderWay() -> Uint32 {
+    return Cast<Uint32>(TandemVmGetInt("own gig"));
+  }
+
+  public static func TandemStory_OwnGigHolds(x: Float, y: Float, z: Float, active: Bool, hostScene: Bool, now: Float) -> Bool {
+    return TandemVmGetInt("own gig holds") == 1;
+  }
+
+  public static func TandemRegions_Hold(held: Bool) -> Void {
+    TandemVmSetStr("region held", TandemVmGetStr("region held") + (held ? "on " : "off "));
+  }
+
   // own::HomeHolds.
   public static func TandemStory_OwnHomeHolds(sinceApplied: Float, distance: Float) -> Bool {
     if sinceApplied >= 0.0 && sinceApplied <= 120.0 {
@@ -102,6 +116,15 @@ public class VmOwn {
 // The story system as our own content reads it: its ledger persisted.
 public class VmOwnStory extends TandemStorySystem {
   public let vmPersisted: Int32;
+  public let vmHostDid: Bool;
+
+  public func HostDid(questHash: Uint32) -> Bool {
+    return this.vmHostDid;
+  }
+
+  public func DistanceToHost() -> Float {
+    return -1.0;
+  }
 
   public func PersistLedger() -> Void {
     this.vmPersisted += 1;
@@ -126,6 +149,41 @@ public func VmApplied(key: Uint32, at: Float) -> Void {
 }
 
 public class TandemVmTestOwnContent {
+  // A gig of ours under way: the region held once, let go once, and let go
+  // with the session.
+  public static func TestAGigUnderWayHoldsTheRegion() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    TandemVmSetStr("region held", "");
+    let own = new TandemOwnContent();
+    let story = new VmOwnStory();
+    own.Start(GetGameInstance(), story);
+    own.StoryTick(1.0, false, true, true);
+    TandemVmEqualStr(TandemVmGetStr("region held"), "", "no gig: nothing said");
+    // One the host has too, not done: it waits (the host's own copy would
+    // start over ours, seen in game 2026-12-26).
+    TandemVmSetInt("own gig", 7);
+    TandemVmSetInt("own gig holds", 1);
+    story.vmHostDid = false;
+    own.StoryTick(1.5, false, true, true);
+    TandemVmEqualStr(TandemVmGetStr("region held"), "", "not done by the host: never held");
+    story.vmHostDid = true;
+    TandemVmSetInt("own gig", 7);
+    TandemVmSetInt("own gig holds", 1);
+    own.StoryTick(2.0, false, true, true);
+    own.StoryTick(3.0, false, true, false);
+    TandemVmEqualStr(TandemVmGetStr("region held"), "on ", "held, once, the host near or not");
+    TandemVmSetInt("own gig holds", 0);
+    own.StoryTick(4.0, false, true, true);
+    TandemVmEqualStr(TandemVmGetStr("region held"), "on off ", "over");
+    TandemVmSetInt("own gig holds", 1);
+    own.StoryTick(5.0, false, true, true);
+    own.Leave(6.0);
+    TandemVmEqualStr(TandemVmGetStr("region held"), "on off on off ", "let go with the session");
+    TandemVmSetInt("own gig", 0);
+    TandemVmSetInt("own gig holds", 0);
+  }
+
   // What our own game completed while ours led is noted once, as an
   // activity (no journal quest known), and the ledger persisted.
   public static func TestWatchNotesOurOwn() -> Void {

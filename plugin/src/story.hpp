@@ -238,6 +238,8 @@ public:
   std::int32_t &GatesSent() { return m_gatesSent; }
   std::map<proto::PlayerId, std::uint8_t> &GatesOf() { return m_gates; }
   gates::Watcher &GateWatcher() { return m_gateWatcher; }
+  // Host, game thread: each guest's own gig under way (proto::OwnGig).
+  std::map<proto::PlayerId, proto::OwnGig> &OwnGigs() { return m_ownGigs; }
 
   // Quest interactions (docs/architecture/story.md, "Quest interactions"),
   // game thread. Guest: what the host answered of each object's choices
@@ -306,6 +308,7 @@ private:
   bool m_hostWorldUsed{};
   std::int32_t m_gatesSent{-1};
   std::map<proto::PlayerId, std::uint8_t> m_gates;
+  std::map<proto::PlayerId, proto::OwnGig> m_ownGigs;
   gates::Watcher m_gateWatcher;
   story::HostMoment m_moment;
   story::Posture m_posture;

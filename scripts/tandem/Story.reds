@@ -216,6 +216,7 @@ public class TandemStorySystem extends ScriptableSystem {
   private let m_lastQuest: Uint32;
   private let m_lastQuestAt: Float;
   private let m_guestNotes: ref<TandemGuestNotes>;
+  private let m_gigNotes: ref<TandemGigNotes>;
 
   // The dialogue's choice hubs (a call's choices: Holocall.reds).
   public func Dialogue() -> ref<TandemDialogue> {
@@ -225,6 +226,11 @@ public class TandemStorySystem extends ScriptableSystem {
   // What a guest is told once a session (GuestNotes.reds).
   public func GuestNotes() -> ref<TandemGuestNotes> {
     return this.m_guestNotes;
+  }
+
+  // A guest's gig under way, told as the two come near (GigNotes.reds).
+  public func GigNotes() -> ref<TandemGigNotes> {
+    return this.m_gigNotes;
   }
 
   // Our listen-in conversation and theirs (Dialogue.reds asks whose a line is).
@@ -323,6 +329,7 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_dialogue = new TandemDialogue();
     this.m_dialogue.Start(this.GetGameInstance(), this);
     this.m_guestNotes = TandemGuestNotes.New(this);
+    this.m_gigNotes = TandemGigNotes.New(this);
     this.m_objectives = new TandemObjectives();
     this.m_objectives.Start(this.GetGameInstance(), this.m_journal);
     this.m_notes = new TandemJoinNotes();
@@ -994,14 +1001,25 @@ public class TandemStorySystem extends ScriptableSystem {
     return this.m_journal;
   }
 
+  // The host plays a scene our V would share (Restrictions.reds: 40 m).
+  public func HostSceneNear() -> Bool {
+    let distance = this.DistanceToHost();
+    return distance >= 0.0 && distance <= 40.0 && (this.StoryFlagsOf(this.m_host) & 16) != 0;
+  }
+
   // How far our V is from the host's (a guest; -1: the host is not drawn).
   public func DistanceToHost() -> Float {
-    let at = TandemNative.RemotePosition(this.m_host);
-    let player = GetPlayer(this.GetGameInstance());
-    if at.W < 0.5 || !IsDefined(player) {
+    return this.DistanceTo(this.m_host);
+  }
+
+  // How far our V is from another player's (-1: not known).
+  public func DistanceTo(player: Uint32) -> Float {
+    let at = TandemNative.RemotePosition(player);
+    let ours = GetPlayer(this.GetGameInstance());
+    if at.W < 0.5 || !IsDefined(ours) {
       return -1.0;
     }
-    return Vector4.Distance(at, player.GetWorldPosition());
+    return Vector4.Distance(at, ours.GetWorldPosition());
   }
 
   // A remote player's puppet (null if none), through the main system.
@@ -1272,6 +1290,7 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_restrictions.HostTick(this.Now(), this.m_ourTier);
     this.m_objectives.HostTick(this.Now());
     this.m_notes.HostTick(this.Now());
+    this.m_gigNotes.HostTick(this.Now(), this.m_others);
     // Our scripted moment, for the guests beside us to watch (Spectate.reds).
     // A conversation listened in is no moment to watch: the players near
     // hear it, one who walks off leaves it (scene-replay.md §14), never
@@ -1405,7 +1424,7 @@ public class TandemStorySystem extends ScriptableSystem {
   }
 
   // The gameJournalQuest above an entry (itself when it is one).
-  private func QuestOf(entry: wref<JournalEntry>) -> wref<JournalEntry> {
+  public func QuestOf(entry: wref<JournalEntry>) -> wref<JournalEntry> {
     let current = entry;
     let depth = 0;
     while IsDefined(current) && depth < 16 {
@@ -1993,6 +2012,7 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_dialogue.Close();
     if IsDefined(this.m_guestNotes) {
       this.m_guestNotes.Forget();
+      this.m_gigNotes.Forget();
     }
     this.m_objectives.ClearPins();
     this.m_scenes.Leave();
@@ -2630,9 +2650,6 @@ public class TandemStorySystem extends ScriptableSystem {
     let own: array<Uint32>;
     let ownStates: array<Int32>;
     this.Walk(own, ownStates);
-    if IsDefined(this.m_guestNotes) && this.OwnGigUnderWay(own, ownStates) {
-      this.m_guestNotes.OwnGigWaits();
-    }
     let hidden = 0;
     let again = 0;
     for hash in own {
@@ -2670,17 +2687,21 @@ public class TandemStorySystem extends ScriptableSystem {
     ArrayClear(this.m_givenStates);
   }
 
-  // A gig of our own under way that the host's journal has not: it goes off
-  // our tracker as the host's world leads.
-  private func OwnGigUnderWay(own: array<Uint32>, states: array<Int32>) -> Bool {
-    let i = 0;
-    while i < ArraySize(own) {
-      if states[i] == 2 && !ArrayContains(this.m_snapshotHashes, own[i]) && IsDefined(this.m_journal.GetEntry(own[i]) as JournalQuest) && this.GigEntry(own[i]) {
-        return true;
-      }
-      i += 1;
+  // The host has done this quest, as its journal says (its snapshot and every
+  // change since): its game starts nothing of it again.
+  public func HostDid(questHash: Uint32) -> Bool {
+    let i = ArrayFindFirst(this.m_snapshotHashes, questHash);
+    return i >= 0 && this.m_snapshotStates[i] == 3;
+  }
+
+  // A quest's title in our own journal ("A quest": not in it).
+  public func QuestTitle(questHash: Uint32) -> String {
+    let entry: wref<JournalQuest> = null;
+    if IsDefined(this.m_journal) {
+      entry = this.m_journal.GetEntry(questHash) as JournalQuest;
     }
-    return false;
+    let title = IsDefined(entry) ? GetLocalizedText(entry.GetTitle(this.m_journal)) : "";
+    return StrLen(title) > 0 ? title : TandemText.Get("Done-Unknown");
   }
 
   public func Apart() -> Bool {

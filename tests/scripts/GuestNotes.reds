@@ -86,14 +86,12 @@ public class TandemVmTestGuestNotes {
     TandemVmTestGuestNotes.Said("Story-OnYourOwn Story-OnYourOwn ", "and in the next session");
   }
 
-  // Who picks, and our own gig's wait: once each.
-  public static func TestTheOthersAreToldOnce() -> Void {
+  // Who picks: once.
+  public static func TestWhoPicksIsToldOnce() -> Void {
     let notes = TandemVmTestGuestNotes.New(new VmNotesStory());
     notes.HostPicks();
     notes.HostPicks();
-    notes.OwnGigWaits();
-    notes.OwnGigWaits();
-    TandemVmTestGuestNotes.Said("Dialogue-HostPicks Story-OwnGigWaits ", "once each");
+    TandemVmTestGuestNotes.Said("Dialogue-HostPicks ", "once");
   }
 }
 
