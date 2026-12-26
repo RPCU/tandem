@@ -636,6 +636,7 @@ struct NetThread::Impl {
     auto nextMinute = std::chrono::steady_clock::now() + 60s;
     auto lastTraffic = endpoint->Traffic();
     auto lastTrafficUs = net::NowUs();
+    std::uint64_t notFinite = 0; // messages dropped so (Endpoint::NetCounters), as last said
     auto nextStatus = std::chrono::steady_clock::now() + 500ms;
     bool ended = false;
     SilentWatch silentWatch;
@@ -2322,6 +2323,10 @@ struct NetThread::Impl {
             c.statesHeld, c.statesSkipped, c.npcMotions, c.npcWhole);
         const auto perf = std::format("perf: {}; queues at most: {}", Perf::Get().Report(),
                                       runtime.QueueReport());
+        if (c.notFinite != std::exchange(notFinite, c.notFinite))
+          log::Warn("net: {} message(s) of this session dropped: a place, a damage or a speed in "
+                    "them is no number",
+                    c.notFinite);
         if (asked) {
           log::Always("{}", line);
           log::Always("{}", perf);

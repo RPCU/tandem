@@ -1,4 +1,5 @@
 #include "tandem/consistency.hpp"
+#include "tandem/finite.hpp"
 #include "tandem/protocol.hpp"
 
 #include <doctest/doctest.h>
@@ -2923,4 +2924,39 @@ TEST_CASE("a scene's section, a held prop's grip, its picture: story messages, a
   slow.fadeSeconds = kMaxFadeSeconds + 1.f;
   CHECK_FALSE(Decode(Encode(slow)).has_value());
   CHECK_FALSE(Decode(Encode(SceneLook{.fade = kFadeIn})).has_value());
+}
+
+TEST_CASE("a message whose numbers are none is dropped, a list keeps its good entries") {
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  const float inf = std::numeric_limits<float>::infinity();
+  const auto kept = [](Message message) { return KeepFinite(message); };
+  CHECK(kept(PlayerState{.position = {1.f, 2.f, 3.f}}));
+  CHECK_FALSE(kept(PlayerState{.position = {nan, 2.f, 3.f}}));
+  CHECK_FALSE(kept(PlayerState{.velocity = {0.f, 0.f, inf}}));
+  CHECK_FALSE(kept(PlayerMotion{.position = {0.f, inf, 0.f}}));
+  CHECK_FALSE(kept(VehicleMotion{.position = {0.f, nan, 0.f}}));
+  CHECK_FALSE(kept(NpcSpawn{.npc = 1, .position = {0.f, 0.f, nan}}));
+  CHECK_FALSE(kept(NpcSpawn{.npc = 1, .yaw = inf}));
+  CHECK_FALSE(kept(NpcMotion{.origin = {nan, 0.f, 0.f}}));
+  CHECK_FALSE(kept(PlayerHit{.player = 1, .npc = 2, .physical = nan}));
+  CHECK_FALSE(kept(NpcHit{.npc = 2, .damage = inf}));
+  CHECK_FALSE(kept(NpcHealth{.npc = 2, .health = nan}));
+  // Texts, lists and marks with no number of the kind.
+  CHECK(kept(Hello{.name = "V"}));
+  CHECK(kept(Roster{.players = {{1, "V"}, {2, "V (2)"}}}));
+
+  Message states = NpcStates{.npcs = {{.npc = 1, .position = {nan, 0.f, 0.f}},
+                                      {.npc = 2, .position = {4.f, 5.f, 6.f}},
+                                      {.npc = 3, .velocity = {0.f, inf, 0.f}}}};
+  CHECK(KeepFinite(states));
+  REQUIRE(std::get<NpcStates>(states).npcs.size() == 1);
+  CHECK(std::get<NpcStates>(states).npcs[0].npc == 2);
+
+  // How it left stands without its speed.
+  Message exit = VehicleExit{.player = 2, .kind = ExitKind::Thrown, .velocity = {nan, 1.f, 1.f}};
+  CHECK(KeepFinite(exit));
+  CHECK(std::get<VehicleExit>(exit).velocity == Vec3{});
+  // Mended by their handlers (the rest of what they say holds).
+  CHECK(kept(Elsewhere{.place = Place::Johnny, .anchor = {nan, 0.f, 0.f}}));
+  CHECK(kept(TimeEffect{.abilities = 1, .scale = nan}));
 }

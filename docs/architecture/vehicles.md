@@ -530,15 +530,16 @@ again`): out and in. The driver of the car our V rides in too: its empty
   early: getting out, the driver leaving, a refusal) stands one frame and
   is logged (`ride early: engine frame N: WHY: the car handed back to
 MoveBody`, the first 10 at info) and counted (`taken over`, `handed
-back`). Known limit (0.4.1): that frame shows only when someone leaves a
-  car still moving fast (a142, frame 18159, the driver getting out,
-  2026-12-23: `not asked the tick before`, after `car left parked`: its
-  stream ended, the car settled where it was last sent, `SettleBody`). Left
-  so: moving the car on that frame only moves the standing frame to the
-  next (V sees MoveBody's move a frame late, so a frame of travel is lost
-  somewhere), and shedding it over `kCatchUpS` needs MoveBody's targets,
-  which stop with the stream; with our V getting out, the camera is not in
-  the car. `vehicle ride early on` while on keeps the ask: clearing it
+back`). A driver getting
+  out at speed (over 2 m/s) no longer hands the car back: it rolls on by its
+  driver's word (`vehicle-combat.md`, "The car rolls on, still ours"), and
+  `FollowRollers` asks the early move on the exit's tick and each after it
+  (`tests/scripts/Rolls.reds`, `TestTheEarlyMoveIsAskedAcrossTheExit`;
+  in game: the `pair-driver-jumps-out` scenarios refuse a hand-back, not run
+  yet). Until 2026-12-24 its stream ended there and the car stood (a142, frame
+  18159, 2026-12-23: `not asked the tick before`, after `car left parked`).
+  Left: under 2 m/s (a few cm), and our own V getting out, the camera no
+  longer in the car. `vehicle ride early on` while on keeps the ask: clearing it
   declined the next frame, drawn as both steps in one (36.7 m/s, ride 71 at
   18 m/s, 2026-12-23). The
   cars' weak handles are let go at the world's detach and at

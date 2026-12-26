@@ -165,7 +165,7 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Popup-CoopOff` | Co-op is off | Coop désactivée | Coop.reds |
 | `Popup-Report` | Bug report | Rapport de bug | Coop.reds |
 | `Report-Failed` | The report could not be written. tandem's log in red4ext/logs says why. | Le rapport n'a pas pu être écrit. Le journal de tandem dans red4ext/logs dit pourquoi. | Coop.reds |
-| `Report-Written` | Written in the game's folder: {1} It holds tandem's log, … Attach it to your bug report. | Écrit dans le dossier du jeu : {1} Il contient le journal de tandem, … Joignez-le à votre rapport de bug. | Coop.reds |
+| `Report-Written` | Written in the game's folder: {1} It holds tandem's logs, … Attach it to a new issue at github.com/RPCU/tandem/issues. | Écrit dans le dossier du jeu : {1} Il contient les journaux, … Joignez-le à un nouveau ticket sur github.com/RPCU/tandem/issues. | Coop.reds |
 | `Menu-Settings` | Settings | Paramètres | Coop.reds |
 | `Menu-Screen` | Name and screen | Nom et affichage | Coop.reds |
 | `Menu-CopyCode` | Copy the join code | Copier le code d'invitation | Coop.reds |
@@ -203,9 +203,8 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Party-Metres` | {1} m | {1} m | PartyHud.reds |
 | `Party-Kilometres` | {1} km | {1} km | PartyHud.reds |
 | `Session-NeedsExpansion` | Co-op is off: tandem needs Phantom Liberty on every player's game | Coop désactivée : tandem demande Phantom Liberty dans le jeu de chaque joueur | System.reds |
-| `Status-None` | Not in a session | Aucune session | Coop.reds |
+| `Status-None` | Not in a session: host one for your friends, or join theirs with the code they send you | Aucune session : hébergez-en une pour vos amis, ou rejoignez la leur avec le code qu'ils vous envoient | Coop.reds |
 | `Status-CompatOff` | Co-op is off: a startup check failed | Coop désactivée : une vérification au démarrage a échoué | Coop.reds |
-| `Status-Differences` | {1} difference(s) between your games: see tandem's log | {1} différence(s) entre vos jeux : voir le journal de tandem | Coop.reds |
 | `Status-Host` | {1} (host) | {1} (hôte) | Coop.reds |
 | `Status-You` | {1} (you) | {1} (vous) | Coop.reds |
 | `Status-Ping` | {1} - {2} ms | {1} - {2} ms | Coop.reds |
@@ -257,12 +256,12 @@ into the others as `{1}` or `{2}`.
 | `Degraded-Off` | Co-op runs without: {1} | La coop fonctionne sans : {1} | Degraded.reds |
 | `Degraded-Chosen` | By your settings, co-op runs without: {1} | Selon vos réglages, la coop fonctionne sans : {1} | Degraded.reds |
 | `Degraded-Back` | Back to normal: {1} | De retour à la normale : {1} | Degraded.reds |
-| `Degraded-Fallback` | Co-op fell back: {1} | La coop s'est rabattue sur un repli : {1} | Degraded.reds |
+| `Degraded-Fallback` | Co-op hiccup: {1} | Petit raté de la coop : {1} | Degraded.reds |
 | `Degraded-Other` | {1}'s game runs without: {2} | Le jeu de {1} fonctionne sans : {2} | Degraded.reds |
 | `Degraded-OtherBack` | {1}'s game is back to normal: {2} | Le jeu de {1} est revenu à la normale : {2} | Degraded.reds |
 | `Degraded-StatusOff` | Runs without: {1} | Fonctionne sans : {1} | Degraded.reds |
 | `Degraded-StatusChosen` | Runs without (your setting): {1} | Fonctionne sans (votre réglage) : {1} | Degraded.reds |
-| `Degraded-StatusFallback` | Fell back {2} time(s): {1} | Repli utilisé {2} fois : {1} | Degraded.reds |
+| `Degraded-StatusFallback` | Hiccup, {2} time(s): {1} | Raté, {2} fois : {1} | Degraded.reds |
 | `Degraded-Id-puppet-movement` | the movement of other players and shared NPCs | le déplacement des autres joueurs et des PNJ partagés | Degraded.reds |
 | `Degraded-Id-pose-stream` | the other players' body animation | l'animation du corps des autres joueurs | Degraded.reds |
 | `Degraded-Id-quest-nodes` | the reading of quests (story sync, private scenes) | la lecture des quêtes (synchro de l'histoire, scènes privées) | Degraded.reds |
@@ -383,16 +382,16 @@ mods by category), a startup warning, the core feature sentences that
 | `Said-DiffersScriptsTweaks` | {1}'s tandem scripts and tweaks differ from yours: install the whole release again on both games | les scripts et les tweaks tandem de {1} diffèrent des vôtres : réinstallez la version complète sur les deux jeux | Text.reds |
 | `Said-DiffersScripts` | {1}'s tandem scripts differ from yours: install the whole release again on both games | les scripts tandem de {1} diffèrent des vôtres : réinstallez la version complète sur les deux jeux | Text.reds |
 | `Said-DiffersTweaks` | {1}'s tandem tweaks differ from yours: install the whole release again on both games | les tweaks tandem de {1} diffèrent des vôtres : réinstallez la version complète sur les deux jeux | Text.reds |
-| `Said-GameVersion` | This tandem is built for Cyberpunk 2077 patch {1}; this game is version {2}. Co-op is off: install the tandem release made for your game. | Ce tandem est fait pour le patch {1} de Cyberpunk 2077 ; ce jeu est en version {2}. La coop est désactivée : installez la version de tandem faite pour votre jeu. | Text.reds |
-| `Said-ModMissing` | {1} is not installed. tandem needs {1} {2} or newer. Co-op is off. | {1} n'est pas installé. tandem a besoin de {1} {2} ou plus récent. La coop est désactivée. | Text.reds |
-| `Said-ModOld` | {1} is too old: tandem needs {2} or newer. Co-op is off. | {1} est trop ancien : tandem a besoin de la version {2} ou plus récente. La coop est désactivée. | Text.reds |
-| `Said-ScriptsMissing` | tandem's scripts are missing (r6/scripts/tandem): install the whole release again. Co-op is off. | Les scripts de tandem sont absents (r6/scripts/tandem) : réinstallez la version complète. La coop est désactivée. | Text.reds |
-| `Said-TweaksMissing` | tandem's tweaks are missing (r6/tweaks/tandem): install the whole release again. Co-op is off. | Les tweaks de tandem sont absents (r6/tweaks/tandem) : réinstallez la version complète. La coop est désactivée. | Text.reds |
+| `Said-GameVersion` | This tandem is made for Cyberpunk 2077 patch {1}; your game is version {2}. Co-op is off. Update your game, or install the tandem release made for it. | Ce tandem est fait pour le patch {1} de Cyberpunk 2077 ; votre jeu est en version {2}. La coop est désactivée. Mettez votre jeu à jour, ou installez la version de tandem faite pour lui. | Text.reds |
+| `Said-ModMissing` | {1} is not installed: tandem needs it, {2} or newer. Co-op is off. Close the game and extract the whole tandem zip into the game's folder again: {1} is in it. | {1} n'est pas installé : tandem en a besoin, en version {2} ou plus récente. La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu : {1} est dedans. | Text.reds |
+| `Said-ModOld` | {1} is too old: tandem needs {2} or newer. Co-op is off. Close the game and extract the whole tandem zip into the game's folder again: the right {1} is in it. | {1} est trop ancien : tandem a besoin de la version {2} ou plus récente. La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu : le bon {1} est dedans. | Text.reds |
+| `Said-ScriptsMissing` | Some of tandem's files are missing (r6/scripts/tandem). Co-op is off. Close the game and extract the whole tandem zip into the game's folder again. | Des fichiers de tandem sont absents (r6/scripts/tandem). La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu. | Text.reds |
+| `Said-TweaksMissing` | Some of tandem's files are missing (r6/tweaks/tandem). Co-op is off. Close the game and extract the whole tandem zip into the game's folder again. | Des fichiers de tandem sont absents (r6/tweaks/tandem). La coop est désactivée. Fermez le jeu et extrayez de nouveau tout le zip de tandem dans le dossier du jeu. | Text.reds |
 | `Said-ExpansionDisabled` | Phantom Liberty is owned but not installed or not enabled in this game. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Install and enable it. Co-op is off. | Phantom Liberty est possédé mais pas installé ou pas activé dans ce jeu. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et avantages de la Relic qu'un V apporte n'existent qu'avec). Installez-le et activez-le. La coop est désactivée. | Text.reds |
 | `Said-ExpansionMissing` | This game does not have the Phantom Liberty expansion. tandem needs it on every player's game (the items, vehicles and Relic perks a V brings only exist with it). Co-op is off. | Ce jeu n'a pas l'extension Phantom Liberty. tandem en a besoin sur le jeu de chaque joueur (les objets, véhicules et avantages de la Relic qu'un V apporte n'existent qu'avec). La coop est désactivée. | Text.reds |
-| `Reason-ListenPort` | could not listen on UDP port {1} (another program, or another game, has it) | impossible d'écouter sur le port UDP {1} (un autre programme, ou un autre jeu, l'utilise) | Text.reds |
-| `Reason-UnknownHost` | unknown host {1} | hôte inconnu : {1} | Text.reds |
-| `Reason-UnknownRelay` | unknown relay {1} | relais inconnu : {1} | Text.reds |
+| `Reason-ListenPort` | UDP port {1} is in use: close the other program or the other game that has it, then host again | le port UDP {1} est déjà pris : fermez l'autre programme ou l'autre jeu qui l'utilise, puis hébergez de nouveau | Text.reds |
+| `Reason-UnknownHost` | no computer named {1} was found: check the address | aucun ordinateur nommé {1} : vérifiez l'adresse | Text.reds |
+| `Reason-UnknownRelay` | the server that finds games ({1}) was not found: check your connection | le serveur qui trouve les parties ({1}) est introuvable : vérifiez votre connexion | Text.reds |
 | `Reason-Socket` | could not open a network socket | impossible d'ouvrir une connexion réseau | Text.reds |
 | `Reason-NeedsRelay` | a join code needs a relay (relay = host:port in tandem.ini) | un code a besoin d'un relais (relay = hôte:port dans tandem.ini) | Text.reds |
 | `Reason-RelayError` | the relay refused us (error {1}) | le relais nous a refusés (erreur {1}) | Text.reds |
@@ -420,12 +419,12 @@ in either: `TandemText.Said`, above.
 | `Reason-RelaySilent` | no answer from the server that finds games: check your connection | le serveur qui trouve les parties ne répond pas : vérifiez votre connexion | Text.reds |
 | `Reason-RelayToken` | the relay refused our host token | le relais a refusé notre jeton d'hôte | Text.reds |
 | `Reason-RelayNoSession` | the host left | l'hôte est parti | Text.reds |
-| `Reason-RelayBusy` | the relay has too many sessions open | le relais a trop de sessions ouvertes | Text.reds |
+| `Reason-RelayBusy` | the server that finds games is full: try again later | le serveur qui trouve les parties est plein : réessayez plus tard | Text.reds |
 | `Reason-RelayTaken` | another host holds this session on the relay | un autre hôte tient cette session sur le relais | Text.reds |
 | `Reason-RelayNoCode` | no game has this code: ask your friend for their current one | aucune partie n'a ce code : demandez à votre ami son code actuel | Text.reds |
 | `Reason-RelayThrottled` | too many join attempts: try again in a minute | trop de tentatives : réessayez dans une minute | Text.reds |
 | `Reason-RelaySocket` | could not open a socket to the relay | impossible d'ouvrir une connexion vers le relais | Text.reds |
-| `Reason-RelaySourceBusy` | the relay hosts as many sessions from your address as it may | le relais héberge déjà autant de sessions de votre adresse qu'il le peut | Text.reds |
+| `Reason-RelaySourceBusy` | too many sessions are hosted from your internet connection: end one, then host again | trop de sessions sont hébergées depuis votre connexion Internet : fermez-en une, puis hébergez de nouveau | Text.reds |
 
 ### Players
 
@@ -557,9 +556,9 @@ in either: `TandemText.Said`, above.
 | `Transit-Leaving` | {1}'s ride is leaving: ride along, or follow | Le véhicule de {1} part : montez, ou suivez | Text.reds, Transit.reds |
 | `Transit-RideWith` | Ride with {1} | Monter avec {1} | Transit.reds |
 | `Transit-Follow` | Follow | Suivre | Transit.reds |
-| `Transit-Following` | Following {1}: join them when the ride is over | Vous suivez {1} : rejoignez-le à la fin du trajet | Transit.reds |
+| `Transit-Following` | Following {1}: join them when the ride is over | Vous suivez {1} : retrouvez-vous à la fin du trajet | Transit.reds |
 | `Transit-YouRide` | You ride with {1} | Vous voyagez avec {1} | Transit.reds |
-| `Transit-Full` | No seat for you in {1}'s ride: follow it, and join them when it is over | Pas de place pour vous dans le véhicule de {1} : suivez-le, et rejoignez-le à la fin du trajet | Transit.reds |
+| `Transit-Full` | No seat for you in {1}'s ride: follow it, and join them when it is over | Pas de place pour vous dans le véhicule de {1} : suivez-le, et retrouvez-vous à la fin du trajet | Transit.reds |
 | `Transit-RideOver` | the ride is over | le trajet est terminé | Transit.reds |
 
 ### Fast travel and regroup
@@ -575,7 +574,7 @@ in either: `TandemText.Said`, above.
 | `Travel-Scene` | {1} is starting a scene | {1} lance une scène | Text.reds, Travel.reds |
 | `Travel-Taken` | {1} was taken somewhere else | On a emmené {1} ailleurs | Text.reds, Travel.reds |
 | `Travel-Along` | The story took {1} elsewhere, and you with them | L'histoire a mené {1} ailleurs, et vous avec | Travel.reds |
-| `Travel-Asks` | {1} asks you to join them | {1} vous demande de le rejoindre | Text.reds, Travel.reds |
+| `Travel-Asks` | {1} asks you to join them | {1} vous demande de venir | Text.reds, Travel.reds |
 | `Travel-Join` | Join {1} | Rejoindre {1} | Travel.reds |
 | `Activities-WaitingAll` | Waiting for the others to agree... | En attente de l'accord des autres... | Activities.reds |
 | `Activities-WaitingSleep` | Waiting for the others to agree to sleep until {1}... | En attente de l'accord des autres pour dormir jusqu'à {1}... | Activities.reds |
@@ -649,9 +648,9 @@ in either: `TandemText.Said`, above.
 | `Trade-Not-Charges` | it is counted in charges | il se compte en charges | Trade.reds |
 | `Garage-Credited` | {1} got a vehicle: noted as earned with them | {1} a obtenu un véhicule : noté comme gagné ensemble | Garage.reds, System.reds |
 | `Garage-Kept` | New vehicle in your garage, earned with {1} | Nouveau véhicule dans votre garage, gagné avec {1} | Garage.reds, System.reds |
-| `Garage-LendLeft` | {1}'s car: they left the session | Voiture de {1} : il a quitté la session | Garage.reds, System.reds |
-| `Garage-LendAboard` | {1}'s car: only with them aboard | Voiture de {1} : seulement avec lui à bord | Garage.reds, System.reds |
-| `Garage-LendKept` | {1}'s car: they keep it to themselves | Voiture de {1} : il la garde pour lui | Garage.reds, System.reds |
+| `Garage-LendLeft` | {1}'s car: they left the session | Voiture de {1}, qui a quitté la session | Garage.reds, System.reds |
+| `Garage-LendAboard` | {1}'s car: only with them aboard | Voiture de {1} : seulement avec {1} à bord | Garage.reds, System.reds |
+| `Garage-LendKept` | {1}'s car: they keep it to themselves | Voiture de {1}, qui ne la prête pas | Garage.reds, System.reds |
 | `Levels-Scaled` | Co-op: enemies are scaled to level {1} | Coop : les ennemis sont ajustés au niveau {1} | Levels.reds |
 | `Saves-Failed` | Co-op: the game could not be saved. Save it yourself to keep what your V earned. | Coop : la partie n'a pas pu être sauvegardée. Sauvegardez vous-même pour garder ce que votre V a gagné. | Saves.reds |
 | `Saves-WhenYouCan` | Co-op: save your game when you can, to keep what your V earned. | Coop : sauvegardez dès que possible, pour garder ce que votre V a gagné. | Saves.reds |
@@ -706,7 +705,7 @@ in either: `TandemText.Said`, above.
 | `Phone-Invite` | Ask {1} to join you | Proposer à {1} de vous rejoindre | PhoneContacts.reds |
 | `Phone-InviteAbout` | {1} is offered a fast travel to you | {1} se voit proposer un voyage rapide jusqu'à vous | PhoneContacts.reds |
 | `Phone-Cancelled` | Call to {1} cancelled | Appel à {1} annulé | Comms.reds |
-| `Phone-Invited` | Asked {1} to join you | Proposé à {1} de vous rejoindre | PhoneContacts.reds |
+| `Phone-Invited` | Asked {1} to join you | Invitation envoyée à {1} | PhoneContacts.reds |
 | `Phone-Unreachable` | {1} can't be reached right now | {1} est injoignable pour l'instant | Trade.reds |
 | `Trade-NotNow` | You can't trade right now | Échange impossible pour l'instant | Trade.reds |
 | `Story-RestrictHolstered` | {1}'s scene: weapons away. | Scène de {1} : armes rangées. | Restrictions.reds |
