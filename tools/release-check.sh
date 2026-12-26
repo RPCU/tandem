@@ -197,6 +197,16 @@ for binary in tandem.dll tandem-report.exe; do
   else
     bad "$binary does not carry build $build"
   fi
+  # Its version resource (plugin/version.rc.in): what Windows and an
+  # antivirus show of it.
+  if python3 -I -c 'import sys
+said = open(sys.argv[1], "rb").read()
+sys.exit(not all(text.encode("utf-16-le") in said for text in sys.argv[2:]))' \
+    "$work/$binary" OriginalFilename "$binary" "$release"; then
+    ok "$binary says what it is (tandem $release)"
+  else
+    bad "$binary has no version resource of $release (plugin/version.rc.in)"
+  fi
 done
 
 # The guides: the build appended, and the versions the plugin checks.

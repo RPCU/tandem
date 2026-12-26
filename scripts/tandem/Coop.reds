@@ -317,7 +317,7 @@ public class TandemCoop {
       }
     }
     // What differs from the other players' games: said on screen when it
-    // was found, and counted here (the log and the bug report have the words).
+    // was found, and kept here, with what to do about it.
     // Each player's mods against ours, in words (Mods.reds).
     if status.state == 3 {
       for player in TandemModsNative.ModPlayers() {
@@ -327,10 +327,8 @@ public class TandemCoop {
         }
       }
     }
-    let warnings = TandemNative.CompatWarnings();
-    let differences = ArraySize(warnings);
-    if differences > 0 {
-      ArrayPush(lines, TandemText.FE(english, "Status-Differences", s"\(differences)"));
+    for warning in TandemNative.CompatWarnings() {
+      ArrayPush(lines, english ? warning : TandemText.Said(warning));
     }
     // What this game runs without, the fallbacks it took, and what the other
     // players' games said (Degraded.reds): kept here after their notices.
@@ -1415,6 +1413,8 @@ public class TandemCoopMenu {
       text.SetStyle(r"base\\gameplay\\gui\\common\\main_colors.inkstyle");
       text.BindProperty(n"tintColor", i == 0 ? n"MainColors.Blue" : n"MainColors.Red");
       text.SetFitToContent(true);
+      // (A long line, a partner's mods, goes on below, clear of the menu's list.)
+      text.SetWrapping(true, 2200.0);
       text.SetHAlign(inkEHorizontalAlign.Right);
       text.SetHorizontalAlignment(textHorizontalAlignment.Right);
       text.SetMargin(inkMargin(0.0, 0.0, 0.0, i == 0 ? 12.0 : 4.0));

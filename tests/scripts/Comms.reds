@@ -139,8 +139,8 @@ public func VmTestCalling(player: Uint32, name: String) -> Void {
 }
 
 @addMethod(TandemComms)
-public func VmTestLinkChanged(player: Uint32, now: Int32, before: Int32) -> Void {
-  this.LinkChanged(player, now, before);
+public func VmTestLinkChanged(player: Uint32, now: Int32, before: Int32, opt over: Bool) -> Void {
+  this.LinkChanged(player, now, before, over);
 }
 
 @addMethod(TandemComms)
@@ -326,6 +326,9 @@ public class TandemVmTestComms {
     let notices = TandemVmGetInt("notices");
     comms.VmTestLinkChanged(2u, 1, 0);
     TandemVmEqualInt(TandemVmGetInt("notices"), notices + 1, "link = ask: our request out, said");
+    // The last session's link, heard of after a join: not a link broken.
+    comms.VmTestLinkChanged(2u, 0, 3, true);
+    TandemVmEqualInt(TandemVmGetInt("notices"), notices + 1, "an ended session's link: nothing said");
     comms.VmTestCalling(2u, "Judy");
     TandemVmSetInt("gone:2", 1);
     comms.VmTestLinkChanged(2u, 0, 1);

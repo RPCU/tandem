@@ -1,0 +1,27 @@
+// What Windows shows of a file of ours (Properties, Details; an antivirus's
+// question): its name, release and origin. Configured by CMake for each.
+1 VERSIONINFO
+FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+FILEOS 0x40004L
+FILETYPE @RC_TYPE@
+{
+  BLOCK "StringFileInfo"
+  {
+    BLOCK "040904b0"
+    {
+      VALUE "CompanyName", "RPCU/tandem on GitHub (unofficial fan work)"
+      VALUE "FileDescription", "@RC_DESCRIPTION@"
+      VALUE "FileVersion", "@PROJECT_VERSION@"
+      VALUE "InternalName", "@RC_FILE@"
+      VALUE "LegalCopyright", "MIT licence, https://github.com/RPCU/tandem"
+      VALUE "OriginalFilename", "@RC_FILE@"
+      VALUE "ProductName", "tandem"
+      VALUE "ProductVersion", "@PROJECT_VERSION@"
+    }
+  }
+  BLOCK "VarFileInfo"
+  {
+    VALUE "Translation", 0x409, 1200
+  }
+}
