@@ -3312,6 +3312,9 @@ public class TandemSystem extends ScriptableSystem {
           }
           this.m_you = 0u;
           ArrayClear(this.m_away);
+          // Nor a body of theirs still to be made: nobody's now.
+          ArrayClear(this.m_joins);
+          ArrayClear(this.m_rebuild);
           // Guest: the devices the session changed, back as our own save
           // had them (Devices.reds); the world stays.
           let ended = TandemDevices.Get(this.GetGameInstance());
