@@ -8427,8 +8427,9 @@ int main(int argc, char **argv) {
           frozenAtUs.reset();
         }
         if (car && !frozen) {
-          car->worldRate = tandem::proto::PackRate(1.f); // our world never slows
-          endpoint->SendLocalVehicle(*car);
+          auto said = *car;
+          said.worldRate = tandem::proto::PackRate(1.f); // our world never slows
+          endpoint->SendLocalVehicle(said);
           frozenWatch.Said(*car);
           lastCar = car;
           // The NPC at the wheel goes where the car goes (10 Hz).
