@@ -537,7 +537,13 @@ signals A -> B`. Off (degraded `vehicle lamps`): the lamps stay dark and
   shared 96 vehicles of, took the game down twice, `+0x22CA324`), never within
   5 m of a vehicle of ours still standing or 2.5 m of another proxy's body
   (`OwnNear`: copies spawned onto each other flickered and burnt on one
-  game). `street list` counts the proxies wrecked here only. With this
+  game). A player's vehicle stays where it stands, so it is judged closer
+  (`traffic::OwnInTheWay`): 2.5 m for one every game has (our V's last or
+  summoned one, a partner's copy: solid to the car's owner too), and one of
+  ours the others do not have (called before it) only where the two would
+  touch. By 5 m a guest back in the session had no body, for as long as they
+  stood, of two host cars 3.7 m from its own car and bike, and their riders
+  waited for a seat (`workspot not entered`, pair-pillion-ride 2026-12-26). `street list` counts the proxies wrecked here only. With this
   moment's spawns spent nothing asks `OwnNear` (`SpawnsSpent`), and
   `OwnNear` and `AdoptOwn` read each vehicle of our world's record and
   place once a tick (`LiveRead`), our cars' bodies looked for only among

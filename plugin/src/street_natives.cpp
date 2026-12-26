@@ -499,6 +499,11 @@ struct TandemTrafficRules : Red::IScriptable {
     return traffic::AdoptsOwn(apart, claimed, parked);
   }
   static float PairMetres() { return traffic::kPairMetres; }
+  static bool OwnInTheWay(std::int32_t whose, const Red::Vector4 &ours, float oursYaw,
+                          const Red::Vector4 &theirs, float theirsYaw) {
+    return traffic::OwnInTheWay(static_cast<traffic::Standing>(whose), {ours.X, ours.Y, ours.Z},
+                                oursYaw, {theirs.X, theirs.Y, theirs.Z}, theirsYaw);
+  }
   static std::int32_t OursStep(bool body, bool away, bool taken, float nearest, float reach) {
     return static_cast<std::int32_t>(traffic::OursStep(body, away, taken, nearest, reach));
   }
@@ -800,6 +805,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(AdoptsOwn);
   RTTI_METHOD(StreamedHeir);
   RTTI_METHOD(PairMetres);
+  RTTI_METHOD(OwnInTheWay);
   RTTI_METHOD(OursStep);
   RTTI_METHOD(HoldAsked);
   RTTI_METHOD(RacerOurs);
