@@ -60,6 +60,14 @@ public func VmTestLedger() -> Void {
   this.m_ledger.Start(GetGameInstance());
 }
 
+// The session's end for our own held back (End: the ledger's, ShowHeldBack's lists).
+@addMethod(TandemNpcs)
+public func VmTestSessionOver() -> Void {
+  this.m_ledger.End();
+  ArrayClear(this.m_hiddenIds);
+  ArrayClear(this.m_fadedIds);
+}
+
 @addMethod(TandemNpcs)
 public func VmTestFell(npc: ref<NPCPuppet>) -> Void {
   this.m_ledger.NoteFell(npc, npc.GetEntityID());
@@ -225,6 +233,19 @@ public class TandemVmTestLedger {
     TandemVmSetInt("deaths", 1);
     TandemVmAssert(npcs.VmTestBuries(first), "one of ours goes for it");
     TandemVmAssert(!npcs.VmTestBuries(second), "the other lives on");
+  }
+
+  // The session lost, and joined again in the same world (a line cut): our own
+  // copies kept out were shown at its end, and the host's dead are told anew.
+  // The same one, the same body, was taken for kept out already: it stood there
+  // alive for the rest of the evening.
+  public static func TestKeptOutAgainInTheNextSession() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    let one = TandemVmTestLedger.Ganger(9901ul, 5.0);
+    TandemVmSetInt("deaths", 1);
+    TandemVmAssert(npcs.VmTestBuries(one), "kept out for the death");
+    npcs.VmTestSessionOver();
+    TandemVmAssert(npcs.VmTestBuries(one), "the session again: kept out again");
   }
 
   // The place entered again: its three stream in one round after another, one

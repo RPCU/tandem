@@ -80,6 +80,27 @@ inline constexpr proto::PlayerId Announcer(proto::NpcId npc) {
   return (npc >> kNpcCounterBits) + 1;
 }
 
+// Host: how many ids of the announcer's range `first`..`last` a record keyed
+// by id holds, and whether that is `most` or more: a new one of that player's
+// is not taken then. A resync's set (NpcSet, TrafficSet) carries no more, and
+// a game shares a tenth of it (npcs::kMaxShared, traffic::kMaxAnnounced): only
+// a changed game comes there, whose announcements filled the host's memory.
+template <class Record>
+bool Full(const Record &record, std::uint32_t first, std::uint32_t last, std::size_t most) {
+  std::size_t count = 0;
+  for (auto at = record.lower_bound(first); at != record.end() && at->first <= last; ++at)
+    if (++count >= most)
+      return true;
+  return false;
+}
+template <class Record> bool NpcsFull(const Record &record, proto::PlayerId announcer) {
+  return Full(record, MakeNpcId(announcer, 0), MakeNpcId(announcer, 0xFFFFFFu), proto::kMaxNpcSet);
+}
+template <class Record> bool TrafficFull(const Record &record, proto::PlayerId announcer) {
+  return Full(record, proto::MakeTrafficId(announcer, 0),
+              proto::MakeTrafficId(announcer, 0xFFFFFFu), proto::kMaxTrafficSet);
+}
+
 // A placed entity (proto::NpcPlaced) a new NPC of ours would be named with
 // is taken while another NPC still shared carries it that our game runs or
 // that our game announced, whoever runs it now: one community entry spawns
