@@ -16,7 +16,7 @@ expect 'spectate: the ping key marks what the host.s picture shows' 25
 cmd comms ping
 expect 'comms: ping [A-Za-z]+ .*: marked' 5
 expect 'comms: showing ping [0-9]+ of ours' 5
-expect_peer 'player 1 pinged: mark [0-9]+ kind' 10
+expect_peer 'player 2 pinged: mark [0-9]+ kind' 10 # (we are the guest)
 shot spectate-ping
 # Our own eyes again: the hint goes.
 expect 'spectate: the ping key marks nothing of the host.s picture any more' 20
