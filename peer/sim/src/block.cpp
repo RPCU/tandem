@@ -278,6 +278,11 @@ public:
       }
       Follow();
       FollowCars();
+      // (A fifth of them a round in the scripts: each twice a second.)
+      if (m_now - m_lastRelease >= 0.5) {
+        m_lastRelease = m_now;
+        ReleaseHeld();
+      }
       if (m_now - m_lastCheck >= 1.) {
         m_lastCheck = m_now;
         Check();
@@ -756,9 +761,11 @@ private:
     const auto &placed = m_endpoint->PlacedNpcs();
     for (auto it = placed.begin(); it != placed.end(); ++it) {
       const auto spawn = m_endpoint->SharedNpcs().find(it->first);
+      // (As Endpoint::ProxiedNpcs: a guest has only what the host showed it.)
+      const auto owner = m_endpoint->NpcOwner(it->first);
       if (!regions::OfEntry(it->second.entity, entry) || spawn == m_endpoint->SharedNpcs().end() ||
           m_endpoint->OwnsNpc(it->first) ||
-          !m_endpoint->LinkedWith(m_endpoint->NpcOwner(it->first)))
+          (m_endpoint->IsHost() && !m_endpoint->LinkedWith(owner)))
         continue;
       const auto *proxy = const_cast<BlockGame *>(this)->FindProxy(it->first);
       if (!proxy || !proxy->native)
@@ -1316,7 +1323,6 @@ private:
     std::erase_if(m_buried, [&](std::uint64_t id) { return !m_bodies.contains(id); });
     std::erase_if(m_fresh, [&](const auto &entry) { return !m_bodies.contains(entry.first); });
     std::erase_if(m_alone, [&](const auto &entry) { return !m_bodies.contains(entry.first); });
-    ReleaseHeld();
     const auto now = static_cast<float>(m_now);
     const auto shared = m_endpoint->ProxiedNpcs();
     std::set<p::NpcId> lost;
@@ -2106,6 +2112,7 @@ private:
   float m_yaw{};
   double m_now{1.}, m_lastRound{}, m_lastCheck{}, m_jumpedAt{-100.}, m_unlistedAt{}, m_nextPasser{},
       m_removedAt{-10.};
+  double m_lastRelease{};
   std::uint64_t m_nextTickUs{}, m_nextStateUs{}, m_loadingUntilUs{};
   bool m_loading{}, m_loadingSave{}, m_newProcess{}, m_wasIn{};
   bool m_kill{}, m_killGiven{}, m_killTaken{}, m_shove{};

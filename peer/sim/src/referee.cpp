@@ -3522,7 +3522,11 @@ void Referee::Note(const p::Message &message, bool sent) {
           const auto [it, fresh] = m_placed.try_emplace(m.entity, m.npc);
           if (!fresh && it->second != m.npc) {
             if (Shared(it->second)) {
-              if (OwnerOf(it->second) == OwnerOf(m.npc))
+              // (One handed to a game that runs its own of it: as between two
+              // games, one gives way in time.)
+              const auto owner = OwnerOf(m.npc);
+              if (OwnerOf(it->second) == owner && regions::Announcer(it->second) == owner &&
+                  regions::Announcer(m.npc) == owner)
                 Add("ids.reused", std::format("placed entity {:#x} is npc {} and npc {} at once",
                                               m.entity, it->second, m.npc));
               else {
