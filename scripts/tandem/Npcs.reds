@@ -6195,13 +6195,16 @@ public class TandemNpcs {
   // test reset: the NPCs we run that another player announced (handed over
   // or inherited from a mock player, a chaser among them) are deleted: they
   // outlive the scenario and, nobody else up, kill our V at the test field.
+  // One we announced too, handed out and back: it wears a body we spawned,
+  // without the test's tag (a provoked test ganger stabbed our V dead before
+  // the next pair's join, pair-vendors-apart 2026-12-26).
   // The scan reports them gone.
   public func DeleteInheritedForTests() -> Int32 {
     let entities = GameInstance.GetDynamicEntitySystem();
     let deleted = 0;
     for known in this.m_known {
       let announcer = known.npc / 16777216u + 1u;
-      if this.m_you != 0u && announcer != this.m_you && EntityID.IsDefined(known.id) {
+      if this.m_you != 0u && (announcer != this.m_you || known.managed) && EntityID.IsDefined(known.id) {
         TandemEntities.Delete(known.id);
         deleted += 1;
       }
