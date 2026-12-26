@@ -1088,7 +1088,7 @@ Freezes DriverFreezes(Copy copy) {
     lastX = view.position.x;
     lastSpeed = drawnSpeed;
     ++frames;
-    step = rng.In(0.7, 1.3) / 30.0;
+    step = rng.In(0.7, 1.3) / fps;
     begun += step;
   }
   return result;
@@ -1110,8 +1110,8 @@ struct Scanned {
 // car at `speed`, its frames at 30 a second (+-30 %) all along. The states
 // say the car's speed in real time (`real`), or as the slowed physics reads
 // it, undilated.
-Scanned ThroughAScan(double speed, bool real) {
-  Lcg rng{41};
+Scanned ThroughAScan(double speed, bool real, std::uint64_t seed = 41, double fps = 30.0) {
+  Lcg rng{seed};
   const auto world = [](double t) {
     return t < 8.0 || t >= 13.0 ? 1.0 : std::max(0.03, 1.0 - (t - 8.0) / 0.2 * 0.97);
   };
@@ -1140,7 +1140,7 @@ Scanned ThroughAScan(double speed, bool real) {
   double lastX = 0.0, crawled = 0.0, crawledS = 0.0;
   int frames = 0;
   Scanned result;
-  for (double begun = 3.0, step = 1.0 / 30; begun < 18.0;) {
+  for (double begun = 3.0, step = 1.0 / fps; begun < 18.0;) {
     const auto local = static_cast<std::uint64_t>(begun * 1e6);
     while (heard < sent.size() && sent[heard].first <= local)
       track.Push(sent[heard++].second);
@@ -1161,7 +1161,7 @@ Scanned ThroughAScan(double speed, bool real) {
     }
     lastX = view.position.x;
     ++frames;
-    step = rng.In(0.7, 1.3) / 30.0;
+    step = rng.In(0.7, 1.3) / fps;
     begun += step;
   }
   result.crawl = crawled / crawledS;
@@ -1187,6 +1187,27 @@ TEST_CASE("a car whose driver's world a scan slows crawls on the others' games, 
     CHECK(real.crawl == doctest::Approx(0.03 * speed).epsilon(0.1));
     // As it was said until 2026-12-24: put back by its car's length and more.
     CHECK(raw.off > 4.0);
+  }
+}
+
+TEST_CASE("a car's speed that changes between two frames of ours is taken all the same") {
+  // The scan's end on a passenger at 28 fps (pair-scan-bubble-driver,
+  // 2026-12-26): the states went from 0.5 to 17 m/s within 34 ms, and no
+  // frame fell between those two: seen by none, the change was taken for a
+  // correction, at 8 m/s2; the copy fell 6.75 m behind its car and was back
+  // on it 2.5 s later.
+  for (const double fps : {20.0, 28.0, 60.0}) {
+    double worst = 0.0;
+    int put = 0;
+    for (std::uint64_t seed = 1; seed <= 40; ++seed) {
+      const auto copy = ThroughAScan(17.0, true, seed, fps);
+      worst = std::max(worst, copy.off);
+      put += copy.put;
+    }
+    MESSAGE(fps << " fps, 40 scans: the copy off its car by " << worst << " m at most, put " << put
+                << " times");
+    CHECK(worst < 0.8);
+    CHECK(put == 0);
   }
 }
 
