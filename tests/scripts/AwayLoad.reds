@@ -34,6 +34,18 @@ public func VmTestAway() -> Int32 {
   return ArraySize(this.m_away);
 }
 
+// V's bodies: nothing builds the donors here, and a body waited 15 s for them.
+@addMethod(TandemBodies)
+public func VmTestCaptured() -> Void {
+  this.m_female.ready = true;
+  this.m_male.ready = true;
+}
+
+@addMethod(TandemSystem)
+public func VmTestCaptured() -> Void {
+  this.m_bodies.VmTestCaptured();
+}
+
 public abstract class VmAway {
   // Another game, `x` metres beside our V. `hosts`: our host's.
   public static func Partner(name: String, hosts: Bool, x: Float) -> Uint32 {
@@ -48,6 +60,7 @@ public abstract class VmAway {
       VmAway.Partner("Pana", true, 6.0);
     }
     VmBench.Start(role, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmBench.System().VmTestCaptured();
     let rook = VmAway.Partner("Rook", false, 4.0);
     // (A puppet stands here once its look was waited for, built again then.)
     VmBench.Seconds(15.0);
@@ -60,6 +73,12 @@ public abstract class VmAway {
     VmBench.Seconds(2.0);
     TandemVmEqualInt(VmBench.System().VmTestAway(), 1, "Rook is away");
     TandemVmEqualInt(VmBench.System().VmTestBodiesOf("Rook"), 0, "its body gone");
+  }
+
+  public static func Load() -> ref<TandemSystem> {
+    let system = VmBench.Load(new Vector4(2.0, 0.0, 0.0, 1.0));
+    system.VmTestCaptured();
+    return system;
   }
 
   // From here on: how many bodies are made for Rook.
@@ -88,7 +107,7 @@ public class TandemVmTestRealAwayLoad {
   private static func Before(role: Int32) -> Void {
     VmAway.Lost(VmAway.Begin(role));
     VmAway.Count();
-    let system = VmBench.Load(new Vector4(2.0, 0.0, 0.0, 1.0));
+    let system = VmAway.Load();
     VmBench.Seconds(8.0);
     VmAway.Nobody(system, "after the load");
     TandemVmEqualInt(system.VmTestAway(), 1, "Rook still away");
@@ -114,7 +133,7 @@ public class TandemVmTestRealAwayLoad {
     VmAway.Lost(VmAway.Begin(role));
     VmAway.Count();
     VmAway.Partner("Rook", false, 4.0);
-    let system = VmBench.Load(new Vector4(2.0, 0.0, 0.0, 1.0));
+    let system = VmAway.Load();
     VmAway.Once(system, "back during the load");
   }
 
@@ -132,7 +151,7 @@ public class TandemVmTestRealAwayLoad {
     let rook = VmAway.Begin(role);
     VmAway.Count();
     TandemBench.PartnerLeaves(rook, false);
-    let system = VmBench.Load(new Vector4(2.0, 0.0, 0.0, 1.0));
+    let system = VmAway.Load();
     VmBench.Seconds(8.0);
     VmAway.Nobody(system, "lost during the load");
     TandemVmEqualInt(system.VmTestAway(), 1, "away once");
@@ -155,7 +174,7 @@ public class TandemVmTestRealAwayLoad {
     if during {
       VmBench.Stall(180.0);
     }
-    let system = VmBench.Load(new Vector4(2.0, 0.0, 0.0, 1.0));
+    let system = VmAway.Load();
     VmBench.Seconds(4.0);
     if !during {
       TandemVmEqualInt(system.VmTestAway(), 1, "Rook still away");
@@ -189,7 +208,7 @@ public class TandemVmTestRealAwayLoad {
     VmAway.Partner("Vik", false, 8.0);
     VmAway.Lost(VmAway.Begin(1));
     VmAway.Count();
-    let system = VmBench.Load(new Vector4(2.0, 0.0, 0.0, 1.0));
+    let system = VmAway.Load();
     VmBench.Seconds(8.0);
     VmAway.Nobody(system, "after the load");
     TandemVmEqualInt(system.VmTestBodiesOf("Vik"), 1, "Vik's body is here");

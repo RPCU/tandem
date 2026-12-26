@@ -3222,11 +3222,7 @@ public class TandemSystem extends ScriptableSystem {
     for event in TandemNative.TakeEvents() {
       switch event.kind {
         case 1:
-          let join = new TandemJoin();
-          join.player = event.player;
-          join.name = event.name;
-          join.body = event.body;
-          ArrayPush(this.m_joins, join);
+          this.AwaitBody(event.player, event.name, event.body);
           // Those already there when we came in are not news, nor a
           // host's guests told again after its load (session_rules.hpp).
           if TandemSessionRules.JoinNews(this.m_you, TandemNative.IsHost(), this.Now(), this.m_sessionAt) {
@@ -3239,24 +3235,23 @@ public class TandemSystem extends ScriptableSystem {
           this.ForgetPlayer(event.player);
           break;
         case 7:
-          // Away: its body goes as at a leave, its place is kept.
-          TandemCoop.Notice(this.GetGameInstance(), "Session-PlayerAway", event.name);
-          let away = new TandemJoin();
-          away.player = event.player;
-          away.name = event.name;
-          away.body = event.body;
-          ArrayPush(this.m_away, away);
+          // Away: its body goes as at a leave, its place is kept. (Lost
+          // while a save loaded: heard again with the session, said once.)
+          if !this.PlayerAway(event.player) {
+            TandemCoop.Notice(this.GetGameInstance(), "Session-PlayerAway", event.name);
+            let away = new TandemJoin();
+            away.player = event.player;
+            away.name = event.name;
+            away.body = event.body;
+            ArrayPush(this.m_away, away);
+          }
           this.ForgetPlayer(event.player);
           break;
         case 8:
           // Back under the same id: its body comes again as at a join.
           TandemCoop.Notice(this.GetGameInstance(), "Session-PlayerBack", event.name);
           this.ForgetAway(event.player);
-          let back = new TandemJoin();
-          back.player = event.player;
-          back.name = event.name;
-          back.body = event.body;
-          ArrayPush(this.m_joins, back);
+          this.AwaitBody(event.player, event.name, event.body);
           break;
         case 4:
           this.m_you = event.player;
@@ -3519,6 +3514,19 @@ public class TandemSystem extends ScriptableSystem {
       }
     }
     return false;
+  }
+
+  // A player's body to be made, once: one that came (back) while a save
+  // loaded is told by its own word and with the session told again.
+  private func AwaitBody(player: Uint32, name: String, body: Int32) -> Void {
+    if this.JoinPending(player) {
+      return;
+    }
+    let join = new TandemJoin();
+    join.player = player;
+    join.name = name;
+    join.body = body;
+    ArrayPush(this.m_joins, join);
   }
 
   // Joins wait for V's bodies (their donors are captured in the first second).

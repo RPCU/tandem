@@ -201,7 +201,7 @@ public abstract class VmBench {
 
   // What the bench has no engine, no tweaks and no save for.
   private static func Expected(line: String) -> Bool {
-    let known = ["drawn prompts", "host world", "vehicle move", "look not received", "stealth scaling"];
+    let known = ["drawn prompts", "host world", "vehicle move", "look not received", "stealth scaling", "body incomplete"];
     for word in known {
       if StrFindFirst(line, "degraded: " + word) >= 0 || StrFindFirst(line, "degraded: fallback " + word) >= 0 {
         return true;
