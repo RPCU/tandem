@@ -1735,6 +1735,10 @@ public final func TransferItem(source: wref<GameObject>, target: wref<GameObject
     TandemText.NoticeAs(game, SimpleMessageType.Neutral, 4.0, "HostWorld-StorageLocked");
     return;
   }
+  let player = GetPlayer(game);
+  if IsDefined(target) && IsDefined(player) && target.GetEntityID() == player.GetEntityID() {
+    TandemLoot.Back(itemData);
+  }
   wrappedMethod(source, target, itemData, amount);
 }
 

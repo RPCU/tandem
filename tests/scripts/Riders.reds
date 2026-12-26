@@ -40,6 +40,21 @@ public abstract class VmStubsRiders {
     return now < gateAt && now >= gateAt - 0.25 ? gateAt : -1.0;
   }
 
+  public static func TandemNpcRules_ReadHips(found: Bool, overRoot: Float) -> Int32 {
+    return !found || overRoot < -0.3 || overRoot > 1.2 ? 0 : overRoot < 0.8 ? 1 : 2;
+  }
+
+  public static func TandemNpcRules_DrawsRider(hips: Int32, judged: Bool, must: Bool, sat: Float) -> Int32 {
+    if sat < 0.29 {
+      return 0;
+    }
+    return must || !judged || hips == 1 ? 1 : sat >= 5.0 ? 2 : 0;
+  }
+
+  public static func TandemNpcRules_HidesRider(before: Int32, now: Int32, judged: Bool, must: Bool) -> Bool {
+    return judged && !must && before == 2 && now == 2;
+  }
+
   public static func TandemNpcRules_SeatsFirst(metres: Float, best: Float) -> Bool {
     return best < 0.0 || metres < best;
   }
@@ -87,13 +102,58 @@ public abstract class VmStubsRiders {
   }
 }
 
+// Its hips over its root: "hips N" in centimetres, else those of one that sits.
+@wrapMethod(TandemNpcs)
+public static func Bones(body: ref<ScriptedPuppet>) -> Vector4 {
+  if TandemVmGetInt("riders") == 0 {
+    return wrappedMethod(body);
+  }
+  let said = TandemVmGetInt(s"hips \(EntityID.GetHash(body.GetEntityID()))");
+  let hips = said == 0 ? 0.67 : Cast<Float>(said) / 100.0;
+  return new Vector4(hips, hips + 0.3, 0.0, 1.0);
+}
+
+// The seat's workspot itself is the engine's: "spots" counts who is in one.
+@wrapMethod(TandemVehicles)
+public static func SeatSpot(game: GameInstance, child: ref<GameObject>, car: ref<VehicleObject>, slot: CName) -> Bool {
+  if TandemVmGetInt("riders") == 0 {
+    return wrappedMethod(game, child, car, slot);
+  }
+  TandemVmSetInt("spots", TandemVmGetInt("spots") + 1);
+  return true;
+}
+
+@wrapMethod(TandemVehicles)
+public static func LeaveSeatSpot(game: GameInstance, child: ref<GameObject>, parentID: EntityID) -> Bool {
+  if TandemVmGetInt("riders") == 0 {
+    return wrappedMethod(game, child, parentID);
+  }
+  TandemVmSetInt("spots", TandemVmGetInt("spots") - 1);
+  return true;
+}
+
 // Each body's vehicle and seat.
 public class VmRides extends VmMounting {
   public let vmRiders: array<EntityID>;
   public let vmCars: array<EntityID>;
+  public let vmSlots: array<CName>;
 
   public final func IsMountedToAnything(child: EntityID) -> Bool {
     return ArrayContains(this.vmRiders, child);
+  }
+
+  // How many of a car's riders sit in `slot` (none: in any), but for `child`.
+  public static func Taken(car: EntityID, slot: CName, child: EntityID) -> Int32 {
+    let rides = VmRides.Get();
+    let taken = 0;
+    let i = 0;
+    while i < ArraySize(rides.vmCars) {
+      if rides.vmCars[i] == car && rides.vmRiders[i] != child && (Equals(slot, n"None") || Equals(rides.vmSlots[i], slot)) {
+        taken += 1;
+      }
+      i += 1;
+    }
+    return taken;
   }
 
   public static func Get() -> ref<VmRides> {
@@ -112,6 +172,9 @@ public static func FreeSlot(game: GameInstance, vehicle: ref<VehicleObject>, wan
   if TandemVmGetInt("riders") == 0 {
     return wrappedMethod(game, vehicle, wanted, child);
   }
+  if TandemVmGetInt("street") == 1 {
+    return IsDefined(vehicle) && VmRides.Taken(vehicle.GetEntityID(), wanted, child) == 0 ? wanted : n"None";
+  }
   let taken = IsDefined(vehicle) && ArrayContains(VmRides.Get().vmCars, vehicle.GetEntityID()) && !VmRides.In(child, vehicle.GetEntityID());
   if taken && TandemVmGetInt("a back seat") == 1 {
     return n"seat_back_left";
@@ -127,6 +190,7 @@ public static func Seat(game: GameInstance, child: ref<GameObject>, parent: ref<
   }
   ArrayPush(VmRides.Get().vmRiders, child.GetEntityID());
   ArrayPush(VmRides.Get().vmCars, parent.GetEntityID());
+  ArrayPush(VmRides.Get().vmSlots, slot);
 }
 
 @wrapMethod(TandemVehicles)
@@ -140,6 +204,7 @@ public static func Unseat(game: GameInstance, child: ref<GameObject>, parentID: 
   if i >= 0 {
     ArrayErase(rides.vmRiders, i);
     ArrayErase(rides.vmCars, i);
+    ArrayErase(rides.vmSlots, i);
   }
 }
 
@@ -302,6 +367,7 @@ public class TandemVmTestRiders {
     TandemVmSetInt("riders", 1);
     TandemVmSetInt("a hiding", 1);
     TandemVmSetInt("stance told", 0);
+    TandemVmSetInt("spots", 0);
     TandemVmSetStr("fallback", "");
     TandemVmSet("GetMountingFacility", new VmRides());
     TandemVmSet("scenes", new VmNobodyInAScene());
@@ -367,6 +433,7 @@ public class TandemVmTestRiders {
     TandemVmAssert(npcs.VmTestSeatedIn(2u), "its turn");
     npcs.VmTestSeats(102.0);
     npcs.VmTestSeats(102.4);
+    npcs.VmTestSeats(102.8);
     TandemVmAssert(!TandemVmTestRiders.Away(2u), "seen, seated");
     TandemVmEqualStr(TandemVmGetStr("fallback"), "", "no fallback");
     TandemVmTestRiders.Done();
@@ -389,8 +456,70 @@ public class TandemVmTestRiders {
     npcs.VmTestSeats(102.0);
     TandemVmAssert(TandemVmGetInt("stance told") >= 1, "loaded: told again, the same stance or not");
     TandemVmAssert(TandemVmTestRiders.Away(1u), "the pose takes a moment");
-    npcs.VmTestSeats(102.3);
+    TandemVmEqualInt(TandemVmGetInt("spots"), 0, "its mount may not have landed");
+    npcs.VmTestSeats(102.4);
+    TandemVmEqualInt(TandemVmGetInt("spots"), 2, "then its seat's workspot, each its own");
+    TandemVmAssert(TandemVmTestRiders.Away(1u), "whose pose takes a moment too");
+    npcs.VmTestSeats(102.8);
     TandemVmAssert(!TandemVmTestRiders.Away(1u), "seen, sitting");
+    TandemVmTestRiders.Done();
+  }
+
+  private static func Hips(n: Uint32, centimetres: Int32) -> Void {
+    TandemVmSetInt(s"hips \(EntityID.GetHash(EntityID.FromHash(9600ul + Cast<Uint64>(n))))", centimetres);
+  }
+
+  // Told as any other and upright in its seat all the same (through the roof,
+  // 2026-12-26): never drawn, said once; drawn when it sits after all. One
+  // that fights is drawn.
+  public static func TestUprightInItsSeatIsNeverDrawn() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    TandemVmTestRiders.Hips(1u, 95);
+    TandemVmTestRiders.Hips(2u, 101);
+    let t = 100.0;
+    while t < 112.0 {
+      npcs.VmTestSeats(t);
+      TandemVmAssert(TandemVmTestRiders.Away(1u) && TandemVmTestRiders.Away(2u), s"out of sight at \(t)");
+      t += 0.25;
+    }
+    TandemVmAssert(npcs.VmTestSeatedIn(1u) && npcs.VmTestSeatedIn(2u), "in their seats");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("fallback"), "rider upright: "), "said");
+    TandemVmSetStr("fallback", "");
+    npcs.VmTestSeats(113.0);
+    TandemVmEqualStr(TandemVmGetStr("fallback"), "", "once");
+    TandemVmTestRiders.Hips(1u, 67);
+    npcs.VmTestFights(2u, true);
+    npcs.VmTestSeats(114.0);
+    TandemVmAssert(!TandemVmTestRiders.Away(1u), "it sits: drawn");
+    TandemVmAssert(!TandemVmTestRiders.Away(2u), "it fights: seen");
+    TandemVmTestRiders.Hips(1u, 0);
+    TandemVmTestRiders.Hips(2u, 0);
+    TandemVmTestRiders.Done();
+  }
+
+  // Drawn, and upright later in our view: out of sight at the second look.
+  // Out of its car, on foot: seen again.
+  public static func TestOneThatRisesGoesAndIsSeenOnFoot() -> Void {
+    let npcs = TandemVmTestRiders.Begin(20.0, 30.0);
+    let t = 100.0;
+    while t < 104.0 {
+      npcs.VmTestSeats(t);
+      t += 0.25;
+    }
+    TandemVmAssert(!TandemVmTestRiders.Away(1u), "drawn");
+    TandemVmTestRiders.Hips(1u, 95);
+    while t < 106.0 {
+      npcs.VmTestSeats(t);
+      t += 0.25;
+    }
+    TandemVmAssert(TandemVmTestRiders.Away(1u), "upright: out of sight");
+    let spots = TandemVmGetInt("spots");
+    npcs.VmTestSeatEvent(1u, 0u, n"None");
+    npcs.VmTestSeats(106.5);
+    npcs.VmTestSeats(107.0);
+    TandemVmAssert(!TandemVmTestRiders.Away(1u), "out of its car: seen");
+    TandemVmEqualInt(TandemVmGetInt("spots"), spots - 1, "out of its seat's workspot too");
+    TandemVmTestRiders.Hips(1u, 0);
     TandemVmTestRiders.Done();
   }
 
@@ -566,6 +695,7 @@ public class TandemVmTestRiders {
     npcs.VmTestSeats(101.0);
     npcs.VmTestSeats(102.0);
     npcs.VmTestSeats(102.4);
+    npcs.VmTestSeats(102.8);
     TandemVmAssert(npcs.VmTestSeatedIn(1u) && !TandemVmTestRiders.Away(1u), "seen in its seat");
     let next = VmScene.Npc(9611ul, t"Character.Test", new Vector4(0.0, 20.0, 0.0, 1.0));
     next.VmStands();
@@ -576,6 +706,7 @@ public class TandemVmTestRiders {
     TandemVmAssert(npcs.VmTestSeatedIn(1u), "seated");
     npcs.VmTestSeats(112.0);
     npcs.VmTestSeats(112.4);
+    npcs.VmTestSeats(112.8);
     TandemVmAssert(!TandemVisibility.IsAway(next), "seen, sitting");
     TandemVmTestRiders.Done();
   }
@@ -639,6 +770,7 @@ public class TandemVmTestRiders {
     TandemVmAssert(TandemVmTestRiders.Away(2u), "still waits unseen");
     npcs.VmTestSeats(102.0);
     npcs.VmTestSeats(102.4);
+    npcs.VmTestSeats(102.8);
     TandemVmAssert(npcs.VmTestSeatedIn(2u) && !TandemVmTestRiders.Away(2u), "seen in its seat");
     TandemVmTestRiders.Done();
     npcs = TandemVmTestRiders.Begin(20.0, 30.0);

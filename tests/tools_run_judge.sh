@@ -66,10 +66,24 @@ street() { # KIND SEATS
   done
 }
 street ours 1 >"$dir/theirs"
-street proxy 0 | judge 'cars nobody drives' 1 '^FAIL ours: empty cars: 12 of 12 .*, 0 of 12 on the other' "$dir/theirs"
+street proxy 0 | judge 'cars nobody drives' 1 '^FAIL ours: empty cars: 12 of 12 .*driven on the other' "$dir/theirs"
 street proxy 1 | judge 'driven cars' 0 '^ok   ours: empty cars: 0 of 12' "$dir/theirs"
 street ours 0 >"$dir/theirs"
-street proxy 0 | judge 'empty on both games' 0 '^ok   ours: empty cars: 12 of 12' "$dir/theirs"
+street proxy 0 | judge 'empty on both games' 0 '^--   ours: empty cars: 0 of 0' "$dir/theirs"
+
+# Two of one record a metre apart: a car twice here, unless there too.
+pair() { # KIND HOW-MANY
+  for t in 10 16; do
+    at "01:$t" '[script] street list: our V at 0 0 0'
+    at "01:$t" "[script] street list: 7 $1 Vehicle.x default at 9 9 0 yaw 0 flags 0 off -1 v 0 0 lamps 0 wreck 0 detached 0 waiting 0 seats 1 dents 0 parts 0"
+    [ "$2" = one ] || at "01:$t" "[script] street list: 8 $1 Vehicle.x default at 10 9 0 yaw 0 flags 0 off -1 v 0 0 lamps 0 wreck 0 detached 0 waiting 0 seats 1 dents 0 parts 0"
+    at "01:$t" '[script] street list: 2 vehicle(s), 2 with a body'
+  done
+}
+pair ours one >"$dir/theirs"
+pair proxy two | judge 'a car twice' 1 '^FAIL ours: doubles: ' "$dir/theirs"
+pair ours two >"$dir/theirs"
+pair proxy two | judge 'two cars on both games' 0 '^ok   ours: doubles: two of one record' "$dir/theirs"
 
 bodiless() { # AT
   for t in 10 14 20; do
