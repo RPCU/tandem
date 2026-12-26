@@ -418,7 +418,8 @@ not run.
 | A crash mid-session, then solo | given at the next load of the join's save (at most 5 s lost) | the same | `hostworld-crash` |
 | Leaving in a fight, down, in a car, in a scene | the record is a file: written at any moment, then the load | the same | `hostworld-leave` |
 | The host quits, crashes or loads an older save | the guests go home with what they earned in the running game; a replayed quest pays nothing twice (the ledger) | the same | `ledger_test.cpp` |
-| The loaded V reads unlike the baseline though it is the right save (a mod's item at the load, a patch, its first frames) | held for ever, said at each load | the join's save is owed its record (`Stamps::owed`): given whatever the V reads | "the save says whose it is" |
+| The loaded V reads unlike the baseline though it is the right save (a mod's item at the load, a patch, its first frames) | held for ever, said at each load | the join's save is owed its record (`Stamps::owed`): given whatever the V reads | "the save says whose it is"; the co-op menu's save, which no stamp names: `Record::save`, "a join of the co-op menu comes home…" |
+| The V read with no item (its world going) | written as the V now: every item taken at home | not written, the file keeps its last write (`v record unwritten`); no run ever showed it | "a read with no item is no V's…" |
 | The same V in two sessions, one after the other without going home | two records from one save: the newest given, the other lost | one record goes on | as the fourth row |
 | The same save joined from two machines or copies | each its own files; one save's V takes one record | the same | — |
 | Another save loaded (another V, or this one played on) | held, said at each load | held; said once a game run, the status panel keeps it; never given to another V, never expires | "a held record is said once…"; VM `TestAHeldRecordIsSaidOnce` |
@@ -452,9 +453,15 @@ until a save of the game holds it.**
   `vrecord::Stamps`). The join's save is written with `owed` = the
   session's stamp (the wall-clock number its record's file is named by);
   the save after the gains with `took` = that stamp. Owed: give. Took:
-  done with. Neither (a save the co-op menu's join loaded, a record of an
-  older build): the loaded V is the baseline (`Matches`, read each second
-  for 10 s as before). The token and the gains are in one file, written at
+  done with. Neither (a save the co-op menu's join loaded): the record names
+  the save it began on, its playthrough's time and id as the game told them
+  at the load (`Record::save`, `vrecord::SameSave`; the same time to the
+  tenth at each load of one save in the test games' logs): that save loaded
+  again, give, whatever its V reads. Else (an older record) the loaded V is
+  the baseline (`Matches`, read each second for 10 s as before). By the
+  baseline alone, one read right after the load (a host that answers at
+  once) or before a mod gave its item held the gains for good: a V's first
+  frames read otherwise in 1 of 5 runs, 2026-11-30. The token and the gains are in one file, written at
   once: that is what makes "exactly once" hold over any crash.
 - **Written**: the record every 5 s, at the save keys and on the way out,
   to `.new` then renamed over the file, the write before copied to `.bak`

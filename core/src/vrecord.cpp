@@ -463,6 +463,9 @@ std::string Write(const Record &record) {
   for (const auto &trade : record.trades)
     more += std::format("trade {} {:x} {:x} {:x}\n", trade.applied ? kApplied : kHeld, trade.id,
                         trade.mine, trade.theirs);
+  if (record.save.seconds > 0. &&
+      record.save.playthrough.find_first_of(" \r\n") == std::string::npos)
+    more += std::format("save {:.3f} {}\n", record.save.seconds, record.save.playthrough);
   if (!more.empty())
     out += std::format("ledger {}\n", kMore);
   out += "end\n";
@@ -507,6 +510,13 @@ bool ReadMore(std::string_view text, bool announced, Record &record) {
         return false;
       if (kind < kUsedKinds) // a later build's kind: nothing here can give it
         record.now.used[kind] = n;
+    } else if (key == "save") {
+      const auto seconds = Word(line);
+      const auto [end, error] =
+          std::from_chars(seconds.data(), seconds.data() + seconds.size(), record.save.seconds);
+      if (error != std::errc{} || end != seconds.data() + seconds.size())
+        return false;
+      record.save.playthrough = line;
     }
   }
   return false;
@@ -630,22 +640,30 @@ std::string FileFor(std::uint64_t stamp, const std::vector<std::string> &taken) 
   }
 }
 
-Verdict Judge(const Record &record, const Snapshot &loaded, const Stamps &stamps) {
+bool SameSave(const SaveSeen &a, const SaveSeen &b) {
+  return a.seconds > 0. && b.seconds > 0. && std::abs(a.seconds - b.seconds) < kSameSaveWithin &&
+         (a.playthrough.empty() || b.playthrough.empty() || a.playthrough == b.playthrough);
+}
+
+Verdict Judge(const Record &record, const Snapshot &loaded, const Stamps &stamps,
+              const SaveSeen &now) {
   if (record.stamped && stamps.took != 0 && stamps.took == record.session)
     return Verdict::Done;
   if (record.game != kGame)
     return Verdict::Held;
   if (record.stamped && stamps.owed != 0 && stamps.owed == record.session)
     return Verdict::Give;
+  if (SameSave(record.save, now))
+    return Verdict::Give;
   return Matches(loaded, record.baseline) ? Verdict::Give : Verdict::Held;
 }
 
 std::optional<std::size_t> Pick(const std::vector<Shelved> &shelf, const Snapshot &loaded,
-                                const Stamps &stamps) {
+                                const Stamps &stamps, const SaveSeen &now) {
   std::optional<std::size_t> pick;
   for (std::size_t i = 0; i < shelf.size(); ++i) {
     const auto &record = shelf[i].record;
-    if (record.applied || Judge(record, loaded, stamps) != Verdict::Give)
+    if (record.applied || Judge(record, loaded, stamps, now) != Verdict::Give)
       continue;
     // The one the save is owed, whatever else matches.
     if (record.stamped && stamps.owed != 0 && stamps.owed == record.session)

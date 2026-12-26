@@ -16,6 +16,7 @@
 #include "campaign.hpp"
 #include "degradations.hpp"
 #include "log.hpp"
+#include "story.hpp"
 
 #include "tandem/campaigns.hpp"
 #include "tandem/files.hpp"
@@ -308,6 +309,8 @@ struct TandemCampaignNative : Red::IScriptable {
         stored = Store(state);
       playthrough = state.tracker.GetWorld().playthrough;
     }
+    // Whose record waits for this world's V (vrecord::Judge).
+    Story::Get().VSave() = {.seconds = seconds, .playthrough = playthrough};
     log::Info("campaign: a world loaded at {:.1f} s of playthrough time, playthrough {}{}{}",
               seconds, campaigns::Shown(playthrough),
               loaded.distrusted ? " (not the save the menu loaded)" : "",
