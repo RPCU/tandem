@@ -678,8 +678,9 @@ runs_keep() { # NAME pass|fail START_MS: returns at once
 # (0.3.0 mocks beside 0.4.1's DLL in six trees, 2026-12-24). Refused, as the
 # staging's failure, when core or vendor differs between the two commits, or
 # peer does and the mock's is not the later one; a commit this repository
-# does not know is refused too. (Not on any difference: a commit of scripts
-# or docs changes the name alone.) A scenario that wants another build's mock
+# does not know is refused too. A mock whose peer is this tree's own fits: CI
+# builds the two of one head on sibling commits (d5dd319f0, 2026-12-26). (Not
+# on any difference: a commit of scripts or docs changes the name alone.) A scenario that wants another build's mock
 # says "# mock of another build".
 build_re='[0-9]+\.[0-9]+\.[0-9]+(\+[0-9A-Za-z]+)?'
 mock_build() { # the build's name in the binary (1.4 GB: read once, then kept)
@@ -712,7 +713,8 @@ mock_fits() {
     why='a commit not known here'
   elif ! git diff --quiet "$d" "$m" -- core vendor; then
     why='core or vendor differs between them'
-  elif ! git diff --quiet "$d" "$m" -- peer && ! git merge-base --is-ancestor "$d" "$m"; then
+  elif ! git diff --quiet "$d" "$m" -- peer && ! git merge-base --is-ancestor "$d" "$m" &&
+    ! git diff --quiet "$m" HEAD -- peer; then
     why="peer differs and the mock's is not the later one"
   fi
   if [ -z "$why" ]; then
