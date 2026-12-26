@@ -557,3 +557,165 @@ TEST_CASE("the 5-byte quaternion's rounding on a straight road: under a millirad
   CHECK(pitchStep < 0.0015);
   CHECK(rollStep < 0.0015);
 }
+
+// A partner's car over a home connection, as Runtime::VehicleOf draws it:
+// as far behind as the car's own stream needs (a sync::Track fed with its
+// states, kDelaySlew), its driver's body's delay the floor, the moment
+// through the RenderClock, the copy moved by the engine's step. A lost state
+// comes back with the next one (VehicleMotion's `before`).
+namespace {
+struct Home {
+  const char *name;
+  double latencyMs, tailMs; // one way; the mean of an exponential tail on top
+  double loss;
+  double holdLoMs, holdHiMs; // everything held this long (Wi-Fi), at most...
+  double everyLoS, everyHiS; // ...this often (0: never)
+};
+constexpr Home kHomes[] = {
+    {"cable", 12, 1.5, 0.001, 0, 0, 0, 0},
+    {"Wi-Fi", 20, 4, 0.005, 40, 90, 2, 6},
+    {"busy Wi-Fi", 30, 10, 0.01, 60, 160, 1, 4},
+};
+struct Smooth {
+  double rms{}, worst{};          // m/s2: the copy's acceleration less the car's
+  double over2{}, over5{};        // share of frames past 2 and 5 m/s2
+  double guesses{};               // share of frames past the newest state
+  double delayMean{}, delayMax{}; // ms
+  double offMax{};                // m off the car at the moment drawn
+};
+enum class Policy { Now, Told, Fixed };
+Smooth OverHome(const Drive &drive, const Home &home, Policy policy, double seconds,
+                std::uint64_t seed) {
+  Rng rng{seed};
+  constexpr std::uint64_t kStart = 1'000'000;
+  const auto end = static_cast<std::uint64_t>(seconds * 1e6);
+  struct Packet {
+    std::uint64_t arrivalUs;
+    proto::VehicleState state;
+    std::optional<proto::VehicleState> before;
+  };
+  std::vector<Packet> packets;
+  std::optional<proto::VehicleState> last;
+  std::uint32_t seq = 0;
+  double holdFrom = -1, holdTo = -1, nextHold = home.everyHiS > 0 ? 3e6 : 1e18;
+  std::uint64_t lastArrival = 0;
+  for (double at = kStart; at < end; at += rng.In(0.8, 1.2) * 33'333) {
+    const auto us = static_cast<std::uint64_t>(at);
+    auto state = drive.At(us);
+    state.timeUs = us;
+    state.seq = ++seq;
+    state.player = 2;
+    state = netcode::Whole(netcode::Compact(state));
+    const double sent = at + rng.In(1'000, 8'000); // the net thread's pass
+    double arrival = sent + home.latencyMs * 1e3 - home.tailMs * 1e3 * std::log(1 - rng.Next());
+    if (arrival > nextHold) {
+      holdFrom = nextHold;
+      holdTo = holdFrom + rng.In(home.holdLoMs, home.holdHiMs) * 1e3;
+      nextHold = holdTo + rng.In(home.everyLoS, home.everyHiS) * 1e6;
+    }
+    if (arrival > holdFrom && arrival < holdTo)
+      arrival = holdTo;
+    lastArrival = std::max(lastArrival + 100, static_cast<std::uint64_t>(arrival));
+    if (rng.Next() >= home.loss)
+      packets.push_back({lastArrival, state, last});
+    last = state;
+  }
+  sync::VehicleTrack track;
+  sync::Track body, pace(30, sync::VehicleTrack::kDelaySlew);
+  std::size_t heard = 0;
+  std::uint32_t newest = 0;
+  std::uint64_t newestUs = 0;
+  Smooth out;
+  int frames = 0, judged = 0;
+  struct Shot {
+    double step;
+    proto::Vec3 at;
+    std::uint64_t moment;
+  };
+  std::vector<Shot> shots;
+  for (double now = kStart + 1e6; now < end - 1e6;) {
+    const auto us = static_cast<std::uint64_t>(now);
+    for (; heard < packets.size() && packets[heard].arrivalUs <= us; ++heard) {
+      const auto &p = packets[heard];
+      const auto take = [&](const proto::VehicleState &state, bool recovered) {
+        const proto::PlayerState at{
+            .seq = state.seq, .timeUs = state.timeUs, .position = state.position};
+        track.Push(state);
+        pace.Push(at, p.arrivalUs, recovered && policy == Policy::Told);
+        body.Push(at, p.arrivalUs, recovered);
+        newest = state.seq;
+        newestUs = state.timeUs;
+      };
+      if (p.before && newest != 0 && p.before->seq > newest)
+        take(*p.before, true);
+      if (p.state.seq > newest)
+        take(p.state, false);
+    }
+    const double step = rng.In(12'500, 20'833);
+    if (track.Empty()) {
+      now += step;
+      continue;
+    }
+    body.At(us);
+    pace.FloorDelay(body.DelayUs());
+    pace.At(us);
+    const std::uint64_t delay = policy == Policy::Fixed ? 400'000 : pace.DelayUs();
+    const double lastStep = shots.empty() ? 0.0166 : (now - shots.back().step) / 1e6;
+    const auto view = track.Draw(us, us - delay, static_cast<float>(lastStep));
+    const auto moment = track.LastTrace().renderUs;
+    shots.push_back({now, view.position, moment});
+    now += step;
+    if (us < kStart + 6'000'000 || shots.size() < 3)
+      continue;
+    ++frames;
+    out.guesses += moment > newestUs ? 1 : 0;
+    out.delayMean += delay / 1e3;
+    out.delayMax = std::max(out.delayMax, delay / 1e3);
+    const auto truth = drive.At(moment);
+    out.offMax =
+        std::max(out.offMax, static_cast<double>(std::hypot(view.position.x - truth.position.x,
+                                                            view.position.y - truth.position.y,
+                                                            view.position.z - truth.position.z)));
+    const auto &a = shots[shots.size() - 3], &b = shots[shots.size() - 2], &c = shots.back();
+    const double d1 = (b.step - a.step) / 1e6, d2 = (c.step - b.step) / 1e6;
+    const auto own = drive.Accel(b.moment);
+    double sum = 0;
+    int k = 0;
+    for (const auto axis : {&proto::Vec3::x, &proto::Vec3::y, &proto::Vec3::z}) {
+      const double accel =
+          ((c.at.*axis - b.at.*axis) / d2 - (b.at.*axis - a.at.*axis) / d1) / ((d1 + d2) / 2) -
+          own[k++];
+      sum += accel * accel;
+    }
+    out.rms += sum;
+    ++judged;
+    out.worst = std::max(out.worst, std::sqrt(sum));
+    out.over2 += sum > 4 ? 1 : 0;
+    out.over5 += sum > 25 ? 1 : 0;
+  }
+  out.rms = Rms(out.rms, judged);
+  out.over2 /= frames;
+  out.over5 /= frames;
+  out.guesses /= frames;
+  out.delayMean /= frames;
+  return out;
+}
+} // namespace
+
+TEST_CASE("a partner's car over a home connection: as smooth as its own drive") {
+  constexpr double kSeconds = 120;
+  const Drive drive(kSeconds, Weave);
+  for (const auto &home : kHomes)
+    for (const auto &[policy, name] :
+         {std::pair{Policy::Now, "now"}, std::pair{Policy::Told, "a lost state told as one"},
+          std::pair{Policy::Fixed, "400 ms behind (the most a delay can give)"}})
+      for (std::uint64_t seed : {1, 2, 3}) {
+        const auto s = OverHome(drive, home, policy, kSeconds, seed);
+        MESSAGE("HOME " << home.name << ", " << name << ", seed " << seed << ": rms " << s.rms
+                        << " m/s2, worst " << s.worst << ", past 2: " << s.over2 * 100
+                        << " %, past 5: " << s.over5 * 100 << " %; guesses " << s.guesses * 100
+                        << " %; behind " << s.delayMean << " ms, most " << s.delayMax
+                        << "; off at most " << s.offMax << " m");
+      }
+  CHECK(false); // (measuring branch: the log is kept only when a case fails)
+}
