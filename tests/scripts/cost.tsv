@@ -2,6 +2,12 @@
 TestCostArrival	mean	170020
 TestCostArrival	worst	170020
 TestCostArrival	sample	170020
+TestCostHidden150	mean	1806
+TestCostHidden150	worst	2874
+TestCostHidden150	sample	1806
+TestCostHidden75	mean	1457
+TestCostHidden75	worst	2826
+TestCostHidden75	sample	1457
 TestCostHoldBack	mean	211724
 TestCostHoldBack	worst	213056
 TestCostHoldBack	npc admit	109190

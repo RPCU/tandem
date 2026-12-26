@@ -119,11 +119,16 @@ public class TandemLedger {
   // The bodies of our own world that fell here (their entity ids, by entry):
   // which of an entry's people is the dead one, when the game posts them
   // anew (NoteFell); since when each is not there while its entry is looked
-  // at (0: it is), and when that was last.
+  // at (0: it is), and when that was last. Each by the member id its death is
+  // in the session's ledger under, when it fell, and whether it was there
+  // (ForgetFallen).
   private let m_fellIds: array<EntityID>;
   private let m_fellOwn: array<EntityID>;
   private let m_fellAwayAt: array<Float>;
   private let m_fellAskedAt: array<Float>;
+  private let m_fellAs: array<EntityID>;
+  private let m_fellAt: array<Float>;
+  private let m_fellTold: array<Bool>;
   private let m_laid: Int32;
   // (test) The people `ledger group` counted last, and the one it killed.
   private let m_group: EntityID;
@@ -229,23 +234,55 @@ public class TandemLedger {
   // One of our own world's placed people fell here, dead or knocked out. The
   // game posts a community's people anew under the ids they had (37 of 40 at
   // ledger-group's spot, 2026-12-25), each its own: that one is kept out for
-  // the death, not whoever of its entry is looked at first.
-  public func NoteFell(npc: ref<ScriptedPuppet>) -> Void {
+  // the death, not whoever of its entry is looked at first. `member`: the id
+  // of its entry it was shared under.
+  public func NoteFell(npc: ref<ScriptedPuppet>, member: EntityID) -> Void {
     let id = TandemPlaced.IdOf(npc);
     let own = npc.GetEntityID();
-    if !EntityID.IsDefined(id) || ArrayContains(this.m_fellOwn, own) {
+    if !EntityID.IsDefined(id) {
       return;
     }
+    // (Knocked out, then dead: or up again since its death was forgotten, and
+    // fallen anew.)
+    let known = ArrayFindFirst(this.m_fellOwn, own);
+    if known >= 0 {
+      this.DropFallen(known);
+    }
     if ArraySize(this.m_fellIds) >= 256 {
-      ArrayErase(this.m_fellIds, 0);
-      ArrayErase(this.m_fellOwn, 0);
-      ArrayErase(this.m_fellAwayAt, 0);
-      ArrayErase(this.m_fellAskedAt, 0);
+      this.DropFallen(0);
     }
     ArrayPush(this.m_fellIds, id);
     ArrayPush(this.m_fellOwn, own);
     ArrayPush(this.m_fellAwayAt, 0.0);
     ArrayPush(this.m_fellAskedAt, 0.0);
+    ArrayPush(this.m_fellAs, member);
+    ArrayPush(this.m_fellAt, this.m_last);
+    ArrayPush(this.m_fellTold, false);
+  }
+
+  private func DropFallen(i: Int32) -> Void {
+    ArrayErase(this.m_fellIds, i);
+    ArrayErase(this.m_fellOwn, i);
+    ArrayErase(this.m_fellAwayAt, i);
+    ArrayErase(this.m_fellAskedAt, i);
+    ArrayErase(this.m_fellAs, i);
+    ArrayErase(this.m_fellAt, i);
+    ArrayErase(this.m_fellTold, i);
+  }
+
+  // Its death was the session's and is no more (the host loaded a save, or it
+  // was the oldest of too many), or never came to be in 10 s: that one lives,
+  // a later death in its group is another's.
+  private func ForgetFallen(now: Float) -> Void {
+    let i = ArraySize(this.m_fellOwn) - 1;
+    while i >= 0 {
+      if TandemRegions.DiedBy(this.m_fellAs[i]) != 0u {
+        this.m_fellTold[i] = true;
+      } else if this.m_fellTold[i] || now - this.m_fellAt[i] > 10.0 {
+        this.DropFallen(i);
+      }
+      i -= 1;
+    }
   }
 
   // How many deaths of this entry are of people known by their ids who are
@@ -392,6 +429,7 @@ public class TandemLedger {
     this.Pose(now);
     this.WatchLoot(now);
     this.ForgetWitnessed(now);
+    this.ForgetFallen(now);
     for death in TandemRegions.TakeDeaths() {
       TandemNative.Log(s"ledger: placed npc \(EntityID.ToDebugString(death.entity)) \(TandemNames.Of(death.record)) \(death.knockedOut ? "knocked out" : "died") in player \(death.by)'s game at (\(death.x), \(death.y), \(death.z))\(death.by == you ? " (ours)" : "")");
     }
@@ -601,6 +639,9 @@ public class TandemLedger {
     ArrayClear(this.m_fellOwn);
     ArrayClear(this.m_fellAwayAt);
     ArrayClear(this.m_fellAskedAt);
+    ArrayClear(this.m_fellAs);
+    ArrayClear(this.m_fellAt);
+    ArrayClear(this.m_fellTold);
   }
 
   // (test, "ledger take") every body of ours laid here loses what it holds,
