@@ -4603,6 +4603,7 @@ public class TandemNpcs {
       this.m_anims.Sit(proxy.npc, body, now);
     } else if now - proxy.seatSatAt >= 0.3 {
       this.ShowSeatless(proxy, body);
+      TandemNative.LogDebug(s"npcs: proxy \(proxy.npc) seen in its seat");
     }
   }
 
