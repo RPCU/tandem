@@ -369,6 +369,8 @@ public class TandemSystem extends ScriptableSystem {
   public let m_hostileStands: Bool;
   // "test reset" (TestReset.reds): one known state before each scenario.
   private let m_testReset: ref<TandemTestReset>;
+  // (test) SaveMake.reds: hears of its quick save's end.
+  public let m_saveMake: ref<TandemSaveMake>;
   // (test) What a partner's puppet wears, watched (OutfitTest.reds).
   public let m_clothesWatch: ref<TandemClothesWatch>;
   public let m_dressWatch: ref<TandemDressWatch>;
@@ -2262,7 +2264,7 @@ public class TandemSystem extends ScriptableSystem {
   // (2026-11-22; 2026-11-29 at 103, an access violation in the VM right
   // after "test choice"); tools/scripts-size.py keeps them under the limit.
   public func RunCommand(command: String) -> Void {
-    if TandemRideCommands.Command(this, command) || TandemWorldCommands.BossCommand(this, command) || TandemBladeTest.Command(this.GetGameInstance(), command) || TandemFollowerTest.Command(this.GetGameInstance(), command) || TandemPathTest.Command(this.GetGameInstance(), command) {
+    if TandemRideCommands.Command(this, command) || TandemWorldCommands.BossCommand(this, command) || TandemBladeTest.Command(this.GetGameInstance(), command) || TandemFollowerTest.Command(this.GetGameInstance(), command) || TandemPathTest.Command(this.GetGameInstance(), command) || TandemSaveMake.Command(this, command) {
       return;
     }
     if TandemServiceCommands.Command(this, command) {

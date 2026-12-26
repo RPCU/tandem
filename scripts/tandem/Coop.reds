@@ -2518,6 +2518,8 @@ private func TandemCommand(command: String) -> Void {
     let load = new PauseMenuListItemData();
     load.action = PauseMenuAction.QuickLoad;
     this.HandleMenuItemActivate(load);
+  } else if Equals(verb, "newgame") {
+    this.TandemPlainNewGame();
   } else if Equals(verb, "campaign") {
     let save = TandemCampaignNative.CampaignSave();
     TandemNative.Log(TandemCampaignNative.CampaignReport());

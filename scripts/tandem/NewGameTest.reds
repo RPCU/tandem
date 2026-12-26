@@ -5,7 +5,9 @@
 // coop-new-guest). Each page does what its own button does (2.51's scripts,
 // research ui.md §13.130 and §13.446):
 // - Phantom Liberty's start choice (ExpansionNewGame): the base game, from
-//   the lifepath (SetIsExpansionStandalone(false), as OnPressBaseGame);
+//   the lifepath (SetIsExpansionStandalone(false), as OnPressBaseGame), or
+//   WHICH expansion: straight to Phantom Liberty (true, as OnPressExpansion),
+//   the story up to it done (tools/saves/make-base.sh);
 // - difficulty (DifficultySelectionMenu): its second of four, gameDifficulty
 //   .Easy, the game's "Normal" (WHICH: story, normal, hard, veryhard);
 // - lifepath (CharacterCreationBackstorySelectionMenu): Nomad (WHICH:
@@ -148,7 +150,7 @@ private func TandemNewVNext(which: String) -> Void {
   let appearance = this as characterCreationBodyMorphMenu;
   let summary = this as characterCreationSummaryMenu;
   if IsDefined(start) {
-    taken = start.TandemTake();
+    taken = start.TandemTake(which);
   } else if IsDefined(difficulty) {
     taken = difficulty.TandemTake(which);
   } else if IsDefined(lifepath) {
@@ -179,10 +181,24 @@ private func TandemNewVNext(which: String) -> Void {
 }
 
 @addMethod(ExpansionNewGame)
-public func TandemTake() -> String {
-  this.m_characterCustomizationState.SetIsExpansionStandalone(false);
+public func TandemTake(which: String) -> String {
+  let expansion = Equals(which, "expansion");
+  this.m_characterCustomizationState.SetIsExpansionStandalone(expansion);
   this.NextMenu();
-  return "the base game, from the lifepath";
+  return expansion ? "straight to Phantom Liberty" : "the base game, from the lifepath";
+}
+
+// tools/game.sh cmd coop newgame (the main menu): the game's own New Game with
+// no session chosen, for a save of a V that never met co-op.
+@addMethod(SingleplayerMenuGameController)
+private func TandemPlainNewGame() -> Void {
+  if !Equals(TandemNative.Setting("test"), "on") {
+    TandemNative.Log("coop: main menu: a plain new game: a test game's only");
+    return;
+  }
+  TandemNative.Log("coop: main menu: a plain new game, no session");
+  TandemCampaignNative.Loading(-1);
+  this.m_menuEventDispatcher.SpawnEvent(n"OnNewGame");
 }
 
 @addMethod(DifficultySelectionMenu)
