@@ -7,10 +7,10 @@
 # by its exit button (the game's SpeedExitingEvents). Both games record the
 # ride (`vehicle ride record`); pictures at 1 s, 3 s and at rest.
 ensure host
-# Staged on a street straight for 300 m ahead of the fixture jumps-street
-# (fixtures.txt, its yaw the street's way): the drive and the roll stay on
-# the road.
-at jumps-street
+# Staged from LENT_AT, whose called car stands on a quiet road, along it: on
+# jumps-street a queue of traffic stood round ours, and the partner looked at
+# another's car ("seat taken", 2026-12-24).
+at "${LENT_AT:-test-field}"
 partner_join
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 note "the partner is player $pid"
@@ -21,6 +21,9 @@ pcmd god on
 # passenger's seat of a car no partner drove, our V is slid to its free wheel
 # by the game (3.7 s after it sat, 2026-12-24 21:20:32), and the seat is taken.
 take_car
+query wheel0 position
+# The road ahead of our car, by its own heading (the AutoDrive takes only V's own car).
+ahead=$(awk -v h="$wheel0" -v d="${LENT_WAY:-160}" 'BEGIN { split(h, a, " "); r = a[4] * atan2(1, 1) / 45; printf "%.1f %.1f", a[1] - d * sin(r), a[2] + d * cos(r) }')
 {
   echo 'limit 30'
   echo 'needs veh == 1'
@@ -31,9 +34,9 @@ pilot "$out/host-aside.pilot"
 pause 3 # settle: the engine's way out over, our V on its feet beside its door
 query here position
 query car summons ours
-# 4 m from the car on its side away from our V, which would be in the way,
+# 2.8 m from the car on its side away from our V, which would be in the way,
 # facing it.
-pat "$(awk -v c="$car" -v h="$here" 'BEGIN { split(c, p, " "); split(h, q, " "); dx = p[1] - q[1]; dy = p[2] - q[2]; d = sqrt(dx * dx + dy * dy); if (d < 0.1) { dx = -1; dy = 0; d = 1 }; dx /= d; dy /= d; printf "%.2f %.2f %.2f %.1f", p[1] + dx * 4, p[2] + dy * 4, q[3] + 0.3, atan2(dx, -dy) * 45 / atan2(1, 1) }')"
+pat "$(awk -v c="$car" -v h="$here" 'BEGIN { split(c, p, " "); split(h, q, " "); dx = p[1] - q[1]; dy = p[2] - q[2]; d = sqrt(dx * dx + dy * dy); if (d < 0.1) { dx = -1; dy = 0; d = 1 }; dx /= d; dy /= d; printf "%.2f %.2f %.2f %.1f", p[1] + dx * 2.8, p[2] + dy * 2.8, q[3] + 0.3, atan2(dx, -dy) * 45 / atan2(1, 1) }')"
 pcar=none
 for _ in $(seq 1 30); do
   pquery pcar car player 1
@@ -87,7 +90,7 @@ pmark
   echo 'limit 40'
   echo 'needs veh == 1'
   echo 'calibrate steer'
-  echo "drive $(spot jumps-street | awk '{ a = $4 * atan2(1, 1) / 45; printf "%.1f %.1f", $1 - 300 * sin(a), $2 + 300 * cos(a) }') speed 16"
+  echo "drive $ahead speed 16"
   echo 'until speed > 14 timeout 20'
   echo 'press b 0.6'
   echo 'until veh == 0 timeout 12'

@@ -17,6 +17,11 @@ note "the vending machine: $device"
 # mended and switched on first).
 cmd device mend vending
 cmd device on vending
+# (Two machines side by side: the commands act on the one they name, not
+# always the one `device near` named first; that one is followed.)
+expect 'devices: on [0-9a-f]+ [A-Za-z]+ at ' 10
+device=$(since | grep -oE 'devices: on [0-9a-f]+' | tail -1 | cut -d' ' -f3)
+note "the one the commands act on: $device"
 await_value state '~' '^on, ' 12 device "$device" state
 query before device "$device" state
 note "its state before: $before"

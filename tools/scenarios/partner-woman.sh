@@ -78,7 +78,7 @@ expect 'marker: player [0-9]+ removed' 45
 # ---- seated in a car ----
 mark
 query armed clothes dress
-peer join "$address" --mode drive --drive-speed 0 --drive-radius 5 --drive-seconds 900 --echo-pose --body "$body" --voice "$body" --look random --seed 7
+peer join "$address" --mode drive --drive-speed 0 --drive-radius 5 --drive-seconds 900 --echo-pose on --body "$body" --voice "$body" --look random --seed 7
 expect 'joined \(player [0-9]+' 20
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 expect "player $pid: seated in seat_front_left of player $pid.s car" 60
@@ -97,7 +97,16 @@ mark
 cmd vehicle ride
 expect "vehicle ride: in player $pid's car, seat seat_front_right" 10
 await_value vstate = 3 15 vstate
-aim_at_partner ours tandem-peer
+# (From the seat our V's view stops 5 degrees short of her chest, 0.9 m off:
+# within 10 she fills the picture.)
+for _ in 1 2 3; do
+  cmd comms aim tandem-peer
+  pause 1 # settle: the view turned as far as the seat lets it
+done
+expect 'comms aim: ' 5
+aimed=$(since | grep -aoE 'comms aim: .*' | tail -1)
+note "$aimed"
+expect_value "$(sed -nE 's/.*chest ([0-9.]+) degrees off.*/\1/p' <<<"$aimed")" '<=' 10
 pause 1 # settle: the view still before the picture
 shot "partner-$who-seat-beside"
 stills=$((stills + 2))

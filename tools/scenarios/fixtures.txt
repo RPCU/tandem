@@ -53,3 +53,5 @@ melee-in-2     -1399.00  1303.00  119.08 -14
 dogtown       -1811.40 -2326.70   40.50 0
 clouds-locker  -634.33   807.22  128.25 0
 race-finish   -1057.50  1480.81   26.16 -30
+# A yard with a security turret of no police 10 to 40 m off (pair-turret).
+turret-yard    -216.88 -1476.41   10.43 0

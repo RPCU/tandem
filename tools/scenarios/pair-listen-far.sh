@@ -42,7 +42,9 @@ cmd story scene play cast on
 # shellcheck disable=SC2086 # (no entry: none passed)
 cmd story scene play "$scene" $entry
 expect 'scene play: (playing|refused)' 15
-since | has -E 'scene play: playing' || fail "the scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
+# (Viktor's own talk begins as our V comes within 8 m: refused as "it plays
+# already" is that same scene, playing.)
+since | has -E 'scene play: (playing|refused: it plays already)' || fail "the scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
 # Listen-in is for a conversation that holds V (tier 2 and up,
 # listen::ShareOf): one that gives V no part fails here, saying so.
 pause 3 # settle: the scene casts its actors and takes V (no line says when)

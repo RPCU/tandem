@@ -5,15 +5,20 @@
 # camera (#1070, core's SeatedPlateHidden).
 ensure host
 query here position
-read -r x y z <<<"$here"
-at "$x $y $z -90" # the car stands 25 m off on +X
+read -r x y z _ <<<"$here" # (the yaw after it, never into z)
+at "$x $y $z -90"          # the car stands 25 m off on +X
 cmd coop set nameplates always
 expect 'setting: nameplates = always' 10
-peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --body female --name Panam --drive-speed 0 --drive-radius 25
+peer join "$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450 --mode drive --body female --name Panam --drive-speed 0 --drive-radius "${NAMEPLATE_RADIUS:-25}"
 expect 'joined \(player [0-9]+' 20
 expect 'player [0-9]+: seated in seat_front_left of player [0-9]+.s car' 40
 pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
+# 25 m off: nearer than its near range a seated V shows no plate, the marker
+# on the roof names it (core's SeatedPlateHidden). Our V's eyes turned to them.
+pause 2 # settle: the car drawn there
+aim_at_partner ours Panam
 expect "hud: player $pid.s nameplate anchored by the engine: seated: slot 'vehMappin' of .* of the car" 20
+shot nameplate-seated-staged # the car in the picture before the plate is judged
 await_value over '~' '^plate on, [0-9.]+ m beside and ' 15 nameplate car
 # Their car in the picture, them in it: seen from outside, from inside below.
 seen=0
@@ -28,6 +33,7 @@ shot nameplate-seated
 # In the same car, from behind it: no name of its own, the marker on the car.
 cmd vehicle ride
 expect "vehicle ride: in player [0-9]+'s car, seat seat_front_right" 10
+await_value vstate = 3 15 vstate # (in its seat: a camera asked for before is lost)
 cmd vehicle camera medium
 expect "hud: player $pid.s nameplate left to its car.s marker \(in our car\)" 10
 pause 2 # settle: the camera behind the car

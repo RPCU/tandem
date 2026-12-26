@@ -14,6 +14,8 @@ from=$(settled_lines)
 cmd teleport home
 await_settled ours "$from" -915 1879.5 36.3 34 >/dev/null || fail "our V did not settle at home within 34 s"
 partner_join
+# (Its number: 2 only in a session whose first guest it is.)
+pid=$(since | grep -oE 'joined \(player [0-9]+' | tail -1 | grep -oE '[0-9]+$')
 pause 15 # settle: the hall's passers-by shared and the partner's copies seated
 # Those of ours in a spot of the game's now, by npc id: the ones to follow.
 cmd npc list
@@ -32,11 +34,11 @@ expect 'activities: time skip [0-9]+ of player 1 ended: applied' 20
 expect_partner 'activities: time skip [0-9]+ of player 1 ended: applied' 20
 # The rebuild hands our NPCs over; a seated one of the game's own is kept
 # in its spot, not jumped.
-expect 'regions: npc [0-9]+ is now run by player 2' 40
+expect "regions: npc [0-9]+ is now run by player $pid " 40
 pause 20 # settle: the partner's entries follow; a jump would take one out within a tick
 # (The skip's hour may empty the hall: none of the seated handed over is no
 # verdict.)
-handed=$(since | sed -nE 's/.*regions: npc ([0-9]+) is now run by player 2 .*/\1/p' | sort -u)
+handed=$(since | sed -nE "s/.*regions: npc ([0-9]+) is now run by player $pid .*/\1/p" | sort -u)
 both=$(comm -12 <(printf '%s\n' "$seated") <(printf '%s\n' "$handed") | tr '\n' ' ')
 note "handed over of those: ${both:-none}"
 happened "$(wc -w <<<"$both")" 'seated NPCs handed over by the skip'

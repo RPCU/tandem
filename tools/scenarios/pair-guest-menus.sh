@@ -81,13 +81,38 @@ cmd vehicle ride
 expect "vehicle ride: in player $pid's car, seat seat_(front_right|back_left|back_right)" 10
 await_pvalue pseated '~' ' seat_(front_right|back_left|back_right) ' 15 mounted player 1
 mkdir -p "$out"
-for menu in map wheel; do
-  pgame pilot run tools/pilot/routines/car-throttle.pilot >"$out/pilot-partner-$menu.log" 2>&1 &
+# One drive for both menus, by the game's AutoDrive: the throttle held straight
+# ahead left the car in a wall, the second menu measured one that stood
+# (2026-12-24, twice).
+{
+  echo 'limit 90'
+  echo 'needs veh == 1'
+  echo 'until autoavail == 1 timeout 15'
+  echo 'act autodrive on'
+  echo 'until auto == 1 timeout 5'
+  echo 'until speed > 8 timeout 30'
+  echo 'wait 24'
+  echo 'optional act autodrive off'
+  echo 'trigger lt 1 3'
+  echo 'optional until speed < 0.5 timeout 10'
+} >"$out/menus-drive.pilot"
+# menus_drive GAME LOG: that game's V drives, $driver its pilot; back once the
+# car goes 8 m/s.
+menus_drive() {
+  $1 pilot run "$out/menus-drive.pilot" >"$2" 2>&1 &
   driver=$!
-  pause 4 # settle: the car up to its speed before the menu (time-based)
+  for _ in $(seq 1 160); do
+    ! grep -q 'ok: until speed > 8' "$2" || return 0
+    kill -0 "$driver" 2>/dev/null || break
+    sleep 0.25
+  done
+  fail "not staged: the car did not get going: $(grep -E 'FAIL|ok:' "$2" | tail -1)"
+}
+menus_drive pgame "$out/pilot-partner-menus.log"
+for menu in map wheel; do
   held partner "$menu" 4 8 car
-  wait "$driver" || note "the partner's drive: $(tail -1 "$out/pilot-partner-$menu.log")"
 done
+wait "$driver" || note "the partner's drive: $(tail -1 "$out/pilot-partner-menus.log")"
 # ---- our car, the partner's V aboard ----
 cmd vehicle unride
 expect 'vehicle ride: out' 10
@@ -106,13 +131,11 @@ pmark
 pcmd vehicle ride
 expect_partner "vehicle ride: in player 1's car, seat seat_(front_right|back_left|back_right)" 10
 await_value seated '~' ' seat_(front_right|back_left|back_right) ' 15 mounted player "$pid"
+menus_drive "$game" "$out/pilot-ours-menus.log"
 for menu in map wheel; do
-  $game pilot run tools/pilot/routines/car-throttle.pilot >"$out/pilot-ours-$menu.log" 2>&1 &
-  driver=$!
-  pause 4 # settle: the car up to its speed before the menu (time-based)
   held ours "$menu" 4 8 car
-  wait "$driver" || note "our drive: $(tail -1 "$out/pilot-ours-$menu.log")"
 done
+wait "$driver" || note "our drive: $(tail -1 "$out/pilot-ours-menus.log")"
 # ---- a scan is no menu: its bubble holds while a wheel or the phone opens ----
 mark
 pmark

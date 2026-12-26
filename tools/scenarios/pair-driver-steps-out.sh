@@ -46,8 +46,12 @@ shotpair pair-driver-steps-out-waiting
   echo 'act mount'
   echo 'until veh == 1 and seat == driver timeout 12'
   echo 'wait 1'
-  echo 'calibrate steer'
-  echo 'drive ~0 ~40 speed 8'
+  # (The game's AutoDrive keeps to the road: 40 m due +Y ran into dumpsters.)
+  echo 'until autoavail == 1 timeout 15'
+  echo 'act autodrive on'
+  echo 'until auto == 1 timeout 5'
+  echo 'until speed > 5 timeout 30'
+  echo 'optional act autodrive off'
   echo 'trigger lt 1 3'
   echo 'until speed < 0.5 timeout 10'
 } >"$out/driver-in.pilot"

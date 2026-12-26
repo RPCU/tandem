@@ -81,7 +81,9 @@ scene_info "$listed"
 # shellcheck disable=SC2086 # (no entry: none passed)
 cmd story scene play "$listed" $listed_entry
 expect 'scene play: (playing|refused)' 15
-since | has -E 'scene play: playing' || fail "the listed scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
+# (Viktor's own talk begins as our V comes within 8 m: refused as "it plays
+# already" is that same scene, playing.)
+since | has -E 'scene play: (playing|refused: it plays already)' || fail "the listed scene did not start: $(since | grep -E 'scene play: refused' | tail -1 | sed 's/.*scene play: //')"
 listed_said=''
 for _ in $(seq 1 15); do
   if remote "tail -n +$((log_from + 1)) '$dir/$log_file' | grep -aqE 'story: private scene \(listed private, tier [0-9]+\): the others see us busy'"; then

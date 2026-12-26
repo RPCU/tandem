@@ -19,7 +19,13 @@ expect 'controller handed to the engine' 20
 # waypoint checked on the plugin's state (.cache/pilot.log).
 pilot street
 expect 'pilot: on \(saving locked\)' 5
-expect 'player [0-9]+: [0-9]+ states, 0 dropped' 20
+# (The mock's mirror repeats a state it has said while our V moves: dropped as
+# repeats, a third of them. A real partner's are 0 or 1, at its join.)
+expect 'player [0-9]+: [0-9]+ states, [0-9]+ dropped' 20
+read -r heard dropped <<<"$(since | sed -nE 's/.*player [0-9]+: ([0-9]+) states, ([0-9]+) dropped.*/\1 \2/p' | tail -1)"
+note "the mock's states: $heard heard, $dropped dropped"
+expect_value "$heard" '>=' 100
+expect_value "$((dropped * 2))" '<' "$heard"
 # The mock player saw our V move (its states carry our position).
 expect_peer 'player [0-9]+' 10
 reject 'watchdog: game thread silent'
