@@ -400,6 +400,11 @@ public class TandemTravel {
     TandemNative.Log(s"arrival: to \(this.NameOf(host)) once our V is free to go");
   }
 
+  // From the join until that arrival is over (or given up).
+  public func OnArrival() -> Bool {
+    return this.m_arrival != 0u || this.m_arriving;
+  }
+
   // Given up now (a new V's opening past its bound, Story.reds
   // OpeningTick, which tells the player): the marker and Join as after any.
   public func GiveUpArrival(why: String) -> Void {

@@ -550,7 +550,7 @@ record write` time each side.
 - **What the player sees**: the game's own saving icon at the join and at
   home; one line each in the game's notice: `HostWorld-JoinSaving`,
   `HostWorld-In` (or `HostWorld-Carried` when it plays on with the last
-  session's gains), `HostWorld-HomeFrom` with the way back to that host
+  session's gains), once our V is beside the host (`strings.md`, "A guest's notes"), `HostWorld-HomeFrom` with the way back to that host
   (`SayHome`; `HostWorld-Home` for one with no name); when something is lesser,
   `HostWorld-Held` (once a game run), `HostWorld-Waiting`,
   `HostWorld-SaveNow`, `HostWorld-HomePart` (steps not made) or

@@ -164,6 +164,8 @@ public class TandemPartyEntry {
   public let starsArt: Bool;
   public let wanted: Int32;
   public let wantedState: Int32;
+  // What it does (DoingText), as last logged.
+  public let doing: String;
   // What it shows, as last logged.
   public let status: Int32;
   public let health: Int32;
@@ -896,6 +898,28 @@ public class TandemPartyHud {
         return TandemText.T(english, "Party-Loading");
       default:
         return "";
+    }
+  }
+
+  // What a partner who is up and about does, that a body out of sight does
+  // not say: its scanner slows time (proto::kTimeScanning, 8; everyone near
+  // is slowed with it, and is told whose it was once a session only), or it
+  // is in combat (proto::kPresenceCombat, 4: someone hostile has seen it).
+  public static func DoingText(status: Int32, flags: Int32, abilities: Int32, opt english: Bool) -> String {
+    if status != 0 {
+      return "";
+    }
+    if (abilities & 8) != 0 {
+      return TandemText.T(english, "Party-Scanning");
+    }
+    return (flags & 4) != 0 ? TandemText.T(english, "Party-Combat") : "";
+  }
+
+  // On a change (scenarios read it).
+  private func SayDoing(entry: ref<TandemPartyEntry>, doing: String) -> Void {
+    if NotEquals(doing, entry.doing) {
+      entry.doing = doing;
+      TandemNative.LogDebug(s"hud: player \(entry.player) doing: \(StrLen(doing) > 0 ? doing : "nothing to say")");
     }
   }
 
@@ -1730,6 +1754,11 @@ public class TandemPartyHud {
       if StrLen(text) == 0 && stage > 0 && !this.m_starArt {
         text = TandemText.F("Party-Wanted", s"\(stage)");
       }
+      let abilities = TandemNative.TimeAbilities(player);
+      if StrLen(text) == 0 {
+        text = TandemPartyHud.DoingText(status, flags, abilities);
+      }
+      this.SayDoing(entry, TandemPartyHud.DoingText(status, flags, abilities, true));
       entry.state.SetText(text);
       let timed = status == 1 && left >= 0.0;
       entry.state.SetVisible(!timed && StrLen(text) > 0);

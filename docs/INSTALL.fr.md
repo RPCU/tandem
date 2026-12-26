@@ -48,8 +48,8 @@ s'affiche, déjà copié : collez-le à vos amis.
 Ceux qui rejoignent, une fois l'hôte dans son monde : copiez le code,
 **Coop** → **Rejoindre une partie** → **Rejoindre avec K7Q-2M9 (copié)**,
 puis choisissez votre V. Vous arrivez près de l'hôte. Pour arrêter : menu
-pause → **Coop** → **Quitter la session**, puis sauvegardez pour garder ce
-que votre V a gagné.
+pause → **Coop** → **Quitter la session**. Votre propre sauvegarde se
+charge, et votre V a ce qu'il a gagné.
 
 ## Ce qu'il faut
 
@@ -388,17 +388,23 @@ tout le monde et chaque invité revient dans son propre monde.
 
 Le monde et l'histoire sont la sauvegarde de l'hôte. En tant qu'invité :
 
-- **Sauvegarder pendant une session ne sauvegarde que votre V** (sauvegarde
-  rapide ou celle du menu pause) : son niveau, ses compétences, ses
-  avantages, ses objets et son argent, jamais le monde de l'hôte. Votre
-  sauvegarde reste le monde que vous avez quitté en rejoignant ; votre V y
-  revient avec ce qu'il a gagné, au retour chez vous ou, après un plantage, à
-  votre prochain chargement. (Avec `host_world = off`, sauvegarder quitte la
-  session un instant, sauvegarde votre monde, puis la rejoint.)
+- **Sauvegarder pendant une session ne sauvegarde que votre V**
+  (sauvegarde rapide, ou Sauvegarder du menu pause) : son niveau, ses
+  compétences, ses avantages, ses objets et son argent, jamais le monde de
+  l'hôte. Votre propre sauvegarde reste le monde que vous avez quitté en
+  rejoignant ; votre V y revient avec ce qu'il a gagné, à la fin de la
+  session ou au chargement suivant après un plantage. (Avec `host_world =
+off`, sauvegarder quitte la session un instant, sauvegarde votre propre
+  monde, puis la rejoint.)
 - **Votre V garde tout ce qu'il a gagné** : XP, niveau, réputation,
   progression des compétences, points d'avantage, argent, butin, composants
   d'artisanat, munitions, récompenses de quêtes (armes iconiques
   comprises), objets échangés avec les autres joueurs, succès.
+- **Les contrats et missions NCPD faits loin de l'hôte sont à vous.** Ceux
+  de votre propre monde s'y jouent (à quelque 200 m de l'hôte), et ils sont
+  marqués terminés dans votre partie à votre retour. Près de l'hôte, ce
+  sont les siens qui se jouent : un contrat que vous aviez commencé attend
+  que vous vous soyez éloignés.
 - **Votre propre histoire n'est pas touchée.** Pendant que vous jouez dans
   l'histoire de l'hôte, la vôtre attend, et votre journal montre celui de
   l'hôte ; en partant, votre journal et vos quêtes reviennent comme ils
@@ -412,14 +418,15 @@ Le monde et l'histoire sont la sauvegarde de l'hôte. En tant qu'invité :
   participiez est noté comme gagné (`vehicle_rewards = keep` dans
   `tandem.ini` le met aussi dans votre garage).
 
-En partant, ou quand la connexion avec l'hôte est perdue, votre propre
-sauvegarde se charge (un écran de chargement, 20 à 30 secondes environ), votre
-V reçoit ce qu'il a gagné et le jeu le sauvegarde : « De retour dans votre
-monde. Votre V garde ce qu'il a gagné en coop : sauvegardé ». Pour y
-retourner : menu pause → Coop → **Rejoindre une partie** ; si votre
-propre connexion a lâché, votre place est gardée 3 minutes. (Avec `host_world = off`, rien n'est
-sauvegardé pour vous : tandem vous demande de le faire, avec la touche de
-sauvegarde rapide du jeu en indication pendant 30 secondes.) Le Quitter du menu pause (vers
+Quand la session se termine, quelle qu'en soit la raison, votre propre
+sauvegarde se charge : vous revenez là où vous étiez en rejoignant.
+Quelques secondes plus tard votre V a ce qu'il a gagné, le jeu sauvegarde,
+et tandem dit « De retour dans votre monde. Votre V garde ce qu'il a gagné
+en coop : sauvegardé ». S'il dit plutôt « sauvegardez pour le garder pour
+de bon » (votre monde n'a pas pu être sauvegardé avant de rejoindre),
+sauvegardez vous-même. Pour y retourner : menu pause → Coop → **Rejoindre
+une partie** ; si votre propre connexion a lâché, votre place est gardée 3
+minutes. Le Quitter du menu pause (vers
 le menu principal, ou fermer le jeu) sauvegarde d'abord votre V ; quand
 aucune sauvegarde n'est possible (en combat, dans une scène), il demande
 s'il faut quitter sans sauvegarder.
@@ -518,9 +525,8 @@ d'état.
 - **Voulu, propre à chaque joueur** : un conteneur vidé brille encore pour
   un partenaire qui ne l'a pas fouillé ; le stock des vendeurs ; la
   décoration des appartements.
-- **Les activités du monde ouvert** (crimes signalés par la NCPD, missions
-  de fixer de quartier) sont partagées quand vous jouez près de l'hôte ;
-  les activités et contrats de Dogtown (Phantom Liberty) ne le sont pas.
+- **Le contrat d'un invité ne se joue pas ensemble** : quand l'hôte
+  s'approche, il s'arrête et attend. Ceux de l'hôte se jouent ensemble.
 - **Les autres mods** : un objet, un véhicule ou un personnage d'un mod
   absent de l'autre jeu s'y affiche comme un équivalent du jeu de base, et
   vous êtes tous deux prévenus ; les mods qui ajoutent des quêtes doivent
