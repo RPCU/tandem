@@ -2078,7 +2078,11 @@ psince() {
 }
 psynced() { mirror_sync "$pdir/$pmark_file"; }
 # The partner's screen, kept beside ours (a pair: shot NAME, pshot NAME-partner).
-pshot() { mkdir -p "$out" && pgame shot "$1" >/dev/null && cp "$cache/shots/$1.png" "$out/"; }
+# (Its path as said: the partner's own folder, never ours.)
+pshot() {
+  local taken
+  mkdir -p "$out" && taken=$(pgame shot "$1") && cp "$(tail -1 <<<"$taken")" "$out/$1.png"
+}
 pcmd() {
   local text="$*"
   text=${text//27450/$game_port}
