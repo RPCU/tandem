@@ -675,11 +675,13 @@ public native class TandemNative extends IScriptable {
   public static native func PoseLoop(player: Uint32)
   public static native func PoseStreamReport()
   public static native func PoseSeatedHips(mode: Int32)
-  // The arm cyberware drawn in the hand of a puppet of the other sex than our
-  // V (arms: 0 none, 1 mantis blades, 2 gorilla arms, 3 monowire, 4
-  // launcher): its meshes on the body, which the engine puts there for our
-  // V's own sex only. The keys put on, 0 nothing to change, -1 none, -2 busy:
-  // ask again.
+  // Whether this puppet took nothing of our V's look as its body started: all
+  // it wears is ours to put on, its drawn arms too (DrawArms).
+  public static native func HasOwnLook(entity: ref<Entity>) -> Bool
+  // The arm cyberware drawn in a puppet's hand (arms: 0 none, 1 mantis
+  // blades, 2 gorilla arms, 3 monowire, 4 launcher): its meshes on the body,
+  // in its player's own skin and style. The keys put on, 0 nothing to change,
+  // -1 none, -2 busy: ask again.
   public static native func DrawArms(entity: ref<Entity>, player: Uint32, arms: Int32, male: Bool) -> Int32
   // This player's puppet holds mantis blades (`entity`: its body, or the
   // item): put out while their own graph has them folded. True: found on it;
@@ -700,6 +702,12 @@ public native class TandemNative extends IScriptable {
   // any, 1 along at once, 2 once its loading screen is over, 3 a gate our
   // story keeps closed between: offered.
   public static native func GoesAlong(taken: Bool, grouped: Bool, beside: Float, gateBetween: Bool, gateMayLie: Bool, hostLoads: Bool, locked: Bool) -> Int32
+  // A join our player chooses (core's travel::HowToJoin): 0 beside them,
+  // held 1 they fight, 2 the police are after them, 3 too soon after our last
+  // (`since` seconds, under 0: none), 4 to our point near them (they are
+  // past guards), 5 no such point: on foot. JoinAgainIn: seconds left of 3.
+  public static native func HowToJoin(fights: Bool, hunted: Bool, guarded: Bool, lockedIn: Bool, since: Float, pointToThem: Float, usToThem: Float) -> Int32
+  public static native func JoinAgainIn(since: Float) -> Int32
   public static native func SendRegroupAnswer(to: Uint32, offer: Uint32, accepted: Bool)
   public static native func TakeRegroups() -> array<TandemRegroup>
   public static native func NodeRefHash(node: NodeRef) -> Uint64

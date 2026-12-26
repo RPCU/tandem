@@ -15,6 +15,7 @@
 #include "engine/boundary.hpp"
 #include "engine/hooks.hpp"
 #include "engine/look.hpp"
+#include "engine/ownlook.hpp"
 #include "engine/physics.hpp"
 #include "engine/pose.hpp"
 #include "engine/posescan.hpp"
@@ -675,6 +676,7 @@ struct TandemNative : Red::IScriptable {
     Runtime::Get().RegisterPuppet(player, id.hash);
     // A new body: no look of an earlier entity of that id is its own.
     engine::ForgetLook(id.hash);
+    engine::ForgetOwnLook(id.hash);
     if (player >= kNpcPuppetBase)
       log::Debug("puppet for player {} is entity {:x}", player, id.hash);
     else
@@ -979,6 +981,9 @@ struct TandemNative : Red::IScriptable {
       }
     if (appearance.look.size() > proto::kMaxAppearanceKeys)
       appearance.look.resize(proto::kMaxAppearanceKeys);
+    const auto drawn = puppets::DrawnArmsOf(arms.c_str());
+    appearance.drawnArms = static_cast<std::uint8_t>(drawn);
+    appearance.drawn = engine::CollectDrawn(state, male, puppets::DrawnGroup(drawn));
     // Our own look's pieces are on our disk: the check of a partner's.
     ModRecords::Get().CheckDepot(appearance.look);
     const auto keys = static_cast<std::int32_t>(appearance.look.size());
@@ -1028,10 +1033,16 @@ struct TandemNative : Red::IScriptable {
     return engine::ScheduleLook(entity, keys);
   }
 
+  // Whether this body took nothing of our V's look as it started, its drawn
+  // arms neither (engine/ownlook.hpp).
+  static bool HasOwnLook(Red::Handle<Red::ent::Entity> entity) {
+    return entity && engine::HasOwnLook(entity->entityID.hash);
+  }
+
   // The arm cyberware drawn in this puppet's hand (`arms`:
-  // puppets::DrawnArms, 0 none), put on a body of the other sex than our V's,
-  // which the engine leaves bare of it: the keys put on, 0 nothing to change,
-  // -1 none for this look or failed, -2 (engine::kArmsBusy) ask again.
+  // puppets::DrawnArms, 0 none), put on its body in its player's own skin and
+  // style: the keys put on, 0 nothing to change, -1 none for this look or
+  // failed, -2 (engine::kArmsBusy) ask again.
   static std::int32_t DrawArms(Red::Handle<Red::ent::Entity> entity, std::uint32_t player,
                                std::int32_t arms, bool male) {
     std::vector<proto::AppearanceKey> keys;
@@ -1039,8 +1050,11 @@ struct TandemNative : Red::IScriptable {
       std::uint32_t changes = 0;
       const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
       if (appearance)
-        keys =
-            puppets::DrawnArmsKeys(appearance->look, male, static_cast<puppets::DrawnArms>(arms));
+        keys = puppets::DrawnArmsToWear(
+            *appearance, male, static_cast<puppets::DrawnArms>(arms),
+            [player](std::uint64_t resource) {
+              return ModRecords::Get().Resolve(mods::Kind::LookPiece, resource, {}, player) != 0;
+            });
       if (keys.empty())
         return -1;
     }
@@ -2504,6 +2518,19 @@ struct TandemNative : Red::IScriptable {
                                                         .hostLoads = hostLoads,
                                                         .locked = locked}));
   }
+  // A join our player chooses (travel::HowToJoin): 0 beside them, 1 they
+  // fight, 2 hunted, 3 again too soon, 4 to a point near them, 5 on foot.
+  static std::int32_t HowToJoin(bool fights, bool hunted, bool guarded, bool lockedIn, float since,
+                                float pointToThem, float usToThem) {
+    return static_cast<std::int32_t>(travel::HowToJoin({.fights = fights,
+                                                        .hunted = hunted,
+                                                        .guarded = guarded,
+                                                        .lockedIn = lockedIn,
+                                                        .since = since,
+                                                        .pointToThem = pointToThem,
+                                                        .usToThem = usToThem}));
+  }
+  static std::int32_t JoinAgainIn(float since) { return travel::JoinAgainIn(since); }
   // Our answer to player `to`'s offer (offer 0: we come on our own).
   static void SendRegroupAnswer(std::uint32_t to, std::uint32_t offer, bool accepted) {
     Runtime::Get().SubmitRegroupAnswer({.to = to, .offer = offer, .accepted = accepted});
@@ -3121,6 +3148,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(ApplyRemoteLook);
   RTTI_METHOD(DrawArms);
   RTTI_METHOD(TakeShape);
+  RTTI_METHOD(HasOwnLook);
   RTTI_METHOD(ApplyStandInLook);
   RTTI_METHOD(RemoteLookKeys);
   RTTI_METHOD(RemoteVoice);
@@ -3137,6 +3165,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(TakenFarStands);
   RTTI_METHOD(TakenFarClear);
   RTTI_METHOD(GoesAlong);
+  RTTI_METHOD(HowToJoin);
+  RTTI_METHOD(JoinAgainIn);
   RTTI_METHOD(SendRegroupAnswer);
   RTTI_METHOD(TakeRegroups);
   RTTI_METHOD(NodeRefHash);
