@@ -686,7 +686,8 @@ do not have.
 
 Make a report right after the problem, on **each** player's game:
 
-- in game or in the main menu: **Co-op** → **Write a bug report**;
+- in game or in the main menu: **Co-op** → **More options** → **Write a
+  bug report**;
 - or, when the game does not start: run
   `red4ext/plugins/tandem/tandem-report.exe` (on Linux, the co-op menu's
   entry is the easy way; the files it gathers are listed below if you want

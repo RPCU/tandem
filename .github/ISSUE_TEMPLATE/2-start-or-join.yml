@@ -1,0 +1,79 @@
+name: The game does not start, no Co-op entry, or I cannot join
+description: Trouble before you play together. / Un problème avant de jouer ensemble.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or French, as you like / en anglais ou en français, comme vous voulez.
+
+        First, a look at [Troubleshooting](https://github.com/RPCU/tandem/blob/main/docs/INSTALL.md#troubleshooting) ([français](https://github.com/RPCU/tandem/blob/main/docs/INSTALL.fr.md#en-cas-de-problème)): the usual causes are there.
+
+        **This page is public.** Do not post a join code that still works, your `host.key` or a save.
+  - type: dropdown
+    id: which
+    attributes:
+      label: What goes wrong?
+      options:
+        - The game does not start any more
+        - The game starts, with an error window
+        - The game starts, with no Co-op entry in the main menu
+        - The Co-op page says that co-op is off
+        - I cannot host
+        - I cannot join a friend
+        - My antivirus took a file
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: words
+    attributes:
+      label: What does the game say?
+      description: The exact words of the window or of the Co-op page, or a picture of it.
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux (Proton)
+        - Steam Deck
+    validations:
+      required: true
+  - type: dropdown
+    id: store
+    attributes:
+      label: Where is your game from?
+      options: [Steam, GOG, Epic]
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How did you install tandem?
+      options:
+        - By hand, the zip into the game's folder
+        - Vortex
+        - Mod Organizer 2
+        - Another way
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Bug report (the zip)
+      description: |
+        **Co-op → More options → Write a bug report**; when the game does not start or has no Co-op entry, run `red4ext/plugins/tandem/tandem-report.exe`. Then drop `red4ext/plugins/tandem/reports/tandem-report-….zip` here. For a join that fails, the host's too.
+      placeholder: Drop the zip here. No zip? Drop the newest files of red4ext/logs and r6/logs/redscript_rCURRENT.log (they may show your user name in paths).
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods
+      description: Which other mods are installed. Does it also happen with tandem alone, or without tandem?
+    validations:
+      required: false

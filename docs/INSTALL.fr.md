@@ -694,8 +694,8 @@ menu pause, et seulement pour les mods qu'il n'a pas.
 Faites un rapport juste après le problème, sur le jeu de **chaque**
 joueur :
 
-- en jeu ou dans le menu principal : **Coop** → **Écrire un rapport de
-  bug** ;
+- en jeu ou dans le menu principal : **Coop** → **Autres options** →
+  **Écrire un rapport de bug** ;
 - ou, quand le jeu ne démarre pas : lancez
   `red4ext/plugins/tandem/tandem-report.exe` (sous Linux, l'entrée du menu
   coop est le plus simple ; les fichiers qu'il rassemble sont listés
