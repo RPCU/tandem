@@ -790,10 +790,11 @@ public class TandemShots {
       return false;
     }
     let id = from.GetEntityID();
+    let blast = TandemShots.IsBlast(hitEvent);
     let now = this.Now();
     let i = 0;
     while i < ArraySize(this.m_announcedBy) {
-      if this.m_announcedBy[i] == id && this.m_announcedAt[i] == guest && TandemShots.InFlight(now, this.m_announcedTime[i], this.m_announcedGuided[i]) {
+      if this.m_announcedBy[i] == id && this.m_announcedAt[i] == guest && TandemShots.InFlight(now, this.m_announcedTime[i], this.m_announcedGuided[i], blast) {
         this.Once(n"dropped", s"shots: the host's own hit of a shot at player \(guest) is left to their game");
         return true;
       }
@@ -823,14 +824,27 @@ public class TandemShots {
     return now >= at && now - at <= 3.0;
   }
 
-  // A round fired at `at`, or a guided one at `guided` (-1: none), may still
-  // land. A guided one may be a boss's missile (RainMissileProjectile): it
-  // climbs 0.75 to 4.25 s, then curves in at 20 m/s, so it landed up to 3.8 s
-  // after Smasher fired it from 26 m; past the 3 s both games gave the hit
-  // to the wrong one, and the V's game took it for a proxy's own (research
-  // combat.md §13.230; boss-late-join 2026-12-26).
-  public static func InFlight(now: Float, at: Float, guided: Float) -> Bool {
-    return TandemShots.Announced(now, at) || guided >= 0.0 && now >= guided && now - guided <= 10.0;
+  // A hit is of a round fired at `at`, or (`blast`) of a guided one fired at
+  // `guided` (-1: none). A guided one may be a boss's missile
+  // (RainMissileProjectile): it climbs up to 4.25 s, then curves in at
+  // 20 m/s, so it landed up to 3.8 s after Smasher fired it from 26 m; past
+  // the 3 s both games gave the hit to the wrong one, and the V's game took
+  // it for a proxy's own (research combat.md §13.230; boss-late-join
+  // 2026-12-26).
+  public static func InFlight(now: Float, at: Float, guided: Float, blast: Bool) -> Bool {
+    return TandemShots.Announced(now, at) || blast && guided >= 0.0 && now >= guided && now - guided <= 10.0;
+  }
+
+  // A round's blast where it lands (ProjectileGameEffectHelper's explosion
+  // effects), not a bullet's or a beam's hit.
+  // job thread safe: it only reads
+  private static func IsBlast(hitEvent: ref<gameHitEvent>) -> Bool {
+    let definition = hitEvent.attackData.GetAttackDefinition();
+    if !IsDefined(definition) {
+      return false;
+    }
+    let record = definition.GetRecord() as Attack_GameEffect_Record;
+    return IsDefined(record) && Equals(record.EffectName(), n"royce_explosions");
   }
 
   // The guests' reports: the game's own hit reaction on the puppet, from
@@ -1219,7 +1233,7 @@ public class TandemShots {
 
   // A hit on our V from a shot this game fired from a proxy (any shot of a
   // proxy that fired at us in the last 3 s: a slowed bullet flies long; 10 s
-  // for a guided one, InFlight):
+  // for a guided one's blast, InFlight):
   // ours to apply, not a proxy's own hit to drop (TandemOutcomes
   // .IsProxyComputed). The damage pipeline: it only reads. A hit names no
   // shot, so a proxy's own shot (its AIWeapon.Fire, brain on or off) is
@@ -1236,10 +1250,11 @@ public class TandemShots {
       return false;
     }
     let id = from.GetEntityID();
+    let blast = TandemShots.IsBlast(hitEvent);
     let now = this.Now();
     let i = 0;
     while i < ArraySize(this.m_recentBy) {
-      if this.m_recentBy[i] == id && TandemShots.InFlight(now, this.m_recentAt[i], this.m_recentGuided[i]) {
+      if this.m_recentBy[i] == id && TandemShots.InFlight(now, this.m_recentAt[i], this.m_recentGuided[i], blast) {
         return true;
       }
       i += 1;

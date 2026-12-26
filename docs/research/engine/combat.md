@@ -2004,7 +2004,7 @@ marked, 0 a proxy's own, 0 of those stopped`), and is gone.
   both games, were sent by the owner as its hits, and the V's game dropped 3
   as a proxy's own, `shot rounds` said while Smasher was alive (his
   periodic hits after his death are of type 2, Effect, and never counted).
-  A guided shot stands 10 s on both games (`TandemShots.InFlight`).
+  A guided shot stands 10 s for a blast on both games (`TandemShots.InFlight`).
   [2.5-verified] the log readings and the records; [2.5-untested] the 10 s
 
 ### 13.232 Which targets an NPC's senses trace: every one only near the local V, the local V alone farther (2026-12-06, Ghidra and disassembly of the 2.50 exe, `senses_tracing.csv` read from the archives; the pair-blade-deflect, pair-combat-target and pair-aggro logs of 2026-12-04 to 12-06 read, not run)

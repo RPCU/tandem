@@ -46,6 +46,9 @@ public class TandemVmTestShots {
     TandemVmAssert(!shots.IsSimulatedHit(TandemVmTestShots.Blast(ganger, v)), "a plain shot's 3 s are over");
     TandemVmAssert(!shots.SimulatedByGuest(TandemVmTestShots.Blast(ganger, v)), "on both games");
     TandemVmAssert(!shots.SimulatedByGuest(TandemVmTestShots.Blast(boss, third)), "the blast that caught a third V is the owner's");
+    let beam = TandemVmTestShots.Blast(boss, v);
+    (beam.attackData.GetAttackDefinition() as VmAttack).vmRecord = new VmAttackRecord();
+    TandemVmAssert(!shots.IsSimulatedHit(beam) && !shots.SimulatedByGuest(beam), "a hit that is no blast is no missile's");
     TandemVmSetTime(44.0);
     TandemVmAssert(!shots.IsSimulatedHit(atV) && !shots.SimulatedByGuest(atV), "no missile flies 10 s");
   }
@@ -69,6 +72,9 @@ public class TandemVmTestShots {
     hit.attackData = new AttackData();
     hit.attackData.SetInstigator(by);
     hit.attackData.SetAttackType(gamedataAttackType.Ranged);
+    let definition = new VmAttack();
+    definition.vmRecord = new VmBlastRecord();
+    hit.attackData.SetAttackDefinition(definition);
     return hit;
   }
 
@@ -118,6 +124,13 @@ public class TandemVmTestShots {
     TandemVmAssert(Equals(landed, lands), s"\(what): \(lands ? "lands" : "aimed to miss")");
     TandemVmAssert(AbsF(got - cover) < 0.001, s"\(what): cover \(got), its own gun's \(cover)");
     TandemVmEqualInt(why, 0, s"\(what): no gate");
+  }
+}
+
+// A missile's blast.
+public class VmBlastRecord extends Attack_GameEffect_Record {
+  public func EffectName() -> CName {
+    return n"royce_explosions";
   }
 }
 
