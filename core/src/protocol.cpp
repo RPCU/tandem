@@ -1043,6 +1043,56 @@ bool KeepFinite(Message &message) {
       message);
 }
 
+namespace {
+bool HitKnown(std::uint8_t zone, std::int8_t shape) {
+  return (zone <= kLastZone || zone == kNoZone) && shape >= -1 && shape <= kLastShape;
+}
+} // namespace
+
+bool KeepKnown(Message &message) {
+  const auto keep = [](auto &list, auto known) {
+    std::erase_if(list, [&](const auto &entry) { return !known(entry); });
+    return true;
+  };
+  if (auto *anims = std::get_if<NpcAnims>(&message))
+    return keep(anims->npcs, [](const NpcAnim &anim) {
+      return anim.highLevel <= kLastHighLevel && anim.upperBody <= kLastUpperBody &&
+             anim.stance <= kLastStance;
+    });
+  if (auto *journal = std::get_if<Journal>(&message))
+    return keep(journal->entries,
+                [](const JournalChange &entry) { return entry.state <= kLastJournalState; });
+  if (auto *objectives = std::get_if<QuestObjectives>(&message))
+    return keep(objectives->pins, [](const QuestPin &pin) { return pin.variant <= kLastMappin; });
+  if (auto *given = std::get_if<NpcHandoverState>(&message)) {
+    if (given->highLevel > kLastHighLevel)
+      given->highLevel = NpcAnim{}.highLevel;
+    return true;
+  }
+  if (const auto *shot = std::get_if<Shot>(&message))
+    return shot->effect <= kLastFxAction || shot->effect >= kFirstOwnEffect;
+  if (const auto *shot = std::get_if<NpcShot>(&message))
+    return shot->effect <= kLastFxAction || shot->effect >= kFirstOwnEffect;
+  if (const auto *hit = std::get_if<PlayerHit>(&message))
+    return hit->attackType <= kLastAttackType;
+  if (const auto *hit = std::get_if<AreaHit>(&message))
+    return hit->attackType <= kLastAttackType;
+  if (const auto *crime = std::get_if<Crime>(&message))
+    return crime->attackType <= kLastAttackType;
+  if (const auto *strike = std::get_if<NpcStrike>(&message))
+    return strike->attackType <= kLastAttackType && HitKnown(strike->zone, strike->shape) &&
+           strike->part >= -1 && strike->part <= kLastPart;
+  if (const auto *hit = std::get_if<HitTaken>(&message))
+    return hit->attackType <= kLastAttackType && HitKnown(hit->zone, hit->shape);
+  if (const auto *noise = std::get_if<Noise>(&message))
+    return noise->stim <= kLastStim;
+  if (const auto *subtitle = std::get_if<Subtitle>(&message))
+    return subtitle->type <= kLastLineType;
+  if (const auto *call = std::get_if<PhoneCall>(&message))
+    return call->phase <= kLastCallPhase && call->visuals <= kLastCallVisuals;
+  return true;
+}
+
 std::optional<std::uint16_t> PeekHelloVersion(std::span<const std::byte> bytes) {
   // The variant's index (Hello is the first alternative), then Hello's
   // magic and version, little-endian.
