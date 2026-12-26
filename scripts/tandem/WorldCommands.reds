@@ -444,6 +444,10 @@ public abstract class TandemWorldCommands {
       // hid the ganger from the seat's shots (pair-car-gunfight).
       // "npc hostile puppets late": a puppet that comes after the NPC was
       // set up is left to the reports (npcs-shoot-puppet-late).
+      // "npc hostile unaware …": hostile to our V alone, and told of nobody:
+      // it finds our V with its own eyes. Any other is given every puppet as a
+      // threat at its spawn and at each report, and fights the partner before
+      // it has looked at our V (pair-noticed, 2026-12-26).
       // "… standing [RANGE]": RANGE m (12) ahead and 3 m to the right, or as
       // near that as the ground allows, facing our V, told to hold its
       // position as the game tells its road blocks' police: it fights, it
@@ -456,6 +460,10 @@ public abstract class TandemWorldCommands {
       system.m_hostileLate = Equals(asked, "npc hostile puppets late");
       if system.m_hostileLate {
         asked = "npc hostile puppets";
+      }
+      system.m_hostileUnaware = Equals(asked, "npc hostile unaware");
+      if system.m_hostileUnaware {
+        asked = "npc hostile";
       }
       system.m_hostileToV = !Equals(asked, "npc hostile puppets");
       let record = StrLen(asked) > 12 && system.m_hostileToV ? StrAfterFirst(asked, "hostile ") : "Character.kab_tyger_claws_biker1_ranged1_saratoga_ma";
@@ -490,6 +498,7 @@ public abstract class TandemWorldCommands {
       ArrayClear(system.m_testPairNpc);
       ArrayClear(system.m_testPairBody);
       system.m_hostileLate = false;
+      system.m_hostileUnaware = false;
       system.m_hostileStands = false;
       system.m_hostileReports = 0;
     } else if Equals(command, "relic mark") {

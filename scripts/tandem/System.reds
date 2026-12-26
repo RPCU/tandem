@@ -371,6 +371,8 @@ public class TandemSystem extends ScriptableSystem {
   // (test) "npc hostile puppets late": a puppet that comes after the NPC
   // was set up is left to the reports, as in npcs-shoot-puppet 2026-12-21.
   public let m_hostileLate: Bool;
+  // (test) "npc hostile unaware": hostile to our V alone, given no threat.
+  public let m_hostileUnaware: Bool;
   // (test) "npc hostile … standing": they hold their position.
   public let m_hostileStands: Bool;
   // "test reset" (TestReset.reds): one known state before each scenario.
@@ -2706,6 +2708,7 @@ public class TandemSystem extends ScriptableSystem {
     ArrayClear(this.m_testPairNpc);
     ArrayClear(this.m_testPairBody);
     this.m_hostileLate = false;
+    this.m_hostileUnaware = false;
     this.m_hostileStands = false;
     this.m_hostileReports = 0;
     for test in this.m_proxyTests {
@@ -4047,7 +4050,7 @@ public class TandemSystem extends ScriptableSystem {
         let source = Cast<Uint32>(TweakDBInterface.GetAIThreatPersistenceSourceRecord(t"AIThreatPersistenceSource.CommandInjectCombatTarget").EnumValue());
         for puppet in this.m_puppets {
           let body = GameInstance.GetDynamicEntitySystem().GetEntity(puppet.id) as GameObject;
-          if IsDefined(body) {
+          if IsDefined(body) && !this.m_hostileUnaware {
             GameObject.ChangeAttitudeToHostile(npc, body);
             GameObject.ChangeAttitudeToHostile(body, npc);
             TargetTrackingExtension.InjectThreat(npc, body);
@@ -4120,6 +4123,9 @@ public class TandemSystem extends ScriptableSystem {
   // read from the code: the second call keeps it so if not), the puppet a
   // threat of the NPC's. True when first made.
   private func HostileToPuppet(npc: ref<ScriptedPuppet>, body: ref<GameObject>) -> Bool {
+    if this.m_hostileUnaware {
+      return false;
+    }
     let i = 0;
     while i < ArraySize(this.m_testPairNpc) {
       if this.m_testPairNpc[i] == npc.GetEntityID() && this.m_testPairBody[i] == body.GetEntityID() {
