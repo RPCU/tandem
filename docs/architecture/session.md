@@ -22,7 +22,8 @@ they are judged. A goodbye (`Refused`, `Bye`) is delivered before the
 disconnect that follows it, and a guest's `Bye` removes it at once.
 **One host**: the session is the host's game's. When the host leaves (a
 goodbye) or goes silent for the 5 s, the session ends for every guest with
-a notice ("the host is gone", `Reason-HostGone`), each guest's game gets
+a notice (the log's "the host is gone", on screen "the connection to the host
+was lost", `Reason-HostGone`: a guest whose own line dropped reads it too), each guest's game gets
 its own world back and tries to join again every 5 s (consistency.md,
 "Unplanned disconnects"). Host migration (a guest taking over) is not
 planned: the design has one host (the user, 2026-12-20).

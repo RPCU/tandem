@@ -138,6 +138,17 @@ public class TandemVRecord {
     return EngineTime.ToFloat(GameInstance.GetSimTime(this.m_game));
   }
 
+  // Said once our V is beside the host (GuestNotes.reds).
+  private func WorldNote(key: String) -> Void {
+    let notes: ref<TandemGuestNotes> = null;
+    if IsDefined(this.m_story) {
+      notes = this.m_story.GuestNotes();
+    }
+    if IsDefined(notes) {
+      notes.World(key);
+    }
+  }
+
   public func JoinSaved(success: Bool) -> Void {
     this.m_joinSaved = success ? 1 : -1;
   }
@@ -233,10 +244,10 @@ public class TandemVRecord {
         this.m_lastWrite = now;
         if continues {
           TandemNative.Log("home: in the host's world; our V's record goes on from the last session's (in no save yet, saved at home)");
-          TandemCoop.Notice(this.m_game, "HostWorld-Carried");
+          this.WorldNote("HostWorld-Carried");
         } else {
           TandemNative.Log("home: in the host's world; our V's record begins (written beside tandem.ini)");
-          TandemCoop.Notice(this.m_game, "HostWorld-In");
+          this.WorldNote("HostWorld-In");
         }
         // An earlier session's record waits for its own save: kept, never
         // this session's file (vrecord::FileFor).
@@ -260,7 +271,7 @@ public class TandemVRecord {
         if this.m_gave {
           TandemNative.Log("home: our V's co-op gains are given and saved");
           if this.m_left == 0 {
-            TandemCoop.Notice(this.m_game, "HostWorld-Home");
+            TandemVRecord.SayHome(this.m_game);
           }
         }
         break;
@@ -946,6 +957,16 @@ public class TandemVRecord {
       TandemNative.Log(s"home: left: slot \(TandemWorldOverlay.FixSlotName(i)): \(TandemNames.Of(TandemWorldOverlay.FixSlotRecord(i)))");
       i += 1;
     }
+  }
+
+  // Home, all given and saved: and the way back. The session's end was said
+  // a tenth of a second before our own save's loading screen (0.08 to 0.29 s
+  // in five logs, then 21 to 29 s of it): here is where a player whose
+  // connection dropped can read it. Twelve seconds: two sentences.
+  public static func SayHome(game: GameInstance) -> Void {
+    let recent = TandemNative.RecentHosts();
+    let host = ArraySize(recent) > 0 ? recent[0].name : "";
+    TandemText.NoticeAs(game, SimpleMessageType.Neutral, 12.0, StrLen(host) > 0 ? "HostWorld-HomeFrom" : "HostWorld-Home", host);
   }
 
   // The player is told here what is left out: the registry's own notice is

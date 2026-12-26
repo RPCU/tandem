@@ -52,6 +52,13 @@ never shown` in the log). With no tick for 1 s (a menu, a loading screen)
   (stamped with our player id; one said out of a session keeps its turn),
   is dropped, counted in the log (`notices: N waiting notice(s) dropped as
 past`). The side notification has the game's own queue.
+- **A guest's notes** (`GuestNotes.reds`, `tests/scripts/GuestNotes.reds`;
+  not run in game): how the host's world works, on the warning line for 8 s,
+  each once a session, at the moment it is true. `HostWorld-In` (or
+  `-Carried`) 1 s after the arrival beside the host is over; `Story-OnYourOwn`
+  after 20 s in a row apart; `Story-OwnGigWaits` as the host's world leads
+  again with a gig of our own under way; `Dialogue-HostPicks` at the host's
+  first choice on our screen.
 - **Input hints** (`TandemText.Hint`): the game's hint bar
   (`UpdateInputHintEvent` to `GameplayInputHelper`) with an input action;
   the game draws the key or button the player bound to it, for the device
@@ -225,6 +232,8 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Party-Scene` | In a scene | Dans une scène | PartyHud.reds |
 | `Party-Menu` | In a menu | Dans un menu | PartyHud.reds |
 | `Party-Loading` | Loading | Chargement | PartyHud.reds |
+| `Party-Scanning` | Scanning | Scan en cours | PartyHud.reds |
+| `Party-Combat` | In combat | En combat | PartyHud.reds |
 | `Party-Silent` | Waiting for signal... | En attente du signal... | PartyHud.reds |
 | `Party-Cyberspace` | Cyberspace | Cyberespace | PartyHud.reds |
 | `Party-Braindance` | Braindance | Danse sensorielle | PartyHud.reds |
@@ -414,7 +423,7 @@ in either: `TandemText.Said`, above.
 | `Reason-Version` | your tandem and the host's are different releases: both players need the same one | votre tandem et celui de l'hôte sont deux versions différentes : les deux joueurs doivent installer la même | Text.reds |
 | `Reason-NoExpansion` | your game has no Phantom Liberty: tandem needs the expansion on every player's game | votre jeu n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur | Text.reds |
 | `Reason-HostNoExpansion` | the host's game has no Phantom Liberty: tandem needs the expansion on every player's game | le jeu de l'hôte n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur | Text.reds |
-| `Reason-HostGone` | the host is gone | l'hôte est parti | Text.reds |
+| `Reason-HostGone` | the connection to the host was lost | la connexion avec l'hôte est perdue | Text.reds |
 | `Reason-Unreachable` | their game did not answer | leur jeu n'a pas répondu | Text.reds |
 | `Reason-Connecting` | connecting | connexion | Text.reds |
 | `Reason-RelaySilent` | no answer from the server that finds games: check your connection | le serveur qui trouve les parties ne répond pas : vérifiez votre connexion | Text.reds |
@@ -475,7 +484,8 @@ in either: `TandemText.Said`, above.
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
 | `Dialogue-Suggests` | {1} suggests: {2} | {1} suggère : {2} | Dialogue.reds |
-| `Dialogue-Suggested` | Suggested: {1} | Suggéré : {1} | Dialogue.reds |
+| `Dialogue-Suggested` | You suggest: {1}. {2} chooses | Vous suggérez : {1}. {2} choisit | Dialogue.reds |
+| `Dialogue-HostPicks` | {1} chooses the answers here. Pick one to suggest it | {1} choisit les réponses ici. Choisissez-en une pour la suggérer | GuestNotes.reds |
 
 ### Story
 
@@ -484,6 +494,10 @@ in either: `TandemText.Said`, above.
 | --- | --- | --- | --- |
 | `Story-NotRestored` | Co-op: your story could not be restored exactly. Load your last save | Coop : votre histoire n'a pas pu être restaurée à l'identique. Chargez votre dernière sauvegarde | Story.reds, Text.reds |
 | `Story-SceneStarted` | {1} started a scene | {1} a lancé une scène | Story.reds, Text.reds |
+| `Story-OnYourOwn` | Away from {1}, gigs and NCPD work are your own and count in your game. Near {1}, yours wait | Loin de {1}, contrats et missions NCPD sont à vous et comptent dans votre partie. Près de {1}, les vôtres attendent | GuestNotes.reds |
+| `Story-OwnGigWaits` | {1} is near: your own gig waits, and goes on once you are far apart again | {1} est tout près : votre propre contrat attend, et reprendra quand vous vous serez éloignés | GuestNotes.reds |
+| `Reward-DoneAtHome` | No reward: you have already done this quest in your own world | Pas de récompense : vous avez déjà fait cette quête dans votre monde | Story.reds |
+| `Reward-PaidInCoop` | This reward was already yours in co-op: it is not paid twice | Vous avez déjà eu cette récompense en coop : elle n'est pas versée deux fois | Story.reds |
 | `Story-Busy` | {1} is busy | {1} n'est pas disponible | Story.reds |
 | `Story-Join` | Join {1} | Rejoindre {1} | Story.reds |
 
@@ -524,12 +538,14 @@ in either: `TandemText.Said`, above.
 | `Revive-Down` | You are down. {1} can revive you | Vous êtes à terre. {1} peut vous réanimer | Revive.reds, Text.reds |
 | `Revive-DownAlone` | You are down | Vous êtes à terre | Revive.reds, Text.reds |
 | `Revive-Out` | You are out. You will get up beside {1} | Vous êtes hors combat. Vous vous relèverez près de {1} | Revive.reds, Text.reds |
+| `Revive-OutAgain` | Down again too soon to be revived. You will get up beside {1} within about 30 seconds | À terre trop tôt après une réanimation. Vous vous relèverez près de {1} d'ici 30 secondes environ | Revive.reds |
 | `Revive-AllDown` | Everyone is down | Tout le monde est à terre | Revive.reds, Text.reds |
 | `Revive-WaitHost` | Everyone is down. Waiting for {1} to load the last checkpoint | Tout le monde est à terre. En attente du dernier point de contrôle de {1} | Revive.reds, Text.reds |
 | `Revive-RevivedBy` | {1} revived you | Vous revoilà sur pied, grâce à {1} | Revive.reds |
 | `Revive-BackBeside` | Back beside {1} | De retour près de {1} | Revive.reds |
 | `Revive-PlayerDown` | {1} is down | {1} est à terre | Revive.reds |
 | `Revive-PlayerOut` | {1} is out | {1} est hors combat | Revive.reds |
+| `Revive-PlayerOutUp` | {1} is out, and will get up without your help | {1} est hors combat, et se relèvera sans votre aide | Revive.reds |
 | `Revive-PlayerUp` | {1} is back up | {1} est de nouveau debout | Revive.reds |
 | `Revive-Prompt` | Revive | Réanimer | Revive.reds |
 | `Revive-Reviving` | Reviving {1} | Réanimation de {1} | Revive.reds |

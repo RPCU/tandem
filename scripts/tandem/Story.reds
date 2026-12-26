@@ -215,10 +215,16 @@ public class TandemStorySystem extends ScriptableSystem {
   // belongs to it: the host's rule, core/story.hpp).
   private let m_lastQuest: Uint32;
   private let m_lastQuestAt: Float;
+  private let m_guestNotes: ref<TandemGuestNotes>;
 
   // The dialogue's choice hubs (a call's choices: Holocall.reds).
   public func Dialogue() -> ref<TandemDialogue> {
     return this.m_dialogue;
+  }
+
+  // What a guest is told once a session (GuestNotes.reds).
+  public func GuestNotes() -> ref<TandemGuestNotes> {
+    return this.m_guestNotes;
   }
 
   // Our listen-in conversation and theirs (Dialogue.reds asks whose a line is).
@@ -316,6 +322,7 @@ public class TandemStorySystem extends ScriptableSystem {
     this.m_phone.Start(this.GetGameInstance(), this);
     this.m_dialogue = new TandemDialogue();
     this.m_dialogue.Start(this.GetGameInstance(), this);
+    this.m_guestNotes = TandemGuestNotes.New(this);
     this.m_objectives = new TandemObjectives();
     this.m_objectives.Start(this.GetGameInstance(), this.m_journal);
     this.m_notes = new TandemJoinNotes();
@@ -1522,6 +1529,7 @@ public class TandemStorySystem extends ScriptableSystem {
   private func GuestTick() -> Void {
     this.m_objectives.GuestTick(this.Now());
     this.m_notes.GuestTick(this.NameOf(this.m_host));
+    this.m_guestNotes.Tick(this.Now(), TandemGuestNotes.OnTheWay(this.GetGameInstance()));
     // An autosave may have been queued since (a quest checkpoint of an
     // open-world phase): dropped every few seconds while locked.
     if this.m_saveLocked && TandemStory.AutosaveDue(this.Now(), this.m_lastAutosaveDrop) {
@@ -1983,6 +1991,9 @@ public class TandemStorySystem extends ScriptableSystem {
     }
     this.m_phone.Close();
     this.m_dialogue.Close();
+    if IsDefined(this.m_guestNotes) {
+      this.m_guestNotes.Forget();
+    }
     this.m_objectives.ClearPins();
     this.m_scenes.Leave();
     this.m_listen.Leave();
@@ -2619,6 +2630,9 @@ public class TandemStorySystem extends ScriptableSystem {
     let own: array<Uint32>;
     let ownStates: array<Int32>;
     this.Walk(own, ownStates);
+    if IsDefined(this.m_guestNotes) && this.OwnGigUnderWay(own, ownStates) {
+      this.m_guestNotes.OwnGigWaits();
+    }
     let hidden = 0;
     let again = 0;
     for hash in own {
@@ -2654,6 +2668,19 @@ public class TandemStorySystem extends ScriptableSystem {
     TandemNative.Log(s"story: grouped with the host, \(changed) gig journal entries changed hands (\(hidden) of ours hidden: \(again) of the \(ArraySize(this.m_given)) given back, \(hidden - again) new while apart; \(cleared) given back and since cleared; \(shown) of the host's shown)");
     ArrayClear(this.m_given);
     ArrayClear(this.m_givenStates);
+  }
+
+  // A gig of our own under way that the host's journal has not: it goes off
+  // our tracker as the host's world leads.
+  private func OwnGigUnderWay(own: array<Uint32>, states: array<Int32>) -> Bool {
+    let i = 0;
+    while i < ArraySize(own) {
+      if states[i] == 2 && !ArrayContains(this.m_snapshotHashes, own[i]) && IsDefined(this.m_journal.GetEntry(own[i]) as JournalQuest) && this.GigEntry(own[i]) {
+        return true;
+      }
+      i += 1;
+    }
+    return false;
   }
 
   public func Apart() -> Bool {
@@ -2748,6 +2775,7 @@ public class TandemStorySystem extends ScriptableSystem {
     }
     if pay == 2 {
       TandemNative.Log(s"reward: \(TandemNames.Of(reward)) (quest \(questHash)): we finished that quest alone, not paid again");
+      this.Notice("Reward-DoneAtHome");
       return;
     }
     this.Persist();
@@ -2800,7 +2828,11 @@ public class TandemStorySystem extends ScriptableSystem {
     if !TandemStory.OwnRewardKnown(TandemStory.StoryOn(), this.InSession(), this.m_lastQuest, this.Now(), this.m_lastQuestAt) {
       return false;
     }
-    return !TandemStory.CarryOwnPays(this.m_lastQuest, reward);
+    if TandemStory.CarryOwnPays(this.m_lastQuest, reward) {
+      return false;
+    }
+    this.Notice("Reward-PaidInCoop");
+    return true;
   }
 
   // ---- the ledger (core/carryover.hpp) ----

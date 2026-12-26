@@ -106,7 +106,10 @@
   of 16 W (two lines), seen in game 2026-12-24; its French not yet. A revive clears it, and the
   120 s start again when it stops; with nobody up there is nothing to count.
   Not the game's HUD bar: it writes a percentage and plays its loading sound
-  (`HUDProgressBarController`), for two minutes here. **Getting up sooner**
+  (`HUDProgressBarController`), for two minutes here. **Out is explained** (2026-12-26, not
+  run in game): down again within 5 minutes says so to its player
+  (`Revive-OutAgain`), and the partners who are up are told it needs no help
+  (`Revive-PlayerOutUp`: its body has no prompt). **Getting up sooner**
   (`DownHold.reds`; scenario `revive-hold-up`: passed in
   game 2026-12-24, the longest name in English and French whole in the bar):
   from 20 s after the fall, a partner up and nobody reviving it, our V holds
