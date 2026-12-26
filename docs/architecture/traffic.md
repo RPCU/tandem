@@ -431,7 +431,18 @@ world with it`). A guest's driver who walked to its own crowd car held
   road behind it, until its turn, 2 to 3 s for most and 17 s at worst (405
   seated in six games, rideseat 2026-12-24). It is told to sit as it is
   mounted and again once its rig has loaded (`npcs::kRigLoad`), then seen
-  0.3 s later (`ShowSitting`); its car looks driverless meanwhile. Seen at
+  0.3 s later (`ShowSitting`) if its bones say that it sits; its car looks
+  driverless meanwhile. **By its bones** (`npcs::ReadHips`, `DrawsRider`): told
+  alike, 28 of 31 riders in view stood in their seat through the roof (two
+  games through Watson, 2026-12-26: hips 0.86 to 1.01 m over the body's root,
+  0.65 to 0.68 sitting); their stance and our own flags said they sat. One that
+  does not sit is never drawn, animated for 10 s whether our camera sees it or
+  not so that its pose can be read, looked at still, and drawn should it sit
+  (`rider upright`, once a session); one drawn that turns upright in view goes
+  out of sight again. Anew for another seat, car or body. Not judged: a
+  player's passenger, a quest's or the story's, a bike's rider (not measured),
+  one that fights or acts in a scene. Each one drawn is said for the run's
+  judge (`npcs: proxy N drawn in …`, debug; `tools/run-judge.py`). Seen at
   once all the same: one in a fight, in a scene here (not a crowd
   driver's own voice set's, a scene to the engine while it says a line) or in a
   conversation we listen in on; dead, knocked out, on foot or handed to us,

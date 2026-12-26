@@ -827,6 +827,35 @@ TEST_CASE("npcs: the seats keep up with a street our V rides through") {
   CHECK(worst < npcs::kFreshCar);
 }
 
+TEST_CASE("npcs: a rider is drawn once its bones say that it sits") {
+  using npcs::Draws;
+  using npcs::Hips;
+  // As measured in game, 2026-12-26.
+  for (const float hips : {0.65f, 0.67f, 0.68f, 0.42f})
+    CHECK(npcs::ReadHips(true, hips) == Hips::Sits);
+  for (const float hips : {0.86f, 0.95f, 1.01f})
+    CHECK(npcs::ReadHips(true, hips) == Hips::Upright);
+  for (const float hips : {-0.94f, 0.03f, 3.9f, -16384.f})
+    CHECK(npcs::ReadHips(true, hips) == Hips::Unread);
+  CHECK(npcs::ReadHips(false, 0.67f) == Hips::Unread);
+  CHECK(npcs::DrawsRider(Hips::Sits, true, false, 0.2f) == Draws::Wait);
+  CHECK(npcs::DrawsRider(Hips::Sits, true, false, npcs::kSitSettle) == Draws::Draw);
+  // Never first and hidden after; not read is not sitting.
+  CHECK(npcs::DrawsRider(Hips::Upright, true, false, 0.3f) == Draws::Wait);
+  CHECK(npcs::DrawsRider(Hips::Upright, true, false, npcs::kUprightWait) == Draws::Never);
+  CHECK(npcs::DrawsRider(Hips::Unread, true, false, 1.f) == Draws::Wait);
+  CHECK(npcs::DrawsRider(Hips::Unread, true, false, npcs::kUprightWait) == Draws::Never);
+  CHECK(npcs::DrawsRider(Hips::Sits, true, false, 60.f) == Draws::Draw); // it sat after all
+  // A bike's, a player's passenger, a quest's; one that fights or acts.
+  CHECK(npcs::DrawsRider(Hips::Unread, false, false, npcs::kSitSettle) == Draws::Draw);
+  CHECK(npcs::DrawsRider(Hips::Upright, true, true, npcs::kSitSettle) == Draws::Draw);
+  CHECK(npcs::HidesRider(Hips::Upright, Hips::Upright, true, false));
+  CHECK_FALSE(npcs::HidesRider(Hips::Sits, Hips::Upright, true, false));
+  CHECK_FALSE(npcs::HidesRider(Hips::Upright, Hips::Unread, true, false));
+  CHECK_FALSE(npcs::HidesRider(Hips::Upright, Hips::Upright, false, false));
+  CHECK_FALSE(npcs::HidesRider(Hips::Upright, Hips::Upright, true, true));
+}
+
 TEST_CASE("npcs: the checks see the world streamed again after a gap, a rebuild, a jump, a skip") {
   CHECK_FALSE(npcs::Jumped(0.0f, 10.0f, true, false, 0.0f, 0.0f, 0.0f)); // the first check
   CHECK(npcs::Jumped(6.0f, 10.0f, false, false, 0.0f, 0.0f, 0.0f));

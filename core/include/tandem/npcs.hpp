@@ -739,6 +739,24 @@ inline constexpr float kSeatCheck = 0.5f;
 inline constexpr float kSeatLost = 1.0f;
 inline constexpr std::int32_t kSeatTries = 5;
 Since SeatLost(bool alive, bool inSeat, std::int32_t tries, float since, float now);
+// A rider in its seat is drawn by its bones, not by what it was told: its
+// hips' height over its body's root. Two games through Watson, 2026-12-26:
+// 0.65 to 0.68 m sitting, 0.86 to 1.01 upright through the car's roof (28 of
+// 31 in view), told the seat's stance and animations alike. A body the camera
+// has not seen reads as upright, or as nonsense: it is animated while it is
+// looked at. Not judged (`judged` false: a bike's, whose hips were not
+// measured; a player's own passenger; a quest's), and one that must be seen
+// (`must`: it fights, or acts in a scene): drawn kSitSettle after it sat.
+enum class Hips : std::uint8_t { Unread = 0, Sits = 1, Upright = 2 };
+inline constexpr float kHipsLow = 0.3f, kHipsUpright = 0.8f, kHipsHigh = 1.2f; // m
+Hips ReadHips(bool found, float overRoot);
+enum class Draws : std::uint8_t { Wait = 0, Draw = 1, Never = 2 };
+inline constexpr float kSitSettle = 0.3f, kUprightWait = 5.f; // s
+// `sat`: seconds since it was told to sit. Never: kept out of sight, said;
+// looked at still, and drawn should its hips come down.
+Draws DrawsRider(Hips hips, bool judged, bool must, float sat);
+// One drawn already, upright at two looks: out of sight again.
+bool HidesRider(Hips before, Hips now, bool judged, bool must);
 // A character's body of ours to delete, waiting on the game's frame for its
 // scene (npcs.md, "Bodies taken away"). `quiet`: the dispose gate lets it
 // (attached, no scene request pending, the scene not detaching) and no

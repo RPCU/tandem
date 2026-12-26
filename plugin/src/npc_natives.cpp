@@ -403,6 +403,17 @@ struct TandemNpcRules : Red::IScriptable {
                                  float now) {
     return Of(npcs::SeatLost(alive, inSeat, tries, since, now));
   }
+  static std::int32_t ReadHips(bool found, float overRoot) {
+    return static_cast<std::int32_t>(npcs::ReadHips(found, overRoot));
+  }
+  static std::int32_t DrawsRider(std::int32_t hips, bool judged, bool must, float sat) {
+    return static_cast<std::int32_t>(
+        npcs::DrawsRider(static_cast<npcs::Hips>(hips), judged, must, sat));
+  }
+  static bool HidesRider(std::int32_t before, std::int32_t now, bool judged, bool must) {
+    return npcs::HidesRider(static_cast<npcs::Hips>(before), static_cast<npcs::Hips>(now), judged,
+                            must);
+  }
 
   RTTI_IMPL_TYPEINFO(TandemNpcRules);
   RTTI_IMPL_ALLOCATOR();
@@ -526,4 +537,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNpcRules, "TandemNpcRules", {
   RTTI_METHOD(KeepsController);
   RTTI_METHOD(SeatCheck);
   RTTI_METHOD(SeatLost);
+  RTTI_METHOD(ReadHips);
+  RTTI_METHOD(DrawsRider);
+  RTTI_METHOD(HidesRider);
 });
