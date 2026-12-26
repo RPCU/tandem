@@ -2065,9 +2065,11 @@ public class TandemSystem extends ScriptableSystem {
     TandemPuppetDriving.DrivePuppets(this);
     // What the puppets are heard doing, their flinches, the party HUD
     // (Presence.reds), on real time as the NPCs are.
+    TandemNative.PerfMark(55);
     if IsDefined(this.m_presence) && this.m_playing {
       this.m_presence.Tick(this.Now(), this, this.m_you);
     }
+    TandemNative.PerfMark(10);
     this.FollowLentCars();
     // Summoned cars (Summons.reds): after the seats (a car its owner got
     // into is its Seat's), before the held bodies are let go.

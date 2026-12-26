@@ -235,6 +235,28 @@ public class TandemVmCost {
     }
   }
 
+  // The attitudes copied onto a partner's puppet (Attitudes.reds CopyAgents,
+  // every 2 s): 120 people of ours round the two, met before.
+  public static func TestCostAttitudes() -> Void {
+    let scene = VmAnger.Scene();
+    let gang: array<ref<NPCPuppet>>;
+    let i = 0;
+    while i < 120 {
+      let npc = VmScene.Npc(80000ul + Cast<Uint64>(i), t"Character.Test", new Vector4(Cast<Float>(i % 12), Cast<Float>(i / 12), 0.0, 1.0));
+      npc.vmAttitude = (scene.gang[0] as VmNpc).vmAttitude;
+      ArrayPush(gang, npc);
+      i += 1;
+    }
+    let attitudes = new TandemAttitudes();
+    let puppets = [scene.bodies[1]];
+    let step = 0;
+    while step < 20 {
+      attitudes.VmTestCopy(10.0 + 2.0 * Cast<Float>(step), scene.anger, scene.bodies[0], gang, puppets);
+      TandemVmCostStep();
+      step += 1;
+    }
+  }
+
   // `count` out of our V's way, a third of them riders waiting for a seat, 30
   // meshes each, hidden for 40 s: 4 s of frames at 60 fps, each a step.
   private static func Hidden(count: Int32) -> Void {
