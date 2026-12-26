@@ -64,7 +64,7 @@ private static func Shows(component: ref<IComponent>) -> Bool {
 
 // Our look, counted as it goes to the plugin.
 public abstract class VmStubsArmsSent {
-  public static func TandemNative_SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, voiceMale: Bool, arms: String, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32 {
+  public static func TandemNative_SubmitAppearance(state: ref<gameuiICharacterCustomizationState>, male: Bool, voiceMale: Bool, arms: String, element: String, items: array<TweakDBID>, hints: array<TandemRecordHint>) -> Int32 {
     TandemVmSetInt("looks sent", TandemVmGetInt("looks sent") + 1);
     return 15;
   }
@@ -214,6 +214,15 @@ public class TandemVmTestArms {
     }
     data.VmWearArms(ItemID.None());
     TandemVmAssert(!ItemID.IsValid(TandemArms.Worn(data)), "none worn");
+  }
+
+  // Its blades' look is its damage's.
+  public static func TestWhatTheArmsStrikeWith() -> Void {
+    TandemVmEqualStr(TandemArms.ElementOf(t"DamageTypes.Thermal"), "thermal", "hot blades");
+    TandemVmEqualStr(TandemArms.ElementOf(t"DamageTypes.Chemical"), "chemical", "toxic");
+    TandemVmEqualStr(TandemArms.ElementOf(t"DamageTypes.Electric"), "electric", "electric");
+    TandemVmEqualStr(TandemArms.ElementOf(t"DamageTypes.Physical"), "base", "plain");
+    TandemVmEqualStr(TandemArms.ElementOf(TDBID.None()), "base", "none said");
   }
 
   // Installed under `record`, its holstered item showing `appearance`
