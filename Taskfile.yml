@@ -238,11 +238,12 @@ tasks:
       - python3 tools/check-kept.py scripts-refs.py
 
   tools:test:
-    desc: "The test tools' own tests, on folders that answer as games do (tools/try.sh, tools/instance.sh without)"
+    desc: "The test tools' own tests, on folders that answer as games do (tools/try.sh, tools/instance.sh without, load, loadbegone)"
     cmds:
       - tests/tools_try.sh
       - tests/tools_sweep_class.sh
       - tests/tools_without_tandem.sh
+      - tests/tools_instance_load.sh
 
   scenarios:check:
     desc: "Scenarios name mock-player flags, game commands and helpers that exist, and wait for log lines that can be written"

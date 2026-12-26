@@ -607,6 +607,7 @@ jobs:
           tests/tools_try.sh
           tests/tools_sweep_class.sh
           tests/tools_without_tandem.sh
+          tests/tools_instance_load.sh
 
       # task scenarios:check
       - name: Awaited lines no kept log holds are named (the tool's test)

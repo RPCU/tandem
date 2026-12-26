@@ -34,6 +34,11 @@
 #                        with INSTANCE_WITHOUT_TANDEM=1, so that no other test
 #                        does so unseen). tools/no-tandem-check.sh
 #   with NAME            put it back (nothing to do when it was not taken out)
+#   loadbegone NAME on|off|say
+#                        Load Begone (Nexus 8144, somebody else's mod: never in
+#                        this repository) put in the instance from the copy the
+#                        machine has, or taken out (kept beside it, nothing
+#                        deleted); `start` does it as INSTANCE_LOADBEGONE says
 #   status               the instances, what runs, the memory left
 #   who                  each running game and whose it is: "ours (steam,
 #                        started by game.sh)", "ours (instance a)" or "the
@@ -115,6 +120,13 @@
 #                         apart
 #   INSTANCE_SETTINGS     1 | 0: create applies settings (INSTANCE_TEXTURES Low,
 #                         INSTANCE_VOLUME 0)
+#   INSTANCE_LOADBEGONE   auto | 1 | 0, at each start: auto puts Load Begone in
+#                         when the machine has a copy (laid out as its zip in
+#                         TANDEM_INSTANCES/loadbegone) and else touches
+#                         nothing; 1 wants it (no copy: refused); 0 takes it
+#                         out, its archive too; menu (tools/scenario.sh, for
+#                         a test of the menus) takes it out where auto would
+#                         put it in. `start` says which
 #   INSTANCE_LANGUAGE     settings: the on-screen language (en-us, fr-fr...;
 #                         unset: left as it is)
 #   INSTANCE_PAD          the USB product id of the one pad the game reads
@@ -166,7 +178,7 @@ if [ "$host" != local ]; then
   for variable in GAME_DIR TANDEM_INSTANCES USER_COMPATDATA STEAM_ROOT PROTON_DIR INSTANCE_MIRROR \
     INSTANCE_PREFIX INSTANCE_LAUNCHER INSTANCE_RUNTIME INSTANCE_FHS INSTANCE_DISPLAY INSTANCE_SIZE INSTANCE_FPS \
     INSTANCE_SANDBOX INSTANCE_HIDE_STEAM INSTANCE_SCOPE INSTANCE_MEMORY_MAX INSTANCE_CPU_WEIGHT INSTANCE_CPUS INSTANCE_MIN_FREE_MB \
-    INSTANCE_PORT INSTANCE_GAME_ARGS INSTANCE_ENV INSTANCE_SOUND INSTANCE_PAD INSTANCE_SETTINGS INSTANCE_TEXTURES INSTANCE_VOLUME INSTANCE_LANGUAGE INSTANCE_ALLOW_FOREIGN INSTANCE_WITHOUT_TANDEM; do
+    INSTANCE_PORT INSTANCE_GAME_ARGS INSTANCE_ENV INSTANCE_SOUND INSTANCE_PAD INSTANCE_SETTINGS INSTANCE_TEXTURES INSTANCE_VOLUME INSTANCE_LANGUAGE INSTANCE_ALLOW_FOREIGN INSTANCE_WITHOUT_TANDEM INSTANCE_LOADBEGONE; do
     [ -z "${!variable+set}" ] || forward+=("$variable=${!variable}")
   done
   options=()
@@ -698,6 +710,89 @@ without() {
   note "$name: tandem taken out (in $inst/without-tandem)"
 }
 
+# --- Load Begone (two-instances.md, "Load Begone") -----------------------------
+
+loadbegone_dll=red4ext/plugins/LoadBegone/LoadBegone.dll
+loadbegone_ini=red4ext/plugins/mod_settings/user.ini
+loadbegone_parts=(archive/pc/mod/LoadBegone.archive red4ext/plugins/LoadBegone r6/scripts/LoadBegone)
+
+# A DLL's version, from its resources ("ProductVersion", UTF-16).
+dll_version() {
+  tr -d '\0' <"$1" | grep -aoE 'ProductVersion[0-9]+(\.[0-9]+)+' | head -1 | sed 's/^ProductVersion//' || true
+}
+
+loadbegone_say() {
+  local version=''
+  [ ! -f "$inst/game/$loadbegone_dll" ] || version=$(dll_version "$inst/game/$loadbegone_dll")
+  if [ -n "$version" ]; then
+    note "$name: Load Begone $version: on (title screen and loading prompt skipped)"
+  elif [ -e "$inst/game/${loadbegone_parts[0]}" ]; then
+    note "$name: Load Begone: off (an archive of it is there: no intro videos)"
+  else
+    note "$name: Load Begone: off, as most players have it"
+  fi
+}
+
+loadbegone() {
+  exists
+  local want=${1:-say} from=$root/loadbegone part version
+  [ "$want" != say ] || {
+    loadbegone_say
+    return 0
+  }
+  refuse_if_foreign
+  [ -z "$(pids)" ] || die "$name is running: stop it first"
+  # An instance with the player's whole mod set has its own, set by its own
+  # Mod Settings: not ours to change.
+  if [ -f "$inst/game/red4ext/plugins/mod_settings/mod_settings.dll" ]; then
+    note "$name has Mod Settings (the player's mods): its Load Begone is left as it is"
+    loadbegone_say
+    return 0
+  fi
+  case $want in
+  on)
+    [ -f "$from/$loadbegone_dll" ] ||
+      die "no Load Begone in $from: unpack its zip there (nexusmods.com/cyberpunk2077/mods/8144, 3.5.1 or later for 2.51)"
+    # Below 3.5.0 its address resolver ends the game on 2.51 (2026-12-20).
+    version=$(dll_version "$from/$loadbegone_dll")
+    [ "$(printf '%s\n' 3.5.0 "${version:-0}" | sort -V | head -1)" = 3.5.0 ] ||
+      die "Load Begone ${version:-of no version} in $from ends the game on 2.51: 3.5.0 at least"
+    ;;
+  off) ;;
+  *) die "loadbegone NAME on|off|say" ;;
+  esac
+  # What is there goes beside the instance, the one before it replaced.
+  for part in "${loadbegone_parts[@]}" "$loadbegone_ini"; do
+    [ -e "$inst/game/$part" ] || continue
+    inside "$inst/game/$part" "$inst/loadbegone.out/$part"
+    run rm -rf --one-file-system -- "$inst/loadbegone.out/$part"
+    run mkdir -p "$(dirname "$inst/loadbegone.out/$part")"
+    run mv -T -- "$inst/game/$part" "$inst/loadbegone.out/$part"
+  done
+  if [ "$want" = on ]; then
+    for part in "${loadbegone_parts[@]}"; do
+      [ -e "$from/$part" ] || continue
+      inside "$inst/game/$part"
+      run mkdir -p "$(dirname "$inst/game/$part")"
+      run cp -rT -- "$from/$part" "$inst/game/$part"
+    done
+    # Its DLL reads Mod Settings' file, Mod Settings there or not. The menu
+    # stays (`load` picks the save), and the world is the game's own: the
+    # Dogtown gate and its speed limit, both changed by default, are not.
+    write "$inst/game/$loadbegone_ini" <<-INI
+	[LoadBegone.LoadBegoneConfig]
+	enabled = false
+	holdEscForMenu = false
+	skipPrompts = true
+	skipRecapVideos = true
+	skipStartScreen = true
+	checkpoints = Vanilla
+	disableSpeedLimit = false
+	INI
+  fi
+  [ "$dry" = 1 ] || loadbegone_say
+}
+
 # Whatever stands in its place meanwhile (a deploy) goes to
 # without-tandem.replaced: the one taken out has the instance's own ini.
 with() {
@@ -736,6 +831,18 @@ start() {
   [ -f "$exe" ] || die "no game in $inst/game"
   [ -f "$inst/game/red4ext/plugins/tandem/tandem.dll" ] ||
     note "tandem is not deployed there: GAME_DIR=\"$inst/game\" task deploy:files"
+
+  case ${INSTANCE_LOADBEGONE:-auto} in
+  0) loadbegone off ;;
+  1) loadbegone on ;;
+  *)
+    if [ ! -f "$root/loadbegone/$loadbegone_dll" ]; then
+      loadbegone say
+    elif [ "${INSTANCE_LOADBEGONE:-auto}" = menu ]; then
+      loadbegone off
+    else loadbegone on; fi
+    ;;
+  esac
 
   # Room for one more game.
   local free
@@ -1186,8 +1293,7 @@ log_count() {
 # Continue closes it for the load; then Space for the loading screen's prompt.
 load_without() {
   wait_log 'reader: menu open|reader: playing' 300 || die "$name: no main menu in 5 minutes ($(start_log || true))"
-  local size=${INSTANCE_SIZE:-1280x720} waited=$SECONDS opened closed clicked=''
-  local width=${size%x*} height=${size#*x}
+  local waited=$SECONDS opened closed clicked=''
   until [ "$(log_count 'reader: playing')" -gt 0 ]; do
     ((SECONDS - waited < 180)) || die "$name: the menu did not take Continue in 3 minutes"
     opened=$(log_count 'reader: menu open') closed=$(log_count 'reader: menu closed')
@@ -1202,7 +1308,7 @@ load_without() {
     else
       note "$name: on the menu: Continue"
       sleep 1 # the menu just opened takes the pointer a moment after
-      xdo mousemove $((width / 8)) $((height * 2 / 5)) sleep 0.3 mousemove $((width / 8 + 1)) $((height * 2 / 5)) sleep 0.3 click 1 >/dev/null
+      click_continue
       clicked=1
       wait_log 'reader: menu closed' 5 $((closed + 1)) || clicked=''
     fi
@@ -1215,50 +1321,70 @@ load_without() {
   note "$name: playing, without tandem"
 }
 
+# A click on Continue, the menu's top item: at an eighth of the width and
+# 40% of the height whatever the size.
+click_continue() {
+  local size=${INSTANCE_SIZE:-1280x720}
+  local width=${size%x*} height=${size#*x}
+  xdo mousemove $((width / 8)) $((height * 2 / 5)) sleep 0.3 mousemove $((width / 8 + 1)) $((height * 2 / 5)) sleep 0.3 click 1 >/dev/null
+}
+
 # From launch to a loaded save, by the instance's own mouse and keys
-# (tandem deployed: its log says where the game is). Load Begone passes the
-# intro and title screens; on the menu a click on Continue (the top item,
-# at an eighth of the width and 40% of the height whatever the size) loads
-# the latest save; Space answers the loading screen's last prompt. Keys
-# alone do not do it here: the pointer rests where the menu has an item,
-# and Return takes that one (it was New Game).
+# (tandem deployed: its log says where the game is). A click on Continue
+# loads the latest save; Space answers the loading screen's last prompt.
+# Keys alone do not do it here: the pointer rests where the menu has an
+# item, and Return takes that one (it was New Game).
+#
+# Each step on what the log says, none on a fixed wait: 20 s for a Load
+# Begone the instances did not have, a click lost under the title screen
+# (76 starts of 76, 12-24 to 12-26) and 20 s more for it, and with no role
+# four more rounds after the save was in took 45 to 90 s of a 105 s start.
 load() {
   exists
   [ -n "$(pids)" ] || die "$name is not running"
   [ "$dry" = 0 ] || {
-    echo "+ wait for the menu; xdo: a click on Continue, then space until playing"
+    echo "+ wait for the menu; xdo: space for the title screen, a click on Continue, then space until playing"
     return 0
   }
   if aside; then
     load_without
     return
   fi
-  wait_log 'main menu world|in game|playing \(solo\)' 300 || die "$name: no main menu in 5 minutes ($(start_log || true))"
-  if ! wait_log 'in game|playing \(solo\)' 20; then
-    local size=${INSTANCE_SIZE:-1280x720}
-    local width=${size%x*} height=${size#*x}
-    # The first click can come before the menu takes clicks (a first start,
-    # its shaders still compiling): again until the load starts, which the
-    # script system's second "system attached" tells (the menu had the first;
-    # "in game" comes only once the world is in, minutes later on a first start).
-    local try
-    for try in 1 2 3 4 5; do
-      note "$name: on the menu, Continue ($try)"
-      # The title screen's "press space" first, should Load Begone not
-      # have skipped it (two-instances.md, the clean copy): on the menu
-      # itself it does nothing.
+  local loaded='in game|playing \(solo\)' shut='coop: main menu closed'
+  wait_log "main menu world|$loaded" 300 || die "$name: no main menu in 5 minutes ($(start_log || true))"
+  # 2.51 closes the first menu for its title screen 2 to 5 s after it shows
+  # (Load Begone answers that one by itself). A click before is lost.
+  wait_log "$shut|$loaded" 8 || true
+  local ask=$inst/game/red4ext/plugins/tandem/tandem.cmd try before
+  for try in 1 2 3 4 5 6; do
+    ! wait_log "$loaded" 1 || break
+    # The menu's own tick takes a command, the title screen's none: asked
+    # once, a Space every 3 s until it is taken (on the menu Space does
+    # nothing).
+    before=$(log_count '\] command: coop status')
+    printf 'coop status\n' | write "$ask.new"
+    mv -f "$ask.new" "$ask"
+    local spaces=0
+    [ "$try" != 1 ] || xdo key space >/dev/null # the title screen, already up
+    until wait_log '\] command: coop status' 3 $((before + 1)); do
+      spaces=$((spaces + 1))
+      [ "$spaces" -le 5 ] || break
+      note "$name: the title screen: Space ($spaces)"
       xdo key space >/dev/null
-      sleep 1
-      xdo mousemove $((width / 8)) $((height * 2 / 5)) sleep 0.5 mousemove $((width / 8 + 1)) $((height * 2 / 5)) sleep 0.5 click 1 >/dev/null
-      ! wait_log 'system attached|in game|playing \(solo\)' 20 2 || break
     done
-  fi
+    ! wait_log "$loaded" 1 || break
+    before=$(log_count "$shut")
+    note "$name: on the menu, Continue ($try)"
+    sleep 1 # the menu just opened takes the pointer a moment after
+    click_continue
+    # The load closes the menu; not closed, the click was not taken.
+    ! wait_log "$shut" 5 $((before + 1)) || break
+  done
   # The load screen's "press space" may come before "in game" (no Load
-  # Begone: the save stayed behind it, 2026-11-29): Space every 15 s.
-  local waited=0
-  until wait_log 'in game|playing \(solo\)' 15; do
-    waited=$((waited + 15))
-    [ "$waited" -lt 300 ] || die "$name: the save did not load in 5 minutes"
+  # Begone: the save stayed behind it, 2026-11-29).
+  local since=$SECONDS
+  until wait_log "$loaded" 3; do
+    ((SECONDS - since < 300)) || die "$name: the save did not load in 5 minutes"
     xdo key space >/dev/null
   done
   local tries=0
@@ -1283,7 +1409,8 @@ load() {
   "") die "$name: loaded, but the game answers no command (paused on the death screen?)" ;;
   0 | 0.0*) die "$name: the save loads a dead V (health $health): move its newest save aside" ;;
   esac
-  note "$name: playing (health $health)"
+  # From its launch, for the starts' times (docs/architecture/testing.md).
+  note "$name: playing (health $health), $(($(date +%s) - $(stat -c %Y "$inst/run/pid"))) s from its launch"
 }
 
 # The X server gamescope started for this instance (its launch log names it).
@@ -1325,7 +1452,7 @@ shot() {
 case $verb in
 status) status ;;
 who) who ;;
-create | sync | role | settings | without | with | start | load | stop | destroy | dir | cmd | log | stats | bt | xdo | shot)
+create | sync | role | settings | without | with | loadbegone | start | load | stop | destroy | dir | cmd | log | stats | bt | xdo | shot)
   instance "${1:-}"
   shift
   case $verb in
@@ -1345,6 +1472,7 @@ create | sync | role | settings | without | with | start | load | stop | destroy
     ;;
   without) without ;;
   with) with ;;
+  loadbegone) loadbegone "$@" ;;
   start) start ;;
   load) load ;;
   stop)
@@ -1368,7 +1496,7 @@ create | sync | role | settings | without | with | start | load | stop | destroy
   esac
   ;;
 *)
-  echo "instance: no verb $verb (create, sync, role, settings, without, with, start, load, stop, destroy, status, who, dir, cmd, log, stats, bt, xdo, shot)" >&2
+  echo "instance: no verb $verb (create, sync, role, settings, without, with, loadbegone, start, load, stop, destroy, status, who, dir, cmd, log, stats, bt, xdo, shot)" >&2
   exit 2
   ;;
 esac

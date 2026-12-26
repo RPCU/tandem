@@ -372,7 +372,7 @@ start_once() {
     exit 1
   fi
 
-  # Load Begone (Nexus 8144; Mod Settings' user.ini, section
+  # The Steam game's Load Begone (Nexus 8144; Mod Settings' user.ini, section
   # [LoadBegone.LoadBegoneConfig]: enabled, skipRecapVideos) skips the intro,
   # the title screen, the mod warning and the load screen's prompt. When it
   # does not load the save within 25 s of the menu, Continue by keys.
@@ -1099,6 +1099,12 @@ ensure() {
   [ "${TANDEM_GOLDEN:-0}" = 0 ] || ini_extra="${ini_extra:+$ini_extra$'\n'}golden=on"
   # The role and its extra keys, as one word.
   want="$role_name${ini_extra:+,${ini_extra//$'\n'/,}}"
+  # Load Begone is a key of its own too: a game with it is no game without
+  # (INSTANCE_LOADBEGONE, tools/instance.sh; the machine has a copy or not).
+  if [ "$instance" != main ] && [[ ${INSTANCE_LOADBEGONE:-auto} == [a1]* ]] &&
+    remote "[ -f '${dir%/*/game}/loadbegone/red4ext/plugins/LoadBegone/LoadBegone.dll' ]"; then
+    want="$want,loadbegone=on"
+  fi
   now=$(stamp)
   started=$(remote "cat '$dir/red4ext/plugins/tandem/.started' 2>/dev/null" || true)
   local current_role
