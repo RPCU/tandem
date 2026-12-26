@@ -1729,6 +1729,9 @@ public:
     // What was not looked at this round (its player left) starts again.
     std::erase_if(m_since, [&](const auto &entry) { return !m_touched.contains(entry.first); });
   }
+  // The host's line is gone (--storm): what a guest still in the session shows
+  // is as old as the cut, longer than the graces. They count from its end.
+  void Cut(std::uint64_t nowUs) { m_joinedUs["the session"] = nowUs; }
   const std::vector<std::string> &Findings() const { return m_findings; }
   double UpKbps() const { return m_upKbps; }
   double DownKbps() const { return m_downKbps; }
@@ -2089,6 +2092,8 @@ PartyResult RunParty(const PartyOptions &options, Coverage &coverage) {
                          options.cutSeconds));
       }
     }
+    if (stormUntil && !stormOver)
+      check.Cut(net::NowUs());
     check.Tick(games, net::NowUs());
     // A game one protocol behind knocks, once somebody plays: refused in
     // words, the session none the worse.
