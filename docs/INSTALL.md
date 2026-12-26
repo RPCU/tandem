@@ -365,6 +365,8 @@ The world and the story are the host's save. As a guest:
   and quests are back as they were. Quests done with the host are noted in
   your save, so their rewards are not paid twice when your own story gets
   there.
+- **Helping a friend with a quest you have done** pays you its XP and
+  eddies once, not its items.
 - **You give back the host's quest items** (keycards, quest shards and
   props) when you leave, so they cannot unlock your own quests out of
   order.

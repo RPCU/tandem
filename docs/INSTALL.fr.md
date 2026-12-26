@@ -411,6 +411,8 @@ off`, sauvegarder quitte la session un instant, sauvegarde votre propre
   étaient. Les quêtes faites avec l'hôte sont notées dans votre sauvegarde,
   pour que leurs récompenses ne soient pas payées deux fois quand votre
   propre histoire y arrivera.
+- **Aider un ami dans une quête que vous avez déjà faite** vous rapporte
+  son XP et ses eddies une fois, pas ses objets.
 - **Vous rendez les objets de quête de l'hôte** (cartes d'accès, fragments
   et objets de quête) en partant, pour qu'ils ne débloquent pas vos propres
   quêtes dans le désordre.
