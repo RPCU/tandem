@@ -30,6 +30,7 @@ if [ -n "${SEAT_AT:-}" ]; then
   pat "$(spot "$SEAT_AT" | awk '{ print $1 + 7, $2, $3, $4 }')"
 fi
 take_car
+query ride position # (the car's own heading while V has just sat down; later V's yaw is its look: 90 degrees off, 2026-12-26)
 await_pvalue pdriver '~' ' seat_front_left ' 30 mounted player 1
 mark
 pmark
@@ -93,7 +94,6 @@ cmd npc hostile clear
 # (On the road, along our own car's heading: the point an enemy is in sight at
 # may be beside it, and the nearest car ahead was then one driving off, 37 m
 # away: 00:59, 2026-12-25.)
-query ride position
 where=$(awk -v c="$ride" 'BEGIN { split(c, p, " "); a = p[4] * atan2(1, 1) / 45; printf "%.2f %.2f %.2f", p[1] - 18 * sin(a), p[2] + 18 * cos(a), p[3] + 0.3 }')
 mark
 cmd street park 150 "$where"
