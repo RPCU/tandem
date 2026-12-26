@@ -23,6 +23,12 @@ expect_partner 'test give: Items.Preset_Lexington_Default given \(.*\), drawn' 1
 # A passenger's car hacks need the perk the driver's do.
 pcmd test perk Intelligence_Right_Milestone_1
 expect_partner 'test perk: Intelligence_Right_Milestone_1 at level [1-9]' 10
+# (2026-12-24) SEAT_AT: a fixture to begin at (the partner 7 m off),
+# away from a car left against a shop front by an earlier drive
+if [ -n "${SEAT_AT:-}" ]; then
+  at "$SEAT_AT"
+  pat "$(spot "$SEAT_AT" | awk '{ print $1 + 7, $2, $3, $4 }')"
+fi
 take_car
 await_pvalue pdriver '~' ' seat_front_left ' 30 mounted player 1
 mark
@@ -83,10 +89,12 @@ expect "hacks: player $pid's upload of .* done" 30
 # nearest vehicle beside or behind it (a car 12.6 m off under the dashboard's
 # edge, a bike 37 m off with our car thrown: 21:03 and 21:25, 2026-12-24). A
 # parked car of our street, put in sight 20 m ahead.
-ganger 20
-where=$(since | grep -oE 'npc hostile: in sight at \([^)]*\)' | tail -1 | grep -oE '[-0-9.]+, [-0-9.]+, [-0-9.]+' | tr -d ',')
-[ -n "$where" ] || fail "no point in sight ahead of our car to put a parked one"
 cmd npc hostile clear
+# (On the road, along our own car's heading: the point an enemy is in sight at
+# may be beside it, and the nearest car ahead was then one driving off, 37 m
+# away: 00:59, 2026-12-25.)
+query ride position
+where=$(awk -v c="$ride" 'BEGIN { split(c, p, " "); a = p[4] * atan2(1, 1) / 45; printf "%.2f %.2f %.2f", p[1] - 18 * sin(a), p[2] + 18 * cos(a), p[3] + 0.3 }')
 mark
 cmd street park 150 "$where"
 expect 'street park: car [0-9]+ .*: put there' 5
