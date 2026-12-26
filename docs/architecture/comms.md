@@ -43,6 +43,14 @@ recommendation below as built, and no text chat (6).
    comes back later, its 12 s counted all together; shown to its end, or the key pressed, it is seen for good:
    `ping_tip = off` in `tandem.ini`, never the save. The test roles have it
    off (`tools/game.sh role`).
+   **While watching the host's picture** (`WatchPing.reds`, 2026-12-26, not
+   run in game; scenario `spectate-ping`): the key marks what the picture
+   shows, its middle, with a hint of its own ("Mark this for NAME") as long
+   as it does; the look goes through the host's body when the picture is its
+   eyes. The game's look-at is kept only on the picture's ray (as through a
+   partner's optics, seen on 2.51), else the first static wall or ground
+   there. No mark in a cutscene, nor before the picture is up: until then
+   the key marked what our parked V, unseen, stood in front of.
 2. **The link: automatic in a co-op pair, with a setting** (decided).
    `tandem.ini` `link = auto` (default): every partner is linked from the
    start, until either side breaks it; `ask`: a link starts on a request

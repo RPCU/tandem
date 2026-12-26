@@ -737,6 +737,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Spectate-Taken", "Watching {1}: the story takes them somewhere you can't follow.");
     this.Text("Tandem-Spectate-Missing", "Watching {1}: their story is somewhere your game can't show.");
     this.Text("Tandem-Spectate-Leave", "Stop watching");
+    this.Text("Tandem-Spectate-Mark", "Mark this for {1}");
     this.Text("Tandem-Spectate-Offer", "Watch through their eyes");
     // Quest prefabs and story gates (StoryWorld.reds).
     this.Text("Tandem-Prefabs-Missing", "{1}'s quest is somewhere your game cannot load: follow them, or watch through their eyes when the story allows.");
@@ -1638,6 +1639,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Spectate-Taken", "Vous suivez {1} : l'histoire l'emmène là où vous ne pouvez pas aller.");
     this.Text("Tandem-Spectate-Missing", "Vous suivez {1} : son histoire se passe dans un lieu que votre jeu ne peut pas afficher.");
     this.Text("Tandem-Spectate-Leave", "Arrêter de regarder");
+    this.Text("Tandem-Spectate-Mark", "Signaler ceci à {1}");
     this.Text("Tandem-Spectate-Offer", "Regarder par ses yeux");
     this.Text("Tandem-Prefabs-Missing", "La quête de {1} se passe dans un lieu que votre jeu ne peut pas charger : suivez {1}, ou regardez par ses yeux quand l'histoire le permet.");
     this.Text("Tandem-Gates-WatsonBehind", "L'histoire de {1} a levé le confinement de Watson, pas la vôtre : vous ne pouvez pas quitter Watson à pied. Montez dans la voiture de {1} pour l'accompagner.");

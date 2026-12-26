@@ -516,6 +516,14 @@ public class TandemComms {
     let targeting = GameInstance.GetTargetingSystem(this.m_game);
     let target = targeting.GetLookAtObject(player, true, true);
     let at = targeting.GetLookAtPosition(player, true, true);
+    let from = this.PingFrom();
+    if from == 2 {
+      TandemNative.Log("comms: no ping while our V is parked and the picture is not ours to mark");
+      return 0;
+    }
+    if from == 1 {
+      this.LookOfThePicture(target, at);
+    }
     if Vector4.IsZero(at) {
       at = player.GetWorldPosition() + Vector4.Normalize(GameInstance.GetCameraSystem(this.m_game).GetActiveCameraForward()) * 10.0;
     }
@@ -548,6 +556,31 @@ public class TandemComms {
     let said = result == 0 ? "not sent" : result == 1 ? "marked" : result == 2 ? "made a danger" : "taken back";
     TandemNative.Log(s"comms: ping \(TandemComms.Word(kind)) (npc \(npc), static \(EntityID.IsDefined(entity))) at (\(at.X), \(at.Y), \(at.Z)): \(said)");
     return result;
+  }
+
+  private func PingFrom() -> Int32 {
+    let story = TandemStorySystem.Get(this.m_game);
+    let spectate: ref<TandemSpectate> = null;
+    if IsDefined(story) {
+      spectate = story.Spectate();
+    }
+    return IsDefined(spectate) ? spectate.PingFrom() : 0;
+  }
+
+  // Watching through the host's camera: the look-at kept when it lies on the
+  // picture's ray, else the wall or ground the picture shows.
+  private func LookOfThePicture(out target: ref<GameObject>, out at: Vector4) -> Void {
+    let cameras = GameInstance.GetCameraSystem(this.m_game);
+    let frame: Transform; // assigned on every path
+    if !IsDefined(cameras) || !cameras.GetActiveCameraWorldTransform(frame) {
+      return;
+    }
+    let eye = Transform.GetPosition(frame);
+    let forward = Vector4.Normalize(cameras.GetActiveCameraForward());
+    if Vector4.IsZero(at) || !TandemWatchPing.OnTheRay(eye, forward, at) {
+      target = null;
+      at = TandemWatchPing.Ahead(this.m_game, eye, forward);
+    }
   }
 
   private func KindOf(target: ref<GameObject>, player: ref<GameObject>) -> Int32 {
