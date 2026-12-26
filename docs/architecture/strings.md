@@ -357,14 +357,6 @@ into the others as `{1}` or `{2}`.
 | --- | --- | --- | --- |
 | `Session-Hosting` | Hosting co-op. {1} | Partie coop hébergée. {1} | Coop.reds |
 | `Session-JoinedOf` | Joined {1}'s session | Vous avez rejoint la session de {1} | Coop.reds |
-| `HostWorld-HomeLost` | The connection to {1} was lost. You are back in your own world, and your V keeps what it earned: saved. To go back: pause menu, Co-op, Join a game | La connexion avec {1} est perdue. Vous êtes de retour dans votre monde, et votre V garde ce qu'il a gagné : sauvegardé. Pour y retourner : menu pause, Coop, Rejoindre une partie | VRecord.reds |
-| `HostWorld-HomeEnded` | {1} ended the session. You are back in your own world, and your V keeps what it earned: saved | {1} a mis fin à la session. Vous êtes de retour dans votre monde, et votre V garde ce qu'il a gagné : sauvegardé | VRecord.reds |
-| `Evening-Sum` | Your time with {1}: {2} | Votre moment avec {1} : {2} | Evening.reds |
-| `Evening-Level` | level {1} > {2} | niveau {1} > {2} | Evening.reds |
-| `Evening-Cred` | street cred {1} > {2} | réputation {1} > {2} | Evening.reds |
-| `Evening-Money` | +{1} eddies | +{1} eddies | Evening.reds |
-| `Evening-Items` | new items: {1} | nouveaux objets : {1} | Evening.reds |
-| `Evening-Quests` | quests done: {1} | quêtes terminées : {1} | Evening.reds |
 | `Session-Joined` | Joined the co-op session | Vous avez rejoint la session coop | Coop.reds |
 | `Session-YouLeft` | You left the co-op session | Vous avez quitté la session coop | System.reds |
 | `Session-PlayerJoined` | {1} joined the session | {1} a rejoint la session | System.reds |
@@ -633,6 +625,14 @@ in either: `TandemText.Said`, above.
 | `Trade-HintWith` | Trade with {1} | Échanger avec {1} | Trade.reds |
 | `Trade-PriceMissing` | Trade: the asked price is not on the table | Échange : le prix demandé n'est pas sur la table | Trade.reds |
 | `Trade-Done` | Trade with {1} done | Échange avec {1} effectué | Trade.reds |
+| `HostWorld-HomeLost` | The connection to {1} was lost. You are back in your own world, and your V keeps what it earned: saved. To go back: pause menu, Co-op, Join a game | La connexion avec {1} est perdue. Vous êtes de retour dans votre monde, et votre V garde ce qu'il a gagné : sauvegardé. Pour y retourner : menu pause, Coop, Rejoindre une partie | VRecord.reds |
+| `HostWorld-HomeEnded` | {1} ended the session. You are back in your own world, and your V keeps what it earned: saved | {1} a mis fin à la session. Vous êtes de retour dans votre monde, et votre V garde ce qu'il a gagné : sauvegardé | VRecord.reds |
+| `Evening-Sum` | Your time with {1}: {2} | Votre moment avec {1} : {2} | Evening.reds |
+| `Evening-Level` | level {1} > {2} | niveau {1} > {2} | Evening.reds |
+| `Evening-Cred` | street cred {1} > {2} | réputation {1} > {2} | Evening.reds |
+| `Evening-Money` | +{1} eddies | +{1} eddies | Evening.reds |
+| `Evening-Items` | new items: {1} | nouveaux objets : {1} | Evening.reds |
+| `Evening-Quests` | quests done: {1} | quêtes terminées : {1} | Evening.reds |
 | `Trade-Theirs` | That is {1}'s until you both agree | C'est à {1} tant que vous n'êtes pas d'accord tous les deux | Trade.reds |
 | `Trade-NotForTrade` | Not for trade: {1} | Pas échangeable : {1} | Trade.reds |
 | `Trade-OnTable` | It is on the table already | C'est déjà sur la table | Trade.reds |
