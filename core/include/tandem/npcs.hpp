@@ -407,6 +407,14 @@ bool KeepsSeat(bool seated, bool street, bool mine);
 // What came with it, put on its body: an effect our game has, not worn yet;
 // its time left, when it has some.
 bool RestoreEffect(bool valid, bool worn);
+// Whom it is put on it from. A damage over time's ticks are its putter's:
+// that game's own effect goes on ticking on its proxy, sent as strikes. From
+// nobody, ours ticked beside them, twice the damage, and ended the NPC by
+// nobody's hand; from its giver's body here (a V's puppet: its hits here are
+// dropped, one game computes each) it burns and hurts nothing; with no such
+// body (its giver gone) it is not put on. Anything else: from nobody.
+enum class RestoreFrom : std::uint8_t { NotPut = 0, Nobody = 1, Giver = 2 };
+RestoreFrom RestoreFromWhom(bool damageOverTime, bool giverHere);
 bool RestoreTime(bool valid, float remaining);
 // Hostile to that player (bit player - 1 of the mask).
 bool HostileTo(std::int32_t mask, std::uint32_t player);

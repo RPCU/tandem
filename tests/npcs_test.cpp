@@ -632,6 +632,12 @@ TEST_CASE(
   CHECK(npcs::RestoreEffect(true, false));
   CHECK_FALSE(npcs::RestoreEffect(true, true));
   CHECK_FALSE(npcs::RestoreEffect(false, false)); // a mod's, our game lacks it
+  // A burn's ticks are its putter's game's: from the giver's puppet they hurt
+  // nothing here; a stun is ours to run.
+  CHECK(npcs::RestoreFromWhom(true, true) == npcs::RestoreFrom::Giver);
+  CHECK(npcs::RestoreFromWhom(true, false) == npcs::RestoreFrom::NotPut);
+  CHECK(npcs::RestoreFromWhom(false, true) == npcs::RestoreFrom::Nobody);
+  CHECK(npcs::RestoreFromWhom(false, false) == npcs::RestoreFrom::Nobody);
   CHECK(npcs::RestoreTime(true, 0.5f));
   CHECK_FALSE(npcs::RestoreTime(true, 0.0f));
   CHECK_FALSE(npcs::RestoreTime(false, 3.0f));
