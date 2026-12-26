@@ -69,6 +69,7 @@ constexpr std::string_view kOrder[] = {
     feature::kLooks,
     feature::kLookKeys,
     feature::kLookShape,
+    feature::kDrawnArms,
     feature::kThirdPerson,
     feature::kPoseStream,
     feature::kQuestNodes,
@@ -362,6 +363,7 @@ void CheckAccess() {
   CheckClipLengths();
   CheckLooks();
   CheckLookShape();
+  CheckDrawnArms();
   CheckThirdPerson();
   CheckPoseStream();
   CheckQuests();

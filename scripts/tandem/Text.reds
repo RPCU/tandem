@@ -457,6 +457,7 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-looks", "the other players' looks (stand-in bodies instead)");
     this.Text("Tandem-Degraded-Id-look-keys", "your own look sent to the others");
     this.Text("Tandem-Degraded-Id-look-shape", "the shape of your face sent to the others");
+    this.Text("Tandem-Degraded-Id-drawn-arms", "a partner's drawn arm cyberware in their own skin and style (yours is shown)");
     this.Text("Tandem-Degraded-Id-third-person-mark", "third-person clothes on other players");
     this.Text("Tandem-Degraded-Id-quest-prefabs", "the host's quest interiors");
     this.Text("Tandem-Degraded-Id-workspots", "NPCs shown at their work spots");
@@ -1337,6 +1338,7 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-Degraded-Id-looks", "l'apparence des autres joueurs (corps de substitution à la place)");
     this.Text("Tandem-Degraded-Id-look-keys", "l'envoi de votre apparence aux autres");
     this.Text("Tandem-Degraded-Id-look-shape", "l'envoi de la forme de votre visage aux autres");
+    this.Text("Tandem-Degraded-Id-drawn-arms", "les bras cybernétiques sortis d'un partenaire avec sa peau et son style (les vôtres sont montrés)");
     this.Text("Tandem-Degraded-Id-third-person-mark", "les vêtements à la troisième personne des autres joueurs");
     this.Text("Tandem-Degraded-Id-quest-prefabs", "les intérieurs de quête de l'hôte");
     this.Text("Tandem-Degraded-Id-workspots", "les PNJ affichés à leur poste d'activité");

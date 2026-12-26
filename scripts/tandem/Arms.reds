@@ -239,15 +239,19 @@ public abstract class TandemArms {
     puppet.armsCheckAt = system.Now() + (hide ? 1.0 : 0.25);
   }
 
-  // A body of the other sex than our V's: the engine puts the drawn arms on a
-  // body from our own V's customization, and does nothing for the other sex
-  // (research appearance.md §13.517; a woman's monowire and launcher on a
-  // man's game, 2026-12-25). Theirs are asked for as they are drawn, and
-  // taken off as they are put away.
+  // The engine puts the drawn arms on a body from our own V's customization:
+  // ours on a partner of our V's sex, none on the other (research
+  // appearance.md §13.517; a woman's monowire and launcher on a man's game,
+  // 2026-12-25). It is silenced on a partner's body, and theirs are asked for
+  // as they are drawn, taken off as they are put away. Where it could not be
+  // silenced ("drawn arms" off), a body of our V's sex is left to it.
   private static func Other(puppet: ref<TandemPuppet>, body: ref<ScriptedPuppet>, drawn: TweakDBID) -> Void {
     let wanted = TandemArms.Number(drawn);
     let player = GetPlayer(body.GetGame());
-    if wanted == puppet.armsPut || !puppet.bodyOn || !IsDefined(player) || Equals(body.GetResolvedGenderName(), player.GetResolvedGenderName()) {
+    if wanted == puppet.armsPut || !puppet.bodyOn || !IsDefined(player) {
+      return;
+    }
+    if wanted != 0 && Equals(body.GetResolvedGenderName(), player.GetResolvedGenderName()) && !TandemNative.QuietArms(body) {
       return;
     }
     let keys = TandemNative.DrawArms(body, puppet.player, wanted, Equals(body.GetResolvedGenderName(), n"Male"));
@@ -255,7 +259,7 @@ public abstract class TandemArms {
       return;
     }
     puppet.armsPut = wanted;
-    TandemNative.Log(s"arms: player \(puppet.player)'s \(TDBID.IsValid(drawn) ? TandemNames.Of(drawn) : "drawn arms") \(wanted == 0 ? "off its body" : "on its body") (the other sex than our V's): \(keys) keys");
+    TandemNative.Log(s"arms: player \(puppet.player)'s \(TDBID.IsValid(drawn) ? TandemNames.Of(drawn) : "drawn arms") \(wanted == 0 ? "off its body" : "on its body"): \(keys) keys");
   }
 
   // Which of the game's four arm cyberware (core's puppets::DrawnArms).

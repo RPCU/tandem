@@ -979,6 +979,9 @@ struct TandemNative : Red::IScriptable {
       }
     if (appearance.look.size() > proto::kMaxAppearanceKeys)
       appearance.look.resize(proto::kMaxAppearanceKeys);
+    const auto drawn = puppets::DrawnArmsOf(arms.c_str());
+    appearance.drawnArms = static_cast<std::uint8_t>(drawn);
+    appearance.drawn = engine::CollectDrawn(state, male, puppets::DrawnGroup(drawn));
     // Our own look's pieces are on our disk: the check of a partner's.
     ModRecords::Get().CheckDepot(appearance.look);
     const auto keys = static_cast<std::int32_t>(appearance.look.size());
@@ -1025,13 +1028,18 @@ struct TandemNative : Red::IScriptable {
         keys.push_back(key);
     if (keys.empty())
       return -1;
+    engine::QuietArms(entity);
     return engine::ScheduleLook(entity, keys);
   }
 
+  // Whether the drawn arms on this puppet are ours to put on: the game's own
+  // controller is silenced on it (engine::QuietArms).
+  static bool QuietArms(Red::Handle<Red::ent::Entity> entity) { return engine::QuietArms(entity); }
+
   // The arm cyberware drawn in this puppet's hand (`arms`:
-  // puppets::DrawnArms, 0 none), put on a body of the other sex than our V's,
-  // which the engine leaves bare of it: the keys put on, 0 nothing to change,
-  // -1 none for this look or failed, -2 (engine::kArmsBusy) ask again.
+  // puppets::DrawnArms, 0 none), put on its body in its player's own skin and
+  // style: the keys put on, 0 nothing to change, -1 none for this look or
+  // failed, -2 (engine::kArmsBusy) ask again.
   static std::int32_t DrawArms(Red::Handle<Red::ent::Entity> entity, std::uint32_t player,
                                std::int32_t arms, bool male) {
     std::vector<proto::AppearanceKey> keys;
@@ -1039,8 +1047,11 @@ struct TandemNative : Red::IScriptable {
       std::uint32_t changes = 0;
       const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
       if (appearance)
-        keys =
-            puppets::DrawnArmsKeys(appearance->look, male, static_cast<puppets::DrawnArms>(arms));
+        keys = puppets::DrawnArmsToWear(
+            *appearance, male, static_cast<puppets::DrawnArms>(arms),
+            [player](std::uint64_t resource) {
+              return ModRecords::Get().Resolve(mods::Kind::LookPiece, resource, {}, player) != 0;
+            });
       if (keys.empty())
         return -1;
     }
@@ -1090,6 +1101,7 @@ struct TandemNative : Red::IScriptable {
     const auto keys = Runtime::Get().StandInLook(BodyOf(body));
     if (keys.empty())
       return -1;
+    engine::QuietArms(entity);
     return WornOr(engine::ScheduleLook(entity, keys));
   }
 
@@ -3118,6 +3130,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(ApplyRemoteLook);
   RTTI_METHOD(DrawArms);
   RTTI_METHOD(TakeShape);
+  RTTI_METHOD(QuietArms);
   RTTI_METHOD(ApplyStandInLook);
   RTTI_METHOD(RemoteLookKeys);
   RTTI_METHOD(RemoteVoice);

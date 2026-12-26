@@ -301,6 +301,7 @@ into the others as `{1}` or `{2}`.
 | `Degraded-Id-record-substituted` | something from another player's mods is shown otherwise here | un élément des mods d'un autre joueur est affiché autrement ici | Degraded.reds |
 | `Degraded-Id-look-not-received` | a player sent no look: a stand-in body | un joueur n'a envoyé aucune apparence : corps de substitution | Degraded.reds |
 | `Degraded-Id-stand-in-look` | a player's look could not be applied: a stand-in body | l'apparence d'un joueur n'a pas pu être appliquée : corps de substitution | Degraded.reds |
+| `Degraded-Id-drawn-arms` | a partner's drawn arm cyberware in their own skin and style (yours is shown) | les bras cybernétiques sortis d'un partenaire avec sa peau et son style (les vôtres sont montrés) | Degraded.reds |
 | `Degraded-Id-look-shape` | the shape of your face sent to the others | l'envoi de la forme de votre visage aux autres | Degraded.reds |
 | `Degraded-Id-face-shape` | a player's own face could not be shown: a default one | le visage d'un joueur n'a pas pu être montré : un visage par défaut | Degraded.reds |
 | `Degraded-Id-clothes-late` | a player's clothes came late: seen without some of them for a moment | les vêtements d'un joueur ont tardé : vu un moment sans certains d'entre eux | Degraded.reds |

@@ -424,6 +424,21 @@ tandem puppet]
   [2.51-offline] Seen for a woman's monowire and launcher (three scenarios,
   2026-12-25). With the keys below asked for by us, `arms-woman` had the
   hands of all four on her body. [2.51-tested]
+- **How it is silenced on a puppet**: the controller (0x1C8 bytes; it starts
+  at `0x1431FFE10`, 2741119205) has two parts, +0xF8 (its default group,
+  `defaultGroupName` +0xE0) and +0x160 (the drawn one's, the group's name
+  +0xC8): a lock +0x08, the state it shows +0x14 (1 off, 2 on), the
+  appearance changer +0x28, the customization +0x30 and the body +0x40 (weak
+  handles). A slot's change (`0x1431FB740`, 294729374, then `0x1431FB7A0`, 1239562427) and the customization's (`0x1431FBB50`, 1707758916) take the
+  lock and return at once when +0x28 is null; it is written once, as the
+  component starts (`0x1431FB4F0`, 4190576795). Null there, the controller is
+  as it is on a body of the other sex. [2.51-offline]
+- **The groups** `unholstered_*` have no third-person name of their own: the
+  getter gives the same keys for both views. A brand's option keeps the base
+  one's skin (`__base.app`) and brings its own `cyberware_01`, with one look
+  a sex (`male`, `female`); its wire has both in one, by skin. The monowire's
+  group has the look's plain nails too (a woman's: first person's).
+  [2.51-offline]
 - With the item, before any key of ours, a second set of plain arms comes on
   the body in the first skin (pale hands on a dark woman while her drawn arms
   were dark, until every `a0_001_` part was switched off with her own).

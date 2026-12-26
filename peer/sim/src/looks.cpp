@@ -1,5 +1,6 @@
 #include "tandem/sim/looks.hpp"
 
+#include "tandem/puppet_rules.hpp"
 #include "tandem/records.hpp"
 #include "tandem/sim/names.hpp"
 
@@ -239,6 +240,57 @@ std::optional<std::vector<proto::ShapePart>> ShapeOf(proto::Body body, std::stri
     }
   }
   return shape;
+}
+
+std::size_t Reskin(std::vector<proto::AppearanceKey> &keys, std::string_view skin) {
+  constexpr std::string_view kSkins[] = {"01_ca_pale",           "01_ca_pale_00_warm_ivory",
+                                         "02_ca_limestone",      "02_ca_limestone_00_beige",
+                                         "03_ca_senna",          "03_ca_senna_00_amber",
+                                         "03_ca_senna_01_honey", "03_ca_senna_02_band",
+                                         "04_ca_almond",         "04_ca_almond_00_umber",
+                                         "05_bl_espresso",       "06_bl_dark"};
+  if (std::ranges::find(kSkins, skin) == std::end(kSkins))
+    return 0;
+  std::size_t changed = 0;
+  for (const std::string part :
+       {"h0_000_pma__basehead__", "h0_000_pwa__basehead__", "t0_000_pma_base__",
+        "t0_000_pwa_base__", "a0_000_pma_base__", "a0_000_pwa_base__"})
+    for (auto &key : keys)
+      for (const auto worn : kSkins)
+        if (key.definition == Hash(part + std::string(worn))) {
+          key.definition = Hash(part + std::string(skin));
+          ++changed;
+          break;
+        }
+  return changed;
+}
+
+std::uint8_t ArmsOf(std::string_view name) {
+  constexpr std::string_view kNames[] = {"mantis", "gorilla", "monowire", "launcher"};
+  const auto at = std::ranges::find(kNames, name);
+  return at == std::end(kNames) ? 0 : static_cast<std::uint8_t>(at - std::begin(kNames) + 1);
+}
+
+std::vector<proto::AppearanceKey> BrandArms(const proto::Appearance &look) {
+  const bool male = look.body == proto::Body::Male;
+  auto keys =
+      puppets::DrawnArmsKeys(look.look, male, static_cast<puppets::DrawnArms>(look.drawnArms));
+  if (keys.empty())
+    return keys;
+  const auto app = [](std::string_view name) {
+    return Hash("base\\characters\\common\\player_base_bodies\\appearances\\arms\\" +
+                std::string(name));
+  };
+  constexpr std::string_view kBrands[] = {
+      "mantisblade\\pimp_chrome\\arasaka\\a0_000_unholstered_mantisblade_arasaka__cyberware_01.app",
+      "strong_arms\\pimp_chrome\\mox\\a0_000_unholstered_strong_arms_mox__cyberware_01.app",
+      "monowire_whip\\pimp_chrome\\arasaka\\a0_000_unholstered_monowire_arasaka_whip.app",
+      "launcher\\pimp_chrome\\darra\\a0_000_unholstered_launcher_darra__cyberware_01.app"};
+  const auto brand = app(kBrands[look.drawnArms - 1]);
+  if (keys.size() == 1) // the monowire: one part, a skin's
+    return {{brand, keys[0].definition}};
+  keys[1] = {brand, Hash(male ? "male" : "female")};
+  return keys;
 }
 
 proto::Appearance OtherClothes(proto::Appearance look, bool whole) {

@@ -54,7 +54,9 @@ TEST_CASE("every message survives encoding") {
                         .look = {{0x1111, 0x2222}, {0x3333, 0x4444}},
                         .items = {0x15e213846eULL},
                         .voice = Body::Male,
-                        .shape = {{0x5555, 0x6666}, {0x7777, 0x8888}}});
+                        .shape = {{0x5555, 0x6666}, {0x7777, 0x8888}},
+                        .drawnArms = 4,
+                        .drawn = {{0x9999, 0xAAAA}}});
   RoundTrips(Held{.player = 2, .revision = 4, .right = 0x1234567890ULL, .left = 0});
   RoundTrips(Shot{.player = 2, .seq = 9, .hand = Hand::Left, .effect = 17});
   RoundTrips(
@@ -672,6 +674,13 @@ TEST_CASE("an appearance past its limits is refused") {
   big.shape.resize(kMaxShapeParts + 1);
   CHECK_FALSE(Decode(Encode(big)).has_value());
   big.shape.resize(kMaxShapeParts);
+  CHECK(Decode(Encode(big)).has_value());
+  big.drawn.resize(kMaxDrawnKeys + 1);
+  CHECK_FALSE(Decode(Encode(big)).has_value());
+  big.drawn.resize(kMaxDrawnKeys);
+  big.drawnArms = kMaxDrawnArms + 1;
+  CHECK_FALSE(Decode(Encode(big)).has_value());
+  big.drawnArms = kMaxDrawnArms;
   CHECK(Decode(Encode(big)).has_value());
   // A whole V's shape is sent with its look, never streamed: some bytes.
   CHECK(Encode(Appearance{.shape = std::vector<ShapePart>(8, {1, 2})}).size() <= 160);

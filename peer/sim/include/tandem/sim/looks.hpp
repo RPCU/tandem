@@ -69,6 +69,18 @@ RandomLook(proto::Body body, unsigned seed, std::vector<proto::AppearanceKey> ke
 std::optional<std::vector<proto::ShapePart>> ShapeOf(proto::Body body, std::string_view spec,
                                                      std::string &error);
 
+// A V's body keys in another skin of the creator's ("05_bl_espresso"): its
+// head, torso and plain arms. How many keys changed: 0, no such skin or none
+// of the creator's on it.
+std::size_t Reskin(std::vector<proto::AppearanceKey> &keys, std::string_view skin);
+// The number of an arm cyberware by the mock's names ("mantis", "gorilla",
+// "monowire", "launcher"; else 0: puppets::DrawnArms).
+std::uint8_t ArmsOf(std::string_view name);
+// `look`'s drawn arms (its drawnArms) as a glamdoc's brand has them, in its
+// own skin: what a real V's game reads of its customization (Arasaka's
+// blades and wire, the Mox's fists, Darra Polytechnic's launcher).
+std::vector<proto::AppearanceKey> BrandArms(const proto::Appearance &look);
+
 // That look with another jacket or coat, or (`whole`) with every piece of
 // RandomLook's another of its slot. A mod's pieces stay.
 proto::Appearance OtherClothes(proto::Appearance look, bool whole);

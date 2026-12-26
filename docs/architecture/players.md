@@ -311,12 +311,20 @@ as those are not seen or the hand holds something else (`TandemArms.Drive`,
 `puppets::ArmsStep`); no hands of the item's in 5 s: its own stay (fallback
 `arms look`, which names the item's parts on the body, or none). The engine
 puts those meshes on from our own V's customization, and none on a body of the
-other sex (research `appearance.md` §13.517): for those `TandemArms.Other`
-asks for them (`TandemNative.DrawArms`, `puppets::DrawnArmsKeys`: the plain
-style in the partner's own skin and nails, read from its look) and takes them
-off as they are put away (`arms-woman`, passed 2026-12-26). Open: a partner of our
-V's own sex has its drawn arms in our V's skin and style, the engine's way; a
-mod's skin on the other sex has none (fallback). The item is told it is out
+other sex (research `appearance.md` §13.517). So its controller is silenced on
+a puppet as its look goes on (`engine::QuietArms`: its two parts' changer
+taken from them, feature `drawn arms`), and `TandemArms.Other` asks for the
+drawn arms itself (`TandemNative.DrawArms`) and takes them off as they are put
+away: the keys its player's game read of its own customization
+(`Appearance.drawnArms`, `drawn`: skin, a mod's too, style, nails; core
+`puppets::DrawnArmsToWear`), or the plain style in the skin of its look when
+none were said, for another cyberware than the one drawn, or a file of theirs
+is not here (`puppets::DrawnArmsKeys`; `arms-woman`, passed 2026-12-26). With
+the controller's layout not the one measured, a partner of our V's sex shows
+our V's skin and style, as before. The style's two accent colours stay our
+V's: the renderer has one pair. Scenario `arms-man`: a dark man with a brand's
+arms on our pale man's game (`tandem-peer --skin`, `--arms-style`). Not yet run
+in game. The item is told it is out
 (`TandemArms.Unfold`), which is not
 enough for the mantis blades: their own graph keeps them folded on a puppet
 (`pair-arms` 13:10), so the plugin puts their bones where the rig's
@@ -330,8 +338,7 @@ cyberware's show
 (`PhotoModePlayerEntityComponent.ReevaluateArmsVisibility`). Lines: `arms:
 player N's own arms hidden, RECORD drawn in its hand: K parts (names)`, `…
 shown again: …`; `test query arms` counts what shows. The drawn arms keep
-photo mode's limits: a jacket's sleeves show over them, and the skin tone is
-the item's. Glamdoc's arm colours are one pair per game, the renderer's: a
+photo mode's limits: a jacket's sleeves show over them. Glamdoc's arm colours are one pair per game, the renderer's: a
 partner's styled arms are drawn in our V's colours. Scenario `pair-arms`: a
 close-up of each arm, drawn and put away, before any fight; a line missing
 is judged once every arm has its pictures. The launcher is drawn only while

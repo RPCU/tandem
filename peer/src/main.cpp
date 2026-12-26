@@ -297,6 +297,10 @@ struct Options {
   // every strike and --strike-you hit names (0: none); --strike-you: our V
   // strikes every other V this often (AreaHit, melee: friendly fire).
   std::string arms;
+  // --skin: our V's body keys in this skin of the creator's.
+  std::string skin;
+  // --arms-style: what our look says those arms are made of.
+  bool brandArms{};
   std::string strikeAttack;
   int strikeYouSeconds{0};
   // --hit-record: --hit-npcs strikes, --hack-npcs hacks only NPCs of this
@@ -835,6 +839,8 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "  --seed N           --look random: the same outfit every time for N\n"
          "  --look-change S    --look random: S seconds after we joined another look, its\n"
          "                     last body key left out (as after a mirror), once\n"
+         "  --skin NAME        --look random: our V in that skin of the creator's\n"
+         "                     (05_bl_espresso): head, torso and arms\n"
          "  --shape SPEC       --look random: our V's shape by the creator's sliders,\n"
          "                     eyes=14,nose=16,mouth=6,jaw=16,ear=11,breast=2,nails=1 (one\n"
          "                     not said: the default), or creator, its corpo preset's\n"
@@ -938,6 +944,9 @@ template <class... Args> void Log(std::format_string<Args...> format, Args &&...
          "                     gorilla (Items.StrongArms), monowire (Items.NanoWires) in the\n"
          "                     right hand, launcher (Items.ProjectileLauncher) in the left\n"
          "                     (Held; --hold, --hold-left say another)\n"
+         "  --arms-style S     --arms, --look random: our look says them as a glamdoc's\n"
+         "                     brand draws them (brand), or says nothing: the plain ones\n"
+         "                     in our skin (plain, default)\n"
          "  --hit-you N        host: an NPC (a replayed one if any) hits each guest's V for\n"
          "                     10 physical every N seconds\n"
          "  --hit-you-melee X  --hit-you: on, the hits are melee (blockable; the guest\n"
@@ -2106,6 +2115,12 @@ Options Parse(int argc, char **argv) {
       if (std::ranges::find(kinds, value) == std::end(kinds))
         Usage("--arms is mantis, gorilla, monowire or launcher");
       options.arms = std::string(value);
+    } else if (flag == "--skin") {
+      options.skin = std::string(value);
+    } else if (flag == "--arms-style") {
+      if (value != "plain" && value != "brand")
+        Usage("--arms-style is plain or brand");
+      options.brandArms = value == "brand";
     } else if (flag == "--strike-attack")
       options.strikeAttack = std::string(value);
     else if (flag == "--strike-you")
@@ -5778,6 +5793,10 @@ int main(int argc, char **argv) {
   const auto lookKeysDir = LookKeysDir(options.lookKeys);
   const auto lookSeed = options.lookSeed.value_or(std::random_device{}());
   auto ownKeys = tandem::sim::LookKeysOf(options.lookKeys, options.body);
+  if (!options.skin.empty() && tandem::sim::Reskin(ownKeys, options.skin) == 0) {
+    std::cerr << "tandem-peer: --skin is one of the character creator's\n";
+    std::exit(2);
+  }
   // --shape, --shape-then: our V's face and body, and as a mirror leaves it.
   const auto shapeOf = [&](const std::string &spec) {
     std::string wrong;
@@ -5790,9 +5809,17 @@ int main(int argc, char **argv) {
   };
   auto ourShape = shapeOf(options.shape);
   const auto thenShape = shapeOf(options.shapeThen);
+  const auto withArms = [&](tandem::proto::Appearance look) {
+    if (options.brandArms) {
+      look.drawnArms = tandem::sim::ArmsOf(options.arms);
+      look.drawn = tandem::sim::BrandArms(look);
+      Log("our look: its drawn arms are a brand's, {} keys", look.drawn.size());
+    }
+    return look;
+  };
   if (!options.echoLook && !playback && !sessionPlay)
-    endpoint->SetLocalAppearance(
-        RandomLook(options.body, options.voice, lookSeed, ownKeys, options.lookPieces, ourShape));
+    endpoint->SetLocalAppearance(withArms(
+        RandomLook(options.body, options.voice, lookSeed, ownKeys, options.lookPieces, ourShape)));
   // --record-session: what the host sends us, from its welcome on (kept
   // until we know who we are, then written with a header that says it).
   tandem::play::Writer sessionOut;
@@ -6819,8 +6846,9 @@ int main(int argc, char **argv) {
                 if (!options.echoLook && !playback && !sessionPlay && ownKeys.empty() &&
                     e.appearance.body == options.body) {
                   ownKeys = e.appearance.look;
-                  endpoint->SetLocalAppearance(RandomLook(options.body, options.voice, lookSeed,
-                                                          ownKeys, options.lookPieces, ourShape));
+                  endpoint->SetLocalAppearance(
+                      withArms(RandomLook(options.body, options.voice, lookSeed, ownKeys,
+                                          options.lookPieces, ourShape)));
                 }
               }
               if (options.echoLook &&
