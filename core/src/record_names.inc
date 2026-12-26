@@ -199,6 +199,7 @@
 {0x1929576d01ull, "BaseStatusEffect.Defeated"},
 {0x193387ddf1ull, "Items.PermanentHealthFood"},
 {0x193fff8374ull, "Items.Glasses_03_basic_06"},
+{0x19421ad564ull, "QuestRewards.mq304_reward"},
 {0x1943c08b83ull, "Character.q003_royce_boss"},
 {0x194a3422daull, "BaseStatusEffect.Grappled"},
 {0x194b60a7c6ull, "Items.Glasses_01_basic_03"},
