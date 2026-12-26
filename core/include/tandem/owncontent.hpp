@@ -89,6 +89,13 @@ private:
   double m_movedAt{};
   double m_overAt{-1.0}; // its quest seen over
 };
+// The two Vs come near each other with such a gig under way: both players are
+// told what becomes of it, before their games link (regions::kLinkIn, 150 m)
+// and the host's world leads; once an approach.
+inline constexpr float kGigNearIn = 250.f, kGigNearOut = 300.f;
+enum class GigNear : std::uint8_t { Nothing = 0, Say = 1, Forget = 2 };
+// `said`: told in this approach; `metres` below 0: not known.
+GigNear GigNearOf(bool said, float metres);
 // The objective entry itself Succeeded (3), of a gig's quest, while our
 // world's gigs are ours.
 bool GigMoved(std::int32_t kind, std::int32_t objectiveState, bool apart);

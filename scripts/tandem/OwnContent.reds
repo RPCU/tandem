@@ -55,6 +55,7 @@ public class TandemOwnContent {
   // test's own (story own gig on) needs no quest of the journal.
   private let m_holding: Bool;
   private let m_gigTest: Bool;
+  private let m_gigTestDone: Bool;
 
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
@@ -139,13 +140,20 @@ public class TandemOwnContent {
     }
   }
 
-  // While it goes on our game holds the region (regions.md §9): a host who
-  // comes near joins it instead of stopping it.
+  // While it goes on, both players are told what becomes of it as the host
+  // comes near (GigNotes.reds). A gig the host has done goes on beside it: our
+  // game holds the region (regions.md §9). One the host has not done waits:
+  // the host's own copy would start over ours as it walks in, and the host's
+  // game, which saves, never holds a quest back.
   private func HoldForGig(now: Float) -> Void {
     let quest = TandemStory.OwnGigUnderWay();
     let player = GetPlayer(this.m_game);
+    let notes = this.m_story.GigNotes();
     if quest == 0u || !IsDefined(player) {
       this.Hold(false);
+      if IsDefined(notes) {
+        notes.Ours(0u, false);
+      }
       return;
     }
     let journal = this.m_story.JournalOf();
@@ -153,16 +161,26 @@ public class TandemOwnContent {
     if IsDefined(journal) {
       entry = journal.GetEntry(quest);
     }
-    let active = this.m_gigTest || IsDefined(entry) && Equals(journal.GetEntryState(entry), gameJournalEntryState.Active);
+    // (Waiting beside the host, our journal shows the host's state of it.)
+    let active = this.m_gigTest || !this.m_story.Apart() || IsDefined(entry) && Equals(journal.GetEntryState(entry), gameJournalEntryState.Active);
     let at = player.GetWorldPosition();
-    this.Hold(TandemStory.OwnGigHolds(at.X, at.Y, at.Z, active, this.m_story.HostSceneNear(), now));
+    let underWay = TandemStory.OwnGigHolds(at.X, at.Y, at.Z, active, this.m_story.HostSceneNear(), now);
+    let goesOn = underWay && this.GoesOn(quest);
+    this.Hold(goesOn);
+    if IsDefined(notes) {
+      notes.Ours(underWay ? quest : 0u, goesOn);
+    }
+  }
+
+  private func GoesOn(quest: Uint32) -> Bool {
+    return this.m_gigTest ? this.m_gigTestDone : this.m_story.HostDid(quest);
   }
 
   private func Hold(on: Bool) -> Void {
     if NotEquals(on, this.m_holding) {
       this.m_holding = on;
       TandemRegions.Hold(on);
-      TandemNative.Log(on ? "own: a gig of ours is under way here: the region is ours, a host who comes joins it" : "own: no gig of ours under way here any more: the region is held no longer");
+      TandemNative.Log(on ? "own: a gig of ours the host has done is under way here: the region is ours, the host who comes joins it" : "own: no such gig of ours here any more: the region is held no longer");
     }
   }
 
@@ -419,9 +437,11 @@ public class TandemOwnContent {
       TandemNative.Log("own: test: the ledger's gigs done apart again");
     } else if StrBeginsWith(what, " finish ") {
       this.Finish(Cast<Uint32>(StringToUint64(StrAfterFirst(what, " finish "))));
-    } else if Equals(what, " gig on") || Equals(what, " gig off") {
+    } else if Equals(what, " gig on") || Equals(what, " gig theirs") || Equals(what, " gig off") {
+      // (on: one the host has not done; theirs: one it has)
       let at = GetPlayer(this.m_game).GetWorldPosition();
-      this.m_gigTest = Equals(what, " gig on");
+      this.m_gigTest = !Equals(what, " gig off");
+      this.m_gigTestDone = Equals(what, " gig theirs");
       TandemStory.OwnGigAt(1u, at.X, at.Y, at.Z, EngineTime.ToFloat(GameInstance.GetSimTime(this.m_game)));
       TandemNative.Log(s"own: test: a gig of ours \(this.m_gigTest ? "under way" : "over") here");
     } else if Equals(what, " reward") {

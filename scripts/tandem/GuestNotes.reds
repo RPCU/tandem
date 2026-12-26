@@ -1,8 +1,8 @@
 // What a guest is told of how the host's world works, once a session each
 // (docs/architecture/strings.md, "A guest's notes"): whose world it is in and
 // what it keeps, once it stands beside the host; that gigs are its own away
-// from the host; that its own gig waits as the host comes near; who picks at
-// the host's choice.
+// from the host (one under way as the host comes near: GigNotes.reds); who
+// picks at the host's choice.
 
 public class TandemGuestNotes {
   private let m_story: wref<TandemStorySystem>;
@@ -11,7 +11,6 @@ public class TandemGuestNotes {
   private let m_freeSince: Float;
   private let m_apartSince: Float;
   private let m_saidApart: Bool;
-  private let m_saidWaits: Bool;
   private let m_saidPicks: Bool;
 
   public static func New(story: ref<TandemStorySystem>) -> ref<TandemGuestNotes> {
@@ -80,14 +79,6 @@ public class TandemGuestNotes {
     }
   }
 
-  // The host's world leads again with a gig of ours under way (SetApart).
-  public func OwnGigWaits() -> Void {
-    if !this.m_saidWaits {
-      this.m_saidWaits = true;
-      this.Say("Story-OwnGigWaits");
-    }
-  }
-
   // The host's choice is on our screen (Dialogue.reds).
   public func HostPicks() -> Void {
     if !this.m_saidPicks {
@@ -102,7 +93,6 @@ public class TandemGuestNotes {
     this.m_freeSince = -1.0;
     this.m_apartSince = -1.0;
     this.m_saidApart = false;
-    this.m_saidWaits = false;
     this.m_saidPicks = false;
   }
 

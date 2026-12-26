@@ -640,6 +640,11 @@ void Flatten(const StoryInbound &in, Red::DynArray<TandemStoryEvent> &out) {
     Story::Get().GatesOf()[gates->player] = gates->flags;
     out.EmplaceBack(
         TandemStoryEvent{.kind = kGates, .player = gates->player, .flags = gates->flags});
+  } else if (const auto *gig = std::get_if<proto::OwnGig>(&m)) {
+    // Read by GigNotes.reds (PartnerGig).
+    Story::Get().OwnGigs()[gig->player] = *gig;
+    log::Info("own gig: player {} quest {}{}", gig->player, gig->quest,
+              gig->goesOn ? ", it goes on beside us" : "");
   } else if (const auto *restrictions = std::get_if<proto::StoryRestrictions>(&m)) {
     // The host's set, kept here for RestrictUpdate; the script hears how
     // many (and acts on its next check).
@@ -996,6 +1001,26 @@ struct TandemStory : Red::IScriptable {
   static std::uint32_t OwnGigUnderWay() { return TheOwn().hold.Quest(); }
   static bool OwnGigHolds(float x, float y, float z, bool active, bool hostScene, float now) {
     return TheOwn().hold.Update({x, y, z}, active, hostScene, now);
+  }
+  // Guest: said to the host as it changes. Host: a guest's, its quest (0:
+  // none) and whether it goes on beside us. Whether to tell it now
+  // (own::GigNear: 0 nothing, 1 say it, 2 the approach is over).
+  static void SendOwnGig(std::uint32_t quest, bool goesOn) {
+    Story::Get().Send(proto::OwnGig{
+        .quest = quest, .goesOn = static_cast<std::uint8_t>(quest != 0 && goesOn ? 1 : 0)});
+  }
+  static std::uint32_t PartnerGig(std::uint32_t player) {
+    const auto &gigs = Story::Get().OwnGigs();
+    const auto it = gigs.find(player);
+    return it == gigs.end() ? 0 : it->second.quest;
+  }
+  static bool PartnerGigGoesOn(std::uint32_t player) {
+    const auto &gigs = Story::Get().OwnGigs();
+    const auto it = gigs.find(player);
+    return it != gigs.end() && it->second.goesOn != 0;
+  }
+  static std::int32_t OwnGigNear(bool said, float metres) {
+    return static_cast<std::int32_t>(own::GigNearOf(said, metres));
   }
   // Any thread (the reward and journal hooks): queued for the tick.
   static void OwnRewardSeen(Red::TweakDBID reward) {
@@ -3092,6 +3117,10 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemStory, "TandemStory", {
   RTTI_METHOD(OwnGigAt);
   RTTI_METHOD(OwnGigUnderWay);
   RTTI_METHOD(OwnGigHolds);
+  RTTI_METHOD(SendOwnGig);
+  RTTI_METHOD(PartnerGig);
+  RTTI_METHOD(PartnerGigGoesOn);
+  RTTI_METHOD(OwnGigNear);
   RTTI_METHOD(OwnRewardSeen);
   RTTI_METHOD(OwnJournalSeen);
   RTTI_METHOD(OwnJournalTake);

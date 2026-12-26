@@ -3,6 +3,7 @@
 
 #include "tandem/carryover.hpp"
 #include "tandem/owncontent.hpp"
+#include "tandem/regions.hpp"
 
 #include <algorithm>
 #include <doctest/doctest.h>
@@ -428,4 +429,16 @@ TEST_CASE("only a gig's objective done while apart is one under way") {
   CHECK_FALSE(own::GigMoved(3, 2, true));  // only offered: active
   CHECK_FALSE(own::GigMoved(3, 3, false)); // near the host: the host's
   CHECK_FALSE(own::GigMoved(0, 3, true));  // the story's
+}
+
+TEST_CASE("both players are told of a gig under way before their games link, once an approach") {
+  using own::GigNear;
+  CHECK(own::GigNearOf(false, 480.f) == GigNear::Nothing);
+  CHECK(own::GigNearOf(false, own::kGigNearIn) == GigNear::Say);
+  CHECK(own::kGigNearIn > regions::kLinkOut); // told first, and not while still linked
+  CHECK(own::GigNearOf(true, 29.f) == GigNear::Nothing);
+  CHECK(own::GigNearOf(true, 280.f) == GigNear::Nothing);
+  CHECK(own::GigNearOf(true, 301.f) == GigNear::Forget);
+  CHECK(own::GigNearOf(false, -1.f) == GigNear::Nothing); // not known
+  CHECK(own::GigNearOf(true, -1.f) == GigNear::Nothing);
 }

@@ -245,6 +245,12 @@ bool GigMoved(std::int32_t kind, std::int32_t objectiveState, bool apart) {
   return GigDone(kind, objectiveState, apart);
 }
 
+GigNear GigNearOf(bool said, float metres) {
+  if (!said && metres >= 0.f && metres <= kGigNearIn)
+    return GigNear::Say;
+  return said && metres > kGigNearOut ? GigNear::Forget : GigNear::Nothing;
+}
+
 void GigHold::Moved(std::uint32_t quest, const proto::Vec3 &at, double now) {
   if (quest == 0)
     return;

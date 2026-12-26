@@ -56,8 +56,7 @@ past`). The side notification has the game's own queue.
   not run in game): how the host's world works, on the warning line for 8 s,
   each once a session, at the moment it is true. `HostWorld-In` (or
   `-Carried`) 1 s after the arrival beside the host is over; `Story-OnYourOwn`
-  after 20 s in a row apart; `Story-OwnGigWaits` as the host's world leads
-  again with a gig of our own under way; `Dialogue-HostPicks` at the host's
+  after 20 s in a row apart; `Dialogue-HostPicks` at the host's
   first choice on our screen.
 - **Input hints** (`TandemText.Hint`): the game's hint bar
   (`UpdateInputHintEvent` to `GameplayInputHelper`) with an input action;
@@ -498,8 +497,11 @@ in either: `TandemText.Said`, above.
 | --- | --- | --- | --- |
 | `Story-NotRestored` | Co-op: your story could not be restored exactly. Load your last save | Coop : votre histoire n'a pas pu être restaurée à l'identique. Chargez votre dernière sauvegarde | Story.reds, Text.reds |
 | `Story-SceneStarted` | {1} started a scene | {1} a lancé une scène | Story.reds, Text.reds |
-| `Story-OnYourOwn` | Away from {1}, gigs and NCPD work are your own and count in your game. A gig under way goes on if {1} joins you | Loin de {1}, contrats et missions NCPD sont à vous et comptent dans votre partie. Un contrat en cours continue si {1} vous rejoint | GuestNotes.reds |
-| `Story-OwnGigWaits` | {1} is near: your own gig waits, and goes on once you are far apart again | {1} est tout près : votre propre contrat attend, et reprendra quand vous vous serez éloignés | GuestNotes.reds |
+| `Story-OnYourOwn` | Away from {1}, gigs and NCPD work are your own and count in your game. Near {1}, yours wait | Loin de {1}, contrats et missions NCPD sont à vous et comptent dans votre partie. Près de {1}, les vôtres attendent | GuestNotes.reds |
+| `Gig-OursWaits` | {1} is near: your gig, {2}, stops here and their game's is played. It goes on where you left it, 200 m apart | {1} est tout près : votre contrat, {2}, s'arrête ici et celui de sa partie se joue. Il reprendra où vous en étiez, à 200 m de distance | GigNotes.reds |
+| `Gig-OursGoesOn` | {1} is near and has done this gig, {2}: yours goes on, together | {1} est tout près et a déjà fait ce contrat, {2} : le vôtre continue, ensemble | GigNotes.reds |
+| `Gig-TheirsWaits` | {1} is in the middle of a gig, {2}. It stops while you are within 200 m: stay back to let them finish it | {1} est en plein contrat, {2}. Il s'arrête tant que vous êtes à moins de 200 m : gardez vos distances pour laisser {1} le finir | GigNotes.reds |
+| `Gig-TheirsGoesOn` | {1} is in the middle of a gig you have done, {2}: join in. The reward is theirs | {1} est en plein contrat, {2}, que vous avez déjà fait : joignez-vous à la partie. La récompense est pour {1} | GigNotes.reds |
 | `Reward-Helped` | You have done this quest before: XP and eddies for your help, no items | Vous avez déjà fait cette quête : XP et eddies pour votre aide, pas d'objets | Story.reds |
 | `Reward-PaidInCoop` | This reward was already yours in co-op: it is not paid twice | Vous avez déjà eu cette récompense en coop : elle n'est pas versée deux fois | Story.reds |
 | `Story-Busy` | {1} is busy | {1} n'est pas disponible | Story.reds |

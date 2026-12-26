@@ -100,6 +100,8 @@ TANDEM_SAID_BY(Guest, Hello)
 TANDEM_SAID_BY(Guest, Ping)
 TANDEM_SAID_BY(Guest, PhoneAction)
 TANDEM_SAID_BY(Guest, PhoneReply)
+// A gig of a guest's own under way, for the host's player (regions.md).
+TANDEM_SAID_BY(Guest, OwnGig)
 TANDEM_SAID_BY(Guest, ResyncRequest)
 TANDEM_SAID_BY(Guest, DeviceUse)
 TANDEM_SAID_BY(Guest, PlayerLevel)
@@ -421,11 +423,12 @@ p::PlayerId *SenderOf(p::Message &message) {
                            std::is_same_v<M, p::QuestInteract> || std::is_same_v<M, p::Fracture> ||
                            std::is_same_v<M, p::DeviceFire> || std::is_same_v<M, p::ThrowPath> ||
                            std::is_same_v<M, p::TurretHands> || std::is_same_v<M, p::Race> ||
-                           std::is_same_v<M, p::StoryGates> || std::is_same_v<M, p::WeakSpotHit> ||
-                           std::is_same_v<M, p::HackTraced> || std::is_same_v<M, p::HackDone> ||
-                           std::is_same_v<M, p::DeviceHack> || std::is_same_v<M, p::ListenScene> ||
-                           std::is_same_v<M, p::ListenLine> || std::is_same_v<M, p::ListenPose> ||
-                           std::is_same_v<M, p::ListenRig> || std::is_same_v<M, p::ListenTracks>)
+                           std::is_same_v<M, p::StoryGates> || std::is_same_v<M, p::OwnGig> ||
+                           std::is_same_v<M, p::WeakSpotHit> || std::is_same_v<M, p::HackTraced> ||
+                           std::is_same_v<M, p::HackDone> || std::is_same_v<M, p::DeviceHack> ||
+                           std::is_same_v<M, p::ListenScene> || std::is_same_v<M, p::ListenLine> ||
+                           std::is_same_v<M, p::ListenPose> || std::is_same_v<M, p::ListenRig> ||
+                           std::is_same_v<M, p::ListenTracks>)
           return &m.player;
         else
           return nullptr;
@@ -572,6 +575,9 @@ std::string Describe(const p::Message &message,
           return std::format("Regions rev {}{}", m.revision, pairs);
         } else if constexpr (std::is_same_v<M, p::RegionHold>)
           return std::format("RegionHold player {} {}", m.player, m.held ? "held" : "free");
+        else if constexpr (std::is_same_v<M, p::OwnGig>)
+          return std::format("OwnGig player {} quest {} {}", m.player, m.quest,
+                             m.goesOn ? "goes on" : "waits");
         else if constexpr (std::is_same_v<M, p::ResyncRequest>)
           return std::format("ResyncRequest domains {:#x}", m.domains);
         else if constexpr (std::is_same_v<M, p::OwnedDigest>)
@@ -1449,6 +1455,8 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
           inRange = m.tier <= 5;
         } else if constexpr (std::is_same_v<M, p::StoryGates>) {
           inRange = (m.flags & ~p::kGateFlags) == 0;
+        } else if constexpr (std::is_same_v<M, p::OwnGig>) {
+          inRange = p::Fits(m);
         } else if constexpr (std::is_same_v<M, p::WorldPrefabs>) {
           inRange = m.prefabs.size() <= p::kMaxWorldPrefabs;
         } else if constexpr (std::is_same_v<M, p::OpenWorldDone>) {

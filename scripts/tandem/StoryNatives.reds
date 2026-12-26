@@ -278,6 +278,13 @@ public native class TandemStory extends IScriptable {
   public static native func OwnGigAt(questHash: Uint32, x: Float, y: Float, z: Float, now: Float) -> Void;
   public static native func OwnGigUnderWay() -> Uint32;
   public static native func OwnGigHolds(x: Float, y: Float, z: Float, active: Bool, hostScene: Bool, now: Float) -> Bool;
+  // That gig said to the host (0: none; `goesOn`: beside the host too); a
+  // guest's, as it said; whether to tell it now (0 nothing, 1 say it, 2 the
+  // two are apart again).
+  public static native func SendOwnGig(questHash: Uint32, goesOn: Bool) -> Void;
+  public static native func PartnerGig(player: Uint32) -> Uint32;
+  public static native func PartnerGigGoesOn(player: Uint32) -> Bool;
+  public static native func OwnGigNear(said: Bool, metres: Float) -> Int32;
   public static native func OwnRewardSeen(reward: TweakDBID) -> Void;
   public static native func OwnJournalSeen(hash: Uint32) -> Void;
   public static native func OwnJournalTake() -> array<Uint32>;

@@ -2805,6 +2805,21 @@ TEST_CASE("a guest nothing comes from: a session message, reliable, appended") {
   CHECK_FALSE(Decode(Encode(PlayerSilent{.player = 2, .silent = 2})).has_value());
 }
 
+TEST_CASE("a guest's own gig under way: a story message, reliable, appended") {
+  const OwnGig gig{.player = 2, .quest = 0xDEADBEEF, .goesOn = 1};
+  RoundTrips(gig);
+  RoundTrips(OwnGig{.player = 2});
+  CHECK(Message(gig).index() == Message(PlayerSilent{}).index() + 1); // appended
+  CHECK(std::string_view(NameOf(gig)) == "OwnGig");
+  CHECK(ChannelOf(gig) == Channel::Event);
+  CHECK(IsStory(gig));
+  CHECK_FALSE(IsCombat(gig));
+  CHECK_FALSE(tandem::consistency::IsOneShot(gig)); // a state
+  CHECK_FALSE(Decode(Encode(OwnGig{.player = kMaxPlayerId + 1, .quest = 1})).has_value());
+  CHECK_FALSE(Decode(Encode(OwnGig{.player = 2, .quest = 1, .goesOn = 2})).has_value());
+  CHECK_FALSE(Decode(Encode(OwnGig{.player = 2, .goesOn = 1})).has_value()); // none, going on
+}
+
 TEST_CASE("a ledger death's body at rest: a combat message, reliable, kept, appended") {
   const DeathPose pose{.entity = 0xABCDEF0123456789ULL,
                        .position = {10.f, -4.f, 7.5f},

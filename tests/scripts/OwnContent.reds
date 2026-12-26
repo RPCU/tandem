@@ -116,6 +116,15 @@ public class VmOwn {
 // The story system as our own content reads it: its ledger persisted.
 public class VmOwnStory extends TandemStorySystem {
   public let vmPersisted: Int32;
+  public let vmHostDid: Bool;
+
+  public func HostDid(quest: Uint32) -> Bool {
+    return this.vmHostDid;
+  }
+
+  public func DistanceToHost() -> Float {
+    return -1.0;
+  }
 
   public func PersistLedger() -> Void {
     this.vmPersisted += 1;
@@ -147,9 +156,18 @@ public class TandemVmTestOwnContent {
     VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
     TandemVmSetStr("region held", "");
     let own = new TandemOwnContent();
-    own.Start(GetGameInstance(), new VmOwnStory());
+    let story = new VmOwnStory();
+    own.Start(GetGameInstance(), story);
     own.StoryTick(1.0, false, true, true);
     TandemVmEqualStr(TandemVmGetStr("region held"), "", "no gig: nothing said");
+    // One the host has too, not done: it waits (the host's own copy would
+    // start over ours, seen in game 2026-12-26).
+    TandemVmSetInt("own gig", 7);
+    TandemVmSetInt("own gig holds", 1);
+    story.vmHostDid = false;
+    own.StoryTick(1.5, false, true, true);
+    TandemVmEqualStr(TandemVmGetStr("region held"), "", "not done by the host: never held");
+    story.vmHostDid = true;
     TandemVmSetInt("own gig", 7);
     TandemVmSetInt("own gig holds", 1);
     own.StoryTick(2.0, false, true, true);

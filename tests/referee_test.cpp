@@ -3928,6 +3928,16 @@ TEST_CASE("referee: a silent guest is the host's word, of another guest of the r
   CHECK(Rules(host) == std::vector<std::string>{"authority.host-only"});
 }
 
+TEST_CASE("referee: a guest's own gig is its word to the host alone") {
+  auto host = Host();
+  host.Received(2, proto::OwnGig{.player = 2, .quest = 7}, kSecond);
+  host.Received(2, proto::OwnGig{.player = 2}, 2 * kSecond);
+  CHECK(Rules(host).empty());
+  auto guest = Guest();
+  guest.Received(1, proto::OwnGig{.player = 3, .quest = 7}, kSecond);
+  CHECK(Rules(guest) == std::vector<std::string>{"authority.guest-only"});
+}
+
 TEST_CASE("referee: a player away keeps its place, its words over until it is back") {
   const auto camera = static_cast<std::uint32_t>(proto::RemoteSort::Camera);
   auto guest = Guest();
