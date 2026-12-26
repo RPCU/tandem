@@ -20,14 +20,14 @@ public class TandemGigNotes {
   }
 
   // A guest, each tick: its own gig under way (0: none).
-  public func Ours(quest: Uint32, goesOn: Bool) -> Void {
-    if !this.m_sent || quest != this.m_sentQuest || NotEquals(goesOn, this.m_sentGoesOn) {
+  public func Ours(questHash: Uint32, goesOn: Bool) -> Void {
+    if !this.m_sent || questHash != this.m_sentQuest || NotEquals(goesOn, this.m_sentGoesOn) {
       this.m_sent = true;
-      this.m_sentQuest = quest;
+      this.m_sentQuest = questHash;
       this.m_sentGoesOn = goesOn;
-      TandemStory.SendOwnGig(quest, goesOn);
+      TandemStory.SendOwnGig(questHash, goesOn);
     }
-    this.Near(this.m_story.HostPlayer(), quest, this.m_story.DistanceToHost(), goesOn ? "Gig-OursGoesOn" : "Gig-OursWaits");
+    this.Near(this.m_story.HostPlayer(), questHash, this.m_story.DistanceToHost(), goesOn ? "Gig-OursGoesOn" : "Gig-OursWaits");
   }
 
   // The host, twice a second: each guest's.
@@ -42,19 +42,19 @@ public class TandemGigNotes {
     }
   }
 
-  private func Near(partner: Uint32, quest: Uint32, metres: Float, key: String) -> Void {
+  private func Near(partner: Uint32, questHash: Uint32, metres: Float, key: String) -> Void {
     let said = ArrayContains(this.m_told, partner);
-    let step = quest == 0u ? (said ? 2 : 0) : TandemStory.OwnGigNear(said, metres);
+    let step = questHash == 0u ? (said ? 2 : 0) : TandemStory.OwnGigNear(said, metres);
     if step == 1 {
       ArrayPush(this.m_told, partner);
-      this.Say(key, partner, quest);
+      this.Say(key, partner, questHash);
     } else if step == 2 {
       ArrayRemove(this.m_told, partner);
     }
   }
 
-  private func Say(key: String, partner: Uint32, quest: Uint32) -> Void {
-    TandemText.NoticeAs(this.m_story.GetGameInstance(), SimpleMessageType.Neutral, 10.0, key, this.m_story.NameOf(partner), this.m_story.QuestTitle(quest));
+  private func Say(key: String, partner: Uint32, questHash: Uint32) -> Void {
+    TandemText.NoticeAs(this.m_story.GetGameInstance(), SimpleMessageType.Neutral, 10.0, key, this.m_story.NameOf(partner), this.m_story.QuestTitle(questHash));
   }
 
   // The session is over.

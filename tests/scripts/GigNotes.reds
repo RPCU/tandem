@@ -40,8 +40,8 @@ public class VmGigStory extends TandemStorySystem {
 }
 
 @replaceMethod(TandemGigNotes)
-private func Say(key: String, partner: Uint32, quest: Uint32) -> Void {
-  TandemVmSetStr("gig said", TandemVmGetStr("gig said") + s"\(key) \(partner) \(quest); ");
+private func Say(key: String, partner: Uint32, questHash: Uint32) -> Void {
+  TandemVmSetStr("gig said", TandemVmGetStr("gig said") + s"\(key) \(partner) \(questHash); ");
 }
 
 public class TandemVmTestGigNotes {

@@ -118,7 +118,7 @@ public class VmOwnStory extends TandemStorySystem {
   public let vmPersisted: Int32;
   public let vmHostDid: Bool;
 
-  public func HostDid(quest: Uint32) -> Bool {
+  public func HostDid(questHash: Uint32) -> Bool {
     return this.vmHostDid;
   }
 

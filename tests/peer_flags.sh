@@ -53,6 +53,7 @@ declare -A value=(
   ["--device"]="1a2b3c4d5e6f7788:DoorControllerPS:open,unlocked@8" ["--device-answer"]=closed ["--device-after"]=2 ["--device-hack"]="1a2b3c4d5e6f7788:TVControllerPS:distract:12@8"
   ["--breach"]="a0b1c2d3e4f50617:AccessPointControllerPS@4" ["--programs"]="NetworkCameraShutdown,0x1234" ["--breach-failed"]=--check
   ["--interact"]="5eed00000000aa01:QuestCustomAction:0x1234@3" ["--interact-answer"]=host-only
+  ["--own-gig"]="4242+@3"
   ["--region-far"]=1000 ["--region-npcs"]=3 ["--region-record"]=Character.x ["--region-walk-at"]=10
   ["--region-leave-at"]=20 ["--region-leave-linked"]=3 ["--region-speed"]=25 ["--region-cars"]=2
   ["--region-driver"]=--check ["--region-chase"]=--check ["--region-lamps"]=--check

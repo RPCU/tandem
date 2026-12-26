@@ -2689,16 +2689,16 @@ public class TandemStorySystem extends ScriptableSystem {
 
   // The host has done this quest, as its journal says (its snapshot and every
   // change since): its game starts nothing of it again.
-  public func HostDid(quest: Uint32) -> Bool {
-    let i = ArrayFindFirst(this.m_snapshotHashes, quest);
+  public func HostDid(questHash: Uint32) -> Bool {
+    let i = ArrayFindFirst(this.m_snapshotHashes, questHash);
     return i >= 0 && this.m_snapshotStates[i] == 3;
   }
 
   // A quest's title in our own journal ("A quest": not in it).
-  public func QuestTitle(quest: Uint32) -> String {
+  public func QuestTitle(questHash: Uint32) -> String {
     let entry: wref<JournalQuest> = null;
     if IsDefined(this.m_journal) {
-      entry = this.m_journal.GetEntry(quest) as JournalQuest;
+      entry = this.m_journal.GetEntry(questHash) as JournalQuest;
     }
     let title = IsDefined(entry) ? GetLocalizedText(entry.GetTitle(this.m_journal)) : "";
     return StrLen(title) > 0 ? title : TandemText.Get("Done-Unknown");

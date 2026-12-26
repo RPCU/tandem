@@ -172,8 +172,8 @@ public class TandemOwnContent {
     }
   }
 
-  private func GoesOn(quest: Uint32) -> Bool {
-    return this.m_gigTest ? this.m_gigTestDone : this.m_story.HostDid(quest);
+  private func GoesOn(questHash: Uint32) -> Bool {
+    return this.m_gigTest ? this.m_gigTestDone : this.m_story.HostDid(questHash);
   }
 
   private func Hold(on: Bool) -> Void {
