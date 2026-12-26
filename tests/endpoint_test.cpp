@@ -887,7 +887,8 @@ TEST_CASE("a guest's numbers that are none reach neither the host's game nor ano
       if (const auto *state = std::get_if<events::RemoteState>(&event);
           state && state->state.position.x != 0.f)
         states.push_back(state->state);
-      hits += std::holds_alternative<events::NpcHitBy>(event);
+      hits += std::holds_alternative<events::NpcHitBy>(event) ||
+              std::holds_alternative<events::NoiseBy>(event);
     }
   };
   const auto deadline = std::chrono::steady_clock::now() + test::Patience(3s);
@@ -901,6 +902,7 @@ TEST_CASE("a guest's numbers that are none reach neither the host's game nor ano
       sent = true;
       const auto now = host->HostNowUs();
       raw->Send(event.peer, proto::NpcHit{.npc = proto::NpcId{7}, .damage = nan});
+      raw->Send(event.peer, proto::Noise{.stim = 250, .radius = 5.f}); // a kind no game has
       raw->Send(event.peer,
                 proto::PlayerState{.seq = 1, .timeUs = now, .position = {nan, 1.f, 1.f}});
       raw->Send(event.peer,
@@ -915,7 +917,7 @@ TEST_CASE("a guest's numbers that are none reach neither the host's game nor ano
   REQUIRE(atOther.size() == 1);
   CHECK(atOther[0].position == proto::Vec3{5.f, 6.f, 7.f});
   CHECK(hits == 0);
-  CHECK(host->Counters().notFinite == 2);
+  CHECK(host->Counters().notFinite == 3);
   CHECK(host->Players().size() == 3); // it stays: a game's own fault is no reason to end it
 }
 

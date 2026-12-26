@@ -2960,3 +2960,42 @@ TEST_CASE("a message whose numbers are none is dropped, a list keeps its good en
   CHECK(kept(Elsewhere{.place = Place::Johnny, .anchor = {nan, 0.f, 0.f}}));
   CHECK(kept(TimeEffect{.abilities = 1, .scale = nan}));
 }
+
+TEST_CASE("a message of a kind no game has is dropped, a list keeps its good entries") {
+  const auto kept = [](Message message) { return KeepKnown(message); };
+  CHECK(kept(PlayerHit{.player = 1, .attackType = kLastAttackType}));
+  CHECK_FALSE(kept(PlayerHit{.player = 1, .attackType = kLastAttackType + 1}));
+  CHECK_FALSE(kept(AreaHit{.player = 1, .attackType = 200}));
+  CHECK_FALSE(kept(Crime{.kind = CrimeKind::Kill, .attackType = 99}));
+  // (By default: no zone, no shape, no part.)
+  CHECK(kept(NpcStrike{.npc = 1}));
+  CHECK_FALSE(kept(NpcStrike{.npc = 1, .zone = kLastZone + 1}));
+  CHECK_FALSE(kept(NpcStrike{.npc = 1, .part = 6}));
+  CHECK_FALSE(kept(NpcStrike{.npc = 1, .shape = -2}));
+  CHECK(kept(HitTaken{.player = 1}));
+  CHECK_FALSE(kept(HitTaken{.player = 1, .shape = 4}));
+  CHECK_FALSE(kept(Noise{.stim = kLastStim + 1}));
+  CHECK_FALSE(kept(Subtitle{.type = 13}));
+  CHECK_FALSE(kept(PhoneCall{.phase = 4}));
+  CHECK_FALSE(kept(PhoneCall{.visuals = 2}));
+  // The game's own effects, and ours from 200 on; none between.
+  CHECK(kept(Shot{.effect = 16}));
+  CHECK(kept(Shot{.effect = 201}));
+  CHECK_FALSE(kept(Shot{.effect = 20}));
+  CHECK_FALSE(kept(NpcShot{.npc = 1, .effect = 199}));
+  CHECK(kept(Hello{.name = "V"}));
+
+  Message anims =
+      NpcAnims{.npcs = {{.npc = 1, .highLevel = 11}, {.npc = 2}, {.npc = 3, .stance = 9}}};
+  CHECK(KeepKnown(anims));
+  REQUIRE(std::get<NpcAnims>(anims).npcs.size() == 1);
+  CHECK(std::get<NpcAnims>(anims).npcs[0].npc == 2);
+  Message journal = Journal{.entries = {{.hash = 1, .state = 5}, {.hash = 2, .state = 4}}};
+  CHECK(KeepKnown(journal));
+  REQUIRE(std::get<Journal>(journal).entries.size() == 1);
+  CHECK(std::get<Journal>(journal).entries[0].hash == 2);
+  // Its NPC still changes hands.
+  Message given = NpcHandoverState{.npc = 7, .highLevel = 90};
+  CHECK(KeepKnown(given));
+  CHECK(std::get<NpcHandoverState>(given).highLevel == 5);
+}

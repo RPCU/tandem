@@ -439,7 +439,7 @@ std::vector<SessionEvent> Endpoint::UpdateNow(std::chrono::milliseconds wait) {
   for (auto &event : polled) {
     if (m_tracer)
       m_tracer->Net(event);
-    if (event.message && !proto::KeepFinite(*event.message)) {
+    if (event.message && !(proto::KeepFinite(*event.message) && proto::KeepKnown(*event.message))) {
       ++m_notFinite;
       continue;
     }
