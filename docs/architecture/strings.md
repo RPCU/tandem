@@ -748,6 +748,7 @@ in either: `TandemText.Said`, above.
 | `Travel-Hunted` | The police are after you: lose them, then join {1} from your phone | La police vous recherche : semez-la, puis rejoignez {1} depuis votre téléphone | Text.reds, Travel.reds |
 | `Travel-WaitVehicle` | In {1}'s session: get out of the vehicle to go to them | Dans la session de {1} : descendez du véhicule pour aller à ses côtés | Text.reds, Travel.reds |
 | `Travel-WaitScene` | In {1}'s session: you go to them once this scene lets you go | Dans la session de {1} : vous irez à ses côtés dès la fin de cette scène | Text.reds, Travel.reds |
+| `Travel-WaitedOut` | You're no longer joining {1}: two minutes went by. Join them from your phone | Vous n'allez plus rejoindre {1} : deux minutes ont passé. Rejoignez {1} depuis votre téléphone | Travel.reds |
 
 ### The settings page
 
