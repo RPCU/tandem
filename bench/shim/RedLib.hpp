@@ -87,9 +87,13 @@ struct ResourceDepot {
   static ResourceDepot *Get() { return nullptr; }
   bool ResourceExists(ResourcePath) const { return true; }
 };
+struct CClass;
+struct TweakRecord {
+  CClass *GetType() const { return nullptr; }
+};
 struct TweakDB {
   static TweakDB *Get() { return nullptr; }
-  void *GetRecord(TweakDBID) const { return nullptr; }
+  TweakRecord *GetRecord(TweakDBID) const { return nullptr; }
 };
 
 struct CRUID {
