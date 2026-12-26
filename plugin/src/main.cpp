@@ -12,6 +12,7 @@
 #include "engine/hooks.hpp"
 #include "engine/lipsync.hpp"
 #include "engine/nodeprops.hpp"
+#include "engine/ownlook.hpp"
 #include "engine/pose.hpp"
 #include "engine/posestream.hpp"
 #include "engine/quests.hpp"

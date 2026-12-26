@@ -15,6 +15,7 @@
 #include "engine/boundary.hpp"
 #include "engine/hooks.hpp"
 #include "engine/look.hpp"
+#include "engine/ownlook.hpp"
 #include "engine/physics.hpp"
 #include "engine/pose.hpp"
 #include "engine/posescan.hpp"
