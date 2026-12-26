@@ -152,7 +152,7 @@ bool OnRunningUpdate(RED4ext::CGameApplication *) {
       tandem::plugin::ResolveExceptions();
   }
   // Once, at the first frame: the installed scripts' natives against ours
-  // (a stale r6/scripts/tandem beside a new DLL: scripts_check.hpp).
+  // (stale scripts beside a new DLL: scripts_check.hpp).
   static bool s_nativesChecked = false;
   if (!s_nativesChecked) {
     s_nativesChecked = true;
@@ -179,6 +179,54 @@ bool OnRunningUpdate(RED4ext::CGameApplication *) {
   static ScriptFrame pause{"TandemPause", "pause"};
   pause.Call(game);
   return false; // ignored for the running state
+}
+
+// An older release's scripts, away from ours (compat::SetOldScriptsAside).
+bool OldScriptsStuck(const std::filesystem::path &folder) {
+  using namespace tandem::plugin;
+  using tandem::compat::OldScripts;
+  const auto old = tandem::compat::SetOldScriptsAside(GameDirectoryOf(folder));
+  if (old == OldScripts::SetAside)
+    log::Info("scripts: an older release's, in r6/scripts/tandem, moved to {}",
+              log::Shown(folder / "old-scripts"));
+  return old == OldScripts::Stuck;
+}
+
+// Our scripts, told to RED4ext by us and by nobody else: with no DLL (an
+// antivirus took it, RED4ext is off) redscript never sees them, and the game
+// starts without tandem instead of ending on natives nobody registered
+// (tandem/compat.hpp, ScriptsFolder). Compiled later in the game's start.
+// Without the mods they are written on they stay out, and every other mod's
+// scripts run; no menu of ours is there to say it, so a window does.
+void AddScripts(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle,
+                const tandem::plugin::Runtime::Installation &found, bool oldStuck) {
+  using namespace tandem::plugin;
+  const auto scripts = tandem::compat::ScriptsFolder(found.game);
+  if (oldStuck) {
+    log::Error("scripts: an older release's in r6/scripts/tandem could not be moved away: ours are "
+               "not added, delete that folder");
+    return;
+  }
+  if (scripts.parent_path() == found.game / "r6" / "scripts")
+    return; // redscript finds them there by itself
+  if (!tandem::compat::ScriptsCanCompile(found.facts)) {
+    log::Error("scripts: not added, a mod they need is missing or too old: the game runs without "
+               "tandem");
+    std::string text;
+    for (const auto &problem : found.startup.problems)
+      text += problem + "\n\n";
+    text += "The game starts without co-op. Extract the whole tandem zip into the game's folder "
+            "again.\n\nLe jeu d\u00e9marre sans la coop. Extrayez de nouveau tout le zip de tandem "
+            "dans le dossier du jeu.";
+    std::wstring wide(text.size(), L'\0');
+    wide.resize(static_cast<std::size_t>(
+        MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide.data(),
+                            static_cast<int>(wide.size()))));
+    MessageBoxW(nullptr, wide.c_str(), L"tandem", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
+    return;
+  }
+  if (!sdk->scripts->Add(handle, scripts.c_str()))
+    log::Error("scripts: RED4ext did not take {}", log::Shown(scripts));
 }
 
 // What is installed around us, judged and logged once (tandem/compat.hpp):
@@ -296,7 +344,9 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle handle,
         log::Warn("{}: bad port {}", tandem::instance::kPortVariable, narrow);
       }
     }
+    const bool oldStuck = OldScriptsStuck(PluginDirectory(handle));
     CheckInstallation(runtime, PluginDirectory(handle));
+    AddScripts(sdk, handle, runtime.installation, oldStuck);
     runtime.ResetChoice();
     // A command left from an earlier run is not for this one.
     std::error_code ignored;
