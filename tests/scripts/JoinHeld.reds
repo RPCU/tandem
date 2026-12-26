@@ -41,6 +41,27 @@ public func VmOffered(now: Float) -> Void {
   this.m_offer = offer;
 }
 
+// An offer of player 5's, heard at `now`; the ticks after it.
+@addMethod(TandemTravel)
+public func VmHear(now: Float) -> Void {
+  this.m_game = GetGameInstance();
+  this.m_now = now;
+  this.m_you = 2u;
+  let e: TandemRegroup;
+  e.kind = 1;
+  e.player = 5u;
+  e.offer = 7u;
+  e.x = 900.0;
+  this.Offered(e);
+}
+
+@addMethod(TandemTravel)
+public func VmFree(now: Float) -> Bool {
+  this.m_now = now;
+  this.ShowOnceFree();
+  return this.Showing();
+}
+
 @addMethod(TandemTravel)
 public func VmArrivalWait(wait: String, since: Float, now: Float) -> Void {
   this.m_game = GetGameInstance();
@@ -114,6 +135,36 @@ public class TandemVmTestJoinHeld {
     travel.ArriveBeside(5u);
     travel.VmArrivalWait("in a scene", 50.0, 54.0);
     TandemVmEqualStr(TandemVmGetStr("notice"), "Travel-WaitScene: In Rook's session: you go to them once this scene lets you go", "the next join says its own");
+  }
+
+  private static func Screen(up: Bool) -> Void {
+    GameInstance.GetBlackboardSystem(GetGameInstance()).Get(GetAllBlackboardDefs().UI_System).SetBool(GetAllBlackboardDefs().UI_System.IsInMenu, up);
+  }
+
+  // Under a shop's screen it ran out unseen: shown once the screen is gone.
+  public static func TestAnOfferWaitsForOurScreen() -> Void {
+    let travel = TandemVmTestJoinHeld.Scene();
+    VmSession.At(5u, new Vector4(900.0, 0.0, 0.0, 1.0));
+    TandemVmTestJoinHeld.Screen(true);
+    travel.VmHear(100.0);
+    TandemVmAssert(!travel.Showing(), "not under it");
+    TandemVmAssert(!travel.VmFree(130.0), "still up");
+    TandemVmTestJoinHeld.Screen(false);
+    TandemVmAssert(travel.VmFree(140.0), "closed: asked now");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Travel-FastTravelled: "), TandemVmGetStr("notice"));
+
+    // Two minutes on, or together by then: past.
+    travel = TandemVmTestJoinHeld.Scene();
+    VmSession.At(5u, new Vector4(900.0, 0.0, 0.0, 1.0));
+    TandemVmTestJoinHeld.Screen(true);
+    travel.VmHear(100.0);
+    TandemVmTestJoinHeld.Screen(false);
+    TandemVmAssert(!travel.VmFree(221.0), "past");
+    TandemVmTestJoinHeld.Screen(true);
+    travel.VmHear(300.0);
+    TandemVmTestJoinHeld.Screen(false);
+    VmSession.At(5u, new Vector4(20.0, 0.0, 0.0, 1.0));
+    TandemVmAssert(!travel.VmFree(310.0), "beside us already");
   }
 
   public static func TestNoAnswerIsSaid() -> Void {
