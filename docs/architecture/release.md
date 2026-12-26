@@ -442,6 +442,9 @@ both the contents and what is kept out).
   (`TandemNative.WriteReport`, both menus), `tools/game.sh cmd coop report`,
   and `tandem-report.exe` next to the DLL for a game that does not start
   (`plugin/report/main.cpp`: no engine code, the same `report::Write`).
+- Where players send it: the issue forms of `.github/ISSUE_TEMPLATE/` (a
+  problem in a session, one before it, an idea). GitHub reads them from
+  `main` only.
 - It writes `red4ext/plugins/tandem/reports/tandem-report-<UTC>.zip`
   (stored, no compression library) and sends nothing.
 - **Cleaning** (`report::Redact`): the game's folder → `<game>`; the folder
