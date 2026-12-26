@@ -20,6 +20,15 @@ TEST_CASE("session rules: the refusals no retry changes") {
   CHECK_FALSE(JoinRefused(""));
 }
 
+TEST_CASE("session rules: a join by code given up says why its last try failed") {
+  for (const auto *why : {"the relay did not answer", "could not reach the host",
+                          "too many join attempts: try again in a minute"}) {
+    CHECK(GivenUpByCode(why) == why);
+    CHECK_FALSE(JoinRefused(why)); // tried again until then
+  }
+  CHECK(GivenUpByCode("") == "the join code led to no session");
+}
+
 TEST_CASE("session rules: the join's watch") {
   // The host: its failure said once.
   CHECK(WatchJoin(kHost, kFailed, false, false, "port in use", "", 0.f) == kHostFailed);

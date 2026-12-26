@@ -25,7 +25,7 @@ between a session's host and guests; it never parses game traffic.
   registers with the secret, and keeps it to join again after the code
   expired (a host that crashed and came back has a new secret: the code it
   shows then is needed). The plugin tries a code that led to no session 3
-  times, then stops; once in the session it joins again by the secret
+  times, then stops with why the last try failed; once in the session it joins again by the secret
   alone, so a stale code never spends lookups.
 - **Codes cannot be guessed cheaply**: 2^30 codes, at most one live per
   session (≤ `max-sessions`, 256). Lookups are limited per source (an IPv4
