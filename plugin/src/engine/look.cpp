@@ -15,6 +15,7 @@
 #include <RedLib.hpp>
 
 #include <array>
+#include <atomic>
 #include <cstring>
 #include <format>
 #include <functional>
@@ -118,6 +119,9 @@ void CollectKeys(const void *state, bool male, std::string_view arms,
 struct PendingChange {
   RED4ext::DynArray<AppearanceKey> keys;
   RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationState> state;
+  // What it takes off, and set once it is done (on the engine's thread).
+  RED4ext::DynArray<AppearanceKey> old;
+  std::atomic<bool> done{false};
 };
 } // namespace
 
@@ -180,15 +184,16 @@ std::int32_t Schedule(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
     return -1;
   }
   RED4ext::WeakHandle<RED4ext::ent::Entity> target = entity;
-  Span<AppearanceKey> none{nullptr, nullptr};
+  Span<AppearanceKey> old{pending->old.Data(), pending->old.Data() + pending->old.Size()};
   Span<AppearanceKey> wanted{pending->keys.Data(), pending->keys.Data() + pending->keys.Size()};
   const auto count = static_cast<std::int32_t>(pending->keys.Size());
   const auto id = entity->entityID.hash;
   // The change is asynchronous: the keys live until it says it is done.
   const std::function<void()> done = [pending, id] {
+    pending->done = true;
     log::Info("look: entity {:x} dressed ({} keys)", id, pending->keys.Size());
   };
-  g_schedule(changer, target, &none, &wanted, done, 0);
+  g_schedule(changer, target, &old, &wanted, done, 0);
   log::Info("look: {} keys scheduled on entity {:x}", count, id);
   return count;
 }
@@ -201,6 +206,12 @@ std::int32_t Schedule(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
 // by a flag). A second, different look on the same entity would be worn over
 // the first (puppets::RelookStep).
 std::map<std::uint64_t, std::uint64_t> g_applied;
+// The drawn arms on each entity (ScheduleArms, game thread).
+struct WornArms {
+  std::vector<proto::AppearanceKey> keys;
+  std::shared_ptr<PendingChange> change;
+};
+std::map<std::uint64_t, WornArms> g_arms;
 // The shape each entity's morph target manager was asked for (game thread).
 std::map<std::uint64_t, std::vector<proto::ShapePart>> g_shaped;
 
@@ -373,7 +384,38 @@ std::int32_t ScheduleLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
   return Wear(entity, HashOf(keys), std::move(pending));
 }
 
+std::int32_t ScheduleArms(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
+                          const std::vector<proto::AppearanceKey> &keys) {
+  if (!entity)
+    return -1;
+  const auto id = entity->entityID.hash;
+  const auto worn = g_arms.find(id);
+  if (worn == g_arms.end() ? keys.empty() : worn->second.keys == keys)
+    return 0;
+  auto pending = std::make_shared<PendingChange>();
+  const auto fill = [](const std::vector<proto::AppearanceKey> &from,
+                       RED4ext::DynArray<AppearanceKey> &to) {
+    for (const auto &key : from) {
+      AppearanceKey k{};
+      k.resource.hash = key.resource;
+      k.definition = RED4ext::CName(key.definition);
+      to.EmplaceBack(k);
+    }
+  };
+  if (worn != g_arms.end()) {
+    if (!worn->second.change->done)
+      return kArmsBusy;
+    fill(worn->second.keys, pending->old);
+  }
+  fill(keys, pending->keys);
+  const auto scheduled = Schedule(entity, pending);
+  if (scheduled >= 0)
+    g_arms[id] = {keys, std::move(pending)};
+  return scheduled;
+}
+
 void ForgetLook(std::uint64_t entity) {
+  g_arms.erase(entity);
   g_applied.erase(entity);
   g_shaped.erase(entity);
 }

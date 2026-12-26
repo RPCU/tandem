@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace tandem::puppets {
 Look LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt, float now) {
@@ -66,6 +67,73 @@ Arms ArmsStep(bool hide, bool hidden, float armsCheckAt, float now) {
   if (!hide)
     return hidden ? Arms::Show : Arms::Keep;
   return !hidden || now >= armsCheckAt ? Arms::Hide : Arms::Keep;
+}
+
+namespace {
+// The game's hash of a name, and of a resource path in its lower case.
+constexpr std::uint64_t Fnv(std::string_view text, std::uint64_t hash = 0xCBF29CE484222325) {
+  for (const unsigned char c : text)
+    hash = (hash ^ c) * 0x100000001B3;
+  return hash;
+}
+constexpr std::string_view kBodies = "base\\characters\\common\\player_base_bodies\\appearances\\";
+constexpr std::uint64_t Body(std::string_view app) { return Fnv(app, Fnv(kBodies)); }
+// The skins of the creator; an app names an appearance for each, by body.
+constexpr std::string_view kSkins[] = {
+    "01_ca_pale",   "01_ca_pale_00_warm_ivory", "02_ca_limestone",      "02_ca_limestone_00_beige",
+    "03_ca_senna",  "03_ca_senna_00_amber",     "03_ca_senna_01_honey", "03_ca_senna_02_band",
+    "04_ca_almond", "04_ca_almond_00_umber",    "05_bl_espresso",       "06_bl_dark",
+};
+// The skin of a look: its torso's appearance (always there), else its arms'.
+std::string_view SkinOf(const std::vector<proto::AppearanceKey> &look, bool male) {
+  struct Part {
+    std::string_view app, woman, man;
+  };
+  for (const Part &part : {Part{"t0_000_base__full.app", "t0_000_pwa_base__", "t0_000_pma_base__"},
+                           Part{"a0_000_base__full.app", "a0_000_pwa_base__", "a0_000_pma_base__"}})
+    for (const auto &key : look)
+      if (key.resource == Body(part.app))
+        for (const auto skin : kSkins)
+          if (key.definition == Fnv(skin, Fnv(male ? part.man : part.woman)))
+            return skin;
+  return {};
+}
+} // namespace
+
+std::vector<proto::AppearanceKey> DrawnArmsKeys(const std::vector<proto::AppearanceKey> &look,
+                                                bool male, DrawnArms arms) {
+  // The creator's groups unholstered_mantis, _strong, _nanowire, _launcher:
+  // their options with no brand. `nails`: an app with the plain nails' own
+  // appearance names.
+  struct Drawn {
+    std::string_view base, cyberware, nails;
+  };
+  static constexpr Drawn kDrawn[] = {
+      {},
+      {"arms\\mantisblade\\a0_000_unholstered_mantisblade__base.app",
+       "arms\\mantisblade\\a0_000_unholstered_mantisblade__cyberware_01.app",
+       "arms\\mantisblade\\a0_000_unholstered_mantisblade__nails.app"},
+      {"arms\\strong_arms\\a0_000_unholstered_strong_arms__base.app",
+       "arms\\strong_arms\\a0_000_unholstered_strong_arms__cyberware_01.app", ""},
+      {"arms\\monowire_whip\\a0_000_unholstered_monowire_whip.app", "", ""},
+      {"arms\\launcher\\a0_000_unholstered_launcher__base.app",
+       "arms\\launcher\\a0_000_unholstered_launcher__cyberware_01.app",
+       "arms\\launcher\\a0_000_unholstered_launcher__nails.app"},
+  };
+  const auto index = static_cast<std::size_t>(arms);
+  const auto skin = SkinOf(look, male);
+  std::vector<proto::AppearanceKey> keys;
+  if (arms == DrawnArms::None || index >= std::size(kDrawn) || skin.empty())
+    return keys;
+  const auto &drawn = kDrawn[index];
+  const auto toned = Fnv(skin, Fnv(male ? "male__" : "female__"));
+  for (const auto app : {drawn.base, drawn.cyberware})
+    if (!app.empty())
+      keys.push_back({Body(app), toned});
+  for (const auto &key : look)
+    if (!drawn.nails.empty() && key.resource == Body("a0_000_base__nails.app"))
+      keys.push_back({Body(drawn.nails), key.definition});
+  return keys;
 }
 
 bool Reseats(bool dressed, bool seatChanged) { return dressed && seatChanged; }

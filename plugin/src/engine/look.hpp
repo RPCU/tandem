@@ -57,6 +57,15 @@ std::vector<proto::ShapePart> TakeShapeSteps(std::uint64_t entity,
 std::int32_t ScheduleLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
                           const std::vector<proto::AppearanceKey> &keys);
 
+// The arms of the cyberware drawn in the hand of a body of the other sex
+// (puppets::DrawnArmsKeys; empty: put away): the ones there before taken off
+// and these put on in one change, as the engine's own arms controller does.
+// The number of keys put on; 0 when it wears just these; -1 on failure
+// (logged); kArmsBusy while its last change is not done: ask again.
+inline constexpr std::int32_t kArmsBusy = -2;
+std::int32_t ScheduleArms(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
+                          const std::vector<proto::AppearanceKey> &keys);
+
 // Schedules `state`'s look on `entity` (asynchronous). Answers the number of
 // appearance keys scheduled, 0 or puppets::kLookWearsAnother as ScheduleLook
 // for an entity that wears a look already, or -1 when nothing was (logged).
