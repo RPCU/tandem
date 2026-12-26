@@ -37,10 +37,28 @@ TEST_CASE("a reward is paid once per quest, whoever hosts, however often it is s
   CHECK(ledger.PayInOwnStory(0, 7)); // no quest known: the game pays
 }
 
-TEST_CASE("a quest the guest finished on its own pays nothing with a host that is behind") {
+TEST_CASE("a quest the guest finished on its own pays its helper once with a host that is behind") {
   Ledger ledger;
   ledger.NoteQuest(200, QuestKind::SideQuest, OwnState::Done, 1);
-  CHECK(ledger.PayReward(200, 5) == Pay::DoneAlone);
+  CHECK(ledger.PayReward(200, 5) == Pay::Helper);
+  CHECK(ledger.PayReward(200, 6) == Pay::Helper);      // another record of it
+  CHECK(ledger.PayReward(200, 5) == Pay::AlreadyPaid); // the host plays its end again
+  Ledger later;
+  later.Unpack(ledger.Pack());
+  CHECK(later == ledger);
+  later.NoteQuest(200, QuestKind::SideQuest, OwnState::Done, 2);
+  CHECK(later.PayReward(200, 5) == Pay::AlreadyPaid); // with another host, another evening
+  // Helped as a new player first, done at home since: paid that first time.
+  ledger.NoteQuest(201, QuestKind::SideQuest, OwnState::NotStarted, 1);
+  CHECK(ledger.PayReward(201, 5) == Pay::Yes);
+  ledger.NoteQuest(201, QuestKind::SideQuest, OwnState::Done, 2);
+  CHECK(ledger.PayReward(201, 5) == Pay::AlreadyPaid);
+  // A gig of our own done apart, then the host's own of it: helped, once.
+  ledger.NoteOwn(202, true, true);
+  ledger.NoteOwnReward(202, 5);
+  ledger.NoteQuest(202, QuestKind::StreetStory, OwnState::Done, 1);
+  CHECK(ledger.PayReward(202, 5) == Pay::Helper);
+  CHECK(ledger.PayReward(202, 5) == Pay::AlreadyPaid);
   CHECK(ledger.PayInOwnStory(200, 5)); // nothing was recorded as paid
   // A reward with no quest known is paid, once.
   CHECK(ledger.PayReward(0, 5) == Pay::Yes);

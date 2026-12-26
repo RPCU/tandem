@@ -76,6 +76,17 @@ public class TandemVmTestPartyHud {
     TandemVmEqualStr(TandemPartyHud.StateText(8, 0, -1.0, true), "Loading", "behind a loading screen");
   }
 
+  // What an up partner does: its scan (which slows us with it) before its
+  // fight; nothing while its state already says why it does not play.
+  public static func TestAPartnersScanAndFightAreSaid() -> Void {
+    TandemVmEqualStr(TandemPartyHud.DoingText(0, 0, 0, true), "", "walking about: nothing");
+    TandemVmEqualStr(TandemPartyHud.DoingText(0, 4, 0, true), "In combat", "seen by an enemy");
+    TandemVmEqualStr(TandemPartyHud.DoingText(0, 4, 8, true), "Scanning", "a scan in the fight");
+    TandemVmEqualStr(TandemPartyHud.DoingText(0, 4, 1, true), "In combat", "a Sandevistan is no scan");
+    TandemVmEqualStr(TandemPartyHud.DoingText(1, 4, 8, true), "", "down: Down alone");
+    TandemVmEqualStr(TandemPartyHud.DoingText(5, 4, 0, true), "", "in a menu: that alone");
+  }
+
   // A car whose UI slots have no marker slot had all its components copied
   // and walked every frame: once per car, once a second while none is found.
   public static func TestACarsMarkerSlotIsLookedForOnce() -> Void {

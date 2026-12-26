@@ -39,9 +39,14 @@ pause 20 # settle: the partner's entries follow; a jump would take one out withi
 # (The skip's hour may empty the hall: none of the seated handed over is no
 # verdict.)
 handed=$(since | sed -nE "s/.*regions: npc ([0-9]+) is now run by player $pid .*/\1/p" | sort -u)
-both=$(comm -12 <(printf '%s\n' "$seated") <(printf '%s\n' "$handed") | tr '\n' ' ')
-note "handed over of those: ${both:-none}"
-happened "$(wc -w <<<"$both")" 'seated NPCs handed over by the skip'
+# Only those the partner kept: a skip that rebuilds both games' streets may hand
+# them back at once (0.14 s, 2026-12-26 16:20:39), before any copy follows its
+# owner's spot. Nor one in a car: its seat is no spot of the hall.
+back=$(since | sed -nE "s/.*regions: npc ([0-9]+) is ours to run, from player $pid .*/\1/p" | sort -u)
+riding=$(since | sed -nE "s/.*npcs: (proxy )?([0-9]+) (sits|seated) in seat_.*/\2/p; s/.*regions: npc ([0-9]+) went with its seat's vehicle.*/\1/p" | sort -u)
+both=$(comm -12 <(printf '%s\n' "$seated") <(printf '%s\n' "$handed") | grep -vxF -f <(printf '%s\n' "$back" "$riding" | grep .) | tr '\n' ' ' || true)
+note "handed over: $(grep -c . <<<"$handed" || true); handed back within 20 s: $(grep -c . <<<"$back" || true); in cars: $(grep -c . <<<"$riding" || true); seated and kept by the partner: ${both:-none}"
+happened "$(wc -w <<<"$both")" 'seated NPCs handed over by the skip and kept by the partner'
 staged
 reject 'npc anims: proxy [0-9]+ left workspot [0-9]+ [0-9.]+ s after its jump'
 reject 'npc anims: proxy [0-9]+ has no workspot component \([0-9]+ of another name\)'

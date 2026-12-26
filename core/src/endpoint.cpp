@@ -1067,7 +1067,7 @@ void Endpoint::OnHostEvent(const net::Event &event, std::vector<SessionEvent> &o
               out.push_back(events::RemoteVehicle{netcode::Whole(wire)});
             },
             [&](const proto::VehicleRadio &radio) {
-              // A guest only speaks for the car it drives.
+              // The car it drives, or its pick in one it rides in.
               auto relayed = radio;
               relayed.player = player;
               if (!Keep(m_radios, relayed))

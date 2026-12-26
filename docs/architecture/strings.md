@@ -232,6 +232,8 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Party-Scene` | In a scene | Dans une scène | PartyHud.reds |
 | `Party-Menu` | In a menu | Dans un menu | PartyHud.reds |
 | `Party-Loading` | Loading | Chargement | PartyHud.reds |
+| `Party-Scanning` | Scanning | Scan en cours | PartyHud.reds |
+| `Party-Combat` | In combat | En combat | PartyHud.reds |
 | `Party-Silent` | Waiting for signal... | En attente du signal... | PartyHud.reds |
 | `Party-Cyberspace` | Cyberspace | Cyberespace | PartyHud.reds |
 | `Party-Braindance` | Braindance | Danse sensorielle | PartyHud.reds |
@@ -355,6 +357,7 @@ into the others as `{1}` or `{2}`.
 | --- | --- | --- | --- |
 | `Session-Hosting` | Hosting co-op. {1} | Partie coop hébergée. {1} | Coop.reds |
 | `Session-JoinedOf` | Joined {1}'s session | Vous avez rejoint la session de {1} | Coop.reds |
+| `Session-JoinedApart` | Joined {1}'s session. To go to them: your phone, {1}, Join | Session de {1} rejointe. Pour aller à ses côtés : votre téléphone, {1}, Rejoindre | Travel.reds |
 | `Session-Joined` | Joined the co-op session | Vous avez rejoint la session coop | Coop.reds |
 | `Session-YouLeft` | You left the co-op session | Vous avez quitté la session coop | System.reds |
 | `Session-PlayerJoined` | {1} joined the session | {1} a rejoint la session | System.reds |
@@ -420,7 +423,9 @@ in either: `TandemText.Said`, above.
 | `Reason-Version` | your tandem and the host's are different releases: both players need the same one | votre tandem et celui de l'hôte sont deux versions différentes : les deux joueurs doivent installer la même | Text.reds |
 | `Reason-NoExpansion` | your game has no Phantom Liberty: tandem needs the expansion on every player's game | votre jeu n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur | Text.reds |
 | `Reason-HostNoExpansion` | the host's game has no Phantom Liberty: tandem needs the expansion on every player's game | le jeu de l'hôte n'a pas Phantom Liberty : tandem a besoin de l'extension sur le jeu de chaque joueur | Text.reds |
-| `Reason-HostGone` | the host is gone | l'hôte est parti | Text.reds |
+| `Reason-HostGone` | the connection to the host was lost | la connexion avec l'hôte est perdue | Text.reds |
+| `Reason-HostLeft` | the host left | l'hôte est parti | Text.reds |
+| `Reason-HostClosed` | the host's game closed | le jeu de l'hôte s'est fermé | Text.reds |
 | `Reason-Unreachable` | their game did not answer | leur jeu n'a pas répondu | Text.reds |
 | `Reason-Connecting` | connecting | connexion | Text.reds |
 | `Reason-RelaySilent` | no answer from the server that finds games: check your connection | le serveur qui trouve les parties ne répond pas : vérifiez votre connexion | Text.reds |
@@ -446,6 +451,7 @@ in either: `TandemText.Said`, above.
 | Key | English | French | Shown by |
 | --- | --- | --- | --- |
 | `List-Or` |  or  |  ou  | Text.reds |
+| `List-And` |  and  |  et  | Coop.reds |
 
 ### Players elsewhere
 
@@ -493,7 +499,7 @@ in either: `TandemText.Said`, above.
 | `Story-SceneStarted` | {1} started a scene | {1} a lancé une scène | Story.reds, Text.reds |
 | `Story-OnYourOwn` | Away from {1}, gigs and NCPD work are your own and count in your game. Near {1}, yours wait | Loin de {1}, contrats et missions NCPD sont à vous et comptent dans votre partie. Près de {1}, les vôtres attendent | GuestNotes.reds |
 | `Story-OwnGigWaits` | {1} is near: your own gig waits, and goes on once you are far apart again | {1} est tout près : votre propre contrat attend, et reprendra quand vous vous serez éloignés | GuestNotes.reds |
-| `Reward-DoneAtHome` | No reward: you have already done this quest in your own world | Pas de récompense : vous avez déjà fait cette quête dans votre monde | Story.reds |
+| `Reward-Helped` | You have done this quest before: XP and eddies for your help, no items | Vous avez déjà fait cette quête : XP et eddies pour votre aide, pas d'objets | Story.reds |
 | `Reward-PaidInCoop` | This reward was already yours in co-op: it is not paid twice | Vous avez déjà eu cette récompense en coop : elle n'est pas versée deux fois | Story.reds |
 | `Story-Busy` | {1} is busy | {1} n'est pas disponible | Story.reds |
 | `Story-Join` | Join {1} | Rejoindre {1} | Story.reds |
@@ -508,6 +514,7 @@ in either: `TandemText.Said`, above.
 | `Scene-LeaveCamera` | Leave the camera | Quitter la caméra | Scenes.reds |
 | `Spectate-Watching` | Watching through {1}'s eyes. | Vous regardez par les yeux de {1}. | Spectate.reds |
 | `Spectate-Leave` | Stop watching | Arrêter de regarder | Spectate.reds |
+| `Spectate-Mark` | Mark this for {1} | Signaler ceci à {1} | WatchPing.reds |
 
 ### Loot
 
@@ -534,13 +541,15 @@ in either: `TandemText.Said`, above.
 | --- | --- | --- | --- |
 | `Revive-Down` | You are down. {1} can revive you | Vous êtes à terre. {1} peut vous réanimer | Revive.reds, Text.reds |
 | `Revive-DownAlone` | You are down | Vous êtes à terre | Revive.reds, Text.reds |
-| `Revive-Out` | You are out. You will get up beside {1} | Vous êtes hors combat. Vous vous relèverez près de {1} | Revive.reds, Text.reds |
+| `Revive-Out` | You are out. You get up beside {1} once their fight is over, in about 30 s at most | Vous êtes hors combat. Vous vous relèverez près de {1} à la fin du combat, dans 30 s environ au plus | Revive.reds, Text.reds |
+| `Revive-OutAgain` | Down again within 5 minutes: no revive this time. You get up beside {1} in about 30 s at most | Encore à terre en moins de 5 minutes : pas de réanimation. Vous vous relèverez près de {1} dans 30 s environ au plus | Revive.reds, Text.reds |
 | `Revive-AllDown` | Everyone is down | Tout le monde est à terre | Revive.reds, Text.reds |
 | `Revive-WaitHost` | Everyone is down. Waiting for {1} to load the last checkpoint | Tout le monde est à terre. En attente du dernier point de contrôle de {1} | Revive.reds, Text.reds |
-| `Revive-RevivedBy` | {1} revived you | Vous revoilà sur pied, grâce à {1} | Revive.reds |
+| `Revive-RevivedBy` | {1} revived you. Fall again within 5 minutes and nobody can revive you | Vous revoilà sur pied, grâce à {1}. Une nouvelle chute dans les 5 minutes sera sans réanimation | Revive.reds |
 | `Revive-BackBeside` | Back beside {1} | De retour près de {1} | Revive.reds |
 | `Revive-PlayerDown` | {1} is down | {1} est à terre | Revive.reds |
 | `Revive-PlayerOut` | {1} is out | {1} est hors combat | Revive.reds |
+| `Revive-PlayerOutUp` | {1} is out, and will get up without your help | {1} est hors combat, et se relèvera sans votre aide | Revive.reds |
 | `Revive-PlayerUp` | {1} is back up | {1} est de nouveau debout | Revive.reds |
 | `Revive-Prompt` | Revive | Réanimer | Revive.reds |
 | `Revive-Reviving` | Reviving {1} | Réanimation de {1} | Revive.reds |
@@ -602,6 +611,8 @@ in either: `TandemText.Said`, above.
 | `Activities-AgreeWait` | Agree to wait until {1} | Accepter d'attendre jusqu'à {1} | Activities.reds |
 | `Activities-WaitingFor` | Waiting for {1}... | En attente de {1}... | Activities.reds |
 | `Activities-Photo` | {1} is in photo mode | {1} est en mode photo | Activities.reds |
+| `Exit-HostTitle` | End the session? | Terminer la session ? | Coop.reds |
+| `Exit-HostAsk` | You are hosting: the session ends for {1} too. They keep what they earned. Exit? | Vous hébergez la partie : la session se termine aussi pour {1}, sans rien perdre de ce qui a été gagné. Quitter ? | Coop.reds |
 | `Activities-Back` | {1} is back | {1} est de retour | Activities.reds |
 | `Activities-CantNow` | {1} can't skip time right now | {1} ne peut pas passer le temps pour l'instant | Activities.reds |
 | `Activities-Declined` | {1} declined | {1} a refusé | Activities.reds |
@@ -619,6 +630,14 @@ in either: `TandemText.Said`, above.
 | `Trade-HintWith` | Trade with {1} | Échanger avec {1} | Trade.reds |
 | `Trade-PriceMissing` | Trade: the asked price is not on the table | Échange : le prix demandé n'est pas sur la table | Trade.reds |
 | `Trade-Done` | Trade with {1} done | Échange avec {1} effectué | Trade.reds |
+| `HostWorld-HomeLost` | The connection to {1} was lost. You are back in your own world, and your V keeps what it earned: saved. To go back: pause menu, Co-op, Join a game | La connexion avec {1} est perdue. Vous êtes de retour dans votre monde, et votre V garde ce qu'il a gagné : sauvegardé. Pour y retourner : menu pause, Coop, Rejoindre une partie | VRecord.reds |
+| `HostWorld-HomeEnded` | {1} ended the session. You are back in your own world, and your V keeps what it earned: saved | {1} a mis fin à la session. Vous êtes de retour dans votre monde, et votre V garde ce qu'il a gagné : sauvegardé | VRecord.reds |
+| `Evening-Sum` | Your time with {1}: {2} | Votre moment avec {1} : {2} | Evening.reds |
+| `Evening-Level` | level {1} > {2} | niveau {1} > {2} | Evening.reds |
+| `Evening-Cred` | street cred {1} > {2} | réputation {1} > {2} | Evening.reds |
+| `Evening-Money` | +{1} eddies | +{1} eddies | Evening.reds |
+| `Evening-Items` | new items: {1} | nouveaux objets : {1} | Evening.reds |
+| `Evening-Quests` | quests done: {1} | quêtes terminées : {1} | Evening.reds |
 | `Trade-Theirs` | That is {1}'s until you both agree | C'est à {1} tant que vous n'êtes pas d'accord tous les deux | Trade.reds |
 | `Trade-NotForTrade` | Not for trade: {1} | Pas échangeable : {1} | Trade.reds |
 | `Trade-OnTable` | It is on the table already | C'est déjà sur la table | Trade.reds |
@@ -688,6 +707,7 @@ in either: `TandemText.Said`, above.
 | `Comms-ClearDescription` | Take this target's mark off your partners' HUDs. | Retire la marque de cette cible de l'ATH de vos partenaires. | Comms.reds |
 | `Comms-OnlyShared` | Only shared targets can be marked | Seules les cibles partagées peuvent être marquées | Comms.reds |
 | `Comms-LinksOff` | Links are off (tandem.ini) | Les liens sont désactivés (tandem.ini) | Comms.reds |
+| `Mods-DifferWhere` | Your mods and {1}'s differ: some things may look or act otherwise here. Which: pause menu, Co-op, More options, Partners' mods | Vos mods et ceux de {1} diffèrent : certaines choses peuvent paraître ou agir autrement ici. Lesquelles : menu pause, Coop, Autres options, Mods des partenaires | Mods.reds |
 | `Comms-Linked` | Linked with {1}: scans and pings are shared | Lié à {1} : analyses et signaux partagés | Comms.reds |
 | `Comms-LinkBroken` | Link with {1} broken | Lien avec {1} rompu | Comms.reds |
 | `Comms-LinkSent` | Link request sent to {1} | Demande de lien envoyée à {1} | Comms.reds |
@@ -723,6 +743,11 @@ in either: `TandemText.Said`, above.
 | `Story-RestrictHolstered` | {1}'s scene: weapons away. | Scène de {1} : armes rangées. | Restrictions.reds |
 | `Story-RestrictSlow` | {1}'s scene: take it slow. | Scène de {1} : doucement. | Restrictions.reds |
 | `Travel-Blocked` | You can't fast travel right now | Voyage rapide impossible pour l'instant | Text.reds, Travel.reds |
+| `Travel-InFight` | You're in a fight: once it's over, join {1} from your phone | Combat en cours : une fois terminé, rejoignez {1} depuis votre téléphone | Text.reds, Travel.reds |
+| `Travel-InVehicle` | Get out of the vehicle first, then join {1} | Descendez d'abord du véhicule, puis rejoignez {1} | Text.reds, Travel.reds |
+| `Travel-Hunted` | The police are after you: lose them, then join {1} from your phone | La police vous recherche : semez-la, puis rejoignez {1} depuis votre téléphone | Text.reds, Travel.reds |
+| `Travel-WaitVehicle` | In {1}'s session: get out of the vehicle to go to them | Dans la session de {1} : descendez du véhicule pour aller à ses côtés | Text.reds, Travel.reds |
+| `Travel-WaitScene` | In {1}'s session: you go to them once this scene lets you go | Dans la session de {1} : vous irez à ses côtés dès la fin de cette scène | Text.reds, Travel.reds |
 
 ### The settings page
 

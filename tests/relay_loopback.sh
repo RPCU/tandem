@@ -3,7 +3,7 @@
 # replicas (the first also serving the fleet's entrance), the "relay" suite
 # of tandem-tests against it (TANDEM_RELAY: replica 0; TANDEM_RELAY_FLEET,
 # TANDEM_RELAY_FRONT; TANDEM_RELAY_BIN for the cases that start and stop a
-# relay of their own), then the mock player hosting at the entrance and a
+# relay of their own; TANDEM_RELAY_PRESSED: one short of wrong codes), then the mock player hosting at the entrance and a
 # second one joining at the other replica by the code the first logged, as
 # players would; last, the same through a PROXY v2 forwarder
 # (relay/internal/proxyfwd, playit.gg's way) in front of a relay run with
@@ -70,7 +70,18 @@ for shard in 0 1; do
 done
 echo "relays on $peers, entrance $front"
 
-TANDEM_RELAY=$replica0 TANDEM_RELAY_FLEET=$peers TANDEM_RELAY_FRONT=$front \
+# One more, alone, whose wrong codes of a minute are used up at the second:
+# from the first on it asks for a proof of work (codes.go).
+"$work/tandem-relay" serve --host-tokens= --udp 127.0.0.1:0 --http 127.0.0.1:0 --max-code-failures 2 \
+  --code-lookup-burst 50 --drain-timeout 1s --expect-public-clients=false >"$work/pressed.log" 2>&1 &
+pressed=$(wait_for "$work/pressed.log" 's/.*"msg":"relay up".*"udp":"\([^"]*\)".*/\1/p')
+if [ -z "$pressed" ]; then
+  echo "the relay under a flood of wrong codes did not start:" >&2
+  cat "$work/pressed.log" >&2
+  exit 1
+fi
+
+TANDEM_RELAY=$replica0 TANDEM_RELAY_PRESSED=$pressed TANDEM_RELAY_FLEET=$peers TANDEM_RELAY_FRONT=$front \
   TANDEM_RELAY_BIN=$work/tandem-relay TANDEM_RELAY_TOKEN=$(cat "$work/host-tokens") \
   "$tests" --test-suite=relay
 

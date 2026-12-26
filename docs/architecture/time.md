@@ -17,7 +17,8 @@
   shows "NAME paused the game" on screen while the world stands still (a
   note of the party HUD's on the HUD layer, set from `TandemPause.Frame`:
   the notification queue and our tick wait for the world; log `hud: paused
-note shown [...]`, to verify in game: `pause`) and in the notifications,
+note shown [...]`, to verify in game: `pause`; a notice only with no HUD
+  layer to draw on, for it would come up once the world runs again),
   and resumes when nobody is paused. A world already paused by a menu of
   its own player's (V's death screen, a vendor) is left paused at the
   resume: the pause is that menu's (a guest's pause and resume unpaused a
