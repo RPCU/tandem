@@ -65,6 +65,9 @@ public class TandemBossBody {
   public let pendingSince: Float;
   public let wordHealth: Float;
   public let fellBack: Bool;
+  // Its weak spots are not the owner's count yet: entities of their own,
+  // attached after the body (Oda's mask 1 s later, soak-guest 2026-12-25).
+  public let spotsLate: Bool;
   // Both: its bar on our HUD (BossCombatNotifier said), and whom it fought:
   // seconds of its combat target per player (owner), hits our V took near it.
   public let barSaid: Bool;
@@ -185,6 +188,8 @@ public class TandemBosses {
           this.Owner(body);
         } else if body.pending {
           this.Wear(body, npcs);
+        } else if body.spotsLate {
+          this.LateSpots(body);
         }
       }
     }
@@ -319,6 +324,7 @@ public class TandemBosses {
     this.m_goneDead = false;
     ArrayClear(fresh.worn);
     fresh.wornOnce = false;
+    fresh.spotsLate = false;
     ArrayPush(kept, fresh);
     let spots = TandemWeakSpots.Of(entity);
     TandemNative.Log(s"bosses: \(own ? "our boss" : "proxy") \(npc) \(TandemNames.Of(fresh.record)) (\(kind), type \(EnumInt(entity.GetNPCType())), \(ArraySize(spots)) weak spots) \(own ? "shared" : "here"), health \(FloatToStringPrec(TandemBosses.Health(this.m_game, entity), 1))%");
@@ -522,14 +528,32 @@ public class TandemBosses {
     }
   }
 
+  // The owner's word on its weak spots again, until they are all here.
+  private func LateSpots(body: ref<TandemBossBody>) -> Void {
+    let proxy = this.Entity(body);
+    if !IsDefined(proxy) || proxy.IsDead() {
+      return;
+    }
+    let broke = this.Spots(body, proxy, TandemFight.BossSpots(body.npc));
+    if broke > 0 {
+      TandemNative.Log(s"bosses: proxy \(body.npc): \(broke) weak spot(s) lowered to its owner's, attached after its body");
+    }
+  }
+
+  // How long after its body a proxy's weak spots may still attach.
+  private static func SpotsWait() -> Float = 5.0
+
   // Its weak spots no higher than the owner's: a broken one broken the way
   // the bosses' own components break theirs.
   private func Spots(body: ref<TandemBossBody>, proxy: ref<NPCPuppet>, spots: array<Int32>) -> Int32 {
     let ours = TandemWeakSpots.Of(proxy);
+    body.spotsLate = false;
     if ArraySize(spots) == 0 {
       return 0;
     }
-    if ArraySize(ours) != ArraySize(spots) && !body.fellBack {
+    if ArraySize(ours) != ArraySize(spots) && this.m_now - body.seenAt < TandemBosses.SpotsWait() {
+      body.spotsLate = true;
+    } else if ArraySize(ours) != ArraySize(spots) && !body.fellBack {
       body.fellBack = true;
       TandemDegraded.Fallback("boss state", s"npc \(body.npc): \(ArraySize(ours)) weak spots here, \(ArraySize(spots)) on its owner's: the ones past the shorter list are its own");
     }

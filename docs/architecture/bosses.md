@@ -94,7 +94,9 @@ spot scaling`. The factor follows `enemy_scaling_health`, the host's.
   screen and its share goes to the owner (`WeakSpotHit`); the owner's
   break (its own V's fire, a hack, a phase) reaches every proxy as the
   weak spot's health in `BossState`, the game's own way of breaking one
-  (`DestroyWeakspot`, `Kill`).
+  (`DestroyWeakspot`, `Kill`). A proxy's weak spots attach after its body
+  (Oda's mask 1 s, 2026-12-25): the word waits for them up to 5 s
+  (`LateSpots`), then the `boss state` fallback.
 - **One boss bar, the game's own, on both games.** Vanilla shows it for a
   boss whose threats hold the local player; each game queues the game's
   own `BossCombatNotifier` on its V for a boss in combat within 100 m of

@@ -13,14 +13,22 @@ expect 'time: player [0-9]+ in a sandevistan' 5
 expect 'time: bubble of player [0-9]+: [1-9][0-9]* NPC' 5
 expect 'time: npc [0-9]+ at 0.25' 5
 # Our V stands in that bubble with no ability of its own: slowed like the NPCs.
-expect 'time: our V slowed to 0.25' 5
-cmd time report
-expect 'time: world speed here 1' 5
+# Our world goes with it since the scan's bubble (5565c449f: the only way a
+# car slows), easing in: asked until it is there.
+expect 'time: our V slowed to 0.25[0-9]*, our world with it' 5
+for _ in 1 2 3 4 5; do
+  cmd time report
+  if await 'time: world speed here 0\.2[0-9]* ' 1 >/dev/null; then break; fi
+done
+expect 'time: world speed here 0\.2[0-9]* ' 1
 expect_peer 'sandevistan off' 10
 expect 'time: player [0-9]+.s sandevistan ended' 5
 expect 'time: bubble of player [0-9]+ ended' 5
 expect 'time: npc [0-9]+ back to normal speed' 5
 expect 'time: our V back to its own speed' 5
+# Its world with it, at once (FreeWorld).
+cmd time report
+expect 'time: world speed here 1' 5
 # The host's own dilation (time_host = full, the default): its own game
 # slows as in single player, the NPC it shares is set to the bubble's speed
 # whatever the game's own factor, and the mock player hears of it.

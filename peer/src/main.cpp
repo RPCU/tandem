@@ -161,6 +161,7 @@
 #include "tandem/shaping.hpp"
 #include "tandem/sim/game.hpp"
 #include "tandem/sim/golden.hpp"
+#include "tandem/sim/host_pace.hpp"
 #include "tandem/sim/looks.hpp"
 #include "tandem/sim/referee.hpp"
 #include "tandem/trace.hpp"
@@ -6399,9 +6400,7 @@ int main(int argc, char **argv) {
   bool askedSkip = false;
   std::int64_t skippedSeconds = 0;
   std::optional<std::int32_t> hostClock;
-  // When it was heard (real time): how fast the host's world ran between
-  // two (time-menus: a host's menu slows nothing).
-  std::optional<std::chrono::steady_clock::time_point> hostClockAt;
+  tandem::sim::HostPace hostPace;
   bool busySet = false, busyDone = false;
   // --optics-look: begun, over; the players looking through our optics as
   // last logged; views heard.
@@ -7490,16 +7489,13 @@ int main(int argc, char **argv) {
                 nextWorld = std::chrono::steady_clock::now();
               }
             } else if constexpr (std::is_same_v<E, tandem::events::HostWorld>) {
-              const auto heardAt = std::chrono::steady_clock::now();
-              if (hostClock && hostClockAt) {
-                const double real = std::chrono::duration<double>(heardAt - *hostClockAt).count();
-                if (real > 1.0)
-                  Log("host clock {} s: {} game s in {:.1f} s (rate {:.2f})",
-                      e.world.gameTimeSeconds, e.world.gameTimeSeconds - *hostClock, real,
-                      (e.world.gameTimeSeconds - *hostClock) / real);
-              }
+              const double heardAt =
+                  std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch())
+                      .count();
+              if (const auto pace = hostPace.Heard(e.world.gameTimeSeconds, heardAt))
+                Log("host clock {} s: {} game s in {:.1f} s (rate {:.2f})", e.world.gameTimeSeconds,
+                    pace->gameSeconds, pace->realSeconds, pace->Rate());
               hostClock = e.world.gameTimeSeconds;
-              hostClockAt = heardAt;
             } else if constexpr (std::is_same_v<E, tandem::events::WorldItemAppeared>) {
               const auto &item = e.item;
               Log("world item {} from player {}: {} stack(s), first {:#x} x{} (token {}){}",

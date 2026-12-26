@@ -2,6 +2,7 @@
 // then simulated games against each other over loopback, refereed.
 
 #include "tandem/sim/game.hpp"
+#include "tandem/sim/host_pace.hpp"
 #include "tandem/sim/looks.hpp"
 
 #include "ports.hpp"
@@ -1171,4 +1172,19 @@ TEST_CASE("sim look: the keys of the body asked for, never the other's") {
   // None said: a whole look, either body's.
   CHECK(sim::LookKeysOf("", proto::Body::Female).size() >= 10);
   CHECK(sim::LookKeysOf("", proto::Body::Male).size() >= 10);
+}
+
+// time-tutorial 2026-12-25: the World kept for the join, 9 s old, then the
+// host's own 1.04 s later read as a clock at 78 times real time.
+TEST_CASE("sim: the host's pace is not measured from the World kept for a join") {
+  tandem::sim::HostPace pace;
+  CHECK_FALSE(pace.Heard(1000, 50.0));
+  CHECK_FALSE(pace.Heard(1081, 51.04));
+  const auto measured = pace.Heard(1162, 61.04);
+  REQUIRE(measured);
+  CHECK(measured->gameSeconds == 81);
+  CHECK(measured->Rate() == doctest::Approx(8.1));
+  // Two in a row (the weather changed): no measure, the next from the last.
+  CHECK_FALSE(pace.Heard(1166, 61.5));
+  CHECK(pace.Heard(1247, 71.5)->Rate() == doctest::Approx(8.1));
 }

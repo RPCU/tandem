@@ -1649,7 +1649,7 @@ find_spot() {
     status=0
     spot_here "$kind" "$min" "$max" || status=$?
     if [ "$status" = 2 ]; then
-      moved device goto "$kind" "$(awk -v lo="$min" -v hi="$max" 'BEGIN { print (lo + hi) / 2 }')"
+      moved device goto "$kind" "$(awk -v lo="$min" -v hi="$max" 'BEGIN { print (lo + hi) / 2 }')" try
       status=0
       spot_here "$kind" "$min" "$max" || status=$?
     elif [ "$status" = 1 ] && far_here "$kind"; then
