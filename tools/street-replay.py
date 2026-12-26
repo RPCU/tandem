@@ -118,9 +118,9 @@ def numbers(tool, runs, shows):
     sat = sorted(wait for wait, done in waits if done)
     if sat:
         out |= {"to the seat, median s": statistics.median(sat), "75 %": sat[int(0.75 * len(sat))], "90 %": sat[int(0.9 * len(sat))], "longest": sat[-1]}
-    lists = tool.lists(ours)
+    lists = tool.lists(ours), tool.lists(theirs)
     for near in (25, 50):
-        seen, empty = tool.empties(lists, near)
+        seen, empty = tool.empties(*lists, near)
         out |= {f"moving cars within {near} m": seen, f"empty, % ({near} m)": 100 * empty / max(seen, 1)}
     return out
 
