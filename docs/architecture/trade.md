@@ -260,6 +260,12 @@ asker                    host (Table)                    asked
   `alwaysSpawned`, so at any distance in the same world; not in another
   one). Hence a trade from the phone at any distance, no protocol change.
 
+What is stamped is saved with our V, and the partner's game may say anything
+of its item: only the stats a trade carries are set (`Carries`: those
+`Stats` offers, and `ScalingBlocked`), held within ±10 000 (`MostStat`); any
+other is left out, the item comes all the same
+(`TandemVmTestTradeUnique.TestAStatNoTradeCarriesIsNeverSet`).
+
 ## Protocol
 
 Appended, no version bump: `Trade` (request, accept, confirm, withdraw,
