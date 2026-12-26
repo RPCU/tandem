@@ -132,7 +132,8 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   the puppet undresses and dresses with V. On the receiving side a
   censored game (`IsNudityAllowed` false) adds the basic underwear
   (`Items.Underwear_Basic_01_Top`, `_Bottom`) where the look leaves the
-  body bare: never more than the sender's game shows. To check in game:
+  body bare: never more than the sender's game shows; our setting changed in
+  play dresses every partner again within 2 s (`FollowNudity`). To check in game:
   that the puppet's record takes items in the underwear slots.
 - **Player markers** (`scripts/tandem/Markers.reds`,
   `tweaks/tandem/markers.tweak`): every remote player has a marker in the

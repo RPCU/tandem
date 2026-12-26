@@ -501,6 +501,23 @@ public class TandemVmTestPuppets {
     TandemVmSetInt("shape", 0);
   }
 
+  // Our nudity setting changed in play: a partner is dressed again by it at
+  // once, not at the next change of their own clothes.
+  public static func TestAPartnerFollowsOurNuditySetting() -> Void {
+    TandemVmTestPuppets.Undressed(false);
+    TandemVmSetInt("clothesLate", 0);
+    let system = TandemVmTestPuppets.DriveAt(10.6);
+    TandemVmSetInt("lookKeys", 0);
+    TandemVmSetInt("looksAsked", 0);
+    system.VmFollowNudity(1);
+    system.VmFollowNudity(1);
+    TandemVmEqualInt(TandemVmGetInt("looksAsked"), 0, "as they were dressed: left alone");
+    system.VmFollowNudity(2);
+    TandemVmEqualInt(TandemVmGetInt("looksAsked"), 1, "hidden now: dressed again");
+    system.VmFollowNudity(2);
+    TandemVmEqualInt(TandemVmGetInt("looksAsked"), 1, "once");
+  }
+
   // Seated, or in a fight: seen at once.
   public static func TestAPartnerThatMattersIsSeenAtOnce() -> Void {
     let puppet = TandemVmTestPuppets.Undressed(false);
@@ -571,4 +588,9 @@ public class VmDressedSystem extends TandemSystem {
 @wrapMethod(TandemDressing)
 public static func On(body: ref<GameObject>, worn: array<TweakDBID>) -> Bool {
   return TandemVmGetInt("clothesLate") == 0 && wrappedMethod(body, worn);
+}
+
+@addMethod(TandemSystem)
+public func VmFollowNudity(nudity: Int32) -> Void {
+  this.FollowNudity(nudity);
 }

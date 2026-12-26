@@ -285,6 +285,10 @@ public class VmCustomization extends gameuiICharacterCustomizationSystem {
   public func GetState() -> ref<gameuiICharacterCustomizationState> {
     return null;
   }
+
+  public func IsNudityAllowed() -> Bool {
+    return true;
+  }
 }
 
 // The game's own record of the style worn.

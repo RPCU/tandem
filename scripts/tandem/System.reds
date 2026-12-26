@@ -420,6 +420,9 @@ public class TandemSystem extends ScriptableSystem {
   private let m_sentItems: array<TweakDBID>;
   private let m_sentArms: String;
   private let m_sentStyle: String;
+  // Our game's nudity setting as the partners were dressed by it (0: not read
+  // yet, 1 shown, 2 hidden).
+  private let m_nudity: Int32;
   private let m_sentAppearance: Bool;
   private let m_lastAppearanceCheck: Float;
   // What our V holds, as last sent.
@@ -3130,6 +3133,7 @@ public class TandemSystem extends ScriptableSystem {
     }
     this.m_lastAppearanceCheck = this.Now();
     let game = this.GetGameInstance();
+    this.FollowNudity(TandemOutfit.Nudity(game));
     let player = GetPlayer(game);
     if !IsDefined(player) {
       return;
@@ -3153,6 +3157,23 @@ public class TandemSystem extends ScriptableSystem {
     this.m_sentStyle = style;
     this.m_sentAppearance = true;
     TandemNative.Log(s"our look sent: \(keys) keys, \(ArraySize(shown)) clothes, arms \(arms), voice \(voiceMale ? "male" : "female")");
+  }
+
+  // Our nudity setting changed in play: every partner dressed again by it
+  // (TandemOutfit.Modest), as at a change of their clothes.
+  private func FollowNudity(nudity: Int32) -> Void {
+    if this.m_nudity == nudity {
+      return;
+    }
+    if this.m_nudity != 0 {
+      TandemNative.Log(s"nudity setting now \(nudity == 1 ? "shown" : "hidden"): \(ArraySize(this.m_puppets)) partner(s) dressed by it");
+      for puppet in this.m_puppets {
+        if puppet.dressed && puppet.appearanceChanges > 0 {
+          this.Redress(puppet);
+        }
+      }
+    }
+    this.m_nudity = nudity;
   }
 
   private func SampleLocal() -> Void {
