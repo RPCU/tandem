@@ -1088,6 +1088,8 @@ bool KeepKnown(Message &message) {
     return noise->stim <= kLastStim;
   if (const auto *subtitle = std::get_if<Subtitle>(&message))
     return subtitle->type <= kLastLineType;
+  if (const auto *line = std::get_if<ListenLine>(&message))
+    return line->type <= kLastLineType;
   if (const auto *call = std::get_if<PhoneCall>(&message))
     return call->phase <= kLastCallPhase && call->visuals <= kLastCallVisuals;
   return true;
