@@ -74,6 +74,22 @@ std::string_view ArmsGroup(std::string_view holstered);
 bool ArmsPart(std::string_view component);
 enum class Arms : std::uint8_t { Keep = 0, Hide = 1, Show = 2 };
 Arms ArmsStep(bool hide, bool hidden, float armsCheckAt, float now);
+// The item in its hand has no mesh of its own: the engine's arms controller
+// puts the drawn arms on the body from our own V's customization, and has
+// none for a body of the other sex (research appearance.md §13.517): a
+// woman partner on a man's game, and the reverse, drew nothing. For those
+// alone we ask the engine for them ourselves: the keys of the drawn arms
+// (the game's plain style) in the skin and nails of the look its player
+// sent. Empty: the look names no skin the game has them in.
+enum class DrawnArms : std::uint8_t {
+  None = 0,
+  Mantis = 1,
+  Strong = 2,
+  Nanowire = 3,
+  Launcher = 4
+};
+std::vector<proto::AppearanceKey> DrawnArmsKeys(const std::vector<proto::AppearanceKey> &look,
+                                                bool male, DrawnArms arms);
 // Its seat: changed (once dressed), then tried until it sits, checked while
 // seated when due.
 bool Reseats(bool dressed, bool seatChanged);

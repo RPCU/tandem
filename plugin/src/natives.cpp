@@ -1028,6 +1028,25 @@ struct TandemNative : Red::IScriptable {
     return engine::ScheduleLook(entity, keys);
   }
 
+  // The arm cyberware drawn in this puppet's hand (`arms`:
+  // puppets::DrawnArms, 0 none), put on a body of the other sex than our V's,
+  // which the engine leaves bare of it: the keys put on, 0 nothing to change,
+  // -1 none for this look or failed, -2 (engine::kArmsBusy) ask again.
+  static std::int32_t DrawArms(Red::Handle<Red::ent::Entity> entity, std::uint32_t player,
+                               std::int32_t arms, bool male) {
+    std::vector<proto::AppearanceKey> keys;
+    if (arms != 0) {
+      std::uint32_t changes = 0;
+      const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
+      if (appearance)
+        keys =
+            puppets::DrawnArmsKeys(appearance->look, male, static_cast<puppets::DrawnArms>(arms));
+      if (keys.empty())
+        return -1;
+    }
+    return engine::ScheduleArms(entity, keys);
+  }
+
   // What this puppet's morph target manager is still to be asked for its
   // player's shape (engine::TakeShapeSteps): a region then its target, each
   // in turn; a target of None: back to the default.
@@ -3095,6 +3114,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(RemoteAppearanceChanges);
   RTTI_METHOD(RemoteItems);
   RTTI_METHOD(ApplyRemoteLook);
+  RTTI_METHOD(DrawArms);
   RTTI_METHOD(TakeShape);
   RTTI_METHOD(ApplyStandInLook);
   RTTI_METHOD(RemoteLookKeys);

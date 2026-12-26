@@ -675,6 +675,12 @@ public native class TandemNative extends IScriptable {
   public static native func PoseLoop(player: Uint32)
   public static native func PoseStreamReport()
   public static native func PoseSeatedHips(mode: Int32)
+  // The arm cyberware drawn in the hand of a puppet of the other sex than our
+  // V (arms: 0 none, 1 mantis blades, 2 gorilla arms, 3 monowire, 4
+  // launcher): its meshes on the body, which the engine puts there for our
+  // V's own sex only. The keys put on, 0 nothing to change, -1 none, -2 busy:
+  // ask again.
+  public static native func DrawArms(entity: ref<Entity>, player: Uint32, arms: Int32, male: Bool) -> Int32
   // This player's puppet holds mantis blades (`entity`: its body, or the
   // item): put out while their own graph has them folded. True: found on it;
   // null: let go.
