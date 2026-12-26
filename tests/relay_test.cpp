@@ -222,6 +222,63 @@ private:
   bool m_bound{};
 };
 
+// A home router on 127.0.0.1 between one game and the relay: the relay sees
+// its outer socket, another one after Move() (a new public address: Wi-Fi to
+// cable, a router that started again).
+class Router {
+public:
+  Router(std::uint16_t port, const net::RelayOptions &relay) : m_port(port) {
+    m_relay.sin_family = AF_INET;
+    m_relay.sin_port = htons(relay.port);
+    m_relay.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    m_inner = Open(port);
+    m_outer = Open(0);
+  }
+  ~Router() {
+    ::close(m_inner);
+    ::close(m_outer);
+  }
+  Router(const Router &) = delete;
+  Router &operator=(const Router &) = delete;
+  bool Bound() const { return m_inner >= 0 && m_outer >= 0; }
+  net::RelayOptions Options() const { return {.address = "127.0.0.1", .port = m_port}; }
+
+  void Move() {
+    const int next = Open(0); // (before the old one's end: not its port again)
+    ::close(m_outer);
+    m_outer = next;
+  }
+  void Serve() {
+    std::uint8_t buffer[1600];
+    socklen_t size = sizeof m_game;
+    for (ssize_t n; (n = ::recvfrom(m_inner, buffer, sizeof buffer, 0,
+                                    reinterpret_cast<sockaddr *>(&m_game), &size)) > 0;)
+      ::sendto(m_outer, buffer, static_cast<std::size_t>(n), 0,
+               reinterpret_cast<const sockaddr *>(&m_relay), sizeof m_relay);
+    for (ssize_t n; (n = ::recv(m_outer, buffer, sizeof buffer, 0)) > 0;)
+      ::sendto(m_inner, buffer, static_cast<std::size_t>(n), 0,
+               reinterpret_cast<const sockaddr *>(&m_game), sizeof m_game);
+  }
+
+private:
+  static int Open(std::uint16_t port) {
+    const int fd = ::socket(AF_INET, SOCK_DGRAM, 0);
+    sockaddr_in at{};
+    at.sin_family = AF_INET;
+    at.sin_port = htons(port);
+    at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (fd >= 0 && ::bind(fd, reinterpret_cast<const sockaddr *>(&at), sizeof at) == 0 &&
+        ::fcntl(fd, F_SETFL, O_NONBLOCK) == 0)
+      return fd;
+    if (fd >= 0)
+      ::close(fd);
+    return -1;
+  }
+  std::uint16_t m_port;
+  int m_inner{-1}, m_outer{-1};
+  sockaddr_in m_relay{}, m_game{};
+};
+
 // The host's join code, once the relay gave it.
 std::string CodeOf(Endpoint &host, std::chrono::milliseconds limit = 3s) {
   std::string code;
@@ -832,6 +889,59 @@ TEST_SUITE("relay") {
     REQUIRE_MESSAGE(third, error);
     REQUIRE(AllJoined({host.get(), guest.get(), third.get()}));
     CHECK(host->Relay()->code == byCode.code);
+  }
+
+  TEST_CASE("a guest whose public address changes stays in the session") {
+    NEEDS_RELAY(relay);
+    // The game's own timing: heard again within its 5 s.
+    std::string error;
+    auto host = Endpoint::Host({"host"}, NextPort(), error, {}, relay);
+    REQUIRE_MESSAGE(host, error);
+    Router router(NextPort(), *relay);
+    REQUIRE(router.Bound());
+    auto byCode = router.Options();
+    byCode.code = CodeOf(*host);
+    REQUIRE_FALSE(byCode.code.empty());
+    byCode.direct = false; // (through the router alone)
+    auto guest = Endpoint::Join({"guest"}, JoinTarget{.relay = byCode}, error);
+    REQUIRE_MESSAGE(guest, error);
+
+    std::vector<std::string> ends; // the guest's session, or its place at the host
+    float heard = 0.f;             // the last x the host had of the guest's V
+    float said = 0.f;
+    const auto play = [&](const std::function<bool()> &done, std::chrono::milliseconds limit) {
+      return Pump(
+          {host.get(), guest.get()},
+          [&](std::size_t i, const std::vector<SessionEvent> &events) {
+            router.Serve();
+            if (i == 1 && guest->IsJoined())
+              guest->SendLocalState(proto::PlayerState{.position = {said += 1.f, 0.f, 0.f}});
+            for (const auto &event : events) {
+              if (const auto *e = std::get_if<events::Ended>(&event))
+                ends.push_back("ended: " + e->reason);
+              else if (std::holds_alternative<events::PlayerLeft>(event) ||
+                       std::holds_alternative<events::PlayerAway>(event))
+                ends.push_back("not in the session");
+              else if (const auto *remote = std::get_if<events::RemoteState>(&event);
+                       remote && i == 0)
+                heard = remote->state.position.x;
+            }
+            return done();
+          },
+          limit);
+    };
+    REQUIRE(play([&] { return heard > 0.f; }, 5s));
+    const auto you = guest->You();
+    for (int move = 0; move < 2; ++move) {
+      router.Move();
+      const auto from = said;
+      CHECK(play([&] { return heard > from; }, 4s));
+      // Past the time a lost one is dropped.
+      play([&] { return !ends.empty(); }, 7s);
+      CHECK(ends.empty());
+      CHECK(guest->You() == you);
+      CHECK(host->Players().size() == 2);
+    }
   }
 
   TEST_CASE("the replica that held the session stays down: a guest finds the host on another") {
