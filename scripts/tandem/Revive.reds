@@ -701,6 +701,9 @@ public class TandemRevive {
     // Our Vitals said again: a session joined anew (after a lost one) knows
     // nothing of our V's life (it took a downed V for one up).
     this.m_sent = false;
+    // The time between two sessions of one world is no pause of ours (Follow):
+    // the 5 minutes after a revive ran.
+    this.m_tickAt = 0.0;
   }
 
   // The session ended under us (the host quit, crashed or was cut off; we
