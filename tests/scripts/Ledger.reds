@@ -226,7 +226,8 @@ public class TandemVmTestLedger {
   }
 
   // One in a fight is not taken out of it for a death: once it is over; and
-  // one that fights though held back is put at rest again, said once.
+  // one that fights though held back, its time running, is put at rest
+  // again, said once.
   public static func TestNoneOutOfAFight() -> Void {
     let npcs = TandemVmTestLedger.Begin();
     TandemVmSetInt("note held", 0);
@@ -239,6 +240,7 @@ public class TandemVmTestLedger {
     TandemVmAssert(npcs.VmTestBuries(fights), "kept out once calm");
     TandemVmEqualInt(npcs.VmTestActs(), 0, "calm");
     TandemVmTestLedger.State(fights, gamedataNPCHighLevelState.Combat);
+    TandemVmSetInt("frozen:9951", 0);
     npcs.VmTestCheckHeld();
     npcs.VmTestCheckHeld();
     TandemVmEqualInt(npcs.VmTestActs(), 1, "it fights though held back: said once");
@@ -248,7 +250,8 @@ public class TandemVmTestLedger {
   // Ours, handed over mid-fight, its body then put out of the way for one of
   // our own spawning: it fights no more by its state, and is not taken for
   // one that acts though held back (pair-shared-anger-handover, 2026-12-24).
-  // One that enters combat afterwards still is.
+  // Nor is one whose state says combat again, its time stopped: calm again,
+  // nothing said (garage-summon-other, 2026-12-25). Its time running, it is.
   public static func TestHandedOverMidFightIsCalm() -> Void {
     let npcs = TandemVmTestLedger.Begin();
     TandemVmSetInt("a hiding", 1);
@@ -263,7 +266,13 @@ public class TandemVmTestLedger {
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing to say");
     TandemVmTestLedger.State(body, gamedataNPCHighLevelState.Combat);
     npcs.VmTestCheckHeld();
-    TandemVmEqualInt(npcs.VmTestActs(), 1, "it fights again: said");
+    TandemVmEqualInt(npcs.VmTestActs(), 0, "by its state alone: not said");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "no notice");
+    TandemVmAssert(!NPCPuppet.IsInCombat(body), "calm again");
+    TandemVmTestLedger.State(body, gamedataNPCHighLevelState.Combat);
+    TandemVmSetInt(s"frozen:\(EntityID.GetHash(body.GetEntityID()))", 0);
+    npcs.VmTestCheckHeld();
+    TandemVmEqualInt(npcs.VmTestActs(), 1, "it fights again, its time running: said");
     TandemVmAssert(!NPCPuppet.IsInCombat(body), "and out of its fight again");
     TandemVmSet("follows", null);
     TandemVmSetInt("a hiding", 0);
@@ -271,7 +280,7 @@ public class TandemVmTestLedger {
 
   // Its time let run for a scene (a bark is one), it fights: stopped again,
   // no fallback, and no scene lets it run any more. In combat after that,
-  // though its time is stopped: the fallback.
+  // its time running all the same: the fallback.
   public static func TestOneThatFightsInItsSceneIsStopped() -> Void {
     let npcs = TandemVmTestLedger.Begin();
     TandemVmSetInt("a hiding", 1);
@@ -295,6 +304,7 @@ public class TandemVmTestLedger {
     visibility.VmTestAgain(3.0);
     TandemVmEqualInt(TandemVmGetInt(time), 1, "and let run for no scene");
     TandemVmTestLedger.State(body, gamedataNPCHighLevelState.Combat);
+    TandemVmSetInt(time, 0);
     npcs.VmTestCheckHeld();
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "in combat all the same: said");
     TandemVmSet("scenes", null);
