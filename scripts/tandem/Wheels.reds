@@ -1989,7 +1989,8 @@ protected func OnEnter(stateContext: ref<StateContext>, scriptInterface: ref<Sta
     }
   }
   this.noWeaponsRestrictionApplied = false;
-  StatusEffectHelper.RemoveStatusEffect(scriptInterface.executionOwner, t"GameplayRestriction.NoWeapons");
+  // (The seat's own stack, as vanilla's: a quest's stays under it.)
+  StatusEffectHelper.RemoveStatusEffect(scriptInterface.executionOwner, t"GameplayRestriction.NoWeapons", 1u);
   TandemNative.Log(s"wheels: our V beside player \(system.CarOwnerOf(car.GetEntityID()))'s puppet: weapons kept (a friend's car)");
 }
 
