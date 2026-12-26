@@ -299,6 +299,34 @@ TEST_CASE("puppets: the drawn arms of a partner in its own sex, skin and nails")
                         "male__01_ca_pale_00_warm_ivory"),
                     Key("arms\\launcher\\a0_000_unholstered_launcher__cyberware_01.app",
                         "male__01_ca_pale_00_warm_ivory")});
+  // Every skin of the creator, both sexes: the names the game's drawn arms
+  // have (2.51's .app files, each with these for both, down to the meshes).
+  for (const std::string skin :
+       {"01_ca_pale", "01_ca_pale_00_warm_ivory", "02_ca_limestone", "02_ca_limestone_00_beige",
+        "03_ca_senna", "03_ca_senna_00_amber", "03_ca_senna_01_honey", "03_ca_senna_02_band",
+        "04_ca_almond", "04_ca_almond_00_umber", "05_bl_espresso", "06_bl_dark"})
+    for (const bool male : {false, true})
+      for (const auto &[arms, apps] : std::vector<std::pair<DrawnArms, std::vector<std::string>>>{
+               {DrawnArms::Mantis,
+                {"arms\\mantisblade\\a0_000_unholstered_mantisblade__base.app",
+                 "arms\\mantisblade\\a0_000_unholstered_mantisblade__cyberware_01.app"}},
+               {DrawnArms::Strong,
+                {"arms\\strong_arms\\a0_000_unholstered_strong_arms__base.app",
+                 "arms\\strong_arms\\a0_000_unholstered_strong_arms__cyberware_01.app"}},
+               {DrawnArms::Nanowire, {"arms\\monowire_whip\\a0_000_unholstered_monowire_whip.app"}},
+               {DrawnArms::Launcher,
+                {"arms\\launcher\\a0_000_unholstered_launcher__base.app",
+                 "arms\\launcher\\a0_000_unholstered_launcher__cyberware_01.app"}}}) {
+        CAPTURE(skin);
+        CAPTURE(male);
+        std::vector<proto::AppearanceKey> real;
+        for (const auto &app : apps)
+          real.push_back(Key(app, (male ? "male__" : "female__") + skin));
+        CHECK(
+            puppets::DrawnArmsKeys({Key("t0_000_base__full.app",
+                                        (male ? "t0_000_pma_base__" : "t0_000_pwa_base__") + skin)},
+                                   male, arms) == real);
+      }
   // None drawn, a mod's skin, no look: nothing.
   CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::None).empty());
   CHECK(puppets::DrawnArmsKeys({Key("t0_000_base__full.app", "t0_000_pwa_base__mod")}, false,

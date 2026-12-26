@@ -311,7 +311,7 @@ puts those meshes on from our own V's customization, and none on a body of the
 other sex (research `appearance.md` §13.517): for those `TandemArms.Other`
 asks for them (`TandemNative.DrawArms`, `puppets::DrawnArmsKeys`: the plain
 style in the partner's own skin and nails, read from its look) and takes them
-off as they are put away (`arms-woman`, not run yet). Open: a partner of our
+off as they are put away (`arms-woman`, run 2026-12-26: her hands there, her own then left on; since mended, to run again). Open: a partner of our
 V's own sex has its drawn arms in our V's skin and style, the engine's way; a
 mod's skin on the other sex has none (fallback). The item is told it is out
 (`TandemArms.Unfold`), which is not

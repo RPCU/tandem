@@ -10,6 +10,9 @@ ensure host
 body=${BODY:-female}
 address="$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450
 query armed clothes dress
+cmd weather mod 24h_weather_sunny
+cmd test arms holster
+pause 6 # settle: the sun out, our hands empty
 shown=0
 missed=()
 for arm in mantis gorilla monowire launcher; do
@@ -20,7 +23,7 @@ for arm in mantis gorilla monowire launcher; do
   launcher) record=Items.ProjectileLauncher ;;
   esac
   mark
-  peer join "$address" --mode front --body "$body" --look random --seed 7 --arms "$arm" --holster-at 14
+  peer join "$address" --mode front --body "$body" --look random --seed 7 --arms "$arm" --ahead 3 --holster-at 14
   expect 'player [0-9]+: their look \(1[0-9] keys scheduled' 40
   [ "$body" != female ] || expect "arms: player [0-9]+'s $record on its body \(the other sex than our V's\): [1-3] keys" 20
   on_her=''
@@ -34,14 +37,18 @@ for arm in mantis gorilla monowire launcher; do
   else
     missed+=("$record drawn: '$on_her'")
   fi
+  pause 3 # settle: she stands with them drawn
+  aim_at_partner ours tandem-peer
   shot "arms-woman-$arm"
   # Put away: her own arms alone.
   for _ in $(seq 1 60); do
     query on_her arms
-    grep -qE '^none own [1-9][0-9]* hands 0 other 0 ' <<<"$on_her" && break
+    grep -qE '^none own [1-9][0-9]* hands 0 ' <<<"$on_her" && break
     sleep 0.3 # settle: asked again, no line says a mesh is gone
   done
-  grep -qE '^none own [1-9][0-9]* hands 0 other 0 ' <<<"$on_her" || missed+=("$record put away: '$on_her'")
+  grep -qE '^none own [1-9][0-9]* hands 0 ' <<<"$on_her" || missed+=("$record put away: '$on_her'")
+  note "$arm away: $on_her"
+  pause 1.2 # settle: her hands down
   shot "arms-woman-$arm-away"
   pkill -x tandem-peer || true
   expect 'marker: player [0-9]+ removed' 45

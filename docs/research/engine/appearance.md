@@ -232,9 +232,14 @@ tandem puppet]
   arms `a0_000_…`; the drawn ones none of those, but
   - `a0_003_ma__mantisblade_holstered_left4371`, `…_right4021` (styled
     blades) and `a0_006_wa__launcher_holstered_right` are in both;
-  - a woman's drawn monowire, and a styled one, has
-    `a0_002_wa__monowire_whip_l`/`_r` and the `_cableless` two, which the
-    holstered ones have too;
+  - a woman's drawn monowire, and a styled one of either, has only
+    `a0_002_wa__monowire_whip_l_cableless`/`_r_cableless`, the holstered ones'
+    names, and no `a0_002_wa__monowire_whip_l` (on her body in `arms-woman`,
+    2026-12-26 [2.51-tested]); a man's
+    plain one `a0_002_ma__monowire_whip_l`/`_r`;
+  - a woman's plain arms are `a0_001_pwa_base_hq__full` and `…full8640`, not
+    `a0_000_…` as a man's `a0_000_ma_base__full_ag_hq…`: `a0_001_` is hers and
+    the personal link's, never an item's;
   - the wraiths' monowire is one file for both, and barghest's holstered
     gorilla arms (a man's) are named as the drawn ones: their holder's own
     arms stay on under the item's.
@@ -401,8 +406,14 @@ tandem puppet]
   else null, and then the controller does nothing at all. So all four fail
   on a woman's puppet on a man's game and on a man's on a woman's.
   [2.51-offline] Seen for a woman's monowire and launcher (three scenarios,
-  2026-12-25); her mantis blades and gorilla arms had been held under the 5 s
-  after which it is said. [2.51-tested]
+  2026-12-25). With the keys below asked for by us, `arms-woman` had the
+  hands of all four on her body. [2.51-tested]
+- With the item, before any key of ours, a second set of plain arms comes on
+  the body in the first skin (pale hands on a dark woman while her drawn arms
+  were dark, until every `a0_001_` part was switched off with her own).
+  [2.51-tested] Whose key brings it: not read.
+- The drawn blades and launcher poke through a long sleeve at the elbow and
+  forearm, on a man by the engine's own way as on her. [2.51-tested]
 - For a body of our V's sex the arms are in **our V's skin, nails and
   style**, not its player's. [2.51-offline]
 - **The keys** (both creators, options with no brand): `arms\mantisblade`,

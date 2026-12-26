@@ -78,10 +78,39 @@ public static func VmTestOther(puppet: ref<TandemPuppet>, body: ref<ScriptedPupp
 
 @replaceMethod(TandemArms)
 public static func Number(drawn: TweakDBID) -> Int32 {
-  return drawn == t"Items.MantisBlades" ? 1 : drawn == t"Items.ProjectileLauncher" ? 4 : 0;
+  return drawn == t"Items.NanoWires" ? 3 : drawn == t"Items.MantisBlades" ? 1 : drawn == t"Items.ProjectileLauncher" ? 4 : 0;
+}
+
+@replaceMethod(TandemArms)
+public static func Drawn(body: ref<GameObject>) -> TweakDBID {
+  return TandemVmGetInt("monowire") == 1 ? t"Items.NanoWires" : TDBID.None();
 }
 
 public class TandemVmTestArms {
+  // Her plain arms are a0_001_, not a0_000_ as a man's: they were taken for
+  // the item's and stayed on under every drawn arm; and her monowire's hands,
+  // a holstered one's by name, for her own (arms-woman, 2026-12-26: these are
+  // its log's names).
+  public static func TestAWomansOwnArmsAndHerMonowire() -> Void {
+    let her = new VmMeshedPuppet();
+    her.VmWear(["a0_001_pwa_base_hq__full", "a0_001_pwa_base_hq__full8640", "a0_001__personal_link_tpp4537", "a0_000_pwa_base_nails_l", "a0_000_pwa_base_nails_r"], false);
+    for name in ["a0_001_pwa_base_hq__full", "a0_001_pwa_base_hq__full8640"] {
+      TandemVmEqualInt(TandemArms.Kind(name, false), 1, name + ": her own");
+    }
+    TandemVmSetInt("monowire", 1);
+    TandemVmEqualInt(TandemArms.ItemHands(her), 0, "drawn, its meshes not there yet");
+    her.VmWear(["a0_002_wa__monowire_whip_l_cableless", "a0_002_wa__monowire_whip_r_cableless"], false);
+    TandemVmEqualInt(TandemArms.ItemHands(her), 2, "her monowire's two hands");
+    TandemVmSetInt("monowire", 0);
+    TandemVmEqualInt(TandemArms.ItemHands(her), 0, "holstered: her own");
+    // A man's plain one, a holstered monowire in his look.
+    let him = new VmMeshedPuppet();
+    him.VmWear(["a0_002_wa__monowire_whip_l_cableless", "a0_002_wa__monowire_whip_r_cableless", "a0_002_ma__monowire_whip_l", "a0_002_ma__monowire_whip_r"], false);
+    TandemVmSetInt("monowire", 1);
+    TandemVmEqualInt(TandemArms.ItemHands(him), 2, "the two with their cable, not the holstered ones");
+    TandemVmSetInt("monowire", 0);
+  }
+
   // The engine puts drawn arms on a body of our own V's sex alone: a woman's
   // on a man's game are asked for by us, once, and taken off again
   // (arms-host, combat-throw-launcher, 2026-12-25).
