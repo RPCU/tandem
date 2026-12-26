@@ -432,6 +432,7 @@ public:
   }
 
   void Note(const std::string &line) const { Log(line); }
+  std::size_t Number() const { return m_index + 1; }
   void Find(const std::string &what) {
     Log(what);
     if (m_findings.size() < 40 && m_told.insert(what.substr(0, what.find(':', 7))).second)
@@ -2211,6 +2212,9 @@ public:
     for (const auto &[game, since] : m_since)
       for (const auto &[key, from] : since)
         Lasted(key, from);
+    while (!m_seenFor.empty())
+      SeenOver(*m_seenFor.begin()->first.first, std::string(m_seenFor.begin()->first.second));
+    result.seen = m_seenLong;
     result.doubledSeen = m_doubledSeen;
     result.missingSeen = m_missingSeen;
     result.longestDoubledSeen = m_longestSeen.first;
@@ -2238,9 +2242,9 @@ private:
   void Judge(BlockGame &game, const std::string &key, bool wrong, const std::string &what,
              double grace = kBlockGrace, bool inView = false) {
     if (wrong && inView)
-      SeenWrong(game, key);
+      SeenWrong(game, key, what);
     else
-      m_seenFor.erase({&game, key});
+      SeenOver(game, key);
     auto &since = m_since[&game];
     if (wrong && key.find("alone") == std::string::npos && key.find("car") == std::string::npos)
       (key.starts_with("tw") || key.starts_with("too m") ? m_doubled : m_missing) += 0.05;
@@ -2263,15 +2267,27 @@ private:
       game.Find(std::format("block: {}: {} for over {:.0f} s", key, what, grace));
   }
 
-  void SeenWrong(BlockGame &game, const std::string &key) {
+  void SeenOver(BlockGame &game, const std::string &key) {
+    const auto lasted = m_seenFor.find({&game, key});
+    if (lasted == m_seenFor.end())
+      return;
+    if (lasted->second.first >= kBlockSeen)
+      m_seenLong.push_back(lasted->second);
+    m_seenFor.erase(lasted);
+  }
+
+  void SeenWrong(BlockGame &game, const std::string &key, const std::string &what) {
     const bool doubled = key.starts_with("tw") || key.starts_with("too m");
     auto &total = doubled ? m_doubledSeen : m_missingSeen;
     auto &longest = doubled ? m_longestSeen.first : m_longestSeen.second;
     const double ran = m_ran.at(&game);
     total += ran;
     auto &lasted = m_seenFor[{&game, key}];
-    lasted += ran;
-    longest = std::max(longest, lasted);
+    if (lasted.second.empty())
+      lasted.second =
+          std::format("game {}, {:.1f} s: {}, {}", game.Number(), game.Now(), key, what);
+    lasted.first += ran;
+    longest = std::max(longest, lasted.first);
   }
 
   // A copy of its own on this screen where a partner's world near it has
@@ -2413,7 +2429,8 @@ private:
   // The same before a V's eyes, summed and the longest of each.
   double m_doubledSeen{}, m_missingSeen{};
   std::pair<double, double> m_longestSeen;
-  std::map<std::pair<BlockGame *, std::string>, double> m_seenFor;
+  std::map<std::pair<BlockGame *, std::string>, std::pair<double, std::string>> m_seenFor;
+  std::vector<std::pair<double, std::string>> m_seenLong;
 };
 } // namespace
 

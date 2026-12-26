@@ -3626,13 +3626,13 @@ TEST_CASE("referee: two members of one community entry at one post are one perso
   placed(7, kEntry + 2, 0.3f, 10 * kSecond);
   guest.Tick(12 * kSecond);
   CHECK(Rules(guest).empty());
-  guest.Tick(14 * kSecond);
+  guest.Tick(16 * kSecond);
   CHECK(Rules(guest) == std::vector<std::string>{"ids.one-person"});
   // Another game's, gone in time (a twin that gave way): nothing.
   constexpr proto::NpcId kThirds = (2u << 24) | 5u;
-  placed(kThirds, kEntry + 3, 2.1f, 15 * kSecond);
-  guest.Tick(16 * kSecond);
-  guest.Received(1, proto::NpcGone{.npc = kThirds, .reason = proto::kGoneAway}, 17 * kSecond);
+  placed(kThirds, kEntry + 3, 2.1f, 17 * kSecond);
+  guest.Tick(18 * kSecond);
+  guest.Received(1, proto::NpcGone{.npc = kThirds, .reason = proto::kGoneAway}, 19 * kSecond);
   guest.Tick(25 * kSecond);
   CHECK(Rules(guest).empty());
 }

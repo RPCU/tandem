@@ -38,6 +38,8 @@ namespace tandem::sim {
 // than this is told. A twin that waits in its V's sight before it fades
 // (Npcs.reds SuppressSoon, 20 s at most) is counted apart: by design.
 inline constexpr double kBlockGrace = 2.0;
+// One before a V's eyes this long is listed (BlockResult::seen).
+inline constexpr double kBlockSeen = 0.8;
 
 // The fixes the block's round has (all on: as the scripts are now).
 struct BlockRules {
@@ -162,6 +164,9 @@ struct BlockResult {
   double longestDoubled{}, longestMissing{}; // the longest of each, at once
   // The same before a V's eyes alone (within 30 m, in its sight).
   double doubledSeen{}, missingSeen{}, longestDoubledSeen{}, longestMissingSeen{};
+  // Each of those of kBlockSeen and more: its seconds, and "game N, 12.3 s:
+  // twice 104, 2 bodies of one person (...)".
+  std::vector<std::pair<double, std::string>> seen;
   double longestInSight{}; // the longest wait of a twin before its V's eyes (s)
   bool Clean() const { return joined && violations == 0 && findings.empty(); }
   bool Found(std::string_view text) const {

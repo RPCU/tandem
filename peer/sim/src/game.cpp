@@ -2286,15 +2286,30 @@ int FuzzBlocks(std::size_t players, std::uint64_t first, std::uint64_t seeds, do
       block.log = [](const std::string &line) { Log("{}", line); };
     blocks.push_back(std::move(block));
   }
+  SimulateTime();
   const auto results = RunBlocks(blocks);
   std::uint32_t failed = 0;
   std::map<std::string, std::uint32_t> counts;
   double inSight = 0.;
+  // Before a V's eyes, over every seed: twice, missing (sum, the longest),
+  // and how many of either lasted over a second, over two.
+  double twice = 0., missing = 0., longestTwice = 0., longestMissing = 0.;
+  std::size_t overOne = 0, overTwo = 0;
   for (std::size_t i = 0; i < results.size(); ++i) {
     const auto &result = results[i];
     for (const auto &[what, count] : result.counts)
       counts[what] += count;
     inSight = std::max(inSight, result.longestInSight);
+    twice += result.doubledSeen;
+    missing += result.missingSeen;
+    longestTwice = std::max(longestTwice, result.longestDoubledSeen);
+    longestMissing = std::max(longestMissing, result.longestMissingSeen);
+    for (const auto &[lasted, what] : result.seen) {
+      overOne += lasted > 1. ? 1 : 0;
+      overTwo += lasted > 2. ? 1 : 0;
+      if (!quiet)
+        Log("sim-fuzz:   seen {:.1f} s, seed {}, {}", lasted, blocks[i].seed, what);
+    }
     Log("sim-fuzz: block seed {}, {} games: {} ({} violation(s), {} finding(s){})", blocks[i].seed,
         players, result.Clean() ? "ok" : "FAILED", result.violations, result.findings.size(),
         result.joined ? "" : ", never joined");
@@ -2313,6 +2328,9 @@ int FuzzBlocks(std::size_t players, std::uint64_t first, std::uint64_t seeds, do
   for (const auto &[name, count] : counts)
     what += std::format("{}{} {}", what.empty() ? "" : ", ", name, count);
   Log("sim-fuzz: block: {}; a twin waited {:.1f} s at most before a V's eyes", what, inSight);
+  Log("sim-fuzz: block: seen by a V: twice {:.1f} s ({:.1f} at most), missing {:.1f} s ({:.1f} at "
+      "most), {} over a second, {} over two",
+      twice, longestTwice, missing, longestMissing, overOne, overTwo);
   Log("sim-fuzz: {} of {} seed(s) failed", failed, seeds);
   return failed == 0 ? 0 : 1;
 }
