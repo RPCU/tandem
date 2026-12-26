@@ -36,10 +36,12 @@ const (
 	lookupLimited
 	// Sent to the replica owning the code.
 	lookupRedirected
+	// Asked for a proof of work first (codes.go).
+	lookupChallenged
 	lookupResults
 )
 
-var lookupNames = [lookupResults]string{"found", "unknown", "limited", "redirected"}
+var lookupNames = [lookupResults]string{"found", "unknown", "limited", "redirected", "challenged"}
 
 // Registrations refused (a bad token is a drop: bad_token).
 type refusal int

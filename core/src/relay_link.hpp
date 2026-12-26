@@ -153,7 +153,8 @@ private:
   // Host: a kept code (asked for, and given).
   bool m_keepFailed{};
   bool m_codeKept{};
-  // Host on an open relay with no token: its challenge, the nonce being
+  // Host on an open relay with no token, or guest whose code a relay under
+  // a flood of wrong ones asks a proof for: its challenge, the nonce being
   // tried (a slice per Pump, so the net thread never stalls), and whether
   // it holds.
   struct Challenge {
@@ -166,6 +167,8 @@ private:
   std::uint64_t m_powNonce{};
   void OnChallenge(const std::uint8_t *body, std::size_t length, enet_uint32 now);
   void Solve(enet_uint32 now);
+  // Guest: the challenges answered for this code (kMaxCodeChallenges).
+  int m_codeChallenges{};
   ENetSocket m_outer{ENET_SOCKET_NULL};
   RelaySecret m_secret{};
   bool m_haveSecret{};
