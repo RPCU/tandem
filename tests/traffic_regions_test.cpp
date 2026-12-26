@@ -780,11 +780,22 @@ TEST_CASE("a car and its riders are given only to a player that was told of them
   // (ids.unknown-npc). The referee watches both endpoints.
   for (const bool bodyLeft : {true, false}) {
     CAPTURE(bodyLeft);
-    auto s = Start();
-    Place(*s->host, 0); // the guest has said no place yet: no link
+    const auto port = NextPort();
+    std::string error;
+    auto s = std::make_unique<Session>();
+    s->host = Endpoint::Host({"host"}, port, error, kQuick);
+    REQUIRE(s->host);
+    s->h.endpoint = s->host.get();
+    // The host plays, its street shared, before the guest joins: linked with
+    // nobody until it says where it is (regions::Links::Wait).
+    Place(*s->host, 0);
     const auto car = WithRiders(s->h, {30.f, 0.f, 0.f});
-    s->For(100ms);
-    REQUIRE(s->host->Linked().empty()); // (the guest supposes one until it is told)
+    s->For(400ms);
+    s->a = Endpoint::Join({"a"}, "127.0.0.1", port, error, kQuick);
+    REQUIRE(s->a);
+    s->ga.endpoint = s->a.get();
+    REQUIRE(s->Until([&] { return s->a->Players().size() == 2; }));
+    REQUIRE(s->host->Linked().empty());
     REQUIRE(s->ga.proxies.empty());
     // Traffic.reds HandsLost: its body is gone here, a partner's V near it.
     s->h.fail = bodyLeft;
