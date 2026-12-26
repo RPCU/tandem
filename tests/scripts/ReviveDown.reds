@@ -73,10 +73,6 @@ public abstract class VmStubsReviveDown {
     return (now - since) / 10.0;
   }
 
-  public static func TandemReviveRules_Held(life: Int32, release: Bool) -> Bool {
-    return life != 0 && !release;
-  }
-
   public static func TandemNative_SendRevive(player: Uint32, step: Int32) -> Void {
     TandemVmSetStr("revive sent", s"\(player) \(step)");
   }
