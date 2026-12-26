@@ -510,6 +510,7 @@ in either: `TandemText.Said`, above.
 | `Scene-LeaveCamera` | Leave the camera | Quitter la caméra | Scenes.reds |
 | `Spectate-Watching` | Watching through {1}'s eyes. | Vous regardez par les yeux de {1}. | Spectate.reds |
 | `Spectate-Leave` | Stop watching | Arrêter de regarder | Spectate.reds |
+| `Spectate-Mark` | Mark this for {1} | Signaler ceci à {1} | WatchPing.reds |
 
 ### Loot
 
