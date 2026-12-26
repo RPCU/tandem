@@ -9,6 +9,9 @@ cmd god on
 pcmd god on
 cmd npc hostile clear
 at test-field
+# (The partner's V out of the enemy's sight: beside ours it was the nearer one,
+# noticed and fought instead, 2026-12-26.)
+pat drake-ave
 mark
 pmark
 cmd npc hostile standing 12
