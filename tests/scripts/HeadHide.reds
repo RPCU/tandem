@@ -136,3 +136,30 @@ public class TandemVmTestHeadHide {
     TandemVmEqualStr(optics.QueryHead(), "none", "no view any more");
   }
 }
+
+public class VmListener extends AudioSystem {
+  public let vmOnCamera: Bool;
+
+  public func SetBDCameraListenerOverride(value: Bool) -> Void {
+    this.vmOnCamera = value;
+  }
+}
+
+public class TandemVmTestOpticsLoad {
+  // A save loaded while our V looks through a partner's optics: the old world's
+  // scripts hear only its end. What V hears is its own again.
+  public static func TestTheListenerIsGivenBack() -> Void {
+    VmScene.Reset();
+    let audio = new VmListener();
+    audio.vmOnCamera = true;
+    TandemVmSet("GetAudioSystem", audio);
+    let system = VmTandemSystem.Register();
+    system.m_optics = new TandemOptics();
+    system.m_optics.m_game = GetGameInstance();
+    system.OnDetach();
+    TandemVmAssert(audio.vmOnCamera, "not looking: the game's own is left");
+    system.m_optics.m_held = true;
+    system.OnDetach();
+    TandemVmAssert(!audio.vmOnCamera, "looking: given back");
+  }
+}

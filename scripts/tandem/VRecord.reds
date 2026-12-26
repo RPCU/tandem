@@ -79,6 +79,10 @@ public class TandemVRecord {
   private let m_loadBaseline: Bool;
   // Steps of the last giving that could not be made (told then: SayLeft).
   private let m_left: Int32;
+  // Our V before the giving, for the evening's sum (Evening.reds), and the
+  // unique items it was to give.
+  private let m_before: ref<TandemEvening>;
+  private let m_newItems: Int32;
   // What our V used for good, counted since this load or its record's
   // beginning (UsedForGood.reds).
   private let m_used: ref<TandemUsedForGood>;
@@ -338,6 +342,7 @@ public class TandemVRecord {
           if this.m_left == 0 {
             TandemVRecord.SayHome(this.m_game);
           }
+          this.SayEvening();
         }
         break;
       case 7:
@@ -701,6 +706,9 @@ public class TandemVRecord {
     }
     this.Snapshot(3);
     let left = TandemWorldOverlay.FixTake(this.m_fixRound == 1) - this.KeptLeft();
+    if this.m_fixRound == 1 {
+      this.m_newItems = TandemEvening.NewItems();
+    }
     if left == 0 || this.m_fixRound > 7 {
       this.FixDone(now, left);
       return;
@@ -1030,9 +1038,27 @@ public class TandemVRecord {
   // in five logs, then 21 to 29 s of it): here is where a player whose
   // connection dropped can read it. Twelve seconds: two sentences.
   public static func SayHome(game: GameInstance) -> Void {
+    let host = TandemVRecord.LastHost();
+    // (sessionrules::EndOf: 0 we left, 1 the connection was lost, 2 the host
+    // ended it.)
+    let keys = ["HostWorld-HomeFrom", "HostWorld-HomeLost", "HostWorld-HomeEnded"];
+    TandemText.NoticeAs(game, SimpleMessageType.Neutral, 12.0, StrLen(host) > 0 ? keys[TandemSessionRules.LastEnd()] : "HostWorld-Home", host);
+  }
+
+  // The host our V was last welcomed by ("": none, or no name).
+  private static func LastHost() -> String {
     let recent = TandemNative.RecentHosts();
-    let host = ArraySize(recent) > 0 ? recent[0].name : "";
-    TandemText.NoticeAs(game, SimpleMessageType.Neutral, 12.0, StrLen(host) > 0 ? "HostWorld-HomeFrom" : "HostWorld-Home", host);
+    return ArraySize(recent) > 0 ? recent[0].name : "";
+  }
+
+  private func SayEvening() -> Void {
+    if !IsDefined(this.m_before) {
+      return;
+    }
+    let now = TandemEvening.Read(GetPlayer(this.m_game));
+    now.items = this.m_newItems;
+    now.Say(this.m_game, this.m_before, TandemVRecord.LastHost());
+    this.m_before = null;
   }
 
   // The player is told here what is left out: the registry's own notice is
@@ -1558,6 +1584,8 @@ public class TandemVRecord {
       return;
     }
     this.m_gave = true;
+    this.m_before = TandemEvening.Read(player);
+    this.m_newItems = 0;
     this.GiveLock();
     // The ledger: what we did in co-op, as the session left it. Each half
     // of a word is read as a Uint64: StringToInt is an Int32, and a half of

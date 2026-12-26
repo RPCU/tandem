@@ -14,11 +14,18 @@
 
 #include <RedLib.hpp>
 
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <format>
 
 namespace tandem::plugin {
+namespace {
+// How the last session as a guest ended (sessionrules::End): the one value
+// here that is kept, across the load that takes a guest home.
+std::atomic<std::int32_t> g_lastEnd{0};
+} // namespace
+
 struct TandemCoopRules : Red::IScriptable {
   // Where Back leads (coopmenu::Up).
   static std::int32_t Up(std::int32_t page) {
@@ -97,6 +104,10 @@ struct TandemCoopRules : Red::IScriptable {
 // The session as our game lives it (tandem/session_rules.hpp, its doctests
 // in tests/session_rules_test.cpp; System.reds): `TandemSessionRules`.
 struct TandemSessionRules : Red::IScriptable {
+  static void NoteEnd(Red::CString reason) {
+    g_lastEnd.store(static_cast<std::int32_t>(sessionrules::EndOf(reason.c_str())));
+  }
+  static std::int32_t LastEnd() { return g_lastEnd.load(); }
   static bool JoinRefused(Red::CString detail) { return sessionrules::JoinRefused(detail.c_str()); }
   // The join's watch (sessionrules::k* bits: 1 host failed, 2 give up, 4
   // retrying said, 8 the reason noted, 16 no answer).
@@ -152,6 +163,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemCoopRules, "TandemCoopRules", {
 
 RTTI_DEFINE_CLASS(tandem::plugin::TandemSessionRules, "TandemSessionRules", {
   RTTI_METHOD(JoinRefused);
+  RTTI_METHOD(NoteEnd);
+  RTTI_METHOD(LastEnd);
   RTTI_METHOD(WatchJoin);
   RTTI_METHOD(CodeNotice);
   RTTI_METHOD(JoinNews);

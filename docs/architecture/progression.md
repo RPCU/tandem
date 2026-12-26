@@ -27,8 +27,8 @@ tandem does, with the scenario that checks it in game.
 | A proxy's level | its owner's NPC's, exactly (the host's, or a guest's own: regions.md) | the NPC's owner says, the games that show it apply | a hit is computed against the target's stats, which follow `PowerLevel`; skill XP is worth the target's level (§13.38.1, §13.38.2) | `NpcLevel` per NPC, the same modifier on the proxy, and the owner's maximum health matched by one multiplier (a body's rarity is its own, §13.223; below, 5); scenario `levels-guest` |
 | Damage between a V and an NPC | each side by its own game's rules, on equal NPC stats | attacker's game, target's game | `ProcessLevelDifference` has no caller in 2.50: the levels act only through the stats (§13.38.1) | was (Combat.reds, Outcomes.reds); parity now holds for mixed levels |
 | Skill XP for damage | each player for the share of health their own hits took | that player's game | queued per hit by the target's level, paid when the body is neutralized (§13.38.2) | was for guests; **done: the host's assist is paid too** (it stayed queued in the host's save) |
-| Kill XP, street cred, bounty | the killer's; nobody else's | the killer's game | `RewardKiller` pays only a `PlayerPuppet` killer: on the host a guest's kill pays nobody; on the guest `Kill(V)` on the proxy pays it (§13.38.2) | was; **done: a guest's own knock-out pays the defeat's reward** (it paid skill XP only) |
-| Assists | skill XP only (above); no level XP or street cred | each player's game | solo has no assist; the queue is per body (§13.38.2) | as above |
+| Kill XP, street cred, bounty | the killer's; the XP and street cred everyone's who took part ("XP rules") | each player's game | `RewardKiller` pays only a `PlayerPuppet` killer: on the host a guest's kill pays nobody; on the guest `Kill(V)` on the proxy pays it (§13.38.2) | was; **done: a guest's own knock-out pays the defeat's reward** (it paid skill XP only) |
+| Assists | skill XP (above), and the kill's level XP and street cred for who took part | each player's game | solo has no assist; the queue is per body (§13.38.2) | `Assists.reds`, `combat::TookPartIn`; not run in game |
 | XP markers (quickhack, utility grenade) | each player's own "paid once" | that player's game | the marker is a status effect on the target (§13.38.2) | **done: never forwarded to the host's NPC** (it took the host's own XP for that NPC away) |
 | Other XP (finishers, takedowns, movement, crafting, breach, parry) | local | that player's game | all paid to the acting game's player (§13.38.2) | nothing needed |
 | Quest, gig and NCPD rewards | both players, once | each game pays its own V | `GiveReward` pays the local player by its own level (§13.38.2) | was (`QuestReward`); **now through the carry-over ledger** in the guest's save (`quest-carryover.md`: once per quest and reward, whoever hosts; nothing for a quest the guest finished alone; a helper's own copy of a gig pays nothing again) |
@@ -161,10 +161,21 @@ curve / constant / none); what a scaled NPC drops.
 - **A kill, a knock-out or a defeat that leaves it alive** (`NpcGone`'s
   killer; `NpcDefeat`, npcs.md "Outcomes"): the killer's game pays the kill's level XP,
   street cred and bounty by its own rules, and its queued skill XP. Every
-  other player who hit that body is paid their queued skill XP (the assist)
-  and nothing else. The host is "every other player" too when a guest
-  lands the kill.
-- **Street cred** comes with kills and bounties (the killer's), and with
+  other player who hit that body is paid their queued skill XP (the assist).
+  The host is "every other player" too when a guest lands the kill.
+- **Who took part** is paid the kill's level XP and street cred too (a
+  bounty's eddies stay the killer's), whole, worked out from that enemy's level, by its own game, once per NPC (the user, 2026-12-26; core
+  `combat::TookPartIn`, `Assists.reds`): its V within 100 m, in the same
+  world, and one of: its own hits took 10 % of the enemy's health (5 % of a
+  boss's), the last within 120 s; a harmful effect or quickhack of its own on
+  it within 60 s (no ping); it sits in the car of who brought it down; it
+  fought beside, within 50 m: that enemy had detected it as an enemy too
+  within 10 s, and within 20 s it did such a part (the 10 %, or an effect) in
+  another enemy within 30 m of that one; or it is reviving or down, and that
+  enemy fought it within 120 s. Never for a civilian, nor for standing by. Only for one a player brought down: an NPC's or an accident's
+  end pays nobody, as alone, and what a partner, an NPC or a device did is
+  nobody else's part.
+- **Street cred** comes with kills and bounties (as above), and with
   quest and gig rewards (both players, by the reward rule).
 - All five skills go through the same damage queue (the game picks the
   skill from the weapon and the hit); the other sources are local actions.
@@ -551,7 +562,13 @@ record write` time each side.
   home; one line each in the game's notice: `HostWorld-JoinSaving`,
   `HostWorld-In` (or `HostWorld-Carried` when it plays on with the last
   session's gains), once our V is beside the host (`strings.md`, "A guest's notes"), `HostWorld-HomeFrom` with the way back to that host
-  (`SayHome`; `HostWorld-Home` for one with no name); when something is lesser,
+  (`SayHome`; `HostWorld-Home` for one with no name), or why it ended
+  (`HostWorld-HomeLost`, `HostWorld-HomeEnded`: `sessionrules::EndOf`, kept by
+  the plugin across the load), then the evening's sum (`Evening-Sum`,
+  `Evening.reds`: level, street cred, eddies, unique items, story quests done,
+  the V after the giving against the V its save loaded; nothing when nothing
+  grew, nothing with `host_world = off`, whose V loads no save; 2026-12-26, not
+  run in game); when something is lesser,
   `HostWorld-Held` (once a game run), `HostWorld-Waiting`,
   `HostWorld-SaveNow`, `HostWorld-HomePart` (steps not made) or
   `HostWorld-HomeBooster` (the capacity booster's slot among them: no boost
@@ -827,7 +844,7 @@ and the pause menu's Save and Quick save (`PauseMenuGameController`'s
 `HandlePressToSaveGame`, `HandlePressToQuickSaveGame`), each wrapped in
 `Coop.reds`. The wrap only asks `TandemProgress.AskSave` (an atomic, any
 thread; `progress::SaveIsOurs`: a guest in a session), which holds the save
-for `Saves.reds`' tick (`TakeSave`); anyone else's save is the game's own,
+for `Saves.reds`' tick (`TakeSave`; under a partner's pause, `AskedWhileHeld`); anyone else's save is the game's own,
 under the game's own locks. The pause menu closes on ours (it pauses our
 tick); its Save never opens the save list. What the tick does is
 `progress::GuestSaveOf` (`tests/saving_test.cpp`; glue
@@ -980,7 +997,7 @@ Two more ways out want that save whatever `leave` says, and never load it
   the menu, since the pause menu pauses everyone and our tick with it. The
   tick takes it (`TakeExit`, `Saves.reds`), or the frame call while a
   partner's pause menu holds our world and our tick (`Pause.reds`
-  `ExitWhileHeld`: else no exit before they come back): leave as the co-op menu's Leave
+  `AskedWhileHeld`: else no exit before they come back): leave as the co-op menu's Leave
   does, with "saving your V before exiting" (`Exit-Saving`); clean, the
   quick save; written, the game's own exit through the system requests
   handler (`GotoMainMenu`, after `ResetChoice`, or `ExitGame`). Waiting for
@@ -994,7 +1011,8 @@ Two more ways out want that save whatever `leave` says, and never load it
   says why in words (`Exit-CannotSave`, `Exit-Why-*`) and asks: Yes exits
   without the save (the game's own Exit, re-run through the wrap), No
   stays. A host owes nothing, but its Exit is held too while it is in a
-  session: the main menu detaches no player in 2.50, so the game's own
+  session, and with guests in it a popup names them and asks
+  (`Exit-HostAsk`, 2026-12-26, not run in game): the main menu detaches no player in 2.50, so the game's own
   Exit left it hosting from the main menu, its guests on a world gone
   (`exit-host`, 2026-11-21). The tick ends the session (`EndForExit`: the
   goodbye), then exits.
@@ -1120,8 +1138,8 @@ Decided by the user 2026-11-19 (the recommendations, and `stay`):
    host's save has it dead; a guest's own save keeps it alive).
 4. **The host's quests in a guest's story**: no; later an offer for quests
    the guest had not started.
-5. **Assists**: skill XP only (built); no level XP or street cred for
-   assists (a new rule the game does not have).
+5. **Assists**: skill XP only; changed 2026-12-26: level XP and street
+   cred too for who took part ("XP rules").
 6. **Guest checkpoints mid-session**: after the leave save is proven.
    Built 2026-11-21 as leave, save, join again (Leaving), off by default
    (`checkpoint = 0`) until checked in game with a spare save; not yet run

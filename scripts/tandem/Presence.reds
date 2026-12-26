@@ -118,6 +118,7 @@ public class TandemPresenceSync {
   // change (SendOurs).
   private let m_menuWhy: String;
   private let m_photo: Bool;
+  private let m_noticed: Bool;
   private let m_health: Float;
   private let m_listener: ref<TandemPresenceListener>;
   private let m_menuListener: ref<CallbackHandle>;
@@ -362,8 +363,26 @@ public class TandemPresenceSync {
     return this.m_photo;
   }
 
+  // How far the enemy that notices our V most has come, 0..100: the HUD's own
+  // meter (the engine's for the NPCs we run, Stealth.reds' for the others').
+  private func HostileMeter() -> Float {
+    let ui = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UI_Stealth);
+    return IsDefined(ui) ? ui.GetFloat(GetAllBlackboardDefs().UI_Stealth.highestHostileDetectionOnPlayer) : 0.0;
+  }
+
+  private func NoticedNow() -> Bool {
+    let meter = this.HostileMeter();
+    let noticed = TandemPresence.Noticed(this.m_noticed, meter);
+    if NotEquals(noticed, this.m_noticed) {
+      this.m_noticed = noticed;
+      TandemNative.LogDebug(s"presence: \(noticed ? "an enemy is noticing our V" : "no enemy notices our V") (meter \(meter))");
+    }
+    return noticed;
+  }
+
   // proto::kPresence*: 1 in a menu (or reading a tutorial popup that stops
-  // the game: TandemSystem.PopupPauses), 2 in photo mode, 4 in combat.
+  // the game: TandemSystem.PopupPauses), 2 in photo mode, 4 in combat, 16 an
+  // enemy is noticing our V.
   private func SendOurs() -> Void {
     if !TandemNative.IsStarted() {
       return;
@@ -388,6 +407,9 @@ public class TandemPresenceSync {
       if IsDefined(psm) && psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.InCombat) {
         flags += 4;
       }
+    }
+    if this.NoticedNow() {
+      flags += 16;
     }
     if TandemPresence.Send(this.m_health, flags) {
       this.Once(n"sent", s"presence: our V's health \(Cast<Int32>(this.m_health * 100.0)) % and flags \(flags) sent (then on change)");

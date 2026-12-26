@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# The game machine is a folder here: the remote command runs in zsh, the
+# game machine's login shell (it does not split $list, and an unmatched glob
+# is an error), in that folder as its home.
+while [ $# -gt 0 ]; do
+  case $1 in
+  -o | -p | -l | -i) shift 2 ;;
+  -*) shift ;;
+  *) break ;;
+  esac
+done
+shift # the host
+cd "$FAKEGAME_ROOT/remote" || exit 255
+export HOME=$FAKEGAME_ROOT/remote
+fgc ssh "$*" || exit 255 # (a mutation: the machine does not answer)
+if [ $# -eq 0 ]; then exec zsh -f; fi
+# (/etc/zshenv may set another PATH, without these programs.)
+exec zsh -f -c "export PATH='$PATH'; $*"

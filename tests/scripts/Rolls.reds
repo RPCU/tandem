@@ -265,6 +265,31 @@ public class TandemVmTestRolls {
     TandemVmAssert(!empty.RollerGoesOn(left, TandemVmTestRolls.Car(), TandemVmTestRolls.System()), "its driver left the session");
   }
 
+  // One stream moves one car: a second exit of that player, or one said again
+  // and again, is one car followed, the last it left. Each was followed for its
+  // 30 s, a move of the car each, every tick.
+  public static func TestOneCarAPlayerRolls() -> Void {
+    let wheels = TandemVmTestRolls.Scene(102.0);
+    VmScene.Car(9400ul, t"Vehicle.Car", new Vector4(20.0, 5.0, 0.0, 1.0));
+    let system = TandemVmTestRolls.System();
+    let event: TandemWheelsEvent;
+    event.kind = 3;
+    event.player = 2u;
+    event.vehicle = 2u;
+    event.b = 1;
+    system.m_puppets[0].car = EntityID.FromHash(9400ul);
+    wheels.VmOnExit(event, system);
+    system.m_puppets[0].car = EntityID.FromHash(9300ul);
+    let i = 0;
+    while i < 20 {
+      wheels.VmOnExit(event, system);
+      i += 1;
+    }
+    let rollers = wheels.VmRollers();
+    TandemVmEqualInt(ArraySize(rollers), 1, "one car followed");
+    TandemVmAssert(wheels.RollsByWord(EntityID.FromHash(9300ul)), "the last it left");
+  }
+
   // A partner's plain exit from our car it drove (lent), rolling: the
   // roller is our own car, not the partner's last copy; a plain exit plays
   // its own way out (no hard exit marked).

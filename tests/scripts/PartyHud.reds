@@ -81,6 +81,9 @@ public class TandemVmTestPartyHud {
   public static func TestAPartnersScanAndFightAreSaid() -> Void {
     TandemVmEqualStr(TandemPartyHud.DoingText(0, 0, 0, true), "", "walking about: nothing");
     TandemVmEqualStr(TandemPartyHud.DoingText(0, 4, 0, true), "In combat", "seen by an enemy");
+    TandemVmEqualStr(TandemPartyHud.DoingText(0, 16, 0, true), "Being noticed", "a guard turns to it");
+    TandemVmEqualStr(TandemPartyHud.DoingText(0, 20, 0, true), "In combat", "found: no longer only noticed");
+    TandemVmEqualStr(TandemPartyHud.DoingText(1, 16, 0, true), "", "down: Down alone");
     TandemVmEqualStr(TandemPartyHud.DoingText(0, 4, 8, true), "Scanning", "a scan in the fight");
     TandemVmEqualStr(TandemPartyHud.DoingText(0, 4, 1, true), "In combat", "a Sandevistan is no scan");
     TandemVmEqualStr(TandemPartyHud.DoingText(1, 4, 8, true), "", "down: Down alone");

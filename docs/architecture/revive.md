@@ -94,7 +94,8 @@
   if any, is left: not seen in the scripts). **Down with nobody reviving
   it for 120 s** (since it went down or the last revive stopped: a partner
   who cannot reach it, a scene, away from the keyboard) our V is out and
-  gets up beside a partner by the respawn's rules, "You are out" (scenario
+  gets up beside a partner by the respawn's rules, "You are out" and in how
+  long at most (scenario
   `revive-giveup`). Until then the game's own warning bar counts
   them, "You are down. Up beside NAME in 112 s" ("a partner" when several
   are up), after "You are down. NAME can revive you" had its 5 s
@@ -105,11 +106,16 @@
   `revive-countdown`: the rule, and the line by day, at night and with a name
   of 16 W (two lines), seen in game 2026-12-24; its French not yet. A revive clears it, and the
   120 s start again when it stops; with nobody up there is nothing to count.
+  Nor do they, a hold or the 5-minute cooldown run while a pause menu, ours
+  or a partner's, holds the world (`Follow`); a hold of ours over 2 s of
+  pause is given up: its key was let go under the menu, unheard.
   Not the game's HUD bar: it writes a percentage and plays its loading sound
   (`HUDProgressBarController`), for two minutes here. **Out is explained** (2026-12-26, not
-  run in game): down again within 5 minutes says so to its player
-  (`Revive-OutAgain`), and the partners who are up are told it needs no help
-  (`Revive-PlayerOutUp`: its body has no prompt). **Getting up sooner**
+  run in game): the revive says the 5 minutes, and down again within them
+  says so to its player (`Revive-OutAgain`); the partners are told that it needs
+  no help (`Revive-PlayerOutUp`: its body has no prompt), of the host's V only
+  that it is out (a quest's kill ends in its reload), and nothing when nobody
+  is up ("Everyone is down" says it: `OutKey`). **Getting up sooner**
   (`DownHold.reds`; scenario `revive-hold-up`: passed in
   game 2026-12-24, the longest name in English and French whole in the bar):
   from 20 s after the fall, a partner up and nobody reviving it, our V holds
@@ -128,7 +134,7 @@
   host quit or vanished, we were cut off) dies the game's normal way: death
   screen, the last save. With nobody else left in the session a downed V
   dies after 3 s (no V is up); after a lost session a guest gives the
-  host's reload 120 s. No save is made while our V is down or out
+  host's reload 120 s, none to a host that said goodbye (`SaidGoodbye`). No save is made while our V is down or out
   (`TandemSystem.IsSavingLocked`), so a game killed there reloads from
   before the fight like any death; nor while our V kneels at a revive or is
   kept from the car a downed partner sits in (`HoldsOurV`: a save keeps a V's

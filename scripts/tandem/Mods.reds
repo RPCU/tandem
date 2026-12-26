@@ -95,13 +95,12 @@ public abstract class TandemMods {
           TandemText.Notice(game, TandemMods.ReplacedKey(notice.kind), notice.name, s"\(notice.count)");
           break;
         case 2:
-          let differ = TandemMods.Comparison(notice.player, notice.name, false);
-          if StrLen(differ) > 0 {
-            TandemText.Say(game, SimpleMessageType.Neutral, 8.0, "Mods-Differ", TandemText.F("Mods-Differ", differ), TandemText.FE(true, "Mods-Differ", TandemMods.Comparison(notice.player, notice.name, true)));
-          }
+          TandemMods.SayDiffer(game, notice.player, notice.name);
           break;
         case 3:
-          TandemText.Notice(game, "Mods-Seen", notice.name, s"\(notice.count)");
+          // Their game tells them, each time it shows one otherwise; ours
+          // lists what they lack in Partners' mods. No news at every join.
+          TandemNative.Log("mods: " + TandemText.FE(true, "Mods-Seen", notice.name, s"\(notice.count)"));
           break;
         case 4:
           TandemText.Notice(game, "Mods-NamesCame", notice.name);
@@ -110,6 +109,30 @@ public abstract class TandemMods {
           break;
       }
     }
+  }
+
+  // Two games' mods differ: that they do and where the list is (the list
+  // itself ran to 381 characters on a line made for two rows). Whole in the log.
+  // Mods that only change how one's own game looks or sounds are no news.
+  private static func SayDiffer(game: GameInstance, player: Uint32, name: String) -> Void {
+    let differ = TandemMods.Comparison(player, name, true);
+    if StrLen(differ) == 0 {
+      return;
+    }
+    let english = TandemText.FE(true, "Mods-Differ", differ);
+    let theirs = TandemModsNative.ModCounts(player, true);
+    let ours = TandemModsNative.ModCounts(player, false);
+    if !TandemMods.Matters(theirs) && !TandemMods.Matters(ours) {
+      TandemNative.Log(s"mods: nothing a partner would notice: \(english)");
+      return;
+    }
+    TandemText.Say(game, SimpleMessageType.Neutral, 8.0, "Mods-Differ", TandemText.F("Mods-DifferWhere", name), english);
+  }
+
+  // ModCounts (by CategoryKey, their sum last) holds more than Mods-Category-Local.
+  public static func Matters(counts: array<Int32>) -> Bool {
+    let size = ArraySize(counts);
+    return size > 1 && counts[size - 1] > counts[size - 2];
   }
 
   // The notice of a kind: who ({1}) and how many ({2}).

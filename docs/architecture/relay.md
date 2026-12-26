@@ -34,13 +34,39 @@ between a session's host and guests; it never parses game traffic.
   everyone; past that every lookup waits for the next minute, so many
   sources together are no faster). Even with 256 live sessions and the
   total cap saturated, one hit takes ~24 days on average, against codes that
-  change every 10 minutes. Cost: a flood of wrong codes delays honest joins
-  by up to a minute; sources tracked are capped (4096).
+  change every 10 minutes.
+- **Wrong codes do not keep players out** (`codes.go`). A dozen addresses at
+  the pace each is allowed (10 a minute) used the 120 up, and every join by
+  code was refused while they went on. Half of it (60 a minute) is now
+  anyone's; once that is gone, a `ResolveCode` is answered with a
+  `Challenge` (open mode's: stateless, 26 bytes for 64) and the guest asks
+  again with its proof (`ResolveCodeProved`, 33): its address is real, not
+  one written on a datagram, and it cost some work. Proved lookups have the
+  other half, less whoever had 3 wrong codes in it since a day (an IPv4
+  address, an IPv6 /48). Only proved lookups count against an address, so
+  nobody can be blamed in its place.
+
+  <!-- prettier-ignore -->
+  | | one pot (before) | two halves |
+  | --- | --- | --- |
+  | wrong codes answered, at most | 172 800 a day | 172 800 a day |
+  | one hit on some session of 192 / 256 | 32 / 24 days | 32 / 24 days |
+  | one given code found in its 10 minutes | 1 in 895 000 | 1 in 895 000 |
+  | addresses that keep everybody out | 12 | 28 800 new ones a day (20 a minute, each heard and solving) |
+
+  The sources tracked are capped (4096); a new one past that is asked for its
+  proof and takes another's place, where it was ignored: 4096 made-up
+  addresses in 30 s kept everybody out too. Left: guessers enough to use the
+  second half up as well delay joins by code as before; joins by host ID
+  never are. Tests: `TestWrongCodesFromADozenAddressesStopNobody`,
+  `TestCodeFailuresFromEveryoneAreCapped`,
+  `TestWrongCodesAreRememberedUnderPressure`, `TestCodeProofsAreChecked`,
+  "wrong codes keep the relay busy…" (`tests/relay_test.cpp`).
 - **Abuse limits**: unknown addresses never get an answer to data (no
   reflection); only registration-type requests (register, resolve a code,
   a host ID's, a page of the lobby list), padded to 64 bytes or more, are
   answered from an unregistered address, and every answer is no larger
-  than its request (at most 24 bytes, a redirect to an IPv6 replica; a
+  than its request (at most 26 bytes, a challenge; a
   lobby page fits in the request that asked for it: no amplification);
   per-client packet and byte rate limits; at most `max-sessions`; idle
   clients forgotten after two minutes. A session takes 5 guests at once
@@ -652,6 +678,7 @@ Wire format (`relay/internal/relay/wire.go`, big-endian, `TNR1` + type):
 | 30 `Listed`           | state 1 (off, listed, refused)                               | relay → host                 |
 | 31 `ListSessions`     | region 1, shard 1, after 6, pad to 64…1200                   | client → relay (anyone)      |
 | 32 `SessionList`      | cursor 4, label, count 1, entries (code 6, flags 1, listing) | relay → client               |
+| 33 `ResolveCodeProved` | code 6, stamp 4, bits 1, MAC 16, nonce 8, pad 64 | guest → relay (unregistered) |
 
 A listing: players 1, max 1, protocol 2, game 2, release 3, name length 1,
 name. Type 28 is another change's (sealed registration).

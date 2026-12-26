@@ -280,7 +280,8 @@ neutralize: `PlayerPuppet.OnTargetNeutraliziedEvent` →
 measured health percentage, as `DrainStatPool` would. When any NPC dies, the
 host tells **every** player who damaged it (`NpcGone` already goes to all),
 and each game processes its own queue for that proxy, so assists pay XP
-like kills (a co-op choice; solo has only one player). [I]
+like kills (a co-op choice; solo has only one player). [I] Level XP and
+street cred too, for who took part: `progression.md`, "XP rules".
 
 ### 2.5 A V's defensive perks must run on that V's game
 
