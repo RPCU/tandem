@@ -873,7 +873,11 @@ public class TandemTradeTable {
   }
 
   private func Record() -> ref<TandemVRecord> {
-    let story = GameInstance.GetScriptableSystemsContainer(this.m_game).Get(n"TandemStorySystem") as TandemStorySystem;
+    return TandemTradeTable.RecordOf(this.m_game);
+  }
+
+  public static func RecordOf(game: GameInstance) -> ref<TandemVRecord> {
+    let story = TandemStorySystem.Get(game);
     let world = IsDefined(story) ? story.HostWorld() : null;
     return IsDefined(world) ? world.Record() : null;
   }
@@ -1714,10 +1718,9 @@ public final func GetStorageItems() -> array<ref<gameItemData>> {
 // Every move on the storage screen ends here (a click, the quantity
 // picker, the equipped-item confirmation). At a trade table nothing moves:
 // the table takes note. At a storage of our own world (the stash, a car's
-// trunk) while our V's record is in force (the host's world, or its gains
-// given at home) nothing moves either: the storage is never in the record,
-// so a deposit would be gone at home and a withdrawal there twice
-// (progression.md, "Not carried"; progress::Home::StorageLocked).
+// trunk) while our V's record is in force (progress::Home::StorageLocked):
+// what our V puts in is kept its own in the record, and only that comes out
+// again (Stored.reds, VRecord.reds StoreMove).
 @wrapMethod(VendorDataManager)
 public final func TransferItem(source: wref<GameObject>, target: wref<GameObject>, itemData: wref<gameItemData>, amount: Int32) -> Void {
   let game = GetGameInstance();
@@ -1731,8 +1734,7 @@ public final func TransferItem(source: wref<GameObject>, target: wref<GameObject
     return;
   }
   if TandemWorldOverlay.StorageLocked() {
-    TandemNative.Log("v record: a storage move refused (the host's world: the stash is not in our V's record)");
-    TandemText.NoticeAs(game, SimpleMessageType.Neutral, 4.0, "HostWorld-StorageLocked");
+    TandemStorageMove(this, source, target, itemData, amount);
     return;
   }
   let player = GetPlayer(game);
@@ -1740,6 +1742,27 @@ public final func TransferItem(source: wref<GameObject>, target: wref<GameObject
     TandemLoot.Back(itemData);
   }
   wrappedMethod(source, target, itemData, amount);
+}
+
+// A storage's move in the host's world: as much of it as our V's record can
+// answer for, through the game's own transfer.
+public static func TandemStorageMove(screen: ref<VendorDataManager>, source: wref<GameObject>, target: wref<GameObject>, itemData: wref<gameItemData>, amount: Int32) -> Void {
+  let game = GetGameInstance();
+  let player = GetPlayer(game);
+  let record = TandemTradeTable.RecordOf(game);
+  let taking = IsDefined(target) && IsDefined(player) && target.GetEntityID() == player.GetEntityID();
+  let may = IsDefined(record) ? record.StoreMove(itemData, amount, taking) : 0;
+  if may <= 0 {
+    TandemNative.Log("v record: a storage move refused (the host's world: not in our V's record)");
+    TandemText.NoticeAs(game, SimpleMessageType.Neutral, 6.0, taking ? "HostWorld-StorageBefore" : "HostWorld-StorageLocked");
+    return;
+  }
+  if taking {
+    TandemLoot.Back(itemData);
+  }
+  let id = itemData.GetID();
+  GameInstance.GetTransactionSystem(game).TransferItem(source, target, id, may);
+  record.StoreMoved(id, taking ? source : target);
 }
 
 // The screen is up: if it is ours, its title is the trade and its hints
@@ -1755,8 +1778,8 @@ protected cb func OnSetUserData(userData: ref<IScriptable>) -> Bool {
   } else if IsDefined(table) && IsDefined(this.m_storageUserData) && table.WasTable(this.m_storageUserData.storageObject) {
     table.Late(this);
   } else if IsDefined(this.m_storageUserData) && TandemWorldOverlay.StorageLocked() {
-    // Our own stash or a car's trunk: looked at, nothing moved (TransferItem).
-    TandemText.NoticeAs(GetGameInstance(), SimpleMessageType.Neutral, 6.0, "HostWorld-StorageLocked");
+    // Our own stash or a car's trunk in the host's world (Stored.reds).
+    TandemText.NoticeAs(GetGameInstance(), SimpleMessageType.Neutral, 8.0, TandemWorldOverlay.Overlay() ? "HostWorld-Storage" : "HostWorld-StorageLocked");
   }
   return result;
 }

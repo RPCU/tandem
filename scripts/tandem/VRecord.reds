@@ -82,6 +82,8 @@ public class TandemVRecord {
   // What our V used for good, counted since this load or its record's
   // beginning (UsedForGood.reds).
   private let m_used: ref<TandemUsedForGood>;
+  // What our V put in our own world's storage in the host's (Stored.reds).
+  private let m_stored: ref<TandemStored>;
 
   public func Start(game: GameInstance, story: ref<TandemStorySystem>) -> Void {
     this.m_game = game;
@@ -123,6 +125,69 @@ public class TandemVRecord {
     if this.m_listening {
       GameInstance.GetSystemRequestsHandler().UnregisterFromCallback(n"OnSavingComplete", this, n"OnSaved");
       this.m_listening = false;
+    }
+  }
+
+  private func Stored() -> ref<TandemStored> {
+    if !IsDefined(this.m_stored) {
+      this.m_stored = TandemStored.New(this.m_game);
+    }
+    return this.m_stored;
+  }
+
+  // A move on the storage screen while the storage is locked (Trade.reds):
+  // how many of the item may go, noted as asked; 0: none. In the host's
+  // world alone: before it applies and while the gains are given at home,
+  // the record does not read our V.
+  public func StoreMove(item: wref<gameItemData>, amount: Int32, taking: Bool) -> Int32 {
+    if !TandemWorldOverlay.Overlay() || !IsDefined(item) {
+      return 0;
+    }
+    // (The host's quest props go back to it as we leave: never stored.)
+    let props: array<TweakDBID>;
+    if IsDefined(this.m_story) {
+      props = this.m_story.SessionItemRecords();
+    }
+    if !taking && ArrayContains(props, ItemID.GetTDBID(item.GetID())) {
+      return 0;
+    }
+    let may = this.Stored().May(item, amount, taking);
+    if may <= 0 {
+      return 0;
+    }
+    if !taking && Equals(ItemID.GetStructure(item.GetID()), gamedataItemStructure.Unique) {
+      // (Its own state as it goes: read a few items a tick otherwise.)
+      this.ReadData(1, item);
+    }
+    this.Stored().Asked(item.GetID(), may, taking);
+    return may;
+  }
+
+  // The move was made: the item's data where it is now.
+  public func StoreMoved(id: ItemID, storage: wref<GameObject>) -> Void {
+    this.Stored().Settle();
+    if IsDefined(storage) {
+      this.Stored().Data(id, GameInstance.GetTransactionSystem(this.m_game).GetItemData(storage, id));
+    }
+  }
+
+  // In the V now, as what a security locker holds (Lockers).
+  private func SnapStored() -> Void {
+    let stored = this.Stored();
+    stored.Settle();
+    let i = 0;
+    while i < stored.Size() {
+      let id = stored.IdAt(i);
+      let record = ItemID.GetTDBID(id);
+      let count = stored.CountAt(i) - this.TakeOut(record, ItemID.GetRngSeed(id), stored.CountAt(i));
+      if count > 0 {
+        let seed = TandemVRecord.HasState(id) ? this.NameItem(id) : ItemID.GetRngSeed(id);
+        TandemWorldOverlay.SnapItem(1, record, seed, count);
+        if Equals(ItemID.GetStructure(id), gamedataItemStructure.Unique) && IsDefined(stored.DataAt(i)) {
+          ArrayPush(this.m_dataItems, stored.DataAt(i));
+        }
+      }
+      i += 1;
     }
   }
 
@@ -305,6 +370,7 @@ public class TandemVRecord {
         TandemNative.Log("home: our bags dropped before this load (if any) go to nobody: our pack is a save's, from before them");
       }
     }
+    this.Stored().Settle();
     for used in TandemStreaming.TakeStreamed(TandemStreamKind.SecurityLocker()) {
       this.LockerUsed(used.entity, used.attached);
     }
@@ -1220,6 +1286,7 @@ public class TandemVRecord {
         }
         i += 1;
       }
+      this.SnapStored();
       this.SnapHeld();
       this.KeptInLockers();
     }
@@ -1461,6 +1528,7 @@ public class TandemVRecord {
   }
 
   private func ForgetLockers() -> Void {
+    this.m_stored = TandemStored.New(this.m_game);
     ArrayClear(this.m_lockers);
     ArrayClear(this.m_lockerBack);
     ArrayClear(this.m_heldIn);

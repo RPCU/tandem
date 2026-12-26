@@ -38,7 +38,7 @@ tandem does, with the scenario that checks it in game.
 | Ripperdocs, clothing stores | as vendors | each player's game | the same vendor, type ripperdoc; cyberware goes on the local V (§13.38.5); the hub shows the ripperdoc's tabs for a vendor of that type (§13.80) | as vendors; the new look reaches the others when the screen closes (the look resend, `activities.md`) |
 | Vending machines, drop points | each player's own device | each player's game | the game's own device, `GetPlayer` pays, the can is dropped in that game's world (§13.38.5, §13.80), and by every other game's copy of the machine (`loot.md`, "A vending machine's sale") | nothing needed (gig hand-ins stay the host's: its quests) |
 | Crafting, upgrading, disassembling | each player's own | that player's game | `CraftingSystem` holds one craft book, the local player's (§13.38.5) | nothing needed |
-| Stash | each player's own | that player's game | a device of the player's own world with its own inventory (§13.38.5) | a guest in the host's world looks, moves nothing ("Not carried") |
+| Stash | each player's own | that player's game | a device of the player's own world with its own inventory (§13.38.5) | a guest in the host's world stores and takes back its own, nothing else ("Not carried") |
 | Owned vehicles (details: [`garage.md`](garage.md)) | each player's own garage; a partner drives one by its owner's word (`lend`) | that player's game | the native `VehicleSystem`, per save (§13.38.5) | was (a summoned car is its driver's; the others get a copy); built: lending, vehicles earned together credited in the ledger |
 | Apartments | each player's own; the host's door is the host's | each player's game | a door's lock is persistent state of each game's own door (§13.38.5) | the host's door state reaches the guest (`devices.md`): a guest follows the host in; not run in game (see "Doors") |
 | Fast travel points | each player's own map | that player's game | `FastTravelSystem`'s list is persistent per save, registered locally (§13.38.5) | was (a regroup never adds a point: Travel.reds) |
@@ -569,17 +569,21 @@ failed`. No menu, no question.
   whose graph did not produce it corrupts it (Should a guest be offered…,
   below). Nothing fell out for free. What a guest did itself apart is set
   done at home (`quest-carryover.md`).
-- **The stash**, and a car's trunk (the same storage): the guest's own
-  world's, in memory in the host's world; moved, an item put in would be
-  gone at home, one taken out there twice. So the storage screen opens
-  (looked at) but moves nothing while the V's record is in force: from
-  the join's save, through the host's world, to the gains' rounds at home
-  (`progress::Home::StorageLocked`). Every move of the screen ends in
-  `VendorDataManager.TransferItem` (a click, the quantity picker, the
-  equipped-item confirmation), the call a trade's table already takes over
-  (proven in game by `trade-peer`): refused there, with
-  `HostWorld-StorageLocked` at the screen's opening and at each move; a
-  trade's table (its storage object the partner's puppet) moves as before.
+- **The stash**, and a car's trunk (the same storage), as our own save has
+  it: in memory in the host's world, never in the record. **What our V puts
+  in** there stays its own (`Stored.reds`, 2026-12-26, not run in game; until
+  then nothing moved): counted in the V now as what a security locker holds
+  (below), with its state read as it goes in, so it is in V's pack at home,
+  however the session ends. **Only what it put in comes out again**, counted
+  by the item's own id: what the storage held before is our save's and would
+  be there twice (`HostWorld-StorageBefore`). A move is read back from what
+  V holds before and after it, now and at the next tick, never assumed. Every
+  move of the screen ends in `VendorDataManager.TransferItem` (a click, the
+  quantity picker, the equipped-item confirmation), the call a trade's table
+  already takes over. Refused whole outside the host's world while the
+  record is in force (`progress::Home::StorageLocked`: the join's save, the
+  gains' rounds at home), `HostWorld-StorageLocked`; a trade's table (its
+  storage object the partner's puppet) moves as before.
 - **A security locker** (a club's or a venue's weapons check: Clouds,
   Black Sapphire…) takes every weapon and quick slot item into its own
   inventory (`DisarmComponent.DisarmOwner`) until V takes them back
@@ -625,9 +629,9 @@ ToSetAside`, `AsideName`; `RecordsSetAside`), never deleted: no V takes
    is not built: `Restore` sets the loaded V to the record's state, so it
    would take that V's own items (a way to move gains between characters
    needs a differences-only give).
-2. **The stash.** Refused in the host's world (taken 2026-12-14: its
-   screen moves nothing while the record is in force). Or: the stash in
-   the record, set back at home (needs the game).
+2. **The stash.** What our V stores in the host's world is in its pack at
+   home, not in the stash (taken 2026-12-26). Or: the stash in the record,
+   set back at home (needs the game).
 3. **Carry capacity.** Its shards are counted where the game adds them and
    carried (the user, 2026-12-24).
 4. **The join's save for a join of the co-op menu.** None is written (the

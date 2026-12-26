@@ -256,7 +256,7 @@ public class TandemText {
       "Interact-HostOnly", "Interact-Taken", "Interact-TooFar",
       "Interact-Missing", "Interact-Busy", "Trade-NotNow", "Phone-Unreachable", "Turrets-Busy",
       "Saves-Offer", "Saves-OfferAlone", "Session-HostFailed", "Session-JoinGaveUp", "Session-NoGameHasCode",
-      "Turrets-BusyCamera", "Remote-CarBusy", "Remote-CarTheirs", "HostWorld-Held", "HostWorld-Waiting", "HostWorld-SaveNow", "HostWorld-StorageLocked",
+      "Turrets-BusyCamera", "Remote-CarBusy", "Remote-CarTheirs", "HostWorld-Held", "HostWorld-Waiting", "HostWorld-SaveNow", "HostWorld-StorageLocked", "HostWorld-Storage", "HostWorld-StorageBefore",
       "HostWorld-Home", "HostWorld-HomeFrom", "HostWorld-HomePart", "HostWorld-HomeBooster",
       "Saves-GuestCharacter", "Saves-GuestFailed", "Saves-GuestJoinSaving", "Saves-GuestNoRejoin",
       "Saves-GuestBlocked"
@@ -1137,7 +1137,9 @@ public class TandemTextEnglish extends ModLocalizationPackage {
     this.Text("Tandem-HostWorld-SetAside", "{1} earlier co-op record(s) set aside");
     this.Text("Tandem-Strand-Back", "Back where you joined: {1}'s story had you somewhere yours hasn't reached");
     this.Text("Tandem-HostWorld-SaveNow", "Your V's co-op gains are given but not saved yet: save now to keep them");
-    this.Text("Tandem-HostWorld-StorageLocked", "Co-op: your stash and car trunks stay as your own save has them: nothing goes in or out in the host's world");
+    this.Text("Tandem-HostWorld-StorageLocked", "Co-op: your storage is closed while your V is being saved: try again in a moment");
+    this.Text("Tandem-HostWorld-Storage", "What you put here is still yours: take it back when you like, and at home it is in your pack. What was here before stays");
+    this.Text("Tandem-HostWorld-StorageBefore", "That was here before you joined: it waits for you at home");
     this.Text("Tandem-Saves-Offer", "Back in your own world. Your V keeps all it earned in {1}'s game: save to keep it for good");
     this.Text("Tandem-Saves-OfferAlone", "Back in your own world. Your V keeps all it earned in co-op: save to keep it for good");
     this.Text("Tandem-Saves-OfferHint", "Save your V");
@@ -1999,7 +2001,9 @@ public class TandemTextFrench extends ModLocalizationPackage {
     this.Text("Tandem-HostWorld-SetAside", "{1} ancien(s) enregistrement(s) de coop mis de côté");
     this.Text("Tandem-Strand-Back", "De retour là où vous avez rejoint : l'histoire de {1} vous avait mené là où la vôtre n'est pas encore");
     this.Text("Tandem-HostWorld-SaveNow", "Les gains de coop de votre V sont donnés mais pas encore sauvegardés : sauvegardez pour les garder");
-    this.Text("Tandem-HostWorld-StorageLocked", "Coop : votre planque et vos coffres de voiture restent tels que votre sauvegarde les a : rien n'y entre ni n'en sort dans le monde de l'hôte");
+    this.Text("Tandem-HostWorld-StorageLocked", "Coop : votre rangement est fermé pendant la sauvegarde de votre V : réessayez dans un instant");
+    this.Text("Tandem-HostWorld-Storage", "Ce que vous rangez ici reste à vous : reprenez-le quand vous voulez, et chez vous il sera dans votre sac. Ce qui y était déjà ne bouge pas");
+    this.Text("Tandem-HostWorld-StorageBefore", "C'était là avant que vous ne rejoigniez : cela vous attend chez vous");
     this.Text("Tandem-Saves-Offer", "De retour dans votre monde. Votre V garde tout ce qu'il a gagné dans la partie de {1} : sauvegardez pour le garder pour de bon");
     this.Text("Tandem-Saves-OfferAlone", "De retour dans votre monde. Votre V garde tout ce qu'il a gagné en coop : sauvegardez pour le garder pour de bon");
     this.Text("Tandem-Saves-OfferHint", "Sauvegarder votre V");

@@ -365,6 +365,9 @@ The world and the story are the host's save. As a guest:
   and quests are back as they were. Quests done with the host are noted in
   your save, so their rewards are not paid twice when your own story gets
   there.
+- **Your stash and car trunks** work in a friend's game for what you store
+  there: take it back when you like; at home it is in your pack. What was in
+  them before you joined waits for you at home.
 - **You give back the host's quest items** (keycards, quest shards and
   props) when you leave, so they cannot unlock your own quests out of
   order.
