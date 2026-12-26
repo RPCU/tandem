@@ -1399,6 +1399,46 @@ public class TandemVmTestTraffic {
     TandemVmAssert(next.VmTestAdopts(car, at), "one that stays is its body");
   }
 
+  // Placed with its driver, it is not parked by its flags: our own copy on its
+  // very spot kept it without a body, its driver waiting for a seat
+  // (2026-12-26). Once it has stood for 3 s ours is its body; one that drives
+  // past ours takes nothing.
+  public static func TestOneStandingWithItsDriverTakesOurCopy() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let own = VmTraffic.World(8882ul, new Vector4(20.0, 0.0, 0.0, 1.0));
+    traffic.VmTestLive(own);
+    VmStreet.Share(43u, new Vector4(20.0, 0.0, 0.0, 1.0));
+    let car = new TandemCar();
+    car.id = 43u;
+    car.record = t"Vehicle.Test";
+    car.flags = 32;
+    car.x = 20.0;
+    traffic.VmTestAdd(car);
+    let t = 10.0;
+    while t < 12.9 {
+      traffic.VmTestCheck(t);
+      TandemVmAssert(!EntityID.IsDefined(car.body), "it may only be passing");
+      t += 1.0;
+    }
+    while t < 20.0 {
+      traffic.VmTestCheck(t);
+      t += 1.0;
+    }
+    TandemVmAssert(car.body == own.GetEntityID(), "it stands: ours is its body");
+    let passing = new TandemCar();
+    passing.record = t"Vehicle.Test";
+    passing.flags = 32;
+    passing.stoodAt = t - 1.0;
+    let next = new TandemTraffic();
+    next.VmTestStart(t, 7u);
+    next.VmTestLive(own);
+    TandemVmAssert(!next.VmTestAdopts(passing, new Vector4(20.0, 0.0, 0.0, 1.0)), "one that passes takes nothing");
+  }
+
   // Our V in its own copy of a car a partner drove off with: it stays our
   // V's, though the two were parked at one spot.
   public static func TestOurVsCarIsNoPair() -> Void {

@@ -108,6 +108,8 @@ public class TandemCar {
   public let x: Float;
   public let y: Float;
   public let z: Float;
+  // Another game's, bodiless: since when it has not moved (CheckBody).
+  public let stoodAt: Float;
   // Proxies, the consistency checks: since when its body is missing (0: not so).
   public let goneSince: Float;
   // (a proxy) how many times its body was spawned again in a row.
@@ -1231,7 +1233,7 @@ public class TandemTraffic {
     let i = 0;
     while i < ArraySize(this.m_live) {
       let vehicle = this.m_live[i];
-      if this.m_liveRecords[i] == car.record && IsDefined(vehicle) && TandemTrafficRules.AdoptsOwn(this.ApartOf(car, vehicle.GetEntityID(), this.m_livePlaces[i], at), car.claimed, (car.flags & 1) != 0) {
+      if this.m_liveRecords[i] == car.record && IsDefined(vehicle) && TandemTrafficRules.AdoptsOwn(this.ApartOf(car, vehicle.GetEntityID(), this.m_livePlaces[i], at), car.claimed, this.StandsThere(car)) {
         let id = vehicle.GetEntityID();
         let free = !IsDefined(this.FindBody(id)) && !ArrayContains(this.m_taken, id) && !entities.IsManaged(id) && this.StandsParked(vehicle, id);
         let body = TandemTraffic.Body(this.m_game, id);
@@ -1250,6 +1252,20 @@ public class TandemTraffic {
   // none at all where that car was parked as its game announced it, wherever
   // it was moved since (each world has its own copy at that spot; a placed
   // one goes by its own id, the same in every game).
+  private func NoteStanding(car: ref<TandemCar>, said: Vector4) -> Void {
+    if car.stoodAt <= 0.0 || Vector4.Distance(said, Vector4(car.x, car.y, car.z, 1.0)) > 0.5 {
+      car.stoodAt = this.m_now;
+    }
+  }
+
+  // Another game's car that stands: parked, or somebody at its wheel and not
+  // moved for 3 s (Check). One placed with its driver is not parked by its
+  // flags: our own copy of it on the very spot kept its body put off for good,
+  // its driver waiting for a seat ("workspot not entered", 2026-12-26).
+  private func StandsThere(car: ref<TandemCar>) -> Bool {
+    return (car.flags & 1) != 0 || car.stoodAt > 0.0 && this.m_now - car.stoodAt >= 3.0;
+  }
+
   private func ApartOf(car: ref<TandemCar>, id: EntityID, there: Vector4, at: Vector4) -> Float {
     // (Ours moved too while another shared car had it for its body: by the
     // spot it was first known by.)
@@ -2490,6 +2506,7 @@ public class TandemTraffic {
     // stand there kept its body put off for good (OwnNear: its driver waited
     // 20 s for a seat, pair-crowd-crossings 2026-12-24).
     let said = this.Spot(car);
+    this.NoteStanding(car, said);
     car.x = said.X;
     car.y = said.Y;
     car.z = said.Z;

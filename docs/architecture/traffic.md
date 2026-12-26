@@ -330,7 +330,9 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   record of ours nobody is shown takes it as its body
   (`traffic::AdoptsOwn`, `street: vehicle N … takes our unshared copy`):
   before, OwnNear put the proxy off for good and the owner's car stood still
-  here. Shared on both sides after a join, each showed twice on both screens
+  here. So does one that has stood for 3 s with somebody at its wheel (`StandsThere`):
+  one placed with its driver is not parked by its flags, and its driver waited for a
+  seat for good (`workspot not entered`, two drives 2026-12-26). Shared on both sides after a join, each showed twice on both screens
   (16777608 and 67109536, proof-dents 2026-12-21); pair-devices-mine checks both
   lists for a proxy beside ours or a bodiless one beside our unshared copy. **Our own copy that
   streams in after** a body we spawned for that car (a partner's car shown
