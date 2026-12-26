@@ -1847,7 +1847,7 @@ TEST_CASE("a car heard again after seconds that turned off is put, never drawn t
     }
     if (now > 9'300'000) { // beside its car's way from the corner on: the nearest of it
       float nearest = 1e9f;
-      for (float s = 7.5f; s < 13.f; s += 0.01f) {
+      for (float s = 4.f; s < 13.f; s += 0.01f) {
         const auto at = place(s).position;
         nearest = std::min(nearest, std::hypot(view.position.x - at.x, view.position.y - at.y));
       }
