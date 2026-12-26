@@ -1,5 +1,6 @@
 # A partner with a woman's V on our man's game: each of the four arm cyberwares drawn in her hands shows, her own arms hidden under it, and hers again once put away (BODY=male: a man's, by the engine's own way)
 # shellcheck shell=bash disable=SC2317,SC2154
+# regression: passed in game 2026-12-26 (#1376)
 # The engine puts drawn arms on a body for our own V's sex alone (research
 # appearance.md §13.517): hers had none (arms-host, combat-throw-launcher,
 # fpp-pose-wheelchair, 2026-12-25). Our V must be a man for what this tests;

@@ -75,7 +75,7 @@ note "entry $entry: $(tr '\n' ';' <<<"$indices")"
 awk '$1 < 0 || $1 >= 16384 { bad = 1 } END { exit bad }' <<<"$indices" || fail "a member id of entry $entry outside its 16384 (256 players' 64): $(tr '\n' ';' <<<"$indices")"
 victim=$(awk '$1 > 0 && $3 == "alive" { print $2; exit }' <<<"$(sort -n <<<"$indices")")
 [ -n "$victim" ] || fail "entry $entry has no member alive past its first: $(tr '\n' ';' <<<"$indices")"
-pat "${WHERE:-kabuki-market}"
+pat "$(spot "${WHERE:-kabuki-market}" | awk '{ print $1 + 3, $2, $3, $4 }')" # (2026-12-24) never on our V's spot
 await_preport 20 "npc placed: proxy $victim " npc placed
 mark
 pmark
@@ -85,7 +85,7 @@ expect "ledger: placed npc .* died in player [0-9]+.s game at" 20
 note "killed: npc $victim of entry $entry ($count)"
 happened "$count" 'people of one entry, each under a member id of its own, one of them killed'
 # Proof 2. Both away, then the partner alone at the entry.
-pat "${AWAY:-drake-ave}"
+pat "$(spot "${AWAY:-drake-ave}" | awk '{ print $1 + 3, $2, $3, $4 }')" # (2026-12-24) never on our V's spot
 at "${AWAY:-drake-ave}"
 pause 10 # settle: the corner's NPCs gone from both worlds (no line says when)
 pmark

@@ -415,6 +415,19 @@ public class TandemVmTestHeldBack {
     TandemVmAssert(npcs.VmTestStoodIn(first) || npcs.VmTestStoodIn(second), "a second stand-in: one of the two is it");
   }
 
+  // The test reset deletes one we announced that came back from another
+  // player on a body we spawned, never one of our own world.
+  public static func TestTheResetDeletesOneHandedBack() -> Void {
+    let npcs = TandemVmTestHeldBack.Begin(1, 0);
+    npcs.VmTestYou(1u);
+    let own = VmScene.Npc(9846ul, t"Character.Test", new Vector4(5.0, 0.0, 0.0, 1.0));
+    npcs.VmTestOurs(own, 912u, false);
+    TandemVmEqualInt(npcs.DeleteInheritedForTests(), 0, "our own world's stays");
+    let back = VmScene.Npc(9847ul, t"Character.Test", new Vector4(6.0, 0.0, 0.0, 1.0));
+    npcs.VmTestTakenOver(back, 913u);
+    TandemVmEqualInt(npcs.DeleteInheritedForTests(), 1, "the one handed back goes");
+  }
+
   // Its stand-in died here and its body is gone: ours is that person, kept
   // out for the ledger, never shown again.
   public static func TestTheDeadStayOut() -> Void {
@@ -550,6 +563,11 @@ public func VmTestFollow(now: Float) -> Void {
   this.m_now = now;
   this.m_stands.Round(now);
   this.FollowEvents(now);
+}
+
+@addMethod(TandemNpcs)
+public func VmTestYou(you: Uint32) -> Void {
+  this.m_you = you;
 }
 
 @addMethod(TandemNpcs)

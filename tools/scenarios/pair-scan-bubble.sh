@@ -22,11 +22,18 @@ way() {
   pquery to2 car player "$who"
   here=$(metres "$from1" "$to1") there=$(metres "$from2" "$to2")
   note "$name: player $who's car went $here m on our game, $there m on the partner's (between $least and $most)"
+  way1=$here
   awk -v h="$here" -v t="$there" -v l="$least" -v m="$most" 'BEGIN { exit !(h >= l && t >= l && h <= m && t <= m) }' ||
-    fail "$name: $here m on our game, $there m on the partner's, not between $least and $most"
+    case $name in
+    # (2026-12-24) the car not up to its speed before any scan: the
+    # drive, not the bubble (a shop front at kabuki-east-road)
+    'before the scan'* | 'a second car before'*) fail "not staged: $name: $here m on our game, $there m on the partner's, not between $least and $most" ;;
+    *) fail "$name: $here m on our game, $there m on the partner's, not between $least and $most" ;;
+    esac
 }
-# road AHEAD: that many metres along jumps-street from its spot (its yaw).
-road() { spot jumps-street | awk -v d="$1" '{ a = $4 * atan2(1, 1) / 45; printf "%.1f %.1f", $1 - d * sin(a), $2 + d * cos(a) }'; }
+# SCAN_AT: the drives' start (a fixture): our car is called there and driven by
+# the game's AutoDrive, which keeps to the road.
+SCAN_AT=${SCAN_AT:-test-field}
 # However it ends: the drive's pilot stopped while the world still runs, the
 # car braked, its driver out, the partner out of it. A failed run left the
 # pilot at the wheel, the next reset's loading screen took its key's release,
@@ -58,57 +65,66 @@ scan_off() {
 }
 # (The harness's own trap goes with it: tools/scenario.sh.)
 trap 'scan_off || true; phase_report; early_stop; mirrors_stop; relay_stop' EXIT
-# driving LOG: the pilot's steering is tried out, the car goes (4 s from the
-# start; a scan before it slowed a car that stood).
+# drive_file LEAST: the drive's routine: LEAST m/s reached, then 25 s more.
+drive_file() {
+  printf '%s\n' 'limit 110' 'needs veh == 1' \
+    'until autoavail == 1 timeout 15' 'act autodrive on' 'until auto == 1 timeout 5' \
+    "until speed > $1 timeout 60" 'wait 25' 'optional act autodrive off' >"$out/scan-drive.pilot"
+}
+# driving LOG: the car goes at the speed the drive waits for (a scan before it
+# slowed a car that stood).
 driving() {
-  for _ in $(seq 1 80); do
-    grep -q 'ok: calibrate steer' "$1" && return 0
+  for _ in $(seq 1 280); do
+    ! grep -q 'ok: until speed' "$1" || return 0
     kill -0 "$driver" 2>/dev/null || break
     sleep 0.25
   done
-  fail "the car did not start: $(tail -2 "$1" | tr '\n' ' ')"
+  fail "not staged: the car did not get up to its speed: $(grep -E 'FAIL|ok:' "$1" | tail -1)"
 }
 # scanned WHO SPEED: our car, driven by us at SPEED with the partner's V in
 # it, and WHO (ours or partner) scans for 5 s.
 scanned() {
   local who=$1 speed=$2 say=cmd slows=expect_partner
   if [ "$who" = partner ]; then say=pcmd slows=expect; fi
-  # (62 m up is that street's own height, over the test field's: the road is
-  # straight there for 300 m, fixtures.txt.)
-  at jumps-street
+  at "$SCAN_AT"
   wheel=ours
   take_car
   await_pvalue pdriver '~' ' seat_front_left ' 30 mounted player 1
   pcmd vehicle ride
   await_value seated '~' ' seat_(front_right|back_left|back_right) ' 15 mounted player "$pid"
   pause 2 # settle: the seat's entry animation ends (no line says it)
-  {
-    echo 'limit 60'
-    echo 'needs veh == 1'
-    echo 'calibrate steer'
-    echo "drive $(road 290) speed $speed"
-  } >"$out/scan-drive.pilot"
+  # At least 10 m/s when the scan begins, 16 where 25 is asked.
+  local least=8 v slow
+  drive_file 10
+  if [ "$speed" -ge 25 ]; then
+    least=14
+    drive_file 16
+  fi
+  $game pilot run "$out/scan-drive.pilot" >"$out/pilot-$who-$speed.log" 2>&1 &
+  driver=$!
+  driving "$out/pilot-$who-$speed.log"
   # Both games record the ride: the engine's dilation, what is sent and drawn.
   cmd vehicle ride record 20
   expect 'vehicle ride record: 20(\.0+)? s, started' 5
   pcmd vehicle ride record 20
   expect_partner 'vehicle ride record: 20(\.0+)? s, started' 5
-  $game pilot run "$out/scan-drive.pilot" >"$out/pilot-$who-$speed.log" 2>&1 &
-  driver=$!
-  driving "$out/pilot-$who-$speed.log"
-  pause 4 # settle: up to its speed before the scan (time-based; the way below says it)
-  way "before the scan at $speed m/s" 1 "$((speed / 2))" "$((speed * 4))"
+  # Judged at the speed the car has when the scan begins, the limits scaled to
+  # it.
+  way "before the scan (asked $speed m/s)" 1 "$least" 100
+  v=$way1
+  slow=$(awk -v v="$v" 'BEGIN { s = v * 0.15; printf "%.2f", s < 1 ? 1 : s }')
+  note "the car at $v m/s when the scan begins: in the bubble 0 to $slow m, after it $(awk -v v="$v" 'BEGIN { print v / 2 }') to $(awk -v v="$v" 'BEGIN { print v * 4 }') m"
   mark
   pmark
   $say time scan "$scan" 5
   scans=$((scans + 1))
   $slows 'time: our V slowed to 0\.0[0-9]*, our world with it .in another V.s bubble, a scanner.s.' 3
   pause 1 # settle: slowed on both games, the news and the first tenth of a second gone
-  way "$who scans at $speed m/s" 1 0 3
+  way "$who scans at $v m/s" 1 0 "$slow"
   shotpair "pair-scan-bubble-$who-$speed"
   $slows 'time: our V back to its own speed after [0-9]' 8
   pause 1 # settle: the car at its speed again on both games
-  way "after the scan at $speed m/s" 1 "$((speed / 2))" "$((speed * 4))"
+  way "after the scan at $v m/s" 1 "$(awk -v v="$v" 'BEGIN { print v / 2 }')" "$(awk -v v="$v" 'BEGIN { print v * 4 }')"
   car_apart "after-$who-$speed" 8 1
   wait "$driver" || note "our drive: $(tail -1 "$out/pilot-$who-$speed.log")"
   # (One drive a scenario: a car called while it is out stays where it
@@ -163,21 +179,17 @@ expect_partner 'time: our V back to its own speed after [0-9]' 10
 # ---- one car, its passenger scans ----
 scanned partner 10
 # ---- a car of its own inside the bubble ----
-at jumps-street
-pat jumps-street
+at "$SCAN_AT"
+# The partner 7 m beside ours, never on its spot: one V held inside the other's
+# body does not move.
+pat "$(spot "$SCAN_AT" | awk '{ print $1 + 7, $2, $3, $4 }')"
 wheel=partner
 take_car partner
 await_value pdriver '~' ' seat_front_left ' 30 mounted player "$pid"
-{
-  echo 'limit 60'
-  echo 'needs veh == 1'
-  echo 'calibrate steer'
-  echo "drive $(road 140) speed 12"
-} >"$out/scan-drive.pilot"
+drive_file 8
 pgame pilot run "$out/scan-drive.pilot" >"$out/pilot-second.log" 2>&1 &
 driver=$!
 driving "$out/pilot-second.log"
-pause 3 # settle: the partner's car on its way (time-based)
 way "a second car before the scan" "$pid" 5 48
 mark
 pmark

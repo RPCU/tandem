@@ -9,6 +9,9 @@
 # V together and fire with their sounds; the partner is hurt by its own
 # copy's shots only; green and silent on both once turned.
 ensure host
+# (The yard by arasaka-park, its sentry 10 to 40 m off: the search from the
+# fixtures found none in 10 minutes, 2026-12-25.)
+TURRET_AT=${TURRET_AT:-turret-yard}
 at_device TURRET_AT sentry 10 40
 mark
 cmd device near sentry

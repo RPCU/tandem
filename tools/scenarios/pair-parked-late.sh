@@ -39,6 +39,20 @@ synced
 parked=$(cars "$(since)" | awk -v x="$hx" -v y="$hy" '$1 != "proxy" && ($3 - x) ^ 2 + ($4 - y) ^ 2 < 3600' | grep -c . || true)
 note "$parked car(s) of our world within 60 m of $where"
 happened "$parked" 'parked cars of our world where the partner comes back'
+# First to where the two are linked (150 m) and its own cars not yet
+# streamed in: our copies stand there before its own come (2026-12-24: its
+# own came first, nothing to judge).
+if [ "${APPROACH:-kabuki-market}" != none ]; then
+  for way in ${APPROACH_WAYS:-"135 0" "0 135" "0 -135" "-135 0"}; do
+    read -r ax ay <<<"$way"
+    from=$(psettled_lines)
+    pcmd teleport "$(awk -v x="$hx" -v y="$hy" -v a="$ax" -v b="$ay" 'BEGIN { print x + a, y + b }') $hz $hyaw"
+    from=$(settled_before partner "$from")
+    await_settled partner "$from" "$(awk -v x="$hx" -v a="$ax" 'BEGIN { print x + a }')" "$(awk -v y="$hy" -v b="$ay" 'BEGIN { print y + b }')" "$hz" 30 first >/dev/null && break
+    note "no ground $way m off: another side"
+  done
+  pause 4 # settle: our cars' copies spawn there (no line says all have)
+fi
 pmark
 # (Not waited for: the lists are of its arrival too.)
 pcmd teleport "$(awk -v x="$hx" 'BEGIN { print x + 3 }') $hy $hz $hyaw"

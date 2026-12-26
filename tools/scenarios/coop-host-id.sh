@@ -84,7 +84,8 @@ cmd coop menu join
 # command again after a Space; 2026-12-21).
 expect 'presence: [0-9]+ recent host\(s\) asked of the relay' 15
 cmd coop menu join
-expect 'coop: main menu page join:.*tandem-peer \(online, not open to you\)' 20
+# (A host kept with a join code too says "(join code)" before its badge.)
+expect 'coop: main menu page join: \[tandem-peer (\(join code\) )?\(online, not open to you\)' 20
 # Gone: offline, once the relay forgets its binding (a minute).
 pkill -x tandem-peer || true
 pause 70 # settle: time-based: the relay forgets the mock's binding after a minute (no line here says it)
@@ -92,7 +93,8 @@ cmd coop menu coop
 expect 'coop: main menu page coop:' 12
 mark
 cmd coop menu join
-expect 'coop: main menu page join:.*tandem-peer \(offline\)' 20
+# (The first of the list: other recent hosts of the save are offline too.)
+expect 'coop: main menu page join: \[tandem-peer (\(join code\) )?\(offline\)' 20
 shot coop-host-id-offline
 cmd coop set relay "$old"
 # The co-op menu's choice lasts for the game's run: a fresh one next.
