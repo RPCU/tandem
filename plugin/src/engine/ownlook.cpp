@@ -16,6 +16,7 @@
 
 #include <array>
 #include <cstring>
+#include <format>
 #include <mutex>
 #include <set>
 
@@ -33,40 +34,25 @@ constexpr std::uint32_t kBodyStart = 1582048687;
 constexpr std::uint32_t kPartStart = 4190576795;
 constexpr std::size_t kPartState = 0x30;
 
-// The code as measured: each function's first bytes, and what is read of it.
+// The code as measured on 2.51: each function's first bytes, and what is read
+// of it.
 struct Code {
-  const char *what;
   std::uint32_t hash;
-  std::size_t offset;
-  std::size_t size;
-  std::array<std::uint8_t, 24> bytes;
+  std::uint32_t offset;
+  const char *bytes; // hex, no relative operands
+  const char *what;
 };
 constexpr Code kCode[] = {
-    // mov [rsp+0x20], rsi; push rbp, rdi, r14; lea rbp, [rsp-0x60];
-    // sub rsp, 0x160
-    {"the body controller's start", kBodyStart, 0, 21, {0x48, 0x89, 0x74, 0x24, 0x20, 0x55, 0x57,
-                                                        0x41, 0x56, 0x48, 0x8D, 0x6C, 0x24, 0xA0,
-                                                        0x48, 0x81, 0xEC, 0x60, 0x01, 0x00, 0x00}},
-    // call [r9+0x1F0]; mov rdx, [rsp+0x78]; test rdx, rdx; je: no
-    // customization, nothing put on
-    {"the body controller without a customization",
-     kBodyStart,
-     0xA6,
-     17,
-     {0x41, 0xFF, 0x91, 0xF0, 0x01, 0x00, 0x00, 0x48, 0x8B, 0x54, 0x24, 0x78, 0x48, 0x85, 0xD2,
-      0x0F, 0x84}},
-    // push rdi, r14; sub rsp, 0x68; mov r14, rcx; mov rdi, rdx
-    {"a part's start",
-     kPartStart,
-     0,
-     14,
-     {0x40, 0x57, 0x41, 0x56, 0x48, 0x83, 0xEC, 0x68, 0x4C, 0x8B, 0xF1, 0x48, 0x8B, 0xFA}},
-    // mov rcx, [rdi+0x38]; mov [rdi+0x38], rdx; mov [rdi+0x30], r8
-    {"where a part keeps the customization",
-     kPartStart,
-     0x1EC,
-     12,
-     {0x48, 0x8B, 0x4F, 0x38, 0x48, 0x89, 0x57, 0x38, 0x4C, 0x89, 0x47, 0x30}},
+    // mov [rsp+20h],rsi; push rbp,rdi,r14; lea rbp,[rsp-60h]; sub rsp,160h
+    {kBodyStart, 0x00, "488974242055574156488d6c24a04881ec60010000", "the body controller's start"},
+    // call [r9+1F0h]; mov rdx,[rsp+78h]; test rdx,rdx; je: no customization,
+    // nothing put on.
+    {kBodyStart, 0xA6, "41ff91f0010000488b5424784885d20f84",
+     "the body controller without a customization"},
+    // push rdi,r14; sub rsp,68h; mov r14,rcx; mov rdi,rdx
+    {kPartStart, 0x00, "405741564883ec684c8bf1488bfa", "a part's start"},
+    // mov rcx,[rdi+38h]; mov [rdi+38h],rdx; mov [rdi+30h],r8
+    {kPartStart, 0x1EC, "488b4f38488957384c894730", "where a part keeps the customization"},
 };
 
 using BodyStart = std::uintptr_t (*)(void *);
@@ -117,32 +103,41 @@ void DetourPartStart(void *controller, std::uint8_t *part) {
   reinterpret_cast<State *>(part + kPartState)->Swap(ours);
 }
 
-// Whether the code is the one measured (said when not).
+int Nibble(char c) {
+  if (c >= '0' && c <= '9')
+    return c - '0';
+  return c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+}
+
+// Whether the code there is the one measured (said when not).
+bool CodeMatches(const Code &code) {
+  const auto base = FindAddress(kFeature, code.what, code.hash);
+  if (!base)
+    return false;
+  std::array<std::uint8_t, 24> bytes{};
+  const auto size = std::strlen(code.bytes) / 2;
+  const auto at = base + code.offset;
+  bool same = size <= bytes.size() && InGameImage(at) && InGameImage(at + size - 1) &&
+              CopyOut(reinterpret_cast<const void *>(at), bytes.data(), size);
+  for (std::size_t i = 0; same && i < size; ++i)
+    same = bytes[i] == (Nibble(code.bytes[2 * i]) << 4 | Nibble(code.bytes[2 * i + 1]));
+  if (!same)
+    FeatureOff(kFeature, std::format("{} differs from 2.51 at +0x{:X} (or another mod's hook)",
+                                     code.what, code.offset));
+  return same;
+}
+
 bool Measured() {
   bool ok = true;
-  for (const auto &code : kCode) {
-    const auto at = FindAddress(kFeature, code.what, code.hash);
-    std::array<std::uint8_t, 24> bytes{};
-    if (!at) {
-      ok = false;
-    } else if (!InGameImage(at + code.offset) || !InGameImage(at + code.offset + code.size - 1) ||
-               !CopyOut(reinterpret_cast<const void *>(at + code.offset), bytes.data(),
-                        code.size) ||
-               std::memcmp(bytes.data(), code.bytes.data(), code.size) != 0) {
-      log::Error("own look: {} differs from 2.51 (another patch, or another mod's hook)",
-                 code.what);
-      ok = false;
-    }
-  }
+  for (const auto &code : kCode)
+    ok = CodeMatches(code) && ok; // every mismatch named
   return ok;
 }
 } // namespace
 
 std::string InstallOwnLook(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle) {
-  if (!Measured()) {
-    FeatureOff(kFeature, "the game's customization controllers differ from 2.51");
+  if (!Measured())
     return "off (code differs from 2.51)";
-  }
   g_partTarget = reinterpret_cast<void *>(FindAddress(kFeature, "a part's start", kPartStart));
   g_bodyTarget =
       reinterpret_cast<void *>(FindAddress(kFeature, "the body controller's start", kBodyStart));
@@ -172,9 +167,9 @@ void RemoveOwnLook(const RED4ext::v1::Sdk *sdk, RED4ext::v1::PluginHandle handle
 
 void CheckOwnLook() {
   bool ok = g_bodyTarget && g_partTarget; // (said at load when not)
-  ok = ClassSizeIs(kFeature, "gameuiCharacterCustomizationBodyController", 0xB8) && ok;
-  ok = ClassSizeIs(kFeature, "gameuiCharacterCustomizationHairstyleController", 0x120) && ok;
-  ok = ClassSizeIs(kFeature, "gameuiCharacterCustomizationArmCyberwareController", 0x1C8) && ok;
+  // (A component's owner, +0x50, and an entity's id are all that is read.)
+  ok = ClassSizeIs(kFeature, "entIComponent", 0x90) && ok;
+  ok = ClassSizeIs(kFeature, "entEntity", 0x160) && ok;
   if (ok)
     FeatureOn(kFeature);
 }
