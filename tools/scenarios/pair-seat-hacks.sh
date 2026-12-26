@@ -4,7 +4,8 @@
 # vehicle-combat.md, "Quickhacks from the passenger's seat". The partner's V
 # needs a cyberdeck with a program its RAM can pay (`test query scan` says
 # the panel, `hacks: our upload` the upload).
-# To look at: pair-seat-hacks-npc and -moving (both screens): the panel over
+# To look at: pair-seat-hacks-seated (the partner's hint bar, a key drawn
+# before "Scan and quickhack"); pair-seat-hacks-npc and -moving (both screens): the panel over
 # the enemy on the partner's, the enemy hacked and our street at its own
 # speed on ours.
 allow_fallback "hit shown by twitch"
@@ -40,6 +41,9 @@ expect_partner 'seat hacks: our V rides with player 1: the ride is no target' 10
 await_value seated '~' ' seat_(front_right|back_left|back_right) ' 15 mounted player "$pid"
 pause 2 # settle: the seat's entry animation ends (no line says it)
 await_pvalue pworld = running 15 world
+# (Seated, nothing scanned yet: the hint bar's "Scan and quickhack", #1437.)
+pause 1.5 # settle: the hint bar drawn
+pshot pair-seat-hacks-seated
 # The panel open on a target at full speed, whatever it is; then the seat
 # kept (accepting with no panel open leaves the car). The world slowed too,
 # unless SLOWED ($2) says otherwise.
