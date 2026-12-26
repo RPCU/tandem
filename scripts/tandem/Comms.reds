@@ -442,7 +442,7 @@ public class TandemComms {
           this.Outline(e, false);
           break;
         case 5:
-          this.LinkChanged(e.player, e.type, e.before);
+          this.LinkChanged(e.player, e.type, e.before, e.id != 0u);
           break;
         case 6:
           this.WaypointOf(e);
@@ -1044,12 +1044,14 @@ public class TandemComms {
     return done;
   }
 
-  private func LinkChanged(player: Uint32, now: Int32, before: Int32) -> Void {
+  // `over`: the session that link was in has ended (it is heard of in the
+  // next one after a join from a session): gone, never "broken".
+  private func LinkChanged(player: Uint32, now: Int32, before: Int32, over: Bool) -> Void {
     let name = this.NameOf(player);
     TandemNative.Log(s"comms: link with \(name): \(before) -> \(now)");
     // (comms::NewsOf: 1 gone, 2 linked, 3 broken, 4 their new request, 5
     // ours sent.)
-    let news = TandemCommsRules.NewsOf(TandemSync.InSession(player), now, before, TandemCommsNative.LinkSetting());
+    let news = TandemCommsRules.NewsOf(!over && TandemSync.InSession(player), now, before, TandemCommsNative.LinkSetting());
     if news == 1 {
       // Gone: the co-op menu says so ("NAME left the session"); a call to
       // them ends as the phone ends a call nobody can take.

@@ -49,7 +49,21 @@ opens a session like this, and the relay keeps no account of anyone:
   twice what tandem sends) with `--open-burst-kb` (128) at once; the rest is
   dropped (`tandem_relay_dropped_total{reason="bandwidth"}`). A session of
   3 guests may move 3 × 512 kbit/s each way.
-- **Idle sessions end** after 2 minutes, as any.
+- **Idle sessions end** after 2 minutes, as any; one whose host has been
+  silent for 30 s gives its place at once to a new host that finds none.
+- **What the defaults carry**: 192 sessions at once, 384 players in pairs,
+  768 with every session full. The next host reads that the relay is full,
+  still hosts for direct guests (same network, port forward), and asks again
+  every 20 s; running sessions and their guests notice nothing. Measured on
+  a laptop's loopback (2026-12-26, `TestLoadOverSockets`): 192 sessions of 4
+  at the most the budget allows (46 000 datagrams a second, 295 Mbit/s of
+  game data out) lose none, for about 1.2 cores and 11 MB of memory. Real play
+  is far under it: by the budget test's rows (`architecture/netcode.md`) a
+  fight for two is some 190 kbit/s through the relay, 36 Mbit/s for 192 such
+  sessions; four on foot some 650, 125 Mbit/s. A session that found a direct
+  path uses none. For more, raise `--max-open-sessions` and
+  `--max-sessions` (they must leave room for token holders), or add
+  [replicas](#replicas).
 - Everything else holds as before: guests need the code, the code-guessing
   limits, no answer to strangers' data, no answer larger than its request.
 

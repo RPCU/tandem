@@ -87,9 +87,7 @@ per source and in all, and nothing new is answered to strangers:
 - **Caps**: at most `--max-sessions-per-source` (2) open sessions per source
   (an IPv4 address or an IPv6 /64, behind a PROXY v2 tunnel the player's
   own) and `--max-open-sessions` (192) in all, under `--max-sessions` (256).
-  Refusals: 9 source busy, 4 too many sessions. At the source's cap, its
-  session whose host was not heard for 20 s ends for the new one: a host
-  that starts for the third time in two minutes gets its code.
+  Refusals: 9 source busy, 4 too many sessions.
 - **Bandwidth**: a token bucket per guest link and direction (`--open-kbps`
   512, twice tandem's 256 kbit/s budget; `--open-burst-kb` 128), bytes
   refilled at the rate since the last datagram, O(1) and allocation-free;
@@ -97,7 +95,13 @@ per source and in all, and nothing new is answered to strangers:
   takes, the download one under the guest's. Excess is dropped and counted
   (`bandwidth`). A session's total grows with its guests (3 guests, 3
   links): the cap is on what one player's link may move, not on the game.
-- **Idle sessions end** after 2 minutes, as any.
+- **Idle sessions end** after 2 minutes, as any. A host that leaves says
+  nothing, so its session holds a place until then, but not against a new
+  host: one that finds no place (its source's, or the relay's) takes that of
+  the host silent the longest, past `HostGone` (30 s; a game sends every
+  5 s at most and gives a silent relay up after 20 s). Before, hosting a
+  third time within two minutes was refused
+  (`TestAHostGoneGivesItsPlaceToTheNext`).
 - Unchanged: the join-code space and guessing limits, the
   unregistered-address and size rules, regions, redirects, hole punching
   (punched sessions use no relay bandwidth at all), PROXY v2.
@@ -546,7 +550,7 @@ tunnels", playit.gg/support/what-is-proxy-protocol).
   and on creating it, **the header alone, as a datagram of its own**,
   then the client's datagrams unchanged. Answers come back on that socket,
   with no header, and go to the flow's client. A flow ends after 60 s
-  with both sides silent, or 90 s with one (our clients send every 10 s at
+  with both sides silent, or 90 s with one (our clients send every 5 s at
   most: flows live). Agents up to 0.15 are reported to put the header in
   front of every datagram instead (FH1-ReImagined/forza-live#11): both are
   read.

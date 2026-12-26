@@ -35,6 +35,10 @@ type Config struct {
 	// those too.
 	MaxGuests   int
 	IdleTimeout time.Duration
+	// A host silent this long is gone (a game that hosts sends every 5 s at
+	// most, see goneAfter, and gives a silent relay up after 20 s): when a new host finds
+	// no place, such a session gives its own, before it is idle.
+	HostGone time.Duration
 	// Per client, over one-second windows.
 	MaxPacketsPerSecond int
 	MaxBytesPerSecond   int
@@ -130,6 +134,7 @@ func DefaultConfig() Config {
 		MaxSessions:         256,
 		MaxGuests:           5,
 		IdleTimeout:         2 * time.Minute,
+		HostGone:            30 * time.Second,
 		MaxPacketsPerSecond: 2000,
 		MaxBytesPerSecond:   4 << 20,
 
@@ -251,10 +256,12 @@ type client struct {
 	up, down bucket
 }
 
-// Silent this long, a client is gone: a game says something to its relay
-// every 5 s at most (it asks one it has not heard, core/src/relay.cpp
-// Timers: idleProbeMs), a host over a direct path or alone too. It keeps
-// its place until IdleTimeout, unless another needs it.
+// Silent this long, a guest is gone and its place another's when all are
+// taken; until then it keeps it to IdleTimeout. A game says something to its
+// relay every 5 s at most, host or guest, over a direct path or alone too: it
+// asks a relay it has not heard for 5 s (core/src/relay.cpp, Timers:
+// idleProbeMs; 5.4 s was the longest gap of a host, alone and then with a
+// guest on a direct path, 2026-12-26). A silent host: Config.HostGone.
 const goneAfter = 20 * time.Second
 
 // A guest's channel asked for with the secret from another address: its
@@ -969,16 +976,16 @@ func (s *Server) registerHost(out []byte, from, who netip.AddrPort, d datagram, 
 		s.Metrics.refused(refusedDraining)
 		return appendError(out, ErrDraining)
 	}
-	if len(s.sessions) >= s.cfg.MaxSessions || (open && s.openSessions >= s.cfg.MaxOpenSessions) {
-		s.Metrics.refused(refusedTooMany)
-		return appendError(out, ErrTooManySession)
-	}
-	if open && s.openBySource[source] >= s.cfg.MaxSessionsPerSource {
-		s.dropGoneSession(source, now)
-	}
-	if open && s.openBySource[source] >= s.cfg.MaxSessionsPerSource {
+	// The source's own cap first: one refused for it takes nobody's place.
+	if open && s.openBySource[source] >= s.cfg.MaxSessionsPerSource &&
+		!s.forgetHostGone(func(sess *session) bool { return sess.open && sess.source == source }, now) {
 		s.Metrics.refused(refusedSourceBusy)
 		return appendError(out, ErrSourceBusy)
+	}
+	if openFull := open && s.openSessions >= s.cfg.MaxOpenSessions; (openFull || len(s.sessions) >= s.cfg.MaxSessions) &&
+		!s.forgetHostGone(func(sess *session) bool { return sess.open || !openFull }, now) {
+		s.Metrics.refused(refusedTooMany)
+		return appendError(out, ErrTooManySession)
 	}
 	s.forget(from)
 
@@ -1174,22 +1181,6 @@ func (s *Server) longestSilent(sess *session) *client {
 	return out
 }
 
-// dropGoneSession ends the source's open session whose host is silent the
-// longest, once that is goneAfter: a host that stopped or crashed and starts
-// again comes with a new one each time. Under s.mu.
-func (s *Server) dropGoneSession(source netip.Prefix, now time.Time) {
-	var gone *client
-	for _, sess := range s.sessions {
-		if sess.open && sess.source == source &&
-			(gone == nil || sess.host.lastSeen.Load() < gone.lastSeen.Load()) {
-			gone = sess.host
-		}
-	}
-	if gone != nil && s.silentFor(gone, now) >= goneAfter {
-		s.forget(gone.addr)
-	}
-}
-
 // forget drops whatever this address was registered as. Under s.mu.
 func (s *Server) forget(addr netip.AddrPort) {
 	c := s.clients.get(addr)
@@ -1222,6 +1213,25 @@ func (s *Server) forget(addr netip.AddrPort) {
 		delete(sess.guests, c.channel)
 	}
 	sess.mu.Unlock()
+}
+
+// forgetHostGone ends, among the sessions `of` takes, the one whose host has
+// been silent the longest, when that is long enough to call it gone (a host
+// that leaves says nothing). False: every one of them has its host. Under
+// s.mu; asked only when a new host finds no place, after its proof of work.
+func (s *Server) forgetHostGone(of func(*session) bool, now time.Time) bool {
+	oldest := s.mono(now) - int64(s.cfg.HostGone)
+	var gone *session
+	for _, sess := range s.sessions {
+		if seen := sess.host.lastSeen.Load(); of(sess) && seen < oldest {
+			gone, oldest = sess, seen
+		}
+	}
+	if gone == nil {
+		return false
+	}
+	s.forget(gone.host.addr)
+	return true
 }
 
 // sweep forgets clients silent for longer than the idle timeout, expired

@@ -391,3 +391,43 @@ public class TandemVmTestWeakSpotStand {
     TandemVmAssert(AbsF(at.X) < 0.01 && AbsF(at.Y - 3.0) < 0.01, s"front: \(at.X) \(at.Y)");
   }
 }
+
+// A boss's stats: invulnerable while TandemVmSetInt("immune", 1).
+public class VmImmuneStats extends StatsSystem {
+  public func GetStatValue(objID: StatsObjectID, type: gamedataStatType) -> Float {
+    return Equals(type, gamedataStatType.IsInvulnerable) ? Cast<Float>(TandemVmGetInt("immune")) : 100.0;
+  }
+}
+
+// Our V's hit on a boss's proxy between two of its phases (boss-220905,
+// 2026-12-23: 11.8 shown and paid on the partner's screen, "deals no damage
+// here" on the owner's).
+public class TandemVmTestImmuneBoss {
+  public static func TestNothingShown() -> Void {
+    let scene = VmAnger.Scene();
+    TandemVmSet("GetStatsSystem", new VmImmuneStats());
+    let system = TandemSystem.Of(GetGameInstance());
+    system.m_you = 1u;
+    system.m_npcs = new TandemNpcs();
+    let proxy = system.m_npcs.VmTestProxy(30u, scene.gang[0].GetEntityID());
+    let damage = new DamageSystem();
+    let hit = VmAnger.Hit(scene.bodies[0], scene.gang[0]);
+    // Its phase over there before our copy's (or a copy alone invulnerable):
+    // shown.
+    TandemVmSetInt("immune", 1);
+    TandemVmTestImmuneBoss.Deal(damage, hit, 1, "our copy's own word is not its owner's");
+    // Immortal only: it loses health, shown.
+    proxy.protect = true;
+    TandemVmSetInt("immune", 0);
+    TandemVmTestImmuneBoss.Deal(damage, hit, 1, "immortal: its health falls");
+    TandemVmSetInt("immune", 1);
+    TandemVmTestImmuneBoss.Deal(damage, hit, 0, "invulnerable: no damage number, no hit marker");
+  }
+
+  private static func Deal(damage: ref<DamageSystem>, hit: ref<gameHitEvent>, shown: Int32, what: String) -> Void {
+    let ours = hit.attackData.GetInstigator();
+    let before = ArraySize(TandemVmQueued(ours));
+    damage.VmTestDeal(hit);
+    TandemVmEqualInt(ArraySize(TandemVmQueued(ours)) - before, shown, what);
+  }
+}

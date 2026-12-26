@@ -124,17 +124,17 @@ func TestAGuestKeepsItsChannelOverANewAddress(t *testing.T) {
 }
 
 // A host with no token that starts, stops and starts again (or crashes) is
-// a new session each time: those before, their host silent, do not count.
+// a new session each time: the third start in two minutes gets its place.
 func TestAHostThatStartsAgainIsTaken(t *testing.T) {
 	s := openServer(t)
 	now := time.Now()
 	ip := netip.MustParseAddr("198.51.100.30")
-	for i := range 6 {
+	for i := range 4 {
 		from := netip.AddrPortFrom(ip, uint16(5000+i))
 		if r := openHost(t, s, from, [SecretSize]byte{byte(i), 30}, now); !r.Registered {
 			t.Fatalf("start %d: %+v", i, r)
 		}
-		now = now.Add(goneAfter + time.Second)
+		now = now.Add(s.cfg.HostGone + time.Second)
 	}
 	if got := s.openCount(); got > s.cfg.MaxSessionsPerSource {
 		t.Fatalf("%d sessions of one source", got)
