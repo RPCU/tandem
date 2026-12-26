@@ -36,7 +36,7 @@ private:
 };
 
 std::uint64_t KindOfFormat(std::string_view format);
-// The first 32 characters of a line, its digits aside: "player 2: on foot"
-// and "player 3: on foot" are one kind.
+// The first 32 characters of a line that are no digit: "player 2: on foot"
+// and "player 13: on foot" are one kind, however long the number.
 std::uint64_t KindOfText(std::string_view line);
 } // namespace tandem
