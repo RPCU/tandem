@@ -405,11 +405,16 @@ public class VmNpc extends NPCPuppet {
   public let vmType: gamedataNPCType;
   public let vmRarity: gamedataNPCRarity;
   public let vmBoss: Bool;
+  public let vmDown: Bool;
   public let vmHighLevel: gamedataNPCHighLevelState;
   public let vmAttitude: ref<VmAttitude>;
 
   public func GetRecordID() -> TweakDBID {
     return this.vmRecord;
+  }
+
+  public const func IsIncapacitated() -> Bool {
+    return this.vmDown;
   }
 
   public func GetNPCType() -> gamedataNPCType {

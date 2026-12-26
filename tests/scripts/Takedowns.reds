@@ -4,6 +4,23 @@
 // whom our V's own action holds.
 
 public abstract class VmStubsTakedowns {
+  public static func TweakDBInterface_GetBool(path: TweakDBID, defaultValue: Bool) -> Bool {
+    return defaultValue;
+  }
+
+  // Nobody of ours is a massive target, talks like a bystander or sells.
+  public static func Character_Record_ForceCanHaveGenericTalk() -> Bool {
+    return false;
+  }
+
+  public static func Character_Record_VendorID() -> wref<Vendor_Record> {
+    return null;
+  }
+
+  public static func Entity_MatchVisualTag(visualTag: CName) -> Bool {
+    return false;
+  }
+
   public static func TandemTakedownRules_KindName(kind: Int32) -> String {
     let names = ["grab", "release", "takedown", "knockout", "animate", "finisher", "pick up", "drop", "throw", "dispose"];
     return kind >= 1 && kind <= 10 ? names[kind - 1] : s"action \(kind)";
@@ -179,5 +196,64 @@ public class TandemVmTestTakedowns {
     takedowns.VmTestRequest(40u, 2u, 1);
     TandemVmEqualStr(TandemVmGetStr("reply"), "to 2 npc 40 kind 1 accepted false reason 1", "a corpse is not grabbed");
     TandemVmEqualStr(TandemVmGetStr("reachAsked"), "", "no reach asked");
+  }
+}
+
+@addMethod(TandemTakedowns)
+public func VmTestGuest(now: Float) -> Void {
+  this.m_you = 2u;
+  this.m_now = now;
+}
+
+// Two players on one enemy.
+public class TandemVmTestTakedownsShared {
+  private static func Guest() -> ref<TandemTakedowns> {
+    let takedowns = VmTakedowns.Scene();
+    takedowns.VmTestGuest(100.0);
+    return takedowns;
+  }
+
+  // We hold a proxy (npc 41, a partner's) and the partner shoots it: dead in
+  // our arms at once; our takedown's animation is waited for.
+  public static func TestShotInOurArms() -> Void {
+    let takedowns = TandemVmTestTakedownsShared.Guest();
+    takedowns.VmTestHeldBy(41u, 2u, 1);
+    takedowns.VmTestGuest(101.0);
+    TandemVmAssert(!takedowns.DefersDeath(41u, 1u, true), "in our arms: dead at once");
+    takedowns.VmTestHeldBy(41u, 2u, 3);
+    TandemVmAssert(takedowns.DefersDeath(41u, 2u, true), "our takedown plays: after it");
+    takedowns.VmTestHeldBy(42u, 1u, 3);
+    TandemVmAssert(!takedowns.DefersDeath(42u, 1u, true), "a partner's takedown: at once");
+  }
+
+  // The layers a body got, "+Grapple -BossTakedownLayer", from its events.
+  private static func Layers(body: ref<NPCPuppet>, from: Int32) -> String {
+    let out = "";
+    let events = TandemVmQueued(body);
+    let i = from;
+    while i < ArraySize(events) {
+      let layer = events[i] as InteractionSetEnableEvent;
+      if IsDefined(layer) {
+        out += s"\(layer.enable ? "+" : "-")\(NameToString(layer.layer)) ";
+      }
+      i += 1;
+    }
+    return out;
+  }
+
+  // A partner lets a ganger go: its own prompts, never a boss's nor a
+  // massive target's; none back on one that is down.
+  public static func TestPromptsBack() -> Void {
+    VmScene.Reset();
+    let ganger = VmScene.Npc(9601ul, t"Character.Test", new Vector4(2.0, 0.0, 0.0, 1.0));
+    let from = ArraySize(TandemVmQueued(ganger));
+    TandemTakedowns.Interactions(ganger, true);
+    let back = TandemVmTestTakedownsShared.Layers(ganger, from);
+    TandemVmAssert(StrContains(back, "+Grapple") && StrContains(back, "+TakedownLayer"), back);
+    TandemVmAssert(!StrContains(back, "+BossTakedownLayer") && !StrContains(back, "+MassiveTargetTakedownLayer"), back);
+    ganger.vmDown = true;
+    from = ArraySize(TandemVmQueued(ganger));
+    TandemTakedowns.Interactions(ganger, true);
+    TandemVmEqualStr(TandemVmTestTakedownsShared.Layers(ganger, from), "", "down: none");
   }
 }
