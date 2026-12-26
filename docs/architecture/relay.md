@@ -91,7 +91,13 @@ per source and in all, and nothing new is answered to strangers:
   takes, the download one under the guest's. Excess is dropped and counted
   (`bandwidth`). A session's total grows with its guests (3 guests, 3
   links): the cap is on what one player's link may move, not on the game.
-- **Idle sessions end** after 2 minutes, as any.
+- **Idle sessions end** after 2 minutes, as any. A host that leaves says
+  nothing, so its session holds a place until then, but not against a new
+  host: one that finds no place (its source's, or the relay's) takes that of
+  the host silent the longest, past `HostGone` (30 s; a game sends every
+  10 s at most and gives a silent relay up after 20 s). Before, hosting a
+  third time within two minutes was refused
+  (`TestAHostGoneGivesItsPlaceToTheNext`).
 - Unchanged: the join-code space and guessing limits, the
   unregistered-address and size rules, regions, redirects, hole punching
   (punched sessions use no relay bandwidth at all), PROXY v2.
