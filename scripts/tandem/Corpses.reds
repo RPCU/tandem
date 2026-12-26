@@ -59,6 +59,10 @@ public class TandemCorpseShown {
   public let lastApart: Float;
   public let lastReadAt: Float;
   public let ended: Bool;
+  // Watched on once measured (KeepLaid): last read, laid again so often.
+  public let keepUntil: Float;
+  public let keptAt: Float;
+  public let keeps: Int32;
 }
 
 // A copy that died here by its owner's word: its blood pool waits for its
@@ -548,6 +552,7 @@ public class TandemCorpses {
       return;
     }
     if shown.measured {
+      this.KeepLaid(shown, body, now);
       return;
     }
     this.ReadBack(shown, body, now);
@@ -567,7 +572,36 @@ public class TandemCorpses {
       shown.measured = true;
       this.LetGo(shown);
       this.Measured(shown, body);
+      shown.keepUntil = now + 15.0;
+      shown.keptAt = now;
+      shown.keeps = 0;
     }
+  }
+
+  // A copy laid may slide on though put to sleep: one that came to rest on
+  // another body lay 0.10 m off when measured and 0.51 m off 14 s later
+  // (pair-corpse-pose, 2026-12-25). Read each second for 15 s more and laid
+  // again past 10 cm, the owner's own limit (3 times at most); not one never
+  // laid, or one a V carries.
+  private func KeepLaid(shown: ref<TandemCorpseShown>, body: ref<ScriptedPuppet>, now: Float) -> Void {
+    if shown.lastApart < 0.0 || shown.ended || now > shown.keepUntil || now - shown.keptAt < 1.0 {
+      return;
+    }
+    shown.keptAt = now;
+    if TandemCorpses.Mounted(body) {
+      // Its place is its carrier's from here on.
+      shown.keepUntil = 0.0;
+      return;
+    }
+    this.ReadBack(shown, body, now);
+    if shown.ended || shown.lastApart <= 0.1 || shown.keeps >= 3 {
+      return;
+    }
+    shown.keeps += 1;
+    let slid = shown.lastApart;
+    let why = this.Lay(shown, body, now);
+    body.QueueEvent(new RagdollPutToSleepEvent());
+    TandemNative.LogDebug(s"corpse: proxy \(shown.npc) slid \(FloatToStringPrec(slid, 2)) m from its owner's after its lay: \(Equals(why, "") ? "laid again" : why)");
   }
 
   // Its laid ragdoll read back, 0.2 s after its last lay at least (a read
