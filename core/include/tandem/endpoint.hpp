@@ -1500,7 +1500,7 @@ public:
     std::uint64_t poseOtherKey{}, poseDropped{};
     std::uint64_t statesHeld{}, statesSkipped{};
     std::uint64_t npcMotions{}, npcWhole{};
-    std::uint64_t notFinite{}; // messages dropped (proto::KeepFinite)
+    std::uint64_t notFinite{}; // messages dropped (proto::KeepFinite, KeepKnown)
   };
   NetCounters Counters() const;
   // Off: the wire as before netcode.md (every state every frame, whole

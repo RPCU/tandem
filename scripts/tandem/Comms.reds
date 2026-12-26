@@ -551,7 +551,8 @@ public class TandemComms {
   }
 
   // What V looks at, pinged (or, a partner's V not linked yet: the link).
-  public func PingLookAt() -> Int32 {
+  // `down`: our V lies there and only marks: a partner not linked is no call.
+  public func PingLookAt(opt down: Bool) -> Int32 {
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) || this.m_you == 0u || !IsDefined(this.m_system) {
       return 0;
@@ -576,7 +577,7 @@ public class TandemComms {
       if partner == 0u {
         partner = this.m_system.PlayerOfCar(target.GetEntityID());
       }
-      if partner != 0u && !this.PressOnPartner(partner) {
+      if partner != 0u && !down && !this.PressOnPartner(partner) {
         return 0;
       }
     }
