@@ -37,11 +37,14 @@ public abstract class TandemVehicles {
   }
 
   // Out of it at once, before its mount is let go (OnForcedExit, 286285).
-  public static func LeaveSeatSpot(game: GameInstance, child: ref<GameObject>, parentID: EntityID) -> Void {
+  // True: it was in one.
+  public static func LeaveSeatSpot(game: GameInstance, child: ref<GameObject>, parentID: EntityID) -> Bool {
     let car = GameInstance.FindEntityByID(game, parentID) as VehicleObject;
-    if IsDefined(child) && IsDefined(car) && GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(child) {
+    let inSpot = IsDefined(child) && IsDefined(car) && GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(child);
+    if inSpot {
       GameInstance.GetWorkspotSystem(game).UnmountFromVehicle(car, child, true);
     }
+    return inSpot;
   }
 
   public static func Unseat(game: GameInstance, child: ref<GameObject>, parentID: EntityID, slot: CName) -> Void {
