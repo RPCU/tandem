@@ -182,6 +182,23 @@ bool LeavesOneSided(bool body, bool away, bool owns, bool seated, bool taken, st
 // join (proof-dents, 2026-12-21: 16777608 and 67109536 at -916 1847).
 inline constexpr float kPairMetres = 2.5f;
 bool Paired(bool owns, float apart, bool claimed);
+// A vehicle standing in our world keeps another game's car, bodiless here,
+// without its body (Traffic.reds `OwnNear`): two bodies in one place collide
+// and burn. One of our world's own, on its way out of it: within
+// kOwnMetres. A player's (its own, or a partner's copy) stays: within that
+// reach for good, a car stopped beside or behind it had no body here for as
+// long as it stood, its riders waiting for a seat ("workspot not entered",
+// pair-pillion-ride 2026-12-26: a guest back in the session, its car and its
+// bike parked 3.7 m from two cars of the host's traffic). One every game has
+// is solid to the car's owner too, which keeps the two apart as it does two of
+// its own (kPairMetres); one of ours the others do not have, only where the
+// two would touch (their boxes, a car's size each).
+enum class Standing : std::uint8_t { World = 0, Players = 1, OursAlone = 2 };
+inline constexpr float kOwnMetres = 5.0f;
+inline constexpr float kHalfLength = 2.5f;
+inline constexpr float kHalfWidth = 1.05f;
+bool OwnInTheWay(Standing whose, const proto::Vec3 &ours, float oursYaw, const proto::Vec3 &theirs,
+                 float theirsYaw);
 // Two games that each run their own area, in sight of each other's street,
 // share each its own copy of the car of one spot (SameSpot, one record): no
 // Paired there (each `owns`), and once either was moved both were seen on

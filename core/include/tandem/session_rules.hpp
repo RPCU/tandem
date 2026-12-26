@@ -20,6 +20,13 @@ inline constexpr std::int32_t kInSession = 3, kRetrying = 4, kFailed = 5;
 // knows no session by that code.
 bool JoinRefused(std::string_view detail);
 
+// What a join by code given up after its last try says (net_thread.cpp): why
+// that try failed (no answer from the relay, the host silent, too many
+// tries). A code nobody has is a refusal, said at its first answer; told of
+// the code all the same, the player asked a friend for another when it was
+// their own line that was down.
+std::string_view GivenUpByCode(std::string_view last);
+
 // What the join's watch does now, as bits (WatchJoin): the host could not
 // open (said once); a join given up on the plugin's word (it stopped
 // trying) or a refusal; a retry said (once per reason); the reason noted;

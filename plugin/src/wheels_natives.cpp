@@ -909,6 +909,11 @@ struct TandemPuppetRules : Red::IScriptable {
   static std::int32_t FootStep(bool ours, float since, float again, bool inView) {
     return static_cast<std::int32_t>(puppets::FootStep(ours, since, again, inView));
   }
+  static bool LostController(bool controlled, bool ours, bool held) {
+    return puppets::LostController(controlled, ours, held);
+  }
+  static bool LostForGood(float lostFor) { return puppets::LostForGood(lostFor); }
+  static float LostCheck() { return puppets::kLostCheck; }
   static bool SeatPoseLate(std::uint64_t posed, std::uint64_t seatPosed, float since) {
     return puppets::SeatPoseLate(posed, seatPosed, since);
   }
@@ -1529,6 +1534,9 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemPuppetRules, "TandemPuppetRules", {
   RTTI_METHOD(ArrivalDue);
   RTTI_METHOD(SettleSeat);
   RTTI_METHOD(FootStep);
+  RTTI_METHOD(LostController);
+  RTTI_METHOD(LostForGood);
+  RTTI_METHOD(LostCheck);
   RTTI_METHOD(SeatPoseLate);
   RTTI_METHOD(ColliderOff);
   RTTI_METHOD(EnterMove);

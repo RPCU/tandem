@@ -179,6 +179,10 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func AdoptsOwn(apart: Float, claimed: Bool, parked: Bool) -> Bool
   public static native func StreamedHeir(distances: array<Float>) -> Int32
   public static native func PairMetres() -> Float
+  // A vehicle of our world keeps another game's car without a body here
+  // (traffic::OwnInTheWay). `whose`: 0 our world's, 1 a player's that every
+  // game has, 2 one of our V's the others do not have.
+  public static native func OwnInTheWay(whose: Int32, ours: Vector4, oursYaw: Float, theirs: Vector4, theirsYaw: Float) -> Bool
   public static native func OursStep(body: Bool, away: Bool, taken: Bool, nearest: Float, reach: Float) -> Int32
   public static native func HoldAsked(away: Bool, known: Bool, remote: Bool) -> Bool
   public static native func RacerOurs(held: Bool, away: Bool, racing: Bool, remote: Bool) -> Bool

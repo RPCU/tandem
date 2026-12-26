@@ -277,10 +277,15 @@ func TestRestartGivesTheCodeAndChannelsBack(t *testing.T) {
 		t.Fatalf("again: %+v", r)
 	}
 	// guestB comes back first and keeps its channel; guestA asks for a
-	// taken one and gets another.
+	// taken one and gets another, once guestB is known to be there.
 	if r := mustHandle(t, after, guestB, RejoinGuest(secret, chB), later); r.Channel != chB {
 		t.Fatalf("guestB: %+v", r)
 	}
+	if _, ok := after.handle(guestA, RejoinGuest(secret, chB), later); ok {
+		t.Fatal("answered before guestB had a moment to speak")
+	}
+	later = later.Add(movedAfter)
+	after.handle(guestB, Data(0, []byte("here")), later)
 	if r := mustHandle(t, after, guestA, RejoinGuest(secret, chB), later); !r.Registered || r.Channel == chB {
 		t.Fatalf("guestA: %+v", r)
 	}

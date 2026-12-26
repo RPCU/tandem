@@ -1049,15 +1049,17 @@ struct TandemNative : Red::IScriptable {
 
   // What this puppet's morph target manager is still to be asked for its
   // player's shape (engine::TakeShapeSteps): a region then its target, each
-  // in turn; a target of None: back to the default.
+  // in turn; a target of None: back to the default. `chestCovered`: a garment
+  // over its chest (puppets::ShownShape).
   static Red::DynArray<Red::CName> TakeShape(Red::Handle<Red::ent::Entity> entity,
-                                             std::uint32_t player) {
+                                             std::uint32_t player, bool chestCovered) {
     Red::DynArray<Red::CName> out;
     std::uint32_t changes = 0;
     const auto appearance = Runtime::Get().RemoteAppearance(player, changes);
     if (!entity || !appearance)
       return out;
-    for (const auto &step : engine::TakeShapeSteps(entity->entityID.hash, appearance->shape)) {
+    for (const auto &step : engine::TakeShapeSteps(
+             entity->entityID.hash, puppets::ShownShape(appearance->shape, chestCovered))) {
       out.EmplaceBack(Red::CName(step.region));
       out.EmplaceBack(Red::CName(step.target));
     }

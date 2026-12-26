@@ -203,8 +203,11 @@ public abstract class VmStubsCoopMenu {
   }
 
   public static func TandemNative_CompatWarnings() -> array<String> {
-    let none: array<String>;
-    return none;
+    let warnings: array<String>;
+    if StrLen(TandemVmGetStr("differs")) > 0 {
+      ArrayPush(warnings, TandemVmGetStr("differs"));
+    }
+    return warnings;
   }
 
   public static func TandemDegraded_Entries() -> array<TandemDegradedEntry> {
@@ -676,7 +679,10 @@ public class TandemVmTestCoopMenu {
   // The status line: each kind the rule answers in its words, the target by
   // code, by a recent host's name or by address.
   public static func TestStatusLines() -> Void {
-    TandemVmEqualStr(VmCoopMenu.Lines(), "|Not in a session", "no session");
+    TandemVmEqualStr(VmCoopMenu.Lines(), "|Not in a session: host one for your friends, or join theirs with the code they send you", "no session");
+    TandemVmSetStr("differs", "Judy's game is version 3.0.88.1, yours is 3.0.88.2");
+    TandemVmAssert(StrContains(VmCoopMenu.Lines(), "|Judy's game is version 3.0.88.1, yours is 3.0.88.2"), "what differs, in words");
+    TandemVmSetStr("differs", "");
     let session = VmSession.Get();
     session.status.port = 7777;
     VmSession.Status(1, 0);

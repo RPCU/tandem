@@ -43,7 +43,7 @@
 // it so: tandem-peer --device-answer then knows it) |
 // device open|close|lock|unlock|on|off|break|mend|explode|distract|friendly|
 // hostile [KIND] | device floor N|other | device station N |
-// device hack distract|glitch|overload|activate|blast|noise [KIND|ENTITY] |
+// device hack distract|glitch|overload|activate|blast|noise [KIND|ENTITY [S]] |
 // device crowd N KIND|ENTITY [M [RECORD [TURN]]]
 // KIND: door autodoor (opens itself) lift camera turret sentry (not the
 // police's) barrel (whole) mine (a placed trap, whole) ap radio vending
@@ -2953,11 +2953,12 @@ public class TandemDevices extends ScriptableSystem {
     return doors;
   }
 
-  // (test) "device hack HACK [KIND]": our V's quickhack on the nearest
+  // (test) "device hack HACK [KIND [S]]": our V's quickhack on the nearest
   // device of a kind within 40 m, as its own quickhack plays it on its state
   // (no RAM, no XP: the menu's upload is not run). HACK: distract (any),
   // glitch (tv: the blinding message), overload (generator), activate
-  // (activated), blast and noise (radio). Its Notify tells the session.
+  // (activated), blast and noise (radio). S: its length, else its own. Its
+  // Notify tells the session.
   // (test) device pause | resume: the nearest lift held on its way, or let
   // go, as a quest does (QuestStopElevator, QuestResumeElevator: q001's
   // megabuilding lift).
@@ -2974,7 +2975,7 @@ public class TandemDevices extends ScriptableSystem {
     TandemNative.Log(s"devices: lift \(TandemDevices.Name(device)) \(how) as a quest does (\(did))");
   }
 
-  private func HackCommand(hack: String, kind: String) -> Void {
+  private func HackCommand(hack: String, kind: String, length: Float) -> Void {
     let code = -1;
     let record = TDBID.None();
     let program = TDBID.None();
@@ -3020,6 +3021,9 @@ public class TandemDevices extends ScriptableSystem {
     let seconds = code == 3 || code == 4 ? 0.0 : ps.GetDistractionDuration(action);
     if code == 2 && !IsDefined(ps as FuseBoxControllerPS) {
       seconds = 0.0;
+    }
+    if length > 0.0 {
+      seconds = length;
     }
     action.SetDurationValue(seconds);
     action.SetExecutor(player);
@@ -3123,7 +3127,7 @@ public class TandemDevices extends ScriptableSystem {
       return;
     }
     if Equals(verb, "hack") {
-      this.HackCommand(arg, ArraySize(words) > 3 ? words[3] : "");
+      this.HackCommand(arg, ArraySize(words) > 3 ? words[3] : "", ArraySize(words) > 4 ? StringToFloat(words[4]) : 0.0);
       return;
     }
     if Equals(verb, "find") {

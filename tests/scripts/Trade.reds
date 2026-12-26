@@ -89,7 +89,8 @@ public abstract class VmStubsTrade {
   public static func TandemTrade_TradeStatAt(side: Int32, index: Int32, stat: Int32) -> TandemTradeStat {
     let line = TandemVmTestTradeBag.Line(side, index);
     let said: TandemTradeStat;
-    said.stat = EnumInt(gamedataStatType.Quality);
+    let odd = TandemVmGetInt("oddStat");
+    said.stat = odd > 0 ? odd : EnumInt(gamedataStatType.Quality);
     said.value = line.tier;
     return said;
   }
@@ -502,6 +503,34 @@ public class TandemVmTestTradeUnique {
     TandemVmTestTradeBag.Say(6, t"Items.VmPistol", 71u, 1, 4.0, TDBID.None());
     table.VmTestApply();
     TandemVmAssert(items.HasItem(player, worn) && !items.HasItem(player, spare), "the one not worn");
+  }
+
+  // What theirs says of its item is set for good and saved with our V: only
+  // the stats a trade carries, no value past any the game gives.
+  public static func TestAStatNoTradeCarriesIsNeverSet() -> Void {
+    let table = TandemVmTestTradeUnique.Table();
+    let quality = EnumInt(gamedataStatType.Quality);
+    let blocked = EnumInt(gamedataStatType.ScalingBlocked);
+    TandemVmTestTradeBag.Say(3, t"Items.VmPistol", 71u, 1, 4.0, TDBID.None());
+    TandemVmSetStr("saved", "");
+    table.VmTestReceive(3);
+    TandemVmAssert(StrContains(TandemVmGetStr("saved"), s"\(quality) +4"), "its tier: " + TandemVmGetStr("saved"));
+    TandemVmAssert(StrContains(TandemVmGetStr("saved"), s"\(blocked) +1"), "not scaled to our V");
+    for odd in [60000, EnumInt(gamedataStatType.Health)] {
+      let other = TandemVmTestTradeUnique.Table();
+      TandemVmTestTradeBag.Say(3, t"Items.VmPistol", 71u, 1, 4.0, TDBID.None());
+      TandemVmSetInt("oddStat", odd);
+      TandemVmSetStr("saved", "");
+      other.VmTestReceive(3);
+      TandemVmAssert(!StrContains(TandemVmGetStr("saved"), s"\(odd) +"), s"stat \(odd) set: " + TandemVmGetStr("saved"));
+      TandemVmAssert(StrContains(TandemVmGetStr("saved"), s"\(blocked) +1"), "the item comes all the same");
+    }
+    let last = TandemVmTestTradeUnique.Table();
+    TandemVmTestTradeBag.Say(3, t"Items.VmPistol", 71u, 1, 5000000.0, TDBID.None());
+    TandemVmSetInt("oddStat", 0);
+    TandemVmSetStr("saved", "");
+    last.VmTestReceive(3);
+    TandemVmAssert(StrContains(TandemVmGetStr("saved"), s"\(quality) +10000"), "held to a bound: " + TandemVmGetStr("saved"));
   }
 
   // A pistol of a seed our V holds already (co-op gave both a copy) comes in

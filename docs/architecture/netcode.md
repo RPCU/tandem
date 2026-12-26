@@ -386,6 +386,11 @@ write` follows `net pass` when a line was written.
   journal snapshot of 1000 entries (6 KiB) and of the most there may be
   (32768, 192 KiB) cross 150 ms / 5 % in bursts whole
   (`reliability_test.cpp`; 1000 entries in 0.19 s, 32768 in 1.7 s, 193 fragments).
+- **Datagrams of 1232 bytes at most** (`kDatagramBytes`, `session.cpp`; ENet's
+  default is 1392): under 1280 with the headers, the relay's too, so no path
+  swallows one. A simulated pair over a path of 1280 (2026-12-26): one datagram of
+  1334 bytes sent 58 times in 30 s, 1 `Presence` heard for 21, no `Pong`, and
+  neither game knew. A new join uses the smaller size of the two games'.
 - **Keepalives and timeouts** (`session.md`): ENet pings an idle peer
   every tenth of the timeout; a quiet session over a lossy link stays up on
   pings alone; an outage shorter than the timeout is ridden out (states flow

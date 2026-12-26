@@ -1358,11 +1358,36 @@ public class TandemTradeTable {
     }
   }
 
+  // Set for good, in our V's save: whatever the partner's game says of its
+  // item, no stat but those a trade carries, and none past MostStat.
   private func SetStat(data: wref<gameItemData>, stat: Int32, value: Float) -> Void {
+    if !TandemTradeTable.Carries(stat) {
+      TandemNative.Log(s"trade: stat \(stat) (\(value)) said of an item: no trade carries it, not set");
+      return;
+    }
     let stats = GameInstance.GetStatsSystem(this.m_game);
     let type = IntEnum<gamedataStatType>(stat);
+    let held = ClampF(value, -TandemTradeTable.MostStat(), TandemTradeTable.MostStat());
     stats.RemoveAllModifiers(data.GetStatsObjectID(), type, true);
-    stats.AddSavedModifier(data.GetStatsObjectID(), RPGManager.CreateStatModifier(type, gameStatModifierType.Additive, value));
+    stats.AddSavedModifier(data.GetStatsObjectID(), RPGManager.CreateStatModifier(type, gameStatModifierType.Additive, held));
+  }
+
+  public static func Carries(stat: Int32) -> Bool {
+    if stat == EnumInt(gamedataStatType.ScalingBlocked) {
+      return true;
+    }
+    let carried = TandemTradeTable.Stats();
+    for known in carried {
+      if stat == EnumInt(known) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Past any level, tier or count the game gives an item.
+  public static func MostStat() -> Float {
+    return 10000.0;
   }
 
   // ---- the commit ----

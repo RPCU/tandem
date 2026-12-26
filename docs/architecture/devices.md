@@ -534,8 +534,9 @@ workspot(s), N point(s)`): a street machine with none gave no NPC a
   world, the action classes by kind); the mock player's
   `--device-hack ENTITY:CLASS:KIND[:S][@SECONDS]` and its `device hack:`
   log line. In game: `tools/game.sh cmd device hack
-distract|glitch|overload|activate|blast|noise [KIND|ENTITY]` (our V's
-  quickhack as the device's own plays it, with no upload),
+distract|glitch|overload|activate|blast|noise [KIND|ENTITY [S]]` (our V's
+  quickhack as the device's own plays it, with no upload; S: seconds, else
+  its own length),
   `device crowd N KIND|ENTITY [M [RECORD]]` (gangers M m from it, facing
   it, on our V's side or turned 30° at a time to the nearest side whence
   they walk to it, the walk at most 1.3 times the straight line and 1 m), queries `device KIND|ENTITY where` (its place), `hack` (the hack

@@ -77,6 +77,11 @@ struct Snapshot {
   friend bool operator==(const Snapshot &, const Snapshot &) = default;
 };
 
+// A V of the game: one always holds something (its fists are an item). A read
+// with nothing in it is no V's (its inventory gone with its world): written
+// as the V now, home would take every item it owns.
+inline bool ReadsAsV(const Snapshot &read) { return !read.items.empty(); }
+
 // What is left to make the V as it stands (`actual`, read on the trip home)
 // the record's V (`target`, its V at the end of the session): its XP,
 // money, perks, attributes and unspent points, its items' quantities and
@@ -184,6 +189,19 @@ struct LockerKept {
   friend bool operator==(const LockerKept &, const LockerKept &) = default;
 };
 
+// The save a world was loaded from, as the game tells it at the load: the
+// playthrough's time in it (seconds; 0: not known) and the playthrough's id
+// ("": not known).
+struct SaveSeen {
+  double seconds{};
+  std::string playthrough;
+  friend bool operator==(const SaveSeen &, const SaveSeen &) = default;
+};
+// The same save: known, the same time (its V had no time to play between
+// two saves this near), and no two playthroughs.
+inline constexpr double kSameSaveWithin = 0.5;
+bool SameSave(const SaveSeen &a, const SaveSeen &b);
+
 // The record as written beside tandem.ini: the session it came from, its
 // baseline, the V now, the ledger's lines noted in the session (the
 // story system's own text, given back as they were), and whether it was
@@ -206,6 +224,10 @@ struct Record {
   // of 2.50 is moved to 2.51's numbers by Read); any other is not ours to
   // give (Judge: held).
   std::string game{kGame};
+  // The save its V was loaded from for the join (the co-op menu's): on disk
+  // already, it carries no stamp of the session. Not known when the join's
+  // own save does.
+  SaveSeen save;
   friend bool operator==(const Record &, const Record &) = default;
 };
 
@@ -222,6 +244,8 @@ struct Record {
 // cut between the two is no record, as one cut anywhere else.
 //   used K N   what V used for good in the session (Snapshot::used)
 //   trade held|applied ID MINE THEIRS   a trade agreed to (Record::trades)
+//   save SECONDS PLAYTHROUGH   the save it was loaded from (Record::save; an
+//              id not known: nothing after the seconds)
 std::string Write(const Record &record);
 std::optional<Record> Read(std::string_view text);
 // What stands before a file's `end`, as an older build reads it: a file cut
@@ -302,17 +326,20 @@ enum class Verdict : std::uint8_t {
 };
 // One record against the loaded V and its save's stamps: Done when the
 // save took it; Held when its numbers are another game patch's; Give when
-// the save is owed it, or the loaded V is its baseline (Matches: a save
-// with no stamp, the one a join of the co-op menu loaded, a record of an
-// older build); else Held. Exactly once: a save says `took` in the same
-// file as the gains.
-Verdict Judge(const Record &record, const Snapshot &loaded, const Stamps &stamps);
+// the save is owed it, the save is the one it began on (`now`, SameSave: a
+// join of the co-op menu, whose save has no stamp), or the loaded V is its
+// baseline (Matches: a record of an older build); else Held. The baseline
+// alone held it for good when the V read otherwise at its load: read a
+// moment after it for the session, a mod's item given at each load. Exactly once: a save says
+// `took` in the same file as the gains.
+Verdict Judge(const Record &record, const Snapshot &loaded, const Stamps &stamps,
+              const SaveSeen &now = {});
 
 // The record the loaded V takes: of those waiting (not applied) judged
 // Give, the one the save is owed, else the newest by its file's stamp;
 // none: no record is this V's (each waits on).
 std::optional<std::size_t> Pick(const std::vector<Shelved> &shelf, const Snapshot &loaded,
-                                const Stamps &stamps = {});
+                                const Stamps &stamps = {}, const SaveSeen &now = {});
 
 // The files of the records this save holds already (Done): applied, to be
 // removed (the game ended between the save and the record's mark).
