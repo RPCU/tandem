@@ -36,7 +36,7 @@ expect_partner "coop notice: .*\[HostWorld-Home[A-Za-z]*\]" 150
 sleep 1.5 # settle: the line is drawn
 pshot pair-evening-sum-home
 expect_partner "coop notice: .*\[Evening-Sum\]" 60
-sleep 1.5
+pause 13 # settle: the line of the way home (12 s) is over, the sum is drawn after it
 pshot pair-evening-sum-sum
 
 pquery money2 money
