@@ -1,0 +1,4 @@
+story = as field
+place = -1158.78 2014.22 12.06 0
+serves = pair-crowd-crossings pair-crowd-same
+made = field, then tools/saves/make-rest.sh

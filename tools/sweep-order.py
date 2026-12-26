@@ -85,13 +85,19 @@ def main():
         count, _, total = runs.get(name, (0, 0, 0))
         return total / count if count else 90.0
 
-    def stops(name):
+    def text_of(name):
         try:
             with open(f"tools/scenarios/{name}.sh") as file:
-                text = file.read()
+                return file.read()
         except OSError:
-            return False
-        return bool(re.search(r"^[^#\n]*\$game stop|^# spends the game", text, re.M))
+            return ""
+
+    def stops(name):
+        return bool(re.search(r"^[^#\n]*\$game stop|^# spends the game", text_of(name), re.M))
+
+    # (Those of one save together: each loaded once, tools/saves.sh.)
+    def saves(name):
+        return re.findall(r"^# (?:partner )?save: .*", text_of(name), re.M)
 
     groups = collections.defaultdict(list)
     for line in sys.stdin:
@@ -106,7 +112,7 @@ def main():
         key=lambda item: (item[0][0], item[0][1], -sum(map(chance, item[1])) / (START + sum(map(seconds, item[1]))), item[0][2]),
     )
     for (_, _, group), names in order:
-        for name in sorted(names, key=lambda n: (stops(n), -chance(n) / seconds(n), n)):
+        for name in sorted(names, key=lambda n: (stops(n), saves(n), -chance(n) / seconds(n), n)):
             why = ""
             if args.why:
                 count, failed, _ = runs.get(name, (0, 0, 0))

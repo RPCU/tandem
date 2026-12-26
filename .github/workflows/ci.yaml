@@ -602,6 +602,8 @@ jobs:
           tests/tools_try.sh
           tests/tools_sweep_class.sh
           tests/tools_sweep_order.sh
+          tests/tools_saves.sh
+          tools/saves.sh check
           tests/tools_without_tandem.sh
 
       # task scenarios:check

@@ -144,7 +144,7 @@ needs_main() {
 
 # NAME... in sweep order: "NAME<TAB>GROUP" lines.
 order() {
-  local name f last pair stops group
+  local name f last pair stops group save
   for name in "$@"; do
     f=$(file_of "$name")
     last=0 pair=0 stops=0
@@ -156,9 +156,12 @@ order() {
     # One that spends its game (restarted after it) as one that stops it.
     grep -q '^# spends the game' "$f" && stops=1
     group=$(sed -n 's/^ensure //p' "$f" | head -1)
-    printf '%s\t%s\t%s\t%s\t%s\n' "$last" "$pair" "${group:--}" "$stops" "$name"
-  done | LC_ALL=C sort -t$'\t' -k1,1n -k2,2n -k3,3 -k4,4n -k5,5 |
-    awk -F'\t' '{ print $5 "\t" ($1 == 1 ? "last, " : "") ($2 == 1 ? "two games, " : "") $3 }'
+    # (The saves it starts from, "# save:": those of a group together, so
+    # that each is loaded once.)
+    save=$(sed -nE 's/^# (partner )?save: ([a-z0-9-]+).*/\1\2/p' "$f" | tr '\n' ' ')
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$last" "$pair" "${group:--}" "$stops" "$save" "$name"
+  done | LC_ALL=C sort -t$'\t' -k1,1n -k2,2n -k3,3 -k4,4n -k5,5 -k6,6 |
+    awk -F'\t' '{ print $6 "\t" ($1 == 1 ? "last, " : "") ($2 == 1 ? "two games, " : "") $3 }'
 }
 
 # The fingerprint of what a scenario proves in game (the header's
@@ -666,6 +669,16 @@ partner_ready() {
 }
 prep_pid=''
 
+# The library's saves (tools/saves.sh) stay in place between scenarios; the
+# instances' own come back at the end, whatever ends the sweep.
+export TANDEM_SAVES_KEEP=1
+own_saves() {
+  local g
+  for g in $(printf '%s\n' "${TANDEM_INSTANCE:-a}" "${games[@]}" "${TANDEM_PARTNER:-}" | sed '/^$/d; /^main$/d' | sort -u); do
+    (unset GAME_DIR && TANDEM_INSTANCE=$g timeout 120 tools/saves.sh back </dev/null) || echo "== $g: its own saves are not all back: tools/saves.sh back"
+  done
+}
+trap own_saves EXIT
 began=$SECONDS
 # (The game machine's clock: the dumps are its files.)
 began_there=$(remote 'date +%s' 2>/dev/null || date +%s)
