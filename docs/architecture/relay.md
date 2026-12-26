@@ -46,7 +46,11 @@ between a session's host and guests; it never parses game traffic.
   clients forgotten after two minutes. A session takes 5 guests at once
   (`MaxGuests`): the host's 3 players and its 2 spare connections (a player
   coming back while its old channel idles out, one to tell the session is
-  full); the host enforces the 4 players.
+  full); the host enforces the 4 players. A guest not heard for 20 s
+  (`goneAfter`; a living one speaks every 5 s) gives its place to the next
+  when all are taken: a game that left stays registered for the two minutes,
+  and three players back after a lost connection found the session full
+  (`room_test.go`).
 
 ## Open mode
 
@@ -83,7 +87,9 @@ per source and in all, and nothing new is answered to strangers:
 - **Caps**: at most `--max-sessions-per-source` (2) open sessions per source
   (an IPv4 address or an IPv6 /64, behind a PROXY v2 tunnel the player's
   own) and `--max-open-sessions` (192) in all, under `--max-sessions` (256).
-  Refusals: 9 source busy, 4 too many sessions.
+  Refusals: 9 source busy, 4 too many sessions. At the source's cap, its
+  session whose host was not heard for 20 s ends for the new one: a host
+  that starts for the third time in two minutes gets its code.
 - **Bandwidth**: a token bucket per guest link and direction (`--open-kbps`
   512, twice tandem's 256 kbit/s budget; `--open-burst-kb` 128), bytes
   refilled at the rate since the last datagram, O(1) and allocation-free;
@@ -168,7 +174,10 @@ loss costs its own sessions a short hold (below), nobody else's.
     left. Otherwise it answers like `RequestCode` (a new code).
   - each guest registers again with `RejoinGuest` (type 12: secret, the
     channel it had; padded to 64) and gets that channel back when free, so
-    the host's proxy (and ENet) knows it at the same local address.
+    the host's proxy (and ENet) knows it at the same local address. So does
+    a guest whose public address changed (Wi-Fi to cable, a VPN, a router's
+    new mapping), its old address silent for 0.75 s (`movedAfter`): its game
+    asks after 1 s without a word from the relay, and stays in the session.
   - meanwhile the session **holds** its relayed players (below), so
     nobody leaves: positions freeze for the gap, then play goes on. Test
     "a relay that restarts within the hold" (`tests/relay_test.cpp`) kills

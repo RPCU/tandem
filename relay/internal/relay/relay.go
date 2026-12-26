@@ -247,6 +247,18 @@ type client struct {
 	up, down bucket
 }
 
+// Silent this long, a client is gone: a game says something to its relay
+// every 5 s at most (it asks one it has not heard, core/src/relay.cpp
+// Timers: idleProbeMs), a host over a direct path or alone too. It keeps
+// its place until IdleTimeout, unless another needs it.
+const goneAfter = 20 * time.Second
+
+// Silent this long, a guest may have moved: its channel goes to the address
+// that asks for it with the secret. A relayed guest speaks several times a
+// second (its ENet pings every 0.5 s), and asks once it heard nothing for
+// 1 s (RelayTimes::probeMs).
+const movedAfter = 750 * time.Millisecond
+
 type session struct {
 	secret [SecretSize]byte
 	host   *client
@@ -956,6 +968,9 @@ func (s *Server) registerHost(out []byte, from, who netip.AddrPort, d datagram, 
 		return appendError(out, ErrTooManySession)
 	}
 	if open && s.openBySource[source] >= s.cfg.MaxSessionsPerSource {
+		s.dropGoneSession(source, now)
+	}
+	if open && s.openBySource[source] >= s.cfg.MaxSessionsPerSource {
 		s.Metrics.refused(refusedSourceBusy)
 		return appendError(out, ErrSourceBusy)
 	}
@@ -1048,9 +1063,22 @@ func (s *Server) registerGuest(out []byte, from, who netip.AddrPort, d datagram,
 		c.lastSeen.Store(s.mono(now)) // a retry
 		return appendRegistered(out, c.channel)
 	}
+	if d.kind == typeRejoinGuest {
+		// Asked for from another address, its own silent since: the player's
+		// address changed, and the host goes on hearing the same guest.
+		if old := sess.guests[d.channel]; old != nil && s.silentFor(old, now) >= movedAfter {
+			s.log.Info("guest moved", "guest", from, "channel", d.channel, "host", sess.host.addr)
+			s.forget(old.addr)
+		}
+	}
 	if len(sess.guests) >= s.cfg.MaxGuests {
-		s.Metrics.refused(refusedFull)
-		return appendError(out, ErrSessionFull)
+		// Room is made by one that is gone.
+		gone := s.longestSilent(sess)
+		if gone == nil || s.silentFor(gone, now) < goneAfter {
+			s.Metrics.refused(refusedFull)
+			return appendError(out, ErrSessionFull)
+		}
+		s.forget(gone.addr)
 	}
 	s.forget(from)
 
@@ -1112,6 +1140,38 @@ func (s *Server) forward(w *worker, from netip.AddrPort, b []byte, now time.Time
 	}
 	s.Metrics.forwarded(w.slot, len(b)-headerSize-2)
 	return to, b, true
+}
+
+// silentFor: since the client was last heard.
+func (s *Server) silentFor(c *client, now time.Time) time.Duration {
+	return time.Duration(s.mono(now) - c.lastSeen.Load())
+}
+
+// longestSilent is the session's guest not heard for the longest. Under s.mu.
+func (s *Server) longestSilent(sess *session) *client {
+	var out *client
+	for _, g := range sess.guests {
+		if out == nil || g.lastSeen.Load() < out.lastSeen.Load() {
+			out = g
+		}
+	}
+	return out
+}
+
+// dropGoneSession ends the source's open session whose host is silent the
+// longest, once that is goneAfter: a host that stopped or crashed and starts
+// again comes with a new one each time. Under s.mu.
+func (s *Server) dropGoneSession(source netip.Prefix, now time.Time) {
+	var gone *client
+	for _, sess := range s.sessions {
+		if sess.open && sess.source == source &&
+			(gone == nil || sess.host.lastSeen.Load() < gone.lastSeen.Load()) {
+			gone = sess.host
+		}
+	}
+	if gone != nil && s.silentFor(gone, now) >= goneAfter {
+		s.forget(gone.addr)
+	}
 }
 
 // forget drops whatever this address was registered as. Under s.mu.
