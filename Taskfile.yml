@@ -10,7 +10,7 @@ vars:
   # (a clean one: two-instances.md, "A clean copy on the NVMe").
   MODS_GAME_DIR: '{{.TANDEM_MODS_GAME_DIR | default "/data/Steam/steamapps/common/Cyberpunk 2077"}}'
   PLUGIN_DIR: "{{.GAME_DIR}}/red4ext/plugins/tandem"
-  SCRIPTS_DIR: "{{.GAME_DIR}}/r6/scripts/tandem"
+  SCRIPTS_DIR: "{{.GAME_DIR}}/red4ext/plugins/tandem/scripts/tandem"
   TWEAKS_DIR: "{{.GAME_DIR}}/r6/tweaks/tandem"
   # TANDEM_BWLIMIT (KB/s): every copy to the game machine capped (a link
   # that falls over under a bulk transfer: testing.md, "Busy machines").
@@ -362,7 +362,7 @@ tasks:
   undeploy:
     desc: Remove the plugin, scripts and tweaks from the game
     cmds:
-      - ssh {{.GAME_HOST}} 'rm -rf "{{.PLUGIN_DIR}}" "{{.SCRIPTS_DIR}}" "{{.TWEAKS_DIR}}"'
+      - ssh {{.GAME_HOST}} 'rm -rf "{{.PLUGIN_DIR}}" "{{.GAME_DIR}}/r6/scripts/tandem" "{{.TWEAKS_DIR}}"'
 
   game:start:
     desc: "Start the game on GAME_HOST and load the latest save (tools/game.sh)"

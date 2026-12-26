@@ -209,7 +209,7 @@ trap 'rm -rf "$work" "$said"' EXIT
 # Each version's log lines with paths as in the game (r6/scripts/...,
 # red4ext/plugins/...) and ours as in this tree.
 paths() { # DIR
-  sed -e "s|$1/r6/scripts/tandem/|${ours#"$root"/}/|g" \
+  sed -e "s|$1/plugins/tandem/scripts/tandem/|${ours#"$root"/}/|g" \
     -e "s|$1/r6/scripts|r6/scripts|g" \
     -e "s|$1/plugins/|red4ext/plugins/|g" \
     -e "s|$1/r6/cache/|r6/cache/|g"
@@ -234,7 +234,6 @@ for version in $versions; do
   for entry in "$base"/r6/scripts/*; do
     [ -e "$entry" ] && cp -rL "$entry" "$dir/r6/scripts/"
   done
-  cp -r "$ours" "$dir/r6/scripts/tandem"
   # (scc 0.5 compiles in place when no .bk exists: a copy, never the cache's.)
   cp "$bundle" "$dir/r6/cache/final.redscripts"
   for entry in "$base"/red4ext/plugins/*; do
@@ -244,6 +243,12 @@ for version in $versions; do
       printf '%s\n' "$dir/plugins/${entry##*/}"
     fi
   done >"$dir/paths.txt"
+  # Ours as a release has them: the plugin's, named to scc by RED4ext
+  # (plugin/src/main.cpp, AddScripts); in a folder of their own, for scc's
+  # window to say "tandem" when they do not compile.
+  mkdir -p "$dir/plugins/tandem/scripts"
+  cp -r "$ours" "$dir/plugins/tandem/scripts/tandem"
+  printf '%s\n' "$dir/plugins/tandem/scripts" >>"$dir/paths.txt"
   if [[ $version == 1.* ]] && [ -f "$dir/plugins/Codeware/Scripts/Codeware.Global.reds" ]; then
     # Codeware 1.22 does not compile on redscript 1.0 (cp2077-codeware#72: the
     # proxy mesh node's GetInnerNode overrides with another return type); its
