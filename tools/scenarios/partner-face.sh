@@ -4,8 +4,8 @@
 # ears, breast size) goes with the look.
 # To look at (partner-face-woman-1, -2, partner-face-man-1, -2): the same V in
 # the same clothes, hair and skin, two clearly different faces (jaw and nose
-# above all; hers a big then a small breast); eyes, brows, lashes and teeth
-# still in their places, no hole at the neck.
+# above all); eyes, brows, lashes and teeth
+# still in their places, no hole at the neck, no skin through her jacket.
 ensure host
 address="$(getent ahostsv4 "${GAME_HOST:-anya}" | awk 'NR == 1 { print $1 }')":27450
 mkdir -p "$out"
@@ -25,6 +25,9 @@ face() {
   mark
   expect_peer 'shape change: [0-9]+ region' 30
   expect "player [0-9]+: their shape:.* jaw h[0-9]+4" 10
+  # Her chosen breast size is a bare chest's: under a shirt and a jacket the
+  # big one came through both (research appearance.md §13.519).
+  reject "player [0-9]+: their shape:.* breast"
   pause 2 # settle: the new shape drawn
   shot "partner-face-$who-2"
   # In place: no new body for a face alone.

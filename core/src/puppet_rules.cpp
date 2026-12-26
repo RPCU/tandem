@@ -5,6 +5,15 @@
 #include <iterator>
 
 namespace tandem::puppets {
+namespace {
+// The game's hash of a name, and of a resource path in its lower case.
+constexpr std::uint64_t Fnv(std::string_view text, std::uint64_t hash = 0xCBF29CE484222325) {
+  for (const unsigned char c : text)
+    hash = (hash ^ c) * 0x100000001B3;
+  return hash;
+}
+} // namespace
+
 Look LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt, float now) {
   if (!dressed)
     return Look::Dress;
@@ -30,6 +39,12 @@ Dressed DressStep(bool clothesOn, float waited, bool again, bool needed) {
   if (clothesOn || needed)
     return Dressed::Show;
   return waited >= (again ? kRedressMost : kDressMost) ? Dressed::Late : Dressed::Wait;
+}
+
+std::vector<proto::ShapePart> ShownShape(std::vector<proto::ShapePart> shape, bool chestCovered) {
+  if (chestCovered)
+    std::erase_if(shape, [](const auto &part) { return part.region == Fnv("breast"); });
+  return shape;
 }
 
 Relook RelookStep(bool wears, std::uint64_t worn, std::uint64_t wanted) {
@@ -70,12 +85,6 @@ Arms ArmsStep(bool hide, bool hidden, float armsCheckAt, float now) {
 }
 
 namespace {
-// The game's hash of a name, and of a resource path in its lower case.
-constexpr std::uint64_t Fnv(std::string_view text, std::uint64_t hash = 0xCBF29CE484222325) {
-  for (const unsigned char c : text)
-    hash = (hash ^ c) * 0x100000001B3;
-  return hash;
-}
 constexpr std::string_view kBodies = "base\\characters\\common\\player_base_bodies\\appearances\\";
 constexpr std::uint64_t Body(std::string_view app) { return Fnv(app, Fnv(kBodies)); }
 // The skins of the creator; an app names an appearance for each, by body.

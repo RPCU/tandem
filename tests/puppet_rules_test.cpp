@@ -44,6 +44,21 @@ TEST_CASE("puppets: a body's shape is asked for once, and a region back to its d
   CHECK(puppets::ShapeSteps({}, {{1, 11}, {1, 12}, {0, 9}, {4, 0}}) == Shape{{1, 11}});
 }
 
+TEST_CASE("puppets: a chosen breast size shows on a bare chest alone") {
+  using Shape = std::vector<proto::ShapePart>;
+  // The names' hashes as the engine has them.
+  constexpr std::uint64_t kBreast = 0xC875A9D7A49A37AC, kNose = 11;
+  const Shape chosen{{kNose, 1}, {kBreast, 2}};
+  CHECK(puppets::ShownShape(chosen, false) == chosen);
+  CHECK(puppets::ShownShape(chosen, true) == Shape{{kNose, 1}});
+  CHECK(puppets::ShownShape({}, true).empty());
+  // The shirt off, then on again: hers, then the default a garment is cut for.
+  CHECK(puppets::ShapeSteps(puppets::ShownShape(chosen, true),
+                            puppets::ShownShape(chosen, false)) == Shape{{kBreast, 2}});
+  CHECK(puppets::ShapeSteps(puppets::ShownShape(chosen, false),
+                            puppets::ShownShape(chosen, true)) == Shape{{kBreast, 0}});
+}
+
 TEST_CASE("puppets: a new body is seen dressed, and never stays unseen") {
   using puppets::Dressed;
   using puppets::DressStep;

@@ -435,6 +435,30 @@ tandem puppet]
   nails apps name their appearances as `a0_000_base__nails.app` does.
   Core's `puppets::DrawnArmsKeys`. [2.51-offline]
 
+### 13.519 A V's chosen breast size shows on a bare chest alone (2026-12-26, the 2.50 exe and the archives read; a film of two games)
+
+- **Seen**: a woman's puppet with the creator's corpo shape (`breast`
+  `t0_000_wa_base__full_breast_big`) in `Items.FormalShirt_02_basic_03` and
+  `Items.FormalJacket_04_basic_02`: two round patches of her skin through
+  both, from the front and the side. [2.51-tested]
+- **The option `breast` is a morph alone** (group `breast`, no appearance);
+  the garments are cut for the default one. [2.51-offline]
+- **`gameuiCharacterCustomizationGenitalsController`** (vtable `0x14317dcc0`,
+  in both puppets' templates, `upperBodyGroupName` `breast`,
+  `bottomBodyGroupName` `genitals`) puts the group on, or takes it off, as
+  the slots change (`0x140759cb4`; what it asks: `0x14075639c`). The upper
+  one is off while an item is in `AttachmentSlots.Torso` or `Chest`, or one
+  worn has the visual tag `hide_T1` or `hide_T2`; the bottom one while one is
+  in `Legs` or `UnderwearBottom`, or has `hide_L1` or `hide_Genitals`.
+  [2.50 code read]
+- As the arms' (§13.517), it works from our own V's state of the body's sex:
+  a bare puppet of our V's sex gets ours, one of the other sex nothing.
+  [2.50 code read]
+- `gameuiCharacterCustomizationFeetController` (`0x14075bc20`) shows one of
+  `lifted_feet` and `flat_feet`: lifted while a thing is in the slot it asks
+  (`Feet`, or by a tag), flat with none. A puppet's look has both keys, so a
+  barefoot woman may show both. [unverified]
+
 ### 13.516 The meshes of a V's head, by component name and class (2026-12-24, every option of both creators read offline, up to four appearances of each `.app`; two puppets' logs)
 
 - **Where**: the puppets' templates (`player_{ma,wa}_tpp_cutscene.ent`) have

@@ -34,6 +34,7 @@
   pace told of a lost state put back (as a V's is, `Track::Push`'s
   `recovered`) changed nothing (0.64 to 0.86): its driver's body's delay, the
   floor, has it already.
+
 - **Teleports are put, not flown.** Two states further apart than 20 m and
   faster than 150 m/s (a fast travel, a quest teleport, a regroup), or 20 m
   more than their velocities carry the body over the time between them (a

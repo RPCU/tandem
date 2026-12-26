@@ -176,6 +176,22 @@ public class TandemVmTestWeapons {
     TandemVmAssert(shown, "the glasses' slot is one of its clothes'");
   }
 
+  // A chosen breast size shows on a bare chest alone: a big one came through
+  // a shirt and a jacket (2026-12-24).
+  public static func TestAGarmentCoversTheChest() -> Void {
+    TandemVmTestWeapons.Begin();
+    VmGarmentRecord.Make(t"Items.VmGlasses", t"AttachmentSlots.Eyes");
+    VmGarmentRecord.Make(t"Items.VmTrousers", t"AttachmentSlots.Legs");
+    VmGarmentRecord.Make(t"Items.VmVest", t"AttachmentSlots.Torso");
+    VmGarmentRecord.Make(t"Items.VmTee", t"AttachmentSlots.Chest");
+    VmGarmentRecord.Make(t"Items.VmSuit", t"AttachmentSlots.Outfit");
+    TandemVmAssert(!TandemOutfit.ChestCovered([]), "nothing on");
+    TandemVmAssert(!TandemOutfit.ChestCovered([t"Items.VmGlasses", t"Items.VmTrousers"]), "a bare chest");
+    TandemVmAssert(TandemOutfit.ChestCovered([t"Items.VmTrousers", t"Items.VmTee"]), "a shirt");
+    TandemVmAssert(TandemOutfit.ChestCovered([t"Items.VmVest"]), "a coat alone");
+    TandemVmAssert(TandemOutfit.ChestCovered([t"Items.VmSuit"]), "an outfit");
+  }
+
   // Two garments of one slot (a clothing mod's): the slot is emptied for the
   // one that goes, so the one that stays is put on again.
   public static func TestOneThatSharesASlotIsPutOnAgain() -> Void {
