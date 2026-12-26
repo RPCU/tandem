@@ -540,6 +540,9 @@ public class TandemSystem extends ScriptableSystem {
   public func OnDetach() -> Void {
     TandemWheels.ForgetDisposals();
     this.Leftovers().Forget();
+    if IsDefined(this.m_optics) {
+      this.m_optics.WorldGoes();
+    }
     // A join's save asked in this world: its word is that world's.
     if IsDefined(this.m_joinSave) {
       this.m_joinSave.Stop();
