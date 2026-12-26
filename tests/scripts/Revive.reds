@@ -39,6 +39,13 @@ public abstract class VmStubsRevive {
     return upOthers > 0 ? 2 : 3;
   }
 
+  public static func TandemReviveRules_LifeNotice(was: Int32, life: Int32) -> Int32 {
+    if life == was {
+      return 0;
+    }
+    return life == 0 ? 3 : life;
+  }
+
   // kFights = 1.
   public static func TandemReviveRules_VitalsFlags(inCombat: Bool, life: Int32) -> Int32 {
     return inCombat && life == 0 ? 1 : 0;
@@ -86,6 +93,11 @@ public func VmTestLife() -> Int32 {
   return this.m_life;
 }
 
+@addMethod(TandemRevive)
+public func VmTestChanged(player: Uint32, was: Int32, life: Int32) -> Void {
+  this.Changed(player, was, life, null);
+}
+
 public abstract class VmRevive {
   // Our V (player 1) in a session with Judy (2): up or down as `life` says.
   public static func Scene(judyLife: Int32) -> ref<TandemRevive> {
@@ -130,6 +142,18 @@ public class TandemVmTestRevive {
     revive.VmTestState(true, 0, 280.0, 1u, 400.0);
     revive.VmTestDeath(player, false);
     TandemVmEqualInt(revive.VmTestLife(), 2, "down again 120 s after a revive: out");
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Revive-OutAgain: "), "and why: " + TandemVmGetStr("notice"));
+  }
+
+  // A partner out has no prompt on its body: we who are up are told to go on.
+  public static func TestAPartnerOutNeedsNoHelp() -> Void {
+    let revive = VmRevive.Scene(0);
+    revive.VmTestState(true, 0, -1000.0, 1u, 100.0);
+    revive.VmTestChanged(2u, 0, 2);
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Revive-PlayerOutUp: "), "we are up: " + TandemVmGetStr("notice"));
+    revive.VmTestState(true, 1, -1000.0, 1u, 100.0);
+    revive.VmTestChanged(2u, 0, 2);
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("notice"), "Revive-PlayerOut: "), "we lie too: " + TandemVmGetStr("notice"));
   }
 
   // Nobody else up: a guest's V is out (it waits for the host's reload), the
