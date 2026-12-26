@@ -4796,12 +4796,15 @@ public class TandemNpcs {
     return TandemStreet.IsStreetSeat(proxy.seatOwner) && IsDefined(car) && !IsDefined(car as BikeObject) && !TandemLedger.QuestNpc(body);
   }
 
-  // Its hips and its head over its root, read twice a second (X, Y; W 0: none).
+  // Its hips and its head over its root (X, Y; W 0: none), read twice a second,
+  // seven times while it waits to be drawn: each rider of a drive took its pose,
+  // and was drawn half a second after the reading before, 1.45 s after its
+  // mount in the median (185 riders, 2026-12-26).
   private func ReadHips(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>, now: Float) -> Vector4 {
     if now < proxy.hipsAt && proxy.hipsAt - now <= 0.5 {
       return Vector4(0.0, 0.0, 0.0, 0.0);
     }
-    proxy.hipsAt = now + 0.5;
+    proxy.hipsAt = now + (proxy.seatWaits ? 0.15 : 0.5);
     let bones = TandemNpcs.Bones(body);
     proxy.hips = TandemNpcRules.ReadHips(bones.W > 0.0, bones.X);
     return bones;
