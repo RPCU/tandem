@@ -16,7 +16,9 @@ public func VmStreetPlaces() -> Void {
       let to = TandemStreet.Position(car.id);
       if to.W != 0.0 {
         to.W = 1.0;
-        TandemVmPlace(body, car.body, to, 0.0);
+        // (Turned as its owner says: what is ahead of it goes by that.)
+        let turn = Quaternion.ToEulerAngles(TandemStreet.Orientation(car.id));
+        TandemVmPlace(body, car.body, to, turn.Yaw);
       }
     }
   }
