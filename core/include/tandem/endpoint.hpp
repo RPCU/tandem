@@ -2316,6 +2316,10 @@ private:
                      std::vector<SessionEvent> &out);
   void MoveTraffic(proto::TrafficId id, proto::PlayerId now, proto::TrafficHandoverState state,
                    std::vector<SessionEvent> &out);
+  // `giver` gave it to a player never told of it (state.to): it stays the
+  // giver's, and nothing of it goes to that player.
+  void ReturnTraffic(proto::TrafficId id, proto::PlayerId giver, proto::TrafficHandoverState state,
+                     std::vector<SessionEvent> &out);
   // `refuser` could not run what `giver` gave it: back to the giver.
   void HandTrafficBack(proto::TrafficId id, proto::PlayerId refuser, proto::PlayerId giver,
                        proto::TrafficHandoverState state, std::vector<SessionEvent> &out);
