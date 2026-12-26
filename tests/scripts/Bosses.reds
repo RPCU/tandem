@@ -178,6 +178,11 @@ public func VmTestWear(body: ref<TandemBossBody>) -> Void {
 }
 
 @addMethod(TandemBosses)
+public func VmTestLateSpots(body: ref<TandemBossBody>) -> Void {
+  this.LateSpots(body);
+}
+
+@addMethod(TandemBosses)
 public func VmTestSample() -> Void {
   this.Sample();
 }
@@ -458,10 +463,62 @@ public class TandemVmTestBossProxy {
     let body = VmBosses.Body(bosses, proxy, 14u, false);
     body.pending = true;
     body.wordHealth = -1.0;
+    body.seenAt = 0.0;
+    bosses.VmTestNow(5.0);
     bosses.VmTestWear(body);
     TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "one fallback for the body");
     TandemVmEqualStr(TandemVmGetStr("fallback"), "boss state: npc 14: 0 weak spots here, 2 on its owner's: the ones past the shorter list are its own", "the weak spots'");
     TandemVmEqualInt(TandemVmGetInt("logs"), 0, "nothing worn: nothing logged");
+  }
+
+  // Oda's mask attached 1 s after his body (soak-guest 2026-12-25): the
+  // word said before it waits for it, a broken one broken here then.
+  public static func TestLateWeakSpotTakesTheWord() -> Void {
+    VmScene.Reset();
+    let proxy = VmScene.Npc(2004ul, t"Character.Boss", new Vector4(0.0, 10.0, 0.0, 1.0));
+    let word = new VmBossWord();
+    word.spots = [40];
+    TandemVmSet("word", word);
+    let bosses = VmBosses.Bosses();
+    let body = VmBosses.Body(bosses, proxy, 15u, false);
+    body.seenAt = 20.0;
+    body.pending = true;
+    body.wordHealth = -1.0;
+    bosses.VmTestNow(20.0);
+    bosses.VmTestWear(body);
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "its body is just here: no fallback yet");
+    TandemVmAssert(body.spotsLate, "its weak spot waited for");
+
+    let spot = new WeakspotObject();
+    TandemVmPlace(spot, EntityID.FromHash(2005ul), new Vector4(0.0, 10.0, 1.5, 1.0), 0.0);
+    VmScene.Pools().Set(spot.GetEntityID(), gamedataStatPoolType.WeakspotHealth, 100.0);
+    proxy.vmSpots = new VmWeakspots();
+    ArrayPush(proxy.vmSpots.vmSpots, spot);
+    bosses.VmTestNow(21.0);
+    bosses.VmTestLateSpots(body);
+    TandemVmEqualInt(Cast<Int32>(TandemWeakSpots.Health(GetGameInstance(), spot)), 40, "attached: at its owner's health");
+    TandemVmAssert(!body.spotsLate, "all here: no longer waited for");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "and no fallback");
+  }
+
+  // Never there: the fallback, once its wait is over.
+  public static func TestWeakSpotThatNeverComesFallsBack() -> Void {
+    VmScene.Reset();
+    let proxy = VmScene.Npc(2006ul, t"Character.Boss", new Vector4(0.0, 10.0, 0.0, 1.0));
+    let word = new VmBossWord();
+    word.spots = [40];
+    TandemVmSet("word", word);
+    let bosses = VmBosses.Bosses();
+    let body = VmBosses.Body(bosses, proxy, 16u, false);
+    body.seenAt = 20.0;
+    body.spotsLate = true;
+    bosses.VmTestNow(24.9);
+    bosses.VmTestLateSpots(body);
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "4.9 s after its body: waited for");
+    bosses.VmTestNow(25.1);
+    bosses.VmTestLateSpots(body);
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "5 s: said");
+    TandemVmAssert(!body.spotsLate, "and waited for no more");
   }
 }
 
