@@ -188,6 +188,14 @@ kinematic`); teleports remain by `vehicle_move = teleport`, and are what
     `Seat` on the wire), or later but less than 5 m off its guess
     (`kMaxBlendM`: a game frozen for seconds),
     goes on settling, never put.
+    **Heard again on its own way** (`OnItsWay`, 2026-12-26: "a partner's car
+    can jump up to about 30 m"): silent for up to 5 s (`kLineS`), driving
+    before and after with the same heading, within 3 m of its line and 45 m
+    of its guess (`kLineSideM`, `kLineM`), it is eased too, at 10 m/s more or
+    less than its car: over the road that car drove, so through nothing. Its
+    car turning off meanwhile, the copy 3 m to its side, it is put, from
+    nearer. Else (a corner taken unheard, a stop, over 5 s) it is put as before:
+    the way between is not known.
     It eases straight back: through a wall or a parked car between, as
     before 0.4.1 (a limit). Scenario `ride-lossy`.
     A state with a velocity of 1000 m/s or more is dropped (`Sane`). Each start over (a

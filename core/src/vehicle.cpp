@@ -249,7 +249,7 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
               .gapS = -Seconds(state.timeUs, m_samples.back().timeUs),
               .apartM = Length(Minus(state.position, m_samples.back().position))};
     m_samples.clear();
-    m_frozen = m_resumed = false;
+    m_frozen = m_resumed = m_onLine = false;
   }
   // The driver stopped sending: a state later than its newest one's guess
   // lasts (carried on, then eased down to a stand, ReferenceAt), and not
@@ -291,12 +291,17 @@ VehicleTrack::Pushed VehicleTrack::Push(const proto::VehicleState &state) {
                                                         speed * 1.f + kFrozenNearM
                       : gapS <= kHeardAgainS ? apart < kSnapM && Reached(last, state)
                                              : apart < kMaxBlendM;
-    const bool same = near && !m_seatChanged && !TurnedOver(state.orientation, guess.orientation);
+    const bool line = !m_frozen && !near && OnItsWay(last, state, guess.position);
+    const bool same =
+        (near || line) && !m_seatChanged && !TurnedOver(state.orientation, guess.orientation);
     if (anotherCar || (apart > kOwedMs * m_gapS && !same)) {
       pushed = {.restart = Restart::NewStream, .gapS = gapS, .apartM = apart};
       m_samples.clear();
       m_haveDrawn = false;
-      m_frozen = m_resumed = false; // no car to wait for any more
+      m_frozen = m_resumed = m_onLine = false; // no car to wait for any more
+    } else if (line && same) {
+      m_onLine = true;
+      m_onLineUs = state.timeUs;
     }
   }
   m_resumed = m_resumed || m_frozen;
@@ -321,6 +326,18 @@ bool VehicleTrack::Reached(const proto::VehicleState &from, const proto::Vehicle
   const float speed = std::max(Length(from.velocity), Length(to.velocity));
   return Length(Minus(to.position, from.position)) <=
          (speed + kReachAccel * gapS / 2.f) * gapS + kReachM;
+}
+
+bool VehicleTrack::OnItsWay(const proto::VehicleState &from, const proto::VehicleState &to,
+                            const proto::Vec3 &guess) {
+  const float was = Length(from.velocity), now = Length(to.velocity);
+  if (Seconds(from.timeUs, to.timeUs) > kLineS || was < kLineMs || now < kLineMs ||
+      DotV(from.velocity, to.velocity) < kLineTurn * was * now || !Reached(from, to))
+    return false;
+  const auto off = Minus(to.position, guess);
+  const auto way = Scaled(to.velocity, 1.f / now);
+  const float along = DotV(off, way);
+  return Length(off) < kLineM && Length(Minus(off, Scaled(way, along))) < kLineSideM;
 }
 
 void VehicleTrack::SeatChanged() {
@@ -614,7 +631,17 @@ VehicleView VehicleTrack::At(std::uint64_t renderUs, float stepS) {
       const float off = Length(Minus(position, ref.position));
       if (off < 0.3f && !ref.extrapolated)
         m_resumed = false; // back on its car
-      if (off > (m_frozen || m_resumed ? kFrozenSnapM : kSnapM)) {
+      if (off < kMaxBlendM && renderUs > m_onLineUs)
+        m_onLine = false;
+      // Its car turned off the line the copy follows it on: through what
+      // stands in the corner, or put there. Put.
+      const auto aside = Minus(position, ref.position);
+      const bool offLine =
+          m_onLine && speed > 1e-6f &&
+          Length(Minus(aside, Scaled(ref.velocity, DotV(aside, ref.velocity) / (speed * speed)))) >
+              kLineSideM;
+      if (offLine || off > (m_frozen || m_resumed ? kFrozenSnapM : m_onLine ? kLineM : kSnapM)) {
+        m_onLine = false;
         m_trace.put = Put::Snap;
         m_trace.putM = off;
         position = ref.position;

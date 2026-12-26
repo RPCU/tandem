@@ -1769,6 +1769,80 @@ TEST_CASE("a car whose states are lost drives on: near where it is when heard ag
     }
 }
 
+TEST_CASE("a car heard again on its own way after seconds of silence is eased there, not put") {
+  // A line lost for 2 to 4.5 s on a straight road: the copy drove on 1 s,
+  // then eased to a stand, up to some 40 m behind its car: put there at once
+  // until 2026-12-26 ("a partner's car can jump up to about 30 m").
+  for (const auto &[speed, gapS] :
+       {std::pair{8.f, 3.f}, std::pair{12.f, 2.5f}, std::pair{15.f, 3.f}, std::pair{12.f, 4.f},
+        std::pair{25.f, 2.5f}, std::pair{8.f, 4.5f}}) {
+    CAPTURE(speed);
+    CAPTURE(gapS);
+    const auto rode = Ride(speed, gapS, false, false);
+    MESSAGE(speed << " m/s, " << gapS << " s lost: " << rode.off << " m behind at most, put "
+                  << rode.puts << " times, " << rode.worst << " m/s a frame at worst");
+    CHECK(rode.puts == 0);
+    CHECK(rode.worst < 0.5);
+    CHECK(rode.off < sync::VehicleTrack::kLineM);
+  }
+}
+
+TEST_CASE("a car heard again after seconds that turned off is put, never drawn through a corner") {
+  using Track = sync::VehicleTrack;
+  const auto state = [](std::uint32_t seq, std::uint64_t us, float x, float y, float vx, float vy) {
+    auto one = At(seq, us, x, vx);
+    one.position.y = y;
+    one.velocity.y = vy;
+    return one;
+  };
+  // Heard again round the corner, or to the side of its line: a new stream.
+  const auto again = [&](const proto::VehicleState &heard) {
+    Track track;
+    track.Push(At(1, 1'000'000, 0.f, 15.f));
+    track.Push(At(2, 1'033'000, 0.5f, 15.f));
+    return track.Push(heard).restart;
+  };
+  CHECK(again(state(3, 4'033'000, 45.f, 0.f, 15.f, 0.f)) == Track::Restart::None);
+  CHECK(again(state(3, 4'033'000, 45.f, 0.f, 0.f, 15.f)) == Track::Restart::NewStream);
+  CHECK(again(state(3, 4'033'000, 45.f, 6.f, 15.f, 0.f)) == Track::Restart::NewStream);
+  CHECK(again(state(3, 4'033'000, 45.f, 0.f, 0.f, 0.f)) == Track::Restart::NewStream);  // it stands
+  CHECK(again(state(3, 7'033'000, 45.f, 0.f, 15.f, 0.f)) == Track::Restart::NewStream); // 6 s
+  // Eased, then its car turns left before the copy is back on it: put there
+  // once, from nearer, the copy never farther than kLineSideM (a frame's
+  // way more) to the side of its car's way.
+  Track track;
+  std::uint32_t seq = 0;
+  std::size_t heard = 0;
+  std::vector<std::pair<std::uint64_t, proto::VehicleState>> sent;
+  for (std::uint64_t t = 1'000'000; t < 14'000'000; t += 33'333) {
+    const float s = static_cast<float>(t - 1'000'000) / 1e6f;
+    if (s >= 4.f && s < 7.f)
+      continue;
+    // Straight on until 8.2 s, then to the left.
+    const float x = 15.f * std::min(s, 8.2f), y = 15.f * std::max(0.f, s - 8.2f);
+    sent.emplace_back(t + 30'000,
+                      state(++seq, t, x, y, s < 8.2f ? 15.f : 0.f, s < 8.2f ? 0.f : 15.f));
+  }
+  int puts = 0;
+  float putM = 0.f, side = 0.f;
+  for (std::uint64_t now = 2'000'000; now < 13'500'000; now += 16'667) {
+    for (; heard < sent.size() && sent[heard].first <= now; ++heard)
+      CHECK(track.Push(sent[heard].second).restart == Track::Restart::None);
+    const auto view = track.Draw(now, now - 100'000, 1.f / 60.f);
+    if (now > 2'100'000 && track.LastTrace().put != Track::Put::None) {
+      ++puts;
+      putM = track.LastTrace().putM;
+    }
+    if (now > 9'500'000) // on the new road: beside it, how far
+      side = std::max(side, std::abs(view.position.x - 123.f));
+  }
+  MESSAGE("turned off while eased: put " << puts << " time(s), from " << putM << " m, " << side
+                                         << " m beside the new road at most");
+  CHECK(puts == 1);
+  CHECK(putM < 25.f);
+  CHECK(side < 4.f);
+}
+
 TEST_CASE("a car its driver leaves at speed is no frozen one: it rolls to a stand") {
   // The Seat says so (SeatChanged), before or after the silence begins.
   using Track = sync::VehicleTrack;
