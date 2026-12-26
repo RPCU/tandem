@@ -1252,6 +1252,12 @@ public class TandemTraffic {
   // none at all where that car was parked as its game announced it, wherever
   // it was moved since (each world has its own copy at that spot; a placed
   // one goes by its own id, the same in every game).
+  private func NoteStanding(car: ref<TandemCar>, said: Vector4) -> Void {
+    if car.stoodAt <= 0.0 || Vector4.Distance(said, Vector4(car.x, car.y, car.z, 1.0)) > 0.5 {
+      car.stoodAt = this.m_now;
+    }
+  }
+
   // Another game's car that stands: parked, or somebody at its wheel and not
   // moved for 3 s (Check). One placed with its driver is not parked by its
   // flags: our own copy of it on the very spot kept its body put off for good,
@@ -2499,9 +2505,7 @@ public class TandemTraffic {
     // stand there kept its body put off for good (OwnNear: its driver waited
     // 20 s for a seat, pair-crowd-crossings 2026-12-24).
     let said = this.Spot(car);
-    if car.stoodAt <= 0.0 || Vector4.Distance(said, Vector4(car.x, car.y, car.z, 1.0)) > 0.5 {
-      car.stoodAt = this.m_now;
-    }
+    this.NoteStanding(car, said);
     car.x = said.X;
     car.y = said.Y;
     car.z = said.Z;
