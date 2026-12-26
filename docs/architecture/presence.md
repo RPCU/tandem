@@ -259,7 +259,8 @@ HUD as it is played; scenario `hud-layout` screenshots every case for a
 person to check (a partner's call, a choice hub and a boss bar drawn by the
 game itself: `test query hud game` says which are up; passed 2026-12-24, the list
 clear of all three), and `presence hud at X Y` / `call-at X Y` move the two
-places without a rebuild.
+places without a rebuild. What a world before left on the HUD layer (a save
+loaded in a session) is taken off at the start (`TandemPartyHud.Sweep`).
 
 **Units.** Places and sizes are in the HUD's own units: 3840 x 2160 at
 16:9, wider at 21:9 (5160 x 2160 at 3440 x 1440), taller at 16:10. The HUD

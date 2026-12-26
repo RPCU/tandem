@@ -308,6 +308,29 @@ public class TandemPartyHud {
     // Where the marker is (Markers.reds): the plate takes its label's place.
     this.m_slot = n"roleMappin";
     this.m_path = "-";
+    TandemPartyHud.Sweep(this.Window());
+  }
+
+  // Every widget of ours but the curtains (which sweep their own) that a
+  // system of the world before left on the HUD's window: a save loaded in a
+  // session ends none of them (research re.md §13.349), and two lists, or
+  // "NAME paused the game", would stay drawn.
+  public static func Sweep(window: wref<inkCompoundWidget>) -> Void {
+    if !IsDefined(window) {
+      return;
+    }
+    let swept = 0;
+    for name in [n"tandem_party", n"tandem_nameplates", n"tandem_paused_by", n"tandem_race"] {
+      let tries = 0;
+      while tries < 4 && IsDefined(window.GetWidgetByPathName(name)) {
+        window.RemoveChildByName(name);
+        tries += 1;
+      }
+      swept += tries;
+    }
+    if swept > 0 {
+      TandemNative.Log(s"hud: \(swept) widget(s) left on the HUD layer by the world before, taken off");
+    }
   }
 
   public func Stop() -> Void {
