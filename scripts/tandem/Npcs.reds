@@ -184,6 +184,7 @@ public class TandemNpcProxy {
   public let seatSatAt: Float;
   public let seatToldAt: Float;
   public let seatTold: Int32;
+  public let seatPlays: Bool;
   // Out of a seat: our controller goes back on at this time.
   public let reattachAt: Float;
   // What it was spawned from (to bring it back, see Rebody).
@@ -3550,6 +3551,18 @@ public class TandemNpcs {
     }
     let here = player.GetWorldPosition();
     let mounting = GameInstance.GetMountingFacility(this.m_game);
+    // (diagnosis) Our own game's riders, as it seats them.
+    let around = GameInstance.GetEntityList(this.m_game);
+    for entity in around {
+      let rider = entity as ScriptedPuppet;
+      if IsDefined(rider) && !rider.IsPlayer() && !TandemPresence.IsNpcProxy(rider.GetEntityID()) && Vector4.Distance(rider.GetWorldPosition(), here) < 60.0 {
+        let info = mounting.GetMountingInfoSingleWithObjects(rider);
+        let car = GameInstance.FindEntityByID(this.m_game, info.parentId) as VehicleObject;
+        if IsDefined(car) {
+          TandemNative.Log(s"npc own: \(EntityID.ToDebugString(rider.GetEntityID())) in view \(TandemSight.Seen(this.m_game, rider, 1.0, 0.8)) slot \(NameToString(info.slotId.id)) spot \(TandemNpcs.SpotOf(rider, car, info.slotId.id)) \(TandemNames.Of(rider.GetRecordID())) stance \(EnumInt(rider.GetStanceStateFromBlackboard())) look \(NameToString(rider.GetCurrentAppearanceName())): \(TandemNpcs.Heights(rider, car))");
+        }
+      }
+    }
     let spots = GameInstance.GetWorkspotSystem(this.m_game);
     let all = GameInstance.GetEntityList(this.m_game);
     for entity in all {
@@ -4467,6 +4480,10 @@ public class TandemNpcs {
     }
     let none = EntityID.FromHash(0ul);
     if EntityID.IsDefined(proxy.seatedIn) {
+      let left = TandemTraffic.Body(game, proxy.seatedIn);
+      if proxy.seatPlays && IsDefined(left) {
+        GameInstance.GetWorkspotSystem(game).UnmountFromVehicle(left, npc, true);
+      }
       TandemVehicles.Unseat(game, npc, proxy.seatedIn, proxy.seatedSlot);
       TandemNative.HoldPuppet(TandemNative.NpcPuppetId(proxy.npc), false);
       proxy.seatedIn = none;
@@ -4655,10 +4672,6 @@ public class TandemNpcs {
       proxy.seatWaitAt = now;
       proxy.seatNoCarAt = now;
       TandemNative.HoldPuppet(TandemNative.NpcPuppetId(proxy.npc), true);
-      // (diagnosis) Ways 1 and 3: animated whether the camera sees it or not.
-      if proxy.npc % 2u == 1u {
-        GameObject.ToggleForcedVisibilityInAnimSystemEvent(npc, n"tandem_rider", true);
-      }
     }
     let overdue = this.SeatOverdue(proxy, street, now);
     if overdue && !proxy.seatLate {
@@ -4715,18 +4728,14 @@ public class TandemNpcs {
     }
     proxy.seatToldAt = now;
     proxy.seatTold += 1;
-    let way = Cast<Int32>(proxy.npc % 4u);
-    TandemNative.Log(s"npc told: proxy \(proxy.npc) way \(way) in view \(TandemSight.Seen(this.m_game, body, 1.0, 0.8)) stance \(EnumInt(body.GetStanceStateFromBlackboard())) time \(proxy.seatTold), \(now - proxy.seatSatAt) s after its seat, body here \(now - proxy.seenAt) s: \(TandemNpcs.Heights(body, TandemTraffic.Body(this.m_game, proxy.seatedIn)))");
-    // Ways 2 and 3, once: out of its seat and in again, seen by now.
-    if way >= 2 && proxy.seatTold == 2 {
-      let car = TandemTraffic.Body(this.m_game, proxy.seatedIn);
-      if IsDefined(car) {
-        TandemVehicles.Unseat(this.m_game, body, proxy.seatedIn, proxy.seatedSlot);
-        TandemVehicles.Seat(this.m_game, body, car, proxy.seatedSlot);
-        this.m_anims.Sit(proxy.npc, body, now);
-        VehicleComponent.SetAnimsetOverrideForPassenger(body, proxy.seatedIn, proxy.seatedSlot, 1.0);
-      }
-    }
+    let way = Cast<Int32>(proxy.npc % 2u);
+    TandemNative.Log(s"npc told: proxy \(proxy.npc) way \(way) in view \(TandemSight.Seen(this.m_game, body, 1.0, 0.8)) spot \(TandemNpcs.SpotOf(body, TandemTraffic.Body(this.m_game, proxy.seatedIn), proxy.seatedSlot)) \(TandemNames.Of(body.GetRecordID())) stance \(EnumInt(body.GetStanceStateFromBlackboard())) time \(proxy.seatTold), \(now - proxy.seatSatAt) s after its seat, body here \(now - proxy.seenAt) s: \(TandemNpcs.Heights(body, TandemTraffic.Body(this.m_game, proxy.seatedIn)))");
+  }
+
+  // (diagnosis) In a workspot at all, and in this seat's.
+  public static func SpotOf(body: ref<ScriptedPuppet>, car: ref<VehicleObject>, slot: CName) -> String {
+    let spots = GameInstance.GetWorkspotSystem(body.GetGame());
+    return s"\(spots.IsActorInWorkspot(body)) seat's \(IsDefined(car) && spots.IsInVehicleWorkspot(car, body, slot))";
   }
 
   // (diagnosis) Its hips and the mark over its head, over its car's middle.
@@ -4759,6 +4768,16 @@ public class TandemNpcs {
     if proxy.seatSatAt <= 0.0 {
       proxy.seatSatAt = now;
       this.m_anims.Sit(proxy.npc, body, now);
+    } else if now - proxy.seatSatAt >= 0.3 && !proxy.seatPlays && proxy.npc % 2u == 1u {
+      // (diagnosis) Way 1: its seat's workspot too, as V sits (MeleeCombo's
+      // return to the seat, final.reds 552455).
+      proxy.seatPlays = true;
+      proxy.seatSatAt = now;
+      let car = TandemTraffic.Body(this.m_game, proxy.seatedIn);
+      if IsDefined(car) {
+        let took = GameInstance.GetWorkspotSystem(this.m_game).MountToVehicle(car, body, 0.0, 0.0, n"OccupantSlots", proxy.seatedSlot);
+        TandemNative.Log(s"npc plays: proxy \(proxy.npc) into its seat's workspot: \(took)");
+      }
     } else if now - proxy.seatSatAt >= 0.3 {
       this.ShowSeatless(proxy, body);
       TandemNative.LogDebug(s"npcs: proxy \(proxy.npc) seen in its seat");
@@ -4853,6 +4872,7 @@ public class TandemNpcs {
     }
     proxy.seatSatAt = TandemNpcRules.ControllerDue(proxy.seenAt, now) ? now : 0.0;
     proxy.seatTold = 0;
+    proxy.seatPlays = false;
   }
 
   // Its seat is said and not taken, and it can sit: neither dead nor knocked out.

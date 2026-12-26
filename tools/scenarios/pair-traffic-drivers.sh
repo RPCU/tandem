@@ -34,6 +34,7 @@ while kill -0 "$driver" 2>/dev/null; do
   cmd street list
   pcmd street list
   pcmd npc riders
+  cmd npc riders
   pshot "$(printf 'traffic-%03d' "$n")" || true
   while ((SECONDS < next)); do sleep 0.1; done # time-based: a still every 2 s
 done
