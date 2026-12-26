@@ -1,0 +1,14 @@
+# pair-traffic-drivers, 2026-12-26 17:32: two cars of a queue handed over standing, 43 s apart; the second was put in the first, 1.1 m from its middle, for 12 s
+# By hand from the places both games listed. The host's V stood on; ours 0.9 m from it.
+# joins: -1058.56 1841.26 34.15 47.73;-1057.59 1840.66 34.02 34.40
+H 0.00 -1079.25 1859.70 40.85
+V 0.00 -1079.56 1860.55 40.80
+C 1.00 284 -1056.27 1837.10 33.27 32 28.79 Vehicle.v_standard25_mizutani_shion_player
+C 1.00 289 -1052.66 1826.34 31.09 32 6.05 Vehicle.v_standard2_chevalier_thrax_player
+P 10.00 284 -1056.27 1837.10 33.27
+M 10.00 284
+P 10.00 289 -1052.66 1826.34 31.09
+P 12.00 289 -1054.90 1834.40 32.73
+P 52.60 289 -1054.90 1834.40 32.73
+M 52.60 289
+V 75.00 -1079.56 1860.55 40.80
