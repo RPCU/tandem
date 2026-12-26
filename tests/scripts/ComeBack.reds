@@ -19,6 +19,14 @@ public class TandemVmTestRealComeBack {
     TandemVmAssert(TandemWorldOverlay.Overlay(), why + ": in the host's world");
     TandemVmAssert(TandemStory.Frozen(), why + ": our own story frozen");
     TandemVmEqualInt(TandemProgress.LeaveStep(), 1, why + ": the leave steps in a session");
+    TandemVmTestRealComeBack.Free(why);
+  }
+
+  // Nothing of the wait stays on our V.
+  private static func Free(why: String) -> Void {
+    TandemVmAssert(!TandemStory.RestrictOurs(t"BaseStatusEffect.Invulnerable"), why + ": not kept safe any more");
+    TandemVmAssert(!TandemStory.RestrictOurs(t"GameplayRestriction.NoWorldInteractions"), why + ": its hands free");
+    TandemVmAssert(!TandemStory.RestrictOurs(t"GameplayRestriction.NoCombat"), why + ": its weapons free");
   }
 
   private static func Waits(system: ref<TandemSystem>, why: String) -> Void {
@@ -61,6 +69,7 @@ public class TandemVmTestRealComeBack {
     VmBench.Seconds(15.0);
     TandemVmAssert(!TandemNative.Waiting(), "the wait over");
     TandemVmEqualInt(TandemProgress.LeaveStep(), 5, "our own save loading");
+    TandemVmTestRealComeBack.Free("home");
   }
 
   // The host says goodbye: home at once, as ever.
@@ -72,6 +81,7 @@ public class TandemVmTestRealComeBack {
     VmBench.Seconds(3.0);
     TandemVmAssert(!TandemNative.Waiting(), "not waited for");
     TandemVmEqualInt(TandemProgress.LeaveStep(), 5, "our own save loading");
+    TandemVmTestRealComeBack.Free("home");
   }
 
   // The player leaves during the wait: home at once.
@@ -86,5 +96,28 @@ public class TandemVmTestRealComeBack {
     VmBench.Seconds(3.0);
     TandemVmAssert(!TandemNative.Waiting(), "the wait over");
     TandemVmEqualInt(TandemProgress.LeaveStep(), 5, "our own save loading");
+    TandemVmTestRealComeBack.Free("home");
+  }
+
+  // host_world off: our own world is home at once. No wait, the player's own
+  // Save is the game's (taken for a guest's, nothing made it), and the join
+  // tries on as ever.
+  public static func TestInOurOwnWorldNothingWaits() -> Void {
+    TandemBench.Setting("host_world", "off");
+    let host = TandemVmTestRealComeBack.Host();
+    let system = VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
+    VmBench.Seconds(12.0);
+    TandemVmAssert(TandemNative.You() != 0u && !TandemWorldOverlay.Overlay(), "in the session, in our own world");
+    TandemVmAssert(TandemProgress.AskSave(), "a guest's save in the session");
+    TandemProgress.TakeSave();
+    TandemBench.PartnerLeaves(host, false);
+    VmBench.Seconds(6.0);
+    TandemVmAssert(TandemNative.You() == 0u && !TandemNative.Waiting(), "out, not waiting");
+    TandemVmAssert(!TandemProgress.AskSave(), "the player's Save is the game's");
+    TandemVmTestRealComeBack.Free("our own world");
+    host = TandemVmTestRealComeBack.Host();
+    VmBench.Seconds(15.0);
+    TandemVmAssert(TandemNative.You() != 0u, "in the session again");
+    TandemVmAssert(IsDefined(system), "one system");
   }
 }

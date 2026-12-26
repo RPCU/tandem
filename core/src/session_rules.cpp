@@ -43,9 +43,12 @@ std::uint32_t WatchJoin(std::int32_t role, std::int32_t state, bool arriving, bo
   return out;
 }
 
-bool ComeBack::Lost(std::string_view why, std::string host, std::uint64_t nowUs) {
-  if (why != "the host is gone")
+bool ComeBack::Lost(std::string_view why, bool inHostsWorld, std::string host,
+                    std::uint64_t nowUs) {
+  if (why != "the host is gone" || !inHostsWorld) {
+    Over();
     return false;
+  }
   if (!m_untilUs || !m_backUs || nowUs - *m_backUs >= kHeldUs)
     m_untilUs = nowUs + kWithinUs;
   m_backUs.reset();

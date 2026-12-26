@@ -139,6 +139,9 @@ after each try. No loading screen, no code, no choice of a V.
 - `Leave::Tick` and `Home::Tick` hear "in a session" for as long as it waits
   (`Saves.reds` `Guest`, `Story.reds` `HostWorldTick`): neither saves the
   host's world nor begins another record.
+- Only in the host's world: with `host_world` off, or no join's save, our own
+  world is home at once, the player's saves are the game's and the join tries
+  again every 5 s. A save the player loads ends the wait the same way.
 - A goodbye (the host quits, a kick in words) is not waited for.
 - The tries go by the session's secret; through a relay, the first after the loss and
   then every other one by the host's ID (`net::Rejoin`): a host

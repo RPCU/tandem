@@ -237,7 +237,7 @@ std::string Runtime::WriteReport(std::string &error) {
 
 bool Runtime::WaitForHost(std::string_view why, std::string host) {
   std::lock_guard _(m_waitLock);
-  return m_comeBack.Lost(why, std::move(host), net::NowUs());
+  return m_comeBack.Lost(why, Story::Get().HostWorldUsed(), std::move(host), net::NowUs());
 }
 void Runtime::ComeBackTried(std::string_view why) {
   std::lock_guard _(m_waitLock);

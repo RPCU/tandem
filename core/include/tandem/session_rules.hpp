@@ -63,7 +63,9 @@ public:
   static constexpr std::uint64_t kTryEveryUs = 1'000'000; // from one try's end to the next
   // A session we were in ended so, now: true when we wait for it (a line lost
   // or a host's game gone without a word; a goodbye is the host's choice).
-  bool Lost(std::string_view why, std::string host, std::uint64_t nowUs);
+  // `inHostsWorld`: the host's world applied to ours. Else (host_world off, or
+  // no join's save) our own world is home already: nothing to wait in.
+  bool Lost(std::string_view why, bool inHostsWorld, std::string host, std::uint64_t nowUs);
   // A try ended so: a host that says no in words ends the wait.
   void Tried(std::string_view why);
   // In the session again. A line that comes and goes: lost again within
