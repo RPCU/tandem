@@ -2,7 +2,7 @@
 # shellcheck shell=bash disable=SC2317,SC2154
 # needs two games
 # travel.md ("A join of the player's own choice"). The fight and the guards
-# are said by the host's game (`presence pretend`: its flags as asked), so the
+# are said by the host's game (`presence pretend`: 4 a fight, 32 past guards), so the
 # words on the wire and the rule are the real ones; what our own V's zone says
 # in a real guarded area is read at the end (a note when none is streamed).
 ensure host
@@ -24,7 +24,7 @@ expect_partner 'travel: our own choice to join Nova: held' 5
 reject_partner 'travel: (joining Nova|arrived)'
 
 # Past guards: near them, not beside them.
-cmd presence pretend 16
+cmd presence pretend 32
 pause 1 # settle: the flags reach the partner
 pmark
 pcmd regroup choose Nova

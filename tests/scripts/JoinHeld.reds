@@ -150,7 +150,7 @@ public class TandemVmTestJoinHeld {
     let travel = TandemVmTestJoinHeld.Scene();
     VmSession.At(5u, new Vector4(900.0, 0.0, 0.0, 1.0));
     TandemVmSetInt("how", how);
-    TandemVmSetInt("loading", 4 + 16);
+    TandemVmSetInt("loading", 4 + 32);
     travel.VmOffered(200.0);
     travel.VmReason(1);
     travel.VmChosenAt(150.0);
@@ -166,6 +166,19 @@ public class TandemVmTestJoinHeld {
     TandemVmEqualStr(TandemVmTestJoinHeld.Chosen(2), "Travel-TheyHunted: The police are after Rook: join them once they are safe", "hunted");
     TandemVmEqualStr(TandemVmTestJoinHeld.Chosen(3), "Travel-Again: You joined someone a moment ago. You can again in 130 s", "again");
     TandemVmEqualStr(TandemVmTestJoinHeld.Chosen(5), "Travel-OnFoot: Rook is in a guarded place: go to them yourself", "past guards, no point near");
+  }
+
+  // Being noticed (16) is no guarded place (32): the two once shared a bit.
+  public static func TestNoticedIsNotGuarded() -> Void {
+    let travel = TandemVmTestJoinHeld.Scene();
+    travel.VmOffered(200.0);
+    TandemVmSetInt("how", 1);
+    TandemVmSetInt("loading", 16);
+    travel.VmHeld(true);
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("howAsked"), "false false false false "), "noticed alone: " + TandemVmGetStr("howAsked"));
+    TandemVmSetInt("loading", 32);
+    travel.VmHeld(true);
+    TandemVmAssert(StrBeginsWith(TandemVmGetStr("howAsked"), "false false true false "), "guarded: " + TandemVmGetStr("howAsked"));
   }
 
   // The story's, a fast travel's offer: never asked.

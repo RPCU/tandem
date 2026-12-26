@@ -123,6 +123,7 @@ public class TandemPresenceSync {
   // change (SendOurs).
   private let m_menuWhy: String;
   private let m_photo: Bool;
+  private let m_noticed: Bool;
   private let m_health: Float;
   private let m_listener: ref<TandemPresenceListener>;
   private let m_menuListener: ref<CallbackHandle>;
@@ -378,8 +379,13 @@ public class TandemPresenceSync {
     return this.m_photo;
   }
 
-  // 4: our V in combat; 16: in a restricted or hostile area.
+  // 4: our V in combat; 32: in a restricted or hostile area.
   private func FightAndZone(player: ref<GameObject>) -> Int32 {
+    // (test) `presence pretend N`: these two as asked, the other flags as
+    // they are.
+    if this.m_pretends {
+      return this.m_pretend;
+    }
     let psm = GameInstance.GetBlackboardSystem(this.m_game).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
     if !IsDefined(psm) {
       return 0;
@@ -391,12 +397,30 @@ public class TandemPresenceSync {
     }
     let guarded = zone == EnumInt(gamePSMZones.Restricted) || zone == EnumInt(gamePSMZones.Dangerous);
     let fights = psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.InCombat);
-    return (fights ? 4 : 0) + (guarded ? 16 : 0);
+    return (fights ? 4 : 0) + (guarded ? 32 : 0);
+  }
+
+  // How far the enemy that notices our V most has come, 0..100: the HUD's own
+  // meter (the engine's for the NPCs we run, Stealth.reds' for the others').
+  private func HostileMeter() -> Float {
+    let ui = GameInstance.GetBlackboardSystem(this.m_game).Get(GetAllBlackboardDefs().UI_Stealth);
+    return IsDefined(ui) ? ui.GetFloat(GetAllBlackboardDefs().UI_Stealth.highestHostileDetectionOnPlayer) : 0.0;
+  }
+
+  private func NoticedNow() -> Bool {
+    let meter = this.HostileMeter();
+    let noticed = TandemPresence.Noticed(this.m_noticed, meter);
+    if NotEquals(noticed, this.m_noticed) {
+      this.m_noticed = noticed;
+      TandemNative.LogDebug(s"presence: \(noticed ? "an enemy is noticing our V" : "no enemy notices our V") (meter \(meter))");
+    }
+    return noticed;
   }
 
   // proto::kPresence*: 1 in a menu (or reading a tutorial popup that stops
-  // the game: TandemSystem.PopupPauses), 2 in photo mode, 4 in combat, 16 in
-  // a restricted or hostile area (the zone our HUD shows).
+  // the game: TandemSystem.PopupPauses), 2 in photo mode, 4 in combat, 16 an
+  // enemy is noticing our V, 32 in a restricted or hostile area (the zone our
+  // HUD shows).
   private func SendOurs() -> Void {
     if !TandemNative.IsStarted() {
       return;
@@ -419,9 +443,8 @@ public class TandemPresenceSync {
       this.m_health = GameInstance.GetStatPoolsSystem(this.m_game).GetStatPoolValue(id, gamedataStatPoolType.Health, true) / 100.0;
       flags += this.FightAndZone(player);
     }
-    // (test) `presence pretend N`: 4 and 16 as asked, whatever our V does.
-    if this.m_pretends {
-      flags = flags % 4 + this.m_pretend;
+    if this.NoticedNow() {
+      flags += 16;
     }
     if TandemPresence.Send(this.m_health, flags) {
       this.Once(n"sent", s"presence: our V's health \(Cast<Int32>(this.m_health * 100.0)) % and flags \(flags) sent (then on change)");
@@ -1279,7 +1302,7 @@ public class TandemPresenceSync {
 
   public func Command(command: String, system: ref<TandemSystem>) -> Void {
     if StrBeginsWith(command, "pretend ") {
-      // (test) presence pretend 4 (in a fight) | 16 (past guards) | off.
+      // (test) presence pretend 4 (in a fight) | 32 (past guards) | off.
       this.Pretend(Equals(command, "pretend off") ? -1 : StringToInt(StrAfterFirst(command, " ")));
     } else if Equals(command, "report") {
       this.Report(system);

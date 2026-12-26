@@ -540,6 +540,9 @@ public class TandemSystem extends ScriptableSystem {
   public func OnDetach() -> Void {
     TandemWheels.ForgetDisposals();
     this.Leftovers().Forget();
+    if IsDefined(this.m_optics) {
+      this.m_optics.WorldGoes();
+    }
     // A join's save asked in this world: its word is that world's.
     if IsDefined(this.m_joinSave) {
       this.m_joinSave.Stop();
@@ -1275,10 +1278,12 @@ public class TandemSystem extends ScriptableSystem {
     return IsDefined(this.m_saves) && this.m_saves.ExitOwes();
   }
 
-  // The pause menu's Exit, asked while our tick stands still (Pause.reds).
-  public func TakeExit() -> Void {
+  // The pause menu's Exit, or a guest's Save, asked while our tick stands still
+  // (Pause.reds).
+  public func TakeAsked() -> Void {
     if IsDefined(this.m_saves) {
       this.m_saves.TakeExit();
+      this.m_saves.TakeSave();
     }
   }
 
@@ -3308,6 +3313,9 @@ public class TandemSystem extends ScriptableSystem {
           }
           this.m_you = 0u;
           ArrayClear(this.m_away);
+          // Nor a body of theirs still to be made: nobody's now.
+          ArrayClear(this.m_joins);
+          ArrayClear(this.m_rebuild);
           // Guest: the devices the session changed, back as our own save
           // had them (Devices.reds); the world stays.
           let ended = TandemDevices.Get(this.GetGameInstance());
@@ -3338,7 +3346,7 @@ public class TandemSystem extends ScriptableSystem {
             this.m_stealth.End();
           }
           if IsDefined(this.m_revive) {
-            this.m_revive.SessionEnded();
+            this.m_revive.SessionEnded(event.name);
           }
           if IsDefined(this.m_elsewhere) {
             this.m_elsewhere.End();

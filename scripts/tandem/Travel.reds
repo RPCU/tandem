@@ -249,9 +249,10 @@ public class TandemTravel {
   }
 
   // The phone key is not a story offer's to take now (TandemOfferKey): our
-  // regroup offer is on it, or a call rings.
+  // regroup offer is on it, a call rings, or a passenger's waypoint is offered.
   public func KeyTaken() -> Bool {
-    return IsDefined(this.m_offer) || this.CallRinging();
+    let comms = TandemComms.Of(this.m_game);
+    return IsDefined(this.m_offer) || this.CallRinging() || IsDefined(comms) && comms.FollowOffered();
   }
 
   public static func Of(game: GameInstance) -> ref<TandemTravel> {
@@ -1348,7 +1349,7 @@ public class TandemTravel {
     let point = this.PointNear(at);
     let local = GetPlayer(this.m_game);
     let away = IsDefined(local) ? Vector4.Distance(local.GetWorldPosition(), at) : 0.0;
-    return TandemNative.HowToJoin((flags & 4) != 0, TandemStreet.HeatStage(player) > 0, (flags & 16) != 0, lockedIn, this.SinceChosen(), IsDefined(point) ? point.away : -1.0, away);
+    return TandemNative.HowToJoin((flags & 4) != 0, TandemStreet.HeatStage(player) > 0, (flags & 32) != 0, lockedIn, this.SinceChosen(), IsDefined(point) ? point.away : -1.0, away);
   }
 
   // Our own fast travel point nearest to `at` (null: none).

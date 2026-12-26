@@ -177,6 +177,7 @@ struct Link {
   bool asBefore{};        // drawn as before (SetAsBefore)
   double minDelayMs{10}, maxDelayMs{60};
   bool bursts{true}; // every 7 s 150 ms held, every 11 s one 80 ms late
+  double passengerFps{60};
   std::vector<Hitch> driverHitches, passengerHitches;
   std::uint64_t seed{1};
 };
@@ -263,7 +264,7 @@ Measure Run(const Drive &drive, const Link &link, double seconds,
     }
     std::ranges::stable_sort(packets, {}, &Packet::arrivalUs);
   }
-  // The passenger's frames, uneven (60 a second, ±25%), 100 ms behind.
+  // The passenger's frames, uneven (±25%), 100 ms behind.
   sync::VehicleTrack track;
   track.SetAsBefore(link.asBefore);
   constexpr std::uint64_t kDelayUs = 100'000;
@@ -295,7 +296,7 @@ Measure Run(const Drive &drive, const Link &link, double seconds,
     const auto view = track.Draw(frameUs, frameUs - kDelayUs, static_cast<float>(worldStep));
     // Accelerations judged over the step the copy is given.
     const double since = lastFrame ? worldStep : 0.0;
-    double step = rng.In(12'500, 20'833);
+    double step = rng.In(12'500, 20'833) * 60 / link.passengerFps;
     worldStep = step / 1e6;
     for (const auto &h : link.passengerHitches)
       if (frame < h.atUs && h.atUs <= frame + step) {
@@ -528,6 +529,31 @@ TEST_CASE("a car that hits a wall: its copy stops, scrapes on or rolls back with
         else
           CHECK(a.posErrRms < 0.1);
       }
+    }
+  }
+}
+
+TEST_CASE("a car that hits a wall stops there on a slow passenger's screen too") {
+  // A stop within 40 ms falls between two frames at 25 a second: the copy
+  // must not go on through the wall at 8 m/s2.
+  constexpr double kSeconds = 14;
+  for (Motion (*motion)(double) : {Wall, Glance}) {
+    const Drive drive(kSeconds, motion);
+    for (const double fps : {20.0, 28.0, 40.0}) {
+      double deepest = 0;
+      for (std::uint64_t seed = 1; seed <= 12; ++seed) {
+        const auto a = Run(drive,
+                           {.minDelayMs = 20,
+                            .maxDelayMs = 40,
+                            .bursts = false,
+                            .passengerFps = fps,
+                            .seed = seed},
+                           kSeconds);
+        deepest = std::max(deepest, a.posErrMax);
+      }
+      MESSAGE((motion == Wall ? "into a wall" : "scraping a wall")
+              << " at " << fps << " fps: off its car by " << deepest << " m at most");
+      CHECK(deepest < 0.8);
     }
   }
 }

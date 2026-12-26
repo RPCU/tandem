@@ -3601,7 +3601,9 @@ TEST_CASE("referee: levels, rules, visuals and links carry values their versions
   host.Received(2, proto::Link{.revision = 1, .mode = proto::LinkMode::Listed, .players = {1}},
                 kSecond);
   host.Received(2, proto::Install{.build = "0.2.0"}, kSecond);
-  host.Received(2, proto::Presence{.revision = 1, .flags = proto::kPresenceGuarded}, kSecond);
+  host.Received(
+      2, proto::Presence{.revision = 1, .flags = proto::kPresenceNoticed | proto::kPresenceGuarded},
+      kSecond);
   CHECK(Rules(host).empty());
   host.Received(2, proto::PlayerLevel{.level = 0}, kSecond);
   host.Received(2, proto::StatusVisuals{.revision = 2, .records = {9, 5}}, kSecond);

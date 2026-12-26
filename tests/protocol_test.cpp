@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <limits>
+#include <regex>
 #include <string>
 #include <string_view>
 
@@ -1717,12 +1719,38 @@ TEST_CASE("region messages survive encoding, are reliable and bounded") {
   CHECK(Message(Regions{}).index() == Message(DeviceDigest{}).index() + 1);
 }
 
+// Read from the header itself, so that a flag added to it is judged with no
+// list to keep: two branches each took 16 for theirs (2026-12-26), and the
+// referee's mask, which held both names, could not tell.
+TEST_CASE("no two presence flags share a bit") {
+  std::ifstream header(TANDEM_SOURCE_DIR "/core/include/tandem/protocol.hpp");
+  REQUIRE(header);
+  const std::regex flag(R"(constexpr std::uint8_t (kPresence\w+) = (\d+);)");
+  unsigned taken = 0;
+  int found = 0;
+  for (std::string line; std::getline(header, line);) {
+    std::smatch match;
+    if (!std::regex_search(line, match, flag))
+      continue;
+    const std::string name = match[1];
+    const auto bit = static_cast<unsigned>(std::stoul(match[2]));
+    CAPTURE(name);
+    CHECK((bit != 0 && bit <= 128 && (bit & (bit - 1)) == 0)); // one bit
+    CHECK((taken & bit) == 0);                                 // nobody else's
+    taken |= bit;
+    ++found;
+  }
+  CHECK(found >= 6);
+  CHECK((taken & kPresenceNoticed) != 0);
+  CHECK((taken & kPresenceGuarded) != 0);
+}
+
 TEST_CASE("presence, cues and NPC reactions round-trip, on the right channels, and stay small") {
-  RoundTrips(
-      Presence{.player = 2,
-               .revision = 9,
-               .health = 128,
-               .flags = kPresenceMenu | kPresenceCombat | kPresenceLoading | kPresenceGuarded});
+  RoundTrips(Presence{.player = 2,
+                      .revision = 9,
+                      .health = 128,
+                      .flags = kPresenceMenu | kPresenceCombat | kPresenceLoading |
+                               kPresenceNoticed | kPresenceGuarded});
   RoundTrips(Cue{.player = 3,
                  .seq = 77,
                  .kind = CueKind::Trace,
@@ -2960,4 +2988,45 @@ TEST_CASE("a message whose numbers are none is dropped, a list keeps its good en
   // Mended by their handlers (the rest of what they say holds).
   CHECK(kept(Elsewhere{.place = Place::Johnny, .anchor = {nan, 0.f, 0.f}}));
   CHECK(kept(TimeEffect{.abilities = 1, .scale = nan}));
+}
+
+TEST_CASE("a message of a kind no game has is dropped, a list keeps its good entries") {
+  const auto kept = [](Message message) { return KeepKnown(message); };
+  CHECK(kept(PlayerHit{.player = 1, .attackType = kLastAttackType}));
+  CHECK_FALSE(kept(PlayerHit{.player = 1, .attackType = kLastAttackType + 1}));
+  CHECK_FALSE(kept(AreaHit{.player = 1, .attackType = 200}));
+  CHECK_FALSE(kept(Crime{.kind = CrimeKind::Kill, .attackType = 99}));
+  // (By default: no zone, no shape, no part.)
+  CHECK(kept(NpcStrike{.npc = 1}));
+  CHECK_FALSE(kept(NpcStrike{.npc = 1, .zone = kLastZone + 1}));
+  CHECK_FALSE(kept(NpcStrike{.npc = 1, .part = 6}));
+  CHECK_FALSE(kept(NpcStrike{.npc = 1, .shape = -2}));
+  CHECK(kept(HitTaken{.player = 1}));
+  CHECK_FALSE(kept(HitTaken{.player = 1, .shape = 4}));
+  CHECK_FALSE(kept(Noise{.stim = kLastStim + 1}));
+  CHECK(kept(Subtitle{.type = 13})); // a narrator's
+  CHECK_FALSE(kept(Subtitle{.type = 14}));
+  CHECK_FALSE(kept(ListenLine{.type = 14}));
+  CHECK_FALSE(kept(PhoneCall{.phase = 4}));
+  CHECK_FALSE(kept(PhoneCall{.visuals = 2}));
+  // The game's own effects, and ours from 200 on; none between.
+  CHECK(kept(Shot{.effect = 16}));
+  CHECK(kept(Shot{.effect = 201}));
+  CHECK_FALSE(kept(Shot{.effect = 20}));
+  CHECK_FALSE(kept(NpcShot{.npc = 1, .effect = 199}));
+  CHECK(kept(Hello{.name = "V"}));
+
+  Message anims =
+      NpcAnims{.npcs = {{.npc = 1, .highLevel = 11}, {.npc = 2}, {.npc = 3, .stance = 9}}};
+  CHECK(KeepKnown(anims));
+  REQUIRE(std::get<NpcAnims>(anims).npcs.size() == 1);
+  CHECK(std::get<NpcAnims>(anims).npcs[0].npc == 2);
+  Message journal = Journal{.entries = {{.hash = 1, .state = 5}, {.hash = 2, .state = 4}}};
+  CHECK(KeepKnown(journal));
+  REQUIRE(std::get<Journal>(journal).entries.size() == 1);
+  CHECK(std::get<Journal>(journal).entries[0].hash == 2);
+  // Its NPC still changes hands.
+  Message given = NpcHandoverState{.npc = 7, .highLevel = 90};
+  CHECK(KeepKnown(given));
+  CHECK(std::get<NpcHandoverState>(given).highLevel == 5);
 }
