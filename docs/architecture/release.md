@@ -179,9 +179,9 @@ logs what it found, and keeps it in `Runtime::installation`.
 | Checked                           | How                                                                         | When it fails                                                                                                                                      |
 | --------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | the game is patch 2.51            | the executable's file version is `compat::kGame` (3.0.88.65183, patch 2.51) | older, or another major version: co-op off; newer (same major): the `game version` state, each engine feature behind its own startup check (below) |
-| RED4ext ≥ 1.31.1                  | file version of `red4ext/RED4ext.dll`                                       | co-op off                                                                                                                                          |
-| Codeware ≥ 1.22.0                 | file version of `red4ext/plugins/Codeware/Codeware.dll`                     | co-op off                                                                                                                                          |
-| TweakXL ≥ 1.13.0                  | file version of `red4ext/plugins/TweakXL/TweakXL.dll`                       | co-op off                                                                                                                                          |
+| RED4ext ≥ 1.32.2                  | file version of `red4ext/RED4ext.dll`                                       | co-op off                                                                                                                                          |
+| Codeware ≥ 1.22.3                 | file version of `red4ext/plugins/Codeware/Codeware.dll`                     | co-op off                                                                                                                                          |
+| TweakXL ≥ 1.13.1                  | file version of `red4ext/plugins/TweakXL/TweakXL.dll`                       | co-op off                                                                                                                                          |
 | redscript is installed            | `engine/tools/scc.exe` exists (it has no version to read)                   | a line in the log (no script runs to say more)                                                                                                     |
 | tandem's scripts and tweaks exist | `r6/scripts/tandem`, `r6/tweaks/tandem` hold files                          | co-op off                                                                                                                                          |
 | a version that cannot be read     | a DLL without a version resource                                            | a line in the log                                                                                                                                  |
@@ -277,7 +277,7 @@ explain it (INSTALL.md, with the real message).
   `Endpoint` raises `events::RemoteInstall` with the differences already in
   words (`compat::Differences`); the net thread logs the other game's
   install, shows each difference once as a notice (`ScriptEvent::Notice`),
-  and keeps them for the status panel ("N difference(s)…",
+  and keeps them for the status panel (each in the player's words,
   `TandemNative.CompatWarnings`), `last-session.txt` and the report.
 - **Protocol mismatch.** Before: the guest's log said `refused: protocol
 version 5, the host runs 6`, nothing on the guest's screen (a session

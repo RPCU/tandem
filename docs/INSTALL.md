@@ -15,6 +15,7 @@ Red/Cyberpunk 2077` in your user folder) before your first session.
 Every player installs the **same tandem release**: two different releases
 refuse each other with a message.
 
+- [In short](#in-short)
 - [What you need](#what-you-need)
 - [Install](#install), [Update](#update), [Uninstall](#uninstall)
 - [First start](#first-start)
@@ -27,6 +28,25 @@ refuse each other with a message.
 - [Troubleshooting](#troubleshooting)
 - [Reporting a bug](#reporting-a-bug)
 
+## In short
+
+Everyone who plays:
+
+1. Have Cyberpunk 2077 patch 2.51 with Phantom Liberty, and on Windows
+   Microsoft's [Visual C++ Redistributable][vcredist] (run it once).
+2. With the game closed, extract the tandem zip into the game's folder
+   ([where it is](#install)). The mods it needs are in it.
+3. Start the game: the main menu now has a **Co-op** entry.
+
+The one who hosts: **Co-op** → **Host a game**, pick a save or a new game.
+Once in the world, a code such as `K7Q-2M9` shows and is already copied:
+paste it to your friends.
+
+The ones who join, once the host is in the world: copy the code, **Co-op**
+→ **Join a game** → **Join with K7Q-2M9 (copied)**, then pick your V. You
+arrive beside the host. To stop: pause menu → **Co-op** → **Leave
+session**, then save to keep what your V earned.
+
 ## What you need
 
 | What                    | Version                   | Notes                                                                                        |
@@ -35,14 +55,21 @@ refuse each other with a message.
 | **Phantom Liberty**     | owned, installed, enabled | the expansion is required on **every** player's game (see below)                             |
 | Windows 10/11, or Linux | Linux: Steam with Proton  | Steam launch option `WINEDLLOVERRIDES="winmm,version=n,b" %command%`, as for any RED4ext mod |
 
+On Windows, RED4ext and the mods below need Microsoft's **Visual C++
+Redistributable** (x64). Many PCs have it, sometimes too old: run
+[Microsoft's installer][vcredist] once, it installs or updates it. Linux
+players need nothing here (Proton brings its own).
+
 **The mods tandem needs come in its zip**, in the versions it was made
 with: [RED4ext][red4ext] (loads `tandem.dll`), [redscript][redscript]
 (compiles tandem's scripts), [Codeware][codeware] (tandem's scripts and
 menus use it) and [TweakXL][tweakxl] (loads the records of the other
 players' bodies). All four are their authors' own releases, unchanged.
-Extracting the zip installs them, or replaces the copies you have; other
-mods that use them keep working. If you later install another version of
-one yourself, tandem needs at least RED4ext **1.32.2**, redscript
+Extracting the zip installs them, or replaces the copies you have, newer
+ones too: if another of your mods then asks for a newer Codeware or
+TweakXL, install that one over it. Your other RED4ext mods must be made
+for patch 2.51 as well: one made for 2.50 can close the game at start. If
+you install another version of one of the four yourself, tandem needs at least RED4ext **1.32.2**, redscript
 **0.5.32**, Codeware **1.22.3** and TweakXL **1.13.1**, made for patch 2.51:
 the versions made for patch 2.50 do not run on it. redscript 1.0 (a
 rewrite, on GitHub) compiles tandem's scripts too, but not Codeware 1.22's:
@@ -71,6 +98,7 @@ patch tandem still starts, tells every player the patch is unchecked, and
 turns off each part of co-op whose check at start fails, until a tandem
 update for that patch.
 
+[vcredist]: https://aka.ms/vs/17/release/vc_redist.x64.exe
 [red4ext]: https://github.com/wopss/RED4ext
 [redscript]: https://github.com/jac3km4/redscript
 [codeware]: https://github.com/psiberx/cp2077-codeware
@@ -83,11 +111,13 @@ update for that patch.
 
 ## Install
 
-1. Extract the tandem zip (`tandem-<version>.zip`) **into the game's
-   folder**, the one that holds `bin`, `r6` and `red4ext` (Steam:
+1. Close the game. Extract the tandem zip (`tandem-<version>.zip`) **into
+   the game's folder**, the one that holds `bin`, `engine` and `r6` (Steam:
    right-click the game → Manage → Browse local files; GOG Galaxy: the
-   game → Manage installation → Show folder), and let it replace the files
-   it asks about. You get tandem and the mods it needs:
+   game → Manage installation → Show folder; Epic: the game's ⋯ → Manage →
+   the folder icon), and let it replace the files it asks about. Windows'
+   **Extract All** offers a new folder named after the zip: choose the
+   game's folder instead. You get tandem and the mods it needs:
 
    ```
    red4ext/plugins/tandem/   tandem.dll, tandem-report.exe, tandem.default.ini,
@@ -171,7 +201,8 @@ The main menu's Co-op page:
 | **More options**            | **Join by address** (a host on your network or VPN, without the relay), **Public sessions**, **Write a bug report** ([Reporting a bug](#reporting-a-bug)) |
 
 The pause menu's Co-op page has **Host this game** and **Join a game** out
-of a session; in one, **Invite** (host) and **Leave session**; then **Co-op
+of a session; in one, **Copy the join code** (host; **Invite** while there
+is no code) and **Leave session**; then **Co-op
 settings** and **More options**: what the main menu's has, and in a session
 **New join code** (host) and **Partners' mods**.
 
@@ -211,10 +242,12 @@ may join** setting says (Co-op settings, the host's own):
 gives your session a code your HUD shows it for a few seconds, "Co-op join
 code: K7Q-2M9, copied: paste it to your friends": it is in your clipboard.
 It stays on the pause menu's status panel in large letters, and **Copy the
-join code** copies it again. Send it to your friends. A code without a host token changes
-every session (and while you host, as it expires: the panel always shows
-the current one); **New join code** gives a new one at once, which shuts
-out whoever only knew the old one. Once a guest is in, their game finds
+join code** copies it again. Send it to your friends. With **Friends may join: any time** (the default)
+it is **the same every session**: they can keep it, and it works while you
+host. With the two other settings it is a new one each session, which
+lasts 10 minutes and is then replaced: the panel shows the current one.
+**New join code** (More options) gives a new one at once, which shuts out
+whoever only knew the old one. Once a guest is in, their game finds
 the session again by itself after a disconnection.
 
 ### The relay: playing across the internet
@@ -247,9 +280,7 @@ relay = relay.example.org:27460
 relay_token = 64 hex digits
 ```
 
-A **host token** lifts an open relay's limits on your sessions, and with it
-your campaign's join code stays the **same every session** (Friends may
-join: any time). A relay that takes only token holders needs one. Keep it
+A **host token** lifts an open relay's limits on your sessions. A relay that takes only token holders needs one. Keep it
 to yourself. An empty `relay =` turns relays off.
 
 ### Without a relay: same network, VPN, or a port forward
@@ -381,9 +412,11 @@ What is shared, in short:
   shares again. The game closes the phone in combat and in scenes: hang up
   before or after. A partner who leaves is no longer linked.
 - **Down, not dead**: a V that would die while a partner is up goes down,
-  a partner revives it by holding the interact key on it for 10 seconds.
-  Nobody comes within 2 minutes (counted on your screen): it is out. Down again within 5 minutes, it is out, and gets up
-  beside a partner once the fight is over. Only when every V is down at
+  a partner revives it by holding the interact key on it for 10 seconds. If nobody comes within 2 minutes
+  (counted on your screen), it is out: it gets up beside a partner once
+  the fight is over. From 20 seconds on, holding the phone key does the
+  same without the wait. Down again within 5 minutes of a revive, it is
+  out at once. Only when every V is down at
   once does the host's game show the death screen.
 - **Travel**: when one player fast travels, the others are offered to
   join; you can ride in a partner's car when a seat is free ("Ride with
@@ -463,7 +496,7 @@ tandem's log and ignored. The keys most players may want: `relay` and
 | `port`                      | `27450`                         | UDP port the host listens on, and the port a guest calls when none is typed.                                                                                                                                                                                                                                      |
 | `address`                   | none                            | `role = join`: the host's address.                                                                                                                                                                                                                                                                                |
 | `relay`                     | `relay.rpcu.io:27460` (shipped) | A tandem-relay, `host` or `host:port` (default port 27460): the public RPCU relay, open to anyone, by default; several, comma-separated: a host takes the nearest; empty: none.                                                                                                                                   |
-| `code`                      | `new`                           | Hosts with a token: `keep` gives the same join code every session (the Co-op menu's New join code changes it).                                                                                                                                                                                                    |
+| `code`                      | `new`                           | Host, with `campaign = closed` only: `keep` gives the same join code every session, `new` another each time (`open` always keeps it, `invite` never).                                                                                                                                                             |
 | `code_salt`                 | `0`                             | Written by **New join code**; not set by hand.                                                                                                                                                                                                                                                                    |
 | `relay_token`               | none                            | Optional: a host token of that relay (64 hex digits), lifting an open relay's limits on your sessions (needed on a token-only relay). Hosts only. Keep it to yourself.                                                                                                                                            |
 | `join`                      | none                            | `role = join`: the host's join code.                                                                                                                                                                                                                                                                              |
@@ -555,7 +588,7 @@ going on in words:
   game version, tandem's files, other mods ("Judy has mods you don't…");
 - **Runs without: …** a part of co-op your game cannot run the intended
   way (with "(your setting)" when a `tandem.ini` switch turned it off),
-  **Fell back N time(s): …** a lesser way taken for one thing, and
+  **Hiccup, N time(s): …** one thing done a lesser way than intended, and
   **NAME's game runs without: …** the same for a partner's game.
 
 Those lines are not errors in themselves: co-op goes on. A bug report
@@ -584,6 +617,9 @@ with them is welcome.
   the release again). When another mod is named, that mod is the one to
   update or remove: tandem cannot load until every script mod compiles.
 
+- **Windows says `MSVCP140.dll` or `VCRUNTIME140_1.dll` was not found, or
+  the game closes at once**: install or update Microsoft's
+  [Visual C++ Redistributable][vcredist], then start the game again.
 - **No popup, and no `red4ext/logs/tandem-*.log` either**: RED4ext is not
   installed or not loading (on Linux: the launch option above is missing), or
   `tandem.dll` is not at `red4ext/plugins/tandem/tandem.dll` (the zip was
@@ -595,20 +631,21 @@ with them is welcome.
 
 The startup check found a problem and says which in a popup, for example:
 
-- _This tandem is built for Cyberpunk 2077 patch 2.51 (3.0.88.65183); this
-  game is 3.0.80.51928._ Update the game, or install the tandem release
+- _This tandem is made for Cyberpunk 2077 patch 2.51; your game is version
+  3.0.80.51928._ Update the game, or install the tandem release
   made for your patch. After a game update, wait for RED4ext, redscript,
   Codeware, TweakXL **and** tandem to be updated.
-- _Codeware 1.21.6 is too old: tandem needs 1.22.3 or newer._ Update it
-  (a Codeware made for patch 2.50).
-- _TweakXL is not installed._ Install it.
+- _Codeware is too old: tandem needs 1.22.3 or newer._ Extract the whole
+  tandem zip again: it brings the right one (yours was made for patch 2.50).
+- _TweakXL is not installed: tandem needs it, 1.13.1 or newer._ Extract the
+  whole tandem zip again: it is in it.
 - _This game does not have the Phantom Liberty expansion._ tandem needs
   it on every player's game; there is no setting to play without it.
 - _Phantom Liberty is owned but not installed or not enabled in this
   game._ Install it from your store's library (Steam: the game's
   properties → DLC; GOG and Epic: the game's add-ons), start the game and
   check the main menu shows it.
-- _tandem's tweaks are missing (r6/tweaks/tandem)._ Extract the whole zip
+- _Some of tandem's files are missing (r6/tweaks/tandem)._ Extract the whole zip
   again.
 - _This game cannot run co-op without …: tandem does not match this game
   version_: a part co-op cannot do without does not work on this game.
@@ -638,19 +675,18 @@ unaffected.
 
 ### Version mismatches between players
 
-- **Different tandem releases** (another protocol): the guest is refused
-  and reads _Could not join: your tandem speaks protocol 26, the host's
-  (0.2.0+2fa03ca) protocol 27: both players need the same tandem release_;
-  the host reads _NAME could not join: their tandem (…) speaks protocol 26,
-  yours (…) protocol 27_. Install the same release on every game: 0.5.0
+- **Different tandem releases**: the guest is refused and reads _Couldn't
+  join NAME: your tandem and the host's are different releases: both
+  players need the same one_; the host reads _NAME could not join: their
+  tandem (…) and yours are different releases_. Install the same release on every game: 0.5.0
   does not play with 0.4.0.
-- **One player has no Phantom Liberty**: they are refused. They read
-  _Could not join: your game has no Phantom Liberty: tandem needs the
+- **One player has no Phantom Liberty**: they are refused. They read _Couldn't
+  join NAME: your game has no Phantom Liberty: tandem needs the
   expansion on every player's game_ and the host _NAME could not join:
   their game has no Phantom Liberty_. (Normally it does not come to that:
   a game without it keeps co-op off from its own menu.)
-- **Same protocol, something else differs**: the session goes on, and each
-  player is told once what differs: the tandem build, the game's version,
+- **The same release, something else differs**: the session goes on, and
+  each player is told once what differs (the status panel keeps it): the tandem build, the game's version,
   tandem's scripts or tweaks (extract the whole release again, on both
   games), or the list of other mods.
 
@@ -662,7 +698,7 @@ items, vehicles, characters or looks, gameplay changes) and tells you what
 differs, for example _Judy has mods you don't (3): 2 with new items (shown
 as similar vanilla ones), 1 changing gameplay_. Only a number for each mod
 and what it adds leave your PC; its name goes only to a partner who opens
-**Co-op → Partners' mods** in the pause menu, and only for the mods they
+**Co-op → More options → Partners' mods** in the pause menu, and only for the mods they
 do not have.
 
 - Mods that only change looks, sound or the interface are harmless.
@@ -679,14 +715,15 @@ do not have.
   quests, the save system, NPC spawning, traffic or crowds touch what
   tandem shares: when something looks out of step, try again without them
   before reporting a bug.
-- Co-op → Partners' mods lists every comparison and everything shown
+- Co-op → More options → Partners' mods lists every comparison and everything shown
   otherwise.
 
 ## Reporting a bug
 
 Make a report right after the problem, on **each** player's game:
 
-- in game or in the main menu: **Co-op** → **Write a bug report**;
+- in game or in the main menu: **Co-op** → **More options** → **Write a bug
+  report**;
 - or, when the game does not start: run
   `red4ext/plugins/tandem/tandem-report.exe` (on Linux, the co-op menu's
   entry is the easy way; the files it gathers are listed below if you want
