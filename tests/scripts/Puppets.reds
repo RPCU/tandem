@@ -317,6 +317,44 @@ public class TandemVmTestPuppets {
     TandemVmSetStr("driver", "");
   }
 
+  // Out of its seat, ours on its body, then a reaction takes it (its own car's
+  // touch: police-host-roadblock, 2026-12-26, built again after 1.5 s): waited
+  // for, no new body.
+  public static func TestReactionJustOutOfASeat() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    VmScene.Player(9104ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let body = VmScene.Npc(9101ul, t"Character.TandemPuppet", new Vector4(0.0, 5.0, 0.0, 1.0));
+    let puppet = system.VmTestPuppet(5u, body);
+    let entities = GameInstance.GetDynamicEntitySystem();
+    TandemVmSetInt("fallbacks", 0);
+    TandemVmSetStr("driver", "");
+    TandemVmSetTime(20.5);
+    puppet.footAt = 20.0;
+    puppet.reattachAt = 20.5;
+    TandemPuppetDriving.Attach(puppet, entities);
+    TandemVmAssert(puppet.controlled, "ours is on it");
+    TandemVmSetInt("attached", 0);
+    TandemVmSetInt("idle gives way", 1);
+    TandemVmSetStr("driver", "3");
+    let t = 20.75;
+    while t < 30.0 {
+      if t == 25.0 {
+        TandemVmSetStr("driver", "2");
+      }
+      TandemVmSetTime(t);
+      TandemPuppetDriving.WatchLost(system, puppet, entities, false);
+      TandemPuppetDriving.OnFoot(system, puppet, entities, false);
+      t += 0.25;
+    }
+    TandemVmEqualInt(TandemVmGetInt("attached"), 1, "handed over once it is over");
+    TandemVmAssert(puppet.controlled && puppet.lostAt == 0.0, "ours again");
+    TandemVmAssert(ArraySize(system.VmTestRebuilds()) == 0, "no new body");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing degraded");
+    TandemVmSetInt("idle gives way", 0);
+    TandemVmSetStr("driver", "");
+  }
+
   // The idle controller on it and ours still not taken: not forgotten.
   public static func TestIdleAndRefusedIsStillWatched() -> Void {
     VmScene.Reset();
