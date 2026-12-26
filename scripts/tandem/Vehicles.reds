@@ -499,7 +499,9 @@ public abstract class TandemVehicles {
     position.W = 1.0;
     let orientation = TandemNative.RemoteVehicleOrientation(player);
     if IsDefined(system) {
-      system.Moves().MoveBody(system.Moves().MoverOf(car.GetEntityID()), car, position, orientation);
+      let moved = system.Moves().MoverOf(car.GetEntityID());
+      moved.worldRate = TandemNative.RemoteVehicleWorldRate(player);
+      system.Moves().MoveBody(moved, car, position, orientation);
       system.Moves().AskEarly(car, player);
     } else {
       TandemDegraded.Fallback("vehicle teleported", "no TandemSystem to move a remote V's car");
@@ -525,6 +527,9 @@ public class TandemMoved {
   public let at: Float;
   // The same moment exact (TandemClock.WorldSeconds): MoveBody's step.
   public let atExact: Double;
+  // How fast the world of the game that runs it goes (moves::MoveSeconds;
+  // 0.0: not known).
+  public let worldRate: Float;
   // The last move was the kinematic one, from here.
   public let kinematic: Bool;
   public let px: Float;

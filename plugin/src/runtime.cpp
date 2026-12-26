@@ -1035,6 +1035,7 @@ void Runtime::SubmitLocalVehicle(const proto::VehicleState &vehicle) {
   // 0 while the session's clock is unknown: the endpoint stamps it).
   auto stamped = vehicle;
   stamped.timeUs = FrameStampUs();
+  stamped.worldRate = engine::WorldRate(EngineFrame());
   if (ride::On())
     ride::NoteLocal(stamped, EngineFrame(), net::NowUs(), FrameUs(), FrameStepUs());
   std::lock_guard _(m_lock);
@@ -2437,6 +2438,7 @@ void Runtime::SubmitTrafficCars(std::span<const traffic::Car> cars,
   states.cars = nearOnly ? traffic::PickNear(cars, viewers) : m_trafficBudget.Pick(cars, viewers);
   if (states.cars.empty())
     return;
+  states.worldRate = engine::WorldRate(EngineFrame());
   std::lock_guard _(m_lock);
   // Taken every net pass: more waiting is a stalled net thread.
   if (m_trafficStates.size() >= 8)
@@ -2483,7 +2485,8 @@ void Runtime::PushTrafficStates(const proto::TrafficStates &states) {
                                     .timeUs = states.timeUs,
                                     .position = car.position,
                                     .orientation = car.orientation,
-                                    .velocity = car.velocity};
+                                    .velocity = car.velocity,
+                                    .worldRate = states.worldRate};
     // Street cars are drawn as before 0.4.1 (VehicleTrack::SetAsBefore):
     // the follower is proven on player cars only.
     auto [track, added] = m_trafficTracks.try_emplace(entry.id);
@@ -2507,6 +2510,12 @@ void Runtime::ForgetTraffic(proto::TrafficId id) {
   m_trafficTracks.erase(id);
   m_trafficPace.erase(id);
   m_trafficLamps.erase(id);
+}
+
+float Runtime::TrafficWorldRate(proto::TrafficId id) {
+  std::lock_guard _(m_tracksLock);
+  const auto car = m_trafficTracks.find(id);
+  return car == m_trafficTracks.end() ? 0.f : car->second.WorldRateAt(UINT64_MAX);
 }
 
 sync::VehicleView Runtime::TrafficOf(proto::TrafficId id) {

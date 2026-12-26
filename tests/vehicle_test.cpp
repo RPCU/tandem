@@ -42,6 +42,20 @@ TEST_CASE("a car's newest state says its speed while the copy waits (a rolling c
   CHECK(track.SaidVelocity()->x == doctest::Approx(8.f));
 }
 
+TEST_CASE("a car's draw says how fast its driver's world ran then") {
+  sync::VehicleTrack track;
+  for (std::uint32_t n = 0; n < 6; ++n) {
+    auto state = At(n + 1, 1'000'000 + n * 33'333ull, 0.3f * static_cast<float>(n), 9.f);
+    state.worldRate = n < 3 ? 255 : 8;
+    track.Push(state);
+  }
+  CHECK(track.At(1'040'000).worldRate == 1.f);
+  CHECK(track.At(1'080'000).worldRate == 1.f); // between the two: the faster
+  CHECK(track.At(1'120'000).worldRate == doctest::Approx(8.f / 255.f));
+  CHECK(track.At(1'200'000).worldRate == doctest::Approx(8.f / 255.f)); // a guess: the newest's
+  CHECK(sync::VehicleTrack{}.WorldRateAt(1) == 0.f);
+}
+
 TEST_CASE("a car's draw says what it drew from (the ride record)") {
   using Branch = sync::VehicleTrack::Branch;
   sync::VehicleTrack track;

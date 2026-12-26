@@ -3,6 +3,7 @@
 // stalls, a body at rest, teleports and their reasons, the held bodies.
 
 #include "tandem/moves.hpp"
+#include "tandem/protocol.hpp"
 
 #include <doctest/doctest.h>
 
@@ -398,6 +399,30 @@ TEST_CASE("moves: the engine's move kept under its 100 m/s in slow motion, uncha
   CHECK(moves::MoveSeconds(0.0333f, 5.f, 0.0333f) == 0.0333f);
   // In slow motion too, a move past the cap in real time stays as it is.
   CHECK(moves::MoveSeconds(0.00667f, 5.f, 0.0333f) == 0.00667f);
+  // The car's own world (register F57): a partner's not slowed, our world at
+  // 0.2: a 10 m/s car (0.333 m a frame) reads 10, not 50; one of a world
+  // slowed as ours goes 0.0667 m a frame and reads 10 as before, bit for
+  // bit; one slowed more than ours, as before.
+  const auto reads = [](float world, float moved, float rate) {
+    return moved / moves::MoveSeconds(world, moved, 0.0333f, rate);
+  };
+  CHECK(reads(0.00667f, 0.333f, 0.f) == doctest::Approx(50.f).epsilon(0.01));
+  CHECK(reads(0.00667f, 0.333f, 1.f) == doctest::Approx(10.f).epsilon(0.01));
+  const float alike = proto::UnpackRate(proto::PackRate(0.2f));
+  CHECK(moves::MoveSeconds(0.00667f, 0.0667f, 0.0333f, alike) == 0.00667f);
+  CHECK(moves::MoveSeconds(0.00667f, 0.02f, 0.0333f, 0.05f) == 0.00667f);
+  // A scan's 0.03 against a partner's own 0.5; both at the scan's.
+  CHECK(reads(0.005f, 0.167f, proto::UnpackRate(proto::PackRate(0.5f))) ==
+        doctest::Approx(10.f).epsilon(0.02));
+  CHECK(moves::MoveSeconds(0.005f, 0.01f, 0.0333f, proto::UnpackRate(proto::PackRate(0.03f))) ==
+        0.005f);
+  // Normal time, the partner's too: bit for bit; the cap holds after it.
+  CHECK(moves::MoveSeconds(0.0333f, 0.55f, 0.0333f, 1.f) == 0.0333f);
+  CHECK(moves::MoveSeconds(0.00667f, 5.f, 0.0333f, 1.f) == 0.0333f);
+  CHECK(proto::PackRate(0.f) == 0);
+  CHECK(proto::PackRate(-1.f) == 0);
+  CHECK(proto::PackRate(0.001f) == 1);
+  CHECK(proto::PackRate(1.5f) == 255);
   // The real step unknown, or nothing absurd: as is.
   CHECK(moves::MoveSeconds(0.00667f, 0.833f, 0.f) == 0.00667f);
   CHECK(moves::MoveSeconds(0.01f, std::nanf(""), 0.05f) == 0.01f);

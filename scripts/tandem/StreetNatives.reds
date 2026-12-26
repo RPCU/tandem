@@ -117,6 +117,9 @@ public native class TandemStreet extends IScriptable {
   // Where to draw a shared vehicle now (W 0: nothing says).
   public static native func Position(id: Uint32) -> Vector4
   public static native func Orientation(id: Uint32) -> Quaternion
+  // How fast the world of the game that runs it goes (1: real time; 0: not
+  // known).
+  public static native func WorldRate(id: Uint32) -> Float
   public static native func Velocity(id: Uint32) -> Vector4
   // Its lamps, horn and doors as its owner shows them then (TrafficEntry
   // lamps bits; 0: nothing says).

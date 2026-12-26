@@ -8427,6 +8427,7 @@ int main(int argc, char **argv) {
           frozenAtUs.reset();
         }
         if (car && !frozen) {
+          car->worldRate = tandem::proto::PackRate(1.f); // our world never slows
           endpoint->SendLocalVehicle(*car);
           frozenWatch.Said(*car);
           lastCar = car;
@@ -10131,7 +10132,8 @@ int main(int argc, char **argv) {
         std::vector<Vec3> viewers;
         if (otherV)
           viewers.push_back(otherV->position);
-        endpoint->SendTrafficStates({.cars = streetBudget.Pick(cars, viewers)});
+        endpoint->SendTrafficStates(
+            {.cars = streetBudget.Pick(cars, viewers), .worldRate = tandem::proto::PackRate(1.f)});
       }
       // --wreck-at: the first car burns, then blows up 4 s later.
       if (options.wreckAtSeconds >= 0 && !street.front().gone) {

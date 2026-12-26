@@ -161,7 +161,8 @@ proto::VehicleMotion Compact(const proto::VehicleState &state) {
                               .seq = state.seq,
                               .timeUs = state.timeUs,
                               .position = state.position,
-                              .velocity = Centimetres(state.velocity)};
+                              .velocity = Centimetres(state.velocity),
+                              .worldRate = state.worldRate};
   pose::PackQuat5(state.orientation, motion.orientation.data());
   return motion;
 }
@@ -172,7 +173,8 @@ proto::VehicleState Whole(const proto::VehicleMotion &motion) {
           .timeUs = motion.timeUs,
           .position = motion.position,
           .orientation = pose::UnpackQuat5(motion.orientation.data()),
-          .velocity = Metres(motion.velocity)};
+          .velocity = Metres(motion.velocity),
+          .worldRate = motion.worldRate};
 }
 
 namespace {
@@ -248,7 +250,8 @@ std::optional<proto::VehicleState> Before(const proto::VehicleMotion &motion) {
                              .timeUs = motion.timeUs - b.timeBack * 100ull,
                              .position = Forward(motion.position, b.offset),
                              .orientation = pose::UnpackQuat5(b.orientation.data()),
-                             .velocity = Metres(b.velocity)};
+                             .velocity = Metres(b.velocity),
+                             .worldRate = motion.worldRate};
 }
 
 void FrozenWatch::Said(const proto::VehicleState &state) {

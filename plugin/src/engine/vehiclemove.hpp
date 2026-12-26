@@ -26,8 +26,10 @@ bool CheckVehicleMove();
 // (vehicle_move: teleport, kinematic, velocity); before the first frame's
 // check. Teleport: the feature is "not asked for".
 void AskVehicleMove(std::string_view mode);
+// `worldRate`: how fast the world of the game that runs it goes
+// (moves::MoveSeconds; 0: not known).
 bool MoveVehicle(RED4ext::ent::Entity *entity, float x, float y, float z, float i, float j, float k,
-                 float r, float seconds);
+                 float r, float seconds, float worldRate = 0.f);
 
 // The engine's own physics state for a vehicle driven kinematically (bit
 // 0x100 of vehicleBaseObject's physics state, which a quest's DriveToPoint

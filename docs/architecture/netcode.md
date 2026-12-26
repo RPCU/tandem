@@ -144,7 +144,7 @@ events, taps and recordings above it see `PlayerState`, `PoseState`,
 - **`PlayerMotion`**, **`VehicleMotion`**: a V's orientation is its yaw
   (16 bits), velocities in cm/s, a car's orientation in 5 bytes, the
   player in a byte (protocol 17; `PlayerId` is 4 everywhere else): 37 bytes
-  for a V instead of 60, 37 for a car instead of 57; each with the state
+  for a V instead of 60, 38 for a car instead of 58; each with the state
   sent before it (`before`, protocol 22: Loss), 53 and 56.
 - **`Cue`** (a shot's end, a bounce, a charge: up to a dozen a second
   from a V that fires): the player in a byte; a charge's level (255

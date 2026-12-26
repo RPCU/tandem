@@ -243,15 +243,19 @@ muzzle off …`. One reading may lag a moving hand by a frame. Each change
   `TandemOutcomes.HurtsPartner`: `TandemCombat.IsVehicleCollision`). Scenario `wheels-run-over` (the mock player drives
   through our V, `--drive-through`): hit, never twice within 1 s, alive;
   four hits of 10 % in 20 s, 2026-12-07.
-- **Known limit: in our slow motion a partner's car may push our V too
-  hard.** The engine pushes V in step with the car's speed as our world reads it (research
-  `vehicles.md` §13.518), and a copy whose own game does not slow with ours
-  reads 1/dilation times its speed (5 at 0.2): V is thrown farther; the hit
-  itself is one fixed attack. Only when the partner's world is not
-  slowed by our bubble: a host with `time_host = bubble`, a partner in a slow
-  motion of its own, one driving through a remote view, and about 0.1 s at each
-  end. Left so (the user, 2026-12-24): the car's rate is not on the wire, and
-  a guess of it would make every ordinary hit in slow motion too weak when wrong.
+- **In our slow motion a partner's car pushes our V by its own speed.** The
+  engine pushes V in step with the car's speed as our world reads it
+  (research `vehicles.md` §13.518), and a copy whose own game does not slow
+  with ours read 1/dilation times its speed (5 at 0.2; the hit itself is one
+  fixed attack): a host with `time_host = bubble`, a partner in a slow motion of
+  its own, one driving through a remote view, and about 0.1 s at each end of every
+  bubble (F57). So each state of a car says how fast its game's world runs
+  (`worldRate`: `VehicleState`, `VehicleMotion`, `TrafficStates`; the world's step over the
+  engine's undilated one, `engine::WorldRate`; 0 when not read: as before),
+  and a car of a world less slowed than ours is moved over that world's step
+  (`moves::MoveSeconds`): it is put where it was, only the speed read
+  changes. A car slowed as we are, and normal time, are as they were, bit
+  for bit. Scenario `wheels-run-over-slowmo` (not run).
 - **A partner's rider is thrown off its bike by its own game only**
   (`TandemWheelsSync.RiderElsewhere`, over the game's
   `VehicleComponent.HandleBikeCollisionReaction`). To the other games that

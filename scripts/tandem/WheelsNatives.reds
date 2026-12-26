@@ -66,10 +66,11 @@ public native class TandemWheels extends IScriptable {
   public static native func OwnerOf(vehicle: Uint32) -> Uint32
 
   // A vehicle another game drives, moved to where its driver's game says in
-  // `seconds` (the engine's kinematic move; false: not moved, teleport it).
+  // `seconds` (the engine's kinematic move; false: not moved, teleport it),
+  // its driver's world running at `worldRate` (1.0 real time, 0.0 not known).
   // ... and whether it can be used in this game (the layout check).
   public static native func CanMove() -> Bool
-  public static native func Move(vehicle: ref<Entity>, position: Vector4, orientation: Quaternion, seconds: Float) -> Bool
+  public static native func Move(vehicle: ref<Entity>, position: Vector4, orientation: Quaternion, seconds: Float, worldRate: Float) -> Bool
   // The ride's frame (vehicles.md, "The ride's frame"), test switches: the
   // early move of the car our V rides in that another game drives (false:
   // it cannot run), the car and its owner every tick (null: none), whether

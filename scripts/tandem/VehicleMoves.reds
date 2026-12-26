@@ -379,7 +379,7 @@ public class TandemVehicleMoves {
     if TandemMoveRules.MovesKinematic(this.m_moveKinematic, this.m_moveHold, moved.held, teleportOnly, first, gap) {
       // (Moved already by this frame's early move, before the game placed our
       // V in it: AskEarly. Not moved twice.)
-      if TandemWheels.RideMovedEarly(car) || TandemWheels.Move(car, to, orientation, TandemMoveRules.MoveStep(step)) {
+      if TandemWheels.RideMovedEarly(car) || TandemWheels.Move(car, to, orientation, TandemMoveRules.MoveStep(step), moved.worldRate) {
         this.m_movedKinematic += 1;
         moved.px = is.X;
         moved.py = is.Y;

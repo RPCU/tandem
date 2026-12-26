@@ -21,6 +21,11 @@ public abstract class VmStubsRolls {
     return vehicle;
   }
 
+  // How fast its driver's world runs: not known.
+  public static func TandemNative_RemoteVehicleWorldRate(player: Uint32) -> Float {
+    return 0.0;
+  }
+
   // The speed the player's newest state says (tenths of m/s; negative: none).
   public static func TandemNative_RemoteVehicleSpeed(player: Uint32) -> Float {
     let tenths = TandemVmGetInt("streamSpeedDm");

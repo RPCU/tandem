@@ -366,7 +366,7 @@ template <class Archive> zpp::bits::errc serialize(Archive &in, PlayerMotion &mo
 template <class Archive> zpp::bits::errc serialize(Archive &out, const VehicleMotion &motion) {
   if (auto result =
           out(static_cast<std::uint8_t>(motion.player), motion.seq, motion.timeUs, motion.position,
-              motion.orientation, motion.velocity, motion.before.timeBack);
+              motion.orientation, motion.velocity, motion.worldRate, motion.before.timeBack);
       zpp::bits::failure(result) || motion.before.timeBack == 0)
     return result;
   return out(motion.before.offset, motion.before.orientation, motion.before.velocity);
@@ -375,7 +375,7 @@ template <class Archive> zpp::bits::errc serialize(Archive &out, const VehicleMo
 template <class Archive> zpp::bits::errc serialize(Archive &in, VehicleMotion &motion) {
   std::uint8_t player = 0;
   const auto result = in(player, motion.seq, motion.timeUs, motion.position, motion.orientation,
-                         motion.velocity, motion.before.timeBack);
+                         motion.velocity, motion.worldRate, motion.before.timeBack);
   motion.player = player;
   if (zpp::bits::failure(result) || motion.before.timeBack == 0)
     return result;
