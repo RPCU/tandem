@@ -1679,7 +1679,7 @@ public class TandemTravel {
       return;
     }
     if point < 0 {
-      this.TeleportHidden(local, spot, local.GetWorldYaw(), 0u);
+      this.TeleportHidden(local, spot, Deg2Rad(local.GetWorldYaw()), 0u);
       return;
     }
     let points = this.PointsForStrand();
