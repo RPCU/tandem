@@ -675,9 +675,9 @@ public native class TandemNative extends IScriptable {
   public static native func PoseLoop(player: Uint32)
   public static native func PoseStreamReport()
   public static native func PoseSeatedHips(mode: Int32)
-  // The engine's own arms controller silenced on this puppet: true when its
-  // drawn arms are ours to put on (DrawArms).
-  public static native func QuietArms(entity: ref<Entity>) -> Bool
+  // Whether this puppet took nothing of our V's look as its body started: all
+  // it wears is ours to put on, its drawn arms too (DrawArms).
+  public static native func HasOwnLook(entity: ref<Entity>) -> Bool
   // The arm cyberware drawn in a puppet's hand (arms: 0 none, 1 mantis
   // blades, 2 gorilla arms, 3 monowire, 4 launcher): its meshes on the body,
   // in its player's own skin and style. The keys put on, 0 nothing to change,

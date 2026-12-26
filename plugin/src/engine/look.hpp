@@ -49,16 +49,6 @@ std::vector<proto::AppearanceKey>
 CollectDrawn(const RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationState> &state,
              bool male, std::string_view group);
 
-// "drawn arms": the game's own controller of a body's arm cyberware (research
-// appearance.md §13.517). Off: it goes on putting our V's arms on a puppet of
-// our V's sex, and QuietArms answers false.
-bool CheckDrawnArms();
-
-// A puppet's arms controller made to do nothing, as it does by itself on a
-// body of the other sex than our V's. True: whatever arms are drawn there are
-// ours to put on (ScheduleArms). Game thread; asked again at each draw.
-bool QuietArms(const RED4ext::Handle<RED4ext::ent::Entity> &entity);
-
 // What `entity`'s morph target manager is still to be asked for `shape`
 // (puppets::ShapeSteps), taken as worn from now on.
 std::vector<proto::ShapePart> TakeShapeSteps(std::uint64_t entity,

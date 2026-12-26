@@ -42,7 +42,7 @@ proto::AppearanceKey KeyOf(const LookPart &part);
 // The body keys a mock V of `body` wears: a real V's of that body when one
 // was heard, else the stock look's. With a directory of the caller's own
 // (`option`) that has none: none (a stand-in body, asked for on purpose).
-// Never the other body's.
+// Never the other body's. (`option` "creator": the stock look's, asked for.)
 std::vector<proto::AppearanceKey> LookKeysOf(const std::string &option, proto::Body body);
 
 // The body to wear when none is asked for: male when male.keys holds a real

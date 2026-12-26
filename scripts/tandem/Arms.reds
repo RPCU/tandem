@@ -242,16 +242,16 @@ public abstract class TandemArms {
   // The engine puts the drawn arms on a body from our own V's customization:
   // ours on a partner of our V's sex, none on the other (research
   // appearance.md §13.517; a woman's monowire and launcher on a man's game,
-  // 2026-12-25). It is silenced on a partner's body, and theirs are asked for
-  // as they are drawn, taken off as they are put away. Where it could not be
-  // silenced ("drawn arms" off), a body of our V's sex is left to it.
+  // 2026-12-25). A partner's body starts without it (engine/ownlook.hpp), and
+  // theirs are asked for as they are drawn, taken off as they are put away. A
+  // body of our V's sex that did not ("own look" off) is left to it.
   private static func Other(puppet: ref<TandemPuppet>, body: ref<ScriptedPuppet>, drawn: TweakDBID) -> Void {
     let wanted = TandemArms.Number(drawn);
     let player = GetPlayer(body.GetGame());
     if wanted == puppet.armsPut || !puppet.bodyOn || !IsDefined(player) {
       return;
     }
-    if wanted != 0 && Equals(body.GetResolvedGenderName(), player.GetResolvedGenderName()) && !TandemNative.QuietArms(body) {
+    if wanted != 0 && Equals(body.GetResolvedGenderName(), player.GetResolvedGenderName()) && !TandemNative.HasOwnLook(body) {
       return;
     }
     let keys = TandemNative.DrawArms(body, puppet.player, wanted, Equals(body.GetResolvedGenderName(), n"Male"));

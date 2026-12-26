@@ -675,6 +675,7 @@ struct TandemNative : Red::IScriptable {
     Runtime::Get().RegisterPuppet(player, id.hash);
     // A new body: no look of an earlier entity of that id is its own.
     engine::ForgetLook(id.hash);
+    engine::ForgetOwnLook(id.hash);
     if (player >= kNpcPuppetBase)
       log::Debug("puppet for player {} is entity {:x}", player, id.hash);
     else
@@ -1028,13 +1029,14 @@ struct TandemNative : Red::IScriptable {
         keys.push_back(key);
     if (keys.empty())
       return -1;
-    engine::QuietArms(entity);
     return engine::ScheduleLook(entity, keys);
   }
 
-  // Whether the drawn arms on this puppet are ours to put on: the game's own
-  // controller is silenced on it (engine::QuietArms).
-  static bool QuietArms(Red::Handle<Red::ent::Entity> entity) { return engine::QuietArms(entity); }
+  // Whether this body took nothing of our V's look as it started, its drawn
+  // arms neither (engine/ownlook.hpp).
+  static bool HasOwnLook(Red::Handle<Red::ent::Entity> entity) {
+    return entity && engine::HasOwnLook(entity->entityID.hash);
+  }
 
   // The arm cyberware drawn in this puppet's hand (`arms`:
   // puppets::DrawnArms, 0 none), put on its body in its player's own skin and
@@ -1101,7 +1103,6 @@ struct TandemNative : Red::IScriptable {
     const auto keys = Runtime::Get().StandInLook(BodyOf(body));
     if (keys.empty())
       return -1;
-    engine::QuietArms(entity);
     return WornOr(engine::ScheduleLook(entity, keys));
   }
 
@@ -3130,7 +3131,7 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemNative, "TandemNative", {
   RTTI_METHOD(ApplyRemoteLook);
   RTTI_METHOD(DrawArms);
   RTTI_METHOD(TakeShape);
-  RTTI_METHOD(QuietArms);
+  RTTI_METHOD(HasOwnLook);
   RTTI_METHOD(ApplyStandInLook);
   RTTI_METHOD(RemoteLookKeys);
   RTTI_METHOD(RemoteVoice);

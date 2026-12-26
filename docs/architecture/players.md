@@ -274,6 +274,24 @@ undeclared `prop put back` fallback on the partner, the Vs still. Walking off:
 (2026-12-24 21:57, 21:59, 2.51): a V walked 3.6 m into and past a partner
 3 m to its right, then 3.6 m on.
 
+## A partner's own look
+
+V's cutscene template carries the game's customization controllers: hair,
+face, beard, nails, feet, breasts, arm cyberware, and one for the whole body.
+As a body starts, each puts on what **our** V chose, when the body is of our
+V's sex, and nothing on the other (research appearance.md §13.520). A partner
+of our sex wore our V under its own look: two heads and two hairs in one,
+unseen while both test Vs were alike (a man's puppet had each of them twice,
+logs of 2026-12-24). `engine/ownlook.cpp` hooks what they all start by: a body
+registered as a partner's puppet (`RegisterPuppet`, in the tick that asks for
+it; every body: a first one, a respawn's, a changed look's) is given no
+customization, as one of the other sex. Our own V, its doubles (photo mode, a
+mirror, the menus' dolls) and a scene's V are never registered. Code or
+classes not the ones measured, or a hook refused: `own look` off, said. A
+partner then dresses by its look's keys, clothes and `Held` alone. Scenario
+`partner-same-sex`: a dark man of the creator's on our man's game, each part
+of his head once, and once more after a new body. Not yet run in game.
+
 ## What a puppet's hands hold
 
 Its player's `Held` alone (`System.reds` `Rearm`). V's cutscene template,
@@ -311,17 +329,15 @@ as those are not seen or the hand holds something else (`TandemArms.Drive`,
 `puppets::ArmsStep`); no hands of the item's in 5 s: its own stay (fallback
 `arms look`, which names the item's parts on the body, or none). The engine
 puts those meshes on from our own V's customization, and none on a body of the
-other sex (research `appearance.md` §13.517). So its controller is silenced on
-a puppet as its look goes on (`engine::QuietArms`: its two parts' changer
-taken from them, feature `drawn arms`), and `TandemArms.Other` asks for the
+other sex (research `appearance.md` §13.517). A puppet starts without
+any of it (`own look`, below), and `TandemArms.Other` asks for the
 drawn arms itself (`TandemNative.DrawArms`) and takes them off as they are put
 away: the keys its player's game read of its own customization
 (`Appearance.drawnArms`, `drawn`: skin, a mod's too, style, nails; core
 `puppets::DrawnArmsToWear`), or the plain style in the skin of its look when
 none were said, for another cyberware than the one drawn, or a file of theirs
 is not here (`puppets::DrawnArmsKeys`; `arms-woman`, passed 2026-12-26). With
-the controller's layout not the one measured, a partner of our V's sex shows
-our V's skin and style, as before. The style's two accent colours stay our
+`own look` off, a partner of our V's sex shows our V's skin and style. The style's two accent colours stay our
 V's: the renderer has one pair. Scenario `arms-man`: a dark man with a brand's
 arms on our pale man's game (`tandem-peer --skin`, `--arms-style`). Not yet run
 in game. The item is told it is out

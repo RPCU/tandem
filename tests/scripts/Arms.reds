@@ -73,7 +73,7 @@ public abstract class VmStubsArmsSent {
 // What the plugin is asked to put on a body (VmStubsArmsDrawn answers
 // "drawAnswer").
 public abstract class VmStubsArmsDrawn {
-  public static func TandemNative_QuietArms(entity: ref<Entity>) -> Bool {
+  public static func TandemNative_HasOwnLook(entity: ref<Entity>) -> Bool {
     return TandemVmGetInt("arms loud") == 0;
   }
 
@@ -153,7 +153,7 @@ public class TandemVmTestArms {
     TandemVmSetStr("drawn", "");
     TandemVmSetInt("arms loud", 1);
     TandemArms.VmTestOther(same, him, t"Items.ProjectileLauncher");
-    TandemVmEqualStr(TandemVmGetStr("drawn"), "", "the engine's could not be silenced: left to it");
+    TandemVmEqualStr(TandemVmGetStr("drawn"), "", "it took our V's look: left to the engine");
     TandemVmSetInt("arms loud", 0);
     TandemVmSetInt("drawAnswer", 3);
     TandemArms.VmTestOther(same, him, t"Items.ProjectileLauncher");

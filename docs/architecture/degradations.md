@@ -164,7 +164,7 @@ names of `engine-access.md`.
 | `clip lengths` | degraded | state | `engine/animation.cpp` | a puppet's gait keeps its default pace |
 | `looks` | degraded | state | `engine/look.cpp` | nobody is dressed: stand-in bodies |
 | `look keys` | degraded | state | `engine/look.cpp` | our own look is not read or sent |
-| `drawn arms` | degraded | state | `engine/look.cpp` `CheckDrawnArms`, `QuietArms` | a partner of our V's own sex shows its drawn arm cyberware in our V's skin and style |
+| `own look` | degraded | state | `engine/ownlook.cpp` `InstallOwnLook`, `CheckOwnLook` (the hooks on the game's customization controllers) | a partner of our V's own sex wears our V's hair, face and body under its own, and draws our arm cyberware |
 | `look shape` | degraded | state | `engine/look.cpp` `CheckLookShape` | the shape of our V's face and its breast size are not sent: the others see the default ones |
 | `third-person mark` | degraded | state | `engine/access.cpp` | a puppet's clothes may stay first-person ones |
 | `quest prefabs` | degraded | state | `engine/prefabs.cpp` | a guest does not see the host's quest interiors |

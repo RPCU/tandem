@@ -123,7 +123,7 @@ std::uint64_t Hash(std::string_view text) {
 } // namespace
 
 std::filesystem::path LookKeysDir(const std::string &option) {
-  if (!option.empty())
+  if (!option.empty() && option != "creator")
     return option;
   if (const char *cache = std::getenv("XDG_CACHE_HOME"); cache && *cache)
     return std::filesystem::path(cache) / "tandem" / "looks";
@@ -162,8 +162,11 @@ proto::AppearanceKey KeyOf(const LookPart &part) {
 }
 
 std::vector<proto::AppearanceKey> LookKeysOf(const std::string &option, proto::Body body) {
-  auto keys = LoadLookKeys(LookKeysFile(LookKeysDir(option), body));
-  if (keys.empty() && option.empty())
+  const bool creator = option == "creator";
+  std::vector<proto::AppearanceKey> keys;
+  if (!creator)
+    keys = LoadLookKeys(LookKeysFile(LookKeysDir(option), body));
+  if (keys.empty() && (creator || option.empty()))
     for (const auto &part : StockLook(body))
       keys.push_back(KeyOf(part));
   return keys;

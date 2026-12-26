@@ -388,101 +388,6 @@ CollectDrawn(const RED4ext::Handle<RED4ext::game::ui::ICharacterCustomizationSta
   return out;
 }
 
-// ---- the game's own arms controller, silenced on a puppet ----
-
-// gameuiCharacterCustomizationArmCyberwareController, one on each body: two
-// parts (its default arms, its drawn ones), each with a lock, a state, the
-// appearance changer it asks, our V's customization of the body's sex and the
-// body. Both ways a part changes the body (as the slots change, as the
-// customization does) take the lock and do nothing without a changer; the
-// changer is written once, as the component starts. Every place is compared
-// with the code measured on 2.51 before a body is touched (CheckDrawnArms).
-constexpr std::uint32_t kArmsControllerSize = 0x1C8, kArmsDefaultGroup = 0xE0;
-constexpr std::size_t kArmsParts[] = {0xF8, 0x160};
-constexpr std::size_t kPartLock = 0x08, kPartChanger = 0x28;
-constexpr const char *kArmsController = "gameuiCharacterCustomizationArmCyberwareController";
-constexpr ShapeCode kArmsCode[] = {
-    // lea rdx, [rcx+0xF8]; lea rdx, [rdi+0x160]
-    {"the arms controller's first part", 2741119205, 0x6, {0x48, 0x8D, 0x91, 0xF8, 0, 0, 0}, 7},
-    {"the arms controller's second part", 2741119205, 0x15, {0x48, 0x8D, 0x97, 0x60, 1, 0, 0}, 7},
-    // mov [rdx+0x28], r8
-    {"where a part keeps the changer", 4190576795, 0x35, {0x4C, 0x89, 0x42, 0x28}, 4},
-    // lea rcx, [r8+8]
-    {"a part's lock as a slot changes", 294729374, 0x14, {0x49, 0x8D, 0x48, 0x08}, 4},
-    // cmp [rdx+0x28], rsi (0); cmp [rsi+0x28], r14 (0)
-    {"a part without a changer, a slot", 1239562427, 0x48, {0x48, 0x39, 0x72, 0x28}, 4},
-    {"a part's lock as a customization changes", 1707758916, 0x27, {0x49, 0x8D, 0x48, 0x08}, 4},
-    {"a part without a changer, a customization", 1707758916, 0x39, {0x4C, 0x39, 0x76, 0x28}, 4},
-};
-
-namespace {
-// The code at each of `codes` is the one measured.
-template <std::size_t N> bool CodeIs(std::string_view feature, const ShapeCode (&codes)[N]) {
-  bool ok = true;
-  for (const auto &code : codes) {
-    const auto at = FindAddress(feature, code.what, code.hash);
-    ok = at && ok;
-    std::array<std::uint8_t, 8> bytes{};
-    if (at &&
-        (!InGameImage(at + code.offset + bytes.size()) ||
-         !CopyOut(reinterpret_cast<const void *>(at + code.offset), bytes.data(), code.size) ||
-         std::memcmp(bytes.data(), code.bytes, code.size) != 0)) {
-      FeatureOff(feature, std::format("{} is not the code measured on 2.51 (+0x{:X})", code.what,
-                                      code.offset));
-      ok = false;
-    }
-  }
-  return ok;
-}
-} // namespace
-
-bool CheckDrawnArms() {
-  const auto f = feature::kDrawnArms;
-  bool ok = ClassSizeIs(f, kArmsController, kArmsControllerSize);
-  ok = PropertyAt(f, kArmsController, "defaultGroupName", kArmsDefaultGroup) && ok;
-  ok = CodeIs(f, kArmsCode) && ok;
-  if (ok)
-    FeatureOn(f);
-  return ok;
-}
-
-bool QuietArms(const RED4ext::Handle<RED4ext::ent::Entity> &entity) {
-  if (!entity || !FeatureIsOn(feature::kDrawnArms) || !FeatureIsOn(feature::kLooks))
-    return false;
-  const auto *changer = Red::GetRuntimeSystem<Red::world::RuntimeSystemEntityAppearanceChanger>();
-  if (!changer)
-    return false;
-  const RED4ext::CName name(kArmsController);
-  for (const auto &component : entity->components) {
-    const auto *type = component ? component->GetType() : nullptr;
-    if (!type || type->GetName() != name)
-      continue;
-    auto *raw = reinterpret_cast<std::uint8_t *>(component.GetPtr());
-    int quieted = 0;
-    for (const auto offset : kArmsParts) {
-      auto &lock = *reinterpret_cast<RED4ext::SharedSpinLock *>(raw + offset + kPartLock);
-      auto &held = *reinterpret_cast<const void **>(raw + offset + kPartChanger);
-      const void *was = nullptr;
-      {
-        std::lock_guard _(lock);
-        was = held;
-        if (was == changer)
-          held = nullptr;
-      }
-      if (was && was != changer) {
-        FeatureOff(feature::kDrawnArms, "a body's arms controller asks another changer than ours");
-        return false;
-      }
-      quieted += was ? 1 : 0;
-    }
-    if (quieted)
-      log::Info("look: entity {:x}'s own arms controller silenced ({} parts)",
-                entity->entityID.hash, quieted);
-    return true;
-  }
-  return true; // none on this body: nothing to silence
-}
-
 std::int32_t ScheduleLook(const RED4ext::Handle<RED4ext::ent::Entity> &entity,
                           const std::vector<proto::AppearanceKey> &keys) {
   if (!entity || keys.empty())
@@ -543,7 +448,19 @@ bool CheckLookShape() {
   ok = PropertyAt(f, "gameuiCustomizationMorph", "targetName", kMorphTarget) && ok;
   const auto lookup = FindAddress(f, "the state's lookup of a group", kGroupLookup);
   ok = lookup && ok;
-  ok = CodeIs(f, kShapeCode) && ok;
+  for (const auto &code : kShapeCode) {
+    const auto at = FindAddress(f, code.what, code.hash);
+    ok = at && ok;
+    std::array<std::uint8_t, 8> bytes{};
+    if (at &&
+        (!InGameImage(at + code.offset + bytes.size()) ||
+         !CopyOut(reinterpret_cast<const void *>(at + code.offset), bytes.data(), code.size) ||
+         std::memcmp(bytes.data(), code.bytes, code.size) != 0)) {
+      FeatureOff(
+          f, std::format("{} is not the code measured on 2.51 (+0x{:X})", code.what, code.offset));
+      ok = false;
+    }
+  }
   if (!ok)
     return false;
   g_groupOf = reinterpret_cast<GroupOf>(lookup);

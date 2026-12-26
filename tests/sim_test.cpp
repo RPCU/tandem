@@ -1118,6 +1118,8 @@ TEST_CASE("sim look: the saved body keys, male by default") {
     }
   CHECK(arms(proto::Body::Male, "mantis")[0] != arms(proto::Body::Female, "mantis")[0]);
   CHECK(arms(proto::Body::Male, "").empty());
+  CHECK(sim::LookKeysOf("creator", proto::Body::Male).size() ==
+        sim::StockLook(proto::Body::Male).size());
   // Another skin: head, torso and arms, and the drawn arms with them.
   proto::Appearance dark{.body = proto::Body::Male, .drawnArms = 1};
   for (const auto &part : sim::StockLook(proto::Body::Male))
