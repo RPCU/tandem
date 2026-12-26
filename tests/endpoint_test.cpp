@@ -1492,6 +1492,27 @@ TEST_CASE("a guest notices a host that vanished within the timeout") {
   CHECK(took < 1.4);
 }
 
+TEST_CASE("a host that quits hosts again on its port at once, its guests still there") {
+  // Its socket goes with its session, whoever was in it (sim-fuzz --storm,
+  // seed 33012: a port another socket had taken meanwhile).
+  const auto port = NextPort();
+  for (int round = 0; round < 10; ++round) {
+    CAPTURE(round);
+    std::string error;
+    auto host = Endpoint::Host({"host"}, port, error, kFast);
+    REQUIRE_MESSAGE(host, error);
+    auto guest = Endpoint::Join({"guest"}, "127.0.0.1", port, error, kFast);
+    REQUIRE_MESSAGE(guest, error);
+    REQUIRE(Pump({host.get(), guest.get()},
+                 [&](std::size_t, const auto &) { return guest->IsJoined(); }));
+    if (round % 2 == 0)
+      host->Leave("the host quits"); // (else gone without a word, as a crash)
+    host.reset();
+    host = Endpoint::Host({"host"}, port, error, kFast);
+    CHECK_MESSAGE(host, error);
+  }
+}
+
 TEST_CASE("a host that never answers is given up within the timeout") {
   std::string error;
   auto guest = Endpoint::Join({"guest"}, "127.0.0.1", NextPort(), error, kFast);
