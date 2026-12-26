@@ -30,6 +30,18 @@ public abstract class TandemArms {
     return saved.enabled ? s"\(NameToString(saved.switcherName)) \(saved.switcherIndex)" : "";
   }
 
+  // What the arm cyberware worn strikes with, by its damage: "base",
+  // "chemical", "electric" or "thermal" (its blades' look, its cable's).
+  public static func Element(player: ref<PlayerPuppet>) -> String {
+    let data = EquipmentSystem.GetData(player);
+    let record = IsDefined(data) ? TweakDBInterface.GetWeaponItemRecord(ItemID.GetTDBID(TandemArms.Worn(data))) : null;
+    return IsDefined(record) && IsDefined(record.DamageType()) ? TandemArms.ElementOf(record.DamageType().GetID()) : "base";
+  }
+
+  public static func ElementOf(damage: TweakDBID) -> String {
+    return damage == t"DamageTypes.Chemical" ? "chemical" : damage == t"DamageTypes.Electric" ? "electric" : damage == t"DamageTypes.Thermal" ? "thermal" : "base";
+  }
+
   // The arm cyberware worn: what is in its equipment area. Never the game's
   // GetActiveMeleeWare, which answers weapons only: the launcher's category
   // is Cyberware, and its arm was never sent (pair-arms, 2026-12-24).
