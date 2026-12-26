@@ -118,6 +118,11 @@ public class TandemTime {
   private let m_unexplainedSaid: Bool;
   // The world speed we share as a mod's slow motion now (1: none).
   private let m_modSlow: Float;
+  // One not shared yet is on since then (real time), and whether.
+  private let m_newSlow: Bool;
+  private let m_newSlowAt: Float;
+  // The slow motion on now began as a skip moved our clock.
+  private let m_skipSlow: Bool;
   // What the game asked for under each reason we follow, and the reasons
   // of the effector dilations on our V now.
   private let m_askedReasons: array<CName>;
@@ -420,6 +425,8 @@ public class TandemTime {
   private func Unexplained(times: ref<TimeSystem>) -> Float {
     if !TandemTime.Dilated(times) {
       this.m_modSlow = 1.0;
+      this.m_newSlow = false;
+      this.m_skipSlow = false;
       return 1.0;
     }
     let explained = 1.0;
@@ -434,13 +441,13 @@ public class TandemTime {
     }
     let local = this.LocalSlow(times);
     let factor = TandemNative.TimeUnexplainedSlow(times.GetActiveTimeDilation(), explained, local);
-    // The game's HUD hidden (a menu, a scene, our V downed, a loading
-    // screen's end): the game slows the world then for reasons we cannot
-    // name; only a mod's slow motion shared before, still at its factor,
-    // goes on being shared (core's TimeBubbles::CoveredSlow).
-    if TandemPartyHud.GameCovers(this.m_game) {
+    // The game slows the world now for reasons we cannot name: only a mod's
+    // slow motion shared before, still at its factor, goes on being shared
+    // (core's TimeBubbles::CoveredSlow).
+    if this.GamesOwn() {
       factor = TandemNative.TimeCoveredSlow(factor, this.m_modSlow);
     }
+    factor = this.Lasting(factor);
     this.m_modSlow = factor;
     if factor < 1.0 && !this.m_unexplainedSaid {
       this.m_unexplainedSaid = true;
@@ -452,11 +459,47 @@ public class TandemTime {
     return factor;
   }
 
+  // The game's own slow motions no reason names: its HUD hidden (a scene,
+  // our V downed, a loading screen's end), a menu open (the hub: character,
+  // inventory, map), a braindance, a fast travel, and the one to eight
+  // seconds after a skip moved our clock, HUD shown (two games, 2026-12-26).
+  private func GamesOwn() -> Bool {
+    let system = TandemSystem.Of(this.m_game);
+    let activities = IsDefined(system) ? system.Activities() : null;
+    if IsDefined(activities) && activities.JustMovedClock() {
+      this.m_skipSlow = true;
+    }
+    return this.m_skipSlow || TandemPartyHud.GameCovers(this.m_game) || TandemDialogue.MenuOpen(this.m_game)
+      || TandemElsewhere.Inside(this.m_game) || TandemTravel.OnTrip(this.m_game);
+  }
+
+  // A slow motion not shared yet is, once it has lasted a quarter of a
+  // second: photo mode's begins a tick before the game says photo mode is on.
+  private func Lasting(factor: Float) -> Float {
+    if factor >= 1.0 || this.m_modSlow < 1.0 {
+      this.m_newSlow = false;
+      return factor;
+    }
+    let now = this.RealNow();
+    if !this.m_newSlow {
+      this.m_newSlow = true;
+      this.m_newSlowAt = now;
+    }
+    return now - this.m_newSlowAt >= 0.25 ? factor : 1.0;
+  }
+
+  // Photo mode is on: it stops our world itself, and no V's bubble does.
+  private func PhotoMode() -> Bool {
+    let photo = GameInstance.GetPhotoModeSystem(this.m_game);
+    let presence = TandemPresenceSync.Of(this.m_game);
+    return (IsDefined(photo) && photo.IsPhotoModeActive()) || (IsDefined(presence) && presence.InPhotoMode());
+  }
+
   // A slow motion on now that is ours alone (melee hit stop, deflect, a
   // menu's, a ride's skip, our V slowed by another V's bubble, a shop's
-  // screen, the game's own while it hides its HUD): never another's to see.
+  // screen, photo mode, the game's own while it hides its HUD): never another's to see.
   private func LocalSlow(times: ref<TimeSystem>) -> Bool {
-    let local = this.IsSlowed();
+    let local = this.IsSlowed() || this.PhotoMode();
     let kept = [n"meleeHit", n"meleeHitStrong", n"deflect", n"customFFTimeDilation", n"tandemBubble", n"timeDilation", n"TimeSkip", n"NetworkBreach",
       TweakDBInterface.GetCName(t"timeSystem.radialMenu.reason", n""), TweakDBInterface.GetCName(t"timeSystem.hubMenu.reason", n""),
       TweakDBInterface.GetCName(t"timeSystem.vehicleRadioMenu.reason", n""), TweakDBInterface.GetCName(t"timeSystem.nanoWireBreach.reason", n""),

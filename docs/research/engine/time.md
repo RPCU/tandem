@@ -336,6 +336,10 @@ left`, `Time.reds` `GiveBackMenuStop`). [2.51-tested] (the logs),
   `IsTimeDilationActive` of a known reason answers for it, as with a
   shop's screen's 0.05 (`time.md` in architecture). Engine-side, under a
   reason not yet named. [native]
+- **Two more without a name** (2026-12-26). Photo mode: 0.05 on the world,
+  a tick before `IsPhotoModeActive` says so. A three-hour skip of the clock
+  (`SetGameTimeByHMS`, two games): 0.02 or less within 0.03 to 1 s of it,
+  for 2 s on one game and 8 s on the other, the HUD shown. [2.51-tested]
 
 ### 13.452 A frame's undilated step: `FrameInfo.details` in PreBuckets (2026-12-23, game 2.50, ride records of car-041 f1fe1d525 on two games, `time test 0.2` on the passenger)
 

@@ -194,7 +194,8 @@ shown as Items.Preset_Lexington_Default`); the player gets **one notice
   call: `WeatherSystem.SetWeather` is native, and CET calls it directly.
 - **A mod's slow motion is a time bubble** (`Time.reds` `Unexplained`, core
   `TimeBubbles::UnexplainedSlow`; `time.md`): any global slow motion no
-  reason tandem follows explains, with no local one on, is shared as a
+  reason tandem follows explains, with no local one on (photo mode's, a
+  menu's: `time.md`), is shared once it has lasted 0.25 s as a
   bubble with its factor and said once ("A mod slowed time: shared as a time
   bubble around you"). The reason's name cannot be read (the time system's
   natives cannot be wrapped), so this needs no list of mods
