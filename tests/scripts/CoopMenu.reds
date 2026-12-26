@@ -210,6 +210,12 @@ public abstract class VmStubsCoopMenu {
     return warnings;
   }
 
+  // Nobody's mods compared.
+  public static func TandemModsNative_ModPlayers() -> array<Uint32> {
+    let none: array<Uint32>;
+    return none;
+  }
+
   public static func TandemDegraded_Entries() -> array<TandemDegradedEntry> {
     let none: array<TandemDegradedEntry>;
     return none;
@@ -562,6 +568,86 @@ public class TandemVmTestCoopMenu {
     menu.page = TandemCoopPage.More;
     menu.Build(0, false);
     TandemVmAssert(StrContains(VmCoopMenu.Keys(menu), "Menu-PublicOn"), "public: the switch says so");
+  }
+
+  // Many public sessions: six on the page, the next six behind a row of
+  // their own, then the first again; Refresh and Back always there.
+  public static func TestLobbyPages() -> Void {
+    TandemVmSetInt("lobbyRelay", 1);
+    let i = 0;
+    while i < 14 {
+      VmCoopMenu.Listed(s"K7Q2M\(i)", s"Host\(i)", 2, 0);
+      i += 1;
+    }
+    let menu = VmCoopMenu.Menu(TandemCoopPage.Lobby, false);
+    let first = ["Host0:", "Host6:", "Host12:", "Host0:"];
+    let shown = ["(1-6 of 14)", "(7-12 of 14)", "(13-14 of 14)", "(1-6 of 14)"];
+    let page = 0;
+    while page < 4 {
+      menu.Build(0, false);
+      let items = menu.items;
+      TandemVmEqualInt(ArraySize(items), page == 2 ? 5 : 9, s"page \(page): rows");
+      TandemVmAssert(StrBeginsWith(items[0].label, first[page]), s"page \(page): \(items[0].label)");
+      TandemVmAssert(StrContains(VmCoopMenu.Keys(menu), "More sessions " + shown[page]), s"page \(page): \(VmCoopMenu.Keys(menu))");
+      TandemVmAssert(StrEndsWith(VmCoopMenu.Actions(menu), " 32 26 1"), s"page \(page): More, Refresh, Back");
+      menu.lobbyFrom += 6;
+      page += 1;
+    }
+  }
+
+  // The status panel has ten lines: whatever there is to say is on them.
+  // Four players with other mods and a rough evening used to push the
+  // page's own line off the panel.
+  public static func TestPanelLines() -> Void {
+    let parts = new TandemStatusParts();
+    parts.before = ["Co-op"];
+    parts.head = ["In Judy's session", "Host's rules: none"];
+    parts.players = ["Judy (host) - 20 ms", "V (you)", "Panam - 30 ms", "River - 40 ms"];
+    let after = ["Copy the code a friend sent you: it shows here"];
+    parts.notes = ["n1", "n2"];
+    let lines = parts.Lines(after, 10);
+    TandemVmEqualInt(ArraySize(lines), 10, "all fit: a line each");
+    TandemVmEqualStr(lines[4], "V (you)", "each player its own");
+    TandemVmEqualStr(lines[9], after[0], "the page's line last");
+    ArrayPush(parts.notes, "n3");
+    lines = parts.Lines(after, 10);
+    TandemVmEqualInt(ArraySize(lines), 8, "past ten: the players on one line");
+    TandemVmEqualStr(lines[3], "Judy (host) - 20 ms, V (you), Panam - 30 ms, River - 40 ms", "all four");
+    TandemVmEqualStr(lines[6], "n3", "the notes whole");
+    let i = 4;
+    while i <= 20 {
+      ArrayPush(parts.notes, s"n\(i)");
+      i += 1;
+    }
+    lines = parts.Lines(after, 10);
+    TandemVmEqualInt(ArraySize(lines), 10, "never past ten");
+    TandemVmEqualStr(lines[9], after[0], "the page's line still there");
+    TandemVmAssert(StrBeginsWith(lines[8], "n5; n6; ") && StrEndsWith(lines[8], "; n20"), "no note left out: " + lines[8]);
+    parts.head = ["h1", "h2", "h3", "h4", "h5", "h6", "h7", "h8", "h9", "h10", "h11"];
+    lines = parts.Lines(after, 10);
+    TandemVmEqualInt(ArraySize(lines), 10, "too much of everything: ten all the same");
+    TandemVmAssert(StrEndsWith(lines[9], after[0]), "and nothing left out");
+  }
+
+  // The panel as the page builds it, for a guest among four.
+  public static func TestPanelOfFour() -> Void {
+    VmSession.Status(2, 3);
+    let i = 1;
+    while i <= 4 {
+      VmSession.Join(Cast<Uint32>(i), s"P\(i)");
+      i += 1;
+    }
+    TandemVmSetStr("differs", "Judy's game is version 3.0.88.1, yours is 3.0.88.2");
+    let menu = VmCoopMenu.Menu(TandemCoopPage.Screen, false);
+    menu.Refresh();
+    let plain = menu.lineTexts;
+    TandemVmAssert(ArraySize(plain) <= 10, s"\(ArraySize(plain)) lines");
+    let all = "";
+    for line in plain {
+      all += "|" + line;
+    }
+    TandemVmAssert(StrContains(all, "P1") && StrContains(all, "P4") && StrContains(all, "Judy's game is version"), all);
+    TandemVmEqualStr(plain[ArraySize(plain) - 1], TandemText.Get("Settings-ForYou"), "the page's own line is the last");
   }
 
   // Back leads up a page (Up), the cursor on its first row; the Join list

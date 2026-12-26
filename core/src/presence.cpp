@@ -310,6 +310,8 @@ Status StatusOf(proto::Life life, proto::Place place, std::uint8_t tier, std::ui
   return Status::Up;
 }
 
+bool Noticed(bool was, float meter) { return meter >= (was ? kNoticedUntil : kNoticedFrom); }
+
 Bearing BearingOf(const proto::Vec3 &camera, const proto::Vec3 &forward, float halfFov,
                   const proto::Vec3 &target) {
   Bearing out;

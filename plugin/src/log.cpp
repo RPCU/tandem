@@ -8,7 +8,26 @@ namespace tandem::plugin::log {
 namespace {
 std::mutex g_fileMutex;
 std::ofstream g_file;
+
+std::mutex g_budgetMutex;
+LogBudget g_budget;
 } // namespace
+
+bool Within(std::uint64_t kind, std::string_view like) {
+  if (Enabled(Level::Debug))
+    return true;
+  const auto now = std::chrono::duration_cast<std::chrono::microseconds>(
+      std::chrono::steady_clock::now().time_since_epoch());
+  LogBudget::Answer answer;
+  {
+    const std::scoped_lock lock(g_budgetMutex);
+    answer = g_budget.Take(kind, static_cast<std::uint64_t>(now.count()));
+  }
+  if (answer.left > 0)
+    Always("log: {} line(s) like \"{}\" left out: over {} in {} s", answer.left, like.substr(0, 80),
+           LogBudget::kLines, LogBudget::kWindowUs / 1'000'000);
+  return answer.write;
+}
 
 bool OpenFile(const std::filesystem::path &path) {
   const std::scoped_lock lock(g_fileMutex);

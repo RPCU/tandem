@@ -1,0 +1,175 @@
+// scripts/tandem/Assists.reds outside the game: who else is paid for an
+// enemy a player brought down, on a guest's game (npc 30 a proxy) and for the
+// NPCs our game runs; core's rule (combat::TookPartIn) as core has it.
+
+public abstract class VmStubsAssists {
+  // A body of 100 points of health.
+  public static func StatPoolsSystem_ToPoints(objID: StatsObjectID, type: gamedataStatPoolType, perc: Float) -> Float {
+    return perc;
+  }
+
+  public static func TandemCombatRules_TookPart(byPlayer: Bool, paid: Bool, elsewhere: Bool, metres: Float, boss: Bool, fighter: Bool, share: Float, hurtAgo: Float, effectAgo: Float, sameCar: Bool, foughtAgo: Float, deedAgo: Float, deedMetres: Float, helpAgo: Float) -> Int32 {
+    if !byPlayer || paid || elsewhere || metres > 100.0 {
+      return 0;
+    }
+    if share >= (boss ? 5.0 : 10.0) && hurtAgo >= 0.0 && hurtAgo <= 120.0 {
+      return 1;
+    }
+    if effectAgo >= 0.0 && effectAgo <= 60.0 {
+      return 2;
+    }
+    if sameCar {
+      return 3;
+    }
+    if !fighter || metres > 50.0 {
+      return 0;
+    }
+    if helpAgo >= 0.0 && helpAgo <= 10.0 && foughtAgo >= 0.0 && foughtAgo <= 120.0 {
+      return 4;
+    }
+    return foughtAgo >= 0.0 && foughtAgo <= 10.0 && deedAgo >= 0.0 && deedAgo <= 20.0 && deedMetres >= 0.0 && deedMetres <= 30.0 ? 4 : 0;
+  }
+
+  public static func TandemCombatRules_PartShare(boss: Bool) -> Float {
+    return boss ? 5.0 : 10.0;
+  }
+
+  public static func TandemNpcRules_EffectIsHit(debuff: Bool, covert: Bool) -> Bool {
+    return debuff && !covert;
+  }
+}
+
+// The game's reward for a kill: which, and whose level it is worth (the
+// enemy's own stats, as for its killer).
+@replaceMethod(RPGManager)
+public final static func GiveReward(gi: GameInstance, rewardID: TweakDBID, opt target: StatsObjectID, opt moneyMultiplier: Float) -> Void {
+  TandemVmSetInt("rewards", TandemVmGetInt("rewards") + 1);
+  TandemVmSetStr("reward", s"\(rewardID == t"RPGActionRewards.NeutralizeNormalEnemy") \(Equals(target, Cast<StatsObjectID>(EntityID.FromHash(9511ul))))");
+}
+
+@replaceMethod(BountyManager)
+public final static func GenerateBounty(target: wref<NPCPuppet>) -> Bounty {
+  let bounty: Bounty;
+  bounty.m_streetCredAmount = 7;
+  bounty.m_moneyAmount = 500;
+  return bounty;
+}
+
+public class VmTagged extends StatusEffect_Record {
+  public let vmTags: array<CName>;
+
+  public func GameplayTagsContains(item: CName) -> Bool {
+    return ArrayContains(this.vmTags, item);
+  }
+}
+
+public class TandemVmTestAssists {
+  private static func Scene() -> ref<VmAnger> {
+    let scene = VmAnger.Scene();
+    TandemVmSetInt("started", 1);
+    TandemVmSetInt("rewards", 0);
+    let system = TandemSystem.Of(GetGameInstance());
+    system.m_you = 1u;
+    system.m_npcs = new TandemNpcs();
+    system.m_npcs.Start(GetGameInstance());
+    TandemVmSet("system:PlayerDevelopmentSystem", new VmPaysNothing());
+    system.m_npcs.VmTestProxy(30u, scene.gang[0].GetEntityID());
+    for body in scene.gang {
+      (body as VmNpc).vmRarity = gamedataNPCRarity.Normal;
+    }
+    TandemVmSet("GetStatsSystem", new VmOnes());
+    TandemVmSetTime(100.0);
+    return scene;
+  }
+
+  private static func Fell(body: ref<NPCPuppet>, by: Uint32) -> Bool {
+    return TandemAssists.Fell(GetGameInstance(), body, 30u, by, false);
+  }
+
+  // Our hits took enough of it: paid, once; a stray bullet, or nobody's
+  // kill: not.
+  public static func TestHurt() -> Void {
+    let scene = TandemVmTestAssists.Scene();
+    let enemy = scene.gang[0];
+    TandemAssists.Hurt(enemy, 4.0);
+    TandemVmAssert(!TandemVmTestAssists.Fell(enemy, 2u), "a stray bullet");
+    TandemAssists.Hurt(enemy, 6.0);
+    TandemVmAssert(!TandemVmTestAssists.Fell(enemy, 0u), "no player's kill");
+    TandemVmAssert(TandemVmTestAssists.Fell(enemy, 2u), "a tenth of its health");
+    TandemVmAssert(!TandemVmTestAssists.Fell(enemy, 2u), "a defeat, then a kill: once");
+    TandemVmEqualInt(TandemVmGetInt("rewards"), 1, "paid once");
+    TandemVmEqualStr(TandemVmGetStr("reward"), "true true", "its rarity's, by its own level");
+    let cred = 0;
+    for evt in TandemVmQueued(scene.bodies[0]) {
+      let points = evt as ExperiencePointsEvent;
+      cred += IsDefined(points) ? points.amount : 0;
+    }
+    TandemVmEqualInt(cred, 7, "and its street cred");
+    TandemVmSetInt("started", 0);
+  }
+
+  // A burst on one of ours before its health falls: no more than it has.
+  public static func TestShareOfABurst() -> Void {
+    let scene = TandemVmTestAssists.Scene();
+    let enemy = scene.gang[1];
+    let taken = 0.0;
+    let i = 0;
+    while i < 8 {
+      taken += TandemCombat.ShareTaken(GetGameInstance(), enemy, 1000000.0);
+      i += 1;
+    }
+    TandemVmAssert(taken > 0.0 && taken <= 100.0, s"\(taken) %");
+    TandemVmSetInt("started", 0);
+  }
+
+  // A netrunner's hack is a part, a ping is none.
+  public static func TestHacked() -> Void {
+    let scene = TandemVmTestAssists.Scene();
+    let evt = new ApplyStatusEffectEvent();
+    let record = new VmTagged();
+    record.vmTags = [n"Debuff", n"CovertQuickhacked"];
+    evt.staticData = record;
+    evt.instigatorEntityID = scene.bodies[0].GetEntityID();
+    TandemAssists.Put(scene.gang[0], evt);
+    TandemVmAssert(!TandemVmTestAssists.Fell(scene.gang[0], 2u), "a ping");
+    record.vmTags = [n"Debuff"];
+    evt.instigatorEntityID = scene.bodies[1].GetEntityID();
+    TandemAssists.Put(scene.gang[0], evt);
+    TandemVmAssert(!TandemVmTestAssists.Fell(scene.gang[0], 2u), "a partner's hack");
+    evt.instigatorEntityID = scene.bodies[0].GetEntityID();
+    TandemAssists.Put(scene.gang[0], evt);
+    TandemVmAssert(TandemVmTestAssists.Fell(scene.gang[0], 2u), "ours");
+    TandemVmSetInt("started", 0);
+  }
+
+  // Beside: it fought our V too, which did its part in another one close to
+  // it; not idle, nor by a stray bullet, nor far off.
+  public static func TestBeside() -> Void {
+    let scene = TandemVmTestAssists.Scene();
+    TandemAssists.Fights(scene.gang[0]);
+    TandemVmAssert(!TandemVmTestAssists.Fell(scene.gang[0], 2u), "standing by");
+    TandemAssists.Hurt(scene.gang[1], 9.0);
+    TandemVmAssert(!TandemVmTestAssists.Fell(scene.gang[0], 2u), "a stray bullet at another");
+    TandemAssists.Hurt(scene.gang[1], 1.0);
+    TandemVmPlace(scene.gang[1], scene.gang[1].GetEntityID(), new Vector4(60.0, 0.0, 0.0, 1.0), 0.0);
+    TandemVmAssert(!TandemVmTestAssists.Fell(scene.gang[0], 2u), "another fight");
+    TandemVmPlace(scene.gang[1], scene.gang[1].GetEntityID(), new Vector4(14.0, 0.0, 0.0, 1.0), 0.0);
+    scene.gang[0].tandemFoughtAt = 0.0;
+    TandemVmAssert(!TandemVmTestAssists.Fell(scene.gang[0], 2u), "one that never fought us");
+    TandemAssists.Fights(scene.gang[0]);
+    TandemVmAssert(TandemVmTestAssists.Fell(scene.gang[0], 2u), "the same fight");
+    TandemVmSetInt("started", 0);
+  }
+
+  // The partner defeats the proxy, says it twice.
+  public static func TestDefeatSaidTwice() -> Void {
+    let scene = TandemVmTestAssists.Scene();
+    TandemAssists.Hurt(scene.gang[0], 50.0);
+    let npcs = TandemSystem.Of(GetGameInstance()).m_npcs;
+    npcs.DefeatCredit(30u, 2u);
+    npcs.DefeatCredit(30u, 2u);
+    TandemVmEqualInt(TandemVmGetInt("rewards"), 1, "once");
+    TandemVmAssert(npcs.ProxyOf(30u).rewarded, "none for its next end");
+    TandemVmSetInt("started", 0);
+  }
+}
