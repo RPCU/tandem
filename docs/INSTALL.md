@@ -45,7 +45,7 @@ paste it to your friends.
 The ones who join, once the host is in the world: copy the code, **Co-op**
 → **Join a game** → **Join with K7Q-2M9 (copied)**, then pick your V. You
 arrive beside the host. To stop: pause menu → **Co-op** → **Leave
-session**, then save to keep what your V earned.
+session**. Your own save loads, and your V has what it earned.
 
 ## What you need
 
@@ -356,6 +356,10 @@ The world and the story are the host's save. As a guest:
 - **Your V keeps everything it earned**: XP, level, street cred, skill
   progress, perk points, money, loot, crafting parts, ammo, quest rewards
   (iconics included), items traded with other players, achievements.
+- **Gigs and NCPD work done away from the host are your own.** Your own
+  world's are played there (some 200 m from the host), and they are
+  marked done in your game when you are home. Near the host, the host's
+  are played: one you had begun waits until you are far apart again.
 - **Your own story is untouched.** While you play in the host's story,
   yours waits, and your journal shows the host's; on leaving, your journal
   and quests are back as they were. Quests done with the host are noted in
@@ -367,9 +371,12 @@ The world and the story are the host's save. As a guest:
 - **A vehicle** a host's quest gives while you took part is noted as earned
   (`vehicle_rewards = keep` in `tandem.ini` also puts it in your garage).
 
-On leaving, tandem says "Back in your own world. Your V keeps all it earned
-in NAME's game: save to keep it for good", with the game's quick save key
-as a hint for 30 seconds: **save** to keep it. The pause menu's Exit (to
+When the session ends, however it ends, your own save loads: you are back
+where you stood when you joined. A few seconds later your V has what it
+earned, the game saves, and tandem says "Back in your own world. Your V
+keeps what it earned in co-op: saved". When it says "save to keep it for
+good" instead (your own world could not be saved before the join), save
+your game yourself. The pause menu's Exit (to
 the main menu, or Close game) saves your V first; when no save can be made
 (in combat, in a scene), it asks whether to exit without saving.
 
@@ -452,9 +459,8 @@ Honest and short; what tandem does about each is on the status panel.
   (the station is the driver's); ads on screens.
 - **By design, each player's own**: an emptied container still glows for a
   partner who has not looted it; vendors' stock; apartment decorations.
-- **Open-world activities** (NCPD scanner crimes, hustles) are shared while
-  you play near the host; Phantom Liberty's Dogtown activities and gigs are
-  not.
+- **A guest's own gig is not played together**: as the host comes near, it
+  stops and waits. The host's gigs are.
 - **Other mods**: an item, vehicle or character from a mod the other game
   lacks shows there as a similar vanilla one, and both of you are told;
   mods that add quests need to be the same on every game.
