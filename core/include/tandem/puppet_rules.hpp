@@ -18,6 +18,10 @@ namespace tandem::puppets {
 // else, hidden for want of a body, a stand-in looked for again when due.
 enum class Look : std::uint8_t { Keep = 0, Dress = 1, Redress = 2, Retry = 3 };
 Look LookStep(bool dressed, bool lookChanged, bool bodyOn, float lookRetryAt, float now);
+// What a body shows of its player's shape: a chosen breast size on a bare
+// chest alone, as the game's own V (a garment is cut for the default one: a
+// big one came through a shirt and a jacket, seen 2026-12-24).
+std::vector<proto::ShapePart> ShownShape(std::vector<proto::ShapePart> shape, bool chestCovered);
 // The shape of a body (its face's regions, breast size, long nails) as asked
 // of the engine's morph target manager, a region each: the target it is to
 // have. Region by region, what differs from what it wears: a new target

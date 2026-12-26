@@ -353,6 +353,7 @@ found through this table, each number once.
 | 13.503 | The impostor component of V's cutscene body: it copies our V's slots into the body's (`slotIDsToOmit` leaves some out); the templates without it | `appearance.md` |
 | 13.516 | The meshes of a V's head by component name and class: morph target meshes under names that say nothing, and the body's own | `appearance.md` |
 | 13.517 | Drawn arm cyberware on a body: the arms controller puts it on from our own V's customization, by sex; a body of the other sex gets none; the keys of each drawn arm | `appearance.md` |
+| 13.518 | A V's chosen breast size and genitals show on a bare body alone: the controller, the slots and tags it asks, and what a puppet's follows | `appearance.md` |
 | 13.515 | A bump throws an NPC off its bike by script (`HandleBikeCollisionReaction`): a ragdoll at 0.30 s, out of the seat at 0.40 s, from 6.5 m/s (a player's 13); a partner's puppet on a copy too | `vehicles.md` |
 
 ## Top traps (one line each)

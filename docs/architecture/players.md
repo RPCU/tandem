@@ -75,7 +75,8 @@ query held [puppet | player N]`; the mock player's `--hold-left`,
   (`TandemOutfit.Shape`, what differs alone: `puppets::ShapeSteps`), which
   keeps it for parts and clothes that come later; a new body is given it
   again, a mirror's change goes on in place (research `appearance.md`
-  §13.501). V's templates have no meshes of
+  §13.501); a chosen breast size on a bare chest alone, as the game does
+  (`puppets::ShownShape`, `TandemOutfit.ChestCovered`, §13.518). V's templates have no meshes of
   their own, so clothes are never shown on no body: a look with no keys
   (the mock player's random look) or keys that fail get a stand-in body,
   the last real look of that body seen this game (ours or another
