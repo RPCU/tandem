@@ -307,6 +307,22 @@ public abstract class VmStubsTraffic {
     return (flags & 5) == 0 && !remote;
   }
 
+  // As core has them (kJoinReach 16 m, kLaneHalf 1.8 m, kLaneHeight 2.5 m).
+  public static func TandemTrafficRules_JoinsNow(speed: Float, at: Vector4, forward: Vector4, right: Vector4, others: array<Vector4>) -> Bool {
+    for other in others {
+      let d = other - at;
+      let ahead = d.X * forward.X + d.Y * forward.Y;
+      if speed <= 0.5 && ahead > 0.0 && ahead <= 16.0 && AbsF(d.X * right.X + d.Y * right.Y) <= 1.8 && AbsF(d.Z) <= 2.5 {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  public static func TandemTrafficRules_JoinOff(flags: Int32) -> Bool {
+    return (flags & 132) != 0;
+  }
+
   public static func TandemTrafficRules_Orphaned(mine: Bool, listed: Bool, claimed: Bool, runBy: Uint32, you: Uint32) -> Bool {
     return !mine && !listed && !claimed && runBy != you;
   }
@@ -970,6 +986,47 @@ public class TandemVmTestTraffic {
     TandemVmEqualStr(TandemVmGetStr("street"), "answer 3 false", "refused");
     TandemVmAssert(!proxy.mine, "not ours");
     TandemVmAssert(StrContains(TandemVmGetStr("log"), "refused, an AV our copy cannot fly"), "said why");
+  }
+
+  // Handed over standing in a queue: it waits until the car ahead is gone,
+  // then joins our lanes, asked twice a second (16777289 put in 16777284,
+  // pair-traffic-drivers 2026-12-26); on the move, it joins at once.
+  public static func TestAStandingCarHandedOverWaitsForTheWay() -> Void {
+    VmScene.Reset();
+    VmScene.Player(9001ul, new Vector4(40.0, 0.0, 0.0, 1.0));
+    let system = VmTandemSystem.Register();
+    let traffic = new TandemTraffic();
+    traffic.VmTestStart(10.0, 7u);
+    let ahead = VmTraffic.Ours(61u, 8801ul, new Vector4(0.5, 8.0, 0.0, 1.0));
+    ahead.y = 8.0;
+    ahead.x = 0.5;
+    traffic.VmTestAdd(ahead);
+    let car = VmTraffic.Ours(62u, 8802ul, new Vector4(0.0, 0.1, 0.0, 1.0));
+    car.mine = false;
+    traffic.VmTestAdd(car);
+    let take: TandemStreetEvent;
+    take.kind = 7;
+    take.id = 62u;
+    take.player = 5u;
+    take.reason = 16;
+    take.y = 0.1;
+    take.flags = 32;
+    take.amount = 1.0;
+    traffic.VmTestTake(take);
+    let body = GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(8802ul)) as VmCar;
+    TandemVmAssert(car.mine && car.joins && body.vmWoken == 0, "ours, and waiting behind the car ahead");
+    TandemVmPlace(GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(8801ul)), EntityID.FromHash(8801ul), new Vector4(0.5, 30.0, 0.0, 1.0), 0.0);
+    traffic.VmTestNow(10.3);
+    traffic.VmTestShare(system);
+    TandemVmAssert(car.joins, "not asked again before half a second");
+    traffic.VmTestNow(10.6);
+    traffic.VmTestShare(system);
+    TandemVmAssert(!car.joins && body.vmWoken == 1, "the way clear: joined, once");
+    car.mine = false;
+    ahead.y = 8.0;
+    take.dy = 9.0;
+    traffic.VmTestTake(take);
+    TandemVmAssert(!car.joins && body.vmWoken == 2, "on the move: at once");
   }
 
   // A car we give is our body as its proxy from that tick (BecomeProxy),

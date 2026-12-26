@@ -621,6 +621,15 @@ struct TandemTrafficRules : Red::IScriptable {
     return traffic::StaysInOurTraffic(crowd, managed, takerDrivesIt);
   }
   static bool DrivesOn(std::int32_t flags, bool remote) { return traffic::DrivesOn(flags, remote); }
+  static bool JoinsNow(float speed, Red::Vector4 at, Red::Vector4 forward, Red::Vector4 right,
+                       Red::DynArray<Red::Vector4> others) {
+    std::vector<proto::Vec3> spots;
+    spots.reserve(others.size());
+    for (const auto &spot : others)
+      spots.push_back(Flat(spot));
+    return traffic::JoinsNow(speed, Flat(at), Flat(forward), Flat(right), spots);
+  }
+  static bool JoinOff(std::int32_t flags) { return traffic::JoinOff(flags); }
   static std::int32_t RetireStep(bool own, bool defined, bool managed, bool seated, bool claimed,
                                  bool mounted) {
     return static_cast<std::int32_t>(
@@ -847,6 +856,8 @@ RTTI_DEFINE_CLASS(tandem::plugin::TandemTrafficRules, "TandemTrafficRules", {
   RTTI_METHOD(CarGiveRefused);
   RTTI_METHOD(StaysInOurTraffic);
   RTTI_METHOD(DrivesOn);
+  RTTI_METHOD(JoinsNow);
+  RTTI_METHOD(JoinOff);
   RTTI_METHOD(RetireStep);
   RTTI_METHOD(LeftoverStep);
   RTTI_METHOD(LeftoverWhy);

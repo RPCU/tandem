@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# The game machine's address (documentation addresses: AGENTS.md).
+echo "192.0.2.1       STREAM $2"

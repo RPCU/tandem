@@ -241,6 +241,10 @@ public native class TandemTrafficRules extends IScriptable {
   public static native func CarGiveRefused(mine: Bool, claimed: Bool, boarded: Bool, remote: Bool, taken: Bool, away: Bool) -> Bool
   public static native func StaysInOurTraffic(crowd: Bool, managed: Bool, takerDrivesIt: Bool) -> Bool
   public static native func DrivesOn(flags: Int32, remote: Bool) -> Bool
+  // It joins our lanes now, or waits for the way ahead (JoinLane); a waiting
+  // one no longer drives on.
+  public static native func JoinsNow(speed: Float, at: Vector4, forward: Vector4, right: Vector4, others: array<Vector4>) -> Bool
+  public static native func JoinOff(flags: Int32) -> Bool
   public static native func RetireStep(own: Bool, defined: Bool, managed: Bool, seated: Bool, claimed: Bool, mounted: Bool) -> Int32
   // A body someone sat in, left over by a session (Leftovers.reds): 0
   // removed, else why it stays, and those words.

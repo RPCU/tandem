@@ -127,4 +127,19 @@ public class TandemVmTestCoop {
     TandemVmEqualStr(TandemCoop.NameOfHostId("abc"), "Judy", "by host ID");
     TandemVmEqualStr(TandemCoop.NameOfHostId("zzz"), "", "unknown");
   }
+
+  // Whom the host's exit sends home (the pause menu's question): nobody for a
+  // guest, whose exit ends its own session alone.
+  public static func TestWhomTheHostsExitSendsHome() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 1);
+    TandemVmEqualStr(TandemCoop.GuestNames(), "", "alone: no question");
+    VmSession.Join(2u, "Rook");
+    TandemVmEqualStr(TandemCoop.GuestNames(), "Rook", "one");
+    VmSession.Join(3u, "Nova");
+    VmSession.Join(4u, "");
+    TandemVmEqualStr(TandemCoop.GuestNames(), "Rook, Nova and Player 4", "three, one with no name yet");
+    TandemVmSetInt("host", 0);
+    TandemVmEqualStr(TandemCoop.GuestNames(), "", "a guest: its own exit alone");
+  }
 }

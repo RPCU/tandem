@@ -9,6 +9,14 @@ public abstract class VmStubsSessionJoin {
     return StrBeginsWith(detail, "refused") || StrBeginsWith(detail, "protocol version") || StrBeginsWith(detail, "the session is full") || Equals(detail, "no session has this join code (wrong, or expired)") || StrBeginsWith(detail, "the host is not");
   }
 
+  public static func TandemSessionRules_NoteEnd(reason: String) -> Void {
+    TandemVmSetInt("lastEnd", StrLen(reason) == 0 ? 0 : (Equals(reason, "the host is gone") ? 1 : 2));
+  }
+
+  public static func TandemSessionRules_LastEnd() -> Int32 {
+    return TandemVmGetInt("lastEnd");
+  }
+
   public static func TandemSessionRules_WatchJoin(role: Int32, state: Int32, arriving: Bool, hostFailSaid: Bool, detail: String, said: String, sinceLoad: Float) -> Int32 {
     TandemVmSetStr("watchJoin", s"\(role) \(state) \(arriving) \(hostFailSaid) \(detail) [\(said)]");
     if role == 1 {
