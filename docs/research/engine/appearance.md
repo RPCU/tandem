@@ -313,3 +313,107 @@ tandem puppet]
   (`player_{wa,ma}_tpp_cutscene.ent`) have the component.
 - [2.51-offline] for all of it; on a puppet: [unverified] (`partner-face`,
   `pair-face`).
+
+### 13.502 The arm launcher drawn: V's clips move the left arm alone, and the launcher's own graph holds it open when told nothing (2026-12-24, the 2.51 archives read: anims decoded, not run; two games' stills)
+
+- **The clips** (`base\animations\cyberware\launcher\pma_launcher.anims`, on
+  `player_man_skeleton.rig`): `cw_charge`, `cw_charge_loop`, `cw_safe`,
+  `cw_action_normal`, `cw_unequip`, `melee_first_equip` have no key for
+  `RightArm`: it stays in the rig's reference pose, straight out to the side
+  (the hand 0.74 m aside at 1.49 m), out of first person's sight.
+  `cw_charge_loop` holds the left hand 0.48 m ahead of the shoulder's line, a
+  little under the eyes, the wrist bent down under the launcher.
+  [2.51-offline] Our pose stream showed just that on a puppet (`pair-arms`
+  17:34): the right arm out, the left one aimed. [2.51-tested]
+- **Decoding** (`animAnimationBufferCompressed`, a chunk at `dataAddress`):
+  `numAnimKeys` keys of 10 bytes (time, bone word, three u16 for -1 to 1),
+  `numAnimKeysRaw` of 16 (three floats), `numConstAnimKeys` of 16, then the
+  tracks; the bone word: 13 bits of bone, 2 of kind (0 place, 1 turn), the
+  sign of w. A turn v is (v·sqrt(2 - v²), 1 - v²). [2.51-offline]
+- **The launcher** (`a0_006__launcher.ent`: `a0_006_ma__launcher.rig`,
+  `cw_launcher_ma.anims`, `left_hand_cyberware.animgraph`): its graph's
+  "READY" plays a clip by the feature `LeftHandCyberware`'s `is…Action` and,
+  with none set, the rig's reference pose, where the launcher is open as in
+  `cw_charge_loop` (its base 2.5 cm over the forearm's bone; folded: 2 cm
+  under), only its round further back. So a puppet's, told nothing, is open,
+  unlike the mantis blades' (§13.499). [2.51-offline] Not seen: the partner
+  wore a coat, whose sleeve covers the forearm to the wrist. [unverified]
+
+### 13.503 The impostor component: V's cutscene body copies what our V has in its slots (2026-12-24, the exe and the templates read; two games' logs)
+
+- **Where**: `gameImpostorComponent`, in `player_ma_tpp_cutscene.ent` and
+  `player_wa_tpp_cutscene.ent`, the puppets' templates. The game has the same
+  bodies without it: `player_{ma,wa}_tpp_cutscene_no_impostor.ent` (a man's
+  differs by that component alone; a woman's also has no
+  `gameuiCharacterCustomizationHairstyleController`, and one animated
+  component more). [2.51-offline]
+- **What it does**: attached (`ImpostorComponent_OnAttach`, 4002093843), it
+  takes the local player, puts each item of its slots in the body's own by
+  the transaction system, and listens to those slots
+  (`gameImpostorComponentSlotListener`): an item added is given to the body
+  and put in the same slot, one removed is taken out. A slot in
+  `slotIDsToOmit` (+0xB8) is passed over in all three. `isCharacterReplica`
+  (+0xB2) limits the attach to one kind of entity, not read. [2.51-offline]
+- **Seen**: on the game whose V drew mantis blades, gorilla arms, monowire
+  or launcher, the other V's puppet held the same item 60 to 170 ms later
+  and until it was put away, while that V's game said `none / none` (twelve
+  draws of twelve, `pair-arms` 17:33); a gun and fists too, until the next
+  `Held` put the hands right (`pair-hand-grip` 2026-12-21), though not every
+  time (fists, `pair-arms` 17:33:03: not seen). [2.51-tested]
+- **The holstered arms** (`RightArm`: `Items.HolsteredFists`, or the
+  cyberware's `holsteredItem`, entity `holstered_arms`): the item shows its
+  `appearanceName`'s group of the customization (`holstered_default`: the
+  arms, nails and personal link; `holstered_mantis`…). Taken out, it takes
+  those appearances off the body, a look's same ones too. `pair-arms` 19:36
+  with the two weapon slots alone left out: a partner with a launcher in its
+  look showed 11 parts beside our plain arms, 3 (its launcher's) as our V
+  drew, its nails and link gone with ours; one with plain arms, none at all.
+  [2.51-tested] for the parts, [2.51-offline] for the groups
+- **The arms controller** (`gameuiCharacterCustomizationArmCyberwareController`)
+  reads the body's own `WeaponRight`, `WeaponLeft` and `RightArm`: only items
+  whose record `isCustomizable` (arm cyberware and holstered arms, no gun)
+  and the visual tag `hide_ArmCyberware`; with none there it changes nothing.
+  [2.51-offline]
+- **A body that copies nothing**: the game has records for it
+  (`Character.TPP_Player_Cutscene_No_Impostor_Male`). Ours keep the template
+  and leave out all the slots of `Character.Player_Puppet_Base` (23): the
+  woman's no-impostor template differs elsewhere. On a puppet: [unverified]
+
+### 13.516 The meshes of a V's head, by component name and class (2026-12-24, every option of both creators read offline, up to four appearances of each `.app`; two puppets' logs)
+
+- **Where**: the puppets' templates (`player_{ma,wa}_tpp_cutscene.ent`) have
+  no mesh: all come with the look's keys (§13.500) and the slots' items. The
+  `.app`s of the head groups `TPP`, `face`, `hairs` and `beards` hold the
+  head's. [2.51-offline]
+- **Most of a face is `entMorphTargetSkinnedMeshComponent`, under names that
+  say nothing**: `h0_000__basehead.app` (the head itself, a man's and a
+  woman's) has `MorphTargetSkinnedMesh6675`, `7243`, `7561`, a
+  `t0_000_{pma,pwa}_base__full_seamfix` (`entSkinnedMeshComponent`, the skin
+  under the neck) and `ht_000_{pma,pwa}__basehead`; lips `…1265`, others
+  `…2004`, `…5012`; face tattoos `morph_{m,w}__tattoo_NN`, piercings
+  `i1_000_{pma,pwa}__morphs_earring_NN`, eyes and lashes both
+  `he_000_pma__basehead`, brows `heb_…`, make-up `hx_…`, stubble `beard…`.
+  Hair is `entSkinnedMeshComponent` `hh_…` (one is a garment mesh).
+  [2.51-offline]
+- **On a puppet**: a woman's, logged: `ht_000_pwa__basehead
+MorphTargetSkinnedMesh7243 MorphTargetSkinnedMesh7561
+t0_000_pwa_base__full_seamfix MorphTargetSkinnedMesh2004 …`. [2.51-tested]
+- **The body's own morph target meshes**: `t0_…`, `tx_…` (tattoos), `i0_…`,
+  `a0_…` nails and `MorphTargetSkinnedMesh0531` (`TPP_Body`). No other name
+  of the 464 read is on the wrong side of "a morph target mesh not of the
+  body's names, an `h…_` name or the seam is the head's". [2.51-offline]
+- **A garment's meshes are on the puppet's own body, not on the item's**
+  (`optics-look`: a cap's hair, `short`, among them). [2.51-tested] Every
+  `.app` of the clothing factories read (`base` and `ep1`
+  `factories\items\clothing.csv`, up to twelve appearances of each): caps, hats
+  and scarves (`h1_*.app`) bring the hair that shows under them, named
+  `short`, `long`, `long2`, `buzz`, `dreads`; facewear has `f1_…_shadow`,
+  `{pma,pwa}_dec` and one `i1_020_{pma,pwa}_neck__goggles`. On the body under
+  names with no area: `i1_…` gear, `SkinnedMeshNNNN` (trousers, boots,
+  jackets), `cuff`, `shadowmesh`. [2.51-offline]
+- **Seen**: a partner's eyes with those names left out of the hide: walking,
+  two eyelid rims and a strip of the face from inside, its skin culled from
+  behind (`optics2`). That they are the head's mesh is inferred, not
+  switched off one by one. [unverified]
+- An `IComponent`'s `appearancePath` (Codeware) should be the `.app` it came
+  from; not read on a puppet. [unverified]

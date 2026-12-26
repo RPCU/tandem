@@ -53,8 +53,16 @@ public abstract class VmStubsListen {
   }
 
   public static func TandemSync_Players() -> array<TandemSyncPlayer> {
-    let none: array<TandemSyncPlayer>;
-    return none;
+    // (TandemVmSetInt("a player in it", N): one player besides us, none until set)
+    let players: array<TandemSyncPlayer>;
+    if TandemVmGetInt("a player in it") != 0 {
+      let info: TandemSyncPlayer;
+      info.player = Cast<Uint32>(TandemVmGetInt("a player in it"));
+      info.name = "Rook";
+      info.body = 1;
+      ArrayPush(players, info);
+    }
+    return players;
   }
 }
 

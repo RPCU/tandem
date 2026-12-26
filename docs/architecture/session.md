@@ -72,7 +72,8 @@ links and heirs, the time skip's voters, a trade's partners, `CheckLost`:
 the last V up away is a lost session). The host says `PlayerAway` to the
 guests (and to a joiner, and in a players resync; its id joins the players
 digest), each forgets what it kept of that player as at a leave
-(`ForgetPlayerHere`), and every game takes its body away with the notice
+(`ForgetPlayerHere`), and every game takes its body away (the check of puppets makes it none
+meanwhile: `CheckPuppets`) with the notice
 "NAME lost the connection: their place is kept for 3 minutes"
 (`Session-PlayerAway`). A `Hello` under its asked name within the grace
 time gets the same id and name back (`PlayerAway` with `away` 0, "NAME is

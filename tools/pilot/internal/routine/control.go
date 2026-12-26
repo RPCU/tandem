@@ -316,6 +316,15 @@ func (r *runner) face(step *Step) (string, error) {
 	}
 }
 
+// stuckWhy says why a push of calibrate's stick moved V nowhere: the second
+// one comes after the first moved V, so the game reads the pad then.
+func stuckWhy(axis int) string {
+	if axis == 0 {
+		return "the game does not read the pad (focus, Steam Input, the pad's permissions?), or something stands there"
+	}
+	return "the push to the right did, so the game reads the pad: something stands in its way there"
+}
+
 // calibrate proves the pad reaches the game and learns which way each axis
 // acts: a push forward and one to the right must move V that way, a push of
 // the right stick must turn the view, and (steer) the wheels must turn the
@@ -356,7 +365,7 @@ func (r *runner) calibrate(step *Step) (string, error) {
 			to, _ := r.last.Vec("x", "y", "z")
 			mx, my := to[0]-from[0], to[1]-from[1]
 			if math.Hypot(mx, my) < 0.3 {
-				return "", fmt.Errorf("the left stick did not move V (%.2f m): the game does not read the pad (focus, Steam Input, the pad's permissions?)", math.Hypot(mx, my))
+				return "", fmt.Errorf("the left stick's %s did not move V (%.2f m): %s", name, math.Hypot(mx, my), stuckWhy(axis))
 			}
 			along := mx*fx + my*fy
 			if axis == 0 {

@@ -906,23 +906,32 @@ public class TandemSpectate {
   // The host's puppet's head meshes (face, eyes, brows, teeth, hair, beard,
   // headgear) and what it wears on head, eyes and face, hidden or shown
   // (IVisualComponent.TemporaryHide). Again each check while hidden: a look
-  // applied since builds them again. Returns how many were touched.
+  // or clothes put on since bring new ones. Returns how many were touched.
   private func HideHead(hidden: Bool) -> Int32 {
     return TandemSpectate.HideHeadOf(this.m_game, this.m_story.PuppetOf(this.m_story.HostPlayer()), hidden);
   }
 
   // A puppet's head, hidden or shown (HideHead; Optics.reds, a partner's
-  // eyes). Returns how many parts were touched.
+  // eyes). Returns how many parts were touched. On this game's picture only.
   public static func HideHeadOf(game: GameInstance, puppet: ref<GameObject>, hidden: Bool) -> Int32 {
-    if !IsDefined(puppet) {
-      return 0;
+    let parts = TandemSpectate.HeadParts(game, puppet);
+    for part in parts {
+      part.TemporaryHide(hidden);
     }
-    let count = 0;
+    return ArraySize(parts);
+  }
+
+  // What of a puppet is its head: its own head meshes, and what it wears on
+  // head, eyes and face.
+  public static func HeadParts(game: GameInstance, puppet: ref<GameObject>) -> array<ref<IVisualComponent>> {
+    let parts: array<ref<IVisualComponent>>;
+    if !IsDefined(puppet) {
+      return parts;
+    }
     for component in puppet.GetComponents() {
       let visual = component as IVisualComponent;
-      if IsDefined(visual) && TandemSpectate.IsHeadPart(NameToString(component.GetName())) {
-        visual.TemporaryHide(hidden);
-        count += 1;
+      if IsDefined(visual) && TandemSpectate.IsHeadPart(NameToString(component.GetName()), IsDefined(component as entMorphTargetSkinnedMeshComponent)) {
+        ArrayPush(parts, visual);
       }
     }
     let transactions = GameInstance.GetTransactionSystem(game);
@@ -932,27 +941,83 @@ public class TandemSpectate {
         for component in item.GetComponents() {
           let visual = component as IVisualComponent;
           if IsDefined(visual) {
-            visual.TemporaryHide(hidden);
-            count += 1;
+            ArrayPush(parts, visual);
           }
         }
       }
     }
-    return count;
+    return parts;
   }
 
-  // A head mesh by its component's name: the game's mesh prefixes (h0_ head,
-  // h1_ headgear, hh_ hair, he_ eyes, heb_ brows, hb_ beard, ht_ teeth, hx_
-  // head cyberware) or a word of them. Unmeasured on the puppet: `story
-  // spectate parts` lists its meshes.
-  public static func IsHeadPart(name: String) -> Bool {
-    let lower = StrLower(name);
-    for prefix in ["h0_", "h1_", "hh_", "he_", "heb_", "hb_", "ht_", "hx_"] {
-      if StrBeginsWith(lower, prefix) {
-        return true;
+  // (test, log) The names of the meshes the puppet's own body still draws
+  // that are neither among `hidden` nor its body's or clothes' by name: a
+  // head part the rule below misses, or one that came since. Asked the other
+  // way round from IsHeadPart, so that a miss of that one is seen.
+  public static func StillShown(puppet: ref<GameObject>, hidden: array<ref<IVisualComponent>>) -> array<String> {
+    let shown: array<String>;
+    if !IsDefined(puppet) {
+      return shown;
+    }
+    for component in puppet.GetComponents() {
+      let visual = component as IVisualComponent;
+      if IsDefined(visual) && StrContains(NameToString(component.GetClassName()), "Mesh") && !ArrayContains(hidden, visual) {
+        let name = NameToString(component.GetName());
+        if !TandemSpectate.IsBodyPart(name) {
+          ArrayPush(shown, name);
+        }
       }
     }
-    for word in ["head", "hair", "beard", "eyes", "eyebrow", "teeth", "face", "glasses", "mask", "hat_"] {
+    return shown;
+  }
+
+  // A mesh of the body, the arms or the clothes by its component's name: the
+  // game's area prefixes (t torso, l legs, a arms, s shoes, g gloves, n
+  // nails, each with its layer: t0_, tx_, l1_…; i0_ the body's details), and
+  // those with a name of another sort in the creator's bodies and arms.
+  // Worn on it too: i1_ gear (harnesses, dog tags, bottles; the creators'
+  // piercings, …__morphs_…, and goggles are the head's), and the few meshes
+  // of trousers, boots and coats with no area in their name.
+  // The strip of skin under the neck (…_seamfix) is the head's: its .app's.
+  // script logic: a table of the game's mesh names, no rule of the session;
+  // its test (HeadHide.reds) runs it on the names read offline.
+  public static func IsBodyPart(name: String) -> Bool {
+    let lower = StrLower(name);
+    if StrContains(lower, "seamfix") {
+      return false;
+    }
+    let area = StrFindFirst(lower, "_") == 2 && StrContains("tlasgn", StrLeft(lower, 1));
+    let gear = StrBeginsWith(lower, "i1_") && !StrContains(lower, "morphs") && !StrContains(lower, "goggles");
+    let others = ["morphtargetskinnedmesh0531", "left_arm", "right_arm", "cuff", "shadowmesh"];
+    return area || gear || StrBeginsWith(lower, "skinnedmesh") || StrBeginsWith(lower, "i0_") || StrBeginsWith(lower, "fx_") || ArrayContains(others, lower);
+  }
+
+  // A mesh of a V's head. What a creator's option puts on the face is a
+  // morph target mesh (it follows the face's shape: the head itself, eyes,
+  // brows, teeth, make-up, tattoos, jewels, stubble), and most of those have
+  // names that say nothing ("MorphTargetSkinnedMesh7243" is the head): each
+  // one that is not the body's is the head's. The others (hair, headgear) go
+  // by name: the game's h prefixes (h0_ head, h1_ headgear, hh_ hair, heb_
+  // brows…), f1_ (what is worn on the face), a word, or the names of the
+  // hair a hat brings with it ("short": the cap's, on the puppet's own body
+  // and not on the item: optics-look, 2026-12-24). Every option of both
+  // creators and every garment of V read offline: research appearance.md
+  // §13.516.
+  // script logic: a table of the game's mesh names, no rule of the session;
+  // its test (HeadHide.reds) runs it on the names read offline.
+  public static func IsHeadPart(name: String, morph: Bool) -> Bool {
+    let lower = StrLower(name);
+    if TandemSpectate.IsBodyPart(lower) {
+      return false;
+    }
+    let end = StrFindFirst(lower, "_");
+    if morph || StrContains(lower, "seamfix") || (StrBeginsWith(lower, "h") && (end == 2 || end == 3)) || StrBeginsWith(lower, "f1_") {
+      return true;
+    }
+    let underHat = ["short", "long", "long2", "buzz", "dreads", "pma_dec", "pwa_dec"];
+    if ArrayContains(underHat, lower) {
+      return true;
+    }
+    for word in ["head", "hair", "beard", "eyes", "eyebrow", "teeth", "face", "glasses", "goggles", "mask"] {
       if StrContains(lower, word) {
         return true;
       }
@@ -1137,7 +1202,7 @@ public class TandemSpectate {
     for component in puppet.GetComponents() {
       if IsDefined(component as IVisualComponent) {
         let name = NameToString(component.GetName());
-        parts += s" \(name)\(TandemSpectate.IsHeadPart(name) ? "*" : "")";
+        parts += s" \(name)\(TandemSpectate.IsHeadPart(name, IsDefined(component as entMorphTargetSkinnedMeshComponent)) ? "*" : "")";
       }
     }
     TandemNative.Log(s"spectate: the host's puppet's meshes (* head, hidden in first person):\(parts)");

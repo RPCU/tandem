@@ -47,6 +47,9 @@
 //                         show: "RECORD own N hands N other N", the arm
 //                         cyberware in its hand (none), its own arm parts on,
 //                         the item's hands on, its other parts (Arms.reds)
+//   hands                 the first remote player's puppet's hands, metres
+//                         off its feet: "left UP AHEAD ASIDE right UP AHEAD
+//                         ASIDE" (aside: to its right; Arms.reds)
 //   held [player N | puppet]  what our V (or player N's puppet, or the
 //                         first remote player's) holds: RIGHT LEFT HOW, the
 //                         records in its right and left hand slots (none:
@@ -333,6 +336,8 @@ public class TandemTestQuery {
       }
     } else if Equals(what, "arms") {
       value = TandemArms.Report(system);
+    } else if Equals(what, "hands") {
+      value = TandemArms.HandsAt(system);
     } else if Equals(what, "held") {
       let holder: ref<GameObject> = player;
       if Equals(arg, "puppet") {
@@ -352,6 +357,11 @@ public class TandemTestQuery {
       }
     } else if Equals(what, "clothes") {
       value = TandemClothesWatch.Query(system, arg);
+    } else if Equals(what, "optics") {
+      let optics = system.Optics();
+      if IsDefined(optics) && Equals(arg, "head") {
+        value = optics.QueryHead();
+      }
     } else if Equals(what, "scan") {
       value = TandemSeatHacks.Query(system);
     } else if Equals(what, "weapons") {

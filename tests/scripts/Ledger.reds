@@ -46,6 +46,16 @@ public func VmTestLedger() -> Void {
   this.m_ledger.Start(GetGameInstance());
 }
 
+@addMethod(TandemNpcs)
+public func VmTestFell(npc: ref<NPCPuppet>) -> Void {
+  this.m_ledger.NoteFell(npc);
+}
+
+@addMethod(TandemNpcs)
+public func VmTestLedgerAt(now: Float) -> Void {
+  this.m_ledger.m_last = now;
+}
+
 // One we run, alive or lying there, under a member id of its own.
 @addMethod(TandemNpcs)
 public func VmTestOurs(npc: ref<NPCPuppet>, id: Uint32, dead: Bool) -> Void {
@@ -98,6 +108,47 @@ public class TandemVmTestLedger {
     TandemVmSetInt("deaths", 1);
     TandemVmAssert(!npcs.VmTestBuries(second), "the second lives on");
     TandemVmAssert(!npcs.VmTestBuries(third), "the third too");
+  }
+
+  // The one killed here is the one kept out when the three are posted anew,
+  // not the first looked at (ledger-group, 2026-12-25): the others wait for
+  // it, 3 s at most; it comes under its id, another body.
+  public static func TestTheOneThatFellIsKeptOut() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("note held", 0);
+    TandemVmSetInt("a hiding", 1);
+    npcs.VmTestFell(TandemVmTestLedger.Ganger(9942ul, 62.0));
+    TandemVmSetInt("deaths", 1);
+    TandemVmRemove(GameInstance.FindEntityByID(GetGameInstance(), EntityID.FromHash(9942ul)));
+    npcs.VmTestLedgerAt(100.0);
+    let first = TandemVmTestLedger.Ganger(9941ul, 60.0);
+    TandemVmAssert(!npcs.VmTestBuries(first), "the first of them: the dead one is waited for");
+    let fell = TandemVmTestLedger.Ganger(9942ul, 62.0);
+    npcs.VmTestLedgerAt(101.0);
+    TandemVmAssert(!npcs.VmTestBuries(first), "the first of them lives on");
+    TandemVmAssert(npcs.VmTestBuries(fell), "the one that fell is kept out");
+    TandemVmAssert(!npcs.VmTestBuries(first), "and nobody else");
+    // The place left and entered again: the same once more.
+    TandemVmRemove(fell);
+    npcs.VmTestLedgerAt(200.0);
+    TandemVmAssert(!npcs.VmTestBuries(first), "waited for anew");
+    TandemVmSetInt("a hiding", 0);
+  }
+
+  // Posted under an id nobody knows: one of them goes for it, 3 s after.
+  public static func TestOneThatFellAndIsNotBack() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    let fell = TandemVmTestLedger.Ganger(9952ul, 62.0);
+    npcs.VmTestFell(fell);
+    TandemVmSetInt("deaths", 1);
+    TandemVmRemove(fell);
+    let first = TandemVmTestLedger.Ganger(9953ul, 60.0);
+    npcs.VmTestLedgerAt(100.0);
+    TandemVmAssert(!npcs.VmTestBuries(first), "waited for");
+    npcs.VmTestLedgerAt(102.0);
+    TandemVmAssert(!npcs.VmTestBuries(first), "still");
+    npcs.VmTestLedgerAt(103.5);
+    TandemVmAssert(npcs.VmTestBuries(first), "no more: one of ours goes for it");
   }
 
   // One of them died in another game, no body of it here: one of ours is
@@ -191,6 +242,63 @@ public class TandemVmTestLedger {
     npcs.VmTestCheckHeld();
     npcs.VmTestCheckHeld();
     TandemVmEqualInt(npcs.VmTestActs(), 1, "it fights though held back: said once");
+    TandemVmSetInt("a hiding", 0);
+  }
+
+  // Ours, handed over mid-fight, its body then put out of the way for one of
+  // our own spawning: it fights no more by its state, and is not taken for
+  // one that acts though held back (pair-shared-anger-handover, 2026-12-24).
+  // One that enters combat afterwards still is.
+  public static func TestHandedOverMidFightIsCalm() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("a hiding", 1);
+    TandemVmSetInt("fallbacks", 0);
+    let body = TandemVmTestLedger.Ganger(4294977097ul, 60.0);
+    body.VmStands();
+    TandemVmSet("follows", body);
+    TandemVmTestLedger.State(body, gamedataNPCHighLevelState.Combat);
+    npcs.VmTestDispose(169u, body.GetEntityID());
+    npcs.VmTestCheckHeld();
+    TandemVmEqualInt(npcs.VmTestActs(), 0, "out of its fight");
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "nothing to say");
+    TandemVmTestLedger.State(body, gamedataNPCHighLevelState.Combat);
+    npcs.VmTestCheckHeld();
+    TandemVmEqualInt(npcs.VmTestActs(), 1, "it fights again: said");
+    TandemVmAssert(!NPCPuppet.IsInCombat(body), "and out of its fight again");
+    TandemVmSet("follows", null);
+    TandemVmSetInt("a hiding", 0);
+  }
+
+  // Its time let run for a scene (a bark is one), it fights: stopped again,
+  // no fallback, and no scene lets it run any more. In combat after that,
+  // though its time is stopped: the fallback.
+  public static func TestOneThatFightsInItsSceneIsStopped() -> Void {
+    let npcs = TandemVmTestLedger.Begin();
+    TandemVmSetInt("a hiding", 1);
+    TandemVmSetInt("fallbacks", 0);
+    let visibility = VmTandemSystem.Register().Visibility();
+    visibility.Start(GetGameInstance());
+    let body = TandemVmTestLedger.Ganger(4294977097ul, 60.0);
+    body.VmStands();
+    TandemVmSet("follows", body);
+    npcs.VmTestDispose(65u, body.GetEntityID());
+    let time = s"frozen:\(EntityID.GetHash(body.GetEntityID()))";
+    TandemVmEqualInt(TandemVmGetInt(time), 1, "put away: its time stopped");
+    TandemVmSet("scenes", new VmScenes());
+    visibility.VmTestAgain(1.0);
+    TandemVmEqualInt(TandemVmGetInt(time), 0, "the scene's: its time runs");
+    TandemVmTestLedger.State(body, gamedataNPCHighLevelState.Combat);
+    npcs.VmTestCheckHeld();
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 0, "it fights in its scene: no fallback");
+    TandemVmAssert(!NPCPuppet.IsInCombat(body), "out of its fight");
+    TandemVmEqualInt(TandemVmGetInt(time), 1, "its time stopped");
+    visibility.VmTestAgain(3.0);
+    TandemVmEqualInt(TandemVmGetInt(time), 1, "and let run for no scene");
+    TandemVmTestLedger.State(body, gamedataNPCHighLevelState.Combat);
+    npcs.VmTestCheckHeld();
+    TandemVmEqualInt(TandemVmGetInt("fallbacks"), 1, "in combat all the same: said");
+    TandemVmSet("scenes", null);
+    TandemVmSet("follows", null);
     TandemVmSetInt("a hiding", 0);
   }
 
@@ -467,6 +575,27 @@ public func VmTestLent(own: ref<NPCPuppet>, npc: Uint32) -> Void {
 @addMethod(TandemNpcs)
 public func VmTestCheckHeld() -> Void {
   this.ForgetGoneIds();
+}
+
+// The states a body is shown, as told: its high level on its blackboard.
+@wrapMethod(NPCStatesComponent)
+public final func TandemFollow(high: gamedataNPCHighLevelState, upper: gamedataNPCUpperBodyState, stance: gamedataNPCStanceState) -> Void {
+  let body = TandemVmGet("follows") as VmNpc;
+  if !IsDefined(body) {
+    wrappedMethod(high, upper, stance);
+    return;
+  }
+  body.GetPuppetStateBlackboard().SetInt(GetAllBlackboardDefs().PuppetState.HighLevel, EnumInt(high));
+}
+
+// A proxy whose body is the game's own goes (Rebody, CheckProxies).
+@addMethod(TandemNpcs)
+public func VmTestDispose(npc: Uint32, id: EntityID) -> Void {
+  let proxy = new TandemNpcProxy();
+  proxy.npc = npc;
+  proxy.id = id;
+  proxy.native = true;
+  this.Dispose(proxy);
 }
 
 @addMethod(TandemNpcs)

@@ -227,3 +227,31 @@ public static func Say(game: GameInstance, kind: SimpleMessageType, seconds: Flo
   TandemVmSetInt("notices", TandemVmGetInt("notices") + 1);
   TandemVmSetStr("notice", s"\(key): \(english)");
 }
+
+@addMethod(TandemSystem)
+public func VmTestCheckPuppets(seconds: Float) -> Int32 {
+  TandemVmSetTime(seconds);
+  this.CheckPuppets();
+  return ArraySize(this.m_joins);
+}
+
+public class TandemVmTestAwayPlayer {
+  // A player away (its place kept, session.md) has no body here: the check of
+  // puppets makes it none (inherited-cars-go 2026-12-24: a puppet of nobody
+  // stood by our V from 2 s on, and our cars were handed to it). Back, or one
+  // in the session whose puppet never came, it is given one.
+  public static func TestNoPuppetWhileAway() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("a player in it", 2);
+    let system = VmTandemSystem.Register();
+    let away = new TandemJoin();
+    away.player = 2u;
+    ArrayPush(system.m_away, away);
+    TandemVmEqualInt(system.VmTestCheckPuppets(100.0), 0, "away");
+    TandemVmEqualInt(system.VmTestCheckPuppets(103.0), 0, "3 s on: still none");
+    ArrayClear(system.m_away);
+    TandemVmEqualInt(system.VmTestCheckPuppets(105.0), 0, "not away: its event may be on its way");
+    TandemVmEqualInt(system.VmTestCheckPuppets(108.0), 1, "2 s on: one is made");
+    TandemVmSetInt("a player in it", 0);
+  }
+}

@@ -1,9 +1,11 @@
-# As seat-hack-npc, on the nearest vehicle beside the one V sits in.
+# As seat-hack-npc, on the nearest vehicle ahead of the one V sits in: one
+# beside or behind it is looked at through a door or the dashboard, and the
+# scan finds our own ride (pair-seat-hacks 21:03 and 21:25, 2026-12-24).
 limit 60
 sim npc hostile 0 12
 act equip holster
 wait 1
-act target vehicle 60
+act target vehicle 60 ahead
 check tid != 0
 act look target 9
 wait 0.8

@@ -510,3 +510,19 @@ public class TandemVmTestSeatHacks {
     TandemVmAssert(!IsDefined(optics.Kept(v)), "the view over: not kept");
   }
 }
+
+// The test pilot's vehicle to scan from a seat (Pilot.reds `act target
+// vehicle M ahead`): one the windscreen shows, never one beside or behind.
+public class TandemVmTestPilotAhead {
+  private static func At(x: Float, y: Float) -> Bool {
+    return TandemPilot.Ahead(new Vector4(10.0, 5.0, 1.0, 1.0), new Vector4(0.0, 1.0, 0.0, 0.0), new Vector4(10.0 + x, 5.0 + y, 0.0, 1.0));
+  }
+
+  public static func TestOnlyWhatTheWindscreenShows() -> Void {
+    TandemVmAssert(TandemVmTestPilotAhead.At(0.0, 20.0), "straight ahead");
+    TandemVmAssert(TandemVmTestPilotAhead.At(4.0, 20.0), "a little to the side");
+    TandemVmAssert(!TandemVmTestPilotAhead.At(12.0, 2.0), "beside: our own door");
+    TandemVmAssert(!TandemVmTestPilotAhead.At(0.0, -20.0), "behind");
+    TandemVmAssert(!TandemVmTestPilotAhead.At(0.0, 5.0), "under the dashboard");
+  }
+}

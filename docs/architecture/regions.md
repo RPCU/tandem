@@ -461,7 +461,8 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   do, unique), those laid and measured; one not matched, with more
   bodies than told, another rig's or none keeps its own fall's
   (`corpse pose`); one with more bodies than told after its cuts is cut
-  again once first (combat.md, wounds). A copy tried and never laid
+  again once first (combat.md, wounds). A copy tried twice and never
+  laid (the first try alone finds a body just come, not a ragdoll yet)
   says it when it is given up: its copy gone (its owner's body deleted or
   disposed of), the session over, or more bodies told than kept
   (`corpse pose`, `GiveUp`); a body told again keeps its first try's
@@ -563,7 +564,8 @@ ragdolled …`; soak-host 2026-12-22, a crowd NPC shot dead, not run in
   its hit shapes a point's size, its own time stopped, its shots and the hits
   on it dropped: with its brain off alone it took steps, and shot at it
   fought (`npc-absent-armed`, 2026-12-24). None is taken out of a fight
-  (`Bury`). While a scene of ours holds it, its time runs
+  (`Bury`). While a scene of ours holds it (until it fights in it:
+  `TandemVisibility.BackToRest`), its time runs
   (`KeepStill`); a story NPC that a quest's scene of ours holds (one that
   holds our V too, or 5 s long: barks are scenes) and that no partner's copy
   stands in for within 3 m (known limit: whatever that copy does there) is
@@ -1021,7 +1023,10 @@ map and comes by an hour later. Built and tested without the game.
   one entry share an id, and each is in the ledger by its member id (§13,
   3): as many of our own copies of the entry are kept out as members died
   (`ledger::Deaths::OfEntry`, `TandemRegions.EntryDeaths`,
-  `TandemLedger.Buries`), whichever of ours comes first, less those who
+  `TandemLedger.Buries`): those that fell in our own world by their entity
+  ids, which the game posts them anew under (`NoteFell`; research
+  `engine/npcs.md` §13.7), another's death or one whose id is not back 3 s
+  after its entry was: whichever of ours comes first; less those who
   lie here themselves (`TandemNpcs.LyingOf`: without them, one of a group
   killed at its post had a living one beside it kept out too, once the
   fight was over; in 0.4.0 for the one of them it named, found by the

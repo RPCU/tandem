@@ -1174,6 +1174,11 @@ public class TandemTraffic {
     if !IsDefined(body) || car.claimed || ArrayContains(this.m_taken, car.body) {
       return false;
     }
+    // (Nor one of our traffic's passing there, our own driver at its wheel:
+    // the pair's rider would find its seat taken for good.)
+    if !owns && TandemTraffic.InLane(body) {
+      return false;
+    }
     let here = body.GetWorldPosition();
     let pair = owns ? this.SpotTwin(car) : this.PairOf(car, here);
     if !IsDefined(pair) || !owns && !TandemTrafficRules.Paired(owns, this.PairApart(car, pair, here), pair.claimed) {
@@ -1334,12 +1339,16 @@ public class TandemTraffic {
     }
   }
 
+  // One the crowd's traffic drives.
+  private static func InLane(vehicle: ref<VehicleObject>) -> Bool {
+    return vehicle.IsCrowdVehicle() && !vehicle.IsVehicleParked();
+  }
+
   // A vehicle of our world that stands parked, to stay (Leaves): nobody at its wheel, still,
   // not in a lane of the traffic's (one passing a parked car of its record
   // is no copy of it).
   private func StandsParked(vehicle: ref<VehicleObject>, id: EntityID) -> Bool {
-    let laned = vehicle.IsCrowdVehicle() && !vehicle.IsVehicleParked();
-    return !laned && !this.Leaves(id) && !vehicle.IsPlayerMounted() && !VehicleComponent.HasActiveDriverMounted(this.m_game, id) && Vector4.Length(vehicle.GetLinearVelocity()) < 0.5;
+    return !TandemTraffic.InLane(vehicle) && !this.Leaves(id) && !vehicle.IsPlayerMounted() && !VehicleComponent.HasActiveDriverMounted(this.m_game, id) && Vector4.Length(vehicle.GetLinearVelocity()) < 0.5;
   }
 
   // Its body is none of our world's: one we spawned, here or on its way (one
@@ -2441,6 +2450,14 @@ public class TandemTraffic {
       car.body = EntityID.FromHash(0ul);
       TandemNative.Log(s"street: check: vehicle \(car.id)'s body of our own world is gone: a proxy of ours instead");
     }
+    // Where its owner says it is now: with no body to follow its states, a car
+    // that had driven on was judged by where it was announced, and one come to
+    // stand there kept its body put off for good (OwnNear: its driver waited
+    // 20 s for a seat, pair-crowd-crossings 2026-12-24).
+    let said = this.Spot(car);
+    car.x = said.X;
+    car.y = said.Y;
+    car.z = said.Z;
     let body = TandemTraffic.Body(this.m_game, car.body);
     // A body that does not come is asked for again later each time (3 s,
     // 6, 12… up to a minute), the one before it deleted first: asked for

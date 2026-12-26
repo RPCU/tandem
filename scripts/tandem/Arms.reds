@@ -144,8 +144,40 @@ public abstract class TandemArms {
 
   // The hands an arm cyberware brings: both, the launcher its left alone.
   public static func HandsOf(drawn: TweakDBID) -> Int32 {
-    let item = TweakDBInterface.GetItemRecord(drawn);
-    return IsDefined(item) && IsDefined(item.ItemType()) && Equals(item.ItemType().Type(), gamedataItemType.Cyb_Launcher) ? 1 : 2;
+    return TandemArms.IsLauncher(drawn) ? 1 : 2;
+  }
+
+  public static func IsLauncher(held: TweakDBID) -> Bool {
+    if !TDBID.IsValid(held) {
+      return false;
+    }
+    let item = TweakDBInterface.GetItemRecord(held);
+    return IsDefined(item) && IsDefined(item.ItemType()) && Equals(item.ItemType().Type(), gamedataItemType.Cyb_Launcher);
+  }
+
+  // (test) `test query hands`: where the first partner's puppet has its
+  // hands, metres off its feet: "left UP AHEAD ASIDE right UP AHEAD ASIDE"
+  // (aside: to its right), "none" without a body.
+  public static func HandsAt(system: ref<TandemSystem>) -> String {
+    for player in system.PuppetPlayers() {
+      let body = system.PuppetOf(player) as ScriptedPuppet;
+      if IsDefined(body) {
+        let slots = body.GetSlotComponent();
+        return s"left \(TandemArms.HandAt(body, slots, n"LeftHand")) right \(TandemArms.HandAt(body, slots, n"RightHand"))";
+      }
+    }
+    return "none";
+  }
+
+  private static func HandAt(body: ref<GameObject>, slots: ref<SlotComponent>, slot: CName) -> String {
+    let at: WorldTransform; // assigned on every path: read only when GetSlotTransform filled it
+    if !IsDefined(slots) || !slots.GetSlotTransform(slot, at) {
+      return "? ? ?";
+    }
+    let off = WorldPosition.ToVector4(WorldTransform.GetWorldPosition(at)) - body.GetWorldPosition();
+    let ahead = Vector4.Dot2D(off, body.GetWorldForward());
+    let aside = Vector4.Dot2D(off, body.GetWorldRight());
+    return s"\(FloatToStringPrec(off.Z, 2)) \(FloatToStringPrec(ahead, 2)) \(FloatToStringPrec(aside, 2))";
   }
 
   // A puppet's own arms against what its hands hold (PuppetDriving, each

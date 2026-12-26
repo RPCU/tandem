@@ -78,6 +78,56 @@ blades_out() {
   note "NOT SHOWN: the blades stay folded, '$blade'"
   missed+=("$arm: its blades stay folded on our screen ('$blade')")
 }
+# launcher_aimed: the left arm raised ahead, the right one hanging. V's own
+# clip leaves the right one straight out to the side (its hand 0.74 m aside,
+# 1.5 m up in the rig; seen at 17:34, 2026-12-24).
+launcher_aimed() {
+  local hands start=$SECONDS
+  while :; do
+    query hands hands
+    if [[ $hands == left*right* && $hands != *\?* ]] && awk '{ exit !($2 > 1.2 && $3 > 0.2 && $6 < 1.1 && $8 < 0.5) }' <<<"$hands"; then
+      echo "  ok: the launcher aimed, the other arm down: $hands"
+      return 0
+    fi
+    ((SECONDS - start < 4)) || break
+    sleep 0.3 # settle: asked again, no line says an arm has moved
+  done
+  note "NOT SHOWN: the left arm aiming and the right one down, '$hands'"
+  missed+=("$arm: its arms on our screen are at '$hands', not the left ahead and the right down")
+}
+# undrawn SCREEN WHAT: on that screen, the other V has nothing in its hands while
+# this one's V has: its own arms, no part of an item's. (The game's cutscene
+# body copied our V's hands: each saw its own blades on the other, 17:33,
+# 2026-12-24; then its holstered arms, which took the other's own as they
+# went: empty sleeves, 19:36.) WHAT: what this one's V does. Asked for 6 s: a
+# body built again takes its look first.
+undrawn() {
+  local screen=$1 what=$2 seen start=$SECONDS
+  while :; do
+    case $screen in
+    partner) pquery seen arms ;;
+    *) query seen arms ;;
+    esac
+    if grep -qE '^none own [1-9][0-9]* hands 0 other 0 ' <<<"$seen"; then
+      echo "  ok ($screen): the other V shows its own arms, nothing drawn, beside $what: $seen"
+      return 0
+    fi
+    ((SECONDS - start < 6)) || break
+    sleep 0.3 # settle: asked again, no line says a mesh is drawn
+  done
+  note "ON THE $screen SCREEN the other V, nothing drawn, shows '$seen' beside $what"
+  missed+=("$what drawn, the other V on the $screen's screen: '$seen'")
+}
+# plain_arms: our V wears no arm cyberware yet: on the partner's screen its
+# puppet has no part of any, whatever the partner's V wears or draws.
+plain_arms() {
+  local parts
+  parts=$(psince | grep -E "arms: player [0-9]+'s parts shown:" | tail -1 || true)
+  if grep -qE 'mantisblade|launcher|monowire|strongarms' <<<"$parts"; then
+    note "ON THE partner SCREEN our plain arms show the partner's: ${parts#*shown:}"
+    missed+=("$1, our V's plain arms on the partner's screen: ${parts#*shown:}")
+  fi
+}
 drawn_arms=0
 # The partner's arm cyberware ARM (RECORD, item type TYPE; its holstered
 # arms group GROUP) on its puppet: drawn, then put away, a close-up each.
@@ -115,9 +165,12 @@ arm_look() {
   # occasion: the arm was in its hand.
   arms_show "^$record own 0 hands [1-9]" 4
   [ "$arm" != mantis ] || blades_out
+  [ "$arm" != launcher ] || launcher_aimed
   query in_hand arms
   # shellcheck disable=SC2154 # (set by query)
   [[ $in_hand != "$record "* ]] || drawn_arms=$((drawn_arms + 1))
+  undrawn partner "$record"
+  plain_arms "$record drawn"
   closeup "pair-arms-$arm-drawn"
   if [ -n "$holding" ]; then
     wait "$holding" || note "partner pilot (launcher): $(tail -2 "$out/pilot-partner-launcher.log" | tr '\n' ' ')"
@@ -126,6 +179,8 @@ arm_look() {
   look_says ours "arms: player [0-9]+'s own arms shown again: " 15 || true
   pause 2 # settle: the holster's animation done before the picture; no line says when
   arms_show '^none own [1-9][0-9]* hands 0 other 0 ' 4
+  undrawn partner "$record put away"
+  plain_arms "$record put away"
   closeup "pair-arms-$arm-holstered"
 }
 strikes=0
@@ -190,6 +245,29 @@ pcmd god on
 arm_look launcher Items.ProjectileLauncher Cyb_Launcher holstered_launcher
 cmd god off
 pcmd god off
+# The other way round: our V's blades, then its gun, on the partner's screen
+# alone.
+arm=ours
+pcmd test arms holster
+cmd test arms Items.MantisBlades
+await_pvalue theirs '~' '^Items.MantisBlades ' 15 held puppet
+undrawn ours Items.MantisBlades
+# Both drawn, each its own; the partner's body built again for its new arms
+# while our V's blades are out, then its arms put away beside them.
+pcmd test arms Items.StrongArms
+await_value theirs '~' '^Items.StrongArms ' 20 held puppet
+arms_show '^Items.StrongArms own 0 hands [1-9]' 10
+await_pvalue theirs '~' '^Items.MantisBlades own 0 hands [1-9]' 10 arms
+pcmd test arms holster
+await_value theirs '~' '^none ' 15 held puppet
+undrawn ours "Items.MantisBlades, the partner's put away"
+cmd test arms holster
+await_pvalue theirs '~' '^none ' 15 held puppet
+cmd test give Items.Preset_Lexington_Default
+await_pvalue theirs '~' '^Items.Preset_Lexington_Default ' 15 held puppet
+undrawn ours Items.Preset_Lexington_Default
+cmd test arms holster
+await_pvalue theirs '~' '^none ' 15 held puppet
 happened "$drawn_arms" 'arm cyberware drawn in the hand of the partner on our screen'
 if [ ${#missed[@]} -gt 0 ]; then
   fail "the arms' looks: ${#missed[@]} line(s) never said or arms not shown ($(printf '%s; ' "${missed[@]}")); the pictures are in $out"

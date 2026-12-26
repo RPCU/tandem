@@ -541,6 +541,42 @@ float AimWeight(float weight, bool aiming, float seconds) {
   return std::clamp(weight + (aiming ? step : -step), 0.f, 1.f);
 }
 
+void RestRightArm(Pose &pose) {
+  static const int arm = BoneIndex("RightArm"), forearm = BoneIndex("RightForeArm"),
+                   hand = BoneIndex("RightHand");
+  if (arm < 0 || forearm < 0 || hand < 0)
+    return;
+  // The reference's, off the shoulder: a man's; a woman's is within 0.06 rad.
+  constexpr proto::Quat kOut{0.00452f, 0.02068f, -0.19811f, 0.97995f};
+  // From an arm hanging (1.4 rad off it) to one all the way out.
+  constexpr float kNone = 1.2f, kAll = 0.2f;
+  auto &upper = pose.local[static_cast<std::size_t>(arm)];
+  const float t = std::clamp((kNone - Angle(upper, kOut)) / (kNone - kAll), 0.f, 1.f);
+  if (!(t > 0.f))
+    return;
+  const auto model = ToModel(pose);
+  const auto &shoulder = model[static_cast<std::size_t>(kParents[static_cast<std::size_t>(arm)])];
+  // Out to the side the arm is half a turn about Y, the palm down. Down from
+  // there, the palm inward: 80 degrees more about Y; the forearm forward of
+  // it: 15 degrees about X.
+  constexpr float kDown = 1.396f, kBend = 0.262f;
+  const proto::Quat out{0.f, -1.f, 0.f, 0.f};
+  const proto::Quat down{0.f, std::sin(kDown / 2.f), 0.f, std::cos(kDown / 2.f)};
+  const proto::Quat bend{std::sin(kBend / 2.f), 0.f, 0.f, std::cos(kBend / 2.f)};
+  const auto hanging = Multiply(down, out);
+  const auto forward = Multiply(bend, hanging);
+  const auto set = [t](proto::Quat &local, const proto::Quat &to) {
+    local = t >= 1.f ? Normalized(to) : Slerp(local, Normalized(to), t);
+  };
+  set(upper, Multiply(Conjugate(shoulder), hanging));
+  set(pose.local[static_cast<std::size_t>(forearm)], Multiply(Conjugate(hanging), forward));
+  set(pose.local[static_cast<std::size_t>(hand)], {});
+}
+
+float RestLeft(float left, bool drawn, float seconds) {
+  return drawn ? kRestAfterSeconds : std::max(left - std::max(seconds, 0.f), 0.f);
+}
+
 proto::Vec3 LocalOffset(proto::Vec3 parentPosition, const proto::Quat &parentRotation,
                         proto::Vec3 childPosition) {
   return Rotate(Conjugate(Normalized(parentRotation)),

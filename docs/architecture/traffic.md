@@ -324,7 +324,9 @@ Appended to the protocol (`protocol.hpp`); no existing message changed.
   it is never left over: the leftovers removed such a body, a body handed
   over to us, and the pair's check spawned it again, riderec2 2026-12-23): its copy goes from the
   others' screens, and the one body here moves as the owner says (driven
-  off or rammed there). A bodiless parked proxy within 2.5 m of a car of its
+  off or rammed there). Not one of our traffic's passing there: its own driver
+  kept the seat, and the pair's rider stood by it (pair-riders-seated,
+  2026-12-24). A bodiless parked proxy within 2.5 m of a car of its
   record of ours nobody is shown takes it as its body
   (`traffic::AdoptsOwn`, `street: vehicle N … takes our unshared copy`):
   before, OwnNear put the proxy off for good and the owner's car stood still
@@ -430,11 +432,15 @@ world with it`). A guest's driver who walked to its own crowd car held
   seated in six games, rideseat 2026-12-24). It is told to sit as it is
   mounted and again once its rig has loaded (`npcs::kRigLoad`), then seen
   0.3 s later (`ShowSitting`); its car looks driverless meanwhile. Seen at
-  once all the same: one in a fight, beaten, in a scene here or in a
+  once all the same: one in a fight, in a scene here (not a crowd
+  driver's own voice set's, a scene to the engine while it says a line) or in a
   conversation we listen in on; dead, knocked out, on foot or handed to us,
-  as before. Not seated after 20 s (`SeatLate`; its car not here, no seat
-  free): seen standing where its owner's sits, the fallback `workspot not
-entered`, and still seated when it can be. `npc riders` counts them;
+  as before. Not seated 20 s after its car's body came (`SeatLate`: no seat
+  free), or no body of its street car here for 60 s (`CarLate`; their bodies
+  come two a second, and nobody sees one that has none): the fallback `workspot not
+entered`, and still seated when it can be; a street car's rider out of sight
+  until then (never a person standing in the road), a player's passenger seen
+  standing where its owner's sits. `npc riders` counts them;
   pair-riders-seated.
   With the guard off (degraded `slide guard`) or `npc seats hold`, a seated proxy
   waits out of sight and the car has nobody at the wheel (`npc-compare`:
@@ -524,7 +530,9 @@ signals A -> B`. Off (degraded `vehicle lamps`): the lamps stay dark and
   (`--region-lamps`). `NPCBlinkers`, a mod of the player's, still runs
   indicators on each game's own traffic.
 - **Proxy bodies** come eight a quarter second, two a tick, at most (`MaySpawn`;
-  four a quarter second before 2026-11-23: an area of 96 took 6 s, now 3; about
+  four a quarter second before 2026-11-23: an area of 96 took 6 s, now 3
+  as reckoned; one put off is asked for again by the check, once a second, so
+  two a second: 35 cars took 17 s, 2026-12-24; about
   seventy asked for in one tick, our V arriving in an area another game
   shared 96 vehicles of, took the game down twice, `+0x22CA324`), never within
   5 m of a vehicle of ours still standing or 2.5 m of another proxy's body

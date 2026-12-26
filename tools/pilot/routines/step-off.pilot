@@ -1,0 +1,5 @@
+# A step to the right, then one forward, about 3.5 m each: V walks from where
+# it stands (pair-same-spot-walk: out of the other V it stands in).
+limit 30
+needs veh == 0
+calibrate move

@@ -2038,7 +2038,10 @@ held no weapon, melee 0`, every report). [2.51-offline]
   `player.vehicleQuickHacks.maxRange` (100 m) for the rest. [2.51-offline]
 - **Time.** `TimeDilationFocusModeDecisions.ShouldActivate` refuses only the
   vehicle state 4 (getting in or out): a passenger's scanner slows the world
-  to 0.03 and V to 0.1 as on foot. [2.51-offline]
+  to 0.03 and V to 0.1 as on foot. [2.51-offline] On foot or seated, only
+  while `IsAnyEnemyOrSensorVisible` or `IsAnyActiveVehicleVisible`: at a
+  parked car the panel opens at full speed. [2.51-tested] (`pair-seat-hacks`
+  22:12, 2026-12-24)
 - **In game** (2026-12-24 00:39, a passenger in a partner's standing car
   copy, `tools/pilot` holding Tab and pressing F): the scanner opened, and
   three programs of the panel uploaded one after the other to an NPC 11.5 m

@@ -172,11 +172,14 @@ public class TandemNpcProxy {
   public let seatLostAt: Float;
   public let seatTries: Int32;
   // Said to sit and not seated yet, or not sitting yet in its seat: out of
-  // sight (WaitUnseen), since when; seen all the same once it waited too long
-  // (SeatLate), until its seat is said again; when its body was last told to
+  // sight (WaitUnseen), since when; whether it waited too long (SeatLate: said,
+  // a player's passenger seen all the same), until its seat is said again; when its body was last told to
   // sit, its rig loaded (0: not yet).
   public let seatWaits: Bool;
   public let seatWaitAt: Float;
+  // (...since when its street car has no body here: seatWaitAt starts once
+  // it has one)
+  public let seatNoCarAt: Float;
   public let seatLate: Bool;
   public let seatSatAt: Float;
   // Out of a seat: our controller goes back on at this time.
@@ -786,6 +789,7 @@ public class TandemNpcs {
         let right = transactions.GetItemInSlot(body, t"AttachmentSlots.WeaponRight");
         let left = transactions.GetItemInSlot(body, t"AttachmentSlots.WeaponLeft");
         if IsDefined(right) || IsDefined(left) || EntityID.IsDefined(TandemPlaced.IdOf(body)) {
+          TandemProxies.OutOfFight(body);
           TandemVisibility.Absent(this.m_game, body, true);
           this.m_faded += 1;
           ArrayPush(this.m_fadedIds, proxy.id);
@@ -1562,10 +1566,17 @@ public class TandemNpcs {
     if held.IsDead() || ArrayContains(this.m_lentIds, id) || TandemVisibility.PlaysNow(held) || !NPCPuppet.IsInCombat(held) {
       return;
     }
+    // Its time ran for a scene, as it should: stopped again, no fallback. In
+    // combat with its time stopped, or once more, it is.
+    if TandemVisibility.BackToRest(held as NPCPuppet) {
+      return;
+    }
+    let doing = TandemVisibility.Doing(held);
     TandemProxies.Pacify(held);
+    TandemProxies.OutOfFight(held);
     if !ArrayContains(this.m_heldActs, id) {
       ArrayPush(this.m_heldActs, id);
-      TandemDegraded.Fallback("held back acts", s"our own \(TandemNames.Of(held.GetRecordID())) (\(EntityID.ToDebugString(id))) is in combat though held back: put at rest again");
+      TandemDegraded.Fallback("held back acts", s"our own \(TandemNames.Of(held.GetRecordID())) (\(EntityID.ToDebugString(id))) is in combat though held back (\(doing)): put at rest again");
     }
   }
 
@@ -1579,6 +1590,7 @@ public class TandemNpcs {
       this.m_popOut += 1;
     }
     TandemProxies.Pacify(npc);
+    TandemProxies.OutOfFight(npc);
     // Nor does it react to anything: its reactions off, as vanilla turns a
     // dead NPC's (ReactionManagerComponent.OnHighLevelStateDataEvent). With
     // its brain off it still took a lure's stimulus and could take its
@@ -1913,6 +1925,7 @@ public class TandemNpcs {
     ArrayErase(this.m_lentProxies, i);
     if IsDefined(body) {
       TandemProxies.Pacify(body);
+      TandemProxies.OutOfFight(body);
       let reactions = body.GetStimReactionComponent();
       if IsDefined(reactions) {
         reactions.Toggle(false);
@@ -3126,6 +3139,7 @@ public class TandemNpcs {
   private func KnockedOut(npc: ref<NPCPuppet>, known: ref<TandemNpcKnown>, player: ref<PlayerPuppet>) -> Void {
     if !known.down && ScriptedPuppet.IsUnconscious(npc) {
       known.down = true;
+      this.m_ledger.NoteFell(npc);
       let by = this.KillerOf(npc, known, player);
       TandemNative.SendNpcGone(known.npc, 3, by, 0);
       TandemNative.Log(s"npcs: \(known.npc) knocked out (by player \(by))");
@@ -3183,6 +3197,7 @@ public class TandemNpcs {
   // One we ran died: said once, its body watched, the assist paid, its loot.
   private func Died(known: ref<TandemNpcKnown>, body: ref<ScriptedPuppet>, player: ref<PlayerPuppet>) -> Void {
     known.dead = true;
+    this.m_ledger.NoteFell(body);
     let killer = this.KillerOf(body, known, player);
     // No pool where ours spreads none (a takedown's, ours or a guest's:
     // TandemTakedowns.Apply; a quest's): its copies follow (kGoneNoPool).
@@ -3970,14 +3985,7 @@ public class TandemNpcs {
     } else if event.kind == 4 {
       this.FollowHealth(event, now);
     } else if event.kind == 6 {
-      let seated = this.FindProxy(event.npc);
-      if IsDefined(seated) {
-        seated.seatOwner = event.player;
-        seated.seatSlot = event.appearance;
-        seated.seatChanged = true;
-        seated.seatRetryAt = 0.0;
-        seated.seatLate = false;
-      }
+      this.SeatSaid(this.FindProxy(event.npc), event, now);
       // One waiting for its car: in another seat now; out of it (got out,
       // or the car dropped: player 0), on foot, spawned by the check once
       // within our range, no fallback (PutOff).
@@ -3993,6 +4001,23 @@ public class TandemNpcs {
       this.FollowSpawn(event, now);
     } else if event.kind == 2 {
       this.FollowGone(event);
+    }
+  }
+
+  // A seat its owner says, or out of one: for FollowSeat. A late one's wait
+  // starts anew.
+  private func SeatSaid(proxy: ref<TandemNpcProxy>, event: TandemNpcEvent, now: Float) -> Void {
+    if !IsDefined(proxy) {
+      return;
+    }
+    proxy.seatOwner = event.player;
+    proxy.seatSlot = event.appearance;
+    proxy.seatChanged = true;
+    proxy.seatRetryAt = 0.0;
+    if proxy.seatLate {
+      proxy.seatLate = false;
+      proxy.seatWaitAt = now;
+      proxy.seatNoCarAt = now;
     }
   }
 
@@ -4468,6 +4493,7 @@ public class TandemNpcs {
       }
       // (Held on purpose: its wait for its turn starts once it is not.)
       proxy.seatWaitAt = now;
+      proxy.seatNoCarAt = now;
       proxy.seatRetryAt = now + 0.5;
       return true;
     }
@@ -4480,37 +4506,76 @@ public class TandemNpcs {
     return 20.0;
   }
 
+  // The same with no body of its car here: nobody sees one without a driver.
+  // The bodies of an area's cars come two a second (traffic.md, Proxy
+  // bodies; 96 at most: 48 s): a car later than that never comes.
+  public static func CarLate() -> Float {
+    return 60.0;
+  }
+
+  // Whether it waited too long for its seat: counted from when its car's body
+  // is here, or, with none, for that (said late 0.8 s after its car came,
+  // pair-crowd-crossings 2026-12-24).
+  private func SeatOverdue(proxy: ref<TandemNpcProxy>, street: Bool, now: Float) -> Bool {
+    if street && !IsDefined(TandemTraffic.Body(this.m_game, this.SeatBody(proxy.seatOwner))) {
+      proxy.seatWaitAt = now;
+      return now - proxy.seatNoCarAt >= TandemNpcs.CarLate();
+    }
+    proxy.seatNoCarAt = now;
+    return now - proxy.seatWaitAt >= TandemNpcs.SeatLate();
+  }
+
   // Its seat is said and not taken yet: out of sight meanwhile, where it is.
   // Its body stood through its car's roof (our controller on it) or in the
   // road behind it (not yet) until its turn (rideseat, 2026-12-24). Hidden
-  // again if another rule showed it. Not one that must be seen, nor for
-  // more than SeatLate: then where its owner says, standing, still to be
-  // seated.
+  // again if another rule showed it. Not one that must be seen. After
+  // SeatLate, said: a player's passenger is seen where its owner says,
+  // standing, still to be seated; a street car's rider stays out of sight (a
+  // person standing in the road, or gliding along it as its owner's car
+  // drives, is worse than one nobody sees missing).
   private func WaitUnseen(proxy: ref<TandemNpcProxy>, npc: ref<GameObject>, now: Float) -> Void {
-    if proxy.seatLate || this.MustBeSeen(proxy) {
+    let street = TandemStreet.IsStreetSeat(proxy.seatOwner);
+    if proxy.seatLate && !street || this.MustBeSeen(proxy) {
       this.ShowOnFoot(proxy, npc);
       return;
     }
     if !proxy.seatWaits {
       proxy.seatWaits = true;
       proxy.seatWaitAt = now;
+      proxy.seatNoCarAt = now;
       TandemNative.HoldPuppet(TandemNative.NpcPuppetId(proxy.npc), true);
-    } else if now - proxy.seatWaitAt >= TandemNpcs.SeatLate() {
+    }
+    let overdue = this.SeatOverdue(proxy, street, now);
+    if overdue && !proxy.seatLate {
       proxy.seatLate = true;
-      this.ShowOnFoot(proxy, npc);
-      TandemDegraded.Fallback("workspot not entered", s"proxy \(proxy.npc) was not seated in \(NameToString(proxy.seatSlot)) of player \(proxy.seatOwner)'s vehicle in \(FloatToStringPrec(now - proxy.seatWaitAt, 0)) s: seen standing where its owner's sits");
-      return;
+      let late = proxy.seatWaitAt < now ? FloatToStringPrec(now - proxy.seatWaitAt, 0) + " s" : FloatToStringPrec(now - proxy.seatNoCarAt, 0) + " s, no body of it here";
+      TandemDegraded.Fallback("workspot not entered", s"proxy \(proxy.npc) was not seated in \(NameToString(proxy.seatSlot)) of player \(proxy.seatOwner)'s vehicle in \(late): \(street ? "out of sight until it is" : "seen standing where its owner's sits")");
+      if !street {
+        this.ShowOnFoot(proxy, npc);
+        return;
+      }
     }
     if !TandemVisibility.IsAway(npc) {
       TandemVisibility.Absent(this.m_game, npc, true, false, true);
     }
   }
 
-  // One in a fight (it may shoot from its car), beaten, knocked out, or acting in a scene
+  // One in a fight (it may shoot from its car), knocked out, or acting in a scene
   // here or in a conversation we listen in on is seen, seated or not.
   private func MustBeSeen(proxy: ref<TandemNpcProxy>) -> Bool {
+    return proxy.down || this.m_anims.Fights(proxy.npc) || this.OwnerTalks(proxy.npc) || this.InAScene(proxy);
+  }
+
+  // Not a crowd driver of the street: the scene that holds one is its own
+  // voice set's, for as long as it says a line (a bumped driver stood in the
+  // road for its 1.5 s of swearing, pair-riders-seated 2026-12-24).
+  private func InAScene(proxy: ref<TandemNpcProxy>) -> Bool {
     let scenes = GameInstance.GetSceneSystem(this.m_game).GetScriptInterface();
-    return proxy.down || proxy.defeated || this.m_anims.Fights(proxy.npc) || this.OwnerTalks(proxy.npc) || (IsDefined(scenes) && scenes.IsEntityInScene(proxy.id));
+    if !IsDefined(scenes) || !scenes.IsEntityInScene(proxy.id) {
+      return false;
+    }
+    let record = TweakDBInterface.GetCharacterRecord(proxy.record);
+    return !TandemStreet.IsStreetSeat(proxy.seatOwner) || !IsDefined(record) || !record.IsCrowd();
   }
 
   private func ShowOnFoot(proxy: ref<TandemNpcProxy>, npc: ref<GameObject>) -> Void {
@@ -4602,8 +4667,8 @@ public class TandemNpcs {
 
   // Its turn for a seat, the least first: metres from our V, those in its
   // view before the others; before all, a player's own passenger, one that
-  // fights or acts, and one that has waited half of SeatLate (one shown
-  // late too).
+  // fights or acts, and one that has waited half of SeatLate (or
+  // all of it).
   private func SeatTurn(proxy: ref<TandemNpcProxy>, car: ref<VehicleObject>, street: Bool, now: Float) -> Float {
     let own = GetPlayer(this.m_game);
     let metres = IsDefined(own) ? Vector4.Distance(car.GetWorldPosition(), own.GetWorldPosition()) : 0.0;
@@ -5089,6 +5154,13 @@ public class TandemNpcs {
     }
   }
 
+  // One of ours handed over falls: our own world's body of it (Ledger.reds).
+  private func NoteFell(proxy: ref<TandemNpcProxy>, body: ref<ScriptedPuppet>) -> Void {
+    if proxy.native && IsDefined(body) {
+      this.m_ledger.NoteFell(body);
+    }
+  }
+
   // The host's NPC was knocked out (a non-lethal hit): the proxy goes down
   // unconscious, its body there to be hit (a lethal hit then kills it on
   // the host, NpcGone 1). Whoever knocked it out is paid the skill XP
@@ -5102,6 +5174,7 @@ public class TandemNpcs {
     this.m_ledger.Witness(TandemRegions.PlacedOf(npc));
     TandemNative.UnregisterPuppet(TandemNative.NpcPuppetId(npc));
     let body = this.ProxyBody(proxy.id) as ScriptedPuppet;
+    this.NoteFell(proxy, body);
     if IsDefined(body) {
       this.ShowSeatless(proxy, body);
       StatusEffectHelper.ApplyStatusEffect(body, t"BaseStatusEffect.Unconscious");
@@ -5237,6 +5310,7 @@ public class TandemNpcs {
     this.m_anims.Drop(npc);
     TandemNative.UnregisterPuppet(TandemNative.NpcPuppetId(npc));
     let body = this.ProxyBody(proxy.id) as ScriptedPuppet;
+    this.NoteFell(proxy, body);
     this.ShowSeatless(proxy, body);
     // Our kill: the game credits our V (on-kill perks, its own feedback) and
     // pays the skill XP our hits on it queued (Combat.reds): RewardKiller

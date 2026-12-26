@@ -266,7 +266,24 @@ moving 1 m in 10 s): passed in game four times since the blocker was
 switched (2026-12-05 23:13, 2026-12-06 09:02, 11:04, 14:30, 2.50; logs
 `its collider off (… AI collider Collider6044)`, the copy 0.00 m from its
 target for 15 s); its two failures in between (04:08, 06:51) were an
-undeclared `prop put back` fallback on the partner, the Vs still.
+undeclared `prop put back` fallback on the partner, the Vs still. Walking off:
+`pair-same-spot-walk`; seen in `pair-input-check` on the test field
+(2026-12-24 21:57, 21:59, 2.51): a V walked 3.6 m into and past a partner
+3 m to its right, then 3.6 m on.
+
+## What a puppet's hands hold
+
+Its player's `Held` alone (`System.reds` `Rearm`). V's cutscene template,
+the puppets', is the game's stand-in for our own V: its impostor component
+puts every item our V takes in the body's slots too (research appearance.md
+§13.503), so each partner showed our gun or blades, on every game, until its
+own `Held` changed, and wore our V's holstered arms beside its own (or in
+their place: the same appearances, gone with ours). As the body is built,
+every slot of our V's is left out of it (`TandemBodies.CopyNothing`): a
+puppet is its player's look and `Held`, nothing of ours. `pair-arms` asks
+both games that the V with nothing drawn shows its own arms alone. After a
+man's monowire is put away its nails may be missing until its body is built
+again (the item's hands share them).
 
 ## Arm cyberware
 
@@ -307,7 +324,14 @@ the item's. Glamdoc's arm colours are one pair per game, the renderer's: a
 partner's styled arms are drawn in our V's colours. Scenario `pair-arms`: a
 close-up of each arm, drawn and put away, before any fight; a line missing
 is judged once every arm has its pictures. The launcher is drawn only while
-its button is held (`launcher.pilot`). What shows is counted, not what we
+its button is held (`launcher.pilot`). Its clips move V's left arm alone and
+leave the right one in the rig's reference pose, straight out to the side:
+with a launcher out and the right hand empty (`PoseLauncher`), the sender
+hangs that arm (`pose::RestRightArm`, as far as it is in that pose, 0.3 s
+after too). Its own graph keeps the launcher open in the forearm with
+nothing told (research appearance.md §13.502); a long sleeve covers it, as
+in photo mode: not yet seen on bare arms. `test query hands` says where the
+puppet's hands are. What shows is counted, not what we
 switched: drawn, the item's hands and none of its own, the blades moved out
 of the forearms; put away, its own alone.
 

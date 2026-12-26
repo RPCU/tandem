@@ -71,6 +71,11 @@ public class TandemBodies {
   // handed over at once).
   private let m_capsule: ref<IComponent>;
 
+  // Our V's own slots, read at the start: no puppet copies any of them
+  // (CopyNothing). Set once, before the callbacks: the graft reads it on job
+  // threads.
+  private let m_ourSlots: array<TweakDBID>;
+
   public static func FemaleRecord() -> String {
     return "Character.TandemPuppetWa";
   }
@@ -84,6 +89,7 @@ public class TandemBodies {
     this.m_active = true;
     this.m_interactive = NotEquals(TandemNative.Setting("native_prompts"), "off");
     this.m_capsule = TandemBodies.CopyCapsule(GetPlayer(game));
+    this.m_ourSlots = TandemBodies.OurSlots();
     this.m_startedAt = this.Now();
     this.m_female = new TandemDonor();
     this.m_female.record = "Character.TandemDonorWa";
@@ -213,12 +219,14 @@ public class TandemBodies {
     } else if Equals(id, TDBID.Create(this.m_male.record)) {
       this.Capture(this.m_male, components);
     } else if Equals(id, TDBID.Create(TandemBodies.FemaleRecord())) {
+      TandemBodies.CopyNothing("female", components, this.m_ourSlots);
       this.Graft("female", this.m_female, components);
       this.MakeVisible("female", this.m_female, builder);
       this.MakeInteractive("female", this.m_female, builder, components);
       this.MakeObstacle("female", builder);
       this.GiveCapsule("female", builder);
     } else if Equals(id, TDBID.Create(TandemBodies.MaleRecord())) {
+      TandemBodies.CopyNothing("male", components, this.m_ourSlots);
       this.Graft("male", this.m_male, components);
       this.MakeVisible("male", this.m_male, builder);
       this.MakeInteractive("male", this.m_male, builder, components);
@@ -227,6 +235,50 @@ public class TandemBodies {
     } else if Equals(id, TDBID.Create(TandemBodies.JohnnyRecord())) {
       TandemBodies.ShowPhantom(components);
     }
+  }
+
+  // V's cutscene template stands in for our own V in the game's scenes: its
+  // gameImpostorComponent listens to our V's slots and puts each item there
+  // in the body's own (research appearance.md §13.503). A partner's puppet
+  // showed whatever our V drew, on every game (pair-arms, 2026-12-24 17:33);
+  // with our hands alone left out, our V's holstered arms still came and
+  // went on it (RightArm), and as they went they took the puppet's own, the
+  // same appearances: empty sleeves (19:36). A puppet is its player's alone,
+  // its look and its Held: every slot of our V's is left out, while the
+  // engine builds the body.
+  public static func CopyNothing(body: String, components: array<ref<IComponent>>, ours: array<TweakDBID>) -> Void {
+    for component in components {
+      let impostor = component as gameImpostorComponent;
+      if IsDefined(impostor) {
+        let omitted = impostor.slotIDsToOmit;
+        for slot in ours {
+          if !ArrayContains(omitted, slot) {
+            ArrayPush(omitted, slot);
+          }
+        }
+        impostor.slotIDsToOmit = omitted;
+        TandemNative.Log(s"body: the \(body) body copies nothing of our V (\(ArraySize(omitted)) slots left out)");
+        return;
+      }
+    }
+    TandemNative.Log(s"body: the \(body) body copies nothing of our V (no impostor component)");
+  }
+
+  // The slots of our V's record, all it can hold or wear by (a mod's too).
+  public static func OurSlots() -> array<TweakDBID> {
+    let slots: array<TweakDBID>;
+    let own: array<wref<AttachmentSlot_Record>>;
+    let record = TweakDBInterface.GetCharacterRecord(t"Character.Player_Puppet_Base");
+    if IsDefined(record) {
+      record.AttachmentSlots(own);
+    }
+    for slot in own {
+      ArrayPush(slots, slot.GetID());
+    }
+    if ArraySize(slots) == 0 {
+      TandemDegraded.Fallback("body incomplete", "our V's record says no slot: a partner's body copies what our V holds and wears");
+    }
+    return slots;
   }
 
   // A player as Johnny (Character.TandemJohnny, tweaks/tandem/puppet.tweak).
