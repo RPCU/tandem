@@ -206,6 +206,7 @@ public abstract class TandemArms {
       return;
     }
     let drawn = TandemArms.Drawn(body);
+    TandemArms.Other(puppet, body as ScriptedPuppet, drawn);
     TandemArms.See(system, puppet, body, drawn);
     let step = TandemPuppetRules.ArmsStep(puppet.armsSeen >= 2, puppet.armsHidden, puppet.armsCheckAt, system.Now());
     if step == 0 {
@@ -216,6 +217,48 @@ public abstract class TandemArms {
     TandemArms.Say(puppet, drawn, hide, parts);
     puppet.armsHidden = hide;
     puppet.armsCheckAt = system.Now() + (hide ? 1.0 : 0.25);
+  }
+
+  // A body of the other sex than our V's: the engine puts the drawn arms on a
+  // body from our own V's customization, and does nothing for the other sex
+  // (research appearance.md §13.517; a woman's monowire and launcher on a
+  // man's game, 2026-12-25). Theirs are asked for as they are drawn, and
+  // taken off as they are put away.
+  private static func Other(puppet: ref<TandemPuppet>, body: ref<ScriptedPuppet>, drawn: TweakDBID) -> Void {
+    let wanted = TandemArms.Number(drawn);
+    let player = GetPlayer(body.GetGame());
+    if wanted == puppet.armsPut || !puppet.bodyOn || !IsDefined(player) || Equals(body.GetResolvedGenderName(), player.GetResolvedGenderName()) {
+      return;
+    }
+    let keys = TandemNative.DrawArms(body, puppet.player, wanted, Equals(body.GetResolvedGenderName(), n"Male"));
+    if keys == -2 {
+      return;
+    }
+    puppet.armsPut = wanted;
+    TandemNative.Log(s"arms: player \(puppet.player)'s \(TDBID.IsValid(drawn) ? TandemNames.Of(drawn) : "drawn arms") \(wanted == 0 ? "off its body" : "on its body") (the other sex than our V's): \(keys) keys");
+  }
+
+  // Which of the game's four arm cyberware (core's puppets::DrawnArms).
+  public static func Number(drawn: TweakDBID) -> Int32 {
+    if !TDBID.IsValid(drawn) {
+      return 0;
+    }
+    let item = TweakDBInterface.GetItemRecord(drawn);
+    if !IsDefined(item) || !IsDefined(item.ItemType()) {
+      return 0;
+    }
+    switch item.ItemType().Type() {
+      case gamedataItemType.Cyb_MantisBlades:
+        return 1;
+      case gamedataItemType.Cyb_StrongArms:
+        return 2;
+      case gamedataItemType.Cyb_NanoWires:
+        return 3;
+      case gamedataItemType.Cyb_Launcher:
+        return 4;
+      default:
+        return 0;
+    }
   }
 
   private static func Say(puppet: ref<TandemPuppet>, drawn: TweakDBID, hide: Bool, parts: String) -> Void {

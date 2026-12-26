@@ -379,6 +379,41 @@ tandem puppet]
   and leave out all the slots of `Character.Player_Puppet_Base` (23): the
   woman's no-impostor template differs elsewhere. On a puppet: [unverified]
 
+### 13.517 Drawn arm cyberware on a body: our own V's sex alone (2026-12-26, both exes and the archives read; not run)
+
+- **The weapon items have no mesh.** `ep1\characters\cyberware\player\a0_00{2,3,5,6}__*_ep1.ent`
+  hold an animated skeleton, lights and effects; the records of the four
+  (`Items.MantisBlades`, `StrongArms`, `NanoWires`, `ProjectileLauncher`)
+  have no `appearanceName` and no `appearanceSuffixes`: nothing asks for a
+  `_TPP` or a `&Female` look. [2.51-offline]
+- **The meshes come from the body's
+  `gameuiCharacterCustomizationArmCyberwareController`** (vtable
+  `0x14317da10` on 2.50; the same component with the same properties in both
+  puppets' templates). For an item drawn it takes a group of the
+  customization (`unholstered_mantis`, `_strong`, `_nanowire`, `_launcher`)
+  and gives the keys of that group to the appearance changer (386815609, as
+  tandem's looks), the group before it as the old keys, in one call.
+  [2.50 code read]
+- **Whose customization**: as it starts (4190576795, `0x1431FB4F0` on 2.51) it
+  compares the body's own gender (its record's `genders`) with Male and asks
+  the customization system for the state of that sex (vtable +0x1F0,
+  2330602565, `0x1430D56D0`): our own V's state when it is of that sex,
+  else null, and then the controller does nothing at all. So all four fail
+  on a woman's puppet on a man's game and on a man's on a woman's.
+  [2.51-offline] Seen for a woman's monowire and launcher (three scenarios,
+  2026-12-25); her mantis blades and gorilla arms had been held under the 5 s
+  after which it is said. [2.51-tested]
+- For a body of our V's sex the arms are in **our V's skin, nails and
+  style**, not its player's. [2.51-offline]
+- **The keys** (both creators, options with no brand): `arms\mantisblade`,
+  `arms\strong_arms` and `arms\launcher` have `a0_000_unholstered_*__base.app`
+  and `__cyberware_01.app`, the monowire
+  `arms\monowire_whip\a0_000_unholstered_monowire_whip.app` alone, each with
+  `female__SKIN` and `male__SKIN` for the creator's twelve skins, named as
+  the torso's `t0_000_p{w,m}a_base__SKIN`. The drawn blades' and launcher's
+  nails apps name their appearances as `a0_000_base__nails.app` does.
+  Core's `puppets::DrawnArmsKeys`. [2.51-offline]
+
 ### 13.516 The meshes of a V's head, by component name and class (2026-12-24, every option of both creators read offline, up to four appearances of each `.app`; two puppets' logs)
 
 - **Where**: the puppets' templates (`player_{ma,wa}_tpp_cutscene.ent`) have

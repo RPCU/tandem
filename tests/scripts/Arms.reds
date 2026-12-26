@@ -62,7 +62,57 @@ private static func Shows(component: ref<IComponent>) -> Bool {
   return true;
 }
 
+// What the plugin is asked to put on a body (VmStubsArmsDrawn answers
+// "drawAnswer").
+public abstract class VmStubsArmsDrawn {
+  public static func TandemNative_DrawArms(entity: ref<Entity>, player: Uint32, arms: Int32, male: Bool) -> Int32 {
+    TandemVmSetStr("drawn", TandemVmGetStr("drawn") + s"\(arms)\(male ? "m" : "f") ");
+    return TandemVmGetInt("drawAnswer");
+  }
+}
+
+@addMethod(TandemArms)
+public static func VmTestOther(puppet: ref<TandemPuppet>, body: ref<ScriptedPuppet>, drawn: TweakDBID) -> Void {
+  TandemArms.Other(puppet, body, drawn);
+}
+
+@replaceMethod(TandemArms)
+public static func Number(drawn: TweakDBID) -> Int32 {
+  return drawn == t"Items.MantisBlades" ? 1 : drawn == t"Items.ProjectileLauncher" ? 4 : 0;
+}
+
 public class TandemVmTestArms {
+  // The engine puts drawn arms on a body of our own V's sex alone: a woman's
+  // on a man's game are asked for by us, once, and taken off again
+  // (arms-host, combat-throw-launcher, 2026-12-25).
+  public static func TestAWomansDrawnArmsAreAskedFor() -> Void {
+    VmScene.Reset();
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let her = VmScene.Npc(5001ul, t"Character.TandemPuppetWa", new Vector4(0.0, 5.0, 0.0, 1.0));
+    her.vmWoman = true;
+    let puppet = new TandemPuppet();
+    puppet.player = 2u;
+    TandemVmSetStr("drawn", "");
+    TandemVmSetInt("drawAnswer", 3);
+    TandemArms.VmTestOther(puppet, her, t"Items.MantisBlades");
+    TandemVmEqualStr(TandemVmGetStr("drawn"), "", "no look on yet: not asked");
+    puppet.bodyOn = true;
+    TandemArms.VmTestOther(puppet, her, t"Items.MantisBlades");
+    TandemArms.VmTestOther(puppet, her, t"Items.MantisBlades");
+    TandemVmEqualStr(TandemVmGetStr("drawn"), "1f ", "hers, asked once");
+    TandemVmSetInt("drawAnswer", -2);
+    TandemArms.VmTestOther(puppet, her, TDBID.None());
+    TandemVmSetInt("drawAnswer", 0);
+    TandemArms.VmTestOther(puppet, her, TDBID.None());
+    TandemArms.VmTestOther(puppet, her, TDBID.None());
+    TandemVmEqualStr(TandemVmGetStr("drawn"), "1f 0f 0f ", "busy: asked again, then off");
+    let him = VmScene.Npc(5002ul, t"Character.TandemPuppetMa", new Vector4(0.0, 6.0, 0.0, 1.0));
+    let same = new TandemPuppet();
+    same.bodyOn = true;
+    TandemArms.VmTestOther(same, him, t"Items.ProjectileLauncher");
+    TandemVmEqualStr(TandemVmGetStr("drawn"), "1f 0f 0f ", "our own V's sex: the engine's work");
+  }
+
   // The meshes the engine puts on a partner's body for the cyberware in its
   // hand are not its own: switched off with them, its sleeves were empty
   // (pair-arms' log, 2026-12-24: these are its names).

@@ -8,6 +8,8 @@
 #include <array>
 #include <doctest/doctest.h>
 #include <random>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -253,6 +255,56 @@ TEST_CASE("puppets: its own arms hidden while an arm cyberware is drawn, shown a
   CHECK(puppets::ArmsStep(true, true, 5.0f, 5.0f) == Arms::Hide); // looked at again
   CHECK(puppets::ArmsStep(false, true, 9.0f, 5.0f) == Arms::Show);
   CHECK(puppets::ArmsStep(false, false, 0.0f, 5.0f) == Arms::Keep);
+}
+
+namespace {
+std::uint64_t Fnv(std::string_view text) {
+  std::uint64_t hash = 0xCBF29CE484222325;
+  for (const unsigned char c : text)
+    hash = (hash ^ c) * 0x100000001B3;
+  return hash;
+}
+proto::AppearanceKey Key(const std::string &app, std::string_view appearance) {
+  return {Fnv("base\\characters\\common\\player_base_bodies\\appearances\\" + app),
+          Fnv(appearance)};
+}
+} // namespace
+
+// The engine's arms controller has no arms for a body of the other sex than
+// our V's (arms-host, combat-throw-launcher, fpp-pose-wheelchair, 2026-12-25).
+TEST_CASE("puppets: the drawn arms of a partner in its own sex, skin and nails") {
+  using puppets::DrawnArms;
+  const std::vector<proto::AppearanceKey> woman = {
+      Key("arms\\mantisblade\\tpp\\a0_000_holstered_mantisblade__base_tpp.app",
+          "female__05_bl_espresso"),
+      Key("t0_000_base__full.app", "t0_000_pwa_base__05_bl_espresso"),
+      Key("a0_000_base__nails.app", "a0_000_pwa_base__nails_02_fire__multilayer")};
+  CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::Mantis) ==
+        std::vector{Key("arms\\mantisblade\\a0_000_unholstered_mantisblade__base.app",
+                        "female__05_bl_espresso"),
+                    Key("arms\\mantisblade\\a0_000_unholstered_mantisblade__cyberware_01.app",
+                        "female__05_bl_espresso"),
+                    Key("arms\\mantisblade\\a0_000_unholstered_mantisblade__nails.app",
+                        "a0_000_pwa_base__nails_02_fire__multilayer")});
+  CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::Strong).size() == 2);
+  CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::Nanowire) ==
+        std::vector{Key("arms\\monowire_whip\\a0_000_unholstered_monowire_whip.app",
+                        "female__05_bl_espresso")});
+  CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::Launcher).size() == 3);
+  // A man on a woman's game, his skin read from his arms.
+  const std::vector<proto::AppearanceKey> man = {
+      Key("a0_000_base__full.app", "a0_000_pma_base__01_ca_pale_00_warm_ivory")};
+  CHECK(puppets::DrawnArmsKeys(man, true, DrawnArms::Launcher) ==
+        std::vector{Key("arms\\launcher\\a0_000_unholstered_launcher__base.app",
+                        "male__01_ca_pale_00_warm_ivory"),
+                    Key("arms\\launcher\\a0_000_unholstered_launcher__cyberware_01.app",
+                        "male__01_ca_pale_00_warm_ivory")});
+  // None drawn, a mod's skin, no look: nothing.
+  CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::None).empty());
+  CHECK(puppets::DrawnArmsKeys({Key("t0_000_base__full.app", "t0_000_pwa_base__mod")}, false,
+                               DrawnArms::Mantis)
+            .empty());
+  CHECK(puppets::DrawnArmsKeys({}, false, DrawnArms::Mantis).empty());
 }
 
 namespace {

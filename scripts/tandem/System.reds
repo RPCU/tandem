@@ -52,6 +52,8 @@ public class TandemPuppet {
   public let armsDrawnAt: Float;
   public let armsSeen: Int32;
   public let armsMissing: Bool;
+  // The drawn arms we put on its body ourselves (TandemArms.Other; 0 none).
+  public let armsPut: Int32;
   // TandemArms.Reach as its hands were first seen.
   public let armsReach: Float;
   // Its mantis blades' bones are held out (TandemArms.Blades).
