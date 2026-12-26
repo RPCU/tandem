@@ -132,7 +132,8 @@ cmd optics look NAME`. `optics::MayLook`: in a session, the partner a
 - **Held as the takeover holds V** (`TakeOverControlSystem`, §13.414):
   `NoMovement` and `NoCameraControl` on our V, its third-person body drawn
   (`ActivateTPPRepresentationEvent`), the audio listener on the camera
-  (`SetBDCameraListenerOverride`). A camera body of ours
+  (`SetBDCameraListenerOverride`). No save meanwhile, a host's neither
+  (`TandemSystem.HoldsOurV`): loaded, it would hold V for good. A camera body of ours
   (`simple_free_camera.ent`, as the watch camera's) sits 0.3 m ahead of the
   partner's eyes (`optics::kEyeAhead`: its puppet's head and hit shapes
   behind it), its puppet's head hidden (`TandemSpectate.HeadParts`, and

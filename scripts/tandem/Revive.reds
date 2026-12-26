@@ -1984,6 +1984,11 @@ public class TandemRevive {
     }
   }
 
+  // That restriction is on our V (no save meanwhile: TandemSystem.HoldsOurV).
+  public func KeepsOffCar() -> Bool {
+    return this.m_carRestricted;
+  }
+
   // Let the state machine stand V up (ResurrectEvents), as the others see.
   private func Release(player: ref<PlayerPuppet>) -> Void {
     this.m_release = true;

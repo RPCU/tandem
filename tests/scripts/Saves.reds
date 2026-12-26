@@ -136,6 +136,15 @@ public func VmTestSavingLocked() -> Bool {
   return this.IsSavingLocked();
 }
 
+// Our V held at a partner's optics; kept from the car a downed partner sits in.
+@addMethod(TandemSystem)
+public func VmTestHeld(optics: Bool, car: Bool) -> Void {
+  this.m_optics = new TandemOptics();
+  this.m_optics.m_held = optics;
+  this.m_revive = new TandemRevive();
+  this.m_revive.m_carRestricted = car;
+}
+
 // VehicleMoves.reds' move path (tandem.ini vehicle_move and the layout checks).
 public class TandemVmTestMovePath {
   public static func TestMovePath() -> Void {
@@ -173,6 +182,22 @@ public class TandemVmTestSaves {
     TandemVmAssert(system.VmTestSavingLocked(), "out of a session, our V left down");
     system.VmTestSession(false, 0u, false);
     TandemVmAssert(!system.VmTestSavingLocked(), "out of a session, nothing left");
+  }
+
+  // What we put on our own V for a moment has no end of its own and is kept
+  // in a save: loaded, V could never move again (the optics' hold), or never
+  // open a car (beside a partner down in one).
+  public static func TestNoSaveWithOurHoldOnV() -> Void {
+    VmScene.Reset();
+    let system = VmTandemSystem.Register();
+    TandemVmSetInt("host", 1);
+    system.VmTestSession(true, 1u, false);
+    system.VmTestHeld(true, false);
+    TandemVmAssert(system.VmTestSavingLocked(), "the host, held at a partner's optics");
+    system.VmTestHeld(false, true);
+    TandemVmAssert(system.VmTestSavingLocked(), "the host, beside a partner down in a car");
+    system.VmTestHeld(false, false);
+    TandemVmAssert(!system.VmTestSavingLocked(), "neither: the host saves");
   }
 
   // Why not, in the pause menu's words: our world not back, our V down, the
