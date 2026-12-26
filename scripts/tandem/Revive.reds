@@ -58,7 +58,11 @@ public class TandemRevive {
   private let m_game: GameInstance;
   private let m_system: wref<TandemSystem>;
   private let m_you: Uint32;
+  // Our tick's time, less what it stood still for (Follow): all of this class's
+  // times are on it. `m_tickAt`, the tick's own as last seen (0: none yet).
   private let m_now: Float;
+  private let m_tickAt: Float;
+  private let m_stood: Float;
 
   // ---- our V ----
   // 0 up, 1 down, 2 out (proto::Life), and what the others were told.
@@ -468,7 +472,7 @@ public class TandemRevive {
   // ---- every frame (TandemSystem.Tick) ----
 
   public func Tick(now: Float, you: Uint32) -> Void {
-    this.m_now = now;
+    this.Follow(now);
     this.m_you = you;
     let player = GetPlayer(this.m_game);
     if !IsDefined(player) {
@@ -522,6 +526,23 @@ public class TandemRevive {
     this.Kneel(player, this.m_holding != 0u);
     this.HoldPrompts();
     this.DownedPoses(others);
+  }
+
+  // A pause menu, ours or a partner's, holds the world and our tick with it,
+  // not the tick's clock: what a downed V waits for and the holds stand still
+  // too (0.5 s: a hitch at most). Under a menu our hold's key was let go
+  // unheard: over 2 s, the hold is given up.
+  private func Follow(now: Float) -> Void {
+    // steps: only half a second and more counts
+    let step = this.m_tickAt > 0.0 ? now - this.m_tickAt : 0.0;
+    this.m_tickAt = now;
+    if step > 0.5 {
+      this.m_stood += step;
+    }
+    this.m_now = now - this.m_stood;
+    if step > 2.0 && !this.m_testHold {
+      this.CancelHold("the game stood still");
+    }
   }
 
   private func HoldPrompts() -> Void {
