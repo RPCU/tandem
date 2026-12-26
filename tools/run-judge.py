@@ -48,7 +48,9 @@ FROZEN = 8.0  # a knock-down is some 5
 LOADING = 30.0  # the longest of 48 that ended: 13 s
 RIDER = 5.0
 RIDERS_LEAST, RIDERS_SHARE = 8, 0.25
-NEAR = 50.0
+# Near enough to see who drives. Three runs at one seat a second had 29 to 35 %
+# empty there, the replay of one at four a second 4 % (50 m: 47 to 52, 17).
+NEAR = 25.0
 MOVING = 1.0
 EMPTY_LEAST, EMPTY_SHARE = 10, 0.15
 BODILESS = 10.0
@@ -60,7 +62,7 @@ STANDS, MAYBE_STANDS = 0.91, 0.80
 PLAYER = re.compile(r"(?:puppet|player|puppet for player) (\d{1,4})\b:? (.*)")
 LET_GO = re.compile(r"its body free for the game's controllers|deleting the body|leaving \(")
 CAR = re.compile(
-    r"street list: (\d+) (ours|proxy) (\S+) (?:(no body)(?: at (\S+) (\S+) (\S+))?|(\S+) at (\S+) (\S+) (\S+) .*?wreck (\S+) .*?seats (\S+))"
+    r"street list: (\d+) (ours|proxy) (\S+) (?:(no body)(?: at (\S+) (\S+) (\S+))?|(\S+) at (\S+) (\S+) (\S+) yaw (\S+) .*?wreck (\S+) .*?seats (\S+))"
 )
 HERE = re.compile(r"street list: our V at (\S+) (\S+) (\S+)")
 DRAWN = re.compile(r"npcs: proxy (\d+) drawn in (\S+) of vehicle (\d+) (\S+): hips (-?[\d.]+) m over its root, head (-?[\d.]+) m over its root, in view (\w+)")
@@ -222,8 +224,9 @@ def lists(log):
                 "record": match[3],
                 "body": not match[4],
                 "at": tuple(map(float, place)) if place[0] else None,
-                "wreck": match[12] == "1",
-                "seats": match[13],
+                "yaw": float(match[12] or 0),
+                "wreck": match[13] == "1",
+                "seats": match[14],
                 "v": 0.0,
             }
     for i, (now, _, cars) in enumerate(out):
