@@ -428,6 +428,11 @@ TEST_CASE("joining again: where the session was, then elsewhere, in turn") {
       CHECK(next.address == (i % 2 == 1 ? "relay.example" : "192.0.2.1"));
       CHECK_FALSE(moved.Ended(i % 2 == 1 ? "the host is not online" : "could not reach the host"));
     }
+    // Gone without a word: by its ID first (the ten seconds of a try in the
+    // old session saved).
+    auto lost = rejoin;
+    CHECK_FALSE(lost.Ended("the host is gone"));
+    CHECK(lost.Next(configured, host).hostId.has_value());
     // (With no ID known, where it was.)
     CHECK(moved.Next(configured, std::nullopt).address == "192.0.2.1");
     moved.Next(configured, std::nullopt);
@@ -960,9 +965,18 @@ TEST_SUITE("relay") {
   }
 
   TEST_CASE("a host whose public address changes: its guest is back by the host's ID") {
-    NEEDS_RELAY(relay);
+    // (Not the fleet's: another replica would hand out the router's address.)
+    const char *binary = std::getenv("TANDEM_RELAY_BIN");
+    if (!binary) {
+      MESSAGE("TANDEM_RELAY_BIN unset: skipped (tests/relay_loopback.sh runs it)");
+      return;
+    }
+    RelayProcess process(binary, NextPort());
+    REQUIRE(process.Start());
+    std::this_thread::sleep_for(300ms);
+    const auto relay = process.Options();
     std::string error;
-    Router router(NextPort(), *relay);
+    Router router(NextPort(), relay);
     REQUIRE(router.Bound());
     auto hosting = router.Options();
     hosting.hostKey = net::HostKey{0x52, static_cast<std::uint8_t>(NextPort()), 9};
@@ -995,7 +1009,7 @@ TEST_SUITE("relay") {
           return !code.empty() && status->hostBound == net::HostPresence::Joinable;
         },
         5s));
-    auto configured = *relay;
+    auto configured = relay;
     configured.code = code;
     configured.direct = false;
     guest = Endpoint::Join({"guest"}, JoinTarget{.relay = configured}, error);
@@ -1024,7 +1038,7 @@ TEST_SUITE("relay") {
     CHECK(back);
     const std::chrono::duration<double> took = std::chrono::steady_clock::now() - moved;
     MESSAGE("back in the session ", took.count(), " s after the host moved");
-    CHECK(took.count() < 60.); // within the guest's wait (ComeBack: 120 s)
+    CHECK(took.count() < 30.); // well within the guest's wait (ComeBack: 120 s)
   }
 
   TEST_CASE("the replica that held the session stays down: a guest finds the host on another") {

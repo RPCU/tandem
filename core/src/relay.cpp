@@ -748,7 +748,7 @@ bool Rejoin::Ended(std::string_view why) {
     *this = {};
     return true;
   }
-  if (m_absent > 0 || why == "could not reach the host")
+  if (m_absent > 0 || why == "could not reach the host" || why == "the host is gone")
     ++m_absent;
   if (m_silent > 0 || why.find(kRelaySilent) != std::string_view::npos)
     ++m_silent;

@@ -139,8 +139,8 @@ after each try. No loading screen, no code, no choice of a V.
   (`Saves.reds` `Guest`, `Story.reds` `HostWorldTick`): neither saves the
   host's world nor begins another record.
 - A goodbye (the host quits, a kick in words) is not waited for.
-- The tries go by the session's secret; through a relay, once the host did
-  not answer in it, every other one by the host's ID (`net::Rejoin`): a host
+- The tries go by the session's secret; through a relay, the first after the loss and
+  then every other one by the host's ID (`net::Rejoin`): a host
   whose game started again, or whose public address changed, has a new
   session there. An invite-only host has no open ID: its guests are back only
   while the relay holds the old session. By address: the same address.

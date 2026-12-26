@@ -4,7 +4,9 @@
 // home once the wait is over.
 
 public class TandemVmTestRealComeBack {
-  private static func Host(still: Bool) -> Uint32 {
+  // (A test game: its disk is its own world, so the host's applies.)
+  private static func Host() -> Uint32 {
+    TandemBench.Setting("saves", "off");
     let host = TandemBench.Partner("Pana", true);
     TandemBench.PartnerAt(host, new Vector4(10.0, 0.0, 0.0, 1.0), 0.0, new Vector4(0.0, 0.0, 0.0, 0.0));
     return host;
@@ -26,14 +28,13 @@ public class TandemVmTestRealComeBack {
     TandemVmAssert(TandemStory.Frozen(), why + ": our own story frozen still");
     TandemVmAssert(system.IsSavingLocked(), why + ": nothing saved");
     TandemVmEqualInt(TandemProgress.LeaveStep(), 1, why + ": no way home taken");
-    let player = GetPlayer(system.GetGameInstance());
-    TandemVmAssert(StatusEffectSystem.ObjectHasStatusEffect(player, t"BaseStatusEffect.Invulnerable"), why + ": our V safe");
-    TandemVmAssert(StatusEffectSystem.ObjectHasStatusEffect(player, t"GameplayRestriction.NoWorldInteractions"), why + ": nothing taken or started alone");
+    TandemVmAssert(TandemStory.RestrictOurs(t"BaseStatusEffect.Invulnerable"), why + ": our V safe");
+    TandemVmAssert(TandemStory.RestrictOurs(t"GameplayRestriction.NoWorldInteractions"), why + ": nothing taken or started alone");
   }
 
   // Lost twice, for 6 s and for 40 s: in the session again each time.
   public static func TestALostLineComesBack() -> Void {
-    let host = TandemVmTestRealComeBack.Host(true);
+    let host = TandemVmTestRealComeBack.Host();
     let system = VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
     VmBench.Seconds(12.0);
     TandemVmTestRealComeBack.In("joined");
@@ -42,7 +43,7 @@ public class TandemVmTestRealComeBack {
       TandemBench.PartnerLeaves(host, false);
       VmBench.Seconds(round == 0 ? 6.0 : 40.0);
       TandemVmTestRealComeBack.Waits(system, s"round \(round)");
-      host = TandemVmTestRealComeBack.Host(true);
+      host = TandemVmTestRealComeBack.Host();
       VmBench.Seconds(12.0);
       TandemVmTestRealComeBack.In(s"round \(round), back");
       round += 1;
@@ -51,7 +52,7 @@ public class TandemVmTestRealComeBack {
 
   // Nobody comes: home after two minutes, not before.
   public static func TestTheWaitEnds() -> Void {
-    let host = TandemVmTestRealComeBack.Host(true);
+    let host = TandemVmTestRealComeBack.Host();
     let system = VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
     VmBench.Seconds(12.0);
     TandemBench.PartnerLeaves(host, false);
@@ -64,7 +65,7 @@ public class TandemVmTestRealComeBack {
 
   // The host says goodbye: home at once, as ever.
   public static func TestAGoodbyeIsNotWaitedFor() -> Void {
-    let host = TandemVmTestRealComeBack.Host(true);
+    let host = TandemVmTestRealComeBack.Host();
     let system = VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
     VmBench.Seconds(12.0);
     TandemBench.PartnerLeaves(host, true);
@@ -75,7 +76,7 @@ public class TandemVmTestRealComeBack {
 
   // The player leaves during the wait: home at once.
   public static func TestLeftWhileWaiting() -> Void {
-    let host = TandemVmTestRealComeBack.Host(true);
+    let host = TandemVmTestRealComeBack.Host();
     let system = VmBench.Start(2, new Vector4(0.0, 0.0, 0.0, 1.0));
     VmBench.Seconds(12.0);
     TandemBench.PartnerLeaves(host, false);

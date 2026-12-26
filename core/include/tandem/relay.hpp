@@ -211,7 +211,8 @@ struct RelayOptions {
 // one that held it again. One question each, as any join. A relay that has the
 // session still and a host that does not answer there (its game started again
 // or its address changed: a new session, the old one kept for two minutes) is
-// told by the host's ID too: every other try asks for it.
+// told by the host's ID too: every other try asks for it, the first
+// after a loss too.
 class Rejoin {
 public:
   static constexpr int kSilentTries = 2;
