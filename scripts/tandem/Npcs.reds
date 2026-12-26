@@ -207,6 +207,10 @@ public class TandemNpcProxy {
   // over): never deleted, hidden when its proxy goes, woken up when the
   // session ends.
   public let native: Bool;
+  // Its row in the owners' levels (TandemLevels.RowOf) and its entry in the
+  // scaling (TandemScaling.Proxy), as last found.
+  public let levelRow: Int32;
+  public let scaled: ref<TandemScaled>;
   // Our modifier on it for the host's NPC's level (Levels.reds).
   public let levelMod: ref<gameStatModifierData>;
   public let levelShift: Float;
@@ -546,7 +550,7 @@ public class TandemNpcs {
     if IsDefined(proxy) && proxy.seenAt > 0.0 && !proxy.dead {
       let body = this.ProxyBody(proxy.id) as ScriptedPuppet;
       if IsDefined(body) {
-        this.m_scaling.Proxy(npc, body);
+        proxy.scaled = this.m_scaling.Proxy(npc, body, proxy.scaled);
       }
     }
   }
@@ -581,21 +585,27 @@ public class TandemNpcs {
     }
   }
 
-  // Each living proxy once a second: its owner's level and maximum health
-  // again (what the engine set on its body after it spawned).
-  private func RefitProxies(now: Float) -> Void {
+  // Each living proxy once a second: its owner's count of players (a word
+  // that came before its body, a rule that changed), then its level and
+  // maximum health again (what the engine set on its body after it
+  // spawned). True on the frame it runs.
+  private func RefitProxies(now: Float) -> Bool {
     if now - this.m_lastRefit < 1.0 {
-      return;
+      return false;
     }
     this.m_lastRefit = now;
     for proxy in this.m_proxies {
       if !proxy.dead && proxy.seenAt > 0.0 {
         let body = this.ProxyBody(proxy.id) as ScriptedPuppet;
-        if IsDefined(body) && !body.IsDead() && this.m_levels.Proxy(proxy, body, this.m_scaling.HealthFactor(proxy.npc, body.GetEntityID())) {
-          this.ApplyHealth(proxy);
+        if IsDefined(body) && !body.IsDead() {
+          proxy.scaled = this.m_scaling.Proxy(proxy.npc, body, proxy.scaled);
+          if this.m_levels.Proxy(proxy, body, this.m_scaling.HealthFactorKept(proxy.npc, body.GetEntityID(), proxy.scaled)) {
+            this.ApplyHealth(proxy);
+          }
         }
       }
     }
+    return true;
   }
 
   // Host: the NPCs we share (Scenes.reds asks which of them act in a scene).
@@ -701,14 +711,14 @@ public class TandemNpcs {
     TandemNative.PerfMark(28);
     this.Follow(now);
     TandemNative.PerfMark(29);
-    this.m_scaling.Proxies(this, now);
-    this.RefitProxies(now);
+    let refit = this.RefitProxies(now);
     this.m_bosses.Tick(this, now, you);
     TandemNative.PerfMark(30);
     this.m_ledger.Tick(now, you, this);
     this.TakePlayerHits();
     TandemNative.PerfMark(31);
-    if now - this.m_lastCheck >= 1.0 {
+    // (Never on the frame of the other walk over every proxy: the next.)
+    if !refit && now - this.m_lastCheck >= 1.0 {
       this.m_lastCheck = now;
       this.Check(now);
     }
@@ -3973,6 +3983,8 @@ public class TandemNpcs {
     this.m_seatBidMetres = -1.0;
     // Brain off and our controller on, as soon as each proxy exists; its
     // seat from its body's coming, before our controller (npcs::FollowsSeat).
+    let mounting = GameInstance.GetMountingFacility(this.m_game);
+    let spots = GameInstance.GetWorkspotSystem(this.m_game);
     for proxy in this.m_proxies {
       if IsDefined(proxy.lookToken) {
         this.CheckLook(proxy);
@@ -3981,13 +3993,16 @@ public class TandemNpcs {
       if !ready {
         this.Ready(proxy, now);
       }
-      if TandemNpcRules.FollowsSeat(ready, proxy.dead, proxy.down, proxy.seenAt > 0.0) {
+      // (Nearly all are on foot, no seat said, left or kept: FollowSeat
+      // finds nothing to do for them.)
+      let seats = proxy.seatChanged || proxy.seatWaits || proxy.reattachAt > 0.0 || EntityID.IsDefined(proxy.seatedIn);
+      if seats && TandemNpcRules.FollowsSeat(ready, proxy.dead, proxy.down, proxy.seenAt > 0.0) {
         this.FollowSeat(proxy, now);
       }
       if ready && !proxy.dead {
         this.KeepController(proxy, now);
       }
-      this.HoldBody(proxy);
+      this.HoldBody(proxy, mounting, spots);
     }
     if IsDefined(this.m_seatBid) {
       this.SeatNow(this.m_seatBid, now);
@@ -4172,7 +4187,7 @@ public class TandemNpcs {
       // The host's NPC's level and scale first: its health is a share
       // of the maximum they give.
       this.m_levels.Proxy(proxy, npc, this.m_scaling.HealthFactor(proxy.npc, npc.GetEntityID()));
-      this.m_scaling.Proxy(proxy.npc, npc);
+      proxy.scaled = this.m_scaling.Proxy(proxy.npc, npc, proxy.scaled);
       this.ApplyHealth(proxy);
       this.ApplyPoise(proxy);
       // Its owner's cuts made before this body was (a late body, a new one).
@@ -4380,17 +4395,14 @@ public class TandemNpcs {
   // elsewhere (pair-blade-deflect 2026-12-05, research §13.219). A hold, a
   // seat or a ride lets the game's in at once (the plugin reads them).
   // (npcs::KeepsController.)
-  private func HoldBody(proxy: ref<TandemNpcProxy>) -> Void {
+  private func HoldBody(proxy: ref<TandemNpcProxy>, mounting: ref<IMountingFacility>, spots: ref<WorkspotGameSystem>) -> Void {
     let keep = false;
     let body: ref<ScriptedPuppet>;
-    if proxy.ready && !proxy.dead {
+    if proxy.ready && !proxy.dead && TandemNpcRules.Movable(proxy.ready, proxy.dead, proxy.down, proxy.seatWaits, EntityID.IsDefined(proxy.seatedIn)) {
       body = this.ProxyBody(proxy.id) as ScriptedPuppet;
     }
     if IsDefined(body) {
-      let movable = TandemNpcRules.Movable(proxy.ready, proxy.dead, proxy.down, proxy.seatWaits, EntityID.IsDefined(proxy.seatedIn));
-      let mounted = GameInstance.GetMountingFacility(this.m_game).IsMountedToAnything(proxy.id);
-      let inSpot = GameInstance.GetWorkspotSystem(this.m_game).IsActorInWorkspot(body);
-      keep = TandemNpcRules.KeepsController(movable, mounted, inSpot);
+      keep = TandemNpcRules.KeepsController(true, mounting.IsMountedToAnything(proxy.id), spots.IsActorInWorkspot(body));
     }
     if NotEquals(keep, proxy.keepsController) {
       proxy.keepsController = keep;
@@ -4824,11 +4836,32 @@ public class TandemNpcs {
 
   // Guest: a proxy that is alive and moved by our controller (null: none).
   public func ReadyProxy(npc: Uint32) -> ref<ScriptedPuppet> {
-    let proxy = this.FindProxy(npc);
-    if !IsDefined(proxy) || !proxy.ready || proxy.dead {
+    return this.ReadyProxyAt(this.ProxyPlace(npc, -1));
+  }
+
+  // Where that proxy is in the list (-1: none): `was`, its place when last
+  // asked, while it is still there, else looked up. For who asks about every
+  // proxy in turn: a look-up each walks the whole list for each.
+  public func ProxyPlace(npc: Uint32, was: Int32) -> Int32 {
+    if was >= 0 && was < ArraySize(this.m_proxies) && this.m_proxies[was].npc == npc {
+      return was;
+    }
+    let i = 0;
+    for proxy in this.m_proxies {
+      if proxy.npc == npc {
+        return i;
+      }
+      i += 1;
+    }
+    return -1;
+  }
+
+  // ReadyProxy of the proxy at that place (ProxyPlace, this tick).
+  public func ReadyProxyAt(place: Int32) -> ref<ScriptedPuppet> {
+    if place < 0 || !this.m_proxies[place].ready || this.m_proxies[place].dead {
       return null;
     }
-    return this.ProxyBody(proxy.id) as ScriptedPuppet;
+    return this.ProxyBody(this.m_proxies[place].id) as ScriptedPuppet;
   }
 
   // The proxy entity of a host NPC, alive or dead (Loot.reds).
@@ -4899,9 +4932,10 @@ public class TandemNpcs {
     return true;
   }
 
-  // Shared, neither a proxy nor ours here, nor waiting for its vehicle.
-  private func MissingHere(npc: TandemSyncNpc) -> Bool {
-    return !IsDefined(this.FindProxy(npc.npc)) && !IsDefined(this.FindNpc(npc.npc)) && !this.Carried(npc);
+  // Shared, neither a proxy (`found`: the one its check has) nor ours here,
+  // nor waiting for its vehicle.
+  private func MissingHere(npc: TandemSyncNpc, found: ref<TandemNpcProxy>) -> Bool {
+    return !IsDefined(found) && !IsDefined(this.FindProxy(npc.npc)) && !IsDefined(this.FindNpc(npc.npc)) && !this.Carried(npc);
   }
 
   private func ForgetCarried(i: Int32) -> Void {
@@ -4924,6 +4958,16 @@ public class TandemNpcs {
     }
   }
 
+  // The proxy of `npc` by the list of their ids made as this check began
+  // (null: none then).
+  private func ProxyIn(ids: array<Uint32>, npc: Uint32) -> ref<TandemNpcProxy> {
+    let at = ArrayFindFirst(ids, npc);
+    if at < 0 {
+      return null;
+    }
+    return this.m_proxies[at];
+  }
+
   // Our proxies against the session's record of what the host shares (the
   // events that build them can be lost to a full queue, a loading screen,
   // a body streamed out): a proxy whose NPC the host no longer has goes, one
@@ -4938,19 +4982,24 @@ public class TandemNpcs {
     let since: array<Float>;
     let sharedNow = TandemSync.SharedNpcs();
     this.PruneCarried(now);
+    // Each one's place in m_proxies (which only grows below: SpawnProxy).
+    let ids: array<Uint32>;
+    for proxy in this.m_proxies {
+      ArrayPush(ids, proxy.npc);
+    }
     for npc in sharedNow {
       // A proxy far from where its owner says (carried off by a car, fallen
       // through, held by a seat it left: 130 to 440 m off on a rider's game,
       // 2026-11-23) is put back there, out of the player's sight when it can
       // be: at most 20 s in sight.
-      let far = this.FindProxy(npc.npc);
+      let far = this.ProxyIn(ids, npc.npc);
       let farBody = IsDefined(far) && TandemNpcRules.Movable(far.ready, far.dead, far.down, far.seatWaits, EntityID.IsDefined(far.seatedIn)) ? this.ProxyBody(far.id) as GameObject : null;
       if IsDefined(farBody) {
         this.CheckStray(npc, far, farBody, now);
       }
       // One beyond 250 m of our V waits there, unshown; within again, it
       // is spawned as its put-off spawn would have been (npcs::MissingFor).
-      if this.MissingHere(npc) {
+      if this.MissingHere(npc, far) {
         let first = this.MissingSince(npc.npc, now);
         let v = GetPlayer(this.m_game);
         let away = IsDefined(v) ? Vector4.Distance(v.GetWorldPosition(), Vector4(npc.x, npc.y, npc.z, 1.0)) : -1.0;
@@ -5140,6 +5189,13 @@ public class TandemNpcs {
   private func CheckStray(npc: TandemSyncNpc, far: ref<TandemNpcProxy>, farBody: ref<GameObject>, now: Float) -> Void {
     let told = Vector4(npc.x, npc.y, npc.z, 1.0);
     let off = Vector4.Distance(farBody.GetWorldPosition(), told);
+    // (Near its place it strays for nobody, whatever holds it: nothing more
+    // is asked of the engine, nor its owner's workspot looked up.)
+    let maybe = TandemNpcRules.Stray(off, false, false, far.strayAt, now);
+    if maybe.since <= 0.0 {
+      far.strayAt = 0.0;
+      return;
+    }
     // A copy playing a pair with our V (a boss's finisher grab on our V:
     // research §13.209) stays in it, wherever its owner is.
     let v = GetPlayer(this.m_game);

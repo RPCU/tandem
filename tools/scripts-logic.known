@@ -209,7 +209,6 @@ Turrets.reds TandemTurrets.Shoot
 VehicleMoves.reds TandemVehicleMoves.MoveBody
 Vendors.reds TandemVendors.FindOwn
 Vendors.reds TandemVendors.LogLacking
-Vendors.reds TandemVendors.Nearest
 Vendors.reds TandemVendors.Prompt
 Vendors.reds TandemVendors.Tick
 Wheels.reds TandemWheelsSync.Apply

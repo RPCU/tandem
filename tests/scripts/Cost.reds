@@ -165,6 +165,76 @@ public class TandemVmCost {
     }
   }
 
+  // A guest at a corner its partner runs: 110 proxies of theirs, their level,
+  // health and scale said, the frames of Tick at 30 fps for 4 s, each a step.
+  // The worst frame is the hitch: the once-a-second walks over them (110
+  // at once, 15 ms in game, info-c 2026-12-26).
+  public static func TestCostProxies() -> Void {
+    VmScene.Reset();
+    TandemVmSetInt("host", 0);
+    TandemVmSetInt("you", 2);
+    TandemVmSetInt("wants none", 1);
+    TandemVmSetInt("cost anims", 110);
+    TandemVmSetInt("scaling", 1);
+    TandemVmSet("system:PlayerDevelopmentSystem", new PlayerDevelopmentSystem());
+    VmScene.Player(1ul, new Vector4(0.0, 0.0, 0.0, 1.0));
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    let i = 0;
+    while i < 110 {
+      let npc = 7000u + Cast<Uint32>(i);
+      let at = new Vector4(Cast<Float>(i) - 55.0, 0.0, 0.0, 1.0);
+      VmScene.Npc(60000ul + Cast<Uint64>(i), t"Character.Test", at);
+      VmShared.Add(npc, at.X);
+      npcs.VmTestStanding(npc, EntityID.FromHash(60000ul + Cast<Uint64>(i)));
+      i += 1;
+    }
+    let frame = 0;
+    while frame < 120 {
+      npcs.VmTestProxyFrame(10.0 + Cast<Float>(frame) / 30.0);
+      TandemVmCostStep();
+      frame += 1;
+    }
+    TandemVmSetInt("wants none", 0);
+  }
+
+  // A crowded corner with no slow motion anywhere: 125 people of ours, 110
+  // proxies, the time bubbles' part of 4 s of frames at 30 fps.
+  public static func TestCostTime() -> Void {
+    TandemVmTestTimeBubble.Begin();
+    TandemVmSetInt("scans", 0);
+    TandemVmSetStr("slowWorld", "1.0");
+    let system = TandemVmGet("system:TandemSystem") as TandemSystem;
+    let npcs = new TandemNpcs();
+    npcs.Start(GetGameInstance());
+    let i = 0;
+    while i < 235 {
+      let id = EntityID.FromHash(70000ul + Cast<Uint64>(i));
+      VmScene.Npc(70000ul + Cast<Uint64>(i), t"Character.Test", new Vector4(Cast<Float>(i), 0.0, 0.0, 1.0));
+      if i < 125 {
+        npcs.VmTestHandedIn(8000u + Cast<Uint32>(i), id, t"Character.Test");
+      } else {
+        npcs.VmTestProxy(8000u + Cast<Uint32>(i), id);
+      }
+      i += 1;
+    }
+    system.m_npcs = npcs;
+    system.m_you = 2u;
+    let time = new TandemTime();
+    let frame = 0;
+    while frame < 120 {
+      TandemNative.PerfMark(16);
+      // (20 a second, as Update runs them.)
+      if frame % 3 != 2 {
+        time.VmBubble(GetGameInstance(), system, 0);
+      }
+      time.VmTestApply(system);
+      TandemNative.PerfMark(0);
+      TandemVmCostStep();
+      frame += 1;
+    }
+  }
+
   // `count` out of our V's way, a third of them riders waiting for a seat, 30
   // meshes each, hidden for 40 s: 4 s of frames at 60 fps, each a step.
   private static func Hidden(count: Int32) -> Void {
@@ -303,4 +373,87 @@ public func VmTestUnlisted(now: Float) -> Void {
   let found: array<ref<NPCPuppet>>;
   let others: array<Vector4>;
   this.RefreshUnlisted(player.GetWorldPosition(), found, others);
+}
+
+// A proxy there for a while, its owner's level and health for it said.
+@addMethod(TandemNpcs)
+public func VmTestStanding(npc: Uint32, id: EntityID) -> ref<TandemNpcProxy> {
+  let proxy = this.VmTestProxy(npc, id);
+  proxy.ready = true;
+  proxy.seenAt = 1.0;
+  proxy.record = t"Character.Test";
+  this.m_levels.OnNpc(npc, 20.0, 400.0);
+  this.m_levels.OnRarity(npc, 1, 0.0, 0.0);
+  return proxy;
+}
+
+// The proxies' part of a frame of Tick, its sections marked as there.
+@addMethod(TandemNpcs)
+public func VmTestProxyFrame(now: Float) -> Void {
+  this.m_you = 2u;
+  this.m_now = now;
+  TandemNative.PerfMark(28);
+  this.Follow(now);
+  TandemNative.PerfMark(29);
+  let refit = this.RefitProxies(now);
+  TandemNative.PerfMark(31);
+  if !refit && now - this.m_lastCheck >= 1.0 {
+    this.m_lastCheck = now;
+    this.Check(now);
+  }
+  TandemNative.PerfMark(0);
+}
+
+// npcs::KeepsController, ControllerBack.
+public abstract class VmStubsCost {
+  public static func TandemNative_TimeFactorOf(npc: Uint32) -> Float {
+    return 1.0;
+  }
+
+  public static func TandemNpcRules_KeepsController(movable: Bool, mounted: Bool, inWorkspot: Bool) -> Bool {
+    return movable && !mounted && !inWorkspot;
+  }
+
+  public static func TandemNpcRules_ControllerBack(wants: Bool, movable: Bool, mounted: Bool, inWorkspot: Bool, backAt: Float, now: Float) -> Bool {
+    return false;
+  }
+
+  public static func TandemNative_TakeNpcAnims() -> array<TandemNpcAnim> {
+    let anims: array<TandemNpcAnim>;
+    let i = 0;
+    while i < TandemVmGetInt("cost anims") {
+      let anim: TandemNpcAnim;
+      anim.npc = 7000u + Cast<Uint32>(i);
+      ArrayPush(anims, anim);
+      i += 1;
+    }
+    TandemVmSetInt("cost anims", 0);
+    return anims;
+  }
+
+  public static func TandemNative_TakeNpcShots() -> array<TandemNpcShot> {
+    let none: array<TandemNpcShot>;
+    return none;
+  }
+
+  // (What was put on fits: a pass finds nothing to do, as in game.)
+  public static func TandemProgress_ProxyLevelShift(level: Float, applied: Float, hostNpcLevel: Float) -> Float {
+    return applied;
+  }
+
+  public static func TandemNpcRules_PairedWithOurV(ourVInWorkspot: Bool, copyInWorkspot: Bool, copySynced: Bool) -> Bool {
+    return ourVInWorkspot && copyInWorkspot && copySynced;
+  }
+
+  // (Every copy of these tests is where its owner says.)
+  public static func TandemNpcRules_Stray(off: Float, ownerInWorkspot: Bool, pairedWithOurV: Bool, strayAt: Float, now: Float) -> TandemNpcSince {
+    let none: TandemNpcSince;
+    return none;
+  }
+}
+
+@addMethod(TandemTime)
+public func VmTestApply(system: ref<TandemSystem>) -> Void {
+  this.m_game = GetGameInstance();
+  this.Apply(system, false);
 }

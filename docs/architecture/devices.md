@@ -99,8 +99,8 @@ its animation and sound because the game opened it.
 
 ## How it runs
 
-**Host.** Its game looks at the devices around its V (32 a frame, all of
-them every few frames) and, at once, at any device whose state just handled
+**Host.** Its game looks at the devices around its V (960 a second, 32 a
+frame at most: all of 250 four times a second) and, at once, at any device whose state just handled
 an action anywhere in the world (a wrap of
 `ScriptableDeviceComponentPS.Notify`, which player actions, quickhacks and
 quest nodes all end in). What changed is reported (`ReportDevice`), the
@@ -358,7 +358,7 @@ whoever turned it. Built 2026-11-21, **not yet run in game**. Code:
 - **Now, in every game** (`friendly` = the state's flag, or the device in a
   player's hands: the takeover turns it for the others too): the word's
   arrival runs the game's own `SetDeviceAttitude` friendly on the entity;
-  every look at it (32 devices a frame) keeps it so: hostile to our V again
+  every look at it (960 devices a second) keeps it so: hostile to our V again
   (streamed in again, a state set while away) → the same action, at most
   every 2 s; each puppet it is hostile to gets its attitude to our V and is
   dropped from its senses; a puppet it followed is lost. A V never becomes

@@ -807,7 +807,11 @@ public class TandemTime {
     }
     let ids: array<Uint32>;
     let positions: array<Vector4>;
-    this.People(system, ids, positions);
+    // (No bubble: core's list ends whoever is in it, 20 times a second
+    // nobody's place looked up: 235 bodies at a crowded corner.)
+    if ArraySize(owners) > 0 {
+      this.People(system, ids, positions);
+    }
     let changes = TandemNative.UpdateTimeBubbles(owners, scales, at, ids, positions);
     // Said when an NPC's speed changed, and when a bubble came or went (one
     // with no NPC in it too: where it is centred is logged).
@@ -1117,6 +1121,11 @@ public class TandemTime {
   // first frame after "playing" this set a dilation on every puppet and
   // proxy (`exempt` was likely true with no dilation at all).
   private func Apply(system: ref<TandemSystem>, exempt: Bool) -> Void {
+    // No bubble (every factor is 1), nobody to exempt, nobody of ours to
+    // give back: no NPC wants anything (each was asked, each frame).
+    if !exempt && ArraySize(this.m_bubbleOwners) == 0 && ArraySize(this.m_applied) == 0 {
+      return;
+    }
     for applied in this.m_applied {
       applied.seen = false;
     }
