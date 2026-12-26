@@ -34,4 +34,25 @@ Along GoesAlong(const AlongAsk &ask) {
     return Along::Waits;
   return ask.locked ? Along::Offered : Along::Goes;
 }
+
+std::int32_t JoinAgainIn(float since) {
+  if (since < 0.f || since >= kJoinAgainS)
+    return 0;
+  return static_cast<std::int32_t>(std::ceil(kJoinAgainS - since));
+}
+
+JoinHow HowToJoin(const JoinAsk &ask) {
+  if (ask.fights)
+    return JoinHow::Fights;
+  if (ask.hunted)
+    return JoinHow::Hunted;
+  if (JoinAgainIn(ask.since) > 0)
+    return JoinHow::Again;
+  // Where a quest shut the doors behind them, nobody walks in after them.
+  if (!ask.guarded || ask.lockedIn)
+    return JoinHow::Beside;
+  const bool nearby = ask.pointToThem >= 0.f && ask.pointToThem <= kNearbyM &&
+                      ask.pointToThem + kNearerM <= ask.usToThem;
+  return nearby ? JoinHow::Nearby : JoinHow::OnFoot;
+}
 } // namespace tandem::travel

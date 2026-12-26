@@ -173,7 +173,8 @@ inline constexpr std::uint32_t kMagic = 0x4D444E54; // "TNDM"
 // "Enemy damage"); NpcHandoverState.drawnIn (the Vs a gang's anger drew in,
 // npcs.md "Whom a provoked gang fights"); TimeEffect.beat (a slow motion's
 // sign of life); Appearance.shape (the face's shape and the breast size of
-// the V's creation); Hello.seat (whose place a return takes); the host time a
+// the V's creation), .drawnArms and .drawn (its arm cyberware as it is
+// drawn, in its own skin and style); Hello.seat (whose place a return takes); the host time a
 // one-shot with an age limit was made at (PlayerHit, PlayerHack, NpcHack,
 // NpcAction, VehicleHit, VehicleExit, NpcRam, TrafficHit, Crime: timeUs);
 // VehicleState's, VehicleMotion's and TrafficStates' worldRate (how fast the
@@ -384,6 +385,9 @@ struct ShapePart {
 inline constexpr std::size_t kMaxAppearanceKeys = 64;
 inline constexpr std::size_t kMaxAppearanceItems = 32;
 inline constexpr std::size_t kMaxShapeParts = 16;
+inline constexpr std::size_t kMaxDrawnKeys = 12;
+// The game's four arm cyberware (0: none worn): puppets::DrawnArms.
+inline constexpr std::uint8_t kMaxDrawnArms = 4;
 
 struct Appearance {
   PlayerId player{};
@@ -400,6 +404,11 @@ struct Appearance {
   // default's: eyes, nose, mouth, jaw, ears, long nails, breast size (the
   // game's morph targets, research appearance.md §13.501).
   std::vector<ShapePart> shape;
+  // The arm cyberware worn, and what its owner's game puts on a body as it is
+  // drawn: its skin, style and nails (research appearance.md §13.517). Empty:
+  // none worn, or not read (the plain style in the look's skin).
+  std::uint8_t drawnArms{};
+  std::vector<AppearanceKey> drawn;
   friend bool operator==(const Appearance &, const Appearance &) = default;
 };
 
@@ -2030,6 +2039,10 @@ inline constexpr std::uint8_t kPresenceLoading = 8;
 // An enemy is noticing it, by its own stealth meter, and has not found it yet
 // (presence::Noticed). Added to 57 before its release.
 inline constexpr std::uint8_t kPresenceNoticed = 16;
+// In a restricted or hostile area, as its own game's zone says (the HUD's):
+// a join a player chooses does not land there (jump.hpp JoinHow). Appended
+// 2026-12-26 with 57, no bump.
+inline constexpr std::uint8_t kPresenceGuarded = 32;
 struct Presence {
   PlayerId player{};
   std::uint32_t revision{};

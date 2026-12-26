@@ -244,8 +244,8 @@ trace-replay FILE…`, exit 1 when not clean): every trace of a session
   2026-12-24 for protocol 57 (`Rules`, `PlayerHit`'s enemy flag,
   `NpcHandoverState` grew, then `Appearance`), `sim-seed-2` again that day
   (the first ping's slow answer no longer moves the guest's clock), both a
-  last time that day (`Hello.seat`, the one-shots' `timeUs`), again
-  2026-12-26 (`VehicleMotion`'s `worldRate`). Real games'
+  last time that day (`Hello.seat`, the one-shots' `timeUs`), and
+  2026-12-26 (`Appearance` grew again, then `VehicleMotion`: `worldRate`). Real games'
   join them
   (`tools/golden.py collect NAME`, testing.md). A diff there is a change of
   what a recorded session does: intended, the trace is recorded again (in
