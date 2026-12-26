@@ -1278,10 +1278,12 @@ public class TandemSystem extends ScriptableSystem {
     return IsDefined(this.m_saves) && this.m_saves.ExitOwes();
   }
 
-  // The pause menu's Exit, asked while our tick stands still (Pause.reds).
-  public func TakeExit() -> Void {
+  // The pause menu's Exit, or a guest's Save, asked while our tick stands still
+  // (Pause.reds).
+  public func TakeAsked() -> Void {
     if IsDefined(this.m_saves) {
       this.m_saves.TakeExit();
+      this.m_saves.TakeSave();
     }
   }
 

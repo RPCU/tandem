@@ -840,7 +840,7 @@ and the pause menu's Save and Quick save (`PauseMenuGameController`'s
 `HandlePressToSaveGame`, `HandlePressToQuickSaveGame`), each wrapped in
 `Coop.reds`. The wrap only asks `TandemProgress.AskSave` (an atomic, any
 thread; `progress::SaveIsOurs`: a guest in a session), which holds the save
-for `Saves.reds`' tick (`TakeSave`); anyone else's save is the game's own,
+for `Saves.reds`' tick (`TakeSave`; under a partner's pause, `AskedWhileHeld`); anyone else's save is the game's own,
 under the game's own locks. The pause menu closes on ours (it pauses our
 tick); its Save never opens the save list. What the tick does is
 `progress::GuestSaveOf` (`tests/saving_test.cpp`; glue
@@ -993,7 +993,7 @@ Two more ways out want that save whatever `leave` says, and never load it
   the menu, since the pause menu pauses everyone and our tick with it. The
   tick takes it (`TakeExit`, `Saves.reds`), or the frame call while a
   partner's pause menu holds our world and our tick (`Pause.reds`
-  `ExitWhileHeld`: else no exit before they come back): leave as the co-op menu's Leave
+  `AskedWhileHeld`: else no exit before they come back): leave as the co-op menu's Leave
   does, with "saving your V before exiting" (`Exit-Saving`); clean, the
   quick save; written, the game's own exit through the system requests
   handler (`GotoMainMenu`, after `ResetChoice`, or `ExitGame`). Waiting for
