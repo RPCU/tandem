@@ -25,7 +25,8 @@
   effect chances), the target owner's game the target's side, and the
   killer's game gets the kill (on-kill perks, XP). Status effects a
   guest's hit applies to a proxy go to the host (`NpcEffect`), which puts
-  them on the real NPC for their behaviour (stun, panic, blind, burning);
+  them on the real NPC for their behaviour (stun, panic, blind, burning; one
+  put on again starts its time again there too, `TandemCombat.AgainDue`);
   their damage ticks stay the guest's (they reach the host as hits), and
   the host's own ticks for them deal nothing. Stealth bonuses depend on
   the attacker's combat state, so they follow per-player detection

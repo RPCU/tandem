@@ -778,11 +778,33 @@ public abstract class TandemCombat {
     }
   }
 
-  // A status effect newly applied (not on spawn) that may go to the NPC's
-  // owner: not a guest's own XP marker, not a breach's daemon (the NPC's
-  // owner runs those from the breach itself, Breach.reds).
-  public static func ForwardsEffect(evt: ref<ApplyStatusEffectEvent>) -> Bool {
-    return evt.isNewApplication && !evt.isAppliedOnSpawn && IsDefined(evt.staticData) && !TandemCombat.IsOwnMarker(evt.staticData.GetID()) && !TandemBreach.IsDaemonEffect(evt.staticData.GetID());
+  // A status effect applied (not on spawn) that may go to the NPC's owner:
+  // not a guest's own XP marker, not a breach's daemon (the NPC's owner runs
+  // those from the breach itself, Breach.reds); one put on again only as
+  // AgainDue says.
+  public static func ForwardsEffect(npcBody: ref<NPCPuppet>, evt: ref<ApplyStatusEffectEvent>) -> Bool {
+    if evt.isAppliedOnSpawn || !IsDefined(evt.staticData) || TandemCombat.IsOwnMarker(evt.staticData.GetID()) || TandemBreach.IsDaemonEffect(evt.staticData.GetID()) {
+      return false;
+    }
+    return TandemCombat.AgainDue(npcBody, evt);
+  }
+
+  // One put on a proxy that wears it already (a second EMP or flash grenade,
+  // a stun on one a partner stunned) starts its time again, on its owner's
+  // NPC too: unsaid, that one was over it at the first one's end. Only what
+  // changes how the NPC behaves (its AIData), twice a second at most (a
+  // burst's every bullet).
+  // job thread safe: it writes the event's own body's two fields
+  private static func AgainDue(npcBody: ref<NPCPuppet>, evt: ref<ApplyStatusEffectEvent>) -> Bool {
+    let effect = evt.staticData.GetID();
+    let now = EngineTime.ToFloat(GameInstance.GetEngineTime(npcBody.GetGame()));
+    let lately = effect == npcBody.tandemEffectSaid && now - npcBody.tandemEffectSaidAt < 0.5;
+    if !evt.isNewApplication && (lately || !IsDefined(evt.staticData.AIData())) {
+      return false;
+    }
+    npcBody.tandemEffectSaid = effect;
+    npcBody.tandemEffectSaidAt = now;
+    return true;
   }
 
   // Our V's status effect on a proxy: to its owner. The Relic's arm attacks
@@ -985,6 +1007,14 @@ public let tandemXpBase: Float;
 
 @addField(NPCPuppet)
 public let tandemXpTaken: Float;
+
+// The last status effect put on this body here that its owner may be told of
+// (TandemCombat.AgainDue), and when (engine time).
+@addField(NPCPuppet)
+public let tandemEffectSaid: TweakDBID;
+
+@addField(NPCPuppet)
+public let tandemEffectSaidAt: Float;
 
 // A boss's weak spots (WeakspotObject: a plate, a heat sink, a mech's
 // vents), each an entity of its own on its NPC. Our fire on a proxy's
@@ -1486,7 +1516,7 @@ protected cb func OnStatusEffectApplied(evt: ref<ApplyStatusEffectEvent>) -> Boo
   }
   // A breach's daemons are run by the NPC's owner from the breach itself
   // (Breach.reds): never forwarded from a proxy as well.
-  if TandemCombat.ForwardsEffect(evt) {
+  if TandemCombat.ForwardsEffect(this, evt) {
     TandemCombat.ForwardEffect(this, evt);
   }
   return result;
