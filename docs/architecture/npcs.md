@@ -331,7 +331,7 @@ through `TandemNpcRules` (`plugin/src/npc_natives.cpp`,
   run: a guest's last bullet killed a cyberpsycho the host's would have
   left defeated). A child of the crowd is hurt by nothing another game says
   (`TandemOutcomes.IsChild`: a strike, a harmful effect, a grab; research
-  §13.521): the game has no death for one. With no puppet of the striker here the strike goes to
+  §13.526): the game has no death for one. With no puppet of the striker here the strike goes to
   the pools alone, and not at all on an invulnerable NPC
   (`TandemOutcomes.Invulnerable`); one that kills there plays the death a
   killing hit plays (from the front), on the owner's body and told to every

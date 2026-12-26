@@ -701,7 +701,7 @@ generic__lie_ground_lean_*__dead__*` and
   count the puppet's parts in game
   (`body_whole`, `body_kept`).
 
-### 13.521 A child of the crowd has no hit, death or ragdoll of its own (2026-12-27, final.reds and TweakDB of 2.51, two entity templates read from the archives, every log kept in the worktrees; not run)
+### 13.526 A child of the crowd has no hit, death or ragdoll of its own (2026-12-27, final.reds and TweakDB of 2.51, two entity templates read from the archives, every log kept in the worktrees; not run)
 
 - 16 of the 17 records with the attitude group `child_ow` or the reaction
   preset `ReactionPresets.Child` have `isChild` set

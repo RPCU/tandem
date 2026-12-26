@@ -581,7 +581,7 @@ public class TandemOutcomes {
   // A child of the crowd: the game never hurts one. V's gun lowers at one,
   // a driving V's game takes them off the street
   // (DespawnChildCommunityWhenPlayerInVehicle), and their bodies have no hit,
-  // death or ragdoll animation (research npcs.md §13.521). A partner's car, or
+  // death or ragdoll animation (research npcs.md §13.526). A partner's car, or
   // its NPC's bullet, met our copy of one all the same: its strike killed it,
   // and it stayed there dead on its feet. Nothing from another game hurts one.
   public static func IsChild(body: ref<ScriptedPuppet>) -> Bool {
