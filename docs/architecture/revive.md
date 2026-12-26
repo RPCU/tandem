@@ -94,7 +94,10 @@
   if any, is left: not seen in the scripts). **Down with nobody reviving
   it for 120 s** (since it went down or the last revive stopped: a partner
   who cannot reach it, a scene, away from the keyboard) our V is out and
-  gets up beside a partner by the respawn's rules, "You are out" (scenario
+  gets up beside a partner by the respawn's rules, "You are out" and in how
+  long at most (a second fall within 5 minutes says that rule instead,
+  `Revive-OutAgain`; the revive before it said it too; a partner out is said
+  to need no revive, `OutKey`: 2026-12-26, not run in game) (scenario
   `revive-giveup`). Until then the game's own warning bar counts
   them, "You are down. Up beside NAME in 112 s" ("a partner" when several
   are up), after "You are down. NAME can revive you" had its 5 s
