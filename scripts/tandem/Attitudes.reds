@@ -368,7 +368,8 @@ public class TandemAttitudes {
     return now;
   }
 
-  // Every 2 s while there are puppets: new groups around V and the puppets,
+  // Every 2 s while there are puppets (or our V is drawn into a fight of one
+  // that left, Anger.reds): new groups around V and the puppets,
   // and V's relations that changed.
   public func Tick(now: Float, bodies: array<ref<GameObject>>) -> Void {
     if now - this.m_lastScan < 2.0 {

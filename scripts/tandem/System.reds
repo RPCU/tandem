@@ -3684,7 +3684,13 @@ public class TandemSystem extends ScriptableSystem {
     // The NPCs that came since the last tick (taken off their queue with or
     // without puppets), then the 2 s scan.
     this.m_attitudes.Spawned(this.Now(), bodies);
-    if ArraySize(this.m_puppets) > 0 {
+    // (Our V drawn into a partner's fight is let go of as it calms, that partner
+    // gone since; at once when the session is lost.)
+    let anger = this.m_attitudes.Anger();
+    if this.m_you == 0u {
+      anger.End();
+    }
+    if ArraySize(this.m_puppets) > 0 || anger.DrewIn() {
       this.m_attitudes.Tick(this.Now(), bodies);
     }
     // The proxies, as their owners' NPCs see each V.
