@@ -42,8 +42,8 @@ public class TandemGuestNotes {
     return 20.0;
   }
 
-  // The host's world is on ours (VRecord.reds): said once we are there. Said
-  // at once it came with the welcome, under the arrival's loading screen.
+  // The host's world is on ours (VRecord.reds): said once we are there. With
+  // the welcome it came seconds before the arrival's loading screen.
   public func World(key: String) -> Void {
     this.m_world = key;
     this.m_freeSince = -1.0;
