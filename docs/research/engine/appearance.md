@@ -473,7 +473,7 @@ tandem puppet]
   (`Feet`, or by a tag), flat with none. A puppet's look has both keys, so a
   barefoot woman may show both. [unverified]
 
-### 13.520 A V's body puts our own V's look on as it starts (2026-12-26, the 2.51 exe read; logs of 2026-12-24)
+### 13.520 V's cutscene body puts our own V's look on as it starts (2026-12-26, the 2.51 exe read; logs of 2026-12-24)
 
 - **The controllers** in both of V's cutscene templates:
   `gameuiCharacterCustomization` + `BodyController`, `HairstyleController`,
