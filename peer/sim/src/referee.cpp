@@ -1696,6 +1696,9 @@ void Referee::CheckValues(const p::Message &message, std::uint64_t hostUs) {
                       std::ranges::find(m.shape.begin(), m.shape.begin() + static_cast<long>(i),
                                         m.shape[i].region, &p::ShapePart::region) ==
                           m.shape.begin() + static_cast<long>(i);
+          // Drawn arms are of an arm cyberware the game has.
+          inRange =
+              inRange && m.drawnArms <= p::kMaxDrawnArms && (m.drawnArms != 0 || m.drawn.empty());
         } else if constexpr (std::is_same_v<M, p::Rules>) {
           inRange = m.Fits();
         } else if constexpr (std::is_same_v<M, p::Presence>) {

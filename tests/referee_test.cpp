@@ -101,6 +101,16 @@ TEST_CASE("referee: a region of a V's shape has one target, never none") {
   CHECK(Rules(referee) == std::vector<std::string>(2, "value.range"));
 }
 
+TEST_CASE("referee: drawn arms are of an arm cyberware the V wears") {
+  auto referee = Host();
+  referee.Received(2, proto::Appearance{.revision = 1, .drawnArms = 1, .drawn = {{1, 2}}}, kSecond);
+  referee.Received(2, proto::Appearance{.revision = 2, .drawnArms = 4}, kSecond); // not read
+  CHECK(Rules(referee).empty());
+  referee.Received(2, proto::Appearance{.revision = 3, .drawn = {{1, 2}}}, kSecond);
+  referee.Received(2, proto::Appearance{.revision = 4, .drawnArms = 5}, kSecond);
+  CHECK(Rules(referee) == std::vector<std::string>(2, "value.range"));
+}
+
 TEST_CASE("referee: every owner sends its NPCs' motion, numbered and within its rate") {
   auto host = Host();
   // A guest's NPCs go compact too (protocol 21), several messages a tick.

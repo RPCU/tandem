@@ -342,6 +342,43 @@ TEST_CASE("puppets: the drawn arms of a partner in its own sex, skin and nails")
                                         (male ? "t0_000_pma_base__" : "t0_000_pwa_base__") + skin)},
                                    male, arms) == real);
       }
+  // What its player's game says of its drawn arms goes before the plain ones:
+  // their own style, and a skin the creator has not.
+  proto::Appearance said{
+      .look = woman,
+      .drawnArms = 1,
+      .drawn = {
+          Key("arms\\mantisblade\\a0_000_unholstered_mantisblade__base.app", "female__mod_skin"),
+          Key("arms\\mantisblade\\pimp_chrome\\arasaka\\a0.app", "female")}};
+  const auto all = [](std::uint64_t) { return true; };
+  const auto wear = [&](DrawnArms arms, const auto &has) {
+    return puppets::DrawnArmsToWear(said, false, arms, has);
+  };
+  CHECK(wear(DrawnArms::Mantis, all) == said.drawn);
+  // Another cyberware in the hand than the one said, a style our game lacks:
+  // the plain arms in her skin.
+  CHECK(wear(DrawnArms::Launcher, all) ==
+        puppets::DrawnArmsKeys(woman, false, DrawnArms::Launcher));
+  const auto lacks = [&](std::uint64_t resource) { return resource != said.drawn[1].resource; };
+  CHECK(wear(DrawnArms::Mantis, lacks) == puppets::DrawnArmsKeys(woman, false, DrawnArms::Mantis));
+  // No skin of the creator to make plain ones of: what we have of hers.
+  said.look.clear();
+  CHECK(wear(DrawnArms::Mantis, lacks) == std::vector{said.drawn[0]});
+  CHECK(wear(DrawnArms::None, all).empty());
+  // The nails a look wears already are never taken off with the arms.
+  said.look = woman;
+  said.drawnArms = 3;
+  said.drawn = {
+      Key("arms\\monowire_whip\\a0_000_unholstered_monowire_whip.app", "female__05_bl_espresso"),
+      Key("a0_000_fpp__nails.app", "a0_000_pwa_fpp__nails_02_fire__multilayer"), woman[2]};
+  CHECK(wear(DrawnArms::Nanowire, all) == std::vector{said.drawn[0]});
+  // Each arms group has its drawn one.
+  for (const auto arms :
+       {DrawnArms::Mantis, DrawnArms::Strong, DrawnArms::Nanowire, DrawnArms::Launcher})
+    CHECK(puppets::DrawnArmsOf("holstered_" + std::string(puppets::DrawnGroup(arms)).substr(12)) ==
+          arms);
+  CHECK(puppets::DrawnArmsOf("holstered_default") == DrawnArms::None);
+  CHECK(puppets::DrawnGroup(DrawnArms::None).empty());
   // None drawn, a mod's skin, no look: nothing.
   CHECK(puppets::DrawnArmsKeys(woman, false, DrawnArms::None).empty());
   CHECK(puppets::DrawnArmsKeys({Key("t0_000_base__full.app", "t0_000_pwa_base__mod")}, false,

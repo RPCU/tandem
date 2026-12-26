@@ -17,6 +17,29 @@ public abstract class TandemPuppetParts {
     return "none";
   }
 
+  // How many parts of a head are on the body twice, its head itself among them
+  // (every V's look has one `ht_000_…__basehead`): two looks one over the
+  // other, as our own V's was under a partner of its sex (2026-12-26). Named in
+  // the answer: "" when there is one head.
+  public static func TwoHeads(body: ref<GameObject>) -> String {
+    let once: array<CName>;
+    let twice = "";
+    let heads = 0;
+    for component in body.GetComponents() {
+      let name = component.GetName();
+      let text = NameToString(name);
+      if StrBeginsWith(text, "ht_") || StrBeginsWith(text, "hh_") || StrBeginsWith(text, "MorphTargetSkinnedMesh") {
+        heads += StrBeginsWith(text, "ht_000_") ? 1 : 0;
+        if ArrayContains(once, name) {
+          twice += s" \(text)";
+        } else {
+          ArrayPush(once, name);
+        }
+      }
+    }
+    return heads > 1 ? twice : "";
+  }
+
   // "spot N hips H head H" of the first partner's puppet ("none": no body):
   // 1 when the engine holds it in a workspot, and how high over its feet its
   // hips and head are drawn (metres; -1: no such slot). A workspot under a
