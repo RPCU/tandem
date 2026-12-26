@@ -324,11 +324,18 @@ pmark
 # struck 6 s after its spawn, before "npc hostile" (said every 5 s) named
 # its target, and a block begun after that line met its first blow
 # unguarded (blocking 0) and no other in its 12 s (round 24, 2026-12-21).
+# Its pilot first, waiting for an enemy: started after the spawn, it blocked
+# after the only blow (2026-12-25).
+pgame pilot run tools/pilot/routines/block-guard.pilot >"$out/pilot-partner-block.log" 2>&1 &
+blocking=$!
+for _ in $(seq 1 80); do
+  grep -q 'READY' "$out/pilot-partner-block.log" && break
+  kill -0 "$blocking" 2>/dev/null || break
+  sleep 0.25
+done
 cmd npc threats spawn puppets side one Character.maxtac_av_mantis_wa
 expect 'threats: 1 hostile .*by player [0-9]+.s puppet' 5
 expect_partner 'bosses: proxy [0-9]+ Character.maxtac_av_mantis_wa \(maxtac' 10
-pgame pilot run tools/pilot/routines/block-guard.pilot >"$out/pilot-partner-block.log" 2>&1 &
-blocking=$!
 expect "npc hostile: combat target player [0-9]+'s puppet" 30
 expect_partner "npcs: hit by npc [0-9]+: [0-9.]+ physical, .*, type (7|12), attack $RECORD" 45
 expect_partner "npcs: npc [0-9]+'s melee hit on our V held [0-9.]+ ms" 5
