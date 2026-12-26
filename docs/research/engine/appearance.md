@@ -424,6 +424,14 @@ tandem puppet]
   [2.51-offline] Seen for a woman's monowire and launcher (three scenarios,
   2026-12-25). With the keys below asked for by us, `arms-woman` had the
   hands of all four on her body. [2.51-tested]
+- **Its two parts**, +0xF8 (its default group, `defaultGroupName` +0xE0) and
+  +0x160 (the drawn one's, the group's name +0xC8): §13.520.
+- **The groups** `unholstered_*` have no third-person name of their own: the
+  getter gives the same keys for both views. A brand's option keeps the base
+  one's skin (`__base.app`) and brings its own `cyberware_01`, with one look
+  a sex (`male`, `female`); its wire has both in one, by skin. The monowire's
+  group has the look's plain nails too (a woman's: first person's).
+  [2.51-offline]
 - With the item, before any key of ours, a second set of plain arms comes on
   the body in the first skin (pale hands on a dark woman while her drawn arms
   were dark, until every `a0_001_` part was switched off with her own).
@@ -458,12 +466,39 @@ tandem puppet]
   in `Legs` or `UnderwearBottom`, or has `hide_L1` or `hide_Genitals`.
   [2.50 code read]
 - As the arms' (§13.517), it works from our own V's state of the body's sex:
-  a bare puppet of our V's sex gets ours, one of the other sex nothing.
-  [2.50 code read]
+  a bare puppet of our V's sex gets ours (until §13.520's hooks), one of the
+  other sex nothing. [2.50 code read]
 - `gameuiCharacterCustomizationFeetController` (`0x14075bc20`) shows one of
   `lifted_feet` and `flat_feet`: lifted while a thing is in the slot it asks
   (`Feet`, or by a tag), flat with none. A puppet's look has both keys, so a
   barefoot woman may show both. [unverified]
+
+### 13.520 V's cutscene body puts our own V's look on as it starts (2026-12-26, the 2.51 exe read; logs of 2026-12-24)
+
+- **The controllers** in both of V's cutscene templates:
+  `gameuiCharacterCustomization` + `BodyController`, `HairstyleController`,
+  `FaceController`, `BeardController` (a man's), `NailsController`,
+  `FeetController` (a woman's), `GenitalsController`,
+  `ArmCyberwareController`. [2.51-offline]
+- **As they start** each asks the customization system for the state of the
+  body's own sex (its record's gender; vtable +0x1F0): our V's when it is of
+  that sex, else null. The body controller (`0x1431F9010`, 1582048687) puts it
+  on the whole body (`0x14176DE60`), or does nothing on null. The others fill
+  their parts (`0x1431FB4F0`, 4190576795, called by those starts alone); hair,
+  face and beard then schedule their group's keys at once (`0x1431FD620`).
+  [2.51-offline]
+- **A part**: a lock +0x08, busy +0x10, the state it shows +0x14 (1 off, 2
+  on), the appearance changer +0x28, the customization +0x30 and the body
+  +0x40 (weak handles). A slot's change (`0x1431FB740`, 294729374, then
+  `0x1431FB7A0`, 1239562427) and the customization's (`0x1431FBB50`,
+  1707758916: a mirror's) do nothing with +0x30 or +0x28 empty. Parts at: feet +0xD0, +0x120; breasts and genitals +0xE0, +0x130;
+  nails, hair, face, beard +0xC8; arms +0xF8, +0x160 (their start
+  `0x1431FFE10`, 2741119205). [2.51-offline]
+- **Seen**: a man's puppet on a man's game (four logs, `puppet parts`) had
+  each mesh of head, hair, body and arms twice; a woman's on that game its
+  head and hair once. [2.51-tested] The arms' second set was the impostor's
+  (§13.503), left out since that evening; the head's and hair's since: not
+  looked at. [unverified]
 
 ### 13.516 The meshes of a V's head, by component name and class (2026-12-24, every option of both creators read offline, up to four appearances of each `.app`; two puppets' logs)
 
