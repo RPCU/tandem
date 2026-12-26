@@ -372,6 +372,10 @@ the host.
 - **Idempotent.** Paying is keyed on (quest, reward): a resend, a rejoin
   or the same gig with another host pays once. Loading the words twice, or
   merging two ledgers of the same character, changes nothing.
+- **Bounded.** A host's word adds at most `kMaxEntries` (4096) quests,
+  `kMaxPaid` (8192) rewards and `kMaxVehicles` (1024) in all: past it a
+  reward is not paid, since it could not be kept as paid. A host may name
+  any number, and each stays in the guest's save.
 - **Mid-quest.** A quest left before its end is in the ledger as taken
   part in, not completed: rewards already paid stay paid, nothing is
   pending for the guest's world.
