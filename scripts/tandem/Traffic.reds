@@ -3082,6 +3082,21 @@ public class TandemTraffic {
     }
   }
 
+  // (test, street list) How many of its riders wait for the NPC budget.
+  private func BudgetRiders(body: ref<VehicleObject>) -> Int32 {
+    let system = TandemSystem.Of(this.m_game);
+    let npcs = IsDefined(system) ? system.Npcs() : null;
+    let riders: array<ref<NPCPuppet>>;
+    this.RidersOf(body, riders);
+    let waiting = 0;
+    for rider in riders {
+      if IsDefined(npcs) && npcs.WaitsForBudget(rider.GetEntityID()) {
+        waiting += 1;
+      }
+    }
+    return waiting;
+  }
+
   // (test: `street list`) every shared vehicle as we have it: who runs it,
   // where its body is, and for a proxy how far that is from where its
   // owner says. One line each: two games' lists are compared by id.
@@ -3116,8 +3131,11 @@ public class TandemTraffic {
         // count on both games), read seat by seat as Evict reads them;
         // `detached`: riders mounted whose bodies are out of the world.
         let seated = this.Seated(body, true);
+        // `waiting`: riders of ours on our screen only, past the budget of
+        // NPCs a game can show (npcs.md, "The budget").
         let detached = this.Seated(body, false);
-        TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TandemNames.Of(car.record)) \(NameToString(body.GetCurrentAppearanceName())) at \(at.X) \(at.Y) \(at.Z) yaw \(body.GetWorldYaw()) flags \(car.flags) off \(off) v \(velocity.X) \(velocity.Y) lamps \((!this.m_lampsOff && TandemTraffic.HeadlightsOn(body)) ? 1 : 0) wreck \(body.IsDestroyed() ? 1 : 0) detached \(detached) seats \(seated) \(TandemTraffic.DentsOf(car.id))");
+        let waiting = car.mine ? this.BudgetRiders(body) : 0;
+        TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TandemNames.Of(car.record)) \(NameToString(body.GetCurrentAppearanceName())) at \(at.X) \(at.Y) \(at.Z) yaw \(body.GetWorldYaw()) flags \(car.flags) off \(off) v \(velocity.X) \(velocity.Y) lamps \((!this.m_lampsOff && TandemTraffic.HeadlightsOn(body)) ? 1 : 0) wreck \(body.IsDestroyed() ? 1 : 0) detached \(detached) waiting \(waiting) seats \(seated) \(TandemTraffic.DentsOf(car.id))");
       } else {
         let spot = this.Spot(car);
         TandemNative.Log(s"street list: \(car.id) \(car.mine ? "ours" : "proxy") \(TandemNames.Of(car.record)) no body at \(spot.X) \(spot.Y) \(spot.Z)");

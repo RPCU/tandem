@@ -5508,6 +5508,12 @@ public class TandemNpcs {
     return here == 2 ? "dead" : here == 1 ? "down" : "up";
   }
 
+  // (test, street list) One of ours on our screen only for now, the shared
+  // ones as many as a game can show (SayBudget).
+  public func WaitsForBudget(id: EntityID) -> Bool {
+    return this.m_budgetCut + this.m_budgetWait > 0 && this.NpcOf(id) == 0u;
+  }
+
   // A shared NPC's session id by its entity, dead or alive (one we run, or
   // a proxy), 0: none; and back (Takedowns.reds).
   public func NpcOf(id: EntityID) -> Uint32 {
