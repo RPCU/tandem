@@ -1274,6 +1274,13 @@ public class TandemSystem extends ScriptableSystem {
     return IsDefined(this.m_saves) && this.m_saves.ExitOwes();
   }
 
+  // The pause menu's Exit, asked while our tick stands still (Pause.reds).
+  public func TakeExit() -> Void {
+    if IsDefined(this.m_saves) {
+      this.m_saves.TakeExit();
+    }
+  }
+
   // Why our V cannot be saved now, once out of the session: a key of
   // Text.reds ("Exit-Why-*"), "" when it can. Reads only (the pause menu's
   // wrap asks it). Our own locks (a session's, scripts': reason Script) are

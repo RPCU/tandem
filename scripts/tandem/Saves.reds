@@ -163,6 +163,15 @@ public class TandemSaves {
     return true;
   }
 
+  // The pause menu's Exit, held for the tick (Coop.reds), or for the frame
+  // while a partner's pause menu holds our world and our tick (Pause.reds).
+  public func TakeExit() -> Void {
+    let asked = TandemProgress.TakeExit();
+    if asked != 0 && IsDefined(this.m_system) {
+      this.BeginExit(asked, false);
+    }
+  }
+
   // Four times a second, in a session or not (TandemSystem.OnTick).
   public func Tick() -> Void {
     let now = EngineTime.ToFloat(GameInstance.GetEngineTime(this.m_game));
@@ -170,11 +179,7 @@ public class TandemSaves {
       return;
     }
     this.m_lastTick = now;
-    // The pause menu's Exit, held for the tick (Coop.reds).
-    let asked = TandemProgress.TakeExit();
-    if asked != 0 {
-      this.BeginExit(asked, false);
-    }
+    this.TakeExit();
     // A save the player asked for as a guest (the save keys, Coop.reds).
     if TandemProgress.TakeSave() {
       this.GuestSave(false);

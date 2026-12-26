@@ -114,6 +114,7 @@ public class TandemPause {
       pause.WatchTestReset();
       pause.TakeCommandWhilePaused();
       pause.EndForCredits();
+      pause.ExitWhileHeld();
     }
   }
 
@@ -123,6 +124,19 @@ public class TandemPause {
     let system = GameInstance.GetScriptableSystemsContainer(GetGameInstance()).Get(n"TandemSystem") as TandemSystem;
     if IsDefined(system) {
       system.EndForCredits();
+    }
+  }
+
+  // Our pause menu's Exit closes it for our tick to make the exit (Coop.reds
+  // TandemHoldExit); a partner still in theirs holds our world, and our tick
+  // with it: made here, or a player could not quit until they came back.
+  private func ExitWhileHeld() -> Void {
+    if !this.m_holding || this.m_menuOpen {
+      return;
+    }
+    let system = TandemSystem.Of(GetGameInstance());
+    if IsDefined(system) {
+      system.TakeExit();
     }
   }
 
