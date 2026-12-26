@@ -115,7 +115,11 @@
   says so to its player (`Revive-OutAgain`); the partners are told that it needs
   no help (`Revive-PlayerOutUp`: its body has no prompt), of the host's V only
   that it is out (a quest's kill ends in its reload), and nothing when nobody
-  is up ("Everyone is down" says it: `OutKey`). **Getting up sooner**
+  is up ("Everyone is down" says it: `OutKey`). **Marking what it sees** (`DownPing.reds`,
+  2026-12-26, not run in game; `revive-ping`): down or out with a partner up,
+  a tap of the phone's key pings what our V looks at, as the ping key does
+  standing (`comms.md`, decision 1), the hint bar says so; off with pings off
+  or a call or regroup offer on the key. **Getting up sooner**
   (`DownHold.reds`; scenario `revive-hold-up`: passed in
   game 2026-12-24, the longest name in English and French whole in the bar):
   from 20 s after the fall, a partner up and nobody reviving it, our V holds
@@ -134,7 +138,7 @@
   host quit or vanished, we were cut off) dies the game's normal way: death
   screen, the last save. With nobody else left in the session a downed V
   dies after 3 s (no V is up); after a lost session a guest gives the
-  host's reload 120 s. No save is made while our V is down or out
+  host's reload 120 s, none to a host that said goodbye (`SaidGoodbye`). No save is made while our V is down or out
   (`TandemSystem.IsSavingLocked`), so a game killed there reloads from
   before the fight like any death; nor while our V kneels at a revive or is
   kept from the car a downed partner sits in (`HoldsOurV`: a save keeps a V's

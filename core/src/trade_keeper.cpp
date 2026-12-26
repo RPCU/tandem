@@ -26,6 +26,14 @@ void Note(Lines &lines, const Line &line) {
 }
 } // namespace
 
+bool Waiting::Add(const proto::TradeCommit &commit, std::uint64_t nowUs) {
+  if (m_list.size() >= kMost ||
+      std::ranges::any_of(m_list, [&](const One &one) { return one.commit.id == commit.id; }))
+    return false;
+  m_list.push_back({commit, nowUs});
+  return true;
+}
+
 std::uint64_t SideHash(const proto::TradeOffer &side) {
   std::uint64_t hash = 14695981039346656037ull;
   Mix(hash, side.revision);

@@ -26,6 +26,7 @@
 #include "tandem/trade_line.hpp"
 
 #include <cstdint>
+#include <deque>
 #include <set>
 #include <vector>
 
@@ -33,6 +34,29 @@ namespace tandem::trade {
 // One side of a table: its revision, eddies and items with all they carry
 // (not whose, nor the trade's number).
 std::uint64_t SideHash(const proto::TradeOffer &side);
+
+// Commits of trades for which we hold nothing (we left before they were
+// applied), oldest first, until each is judged (Keeper::Judge). The host says
+// one again each second until it is answered, so past kMost a new one is left
+// for later: a host of ours has one or two, one a changed game sent without
+// end each waited a minute.
+class Waiting {
+public:
+  static constexpr std::size_t kMost = 16;
+  struct One {
+    proto::TradeCommit commit;
+    std::uint64_t sinceUs{};
+  };
+  // Kept, unless it waits already or there are kMost.
+  bool Add(const proto::TradeCommit &commit, std::uint64_t nowUs);
+  bool Empty() const { return m_list.empty(); }
+  const One &First() const { return m_list.front(); }
+  void DropFirst() { m_list.pop_front(); }
+  void Clear() { m_list.clear(); }
+
+private:
+  std::deque<One> m_list;
+};
 
 class Keeper {
 public:

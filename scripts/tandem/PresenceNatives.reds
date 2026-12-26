@@ -137,6 +137,9 @@ public native struct TandemScreenPoint {
 
 public native class TandemPresence extends IScriptable {
   public static native func Send(health: Float, flags: Int32) -> Bool;
+  // Whether an enemy is noticing our V, from its meter's hostile part (0..100)
+  // and what was said last.
+  public static native func Noticed(was: Bool, meter: Float) -> Bool;
   public static native func Health(player: Uint32) -> Float;
   public static native func Flags(player: Uint32) -> Int32;
   public static native func SendCue(kind: Int32, arg: Int32, at: Vector4) -> Void;

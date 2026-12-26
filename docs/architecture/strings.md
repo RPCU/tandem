@@ -234,6 +234,7 @@ there, as the plugin's reasons). `{1}`, `{2}`: names, places, numbers.
 | `Party-Loading` | Loading | Chargement | PartyHud.reds |
 | `Party-Scanning` | Scanning | Scan en cours | PartyHud.reds |
 | `Party-Combat` | In combat | En combat | PartyHud.reds |
+| `Party-Noticed` | Being noticed | Attire l'attention | PartyHud.reds |
 | `Party-Silent` | Waiting for signal... | En attente du signal... | PartyHud.reds |
 | `Party-Cyberspace` | Cyberspace | Cyberespace | PartyHud.reds |
 | `Party-Braindance` | Braindance | Danse sensorielle | PartyHud.reds |
@@ -693,7 +694,7 @@ in either: `TandemText.Said`, above.
 | `Comms-Danger` | Danger | Danger | Comms.reds |
 | `Comms-Target` | Target | Cible | Comms.reds |
 | `Comms-Here` | Here | Ici | Comms.reds |
-| `Tip-Ping` | Mark what you look at for your partners | Signaler à vos partenaires ce que vous regardez | Tips.reds |
+| `Tip-Ping` | Mark what you look at for your partners | Signaler à vos partenaires ce que vous regardez | Tips.reds, DownPing.reds |
 | `Comms-PingOf` | {1}: {2} | {1} : {2} | Comms.reds |
 | `Comms-Answered` | {1} ({2} is on it) | {1} ({2} s'en occupe) | Comms.reds |
 | `Comms-AnsweredByYou` | {1} (you are on it) | {1} (vous vous en occupez) | Comms.reds |
