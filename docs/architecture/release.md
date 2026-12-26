@@ -84,6 +84,10 @@ Rules the packer enforces (it stops with a message):
   `docs/INSTALL.md` and `docs/INSTALL.fr.md`. The exact build (tandem,
   protocol, the vendored commits) is appended to each, as "This build" and
   "Cette version".
+- **`tandem.dll` and `tandem-report.exe` say what they are** (a version
+  resource, `plugin/version.rc.in`: name, release, licence, where from; until
+  2026-12-26 they had none). They are not signed: an antivirus may still
+  take one, which INSTALL.md answers ("Your antivirus took a file").
 - The zips are the same for the same commit and binaries (sorted, dated by
   the commit).
 
