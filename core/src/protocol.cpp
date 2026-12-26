@@ -1,4 +1,5 @@
 #include "tandem/protocol.hpp"
+#include "tandem/finite.hpp"
 
 #include <zpp_bits.h>
 
@@ -6,6 +7,8 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <ranges>
+#include <string>
 #include <type_traits>
 #include <utility>
 
@@ -990,6 +993,54 @@ std::optional<Message> Decode(std::span<const std::byte> bytes) {
   if (const auto *gone = std::get_if<NpcGone>(&message); gone && (gone->flags & ~kGoneFlags) != 0)
     return std::nullopt;
   return read;
+}
+
+namespace {
+// Every float of a value, its lists' and its parts' too (the members as
+// zpp_bits reads them), is a number.
+template <class T> bool AllFinite(const T &value) {
+  if constexpr (std::is_floating_point_v<T>)
+    return std::isfinite(value);
+  else if constexpr (std::is_arithmetic_v<T> || std::is_enum_v<T> || std::is_same_v<T, std::string>)
+    return true;
+  else if constexpr (std::ranges::range<T>)
+    return std::ranges::all_of(value, [](const auto &one) { return AllFinite(one); });
+  else
+    return zpp::bits::access::visit_members(
+        value, [](const auto &...members) { return (AllFinite(members) && ...); });
+}
+
+// Their handlers mend them (Sanitized), and need the rest of what they say.
+template <class T>
+constexpr bool kMendsItself =
+    std::is_same_v<T, Elsewhere> || std::is_same_v<T, Activity> || std::is_same_v<T, TimeEffect> ||
+    std::is_same_v<T, VehicleDamage> || std::is_same_v<T, TrafficHandoverState>;
+} // namespace
+
+bool Finite(const NpcEntry &entry) { return AllFinite(entry); }
+
+bool KeepFinite(Message &message) {
+  const auto keep = [](auto &list) {
+    std::erase_if(list, [](const auto &entry) { return !AllFinite(entry); });
+    return true;
+  };
+  if (auto *npcs = std::get_if<NpcStates>(&message))
+    return keep(npcs->npcs);
+  if (auto *cars = std::get_if<TrafficStates>(&message))
+    return keep(cars->cars);
+  if (auto *props = std::get_if<PropStates>(&message))
+    return keep(props->props);
+  // (How a V left its vehicle still holds without its speed.)
+  if (auto *exit = std::get_if<VehicleExit>(&message); exit && !AllFinite(exit->velocity))
+    exit->velocity = {};
+  return std::visit(
+      []<class T>(const T &alternative) {
+        if constexpr (kMendsItself<T>)
+          return true;
+        else
+          return AllFinite(alternative);
+      },
+      message);
 }
 
 std::optional<std::uint16_t> PeekHelloVersion(std::span<const std::byte> bytes) {

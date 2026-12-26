@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <optional>
 #include <vector>
@@ -47,6 +48,33 @@ TEST_CASE("yaw survives a quaternion round trip") {
 TEST_CASE("an empty track has nothing to draw") {
   Track track;
   CHECK_FALSE(track.At(kStart).valid);
+}
+
+TEST_CASE("a state no body can be in is never drawn, nor anything after it spoilt") {
+  auto track = Walk(30);
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  auto at = kStart + 30 * kStep;
+  std::uint32_t seq = 30;
+  for (const float x : {nan, std::numeric_limits<float>::infinity(), 2.0e6f}) {
+    CAPTURE(x);
+    auto lost = StateAt(++seq, x, 0.f, 3.f);
+    track.Push(lost, lost.timeUs + 20'000);
+    lost = StateAt(++seq, 0.f, 0.f, x);
+    track.Push(lost, lost.timeUs + 20'000);
+    at = lost.timeUs;
+    const auto view = track.At(at);
+    REQUIRE(view.valid);
+    CHECK(view.position.x > 2.f);
+    CHECK(view.position.x < 4.f);
+  }
+  CHECK(track.Stats().dropped == 6);
+  // Heard again: drawn where it is.
+  for (std::uint32_t i = 0; i < 20; ++i) {
+    const auto state = StateAt(++seq, 3.f);
+    track.Push(state, state.timeUs + 20'000);
+    at = state.timeUs;
+  }
+  CHECK(track.At(at).position.x == doctest::Approx(3.f).epsilon(0.05));
 }
 
 TEST_CASE("the body is drawn between two states, in the past by the delay") {
