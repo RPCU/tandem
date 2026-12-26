@@ -90,6 +90,11 @@ public class TandemOptics {
     return IsDefined(system) ? system.Optics() : null;
   }
 
+  // Our V is held where it stands (no save meanwhile: TandemSystem.HoldsOurV).
+  public func Holds() -> Bool {
+    return this.m_held;
+  }
+
   // Whose optics our V looks through (0: none). Read only: RemoteView.reds
   // asks it from the takeover's hook too.
   public static func Looking(game: GameInstance) -> Uint32 {

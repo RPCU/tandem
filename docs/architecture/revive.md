@@ -127,7 +127,9 @@
   dies after 3 s (no V is up); after a lost session a guest gives the
   host's reload 120 s. No save is made while our V is down or out
   (`TandemSystem.IsSavingLocked`), so a game killed there reloads from
-  before the fight like any death. Several players may revive one V at
+  before the fight like any death; nor while our V kneels at a revive or is
+  kept from the car a downed partner sits in (`HoldsOurV`: a save keeps a V's
+  restrictions, and nothing takes ours off at a load). Several players may revive one V at
   once: its bar shows the first, then the next when that one stops. A
   reviver that vanishes takes its revive with it (the bar goes to the next,
   or away); a downed player that vanishes is removed with the
